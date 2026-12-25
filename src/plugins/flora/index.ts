@@ -13,6 +13,8 @@ const Config = z.object({
   flowerDensity: z.number().min(0).max(0.5).default(0.07).meta({ label: 'flower density', step: 0.005 }),
   clusterScale: z.number().min(0.01).max(0.5).default(0.09).meta({ label: 'cluster scale', step: 0.005 }),
   sway: z.number().min(0).max(0.5).default(0.12).meta({ step: 0.01 }),
+  /** This much snow on the island (0…1) and its flowers are over. */
+  flowersOver: z.number().min(0.01).max(1).default(0.1).meta({ label: 'flowers over under snow', step: 0.01 }),
   /** Surface blocks flora grows on. */
   growsOn: z.string().default('#core:flora_soil'),
   tuftColor: z.string().default('#a5dd7c').meta({ color: true }),
@@ -141,13 +143,16 @@ export default definePlugin({
   },
 })
 
+/** Snow this deep (0…1) covers all the grass it can. */
+const DEEP = 0.83
+
 type THREE = PluginApi['render']['three']
 type Mesh = InstanceType<THREE['InstancedMesh']>
 
 class FloraView {
   private meshes: Mesh[] = []
-  /** Per mesh: how many plants it has, and how much of them snow can hide (0…1). */
-  private kinds: Array<{ mesh: Mesh; n: number; buried: number }> = []
+  /** Per mesh: how many plants it has, how much of them snow can hide (0…1), and how much snow hides those. */
+  private kinds: Array<{ mesh: Mesh; n: number; buried: number; under: number }> = []
   private snow = 0
   private THREE: THREE
 
@@ -169,17 +174,17 @@ class FloraView {
     const mixed = (list: Plant[]) => [...list].sort((a, b) => scatter(a) - scatter(b))
     const t = mixed(tufts)
     const f = mixed(flowers)
-    this.add(this.tuftGeometry(), material(), t, () => undefined, 0.85)
-    this.add(this.part(greenery(this.cfg.stemColor)), petals(), f, () => undefined, 1)
+    this.add(this.tuftGeometry(), material(), t, () => undefined, 0.85, DEEP)
+    this.add(this.part(greenery(this.cfg.stemColor)), petals(), f, () => undefined, 1, this.cfg.flowersOver)
     const colors = this.cfg.flowerColors.map((c) => new T.Color(c))
-    this.add(this.part(blossom()), petals(), f, (p) => colors[p.color] ?? colors[0], 1)
+    this.add(this.part(blossom()), petals(), f, (p) => colors[p.color] ?? colors[0], 1, this.cfg.flowersOver)
     this.cover(this.snow)
   }
 
-  /** Snow on the ground (0…1): that share of the plants is under it. */
+  /** Snow on the ground (0…1): the grass thins out under it, the flowers are soon over. */
   cover(snow: number): void {
     this.snow = snow
-    for (const k of this.kinds) k.mesh.count = Math.round(k.n * (1 - Math.min(1, snow * 1.2) * k.buried))
+    for (const k of this.kinds) k.mesh.count = Math.round(k.n * (1 - Math.min(1, snow / k.under) * k.buried))
   }
 
   private add(
@@ -188,6 +193,7 @@ class FloraView {
     plants: Plant[],
     color: (p: Plant) => InstanceType<THREE['Color']> | undefined,
     buried: number,
+    under: number,
   ): void {
     if (!plants.length) {
       geo.dispose()
@@ -213,7 +219,7 @@ class FloraView {
     mesh.visible = !this.api.interiors.current // island decoration: hidden indoors
     this.api.render.add(mesh)
     this.meshes.push(mesh)
-    this.kinds.push({ mesh, n: plants.length, buried })
+    this.kinds.push({ mesh, n: plants.length, buried, under })
   }
 
   setVisible(v: boolean): void {

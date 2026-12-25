@@ -35,6 +35,8 @@ uniform vec3 uSoilShady;
 uniform vec3 uDry;
 /** How far a thing lying flat on the water drifts (blocks): it has no height to bow. */
 uniform float uDrift;
+/** …and how far it rides up and down with it. */
+uniform float uBob;
 uniform float uGrow;
 uniform float uRise;
 /** The circle round the focus (x, z, radius) where the fine copies stand; is this one? (0: there is no fine copy) */
@@ -113,6 +115,13 @@ export const VERTEX_BODY = `
   if (lean > most) { off *= most / max(lean, 1e-5); lean = most; }
   if (tall > 0.0) transformed.y = sqrt(max(tall * tall - min(lean, tall) * min(lean, tall), 0.0)) / size;
   transformed.y *= 1.0 - 0.55 * press * bend;
+  if (uBob > 0.0) {
+    // it rides the water, tipping a little, each in its own time
+    float turn = inst.g * 6.2832;
+    float t = uTime * 0.8 + turn;
+    vec2 from = (instanceMatrix * vec4(transformed, 0.0)).xz;
+    transformed.y += uBob * (0.6 * sin(t) + 0.7 * dot(from, vec2(cos(turn), sin(turn))) * sin(t * 0.77 + 1.3)) / size;
+  }
   // into the instance's own frame (it is only turned and scaled evenly)
   mat3 im = mat3(instanceMatrix);
   transformed += transpose(im) * vec3(off.x, 0.0, off.y) / dot(im[0], im[0]);

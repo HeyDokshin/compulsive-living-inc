@@ -1,27 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import {
-  cellsOf,
-  commonKinds,
-  growMeadow,
-  lawnEdges,
-  Kind,
-  kindOf,
-  STRIDE,
-  Took,
-  Top,
-  type MeadowGround,
-  type MeadowRules,
-} from '../../../src/plugins/meadow/scatter'
+import { cellsOf, commonKinds, growMeadow, lawnEdges, Kind, kindOf, STRIDE, Took, type MeadowRules } from '../../../src/plugins/meadow/scatter'
+import { Top, Water, type MeadowGround } from '../../../src/plugins/meadow/land'
 import { upgrade } from '../../helpers/saves'
 
-const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, lilies: 0.3, density: 1 }
+const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, density: 1 }
 
-/** 40 × 40: lawn at y 3 (x < 20), a step up to y 4 (x 10…19, z < 10), sand x 20…24, water beyond (bed 1, surface 3). */
+/** 40 × 40: lawn at y 3 (x < 20), a step up to y 4 (x 10…19, z < 10), sand x 20…24, the sea beyond (bed 1, drawn at 2.875). */
 function ground(): MeadowGround {
   const sizeX = 40
   const sizeZ = 40
   const n = sizeX * sizeZ
-  const g: MeadowGround = { sizeX, sizeZ, land: new Int16Array(n), top: new Uint8Array(n), surface: new Int16Array(n), blocked: new Uint8Array(n) }
+  const g: MeadowGround = {
+    sizeX,
+    sizeZ,
+    land: new Int16Array(n),
+    top: new Uint8Array(n),
+    surface: new Float32Array(n),
+    water: new Uint8Array(n),
+    blocked: new Uint8Array(n),
+  }
   for (let z = 0; z < sizeZ; z++)
     for (let x = 0; x < sizeX; x++) {
       const i = x + z * sizeX
@@ -34,7 +31,8 @@ function ground(): MeadowGround {
       } else {
         g.top[i] = Top.Water
         g.land[i] = 1
-        g.surface[i] = 3
+        g.surface[i] = 2.875
+        g.water[i] = Water.Sea
       }
     }
   return g
@@ -74,13 +72,6 @@ describe('meadow', () => {
       expect(x).toBeGreaterThanOrEqual(25)
       expect(x).toBeLessThan(26)
       expect(y).toBe(1)
-    })
-    // lilies further out, on the surface
-    expect(m.counts[Kind.Lily]).toBeGreaterThan(0)
-    each(m, Kind.Lily, (x, y) => {
-      expect(x).toBeGreaterThanOrEqual(26)
-      expect(x).toBeLessThan(28)
-      expect(y).toBe(3)
     })
   })
 
@@ -479,6 +470,20 @@ describe('how the lawn grows', async () => {
 })
 
 describe('kinds of wildflowers', () => {
+  it('are over while snow lies about: dry stalks stand in some of their cells, all else as it was', () => {
+    const flowery = { ...rules, bushField: 0.1, bloomShare: 0.6, bloomPer: 2 }
+    const summer = growMeadow(ground(), 7, flowery)
+    const winter = growMeadow(ground(), 7, { ...flowery, withered: 0.5 })
+    expect(total(summer, Kind.Bloom)).toBeGreaterThan(50)
+    expect(total(winter, Kind.Bloom)).toBe(0)
+    // (nothing to dig up either)
+    expect(cellsOf(winter, 40, 40).some((c) => c & Took.Bloom)).toBe(false)
+    const cells = cellsOf(summer, 40, 40)
+    expect(total(winter, Kind.Plume)).toBeGreaterThan(0)
+    each(winter, Kind.Plume, (x, _y, z) => expect(cells[Math.floor(x) + Math.floor(z) * 40]! & Took.Bloom).toBe(Took.Bloom))
+    for (const k of [Kind.Tuft, Kind.Clover, Kind.Pebble, Kind.Shell, Kind.Reed, Kind.Bush]) expect(total(winter, k)).toBe(total(summer, k))
+  })
+
   it('mixes into a patch only what is next to its own kind', () => {
     const tints = (mix: number) => {
       const m = growMeadow(ground(), 7, { ...rules, bloomShare: 0.9, bloomPer: 2, bloomMix: mix, bloomStray: 0.3 })

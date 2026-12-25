@@ -109,7 +109,7 @@ export class Renderer {
   private readonly hills: IslandHills
   /** Worn paths, snow and puddles on the island's ground (the plugin API's `render.ground.mask`). */
   readonly cover: GroundCover
-  private readonly ground: DrawnGround
+  readonly ground: DrawnGround
   /** The island water's flow, shore and contact maps. */
   readonly water: WaterMaps
   private readonly picker: ScenePicker

@@ -58,6 +58,8 @@ export class IslandHills {
   /** The shelf each thing has now. */
   private readonly shelfOf = new WeakMap<Entity, Float32Array>()
   private readonly edge: LandEdge
+  /** Goes up when the hills come to lie differently (not for a shelf: that is only round the thing itself). */
+  version = 0
 
   constructor(
     private island: ChunkRenderer,
@@ -163,6 +165,7 @@ export class IslandHills {
     if (!this.island.round || tr.hills <= 0 || world.sizeX <= 0 || world.sizeZ <= 0) {
       if (this.field !== null) {
         this.field = this.island.hills = null
+        this.version++
         if (markChunks) this.island.remeshAll()
       }
       return
@@ -215,6 +218,7 @@ export class IslandHills {
       params: { height: tr.hills, scale: tr.hillScale, coverage: tr.hillCoverage, seed },
     })
     this.field = this.island.hills = next
+    if (!prev || prev.heights.length !== next.heights.length || next.heights.some((h, i) => h !== prev.heights[i])) this.version++
     if (!markChunks) return
     if (!prev || prev.sizeX !== next.sizeX || prev.sizeZ !== next.sizeZ) {
       this.island.remeshAll()

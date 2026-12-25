@@ -17,7 +17,6 @@ export const Config = z.object({
   pebbles: z.number().min(0).max(1).default(0.055).meta({ step: 0.005 }),
   shells: z.number().min(0).max(1).default(0.07).meta({ step: 0.01 }),
   reeds: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
-  lilies: z.number().min(0).max(1).default(0.1).meta({ step: 0.01 }),
   /** How the grass is drawn: 'soft' — smooth blades; 'voxel' — blades of little upright boxes, `grassVoxels` to a block. */
   grass: z.enum(['soft', 'voxel']).default('soft').meta({ label: 'grass style' }),
   grassVoxels: z.number().int().min(8).max(64).default(32).meta({ label: 'grass voxels per block', step: 1 }),
@@ -102,6 +101,36 @@ export const Config = z.object({
           'meadow:lily_double',
         ]),
       kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
+      /** Those of them that have no flower: while snow lies about only these float. */
+      leaves: z.array(z.string()).default(['meadow:lily_pad', 'meadow:lily_wide']),
+      /** These are one flower or leaf: so many leaves of that model float round each. */
+      single: z.array(z.string()).default(['meadow:lily_bloom', 'meadow:lily_pad', 'meadow:lily_wide']),
+      mates: z.number().int().min(0).max(8).default(4).meta({ label: 'leaves round a single one', step: 1 }),
+      mate: z.string().default('meadow:lily_pad'),
+      /** Chance per cell of still water: on a pond, on a river away from its falls, in a bay of the sea shut in by land. Of two side by side one grows. */
+      pond: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
+      river: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
+      bay: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
+      /** They keep within this many cells of the bank; no river is still this near a fall. */
+      bank: z.number().int().min(1).max(8).default(3).meta({ step: 1 }),
+      fall: z.number().int().min(0).max(8).default(3).meta({ step: 1 }),
+      /** A cell of the sea is in a bay where this share of the directions meets land within so many cells (off a straight beach it is under a half). */
+      shut: z.number().min(0).max(1).default(0.7).meta({ label: 'bay: shut in', step: 0.05 }),
+      reach: z.number().int().min(1).max(16).default(8).meta({ label: 'bay: land within', step: 1 }),
+      /** Half across of a lily of the usual size, and the open water it leaves to the bank and to rocks (blocks). */
+      half: z.number().min(0.1).max(1).default(0.58).meta({ step: 0.01 }),
+      clear: z.number().min(0).max(0.5).default(0.1).meta({ step: 0.01 }),
+      /** It lies this far over the water as it is drawn, and rides up and down on it by so much (blocks; less than that, or it dips under). */
+      over: z.number().min(0).max(0.2).default(0.02).meta({ step: 0.005 }),
+      bob: z.number().min(0).max(0.1).default(0.012).meta({ step: 0.002 }),
+      /** The soft shade under it on the water: how dark, how much wider than the lily, its colour. */
+      shade: z
+        .object({
+          dark: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
+          wide: z.number().min(0.5).max(3).default(1.35).meta({ step: 0.05 }),
+          color: color().default('#06202a'),
+        })
+        .prefault({}),
     })
     .prefault({}),
   /** Bushes: chance per lawn cell at the foot of a terrace, by a tree, rock or house, and in the open (in patches). */
@@ -180,6 +209,14 @@ export const Config = z.object({
         ]),
       /** How many of them grow in one place (a `region`): the commonest there. */
       kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
+      /** They are over while more snow than this (0…1, the season's) lies on the island, and back when it is under `back`; a dry stalk stands in this share of their cells. */
+      snow: z
+        .object({
+          over: z.number().min(0).max(1).default(0.08).meta({ step: 0.01 }),
+          back: z.number().min(0).max(1).default(0.03).meta({ step: 0.01 }),
+          stalks: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+        })
+        .prefault({}),
     })
     .prefault({}),
   /** Weeds (the `weed` entities of the weeds plugin, drawn here like the rest of the lawn): soft, compact, hidden under snow. */
@@ -250,6 +287,8 @@ export const Config = z.object({
         .prefault({}),
     })
     .prefault({}),
+  /** When all the land has to be laid anew (its hills changed), this many squares of it a frame. */
+  squares: z.number().int().min(1).max(400).default(8).meta({ label: 'squares laid a frame', step: 1 }),
   /** Side of the regions (blocks) in which only a few kinds of flowers and lilies grow. */
   region: z.number().int().min(8).max(128).default(8).meta({ step: 8 }),
   /** Top blocks that make a lawn, and a beach. */
