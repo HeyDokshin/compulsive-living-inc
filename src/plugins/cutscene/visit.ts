@@ -62,14 +62,15 @@ export function setupVisits(api: PluginApi, cfg: VisitSettings, standsThere: (x:
     const front = ((p.front ?? (api.render.camera.targetYaw * Math.PI) / 180) * 180) / Math.PI
     let best = front
     let least = Infinity
-    SIDES.forEach((side, i) => {
-      // (rather a side near the front with a twig before it than a clear view of the back)
-      const score = hidden(p, front + side) + i * 0.3
-      if (score < least) {
-        least = score
-        best = front + side
-      }
-    })
+    for (const way of p.bothWays ? [front, front + 180] : [front])
+      SIDES.forEach((side, i) => {
+        // (rather a side near the front with a twig before it than a clear view of the back)
+        const score = hidden(p, way + side) + i * 0.3
+        if (score < least) {
+          least = score
+          best = way + side
+        }
+      })
     return best
   }
   const picture = (): Picture => {

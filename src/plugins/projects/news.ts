@@ -30,7 +30,7 @@ export function placeOf(p: Pick<ProjectDef, 'site'>, state: Pick<ProjectState, '
   // a building looks where one comes in from (a pier: from the shore, along it), a trail is seen along its length
   const from = site ? site.entrance : cells[0]!
   const front = Math.atan2(from.x + 0.5 - x, from.z + 0.5 - z)
-  return { x, z, y: y(cells[Math.floor(cells.length / 2)]!), reach: Math.max(w, d) / 2, height: HEIGHTS[kind], front }
+  return { x, z, y: y(cells[Math.floor(cells.length / 2)]!), reach: Math.max(w, d) / 2, height: HEIGHTS[kind], front, bothWays: !site }
 }
 
 export function setupNews(api: PluginApi, stagesOf: (p: ProjectDef) => readonly StageDef[], stateOf: (p: ProjectDef) => ProjectState) {
@@ -42,7 +42,9 @@ export function setupNews(api: PluginApi, stagesOf: (p: ProjectDef) => readonly 
     const stage = stages[n]!
     const from = untold.get(p.id) ?? n
     untold.set(p.id, from)
-    const before = stages.slice(from, n).flatMap((s) => (s.did ? [t(s.did)] : []))
+    const passed = stages.slice(from, n)
+    // (stakes alone are not worth a sentence: what is told of stands in their place)
+    const before = passed.length === 1 && passed[0]!.build === 'markers' ? [] : passed.flatMap((s) => (s.did ? [t(s.did)] : []))
     void api.services
       .get('scenes:play')
       .tell({
@@ -56,7 +58,7 @@ export function setupNews(api: PluginApi, stagesOf: (p: ProjectDef) => readonly 
           done: n === stages.length - 1,
           place: placeOf(p, stateOf(p), (c) => api.world.surfaceY(c.x, c.z)),
         },
-        vars: { before: before.length ? t(p.before ?? 'pr.before', { list: listOf(before, t('pr.and')) }) : '' },
+        vars: { before: before.length ? t((before.length > 1 && p.before) || 'pr.before', { list: listOf(before, t('pr.and')) }) : '' },
       })
       .then(() => untold.delete(p.id))
       .catch((e: unknown) => api.log.warn(`projects: scene ${stage.scene}`, e))

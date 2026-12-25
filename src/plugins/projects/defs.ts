@@ -10,7 +10,7 @@ export const ProjectSchema = z.looseObject({
   /** Text keys. */
   title: z.string(),
   about: z.string(),
-  /** What it is, in small letters, among other news; and the sentence that names what came up before the newest stage (`{list}`). */
+  /** What it is, in small letters, among other news; and the sentence that names several stages which came up before the newest one (`{list}`). */
   what: z.string().optional(),
   before: z.string().optional(),
   /** The kind of place it is laid along, and for how many cells at most. */

@@ -9,4 +9,6 @@ export interface Place {
   height: number
   /** Which way its front looks (rotY): it is seen from there if nothing is in the way. */
   front?: number
+  /** From behind it is as good (a trail). */
+  bothWays?: boolean
 }

@@ -9,7 +9,7 @@ describe('the place of a project', () => {
   it('is the middle of a trail, seen along it', () => {
     const route = Array.from({ length: 21 }, (_, i) => ({ x: 10 + i, z: 7 }))
     const place = placeOf({ site: undefined }, { site: undefined, route }, flat)!
-    expect(place).toMatchObject({ x: 20.5, y: 4, z: 7.5, reach: 4.5 })
+    expect(place).toMatchObject({ x: 20.5, y: 4, z: 7.5, reach: 4.5, bothWays: true })
     // (from its beginning: the camera stands to the west)
     expect(Math.sin(place.front!)).toBeCloseTo(-1)
   })

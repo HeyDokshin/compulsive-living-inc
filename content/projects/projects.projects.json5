@@ -1,6 +1,6 @@
 // Community projects: the whole island builds something, stage by stage (projects.stages.json5).
 //   title, about  text keys (src/plugins/projects/strings.ts) · place  the kind of place it is laid along
-//   what          its name among other news · before  the sentence for what came up along with the newest stage ({list})
+//   what          its name among other news · before  the sentence for several stages that came up along with the newest one ({list})
 //   ground        surface to build on, a #tag or a block (a beach by default) · site  reserved building footprint · bench  finish
 //   picture       what its signs show (drawings.json5)
 //   length        cells of the trail at most · reward  given once, when the last stage is done
