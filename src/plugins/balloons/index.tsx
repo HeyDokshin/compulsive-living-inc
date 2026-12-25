@@ -488,7 +488,7 @@ function RecoveryWindow({
               gap: '10px',
               padding: '8px 10px',
               borderRadius: '10px',
-              background: 'var(--ui-surface-soft, rgba(255,255,255,0.06))',
+              background: 'rgba(255,255,255,0.06)',
             }}
           >
             <div>

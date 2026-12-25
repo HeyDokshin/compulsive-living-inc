@@ -208,7 +208,7 @@ function IslandDate({ game }: { game: Game }) {
             type="date"
             value={value}
             aria-label={t('settings.date')}
-            style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid var(--ui-border, #ccc)' }}
+            style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid #ccc' }}
             onChange={(e) => {
               const [y, m, d] = (e.target as HTMLInputElement).value.split('-').map(Number)
               if (y && m && d) go(y, m - 1, d)

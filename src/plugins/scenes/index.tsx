@@ -594,9 +594,9 @@ const CSS = `
 /* a phone held upright: the clock, the map and the phone fill the top (theme.ts) — the task's card goes over the buttons at the
    bottom (toasts stand over it), skipping under the map */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  .cl-scene-hint { top: auto; bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px); max-width: calc(100vw - 32px); font-size: 15px; padding: 10px 16px; }
-  .cl-ui:has(.cl-scene-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px + 112px); }
-  .cl-scene-skip { top: calc(var(--cl-row2, 72px) + var(--cl-map-size, 128px) + 28px); }
+  .cl-scene-hint { top: auto; bottom: var(--cl-dock-top); max-width: calc(100vw - 32px); font-size: 15px; padding: 10px 16px; }
+  .cl-ui:has(.cl-scene-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-dock-top) + 112px); }
+  .cl-scene-skip { top: calc(var(--cl-top) + 40px + var(--cl-map-size) + 48px); }
 }
 `
 /** The page the sheet was put into: once a page. */
