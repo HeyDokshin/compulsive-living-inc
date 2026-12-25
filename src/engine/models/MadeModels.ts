@@ -72,6 +72,7 @@ export class MadeModels {
         parts: opts.parts,
         // (an entity's palette may name another picture in the place of this one)
         face: (face) => this.atlas.place(palette?.[face] ?? face),
+        without: (face) => palette?.[face] === '',
       })
       names = groups.map((g) => {
         const name = `${key}|${g.part}|${g.finish}`

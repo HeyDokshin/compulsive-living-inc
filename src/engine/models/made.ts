@@ -44,8 +44,12 @@ export type MadeFinish = 'hard' | 'metal' | 'glaze' | 'glass'
 export const finishOf = (of: MadeOf): MadeFinish => (MATERIALS[of].endsWith('!') ? (MATERIALS[of].slice(0, -1) as MadeFinish) : 'hard')
 export const kindOf = (of: MadeOf): number => (finishOf(of) === 'hard' ? HARD_SURFACES[MATERIALS[of] as keyof typeof HARD_SURFACES] : 0)
 
-/** Any shape can be made again: on the other side (`x`: left and right, `z`: front and back, `xz`: all four), and in a row or a ring. */
+/**
+ * Any shape can be made again: on the other side (`x`: left and right, `z`: front and back, `xz`: all four), and in a row
+ * or a ring. `needs`: the picture it comes with; an entity whose palette has '' in the place of that one goes without it.
+ */
 const Again = {
+  needs: z.string().optional(),
   mirror: z.enum(['x', 'z', 'xz']).optional(),
   repeat: z
     .object({
@@ -136,7 +140,15 @@ const Cushion = z.object({
 })
 
 /** Cloth or paper hung between four corners, sewn of strips of different colours (all of them drawn on: no metal, no glass). */
-const Sheet = z.object({ is: z.literal('sheet'), tone: Common.tone, ...Again, ...SheetFields, rows: SheetFields.rows.default(4) })
+const Sheet = z.object({
+  is: z.literal('sheet'),
+  tone: Common.tone,
+  ...Again,
+  ...SheetFields,
+  rows: SheetFields.rows.default(4),
+  /** The picture on its outside, all over it (as a panel's). */
+  face: z.string().optional(),
+})
 
 /** One leaf, petal or blade of grass (see sheet.ts), both its sides. */
 const Leaf = z.object({
@@ -184,6 +196,7 @@ export interface Group {
   at: [number, number, number]
   turn: [number, number, number]
   shapes: Shape[]
+  needs?: string
   mirror?: 'x' | 'z' | 'xz'
   repeat?: { count: number; step: [number, number, number]; turn: number; about: [number, number] }
 }
@@ -239,7 +252,7 @@ export function keysOf(made: Pick<Made, 'shapes' | 'parts'>): Set<string> {
 /** The pictures on it. */
 export function facesOf(made: Pick<Made, 'shapes' | 'parts'>): Set<string> {
   const faces = new Set<string>()
-  eachSingle(allShapes(made), (s) => void (s.is === 'panel' && s.face && faces.add(s.face)))
+  eachSingle(allShapes(made), (s) => void ((s.is === 'panel' || s.is === 'sheet') && s.face && faces.add(s.face)))
   return faces
 }
 
@@ -256,6 +269,8 @@ export interface MadeBuild {
   /** Each part apart, as it is about its own middle; else all of it as it stands at rest. */
   parts?: boolean
   face?: (id: string) => FaceRect | null
+  /** The pictures this one is without, and what comes with them (`needs`). */
+  without?: (id: string) => boolean
 }
 
 /** What is drawn in one go: the pieces of one part with one finish. */
@@ -283,14 +298,21 @@ export function buildMade(made: Made, b: MadeBuild): MadeGroup[] {
   const groups = new Map<string, { part: string; finish: MadeFinish; solid: Solid }>()
   const fine = b.fine ?? 1
   let seed = 0
+  let gone = false
+  const bare = (s: Shape) => gone || (s.needs !== undefined && !!b.without?.(s.needs))
   const put = (shapes: readonly Shape[], part: string, frame: Frame) => {
     for (const s of shapes)
       for (const at of copies(s, frame)) {
         if (s.is === 'group') {
+          const was = gone
+          gone = bare(s)
           put(s.shapes, part, within(at, frameAt(s.at, s.turn)))
+          gone = was
           continue
         }
+        // (counted all the same: what is left has the grain it had)
         const n = seed++
+        if (bare(s)) continue
         const roll = (k: number) => chance(n, k)
         const paint = (key: string, tone = s.tone): Solid => {
           const of = made.of[key] ?? 'plain'
