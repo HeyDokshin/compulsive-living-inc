@@ -220,6 +220,7 @@ float hardBare = 0.0;
  */
 vec2 hardSurfaceDetail(vec3 p, vec3 n, float kind, float edge, float seam, float px) {
   if (kind < 0.5) return vec2(0.0);
+  if (kind > 20.5) return vec2(0.3 * (noise3(p * vec3(0.35, 0.9, 0.9)) - 0.5), 0.0); // fire: brighter and darker tongues
   vec2 d = kind < 3.5 ? woodSurface(p, n, kind, px)
          : kind < 4.5 ? stoneSurface(p, px)
          : kind < 5.5 ? paintSurface(p, n, px)
@@ -282,6 +283,7 @@ float hardGloss(float kind) {
        : kind < 17.5 ? 0.12
        : kind < 18.5 ? 0.5    // wax
        : kind < 19.5 ? 0.5    // iron
-       : 0.88;                // enamel
+       : kind < 20.5 ? 0.88   // enamel
+       : 0.0;                 // fire
 }
 `

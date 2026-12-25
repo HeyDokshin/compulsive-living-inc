@@ -129,7 +129,7 @@ A model's front faces the last row of each layer. Files from [MagicaVoxel](https
 }
 ```
 
-Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
+Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `flame` (fire: it shines by day as well), `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
 
 | Shape | Fields |
 |---|---|

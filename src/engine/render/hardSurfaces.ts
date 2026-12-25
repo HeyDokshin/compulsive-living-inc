@@ -28,5 +28,7 @@ export const HARD_SURFACES = {
   iron: 19,
   /** A thick glossy coat on tin. */
   enamel: 20,
+  /** Fire: it shines by itself, by day as well. */
+  flame: 21,
 } as const
 export type HardSurface = keyof typeof HARD_SURFACES
