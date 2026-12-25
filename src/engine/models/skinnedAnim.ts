@@ -57,6 +57,9 @@ function layOver(list: readonly Laid[], share: number): void {
   }
 }
 
+/** Before the name of a clip played once, among the tracks. */
+const ONCE = 'once:'
+
 /** A clip in the mix: how much of it there is now and how much there should be. */
 interface Track {
   action: AnimationAction
@@ -180,11 +183,15 @@ export class Anim implements SkinnedAnim {
   private track(name: string, list: Track[]): Track | undefined {
     const clip = this.clip(name)
     if (!clip || !this.mixer) return undefined
-    let tr = this.tracks.get(clip.name)
+    // a clip that is looped may be played once over itself: that is another track with an action of its own
+    const once = list === this.shots
+    const key = once ? ONCE + clip.name : clip.name
+    let tr = this.tracks.get(key)
     if (!tr) {
-      tr = { action: this.mixer.clipAction(clip), weight: 0, target: 0 }
+      const taken = this.tracks.has(once ? clip.name : ONCE + clip.name)
+      tr = { action: this.mixer.clipAction(taken ? clip.clone() : clip), weight: 0, target: 0 }
       tr.action.setEffectiveWeight(0)
-      this.tracks.set(clip.name, tr)
+      this.tracks.set(key, tr)
     }
     if (!list.includes(tr)) list.push(tr)
     return tr
@@ -242,7 +249,7 @@ export class Anim implements SkinnedAnim {
 
   rest(name: string): void {
     const clip = this.clip(name)
-    if (this.shot && clip && this.shot === this.tracks.get(clip.name)) this.shot.target = 0
+    if (this.shot && clip && this.shot === this.tracks.get(ONCE + clip.name)) this.shot.target = 0
   }
 
   jar(degrees: number, hold: number): void {
