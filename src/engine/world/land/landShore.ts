@@ -1,8 +1,10 @@
 /** The water round a chunk's land: where the shore lies and faces, how wet the ground is near it. */
-import { LIQUID_INSET, valueNoise } from '../mesher/mesher'
+import { LIQUID_INSET } from '../mesher/mesher'
+import { shoreSoftAt, type ShoreSoft } from './bank'
 import type { LandGrid } from './landGrid'
-import { DRY, SHORE_FILL, SHORE_SAY, type LandInput } from './landParams'
+import { DRY, SHORE_SAY, type LandInput } from './landParams'
 import type { landSide } from './landSide'
+import { shelfAt, type ShelfHit } from './shelf'
 
 /** Once per chunk, for the layers `y0 … y1` with something to draw: `softAt` and `wetAt` write into `soft` and `wet` (nothing is allocated per point). */
 export function landShore(grid: LandGrid, { sideAt }: ReturnType<typeof landSide>, input: LandInput, y0: number, y1: number) {
@@ -24,11 +26,8 @@ export function landShore(grid: LandGrid, { sideAt }: ReturnType<typeof landSide
         surfOf[i] = y + 1 - LIQUID_INSET
         break
       }
-  /**
-   * The shore at a point, seen softly: which way the water lies (a unit vector times how sure that is, 0…1), and how far
-   * the shore is drawn off its cells there. A function of the place alone: layers and chunks agree.
-   */
-  const soft = { nx: 0, nz: 0, dx: 0, dz: 0 }
+  /** The shore at a point, seen softly (`shoreSoftAt`): layers and chunks agree. */
+  const soft: ShoreSoft = { nx: 0, nz: 0, dx: 0, dz: 0 }
   const shoreWarp = p.shoreWarp ?? 0
   // per cell: is there both land and water near enough to matter (0 — not asked yet, 1 — no, 2 — yes)?
   const coast = new Uint8Array(LAYER)
@@ -42,38 +41,18 @@ export function landShore(grid: LandGrid, { sideAt }: ReturnType<typeof landSide
     coast[i] = has === 3 ? 2 : 1
     return has === 3
   }
+  const seaAt = (x: number, z: number): number => (x < -pad || z < -pad || x >= sx + pad || z >= sz + pad ? -1 : surfOf[x + pad + (z + pad) * PX]! >= 0 ? 1 : 0)
+  const shelves = input.shelves ?? new Float32Array(0)
+  const shelf: ShelfHit = { w: 0, level: 0 }
   const softAt = (px: number, pz: number): void => {
     soft.nx = soft.nz = soft.dx = soft.dz = 0
     if (!coastAt(Math.floor(px), Math.floor(pz))) return
-    let sum = 0
-    let sea = 0
-    let gx = 0
-    let gz = 0
-    const cx = Math.floor(px)
-    const cz = Math.floor(pz)
-    for (let z = cz - SHORE_SAY; z <= cz + SHORE_SAY; z++)
-      for (let x = cx - SHORE_SAY; x <= cx + SHORE_SAY; x++) {
-        const ex = x + 0.5 - px
-        const ez = z + 0.5 - pz
-        const w = 1 - (ex * ex + ez * ez) / (SHORE_SAY * SHORE_SAY)
-        if (w <= 0 || x < -pad || z < -pad || x >= sx + pad || z >= sz + pad) continue
-        const in_ = surfOf[x + pad + (z + pad) * PX]! >= 0 ? 1 : 0
-        const ww = w * w
-        sum += ww
-        sea += ww * in_
-        gx += ww * ex * (2 * in_ - 1)
-        gz += ww * ez * (2 * in_ - 1)
-      }
-    const share = sea / sum
-    const l = Math.hypot(gx, gz) || 1
-    // (none of it in the open water or inland)
-    const sure = Math.min(1, share * (1 - share) * 8) * Math.min(1, (l / sum) * 3)
-    soft.nx = (gx / l) * sure
-    soft.nz = (gz / l) * sure
-    const wind = valueNoise((ox + px) * 0.55, (oz + pz) * 0.55, 131) - 0.5
-    const by = shoreWarp * Math.max(-1, Math.min(SHORE_FILL, (0.5 - share) * 7 + wind * 1.6))
-    soft.dx = soft.nx * by
-    soft.dz = soft.nz * by
+    shoreSoftAt(seaAt, px, pz, ox, oz, shoreWarp, soft)
+    if (!shelves.length || (!soft.dx && !soft.dz)) return
+    // (what stands at the water's edge stands on the edge of its cell)
+    const firm = 1 - shelfAt(shelves, ox + px, oz + pz, shelf).w
+    soft.dx *= firm
+    soft.dz *= firm
   }
   const wet = { under: 0, near: 0 }
   /**

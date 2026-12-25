@@ -25,6 +25,8 @@ export class VoxelWorld {
   readonly dirty = new Set<number>()
   /** Blocks from a chunk's edge that still change how its neighbours look (rounded meshing reads them). */
   neighbourReach = 1
+  /** Goes up with every change of a block: what was read off the world before is out of date. */
+  revision = 0
   /**
    * World coordinates of the first cell (0 for the island). Rooms sit far off the island, so things
    * in a room never share cells with things outside. Chunks keep local indices.
@@ -60,6 +62,7 @@ export class VoxelWorld {
         this.chunks.push({ cx, cz, data: new Uint16Array(CHUNK_SIZE * CHUNK_SIZE * height), version: 0 })
       }
     }
+    this.revision++
     this.markAllDirty()
   }
 
@@ -106,6 +109,7 @@ export class VoxelWorld {
     const was = c.data[i]!
     c.data[i] = num
     c.version++
+    this.revision++
     this.dirty.add(ci)
     // Faces, ambient occlusion and the rounded surface of neighbours depend on this block.
     const lx = x & 15
@@ -154,6 +158,7 @@ export class VoxelWorld {
     const base = (x & 15) + (z & 15) * 16
     for (let y = Math.max(0, y0); y < Math.min(this.height, y1); y++) c.data[base + y * 256] = num
     c.version++
+    this.revision++
   }
 
   /** Y of the first empty cell above the highest block matching `test` (default: any non-air). */

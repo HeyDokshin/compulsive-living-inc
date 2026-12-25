@@ -1,9 +1,7 @@
 /**
- * How high the ground is drawn above the blocks' tops, for what stands on it: the island's swells, small hills and
- * snow; on an islet (a place of its own under the open sky) the snow alone, as its land is drawn without the rest.
+ * How high the ground is drawn above the blocks' tops, for what stands on it: the island's swells, small hills, bent
+ * edges and snow; on an islet (a place of its own under the open sky) the snow alone, as its land is drawn without the rest.
  */
-import type { EngineConfig } from '../engineConfig'
-import { swellAt } from '../world/land/swell'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { ChunkRenderer } from './ChunkRenderer'
 import type { GroundCover } from './GroundCover'
@@ -15,7 +13,6 @@ export interface DrawnGroundParts {
   /** Rebuild the hills if they are out of date. */
   syncHills(): void
   cover: Pick<GroundCover, 'snowDepth' | 'puddle'>
-  terrain(): Pick<EngineConfig['render']['terrain'], 'swell' | 'swellScale'>
   /** A block walked on that is drawn otherwise, by a plugin (a pier's deck). */
   isDeck(blockId: string): boolean
 }
@@ -49,13 +46,12 @@ export class DrawnGround {
     return !this.o.island.round || this.o.hills.isFlat(x, z)
   }
 
-  /** The drawn ground over the blocks' tops at world (x, z). */
-  lift(x: number, z: number): number {
+  /** The drawn ground over the blocks' tops at world (x, z), to one who stands at height `y`; without it, on the column's own top. */
+  lift(x: number, z: number, y?: number): number {
     if (this.room) return this.snowAway(this.room, x, z)
     if (this.bare(x, z)) return 0
     if (this.o.hills.dirty) this.o.syncHills()
-    const tr = this.o.terrain()
-    return this.o.cover.snowDepth(x, z) + swellAt(x, z, tr.swell, tr.swellScale) + this.o.hills.lift(x, z)
+    return this.o.cover.snowDepth(x, z) + this.o.hills.lift(x, z, y)
   }
 
   /** How deep the snow lies at world (x, z) (blocks). */

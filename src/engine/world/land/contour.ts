@@ -102,6 +102,23 @@ export function onLand(solid: SolidCell, x: number, z: number): boolean {
 }
 const scratch: Edge = { d: 0, nx: 0, nz: 0 }
 
+/**
+ * The way (`out.nx`, `out.nz`, blocks) from a point of the arc round a cell's lone corner out to the cell's own straight
+ * side, seen from the cell's middle; nothing at any other corner. What stands on the cell needs the whole of it.
+ */
+export function toSquare(mask: CornerMask, u: number, v: number, out: Edge): Edge {
+  out.nx = out.nz = 0
+  if (mask !== 1 && mask !== 2 && mask !== 4 && mask !== 8) return out
+  const su = mask === 1 || mask === 4 ? -1 : 1
+  const sv = mask === 1 || mask === 2 ? -1 : 1
+  const near = Math.min(u * su, v * sv)
+  if (near <= 0 || near >= 0.5) return out
+  const k = 0.5 / (0.5 - near) - 1
+  out.nx = (u - su * 0.5) * k
+  out.nz = (v - sv * 0.5) * k
+  return out
+}
+
 /** Pieces an arc is cut into for walking against it. */
 const ARC_PIECES = 4
 

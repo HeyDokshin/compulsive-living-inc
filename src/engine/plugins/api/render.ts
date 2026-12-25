@@ -213,10 +213,11 @@ export interface RenderApi {
     ground: {
       /**
        * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the
-       * ground's soft swells and the snow's slabs in winter (on an islet the snow alone, 0 in closed rooms).
+       * ground's soft swells, its edges bent down (a terrace's lip, a shore) and the snow's slabs in winter (on an islet
+       * the snow alone, 0 in closed rooms). `y`: the height of the blocks' top one means, where two levels meet; without it, the column's own.
        * Entities are drawn on it already; markers and things a plugin draws itself on the ground add it.
        */
-      lift(x: number, z: number): number
+      lift(x: number, z: number, y?: number): number
       /** Exact tops of steps drawn by a room; remove them when its shell is disposed (they also go when the plugin unloads). */
       addTreads(boards: readonly Tread[]): () => void
       /**
@@ -484,7 +485,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         setLit: (e, k) => game.renderer.setLit(e, k),
       },
       ground: {
-        lift: (x, z) => game.renderer.groundLift(x, z),
+        lift: (x, z, y) => game.renderer.groundLift(x, z, y),
         addTreads: (boards) => {
           // (the plugin's steps go with it, whether or not it took them away itself)
           return track(game.renderer.entityRenderer.footSurfaces.add(boards))

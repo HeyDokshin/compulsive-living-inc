@@ -24,7 +24,6 @@ function winter() {
     hills: { dirty: false, isFlat: (x) => flat.has(Math.floor(x)), lift: () => 0.25 },
     syncHills: () => undefined,
     cover,
-    terrain: () => ({ swell: 0, swellScale: 1 }),
     isDeck: (id) => id === 'piers:deck',
   })
   const islet = new VoxelWorld(island.palette)

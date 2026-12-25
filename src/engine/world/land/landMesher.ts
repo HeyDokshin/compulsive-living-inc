@@ -5,15 +5,17 @@
  * Pure: runs in a worker and in tests.
  */
 import { tintAt, type MeshOutput } from '../mesher/mesher'
-import { edgeAt, FAR, type Edge } from './contour'
+import { bankBend, bankOut, bankRunAt, type BankRun } from './bank'
+import { edgeAt, FAR, toSquare, type Edge } from './contour'
 import { sampleHillAndGrad, type HillSample } from './hills'
 import { landGrid } from './landGrid'
 import { landMaterials } from './landMaterials'
 import { LandOut } from './landOut'
-import { BANK_OUT, PIT_DEPTH, PIT_SHORT, ROWS, SHORE_OUT, SHORE_WIDTH, type LandInput } from './landParams'
+import { PIT_SHORT, ROWS, SHORE_WIDTH, type LandInput } from './landParams'
 import { landShore } from './landShore'
 import { landSide } from './landSide'
 import { landWaterMesher } from './landWater'
+import { layAt, shelfAt, type GroundLay, type ShelfHit } from './shelf'
 import { swellAt } from './swell'
 
 export { LAND_PAD, type LandInput, type LandParams } from './landParams'
@@ -34,7 +36,7 @@ export function meshLand(input: LandInput): MeshOutput {
   const { vol, sx, sy, sz, table, land: p } = input
   const k = Math.max(1, Math.round(p.subdiv)) | 1
   const grid = landGrid(input)
-  const { LAYER, isLiquid, isSolid, solid, liquid, shut } = grid
+  const { LAYER, isLiquid, isSolid, solid } = grid
 
   const ground = new LandOut()
   const water = new LandOut()
@@ -78,25 +80,34 @@ export function meshLand(input: LandInput): MeshOutput {
   const side = landSide(grid, input)
   const { soft, softAt, wet, wetAt } = landShore(grid, side, input, y0, y1)
 
-  const hills = input.hills
+  const { hills, shelves = new Float32Array(0) } = input
+  const lay: GroundLay = { swell, swellScale, hills, shelves }
   const hillSample: HillSample = { h: 0, gx: 0, gz: 0 }
+  const shelf: ShelfHit = { w: 0, level: 0 }
   const push = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): number => {
     if (swell > 0 || hills) {
       // the ground rises and falls softly as a whole: its normals tilt with it
+      const wx = ox + px
+      const wz = oz + pz
       let lift = 0
       let gx = 0
       let gz = 0
-      if (swell > 0) {
-        const s = swellAt(ox + px, oz + pz, swell, swellScale)
-        lift += s
-        gx += (swellAt(ox + px + 0.1, oz + pz, swell, swellScale) - s) / 0.1
-        gz += (swellAt(ox + px, oz + pz + 0.1, swell, swellScale) - s) / 0.1
-      }
-      if (hills) {
-        sampleHillAndGrad(hills, ox + px, oz + pz, hillSample)
-        lift += hillSample.h
-        gx += hillSample.gx
-        gz += hillSample.gz
+      if (shelves.length && shelfAt(shelves, wx, wz, shelf).w > 0) {
+        lift = layAt(lay, wx, wz)
+        gx = (layAt(lay, wx + 0.1, wz) - lift) / 0.1
+        gz = (layAt(lay, wx, wz + 0.1) - lift) / 0.1
+      } else {
+        if (swell > 0) {
+          lift = swellAt(wx, wz, swell, swellScale)
+          gx = (swellAt(wx + 0.1, wz, swell, swellScale) - lift) / 0.1
+          gz = (swellAt(wx, wz + 0.1, swell, swellScale) - lift) / 0.1
+        }
+        if (hills) {
+          sampleHillAndGrad(hills, wx, wz, hillSample)
+          lift += hillSample.h
+          gx += hillSample.gx
+          gz += hillSample.gz
+        }
       }
       py += lift
       nx -= gx * ny
@@ -187,64 +198,25 @@ export function meshLand(input: LandInput): MeshOutput {
     const j = Math.floor(pz + 0.5)
     return edgeAt(m[i + 1 + (j + 1) * MX]!, px - i, pz - j, e)
   }
-  /** The bank at a point: where it begins and ends, whether it goes into water and whether it is the wall of a pit (0…1). */
-  const run = { top: 0, bottom: 0, shore: 0, pit: 0 }
+  const run: BankRun = { top: 0, bottom: 0, shore: 0, pit: 0 }
+  /** How much of the edge's bend is left at the last point asked (`runAt`): none on a shelf of that ground. */
+  let bent = 1
   const runAt = (y: number, px: number, pz: number): void => {
+    bankRunAt(grid, sy, y, px, pz, run)
+    bent = shelves.length ? 1 - shelfAt(shelves, ox + px, oz + pz, shelf, y + 1).w : 1
+  }
+  /** What stands at a corner of the land has the whole of its cell under it, on every layer alike: `soft` is moved by that. */
+  const squareUp = (px: number, pz: number): void => {
+    const { w } = shelfAt(shelves, ox + px, oz + pz, shelf)
+    if (w <= 0) return
     const i = Math.floor(px + 0.5)
     const j = Math.floor(pz + 0.5)
-    let w = 0
-    run.top = run.bottom = run.shore = run.pit = 0
-    for (let s = 0; s < 4; s++) {
-      // the two cells either side of a middle of the corner's square
-      const ax = s === 1 || s === 3 ? (s === 1 ? i : i - 1) : i - 1
-      const az = s === 0 || s === 2 ? (s === 0 ? j - 1 : j) : j - 1
-      const bx = s === 1 || s === 3 ? ax : i
-      const bz = s === 1 || s === 3 ? j : az
-      const sa = solid(ax, y, az)
-      if (sa === solid(bx, y, bz)) continue
-      const hx = sa ? ax : bx
-      const hz = sa ? az : bz
-      const lx = sa ? bx : ax
-      const lz = sa ? bz : az
-      let t = y
-      while (t < sy && solid(hx, t + 1, hz) && !solid(lx, t + 1, lz)) t++
-      let b = y
-      while (b > 0 && solid(hx, b - 1, hz) && !solid(lx, b - 1, lz)) b--
-      const mx = s === 1 ? i + 0.5 : s === 3 ? i - 0.5 : i
-      const mz = s === 0 ? j - 0.5 : s === 2 ? j + 0.5 : j
-      const d = Math.hypot(px - mx, pz - mz)
-      const g = 1 / (d * d + 1e-9)
-      run.top += (t + 1) * g
-      run.bottom += b * g
-      const sea = liquid(lx, t, lz)
-      run.shore += (sea ? 1 : 0) * g
-      run.pit += (!sea && t + 1 - b <= PIT_DEPTH && (shut(lx, y, lz, 1, 0) || shut(lx, y, lz, 0, 1)) ? 1 : 0) * g
-      w += g
-    }
-    if (!w) {
-      run.top = y + 1
-      run.bottom = y
-      return
-    }
-    run.top /= w
-    run.bottom /= w
-    run.shore /= w
-    run.pit /= w
+    toSquare(masks[i + 1 + (j + 1) * MX]!, px - i, pz - j, e)
+    soft.dx += e.nx * w
+    soft.dz += e.nz * w
   }
-  /** How far a bank's face is out from the outline at height h. */
-  const outAt = (h: number): number => {
-    const down = run.top - h
-    const up = h - run.bottom
-    const foot = Math.max(0, 1 - up / 0.55)
-    const bank = Math.min(BANK_OUT, down * p.lean + p.foot * foot * foot)
-    return bank + (Math.min(SHORE_OUT, down * p.shoreLean) - bank) * run.shore
-  }
-  /** How far the edge of the ground bends down, `d` from the outline. */
-  const bend = (d: number): number => {
-    const inner = Math.max(0, 1 - d / p.lipWidth)
-    const shore = Math.max(0, 1 - d / SHORE_WIDTH)
-    return p.lip * inner * inner * (1 - run.shore) + p.shoreDrop * shore * shore * run.shore
-  }
+  const outAt = (h: number): number => bankOut(p, run, h)
+  const bend = (d: number): number => bankBend(p, d, run.shore) * bent
 
   /** A point of the bank below a crossing of layer y at height h, after `runAt` there: where it lies and faces. */
   const at0 = { x: 0, h: 0, z: 0, down: 0, nx: 0, ny: 0, nz: 0 }
@@ -342,6 +314,7 @@ export function meshLand(input: LandInput): MeshOutput {
         // the ground ends exactly where the bank's first row lies, and faces the same way: snow lifts both alike
         const under = anyUp && measure(above, x, z).d > d - 1e-4
         softAt(x, z)
+        if (shelves.length) squareUp(x, z)
         const c: Crossing = { top: -1, wall: -1, x, z, nx, nz, under, soft: { ...soft } }
         face(c, y, y + 1)
         c.top = topVertex(at0.x, at0.h, at0.z, at0.nx, at0.ny, at0.nz, y, under ? 1 - p.ao : 1 + (p.rim ?? 0) * (1 - run.shore))

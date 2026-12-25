@@ -22,6 +22,7 @@ import { MesherStalled, type MesherPool } from '../world/mesher/MesherPool'
 import type { MeshBuffers, TintParams } from '../world/mesher/mesher'
 import { HILL_SLICE_PAD, sliceHillField, type HillField } from '../world/land/hills'
 import { LAND_PAD, type LandParams } from '../world/land/landMesher'
+import { shelvesNear } from '../world/land/shelf'
 import type { BlockAtlas } from './BlockAtlas'
 import { createTerrainMaterial, createWaterMaterial } from './terrainMaterial'
 import { createVoxelMaterial } from './voxelMaterial'
@@ -54,6 +55,8 @@ export class ChunkRenderer {
   round: LandParams | null = null
   /** Smooth walkable small-hills field for the rounded island (null = disabled). */
   hills: HillField | null = null
+  /** The level shelves under what stands on it (`world/land/shelf.ts`). */
+  shelves = new Float32Array(0)
   aoCurve: [number, number, number, number] = [0.5, 0.68, 0.84, 1]
   /** See MeshInput.maxMerge. Change → call remeshAll(). */
   maxMerge = Infinity
@@ -144,6 +147,7 @@ export class ChunkRenderer {
       world.neighbourReach = pad
       const chunk = world.chunks[ci]!
       const hills = round && this.hills ? sliceHillField(this.hills, chunk.cx, chunk.cz, 16, 16, Math.max(pad + 1, HILL_SLICE_PAD)) : undefined
+      const shelves = round ? shelvesNear(this.shelves, chunk.cx * 16, chunk.cz * 16, chunk.cx * 16 + 16, chunk.cz * 16 + 16) : undefined
       this.pool
         .mesh(
           round
@@ -158,6 +162,7 @@ export class ChunkRenderer {
                 tint,
                 origin: [chunk.cx * 16, chunk.cz * 16],
                 ...(hills ? { hills } : {}),
+                ...(shelves ? { shelves } : {}),
               }
             : {
                 vol: world.paddedVolume(ci),
