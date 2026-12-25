@@ -36,6 +36,8 @@ const full = (id: string) => (id.includes(':') ? id : `collection:${id}`)
 
 export const INSECTS = [...MODELS.keys()]
 export const insect = (id: string): InsectDef => InsectSchema.parse(MODELS.get(full(id))!.insect)
+/** What its colours are called. */
+export const colours = (id: string): string[] => Object.keys(MODELS.get(full(id))!.palette)
 /** Those that have legs to walk on. */
 export const walkers = () => INSECTS.filter((id) => insect(id).legs.some((l) => l.use !== 'hold'))
 
@@ -133,8 +135,7 @@ export function standIn(id: string) {
     toes: () => body.feet.plan.legs.flatMap((l, i) => (l.use === 'hold' ? [] : [toeOf(i).toArray()])),
     /** The drawn body: how long it is, its lowest and highest point (blocks), skinned as the picture has it. */
     spread: () => {
-      const model = MODELS.get(full(id))!
-      const geo = buildInsect(def, Object.keys(model.palette))
+      const geo = buildInsect(def, colours(id))
       root.updateMatrixWorld(true)
       const inverse = new Matrix4().copy(inside.matrixWorld).invert()
       const bones = geo.bones.map((b) => ({ m: new Matrix4().multiplyMatrices(inverse, root.getObjectByName(b.name)!.matrixWorld), at: new Vector3(...b.at) }))

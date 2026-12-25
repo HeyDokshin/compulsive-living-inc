@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { TREE_VERTEX } from '../../../src/engine/models/leafShader'
-import { BOUGH, boughLean, CROWN_BEND, crownLean, gustAt, gustGain, gustWave, WIND_DELAY, WIND_GLSL, WIND_DIR } from '../../../src/engine/render/wind'
+import {
+  BOUGH,
+  boughLean,
+  CROWN_BEND,
+  crownLean,
+  gustAt,
+  gustGain,
+  gustWave,
+  plantLean,
+  WIND_DELAY,
+  WIND_GLSL,
+  WIND_DIR,
+} from '../../../src/engine/render/wind'
 
 describe('the gusts of the wind', () => {
   const wave = gustWave(22, 5, 0.7)
@@ -80,5 +92,26 @@ describe('what hangs on a crown', () => {
   })
   it('its shader bends by the same numbers', () => {
     expect(TREE_VERTEX).toContain(`(${CROWN_BEND.still} + uGust.w * ${CROWN_BEND.gust} * lean`)
+  })
+})
+
+describe('what sits on a plant', () => {
+  const wave = gustWave(14, 5, 0.6)
+  const lean = (y: number, rotY = 0, wind = 1, time = 3) => {
+    const out = { x: 0, z: 0 }
+    plantLean(4.5, 7.5, rotY, y, time, wave, wind, out)
+    return out
+  }
+  it('goes with it: not at its root, the more the higher and the stronger the wind', () => {
+    const far = (l: { x: number; z: number }) => Math.hypot(l.x, l.z)
+    expect(far(lean(0))).toBe(0)
+    expect(far(lean(-1))).toBe(0)
+    expect(far(lean(0.8))).toBeCloseTo(far(lean(0.4)) * 2)
+    expect(far(lean(0.8, 0, 2))).toBeGreaterThan(far(lean(0.8)))
+  })
+  it('the way its flower is turned turns the sway with it, as in the shader: it bends the plant before it is placed', () => {
+    const [a, b] = [lean(0.8), lean(0.8, Math.PI / 2)]
+    expect(b.x).toBeCloseTo(a.z)
+    expect(b.z).toBeCloseTo(-a.x)
   })
 })
