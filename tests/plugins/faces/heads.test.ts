@@ -24,6 +24,7 @@ describe('a head in a conversation', () => {
     const head = settle(fresh(), { x: 1, y: 0, z: 1 }, -6)
     expect(head.up).toBeCloseTo(-6, 1)
     expect(head.held).toBe(true)
-    expect(settle(head, null).held).toBe(false)
+    // (straight, not nearly: whoever plays it writes it no more)
+    expect(settle(head, null)).toEqual({ turn: 0, up: 0, held: false })
   })
 })

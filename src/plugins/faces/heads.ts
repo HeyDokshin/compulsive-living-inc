@@ -31,4 +31,5 @@ export function headTo(head: HeadPose, at: { x: number; y: number; z: number } |
   head.turn += (turn - head.turn) * k
   head.up += (up - head.up) * k
   head.held = !!at || Math.abs(head.turn) + Math.abs(head.up) > STRAIGHT
+  if (!head.held) head.turn = head.up = 0
 }

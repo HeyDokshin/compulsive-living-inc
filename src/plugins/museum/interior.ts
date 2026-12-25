@@ -481,6 +481,7 @@ export function setupHall(
   api.systems.add({
     id: 'hall',
     phase: 'render',
+    before: ['faces:faces'], // the head it moves is then turned to whom she talks with
     run: ({ dt }) => {
       if (rebuildRoom) {
         rebuildRoom = false

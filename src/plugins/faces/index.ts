@@ -328,9 +328,10 @@ export default definePlugin({
         facing(root, atObj)
         v.y -= s.height
       }
+      const turned = s.head.held
       headTo(s.head, atObj ? v : null, moodLift(s.expr ?? s.mood) * cfg.headMood, cfg, frameDt)
       if (s.skull === undefined) s.skull = root.getObjectByName('head') ?? null
-      if (s.skull && s.head.held) {
+      if (s.skull && (turned || s.head.held)) {
         // (whoever moves the rig has bowed and tilted the head for this frame already)
         s.skull.rotation.y = (s.head.turn * Math.PI) / 180
         s.skull.rotation.x -= ((s.head.up - s.lips.beat * cfg.headBeat) * Math.PI) / 180
