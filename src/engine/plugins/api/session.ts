@@ -52,7 +52,8 @@ export interface SessionApi {
     readonly loaded: boolean
     /**
      * True when the loaded save had data for this plugin. False on a new island — and on an older
-     * save made before the plugin existed: that's the moment to set the island up for it.
+     * save made before the plugin existed: that's the moment to set the island up for it. False too when the
+     * data was there but could not be read: look whether your entities already stand before placing them.
      */
     readonly hasData: boolean
     saveNow(): Promise<void>
