@@ -27,6 +27,7 @@ export { VIEW_MODES, nextView } from '../engine/render/viewModes'
 export type { ViewMode } from '../engine/render/viewModes'
 export type { EntityQuery, EntityOf } from '../engine/plugins/api/entityQuery'
 export type { FaceSlot } from '../engine/models/ModelLibrary'
+export type { Solid } from '../engine/models/solid'
 export type { EyeSlot } from '../engine/models/skinnedTypes'
 export type { EyePose } from '../engine/render/skinFace'
 export type {

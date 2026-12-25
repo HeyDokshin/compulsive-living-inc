@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, Uint8BufferAttribute, type BufferGeometry, type Texture } from 'three'
+import { Euler, Float32BufferAttribute, Matrix4, Uint8BufferAttribute, type BufferGeometry, type Texture } from 'three'
 import { setHardSurfaceAttributes } from '../render/hardSurface'
 import { LOD_MIN_TRIANGLES } from '../render/lod'
 import { setScratchCoordinates } from '../render/opticalFinish'
@@ -10,6 +10,7 @@ import type { ModelFabrics } from './ModelFabrics'
 import { flatGeometry, pictureTexture, PLAIN_GLOSS, resolveColors, setGlow, toGeometry } from './modelGeometry'
 import type { CharacterLook } from './modelTypes'
 import { buildPlant } from './plantMesh'
+import { insectGeometry } from './insectMesh'
 import { buildSdfGeometry } from './sdfBody'
 import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { buildThing, flatAxis, flatPicture, type ModelBuild } from './thingMesh'
@@ -65,6 +66,12 @@ export class ModelGeometries {
         geo.computeBoundingSphere()
         this.cache.set(key, geo)
       }
+      return { geo, key }
+    }
+    if (def.insect) {
+      const key = `${id}|insect|${palette ? JSON.stringify(palette) : ''}`
+      let geo = this.cache.get(key)
+      if (!geo) this.cache.set(key, (geo = insectGeometry(def.insect, def, resolveColors(model, def, palette))))
       return { geo, key }
     }
     if (def.wing && this.host.look.round) {
@@ -147,6 +154,18 @@ export class ModelGeometries {
     return { geo, key }
   }
 
+  /** A rig's part standing still where it hangs, turned as it rests: a wing of an insect that lies as a thing. */
+  placed({ geo, key }: { geo: BufferGeometry; key: string }, at: readonly [number, number, number], turn: readonly [number, number, number] = [0, 0, 0]) {
+    const name = `${key}|at:${at.join(',')}|${turn.join(',')}`
+    let own = this.cache.get(name)
+    if (!own) {
+      own = geo.clone().applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...turn)).setPosition(...at))
+      own.computeBoundingSphere()
+      this.cache.set(name, own)
+    }
+    return { geo: own, key: name }
+  }
+
   /** Build a coarse distance-LOD proxy (~4–5× fewer triangles) for high-poly instanced smooth/SDF models (E7). */
   lod(
     id: string,
@@ -170,7 +189,7 @@ export class ModelGeometries {
       }
       return { geo, key }
     }
-    if (def.plant || !this.host.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
+    if (def.plant || def.insect || !this.host.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
     const lodKey = `${baseKey}|lod`
     if (this.lodMisses.has(lodKey)) return undefined
     let lodGeo = this.cache.get(lodKey)

@@ -2,9 +2,7 @@
 import { DoubleSide, MeshLambertMaterial, type Material } from 'three'
 import type { SceneUniforms } from '../render/SceneUniforms'
 import { stylize } from '../render/style'
-
-/** How far one leans in a light breeze (a share of its height). */
-const SWAY = 0.1
+import { PLANT_SWAY } from '../render/wind'
 
 export const createPlantMaterial = (uniforms: SceneUniforms): Material =>
-  stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), { sway: SWAY, thin: true })
+  stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), { sway: PLANT_SWAY, thin: true })

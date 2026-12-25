@@ -34,7 +34,7 @@ export function inScene(o: Object3D): boolean {
 
 /** Palette overrides are keyed by the model's palette characters (e.g. recolor the shirt `t`). */
 export function resolveColors(model: VoxelModel, def: ModelDef, overrides?: Record<string, string>): string[] {
-  if (!overrides || (!def.layers && !def.sdf)) return model.colors
+  if (!overrides || (!def.layers && !def.sdf && !def.insect)) return model.colors
   const chars = Object.keys(def.palette)
   return model.colors.map((c, i) => (i === 0 ? c : (overrides[chars[i - 1]!] ?? c)))
 }
