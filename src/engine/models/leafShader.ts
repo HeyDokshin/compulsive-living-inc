@@ -222,6 +222,13 @@ vec4 bark = vec4(0.5, 0.0, 0.0, 0.0);
     #endif
   }
   if (leafMask < 1.0) {
+   if (vCrown.z > 0.9 && leafMask <= 0.0) {
+    // sawn through (cutMesh.ts): fresh wood with its rings
+    #ifdef USE_MAP
+      float ring = 0.5 + 0.5 * sin(length(vMapUv) * 13.0 + leafNoise(vLeafAt * 1.3).x * 4.0);
+      own = mix(vec3(0.32, 0.17, 0.075), vec3(0.6, 0.39, 0.2), 0.35 + 0.65 * ring);
+    #endif
+   } else {
     // bark: cracks darker, ridges lighter (a pale bark is smoother)
     float pale = smoothstep(0.12, 0.4, dot(own, LUMA));
     if (treeFine > 0.0) {
@@ -230,15 +237,19 @@ vec4 bark = vec4(0.5, 0.0, 0.0, 0.0);
     }
     // the foot is dark with earth
     own *= mix(vec3(0.5, 0.46, 0.4), vec3(1.0), smoothstep(-0.2, 1.8, vLeafAt.y + bark.x * 0.8));
-    if (uTrunkMoss > 0.0) {
-      // moss low on it, in tufts, on the side the midday sun misses
-      float low = 1.0 - smoothstep(1.0, 9.0, vLeafAt.y);
-      float shade = smoothstep(-0.5, 0.6, -vMossSide);
-      float tufts = leafNoise(vLeafAt * 0.62).x * 0.55 + leafNoise(vLeafAt * 2.7 + 5.0).x * 0.3 + bark.x * 0.15;
-      float moss = smoothstep(-0.06, 0.26, low * (0.2 + 0.8 * shade) * uTrunkMoss - tufts * 0.8);
-      vec3 green = mix(vec3(0.13, 0.2, 0.05), vec3(0.3, 0.4, 0.13), leafNoise(vLeafAt * 5.5).x);
-      own = mix(own, green, moss * 0.85);
+    // moss low on it: first in the cracks, then in tufts; more of it on the side the midday sun misses, with no line
+    // where that side begins (the side says only how much, the tufts where)
+    float low = 1.0 - smoothstep(0.5, 9.5, vLeafAt.y);
+    if (uTrunkMoss * low > 0.0) {
+      vec3 at = vLeafAt + 1.6 * leafNoise(vLeafAt * 0.9 + 3.7).yzw;
+      float tufts = leafNoise(at * 0.5).x * 0.45 + leafNoise(at * 1.7 + 5.0).x * 0.33 + leafNoise(vLeafAt * 5.3 + 9.0).x * 0.22;
+      tufts = smoothstep(0.24, 0.76, tufts) * 0.7 + bark.x * 0.3;
+      float moss = smoothstep(-0.06, 0.4, low * (0.42 + 0.5 * smoothstep(-1.0, 1.0, -vMossSide)) * uTrunkMoss * 1.25 - tufts * 0.8);
+      vec3 green = mix(vec3(0.12, 0.19, 0.05), vec3(0.3, 0.4, 0.13), leafNoise(vLeafAt * 5.5).x);
+      // (the bark's light and dark go on under it)
+      own = mix(own, green * mix(0.6, 1.2, smoothstep(0.1, 0.85, bark.x)), moss * 0.85);
     }
+   }
   }
   diffuseColor.rgb = mix(own, leaves, leafMask);
 }
