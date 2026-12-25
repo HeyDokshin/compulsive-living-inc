@@ -6,6 +6,7 @@
 # armR (radius), owner? (the rig's own character: joints stay, clips go into the file), remesh? (a voxel size: build a clean low-poly body from a detailed `src`), thin? (thin out what is behind this y first), spread? (degrees the arms are held off the body), rigid? (boxes that follow one bone) }
 # Afterwards run tools/models/close_seams.mjs on the full file: the importer splits the mesh along the picture's seams and
 # DECIMATE below thins each side on its own, which leaves holes between them (not with `remesh`: that skin is closed).
+# And tools/models/sleeves.mjs when sleeves are thicker than `armR`: what is past it stays on the spine.
 import json
 import math
 import sys

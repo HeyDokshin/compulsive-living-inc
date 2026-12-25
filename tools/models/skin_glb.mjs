@@ -50,6 +50,16 @@ export function readSkin(bytes) {
 }
 
 /**
+ * The bones a character's corners are held by, in the order their numbers mean.
+ * @param {Uint8Array} bytes
+ * @returns {string[]}
+ */
+export function boneNames(bytes) {
+  const { json } = open(bytes)
+  return json.skins[0].joints.map((/** @type {number} */ i) => json.nodes[i].name)
+}
+
+/**
  * The same file with another mesh.
  * @param {Uint8Array} bytes
  * @param {Skin} skin

@@ -249,12 +249,12 @@ export class SkinnedLibrary {
       const scale = k.height / Math.max(0.01, size.y)
       const soles = solesOf(scene, bounds.min.y)
       const steps = (role: string) => {
-        const s = measureSteps(scene, clips.get(roles[role] ?? role), soles, bounds.min.y, role === 'idle')
+        const s = measureSteps(scene, clips.get(roles[role] ?? role), soles, bounds.min.y, role)
         return { ...s, stride: s.stride * scale }
       }
       const walk = clips.get(roles.walk ?? 'walk')
       const leg = ['shinL', 'footL'].reduce((sum, n) => sum + (scene.getObjectByName(n)?.position.length() ?? 0), 0)
-      if (walk && k.clipsFrom) clips.set(walk.name, goodStride(walk, steps('walk'), leg * scale))
+      if (walk && k.clipsFrom) clips.set(walk.name, goodStride(scene, walk, soles, bounds.min.y, leg))
       const idleRise = steps('idle').rise
       const walkSteps = steps('walk')
       const runSteps = steps('run')

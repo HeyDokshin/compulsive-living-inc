@@ -88,6 +88,20 @@ describe('from one movement to another', () => {
     expect(again.angleTo(fresh.arm.quaternion)).toBeLessThan(0.02)
   })
 
+  it('plays once a clip that is looped, too, over itself', () => {
+    const { anim, arm, play } = figure()
+    anim.loop('chop', 0)
+    play(1)
+    const held = arm.quaternion.clone()
+    anim.once('chop')
+    play(0.4)
+    expect(arm.quaternion.angleTo(held)).toBeGreaterThan(1)
+    // it can be called off by its name, and the loop is there again
+    anim.rest('chop')
+    play(0.6)
+    expect(arm.quaternion.angleTo(held)).toBeLessThan(0.02)
+  })
+
   it('turns right round in a walk without a jerk', () => {
     const { view, anim, play } = figure()
     anim.gait(1, 1)

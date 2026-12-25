@@ -23,7 +23,7 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
-import { lodFurShells, TREE_LOD_DISTANCE } from './lod'
+import { isFarCharacter, lodFurShells, TREE_LOD_DISTANCE } from './lod'
 import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
@@ -271,7 +271,7 @@ export class EntityRenderer {
       const anim = view?.userData.skinned as SkinnedAnim | undefined
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       if (view) furOf(view)?.at(dist)
-      const far = dist > this.lodDistance
+      const far = isFarCharacter(dist, this.lodDistance)
       anim?.update(ctx.dt, e.biped && !away && !far && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined, far)
       const tilt = this.tilts.get(e)
       if (batched) {

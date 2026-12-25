@@ -16,7 +16,7 @@ import {
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { type Overlay } from './moves'
 import { stretchTurns } from './motion'
-import { contactsOf, evenSteps, fitRootMotion, riseOf, strideOf, strideUnder } from './rootMotion'
+import { contactsOf, fitRootMotion, riseOf, strideOf, strideUnder } from './rootMotion'
 import { FEET, type Sole } from './footPlacement'
 import { handOf } from './hands'
 import type { Lay, Template } from './skinnedTypes'
@@ -115,8 +115,8 @@ export interface Steps {
   rise: number
 }
 
-/** The steps of `clip`, from how the feet move; of one that goes nowhere (`stands`), both feet on the ground. */
-export function measureSteps(scene: Object3D, clip: AnimationClip | undefined, soles: readonly Sole[] | undefined, height: number, stands = false): Steps {
+/** The steps of `clip`, from how the feet move; standing (`role`: idle), both feet on the ground. */
+export function measureSteps(scene: Object3D, clip: AnimationClip | undefined, soles: readonly Sole[] | undefined, height: number, role?: string): Steps {
   const none: Steps = { stride: 0, contact: [new Float32Array(1).fill(1), new Float32Array(1).fill(1)], rise: 0 }
   if (!clip) return none
   const body = cloneSkinned(scene)
@@ -143,26 +143,32 @@ export function measureSteps(scene: Object3D, clip: AnimationClip | undefined, s
   }
   mixer.stopAllAction()
   const balls = feet.map((f) => f.ball)
-  if (stands) return { ...none, rise: soles ? riseOf(balls, none.contact, height) : 0 }
+  if (role === 'idle') return { ...none, rise: soles ? riseOf(balls, none.contact, height) : 0 }
   // by the ankles first, then by what stands still on the ground: the balls of the feet while they bear the weight
   const ankles = feet.map((f) => f.ankle)
   const about = strideOf(ankles, clip.duration)
-  const contact = evenSteps(contactsOf(balls[0]!, about), contactsOf(balls[1]!, about))
+  const contact = contactsOf(balls[0]!, balls[1]!, role === 'walk')
   const stride = strideUnder(balls, contact) || about
   return { stride, contact, rise: soles ? riseOf(balls, contact, height) : 0 }
 }
 
-/** While it bears the weight a walking foot goes back under the body by so many leg lengths: less is a shuffle, more a lunge. */
-const TREAD_LEGS = 1.3
+/** A loop of a walk goes so many leg lengths: less is a patter, more and the hips have to go down for the legs to reach. */
+const STRIDE_LEGS = 3.2
 const STRETCH = [0.6, 2.3] as const
 
-/** `clip` with its legs swung so much further, or less far, that it steps out well for legs so long (as `steps`, in one measure). */
-export function goodStride(clip: AnimationClip, { stride, contact }: Steps, leg: number): AnimationClip {
-  const down = (contact[0].reduce((a, b) => a + b, 0) / contact[0].length + contact[1].reduce((a, b) => a + b, 0) / contact[1].length) / 2
-  if (stride <= 0 || down <= 0) return clip
-  const by = Math.min(STRETCH[1], Math.max(STRETCH[0], (leg * TREAD_LEGS) / (stride * down)))
-  const tracks = clip.tracks.map((t) => (THIGH.test(t.name) ? new QuaternionKeyframeTrack(t.name, t.times, stretchTurns(t.values, by)) : t))
-  return new AnimationClip(clip.name, clip.duration, tracks)
+/** `clip` with its legs swung so much further, or less far, that a loop of it is a good stride for legs so long (the file's units). */
+export function goodStride(scene: Object3D, clip: AnimationClip, soles: readonly Sole[] | undefined, height: number, leg: number): AnimationClip {
+  let by = 1
+  let out = clip
+  // (further swung legs are down at other moments: once more from what came of it)
+  for (let i = 0; i < 3; i++) {
+    const { stride } = measureSteps(scene, out, soles, height, 'walk')
+    if (stride <= 0) return clip
+    by = Math.min(STRETCH[1], Math.max(STRETCH[0], (by * leg * STRIDE_LEGS) / stride))
+    const tracks = clip.tracks.map((t) => (THIGH.test(t.name) ? new QuaternionKeyframeTrack(t.name, t.times, stretchTurns(t.values, by)) : t))
+    out = new AnimationClip(clip.name, clip.duration, tracks)
+  }
+  return out
 }
 
 /** The topmost bone (its parent isn't a bone): the one carrying the root motion. */
