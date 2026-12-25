@@ -380,7 +380,7 @@ export default definePlugin({
       e.name = api.registry('items').get(pat ? rareItemId(piece.id, v.id, pat.id) : variantItemId(piece.id, v.id))?.name ?? piece.name
     }
 
-    const settle = setupSettle(api, cfg.settle)
+    const settle = setupSettle(api, cfg.settle, (id) => byItem.get(id)?.piece.model)
 
     // --- placing and taking back -------------------------------------------------------------
     const blocks = api.registry('blocks')
@@ -716,7 +716,7 @@ function setupGlow(
   piece: (id: string) => PieceDef | undefined,
 ) {
   const T = api.render.three
-  const group = api.render.add(new T.Group())
+  const group = api.render.add(new T.Group(), { cull: true })
   const c = document.createElement('canvas')
   c.width = c.height = 64
   const g = c.getContext('2d')!
@@ -848,8 +848,6 @@ function setupGlow(
   }
   let time = 0
   const decor = api.entities.query('decor', 'transform')
-  /** From the scene towards the camera (unit). */
-  const toCamera = new T.Vector3()
   api.systems.add({
     id: 'glow',
     phase: 'render',
@@ -857,7 +855,6 @@ function setupGlow(
       time += dt
       const n = Math.max(nightfall(api.time.sunHour), api.interiors.current ? cfg.indoorGlow : 0) * cfg.glow
       const cam = api.render.camera
-      toCamera.copy(cam.camera.position).sub(cam.target).normalize().multiplyScalar(cfg.haloForward)
       const yaw = (cam.targetYaw * Math.PI) / 180
       const sy = Math.sin(yaw)
       const cy = Math.cos(yaw)
@@ -877,7 +874,8 @@ function setupGlow(
         let l = lit.get(e)
         if (!l) {
           const color = lightOf(e.decor.piece, e.decor.variant)
-          const halo = new T.Sprite(new T.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }))
+          const mat = new T.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 })
+          const halo = new T.Sprite(api.render.stylize(mat, { nearer: cfg.haloForward }))
           halo.scale.setScalar(glow.size)
           group.add(halo)
           l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN], color }
@@ -889,7 +887,7 @@ function setupGlow(
         const here = api.interiors.roomAt(t.x, t.z)
         const shown = here === api.interiors.current
         const lift = shown ? api.render.ground.lift(t.x, t.z) : 0
-        l.halo.position.set(t.x, t.y + lift + glow.y, t.z).add(toCamera)
+        l.halo.position.set(t.x, t.y + lift + glow.y, t.z)
         l.halo.material.opacity = Math.min(1, n * flicker)
         l.halo.visible = l.halo.material.opacity > 0.01 && shown
         // light on the room: real where there are lamp lights, else painted pools (only in rooms:

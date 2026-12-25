@@ -14,8 +14,14 @@ export const SettleConfig = z
   })
   .prefault({})
 
-export function setupSettle(api: PluginApi, cfg: z.infer<typeof SettleConfig>) {
-  const landing = new Map<Entity, { age: number; high: number; arc: number }>()
+/** A frame that took longer (s) counts as this long: the first picture of a thing may take a while to make. */
+const FRAME = 1 / 30
+
+/** `modelOf`: the model an item is set down as, if it is furniture. */
+export function setupSettle(api: PluginApi, cfg: z.infer<typeof SettleConfig>, modelOf: (item: string) => string | undefined) {
+  /** `there`: its model has loaded, so that it can be seen landing. */
+  const landing = new Map<Entity, { age: number; high: number; arc: number; there: boolean }>()
+  let held: string | undefined
   const from = { x: 0, y: 0, z: 0, roll: 0 }
   const rules: TossRules = { seconds: 0, arc: 0, bounce: 0, squash: 0 }
   const pose: TossPose = { x: 0, y: 0, z: 0, roll: 0, tall: 1, size: 1 }
@@ -33,15 +39,29 @@ export function setupSettle(api: PluginApi, cfg: z.infer<typeof SettleConfig>) {
     id: 'settle',
     phase: 'render',
     run: ({ dt }) => {
+      // what is carried loads on the way: set down, it is there at once
+      const inventory = api.entities.player()?.inventory
+      const now = inventory && inventory.equipped !== null ? inventory.slots[inventory.equipped]?.id : undefined
+      if (now !== held) {
+        held = now
+        const model = now && modelOf(now)
+        if (model) void api.render.models.preload([model])
+      }
       for (const [e, l] of landing) {
-        l.age += dt
+        if (l.there) l.age += Math.min(dt, FRAME)
         if (!api.entities.has(e) || !show(e, l.age, l.high, l.arc)) landing.delete(e)
       }
     },
   })
+  const wait = async (e: Entity, l: { there: boolean }) => {
+    if (e.model?.ref) await api.render.models.preload([e.model.ref])
+    l.there = true
+  }
   const begin = (e: Entity, high: number, arc: number) => {
-    landing.set(e, { age: 0, high, arc })
+    const l = { age: 0, high, arc, there: false }
+    landing.set(e, l)
     show(e, 0, high, arc)
+    void wait(e, l)
   }
   return {
     /** Just set down here. */
