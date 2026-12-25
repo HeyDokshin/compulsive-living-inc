@@ -369,7 +369,9 @@ export default definePlugin({
     }
     api.events.on('time:day', ({ dayIndex }) => {
       for (const [id, p] of Object.entries(state.value.projects)) {
-        if (p.state !== 'funded' || dayIndex < p.day) continue
+        if (p.state !== 'funded') continue
+        p.day = Math.min(p.day, dayIndex + 1) // (the date was set back: overnight all the same)
+        if (dayIndex < p.day) continue
         const def = projects.get(id)
         if (def && build(def)) {
           p.state = 'built'

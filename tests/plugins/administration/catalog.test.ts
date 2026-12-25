@@ -58,7 +58,9 @@ describe('orders', () => {
     expect(arrivals(orders, 4).come).toHaveLength(0)
   })
 
-  it('an order from a later day (the date was set back) waits for its morning', () => {
-    expect(arrivals([{ item: 'a', day: 9 }], 3)).toEqual({ come: [], wait: [{ item: 'a', day: 9 }] })
+  it('an order from a later day (the date was set back) comes the next morning, not when its day comes round again', () => {
+    const { come, wait } = arrivals([{ item: 'a', day: 9 }], 3)
+    expect({ come, wait }).toEqual({ come: [], wait: [{ item: 'a', day: 3 }] })
+    expect(arrivals(wait, 4)).toEqual({ come: [{ item: 'a', day: 3 }], wait: [] })
   })
 })
