@@ -69,7 +69,7 @@ function treeMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, own:
   // its tip; on the bark, snow lies on what looks up, as on any thing.)
   const defines = cards
     ? '#define LEAF_CARDS\n#define SNOW_FACES_UP (vCrown.y * 2.0 - 1.06 + 0.2 * vLeafUv.y)\n'
-    : '#define SNOW_FACES_UP mix(thingUp.y - 0.35, vCrown.y * 2.0 - 1.0, vCrown.x)\n'
+    : '#define SNOW_FACES_UP mix(lies.y - 0.35, vCrown.y * 2.0 - 1.0, vCrown.x)\n'
   if (cards) material.normalMap = null
   material.onBeforeCompile = (shader) => {
     withTreeVertex(shader, own, defines)

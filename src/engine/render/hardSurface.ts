@@ -60,7 +60,10 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         flat varying float vHardSurface; varying vec3 vSurfacePos, vSurfaceNormal;
         ${soft ? 'varying float vSeam;' : ''}
         ${NOISE_TEXTURE_GLSL}
-        ${HARD_SURFACE_GLSL}`,
+        ${HARD_SURFACE_GLSL}
+        // the thing without the relief of what it is made of: snow lies on that (surfaceWeather.ts)
+        vec3 surfaceBare;
+        #define SNOW_LIES_ON surfaceBare`,
       )
       .replace(
         '#include <color_fragment>',
@@ -82,7 +85,8 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `if (vHardSurface > 0.5 && surfacePx < 0.6) {
+        `surfaceBare = normal;
+        if (vHardSurface > 0.5 && surfacePx < 0.6) {
           // its relief in the light: how the height changes a pixel over and a pixel up (worked out, not taken from the
           // neighbours: those come in squares of four)
           float hx = hardSurfaceDetail(vSurfacePos + surfaceDx, surfaceN, vHardSurface, surfaceEdge, surfaceSeam + surfaceSeamD.x, surfacePx).y - surfaceHere.y;
