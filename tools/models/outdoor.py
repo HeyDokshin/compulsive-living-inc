@@ -115,9 +115,9 @@ def barrel():
     high, belly, end = 15.6, 6, 4.9
     r = lambda y: end + (belly - end) * (1 - ((y - high / 2) / (high / 2)) ** 2)
     staves = [(r(high * i / 6), high * i / 6) for i in range(7)]
-    band = lambda y, w=1.15: turned('k', (0, y, 0), ((r(y) - .1, 0), (r(y) + .26, .04), (r(y + w) + .26, w - .04), (r(y + w) - .1, w)), edge=.07, sides=28)
+    band = lambda y, w=1.15: turned('k', (0, y, 0), ((r(y) - .25, 0), (r(y) + .24, .04), (r(y + w) + .24, w - .04), (r(y + w) - .25, w)), edge=.07, sides=32)
     shapes = [
-        turned('p', (0, 0, 0), ((end - .5, 0), *staves, (end - .75, high), (end - .75, high - 1)), ribs=(14, .07), edge=.12),
+        turned('p', (0, 0, 0), ((end - .5, 0), *staves, (end - .75, high), (end - .75, high - 1)), ribs=(14, .026), edge=.12),
         *[band(y) for y in (.55, 3.7, high - 4.8, high - 1.75)],
         # its lid: boards let into the staves, a crosspiece over them
         *[panel('P', (x, high - .85, z), size=(2.7, d), thick=.6, turn=(-90, 0, 0), grain='y') for x, z, d in ((-2.75, 3.1, 6.2), (0, 4.15, 8.3), (2.75, 3.1, 6.2))],
@@ -158,8 +158,8 @@ def planter():
 
 def flower_pot():
     pot = [
-        turned('p', (0, 0, 0), ((3.5, 0), (4, .5), (4.1, 1), (3.7, 1), (3.5, .6)), edge=.18),
-        turned('p', (0, .5, 0), ((2.7, 0), (3.75, 4.2), (4.35, 4.3), (4.5, 5.9), (3.8, 5.9), (3.65, 4.9)), edge=.24),
+        turned('p', (0, 0, 0), ((3.5, 0), (4, .5), (4.1, 1), (3.7, 1), (3.5, .6)), edge=.18, sides=28),
+        turned('p', (0, .5, 0), ((2.7, 0), (3.75, 4.2), (4.35, 4.3), (4.5, 5.9), (3.8, 5.9), (3.65, 4.9)), edge=.24, sides=28),
         turned('e', (0, 5.1, 0), ((3.75, 0), (2.5, .5), (0, .7)), edge=0),
     ]
     green = [leaf('l', (.3 * math.cos(math.radians(a)), 5.6, .3 * math.sin(math.radians(a))), 4.7 - .5 * (i % 2), 3.1, yaw=a, rise=48 - 26 * (i % 2), curl=-85, cup=.2, outline='heart', tone=1 - .08 * (i % 3)) for i, a in enumerate(range(0, 360, 40))]
@@ -215,7 +215,7 @@ def bonfire():
     return model(
         'decor:bonfire',
         {'s': '#b9bcc6', 'S': '#9a9ca6', 'w': '#6e4a34', 'W': '#d3a26c', 'k': '#38302e', 'f': '#ff9a3c', 'y': '#ffcb4a', 'r': '#f2603a', 'h': '#c99a62', 'm': '#fff6e6'},
-        {'s': 'stone', 'S': 'stone', 'w': 'bark', 'W': 'wood', 'k': 'stone', 'f': 'plain', 'y': 'plain', 'r': 'plain', 'h': 'bark', 'm': 'wax'},
+        {'s': 'stone', 'S': 'stone', 'w': 'bark', 'W': 'wood', 'k': 'stone', 'f': 'flame', 'y': 'flame', 'r': 'flame', 'h': 'bark', 'm': 'wax'},
         [
             *stones, turned('k', (0, -.1, 0), ((4.8, 0), (3.4, .5), (0, .8)), edge=0, sides=16), *logs,
             *[ball('r', (x, .6, z), .5, .8, sides=6) for x, z in ((2.2, 1.3), (-1.9, 1.9), (.5, -2.6))],
@@ -223,7 +223,7 @@ def bonfire():
             tube('h', ((6.1, .2, 3.6), (4.7, 3, 2.7), (2.9, 6.1, 1.7)), (.24, .17), sides=5),
             group(turned('m', (0, -.6, 0), ((.55, 0), (.62, .2), (.62, 1.05), (.5, 1.3)), edge=.16, sides=10), at=(3.1, 5.8, 1.8), turn=(0, 0, 32)),
         ],
-        parts={'fire': part((0, .3, 0), *fire)}, glow={'f': .85, 'y': 1, 'r': .7}, dye='sS', note=NOTE)
+        parts={'fire': part((0, .3, 0), *fire)}, glow={'f': .22, 'y': .32, 'r': .18}, dye='sS', note=NOTE)
 
 
 def stone_lantern():
@@ -316,7 +316,7 @@ def sell_box():
     ]
     return model(
         'economy:sell_box', {'w': '#d9a56c', 'v': '#c99560', 'd': '#8f6040', 'l': '#e2b27f', 'k': '#33241c', 'g': '#ecbd5e', 'G': '#eab64a', 'h': '#7fae5a', 'i': '#5a5a60', 'c': '#f7efdc', 'r': '#e2574c'},
-        {'w': 'wood', 'v': 'wood', 'd': 'wood', 'l': 'wood', 'k': 'plain', 'g': 'brass', 'G': 'enamel', 'h': 'enamel', 'i': 'iron', 'c': 'paper', 'r': 'cloth'},
+        {'w': 'wood', 'v': 'wood', 'd': 'wood', 'l': 'wood', 'k': 'plain', 'g': 'brass', 'G': 'painted', 'h': 'painted', 'i': 'iron', 'c': 'paper', 'r': 'cloth'},
         [
             block('k', -5.8, .4, -5.8, 5.8, 10.6, 5.8, edge=0),
             *[group(side, turn=(0, a, 0)) for a in (0, 90, 180, 270)],

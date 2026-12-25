@@ -72,7 +72,7 @@ def lying(cover, paper, x, y, z, long, thick, deep, turn=0):
     return group(
         block(cover, -long / 2, 0, -deep / 2, long / 2, h, deep / 2, edge=.1),
         block(cover, -long / 2, thick - h, -deep / 2, long / 2, thick, deep / 2, edge=.1),
-        turned(cover, (-long / 2 + .1, thick / 2, -deep / 2), ((thick / 2, 0), (thick / 2, deep)), along=(0, 0, 1), sides=10, edge=.08),
+        turned(cover, (-long / 2 + .12, thick / 2, -deep / 2), ((thick / 2, 0), (thick / 2, deep)), along=(0, 0, 1), oval=(1, .42), sides=12, edge=.06),
         block(paper, -long / 2 + .1, h - .03, -deep / 2 + .3, long / 2 - .3, thick - h + .03, deep / 2 - .3, edge=0, uneven=0),
         at=(x, y, z), turn=(0, turn, 0))
 

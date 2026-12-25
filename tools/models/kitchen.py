@@ -20,7 +20,7 @@ def stove():
     arch = [group(board('B', (-.72, 0, 0), (.72, 0, 0), (1.5, .95), edge=.16), at=(2.7 * math.cos(a), 3.9 + 2 * math.sin(a), 5.35), turn=(0, 0, math.degrees(math.atan2(2 * math.sin(a), 2.7 * math.cos(a))) - 90)) for a in turn]
     body = [
         block('s', -6.5, -.1, -5.4, 6.5, 1.1, 5.4, edge=.35), block('b', -6, 1, -4.9, 6, 9, 4.9, edge=.3, uneven=0), block('B', -6.2, 7.7, -5.1, 6.2, 8.6, 5.1, edge=.25, uneven=0),
-        block('k', -6.7, 8.9, -5.5, 6.7, 9.8, 5.6, edge=.26, uneven=0), rod('m', (-6.2, 9.2, 6.3), (6.2, 9.2, 6.3), .24, sides=8), both(rod('m', (5.2, 9.2, 5.5), (5.2, 9.2, 6.3), .2, sides=6)),
+        block('h', -6.7, 8.9, -5.5, 6.7, 9.8, 5.6, edge=.26, uneven=0), rod('m', (-6.2, 9.2, 6.3), (6.2, 9.2, 6.3), .24, sides=8), both(rod('m', (5.2, 9.2, 5.5), (5.2, 9.2, 6.3), .2, sides=6)),
         # the mouth of the fire
         *arch, both(block('B', 2.25, 1, 4.6, 3.2, 4, 6.1, edge=.16)), block('s', -3.4, .9, 4.6, 3.4, 1.7, 6.5, edge=.2),
         panel('K', (0, 1.4, 4.9), outline=((-2.3, 0), (2.3, 0), (2.3, 3.2), (1.4, 4.3), (-1.4, 4.3), (-2.3, 3.2)), thick=.2, edge=0),
@@ -39,8 +39,8 @@ def stove():
     fire = [flame('oy'[i % 2], (x, 0, .12 * (i % 2)), r, n, bend=.75, turn=t, sides=5) for i, (x, r, n, t) in enumerate(((-1.4, .46, 2.3, 0), (-.7, .42, 2.8, 180), (.05, .5, 3.2, 10), (.75, .4, 2.6, 175), (1.45, .42, 2, 180)))]
     return model(
         'kitchen:stove',
-        {'b': '#d9876a', 'B': '#c4705a', 's': '#a59d92', 'k': '#45424a', 'K': '#2a1c1a', 'o': '#ff8f38', 'y': '#ffbf45', 'p': '#5f8fb8', 'f': '#f2b05a', 'F': '#e2743c', 'l': '#6cae4e', 'm': '#ecbd5e', 'w': '#b98a5a', 'c': '#f7efdc', 'r': '#d9534a', 't': '#7d5a40'},
-        {'b': 'brick', 'B': 'clay', 's': 'stone', 'k': 'iron', 'K': 'plain', 'o': 'plain', 'y': 'plain', 'p': 'enamel', 'f': 'wax', 'F': 'wax', 'l': 'plain', 'm': 'brass', 'w': 'wood', 'c': 'cloth', 'r': 'cloth', 't': 'bark'},
+        {'b': '#d9876a', 'B': '#c4705a', 's': '#a59d92', 'k': '#45424a', 'h': '#45424a', 'K': '#2a1c1a', 'o': '#ff8f38', 'y': '#ffbf45', 'p': '#5f8fb8', 'f': '#f2b05a', 'F': '#e2743c', 'l': '#6cae4e', 'm': '#ecbd5e', 'w': '#b98a5a', 'c': '#f7efdc', 'r': '#d9534a', 't': '#7d5a40'},
+        {'b': 'brick', 'B': 'clay', 's': 'stone', 'k': 'iron', 'h': 'enamel', 'K': 'plain', 'o': 'flame', 'y': 'flame', 'p': 'enamel', 'f': 'wax', 'F': 'wax', 'l': 'plain', 'm': 'brass', 'w': 'wood', 'c': 'cloth', 'r': 'cloth', 't': 'bark'},
         [
             *body, pot, *log('t', 'w', (-1.8, 2, 5.4), (1.8, 2.15, 5.45), .36, sides=6),
             sheet('crc', ((3.4, 9.45, 6.62), (5.7, 9.45, 6.62), (5.8, 5.4, 6.4), (3.35, 5.5, 6.45)), folds=(1.5, .16), thickness=.14, rows=3),
@@ -48,7 +48,7 @@ def stove():
             turned('B', (1, 9.8, -3.6), ((.8, 0), (1.05, 1.5), (1.15, 1.5), (1.15, 1.95), (.85, 1.95)), edge=.1, sides=12), tuft('l', 1, 11.4, -3.6, 1.9, .8, n=6, rise=66, curl=-60, outline='leaf'),
             ball('F', (-5.3, 10.35, 3.6), .62, .95, sides=9), ball('F', (-4.3, 10.3, 4.3), .56, .95, sides=9), leaf('l', (-5.3, 10.85, 3.6), .7, .4, yaw=40, rise=40),
         ],
-        parts={'fire': part((0, 2.2, 5.4), *fire)}, dye='bB', glow={'o': .55, 'y': .5, 'K': .1}, note=NOTE)
+        parts={'fire': part((0, 2.2, 5.4), *fire)}, dye='bB', glow={'o': .12, 'y': .14, 'K': .1}, note=NOTE)
 
 
 WARE = {'w': '#fbf4ea', 'k': '#c98a5a', 'f': '#f2b05a', 'F': '#c98a4a', 'l': '#6cae4e'}
@@ -123,10 +123,17 @@ def jar():
 
 
 def bread():
-    slash = lambda x, y: tube('f', ((x - .5, y - .3, -1.35), (x - .1, y, -.45), (x + .25, y - .02, .5), (x + .55, y - .34, 1.4)), (.16, .4, .42, .14), sides=7)
+    # cuts that opened in the oven: each lies along the crust, askew
+    top = lambda x: 1.72 * (1 - (x / 4.3) ** 4) ** .5
+    def slash(x):
+        path = []
+        for i in range(7):
+            z = -1.75 + 3.5 * i / 6
+            path.append((x + z * .32, 1.55 + top(x + z * .32) * math.sqrt(1 - (z / 2.46) ** 2) - .12, z))
+        return tube('f', path, (.12, .3, .4, .44, .4, .3, .12), sides=7)
     return ware('bread', [
         turned('F', (-4, 1.55, 0), ((.35, 0), (1.5, .55), (2.05, 1.9), (2.2, 4), (2.05, 6.1), (1.5, 7.45), (.35, 8)), along=(1, 0, 0), smooth=True, oval=(1.12, .78), edge=0, sides=18),
-        *[slash(x, y) for x, y in ((-2.4, 2.9), (-.8, 3.05), (.8, 3.05), (2.4, 2.9))],
+        *[slash(x) for x in (-2.3, -.8, .7, 2.2)],
     ], of={'F': 'clay', 'f': 'clay'})
 
 

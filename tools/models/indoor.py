@@ -97,7 +97,7 @@ def bookshelf():
     ]
     return model(
         'decor:bookshelf', {'p': '#c99560', 'q': '#a87a50', 'r': '#d85c4e', 'g': '#6fa85a', 'b': '#5b8fc4', 'y': '#e6b84a', 'k': '#a07ac0', 'w': '#f8f0dc', 'G': '#e8cf8a', 'c': '#d5805a', 'l': '#6cae4e'},
-        {'p': 'wood', 'q': 'wood', 'r': 'leather', 'g': 'leather', 'b': 'leather', 'y': 'leather', 'k': 'leather', 'w': 'paper', 'G': 'plain', 'c': 'clay', 'l': 'plain'}, shapes, dye='p', note=NOTE)
+        {'p': 'wood', 'q': 'wood', 'r': 'paper', 'g': 'paper', 'b': 'paper', 'y': 'paper', 'k': 'paper', 'w': 'paper', 'G': 'plain', 'c': 'clay', 'l': 'plain'}, shapes, dye='p', note=NOTE)
 
 
 # --- chosen part by part ---------------------------------------------------------------------------------------------
@@ -195,7 +195,7 @@ def computer():
     """A little home computer: a cream case with rounded corners, a picture on its screen, keys to press."""
     keys = [block('P', -4.6 + 1.02 * i + .25 * j, 1.3, 2.9 + 1.05 * j, -3.75 + 1.02 * i + .25 * j, 1.75, 3.75 + 1.05 * j, edge=.12, uneven=0, tone=.98 if (i + j) % 5 else 1.06) for j in range(2) for i in range(9)]
     return model(
-        'decor:computer', {'p': '#f6f1e8', 'P': '#e6ded0', 's': '#24344e', 'k': '#4a4650', 'r': '#e2675a', 'w': '#fffdf4'},
+        'decor:computer', {'p': '#f6f1e8', 'P': '#e6ded0', 's': '#24344e', 'k': '#4a4650', 'r': '#e2675a', 'w': '#ffe07a'},
         {'p': 'wax', 'P': 'wax', 's': 'plain', 'k': 'plain', 'r': 'wax', 'w': 'paper'},
         [
             block('P', -4.2, 0, -4.2, 4.2, 1.1, 1.4, edge=.4, uneven=0), turned('P', (0, 1, -1.6), ((1.9, 0), (1.4, .8), (1.6, 1.5)), edge=.2),
@@ -205,7 +205,7 @@ def computer():
             panel('p', (0, .2, 5.4), size=(11.4, 3.4), round=.7, thick=1.5, turn=(-86, 0, 0), edge=.34), *keys, block('P', -2.4, 1.2, 4.95, 2.6, 1.62, 5.3, edge=.1, uneven=0),
             tube('k', ((-3, .6, 2), (-4.6, .3, .8), (-4.9, .4, -1.5), (-3.8, .6, -3.4)), .16, sides=5),
             # a note to oneself on the corner of the case
-            sheet('w', ((3.6, 12.7, 1.62), (5.7, 12.55, 1.62), (5.6, 10.6, 1.72), (3.5, 10.75, 1.72)), curl=(0, 0, .55, .1), thickness=.05, rows=3),
+            sheet('w', ((3.3, 12.35, 1.6), (4.95, 12.2, 1.6), (4.85, 10.6, 1.72), (3.2, 10.75, 1.72)), curl=(0, 0, .4, .1), thickness=.05, rows=3),
         ], dye='p', glow={'s': .22}, note=NOTE)
 
 

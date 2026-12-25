@@ -4,7 +4,7 @@
     id: 'economy:sell_box', scale: 0.0625,
     palette: {w:'#d9a56c',v:'#c99560',d:'#8f6040',l:'#e2b27f',k:'#33241c',g:'#ecbd5e',G:'#eab64a',h:'#7fae5a',i:'#5a5a60',c:'#f7efdc',r:'#e2574c'},
     made: {
-      of: {w:'wood',v:'wood',d:'wood',l:'wood',k:'plain',g:'brass',G:'enamel',h:'enamel',i:'iron',c:'paper',r:'cloth'},
+      of: {w:'wood',v:'wood',d:'wood',l:'wood',k:'plain',g:'brass',G:'painted',h:'painted',i:'iron',c:'paper',r:'cloth'},
       shapes: [
         {is:'board',key:'k',from:[-5.8,5.5,0],to:[5.8,5.5,0],size:[11.6,10.2],edge:0},
         {is:'group',turn:[0,0,0],shapes:[{is:'group',shapes:[{is:'board',key:'w',from:[-6,2.6,6],to:[6,2.6,6],size:[.8,2.75]},{is:'board',key:'v',from:[-6,5.5,6],to:[6,5.5,6],size:[.8,2.75]},{is:'board',key:'w',from:[-6,8.4,6],to:[6,8.4,6],size:[.8,2.75]},{is:'board',key:'d',from:[-6,.75,6.35],to:[6,.75,6.35],size:[.8,1.5]},{is:'board',key:'d',from:[-6,10.3,6.35],to:[6,10.3,6.35],size:[.8,1.3]}]}]},

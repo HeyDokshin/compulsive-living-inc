@@ -1,6 +1,6 @@
 /** The models of decor fit what their pieces say of them, so that old islands stand as they stood. */
 import { describe, expect, it } from 'vitest'
-import { boundsOf, buildMade } from '../../../src/engine/models/made'
+import { boundsOf, buildMade, keysOf } from '../../../src/engine/models/made'
 import type { ModelDef } from '../../../src/engine/models/defs'
 import type { PieceDef } from '../../../src/plugins/decor'
 import { repoJson5 } from '../../helpers/content'
@@ -51,5 +51,15 @@ describe('made pieces of decor', () => {
     for (const v of piece.variants) expect(Object.keys(v.palette ?? {}).filter((k) => !(k in model.palette))).toEqual([])
     for (const part of piece.parts ?? []) expect(model.palette).toHaveProperty(part.zone)
     for (const part of Object.keys(piece.moves ?? {})) expect(model.made!.parts).toHaveProperty(part)
+  })
+
+  it('burn with a fire that shines by day as well', () => {
+    const fires = made.flatMap(([, piece, { made: m }]) =>
+      Object.entries(piece.moves ?? {})
+        .filter(([, move]) => move.as === 'fire')
+        .map(([part]) => [...keysOf({ shapes: m!.parts![part]!.shapes, parts: {} })].map((key) => m!.of[key])),
+    )
+    expect(fires.length).toBeGreaterThan(1)
+    expect(new Set(fires.flat())).toEqual(new Set(['flame']))
   })
 })

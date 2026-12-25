@@ -64,7 +64,7 @@ def books():
     glasses = group(*[hoop('m', (x, 0, 0), .78, .09, points=9, sides=4) for x in (-.95, .95)], tube('m', ((-.2, 0, 0), (0, .12, 0), (.2, 0, 0)), .08, sides=4),
                     *[tube('m', ((x, 0, 0), (x * 1.02, .1, -1.6), (x * .8, .02, -2.6)), .07, sides=4) for x in (-1.73, 1.73)], at=(.7, 5.75, 1.1), turn=(0, 28, 0))
     return model(
-        'decor:books', {'r': '#d85c4e', 'b': '#5b8fc4', 'g': '#6fa85a', 'w': '#f8f0dc', 'y': '#e8cf8a', 'm': '#5a4636'}, {'r': 'leather', 'b': 'leather', 'g': 'leather', 'w': 'paper', 'y': 'cloth', 'm': 'iron'},
+        'decor:books', {'r': '#d85c4e', 'b': '#5b8fc4', 'g': '#6fa85a', 'w': '#f8f0dc', 'y': '#e8cf8a', 'm': '#5a4636'}, {'r': 'paper', 'b': 'paper', 'g': 'paper', 'w': 'paper', 'y': 'wax', 'm': 'iron'},
         [
             lying('r', 'w', 0, 0, 0, 9, 2, 6.6, turn=2), lying('b', 'w', -.3, 2, .1, 8.2, 1.8, 6.1, turn=-7), lying('g', 'w', .2, 3.8, -.1, 7.8, 1.8, 5.8, turn=9),
             sheet('y', ((-.35, 3.2, 3), (.35, 3.2, 3), (.55, .9, 3.45), (-.15, 1, 3.45)), thickness=.08, rows=2), glasses,
@@ -87,7 +87,7 @@ def teapot():
 
 def candle():
     return model(
-        'decor:candle', {'p': '#fff4e0', 'q': '#ecbd5e', 'k': '#3a2a2a', 'f': '#ffc25a'}, {'p': 'wax', 'q': 'brass', 'k': 'plain', 'f': 'plain'},
+        'decor:candle', {'p': '#fff4e0', 'q': '#ecbd5e', 'k': '#3a2a2a', 'f': '#ffc25a'}, {'p': 'wax', 'q': 'brass', 'k': 'plain', 'f': 'flame'},
         [
             turned('q', (0, 0, 0), ((2.3, 0), (2.9, .5), (3.05, 1), (2.8, 1.05), (2.2, .45), (0, .4)), edge=.1, sides=22),
             turned('q', (0, .35, 0), ((1.35, 0), (1.35, 1), (1.6, 1.25), (1.4, 1.3), (1.1, 1)), edge=.08, sides=16),
@@ -96,7 +96,7 @@ def candle():
             # what has run down it
             *[tube('p', ((1.02 * math.cos(a), 5.1, 1.02 * math.sin(a)), (1.14 * math.cos(a), 4.6, 1.14 * math.sin(a)), (1.14 * math.cos(a), 4.6 - n, 1.14 * math.sin(a))), (.24, .3), sides=6) for a, n in ((.9, 1.5), (2.4, .7), (4.4, 2.1))],
             rod('k', (0, 5, 0), (.08, 5.9, 0), .1, sides=5), turned('f', (.05, 5.6, 0), ((.2, 0), (.52, .6), (.38, 1.2), (.12, 1.9), (0, 2.3)), smooth=True, edge=0, sides=10),
-        ], glow={'f': 1}, dye='p', note=NOTE)
+        ], glow={'f': .35}, dye='p', note=NOTE)
 
 
 def shell_lamp():
@@ -108,7 +108,7 @@ def shell_lamp():
             # it lies on a stone from the beach
             turned('q', (0, -.1, .1), ((2.6, 0), (2.9, .5), (2.2, 1.2), (0, 1.4)), smooth=True, oval=(1.15, 1), edge=0, sides=14),
             group(valve('P'), at=(0, 1, .3), turn=(7, 0, 0)), group(valve('p'), at=(0, 4.7, -3.3), turn=(103, 0, 0)),
-            both(ball('P', (.75, 2.1, -2.95), .7, .8, sides=8)), ball('g', (0, 3.3, .3), 1.75, 1, sides=16),
+            both(ball('P', (.75, 2.1, -2.95), .7, .8, sides=8)), turned('g', (0, 1.55, .3), [(1.75 * math.sin(a), 1.75 - 1.75 * math.cos(a)) for a in [i * math.pi / 10 for i in range(11)]], edge=0, sides=22),
             group(ring(leaf('w', (.2, 0, 0), .85, .5, rise=12, curl=0, cup=.2), 5), at=(2.9, .35, 2.4)), ball('q', (-3, .3, 1.9), .55, .7, sides=7, tone=1.1),
         ], glow={'g': 1, 'p': .45}, dye='pP', note=NOTE)
 
@@ -133,7 +133,7 @@ def fossil_stand():
 def gift_box():
     loop = lambda s: tube('r', ((0, 0, 0), (s * 1.1, 1.05, .15), (s * 2.3, 1.15, 0), (s * 2.35, .3, -.1), (s * 1.2, .05, 0)), (.3, .42, .42, .4, .3), sides=6)
     return model(
-        'decor:gift_box', {'p': '#7fcfb0', 'r': '#fff4e0', 'c': '#fbf4e2', 'k': '#c86a5a'}, {'p': 'paper', 'r': 'cloth', 'c': 'paper', 'k': 'cloth'},
+        'decor:gift_box', {'p': '#7fcfb0', 'r': '#fff4e0', 'c': '#fbf4e2', 'k': '#c86a5a'}, {'p': 'paper', 'r': 'wax', 'c': 'paper', 'k': 'cloth'},
         [
             block('p', -3.7, 0, -3.7, 3.7, 5.4, 3.7, edge=.2, uneven=0), block('p', -4, 4.8, -4, 4, 6.5, 4, edge=.24, uneven=0, tone=1.04),
             block('r', -.75, .05, -3.8, .75, 4.9, 3.8, edge=.05, uneven=0), block('r', -3.8, .05, -.75, 3.8, 4.9, .75, edge=.05, uneven=0),
@@ -179,7 +179,7 @@ def wall_shelf():
     bracket = panel('q', (5, 0, WALL), outline=((0, 0), (0, 3), (-3.4, 3), (-3.1, 2.4), (-1.2, 1.7), (-.6, .3)), thick=.8, turn=(0, 90, 0), edge=.16)
     return model(
         'decor:wall_shelf', {'p': '#d9a56c', 'q': '#b07a50', 'l': '#d5805a', 'L': '#6cae4e', 'c': '#9cc4e4', 'e': '#6a4630', 'r': '#d85c4e', 'w': '#f8f0dc'},
-        {'p': 'wood', 'q': 'wood', 'l': 'clay', 'L': 'plain', 'c': 'glaze', 'e': 'bark', 'r': 'leather', 'w': 'paper'},
+        {'p': 'wood', 'q': 'wood', 'l': 'clay', 'L': 'plain', 'c': 'glaze', 'e': 'bark', 'r': 'paper', 'w': 'paper'},
         [
             both(bracket), block('p', -7, 2.95, WALL, 7, 3.75, WALL + 4.2, edge=.24), block('p', -6.2, 2.1, WALL, 6.2, 2.95, WALL + .7, edge=.14),
             turned('l', (-4.3, 3.75, WALL + 2.1), ((1, 0), (1.35, 1.7), (1.6, 1.75), (1.6, 2.4), (1.3, 2.4), (1.25, 1.9)), edge=.12, sides=16), turned('e', (-4.3, 5.6, WALL + 2.1), ((1.3, 0), (0, .25)), edge=0, sides=12),
@@ -239,7 +239,7 @@ def wreath():
     cone = lambda x, y, t: group(turned('n', (0, 0, 0), ((.3, 0), (.75, .4), (.7, .9), (.4, 1.6), (0, 1.9)), ribs=(5, .2), smooth=True, edge=0, sides=10), at=(x, y, WALL + 1.5), turn=(50, 0, t))
     loop = lambda s: tube('b', ((0, 0, 0), (s * .9, .75, .2), (s * 1.8, .65, .1), (s * 1.75, -.35, 0), (s * .9, -.25, .1)), (.24, .36, .38, .34, .24), sides=6)
     return model(
-        'decor:wreath', {'g': '#4f9160', 'G': '#3b7a4c', 'r': '#e8423a', 'b': '#d9534a', 'n': '#8a5c3a'}, {'g': 'plain', 'G': 'plain', 'r': 'wax', 'b': 'cloth', 'n': 'bark'},
+        'decor:wreath', {'g': '#4f9160', 'G': '#3b7a4c', 'r': '#e8423a', 'b': '#d9534a', 'n': '#8a5c3a'}, {'g': 'plain', 'G': 'plain', 'r': 'wax', 'b': 'wax', 'n': 'bark'},
         [
             hoop('n', (cx, cy, WALL + .7), r, .42, points=14, up=(0, 0, 1), sides=5), *sprigs, *berry, cone(-3.1, 7, 40), cone(3, 7.3, -30),
             group(loop(1), loop(-1), ball('b', (0, .1, .2), .45, sides=8), *[sheet('b', ((x * .05 - .3, 0, .15), (x * .05 + .3, 0, .15), (x * 1.3 + .35, -2.3, .3), (x * 1.3 - .35, -2.1, .3)), sag=(0, 0, .2), thickness=.1, rows=3) for x in (1, -1)], at=(0, 1.7, WALL + 1.7)),

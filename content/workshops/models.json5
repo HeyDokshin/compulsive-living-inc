@@ -42,7 +42,7 @@
         {is:'board',key:'c',from:[-4.65,.24,-4.9],to:[4.65,.24,-4.9],size:[.8,.44],edge:.12,uneven:0},
         {is:'cushion',key:'a',at:[-1.6,.4,-3],size:[5,2.4,4.6],corner:1.3,puff:.55,dent:.4},
         {is:'cushion',key:'b',at:[2.1,.4,-1.2],turn:[0,24,0],size:[3.8,1.8,3.8],corner:1.1,puff:.6,dent:.3},
-        {is:'group',at:[-2.4,.4,2.6],turn:[0,20,0],shapes:[{is:'board',key:'d',from:[-1.3,.08,0],to:[1.3,.08,0],size:[2,.15],edge:.1},{is:'board',key:'d',from:[-1.3,.62,0],to:[1.3,.62,0],size:[2,.15],edge:.1},{is:'turned',key:'d',at:[-1.2,.35,-1],along:[0,0,1],profile:[[.35,0],[.35,2]],edge:.08,sides:10},{is:'board',key:'e',from:[-1.2,.35,0],to:[1,.35,0],size:[1.4,.45],edge:0,uneven:0}]},
+        {is:'group',at:[-2.4,.4,2.6],turn:[0,20,0],shapes:[{is:'board',key:'d',from:[-1.3,.08,0],to:[1.3,.08,0],size:[2,.15],edge:.1},{is:'board',key:'d',from:[-1.3,.62,0],to:[1.3,.62,0],size:[2,.15],edge:.1},{is:'turned',key:'d',at:[-1.18,.35,-1],along:[0,0,1],profile:[[.35,0],[.35,2]],edge:.06,sides:12,oval:[1,.42]},{is:'board',key:'e',from:[-1.2,.35,0],to:[1,.35,0],size:[1.4,.45],edge:0,uneven:0}]},
         {is:'group',at:[1.6,.35,4.6],turn:[0,-24,0],shapes:[{is:'sheet',strips:'e',corners:[[0,.55,-1.2],[1.6,.4,-1.2],[1.6,.4,1.2],[0,.55,1.2]],sag:[0,.3,0],thickness:.2,rows:2},{is:'sheet',strips:'e',corners:[[-1.6,.4,-1.2],[0,.55,-1.2],[0,.55,1.2],[-1.6,.4,1.2]],sag:[0,.3,0],thickness:.2,rows:2},{is:'board',key:'a',from:[-1.75,.17,0],to:[1.75,.17,0],size:[2.7,.15],edge:.05}]},
       ],
     },
