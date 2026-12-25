@@ -487,15 +487,9 @@ export class Renderer {
     return new Promise((resolve) => this.pictures.push(resolve))
   }
 
-  private warming: Promise<void> | null = null
-  /** Compile every material of the scene now (in the background where the browser can) instead of on first sight. */
-  warmUp(): Promise<void> {
-    if (this.warming) return this.warming
-    const run = compileScene(this, this.renderer, this.scene, this.iso.camera)
-    this.warming = run.finally(() => {
-      if (this.warming === run) this.warming = null
-    })
-    return this.warming
+  /** Compile what is in the scene and has not been yet, in the background where the browser can. Done when all can be drawn without a wait, or after `maxWait` seconds. */
+  warmUp(maxWait: number): Promise<void> {
+    return compileScene(this, this.renderer, this.scene, this.iso.camera, this.active === this.island, maxWait)
   }
 
   /** Island cells (x + z · sizeX) whose surface a plugin draws itself (`render.setFlat`). */

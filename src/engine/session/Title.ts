@@ -101,6 +101,7 @@ export class Title {
     const chunks = this.game.renderer.chunks
     if (!(await waitForTerrain(chunks, this.game.engineConfig.title.maxWait, () => this.pathReady())))
       throw new Error('Не удалось подготовить поверхность острова. Попробуйте ещё раз.')
+    await this.game.renderer.warmUp(this.game.engineConfig.title.maxWait)
     this.play()
   }
 

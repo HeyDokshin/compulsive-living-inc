@@ -107,6 +107,8 @@ export class RoomTransit {
       if (!(await waitForTerrain(this.game.renderer.chunks, c.maxWait))) {
         this.game.title.show('main', t('Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.'))
       }
+      // what the room is drawn with is ready before the veil opens
+      await this.game.renderer.warmUp(c.maxWait)
     } finally {
       if (veiled) this.game.ui.unveil(c.veilOut * 1000)
       this.moving = false

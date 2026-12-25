@@ -10,6 +10,7 @@ import {
   NoToneMapping,
   type DirectionalLight,
   type MeshStandardMaterial,
+  type Object3D,
   type Scene,
   type WebGLRenderer,
 } from 'three'
@@ -17,6 +18,8 @@ import type { EngineConfig } from '../engineConfig'
 import type { FrameGovernor, GovernorVerdict } from './frameGovernor'
 import type { Sighting } from './Sighting'
 import { pixelRatio } from './pixelBudget'
+import { keepPrograms } from './programs'
+import { createLogger } from '../util/log'
 
 export { canvasAntialias } from './pixelBudget'
 import type { GpuStats } from './gpuStats'
@@ -25,6 +28,8 @@ import type { IsoCamera } from './IsoCamera'
 import { PostFX } from './PostFX'
 
 export type Pipeline = 'none' | 'classic' | 'hdr'
+
+const log = createLogger('render')
 
 /** Who draws the frame (the renderer itself). */
 export interface PipelineHost {
@@ -203,17 +208,32 @@ export class Resolution {
   }
 }
 
-/** Compile every material of the scene now (in the background where the browser can), for the target the pipeline draws the scene into. */
-export function compileScene(host: PipelineHost, renderer: WebGLRenderer, scene: Scene, camera: IsoCamera['camera']): Promise<void> {
+/**
+ * Compile the scene's materials now (in the background where the browser can), for the target the pipeline draws the
+ * scene into: of `all` in it, what is hidden too, or only of what is shown (in a room, whose lamps make every program
+ * another one, the hidden island would double the work). Resolves when they are ready, or after `maxWait` seconds. The
+ * programs stay (see programs.ts).
+ */
+export async function compileScene(
+  host: PipelineHost,
+  renderer: WebGLRenderer,
+  scene: Scene,
+  camera: IsoCamera['camera'],
+  all: boolean,
+  maxWait: number,
+): Promise<void> {
   const target = renderer.getRenderTarget()
   if (host.pipeline === 'hdr' && host.hdr) renderer.setRenderTarget(host.hdr.sceneTarget)
   else if (host.pipeline === 'classic' && host.postfx) renderer.setRenderTarget(host.postfx.sceneTarget)
-  const done = renderer.compileAsync(scene, camera)
-  renderer.setRenderTarget(target)
-  return done.then(
-    () => undefined,
-    (e) => {
-      throw e
-    },
-  )
+  try {
+    // (three goes over all of what it is given, shown or not; the lights are the scene's)
+    const shown = { traverse: (fn: (o: Object3D) => void) => scene.traverseVisible(fn), traverseVisible: () => {} }
+    const ready = all ? renderer.compileAsync(scene, camera) : renderer.compileAsync(shown as unknown as Object3D, camera, scene)
+    renderer.setRenderTarget(target)
+    keepPrograms(renderer)
+    await Promise.race([ready, new Promise((done) => setTimeout(done, maxWait * 1000))])
+  } catch (e) {
+    renderer.setRenderTarget(target)
+    log.warn('shader warm-up:', e) // (they are compiled when first drawn then)
+  }
 }
