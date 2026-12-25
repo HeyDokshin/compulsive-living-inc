@@ -1,0 +1,45 @@
+/** Flowers nobody planted are over while snow lies and come back after it; those the player planted stay. */
+import { expect, it } from 'vitest'
+import { allWith, kept, reopen, wholeIsland, type Whole } from '../../helpers/wholeIsland'
+
+const cover = (g: Whole, snow: number) => g.events.emit('seasons:cover', { snow, ice: 0, litter: 0 })
+const wild = (g: Whole) => allWith(g, 'flower').filter((e) => e.flower!.wild)
+const places = (g: Whole) =>
+  wild(g)
+    .map((e) => `${e.flower!.color} ${e.transform.x},${e.transform.y},${e.transform.z}`)
+    .sort()
+
+it('wild flowers are over under snow, through a save, and stand where they stood in spring; planted ones stay', async () => {
+  const g = await wholeIsland(7)
+  cover(g, 0)
+  const spring = places(g)
+  expect(spring.length).toBeGreaterThan(5)
+  const like = wild(g)[0]!
+  g.entities.spawn({ transform: { x: 40.5, y: 9, z: 40.5, rotY: 0 }, flower: { ...like.flower!, wild: false } })
+
+  cover(g, 0.8)
+  expect(wild(g)).toHaveLength(0)
+  expect(allWith(g, 'flower')).toHaveLength(1)
+
+  await reopen(g)
+  cover(g, 0.7)
+  expect(allWith(g, 'flower')).toHaveLength(1)
+  expect(kept<{ over: unknown[] }>(g, 'garden').over).toHaveLength(spring.length)
+
+  // a dusting is not enough to wake them, bare ground is
+  cover(g, 0.05)
+  expect(wild(g)).toHaveLength(0)
+  cover(g, 0)
+  expect(places(g)).toEqual(spring)
+  expect(kept<{ over: unknown[] }>(g, 'garden').over).toHaveLength(0)
+}, 60_000)
+
+it('a wild flower does not come back where something stands by then', async () => {
+  const g = await wholeIsland(7)
+  const { transform: at } = wild(g)[0]!
+  const before = wild(g).length
+  cover(g, 0.8)
+  g.entities.spawn({ transform: { ...at }, item: { id: 'core:stone', count: 1 } } as never)
+  cover(g, 0)
+  expect(wild(g)).toHaveLength(before - 1)
+}, 60_000)
