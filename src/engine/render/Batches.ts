@@ -13,10 +13,11 @@ import {
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { leafShadow } from '../models/MeshLibrary'
 import type { ModelSpec } from '../types'
-import { castByCopy, joinCopy } from './shadowCopy'
+import { Shown } from './shownIn'
 import { transitionMaterial } from './lodTransition'
 import { stylize } from './style'
 import { disposeWeathered, weathered } from './surfaceWeather'
+import { growBall, type Ball } from './viewBounds'
 
 const START = 32
 /** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z. */
@@ -156,6 +157,10 @@ interface Piece {
   batch: Instances
   /** Optional coarse distance-LOD batch for high-poly canopies/bushes far from focus (E7). */
   lodBatch?: Instances
+  /** Drawn into the shadow maps alone, by the coarse copy where there is one: on the ground nobody can tell (none for a flat picture). */
+  shade?: Instances
+  /** The two copies may fade into each other. */
+  fades: boolean
   scale: number
   /** Offset from the entity before turning. */
   x: number
@@ -183,8 +188,8 @@ export class ModelBatches {
   private transitions = new Map<Instances, Instances>()
   private transitionMaterials = new Map<Material, Material>()
   private baseMaterials = new Set<Material>()
-  /** Geometries made here: rich things with their light copies (for the shadow). */
-  private joined: BufferGeometry[] = []
+  /** The ball round each spec's pieces as they stand unturned; grows as they load. */
+  private balls = new WeakMap<ModelSpec, Ball>()
   /** Bumps on clear: models that arrive late from before are dropped. */
   private epoch = 0
 
@@ -200,7 +205,7 @@ export class ModelBatches {
   }
 
   // Separate temporary draws keep the persistent batches free of shader masks.
-  private transition(source: Instances, near: boolean): Instances {
+  private transition(source: Instances): Instances {
     const cached = this.transitions.get(source)
     if (cached) return cached
     const original = source.mesh.material as Material
@@ -212,16 +217,18 @@ export class ModelBatches {
     const batch = new Instances(this.parent, source.mesh.geometry, mat, (mesh, capacity) => {
       mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
       mesh.receiveShadow = true
-      mesh.castShadow = near
-      // the shadow of a thinned crown stays thinned through the fade
-      mesh.customDepthMaterial = source.mesh.customDepthMaterial
-      if (near) castByCopy(mesh)
     })
     this.transitions.set(source, batch)
     return batch
   }
 
-  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false, blend = Number(far)): void {
+  /** The ball round the model in its own frame (null while it loads). */
+  ballOf(spec: ModelSpec): Ball | null {
+    return this.balls.get(spec) ?? null
+  }
+
+  /** `seen`: it is in the picture; `casts`: its shadow is wanted. */
+  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false, blend = Number(far), seen = true, casts = true): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
@@ -251,16 +258,11 @@ export class ModelBatches {
       const wx = x + c * ox + s * oz,
         wy = y + oy,
         wz = z - s * ox + c * oz
-      if (
-        blend > 0 &&
-        blend < 1 &&
-        p.lodBatch &&
-        p.batch.mesh.geometry.userData.light &&
-        p.batch.mesh.castShadow &&
-        !(p.batch.mesh.material as Material).transparent
-      ) {
-        this.transition(p.batch, true).push(wx, wy, wz, rotY, p.scale, blend, tx, tz)
-        this.transition(p.lodBatch, false).push(wx, wy, wz, rotY, p.scale, -blend, tx, tz)
+      if (casts) p.shade?.push(wx, wy, wz, rotY, p.scale, 0, tx, tz)
+      if (!seen) continue
+      if (blend > 0 && blend < 1 && p.lodBatch && p.fades) {
+        this.transition(p.batch).push(wx, wy, wz, rotY, p.scale, blend, tx, tz)
+        this.transition(p.lodBatch).push(wx, wy, wz, rotY, p.scale, -blend, tx, tz)
       } else {
         const target = far && p.lodBatch ? p.lodBatch : p.batch
         target.push(wx, wy, wz, rotY, p.scale, 0, tx, tz)
@@ -271,19 +273,17 @@ export class ModelBatches {
   private load(spec: ModelSpec): Piece[] {
     const pieces: Piece[] = []
     const epoch = this.epoch
-    const getBatch = (own: BufferGeometry, key: string, material: Material, light?: BufferGeometry): Instances => {
+    const getBatch = (geo: BufferGeometry, key: string, material: Material, shade = false): Instances => {
       let batch = this.byKey.get(key)
       if (!batch) {
         this.baseMaterials.add(material)
-        const joined = light && joinCopy(own, light)
-        if (joined) this.joined.push(joined)
-        const geo = joined || own
         batch = new Instances(this.parent, geo, weathered(this.uniforms, material), (mesh) => {
-          mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
           mesh.receiveShadow = true
-          const shadow = leafShadow(material) // a thinned crown's shadow is thinned too
-          if (shadow) mesh.customDepthMaterial = shadow
-          if (joined) castByCopy(mesh)
+          if (!shade) return
+          mesh.castShadow = true
+          mesh.layers.mask = Shown.Shadow
+          const thinned = leafShadow(material) // a thinned crown's shadow is thinned too
+          if (thinned) mesh.customDepthMaterial = thinned
         })
         this.byKey.set(key, batch)
       }
@@ -299,9 +299,27 @@ export class ModelBatches {
       lod?: { geo: BufferGeometry; key: string },
     ) => {
       if (epoch !== this.epoch) return
-      const batch = getBatch(geo, key, material, lod?.geo)
+      const batch = getBatch(geo, key, material)
       const lodBatch = lod ? getBatch(lod.geo, lod.key, material) : undefined
-      pieces.push({ batch, lodBatch, scale, x: at[0], y: at[1], z: at[2], root: part.root, px: part.pivot[0], py: part.pivot[1], pz: part.pivot[2] })
+      const flat = !!geo.userData.map // a flat picture's shadow would be its square
+      const shade = flat ? undefined : getBatch(lod?.geo ?? geo, `${lod?.key ?? key}|shade`, material, true)
+      if (!geo.boundingSphere) geo.computeBoundingSphere()
+      const { center, radius } = geo.boundingSphere!
+      this.balls.set(spec, growBall(this.balls.get(spec) ?? null, center, radius, at[0], at[1], at[2], scale))
+      pieces.push({
+        batch,
+        lodBatch,
+        shade,
+        fades: !flat && !material.transparent,
+        scale,
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        root: part.root,
+        px: part.pivot[0],
+        py: part.pivot[1],
+        pz: part.pivot[2],
+      })
     }
     if (spec.shape === 'rig') this.library.rigGeometry(spec.ref!, spec, add)
     else
@@ -331,9 +349,8 @@ export class ModelBatches {
     this.transitionMaterials.clear()
     for (const m of this.baseMaterials) disposeWeathered(m)
     this.baseMaterials.clear()
-    for (const g of this.joined) g.dispose()
-    this.joined.length = 0
     this.bySpec = new WeakMap()
+    this.balls = new WeakMap()
   }
 
   dispose(): void {

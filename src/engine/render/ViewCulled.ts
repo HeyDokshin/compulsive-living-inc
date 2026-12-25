@@ -1,7 +1,11 @@
 import { Vector3, type InstancedMesh, type Mesh, type Object3D } from 'three'
+import { Shown } from './shownIn'
 
 /** Can a ball at (x, y, z) with radius r show up in the picture (`ViewCull.inView`)? */
 type InView = (x: number, y: number, z: number, r: number) => boolean
+
+/** Which drawings a ball belongs in (`Shown`), by its own measure and what hides it. */
+type ShownIn = (x: number, y: number, z: number, r: number) => number
 
 /**
  * Objects whose parts are drawn only when in the picture — as the rolled world shows them. three's own check takes
@@ -17,6 +21,7 @@ export class ViewCulled {
   private readonly roots = new Set<Object3D>()
   private readonly at = new Vector3()
   private inView: InView = () => true
+  private shownIn: ShownIn | null = null
   /** Parts three's check was switched off for here, not by their owner. */
   private readonly ours = new WeakSet<Object3D>()
 
@@ -27,8 +32,9 @@ export class ViewCulled {
   }
 
   /** Every frame. */
-  cull(inView: InView): void {
+  cull(inView: InView, shownIn: ShownIn | null = null): void {
     this.inView = inView
+    this.shownIn = shownIn
     for (const root of this.roots) {
       if (!root.parent) this.roots.delete(root)
       else if (root.visible) root.traverseVisible(this.each)
@@ -47,6 +53,7 @@ export class ViewCulled {
     if (geometry && !geometry.boundingSphere) geometry.computeBoundingSphere()
     const ball = geometry?.boundingSphere
     const at = ball ? this.at.copy(ball.center).applyMatrix4(o.matrixWorld) : this.at.setFromMatrixPosition(o.matrixWorld)
-    o.layers.mask = this.inView(at.x, at.y, at.z, (ball ? ball.radius : 1) * scale) ? 1 : 0
+    const r = (ball ? ball.radius : 1) * scale
+    o.layers.mask = !this.inView(at.x, at.y, at.z, r) ? Shown.Nowhere : this.shownIn ? this.shownIn(at.x, at.y, at.z, r) : Shown.Both
   }
 }

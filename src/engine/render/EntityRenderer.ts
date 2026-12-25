@@ -33,6 +33,8 @@ import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
+import { Shown } from './shownIn'
+import { ballOf, type Ball } from './viewBounds'
 
 /**
  * `model` component → three.js `view`, interpolated between simulation ticks.
@@ -113,6 +115,11 @@ export class EntityRenderer {
   visibleAt: (x: number, z: number) => boolean = () => true
   /** Can a ball show up in the picture? (set by the Renderer from the camera) */
   inView: (x: number, y: number, z: number, r: number) => boolean = () => true
+  /**
+   * Which drawings a ball belongs in (`Shown`): asked of what `inView` let through, by its own measure. Set by the
+   * Renderer on the island; null: all of it in both (a room, where mirrors look outside the picture).
+   */
+  shownIn: ((x: number, y: number, z: number, r: number) => number) | null = null
   /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
   lift: (x: number, z: number) => number = () => 0
   /** Where lamps on models tell they shine, and how brightly they do now (0…1; set by the Renderer). */
@@ -200,8 +207,12 @@ export class EntityRenderer {
           if (view.userData.cullNodes !== nodes) {
             view.userData.cullNodes = nodes
             view.traverse(neverCulled)
+            // (one that moves by its bones is measured by its height alone)
+            view.userData.ball = view.userData.skinned || view.userData.rig ? CHARACTER : ballOf(view)
+            view.userData.shown = undefined
           }
         }
+        if (visible) this.showIn(view, off ? null : (view.userData.ball as Ball | null | undefined))
       }
       if (!visible) continue
       if (this.lampGlow > 0.01 && this.lamps && spec.shape === 'voxel' && spec.ref) {
@@ -220,8 +231,12 @@ export class EntityRenderer {
         const previous = this.farMeshes.get(e)
         const state = advanceLod(previous, dist, this.lodDistance, this.frame, ctx.dt, this.lodTransition)
         if (!previous) this.farMeshes.set(e, state)
-        if (off) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, state.far, state.blend)
-        else this.batches.place(spec, x, y, z, rotY, tilt, state.far, state.blend)
+        const px = off ? x + off.x : x
+        const py = off ? y + off.y : y
+        const pz = off ? z + off.z : z
+        const ball = this.shownIn && this.batches.ballOf(spec)
+        const shown = ball ? this.ask(ball, px, py, pz, rotY) : Shown.Both
+        if (shown !== Shown.Nowhere) this.batches.place(spec, px, py, pz, rotY, tilt, state.far, state.blend, shown !== Shown.Shadow, shown !== Shown.Picture)
       } else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
@@ -255,6 +270,21 @@ export class EntityRenderer {
     this.born.length = 0
     this.animate(ctx.dt)
     for (const fn of this.posed) fn(ctx.dt)
+  }
+
+  /** Where the ball, standing at (x, y, z) turned by `rotY`, is to be drawn. */
+  private ask(ball: Ball, x: number, y: number, z: number, rotY: number): number {
+    const c = Math.cos(rotY)
+    const s = Math.sin(rotY)
+    return this.shownIn!(x + c * ball.x + s * ball.z, y + ball.y, z - s * ball.x + c * ball.z, ball.r)
+  }
+
+  /** Put the view's parts into the drawings they belong in: only when that changes, or when it has other parts now. */
+  private showIn(view: Object3D, ball: Ball | null | undefined): void {
+    const shown = this.shownIn && ball ? this.ask(ball, view.position.x, view.position.y, view.position.z, view.rotation.y) : Shown.Both
+    if (view.userData.shown === shown) return
+    view.userData.shown = shown
+    view.traverse((o) => void (o.layers.mask = shown))
   }
 
   /** Grow-in and shrink-out of views (eased; no allocations per frame beyond the lists). */
@@ -503,6 +533,9 @@ function makeBlobTexture(): CanvasTexture {
   t.colorSpace = SRGBColorSpace
   return t
 }
+
+/** Round a character, whatever it does or holds (blocks). */
+const CHARACTER: Ball = { x: 0, y: 0.9, z: 0, r: 2.2 }
 
 /** Radius (blocks) an entity without a footprint takes up for culling: a tree with its canopy fits. */
 const DEFAULT_RADIUS = 3.5

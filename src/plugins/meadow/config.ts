@@ -199,26 +199,10 @@ export const Config = z.object({
     .prefault({}),
   /** Below this vegetation density (the quality level's) plants are drawn by their light copies alone, where they have one. */
   lightBelow: z.number().min(0).max(2).default(0.8).meta({ label: 'light copies below', step: 0.05 }),
-  /** Above it: the full models beside where the camera looks, the light copies elsewhere. */
-  detail: z
-    .object({
-      /** Regions within this many blocks of where the camera looks are drawn in full. */
-      distance: z.number().min(0).max(64).default(6).meta({ label: 'full models within', step: 1 }),
-      /** How far past that line a region keeps what it shows (blocks). */
-      slack: z.number().min(0).max(8).default(1).meta({ step: 0.25 }),
-      /** …and only when a block is at least this many pixels of the picture: from high above, light copies everywhere. */
-      pixels: z.number().min(0).max(400).default(140).meta({ label: 'full models from px a block', step: 5 }),
-    })
-    .prefault({}),
-  /**
-   * Region size (blocks) of the grass/meadow meshes: whole regions out of the picture are skipped. The picture is
-   * some 7 blocks across at the usual zoom: at 16 a third more triangles are drawn for a quarter fewer draws.
-   */
+  /** Above it: full models where a block takes at least this many pixels of the picture, light copies where it looks smaller. */
+  fullPixels: z.number().min(0).max(400).default(140).meta({ label: 'full models from px a block', step: 5 }),
+  /** Side of the regions (blocks) in which only a few kinds of flowers and lilies grow. */
   region: z.number().int().min(8).max(128).default(8).meta({ step: 8 }),
-  regionSparse: z.number().int().min(8).max(128).default(48).meta({ label: 'region of sparse plants', step: 8 }),
-  /** Plants whose models are all under `lightTriangles` triangles go by this larger region: skipping them saves little, drawing them apart costs draws. */
-  regionLight: z.number().int().min(8).max(128).default(16).meta({ label: 'region of light plants', step: 8 }),
-  lightTriangles: z.number().int().min(0).max(5000).default(120).meta({ label: 'light plant (triangles)', step: 10 }),
   /** Top blocks that make a lawn, and a beach. */
   lawn: z.string().default('#core:flora_soil'),
   beach: z.string().default('#core:beach'),

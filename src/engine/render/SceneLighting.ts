@@ -36,6 +36,7 @@ import { LAMP_STRIDE, LampList } from './lamps'
 import type { LampBounce } from './gi/LampBounce'
 import { penumbraScale, withPcss } from './pcss'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
+import { drawsShadows } from './shownIn'
 import { MAX_LAMPS } from './surfaceWeather'
 import { shadowHalf, type CullView } from './ViewCull'
 
@@ -135,6 +136,8 @@ export class SceneLighting {
   private readonly sunRight = new Vector3()
   private readonly sunUp = new Vector3()
   private readonly sunAt = new Vector3()
+  /** The square of the world the sun's shadow map covers. */
+  readonly square = { sun: this.sunDir, right: this.sunRight, up: this.sunUp, at: this.sunAt, half: 0 }
   private readonly pcssAvailable: boolean
 
   constructor(
@@ -149,6 +152,7 @@ export class SceneLighting {
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     const s = this.sun.shadow.camera
+    drawsShadows(s)
     s.near = 1
     s.far = 400
     this.sun.shadow.bias = -0.00035
@@ -253,6 +257,7 @@ export class SceneLighting {
       b.shadow.radius = 3
       // a lamp's light sits inside its own shade: what is that close casts no shadow
       b.shadow.camera.near = 0.5
+      drawsShadows(b.shadow.camera)
       b.visible = false
       this.scene.add(b)
       this.bulbs.push(b)
@@ -443,6 +448,7 @@ export class SceneLighting {
       sc.right = sc.top = half
       sc.updateProjectionMatrix()
     }
+    this.square.half = half
     const texel = (2 * half) / render.shadowMapSize
     // PCSS: the radius carries texels of penumbra per unit of map depth; PCF: a fixed blur
     this.sun.shadow.radius =

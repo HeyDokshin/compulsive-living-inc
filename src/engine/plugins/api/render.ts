@@ -5,6 +5,7 @@ import type { StillThing } from '../../models/still'
 import { createCameraView, type CameraView } from './camera'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
+import type { Scatter, ScatterOptions } from '../../render/Scatters'
 import { type StyleOptions } from '../../render/style'
 import type { SurfaceEdge } from '../../render/surfaceGrid'
 import type { Tread } from '../../render/FootGround'
@@ -84,6 +85,12 @@ export interface RenderApi {
      * three's own check does not: a mesh that hides itself by this sets `frustumCulled = false`.
      */
     inView(x: number, y: number, z: number, r: number): boolean
+    /**
+     * Things standing still by the thousand (grass, flowers): given once with their places, and of them only those in
+     * the picture and not behind a hill are drawn — one draw a model, however far they are spread. With a light copy
+     * (`far`), each is drawn by it where it looks small. Removed on unload; the geometry and the material stay yours.
+     */
+    scatter(things: ScatterOptions): Scatter
     /** Camera smoothly follows this entity (null = free camera). */
     follow(entity: Entity | null): void
     /**
@@ -326,6 +333,12 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         return game.renderer.pixelsPerBlock
       },
       inView: (x, y, z, r) => game.renderer.inView(x, y, z, r),
+      scatter: (things) => {
+        const field = game.renderer.sighting.scatters.add(things)
+        const free = field.dispose.bind(field)
+        field.dispose = track(free)
+        return field
+      },
       get vegetationDensity() {
         return game.engineConfig.render.vegetation.density
       },

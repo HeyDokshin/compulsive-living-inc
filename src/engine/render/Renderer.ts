@@ -37,6 +37,8 @@ import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
 import { ScenePicker } from './ScenePicker'
+import { drawsPicture } from './shownIn'
+import { Sighting } from './Sighting'
 import { placeMoss, stylize, type StyleOptions } from './style'
 import type { SurfaceEdge } from './surfaceGrid'
 import type { ThingHit } from '../world/pickThing'
@@ -111,6 +113,8 @@ export class Renderer {
   readonly water: WaterMaps
   private readonly picker: ScenePicker
   private readonly resolution: Resolution
+  /** What of the island's thousands of small things is in the picture, and their drawing. */
+  readonly sighting: Sighting
 
   constructor(
     /** What every material of this picture shares (the library's materials are made from the same set). */
@@ -130,6 +134,7 @@ export class Renderer {
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true
     container.appendChild(this.renderer.domElement)
     this.iso = new IsoCamera(cfg.camera)
+    drawsPicture(this.iso.camera)
     this.lighting = new SceneLighting(uniforms, this.scene, this.renderer, cfg)
 
     this.atlas = new BlockAtlas()
@@ -151,6 +156,7 @@ export class Renderer {
       isDeck: (id) => this.isDeck(id),
     })
     this.water = new WaterMaps(uniforms, this.island)
+    this.sighting = new Sighting(this.scene, this.atlas, (id) => this.isDeck(id))
     this.surfaces = new BlockSurfaces(this.island, this.atlas, world.palette, cfg)
     this.resolution = new Resolution(this.renderer, container, cfg, this.governor, this.gpu)
     this.gi = new IrradianceVolume(
@@ -198,6 +204,11 @@ export class Renderer {
   }
 
   readonly inView = (x: number, y: number, z: number, r: number) => inView(this.cull, x, y, z, r)
+
+  /** The same, exactly, for the picture and the shadow maps apart (`Shown`); null in a room: its mirrors look past the picture. */
+  get shownIn(): Sighting['shownIn'] | null {
+    return this.active === this.island ? this.sighting.shownIn : null
+  }
 
   /** The chunks being drawn: a room's while inside one, else the island's. */
   get chunks(): ChunkRenderer {
@@ -369,6 +380,8 @@ export class Renderer {
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
     aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style, this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
+    const hides = this.active === this.island && this.cfg.render.hillsHide
+    this.sighting.aim(this.iso, this.curveCenter, this.cull.curvature, hides ? this.island.world : null, this.cfg.render.hillsSunk)
     if (this.hills.dirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
     this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
@@ -391,7 +404,9 @@ export class Renderer {
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12)
+    this.entityRenderer.shownIn = this.shownIn
     this.entityRenderer.render(ctx)
+    this.sighting.show(this.renderer.domElement.height, this.sun.castShadow, this.lighting.square)
     this.active.cull()
     this.surfaces.cull(this.cull)
     if (this.detail && !this.active.round) {
@@ -564,6 +579,7 @@ export class Renderer {
     this.cover.dispose()
     this.water.dispose()
     this.surfaces.dispose()
+    this.sighting.dispose()
     if (this.active !== this.island) this.active.dispose()
     this.island.dispose()
     this.atlas.dispose()

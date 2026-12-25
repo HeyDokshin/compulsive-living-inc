@@ -29,6 +29,9 @@ export const renderConfig = z
     cullMargin: z.number().min(0).max(60).default(4).meta({ label: 'cull margin', step: 1 }),
     /** Things behind the horizon are not drawn. The edge of the world is taken this many blocks under the sea's surface: water is seen through. */
     horizonDepth: z.number().min(0).max(16).default(3).meta({ label: 'horizon depth', step: 0.5 }),
+    /** Plants behind a rise of the ground are not drawn. The ground is taken this much lower than its blocks (blocks): its edges are rounded. */
+    hillsHide: z.boolean().default(true).meta({ label: 'hills hide plants' }),
+    hillsSunk: z.number().min(0).max(4).default(0.35).meta({ label: 'hills taken lower', step: 0.05 }),
     shadowMapSize: z.number().int().min(256).max(4096).default(2048).meta({ label: 'shadow map size', step: 256 }),
     /** Antialiasing samples of the post-processing target (0 = off). */
     msaa: z.number().int().min(0).max(8).default(4).meta({ label: 'MSAA samples', step: 1 }),

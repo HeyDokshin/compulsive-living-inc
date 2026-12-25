@@ -24,6 +24,16 @@ describe('things drawn only when in the picture', () => {
     expect([here.layers.mask, away.layers.mask]).toEqual([1, 0])
     expect([here.frustumCulled, away.frustumCulled, here.visible, away.visible]).toEqual([false, false, true, true])
   })
+  it('tells the picture from the shadow maps, where it is told which', () => {
+    const scene = new Scene()
+    const [both, shade, away] = [box(4), box(15), box(40)]
+    scene.add(both, shade, away)
+    scene.updateMatrixWorld(true)
+    const culled = new ViewCulled()
+    for (const o of [both, shade, away]) culled.add(o)
+    culled.cull(inView, (x) => (x < 10 ? 1 : 2))
+    expect([both.layers.mask, shade.layers.mask, away.layers.mask]).toEqual([1, 2, 0])
+  })
   it('follows what moves, and takes in what is put there later', () => {
     const scene = new Scene()
     const group = scene.add(new Group()).children[0] as Group

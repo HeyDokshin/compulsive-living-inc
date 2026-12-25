@@ -474,7 +474,7 @@ export class Game extends GameCore {
       this.ui.padScroll(this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
     })
     add('engine:camera', 'render', 900, (ctx) => !this.devConsole.open && this.camera.update(ctx))
-    add('engine:cull', 'render', 950, () => this.viewCulled.cull(this.renderer.inView))
+    add('engine:cull', 'render', 950, () => this.viewCulled.cull(this.renderer.inView, this.renderer.shownIn))
     let panelRefresh = 0
     add('engine:render', 'render', 1000, (ctx) => {
       this.particles.update(ctx.dt)
