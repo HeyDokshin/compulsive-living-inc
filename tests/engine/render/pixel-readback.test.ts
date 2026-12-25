@@ -124,6 +124,24 @@ describe('pixels read back without waiting for the GPU', () => {
     expect(r.collect(true)).not.toBeNull()
   })
 
+  it('forgets what was asked for when told to: it never arrives, and the next copy may start at once', () => {
+    const { gl, log, state } = fakeGl()
+    const r = new PixelReadback(4, 4)
+    r.cancel()
+    r.request(gl)
+    r.mark()
+    state.done = true
+    r.cancel()
+    expect(r.pending).toBe(false)
+    expect(r.collect(true)).toBeNull()
+    expect(log).not.toContain('getBufferSubData')
+    // both fences let go, the buffer kept
+    expect(log.filter((l) => l === 'deleteSync')).toHaveLength(2)
+    expect(r.request(gl)).toBe(true)
+    expect(state.buffers).toBe(1)
+    expect(r.collect()).not.toBeNull()
+  })
+
   it('marks no frame ends when no copy is awaited', () => {
     const { gl, log, state } = fakeGl()
     const r = new PixelReadback(4, 4)

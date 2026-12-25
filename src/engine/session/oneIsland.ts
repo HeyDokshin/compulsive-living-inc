@@ -14,12 +14,32 @@ export const ISLAND_SLOT = 'slot1'
 /** Where the island is copied as it was read, when part of it would not load (one copy: the latest such load). */
 export const BACKUP_SLOT = 'unread-backup'
 
+/** An island's name without the note older versions wrote into the names of copies (the list says it now). */
+export const plainName = (name: string): string => name.replace(/( \(копия до загрузки\))+$/, '')
+
+/** The same save in another slot. */
+const inSlot = (save: SaveData, slot: string): SaveData => ({ ...save, meta: { ...save.meta, slot, name: plainName(save.meta.name) } })
+
+/** A slot nobody has, for an island that needs a place of its own. */
+async function freeSlot(storage: SaveStorage, island: SaveMeta): Promise<string> {
+  const taken = new Set((await storage.list()).map((m) => m.slot))
+  let slot = `island-${island.savedAt}`
+  while (taken.has(slot)) slot += '-'
+  return slot
+}
+
 /**
  * Keep the island as it was read, beside the island itself: listed with the islands of older versions, so it can
  * be downloaded or swapped back in. Whatever the game then writes over the island, this is what was there.
+ * It takes the place of the copy before it — unless that is the same island further along: older versions left the
+ * island one had played there when the copy was played instead, so it moves out of the way.
  */
 export async function keepBackup(storage: SaveStorage, save: SaveData): Promise<void> {
-  await storage.write({ ...save, meta: { ...save.meta, slot: BACKUP_SLOT, name: `${save.meta.name} (копия до загрузки)` } })
+  const copy = inSlot(save, BACKUP_SLOT)
+  const there = (await storage.list()).find((m) => m.slot === BACKUP_SLOT)
+  const ahead = there && there.createdAt === save.meta.createdAt && there.playTime > save.meta.playTime ? await storage.read(BACKUP_SLOT) : null
+  if (ahead) await storage.write(copy, inSlot(ahead, await freeSlot(storage, ahead.meta)))
+  else await storage.write(copy)
 }
 
 /** Islands left in the slots of older versions, newest first. */
@@ -31,8 +51,7 @@ export async function extraIslands(storage: SaveStorage): Promise<SaveMeta[]> {
 async function move(storage: SaveStorage, from: string, to: string): Promise<void> {
   const data = await storage.read(from)
   if (!data) throw new Error(`slot "${from}" is empty`)
-  data.meta = { ...data.meta, slot: to }
-  await storage.write(data)
+  await storage.write(inSlot(data, to))
   await storage.remove(from)
 }
 
@@ -45,21 +64,23 @@ export async function settleIsland(storage: SaveStorage): Promise<string | null>
   const newest = (await extraIslands(storage))[0]
   if (!newest) return null
   await move(storage, newest.slot, ISLAND_SLOT)
-  return newest.name
+  return plainName(newest.name)
 }
 
 /**
  * Play an island from an older version instead: the two trade places, so the current island becomes
- * the old one (still listed, still downloadable) and nothing is lost.
+ * the old one (still listed, still downloadable) and nothing is lost: both are written at once. In exchange for the
+ * copy made before loading the current island gets a slot of its own, for the next such copy goes over the last one.
  */
 export async function swapIsland(storage: SaveStorage, slot: string): Promise<void> {
   if (slot === ISLAND_SLOT) return
   const theirs = await storage.read(slot)
   if (!theirs) throw new Error(`slot "${slot}" is empty`)
   const mine = await storage.read(ISLAND_SLOT)
-  await storage.write({ ...theirs, meta: { ...theirs.meta, slot: ISLAND_SLOT } })
-  if (mine) await storage.write({ ...mine, meta: { ...mine.meta, slot } })
-  else await storage.remove(slot)
+  const to = mine && slot === BACKUP_SLOT ? await freeSlot(storage, mine.meta) : slot
+  if (mine) await storage.write(inSlot(theirs, ISLAND_SLOT), inSlot(mine, to))
+  else await storage.write(inSlot(theirs, ISLAND_SLOT))
+  if (!mine || to !== slot) await storage.remove(slot)
 }
 
 /** A file name for a downloaded copy: the island's name and the day. */

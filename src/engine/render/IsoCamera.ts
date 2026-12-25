@@ -86,6 +86,10 @@ export class IsoCamera {
     this.eyeTurn -= turn
     // (the look follows the hand at once: only the quarter turns ease in)
     this.yaw -= turn
+    // (whole turns say nothing of where it looks, and would be unwound on the way to a shot or into a room)
+    const round = Math.round(this.eyeTurn / 360) * 360
+    this.eyeTurn -= round
+    this.yaw -= round
     this.eyePitch = MathUtils.clamp(this.eyePitch + up, -this.cfg.eyePitchMax, this.cfg.eyePitchMax)
   }
 

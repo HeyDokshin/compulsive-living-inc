@@ -249,9 +249,26 @@ export default definePlugin({
       const i = x + z * l.w
       return l.top[i] === Top.Water || l.top[i] === Top.Planks ? api.world.ground : api.world.ground + l.height[i]! - 1
     }
-    const put = (model: string, x: number, y: number, z: number, opts: { palette?: Record<string, string>; scale?: number; rot?: number } = {}) => {
+    /** Everything that stands on the land, on top of the snow as it lies now. */
+    let snowSeen = -1
+    const settle = () => {
+      snowSeen = api.render.ground.snowVersion
+      for (const o of group.children) {
+        const land = o.userData.land as number | undefined
+        if (land !== undefined) o.position.y = land + api.render.ground.lift(o.position.x, o.position.z)
+      }
+    }
+    /** A model on the land at height `y` (`afloat`: on the water, where no snow lies). */
+    const put = (
+      model: string,
+      x: number,
+      y: number,
+      z: number,
+      opts: { palette?: Record<string, string>; scale?: number; rot?: number; afloat?: boolean } = {},
+    ) => {
       const o = api.render.models.voxel(model, { ...(opts.palette ? { palette: opts.palette } : {}) })
-      o.position.set(x, y, z)
+      o.position.set(x, opts.afloat ? y : y + api.render.ground.lift(x, z), z)
+      if (!opts.afloat) o.userData.land = y
       o.rotation.y = opts.rot ?? 0
       if (opts.scale) o.scale.multiplyScalar(opts.scale)
       group.add(o)
@@ -329,7 +346,7 @@ export default definePlugin({
 
       // Ося's boat at the pier: stepping onto the pier takes you home
       const dockAt = at(l.dock)
-      put('onboarding:boat', dockAt.x + 1.6, g - 0.35, dockAt.z - 0.2)
+      put('onboarding:boat', dockAt.x + 1.6, g - 0.35, dockAt.z - 0.2, { afloat: true })
       for (let z = l.shore.z + 1; z <= l.dock.z; z++) things.set(cellKey(ox + l.dock.x, oz + z), { kind: 'dock' })
 
       // the goal
@@ -496,6 +513,7 @@ export default definePlugin({
       phase: 'render',
       run: ({ dt }) => {
         if (!built || !group.visible) return
+        if (snowSeen !== api.render.ground.snowVersion) settle()
         for (const s of built.spots) {
           if (s.species === null) {
             if ((s.wait -= dt) <= 0) fill(s, built.things.get(`${Math.floor(s.x)},${Math.floor(s.z)}`)?.kind === 'fish' ? 'fish' : 'bug', built.place.id)
@@ -588,7 +606,7 @@ export default definePlugin({
         if (pz.kind === 'all') {
           obj.removeFromParent()
           built!.things.delete(cellKey(ctx.x, ctx.z))
-          if (pz.doneModel) put(pz.doneModel, obj.position.x, obj.position.y, obj.position.z, { rot: obj.rotation.y })
+          if (pz.doneModel) put(pz.doneModel, obj.position.x, obj.userData.land as number, obj.position.z, { rot: obj.rotation.y })
           sparkle(obj.position)
           if (putRight(progress, pz.id, index, sizeOf(pz))) solve(pz)
           else touched()
@@ -633,24 +651,25 @@ export default definePlugin({
           api.ui.toast(t(p.goal.locked))
           return false
         }
-        const first = !progress.goals.includes(p.id)
-        if (first) {
-          progress.goals.push(p.id)
-          touched()
-        }
-        void finish(p, first)
+        const told = progress.goals.includes(p.id) ? undefined : reach(p)
+        void play(p, 'story').then(told)
         return true
       },
     })
-    const finish = async (p: PlaceDef, first: boolean) => {
-      await play(p, 'story')
-      if (first) {
-        if (p.goal.reward.bells && api.services.find('economy:wallet')) {
-          api.services.find('economy:wallet')?.add(p.goal.reward.bells)
-          api.ui.notify(t('exp.reward', { n: formatNumber(p.goal.reward.bells) }), { icon: p.icon })
-        }
-        api.events.emit('expeditions:finished', { place: p.id })
-        void api.save.saveNow()
+    /**
+     * The goal is reached for the first time: kept and paid for at once, for the game may be closed during the story.
+     * What to say of it once the story is told.
+     */
+    const reach = (p: PlaceDef): (() => void) => {
+      progress.goals.push(p.id)
+      touched()
+      const { bells } = p.goal.reward
+      const wallet = api.services.find('economy:wallet')
+      if (bells) wallet?.add(bells)
+      api.events.emit('expeditions:finished', { place: p.id })
+      void api.save.saveNow()
+      return () => {
+        if (bells && wallet) api.ui.notify(t('exp.reward', { n: formatNumber(bells) }), { icon: p.icon })
       }
     }
     const catchAt = (kind: 'fish' | 'bug') => (ctx: { actor: Entity; x: number; z: number }) => {

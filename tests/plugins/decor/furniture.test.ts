@@ -201,6 +201,16 @@ describe('where the set turns up', () => {
     expect(custom.every((id) => items.isTagged(id, '#decor:combo'))).toBe(true)
   })
 
+  it('the everyday shelf has plain pieces only: a rare one is found by luck, or on the special shelf', () => {
+    const { items } = shop()
+    const daily = shelfPool(shelf('shop:daily'), items)
+    expect(daily).toContain('decor:bed_mint')
+    expect(daily.filter((id) => items.isTagged(id, '#decor:rare'))).toEqual([])
+    const special = new Set(shelfPool(shelf('shop:special'), items))
+    expect(special.size).toBeGreaterThan(0)
+    expect(daily.filter((id) => special.has(id))).toEqual([])
+  })
+
   it('letters and the special prize bring none by chance', () => {
     const { items } = shop()
     const letters = letterGifts(items, ['#decor:pieces'], LETTER_SKIP).map((i) => i.id)

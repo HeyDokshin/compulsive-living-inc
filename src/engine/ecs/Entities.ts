@@ -50,6 +50,13 @@ const ENGINE_COMPONENTS: Omit<ComponentDef, 'owner' | 'version'>[] = [
 export class Entities {
   readonly world = new World<Entity>()
   private components = new Map<string, ComponentDef>()
+  /** Definitions undone while entities still have the components (a plugin whose start threw): how those are to be saved. */
+  private undone = new Map<string, ComponentDef>()
+  /**
+   * Components given to entities under the definition there is now. One undone before that (a setup that threw) says
+   * nothing of what the entities have: they came by an older one, or straight from a save.
+   */
+  private given = new Set<string>()
   private nextUid = 1
 
   constructor(
@@ -74,12 +81,20 @@ export class Entities {
     }
     this.components.set(name, { name, owner, schema, persistent: opts.persistent ?? true, version, migrations: opts.migrations, was: opts.was })
     return () => {
-      if (this.components.get(name)?.owner === owner) this.components.delete(name)
+      const def = this.components.get(name)
+      if (def?.owner !== owner) return
+      this.components.delete(name)
+      if (this.given.delete(name)) this.undone.set(name, def)
     }
   }
 
   componentDefs(): ComponentDef[] {
     return [...this.components.values()]
+  }
+
+  /** What saves go by: the components defined now, and those whose definition is gone though entities still have them. */
+  savedDefs(): ComponentDef[] {
+    return [...new Map([...this.undone, ...this.components]).values()]
   }
 
   /** Resolve a prefab with its `extends` chain into a components object. */
@@ -125,6 +140,8 @@ export class Entities {
 
   clear(): void {
     for (const e of [...this.world.entities]) this.despawn(e)
+    this.undone.clear()
+    this.given.clear()
   }
 
   private validate(comps: Components): Components {
@@ -140,6 +157,7 @@ export class Entities {
       console.warn(`[entities] component "${key}" is not defined (api.components.define) — kept as-is`)
       return value
     }
+    this.given.add(key)
     if (!def.schema) return value
     const r = def.schema.safeParse(value)
     if (!r.success) {

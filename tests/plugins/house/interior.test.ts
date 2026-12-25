@@ -81,3 +81,25 @@ describe('the interior window on a gamepad', () => {
     expect(apps).toEqual([expect.objectContaining({ id: 'house:interior', window: 'house:interior' })])
   })
 })
+
+describe('its button by the clock', () => {
+  it('is there at home, walked into or loaded into (a save made there), and not outside', () => {
+    const g = fakeGame()
+    let room: object | null = null
+    let draw: () => unknown = () => null
+    Object.assign(g.api.ui as object, { window: () => {}, slot: (_slot: string, fn: () => unknown) => void (draw = fn) })
+    Object.assign(g.api, { input: { action: () => 'house:interior', on: () => {}, keyLabel: () => 'H', device: { value: 'keyboard' } } })
+    g.load({ id: 'house', setup: (api) => setupInterior(api, { room: () => room } as unknown as InteriorDeps) })
+    const shown = () => !!draw()
+    expect(shown()).toBe(false)
+    room = {}
+    g.events.emit('session:started', { loaded: true, slot: 'island' } as never)
+    expect(shown()).toBe(true)
+    room = null
+    g.events.emit('interior:changed', { id: null } as never)
+    expect(shown()).toBe(false)
+    room = {}
+    g.events.emit('interior:changed', { id: 'house:home' } as never)
+    expect(shown()).toBe(true)
+  })
+})

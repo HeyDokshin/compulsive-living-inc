@@ -11,7 +11,7 @@
     "src/engine/mods/zip.ts": 9,
     "src/engine/registry/Registry.ts": 2,
     "src/engine/session/ModsTab.tsx": 17,
-    "src/engine/session/SessionManager.ts": 9,
+    "src/engine/session/SessionManager.ts": 5,
     "src/engine/session/Title.ts": 7,
     "src/engine/session/TitleScreen.tsx": 11,
     "src/engine/session/oneIsland.ts": 1,

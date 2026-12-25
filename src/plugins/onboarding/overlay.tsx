@@ -29,6 +29,7 @@ const CSS = `
 /* a phone held upright: the clock, the map and the phone fill the top — over the tool bar instead */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
   .cl-intro-hint { top: auto; bottom: calc(var(--cl-bot, 12px) + 190px); max-width: calc(100vw - 32px); }
+  .cl-ui:has(.cl-intro-hint) { --cl-over-dock: calc(var(--cl-bot, 12px) + 250px); }
   .cl-ui:has(.cl-intro-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-bot, 12px) + 250px); }
 }
 .cl-intro-edge { position: absolute; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }

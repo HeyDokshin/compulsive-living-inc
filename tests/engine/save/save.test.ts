@@ -5,7 +5,7 @@ import { SaveService } from '../../../src/engine/save/SaveService'
 import { MemoryStorage } from '../../../src/engine/save/storage'
 import { migrateSave } from '../../../src/engine/save/migrations'
 import { SAVE_FORMAT, type SaveData } from '../../../src/engine/save/format'
-import { ISLAND_SLOT, backupName, extraIslands, settleIsland, swapIsland } from '../../../src/engine/session/oneIsland'
+import { BACKUP_SLOT, ISLAND_SLOT, backupName, extraIslands, keepBackup, settleIsland, swapIsland } from '../../../src/engine/session/oneIsland'
 import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { Registry } from '../../../src/engine/registry/Registry'
@@ -241,6 +241,57 @@ describe('one island: saves of the many-island versions', () => {
     expect((await s.read(ISLAND_SLOT))!.meta).toMatchObject({ name: 'Old', slot: ISLAND_SLOT })
     expect((await s.read('slot2'))!.meta).toMatchObject({ name: 'Home', slot: 'slot2' })
     await expect(swapIsland(s, 'slot5')).rejects.toThrow(/empty/)
+  })
+
+  it('swapping writes both or neither: a storage that gives up halfway has not lost the island played now', async () => {
+    const s = new MemoryStorage()
+    await s.write(island(ISLAND_SLOT, 'Home', 5))
+    await s.write(island('slot2', 'Old', 9))
+    let left = 1 // the disk is full after one more
+    const full = Object.assign(Object.create(s) as MemoryStorage, {
+      write: (...saves: SaveData[]) => (left-- > 0 ? s.write(...(saves as [SaveData])) : Promise.reject(new Error('full'))),
+    })
+    await swapIsland(full, 'slot2').catch(() => {})
+    expect((await s.list()).map((m) => m.name).sort()).toEqual(['Home', 'Old'])
+  })
+
+  it('the island traded for its copy gets a place of its own: the next copy does not go over it', async () => {
+    const s = new MemoryStorage()
+    const played = { ...island(ISLAND_SLOT, 'Home', 5), plugins: { bees: { version: 9, data: 'x' } } }
+    await keepBackup(s, played)
+    await s.write({ ...played, meta: { ...played.meta, playTime: 36000 } })
+    await s.write({ ...island(`island-${played.meta.savedAt}`, 'In its way', 1) })
+    await swapIsland(s, BACKUP_SLOT)
+    const now = (await s.read(ISLAND_SLOT))!
+    expect(now.meta).toMatchObject({ name: 'Home', playTime: 3 })
+    expect(await s.read(BACKUP_SLOT)).toBeNull()
+    await keepBackup(s, now) // it is loaded, and the same part of it is not read
+    expect((await extraIslands(s)).map((m) => [m.name, m.playTime]).sort()).toEqual([
+      ['Home', 3],
+      ['Home', 36000],
+      ['In its way', 3],
+    ])
+  })
+
+  it('a copy does not go over an island that stands in its place and is further along (left there by an older version)', async () => {
+    const s = new MemoryStorage()
+    const home = island(ISLAND_SLOT, 'Home', 5)
+    await s.write({ ...home, meta: { ...home.meta, slot: BACKUP_SLOT, playTime: 36000 } })
+    await keepBackup(s, home)
+    expect((await s.read(BACKUP_SLOT))!.meta.playTime).toBe(3)
+    expect((await extraIslands(s)).map((m) => m.playTime).sort((a, b) => a - b)).toEqual([3, 36000])
+  })
+
+  it('the note older versions put into the name of a copy goes when it is played', async () => {
+    const s = new MemoryStorage()
+    await s.write(island(ISLAND_SLOT, 'Home', 5))
+    await s.write(island(BACKUP_SLOT, 'Home (копия до загрузки) (копия до загрузки)', 4))
+    await swapIsland(s, BACKUP_SLOT)
+    expect((await s.read(ISLAND_SLOT))!.meta.name).toBe('Home')
+    await s.remove(ISLAND_SLOT)
+    await s.write(island(BACKUP_SLOT, 'Newest (копия до загрузки)', 99))
+    expect(await settleIsland(s)).toBe('Newest')
+    expect((await s.read(ISLAND_SLOT))!.meta.name).toBe('Newest')
   })
 
   it('names a downloaded copy after the island and the day', () => {

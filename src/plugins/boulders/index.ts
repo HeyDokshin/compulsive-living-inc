@@ -462,12 +462,12 @@ class BouldersView {
   private clear(): void {
     this.clearance.clear()
     for (const m of this.meshes) {
-      m.removeFromParent()
+      this.api.render.remove(m)
       m.geometry.dispose()
     }
     this.meshes = []
     if (this.foamMesh) {
-      this.foamMesh.removeFromParent()
+      this.api.render.remove(this.foamMesh)
       this.foamMesh.dispose()
       this.foamMesh = null
     }

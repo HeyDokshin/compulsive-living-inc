@@ -206,14 +206,14 @@ export default definePlugin({
       soon()
     })
     // the grass grows overnight (also the nights one was away; a date set back takes nothing)
-    api.events.on('time:day', ({ dayIndex, date, back }) => {
+    api.events.on('time:day', ({ dayIndex, back }) => {
       settle = true
       soon()
       if (back) return
       const rained = api.services.find('weather:forecast')?.rainedOn(dayIndex - 1) ?? false
       fresh.clear()
       for (const [k, v] of growing) fresh.set(k, v)
-      grow(growing, dayGrowth(cfg.growth, date.season, rained))
+      grow(growing, dayGrowth(cfg.growth, api.time.seasonOn(dayIndex - 1), rained))
       for (const [k, was] of fresh) fresh.set(k, 1 - tallness(was) / Math.max(0.01, tallness(growing.get(k) ?? 1)))
       view.morning()
     })

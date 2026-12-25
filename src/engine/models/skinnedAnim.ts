@@ -248,6 +248,11 @@ export class Anim implements SkinnedAnim {
     return true
   }
 
+  rest(name: string): void {
+    const clip = this.clip(name)
+    if (this.shot && clip && this.shot === this.tracks.get(clip.name)) this.shot.target = 0
+  }
+
   update(dt: number, ground?: FootGround): void {
     const mixer = this.mixer
     const t = this.t

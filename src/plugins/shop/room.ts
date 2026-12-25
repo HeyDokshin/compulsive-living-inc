@@ -135,7 +135,7 @@ export function setupShopRoom(
   const leaving: Obj[] = []
   const clearLeaving = () => {
     for (const obj of leaving) {
-      obj.removeFromParent()
+      api.render.remove(obj)
       // (what the engine already freed with the plugin has no way of its own left)
       ;(obj.userData.dispose as (() => void) | undefined)?.()
     }
@@ -182,9 +182,10 @@ export function setupShopRoom(
   const roundTex = new T.CanvasTexture(round)
   api.onDispose(() => roundTex.dispose())
   const noLight = () => {
-    light?.mesh.removeFromParent()
-    light?.geo.dispose()
-    light?.mat.dispose()
+    if (!light) return
+    api.render.remove(light.mesh)
+    light.geo.dispose()
+    light.mat.dispose()
     light = null
   }
   const layLight = () => {
@@ -224,13 +225,13 @@ export function setupShopRoom(
     for (const d of dressed) d.obj.visible = !d.wall || !wallIsCut(d.wall, yaw)
     if (lightFor !== api.render.lights.max) layLight()
     if (light) {
-      const shine = eveningAt(api.time.hour, opts.pools.from, opts.pools.full) * opts.pools.strength
+      const shine = eveningAt(api.time.sunHour, opts.pools.from, opts.pools.full) * opts.pools.strength
       light.mesh.visible = shine > 0.005
       light.mat.color.set(opts.lamps.color).multiplyScalar(shine)
     }
     if (!api.render.lights.max) return
     const { day, night, reach, color } = opts.lamps
-    const dark = (1 + Math.cos((api.time.hour / 24) * Math.PI * 2)) / 2
+    const dark = (1 + Math.cos((api.time.sunHour / 24) * Math.PI * 2)) / 2
     lampColor.set(color)
     for (const l of lanterns) if (!l.wall || !wallIsCut(l.wall, yaw)) api.render.lights.add(l.x, l.y, l.z, lampColor, day + (night - day) * dark, reach)
   }
@@ -286,7 +287,7 @@ export function setupShopRoom(
     )
   }
   // in a scene or a conversation she stays put: they set where the two stand, and the player would back off from her for ever
-  const inScene = () => api.services.find('scenes:play')?.current.value !== null || api.services.find('cutscene:talk')?.active
+  const inScene = () => !!api.services.find('scenes:play')?.current.value || api.services.find('cutscene:talk')?.active
   /** How far out (z) one goes through the door; a conversation may have left the player in the doorway, which is not leaving. */
   let leaveAt = -Infinity
   api.systems.add({

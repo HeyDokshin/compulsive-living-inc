@@ -363,7 +363,9 @@ export class Game extends GameCore {
       void this.terrainDetail.build(this.renderer.atlas.detail, this.detailLook())
       this.icons.clear()
       this.renderer.refreshSurfaces()
-      this.renderer.chunks.remeshAll()
+      // (the island too while a room is shown: it is meshed once one comes out to it)
+      this.renderer.island.remeshAll()
+      if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.remeshAll()
       this.renderer.chunks.update()
     })
   }

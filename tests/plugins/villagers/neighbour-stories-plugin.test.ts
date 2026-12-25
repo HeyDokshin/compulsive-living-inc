@@ -53,7 +53,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
   const regs = new Map<string, Registry<{ id: string }>>()
   const registry = (key: string, schema?: ZodType<{ id: string }>) => {
     if (!regs.has(key)) regs.set(key, new Registry(key, schema))
-    return regs.get(key)!.view('test', () => {})
+    return regs.get(key)!.view('test', (undo) => undo)
   }
   const add = vi.fn(),
     claims = new Set<string>()
@@ -95,6 +95,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
     },
     time: { dayIndex: 7, claim: (key: string) => !claims.has(key) && !!claims.add(key) },
     world: { sizeX: 30, sizeZ: 30, seed: 24, surfaceY: () => 3, getBlock: () => 'core:grass' },
+    interiors: { current: null, roomAt: () => null, define: () => {} },
     engineConfig: { placement: { edge: 0 } },
     systems: {
       add: (s: { id: string; run: typeof visit }) => {
@@ -102,6 +103,8 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
       },
     },
     placement: {
+      sizeX: 30,
+      sizeZ: 30,
       mark: vi.fn(),
       clear: vi.fn(),
       relax: realSites ? (attempt: (fits: () => number) => unknown) => attempt(() => 3) : () => ({ x: 4, z: 5, y: 3 }),

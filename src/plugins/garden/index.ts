@@ -192,28 +192,39 @@ export default definePlugin({
     }
 
     const blocks = api.registry('blocks')
-    const soilAt = (x: number, z: number): number | null => {
-      const y = api.world.surfaceY(x, z)
-      if (y <= 0 || !blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:flora_soil')) return null
-      if (api.world.getBlock(x, y, z) !== api.world.AIR) return null
+    const SOIL = '#core:flora_soil'
+    /** The cell itself, if nothing in it is in a flower's way. */
+    const freeAt = (x: number, y: number, z: number): number | null => {
       if (api.hooks.run('movement:blocked', false, { x, y, z })) return null // tree, rock, hole…
       if (api.hooks.run('place:blocked', false, { x, y, z })) return null // weeds…
       for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return null
       return y
     }
+    /** Free soil in the world being played, for whoever plants there. */
+    const soilAt = (x: number, z: number): number | null => {
+      const y = api.world.surfaceY(x, z)
+      if (y <= 0 || !blocks.isTagged(api.world.getBlock(x, y - 1, z), SOIL)) return null
+      return api.world.getBlock(x, y, z) === api.world.AIR ? freeAt(x, y, z) : null
+    }
 
-    /** Where a flower comes up by itself: free soil, off the edges and out of the buildings' way. */
-    const wildAt = (x: number, z: number): number | null => (api.placement.fits(x, z) === null ? null : soilAt(x, z))
+    /**
+     * Where a flower comes up by itself: free soil, off the edges and out of the buildings' way. Always on the island
+     * (`placement` reads its ground): the morning may come while the player is in a room.
+     */
+    const WILD = { ground: [SOIL] }
+    const wildAt = (x: number, z: number): number | null => {
+      const y = api.placement.fits(x, z, WILD)
+      return y === null ? null : freeAt(x, y, z)
+    }
 
     // --- wild patches on a new island ---------------------------------------------------------
     const spawnWild = () => {
-      const w = api.world
-      const rand = seededRandom(w.seed ^ 0xf10e)
+      const rand = seededRandom(api.world.seed ^ 0xf10e)
       const all = species.all()
       if (!all.length) return
       for (let p = 0, tries = 0; p < cfg.wildPatches && tries < 500; tries++) {
-        const cx = 6 + Math.floor(rand() * (w.sizeX - 12))
-        const cz = 6 + Math.floor(rand() * (w.sizeZ - 12))
+        const cx = 6 + Math.floor(rand() * (api.placement.sizeX - 12))
+        const cz = 6 + Math.floor(rand() * (api.placement.sizeZ - 12))
         if (wildAt(cx, cz) === null) continue
         const s = all[p % all.length]!
         const color = s.base[Math.floor(rand() * s.base.length)]!

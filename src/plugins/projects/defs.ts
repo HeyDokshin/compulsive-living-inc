@@ -13,6 +13,7 @@ export const ProjectSchema = z.looseObject({
   /** The kind of place it is laid along, and for how many cells at most. */
   place: z.enum(PLACE_KINDS),
   length: z.number().int().min(1),
+  /** What it is built on: a block's id or a `#tag`. */
   ground: z.string().optional(),
   landmark: z.string().optional(),
   site: z

@@ -134,9 +134,10 @@ export default definePlugin({
       if (api.interiors.current) return null
       const spot = findShoreSpot(api.time.dayIndex + Object.keys(state.records).length * 7)
       const rec = washUpBottle(state, poolReg.all(), (id) => book().knows(id), spot, api.time.dayIndex)
-      if (!rec) return null
+      // (yesterday's is off the shore now, also when there is no new one)
       syncShoreVisuals()
       version.value++
+      if (!rec) return null
       api.events.emit('bottles:washed_up', { recipeId: rec.recipeId, entryId: rec.entryId, x: rec.x, z: rec.z })
       return rec
     }
@@ -241,8 +242,9 @@ export default definePlugin({
           return {
             icon: '🍾',
             text: t('Пропущенных бутылок с рецептами: {missed} — откройте их в телефоне («{APP_NAME}»).', { missed, APP_NAME: t(APP_NAME) }),
+            today: true,
           }
-        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.') }
+        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.'), today: true }
       },
     })
 
@@ -324,7 +326,7 @@ function RecoveryWindow({
                 gap: '10px',
                 padding: '8px 10px',
                 borderRadius: '10px',
-                background: 'var(--ui-surface-soft, rgba(255,255,255,0.06))',
+                background: 'rgba(255,255,255,0.06)',
               }}
             >
               <div>

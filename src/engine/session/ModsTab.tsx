@@ -15,14 +15,10 @@ interface Pending {
 export function ModsTab({ game }: { game: Game }) {
   const { mods } = game
   const [list, setList] = useState(() => mods.list())
-  const [dirty, setDirty] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [confirm, setConfirm] = useState('')
   const [note, setNote] = useState('')
-  const refresh = (changed = true) => {
-    setList(mods.list())
-    setDirty((d) => d || changed)
-  }
+  const refresh = () => setList(mods.list())
   const attempt = async (fn: () => Promise<void>) => {
     setNote('')
     try {
@@ -139,7 +135,7 @@ export function ModsTab({ game }: { game: Game }) {
         <Button secondary onClick={() => void pickFile('.zip,application/zip').then(choose)}>
           Установить .zip
         </Button>
-        {dirty || mods.safeMode ? (
+        {mods.pending || mods.safeMode ? (
           <Button onClick={() => void game.title.applyMods()}>Применить</Button>
         ) : (
           <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>Файл можно перетащить сюда</span>

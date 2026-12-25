@@ -137,14 +137,16 @@ export class Particles {
       mesh.setMatrixAt(idx, this.m)
       mesh.setColorAt(idx, this.c)
     }
-    for (const [mesh, n] of [
-      [this.lit, nl],
-      [this.glow, ng],
-    ] as const) {
-      mesh.count = n
-      mesh.instanceMatrix.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    }
+    this.show(this.lit, nl)
+    this.show(this.glow, ng)
+  }
+
+  /** The first `n` copies are drawn. None: nothing goes to the graphics card (the mesh stays in the scene, its shader ready). */
+  private show(mesh: InstancedMesh, n: number): void {
+    mesh.count = n
+    if (!n) return
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
 
   get count(): number {

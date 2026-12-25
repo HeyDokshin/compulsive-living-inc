@@ -89,7 +89,7 @@ export default definePlugin({
     }
     api.input.on(key, () => {
       if (api.ui.openId.value === WINDOW) return api.ui.close()
-      if (!api.ui.modalOpen.value) open()
+      if (!api.ui.modalOpen.value && !api.control.locked) open()
     })
     api.ui.window({
       id: WINDOW,

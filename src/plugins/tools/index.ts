@@ -65,14 +65,15 @@ export default definePlugin({
     }
     api.services.provide('tools:holes', holes)
     api.events.on('world:generated', () => dug.clear())
-    // Holes are walked around (like in cozy island games): the air just above a hole counts as a wall.
+    // Holes are walked around (like in cozy island games): the air just above a hole counts as a wall. Also asked from
+    // inside a room, when a place on the island is looked for (rooms have cells of their own, far off the island's).
     api.hooks.tap('movement:blocked', (blocked, { x, y, z }) => {
       if (blocked) return blocked
-      const h = api.interiors.current ? undefined : holes.at(x, z)
+      const h = holes.at(x, z)
       return !!h && (y === h.y || y === h.y + 1)
     })
     api.hooks.tap('movement:round', (r, { x, y, z }) => {
-      const h = api.interiors.current ? undefined : holes.at(x, z)
+      const h = holes.at(x, z)
       return h && (y === h.y || y === h.y + 1) ? cfg.holeRadius : r
     })
     api.save.register<Array<[string, { y: number; block: string }]>>({

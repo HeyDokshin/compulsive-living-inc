@@ -156,15 +156,17 @@ export function windowPatch(win: WindowRect, dir: readonly [number, number, numb
 /**
  * Towards the light at an hour of light (`sunHour`: sunrise at 6, sunset at 18), into `out` (unit):
  * the sun climbs to `noonDeg` over the horizon at noon, standing at `azimuthDeg` then (0: towards
- * +z, 90: +x), and crosses half the sky from one side to the other; at night the moon takes the
- * same road. Returns how high it stands, 0 at the horizon … 1 at its highest.
+ * +z, 90: +x), and crosses half the sky from one side to the other; at night the moon goes back
+ * along the same road, as the light out of doors does. Returns how high it stands, 0 at the horizon …
+ * 1 at its highest.
  */
 export function lightDirection(sunHour: number, noonDeg: number, azimuthDeg: number, out: [number, number, number]): number {
   const h = ((sunHour % 24) + 24) % 24
-  const p = h >= 6 && h <= 18 ? (h - 6) / 12 : ((h < 6 ? h + 24 : h) - 18) / 12
+  const day = h >= 6 && h <= 18
+  const p = day ? (h - 6) / 12 : ((h < 6 ? h + 24 : h) - 18) / 12
   const k = Math.sin(Math.PI * p)
   const el = ((noonDeg * Math.PI) / 180) * k
-  const az = ((azimuthDeg + (p - 0.5) * 180) * Math.PI) / 180
+  const az = ((azimuthDeg + (day ? p - 0.5 : 0.5 - p) * 180) * Math.PI) / 180
   out[0] = Math.cos(el) * Math.sin(az)
   out[1] = Math.sin(el)
   out[2] = Math.cos(el) * Math.cos(az)

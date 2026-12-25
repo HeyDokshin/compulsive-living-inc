@@ -1,10 +1,12 @@
+import { Idb } from '../util/idb'
 import type { SaveData, SaveMeta } from './format'
 
 /** Where saves live. IndexedDB in the browser, memory in tests. */
 export interface SaveStorage {
   list(): Promise<SaveMeta[]>
   read(slot: string): Promise<SaveData | null>
-  write(data: SaveData): Promise<void>
+  /** Several saves are written together or not at all. */
+  write(...saves: [SaveData, ...SaveData[]]): Promise<void>
   remove(slot: string): Promise<void>
 }
 
@@ -17,8 +19,8 @@ export class MemoryStorage implements SaveStorage {
     const s = this.saves.get(slot)
     return s ? structuredClone(s) : null
   }
-  async write(data: SaveData) {
-    this.saves.set(data.meta.slot, structuredClone(data))
+  async write(...saves: SaveData[]) {
+    for (const data of structuredClone(saves)) this.saves.set(data.meta.slot, data)
   }
   async remove(slot: string) {
     this.saves.delete(slot)
@@ -27,75 +29,39 @@ export class MemoryStorage implements SaveStorage {
 
 /** Two object stores: small `meta` (for listing) and full `data`. */
 export class IndexedDbStorage implements SaveStorage {
-  private db?: Promise<IDBDatabase>
+  private db: Idb
 
-  constructor(private name = 'compulsive-living') {}
+  constructor(name = 'compulsive-living') {
+    this.db = new Idb(name, (db) => {
+      db.createObjectStore('meta', { keyPath: 'slot' })
+      db.createObjectStore('data', { keyPath: 'meta.slot' })
+    })
+  }
 
   async list(): Promise<SaveMeta[]> {
-    const metas = await this.request<SaveMeta[]>('meta', 'readonly', (s) => s.getAll())
+    const metas = await this.db.run<SaveMeta[]>('meta', 'readonly', (tx) => tx.objectStore('meta').getAll())
     return metas.sort((a, b) => b.savedAt - a.savedAt)
   }
 
   async read(slot: string): Promise<SaveData | null> {
-    return (await this.request<SaveData | undefined>('data', 'readonly', (s) => s.get(slot))) ?? null
+    return (await this.db.run<SaveData | undefined>('data', 'readonly', (tx) => tx.objectStore('data').get(slot))) ?? null
   }
 
-  async write(data: SaveData): Promise<void> {
-    const db = await this.open()
-    await done(
-      (() => {
-        const tx = db.transaction(['meta', 'data'], 'readwrite')
+  write(...saves: SaveData[]): Promise<void> {
+    return this.db.run(['meta', 'data'], 'readwrite', (tx) => {
+      for (const data of saves) {
         tx.objectStore('meta').put(data.meta)
         tx.objectStore('data').put(data)
-        // said outright: a page closing now would drop a transaction still waiting for more requests
-        tx.commit()
-        return tx
-      })(),
-    )
-  }
-
-  async remove(slot: string): Promise<void> {
-    const db = await this.open()
-    const tx = db.transaction(['meta', 'data'], 'readwrite')
-    tx.objectStore('meta').delete(slot)
-    tx.objectStore('data').delete(slot)
-    await done(tx)
-  }
-
-  private open(): Promise<IDBDatabase> {
-    if (!this.db) {
-      const p = new Promise<IDBDatabase>((resolve, reject) => {
-        const req = indexedDB.open(this.name, 1)
-        req.onupgradeneeded = () => {
-          const db = req.result
-          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'slot' })
-          if (!db.objectStoreNames.contains('data')) db.createObjectStore('data', { keyPath: 'meta.slot' })
-        }
-        req.onsuccess = () => resolve(req.result)
-        req.onerror = () => {
-          if (this.db === p) this.db = undefined
-          reject(req.error)
-        }
-      })
-      this.db = p
-    }
-    return this.db
-  }
-
-  private async request<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest): Promise<T> {
-    const db = await this.open()
-    return new Promise((resolve, reject) => {
-      const req = fn(db.transaction(store, mode).objectStore(store))
-      req.onsuccess = () => resolve(req.result as T)
-      req.onerror = () => reject(req.error)
+      }
+      // said outright: a page closing now would drop a transaction still waiting for more requests
+      tx.commit()
     })
   }
-}
 
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
-  })
+  remove(slot: string): Promise<void> {
+    return this.db.run(['meta', 'data'], 'readwrite', (tx) => {
+      tx.objectStore('meta').delete(slot)
+      tx.objectStore('data').delete(slot)
+    })
+  }
 }

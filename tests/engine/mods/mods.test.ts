@@ -1,5 +1,8 @@
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
+import type { Game } from '../../../src/engine/Game'
+import { ModsTab } from '../../../src/engine/session/ModsTab'
+import { mount, text as words, walk } from '../../helpers/component'
 import { ContentLoader } from '../../../src/engine/content/ContentLoader'
 import { joinPath, rewriteImports, shimSource } from '../../../src/engine/mods/code'
 import { ModManager } from '../../../src/engine/mods/ModManager'
@@ -150,6 +153,34 @@ describe('ModManager', () => {
     again.safeMode = true
     await again.activate()
     expect(again.contentFiles()).toEqual({})
+  })
+  it('a change waits to be applied until it is, however often the page of mods is opened', async () => {
+    const mods = make()
+    await mods.init({}, {})
+    // what the title screen does on every visit: a page of its own, from nothing
+    const offered = () => {
+      const page = mount(ModsTab, { game: { mods } as unknown as Game }).render()
+      return [...walk(page)].some((v) => typeof v.props.onClick === 'function' && words(v).includes('Применить'))
+    }
+    expect(offered()).toBe(false)
+    const { manifest, files } = await mods.open(zip({ id: 'sweets', name: 'Сладости' }))
+    await mods.install(manifest, files)
+    expect([offered(), offered()]).toEqual([true, true])
+    await mods.activate()
+    expect(offered()).toBe(false)
+    mods.setEnabled('sweets', false)
+    expect(offered()).toBe(true)
+    await mods.activate()
+    // a mod made in the game has nothing in it to start…
+    await mods.create({ id: 'mine', name: 'Мой' })
+    expect(offered()).toBe(false)
+    // …but does not answer for the others
+    mods.setEnabled('sweets', true)
+    await mods.create({ id: 'mine_two', name: 'Мой второй' })
+    expect(offered()).toBe(true)
+    await mods.activate()
+    await mods.remove('sweets') // it goes on working until then
+    expect(offered()).toBe(true)
   })
   it('shows folder mods and keeps them off when they say so', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})

@@ -7,22 +7,13 @@
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
-import {
-  FinishSchema as ItemFinishSchema,
-  type Finish,
-  registerStrings,
-  definePlugin,
-  phrase,
-  t as tr,
-  z,
-  type Entity,
-  type InteractionContext,
-  type PluginApi,
-  type RegistryEntry,
-} from '@sdk'
+import { type Finish, registerStrings, definePlugin, phrase, t as tr, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
+import { DECOR_SAVED, DecorComponent } from './component'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
 import { fits, topmost, type Layer, type Placed } from './layers'
+import { inRooms } from '@shared/roomList'
+import { nightfall } from '@shared/nightfall'
 import './strings'
 
 registerStrings('en', {
@@ -201,8 +192,8 @@ export const Config = z.object({
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
   /** Ground blocks things can stand on (tags). */
   groundTags: z.array(z.string()).default(['#core:ground', '#house:floors']),
-  /** Rooms where pieces may be placed (others, like the museum hall, are not yours to furnish). */
-  rooms: z.array(z.string()).default(['house:home', 'house:attic', 'house:basement']),
+  /** Rooms where pieces may be placed, by id or `prefix*` (others, like the museum hall, are not yours to furnish). */
+  rooms: z.array(z.string()).default(['house:*']),
   /** Lamps and fires glow at least this much inside rooms, day or night. */
   indoorGlow: z.number().min(0).max(1).default(0.55).meta({ label: 'indoor glow', step: 0.05 }),
   /** Lamps in rooms: how bright the pool of light on the floor and the walls is, and how far it reaches (× glow size). */
@@ -270,7 +261,7 @@ export default definePlugin({
     const pieces = api.createRegistry<PieceDef>('decor:pieces', PieceSchema)
     const patterns = api.createRegistry<PatternDef>('decor:patterns', PatternSchema)
     const byItem = new Map<string, { piece: PieceDef; variant: Variant; pattern?: PatternDef }>()
-    api.components.define('decor', z.object({ finish: ItemFinishSchema.optional(), piece: z.string(), variant: z.string(), pattern: z.string().optional() }))
+    api.components.define('decor', DecorComponent, DECOR_SAVED)
 
     const finishes = api.createRegistry<FinishDef>('decor:finishes', FinishSchema)
 
@@ -461,7 +452,7 @@ export default definePlugin({
     const spotFor = (piece: PieceDef, x: number, z: number, actorY: number, anywhere = false, rotY = 0, wx = 1, wz = 1): Spot | null => {
       const middle = (y: number | null): Spot | null => (y === null ? null : { x: x + 0.5, y, z: z + 0.5 })
       const room = api.interiors.current
-      if (!anywhere && (room ? !cfg.rooms.includes(room) : piece.indoor)) return null
+      if (!anywhere && (room ? !inRooms(cfg.rooms, room) : piece.indoor)) return null
       const here = placedAt(x, z)
       const rule = fits(piece.layer, here)
       if (!rule.ok) return null
@@ -535,7 +526,7 @@ export default definePlugin({
       freeCell,
       pushable: (x, z) => {
         const room = api.interiors.current
-        if (room && !cfg.rooms.includes(room)) return null
+        if (room && !inRooms(cfg.rooms, room)) return null
         for (const p of placedAt(x, z))
           if (p.layer === 'floor' && pieces.get(p.ref.decor!.piece)?.push && !fixed(p.ref) && api.hooks.run('decor:canPush', true, { entity: p.ref }))
             return p.ref
@@ -847,10 +838,6 @@ function setupGlow(
       }
     }
   }
-  const night = () => {
-    const h = api.time.hour
-    return Math.min(1, Math.max(0, (Math.abs(h - 12.5) - 5.5) / 1.5))
-  }
   let time = 0
   const decor = api.entities.query('decor', 'transform')
   /** From the scene towards the camera (unit). */
@@ -860,7 +847,7 @@ function setupGlow(
     phase: 'render',
     run: ({ dt }) => {
       time += dt
-      const n = Math.max(night(), api.interiors.current ? cfg.indoorGlow : 0) * cfg.glow
+      const n = Math.max(nightfall(api.time.sunHour), api.interiors.current ? cfg.indoorGlow : 0) * cfg.glow
       const cam = api.render.camera
       toCamera.copy(cam.camera.position).sub(cam.target).normalize().multiplyScalar(cfg.haloForward)
       const yaw = (cam.targetYaw * Math.PI) / 180
@@ -893,7 +880,7 @@ function setupGlow(
         const flicker = glow.flicker ? 0.8 + Math.sin(time * 11 + t.x) * 0.1 + Math.sin(time * 17) * 0.1 : 1
         const here = api.interiors.roomAt(t.x, t.z)
         const shown = here === api.interiors.current
-        const lift = here === null ? api.render.ground.lift(t.x, t.z) : 0
+        const lift = shown ? api.render.ground.lift(t.x, t.z) : 0
         l.halo.position.set(t.x, t.y + lift + glow.y, t.z).add(toCamera)
         l.halo.material.opacity = Math.min(1, n * flicker)
         l.halo.visible = l.halo.material.opacity > 0.01 && shown

@@ -387,7 +387,7 @@ export default definePlugin({
     // one stove near the middle of every island (new ones and older saves alike)
     const stoves = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.stovePiece)
     const placeStove = () => {
-      const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, { building: true, ground: ['#core:ground'] }, cfg.stoveRing)
+      const at = api.placement.find({ x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }, { building: true, ground: ['#core:ground'] }, cfg.stoveRing)
       return at && decor().place(cfg.stovePiece, 'brick', at.x, at.z, 0)
     }
     api.events.on('session:started', () => {

@@ -168,7 +168,8 @@ export default definePlugin({
           check = 0.5
           const h = api.time.sunHour
           const now = api.time.now()
-          const night = nightOf(now.dayIndex, h)
+          // (the night by the clock, as the day is: the hour of light passes midnight at another time)
+          const night = nightOf(now.dayIndex, now.hour)
           evening.setTime(now.ms - (night === now.dayIndex ? 0 : 86_400_000))
           const dark = darkness(h, cfg.nightFrom, cfg.nightUntil)
           daylight = 1 - dark
@@ -196,7 +197,7 @@ export default definePlugin({
     api.findRegistry('daily:sections')?.register({
       id: 'sky:tonight',
       order: 11,
-      line: () => (rateOf(api.time.dayIndex, new Date(api.time.now().ms)) > 0 ? { icon: '🌠', text: t('sky.shower') } : null),
+      line: () => (rateOf(api.time.dayIndex, new Date(api.time.now().ms)) > 0 ? { icon: '🌠', text: t('sky.shower'), today: true } : null),
     })
     api.commands.register({
       name: 'sky',

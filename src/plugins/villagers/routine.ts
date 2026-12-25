@@ -77,7 +77,7 @@ export function setupRoutine(
   activities.register({
     id: 'villagers:plaza',
     place: ({ near }) => {
-      const c = near(api.world.sizeX / 2, api.world.sizeZ / 2 + 6, 6)
+      const c = near(api.placement.sizeX / 2, api.placement.sizeZ / 2 + 6, 6)
       return c && { to: c }
     },
   })
@@ -156,7 +156,12 @@ export function setupRoutine(
         const place = activityOf(b.activity)?.place(doing)
         if (!place) break
         const to = place.to
-        if (to && (place.beside || Math.floor(t.x) !== to.x || Math.floor(t.z) !== to.z)) b.path = pathTo(npc, to, place.beside) ?? []
+        if (to && (place.beside || Math.floor(t.x) !== to.x || Math.floor(t.z) !== to.z)) {
+          const path = pathTo(npc, to, place.beside)
+          // no way, or not their turn to look for one: not there yet, so they think again in a while
+          if (!path) return
+          b.path = path
+        }
         b.face = place.face
         return
       }
@@ -205,19 +210,21 @@ export function setupRoutine(
   api.events.on('emotes:shown', ({ entity, id }) => {
     const reply = entity.player && api.services.find('emotes:show') ? api.findRegistry('emotes:emotes')?.get(id)?.reply : undefined
     if (!reply?.length) return
+    const inRoom = api.interiors.current !== null
     for (const npc of npcs) {
       const b = brains.get(npc)
-      if (!b || b.asleep || Math.hypot(npc.transform.x - entity.transform!.x, npc.transform.z - entity.transform!.z) > cfg.emoteRadius) continue
+      // (from outside nobody is seen through their walls; in a room only its host is near, and they are up)
+      if (!inRoom && (!b || b.asleep || b.home)) continue
+      if (Math.hypot(npc.transform.x - entity.transform!.x, npc.transform.z - entity.transform!.z) > cfg.emoteRadius) continue
       npc.transform.rotY = Math.atan2(entity.transform!.x - npc.transform.x, entity.transform!.z - npc.transform.z)
-      b.path = []
-      b.wait = 2.5
-      b.hail = false
+      if (b) Object.assign(b, { path: [], wait: 2.5, hail: false })
       answers.push({ npc, id: reply[Math.floor(api.random() * reply.length)]!, in: 0.5 + api.random() * 0.7 })
     }
   })
+  // nobody answers through the door one has just gone through
+  api.events.on('interior:changed', () => void (answers.length = 0))
   api.systems.add({
     id: 'answers',
-    outdoors: true, // the island waits while you're in a room
     phase: 'update',
     run: ({ dt }) => {
       for (let i = answers.length - 1; i >= 0; i--) {

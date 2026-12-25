@@ -51,7 +51,7 @@ export function Counter(props: {
     }
     return { id: null, text: say(first ? 'greet_first' : 'greet') }
   })
-  const [text, setText] = useState(opening.text)
+  const [line, setText] = ui.useLine(opening.text)
   const [mode, setMode] = useState<'talk' | 'buy' | 'confirm' | 'upgrade'>(opening.id ? 'confirm' : 'talk')
   /** The thing a yes buys. */
   const [pending, setPending] = useState<string | null>(opening.id)
@@ -116,7 +116,7 @@ export function Counter(props: {
     <div style={{ width: 'min(620px, 90vw)' }}>
       <ui.Dialogue
         speaker={t('Тоша, лавочница')}
-        text={text}
+        {...line}
         typeSpeed={props.typeSpeed}
         onBlip={(i, s) => voiceBlip(api, props.voicePitch, i, s)}
         onTyping={(on) => (props.setTalking(on), scene?.typing(on))}

@@ -67,7 +67,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     const lines = api.registry('museum:dialogue').get(`museum:${topic}`)?.lines ?? ['…']
     return fill(t(lines[Math.floor(Math.random() * lines.length)]!), vars)
   }
-  const [text, setText] = useState(() => {
+  const [line, setText] = ui.useLine(() => {
     const first = !deps.met()
     deps.meet()
     return say(first ? 'greet_first' : 'greet')
@@ -303,7 +303,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     <div style={{ width: 'min(560px, 88vw)' }}>
       <ui.Dialogue
         speaker={t('Мира, смотрительница')}
-        text={text}
+        {...line}
         typeSpeed={deps.typeSpeed}
         onBlip={(i, s) => voiceBlip(api, deps.voicePitch, i, s)}
         onTyping={(on) => (deps.setTalking(on), scene?.typing(on))}

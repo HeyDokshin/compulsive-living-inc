@@ -92,8 +92,8 @@ export function setupTourists(api: PluginApi, { cfg, defs, state, touch, dressOf
     for (const e of [...bodies]) if (e.tourist.id !== here?.id) api.entities.despawn(e)
     const v = here && defs.get(here.id)
     if (!v || bodies.first) return
-    const cx = Math.floor(api.world.sizeX / 2)
-    const cz = Math.floor(api.world.sizeZ / 2) + cfg.tourists.offset
+    const cx = Math.floor(api.placement.sizeX / 2)
+    const cz = Math.floor(api.placement.sizeZ / 2) + cfg.tourists.offset
     const at = api.placement.find({ x: cx, z: cz }, { front: 1, anywhere: true }, 0, cfg.tourists.range)
     if (!at) return
     const s = v.scale ?? 1
@@ -227,7 +227,7 @@ function TouristTalk({
   voice: (id: string) => { voice: number; speed: number }
 }) {
   const v = who.value?.tourist ? defs.get(who.value.tourist.id) : undefined
-  const [text, setText] = useState(() => (v ? t('vt.greet', names(v)) : ''))
+  const [line, setText] = ui.useLine(() => (v ? t('vt.greet', names(v)) : ''))
   const [staying, setStaying] = useState(false)
   if (!v) return null
   const sound = voice(v.id)
@@ -242,7 +242,7 @@ function TouristTalk({
     <div style={{ width: 'min(580px, 90vw)' }}>
       <ui.Dialogue
         speaker={t('vt.speaker', names(v))}
-        text={text}
+        {...line}
         typeSpeed={sound.speed}
         onBlip={(i, s) => voiceBlip(api, sound.voice, i, s)}
         onTyping={(on) => scene?.typing(on)}

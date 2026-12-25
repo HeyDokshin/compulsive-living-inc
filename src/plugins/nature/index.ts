@@ -783,7 +783,7 @@ function freeCellsAround(
   blocked: { has(k: string): boolean },
   n: number,
   towards?: Entity,
-  rand: () => number = Math.random,
+  rand: () => number = api.random,
 ): Array<{ x: number; y: number; z: number }> {
   const t = e.transform!
   const cx = Math.floor(t.x)
