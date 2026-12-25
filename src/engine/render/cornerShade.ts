@@ -3,7 +3,18 @@
  * for a ceiling and blackens what is under it. So what is opaque may say in its alpha how much of that shade it takes
  * (1, as every opaque thing writes: all of it), and the pass that lays the shade on reads it and leaves the alpha at 1.
  */
-import type { ShaderMaterial } from 'three'
+import {
+  AddEquation,
+  ConstantAlphaFactor,
+  CustomBlending,
+  NormalBlending,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  ReverseSubtractEquation,
+  SrcAlphaFactor,
+  type Material,
+  type ShaderMaterial,
+} from 'three'
 import type { N8AOPostPass } from 'n8ao'
 
 const FOGGED = 'finalAo = mix(finalAo, 1.0, fogFactor);'
@@ -24,4 +35,24 @@ export function readShare(ao: N8AOPostPass): void {
   material.userData.share = true
   material.fragmentShader = withShare(material.fragmentShader)
   material.needsUpdate = true
+}
+
+/**
+ * Water drawn over its bed: the pass knows only the bed's depth and would lay the shade of its corners over the water.
+ * So the water takes from the share under it as it covers it: × `hides` its opacity (colours blend as ever). Only while
+ * the pass reads the share (`read`) — nobody else puts the picture's alpha back to 1.
+ */
+export function hideShade(water: Material, read: boolean, hides: number): void {
+  if (!read || hides <= 0) {
+    water.blending = NormalBlending
+    return
+  }
+  water.blending = CustomBlending
+  water.blendEquation = AddEquation
+  water.blendSrc = SrcAlphaFactor
+  water.blendDst = OneMinusSrcAlphaFactor
+  water.blendEquationAlpha = ReverseSubtractEquation
+  water.blendSrcAlpha = ConstantAlphaFactor
+  water.blendDstAlpha = OneFactor
+  water.blendAlpha = hides
 }
