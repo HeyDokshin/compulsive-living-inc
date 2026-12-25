@@ -1,6 +1,8 @@
 # Every push to main: turn the files of changes/ into the next version (a commit of its own on main),
 # then, from that commit: check, build the one-file game, publish it to play in the browser
-# (branch gh-pages → GitHub Pages), build the macOS app, and put both on the release of this version.
+# (branch gh-pages → GitHub Pages) and make the release of this version with that file. The macOS app is
+# built by a run of its own (mac-app.yml, asked for at the end), which adds it to the release: GitHub often
+# has no Mac free, and neither the release nor the next version waits for one.
 name: Publish
 
 on:
@@ -11,9 +13,12 @@ on:
 permissions:
   contents: write
 
+# One run at a time, and a started one finishes: it has already put its version on main, so stopping it would
+# leave that version without a release. Of the runs that wait only the newest stays; the others have raised
+# nothing yet, and it takes every file of changes/ from main.
 concurrency:
   group: publish
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   version:
@@ -76,65 +81,36 @@ jobs:
       - name: Publish to gh-pages (play in the browser)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # an old run repeated by hand must not put an older game over a newer one: the page's last commit
+          # names what it was built from ("Play: <commit>"; without the branch gh prints the error body)
+          live=$(gh api "repos/$GITHUB_REPOSITORY/commits/gh-pages" --jq .commit.message 2>/dev/null) || live=""
+          live=${live#Play: }
+          if [[ "$live" =~ ^[0-9a-f]{7,40}$ ]]; then
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$live...$BUILT_SHA" --jq .status)
+            if [ "$status" = behind ]; then
+              echo "::notice::the page already has a newer version (${live::7}) than ${BUILT_SHA::7}: left as it is"
+              exit 0
+            fi
+          fi
           mkdir site
           cp dist/index.html dist/manifest.webmanifest dist/sw.js dist/icon-*.png site/
           touch site/.nojekyll
           cd site
           git init -q -b gh-pages
           git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Play: ${BUILT_SHA::7}"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Play: $BUILT_SHA"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
-
-  mac:
-    name: macOS app
-    needs: [version, web]
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.version.outputs.sha }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run app
-      - name: Zip the app
-        run: ditto -c -k --keepParent "dist/Compulsive Living.app" CompulsiveLiving-macOS.zip
-      - name: The app is universal and signed
-        run: |
-          lipo -archs "dist/Compulsive Living.app/Contents/MacOS/CompulsiveLiving"
-          codesign --verify --verbose "dist/Compulsive Living.app"
-      - name: The app opens and keeps running
-        run: |
-          # unzip what is released (not the build folder) and start it
-          mkdir try && ditto -x -k CompulsiveLiving-macOS.zip try
-          "try/Compulsive Living.app/Contents/MacOS/CompulsiveLiving" > app.log 2>&1 &
-          pid=$!
-          sleep 25
-          screencapture -x app-running.png || true
-          kill -0 "$pid" || { echo "the app quit"; cat app.log; exit 1; }
-          kill "$pid"
-          cat app.log
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mac
-          path: CompulsiveLiving-macOS.zip
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: mac-screenshot
-          path: app-running.png
-          if-no-files-found: ignore
 
   release:
     name: Release
-    needs: [version, web, mac]
+    needs: [version, web]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write # to start mac-app.yml
     env:
       BUILT_SHA: ${{ needs.version.outputs.sha }}
     steps:
@@ -145,10 +121,6 @@ jobs:
         with:
           name: web
           path: out/web
-      - uses: actions/download-artifact@v8
-        with:
-          name: mac
-          path: out/mac
       - name: Create or update the release of this version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -156,11 +128,11 @@ jobs:
           version=$(node -p "require('./package.json').version")
           tag="v$version"
           cp out/web/index.html "CompulsiveLiving-$version.html"
-          cp out/mac/CompulsiveLiving-macOS.zip "CompulsiveLiving-$version-macOS.zip"
+          owner=$(tr '[:upper:]' '[:lower:]' <<< "$GITHUB_REPOSITORY_OWNER")
           notes="Compulsive Living $version.
 
-          - **Играть в браузере:** https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/
-          - **macOS:** CompulsiveLiving-$version-macOS.zip — распакуйте и откройте (в первый раз: правый клик → Открыть; программа подписана без аккаунта разработчика).
+          - **Играть в браузере:** https://$owner.github.io/${GITHUB_REPOSITORY#*/}/
+          - **macOS:** CompulsiveLiving-$version-macOS.zip — распакуйте и откройте (в первый раз: правый клик → Открыть; программа подписана без аккаунта разработчика). Собирается отдельно и появляется здесь чуть позже; пока её нет, подойдёт файл .html.
           - **Любая система:** CompulsiveLiving-$version.html — весь остров в одном файле, открывается двойным щелчком.
 
           Собрано из ${BUILT_SHA::7}."
@@ -177,9 +149,22 @@ jobs:
             echo "::error::$tag is already released from ${at::7}; describe the change in changes/<name>.md"
             exit 1
           fi
+          # "Latest" is the highest version, whichever run comes last
+          released=$(gh release list --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName')
+          latest=false
+          if [ "$(printf '%s\n' "$released" "$tag" | sort -V | tail -1)" = "$tag" ]; then latest=true; fi
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "CompulsiveLiving-$version.html" "CompulsiveLiving-$version-macOS.zip" --clobber
-            gh release edit "$tag" --notes "$notes"
+            gh release upload "$tag" "CompulsiveLiving-$version.html" --clobber
+            gh release edit "$tag" --notes "$notes" --latest="$latest"
           else
-            gh release create "$tag" "CompulsiveLiving-$version.html" "CompulsiveLiving-$version-macOS.zip" --title "Compulsive Living $version" --notes "$notes" --target "$BUILT_SHA"
+            gh release create "$tag" "CompulsiveLiving-$version.html" --title "Compulsive Living $version" --notes "$notes" --target "$BUILT_SHA" --latest="$latest"
           fi
+      - name: Ask for the macOS app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # (a run started this way is the one kind GITHUB_TOKEN may start; "on: release" would never fire)
+          version=$(node -p "require('./package.json').version")
+          assets=$(gh release view "v$version" --json assets --jq '.assets[].name')
+          if grep -qxF "CompulsiveLiving-$version-macOS.zip" <<< "$assets"; then exit 0; fi
+          gh workflow run mac-app.yml --ref main -f tag="v$version"

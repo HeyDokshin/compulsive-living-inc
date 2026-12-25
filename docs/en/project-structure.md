@@ -146,7 +146,8 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | File | When | What |
 |---|---|---|
 | `test.yml` | every push and pull request | checks; on pull requests also the release rule, build, browser tests, old saves and size |
-| `publish.yml` | push to `main` | raises the version from `changes/`, then publishes the web version and the release |
+| `publish.yml` | push to `main` | raises the version from `changes/`, then publishes the web version and the release with the one-file game |
+| `mac-app.yml` | `publish.yml` starts it; by hand with a tag | builds the macOS app and adds it to that release; the release does not wait for it |
 | `nightly.yml` | every night | everything, in Chromium, WebKit and Firefox |
 | `security.yml` | pull requests that touch code, `main`, Mondays | known vulnerabilities in packages |
 

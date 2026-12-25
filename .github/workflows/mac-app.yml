@@ -1,0 +1,68 @@
+# The macOS app of a released version: built from its tag and added to its release. Started by publish.yml when
+# the release is there, and by hand (Actions → macOS app → Run workflow, with the tag) for a version that has no
+# app yet. GitHub gives up when no Mac is free for about 15 minutes: the release stands without the app, and
+# "Re-run failed jobs" here tries again.
+name: macOS app
+run-name: macOS app ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to add the app to (v1.2.3)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+# by version: the app of one version neither stops nor holds up another's, or publishing
+concurrency:
+  group: mac-app-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    name: Build and add to the release
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run app
+      - name: Zip the app
+        run: ditto -c -k --keepParent "dist/Compulsive Living.app" CompulsiveLiving-macOS.zip
+      - name: The app is universal and signed
+        run: |
+          lipo -archs "dist/Compulsive Living.app/Contents/MacOS/CompulsiveLiving"
+          codesign --verify --verbose "dist/Compulsive Living.app"
+      - name: The app opens and keeps running
+        run: |
+          # unzip what is released (not the build folder) and start it
+          mkdir try && ditto -x -k CompulsiveLiving-macOS.zip try
+          "try/Compulsive Living.app/Contents/MacOS/CompulsiveLiving" > app.log 2>&1 &
+          pid=$!
+          sleep 25
+          screencapture -x app-running.png || true
+          kill -0 "$pid" || { echo "the app quit"; cat app.log; exit 1; }
+          kill "$pid"
+          cat app.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mac-screenshot
+          path: app-running.png
+          if-no-files-found: ignore
+      - name: Add the app to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mv CompulsiveLiving-macOS.zip "CompulsiveLiving-${TAG#v}-macOS.zip"
+          gh release upload "$TAG" "CompulsiveLiving-${TAG#v}-macOS.zip" --clobber
