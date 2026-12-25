@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { clearest } from '../../../src/plugins/cutscene/clearView'
 import { angleDiff, cheatTo, shotFor, standOff, type ShotInput } from '../../../src/plugins/cutscene/shot'
 
-const cfg = { zoom: 7, fit: 2, pitch: 15, focus: 1, aspect: 1.3, clipMargin: 0.9 }
+const cfg = { zoom: 7, fit: 2, pitch: 15, focus: 1, aspect: 1.3, steep: 0.45, clipMargin: 0.9 }
 const lens = { half: 12, spread: Math.tan((11 * Math.PI) / 180) }
 const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 16 / 9, lens, cfg }
 /** Unit vector from the shot's focus to the camera. */
@@ -20,6 +20,14 @@ describe('conversation close-up', () => {
     expect(angleDiff(shotFor(base).yaw, 0)).toBeCloseTo(0)
     expect(camDir(shotFor({ ...base, viewYaw: 225 }).yaw)[1]).toBeCloseTo(-1)
     expect(camDir(shotFor({ ...base, flip: true }).yaw)[1]).toBeCloseTo(-1)
+  })
+
+  it('keeps both faces over the words when one sits or stands higher', () => {
+    const level = { ...shotFor(base) }
+    const high = { ...shotFor({ ...base, ny: 8.8 }) }
+    // (the lower one is no lower in the picture than on level ground, and the higher one still fits)
+    expect((8 - high.y) * high.zoom).toBeGreaterThanOrEqual((8 - level.y) * level.zoom - 0.4)
+    expect((8.8 + 1.7 - high.y) * high.zoom).toBeLessThan(lens.half)
   })
 
   it('widens when they stand far apart', () => {

@@ -65,11 +65,22 @@ describe('who stands before the two', () => {
     const cost = (...others: { x: number; z: number }[]) => {
       const people = [a, b, ...others].map((t) => ({ transform: { ...t, y: 0 } }))
       const world = { surfaceY: () => 0, blockerAt: () => undefined, isSolid: () => false }
-      const api = { world, entities: { query: () => people } } as unknown as PluginApi
+      const api = { world, interiors: { current: null }, entities: { query: () => people } } as unknown as PluginApi
       return clearView(api, () => 1)(shot, { ...b, y: 0 }, { ...a, y: 0 })
     }
     expect(cost()).toBe(0)
     expect(cost({ x: 0.7, z: -1.2 })).toBe(0)
     expect(cost({ x: 0.7, z: 1.2 })).toBeGreaterThan(1)
+  })
+
+  it('a wall of the room is little of an obstacle (it goes low before the camera), a counter in it is one, and so is a wall outdoors', () => {
+    const cost = (room: string | null, high: number) => {
+      const world = { surfaceY: () => 0, blockerAt: () => undefined, isSolid: (_x: number, y: number, z: number) => z === 1 && y < high }
+      const api = { world, interiors: { current: room }, entities: { query: () => [] } } as unknown as PluginApi
+      return clearView(api, () => 1)(shot, { ...b, y: 0 }, { ...a, y: 0 })
+    }
+    expect(cost('test:room', 4)).toBeGreaterThan(0)
+    expect(cost('test:room', 4)).toBeLessThan(cost('test:room', 1) / 2)
+    expect(cost(null, 4)).toBeGreaterThanOrEqual(cost('test:room', 1))
   })
 })

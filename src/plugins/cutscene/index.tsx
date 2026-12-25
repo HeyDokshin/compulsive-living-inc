@@ -64,6 +64,8 @@ const Config = z.object({
   focus: z.number().min(0).max(3).default(0.72).meta({ step: 0.02 }),
   /** The screen shape (width / height) the two-shot is composed for: on a narrower one (a phone upright) it widens. */
   aspect: z.number().min(0.3).max(3).default(1.3).meta({ step: 0.05 }),
+  /** One stands (or sits) higher than the other: the shot widens by this share for a block of that. */
+  steep: z.number().min(0).max(2).default(0.45).meta({ label: 'wider on a slope', step: 0.05 }),
   /** Height of the faces above the feet (blocks). */
   eyeHeight: z.number().min(0).max(3).default(1.05).meta({ step: 0.05 }),
   /** Everything nearer to the camera than this in front of the nearer of the two (blocks) is cut away. */

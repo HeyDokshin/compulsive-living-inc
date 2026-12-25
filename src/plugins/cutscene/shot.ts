@@ -8,6 +8,8 @@ export interface ShotSettings {
   focus: number
   /** The screen shape (width / height) the two-shot is composed for: a narrower one sees wider. */
   aspect: number
+  /** One stands (or sits) higher than the other: how much wider it is taken for a block of that. */
+  steep: number
   /** What stands nearer to the camera than this in front of the nearer of the two (blocks) is cut away. */
   clipMargin: number
 }
@@ -54,6 +56,8 @@ const out: Shot = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1, clip: 1 }
 const DEG = 180 / Math.PI
 /** The ground before the feet is a little uneven: the cut keeps so far off it (blocks). */
 const GROUND = 0.35
+/** One higher than the other, the camera goes up by this share of it: it stays with the lower face, which the words are nearest to. */
+const RISE = 0.1
 /** a − b in degrees, in (−180, 180]. */
 export const angleDiff = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180
 
@@ -73,17 +77,18 @@ export function shotFor(i: ShotInput): Shot {
   out.yaw = ((((near !== i.flip ? side : side + 180) + i.turn) % 360) + 360) % 360
   out.x = i.px + dx / 2
   out.z = i.pz + dz / 2
-  out.y = (i.py + i.ny) / 2 + c.focus
+  const down = Math.min(i.py, i.ny)
+  const rise = Math.abs(i.py - i.ny)
+  out.y = down + rise * RISE + c.focus
   out.pitch = c.pitch
   // the frame's height is what zoom sets: a screen narrower than the shot is composed for takes it wider
-  out.zoom = c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * Math.min(1, i.aspect / Math.max(0.1, c.aspect))
+  out.zoom = (c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * Math.min(1, i.aspect / Math.max(0.1, c.aspect))) / (1 + rise * c.steep)
   // the cut-away: in front of both of them, and no nearer than where the picture's lower edge still meets the ground
   // before the feet (nearer, it would slice the ground, a floor or the water open)
   const yaw = out.yaw / DEG
   const cx = Math.sin(yaw)
   const cz = Math.cos(yaw)
   const toward = Math.max((i.px - out.x) * cx + (i.pz - out.z) * cz, (i.nx - out.x) * cx + (i.nz - out.z) * cz)
-  const down = Math.min(i.py, i.ny)
   const half = (i.lens.half / out.zoom) * Math.cos(c.pitch / DEG)
   const ground = (half - (out.y - down)) / (Math.sin(c.pitch / DEG) + i.lens.spread * Math.cos(c.pitch / DEG))
   out.clip = Math.max(ground + GROUND, toward + c.clipMargin)

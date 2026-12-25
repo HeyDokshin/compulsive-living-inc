@@ -14,6 +14,10 @@ const BEYOND = 0.12
 /** …and something that goes from before the two (a tree, a passer-by) for so much of what stays. */
 const THINS = 0.5
 
+/** In a room, what is solid so high over the feet (blocks) is one of its walls: before the camera it goes low (`rooms:kit`),
+ * so it hides no face, but its stump is in the picture: it counts for so much of a whole one. */
+const WALL = 2.5
+const STUMP = 0.3
 /** Someone else is about so far round their middle, and so tall (blocks). */
 const AROUND = 0.45
 const TALL = 1.6
@@ -51,6 +55,7 @@ export function clearView(api: PluginApi, eyes: () => number) {
     const ux = Math.sin(yaw) * Math.cos(pitch)
     const uz = Math.cos(yaw) * Math.cos(pitch)
     const uy = Math.sin(pitch)
+    const indoors = !!api.interiors.current
     let score = 0
     for (let ray = 0; ray < 6; ray++) {
       const f = ray < 3 ? a : b
@@ -63,9 +68,10 @@ export function clearView(api: PluginApi, eyes: () => number) {
         const x = Math.floor(fx + ux * d)
         const y = f.y + eyes() + uy * d
         const z = Math.floor(fz + uz * d)
-        const solid = api.world.isSolid(x, Math.floor(y), z) || api.world.isSolid(x, Math.floor(y - BREAST), z)
+        const wall = indoors && api.world.isSolid(x, Math.floor(f.y + WALL), z)
+        const solid = wall || api.world.isSolid(x, Math.floor(y), z) || api.world.isSolid(x, Math.floor(y - BREAST), z)
         if (!solid && !stands(x, y, z) && !someone(fx + ux * d, y, fz + uz * d, a, b)) continue
-        score += (solid ? 1 : THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1)
+        score += (wall ? STUMP : solid ? 1 : THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1)
       }
     }
     return score
