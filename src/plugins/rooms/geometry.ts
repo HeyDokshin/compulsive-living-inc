@@ -147,6 +147,23 @@ export class MeshBuilder {
   }
 
   /**
+   * A moulding along a wall: a board `out` deep from `y0` to `y1` (its underside open), its upper edge cut slanting
+   * over its whole depth. Seen from far a flat top is thinner than a pixel and breaks into dashes; a slope is not.
+   * `face`: the wall's own face across, `into`: which way the room is (±1).
+   */
+  moulding(alongX: boolean, a: number, b: number, y0: number, y1: number, face: number, into: 1 | -1, out: number): void {
+    const cut = Math.max(y0, y1 - out)
+    const front = face + into * out
+    // from left to right as seen from the room
+    const [l, r] = alongX === into > 0 ? [a, b] : [b, a]
+    const at = (along: number, y: number, across: number): [number, number, number] => (alongX ? [along, y, across] : [across, y, along])
+    const slope = Math.hypot(out, y1 - cut) || 1
+    const [flat, up] = [((y1 - cut) / slope) * into, out / slope]
+    this.quad([at(l, y0, front), at(r, y0, front), at(r, cut, front), at(l, cut, front)], alongX ? [0, 0, into] : [into, 0, 0])
+    this.quad([at(l, cut, front), at(r, cut, front), at(r, y1, face), at(l, y1, face)], alongX ? [0, up, flat] : [flat, up, 0])
+  }
+
+  /**
    * A hanging cloth panel (a curtain): `width` along the wall from `a`, hanging from `top` to
    * `bottom`, with `folds` soft waves of `depth`, its middle at `perp` across the wall.
    */
@@ -157,8 +174,9 @@ export class MeshBuilder {
       const t = i / n
       const along = a + t * width
       // folds deepen towards the bottom (gathered at the rod, falling open)
-      const wave = Math.sin(t * folds * Math.PI * 2) * depth
-      const dw = Math.cos(t * folds * Math.PI * 2) * folds * Math.PI * 2 * depth
+      // (it ends on a crest: an edge seen from the side is a line that breaks into dashes)
+      const wave = Math.cos(t * folds * Math.PI * 2) * depth
+      const dw = -Math.sin(t * folds * Math.PI * 2) * folds * Math.PI * 2 * depth
       for (const [y, grow] of [
         [top, 0.55],
         [bottom, 1],
