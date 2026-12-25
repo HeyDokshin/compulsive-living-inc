@@ -389,7 +389,9 @@ export class Renderer {
     this.iso.update(ctx.dt)
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
-    aimCull(this.cull, this.iso, this.curveCenter, rollOf(this.cfg, this.lighting.outdoors), this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
+    const roll = rollOf(this.cfg, this.lighting.outdoors)
+    const sea = this.active === this.island ? this.sea?.() : undefined
+    aimCull(this.cull, this.iso, this.curveCenter, roll, this.cfg.render, sea)
     const hides = this.active === this.island && this.cfg.render.hillsHide
     this.sighting.aim(this.iso, this.curveCenter, this.cull.curvature, hides ? this.island.world : null, this.cfg.render.hillsSunk)
     if (this.hills.dirty) this.syncHills(true)

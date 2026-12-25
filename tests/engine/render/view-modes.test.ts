@@ -109,7 +109,11 @@ it('in a room and during a shot the camera is the usual one, and comes back to t
 
 it('a plugin reads the view and sets it', () => {
   const iso = camera()
-  const view = createCameraView(iso, (fn) => fn, () => () => {})
+  const view = createCameraView(
+    iso,
+    (fn) => fn,
+    () => () => {},
+  )
   expect(view.view).toBe('top')
   view.view = 'eye'
   expect(iso.view).toBe('eye')

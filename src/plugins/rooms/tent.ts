@@ -240,7 +240,6 @@ export function drawTent(room: DrawnRoom, form: TentForm): Drawn {
         const to = sign * half
         laid(hangCloth(room, v.mat, plane, (a, b, p) => void ((p[0] = from + (to - from) * a), (p[1] = b * lowTop), (p[2] = 0)), [1, 1], 0))
         roll([from, lowTop + 0.05, long], [to, lowTop + 0.05, long], v)
-        bar([from + sign * 0.02, way.tied, long - 0.08], [sign * (half - 0.35), way.tied + 0.12, long - 0.06], 0.022, rope, v.full, 6)
       }
     // the rafters cross over the ridge; of a side rolled up only their ends are drawn: they would stand before the room
     const frame = v.side === 'north' ? INSET : long - 0.02
