@@ -80,17 +80,15 @@ describe('when a room is pictured', () => {
     expect(run(clock, 13)).toEqual([0.3, 2.3, 6.3, 10.3])
   })
 
-  it('is pictured again when asked (the room changed), and not at all outside a room', () => {
+  it('is not pictured outside a room, and on entering it again as at first', () => {
     const clock = new ProbeClock()
     expect(run(clock, 5)).toEqual([])
     clock.enter()
-    run(clock, 10)
-    clock.refresh()
-    expect(clock.due(0.1)).toBe(true)
-    expect(clock.due(0.1)).toBe(false)
+    run(clock, 1)
     clock.leave()
-    clock.refresh()
     expect(run(clock, 10)).toEqual([])
+    clock.enter()
+    expect(run(clock, 10)).toEqual([0.3, 2.3])
   })
 
   it('counts how often it was pictured', () => {

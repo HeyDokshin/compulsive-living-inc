@@ -223,6 +223,12 @@ registerStrings('ru', { Stool: 'Табуретка' })
 
 Register both languages. A text missing in English falls back to the Russian one.
 
+Do not translate a name before you register it: it would keep the language the island was started in. If a name is made of parts, or stands for a key, register it as a `phrase`. It is put together again in the language of the moment each time it is shown:
+
+```js
+api.registry('items').register({ id: 'my_mod:soup', name: phrase(() => t('my_mod.soup.of', { what: t('my_mod.pea') })) })
+```
+
 A line with a number in it needs the right form of the word. Give each form its own key and read the line with `tn`; `{n}` is the number, written the way the language writes it:
 
 ```js

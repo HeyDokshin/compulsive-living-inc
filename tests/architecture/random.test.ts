@@ -22,7 +22,7 @@ const LOOKS: Record<string, number> = {
   'src/plugins/garden/index.ts': 1,
   'src/plugins/items/index.tsx': 2,
   'src/plugins/museum/curator.tsx': 1,
-  'src/plugins/nature/index.ts': 2,
+  'src/plugins/nature/index.ts': 1,
   'src/plugins/night/index.ts': 5,
   'src/plugins/rooms/index.ts': 4,
   'src/plugins/seasons/index.ts': 8,
@@ -41,7 +41,7 @@ const LOOKS: Record<string, number> = {
 
 /** What the list held when it was last made shorter: the files on it, and their uses added up. Both only go down. */
 const LISTED = 27
-const USES = 119
+const USES = 118
 
 const uses = new Map<string, number>()
 for (const dir of ['plugins', 'shared']) {

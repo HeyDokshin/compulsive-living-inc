@@ -22,7 +22,7 @@ export type EntityOf<Q> = Q extends EntityQuery<infer E> ? E : never
 export class QueryView<E> implements EntityQuery<E> {
   constructor(
     private query: Query<E>,
-    private track: <T extends () => void>(fn: T) => T,
+    private track: (fn: Dispose) => Dispose,
   ) {}
 
   get size(): number {

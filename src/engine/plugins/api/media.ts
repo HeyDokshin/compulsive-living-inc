@@ -31,7 +31,7 @@ export function createMediaApi(ctx: ApiContext): MediaApi {
       note: (n) => game.audio.note(n),
       loop: (o) => {
         const h = game.audio.loop(o)
-        if (h) track(() => h.stop())
+        if (h) h.stop = track(h.stop)
         return h
       },
       get ready() {

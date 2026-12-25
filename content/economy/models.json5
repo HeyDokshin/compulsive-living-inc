@@ -20,13 +20,4 @@
       ['..............', '.llllllllllll.', '.llllllllllll.', '.llllllllllll.', '.llllllllllll.', '.llkkkkkkkkll.', '.llkkkkkkkkll.', '.llllllllllll.', '.llllllllllll.', '.llllllllllll.', '.llllllllllll.', '..............', '..............', '..............'],
     ],
   },
-  {
-    id: 'economy:bells',
-    scale: 0.0625,
-    palette: {"g": "#f2c14e", "h": "#fff2b8"},
-    layers: [
-      ['..gggh..', '.ggghgg.', 'ggghgggg', 'gghggggh', 'ghgggghg', 'hgggghgg', '.ggghgg.', '..ghgg..'],
-      ['..gggh..', '.ggghgg.', 'ggghgggg', 'gghggggh', 'ghgggghg', 'hgggghgg', '.ggghgg.', '..ghgg..'],
-    ],
-  },
 ]

@@ -102,8 +102,8 @@ const CORNERS = [
 ] as const
 
 /**
- * Heights of the island as generated: terraforming stays within a few blocks of them. Outside the
- * plugin: it outlives a reload of it (content edited in the game doesn't generate the island again).
+ * Heights of the island as generated: terraforming stays within a few blocks of them (a loaded island
+ * has its own, with those of the reshaped columns from the save over them). Outside the plugin: it outlives a reload of it (content edited in the game doesn't generate the island again).
  */
 let original: Int16Array | null = null
 
@@ -139,7 +139,7 @@ export default definePlugin({
         items.register({
           id: p.id,
           name: p.name,
-          description: tr('Проложите дорожку: действие на траве, песке или земле.'),
+          description: 'Проложите дорожку: действие на траве, песке или земле.',
           stack: cfg.pathStack,
           price: p.price,
           icon: { block: p.block },
@@ -163,19 +163,31 @@ export default definePlugin({
       under: Array<[string, string]>
       /** Older islands may say 'hole': that is the small shovel's now. */
       mode: ShovelMode
+      /** How high the columns were that the big shovel has changed; null: a save from before they were kept. */
+      shaped: Array<[string, number]> | null
     }
+    const shaped = new Map<string, number>()
+    /** The loaded save does not say which columns were changed. */
+    let unsaid = false
     api.save.register<Saved>({
-      version: 3,
-      save: () => ({ dyes: [...dyes], under: [...under], mode: mode.value }),
+      version: 4,
+      save: () => ({ dyes: [...dyes], under: [...under], mode: mode.value, shaped: [...shaped] }),
       load: (d) => {
         under.clear()
         dyes.clear()
+        shaped.clear()
+        unsaid = !d.shaped
+        for (const [k, y] of d.shaped ?? []) shaped.set(k, y)
         repaint()
         for (const [k, f] of d.dyes ?? []) dyes.set(k, f)
         for (const [k, v] of d.under) under.set(k, v)
         mode.value = isTerraform(d.mode) ? d.mode : 'raise'
       },
-      migrations: { 1: (d) => ({ under: d as Saved['under'], mode: 'raise' }), 2: (d) => d },
+      migrations: {
+        1: (d) => ({ under: d as Saved['under'], mode: 'raise' }),
+        2: (d) => d,
+        3: (d) => ({ ...(d as object), shaped: null }),
+      },
     })
     api.events.on('world:generated', () => {
       const sx = api.world.sizeX
@@ -183,7 +195,29 @@ export default definePlugin({
       for (let z = 0; z < api.world.sizeZ; z++) for (let x = 0; x < sx; x++) original[x + z * sx] = api.world.surfaceY(x, z)
       under.clear()
       dyes.clear()
+      shaped.clear()
+      unsaid = false
       repaint()
+    })
+    const holes = api.services.get('tools:holes')
+    // The heights read off a loaded island are those it was left at: with its holes, and hills put on. (The world is the
+    // island now, also when the save was made in a room.)
+    api.events.on('save:loaded', () => {
+      if (!original) return
+      const sx = api.world.sizeX
+      // Where the save does not say what was put on, whatever stands over the natural levels was: from now on it is known.
+      // (Islands made before 0.16, over their sea, have terraces higher than that: they are left as they stand.)
+      const natural = unsaid && api.world.sea >= api.world.ground ? api.world.ground + api.world.tier : Infinity
+      unsaid = false
+      for (let i = 0; i < original.length; i++) {
+        const x = i % sx
+        const z = (i - x) / sx
+        const k = key(x, z)
+        const hole = holes.at(x, z)
+        if (hole) original[i] = hole.y + 1
+        if (original[i]! > natural) shaped.set(k, natural)
+        original[i] = shaped.get(k) ?? original[i]!
+      }
     })
 
     const outdoors = () => !api.interiors.current
@@ -194,13 +228,15 @@ export default definePlugin({
       tags: ['core:paving'],
       tool: '#landscaping:paths',
       priority: 25,
-      label: tr('Проложить дорожку'),
+      label: 'Проложить дорожку',
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
       when: (ctx) => {
         const p = paths.get(ctx.held ?? '')
         if (!p || !outdoors() || ctx.block === p.block) return false
+        // (a hole filled in would bury the path at its bottom)
+        if (holes.at(ctx.x, ctx.z)) return false
         const paved = byBlock().has(ctx.block)
         return (paved || cfg.pavable.includes(ctx.block)) && api.world.getBlock(ctx.x, ctx.y + 1, ctx.z) === api.world.AIR && !api.world.blockerAt(ctx.x, ctx.z)
       },
@@ -227,7 +263,7 @@ export default definePlugin({
       tool: '#landscaping:path_tools',
       button: 'secondary',
       priority: 30,
-      label: tr('Снять дорожку'),
+      label: 'Снять дорожку',
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -246,7 +282,6 @@ export default definePlugin({
     })
 
     // --- the shovels --------------------------------------------------------------------------
-    const holes = api.services.get('tools:holes')
     const blocks = api.registry('blocks')
     const spot: Spot = {
       stand: 0,
@@ -301,12 +336,19 @@ export default definePlugin({
       const job = jobAt(ctx, mode.value)
       return isJob(job) ? job.step : 0
     }
+    /** The column is about to change: how high it was goes into the save. */
+    const reshape = ({ x, z }: InteractionContext) => {
+      const k = key(x, z)
+      if (!shaped.has(k)) shaped.set(k, original![x + z * api.world.sizeX]!)
+    }
     const raise = (ctx: InteractionContext, n: number) => {
+      reshape(ctx)
       const soil = ctx.block === cfg.top ? cfg.under : ctx.block
       for (let i = 0; i < n; i++) api.world.setBlock(ctx.x, ctx.y + i, ctx.z, soil)
       return api.world.setBlock(ctx.x, ctx.y + n, ctx.z, ctx.block === cfg.under ? cfg.top : ctx.block)
     }
     const lower = (ctx: InteractionContext, n: number) => {
+      reshape(ctx)
       for (let i = 0; i < n; i++) if (!api.world.setBlock(ctx.x, ctx.y - i, ctx.z, api.world.AIR)) return false
       // the new top is like the old one
       return api.world.setBlock(ctx.x, ctx.y - n, ctx.z, ctx.block)
@@ -333,7 +375,7 @@ export default definePlugin({
       id: 'landscaping:hole',
       tags: ['core:digs', 'core:holes'],
       priority: 10,
-      label: tr('Выкопать ямку'),
+      label: 'Выкопать ямку',
       when: does('hole'),
       run: (ctx) => holes.dig(ctx.x, ctx.y, ctx.z),
     })
@@ -341,7 +383,7 @@ export default definePlugin({
       ...shovel,
       id: 'landscaping:raise',
       priority: 20,
-      label: tr('Насыпать'),
+      label: 'Насыпать',
       when: does('raise'),
       run: (ctx) => raise(ctx, stepOf(ctx)),
     })
@@ -350,7 +392,7 @@ export default definePlugin({
       id: 'landscaping:lower',
       tags: ['core:digs'],
       priority: 20,
-      label: tr('Срыть'),
+      label: 'Срыть',
       when: does('lower'),
       run: (ctx) => lower(ctx, stepOf(ctx)),
     })
@@ -383,12 +425,18 @@ export default definePlugin({
       api.audio.play('ui:click')
       lookIn = 0
     }
-    const modeKey = api.input.action('mode', ['KeyV', 'Pad11'], tr('Большая лопата: насыпать, срыть'))
+    const modeKey = api.input.action('mode', ['KeyV', 'Pad11'], 'Большая лопата: насыпать, срыть')
     api.input.on(modeKey, () => {
-      if (!api.ui.modalOpen.value && isHeld('#core:big_shovels')) setMode(TERRAFORM_MODES[(TERRAFORM_MODES.indexOf(mode.value) + 1) % TERRAFORM_MODES.length]!)
+      if (!api.ui.modalOpen.value && !api.control.locked && isHeld('#core:big_shovels'))
+        setMode(TERRAFORM_MODES[(TERRAFORM_MODES.indexOf(mode.value) + 1) % TERRAFORM_MODES.length]!)
     })
     const showModes = signal(false)
-    const modes = TERRAFORM_MODES.map((id) => ({ id, label: tr(MODE_NAMES[id]) }))
+    const modes = TERRAFORM_MODES.map((id) => ({
+      id,
+      get label() {
+        return tr(MODE_NAMES[id])
+      },
+    }))
     /** Why it can't there: said when one points there for a while. */
     const why = signal<string | null>(null)
     api.ui.slot(

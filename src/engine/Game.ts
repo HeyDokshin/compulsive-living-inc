@@ -3,6 +3,7 @@ import { NOTICES_VERSION } from './ui/notices'
 import { h } from 'preact'
 import { effect } from '@preact/signals'
 import type { Scheduler } from './loop/Scheduler'
+import { t } from './i18n/i18n'
 import { Input } from './input/Input'
 import { Renderer } from './render/Renderer'
 import { sunHour } from './render/dayCycle'
@@ -11,7 +12,6 @@ import { CameraController } from './render/CameraController'
 import { DebugPanel } from './debug/DebugPanel'
 import { DevConsole } from './debug/Console'
 import { builtinCommands } from './debug/builtinCommands'
-import { runProfile, type ProfileReport } from './debug/profiler'
 import { PluginManager, type PluginDefinition } from './plugins/PluginManager'
 import type { PluginApi } from './plugins/PluginApi'
 import { createPluginScope } from './plugins/createPluginApi'
@@ -167,7 +167,7 @@ export class Game extends GameCore {
       return true
     }
     this.input.onPadLost = () => {
-      this.ui.toast('Контроллер отключился')
+      this.ui.toast(t('Контроллер отключился'))
       if (!this.ui.modalOpen.value && !this.ui.cinema.value) this.ui.open('engine:menu')
     }
     // a window is open: the right stick scrolls it, the camera stays as it is
@@ -362,7 +362,9 @@ export class Game extends GameCore {
       void this.terrainDetail.build(this.renderer.atlas.detail, this.detailLook())
       this.icons.clear()
       this.renderer.refreshSurfaces()
-      this.renderer.chunks.remeshAll()
+      // (the island too while a room is shown: it is meshed once one comes out to it)
+      this.renderer.island.remeshAll()
+      if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.remeshAll()
       this.renderer.chunks.update()
     })
   }
@@ -515,11 +517,6 @@ export class Game extends GameCore {
     this.ui.slot('hud.time', () => h(ClockPill, { game: this, place: 'corner' }), 'engine', 0)
     this.ui.slot('hud.topRight', () => h(DateCard, { game: this }), 'engine', -10)
     this.ui.slot('hud.topRight', () => h(FpsMeter, { game: this }), 'engine', 100)
-  }
-
-  /** Run structured frame, scheduler, GPU, and memory profiling over `opts.seconds`. */
-  profileRun(opts?: { seconds?: number; top?: number }): Promise<ProfileReport> {
-    return runProfile(this, opts)
   }
 
   /** Stop simulation and dispose all engine subsystems, plugins, workers, UI, and GPU resources. */

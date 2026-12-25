@@ -15,6 +15,7 @@
  * finished one stays finished, and a reward that found the pockets full waits until there is room.
  */
 import { definePlugin, signal, t, z, type Entity, type Signal } from '@sdk'
+import { playTune } from '@shared/tune'
 import { activities } from './activities'
 import {
   PARTS,
@@ -249,8 +250,7 @@ export default definePlugin({
     const queue = (s: ArcState, scene: string | undefined) => {
       if (scene && !s.scenes.includes(scene)) s.scenes.push(scene)
     }
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.18, gain: 0.09, at: i * 0.09, bus: 'sfx' }))
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.18, gain: 0.09, step: 0.09 })
     /** A step is done: its scene, an activity's reward, and — when it closed the part — the part's scene and reward. */
     const finish = (def: ArcDef, step: FestStepDef) => {
       const s = arcState(def.id)
@@ -487,7 +487,7 @@ export default definePlugin({
     // --- the journal, the phone, the morning card ---------------------------------------------------------
     api.ui.window({
       id: JOURNAL,
-      title: t('fest.journal'),
+      title: 'fest.journal',
       pattern: 'triangles',
       component: () => <Journal state={state} arcs={() => defs} order={orderOf} status={statusOf} year={yearOf} activities={activitiesNow} />,
     })
@@ -496,7 +496,7 @@ export default definePlugin({
       retry()
       touch()
     })
-    api.findRegistry('phone:apps')?.register({ id: 'festivals:journal', name: t('fest.journal'), icon: '🏮', color: '#ffe2a8', order: 35, window: JOURNAL })
+    api.findRegistry('phone:apps')?.register({ id: 'festivals:journal', name: 'fest.journal', icon: '🏮', color: '#ffe2a8', order: 35, window: JOURNAL })
     api.findRegistry('daily:sections')?.register({
       id: 'festivals:story',
       order: 6,
@@ -505,7 +505,7 @@ export default definePlugin({
         if (!def) return null
         const s = arcState(def.id)
         const step = activeStep(orderOf(def.id), s)
-        return step ? { icon: '🏮', text: t('fest.daily', { name: t(def.name), step: stepTitle(step, s) }) } : null
+        return step ? { icon: '🏮', text: t('fest.daily', { name: t(def.name), step: stepTitle(step, s) }), today: true } : null
       },
     })
 

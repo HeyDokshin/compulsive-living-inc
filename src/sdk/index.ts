@@ -124,7 +124,7 @@ export { waterCharacter, sampleWaterFlow, type WaterCharacter, type WaterFlow, t
 export type { WaterContact } from '../engine/render/waterField'
 export { islandMap, jitter, PLACE_KINDS, PlaceFinder, type IslandMap, type Place, type PlaceKind, type WaterKind } from '../engine/world/places'
 export { findPath, lineWalkable, type Cell, type PathOptions } from '../engine/world/path'
-export { formatNumber, locale, localeTag, registerStrings, t, tn, type Locale } from '../engine/i18n/i18n'
+export { formatNumber, locale, localeTag, phrase, registerStrings, t, tn, type Locale } from '../engine/i18n/i18n'
 export type { PathSpec } from '../engine/world/WalkService'
 export type { People, WalkRules, Walking } from '../engine/world/land/walk'
 export { Dye, FinishSchema, qualities, sameFinish, finishBackground, type Finish } from '../engine/items/finish'

@@ -92,24 +92,19 @@ export const isTreasureDiscovered = (state: TreasureState, locationId: string): 
 export const undiscoveredLocations = (state: TreasureState, defs: readonly TreasureLocationDef[]): TreasureLocationDef[] =>
   defs.filter((d) => !isTreasureDiscovered(state, d.id))
 
-export type DiscoverResult =
-  | { discovered: true; alreadyFound: false; record: TreasureDiscovery; reward: { itemId: string; count: number; bells: number } }
-  | { discovered: false; alreadyFound: true }
+export type DiscoverResult = { discovered: true; reward: { itemId: string; count: number; bells: number } } | { discovered: false }
 
 /** Record discovery of a buried treasure location by stable ID (idempotent: never re-awards). */
 export function discoverTreasure(state: TreasureState, def: TreasureLocationDef, coords: { x: number; z: number }, day: number): DiscoverResult {
-  if (isTreasureDiscovered(state, def.id)) return { discovered: false, alreadyFound: true }
-  const record: TreasureDiscovery = {
+  if (isTreasureDiscovered(state, def.id)) return { discovered: false }
+  state.discovered[def.id] = {
     locationId: def.id,
     day: Math.floor(day),
     x: Math.floor(coords.x),
     z: Math.floor(coords.z),
   }
-  state.discovered[def.id] = record
   return {
     discovered: true,
-    alreadyFound: false,
-    record,
     reward: { itemId: def.itemId, count: def.count, bells: def.bells },
   }
 }

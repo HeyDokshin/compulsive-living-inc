@@ -3,11 +3,12 @@
  * - Washes up recipe bottles along the island shore during live play.
  * - Unopened bottles persist across reloads; missed bottles remain recoverable via the
  *   `bottles:recovery` window (including across reloads).
- * - Uses `crafting:book`'s `knows`, `learn`, and `cardOf` so unique recipes are never
- *   duplicated in known recipes or inventory, while leaving ordinary shop cards and
+ * - Uses `crafting:book`'s `knows` and `learn` so unique recipes are never
+ *   duplicated in known recipes, while leaving ordinary shop cards and
  *   workbench learning untouched.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, registerStrings, t } from '@sdk'
+import { definePlugin, signal, ui, z, type PluginApi, type ReadonlySignal, registerStrings, t } from '@sdk'
+import { topBlockY } from '@shared/topBlock'
 import {
   BottlePoolEntrySchema,
   freshBottleState,
@@ -33,7 +34,7 @@ export interface BottleService {
   recoverable(): BottleRecord[]
   washUp(): BottleRecord | null
   miss(recipeId: string): boolean
-  open(actor: Entity, recipeId: string): OpenBottleResult
+  open(recipeId: string): OpenBottleResult
   readonly version: ReadonlySignal<number>
 }
 
@@ -64,7 +65,7 @@ export default definePlugin({
   id: 'bottles',
   version: '0.1.0',
   description: 'Бутылки с рецептами на берегу и восстановление пропущенных бутылок',
-  dependsOn: ['items', 'crafting'],
+  dependsOn: ['crafting'],
   optionalDependsOn: ['daily', 'phone'],
 
   setup(api) {
@@ -76,22 +77,13 @@ export default definePlugin({
     api.components.define('recipeBottle', z.object({ recipeId: z.string() }))
 
     const book = () => api.services.get('crafting:book')
-    const inventory = () => api.services.get('items:inventory')
-    const playerEntity = () => api.entities.player()
-
-    const surfaceY = (x: number, zPos: number): number => {
-      for (let y = api.world.height - 1; y >= 0; y--) {
-        if (api.world.getBlock(x, y, zPos) !== api.world.AIR) return y
-      }
-      return api.world.ground
-    }
 
     const findShoreSpot = (seedOffset: number): { x: number; z: number } => {
       const blocks = api.registry('blocks')
       const candidates: Array<{ x: number; z: number }> = []
       for (let x = 3; x < api.world.sizeX - 3; x += 2) {
         for (let zPos = 3; zPos < api.world.sizeZ - 3; zPos += 2) {
-          const y = surfaceY(x, zPos)
+          const y = topBlockY(api.world, x, zPos)
           const b = api.world.getBlock(x, y, zPos)
           if (blocks.isTagged(b, '#core:beach')) candidates.push({ x, z: zPos })
         }
@@ -120,9 +112,9 @@ export default definePlugin({
       }
       for (const rec of active.values()) {
         if (present.has(rec.recipeId)) continue
-        const y = surfaceY(rec.x, rec.z)
+        const y = topBlockY(api.world, rec.x, rec.z)
         api.entities.spawn({
-          name: t('Бутылка с рецептом'),
+          name: 'Бутылка с рецептом',
           transform: { x: rec.x + 0.5, y: y + 1.05, z: rec.z + 0.5, rotY: 0.4 },
           model: { shape: 'box', size: [0.24, 0.44, 0.24], color: '#7cc6b8', anchor: 'bottom' },
           recipeBottle: { recipeId: rec.recipeId },
@@ -134,9 +126,10 @@ export default definePlugin({
       if (api.interiors.current) return null
       const spot = findShoreSpot(api.time.dayIndex + Object.keys(state.records).length * 7)
       const rec = washUpBottle(state, poolReg.all(), (id) => book().knows(id), spot, api.time.dayIndex)
-      if (!rec) return null
+      // (yesterday's is off the shore now, also when there is no new one)
       syncShoreVisuals()
       version.value++
+      if (!rec) return null
       api.events.emit('bottles:washed_up', { recipeId: rec.recipeId, entryId: rec.entryId, x: rec.x, z: rec.z })
       return rec
     }
@@ -148,10 +141,8 @@ export default definePlugin({
       return true
     }
 
-    const open = (actor: Entity, recipeId: string): OpenBottleResult => {
-      const res = openBottle(state, recipeId, api.time.dayIndex, book(), {
-        count: (itemId) => inventory().count(actor, itemId),
-      })
+    const open = (recipeId: string): OpenBottleResult => {
+      const res = openBottle(state, recipeId, api.time.dayIndex, book())
       if (res.ok) {
         despawnVisual(recipeId)
         version.value++
@@ -221,12 +212,12 @@ export default definePlugin({
       id: 'bottles:open',
       entity: 'recipeBottle',
       priority: 65,
-      label: t('Открыть бутылку'),
+      label: 'Открыть бутылку',
       anim: 'none',
-      run: ({ actor, target }) => {
+      run: ({ target }) => {
         const recipeId = target?.recipeBottle?.recipeId
         if (!recipeId) return false
-        open(actor, recipeId)
+        open(recipeId)
       },
     })
 
@@ -241,8 +232,9 @@ export default definePlugin({
           return {
             icon: '🍾',
             text: t('Пропущенных бутылок с рецептами: {missed} — откройте их в телефоне («{APP_NAME}»).', { missed, APP_NAME: t(APP_NAME) }),
+            today: true,
           }
-        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.') }
+        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.'), today: true }
       },
     })
 
@@ -259,17 +251,14 @@ export default definePlugin({
 
     api.ui.window({
       id: 'bottles:recovery',
-      title: t('Бутылки с берега'),
+      title: 'Бутылки с берега',
       component: () => (
         <RecoveryWindow
           api={api}
           version={version}
           recoverable={() => recoverableBottles(state)}
           entryFor={(recipeId) => poolReg.all().find((e) => e.recipeId === recipeId)}
-          onOpen={(recipeId) => {
-            const pl = playerEntity()
-            if (pl) open(pl, recipeId)
-          }}
+          onOpen={open}
         />
       ),
     })
@@ -324,12 +313,12 @@ function RecoveryWindow({
                 gap: '10px',
                 padding: '8px 10px',
                 borderRadius: '10px',
-                background: 'var(--ui-surface-soft, rgba(255,255,255,0.06))',
+                background: 'rgba(255,255,255,0.06)',
               }}
             >
               <div>
                 <div style={{ fontWeight: 700, fontSize: '14px' }}>🍾 {t(entry?.sender ?? 'Послание с берега')}</div>
-                <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{entry?.note ?? rec.recipeId}</div>
+                <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t(entry?.note ?? rec.recipeId)}</div>
               </div>
               <ui.Button onClick={() => onOpen(rec.recipeId)}>{t('Открыть')}</ui.Button>
             </div>

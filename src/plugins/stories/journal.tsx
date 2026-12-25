@@ -137,9 +137,7 @@ function Chapter(props: Props & { arc: Tale; ch: ChapterDef; n: number }) {
               </div>
             )
           })}
-          {ready.length > 0 && !props.byLetter(a) && (
-            <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ui-accent-text, inherit)' }}>{t('st.ready', { name: t(p.def?.name ?? '') })}</div>
-          )}
+          {ready.length > 0 && !props.byLetter(a) && <div style={{ fontSize: '14px', fontWeight: 700 }}>{t('st.ready', { name: t(p.def?.name ?? '') })}</div>}
           {props.byLetter(a) && (
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {ready.map((i) => (

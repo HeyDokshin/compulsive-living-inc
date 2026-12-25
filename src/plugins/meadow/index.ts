@@ -12,7 +12,7 @@
  * Weeds are the weeds plugin's entities; they are drawn here, in the same grass, wind and snow.
  * How much of it is drawn is the quality level's `vegetationDensity`, and of the grass `grassDensity` times that.
  */
-import { definePlugin, type Entity, type InteractionContext } from '@sdk'
+import { definePlugin, t, type Entity, type InteractionContext } from '@sdk'
 import { bushNear } from './bushSnow'
 import { Config } from './config'
 import { readGround, standing } from './ground'
@@ -141,7 +141,7 @@ export default definePlugin({
     const pocket = (actor: Entity, id: string): boolean => {
       if (!api.services.find('items:inventory') || !api.registry('items').has(id)) return true
       if (api.services.find('items:inventory')?.add(actor, id, 1) === 0) return true
-      api.ui.toast('Карманы полны')
+      api.ui.toast(t('Карманы полны'))
       return false
     }
     // Snow comes off a bush someone walks through.
@@ -206,14 +206,14 @@ export default definePlugin({
       soon()
     })
     // the grass grows overnight (also the nights one was away; a date set back takes nothing)
-    api.events.on('time:day', ({ dayIndex, date, back }) => {
+    api.events.on('time:day', ({ dayIndex, back }) => {
       settle = true
       soon()
       if (back) return
       const rained = api.services.find('weather:forecast')?.rainedOn(dayIndex - 1) ?? false
       fresh.clear()
       for (const [k, v] of growing) fresh.set(k, v)
-      grow(growing, dayGrowth(cfg.growth, date.season, rained))
+      grow(growing, dayGrowth(cfg.growth, api.time.seasonOn(dayIndex - 1), rained))
       for (const [k, was] of fresh) fresh.set(k, 1 - tallness(was) / Math.max(0.01, tallness(growing.get(k) ?? 1)))
       view.morning()
     })

@@ -218,7 +218,7 @@ class Puffs {
 
   private clearPoints(): void {
     if (!this.points) return
-    this.points.removeFromParent()
+    this.api.render.remove(this.points)
     this.points.geometry.dispose()
     ;(this.points.material as InstanceType<PluginApi['render']['three']['Material']>).dispose()
     this.points = null

@@ -150,6 +150,160 @@ it('a grown building that has no room where it stood goes to the nearest free pl
   expect(all(game).some((e) => e.name === 'bench')).toBe(true)
 }, 60_000)
 
+it('a shop and an office with no room to grow anywhere are drawn as small as the plots they keep, and as big as now once there is room', async () => {
+  const game = await headless({ plugins, contentFiles, configFiles: { ...configFiles, ...OLD }, island: { seed: 7 } })
+  game.tick(50)
+  // the player's things all over the island, a few steps from each other: no place for a big house among them
+  const { sizeX, sizeZ } = game.world.island
+  const put = (x: number, z: number, floor?: number) => {
+    const y = game.placement.fits(x, z, { anywhere: true }) ?? floor
+    if (y !== undefined) game.entities.spawn({ name: 'bench', transform: { x: x + 0.5, y, z: z + 0.5, rotY: 0 }, blocker: { w: 1, d: 1, h: 1 } } as Entity)
+  }
+  const free = () => game.placement.find({ x: sizeX / 2, z: sizeZ / 2 }, { w: 7, d: 5 }, 0)
+  let things = 0
+  for (let at = free(); at && things < 400; at = free(), things++) put(at.x + 3, at.z + 2, at.y)
+  expect(free()).toBeNull()
+  for (const b of [one(game, 'shopStall'), one(game, 'office')]) {
+    const p = plot(b)
+    for (let x = p.x - 1; x <= p.x1; x++) for (let z = p.z - 1; z <= p.z1; z++) if (x < p.x || x >= p.x1 || z < p.z || z >= p.z1) put(x, z)
+  }
+  const load = async () => {
+    expect(await game.sessions.save()).not.toBeNull()
+    for (const path of Object.keys(OLD)) game.config.setFileData(/config\/(\w+)\.json5$/.exec(path)![1]!, {})
+    await game.sessions.load()
+    game.tick(50)
+  }
+  /** How big the model is drawn (its longest side, in blocks: see `ModelLibrary.createVoxel`), of how big it is made. */
+  const share = (b: Built) => {
+    const def = game.registries.get('models').get(b.model!.ref!) as unknown as { scale: number }
+    return (b.model!.scale ?? def.scale) / def.scale
+  }
+  await load()
+  const small = { shop: one(game, 'shopStall'), office: one(game, 'office') }
+  expect([small.shop.blocker.w, small.shop.blocker.d, small.office.blocker.w, small.office.blocker.d]).toEqual([3, 2, 4, 4]) // (stuck, both)
+  expect(share(small.shop)).toBeCloseTo(2 / 5) // of 7 × 5 on 3 × 2
+  expect(share(small.office)).toBeCloseTo(4 / 7) // of 7 × 6 on 4 × 4
+  // still as small after another load
+  await load()
+  expect(share(one(game, 'shopStall'))).toBeCloseTo(2 / 5)
+
+  for (const e of all(game).filter((x) => x.name === 'bench')) game.entities.despawn(e)
+  await load()
+  for (const [component, size] of [
+    ['shopStall', [7, 5]],
+    ['office', [7, 6]],
+  ] as const) {
+    const b = one(game, component)
+    expect([b.blocker.w, b.blocker.d], component).toEqual(size)
+    expect(share(b), component).toBe(1)
+  }
+}, 120_000)
+/** The player's house and the neighbours' homes as they were before they grew by a cell. */
+const SMALL: Record<string, string> = { '/config/villagers.json5': '{ homeSize: 3 }', '/config/house.json5': '{ size: 4 }' }
+const smaller = async (seed: number) => {
+  const game = await headless({ plugins, contentFiles, configFiles: { ...configFiles, ...SMALL }, island: { seed } })
+  game.tick(50)
+  return game
+}
+const opened = async (game: HeadlessGame) => {
+  expect(await game.sessions.save()).not.toBeNull()
+  for (const id of ['villagers', 'house']) game.config.setFileData(id, {})
+  await game.sessions.load()
+}
+type Home = Built & { villagerHome: { id: string } }
+const homesOf = (game: HeadlessGame) => all(game).filter((e) => (e as Partial<Home>).villagerHome) as Home[]
+const bodyOf = (game: HeadlessGame, id: string) => all(game).find((e) => (e as { villager?: { id: string } }).villager?.id === id)!.transform!
+/** A bench of the player's on the free cell behind the building, by its left corner: where it would grow to. */
+const benchBehind = (game: HeadlessGame, b: Built) => {
+  const decor = game.services.get<{
+    place(piece: string, variant: string, x: number, z: number, rot: number): Entity | null
+    get(id: string): { variants: Array<{ id: string }> }
+  }>('decor:pieces')
+  const p = plot(b)
+  const bench = decor.place('decor:bench', decor.get('decor:bench').variants[0]!.id, p.x - 1, p.z - 1, 0)
+  expect(bench).toBeTruthy()
+  return { x: bench!.transform!.x, z: bench!.transform!.z }
+}
+const benches = (game: HeadlessGame) =>
+  all(game)
+    .filter((e) => (e as { decor?: { piece: string } }).decor?.piece === 'decor:bench' && !game.interiors.roomAt(e.transform!.x, e.transform!.z))
+    .map((e) => ({ x: e.transform!.x, z: e.transform!.z }))
+/** The mailbox stands a cell to the right of the house, in the first row before it. */
+const boxCorner = (house: Built) => ({ x: plot(house).x1 + 1.5, z: plot(house).z1 + 0.5 })
+
+it('houses saved when they were smaller grow where they stood, with their neighbours in and the mailbox in its place', async () => {
+  const game = await smaller(4242)
+  const house = plot(one(game, 'home'))
+  const { x: boxX, z: boxZ } = one(game, 'mailbox').transform
+  // one neighbour is at home
+  const homes = homesOf(game)
+  const inside = homes[0]!.villagerHome.id
+  Object.assign(bodyOf(game, inside), { x: homes[0]!.transform.x, z: homes[0]!.transform.z })
+  const was = new Map(homes.map((h) => [h.villagerHome.id, plot(h)]))
+  await opened(game)
+  const now = one(game, 'home')
+  expect(plot(now)).toEqual({ x: house.x - 1, z: house.z - 1, x1: house.x1, z1: house.z1 })
+  expect(now.model!.size).toEqual([5, 3, 5])
+  const box = one(game, 'mailbox').transform
+  expect([box.x, box.z]).toEqual([boxX, boxZ])
+  for (const h of homesOf(game)) {
+    const p = was.get(h.villagerHome.id)!
+    expect(plot(h)).toEqual({ x: p.x - 1, z: p.z - 1, x1: p.x1, z1: p.z1 })
+    expect(h.model!.size).toEqual([4, 3, 4])
+  }
+  const home = homesOf(game).find((h) => h.villagerHome.id === inside)!.transform
+  expect(bodyOf(game, inside)).toMatchObject({ x: home.x, z: home.z })
+}, 60_000)
+
+it.each([6, 16])(
+  'island %i: the island’s board or sell box by the house does not make it move: its front and right edges stay',
+  async (seed) => {
+    const before = { ...OLD, ...SMALL }
+    const game = await headless({ plugins, contentFiles, configFiles: { ...configFiles, ...before }, island: { seed } })
+    game.tick(50)
+    const was = plot(one(game, 'home'))
+    expect(await game.sessions.save()).not.toBeNull()
+    for (const path of Object.keys(before)) game.config.setFileData(/config\/(\w+)\.json5$/.exec(path)![1]!, {})
+    await game.sessions.load()
+    const house = one(game, 'home')
+    expect(plot(house)).toEqual({ x: was.x - 1, z: was.z - 1, x1: was.x1, z1: was.z1 })
+    expect(under(game, house).map((e) => e.name ?? e.model?.ref)).toEqual([])
+    expect(errors).not.toHaveBeenCalled()
+  },
+  60_000,
+)
+
+it.each([7, 4242, 42])(
+  'island %i: a house that would grow over a bench of the player’s goes to a free place near by, and the bench stays',
+  async (seed) => {
+    const game = await smaller(seed)
+    const house = one(game, 'home')
+    const home = homesOf(game)[0]!
+    const id = home.villagerHome.id
+    Object.assign(bodyOf(game, id), { x: home.transform.x, z: home.transform.z })
+    const put = [benchBehind(game, house), benchBehind(game, home)]
+    const front = { house: plot(house), home: plot(home) }
+    await opened(game)
+    expect(benches(game)).toEqual(expect.arrayContaining(put))
+    const now = { house: one(game, 'home'), home: homesOf(game).find((h) => h.villagerHome.id === id)! }
+    expect([now.house.blocker.w, now.home.blocker.w]).toEqual([5, 4])
+    for (const k of ['house', 'home'] as const) {
+      expect(
+        under(game, now[k]).map((e) => e.name ?? e.model?.ref),
+        k,
+      ).toEqual([])
+      expect(Math.max(Math.abs(plot(now[k]).x1 - front[k].x1), Math.abs(plot(now[k]).z1 - front[k].z1)), k).toBeLessThanOrEqual(NEAR)
+    }
+    // the mailbox went with the house, the neighbour who was in with their home
+    const box = one(game, 'mailbox').transform
+    const corner = boxCorner(now.house)
+    expect(Math.hypot(box.x - corner.x, box.z - corner.z)).toBeLessThan(3)
+    expect(bodyOf(game, id)).toMatchObject({ x: now.home.transform.x, z: now.home.transform.z })
+    expect(errors).not.toHaveBeenCalled()
+  },
+  60_000,
+)
+
 it.each([7, 4242, 20260101, 1, 42, 12345])(
   'island %i: no building stands before the door of the shop or the office',
   async (seed) => {

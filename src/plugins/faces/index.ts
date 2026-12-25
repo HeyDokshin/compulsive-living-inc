@@ -26,8 +26,6 @@ export interface Faces {
   look(target: Target, at: Target | null): void
   /** The expression a line suggests (a leading `[joy]` tag, words, punctuation) — null: none. */
   ofLine(text: string): Expression | null
-  /** A line without its face tag, for showing. */
-  clean(text: string): string
 }
 
 declare module '@sdk' {
@@ -135,7 +133,6 @@ export default definePlugin({
         }),
       look: (t, at) => withState(t, (s) => void (s.lookAt = at)),
       ofLine: moodOfLine,
-      clean: stripTag,
     }
     api.services.provide('faces:control', control)
 
@@ -219,7 +216,9 @@ export default definePlugin({
       if (key === s.key) return
       s.key = key
       const h = Math.max(8, Math.round((res * slot.face.size[1]) / slot.face.size[0]))
-      if (!s.canvas || s.canvas.width !== res) {
+      // (given another size, a canvas is blank: there is no old face on it)
+      const same = s.canvas?.width === res
+      if (!s.canvas || !same) {
         s.canvas ??= document.createElement('canvas')
         s.canvas.width = res
         s.canvas.height = h
@@ -230,7 +229,11 @@ export default definePlugin({
         s.texture.minFilter = T.LinearFilter
         textures.set(s, root)
       }
-      if (s.shownExpr !== null && s.shownExpr !== pose.expr && s.canvas.width === res) {
+      if (!same && s.shownExpr !== pose.expr && s.fade < 1) {
+        s.fade = 1
+        slot.fadeFrom(null, 1)
+      }
+      if (s.shownExpr !== null && s.shownExpr !== pose.expr && same) {
         // keep the old face to fade from
         s.prevCanvas ??= document.createElement('canvas')
         if (s.prevCanvas.width !== res || s.prevCanvas.height !== h) {

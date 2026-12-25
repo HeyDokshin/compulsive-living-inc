@@ -92,6 +92,9 @@ const Config = z.object({
 /** The phone app where missed gifts wait (also named in the morning note). */
 const APP_NAME = 'Подарки шариков'
 
+/** How a pebble from the slingshot looks. */
+const PEBBLE = { size: [0.14, 0.14, 0.14], color: '#b8b0a2' } as const
+
 export default definePlugin({
   id: 'balloons',
   version: '0.1.0',
@@ -115,7 +118,8 @@ export default definePlugin({
         speed: z.number(),
       }),
     )
-    api.components.define('pebble', z.object({ recordId: z.string() }), { persistent: false })
+    // (in the save with its thing, so that one caught in flight is known for a pebble after the load)
+    api.components.define('pebble', z.object({ recordId: z.string() }))
 
     const inventory = () => api.services.get('items:inventory')
     const itemDefs = () => api.registry('items')
@@ -134,10 +138,10 @@ export default definePlugin({
       const { startInset, laneMargin, laneSpread } = cfg.flight
       const x = dir === 1 ? startInset : Math.max(startInset, api.world.sizeX - 1 - startInset)
       const lane = ((state.seq * 7) % (laneSpread * 2 + 1)) - laneSpread
-      const zPos = Math.max(laneMargin, Math.min(api.world.sizeZ - 1 - laneMargin, Math.floor(api.world.sizeZ * 0.5) + lane))
+      const zPos = Math.max(laneMargin, Math.min(api.world.sizeZ - 1 - laneMargin, Math.floor(api.placement.sizeZ * 0.5) + lane))
       const baseY = api.world.ground + cfg.altitude
       api.entities.spawn({
-        name: tr(def?.title ?? 'Воздушный подарок'),
+        name: def?.title ?? 'Воздушный подарок',
         transform: { x, y: baseY, z: zPos, rotY: 0 },
         model: { shape: 'voxel', ref: cfg.model, size: [1, cfg.height, 1], color: def?.color ?? '#e6645a', anchor: 'bottom' },
         balloon: { recordId: rec.id, dir, baseY, phase: state.seq * 1.1, speed: cfg.speed },
@@ -264,7 +268,7 @@ export default definePlugin({
       id: 'balloons:pop',
       entity: 'balloon',
       priority: 65,
-      label: tr('Лопнуть шарик'),
+      label: 'Лопнуть шарик',
       anim: 'none',
       run: ({ actor, target }) => {
         const b = target?.balloon
@@ -345,11 +349,14 @@ export default definePlugin({
         }
       },
     })
+    /** A pebble that was saved without its component (by an older version) and hung in the air ever since. */
+    const isStray = ({ model }: Entity) => model?.shape === 'box' && model.color === PEBBLE.color && model.size.every((n, i) => n === PEBBLE.size[i])
     // pebbles are not kept: whatever was in the air when the island was saved is gone
     api.events.on('session:started', () => {
       aimed.clear()
       shooters.clear()
       for (const p of [...pebbles]) api.entities.despawn(p)
+      for (const e of [...api.entities.query('model', 'transform')]) if (isStray(e)) api.entities.despawn(e)
     })
     const interactions = api.registry('interactions')
     interactions.register({
@@ -358,7 +365,7 @@ export default definePlugin({
       priority: 70,
       inPlace: true,
       anim: 'swing',
-      label: tr('Выстрелить по шарику'),
+      label: 'Выстрелить по шарику',
       when: (ctx) => !!aim(ctx.actor),
       run: (ctx) => {
         const target = aim(ctx.actor)
@@ -370,9 +377,9 @@ export default definePlugin({
         aimed.add(id)
         shooters.set(id, ctx.actor)
         api.entities.spawn({
-          name: tr('Камешек'),
+          name: 'Камешек',
           transform: { x: t.x + Math.sin(t.rotY) * 0.3, y: t.y + 1.2, z: t.z + Math.cos(t.rotY) * 0.3, rotY: 0 },
-          model: { shape: 'box', size: [0.14, 0.14, 0.14], color: '#b8b0a2', anchor: 'center' },
+          model: { shape: 'box', size: [...PEBBLE.size], color: PEBBLE.color, anchor: 'center' },
           pebble: { recordId: id },
         })
         api.audio.play('balloons:shoot')
@@ -384,7 +391,7 @@ export default definePlugin({
       tool: '#balloons:slingshots',
       priority: -10,
       idle: true,
-      label: tr('Шариков рядом нет'),
+      label: 'Шариков рядом нет',
       sound: 'core:swing',
       run: () => {
         const now = performance.now() / 1000
@@ -403,6 +410,7 @@ export default definePlugin({
         return {
           icon: '🎈',
           text: tr('Пропущенных подарков с шариков: {length} — заберите их в телефоне («{APP_NAME}»).', { length: missed.length, APP_NAME: tr(APP_NAME) }),
+          today: true,
         }
       },
     })
@@ -420,13 +428,13 @@ export default definePlugin({
 
     api.ui.window({
       id: 'balloons:recovery',
-      title: tr('Воздушные подарки'),
+      title: 'Воздушные подарки',
       component: () => (
         <RecoveryWindow
           api={api}
           version={version}
           recoverable={() => recoverableBalloons(state)}
-          rewardTitle={(id) => rewardsReg.get(id)?.title ?? id}
+          rewardTitle={(id) => tr(rewardsReg.get(id)?.title ?? id)}
           itemName={itemNameOf}
           onClaim={(recordId) => {
             const pl = playerEntity()
@@ -488,7 +496,7 @@ function RecoveryWindow({
               gap: '10px',
               padding: '8px 10px',
               borderRadius: '10px',
-              background: 'var(--ui-surface-soft, rgba(255,255,255,0.06))',
+              background: 'rgba(255,255,255,0.06)',
             }}
           >
             <div>

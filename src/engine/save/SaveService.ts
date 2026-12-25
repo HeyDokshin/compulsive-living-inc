@@ -61,10 +61,6 @@ export class SaveService {
     }
   }
 
-  keys(): string[] {
-    return [...this.savers.keys()]
-  }
-
   collect(meta: SaveMeta, world: VoxelWorld, worldConfig: Record<string, unknown>, entities: Entities): SaveData {
     const plugins: Record<string, SavedPlugin> = { ...structuredClone(this.orphans) }
     for (const [key, s] of this.savers) {
@@ -79,6 +75,8 @@ export class SaveService {
         if (this.lastGood[key]) plugins[key] = this.lastGood[key]
       }
     }
+    // read, but whoever read it is gone since (its start threw): the data stays for when it is back
+    for (const [key, saved] of Object.entries({ ...this.lastGood, ...this.unread })) plugins[key] ??= saved
     return {
       format: SAVE_FORMAT,
       meta,
@@ -89,12 +87,15 @@ export class SaveService {
     }
   }
 
-  /** Current data of every saver (hot reload: plugins keep their state through a reload). */
+  /**
+   * Current data of every saver (hot reload: plugins keep their state through a reload). Of one that could not read
+   * its data it is that data, not what the plugin made up in its place.
+   */
   snapshot(): Record<string, SavedPlugin & { owner: string }> {
     const out: Record<string, SavedPlugin & { owner: string }> = {}
     for (const [key, s] of this.savers) {
       try {
-        out[key] = { version: s.version, data: structuredClone(s.save()), owner: s.owner }
+        out[key] = this.unread[key] ? { ...this.unread[key], owner: s.owner } : { version: s.version, data: structuredClone(s.save()), owner: s.owner }
       } catch (e) {
         log.error(`saver "${key}" failed:`, e)
       }
@@ -111,10 +112,10 @@ export class SaveService {
 
   /**
    * Hand snapshot data back to the savers of the given (just reloaded) plugins. A plugin that did not
-   * come back (broken code) keeps its data aside — until it does.
+   * come back (broken code) keeps its data aside — until it does; so does one that cannot read it.
    */
   restore(snapshot: Record<string, SavedPlugin & { owner: string }>, owners: readonly string[]): void {
-    const all: Record<string, SavedPlugin & { owner?: string }> = { ...this.orphans, ...snapshot }
+    const all: Record<string, SavedPlugin & { owner?: string }> = { ...this.lastGood, ...this.unread, ...this.orphans, ...snapshot }
     for (const [key, saved] of Object.entries(all)) {
       const s = this.savers.get(key)
       if (!s) {
@@ -127,8 +128,10 @@ export class SaveService {
         s.load(this.read(key, s, saved))
         this.loadedKeys.add(key)
         this.lastGood[key] = { version: saved.version, data: saved.data }
+        delete this.unread[key]
       } catch (e) {
-        log.error(`restoring "${key}" after reload failed:`, e)
+        this.unread[key] = { version: saved.version, data: saved.data }
+        log.error(`restoring "${key}" after reload failed, its data stays in the save as it was:`, e)
       }
     }
   }
@@ -138,9 +141,9 @@ export class SaveService {
     return migrateSave(data)
   }
 
-  /** A saver's data as it reads it now: brought up to its version and checked. */
+  /** A saver's data as it reads it now: brought up to its version and checked. A copy: the plugin keeps and changes it. */
   private read(key: string, s: SaverDef, saved: SavedPlugin): unknown {
-    const data = migrateData(`"${key}"`, saved.data, saved.version, s.version, s.migrations)
+    const data = migrateData(`"${key}"`, structuredClone(saved.data), saved.version, s.version, s.migrations)
     return s.schema ? s.schema.parse(data) : data
   }
 

@@ -212,7 +212,7 @@ class Motes {
   build(): void {
     const T = this.T
     if (this.points) {
-      this.points.removeFromParent()
+      this.api.render.remove(this.points)
       this.points.geometry.dispose()
       ;(this.points.material as InstanceType<typeof T.Material>).dispose()
       this.points = null

@@ -79,10 +79,10 @@ export default definePlugin({
     api.registry('options').register({
       id: OPTION,
       order: 10,
-      label: t('Погода'),
+      label: 'Погода',
       choices: [
-        ['real', t('Как за окном')],
-        ['island', t('Своя у острова')],
+        ['real', 'Как за окном'],
+        ['island', 'Своя у острова'],
       ],
       default: 'real',
       hint: () => {
@@ -130,7 +130,7 @@ export default definePlugin({
 
     // --- what it is like now ------------------------------------------------------------------------
     let moment: Moment | null = null
-    const own = (hour: number, day = api.time.dayIndex) => weatherAt(all(), api.world.seed, day, hour, api.time.season)
+    const own = (hour: number, day = api.time.dayIndex) => weatherAt(all(), api.world.seed, day, hour, api.time.seasonOn(day))
     const choose = (): WeatherDef | undefined => {
       moment = null
       if (cfg.force) return types.get(cfg.force) ?? undefined
@@ -224,7 +224,8 @@ export default definePlugin({
         tint.copy(tintGoal)
       }
       if (def.waters) rained.set(api.time.dayIndex, true)
-      const night = api.time.hour < 6 || api.time.hour >= 19
+      // (by the light: the sun is up from 6 to 18 of its hours, whenever that is on the clock)
+      const night = api.time.sunHour < 6 || api.time.sunHour >= 18
       const temp = moment ? Math.round(moment.temp) : null
       const s = shown.value
       if (s?.def !== def || s.night !== night || s.temp !== temp) shown.value = { def, night, temp }
@@ -235,7 +236,7 @@ export default definePlugin({
 
     api.services.provide('weather:forecast', {
       current: () => current,
-      rainedOn: (day) => (cfg.force ? !!types.get(cfg.force)?.waters : (rained.get(day) ?? rainedOn(all(), api.world.seed, day, api.time.season))),
+      rainedOn: (day) => (cfg.force ? !!types.get(cfg.force)?.waters : (rained.get(day) ?? rainedOn(all(), api.world.seed, day, api.time.seasonOn(day)))),
       live: () => !!moment,
       temperature: () => (moment ? moment.temp : null),
       wind: () => look.wind,
@@ -357,7 +358,7 @@ export default definePlugin({
           groups.length === 1
             ? t('Весь день {v}', { v: t(groups[0]![1].name).toLowerCase() })
             : groups.map(([w, d]) => `${w.join(t(' и '))} ${t(d.name).toLowerCase()}`).join(', ')
-        return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.' }
+        return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.', today: true }
       },
     })
     api.commands.register({

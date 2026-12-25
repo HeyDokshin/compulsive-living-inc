@@ -162,3 +162,46 @@ it('looking around is for the eyes only; the other views take the nearest quarte
   expect([iso.eyeTurn, iso.eyePitch]).toEqual([0, 0])
   expect(iso.targetYaw).toBe(45 + (quarter + 1) * 90)
 })
+
+/** So many degrees looked round with the mouse, settled; `travel` is how far the picture is then seen to turn. */
+const lookedRound = (degrees: number) => {
+  const iso = camera()
+  iso.setView('eye')
+  settle(iso)
+  for (let i = 0; i < Math.abs(degrees); i++) {
+    iso.lookBy(-Math.sign(degrees), 0)
+    iso.update(1 / 60)
+  }
+  const travel = () => {
+    let sum = 0
+    let was = iso.viewYaw
+    for (let i = 0; i < 90; i++) {
+      iso.update(1 / 60)
+      // (whole turns within a frame are not seen)
+      sum += Math.abs(((((iso.viewYaw - was) % 360) + 540) % 360) - 180)
+      was = iso.viewYaw
+    }
+    return sum
+  }
+  return { iso, travel }
+}
+
+it.each([360, 720, -720, 1000])('looked round by %i degrees: a shot or a room is never more than half a turn away', (degrees) => {
+  const { iso, travel } = lookedRound(degrees)
+  const f = iso.forwardXZ()
+  const yaw = ((45 + degrees) * Math.PI) / 180
+  // the look itself is where the hand turned it
+  expect(f.x * -Math.sin(yaw) + f.z * -Math.cos(yaw)).toBeCloseTo(1, 4)
+  const shot = iso.take(0.9)
+  shot.yaw = 45
+  expect(travel()).toBeLessThanOrEqual(181)
+  shot.end(0.7)
+  expect(travel()).toBeLessThanOrEqual(181)
+  iso.level = true
+  expect(travel()).toBeLessThanOrEqual(181)
+  iso.level = false
+  expect(travel()).toBeLessThanOrEqual(181)
+  // and back at the eyes it looks where it looked before
+  const back = iso.forwardXZ()
+  expect(back.x * f.x + back.z * f.z).toBeCloseTo(1, 2)
+})

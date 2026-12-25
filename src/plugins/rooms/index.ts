@@ -191,10 +191,10 @@ export default definePlugin({
       run: ({ dt }) => {
         if (!live.size) return
         time += dt
-        // the hour outside: sky color, how much light comes in, night
+        // the hour of light outside (the sun rises and sets when the weather says): sky color, how much light comes in, night
         const keys = cfg.sky
         if (keys.length) {
-          const { i, j, k } = dayBlend(keys, api.time.hour)
+          const { i, j, k } = dayBlend(keys, api.time.sunHour)
           const a = keys[i]!
           const b = keys[j]!
           skyColor.copy(tmpA.set(a.color)).lerp(tmpB.set(b.color), k)
@@ -267,7 +267,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     disposables.push(m)
     return finishes.get(m, s.finish)
   }
-  const toMesh = (b: MeshBuilder, mat: InstanceType<Three['Material']>, parent: Obj, opts: { receive?: boolean; order?: number } = {}) => {
+  const toMesh = (b: MeshBuilder, mat: InstanceType<Three['Material']>, parent: Obj) => {
     if (b.empty) return null
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3))
@@ -278,8 +278,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     g.computeBoundingSphere()
     disposables.push(g)
     const m = new T.Mesh(g, mat)
-    m.receiveShadow = opts.receive ?? true
-    if (opts.order !== undefined) m.renderOrder = opts.order
+    m.receiveShadow = true
     parent.add(m)
     return m
   }
@@ -830,7 +829,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     dispose() {
       unpick()
       live.delete(state)
-      root.removeFromParent()
+      api.render.remove(root)
       root.clear()
       for (const d of disposables) d.dispose()
       disposables.length = 0

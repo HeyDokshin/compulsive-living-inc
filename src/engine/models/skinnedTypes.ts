@@ -18,6 +18,11 @@ export interface SkinnedAnim {
   /** Play a clip or a move once over the loop, then go back to the loop. */
   once(name: string, rate?: number): boolean
   /**
+   * The time of this one-shot is up: if it still plays, it leaves. A character out of the picture stands still, and
+   * would make it when next seen.
+   */
+  rest(name: string): void
+  /**
    * Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). `ground`: how fast it
    * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
    */
@@ -26,8 +31,6 @@ export interface SkinnedAnim {
   gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
-  /** What loops now. */
-  readonly looping: string | null
   /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). */
   update(dt: number, ground?: FootGround): void
   /** Throw it away with its view (the renderer does so for characters of entities). */

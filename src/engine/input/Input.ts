@@ -33,6 +33,9 @@ export function keyCodeOf(e: KeyboardEvent): string {
   return k
 }
 
+/** Keys that make a shortcut of the key pressed with them. */
+const MODIFIER = /^(Meta|Control|Alt)/
+
 /** Key cap of the left button on a touch screen: the finger. */
 const TAP = '👆'
 
@@ -119,11 +122,11 @@ export class Input {
     return this.boundKeys.has(code)
   }
 
-  /** User/config rebinding. */
-  rebind(id: string, keys: string[]): void {
-    this.overrides.set(id, keys)
-    this.boundKeys = null
-    this.shown.value++
+  /** ⌘, Ctrl or ⌥ is held with the key: the browser's or the system's, unless the player gave that modifier to an action (running with Ctrl). */
+  private isShortcut(e: KeyboardEvent, code: string): boolean {
+    if (MODIFIER.test(code)) return false
+    const free = (name: string) => !this.isBound(`${name}Left`) && !this.isBound(`${name}Right`)
+    return (e.metaKey && free('Meta')) || (e.ctrlKey && free('Control')) || (e.altKey && free('Alt'))
   }
 
   /** All user bindings at once. */
@@ -353,15 +356,24 @@ export class Input {
     const kd = (e: KeyboardEvent) => {
       const code = keyCodeOf(e)
       if (isTyping(e) && code !== 'Backquote') return
+      // Shortcuts with ⌘, Ctrl or ⌥ stay the system's: they neither act in the game nor hold a key down.
+      if (this.isShortcut(e, code)) return
       // The game's own keys are the game's, held or tapped, repeats included: a key nobody takes
       // goes on to the browser, and Safari and the macOS app answer it with the "can't do that"
-      // beep (walking with WASD beeped on every step). Shortcuts with ⌘, Ctrl or ⌥ stay the system's.
+      // beep (walking with WASD beeped on every step).
       // (Space on a focused button still presses it)
       const onControl = code === 'Space' && !!(e.target as HTMLElement | null)?.closest?.('button, a, select, summary, [role="button"]')
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && !onControl && (this.isBound(code) || e.key.length === 1)) e.preventDefault()
+      if (!onControl && (this.isBound(code) || e.key.length === 1)) e.preventDefault()
+      // A repeat of a press the game never saw (a window took it and closed): the key is held, nothing is pressed anew.
+      if (e.repeat && !this.down.has(code)) return void this.down.add(code)
       press(code, e)
     }
-    const ku = (e: KeyboardEvent) => this.down.delete(keyCodeOf(e))
+    const ku = (e: KeyboardEvent) => {
+      const code = keyCodeOf(e)
+      this.down.delete(code)
+      // macOS tells of no key let go while ⌘ is held: with it go all the keys of the keyboard
+      if (code.startsWith('Meta')) for (const k of this.down) if (!isPadCode(k) && !k.startsWith('Mouse')) this.down.delete(k)
+    }
     const md = (e: MouseEvent) => {
       // where it was pressed, even if the mouse hasn't moved since something under it came or went
       mm(e)

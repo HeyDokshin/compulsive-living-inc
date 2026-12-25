@@ -3,9 +3,9 @@
  *
  * Unique recipe handling is keyed by `recipeId` in an island-scoped save slot.
  * Unopened shore bottles persist across reloads; missed bottles transition to `'missed'`
- * and remain recoverable across reloads. Opening or recovering a bottle checks both
- * `book.knows(recipeId)` and `book.cardOf(recipeId)` so an already-known recipe or a
- * repeat recovery attempt never grants duplicate recipes or duplicate recipe cards.
+ * and remain recoverable across reloads. Opening or recovering a bottle checks
+ * `book.knows(recipeId)`, so an already-known recipe or a repeat recovery attempt
+ * never grants a recipe twice (and no recipe card is ever given).
  */
 import { z } from '@sdk'
 
@@ -38,11 +38,6 @@ export interface BottleState {
 export interface RecipeBookLike {
   knows(recipeId: string): boolean
   learn(recipeId: string): boolean
-  cardOf(recipeId: string): string
-}
-
-export interface CardInventoryLike {
-  count(itemId: string): number
 }
 
 export const freshBottleState = (): BottleState => ({
@@ -128,37 +123,33 @@ export function recoverableBottles(state: BottleState): BottleRecord[] {
     .sort((a, b) => a.day - b.day || a.recipeId.localeCompare(b.recipeId))
 }
 
-export type OpenBottleResult =
-  | { ok: true; record: BottleRecord; cardId: string; hadCardInInventory: boolean }
-  | { ok: false; reason: 'not_found' | 'already_claimed' | 'already_known'; cardId?: string }
+export type OpenBottleResult = { ok: true } | { ok: false; reason: 'not_found' | 'already_claimed' | 'already_known' }
 
 /**
  * Open a shore or recovered bottle and learn its unique recipe.
- * Uses `book.knows`, `book.learn`, and `book.cardOf` so:
+ * Uses `book.knows` and `book.learn` so:
  * - Already-claimed bottles never grant again.
- * - Recipes already known before pickup are marked resolved without granting or duplicating cards.
+ * - Recipes already known before pickup are marked resolved without granting anything.
  * - Learning succeeds at most once per unique `recipeId`.
  */
-export function openBottle(state: BottleState, recipeId: string, day: number, book: RecipeBookLike, inventory?: CardInventoryLike): OpenBottleResult {
+export function openBottle(state: BottleState, recipeId: string, day: number, book: RecipeBookLike): OpenBottleResult {
   const rec = state.records[recipeId]
   if (!rec) return { ok: false, reason: 'not_found' }
   if (rec.status === 'claimed') return { ok: false, reason: 'already_claimed' }
 
-  const cardId = book.cardOf(recipeId)
   if (book.knows(recipeId)) {
     rec.status = 'claimed'
     rec.claimedDay = Math.floor(day)
-    return { ok: false, reason: 'already_known', cardId }
+    return { ok: false, reason: 'already_known' }
   }
 
-  const hadCardInInventory = inventory ? inventory.count(cardId) > 0 : false
   if (!book.learn(recipeId)) {
     rec.status = 'claimed'
     rec.claimedDay = Math.floor(day)
-    return { ok: false, reason: 'already_known', cardId }
+    return { ok: false, reason: 'already_known' }
   }
 
   rec.status = 'claimed'
   rec.claimedDay = Math.floor(day)
-  return { ok: true, record: rec, cardId, hadCardInInventory }
+  return { ok: true }
 }

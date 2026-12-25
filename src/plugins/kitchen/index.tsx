@@ -6,7 +6,8 @@
  * a time, in order), four themed tastings and a table to fill for each season. Nothing closes because
  * of a date: a season's table waits for its season next year, what was handed in stays.
  */
-import { definePlugin, t, tally, z, type Entity, type Ingredient, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, phrase, t, tally, z, type Entity, type Ingredient, type RegistryEntry, type Season } from '@sdk'
+import { playTune } from '@shared/tune'
 import {
   fillOrder,
   freshKitchen,
@@ -146,7 +147,6 @@ const Config = z.object({
   /** Neighbours tell at most this many recipes a day. */
   villagerRecipesPerDay: z.number().int().min(0).max(4).default(1).meta({ label: 'neighbour recipes / day', step: 1 }),
 })
-export type KitchenConfig = z.infer<typeof Config>
 
 const TAG_KEYS: Record<string, string> = {
   '#core:fruits': 'kitchen.tag.fruits',
@@ -189,8 +189,8 @@ export default definePlugin({
         if (items.has(d.id)) continue
         items.register({
           id: d.id,
-          name: dishName(d),
-          description: t('kitchen.dish.about'),
+          name: phrase(() => dishName(d)),
+          description: phrase(() => t('kitchen.dish.about')),
           stack: 10,
           model: `kitchen:${d.ware}`,
           palette: { f: d.f, F: d.F },
@@ -207,7 +207,7 @@ export default definePlugin({
     const itemName = (id: string) => t(items.get(id)?.name ?? id)
     const wantName = (w: Want) => (w.item ? itemName(w.item) : t(TAG_KEYS[w.tag ?? ''] ?? w.tag ?? ''))
     const villagerName = (id: string) => {
-      return api.findRegistry('villagers:villagers')?.get(id)?.name ?? id
+      return t(api.findRegistry('villagers:villagers')?.get(id)?.name ?? id)
     }
     const num = (n: number) => n.toLocaleString(t('kitchen.numLocale'))
     const rewardText = (r: Reward) =>
@@ -278,10 +278,7 @@ export default definePlugin({
     const removeAll = (actor: Entity, taken: Array<[string, number]>) => {
       for (const [id, n] of taken) inventory().remove(actor, id, n)
     }
-    const chime = () =>
-      [72, 76, 79].forEach((m, i) =>
-        api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.18, gain: 0.08, at: i * 0.09, bus: 'sfx' }),
-      )
+    const chime = () => playTune(api.audio, [72, 76, 79], { wave: 'triangle', duration: 0.18, gain: 0.08, step: 0.09 })
 
     const kitchen: Kitchen = {
       state: () => state,
@@ -382,12 +379,12 @@ export default definePlugin({
       when: (ctx) => ctx.target?.decor?.piece === cfg.stovePiece,
       run: (ctx) => decor().take(ctx.actor, ctx.target!),
     })
-    api.ui.window({ id: 'kitchen:stove', title: t('kitchen.window'), component: () => <KitchenWindow api={api} kitchen={kitchen} /> })
+    api.ui.window({ id: 'kitchen:stove', title: 'kitchen.window', component: () => <KitchenWindow api={api} kitchen={kitchen} /> })
 
     // one stove near the middle of every island (new ones and older saves alike)
     const stoves = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.stovePiece)
     const placeStove = () => {
-      const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, { building: true, ground: ['#core:ground'] }, cfg.stoveRing)
+      const at = api.placement.find({ x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }, { building: true, ground: ['#core:ground'] }, cfg.stoveRing)
       return at && decor().place(cfg.stovePiece, 'brick', at.x, at.z, 0)
     }
     api.events.on('session:started', () => {

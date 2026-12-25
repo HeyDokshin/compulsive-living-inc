@@ -49,6 +49,17 @@ beforeEach(
 )
 
 describe('stories as a plugin (HEY-163)', () => {
+  it('the letter after a chapter calls the player by the name as it was typed, dollar signs and all', async () => {
+    const g = island({ session: { player: 'Ca$$h $&' } })
+    g.start()
+    const ch1 = chapter('stories:ponchik_1')
+    await choose(g, PONCHIK, ch1.title)
+    g.pockets.set(POND_FISH, 1)
+    await choose(g, PONCHIK, ch1.task.ways[1]!.hand)
+    expect(g.letters).toHaveLength(1)
+    expect(g.letters[0]).toContain('Ca$$h $&')
+  })
+
   it('plays a chapter: the talk, the deed, the reward and the letter — once, through a reload', async () => {
     const g = island()
     g.start()

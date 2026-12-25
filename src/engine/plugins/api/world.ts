@@ -13,8 +13,12 @@ import type { ApiContext } from './context'
 
 /** The island and its rooms: blocks, walking, placing things, interactions. */
 export interface WorldApi {
-  /** The voxel island. Coordinates are block units; a block occupies [x, x+1). */
+  /**
+   * The voxel world being played: the island, or a room's own small world while the player is in one (also as a day
+   * begins or a save is opened there). Coordinates are block units; a block occupies [x, x+1).
+   */
   world: {
+    /** The size of the world being played. The island's, wherever the player is: `placement.sizeX`. */
     readonly sizeX: number
     readonly sizeZ: number
     readonly height: number
@@ -55,6 +59,8 @@ export interface WorldApi {
     isSolid(x: number, y: number, z: number): boolean
     /** Y of the cell above the highest solid block in a column — where things stand. */
     surfaceY(x: number, z: number): number
+    /** Y of the cell above the highest block of a column, water and all: an interaction there is with `topAt - 1`. */
+    topAt(x: number, z: number): number
     regenerate(seed?: number): Promise<void>
     /** Debounced regenerate (use from config sliders). */
     regenerateSoon(): void
@@ -87,6 +93,9 @@ export interface WorldApi {
    * What the player puts down by hand doesn't go through it.
    */
   placement: {
+    /** The island's size in cells, also from inside a room (where `world.sizeX` is the room's): its middle is half of it. */
+    readonly sizeX: number
+    readonly sizeZ: number
     /** The height a thing would stand at with its back left cell at (x, z), or null if it can't go there. */
     fits(x: number, z: number, spec?: SiteSpec): number | null
     /** The nearest place to a cell (looking `from`…`to` cells away); if there is none — with the rules let go one by one. */
@@ -195,6 +204,7 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       setBlock: (x, y, z, id) => game.world.setBlock(x, y, z, id),
       isSolid: (x, y, z) => game.world.isSolid(x, y, z),
       surfaceY: (x, z) => game.world.surfaceY(x, z),
+      topAt: (x, z) => game.world.voxels.surfaceY(x, z),
       regenerate: (seed) => game.world.regenerate(seed),
       regenerateSoon: () => game.world.regenerateSoon(),
       sketch: (run) => game.world.sketch(run),
@@ -206,6 +216,12 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       walker: (rules) => game.walk.walker(rules),
     },
     placement: {
+      get sizeX() {
+        return game.placement.sizeX
+      },
+      get sizeZ() {
+        return game.placement.sizeZ
+      },
       fits: (x, z, spec) => game.placement.fits(x, z, spec),
       find: (near, spec, from, to) => game.placement.find(near, spec, from, to),
       relax: (attempt) => game.placement.relax(attempt),

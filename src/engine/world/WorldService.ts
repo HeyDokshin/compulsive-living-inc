@@ -10,6 +10,9 @@ import { genContext, generateWorld, type GenerateOptions, type GenerateReport, t
 
 const log = createLogger('world')
 
+/** How long `regenerateSoon` waits for the next change (ms). */
+const REGENERATE_DELAY = 250
+
 /**
  * Owns the voxel worlds: the island (generation, regeneration on changes) and, while someone is in a
  * room, that room's own world. `voxels` and the block API work on the world being played — the
@@ -61,9 +64,9 @@ export class WorldService {
   }
 
   /** Debounced regenerate — for sliders in the debug panel. */
-  regenerateSoon(ms = 250): void {
+  regenerateSoon(): void {
     clearTimeout(this.regenTimer)
-    this.regenTimer = setTimeout(() => void this.regenerate(), ms)
+    this.regenTimer = setTimeout(() => void this.regenerate(), REGENERATE_DELAY)
   }
 
   /** Regenerate only if the set of steps (or their code) changed, e.g. after a plugin hot reload. */

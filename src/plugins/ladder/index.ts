@@ -5,7 +5,7 @@
  *   one climbs with whatever is in hand, and click-walks lead over it (`movement:link`).
  * Both are made at the workbench.
  */
-import { definePlugin, z, type Entity } from '@sdk'
+import { definePlugin, t, z, type Entity } from '@sdk'
 import { climbAt, type Ledge, type Pose } from './climb'
 
 declare module '@sdk' {
@@ -203,7 +203,7 @@ export default definePlugin({
       anim: 'pickup',
       run: (ctx) => {
         if (inventory().add(ctx.actor, cfg.standing, 1, { finish: ctx.target?.model?.finish, moved: true }) > 0) {
-          api.ui.toast('Карманы полны')
+          api.ui.toast(t('Карманы полны'))
           return false
         }
         api.entities.despawn(ctx.target!)

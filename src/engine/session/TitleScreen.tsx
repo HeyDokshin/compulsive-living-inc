@@ -82,7 +82,7 @@ export function TitleScreen({ game }: { game: Game }) {
         <div class="cl-window cl-title-panel" ref={waveEdge} data-pattern="leaves" role="dialog">
           <div class="cl-window-title">
             <span>{TITLE_KEYS[view] ? tr(TITLE_KEYS[view]) : ''}</span>
-            <button class="cl-close" aria-label="Закрыть" onClick={() => (t.view.value = 'main')}>
+            <button class="cl-close" aria-label={tr('Закрыть')} onClick={() => (t.view.value = 'main')}>
               ×
             </button>
           </div>

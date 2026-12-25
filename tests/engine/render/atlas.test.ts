@@ -36,7 +36,7 @@ describe('atlas', () => {
     expect([...t.tiles.slice(r * 24, r * 24 + 4)]).toEqual(tileRect(plan, 0))
   })
 
-  it('counts the versions of its table: one more when the table is refreshed, one more when the atlas is built again', async () => {
+  it('counts the versions of its table: one more each time the atlas is built', async () => {
     // a canvas that draws nothing (the stub is taken away after the test: `unstubGlobals`)
     const ctx = {
       fillStyle: '',
@@ -51,7 +51,7 @@ describe('atlas', () => {
     const palette = new BlockPalette()
     const blocks = [{ id: 't:stone', color: '#888888', solid: true } as BlockDef]
     expect(atlas.tableVersion).toBe(1)
-    atlas.refreshTable(blocks, palette)
+    expect(await atlas.rebuild(blocks, () => undefined, palette)).toBe(true)
     expect(atlas.tableVersion).toBe(2)
     expect(await atlas.rebuild(blocks, () => undefined, palette)).toBe(true)
     expect(atlas.tableVersion).toBe(3)

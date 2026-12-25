@@ -8,7 +8,8 @@
  * - Markers are put on the island only while the player is on it: in a room `api.world` is the room's
  *   own small world. Each takes the ground nearest to its location, once, and stays there (HEY-156).
  */
-import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
+import { definePlugin, registerStrings, signal, t, z, type Entity, type ReadonlySignal } from '@sdk'
+import { topBlockY } from '@shared/topBlock'
 import {
   TreasureConfig,
   TreasureLocationSchema,
@@ -23,6 +24,12 @@ import {
   type TreasureLocationDef,
   type TreasureState,
 } from './state'
+
+registerStrings('en', {
+  'Найден клад: {title}!': 'Treasure found: {title}!',
+  'Выкопать клад': 'Dig up the treasure',
+  'На острове ещё спрятано кладов: {n}.': 'Treasures still hidden on the island: {n}.',
+})
 
 export interface TreasureService {
   locations(): TreasureLocationDef[]
@@ -81,13 +88,6 @@ export default definePlugin({
       return site ? { x: site.x, z: site.z } : at
     }
 
-    const surfaceY = (x: number, zPos: number): number => {
-      for (let y = api.world.height - 1; y >= 0; y--) {
-        if (api.world.getBlock(x, y, zPos) !== api.world.AIR) return y
-      }
-      return api.world.ground
-    }
-
     /** Markers are due once the player is back on the island. */
     let markersDue = false
     const syncMarkers = () => {
@@ -108,7 +108,7 @@ export default definePlugin({
         const old = standing.get(def.id)
         if (old?.transform && Math.floor(old.transform.x) === x && Math.floor(old.transform.z) === zPos) continue
         if (old) api.entities.despawn(old)
-        const y = surfaceY(x, zPos)
+        const y = topBlockY(api.world, x, zPos)
         api.entities.spawn({
           name: def.title,
           transform: { x: x + 0.5, y: y + 1.02, z: zPos + 0.5, rotY: 0 },
@@ -132,7 +132,7 @@ export default definePlugin({
       if (!res.discovered) return res
       despawnMarker(def.id)
       const dropX = spawnAt ? spawnAt.x + 0.5 : coords.x + 0.5
-      const dropY = spawnAt ? spawnAt.y + 1 : surfaceY(coords.x, coords.z) + 1
+      const dropY = spawnAt ? spawnAt.y + 1 : topBlockY(api.world, coords.x, coords.z) + 1
       const dropZ = spawnAt ? spawnAt.z + 0.5 : coords.z + 0.5
       items().spawnDrop(res.reward.itemId, res.reward.count, dropX, dropY, dropZ)
       if (res.reward.bells > 0 && api.services.find('economy:wallet')) {
@@ -140,7 +140,7 @@ export default definePlugin({
         api.audio.play('economy:coins')
       }
       api.fx.burst('core:sparkle', { x: dropX, y: dropY + 0.4, z: dropZ })
-      api.ui.toast(`Найден клад: ${def.title}!`)
+      api.ui.toast(t('Найден клад: {title}!', { title: t(def.title) }))
       version.value++
       api.events.emit('treasure:discovered', {
         locationId: def.id,
@@ -207,7 +207,7 @@ export default definePlugin({
       line: () => {
         const left = undiscoveredLocations(state, locationsReg.all()).length
         if (!left) return null
-        return { icon: '🗺️', text: `На острове ещё спрятано кладов: ${left}.` }
+        return { icon: '🗺️', text: t('На острове ещё спрятано кладов: {n}.', { n: left }) }
       },
     })
 

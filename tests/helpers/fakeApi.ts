@@ -85,6 +85,9 @@ export function fakeGame() {
       return this.hour
     },
     season: 'summer',
+    seasonOn(_dayIndex: number): string {
+      return this.season
+    },
     claimed: (k: string) => claims.has(k),
     claim: (k: string) => !claims.has(k) && !!claims.add(k),
   }

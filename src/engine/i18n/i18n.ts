@@ -26,17 +26,60 @@ export function setLocale(lang: Locale): void {
   if (lang === 'ru' || lang === 'en') locale.value = lang
 }
 
+type Vars = Record<string, string | number>
+
+/** What the braces of a line stand for put in, as it is: a name with `$` in it is no pattern. */
+function fill(line: string, vars?: Vars): string {
+  let out = line
+  if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, () => String(v))
+  return out
+}
+
+/** The words of every phrase, by the Russian it is kept as. */
+const phrases = new Map<string, () => string>()
+/** Phrases being said right now: one whose words are its own text says that text, not itself again. */
+const saying = new Set<string>()
+/** A phrase is being made: its words are Russian whatever the language is. */
+let making = false
+const spoken = (): Locale => (making ? 'ru' : locale.value)
+
 /**
- * Translate a key in the active locale, falling back to Russian, then the key itself.
+ * A text to keep and show later (a name in a registry, a name of an entity), made of other texts or standing
+ * for a key: `phrase(() => `${t(piece)} (${t(colour)})`)`. It is kept in Russian; shown through `t`, as any
+ * text of the content is, it is made again in the language of the moment. A text translated before it is
+ * kept would stay in the language it was made in, and one glued together is in no dictionary.
+ */
+export function phrase(words: () => string): string {
+  const outer = making
+  making = true
+  try {
+    const text = words()
+    phrases.set(text, words)
+    return text
+  } finally {
+    making = outer
+  }
+}
+
+function sayPhrase(text: string): string | undefined {
+  const words = saying.has(text) ? undefined : phrases.get(text)
+  if (!words) return undefined
+  saying.add(text)
+  try {
+    return words()
+  } finally {
+    saying.delete(text)
+  }
+}
+
+/**
+ * Translate a key in the active locale, falling back to Russian, then the key itself. A phrase says its own words
+ * first: the same Russian text may stand in the dictionary with another English.
  * Supports `{name}` interpolation.
  */
-export function t(key: string, vars?: Record<string, string | number>): string {
-  const lang = locale.value
-  let out = dicts[lang].get(key) ?? dicts.ru.get(key) ?? key
-  if (vars) {
-    for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v))
-  }
-  return out
+export function t(key: string, vars?: Vars): string {
+  const lang = spoken()
+  return fill((lang === 'ru' ? undefined : sayPhrase(key)) ?? dicts[lang].get(key) ?? dicts.ru.get(key) ?? key, vars)
 }
 
 /** How each language writes numbers and dates, and which form of a word goes with a number. */
@@ -46,12 +89,12 @@ const forms = { ru: new Intl.PluralRules(TAGS.ru), en: new Intl.PluralRules(TAGS
 
 /** The active language as `Intl` and `toLocale…String` want it: for dates and times. */
 export function localeTag(): string {
-  return TAGS[locale.value]
+  return TAGS[spoken()]
 }
 
 /** A number as the active language writes it: 12 500 or 12,500. */
 export function formatNumber(n: number): string {
-  return numbers[locale.value].format(n)
+  return numbers[spoken()].format(n)
 }
 
 /**
@@ -60,17 +103,15 @@ export function formatNumber(n: number): string {
  * number as the language writes it. A form nobody wrote is `key.other`; a line nobody wrote in the active
  * language is the Russian one.
  */
-export function tn(key: string, n: number, vars?: Record<string, string | number>): string {
-  const lang = locale.value
+export function tn(key: string, n: number, vars?: Vars): string {
+  const lang = spoken()
   const line =
     dicts[lang].get(`${key}.${forms[lang].select(n)}`) ??
     dicts[lang].get(`${key}.other`) ??
     dicts.ru.get(`${key}.${forms.ru.select(n)}`) ??
     dicts.ru.get(`${key}.other`) ??
     key
-  let out = line.replaceAll('{n}', formatNumber(n))
-  if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v))
-  return out
+  return fill(line.replaceAll('{n}', formatNumber(n)), vars)
 }
 
 // Core engine UI strings (Russian + English)
@@ -92,12 +133,20 @@ registerStrings('ru', {
   'island.extras': 'Острова из прошлых версий',
   'island.extrasHint':
     'Раньше можно было держать несколько островов, теперь остров один. Эти острова лежат отдельно, пока вы не решите: скачать файл, сыграть одним из них вместо текущего (острова поменяются местами) или удалить.',
+  'island.copyName': '{name} (копия до загрузки)',
   'island.swap': 'Играть им',
   'island.swapAsk': 'Поменять местами с «{name}»? Ваш остров сохранится и останется в этом списке.',
   'island.swapped': 'Теперь ваш остров — «{name}»',
   'island.delete': 'Удалить',
   'island.deleteAsk': 'Удалить навсегда? Без скачанной копии его не вернуть.',
   'island.deleted': 'Удалено',
+  'island.listChanged': 'этот остров с тех пор сменился в другом окне игры — посмотрите список ещё раз',
+  'otherWindow.title': 'Остров сохранён в другом окне',
+  'otherWindow.stored': 'В другом окне или вкладке сохранён остров «{name}»: {date}, сыграно {time}.',
+  'otherWindow.here':
+    'Чтобы его не стереть, это окно больше ничего не сохраняет. Загрузите сохранённый остров и играйте в одном окне. Если здесь осталось что-то нужное, сначала скачайте копию.',
+  'otherWindow.download': 'Скачать копию отсюда',
+  'otherWindow.load': 'Загрузить сохранённый',
   'island.yes': 'Да',
   'island.no': 'Нет',
   'island.error': 'Ошибка: {msg}',
@@ -106,14 +155,18 @@ registerStrings('ru', {
   'island.hours': '{h} ч {m} мин',
   'island.minutes': '{m} мин',
   'island.dateLocale': 'ru-RU',
+  'save.unread':
+    'Часть сохранения не загрузилась ({what}). В файле она осталась как была, копия острова лежит рядом — обновите игру или моды и загрузите остров снова.',
+  'save.unread.data': 'не прочитались данные: {plugins}',
+  'save.unread.stopped': 'не запустились: {plugins}',
+  'save.unread.lost': 'не восстановилось предметов и жителей: {count}',
+  'save.unread.held': 'Пока это не исправлено, новое в этих частях игры не сохраняется.',
   'newIsland.replaces': 'Новый остров займёт место острова «{name}». Скачайте его копию, если хотите вернуться к нему.',
   'newIsland.sure': 'Остров «{name}» исчезнет, если вы не скачали его копию. Точно начать новый?',
   'newIsland.yes': 'Да, начать новый',
   'newIsland.go': 'В путь!',
   'menu.mods': 'Моды',
   'menu.settings': 'Настройки',
-  'menu.resume': 'Вернуться на остров',
-  'menu.save': 'Сохранить',
   'menu.title': 'Главное меню',
   'settings.picture': 'Картинка',
   'settings.sound': 'Звук',
@@ -123,7 +176,7 @@ registerStrings('ru', {
   'settings.date': 'Дата на острове',
   'settings.date.today': 'Как на устройстве',
   'settings.date.hint':
-    'Перевод даты в любую сторону начинает выбранный день. Постройки, вещи, дружба и сюжет не откатываются, а награды не выдаются дважды. Часы устройства не меняются.',
+    'Новая дата наступает, когда вы выйдете из поля или нажмёте Enter. Перевод даты в любую сторону начинает выбранный день. Постройки, вещи, дружба и сюжет не откатываются, а награды не выдаются дважды. Часы устройства не меняются.',
   'settings.quality': 'Качество графики',
   'settings.quality.auto': 'Авто',
   'settings.quality.auto.hint': 'по устройству',
@@ -207,7 +260,13 @@ registerStrings('ru', {
   'settings.sfx': 'Звуки',
   'settings.uiSound': 'Интерфейс',
   'settings.muted': 'Без звука',
-  'photo.title': 'Фоторежим',
+  'pad.done': 'Готово',
+  'settings.kept': 'Настройки хранятся в этом браузере и не зависят от сохранений.',
+  'settings.keys.taken': '«{key}» была у «{action}» — там её больше нет.',
+  'settings.keys.press': 'Нажмите клавишу или кнопку… (Esc, Start — отмена)',
+  'settings.keys.none': 'нет клавиши',
+  'settings.keys.hint': 'Выберите действие, потом нажмите новую клавишу или кнопку контроллера.',
+  'settings.keys.reset': 'Сбросить',
   'photo.snap': '📸 Снять',
   'photo.saved': 'Снимок сохранён 📸',
   'photo.failed': 'Снимок не получился',
@@ -236,12 +295,20 @@ registerStrings('en', {
   'island.extras': 'Islands from older versions',
   'island.extrasHint':
     'You used to be able to keep several islands; now there is one. These are kept aside until you decide: download a file, play one instead of the current island (they trade places) or delete it.',
+  'island.copyName': '{name} (copy before loading)',
   'island.swap': 'Play this one',
   'island.swapAsk': 'Trade places with “{name}”? Your island is saved and stays in this list.',
   'island.swapped': 'Your island is now “{name}”',
   'island.delete': 'Delete',
   'island.deleteAsk': 'Delete forever? Without a downloaded copy it cannot come back.',
   'island.deleted': 'Deleted',
+  'island.listChanged': 'this island has changed since in another window of the game: look at the list again',
+  'otherWindow.title': 'The island was saved in another window',
+  'otherWindow.stored': 'Another window or tab has saved the island “{name}”: {date}, {time} played.',
+  'otherWindow.here':
+    'So as not to erase it, this window saves nothing any more. Load the saved island and play in one window. If something here is still needed, download a copy first.',
+  'otherWindow.download': 'Download a copy from here',
+  'otherWindow.load': 'Load the saved one',
   'island.yes': 'Yes',
   'island.no': 'No',
   'island.error': 'Error: {msg}',
@@ -250,14 +317,18 @@ registerStrings('en', {
   'island.hours': '{h} h {m} min',
   'island.minutes': '{m} min',
   'island.dateLocale': 'en-GB',
+  'save.unread':
+    'Part of the save did not load ({what}). It is still in the file as it was, and a copy of the island is kept beside it: update the game or the mods and load the island again.',
+  'save.unread.data': 'data not read: {plugins}',
+  'save.unread.stopped': 'did not start: {plugins}',
+  'save.unread.lost': 'things and residents not restored: {count}',
+  'save.unread.held': 'Until this is put right, new progress in these parts of the game is not saved.',
   'newIsland.replaces': 'A new island takes the place of “{name}”. Download a copy if you want to come back to it.',
   'newIsland.sure': '“{name}” will be gone unless you downloaded a copy. Start a new island anyway?',
   'newIsland.yes': 'Yes, start a new one',
   'newIsland.go': "Let's go!",
   'menu.mods': 'Mods',
   'menu.settings': 'Settings',
-  'menu.resume': 'Back to Island',
-  'menu.save': 'Save',
   'menu.title': 'Title Screen',
   'settings.picture': 'Graphics',
   'settings.sound': 'Sound',
@@ -267,7 +338,7 @@ registerStrings('en', {
   'settings.date': 'Island date',
   'settings.date.today': 'Same as device',
   'settings.date.hint':
-    'Moving the date either way starts the chosen day. Buildings, items, friendships and the story are never rolled back, and rewards are never paid twice. The device clock is not changed.',
+    'A new date comes when you leave the field or press Enter. Moving the date either way starts the chosen day. Buildings, items, friendships and the story are never rolled back, and rewards are never paid twice. The device clock is not changed.',
   'settings.quality': 'Graphics quality',
   'settings.quality.auto': 'Auto',
   'settings.quality.auto.hint': 'matched to device',
@@ -351,7 +422,13 @@ registerStrings('en', {
   'settings.sfx': 'Sound effects',
   'settings.uiSound': 'UI sounds',
   'settings.muted': 'Mute all',
-  'photo.title': 'Photo Mode',
+  'pad.done': 'Done',
+  'settings.kept': 'Settings are kept in this browser, apart from your saves.',
+  'settings.keys.taken': '“{key}” was used for “{action}”, which no longer has it.',
+  'settings.keys.press': 'Press a key or a button… (Esc or Start to cancel)',
+  'settings.keys.none': 'no key',
+  'settings.keys.hint': 'Choose an action, then press its new key or controller button.',
+  'settings.keys.reset': 'Reset',
   'photo.snap': '📸 Capture',
   'photo.saved': 'Photo saved 📸',
   'photo.failed': 'Could not capture photo',
@@ -360,4 +437,30 @@ registerStrings('en', {
   'photo.filter.pastel': 'Pastel',
   'photo.filter.vintage': 'Vintage',
   'photo.filter.crisp': 'Crisp',
+})
+
+// English under the Russian text: the engine's words on buttons, hints and keys
+registerStrings('en', {
+  Меню: 'Menu',
+  Закрыть: 'Close',
+  выбрать: 'select',
+  назад: 'back',
+  стереть: 'erase',
+  готово: 'done',
+  вкладки: 'tabs',
+  Клавиатура: 'Keyboard',
+  Стереть: 'Erase',
+  Пробел: 'Space',
+  ё: '`',
+  ЛКМ: 'LMB',
+  СКМ: 'MMB',
+  ПКМ: 'RMB',
+  Помещение: 'Room',
+  Остров: 'Island',
+  'Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.': 'The ground could not be made ready. Press “Continue” to try again.',
+  'Контроллер отключился': 'The controller was disconnected',
+  'Камера: повернуть влево': 'Camera: turn left',
+  'Камера: повернуть вправо': 'Camera: turn right',
+  'Камера: выше, к небу': 'Camera: up, to the sky',
+  'Камера: ниже, к земле': 'Camera: down, to the ground',
 })

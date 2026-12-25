@@ -106,7 +106,12 @@ export function createCameraView(iso: IsoCamera, track: (fn: Dispose) => Dispose
     jumpTo: (x, y, z) => void iso.target.set(x, y, z),
     shot: (seconds, opts) => {
       const shot = iso.take(seconds, opts?.clip)
-      track(() => shot.end(0.01))
+      const end = shot.end
+      const over = track(() => end(0.01))
+      shot.end = (seconds) => {
+        end(seconds)
+        over() // (ended already: nothing is left to undo when the plugin unloads)
+      }
       return shot
     },
   }

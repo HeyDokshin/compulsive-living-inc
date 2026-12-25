@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
 import { LOCALES, t } from '../i18n/i18n'
@@ -143,7 +143,7 @@ export function SettingsTab({ game }: { game: Game }) {
             )
           })}
       {page === 'keys' && <Keys game={game} bindings={s.bindings} set={(bindings) => set({ bindings })} />}
-      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>Настройки хранятся в этом браузере и не зависят от сохранений.</div>
+      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>{t('settings.kept')}</div>
     </div>
   )
 }
@@ -190,14 +190,28 @@ function Graphics({ game, s, set }: { game: Game; s: UserSettings; set(patch: Pa
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
-const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+const isoDate = (d: Date) => `${String(d.getFullYear()).padStart(4, '0')}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 
-/** The island's date (stage 29): moving it either way starts that day; the device clock stays as it is. */
-function IslandDate({ game }: { game: Game }) {
-  const [value, setValue] = useState(() => isoDate(new Date(game.time.nowMs())))
+/**
+ * The island's date (stage 29): moving it either way starts that day; the device clock stays as it is. The field tells
+ * of every date on the way to the one being typed (the year 0002, the 1st before the 15th): it is taken on leaving the
+ * field or with Enter — if anything was typed: the date shown may be yesterday's by then.
+ */
+export function IslandDate({ game }: { game: Game }) {
+  const current = () => isoDate(new Date(game.time.nowMs()))
+  const [value, setValue] = useState(current)
+  const edited = useRef(false)
   const go = (y: number, m: number, d: number) => {
+    edited.current = false
     game.time.setDate(y, m, d)
-    setValue(isoDate(new Date(game.time.nowMs())))
+    setValue(current())
+  }
+  const take = (field: HTMLInputElement) => {
+    const typed = edited.current
+    edited.current = false
+    if (!typed || !field.value || !field.validity.valid || field.value === current()) return setValue(current())
+    const [y, m, d] = field.value.split('-').map(Number)
+    go(y!, m! - 1, d!)
   }
   const today = new Date()
   return (
@@ -207,12 +221,16 @@ function IslandDate({ game }: { game: Game }) {
           <input
             type="date"
             value={value}
+            min="1970-01-01"
+            max="9999-12-31"
             aria-label={t('settings.date')}
-            style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid var(--ui-border, #ccc)' }}
-            onChange={(e) => {
-              const [y, m, d] = (e.target as HTMLInputElement).value.split('-').map(Number)
-              if (y && m && d) go(y, m - 1, d)
+            style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid #ccc' }}
+            onInput={(e) => {
+              edited.current = true
+              setValue(e.currentTarget.value)
             }}
+            onBlur={(e) => take(e.currentTarget)}
+            onKeyDown={(e) => e.key === 'Enter' && take(e.currentTarget)}
           />
           <Button secondary onClick={() => go(today.getFullYear(), today.getMonth(), today.getDate())}>
             {t('settings.date.today')}
@@ -245,7 +263,7 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
       const loser = actions.find((a) => a.id !== me.id && a.keys.includes(code))
       if (loser) next[loser.id] = loser.keys.filter((k) => k !== code)
       set(next)
-      setNote(loser ? `«${keyName(code)}» была у «${loser.label}» — там её больше нет.` : '')
+      setNote(loser ? t('settings.keys.taken', { key: keyName(code), action: t(loser.label ?? loser.id) }) : '')
     }
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault()
@@ -271,12 +289,16 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
           const pad = a.keys.filter(isPadCode)
           return (
             <button key={a.id} class="cl-row" aria-pressed={waiting === a.id} onClick={() => (setWaiting(a.id), setNote(''))}>
-              <span style={{ flex: 1 }}>{a.label}</span>
+              <span style={{ flex: 1 }}>{t(a.label ?? a.id)}</span>
               {waiting === a.id ? (
-                <span style={{ color: 'var(--ui-accent)' }}>Нажмите клавишу или кнопку… (Esc, Start — отмена)</span>
+                <span style={{ color: 'var(--ui-accent)' }}>{t('settings.keys.press')}</span>
               ) : (
                 <>
-                  {keys.length ? keys.map((k) => <Key key={k}>{k}</Key>) : <span style={{ color: '#c96f4a', fontSize: '12px' }}>нет клавиши</span>}
+                  {keys.length ? (
+                    keys.map((k) => <Key key={k}>{k}</Key>)
+                  ) : (
+                    <span style={{ color: '#c96f4a', fontSize: '12px' }}>{t('settings.keys.none')}</span>
+                  )}
                   {pad.length > 0 && <span style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>🎮 {pad.map(keyName).join(', ')}</span>}
                 </>
               )}
@@ -285,11 +307,9 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
         })}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-          {note || 'Выберите действие, потом нажмите новую клавишу или кнопку контроллера.'}
-        </span>
+        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{note || t('settings.keys.hint')}</span>
         <Button secondary disabled={!Object.keys(bindings).length} onClick={() => (set({}), setNote(''))}>
-          Сбросить
+          {t('settings.keys.reset')}
         </Button>
       </div>
     </div>

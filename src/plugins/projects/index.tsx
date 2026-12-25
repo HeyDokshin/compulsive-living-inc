@@ -7,13 +7,14 @@
  * route are pure (logic.ts, route.ts).
  */
 import { definePlugin, islandMap, pickDaily, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
+import { playTune } from '@shared/tune'
 import { setupDeckTrim } from './trim'
 import { setupBuild } from './build'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type ProjectState } from './logic'
 import { besides, planRoute, widen, type Shore } from './route'
 import { buildGreenhouse, GREENHOUSE, setupGreenhouse } from './greenhouse'
-import { construct, landSite, planSite, restore, type Site } from './site'
+import { BEACH, construct, landSite, planSite, restore, type Site } from './site'
 import './strings'
 import { ProjectWindow } from './ui'
 
@@ -126,10 +127,9 @@ export default definePlugin({
     const items = api.registry('items')
     const inventory = () => api.services.get('items:inventory')
     const wallet = () => api.services.find('economy:wallet') ?? null
-    const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
     const slots = (what: string) => {
       const p = player()
-      return (p ? (inventory().of(p)?.slots ?? []) : []).flatMap((s) => (s && isOf(what, s.id) ? [s] : []))
+      return (p ? (inventory().of(p)?.slots ?? []) : []).flatMap((s) => (s && items.matches(s.id, what) ? [s] : []))
     }
     const available = (a: Accept): number =>
       a.do === 'bells' ? (wallet()?.bells.value ?? 0) : a.do === 'item' ? slots(a.item ?? '').reduce((n, s) => n + s.count, 0) : 0
@@ -149,7 +149,7 @@ export default definePlugin({
     }
     const cell = { x: 0, y: 0, z: 0 }
     /** The island as it is now. People and things lying about don't count: they will not stay there. */
-    const shoreNow = (island = map(), ground = 'core:sand'): Shore => {
+    const shoreNow = (island = map(), ground = BEACH): Shore => {
       const taken = new Set<string>()
       // Stakes and lighting are placed by the project itself, outside the
       // normal furniture placement path. Respect reserved doorways here too.
@@ -160,7 +160,7 @@ export default definePlugin({
       for (const e of api.entities.query('transform')) if (e.decor || e.flower) taken.add(`${Math.floor(e.transform.x)},${Math.floor(e.transform.z)}`)
       return {
         land: island.land,
-        suitable: (x, z) => api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z) === ground,
+        suitable: (x, z) => api.registry('blocks').matches(api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z), ground),
         free: (x, z) => {
           const y = island.land(x, z)
           if (y === null || taken.has(`${x},${z}`) || api.world.blockerAt(x, z)) return false
@@ -171,11 +171,10 @@ export default definePlugin({
     }
     const build = setupBuild(api, cfg)
     const { anchor: greenhouse, shelter } = setupGreenhouse(api)
-    setupDeckTrim(api, () =>
-      order.flatMap((p) => {
-        const site = mine(p).site
-        return site?.built && p.site && p.site.kind !== 'house' ? [{ kind: p.site.kind, site }] : []
-      }),
+    setupDeckTrim(
+      api,
+      () => order,
+      (p) => mine(p).site,
     )
     const ours = api.entities.query('projectProp')
     const hasSign = (p: ProjectDef) => [...ours].some((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')
@@ -198,9 +197,9 @@ export default definePlugin({
       if (site) s.site = site
       return !!site
     }
-    // Keep a paid building footprint and its approach open to pedestrians.
+    // Keep a paid building footprint and its approach open to pedestrians (also from what grows while one is in a room).
     api.hooks.tap('place:blocked', (busy, { x, z }) => {
-      if (busy || !outdoors()) return busy
+      if (busy) return busy
       return order.some((p) => {
         const site = mine(p).site
         if (!site) return false
@@ -225,7 +224,7 @@ export default definePlugin({
       } else if (p.landmark && !landmark(p.id)) {
         const c = p.site?.kind === 'dock' ? site.cells.at(-1)! : site.cells[2]!
         api.entities.spawn({
-          name: t(p.title),
+          name: p.title,
           transform: { x: c.x + 0.5, y: c.y + 1, z: c.z + 0.5, rotY: 0 },
           model: { shape: 'voxel', ref: p.landmark, size: [1, 1, 1], color: '#e2b27f', anchor: 'bottom' },
           blocker: { w: 1, d: 1, h: 2 },
@@ -246,7 +245,7 @@ export default definePlugin({
       if (p.site && built.some((x) => x.build === 'furnish')) {
         const old = p.id === GREENHOUSE && greenhouse()
         if (old && !s.site && p.site.kind === 'house') {
-          s.site = landSite(p.site, Math.floor(old.x - p.site.w / 2), old.y, Math.floor(old.z), p.ground ?? 'core:grass')
+          s.site = landSite(p.site, Math.floor(old.x - p.site.w / 2), old.y, Math.floor(old.z), () => 'core:grass')
           s.site.built = true
         }
         if (!reserveSite(p) || !s.site || !construct(api, s.site)) return blocked(p)
@@ -266,14 +265,14 @@ export default definePlugin({
       const free = besides(widen(end ? [...route].reverse() : route), shore).find((c) => build.roomAt(c, shore))
       // no beach to speak of: by the notice board, else in the middle of the island
       const [board] = api.entities.query('questBoard', 'transform')
-      const near = board?.transform ?? { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
+      const near = board?.transform ?? { x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }
       const at = free ?? (end ? null : api.placement.find({ x: Math.floor(near.x), z: Math.floor(near.z) }, { ground: GROUND, front: 1 }))
       if (!at) return
       putSign(p, at.x, at.z, 'decor:sign')
     }
     const putSign = (p: ProjectDef, x: number, z: number, ref: string) => {
       api.entities.spawn({
-        name: t(p.title),
+        name: p.title,
         transform: { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: 0 },
         model: { shape: 'voxel', ref, size: [1, 1, 1], color: '#e2b27f', anchor: 'bottom' },
         blocker: { w: 1, d: 1, h: 2, round: 0.25 },
@@ -391,7 +390,7 @@ export default definePlugin({
       helped(p, stage, contribute(mine(p), stage, a, n))
     }
     const open: Signal<ProjectDef | null> = signal(null)
-    const nameOfNeighbour = (id: string) => api.services.find('villagers:bond')?.def(id)?.name ?? id
+    const nameOfNeighbour = (id: string) => t(api.services.find('villagers:bond')?.def(id)?.name ?? id)
     api.deeds.on(({ kind, id }) => {
       if (kind !== 'talk' || !id) return
       // One conversation helps one project. Prefer the board most recently read.
@@ -399,11 +398,14 @@ export default definePlugin({
       for (const p of selected ? [selected, ...order.filter((p) => p !== selected)] : order) {
         const stage = current(p)
         if (!mine(p).started || !stage || !stage.accepts.some((a) => a.do === 'talk') || mine(p).helpers.includes(id)) continue
-        if (!reserveSite(p)) {
-          blocked(p)
-          continue
+        // (in a neighbour's home there is no ground to look at: that is done before anything is built)
+        if (outdoors()) {
+          if (!reserveSite(p)) {
+            blocked(p)
+            continue
+          }
+          delete mine(p).blocked
         }
-        delete mine(p).blocked
         const did = stage && helpedBy(mine(p), stage, id)
         if (!stage || !did) continue
         api.ui.toast(t('pr.helped', { name: nameOfNeighbour(id) }), { icon: '🪧' })
@@ -413,8 +415,7 @@ export default definePlugin({
     })
 
     // --- a filled stage appears --------------------------------------------------------------------------------
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.2, gain: 0.08, step: 0.1 })
     const reward = (p: ProjectDef) => {
       const who = player()
       for (const it of p.reward.items) {
@@ -549,11 +550,11 @@ export default definePlugin({
     const rewardText = (p: ProjectDef): string =>
       [
         ...(p.reward.bells ? [`${p.reward.bells.toLocaleString(t('pr.numLocale'))} 🪙`] : []),
-        ...p.reward.items.map((it) => `${items.get(it.item)?.name ?? it.item}${it.count > 1 ? ` ×${it.count}` : ''}`),
+        ...p.reward.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)}${it.count > 1 ? ` ×${it.count}` : ''}`),
       ].join(', ')
     api.ui.window({
       id: 'projects:project',
-      title: t('pr.title'),
+      title: 'pr.title',
       pattern: 'tools',
       component: () => (
         <ProjectWindow
@@ -563,7 +564,7 @@ export default definePlugin({
           select={select}
           stagesOf={stagesOf}
           available={available}
-          nameOf={(a) => (a.label ? t(a.label) : a.do === 'item' ? (items.get(a.item ?? '')?.name ?? a.item ?? '') : t(`pr.${a.do}`))}
+          nameOf={(a) => (a.label ? t(a.label) : a.do === 'item' ? t(items.get(a.item ?? '')?.name ?? a.item ?? '') : t(`pr.${a.do}`))}
           portions={(p, a) => {
             const stage = current(p)
             return stage ? portions(mine(p), stage, a, available(a)) : 0
@@ -581,7 +582,7 @@ export default definePlugin({
       id: 'projects:sign',
       color: '#e2b27f',
       icon: '🪧',
-      label: t('pr.title'),
+      label: 'pr.title',
       order: 7,
       always: true,
       places: () => {
@@ -598,7 +599,7 @@ export default definePlugin({
         id: 'projects:' + kind,
         color: '#4785a7',
         icon: kind === 'dock' ? '⛵' : '🔭',
-        label: t(kind === 'dock' ? 'pr.pier.title' : 'pr.stars.title'),
+        label: kind === 'dock' ? 'pr.pier.title' : 'pr.stars.title',
         order: 8,
         always: true,
         places: () => order.flatMap((p) => (p.site?.kind === kind && over(p) && landmark(p.id)?.transform ? [landmark(p.id)!.transform!] : [])),
@@ -607,7 +608,7 @@ export default definePlugin({
       id: 'projects:glasshouse',
       color: '#47a78d',
       icon: '🌱',
-      label: t('pr.greenhouse.title'),
+      label: 'pr.greenhouse.title',
       order: 8,
       always: true,
       places: () => {

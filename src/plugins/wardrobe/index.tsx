@@ -26,6 +26,7 @@ import {
   dyePalette,
   type Finish,
   definePlugin,
+  registerStrings,
   signal,
   ui,
   useState,
@@ -38,6 +39,8 @@ import {
   type Signal,
 } from '@sdk'
 import { STUDIO, STUDIO_YAW, setupStudio } from './studio'
+
+registerStrings('en', { Ателье: 'Atelier', Внешность: 'Appearance' })
 
 type FaceStyle = Record<string, string | number | boolean>
 
@@ -66,8 +69,6 @@ export interface Atelier {
   /** Make the character of a new island: into the studio, the atelier opens. `wardrobe:created`
    * fires when they are done, and they step out of the studio. */
   create(): void
-  /** Id of the studio room. */
-  readonly studio: string
 }
 
 declare module '@sdk' {
@@ -183,11 +184,10 @@ export default definePlugin({
     api.createRegistry<WardrobeOption>('wardrobe:options', OptionSchema)
     const studio = setupStudio(api, cfg.studio)
     const key = api.input.action('open', ['KeyC'], 'Внешность')
-    api.input.on(key, () => !api.ui.modalOpen.value && api.ui.open('wardrobe:editor'))
+    api.input.on(key, () => !api.ui.modalOpen.value && !api.control.locked && api.ui.open('wardrobe:editor'))
 
     const creating = signal(false)
     const atelier: Atelier = {
-      studio: STUDIO,
       create() {
         const p = player(api)
         if (!p) return

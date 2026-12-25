@@ -74,7 +74,6 @@ export const SHOP: Mood = {
 }
 
 export const MOODS = { home: HOME, museum: MUSEUM, shop: SHOP } as const
-export type RoomMood = keyof typeof MOODS
 
 export interface MusicNote {
   midi: number

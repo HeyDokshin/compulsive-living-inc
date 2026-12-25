@@ -5,7 +5,7 @@
  * picked by hand (some grow back), a shovel digs one up. The harvest is cooked, gifted, ordered or
  * sold. Seeds are sold next to the flower seeds.
  */
-import { definePlugin, t, z, type Entity, type InteractionContext, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, phrase, t, z, type Entity, type InteractionContext, type RegistryEntry, type Season } from '@sdk'
 import { afterHarvest, daysToRipe, growDay, harvestYield, inSeason, isRipe, ripeStage, type CropRule } from './growth'
 import './strings'
 
@@ -117,7 +117,7 @@ export default definePlugin({
         if (!reg.has(produce))
           reg.register({
             id: produce,
-            name: cropName(c),
+            name: phrase(() => cropName(c)),
             stack: 20,
             model: produce,
             tags: ['farm:crops', ...c.seasons.map((s) => `farm:${s}`)],
@@ -128,8 +128,8 @@ export default definePlugin({
         if (!reg.has(seeds))
           reg.register({
             id: seeds,
-            name: t('farm.seeds', { name: cropName(c).toLocaleLowerCase() }),
-            description: t('farm.seeds.about', { seasons: seasonsText(c.seasons) }),
+            name: phrase(() => t('farm.seeds', { name: cropName(c).toLocaleLowerCase() })),
+            description: phrase(() => t('farm.seeds.about', { seasons: seasonsText(c.seasons) })),
             stack: 20,
             model: 'farm:seeds',
             pictures: produceItem(c),
@@ -155,7 +155,7 @@ export default definePlugin({
         anchor: 'bottom',
         instanced: true,
       })
-      e.name = cropName(c)
+      e.name = phrase(() => cropName(c))
     }
     api.events.on('plugin:loaded', ({ id }) => {
       if (id === api.id) for (const e of api.entities.query('crop')) look(e)
@@ -167,7 +167,7 @@ export default definePlugin({
     const judged = (crop: CropDef, entity: Entity, day: number, season: Season) => Object.assign(asked, { crop, entity, day, season })
     const rainedOn = (day: number) => api.services.find('weather:forecast')?.rainedOn(day) ?? false
     api.events.on('time:day', ({ dayIndex }) => {
-      const season = api.time.season
+      const season = api.time.seasonOn(dayIndex - 1)
       for (const e of api.entities.query('crop')) {
         const c = crops.get(e.crop.crop)
         if (c && growDay(c, e.crop, dayIndex - 1, season, rainedOn, (good) => api.hooks.run('farm:grows', good, judged(c, e, dayIndex - 1, season)))) look(e)
@@ -307,7 +307,7 @@ export default definePlugin({
           const c = crops.get(e.crop.crop)
           if (c && isRipe(c, e.crop)) n++
         }
-        return n ? { icon: '🥕', text: t('farm.daily', { count: n }) } : null
+        return n ? { icon: '🥕', text: t('farm.daily', { count: n }), today: true } : null
       },
     })
 

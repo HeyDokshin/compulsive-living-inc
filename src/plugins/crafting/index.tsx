@@ -7,7 +7,7 @@
  * teaches a recipe card and the first thing made (`crafting:lesson`). The lesson is claimed, so going
  * back in time doesn't give it again; islands from before it simply have their bench.
  */
-import { type ComponentChildren, t, definePlugin, signal, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
+import { type ComponentChildren, t, definePlugin, phrase, signal, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
 import { Bench } from './bench'
 
 export interface RecipeDef extends RegistryEntry {
@@ -124,7 +124,7 @@ export default definePlugin({
         if (items.has(id)) continue
         items.register({
           id,
-          name: `Рецепт: ${resultName(r)}`,
+          name: phrase(() => t('Рецепт: {name}', { name: t(resultName(r)) })),
           description: 'Возьмите в руки и нажмите действие, чтобы выучить.',
           stack: 1,
           model: 'crafting:card',
@@ -151,7 +151,7 @@ export default definePlugin({
         const r = recipe ? recipes.get(recipe) : undefined
         if (!r) return false
         if (!book.learn(r.id)) {
-          api.ui.toast('Этот рецепт вы уже знаете.')
+          api.ui.toast(t('Этот рецепт вы уже знаете.'))
           return false
         }
         inventory().remove(ctx.actor, ctx.held!, 1)
@@ -209,7 +209,7 @@ export default definePlugin({
     const benches = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.benchPiece)
     const player = () => api.entities.player()
     /** A free spot for the bench, nearest to (cx, cz) going outwards from `from` cells away. */
-    const placeBench = (cx = Math.floor(api.world.sizeX / 2), cz = Math.floor(api.world.sizeZ / 2), from = 3) => {
+    const placeBench = (cx = Math.floor(api.placement.sizeX / 2), cz = Math.floor(api.placement.sizeZ / 2), from = 3) => {
       const at = api.placement.find({ x: cx, z: cz }, { building: true, ground: ['#core:ground'], apart: cfg.clearance }, from)
       return at && decor().place(cfg.benchPiece, 'natural', at.x, at.z, 0)
     }
@@ -287,7 +287,10 @@ export default definePlugin({
       if (loaded && !api.time.claimed(LESSON)) later()
     })
     api.events.on('session:created', () => !api.time.claimed(LESSON) && later())
-    api.onDispose(() => clearTimeout(lessonTimer))
+    api.onDispose(() => {
+      clearTimeout(lessonTimer)
+      lessonOn = false // (a lesson still going is not this plugin's to finish any more)
+    })
 
     api.commands.register({
       name: 'recipes',

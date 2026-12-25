@@ -78,7 +78,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
   const define = () => {
     for (const { id, name } of [...trades(), { id: hall, name: 'Выставки мастерских' }]) {
       if (defined.has(id)) continue
-      api.interiors.define(id, { name: t(name), icon: id === hall ? '🏛️' : '🧵', echo: 0.22 })
+      api.interiors.define(id, { name, icon: id === hall ? '🏛️' : '🧵', echo: 0.22 })
       defined.add(id)
     }
   }

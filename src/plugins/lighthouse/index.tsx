@@ -13,6 +13,7 @@
  */
 import { lighthouseSite, Site } from './site'
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { playTune } from '@shared/tune'
 import { Atlas } from './atlas'
 import {
   hintCircles,
@@ -65,7 +66,7 @@ const Config = z.object({
   spacing: z.number().min(3).max(40).default(11).meta({ step: 1 }),
   /** Radius of the hint circle on the map, blocks. */
   hintRadius: z.number().min(2).max(20).default(7).meta({ label: 'hint radius', step: 0.5 }),
-  /** Evening (for the last quest) and when the light shines: from this hour… to this one. */
+  /** Evening from this hour of light… to this one (the sun sets at 18, rises at 6): the last quest counts, the light shines. */
   eveningFrom: z.number().min(12).max(23).default(18).meta({ step: 1 }),
   eveningTo: z.number().min(0).max(11).default(5).meta({ step: 1 }),
   /** The light: beam turns per second (radians), its length and brightness. */
@@ -196,12 +197,8 @@ export default definePlugin({
     const itemName = (id: string) => t(items.get(id)?.name ?? id)
     const scenes = () => api.services.find('scenes:play') ?? null
     const outdoors = () => api.interiors.current === null
-    const evening = () => {
-      const h = api.time.now().hour
-      return h >= cfg.eveningFrom || h < cfg.eveningTo
-    }
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.18, gain: 0.09, at: i * 0.09, bus: 'sfx' }))
+    const evening = () => api.time.sunHour >= cfg.eveningFrom || api.time.sunHour < cfg.eveningTo
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.18, gain: 0.09, step: 0.09 })
 
     const give = (r: Reward | undefined) => {
       if (!r) return
@@ -311,7 +308,7 @@ export default definePlugin({
     const siteFinds = (): Record<string, Cell> => {
       const s = state.value.sites
       const wishes = finds.all().filter((f) => !s.finds[f.id])
-      const avoid = [{ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, ...Object.values(s.finds)]
+      const avoid = [{ x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }, ...Object.values(s.finds)]
       if (s.lighthouse) avoid.push(s.lighthouse)
       const ground = ['#core:ground']
       let out: Record<string, Cell> = {}
@@ -338,7 +335,7 @@ export default definePlugin({
       const plot = plotOf(c)
       api.placement.clear(plot, plot)
       api.entities.spawn({
-        name: t('lh.name'),
+        name: 'lh.name',
         transform: { x: plot.x + plot.w / 2, y: c.y, z: plot.z + plot.d / 2, rotY: 0 },
         model: { shape: 'voxel', ref: towerModel(), size: [plot.w, cfg.site.height, plot.d], color: '#e4ddd0', anchor: 'bottom' },
         blocker: { w: plot.w, d: plot.d, h: cfg.site.height },
@@ -359,7 +356,7 @@ export default definePlugin({
         const c = s.finds[f.id]
         if (!c || have.has(f.id) || story().finds.includes(f.id)) continue
         api.entities.spawn({
-          name: t(f.title),
+          name: f.title,
           transform: { x: c.x + 0.5, y: c.y, z: c.z + 0.5, rotY: jitter(c.x, c.z, 3) * Math.PI * 2 },
           model: { shape: 'voxel', ref: 'lighthouse:marker', size: [1, 1, 1], color: '#fff4d8', anchor: 'bottom' },
           blobShadow: { radius: 0.35, opacity: 0.2 },
@@ -536,7 +533,7 @@ export default definePlugin({
     // --- the atlas, the map, the morning narrator --------------------------------------------------------
     api.ui.window({
       id: 'lighthouse:atlas',
-      title: t('lh.atlas'),
+      title: 'lh.atlas',
       pattern: 'fish',
       component: () => (
         <Atlas

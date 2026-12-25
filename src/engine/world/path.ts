@@ -1,4 +1,7 @@
-/** Grid A* over columns (x, z) — pure; plugins get it from '@sdk' (click-to-walk, villagers). */
+/**
+ * Grid A* over columns (x, z), pure: for mods with grids of their own, through '@sdk'. The game itself
+ * walks with `api.walk` (WalkService, land/search.ts); from here it has only the `Cell` type.
+ */
 
 export interface Cell {
   x: number

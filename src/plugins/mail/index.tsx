@@ -5,6 +5,7 @@
  * the island.
  */
 import { registerStrings, definePlugin, locale, t, voiceLine, signal, ui, useEffect, useState, z, type PluginApi, type ReadonlySignal } from '@sdk'
+import { meantItem } from '@shared/lostItems'
 import { pending, withLetter, type Letter } from './box'
 
 registerStrings('en', {
@@ -67,7 +68,18 @@ export default definePlugin({
       state.value = s
       letters.value = s.letters
     }
-    api.save.register<MailState>({ version: 1, save: () => state.value, load: (d) => commit({ ...fresh(), ...d }) })
+    api.save.register<MailState>({
+      version: 2,
+      save: () => state.value,
+      load: (d) => commit({ ...fresh(), ...d }),
+      // 1 → 2: presents sent under an id that never was are the things that were meant
+      migrations: {
+        1: (d) => {
+          const old = d as MailState
+          return { ...old, letters: old.letters?.map((l) => (l.gift ? { ...l, gift: { ...l.gift, item: meantItem(l.gift.item) } } : l)) ?? [] }
+        },
+      },
+    })
     api.events.on('session:started', () => void (letters.value = state.value.letters))
 
     const box: MailBox = {
@@ -101,7 +113,7 @@ export default definePlugin({
       order: 38,
       line: () => {
         const n = box.waiting()
-        return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : `${t('В почтовом ящике писем')}: ${n}.` } : null
+        return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : `${t('В почтовом ящике писем')}: ${n}.`, today: true } : null
       },
     })
 

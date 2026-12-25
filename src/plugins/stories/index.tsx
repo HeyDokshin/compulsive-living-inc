@@ -15,9 +15,11 @@
  * (script.ts). The state and its rules are pure (story.ts). Villagers join in through
  * `villagers:bond` and the `villagers:*` hooks, so neither knows the other's insides.
  */
-import { definePlugin, type Entity, formatNumber, islandMap, PLACE_KINDS, PlaceFinder, signal, type Signal, t, z } from '@sdk'
+import { definePlugin, type Entity, formatNumber, PLACE_KINDS, type PlaceFinder, signal, type Signal, t, z } from '@sdk'
+import { playTune } from '@shared/tune'
 import { isArc, type ArcDef, type Cell, type ChapterDef, type CrossDef, type CrossTale, type ExchangeDef, type Reward, type Saved, type Tale } from './defs'
 import { Journal } from './journal'
+import { GROUND, setupPlaces, type PlaceKind } from './places'
 import { closingId, exchangeId, exchangeScenes, openingId, scenesOf } from './script'
 import {
   advance,
@@ -310,7 +312,6 @@ export default definePlugin({
     const rawName = (a: Tale) => bond().def(a.villager)?.name ?? a.villager
     const nameOf = (a: Tale) => t(rawName(a))
     const inventory = () => api.services.get('items:inventory')
-    const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
     const have = (what: string): number => {
       const p = player()
       if (!p) return 0
@@ -319,17 +320,25 @@ export default definePlugin({
       let n = 0
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i]
-        if (s && isOf(what, s.id)) n += s.count
+        if (s && items.matches(s.id, what)) n += s.count
       }
       return n
     }
     const take = (what: string, count: number) => {
       const p = player()
       if (!p) return
-      for (const id of new Set((inventory().of(p)?.slots ?? []).flatMap((s) => (s && isOf(what, s.id) ? [s.id] : [])))) {
+      for (const id of new Set((inventory().of(p)?.slots ?? []).flatMap((s) => (s && items.matches(s.id, what) ? [s.id] : [])))) {
         if (count <= 0) return
         count -= inventory().remove(p, id, count)
       }
+    }
+    /** Is there such a place on this island? Not looked for yet (the chapter began in a room): nobody knows there is none. */
+    const reachable = (a: Tale, place: string): boolean => {
+      const goals = state.value.goals[a.id]
+      if (!goals) return true
+      if (place === 'spot') return !!state.value.spots[a.id]
+      for (const i in goals) if (current(a)?.task.ways[+i]?.place === place) return true
+      return false
     }
     const circumstances = (a: Tale): Circumstances => ({
       hearts: bond().get(a.villager)?.hearts ?? 0,
@@ -337,8 +346,7 @@ export default definePlugin({
       neighbours: bond()
         .ids()
         .filter((id) => id !== a.villager && (isArc(a) || id !== a.guest)).length,
-      reachable: (place) =>
-        place === 'spot' ? !!state.value.spots[a.id] : Object.keys(state.value.goals[a.id] ?? {}).some((i) => current(a)?.task.ways[+i]?.place === place),
+      reachable: (place) => reachable(a, place),
     })
     const done = (a: Tale): number[] => {
       const ch = current(a)
@@ -357,13 +365,7 @@ export default definePlugin({
         for (let i = 0; i < ids.length; i++) if (ids[i] !== a.villager && ids[i] !== guest) n++
         return n
       },
-      reachable: (place) => {
-        const a = liveArc!
-        if (place === 'spot') return !!state.value.spots[a.id]
-        const goals = state.value.goals[a.id]
-        if (goals) for (const i in goals) if (current(a)?.task.ways[+i]?.place === place) return true
-        return false
-      },
+      reachable: (place) => reachable(liveArc!, place),
     }
     /** Is any way of the chapter done? (`done(a).length > 0` without making anything.) */
     const anyDone = (a: Tale): boolean => {
@@ -375,8 +377,7 @@ export default definePlugin({
       liveArc = null
       return yes
     }
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.2, gain: 0.08, step: 0.1 })
 
     const recipeName = (id: string) => {
       const r = api.services.find('crafting:book') ? api.findRegistry('crafting:recipes')?.get(id) : undefined
@@ -412,40 +413,10 @@ export default definePlugin({
     }
 
     // --- places: where a story sends one, and the neighbours' own ------------------------------------------
-    const GROUND = ['#core:ground']
-    let finder: PlaceFinder | null = null
-    const placeFinder = () => {
-      if (finder) return finder
-      const water = api.services.find('terrain:water') ?? null
-      const spots = (c: 'tree' | 'flower') => [...api.entities.query(c, 'transform')].map((e) => e.transform)
-      const blocks = api.registry('blocks')
-      const map = islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
-        blocks.isTagged(b, '#core:beach'),
-      )
-      return (finder = new PlaceFinder(map, api.world.seed | 0, 1 + api.engineConfig.placement.edge))
-    }
-    // the island changes under our hands: looked at anew for each search
-    const look = () => ((finder = null), placeFinder())
+    const { look, goalAt } = setupPlaces(api, cfg)
     const apart = (x: number, z: number) => {
-      const mid = Math.hypot(api.world.sizeX / 2 - x, api.world.sizeZ / 2 - z)
+      const mid = Math.hypot(api.placement.sizeX / 2 - x, api.placement.sizeZ / 2 - z)
       return mid >= cfg.spacing && Object.values(state.value.spots).every((s) => Math.hypot(s.x - x, s.z - z) >= cfg.spacing)
-    }
-    // A missing landmark must not grant a finale. Keep its substitute outside the
-    // other marker's trigger radius, even on an island without trees or water.
-    const goalAt = (map: PlaceFinder, kind: (typeof PLACE_KINDS)[number], goals: Saved['goals'][string]) => {
-      const spec = { ground: GROUND, anywhere: true }
-      const taken = Object.values(goals)
-      const find = (target: (typeof PLACE_KINDS)[number]) => {
-        const all = map.rank(target)
-        return api.placement.relax((fits) => {
-          const p = all.find((c) => taken.every((g) => Math.hypot(g.x - c.x, g.z - c.z) > 2 * cfg.near) && fits(c.x, c.z, spec) !== null)
-          return p ? { x: p.x, z: p.z } : null
-        })
-      }
-      const exact = find(kind)
-      if (exact) return exact
-      const other = kind !== 'far' && find('far')
-      return other ? { ...other, fallback: true } : null
     }
     const spec = { w: 2, d: 1, front: 1, ground: GROUND }
     /** Room for a neighbour's place: of its kind, else anywhere quiet; null — nowhere, and the story does without. */
@@ -494,9 +465,11 @@ export default definePlugin({
       for (const e of spotEntities()) api.entities.despawn(e)
       for (const a of own) spawnSpot(a)
     }
-    /** The places as the story has them: after a load, and for stories that had no room before. */
+    /** The places as the story has them: after a load, and for stories that had no room before. In a room: on the way out. */
+    let layoutDue = false
     const layOut = () => {
-      if (!outdoors()) return
+      layoutDue = !outdoors()
+      if (layoutDue) return
       for (const a of own) {
         if (peek(a).done < 1 || state.value.spots[a.id]) continue
         const c = siteSpot(a)
@@ -508,26 +481,32 @@ export default definePlugin({
     // Append new routes to chapters already in progress without moving saved destinations.
     const ensureGoals = (a: Tale, ch: ChapterDef) => {
       const goals = state.value.goals[a.id] ?? {}
+      // from a room the island is not to be seen: looked for on the way out (none kept says only that nobody looked)
+      if (!outdoors()) return void (Object.keys(goals).length || delete state.value.goals[a.id])
       let map: PlaceFinder | undefined
       ch.task.ways.forEach((w, i) => {
         if (goals[i] || w.do !== 'visit' || !w.place) return
         const spot = state.value.spots[a.id]
-        const c = w.place === 'spot' ? spot && { x: spot.x, z: spot.z + 1 } : goalAt((map ??= look()), w.place as (typeof PLACE_KINDS)[number], goals)
+        const c = w.place === 'spot' ? spot && { x: spot.x, z: spot.z + 1 } : goalAt((map ??= look()), w.place as PlaceKind, goals)
         if (c) goals[i] = c
       })
       state.value.goals[a.id] = goals
     }
-    api.events.on('world:generated', () => (finder = null))
-    api.events.on('session:started', () => {
-      if (!api.save.hasData) state.value = fresh()
-      layOut()
+    const allGoals = () => {
       for (const a of order) {
         const ch = current(a)
         if (ch && peek(a).started) ensureGoals(a, ch)
       }
+    }
+    api.events.on('session:started', () => {
+      if (!api.save.hasData) state.value = fresh()
+      layOut()
+      allGoals()
     })
     api.events.on('interior:changed', ({ id }) => {
-      if (!id && !spotEntities().length && Object.keys(state.value.spots).length) layOut()
+      if (id) return
+      if (layoutDue) layOut()
+      allGoals()
     })
     api.registry('interactions').register({
       id: 'stories:spot',
@@ -640,7 +619,9 @@ export default definePlugin({
       delete state.value.goals[a.id]
       if (api.time.claim(`stories:${ch.id}`)) give(rewardOf(a, ch, ending ?? undefined))
       if (api.services.find('mail:box'))
-        api.services.find('mail:box')?.send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
+        api.services
+          .find('mail:box')
+          ?.send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', () => api.session.player || 'сосед') })
       api.events.emit('stories:chapter', { arc: a.id, chapter: ch.id })
       if (ending) api.events.emit('stories:finished', { arc: a.id, ending })
       nudge()

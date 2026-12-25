@@ -15,6 +15,11 @@ export interface SessionApi {
     readonly sunHour: number
     readonly dayIndex: number
     readonly season: Season
+    /**
+     * The season a day was or will be in, by its `dayIndex`: `season` is today's, and `time:day` tells of days gone by
+     * too (yesterday's growth, the days one was away).
+     */
+    seasonOn(dayIndex: number): Season
     /** How full the moon is on the island's date (0 new … 1 full). */
     readonly moon: number
     /** Move the clock (debug / time travel), e.g. `shift(3 * 86_400_000)`. Going back starts the day again. */
@@ -52,7 +57,8 @@ export interface SessionApi {
     readonly loaded: boolean
     /**
      * True when the loaded save had data for this plugin. False on a new island — and on an older
-     * save made before the plugin existed: that's the moment to set the island up for it.
+     * save made before the plugin existed: that's the moment to set the island up for it. False too when the
+     * data was there but could not be read: look whether your entities already stand before placing them.
      */
     readonly hasData: boolean
     saveNow(): Promise<void>
@@ -76,6 +82,7 @@ export function createSessionApi(ctx: ApiContext): SessionApi {
       get season() {
         return game.time.now().season
       },
+      seasonOn: (dayIndex) => game.time.seasonOn(dayIndex),
       get moon() {
         return moonFull(game.time.now().ms)
       },

@@ -24,7 +24,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
   const ctx: ApiContext = {
     game,
     owner,
-    track: (fn) => (stack.add(fn), fn),
+    track: (fn) => stack.add(fn),
     ns: (name) => (name.includes(':') ? name : `${owner}:${name}`),
     mine: (what, name) => ownName(owner, what, name),
     builtIn: game.builtIn.has(owner),

@@ -56,3 +56,23 @@ export function button(tree: ComponentChildren, label: string): () => void {
     if (typeof v.props.onClick === 'function' && (text(v).includes(label) || String(v.props.title ?? '').includes(label))) return v.props.onClick as () => void
   throw new Error(`no button "${label}"`)
 }
+
+/**
+ * All a tree says once its components are rendered too: its texts, titles, labels and placeholders. No effects are run,
+ * so what a component is given to show is counted whether it shows it yet or not (a dialogue's choices wait for its text).
+ */
+export function said(node: ComponentChildren): string[] {
+  const out: string[] = []
+  const visit = (n: unknown): void => {
+    if (Array.isArray(n)) n.forEach(visit)
+    else if (typeof n === 'string' || typeof n === 'number') out.push(String(n))
+    else if (n && typeof n === 'object' && 'props' in n) {
+      const v = n as VNode<Record<string, unknown>>
+      for (const k of ['title', 'aria-label', 'placeholder', 'alt']) if (typeof v.props[k] === 'string' && typeof v.type !== 'function') out.push(v.props[k])
+      if (typeof v.type === 'function') visit(mount(v.type as (p: object) => ComponentChildren, v.props).render())
+      visit(v.props.children)
+    }
+  }
+  visit(node)
+  return out
+}

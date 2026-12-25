@@ -310,7 +310,6 @@ EXTRA = {
     'villagers:house': [
         "shutters: { glass: 'g', frame: 'r', key: 'd', width: 2 }",
         "glow: { g: 1 }",
-        "fabric: { keys: { R: 'house:shingles', q: 'house:shingles', w: 'house:timbered', W: 'house:timbered', X: 'house:timbered' }, tile: 8, strength: 0.6, always: true }",
     ],
 }
 

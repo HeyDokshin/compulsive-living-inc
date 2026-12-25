@@ -221,8 +221,8 @@ export default definePlugin({
       if (!reg) return
       const short = p.id.split(':').pop()!
       const cast = {
-        osya: { name: t('exp.osya'), title: t('exp.osya_title'), voice: 520, speed: 0.024 },
-        nora: { name: t('exp.nora'), title: p.name, voice: 380, speed: 0.03 },
+        osya: { name: 'exp.osya', title: 'exp.osya_title', voice: 520, speed: 0.024 },
+        nora: { name: 'exp.nora', title: p.name, voice: 380, speed: 0.03 },
       }
       if (!reg.has(`expeditions:arrive_${short}`)) reg.register({ id: `expeditions:arrive_${short}`, cast, steps: [{ say: 'osya', text: p.arrive }] })
       if (!reg.has(`expeditions:story_${short}`))
@@ -232,7 +232,7 @@ export default definePlugin({
       scriptsFor(p)
       const id = `expeditions:${what}_${p.id.split(':').pop()}`
       if (!api.services.find('scenes:play') || !api.findRegistry('scenes:scripts')?.has(id)) {
-        api.ui.notify(what === 'arrive' ? p.arrive : p.goal.story.join(' '), { icon: p.icon })
+        api.ui.notify(what === 'arrive' ? t(p.arrive) : p.goal.story.map((line) => t(line)).join(' '), { icon: p.icon })
         return
       }
       await api.services.find('scenes:play')?.play(id)
@@ -249,9 +249,26 @@ export default definePlugin({
       const i = x + z * l.w
       return l.top[i] === Top.Water || l.top[i] === Top.Planks ? api.world.ground : api.world.ground + l.height[i]! - 1
     }
-    const put = (model: string, x: number, y: number, z: number, opts: { palette?: Record<string, string>; scale?: number; rot?: number } = {}) => {
+    /** Everything that stands on the land, on top of the snow as it lies now. */
+    let snowSeen = -1
+    const settle = () => {
+      snowSeen = api.render.ground.snowVersion
+      for (const o of group.children) {
+        const land = o.userData.land as number | undefined
+        if (land !== undefined) o.position.y = land + api.render.ground.lift(o.position.x, o.position.z)
+      }
+    }
+    /** A model on the land at height `y` (`afloat`: on the water, where no snow lies). */
+    const put = (
+      model: string,
+      x: number,
+      y: number,
+      z: number,
+      opts: { palette?: Record<string, string>; scale?: number; rot?: number; afloat?: boolean } = {},
+    ) => {
       const o = api.render.models.voxel(model, { ...(opts.palette ? { palette: opts.palette } : {}) })
-      o.position.set(x, y, z)
+      o.position.set(x, opts.afloat ? y : y + api.render.ground.lift(x, z), z)
+      if (!opts.afloat) o.userData.land = y
       o.rotation.y = opts.rot ?? 0
       if (opts.scale) o.scale.multiplyScalar(opts.scale)
       group.add(o)
@@ -329,7 +346,7 @@ export default definePlugin({
 
       // Ося's boat at the pier: stepping onto the pier takes you home
       const dockAt = at(l.dock)
-      put('onboarding:boat', dockAt.x + 1.6, g - 0.35, dockAt.z - 0.2)
+      put('onboarding:boat', dockAt.x + 1.6, g - 0.35, dockAt.z - 0.2, { afloat: true })
       for (let z = l.shore.z + 1; z <= l.dock.z; z++) things.set(cellKey(ox + l.dock.x, oz + z), { kind: 'dock' })
 
       // the goal
@@ -496,6 +513,7 @@ export default definePlugin({
       phase: 'render',
       run: ({ dt }) => {
         if (!built || !group.visible) return
+        if (snowSeen !== api.render.ground.snowVersion) settle()
         for (const s of built.spots) {
           if (s.species === null) {
             if ((s.wait -= dt) <= 0) fill(s, built.things.get(`${Math.floor(s.x)},${Math.floor(s.z)}`)?.kind === 'fish' ? 'fish' : 'bug', built.place.id)
@@ -558,7 +576,7 @@ export default definePlugin({
         if (!progress.notes.includes(th.note.id)) progress.notes.push(th.note.id)
         touched()
         api.events.emit('expeditions:note', { note: th.note.id })
-        api.ui.notify(t('exp.note_new', { title: th.note.title }), { icon: '📜' })
+        api.ui.notify(t('exp.note_new', { title: t(th.note.title) }), { icon: '📜' })
         reading.value = th.note.id
         api.ui.open('expeditions:note')
       },
@@ -566,7 +584,7 @@ export default definePlugin({
     const solve = (pz: PuzzleDef) => {
       touched()
       api.audio.play('ui:pop')
-      api.ui.notify(`${t('exp.solved', { name: pz.name })}. ${pz.done}`, { icon: '🌿' })
+      api.ui.notify(`${t('exp.solved', { name: t(pz.name) })}. ${t(pz.done)}`, { icon: '🌿' })
       api.events.emit('expeditions:solved', { puzzle: pz.id, place: pz.place })
     }
     interactions.register({
@@ -576,7 +594,8 @@ export default definePlugin({
       label: (ctx) => {
         const th = of(ctx, 'puzzle')!
         const c = th.puzzle.colors?.[th.index]
-        return c ? `${th.puzzle.label}: ${c.name}` : th.puzzle.label
+        const what = t(th.puzzle.label)
+        return c ? `${what}: ${t(c.name)}` : what
       },
       when: (ctx) => {
         const th = of(ctx, 'puzzle')
@@ -587,7 +606,7 @@ export default definePlugin({
         if (pz.kind === 'all') {
           obj.removeFromParent()
           built!.things.delete(cellKey(ctx.x, ctx.z))
-          if (pz.doneModel) put(pz.doneModel, obj.position.x, obj.position.y, obj.position.z, { rot: obj.rotation.y })
+          if (pz.doneModel) put(pz.doneModel, obj.position.x, obj.userData.land as number, obj.position.z, { rot: obj.rotation.y })
           sparkle(obj.position)
           if (putRight(progress, pz.id, index, sizeOf(pz))) solve(pz)
           else touched()
@@ -618,7 +637,7 @@ export default definePlugin({
       anim: 'none',
       label: () => {
         const p = built!.place
-        return progress.goals.includes(p.id) ? t('exp.goal_again') : p.goal.label
+        return progress.goals.includes(p.id) ? t('exp.goal_again') : t(p.goal.label)
       },
       when: (ctx) => !!of(ctx, 'goal'),
       run: () => {
@@ -629,27 +648,28 @@ export default definePlugin({
             puzzlesOf(p.id).map((x) => x.id),
           )
         ) {
-          api.ui.toast(p.goal.locked)
+          api.ui.toast(t(p.goal.locked))
           return false
         }
-        const first = !progress.goals.includes(p.id)
-        if (first) {
-          progress.goals.push(p.id)
-          touched()
-        }
-        void finish(p, first)
+        const told = progress.goals.includes(p.id) ? undefined : reach(p)
+        void play(p, 'story').then(told)
         return true
       },
     })
-    const finish = async (p: PlaceDef, first: boolean) => {
-      await play(p, 'story')
-      if (first) {
-        if (p.goal.reward.bells && api.services.find('economy:wallet')) {
-          api.services.find('economy:wallet')?.add(p.goal.reward.bells)
-          api.ui.notify(t('exp.reward', { n: formatNumber(p.goal.reward.bells) }), { icon: p.icon })
-        }
-        api.events.emit('expeditions:finished', { place: p.id })
-        void api.save.saveNow()
+    /**
+     * The goal is reached for the first time: kept and paid for at once, for the game may be closed during the story.
+     * What to say of it once the story is told.
+     */
+    const reach = (p: PlaceDef): (() => void) => {
+      progress.goals.push(p.id)
+      touched()
+      const { bells } = p.goal.reward
+      const wallet = api.services.find('economy:wallet')
+      if (bells) wallet?.add(bells)
+      api.events.emit('expeditions:finished', { place: p.id })
+      void api.save.saveNow()
+      return () => {
+        if (bells && wallet) api.ui.notify(t('exp.reward', { n: formatNumber(bells) }), { icon: p.icon })
       }
     }
     const catchAt = (kind: 'fish' | 'bug') => (ctx: { actor: Entity; x: number; z: number }) => {
@@ -739,7 +759,7 @@ export default definePlugin({
     }
     api.ui.window({
       id: 'expeditions:boat',
-      title: t('exp.title'),
+      title: 'exp.title',
       component: () => {
         version.value
         const actor = api.entities.player()
@@ -758,12 +778,12 @@ export default definePlugin({
                 <div key={p.id} class="cl-card" style={{ display: 'flex', gap: '12px', alignItems: 'center', padding: '10px' }}>
                   <div style={{ fontSize: '28px' }}>{p.icon}</div>
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px' }}>
-                    <b style={{ fontSize: '14px' }}>{p.name}</b>
+                    <b style={{ fontSize: '14px' }}>{t(p.name)}</b>
                     {ns.length > 0 && <span>{t('exp.notes', { n: ns.filter((n) => progress.notes.includes(n.id)).length, of: ns.length })}</span>}
                     {ps.length > 0 && <span>{t('exp.puzzles', { n: ps.filter((x) => progress.solved.includes(x.id)).length, of: ps.length })}</span>}
                     <span>{t('exp.species', { n: sp.n, of: sp.of })}</span>
                     {fruitsOf(p).map((id) => (
-                      <span key={id}>{t('exp.fruit', { name: progress.fruits.includes(id) ? (api.registry('items').get(id)?.name ?? id) : '???' })}</span>
+                      <span key={id}>{t('exp.fruit', { name: progress.fruits.includes(id) ? t(api.registry('items').get(id)?.name ?? id) : '???' })}</span>
                     ))}
                     <span style={{ color: 'var(--ui-text-soft)' }}>
                       {finished
@@ -793,7 +813,7 @@ export default definePlugin({
     })
     api.ui.window({
       id: 'expeditions:note',
-      title: t('exp.journal'),
+      title: 'exp.journal',
       component: () => {
         version.value
         const id = reading.value
@@ -801,8 +821,8 @@ export default definePlugin({
         if (one)
           return (
             <div style={{ width: 'min(520px, 88vw)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <b>{one.title}</b>
-              <div style={{ lineHeight: 1.5, fontStyle: 'italic' }}>{one.text}</div>
+              <b>{t(one.title)}</b>
+              <div style={{ lineHeight: 1.5, fontStyle: 'italic' }}>{t(one.text)}</div>
               <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>— {t('exp.nora')}</div>
               <ui.Button secondary onClick={() => void (reading.value = null)}>
                 📜 {t('exp.journal')}
@@ -818,11 +838,11 @@ export default definePlugin({
               .map(({ p, list }) => (
                 <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <b>
-                    {p.icon} {p.name}
+                    {p.icon} {t(p.name)}
                   </b>
                   {list.map((n) => (
                     <ui.Button key={n.id} secondary onClick={() => void (reading.value = n.id)}>
-                      {n.title}
+                      {t(n.title)}
                     </ui.Button>
                   ))}
                 </div>

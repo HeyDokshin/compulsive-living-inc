@@ -135,9 +135,6 @@ function onUp(e: PointerEvent): void {
   else if (!cell && !under?.closest('[data-cl-droparea]')) d.opts.current.onOut?.(d.from)
 }
 
-/** Is something being dragged now (the picture is out)? */
-export const slotDragging = (): boolean => !!drag?.ghost
-
 /** Put back what is being dragged (Esc, the window closed). True: something was. */
 export function cancelSlotDrag(): boolean {
   return !!end()?.ghost

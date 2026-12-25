@@ -17,6 +17,7 @@ import {
   voiceBlip,
 } from '@sdk'
 import type { PersonalityDef, QuestionDef, RequestDef, Resident, VillagerDef, VillagersConfig, VillagerState } from './index'
+import { askedToLeave } from './office'
 import { befriend, endings, fill, giftTaste, hearts, MAX_POINTS, pickLine, questionsFor, type Answer, type LineDef, type Situation } from './talk'
 
 interface Props {
@@ -78,7 +79,7 @@ export function Talk(props: Props) {
     props.touch()
   }
 
-  const [text, setText] = useState(() => {
+  const [line, setText] = ui.useLine(() => {
     if (!r) return '…'
     let first = say(r.met ? 'greet' : 'hello')
     r.met = true
@@ -175,7 +176,7 @@ export function Talk(props: Props) {
       }
     } else if ((taste === 'love' || taste === 'favourite') && h >= cfg.giftBackFrom && api.random() < cfg.giftBackChance && decor) {
       // something back: a piece of furniture
-      const pieces = decor.all().filter((p) => p.price > 0 && !p.unique)
+      const pieces = decor.all().filter((p) => p.price > 0 && !p.unique && !p.given)
       const p = pieces[Math.floor(api.random() * pieces.length)]
       const variants = p?.variants.filter((v) => !v.combo) ?? []
       const variant = variants[Math.floor(api.random() * variants.length)]
@@ -242,7 +243,7 @@ export function Talk(props: Props) {
     <div style={{ width: 'min(580px, 90vw)' }}>
       <ui.Dialogue
         speaker={`${t(v.name)} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${t(cfg.levels[h] ?? '')}`}
-        text={text}
+        {...line}
         typeSpeed={pers?.speed ?? 0.028}
         onBlip={(i, s) => voiceBlip(api, pers?.voice ?? 320, i, s)}
         onTyping={(on) => scene?.typing(on)}
@@ -275,8 +276,9 @@ export function Talk(props: Props) {
                     [
                       t('Оставайся!'),
                       () => {
+                        const theirIdea = !api.time.claimed(askedToLeave(v.id, r.leaving))
                         r.leaving = -1
-                        add(10)
+                        add(theirIdea ? cfg.stayPoints : 0)
                         setText(say('stay'))
                       },
                     ],

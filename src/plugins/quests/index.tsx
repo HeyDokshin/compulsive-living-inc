@@ -5,6 +5,7 @@
  * task is a tracker fed by game events (catching, watering, selling, talking…).
  */
 import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry, signal, type Signal, t, ui, z, registerStrings } from '@sdk'
+import { playTune } from '@shared/tune'
 import { Board } from './board'
 import { advance, pickTasks, tierOf, type DailyTask, type TaskTemplate } from './logic'
 import english from './quests.en.json'
@@ -192,10 +193,7 @@ export default definePlugin({
     api.events.on('session:started', roll)
     api.events.on('time:day', roll)
 
-    const jingle = () =>
-      [72, 76, 79].forEach((m, i) =>
-        api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.14, gain: 0.1, at: i * 0.08, bus: 'sfx' }),
-      )
+    const jingle = () => playTune(api.audio, [72, 76, 79], { wave: 'triangle', duration: 0.14, gain: 0.1, step: 0.08 })
     const addPoints = (n: number) => {
       state.value.points += n
       touch()
@@ -302,14 +300,14 @@ export default definePlugin({
     api.placement.mark('questBoard', 'building')
     api
       .findRegistry('minimap:marks')
-      ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: t('Доска острова'), order: 24, minor: true, of: 'questBoard' })
+      ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
     const placeBoard = () => {
       const spec = { building: true, ground: ['#core:ground'] }
-      const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2) + cfg.boardX, z: Math.floor(api.world.sizeZ / 2) + cfg.boardZ }, spec)
+      const at = api.placement.find({ x: Math.floor(api.placement.sizeX / 2) + cfg.boardX, z: Math.floor(api.placement.sizeZ / 2) + cfg.boardZ }, spec)
       if (!at) return null
       api.placement.clear(at, spec)
       return api.entities.spawn({
-        name: t('Доска острова'),
+        name: 'Доска острова',
         transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
         model: { shape: 'voxel', ref: 'quests:board', size: [1, 2, 1], color: '#b07a50', anchor: 'bottom' },
         blocker: { w: 1, d: 1, h: 2 },
@@ -326,7 +324,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: t('Доска острова'),
+      label: 'Доска острова',
       run: () => void api.ui.open('quests:board'),
     })
 
@@ -367,9 +365,13 @@ export default definePlugin({
       touch()
       return null
     }
-    api.events.on('time:day', ({ dayIndex }) => {
+    /** What is paid for goes up in the morning; what could not be built then is tried again on coming out of a room. */
+    const buildDue = () => {
       for (const [id, p] of Object.entries(state.value.projects)) {
-        if (p.state !== 'funded' || dayIndex < p.day) continue
+        if (p.state !== 'funded') continue
+        const today = api.time.dayIndex
+        p.day = Math.min(p.day, today + 1) // (the date was set back: overnight all the same)
+        if (today < p.day) continue
         const def = projects.get(id)
         if (def && build(def)) {
           p.state = 'built'
@@ -377,15 +379,17 @@ export default definePlugin({
         }
       }
       touch()
-    })
+    }
+    api.events.on('time:day', buildDue)
+    api.events.on('interior:changed', ({ id }) => id === null && buildDue())
     const build = (p: ProjectDef): boolean => (p.build === 'fountain' ? buildFountain() : buildPier())
     const buildFountain = () => {
       const spec = { w: 3, d: 3, ground: ['#core:ground'] }
-      const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2), z: Math.floor(api.world.sizeZ / 2) + 6 }, spec)
+      const at = api.placement.find({ x: Math.floor(api.placement.sizeX / 2), z: Math.floor(api.placement.sizeZ / 2) + 6 }, spec)
       if (!at) return false
       api.placement.clear(at, spec)
       api.entities.spawn({
-        name: t('Фонтан'),
+        name: 'Фонтан',
         transform: { x: at.x + 1.5, y: at.y, z: at.z + 1.5, rotY: 0 },
         model: { shape: 'voxel', ref: 'quests:fountain', size: [3, 2, 3], color: '#d8d2c8', anchor: 'bottom' },
         blocker: { w: 3, d: 3, h: 2 },
@@ -395,9 +399,10 @@ export default definePlugin({
     }
     const buildPier = () => {
       const water = api.services.find('terrain:water') ?? null
-      if (!water) return false
-      const cx = api.world.sizeX / 2
-      const cz = api.world.sizeZ / 2
+      // read from the island's beaches and laid in its water: in a room `api.world` is the room's
+      if (!water || api.interiors.current !== null) return false
+      const cx = api.placement.sizeX / 2
+      const cz = api.placement.sizeZ / 2
       const blocks = api.registry('blocks')
       let best: { x: number; z: number; dx: number; dz: number; y: number; d: number } | null = null
       for (let z = 2; z < api.world.sizeZ - 2; z++)
@@ -439,7 +444,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'quests:board',
-      title: t('Доска острова'),
+      title: 'Доска острова',
       component: () => (
         <Board
           api={api}
@@ -462,7 +467,7 @@ export default definePlugin({
       order: 15,
       line: () => {
         roll()
-        const names = state.value.tasks.map((t) => tasks.get(t.id)?.text.replace('{count}', String(t.goal)).toLowerCase()).filter(Boolean)
+        const names = state.value.tasks.flatMap((q) => t(tasks.get(q.id)?.text ?? '', { count: q.goal }).toLowerCase() || [])
         return names.length ? { icon: '📋', text: t('Задания дня: {v}. Подробности — на доске острова.', { v: names.join(', ') }) } : null
       },
     })

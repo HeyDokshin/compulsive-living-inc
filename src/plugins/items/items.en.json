@@ -54,5 +54,8 @@
   "Выдернуты с корнем. Газону стало легче.": "Pulled up by the roots. The lawn can breathe again.",
   "Игрок": "Player",
   "Подиум": "Podium",
-  "Сорняк": "Weed"
+  "Сорняк": "Weed",
+  "Сменить инструмент": "Change tool",
+  "Выбросить из рук": "Drop what’s in hand",
+  "Инструмент из дока (1…9)": "Tool from the bar (1…9)"
 }

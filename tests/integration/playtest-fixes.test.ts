@@ -488,7 +488,7 @@ describe('a click on a thing (HEY-153)', () => {
         three: THREE,
         add: <T>(o: T) => o,
         stylize: <T>(m: T) => m,
-        camera: { target: { x: 0, y: 0, z: 0 }, forwardXZ: () => ({ x: 1, z: 0 }) },
+        camera: { target: { x: 0, y: 0, z: 0 }, forwardXZ: () => ({ x: 1, z: 0 }), camera: new THREE.PerspectiveCamera() },
       }),
       world: {
         ...(g.api.world as object),

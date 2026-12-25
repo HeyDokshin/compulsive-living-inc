@@ -88,7 +88,6 @@ export class BlockAtlas {
   readonly patterns = new Map<string, PatternFn>(Object.entries(BUILTIN_PATTERNS))
   private images = new Map<string, Promise<HTMLImageElement | null>>()
   private building = 0
-  private textureDefs: (id: string) => TextureDef | undefined = () => undefined
   /** Materials the rounded island shows close up, by detail slot (see roundColors). */
   detail: DetailPlan = {
     materials: [],
@@ -110,7 +109,6 @@ export class BlockAtlas {
   /** Rebuild from registries. Resolves false if a newer rebuild started meanwhile. */
   async rebuild(blocks: BlockDef[], textures: (id: string) => TextureDef | undefined, palette: BlockPalette): Promise<boolean> {
     const token = ++this.building
-    this.textureDefs = textures
     const plan = planAtlas(blocks)
     const urls = plan.tiles.map((id) => textures(id)?.url)
     const images = await Promise.all(urls.map((u) => (u ? this.loadImage(u) : Promise.resolve(null))))
@@ -150,13 +148,6 @@ export class BlockAtlas {
     this.tableVersion++
     this.detail = roundColors(this.table, blocks, palette, textures)
     return true
-  }
-
-  /** Recompute the table only (palette grew, textures unchanged). */
-  refreshTable(blocks: BlockDef[], palette: BlockPalette): void {
-    this.table = buildBlockTable(this.plan, blocks, palette)
-    this.tableVersion++
-    this.detail = roundColors(this.table, blocks, palette, this.textureDefs)
   }
 
   private loadImage(url: string): Promise<HTMLImageElement | null> {

@@ -10,8 +10,6 @@ export interface Cell {
   z: number
 }
 
-export type StageBuild = 'markers' | 'deck' | 'furnish' | 'open'
-
 /** One kind of help. `per`: units of the thing in one portion (bells: 100); `worth`: what a portion counts for. */
 export interface Accept {
   do: 'item' | 'bells' | 'talk'

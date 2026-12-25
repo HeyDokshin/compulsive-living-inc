@@ -29,8 +29,8 @@ function island() {
     testing: false,
     save,
     systems: { add: (s: System) => void systems.push(s) },
-    // every cell will do, unless a test says otherwise
-    placement: { find: (near: { x: number; z: number }) => ({ x: near.x, z: near.z, y: STAND }), mark: () => {} },
+    // the island whatever room is open; every cell will do, unless a test says otherwise
+    placement: { sizeX: ISLAND, sizeZ: ISLAND, find: (near: { x: number; z: number }) => ({ x: near.x, z: near.z, y: STAND }), mark: () => {} },
   })
   const place = (room: string | null) => {
     interiors.current = room
@@ -179,7 +179,7 @@ describe('treasure markers (HEY-156)', () => {
     g.start()
     expect(markers().map((m) => m.id)).toEqual(['treasure:cliff_box'])
     const service = g.services['treasure:service'] as { discover(id: string): unknown }
-    expect(service.discover('treasure:cove_chest')).toEqual({ discovered: false, alreadyFound: true })
+    expect(service.discover('treasure:cove_chest')).toEqual({ discovered: false })
     expect(g.drops()).toHaveLength(1)
   })
 

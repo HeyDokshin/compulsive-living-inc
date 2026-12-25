@@ -5,6 +5,7 @@
  * `celebrate()` — the shared "you caught it!" moment (pockets, encyclopedia, toast, jingle, sparkles).
  */
 import { definePlugin, signal, ui, useState, z, locale, registerStrings, t, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
+import { playTune } from '@shared/tune'
 import { catchFlow } from './catchFlow'
 import { installCatchWindow } from './catchWindow'
 import english from './species.en.json'
@@ -174,9 +175,7 @@ export default definePlugin({
     const jingle = (isNew: boolean) => {
       if (!cfg.jingle) return
       const notes = isNew ? [72, 76, 79, 84] : [76, 79, 84]
-      notes.forEach((midi, i) =>
-        api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((midi - 69) / 12), duration: 0.16, gain: 0.12, attack: 0.005, at: i * 0.09, bus: 'sfx' }),
-      )
+      playTune(api.audio, notes, { wave: 'triangle', duration: 0.16, gain: 0.12, attack: 0.005, step: 0.09 })
     }
 
     /** A catch, for whoever counts them: what was caught, and of which kind (`fish`, `bug`). */
@@ -252,9 +251,11 @@ export default definePlugin({
     style.textContent = '.cl-silhouette img { filter: brightness(0) opacity(.28); }'
     document.head.append(style)
     api.onDispose(() => style.remove())
-    api.ui.window({ id: 'collection:book', title: t('Энциклопедия'), component: () => <Book api={api} catalog={catalog} /> })
-    const key = api.input.action('book', ['KeyB'], t('Энциклопедия'))
-    api.input.on(key, () => api.ui.toggle('collection:book'))
+    api.ui.window({ id: 'collection:book', title: 'Энциклопедия', component: () => <Book api={api} catalog={catalog} /> })
+    const key = api.input.action('book', ['KeyB'], 'Энциклопедия')
+    api.input.on(key, () => {
+      if (!api.control.locked || api.ui.openId.value === 'collection:book') api.ui.toggle('collection:book')
+    })
 
     // Morning note: how many not-yet-found species can turn up today (any hour, any weather).
     api.findRegistry('daily:sections')?.register({

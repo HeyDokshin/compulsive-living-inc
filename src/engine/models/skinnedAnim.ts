@@ -191,13 +191,6 @@ export class Anim implements SkinnedAnim {
     return tr
   }
 
-  get looping(): string | null {
-    if (!this.mixer) return null
-    if (this.named) return this.named.name
-    const m = this.mix
-    return m.idle >= m.walk && m.idle >= m.run ? 'idle' : m.walk >= m.run ? 'walk' : 'run'
-  }
-
   has(name: string): boolean {
     return !!this.clip(name)
   }
@@ -246,6 +239,11 @@ export class Anim implements SkinnedAnim {
     a.timeScale = rate
     a.setEffectiveWeight(tr.weight).play()
     return true
+  }
+
+  rest(name: string): void {
+    const clip = this.clip(name)
+    if (this.shot && clip && this.shot === this.tracks.get(clip.name)) this.shot.target = 0
   }
 
   update(dt: number, ground?: FootGround): void {
