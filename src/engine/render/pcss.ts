@@ -22,6 +22,8 @@ export const PCSS_SEARCH = 12
 export const PCSS_FILTER = 20
 /** Penumbra limits (texels): never harder than one texel, never wider than this. */
 export const PCSS_MAX_TEXELS = 24
+/** The most a tap's own plane may move its depth (a share of the map's range, about a block): past that the slope is edge-on. */
+const PCSS_LEAN = '0.0025'
 
 const BODY = `
 				#ifdef USE_REVERSED_DEPTH_BUFFER
@@ -31,6 +33,15 @@ const BODY = `
 					// PCSS: how far the blockers are sets how wide the penumbra is
 					vec2 pcssTexel = vec2( 1.0 ) / shadowMapSize;
 					float pcssPhi = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * PI2;
+					// how the lit surface itself leans in the map: on a slope the taps around are measured against its own
+					// plane, or it would be its own shade (ribs across a roof, grain on what the sun only grazes)
+					vec3 pcssDx = dFdx( shadowCoord.xyz );
+					vec3 pcssDy = dFdy( shadowCoord.xyz );
+					float pcssDet = pcssDx.x * pcssDy.y - pcssDx.y * pcssDy.x;
+					vec2 pcssLean = abs( pcssDet ) > 1e-14
+						? vec2( pcssDy.y * pcssDx.z - pcssDx.y * pcssDy.z, pcssDx.x * pcssDy.z - pcssDy.x * pcssDx.z ) / pcssDet
+						: vec2( 0.0 );
+					#define PCSS_PLANE( off ) ( shadowCoord.z + clamp( dot( pcssLean, off ), -${PCSS_LEAN}, ${PCSS_LEAN} ) )
 					float pcssBlockers = 0.0;
 					float pcssCount = 0.0;
 					for ( int i = 0; i < ${PCSS_SEARCH}; i ++ ) {
@@ -38,18 +49,40 @@ const BODY = `
 						// taps spread evenly, and where all of them miss it the shade has a hole of light)
 						float r = float( i ) / ${PCSS_SEARCH - 1}.0;
 						float a = float( i ) * 2.399963229728653 + pcssPhi;
-						float d = texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r * r * ${PCSS_MAX_TEXELS}.0 * pcssTexel ).r;
-						if ( d < shadowCoord.z ) { pcssBlockers += d; pcssCount += 1.0; }
+						vec2 off = vec2( cos( a ), sin( a ) ) * r * r * ${PCSS_MAX_TEXELS}.0 * pcssTexel;
+						float d = texture2D( shadowMap, shadowCoord.xy + off ).r;
+						if ( d < PCSS_PLANE( off ) ) { pcssBlockers += d; pcssCount += 1.0; }
 					}
 					if ( pcssCount > 0.0 ) {
 						float pcssPenumbra = clamp( ( shadowCoord.z - pcssBlockers / pcssCount ) * shadowRadius, 1.0, ${PCSS_MAX_TEXELS}.0 );
-						float lit = 0.0;
-						for ( int i = 0; i < ${PCSS_FILTER}; i ++ ) {
-							float r = sqrt( ( float( i ) + 0.5 ) / ${PCSS_FILTER}.0 );
-							float a = float( i ) * 2.399963229728653 + pcssPhi;
-							lit += step( shadowCoord.z, texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r * pcssPenumbra * pcssTexel ).r );
+						// at contact the edge is a texel or two wide, and a texel is several pixels up close: read whole, with
+						// smooth weights over the 4 x 4 round the spot, it has neither steps nor grain
+						float pcssClose = 1.0 - smoothstep( 2.0, 3.0, pcssPenumbra );
+						float pcssNear = 0.0;
+						float pcssFar = 0.0;
+						if ( pcssClose > 0.0 ) {
+							vec2 pcssAt = shadowCoord.xy * shadowMapSize - 0.5;
+							vec2 f = fract( pcssAt );
+							ivec2 pcssBase = ivec2( floor( pcssAt ) );
+							ivec2 pcssMost = ivec2( shadowMapSize ) - 1;
+							vec2 g = 1.0 - f;
+							vec4 wx = vec4( g.x * g.x * g.x, 4.0 - 3.0 * f.x * f.x * ( 2.0 - f.x ), 4.0 - 3.0 * g.x * g.x * ( 2.0 - g.x ), f.x * f.x * f.x ) / 6.0;
+							vec4 wy = vec4( g.y * g.y * g.y, 4.0 - 3.0 * f.y * f.y * ( 2.0 - f.y ), 4.0 - 3.0 * g.y * g.y * ( 2.0 - g.y ), f.y * f.y * f.y ) / 6.0;
+							for ( int j = 0; j < 4; j ++ ) for ( int i = 0; i < 4; i ++ ) {
+								vec2 off = ( vec2( float( i - 1 ), float( j - 1 ) ) - f ) * pcssTexel;
+								pcssNear += wx[ i ] * wy[ j ] * step( PCSS_PLANE( off ), texelFetch( shadowMap, clamp( pcssBase + ivec2( i - 1, j - 1 ), ivec2( 0 ), pcssMost ), 0 ).r );
+							}
 						}
-						shadow = lit / ${PCSS_FILTER}.0;
+						if ( pcssClose < 1.0 ) {
+							for ( int i = 0; i < ${PCSS_FILTER}; i ++ ) {
+								float r = sqrt( ( float( i ) + 0.5 ) / ${PCSS_FILTER}.0 );
+								float a = float( i ) * 2.399963229728653 + pcssPhi;
+								vec2 off = vec2( cos( a ), sin( a ) ) * r * pcssPenumbra * pcssTexel;
+								pcssFar += step( PCSS_PLANE( off ), texture2D( shadowMap, shadowCoord.xy + off ).r );
+							}
+							pcssFar /= ${PCSS_FILTER}.0;
+						}
+						shadow = mix( pcssFar, pcssNear, pcssClose );
 					}
 				#endif`
 
