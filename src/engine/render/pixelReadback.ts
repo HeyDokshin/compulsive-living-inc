@@ -105,12 +105,17 @@ export class PixelReadback {
     return this.pixels
   }
 
-  dispose(): void {
+  /** What was asked for is no longer wanted: it is never handed over, and the next copy may be asked for at once. */
+  cancel(): void {
     if (this.gl && this.sync) this.gl.deleteSync(this.sync)
     if (this.gl && this.tail) this.gl.deleteSync(this.tail)
-    this.tail = null
-    if (this.gl && this.buffer) this.gl.deleteBuffer(this.buffer)
     this.sync = null
+    this.tail = null
+  }
+
+  dispose(): void {
+    this.cancel()
+    if (this.gl && this.buffer) this.gl.deleteBuffer(this.buffer)
     this.buffer = null
     this.gl = null
   }

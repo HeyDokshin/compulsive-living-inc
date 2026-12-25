@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Scene, Sprite } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMesh, Line, Mesh, MeshBasicMaterial, Scene, Sprite } from 'three'
 import { describe, expect, it } from 'vitest'
 import { ViewCulled } from '../../../src/engine/render/ViewCulled'
 
@@ -52,6 +52,27 @@ describe('things drawn only when in the picture', () => {
     culled.cull(inView)
     // a ball of √3 · 8 around x = 30 reaches under 20
     expect(rock.layers.mask).toBe(1)
+  })
+  it('leaves alone what its geometry does not measure: copies placed by matrices, and what opted out of the check itself', () => {
+    const scene = new Scene()
+    const group = new Group()
+    const copies = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 2)
+    copies.position.x = 40
+    // a line whose points are rewritten in world units: three measures it once, where it was first
+    const points = new BufferAttribute(new Float32Array([40, 0, 0, 41, 0, 0]), 3)
+    const line = new Line(new BufferGeometry().setAttribute('position', points))
+    line.frustumCulled = false
+    const plain = box(40)
+    scene.add(group.add(copies, line, plain))
+    scene.updateMatrixWorld(true)
+    const culled = new ViewCulled()
+    culled.add(group)
+    // (twice: what the check itself switched off is still its own to judge)
+    for (let i = 0; i < 2; i++) {
+      culled.cull(inView)
+      expect([copies.layers.mask, line.layers.mask, plain.layers.mask]).toEqual([1, 1, 0])
+    }
+    expect([copies.frustumCulled, line.frustumCulled, plain.frustumCulled]).toEqual([false, false, false])
   })
   it('stops when told to, and forgets what has left the scene', () => {
     const scene = new Scene()
