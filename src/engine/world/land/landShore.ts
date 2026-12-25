@@ -4,7 +4,7 @@ import { shoreSoftAt, type ShoreSoft } from './bank'
 import type { LandGrid } from './landGrid'
 import { DRY, SHORE_SAY, type LandInput } from './landParams'
 import type { landSide } from './landSide'
-import { shelfAt, type ShelfHit } from './shelf'
+import { NO_SHELVES, shelfAt, type ShelfHit } from './shelf'
 
 /** Once per chunk, for the layers `y0 … y1` with something to draw: `softAt` and `wetAt` write into `soft` and `wet` (nothing is allocated per point). */
 export function landShore(grid: LandGrid, { sideAt }: ReturnType<typeof landSide>, input: LandInput, y0: number, y1: number) {
@@ -42,7 +42,7 @@ export function landShore(grid: LandGrid, { sideAt }: ReturnType<typeof landSide
     return has === 3
   }
   const seaAt = (x: number, z: number): number => (x < -pad || z < -pad || x >= sx + pad || z >= sz + pad ? -1 : surfOf[x + pad + (z + pad) * PX]! >= 0 ? 1 : 0)
-  const shelves = input.shelves ?? new Float32Array(0)
+  const shelves = input.shelves ?? NO_SHELVES
   const shelf: ShelfHit = { w: 0, level: 0 }
   const softAt = (px: number, pz: number): void => {
     soft.nx = soft.nz = soft.dx = soft.dz = 0

@@ -15,7 +15,7 @@ import { PIT_SHORT, ROWS, SHORE_WIDTH, type LandInput } from './landParams'
 import { landShore } from './landShore'
 import { landSide } from './landSide'
 import { landWaterMesher } from './landWater'
-import { layAt, shelfAt, type GroundLay, type ShelfHit } from './shelf'
+import { layAt, NO_SHELVES, shelfAt, type GroundLay, type ShelfHit } from './shelf'
 import { swellAt } from './swell'
 
 export { LAND_PAD, type LandInput, type LandParams } from './landParams'
@@ -80,7 +80,7 @@ export function meshLand(input: LandInput): MeshOutput {
   const side = landSide(grid, input)
   const { soft, softAt, wet, wetAt } = landShore(grid, side, input, y0, y1)
 
-  const { hills, shelves = new Float32Array(0) } = input
+  const { hills, shelves = NO_SHELVES } = input
   const lay: GroundLay = { swell, swellScale, hills, shelves }
   const hillSample: HillSample = { h: 0, gx: 0, gz: 0 }
   const shelf: ShelfHit = { w: 0, level: 0 }

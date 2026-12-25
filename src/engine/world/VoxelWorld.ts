@@ -62,7 +62,6 @@ export class VoxelWorld {
         this.chunks.push({ cx, cz, data: new Uint16Array(CHUNK_SIZE * CHUNK_SIZE * height), version: 0 })
       }
     }
-    this.revision++
     this.markAllDirty()
   }
 
@@ -167,7 +166,9 @@ export class VoxelWorld {
     return 0
   }
 
+  /** All of it may be different (laid out, read from a save) or has to be drawn anew. */
   markAllDirty(): void {
+    this.revision++
     for (let i = 0; i < this.chunks.length; i++) this.dirty.add(i)
   }
 

@@ -7,7 +7,7 @@ import type { Entity } from '../types'
 import { buildHillField, HILL_SLICE_PAD, type HillField, type HillPad } from '../world/land/hills'
 import { LandEdge } from '../world/land/edge'
 import type { LandParams } from '../world/land/landParams'
-import { layAt, riseAt, SHELF_REACH, type GroundLay } from '../world/land/shelf'
+import { layAt, NO_SHELVES, riseAt, SHELF_REACH, shelvesNear, type GroundLay } from '../world/land/shelf'
 import type { BlockAtlas } from './BlockAtlas'
 import type { ChunkRenderer } from './ChunkRenderer'
 
@@ -105,19 +105,23 @@ export class IslandHills {
   }
 
   private readonly lay: GroundLay = { swell: 0, swellScale: 0, hills: null, shelves: null }
-  private laid(round: LandParams): GroundLay {
+  private laid(round: LandParams, shelves: Float32Array): GroundLay {
     const { lay } = this
     lay.swell = round.swell ?? 0
     lay.swellScale = round.swellScale ?? 0
     lay.hills = this.field
-    lay.shelves = this.island.shelves
+    lay.shelves = shelves
     return lay
   }
 
   /** How high the ground is drawn over the blocks' tops at world (x, z), to one who stands at height `y` (without it: on the column's own top). */
   lift(x: number, z: number, y?: number): number {
-    const { round, shelves } = this.island
-    return round ? layAt(this.laid(round), x, z) + this.edge.bend(round, shelves, x, z, y) : 0
+    const { round, shelves, world } = this.island
+    if (!round) return 0
+    const cx = Math.floor(x / 16)
+    const cz = Math.floor(z / 16)
+    const near = (world.chunkAt(cx, cz) && shelves[world.chunkIndex(cx, cz)]) || NO_SHELVES
+    return layAt(this.laid(round, near), x, z) + this.edge.bend(round, near, x, z, y)
   }
 
   /** The shelves under what stands on the island now; the chunks round what moved are drawn anew. */
@@ -126,7 +130,7 @@ export class IslandHills {
     const { world, round } = island
     const out: number[] = []
     if (round) {
-      const lay = this.laid(round)
+      const lay = this.laid(round, NO_SHELVES)
       const rect = new Float32Array(4)
       for (const e of this.blockers) {
         const t = e.transform
@@ -137,7 +141,8 @@ export class IslandHills {
         out.push(rect[0]!, rect[1]!, rect[2]!, rect[3]!, y, riseAt(lay, t.x, t.z))
       }
     }
-    island.shelves = Float32Array.from(out)
+    const all = Float32Array.from(out)
+    island.shelves = world.chunks.map(({ cx, cz }) => shelvesNear(all, cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16))
     if (markChunks)
       for (let i = 0; i < moved.length; i += 4)
         for (let cz = Math.floor((moved[i + 1]! - SHELF_REACH) / 16); cz <= Math.floor((moved[i + 3]! + SHELF_REACH) / 16); cz++)

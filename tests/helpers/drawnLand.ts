@@ -7,7 +7,6 @@ import { IslandHills } from '../../src/engine/render/IslandHills'
 import { landParams } from '../../src/engine/render/look'
 import { sliceHillField, type HillField } from '../../src/engine/world/land/hills'
 import { LAND_PAD, meshLand } from '../../src/engine/world/land/landMesher'
-import { shelvesNear } from '../../src/engine/world/land/shelf'
 
 export function drawnLand(g: HeadlessGame) {
   const world = g.world.island
@@ -20,7 +19,7 @@ export function drawnLand(g: HeadlessGame) {
   }
   const terrain = EngineConfigSchema.parse({}).render.terrain
   const round = landParams(terrain)!
-  const island = { world, round, hills: null as HillField | null, shelves: new Float32Array(0) }
+  const island = { world, round, hills: null as HillField | null, shelves: [] as ChunkRenderer['shelves'] }
   const blockers = g.entities.world.with('blocker', 'transform')
   const hills = new IslandHills(island as unknown as ChunkRenderer, { table } as unknown as BlockAtlas, blockers)
   hills.sync(false, terrain, g.worldConfig.seed, (id) => blocks.isTagged(id, '#core:deck'))
@@ -39,7 +38,7 @@ export function drawnLand(g: HeadlessGame) {
       land: round,
       origin: [cx * 16, cz * 16],
       hills: sliceHillField(island.hills!, cx, cz, 16, 16),
-      shelves: shelvesNear(island.shelves, cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16),
+      shelves: island.shelves[ci],
     })
     const p = opaque.position
     for (let i = 0; i < opaque.index.length; i += 3) {

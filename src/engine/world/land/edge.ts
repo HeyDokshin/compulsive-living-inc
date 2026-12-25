@@ -3,7 +3,7 @@
  * By the rules the mesher draws them by (`bank.ts`), read off the world's own blocks. Pure: no three.js.
  */
 import type { BlockTable } from '../mesher/mesher'
-import type { VoxelWorld } from '../VoxelWorld'
+import { CHUNK_SIZE, type VoxelWorld } from '../VoxelWorld'
 import { bankBend, bankRunAt, shoreSoftAt, type BankRun, type LandCells, type ShoreSoft } from './bank'
 import { cornerMask, edgeAt, type Edge } from './contour'
 import { SHORE_SAY, type LandParams } from './landParams'
@@ -21,6 +21,9 @@ const SHORE = 3
 
 export class LandEdge {
   private revision = -1
+  /** The chunks as they were read, and the version of each. */
+  private chunks: VoxelWorld['chunks'] | null = null
+  private versions = new Float64Array(0)
   private tops = new Int16Array(0)
   /** Per column: is the topmost of it water (−1 — not asked yet)? */
   private seas = new Int8Array(0)
@@ -87,22 +90,36 @@ export class LandEdge {
     return down === 0 ? 0 : -down * (1 - shelfAt(shelves, x, z, this.hit, level).w)
   }
 
-  /** Forget what was read once the world has changed. */
+  /** Forget what was read of the chunks that have changed since, and of the columns that look at them. */
   private renew(): void {
     const { world } = this
     const table = this.tableNow()
     if (this.revision === world.revision && this.table === table) return
     this.revision = world.revision
+    const all = this.table !== table || this.chunks !== world.chunks
     this.table = table
-    const n = world.sizeX * world.sizeZ
-    if (this.near.length !== n) {
-      this.tops = new Int16Array(n)
-      this.seas = new Int8Array(n)
+    const { chunks, sizeX, sizeZ } = world
+    if (all) {
+      const n = sizeX * sizeZ
+      this.tops = new Int16Array(n).fill(UNKNOWN)
+      this.seas = new Int8Array(n).fill(UNKNOWN)
       this.near = new Uint8Array(n)
+      this.versions = new Float64Array(chunks.length)
+      this.chunks = chunks
     }
-    this.tops.fill(UNKNOWN)
-    this.seas.fill(UNKNOWN)
-    this.near.fill(0)
+    for (let i = 0; i < chunks.length; i++) {
+      const { cx, cz, version } = chunks[i]!
+      if (!all && this.versions[i] !== version) {
+        const from = Math.max(0, cx * CHUNK_SIZE - SHORE_SAY)
+        const to = Math.min(sizeX, (cx + 1) * CHUNK_SIZE + SHORE_SAY)
+        for (let z = Math.max(0, cz * CHUNK_SIZE - SHORE_SAY); z < Math.min(sizeZ, (cz + 1) * CHUNK_SIZE + SHORE_SAY); z++) {
+          this.tops.fill(UNKNOWN, from + z * sizeX, to + z * sizeX)
+          this.seas.fill(UNKNOWN, from + z * sizeX, to + z * sizeX)
+          this.near.fill(0, from + z * sizeX, to + z * sizeX)
+        }
+      }
+      this.versions[i] = version
+    }
   }
 
   /** (beyond the island its outermost cells go on, as they are drawn) */

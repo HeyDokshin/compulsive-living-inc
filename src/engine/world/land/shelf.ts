@@ -13,7 +13,7 @@ export const SHELF_FADE = 0.5
 /** The land this near (blocks) may ask about one: its fade, how far a shore is drawn off its cells, the slope beside a point. */
 export const SHELF_REACH = 2
 
-const NONE = new Float32Array(0)
+export const NO_SHELVES = new Float32Array(0)
 
 export interface ShelfHit {
   /** How much of the ground's level here is the shelf's (0…1), and that level (over the blocks' tops). */
@@ -60,7 +60,7 @@ export function riseAt(g: GroundLay, x: number, z: number): number {
 
 /** The same with the shelves in it: how high the ground is drawn there, away from its edges. */
 export function layAt(g: GroundLay, x: number, z: number): number {
-  const s = shelfAt(g.shelves ?? NONE, x, z, hit)
+  const s = shelfAt(g.shelves ?? NO_SHELVES, x, z, hit)
   return s.w >= 1 ? s.level : s.w > 0 ? riseAt(g, x, z) * (1 - s.w) + s.level * s.w : riseAt(g, x, z)
 }
 
