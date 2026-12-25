@@ -221,6 +221,47 @@
           { at: 0.75, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, 12], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
           { at: 1, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, -40], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
         ] },
+        // at a desk: the pen goes along a line, comes back to the next; now and then a thought
+        writing: { seconds: 5, keys: [
+          { at: 0, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 34], handR: [0, 0, 8], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.06, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 29], handR: [0, 0, 4], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.12, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 31], handR: [0, 0, 6], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.18, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 25], handR: [0, 0, 1], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.24, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 27], handR: [0, 0, 2], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.3, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 20], handR: [0, 0, -3], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.36, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 33], handR: [0, 0, 7], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.42, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 28], handR: [0, 0, 3], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.48, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 30], handR: [0, 0, 5], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.54, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 23], handR: [0, 0, -1], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.6, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 25], handR: [0, 0, 1], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.7, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [5, 0, 0], spine002: [6, 0, 0], spine005: [4, 14, 4], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 26], handR: [0, 0, 2], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.84, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [5, 0, 0], spine002: [6, 0, 0], spine005: [3, 16, 5], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 26], handR: [0, 0, 2], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 0.93, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [19, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 33], handR: [0, 0, 7], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+          { at: 1, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [9, 0, 0], spine002: [6, 0, 0], spine005: [20, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 34], handR: [0, 0, 8], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
+        ] },
+        // the moves of a talk from a seat (`seated…` of the action): the legs stay where they are
+        seatedNod: { seconds: 0.8, keys: [
+          { at: 0.2, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine004: [8, 0, 0], spine005: [12, 0, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
+          { at: 0.42, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [-4, 0, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
+          { at: 0.64, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine004: [7, 0, 0], spine005: [10, 0, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
+        ] },
+        seatedCheer: { seconds: 1, keys: [
+          { at: 0.3, ease: 'out', bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -104], forearmR: [0, 0, -4], upper_armL: [-20, 0, 104], forearmL: [0, 0, 12] } },
+          { at: 0.52, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine002: [-4, 0, 0], spine005: [-6, 0, 0], upper_armR: [-20, 0, -80], forearmR: [0, 0, -4], upper_armL: [-20, 0, 80], forearmL: [0, 0, 12] } },
+          { at: 0.74, ease: 'out', bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -104], forearmR: [0, 0, -4], upper_armL: [-20, 0, 104], forearmL: [0, 0, 12] } },
+        ] },
+        seatedClap: { seconds: 1.1, keys: [
+          { at: 0.18, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-58, 0, 16], forearmR: [-34, 0, 4], upper_armL: [-58, 0, -16], forearmL: [-34, 0, -4] } },
+          { at: 0.3, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-60, 0, 36], forearmR: [-34, 0, 14], upper_armL: [-60, 0, -36], forearmL: [-34, 0, -14] } },
+          { at: 0.42, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-58, 0, 16], forearmR: [-34, 0, 4], upper_armL: [-58, 0, -16], forearmL: [-34, 0, -4] } },
+          { at: 0.54, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-60, 0, 36], forearmR: [-34, 0, 14], upper_armL: [-60, 0, -36], forearmL: [-34, 0, -14] } },
+          { at: 0.66, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-58, 0, 16], forearmR: [-34, 0, 4], upper_armL: [-58, 0, -16], forearmL: [-34, 0, -4] } },
+          { at: 0.78, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-60, 0, 36], forearmR: [-34, 0, 14], upper_armL: [-60, 0, -36], forearmL: [-34, 0, -14] } },
+        ] },
+        seatedSad: { seconds: 1.5, keys: [
+          { at: 0.3, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [10, 0, 0], spine002: [8, 0, 0], spine004: [10, 0, 0], spine005: [16, 0, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
+          { at: 0.75, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [11, 0, 0], spine002: [8, 0, 0], spine004: [10, 6, 0], spine005: [18, 6, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
+        ] },
         row: { seconds: 4, keys: [
           { at: 0.1, bones: { spine001: [14, 0, 0], upper_armR: [-70, 0, 0], upper_armL: [-70, 0, 0] } },
           { at: 0.3, bones: { spine001: [-10, 0, 0], upper_armR: [-30, 0, 0], forearmR: [-50, 0, 0], upper_armL: [-30, 0, 0], forearmL: [-50, 0, 0] } },

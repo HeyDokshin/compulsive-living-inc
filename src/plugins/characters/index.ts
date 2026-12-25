@@ -11,8 +11,10 @@ import { angleDelta, stepSpring, type SpringState } from './spring'
 
 const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row', 'climb'] as const
 export type BipedAction = (typeof ACTIONS)[number]
-/** What one keeps doing instead of standing or walking: sitting, sitting and rowing, sitting and waving. */
-export type BipedPose = 'seated' | 'rowing' | 'seatedWave'
+/** What one keeps doing instead of standing or walking: sitting, sitting and rowing, waving or writing. */
+export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'writing'
+/** The same move from a seat, where a body has one: a whole body's own would stand it up. */
+const SEATED: Partial<Record<BipedAction, string>> = { wave: 'seatedWave', nod: 'seatedNod', cheer: 'seatedCheer', clap: 'seatedClap', sad: 'seatedSad' }
 /** Seconds an action lasts. */
 const LASTS: Record<BipedAction, number> = {
   swing: 0.42,
@@ -32,8 +34,13 @@ const LASTS: Record<BipedAction, number> = {
 
 declare module '@sdk' {
   interface Services {
-    /** Someone sits (rows, waves from the seat) until told otherwise: `null` stands them up. Not saved. */
-    'characters:pose': { set(e: Entity, pose: BipedPose | null): void }
+    /** Not saved. */
+    'characters:pose': {
+      /** Someone sits (rows, writes, waves from the seat) until told otherwise: `null` stands them up. */
+      set(e: Entity, pose: BipedPose | null): void
+      /** Whom or what their eyes follow (world; read every frame); null: nobody. */
+      gaze(e: Entity, at: Readonly<{ x: number; y: number; z: number }> | null): void
+    }
   }
   interface Components {
     biped?: {
@@ -136,8 +143,10 @@ export default definePlugin({
     )
     const cache = new WeakMap<object, Parts>()
     const poses = new WeakMap<object, BipedPose>()
+    const gazes = new WeakMap<object, NonNullable<Parameters<SkinnedAnim['gaze']>[0]>>()
     api.services.provide('characters:pose', {
       set: (e, pose) => void (pose ? poses.set(e, pose) : poses.delete(e)),
+      gaze: (e, at) => void (at ? gazes.set(e, at) : gazes.delete(e)),
     })
 
     const partsOf = (e: Entity): Parts => {
@@ -238,7 +247,7 @@ export default definePlugin({
           const clips = api.render.models.skinned(e.view)
           const pose = poses.get(e)
           if (clips) {
-            clips.gaze(e.villager ? focus : e === player ? met : null)
+            clips.gaze(gazes.get(e) ?? (e.villager ? focus : e === player ? met : null))
             if (e.villager && focus && e.view.visible) {
               const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
               if (d < nearest) ((nearest = d), (company = e))
@@ -248,13 +257,15 @@ export default definePlugin({
             const act = b.action
             idleAbout(e, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
             if (act) {
-              const own = clips.seconds(act.name)
+              const seated = pose && SEATED[act.name]
+              const move = seated && clips.has(seated) ? seated : act.name
+              const own = clips.seconds(move)
               const lasts = act.duration ?? own ?? LASTS[act.name]
-              if (act.t === 0) clips.once(act.name, own ? own / lasts : 1)
+              if (act.t === 0) clips.once(move, own ? own / lasts : 1)
               act.t += dt
               if (act.t >= lasts) {
                 b.action = null
-                clips.rest(act.name)
+                clips.rest(move)
               }
             }
             continue
