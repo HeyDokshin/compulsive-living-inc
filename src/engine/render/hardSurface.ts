@@ -33,7 +33,7 @@ export function setHardSurfaceAttributes(
 /** A fire is its own light, whatever falls on it. */
 const FIRE_LIGHT = `#include <emissivemap_fragment>
         if (vHardSurface > 20.5) {
-          totalEmissiveRadiance += diffuseColor.rgb * 0.75;
+          totalEmissiveRadiance += diffuseColor.rgb * 1.1;
           diffuseColor.rgb *= 0.3;
         }`
 

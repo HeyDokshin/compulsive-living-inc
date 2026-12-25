@@ -39,7 +39,7 @@ def stove():
     fire = [flame('oy'[i % 2], (x, 0, .12 * (i % 2)), r, n, bend=.75, turn=t, sides=5) for i, (x, r, n, t) in enumerate(((-1.4, .46, 2.3, 0), (-.7, .42, 2.8, 180), (.05, .5, 3.2, 10), (.75, .4, 2.6, 175), (1.45, .42, 2, 180)))]
     return model(
         'kitchen:stove',
-        {'b': '#d9876a', 'B': '#c4705a', 's': '#a59d92', 'k': '#45424a', 'h': '#45424a', 'K': '#2a1c1a', 'o': '#ff8f38', 'y': '#ffbf45', 'p': '#5f8fb8', 'f': '#f2b05a', 'F': '#e2743c', 'l': '#6cae4e', 'm': '#ecbd5e', 'w': '#b98a5a', 'c': '#f7efdc', 'r': '#d9534a', 't': '#7d5a40'},
+        {'b': '#d9876a', 'B': '#c4705a', 's': '#a59d92', 'k': '#45424a', 'h': '#45424a', 'K': '#2a1c1a', 'o': '#ff6c10', 'y': '#ffaa18', 'p': '#5f8fb8', 'f': '#f2b05a', 'F': '#e2743c', 'l': '#6cae4e', 'm': '#ecbd5e', 'w': '#b98a5a', 'c': '#f7efdc', 'r': '#d9534a', 't': '#7d5a40'},
         {'b': 'brick', 'B': 'clay', 's': 'stone', 'k': 'iron', 'h': 'enamel', 'K': 'plain', 'o': 'flame', 'y': 'flame', 'p': 'enamel', 'f': 'wax', 'F': 'wax', 'l': 'plain', 'm': 'brass', 'w': 'wood', 'c': 'cloth', 'r': 'cloth', 't': 'bark'},
         [
             *body, pot, *log('t', 'w', (-1.8, 2, 5.4), (1.8, 2.15, 5.45), .36, sides=6),
@@ -48,7 +48,7 @@ def stove():
             turned('B', (1, 9.8, -3.6), ((.8, 0), (1.05, 1.5), (1.15, 1.5), (1.15, 1.95), (.85, 1.95)), edge=.1, sides=12), tuft('l', 1, 11.4, -3.6, 1.9, .8, n=6, rise=66, curl=-60, outline='leaf'),
             ball('F', (-5.3, 10.35, 3.6), .62, .95, sides=9), ball('F', (-4.3, 10.3, 4.3), .56, .95, sides=9), leaf('l', (-5.3, 10.85, 3.6), .7, .4, yaw=40, rise=40),
         ],
-        parts={'fire': part((0, 2.2, 5.4), *fire)}, dye='bB', glow={'o': .12, 'y': .14, 'K': .1}, note=NOTE)
+        parts={'fire': part((0, 2.2, 5.4), *fire)}, dye='bB', glow={'o': .05, 'y': .08, 'K': .1}, note=NOTE)
 
 
 WARE = {'w': '#fbf4ea', 'k': '#c98a5a', 'f': '#f2b05a', 'F': '#c98a4a', 'l': '#6cae4e'}

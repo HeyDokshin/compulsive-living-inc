@@ -214,7 +214,7 @@ def bonfire():
     ]
     return model(
         'decor:bonfire',
-        {'s': '#b9bcc6', 'S': '#9a9ca6', 'w': '#6e4a34', 'W': '#d3a26c', 'k': '#38302e', 'f': '#ff9a3c', 'y': '#ffcb4a', 'r': '#f2603a', 'h': '#c99a62', 'm': '#fff6e6'},
+        {'s': '#b9bcc6', 'S': '#9a9ca6', 'w': '#6e4a34', 'W': '#d3a26c', 'k': '#38302e', 'f': '#ff7010', 'y': '#ffb414', 'r': '#ea3414', 'h': '#c99a62', 'm': '#fff6e6'},
         {'s': 'stone', 'S': 'stone', 'w': 'bark', 'W': 'wood', 'k': 'stone', 'f': 'flame', 'y': 'flame', 'r': 'flame', 'h': 'bark', 'm': 'wax'},
         [
             *stones, turned('k', (0, -.1, 0), ((4.8, 0), (3.4, .5), (0, .8)), edge=0, sides=16), *logs,
@@ -223,7 +223,7 @@ def bonfire():
             tube('h', ((6.1, .2, 3.6), (4.7, 3, 2.7), (2.9, 6.1, 1.7)), (.24, .17), sides=5),
             group(turned('m', (0, -.6, 0), ((.55, 0), (.62, .2), (.62, 1.05), (.5, 1.3)), edge=.16, sides=10), at=(3.1, 5.8, 1.8), turn=(0, 0, 32)),
         ],
-        parts={'fire': part((0, .3, 0), *fire)}, glow={'f': .22, 'y': .32, 'r': .18}, dye='sS', note=NOTE)
+        parts={'fire': part((0, .3, 0), *fire)}, glow={'f': .05, 'y': .12, 'r': .05}, dye='sS', note=NOTE)
 
 
 def stone_lantern():

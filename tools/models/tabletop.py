@@ -87,7 +87,7 @@ def teapot():
 
 def candle():
     return model(
-        'decor:candle', {'p': '#fff4e0', 'q': '#ecbd5e', 'k': '#3a2a2a', 'f': '#ffc25a'}, {'p': 'wax', 'q': 'brass', 'k': 'plain', 'f': 'flame'},
+        'decor:candle', {'p': '#fff4e0', 'q': '#ecbd5e', 'k': '#3a2a2a', 'f': '#ffa826'}, {'p': 'wax', 'q': 'brass', 'k': 'plain', 'f': 'flame'},
         [
             turned('q', (0, 0, 0), ((2.3, 0), (2.9, .5), (3.05, 1), (2.8, 1.05), (2.2, .45), (0, .4)), edge=.1, sides=22),
             turned('q', (0, .35, 0), ((1.35, 0), (1.35, 1), (1.6, 1.25), (1.4, 1.3), (1.1, 1)), edge=.08, sides=16),
