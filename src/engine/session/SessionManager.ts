@@ -128,8 +128,7 @@ export class SessionManager {
     if (!this.session.demo) await this.save()
     // (on the title nothing is played: the stored island is all there is, whichever window it is of)
     if (this.guard.other && !this.game.title.visible.value) throw new Error(t('otherWindow.title'))
-    await swapIsland(this.storage, slot)
-    this.replaced()
+    await this.replace(() => swapIsland(this.storage, slot))
   }
 
   /** Delete one of the extra islands — if it is still the one that was listed (another window may have swapped it in). */
@@ -140,13 +139,20 @@ export class SessionManager {
   }
 
   /**
-   * The stored island is not the one played here any more: it is about to be loaded, and until then nothing goes over
-   * it. Should the loading not come, the next look tells the player as if another window had done it.
+   * Put another island in the place of the one played here. It is loaded next, and until then nothing goes over it, not
+   * even a page closing. Should the loading not come, the next look tells the player as if another window had done it.
    */
-  private replaced(): void {
+  private async replace(store: () => Promise<void>): Promise<void> {
     this.replacing = true
     this.sinceLook = 0
-    this.guard.doubt()
+    try {
+      await store()
+    } catch (e) {
+      this.replacing = false
+      throw e
+    } finally {
+      this.guard.doubt()
+    }
     this.guard.tell()
   }
 
@@ -293,7 +299,7 @@ export class SessionManager {
   async save(closing = false): Promise<SaveMeta | null> {
     if (this.switching || this.session.demo) return null
     const { session } = this
-    if (!(closing && this.guard.sure) && (!(await this.current()) || this.switching || session !== this.session)) return null
+    if (!(closing && this.guard.sure && !this.replacing) && (!(await this.current()) || this.switching || session !== this.session)) return null
     const data = this.collect()
     await this.guard.write(data)
     this.session.slot = data.meta.slot
@@ -360,8 +366,7 @@ export class SessionManager {
     if (!check.success) throw new Error('файл сохранения повреждён или не от этой игры')
     const data = this.saves.upgrade(parsed as SaveData)
     data.meta = { ...data.meta, slot: ISLAND_SLOT }
-    await this.storage.write(data)
-    this.replaced()
+    await this.replace(() => this.storage.write(data))
   }
 
   /** Per frame: play time, a look at what other windows have stored, and timed autosave. */

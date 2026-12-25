@@ -206,6 +206,20 @@ it('the page: a save as it closes is written at once, but not before a look when
   vi.unstubAllGlobals()
 }, 60_000)
 
+it('the page is closed while an island is taken from a file: the one in play does not go over it', async () => {
+  const a = await island()
+  inPlay(a)
+  await a.sessions.save()
+  const file = JSON.parse(await a.sessions.exportSlot()) as SaveData
+  file.meta.name = 'From the file'
+  hours(1)
+  await a.sessions.save()
+  const taking = a.sessions.replaceFromFile(JSON.stringify(file))
+  expect(await a.sessions.save(true)).toBeNull()
+  await taking
+  expect((await stored(a)).meta.name).toBe('From the file')
+}, 60_000)
+
 it('an island this window puts there itself is not taken for another window’s — unless its loading never comes', async () => {
   const a = await island()
   inPlay(a)
