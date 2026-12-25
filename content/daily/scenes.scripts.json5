@@ -1,7 +1,8 @@
 // The morning narrator (stage 29): instead of a card, Капа tells what the new day brings. Played by
 // the `daily` plugin, which fills in the lines from the `daily:sections` registry (the weather, who
 // can be caught, the museum…) after the calendar, weather, events and daily tasks have been updated.
-// A line that comes out empty is passed over, so a quiet day is a short scene.
+// A line that comes out empty is passed over, so a quiet day is a short scene. When Капа has other news as well, it is one
+// speech: the greeting comes first, then the news, then the day, and goodbye.
 [
   {
     id: 'daily:morning',
@@ -9,7 +10,7 @@
       kapa: { name: 'Капа', title: 'смотрительница острова', voice: 300, speed: 0.024 },
     },
     steps: [
-      { say: 'kapa', text: '[joy] {intro}' },
+      { say: 'kapa', text: '[joy] {intro}', role: 'greeting' },
       { say: 'kapa', text: '{line1}' },
       { say: 'kapa', text: '{line2}' },
       { say: 'kapa', text: '{line3}' },
@@ -18,7 +19,7 @@
       { say: 'kapa', text: '{line6}' },
       { say: 'kapa', text: '{line7}' },
       { say: 'kapa', text: '{line8}' },
-      { say: 'kapa', text: '{bye}' },
+      { say: 'kapa', text: '{bye}', role: 'farewell' },
     ],
   },
 ]
