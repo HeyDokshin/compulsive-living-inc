@@ -10,6 +10,8 @@ import type { Dispose } from '../../util/disposables'
 export interface CameraView {
   /** What the camera follows and looks at (read it; `jumpTo` moves it). */
   readonly target: Readonly<Vector3>
+  /** What is in the middle of the picture right now, a shot blended in. */
+  readonly viewTarget: Readonly<Vector3>
   /** The three.js camera, to project a point onto the screen or read where the camera stands. Do not move it. */
   readonly camera: Camera
   /** Frustum half-extents at the focus plane (blocks). */
@@ -53,6 +55,9 @@ export function createCameraView(iso: IsoCamera, track: (fn: Dispose) => Dispose
   return {
     get target() {
       return iso.target
+    },
+    get viewTarget() {
+      return iso.viewTarget
     },
     get camera() {
       return iso.camera

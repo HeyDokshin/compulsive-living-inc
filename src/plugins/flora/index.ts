@@ -6,6 +6,7 @@
  * materials with the game look (`api.render.stylize` with sway), and reacting to block edits.
  */
 import { definePlugin, z, type PluginApi } from '@sdk'
+import { blossom, greenery, type FlowerPart } from './shapes'
 
 const Config = z.object({
   tuftDensity: z.number().min(0).max(1).default(0).meta({ label: 'tuft density', step: 0.01 }),
@@ -162,15 +163,16 @@ class FloraView {
     this.clear()
     const T = this.THREE
     const material = () => this.api.render.stylize(new T.MeshLambertMaterial({ vertexColors: true }), { sway: this.cfg.sway })
+    const petals = () => this.api.render.stylize(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { sway: this.cfg.sway, thin: true })
 
     // in an even scatter (not the order they were planted in): snow hides them evenly, not by area
     const mixed = (list: Plant[]) => [...list].sort((a, b) => scatter(a) - scatter(b))
     const t = mixed(tufts)
     const f = mixed(flowers)
     this.add(this.tuftGeometry(), material(), t, () => undefined, 0.85)
-    this.add(this.stemGeometry(), material(), f, () => undefined, 1)
+    this.add(this.part(greenery(this.cfg.stemColor)), petals(), f, () => undefined, 1)
     const colors = this.cfg.flowerColors.map((c) => new T.Color(c))
-    this.add(this.blossomGeometry(), material(), f, (p) => colors[p.color] ?? colors[0], 1)
+    this.add(this.part(blossom()), petals(), f, (p) => colors[p.color] ?? colors[0], 1)
     this.cover(this.snow)
   }
 
@@ -229,6 +231,24 @@ class FloraView {
     this.meshes = []
   }
 
+  private part(p: FlowerPart) {
+    const T = this.THREE
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(p.position, 3))
+    geo.setAttribute('normal', new T.Float32BufferAttribute(p.normal, 3))
+    const color = new T.Color()
+    const colors = new Float32Array(p.color.length * 3)
+    p.color.forEach(([hex, tone], i) =>
+      color
+        .set(hex)
+        .multiplyScalar(tone)
+        .toArray(colors, i * 3),
+    )
+    geo.setAttribute('color', new T.BufferAttribute(colors, 3))
+    geo.setIndex(p.index)
+    return geo
+  }
+
   /** Merge boxes into one geometry with per-vertex colors (bottom of each box a bit darker). */
   private boxes(parts: Array<{ size: [number, number, number]; at: [number, number, number]; tilt?: [number, number]; color: string; shadeBottom?: number }>) {
     const T = this.THREE
@@ -273,101 +293,7 @@ class FloraView {
       { size: [0.06, 0.22, 0.06], at: [-0.05, 0, 0.05], tilt: [0.25, -0.05], color: c, shadeBottom: 0.75 },
     ])
   }
-
-  /** Triangles with a color a vertex into a geometry, lit from above (both sides: the normals all lean up). */
-  private petals(tris: Array<{ at: Array<[number, number, number]>; colors: [string, string, string] }>) {
-    const T = this.THREE
-    const pos: number[] = []
-    const nor: number[] = []
-    const col: number[] = []
-    const c = new T.Color()
-    for (const { at, colors } of tris)
-      // (and its back: flat things seen from below)
-      for (const order of [
-        [0, 1, 2],
-        [0, 2, 1],
-      ])
-        for (const k of order) {
-          const [x, y, z] = at[k]!
-          pos.push(x, y, z)
-          const l = Math.hypot(x * 2, 1, z * 2)
-          nor.push((x * 2) / l, 1 / l, (z * 2) / l)
-          c.set(colors[k]!)
-          col.push(c.r, c.g, c.b)
-        }
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-    geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3))
-    geo.setAttribute('color', new T.Float32BufferAttribute(col, 3))
-    return geo
-  }
-
-  /** A thin stalk and a pair of long leaves. */
-  private stemGeometry() {
-    const c = this.cfg.stemColor
-    const tris: Parameters<FloraView['petals']>[0] = []
-    const dark = `#${new this.THREE.Color(c).multiplyScalar(0.6).getHexString()}`
-    for (const [dx, dz] of [
-      [0.014, 0],
-      [0, 0.014],
-    ] as const)
-      tris.push({
-        at: [
-          [-dx, 0, -dz],
-          [dx, 0, dz],
-          [0, STEM + 0.01, 0],
-        ],
-        colors: [dark, dark, c],
-      })
-    for (const [a, long] of [
-      [0.4, 0.2],
-      [3.3, 0.16],
-    ] as const) {
-      const [dx, dz] = [Math.cos(a), Math.sin(a)]
-      const mid: [number, number, number] = [dx * long * 0.55, 0.11, dz * long * 0.55]
-      const root: [number, number, number] = [0, 0.02, 0]
-      const tip: [number, number, number] = [dx * long, 0.07, dz * long]
-      const l: [number, number, number] = [mid[0] - dz * 0.032, mid[1], mid[2] + dx * 0.032]
-      const r: [number, number, number] = [mid[0] + dz * 0.032, mid[1], mid[2] - dx * 0.032]
-      tris.push({ at: [root, l, r], colors: [dark, c, c] }, { at: [l, tip, r], colors: [c, c, c] })
-    }
-    return this.petals(tris)
-  }
-
-  /** Round cupped petals about a warm domed heart; tinted per instance. */
-  private blossomGeometry() {
-    const tris: Parameters<FloraView['petals']>[0] = []
-    const PETALS = 6
-    for (let i = 0; i < PETALS; i++) {
-      const a = (i / PETALS) * Math.PI * 2
-      // each petal a fan: narrow at the heart, round at its end, its rim turned up
-      const point = (along: number, across: number, up: number): [number, number, number] => [
-        Math.cos(a) * along - Math.sin(a) * across,
-        STEM + up + (i % 2) * 0.006,
-        Math.sin(a) * along + Math.cos(a) * across,
-      ]
-      const root = point(0.02, 0, 0.005)
-      const rim = [
-        point(0.06, 0.045, 0.02),
-        point(0.11, 0.052, 0.034),
-        point(0.145, 0.026, 0.044),
-        point(0.145, -0.026, 0.044),
-        point(0.11, -0.052, 0.034),
-        point(0.06, -0.045, 0.02),
-      ]
-      for (let k = 0; k + 1 < rim.length; k++) tris.push({ at: [root, rim[k]!, rim[k + 1]!], colors: ['#c9bdb4', '#ffffff', '#ffffff'] })
-    }
-    const top: [number, number, number] = [0, STEM + 0.045, 0]
-    for (let k = 0; k < 7; k++) {
-      const p = (n: number): [number, number, number] => [Math.cos((n / 7) * Math.PI * 2) * 0.04, STEM + 0.015, Math.sin((n / 7) * Math.PI * 2) * 0.04]
-      tris.push({ at: [top, p(k), p(k + 1)], colors: ['#ffe08a', '#d99a35', '#d99a35'] })
-    }
-    return this.petals(tris)
-  }
 }
-
-/** How high a flower's head stands (blocks). */
-const STEM = 0.3
 
 /** A steady pseudo-random number per plant (0…1), from where it grows. */
 function scatter(p: Plant): number {

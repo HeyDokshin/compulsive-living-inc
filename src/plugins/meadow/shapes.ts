@@ -1,281 +1,14 @@
 /**
  * The meadow's little shapes, each about the size it is in the world (blocks), standing on y = 0:
- * a tuft of curved grass blades, a clump of clover, a pebble, a shell, a clump of reeds with a
- * seed head, a lily pad. Every vertex carries `bend` (0 at the root, 1 at the tip: how much wind and
+ * a clump of clover, a pebble, a shell, a clump of reeds with a seed head, a lily pad, a bush, a flower, a weed. Every vertex carries `bend` (0 at the root, 1 at the tip: how much wind and
  * passers-by move it) and `shade` (0…1, from the shape's own colour at its root to its tip's or
  * light side's colour). Normals lean upwards so thin things are lit softly, as in a painting.
  *
+ * Grass itself is in grass.ts. `fine`: for the few blocks round where the camera looks (see close.ts).
+ *
  * Pure: no three.js; the plugin turns the arrays into geometries. Tested in Vitest.
  */
-
-export interface Shape {
-  position: Float32Array
-  normal: Float32Array
-  bend: Float32Array
-  shade: Float32Array
-  index: Uint16Array
-  /** Where each vertex's blade stands (x, z), in a patch of many. */
-  root?: Float32Array
-}
-
-class Builder {
-  p: number[] = []
-  n: number[] = []
-  b: number[] = []
-  s: number[] = []
-  i: number[] = []
-  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, bend: number, shade: number): number {
-    const l = Math.hypot(nx, ny, nz) || 1
-    this.p.push(x, y, z)
-    this.n.push(nx / l, ny / l, nz / l)
-    this.b.push(bend)
-    this.s.push(shade)
-    return this.p.length / 3 - 1
-  }
-  tri(a: number, b: number, c: number): void {
-    this.i.push(a, b, c)
-  }
-  done(): Shape {
-    return {
-      position: Float32Array.from(this.p),
-      normal: Float32Array.from(this.n),
-      bend: Float32Array.from(this.b),
-      shade: Float32Array.from(this.s),
-      index: Uint16Array.from(this.i),
-    }
-  }
-}
-
-/** A steady 0…1 from integers (shapes are the same every time). */
-function rnd(a: number, b: number): number {
-  const n = Math.sin(a * 12.9898 + b * 78.233 + 0.5) * 43758.5453
-  return n - Math.floor(n)
-}
-
-/**
- * A thin curved strip from (x, 0, z) up to `height`, leaning `lean` blocks outwards along (dx, dz)
- * by the tip, `width` at the root narrowing to a point; `segments` pieces (2–4). How much of an up
- * normal mixes in: `soft`.
- */
-function blade(
-  o: Builder,
-  x: number,
-  z: number,
-  dx: number,
-  dz: number,
-  height: number,
-  width: number,
-  lean: number,
-  segments: number,
-  soft: number,
-  shadeFrom = 0,
-): void {
-  // across the blade (perpendicular to its lean, flat)
-  const ax = -dz
-  const az = dx
-  let prevL = -1
-  let prevR = -1
-  for (let k = 0; k <= segments; k++) {
-    const t = k / segments
-    const off = lean * t * t
-    const cx = x + dx * off
-    const cz = z + dz * off
-    const y = height * (t - 0.12 * t * t * lean)
-    const w = width * 0.5 * (1 - t) ** 0.8
-    // the face normal points along the lean; mix in the sky
-    const nx = dx * (1 - soft)
-    const nz = dz * (1 - soft)
-    const ny = soft + 0.2
-    const shade = shadeFrom + (1 - shadeFrom) * t
-    if (k === segments) {
-      const tip = o.vert(cx, y, cz, nx, ny, nz, t, shade)
-      o.tri(prevL, prevR, tip)
-      break
-    }
-    const L = o.vert(cx - ax * w, y, cz - az * w, nx, ny, nz, t, shade)
-    const R = o.vert(cx + ax * w, y, cz + az * w, nx, ny, nz, t, shade)
-    if (prevL >= 0) {
-      o.tri(prevL, prevR, R)
-      o.tri(prevL, R, L)
-    }
-    prevL = L
-    prevR = R
-  }
-}
-
-/** The four corners of a box's faces (but the bottom): the face's normal, then corners as (side, top?, side). */
-const BOX_FACES: ReadonlyArray<readonly [number, number, number, ReadonlyArray<readonly [number, number, number]>]> = [
-  [
-    0,
-    1,
-    0,
-    [
-      [-1, 1, -1],
-      [-1, 1, 1],
-      [1, 1, 1],
-      [1, 1, -1],
-    ],
-  ],
-  [
-    1,
-    0,
-    0,
-    [
-      [1, 0, -1],
-      [1, 1, -1],
-      [1, 1, 1],
-      [1, 0, 1],
-    ],
-  ],
-  [
-    -1,
-    0,
-    0,
-    [
-      [-1, 0, 1],
-      [-1, 1, 1],
-      [-1, 1, -1],
-      [-1, 0, -1],
-    ],
-  ],
-  [
-    0,
-    0,
-    1,
-    [
-      [1, 0, 1],
-      [1, 1, 1],
-      [-1, 1, 1],
-      [-1, 0, 1],
-    ],
-  ],
-  [
-    0,
-    0,
-    -1,
-    [
-      [-1, 0, -1],
-      [-1, 1, -1],
-      [1, 1, -1],
-      [1, 0, -1],
-    ],
-  ],
-]
-/** How far up a wide blade stays two voxels across. */
-const FOOT = 0.55
-
-/**
- * A blade in voxels of `size` (blocks): a few thin upright boxes stepping along its lean, two voxels
- * across at the foot when it is `wide`, one at the tip.
- */
-function voxelBlade(o: Builder, x: number, z: number, dx: number, dz: number, height: number, wide: boolean, lean: number, soft: number, size: number): void {
-  const n = Math.max(1, Math.round(height / size))
-  const snap = (v: number) => Math.round(v / size) * size
-  // across the blade: along x or z, whichever the lean is not
-  const alongX = Math.abs(dx) < Math.abs(dz)
-  const box = (cx: number, cz: number, w: number, k0: number, k1: number) => {
-    const hx = (alongX ? w : 1) * size * 0.5
-    const hz = (alongX ? 1 : w) * size * 0.5
-    for (const [nx, ny, nz, corners] of BOX_FACES) {
-      const first = o.p.length / 3
-      for (const [a, top, c] of corners) {
-        const y = (top ? k1 : k0) * size
-        const t = Math.min(1, y / (n * size))
-        // the sides lean to the sky as the soft blades do, so a tuft is lit as one
-        o.vert(cx + a * hx, y, cz + c * hz, nx * (1 - soft * 0.6), ny + 0.3 + soft * 0.4, nz * (1 - soft * 0.6), t, t)
-      }
-      o.tri(first, first + 1, first + 2)
-      o.tri(first, first + 2, first + 3)
-    }
-  }
-  let from = 0
-  let px = snap(x)
-  let pz = snap(z)
-  let pw = wide ? 2 : 1
-  for (let k = 1; k <= n; k++) {
-    const t = (k + 0.5) / n
-    const cx = snap(x + dx * lean * t * t)
-    const cz = snap(z + dz * lean * t * t)
-    const w = wide && t < FOOT ? 2 : 1
-    if (k < n && cx === px && cz === pz && w === pw) continue
-    box(px, pz, pw, from, k)
-    from = k
-    px = cx
-    pz = cz
-    pw = w
-  }
-}
-
-/**
- * `blades` blades from a small root, fanning out softly with upward-biased normals for velvety grass.
- * With `voxel` (a voxel's size in blocks) the blades are drawn in little upright boxes instead.
- */
-export function tuftShape(blades: number, height: number, voxel = 0): Shape {
-  const o = new Builder()
-  for (let i = 0; i < blades; i++) {
-    const a = (i / blades) * Math.PI * 2 + rnd(i, 1) * 0.9
-    const r = 0.045 + rnd(i, 2) * 0.065
-    const dx = Math.cos(a)
-    const dz = Math.sin(a)
-    const h = height * (0.68 + rnd(i, 3) * 0.48)
-    const lean = 0.11 + rnd(i, 5) * 0.14
-    if (voxel) voxelBlade(o, dx * r, dz * r, dx, dz, h, true, lean, 0.88, voxel)
-    else blade(o, dx * r, dz * r, dx, dz, h, 0.072 + rnd(i, 4) * 0.03, lean, 3, 0.88)
-  }
-  return o.done()
-}
-
-/** A cell of short grass (a block square about the origin): `blades` single blades, each its own root; in voxels of `voxel` blocks if given. */
-export function turfShape(blades: number, height: number, voxel = 0): Shape {
-  const o = new Builder()
-  const root: number[] = []
-  const side = Math.max(1, Math.ceil(Math.sqrt(blades)))
-  for (let i = 0; i < blades; i++) {
-    // spread over a grid, off its lines
-    const x = ((i % side) + rnd(i, 31)) / side - 0.5
-    const z = ((Math.floor(i / side) + rnd(i, 32)) * side) / Math.max(1, Math.ceil(blades / side)) / side - 0.5
-    const a = rnd(i, 33) * Math.PI * 2
-    const h = height * (0.6 + rnd(i, 34) * 0.7)
-    const lean = height * (0.3 + rnd(i, 36) * 0.5)
-    if (voxel) voxelBlade(o, x, z, Math.cos(a), Math.sin(a), h, false, lean, 0.9, voxel)
-    else blade(o, x, z, Math.cos(a), Math.sin(a), h, 0.05 + rnd(i, 35) * 0.03, lean, 1, 0.9)
-    while (root.length < (o.p.length / 3) * 2) root.push(x, z)
-  }
-  return { ...o.done(), root: Float32Array.from(root) }
-}
-
-/** Tall grass gone to seed: thin bent stalks, each with a feathery head (shade -1, which the plugin colours). */
-export function plumeShape(height: number): Shape {
-  const o = new Builder()
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + rnd(i, 41)
-    const dx = Math.cos(a)
-    const dz = Math.sin(a)
-    const h = height * (0.75 + rnd(i, 42) * 0.35)
-    const lean = 0.1 + rnd(i, 43) * 0.12
-    const x = dx * 0.03
-    const z = dz * 0.03
-    blade(o, x, z, dx, dz, h, 0.018, lean, 3, 0.8)
-    blade(o, x, z, -dz, dx, h * 0.6, 0.05, 0.16, 3, 0.85)
-    // the head: a slim diamond along the stalk's end, from two sides
-    const tip = (t: number): [number, number, number] => [x + dx * lean * t * t, h * (t - 0.12 * t * t * lean), z + dz * lean * t * t]
-    for (const [sx, sz] of [
-      [-dz, dx],
-      [dx, dz],
-    ] as const) {
-      const [ax, ay, az] = tip(0.78)
-      const [bx, by, bz] = tip(0.92)
-      const [cx, cy, cz] = tip(1.12)
-      const lo = o.vert(ax, ay, az, dx * 0.3, 1, dz * 0.3, 0.8, -1)
-      const l = o.vert(bx - sx * 0.022, by, bz - sz * 0.022, dx * 0.3, 1, dz * 0.3, 0.9, -1)
-      const r = o.vert(bx + sx * 0.022, by, bz + sz * 0.022, dx * 0.3, 1, dz * 0.3, 0.9, -1)
-      const hi = o.vert(cx, cy, cz, dx * 0.3, 1, dz * 0.3, 1, -1)
-      o.tri(lo, l, r)
-      o.tri(l, hi, r)
-    }
-  }
-  return o.done()
-}
+import { Builder, HEAD, leaf, rnd, stem, type Shape } from './builder'
 
 /** A low dome of a few points round a centre (pebbles, leaves): `rim` vertices out at radius `r`. */
 function dome(
@@ -308,93 +41,250 @@ function dome(
   }
 }
 
-/** Three-leaved clover: a few sprigs, each three round leaves on a short stalk. */
-export function cloverShape(): Shape {
+/**
+ * Three-leaved clover: sprigs of three heart-shaped leaves on a stalk, lighter along the middle, some lower than
+ * others; the fine one has a round head in flower over them.
+ */
+export function cloverShape(fine = false): Shape {
   const o = new Builder()
-  for (let s = 0; s < 4; s++) {
-    const a = rnd(s, 7) * Math.PI * 2
-    const r = 0.04 + rnd(s, 8) * 0.12
+  const sprigs = 7
+  for (let s = 0; s < sprigs; s++) {
+    const a = (s / sprigs) * Math.PI * 2 + rnd(s, 7) * 0.8
+    const r = s === 0 ? 0.01 : 0.055 + rnd(s, 8) * 0.12
     const x = Math.cos(a) * r
     const z = Math.sin(a) * r
-    const h = 0.07 + rnd(s, 9) * 0.06
-    blade(o, x, z, Math.cos(a), Math.sin(a), h, 0.02, 0.02, 1, 0.5)
+    const h = 0.055 + rnd(s, 9) * 0.065
+    const size = 0.052 + rnd(s, 10) * 0.018
+    if (fine)
+      stem(
+        o,
+        [
+          [x * 0.6, -0.01, z * 0.6, 0.004],
+          [x, h, z, 0.003],
+        ],
+        3,
+        [0, 0.7],
+        [0, 0.5],
+      )
     for (let l = 0; l < 3; l++) {
-      const b = a + (l / 3) * Math.PI * 2
-      dome(o, x + Math.cos(b) * 0.045, h, z + Math.sin(b) * 0.045, 0.045, 6, 0.012, 1, 1, 0.75, 1)
+      leaf(
+        o,
+        {
+          x,
+          y: h,
+          z,
+          yaw: a + (l / 3) * Math.PI * 2 + rnd(s, 12) * 2,
+          rise: 0.32,
+          curl: -0.5,
+          length: size,
+          width: size * 1.12,
+          cup: fine ? 0.35 : 0,
+          outline: 'heart',
+          rows: fine ? 4 : 2,
+          cols: fine ? 2 : 1,
+        },
+        { soft: 0.6, from: 0.35, to: 0.8 + rnd(s, 13) * 0.2, bendFrom: 0.7, bendTo: 0.8, rib: fine ? 0.35 : 0 },
+      )
+    }
+  }
+  if (fine) {
+    // a head in flower: little tubes all round a ball, so its outline is not smooth
+    const h = 0.155
+    stem(
+      o,
+      [
+        [0.02, -0.01, 0.01, 0.005],
+        [0.03, h, 0.02, 0.004],
+      ],
+      3,
+      [0, 1],
+      [0, 0.7],
+    )
+    const florets = 22
+    for (let k = 0; k < florets; k++) {
+      const up = 1 - ((k + 0.5) / florets) * 1.45
+      const spec = {
+        x: 0.03,
+        y: h + 0.012,
+        z: 0.02,
+        yaw: k * 2.4,
+        rise: Math.asin(up),
+        curl: 0.3,
+        length: 0.026,
+        width: 0.021,
+        cup: 0.5,
+        outline: 'petal' as const,
+        rows: 2,
+        cols: 1,
+      }
+      leaf(o, spec, { soft: 0.5, from: HEAD - 0.35, to: HEAD, bendFrom: 1, bendTo: 1 })
     }
   }
   return o.done()
 }
 
-/** A smooth stone, flatter than round: a ring of points under a domed top. */
-export function pebbleShape(): Shape {
+/** A smooth stone, flatter than round and a little lopsided. */
+export function pebbleShape(fine = false): Shape {
   const o = new Builder()
-  const rim = 9
+  const rim = fine ? 16 : 9
+  const rings = fine ? 5 : 2
   const r = 0.12
-  const top = o.vert(0, 0.07, 0, 0, 1, 0, 0, 1)
-  const ring: number[] = []
-  for (let k = 0; k < rim; k++) {
-    const a = (k / rim) * Math.PI * 2
-    const rr = r * (0.8 + 0.35 * rnd(k, 11))
-    ring.push(o.vert(Math.cos(a) * rr * 0.6, 0.045, Math.sin(a) * rr * 0.6, Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6, 0, 0.8))
-  }
-  const base: number[] = []
-  for (let k = 0; k < rim; k++) {
-    const a = (k / rim) * Math.PI * 2
-    const rr = r * (0.8 + 0.35 * rnd(k, 11))
-    base.push(o.vert(Math.cos(a) * rr, 0.0, Math.sin(a) * rr, Math.cos(a), 0.2, Math.sin(a), 0, 0.45))
-  }
-  for (let k = 0; k < rim; k++) {
-    const n = (k + 1) % rim
-    o.tri(top, ring[n]!, ring[k]!)
-    o.tri(ring[k]!, ring[n]!, base[n]!)
-    o.tri(ring[k]!, base[n]!, base[k]!)
+  const top = o.vert(0, 0.072, 0, 0, 1, 0, 0, 1)
+  const wide = (a: number) => r * (1 + 0.13 * Math.sin(a * 2 + 0.7) + 0.07 * Math.sin(a * 3 + 2.1))
+  let before: number[] = []
+  for (let q = 1; q <= rings; q++) {
+    // (from the top down past the widest line, a little into the ground)
+    const down = (q / rings) * Math.PI * 0.56
+    const ring: number[] = []
+    for (let k = 0; k < rim; k++) {
+      const a = (k / rim) * Math.PI * 2
+      const out = Math.sin(down) ** 0.8 * wide(a)
+      const y = 0.012 + 0.06 * Math.cos(down) * (1 + 0.12 * Math.cos(a))
+      ring.push(
+        o.vert(
+          Math.cos(a) * out,
+          Math.max(0, y),
+          Math.sin(a) * out,
+          Math.cos(a) * Math.sin(down),
+          Math.cos(down) * 1.6 + 0.12,
+          Math.sin(a) * Math.sin(down),
+          0,
+          1 - 0.6 * (q / rings) ** 1.6,
+        ),
+      )
+    }
+    for (let k = 0; k < rim; k++) {
+      const n = (k + 1) % rim
+      if (q === 1) o.tri(top, ring[n]!, ring[k]!)
+      else {
+        o.tri(before[k]!, before[n]!, ring[n]!)
+        o.tri(before[k]!, ring[n]!, ring[k]!)
+      }
+    }
+    before = ring
   }
   return o.done()
 }
 
-/** A scallop shell: a ribbed fan, lighter on the ribs. */
-export function shellShape(): Shape {
+/** A scallop shell: a domed fan of ribs, lighter on the ribs, with two little ears at the hinge. */
+export function shellShape(fine = false): Shape {
   const o = new Builder()
-  const ribs = 7
+  const ribs = 8
   const r = 0.13
-  const hinge = o.vert(0, 0.02, -r * 0.45, 0, 1, 0, 0, 0.6)
-  const edge: number[] = []
-  for (let k = 0; k <= ribs * 2; k++) {
-    const a = Math.PI * 0.15 + (k / (ribs * 2)) * Math.PI * 0.7
-    const rib = k % 2 === 0
-    const rr = r * (rib ? 1 : 0.93)
-    const x = Math.cos(a) * rr
-    const z = Math.sin(a) * rr - r * 0.45
-    edge.push(o.vert(x, rib ? 0.03 : 0.012, z, x, 1.2, z, 0, rib ? 1 : 0.55))
+  const rows = fine ? 5 : 2
+  const steps = ribs * 2
+  const z0 = -r * 0.45
+  const hinge = o.vert(0, 0.012, z0, 0, 1, 0, 0, 0.45)
+  let before: number[] = []
+  for (let q = 1; q <= rows; q++) {
+    const u = q / rows
+    const line: number[] = []
+    for (let k = 0; k <= steps; k++) {
+      const a = Math.PI * 0.14 + (k / steps) * Math.PI * 0.72
+      const rib = k % 2 === 0
+      const rr = r * u * (u === 1 && !rib ? 0.94 : 1)
+      // domed: highest a third of the way out, its edge on the sand
+      const y = 0.012 + 0.05 * Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.1)) * Math.sin(a) ** 1.5 + (rib ? 0.006 * u : 0)
+      const side = rib ? 0 : (k % 4 === 1 ? 0.35 : -0.35) * u
+      line.push(
+        o.vert(
+          Math.cos(a) * rr,
+          y,
+          Math.sin(a) * rr + z0,
+          Math.cos(a) * u * 0.6 + side,
+          1,
+          Math.sin(a) * (u - 0.35),
+          0,
+          (rib ? 1 : 0.5) * (0.62 + 0.38 * Math.abs(Math.sin(u * 7))),
+        ),
+      )
+    }
+    for (let k = 0; k < steps; k++) {
+      if (q === 1) o.tri(hinge, line[k + 1]!, line[k]!)
+      else {
+        o.tri(before[k]!, before[k + 1]!, line[k + 1]!)
+        o.tri(before[k]!, line[k + 1]!, line[k]!)
+      }
+    }
+    before = line
   }
-  for (let k = 0; k < edge.length - 1; k++) o.tri(hinge, edge[k + 1]!, edge[k]!)
+  for (const s of [-1, 1]) {
+    const a = o.vert(s * 0.04, 0.012, z0 - 0.008, 0, 1, 0, 0, 0.8)
+    const b = o.vert(s * 0.036, 0.016, z0 + 0.026, 0, 1, 0, 0, 0.6)
+    if (s > 0) o.tri(hinge, b, a)
+    else o.tri(hinge, a, b)
+  }
   return o.done()
 }
 
-/** A clump of reeds: tall leaves and a stalk with a brown seed head (shade 0 on the head, which the plugin colours). */
-export function reedShape(height: number): Shape {
+/**
+ * A clump of reeds: long leaves folded along the middle, bowing over near their ends, and one or two round
+ * stalks, each with a velvet head (which the plugin colours) and the dry spike over it.
+ */
+export function reedShape(height: number, fine = false): Shape {
   const o = new Builder()
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + rnd(i, 21)
-    blade(o, Math.cos(a) * 0.04, Math.sin(a) * 0.04, Math.cos(a), Math.sin(a), height * (0.7 + rnd(i, 22) * 0.4), 0.05, 0.25 + rnd(i, 23) * 0.2, 4, 0.4, 0.15)
+  for (let i = 0; i < 6; i++) {
+    const yaw = (i / 6) * Math.PI * 2 + rnd(i, 21) * 0.8
+    const tall = i % 2 === 0
+    leaf(
+      o,
+      {
+        x: Math.cos(yaw) * 0.035,
+        y: 0,
+        z: Math.sin(yaw) * 0.035,
+        yaw,
+        rise: 1.5 - rnd(i, 23) * 0.12,
+        curl: tall ? -0.55 - rnd(i, 24) * 0.3 : -1.1 - rnd(i, 24) * 0.5,
+        length: height * (tall ? 1.12 + rnd(i, 22) * 0.25 : 0.85 + rnd(i, 22) * 0.2),
+        width: 0.055 + rnd(i, 25) * 0.015,
+        cup: 0.55,
+        outline: 'blade',
+        rows: fine ? 6 : 4,
+        cols: fine ? 2 : 1,
+      },
+      { soft: 0.55, from: 0.12, to: 1, rib: fine ? 0.12 : 0 },
+    )
   }
-  // the stalk, and a seed head on it (a little column of six sides)
-  blade(o, 0, 0, 1, 0, height * 1.15, 0.025, 0.03, 3, 0.4, 0.15)
-  const y0 = height * 1.0
-  const y1 = height * 1.18
-  const r = 0.035
-  const lo: number[] = []
-  const hi: number[] = []
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2
-    lo.push(o.vert(Math.cos(a) * r, y0, Math.sin(a) * r, Math.cos(a), 0.3, Math.sin(a), 1, -1))
-    hi.push(o.vert(Math.cos(a) * r, y1, Math.sin(a) * r, Math.cos(a), 0.6, Math.sin(a), 1, -1))
-  }
-  for (let k = 0; k < 6; k++) {
-    const n = (k + 1) % 6
-    o.tri(lo[k]!, hi[n]!, lo[n]!)
-    o.tri(lo[k]!, hi[k]!, hi[n]!)
+  for (const [x, z, top, lean] of [
+    [0.01, 0.0, 1.34, 0.05],
+    [-0.05, 0.06, 1.08, -0.09],
+  ] as const) {
+    const h = height * top
+    const at = (t: number): [number, number, number] => [x + lean * t * t, h * t, z + lean * 0.5 * t * t]
+    stem(
+      o,
+      [0, 0.4, 0.82].map((t) => [...at(t), 0.013 - 0.004 * t] as const),
+      fine ? 5 : 3,
+      [0, 0.82],
+      [0.2, 0.75],
+    )
+    // the head: round at both ends
+    const head = (
+      fine
+        ? [
+            [0.8, 0.006],
+            [0.815, 0.026],
+            [0.84, 0.034],
+            [0.94, 0.034],
+            [0.965, 0.026],
+            [0.98, 0.006],
+          ]
+        : [
+            [0.8, 0.006],
+            [0.83, 0.034],
+            [0.95, 0.034],
+            [0.98, 0.006],
+          ]
+    ).map(([t, r]) => [...at(t!), r!] as const)
+    stem(o, head, fine ? 8 : 5, [0.8, 0.98], [HEAD - 0.12, HEAD])
+    if (fine)
+      stem(
+        o,
+        [0.975, 1.06].map((t, k) => [...at(t), k ? 0.002 : 0.006] as const),
+        3,
+        [0.97, 1],
+        [0.9, 1],
+      )
   }
   return o.done()
 }
@@ -451,66 +341,134 @@ export function bushShape(): Shape {
   return o.done()
 }
 
-/**
- * A wildflower sprig: a thin stem with two leaves and a round flower head (shade -1 on the petals,
- * which the plugin colours per flower), a lighter eye in the middle.
- */
+/** A wildflower sprig: a thin stem with two leaves and a flower of five round petals (which the plugin colours), its eye darker. */
 export function bloomShape(height: number): Shape {
   const o = new Builder()
-  blade(o, 0, 0, 1, 0, height, 0.018, 0.02, 2, 0.4, 0.1)
-  blade(o, 0.01, 0, 1, 0.3, height * 0.45, 0.04, 0.09, 2, 0.6)
-  blade(o, -0.01, 0, -1, -0.2, height * 0.35, 0.035, 0.08, 2, 0.6)
-  // the head: five petals round a centre, facing up and a little sideways
-  const y = height
+  stem(
+    o,
+    [
+      [0, -0.01, 0, 0.009],
+      [0.012, height * 0.55, 0.006, 0.007],
+      [0, height, 0, 0.006],
+    ],
+    4,
+    [0, 1],
+    [0.1, 0.8],
+  )
+  for (const [yaw, size, at] of [
+    [0.4, 0.5, 0.12],
+    [3.4, 0.42, 0.28],
+  ] as const)
+    leaf(
+      o,
+      { x: 0, y: height * at, z: 0, yaw, rise: 0.9, curl: -1.2, length: height * size, width: height * 0.17, cup: 0.4, outline: 'leaf', rows: 4, cols: 2 },
+      { soft: 0.6, from: 0.3, to: 1, bendFrom: at, bendTo: at + 0.2 },
+    )
   const petals = 5
-  const c = o.vert(0, y + 0.012, 0, 0, 1, 0, 1, -1)
-  const ring: number[] = []
-  for (let k = 0; k < petals * 2; k++) {
-    const a = (k / (petals * 2)) * Math.PI * 2
-    const r = k % 2 === 0 ? 0.11 : 0.05
-    ring.push(o.vert(Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3, 1, -1))
-  }
-  for (let k = 0; k < ring.length; k++) o.tri(c, ring[(k + 1) % ring.length]!, ring[k]!)
+  for (let k = 0; k < petals; k++)
+    leaf(
+      o,
+      {
+        x: 0,
+        y: height,
+        z: 0,
+        yaw: (k / petals) * Math.PI * 2,
+        rise: 0.42,
+        curl: -0.5,
+        length: 0.11,
+        width: 0.105,
+        cup: 0.22,
+        outline: 'petal',
+        rows: 4,
+        cols: 2,
+      },
+      { soft: 0.5, from: HEAD - 0.4, to: HEAD, bendFrom: 1, bendTo: 1 },
+    )
   return o.done()
 }
 
 /**
  * A soft compact weed: low rounded rosette leaves, a few gentle upright sprouts and `stalks` short
- * seed stalks with a pale dandelion puff on top — blends organically into the lawn instead of spiky agaves.
+ * seed stalks, each with a pale round clock of seeds on top.
  */
 export function weedShape(height: number, stalks: number): Shape {
   const o = new Builder()
-  const leaves = 6
+  const leaves = 8
   for (let i = 0; i < leaves; i++) {
-    const a = (i / leaves) * Math.PI * 2 + rnd(i, 11) * 0.45
-    const dx = Math.cos(a)
-    const dz = Math.sin(a)
-    // low, broad, soft-lit leaves
-    blade(o, dx * 0.025, dz * 0.025, dx, dz, height * (0.28 + rnd(i, 12) * 0.12), 0.13 + rnd(i, 13) * 0.03, 0.2 + rnd(i, 14) * 0.06, 3, 0.88, 0.15)
+    const yaw = (i / leaves) * Math.PI * 2 + rnd(i, 11) * 0.45
+    leaf(
+      o,
+      {
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw,
+        rise: 0.75 + rnd(i, 12) * 0.35,
+        curl: -0.95,
+        length: 0.24 + rnd(i, 14) * 0.08,
+        width: 0.085,
+        cup: 0.35,
+        outline: 'leaf',
+        rows: 4,
+        cols: 2,
+      },
+      { soft: 0.7, from: 0.12, to: 0.95, rib: 0.18 },
+    )
   }
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + rnd(i, 15) * 1.1
-    blade(o, 0, 0, Math.cos(a), Math.sin(a), height * (0.58 + rnd(i, 16) * 0.22), 0.065, 0.09 + rnd(i, 17) * 0.07, 3, 0.86, 0.1)
-  }
+  for (let i = 0; i < 3; i++)
+    leaf(
+      o,
+      {
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: (i / 3) * Math.PI * 2 + rnd(i, 15),
+        rise: 1.35,
+        curl: -0.6,
+        length: height * (0.62 + rnd(i, 16) * 0.22),
+        width: 0.05,
+        cup: 0.4,
+        outline: 'leaf',
+        rows: 4,
+        cols: 2,
+      },
+      { soft: 0.7, from: 0.1, to: 1 },
+    )
   for (let i = 0; i < stalks; i++) {
     const a = rnd(i, 18) * Math.PI * 2
-    const dx = Math.cos(a)
-    const dz = Math.sin(a)
     const h = height * (0.82 + rnd(i, 19) * 0.24)
-    const lean = 0.04 + rnd(i, 20) * 0.05
-    blade(o, dx * 0.02, dz * 0.02, dx, dz, h, 0.022, lean, 2, 0.78, 0.25)
-    // the seed puff: a small soft tuft over the stalk's top
-    const tx = dx * (0.02 + lean)
-    const tz = dz * (0.02 + lean)
-    const ty = h * (1 - 0.12 * lean) + 0.01
-    const c = o.vert(tx, ty + 0.036, tz, 0, 1, 0, 1, -1)
-    const ring: number[] = []
-    for (let k = 0; k < 8; k++) {
-      const b = (k / 8) * Math.PI * 2
-      const r = k % 2 === 0 ? 0.05 : 0.038
-      ring.push(o.vert(tx + Math.cos(b) * r, ty, tz + Math.sin(b) * r, Math.cos(b) * 0.4, 1, Math.sin(b) * 0.4, 1, -1))
+    const lean = 0.05 + rnd(i, 20) * 0.05
+    const x = Math.cos(a) * lean
+    const z = Math.sin(a) * lean
+    stem(
+      o,
+      [
+        [0, 0, 0, 0.008],
+        [x * 0.4, h * 0.6, z * 0.4, 0.007],
+        [x, h, z, 0.005],
+      ],
+      4,
+      [0, 1],
+      [0.2, 0.8],
+    )
+    const seeds = 18
+    for (let k = 0; k < seeds; k++) {
+      const spec = {
+        x,
+        y: h + 0.01,
+        z,
+        yaw: k * 2.4,
+        rise: Math.asin(1 - ((k + 0.5) / seeds) * 1.7),
+        curl: 0,
+        length: 0.05,
+        width: 0.02,
+        cup: 0,
+        outline: 'petal' as const,
+        rows: 1,
+        cols: 1,
+      }
+      leaf(o, spec, { soft: 0.5, from: HEAD - 0.45, to: HEAD, bendFrom: 1, bendTo: 1 })
     }
-    for (let k = 0; k < ring.length; k++) o.tri(c, ring[(k + 1) % ring.length]!, ring[k]!)
   }
   return o.done()
 }

@@ -45,3 +45,12 @@ export function turfBladesFor(density: number, turf: { blades: number; from: num
 export function zoomGrowth(pixelsPerBlock: number, fadeOut: number, fadeIn: number): number {
   return fadeIn > fadeOut ? Math.min(1, Math.max(0, (pixelsPerBlock - fadeOut) / (fadeIn - fadeOut))) : 1
 }
+
+/**
+ * How far round the focus the fine grass stands (blocks) at this zoom: all of `distance` a third above `pixels` a block,
+ * drawing in to nothing at it. Where fewer plants are drawn (`density` under 1: a lower quality) it is that much smaller, under `least` none.
+ */
+export function closeRadius(pixelsPerBlock: number, density: number, c: { distance: number; pixels: number; least: number }): number {
+  if (density < c.least) return 0
+  return c.distance * Math.min(1, density) * Math.min(1, Math.max(0, (pixelsPerBlock / Math.max(1, c.pixels) - 1) * 3))
+}

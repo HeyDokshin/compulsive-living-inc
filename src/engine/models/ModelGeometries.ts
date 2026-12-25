@@ -9,10 +9,11 @@ import type { MeshModel } from './MeshLibrary'
 import type { ModelFabrics } from './ModelFabrics'
 import { flatGeometry, pictureTexture, PLAIN_GLOSS, resolveColors, setGlow, toGeometry } from './modelGeometry'
 import type { CharacterLook } from './modelTypes'
+import { buildPlant } from './plantMesh'
 import { buildSdfGeometry } from './sdfBody'
 import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { buildThing, flatAxis, flatPicture, type ModelBuild } from './thingMesh'
-import { buildVoxelGeometry, type VoxelModel } from './voxelModel'
+import { buildVoxelGeometry, defaultPivot, type VoxelModel } from './voxelModel'
 
 /** Geometries of models as they are drawn (blocks, soft-edged, round, from shapes, flat pictures, glTF), cached by look. */
 export class ModelGeometries {
@@ -45,6 +46,22 @@ export class ModelGeometries {
       if (!geo) {
         geo = own.geometry.clone().translate(-pivot[0], -pivot[1], -pivot[2])
         geo.userData.shared = true
+        this.cache.set(key, geo)
+      }
+      return { geo, key }
+    }
+    if (def.plant && this.host.look.round) {
+      const key = `${id}|plant|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}`
+      let geo = this.cache.get(key)
+      if (!geo) {
+        const data = buildPlant(def.plant, def.palette)
+        geo = toGeometry(data, resolveColors(model, def, palette))
+        const color = geo.getAttribute('color')
+        data.tone.forEach((k, i) => color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k))
+        // (it is drawn from where it stands, a voxel model from its corner)
+        const [x, y, z] = defaultPivot(model)
+        geo.translate(x - pivot[0], y - pivot[1], z - pivot[2])
+        geo.computeBoundingSphere()
         this.cache.set(key, geo)
       }
       return { geo, key }
@@ -146,7 +163,7 @@ export class ModelGeometries {
       }
       return { geo, key }
     }
-    if (!this.host.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
+    if (def.plant || !this.host.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
     const lodKey = `${baseKey}|lod`
     if (this.lodMisses.has(lodKey)) return undefined
     let lodGeo = this.cache.get(lodKey)

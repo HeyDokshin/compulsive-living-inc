@@ -66,6 +66,8 @@ export interface StyleOptions {
    * on. Every blade by itself hides under the snow (with `hideUnderSnow`), on trails and in puddles.
    */
   rooted?: boolean
+  /** Petals and leaves on a two-sided Lambert material: the back is lit from the sky as the front is, a little dimmer, and the sun behind them glows through. */
+  thin?: boolean
   /** A thing standing outdoors: snow lies on it, rain wets it, lamps light it (see surfaceWeather.ts). */
   weather?: boolean
 }
@@ -78,6 +80,24 @@ uniform vec2 uCurveDir;
 uniform float uWaterSpeed;
 uniform float uWind;
 ${WIND_GLSL}`
+
+/** What `thin` adds to the fragment shader. */
+function thinLight(fragment: string): string {
+  return (
+    fragment
+      // (three turns the normal round on the back; turned round again it is the upward one)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= 0.88;')
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          float through = pow(clamp(dot(-normalize(vViewPosition), directLight.direction), 0.0, 1.0), 2.0);
+          reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * (0.05 + 0.3 * through);
+        #endif`,
+      )
+  )
+}
 
 const ROOTED_DECLS = `
 attribute vec2 root;
@@ -182,6 +202,7 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
         .replace('#include <common>', '#include <common>\n' + GI_FRAGMENT_DECLS)
         .replace('#include <lights_fragment_begin>', () => GI_FRAGMENT)
     }
+    if (opts.thin) shader.fragmentShader = thinLight(shader.fragmentShader)
     if (opts.waterEffect) {
       applyWaterLight(uniforms, shader, opts.waterEffect)
     }
@@ -192,7 +213,7 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
     }
   }
   material.customProgramCacheKey = () =>
-    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
+    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}${opts.thin ? ':thin' : ''}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
   material.needsUpdate = true
   return opts.weather ? withWeather(uniforms, material) : material
 }

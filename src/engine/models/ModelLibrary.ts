@@ -24,6 +24,7 @@ import { leafMaterial, leafShadow } from './leafMaterial'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
 import { mergeStill, sortedMesh, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
+import { createPlantMaterial } from './plantMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
 import { chimneysFor, lampsFor, leafColors, leafKey, placeMatrices, resolveColors } from './modelGeometry'
@@ -518,6 +519,11 @@ export class ModelLibrary {
       if (!m) {
         this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, leafColors(palette!))))
       }
+      return m
+    }
+    if (def.plant?.still === false && this.look.round) {
+      const m = this.fabricMaterials.get('plant') ?? createPlantMaterial(this.uniforms)
+      this.fabricMaterials.set('plant', m)
       return m
     }
     if (def.opticalFinish) {
