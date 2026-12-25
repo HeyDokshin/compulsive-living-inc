@@ -15,4 +15,29 @@
       { d: 'M36 78Q41 75 46 78T56 78T66 78M36 86Q41 83 46 86T56 86', line: '#7d6b58', width: 1.6 },
     ],
   },
+  {
+    // over the greenhouse door: a sprout in a ring
+    id: 'projects:sprout', size: [116, 116],
+    ink: [
+      { d: 'M58 8A50 50 0 1 0 58 108A50 50 0 1 0 58 8Z', line: '#4a8a7c', width: 4 },
+      { d: 'M58 16A42 42 0 1 0 58 100A42 42 0 1 0 58 16Z', line: '#d9a441', width: 1.6 },
+      { d: 'M30 80Q44 70 58 75T86 80Q72 90 58 88T30 80Z', fill: '#9a6d48' },
+      { d: 'M58 76Q55 60 59 42', line: '#5f9a3c', width: 5 },
+      { d: 'M58 50Q38 52 29 31Q52 25 58 50Z', fill: '#74b047' },
+      { d: 'M59 46Q64 24 87 27Q84 48 59 46Z', fill: '#86c05a' },
+      { d: 'M35 34Q48 38 57 49M82 31Q68 34 60 45', line: '#5f9a3c', width: 1.6 },
+    ],
+  },
+  {
+    // the plan of it, drawn at the kitchen table
+    id: 'projects:glasshouse_plan', size: [120, 92],
+    ink: [
+      { d: 'M6 6H114V86H6Z', line: '#8fb3c4', width: 1.4 },
+      { d: 'M18 70V42L58 20L98 42V70Z', line: '#3f6f8c', width: 2.4 },
+      { d: 'M18 42H98M34 34V70M46 27V70M70 27V70M84 34V70', line: '#3f6f8c', width: 1.4 },
+      { d: 'M50 70V54A8 8 0 0 1 66 54V70', line: '#3f6f8c', width: 2 },
+      { d: 'M18 78H98M18 75V81M98 75V81', line: '#c9762f', width: 1.4 },
+      { text: '7', at: [58, 81], size: 9, color: '#c9762f' },
+    ],
+  },
 ]

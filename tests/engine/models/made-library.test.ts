@@ -62,6 +62,14 @@ describe('a made thing', () => {
     expect(lib.createVoxel('test:cupboard').children).toHaveLength(1)
   })
 
+  it('has a light copy for far away, in one piece', () => {
+    const corners = (o: Object3D) => meshes(o).reduce((n, m) => n + m.geometry.index!.count, 0)
+    const far = lib.createVoxel('test:cupboard', { far: true })
+    expect(far.getObjectByName('door')).toBeUndefined()
+    expect(corners(far)).toBeLessThan(corners(lib.createVoxel('test:cupboard')) * 0.6)
+    expect(box(far).max.y).toBeCloseTo(12 / 16, 1)
+  })
+
   it('is drawn once for each finish of what stands still and of each part', () => {
     expect(meshes(lib.createVoxel('test:cupboard'))).toHaveLength(4)
     const one = meshes(lib.createVoxel('test:cupboard')).map((m) => m.material)
@@ -134,7 +142,14 @@ describe('made things of the game', () => {
   }
   /** Triangles near by: a thing that stands alone on the island may have more. */
   const MOST = 4500
-  const ALONE: Record<string, number> = { 'projects:stars': 8000 }
+  const ALONE: Record<string, number> = {
+    'projects:stars': 8000,
+    // (a building, in parts)
+    'projects:glasshouse_front': 8500,
+    'projects:glasshouse_roof': 7500,
+    'projects:glasshouse_back': 6000,
+    'projects:glasshouse_beds': 5500,
+  }
 
   it.each(all.map((d) => [d.id, d] as const))('%s has its colours and pictures, and is no heavier than it may be', (id, def) => {
     const made = def.made!
