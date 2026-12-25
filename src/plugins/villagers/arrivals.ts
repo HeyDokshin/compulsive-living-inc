@@ -1,7 +1,7 @@
 /**
- * Who moves in next. Neighbours with a story to tell come first and may move in though the island is
- * full — but not one after another: while there is room, every second newcomer is one without a story,
- * so the rest of the island's people are met too (HEY-165).
+ * Who moves in next. Neighbours with a story to tell come first (and, with `firstOverLimit`, move in
+ * though the island is full), but not one after another: while there is room, every second newcomer is
+ * one without a story, so the rest of the island's people are met too (HEY-165).
  */
 import { seededRandom } from '@sdk'
 
