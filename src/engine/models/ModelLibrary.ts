@@ -142,7 +142,7 @@ export class ModelLibrary {
   /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
   createVoxel(
     id: string,
-    opts: { scale?: number; palette?: Record<string, string>; finish?: Finish; pattern?: Pattern; shadow?: boolean; weather?: boolean } = {},
+    opts: { scale?: number; palette?: Record<string, string>; finish?: Finish; pattern?: Pattern; shadow?: boolean; weather?: boolean; far?: boolean } = {},
   ): Object3D {
     const group = new Group()
     group.name = id
@@ -151,7 +151,7 @@ export class ModelLibrary {
       if (def.winged && this.look.round) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
-      const o = def.made ? this.made.object(id, def, pivot, opts) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
+      const o = def.made ? this.made.object(id, def, pivot, opts, opts.far) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
       if (!o) return
       o.scale.setScalar(s)
       o.traverse((part) => {
