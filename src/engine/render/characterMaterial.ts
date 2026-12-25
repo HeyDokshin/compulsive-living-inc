@@ -1,5 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
-import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Material, type Texture } from 'three'
+import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Texture } from 'three'
 import { SHEEN_GLSL } from './sheen'
 import { stylize } from './style'
 import { WIND_DELAY, WIND_DIR } from './wind'
@@ -34,6 +34,8 @@ export const createPlushUniforms = () => ({
   uBump: { value: 0.6 },
   /** How deep the shade lies on the side turned from the sun and under the figure's own shadow. */
   uShade: { value: 0.45 },
+  /** How much more of the light around a skinned character takes than a wall would. */
+  uFill: { value: 0.6 },
 })
 
 const PLUSH_DECLS = `
@@ -56,25 +58,6 @@ const SUN_AFTER_LIGHTS = `#include <lights_fragment_begin>
     sunFull = directionalLights[0].color;
   #endif
 `
-
-/**
- * The form shade alone, for a material that is not plush (skinned characters from files): the far
- * side and what the figure shadows on itself lie in the same deeper shade as on every other figure.
- */
-export function withFormShade<T extends Material>(uniforms: SceneUniforms, material: T): T {
-  const prev = material.onBeforeCompile
-  const prevKey = material.customProgramCacheKey.bind(material)
-  material.onBeforeCompile = (shader, renderer) => {
-    prev.call(material, shader, renderer)
-    shader.uniforms.uShade = uniforms.plush.uShade
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uShade;\n' + SHEEN_GLSL)
-      .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
-      .replace('#include <opaque_fragment>', 'outgoingLight *= sheenFormOf(dot(normal, sunDir), sunCol, sunFull, uShade);\n#include <opaque_fragment>')
-  }
-  material.customProgramCacheKey = () => prevKey() + '|form'
-  return material
-}
 
 export interface FurLook {
   /** Strand length (voxels). */
@@ -160,7 +143,10 @@ const RIM = `
     // warm subsurface bounce + grazing felt fuzz
     vec3 sssTint = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 0.94, 0.86) + vec3(0.05, 0.015, 0.01), 0.55 * (1.0 - glossVal));
     outgoingLight += sssTint * sunCol * (wrap * 0.28);
-    outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.28) * (rim * (vec3(uRim) + sunFull * (back * uRimBack)) + velvet * 0.14);
+    // (as bright as the sky and the sun are, in the thing's own colour: a white edge of its own was a halo, day and night)
+    vec3 sky = min(irradiance * RECIPROCAL_PI, vec3(1.0));
+    float reached = clamp(dot(sunCol, vec3(1.0)) / max(1e-4, dot(sunFull, vec3(1.0))), 0.0, 1.0);
+    outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.1) * (rim * (sky * uRim + sunFull * (back * uRimBack * (0.12 + 0.3 * reached))) + sky * (velvet * 0.14));
     // crisp specular highlight on leather boots, raincoats, glasses, brass buttons & wet noses
     // (glaze and glass: the same, with a clean-edged spark on top — \`sheen.ts\`)
     if (glossVal > 0.02) {

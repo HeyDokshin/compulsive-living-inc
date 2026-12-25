@@ -1,21 +1,48 @@
 // Plush SDF villager species heads, bodies, paws, wings, talons, tails, quills, held props, and houses.
 [
   // Skinned residents (content/villagers/models/*.glb, made by tools/models/rig_fit.py): they play the player's clips.
-  { id: 'villagers:bublik', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.064, -0.065], scale: [0.127, 0.112, 0.13] }, height: 1.45, light: 'villagers:bublik_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
+  { id: 'villagers:bublik', skinned: {
+    eyes: { left: [0.122, 1.339], right: [-0.123, 1.339], size: [0.034, 0.037], front: 0.05, color: '#1c1210', lid: '#4a403a', drawn: true },
+    mouth: { at: [0, 1.152], wide: 0.05 },
+    surfaces: [
+      { color: '#393e2c', is: 'cloth', from: 0.25, to: 1.2 }, { color: '#474537', is: 'cloth', from: 0.3, to: 1.2 }, { color: '#2f301f', is: 'cloth', to: 0.6 },
+      { color: '#e1d3ca', is: 'fur', from: 1.05 }, { color: '#3a302c', is: 'fur', from: 1.12 }, { color: '#645b57', is: 'fur' },
+      { color: '#bcaea0', is: 'fur', from: 1.05 }, { color: '#b8842f', is: 'wool', from: 0.5, to: 1.12 }, { color: '#b58f4f', is: 'metal', from: 1.25, to: 1.45 },
+      { color: '#2a1c18', is: 'gloss', from: 1.17, to: 1.29 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.064, -0.065], scale: [0.127, 0.112, 0.13] }, height: 1.45, light: 'villagers:bublik_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
       soft: [
         { bone: 'spine005', from: [0.27, 1.5, -0.07], to: [0.3, 1.64, -0.07], size: [0.1, 0.1, 0.08], mirror: true, freq: 5, most: 8 },
         { bone: 'spine001', from: [0, 0.75, -0.27], to: [0, 0.32, -0.33], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
     },
   },
-  { id: 'villagers:gvozdik', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.205, 0], scale: [0.145, 0.112, 0.139] }, height: 1.52, light: 'villagers:gvozdik_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' },
+  { id: 'villagers:gvozdik', skinned: {
+    eyes: { left: [0.156, 1.569], right: [-0.156, 1.569], size: [0.039, 0.039], front: 0.1, color: '#16120f', lid: '#a85a22', spark: 0.6 },
+    mouth: { at: [0, 1.369], wide: 0.05 },
+    surfaces: [
+      { color: '#ba6428', is: 'fur' }, { color: '#ac581f', is: 'fur' }, { color: '#dfc4a7', is: 'fur', from: 1.2 },
+      { color: '#21384c', is: 'cloth', to: 1.12 }, { color: '#5e6c78', is: 'cloth', to: 1.12 }, { color: '#652910', is: 'cloth', from: 0.8, to: 1.27 },
+      { color: '#a17861', is: 'cloth', from: 0.8, to: 1.27 }, { color: '#e8dcc8', is: 'cloth', from: 0.8, to: 1.25 }, { color: '#361b0f', is: 'leather', to: 0.2 },
+      { color: '#18181a', is: 'gloss', from: 1.42, to: 1.56 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.205, 0], scale: [0.145, 0.112, 0.139] }, height: 1.52, light: 'villagers:gvozdik_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' },
       soft: [
         { bone: 'spine005', from: [0.27, 1.7, -0.04], to: [0.34, 1.93, -0.04], size: [0.13, 0.1, 0.09], mirror: true, freq: 4.5, most: 9 },
         { bone: 'spine001', from: [0, 0.75, 0.24], to: [0, 0.4, 0.27], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
     },
   },
-  { id: 'villagers:iriska', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.096, 0.064], scale: [0.12, 0.112, 0.124] }, height: 1.55, light: 'villagers:iriska_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+  { id: 'villagers:iriska', skinned: {
+    eyes: { left: [0.139, 1.416], right: [-0.143, 1.416], size: [0.036, 0.039], front: 0.1, color: '#191210', lid: '#ee8735', drawn: true },
+    mouth: { at: [0, 1.254], wide: 0.05 },
+    surfaces: [
+      { color: '#e98231', is: 'fur' }, { color: '#f7e8d7', is: 'fur', to: 0.98 }, { color: '#f7e8d7', is: 'fur', from: 1.17 },
+      { color: '#3a1a0b', is: 'fur' }, { color: '#152038', is: 'cloth', from: 1.55 }, { color: '#0a0a0c', is: 'gloss', from: 1.54, to: 1.68 },
+      { color: '#0a0a0c', is: 'gloss', from: 1.26, to: 1.38 }, { color: '#d8a63a', is: 'metal', from: 1.6, to: 1.8 }, { color: '#98251d', is: 'wool', from: 0.7, to: 1.2 },
+      { color: '#efdcc0', is: 'wool', from: 0.7, to: 1.17 }, { color: '#5e3f25', is: 'leather', from: 0.2, to: 1.1 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.096, 0.064], scale: [0.12, 0.112, 0.124] }, height: 1.55, light: 'villagers:iriska_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
       soft: [
         { bone: 'spine005', from: [0.33, 1.52, -0.01], to: [0.365, 1.87, -0.01], size: [0.06, 0.1, 0.09], mirror: true, freq: 3.6, most: 12 },
         { bone: 'spine', from: [0, 0.42, -0.25], to: [-0.55, 0.2, -0.38], size: [0.2, 0.28, 0.2], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
@@ -24,14 +51,33 @@
       ],
     },
   },
-  { id: 'villagers:khlyastik', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.103, 0.018], scale: [0.121, 0.112, 0.116] }, height: 1.42, light: 'villagers:khlyastik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+  { id: 'villagers:khlyastik', skinned: {
+    eyes: { left: [0.138, 1.44], right: [-0.141, 1.44], size: [0.05, 0.052], front: 0.05, color: '#0c0807', lid: '#2a211c', spark: 0.9 },
+    mouth: { at: [0, 1.267], wide: 0.05 },
+    surfaces: [
+      { color: '#767069', is: 'fur' }, { color: '#545658', is: 'fur' }, { color: '#989087', is: 'fur' },
+      { color: '#e1d7cb', is: 'fur', from: 1.15 }, { color: '#252220', is: 'fur', from: 1.25 }, { color: '#2b3a4b', is: 'cloth', to: 1.15 },
+      { color: '#2b3a4b', is: 'cloth', from: 1.62 }, { color: '#c9b69f', is: 'cloth', from: 0.8, to: 1.2 }, { color: '#b6946c', is: 'cloth', from: 0.8, to: 1.2 },
+      { color: '#9d6c48', is: 'cloth', from: 0.85, to: 1.2 }, { color: '#a8504c', is: 'cloth', from: 0.95, to: 1.2 }, { color: '#47372b', is: 'leather', to: 0.35 },
+      { color: '#151312', is: 'gloss', from: 1.29, to: 1.4 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.103, 0.018], scale: [0.121, 0.112, 0.116] }, height: 1.42, light: 'villagers:khlyastik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
       soft: [
         { bone: 'spine005', from: [0.27, 1.5, -0.02], to: [0.36, 1.75, -0.02], size: [0.09, 0.1, 0.09], mirror: true, freq: 3.6, most: 14 },
         { bone: 'spine', from: [0.12, 0.4, -0.26], to: [0.62, 0.13, -0.26], size: [0.18, 0.18, 0.18], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
       ],
     },
   },
-  { id: 'villagers:klever', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.212, 0], scale: [0.115, 0.112, 0.103] }, height: 1.5, light: 'villagers:klever_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
+  { id: 'villagers:klever', skinned: {
+    eyes: { left: [0.135, 1.478], right: [-0.134, 1.478], size: [0.04, 0.04], front: 0.05, color: '#0e0c0a', lid: '#c09a78', spark: 0.8 },
+    mouth: { at: [0, 1.318], wide: 0.045 },
+    surfaces: [
+      { color: '#916c4d', is: 'fur' }, { color: '#a9876a', is: 'fur' }, { color: '#c0a287', is: 'fur' },
+      { color: '#efe2d2', is: 'fur', from: 1.3 }, { color: '#414630', is: 'cloth', from: 0.3, to: 1.22 }, { color: '#4f523c', is: 'cloth', from: 0.3, to: 1.22 },
+      { color: '#e9d8c1', is: 'wool', from: 0.7, to: 1.27 }, { color: '#753c1d', is: 'cloth', from: 0.18, to: 0.75 }, { color: '#844f2f', is: 'cloth', from: 0.18, to: 0.75 },
+      { color: '#422f1f', is: 'leather', to: 0.22 }, { color: '#241c1a', is: 'gloss', from: 1.34, to: 1.43 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.212, 0], scale: [0.115, 0.112, 0.103] }, height: 1.5, light: 'villagers:klever_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
       soft: [
         { bone: 'spine005', from: [0.21, 1.6, -0.02], to: [0.45, 1.76, -0.02], size: [0.1, 0.11, 0.1], mirror: true, freq: 3.6, most: 18 },
         { bone: 'spine001', from: [0, 0.9, 0.2], to: [0, 0.54, 0.24], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
@@ -39,38 +85,90 @@
       ],
     },
   },
-  { id: 'villagers:klyaksa', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.118, -0.045], scale: [0.132, 0.112, 0.136] }, height: 1.4, light: 'villagers:klyaksa_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' },
+  { id: 'villagers:klyaksa', skinned: {
+    eyes: { left: [0.169, 1.526], right: [-0.172, 1.526], size: [0.04, 0.049], front: 0.1, color: '#111111', lid: '#fdbd22', spark: 0.7 },
+    mouth: { at: [0, 1.343], wide: 0.075 },
+    surfaces: [
+      { color: '#fcbc21', is: 'fur' }, { color: '#e85e06', is: 'gloss', from: 1.2 }, { color: '#e85e06', is: 'leather', to: 0.3 },
+      { color: '#0e2243', is: 'wool', from: 1.5 }, { color: '#6d3c21', is: 'leather', from: 0.4, to: 1.12 }, { color: '#5f2f16', is: 'leather', from: 0.4, to: 1.12 },
+      { color: '#7a492f', is: 'leather', from: 0.4, to: 1.12 }, { color: '#175f69', is: 'wool', from: 1, to: 1.3 }, { color: '#0b525c', is: 'wool', from: 1, to: 1.3 },
+      { color: '#ae9972', is: 'wool', from: 0.4, to: 1.1 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.118, -0.045], scale: [0.132, 0.112, 0.136] }, height: 1.4, light: 'villagers:klyaksa_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' },
       soft: [
         { bone: 'spine001', from: [0, 0.85, -0.28], to: [0, 0.46, -0.39], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 8 },
       ],
     },
   },
-  { id: 'villagers:kolyuchka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.012, -0.056], scale: [0.17, 0.112, 0.189] }, height: 1.42, light: 'villagers:kolyuchka_light', clipsFrom: 'player:boy',
+  { id: 'villagers:kolyuchka', skinned: {
+    eyes: { left: [0.151, 1.296], right: [-0.152, 1.297], size: [0.031, 0.037], front: 0.1, color: '#171310', lid: '#cdb49d', drawn: true },
+    mouth: { at: [0, 1.17], wide: 0.045 },
+    surfaces: [
+      { color: '#c9b59b', is: 'fur', from: 1, to: 1.6 }, { color: '#ab9884', is: 'fur', from: 1, to: 1.6 }, { color: '#635343', is: 'hair' },
+      { color: '#796958', is: 'hair' }, { color: '#917e6d', is: 'hair' }, { color: '#4e3e2e', is: 'hair' },
+      { color: '#e0d2be', is: 'cloth', from: 1.6 }, { color: '#e6dccb', is: 'cloth', to: 1.02 }, { color: '#87381f', is: 'wool', from: 0.4, to: 1.1 },
+      { color: '#9a4a31', is: 'wool', from: 0.4, to: 1.1 }, { color: '#15110e', is: 'gloss', from: 1.2, to: 1.3 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.012, -0.056], scale: [0.17, 0.112, 0.189] }, height: 1.42, light: 'villagers:kolyuchka_light', clipsFrom: 'player:boy',
       soft: [
         { bone: 'spine005', from: [0.08, 1.62, 0.03], to: [0.1, 1.85, 0.05], size: [0.27, 0.2, 0.27], ramp: 1, freq: 3, most: 8 },
         { bone: 'spine001', from: [0, 0.6, 0.34], to: [0, 0.25, 0.38], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
     },
   },
-  { id: 'villagers:kuvshinka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.077, -0.025], scale: [0.13, 0.112, 0.14] }, height: 1.36, light: 'villagers:kuvshinka_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+  { id: 'villagers:kuvshinka', skinned: {
+    eyes: { left: [0.201, 1.552], right: [-0.202, 1.552], size: [0.058, 0.058], front: 0.05, color: '#100c0a', lid: '#7f9008', spark: 1 },
+    mouth: { at: [0, 1.307], wide: 0.09 },
+    surfaces: [
+      { color: '#5b7308', is: 'skin' }, { color: '#8b900a', is: 'skin' }, { color: '#d8a227', is: 'skin' },
+      { color: '#e8dcc8', is: 'skin', from: 1.1, to: 1.35 }, { color: '#c1a48f', is: 'wool', from: 0.45, to: 1.2 }, { color: '#d8bea6', is: 'wool', from: 0.45, to: 1.12 },
+      { color: '#4b2617', is: 'cloth', to: 0.65 }, { color: '#6c6c75', is: 'cloth', from: 0.6, to: 1.15 }, { color: '#643b22', is: 'leather', to: 0.2 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.077, -0.025], scale: [0.13, 0.112, 0.14] }, height: 1.36, light: 'villagers:kuvshinka_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
       soft: [
         { bone: 'spine001', from: [0, 0.85, -0.25], to: [0, 0.5, -0.31], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 8 },
       ],
     },
   },
-  { id: 'villagers:ponchik', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.043, 0], scale: [0.12, 0.112, 0.122] }, height: 1.45, light: 'villagers:ponchik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+  { id: 'villagers:ponchik', skinned: {
+    eyes: { left: [0.164, 1.462], right: [-0.163, 1.462], size: [0.037, 0.042], front: 0.1, color: '#2c1a16', lid: '#77522f', drawn: true },
+    mouth: { at: [0, 1.274], wide: 0.045 },
+    surfaces: [
+      { color: '#754e34', is: 'fur' }, { color: '#6d482d', is: 'fur' }, { color: '#d1aa88', is: 'fur' },
+      { color: '#243d3c', is: 'wool', from: 0.35, to: 1.25 }, { color: '#2b4544', is: 'wool', from: 0.35, to: 1.25 }, { color: '#f5b242', is: 'wool', from: 1.4 },
+      { color: '#33201b', is: 'gloss', from: 1.33, to: 1.46 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.043, 0], scale: [0.12, 0.112, 0.122] }, height: 1.45, light: 'villagers:ponchik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
       soft: [
         { bone: 'spine', from: [0.03, 0.36, -0.24], to: [0.26, 0.06, -0.37], size: [0.16, 0.16, 0.16], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
       ],
     },
   },
-  { id: 'villagers:pugovka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.138, -0.038], scale: [0.126, 0.112, 0.125] }, height: 1.42, light: 'villagers:pugovka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+  { id: 'villagers:pugovka', skinned: {
+    eyes: { left: [0.15, 1.522], right: [-0.152, 1.522], size: [0.035, 0.038], front: 0.05, color: '#111111', lid: '#debc9f', drawn: true },
+    mouth: { at: [0, 1.357], wide: 0.045 },
+    surfaces: [
+      { color: '#ead9c3', is: 'fur', from: 0.95 }, { color: '#dabea5', is: 'fur', from: 1.2 }, { color: '#dabea5', is: 'fur', to: 0.6 },
+      { color: '#927876', is: 'wool', from: 0.55, to: 1.22 }, { color: '#b09d91', is: 'wool', from: 0.55, to: 1.22 }, { color: '#6e5e65', is: 'wool', from: 0.55, to: 1.22 },
+      { color: '#d9d6c4', is: 'cloth', from: 0.6, to: 1.25 }, { color: '#132339', is: 'cloth', to: 0.72 }, { color: '#2b3b51', is: 'cloth', to: 0.72 },
+      { color: '#3b261a', is: 'leather', to: 0.25 }, { color: '#60352e', is: 'leather', to: 0.25 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.138, -0.038], scale: [0.126, 0.112, 0.125] }, height: 1.42, light: 'villagers:pugovka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
       soft: [
         { bone: 'spine005', from: [0.3, 1.58, 0], to: [0.56, 1.52, 0], size: [0.1, 0.13, 0.1], mirror: true, freq: 3, most: 22 },
       ],
     },
   },
-  { id: 'villagers:ryabinka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.185, -0.045], scale: [0.147, 0.112, 0.17] }, height: 1.42, light: 'villagers:ryabinka_light', clipsFrom: 'player:boy', clips: { walk: 'Quick_Walk' },
+  { id: 'villagers:ryabinka', skinned: {
+    eyes: { left: [0.136, 1.508], right: [-0.136, 1.508], size: [0.04, 0.038], front: 0.1, color: '#0f0e0a', lid: '#7e4426', spark: 0.9 },
+    mouth: { at: [0, 1.348], wide: 0.05 },
+    surfaces: [
+      { color: '#ab5f37', is: 'fur' }, { color: '#8c401e', is: 'fur' }, { color: '#472717', is: 'fur' },
+      { color: '#5d3722', is: 'fur' }, { color: '#efe3d0', is: 'fur', from: 1.2 }, { color: '#957f60', is: 'cloth', from: 0.45, to: 1.27 },
+      { color: '#a38c6d', is: 'cloth', from: 0.45, to: 1.27 }, { color: '#6a6348', is: 'cloth', from: 0.15, to: 0.75 }, { color: '#ddcab3', is: 'wool', from: 0.45, to: 1.24 },
+      { color: '#6a2a1e', is: 'wool', from: 0.45, to: 1.2 }, { color: '#1a1614', is: 'gloss', from: 1.38, to: 1.47 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.185, -0.045], scale: [0.147, 0.112, 0.17] }, height: 1.42, light: 'villagers:ryabinka_light', clipsFrom: 'player:boy', clips: { walk: 'Quick_Walk' },
       soft: [
         { bone: 'spine005', from: [0.32, 1.6, 0], to: [0.4, 1.88, 0], size: [0.13, 0.1, 0.1], mirror: true, freq: 3.6, most: 14 },
         { bone: 'spine', from: [0.1, 0.5, -0.3], to: [0.75, 0.13, -0.22], size: [0.24, 0.24, 0.24], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
@@ -78,7 +176,15 @@
       ],
     },
   },
-  { id: 'villagers:zefirka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.003, 0], scale: [0.122, 0.112, 0.119] }, height: 1.56, light: 'villagers:zefirka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+  { id: 'villagers:zefirka', skinned: {
+    eyes: { left: [0.164, 1.349], right: [-0.163, 1.347], size: [0.04, 0.047], front: 0.05, color: '#2b2622', lid: '#e4d3ba', spark: 0.5 },
+    mouth: { at: [0, 1.177], wide: 0.055 },
+    surfaces: [
+      { color: '#cda171', is: 'fur' }, { color: '#d3b08a', is: 'fur' }, { color: '#e9e2d6', is: 'fur', from: 1.02 },
+      { color: '#e7a69c', is: 'skin', from: 1.5 }, { color: '#aa773f', is: 'leather', to: 0.15 }, { color: '#da9f95', is: 'cloth', from: 0.2, to: 1.12 },
+      { color: '#e7a69c', is: 'cloth', from: 0.2, to: 1.12 }, { color: '#decbb5', is: 'wool', from: 0.65, to: 1.08 },
+    ],
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.003, 0], scale: [0.122, 0.112, 0.119] }, height: 1.56, light: 'villagers:zefirka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
       soft: [
         { bone: 'spine005', from: [0.17, 1.6, -0.03], to: [0.26, 1.98, -0.03], size: [0.13, 0.1, 0.09], mirror: true, freq: 2.6, most: 24 },
         { bone: 'spine001', from: [0, 0.7, 0.22], to: [0, 0.32, 0.29], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },

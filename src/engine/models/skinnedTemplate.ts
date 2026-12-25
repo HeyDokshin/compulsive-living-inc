@@ -1,29 +1,27 @@
 /** A skinned character's file made ready: plain materials, borrowed clips, its stride, its poses and the hand that holds things. */
-import type { SceneUniforms } from '../render/SceneUniforms'
 import {
   AnimationMixer,
   Group,
-  MeshLambertMaterial,
-  SRGBColorSpace,
   Vector3,
   AnimationClip,
   Quaternion,
   VectorKeyframeTrack,
   type Bone,
-  type Material,
   type Mesh,
   type MeshStandardMaterial,
   type Object3D,
 } from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { stylize } from '../render/style'
-import { withFormShade } from '../render/characterMaterial'
 import { type Overlay } from './moves'
 import { fitRootMotion, strideOf } from './rootMotion'
 import { FEET } from './footPlacement'
 import type { Template } from './skinnedTypes'
 
 export function disposeTemplate(t: Template): void {
+  for (const f of t.fur?.values() ?? []) {
+    f.geometry.dispose()
+    f.material.dispose()
+  }
   t.scene.traverse((o) => {
     const m = o as Mesh
     if (!m.isMesh) return
@@ -37,14 +35,6 @@ export function disposeTemplate(t: Template): void {
       mat.dispose()
     }
   })
-}
-
-/** The file's PBR material as the game's own soft Lambert (the same light, form shade and grading as everything else). */
-export function plain(uniforms: SceneUniforms, src: MeshStandardMaterial): Material {
-  if (src.map) src.map.colorSpace = SRGBColorSpace
-  const m = new MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, color: src.color, userData: { shared: true } })
-  src.dispose()
-  return stylize(uniforms, withFormShade(uniforms, m))
 }
 
 /** Another character's clips for this one's skeleton: the same turns of the bones, its own proportions. */

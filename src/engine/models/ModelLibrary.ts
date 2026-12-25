@@ -19,13 +19,14 @@ import { addShutters } from './shutters'
 import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
+import { furAt } from './skinFur'
 import { leafMaterial, leafShadow, MeshLibrary, type MeshModel } from './MeshLibrary'
 import { mergeStill, sortedMesh, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
 import { chimneysFor, lampsFor, leafFill, leafKey, placeMatrices, resolveColors } from './modelGeometry'
-import type { CharacterLook, FaceSlot, ModelLamp, ModelSpot, Pattern } from './modelTypes'
+import { PLUSH_LOOK, type CharacterLook, type FaceSlot, type ModelLamp, type ModelSpot, type Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
 
 export type { CharacterLook, FaceSlot, ModelLamp, ModelSpot } from './modelTypes'
@@ -47,20 +48,7 @@ export class ModelLibrary {
   /** The same, for models with parts that light up at dusk (`glow`). */
   private glowMaterial: Material
   /** Round characters (`round` rigs): smooth parts, fur and drawn faces. Set from the engine config. */
-  look: CharacterLook = {
-    round: true,
-    fur: true,
-    faces: true,
-    fabric: true,
-    maxShells: 12,
-    furFrom: 2.4,
-    furFull: 6,
-    rim: 0.28,
-    rimBack: 0.35,
-    sheen: 0.35,
-    bump: 0.6,
-    shade: 0.45,
-  }
+  look: CharacterLook = { ...PLUSH_LOOK }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
   private finishes = new FinishMaterials()
@@ -336,6 +324,8 @@ export class ModelLibrary {
   /** Once a frame: how many fur shells to draw for this many screen pixels per voxel (see `RoundParts.updateFur`). */
   updateFur(pixelsPerVoxel: number): void {
     this.round.updateFur(pixelsPerVoxel)
+    const l = this.look
+    furAt(this.skinned.fur, pixelsPerVoxel, l.fur ? l.maxShells * l.skinShells : 0, l.skinFurFrom, l.skinFurFull)
   }
 
   private readonly expanded = new WeakMap<ModelDef, ModelDef>()

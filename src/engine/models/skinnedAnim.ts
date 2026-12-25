@@ -114,7 +114,8 @@ export class Anim implements SkinnedAnim {
   private pitching = 0
   private looking = 0
   private lookAt = 0
-  private gazeTarget: Parameters<SkinnedAnim['gaze']>[0] = null
+  /** What it was asked to glance toward (`gaze`): the eyes go there too. */
+  gazeTarget: Parameters<SkinnedAnim['gaze']>[0] = null
   private lookIn = Math.random() * GLANCE_EVERY[1]
   private swaying = Math.random()
   /** Everyone stands in a moment and at a pace of their own. */

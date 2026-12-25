@@ -1,6 +1,7 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { FinishMaterials } from '../models/finishMaterial'
 import { BoxGeometry, CanvasTexture, type InstancedMesh, Mesh, type Material, MeshLambertMaterial, SRGBColorSpace, type Object3D, type Scene } from 'three'
+import { furOf } from '../models/skinFur'
 import { setFurBudget } from './furLod'
 import { countNodes, disposeGhost, Ghosts } from './ghost'
 import { follow } from '../models/motion'
@@ -199,6 +200,7 @@ export class EntityRenderer {
       const anim = view?.userData.skinned as SkinnedAnim | undefined
       anim?.update(ctx.dt, e.biped && !off && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
+      if (view) furOf(view)?.at(dist)
       const tilt = this.tilts.get(e)
       if (batched) {
         const previous = this.farMeshes.get(e)

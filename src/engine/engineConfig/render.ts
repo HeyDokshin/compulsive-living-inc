@@ -321,6 +321,10 @@ export const renderConfig = z
         furFrom: z.number().min(0.5).max(20).default(1.8).meta({ label: 'fur from (px/voxel)', step: 0.1 }),
         /** …and is fully grown at this many. */
         furFull: z.number().min(0.5).max(40).default(4.8).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
+        /** Skinned animals' fur: this share of the shells above, from so many screen pixels per voxel, all grown at so many. */
+        skinShells: z.number().min(0).max(1).default(0.36).meta({ label: 'animals: shells', step: 0.05 }),
+        skinFurFrom: z.number().min(1).max(60).default(12.5).meta({ label: 'animals: fur from (px/voxel)', step: 0.5 }),
+        skinFurFull: z.number().min(1).max(80).default(15.5).meta({ label: 'animals: fur full (px/voxel)', step: 0.5 }),
         /** Soft rim light at the edges (plush, never plastic). */
         rim: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
         /** Extra rim with the sun behind: light glowing through the fuzz. */
@@ -331,6 +335,8 @@ export const renderConfig = z
         bump: z.number().min(0).max(3).default(0.78).meta({ label: 'weave relief', step: 0.05 }),
         /** How deep the shade is on the side turned from the sun and under a figure's own shadow. */
         shade: z.number().min(0).max(0.8).default(0.45).meta({ label: 'form shade', step: 0.01 }),
+        /** Skinned characters: this much more of the light around them than a wall takes (a face stays readable in its own shade). */
+        fill: z.number().min(0).max(1.5).default(0.6).meta({ label: 'face light', step: 0.05 }),
       })
       .prefault({}),
     /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */

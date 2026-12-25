@@ -121,7 +121,7 @@ export class Ghosts {
     const meshes: Mesh[] = []
     view.traverse((o) => {
       const m = o as Mesh
-      if (m.isMesh && !m.userData.silhouette && !m.userData.fur && !this.has.has(m)) meshes.push(m)
+      if (m.isMesh && !m.userData.silhouette && !m.userData.fur && !m.userData.furLayer && !this.has.has(m)) meshes.push(m)
     })
     for (const m of meshes) {
       this.has.add(m)

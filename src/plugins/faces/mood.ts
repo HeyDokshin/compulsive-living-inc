@@ -46,7 +46,7 @@ export interface FaceClock {
   talkTime: number
 }
 
-export const BLINK_SECONDS = 0.13
+export const BLINK_SECONDS = 0.17
 
 /** Advance blinking; `rand` in [0, 1). Returns true while the eyes are shut. */
 export function stepBlink(c: FaceClock, dt: number, rand: () => number, every: [number, number]): boolean {

@@ -197,6 +197,7 @@ export class RoundParts {
     this.uniforms.plush.uSheen.value = l.sheen
     this.uniforms.plush.uBump.value = l.bump
     this.uniforms.plush.uShade.value = l.shade
+    this.uniforms.plush.uFill.value = l.fill
     // Keep a stable mip chain as the zoom changes so regenerated fibers cannot jump between sizes.
     const near = l.fabric ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
     this.uniforms.fabric.uMatFade.value = near
