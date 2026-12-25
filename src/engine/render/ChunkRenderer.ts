@@ -54,6 +54,8 @@ export class ChunkRenderer {
   round: LandParams | null = null
   /** Smooth walkable small-hills field for the rounded island (null = disabled). */
   hills: HillField | null = null
+  /** Per chunk: the level shelves under what stands on it or near (`world/land/shelf.ts`). */
+  shelves: ReadonlyArray<Float32Array | undefined> = []
   aoCurve: [number, number, number, number] = [0.5, 0.68, 0.84, 1]
   /** See MeshInput.maxMerge. Change → call remeshAll(). */
   maxMerge = Infinity
@@ -144,6 +146,7 @@ export class ChunkRenderer {
       world.neighbourReach = pad
       const chunk = world.chunks[ci]!
       const hills = round && this.hills ? sliceHillField(this.hills, chunk.cx, chunk.cz, 16, 16, Math.max(pad + 1, HILL_SLICE_PAD)) : undefined
+      const shelves = round ? this.shelves[ci] : undefined
       this.pool
         .mesh(
           round
@@ -158,6 +161,7 @@ export class ChunkRenderer {
                 tint,
                 origin: [chunk.cx * 16, chunk.cz * 16],
                 ...(hills ? { hills } : {}),
+                ...(shelves ? { shelves } : {}),
               }
             : {
                 vol: world.paddedVolume(ci),

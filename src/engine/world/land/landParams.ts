@@ -45,6 +45,8 @@ export interface LandInput {
   origin?: [number, number]
   /** Optional smooth small-hills slice covering the chunk plus HILL_SLICE_PAD border. */
   hills?: HillSlice
+  /** Level shelves under what stands about (`shelf.ts`, world coordinates): those near the chunk. */
+  shelves?: Float32Array
 }
 
 /** Blocks of the neighbours a chunk reads: the material borders look furthest. */

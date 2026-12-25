@@ -36,6 +36,8 @@ export interface GroundWork {
   work(ctx: InteractionContext, mode: ShovelMode): boolean
   /** A refusal in words, for a label or a toast. */
   reason(refusal: Refusal): string
+  /** Was land put on there: does the column stand higher than the island had it? */
+  raised(x: number, z: number): boolean
 }
 
 declare module '@sdk' {
@@ -367,6 +369,7 @@ export default definePlugin({
         return job.op === 'raise' ? raise(ctx, job.step) : lower(ctx, job.step)
       },
       reason: (refusal) => tr(REFUSALS[refusal]),
+      raised: (x, z) => api.world.surfaceY(x, z) > (shaped.get(key(x, z)) ?? Infinity),
     })
     const shovel = { tool: '#core:big_shovels', sound: 'core:dig', particles: 'core:clods', particleColor: 'block' as const }
     interactions.register({

@@ -153,7 +153,6 @@ export class Renderer {
       hills: this.hills,
       syncHills: () => this.syncHills(true),
       cover: this.cover,
-      terrain: () => this.cfg.render.terrain,
       isDeck: (id) => this.isDeck(id),
     })
     this.water = new WaterMaps(uniforms, this.island)
@@ -505,16 +504,17 @@ export class Renderer {
   set flat(cells: ReadonlySet<number> | null) {
     this.hills.flat = cells
   }
-  /** Mark the smooth small-hill field for rebuilding (world regenerated, water edited, building moved). */
-  hillsChanged(): void {
-    this.hills.dirty = true
+  /** Mark the smooth small-hill field for rebuilding (world regenerated, water edited); `moved`: what stands in the way did, the ground is levelled where it stands now. */
+  hillsChanged(moved?: Entity): void {
+    if (moved) this.hills.blockerChanged(moved)
+    else this.hills.dirty = true
   }
   /** Rebuild the smooth small-hill field from current world water, building pads, and flat cells. */
   syncHills(markChunks: boolean): void {
     this.hills.sync(markChunks, this.cfg.render.terrain, this.tintSeed, this.isDeck)
   }
   /** How far the drawn ground lies above the blocks' tops at world (x, z) (see `DrawnGround`; 0 in rooms). */
-  readonly groundLift = (x: number, z: number): number => this.ground.lift(x, z)
+  readonly groundLift = (x: number, z: number, y?: number): number => this.ground.lift(x, z, y)
   /** How deep the snow lies at world (x, z) (blocks). */
   readonly snowDepthAt = (x: number, z: number): number => this.ground.snowDepth(x, z)
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
