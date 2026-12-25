@@ -1,0 +1,100 @@
+/** The shovels and path kits on a whole island: what a save keeps of them, and what goes in a hole. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { HeadlessGame } from '../../../src/engine/headless/HeadlessGame'
+import { ISLAND_SLOT } from '../../../src/engine/session/oneIsland'
+import { action, carried, clock, headlessIsland, hold, lawnOf, reload, service, topOf } from '../../helpers/headlessIsland'
+
+beforeEach(() => clock(2026, 5, 1))
+afterEach(() => void vi.useRealTimers())
+
+const KIT = 'landscaping:stone'
+
+/** Take the cell down as far as the shovel goes, from the cell itself; where one stands then. */
+function toTheGround(g: HeadlessGame, x: number, z: number): number {
+  const ground = service(g, 'landscaping:ground')
+  for (let i = 0; i < 6; i++) ground.work(topOf(g, x, z, null, [x, z - 1]), 'lower')
+  return g.world.surfaceY(x, z)
+}
+
+describe('land put on and taken off', () => {
+  /** A lawn on the ground with a cell of it raised by two steps (from a step beside it). */
+  async function raised() {
+    const g = await headlessIsland()
+    const lawn = lawnOf(g)
+    const [x, z] = [lawn.x + 2, lawn.z + 2]
+    const ground = service(g, 'landscaping:ground')
+    expect(ground.work(topOf(g, x, z), 'raise')).toBe(true)
+    expect(ground.work(topOf(g, x - 1, z), 'raise')).toBe(true)
+    expect(ground.work(topOf(g, x, z), 'raise')).toBe(true)
+    expect(g.world.surfaceY(x, z)).toBe(lawn.y + 2 * g.world.tier)
+    return { g, x, z, was: lawn.y }
+  }
+
+  it('comes down to the ground it was put on, also after a save and a load', async () => {
+    const { g, x, z, was } = await raised()
+    await reload(g)
+    await reload(g) // (and what was loaded is saved again)
+    expect(toTheGround(g, x, z)).toBe(was)
+  }, 60_000)
+
+  it('goes no higher after a load than before it', async () => {
+    const g = await headlessIsland()
+    const lawn = lawnOf(g)
+    const [x, z] = [lawn.x + 2, lawn.z + 2]
+    ;(g.config.get('landscaping') as { maxUp: number }).maxUp = 2
+    const ground = service(g, 'landscaping:ground')
+    ground.work(topOf(g, x, z), 'raise')
+    ground.work(topOf(g, x - 1, z), 'raise')
+    expect(ground.job(topOf(g, x, z), 'raise')).toBe('high')
+    await reload(g)
+    ;(g.config.get('landscaping') as { maxUp: number }).maxUp = 2
+    expect(service(g, 'landscaping:ground').job(topOf(g, x, z), 'raise')).toBe('high')
+  }, 60_000)
+
+  it('also comes down on an island saved before the heights were kept', async () => {
+    const { g, x, z, was } = await raised()
+    await g.sessions.save()
+    const save = (await g.sessions.storage.read(ISLAND_SLOT))!
+    const { data } = save.plugins.landscaping as { data: Record<string, unknown> }
+    delete data.shaped
+    save.plugins.landscaping = { version: 3, data }
+    await g.sessions.storage.write(save)
+    await g.sessions.load()
+    expect(toTheGround(g, x, z)).toBe(was)
+  }, 60_000)
+
+  it('a hole dug when the island was saved does not make the ground there lower', async () => {
+    const g = await headlessIsland()
+    const lawn = lawnOf(g)
+    const [x, z] = [lawn.x + 2, lawn.z + 2]
+    action(g, 'landscaping:hole').run(topOf(g, x, z))
+    await reload(g)
+    service(g, 'tools:holes').fill(x, z)
+    ;(g.config.get('landscaping') as { maxUp: number }).maxUp = 2
+    const ground = service(g, 'landscaping:ground')
+    expect(ground.job(topOf(g, x, z), 'raise')).toEqual({ op: 'raise', step: 2 })
+  }, 60_000)
+})
+
+describe('a path kit and a hole', () => {
+  it('is not laid at the bottom of a hole, where filling the hole would bury it', async () => {
+    const g = await headlessIsland()
+    const lawn = lawnOf(g)
+    // (raised land has soil under its grass, as sand has sand)
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) service(g, 'landscaping:ground').work(topOf(g, lawn.x + i, lawn.z + j, null, [lawn.x - 1, lawn.z]), 'raise')
+    const [x, z] = [lawn.x + 1, lawn.z + 1]
+    const beside = [x + 1, z] as const
+    hold(g, KIT)
+    expect(action(g, 'landscaping:pave').when!(topOf(g, x, z, KIT, beside))).toBe(true)
+    action(g, 'landscaping:hole').run(topOf(g, x, z, null, beside))
+    expect(service(g, 'tools:holes').at(x, z)).toBeDefined()
+    expect(action(g, 'landscaping:pave').when!(topOf(g, x, z, KIT, beside))).toBe(false)
+    service(g, 'tools:holes').fill(x, z)
+    const at = topOf(g, x, z, KIT, beside)
+    expect(action(g, 'landscaping:pave').when!(at)).toBe(true)
+    action(g, 'landscaping:pave').run(at)
+    expect(carried(g, KIT)).toBe(0)
+    expect(g.world.getBlock(x, g.world.surfaceY(x, z) - 1, z)).toBe('landscaping:path_stone')
+  }, 60_000)
+})

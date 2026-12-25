@@ -66,13 +66,13 @@ export function topOf(g: HeadlessGame, x: number, z: number, held: string | null
   return { actor, x, y, z, block: w.getBlock(x, y, z), held, entities: [], target: undefined } as unknown as InteractionContext
 }
 
-/** The corner of an open lawn, `n` cells across: level, with nothing on it. */
+/** The corner of an open lawn, `n` cells across: on the ground level, with nothing on it. */
 export function lawnOf(g: HeadlessGame, n = 5): { x: number; z: number; y: number } {
   const w = g.world
   const busy = new Set(having(g, 'transform').map((e) => `${Math.floor(e.transform!.x)},${Math.floor(e.transform!.z)}`))
   for (let x = 12; x < w.island.sizeX - 12; x++)
     for (let z = 12; z < w.island.sizeZ - 12; z++) {
-      const y = w.surfaceY(x, z)
+      const y = w.ground
       const open = (cx: number, cz: number) =>
         w.surfaceY(cx, cz) === y && w.getBlock(cx, y - 1, cz) === 'core:grass' && !busy.has(`${cx},${cz}`) && !g.blockers.at(cx, cz)
       let ok = true

@@ -102,8 +102,8 @@ const CORNERS = [
 ] as const
 
 /**
- * Heights of the island as generated: terraforming stays within a few blocks of them. Outside the
- * plugin: it outlives a reload of it (content edited in the game doesn't generate the island again).
+ * Heights of the island as generated: terraforming stays within a few blocks of them (a loaded island
+ * has its own, with those of the reshaped columns from the save over them). Outside the plugin: it outlives a reload of it (content edited in the game doesn't generate the island again).
  */
 let original: Int16Array | null = null
 
@@ -163,19 +163,28 @@ export default definePlugin({
       under: Array<[string, string]>
       /** Older islands may say 'hole': that is the small shovel's now. */
       mode: ShovelMode
+      /** How high the columns were that the big shovel has changed. */
+      shaped: Array<[string, number]>
     }
+    const shaped = new Map<string, number>()
     api.save.register<Saved>({
-      version: 3,
-      save: () => ({ dyes: [...dyes], under: [...under], mode: mode.value }),
+      version: 4,
+      save: () => ({ dyes: [...dyes], under: [...under], mode: mode.value, shaped: [...shaped] }),
       load: (d) => {
         under.clear()
         dyes.clear()
+        shaped.clear()
+        for (const [k, y] of d.shaped) shaped.set(k, y)
         repaint()
         for (const [k, f] of d.dyes ?? []) dyes.set(k, f)
         for (const [k, v] of d.under) under.set(k, v)
         mode.value = isTerraform(d.mode) ? d.mode : 'raise'
       },
-      migrations: { 1: (d) => ({ under: d as Saved['under'], mode: 'raise' }), 2: (d) => d },
+      migrations: {
+        1: (d) => ({ under: d as Saved['under'], mode: 'raise' }),
+        2: (d) => d,
+        3: (d) => ({ ...(d as object), shaped: [] }),
+      },
     })
     api.events.on('world:generated', () => {
       const sx = api.world.sizeX
@@ -183,7 +192,22 @@ export default definePlugin({
       for (let z = 0; z < api.world.sizeZ; z++) for (let x = 0; x < sx; x++) original[x + z * sx] = api.world.surfaceY(x, z)
       under.clear()
       dyes.clear()
+      shaped.clear()
       repaint()
+    })
+    const holes = api.services.get('tools:holes')
+    // The heights read off a loaded island are those it was left at: with its holes, and hills put on. (The world is the
+    // island now, also when the save was made in a room.)
+    api.events.on('save:loaded', () => {
+      if (!original) return
+      const sx = api.world.sizeX
+      const natural = api.world.ground + api.world.tier // no higher by itself: for hills of saves that do not say
+      for (let i = 0; i < original.length; i++) {
+        const x = i % sx
+        const z = (i - x) / sx
+        const hole = holes.at(x, z)
+        original[i] = shaped.get(key(x, z)) ?? Math.min(natural, hole ? hole.y + 1 : original[i]!)
+      }
     })
 
     const outdoors = () => !api.interiors.current
@@ -201,6 +225,8 @@ export default definePlugin({
       when: (ctx) => {
         const p = paths.get(ctx.held ?? '')
         if (!p || !outdoors() || ctx.block === p.block) return false
+        // (a hole filled in would bury the path at its bottom)
+        if (holes.at(ctx.x, ctx.z)) return false
         const paved = byBlock().has(ctx.block)
         return (paved || cfg.pavable.includes(ctx.block)) && api.world.getBlock(ctx.x, ctx.y + 1, ctx.z) === api.world.AIR && !api.world.blockerAt(ctx.x, ctx.z)
       },
@@ -246,7 +272,6 @@ export default definePlugin({
     })
 
     // --- the shovels --------------------------------------------------------------------------
-    const holes = api.services.get('tools:holes')
     const blocks = api.registry('blocks')
     const spot: Spot = {
       stand: 0,
@@ -301,12 +326,19 @@ export default definePlugin({
       const job = jobAt(ctx, mode.value)
       return isJob(job) ? job.step : 0
     }
+    /** The column is about to change: how high it was goes into the save. */
+    const reshape = ({ x, z }: InteractionContext) => {
+      const k = key(x, z)
+      if (!shaped.has(k)) shaped.set(k, original![x + z * api.world.sizeX]!)
+    }
     const raise = (ctx: InteractionContext, n: number) => {
+      reshape(ctx)
       const soil = ctx.block === cfg.top ? cfg.under : ctx.block
       for (let i = 0; i < n; i++) api.world.setBlock(ctx.x, ctx.y + i, ctx.z, soil)
       return api.world.setBlock(ctx.x, ctx.y + n, ctx.z, ctx.block === cfg.under ? cfg.top : ctx.block)
     }
     const lower = (ctx: InteractionContext, n: number) => {
+      reshape(ctx)
       for (let i = 0; i < n; i++) if (!api.world.setBlock(ctx.x, ctx.y - i, ctx.z, api.world.AIR)) return false
       // the new top is like the old one
       return api.world.setBlock(ctx.x, ctx.y - n, ctx.z, ctx.block)
