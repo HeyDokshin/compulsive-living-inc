@@ -44,4 +44,30 @@ describe('patterns', () => {
       expect(pattern(a, u, v, 128)).toBe(p)
     }
   })
+
+  // a step in the height is a line of ink once it is lit
+  it.each(['wood', 'herringbone'] as const)('%s has no cliffs from a texel to the next', (kind) => {
+    const res = 512
+    const a = { kind, scale: 4, octaves: 3, roughness: 0.5, seed: 11, params: {} }
+    let steepest = 0
+    for (let y = 0; y < res; y += 5)
+      for (let x = 0; x < res; x++) steepest = Math.max(steepest, Math.abs(pattern(a, y / res, (x + 1) / res, res) - pattern(a, y / res, x / res, res)))
+    expect(steepest).toBeLessThan(0.55)
+  })
+
+  it('pebbles come in many sizes, none of them a flat-topped coin', () => {
+    const a = { kind: 'pebbles' as const, scale: 6, octaves: 1, roughness: 0.5, seed: 3, params: {} }
+    const res = 384
+    let stone = 0
+    let level = 0
+    for (let y = 0; y < res; y += 3)
+      for (let x = 0; x < res; x++) {
+        const h = pattern(a, x / res, y / res, res)
+        if (h <= 0) continue
+        stone++
+        if (Math.abs(pattern(a, (x + 1) / res, y / res, res) - h) < 1e-4) level++
+      }
+    expect(stone).toBeGreaterThan(1000)
+    expect(level / stone).toBeLessThan(0.1)
+  })
 })

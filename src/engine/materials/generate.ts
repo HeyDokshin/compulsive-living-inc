@@ -116,6 +116,10 @@ function layerUp(def: MaterialDef, size: number): { r: Float32Array; g: Float32A
   return { r, g, b, height }
 }
 
+/** The steepest a baked slope is lit as (height over run), and one the game lights: what comes near it is eased off. */
+const STEEPEST = 0.5
+const STEEPEST_LIT = 1.6
+
 /**
  * Render a material into `size`×`size` RGBA pixels (row 0 = top). Seamless when tiled.
  * `out` is reused when given and large enough.
@@ -143,8 +147,12 @@ export function renderMaterial(def: MaterialDef, size: number, out?: Uint8Clampe
         const xr = y * size + mod(x + 1, size)
         const yu = mod(y - 1, size) * size + x
         const yd = mod(y + 1, size) * size + x
-        const dx = (height[xr]! - height[xl]!) * slope * 0.5
-        const dy = (height[yd]! - height[yu]!) * slope * 0.5
+        const gx = (height[xr]! - height[xl]!) * slope * 0.5
+        const gy = (height[yd]! - height[yu]!) * slope * 0.5
+        // (a wall in the relief is a shaded groove, not a line of ink)
+        const soft = 1 / (1 + Math.hypot(gx, gy) / STEEPEST)
+        const dx = gx * soft
+        const dy = gy * soft
         const nl = Math.hypot(dx, dy, 1)
         const lit = (-dx * lx - dy * ly + lz) / (nl * ll)
         shade = 1 + (lit / flat - 1) * shading
@@ -155,7 +163,8 @@ export function renderMaterial(def: MaterialDef, size: number, out?: Uint8Clampe
               height[mod(y - reach, size) * size + x]! +
               height[mod(y + reach, size) * size + x]!) /
             4
-          shade *= 1 - clamp01((around - height[k]!) * occl)
+          // (however deep the groove, some light gets into it)
+          shade /= 1 + Math.max(0, (around - height[k]!) * occl)
         }
       }
       const o = k * 4
@@ -204,8 +213,11 @@ export function renderSurface(def: MaterialDef, size: number): Surface {
       color[o + 1] = dev(g[k]!, mean[1]!)
       color[o + 2] = dev(b[k]!, mean[2]!)
       color[o + 3] = 128 + ((height[k]! - mean[3]!) / spread) * 255
-      const dx = (height[y * size + mod(x + 1, size)]! - height[y * size + mod(x - 1, size)]!) * slope * 0.5 * def.shading
-      const dy = (height[mod(y + 1, size) * size + x]! - height[mod(y - 1, size) * size + x]!) * slope * 0.5 * def.shading
+      const gx = (height[y * size + mod(x + 1, size)]! - height[y * size + mod(x - 1, size)]!) * slope * 0.5 * def.shading
+      const gy = (height[mod(y + 1, size) * size + x]! - height[mod(y - 1, size) * size + x]!) * slope * 0.5 * def.shading
+      const soft = 1 / (1 + Math.hypot(gx, gy) / STEEPEST_LIT)
+      const dx = gx * soft
+      const dy = gy * soft
       const nl = Math.hypot(dx, dy, 1)
       const around =
         (height[y * size + mod(x - reach, size)]! +
