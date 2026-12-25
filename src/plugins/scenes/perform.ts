@@ -210,6 +210,8 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
     const stage = () => api.control.hold('scenes:stage', { controls: true, hideHud: true })
     let unlock = stage()
     const runner = new SceneRunner(p.steps)
+    // what the camera will be sent to may never have been seen yet: it is made ready while they come
+    if (p.acts.some((a) => a.place)) void api.render.warmUp()
     try {
       await gather(p, actors)
       while (!runner.done && !wasSkipped()) {

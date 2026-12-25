@@ -45,6 +45,11 @@ export interface RenderApi {
     material(id: string, size?: number): THREE.Texture
     /** The next drawn frame as a PNG (the 3D picture alone: no HUD). Null if the browser refuses. */
     snapshot(): Promise<Blob | null>
+    /**
+     * Get what has just been put on the island ready to be drawn (its shaders, in the background where the browser can)
+     * before the camera goes there: else its first picture is a stutter. Done when it is, or after so many seconds.
+     */
+    warmUp(seconds?: number): Promise<void>
     /** Shake the camera a little (amplitude in blocks, fading out over `seconds`). Respects the player's setting. */
     shake(amplitude: number, seconds: number): void
     /** Smoothly zoom the camera (clamped to the configured range). */
@@ -300,6 +305,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       camera: createCameraView(game.renderer.iso, track),
       stylize: (material, opts) => game.renderer.stylize(material, opts),
       snapshot: () => game.renderer.picture(),
+      warmUp: (seconds = 4) => game.renderer.warmUp(seconds),
       shake: (amplitude, seconds) => {
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },
