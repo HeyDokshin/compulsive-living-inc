@@ -487,7 +487,7 @@ export default definePlugin({
     // --- the journal, the phone, the morning card ---------------------------------------------------------
     api.ui.window({
       id: JOURNAL,
-      title: t('fest.journal'),
+      title: 'fest.journal',
       pattern: 'triangles',
       component: () => <Journal state={state} arcs={() => defs} order={orderOf} status={statusOf} year={yearOf} activities={activitiesNow} />,
     })
@@ -496,7 +496,7 @@ export default definePlugin({
       retry()
       touch()
     })
-    api.findRegistry('phone:apps')?.register({ id: 'festivals:journal', name: t('fest.journal'), icon: '🏮', color: '#ffe2a8', order: 35, window: JOURNAL })
+    api.findRegistry('phone:apps')?.register({ id: 'festivals:journal', name: 'fest.journal', icon: '🏮', color: '#ffe2a8', order: 35, window: JOURNAL })
     api.findRegistry('daily:sections')?.register({
       id: 'festivals:story',
       order: 6,

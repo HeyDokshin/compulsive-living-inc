@@ -31,7 +31,7 @@ export function setupView(api: PluginApi) {
   }
   /** In a room the camera is the room's own: no button there, and the key does nothing. */
   const indoors = signal(false)
-  const key = api.input.action('view', ['KeyY', 'Pad7'], t('hud.view.key'))
+  const key = api.input.action('view', ['KeyY', 'Pad7'], 'hud.view.key')
   const turn = () => {
     // (the camera is the director's during a window or a shot, and the room's own in a room)
     if (api.ui.modalOpen.value || camera.shotWeight > 0 || indoors.value) return

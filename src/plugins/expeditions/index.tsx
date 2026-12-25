@@ -221,8 +221,8 @@ export default definePlugin({
       if (!reg) return
       const short = p.id.split(':').pop()!
       const cast = {
-        osya: { name: t('exp.osya'), title: t('exp.osya_title'), voice: 520, speed: 0.024 },
-        nora: { name: t('exp.nora'), title: p.name, voice: 380, speed: 0.03 },
+        osya: { name: 'exp.osya', title: 'exp.osya_title', voice: 520, speed: 0.024 },
+        nora: { name: 'exp.nora', title: p.name, voice: 380, speed: 0.03 },
       }
       if (!reg.has(`expeditions:arrive_${short}`)) reg.register({ id: `expeditions:arrive_${short}`, cast, steps: [{ say: 'osya', text: p.arrive }] })
       if (!reg.has(`expeditions:story_${short}`))
@@ -232,7 +232,7 @@ export default definePlugin({
       scriptsFor(p)
       const id = `expeditions:${what}_${p.id.split(':').pop()}`
       if (!api.services.find('scenes:play') || !api.findRegistry('scenes:scripts')?.has(id)) {
-        api.ui.notify(what === 'arrive' ? p.arrive : p.goal.story.join(' '), { icon: p.icon })
+        api.ui.notify(what === 'arrive' ? t(p.arrive) : p.goal.story.map((line) => t(line)).join(' '), { icon: p.icon })
         return
       }
       await api.services.find('scenes:play')?.play(id)
@@ -576,7 +576,7 @@ export default definePlugin({
         if (!progress.notes.includes(th.note.id)) progress.notes.push(th.note.id)
         touched()
         api.events.emit('expeditions:note', { note: th.note.id })
-        api.ui.notify(t('exp.note_new', { title: th.note.title }), { icon: '📜' })
+        api.ui.notify(t('exp.note_new', { title: t(th.note.title) }), { icon: '📜' })
         reading.value = th.note.id
         api.ui.open('expeditions:note')
       },
@@ -584,7 +584,7 @@ export default definePlugin({
     const solve = (pz: PuzzleDef) => {
       touched()
       api.audio.play('ui:pop')
-      api.ui.notify(`${t('exp.solved', { name: pz.name })}. ${pz.done}`, { icon: '🌿' })
+      api.ui.notify(`${t('exp.solved', { name: t(pz.name) })}. ${t(pz.done)}`, { icon: '🌿' })
       api.events.emit('expeditions:solved', { puzzle: pz.id, place: pz.place })
     }
     interactions.register({
@@ -594,7 +594,8 @@ export default definePlugin({
       label: (ctx) => {
         const th = of(ctx, 'puzzle')!
         const c = th.puzzle.colors?.[th.index]
-        return c ? `${th.puzzle.label}: ${c.name}` : th.puzzle.label
+        const what = t(th.puzzle.label)
+        return c ? `${what}: ${t(c.name)}` : what
       },
       when: (ctx) => {
         const th = of(ctx, 'puzzle')
@@ -636,7 +637,7 @@ export default definePlugin({
       anim: 'none',
       label: () => {
         const p = built!.place
-        return progress.goals.includes(p.id) ? t('exp.goal_again') : p.goal.label
+        return progress.goals.includes(p.id) ? t('exp.goal_again') : t(p.goal.label)
       },
       when: (ctx) => !!of(ctx, 'goal'),
       run: () => {
@@ -647,7 +648,7 @@ export default definePlugin({
             puzzlesOf(p.id).map((x) => x.id),
           )
         ) {
-          api.ui.toast(p.goal.locked)
+          api.ui.toast(t(p.goal.locked))
           return false
         }
         const told = progress.goals.includes(p.id) ? undefined : reach(p)
@@ -758,7 +759,7 @@ export default definePlugin({
     }
     api.ui.window({
       id: 'expeditions:boat',
-      title: t('exp.title'),
+      title: 'exp.title',
       component: () => {
         version.value
         const actor = api.entities.player()
@@ -777,12 +778,12 @@ export default definePlugin({
                 <div key={p.id} class="cl-card" style={{ display: 'flex', gap: '12px', alignItems: 'center', padding: '10px' }}>
                   <div style={{ fontSize: '28px' }}>{p.icon}</div>
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px' }}>
-                    <b style={{ fontSize: '14px' }}>{p.name}</b>
+                    <b style={{ fontSize: '14px' }}>{t(p.name)}</b>
                     {ns.length > 0 && <span>{t('exp.notes', { n: ns.filter((n) => progress.notes.includes(n.id)).length, of: ns.length })}</span>}
                     {ps.length > 0 && <span>{t('exp.puzzles', { n: ps.filter((x) => progress.solved.includes(x.id)).length, of: ps.length })}</span>}
                     <span>{t('exp.species', { n: sp.n, of: sp.of })}</span>
                     {fruitsOf(p).map((id) => (
-                      <span key={id}>{t('exp.fruit', { name: progress.fruits.includes(id) ? (api.registry('items').get(id)?.name ?? id) : '???' })}</span>
+                      <span key={id}>{t('exp.fruit', { name: progress.fruits.includes(id) ? t(api.registry('items').get(id)?.name ?? id) : '???' })}</span>
                     ))}
                     <span style={{ color: 'var(--ui-text-soft)' }}>
                       {finished
@@ -812,7 +813,7 @@ export default definePlugin({
     })
     api.ui.window({
       id: 'expeditions:note',
-      title: t('exp.journal'),
+      title: 'exp.journal',
       component: () => {
         version.value
         const id = reading.value
@@ -820,8 +821,8 @@ export default definePlugin({
         if (one)
           return (
             <div style={{ width: 'min(520px, 88vw)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <b>{one.title}</b>
-              <div style={{ lineHeight: 1.5, fontStyle: 'italic' }}>{one.text}</div>
+              <b>{t(one.title)}</b>
+              <div style={{ lineHeight: 1.5, fontStyle: 'italic' }}>{t(one.text)}</div>
               <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>— {t('exp.nora')}</div>
               <ui.Button secondary onClick={() => void (reading.value = null)}>
                 📜 {t('exp.journal')}
@@ -837,11 +838,11 @@ export default definePlugin({
               .map(({ p, list }) => (
                 <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <b>
-                    {p.icon} {p.name}
+                    {p.icon} {t(p.name)}
                   </b>
                   {list.map((n) => (
                     <ui.Button key={n.id} secondary onClick={() => void (reading.value = n.id)}>
-                      {n.title}
+                      {t(n.title)}
                     </ui.Button>
                   ))}
                 </div>

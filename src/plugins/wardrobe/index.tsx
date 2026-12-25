@@ -26,6 +26,7 @@ import {
   dyePalette,
   type Finish,
   definePlugin,
+  registerStrings,
   signal,
   ui,
   useState,
@@ -38,6 +39,8 @@ import {
   type Signal,
 } from '@sdk'
 import { STUDIO, STUDIO_YAW, setupStudio } from './studio'
+
+registerStrings('en', { Ателье: 'Atelier', Внешность: 'Appearance' })
 
 type FaceStyle = Record<string, string | number | boolean>
 

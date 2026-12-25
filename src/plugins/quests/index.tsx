@@ -302,14 +302,14 @@ export default definePlugin({
     api.placement.mark('questBoard', 'building')
     api
       .findRegistry('minimap:marks')
-      ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: t('Доска острова'), order: 24, minor: true, of: 'questBoard' })
+      ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
     const placeBoard = () => {
       const spec = { building: true, ground: ['#core:ground'] }
       const at = api.placement.find({ x: Math.floor(api.placement.sizeX / 2) + cfg.boardX, z: Math.floor(api.placement.sizeZ / 2) + cfg.boardZ }, spec)
       if (!at) return null
       api.placement.clear(at, spec)
       return api.entities.spawn({
-        name: t('Доска острова'),
+        name: 'Доска острова',
         transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
         model: { shape: 'voxel', ref: 'quests:board', size: [1, 2, 1], color: '#b07a50', anchor: 'bottom' },
         blocker: { w: 1, d: 1, h: 2 },
@@ -326,7 +326,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: t('Доска острова'),
+      label: 'Доска острова',
       run: () => void api.ui.open('quests:board'),
     })
 
@@ -391,7 +391,7 @@ export default definePlugin({
       if (!at) return false
       api.placement.clear(at, spec)
       api.entities.spawn({
-        name: t('Фонтан'),
+        name: 'Фонтан',
         transform: { x: at.x + 1.5, y: at.y, z: at.z + 1.5, rotY: 0 },
         model: { shape: 'voxel', ref: 'quests:fountain', size: [3, 2, 3], color: '#d8d2c8', anchor: 'bottom' },
         blocker: { w: 3, d: 3, h: 2 },
@@ -446,7 +446,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'quests:board',
-      title: t('Доска острова'),
+      title: 'Доска острова',
       component: () => (
         <Board
           api={api}
@@ -469,7 +469,7 @@ export default definePlugin({
       order: 15,
       line: () => {
         roll()
-        const names = state.value.tasks.map((t) => tasks.get(t.id)?.text.replace('{count}', String(t.goal)).toLowerCase()).filter(Boolean)
+        const names = state.value.tasks.flatMap((q) => t(tasks.get(q.id)?.text ?? '', { count: q.goal }).toLowerCase() || [])
         return names.length ? { icon: '📋', text: t('Задания дня: {v}. Подробности — на доске острова.', { v: names.join(', ') }) } : null
       },
     })

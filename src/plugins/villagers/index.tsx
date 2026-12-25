@@ -139,6 +139,7 @@ export default definePlugin({
       order: 30,
       minor: true,
       of: 'villagerHome',
+      named: true,
     })
     const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
       cfg,

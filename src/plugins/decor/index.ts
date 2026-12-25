@@ -7,7 +7,7 @@
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
-import { type Finish, registerStrings, definePlugin, t as tr, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
+import { type Finish, registerStrings, definePlugin, phrase, t as tr, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
 import { DECOR_SAVED, DecorComponent } from './component'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
@@ -270,7 +270,7 @@ export default definePlugin({
     const complete = (p: PieceDef): PieceDef => {
       if (!p.parts) return p
       let f = full.get(p)
-      if (!f) full.set(p, (f = { ...p, name: pieceName(p), variants: expandVariants(p, finishes.all()) }))
+      if (!f) full.set(p, (f = { ...p, name: phrase(() => pieceName(p)), variants: expandVariants(p, finishes.all()) }))
       return f
     }
     const pieceOf = (id: string): PieceDef | undefined => {
@@ -282,8 +282,9 @@ export default definePlugin({
     const registerPiece = (piece: PieceDef) => {
       const items = api.registry('items')
       const rare = piece.unique ? [] : patterns.all()
+      const about = phrase(() => `${tr(piece.description ?? '')} ${tr('Редкая: такой узор попадается нечасто.')}`.trim())
       for (const v of piece.variants) {
-        const name = v.name && piece.variants.length > 1 ? `${piece.name} (${v.name})` : piece.name
+        const name = v.name && piece.variants.length > 1 ? phrase(() => `${tr(piece.name)} (${tr(v.name)})`) : piece.name
         const id = variantItemId(piece.id, v.id)
         byItem.set(id, { piece, variant: v })
         const item = {
@@ -310,8 +311,8 @@ export default definePlugin({
           items.register({
             ...item,
             id: rareId,
-            name: `✦ ${name} ${pat.name}`,
-            description: `${piece.description ?? ''} Редкая: такой узор попадается нечасто.`.trim(),
+            name: phrase(() => `✦ ${tr(name)} ${tr(pat.name)}`),
+            description: about,
             price: Math.round(piece.price * cfg.rarePrice),
             tags: ['decor:pieces', piece.given ? 'decor:unique' : v.combo ? 'decor:combo_rare' : 'decor:rare'],
           })
@@ -351,7 +352,7 @@ export default definePlugin({
       if (!pat) return id
       const rare = rareItemId(what.piece.id, what.variant.id, pat.id)
       api.audio.play('ui:open')
-      api.ui.notify(`Редкая находка: ${api.registry('items').get(rare)?.name ?? rare}!`, { icon: '✨' })
+      api.ui.notify(tr('Редкая находка: {name}!', { name: tr(api.registry('items').get(rare)?.name ?? rare) }), { icon: '✨' })
       return rare
     })
     registerItems()

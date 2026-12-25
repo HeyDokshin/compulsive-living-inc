@@ -1,10 +1,12 @@
 import { render, type ComponentType } from 'preact'
 import { loadNotices, NOTICES_KEPT, saveNotices, type Notice, type SavedNotice } from './notices'
 import { signal, computed, effect } from '@preact/signals'
-import { keyName, type Device } from '../input/keyNames'
+import { t } from '../i18n/i18n'
+import type { Device } from '../input/keyNames'
 import { useEffect } from 'preact/hooks'
 import { keyCodeOf } from '../input/Input'
 import type { Dispose } from '../util/disposables'
+import { PadHints } from './PadHints'
 import { PadKeyboard } from './PadKeyboard'
 import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
 import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
@@ -454,19 +456,26 @@ export class UiHost {
     }
   }
 
-  window(def: WindowDef, owner: string): Dispose {
+  window(def: WindowDef, owner: string, id = def.id): Dispose {
     const map = new Map(this.windows.value)
-    map.set(def.id, { ...def, owner })
+    // (its properties, not a spread copy: a title that is a getter stays one)
+    const own = Object.getOwnPropertyDescriptors({ id, owner })
+    map.set(id, Object.create(null, { ...Object.getOwnPropertyDescriptors(def), ...own }) as WindowDef & { owner: string })
     this.windows.value = map
     return () => {
       const m = new Map(this.windows.value)
-      if (m.get(def.id)?.owner === owner) m.delete(def.id)
+      if (m.get(id)?.owner === owner) m.delete(id)
       this.windows.value = m
-      if (this.openId.value === def.id) {
+      if (this.openId.value === id) {
         this.openId.value = null
-        this.onWindow?.(def.id, false)
+        this.onWindow?.(id, false)
       }
     }
+  }
+
+  /** A window's title in the language of the moment. */
+  titleOf(win: WindowDef): string {
+    return t(win.title)
   }
 
   open(id: string): void {
@@ -629,29 +638,6 @@ function Root({ host }: { host: UiHost }) {
       <LoadingLayer host={host} />
       <ToastLayer host={host} />
     </>
-  )
-}
-
-/** What the gamepad's buttons do in a window, along the bottom (with a gamepad only). */
-function PadHints({ host }: { host: UiHost }) {
-  if (host.device.value !== 'gamepad') return null
-  const typing = !!host.keyboard.value
-  return (
-    <div class="cl-padhints" aria-hidden="true">
-      <b>{keyName(PAD_CONFIRM)}</b> выбрать
-      <b>{keyName(PAD_BACK)}</b> {typing ? 'стереть' : 'назад'}
-      {typing && (
-        <>
-          <b>Start</b> готово
-        </>
-      )}
-      {!typing && host.padTabs.value && (
-        <>
-          <b>LB</b>
-          <b class="more">RB</b> вкладки
-        </>
-      )}
-    </div>
   )
 }
 

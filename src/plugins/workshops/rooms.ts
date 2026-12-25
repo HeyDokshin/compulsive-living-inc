@@ -20,6 +20,7 @@ interface Stand {
   z: number
   model?: string
   finish?: Finish
+  /** The text itself: translated when shown. */
   label: string
   desk?: boolean
   mentor?: boolean
@@ -37,20 +38,20 @@ export function layout(trades: Trade[], room: string, book: Album): Stand[] {
         const display = book.displays[b.id + '/' + i]
         for (const [j] of show.works.entries()) {
           const photo = display?.[j]
-          cells.push({ x: [2, 7, 12][i]! + j, z: 3 + line * 4, label: t(show.name), model: photo?.item, finish: photo?.finish })
+          cells.push({ x: [2, 7, 12][i]! + j, z: 3 + line * 4, label: show.name, model: photo?.item, finish: photo?.finish })
         }
       }
     }
   } else {
     const b = trades.find((r) => r.id === room)
     if (!b) return []
-    cells.push({ x: 7, z: 5, mentor: true, model: b.mentor, label: t(b.speaker) })
-    cells.push({ x: WORK_END + 1, z: 5, tool: true, model: b.tool, label: t(b.name) })
+    cells.push({ x: 7, z: 5, mentor: true, model: b.mentor, label: b.speaker })
+    cells.push({ x: WORK_END + 1, z: 5, tool: true, model: b.tool, label: b.name })
     for (const piece of b.scene)
       for (const [i, [x, z]] of piece.cells.entries())
-        cells.push({ x, z, label: t(b.name), model: i ? undefined : piece.model, prop: i ? true : { x: piece.x, z: piece.z, turn: piece.turn ?? 0 } })
-    for (const x of [6, 7, 8]) cells.push({ x, z: 6, desk: true, model: x === 6 ? b.recipes[0] : x === 8 ? b.recipes[1] : undefined, label: t(b.name) })
-    for (const [i, [x, z]] of b.benches.entries()) cells.push({ x, z, model: i === 0 ? b.project : b.recipes[i + 2], label: t(b.name) })
+        cells.push({ x, z, label: b.name, model: i ? undefined : piece.model, prop: i ? true : { x: piece.x, z: piece.z, turn: piece.turn ?? 0 } })
+    for (const x of [6, 7, 8]) cells.push({ x, z: 6, desk: true, model: x === 6 ? b.recipes[0] : x === 8 ? b.recipes[1] : undefined, label: b.name })
+    for (const [i, [x, z]] of b.benches.entries()) cells.push({ x, z, model: i === 0 ? b.project : b.recipes[i + 2], label: b.name })
   }
   return cells
 }
@@ -78,7 +79,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
   const define = () => {
     for (const { id, name } of [...trades(), { id: hall, name: 'Выставки мастерских' }]) {
       if (defined.has(id)) continue
-      api.interiors.define(id, { name: t(name), icon: id === hall ? '🏛️' : '🧵', echo: 0.22 })
+      api.interiors.define(id, { name, icon: id === hall ? '🏛️' : '🧵', echo: 0.22 })
       defined.add(id)
     }
   }
@@ -247,7 +248,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
         return
       }
       const name = s.model ? api.registry('items').get(s.model)?.name : undefined
-      api.ui.toast(s.label + ' · ' + (name ? t(name) : locale.value === 'en' ? 'Awaiting submission' : 'Ждём работы'))
+      api.ui.toast(t(s.label) + ' · ' + (name ? t(name) : locale.value === 'en' ? 'Awaiting submission' : 'Ждём работы'))
     },
   })
   api.systems.add({

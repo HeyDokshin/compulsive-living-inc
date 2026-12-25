@@ -79,10 +79,10 @@ export default definePlugin({
     api.registry('options').register({
       id: OPTION,
       order: 10,
-      label: t('Погода'),
+      label: 'Погода',
       choices: [
-        ['real', t('Как за окном')],
-        ['island', t('Своя у острова')],
+        ['real', 'Как за окном'],
+        ['island', 'Своя у острова'],
       ],
       default: 'real',
       hint: () => {

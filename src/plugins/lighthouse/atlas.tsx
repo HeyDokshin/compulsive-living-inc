@@ -100,9 +100,7 @@ function Story(props: Props) {
         )
       })}
       {!active && <div style={{ fontSize: '14px' }}>{t('lh.allDone')}</div>}
-      {light && (
-        <div style={{ fontSize: '14px', fontWeight: 700 }}>🗼 {t('lh.light.name', { name: t(light).replace('{island}', props.api.session.name) })}</div>
-      )}
+      {light && <div style={{ fontSize: '14px', fontWeight: 700 }}>🗼 {t('lh.light.name', { name: t(light, { island: props.api.session.name }) })}</div>}
       {!props.opened('atlas') && <div style={soft}>{t('lh.atlas.closed')}</div>}
     </div>
   )

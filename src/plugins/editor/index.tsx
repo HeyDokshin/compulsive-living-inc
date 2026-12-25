@@ -4,8 +4,10 @@
  * effect at once and can be exported as a .zip. Names of registries and fields are data:
  * content/editor/editor.kinds.json5.
  */
-import { definePlugin, ui, z, type RegistryEntry } from '@sdk'
+import { definePlugin, registerStrings, t, ui, z, type RegistryEntry } from '@sdk'
 import { Editor } from './ui'
+
+registerStrings('en', { 'Редактор контента': 'Content editor', Редактор: 'Editor' })
 
 export interface KindDef extends RegistryEntry {
   /** Registry this is about (none: names of fields common to all). */
@@ -52,7 +54,7 @@ export default definePlugin({
     api.ui.window({ id: 'editor:main', title: 'Редактор контента', wide: true, component: () => <Editor api={api} cfg={cfg} kinds={kinds} /> })
     api.ui.slot('menu', () => (
       <ui.Button secondary onClick={() => api.ui.open('editor:main')}>
-        Редактор
+        {t('Редактор')}
       </ui.Button>
     ))
     api.commands.register({

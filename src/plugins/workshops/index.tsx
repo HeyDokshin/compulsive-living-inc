@@ -460,7 +460,7 @@ function Paint({ api, album, cfg }: Props) {
       {
         done: l('Готово', 'Done'),
         unchanged: l('Без изменений', 'Unchanged'),
-        funds: l('Не хватает денег', 'Not enough bells'),
+        funds: l('Не хватает денег', 'Not enough whistles'),
         full: l('Освободи один карман', 'Free a pocket slot'),
       }[result],
     )

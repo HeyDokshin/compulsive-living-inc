@@ -12,6 +12,7 @@ export const LEAVE_MS = 220
 
 export interface WindowDef {
   id: string
+  /** A text of the game or its key, translated when shown; or a getter, asked each time. */
   title: string
   component: ComponentType
   /** Pauses player control while open (default true). */
@@ -39,6 +40,8 @@ export interface WindowDef {
 /** What the layer needs of the UI host. */
 interface Windows {
   readonly openWindow: WindowDef | undefined
+  /** A window's title in the player's language. */
+  titleOf(win: WindowDef): string
   close(): void
 }
 
@@ -52,7 +55,7 @@ function WindowView({ host, win, leaving }: { host: Windows; win: WindowDef; lea
       onPointerDown={(e) => !leaving && canClose && win.closeOnBackdrop !== false && e.target === e.currentTarget && host.close()}
     >
       {win.bare ? (
-        <div class="cl-bare" role="dialog" aria-label={win.title}>
+        <div class="cl-bare" role="dialog" aria-label={host.titleOf(win)}>
           <win.component />
         </div>
       ) : (
@@ -61,11 +64,11 @@ function WindowView({ host, win, leaving }: { host: Windows; win: WindowDef; lea
           ref={waveEdge}
           data-pattern={win.pattern ?? windowPatternFor(win.id)}
           role="dialog"
-          aria-label={win.title}
+          aria-label={host.titleOf(win)}
         >
           <div class="cl-window-inner">
             <div class="cl-window-title">
-              <span>{win.title}</span>
+              <span>{host.titleOf(win)}</span>
               {canClose && (
                 <button class="cl-close" aria-label={t('Закрыть')} onClick={() => host.close()}>
                   ×

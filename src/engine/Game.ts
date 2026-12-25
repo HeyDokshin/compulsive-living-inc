@@ -3,6 +3,7 @@ import { NOTICES_VERSION } from './ui/notices'
 import { h } from 'preact'
 import { effect } from '@preact/signals'
 import type { Scheduler } from './loop/Scheduler'
+import { t } from './i18n/i18n'
 import { Input } from './input/Input'
 import { Renderer } from './render/Renderer'
 import { sunHour } from './render/dayCycle'
@@ -167,7 +168,7 @@ export class Game extends GameCore {
       return true
     }
     this.input.onPadLost = () => {
-      this.ui.toast('Контроллер отключился')
+      this.ui.toast(t('Контроллер отключился'))
       if (!this.ui.modalOpen.value && !this.ui.cinema.value) this.ui.open('engine:menu')
     }
     // a window is open: the right stick scrolls it, the camera stays as it is

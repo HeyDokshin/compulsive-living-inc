@@ -1,5 +1,6 @@
 import { waitForTerrain } from '../render/ChunkRenderer'
 import type { Game } from '../Game'
+import { t } from '../i18n/i18n'
 import type { Entity } from '../types'
 import { fromCorner, type Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from '../world/Interiors'
 import { VoxelWorld } from '../world/VoxelWorld'
@@ -80,7 +81,11 @@ export class RoomTransit {
     try {
       const room = id ? this.rooms.get(id) : null
       veiled = true
-      await this.game.ui.veil(id ? (room?.name ?? 'Помещение') : this.game.sessions.session.name || 'Остров', id ? (room?.icon ?? '🚪') : '🏝️', c.veilIn * 1000)
+      await this.game.ui.veil(
+        id ? t(room?.name ?? 'Помещение') : this.game.sessions.session.name || t('Остров'),
+        id ? (room?.icon ?? '🚪') : '🏝️',
+        c.veilIn * 1000,
+      )
       if (id) {
         const t = actor.transform
         this.interiors.enter(id, { x: t.x, y: t.y, z: t.z, rotY: t.rotY })
@@ -100,7 +105,7 @@ export class RoomTransit {
       }
       this.game.events.emit('interior:changed', { id })
       if (!(await waitForTerrain(this.game.renderer.chunks, c.maxWait))) {
-        this.game.title.show('main', 'Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.')
+        this.game.title.show('main', t('Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.'))
       }
     } finally {
       if (veiled) this.game.ui.unveil(c.veilOut * 1000)

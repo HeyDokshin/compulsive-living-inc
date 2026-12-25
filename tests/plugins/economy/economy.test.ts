@@ -1,7 +1,8 @@
 /** Nothing is bought to be sold at a profit: the real market over the prices as shipped. */
 import JSON5 from 'json5'
 import { beforeAll, describe, expect, it } from 'vitest'
-import economy, { type Market } from '../../../src/plugins/economy'
+import { setLocale } from '../../../src/engine/i18n/i18n'
+import economy, { type Market, type Wallet } from '../../../src/plugins/economy'
 import { fakeGame } from '../../helpers/fakeApi'
 
 const files = import.meta.glob<string>('../../../content/*/*.json5', { query: '?raw', import: 'default', eager: true })
@@ -61,5 +62,25 @@ describe('buying to sell', () => {
       }
     expect(seen).toBeGreaterThan(20)
     expect(bad).toEqual([])
+  })
+})
+
+describe('the wallet on the morning page', () => {
+  const line = (sum: number) => {
+    const g = fakeGame()
+    g.load(economy as never)
+    ;(g.services['economy:wallet'] as Wallet).add(sum)
+    return (g.registry('daily:sections').get('economy:wallet') as unknown as { line(): { text: string } }).line().text
+  }
+
+  it('says the word in the form that goes with the number', () => {
+    expect([21, 22, 25, 1200].map(line)).toEqual([
+      'В кошельке 21 свистулька.',
+      'В кошельке 22 свистульки.',
+      'В кошельке 25 свистулек.',
+      'В кошельке 1\u00a0200 свистулек.',
+    ])
+    setLocale('en')
+    expect([1, 2, 1200].map(line)).toEqual(['1 whistle in the wallet.', '2 whistles in the wallet.', '1,200 whistles in the wallet.'])
   })
 })

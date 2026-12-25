@@ -29,5 +29,20 @@
   "цена": "price",
   " · 🏛 в музее": " · 🏛 in the museum",
   "Ещё не найдено. Ищите в разное время дня и года.": "Not found yet. Look at different times of day and year.",
-  "Найдено {got} из {total}. Нажмите на запись, чтобы прочитать о ней.": "Found {got} of {total}. Click an entry to read about it."
+  "Найдено {got} из {total}. Нажмите на запись, чтобы прочитать о ней.": "Found {got} of {total}. Click an entry to read about it.",
+  "янв": "Jan",
+  "фев": "Feb",
+  "мар": "Mar",
+  "апр": "Apr",
+  "май": "May",
+  "июн": "Jun",
+  "июл": "Jul",
+  "авг": "Aug",
+  "сен": "Sep",
+  "окт": "Oct",
+  "ноя": "Nov",
+  "дек": "Dec",
+  "круглый год": "all year",
+  "весь день": "all day",
+  "Улов": "Catch"
 }

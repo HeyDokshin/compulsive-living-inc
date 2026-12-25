@@ -131,6 +131,7 @@ export class EngineMenuPage extends WindowPage {
 
   async setIslandDate(isoDate: string): Promise<void> {
     await this.islandDateInput.fill(isoDate)
+    await this.islandDateInput.press('Enter') // (the field is taken when it is left, or by Enter)
   }
 
   async useDeviceDate(): Promise<void> {

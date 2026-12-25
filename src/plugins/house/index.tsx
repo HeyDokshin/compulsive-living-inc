@@ -141,9 +141,9 @@ export default definePlugin({
         wainscot: z.object({ material: z.string(), color: z.string(), height: z.number().min(0.1).max(3) }).optional(),
       }),
     )
-    api.interiors.define(HOME, { name: t('Мой дом'), icon: '🏠' })
-    api.interiors.define(ATTIC, { name: t('Мансарда'), icon: '🪜' })
-    api.interiors.define(BASEMENT, { name: t('Подвал'), icon: '🕯️' })
+    api.interiors.define(HOME, { name: 'Мой дом', icon: '🏠' })
+    api.interiors.define(ATTIC, { name: 'Мансарда', icon: '🪜' })
+    api.interiors.define(BASEMENT, { name: 'Подвал', icon: '🕯️' })
     for (const room of Object.values(SIDE_ROOM)) api.interiors.define(room, { name: ROOM_NAMES[room], icon: '🚪' })
     api.components.define('home', z.object({}))
     api.components.define('mailbox', z.object({}))
@@ -248,7 +248,7 @@ export default definePlugin({
         items.register({
           id: f.id,
           name: f.name,
-          description: f.kind === 'wall' ? t('Используйте дома, чтобы поклеить.') : t('Используйте дома, чтобы постелить.'),
+          description: f.kind === 'wall' ? 'Используйте дома, чтобы поклеить.' : 'Используйте дома, чтобы постелить.',
           stack: 1,
           price: f.price,
           icon: { block: f.block },
@@ -626,7 +626,7 @@ export default definePlugin({
       color: '#f7ecd6',
       anchor: 'bottom' as const,
     })
-    api.findRegistry('minimap:marks')?.register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: t('Мой дом'), order: 10, of: 'home' })
+    api.findRegistry('minimap:marks')?.register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: 'Мой дом', order: 10, of: 'home' })
     const site = () => ({ w: cfg.size, d: cfg.size, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance })
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
@@ -635,7 +635,7 @@ export default definePlugin({
       if (!plot) return null
       api.placement.clear(plot, spec)
       const home = api.entities.spawn({
-        name: t('Мой дом'),
+        name: 'Мой дом',
         transform: { x: plot.x + cfg.size / 2, y: plot.y, z: plot.z + cfg.size / 2, rotY: 0 },
         model: houseModel(),
         blocker: { w: cfg.size, d: cfg.size, h: 5 },
@@ -643,7 +643,7 @@ export default definePlugin({
       })
       const box = mailboxCell(plot, cfg.size)
       api.entities.spawn({
-        name: t('Почтовый ящик'),
+        name: 'Почтовый ящик',
         transform: { x: box.x + 0.5, y: plot.y, z: box.z + 0.5, rotY: 0 },
         model: {
           shape: 'voxel',
@@ -725,7 +725,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: t('Войти домой'),
+      label: 'Войти домой',
       run: (ctx) => api.interiors.enter(HOME, ctx.actor, entrance()),
     })
     interactions.register({
@@ -748,7 +748,7 @@ export default definePlugin({
       id: 'house:leave',
       priority: 60,
       anim: 'none',
-      label: t('Выйти'),
+      label: 'Выйти',
       when: atDoor,
       run: (ctx) => goOut(ctx.actor),
     })

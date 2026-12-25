@@ -97,7 +97,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   const progressOf = (ex: ThematicExhibitDef) => {
     const missing = ex.speciesIds.filter((id) => !deps.donated(id))
     const shown = t('mus.shown', { n: ex.speciesIds.length - missing.length, of: ex.speciesIds.length })
-    return missing.length ? `${shown}. ${t('mus.missing', { names: missing.map((id) => catalog.get(id)?.name ?? id).join(', ') })}` : shown
+    return missing.length ? `${shown}. ${t('mus.missing', { names: missing.map((id) => t(catalog.get(id)?.name ?? id)).join(', ') })}` : shown
   }
   const keepsakes = deps.keepsakes()
   const waiting = (of: KeepsakeDef[]) => of.filter((k) => !deps.hasKeepsake(k.id)).length
@@ -106,7 +106,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   const claimableResearch = claimableSteps + waiting(keepsakes.filter((k) => !isHallKeepsake(k)))
   const keepsakeRows = (which: (k: KeepsakeDef) => boolean) =>
     keepsakes.filter(which).map((k) => {
-      const name = api.registry('items').get(k.item)?.name ?? k.item
+      const name = t(api.registry('items').get(k.item)?.name ?? k.item)
       const had = deps.hasKeepsake(k.id)
       return (
         <div
@@ -315,13 +315,13 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
               <ui.ItemSlot
                 key={id}
                 icon={api.ui.itemIcon(id)}
-                title={catalog.get(id)?.name}
+                title={t(catalog.get(id)?.name ?? id)}
                 onClick={() => {
                   const s = catalog.get(id)
                   const res = s ? deps.donate(actor, id) : { ok: false, unlocked: [] }
                   if (!s || !res.ok) return
                   const base = say('thanks', { name: t(s.name), description: t(s.description ?? '') })
-                  const note = res.unlocked.length ? ` ${say('archive_unlocked', { title: res.unlocked[0]!.title })}` : ''
+                  const note = res.unlocked.length ? ` ${say('archive_unlocked', { title: t(res.unlocked[0]!.title) })}` : ''
                   setText(`${base}${note}`)
                   if (candidates.length <= 1) setMode('talk')
                 }}
@@ -374,7 +374,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                       disabled={claimed}
                       onClick={() => {
                         const res = deps.claimArchive(entry.id)
-                        if (res.claimed) setText(say('archive_claimed', { title: entry.title }))
+                        if (res.claimed) setText(say('archive_claimed', { title: t(entry.title) }))
                       }}
                       style={{
                         whiteSpace: 'nowrap',
@@ -398,7 +398,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
         {mode === 'halls' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {[{ id: HALL_ID, name: t('Главный зал'), icon: '🏛️' }, ...EXTRA_HALLS].map((h) => (
+              {[{ id: HALL_ID, name: 'Главный зал', icon: '🏛️' }, ...EXTRA_HALLS].map((h) => (
                 <button
                   key={h.id}
                   type="button"
@@ -406,7 +406,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                   onClick={() => deps.enterHall(actor, h.id)}
                   style={{ padding: '6px 10px', borderRadius: '8px', cursor: api.interiors.current === h.id ? 'default' : 'pointer' }}
                 >
-                  {h.icon} {h.name}
+                  {h.icon} {t(h.name)}
                 </button>
               ))}
             </div>
@@ -429,7 +429,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                 >
                   <div>
                     <div style={{ fontWeight: 700 }}>{t(ex.title)}</div>
-                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{ex.curatorText}</div>
+                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{t(ex.curatorText)}</div>
                     <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{progressOf(ex)}</div>
                   </div>
                   {complete && ex.reward.bells > 0 && (

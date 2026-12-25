@@ -6,7 +6,7 @@
  * first — bells and the thing change hands only on a yes. The first visit of a day, Тоша tells what's
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
-import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry, registerStrings } from '@sdk'
+import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry, registerStrings, t } from '@sdk'
 import { drawOnPlot } from '@shared/smallPlot'
 import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
@@ -402,8 +402,8 @@ export default definePlugin({
       order: 35,
       line: () => {
         const daily = shop.today().filter((s) => s.shelf.count > 0)
-        const names = daily.flatMap((s) => s.goods.map((g) => items.get(g.id)?.name ?? g.id)).slice(0, 4)
-        return names.length && stalls().length ? { icon: '🛍', text: `У Тоши сегодня: ${names.join(', ')}.` } : null
+        const names = daily.flatMap((s) => s.goods.map((g) => t(items.get(g.id)?.name ?? g.id))).slice(0, 4)
+        return names.length && stalls().length ? { icon: '🛍', text: t('У Тоши сегодня: {v}.', { v: names.join(', ') }) } : null
       },
     })
 

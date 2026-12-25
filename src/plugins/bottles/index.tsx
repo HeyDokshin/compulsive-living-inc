@@ -122,7 +122,7 @@ export default definePlugin({
         if (present.has(rec.recipeId)) continue
         const y = surfaceY(rec.x, rec.z)
         api.entities.spawn({
-          name: t('Бутылка с рецептом'),
+          name: 'Бутылка с рецептом',
           transform: { x: rec.x + 0.5, y: y + 1.05, z: rec.z + 0.5, rotY: 0.4 },
           model: { shape: 'box', size: [0.24, 0.44, 0.24], color: '#7cc6b8', anchor: 'bottom' },
           recipeBottle: { recipeId: rec.recipeId },
@@ -222,7 +222,7 @@ export default definePlugin({
       id: 'bottles:open',
       entity: 'recipeBottle',
       priority: 65,
-      label: t('Открыть бутылку'),
+      label: 'Открыть бутылку',
       anim: 'none',
       run: ({ actor, target }) => {
         const recipeId = target?.recipeBottle?.recipeId
@@ -261,7 +261,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'bottles:recovery',
-      title: t('Бутылки с берега'),
+      title: 'Бутылки с берега',
       component: () => (
         <RecoveryWindow
           api={api}
@@ -331,7 +331,7 @@ function RecoveryWindow({
             >
               <div>
                 <div style={{ fontWeight: 700, fontSize: '14px' }}>🍾 {t(entry?.sender ?? 'Послание с берега')}</div>
-                <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{entry?.note ?? rec.recipeId}</div>
+                <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t(entry?.note ?? rec.recipeId)}</div>
               </div>
               <ui.Button onClick={() => onOpen(rec.recipeId)}>{t('Открыть')}</ui.Button>
             </div>
