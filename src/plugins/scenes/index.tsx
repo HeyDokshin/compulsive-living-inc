@@ -660,6 +660,7 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
       <ui.Dialogue
         speaker={line.speaker}
         text={line.text}
+        said={line}
         typeSpeed={line.cast.speed}
         onBlip={(i, s) => voiceBlip(api, line.cast.voice, i, s)}
         onTyping={(on) => (onTyping(on), scene?.typing(on))}

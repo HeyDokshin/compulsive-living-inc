@@ -3,7 +3,7 @@ import { finishBackground, type Finish } from '../items/finish'
 import type { ComponentChildren } from 'preact'
 import { useGlass } from './glass'
 import { waveEdge } from './waveEdge'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { uiPrefs } from './prefs'
 import { useSlotDrag, type SlotDragProps } from './slotDrag'
 
@@ -184,6 +184,8 @@ export function Grid({ columns, children }: { columns: number; children: Compone
 export function Dialogue(props: {
   speaker: string
   text: string
+  /** Which line this is (anything of its own): another one is said even in the same words. */
+  said?: unknown
   /** Seconds per character. */
   typeSpeed?: number
   onBlip?: (at: number, text: string) => void
@@ -198,7 +200,8 @@ export function Dialogue(props: {
   const [shown, setShown] = useState(0)
   const [skipped, setSkipped] = useState(false)
   const timerRef = useRef(0)
-  useEffect(() => {
+  // (before the paint: what is left of the last line would show the new one whole for a frame)
+  useLayoutEffect(() => {
     props.onLine?.(props.text)
     setShown(0)
     setSkipped(uiPrefs.instantText.value)
@@ -218,7 +221,7 @@ export function Dialogue(props: {
       window.clearInterval(timer)
       props.onTyping?.(false)
     }
-  }, [text])
+  }, [text, props.said])
   const typing = !skipped && shown < text.length
   const skip = () => {
     window.clearInterval(timerRef.current) // the voice stops too

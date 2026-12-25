@@ -78,8 +78,8 @@ export function Talk(props: Props) {
     props.touch()
   }
 
-  const [text, setText] = useState(() => {
-    if (!r) return '…'
+  const [line, setLine] = useState(() => {
+    if (!r) return { text: '…' }
     let first = say(r.met ? 'greet' : 'hello')
     r.met = true
     if (r.talkDay !== today) {
@@ -88,8 +88,10 @@ export function Talk(props: Props) {
     }
     if (r.leaving >= 0) first = `${first} ${say('leaving')}`
     props.touch()
-    return first
+    return { text: first }
   })
+  // (a line of its own each time: the same words picked again are said again)
+  const setText = (text: string) => setLine({ text })
   const [mode, setMode] = useState<'talk' | 'gift'>('talk')
   /** The question they are waiting for an answer to. */
   const [question, setQuestion] = useState<QuestionDef | null>(null)
@@ -242,7 +244,8 @@ export function Talk(props: Props) {
     <div style={{ width: 'min(580px, 90vw)' }}>
       <ui.Dialogue
         speaker={`${t(v.name)} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${t(cfg.levels[h] ?? '')}`}
-        text={text}
+        text={line.text}
+        said={line}
         typeSpeed={pers?.speed ?? 0.028}
         onBlip={(i, s) => voiceBlip(api, pers?.voice ?? 320, i, s)}
         onTyping={(on) => scene?.typing(on)}
