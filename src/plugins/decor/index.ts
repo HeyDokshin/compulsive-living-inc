@@ -383,7 +383,7 @@ export default definePlugin({
       e.name = api.registry('items').get(pat ? rareItemId(piece.id, v.id, pat.id) : variantItemId(piece.id, v.id))?.name ?? piece.name
     }
 
-    const settle = setupSettle(api, cfg.settle)
+    const settle = setupSettle(api, cfg.settle, (id) => byItem.get(id)?.piece.model)
 
     // --- placing and taking back -------------------------------------------------------------
     const blocks = api.registry('blocks')
@@ -719,7 +719,7 @@ function setupGlow(
   piece: (id: string) => PieceDef | undefined,
 ) {
   const T = api.render.three
-  const group = api.render.add(new T.Group())
+  const group = api.render.add(new T.Group(), { cull: true })
   // the pools: a softer, wider falloff than the halo
   const pc = document.createElement('canvas')
   pc.width = pc.height = 64
@@ -840,8 +840,6 @@ function setupGlow(
   }
   let time = 0
   const decor = api.entities.query('decor', 'transform')
-  /** From a lamp towards the camera. */
-  const toCamera = new T.Vector3()
   api.systems.add({
     id: 'glow',
     phase: 'render',
@@ -868,7 +866,7 @@ function setupGlow(
         let l = lit.get(e)
         if (!l) {
           const color = lightOf(e.decor.piece, e.decor.variant)
-          const halo = makeHalo(api.render, color, HALO)
+          const halo = makeHalo(api.render, color, HALO, cfg.haloForward)
           halo.scale.setScalar(glow.size)
           group.add(halo)
           l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN], color }
@@ -881,7 +879,6 @@ function setupGlow(
         const shown = here === api.interiors.current
         const lift = shown ? api.render.ground.lift(t.x, t.z) : 0
         l.halo.position.set(t.x, t.y + lift + glow.y, t.z)
-        l.halo.position.add(toCamera.copy(cam.camera.position).sub(l.halo.position).setLength(cfg.haloForward))
         l.halo.material.opacity = Math.min(1, n * flicker)
         const shines = l.halo.material.opacity > 0.01 && shown
         l.halo.visible = shines && api.render.inView(t.x, t.y + lift + glow.y, t.z, glow.size)

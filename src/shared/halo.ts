@@ -6,7 +6,7 @@
  * there the same numbers are far brighter over a dark night than over the finished picture (Low): a third of a lamp's
  * light at a third of the way out washed out all that stood behind. So over the HDR picture it is taken as light.
  *
- * It goes round the rolled world with what it belongs to: left on the flat one, the light of a far lamp hung in the sky.
+ * It goes round the rolled world with what it belongs to, as every stylized sprite does (render/style.ts).
  */
 import type { PluginApi } from '../engine/plugins/PluginApi'
 
@@ -23,13 +23,6 @@ export interface HaloLook {
   fall: number
 }
 
-const BEND = `
-  vec4 haloAt = modelMatrix[3];
-  float haloFar = dot(haloAt.xz - uCurveCenter.xz, uCurveDir);
-  haloAt.y -= uCurve * haloFar * haloFar;
-  vec4 mvPosition = viewMatrix * haloAt;
-`
-
 const SHINE = `
 {
   float d = min(1.0, 2.0 * length(vUv - 0.5));
@@ -42,21 +35,23 @@ const SHINE = `
 }
 `
 
-/** One halo, its size and brightness (`material.opacity`) for the owner to set. */
-export function makeHalo(render: Pick<Render, 'three' | 'stylize'>, color: Color | string, look: HaloLook): Halo {
+/**
+ * One halo, its size and brightness (`material.opacity`) for the owner to set. `nearer`: how far before what shines it is
+ * drawn (blocks), so that the wall behind does not cut it.
+ */
+export function makeHalo(render: Pick<Render, 'three' | 'stylize'>, color: Color | string, look: HaloLook, nearer = 0): Halo {
   const T = render.three
   const material = new T.SpriteMaterial({ color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 })
   material.defines = { USE_UV: '' }
   const shape = { value: new T.Vector4(look.core, look.point, look.soft, look.fall) }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uHalo = shape
-    shader.vertexShader = shader.vertexShader.replace('vec4 mvPosition = modelViewMatrix[ 3 ];', BEND)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec4 uHalo;')
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + SHINE)
   }
   material.customProgramCacheKey = () => 'halo'
-  const halo = new T.Sprite(render.stylize(material)) as Halo
+  const halo = new T.Sprite(render.stylize(material, { nearer })) as Halo
   // (three would look for it on the flat world: its owner asks `render.inView`)
   halo.frustumCulled = false
   return halo

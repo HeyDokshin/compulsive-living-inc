@@ -155,7 +155,9 @@ export class RoundParts {
       const shells = new InstancedMesh(furGeo, mat, this.host.look.maxShells)
       shells.count = Math.max(0, this.furShells)
       shells.visible = this.furShells > 0
-      shells.frustumCulled = false
+      // (its copies have no places of their own to measure: it is in the picture whenever the body under it is)
+      if (!geo.boundingSphere) geo.computeBoundingSphere()
+      shells.boundingSphere = geo.boundingSphere
       shells.userData.fur = true
       if (faceUniforms) shells.userData.ownMat = true
       this.furMeshes.add(shells)

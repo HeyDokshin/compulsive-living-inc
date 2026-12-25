@@ -9,6 +9,7 @@
  * no longer show.
  */
 import { FinishMaterials, type Finish, definePlugin, type PluginApi } from '@sdk'
+import { beamSheets } from './beam'
 import { Config } from './config'
 import { MeshBuilder } from './geometry'
 import {
@@ -217,6 +218,16 @@ export default definePlugin({
   },
 })
 
+/** How thick the floor is seen from the side, and how far it stands out under the walls (blocks). */
+const SLAB = 0.45
+const LIP = 0.03
+/** The walls and what stands in their openings go this far down into it. */
+const FOOT = 0.04
+/** Frames and jambs reach this far past the wall's own edge into the opening: two faces in one place flicker. */
+const EDGE = 0.006
+/** The curtains hang this far out from the wall: clear of the sill. */
+const HANG = 0.2
+
 // --- one room's shell ----------------------------------------------------------------------------
 
 interface Textures {
@@ -247,7 +258,7 @@ interface Live {
 }
 
 function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: ShellSpec, live: Set<Live>): Shell {
-  const root = api.render.add(new T.Group())
+  const root = api.render.add(new T.Group(), { cull: true })
   root.name = 'room-shell'
   const { box, floorY: Y, height: H, look } = spec
   const sill = spec.sill ?? cfg.sill
@@ -267,8 +278,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     disposables.push(m)
     return finishes.get(m, s.finish)
   }
-  const toMesh = (b: MeshBuilder, mat: InstanceType<Three['Material']>, parent: Obj) => {
-    if (b.empty) return null
+  const toGeometry = (b: MeshBuilder) => {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3))
     g.setAttribute('normal', new T.Float32BufferAttribute(b.nor, 3))
@@ -277,7 +287,11 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     g.setIndex(b.idx)
     g.computeBoundingSphere()
     disposables.push(g)
-    const m = new T.Mesh(g, mat)
+    return g
+  }
+  const toMesh = (b: MeshBuilder, mat: InstanceType<Three['Material']>, parent: Obj) => {
+    if (b.empty) return null
+    const m = new T.Mesh(toGeometry(b), mat)
     m.receiveShadow = true
     parent.add(m)
     return m
@@ -352,16 +366,12 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     toMesh(top, surfaceMaterial(bi.top), root)
   }
 
-  // the floor slab under the room, seen in cross-section past the low walls
-  const slab = new MeshBuilder(tiles)
-  slab.box([box.x0 + 1 - cfg.thick, Y - 0.45, box.z0 + 1 - cfg.thick], [box.x0 + box.w - 1 + cfg.thick, Y - 0.002, box.z0 + box.d - 1 + cfg.thick], ['top'])
-  toMesh(slab, trimMat, root)
   if (spec.foundation) {
     const footing = new MeshBuilder(tiles)
     const inset = 0.04
     footing.box(
       [box.x0 + 1 - cfg.thick + inset, Y - spec.foundation.depth, box.z0 + 1 - cfg.thick + inset],
-      [box.x0 + box.w - 1 + cfg.thick - inset, Y - 0.45, box.z0 + box.d - 1 + cfg.thick - inset],
+      [box.x0 + box.w - 1 + cfg.thick - inset, Y - SLAB, box.z0 + box.d - 1 + cfg.thick - inset],
       ['top'],
     )
     toMesh(footing, surfaceMaterial(spec.foundation.surface), root)
@@ -432,6 +442,14 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     if (alongX(run)) b.box([a, Y + y0, p0], [bb, Y + y1, p1], skip)
     else b.box([p0, Y + y0, a], [p1, Y + y1, bb], skip)
   }
+  // the floor slab under the room, seen in cross-section past the low walls: a sill all round, standing out a
+  // little, that the walls go down into (edges that only met would let the dark behind through as a dotted line)
+  const slab = new MeshBuilder(tiles)
+  for (const run of runs) {
+    const end = alongX(run) ? LIP : 0
+    boxOn(slab, run, run.from - end, run.to + end, -SLAB, -LIP, -LIP, cfg.thick + LIP, ['bottom'])
+  }
+  toMesh(slab, trimMat, root)
   const sconces: Array<{ x: number; y: number; z: number; run: WallRun }> = []
   const windows: Array<{ run: WallRun; a: number; b: number }> = []
   for (const run of runs) {
@@ -455,8 +473,9 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       )
       for (const p of pieces) {
         // wainscot below, paper above; the wall's top gets a cap of trim
-        if (wainH > p.y0) boxOn(wood, run, p.a, p.b, p.y0, Math.min(p.y1, wainH), 0, cfg.thick, ['top', 'bottom'])
-        if (p.y1 > Math.max(p.y0, wainH)) boxOn(paper, run, p.a, p.b, Math.max(p.y0, wainH), p.y1, 0, cfg.thick, ['top', 'bottom'])
+        const y0 = p.y0 > 0 ? p.y0 : -FOOT
+        if (wainH > p.y0) boxOn(wood, run, p.a, p.b, y0, Math.min(p.y1, wainH), 0, cfg.thick, ['top', 'bottom'])
+        if (p.y1 > Math.max(p.y0, wainH)) boxOn(paper, run, p.a, p.b, wainH > 0 ? Math.max(p.y0, wainH) : y0, p.y1, 0, cfg.thick, ['top', 'bottom'])
         if (p.y1 >= height - 1e-6) boxOn(trim, run, p.a, p.b, p.y1, p.y1 + 0.04, -0.02, cfg.thick + 0.02)
       }
       // trims along the wall, broken by the door
@@ -469,8 +488,9 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       }
       if (run.to > at) spans.push([at, run.to])
       for (const [a, b] of spans) {
-        if (cfg.baseboard > 0) boxOn(trim, run, a, b, 0, Math.min(height, cfg.baseboard), -cfg.trimDepth, 0.001, ['bottom'])
-        if (look.wainscot && wainH < height) boxOn(trim, run, a, b, wainH - 0.03, wainH + 0.04, -cfg.trimDepth * 0.8, 0.001)
+        const into = run.out[0] + run.out[1] > 0 ? -1 : 1
+        if (cfg.baseboard > 0) trim.moulding(alongX(run), a, b, Y, Y + Math.min(height, cfg.baseboard), run.plane, into, cfg.trimDepth)
+        if (look.wainscot && wainH < height) trim.moulding(alongX(run), a, b, Y + wainH - 0.06, Y + wainH + 0.04, run.plane, into, cfg.trimDepth * 0.8)
         if (!cutaway && cfg.cornice > 0) boxOn(trim, run, a, b, height - cfg.cornice, height, -cfg.trimDepth * 1.4, 0.001, ['top'])
       }
       for (const o of run.openings) {
@@ -479,27 +499,27 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
         // reveals: the inside of the opening, through the wall
         if (o.kind === 'window' && !cutaway) {
           windows.push({ run, a: o.a, b: o.b })
-          boxOn(trim, run, o.a - f, o.b + f, sill - 0.06, sill, -0.14, cfg.thick * 0.5) // sill
-          boxOn(trim, run, o.a - f, o.a, sill, top + f, -cfg.trimDepth, 0.001) // frame
-          boxOn(trim, run, o.b, o.b + f, sill, top + f, -cfg.trimDepth, 0.001)
-          boxOn(trim, run, o.a - f, o.b + f, top, top + f, -cfg.trimDepth, 0.001)
+          boxOn(trim, run, o.a - f, o.b + f, sill - 0.06, sill, -0.14, 0) // sill
+          boxOn(trim, run, o.a, o.b, sill - 0.06, sill, 0, cfg.thick) // …and on through the wall, under the glass
+          boxOn(trim, run, o.a - f, o.a + EDGE, sill, top + f, -cfg.trimDepth, 0.001) // frame
+          boxOn(trim, run, o.b - EDGE, o.b + f, sill, top + f, -cfg.trimDepth, 0.001)
+          boxOn(trim, run, o.a - f, o.b + f, top - EDGE, top + f, -cfg.trimDepth, 0.001)
           const mid = (o.a + o.b) / 2
           boxOn(trim, run, mid - 0.025, mid + 0.025, sill, top, cfg.thick * 0.45, cfg.thick * 0.55) // mullion
           boxOn(trim, run, o.a, o.b, (sill + top) / 2 - 0.025, (sill + top) / 2 + 0.025, cfg.thick * 0.45, cfg.thick * 0.55)
-          for (const end of [o.a, o.b]) boxOn(paper, run, end - 0.001, end + 0.001, sill, top, 0, cfg.thick)
           boxOn(paper, run, o.a, o.b, top - 0.001, top, 0, cfg.thick)
           // a lamp on each side of a run of windows
           const ax = alongX(run)
           const [p] = across(run, -0.12, -0.12)
-          for (const at of [o.a - 0.55, o.b + 0.55]) {
-            if (at < run.from + 0.6 || at > run.to - 0.6) continue
+          for (const at of [o.a - cfg.lampAside, o.b + cfg.lampAside]) {
+            if (at < run.from + 0.5 || at > run.to - 0.5) continue
             if (sconces.some((s) => s.run === run && Math.abs((ax ? s.x : s.z) - at) < 1.2)) continue
             sconces.push({ x: ax ? at : p, y: Y + cfg.lampHeight, z: ax ? p : at, run })
           }
         }
         if (o.kind === 'door') {
-          boxOn(trim, run, o.a - f, o.a, 0, top + (cutaway ? 0 : f), -cfg.trimDepth, cfg.thick + 0.02) // jambs
-          boxOn(trim, run, o.b, o.b + f, 0, top + (cutaway ? 0 : f), -cfg.trimDepth, cfg.thick + 0.02)
+          boxOn(trim, run, o.a - f, o.a + EDGE, -FOOT, top + (cutaway ? 0 : f), -cfg.trimDepth, cfg.thick + 0.02) // jambs
+          boxOn(trim, run, o.b - EDGE, o.b + f, -FOOT, top + (cutaway ? 0 : f), -cfg.trimDepth, cfg.thick + 0.02)
           if (!cutaway) {
             boxOn(trim, run, o.a - f, o.b + f, top, top + f, -cfg.trimDepth, cfg.thick + 0.02)
             // the door itself, closed, set into the wall, with panels and a knob
@@ -520,7 +540,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
             boxOn(knob, run, kx - 0.05, kx + 0.05, top * cfg.knobHeight - 0.05, top * cfg.knobHeight + 0.05, cfg.thick * 0.42, cfg.thick * 0.55)
             toMesh(knob, trimMat, group)
           }
-          boxOn(trim, run, o.a, o.b, 0, 0.03, -0.02, cfg.thick) // threshold
+          boxOn(trim, run, o.a, o.b, -FOOT, 0.03, -0.02, cfg.thick) // threshold
           if (!cutaway) {
             // a mat in front of the door, inside (thin: shoes stand on it, not in it)
             const mat = new MeshBuilder(tiles)
@@ -567,6 +587,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     blending: T.AdditiveBlending,
     opacity: 0,
     color: '#ffffff',
+    vertexColors: true,
     side: T.DoubleSide,
   })
   for (const m of [skyMat, starMat, rainMat, poolMat, beamMat]) disposables.push(api.render.stylize(m))
@@ -577,15 +598,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   if (curtainMat) {
     const c = new MeshBuilder(tiles)
     c.cloth(true, 0, 1, 0, Y + cfg.windowTop + 0.2, Y + Math.max(0.15, sill - 0.3), 3, 0.04, 1)
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(c.pos, 3))
-    g.setAttribute('normal', new T.Float32BufferAttribute(c.nor, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(c.uv, 2))
-    g.setAttribute('color', new T.Float32BufferAttribute(c.col, 3))
-    g.setIndex(c.idx)
-    g.computeBoundingSphere()
-    disposables.push(g)
-    clothGeo = g
+    clothGeo = toGeometry(c)
   }
   const motes: number[] = []
   const moteHome: number[] = []
@@ -613,7 +626,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     ]
     glass[1]!.position.addScaledVector(new T.Vector3(inward[0], 0, inward[1]), 0.002)
     glass[2]!.position.addScaledVector(new T.Vector3(inward[0], 0, inward[1]), 0.004)
-    // the pool of light on the floor and the slanted beam that falls to it
+    // the pool of light on the floor and the light in the air that falls to it
     const depth = 2.3
     // (in pieces a block long: it bends with the world as the floor under it does)
     const poolGeo = new T.PlaneGeometry(width + 0.5, depth, Math.ceil(width * 2), Math.ceil(depth * 2)).rotateX(-Math.PI / 2)
@@ -622,13 +635,16 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     pool.position.set((ax ? mid : run.plane) + inward[0] * (depth / 2 + 0.25), Y + 0.006, (ax ? run.plane : mid) + inward[1] * (depth / 2 + 0.25))
     pool.rotation.y = Math.atan2(inward[0], inward[1])
     pool.renderOrder = 3
-    const beamGeo = new T.PlaneGeometry(width + 0.2, Math.hypot(depth, sill + h * 0.5))
+    const sheets = beamSheets({ width: width + 0.2, from: sill, to: cfg.windowTop, depth, sheets: cfg.beamSheets })
+    const beamGeo = new T.BufferGeometry()
+    beamGeo.setAttribute('position', new T.BufferAttribute(sheets.position, 3))
+    beamGeo.setAttribute('uv', new T.BufferAttribute(sheets.uv, 2))
+    beamGeo.setAttribute('color', new T.BufferAttribute(sheets.color, 3))
+    beamGeo.setIndex(sheets.index)
     disposables.push(beamGeo)
     const beam = new T.Mesh(beamGeo, beamMat)
-    beam.position.set((ax ? mid : run.plane) + inward[0] * (depth * 0.55), Y + (sill + h * 0.5) / 2, (ax ? run.plane : mid) + inward[1] * (depth * 0.55))
-    beam.rotation.order = 'YXZ'
+    beam.position.set(ax ? mid : run.plane, Y, ax ? run.plane : mid)
     beam.rotation.y = Math.atan2(inward[0], inward[1])
-    beam.rotation.x = -Math.atan2(depth, sill + h * 0.5) + Math.PI / 2
     beam.renderOrder = 4
     const holder = new T.Group()
     holder.add(...glass)
@@ -636,11 +652,11 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       // two curtains on a rod above the window, gathered at the sides; drawn, they meet in the middle
       const rod = new MeshBuilder(tiles)
       const top = Y + cfg.windowTop + 0.2
-      const [r0, r1] = across(run, -0.15, -0.09)
+      const [r0, r1] = across(run, -HANG - 0.03, 0.03 - HANG)
       if (ax) rod.box([wnd.a - 0.55, top, r0], [wnd.b + 0.55, top + 0.05, r1])
       else rod.box([r0, top, wnd.a - 0.55], [r1, top + 0.05, wnd.b + 0.55])
       toMesh(rod, trimMat, holder)
-      const [cp] = across(run, -0.12, -0.12)
+      const [cp] = across(run, -HANG, -HANG)
       // local +x of a panel runs along the wall, +z into the room
       const turn = Math.atan2(inward[0], inward[1])
       const localX: [number, number] = [Math.cos(turn), -Math.sin(turn)]
@@ -715,7 +731,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     blending: T.AdditiveBlending,
     opacity: 0,
   })
-  disposables.push(lampMat, glowMat)
+  disposables.push(lampMat, api.render.stylize(glowMat, { nearer: cfg.glowForward }))
   // where a wall lamp's light comes from: a little way out into the room, so it doesn't glare on the wall right by it
   const lightOut = 0.45
   const lamps: Array<{ run: WallRun; obj: Obj; at: InstanceType<Three['Vector3']> }> = []
@@ -723,11 +739,11 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     const g = new T.Group()
     const b = new MeshBuilder(tiles)
     const ax = alongX(s.run)
-    const [p0, p1] = across(s.run, -0.02, 0.001)
     const along = ax ? s.x : s.z
-    // a little brass plate and a cream shade
-    if (ax) b.box([along - 0.07, s.y - SCONCE.below, p0], [along + 0.07, s.y + SCONCE.above, p1])
-    else b.box([p0, s.y - SCONCE.below, along - 0.07], [p1, s.y + SCONCE.above, along + 0.07])
+    // a little brass plate, an arm out from it with a candle, and a cream shade over that
+    boxOn(b, s.run, along - 0.07, along + 0.07, s.y - Y - SCONCE.below, s.y - Y + SCONCE.above, -0.02, 0.001)
+    boxOn(b, s.run, along - 0.018, along + 0.018, s.y - Y - 0.05, s.y - Y - 0.014, -0.278, -0.019)
+    boxOn(b, s.run, along - 0.018, along + 0.018, s.y - Y - 0.014, s.y - Y + 0.1, -0.278, -0.242)
     toMesh(b, trimMat, g)
     const shadeGeo = new T.CylinderGeometry(0.09, 0.14, 0.2, 10)
     disposables.push(shadeGeo)
@@ -737,13 +753,13 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     const glow = new T.Sprite(glowMat)
     glow.scale.setScalar(1.6)
     glow.position.copy(shade.position)
-    glow.position.y += 0.05
     g.add(shade, glow)
     root.add(g)
     lamps.push({ run: s.run, obj: g, at: new T.Vector3(s.x + inward[0]! * lightOut, s.y, s.z + inward[1]! * lightOut) })
   }
 
   // --- every frame -----------------------------------------------------------------------------------
+  const glint = new T.Color('#ffffff')
   let lastYaw = NaN
   let drawn = 0
   let drawTo = 0
@@ -787,6 +803,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       skyMat.color.copy(sky).multiplyScalar(grey)
       starMat.opacity = night * (1 - rain)
       rainMat.opacity = rain * 0.85
+      rainMat.color.copy(skyMat.color).lerp(glint, 0.3) // (they shine with the sky's own light: not white at night)
       const strength = (light.r + light.g + light.b) / 3
       poolMat.color.copy(light)
       const direct = sun ? directLight(c.sun, strength, sunAt.high, grey, rain) * shut : 0
@@ -805,7 +822,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
         for (const l of lamps) if (l.obj.visible) api.render.lights.add(l.at.x, l.at.y, l.at.z, glowMat.color, glow * c.lampLight, c.lampReach)
       if (dust) {
         const m = dust.material as InstanceType<Three['PointsMaterial']>
-        m.opacity = Math.min(1, beamMat.opacity * 4.5)
+        m.opacity = Math.min(1, beamMat.opacity * 1.8)
         if (m.opacity > 0.01) {
           for (let i = 0, o = 0; o < motePos.length; i++, o += 3) {
             const ph = moteHome[i * 4 + 3]!
@@ -895,36 +912,35 @@ function canvasTextures(T: Three): Textures {
     g.arc(94, 30, 9, 0, Math.PI * 2) // the moon
     g.fill()
   })
-  const rainTex = make(64, 128, (g) => {
-    g.clearRect(0, 0, 64, 128)
+  // drops on the glass: a small bead each, and the thin trail it ran down
+  const rainTex = make(256, 256, (g) => {
     let s = 3
     const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
-    for (let i = 0; i < 26; i++) {
-      const x = rnd() * 64
-      const y = rnd() * 128
-      const len = 6 + rnd() * 18
-      g.strokeStyle = `rgba(230,240,255,${0.35 + rnd() * 0.4})`
-      g.lineWidth = 1 + rnd()
+    for (let i = 0; i < 90; i++) {
+      const x = rnd() * 256
+      const y = rnd() * 250
+      const len = 6 + rnd() * rnd() * 60
+      const r = 1 + rnd() * 1.4
+      const trail = g.createLinearGradient(0, y - len, 0, y)
+      trail.addColorStop(0, 'rgba(255,255,255,0)')
+      trail.addColorStop(1, 'rgba(255,255,255,0.4)')
+      g.fillStyle = trail
+      g.fillRect(x - r * 0.4, y - len, r * 0.8, len)
+      g.fillStyle = 'rgba(255,255,255,0.8)'
       g.beginPath()
-      g.moveTo(x, y)
-      g.lineTo(x + rnd() * 2 - 1, y + len)
-      g.stroke()
-      g.fillStyle = 'rgba(240,248,255,0.7)'
-      g.beginPath()
-      g.arc(x, y + len, 1.4, 0, Math.PI * 2)
+      g.ellipse(x, y, r, r * 1.3, 0, 0, Math.PI * 2)
       g.fill()
     }
   })
   rainTex.wrapS = rainTex.wrapT = T.RepeatWrapping
-  const soft = (w: number, h: number, inner: number) =>
+  const soft = (w: number, h: number, sharp: number) =>
     make(
       w,
       h,
       (g) => {
         const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) / 2)
-        grad.addColorStop(0, 'rgba(255,255,255,1)')
-        grad.addColorStop(inner, 'rgba(255,255,255,0.55)')
-        grad.addColorStop(1, 'rgba(255,255,255,0)')
+        // (thins out ever slower: no rim where it ends)
+        for (let i = 0; i <= 12; i++) grad.addColorStop(i / 12, `rgba(255,255,255,${(1 - i / 12) ** sharp})`)
         g.fillStyle = grad
         g.fillRect(0, 0, w, h)
       },
@@ -951,25 +967,25 @@ function canvasTextures(T: Three): Textures {
     },
     false,
   )
+  // a cut across the light in the air: soft to nothing on all four sides
   const beam = make(
     64,
-    128,
+    64,
     (g) => {
-      const grad = g.createLinearGradient(0, 0, 0, 128)
-      grad.addColorStop(0, 'rgba(255,255,255,0.8)')
-      grad.addColorStop(1, 'rgba(255,255,255,0.05)')
-      g.fillStyle = grad
-      g.fillRect(0, 0, 64, 128)
+      g.fillStyle = '#ffffff'
+      g.fillRect(0, 0, 64, 64)
       g.globalCompositeOperation = 'destination-in'
-      const side = g.createLinearGradient(0, 0, 64, 0)
-      side.addColorStop(0, 'rgba(0,0,0,0)')
-      side.addColorStop(0.3, 'rgba(0,0,0,1)')
-      side.addColorStop(0.7, 'rgba(0,0,0,1)')
-      side.addColorStop(1, 'rgba(0,0,0,0)')
-      g.fillStyle = side
-      g.fillRect(0, 0, 64, 128)
+      for (const [x, y] of [
+        [64, 0],
+        [0, 64],
+      ] as const) {
+        const fade = g.createLinearGradient(0, 0, x, y)
+        for (let i = 0; i <= 16; i++) fade.addColorStop(i / 16, `rgba(0,0,0,${Math.sin((i / 16) * Math.PI) ** 2})`)
+        g.fillStyle = fade
+        g.fillRect(0, 0, 64, 64)
+      }
     },
     false,
   )
-  return { sky, stars, rain: rainTex, pool, beam, glow: soft(64, 64, 0.25), mote: soft(16, 16, 0.4) }
+  return { sky, stars, rain: rainTex, pool, beam, glow: soft(64, 64, 2.2), mote: soft(16, 16, 1.2) }
 }

@@ -26,7 +26,7 @@ export function setupStudio(api: PluginApi, colors: { backdropTop: string; backd
     return { x: a.x + Math.floor(a.w / 2), z: a.z + Math.floor(a.d / 2) }
   }
 
-  const group = api.render.add(new T.Group())
+  const group = api.render.add(new T.Group(), { cull: true })
   group.name = 'studio'
   group.visible = false
   const lambert = (color: string, opts: { vertexColors?: boolean; side?: InstanceType<typeof T.MeshLambertMaterial>['side'] } = {}) =>
@@ -53,7 +53,8 @@ export function setupStudio(api: PluginApi, colors: { backdropTop: string; backd
   back.rotation.y = yaw + Math.PI - Math.PI * 0.65 // the arc's middle (0.65π) turned to straight behind
   group.add(back)
 
-  const floor = new T.Mesh(new T.CircleGeometry(18, 48).rotateX(-Math.PI / 2), lambert(colors.floor))
+  // (in rings a block wide: it bends with the world as the backdrop's foot does, and no dark shows between them)
+  const floor = new T.Mesh(new T.RingGeometry(0.01, 18, 48, 18).rotateX(-Math.PI / 2), lambert(colors.floor))
   floor.position.y = -0.01
   floor.receiveShadow = true
   group.add(floor)
