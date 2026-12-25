@@ -92,6 +92,9 @@ const Config = z.object({
 /** The phone app where missed gifts wait (also named in the morning note). */
 const APP_NAME = 'Подарки шариков'
 
+/** How a pebble from the slingshot looks. */
+const PEBBLE = { size: [0.14, 0.14, 0.14], color: '#b8b0a2' } as const
+
 export default definePlugin({
   id: 'balloons',
   version: '0.1.0',
@@ -115,7 +118,8 @@ export default definePlugin({
         speed: z.number(),
       }),
     )
-    api.components.define('pebble', z.object({ recordId: z.string() }), { persistent: false })
+    // (in the save with its thing, so that one caught in flight is known for a pebble after the load)
+    api.components.define('pebble', z.object({ recordId: z.string() }))
 
     const inventory = () => api.services.get('items:inventory')
     const itemDefs = () => api.registry('items')
@@ -345,11 +349,14 @@ export default definePlugin({
         }
       },
     })
+    /** A pebble that was saved without its component (by an older version) and hung in the air ever since. */
+    const isStray = ({ model }: Entity) => model?.shape === 'box' && model.color === PEBBLE.color && model.size.every((n, i) => n === PEBBLE.size[i])
     // pebbles are not kept: whatever was in the air when the island was saved is gone
     api.events.on('session:started', () => {
       aimed.clear()
       shooters.clear()
       for (const p of [...pebbles]) api.entities.despawn(p)
+      for (const e of [...api.entities.query('model', 'transform')]) if (isStray(e)) api.entities.despawn(e)
     })
     const interactions = api.registry('interactions')
     interactions.register({
@@ -372,7 +379,7 @@ export default definePlugin({
         api.entities.spawn({
           name: tr('Камешек'),
           transform: { x: t.x + Math.sin(t.rotY) * 0.3, y: t.y + 1.2, z: t.z + Math.cos(t.rotY) * 0.3, rotY: 0 },
-          model: { shape: 'box', size: [0.14, 0.14, 0.14], color: '#b8b0a2', anchor: 'center' },
+          model: { shape: 'box', size: [...PEBBLE.size], color: PEBBLE.color, anchor: 'center' },
           pebble: { recordId: id },
         })
         api.audio.play('balloons:shoot')
