@@ -1,6 +1,6 @@
 import { FinishMaterials, type Finish, type PluginApi } from '@sdk'
 
-/** One batch per distinct finish and paving material. Use the kit's own texture under the dye. */
+/** One batch per distinct finish and paving material. Use the kit's own texture under the dye. Boards are dyed by whoever draws them (`decking`). */
 export function pavingDyes(api: PluginApi, dyes: Map<string, Finish>, surface: (block: string) => string | undefined) {
   const T = api.render.three
   const root = api.render.add(new T.Group())
@@ -13,9 +13,12 @@ export function pavingDyes(api: PluginApi, dyes: Map<string, Finish>, surface: (
     batches.length = 0
     root.clear()
   }
+  const boards = api.services.find('decking:boards')
+  boards?.dyes((x, z) => dyes.get(x + ',' + z))
   let dirty = true
   const invalidate = () => {
     dirty = true
+    boards?.dyed()
   }
   api.events.on('session:started', invalidate)
   api.events.on('interior:changed', invalidate)
@@ -34,8 +37,9 @@ export function pavingDyes(api: PluginApi, dyes: Map<string, Finish>, surface: (
       for (const [key, finish] of dyes) {
         const [x, z] = key.split(',').map(Number) as [number, number]
         const y = api.world.surfaceY(x, z)
-        const texture = surface(api.world.getBlock(x, y - 1, z))
-        if (!texture) continue
+        const block = api.world.getBlock(x, y - 1, z)
+        const texture = surface(block)
+        if (!texture || api.registry('blocks').get(block)?.decking) continue
         let base = bases.get(texture)
         if (!base) {
           base = api.render.stylize(

@@ -10,6 +10,8 @@ declare module '@sdk' {
     'snow:cover': {
       /** A roof over these cells of the island (or none): no snow lies under it. */
       roof(area: null | { x: number; z: number; w: number; d: number }): void
+      /** These cells of the island (x + z · sizeX) are kept swept, a set under this id (`null`: none): the snow beside them slopes down to them. */
+      swept(id: string, cells: ReadonlySet<number> | null): void
     }
   }
 }
@@ -23,6 +25,8 @@ const Config = z.object({
   edges: z.boolean().default(true).meta({ label: 'edges go too' }),
   /** Round a freshly dug hole the snow is trodden down by this share: it slopes to the hole and doesn't hide it. */
   trodden: z.number().min(0).max(1).default(0.24).meta({ label: 'trodden by a hole', step: 0.02 }),
+  /** How bare swept cells are (boards): the more, the wider the snow draws back round them. */
+  swept: z.number().min(0).max(1).default(0.5).meta({ label: 'swept boards', step: 0.02 }),
   /** New snow: a rise of the cover by this much buries what was cleared. */
   bury: z.number().min(0.01).max(1).default(0.25).meta({ label: 'buried by', step: 0.01 }),
 })
@@ -44,8 +48,11 @@ export default definePlugin({
 
     let combined = new Uint8Array(0)
     let roof: { x: number; z: number; w: number; d: number } | null = null
+    const swept = new Map<string, ReadonlySet<number>>()
     const refresh = () => {
       combined.set(gone)
+      const bare = Math.round(cfg.swept * BARE)
+      for (const cells of swept.values()) for (const i of cells) if (i < combined.length) combined[i] = Math.max(combined[i]!, bare)
       if (roof) for (let dx = 0; dx < roof.w; dx++) for (let dz = 0; dz < roof.d; dz++) combined[roof.x + dx + (roof.z + dz) * api.placement.sizeX] = BARE
       api.render.ground.layerChanged(LAYER)
     }
@@ -54,6 +61,7 @@ export default definePlugin({
       gone = new Uint8Array(sizeX * sizeZ)
       roof = null
       combined = gone.slice()
+      swept.clear()
       api.render.ground.layer(LAYER, { map: { sizeX, sizeZ, data: combined }, snow: { clear: true } })
     }
     api.events.on('world:generated', fresh)
@@ -96,6 +104,11 @@ export default definePlugin({
     api.services.provide('snow:cover', {
       roof: (area) => {
         roof = area
+        refresh()
+      },
+      swept: (id, cells) => {
+        if (cells?.size) swept.set(id, cells)
+        else if (!swept.delete(id)) return
         refresh()
       },
     })

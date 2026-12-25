@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, Mesh, type Group, type Material } from 'three'
+import { leafShadow } from './leafMaterial'
 
 /** A thing that stands where it is put (world units, radians: first leant back by `rotX`, then turned by `rotY`). */
 export interface StillThing {
@@ -78,4 +79,35 @@ export function sortedMesh(geometry: BufferGeometry, material: Material, at: Sti
   mesh.scale.setScalar(scale * (at.scale ?? 1))
   mesh.receiveShadow = true
   return mesh
+}
+
+/** Put them into `group`, one mesh per material (each see-through one by itself); the geometries made go to `merged`. */
+export function addStill(
+  group: Group,
+  things: readonly StillThing[],
+  merged: BufferGeometry[],
+  geometryOf: (t: StillThing, cb: (geo: BufferGeometry, scale: number, material: Material) => void) => void,
+): void {
+  const byMaterial = new Map<Material, StillPart[]>()
+  for (const t of things)
+    geometryOf(t, (geo, scale, material) => {
+      if (material.transparent) {
+        group.add(sortedMesh(geo, material, t, scale))
+        return
+      }
+      const parts = byMaterial.get(material)
+      const part = { geo, at: t, scale: scale * (t.scale ?? 1) }
+      if (parts) parts.push(part)
+      else byMaterial.set(material, [part])
+    })
+  for (const [material, parts] of byMaterial) {
+    const geo = mergeStill(parts)
+    merged.push(geo)
+    const mesh = new Mesh(geo, material)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    const shadow = leafShadow(material)
+    if (shadow) mesh.customDepthMaterial = shadow
+    group.add(mesh)
+  }
 }

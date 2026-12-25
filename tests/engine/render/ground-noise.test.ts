@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildNoiseData, NOISE_SIZE } from '../../../src/engine/render/ground/noise'
+import { buildNoiseData, LAYER_STEP, NOISE_SIZE } from '../../../src/engine/render/ground/noise'
 import { hash12 } from '../../../src/engine/render/snowCover'
 
 describe('the noise texture of the ground', () => {
@@ -21,7 +21,8 @@ describe('the noise texture of the ground', () => {
       expect(data[o]).toBe(Math.round(hash12(x, y) * 255))
       expect(data[o + 1]).toBe(Math.round((0.5 + 0.5 * (hash12(xp, y) - hash12(xm, y))) * 255))
       expect(data[o + 2]).toBe(Math.round((0.5 + 0.5 * (hash12(x, yp) - hash12(x, ym))) * 255))
-      expect(data[o + 3]).toBe(255)
+      // the layer above, for noise in space
+      expect(data[o + 3]).toBe(data[(((y + LAYER_STEP[1]) % size) * size + ((x + LAYER_STEP[0]) % size)) * 4])
     }
   })
 })

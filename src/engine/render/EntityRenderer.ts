@@ -12,6 +12,7 @@ import {
   type Object3D,
   type Scene,
 } from 'three'
+import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
 import { setFurBudget } from './furLod'
 import { countNodes, disposeGhost, Ghosts } from './ghost'
@@ -23,6 +24,7 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
+import { PartTurns } from './PartTurns'
 import { isFarCharacter, lodFurShells, TREE_LOD_DISTANCE } from './lod'
 import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
@@ -46,6 +48,8 @@ export class EntityRenderer {
   readonly motion = new EntityMotion()
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
   private tilts = new WeakMap<Entity, PartTilt>()
+  /** Parts of things turned about their hinges. */
+  private turns = new PartTurns()
   /** Things drawn away from where they are (a fruit on its way down). */
   private offsets = new EntityOffsets()
   private boxGeometries = new Map<string, BoxGeometry>()
@@ -115,11 +119,22 @@ export class EntityRenderer {
       if (!this.visibleAt(t.x, t.z)) continue
       const m = this.motion
       m.place(e, t)
-      e.view.position.set(m.x, m.y + this.lift(m.x, m.z, m.y), m.z)
+      e.view.position.set(m.x, m.y + this.stand(m.x, m.z, m.y), m.z)
       e.view.rotation.y = m.yaw
     }
   }
 
+  /** Soft shadows asked for this frame by what is no entity: x, y, z, radius, how dark — one after another. */
+  private readonly shades: number[] = []
+  private shaded = 0
+  shade(x: number, y: number, z: number, radius: number, opacity: number): void {
+    const { shades } = this
+    shades[this.shaded++] = x
+    shades[this.shaded++] = y
+    shades[this.shaded++] = z
+    shades[this.shaded++] = radius
+    shades[this.shaded++] = opacity
+  }
   readonly posed = new Set<(dt: number) => void>()
   private frame = 0
   /** `pose` began this frame already. */
@@ -145,6 +160,9 @@ export class EntityRenderer {
   shownIn: ((x: number, y: number, z: number, r: number) => number) | null = null
   /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
   lift: (x: number, z: number, y?: number) => number = () => 0
+  /** …and for one who stands on their feet: a little way down in the snow; and who is told of their every step. */
+  stand: (x: number, z: number, y?: number) => number = () => 0
+  landed: FootLanding | null = null
   /** Where lamps on models tell they shine, and how brightly they do now (0…1; set by the Renderer). */
   lamps: LampList | null = null
   lampGlow = 0
@@ -200,7 +218,7 @@ export class EntityRenderer {
     this.blobs.begin()
     for (const e of this.models) {
       const spec = e.model
-      const batched = this.batched(spec)
+      const batched = this.batched(spec) && !this.turns.has(e)
       if (!e.view && !batched) {
         const view = this.create(spec)
         this.scene.add(view)
@@ -230,7 +248,7 @@ export class EntityRenderer {
         }
         continue
       }
-      const y = yBase + this.lift(x, z, yBase)
+      const y = yBase + (e.biped ? this.stand : this.lift)(x, z, yBase)
       const visible = this.inView(x, y, z, r)
       const away = off.read(e, a)
       if (view) {
@@ -276,6 +294,7 @@ export class EntityRenderer {
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       if (view) furOf(view)?.at(dist)
       const far = isFarCharacter(dist, this.lodDistance)
+      if (anim && e.biped) anim.landed = this.landed
       anim?.update(ctx.dt, e.biped && !away && !far && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined, far)
       const tilt = this.tilts.get(e)
       if (batched) {
@@ -296,7 +315,8 @@ export class EntityRenderer {
           const leaves = advanceLeaves(state, dist, this.leafReach, ctx.dt, this.leafTime)
           this.batches.place(spec, px, py, pz, rotY, tilt, far, blend, shown !== Shown.Shadow, shown !== Shown.Picture, tall, thin, by, leaves)
         }
-      } else if (view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
+      } else if (view) this.turns.apply(e, view)
+      if (!batched && view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
         let shells = view.userData.furShells as InstancedMesh[] | undefined
@@ -318,6 +338,9 @@ export class EntityRenderer {
       this.batches.place(p.model, p.x, p.y, p.z, p.rotY, p.lean, false, 0, true, true, p.tall, 0, p.size, near)
     }
     this.batches.end()
+    for (let i = 0; i < this.shaded; i += 5)
+      this.blobs.push(this.shades[i]!, this.shades[i + 1]!, this.shades[i + 2]!, this.shades[i + 3]! * 2, this.shades[i + 4]!)
+    this.shaded = 0
     this.blobs.end()
     // new things grow in — one by one; a whole island appearing at once (a session starts) is just there
     if (this.born.length && this.born.length <= 6) for (const v of this.born) this.arriving.set(v, 0)
@@ -373,6 +396,21 @@ export class EntityRenderer {
       was.x = x
       was.z = z
     } else this.tilts.set(e, { part, x, z })
+  }
+
+  /**
+   * Turn a part of a made thing (`made.parts`: a door, a flag) about its own point: radians round the thing's x, y, z,
+   * kept until changed. `part` null: all of them stand as they were drawn.
+   */
+  turn(e: Entity, part: string | null, x = 0, y = 0, z = 0): void {
+    if (part !== null) {
+      // (drawn with its likes until now: its own view is no newcomer that grows in)
+      if (!e.view && e.model && this.batched(e.model)) this.seen.add(e)
+      return this.turns.set(e, part, x, y, z)
+    }
+    if (!this.turns.has(e)) return
+    this.turns.forget(e)
+    this.refresh(e)
   }
 
   /**

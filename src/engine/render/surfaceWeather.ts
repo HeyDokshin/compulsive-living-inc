@@ -18,10 +18,27 @@ import { createSnowShed, SNOW_SHED_BARE, SNOW_SHED_SPOTS } from './snowShed'
  * 0…1): its snow then lies as a cap on its top instead of on every face that looks up.
  * One may define `SNOW_FACES_UP` instead (−1…1: how far up the thing looks round about a point): its snow then lies
  * by that, in one soft sheet over all its small faces (a crown: see models/leafShader.ts).
+ * One may define `SNOW_STAYS` besides (0…1): the share of the snow left lying at a point (swept boards: at their edges).
  * A material with a fine relief of its own says what its surface is without it: `SNOW_LIES_ON` (a normal in view space;
  * by default the one of the corners).
  * Snow knocked off a thing (snowShed.ts) is gone from the whole of it: the shader knows where each thing stands.
  */
+
+/** A place under a roof: from (x0, z0) to (x1, z1), below `top`. */
+export interface DryPlace {
+  x0: number
+  z0: number
+  x1: number
+  z1: number
+  top: number
+}
+/** Nothing falls on what is in that place (null: there is none). */
+export function keepDry(uniforms: SceneUniforms, place: DryPlace | null): void {
+  const { uDryPlace, uDryTop } = uniforms.weather
+  if (place) uDryPlace.value.set(place.x0, place.z0, place.x1, place.z1)
+  else uDryPlace.value.set(1, 1, 0, 0)
+  uDryTop.value = place?.top ?? 0
+}
 
 /** Lamps that light the island at once (the nearest and brightest, see `LampList.choose`). */
 export const MAX_LAMPS = 4
@@ -39,6 +56,9 @@ export const createWeatherUniforms = () => ({
   /** Where snow was knocked off things (snowShed.ts: x, z, radius, when), and how long till it lies again (s). */
   uSnowShed: { value: createSnowShed() },
   uSnowBack: { value: 240 },
+  /** Under a roof of glass: x, z from … to, and up to what height neither snow nor rain falls (`keepDry`). */
+  uDryPlace: { value: new Vector4(1, 1, 0, 0) },
+  uDryTop: { value: 0 },
   /** Wet things: how much darker, and how strong their sheen is. */
   uThingWet: { value: 0.3 },
   uWetSpecularAA: { value: 0 },
@@ -200,6 +220,8 @@ uniform float uSnow;
 uniform float uWetness;
 uniform float uThingSnow;
 uniform vec3 uThingSnowColor;
+uniform vec4 uDryPlace;
+uniform float uDryTop;
 ${SNOW_LIES}
 // where the thing itself stands (x, z): its snow comes off as one, not by where each point of it is
 flat varying vec2 vThingAt;
@@ -228,6 +250,9 @@ const COVER = `
 #define SNOW_LIES_ON nonPerturbedNormal
 #endif
 float thingWet = 0.0;
+// how much of the spot is under snow, for what is drawn over the lit colour (a dye)
+float thingSnow = 0.0;
+#define THING_SNOW thingSnow
 vec3 thingUp = vec3(0.0, 1.0, 0.0);
 if (uWeatherOn > 0.5) {
   thingUp = inverseTransformDirection(normal, viewMatrix);
@@ -235,6 +260,7 @@ if (uWeatherOn > 0.5) {
     // under eaves and in doorways neither falls
     float open = 1.0;
     if (uGIOn > 0.5 && uWeatherDetail > 1.5) open = smoothstep(0.2, 0.55, texture(uGIA, (vGIWorld + vec3(0.0, uGIBias, 0.0) - uGIOrigin) * uGIScale).a);
+    if (vGIWorld.y < uDryTop && all(greaterThan(vGIWorld.xz, uDryPlace.xy)) && all(lessThan(vGIWorld.xz, uDryPlace.zw))) open = 0.0;
     thingWet = uWetness * open;
     diffuseColor.rgb *= 1.0 - uThingWet * thingWet * (0.6 + 0.4 * max(thingUp.y, 0.0));
     // how its edge is torn, and which way that rises (worked out: taken from the neighbouring pixels, which come in
@@ -265,6 +291,9 @@ if (uWeatherOn > 0.5) {
     // sharp one whitens whole faces — a heap of white shards
     float within = snowUp + ragged * 1.5 - from - 0.04;
     float there = smoothstep(0.0, 0.12, uSnow) * open * snowLeft(vThingAt);
+    #ifdef SNOW_STAYS
+      there *= SNOW_STAYS;
+    #endif
     float cap = smoothstep(-edge, edge, within) * there;
     // what it lies on is not seen in the light on it
     vec3 snowN = lies;
@@ -293,6 +322,7 @@ if (uWeatherOn > 0.5) {
     // bluer where it is thin
     diffuseColor.rgb = mix(diffuseColor.rgb, uThingSnowColor * mix(vec3(0.82, 0.89, 1.0), vec3(1.0), cap), cap * 0.96);
     thingWet *= 1.0 - cap;
+    thingSnow = cap;
   }
 }
 `

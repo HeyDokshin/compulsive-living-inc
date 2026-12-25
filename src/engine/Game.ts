@@ -121,7 +121,7 @@ export class Game extends GameCore {
       this.renderer.ticked()
     }
     this.materials = new MaterialService(this.materialDefs)
-    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs)
+    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs, this.drawings)
     // before the renderer: the canvas is made for the level the game will start at (the rest of the settings come at boot)
     this.config.setMany('engine', { 'style.postfx': startsWithPostfx() })
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
@@ -129,7 +129,7 @@ export class Game extends GameCore {
     this.renderer.sky.moon = () => moonShare(this.time.now().ms)
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.renderer.picker.meant = (hit, passed) => this.hooks.run('world:pick', hit, { passed })
-    this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.groundLift)
+    this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.ground.stand)
     this.input.attach(this.renderer.renderer.domElement)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
@@ -449,6 +449,7 @@ export class Game extends GameCore {
         this.renderer.applyConfig()
       }
       this.renderer.hillsChanged()
+      this.renderer.cover.prints.forget()
       // A new session can have the same dimensions but entirely different terrain.
       // Discard the old island and invalidate outstanding worker results.
       if (this.sessions.switching || this.world.island.chunks.length !== chunkCount) this.renderer.island.reset()

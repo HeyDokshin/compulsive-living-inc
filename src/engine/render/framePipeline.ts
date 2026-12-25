@@ -2,6 +2,7 @@
  * How the frame is drawn: straight to the screen, the light chain (`PostFX`) or the HDR picture
  * (`HdrFX`), at what resolution, and the switch from one to another when the config changes.
  */
+import { readyWingShadow } from './depthKinds'
 import type { SceneUniforms } from './SceneUniforms'
 import {
   ACESFilmicToneMapping,
@@ -232,6 +233,7 @@ export async function compileScene(
   try {
     // (three goes over all of what it is given, shown or not; the lights are the scene's)
     const shown = { traverse: (fn: (o: Object3D) => void) => scene.traverseVisible(fn), traverseVisible: () => {} }
+    if (island) readyWingShadow(renderer, scene, camera)
     const ready = island ? renderer.compileAsync(scene, camera) : renderer.compileAsync(shown as unknown as Object3D, camera, scene)
     renderer.setRenderTarget(target)
     keepPrograms(renderer)

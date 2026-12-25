@@ -1,9 +1,6 @@
-import type { Finish } from '../../items/finish'
-import type { FaceSlot } from '../../models/ModelLibrary'
-import type { EyeSlot } from '../../models/skinnedTypes'
-import type { SkinnedAnim } from '../../models/SkinnedLibrary'
-import type { StillThing } from '../../models/still'
 import { createCameraView, type CameraView } from './camera'
+import { createModelsApi, type ModelsApi } from './models'
+import type { GroundLayer, GroundMask } from './groundLayer'
 import type { Prop, SawnSpec } from '../../render/Batches'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
@@ -14,39 +11,15 @@ import type { Tread } from '../../render/FootGround'
 import type { PatternFn } from '../../render/textures'
 import type { WaterCharacter } from '../../render/waterCharacter'
 import type { WaterContact } from '../../render/waterField'
-import { gustAt, gustGain, WIND_DIR } from '../../render/wind'
+import { gustAt, gustGain, plantLean, WIND_DIR } from '../../render/wind'
 import type { Entity } from '../../types'
 import * as THREE from 'three'
 import type { ApiContext } from './context'
 import { createWeatherLook, type WeatherLook } from './weatherLook'
 import { bareSpots, shedSnow, type BareSpot } from '../../render/snowShed'
+import { keepDry, type DryPlace } from '../../render/surfaceWeather'
 
 /** The picture: scene, models, the look of the ground, camera, textures. */
-export interface GroundMask {
-  sizeX: number
-  sizeZ: number
-  data: Uint8Array
-}
-/**
- * A layer of the island's ground (`api.render.ground.layer`): a map, a byte per column of the island (x + z · sizeX,
- * 0 = none of it … 255 = all), and what the ground does where it lies. Everything but the map is optional.
- */
-export interface GroundLayer {
-  map: GroundMask
-  /** Drawn as this block's top (`block`: an id) where it lies on these blocks (`on`: an id or a #tag), in this colour instead of the block's own. One layer at a time can be. */
-  paint?: { block: string; on: string; color?: string }
-  /** The snow on it: lies this much thinner (`thin`, 0…1), or is cleared off (`clear`). */
-  snow?: { thin?: number; clear?: boolean }
-  /** Rain does not reach it: the ground under it gets wet later and dries sooner. */
-  dry?: boolean
-  /** Plants do not root on it (grass and flowers leave it). */
-  bare?: boolean
-  /** Fallen leaves gather on it (in the seasons they lie): the more of the layer, the thicker. */
-  litter?: boolean
-  /** It changes a little at a time (steps on a trail): `layerChanged` does not raise `snowVersion`. */
-  gradual?: boolean
-}
-
 export interface RenderApi {
   render: {
     readonly three: typeof THREE
@@ -114,56 +87,7 @@ export interface RenderApi {
       opts?: { transparent?: boolean; cull?: boolean; depth?: number; edge?: SurfaceEdge },
     ): THREE.Mesh
     /** Models by id, as objects for the scene. */
-    models: {
-      /** A voxel model from the `models` registry as a three.js object (appears when loaded). Not added to the scene. */
-      voxel(id: string, opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean }): THREE.Object3D
-      /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
-       * tanks, pedestals, signs). Places in world units. Not added to the scene; call
-       * `obj.userData.dispose()` when you throw it away. */
-      instanced(
-        id: string,
-        places: ReadonlyArray<{ x: number; y: number; z: number; rotY?: number; scale?: number }>,
-        opts?: { palette?: Record<string, string> },
-      ): THREE.Object3D
-      /** Different things standing still (a room's dressing), drawn together: one draw per material however many
-       * models — the things of a `mesh` pack share one. Places in world units; `rotX` leans a thing back or forth
-       * before it is turned. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
-      still(things: readonly StillThing[]): THREE.Object3D
-      /** The animations of a skinned glTF character's view (a rig model with `skin`), or null for other views
-       * (or while the file loads: then the clips it is asked for start once it is there). */
-      skinned(view: THREE.Object3D): SkinnedAnim | null
-      /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
-       * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene.
-       * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it:
-       * call its `update(dt)` every frame and `dispose()` when you throw it away). */
-      rig(
-        id: string,
-        opts?: {
-          skin?: string
-          scale?: number
-          palette?: Record<string, string>
-          parts?: Record<string, string>
-          face?: Record<string, string | number | boolean>
-        },
-      ): THREE.Object3D
-      /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands, before it is
-       * turned; none for other models, and none until the model has loaded. The same array every call. */
-      chimneys(id: string): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>
-      /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
-      info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
-      /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
-       * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
-      meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
-      /**
-       * Load these models ahead (a house's next levels): when an entity takes one on later it shows at once instead of
-       * after its file loads. Unknown ids are skipped.
-       */
-      preload(ids: readonly string[]): Promise<void>
-      /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
-      eachFace(fn: (slot: FaceSlot) => void): void
-      /** The eyes and mouth of every skinned character in the scene — to blink, look and talk with (`slot.pose`). */
-      eachEyes(fn: (slot: EyeSlot) => void): void
-    }
+    models: ModelsApi
     /** What is drawn for an entity: its model and how it is posed. */
     views: {
       /** Run after this frame’s entity poses and before the scene is drawn. */
@@ -184,6 +108,12 @@ export interface RenderApi {
        * batched. `part` null stands it straight. Call each frame of an animation (a tree shaking).
        */
       tilt(entity: Entity, part: string | null, x?: number, z?: number): void
+      /**
+       * Turn a part of a made thing (`made.parts` of its model: a door, a flag, the hands of a clock) about its own point:
+       * radians round the thing's x, y and z, kept until changed. `part` null: all of them as they were drawn. An
+       * `instanced` thing with a turned part is drawn by itself. Call it each frame of an animation; it is in no save.
+       */
+      turn(entity: Entity, part: string | null, x?: number, y?: number, z?: number): void
       /**
        * Draw an entity this far from where it is (blocks; `roll`: turned over, radians — not for
        * `instanced` models) until changed; `x` null puts it back. Only the picture: the entity stays
@@ -215,19 +145,23 @@ export interface RenderApi {
       /**
        * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the
        * ground's soft swells, its edges bent down (a terrace's lip, a shore) and the snow's slabs in winter (on an islet
-       * the snow alone, 0 in closed rooms). `y`: the height of the blocks' top one means, where two levels meet; without it, the column's own.
+       * the snow alone, 0 in closed rooms). `y`: the height of the blocks' top one means, where two levels meet; without it, the column's own. Given, it is
+       * for one who walks: beside boards laid on the ground it is the step up onto them.
        * Entities are drawn on it already; markers and things a plugin draws itself on the ground add it.
        */
       lift(x: number, z: number, y?: number): number
+      /** For this frame a soft round shadow lies at (x, y, z): under a small thing that is no entity (an insect), where the sun's own is too fine to be seen. */
+      shade(x: number, y: number, z: number, radius: number, opacity: number): void
       /** Goes up when the hills lie differently (water or a building came or went): ask `lift` again. */
       readonly version: number
       /** Exact tops of steps drawn by a room; remove them when its shell is disposed (they also go when the plugin unloads). */
       addTreads(boards: readonly Tread[]): () => void
       /**
-       * Island cells (x + z · sizeX) whose surface you draw yourself, a pier's deck: the ground doesn't swell
-       * there and no snow lies on it, so what stands there stands on the block's top. `null` — none.
+       * Island cells (x + z · sizeX) whose surface you draw yourself, a set of them under this id (`namespace:name`;
+       * `null` — none): the ground doesn't swell there and no snow lies on it, so what stands there stands on the block's
+       * top. `over`: boards laid on the ground, so much higher; it is drawn level under them. Gone with the plugin.
        */
-      flatten(cells: ReadonlySet<number> | null): void
+      flatten(id: string, cells: ReadonlySet<number> | null, over?: number): void
       /** How deep the snow lies at world (x, z) (blocks; 0 in closed rooms). */
       snowDepth(x: number, z: number): number
       /** Is a plant at world (x, z) wholly under the snow (a `stylize` one with `hideUnderSnow`: it need not be drawn)? */
@@ -267,6 +201,9 @@ export interface RenderApi {
       /** The places bare now (x, z, radius, seconds since the snow came off), to save; and snow back on them all. */
       bareOfSnow(): BareSpot[]
       snowBack(): void
+      /** Under a roof of glass: on nothing that stands between these x and z, lower than `top`, does snow lie or rain fall
+       * (null: there is none). One place on the island; the snow of the ground is the `snow` plugin's (`snow:cover`). */
+      dryUnder(place: DryPlace | null): void
       /** How much of the weather is drawn at this quality: 0 plain, 1 with the sheen of what is wet, 2 with everything. */
       readonly detail: number
       /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
@@ -284,6 +221,9 @@ export interface RenderApi {
       daylight(hours: { sunrise: number; sunset: number } | null): void
       /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
       gust(x: number, z: number): number
+      /** How far the wind has a flower standing at (x, z), turned by `rotY`, over at `y` blocks up it (blocks, into
+       * `out`): what sits on it goes along. */
+      lean(x: number, z: number, rotY: number, y: number, out: { x: number; z: number }): void
       /** Where the wind blows to (x, z; unit length): the way the gusts cross the island and the crowns lean. */
       readonly direction: readonly [number, number]
       /** Where the midday sun stands (x, z; unit length, towards it): the side of things that gets the most sun. */
@@ -430,25 +370,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         added.delete(obj)
         forget?.()
       },
-      models: {
-        voxel: (id, opts) => game.modelLibrary.createVoxel(id, opts),
-        skinned: (view) => (view.userData.skinned as SkinnedAnim | undefined) ?? null,
-        instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
-        still: (things) => game.modelLibrary.createStill(things),
-        rig: (id, opts) =>
-          opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
-        info: async (id) => {
-          const m = await game.modelLibrary.getModel(id)
-          if (!m) return null
-          const [sx, , sz] = m.model.size
-          return { size: m.model.size, pivot: m.def.pivot ?? [sx / 2, 0, sz / 2], scale: m.def.scale }
-        },
-        preload: (ids) => game.modelLibrary.preload(ids),
-        chimneys: (id) => game.modelLibrary.chimneysOf(id),
-        meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
-        eachFace: (fn) => game.modelLibrary.eachFace(fn),
-        eachEyes: (fn) => game.modelLibrary.skinned.eachEyes(fn),
-      },
+      models: createModelsApi(game, track),
       views: {
         afterPose: (fn) => {
           const callbacks = game.renderer.entityRenderer.posed
@@ -457,6 +379,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
         refresh: (e) => game.renderer.entityRenderer.refresh(e),
         tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
+        turn: (e, part, x, y, z) => game.renderer.entityRenderer.turn(e, part, x, y, z),
         offset: (e, x, y, z, roll, tall, size) => game.renderer.entityRenderer.offset(e, x, y, z, roll, tall, size),
         expect: (models) => {
           const { expected } = game.renderer.entityRenderer
@@ -491,6 +414,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       ground: {
         lift: (x, z, y) => game.renderer.groundLift(x, z, y),
+        shade: (x, y, z, radius, opacity) => game.renderer.entityRenderer.shade(x, y, z, radius, opacity),
         get version() {
           return game.renderer.ground.version
         },
@@ -498,13 +422,17 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           // (the plugin's steps go with it, whether or not it took them away itself)
           return track(game.renderer.entityRenderer.footSurfaces.add(boards))
         },
-        flatten: (cells) => void (game.renderer.flat = cells),
+        flatten: (id, cells, over = 0) => {
+          ctx.mine('Flat ground', id)
+          once(`flat:${id}`, () => game.renderer.flatten(id, null, 0))
+          game.renderer.flatten(id, cells, over)
+        },
         snowBuries: (x, z) => game.renderer.cover.snowBuries(x, z),
         get snowVersion() {
           return game.renderer.cover.snowVersion
         },
         snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
-        puddleAt: (x, z) => game.renderer.puddleAt(x, z),
+        puddleAt: (x, z) => game.renderer.ground.puddle(x, z),
         lawnShade: (x, z) => game.renderer.cover.lawnShade(x, z),
         lawnColor: (block, shade, out) => game.renderer.cover.lawnColor(block, shade, out),
         layer: (id, layer) => {
@@ -537,6 +465,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           const u = game.renderer.uniforms
           return bareSpots(u.weather.uSnowShed.value, u.style.uTime.value, u.weather.uSnowBack.value)
         },
+        dryUnder: (place) => {
+          once('dry', () => keepDry(game.renderer.uniforms, null))
+          keepDry(game.renderer.uniforms, place)
+        },
         snowBack: () => void game.renderer.uniforms.weather.uSnowShed.value.fill(0),
         get detail() {
           return game.renderer.uniforms.weather.uWeatherDetail.value
@@ -551,6 +483,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
             gustAt(x, z, game.renderer.uniforms.style.uTime.value, game.renderer.uniforms.style.uGust.value),
             game.renderer.uniforms.style.uGust.value[3],
           ),
+        lean: (x, z, rotY, y, out) => {
+          const { uTime, uGust, uWind } = game.renderer.uniforms.style
+          plantLean(x, z, rotY, y, uTime.value, uGust.value, uWind.value, out)
+        },
         direction: WIND_DIR,
         get noon(): readonly [number, number] {
           const az = (game.engineConfig.light.sunAzimuth * Math.PI) / 180

@@ -120,6 +120,9 @@ def octopus():
 # ---------------------------------------------------------------------------------------------
 # Bugs
 
+# ---------------------------------------------------------------------------------------------
+# Fossils (bone/stone colors)
+
 def dome(L, T, H, color_fn, legs=True):
     g = Grid()
     ellipsoid(g, L / 2, 0.5, T / 2, L / 2, H, T / 2, color_fn, only_top=True)
@@ -129,94 +132,6 @@ def dome(L, T, H, color_fn, legs=True):
             g.set(x, 0, T, 'k')
     return g
 
-
-def ladybug():
-    def col(x, y, z):
-        if x >= 5:
-            return 'k'
-        if z == 3 and y >= 2:
-            return 'k'
-        return 'k' if h01(x, y, z, 9) < 0.18 else 'a'
-    g = dome(6, 6, 3.2, col)
-    g.set(6, 1, 2, 'e')
-    g.set(6, 1, 3, 'e')
-    return g
-
-
-def rhino():
-    g = dome(9, 6, 3.8, lambda x, y, z: 'c' if (y >= 3 and h01(x, y, z, 1) < 0.25) else 'a')
-    ellipsoid(g, 9.5, 1.5, 3, 1.6, 1.5, 1.8, 'b')
-    for i, (x, y) in enumerate([(10, 3), (11, 4), (11, 5), (12, 6), (12, 7), (11, 8)]):
-        g.set(x, y, 3, 'b')
-    return g
-
-
-def hopper():
-    g = Grid()
-    ellipsoid(g, 5, 2, 1.5, 5, 1.6, 1.4, lambda x, y, z: 'b' if y >= 3 else 'a')
-    ellipsoid(g, 10, 2.5, 1.5, 1.4, 1.4, 1.2, 'a')
-    g.set(11, 3, 0, 'e')
-    g.set(11, 3, 2, 'e')
-    for z in (-1, 3):
-        for (x, y) in [(4, 1), (3, 2), (2, 3), (1, 4), (0, 3), (-1, 2), (-2, 1), (-3, 0)]:
-            g.set(x, y, z, 'b')
-        g.set(7, 0, z, 'b')
-        g.set(8, 1, z, 'b')
-    g.set(12, 4, 0, 'b')
-    g.set(13, 5, 0, 'b')
-    g.set(12, 4, 2, 'b')
-    g.set(13, 5, 2, 'b')
-    return g
-
-
-def pillbug():
-    def col(x, y, z):
-        return 'b' if x % 2 == 0 else 'a'
-    g = dome(7, 5, 2.6, col)
-    g.set(7, 0, 2, 'k')
-    return g
-
-
-def ant():
-    g = Grid()
-    ellipsoid(g, 2, 1.6, 1.5, 2, 1.6, 1.5, 'a')
-    ellipsoid(g, 5, 1.6, 1.5, 1.1, 1.0, 1.0, 'a')
-    ellipsoid(g, 7.5, 1.8, 1.5, 1.4, 1.3, 1.3, 'a')
-    for x in (4, 5, 6):
-        g.set(x, 0, -1, 'b')
-        g.set(x, 0, 3, 'b')
-    g.set(9, 3, 0, 'b')
-    g.set(9, 3, 2, 'b')
-    g.set(8, 2, 0, 'e')
-    g.set(8, 2, 2, 'e')
-    return g
-
-
-def snail():
-    g = Grid()
-    for x in range(0, 9):
-        g.set(x, 0, 1, 'b')
-        g.set(x, 0, 2, 'b')
-    g.set(8, 1, 1, 'b')
-    g.set(8, 2, 1, 'b')
-    g.set(8, 1, 2, 'b')
-    g.set(8, 2, 2, 'b')
-    g.set(8, 3, 1, 'e')
-    g.set(8, 3, 2, 'e')
-    for x in range(1, 7):
-        for y in range(1, 7):
-            for z in range(0, 4):
-                dx, dy = x + 0.5 - 3.8, y + 0.5 - 3.6
-                r = math.hypot(dx, dy)
-                if r <= 3 and 0 < z < 3 or (r <= 2.2 and z in (0, 3)):
-                    a = math.atan2(dy, dx)
-                    ridge = ((a / (2 * math.pi)) + r / 1.4) % 1 < 0.3
-                    g.set(x, y, z, 'c' if ridge else 'a')
-    return g
-
-
-# ---------------------------------------------------------------------------------------------
-# Fossils (bone/stone colors)
 
 def ammonite():
     g = Grid()
@@ -362,19 +277,6 @@ def squid():
                 g.set(10+i, 4, z, 's')
     g.set(10, 4, 1, 'e')
     g.set(10, 4, 5, 'e')
-    return g
-
-
-def chafer(spots=False):
-    def col(x, y, z):
-        if x >= 6:
-            return 'b'
-        if spots and z in (0, 5) and x % 2 == 0:
-            return 'c'
-        return 'c' if h01(x, y, z, 11) < 0.12 else 'a'
-    g = dome(7, 6, 3.0, col)
-    g.set(7, 1, 2, 'k')
-    g.set(7, 1, 3, 'k')
     return g
 
 
@@ -564,64 +466,27 @@ models.append(model('collection:squid', squid(), {'b': '#f0c8c0', 'w': '#fbe8e4'
 rigs = []
 
 
-# Close up an insect is smooth: its body rounded off the voxels (one sample a voxel, threads keep their middle), its
-# wings sheets with a clean picture. Where things are blocky (low graphics) the voxels show as they are.
-ROUND_BODY = {'subdiv': 1, 'smooth': 4, 'iso': 0.34, 'keep': 0.66, 'fine': True}
+def add_insect(mid, bug):
+    """An insect (tools/models/insect_kit.py): its body on bones, its wings as sheets, and the rig that joins them."""
+    body, dx = bug.out()
+    fine = 1 / 48
+    winged = any(not wing[6] for wing in bug.wings)
+    models.append({'id': mid, 'scale': fine, 'palette': bug.palette, 'gloss': bug.gloss, 'insect': body, **({'winged': True} if winged else {})})
+    parts = [{'name': 'body', 'model': mid, 'pivot': [0, 0, 0], 'at': [0, 0, 0]}]
+    for name, grid, pal, clear, (x, y), root, hidden, turn in bug.wings:
+        side = Grid()
+        for (gx, gy, gz), c in grid.v.items():
+            side.set(gx, gy, gz if name == 'wingR' else -1 - gz, c)
+        part_id = f'{mid}_' + {'wingL': 'wing_l', 'wingR': 'wing_r'}[name]  # ids are lowercase
+        low = [min(k[i] for k in side.v) for i in range(3)]
+        models.append({**model(part_id, side, pal, fine), 'style': 'blocks', 'wing': {'clear': clear} if clear else {}})
+        parts.append({'name': name, 'model': part_id, 'pivot': [root * 2 - low[0], 0, -low[2]], 'at': [round((x + dx) * 2, 2), round(y * 2, 2), 0], **({'hidden': True} if hidden else {}),
+                      **({'turn': [t * (1 if name == 'wingR' else -1) for t in turn] + [0]} if turn else {})})
+    rigs.append({'id': mid, 'scale': fine, 'parts': parts})
 
 
-def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None, plain=False, clear=None, fuzz=''):
-    """wings: a set of palette chars that make the wings — then also emit body/wing parts and a rig
-    so the bugs plugin can flap them (hinge along the body line z = 0).
-    scale / rounding / gloss: a finer grid, its own rounding and shine per palette char (tools/models/insects.py).
-    plain: plain voxel faces on the coarse levels of graphics; clear: glassy wings, how much each colour of them hides;
-    fuzz: the palette chars that are fur; the rest of an insect is smooth."""
-    mid = name if ':' in name else f'collection:{name}'
-    missing = set(g.v.values()) - set(pal)
-    if missing:
-        raise ValueError(f'{mid}: no colour for {sorted(missing)}')
-    skin = {'fabric': {'keys': {k: 'core:felt' for k in fuzz}, 'tile': 7, 'strength': 0.8}}
-    extra = {'style': 'blocks', 'round': ROUND_BODY, **skin} if plain else {'round': rounding or {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
-    extra['gloss'] = {k: (0.55 if k in ('g', 'c', 'e', 'y', 'G', 'V') else 0.36) for k in pal}
-    extra['gloss'].update(gloss or {})
-    models.append({**model(mid, g, pal, scale), **extra, **({'winged': True} if plain and wings else {})})
-    if not wings:
-        return
-    xs = [k[0] for k in g.v]; ys = [k[1] for k in g.v]; zs = [k[2] for k in g.v]
-    x0, y0, z0 = min(xs), min(ys), min(zs)
-    sx, sz = max(xs) - x0 + 1, max(zs) - z0 + 1
-    origin = (x0 + sx / 2, y0, z0 + sz / 2)  # = the full model's default pivot, in grid coords
-    parts = {'body': Grid(), 'wingL': Grid(), 'wingR': Grid()}
-    for (x, y, z), c in g.v.items():
-        side = z + 0.5 - origin[2]
-        part = 'body' if c not in wings or side == 0 else ('wingL' if side < 0 else 'wingR')
-        parts[part].set(x, y, z, c)
-    wing_y = min(k[1] for p in ('wingL', 'wingR') for k in parts[p].v)
-    hinge = (origin[0], wing_y, origin[2])
-    rig_parts = []
-    for pname, pg in parts.items():
-        if not pg.v:
-            continue
-        part_id = f'{mid}_' + {'wingL': 'wing_l', 'wingR': 'wing_r'}.get(pname, pname)  # ids are lowercase
-        pmin = (min(k[0] for k in pg.v), min(k[1] for k in pg.v), min(k[2] for k in pg.v))
-        anchor = origin if pname == 'body' else hinge
-        pivot = [round(anchor[i] - pmin[i], 3) for i in range(3)]
-        at = [round(anchor[i] - origin[i], 3) for i in range(3)]
-        thin = {'style': 'blocks', 'wing': {'clear': clear} if clear else {}, 'gloss': extra['gloss']} if plain and pname != 'body' else extra
-        models.append({**model(part_id, pg, pal, scale), **thin})
-        rig_parts.append({'name': pname, 'model': part_id, 'pivot': pivot, 'at': at})
-    rigs.append({'id': mid, 'scale': scale, 'parts': rig_parts})
-
-
-# the insects of the collection: every family has its builder in insects.py; UPPERCASE palette characters are wings
-for name, grid, pal, options in insects.ROSTER:
-    wings = options.pop('wings', {k for k in pal if k.isupper()})
-    gloss = options.pop('gloss', None) or {}
-    glassy = options.pop('glassy', None)
-    grid, pal, wings = insects.fine(grid, pal, wings or set())
-    clear = {k: glassy if k in ('G', 'V') else 0.9 for k in wings if k in pal} if glassy else None
-    # (a glint shines like the eye it sits in)
-    gloss = {**gloss, **{k: 0.85 for k, c in pal.items() if c == insects.GLINT}}
-    add_bug(name, grid, pal, wings=wings, scale=insects.FINE / 2, gloss=gloss, plain=True, clear=clear, **options)
+for name, bug in insects.ROSTER:
+    add_insect(name, bug)
 
 BONE = {'a': '#ece2c8', 'd': '#c8b896', 'c': '#fff8e6', 'e': '#8a7a62'}
 STONE = {'a': '#b8b2a8', 'd': '#8f8a82', 'c': '#d8d2c8', 'e': '#5a5650'}
@@ -648,21 +513,6 @@ models.append(model('collection:dino_footprint', footprint(), STONE))
 
 
 # stage 31: the expeditions' own species (ids expeditions:…, data in content/expeditions)
-def crab():
-    g = Grid()
-    ellipsoid(g, 4, 1.4, 3, 3.2, 1.6, 2.4, lambda x, y, z: 'c' if y >= 2 and h01(x, y, z, 5) < 0.2 else 'a', only_top=False)
-    for z in (0, 1, 5, 6):
-        g.set(2, 0, z - 1 if z < 3 else z + 1, 'b')
-        g.set(5, 0, z - 1 if z < 3 else z + 1, 'b')
-    for z in (1, 5):
-        g.set(7, 1, z, 'b')
-        g.set(8, 1, z, 'a')
-        g.set(8, 2, z, 'a')
-    g.set(6, 3, 2, 'e')
-    g.set(6, 3, 4, 'e')
-    return g
-
-
 add_fish('expeditions:tide_goby', (9, 5, 3), '#b8a070', '#efe4c4', '#9c8256', s='#6a5a3a', pattern='spots')
 add_fish('expeditions:rock_blenny', (10, 5, 3), '#7a8a5a', '#e4e8c8', '#e0784a', s='#4a5a3a', pattern='band', d='#5f6e44')
 add_fish('expeditions:cave_blindfish', (11, 5, 3), '#f2d4d0', '#fff2ee', '#e8b8b4', s='#ffffff', dorsal=False)
@@ -672,15 +522,6 @@ add_fish('expeditions:fog_flounder', (12, 3, 8), '#a89a84', '#f4ece0', '#8a7c66'
 add_fish('expeditions:spring_minnow', (8, 4, 2), '#9cc8a8', '#f0f8ec', '#7aa88a', s='#3a6a4a', pattern='band')
 add_fish('expeditions:jade_loach', (14, 4, 3), '#5aa878', '#dcf0d4', '#3e8a5c', s='#2e5a3e', pattern='spots', whiskers=True)
 add_fish('expeditions:lantern_carp', (14, 7, 4), '#f4b83a', '#fff0c4', '#f08a2a', s='#ffffff', pattern='spots', d='#e0962a', whiskers=True)
-add_bug('expeditions:pool_crab', crab(), {'a': '#e46a4a', 'b': '#b84a34', 'c': '#f4a07a', 'e': '#2a2230'})
-add_bug('expeditions:cave_cricket', hopper(), {'a': '#d8c8b0', 'b': '#b0a088', 'e': '#3a3028'})
-add_bug('expeditions:glow_snail', snail(), {'a': '#5ad8c8', 'b': '#c8f0e8', 'c': '#2a8a8a', 'e': '#2a3a3a'})
-add_bug('expeditions:dune_beetle', rhino(), {'a': '#d8b878', 'b': '#a88a52', 'c': '#f4e0a8', 'k': '#6a5432'})
-add_bug('expeditions:heather_pillbug', pillbug(), {'a': '#a87ab8', 'b': '#7a5294', 'k': '#3a2a42'})
-add_bug('expeditions:salt_ant', ant(), {'a': '#f0ece4', 'b': '#a8a096', 'e': '#3a3a3a'})
-add_bug('expeditions:moss_snail', snail(), {'a': '#8ab85a', 'b': '#e4d8b8', 'c': '#5a8a3a', 'e': '#2a2a22'})
-add_bug('expeditions:azure_ladybug', ladybug(), {'a': '#4a8ae8', 'k': '#1e2a3e', 'e': '#ffffff'})
-add_bug('expeditions:emerald_chafer', chafer(), {'a': '#3ac87a', 'b': '#228a52', 'c': '#a8f0c8', 'k': '#1e3a2a', 's': '#f0f8e8'})
 
 
 # ---------------------------------------------------------------------------------------------
@@ -881,6 +722,10 @@ add_shape('swordfish', Shape(19, [(0, 0.7), (0.5, 2), (0.8, 2.3), (1, 0.6)], [(0
           .fin(11, [2, 4, 5, 3], lean=0.7).fin(2, [1]).fin(4, [2, 2], up=False, lean=0.5).side(13, -1, 4).tail(4, 4.4, 'moon').eye(17, 0, 'g').put('d', *[(19 + i, 0, 0) for i in range(9)], *[(19 + i, 0, z) for i in range(3) for z in (-1, 1)]), '#6c7f9c', '#e6ebf0', '#3c4c6a', '#37476a', g='#3a78c0')
 
 
+def compact(v):
+    return json.dumps(v, separators=(',', ':')).replace('.0,', ',').replace('.0]', ']').replace('.0}', '}')
+
+
 def dump(ms):
     lines = ['// Generated by tools/models/collection.py — edit the generator, not this file.', '[']
     for m in ms:
@@ -900,10 +745,21 @@ def dump(ms):
             lines.append(f"    fabric: {json.dumps(m['fabric'])},")
         if 'gloss' in m:
             lines.append(f"    gloss: {json.dumps(m['gloss'])},")
-        lines.append('    layers: [')
-        for layer in m['layers']:
-            lines.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')
-        lines.append('    ],')
+        if 'insect' in m:
+            lines.append('    insect: {')
+            for k, v in m['insect'].items():
+                if k in ('size', 'bones'):
+                    lines.append(f'      {k}: {compact(v)},')
+                    continue
+                lines.append(f'      {k}: [')
+                lines.extend(f'        {compact(one)},' for one in v)
+                lines.append('      ],')
+            lines.append('    },')
+        if 'layers' in m:
+            lines.append('    layers: [')
+            for layer in m['layers']:
+                lines.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')
+            lines.append('    ],')
         lines.append('  },')
     lines.append(']')
     return '\n'.join(lines) + '\n'
@@ -914,14 +770,16 @@ with open(OUT, 'w') as f:
     f.write(dump(models))
 RIGS = os.path.join(ROOT, 'content', 'collection', 'rigs.json5')
 with open(RIGS, 'w') as f:
-    f.write('// Generated by tools/models/collection.py — winged bugs: body + wings that flap (hinge on the body line).\n[\n')
+    f.write('// Generated by tools/models/collection.py — the bugs: a body on bones, wings that flap (hinge on the body line).\n[\n')
     for r in rigs:
         f.write(f"  {{ id: '{r['id']}', scale: {r['scale']}, parts: [\n")
         for p in r['parts']:
-            f.write(f"    {{ name: '{p['name']}', model: '{p['model']}', pivot: {json.dumps(p['pivot'])}, at: {json.dumps(p['at'])} }},\n")
+            f.write(f"    {{ name: '{p['name']}', model: '{p['model']}', pivot: {json.dumps(p['pivot'])}, at: {json.dumps(p['at'])}{', hidden: true' if p.get('hidden') else ''}{', turn: ' + json.dumps(p['turn']) if 'turn' in p else ''} }},\n")
         f.write('  ] },\n')
     f.write(']\n')
 print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}, {len(rigs)} rigs → {os.path.relpath(RIGS, ROOT)}')
 for m in models:
+    if 'insect' in m:
+        continue
     L = m['layers']
     print(f"  {m['id']:36} {len(L[0][0])}×{len(L)}×{len(L[0])}")

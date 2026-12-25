@@ -37,6 +37,9 @@ export interface CameraShot {
   end(seconds?: number): void
 }
 
+/** From the eyes the ground is made out in detail about so far (blocks). */
+const EYE_REACH = 9
+
 /**
  * The island's camera: a narrow-FOV telephoto perspective looking down at an angle (the miniature look).
  * Yaw snaps in 90° steps (starting at 45°) and animates smoothly; zoom scales the framing at the focus.
@@ -50,6 +53,13 @@ export class IsoCamera {
   /** Frustum half-extents at the focus plane (world blocks). */
   halfWidth = 1
   halfHeight = 1
+  /** How far round the focus the ground in the picture goes, along the world's axes (blocks). */
+  get groundReach(): number {
+    if (this.eyeShown > 0.5) return EYE_REACH
+    const deep = this.halfHeight / Math.max(0.35, Math.sin(MathUtils.degToRad(this.viewPitch)))
+    // (the views look along the diagonals)
+    return (this.halfWidth + deep) * Math.SQRT1_2
+  }
   /** Which of the 4 views (0..3). */
   quarter = 0
   private yaw = 45

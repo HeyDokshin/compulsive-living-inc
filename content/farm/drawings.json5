@@ -1,0 +1,14 @@
+// Pictures on the things of the vegetable patch (src/engine/models/drawings.ts).
+[
+  {
+    // the seed bag: a sprout out of a furrow, in a frame drawn by hand
+    id: 'farm:seed_label', size: [54, 58],
+    ink: [
+      { d: 'M6 5Q27 3 48 6Q50 29 48 52Q27 55 6 53Q4 29 6 5Z', line: '#b9925c', width: 2 },
+      { d: 'M10 44Q18 38 27 41T44 43Q36 49 27 48T10 44Z', fill: '#9a6d48' },
+      { d: 'M27 42Q26 32 28 22', line: '#5f9a3c', width: 3 },
+      { d: 'M28 24Q18 25 13 15Q24 11 28 24Z', fill: '#74b047' },
+      { d: 'M28 23Q31 11 42 12Q41 23 28 23Z', fill: '#86c05a' },
+    ],
+  },
+]

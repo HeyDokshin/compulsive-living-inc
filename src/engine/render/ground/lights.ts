@@ -11,14 +11,14 @@ export const GROUND_NORMALS = `
         vec3 still = normalize((viewMatrix * vec4(rippleSlope.x, 1.0, rippleSlope.y, 0.0)).xyz);
         normal = normalize(mix(normal, still, puddle));
       }
-      if (snowFactor > 0.0 && uSnowRelief > 0.0) {
-        // the low sun rakes over its ripples
-        vec2 slope = snowWavesGrad(vWPos.xz);
-        normal = normalize(normal - (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz * (uSnowRelief * snowFactor));
+      if (snowFactor > 0.0) {
+        // the snow's own shape: its lip, its caps, its ripples, what is pressed into it
+        vec3 lean = (viewMatrix * vec4(snowSlope, 0.0)).xyz;
+        normal = normalize(normal - (lean - normal * dot(lean, normal)) * snowFactor);
       }
       if (uDetailBump > 0.0) {
         // the material's light and shade as relief: blades and grains catch the low sun
-        vec2 dh = vec2(dFdx(drawnRelief), dFdy(drawnRelief)) * uDetailBump;
+        vec2 dh = vec2(dFdx(drawnRelief), dFdy(drawnRelief)) * (uDetailBump * (1.0 - snowFactor));
         vec3 dpx = dFdx(-vViewPosition);
         vec3 dpy = dFdy(-vViewPosition);
         if (abs(dh.x) + abs(dh.y) > 1e-5) {
@@ -34,9 +34,27 @@ export const GROUND_NORMALS = `
 /** After the lights: what shines (wet sand, puddles, soaked earth) and the lamps. */
 export const GROUND_LIGHTS = `
       float wetVariance = wetNormalVariance(normal);
-      // snow bounces sky light softly into its own shadows: crisp cool sky-blue instead of dark grey
+      // the snow keeps the sun off what lies under its lip and down in the prints
+      reflectedLight.directDiffuse *= (1.0 - snowDark * 0.85) * (0.5 + 0.5 * snowOpen);
+      reflectedLight.indirectDiffuse *= snowOpen;
       if (snowFactor > 0.0) {
-        reflectedLight.indirectDiffuse += vec3(0.02, 0.035, 0.07) * snowFactor * diffuseColor.rgb;
+        // light goes round and round in it: its shade is soft, and less blue than the sky that lights it
+        // (what of it is turned aside sees less of the sky, but takes its hue from there too: no green of the lawn in it)
+        const vec3 LUMA = vec3(0.3, 0.5, 0.2);
+        vec3 zenith = viewMatrix[1].xyz;
+        vec3 sky = vec3(1e-4);
+        #if defined(USE_LIGHT_PROBES)
+          sky += max(getLightProbeIrradiance(lightProbe, zenith), vec3(0.0));
+        #endif
+        #if NUM_HEMI_LIGHTS > 0
+          sky += getHemisphereLightIrradiance(hemisphereLights[0], zenith);
+        #endif
+        float up = clamp(dot(normal, zenith), 0.0, 1.0);
+        vec3 shade = reflectedLight.indirectDiffuse * (0.72 + 0.28 * up);
+        float bright = dot(shade, LUMA);
+        shade = mix(sky * (bright / dot(sky, LUMA)), shade, up * up);
+        shade = mix(shade, bright * vec3(1.0, 0.985, 1.07), uSnowNeutral);
+        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, shade + vec3(0.03, 0.032, 0.036) * diffuseColor.rgb, snowFactor);
       }
       // wet sand ribbon right above the waterline catches warm low-angle sunlight sheen
       #if NUM_DIR_LIGHTS > 0

@@ -87,6 +87,10 @@ export interface StyleOptions {
 }
 
 const DECLS = `
+// how far a corner goes with the wind (a material may say it corner by corner)
+#ifndef SWAYS
+#define SWAYS 1.0
+#endif
 uniform float uTime;
 uniform float uCurve;
 uniform vec3 uCurveCenter;
@@ -108,9 +112,12 @@ function thinLight(fragment: string): string {
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
+        #ifndef THIN
+        #define THIN 1.0
+        #endif
         #if NUM_DIR_LIGHTS > 0
           float through = pow(clamp(dot(-normalize(vViewPosition), directLight.direction), 0.0, 1.0), 2.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * (0.05 + 0.3 * through);
+          reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * (THIN * (0.05 + 0.3 * through));
         #endif`,
       )
   )
@@ -188,7 +195,7 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
           #endif
           float ph = uTime * 1.6 + swayBase.x * 0.37 + swayBase.z * 0.53;
           // (harder as a gust passes over it)
-          float k = max(transformed.y, 0.0) * ${sway.toFixed(4)} * uWind * windGain((modelMatrix * vec4(swayBase, 1.0)).xz, ${WIND_DELAY.plants.toFixed(2)});
+          float k = SWAYS * max(transformed.y, 0.0) * ${sway.toFixed(4)} * uWind * windGain((modelMatrix * vec4(swayBase, 1.0)).xz, ${WIND_DELAY.plants.toFixed(2)});
           transformed.x += sin(ph) * k;
           transformed.z += cos(ph * 0.8) * k * 0.6;
         }`,

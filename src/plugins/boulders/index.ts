@@ -6,7 +6,7 @@
  * Nothing is saved: the rocks follow from the world itself (`place.ts`, a hash per cell and the
  * seed), so the same island always has the same rocks and edits move only the ones beside them.
  */
-import { definePlugin } from '@sdk'
+import { bankLean, definePlugin } from '@sdk'
 import type { RockClearance } from './clearance'
 import { Config } from './config'
 import { BoulderField, type Rect } from './field'
@@ -53,13 +53,11 @@ export default definePlugin({
     const points = () => Array.from({ length: cfg.shapes }, (_, i) => rockShape(i, { ...cfg, detail: 1 }).position)
     let shapes = points()
     const lay = (): Lay => {
-      const tr = api.engineConfig.render.terrain
-      const round = tr.style === 'round'
       return {
         seed: api.world.seed,
         rules: cfg,
         points: shapes,
-        bank: { lean: round ? tr.bankLean : 0, foot: round ? tr.bankFoot : 0, shoreLean: tr.shoreLean },
+        bank: bankLean(api.engineConfig.render.terrain),
       }
     }
     /** Place the rocks where they are out of date. */

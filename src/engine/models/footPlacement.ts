@@ -16,6 +16,9 @@ export const FEET = [
   ['mixamorigLeftFoot', 'mixamorigRightFoot'],
 ] as const
 
+/** A foot has come down: the middle of its sole at (x, z), which way it points, how long it is, which one (-1 left, 1 right). */
+export type FootLanding = (x: number, z: number, yaw: number, length: number, side: number) => void
+
 /** The sole of a foot as it stands in the file: the back of the heel and the tip of the toes, in its own bones' axes. */
 export interface Sole {
   heel: Vector3
@@ -167,6 +170,8 @@ export class FootPlacement {
   private down = 0
   /** How steeply the ground goes up ahead (rise over run). */
   slope = 0
+  /** Told of every step. */
+  landed: FootLanding | null = null
 
   static bind(body: Object3D, hips: Object3D, height: number, soles?: readonly Sole[]): FootPlacement | null {
     for (const names of FEET) {
@@ -321,6 +326,14 @@ export class FootPlacement {
         set(leg.y, y - floor!, leg.speed.y)
         leg.base = floor!
         set(leg.yaw, 0, leg.yaw.v)
+        if (this.landed) {
+          // from the ball back to the heel and on to the tip of the toes
+          const fore = leg.sole.tip.length() * scale
+          const aft = leg.toe ? leg.toe.position.distanceTo(leg.sole.heel) * scale : fore
+          const mid = (fore - aft) / 2
+          const { x: ax, z: az } = leg.anchor
+          this.landed(ax + Math.sin(leg.anchorYaw) * mid, az + Math.cos(leg.anchorYaw) * mid, leg.anchorYaw, fore + aft, leg === this.legs[0] ? -1 : 1)
+        }
       } else {
         const under = floor ?? root
         leg.base = under

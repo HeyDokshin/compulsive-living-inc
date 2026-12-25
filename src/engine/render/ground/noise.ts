@@ -3,9 +3,12 @@ import { hash12 } from '../snowCover'
 
 /** Cells after which the noise repeats. */
 export const NOISE_SIZE = 128
+/** Noise in space (`noise3`) is this noise in layers, each so many cells further along than the one under it. */
+export const LAYER_STEP = [37, 17] as const
 
 /**
- * Build RGBA noise data: R = value in [0,1], G/B = 0.5 + 0.5 * central difference (d/dx, d/dy), A = 1.
+ * Build RGBA noise data: R = value in [0,1], G/B = 0.5 + 0.5 * central difference (d/dx, d/dy), A = the value
+ * a layer further (`LAYER_STEP`): noise in space reads both layers it lies between at once.
  * Pure helper (no WebGL) so it can be unit-tested in Vitest.
  */
 export function buildNoiseData(size = NOISE_SIZE): Uint8Array {
@@ -22,7 +25,7 @@ export function buildNoiseData(size = NOISE_SIZE): Uint8Array {
       data[o] = Math.round(h[y * size + x]! * 255)
       data[o + 1] = Math.round((0.5 + 0.5 * (h[y * size + xp]! - h[y * size + xm]!)) * 255)
       data[o + 2] = Math.round((0.5 + 0.5 * (h[yp * size + x]! - h[ym * size + x]!)) * 255)
-      data[o + 3] = 255
+      data[o + 3] = Math.round(h[((y + LAYER_STEP[1]) % size) * size + ((x + LAYER_STEP[0]) % size)]! * 255)
     }
   }
   return data
@@ -57,6 +60,16 @@ vec3 tNoiseGrad(vec2 p) {
   vec2 f = p - i;
   vec3 s = textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${NOISE_SIZE.toFixed(1)}, 0.0).rgb;
   return vec3(s.x, s.yz - 0.5);
+}
+/** Smooth noise in space (0…1). */
+float noise3(vec3 p) {
+  float layer = floor(p.z);
+  float f = p.z - layer;
+  vec2 q = p.xy + layer * vec2(${LAYER_STEP.map((v) => v.toFixed(1)).join(', ')});
+  vec2 i = floor(q);
+  vec2 g = q - i;
+  vec2 s = textureLod(uNoise, (i + g * g * (3.0 - 2.0 * g) + 0.5) / ${NOISE_SIZE.toFixed(1)}, 0.0).ra;
+  return mix(s.x, s.y, f * f * (3.0 - 2.0 * f));
 }
 float tPatch(vec2 p) { return smoothstep(0.15, 0.85, tNoise(p) * 0.7 + tNoise(p * 2.3 + 7.1) * 0.3); }
 #endif

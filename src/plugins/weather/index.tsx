@@ -260,7 +260,7 @@ export default definePlugin({
     const night = new NightMist(api, cfg)
     api.events.on('world:generated', () => night.stale())
     api.events.on('time:day', () => night.stale())
-    const cover = { wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0, pools: 0 }
+    const cover = { wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, snowfall: 0, overcast: 0, mist: 0, pools: 0 }
     let flashIn = cfg.flashFrom
     /** The daylight last told to the renderer (-1: the island's own). */
     let sunKey = -1
@@ -300,6 +300,7 @@ export default definePlugin({
         cover.wetShade = ground.wetShade * out
         cover.frost = ground.frost * out
         cover.rain = look.rain * out
+        cover.snowfall = look.snow * out
         // (half the sun hidden: as grey as it gets)
         cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
         cover.mist = look.mist * out

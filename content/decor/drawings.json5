@@ -1,0 +1,78 @@
+// Pictures on decor, furniture and the signs one sets up oneself (src/engine/models/drawings.ts).
+[
+  {
+    // whoever came by here went that way: a row of paws, a heart at the end
+    id: 'decor:sign', size: [192, 66],
+    ink: [
+      { d: 'M-6 5C-7-1-3-4 0-4S7-1 6 5C5 9 2 7 0 7S-5 9-6 5ZM-8-5A2.6 3 0 1 0-8-5.1ZM-2.4-9A2.6 3 0 1 0-2.4-9.1ZM3.4-9A2.6 3 0 1 0 3.4-9.1ZM9-5A2.6 3 0 1 0 9-5.1Z', fill: '#5b3b28', at: [40, 42], turn: 90, scale: 1.05 },
+      { d: 'M-6 5C-7-1-3-4 0-4S7-1 6 5C5 9 2 7 0 7S-5 9-6 5ZM-8-5A2.6 3 0 1 0-8-5.1ZM-2.4-9A2.6 3 0 1 0-2.4-9.1ZM3.4-9A2.6 3 0 1 0 3.4-9.1ZM9-5A2.6 3 0 1 0 9-5.1Z', fill: '#5b3b28', at: [66, 24], turn: 90, scale: 1.05 },
+      { d: 'M-6 5C-7-1-3-4 0-4S7-1 6 5C5 9 2 7 0 7S-5 9-6 5ZM-8-5A2.6 3 0 1 0-8-5.1ZM-2.4-9A2.6 3 0 1 0-2.4-9.1ZM3.4-9A2.6 3 0 1 0 3.4-9.1ZM9-5A2.6 3 0 1 0 9-5.1Z', fill: '#5b3b28', at: [92, 42], turn: 90, scale: 1.05 },
+      { d: 'M-6 5C-7-1-3-4 0-4S7-1 6 5C5 9 2 7 0 7S-5 9-6 5ZM-8-5A2.6 3 0 1 0-8-5.1ZM-2.4-9A2.6 3 0 1 0-2.4-9.1ZM3.4-9A2.6 3 0 1 0 3.4-9.1ZM9-5A2.6 3 0 1 0 9-5.1Z', fill: '#5b3b28', at: [118, 24], turn: 90, scale: 1.05 },
+      { d: 'M0 12C-16 1-13-11-5-11C-2-11 0-8 0-6C0-8 2-11 5-11C13-11 16 1 0 12Z', fill: '#c94f45', at: [150, 33], turn: 8, scale: 1.15 },
+    ],
+  },
+  {
+    // the lower one: there are flowers over there
+    id: 'decor:sign_back', size: [166, 54],
+    ink: [
+      { d: 'M0-11C6-18 13-9 8-4C16-3 14 8 6 7C6 15-6 15-6 7C-14 8-16-3-8-4C-13-9-6-18 0-11Z', fill: '#c94f45', at: [48, 27] },
+      { d: 'M-4 0A4 4 0 1 0 4 0A4 4 0 1 0-4 0Z', fill: '#ffe2a0', at: [48, 27] },
+      { d: 'M72 30Q84 20 96 28T122 26T144 28', line: '#5b3b28', width: 4.5 },
+    ],
+  },
+  {
+    // two friends by the sea
+    id: 'decor:snapshot', size: [48, 62],
+    ink: [
+      { d: 'M0 0H48V62H0Z', fill: '#bfe0ea' }, { d: 'M0 34H48V48H0Z', fill: '#5fa3bd' }, { d: 'M0 46Q24 40 48 47V62H0Z', fill: '#ecd6a0' },
+      { d: 'M11 54Q11 38 18 38T25 54Z', fill: '#d9654f' }, { d: 'M24 54Q24 40 31 40T38 54Z', fill: '#4f7f95' },
+      { d: 'M12 32A6 6 0 1 0 24 32A6 6 0 1 0 12 32ZM13 28L11 21L17 25ZM23 28L25 21L19 25Z', fill: '#c98a55' },
+      { d: 'M25 35A6 6 0 1 0 37 35A6 6 0 1 0 25 35Z', fill: '#f2cfa6' }, { d: 'M25 34Q25 27 31 27T37 34Q31 30 25 34Z', fill: '#6b432c' },
+      { d: 'M36 10A5 5 0 1 0 46 10A5 5 0 1 0 36 10Z', fill: '#ffe08a' },
+    ],
+  },
+  { id: 'decor:label', size: [40, 18], ink: [{ d: 'M5 6Q10 3 14 7T24 6T34 7', line: '#6b5644', width: 2 }, { d: 'M8 12H26', line: '#a08a74', width: 1.5 }] },
+  {
+    // a pattern half drawn: petals on a grid, the colours beside it
+    id: 'decor:screen', size: [128, 100],
+    ink: [
+      { d: 'M0 0H128V100H0Z', fill: '#2b4468' }, { d: 'M12 12H88V88H12Z', fill: '#f4ead2' },
+      { d: 'M12 31H88M12 50H88M12 69H88M31 12V88M50 12V88M69 12V88', line: '#dccfae', width: 1 },
+      { d: 'M50 50C40 40 40 24 50 20C60 24 60 40 50 50C60 40 76 40 80 50C76 60 60 60 50 50C60 60 60 76 50 80C40 76 40 60 50 50C40 60 24 60 20 50C24 40 40 40 50 50Z', fill: '#f08aa0' },
+      { d: 'M43 50A7 7 0 1 0 57 50A7 7 0 1 0 43 50Z', fill: '#ffd76a' },
+      { d: 'M22 22L30 26L26 32ZM78 78L70 74L74 68Z', fill: '#7fbf8f' },
+      { d: 'M98 14H116V28H98Z', fill: '#f08aa0' }, { d: 'M98 34H116V48H98Z', fill: '#ffd76a' }, { d: 'M98 54H116V68H98Z', fill: '#7fbf8f' }, { d: 'M98 74H116V88H98Z', fill: '#8fd3ff' },
+      { d: 'M66 58L66 76L71 72L75 80L79 78L75 70L82 70Z', fill: '#fffdf6', line: '#2b3350', width: 2 },
+    ],
+  },
+  {
+    // hills by the sea in the evening: a white house, a boat coming home
+    id: 'decor:landscape', size: [132, 104],
+    ink: [
+      { d: 'M0 0H132V104H0Z', fill: '#a9d3e6' }, { d: 'M0 0H132V22Q90 34 44 26T0 34Z', fill: '#8fc3df' },
+      { d: 'M0 40Q30 30 62 40T132 36V60H0Z', fill: '#f3dcae' }, { d: 'M80 38A13 13 0 1 0 106 38A13 13 0 1 0 80 38Z', fill: '#fff0b8' },
+      { d: 'M14 24Q22 14 32 21Q42 13 50 23Q58 24 54 29H16Q8 28 14 24Z', fill: '#fffaf0' }, { d: 'M96 15Q104 8 111 14Q120 11 122 19H94Q92 16 96 15Z', fill: '#f7efdf' },
+      { d: 'M0 56H132V82H0Z', fill: '#5f9fbd' }, { d: 'M84 62H112M78 68H104M88 74H122M64 64H74', line: '#fbe9b8', width: 2.5 },
+      { d: 'M0 66Q26 40 58 54Q82 64 96 82L132 104H0Z', fill: '#8cbf6a' }, { d: 'M0 82Q34 62 74 80T132 92V104H0Z', fill: '#6da552' },
+      { d: 'M30 98Q46 84 38 74Q34 66 42 58', line: '#e9cf98', width: 5 },
+      { d: 'M34 44H54V60H34Z', fill: '#fff8e8' }, { d: 'M30 46L44 32L58 46Z', fill: '#cf6148' }, { d: 'M41 60V51H47V60Z', fill: '#7a5238' },
+      { d: 'M20 62L20 52', line: '#6b4a34', width: 3 }, { d: 'M12 50A8 8 0 1 0 28 50A8 8 0 1 0 12 50Z', fill: '#4f8a48' }, { d: 'M64 66L64 58', line: '#6b4a34', width: 3 }, { d: 'M57 55A7 7 0 1 0 71 55A7 7 0 1 0 57 55Z', fill: '#5b9650' },
+      { d: 'M100 66H120L116 71H104Z', fill: '#8a5a3a' }, { d: 'M109 64V46L98 63Z', fill: '#fffaf0' }, { d: 'M111 64V49L120 63Z', fill: '#f0b49a' },
+      { d: 'M8 94l3-6l3 6M88 94l3-6l3 6M112 98l3-6l3 6', line: '#4f8a3e', width: 2 }, { d: 'M58 92A2.5 2.5 0 1 0 63 92A2.5 2.5 0 1 0 58 92ZM70 97A2.5 2.5 0 1 0 75 97A2.5 2.5 0 1 0 70 97ZM16 86A2.5 2.5 0 1 0 21 86A2.5 2.5 0 1 0 16 86Z', fill: '#ffd76a' },
+      { d: 'M104 95q-4-2-8 1', line: '#7a5238', width: 2 },
+    ],
+  },
+  {
+    // a dial: twelve strokes, four numbers, a sun and a moon for the two halves of the day
+    id: 'decor:dial', size: [128, 128],
+    ink: [
+      { d: 'M6 64A58 58 0 1 0 122 64A58 58 0 1 0 6 64Z', line: '#d9c39a', width: 3 },
+      { d: 'M91.5 16.4L88 22.4M111.6 36.5L105.6 40M111.6 91.5L105.6 88M91.5 111.6L88 105.6M36.5 111.6L40 105.6M16.4 91.5L22.4 88M16.4 36.5L22.4 40M36.5 16.4L40 22.4', line: '#4a3a34', width: 4 },
+      { text: '12', at: [64, 22], size: 23, color: '#3a2a2a' }, { text: '3', at: [107, 65], size: 23, color: '#3a2a2a' }, { text: '6', at: [64, 108], size: 23, color: '#3a2a2a' }, { text: '9', at: [21, 65], size: 23, color: '#3a2a2a' },
+      { d: 'M40 50A7 7 0 1 0 54 50A7 7 0 1 0 40 50ZM47 39V35M47 61V65M36 50H32M58 50H62M39 42L36 39M55 42L58 39M39 58L36 61M55 58L58 61', fill: '#f2b84a', line: '#f2b84a', width: 2 },
+      { d: 'M84 74A9 9 0 1 0 88 88A8 8 0 0 1 84 74Z', fill: '#7f9fc8' },
+    ],
+  },
+  { id: 'decor:specimen', size: [104, 104], ink: [{ d: 'M8 8H96V96H8Z', line: '#d8c8a4', width: 1.5 }, { d: 'M34 90H70', line: '#8a7460', width: 2 }, { d: 'M42 95H62', line: '#b8a68c', width: 1.5 }] },
+  { id: 'decor:tag', size: [20, 28], ink: [{ d: 'M10 19C3 14 5 8 10 11C15 8 17 14 10 19Z', fill: '#e2675a' }] },
+]

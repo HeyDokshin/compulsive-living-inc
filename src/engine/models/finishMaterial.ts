@@ -22,6 +22,8 @@ export class FinishMaterials {
     const existing = this.variants.get(key)
     if (existing) return existing
     const m = base.clone()
+    // (three does not copy them for every kind of material)
+    if (base.defines) m.defines = { ...base.defines }
     const color = new Color(f.color)
     let tile: Texture | undefined
     if (f.quality === 'patterned') {
@@ -32,7 +34,9 @@ export class FinishMaterials {
         this.tiles.set(f.pattern, tile)
       }
     }
-    m.customProgramCacheKey = () => base.customProgramCacheKey() + '|finish:' + f.quality + (f.weave ?? '')
+    // (a made thing says which of its colours take the dye: `withDyed`)
+    const some = base.userData.dyed === true
+    m.customProgramCacheKey = () => base.customProgramCacheKey() + '|finish:' + f.quality + (f.weave ?? '') + (some ? '|some' : '')
     m.onBeforeCompile = (s, r) => {
       base.onBeforeCompile(s, r)
       s.uniforms.uDye = { value: color }
@@ -46,11 +50,16 @@ export class FinishMaterials {
         '\n' +
         s.fragmentShader.replace(
           '#include <opaque_fragment>',
+          // (snow lying on it keeps its own colour: surfaceWeather.ts says where, if weather reaches the thing)
           `
+ #ifndef THING_SNOW
+ #define THING_SNOW 0.
+ #endif
  {
  vec3 nDye=abs(normalize(vDyeNormal));
  vec2 cloth=nDye.y>max(nDye.x,nDye.z)?vDyePos.xz:(nDye.x>nDye.z?vDyePos.zy:vDyePos.xy);
  vec3 dye=uDye;
+ float takes=${some ? 'step(.5,vDyed)*' : ''}(1.-THING_SNOW);
  ${
    f.weave
      ? `vec2 yarn=cloth*6.2831853;
@@ -64,8 +73,8 @@ export class FinishMaterials {
  float sheen=1.-abs(dot(normalize(vViewPosition),normal));
  ${f.quality === 'mythical' ? 'dye=mix(dye,mix(vec3(.32,.92,.89),vec3(.94,.47,.96),.5+.5*sin(vDyePos.y*.65+sheen*4.)),.46);' : ''}
  float valueDye=dot(outgoingLight,vec3(.2126,.7152,.0722));
- outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84);
- ${f.quality === 'whimsical' ? 'outgoingLight+=vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.);' : ''}
+ outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84*takes);
+ ${f.quality === 'whimsical' ? 'outgoingLight+=(vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.))*takes;' : ''}
  }
  #include <opaque_fragment>`,
         )

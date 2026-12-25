@@ -65,8 +65,7 @@ export function setupDeckTrim(api: PluginApi, projects: () => readonly ProjectDe
           }
         } else {
           for (let i = 0; i < 5; i++) {
-            box(i, 0.035, 1, 0.97, 0.07, 3, '#af7b56')
-            box(i, 0.08, -0.37, 0.83, 0.03, 0.075, '#fad580')
+            box(i, 0.125, -0.37, 0.83, 0.03, 0.075, '#fad580')
           }
           for (const x of [-0.34, 1, 3, 4.34]) {
             box(x, 0.38, -0.36, 0.12, 0.76, 0.12, '#694564')

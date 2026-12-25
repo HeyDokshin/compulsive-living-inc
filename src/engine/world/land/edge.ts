@@ -4,7 +4,7 @@
  */
 import type { BlockTable } from '../mesher/mesher'
 import { CHUNK_SIZE, type VoxelWorld } from '../VoxelWorld'
-import { bankBend, bankRunAt, shoreSoftAt, type BankRun, type LandCells, type ShoreSoft } from './bank'
+import { bankBend, bankRun, bankRunAt, shoreSoftAt, type LandCells, type ShoreSoft } from './bank'
 import { cornerMask, edgeAt, type Edge } from './contour'
 import { SHORE_SAY, type LandParams } from './landParams'
 import { shelfAt, type ShelfHit } from './shelf'
@@ -29,7 +29,7 @@ export class LandEdge {
   private seas = new Int8Array(0)
   private near = new Uint8Array(0)
   private table: BlockTable | null = null
-  private readonly run: BankRun = { top: 0, bottom: 0, shore: 0, pit: 0 }
+  private readonly run = bankRun()
   private readonly soft: ShoreSoft = { nx: 0, nz: 0, dx: 0, dz: 0 }
   private readonly edge: Edge = { d: 0, nx: 0, nz: 0 }
   private readonly hit: ShelfHit = { w: 0, level: 0 }

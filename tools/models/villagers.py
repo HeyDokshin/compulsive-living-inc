@@ -307,6 +307,7 @@ models.append({'id': 'villagers:photo', 'scale': 0.0625, 'palette': {'f': '#c995
 # Lines written as they are after a model's palette (JSON5): what lights up at dusk (`glow`), materials
 # by palette character (`fabric`), shutters beside the windows (`shutters`).
 EXTRA = {
+    'villagers:photo': ["surface: { f: 'wood', b: 'paper', s: 'paper', e: 'paper' }"],
     'villagers:house': [
         "shutters: { glass: 'g', frame: 'r', key: 'd', width: 2 }",
         "glow: { g: 1 }",

@@ -78,7 +78,8 @@ describe('boulders', () => {
           if (r.bars && x === Math.floor(r.x) && z === Math.floor(r.z)) continue
           if (x < 0 || z < 0 || x >= g.sizeX || z >= g.sizeZ || g.water[i]! > 0 || g.land[i]! >= 12) continue
           const gap = Math.hypot(Math.max(0, x - r.x, r.x - x - 1), Math.max(0, z - r.z, r.z - z - 1))
-          expect(r.size / 2 - gap).toBeLessThanOrEqual((r.size < 0.6 && r.x > 30 ? 0.5 : rules.overhang!) + 1e-5)
+          // (the lesser ones of a cliff's group, in nobody's way, may lie further over)
+          expect(r.size / 2 - gap).toBeLessThanOrEqual((!r.bars && r.x > 30 ? 0.5 : rules.overhang!) + 1e-5)
         }
     }
     expect(cliff).toBeGreaterThan(4) // the cliffs keep theirs

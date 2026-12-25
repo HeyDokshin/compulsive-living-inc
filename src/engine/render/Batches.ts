@@ -22,6 +22,9 @@ const SWING = 0.5
 const HERE = [0, 0, 0] as const
 const NO_PART = { root: '', pivot: HERE }
 
+/** Glass of things in batches is drawn after the water and other see-through things. */
+const PANES = 2
+
 /** One instanced geometry of a model: a voxel model has one, a rig one per part. */
 interface Piece {
   batch: Instances
@@ -288,6 +291,8 @@ export class ModelBatches {
         this.baseMaterials.add(material)
         batch = new Instances(this.parent, geo, weathered(this.uniforms, material), (mesh) => {
           mesh.receiveShadow = true
+          // (panes over what stands behind them: many copies are one draw, so they can't be sorted among other things)
+          if (material.transparent) mesh.renderOrder = PANES
           if (!shade) return
           mesh.castShadow = true
           mesh.layers.mask = Shown.Shadow
@@ -307,6 +312,8 @@ export class ModelBatches {
       material: Material,
       part: { root: string; pivot: readonly [number, number, number]; hangs?: boolean } = NO_PART,
       lod?: { geo: BufferGeometry; key: string },
+      /** What casts its shadow, if not the piece itself (null: another piece does it for this one). */
+      caster?: { geo: BufferGeometry; key: string } | null,
     ) => {
       if (epoch !== this.epoch) return
       // (the crown is all over the cut: its leaves are those of the whole tree)
@@ -320,7 +327,8 @@ export class ModelBatches {
       const batch = getBatch(geo, key, material)
       const lodBatch = lod ? getBatch(lod.geo, lod.key, material) : undefined
       const flat = !!geo.userData.map // a flat picture's shadow would be its square
-      const shade = flat ? undefined : getBatch(lod?.geo ?? geo, `${lod?.key ?? key}|shade`, material, true)
+      const cast = caster ?? lod ?? { geo, key }
+      const shade = flat || caster === null ? undefined : getBatch(cast.geo, `${cast.key}|shade`, material, true)
       if (!geo.boundingSphere) geo.computeBoundingSphere()
       const { center, radius } = geo.boundingSphere!
       this.balls.set(spec, growBall(this.balls.get(spec) ?? null, center, radius, at[0], at[1], at[2], scale))
@@ -351,7 +359,7 @@ export class ModelBatches {
       this.library.voxelGeometry(
         spec.ref!,
         spec.palette,
-        (geo, scale, key, material, lod) => add(geo, spec.scale ?? scale, key, HERE, material, NO_PART, lod),
+        (geo, scale, key, material, lod, caster) => add(geo, spec.scale ?? scale, key, HERE, material, NO_PART, lod, caster),
         spec.pattern,
         spec.finish,
       )

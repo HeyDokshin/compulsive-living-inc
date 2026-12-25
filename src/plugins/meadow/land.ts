@@ -26,7 +26,7 @@ export interface MeadowGround {
   /** Per column: how high its water is drawn, a little under the top of the block (0 when dry), and what water it is (`Water`). */
   surface: Float32Array
   water: Uint8Array
-  /** Per column: 1 where nothing may grow (paths, buildings, things standing there). */
+  /** Per column: above 0 nothing may grow. 1: something stands there (bushes come up beside it); 2: it is only kept clear. */
   blocked?: Uint8Array
   /** Per column: what was taken from there (`Took` flags): it doesn't grow back. */
   took?: Uint8Array

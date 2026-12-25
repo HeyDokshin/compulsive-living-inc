@@ -58,7 +58,7 @@ def write(path, models, header, first=''):
             if 'pivot' in m:
                 f.write(f"    pivot: {json.dumps(m['pivot'])},\n")
             f.write(f"    palette: {json.dumps(m['palette'])},\n")
-            for extra in ('round', 'glow', 'lights', 'fur', 'fabric', 'face'):
+            for extra in ('surface', 'round', 'glow', 'lights', 'fur', 'fabric', 'face'):
                 if extra in m:
                     f.write(f"    {extra}: {json.dumps(m[extra])},\n")
             f.write("    layers: [\n")
@@ -169,9 +169,9 @@ for y in range(0, 5):
 for (x, z) in [(2, 2), (3, 3), (2, 3)]:
     bait.set(x, 4, z, 'w')
 crafting = [
-    {'id': 'crafting:card', 'scale': 0.0625, 'palette': {'w': '#fffaf0', 'b': '#7fcfb0', 'k': '#a08c7c', 'p': '#ffb3c7'}, 'layers': card.layers()},
-    {'id': 'crafting:paint', 'scale': 0.0625, 'palette': {'m': '#c9ccd4', 'l': '#ff8fa8', 'p': '#ff8fa8', 'h': '#8a8a96'}, 'layers': paint.layers()},
-    {'id': 'crafting:bait', 'scale': 0.0625, 'palette': {'g': '#cdeef7', 'c': '#c99560', 'w': '#e8a090'}, 'layers': bait.layers()},
+    {'id': 'crafting:card', 'scale': 0.0625, 'palette': {'w': '#fffaf0', 'b': '#7fcfb0', 'k': '#a08c7c', 'p': '#ffb3c7'}, 'surface': dict.fromkeys('wbkp', 'paper'), 'layers': card.layers()},
+    {'id': 'crafting:paint', 'scale': 0.0625, 'palette': {'m': '#c9ccd4', 'l': '#ff8fa8', 'p': '#ff8fa8', 'h': '#8a8a96'}, 'surface': {'m': 'metal', 'l': 'paper', 'p': 'plain', 'h': 'metal'}, 'layers': paint.layers()},
+    {'id': 'crafting:bait', 'scale': 0.0625, 'palette': {'g': '#cdeef7', 'c': '#c99560', 'w': '#e8a090'}, 'surface': {'g': 'plain', 'c': 'wood', 'w': 'plain'}, 'layers': bait.layers()},
 ]
 write(os.path.join(ROOT, 'content', 'crafting', 'models.json5'), crafting, 'crafting items')
 print('keeper, crafting items written')

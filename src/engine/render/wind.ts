@@ -49,6 +49,29 @@ export function boughLean(now: number, late: number, tier: number): number {
   return (now + BOUGH.spring * (now - late)) * (BOUGH.stiff + (BOUGH.give - BOUGH.stiff) * t)
 }
 
+/** How far a plant that sways is over, by its height (share of it, in a light breeze). */
+export const PLANT_SWAY = 0.1
+/**
+ * How far (blocks, x and z) the wind has such a plant over at a height of `y` blocks, standing at (x, z) turned by
+ * `rotY`: what its shader does (render/style.ts), for what sits on it. Written into `out`.
+ */
+export function plantLean(
+  x: number,
+  z: number,
+  rotY: number,
+  y: number,
+  time: number,
+  wave: readonly number[],
+  wind: number,
+  out: { x: number; z: number },
+): void {
+  const ph = time * 1.6 + x * 0.37 + z * 0.53
+  const k = Math.max(0, y) * PLANT_SWAY * wind * gustGain(gustAt(x, z, time, wave, WIND_DELAY.plants), wave[3]!)
+  const [a, b] = [Math.sin(ph) * k, Math.cos(ph * 0.8) * k * 0.6]
+  out.x = a * Math.cos(rotY) + b * Math.sin(rotY)
+  out.z = b * Math.cos(rotY) - a * Math.sin(rotY)
+}
+
 /** How much of its lean in the wind a crown gives where it is `y` voxels up, and how high its boughs are (0…1). */
 const crownTier = (y: number) => {
   const t = Math.min(1, Math.max(0, (y - 6) / 20))

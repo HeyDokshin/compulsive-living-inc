@@ -34,27 +34,37 @@ interface Summary {
   player: string
   format: number
   plugins: string[]
+  /** What stands on the island, and the wild flowers that wait under the snow for spring (the garden keeps those). */
   entities: number
+  /** The flowers among them, each its species and color. */
+  flowers: string[]
   days: number
   /** How much each played plugin holds: its data's values, counted. */
   played: Record<string, number>
 }
 /** The values in a piece of data, however deep (a lost record or entry makes it smaller). */
 const values = (v: unknown): number => (v && typeof v === 'object' ? Object.values(v).reduce((n: number, x) => n + values(x), 0) : 1)
+interface Flower {
+  species: string
+  color: string
+}
 const summary = (text: string): Summary => {
   const d = JSON.parse(text) as {
     format: number
     meta: { name: string; player?: string }
     plugins: Record<string, { data: unknown }>
-    entities: unknown[]
+    entities: Array<{ components: { flower?: Flower } }>
   }
   const time = d.plugins['engine:time']?.data as { lastDayIndex: number } | undefined
+  const asleep = (d.plugins['garden']?.data as { over?: Flower[] } | undefined)?.over ?? []
+  const flowers = [...d.entities.flatMap((e) => e.components.flower ?? []), ...asleep]
   return {
     name: d.meta.name,
     player: d.meta.player ?? '',
     format: d.format,
     plugins: Object.keys(d.plugins).sort(),
-    entities: d.entities.length,
+    entities: d.entities.length + asleep.length,
+    flowers: flowers.map((f) => `${f.species} ${f.color}`).sort(),
     days: time?.lastDayIndex ?? -1,
     played: Object.fromEntries(PLAYED.map((p) => [p, d.plugins[p] ? values(d.plugins[p].data) : 0])),
   }
@@ -124,7 +134,7 @@ test('an island saved by the previous release loads, plays and saves here', asyn
   expect(old.errors).toEqual([])
   await old.close()
   const was = summary(before)
-  console.log(`[compat] previous release: ${JSON.stringify({ ...was, plugins: was.plugins.length })}`)
+  console.log(`[compat] previous release: ${JSON.stringify({ ...was, plugins: was.plugins.length, flowers: was.flowers.length })}`)
   // the island was played: there is progress to lose
   for (const p of PLAYED) expect(was.played[p], `${p} has data on the old island`).toBeGreaterThan(0)
 
@@ -143,13 +153,18 @@ test('an island saved by the previous release loads, plays and saves here', asyn
   // --- and saves it again: nothing lost ----------------------------------------------------------
   await now.page.evaluate(() => game.sessions.save())
   const after = summary(await now.page.evaluate(() => game.sessions.exportSlot()))
-  console.log(`[compat] this build: ${JSON.stringify({ ...after, plugins: after.plugins.length })}`)
+  console.log(`[compat] this build: ${JSON.stringify({ ...after, plugins: after.plugins.length, flowers: after.flowers.length })}`)
   expect(after.format).toBeGreaterThanOrEqual(was.format)
   expect(was.plugins.filter((p) => !after.plugins.includes(p))).toEqual([])
   // migrations may add fields, never drop what was played
   for (const p of PLAYED) expect(after.played[p], `${p} keeps its data`).toBeGreaterThanOrEqual(was.played[p]!)
   // plants grow, weeds come up, villagers move: a few may come and go, but nothing is wiped
   expect(after.entities).toBeGreaterThanOrEqual(Math.floor(was.entities * 0.9))
+  expect(was.flowers.length, 'the old island has flowers').toBeGreaterThan(0)
+  // every flower is still there, in bloom or under the snow (the rain may have bred more)
+  const lost = [...was.flowers]
+  for (const f of after.flowers) if (lost.includes(f)) lost.splice(lost.indexOf(f), 1)
+  expect(lost).toEqual([])
   expect(now.errors).toEqual([])
   await now.close()
 })

@@ -15,6 +15,6 @@ export function readyBugs(api: PluginApi): void {
       const look = !wings.length ? 'none' : wings.some((w) => w.clear) ? 'clear' : 'painted'
       if (!looks.has(look)) looks.set(look, model)
     }
-    api.render.views.expect([...looks.values()].map((ref) => ({ shape: 'voxel' as const, ref, size: [1, 1, 1], color: '#ccc', anchor: 'bottom' as const })))
+    api.render.views.expect([...looks.values()].map((ref) => ({ shape: 'rig' as const, ref, size: [1, 1, 1], color: '#ccc', anchor: 'bottom' as const })))
   })
 }

@@ -1,6 +1,8 @@
 import { HARD_SURFACES, type HardSurface } from '../render/hardSurfaces'
 import { z } from 'zod'
 import { CanvasSchema } from './canvas'
+import { InsectSchema } from './insect'
+import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
@@ -104,7 +106,7 @@ export const ModelDefSchema = z.looseObject({
     .optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
   sdf: SdfDefSchema.optional(),
-  /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind; its `layers` say how big it is and draw it where things are blocky. */
+  /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind. It needs no `layers`; with them it is drawn of voxels where things are blocky. */
   plant: PlantSchema.optional(),
   /** An insect's wing, one voxel thick: a thin sheet with a smooth picture (see wing.ts); in plain voxels where things are blocky. */
   wing: z
@@ -115,7 +117,9 @@ export const ModelDefSchema = z.looseObject({
       veins: z.number().min(0).max(1).default(0.14),
     })
     .optional(),
-  /** An insect with wings: where things are round it is drawn by the rig of the same id, whose wings are sheets (`wing`), standing still too. */
+  /** An insect: hulls, legs, feelers and fur on bones (see insect.ts), drawn so everywhere; as a rig's part it moves by its bones. */
+  insect: InsectSchema.optional(),
+  /** An insect with wings: it is drawn with those of the rig of the same id, sheets (`wing`), standing still too. */
   winged: z.boolean().optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
   softNormals: z.number().min(0).max(1).optional(),
@@ -146,6 +150,11 @@ export const ModelDefSchema = z.looseObject({
   surface: z.record(z.string(), z.enum(['wood', ...(Object.keys(HARD_SURFACES) as HardSurface[])])).optional(),
   /** Of cloth stretched on poles (a tent): drawn as that; its `layers` are its size, and what it looks like in plain voxels. */
   canvas: CanvasSchema.optional(),
+  /**
+   * Made of boards, turned and bent pieces, cushions, cloth and cut-out panels (see made.ts), each of a material named in
+   * `of`. It needs no `layers`: x and z are counted from its middle, y from the ground, and so are its `lights`.
+   */
+  made: MadeSchema.optional(),
   /** Optical finish of a voxel prop. Glass uses its own sorted draw. */
   opticalFinish: z
     .discriminatedUnion('kind', [
@@ -397,6 +406,10 @@ export const RigDefSchema = z.looseObject({
       at: Vec3,
       /** Parent part name (default: rig root). */
       parent: z.string().optional(),
+      /** Not to be seen until a plugin shows it (`visible`): the wings under a beetle's wing cases. Drawn still, the rig has none. */
+      hidden: z.boolean().optional(),
+      /** How it is turned at rest (radians round x, y, z at the pivot): wings folded over the back. */
+      turn: Vec3.optional(),
     }),
   ),
 })

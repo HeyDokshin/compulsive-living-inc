@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, Uint8BufferAttribute, type BufferGeometry, type Texture } from 'three'
+import { Euler, Float32BufferAttribute, Matrix4, Uint8BufferAttribute, type BufferGeometry, type Texture } from 'three'
 import { setHardSurfaceAttributes } from '../render/hardSurface'
 import { LOD_MIN_TRIANGLES } from '../render/lod'
 import { setScratchCoordinates } from '../render/opticalFinish'
@@ -9,12 +9,33 @@ import type { MeshModel } from './MeshLibrary'
 import type { ModelFabrics } from './ModelFabrics'
 import { flatGeometry, pictureTexture, PLAIN_GLOSS, resolveColors, setGlow, toGeometry } from './modelGeometry'
 import type { CharacterLook } from './modelTypes'
-import { buildPlant } from './plantMesh'
+import { buildPlant, type PlantDef } from './plantMesh'
+import { insectGeometry } from './insectMesh'
 import { buildSdfGeometry } from './sdfBody'
 import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { buildThing, flatAxis, flatPicture, type ModelBuild } from './thingMesh'
 import { buildVoxelGeometry, defaultPivot, type VoxelModel } from './voxelModel'
 import { wingGeometry } from './wing'
+
+/** How fine a plant is on quick graphics, and its copy seen from far away (see `buildPlant`). */
+const QUICK = 0.6
+const FAR = 0.45
+
+/** The size of a plant without `layers`: the box round it and where its foot is in that; it has no voxels. */
+export function plantModel(def: ModelDef): VoxelModel {
+  const { position } = buildPlant(def.plant!, def.palette, QUICK)
+  if (!position.length) throw new Error('`plant` has nothing in it')
+  const min: [number, number, number] = [Infinity, 0, Infinity]
+  const max = [-Infinity, -Infinity, -Infinity]
+  position.forEach((v, i) => {
+    const k = i % 3
+    if (v < min[k]!) min[k] = v
+    if (v > max[k]!) max[k] = v
+  })
+  // (its roots are in the ground)
+  min[1] = 0
+  return { size: [max[0]! - min[0], max[1]!, max[2]! - min[2]], min, voxels: new Uint8Array(0), colors: ['', ...Object.values(def.palette)] }
+}
 
 /** Geometries of models as they are drawn (blocks, soft-edged, round, from shapes, flat pictures, glTF), cached by look. */
 export class ModelGeometries {
@@ -38,6 +59,30 @@ export class ModelGeometries {
     this.lodMisses.clear()
   }
 
+  /** Is it drawn as a plant? (One with `layers` is of voxels where things are blocky.) */
+  private drawsPlant(def: ModelDef): def is ModelDef & { plant: PlantDef } {
+    return !!def.plant && (this.host.look.round || !def.layers)
+  }
+
+  private plant(
+    model: VoxelModel,
+    pivot: readonly [number, number, number],
+    palette: Record<string, string> | undefined,
+    def: ModelDef & { plant: PlantDef },
+    fine: number,
+  ): BufferGeometry {
+    const data = buildPlant(def.plant, def.palette, fine)
+    const geo = toGeometry(data, resolveColors(model, def, palette))
+    const color = geo.getAttribute('color')
+    data.tone.forEach((k, i) => color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k))
+    geo.setAttribute('living', new Uint8BufferAttribute(data.living.map((v) => v * 255), 3, true)) // prettier-ignore
+    // (it is drawn from where it stands, a voxel model from its corner)
+    const [x, y, z] = defaultPivot(model)
+    geo.translate(x - pivot[0], y - pivot[1], z - pivot[2])
+    geo.computeBoundingSphere()
+    return geo
+  }
+
   /** The geometry of a model in this look (cached), and the key that names it. */
   of(id: string, model: VoxelModel, pivot: [number, number, number], palette: Record<string, string> | undefined, def: ModelDef, rigRound?: RigDef['round']) {
     const own = def.mesh && this.meshModels.get(id)
@@ -51,20 +96,16 @@ export class ModelGeometries {
       }
       return { geo, key }
     }
-    if (def.plant && this.host.look.round) {
+    if (this.drawsPlant(def)) {
       const key = `${id}|plant|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}`
       let geo = this.cache.get(key)
-      if (!geo) {
-        const data = buildPlant(def.plant, def.palette)
-        geo = toGeometry(data, resolveColors(model, def, palette))
-        const color = geo.getAttribute('color')
-        data.tone.forEach((k, i) => color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k))
-        // (it is drawn from where it stands, a voxel model from its corner)
-        const [x, y, z] = defaultPivot(model)
-        geo.translate(x - pivot[0], y - pivot[1], z - pivot[2])
-        geo.computeBoundingSphere()
-        this.cache.set(key, geo)
-      }
+      if (!geo) this.cache.set(key, (geo = this.plant(model, pivot, palette, def, this.host.build.style === 'blocks' ? QUICK : 1)))
+      return { geo, key }
+    }
+    if (def.insect) {
+      const key = `${id}|insect|${palette ? JSON.stringify(palette) : ''}`
+      let geo = this.cache.get(key)
+      if (!geo) this.cache.set(key, (geo = insectGeometry(def.insect, def, resolveColors(model, def, palette))))
       return { geo, key }
     }
     if (def.wing && this.host.look.round) {
@@ -147,6 +188,18 @@ export class ModelGeometries {
     return { geo, key }
   }
 
+  /** A rig's part standing still where it hangs, turned as it rests: a wing of an insect that lies as a thing. */
+  placed({ geo, key }: { geo: BufferGeometry; key: string }, at: readonly [number, number, number], turn: readonly [number, number, number] = [0, 0, 0]) {
+    const name = `${key}|at:${at.join(',')}|${turn.join(',')}`
+    let own = this.cache.get(name)
+    if (!own) {
+      own = geo.clone().applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...turn)).setPosition(...at))
+      own.computeBoundingSphere()
+      this.cache.set(name, own)
+    }
+    return { geo: own, key: name }
+  }
+
   /** Build a coarse distance-LOD proxy (~4–5× fewer triangles) for high-poly instanced smooth/SDF models (E7). */
   lod(
     id: string,
@@ -170,7 +223,14 @@ export class ModelGeometries {
       }
       return { geo, key }
     }
-    if (def.plant || !this.host.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
+    if (this.drawsPlant(def)) {
+      if (baseGeo.index!.count < LOD_MIN_TRIANGLES * 3) return undefined
+      const key = `${baseKey}|lod`
+      let geo = this.cache.get(key)
+      if (!geo) this.cache.set(key, (geo = this.plant(model, pivot, palette, def, FAR)))
+      return { geo, key }
+    }
+    if (def.insect || !this.host.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
     const lodKey = `${baseKey}|lod`
     if (this.lodMisses.has(lodKey)) return undefined
     let lodGeo = this.cache.get(lodKey)

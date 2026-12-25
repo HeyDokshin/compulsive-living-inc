@@ -61,6 +61,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 |---|---|
 | `items` | items |
 | `models`, `rigs`, `prefabs` | models, characters made of parts, entity templates |
+| `drawings` | pictures on made things (signs, plates, dials) |
 | `blocks`, `textures`, `materials` | blocks and how they look |
 | `sounds`, `particles` | effects |
 | `decor:pieces`, `decor:patterns`, `decor:finishes` | furniture, rare patterns, finishes |
@@ -104,9 +105,79 @@ Two registries are filled from code, because their entries contain functions: `i
 | `scale` | `1/12` | size of a voxel in blocks |
 | `style` | `'auto'` | `'bevel'` for sharp things, `'blocks'` for plain voxels |
 | `round` | | `{}` makes it smooth |
+| `made` | | boards, turned pieces, cloth and panels instead of voxels: see [made things](#made-things) |
+| `plant` | | stalks, leaves, fruit and loose earth, moved by the wind: see [plants](#plants) |
 | `glow` | | letters that light up at dusk: `{ w: 1 }` |
+| `surface` | | what each letter of a voxel thing is made of: `{ w: 'wood', m: 'metal' }`. What isn't named is guessed from its colour, often wrongly: grey becomes stone, beige becomes wood |
 
 A model's front faces the last row of each layer. Files from [MagicaVoxel](https://ephtracy.github.io) in `content/models/` need no entry of their own.
+
+#### Made things
+
+`made` builds a model the way a joiner would: boards with their edges taken off, turned legs, bent wire, cushions, cloth and cut-out panels. It needs no `layers`. Lengths are voxels; `x` and `z` count from the middle of the thing, `y` from the ground, and the front looks to +z. The telescope (`content/projects/models.json5`), the mailbox (`content/house/models.json5`) and the furniture (`content/decor/models.json5`) are worked examples.
+
+```json5
+{
+  id: 'my_mod:table', scale: 0.0625,        // a voxel is 1/16 of a block
+  palette: { w: '#a8703f' },
+  made: {
+    of: { w: 'wood' },                      // what each colour is made of: required
+    shapes: [
+      { is: 'board', key: 'w', from: [-8, 10.5, -3], to: [8, 10.5, -3], size: [2.9, 1], repeat: { count: 3, step: [0, 0, 3] } },
+      { is: 'board', key: 'w', from: [6.5, 0, 3.4], to: [6.2, 10, 3.2], size: [1.2, 1.2], end: [1.7, 1.7], mirror: 'xz' },
+    ],
+  },
+}
+```
+
+Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `flame` (fire: it shines by day as well), `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
+
+| Shape | Fields |
+|---|---|
+| `board` (board, beam, leg) | `from`, `to` (the grain runs along it), `size: [width, thickness]` (width is level; along x for an upright one), `end` (the size at `to`), `roll` (degrees), `bend` (how far its middle is bent), `edge`, `uneven` (0: machine-made) |
+| `turned` (anything round) | `at`, `along`, `profile: [[radius, along the axis], …]` up the outside and down the inside, `smooth`, `edge`, `sides`, `flat`, `oval: [across, up]`, `ribs: { count, depth }` |
+| `tube` (handle, wire, branch) | `path`, `r` (one radius, or several along it), `smooth` (default `true`), `closed`, `sides` |
+| `cushion` | `at` (middle of its underside), `size: [width, height, depth]`, `corner`, `puff`, `dent`, `piping` (a palette letter), `turn` |
+| `sheet` (cloth, paper) | `strips: 'aba'`, `corners` (top left, top right, bottom right, bottom left, from outside), `sag`, `folds: { count, depth }`, `scallop`, `curl` (per corner), `thickness`, `rows`, `face` (a picture all over its outside) |
+| `leaf` | `at`, `length`, `width`, `yaw`, `rise`, `curl`, `cup`, `outline`: `blade`, `leaf`, `petal`, `heart` |
+| `panel` (sign, door, plate) | `at` (the outline's 0, 0), `size: [width, height]` with `round` (one number, or bottom left, bottom right, top right, top left), or `outline` counterclockwise; `thick`, `edge`, `grain`, `turn`, `face` (a picture), `margin` |
+| `group` | `at`, `turn` (degrees), `shapes` |
+
+Every shape but `group` takes `tone`, and every one but `group` and `sheet` a palette letter, `key`. Any shape takes `mirror: 'x' | 'z' | 'xz'`, `repeat: { count, step, turn, about }` and `needs: 'my_mod:note'` (the picture it comes with, see below).
+
+- `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass. In the `palette` of an item or an entity `'own'` instead of a colour keeps the model's.
+- `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
+- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
+
+A piece's light at night is `glow: { color, size, x, y, z, flicker }`; `x`, `y`, `z` say where in the thing it is (blocks from the middle of its foot, the front to `+z`; 0, 1, 0 by default).
+
+A piece of furniture (`decor:pieces`) can bring parts to life by itself with `moves: { lantern: { as: 'sway' } }`: `sway` swings in the wind (and hangs still indoors), `fire` licks like a flame, `hour` and `minute` are hands that follow the game's time (`shows`: the hour they are drawn at, `0` by default). Only the pieces nearest to the camera swing (`moving` in the settings of `decor`); clocks always go.
+
+#### Plants
+
+`plant` grows a model from round stalks, leaves and fruit, and it sways in the wind. It needs no `layers`: with them the model is drawn in blocks on Low graphics, without them as a simpler copy of the same plant. Lengths are voxels as for `made`; angles are radians.
+
+```json5
+{
+  id: 'my_mod:plant_radish', scale: 0.0625,
+  palette: { m: '#bd8d63', l: '#74a94f', f: '#d8456b', w: '#fff1ea' },
+  plant: {
+    mounds: [{ key: 'm', r: 5.6, high: 0.8 }],
+    fruits: [{ key: 'f', at: [0, -0.6, 0], profile: [[0, 0], [1.2, 0.8], [1.4, 1.8], [0.3, 2.8], [0, 2.8]], over: { key: 'w', from: 0.4, to: 0.1 }, rests: true }],
+    whorls: [{ key: 'l', at: [0, 2, 0], count: 6, rise: 1.1, curl: -0.8, length: 4, width: 1.4, outline: 'leaf' }],
+  },
+}
+```
+
+| Field | What it is | Its own fields |
+|---|---|---|
+| `stalks` | stems, sticks | `through: [[x, y, z, radius], …]` |
+| `whorls` | leaves or petals round a point | `at`, `count`, `out`, `turn`, `rise`, `curl`, `length`, `width`, `cup`, `outline` (`blade`, `leaf`, `petal`, `heart`), `rows`, `cols`, `root`, `tip` (brightness), `vary` |
+| `fruits` | fruit, root, cob | `at`, `along`, `profile: [[radius, along the axis], …]` (a smooth curve), `oval`, `ribs: { count, depth }`, `grains: { rows, around, high }`, `seeds: { key, count, size }`, `over: { key, from, to }`, `streaks: { key, count }`, `lumpy`, `tone`, `rows`, `sides` |
+| `mounds` | a heap of loose earth | `at`, `r`, `high`, `lumps`, `clods` |
+| `balls` | hearts and buds | `at`, `r: [across, up]` |
+
+`shine` (0 to 1) on stalks, whorls and fruits: 0.2 is a waxy leaf, 0.5 a tomato. `rests: true` keeps the wind from bending that piece, `still: true` the whole plant. The letter `m` of a crop is its earth: the farm recolours it when dry or watered.
 
 ### Recipes
 
@@ -172,7 +243,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Ingredients | `matches`, `have`, `plan`, `tally` |
 | Deeds | `api.deeds.did(kind, { actor, id, of, count, facts })` tells what somebody did; `api.deeds.on(fn)` hears every plugin's deeds at once, `api.deeds.fits(deed, params)` says whether a deed is what a task asks for (`tag`, `ids`, `place`, or a fact by name), `api.deeds.byPlayer(deed)` whether the player did it. Daily tasks, stories, festivals and the lighthouse count deeds, so a mod's activity counts in all of them: tell `mymod:dance` and give a task `track: 'mymod:dance'`. The game's kinds: `catch`, `pick`, `craft`, `cook`, `sell`, `buy`, `talk`, `gift`, `help`, `donate`, `harvest`, and the engine's `interact`, `open`, `visit`. A mod's kinds carry its id |
 | Chance | `api.random()` for what happens on the island (who moves in, what drops): the plugin's own row of numbers from the island's seed, saved with it, with `pick`, `chance`, `range`, `int`. `pickDaily` (same choice all day), `hash01`, `jitter`, `seededRandom(seed)` (the same row of numbers for the same seed), `daySeed(seed, day)`. `Math.random` only for what decorates a frame |
-| The land as it is drawn | `bankOut` (how far a bank leans out of its blocks at a height), `clearOfLand` (how far a point is from the land; below 0 it is inside) |
+| The land as it is drawn | `bankLean` (the shape of the banks as `render.terrain` sets it), `bankRun` (an empty record of a bank at one place: its top, its foot, the edge of the turf, the way it faces), `bankOut` (how far such a bank leans out of its blocks at a height, at the world's x, z), `clearOfLand` (how far a point is from the land; below 0 it is inside) |
 | Plants you draw yourself | `leafSheet` (the vertices and normals of a blade of grass, a leaf, a petal), `stalk` (a round stem) |
 | Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place), `regrowPlot` (the same for a plot that is not square) |
 | Water | `waterCharacter` (where water is still and where it flows), `waterCharacterSteps` (the same in small steps, to spread over frames), `sampleWaterFlow` (the current's direction and strength at a point) |
@@ -210,7 +281,9 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.time.hour`, `season`, `dayIndex`, `now()` | the game's clock |
 | `api.time.seasonOn(dayIndex)` | the season of any day: for yesterday and the days one was away (`season` is today's) |
 | `api.time.sunHour` | the hour of light: what the clock would read if the sun rose at 6 and set at 18 — for what follows the sun (stars, fireflies, dusk colours) |
+| `api.render.weather.set({ snowfall })` | how hard it snows (0…1): the footprints in the snow fill up sooner. Everyone with a `biped` leaves them; there is nothing to call |
 | `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
+| `api.render.weather.lean(x, z, rotY, y, out)` | how far the wind has a plant over at `y` blocks up it, so that what sits on it goes along |
 | `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |
 | `api.config.define(schema)` | settings |
 | `api.save.register({ version, save, load, migrations, schema })` | saved data; `migrations[n]` upgrades version n to n + 1 |
@@ -229,6 +302,15 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.placement.find({ x, z }, spec)` | a free place near a point, away from buildings and edges |
 | `api.walk.path(from, spec)` | a walkable route |
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
+| `api.render.models.voxel(id, { weather, far })` | `weather: true`: snow, rain and lamplight fall on it as on an entity outdoors; `far: true`: the light copy of a `made` model, for a building seen from far away |
+| `api.render.models.dissolve(thing, share)` | draw so much of a thing in the scene (1 all, 0 none), the rest gone in fine holes: a wall or a roof before the player. Call it when the share changes, not every frame |
+| `api.render.weather.dryUnder({ x0, z0, x1, z1, top } \| null)` | under a roof of glass: neither snow nor rain on what stands there lower than `top`. One place on the island; the snow on the ground is `snow:cover`'s |
+| `api.services.find('meadow:cover')?.cleared(id, cells \| null)` | no wild grass or flowers in these cells of the island (`x + z · sizeX`), a set under your own name: a bed, boards, anything that lies there and blocks nobody. `null` brings back what grew |
+| `api.render.views.turn(entity, part, x, y, z)` | turn a part of a [made thing](#made-things) about its hinge (radians), kept until changed; `turn(entity, null)` puts all of them back |
+| `api.render.models.solid(model)` | the faces of a thing (`Solid`: corners in blocks, three to a triangle), to find places on it: how thick a trunk is, where a flower ends |
+| `api.render.ground.shade(x, y, z, radius, opacity)` | a soft round shadow for this frame, under a small thing that is no entity |
+
+An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feelers on bones (`src/engine/models/insect.ts`; `tools/models/insects.py` writes them). Drawn by `models.voxel` it stands still; by `models.rig` every leg has bones of its own (`legR0`, `shinR0`, `footR0`). A rig's part can be `hidden` until you show it (wings under a beetle's cases) and has `turn`, how it is turned at rest. `winged: true` gives the still model the wings of the rig with the same id.
 
 ### Interface
 
@@ -269,7 +351,7 @@ The [plugin guide](../05-plugins.md) covers the rest, in Russian.
 - **If a start with mods never finishes,** the next one runs without them. Fix or switch off the mod, then click **Применить** (Apply).
 - **Saves remember which mods were used.** If a mod is removed, its items stay in the save and return with it.
 - **An installed copy wins** over a folder in `mods/` with the same id.
-- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own. Version 2 grouped `api.render` by concern — `models`, `views`, `ground`, `weather`, `water`, `lights` (so `voxelModel` became `models.voxel`, `setCover` became `weather.set`, `lamp` became `lights.add`) — and took the game's own fish and pier helpers out of `@sdk`. Version 3 replaced `migrate(data, from)` with a chain of steps (`migrations: { 1: fn, 2: fn }`), gave components `version` and `migrations`, and the game no longer loads a mod with code made for an older SDK. Everything a mod creates that others see or a save keeps is named `modid:…` — the events it emits, its services, windows, rooms, ground layers, `time.claim` keys and components (`beehives:state`); a renamed component lists its old names in `was`. It also replaced `api.render.ground.mask(kind, map)` with layers: `api.render.ground.layer(id, { map, paint?, snow?, dry?, bare? })` puts a map of the island (a byte per column) on the ground and says what it does there — is drawn as a block (`paint: { block, on, color }`), thins or clears the snow (`snow: { thin }`, `snow: { clear: true }`), keeps the rain off (`dry`), lets no plant root (`bare`); `layerChanged(id)` after writing into the map, `layer(id, null)` takes it away. There is room for four layers, the game uses three (`trails:wear`, `weather:shelter`, `snow:cleared`), and one layer at a time can be painted.
+- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own. Version 2 grouped `api.render` by concern — `models`, `views`, `ground`, `weather`, `water`, `lights` (so `voxelModel` became `models.voxel`, `setCover` became `weather.set`, `lamp` became `lights.add`) — and took the game's own fish and pier helpers out of `@sdk`. Version 3 replaced `migrate(data, from)` with a chain of steps (`migrations: { 1: fn, 2: fn }`), gave components `version` and `migrations`, and the game no longer loads a mod with code made for an older SDK. Everything a mod creates that others see or a save keeps is named `modid:…` — the events it emits, its services, windows, rooms, ground layers, `time.claim` keys and components (`beehives:state`); a renamed component lists its old names in `was`. It also replaced `api.render.ground.mask(kind, map)` with layers: `api.render.ground.layer(id, { map, paint?, snow?, dry?, bare? })` puts a map of the island (a byte per column) on the ground and says what it does there — is drawn as a block (`paint: { block, on, color }`), thins or clears the snow (`snow: { thin }`, `snow: { clear: true }`), keeps the rain off (`dry`), lets no plant root (`bare`); `layerChanged(id)` after writing into the map, `layer(id, null)` takes it away. There is room for four layers, the game uses three (`trails:wear`, `weather:shelter`, `snow:cleared`), and one layer at a time can be painted. In version 4 `ground.flatten(cells)` became `ground.flatten(id, cells, over?)`: each plugin keeps a set of cells of its own under its own name (`modid:…`, `null` takes it away) and no longer wipes another's; `over` is how far above the ground one stands on what you draw there (boards). `ground.lift(x, z, y)` given `y` is for one who walks: beside boards it is the step up onto them; without `y` it is for a thing or a plant on the ground itself. New with it: the block field `decking: { boards }` — the block is drawn as boards on beams in its `color`, and the ground runs on level under it; the service `decking:boards` (`build(…)` — boards of your own made the same way, `dyes`, `dyed`); `snow:cover.swept(id, cells)` — cells kept swept; `SNOW_STAYS` in the `defines` of a `weather: true` material — the share of the snow that lies at a point.
 
 ## Troubleshooting
 

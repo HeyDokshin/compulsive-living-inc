@@ -133,6 +133,7 @@ function cloneTable(t: BlockTable): BlockTable {
     topColor: t.topColor?.slice(),
     sideColor: t.sideColor?.slice(),
     laid: t.laid?.slice(),
+    decking: t.decking?.slice(),
     detailTop: t.detailTop?.slice(),
     detailSide: t.detailSide?.slice(),
   }

@@ -33,6 +33,10 @@ declare module '@sdk' {
   interface Services {
     /** The bushes the player planted (the rating counts them). */
     'meadow:bushes': { planted(): number }
+    'meadow:cover': {
+      /** Nothing of the meadow grows in these cells of the island (x + z · sizeX), a set under this id (`null`: none): something lies there that blocks nobody. What grew comes back after. */
+      cleared(id: string, cells: ReadonlySet<number> | null): void
+    }
   }
 }
 
@@ -53,6 +57,8 @@ export default definePlugin({
     /** Cells whose grass grew last night, and what share of its height that was. */
     const fresh = new Map<number, number>()
     const cellKey = (x: number, z: number) => x * 65536 + z
+    /** Cells others keep clear, by who does. */
+    const cleared = new Map<string, ReadonlySet<number>>()
     /** The island as it was read, and what grows there by which rules. */
     let grown: { reader: GroundReader; plots: Plots; growth: Growth } | undefined
     /** All of it is to be grown anew; or only round these cells (x, z, x, z…), where the ground changed. */
@@ -90,7 +96,7 @@ export default definePlugin({
       grass = api.render.grassDensity
       hills = api.render.ground.version
       view.loadPacks()
-      const reader = new GroundReader(api, cfg, { took, planted, growing }, grown?.reader.ground)
+      const reader = new GroundReader(api, cfg, { took, planted, growing, cleared }, grown?.reader.ground)
       reader.all()
       const { ground } = reader
       if (settle || !ground.edges) {
@@ -375,6 +381,17 @@ export default definePlugin({
     })
     api.events.on('interior:changed', ({ id }) => view.setVisible(!id))
     api.services.provide('meadow:bushes', { planted: () => planted.size })
+    api.services.provide('meadow:cover', {
+      cleared: (id, cells) => {
+        const { sizeX } = api.placement
+        const was = cleared.get(id)
+        const again = (i: number) => editedSoon(i % sizeX, Math.floor(i / sizeX))
+        for (const i of was ?? []) if (!cells?.has(i)) again(i)
+        for (const i of cells ?? []) if (!was?.has(i)) again(i)
+        if (cells) cleared.set(id, cells)
+        else cleared.delete(id)
+      },
+    })
     api.events.on('time:season', ({ season }) => view.season(season))
 
     api.commands.register({

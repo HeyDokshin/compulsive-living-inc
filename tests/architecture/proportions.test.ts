@@ -5,7 +5,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Config as Office } from '../../src/plugins/administration'
-import { Config as Bugs } from '../../src/plugins/bugs'
+import { Config as Bugs } from '../../src/plugins/bugs/config'
 import { Config as Decor } from '../../src/plugins/decor'
 import { Config as House } from '../../src/plugins/house/config'
 import { Site as Lighthouse } from '../../src/plugins/lighthouse/site'
@@ -17,9 +17,11 @@ import { HallConfig as Museum } from '../../src/plugins/museum/interior'
 import { Config as Shop } from '../../src/plugins/shop'
 import { Config as Villagers } from '../../src/plugins/villagers/config'
 import { config as Workshops } from '../../src/plugins/workshops'
+import { boundsOf, buildMade } from '../../src/engine/models/made'
 import { repoJson5, repoPath } from '../helpers/content'
+import { modelsOf } from '../helpers/models'
 
-type Model = { id: string; scale?: number; layers?: unknown[]; skinned?: { height?: number }; mesh?: { size?: number } }
+type Model = { id: string; scale?: number; skinned?: { height?: number }; mesh?: { size?: number } }
 type Pieces = { entries?: Array<{ id: string; model: string; layer?: string }> } | Array<{ id: string; model: string; layer?: string }>
 
 const packs = readdirSync(repoPath('content'))
@@ -49,7 +51,7 @@ const halls: Array<[string, number]> = [
   ['the shop', Shop.parse({}).wallHeight],
 ]
 
-/** Things that hang on walls, with how tall each is (a model of layers: one layer is one voxel high). */
+/** Things that hang on walls, with how high each reaches over where it is hung. */
 const hung: Array<[string, number]> = []
 for (const pack of packs) {
   const file = `content/${pack}/decor.pieces.json5`
@@ -57,8 +59,9 @@ for (const pack of packs) {
   const data = repoJson5<Pieces>(file)
   for (const piece of Array.isArray(data) ? data : (data.entries ?? [])) {
     if (piece.layer !== 'wall') continue
-    const model = models.get(piece.model)
-    hung.push([piece.id, (model?.layers?.length ?? Number.NaN) * (model?.scale ?? 1 / 12)])
+    const model = modelsOf(pack).find((m) => m.id === piece.model)
+    const top = model?.made ? boundsOf(buildMade(model.made, { chars: Object.keys(model.palette) })).max[1] : (model?.layers?.length ?? Number.NaN)
+    hung.push([piece.id, top * (model?.scale ?? 1)])
   }
 }
 
@@ -137,10 +140,10 @@ describe('proportions: trees', () => {
     expect(shape.crown * treeScale).toBeGreaterThan(H)
   })
 
-  it('a bug on a trunk sits on its bark, not inside it or out in the air', () => {
-    const trunk = shape.trunk * treeScale
-    expect(Bugs.parse({}).onTrunk).toBeGreaterThan(trunk)
-    expect(Bugs.parse({}).onTrunk).toBeLessThanOrEqual(trunk + 0.1)
+  it('bugs on a trunk keep below its crown', () => {
+    const { trunkLow, trunkHigh } = Bugs.parse({})
+    expect(trunkHigh).toBeLessThan(shape.crown * treeScale)
+    expect(trunkLow).toBeLessThan(trunkHigh)
   })
 
   it('a crown keeps the rain off as far as it reaches, and drips within that', () => {

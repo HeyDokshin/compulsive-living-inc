@@ -163,11 +163,9 @@ const Config = z.object({
   gravity: z.number().min(1).max(80).default(32).meta({ step: 1 }),
   /** How fast a step up or down is taken (blocks a second). */
   climbSpeed: z.number().min(1).max(40).default(9).meta({ label: 'climb speed', step: 0.5 }),
-  /** Prints in the snow and wet ones after a puddle: how long they stay and fade (s), how many steps shoes stay wet. */
+  /** Wet prints after a puddle: how long they stay and dry (s), how many steps shoes stay wet. */
   footprints: z
     .object({
-      snowStay: z.number().min(1).max(600).default(32).meta({ label: 'snow print (s)', step: 1 }),
-      snowFade: z.number().min(0).max(600).default(6).meta({ label: 'snow print fades (s)', step: 1 }),
       wetStay: z.number().min(1).max(600).default(16).meta({ label: 'wet print (s)', step: 1 }),
       wetFade: z.number().min(0).max(600).default(12).meta({ label: 'wet print dries (s)', step: 1 }),
       wetSteps: z.number().int().min(0).max(60).default(12).meta({ label: 'wet steps', step: 1 }),

@@ -4,6 +4,8 @@ import { MeshLambertMaterial, ShaderLib } from 'three'
 import { FinishSchema, UI_PATTERNS, finishBackground, type Finish } from '../../../src/sdk'
 import { ModelSchema } from '../../../src/engine/types'
 import { FinishMaterials } from '../../../src/engine/models/finishMaterial'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { withWeather } from '../../../src/engine/render/surfaceWeather'
 
 const finish: Finish = { quality: 'patterned', pattern: 'stars', color: '#6789ab' }
 
@@ -30,4 +32,24 @@ it('keeps one material of its own for each finish of a material', () => {
     expect(s.vertexShader).toContain('vDyePos=position')
   }
   cache.clear()
+})
+
+it('a dyed thing takes the snow as the plain one does, and the snow on it is not dyed', () => {
+  const materials = new FinishMaterials()
+  const base = new MeshLambertMaterial()
+  base.defines = { SNOW_STAYS: '0.5' }
+  const dyed = materials.get(base, { quality: 'whimsical', color: '#ff0000' })
+  expect(dyed.defines).toEqual({ SNOW_STAYS: '0.5' })
+  expect(dyed.defines).not.toBe(base.defines)
+  // weather may be put on before the dye or after it: the snow is known by a name the shader defines above
+  const shader = { ...ShaderLib.lambert, uniforms: {} }
+  dyed.onBeforeCompile(shader as never, {} as never)
+  expect(shader.fragmentShader).toContain('#ifndef THING_SNOW')
+  expect(shader.fragmentShader).toContain('float takes=(1.-THING_SNOW);')
+  expect(shader.fragmentShader.match(/\*takes/g)).toHaveLength(2)
+  const outdoors = withWeather(createSceneUniforms(), new MeshLambertMaterial())
+  const weathered = { ...ShaderLib.lambert, uniforms: {} }
+  outdoors.onBeforeCompile(weathered as never, {} as never)
+  expect(weathered.fragmentShader.indexOf('#define THING_SNOW')).toBeGreaterThan(0)
+  expect(weathered.fragmentShader.indexOf('#define THING_SNOW')).toBeLessThan(weathered.fragmentShader.indexOf('#include <opaque_fragment>'))
 })

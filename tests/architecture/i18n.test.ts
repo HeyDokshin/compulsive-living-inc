@@ -8,20 +8,12 @@
  * Read from the sources (no game needed): every `registerStrings('ru' | 'en', …)` anywhere in src/, each of them one
  * of the two kinds (anything else is an error here: a dictionary this file cannot read would go unchecked).
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { ROOT, SRC, walkTs } from './sources'
 
-const ROOT = join(__dirname, '..', '..')
-
-function files(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name)
-    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) ? [p] : []
-  })
-}
-
-const sources = files(join(ROOT, 'src')).map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, 'utf8') }))
+const sources = walkTs(SRC).map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, 'utf8') }))
 
 /** The object literal right after `registerStrings('xx', ` — up to its matching brace (strings skipped). */
 function blockAt(text: string, from: number): string {

@@ -124,6 +124,11 @@ export const BlockSchema = z.looseObject({
   soaks: z.number().min(0).max(1).default(0),
   /** Laid by hand (paving, a boardwalk): its border keeps to its cells (1) instead of wandering as between grass and sand (0). */
   laid: z.number().min(0).max(1).default(0),
+  /**
+   * Boards laid over the ground, drawn by the `decking` plugin in the block's `color`: the ground round it runs on level
+   * under them. `boards`: how many side by side in a cell.
+   */
+  decking: z.object({ boards: z.number().int().min(1).max(8).default(3) }).optional(),
   /** Top face gets soft sunny/shady color patches (engine `render.tint`). */
   tint: z.boolean().default(false),
   /** Sounds of this block (`sounds` registry ids): footsteps on it. */

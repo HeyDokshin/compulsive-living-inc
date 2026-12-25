@@ -1,0 +1,15 @@
+// The board over Tosha's door (src/engine/models/drawings.ts).
+[
+  {
+    // a loaf, the name, an apple
+    id: 'shop:signboard', size: [400, 83],
+    ink: [
+      { d: 'M14 7H386Q393 7 393 14V69Q393 76 386 76H14Q7 76 7 69V14Q7 7 14 7Z', line: '#e9d9a8', width: 3 },
+      { text: 'Лавка Тоши', at: [200, 44], size: 37, color: '#fbf0d0' },
+      { d: 'M-26 8C-30-8-14-16 0-16S30-8 26 8C22 15-22 15-26 8Z', fill: '#dc9a4c', line: '#8f5a26', width: 3.5, at: [46, 42], turn: -10 },
+      { d: 'M-12-10L-7 2M-1-12L4 0M10-11L15 1', line: '#8f5a26', width: 3.5, at: [46, 42], turn: -10 },
+      { d: 'M0-10C-8-16-20-10-19 3C-18 15-8 21 0 17C8 21 18 15 19 3C20-10 8-16 0-10Z', fill: '#dd5a49', line: '#97362b', width: 3.5, at: [354, 43] },
+      { d: 'M0-9C0-15 2-18 5-20M4-15C10-22 17-20 19-19C16-13 10-12 4-15Z', fill: '#8fc06a', line: '#e9d9a8', width: 2.5, at: [354, 43] },
+    ],
+  },
+]

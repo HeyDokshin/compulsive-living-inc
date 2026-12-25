@@ -3,7 +3,7 @@ import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quater
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
-import type { FootGround, Sole } from './footPlacement'
+import type { FootGround, FootLanding, Sole } from './footPlacement'
 import type { Steps } from './skinnedTemplate'
 import type { Hanging } from './softParts'
 import type { FurLayers } from './skinFur'
@@ -40,6 +40,8 @@ export interface SkinnedAnim {
   jar(degrees: number, hold: number): void
   /** Whether something is in the right hand. */
   readonly holding: boolean
+  /** Told of every step its feet take on the ground given to `update`. */
+  landed: FootLanding | null
   /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). `far`: too small to see every frame of it. */
   update(dt: number, ground?: FootGround, far?: boolean): void
   /** Throw it away with its view (the renderer does so for characters of entities). */

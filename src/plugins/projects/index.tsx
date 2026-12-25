@@ -6,18 +6,22 @@
  * Projects and stages are data (content/projects); the rules of helping and the choice of a trail's
  * route are pure (logic.ts, route.ts).
  */
-import { definePlugin, islandMap, pickDaily, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
+import { definePlugin, islandMap, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
 import { playTune } from '@shared/tune'
 import { setupDeckTrim } from './trim'
 import { setupBuild } from './build'
 import { setupLift } from './lift'
+import { setupLookout } from './lookout'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, noneLifted, portions, type Accept, type ProjectState } from './logic'
 import { besides, planRoute, widen, type Shore } from './route'
 import { buildGreenhouse, GREENHOUSE, setupGreenhouse } from './greenhouse'
 import { BEACH, construct, DECK, landSite, planSite, restore, type Site } from './site'
 import './strings'
+import { setupMarks } from './marks'
+import { setupSigns } from './signs'
 import { ProjectWindow } from './ui'
+import { setupWalks } from './walks'
 
 /** How far each project is, for those that wait for it. */
 export interface Progress {
@@ -53,6 +57,8 @@ const Config = z.object({
   /** At which cell the first lamp and the first bench stand. */
   lampFirst: z.number().int().min(0).max(20).default(1).meta({ label: 'first lamp (cell)', step: 1 }),
   benchFirst: z.number().int().min(0).max(20).default(3).meta({ label: 'first bench (cell)', step: 1 }),
+  /** The earth round a post that stands on a beach. */
+  sand: z.string().default('#cdb07c').meta({ label: 'sand by a post', color: true }),
   /** What a shovel gets for a cell of a trail's planks. */
   plank: z.string().default('landscaping:wood'),
   /** Neighbours who come for a walk on a finished trail each day, and between which hours. */
@@ -62,9 +68,19 @@ const Config = z.object({
   /** A walk goes so many cells on, then they stand for a while: minutes from one leg to the next. */
   strollCells: z.number().int().min(1).max(40).default(7).meta({ label: 'stroll leg (cells)', step: 1 }),
   strollMinutes: z.number().min(0.2).max(60).default(1).meta({ label: 'stroll leg (min)', step: 0.1 }),
+  /** The telescope while one looks through it: how far it rises (degrees), how far to either side it seeks, in how long (s). */
+  scopeRise: z.number().min(0).max(50).default(24).meta({ label: 'telescope rises (deg)', step: 1 }),
+  scopeSeek: z.number().min(0).max(60).default(16).meta({ label: 'telescope seeks (deg)', step: 1 }),
+  scopeRound: z.number().min(4).max(120).default(22).meta({ label: 'telescope seeks, there and back (s)', step: 1 }),
+  /** The greenhouse: the lamps at its door (how bright, how many blocks they reach), and how long the walls take to go when one comes in (s). */
+  glassLamp: z.number().min(0).max(4).default(1.1).meta({ label: 'greenhouse lamps', step: 0.1 }),
+  glassReach: z.number().min(1).max(12).default(4.5).meta({ label: 'greenhouse lamps reach', step: 0.5 }),
+  glassFade: z.number().min(0.01).max(2).default(0.22).meta({ label: 'greenhouse walls go (s)', step: 0.02 }),
 })
+export type ProjectsConfig = z.infer<typeof Config>
 
 const GROUND = ['#core:ground']
+const isGreenhouse = (p: ProjectDef) => p.id === GREENHOUSE
 
 export default definePlugin({
   id: 'projects',
@@ -72,7 +88,7 @@ export default definePlugin({
   description: 'Общие проекты острова: тропа, оранжерея, звёздная площадка и пристань',
   dependsOn: ['items', 'scenes'],
   // after `stories`: a neighbour's own story has the first word on where they go
-  optionalDependsOn: ['villagers', 'stories', 'decor', 'economy', 'terrain', 'minimap', 'daily', 'snow', 'sky', 'expeditions'],
+  optionalDependsOn: ['villagers', 'stories', 'decor', 'economy', 'terrain', 'minimap', 'daily', 'snow', 'meadow', 'sky', 'expeditions'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -174,22 +190,39 @@ export default definePlugin({
         },
       }
     }
-    const build = setupBuild(api, cfg)
+    /** How much of it is done, all its stages counted alike. */
+    const shareOf = (id: string) => {
+      const def = projects.get(id)
+      if (!def) return null
+      const { stage, given } = mine(def)
+      const all = stagesOf(def)
+      return { def, share: all.length ? (stage + given / (all[stage]?.need ?? 1)) / all.length : 0, done: over(def) }
+    }
+    const signs = setupSigns(api, cfg.sand, shareOf)
+    state.subscribe(() => signs.dress())
+    const build = setupBuild(api, cfg, signs.earth)
     setupLift(api, cfg, () => Object.values(state.value), touch)
-    const { anchor: greenhouse, shelter } = setupGreenhouse(api)
+    const { anchor: greenhouse, shelter } = setupGreenhouse(
+      api,
+      cfg,
+      () => {
+        const p = order.find(isGreenhouse)
+        return p && stagesOf(p)[mine(p).shown - 1]?.build
+      },
+      () => state.value[GREENHOUSE]?.site,
+    )
     setupDeckTrim(
       api,
       () => order,
       (p) => mine(p).site,
     )
     const ours = api.entities.query('projectProp')
-    const hasSign = (p: ProjectDef) => [...ours].some((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')
     const landmark = (id: string) => [...ours].find((e) => e.projectProp.project === id && e.projectProp.part === 'landmark')
     const reserveSite = (p: ProjectDef) => {
       const s = mine(p)
       if (!p.site) return s.route.length > 0
       if (s.site?.built) return true
-      const near = [...ours].find((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')?.transform ?? s.route[0]
+      const near = signs.of(p.id)[0]?.transform ?? s.route[0]
       const actor = player()?.transform
       if (!near || !actor || !outdoors()) return false
       const reserved = new Set<string>()
@@ -237,17 +270,13 @@ export default definePlugin({
           projectProp: { project: p.id, part: 'landmark' },
         })
       }
-      const sign = [...ours].find((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')
-      if (sign?.transform && sign.model?.ref === p.id) {
-        const { x, z } = sign.transform
-        api.entities.despawn(sign)
-        putSign(p, Math.floor(x), Math.floor(z), 'decor:sign')
-      }
     }
     const layOut = (p: ProjectDef, count = mine(p).shown) => {
       if (!count) return true
       const s = mine(p)
       const built = stagesOf(p).slice(0, count)
+      // (it is pegged out where it is going to stand; no room yet: that is told when it is to be built)
+      if (isGreenhouse(p) && !s.site) reserveSite(p)
       if (p.site && built.some((x) => x.build === 'furnish')) {
         const old = p.id === GREENHOUSE && greenhouse()
         if (old && !s.site && p.site.kind === 'house') {
@@ -275,17 +304,7 @@ export default definePlugin({
       const near = board?.transform ?? { x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }
       const at = free ?? (end ? null : api.placement.find({ x: Math.floor(near.x), z: Math.floor(near.z) }, { ground: GROUND, front: 1 }))
       if (!at) return
-      putSign(p, at.x, at.z, 'decor:sign')
-    }
-    const putSign = (p: ProjectDef, x: number, z: number, ref: string) => {
-      api.entities.spawn({
-        name: p.title,
-        transform: { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: 0 },
-        model: { shape: 'voxel', ref, size: [1, 1, 1], color: '#e2b27f', anchor: 'bottom' },
-        blocker: { w: 1, d: 1, h: 2, round: 0.25 },
-        blobShadow: { radius: 0.42, opacity: 0.18 },
-        projectProp: { project: p.id, part: 'sign' },
-      })
+      signs.put(p, at.x, at.z)
     }
     /** Every project has its route and its sign: on a new island and on one older than the projects. */
     const settle = () => {
@@ -318,7 +337,7 @@ export default definePlugin({
             }) ?? []
           reserve(s)
         }
-        if (!hasSign(p)) spawnSign(p, shoreNow())
+        if (!signs.of(p.id).length) spawnSign(p, shoreNow())
         layOut(p)
       }
       touch()
@@ -332,49 +351,7 @@ export default definePlugin({
       if (!id) settle()
     })
 
-    // --- walks on a finished trail ---------------------------------------------------------------------------
-    /** Who comes today: their turn (apart from each other along the trail) and which trail. */
-    const strollers = new Map<string, { turn: number; project: ProjectDef }>()
-    /** Those we sent: a neighbour with a place of their own (`stories`) is not ours to place. */
-    const sent = new Set<string>()
-    const invite = () => {
-      strollers.clear()
-      const open = order.filter((p) => over(p) && mine(p).route.length)
-      const bond = api.services.find('villagers:bond')
-      if (!open.length || !bond) return
-      pickDaily(bond.ids(), cfg.strollers, api.world.seed | 0, api.time.dayIndex, 'projects:stroll').forEach((id, turn) =>
-        strollers.set(id, { turn, project: open[((api.time.dayIndex % open.length) + open.length + turn) % open.length]! }),
-      )
-    }
-    api.events.on('time:day', invite)
-    api.hooks.tap('villagers:activity', (what, { id, hour }) => {
-      // in at home but awake: they come out, unless the player may be in there with them
-      const free = what !== 'sleep' && what !== 'own' && (what !== 'home' || sent.has(id) || outdoors())
-      const go = free && strollers.has(id) && hour >= cfg.strollFrom && hour < cfg.strollTo
-      if (!go) {
-        sent.delete(id)
-        return what
-      }
-      sent.add(id)
-      return 'own'
-    })
-    api.hooks.tap('villagers:spot', (spot, { id }) => {
-      const who = sent.has(id) ? strollers.get(id) : undefined
-      if (!who) return spot
-      const { route } = mine(who.project)
-      const leg = Math.floor((api.time.hour * 60) / cfg.strollMinutes)
-      const house = who.project.id === GREENHOUSE && greenhouse()
-      if (house && (leg + who.turn) % 2 === 0 && !api.world.blockerAt(Math.floor(house.x), Math.floor(house.z) + 2))
-        return { x: house.x, z: house.z + 2, face: { x: house.x + 1, z: house.z + 2 } }
-      const from = leg * cfg.strollCells + who.turn * Math.floor(route.length / Math.max(1, strollers.size))
-      for (let i = 0; i < route.length; i++) {
-        const c = route[(from + i) % route.length]!
-        if (api.world.blockerAt(c.x, c.z)) continue
-        const next = route[(from + i + 1) % route.length]!
-        return { x: c.x + 0.5, z: c.z + 0.5, face: { x: next.x + 0.5, z: next.z + 0.5 } }
-      }
-      return spot
-    })
+    const invite = setupWalks(api, cfg, { open: () => order.filter(over), routeOf: (p) => mine(p).route, greenhouse })
 
     // --- helping ---------------------------------------------------------------------------------------------
     /** After help of any kind: told, kept, saved. */
@@ -514,22 +491,7 @@ export default definePlugin({
         api.ui.open('projects:project')
       },
     })
-    let observing: { tilt: number; x: number; z: number } | undefined
-    const leaveView = () => {
-      if (observing) api.render.camera.tilt = observing.tilt
-      observing = undefined
-    }
-    api.events.on('interior:changed', leaveView)
-    api.events.on('session:started', leaveView)
-    api.systems.add({
-      id: 'leave-lookout',
-      phase: 'update',
-      run: () => {
-        if (!observing) return
-        const pos = player()?.transform
-        if (!pos || Math.hypot(pos.x - observing.x, pos.z - observing.z) > 1) leaveView()
-      },
-    })
+    const lookout = setupLookout(api, cfg, ours)
     for (const kind of ['dock', 'lookout'] as const)
       api.registry('interactions').register({
         id: 'projects:' + kind,
@@ -537,21 +499,14 @@ export default definePlugin({
         near: true,
         priority: 61,
         anim: 'none',
-        label: () => t(kind === 'dock' ? 'exp.call' : observing ? 'pr.leave' : 'pr.observe'),
+        label: () => t(kind === 'dock' ? 'exp.call' : lookout.observing ? 'pr.leave' : 'pr.observe'),
         when: (ctx) =>
           outdoors() &&
           order.some((p) => p.site?.kind === kind && over(p) && mine(p).site?.built && mine(p).site?.cells.some((c) => c.x === ctx.x && c.z === ctx.z)) &&
           !!(kind === 'dock' ? api.services.find('expeditions:call') : api.services.find('sky:observation')),
         run: (ctx) => {
           if (kind === 'dock') return api.services.find('expeditions:call')?.()
-          if (observing) return leaveView()
-          const status = api.services.find('sky:observation')?.()
-          api.ui.toast(t(`pr.sky.${status}`))
-          const pos = ctx.actor.transform
-          if (!pos || status === 'day' || status === 'clouds') return
-          const camera = api.render.camera
-          observing = { tilt: camera.tilt, x: pos.x, z: pos.z }
-          camera.tiltBy(90)
+          lookout.look(ctx.actor)
         },
       })
     const rewardText = (p: ProjectDef): string =>
@@ -584,58 +539,7 @@ export default definePlugin({
     })
 
     // --- the map, the morning, other plugins, the console ------------------------------------------------------
-    const signs: Array<{ x: number; z: number }> = []
-    api.findRegistry('minimap:marks')?.register({
-      id: 'projects:sign',
-      color: '#e2b27f',
-      icon: '🪧',
-      label: 'pr.title',
-      order: 7,
-      always: true,
-      places: () => {
-        signs.length = 0
-        for (const e of ours) {
-          const p = e.projectProp.part === 'sign' ? projects.get(e.projectProp.project) : undefined
-          if (p && e.transform && !over(p)) signs.push(e.transform)
-        }
-        return signs
-      },
-    })
-    for (const kind of ['dock', 'lookout'] as const)
-      api.findRegistry('minimap:marks')?.register({
-        id: 'projects:' + kind,
-        color: '#4785a7',
-        icon: kind === 'dock' ? '⛵' : '🔭',
-        label: kind === 'dock' ? 'pr.pier.title' : 'pr.stars.title',
-        order: 8,
-        always: true,
-        places: () => order.flatMap((p) => (p.site?.kind === kind && over(p) && landmark(p.id)?.transform ? [landmark(p.id)!.transform!] : [])),
-      })
-    api.findRegistry('minimap:marks')?.register({
-      id: 'projects:glasshouse',
-      color: '#47a78d',
-      icon: '🌱',
-      label: 'pr.greenhouse.title',
-      order: 8,
-      always: true,
-      places: () => {
-        const at = greenhouse()
-        return at ? [at] : []
-      },
-    })
-    api.findRegistry('daily:sections')?.register({
-      id: 'projects:today',
-      order: 27,
-      line: () => {
-        const p = order.find((x) => mine(x).started && current(x)) ?? order.find((x) => current(x))
-        const stage = p && current(p)
-        if (!p || !stage) return null
-        return {
-          icon: '🪧',
-          text: mine(p).started ? t('pr.daily_now', { title: t(p.title), stage: t(stage.title) }) : t('pr.daily_new', { title: t(p.title) }),
-        }
-      },
-    })
+    setupMarks(api, { order: () => order, over, started: (p) => mine(p).started, current, props: ours, landmark, greenhouse })
     api.services.provide('projects:progress', {
       all: () => order.map((p) => ({ id: p.id, stage: mine(p).stage, stages: stagesOf(p).length, done: over(p) })),
     })
@@ -655,7 +559,7 @@ export default definePlugin({
           helped(p, stage, contribute(s, stage, { do: 'talk', per: 1, worth: stage.need }, 1))
         }
         if (what === 'go') {
-          const sign = [...ours].find((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')?.transform
+          const sign = signs.of(p.id)[0]?.transform
           const at = player()?.transform
           if (!sign || !at) throw new Error('nowhere to go')
           const house = p.id === GREENHOUSE && greenhouse()

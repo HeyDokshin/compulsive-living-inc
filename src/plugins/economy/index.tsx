@@ -21,6 +21,7 @@ import {
   t,
   tn,
 } from '@sdk'
+import { setupLid } from './lid'
 import { categoryOf, demand, formatDemand } from './market'
 import english from './economy.en.json'
 
@@ -99,6 +100,10 @@ const Config = z.object({
   keepUndonated: z.boolean().default(true).meta({ label: 'keep undonated' }),
   /** The box stands at least this far from big buildings (cells). */
   clearance: z.number().int().min(1).max(10).default(4).meta({ step: 1 }),
+  /** The box's lid while one looks into it: how far up (radians), how many times a second it would swing, how long it goes on. */
+  lid: z.number().min(0).max(2).default(0.85).meta({ step: 0.05 }),
+  lidBeats: z.number().min(0.2).max(8).default(1.5).meta({ step: 0.1 }),
+  lidRings: z.number().min(0).max(0.95).default(0.35).meta({ step: 0.05 }),
 })
 type Config = z.infer<typeof Config>
 
@@ -241,6 +246,7 @@ export default definePlugin({
       sound: 'ui:open',
       run: () => void api.ui.open('economy:sell'),
     })
+    setupLid(api, cfg, 'economy:sell')
     api.ui.window({ id: 'economy:sell', title: 'Ящик для продажи', component: () => <SellBox api={api} cfg={cfg} wallet={wallet} market={market} /> })
 
     api.commands.register({

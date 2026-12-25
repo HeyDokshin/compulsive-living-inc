@@ -4,33 +4,23 @@
  * running down under the water. Layer by layer, so it is quick and needs little of the neighbours.
  * Pure: runs in a worker and in tests.
  */
-import { tintAt, type MeshOutput } from '../mesher/mesher'
-import { bankBend, bankOut, bankRunAt, type BankRun } from './bank'
+import type { MeshOutput } from '../mesher/mesher'
+import { bankBend, bankFaceAt, bankRun, bankRunAt } from './bank'
 import { edgeAt, FAR, toSquare, type Edge } from './contour'
 import { sampleHillAndGrad, type HillSample } from './hills'
+import { LandFaces, Lattice, type LandPoint } from './landFaces'
 import { landGrid } from './landGrid'
 import { landMaterials } from './landMaterials'
 import { LandOut } from './landOut'
-import { PIT_SHORT, ROWS, SHORE_WIDTH, type LandInput } from './landParams'
+import { SHORE_WIDTH, type LandInput } from './landParams'
 import { landShore } from './landShore'
 import { landSide } from './landSide'
+import { landWalls, type Crossing } from './landWalls'
 import { landWaterMesher } from './landWater'
 import { layAt, NO_SHELVES, shelfAt, type GroundLay, type ShelfHit } from './shelf'
 import { swellAt } from './swell'
 
 export { LAND_PAD, type LandInput, type LandParams } from './landParams'
-
-/** Where the outline runs between two samples: the vertices there, the way out, and the shore seen softly (`softAt`). */
-interface Crossing {
-  top: number
-  wall: number
-  x: number
-  z: number
-  nx: number
-  nz: number
-  under: boolean
-  soft: { nx: number; nz: number; dx: number; dz: number }
-}
 
 export function meshLand(input: LandInput): MeshOutput {
   const { vol, sx, sy, sz, table, land: p } = input
@@ -74,9 +64,6 @@ export function meshLand(input: LandInput): MeshOutput {
   }
   if (y1 < 0) return { opaque: ground.buffers(false), transparent: water.buffers(true) }
 
-  const { pair, material } = landMaterials(grid, input)
-  const colorOf = (arr: Float32Array | undefined, b: number, c: number) => (arr && b * 3 + c < arr.length ? arr[b * 3 + c]! : 0.8)
-
   const side = landSide(grid, input)
   const { soft, softAt, wet, wetAt } = landShore(grid, side, input, y0, y1)
 
@@ -84,9 +71,13 @@ export function meshLand(input: LandInput): MeshOutput {
   const lay: GroundLay = { swell, swellScale, hills, shelves }
   const hillSample: HillSample = { h: 0, gx: 0, gz: 0 }
   const shelf: ShelfHit = { w: 0, level: 0 }
-  const push = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): number => {
+  const point: LandPoint = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, under: 0, near: 0, shade: 1, bank: 0 }
+  /** A bank's foot goes this far into the bent edge of the ground it stands on (blocks). */
+  const HOLLOW = 0.06
+
+  /** A point of the land over its blocks: the ground rises and falls softly as a whole, its normals tilt with it. */
+  const place = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): LandPoint => {
     if (swell > 0 || hills) {
-      // the ground rises and falls softly as a whole: its normals tilt with it
       const wx = ox + px
       const wz = oz + pz
       let lift = 0
@@ -117,52 +108,8 @@ export function meshLand(input: LandInput): MeshOutput {
       ny /= l
       nz /= l
     }
-    ground.position.push(px, py, pz)
-    ground.normal.push(nx, ny, nz)
     wetAt(px, py, pz)
-    ground.wetness.push(wet.under, wet.near)
-    return ground.detail.length
-  }
-  const paint = (out: number[], colors: Float32Array | undefined, b: number, px: number, pz: number, tinting: boolean, shade: number): void => {
-    const tinted = tinting && tint && table.tint![b] === 1 ? tintAt(tint, tint.origin[0] + px, tint.origin[1] + pz) : null
-    for (let c = 0; c < 3; c++) out.push(colorOf(colors, b, c) * (tinted ? tinted[c]! : 1) * shade)
-  }
-  const slotOf = (slots: Int16Array | undefined, b: number) => (slots && b < slots.length ? slots[b]! : -1)
-  /** A point of the ground's top: its materials, and the border between them. */
-  const topVertex = (px: number, py: number, pz: number, nx: number, ny: number, nz: number, y: number, shade: number): number => {
-    const v = push(px, py, pz, nx, ny, nz)
-    material(px, y, pz)
-    paint(ground.color, table.topColor, pair.lo, px, pz, true, shade)
-    paint(ground.color2, table.topColor, pair.hi, px, pz, true, shade)
-    ground.detail.push(slotOf(table.detailTop, pair.lo))
-    ground.mat2.push(slotOf(table.detailTop, pair.hi), pair.t)
-    ground.bank.push(0)
-    return v
-  }
-  /** A point of a bank: the turf of its top over the bare side, `earth` of the latter (0…1, up to 2 where a spade has cut it), after `face` there. */
-  const bankVertex = (
-    px: number,
-    py: number,
-    pz: number,
-    nx: number,
-    ny: number,
-    nz: number,
-    topY: number,
-    y: number,
-    earth: number,
-    shade: number,
-  ): number => {
-    const v = push(px, py, pz, nx, ny, nz)
-    material(px, y, pz)
-    const side = pair.t > 0.5 ? pair.hi : pair.lo
-    if (topY !== y) material(px, topY, pz)
-    const turf = (pair.t > 0.5 ? pair.hi : pair.lo) || side
-    paint(ground.color, table.topColor, turf, px, pz, true, shade)
-    paint(ground.color2, table.sideColor, side || turf, px, pz, false, shade)
-    ground.detail.push(slotOf(table.detailTop, turf))
-    ground.mat2.push(slotOf(table.detailSide, side || turf), earth)
-    ground.bank.push(1 + at0.down * (1 + (PIT_SHORT - 1) * run.pit))
-    return v
+    return Object.assign(point, { x: px, y: py, z: pz, nx, ny, nz, under: wet.under, near: wet.near, shade: 1, bank: 0 })
   }
 
   // --- layer by layer ------------------------------------------------------------------------------
@@ -171,6 +118,7 @@ export function meshLand(input: LandInput): MeshOutput {
   const MZ = sz + 3
   let masks = new Uint8Array(MX * MZ)
   let above = new Uint8Array(MX * MZ)
+  let below = new Uint8Array(MX * MZ)
   const readMasks = (y: number, out: Uint8Array): boolean => {
     let any = false
     for (let j = -1; j <= sz + 1; j++)
@@ -189,8 +137,26 @@ export function meshLand(input: LandInput): MeshOutput {
   const lat = new Int32Array(NX * NZ)
   const crossX = new Int32Array(NX * NZ)
   const crossZ = new Int32Array(NX * NZ)
-  // each crossing: its top vertex, the first vertex of its column down the bank, and whether the bank goes on up
   const crossings: Crossing[] = []
+  // the points of the land and the triangles between them, each of two materials
+  const materials = landMaterials(grid, input)
+  const faces = new LandFaces(ground, table, tint)
+  const tops = new Lattice(materials, NX, NZ, k, false)
+  const overs = new Map<number, Lattice>()
+  const over = (y: number): Lattice => {
+    let l = overs.get(y)
+    if (!l) overs.set(y, (l = new Lattice(materials, NX, NZ, k, true, y)))
+    return l
+  }
+  const mix = new Float64Array(32)
+  const near = new Int32Array(4)
+  /** A point of the ground's top, between two samples or at one. */
+  const topPoint = (ax: number, az: number, bx: number, bz: number, t: number, shade: number, at: LandPoint): number => {
+    at.shade = shade
+    const n = tops.between(ax, az, bx, bz, t, mix)
+    return faces.add(at, mix, n, n > 1 && tops.round(ax, az, bx, bz, near) > 2)
+  }
+  const walls = landWalls({ input, faces, over, place })
   const coord = (c: number) => (c + 0.5) / k
   const e: Edge = { d: 0, nx: 0, nz: 0 }
   const measure = (m: Uint8Array, px: number, pz: number): Edge => {
@@ -198,7 +164,7 @@ export function meshLand(input: LandInput): MeshOutput {
     const j = Math.floor(pz + 0.5)
     return edgeAt(m[i + 1 + (j + 1) * MX]!, px - i, pz - j, e)
   }
-  const run: BankRun = { top: 0, bottom: 0, shore: 0, pit: 0 }
+  const run = bankRun()
   /** How much of the edge's bend is left at the last point asked (`runAt`): none on a shelf of that ground. */
   let bent = 1
   const runAt = (y: number, px: number, pz: number): void => {
@@ -215,35 +181,7 @@ export function meshLand(input: LandInput): MeshOutput {
     soft.dx += e.nx * w
     soft.dz += e.nz * w
   }
-  const outAt = (h: number): number => bankOut(p, run, h)
   const bend = (d: number): number => bankBend(p, d, run.shore) * bent
-
-  /** A point of the bank below a crossing of layer y at height h, after `runAt` there: where it lies and faces. */
-  const at0 = { x: 0, h: 0, z: 0, down: 0, nx: 0, ny: 0, nz: 0 }
-  const face = (c: Crossing, y: number, h: number): void => {
-    // a shore's bed faces the water as a whole, not cell by cell (else it folds at every one)
-    const sure = Math.hypot(c.soft.nx, c.soft.nz) * run.shore
-    let fx = c.nx + (c.soft.nx - c.nx) * sure
-    let fz = c.nz + (c.soft.nz - c.nz) * sure
-    const fl = Math.hypot(fx, fz) || 1
-    fx /= fl
-    fz /= fl
-    const lip = h === y + 1 && !c.under
-    // the lip: right at the outline, rounded over
-    const o = lip ? 0 : outAt(h)
-    const slope = (outAt(h - 0.06) - outAt(h + 0.06)) / 0.12
-    // the turf's round shoulder at the top
-    const ny = lip ? 4 / 3 : slope + 0.9 * Math.max(0, 1 - (run.top - h) / 0.4)
-    const l = Math.hypot(1, ny)
-    at0.x = c.x + c.soft.dx + fx * o
-    at0.h = lip ? h - bend(0) : h
-    at0.z = c.z + c.soft.dz + fz * o
-    // (below the lip)
-    at0.down = Math.max(0, (c.under ? run.top : y + 1) - bend(0) - at0.h)
-    at0.nx = fx / l
-    at0.ny = ny / l
-    at0.nz = fz / l
-  }
 
   const meshWater = landWaterMesher({ grid, side, input, water, k, NX, NZ, coord, measure, soft, softAt })
   readMasks(y0, masks)
@@ -259,6 +197,7 @@ export function meshLand(input: LandInput): MeshOutput {
         distUp[n] = anyUp ? measure(above, coord(cx), coord(cz)).d : -FAR
       }
     if (some) {
+      tops.move(y)
       lat.fill(-1)
       crossX.fill(-1)
       crossZ.fill(-1)
@@ -289,7 +228,7 @@ export function meshLand(input: LandInput): MeshOutput {
           ny = 1 / l
         }
         softAt(x, z)
-        return (lat[n] = topVertex(x + soft.dx, h, z + soft.dz, nx, ny, nz, y, shadeAt(n)))
+        return (lat[n] = topPoint(cx, cz, cx, cz, 0, shadeAt(n), place(x + soft.dx, h, z + soft.dz, nx, ny, nz)))
       }
       /** The outline between two samples, one on land and one off it. */
       const crossing = (ax: number, az: number, bx: number, bz: number): number => {
@@ -313,35 +252,18 @@ export function meshLand(input: LandInput): MeshOutput {
         runAt(y, x, z)
         // the ground ends exactly where the bank's first row lies, and faces the same way: snow lifts both alike
         const under = anyUp && measure(above, x, z).d > d - 1e-4
+        // (how far inside the ground below: at its edge that ground is bent down, and the foot would stand over a gap)
+        const inside = y > y0 ? measure(below, x, z).d : FAR
+        const hollow = run.shore === 0 && inside > d + 1e-4 && inside < p.lipWidth ? p.lip + HOLLOW : 0
         softAt(x, z)
         if (shelves.length) squareUp(x, z)
-        const c: Crossing = { top: -1, wall: -1, x, z, nx, nz, under, soft: { ...soft } }
-        face(c, y, y + 1)
-        c.top = topVertex(at0.x, at0.h, at0.z, at0.nx, at0.ny, at0.nz, y, under ? 1 - p.ao : 1 + (p.rim ?? 0) * (1 - run.shore))
+        bankFaceAt(p, grid, x, z, ox, oz, run)
+        const c: Crossing = { top: -1, wall: -1, x, z, nx, nz, under, hollow, soft: { ...soft }, run: { ...run }, bend: bend(0), from: [ax, az, bx, bz], t }
+        walls.face(c, y, y + 1)
+        const { at } = walls
+        c.top = topPoint(...c.from, t, under ? 1 - p.ao : 1 + (p.rim ?? 0) * (1 - run.shore), place(at.x, at.h, at.z, at.nx, at.ny, at.nz))
         crossings.push(c)
         return (map[n] = crossings.length - 1)
-      }
-      const wallOf = (id: number): number => {
-        const c = crossings[id]!
-        if (c.wall !== -1) return c.wall
-        runAt(y, c.x, c.z)
-        const high = run.top - run.bottom
-        const rim = c.under ? y + 1 : y + 1 - bend(0)
-        // under water a bank is bare, and so is what a spade has cut
-        const turf = (Math.min(high * p.turf, p.turfMax) * (1 - run.shore) + 0.12 * run.shore) * (1 - run.pit)
-        for (let r = 0; r <= ROWS; r++) {
-          // (below the lip, however far it bends: a row as high as the lip's own rim would stand up over the lawn as a dark ridge)
-          face(c, y, r === 0 ? y + 1 : y + (rim - y) * (1 - r / ROWS))
-          const h = at0.h
-          // (the lip is turf whatever lies below: the same cover as the ground it ends)
-          const earth = r === 0 && !c.under ? 0 : Math.max(0, Math.min(1, 0.5 + (run.top - h - turf) / 0.9)) * (1 - run.pit) + 2 * run.pit
-          const shade =
-            1 + (p.rim ?? 0) * 0.6 * Math.max(0, 1 - (run.top - h) / 0.35) * (1 - run.shore) - p.ao * Math.max(0, 1 - (h - run.bottom) / 0.5) * (1 - run.shore)
-          const topY = Math.max(y, Math.round(run.top) - 1)
-          const v = bankVertex(at0.x, h, at0.z, at0.nx, at0.ny, at0.nz, topY, y, earth, shade)
-          if (r === 0) c.wall = v
-        }
-        return c.wall
       }
       for (let cz = 0; cz < NZ - 1; cz++)
         for (let cx = 0; cx < NX - 1; cx++) {
@@ -359,7 +281,7 @@ export function meshLand(input: LandInput): MeshOutput {
             const b = latVertex(cx + 1, cz)
             const c = latVertex(cx + 1, cz + 1)
             const d = latVertex(cx, cz + 1)
-            ground.index.push(a, d, c, a, c, b)
+            faces.quad(a, b, c, d)
             continue
           }
           // round the cell: the samples on land and the outline's crossings
@@ -387,16 +309,17 @@ export function meshLand(input: LandInput): MeshOutput {
             else into = id
           }
           if (out !== -1 && into !== -1) pieces.push([out, into])
-          if (top) for (let s = 2; s < poly.length; s++) ground.index.push(poly[0]!, poly[s - 1]!, poly[s]!)
+          if (top) for (let s = 2; s < poly.length; s++) faces.tri(poly[0]!, poly[s - 1]!, poly[s]!)
           for (const [a, b] of pieces) {
-            const va = wallOf(a)
-            const vb = wallOf(b)
-            for (let r = 0; r < ROWS; r++) ground.index.push(va + r, va + r + 1, vb + r + 1, va + r, vb + r + 1, vb + r)
+            const [ca, cb] = [crossings[a]!, crossings[b]!]
+            walls.wall(ca, cb, y)
+            walls.fringe(ca, cb, y)
           }
         }
     }
     meshWater(y, masks)
-    const t = masks
+    const t = below
+    below = masks
     masks = above
     above = t
   }

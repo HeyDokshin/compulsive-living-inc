@@ -1,4 +1,5 @@
 /** What the tests of the boulders share: the plugin's own settings, and islands as the terrain plugin makes them. */
+import { bankLean } from '@sdk'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
 import { generateWorld } from '../../../src/engine/world/WorldGen'
@@ -16,7 +17,7 @@ export const layOf = (seed: number, rules: Partial<BoulderRules> = {}): Lay => (
   seed,
   rules: { ...settings, ...rules },
   points,
-  bank: { lean: tr.bankLean, foot: tr.bankFoot, shoreLean: tr.shoreLean },
+  bank: bankLean(tr),
 })
 
 const cfg = Terrain.parse({})

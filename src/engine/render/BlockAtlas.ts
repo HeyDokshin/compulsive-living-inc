@@ -56,6 +56,7 @@ export function buildBlockTable(plan: AtlasPlan, blocks: BlockDef[], palette: Bl
   const kind = new Uint8Array(n)
   const liquid = new Uint8Array(n)
   const tint = new Uint8Array(n)
+  const decking = new Uint8Array(n)
   const tiles = new Float32Array(n * 24)
   const index = new Map(plan.tiles.map((id, i) => [id, i]))
   const missing = tileRect(plan, 0)
@@ -66,13 +67,14 @@ export function buildBlockTable(plan: AtlasPlan, blocks: BlockDef[], palette: Bl
     kind[num] = b?.invisible ? KIND_AIR : b?.transparent ? KIND_TRANSPARENT : KIND_OPAQUE
     liquid[num] = b?.liquid && b.transparent ? 1 : 0
     tint[num] = b?.tint ? 1 : 0
+    decking[num] = b?.decking ? 1 : 0
     const faces = b ? faceTextures(b) : []
     for (let f = 0; f < 6; f++) {
       const ti = b ? (index.get(faces[f]!) ?? 0) : 0
       tiles.set(ti ? tileRect(plan, ti) : missing, (num * 6 + f) * 4)
     }
   }
-  return { kind, tiles, liquid, tint }
+  return { kind, tiles, liquid, tint, decking }
 }
 
 /**
@@ -249,7 +251,8 @@ export function roundColors(table: BlockTable, blocks: BlockDef[], palette: Bloc
     const fill = (out: Float32Array, texId: string) => {
       const t = textures(texId)
       // the texture's own colors, the first counting most; the block's color without one
-      const cols = t?.colors?.length && !t.url ? t.colors : [b.color ?? '#cccccc']
+      // (a turfed side: the earth's alone, the turf over it is drawn as such)
+      const cols = t?.colors?.length && !t.url ? (t.pattern === 'grass_side' ? t.colors.slice(0, 1) : t.colors) : [b.color ?? '#cccccc']
       let r = 0
       let g = 0
       let bl = 0

@@ -19,7 +19,7 @@ describe('shader programs', () => {
   const host = { pipeline: 'none', hdr: null, postfx: null } as unknown as PipelineHost
   const camera = new PerspectiveCamera() as Parameters<typeof compileScene>[3]
   const renderer = (compileAsync: (root: Object3D) => Promise<unknown>) =>
-    ({ info: { programs: [] }, getRenderTarget: () => null, setRenderTarget: () => {}, compileAsync }) as unknown as WebGLRenderer
+    ({ info: { programs: [] }, getRenderTarget: () => null, setRenderTarget: () => {}, compile: () => {}, compileAsync }) as unknown as WebGLRenderer
 
   const all = { prepare: () => Promise.resolve() }
 
