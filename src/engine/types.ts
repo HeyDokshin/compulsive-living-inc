@@ -184,7 +184,6 @@ export interface GameEvents {
   'plugin:loaded': { id: string }
   'plugin:unloaded': { id: string }
   'content:loaded': { packs: string[] }
-  'config:changed': { id: string }
   'entity:spawned': { entity: Entity }
   'entity:despawned': { entity: Entity }
   'world:generated': { seed: number; ms: number }
