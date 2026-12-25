@@ -545,7 +545,7 @@ def fir():
 def soil():
     """A cell of a bed, raked: it goes over into the next."""
     p = Plant()
-    return p.earth(12.4, 1.3, 5)
+    return p.earth(14, 1.4, 5)
 
 
 GREEN = {'l': '#5d9a48', 's': '#7aa652'}

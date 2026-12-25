@@ -777,7 +777,7 @@
     palette: {m:'#a4754f'},
     plant: {
       mounds: [
-        {key:'m',r:12.4,high:1.3,clods:5},
+        {key:'m',r:14,high:1.4,clods:5},
       ],
     },
   },
