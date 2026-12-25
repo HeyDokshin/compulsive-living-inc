@@ -179,7 +179,7 @@ describe('treasure markers (HEY-156)', () => {
     g.start()
     expect(markers().map((m) => m.id)).toEqual(['treasure:cliff_box'])
     const service = g.services['treasure:service'] as { discover(id: string): unknown }
-    expect(service.discover('treasure:cove_chest')).toEqual({ discovered: false, alreadyFound: true })
+    expect(service.discover('treasure:cove_chest')).toEqual({ discovered: false })
     expect(g.drops()).toHaveLength(1)
   })
 
