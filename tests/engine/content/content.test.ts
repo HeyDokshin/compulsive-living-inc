@@ -6,8 +6,15 @@ import { RegistryHub } from '../../../src/engine/registry/RegistryHub'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
-import { PrefabSchema, type GameEvents, type GameHooks, type PrefabDef } from '../../../src/engine/types'
+import { BlockSchema, PrefabSchema, type GameEvents, type GameHooks, type PrefabDef } from '../../../src/engine/types'
 import type { z } from 'zod'
+
+describe('blocks', () => {
+  it('have a sound for footsteps only; a mod that still names one for digging loads', () => {
+    const block = BlockSchema.parse({ id: 'mod:clay', name: 'Clay', color: '#b08060', sounds: { step: 'mod:step', dig: 'mod:dig' } })
+    expect(block.sounds).toEqual({ step: 'mod:step' })
+  })
+})
 
 describe('ContentLoader + prefabs', () => {
   it('loads packs into registries (incl. plugin registries) and reloads cleanly', () => {

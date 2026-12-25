@@ -123,8 +123,8 @@ export const BlockSchema = z.looseObject({
   soaks: z.number().min(0).max(1).default(0),
   /** Top face gets soft sunny/shady color patches (engine `render.tint`). */
   tint: z.boolean().default(false),
-  /** Sounds of this block (`sounds` registry ids): footsteps on it, digging it. */
-  sounds: z.object({ step: z.string().optional(), dig: z.string().optional() }).optional(),
+  /** Sounds of this block (`sounds` registry ids): footsteps on it. */
+  sounds: z.object({ step: z.string().optional() }).optional(),
   /** Texture ids per face; `all`, then `top` / `bottom` / `side`, then `east|west|south|north`. */
   textures: z
     .object({
