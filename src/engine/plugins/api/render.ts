@@ -125,7 +125,7 @@ export interface RenderApi {
       /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands, before it is
        * turned; none for other models, and none until the model has loaded. The same array every call. */
       chimneys(id: string): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>
-      /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
+      /** Size (voxels), origin (from its least corner) and scale of a model — to hold, lay down or attach it precisely. */
       info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
       /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
        * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
@@ -160,6 +160,12 @@ export interface RenderApi {
        * batched. `part` null stands it straight. Call each frame of an animation (a tree shaking).
        */
       tilt(entity: Entity, part: string | null, x?: number, z?: number): void
+      /**
+       * Turn a part of a made thing (`made.parts` of its model: a door, a flag, the hands of a clock) about its own point:
+       * radians round the thing's x, y and z, kept until changed. `part` null: all of them as they were drawn. An
+       * `instanced` thing with a turned part is drawn by itself. Call it each frame of an animation; it is in no save.
+       */
+      turn(entity: Entity, part: string | null, x?: number, y?: number, z?: number): void
       /**
        * Draw an entity this far from where it is (blocks; `roll`: turned over, radians — not for
        * `instanced` models) until changed; `x` null puts it back. Only the picture: the entity stays
@@ -415,12 +421,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         still: (things) => game.modelLibrary.createStill(things),
         rig: (id, opts) =>
           opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
-        info: async (id) => {
-          const m = await game.modelLibrary.getModel(id)
-          if (!m) return null
-          const [sx, , sz] = m.model.size
-          return { size: m.model.size, pivot: m.def.pivot ?? [sx / 2, 0, sz / 2], scale: m.def.scale }
-        },
+        info: (id) => game.modelLibrary.info(id),
         preload: (ids) => game.modelLibrary.preload(ids),
         chimneys: (id) => game.modelLibrary.chimneysOf(id),
         meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
@@ -435,6 +436,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
         refresh: (e) => game.renderer.entityRenderer.refresh(e),
         tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
+        turn: (e, part, x, y, z) => game.renderer.entityRenderer.turn(e, part, x, y, z),
         offset: (e, x, y, z, roll, tall, size) => game.renderer.entityRenderer.offset(e, x, y, z, roll, tall, size),
         expect: (models) => {
           const { expected } = game.renderer.entityRenderer

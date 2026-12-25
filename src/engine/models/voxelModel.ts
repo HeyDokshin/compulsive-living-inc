@@ -2,6 +2,8 @@
 
 export interface VoxelModel {
   size: [number, number, number]
+  /** A thing drawn from its own middle: where the least corner of the box round it is from there. */
+  min?: [number, number, number]
   /** Color index per voxel (0 = empty). Index: x + z * sx + y * sx * sz. */
   voxels: Uint8Array
   /** Index → '#rrggbb'. Entry 0 unused. */
@@ -234,6 +236,7 @@ function quad(
   else out.index.push(base, base + 2, base + 1, base, base + 3, base + 2)
 }
 
+/** Where a model stands by itself: on the middle of its underside; one drawn from its own middle, there. */
 export function defaultPivot(m: VoxelModel): [number, number, number] {
-  return [m.size[0] / 2, 0, m.size[2] / 2]
+  return m.min ? [0, 0, 0] : [m.size[0] / 2, 0, m.size[2] / 2]
 }

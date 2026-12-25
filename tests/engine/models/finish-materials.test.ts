@@ -45,7 +45,8 @@ it('a dyed thing takes the snow as the plain one does, and the snow on it is not
   const shader = { ...ShaderLib.lambert, uniforms: {} }
   dyed.onBeforeCompile(shader as never, {} as never)
   expect(shader.fragmentShader).toContain('#ifndef THING_SNOW')
-  expect(shader.fragmentShader.match(/1\.-THING_SNOW/g)).toHaveLength(2)
+  expect(shader.fragmentShader).toContain('float takes=(1.-THING_SNOW);')
+  expect(shader.fragmentShader.match(/\*takes/g)).toHaveLength(2)
   const outdoors = withWeather(createSceneUniforms(), new MeshLambertMaterial())
   const weathered = { ...ShaderLib.lambert, uniforms: {} }
   outdoors.onBeforeCompile(weathered as never, {} as never)

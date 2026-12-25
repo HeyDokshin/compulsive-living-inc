@@ -1,6 +1,7 @@
 import { HARD_SURFACES, type HardSurface } from '../render/hardSurfaces'
 import { z } from 'zod'
 import { CanvasSchema } from './canvas'
+import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
@@ -146,6 +147,11 @@ export const ModelDefSchema = z.looseObject({
   surface: z.record(z.string(), z.enum(['wood', ...(Object.keys(HARD_SURFACES) as HardSurface[])])).optional(),
   /** Of cloth stretched on poles (a tent): drawn as that; its `layers` are its size, and what it looks like in plain voxels. */
   canvas: CanvasSchema.optional(),
+  /**
+   * Made of boards, turned and bent pieces, cushions, cloth and cut-out panels (see made.ts), each of a material named in
+   * `of`. It needs no `layers`: x and z are counted from its middle, y from the ground, and so are its `lights`.
+   */
+  made: MadeSchema.optional(),
   /** Optical finish of a voxel prop. Glass uses its own sorted draw. */
   opticalFinish: z
     .discriminatedUnion('kind', [

@@ -34,16 +34,20 @@ export class FinishMaterials {
         this.tiles.set(f.pattern, tile)
       }
     }
-    m.customProgramCacheKey = () => base.customProgramCacheKey() + '|finish:' + f.quality + (f.weave ?? '')
+    // (a made thing says which of its colours take the dye: attribute `dyed`)
+    const some = base.userData.dyed === true
+    m.customProgramCacheKey = () => base.customProgramCacheKey() + '|finish:' + f.quality + (f.weave ?? '') + (some ? '|some' : '')
     m.onBeforeCompile = (s, r) => {
       base.onBeforeCompile(s, r)
       s.uniforms.uDye = { value: color }
       if (tile) s.uniforms.uTileMask = { value: tile }
       s.vertexShader =
         'varying vec3 vDyePos; varying vec3 vDyeNormal;\n' +
-        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDyePos=position; vDyeNormal=normal;')
+        (some ? 'attribute float dyed; varying float vDyed;\n' : '') +
+        s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvDyePos=position; vDyeNormal=normal;${some ? ' vDyed=dyed;' : ''}`)
       s.fragmentShader =
         'uniform vec3 uDye; varying vec3 vDyePos; varying vec3 vDyeNormal;' +
+        (some ? 'varying float vDyed;' : '') +
         (tile ? 'uniform sampler2D uTileMask;' : '') +
         '\n' +
         s.fragmentShader.replace(
@@ -57,6 +61,7 @@ export class FinishMaterials {
  vec3 nDye=abs(normalize(vDyeNormal));
  vec2 cloth=nDye.y>max(nDye.x,nDye.z)?vDyePos.xz:(nDye.x>nDye.z?vDyePos.zy:vDyePos.xy);
  vec3 dye=uDye;
+ float takes=${some ? 'step(.5,vDyed)*' : ''}(1.-THING_SNOW);
  ${
    f.weave
      ? `vec2 yarn=cloth*6.2831853;
@@ -70,8 +75,8 @@ export class FinishMaterials {
  float sheen=1.-abs(dot(normalize(vViewPosition),normal));
  ${f.quality === 'mythical' ? 'dye=mix(dye,mix(vec3(.32,.92,.89),vec3(.94,.47,.96),.5+.5*sin(vDyePos.y*.65+sheen*4.)),.46);' : ''}
  float valueDye=dot(outgoingLight,vec3(.2126,.7152,.0722));
- outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84*(1.-THING_SNOW));
- ${f.quality === 'whimsical' ? 'outgoingLight+=(vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.))*(1.-THING_SNOW);' : ''}
+ outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84*takes);
+ ${f.quality === 'whimsical' ? 'outgoingLight+=(vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.))*takes;' : ''}
  }
  #include <opaque_fragment>`,
         )

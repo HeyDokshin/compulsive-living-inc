@@ -14,5 +14,19 @@ export const HARD_SURFACES = {
   cloth: 9,
   metal: 10,
   'tiles-z': 11,
+  /** Boards under a coat of paint: the grain shows through, the wood where it is worn. */
+  painted: 12,
+  bark: 13,
+  leather: 14,
+  /** Woven of twigs. */
+  wicker: 15,
+  paper: 16,
+  /** Fired and unglazed, with the rings of the wheel round it. */
+  clay: 17,
+  wax: 18,
+  /** Black and hammered. */
+  iron: 19,
+  /** A thick glossy coat on tin. */
+  enamel: 20,
 } as const
 export type HardSurface = keyof typeof HARD_SURFACES

@@ -27,7 +27,7 @@ describe('snow lying on things', () => {
     expect(src).toContain('vec3 lies = inverseTransformDirection(SNOW_LIES_ON, viewMatrix)')
     // (the relief is laid into the normal: whatever asked that would tear the snow to dots)
     expect(cover.slice(0, cover.indexOf('normal = '))).not.toContain('thingUp')
-    const hard = withWeather(uniforms, stylize(uniforms, withHardSurface(uniforms, new MeshLambertMaterial(), true)))
+    const hard = withWeather(uniforms, stylize(uniforms, withHardSurface(uniforms, new MeshLambertMaterial(), 'soft')))
     const made = { ...ShaderLib.lambert, uniforms: {} } as typeof shader
     hard.onBeforeCompile(made, {} as WebGLRenderer)
     const bare = made.fragmentShader.indexOf('surfaceBare = normal;')
