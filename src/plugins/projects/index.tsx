@@ -7,6 +7,7 @@
  * route are pure (logic.ts, route.ts).
  */
 import { definePlugin, islandMap, pickDaily, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
+import { playTune } from '@shared/tune'
 import { setupDeckTrim } from './trim'
 import { setupBuild } from './build'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
@@ -413,8 +414,7 @@ export default definePlugin({
     })
 
     // --- a filled stage appears --------------------------------------------------------------------------------
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.2, gain: 0.08, step: 0.1 })
     const reward = (p: ProjectDef) => {
       const who = player()
       for (const it of p.reward.items) {

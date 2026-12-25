@@ -16,6 +16,7 @@
  * `villagers:bond` and the `villagers:*` hooks, so neither knows the other's insides.
  */
 import { definePlugin, type Entity, formatNumber, islandMap, PLACE_KINDS, PlaceFinder, signal, type Signal, t, z } from '@sdk'
+import { playTune } from '@shared/tune'
 import { isArc, type ArcDef, type Cell, type ChapterDef, type CrossDef, type CrossTale, type ExchangeDef, type Reward, type Saved, type Tale } from './defs'
 import { Journal } from './journal'
 import { closingId, exchangeId, exchangeScenes, openingId, scenesOf } from './script'
@@ -375,8 +376,7 @@ export default definePlugin({
       liveArc = null
       return yes
     }
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.2, gain: 0.08, step: 0.1 })
 
     const recipeName = (id: string) => {
       const r = api.services.find('crafting:book') ? api.findRegistry('crafting:recipes')?.get(id) : undefined

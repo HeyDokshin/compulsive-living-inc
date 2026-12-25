@@ -8,6 +8,7 @@
  * is saved but the steps' progress (a reload finds as many lanterns lit as were lit).
  */
 import { t, z, type Entity, type PluginApi } from '@sdk'
+import { playTune } from '@shared/tune'
 import { DriftLook, SetOutLook } from './defs'
 import { lanternSpots, perVoxel, snowSpot, type Cell } from './lights'
 
@@ -56,8 +57,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
   api.components.define('festLantern', z.object({ lit: z.boolean() }))
   api.components.define('snowLight', z.object({ n: z.number() }))
   const player = () => api.entities.player()
-  const chime = (notes: number[]) =>
-    notes.forEach((m, i) => api.audio.note({ wave: 'sine', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.22, gain: 0.08, at: i * 0.07, bus: 'sfx' }))
+  const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'sine', duration: 0.22, gain: 0.08, step: 0.07 })
 
   const models = api.registry('models')
   /** A thing's size as set out (written per voxel of a 1/16 model), whatever grid its model is drawn on. */

@@ -15,6 +15,7 @@
  * finished one stays finished, and a reward that found the pockets full waits until there is room.
  */
 import { definePlugin, signal, t, z, type Entity, type Signal } from '@sdk'
+import { playTune } from '@shared/tune'
 import { activities } from './activities'
 import {
   PARTS,
@@ -249,8 +250,7 @@ export default definePlugin({
     const queue = (s: ArcState, scene: string | undefined) => {
       if (scene && !s.scenes.includes(scene)) s.scenes.push(scene)
     }
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.18, gain: 0.09, at: i * 0.09, bus: 'sfx' }))
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.18, gain: 0.09, step: 0.09 })
     /** A step is done: its scene, an activity's reward, and — when it closed the part — the part's scene and reward. */
     const finish = (def: ArcDef, step: FestStepDef) => {
       const s = arcState(def.id)
