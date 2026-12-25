@@ -68,7 +68,7 @@ export default definePlugin({
 | `api.render.models.voxel(id, { scale?, palette?, shadow? })` / `api.render.models.instanced(id, places, { palette? })` | модель как объект three.js (`shadow: false` — без своей тени); много неподвижных копий одной модели одним вызовом отрисовки на часть модели (`places`: `{ x, y, z, rotY?, scale? }`), освобождать — `obj.userData.dispose()` |
 | `api.render.ground.flatten(cells)` | клетки (`x + z * sizeX`), где земля не поднимается под снегом: настилы и прочее, что нарисовано моделью; `null` — таких нет |
 | `api.render.models.still(things)` | много разных неподвижных вещей (`{ model, x, y, z, rotY?, rotX?, scale? }`) одним объектом: по отрисовке на материал; `userData.dispose()` освобождает |
-| `api.world.getBlock / setBlock / isSolid / surfaceY` | воксельный мир; `setBlock` проходит через хук `world:beforeSetBlock` |
+| `api.world.getBlock / setBlock / isSolid / surfaceY / topAt` | воксельный мир (`surfaceY` — где стоят, `topAt` — верх столбца вместе с водой); `setBlock` проходит через хук `world:beforeSetBlock` |
 | `api.walk.stand(x, z)` / `floorAt(x, z)` / `path(from, spec)` / `walker(rules)` | ходьба по нарисованной земле: высота, где можно встать (`null` — нельзя) / высота под ногами в точке / путь (`nearest` — хотя бы до ближайшей достижимой клетки) / тело-круг с `move`, `inside`, `rescue` |
 | `api.world.regenerate(seed?)` / `regenerateSoon()` | пересоздать остров |
 | `api.world.sketch(run)` | заново просчитать карты генерации острова из его зерна, не трогая мир: `run` получает контекст `worldgen`. Нужен тому, что генерация знает, а сейв не хранит (так `terrain` после загрузки узнаёт, где река, а где пруд) |
