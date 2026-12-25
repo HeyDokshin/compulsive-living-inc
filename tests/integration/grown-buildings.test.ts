@@ -207,6 +207,24 @@ it('houses saved when they were smaller grow where they stood, with their neighb
   expect(bodyOf(game, inside)).toMatchObject({ x: home.x, z: home.z })
 }, 60_000)
 
+it.each([6, 16])(
+  'island %i: the island’s board or sell box by the house does not make it move: its front and right edges stay',
+  async (seed) => {
+    const before = { ...OLD, ...SMALL }
+    const game = await headless({ plugins, contentFiles, configFiles: { ...configFiles, ...before }, island: { seed } })
+    game.tick(50)
+    const was = plot(one(game, 'home'))
+    expect(await game.sessions.save()).not.toBeNull()
+    for (const path of Object.keys(before)) game.config.setFileData(/config\/(\w+)\.json5$/.exec(path)![1]!, {})
+    await game.sessions.load()
+    const house = one(game, 'home')
+    expect(plot(house)).toEqual({ x: was.x - 1, z: was.z - 1, x1: was.x1, z1: was.z1 })
+    expect(under(game, house).map((e) => e.name ?? e.model?.ref)).toEqual([])
+    expect(errors).not.toHaveBeenCalled()
+  },
+  60_000,
+)
+
 it.each([7, 4242, 42])(
   'island %i: a house that would grow over a bench of the player’s goes to a free place near by, and the bench stays',
   async (seed) => {

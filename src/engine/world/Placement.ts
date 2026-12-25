@@ -149,9 +149,9 @@ export class Placement {
     this.aside = true
     // where it stands it needs only free, level ground under it: it was let stand this near its neighbours once
     // already, what has been put by its walls since stays there, and a path trodden to its door is ground enough
-    // (the rules still keep it `gap` cells from other buildings)
+    // (the rules still keep it `gap` cells from other houses, and one-cell buildings out of its doorway)
     const { apart: _apart, front: _front, ground: _ground, ...bare } = spec
-    const here = this.relax((fits) => fits(want.x, want.z, bare))
+    const here = this.relax((fits) => fits(want.x, want.z, { ...bare, stood: true }))
     // else a few steps away, where the paths to it still lead, before anywhere on the island
     const site =
       here !== null
@@ -224,7 +224,8 @@ export class Placement {
       const { x, z } = e.transform
       const mark = this.markOf(e)
       if (e.blocker) {
-        const flags = mark === 'building' || (!e.blocker.loose && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1) ? Use.Thing | Use.Building : Use.Thing
+        const house = !e.blocker.loose && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1
+        const flags = house ? Use.Thing | Use.Building | Use.House : mark === 'building' ? Use.Thing | Use.Building : Use.Thing
         for (const [cx, cz] of Blockers.footprint(e)) this.use(cx, cz, flags)
       } else if (mark === 'body') {
         if (!this.aside) this.body(x, z)
