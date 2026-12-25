@@ -21,6 +21,7 @@ import type { ParticleDef } from './fx/defs'
 import type { OptionDef } from './session/options'
 import type { GameDate, Season } from './time/calendar'
 import type { LightState } from './render/dayCycle'
+import type { VoxelHit } from './world/pick'
 import type { InteractionContext, InteractionDef } from './interact/Interactions'
 
 // ---------- components ----------
@@ -243,6 +244,12 @@ export interface GameHooks {
    * sapling planted? E.g. weeds grow there (pulled up, the cell is free again). Walking is not affected.
    */
   'place:blocked': { value: boolean; ctx: { x: number; y: number; z: number } }
+  /**
+   * Which cell a point of the ground under the pointer means (value: the block met there). `passed`: the empty cells
+   * the ray went through last on its way, the first of them first. E.g. a hole is meant wherever its mouth is pointed
+   * at, whatever wall shows behind it.
+   */
+  'world:pick': { value: VoxelHit; ctx: { passed: ReadonlyArray<{ x: number; y: number; z: number }> } }
   /** Which item an actor holds (the inventory plugin answers this). */
   'interaction:held': { value: string | null; ctx: { actor: Entity } }
   /** Adjust the light every frame (weather: darker skies, tints). Mutate and return the state. */

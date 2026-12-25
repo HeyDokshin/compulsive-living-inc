@@ -308,7 +308,9 @@ export default definePlugin({
       s.hole = !!holes.at(x, z)
       s.ground = cfg.pavable.includes(ctx.block) ? 'soil' : byBlock().has(ctx.block) ? 'path' : wet(x, y, z) ? 'water' : 'hard'
       s.self = !!t && Math.floor(t.x) === x && Math.floor(t.z) === z
-      s.thing = ctx.entities.length > 0 || !!api.world.blockerAt(x, z) || (!s.hole && api.hooks.run('movement:blocked', false, { x, y: y + 1, z }))
+      // (what was dropped into a hole comes up as it is filled)
+      s.thing =
+        ctx.entities.some((e) => !s.hole || !e.item) || !!api.world.blockerAt(x, z) || (!s.hole && api.hooks.run('movement:blocked', false, { x, y: y + 1, z }))
       s.level = true
       s.holeBy = s.waterBy = 0
       const waterAt = (nx: number, nz: number) => {

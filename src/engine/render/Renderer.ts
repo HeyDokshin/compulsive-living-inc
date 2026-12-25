@@ -112,7 +112,7 @@ export class Renderer {
   private readonly ground: DrawnGround
   /** The island water's flow, shore and contact maps. */
   readonly water: WaterMaps
-  private readonly picker: ScenePicker
+  readonly picker: ScenePicker
   private readonly resolution: Resolution
   /** What of the island's thousands of small things is in the picture, and their drawing. */
   readonly sighting: Sighting

@@ -125,6 +125,7 @@ export class Game extends GameCore {
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
     this.renderer.sea = () => this.world.sea
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
+    this.renderer.picker.meant = (hit, passed) => this.hooks.run('world:pick', hit, { passed })
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.groundLift)
     this.input.attach(this.renderer.renderer.domElement)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)

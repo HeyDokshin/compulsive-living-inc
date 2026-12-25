@@ -1,6 +1,7 @@
 /** The shovels and path kits on a whole island: what a save keeps of them, and what goes in a hole. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeadlessGame } from '../../../src/engine/headless/HeadlessGame'
+import { cellContext } from '../../../src/engine/interact/cellContext'
 import { ISLAND_SLOT } from '../../../src/engine/session/oneIsland'
 import { action, carried, clock, headlessIsland, hold, lawnOf, reload, service, topOf } from '../../helpers/headlessIsland'
 
@@ -132,4 +133,27 @@ describe('a path kit and a hole', () => {
     expect(carried(g, KIT)).toBe(0)
     expect(g.world.getBlock(x, g.world.surfaceY(x, z) - 1, z)).toBe('landscaping:path_stone')
   }, 60_000)
+})
+
+describe('a hole with something dropped into it', () => {
+  it.each(['core:shovel', 'landscaping:big_shovel'])(
+    'is filled all the same (%s), and the thing lies on top; empty hands pick it up',
+    async (shovel) => {
+      const g = await headlessIsland()
+      const lawn = lawnOf(g)
+      const [x, z] = [lawn.x + 2, lawn.z + 2]
+      service(g, 'tools:holes').dig(x, lawn.y - 1, z)
+      const stone = service(g, 'items:inventory').spawnDrop('core:stone', 1, x + 0.5, lawn.y - 1, z + 0.5)
+      const { actor } = topOf(g, x, z)
+      hold(g, shovel)
+      const at = (held?: null) => ({ ...cellContext(g.world.voxels, g.entities, g.hooks, actor, x, z), ...(held === null ? { held } : {}) })
+      expect(at().entities).toEqual([stone])
+      expect(g.interactions.find(at(null))?.id).toBe('items:pickup')
+      expect(g.interactions.perform({ ...at(), via: 'click' })?.id).toBe('tools:fill_hole')
+      expect(g.world.surfaceY(x, z)).toBe(lawn.y)
+      expect(stone.transform!.y).toBe(lawn.y)
+      expect(g.interactions.find(at())?.id).toBe('items:pickup')
+    },
+    60_000,
+  )
 })
