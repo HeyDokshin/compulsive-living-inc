@@ -150,10 +150,10 @@ export const SCONCE = { below: 0.12, above: 0.08 } as const
 /** How high a wall is panelled: as asked, but no higher than the window sill (the panelling ends under the windows) nor than the wall. */
 export const wainscotTop = (asked: number, wall: number, sill: number): number => Math.min(asked, wall, sill)
 
-/** Does a wall face the camera (it would hide the room)? Yaw in degrees, as the iso camera has it. */
-export function facesCamera(run: WallRun, yawDeg: number): boolean {
+/** Does a wall that faces out this way stand between the camera and the room? Yaw in degrees, as the iso camera has it. */
+export function facesCamera(out: readonly [number, number], yawDeg: number): boolean {
   const y = (yawDeg * Math.PI) / 180
-  return run.out[0] * Math.sin(y) + run.out[1] * Math.cos(y) > 0.01
+  return out[0] * Math.sin(y) + out[1] * Math.cos(y) > 0.01
 }
 
 /** How dark the floor is at (x, z) from the walls around (0 open … 1 right in a corner). */

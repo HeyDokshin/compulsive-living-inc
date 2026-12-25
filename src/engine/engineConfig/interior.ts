@@ -10,14 +10,14 @@ export const interiorConfig = z
       .array(z.object({ t: z.number().min(0).max(24), top: z.string(), bottom: z.string(), glow: z.string() }))
       .min(1)
       .default([
-        { t: 0, top: '#141a2e', bottom: '#221e30', glow: '#3a3142' },
-        { t: 5, top: '#1c2440', bottom: '#30293f', glow: '#4a3d50' },
+        { t: 0, top: '#141a2e', bottom: '#1d1f2b', glow: '#372f36' },
+        { t: 5, top: '#1c2440', bottom: '#2a2838', glow: '#463b47' },
         { t: 7, top: '#75809c', bottom: '#b8937f', glow: '#cfa98c' },
-        { t: 9, top: '#6f8a96', bottom: '#98937d', glow: '#b3ab90' },
-        { t: 15.5, top: '#6f8793', bottom: '#9b9076', glow: '#b8a884' },
+        { t: 9, top: '#647d8a', bottom: '#827e6e', glow: '#a29b85' },
+        { t: 15.5, top: '#647a86', bottom: '#867c68', glow: '#a89a7c' },
         { t: 18, top: '#75607c', bottom: '#b07f68', glow: '#c99873' },
         { t: 19.6, top: '#2b2a48', bottom: '#46364a', glow: '#614858' },
-        { t: 21, top: '#141a2e', bottom: '#221e30', glow: '#3a3142' },
+        { t: 21, top: '#141a2e', bottom: '#1d1f2b', glow: '#372f36' },
       ]),
     /** Ambient light inside never drops below this (rooms stay readable at night). */
     minAmbient: z.number().min(0).max(3).default(0.95).meta({ label: 'min ambient', step: 0.05 }),

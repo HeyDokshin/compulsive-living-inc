@@ -39,6 +39,16 @@ const deg = (d: number) => (d * Math.PI) / 180
 export const SHOP_W = 12
 export const SHOP_D = 10
 
+/** The tops lamplight falls on, from the room's corner, and how high they are. */
+export const SHOP_TOPS: ReadonlyArray<readonly [x0: number, z0: number, x1: number, z1: number, y: number]> = [
+  [1, 1, SHOP_W - 1, 2, COUNTER_TOP],
+  [1, 2, 2, SHOP_D - 2, COUNTER_TOP],
+  [SHOP_W - 2, 2, SHOP_W - 1, SHOP_D - 2, COUNTER_TOP],
+  [4, 3, 8, 4, TILL_TOP],
+  [4, 5, 8, 6, ISLAND_STEP],
+  [4, 6, 8, 7, ISLAND_TOP],
+]
+
 export function planShop(x0: number, z0: number): ShopPlan {
   const shelves: Cell[] = []
   const at = (x: number, z: number): Cell => ({ x: x0 + x, z: z0 + z })

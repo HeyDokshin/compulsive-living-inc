@@ -2,6 +2,23 @@
 import { z } from '@sdk'
 
 const Hex = z.string()
+
+/** The light of a room's lanterns (dressing that is a `lamp`). */
+export const Lanterns = z.object({
+  /** Their color, how bright by day and in the middle of the night, how far they light (blocks). */
+  color: Hex.default('#ffc27a').meta({ color: true }),
+  day: z.number().min(0).max(4).default(0.6).meta({ label: 'by day', step: 0.05 }),
+  night: z.number().min(0).max(4).default(1.3).meta({ label: 'at night', step: 0.05 }),
+  reach: z.number().min(0.5).max(12).default(4).meta({ step: 0.1 }),
+  /** Pools of lamplight painted on the floor and the tops: how bright, when they come on, when they are full (hours of light: the sun sets at 18, see `api.time.sunHour`). */
+  strength: z.number().min(0).max(4).default(1).meta({ label: 'pools', step: 0.05 }),
+  from: z.number().min(12).max(24).default(17.5).meta({ label: 'pools from', step: 0.1 }),
+  full: z.number().min(12).max(24).default(20).meta({ label: 'pools full', step: 0.1 }),
+  /** Under each lantern where the quality level gives lamps no light of their own: radius, brightness. */
+  pool: z.tuple([z.number(), z.number()]).default([2.2, 0.8]),
+})
+export type Lanterns = z.infer<typeof Lanterns>
+
 const Key = z.object({ h: z.number().min(0).max(24), color: Hex, light: z.number().min(0).max(2) })
 export const Config = z.object({
   /** Wall slab thickness, door and window heights, trims (blocks). A door opening is 120 % of the player's height
@@ -96,6 +113,8 @@ export const Config = z.object({
   /** Where lamps get real light (`api.render.lights.max`): how bright a wall lamp lights the room, how far (blocks). */
   lampLight: z.number().min(0).max(8).default(0.55).meta({ label: 'lamp light', step: 0.05 }),
   lampReach: z.number().min(0.5).max(12).default(4.5).meta({ label: 'lamp reach', step: 0.1 }),
+  /** Lanterns among a room's dressing, unless it brings its own light for them. */
+  lanterns: Lanterns.prefault({}),
   /** A room after dark, unless it brings its own (`night` of a shell): how bright the light everywhere is (1 = as it comes) and how far its
    * color turns to the lamps' (0…1). Lamps reach a few blocks: this is what is seen by between them. */
   nightAmbient: z.number().min(0).max(4).default(1.4).meta({ label: 'night ambient', step: 0.05 }),

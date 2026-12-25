@@ -3,14 +3,13 @@ import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { repoPath, repoText } from '../../helpers/content'
 import { Config } from '../../../src/plugins/shop'
-import { dressingAt, dressingPlace, DressingSchema, wallIsCut } from '../../../src/plugins/shop/dressing'
+import { dressingAt, dressingPlace, DressingSchema } from '../../../src/plugins/rooms/dressing'
 import { COUNTER_TOP, goodSpot, planShop, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
 import { followSpot, giveWay, nextLevel, shelfCount, shelfPool } from '../../../src/plugins/shop/levels'
-import { eveningAt, layPools } from '../../../src/plugins/shop/pools'
 import { fit, ruleFor, ShowSchema } from '../../../src/plugins/shop/showing'
 
 describe('the shop room', () => {
-  // its beams, cabinets and shelves are drawn for this height (content/shop/shop.dressing.json5, tools/models/market.py)
+  // its beams, cabinets and shelves are drawn for this height (content/shop/rooms.dressing.json5, tools/models/market.py)
   it('is a hall four blocks high, as its dressing is drawn', () => {
     expect(Config.parse({}).wallHeight).toBe(4)
   })
@@ -18,7 +17,7 @@ describe('the shop room', () => {
   it('has its window sills level with the counters that stand before them, and the pots on them', () => {
     const { sill } = Config.parse({})
     expect(sill).toBeGreaterThanOrEqual(COUNTER_TOP)
-    const dressing = JSON5.parse(readFileSync(repoPath('content/shop/shop.dressing.json5'), 'utf8')) as { entries: Array<{ id: string; at: number[][] }> }
+    const dressing = JSON5.parse(readFileSync(repoPath('content/shop/rooms.dressing.json5'), 'utf8')) as { entries: Array<{ id: string; at: number[][] }> }
     const pots = dressing.entries.find((e) => e.id === 'shop:west_sill')!
     expect(pots.at.map((at) => at[1])).toEqual(pots.at.map(() => sill))
   })
@@ -161,13 +160,13 @@ describe('the dressing of the room', () => {
       return [`shop:${n.name}`, { lo: n.translation, hi: n.translation.map((v, i) => v + (top[i]! / 65535) * n.scale[i]!) }]
     }),
   )
-  const things = (read('content/shop/shop.dressing.json5') as { entries: unknown[] }).entries.map((e) => DressingSchema.parse(e))
+  const things = (read('content/shop/rooms.dressing.json5') as { entries: unknown[] }).entries.map((e) => DressingSchema.parse(e))
   /** The box each thing takes up: x0, x1, y0, y1, z0, z1. */
   const boxes = things.flatMap((t) =>
     t.at.map((spot) => {
       const m = spans.get(t.model)
       if (!m) throw new Error(`not in the pack: ${t.model}`)
-      const p = dressingPlace(t.wall, spot as [number, number, number, number?, number?])
+      const p = dressingPlace({ w: SHOP_W, d: SHOP_D }, t.wall, spot as [number, number, number, number?, number?])
       const c = Math.cos(p.rotY) * p.scale
       const k = Math.sin(p.rotY) * p.scale
       const ends = [m.lo, m.hi]
@@ -205,9 +204,9 @@ describe('the dressing of the room', () => {
   })
 
   it('grows with every level, and nothing invisible stands in the way on any', () => {
-    const count = [1, 2, 3, 4, 5].map((l) => dressingAt(things, l).reduce((n, t) => n + t.at.length, 0))
+    const count = [1, 2, 3, 4, 5].map((l) => dressingAt(things, 'shop:room', l).reduce((n, t) => n + t.at.length, 0))
     for (let i = 1; i < 5; i++) expect(count[i], `level ${i + 1}`).toBeGreaterThan(count[i - 1]!)
-    expect(dressingAt(things, 5)).toHaveLength(things.length)
+    expect(dressingAt(things, 'shop:room', 5)).toHaveLength(things.length)
     const first = boxes.filter(({ t }) => t.level === 1 && !t.flat)
     const bare = p.props.filter((c) => !first.some(({ box }) => meets(box, [c.x, c.x + 1, 0, 1, c.z, c.z + 1])))
     expect(bare).toEqual([])
@@ -222,35 +221,5 @@ describe('the dressing of the room', () => {
         !boards.some((b) => b.t.wall === t.wall && b.t.level <= t.level && meets(b.box, [box[0], box[1], box[2] - 0.1, box[2] + 0.1, box[4], box[5]])),
     )
     expect(onAir.map(({ t }) => t.id)).toEqual([])
-  })
-
-  it('goes out of sight with the wall it hangs on', () => {
-    // the usual view, from the south-east: the south and east walls are low
-    expect((['north', 'west', 'south', 'east'] as const).map((w) => wallIsCut(w, 45))).toEqual([false, false, true, true])
-    expect((['north', 'west', 'south', 'east'] as const).map((w) => wallIsCut(w, 225))).toEqual([true, true, false, false])
-  })
-})
-
-describe('lamplight painted in the shop', () => {
-  it('is cut to the floor and the tops it falls on', () => {
-    const m = layPools([[6, 6, 3, 0.5]])
-    expect(m.index.length / 6).toBeGreaterThan(2)
-    for (let i = 0; i < m.position.length; i += 3) {
-      expect(m.position[i]).toBeGreaterThanOrEqual(1)
-      expect(m.position[i]).toBeLessThanOrEqual(SHOP_W - 1)
-      expect(m.position[i + 2]).toBeLessThanOrEqual(SHOP_D - 1)
-    }
-    for (const v of m.uv) {
-      expect(v).toBeGreaterThanOrEqual(0)
-      expect(v).toBeLessThanOrEqual(1)
-    }
-    expect(layPools([[-9, -9, 1, 1]]).index).toEqual([])
-  })
-
-  it('comes on in the evening and is gone by day', () => {
-    expect(eveningAt(15.5, 17.5, 20)).toBe(0)
-    expect(eveningAt(11, 17.5, 20)).toBe(0)
-    expect(eveningAt(21.5, 17.5, 20)).toBe(1)
-    expect(eveningAt(2, 17.5, 20)).toBe(1)
   })
 })

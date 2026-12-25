@@ -1,23 +1,23 @@
 /**
  * Inside Тоша's shop: a room of its own behind the stall (floor plan: layout.ts; everything that only
- * looks — wall shelves, crates, lanterns — is data, dressing.ts). Today's goods stand on the shelves along
+ * looks — wall shelves, crates, lanterns — is data, content/shop/rooms.dressing.json5). Today's goods stand on the shelves along
  * the walls and on the island in the middle — walk up to a thing and Тоша asks if you'll take it. She
  * walks along with you, a step behind and to the side; the counter at the back is where to talk to
  * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
 import { t, type Entity, type PluginApi, type ReadonlySignal, type RegistryView, type Services } from '@sdk'
 import { wallColumn } from '@shared/roomWalls'
-import { dressingAt, dressingPlace, wallIsCut, type DressingDef, type WallSide } from './dressing'
 import { makeKeeper, type Keeper, type KeeperLook } from './keeper'
 import { Display } from './display'
-import { goodSpot, ISLAND_TOP, planShop, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
+import { goodSpot, ISLAND_TOP, planShop, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
 import { followSpot, giveWay } from './levels'
-import { eveningAt, layPools, type Pool } from './pools'
 import type { ShowDef } from './showing'
 
 type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
-type Shell = ReturnType<Services['rooms:kit']['build']>
+type Kit = Services['rooms:kit']
+type Shell = ReturnType<Kit['build']>
+type RoomDressing = NonNullable<Parameters<Kit['build']>[0]['dressing']>
 
 export const SHOP_ROOM = 'shop:room'
 const FLOOR = 8
@@ -48,14 +48,13 @@ export function setupShopRoom(
     follow: { gap: number; speed: number }
     /** How close two bodies come, and half the room one takes by the shelves (cells). */
     body: { apart: number; radius: number }
-    /** What dresses the room, and the light of its lanterns (by day and by night, how far). */
-    dressing: RegistryView<DressingDef>
+    /** The light of its lanterns, and the pools of it over the island and the aisles. */
+    light: RoomDressing['light']
+    pools: RoomDressing['pools']
     /** How goods are shown. */
     showing: RegistryView<ShowDef>
-    lamps: { color: string; day: number; night: number; reach: number }
-    /** The room after dark (see the rooms kit), and the light painted on its floor and tops. */
+    /** The room after dark (see the rooms kit). */
     night: { ambient: number; warm: number }
-    pools: { strength: number; from: number; full: number; at: Pool[]; lantern: [number, number] }
     onCounter: () => void
     /** Тоша is talking (she nods). */
     talking: () => boolean
@@ -76,6 +75,8 @@ export function setupShopRoom(
 
   // --- the room: invisible blocks, the shell, the shelves and the counter ---------------------------
   let shell: Shell | null = null
+  /** The shop's level it is dressed for. */
+  let dressedFor = 0
   const build = () => {
     const p = plan()
     const w = api.world
@@ -99,7 +100,9 @@ export function setupShopRoom(
     shell = null
     const kit = api.services.find('rooms:kit')
     if (!kit) return
+    dressedFor = opts.shop.level()
     shell = kit.build({
+      dressing: { set: SHOP_ROOM, level: dressedFor, light: opts.light, pools: opts.pools, tops: SHOP_TOPS },
       box: { x0: p.x0, z0: p.z0, w: W, d: D },
       floorY: FLOOR + 1,
       night: opts.night,
@@ -124,116 +127,6 @@ export function setupShopRoom(
         { cells: p.counter, body: { material: 'house:panel', color: '#b5824f' }, top: TOP, height: TILL_TOP },
       ],
     })
-  }
-
-  // --- what dresses it: the things of a wall are drawn together and go with it ------------------------
-  const dressed: Array<{ wall: WallSide | undefined; obj: Obj }> = []
-  const lanterns: Array<{ wall: WallSide | undefined; x: number; y: number; z: number }> = []
-  const lampColor = new T.Color()
-  /** The shop's level it is dressed for, and what the last level leaves: it goes when the new things are drawn. */
-  let dressedFor = 0
-  const leaving: Obj[] = []
-  const clearLeaving = () => {
-    for (const obj of leaving) {
-      api.render.remove(obj)
-      // (what the engine already freed with the plugin has no way of its own left)
-      ;(obj.userData.dispose as (() => void) | undefined)?.()
-    }
-    leaving.length = 0
-  }
-  const undress = () => {
-    for (const d of dressed) leaving.push(d.obj)
-    dressed.length = 0
-    lanterns.length = 0
-  }
-  const dress = () => {
-    undress()
-    dressedFor = opts.shop.level()
-    const p = plan()
-    type Things = Parameters<PluginApi['render']['models']['still']>[0][number][]
-    const by = new Map<WallSide | undefined, Things>()
-    for (const def of dressingAt(opts.dressing.all(), dressedFor)) {
-      const wall = def.stays ? undefined : def.wall
-      const things = by.get(wall) ?? []
-      by.set(wall, things)
-      for (const spot of def.at) {
-        const at = dressingPlace(def.wall, spot)
-        const thing = { ...at, model: def.model, palette: def.palette, x: p.x0 + at.x, y: FLOOR + 1 + at.y, z: p.z0 + at.z }
-        things.push(thing)
-        if (def.lamp) lanterns.push({ wall, x: thing.x, y: thing.y + 0.2, z: thing.z })
-      }
-    }
-    for (const [wall, things] of by) dressed.push({ wall, obj: api.render.add(api.render.models.still(things), { cull: true }) })
-    layLight()
-  }
-  // the light painted on the floor and the tops: it brightens what is under it, so the wood keeps its grain
-  let light: { mesh: InstanceType<Three['Mesh']>; geo: InstanceType<Three['BufferGeometry']>; mat: InstanceType<Three['MeshBasicMaterial']> } | null = null
-  let lightFor = -1
-  const round = document.createElement('canvas')
-  round.width = round.height = 128
-  const pen = round.getContext('2d')!
-  const fade = pen.createRadialGradient(64, 64, 0, 64, 64, 64)
-  for (let i = 0; i <= 8; i++) {
-    const k = Math.round(255 * (1 - i / 8) ** 2 * (1 + i / 4))
-    fade.addColorStop(i / 8, `rgb(${k},${k},${k})`)
-  }
-  pen.fillStyle = fade
-  pen.fillRect(0, 0, 128, 128)
-  const roundTex = new T.CanvasTexture(round)
-  api.onDispose(() => roundTex.dispose())
-  const noLight = () => {
-    if (!light) return
-    api.render.remove(light.mesh)
-    light.geo.dispose()
-    light.mat.dispose()
-    light = null
-  }
-  const layLight = () => {
-    noLight()
-    lightFor = api.render.lights.max
-    const p = plan()
-    const [r, k] = opts.pools.lantern
-    const under: Pool[] = lightFor > 0 ? [] : lanterns.map((l) => [l.x - p.x0, l.z - p.z0, r, k])
-    const m = layPools([...opts.pools.at, ...under])
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.BufferAttribute(m.position, 3))
-    geo.setAttribute('uv', new T.BufferAttribute(m.uv, 2))
-    geo.setAttribute('color', new T.BufferAttribute(m.color, 3))
-    geo.setIndex(m.index)
-    const mat = api.render.stylize(
-      new T.MeshBasicMaterial({
-        map: roundTex,
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        blending: T.CustomBlending,
-        blendSrc: T.DstColorFactor,
-        blendDst: T.OneFactor,
-        blendSrcAlpha: T.ZeroFactor,
-        blendDstAlpha: T.OneFactor,
-      }),
-    )
-    const mesh = api.render.add(new T.Mesh(geo, mat), { cull: true })
-    mesh.position.set(p.x0, FLOOR + 1, p.z0)
-    mesh.renderOrder = 3
-    mesh.visible = false
-    light = { mesh, geo, mat }
-  }
-  const showDressing = () => {
-    const cam = api.render.camera
-    const yaw = cam.shotWeight > 0 ? cam.viewYaw : cam.targetYaw
-    for (const d of dressed) d.obj.visible = !d.wall || !wallIsCut(d.wall, yaw)
-    if (lightFor !== api.render.lights.max) layLight()
-    if (light) {
-      const shine = eveningAt(api.time.sunHour, opts.pools.from, opts.pools.full) * opts.pools.strength
-      light.mesh.visible = shine > 0.005
-      light.mat.color.set(opts.lamps.color).multiplyScalar(shine)
-    }
-    if (!api.render.lights.max) return
-    const { day, night, reach, color } = opts.lamps
-    const dark = (1 + Math.cos((api.time.sunHour / 24) * Math.PI * 2)) / 2
-    lampColor.set(color)
-    for (const l of lanterns) if (!l.wall || !wallIsCut(l.wall, yaw)) api.render.lights.add(l.x, l.y, l.z, lampColor, day + (night - day) * dark, reach)
   }
 
   // --- the goods on display ------------------------------------------------------------------------
@@ -296,11 +189,9 @@ export function setupShopRoom(
     before: ['scenes:gesture'],
     run: ({ dt }) => {
       if (!inside()) return
-      clearLeaving()
       if (shownVersion !== opts.version.value) display()
       // grown while you are inside: what the new level brings is put up at once
-      if (dressedFor !== opts.shop.level()) dress()
-      showDressing()
+      if (dressedFor !== opts.shop.level()) shell?.dress((dressedFor = opts.shop.level()))
       if (!tosha) {
         tosha = makeKeeper(api, opts.look)
         const keeper = tosha.obj
@@ -360,7 +251,6 @@ export function setupShopRoom(
   })
   const show = () => {
     build()
-    dress()
     group.visible = true
     display()
   }
@@ -372,9 +262,6 @@ export function setupShopRoom(
   const leave = () => {
     shell?.dispose()
     shell = null
-    undress()
-    clearLeaving()
-    noLight()
     group.visible = false
     clearDisplay()
     tosha?.remove()
