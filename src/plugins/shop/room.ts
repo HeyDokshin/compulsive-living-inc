@@ -57,6 +57,8 @@ export function setupShopRoom(
     night: { ambient: number; warm: number }
     pools: { strength: number; from: number; full: number; at: Pool[]; lantern: [number, number] }
     onCounter: () => void
+    /** The player has come in and stands in the room (the picture is open), and Тоша is there. */
+    arrived: () => void
     /** Тоша is talking (she nods). */
     talking: () => boolean
   },
@@ -268,6 +270,8 @@ export function setupShopRoom(
 
   // --- Тоша behind the counter ------------------------------------------------------------------------
   let tosha: Keeper | null = null
+  /** This visit's player was told in (`arrived`). */
+  let met = false
   const players = api.entities.query('player', 'transform')
   /** Where she walks to (kept between frames, no allocation). */
   const goal = { x: 0, z: 0 }
@@ -311,6 +315,10 @@ export function setupShopRoom(
         goal.z = keeper.position.z
         group.add(keeper)
       }
+      if (!met && !api.interiors.changing) {
+        met = true
+        opts.arrived()
+      }
       const keeper = tosha.obj
       for (const pl of players) {
         // walk along: to a spot a little behind and beside the player, when they've moved off
@@ -328,7 +336,8 @@ export function setupShopRoom(
           if (room(nx, keeper.position.z)) keeper.position.x = nx
           if (room(keeper.position.x, nz)) keeper.position.z = nz
         }
-        const face = walking ? Math.atan2(gx, gz) : Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
+        const to = Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
+        const face = walking ? Math.atan2(gx, gz) : (api.services.find('cutscene:talk')?.cheat(to) ?? to)
         const d = Math.atan2(Math.sin(face - keeper.rotation.y), Math.cos(face - keeper.rotation.y))
         keeper.rotation.y += d * Math.min(1, dt * 6)
         // out through the door
@@ -379,6 +388,7 @@ export function setupShopRoom(
     clearDisplay()
     tosha?.remove()
     tosha = null
+    met = false
   }
   api.events.on('interior:changed', ({ id }) => {
     if (id !== SHOP_ROOM) return leave()
@@ -387,6 +397,7 @@ export function setupShopRoom(
   api.events.on('session:started', () => {
     if (!inside()) return
     show()
+    met = true // (they were here already)
     // saved where furniture stands now: back to the door
     for (const pl of players) if (blocked(Math.floor(pl.transform.x), Math.floor(pl.transform.z))) Object.assign(pl.transform, entry())
   })

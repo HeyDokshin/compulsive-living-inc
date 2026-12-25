@@ -1,0 +1,75 @@
+/** What stands between a shot's camera and the two it is of: the clearest side is filmed from. */
+import type { Entity, PluginApi } from '@sdk'
+import type { Shot, ShotInput } from './shot'
+
+/** Seen from here, a head is about so wide to each side (blocks), and the breast is so far under the eyes. */
+const ACROSS = 0.38
+const BREAST = 0.55
+/** The way to the camera is walked in such steps (blocks), from in front of the face; so far out things still loom in the picture. */
+const STEP = 0.25
+const FROM = 0.45
+const REACH = 7
+/** What stands beyond the cut is not in the picture, but the camera looks out of it: it counts for so little… */
+const BEYOND = 0.12
+/** …and something that thins out before the two (a tree) for so much of what stays. */
+const THINS = 0.5
+
+type Face = { readonly x: number; readonly y: number; readonly z: number }
+
+/** How much hides the two faces from a shot (0: nothing): `a` counts twice, it is who talks to the player. */
+export function clearView(api: PluginApi, eyes: () => number) {
+  const tall = (b: Entity | undefined, y: number, ground: number) => !!b && !b.villager && !b.player && y < ground + (b.blocker?.h ?? 3)
+  /** Something standing at (x, z) reaches height y — a tree's crown spreads over the cells around it too. */
+  const stands = (x: number, y: number, z: number): boolean => {
+    const { world } = api
+    const ground = world.surfaceY(x, z)
+    if (tall(world.blockerAt(x, z), y, ground)) return true
+    if (y < ground + 1.2) return false
+    return (
+      tall(world.blockerAt(x + 1, z), y, ground) ||
+      tall(world.blockerAt(x - 1, z), y, ground) ||
+      tall(world.blockerAt(x, z + 1), y, ground) ||
+      tall(world.blockerAt(x, z - 1), y, ground)
+    )
+  }
+  return (s: Shot, a: Face, b: Face): number => {
+    const yaw = (s.yaw * Math.PI) / 180
+    const pitch = (s.pitch * Math.PI) / 180
+    const ux = Math.sin(yaw) * Math.cos(pitch)
+    const uz = Math.cos(yaw) * Math.cos(pitch)
+    const uy = Math.sin(pitch)
+    let score = 0
+    for (let ray = 0; ray < 6; ray++) {
+      const f = ray < 3 ? a : b
+      const side = ((ray % 3) - 1) * ACROSS
+      const fx = f.x + Math.cos(yaw) * side
+      const fz = f.z - Math.sin(yaw) * side
+      // (where the cut is on the way from this face)
+      const cut = s.clip - ((f.x - s.x) * Math.sin(yaw) + (f.z - s.z) * Math.cos(yaw))
+      for (let d = FROM; d < REACH; d += STEP) {
+        const x = Math.floor(fx + ux * d)
+        const y = f.y + eyes() + uy * d
+        const z = Math.floor(fz + uz * d)
+        const solid = api.world.isSolid(x, Math.floor(y), z) || api.world.isSolid(x, Math.floor(y - BREAST), z)
+        if (!solid && !stands(x, y, z)) continue
+        score += (solid ? 1 : THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1)
+      }
+    }
+    return score
+  }
+}
+
+/** Of the two sides and the turns `sides` from each, set `input` to the clearest; straight from the near side when all are as clear. */
+export function clearest(input: ShotInput, sides: readonly number[], shot: (i: ShotInput) => Shot, hidden: (s: Shot) => number, aside: number): void {
+  let least = Infinity
+  let [flip, turn] = [false, 0]
+  for (const far of [false, true])
+    for (const degrees of sides) {
+      input.flip = far
+      input.turn = degrees
+      const cost = hidden(shot(input)) + (Math.abs(degrees) / 45 + Number(far)) * aside
+      if (cost < least) [least, flip, turn] = [cost, far, degrees]
+    }
+  input.flip = flip
+  input.turn = turn
+}

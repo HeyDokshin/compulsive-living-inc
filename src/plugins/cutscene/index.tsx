@@ -1,16 +1,18 @@
 /**
  * Conversations as little scenes: when a dialogue opens, the camera glides down from the island view
  * to a low close-up of the two characters, the player steps up and both turn to each other, black
- * bars slide in, and the faces come alive — the one speaking moves their lips and shows what the
- * line says, the other reacts. It is one still shot with the two of them in it; it moves only to
- * take in someone else who joins. Everything in front of them is cut away.
+ * bars slide in, and the faces come alive — the one speaking moves their lips with the letters and shows
+ * what the line says, the other listens with the mouth shut and reacts. It is one still shot with the two of
+ * them in it, from the clearest side; it moves only to take in someone else who joins. Everything in front of
+ * them is cut away.
  *
  * Plugins mark their dialogue windows with `cutscene:talk.conversation(windowId, () => who)` and
- * report lines and typing (`line`, `typing`); the rest happens here. The player can turn the
+ * report lines, typing and letters (`line`, `typing`, `letter`); the rest happens here. The player can turn the
  * close-ups off in the settings; faces still play then.
  */
 import { definePlugin, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
-import { shotFor, standOff, type ShotInput } from './shot'
+import { clearest, clearView } from './clearView'
+import { cheatTo, shotFor, standOff, type ShotInput } from './shot'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 /** A character: an entity, or a rig object a plugin placed itself (the shopkeeper). */
@@ -22,10 +24,12 @@ export interface Cutscene {
   conversation(windowId: string, who: () => Target | null | undefined): void
   /** Start a conversation by hand (it ends with `end`); during one, turn to someone else (the camera moves, no cut). */
   begin(who: Target): void
-  /** A line they say: their face shows what it says (a leading `[joy]` tag wins). */
-  line(text: string): void
+  /** A line said by `speaker` (default: whom the player talks with): their face shows what it says (a leading `[joy]` tag wins). */
+  line(text: string, speaker?: Target | null): void
   /** Their line is being typed: lips move. */
-  typing(on: boolean): void
+  typing(on: boolean, speaker?: Target | null): void
+  /** Letter `at` of the line was typed: the lips of whoever is speaking take its form (from `ui.Dialogue`'s `onBlip`). */
+  letter(at: number, text: string): void
   end(): void
   readonly active: boolean
   /** How far apart (blocks, across the ground) the player and whom they talk to stand; null outside a conversation. */
@@ -50,19 +54,25 @@ const Config = z.object({
   blendIn: z.number().min(0.05).max(4).default(0.9).meta({ label: 'blend in (s)', step: 0.05 }),
   blendOut: z.number().min(0.05).max(4).default(0.7).meta({ label: 'blend out (s)', step: 0.05 }),
   /** Zoom of the close-up (the usual view is 1…6). */
-  zoom: z.number().min(1).max(20).default(5.6).meta({ step: 0.1 }),
+  zoom: z.number().min(1).max(20).default(8.4).meta({ step: 0.1 }),
   /** The two fit when they stand this far apart (blocks); farther apart, the shot widens. */
   fit: z.number().min(0.5).max(8).default(1.8).meta({ step: 0.1 }),
   /** Camera height in degrees above the ground (the island view is higher). */
-  pitch: z.number().min(2).max(60).default(15).meta({ step: 1 }),
+  pitch: z.number().min(2).max(60).default(12).meta({ step: 1 }),
+  /** The camera looks at this height above the feet (blocks): the faces stand over the words. */
+  focus: z.number().min(0).max(3).default(0.72).meta({ step: 0.02 }),
   /** The screen shape (width / height) the two-shot is composed for: on a narrower one (a phone upright) it widens. */
   aspect: z.number().min(0.3).max(3).default(1.3).meta({ step: 0.05 }),
   /** Height of the faces above the feet (blocks). */
-  eyeHeight: z.number().min(0).max(3).default(0.95).meta({ step: 0.05 }),
-  /** Everything nearer to the camera than this many blocks in front of the focus is cut away… */
-  clip: z.number().min(0.5).max(30).default(8.5).meta({ step: 0.1 }),
-  /** …but never the two talking: the cut stays this far in front of the nearer one (blocks). */
-  clipMargin: z.number().min(0.2).max(4).default(0.9).meta({ label: 'clip margin', step: 0.05 }),
+  eyeHeight: z.number().min(0).max(3).default(1.05).meta({ step: 0.05 }),
+  /** Everything nearer to the camera than this in front of the nearer of the two (blocks) is cut away. */
+  clipMargin: z.number().min(0.2).max(4).default(0.7).meta({ label: 'clip margin', step: 0.05 }),
+  /** A tree standing before anything this near to the middle between them (blocks) opens. */
+  clear: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
+  /** Where the camera may go round them for a clearer view (degrees from square on, at either side)… */
+  sides: z.array(z.number().min(-80).max(80)).default([0, 15, -15, 30, -30]),
+  /** …and how much must be in the way before it goes to the far side, or this far round (45°). */
+  aside: z.number().min(0).max(20).default(0.8).meta({ step: 0.1 }),
   /** How quickly the shot goes over to someone else who joins (1/s). */
   follow: z.number().min(0.5).max(20).default(2.6).meta({ step: 0.1 }),
   /** The player steps up (or back) to this distance from whom they talk to (blocks)… */
@@ -75,8 +85,10 @@ const Config = z.object({
   footprint: z.number().min(0.05).max(0.49).default(0.3).meta({ step: 0.01 }),
   /** How quickly both turn to face each other (1/s). */
   turnSpeed: z.number().min(0.5).max(30).default(8).meta({ label: 'turn speed', step: 0.5 }),
-  /** Degrees both turn from each other towards the camera ("cheating"), so their faces show. */
-  cheat: z.number().min(0).max(60).default(28).meta({ step: 1 }),
+  /** Both turn from each other towards the camera ("cheating") until it sees them this far from the front (degrees), so
+   * their faces show (heads and eyes go the rest of the way to each other); nobody turns away by more than `cheat`. */
+  facing: z.number().min(0).max(90).default(24).meta({ step: 1 }),
+  cheat: z.number().min(0).max(90).default(82).meta({ step: 1 }),
   /** Seconds a line's expression stays on the speaker's face. */
   lineSeconds: z.number().min(0.5).max(20).default(4).meta({ step: 0.1 }),
   /** How often someone speaking moves their hands or head with a line (0…1). */
@@ -101,6 +113,8 @@ const ECHO: Partial<Record<Expression, Expression>> = {
 /** What someone does with their body while saying something glad, or anything else. */
 const GLAD = ['cheer', 'clap', 'wave', 'nod'] as const
 const CALM = ['nod', 'nod', 'wave'] as const
+const NODS = ['nod'] as const
+const RAD = Math.PI / 180
 
 export default definePlugin({
   id: 'cutscene',
@@ -135,7 +149,11 @@ export default definePlugin({
 
     // --- the scene ---------------------------------------------------------------------------------
     let who: Target | null = null
+    /** Whose line is said now. */
+    let speaker: Target | null = null
     let window_: string | null = null
+    /** An open conversation window whose other one is not there yet. */
+    let waiting: string | null = null
     const player = () => api.entities.player()
     const isObj = (t: Target): t is Obj => (t as Obj).isObject3D === true
     const pos = new T.Vector3()
@@ -151,37 +169,50 @@ export default definePlugin({
       return true
     }
 
+    /** Who speaks moves the lips, the other one listens. */
+    const hears = (by: Target) => {
+      const f = faces()
+      const p = player()
+      if (speaker && speaker !== by) f?.talk(speaker, false)
+      speaker = by
+      if (who) f?.listen(who, by !== who)
+      if (p) f?.listen(p, by !== p)
+    }
+    const release = (t: Target) => {
+      const f = faces()
+      f?.look(t, null)
+      f?.talk(t, false)
+      f?.listen(t, false)
+    }
     const begin = (t: Target) => {
       const p = player()
       if (!p) return
       const was = who
+      if (was === t) return // (their next line)
       who = t
       framed = false
       stood = false
       const f = faces()
-      if (was && was !== t) {
-        f?.look(was, null)
-        f?.talk(was, false)
-      }
+      if (was) release(was)
       f?.look(t, p)
       f?.look(p, t)
+      hears(t)
       if (was) return // already in a scene: the shot glides over to them
-      flip = false
       startYaw = cam.viewYaw
       if (!closeups()) return
       // (the shot starts where the camera is now: no jump)
-      take = cam.shot(cfg.blendIn, { clip: cfg.clip })
+      take = cam.shot(cfg.blendIn)
+      take.indoors = true
+      take.clear = cfg.clear
       bars.value = true
       shot = api.control.hold('cutscene:talk', { hideHud: true })
     }
     const end = () => {
       if (!who) return
-      const f = faces()
       const p = player()
-      f?.look(who, null)
-      f?.talk(who, false)
-      if (p) f?.look(p, null)
-      who = null
+      release(who)
+      if (p) release(p)
+      who = speaker = null
       window_ = null
       take?.end(cfg.blendOut)
       take = null
@@ -189,42 +220,43 @@ export default definePlugin({
       shot = shot?.() ?? null
     }
 
+    const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!
+    /** A gesture, unless they are at one: by the rig's own clip for one a plugin placed itself. */
+    const move = (t: Target, name: (typeof GLAD | typeof CALM)[number]) => {
+      if (isObj(t)) api.render.models.skinned(t)?.once(name)
+      else if (t.biped && !t.biped.action) t.biped.action = { name, t: 0 }
+    }
+
     const service: Cutscene = {
       conversation: (id, fn) => void windows.set(id, fn),
       begin,
       end,
-      line(text) {
+      line(text, by) {
         if (!who) return
-        const f = faces()
-        const expr = f?.ofLine(text)
-        // body language for entities with a two-legged rig
-        const e = isObj(who) ? null : (who as Entity)
-        if (e?.biped && !e.biped.action) {
-          if (expr === 'sad') e.biped.action = { name: 'sad', t: 0 }
-          else if (Math.random() < cfg.gestures) {
-            const moves = expr === 'joy' || expr === 'love' ? GLAD : CALM
-            e.biped.action = { name: moves[Math.floor(Math.random() * moves.length)]!, t: 0 }
-          }
-        }
-        // …and for a skinned one that a plugin placed itself
-        if (isObj(who) && expr) {
-          const moves = expr === 'joy' || expr === 'love' ? GLAD : CALM
-          if (expr === 'sad') api.render.models.skinned(who)?.once('sad')
-          else if (Math.random() < cfg.gestures) api.render.models.skinned(who)?.once(moves[Math.floor(Math.random() * moves.length)]!)
-        }
-        if (!f || !expr) return
-        f.show(who, expr, cfg.lineSeconds)
-        const echo = ECHO[expr]
+        const says = by ?? who
         const p = player()
-        if (echo && p) f.show(p, echo, cfg.lineSeconds * 0.6)
-        // …and the player listens with their whole self: a nod, a wave back, a clap
-        if (p?.biped && !p.biped.action && Math.random() < cfg.answers) {
-          const moves = expr === 'joy' || expr === 'love' ? GLAD : CALM
-          p.biped.action = { name: moves[Math.floor(Math.random() * moves.length)]!, t: 0 }
-        }
+        const hearer = says === who ? p : who
+        hears(says)
+        const f = faces()
+        const expr = f?.ofLine(text) ?? null
+        const glad = expr === 'joy' || expr === 'love'
+        // body language: hands and nods now and then (not of the sad: they only hang their heads a little, see `faces`)
+        if (expr !== 'sad' && Math.random() < cfg.gestures) move(says, pick(glad ? GLAD : CALM))
+        if (f && expr) f.show(says, expr, cfg.lineSeconds)
+        const echo = expr && ECHO[expr]
+        if (!hearer) return
+        if (f && echo) f.show(hearer, echo, cfg.lineSeconds * 0.6)
+        // …and who listens does so with their whole self: a nod, a wave back, a clap
+        if (Math.random() < cfg.answers) move(hearer, pick(glad ? GLAD : NODS))
       },
-      typing(on) {
-        if (who) faces()?.talk(who, on)
+      typing(on, by) {
+        const says = by ?? who
+        if (!who || !says) return
+        if (on) hears(says)
+        faces()?.talk(says, on)
+      },
+      letter(at, text) {
+        if (speaker) faces()?.letter(speaker, at, text)
       },
       get active() {
         return who !== null
@@ -236,33 +268,36 @@ export default definePlugin({
       },
       cheat(rotY) {
         if (!who || cam.shotWeight === 0) return rotY
-        // the camera looks along -(sin yaw, cos yaw): facing it means rotY = viewYaw
-        const toCam = (cam.viewYaw * Math.PI) / 180
-        const d = Math.atan2(Math.sin(toCam - rotY), Math.cos(toCam - rotY))
-        const most = (cfg.cheat * Math.PI) / 180
-        return rotY + Math.max(-most, Math.min(most, d)) * cam.shotWeight
+        // (the camera looks along -(sin yaw, cos yaw): facing it means rotY = yaw)
+        const to = cheatTo(rotY, goal.yaw * RAD, cfg.facing * RAD, cfg.cheat * RAD)
+        return rotY + (to - rotY) * cam.shotWeight
       },
     }
     api.services.provide('cutscene:talk', service)
 
     api.events.on('ui:opened', ({ id }) => {
       const fn = windows.get(id)
-      const t = fn?.()
+      if (!fn) return
+      const t = fn()
+      // (nobody there yet: a keeper who is only being placed. It begins as soon as there is)
+      waiting = t ? null : id
       if (!t) return
       end()
       window_ = id
       begin(t)
     })
     api.events.on('ui:closed', ({ id }) => {
+      if (id === waiting) waiting = null
       if (id === window_) end()
     })
 
     // --- every frame: the shot follows the two, they face each other --------------------------------
     const p0 = new T.Vector3()
     const n0 = new T.Vector3()
-    const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, aspect: 1, cfg }
-    /** Side of the shot chosen at the start (and kept unless it gets blocked). */
-    let flip = false
+    const lens = { half: 1, spread: 1 }
+    const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, lens, cfg }
+    const hiding = clearView(api, () => cfg.eyeHeight)
+    const hidden = (s: ReturnType<typeof shotFor>) => hiding(s, n0, p0)
     /** The shot of these two is taken: it stays as it is. */
     let framed = false
     const goal = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1, clip: 1 }
@@ -276,6 +311,12 @@ export default definePlugin({
       id: 'shot',
       phase: 'frame',
       run: ({ dt }) => {
+        const late = waiting && !who ? windows.get(waiting)?.() : null
+        if (late) {
+          window_ = waiting
+          waiting = null
+          begin(late)
+        }
         const t = who
         const p = player()
         if (!t || !p?.transform || !posOf(t, n0)) return
@@ -306,26 +347,26 @@ export default definePlugin({
         if (!isObj(t) && t.transform && !t.villager) turn(t.transform, service.cheat(Math.atan2(-dx, -dz)), k)
         if (!closeups() || !take) return
         if (moving || !framed) {
-          p0.set(pt.x, pt.y, pt.z)
-          input.px = p0.x
-          input.py = p0.y
-          input.pz = p0.z
+          input.py = pt.y
           input.nx = n0.x
           input.ny = n0.y
           input.nz = n0.z
           input.aspect = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
           // sides are chosen against the view the conversation started from (the shot moves the view)
           input.viewYaw = startYaw
-          input.flip = flip
-          // pick a side the camera can see the two from
+          const c = api.engineConfig.camera
+          lens.half = c.viewSize / 2
+          lens.spread = Math.tan((c.fov / 2) * RAD)
           if (!framed) {
-            const here = blocked(shotFor(input), n0, p0)
-            if (here > 0) {
-              input.flip = !flip
-              if (blocked(shotFor(input), n0, p0) < here) flip = !flip
-              input.flip = flip
-            }
+            // the side it is seen best from, once they have stepped up
+            const near = stood || dist > cfg.talkDistance * 4 ? 1 : cfg.talkDistance / Math.max(dist, 0.1)
+            p0.set(n0.x - dx * near, pt.y, n0.z - dz * near)
+            input.px = p0.x
+            input.pz = p0.z
+            clearest(input, cfg.sides, shotFor, hidden, cfg.aside)
           }
+          input.px = pt.x
+          input.pz = pt.z
           Object.assign(goal, shotFor(input))
           framed = true
         }
@@ -341,46 +382,6 @@ export default definePlugin({
         s.clip += (goal.clip - s.clip) * f
       },
     })
-
-    /** Something standing at (x, z) reaches height y — a tree's crown spreads over the cells around it too. */
-    const standsThere = (x: number, y: number, z: number): boolean => {
-      const ground = api.world.surfaceY(x, z)
-      const tall = (b: Entity | undefined) => !!b && y < ground + (b.blocker?.h ?? 3)
-      if (tall(api.world.blockerAt(x, z))) return true
-      if (y < ground + 1.2) return false
-      return (
-        tall(api.world.blockerAt(x + 1, z)) || tall(api.world.blockerAt(x - 1, z)) || tall(api.world.blockerAt(x, z + 1)) || tall(api.world.blockerAt(x, z - 1))
-      )
-    }
-
-    /** How much blocks or things standing there hide the faces from this shot (0 = a clear view). */
-    const blocked = (s: { yaw: number; pitch: number; clip: number }, speaker: typeof pos, listener: typeof pos): number => {
-      const yaw = (s.yaw * Math.PI) / 180
-      const pitch = (s.pitch * Math.PI) / 180
-      const ux = Math.sin(yaw) * Math.cos(pitch)
-      const uz = Math.cos(yaw) * Math.cos(pitch)
-      const uy = Math.sin(pitch)
-      // walk from each face towards the camera, up to where the shot cuts things away; the speaker's
-      // face and near things count more
-      // across the screen: a head is about a block wide, so look past both its sides too
-      const rx = Math.cos(yaw)
-      const rz = -Math.sin(yaw)
-      let score = 0
-      for (let ray = 0; ray < 6; ray++) {
-        const f = ray < 3 ? speaker : listener
-        const weight = ray < 3 ? 2 : 1
-        const side = ((ray % 3) - 1) * 0.4
-        for (let d = 0.45; d < s.clip; d += 0.25) {
-          const x = Math.floor(f.x + rx * side + ux * d)
-          const y = f.y + cfg.eyeHeight + uy * d
-          const z = Math.floor(f.z + rz * side + uz * d)
-          // at face height and at body height
-          const hit = api.world.isSolid(x, Math.floor(y), z) || api.world.isSolid(x, Math.floor(y - 0.6), z) || standsThere(x, y, z)
-          if (hit) score += (s.clip - d) * weight
-        }
-      }
-      return score
-    }
 
     // --- black bars --------------------------------------------------------------------------------
     api.ui.slot('screen', () => {

@@ -13,7 +13,7 @@ import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
 import { ShowSchema, type ShowDef } from './showing'
 import { nextLevel, shelfCount, shelfPool } from './levels'
-import { SHOP_ROOM, setupShopRoom } from './room'
+import { setupShopRoom } from './room'
 import english from './shop.en.json'
 
 // English under the Russian text: the shopkeeper's lines and the shelves
@@ -355,17 +355,17 @@ export default definePlugin({
       night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
       pools: cfg.pools,
       onCounter: () => void api.ui.open('shop:counter'),
+      // the first visit of a day: Тоша tells what's new
+      arrived: () => {
+        if (newsDay === api.time.dayIndex) return
+        // not over the first day's introduction (Тоша hands the kit over in a scene of her own)
+        if (api.services.find('onboarding:stage')?.value !== 'done') return
+        if (api.services.find('scenes:play')?.current.value) return
+        newsDay = api.time.dayIndex
+        news.value = true
+        api.ui.open('shop:counter')
+      },
       talking: () => talking,
-    })
-    // the first visit of a day: Тоша tells what's new
-    api.events.on('interior:changed', ({ id }) => {
-      if (id !== SHOP_ROOM || newsDay === api.time.dayIndex) return
-      // not over the first day's introduction (Тоша hands the kit over in a scene of her own)
-      if (api.services.find('onboarding:stage')?.value !== 'done') return
-      if (api.services.find('scenes:play')?.current.value) return
-      newsDay = api.time.dayIndex
-      news.value = true
-      api.ui.open('shop:counter')
     })
     api.registry('interactions').register({
       id: 'shop:talk',

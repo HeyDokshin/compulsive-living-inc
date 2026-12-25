@@ -395,7 +395,7 @@ function GuestTalk({
         speaker={`${t(g.name)}, ${t(g.animal)} · ${t(ev.name)}`}
         {...said}
         typeSpeed={g.speed}
-        onBlip={(i, s) => voiceBlip(api, g.voice, i, s)}
+        onBlip={(i, s) => (voiceBlip(api, g.voice, i, s), scene?.letter(i, s))}
         onTyping={(on) => scene?.typing(on)}
         onLine={(t) => scene?.line(t)}
       >

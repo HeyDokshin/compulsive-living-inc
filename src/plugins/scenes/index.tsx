@@ -111,6 +111,8 @@ declare module '@sdk' {
 
 interface Line {
   speaker: string
+  /** Who says it, if they are there. */
+  who: Target | undefined
   text: string
   cast: Cast
   ask: Array<{ label: string; goto?: string }>
@@ -423,7 +425,7 @@ export default definePlugin({
         }
         const name = s.say === 'player' && !script.cast.player ? vars.player! : fill(t(cast.name), vars, keyLabel)
         const ask = (s.ask ?? []).map((c) => ({ ...c, label: fill(t(c.label), vars, keyLabel) }))
-        line.value = { speaker: cast.title ? `${name}, ${t(cast.title)}` : name, text, cast, ask, answer }
+        line.value = { who, speaker: cast.title ? `${name}, ${t(cast.title)}` : name, text, cast, ask, answer }
         // skipping the scene answers too
         void waitUntil(() => answered).then(() => answer(undefined))
       })
@@ -661,9 +663,9 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
         text={line.text}
         said={line}
         typeSpeed={line.cast.speed}
-        onBlip={(i, s) => voiceBlip(api, line.cast.voice, i, s)}
-        onTyping={(on) => (onTyping(on), scene?.typing(on))}
-        onLine={(t) => scene?.line(t)}
+        onBlip={(i, s) => (voiceBlip(api, line.cast.voice, i, s), scene?.letter(i, s))}
+        onTyping={(on) => (onTyping(on), scene?.typing(on, line.who))}
+        onLine={(t) => scene?.line(t, line.who)}
       >
         <ui.Choices
           even={line.ask.length > 2}
