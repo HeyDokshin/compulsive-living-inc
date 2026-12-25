@@ -24,8 +24,10 @@ export interface Sole {
 }
 
 /** How fast (a second, see `ease`) a foot gives up what it is off by: landed, in the air, stepping back into its place, tilting to the ground. */
-const LAND = 45
+const LAND = 50
 const SWING = 20
+/** Share of its speed over the ground a foot still has as it lands: the sole grips. */
+const SLIDE = 0.4
 const STEP = 28
 const TILT = 24
 /** The hips: down to what the legs reach, and how they give when the body is dropped or lifted. */
@@ -41,16 +43,23 @@ const LOWEST = 0.4
 const FOLDED = 0.5
 /** A foot in the air minds the ground this many seconds ahead. */
 const AHEAD = 0.05
-/** Standing, a foot this far from its place (leg lengths; radians) steps back to it; this far, it does not wait for the other. */
+/** Standing, a foot this far from its place (leg lengths; radians) steps back to it. */
 const ASTRAY = 0.2
 const ASKEW = 0.3
-const FAR = 1.1
-/** Stretched further than this (leg lengths) a foot is torn off the ground, whatever the clip says; the ground it finds is no higher or lower than this. */
-const TORN = 0.99
+/** This far from where the clip has it, it is let go (walking on, a clip that lingers over its step falls behind a good deal). */
+const FAR = 1.5
+/**
+ * Stretched further than this (leg lengths) a foot that trails the hip so far on its way is torn off the ground, whatever the clip says.
+ * One that lands ahead may be out of reach for a moment: the leg lands straight and the hips are still on their way down.
+ */
+const TORN = 1
+const TRAILS = 0.3
+const TORN_AHEAD = 1.12
+/** The ground it finds is no higher or lower than this. */
 const TALL = 0.8
 /** How fast a foot gets out of the ground that rose under it. */
 const OUT = 60
-/** …and turned further than this: standing, and on the way (one does not walk round on the ball of a foot for long). */
+/** …or turned further than this: standing, and on the way (one does not walk round on the ball of a foot for long). */
 const TWISTED = 1.1
 const PIVOT = 0.55
 /** Such a step: seconds, and how high (leg lengths). */
@@ -141,6 +150,8 @@ const place = (out: Vector3, at: Vector3, scale: number, q: Quaternion, from: Ve
 export class FootPlacement {
   private readonly root = v3()
   private readonly lastRoot = v3()
+  /** Which way the body goes over the ground (none: it stands). */
+  private readonly going = v3()
   private readonly scale = v3()
   private readonly a = v3()
   private readonly b = v3()
@@ -196,6 +207,7 @@ export class FootPlacement {
     // (a frame of no length: everything stays, but the pose is a new one)
     const h = dt > 0 ? dt : 1 / 240
     const fall = fresh ? 0 : (this.root.y - this.lastRoot.y) / h
+    this.going.subVectors(this.root, this.lastRoot).setY(0).normalize()
     this.lastRoot.copy(this.root)
     if (fresh) ((this.hipsOff.x = this.hipsOff.v = 0), (this.falling = 0), (this.yaw = yaw), (this.down = 0))
     this.wasYaw = this.yaw
@@ -285,8 +297,9 @@ export class FootPlacement {
     let floor = ground(leg.planted ? leg.anchor.x : leg.ball.x, leg.planted ? leg.anchor.z : leg.ball.z, root, reach)
     if (leg.planted && stands) {
       const away = Math.hypot(leg.anchor.x - leg.ball.x, leg.anchor.z - leg.ball.z)
+      const behind = (leg.hip.x - leg.anchor.x) * this.going.x + (leg.hip.z - leg.anchor.z) * this.going.z
       const astray = standing && (away > size * ASTRAY || Math.abs(by) > ASKEW) && other.stepping <= 0 && other.planted
-      const torn = away > size * FAR || Math.abs(by) > (standing ? TWISTED : PIVOT) || leg.far > size * TORN
+      const torn = away > size * FAR || Math.abs(by) > (standing ? TWISTED : PIVOT) || leg.far > size * (behind > size * TRAILS ? TORN : TORN_AHEAD)
       if (astray || torn) stands = false
       // standing (or turning where one stands) it is a step of its own; going, the clip's comes early
       if (astray || (torn && standing)) leg.stepping = STEP_TIME
@@ -303,8 +316,8 @@ export class FootPlacement {
         leg.anchor.set(fresh ? leg.ball.x : x, 0, fresh ? leg.ball.z : z)
         floor = ground(leg.anchor.x, leg.anchor.z, root, reach) ?? floor
         leg.anchorYaw = fresh ? yaw : wasTurned
-        set(leg.x, 0, leg.speed.x)
-        set(leg.z, 0, leg.speed.z)
+        set(leg.x, 0, leg.speed.x * SLIDE)
+        set(leg.z, 0, leg.speed.z * SLIDE)
         set(leg.y, y - floor!, leg.speed.y)
         leg.base = floor!
         set(leg.yaw, 0, leg.yaw.v)
