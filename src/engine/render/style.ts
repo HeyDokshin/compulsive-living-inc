@@ -86,7 +86,10 @@ function thinLight(fragment: string): string {
   return (
     fragment
       // (three turns the normal round on the back; turned round again it is the upward one)
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
+      .replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\nnonPerturbedNormal = normal;\n#endif',
+      )
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= 0.88;')
       .replace(
         '#include <lights_fragment_end>',

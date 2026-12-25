@@ -113,6 +113,15 @@ export function breathAmount(temp: number | null, season: Season, frost: number,
   return Math.min(1, Math.max(season === 'winter' ? 0.7 : 0, frost))
 }
 
+/**
+ * How many of the `n` puffs of a breath are out `at` seconds after it began, let out evenly over `out` of them. All at
+ * once they would lie one on another and be a white ball before the face.
+ */
+export function breathed(at: number, out: number, n: number): number {
+  if (at < 0) return 0
+  return Math.min(n, 1 + Math.floor((at / out) * n))
+}
+
 /** How much steam rises from the ground (0…1): wet ground (`water`, 0…1) in the sun (0…1), never while it rains. */
 export function steamAmount(water: number, sun: number, raining: boolean): number {
   if (raining) return 0
