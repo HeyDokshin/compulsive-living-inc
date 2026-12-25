@@ -11,6 +11,7 @@ import { type Finish, registerStrings, definePlugin, phrase, t as tr, z, type En
 import { DECOR_SAVED, DecorComponent } from './component'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
+import { MovesSchema, MovingConfig, setupMoving, type Moves } from './moving'
 import { SettleConfig, setupSettle } from './settle'
 import { fits, topmost, type Layer, type Placed } from './layers'
 import { inRooms } from '@shared/roomList'
@@ -64,6 +65,8 @@ export interface PieceDef extends RegistryEntry {
   glow?: { color: string; size: number; y: number; flicker: boolean; shade?: boolean }
   /** A sound it makes over and over (a clock ticks, a fire crackles): every `every` s, ± `jitter`. */
   sound?: { id: string; every: number; jitter: number }
+  /** Parts of its model that move by themselves (moving.ts). */
+  moves?: Moves
   /** Painted part by part: every combination of finishes is a variant. */
   parts?: PartDef[]
   variants: Variant[]
@@ -164,6 +167,7 @@ const PieceSchema = z.looseObject({
     })
     .optional(),
   sound: z.object({ id: z.string(), every: z.number().min(0.1).default(1), jitter: z.number().min(0).default(0) }).optional(),
+  moves: MovesSchema.optional(),
   parts: z
     .array(z.object({ zone: z.enum(['a', 'b', 'c']), kind: z.enum(['wood', 'cloth', 'metal']), label: z.string(), main: z.boolean().default(false) }))
     .min(1)
@@ -192,6 +196,7 @@ const FinishSchema = z.object({
 export const Config = z.object({
   /** Set down, a piece lands and gives a little; turned, it hops round. */
   settle: SettleConfig,
+  moving: MovingConfig,
   /** Brightness of lamp and bonfire light at night. */
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
   /** Ground blocks things can stand on (tags). */
@@ -680,6 +685,7 @@ export default definePlugin({
     // --- glow after dark -----------------------------------------------------------------------
     setupGlow(api, cfg, pieceOf)
     setupSounds(api, (id) => pieces.get(id) ?? undefined)
+    setupMoving(api, cfg.moving, (id) => pieces.get(id))
 
     api.commands.register({
       name: 'decor',
