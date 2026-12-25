@@ -6,7 +6,7 @@ import { SNOW_NOISE_GLSL } from '../snowCover'
 import { LAMP_DECLS } from '../surfaceWeather'
 
 /** Detail slots the shader knows (same as BlockAtlas.MAX_DETAIL_SLOTS). */
-export const MAX_SLOTS = 16
+export const MAX_SLOTS = 24
 
 /** What every part of the ground's fragment shader shares: uniforms, varyings, the materials' pictures. */
 export const GROUND_DECLS = `
@@ -32,6 +32,9 @@ uniform vec3 uLitterA;
 uniform vec3 uLitterB;
 uniform float uLitterMask[MAX_SLOTS];
 uniform float uSoaks[MAX_SLOTS];
+uniform float uLaid[MAX_SLOTS];
+/** How neatly a material is laid: paving keeps its border and has no finer layer, lying turned, over its joints. */
+float laidOf(float slot) { return slot < -0.5 ? 0.0 : uLaid[int(floor(slot + 0.5))]; }
 float soakOf(float slot) { return slot < -0.5 ? 0.0 : uSoaks[int(floor(slot + 0.5))]; }
 ${SNOW_NOISE_GLSL}${PUDDLE_GLSL}${NOISE_TEXTURE_GLSL}
 /** Wind-blown ripples and drifts on the snow: analytical (d/dx, d/dz) slope in 3 texture fetches (was 9). */
@@ -116,10 +119,14 @@ void groundFace(inout Ground g, float slot, vec2 p, vec2 dx, vec2 dy, float w, v
   // the finer layer and the normals at one mip, no anisotropy: they model the light, their own sharpness at a slant is not seen,
   // and an anisotropic read costs as much again as all the rest of the ground
   float lod = groundLod(dx, dy);
-  vec2 q = FINE_TURN * p * uDetailFineScale + vec2(0.37, 0.73);
-  vec4 f = textureLod(uDetailAtlas, vec3(q, slot), lod + log2(uDetailFineScale));
-  g.col += w * c.rgb * 2.0 * mix(vec3(1.0), f.rgb * 2.0, uDetailFine);
-  g.h += w * mix(c.a, f.a, 0.4 * uDetailFine);
+  float finer = uDetailFine * (1.0 - uLaid[int(slot)]);
+  vec4 f = vec4(0.5, 0.5, 0.5, c.a);
+  if (finer > 0.0) {
+    vec2 q = FINE_TURN * p * uDetailFineScale + vec2(0.37, 0.73);
+    f = textureLod(uDetailAtlas, vec3(q, slot), lod + log2(uDetailFineScale));
+  }
+  g.col += w * c.rgb * 2.0 * mix(vec3(1.0), f.rgb * 2.0, finer);
+  g.h += w * mix(c.a, f.a, 0.4 * finer);
   if (uDetailNormalsOn > 0.5) {
     vec3 n = textureLod(uDetailNormals, vec3(p, slot), lod).xyz;
     vec2 t = (n.xy - 0.502) * 2.0;

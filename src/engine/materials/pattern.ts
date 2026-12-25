@@ -76,9 +76,10 @@ export function pattern(a: PatternArgs, u0: number, v0: number, res: number): nu
     case 'ridged':
       return 1 - Math.abs(fbm(u, v, n, a.octaves, a.roughness, a.seed, res) * 2 - 1)
     case 'cells': {
-      // stones or tiles: each cell its own value, darker towards the seams
+      // stones or tiles: each cell its own value, darker towards the seams (`dome`: round-backed all the way up)
       const c = cellsAt(u, v, n, a.seed, p.jitter ?? 0.9)
-      const edge = smoothstep(0, p.edge ?? 0.12, c.f2 - c.f1)
+      const reach = p.edge ?? 0.12
+      const edge = p.dome ? Math.sqrt(clamp01((c.f2 - c.f1 - p.dome) / reach)) : smoothstep(0, reach, c.f2 - c.f1)
       return clamp01(c.id * (1 - (p.seams ?? 0.6)) + edge * (p.seams ?? 0.6))
     }
     case 'cracks': {
@@ -87,12 +88,17 @@ export function pattern(a: PatternArgs, u0: number, v0: number, res: number): nu
       return smoothstep(0, (p.width ?? 0.04) * n * 0.25 + 0.02, c.f2 - c.f1)
     }
     case 'pebbles': {
+      // stones pressed into the ground: no two of one size, each worn flat its own way and lying at its own tilt
       const c = cellsAt(u, v, n, a.seed, p.jitter ?? 0.8)
-      // round domes, each its own shade
-      const r = (p.size ?? 0.38) * (0.7 + 0.6 * c.id)
+      // (`share`: how many of the cells have one)
+      if (c.id > (p.share ?? 1)) return 0
+      const turn = c.id * 40
+      const r = (p.size ?? 0.38) * (0.7 + 0.6 * c.id) * (1 + 0.16 * Math.sin(3 * c.angle + turn) + 0.1 * Math.sin(5 * c.angle + turn * 1.7))
       const q = c.f1 / r
-      const dome = q < 1 ? Math.sqrt(1 - q * q) : 0
-      return Math.min(1, dome * 2.5) * (0.45 + 0.55 * c.id)
+      if (q >= 1) return 0
+      const dome = Math.pow(1 - q * q, 0.45)
+      const lean = 1 + 0.3 * q * Math.cos(c.angle - turn)
+      return clamp01(dome * lean * (0.45 + 0.55 * c.id))
     }
     case 'blades': {
       // short tapered strokes lying every way (grass, straw): those on top hide the ones below
@@ -142,7 +148,11 @@ export function pattern(a: PatternArgs, u0: number, v0: number, res: number): nu
       const bend = (fbm(u, v, n, a.octaves, a.roughness, a.seed, res, p.aspect ?? 4) - 0.5) * (p.wobble ?? 2)
       const t = v * rings + bend
       const ring = t - Math.floor(t)
-      return clamp01(Math.pow(ring, p.sharp ?? 2.5) * 0.7 + fbm(u, v, n * 4, 3, 0.5, a.seed + 3, res, 8) * 0.3)
+      // it darkens slowly through the summer and turns pale again in the spring: quick, but never a step (a step in
+      // the height is a black line in the light)
+      const spring = Math.max(p.soft ?? 0.22, (3 * rings) / res)
+      const late = ring < 1 - spring ? Math.pow(ring / (1 - spring), p.sharp ?? 2.5) : 0.5 + 0.5 * Math.cos(((ring - 1 + spring) / spring) * Math.PI)
+      return clamp01(late * 0.7 + fbm(u, v, n * 4, 3, 0.5, a.seed + 3, res, 8) * 0.3)
     }
     case 'boards': {
       // planks in rows (across v), staggered ends, a gap between
@@ -154,11 +164,13 @@ export function pattern(a: PatternArgs, u0: number, v0: number, res: number): nu
       const lengths = Math.max(1, Math.round(p.lengths ?? 1))
       const x = u * lengths + hash2(mod(row, rows), 1, a.seed) * (p.stagger ?? 1)
       const board = Math.floor(x)
-      const inGap = Math.min(y - row, row + 1 - y) < gap / 2 || (lengths > 1 && Math.min(x - board, board + 1 - x) < gap / (2 * lengths))
-      if (inGap) return 0
+      // how far from the board's edge (rows): a gap, then the edge rounded off
+      const ends = lengths > 1 ? (Math.min(x - board, board + 1 - x) * rows) / lengths : 1
+      const inside = Math.min(y - row, row + 1 - y, ends) - gap / 2
+      if (inside <= 0) return 0
       const id = hash2(mod(board, lengths), mod(row, rows), a.seed + 31)
       const grain = fbm(u, v, n, a.octaves, a.roughness, a.seed + row * 17, res, 0.25)
-      return clamp01(0.25 + 0.75 * (id * 0.55 + grain * 0.45))
+      return clamp01((0.25 + 0.75 * (id * 0.55 + grain * 0.45)) * smoothstep(-0.02, Math.max(p.round ?? 0.05, (2 * rows) / res), inside))
     }
     case 'grain': {
       // fine single-octave noise: sand, dust — `scale` grains across, but never finer than the texture

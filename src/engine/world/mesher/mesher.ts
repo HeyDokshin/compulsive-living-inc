@@ -26,6 +26,8 @@ export interface BlockTable {
   /** Rounded island: detail material slot of a block's top and sides (-1 = none). */
   /** Per block: how much of the rain it drinks up (see `BlockDef.soaks`). */
   soaks?: Float32Array
+  /** Per block: how neatly its border keeps to its cells (see `BlockDef.laid`). */
+  laid?: Float32Array
   detailTop?: Int16Array
   detailSide?: Int16Array
 }

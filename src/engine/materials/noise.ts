@@ -59,8 +59,8 @@ export function fbm(u: number, v: number, scale: number, octaves: number, roughn
   return 0.5 + sum / Math.max(1e-6, norm)
 }
 
-/** Distances to the nearest two jittered points of a periodic n×n cell grid, and the nearest cell's random id. */
-export const worley = { f1: 0, f2: 0, id: 0 }
+/** Distances to the nearest two jittered points of a periodic n×n cell grid, the nearest one's random id and which way it lies (radians). */
+export const worley = { f1: 0, f2: 0, id: 0, angle: 0 }
 export function cellsAt(u: number, v: number, n: number, seed: number, jitter: number): typeof worley {
   const x = u * n
   const y = v * n
@@ -69,6 +69,8 @@ export function cellsAt(u: number, v: number, n: number, seed: number, jitter: n
   let f1 = 9
   let f2 = 9
   let id = 0
+  let ox = 0
+  let oy = 0
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       const gx = cx + dx
@@ -82,11 +84,14 @@ export function cellsAt(u: number, v: number, n: number, seed: number, jitter: n
         f2 = f1
         f1 = d
         id = hash2(wx, wy, seed + 151)
+        ox = x - px
+        oy = y - py
       } else if (d < f2) f2 = d
     }
   }
   worley.f1 = f1
   worley.f2 = f2
   worley.id = id
+  worley.angle = Math.atan2(oy, ox)
   return worley
 }

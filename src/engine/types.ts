@@ -121,6 +121,8 @@ export const BlockSchema = z.looseObject({
   liquid: z.boolean().default(false),
   /** Rain soaks in: puddles stand on it less (0 as on any ground … 1 never). */
   soaks: z.number().min(0).max(1).default(0),
+  /** Laid by hand (paving, a boardwalk): its border keeps to its cells (1) instead of wandering as between grass and sand (0). */
+  laid: z.number().min(0).max(1).default(0),
   /** Top face gets soft sunny/shady color patches (engine `render.tint`). */
   tint: z.boolean().default(false),
   /** Sounds of this block (`sounds` registry ids): footsteps on it. */

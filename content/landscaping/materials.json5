@@ -1,0 +1,57 @@
+// What paths are laid of (format: content/core/materials.json5). The block's own colour tints them, so here is
+// only how they differ from their average: joints, moss, cracks, worn backs of stones.
+[
+  {
+    // cut slabs with earth and moss in the joints, a crack here and there
+    id: 'landscaping:slabs',
+    shading: 1,
+    occlusion: 0.55,
+    layers: [
+      { kind: 'boards', colors: ['#857f6c', '#b9b2a8', '#d8d0c5', '#efe8dd'], scale: 3, octaves: 5, relief: 0.75, warp: 0.02, params: { rows: 4, lengths: 3, gap: 0.09, stagger: 0.5, round: 0.12 }, seed: 301 },
+      { kind: 'noise', colors: ['#c9c0b4', '#ffffff'], scale: 7, octaves: 5, blend: 'multiply', opacity: 0.55, relief: 0.25, seed: 302 },
+      { kind: 'cracks', colors: ['#7b7469', '#ffffff'], scale: 3, blend: 'multiply', opacity: 0.55, relief: 0.25, params: { width: 0.012 }, warp: 0.16, seed: 303,
+        mask: { kind: 'noise', scale: 3, threshold: 0.56, softness: 0.04, seed: 304 } },
+      { kind: 'noise', colors: ['#8c9a72', '#b3bf92'], scale: 12, octaves: 4, opacity: 0.6, relief: 0.3, seed: 305,
+        mask: { kind: 'noise', scale: 4, octaves: 5, threshold: 0.68, softness: 0.06, seed: 306 } },
+      { kind: 'grain', colors: ['#a39c92', '#ffffff'], scale: 190, blend: 'overlay', opacity: 0.35, seed: 307 },
+    ],
+  },
+  {
+    // cobbles: round-backed stones of every size, sand and moss between
+    id: 'landscaping:cobbles',
+    shading: 1,
+    occlusion: 0.7,
+    layers: [
+      { kind: 'noise', colors: ['#7d7a5c', '#9b9474'], scale: 14, octaves: 4, relief: 0.1, seed: 310 },
+      { kind: 'cells', colors: ['#8d877e', '#c9c2b8', '#efe9df'], scale: 9, relief: 1.1, params: { jitter: 0.75, edge: 0.42, seams: 0.6, dome: 0.07 }, seed: 311,
+        mask: { kind: 'cracks', scale: 9, threshold: 0.6, softness: 0.12, params: { jitter: 0.75, width: 0.05 }, seed: 311 } },
+      { kind: 'noise', colors: ['#cfc7bb', '#ffffff'], scale: 11, octaves: 4, blend: 'multiply', opacity: 0.5, relief: 0.15, seed: 312 },
+      { kind: 'grain', colors: ['#a39c92', '#ffffff'], scale: 190, blend: 'overlay', opacity: 0.35, seed: 313 },
+    ],
+  },
+  {
+    // gravel: small stones lying over smaller ones
+    id: 'landscaping:gravel',
+    shading: 1,
+    occlusion: 0.6,
+    layers: [
+      { kind: 'noise', colors: ['#8c8478', '#aca395'], scale: 9, octaves: 5, relief: 0.2, seed: 320 },
+      { kind: 'pebbles', colors: ['#8f877b', '#c4bbae', '#efe8dc'], scale: 34, relief: 0.3, params: { size: 0.5, jitter: 0.9 }, seed: 321,
+        mask: { kind: 'pebbles', scale: 34, threshold: 0.08, softness: 0.06, params: { size: 0.5, jitter: 0.9 }, seed: 321 } },
+      { kind: 'pebbles', colors: ['#827a70', '#cdc5b9', '#fbf5ea'], scale: 19, relief: 0.5, params: { size: 0.44, jitter: 0.95, share: 0.72 }, seed: 322,
+        mask: { kind: 'pebbles', scale: 19, threshold: 0.08, softness: 0.05, params: { size: 0.44, jitter: 0.95, share: 0.72 }, seed: 322 } },
+    ],
+  },
+  {
+    // chips of bark lying every way
+    id: 'landscaping:chips',
+    shading: 1,
+    occlusion: 0.6,
+    layers: [
+      { kind: 'noise', colors: ['#5f4836', '#7d6049'], scale: 9, octaves: 4, relief: 0.2, seed: 330 },
+      { kind: 'blades', colors: ['#6d503a', '#a98260', '#dcb78f'], scale: 14, relief: 0.6, params: { length: 1.2, width: 0.75, bend: 0.15 }, seed: 331,
+        mask: { kind: 'blades', scale: 14, threshold: 0.1, softness: 0.05, params: { length: 1.2, width: 0.75, bend: 0.15 }, seed: 331 } },
+      { kind: 'fibers', colors: ['#8a6a50', '#ffffff'], scale: 9, octaves: 3, blend: 'multiply', opacity: 0.35, params: { stretch: 5 }, seed: 332 },
+    ],
+  },
+]

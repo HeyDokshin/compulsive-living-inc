@@ -3,6 +3,7 @@ import { setHardSurfaceAttributes } from '../render/hardSurface'
 import { LOD_MIN_TRIANGLES } from '../render/lod'
 import { setScratchCoordinates } from '../render/opticalFinish'
 import type { ModelDef, RigDef } from './defs'
+import { buildCanvas } from './canvas'
 import { addLeaves } from './leaves'
 import type { MeshModel } from './MeshLibrary'
 import type { ModelFabrics } from './ModelFabrics'
@@ -13,7 +14,7 @@ import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { buildThing, flatAxis, flatPicture, type ModelBuild } from './thingMesh'
 import { buildVoxelGeometry, type VoxelModel } from './voxelModel'
 
-/** Geometries of models as they are drawn (blocks, bevelled, round, from shapes, flat pictures, glTF), cached by look. */
+/** Geometries of models as they are drawn (blocks, soft-edged, round, from shapes, flat pictures, glTF), cached by look. */
 export class ModelGeometries {
   /** Every geometry made, by the key that names its look (round parts and fur shells keep theirs here too). */
   readonly cache = new Map<string, BufferGeometry>()
@@ -54,8 +55,10 @@ export class ModelGeometries {
     const b = this.host.build
     const style = useSdf ? 'sdf' : round ? 'round' : b.style === 'blocks' ? 'blocks' : def.style
     const surface = this.host.surfaceDetail && style === 'blocks' ? def.surface : undefined
+    // (heads and faces on rigs keep clean skin, as they do from fabrics)
+    const detail = this.host.surfaceDetail && !rigRound && !def.face && (style === 'auto' || style === 'bevel' || !!surface)
     const rim = this.host.microBevel && style === 'blocks' && !def.fabric && !def.gloss && !def.glow
-    const key = `${id}|${surface ? 'hard' : rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}${this.fabric.key(def)}`
+    const key = `${id}|${detail ? 'hard' : rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}${this.fabric.key(def)}`
     let geo = this.cache.get(key)
     if (!geo && useSdf) {
       const data = buildSdfGeometry(def.sdf!, def.palette, pivot)
@@ -97,9 +100,11 @@ export class ModelGeometries {
         this.cache.set(key, geo)
       }
     }
-    if (!geo && (style === 'auto' || style === 'bevel')) {
-      const data = buildThing(model, pivot, { style, scale: def.scale, parts: def.parts, palette: def.palette, glow: def.glow }, b)
+    if (!geo && (style === 'auto' || style === 'bevel' || detail)) {
+      const data = def.canvas ? buildCanvas(def.canvas, Object.keys(def.palette), pivot) : buildThing(model, pivot, { ...def, style: def.style }, b, detail)
       geo = toGeometry(data, resolveColors(model, def, palette))
+      if (data.rimDistance) setRims(geo, data.rimDistance)
+      if (data.kind && detail) setHardSurfaceAttributes(geo, data.kind, def.scale, data)
       this.fabric.set(geo, data.colorIndex, model, def)
       setGlow(geo, data.colorIndex, def)
       this.cache.set(key, geo)
@@ -107,13 +112,9 @@ export class ModelGeometries {
     if (!geo) {
       // faces merge up to one block: longer quads would cut corners on the curved world
       const maxMerge = Math.max(1, Math.round(1 / def.scale))
-      const data = buildVoxelGeometry(model, pivot, maxMerge, !!surface || (rim && maxMerge <= 255))
+      const data = buildVoxelGeometry(model, pivot, maxMerge, rim && maxMerge <= 255)
       geo = toGeometry(data, resolveColors(model, def, palette))
-      if (data.rimDistance) {
-        const Attribute = maxMerge <= 255 ? Uint8BufferAttribute : Float32BufferAttribute
-        geo.setAttribute('rimDistance', new Attribute(data.rimDistance, 4))
-      }
-      if (surface) setHardSurfaceAttributes(geo, data.colorIndex, Object.keys(def.palette), surface)
+      if (data.rimDistance) setRims(geo, data.rimDistance)
       this.fabric.set(geo, data.colorIndex, model, def)
       setGlow(geo, data.colorIndex, def)
       this.cache.set(key, geo)
@@ -181,4 +182,10 @@ export class ModelGeometries {
     }
     return { geo: lodGeo, key: lodKey }
   }
+}
+
+/** Distances to the outer edges (a byte each while they fit). */
+function setRims(geo: BufferGeometry, rims: number[]): void {
+  const Attribute = rims.every((d) => d <= 255) ? Uint8BufferAttribute : Float32BufferAttribute
+  geo.setAttribute('rimDistance', new Attribute(rims, 4))
 }

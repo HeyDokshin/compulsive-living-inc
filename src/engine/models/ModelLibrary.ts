@@ -20,7 +20,7 @@ import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelMod
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { leafMaterial, leafShadow, MeshLibrary, type MeshModel } from './MeshLibrary'
-import { mergeStill, type StillPart, type StillThing } from './still'
+import { mergeStill, sortedMesh, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
@@ -547,7 +547,10 @@ export class ModelLibrary {
     const gloss = !!def.gloss || !!def.sdf
     if (!hard && !fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${hard ? '|hard' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}${fabric ? '|fabric' : ''}`
+    // (what is made of hard surfaces alone tells them by its corners: one material for every such thing)
+    const own = !hard || fabric || pat || map
+    const soft = hard && geo.hasAttribute('seam')
+    const key = `${own ? id : ''}${hard ? '|hard' : ''}${soft ? ':soft' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}${fabric ? '|fabric' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
       const mat =
@@ -555,8 +558,8 @@ export class ModelLibrary {
           ? createCharacterMaterial(this.uniforms, undefined, fabric, pat)
           : stylize(this.uniforms, new MeshLambertMaterial({ vertexColors: true }))
       if (hard) {
-        mat.userData.microBevel = true
-        withHardSurface(mat)
+        mat.userData.microBevel = !soft
+        withHardSurface(this.uniforms, mat, soft)
       }
       if (glow) withGlow(this.uniforms, mat)
       if (map) {
@@ -588,13 +591,4 @@ export class ModelLibrary {
     mesh.receiveShadow = true
     return mesh
   }
-}
-
-function sortedMesh(geometry: BufferGeometry, material: Material, at: StillPart['at'], scale: number): Mesh {
-  const mesh = new Mesh(geometry, material)
-  mesh.position.set(at.x, at.y, at.z)
-  mesh.rotation.set(at.rotX ?? 0, at.rotY ?? 0, 0, 'YXZ')
-  mesh.scale.setScalar(scale * (at.scale ?? 1))
-  mesh.receiveShadow = true
-  return mesh
 }

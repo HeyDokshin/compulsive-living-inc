@@ -89,6 +89,7 @@ describe('what is held on the graphics card is freed with its owner', () => {
         variants: new Float32Array(32),
         looks: new Float32Array(64),
         soaks: new Float32Array(16),
+        laid: new Float32Array(16),
       },
       { size: 4, anisotropy: 1, normals: true },
     )
