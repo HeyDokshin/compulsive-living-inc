@@ -204,6 +204,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.hooks.tap(name, fn)` | hooks |
 | `api.systems.add({ id, phase, after, before, run })` | run something every tick (`input`, `preUpdate`, `update`, `postUpdate`) or frame (`frame`, then `render`); `after` and `before` name systems of the same phase it must follow or precede |
 | `api.time.hour`, `season`, `dayIndex`, `now()` | the game's clock |
+| `api.time.seasonOn(dayIndex)` | the season of any day: for yesterday and the days one was away (`season` is today's) |
 | `api.time.sunHour` | the hour of light: what the clock would read if the sun rose at 6 and set at 18 — for what follows the sun (stars, fireflies, dusk colours) |
 | `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
 | `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |

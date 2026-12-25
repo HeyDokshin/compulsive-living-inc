@@ -65,6 +65,8 @@ export const Config = z.object({
   leaveMaxHearts: z.number().int().min(0).max(5).default(1).meta({ label: 'leave max hearts', step: 1 }),
   leaveAfterDays: z.number().int().min(0).max(60).default(5).meta({ label: 'leave after (days)', step: 1 }),
   leaveNoticeDays: z.number().int().min(1).max(30).default(2).meta({ label: 'leave notice (days)', step: 1 }),
+  /** Points for asking one who thought of moving to stay (none when it was the island office that asked them to go). */
+  stayPoints: z.number().int().min(0).max(30).default(10).meta({ label: 'stay points', step: 1 }),
   walkSpeed: z.number().min(0.3).max(6).default(1.7).meta({ label: 'walk speed', step: 0.1 }),
   /** Nodes one path search may look at (paths are found one per tick). */
   pathNodes: z.number().int().min(100).max(20000).default(2500).meta({ label: 'path nodes', step: 100 }),

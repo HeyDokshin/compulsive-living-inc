@@ -134,9 +134,10 @@ export default definePlugin({
       if (api.interiors.current) return null
       const spot = findShoreSpot(api.time.dayIndex + Object.keys(state.records).length * 7)
       const rec = washUpBottle(state, poolReg.all(), (id) => book().knows(id), spot, api.time.dayIndex)
-      if (!rec) return null
+      // (yesterday's is off the shore now, also when there is no new one)
       syncShoreVisuals()
       version.value++
+      if (!rec) return null
       api.events.emit('bottles:washed_up', { recipeId: rec.recipeId, entryId: rec.entryId, x: rec.x, z: rec.z })
       return rec
     }

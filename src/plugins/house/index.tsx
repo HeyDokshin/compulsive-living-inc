@@ -7,7 +7,7 @@ The rooms lie one
  * over another — an attic, a basement dug as a work of its own — and one walks between them on stairs.
  * Levels and finishes are data: content/house/house.levels.json5, house.finishes.json5.
  */
-import { definePlugin, type Entity, type Finish, formatNumber, type RegistryEntry, regrow, sameFinish, type Services, signal, t, z } from '@sdk'
+import { definePlugin, type Entity, type Finish, formatNumber, type RegistryEntry, sameFinish, type Services, signal, t, z } from '@sdk'
 import {
   approach,
   atticWell,
@@ -31,6 +31,7 @@ import { Config } from './config'
 import { ATTIC, BASEMENT, HOME, ROOM_NAMES, ROOMS, SIDE_ROOM, type Room } from './ids'
 import { choices, setupInterior } from './interior'
 import { Mailbox } from './mailbox'
+import { growHouse, mailboxCell } from './grown'
 import { doorOn, facingIn, opposite, stepIn, type Wall } from './doors'
 import { extendRoom, noWings, SIDES, type Wings } from './wings'
 import { setupWorks, type Works } from './works'
@@ -626,10 +627,11 @@ export default definePlugin({
       anchor: 'bottom' as const,
     })
     api.findRegistry('minimap:marks')?.register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: t('Мой дом'), order: 10, of: 'home' })
+    const site = () => ({ w: cfg.size, d: cfg.size, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance })
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
-      const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
-      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.size / 2, z: api.world.sizeZ / 2 - cfg.size / 2 }, spec, 4)
+      const spec = { ...site(), w: cfg.size + 2 }
+      const plot = api.placement.find({ x: api.placement.sizeX / 2 - cfg.size / 2, z: api.placement.sizeZ / 2 - cfg.size / 2 }, spec, 4)
       if (!plot) return null
       api.placement.clear(plot, spec)
       const home = api.entities.spawn({
@@ -639,9 +641,10 @@ export default definePlugin({
         blocker: { w: cfg.size, d: cfg.size, h: 5 },
         home: {},
       })
+      const box = mailboxCell(plot, cfg.size)
       api.entities.spawn({
         name: t('Почтовый ящик'),
-        transform: { x: plot.x + cfg.size + 1.5, y: plot.y, z: plot.z + cfg.size + 0.5, rotY: 0 },
+        transform: { x: box.x + 0.5, y: plot.y, z: box.z + 0.5, rotY: 0 },
         model: {
           shape: 'voxel',
           ref: 'house:mailbox',
@@ -658,14 +661,7 @@ export default definePlugin({
     api.placement.mark('mailbox', 'building')
     api.events.on('session:started', () => {
       if (!homes().length && !placeHouse()) api.log.warn('no place for the house')
-      // a house from a save made when it was smaller: as big as now, its front where it was
-      for (const h of homes()) {
-        const was = h.blocker?.w
-        if (!was || was === cfg.size) continue
-        Object.assign(h.transform, regrow(h.transform, was, cfg.size))
-        api.entities.set(h, 'blocker', { w: cfg.size, d: cfg.size, h: 5 })
-        api.render.views.setModel(h, houseModel())
-      }
+      for (const h of homes()) growHouse(api, h, { size: cfg.size, site: site(), model: houseModel() })
       // every level's building loads now, so the house doesn't vanish for a while when it grows
       void api.render.models.preload(levels.all().map((l) => l.model))
     })
@@ -700,8 +696,9 @@ export default definePlugin({
         if (here()) build()
       },
     })
-    // The builders work overnight.
+    // The builders work overnight (also when the date was set back since the order: not until it comes round again).
     api.events.on('time:day', ({ dayIndex }) => {
+      if (state.value.readyDay > dayIndex + 1) set({ readyDay: dayIndex + 1 })
       const s = state.value
       if (s.readyDay < 0 || dayIndex < s.readyDay) return
       if (s.digging) {

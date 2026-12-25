@@ -308,7 +308,7 @@ export default definePlugin({
     const siteFinds = (): Record<string, Cell> => {
       const s = state.value.sites
       const wishes = finds.all().filter((f) => !s.finds[f.id])
-      const avoid = [{ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, ...Object.values(s.finds)]
+      const avoid = [{ x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }, ...Object.values(s.finds)]
       if (s.lighthouse) avoid.push(s.lighthouse)
       const ground = ['#core:ground']
       let out: Record<string, Cell> = {}

@@ -106,6 +106,7 @@ export class GroundCover {
       this.fields.set(had.channel, null, world.originX, world.originZ)
       this.layers.delete(id)
     } else {
+      this.dropOldSize(id, layer.map)
       let channel = had?.channel
       if (channel === undefined) {
         const taken = new Set([...this.layers.values()].map((l) => l.channel))
@@ -121,6 +122,20 @@ export class GroundCover {
     }
     this.applyLayers()
     this.snowGoneCount++
+  }
+
+  /**
+   * The island is of another size now, and this is the first map of it: the others' are of the old one. They make way,
+   * and whoever brought them brings theirs anew (on `world:generated`, or at the next look).
+   */
+  private dropOldSize(id: string, map: CoverMap): void {
+    const world = this.island.world
+    if (map.sizeX !== world.sizeX || map.sizeZ !== world.sizeZ) return
+    for (const [other, l] of this.layers) {
+      if (other === id || (l.layer.map.sizeX === map.sizeX && l.layer.map.sizeZ === map.sizeZ)) continue
+      this.fields.set(l.channel, null, world.originX, world.originZ)
+      this.layers.delete(other)
+    }
   }
 
   /** The layer's map was written into. */

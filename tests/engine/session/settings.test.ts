@@ -30,6 +30,29 @@ describe('quality presets', () => {
   })
 })
 
+describe('every graphics option over a quality level', () => {
+  it('has the level’s own value to go back to, and its choice shows as the one in force', () => {
+    for (const q of QUALITY_LEVELS) {
+      const values = effectiveValues(q, {}, '')
+      for (const o of GRAPHICS_OPTIONS)
+        for (const c of o.choices) expect(Object.keys(values), `${q}: ${o.id}`).toEqual(expect.arrayContaining(Object.keys(c.values)))
+    }
+  })
+
+  it('supersampling goes with a reset and with another level', () => {
+    const cfg = new ConfigService()
+    const v = cfg.define('engine', EngineConfigSchema, 'engine')
+    const option = GRAPHICS_OPTIONS.find((o) => o.id === 'supersample')!
+    for (const level of QUALITY_LEVELS) {
+      cfg.setMany('engine', effectiveValues('high', { supersample: 'ss150' }, ''))
+      expect(v.render.supersample).toBe(1.5)
+      cfg.setMany('engine', effectiveValues(level, {}, ''))
+      expect(v.render.supersample, level).toBe(1)
+      expect(activeChoice(option, effectiveValues(level, {}, '')), level).toBe('ss100')
+    }
+  })
+})
+
 describe('what the canvas is made for, before there is a renderer', () => {
   const gpu = { hdr: true, touch: false, software: false }
   it('expects post effects at every level but the lowest', () => {

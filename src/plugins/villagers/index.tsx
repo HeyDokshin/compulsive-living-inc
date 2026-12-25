@@ -9,7 +9,7 @@
  * Other plugins (the neighbours' stories) join in through `villagers:bond` and the `villagers:*` hooks.
  */
 import { knockAnswer } from './knock'
-import { definePlugin, regrow, signal, t, z, type Entity, type Signal } from '@sdk'
+import { definePlugin, signal, t, z, type Entity, type Signal } from '@sdk'
 import { firstNeighbours, nextArrival } from './arrivals'
 import { noTourists } from './tourism'
 import { setupOffice } from './office'
@@ -140,7 +140,7 @@ export default definePlugin({
       minor: true,
       of: 'villagerHome',
     })
-    const { door, placeHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
+    const { door, site, placeHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
       cfg,
       defs,
       outfits,
@@ -170,10 +170,12 @@ export default definePlugin({
     const moveIn = (v: VillagerDef, quiet = false) => {
       // whoever comes pitches a tent first; one whose house was built before comes back to a house
       const { house, ...known }: Partial<Memory> = state.value.past[v.id] ?? {}
-      const tent = !house
-      const home = placeHome(v, tent)
+      // (on the island already, but not in the records, which could not be read: their home and body are taken up again)
+      const standing = homeOf(v.id)
+      const tent = standing ? standing.model?.ref === cfg.tent : !house
+      const home = standing ?? placeHome(v, tent)
       if (!home) return false
-      spawnBody(v, home)
+      if (!npcOf(v.id)) spawnBody(v, home)
       const day = api.time.dayIndex
       state.value.residents[v.id] = {
         points: 0,
@@ -243,21 +245,15 @@ export default definePlugin({
       // a new island (or a save from before villagers): the first neighbours
       if (!Object.keys(state.value.residents).length && !api.save.hasData) {
         const first = api.hooks.run('villagers:first', [], NO_CTX)
-        for (const v of firstNeighbours(defs.all(), api.world.seed, first, cfg.startResidents, true)) moveIn(v, true)
+        const here = defs.all().filter((v) => homeOf(v.id))
+        for (const v of here.length ? here : firstNeighbours(defs.all(), api.world.seed, first, cfg.startResidents, true)) moveIn(v, true)
       }
       // Older saves may contain residents but no scheduled arrival. Preserve a valid date.
       if (state.value.nextArrival < 0) {
         state.value.nextArrival = api.time.dayIndex + cfg.arrivalEvery
         touch()
       }
-      // homes from a save made when they were smaller: as big as now, the door in its row
-      for (const home of [...homes]) {
-        const was = home.blocker?.w
-        if (!was || was === cfg.homeSize) continue
-        Object.assign(home.transform, regrow(home.transform, was, cfg.homeSize))
-        api.entities.set(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
-        api.render.views.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
-      }
+      for (const home of [...homes]) growHome(home)
       // a house built when another building was among the houses: the one its neighbour gets now
       for (const home of homes) {
         const id = home.villagerHome.id
@@ -326,7 +322,8 @@ export default definePlugin({
           ([id, r]) => hearts(r.points) <= cfg.leaveMaxHearts && dayIndex - r.since >= cfg.leaveAfterDays && api.hooks.run('villagers:mayLeave', true, { id }),
         )
         const pick = lonely[Math.floor(api.random() * lonely.length)]
-        if (pick) pick[1].leaving = dayIndex + cfg.leaveNoticeDays
+        // (counted from today, also for a day the player was away: there is always time to ask them to stay)
+        if (pick) pick[1].leaving = api.time.dayIndex + cfg.leaveNoticeDays
       }
       touch()
     })
@@ -539,6 +536,7 @@ export default definePlugin({
       homeOf,
       npcOf,
       door,
+      site,
       houseFor: (id) => houseOf(cfg.houses, id, defs.get(id)?.building),
       outside: (npc) => {
         const b = brains.get(npc)

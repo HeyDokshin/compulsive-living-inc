@@ -305,7 +305,7 @@ export default definePlugin({
       ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: t('Доска острова'), order: 24, minor: true, of: 'questBoard' })
     const placeBoard = () => {
       const spec = { building: true, ground: ['#core:ground'] }
-      const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2) + cfg.boardX, z: Math.floor(api.world.sizeZ / 2) + cfg.boardZ }, spec)
+      const at = api.placement.find({ x: Math.floor(api.placement.sizeX / 2) + cfg.boardX, z: Math.floor(api.placement.sizeZ / 2) + cfg.boardZ }, spec)
       if (!at) return null
       api.placement.clear(at, spec)
       return api.entities.spawn({
@@ -367,9 +367,13 @@ export default definePlugin({
       touch()
       return null
     }
-    api.events.on('time:day', ({ dayIndex }) => {
+    /** What is paid for goes up in the morning; what could not be built then is tried again on coming out of a room. */
+    const buildDue = () => {
       for (const [id, p] of Object.entries(state.value.projects)) {
-        if (p.state !== 'funded' || dayIndex < p.day) continue
+        if (p.state !== 'funded') continue
+        const today = api.time.dayIndex
+        p.day = Math.min(p.day, today + 1) // (the date was set back: overnight all the same)
+        if (today < p.day) continue
         const def = projects.get(id)
         if (def && build(def)) {
           p.state = 'built'
@@ -377,11 +381,13 @@ export default definePlugin({
         }
       }
       touch()
-    })
+    }
+    api.events.on('time:day', buildDue)
+    api.events.on('interior:changed', ({ id }) => id === null && buildDue())
     const build = (p: ProjectDef): boolean => (p.build === 'fountain' ? buildFountain() : buildPier())
     const buildFountain = () => {
       const spec = { w: 3, d: 3, ground: ['#core:ground'] }
-      const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2), z: Math.floor(api.world.sizeZ / 2) + 6 }, spec)
+      const at = api.placement.find({ x: Math.floor(api.placement.sizeX / 2), z: Math.floor(api.placement.sizeZ / 2) + 6 }, spec)
       if (!at) return false
       api.placement.clear(at, spec)
       api.entities.spawn({
@@ -395,9 +401,10 @@ export default definePlugin({
     }
     const buildPier = () => {
       const water = api.services.find('terrain:water') ?? null
-      if (!water) return false
-      const cx = api.world.sizeX / 2
-      const cz = api.world.sizeZ / 2
+      // read from the island's beaches and laid in its water: in a room `api.world` is the room's
+      if (!water || api.interiors.current !== null) return false
+      const cx = api.placement.sizeX / 2
+      const cz = api.placement.sizeZ / 2
       const blocks = api.registry('blocks')
       let best: { x: number; z: number; dx: number; dz: number; y: number; d: number } | null = null
       for (let z = 2; z < api.world.sizeZ - 2; z++)

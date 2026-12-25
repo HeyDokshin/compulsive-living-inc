@@ -27,6 +27,8 @@ export const Use = {
   Body: 4,
   /** Something wild (a weed): nothing goes into it, but a building takes its place. */
   Wild: 8,
+  /** Part of a building of more than one cell (`Building` is set too). */
+  House: 16,
 } as const
 
 export interface SiteMap {
@@ -48,7 +50,7 @@ export interface SiteRules {
   edge: number
   /** How high a step one walks up or down (blocks). */
   step: number
-  /** Free cells between a house (a plot of more than one cell) and any other building; never let go. */
+  /** Free cells between a house (a plot of more than one cell) and any other building; never let go (but see `SiteShape.stood`). */
   gap?: number
 }
 
@@ -68,6 +70,11 @@ export interface SiteShape {
   level?: number
   /** At least this many cells from any building (its ring is kept in any case). */
   apart?: number
+  /**
+   * It stood here already, on a smaller plot: a one-cell building (a notice board, a sell box) may be nearer
+   * than `gap` to it, only not in the row right before its front, where one comes in.
+   */
+  stood?: boolean
 }
 
 /** Cell-by-cell questions the map can't answer (which block, holes…); false turns the cell down. */
@@ -125,7 +132,10 @@ export function faultAt(
       if (off <= 0) continue
       const inside = x >= 0 && z >= 0 && x < m.sizeX && z < m.sizeZ
       const use = inside ? m.use[x + z * m.sizeX]! : 0
-      if (off <= apart && use & Use.Building) return 'crowded'
+      if (off <= apart && use & Use.Building) {
+        const beforeFront = z === z0 + d && x >= x0 && x < x0 + w
+        if (!shape.stood || off <= clear || use & Use.House || beforeFront) return 'crowded'
+      }
       if (building && off <= clear && use & Use.Thing) return 'crowded'
       const o = heightAt(m, x, z)
       if (shape.shore && o === NO_GROUND) continue

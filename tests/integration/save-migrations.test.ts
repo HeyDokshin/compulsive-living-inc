@@ -9,6 +9,7 @@ import administration from '../../src/plugins/administration'
 import balloons from '../../src/plugins/balloons'
 import bottles from '../../src/plugins/bottles'
 import crafting from '../../src/plugins/crafting'
+import decor from '../../src/plugins/decor'
 import expeditions from '../../src/plugins/expeditions'
 import festivals from '../../src/plugins/festivals'
 import garden from '../../src/plugins/garden'
@@ -22,6 +23,11 @@ import nature from '../../src/plugins/nature'
 import shop from '../../src/plugins/shop'
 import storage from '../../src/plugins/storage'
 import villagers from '../../src/plugins/villagers'
+import { Entities } from '../../src/engine/ecs/Entities'
+import { EventBus } from '../../src/engine/events/EventBus'
+import { Hooks } from '../../src/engine/events/Hooks'
+import { Registry } from '../../src/engine/registry/Registry'
+import { componentVersions, restoreEntities } from '../../src/engine/save/codec'
 import { fakeGame, nothing } from '../helpers/fakeApi'
 import { upgrade, type Saver } from '../helpers/saves'
 import type { Migrations } from '../../src/engine/save/versions'
@@ -65,6 +71,7 @@ const TESTED: Record<string, string> = {
   balloons: 'tests/integration/save-migrations.test.ts',
   bottles: 'tests/integration/save-migrations.test.ts',
   crafting: 'tests/integration/save-migrations.test.ts',
+  decor: 'tests/integration/save-migrations.test.ts',
   expeditions: 'tests/integration/save-migrations.test.ts',
   garden: 'tests/integration/save-migrations.test.ts',
   house: 'tests/integration/save-migrations.test.ts',
@@ -163,6 +170,26 @@ describe('saves of older versions', () => {
     expect(me.inventory!.slots[me.inventory!.equipped!]!.id).toBe('core:fishing_rod')
   })
 
+  it.each([
+    ['item', items, { id: 'core:stool', count: 1 }],
+    ['decor', decor, { piece: 'decor:stool', variant: 'natural' }],
+    ['storage', storage, { slots: [null, { id: 'core:stool', count: 1 }] }],
+  ] as const)('%s: comes through as it was, painted (paint was written before it had a version) or not', (name, plugin, old) => {
+    // decor paints the glow of its lamps on a canvas when it is set up
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
+    const g = fakeGame()
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    Object.assign(g.api, { components: { define: (n: string, schema: never, opts?: never) => void defs.define(n, 'test', schema, opts) } })
+    g.load(plugin as never)
+    const finish = { quality: 'normal', color: '#aa3322' }
+    const painted = 'slots' in old ? { slots: old.slots.map((s) => s && { ...s, finish }) } : { ...old, finish }
+    const saved = [old, painted].map((value, i) => ({ components: { uid: i + 1, [name]: value } }))
+    expect(restoreEntities(saved, defs)).toEqual([]) // (no version said: the first)
+    expect(defs.world.entities.map((e) => (e as unknown as Record<string, unknown>)[name])).toEqual([old, painted])
+    // …and a game from before paint is told it does not know this one
+    expect(componentVersions(defs)[name]).toBe(2)
+  })
+
   it('shop: the day’s purchases stay, and the shop as it was is the first level', () => {
     // the shop room paints a light on a canvas when it is set up
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
@@ -178,15 +205,22 @@ describe('saves of older versions', () => {
     expect(after.before).toBe(true)
   })
 
-  it('landscaping: what lay under dug cells stays, and the shovel raises', () => {
+  it('landscaping: what lay under dug cells stays, the shovel raises, and no column is known to be reshaped', () => {
     const { saver, fromV1 } = saverOf(landscaping)
     const under = [
       ['10,12', 'core:grass'],
       ['11,12', 'core:sand'],
     ]
-    expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [] })
+    expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [], shaped: [] })
     saver.load(upgrade(saver, { under, mode: 'lower' }, 2))
-    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [] })
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped: [] })
+    // (null: the save does not know them, unlike one with none)
+    expect(upgrade(saver, { under, mode: 'lower', dyes: [] }, 3)).toEqual({ under, mode: 'lower', dyes: [], shaped: null })
+    saver.load(upgrade(saver, { under, mode: 'lower', dyes: [] }, 3))
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped: [] })
+    const shaped = [['10,12', 8]]
+    saver.load({ under, mode: 'lower', dyes: [], shaped })
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped })
   })
 
   it('nature: an island that knew one wild kind is marked to have its trees mixed, once', () => {

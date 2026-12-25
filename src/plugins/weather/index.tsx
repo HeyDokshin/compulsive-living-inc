@@ -130,7 +130,7 @@ export default definePlugin({
 
     // --- what it is like now ------------------------------------------------------------------------
     let moment: Moment | null = null
-    const own = (hour: number, day = api.time.dayIndex) => weatherAt(all(), api.world.seed, day, hour, api.time.season)
+    const own = (hour: number, day = api.time.dayIndex) => weatherAt(all(), api.world.seed, day, hour, api.time.seasonOn(day))
     const choose = (): WeatherDef | undefined => {
       moment = null
       if (cfg.force) return types.get(cfg.force) ?? undefined
@@ -236,7 +236,7 @@ export default definePlugin({
 
     api.services.provide('weather:forecast', {
       current: () => current,
-      rainedOn: (day) => (cfg.force ? !!types.get(cfg.force)?.waters : (rained.get(day) ?? rainedOn(all(), api.world.seed, day, api.time.season))),
+      rainedOn: (day) => (cfg.force ? !!types.get(cfg.force)?.waters : (rained.get(day) ?? rainedOn(all(), api.world.seed, day, api.time.seasonOn(day)))),
       live: () => !!moment,
       temperature: () => (moment ? moment.temp : null),
       wind: () => look.wind,

@@ -4,25 +4,11 @@
  * (orders 100…400), replace one (`registry.modify(id, s => ({ ...s, run }))`) or switch it off.
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.
  */
+import { decodeRuns, encodeRuns } from '@shared/runs'
 import { definePlugin, waterCharacter, sampleWaterFlow, type WaterCharacter, type WaterObstacle, type WaterFlow, type PluginApi, type SurfaceRect } from '@sdk'
-import {
-  Config,
-  connect,
-  ponds,
-  rivers,
-  seaBedY,
-  seaEdges,
-  seaRing,
-  shape,
-  tileRects,
-  surface,
-  td,
-  voxels,
-  waterKindAt,
-  type TerrainData,
-  type WaterKind,
-} from './gen'
-import { visualWaterLevels } from './waterCells'
+import { Config, connect, ponds, rivers, seaBedY, seaEdges, seaRing, shape, tileRects, surface, td, voxels, type TerrainData, type WaterKind } from './gen'
+import { visualWaterLevels, waterDepths } from './waterCells'
+import { generatedKinds, KINDS, kindsFromBlocks, sameIsland } from './waterMap'
 
 export type { ElevationLayout, IslandArchetype, TerrainData, WaterKind } from './gen'
 
@@ -129,35 +115,48 @@ export default definePlugin({
     api.events.on('interior:changed', showSea)
 
     let last: TerrainData | undefined
-    let lastSeed = -1
+    /** What water every column of the island holds (numbers of `KINDS`); null: not known yet. */
+    let kinds: Uint8Array | null = null
     api.registry('worldgen').register({
       id: 'terrain:stats',
       order: 999,
-      description: 'Remember island stats for the `island` command',
+      description: 'Remember the kinds of water, and island stats for the `island` command',
       run: (ctx) => {
         last = ctx.data.terrain as TerrainData | undefined
-        lastSeed = ctx.seed
+        kinds = last ? generatedKinds(last) : null
       },
     })
-    /** A loaded island wasn't generated now: where its rivers and ponds are is worked out again from its seed. */
-    const known = (): TerrainData => {
-      if (last && lastSeed === api.world.seed && last.land.length === api.world.sizeX * api.world.sizeZ) return last
-      lastSeed = api.world.seed
-      return (last = td(
-        api.world.sketch((ctx) => {
-          shape(ctx, cfg)
-          rivers(ctx, cfg)
-          ponds(ctx, cfg)
-        }),
-      ))
-    }
     const liquids = api.registry('blocks')
+    const isLiquid = (id: string) => liquids.isTagged(id, '#core:liquid')
+    /** What today's generator makes of the seed. */
+    const sketched = () =>
+      api.world.sketch((ctx) => {
+        shape(ctx, cfg)
+        rivers(ctx, cfg)
+        ponds(ctx, cfg)
+      })
+    /** The kinds of water; of an island whose save has none they are worked out, once. The world has to be the island. */
+    const known = (): Uint8Array => {
+      const { sizeX, sizeZ } = api.world
+      if (kinds?.length === sizeX * sizeZ) return kinds
+      const cells = waterDepths(api.world, isLiquid)
+      const sketch = sketched()
+      const same = sameIsland(td(sketch), sketch.heightMap, cells, cfg.sameIsland)
+      return (kinds = same ? generatedKinds(td(sketch)) : kindsFromBlocks(cells, sizeX, sizeZ))
+    }
+    api.save.register<{ kinds: string; cells: number }>({
+      version: 1,
+      save: () => (kinds ? { kinds: encodeRuns(kinds), cells: kinds.length } : { kinds: '', cells: 0 }),
+      load: (d) => void (kinds = d.cells ? decodeRuns(d.kinds, d.cells) : null),
+    })
+    // (now the world is the island, also when the save was made in a room: later it may not be)
+    api.events.on('save:loaded', () => void known())
     const kindAt = (x: number, z: number): WaterKind | null => {
       if (x < 0 || z < 0 || x >= api.world.sizeX || z >= api.world.sizeZ) return null
       const y = api.world.surfaceY(x, z)
       // surfaceY is the first air above the top solid block; water sits on top of it
-      if (!liquids.isTagged(api.world.getBlock(x, y, z), '#core:liquid')) return null
-      return waterKindAt(known(), x + z * api.world.sizeX)
+      if (!isLiquid(api.world.getBlock(x, y, z))) return null
+      return KINDS[known()[x + z * api.world.sizeX]!]!
     }
     let map: WaterCharacter | null = null
     const geometry = new Map<string, readonly WaterObstacle[]>()
@@ -201,9 +200,9 @@ export default definePlugin({
         sx = w.sizeX,
         sz = w.sizeZ
       if (!sx || !sz) return
-      const { ground, height } = visualWaterLevels(w, (id) => liquids.isTagged(id, '#core:liquid'))
+      const { ground, height } = visualWaterLevels(w, isLiquid)
       const terrain = known()
-      map = waterCharacter(sx, sz, (x, z) => (height[x + z * sx] ? waterKindAt(terrain, x + z * sx) : null), {
+      map = waterCharacter(sx, sz, (x, z) => (height[x + z * sx] ? KINDS[terrain[x + z * sx]!]! : null), {
         levelAt: (x, z) => height[x + z * sx]!,
         groundAt: (x, z) => ground[x + z * sx]!,
         seaLevel: w.sea,
@@ -217,21 +216,10 @@ export default definePlugin({
       api.render.water.setCharacter(null)
       touch()
     })
-    api.events.on('session:started', ({ loaded }) => {
-      if (loaded) last = undefined
-      touch()
-    })
+    api.events.on('session:started', () => touch())
     api.events.on('world:blockChanged', ({ x, z, from, to }) => {
       if (api.interiors.current) return
-      if (
-        !map?.shore ||
-        liquids.isTagged(from, '#core:liquid') ||
-        liquids.isTagged(to, '#core:liquid') ||
-        from === 'core:planks' ||
-        to === 'core:planks' ||
-        from === 'piers:deck' ||
-        to === 'piers:deck'
-      ) {
+      if (!map?.shore || isLiquid(from) || isLiquid(to) || from === 'core:planks' || to === 'core:planks' || from === 'piers:deck' || to === 'piers:deck') {
         touch(0.18)
         return
       }
@@ -266,6 +254,7 @@ export default definePlugin({
       description: 'Остров: площадь, лестницы, мосты, проходимость',
       run: () => {
         const cells = api.world.sizeX * api.world.sizeZ
+        last ??= td(sketched()) // a loaded island was not generated now
         const f = last?.landFraction ?? 0
         return (
           `world ${api.world.sizeX}×${api.world.sizeZ}, land ${(f * 100).toFixed(1)}% ≈ ${Math.round(f * cells)} cells` +
