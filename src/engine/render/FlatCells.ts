@@ -80,7 +80,7 @@ export class FlatCells {
       let x1 = x0 + 1
       while (fits(x1, z0)) x1++
       let z1 = z0 + 1
-      for (let whole = true; whole; ) {
+      for (let whole = true; whole;) {
         for (let x = x0; x < x1 && whole; x++) whole = fits(x, z1)
         if (whole) z1++
       }

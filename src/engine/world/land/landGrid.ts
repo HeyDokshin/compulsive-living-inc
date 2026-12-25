@@ -19,7 +19,7 @@ export interface LandGrid {
 /** Cells this near (blocks) are asked what ground runs on under boards; further in lies the block below them. */
 const UNDER = 2
 
-/** The volume with the ground in place of the boards laid over it: of the nearest cell in their layer that is not one of theirs. */
+/** The volume with what lies under boards in their place: the ground of the nearest cell in their layer that is not one of theirs, or the water they stand over. */
 function underBoards({ vol, table }: LandInput, PX: number, PZ: number): Uint16Array {
   const { decking, kind, liquid } = table
   if (!decking) return vol
@@ -31,7 +31,12 @@ function underBoards({ vol, table }: LandInput, PX: number, PZ: number): Uint16A
     const n = i % LAYER
     const x = n % PX
     const z = (n - x) / PX
-    let ground = decking[vol[i - LAYER]!] === 1 ? 0 : vol[i - LAYER]!
+    const below = vol[i - LAYER]!
+    if (liquid?.[below] === 1) {
+      out[i] = below
+      continue
+    }
+    let ground = decking[below] === 1 ? 0 : below
     let near = UNDER * UNDER + 1
     for (let dz = -UNDER; dz <= UNDER; dz++)
       for (let dx = -UNDER; dx <= UNDER; dx++) {

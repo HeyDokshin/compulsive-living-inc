@@ -18,6 +18,7 @@ import { createSnowShed, SNOW_SHED_BARE, SNOW_SHED_SPOTS } from './snowShed'
  * 0…1): its snow then lies as a cap on its top instead of on every face that looks up.
  * One may define `SNOW_FACES_UP` instead (−1…1: how far up the thing looks round about a point): its snow then lies
  * by that, in one soft sheet over all its small faces (a crown: see models/leafShader.ts).
+ * One may define `SNOW_STAYS` besides (0…1): the share of the snow left lying at a point (swept boards: at their edges).
  * A material with a fine relief of its own says what its surface is without it: `SNOW_LIES_ON` (a normal in view space;
  * by default the one of the corners).
  * Snow knocked off a thing (snowShed.ts) is gone from the whole of it: the shader knows where each thing stands.
@@ -265,6 +266,9 @@ if (uWeatherOn > 0.5) {
     // sharp one whitens whole faces — a heap of white shards
     float within = snowUp + ragged * 1.5 - from - 0.04;
     float there = smoothstep(0.0, 0.12, uSnow) * open * snowLeft(vThingAt);
+    #ifdef SNOW_STAYS
+      there *= SNOW_STAYS;
+    #endif
     float cap = smoothstep(-edge, edge, within) * there;
     // what it lies on is not seen in the light on it
     vec3 snowN = lies;

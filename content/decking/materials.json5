@@ -1,0 +1,12 @@
+// The grain of boards laid outdoors: nearly white, so that each board keeps the colour of its own wood.
+[
+  {
+    id: 'decking:grain',
+    shading: 0.35,
+    occlusion: 0.2,
+    layers: [
+      { kind: 'wood', colors: ['#e4dbd2', '#ffffff'], scale: 2, octaves: 4, relief: 0.35, params: { rings: 9, aspect: 6, wobble: 1.5 }, seed: 61 },
+      { kind: 'fibers', colors: ['#cdc2b7', '#ffffff'], scale: 8, octaves: 4, blend: 'multiply', opacity: 0.55, relief: 0.2, params: { stretch: 14 }, seed: 62 },
+    ],
+  },
+]

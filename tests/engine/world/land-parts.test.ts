@@ -115,6 +115,13 @@ describe('the materials of the ground at a point', () => {
     expect([pair.lo, pair.hi]).toEqual([SAND, SAND])
   })
 
+  it('boards over water: the water is drawn on under them', () => {
+    const table = { ...fixtures, kind: new Uint8Array([0, 1, 2, 1, 1]), liquid: new Uint8Array([0, 0, 1, 0, 0]), decking: new Uint8Array([0, 0, 0, 0, 1]) }
+    const grid = landGrid({ ...chunk((x, y) => (y > 3 ? 0 : x < 4 ? SAND : y === 3 && x < 8 ? 4 : WATER)), table })
+    for (let x = 4; x < 12; x++) expect(grid.liquid(x, 3, 8), `${x}`).toBe(true)
+    expect(grid.solid(3, 3, 8)).toBe(true)
+  })
+
   it('says the same every time it is asked', () => {
     const input = chunk(world, { edgeWarp: 0.5 })
     const a = landMaterials(landGrid(input), input)

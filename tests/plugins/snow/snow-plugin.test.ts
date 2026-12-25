@@ -33,6 +33,20 @@ function withSnow() {
 }
 
 describe('snow plugin', () => {
+  it('cells kept swept are partly bare as long as they are, whatever snow comes', () => {
+    const g = withSnow()
+    const cover = g.services['snow:cover'] as { swept(id: string, cells: ReadonlySet<number> | null): void }
+    cover.swept('decking:boards', new Set([5 + 5 * 64]))
+    expect(g.cell(5, 5)).toBeGreaterThan(50)
+    expect(g.cell(5, 5)).toBeLessThan(255)
+    expect(g.cell(6, 5)).toBe(0)
+    g.events.emit('seasons:cover', { snow: 0.2, ice: 0, litter: 0 })
+    g.events.emit('seasons:cover', { snow: 1, ice: 0, litter: 0 })
+    expect(g.cell(5, 5)).toBeGreaterThan(50)
+    cover.swept('decking:boards', null)
+    expect(g.cell(5, 5)).toBe(0)
+  })
+
   it('whatever digs takes the snow off its cell, a mod’s spade too; other actions leave it', () => {
     const g = withSnow()
     const acts = g.registry('interactions')
