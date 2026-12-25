@@ -16,7 +16,7 @@ const Config = z.object({
   fireflies: z.number().int().min(0).max(200).default(36).meta({ step: 1 }),
   radius: z.number().min(3).max(30).default(11).meta({ step: 1 }),
   size: z.number().min(0.05).max(2).default(0.32).meta({ step: 0.01 }),
-  most: z.number().min(0.001).max(0.2).default(0.045).meta({ label: 'largest (share of the picture)', step: 0.005 }),
+  most: z.number().min(0.001).max(0.2).default(0.06).meta({ label: 'largest (share of the picture)', step: 0.005 }),
   color: z.string().default('#e8ff7a').meta({ color: true }),
 })
 type Config = z.infer<typeof Config>
@@ -59,6 +59,15 @@ export default definePlugin({
   },
 })
 
+/** A small bright lantern, nearly white in the middle, in a wide faint glow of its own colour. */
+const LANTERN = `{
+  float d = 2.0 * length(gl_PointCoord - 0.5);
+  float core = 1.0 - smoothstep(0.06, 0.22, d);
+  float halo = pow(max(0.0, 1.0 - d), 2.6);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.1) * max(diffuseColor.r, diffuseColor.g), 0.55 * core);
+  diffuseColor.a *= min(1.0, core + 0.3 * halo);
+}`
+
 /** Glowing points drifting over the grass, each blinking in its own rhythm: one draw, nothing made per frame. */
 class Fireflies {
   private points: InstanceType<PluginApi['render']['three']['Points']>
@@ -84,19 +93,7 @@ class Fireflies {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.BufferAttribute(this.pos, 3))
     geo.setAttribute('color', new T.BufferAttribute(this.col, 3))
-    // a soft round glow
-    const c = document.createElement('canvas')
-    c.width = c.height = 32
-    const g = c.getContext('2d')!
-    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16)
-    grad.addColorStop(0, 'rgba(255,255,255,1)')
-    grad.addColorStop(0.25, 'rgba(255,255,255,0.6)')
-    grad.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = grad
-    g.fillRect(0, 0, 32, 32)
-    const tex = new T.CanvasTexture(c)
     const glow = new T.PointsMaterial({
-      map: tex,
       vertexColors: true,
       transparent: true,
       depthWrite: false,
@@ -104,7 +101,10 @@ class Fireflies {
       sizeAttenuation: false,
     })
     const dots = (this.dots = { uAirDot: { value: new T.Vector4() } })
-    glow.onBeforeCompile = (shader) => void sizeAirDots(shader, dots)
+    glow.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + LANTERN)
+      sizeAirDots(shader, dots)
+    }
     glow.customProgramCacheKey = () => 'night:fireflies'
     const mat = api.render.stylize(glow)
     this.points = new T.Points(geo, mat)
@@ -115,7 +115,6 @@ class Fireflies {
     api.onDispose(() => {
       geo.dispose()
       mat.dispose()
-      tex.dispose()
     })
     this.base = new T.Color()
   }
