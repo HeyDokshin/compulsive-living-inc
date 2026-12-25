@@ -1,6 +1,6 @@
 import { meterPasses, type FrameCost, type FrameCostReport } from './FrameCost'
 import type { SceneUniforms } from './SceneUniforms'
-import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type HemisphereLight, type LightProbe, type Mesh } from 'three'
+import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type Mesh } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import { MistPools } from './MistPools'
 import type { Entity, TickContext } from '../types'
@@ -58,13 +58,6 @@ export class Renderer {
   get sun(): DirectionalLight {
     return this.lighting.sun
   }
-  get ambient(): HemisphereLight {
-    return this.lighting.ambient
-  }
-  /** Light from the whole sky (the HDR picture; the hemisphere light stands in otherwise). */
-  get probe(): LightProbe {
-    return this.lighting.probe
-  }
   get lamps(): LampList {
     return this.lighting.lamps
   }
@@ -73,12 +66,6 @@ export class Renderer {
   }
   set adjustLight(fn: ((state: LightState, hour: number) => LightState) | undefined) {
     this.lighting.adjustLight = fn
-  }
-  get outdoors(): boolean {
-    return this.lighting.outdoors
-  }
-  setOutdoors(on: boolean): void {
-    this.lighting.outdoors = on
   }
   private readonly debug = new DebugHelpers()
   private resizeObserver: ResizeObserver

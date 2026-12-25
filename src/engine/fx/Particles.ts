@@ -147,10 +147,6 @@ export class Particles {
     }
   }
 
-  get count(): number {
-    return this.alive
-  }
-
   dispose(): void {
     this.alive = 0
     this.geometry.dispose()

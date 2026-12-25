@@ -119,13 +119,6 @@ export class Input {
     return this.boundKeys.has(code)
   }
 
-  /** User/config rebinding. */
-  rebind(id: string, keys: string[]): void {
-    this.overrides.set(id, keys)
-    this.boundKeys = null
-    this.shown.value++
-  }
-
   /** All user bindings at once. */
   setBindings(bindings: Record<string, string[]>): void {
     this.overrides = new Map(Object.entries(bindings))

@@ -24,10 +24,6 @@ export class DebugPanel {
 
   constructor(private config: ConfigService) {}
 
-  get pane(): Pane {
-    return this.ensurePane()
-  }
-
   private ensurePane(): Pane {
     if (this._pane) return this._pane
     const pane = new Pane({ title: 'Compulsive Living · debug', expanded: true })

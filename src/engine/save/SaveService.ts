@@ -61,10 +61,6 @@ export class SaveService {
     }
   }
 
-  keys(): string[] {
-    return [...this.savers.keys()]
-  }
-
   collect(meta: SaveMeta, world: VoxelWorld, worldConfig: Record<string, unknown>, entities: Entities): SaveData {
     const plugins: Record<string, SavedPlugin> = { ...structuredClone(this.orphans) }
     for (const [key, s] of this.savers) {

@@ -44,11 +44,6 @@ export class MesherPool {
     }
   }
 
-  /** Jobs currently being meshed. */
-  get inFlight(): number {
-    return this.pending.size
-  }
-
   get capacity(): number {
     return Math.max(2, this.workers.length * 2)
   }
