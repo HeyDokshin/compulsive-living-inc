@@ -16,6 +16,8 @@ export const ProjectSchema = z.looseObject({
   /** What it is built on: a block's id or a `#tag`. */
   ground: z.string().optional(),
   landmark: z.string().optional(),
+  /** The picture on its signs (`drawings`). */
+  picture: z.string().optional(),
   site: z
     .discriminatedUnion('kind', [
       z.object({ kind: z.literal('house'), w: z.literal(HOUSE_SIZE.w), d: z.literal(HOUSE_SIZE.d) }),

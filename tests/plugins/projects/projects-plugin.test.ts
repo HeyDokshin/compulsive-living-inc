@@ -23,7 +23,9 @@ const D = 18
 const TRAIL = 'projects:shore_trail'
 
 /** The projects and their stages as shipped: what a test expects of a stage or a reward is read from here. */
-const DEFS = (JSON5.parse(projectData) as { entries: Array<{ id: string; length: number; reward: { bells: number; items: Array<{ item: string }> } }> }).entries
+const DEFS = (
+  JSON5.parse(projectData) as { entries: Array<{ id: string; length: number; picture: string; reward: { bells: number; items: Array<{ item: string }> } }> }
+).entries
 const STAGES = (
   JSON5.parse(stageData) as { entries: Array<{ project: string; order: number; need: number; accepts: Array<{ do: string; per: number; worth: number }> }> }
 ).entries
@@ -149,7 +151,7 @@ function island(seed = 7) {
     },
   }
   const own: Record<string, unknown> = {
-    render: { camera },
+    render: { camera, views: { setModel: (e: Entity, model: Entity['model']) => void (e.model = model) } },
     id: 'projects',
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
     engineConfig: { placement: { edge: 0, clearance: 1, step: 1 } },
@@ -641,7 +643,7 @@ describe('the four community projects', () => {
         i.tick()
         expect(i.state(id).shown).toBe(n + 1)
       }
-      if (id !== TRAIL) expect(i.props('sign', id)[0]?.model?.ref).toBe('decor:sign')
+      expect(i.props('sign', id)[0]?.model).toMatchObject({ ref: 'projects:sign', palette: { 'projects:sign': def(id).picture } })
     }
     const progress = () => (i.services['projects:progress'] as { all(): { done: boolean }[] }).all()
     expect(progress().map((p) => p.done)).toEqual([true, true, true, true])
@@ -654,7 +656,43 @@ describe('the four community projects', () => {
     i.tick()
     expect(i.played).toHaveLength(STAGES.length)
     expect(i.given).toHaveLength(DEFS.length)
-    for (const id of ids.slice(0, 3)) expect(i.props('sign', id).map((e) => e.model?.ref)).toEqual(['decor:sign'])
+    for (const id of ids.slice(0, 3)) expect(i.props('sign', id).map((e) => e.model?.ref)).toEqual(['projects:sign'])
+  })
+})
+
+describe('the signs of the projects', () => {
+  const on = (id: string) => i.props('sign', id)[0]!.model!.palette!
+  const suns = (id: string) => [1, 2, 3, 4].map((n) => on(id)[`projects:step_${n}`]?.replace('projects:step_', '') ?? '')
+
+  it('show each its own picture', () => {
+    const pictures = DEFS.map((d) => on(d.id)['projects:sign'])
+    expect(new Set(pictures).size).toBe(DEFS.length)
+  })
+
+  it('paint a sun for each stage done, half of one for a stage begun, and wear a rosette at the end', () => {
+    expect(suns(TRAIL)).toEqual(['', '', '', ''])
+    i.command(['fill', TRAIL])
+    expect(suns(TRAIL)).toEqual(['full', '', '', ''])
+    i.tick()
+    i.bells.value = 100
+    i.read()
+    i.give(stage(1).accepts.findIndex((a) => a.do === 'bells'))
+    expect(suns(TRAIL)).toEqual(['full', 'half', '', ''])
+    expect(on(TRAIL)['projects:done']).toBe('')
+    for (let n = 1; n < 4; n++) {
+      i.command(['fill', TRAIL])
+      i.tick()
+    }
+    expect(suns(TRAIL)).toEqual(['full', 'full', 'full', 'full'])
+    expect(on(TRAIL)['projects:done']).toBeUndefined()
+  })
+
+  it('are drawn anew on an island saved when all of them were the same blank board', () => {
+    const sign = i.props('sign', 'projects:stars')[0]!
+    sign.model = { ...sign.model!, ref: 'decor:sign', palette: undefined }
+    i.load(i.saved())
+    i.start()
+    expect(on('projects:stars')['projects:sign']).toBe('projects:sign_stars')
   })
 })
 
@@ -674,7 +712,7 @@ describe('walk-in greenhouse', () => {
     expect(back.blocker).toMatchObject({ w: 7, d: 1 })
     const x = Math.floor(back.transform!.x),
       z = Math.floor(back.transform!.z)
-    expect(i.props('sign', id)[0]!.model!.ref).toBe('decor:sign')
+    expect(i.props('sign', id)[0]!.model!.ref).toBe('projects:sign')
     const covered = new Set<string>()
     for (const e of [back, ...i.props('wall', id)]) {
       const { w, d } = e.blocker!
