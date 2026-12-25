@@ -19,7 +19,7 @@ COLOURS = {
     'r': ('#b0644a', 'brick'), 's': ('#cdc3b1', 'stone'), 'c': ('#f4ead2', 'painted'), 'j': ('#4a8a7c', 'painted'), 'w': ('#a86f42', 'wood'),
     'd': ('#7d5233', 'wood'), 'b': ('#ecbd5e', 'brass'), 'k': ('#3c4a4a', 'iron'), 'g': ('#d9efe9', 'glass'), 'e': ('#ffd98a', 'wax'),
     't': ('#c4714b', 'clay'), 'm': ('#6b4a33', 'plaster'), 'u': ('#5f93a8', 'glaze'), 'n': ('#5b8683', 'enamel'), 'p': ('#f6ecd2', 'paper'),
-    'o': ('#d9c49a', 'wicker'), 'q': ('#e58a6a', 'cloth'),
+    'o': ('#d9c49a', 'wicker'), 'q': ('#ff8a63', 'cloth'),
 }
 # where the walls stand, how high the brick, the eaves and the ridge are, how the roof falls
 X, Z = 48, 32
@@ -190,30 +190,30 @@ def dew(places, low, z):
         for k, (x, y, r) in enumerate(DROPS):
             if (i * 2 + k) % 9 > 4:
                 continue
-            found.append(turned('g', ((a + b) / 2 + x * (b - a) * (1 if i % 2 else -1), low + y + .3 * (i % 3), z), ((r, 0), (r * .8, r * .5), (0, r * .75)), along=(0, 0, 1), edge=0, sides=5))
+            found.append(turned('g', ((a + b) / 2 + x * (b - a) * (1 if i % 2 else -1), low + y + .3 * (i % 3), z), ((r, 0), (0, r * .75)), along=(0, 0, 1), edge=0, sides=6))
     return found
 
 
-def spandrel(x, y, r, side, z=0.0, key='c', thick=.9):
+def spandrel(x, y, r, side, z=0.0, key='c', thick=.9, edge=0):
     """What rounds the corner between a post and the beam: a quarter of a ring's outside."""
     arch = [(side * (r - r * math.sin(a)), -r + r * math.cos(a)) for a in [k * math.pi / 6 for k in range(4)]]
     outline = [(0, 0), *[(x_, y_) for x_, y_ in arch]]
     if side > 0:
         outline = outline[::-1]
     # (the bend goes from the beam to the post)
-    return panel(key, (x, y, z), outline=outline, thick=thick, edge=.1)
+    return panel(key, (x, y, z), outline=outline, thick=thick, edge=edge)
 
 
-def arches(places, y, z=0.0, key='c'):
+def arches(places, y, z=0.0, key='c', edge=0):
     """Round heads to the panes between the bars."""
     found = []
     for a, b in zip(places, places[1:]):
         r = min((b - a) / 2 - .5, 4.2)
-        found += [spandrel(a + .4, y, r, 1, z, key), spandrel(b - .4, y, r, -1, z, key)]
+        found += [spandrel(a + .4, y, r, 1, z, key, edge=edge), spandrel(b - .4, y, r, -1, z, key, edge=edge)]
     return found
 
 
-def long_wall(xs, half):
+def long_wall(xs, half, edge=0):
     """A wall of glass, its middle at 0, seen from +z: sill, bars, a rail, arched heads, the plate under the eaves."""
     top = EAVES - 1.2
     return [
@@ -222,7 +222,7 @@ def long_wall(xs, half):
         *bars(xs[1:-1], SILL + 1, top),
         *panes(xs, (SILL + 1.4, 27.8), (27, top), tilt=.7),
         *dew(xs, SILL + 1.6, .1),
-        *arches(xs, top + .2),
+        *arches(xs, top + .2, edge=edge),
     ]
 
 
@@ -249,11 +249,9 @@ def gable(z=0.0):
     ]
 
 
-POST = (3, 3)
-
-
-def corners(z=0.0):
-    return [board('c', (s * X, SILL + .6, z), (s * X, EAVES, z), POST, uneven=.4) for s in (-1, 1)]
+def post():
+    """One for each corner: it stands while either of its walls does."""
+    return [board('c', (0, SILL + .6, 0), (0, EAVES, 0), (3, 3), uneven=.4)]
 
 
 def back():
@@ -267,10 +265,10 @@ def back():
     bits = [
         turned('g', (34, 16, 5), ((1.1, 0), (1.25, .2), (1.25, 2.6), (.95, 3), (1, 3.3), (.85, 3.3), (.85, 2.9), (1.1, 2.5), (1.1, .3), (0, .3)), edge=.1, sides=10),
         *[panel('p', (34 + dx, 16.4, 5 + dz), size=(.7, 3.6), round=.2, thick=.15, turn=(dz * 14, 0, -dx * 16)) for dx, dz in ((-.4, .2), (.35, .3), (0, -.45))],
-        ball('o', (9.4, 9.2, 3.4), 1.3, high=.92, sides=10),
+        ball('o', (24, 17, 5.3), 1.1, high=.92, sides=10),
     ]
-    house = [x for x in long_wall(xs, 46.6) if x['is'] != 'turned']
-    return [*house, *corners(), *gable(), *shelf, *pots, *bits]
+    house = [x for x in long_wall(xs, 46.6, .1) if x['is'] != 'turned']
+    return [*house, *gable(), *shelf, *pots, *bits]
 
 
 DOOR, SPRING = 10.4, 25.0
@@ -286,14 +284,14 @@ def door_leaf():
     """The right leaf from its hinge at 0, its edge at -DOOR: planks below, two panes above, the head half of the arch."""
     w = DOOR - .5
     top = SPRING
-    curve = [(-w + math.cos(a) * (w - 1.2), top + math.sin(a) * (w - 1.2)) for a in [math.pi / 2 * k / 6 for k in range(7)]]
+    curve = [(-w + math.cos(a) * (w - 1.2), top + math.sin(a) * (w - 1.2)) for a in [math.pi / 2 * k / 10 for k in range(11)]]
     return [
-        board('j', (-.7, 1.4, 0), (-.7, top, 0), (1.4, 1.3)),
+        board('j', (-.7, 1.4, 0), (-.7, top + .5, 0), (1.3, 1.2)),
         board('j', (-w + .7, 1.4, 0), (-w + .7, top + w - 1, 0), (1.4, 1.3)),
         board('j', (-w + 1, 2.3, 0), (-1, 2.3, 0), (1.3, 1.8)),
         board('j', (-w + 1, 11.4, 0), (-1, 11.4, 0), (1.3, 1.5)),
         *[board('c', (-w + 2.4 + i * 1.86, 3, 0), (-w + 2.4 + i * 1.86, 11, 0), (1.76, .6)) for i in range(4)],
-        arch_ring(w - 1.4, w, top, 0, 1.3, 'j', 0, math.pi / 2, 6, at=-w),
+        arch_ring(w - 1.4, w, top, 0, 1.3, 'j', 0, math.pi / 2, 10, at=-w),
         panel('g', (0, 0, 0), outline=[(-1.2, 12), (-1.2, top), *curve[1:], (-w + 1.2, 12)], thick=.22, edge=0),
         board('c', (-w + 1.2, 19.4, 0), (-1.2, 19.4, 0), (.9, .8)),
         # the handle, polished by hands
@@ -330,14 +328,15 @@ def front():
         *arches(xs, top + .2),
         # the door's post, and glass over its arch
         board('c', (11.7, .6, 0), (11.7, EAVES, 0), (2.4, 3)),
-        spandrel(10.6, top + .4, 5, -1, 0, 'j', 1.4),
+        spandrel(10.6, top + .4, 5, -1, 0, 'j', 1.4, .1),
         lantern(17.5, 21.5, 5.2),
     ]
     return [
         *[both(s, 'x') for s in flat(wall)],
-        *corners(), *gable(),
-        arch_ring(DOOR, DOOR + 1.6, SPRING, 0, 3.4, 'j', steps=14),
-        both(board('j', (DOOR + .75, .8, .2), (DOOR + .75, SPRING, .2), (1.4, 3.2)), 'x'),
+        *gable(),
+        arch_ring(DOOR, DOOR + 1.6, SPRING, 0, 3.4, 'j', steps=24),
+        # (its end is inside the bow)
+        both(board('j', (DOOR + .8, .8, 0), (DOOR + .8, SPRING + .7, 0), (1.4, 3.2)), 'x'),
         # the key of the arch, and the sign over the beam: a sprout
         panel('b', (0, SPRING + DOOR - .4, 1.4), outline=((-1.1, 0), (1.1, 0), (1.6, 3), (-1.6, 3)), thick=1.6, edge=.15),
         turned('w', (0, EAVES + 7.4, 1.2), ((0, 0), (5.7, 0), (5.7, 1), (5, 1.3), (4.9, .9), (0, .9)), along=(0, 0, 1), edge=.2, sides=24),
@@ -425,12 +424,20 @@ def brick_heap(at, n, turn=0):
 
 
 def peg(x, z, high=6.5, flag=False):
-    return [board('w', (x, -3, z), (x + .15, high, z), (1.3, 1.3), end=(1.5, 1.5)), *([sheet('q', ((x + .7, high - .4, z), (x + 5.2, high - .9, z + .6), (x + 5, high - 3.2, z + .5), (x + .7, high - 3.4, z)), sag=(0, -.3, .5), thickness=.12)] if flag else [])]
+    return [board('w', (x, -3, z), (x + .15, high, z), (1.3, 1.3), end=(1.5, 1.5)), *([sheet('q', ((x + .5, high - .3, z + .5), (x + 5, high - 1.5, z + 2.6), (x + 4.9, high - 2.5, z + 2.6), (x + .5, high - 3.7, z + .5)), sag=(.3, -.2, .5), thickness=.12)] if flag else [])]
 
 
 def string(a, b, y=4.8):
     mid = ((a[0] + b[0]) / 2, y - .9, (a[1] + b[1]) / 2)
     return tube('p', ((a[0], y, a[1]), mid, (b[0], y, b[1])), .16, sides=5)
+
+
+def glass_rack(at, turn):
+    """Panes waiting for their frames, leant on a trestle."""
+    legs = [board('w', (x, 0, s * 3.6), (x, 10.4, s * .5), (1.2, 1)) for x in (-5, 5) for s in (-1, 1)]
+    rails = [board('w', (-6.4, 9.7, 0), (6.4, 9.7, 0), (1.2, 1.3)), board('w', (-6.4, 1, 4.3), (6.4, 1, 4.3), (2.6, .9))]
+    lean = lambda x, z, w, h: panel('g', (x, 1.5, z), size=(w, h), thick=.3, edge=0, turn=(-17, 0, 0))
+    return group(*legs, *rails, lean(-1.1, 4.4, 10.4, 11.6), lean(1.4, 5, 9.4, 10), at=at, turn=(0, turn, 0))
 
 
 def outline_strings():
@@ -445,8 +452,8 @@ def plot():
         *[both(string((8.6, z), (39.6, z), 2.4), 'x') for z in (-23.4, 23.4)], *[both(string((x, -23.4), (x, 23.4), 2.4), 'x') for x in (8.6, 39.6)],
         *[both(both(board('w', (x, -3, 23.4), (x, 3.4, 23.4), (1, 1)), 'x'), 'xz') for x in (8.6, 39.6)],
         timber((26, 0, -4), 12, 30, 84), brick_heap((-25, 0, 6), 20, 12), brick_heap((-23, 4, 6.4), 9, 18),
-        panel('p', (-1.5, .9, 20), size=(10, 7.6), thick=.18, edge=.03, turn=(-90, 0, 8), face='projects:glasshouse_plan'),
-        ball('s', (2.8, 1.2, 16.6), 1.1, high=.7, sides=8),
+        panel('p', (-1.5, .45, 20), size=(10, 7.6), thick=.18, edge=.03, turn=(-90, 0, 8), face='projects:glasshouse_plan'),
+        ball('s', (2.4, .9, 14.4), 1.1, high=.7, sides=8),
     ]
 
 
@@ -463,8 +470,8 @@ def start():
         block('r', -X - 2.3, 1.9, -29.7, -X + 2.3, 4, 6, grain='z', uneven=0),
         *[both(x, 'x') for x in bed()],
         *[board('w', (x, 1.9, -13), (x + .6, 1.9, 9), (1.7, 1.1)) for x in (-32, -15)], frame((-24, 1.9, -4), 6), frame((-23, 3.1, -2), -3),
-        group(*[panel('g', (i * .2, 5.2 + i * .5, 0), outline=((-7, -9), (7, -9), (7, 9), (-7, 9)), thick=.3, edge=0, turn=(90, 0, i * 1.6)) for i in range(4)], *[board('w', (x, 4.7, -10), (x, 4.7, 10), (1.6, .9)) for x in (-5, 5)], at=(24, -2.6, 6), turn=(0, 14, 0)),
-        timber((25, 1.4, -13), 7, 22, 4, 'c'), brick_heap((-1, 0, -16), 9, 80),
+        glass_rack((24, 1.4, 5), 14),
+        timber((25, 1.4, -13), 7, 22, 4, 'c'), brick_heap((-1, 0, -16), 6, 80),
         # the bucket, its trowel in the mortar
         turned('k', (15, 0, 38), ((2, 0), (2.5, 4.4), (2.7, 4.5), (2.35, 4.2), (2.2, 3.4), (0, 3.4)), edge=.1, sides=14),
         turned('s', (15, 3.2, 38), ((2.25, 0), (1.6, .5), (0, .7)), edge=.1, sides=10),
@@ -497,10 +504,10 @@ def trailing():
         p.stalk('s', *path)
         spots = [path[1][:3], path[2][:3], tuple((a + b) / 2 for a, b in zip(path[2][:3], path[3][:3])), path[3][:3]]
         for i, (a, b, c) in enumerate(spots):
-            p.leaves('l', (a, b, c - .1), 5, 1.5, .85, .35, -.7, turn=n + i * 1.3, cup=.2, rows=2, cols=1, root=.76, tip=1.08, vary=.3)
+            p.leaves('l', (a, b, c - .1), 4, 1.55, .95, .35, -.7, turn=n + i * 1.3, cup=.2, rows=2, cols=1, root=.76, tip=1.08, vary=.3)
             if (i + n) % 3 != 1:
                 p.leaves('b', (a + .3 * math.cos(n * 3 + i), b + .4, c + .5), 5, .95, .9, .3, -.3, turn=i, cup=.2, outline='petal', rows=2, cols=1, shine=0, root=.92)
-                p.leaves('w', (a + .3 * math.cos(n * 3 + i), b + .5, c + .5), 5, .3, .3, .3, 0, turn=i + .6, outline='petal', rows=1, cols=1, shine=0, root=1)
+                p.leaves('w', (a + .3 * math.cos(n * 3 + i), b + .5, c + .5), 3, .32, .42, .3, 0, turn=i + .6, outline='petal', rows=1, cols=1, shine=0, root=1)
     return p
 
 
@@ -545,14 +552,14 @@ def fir():
 def soil():
     """A cell of a bed, raked: it goes over into the next."""
     p = Plant()
-    return p.earth(14, 1.4, 5)
+    return p.earth(14, 1.4, 3)
 
 
 GREEN = {'l': '#5d9a48', 's': '#7aa652'}
 GLOW = {'e': 1, 'g': .1}
 put(
     os.path.join(ROOT, 'content', 'projects', 'models.json5'),
-    thing('base', base()), thing('beds', beds()), thing('front', front(), glow=GLOW), thing('side', side(), glow={'g': .1}), thing('back', back(), glow={'g': .1}), thing('roof', roof(), glow={'g': .1}),
+    thing('base', base()), thing('beds', beds()), thing('front', front(), glow=GLOW), thing('side', side(), glow={'g': .1}), thing('back', back(), glow={'g': .1}), thing('post', post()), thing('roof', roof(), glow={'g': .1}),
     thing('plot', plot()), thing('start', start()),
     write('projects:geranium', {**GREEN, 'f': '#ea5668', 'F': '#f7e6e0'}, geranium()),
     write('projects:trailing', {**GREEN, 'b': '#7f8fe0', 'w': '#fff7e4'}, trailing()),

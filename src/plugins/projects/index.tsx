@@ -83,7 +83,7 @@ export default definePlugin({
   description: 'Общие проекты острова: тропа, оранжерея, звёздная площадка и пристань',
   dependsOn: ['items', 'scenes'],
   // after `stories`: a neighbour's own story has the first word on where they go
-  optionalDependsOn: ['villagers', 'stories', 'decor', 'economy', 'terrain', 'minimap', 'daily', 'snow', 'sky', 'expeditions'],
+  optionalDependsOn: ['villagers', 'stories', 'decor', 'economy', 'terrain', 'minimap', 'daily', 'snow', 'meadow', 'sky', 'expeditions'],
 
   setup(api) {
     const cfg = api.config.define(Config)

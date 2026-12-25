@@ -15,14 +15,20 @@ type Place = { x: number; y: number; z: number; rotY?: number; scale?: number }
 const LAND = ['style', 'swell', 'swellScale', 'hills', 'hillScale', 'hillCoverage'] as const
 type Land = Pick<PluginApi['engineConfig']['render']['terrain'], (typeof LAND)[number]>
 
-/** The walls: which way each looks (x, z), how far from the middle it stands. The roof looks nowhere. */
+/** The walls and the posts between them: which way each looks (x, z), a post as both its walls do. The roof looks nowhere. */
 const SHELL = [
-  { part: 'front', x: 0, z: 1, off: 2, turn: 0 },
-  { part: 'back', x: 0, z: -1, off: 2, turn: 0 },
-  { part: 'side', x: 1, z: 0, off: 3, turn: Math.PI / 2 },
-  { part: 'side', x: -1, z: 0, off: 3, turn: -Math.PI / 2 },
-  { part: 'roof', x: 0, z: 0, off: 0, turn: 0 },
+  { part: 'front', x: 0, z: 1, turn: 0 },
+  { part: 'back', x: 0, z: -1, turn: 0 },
+  { part: 'side', x: 1, z: 0, turn: Math.PI / 2 },
+  { part: 'side', x: -1, z: 0, turn: -Math.PI / 2 },
+  { part: 'post', x: 1, z: 1, turn: 0 },
+  { part: 'post', x: -1, z: 1, turn: 0 },
+  { part: 'post', x: 1, z: -1, turn: 0 },
+  { part: 'post', x: -1, z: -1, turn: 0 },
+  { part: 'roof', x: 0, z: 0, turn: 0 },
 ] as const
+/** How far from the middle the walls stand. */
+const OFF = { x: 3, z: 2 }
 /** A wall goes when it looks at the eye at least so much (1: straight at it). */
 const FACING = 0.25
 /** So near (blocks from its middle) it is always drawn whole. */
@@ -33,6 +39,10 @@ const INSIDE = { x: 3, z: 2.55 }
 const DRY = { x: 2.85, z: 1.85, top: 2.55 }
 /** The parts of the model that is shown when only the outline or the first courses of brick are there. */
 const PLOT: Partial<Record<StageDef['build'], string>> = { markers: 'plot', deck: 'start' }
+/** Under this name the plot is kept level, and clear of grass and snow. */
+const PLOT_ID = 'projects:plot'
+/** How far over its blocks' tops the levelled ground of the plot is walked on (blocks). */
+const TRODDEN = 0.01
 
 const V = 1 / 16
 /** In voxels from the middle: [x, y, z, size]. The boxes under the front windows, the pots on the shelf of the back wall. */
@@ -76,7 +86,7 @@ export function setupGlasshouse(
   const make = () => {
     const all = api.render.add(new T.Group(), { cull: true })
     const place = (s: (typeof SHELL)[number], thing: Thing) => {
-      thing.position.set(s.x * s.off, 0, s.z * s.off)
+      thing.position.set(s.x * OFF.x, 0, s.z * OFF.z)
       thing.rotation.y = s.turn
       return thing
     }
@@ -86,30 +96,33 @@ export function setupGlasshouse(
     const far = new T.Group()
     far.add(model('base', true), model('beds', true), ...SHELL.map((s) => place(s, model(s.part, true))))
     all.add(near, far)
-    /** What grows: out of the ground it is put in, and never without it. */
-    const growing = new T.Group()
-    all.add(growing)
-    all.userData.dispose = () => growing.children.forEach(free)
-    return { all, near, far, shell, growing, bed: null as Thing | null, lamp: new T.Color('#ffc98a') }
+    /** What grows: in the boxes outside, and what is too small to be seen from far away, on the shelves. */
+    const boxes = new T.Group()
+    const shelves = new T.Group()
+    all.add(boxes)
+    near.add(shelves)
+    all.userData.dispose = () => [...boxes.children, ...shelves.children, ...(view?.bed ? [view.bed] : [])].forEach(free)
+    return { all, near, far, shell, boxes, shelves, bed: null as Thing | null, lamp: new T.Color('#ffc98a') }
   }
   const free = (thing: Thing) => (thing.userData.dispose as (() => void) | undefined)?.()
   let view: ReturnType<typeof make> | undefined
 
   /** The boxes and pots: of the season, and none before the house is opened. */
   let planted: 'summer' | 'winter' | 'none' | undefined
-  const plant = (growing: Thing, want: NonNullable<typeof planted>) => {
+  const plant = ({ boxes, shelves }: NonNullable<typeof view>, want: NonNullable<typeof planted>) => {
     if (planted === want) return
     planted = want
-    for (const old of [...growing.children]) {
-      growing.remove(old)
-      free(old)
-    }
+    for (const group of [boxes, shelves])
+      for (const old of [...group.children]) {
+        group.remove(old)
+        free(old)
+      }
     if (want === 'none') return
-    const put = (id: string, places: readonly Place[]) => growing.add(models.instanced(`projects:${id}`, places))
-    put(want === 'winter' ? 'fir' : 'geranium', BOX)
-    if (want === 'summer') put('trailing', EDGE)
-    put('seedling', TALL)
-    put('herb', SMALL)
+    const put = (group: Thing, id: string, places: readonly Place[]) => group.add(models.instanced(`projects:${id}`, places))
+    put(boxes, want === 'winter' ? 'fir' : 'geranium', BOX)
+    if (want === 'summer') put(boxes, 'trailing', EDGE)
+    put(shelves, 'seedling', TALL)
+    put(shelves, 'herb', SMALL)
   }
 
   /** How high the ground of a cell stands over its block, without the snow. */
@@ -118,11 +131,11 @@ export function setupGlasshouse(
     for (const a of [-0.3, 0, 0.3]) for (const b of [-0.3, 0, 0.3]) y = Math.max(y, ground.lift(x + a, z + b) - ground.snowDepth(x + a, z + b))
     return y
   }
-  /** Raked earth in the twelve cells about (x, z); `under`: how high what holds it stands already. */
-  const earth = (x: number, z: number, under = 0) =>
+  /** Raked earth in the twelve cells about (x, z); `lie`: how high the ground of a cell is. */
+  const earth = (x: number, z: number, lie: (x: number, z: number) => number) =>
     models.instanced(
       'projects:soil',
-      [-2, -1, 1, 2].flatMap((dx) => [-1, 0, 1].map((dz) => ({ x: dx, y: rise(x + dx, z + dz) - under, z: dz, rotY: dx * 2 + dz }))),
+      [-2, -1, 1, 2].flatMap((dx) => [-1, 0, 1].map((dz) => ({ x: dx, y: lie(x + dx, z + dz), z: dz, rotY: dx * 2 + dz }))),
     )
 
   /** The place and the lie of the land the beds were last filled for. */
@@ -140,16 +153,25 @@ export function setupGlasshouse(
     if (fits(x, z, land)) return
     laid = { x, z, land: { ...land } }
     if (v.bed) {
-      v.all.remove(v.bed)
+      v.near.remove(v.bed)
       free(v.bed)
     }
-    v.all.add((v.bed = earth(x, z)))
+    v.near.add((v.bed = earth(x, z, rise)))
   }
 
-  let plot: { part: string; thing: Thing } | undefined
+  /** The builders keep these cells level and clear: no grass comes up through the boards, no snow lies on them. */
+  const clear = (cells: ReadonlySet<number> | null) => {
+    api.services.find('meadow:cover')?.cleared(PLOT_ID, cells)
+    api.services.find('snow:cover')?.swept(PLOT_ID, cells)
+    ground.flatten(PLOT_ID, cells, TRODDEN)
+  }
+  api.onDispose(() => clear(null))
+  let plot: { part: string; site: Site; thing: Thing } | undefined
   const showPlot = (part: string | undefined, site: Site | undefined) => {
-    if (plot && (plot.part !== part || !site)) {
+    // (another site: the ground was looked for again)
+    if (plot && (plot.part !== part || plot.site !== site)) {
       api.render.remove(plot.thing)
+      if (!part || !site) clear(null)
       plot = undefined
     }
     if (!part || !site) return
@@ -157,16 +179,15 @@ export function setupGlasshouse(
       const thing = api.render.add(new T.Group(), { cull: true })
       const c = site.cells[0]!
       const [x, z] = [c.x + 3.5, c.z + 2.5]
-      // (it lies on the lawn as it swells, half-way between its hollows and its humps)
-      const up = SHELL.reduce((sum, s) => sum + rise(x + s.x * 2, z + s.z * 2), 0) / SHELL.length
-      thing.position.set(x, c.y + 1 + up, z)
+      thing.position.set(x, c.y + 1, z)
       thing.add(model(part))
       if (part === 'start') {
-        const beds = earth(x, z, up)
+        const beds = earth(x, z, () => 0)
         thing.add(beds)
         thing.userData.dispose = () => free(beds)
       }
-      plot = { part, thing }
+      plot = { part, site, thing }
+      clear(new Set(site.cells.map((c) => c.x + c.z * api.placement.sizeX)))
     }
     plot.thing.visible = !api.interiors.current
   }
@@ -197,7 +218,7 @@ export function setupGlasshouse(
       view.near.visible = !away
       view.far.visible = away
       fill(view)
-      plant(view.growing, built === 'furnish' ? 'none' : api.time.season === 'winter' ? 'winter' : 'summer')
+      plant(view, built === 'furnish' ? 'none' : api.time.season === 'winter' ? 'winter' : 'summer')
       let inside = false
       for (const e of players) {
         const p = e.transform
@@ -205,7 +226,7 @@ export function setupGlasshouse(
       }
       const eye = camera.forwardXZ()
       for (const s of view.shell) {
-        const goes = inside && (s.part === 'roof' || s.x * eye.x + s.z * eye.z < -FACING)
+        const goes = inside && (!s.x || s.x * eye.x < -FACING) && (!s.z || s.z * eye.z < -FACING)
         const share = goes ? Math.max(0, s.share - dt / cfg.glassFade) : Math.min(1, s.share + dt / cfg.glassFade)
         if (share === s.share) continue
         s.share = share

@@ -142,6 +142,8 @@ describe('made things of the game', () => {
   }
   /** Triangles near by: a thing that stands alone on the island may have more. */
   const MOST = 4500
+  /** A copy for far away of so few is light, whatever the thing has near by. */
+  const LIGHT = 700
   const ALONE: Record<string, number> = {
     'projects:stars': 8000,
     // (a building, in parts)
@@ -158,6 +160,6 @@ describe('made things of the game', () => {
     expect([...facesOf(made)].filter((f) => !pictures.has(f))).toEqual([])
     const triangles = (fine: number) => buildMade(made, { chars, fine }).reduce((n, g) => n + g.data.index.length / 3, 0)
     expect(triangles(1)).toBeLessThanOrEqual(ALONE[id] ?? MOST)
-    expect(triangles(0.45)).toBeLessThan(triangles(1) * 0.5)
+    expect(triangles(0.45)).toBeLessThan(Math.max(LIGHT, triangles(1) * 0.5))
   })
 })
