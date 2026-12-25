@@ -97,7 +97,7 @@ export default definePlugin({
 | `api.audio.play(id, { at, volume, pitch })` | звук из реестра `sounds` (синтез или файл); `at` — тише вдали от камеры |
 | `api.audio.note({ wave, freq, duration, at, bus })` / `api.audio.loop({...})` | отдельные ноты (генеративная музыка) и непрерывные звуки (прибой); `api.audio.ready` / `time` |
 | `api.fx.burst(id, at, { color, amount, scale })` | частицы из реестра `particles` |
-| `api.time.now()` / `hour` / `sunHour` (час света: как если бы солнце вставало в 6 и садилось в 18 — для звёзд, светлячков, красок заката) / `season` / `dayIndex` / `shift(ms)` | часы игры; события `time:hour`, `time:day` (`catchUp` для пропущенных дней), `time:season` |
+| `api.time.now()` / `hour` / `sunHour` (час света: как если бы солнце вставало в 6 и садилось в 18 — для звёзд, светлячков, красок заката) / `season` / `seasonOn(dayIndex)` (сезон любого дня: для вчерашнего и пропущенных, `season` — сегодняшний) / `dayIndex` / `shift(ms)` | часы игры; события `time:hour`, `time:day` (`catchUp` для пропущенных дней), `time:season` |
 | хук `light:adjust` | поправить свет каждый кадр (погода) |
 | `api.content` | контент как данные: `registries()`, `schema(name)`, `get`, `without(name, id, mod)`, `check(name, entry)` — для редакторов |
 | `api.mods` | моды игрока: `list`, `create`, `read`, `write` (сразу в игре), `exportZip` |

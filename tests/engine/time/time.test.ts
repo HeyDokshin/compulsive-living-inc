@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { seasonOf, toGameDate, localDayIndex, zodiacOf, moonPhase, moonAge, formatLongDate } from '../../../src/engine/time/calendar'
+import { seasonOf, seasonOfDay, toGameDate, localDayIndex, zodiacOf, moonPhase, moonAge, formatLongDate } from '../../../src/engine/time/calendar'
 import { TimeService, migrateSavedTime } from '../../../src/engine/time/TimeService'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
@@ -35,6 +35,12 @@ describe('calendar', () => {
     expect(seasonOf(10, 'south')).toBe('spring')
     expect(seasonOf(0, 'north')).toBe('winter')
     expect(seasonOf(6, 'south')).toBe('winter')
+  })
+
+  it('knows the season of any day by its index', () => {
+    const day = (month: number, date: number) => localDayIndex(new Date(2026, month, date, 15))
+    expect([day(1, 28), day(2, 1), day(4, 31), day(5, 1)].map((d) => seasonOfDay(d, 'north'))).toEqual(['winter', 'spring', 'spring', 'summer'])
+    expect(seasonOfDay(day(5, 1), 'south')).toBe('winter')
   })
 
   it('local day index changes at local midnight', () => {
