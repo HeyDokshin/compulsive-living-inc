@@ -1,5 +1,5 @@
 /** Things lying about: how they lie, breathe and glint, how they come flying to where they lie, and into whose hands they go. */
-import { z, type Entity, type EntityOf, type PluginApi } from '@sdk'
+import { z, type Entity, type EntityOf, type Finish, type PluginApi } from '@sdk'
 import { tossPose, type TossPose, type TossRules } from '@shared/toss'
 
 export const TossConfig = z
@@ -136,10 +136,10 @@ export function setupGround(api: PluginApi, cfg: GroundLook, shownModel: (id: st
       if (t) this.toss(e, { x: t.x + Math.sin(t.rotY) * cfg.toss.before, y: t.y + cfg.toss.hands, z: t.z + Math.cos(t.rotY) * cfg.toss.before })
     },
     /** A picked thing that did not lie there as an item (a flower, a fruit off its bed): its picture goes from `from` into the hands. */
-    lift(actor: Entity, id: string, from: { x: number; y: number; z: number; rotY?: number }): void {
+    lift(actor: Entity, id: string, from: { x: number; y: number; z: number; rotY?: number }, finish?: Finish): void {
       const ref = shownModel(id)
       if (!ref || !actor.view) return
-      const look = { shape: 'voxel', ref, palette: items.get(id)?.palette, size: [1, 1, 1], color: '#ccc', anchor: 'bottom', instanced: true } as const
+      const look = { shape: 'voxel', ref, palette: items.get(id)?.palette, finish, size: [1, 1, 1], color: '#ccc', anchor: 'bottom', instanced: true } as const
       const prop = api.render.views.prop({ ...look, size: [...look.size] })
       prop.x = from.x
       prop.y = from.y + api.render.ground.lift(from.x, from.z)

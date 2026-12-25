@@ -200,6 +200,8 @@ export default definePlugin({
             const tr = t.transform!
             tr.y += (api.walk.floorAt(tr.x, tr.z) - tr.y) * Math.min(1, dt * cfg.stepRate)
             if (t.biped) t.biped.speed = w.path.length ? w.v / cfg.bipedPace : 0
+            // (nobody eases them up the last step any more)
+            if (!w.path.length) tr.y = api.walk.floorAt(tr.x, tr.z)
           }
           if (!w.path.length) walkers.delete(t)
         }
@@ -472,6 +474,11 @@ export default definePlugin({
         if (!control().walkTo(Math.floor(to.x), Math.floor(to.z), { gait: s.gait ?? 'walk' })) return
         await waitUntil(() => !api.services.find('player:control') || !control().walking)
         return
+      }
+      // the close-up holds whom it is of turned to the player: one who walks away is let go of first
+      if (who === lastPartner) {
+        cutscene()?.end()
+        lastPartner = null
       }
       // (a path of one cell, its middle where they go)
       walkers.set(who, { path: [{ x: to.x - 0.5, z: to.z - 0.5 }], speed, v: 0, at: { x: 0, z: 0, rotY: 0 } })

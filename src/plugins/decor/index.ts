@@ -515,7 +515,7 @@ export default definePlugin({
       }
       const name = api.registry('items').get(id)?.name ?? id
       void api.ui.itemIcon(id).then((icon) => api.ui.toast(tr(name), { icon }))
-      inventory().lift(actor, id, e.transform!)
+      inventory().lift(actor, id, e.transform!, e.decor.finish)
       api.entities.despawn(e)
       return true
     }

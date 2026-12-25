@@ -135,7 +135,7 @@ export interface InventoryService {
   /** Its picture comes flying from there to where it lies (`spawnDrop`), lands and settles. */
   toss(drop: Entity, from: { x: number; y: number; z: number }, opts?: TossOptions): void
   /** Something picked that was not an item on the ground (a flower, a fruit off its bed): seen going from there into the hands. */
-  lift(actor: Entity, id: string, from: { x: number; y: number; z: number; rotY?: number }): void
+  lift(actor: Entity, id: string, from: { x: number; y: number; z: number; rotY?: number }, finish?: Finish): void
   spawnDrop(id: string, count: number, x: number, y: number, z: number, finish?: Finish): Entity
   /** Bumps on every change — read it in UI components to re-render. */
   readonly version: ReadonlySignal<number>
@@ -422,7 +422,7 @@ export default definePlugin({
         return e
       },
       toss: (e, from, opts) => ground.toss(e, from, opts),
-      lift: (actor, id, from) => ground.lift(actor, id, from),
+      lift: (actor, id, from, finish) => ground.lift(actor, id, from, finish),
       spawnDrop(id, count, x, y, z, finish) {
         const def = items.get(id)
         const model = shownModel(id)
