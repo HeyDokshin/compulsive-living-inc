@@ -182,6 +182,8 @@ describe('saves of older versions', () => {
     expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [], shaped: [] })
     saver.load(upgrade(saver, { under, mode: 'lower' }, 2))
     expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped: [] })
+    // (null: the save does not know them, unlike one with none)
+    expect(upgrade(saver, { under, mode: 'lower', dyes: [] }, 3)).toEqual({ under, mode: 'lower', dyes: [], shaped: null })
     saver.load(upgrade(saver, { under, mode: 'lower', dyes: [] }, 3))
     expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped: [] })
     const shaped = [['10,12', 8]]

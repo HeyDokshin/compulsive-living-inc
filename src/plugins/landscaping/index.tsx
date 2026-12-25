@@ -163,10 +163,12 @@ export default definePlugin({
       under: Array<[string, string]>
       /** Older islands may say 'hole': that is the small shovel's now. */
       mode: ShovelMode
-      /** How high the columns were that the big shovel has changed. */
-      shaped: Array<[string, number]>
+      /** How high the columns were that the big shovel has changed; null: a save from before they were kept. */
+      shaped: Array<[string, number]> | null
     }
     const shaped = new Map<string, number>()
+    /** The loaded save does not say which columns were changed. */
+    let unsaid = false
     api.save.register<Saved>({
       version: 4,
       save: () => ({ dyes: [...dyes], under: [...under], mode: mode.value, shaped: [...shaped] }),
@@ -174,7 +176,8 @@ export default definePlugin({
         under.clear()
         dyes.clear()
         shaped.clear()
-        for (const [k, y] of d.shaped) shaped.set(k, y)
+        unsaid = !d.shaped
+        for (const [k, y] of d.shaped ?? []) shaped.set(k, y)
         repaint()
         for (const [k, f] of d.dyes ?? []) dyes.set(k, f)
         for (const [k, v] of d.under) under.set(k, v)
@@ -183,7 +186,7 @@ export default definePlugin({
       migrations: {
         1: (d) => ({ under: d as Saved['under'], mode: 'raise' }),
         2: (d) => d,
-        3: (d) => ({ ...(d as object), shaped: [] }),
+        3: (d) => ({ ...(d as object), shaped: null }),
       },
     })
     api.events.on('world:generated', () => {
@@ -193,6 +196,7 @@ export default definePlugin({
       under.clear()
       dyes.clear()
       shaped.clear()
+      unsaid = false
       repaint()
     })
     const holes = api.services.get('tools:holes')
@@ -201,12 +205,18 @@ export default definePlugin({
     api.events.on('save:loaded', () => {
       if (!original) return
       const sx = api.world.sizeX
-      const natural = api.world.ground + api.world.tier // no higher by itself: for hills of saves that do not say
+      // Where the save does not say what was put on, whatever stands over the natural levels was: from now on it is known.
+      // (Islands made before 0.16, over their sea, have terraces higher than that: they are left as they stand.)
+      const natural = unsaid && api.world.sea >= api.world.ground ? api.world.ground + api.world.tier : Infinity
+      unsaid = false
       for (let i = 0; i < original.length; i++) {
         const x = i % sx
         const z = (i - x) / sx
+        const k = key(x, z)
         const hole = holes.at(x, z)
-        original[i] = shaped.get(key(x, z)) ?? Math.min(natural, hole ? hole.y + 1 : original[i]!)
+        if (hole) original[i] = hole.y + 1
+        if (original[i]! > natural) shaped.set(k, natural)
+        original[i] = shaped.get(k) ?? original[i]!
       }
     })
 

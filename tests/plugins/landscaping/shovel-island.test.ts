@@ -60,7 +60,42 @@ describe('land put on and taken off', () => {
     save.plugins.landscaping = { version: 3, data }
     await g.sessions.storage.write(save)
     await g.sessions.load()
+    await reload(g) // (saved by today's game: what was worked out of the old save goes with it)
     expect(toTheGround(g, x, z)).toBe(was)
+  }, 60_000)
+
+  /** Land that stands four blocks over the ground of its own accord: a mod's plateau, a terrace of an island from before 0.16. */
+  async function plateau() {
+    const g = await headlessIsland()
+    const lawn = lawnOf(g)
+    const top = lawn.y + 4
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) for (let y = lawn.y; y < top; y++) g.world.setBlock(lawn.x + i, y, lawn.z + j, 'core:grass')
+    return { g, x: lawn.x + 2, z: lawn.z + 2, top }
+  }
+
+  it('natural land higher than a step is dug no deeper after a load than a step', async () => {
+    const { g, x, z, top } = await plateau()
+    await reload(g)
+    expect(toTheGround(g, x, z)).toBe(top - g.world.tier)
+    await reload(g)
+    expect(toTheGround(g, x, z)).toBe(top - g.world.tier)
+    expect(toTheGround(g, x + 1, z)).toBe(top - g.world.tier)
+  }, 60_000)
+
+  it('the terraces of an island from before 0.16 are natural land too', async () => {
+    const { g, x, z, top } = await plateau()
+    await g.sessions.save()
+    const save = (await g.sessions.storage.read(ISLAND_SLOT))!
+    save.format = 1
+    const config = save.world.config as Record<string, unknown>
+    for (const k of ['ground', 'sea', 'tier']) delete config[k]
+    save.plugins.landscaping = { version: 1, data: [] }
+    await g.sessions.storage.write(save)
+    await g.sessions.load()
+    expect(g.world.sea).toBeLessThan(g.world.ground)
+    expect(toTheGround(g, x, z)).toBe(top - g.world.tier)
+    await reload(g)
+    expect(toTheGround(g, x + 1, z)).toBe(top - g.world.tier)
   }, 60_000)
 
   it('a hole dug when the island was saved does not make the ground there lower', async () => {
