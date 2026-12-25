@@ -286,7 +286,7 @@ export function setupShopRoom(
     )
   }
   // in a scene or a conversation she stays put: they set where the two stand, and the player would back off from her for ever
-  const inScene = () => api.services.find('scenes:play')?.current.value !== null || api.services.find('cutscene:talk')?.active
+  const inScene = () => !!api.services.find('scenes:play')?.current.value || api.services.find('cutscene:talk')?.active
   /** How far out (z) one goes through the door; a conversation may have left the player in the doorway, which is not leaving. */
   let leaveAt = -Infinity
   api.systems.add({

@@ -51,6 +51,21 @@ describe("a neighbour's story", () => {
     begin(s, 'c1', 'bad')
     expect(progressOf(s, ways[1]!, 1, now({ reachable: () => false }))).toEqual({ have: 1, need: 1 })
   })
+  it('says that a way is done exactly when it can say which', () => {
+    const differ: string[] = []
+    for (const act of ['bring', 'visit', 'act', 'talk'] as const)
+      for (const ending of [undefined, 'a'] as const)
+        for (const reachable of [true, false])
+          for (const progress of [0, 1, 2])
+            for (const neighbours of [0, 1, 5])
+              for (const minHearts of [0, 3]) {
+                const way: Way = { do: act, item: 'core:wood', place: 'grove', count: 2, ending, minHearts }
+                const s = { ...freshArc(), started: true, progress: [progress] }
+                const c = now({ neighbours, reachable: () => reachable, have: () => progress })
+                if (anyWayDone(s, [way], c) !== waysDone(s, [way], c).length > 0) differ.push(JSON.stringify({ way, reachable, progress, neighbours }))
+              }
+    expect(differ).toEqual([])
+  })
   it('a visit that decides the ending is never passed for free, and the map says the same as the talk', () => {
     const s = freshArc()
     begin(s, 'c3', 'good')
