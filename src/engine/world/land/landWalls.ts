@@ -17,6 +17,8 @@ export interface Crossing {
   nz: number
   /** Does the bank go on up over it? */
   under: boolean
+  /** How far the ground under the bank's foot is bent down, near an edge of its own (0: it is not, or the bank goes on down). */
+  hollow: number
   soft: { nx: number; nz: number; dx: number; dz: number }
   run: BankRun
   /** How far the ground is bent down at the lip. */
@@ -143,6 +145,20 @@ export function landWalls({ input, faces, over, place }: Deps) {
     return c.wall
   }
 
+  /** The bank between two crossings in layer y: its rows, and down into the hollow where it stands on the bent edge of the ground below. */
+  const wall = (a: Crossing, b: Crossing, y: number): void => {
+    const va = wallOf(a, y)
+    const vb = wallOf(b, y)
+    for (let r = 0; r < ROWS; r++) {
+      faces.tri(va + r, va + r + 1, vb + r + 1)
+      faces.tri(va + r, vb + r + 1, vb + r)
+    }
+    if (!a.hollow && !b.hollow) return
+    const [la, lb] = [faces.under(va + ROWS, a.hollow), faces.under(vb + ROWS, b.hollow)]
+    faces.tri(va + ROWS, la, lb)
+    faces.tri(va + ROWS, lb, vb + ROWS)
+  }
+
   const one = new Float64Array(2)
   /** A narrow leaf of three points' length from a root to its tip; `w`: half its width. */
   const strand = (
@@ -260,5 +276,5 @@ export function landWalls({ input, faces, over, place }: Deps) {
       strand(faces.face(s < 0.5 ? ba : bb, Side.Bare), -at.fz, at.fx, 0.006 + 0.006 * hash(), q, at.fx, 0.3, at.fz, 0.85, 0.7, 1 + at.down)
     }
   }
-  return { at, face, wallOf, fringe }
+  return { at, face, wall, fringe }
 }

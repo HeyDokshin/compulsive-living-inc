@@ -348,6 +348,11 @@ function openEdges(m: ReturnType<typeof meshLand>['opaque'], height: (x: number,
       all.push(e)
       edges.add(key(e[0]) + '>' + key(e[1]))
     }
+  // where a bank's foot is let down into the bent edge of the ground under it: straight down from its last row
+  const plumb = (v: number) => [m.position[v * 3]!, m.position[v * 3 + 2]!].map((c) => c.toFixed(3)).join()
+  const feet = new Map<string, number>()
+  for (let v = 0; v < m.bank!.length; v++) if (m.bank![v]! > 1) feet.set(plumb(v), Math.max(feet.get(plumb(v)) ?? 0, m.position[v * 3 + 1]!))
+  const sunk = (v: number) => feet.get(plumb(v))! > m.position[v * 3 + 1]! + 0.1
   const open: string[] = []
   for (const [a, b] of all) {
     if (edges.has(key(b) + '>' + key(a))) continue
@@ -357,6 +362,7 @@ function openEdges(m: ReturnType<typeof meshLand>['opaque'], height: (x: number,
     const z = (az + bz) / 2
     // the chunk's own border; a bank's foot where there is ground under it; ground that goes on under a terrace
     if (x < 1 || z < 1 || x > 15 || z > 15) continue
+    if (m.bank![a]! > 1 && m.bank![b]! > 1 && (sunk(a) || sunk(b))) continue
     const i = Math.floor(x + 0.5)
     const j = Math.floor(z + 0.5)
     const y = hills ? level((ay + by) / 2) : Math.round((ay + by) / 2)
@@ -485,6 +491,44 @@ describe('terraces', () => {
       }
       expect(met).toBeGreaterThan(20)
       expect([...sides]).toEqual([100 + 100 * SIDE_MARK])
+    })
+
+    it('close where a higher wall goes on beside a lower one', () => {
+      // four, three and two high side by side, and one that turns off at the join
+      const height = (x: number, z: number) => (z >= 9 || (z === 8 && x < 6) ? 0 : x < 3 ? 7 : x < 8 ? 8 : x < 12 ? 6 : 7) + 1
+      const up = meshLand(chunk(0, (x, y, z) => (y <= 4 || y < height(x, z) ? GRASS : 0), { ...round, tufts: 0 })).opaque
+      expect(openEdges(up, (x, z) => Math.max(5, height(x, z)))).toEqual([])
+    })
+
+    it('are lifted by snow as one at a point, whichever pair is drawn there', () => {
+      // three materials meet: a sand terrace against a higher one of grass
+      const DIRT = 4
+      const height = (x: number, z: number) => (z < 5 || z > 8 || x < 4 || x > 12 ? 5 : x < 10 ? 9 : 7)
+      const block = (x: number, y: number, z: number) => (y >= height(x, z) ? 0 : y < 5 ? GRASS : x >= 10 ? SAND : y === 8 ? GRASS : DIRT)
+      const four = {
+        kind: new Uint8Array([0, 1, 2, 1, 1]),
+        tiles: new Float32Array(120),
+        liquid: new Uint8Array([0, 0, 1, 0, 0]),
+        detailTop: new Int16Array([-1, 0, -1, 2, 3]),
+        detailSide: new Int16Array([-1, 1, -1, 2, 3]),
+      }
+      const m = meshLand({ ...chunk(0, block, { ...round, tufts: 0 }), table: four }).opaque
+      const bareSlot = (slot: number) => (Math.abs(slot - Math.round(slot)) > 0.1 ? 1 : 0)
+      const lifts = new Map<string, number>()
+      let met = 0
+      for (let v = 0; v < m.bank!.length; v++) {
+        // (as the vertex shader has it: none on bare earth, none on what stands steep)
+        const t = m.mat2![v * 2 + 1]!
+        const bare = Math.min(1, m.bank![v]!) * (bareSlot(m.detail![v]!) * (1 - t) + bareSlot(m.mat2![v * 2]!) * t)
+        const lift = m.normal[v * 3 + 1]! > 0.3 ? Math.max(0, 0.3 - Math.max(0.05, bare)) : 0
+        const key = [0, 1, 2].map((c) => m.position[v * 3 + c]!.toFixed(3)).join()
+        const other = lifts.get(key)
+        lifts.set(key, lift)
+        if (other === undefined) continue
+        met++
+        expect(lift).toBeCloseTo(other, 3)
+      }
+      expect(met).toBeGreaterThan(100)
     })
 
     it('stand where the boulders are told they do', () => {

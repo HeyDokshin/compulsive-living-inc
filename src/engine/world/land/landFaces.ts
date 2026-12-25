@@ -18,6 +18,8 @@ export const enum Side {
 export const SIDE_MARK = 0.2
 /** A share this small is not drawn: neither the noise nor the relief of a border brings it through. */
 export const QUIET = 0.08
+/** How far up a point faces, against how far aside, at most, if snow is not to lie on it. */
+const STEEP = 0.3
 /** Laid this neatly (`BlockDef.laid`) a material ends in a line. */
 export const NEAT = 0.99
 /** Faces a point keeps: the tops of its materials and what is under them. */
@@ -167,6 +169,17 @@ export class LandFaces {
     return id
   }
 
+  /** The same point again, lower by so much. */
+  under(id: number, by: number): number {
+    const [o, f] = [id * 10, id * FACES]
+    for (let i = 0; i < 10; i++) this.at.push(this.at[o + i]! - (i === 1 ? by : 0))
+    for (let i = 0; i < FACES; i++) (this.ids.push(this.ids[f + i]!), this.shares.push(this.shares[f + i]!))
+    this.main.push(this.main[id]!)
+    this.alone.push(this.alone[id]!)
+    this.head.push(-1)
+    return this.head.length - 1
+  }
+
   private shareOf(id: number, face: number): number {
     for (let i = id * FACES; i < (id + 1) * FACES; i++) if (this.ids[i] === face) return this.shares[i]!
     return 0
@@ -280,10 +293,12 @@ export class LandFaces {
       number,
       number,
     ]
-    const l = Math.hypot(v[3], v[4], v[5]) || 1
-    const at: LandPoint = { x: v[0], y: v[1], z: v[2], nx: v[3] / l, ny: v[4] / l, nz: v[5] / l, under: v[6], near: v[7], shade: v[8], bank: v[9] }
     // (each two of them half and half: what is laid against the other two together)
     const of = [this.main[p]!, this.main[q]!, this.main[r]!]
+    // where bare earth is one of them it stands steep: no snow lifts one pair there and not the next
+    if (of.some((f) => f >= this.blocks)) v[4] = Math.min(v[4], STEEP * Math.hypot(v[3], v[5]))
+    const l = Math.hypot(v[3], v[4], v[5]) || 1
+    const at: LandPoint = { x: v[0], y: v[1], z: v[2], nx: v[3] / l, ny: v[4] / l, nz: v[5] / l, under: v[6], near: v[7], shade: v[8], bank: v[9] }
     const laid = of.some((f) => this.neat(f))
     return this.add(
       at,

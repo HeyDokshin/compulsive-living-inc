@@ -12,7 +12,7 @@ import { LandFaces, Lattice, type LandPoint } from './landFaces'
 import { landGrid } from './landGrid'
 import { landMaterials } from './landMaterials'
 import { LandOut } from './landOut'
-import { ROWS, SHORE_WIDTH, type LandInput } from './landParams'
+import { SHORE_WIDTH, type LandInput } from './landParams'
 import { landShore } from './landShore'
 import { landSide } from './landSide'
 import { landWalls, type Crossing } from './landWalls'
@@ -72,6 +72,9 @@ export function meshLand(input: LandInput): MeshOutput {
   const hillSample: HillSample = { h: 0, gx: 0, gz: 0 }
   const shelf: ShelfHit = { w: 0, level: 0 }
   const point: LandPoint = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, under: 0, near: 0, shade: 1, bank: 0 }
+  /** A bank's foot goes this far into the bent edge of the ground it stands on (blocks). */
+  const HOLLOW = 0.06
+
   /** A point of the land over its blocks: the ground rises and falls softly as a whole, its normals tilt with it. */
   const place = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): LandPoint => {
     if (swell > 0 || hills) {
@@ -115,6 +118,7 @@ export function meshLand(input: LandInput): MeshOutput {
   const MZ = sz + 3
   let masks = new Uint8Array(MX * MZ)
   let above = new Uint8Array(MX * MZ)
+  let below = new Uint8Array(MX * MZ)
   const readMasks = (y: number, out: Uint8Array): boolean => {
     let any = false
     for (let j = -1; j <= sz + 1; j++)
@@ -247,10 +251,13 @@ export function meshLand(input: LandInput): MeshOutput {
         runAt(y, x, z)
         // the ground ends exactly where the bank's first row lies, and faces the same way: snow lifts both alike
         const under = anyUp && measure(above, x, z).d > d - 1e-4
+        // (how far inside the ground below: at its edge that ground is bent down, and the foot would stand over a gap)
+        const inside = y > y0 ? measure(below, x, z).d : FAR
+        const hollow = run.shore === 0 && inside > d + 1e-4 && inside < p.lipWidth ? p.lip + HOLLOW : 0
         softAt(x, z)
         if (shelves.length) squareUp(x, z)
         bankFaceAt(p, grid, x, z, ox, oz, run)
-        const c: Crossing = { top: -1, wall: -1, x, z, nx, nz, under, soft: { ...soft }, run: { ...run }, bend: bend(0), from: [ax, az, bx, bz], t }
+        const c: Crossing = { top: -1, wall: -1, x, z, nx, nz, under, hollow, soft: { ...soft }, run: { ...run }, bend: bend(0), from: [ax, az, bx, bz], t }
         walls.face(c, y, y + 1)
         const { at } = walls
         c.top = topPoint(...c.from, t, under ? 1 - p.ao : 1 + (p.rim ?? 0) * (1 - run.shore), place(at.x, at.h, at.z, at.nx, at.ny, at.nz))
@@ -304,18 +311,14 @@ export function meshLand(input: LandInput): MeshOutput {
           if (top) for (let s = 2; s < poly.length; s++) faces.tri(poly[0]!, poly[s - 1]!, poly[s]!)
           for (const [a, b] of pieces) {
             const [ca, cb] = [crossings[a]!, crossings[b]!]
-            const va = walls.wallOf(ca, y)
-            const vb = walls.wallOf(cb, y)
-            for (let r = 0; r < ROWS; r++) {
-              faces.tri(va + r, va + r + 1, vb + r + 1)
-              faces.tri(va + r, vb + r + 1, vb + r)
-            }
+            walls.wall(ca, cb, y)
             walls.fringe(ca, cb, y)
           }
         }
     }
     meshWater(y, masks)
-    const t = masks
+    const t = below
+    below = masks
     masks = above
     above = t
   }
