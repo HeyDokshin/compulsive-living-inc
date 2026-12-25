@@ -84,3 +84,144 @@ it('a plugin that does not start keeps its data in the save, and the player is t
   await g.sessions.save()
   expect((await stored(g)).plugins.bees).toEqual({ version: 1, data: { honey: 77 } })
 }, 60_000)
+
+/** Long enough for a save that was only started (an autosave) to be asked for and written. */
+const settled = () => new Promise((r) => setTimeout(r, 30))
+/** Out of the title screen, which a game without a page has not got. */
+const inPlay = (g: HeadlessGame) => Object.assign(g, { title: { visible: { value: false } } })
+const hours = (h: number) => vi.setSystemTime(new Date(2026, 5, 1, 12 + h))
+
+it('a window left open does not write its old island over the one played since in another', async () => {
+  const a = await island()
+  inPlay(a)
+  await a.sessions.save() // hidden, as the other window opens
+  const b = await island('other')
+  b.sessions.storage = a.sessions.storage
+  await b.sessions.load()
+  hours(2)
+  b.sessions.session.playTime += 7200
+  await b.sessions.save()
+  // back in the old window: its autosave, a quest's own save, the button in the menu
+  a.sessions.tick(a.engineConfig.save.autosaveMinutes * 60 + 1, true)
+  await settled()
+  expect((await stored(a)).meta.playTime).toBe(7200)
+  expect(await a.sessions.save()).toBeNull()
+  expect((await stored(a)).meta.playTime).toBe(7200)
+  // it says so, over everything
+  expect(a.ui.cover.value).not.toBeNull()
+  // …and what was played there can still be had as a file
+  a.sessions.session.playTime = 55
+  const file = JSON.parse(a.sessions.exportPlayed()) as SaveData
+  expect(file.meta).toMatchObject({ name: 'Home', playTime: 55 })
+  expect(file.plugins.villagers).toBeTruthy()
+  // the newer island loaded, this window is the one that saves, and the other the one that is told
+  await a.sessions.load()
+  expect(a.ui.cover.value).toBeNull()
+  expect(a.sessions.session.playTime).toBe(7200)
+  hours(3)
+  a.sessions.session.playTime += 60
+  expect(await a.sessions.save()).toMatchObject({ playTime: 7260 })
+  inPlay(b)
+  expect(await b.sessions.save()).toBeNull()
+  expect(b.ui.cover.value).not.toBeNull()
+}, 60_000)
+
+it('an island started, swapped in or taken from a file is saved over the old one, and other windows keep their hands off it', async () => {
+  const a = await island()
+  await a.sessions.save()
+  const old = await a.sessions.exportSlot()
+  const b = await island('other')
+  inPlay(b)
+  b.sessions.storage = a.sessions.storage
+  await b.sessions.load()
+
+  hours(1)
+  await a.sessions.newGame({ name: 'New', seed: 5 })
+  expect((await stored(a)).meta.name).toBe('New')
+  expect(await b.sessions.save()).toBeNull()
+  expect((await stored(a)).meta.name).toBe('New')
+
+  await a.sessions.replaceFromFile(old)
+  await a.sessions.load()
+  expect(a.sessions.session.name).toBe('Home')
+  hours(2)
+  expect(await a.sessions.save()).toMatchObject({ name: 'Home' })
+
+  await a.sessions.storage.write({ ...(await stored(a)), meta: { ...(await stored(a)).meta, slot: 'slot2', name: 'Older' } })
+  hours(3)
+  a.sessions.session.playTime = 500
+  await a.sessions.swapIn('slot2')
+  expect((await a.sessions.extras()).map((m) => [m.name, m.playTime])).toEqual([['Home', 500]])
+  await a.sessions.load()
+  hours(4)
+  expect(await a.sessions.save()).toMatchObject({ name: 'Older' })
+}, 60_000)
+
+it('an old island is deleted only while it is the one on the list', async () => {
+  const g = await island()
+  await g.sessions.save()
+  const home = await stored(g)
+  await g.sessions.storage.write({ ...home, meta: { ...home.meta, slot: 'slot2', name: 'Older', playTime: 9 } })
+  const [listed] = await g.sessions.extras()
+  // another window has swapped it in: the island played till now stands there
+  await g.sessions.storage.write({ ...home, meta: { ...home.meta, slot: 'slot2' } })
+  await expect(g.sessions.removeExtra(listed!)).rejects.toThrow()
+  const [now] = await g.sessions.extras()
+  expect(now!.name).toBe('Home')
+  await g.sessions.removeExtra(now!)
+  expect(await g.sessions.extras()).toEqual([])
+}, 60_000)
+
+it('the page: a save as it closes is written at once, but not before a look when there is reason for one', async () => {
+  const a = await island()
+  inPlay(a)
+  const on: Record<string, () => void> = {}
+  const page = { visibilityState: 'visible', addEventListener: (type: string, fn: () => void) => void (on[type] = fn) }
+  vi.stubGlobal('document', page)
+  vi.stubGlobal('window', { addEventListener: page.addEventListener })
+  const turn = (to: string) => {
+    page.visibilityState = to
+    on.visibilitychange!()
+  }
+  a.sessions.installSaveOnHide()
+  await a.sessions.save()
+  const { storage } = a.sessions
+  const write = vi.spyOn(storage, 'write')
+  a.sessions.session.playTime = 100
+  turn('hidden')
+  expect(write).toHaveBeenCalledTimes(1) // already, before anything was waited for
+  await settled()
+  // hidden, it was played on elsewhere; shown for a moment and closed
+  hours(2)
+  const played = await stored(a)
+  await storage.write({ ...played, meta: { ...played.meta, savedAt: Date.now(), playTime: 7200 } })
+  write.mockClear()
+  turn('visible')
+  turn('hidden')
+  await settled()
+  expect(write).not.toHaveBeenCalled()
+  expect((await stored(a)).meta.playTime).toBe(7200)
+  expect(a.ui.cover.value).not.toBeNull()
+  vi.unstubAllGlobals()
+}, 60_000)
+
+it('an island this window puts there itself is not taken for another window’s — unless its loading never comes', async () => {
+  const a = await island()
+  inPlay(a)
+  await a.sessions.save()
+  const file = await a.sessions.exportSlot()
+  hours(1)
+  await a.sessions.save()
+  await a.sessions.replaceFromFile(file)
+  // (the page has the focus back from the file dialog, and looks; a quest saves)
+  expect(await a.sessions.current()).toBe(false)
+  expect(await a.sessions.save()).toBeNull()
+  expect(a.ui.cover.value).toBeNull()
+  a.sessions.tick(a.engineConfig.save.watchSeconds, true)
+  await settled()
+  expect(a.ui.cover.value).not.toBeNull()
+  await a.sessions.load()
+  expect(a.ui.cover.value).toBeNull()
+  hours(2)
+  expect(await a.sessions.save()).not.toBeNull()
+}, 60_000)

@@ -104,9 +104,10 @@ export class Title {
     this.play()
   }
 
-  /** Back to the island — it may already be the backdrop. */
+  /** Back to the island — it may already be the backdrop, unless another window has played it since. */
   async resume(): Promise<void> {
-    if (this.game.sessions.session.demo) await this.load()
+    const { sessions } = this.game
+    if (sessions.session.demo || !(await sessions.current())) await this.load()
     else if (this.game.renderer.chunks.terrainReady && this.pathReady()) this.play()
     else await this.work('Плывём на остров…', () => this.reveal())
   }
@@ -134,7 +135,9 @@ export class Title {
   /** Save and go back to the title. */
   async leaveGame(view: TitleView = 'main'): Promise<void> {
     try {
-      await this.game.sessions.save()
+      const { sessions } = this.game
+      // not saved because another window's island is there: the player is being asked what to do with this one
+      if (!(await sessions.save()) && !(await sessions.current())) return
       this.show(view)
     } catch (e) {
       log.error('save failed, staying in the game:', e)

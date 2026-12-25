@@ -156,7 +156,7 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
                     else await sm.load()
                   }),
                 )}
-                {ask(`del:${m.slot}`, t('island.delete'), t('island.deleteAsk'), () => run(t('island.deleted'), () => sm.storage.remove(m.slot)))}
+                {ask(`del:${m.slot}`, t('island.delete'), t('island.deleteAsk'), () => run(t('island.deleted'), () => sm.removeExtra(m)))}
               </>,
             ),
           )}

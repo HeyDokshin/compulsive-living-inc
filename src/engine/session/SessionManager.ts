@@ -1,3 +1,4 @@
+import { h } from 'preact'
 import { z } from 'zod'
 import type { Game } from '../Game'
 import { SaveService, type LoadFailure } from '../save/SaveService'
@@ -7,6 +8,9 @@ import type { SaveData, SaveMeta } from '../save/format'
 import { GAME_VERSION } from '../version'
 import { createLogger } from '../util/log'
 import { t } from '../i18n/i18n'
+import type { UiHost } from '../ui/UiHost'
+import { IslandGuard, markOf } from './IslandGuard'
+import { OtherWindow } from './OtherWindow'
 import { ISLAND_SLOT, extraIslands, keepBackup, settleIsland, swapIsland } from './oneIsland'
 
 const log = createLogger('session')
@@ -79,8 +83,15 @@ export class SessionManager {
   /** True while a session is being (re)built — saving is skipped meanwhile. */
   switching = false
   private sinceSave = 0
+  private sinceLook = 0
   /** The last autosave failed (the player has been told). */
   private saveFailed = false
+  /** Whether the stored island is still this window's own. */
+  private readonly guard = new IslandGuard(() => this.storage)
+  /** This window has just put another island there itself, and is about to load it. */
+  private replacing = false
+  /** What covers the screen while it is not. */
+  private told: UiHost['cover']['value'] = null
 
   constructor(private game: Game) {}
 
@@ -115,7 +126,50 @@ export class SessionManager {
   /** Play an older version's island instead: the two trade places (the current one is saved first). */
   async swapIn(slot: string): Promise<void> {
     if (!this.session.demo) await this.save()
+    // (on the title nothing is played: the stored island is all there is, whichever window it is of)
+    if (this.guard.other && !this.game.title.visible.value) throw new Error(t('otherWindow.title'))
     await swapIsland(this.storage, slot)
+    this.replaced()
+  }
+
+  /** Delete one of the extra islands — if it is still the one that was listed (another window may have swapped it in). */
+  async removeExtra(listed: SaveMeta): Promise<void> {
+    const there = (await this.storage.list()).find((m) => m.slot === listed.slot)
+    if (there && markOf(there) !== markOf(listed)) throw new Error(t('island.listChanged'))
+    await this.storage.remove(listed.slot)
+  }
+
+  /**
+   * The stored island is not the one played here any more: it is about to be loaded, and until then nothing goes over
+   * it. Should the loading not come, the next look tells the player as if another window had done it.
+   */
+  private replaced(): void {
+    this.replacing = true
+    this.sinceLook = 0
+    this.guard.doubt()
+    this.guard.tell()
+  }
+
+  /** Is the stored island still the one this window knows? If another window has put its own there, the player is told. */
+  async current(): Promise<boolean> {
+    if (this.switching || this.session.demo) return true
+    const other = await this.guard.check()
+    if (this.switching || this.session.demo) return true
+    const { ui, title } = this.game
+    if (!other) this.hush()
+    else if (!this.replacing && !title.visible.value && (!this.told || ui.cover.value !== this.told)) {
+      ui.close()
+      this.told = { component: () => h(OtherWindow, { game: this.game, other }) }
+      ui.cover.value = this.told
+    }
+    return !other
+  }
+
+  /** Nothing to tell of other windows (any more). */
+  private hush(): void {
+    const { ui } = this.game
+    if (this.told && ui.cover.value === this.told) ui.cover.value = null
+    this.told = null
   }
 
   /**
@@ -150,6 +204,9 @@ export class SessionManager {
       g.ui.loadNotices(null) // a new island has none; a saved one brings its own
       g.transit.openSpace(null)
       g.ui.close()
+      this.hush()
+      this.guard.adopt(save && save.meta)
+      this.replacing = false
       if (save) {
         const m = save.meta
         this.session = { loaded: true, slot: m.slot, name: m.name, player: m.player ?? '', createdAt: m.createdAt, playTime: m.playTime, demo: false }
@@ -207,6 +264,7 @@ export class SessionManager {
         g.ui.notify(unreadNotice(unread.failed, unread.lost, stopped))
         await keepBackup(this.storage, save).catch((e) => log.warn('the copy of the island as it was read could not be kept:', e))
       }
+      if (save) void this.guard.check()
       log.info(save ? `loaded "${save.meta.name}" (${save.meta.slot})` : `new island, seed ${g.worldConfig.seed}`)
     } finally {
       this.switching = false
@@ -226,13 +284,28 @@ export class SessionManager {
     return (meta.mods ?? []).filter((m) => !active.has(m.id)).map((m) => m.name)
   }
 
-  /** Save the island (into its one place). */
-  async save(): Promise<SaveMeta | null> {
-    const slot = ISLAND_SLOT
+  /**
+   * Save the island (into its one place). Not over one that another window has put there since: then nothing is written,
+   * and the player is told. `closing`: the page may be gone in a moment, so it is written at once unless there is
+   * reason to look first.
+   */
+  async save(closing = false): Promise<SaveMeta | null> {
     if (this.switching || this.session.demo) return null
+    const { session } = this
+    if (!(closing && this.guard.sure) && (!(await this.current()) || this.switching || session !== this.session)) return null
+    const data = this.collect()
+    await this.guard.write(data)
+    this.session.slot = data.meta.slot
+    this.sinceSave = 0
+    this.game.events.emit('save:saved', { slot: data.meta.slot })
+    return data.meta
+  }
+
+  /** The island as it is now, as a save. */
+  private collect(): SaveData {
     const g = this.game
     const meta: SaveMeta = {
-      slot,
+      slot: ISLAND_SLOT,
       name: this.session.name,
       player: this.session.player,
       createdAt: this.session.createdAt,
@@ -242,12 +315,12 @@ export class SessionManager {
       mods: g.mods.active(),
       gameVersion: GAME_VERSION,
     }
-    const data = this.saves.collect(meta, g.world.island, g.worldConfig, g.entities) // the island, also when saved in a room
-    await this.storage.write(data)
-    this.session.slot = slot
-    this.sinceSave = 0
-    g.events.emit('save:saved', { slot })
-    return meta
+    return this.saves.collect(meta, g.world.island, g.worldConfig, g.entities) // the island, also when saved in a room
+  }
+
+  /** The island as it is played here, saved or not, as a file. */
+  exportPlayed(): string {
+    return saveToJson(this.collect())
   }
 
   /** Load the island from its save (a clean session restart). */
@@ -260,6 +333,7 @@ export class SessionManager {
   /** A new island takes the place of the old one (the menus offer a downloaded copy first). */
   async newGame(opts: NewSessionOptions = {}): Promise<void> {
     await this.start(null, { ...opts, seed: opts.seed ?? Math.floor(Math.random() * 2 ** 31) })
+    this.guard.claim()
     await this.save()
   }
 
@@ -286,13 +360,20 @@ export class SessionManager {
     const data = this.saves.upgrade(parsed as SaveData)
     data.meta = { ...data.meta, slot: ISLAND_SLOT }
     await this.storage.write(data)
+    this.replaced()
   }
 
-  /** Per frame: play time and timed autosave. */
+  /** Per frame: play time, a look at what other windows have stored, and timed autosave. */
   tick(dt: number, paused: boolean): void {
     if (this.switching || this.game.title.visible.value) return
     if (!paused) this.session.playTime += dt
-    const every = this.game.engineConfig.save.autosaveMinutes * 60
+    const cfg = this.game.engineConfig.save
+    if ((this.sinceLook += dt) >= cfg.watchSeconds) {
+      this.sinceLook = 0
+      this.replacing = false
+      void this.current()
+    }
+    const every = cfg.autosaveMinutes * 60
     if (every <= 0) return
     this.sinceSave += dt
     if (this.sinceSave >= every) {
@@ -308,11 +389,21 @@ export class SessionManager {
     }
   }
 
-  /** Also save when the tab is hidden (closing, switching apps). */
+  /**
+   * Also save when the tab is hidden (closing, switching apps), and look at the stored island when it is shown again:
+   * it may have been played in another window meanwhile.
+   */
   installSaveOnHide(): void {
+    const look = () => {
+      this.guard.doubt()
+      void this.current()
+    }
+    this.guard.listen(look)
+    window.addEventListener('focus', look)
     document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') return look()
       if (document.visibilityState === 'hidden' && !this.game.title.visible.value && this.game.engineConfig.save.autosaveMinutes > 0) {
-        void this.save().catch((e) => log.error('save on hide failed:', e))
+        void this.save(true).catch((e) => log.error('save on hide failed:', e))
       }
     })
   }
