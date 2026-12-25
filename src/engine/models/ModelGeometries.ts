@@ -55,7 +55,7 @@ export class ModelGeometries {
     const style = useSdf ? 'sdf' : round ? 'round' : b.style === 'blocks' ? 'blocks' : def.style
     const surface = this.host.surfaceDetail && style === 'blocks' ? def.surface : undefined
     const rim = this.host.microBevel && style === 'blocks' && !def.fabric && !def.gloss && !def.glow
-    const key = `${id}|${surface ? 'hard' : rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}`
+    const key = `${id}|${surface ? 'hard' : rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}${this.fabric.key(def)}`
     let geo = this.cache.get(key)
     if (!geo && useSdf) {
       const data = buildSdfGeometry(def.sdf!, def.palette, pivot)

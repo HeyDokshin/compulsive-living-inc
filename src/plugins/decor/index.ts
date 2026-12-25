@@ -7,22 +7,13 @@
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
-import {
-  FinishSchema as ItemFinishSchema,
-  type Finish,
-  registerStrings,
-  definePlugin,
-  t as tr,
-  z,
-  type Entity,
-  type InteractionContext,
-  type PluginApi,
-  type RegistryEntry,
-} from '@sdk'
-import { nightGlow } from '@shared/nightGlow'
+import { type Finish, registerStrings, definePlugin, phrase, t as tr, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
+import { DECOR_SAVED, DecorComponent } from './component'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
 import { fits, topmost, type Layer, type Placed } from './layers'
+import { inRooms } from '@shared/roomList'
+import { nightfall } from '@shared/nightfall'
 import './strings'
 
 registerStrings('en', {
@@ -201,8 +192,8 @@ export const Config = z.object({
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
   /** Ground blocks things can stand on (tags). */
   groundTags: z.array(z.string()).default(['#core:ground', '#house:floors']),
-  /** Rooms where pieces may be placed (others, like the museum hall, are not yours to furnish). */
-  rooms: z.array(z.string()).default(['house:home', 'house:attic', 'house:basement']),
+  /** Rooms where pieces may be placed, by id or `prefix*` (others, like the museum hall, are not yours to furnish). */
+  rooms: z.array(z.string()).default(['house:*']),
   /** Lamps and fires glow at least this much inside rooms, day or night. */
   indoorGlow: z.number().min(0).max(1).default(0.55).meta({ label: 'indoor glow', step: 0.05 }),
   /** Lamps in rooms: how bright the pool of light on the floor and the walls is, and how far it reaches (× glow size). */
@@ -270,7 +261,7 @@ export default definePlugin({
     const pieces = api.createRegistry<PieceDef>('decor:pieces', PieceSchema)
     const patterns = api.createRegistry<PatternDef>('decor:patterns', PatternSchema)
     const byItem = new Map<string, { piece: PieceDef; variant: Variant; pattern?: PatternDef }>()
-    api.components.define('decor', z.object({ finish: ItemFinishSchema.optional(), piece: z.string(), variant: z.string(), pattern: z.string().optional() }))
+    api.components.define('decor', DecorComponent, DECOR_SAVED)
 
     const finishes = api.createRegistry<FinishDef>('decor:finishes', FinishSchema)
 
@@ -279,7 +270,7 @@ export default definePlugin({
     const complete = (p: PieceDef): PieceDef => {
       if (!p.parts) return p
       let f = full.get(p)
-      if (!f) full.set(p, (f = { ...p, name: pieceName(p), variants: expandVariants(p, finishes.all()) }))
+      if (!f) full.set(p, (f = { ...p, name: phrase(() => pieceName(p)), variants: expandVariants(p, finishes.all()) }))
       return f
     }
     const pieceOf = (id: string): PieceDef | undefined => {
@@ -291,8 +282,9 @@ export default definePlugin({
     const registerPiece = (piece: PieceDef) => {
       const items = api.registry('items')
       const rare = piece.unique ? [] : patterns.all()
+      const about = phrase(() => `${tr(piece.description ?? '')} ${tr('Редкая: такой узор попадается нечасто.')}`.trim())
       for (const v of piece.variants) {
-        const name = v.name && piece.variants.length > 1 ? `${piece.name} (${v.name})` : piece.name
+        const name = v.name && piece.variants.length > 1 ? phrase(() => `${tr(piece.name)} (${tr(v.name)})`) : piece.name
         const id = variantItemId(piece.id, v.id)
         byItem.set(id, { piece, variant: v })
         const item = {
@@ -319,8 +311,8 @@ export default definePlugin({
           items.register({
             ...item,
             id: rareId,
-            name: `✦ ${name} ${pat.name}`,
-            description: `${piece.description ?? ''} Редкая: такой узор попадается нечасто.`.trim(),
+            name: phrase(() => `✦ ${tr(name)} ${tr(pat.name)}`),
+            description: about,
             price: Math.round(piece.price * cfg.rarePrice),
             tags: ['decor:pieces', piece.given ? 'decor:unique' : v.combo ? 'decor:combo_rare' : 'decor:rare'],
           })
@@ -360,7 +352,7 @@ export default definePlugin({
       if (!pat) return id
       const rare = rareItemId(what.piece.id, what.variant.id, pat.id)
       api.audio.play('ui:open')
-      api.ui.notify(`Редкая находка: ${api.registry('items').get(rare)?.name ?? rare}!`, { icon: '✨' })
+      api.ui.notify(tr('Редкая находка: {name}!', { name: tr(api.registry('items').get(rare)?.name ?? rare) }), { icon: '✨' })
       return rare
     })
     registerItems()
@@ -460,7 +452,7 @@ export default definePlugin({
     const spotFor = (piece: PieceDef, x: number, z: number, actorY: number, anywhere = false, rotY = 0, wx = 1, wz = 1): Spot | null => {
       const middle = (y: number | null): Spot | null => (y === null ? null : { x: x + 0.5, y, z: z + 0.5 })
       const room = api.interiors.current
-      if (!anywhere && (room ? !cfg.rooms.includes(room) : piece.indoor)) return null
+      if (!anywhere && (room ? !inRooms(cfg.rooms, room) : piece.indoor)) return null
       const here = placedAt(x, z)
       const rule = fits(piece.layer, here)
       if (!rule.ok) return null
@@ -534,7 +526,7 @@ export default definePlugin({
       freeCell,
       pushable: (x, z) => {
         const room = api.interiors.current
-        if (room && !cfg.rooms.includes(room)) return null
+        if (room && !inRooms(cfg.rooms, room)) return null
         for (const p of placedAt(x, z))
           if (p.layer === 'floor' && pieces.get(p.ref.decor!.piece)?.push && !fixed(p.ref) && api.hooks.run('decor:canPush', true, { entity: p.ref }))
             return p.ref
@@ -855,7 +847,7 @@ function setupGlow(
     phase: 'render',
     run: ({ dt }) => {
       time += dt
-      const n = Math.max(nightGlow(api.time.hour), api.interiors.current ? cfg.indoorGlow : 0) * cfg.glow
+      const n = Math.max(nightfall(api.time.sunHour), api.interiors.current ? cfg.indoorGlow : 0) * cfg.glow
       const cam = api.render.camera
       toCamera.copy(cam.camera.position).sub(cam.target).normalize().multiplyScalar(cfg.haloForward)
       const yaw = (cam.targetYaw * Math.PI) / 180
@@ -888,7 +880,7 @@ function setupGlow(
         const flicker = glow.flicker ? 0.8 + Math.sin(time * 11 + t.x) * 0.1 + Math.sin(time * 17) * 0.1 : 1
         const here = api.interiors.roomAt(t.x, t.z)
         const shown = here === api.interiors.current
-        const lift = here === null ? api.render.ground.lift(t.x, t.z) : 0
+        const lift = shown ? api.render.ground.lift(t.x, t.z) : 0
         l.halo.position.set(t.x, t.y + lift + glow.y, t.z).add(toCamera)
         l.halo.material.opacity = Math.min(1, n * flicker)
         l.halo.visible = l.halo.material.opacity > 0.01 && shown

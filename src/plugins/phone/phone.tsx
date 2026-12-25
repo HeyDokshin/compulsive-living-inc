@@ -226,12 +226,10 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
         <button type="button" class="cl-phone-back" data-pad-last aria-label={t('Назад')} onClick={back}>
           ←
         </button>
-        <span>Вехи</span>
-        <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-          {reached} из {total}
-        </span>
+        <span>{t('Вехи')}</span>
+        <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('{n} из {total}', { n: reached, total })}</span>
       </div>
-      {!list.length && <div class="cl-ms">Пока здесь пусто.</div>}
+      {!list.length && <div class="cl-ms">{t('Пока здесь пусто.')}</div>}
       {list.map((m) => {
         const top = m.tiers[m.tiers.length - 1] ?? 1
         const next = m.tiers[m.tier]
@@ -241,20 +239,25 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
             <div class="cl-ms-top">
               <span class="cl-ms-icon">{m.icon}</span>
               <div>
-                <div class="cl-ms-name">{m.name}</div>
-                <div class="cl-ms-text">{m.text.replace('{value}', formatNumber(m.value))}</div>
+                <div class="cl-ms-name">{t(m.name)}</div>
+                <div class="cl-ms-text">{t(m.text, { value: formatNumber(m.value) })}</div>
               </div>
             </div>
             <div class="cl-ms-track">
               <div class="cl-ms-line" />
               <div class="cl-ms-fill" style={{ width: `${Math.min(100, (m.value / top) * 100)}%` }} />
-              {m.tiers.map((t, i) => (
-                <span key={t} class={`cl-ms-dot${i < m.tier ? ' done' : ''}`} style={{ left: `${(t / top) * 100}%` }} title={`${t}: +${m.points[i] ?? 0} 💠`} />
+              {m.tiers.map((at, i) => (
+                <span
+                  key={at}
+                  class={`cl-ms-dot${i < m.tier ? ' done' : ''}`}
+                  style={{ left: `${(at / top) * 100}%` }}
+                  title={`${at}: +${m.points[i] ?? 0} 💠`}
+                />
               ))}
             </div>
             <div class="cl-ms-foot">
               <span>{formatNumber(m.value)}</span>
-              <span>{next !== undefined ? `до следующей: ${formatNumber(next - m.value)}` : 'все вехи пройдены ✨'}</span>
+              <span>{next !== undefined ? t('до следующей: {n}', { n: formatNumber(next - m.value) }) : t('все вехи пройдены ✨')}</span>
             </div>
           </div>
         )

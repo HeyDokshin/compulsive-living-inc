@@ -46,18 +46,18 @@ export default definePlugin({
     let roof: { x: number; z: number; w: number; d: number } | null = null
     const refresh = () => {
       combined.set(gone)
-      if (roof) for (let dx = 0; dx < roof.w; dx++) for (let dz = 0; dz < roof.d; dz++) combined[roof.x + dx + (roof.z + dz) * api.world.sizeX] = BARE
+      if (roof) for (let dx = 0; dx < roof.w; dx++) for (let dz = 0; dz < roof.d; dz++) combined[roof.x + dx + (roof.z + dz) * api.placement.sizeX] = BARE
       api.render.ground.layerChanged(LAYER)
     }
     const fresh = () => {
-      const { sizeX, sizeZ } = api.world
+      const { sizeX, sizeZ } = api.placement
       gone = new Uint8Array(sizeX * sizeZ)
       roof = null
       combined = gone.slice()
       api.render.ground.layer(LAYER, { map: { sizeX, sizeZ, data: combined }, snow: { clear: true } })
     }
     api.events.on('world:generated', fresh)
-    if (api.world.sizeX) fresh()
+    if (api.placement.sizeX) fresh()
 
     api.save.register<number[][]>({
       version: 1,
@@ -112,7 +112,8 @@ export default definePlugin({
       label: 'Расчистить снег',
       sound: 'core:dig',
       particles: 'core:dust',
-      when: (ctx) => api.interiors.outdoors && combined[ctx.x + ctx.z * api.world.sizeX] !== BARE && most(ctx.x, ctx.z) > 0,
+      // (on the island: the map of what is cleared is of it alone, an islet under the sky has none)
+      when: (ctx) => api.interiors.current === null && combined[ctx.x + ctx.z * api.world.sizeX] !== BARE && most(ctx.x, ctx.z) > 0,
       run: (ctx) => {
         // the thin rim around goes with it: no slivers are left to chase
         // and what hangs on the edge of a drop beside it slides off: it's hard to reach

@@ -43,6 +43,25 @@ describe('day cycle', () => {
   })
 })
 
+describe('the light that casts the shadows', () => {
+  const dir = (hour: number) => sampleLight(DEFAULT_LIGHT_KEYS, hour, 135, 38, undefined, 26, 60).dir
+  const degrees = (a: number[], b: number[]) => (Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * 180) / Math.PI
+  it('never jumps, not even from the sun to the moon and back', () => {
+    const step = 0.01
+    let most = 0
+    for (let h = 0; h < 24; h += step) most = Math.max(most, degrees(dir(h), dir(h + step)))
+    // (the day's own pace: 60 degrees round and 12 up in 12 hours)
+    expect(most).toBeLessThan(0.2)
+  })
+  it('goes back at night the way it came by day, within the same sweep', () => {
+    const azimuth = (hour: number) => (Math.atan2(dir(hour)[0]!, dir(hour)[2]!) * 180) / Math.PI
+    expect(azimuth(18.001)).toBeCloseTo(165, 1)
+    expect(azimuth(0)).toBeCloseTo(135)
+    expect(azimuth(5.999)).toBeCloseTo(105, 1)
+    expect(azimuth(21)).toBeCloseTo(azimuth(15))
+  })
+})
+
 describe('the golden hour', () => {
   it('has a warm sun that leaves green and cream their colour, against a cool sky', () => {
     const { sun, sky } = sampleLight(DEFAULT_LIGHT_KEYS, 17.4, 35, 38)

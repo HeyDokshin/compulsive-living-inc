@@ -193,7 +193,7 @@ function Studio(props: Props & { start: string }) {
     ),
   )
   const [mode, tab] = useState<'bench' | 'orders' | 'gallery' | 'paint'>('bench')
-  const [lesson, show] = useState('')
+  const [lesson, show] = ui.useLine('')
   const [revision, refresh] = useState(0)
   const b = list[branch]
   if (!b) return null
@@ -231,7 +231,7 @@ function Studio(props: Props & { start: string }) {
       <div style={{ ...row, background: b.accent, borderRadius: '18px', padding: '10px' }}>
         <ui.AsyncIcon src={api.ui.itemIcon(api.services.get('decor:pieces').itemId(b.project, 'default'))} size={68} />
         <div style={{ flex: 1 }}>
-          <ui.Dialogue speaker={t(b.speaker)} text={lesson || t(b.intro)} onBlip={(i, s) => voiceBlip(api, b.pitch, i, s)} />
+          <ui.Dialogue speaker={t(b.speaker)} {...lesson} text={lesson.text || t(b.intro)} onBlip={(i, s) => voiceBlip(api, b.pitch, i, s)} />
         </div>
       </div>
       <div style={row}>
@@ -460,7 +460,7 @@ function Paint({ api, album, cfg }: Props) {
       {
         done: l('Готово', 'Done'),
         unchanged: l('Без изменений', 'Unchanged'),
-        funds: l('Не хватает денег', 'Not enough bells'),
+        funds: l('Не хватает денег', 'Not enough whistles'),
         full: l('Освободи один карман', 'Free a pocket slot'),
       }[result],
     )

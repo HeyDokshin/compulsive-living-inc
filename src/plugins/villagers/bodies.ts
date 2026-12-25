@@ -22,12 +22,14 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     return { x: Math.floor(home.transform!.x), z: Math.floor(home.transform!.z - d / 2 + 0.001) + d }
   }
 
+  /** What a home's plot needs. */
+  const site = () => ({ w: cfg.homeSize, d: cfg.homeSize, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance })
   /** A flat square plot (`homeSize`) with a free row in front, away from other buildings and homes. */
   const placeHome = (v: VillagerDef, tent = false): Entity | null => {
-    const cx = Math.floor(api.world.sizeX / 2)
-    const cz = Math.floor(api.world.sizeZ / 2)
+    const cx = Math.floor(api.placement.sizeX / 2)
+    const cz = Math.floor(api.placement.sizeZ / 2)
     const n = cfg.homeSize
-    const spec = { w: n, d: n, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance }
+    const spec = site()
     const first = homeSeed(api.world.seed, v.id)
     const plot = api.placement.relax((fits) => {
       const ok = (x: number, z: number) => {
@@ -54,6 +56,18 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
       blocker: { w: n, d: n, h: 4 },
       villagerHome: { id: v.id },
     })
+  }
+  /** A home from a save made when homes were smaller: as big as now, on nothing that stands there; whoever is in stays in. */
+  const growHome = (home: Home) => {
+    const n = cfg.homeSize
+    const was = home.blocker?.w
+    if (!was || was === n) return
+    const npc = npcOf(home.villagerHome.id)?.transform
+    const inside = !!npc && Math.abs(npc.x - home.transform.x) < was / 2 && Math.abs(npc.z - home.transform.z) < was / 2
+    // no room anywhere: it stays the size it was, drawn as small as its plot lets it
+    if (api.placement.grow(home, { w: n, d: n, h: 4 }, site()) === 'stuck') return api.log.warn(`no room for a home to grow: ${home.villagerHome.id}`)
+    api.render.views.setModel(home, { ...home.model!, size: [n, 3, n] })
+    if (inside) Object.assign(npc, { x: home.transform.x, y: home.transform.y, z: home.transform.z })
   }
   /** What they wear today: what they were told to (`villagers outfit`), or the day's choice. */
   const wornBy = (id: string) => resident(id)?.outfit ?? resident(id)?.today?.outfit
@@ -98,7 +112,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   const spawnBody = (v: VillagerDef, home: Entity) => {
     // on the doorstep, or as near to it as there is room to stand
     const step = door(home)
-    const d = api.placement.find(step, { anywhere: true }) ?? { ...step, y: api.world.surfaceY(step.x, step.z) }
+    const d = api.placement.find(step, { anywhere: true }) ?? { ...step, y: home.transform!.y }
     const s = v.scale ?? 1
     const { parts, palette, prop, skin } = dressOf(v, wornBy(v.id))
     return api.entities.spawn({
@@ -111,5 +125,5 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
       inventory: { slots: [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])], equipped: prop ? 1 : null },
     })
   }
-  return { door, placeHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody }
+  return { door, site, placeHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody }
 }

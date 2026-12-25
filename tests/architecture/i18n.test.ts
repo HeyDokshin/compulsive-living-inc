@@ -88,8 +88,15 @@ describe('translations (ru / en)', () => {
     expect({ empty, unknown }).toEqual({ empty: [], unknown: [] })
   })
 
+  it('the money of the island has one name in English: whistles', () => {
+    const bells = sources.flatMap(({ path, text }) => [...text.matchAll(/(?:\{\w+\}|enough|of) bells\b[^'"\n]*/gi)].map((m) => `${m[0]} (${path})`))
+    expect(bells).toEqual([])
+  })
+
   it('every key is in both languages', () => {
-    const onlyRu = [...dicts.ru.keys()].filter((k) => !dicts.en.has(k)).map((k) => `${k} (${dicts.ru.get(k)!.where})`)
+    // (a line with a number: English has no forms for few and many, `tn` takes `.other`)
+    const form = (k: string) => /\.(few|many)$/.test(k) && dicts.en.has(k.replace(/\w+$/, 'other'))
+    const onlyRu = [...dicts.ru.keys()].filter((k) => !dicts.en.has(k) && !form(k)).map((k) => `${k} (${dicts.ru.get(k)!.where})`)
     const onlyEn = [...dicts.en.keys()].filter((k) => !dicts.ru.has(k)).map((k) => `${k} (${dicts.en.get(k)!.where})`)
     expect({ onlyRu, onlyEn }).toEqual({ onlyRu: [], onlyEn: [] })
   })

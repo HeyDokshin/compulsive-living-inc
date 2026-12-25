@@ -23,6 +23,10 @@ export function buildGreenhouse(api: PluginApi, site: Cell & { y: number }) {
   wall(4, 4, 2, 1)
 }
 
+/** What the height of the ground under the floor hangs on. */
+const LAND = ['style', 'swell', 'swellScale', 'hills', 'hillScale', 'hillCoverage'] as const
+type Land = Pick<PluginApi['engineConfig']['render']['terrain'], (typeof LAND)[number]>
+
 type Three = PluginApi['render']['three']
 type Group = InstanceType<Three['Group']>
 
@@ -130,13 +134,19 @@ function makeHouse(api: PluginApi) {
   // Soil and aisle boards sit on the same local swells as the player and crop models.
   // Sample each footprint only on placement or a change of terrain settings.
   const adjusted = new T.Matrix4()
-  let previous = ''
+  /** The place and the lie of the land the floor was last laid for. */
+  let laid: { x: number; z: number; land: Land } | undefined
+  /** Asked every frame: nothing is made to answer it. */
+  const fits = (x: number, z: number, land: Land) => {
+    if (!laid || laid.x !== x || laid.z !== z) return false
+    for (const k of LAND) if (laid.land[k] !== land[k]) return false
+    return true
+  }
   const fitFloor = () => {
     const { x, z } = house.position
-    const { style, swell, swellScale, hills, hillScale, hillCoverage } = api.engineConfig.render.terrain
-    const key = `${x},${z},${style},${swell},${swellScale},${hills},${hillScale},${hillCoverage}`
-    if (previous === key) return
-    previous = key
+    const land = api.engineConfig.render.terrain
+    if (fits(x, z, land)) return
+    laid = { x, z, land: { ...land } }
     floor.forEach(({ matrix }, i) => {
       const m = adjusted.copy(matrix).elements
       let lift = 0

@@ -1,19 +1,22 @@
 import { render, type ComponentType } from 'preact'
 import { loadNotices, NOTICES_KEPT, saveNotices, type Notice, type SavedNotice } from './notices'
 import { signal, computed, effect } from '@preact/signals'
-import { keyName, type Device } from '../input/keyNames'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { t } from '../i18n/i18n'
+import type { Device } from '../input/keyNames'
+import { useEffect } from 'preact/hooks'
 import { keyCodeOf } from '../input/Input'
 import type { Dispose } from '../util/disposables'
+import { PadHints } from './PadHints'
 import { PadKeyboard } from './PadKeyboard'
 import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
 import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
 import { UI_CSS } from './theme'
 import { Holds } from '../control/Holds'
 import { glassLook, liquidGlass } from './glass'
-import { waveEdge } from './waveEdge'
-import { windowPatternFor, type WindowPattern } from './windowPatterns'
 import { cancelSlotDrag } from './slotDrag'
+import { LEAVE_MS, WindowLayer, type WindowDef } from './WindowLayer'
+
+export type { WindowDef }
 
 /** A toast's icon is a picture (an item icon: data/blob/http URL or a path) or a short text such as an emoji. */
 export const isImageUrl = (icon: string): boolean => /^(data:|blob:|https?:|\.{0,2}\/)/.test(icon) || /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(icon)
@@ -54,32 +57,6 @@ interface SlotEntry {
   component: ComponentType
 }
 
-export interface WindowDef {
-  id: string
-  title: string
-  component: ComponentType
-  /** Pauses player control while open (default true). */
-  modal?: boolean
-  /** 'dim' (default) blurs the game behind; 'clear' keeps it visible (e.g. a character preview). */
-  backdrop?: 'dim' | 'clear'
-  /** Where the window sits (default center). */
-  align?: 'center' | 'left' | 'right' | 'bottom'
-  /** Room for a tool with several columns. */
-  wide?: boolean
-  /** The quiet motif drifting behind the window's text (default: one chosen from the id). */
-  pattern?: WindowPattern
-  /** No frame or title: the component draws all of itself (a phone, a card). */
-  bare?: boolean
-  /** Clicking outside the window closes it (default true). Set false for previews where clicking/dragging interacts with the 3D scene. */
-  closeOnBackdrop?: boolean
-  /** The action that opens it (its id): its gamepad button closes the window again. */
-  key?: string
-  /** Show the × close button and allow Esc/A to close (default true; can be a function for dynamic flows). */
-  closable?: boolean | (() => boolean)
-  /** A or Esc, asked first: true = went a step back inside the window, which stays open. */
-  onBack?: () => boolean
-}
-
 const NAV: Record<string, Dir> = {
   ArrowUp: 'up',
   ArrowDown: 'down',
@@ -105,9 +82,6 @@ interface ToastEntry {
   /** On its way out (fading). */
   leaving?: boolean
 }
-
-/** Milliseconds things take to leave the screen (windows, toasts): nothing just vanishes. */
-const LEAVE_MS = 220
 
 /**
  * Preact UI overlay. Plugins add components to slots and register windows;
@@ -333,6 +307,17 @@ export class UiHost {
     return () => void (this.escapes = this.escapes.filter((x) => x !== fn))
   }
 
+  /** Esc pressed in `at`. False: a field outside the UI has it (the developer console). */
+  escape(at: HTMLElement | null): boolean {
+    const field = at?.tagName === 'INPUT' || at?.tagName === 'TEXTAREA'
+    if (field && !this.root?.contains(at)) return false
+    // Out of a text field first (sliders and ticks take no text). Then one owner for Esc: put back what is
+    // being dragged, close the open window, or (nothing open) ask for the menu.
+    if (field && typingIn(at)) at!.blur()
+    else if (!cancelSlotDrag()) this.back()
+    return true
+  }
+
   /** Esc or A: out of the window, or the title's own way back. */
   back(): void {
     if (this.keyboard.value) return this.endTyping()
@@ -405,6 +390,12 @@ export class UiHost {
     root.className = 'cl-ui'
     this.root = root
     const onFocusIn = () => this.watchFocus()
+    // a button of the HUD pressed with the mouse keeps no focus: Space, which runs, would press it again
+    const onMouseUp = () => {
+      const now = document.activeElement as HTMLElement | null
+      if (now && !this.modalOpen.value && root.contains(now) && !typingIn(now)) now.blur()
+    }
+    window.addEventListener('mouseup', onMouseUp, true)
     const observer = new MutationObserver(() => this.watchFocus())
     observer.observe(root, { childList: true, subtree: true })
     root.addEventListener('focusin', onFocusIn)
@@ -442,6 +433,7 @@ export class UiHost {
       }),
       () => {
         observer.disconnect()
+        window.removeEventListener('mouseup', onMouseUp, true)
         root.removeEventListener('focusin', onFocusIn)
         render(null, root)
         root.remove()
@@ -464,19 +456,26 @@ export class UiHost {
     }
   }
 
-  window(def: WindowDef, owner: string): Dispose {
+  window(def: WindowDef, owner: string, id = def.id): Dispose {
     const map = new Map(this.windows.value)
-    map.set(def.id, { ...def, owner })
+    // (its properties, not a spread copy: a title that is a getter stays one)
+    const own = Object.getOwnPropertyDescriptors({ id, owner })
+    map.set(id, Object.create(null, { ...Object.getOwnPropertyDescriptors(def), ...own }) as WindowDef & { owner: string })
     this.windows.value = map
     return () => {
       const m = new Map(this.windows.value)
-      if (m.get(def.id)?.owner === owner) m.delete(def.id)
+      if (m.get(id)?.owner === owner) m.delete(id)
       this.windows.value = m
-      if (this.openId.value === def.id) {
+      if (this.openId.value === id) {
         this.openId.value = null
-        this.onWindow?.(def.id, false)
+        this.onWindow?.(id, false)
       }
     }
+  }
+
+  /** A window's title in the language of the moment. */
+  titleOf(win: WindowDef): string {
+    return t(win.title)
   }
 
   open(id: string): void {
@@ -555,45 +554,6 @@ export class UiHost {
   }
 }
 
-/** A window on screen: open, or on its way out (`leaving`, not interactive). */
-function WindowView({ host, win, leaving }: { host: UiHost; win: WindowDef; leaving?: boolean }) {
-  const canClose = win.closable === undefined ? true : typeof win.closable === 'function' ? win.closable() : win.closable
-  return (
-    <div
-      class={`cl-backdrop${win.backdrop === 'clear' ? ' clear' : ''}${win.align && win.align !== 'center' ? ' ' + win.align : ''}${leaving ? ' leaving' : ''}`}
-      onPointerDown={(e) => !leaving && canClose && win.closeOnBackdrop !== false && e.target === e.currentTarget && host.close()}
-    >
-      {win.bare ? (
-        <div class="cl-bare" role="dialog" aria-label={win.title}>
-          <win.component />
-        </div>
-      ) : (
-        <div
-          class={`cl-window${win.wide ? ' wide' : ''}`}
-          ref={waveEdge}
-          data-pattern={win.pattern ?? windowPatternFor(win.id)}
-          role="dialog"
-          aria-label={win.title}
-        >
-          <div class="cl-window-inner">
-            <div class="cl-window-title">
-              <span>{win.title}</span>
-              {canClose && (
-                <button class="cl-close" aria-label="Закрыть" onClick={() => host.close()}>
-                  ×
-                </button>
-              )}
-            </div>
-            <div class="cl-window-body">
-              <win.component />
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function HudSlots({ host }: { host: UiHost }) {
   const entries = host.allEntries
   return (
@@ -607,32 +567,6 @@ function HudSlots({ host }: { host: UiHost }) {
             ))}
         </div>
       ))}
-    </>
-  )
-}
-
-function WindowLayer({ host }: { host: UiHost }) {
-  const win = host.openWindow
-  // the window that just closed stays a moment, fading out (same key so its component stays mounted instead of remounting)
-  const [gone, setGone] = useState<WindowDef | null>(null)
-  const last = useRef<WindowDef | undefined>(undefined)
-  useEffect(() => {
-    const prev = last.current
-    last.current = win
-    if (!prev || prev === win) return
-    setGone(prev)
-    const t = window.setTimeout(() => setGone(null), LEAVE_MS)
-    return () => window.clearTimeout(t)
-  }, [win])
-  const shownWindows: Array<{ def: WindowDef; leaving: boolean }> = []
-  if (gone && gone.id !== win?.id) shownWindows.push({ def: gone, leaving: true })
-  if (win) shownWindows.push({ def: win, leaving: false })
-  return (
-    <>
-      {shownWindows.map((w) => (
-        <WindowView key={w.def.id} host={host} win={w.def} leaving={w.leaving} />
-      ))}
-      {win && <PadHints host={host} />}
     </>
   )
 }
@@ -663,11 +597,7 @@ function Root({ host }: { host: UiHost }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || host.keyCapture.value) return
-      const t = e.target as HTMLElement | null
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
-      // One owner for Esc: put back what is being dragged, close the open window, or (nothing open) ask for the menu.
-      if (!cancelSlotDrag()) host.back()
-      e.stopImmediatePropagation()
+      if (!e.isComposing && host.escape(e.target as HTMLElement | null)) e.stopImmediatePropagation()
     }
     const onNav = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || host.keyCapture.value) return
@@ -701,34 +631,13 @@ function Root({ host }: { host: UiHost }) {
   return (
     <>
       <HudSlots host={host} />
-      <WindowLayer host={host} />
+      <WindowLayer host={host}>
+        <PadHints host={host} />
+      </WindowLayer>
       <KeyboardLayer host={host} />
       <LoadingLayer host={host} />
       <ToastLayer host={host} />
     </>
-  )
-}
-
-/** What the gamepad's buttons do in a window, along the bottom (with a gamepad only). */
-function PadHints({ host }: { host: UiHost }) {
-  if (host.device.value !== 'gamepad') return null
-  const typing = !!host.keyboard.value
-  return (
-    <div class="cl-padhints" aria-hidden="true">
-      <b>{keyName(PAD_CONFIRM)}</b> выбрать
-      <b>{keyName(PAD_BACK)}</b> {typing ? 'стереть' : 'назад'}
-      {typing && (
-        <>
-          <b>Start</b> готово
-        </>
-      )}
-      {!typing && host.padTabs.value && (
-        <>
-          <b>LB</b>
-          <b class="more">RB</b> вкладки
-        </>
-      )}
-    </div>
   )
 }
 

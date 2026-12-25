@@ -9,7 +9,7 @@
  * keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
-import { nightGlow } from '@shared/nightGlow'
+import { nightfall } from '@shared/nightfall'
 import {
   bugFleeModeForPlace,
   bugGaitFor,
@@ -678,7 +678,7 @@ export default definePlugin({
         const g = b.species.glow!
         const pulse = g.pulse ? 0.55 + 0.45 * Math.sin(b.t * 3.1) : 1
         b.halo.position.set(b.x, b.y + lift + posture.bobY + 0.12, b.z)
-        b.halo.material.opacity = Math.min(1, cfg.glow * nightGlow(api.time.hour) * pulse * (s / cfg.scale))
+        b.halo.material.opacity = Math.min(1, cfg.glow * nightfall(api.time.sunHour) * pulse * (s / cfg.scale))
         b.halo.visible = b.halo.material.opacity > 0.01
       }
     }

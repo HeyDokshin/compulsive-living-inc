@@ -18,6 +18,11 @@ export interface SkinnedAnim {
   /** Play a clip or a move once over the loop, then go back to the loop. */
   once(name: string, rate?: number): boolean
   /**
+   * The time of this one-shot is up: if it still plays, it leaves. A character out of the picture stands still, and
+   * would make it when next seen.
+   */
+  rest(name: string): void
+  /**
    * Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). `ground`: how fast it
    * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
    */

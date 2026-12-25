@@ -69,5 +69,9 @@
   ". Кредит": ". Loan",
   "Сначала выплатите текущий кредит.": "Pay off the current loan first.",
   "Расширить": "Extend",
-  "Это самый большой дом. Обставляйте!": "This is the biggest house. Furnish away!"
+  "Это самый большой дом. Обставляйте!": "This is the biggest house. Furnish away!",
+  "Зал": "Hall",
+  "Комната слева": "Left room",
+  "Комната справа": "Right room",
+  "Комната сзади": "Back room"
 }

@@ -1,5 +1,6 @@
 import { waitForTerrain } from '../render/ChunkRenderer'
 import type { Game } from '../Game'
+import { t } from '../i18n/i18n'
 import type { Entity } from '../types'
 import { fromCorner, type Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from '../world/Interiors'
 import { VoxelWorld } from '../world/VoxelWorld'
@@ -80,17 +81,17 @@ export class RoomTransit {
     try {
       const room = id ? this.rooms.get(id) : null
       veiled = true
-      await this.game.ui.veil(id ? (room?.name ?? 'Помещение') : this.game.sessions.session.name || 'Остров', id ? (room?.icon ?? '🚪') : '🏝️', c.veilIn * 1000)
+      await this.game.ui.veil(
+        id ? t(room?.name ?? 'Помещение') : this.game.sessions.session.name || t('Остров'),
+        id ? (room?.icon ?? '🚪') : '🏝️',
+        c.veilIn * 1000,
+      )
       if (id) {
         const t = actor.transform
-        if (this.outdoorZoom === null) this.outdoorZoom = this.game.engineConfig.camera.zoom
         this.interiors.enter(id, { x: t.x, y: t.y, z: t.z, rotY: t.rotY })
         this.openSpace(id)
         if (at) this.moveActor(actor, at)
-        if (this.game.engineConfig.camera.zoom < c.minZoom) {
-          this.game.engineConfig.camera.zoom = c.minZoom
-          if (c.zoomGlide > 0) this.game.renderer.iso.glide(c.zoomGlide)
-        }
+        if (this.comeClose() && c.zoomGlide > 0) this.game.renderer.iso.glide(c.zoomGlide)
       } else {
         const back = this.interiors.exit()
         this.openSpace(null)
@@ -104,12 +105,33 @@ export class RoomTransit {
       }
       this.game.events.emit('interior:changed', { id })
       if (!(await waitForTerrain(this.game.renderer.chunks, c.maxWait))) {
-        this.game.title.show('main', 'Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.')
+        this.game.title.show('main', t('Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.'))
       }
     } finally {
       if (veiled) this.game.ui.unveil(c.veilOut * 1000)
       this.moving = false
     }
+  }
+
+  /** In a room the camera is no farther than `minZoom`; the zoom outside is kept for the way out. Did it move? */
+  private comeClose(): boolean {
+    const { camera, interior } = this.game.engineConfig
+    this.outdoorZoom ??= camera.zoom
+    if (camera.zoom >= interior.minZoom) return false
+    camera.zoom = interior.minZoom
+    return true
+  }
+
+  /** Another island is about to be played: the zoom kept from this one's outdoors is put back, not taken along. */
+  reset(): void {
+    if (this.outdoorZoom !== null) this.game.engineConfig.camera.zoom = this.outdoorZoom
+    this.outdoorZoom = null
+  }
+
+  /** An island was loaded where it was left: in a room (id), or on the island itself (null). */
+  resume(id: string | null): void {
+    this.openSpace(id)
+    if (id) this.comeClose()
   }
 
   /** Play in a room's own fresh world (id) or on the island again (null). */

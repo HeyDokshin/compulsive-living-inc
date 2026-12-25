@@ -16,6 +16,10 @@ registerStrings('en', {
   Телефон: 'Phone',
   Карта: 'Map',
   Вехи: 'Milestones',
+  '{n} из {total}': '{n} of {total}',
+  'Пока здесь пусто.': 'Nothing here yet.',
+  'до следующей: {n}': 'to the next one: {n}',
+  'все вехи пройдены ✨': 'all milestones reached ✨',
   Задания: 'Tasks',
   Атлас: 'Atlas',
   Энциклопедия: 'Encyclopaedia',
@@ -85,7 +89,7 @@ export default definePlugin({
     }
     api.input.on(key, () => {
       if (api.ui.openId.value === WINDOW) return api.ui.close()
-      if (!api.ui.modalOpen.value) open()
+      if (!api.ui.modalOpen.value && !api.control.locked) open()
     })
     api.ui.window({
       id: WINDOW,

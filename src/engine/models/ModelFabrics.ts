@@ -30,6 +30,11 @@ export class ModelFabrics {
     return f ?? undefined
   }
 
+  /** Part of the key of what is built with `set`: a surface chosen from the colors comes and goes with the graphics level. */
+  key(def: ModelDef): string {
+    return !def.fabric && this.host.look.fabric ? '|auto' : ''
+  }
+
   /** Fabric slot weights per vertex (one-hot from the painted character; blends between). */
   set(geo: BufferGeometry, colorIndex: ArrayLike<number>, model: VoxelModel, def: ModelDef): void {
     const f = this.of(model, def)

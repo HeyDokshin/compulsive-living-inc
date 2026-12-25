@@ -8,7 +8,7 @@
  * - Markers are put on the island only while the player is on it: in a room `api.world` is the room's
  *   own small world. Each takes the ground nearest to its location, once, and stays there (HEY-156).
  */
-import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
+import { definePlugin, registerStrings, signal, t, z, type Entity, type ReadonlySignal } from '@sdk'
 import { topBlockY } from '@shared/topBlock'
 import {
   TreasureConfig,
@@ -24,6 +24,12 @@ import {
   type TreasureLocationDef,
   type TreasureState,
 } from './state'
+
+registerStrings('en', {
+  'Найден клад: {title}!': 'Treasure found: {title}!',
+  'Выкопать клад': 'Dig up the treasure',
+  'На острове ещё спрятано кладов: {n}.': 'Treasures still hidden on the island: {n}.',
+})
 
 export interface TreasureService {
   locations(): TreasureLocationDef[]
@@ -134,7 +140,7 @@ export default definePlugin({
         api.audio.play('economy:coins')
       }
       api.fx.burst('core:sparkle', { x: dropX, y: dropY + 0.4, z: dropZ })
-      api.ui.toast(`Найден клад: ${def.title}!`)
+      api.ui.toast(t('Найден клад: {title}!', { title: t(def.title) }))
       version.value++
       api.events.emit('treasure:discovered', {
         locationId: def.id,
@@ -201,7 +207,7 @@ export default definePlugin({
       line: () => {
         const left = undiscoveredLocations(state, locationsReg.all()).length
         if (!left) return null
-        return { icon: '🗺️', text: `На острове ещё спрятано кладов: ${left}.` }
+        return { icon: '🗺️', text: t('На острове ещё спрятано кладов: {n}.', { n: left }) }
       },
     })
 

@@ -204,12 +204,14 @@ export class LiveWeather {
       this.store.write(this.cache)
       return true
     } catch (e) {
+      // stopped because real weather was turned off: nothing failed, and there may be a newer request already
+      if (this.busy !== abort) return false
       this.retryAt = now + this.cfg.retryMinutes * 60_000
       this.log('no real weather now:', e)
       return false
     } finally {
       clearTimeout(timer)
-      this.busy = null
+      if (this.busy === abort) this.busy = null
     }
   }
 
@@ -220,6 +222,7 @@ export class LiveWeather {
   /** Forget the place and the forecast (the player turned real weather off). */
   forget(): void {
     this.stop()
+    this.busy = null
     this.cache = {}
     this.retryAt = 0
     this.store.write(null)

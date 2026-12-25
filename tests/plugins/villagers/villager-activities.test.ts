@@ -5,7 +5,8 @@ import { setupRoutine } from '../../../src/plugins/villagers/routine'
 import type { ActivityDef, Brain } from '../../../src/plugins/villagers/types'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 
-function village(schedule: Array<[number, number, string]>) {
+/** `way`: may a way be found when they look for one? */
+function village(schedule: Array<[number, number, string]>, way: () => boolean = () => true) {
   const g = fakeGame()
   let tick!: (ctx: { dt: number }) => void
   const asked: Array<{ to: { x: number; z: number }; beside: boolean }> = []
@@ -15,7 +16,7 @@ function village(schedule: Array<[number, number, string]>) {
       stand: () => 4,
       floorAt: () => 4,
       // (a straight way there: the cell asked for, or the one before it when told to stop beside)
-      path: (_from: unknown, o: { to: { x: number; z: number }; goal?: unknown }) => (asked.push({ to: o.to, beside: !!o.goal }), [o.to]),
+      path: (_from: unknown, o: { to: { x: number; z: number }; goal?: unknown }) => (asked.push({ to: o.to, beside: !!o.goal }), way() ? [o.to] : null),
     },
     onDispose: () => {},
   })
@@ -25,6 +26,7 @@ function village(schedule: Array<[number, number, string]>) {
   const home = g.spawn({ villagerHome: { id: 'v:mila' }, transform: { x: 30.5, y: 4, z: 30.5, rotY: 0 } } as never)
   const npc = g.spawn({ villager: { id: 'v:mila' }, biped: { speed: 0 }, transform: { x: 12.5, y: 4, z: 12.5, rotY: 0 } } as never)
   const one = <T>(value: T) => ({ get: () => value }) as never
+  Object.assign(g.api, { placement: { sizeX: 64, sizeZ: 64 } })
   const routine = setupRoutine(new Proxy(g.api, { get: (o, k) => (k in o ? o[k as never] : nothing) }) as never, {
     cfg: Config.parse({}),
     defs: one({ id: 'v:mila', personality: 'p:calm', she: true }),
@@ -62,7 +64,7 @@ it("the game's own go by their short names, and an activity nobody knows is a st
   const plaza = village([[0, 24, 'plaza']])
   expect(plaza.g.registry('villagers:activities').ids().sort()).toEqual(['villagers:own', 'villagers:plaza', 'villagers:shore', 'villagers:visit'])
   plaza.brain()
-  // the plaza is south of the island's middle (64 × 64)
+  // the plaza is south of the island's middle (the island is 64 × 64)
   expect(plaza.asked).toHaveLength(1)
   expect(Math.hypot(plaza.asked[0]!.to.x - 32, plaza.asked[0]!.to.z - 38)).toBeLessThan(9)
 
@@ -86,4 +88,30 @@ it('an activity may send them beside a thing, not onto it, or nowhere at all', (
   v.brain()
   expect(v.asked).toHaveLength(2)
   expect(v.asked.at(-1)!.beside).toBe(false)
+})
+
+it('one who found no way looks for it again soon, and does not turn to a place they are not at', () => {
+  let way = false
+  const v = village([[0, 24, 'mymod:view']], () => way)
+  v.activities.register({ id: 'mymod:view', place: () => ({ to: { x: 20, z: 21 }, face: { x: 20.5, z: 25.5 } }) } as never)
+  const was = v.npc.transform!.rotY
+  const b = v.brain()
+  expect(b.face).toBeUndefined()
+  expect(b.wait).toBeLessThanOrEqual(4)
+  way = true
+  v.brain()
+  expect(v.npc.transform!.rotY).toBe(was)
+  expect(b.path).toEqual([{ x: 20, z: 21 }])
+  expect(b.face).toEqual({ x: 20.5, z: 25.5 })
+})
+
+it('one who is there already, or has only something to look at, turns to it', () => {
+  for (const place of [{ to: { x: 12, z: 12 }, face: { x: 12.5, z: 20.5 } }, { face: { x: 12.5, z: 20.5 } }]) {
+    const v = village([[0, 24, 'mymod:view']], () => false)
+    v.npc.transform!.rotY = 2
+    v.activities.register({ id: 'mymod:view', place: () => place } as never)
+    v.brain()
+    v.brain()
+    expect(v.npc.transform!.rotY).toBe(0)
+  }
 })

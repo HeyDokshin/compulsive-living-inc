@@ -582,10 +582,10 @@ export function setupHall(
     anim: 'none',
     label: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
-      if (s?.artifact) return s.artifact.found ? t('mus.artifact_look', { name: s.artifact.def.title }) : t('mus.artifact_empty')
-      if (s?.thematic) return s.species ? `Экспозиция: ${s.thematic.title}` : `Витрина: ${s.thematic.title}`
-      if (s?.archive && s.species) return `Архив: ${s.species.name}`
-      return s?.species ? `Посмотреть: ${s.species.name}` : 'Пустая витрина'
+      if (s?.artifact) return s.artifact.found ? t('mus.artifact_look', { name: t(s.artifact.def.title) }) : t('mus.artifact_empty')
+      if (s?.thematic) return t(s.species ? 'Экспозиция: {name}' : 'Витрина: {name}', { name: t(s.thematic.title) })
+      if (s?.archive && s.species) return t('Архив: {name}', { name: t(s.species.name) })
+      return s?.species ? t('Посмотреть: {name}', { name: t(s.species.name) }) : t('Пустая витрина')
     },
     when: (ctx) => inside() && !!slotAt(ctx.x, ctx.z),
     run: (ctx) => {
@@ -593,24 +593,22 @@ export function setupHall(
       if (!s) return false
       if (s.artifact) {
         const { def, chain, found } = s.artifact
-        api.ui.toast(found ? `${def.title}. ${def.lore}` : t('mus.artifact_hint', { chain }), { ms: cfg.storyToastMs })
+        api.ui.toast(found ? `${t(def.title)}. ${t(def.lore)}` : t('mus.artifact_hint', { chain: t(chain) }), { ms: cfg.storyToastMs })
         return
       }
       if (s.thematic) {
-        api.ui.toast(
-          s.species
-            ? `${s.thematic.title} — ${s.species.name}. ${s.thematic.curatorText}`
-            : `${s.thematic.title}. ${s.thematic.curatorText} Подарите подходящий экспонат у стойки.`,
-          { ms: cfg.storyToastMs },
-        )
+        const title = t(s.thematic.title)
+        const about = t(s.thematic.curatorText)
+        const said = s.species ? `${title} — ${t(s.species.name)}. ${about}` : `${title}. ${about} ${t('Подарите подходящий экспонат у стойки.')}`
+        api.ui.toast(said, { ms: cfg.storyToastMs })
         return
       }
       if (s.archive && s.species) {
-        api.ui.toast(`${s.archive.title} — ${s.species.name}. ${s.archive.curatorNote}`, { ms: cfg.storyToastMs })
+        api.ui.toast(`${t(s.archive.title)} — ${t(s.species.name)}. ${t(s.archive.curatorNote)}`, { ms: cfg.storyToastMs })
         return
       }
       const about = s.species && `${t(s.species.name)}. ${t(s.species.description ?? '')}`
-      api.ui.toast(about ?? 'Здесь пока пусто. Подарите музею находку у стойки.', { ms: cfg.plainToastMs })
+      api.ui.toast(about ?? t('Здесь пока пусто. Подарите музею находку у стойки.'), { ms: cfg.plainToastMs })
     },
   })
   interactions.register({

@@ -125,6 +125,8 @@ export class Resolution {
   private unwatchGpu?: () => void
   private readonly frameTiming = { cpuTime: 0, gpuTime: 0 }
   private ratio = 0
+  /** The screen's own density when the ratio was last worked out. */
+  private density = 0
 
   constructor(
     private renderer: WebGLRenderer,
@@ -136,12 +138,18 @@ export class Resolution {
 
   /** The base pixel ratio times the dynamic render scale. True when it changed (render targets are sized again). */
   update(): boolean {
+    this.density = window.devicePixelRatio
     const ratio = basePixelRatio(this.container, this.cfg.render) * this.governor.scale
     // Resizing reallocates render targets: only when the pixel ratio really changed.
     if (ratio === this.ratio) return false
     this.ratio = ratio
     this.renderer.setPixelRatio(ratio)
     return true
+  }
+
+  /** Has the window come to a screen of another density since (its size says nothing of that)? */
+  get stale(): boolean {
+    return window.devicePixelRatio !== this.density
   }
 
   /** Feed the frame time (with separate CPU & GPU measurements) to dynamic resolution BEFORE rendering. */

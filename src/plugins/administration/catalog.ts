@@ -51,7 +51,7 @@ export function priceOf(price: number, markup: number): number {
   return Math.max(1, Math.round(price * markup))
 }
 
-/** What comes this morning (ordered on an earlier day) and what waits. */
+/** What comes this morning (ordered on an earlier day) and what waits: for the next one, also if the date was set back since. */
 export function arrivals(orders: readonly Order[], day: number): { come: Order[]; wait: Order[] } {
-  return { come: orders.filter((o) => o.day < day), wait: orders.filter((o) => o.day >= day) }
+  return { come: orders.filter((o) => o.day < day), wait: orders.filter((o) => o.day >= day).map((o) => ({ ...o, day })) }
 }

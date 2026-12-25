@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { EventBus } from '../../../src/engine/events/EventBus'
+import { registerStrings, setLocale } from '../../../src/engine/i18n/i18n'
 import { Interactions, type InteractionContext, type InteractionDef } from '../../../src/engine/interact/Interactions'
 import type { ItemDef } from '../../../src/engine/items/defs'
 import type { BlockDef, GameEvents, GameHooks } from '../../../src/engine/types'
@@ -109,6 +110,23 @@ describe('interaction matrix', () => {
     expect(inter.find(ctx())?.id).toBe('t:low')
     add({ id: 'high', priority: 5 })
     expect(inter.find(ctx())?.id).toBe('t:high')
+  })
+
+  it('a label is said in the language of the moment, a text worked out on the spot too', () => {
+    registerStrings('en', { 'Тест-вверх': 'Test up', 'Тест-вниз': 'Test down' })
+    const { inter, add, defs } = setup()
+    add({ id: 'plain', label: 'Тест-вверх' })
+    add({ id: 'where', label: (c) => (c.y > 0 ? 'Тест-вниз' : 'Тест-вверх') })
+    add({ id: 'whom', entity: 'npc', label: (c) => (c.target ? 'Тест-вниз' : '') })
+    const labels = () => [
+      inter.label(defs.get('t:plain')!, ctx()),
+      inter.label(defs.get('t:where')!, ctx({ y: 1 })),
+      inter.label(defs.get('t:whom')!, ctx({ entities: [{ npc: {} } as never] })),
+    ]
+    setLocale('en')
+    expect(labels()).toEqual(['Test up', 'Test down', 'Test down'])
+    setLocale('ru')
+    expect(labels()).toEqual(['Тест-вверх', 'Тест-вниз', 'Тест-вниз'])
   })
 
   it('preserves entity target in options() and resolves per-entity targets in label()', () => {

@@ -195,8 +195,8 @@ export default definePlugin({
       const g = ev.guest ? guests.get(ev.guest) : undefined
       if (!g || !api.services.find('decor:pieces')) return
       const decor = api.services.get('decor:pieces')
-      const cx = Math.floor(api.world.sizeX / 2)
-      const cz = Math.floor(api.world.sizeZ / 2) + cfg.plazaOffset
+      const cx = Math.floor(api.placement.sizeX / 2)
+      const cz = Math.floor(api.placement.sizeZ / 2) + cfg.plazaOffset
       const ground = ['#core:ground']
       // room for the guest, the decor around and a free cell in front to talk from
       const at = api.placement.relax((fits) =>
@@ -299,7 +299,7 @@ export default definePlugin({
       entity: 'guest',
       priority: 70,
       anim: 'none',
-      label: (ctx) => `Поговорить: ${t(guests.get(ctx.target!.guest!.id)?.name ?? '')}`,
+      label: (ctx) => `${t('Поговорить')}: ${t(guests.get(ctx.target!.guest!.id)?.name ?? '')}`,
       run: (ctx) => {
         talking.value = ctx.target!
         api.events.emit('events:talked', { guest: ctx.target!.guest!.id, event: ctx.target!.guest!.event })
@@ -320,7 +320,7 @@ export default definePlugin({
       order: 5,
       line: () => {
         const ev = today()
-        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}` } : null
+        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}`, today: true } : null
       },
     })
 
@@ -364,18 +364,20 @@ function GuestTalk({
     return t(l[Math.floor(Math.random() * l.length)]!)
   }
   const ctx = g && ev ? { guest: g, event: ev, phase: phase() } : null
-  const [text, setText] = useState(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
+  const [said, setText] = ui.useLine(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
   const [shopping, setShopping] = useState(false)
   const actor = api.entities.player()
   const items = api.registry('items')
   const wallet = api.services.find('economy:wallet') ?? null
   wallet?.bells.value
   if (!g || !ev || !actor) return null
+  /** What a choice of another plugin says; one that says nothing leaves the line as it is. */
+  const answer = (words: string | void) => void (words && setText(words))
   const buy = (item: string, price: number) => {
     if (!wallet || !wallet.spend(price)) return setText(line('poor'))
     if (api.services.get('items:inventory').add(actor, item, 1, { quiet: true }) > 0) {
       wallet.add(price)
-      return setText('Карманы полны!')
+      return setText(t('Карманы полны!'))
     }
     api.audio.play('economy:coins')
     setText(line('thanks'))
@@ -388,7 +390,7 @@ function GuestTalk({
     <div style={{ width: 'min(600px, 90vw)' }}>
       <ui.Dialogue
         speaker={`${t(g.name)}, ${t(g.animal)} · ${t(ev.name)}`}
-        text={text}
+        {...said}
         typeSpeed={g.speed}
         onBlip={(i, s) => voiceBlip(api, g.voice, i, s)}
         onTyping={(on) => scene?.typing(on)}
@@ -409,10 +411,10 @@ function GuestTalk({
         )}
         <ui.Choices
           items={[
-            ...(shopping ? [] : more).map((c): [string, () => void] => [c.label, () => setText(c.run() ?? text)]),
-            shopping ? ['Назад', () => setShopping(false)] : selling && ['Купить', () => setShopping(true)],
-            !shopping && ['Поболтать', () => setText(line('chat'))],
-            ['Пока!', () => (setText(line('bye')), api.ui.close())],
+            ...(shopping ? [] : more).map((c): [string, () => void] => [c.label, () => answer(c.run())]),
+            shopping ? [t('Назад'), () => setShopping(false)] : selling && [t('Купить'), () => setShopping(true)],
+            !shopping && [t('Поболтать'), () => setText(line('chat'))],
+            [t('Пока!'), () => (setText(line('bye')), api.ui.close())],
           ]}
         />
       </ui.Dialogue>

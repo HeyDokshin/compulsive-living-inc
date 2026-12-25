@@ -1,5 +1,5 @@
 /** The introduction on the screen: the ride's bars and title, the hints, the arrow at the screen's edge. */
-import type { Signal } from '@sdk'
+import { t, type Signal } from '@sdk'
 
 const CSS = `
 .cl-intro-bars::before, .cl-intro-bars::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #120c14;
@@ -29,6 +29,7 @@ const CSS = `
 /* a phone held upright: the clock, the map and the phone fill the top — over the tool bar instead */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
   .cl-intro-hint { top: auto; bottom: calc(var(--cl-bot, 12px) + 190px); max-width: calc(100vw - 32px); }
+  .cl-ui:has(.cl-intro-hint) { --cl-over-dock: calc(var(--cl-bot, 12px) + 250px); }
   .cl-ui:has(.cl-intro-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-bot, 12px) + 250px); }
 }
 .cl-intro-edge { position: absolute; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }
@@ -65,31 +66,34 @@ export function Overlay(props: {
     <>
       <div class="cl-intro-edge" ref={props.edgeRef} />
       <div class="cl-intro-label" ref={props.labelRef} aria-hidden="true">
-        Лавка Тоши
+        {t('Лавка Тоши')}
       </div>
       {props.riding.value && (
         <div class="cl-intro-bars" data-pad-layer="quiet" style={{ position: 'absolute', inset: 0 }}>
           {props.title.value && (
             <div class="cl-intro-title">
-              <small>Добро пожаловать на остров</small>
-              <b>«{props.title.value}»</b>
+              <small>{t('Добро пожаловать на остров')}</small>
+              <b>{t('«{name}»', { name: props.title.value })}</b>
             </div>
           )}
           <button class="cl-intro-skip" onClick={props.skip}>
-            Пропустить ▸▸
+            {t('Пропустить')} ▸▸
           </button>
         </div>
       )}
       {props.shopHint.value && (
         <div class="cl-intro-hint">
-          🛍 Забери инструменты в лавке Тоши
+          🛍 {t('Забери инструменты в лавке Тоши')}
           {props.shellPrompt && (
             <small>
               {props.device === 'touch'
-                ? 'Коснись земли, чтобы идти, или ракушки, чтобы подобрать её.'
+                ? t('Коснись земли, чтобы идти, или ракушки, чтобы подобрать её.')
                 : props.device === 'gamepad'
-                  ? `Иди левым стиком. ${props.pickupKey} рядом с ракушкой — подобрать.`
-                  : `Щёлкни по земле или иди клавишами (${props.moveKey} — вперёд). Щёлкни по ракушке или нажми ${props.pickupKey} рядом.`}
+                  ? t('Иди левым стиком. {key} рядом с ракушкой — подобрать.', { key: props.pickupKey })
+                  : t('Щёлкни по земле или иди клавишами ({move} — вперёд). Щёлкни по ракушке или нажми {key} рядом.', {
+                      move: props.moveKey,
+                      key: props.pickupKey,
+                    })}
             </small>
           )}
         </div>
@@ -97,13 +101,13 @@ export function Overlay(props: {
       {props.practice && (
         <div class="cl-intro-hint cl-intro-practice">
           <div>
-            Попробуй лопату
+            {t('Попробуй лопату')}
             <small>
-              Возьми лопату с панели.{' '}
-              {props.device === 'touch' ? 'Коснись отмеченной земли.' : `Укажи на отмеченную землю или подойди и нажми ${props.useKey}.`}
+              {t('Возьми лопату с панели.')}{' '}
+              {props.device === 'touch' ? t('Коснись отмеченной земли.') : t('Укажи на отмеченную землю или подойди и нажми {key}.', { key: props.useKey })}
             </small>
           </div>
-          <button class="cl-close" aria-label="Скрыть подсказку" onClick={props.dismiss}>
+          <button class="cl-close" aria-label={t('Скрыть подсказку')} onClick={props.dismiss}>
             ×
           </button>
         </div>

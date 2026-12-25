@@ -232,7 +232,7 @@ export class Registry<T extends RegistryEntry> {
     return () => this.listeners.delete(fn)
   }
 
-  view(owner: string, track: (d: Dispose) => void): RegistryView<T> {
+  view(owner: string, track: (d: Dispose) => Dispose): RegistryView<T> {
     return {
       name: this.name,
       register: (e) => this.register(e, owner),
@@ -247,11 +247,7 @@ export class Registry<T extends RegistryEntry> {
       isTagged: (id, t) => this.isTagged(id, t),
       resolve: (r) => this.resolve(r),
       matches: (id, ref) => this.matches(id, ref),
-      onChange: (fn) => {
-        const off = this.onChange(fn)
-        track(off)
-        return off
-      },
+      onChange: (fn) => track(this.onChange(fn)),
     }
   }
 

@@ -19,12 +19,27 @@ import {
   z,
   registerStrings,
   t,
+  tn,
 } from '@sdk'
 import { categoryOf, demand, formatDemand } from './market'
 import english from './economy.en.json'
 
 // English under the Russian text: the groups of goods on the market
 registerStrings('en', english)
+registerStrings('ru', {
+  'ec.wallet.one': 'В кошельке {n} свистулька.',
+  'ec.wallet.few': 'В кошельке {n} свистульки.',
+  'ec.wallet.other': 'В кошельке {n} свистулек.',
+  'ec.bells.one': '{n} свистулька',
+  'ec.bells.few': '{n} свистульки',
+  'ec.bells.other': '{n} свистулек',
+})
+registerStrings('en', {
+  'ec.wallet.one': '{n} whistle in the wallet.',
+  'ec.wallet.other': '{n} whistles in the wallet.',
+  'ec.bells.one': '{n} whistle',
+  'ec.bells.other': '{n} whistles',
+})
 
 export interface Wallet {
   readonly bells: ReadonlySignal<number>
@@ -149,7 +164,7 @@ export default definePlugin({
       },
     }
     api.services.provide('economy:market', market)
-    api.ui.window({ id: 'economy:market', title: t('Цены дня'), component: () => <MarketBoard market={market} period={cfg.marketPeriod} /> })
+    api.ui.window({ id: 'economy:market', title: 'Цены дня', component: () => <MarketBoard market={market} period={cfg.marketPeriod} /> })
 
     // quiet: shows when the bells change (and while the phone is out)
     api.ui.slot(
@@ -174,7 +189,7 @@ export default definePlugin({
     api.findRegistry('daily:sections')?.register({
       id: 'economy:wallet',
       order: 50,
-      line: () => ({ icon: '🪙', text: t('В кошельке {value} свистулек.', { value: formatBells(bells.value) }) }),
+      line: () => ({ icon: '🪙', text: tn('ec.wallet', bells.value) }),
     })
     api.findRegistry('daily:sections')?.register({
       id: 'economy:market',
@@ -196,15 +211,15 @@ export default definePlugin({
     api.placement.mark('sellBox', 'building')
     api
       .findRegistry('minimap:marks')
-      ?.register({ id: 'economy:sell_box', color: '#c98f4a', icon: '📦', label: t('Ящик для продажи'), order: 22, minor: true, of: 'sellBox' })
+      ?.register({ id: 'economy:sell_box', color: '#c98f4a', icon: '📦', label: 'Ящик для продажи', order: 22, minor: true, of: 'sellBox' })
     const placeBox = (): Entity | null => {
       // a free ring around it, and not right next to a big building (its door and steps)
       const spec = { building: true, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
-      const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, spec, 2)
+      const at = api.placement.find({ x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }, spec, 2)
       if (!at) return null
       api.placement.clear(at, spec)
       return api.entities.spawn({
-        name: t('Ящик для продажи'),
+        name: 'Ящик для продажи',
         transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
         model: { shape: 'voxel', ref: 'economy:sell_box', size: [1, 1, 1], color: '#d9a56c', anchor: 'bottom' },
         blocker: { w: 1, d: 1, h: 2 },
@@ -221,12 +236,12 @@ export default definePlugin({
       id: 'economy:sell',
       entity: 'sellBox',
       priority: 50,
-      label: t('Продать'),
+      label: 'Продать',
       anim: 'none',
       sound: 'ui:open',
       run: () => void api.ui.open('economy:sell'),
     })
-    api.ui.window({ id: 'economy:sell', title: t('Ящик для продажи'), component: () => <SellBox api={api} cfg={cfg} wallet={wallet} market={market} /> })
+    api.ui.window({ id: 'economy:sell', title: 'Ящик для продажи', component: () => <SellBox api={api} cfg={cfg} wallet={wallet} market={market} /> })
 
     api.commands.register({
       name: 'market',
@@ -246,7 +261,7 @@ export default definePlugin({
           const v = Number(n)
           if (Number.isFinite(v) && v > 0) wallet.add(v)
         }
-        return t('{value} свистулек', { value: formatBells(bells.value) })
+        return tn('ec.bells', bells.value)
       },
     })
   },

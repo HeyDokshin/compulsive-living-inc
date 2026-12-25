@@ -34,7 +34,7 @@ export default definePlugin({
     const blocked = (x: number, z: number) => api.world.blockerAt(x, z) !== undefined
     const height = (x: number, z: number) => api.world.surfaceY(x, z)
     const fresh = () => {
-      const { sizeX, sizeZ } = api.world
+      const { sizeX, sizeZ } = api.placement
       map = new Uint8Array(sizeX * sizeZ)
       next = new Uint8Array(sizeX * sizeZ)
       api.render.ground.layer(LAYER, { map: { sizeX, sizeZ, data: map }, litter: true, gradual: true })
@@ -53,7 +53,7 @@ export default definePlugin({
     }
 
     api.events.on('world:generated', fresh)
-    if (api.world.sizeX) fresh()
+    if (api.placement.sizeX) fresh()
     api.events.on('seasons:cover', (c) => {
       // leaves coming back after a bare season: look at once
       if (litter <= 0 && c.litter > 0) since = Infinity

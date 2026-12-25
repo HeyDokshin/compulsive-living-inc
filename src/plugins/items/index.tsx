@@ -25,6 +25,7 @@ import {
   type RegistryEntry,
   seededRandom,
 } from '@sdk'
+import { meantSlots, meantStack } from '@shared/lostItems'
 import {
   refinish,
   addItems,
@@ -215,11 +216,14 @@ export default definePlugin({
       }),
       // 2: the first `hotbar` slots are the quick bar. Pockets from before have none: the owner's get theirs
       // when the island starts (tools first), anyone else's stay as they were.
-      { version: 2, migrations: { 1: (old) => old } },
+      // 3: presents given under an id that never was are the things that were meant (as for `item`, 2).
+      { version: 3, migrations: { 1: (old) => old, 2: (old) => meantSlots(old as Inventory) } },
     )
     api.components.define(
       'item',
       z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1).default(1), dropped: z.boolean().optional() }),
+      // 2: `finish`, its paint (things from before have none); presents given under an id that never was are the things meant
+      { version: 2, migrations: { 1: (old) => meantStack(old as Stack) } },
     )
 
     // Pockets + starting kit for the configured component (the player).
@@ -381,12 +385,11 @@ export default definePlugin({
         if (!inv || !s) return null
         let { x, z } = front(actor)
         let y = api.world.surfaceY(x, z)
-        const top = api.world.getBlock(x, y - 1, z)
         const t = actor.transform!
         if (
           y <= 0 ||
           Math.abs(y - t.y) > 1 ||
-          api.registry('blocks').isTagged(top, '#core:liquid') ||
+          api.registry('blocks').isTagged(api.world.getBlock(x, y, z), '#core:liquid') ||
           api.world.isSolid(x, y, z) ||
           api.hooks.run('place:blocked', false, { x, y, z })
         ) {
@@ -457,16 +460,21 @@ export default definePlugin({
     const cycleKey = api.input.action('cycleTool', ['KeyR', 'Pad5'], 'Сменить инструмент')
     const cycleBackKey = api.input.action('cycleToolBack', ['Pad4'])
     const dropKey = api.input.action('drop', ['KeyG'], 'Выбросить из рук')
-    api.input.on(pocketsKey, () => api.ui.toggle('items:pockets'))
-    api.input.on(cycleKey, () => !api.ui.modalOpen.value && withOwner((a) => service.cycleTools(a, 1)))
-    api.input.on(cycleBackKey, () => !api.ui.modalOpen.value && withOwner((a) => service.cycleTools(a, -1)))
+    // (a scene, a photo or a ladder has the player: the hands and the pockets wait, but open pockets still close)
+    const busy = () => api.ui.modalOpen.value || api.control.locked
+    const togglePockets = () => {
+      if (!api.control.locked || api.ui.openId.value === 'items:pockets') api.ui.toggle('items:pockets')
+    }
+    api.input.on(pocketsKey, togglePockets)
+    api.input.on(cycleKey, () => !busy() && withOwner((a) => service.cycleTools(a, 1)))
+    api.input.on(cycleBackKey, () => !busy() && withOwner((a) => service.cycleTools(a, -1)))
     // 1…9: the cells of the quick bar, as the dock shows them (the same key again puts the thing away)
     for (let n = 1; n <= 9; n++) {
       const key = api.input.action(`tool${n}`, [`Digit${n}`], n === 1 ? 'Инструмент из дока (1…9)' : undefined)
-      api.input.on(key, () => !api.ui.modalOpen.value && withOwner((a) => service.pickTool(a, n - 1)))
+      api.input.on(key, () => !busy() && withOwner((a) => service.pickTool(a, n - 1)))
     }
     api.input.on(dropKey, () => {
-      if (api.ui.modalOpen.value) return
+      if (busy()) return
       withOwner((a) => {
         const inv = a.inventory!
         if (inv.equipped === null) return api.ui.toast('В руках ничего нет')
@@ -497,12 +505,7 @@ export default definePlugin({
       // (a gamepad has a button of its own for it)
       () =>
         api.input.device.value === 'gamepad' ? null : (
-          <ui.DockButton
-            title={`${tr('Карманы')} (${api.input.keyLabel('items:pockets')})`}
-            extra
-            place="pockets"
-            onClick={() => api.ui.toggle('items:pockets')}
-          >
+          <ui.DockButton title={`${tr('Карманы')} (${api.input.keyLabel('items:pockets')})`} extra place="pockets" onClick={togglePockets}>
             <img class="cl-icon cl-icon-lg" src={grid} width={32} height={32} alt="" />
             <img class="cl-icon cl-icon-sm" src={gridSmall} width={24} height={24} alt="" />
           </ui.DockButton>

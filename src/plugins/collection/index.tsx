@@ -251,9 +251,11 @@ export default definePlugin({
     style.textContent = '.cl-silhouette img { filter: brightness(0) opacity(.28); }'
     document.head.append(style)
     api.onDispose(() => style.remove())
-    api.ui.window({ id: 'collection:book', title: t('Энциклопедия'), component: () => <Book api={api} catalog={catalog} /> })
-    const key = api.input.action('book', ['KeyB'], t('Энциклопедия'))
-    api.input.on(key, () => api.ui.toggle('collection:book'))
+    api.ui.window({ id: 'collection:book', title: 'Энциклопедия', component: () => <Book api={api} catalog={catalog} /> })
+    const key = api.input.action('book', ['KeyB'], 'Энциклопедия')
+    api.input.on(key, () => {
+      if (!api.control.locked || api.ui.openId.value === 'collection:book') api.ui.toggle('collection:book')
+    })
 
     // Morning note: how many not-yet-found species can turn up today (any hour, any weather).
     api.findRegistry('daily:sections')?.register({

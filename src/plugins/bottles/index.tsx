@@ -114,7 +114,7 @@ export default definePlugin({
         if (present.has(rec.recipeId)) continue
         const y = topBlockY(api.world, rec.x, rec.z)
         api.entities.spawn({
-          name: t('Бутылка с рецептом'),
+          name: 'Бутылка с рецептом',
           transform: { x: rec.x + 0.5, y: y + 1.05, z: rec.z + 0.5, rotY: 0.4 },
           model: { shape: 'box', size: [0.24, 0.44, 0.24], color: '#7cc6b8', anchor: 'bottom' },
           recipeBottle: { recipeId: rec.recipeId },
@@ -126,9 +126,10 @@ export default definePlugin({
       if (api.interiors.current) return null
       const spot = findShoreSpot(api.time.dayIndex + Object.keys(state.records).length * 7)
       const rec = washUpBottle(state, poolReg.all(), (id) => book().knows(id), spot, api.time.dayIndex)
-      if (!rec) return null
+      // (yesterday's is off the shore now, also when there is no new one)
       syncShoreVisuals()
       version.value++
+      if (!rec) return null
       api.events.emit('bottles:washed_up', { recipeId: rec.recipeId, entryId: rec.entryId, x: rec.x, z: rec.z })
       return rec
     }
@@ -211,7 +212,7 @@ export default definePlugin({
       id: 'bottles:open',
       entity: 'recipeBottle',
       priority: 65,
-      label: t('Открыть бутылку'),
+      label: 'Открыть бутылку',
       anim: 'none',
       run: ({ target }) => {
         const recipeId = target?.recipeBottle?.recipeId
@@ -231,8 +232,9 @@ export default definePlugin({
           return {
             icon: '🍾',
             text: t('Пропущенных бутылок с рецептами: {missed} — откройте их в телефоне («{APP_NAME}»).', { missed, APP_NAME: t(APP_NAME) }),
+            today: true,
           }
-        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.') }
+        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.'), today: true }
       },
     })
 
@@ -249,7 +251,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'bottles:recovery',
-      title: t('Бутылки с берега'),
+      title: 'Бутылки с берега',
       component: () => (
         <RecoveryWindow
           api={api}
@@ -311,12 +313,12 @@ function RecoveryWindow({
                 gap: '10px',
                 padding: '8px 10px',
                 borderRadius: '10px',
-                background: 'var(--ui-surface-soft, rgba(255,255,255,0.06))',
+                background: 'rgba(255,255,255,0.06)',
               }}
             >
               <div>
                 <div style={{ fontWeight: 700, fontSize: '14px' }}>🍾 {t(entry?.sender ?? 'Послание с берега')}</div>
-                <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{entry?.note ?? rec.recipeId}</div>
+                <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t(entry?.note ?? rec.recipeId)}</div>
               </div>
               <ui.Button onClick={() => onOpen(rec.recipeId)}>{t('Открыть')}</ui.Button>
             </div>

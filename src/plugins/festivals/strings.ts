@@ -100,7 +100,7 @@ registerStrings('en', {
   'fest.daily': '{name}: {step}',
   'fest.reward': 'Festival reward: {what}',
   'fest.reward.recipe': 'the “{name}” recipe',
-  'fest.reward.bells': '{n} bells',
+  'fest.reward.bells': '{n} whistles',
   'fest.reward.owed': 'Your pockets are full: the festival reward will wait until there is room.',
   'fest.light.name': 'Festival lantern',
   'fest.light.label': 'Light the lantern',

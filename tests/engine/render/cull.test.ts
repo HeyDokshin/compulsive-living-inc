@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { IsoCamera } from '../../../src/engine/render/IsoCamera'
 import { aimCull, inView, shadowHalf, shownCurvature, type CullView } from '../../../src/engine/render/ViewCull'
 
 const view: CullView = { x: 64, y: 10, z: 64, fx: 0, fz: -1, halfW: 6, halfH: 4, pitch: Math.PI / 4, curvature: 0, margin: 2 }
@@ -77,8 +79,8 @@ describe('view culling', () => {
     expect(inView(view, 64 + 12, 10, 64, 1)).toBe(false)
   })
   it('fits the shadow map to the picture, up to a limit', () => {
-    expect(shadowHalf(view, 4, 60)).toBe(16)
-    expect(shadowHalf({ ...view, halfW: 500 }, 4, 60)).toBe(60)
+    expect(shadowHalf(view, 4, 60, 36)).toBe(16)
+    expect(shadowHalf({ ...view, halfW: 500 }, 4, 60, 36)).toBe(60)
   })
 })
 
@@ -131,5 +133,45 @@ describe('seen from the eyes', () => {
     expect(inView(view(1), 64, 8, 63, 0.5)).toBe(false)
     expect(inView(view(0.5), 64, 8, 63, 0.5)).toBe(true)
     expect(inView(view(0.5), 84, 9, 104, 1)).toBe(true)
+  })
+})
+
+describe('the shadow map of the view from the eyes', () => {
+  const cfg = EngineConfigSchema.parse({})
+  const { shadowMargin, shadowRange, eyeShadowRange } = cfg.render
+  const half = (v: CullView) => shadowHalf(v, shadowMargin, shadowRange, eyeShadowRange)
+  const seen = (mode: 'top' | 'eye', zoom: number) => {
+    const iso = new IsoCamera({ ...cfg.camera, zoom })
+    iso.resize(1600, 900)
+    iso.target.set(64, 8, 64)
+    iso.setView(mode)
+    for (let i = 0; i < 200; i++) iso.update(0.1)
+    const v: CullView = { ...view }
+    aimCull(v, iso, iso.target, cfg.style, cfg.render, 7)
+    return v
+  }
+  it('reaches as far whatever the zoom of the view from above was', () => {
+    const usual = seen('eye', cfg.camera.zoom)
+    // a tree 30 blocks ahead is in the picture, and so is its shadow
+    expect(inView(usual, 64 + usual.fx * 30, 9, 64 + usual.fz * 30, 1)).toBe(true)
+    expect(half(usual)).toBeGreaterThanOrEqual(30)
+    expect(half(seen('eye', cfg.camera.minZoom))).toBe(half(usual))
+    expect(half(seen('eye', cfg.camera.maxZoom))).toBe(half(usual))
+  })
+  it("is the picture's own size from above, and never past the shadow range", () => {
+    const top = seen('top', cfg.camera.zoom)
+    expect(half(top)).toBe(shadowHalf({ halfW: top.halfW, halfH: top.halfH, pitch: top.pitch }, shadowMargin, shadowRange, eyeShadowRange))
+    expect(half(top)).toBeLessThan(eyeShadowRange)
+    expect(shadowHalf(seen('eye', cfg.camera.zoom), shadowMargin, 24, eyeShadowRange)).toBe(24)
+  })
+  it('goes from one to the other as the view does', () => {
+    const v = { ...seen('top', cfg.camera.zoom) }
+    let was = half(v)
+    for (let eyes = 0; eyes <= 1; eyes += 0.05) {
+      const now = half({ ...v, eyes })
+      expect(now).toBeGreaterThanOrEqual(was)
+      expect(now - was).toBeLessThanOrEqual(4)
+      was = now
+    }
   })
 })

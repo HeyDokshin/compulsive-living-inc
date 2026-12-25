@@ -13,6 +13,7 @@ import {
   type PluginApi,
   type RegistryEntry,
   type Season,
+  phrase,
   registerStrings,
   t as tr,
 } from '@sdk'
@@ -194,7 +195,7 @@ export default definePlugin({
               parts: { fruitA: show(1), fruitB: show(2), fruitC: show(3) },
             }
       if (t.stage > 0 && e.blobShadow) e.blobShadow.radius = size(t.stage).shade
-      e.name = kind ? (t.stage < 2 ? tr('{name} (молодое)', { name: tr(kind.name) }) : tr(kind.name)) : tr('Дерево')
+      e.name = kind ? (t.stage < 2 ? phrase(() => tr('{name} (молодое)', { name: tr(kind.name) })) : kind.name) : 'Дерево'
       api.render.views.refresh(e)
     }
     /** A stump is as big as the tree was. */
@@ -574,7 +575,7 @@ export default definePlugin({
       tool: '#core:axes',
       entity: 'tree',
       priority: 40,
-      label: tr('Рубить'),
+      label: 'Рубить',
       when: (ctx) => ctx.target!.tree!.stage === 2,
       sound: 'nature:chop',
       particles: 'nature:chips',
@@ -621,7 +622,7 @@ export default definePlugin({
       tool: '#core:shovels',
       entity: 'stump',
       priority: 40,
-      label: tr('Выкопать пень'),
+      label: 'Выкопать пень',
       sound: 'core:dig',
       particles: 'core:clods',
       run: (ctx) => api.entities.despawn(ctx.target!),
@@ -631,7 +632,7 @@ export default definePlugin({
       tool: '#core:shovels',
       entity: 'tree',
       priority: 40,
-      label: tr('Выкопать'),
+      label: 'Выкопать',
       when: (ctx) => ctx.target!.tree!.stage < 2,
       sound: 'core:dig',
       particles: 'core:clods',
@@ -665,7 +666,7 @@ export default definePlugin({
       tool: '#core:fruits',
       block: '#core:flora_soil',
       priority: 10,
-      label: tr('Посадить'),
+      label: 'Посадить',
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -677,7 +678,7 @@ export default definePlugin({
       tool: '#nature:saplings',
       block: '#core:flora_soil',
       priority: 10,
-      label: tr('Посадить'),
+      label: 'Посадить',
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -690,7 +691,7 @@ export default definePlugin({
       tool: '#nature:rock_tools',
       entity: 'rock',
       priority: 40,
-      label: tr('Ударить'),
+      label: 'Ударить',
       sound: 'nature:rock_hit',
       particles: 'nature:rock_chips',
       run: (ctx) => {
@@ -716,7 +717,7 @@ export default definePlugin({
       tool: '#core:diggers',
       entity: 'digSpot',
       priority: 60,
-      label: tr('Раскопать'),
+      label: 'Раскопать',
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -782,7 +783,7 @@ function freeCellsAround(
   blocked: { has(k: string): boolean },
   n: number,
   towards?: Entity,
-  rand: () => number = Math.random,
+  rand: () => number = api.random,
 ): Array<{ x: number; y: number; z: number }> {
   const t = e.transform!
   const cx = Math.floor(t.x)

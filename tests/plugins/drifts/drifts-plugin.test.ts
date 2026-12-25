@@ -20,6 +20,7 @@ function withDrifts() {
     blockerAt: (x: number, z: number) => (asked++, x === 20 && z === 20 ? {} : undefined),
   })
   Object.assign(g.api, {
+    placement: { sizeX: 64, sizeZ: 64 },
     systems: { add: (s: System) => void systems.push(s) },
     render: new Proxy(
       {

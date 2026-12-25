@@ -30,7 +30,12 @@ function hud() {
     Object.assign(interiors, { current: room, outdoors })
     moved()
   }
-  return { camera, modalOpen, toasts, view, press: () => press(), start: () => started(), go, shown: () => !!draw() }
+  /** An island loaded, the player already in a room (or on an islet): nobody tells of a change. */
+  const wake = (room: string | null, outdoors = false) => {
+    Object.assign(interiors, { current: room, outdoors })
+    started()
+  }
+  return { camera, modalOpen, toasts, view, press: () => press(), start: () => started(), go, wake, shown: () => !!draw() }
 }
 
 describe('the camera view button', () => {
@@ -74,5 +79,25 @@ describe('the camera view button', () => {
     expect(h.shown()).toBe(true)
     h.go(null)
     expect(h.shown()).toBe(true)
+  })
+
+  it('is not there either when the island was loaded in a room (the save was made there): the room never changed', () => {
+    const h = hud()
+    h.wake('house:home')
+    expect(h.shown()).toBe(false)
+    h.go(null)
+    expect(h.shown()).toBe(true)
+    h.wake('expeditions:far_grove', true)
+    expect(h.shown()).toBe(true)
+  })
+
+  it('its key turns nothing in a room, where nothing would be seen of it till one is outside', () => {
+    const h = hud()
+    h.go('house:home')
+    h.press()
+    expect([h.camera.view, h.view.mode.value, h.toasts]).toEqual(['top', 'top', []])
+    h.go('expeditions:far_grove', true)
+    h.press()
+    expect(h.camera.view).toBe('level')
   })
 })

@@ -3,6 +3,7 @@ import { NOTICES_VERSION } from './ui/notices'
 import { h } from 'preact'
 import { effect } from '@preact/signals'
 import type { Scheduler } from './loop/Scheduler'
+import { t } from './i18n/i18n'
 import { Input } from './input/Input'
 import { Renderer } from './render/Renderer'
 import { sunHour } from './render/dayCycle'
@@ -166,7 +167,7 @@ export class Game extends GameCore {
       return true
     }
     this.input.onPadLost = () => {
-      this.ui.toast('Контроллер отключился')
+      this.ui.toast(t('Контроллер отключился'))
       if (!this.ui.modalOpen.value && !this.ui.cinema.value) this.ui.open('engine:menu')
     }
     // a window is open: the right stick scrolls it, the camera stays as it is
@@ -361,7 +362,9 @@ export class Game extends GameCore {
       void this.terrainDetail.build(this.renderer.atlas.detail, this.detailLook())
       this.icons.clear()
       this.renderer.refreshSurfaces()
-      this.renderer.chunks.remeshAll()
+      // (the island too while a room is shown: it is meshed once one comes out to it)
+      this.renderer.island.remeshAll()
+      if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.remeshAll()
       this.renderer.chunks.update()
     })
   }

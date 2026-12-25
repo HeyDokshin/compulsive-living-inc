@@ -2,7 +2,7 @@
  * The way in: Ося rows the newcomer to the pier (the camera rides along), they step ashore, and the boat
  * lies there until it sails away.
  */
-import { signal, type CameraShot, type Entity, type PluginApi } from '@sdk'
+import { signal, t as tr, type CameraShot, type Entity, type PluginApi } from '@sdk'
 import { boatAt, departAt, quarterFacing, quarterTurn, shotAt, type Ride, type ShotPose } from './arrival'
 import { disembarkAt, type Disembark, type Step } from './ashore'
 import type { setupBoat } from './boat'
@@ -199,7 +199,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
         if (p?.biped) p.biped.speed = 0
         aboard(p, u, dt)
         const showTitle = u >= cfg.titleFrom && u < cfg.titleTo
-        if (showTitle !== (title.value !== null)) title.value = showTitle ? api.session.name || 'Остров' : null
+        if (showTitle !== (title.value !== null)) title.value = showTitle ? api.session.name || tr('Остров') : null
         if (r.t >= cfg.rideSeconds) docked()
         return
       }

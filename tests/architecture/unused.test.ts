@@ -59,8 +59,11 @@ describe('text keys', () => {
     expect(literals.has('menu.continue')).toBe(true)
   })
 
+  /** `tn('ec.wallet', n)` asks for `ec.wallet.one`, `.few` and so on. */
+  const plural = (k: string) => literals.has(k.replace(/\.(one|few|many|other)$/, ''))
+
   it('each is asked for', () => {
-    const unused = [...keys].filter(([k]) => !literals.has(k) && !beginnings.some((b) => k.startsWith(b)) && !BUILT.some((re) => re.test(k)))
+    const unused = [...keys].filter(([k]) => !literals.has(k) && !plural(k) && !beginnings.some((b) => k.startsWith(b)) && !BUILT.some((re) => re.test(k)))
     expect(unused.map(([k, path]) => `${k} (${path})`)).toEqual([])
   })
 })

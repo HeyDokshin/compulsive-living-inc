@@ -3,7 +3,19 @@
  * (content/garden/garden.species.json5). Each morning, flowers that were watered (or rained on)
  * may give a new flower next to them — sometimes in a new color. Wild patches grow on new islands.
  */
-import { FinishSchema, type Finish, definePlugin, seededRandom, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
+import {
+  FinishSchema,
+  type Finish,
+  definePlugin,
+  phrase,
+  registerStrings,
+  t,
+  seededRandom,
+  z,
+  type Entity,
+  type InteractionContext,
+  type RegistryEntry,
+} from '@sdk'
 import { breedColor, type BreedRule } from './genetics'
 
 export interface Species extends RegistryEntry {
@@ -67,6 +79,28 @@ const Config = z.object({
     .prefault({}),
 })
 
+registerStrings('ru', {
+  'garden.flower': '{name}, {color}',
+})
+registerStrings('en', {
+  'garden.flower': '{color} {name}',
+  красный: 'red',
+  жёлтый: 'yellow',
+  розовый: 'pink',
+  оранжевый: 'orange',
+  фиолетовый: 'purple',
+  'Семена: {name}': 'Seeds: {name}',
+  'Уже полит': 'Already watered',
+  Полить: 'Water',
+  Сорвать: 'Pick',
+  Посеять: 'Sow',
+})
+/** «Тюльпан, красный», "Red tulip". */
+const flowerName = (s: Species, color: string) =>
+  phrase(() => {
+    const name = t('garden.flower', { name: t(s.name).toLowerCase(), color: t(COLOR_NAMES[color] ?? color) })
+    return name.charAt(0).toUpperCase() + name.slice(1)
+  })
 const flowerItem = (s: Species, color: string) => `garden:${s.short}_${color}`
 const seedsItem = (s: Species) => `garden:seeds_${s.short}`
 
@@ -104,7 +138,7 @@ export default definePlugin({
           if (reg.has(id)) continue
           reg.register({
             id,
-            name: `${s.name}, ${COLOR_NAMES[color] ?? color}`,
+            name: flowerName(s, color),
             stack: 10,
             model: s.model,
             palette: { p: hex, ...s.palette?.[color] },
@@ -117,7 +151,7 @@ export default definePlugin({
         if (!reg.has(seeds)) {
           reg.register({
             id: seeds,
-            name: `Семена: ${s.name.toLowerCase()}`,
+            name: phrase(() => t('Семена: {name}', { name: t(s.name).toLowerCase() })),
             stack: 10,
             model: 'garden:seeds',
             pictures: flowerItem(s, s.base[0]!),
@@ -145,7 +179,7 @@ export default definePlugin({
         anchor: 'bottom',
         instanced: true,
       })
-      e.name = `${s.name}, ${COLOR_NAMES[f.color] ?? f.color}`
+      e.name = flowerName(s, f.color)
     }
     const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number, finish?: Finish, wild = false) => {
       const e = api.entities.spawn({
@@ -158,28 +192,39 @@ export default definePlugin({
     }
 
     const blocks = api.registry('blocks')
-    const soilAt = (x: number, z: number): number | null => {
-      const y = api.world.surfaceY(x, z)
-      if (y <= 0 || !blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:flora_soil')) return null
-      if (api.world.getBlock(x, y, z) !== api.world.AIR) return null
+    const SOIL = '#core:flora_soil'
+    /** The cell itself, if nothing in it is in a flower's way. */
+    const freeAt = (x: number, y: number, z: number): number | null => {
       if (api.hooks.run('movement:blocked', false, { x, y, z })) return null // tree, rock, hole…
       if (api.hooks.run('place:blocked', false, { x, y, z })) return null // weeds…
       for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return null
       return y
     }
+    /** Free soil in the world being played, for whoever plants there. */
+    const soilAt = (x: number, z: number): number | null => {
+      const y = api.world.surfaceY(x, z)
+      if (y <= 0 || !blocks.isTagged(api.world.getBlock(x, y - 1, z), SOIL)) return null
+      return api.world.getBlock(x, y, z) === api.world.AIR ? freeAt(x, y, z) : null
+    }
 
-    /** Where a flower comes up by itself: free soil, off the edges and out of the buildings' way. */
-    const wildAt = (x: number, z: number): number | null => (api.placement.fits(x, z) === null ? null : soilAt(x, z))
+    /**
+     * Where a flower comes up by itself: free soil, off the edges and out of the buildings' way. Always on the island
+     * (`placement` reads its ground): the morning may come while the player is in a room.
+     */
+    const WILD = { ground: [SOIL] }
+    const wildAt = (x: number, z: number): number | null => {
+      const y = api.placement.fits(x, z, WILD)
+      return y === null ? null : freeAt(x, y, z)
+    }
 
     // --- wild patches on a new island ---------------------------------------------------------
     const spawnWild = () => {
-      const w = api.world
-      const rand = seededRandom(w.seed ^ 0xf10e)
+      const rand = seededRandom(api.world.seed ^ 0xf10e)
       const all = species.all()
       if (!all.length) return
       for (let p = 0, tries = 0; p < cfg.wildPatches && tries < 500; tries++) {
-        const cx = 6 + Math.floor(rand() * (w.sizeX - 12))
-        const cz = 6 + Math.floor(rand() * (w.sizeZ - 12))
+        const cx = 6 + Math.floor(rand() * (api.placement.sizeX - 12))
+        const cz = 6 + Math.floor(rand() * (api.placement.sizeZ - 12))
         if (wildAt(cx, cz) === null) continue
         const s = all[p % all.length]!
         const color = s.base[Math.floor(rand() * s.base.length)]!
@@ -263,7 +308,7 @@ export default definePlugin({
       tool: '#core:watering_cans',
       entity: 'flower',
       priority: 30,
-      label: (ctx) => (ctx.target!.flower!.watered === api.time.dayIndex ? 'Уже полит' : 'Полить'),
+      label: (ctx) => (ctx.target!.flower!.watered === api.time.dayIndex ? t('Уже полит') : t('Полить')),
       sound: 'core:splash',
       particles: 'core:splash',
       run: (ctx) => {
@@ -280,7 +325,7 @@ export default definePlugin({
       const s = species.get(e.flower!.species)
       if (!s) return false
       if (items().add(ctx.actor, flowerItem(s, e.flower!.color), 1, { finish: e.flower!.finish }) > 0) {
-        api.ui.toast('Карманы полны')
+        api.ui.toast(t('Карманы полны'))
         return false
       }
       api.entities.despawn(e)

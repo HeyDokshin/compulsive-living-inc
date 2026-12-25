@@ -205,5 +205,15 @@
   "подарено: {size}": "donated: {size}",
   "нет места": "no room",
   "музей на {x}, {z}": "the museum is at {x}, {z}",
-  "здание: {at}": "building: {at}"
+  "здание: {at}": "building: {at}",
+  "Зал экспедиций": "Hall of Expeditions",
+  "Зал памяти острова": "Hall of Island Memory",
+  "Экспозиция: {name}": "Exhibition: {name}",
+  "Витрина: {name}": "Showcase: {name}",
+  "Архив: {name}": "Archive: {name}",
+  "Посмотреть: {name}": "Look at: {name}",
+  "Пустая витрина": "Empty showcase",
+  "Подарите подходящий экспонат у стойки.": "Donate a fitting exhibit at the desk.",
+  "Здесь пока пусто. Подарите музею находку у стойки.": "Nothing here yet. Donate a find to the museum at the desk.",
+  "Поговорить со смотрительницей": "Talk to the keeper"
 }
