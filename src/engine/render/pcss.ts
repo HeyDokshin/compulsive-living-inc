@@ -34,9 +34,11 @@ const BODY = `
 					float pcssBlockers = 0.0;
 					float pcssCount = 0.0;
 					for ( int i = 0; i < ${PCSS_SEARCH}; i ++ ) {
-						float r = sqrt( ( float( i ) + 0.5 ) / ${PCSS_SEARCH}.0 );
+						// (the first right here and most of them near: a twig on the ground is narrower than the gaps between
+						// taps spread evenly, and where all of them miss it the shade has a hole of light)
+						float r = float( i ) / ${PCSS_SEARCH - 1}.0;
 						float a = float( i ) * 2.399963229728653 + pcssPhi;
-						float d = texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r * ${PCSS_MAX_TEXELS}.0 * pcssTexel ).r;
+						float d = texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r * r * ${PCSS_MAX_TEXELS}.0 * pcssTexel ).r;
 						if ( d < shadowCoord.z ) { pcssBlockers += d; pcssCount += 1.0; }
 					}
 					if ( pcssCount > 0.0 ) {

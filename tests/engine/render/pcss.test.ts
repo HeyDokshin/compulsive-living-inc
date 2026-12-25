@@ -17,6 +17,12 @@ describe('soft shadows (PCSS)', () => {
     expect(withPcss(out!)).toBeNull()
   })
 
+  it('looks for what casts the shade right at the spot too, not only around it', () => {
+    // the taps go out from the middle: r = i / (n - 1), squared, so the first is the texel itself
+    expect(withPcss(chunk)).toContain('float r = float( i ) /')
+    expect(withPcss(chunk)).toContain('* r * r *')
+  })
+
   it('gives up on a chunk of another shape', () => {
     expect(withPcss('void main() {}')).toBeNull()
   })
