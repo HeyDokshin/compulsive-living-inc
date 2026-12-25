@@ -66,6 +66,12 @@ export const Config = z.object({
   nightWarm: z.number().min(0).max(1).default(0.6).meta({ label: 'night warmth', step: 0.05 }),
   /** With the lights off: share of the room light left. */
   dark: z.number().min(0).max(1).default(0.4).meta({ label: 'lights off', step: 0.05 }),
+  /** The mailbox: how far its door opens (radians); how briskly it and the flag swing (times a second), and how long they go on (0 not at all, near 1 long). */
+  boxDoor: z.number().min(0).max(2.6).default(1.75).meta({ label: 'mailbox door opens', step: 0.05 }),
+  boxDoorBeats: z.number().min(0.2).max(6).default(1.3).meta({ label: 'mailbox door, swings a second', step: 0.1 }),
+  boxDoorRings: z.number().min(0).max(0.95).default(0.5).meta({ label: 'mailbox door, goes on swinging', step: 0.05 }),
+  flagBeats: z.number().min(0.2).max(6).default(1.8).meta({ label: 'mailbox flag, swings a second', step: 0.1 }),
+  flagRings: z.number().min(0).max(0.95).default(0.65).meta({ label: 'mailbox flag, goes on swinging', step: 0.05 }),
   /** Furniture put in the room the first time you come home. */
   starter: z.array(z.object({ piece: z.string(), variant: z.string(), dx: z.number(), dz: z.number() })).default([
     { piece: 'decor:bed', variant: 'mint', dx: -2, dz: -2 },

@@ -121,7 +121,7 @@ export class Game extends GameCore {
       this.renderer.ticked()
     }
     this.materials = new MaterialService(this.materialDefs)
-    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs)
+    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs, this.drawings)
     // before the renderer: the canvas is made for the level the game will start at (the rest of the settings come at boot)
     this.config.setMany('engine', { 'style.postfx': startsWithPostfx() })
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)

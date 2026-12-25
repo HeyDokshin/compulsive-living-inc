@@ -1,6 +1,7 @@
 import { Float32BufferAttribute, Uint8BufferAttribute, type BufferGeometry, type Material } from 'three'
 import { NOISE_TEXTURE_GLSL } from './ground/noise'
-import { HARD_SURFACE_GLSL } from './hardSurfaceGlsl'
+import { HARD_GLOSS_GLSL, HARD_SURFACE_GLSL } from './hardSurfaceGlsl'
+import { SHEEN_GLSL } from './sheen'
 import type { GeometryData } from '../models/voxelModel'
 import type { SceneUniforms } from './SceneUniforms'
 
@@ -23,17 +24,40 @@ export function setHardSurfaceAttributes(
       'seam',
       new Uint8BufferAttribute(
         Array.from(data.seam, (v) => v * 255),
-        1,
+        data.seam.length / kinds.length,
         true,
       ),
     )
 }
 
+/** The light on what is polished, painted or waxed: the sun in it, and the sky and the ground at a glancing eye. */
+const GLOSS_LIGHT = `#include <lights_fragment_end>
+        {
+          float surfaceGloss = hardGloss(vHardSurface);
+          #ifdef THING_SNOW
+            surfaceGloss *= 1.0 - THING_SNOW;
+          #endif
+          vec3 glossEye = normalize(vViewPosition);
+          float glossRim = pow(1.0 - clamp(dot(normal, glossEye), 0.0, 1.0), 4.0);
+          #if NUM_DIR_LIGHTS > 0
+            reflectedLight.directDiffuse += directLight.color
+              * (0.6 * sheenHighlight(surfaceGloss, dot(normal, normalize(directLight.direction + glossEye)), dot(normal, directLight.direction)));
+          #endif
+          #if NUM_HEMI_LIGHTS > 0
+            float glossUp = dot(reflect(-glossEye, normal), hemisphereLights[0].direction);
+            reflectedLight.indirectDiffuse += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, smoothstep(-0.25, 0.4, glossUp))
+              * (RECIPROCAL_PI * surfaceGloss * (0.05 * surfaceGloss + 0.42 * glossRim));
+          #endif
+        }`
+
 /**
- * Add what a thing is made of. On plain voxel faces the outer edges are told by `rimDistance` (microBevel.ts); on
- * soft ones by the rounding itself, and `seam` says where two pieces meet flush.
+ * Add what a thing is made of. On plain voxel faces (`blocks`) the outer edges are told by `rimDistance` (microBevel.ts);
+ * on `soft` ones by the rounding itself, and `seam` says where two pieces meet flush. A `made` thing (models/made.ts)
+ * says in `seam` how worn an edge is as well, and its surfaces shine each in its own way.
  */
-export function withHardSurface<T extends Material>(uniforms: SceneUniforms, material: T, soft: boolean): T {
+export function withHardSurface<T extends Material>(uniforms: SceneUniforms, material: T, shape: 'blocks' | 'soft' | 'made'): T {
+  const soft = shape !== 'blocks'
+  const made = shape === 'made'
   const prepare = material.onBeforeCompile.bind(material)
   const key = material.customProgramCacheKey.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
@@ -45,7 +69,7 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         `#include <common>
         attribute float hardSurface; attribute vec3 surfacePosition, surfaceNormal;
         flat varying float vHardSurface; varying vec3 vSurfacePos, vSurfaceNormal;
-        ${soft ? 'attribute float seam; varying float vSeam;' : ''}`,
+        ${soft ? `attribute ${made ? 'vec2' : 'float'} seam; varying ${made ? 'vec2' : 'float'} vSeam;` : ''}`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -58,9 +82,10 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         '#include <common>',
         `#include <common>
         flat varying float vHardSurface; varying vec3 vSurfacePos, vSurfaceNormal;
-        ${soft ? 'varying float vSeam;' : ''}
+        ${soft ? `varying ${made ? 'vec2' : 'float'} vSeam;` : ''}
         ${NOISE_TEXTURE_GLSL}
         ${HARD_SURFACE_GLSL}
+        ${made ? SHEEN_GLSL + HARD_GLOSS_GLSL : ''}
         // the thing without the relief of what it is made of: snow lies on that (surfaceWeather.ts)
         vec3 surfaceBare;
         #define SNOW_LIES_ON surfaceBare`,
@@ -74,13 +99,15 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         ${
           soft
             ? `float surfaceEdge = 1.0 - smoothstep(0.75, 0.99, max(abs(surfaceN.x), max(abs(surfaceN.y), abs(surfaceN.z))));
-        float surfaceSeam = vSeam;
-        vec2 surfaceSeamD = vec2(dFdx(vSeam), dFdy(vSeam));`
+        ${made ? 'if (vSeam.y < 0.75) surfaceEdge = vSeam.y * 2.0;' : ''}
+        float surfaceSeam = ${made ? 'vSeam.x' : 'vSeam'};
+        vec2 surfaceSeamD = vec2(dFdx(surfaceSeam), dFdy(surfaceSeam));`
             : `float surfaceEdge = 1.0 - smoothstep(0.03, 0.4, min(min(vRimDistance.x, vRimDistance.y), min(vRimDistance.z, vRimDistance.w)));
         float surfaceSeam = 0.0;
         vec2 surfaceSeamD = vec2(0.0);`
         }
         vec2 surfaceHere = hardSurfaceDetail(vSurfacePos, surfaceN, vHardSurface, surfaceEdge, surfaceSeam, surfacePx);
+        ${made ? 'diffuseColor.rgb = mix(diffuseColor.rgb, WORN_THROUGH(vHardSurface), hardBare);' : ''}
         diffuseColor.rgb *= max(0.0, 1.0 + surfaceHere.x);`,
       )
       .replace(
@@ -100,7 +127,8 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         }
         #include <emissivemap_fragment>`,
       )
+      .replace('#include <lights_fragment_end>', made ? GLOSS_LIGHT : '#include <lights_fragment_end>')
   }
-  material.customProgramCacheKey = () => `${key()}|hard-surface${soft ? ':soft' : ''}`
+  material.customProgramCacheKey = () => `${key()}|hard-surface:${shape}`
   return material
 }

@@ -10,6 +10,10 @@ const NEAR = 0.975
 const OFF = 0.9
 
 describe('how a thing answers the light', () => {
+  it('may be put into a shader twice (a made thing with a rare pattern): the second time it says nothing', () => {
+    expect(SHEEN_GLSL.trim()).toMatch(/^#ifndef (\w+)\n#define \1\n[^#]*#endif$/)
+  })
+
   it('glaze: a bright highlight with a clean edge', () => {
     expect(highlight(GLAZE, ON, 1)).toBeGreaterThan(0.8)
     expect(highlight(GLAZE, NEAR, 1)).toBeLessThan(0.25 * highlight(GLAZE, ON, 1))

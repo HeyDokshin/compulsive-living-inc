@@ -24,6 +24,7 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
+import { PartTurns } from './PartTurns'
 import { isFarCharacter, lodFurShells, TREE_LOD_DISTANCE } from './lod'
 import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
@@ -47,6 +48,8 @@ export class EntityRenderer {
   readonly motion = new EntityMotion()
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
   private tilts = new WeakMap<Entity, PartTilt>()
+  /** Parts of things turned about their hinges. */
+  private turns = new PartTurns()
   /** Things drawn away from where they are (a fruit on its way down). */
   private offsets = new EntityOffsets()
   private boxGeometries = new Map<string, BoxGeometry>()
@@ -204,7 +207,7 @@ export class EntityRenderer {
     this.blobs.begin()
     for (const e of this.models) {
       const spec = e.model
-      const batched = this.batched(spec)
+      const batched = this.batched(spec) && !this.turns.has(e)
       if (!e.view && !batched) {
         const view = this.create(spec)
         this.scene.add(view)
@@ -301,7 +304,8 @@ export class EntityRenderer {
           const leaves = advanceLeaves(state, dist, this.leafReach, ctx.dt, this.leafTime)
           this.batches.place(spec, px, py, pz, rotY, tilt, far, blend, shown !== Shown.Shadow, shown !== Shown.Picture, tall, thin, by, leaves)
         }
-      } else if (view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
+      } else if (view) this.turns.apply(e, view)
+      if (!batched && view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
         let shells = view.userData.furShells as InstancedMesh[] | undefined
@@ -378,6 +382,21 @@ export class EntityRenderer {
       was.x = x
       was.z = z
     } else this.tilts.set(e, { part, x, z })
+  }
+
+  /**
+   * Turn a part of a made thing (`made.parts`: a door, a flag) about its own point: radians round the thing's x, y, z,
+   * kept until changed. `part` null: all of them stand as they were drawn.
+   */
+  turn(e: Entity, part: string | null, x = 0, y = 0, z = 0): void {
+    if (part !== null) {
+      // (drawn with its likes until now: its own view is no newcomer that grows in)
+      if (!e.view && e.model && this.batched(e.model)) this.seen.add(e)
+      return this.turns.set(e, part, x, y, z)
+    }
+    if (!this.turns.has(e)) return
+    this.turns.forget(e)
+    this.refresh(e)
   }
 
   /**

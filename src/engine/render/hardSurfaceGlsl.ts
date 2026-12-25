@@ -1,6 +1,6 @@
 /**
  * What man-made things are made of, worked out per pixel: wood along its grain with rings on the cut ends, stone,
- * brick in courses, tiles, plaster, paint, cloth, metal. No pictures, so it stays sharp however close the camera
+ * brick in courses, tiles, plaster, paint, cloth, metal, leather, wicker, clay and the rest. No pictures, so it stays sharp however close the camera
  * comes and never repeats. Lengths are in sixteenths of a block, measured in the model's own space. Everything finer
  * than a couple of pixels fades out.
  */
@@ -135,6 +135,85 @@ vec2 clothSurface(vec3 p, vec3 n, float px) {
   return vec2(weave * (0.12 * thread + 0.12 * slub) + 0.08 * fold + 0.08 * worn, weave * 0.055 * thread + 0.55 * fold);
 }
 
+/** Boards under paint: x runs along the grain, which shows through as ridges; the brush went the same way. */
+vec2 paintedSurface(vec3 p, float px) {
+  float stroke = (tNoise(vec2(p.x * 0.2, dot(p.yz, vec2(2.7, 3.3)))) - 0.5) * seen(0.3, px);
+  float grain = (noise3(p * vec3(0.24, 2.3, 2.3) + 5.0) - 0.5) * seen(0.4, px);
+  float broad = noise3(p * vec3(0.12, 0.3, 0.3) + 2.0) - 0.5;
+  return vec2(0.05 * stroke + 0.07 * grain + 0.1 * broad, 0.03 * stroke + 0.055 * grain);
+}
+
+vec2 barkSurface(vec3 p, float px) {
+  // long ridges that part and meet, cracks across them
+  float ridge = 1.0 - abs(noise3(p * vec3(0.2, 1.05, 1.05)) * 2.0 - 1.0);
+  float crack = smoothstep(0.62, 0.9, 1.0 - abs(noise3(p * vec3(0.75, 0.5, 0.5) + 13.0) * 2.0 - 1.0));
+  float fine = (noise3(p * vec3(1.1, 3.6, 3.6)) - 0.5) * seen(0.3, px);
+  float deep = smoothstep(0.5, 0.95, ridge) * seen(0.9, px);
+  float broad = noise3(p * 0.17 + 9.0) - 0.5;
+  return vec2(-0.34 * deep - 0.14 * crack + 0.16 * fine + 0.24 * broad, -0.26 * deep - 0.09 * crack + 0.08 * fine);
+}
+
+vec2 leatherSurface(vec3 p, float px) {
+  float pebble = (noise3(p * 4.2) - 0.5) * seen(0.24, px);
+  float crease = smoothstep(0.8, 1.0, 1.0 - abs(noise3(p * vec3(0.8, 0.8, 0.8) + 3.0) * 2.0 - 1.0)) * seen(0.4, px);
+  float worn = noise3(p * 0.24 + 6.0) - 0.5;
+  return vec2(0.09 * pebble - 0.12 * crease + 0.2 * worn, 0.05 * pebble - 0.06 * crease);
+}
+
+/** Withies along uv.x, over and under stakes that stand across them. */
+vec2 wickerSurface(vec3 p, vec3 n, float px) {
+  vec2 uv = faceUv(p, n) / vec2(2.0, 0.8);
+  float row = floor(uv.y);
+  float f = (uv.y - row) * 2.0 - 1.0;
+  float over = 0.5 + 0.5 * cos(3.14159 * (uv.x + mod(row, 2.0)));
+  float round1 = sqrt(max(0.0, 1.0 - f * f));
+  float high = round1 * (0.35 + 0.65 * over);
+  vec2 h = cellHash(vec2(floor(uv.x * 0.5), row));
+  float fibre = (tNoise(vec2(uv.x * 1.6, uv.y * 9.0)) - 0.5) * seen(0.15, px);
+  float shown = seen(0.8, px);
+  return vec2(shown * (0.62 * (high - 0.62) + 0.26 * (h.x - 0.5)) + 0.12 * fibre, shown * 0.32 * high + 0.03 * fibre);
+}
+
+vec2 paperSurface(vec3 p, float px) {
+  float fibre = (noise3(p * vec3(2.2, 5.0, 5.0)) - 0.5) * seen(0.2, px);
+  float broad = noise3(p * 0.4 + 4.0) - 0.5;
+  return vec2(0.05 * fibre + 0.07 * broad, 0.012 * fibre + 0.1 * broad);
+}
+
+/** The potter's rings run round x, the axis of the wheel. */
+vec2 claySurface(vec3 p, float px) {
+  float ring = sin(p.x * 5.2 + 2.4 * noise3(p * vec3(0.5, 0.25, 0.25))) * seen(0.6, px);
+  float fleck = smoothstep(0.7, 0.84, noise3(p * 3.1 + 15.0)) * seen(0.32, px);
+  float broad = noise3(p * 0.3 + 1.0) - 0.5;
+  float grit = (noise3(p * 4.4) - 0.5) * seen(0.22, px);
+  return vec2(0.035 * ring - 0.16 * fleck + 0.2 * broad + 0.08 * grit, 0.05 * ring + 0.03 * grit);
+}
+
+vec2 waxSurface(vec3 p, float px) {
+  float broad = noise3(p * vec3(0.35, 0.8, 0.8) + 3.0) - 0.5;
+  return vec2(0.09 * broad, 0.1 * broad + 0.015 * (noise3(p * 2.4) - 0.5) * seen(0.4, px));
+}
+
+vec2 ironSurface(vec3 p, float px) {
+  // flats left by the hammer
+  float blow = noise3(p * 1.05 + 8.0);
+  float blow2 = noise3(p * 1.9 + 31.0) - 0.5;
+  float rust = smoothstep(0.64, 0.82, noise3(p * 0.7 + 23.0));
+  float grit = (noise3(p * 5.0) - 0.5) * seen(0.2, px);
+  return vec2(0.22 * (blow - 0.5) + 0.12 * grit + 0.12 * rust, 0.16 * abs(blow - 0.5) + 0.07 * blow2 + 0.02 * grit);
+}
+
+/** Glass melted on tin: even, with the faintest waves. */
+vec2 enamelSurface(vec3 p, float px) {
+  float wave = noise3(p * 0.55 + 2.0) - 0.5;
+  float peel = (noise3(p * 2.2) - 0.5) * seen(0.45, px);
+  return vec2(0.05 * wave, 0.05 * wave + 0.012 * peel);
+}
+
+// how much of its coat a spot has lost, and what shows there (linear): wood under paint, dark tin under enamel
+float hardBare = 0.0;
+#define WORN_THROUGH(kind) (kind > 15.0 ? vec3(0.06, 0.055, 0.055) : vec3(0.36, 0.2, 0.095))
+
 /**
  * The surface at p (sixteenths of a block) of a face turned to n. seam: 1 on the joint between two pieces, falling
  * to 0; edge: 1 on a true outer edge. px: how much of p a pixel covers.
@@ -149,13 +228,27 @@ vec2 hardSurfaceDetail(vec3 p, vec3 n, float kind, float edge, float seam, float
          : kind < 8.5 ? tileSurface(p, p.x, px)
          : kind < 9.5 ? clothSurface(p, n, px)
          : kind < 10.5 ? metalSurface(p, n, px)
-         : tileSurface(p, p.z, px);
+         : kind < 11.5 ? tileSurface(p, p.z, px)
+         : kind < 12.5 ? paintedSurface(p, px)
+         : kind < 13.5 ? barkSurface(p, px)
+         : kind < 14.5 ? leatherSurface(p, px)
+         : kind < 15.5 ? wickerSurface(p, n, px)
+         : kind < 16.5 ? paperSurface(p, px)
+         : kind < 17.5 ? claySurface(p, px)
+         : kind < 18.5 ? waxSurface(p, px)
+         : kind < 19.5 ? ironSurface(p, px)
+         : enamelSurface(p, px);
   bool cloth = kind > 8.5 && kind < 9.5;
   if (edge > 0.0) {
     // hands and weather wear the edges pale, in patches; paint and plaster chip there
-    float broken = noise3(p * (kind > 3.5 ? 0.9 : 0.55) + 17.0);
+    bool enamel = kind > 19.5;
+    float broken = noise3(p * (enamel ? 1.7 : kind > 3.5 ? 0.9 : 0.55) + 17.0);
     float wear = edge * smoothstep(0.42, 0.7, broken) * seen(0.7, px);
-    d += wear * (kind < 3.5 ? vec2(0.2, -0.03) : cloth ? vec2(0.05, 0.0) : vec2(0.13, -0.05));
+    if (enamel || (kind > 11.5 && kind < 12.5)) {
+      // through to what is under the coat
+      hardBare = edge * smoothstep(enamel ? 0.8 : 0.6, enamel ? 0.83 : 0.68, broken) * seen(0.5, px);
+      d += vec2(0.06 * wear, -0.05 * hardBare);
+    } else d += wear * (kind < 3.5 ? vec2(0.2, -0.03) : cloth ? vec2(0.05, 0.0) : vec2(0.13, -0.05));
   }
   if (seam > 0.0) {
     // cloth is sewn: a row of stitches beside the joint
@@ -167,5 +260,28 @@ vec2 hardSurfaceDetail(vec3 p, vec3 n, float kind, float edge, float seam, float
     }
   }
   return d;
+}
+`
+
+/** How each surface shines (render/sheen.ts: about 0 is cloth, from 0.8 up glaze). */
+export const HARD_GLOSS_GLSL = `
+float hardGloss(float kind) {
+  return kind < 0.5 ? 0.12
+       : kind < 3.5 ? 0.2     // wood, rubbed with oil
+       : kind < 4.5 ? 0.12
+       : kind < 5.5 ? 0.3
+       : kind < 8.5 ? 0.06
+       : kind < 9.5 ? 0.0     // cloth
+       : kind < 10.5 ? 0.7
+       : kind < 11.5 ? 0.1
+       : kind < 12.5 ? 0.36   // painted
+       : kind < 13.5 ? 0.03
+       : kind < 14.5 ? 0.42   // leather
+       : kind < 15.5 ? 0.16
+       : kind < 16.5 ? 0.04
+       : kind < 17.5 ? 0.12
+       : kind < 18.5 ? 0.5    // wax
+       : kind < 19.5 ? 0.5    // iron
+       : 0.88;                // enamel
 }
 `

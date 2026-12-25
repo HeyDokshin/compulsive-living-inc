@@ -1,0 +1,15 @@
+// Pictures on the things by the house (src/engine/models/drawings.ts).
+[
+  {
+    // the number of the house, a daisy on either side
+    id: 'house:number', size: [112, 80],
+    ink: [
+      { d: 'M14 8H98Q104 8 104 14V66Q104 72 98 72H14Q8 72 8 66V14Q8 8 14 8Z', line: '#4b7fb5', width: 4 },
+      { text: '1', at: [56, 42], size: 52, color: '#35588a' },
+      { d: 'M0-9Q5-9 3-3Q9-5 9 0Q9 5 3 3Q5 9 0 9Q-5 9-3 3Q-9 5-9 0Q-9-5-3-3Q-5-9 0-9Z', fill: '#e2574c', at: [27, 40] },
+      { d: 'M0-9Q5-9 3-3Q9-5 9 0Q9 5 3 3Q5 9 0 9Q-5 9-3 3Q-9 5-9 0Q-9-5-3-3Q-5-9 0-9Z', fill: '#e2574c', at: [85, 40] },
+      { d: 'M-3 0A3 3 0 1 0 3 0A3 3 0 1 0-3 0Z', fill: '#ffd88a', at: [27, 40] },
+      { d: 'M-3 0A3 3 0 1 0 3 0A3 3 0 1 0-3 0Z', fill: '#ffd88a', at: [85, 40] },
+    ],
+  },
+]

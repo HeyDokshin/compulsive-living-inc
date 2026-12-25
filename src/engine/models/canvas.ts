@@ -5,32 +5,36 @@
  */
 import { z } from 'zod'
 import { HARD_SURFACES } from '../render/hardSurfaces'
+import { add, cross, length, mix, unit, type P3 } from './solid'
 import type { GeometryData } from './voxelModel'
 
 const Point = z.tuple([z.number(), z.number(), z.number()])
 
+/** A sheet hung between four corners. */
+export const SheetFields = {
+  /** Palette characters of its strips, side by side from the first corner to the second. */
+  strips: z.string().min(1),
+  /** Top left, top right, bottom right, bottom left, seen from outside. Two alike: a triangle. */
+  corners: z.tuple([Point, Point, Point, Point]),
+  /** How far its middle hangs (voxels). */
+  sag: Point.default([0, 0, 0]),
+  /** Ripples: how many across, how deep at the hem (voxels), a shift of the first (turns). */
+  folds: z
+    .object({ count: z.number().min(0).max(40), depth: z.number().min(0).max(6), shift: z.number().default(0) })
+    .default({ count: 0, depth: 0, shift: 0 }),
+  /** How far the hem hangs down in scallops, one to a strip (voxels). */
+  scallop: z.number().min(0).max(8).default(0),
+  /** How far each corner has curled up towards who looks at it (voxels; in the order of `corners`). */
+  curl: z.tuple([z.number(), z.number(), z.number(), z.number()]).default([0, 0, 0, 0]),
+  thickness: z.number().min(0.05).max(2).default(0.3),
+  /** Rows from top to bottom. */
+  rows: z.number().int().min(1).max(32).default(10),
+}
+const SheetSchema = z.object(SheetFields)
+export type SheetDef = z.infer<typeof SheetSchema>
+
 export const CanvasSchema = z.object({
-  sheets: z
-    .array(
-      z.object({
-        /** Palette characters of its strips, side by side from the first corner to the second. */
-        strips: z.string().min(1),
-        /** Top left, top right, bottom right, bottom left, seen from outside. Two alike: a triangle. */
-        corners: z.tuple([Point, Point, Point, Point]),
-        /** How far its middle hangs (voxels). */
-        sag: Point.default([0, 0, 0]),
-        /** Ripples: how many across, how deep at the hem (voxels), a shift of the first (turns). */
-        folds: z
-          .object({ count: z.number().min(0).max(40), depth: z.number().min(0).max(6), shift: z.number().default(0) })
-          .default({ count: 0, depth: 0, shift: 0 }),
-        /** How far the hem hangs down in scallops, one to a strip (voxels). */
-        scallop: z.number().min(0).max(8).default(0),
-        thickness: z.number().min(0.05).max(2).default(0.3),
-        /** Rows from top to bottom. */
-        rows: z.number().int().min(1).max(32).default(10),
-      }),
-    )
-    .default([]),
+  sheets: z.array(SheetSchema).default([]),
   rods: z
     .array(
       z.object({
@@ -47,20 +51,99 @@ export const CanvasSchema = z.object({
 })
 export type Canvas = z.infer<typeof CanvasSchema>
 
-type P3 = readonly [number, number, number]
-const add = (a: P3, b: P3, k = 1): P3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-const mix = (a: P3, b: P3, t: number): P3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const length = (a: P3) => Math.hypot(a[0], a[1], a[2])
-const unit = (a: P3): P3 => {
-  const l = length(a) || 1
-  return [a[0] / l, a[1] / l, a[2] / l]
-}
-
 /** Where along a strip its columns stand: close together by its seams. */
 const COLUMNS = [0, 0.07, 0.3, 0.5, 0.7, 0.93, 1]
 /** The same from inside, where nobody looks for stitches. */
 const INSIDE = [0, 0.3, 0.5, 0.7, 1]
+
+/** How far from its corner a sheet curls (a share of its width and its height added up). */
+const CURL = 0.6
+
+/** A corner of a sheet: where, its normal, its palette character, how near a seam, and where it is on the flat sheet. */
+export type SheetCorner = (p: P3, n: P3, key: string, seam: number, at: P3, side: P3) => number
+
+/** One sheet, handed over corner by corner and triangle by triangle. */
+export function buildSheet(s: SheetDef, vertex: SheetCorner, tri: (a: number, b: number, c: number) => void): void {
+  const [a, b, c, d] = s.corners
+  const across = Math.max(length(add(b, a, -1)), length(add(c, d, -1)))
+  const down = Math.max(length(add(d, a, -1)), length(add(c, b, -1)))
+  const out0 = unit(cross(add(c, a, -1), add(b, d, -1)))
+  const n = s.strips.length
+  const curls = s.curl.some((c) => c !== 0)
+  /** How far a spot has curled up with the corner it is by. */
+  const curl = (u: number, v: number) =>
+    curls ? [u + v, 1 - u + v, 2 - u - v, u + 1 - v].reduce((sum, far, i) => sum + s.curl[i]! * Math.max(0, 1 - far / CURL) ** 2, 0) : 0
+  /** The sheet's middle at (u, v): v from its top to its hem. */
+  const at = (u: number, v: number): P3 => {
+    const drop = s.scallop ? 1 + ((s.scallop * Math.sin(Math.PI * ((u * n) % 1 || 0))) / down) * v : 1
+    const p = mix(mix(a, b, u), mix(d, c, u), v * drop)
+    const hang = 4 * v * (1 - v) * (0.55 + 0.45 * Math.sin(Math.PI * u))
+    const ripple = s.folds.depth * Math.sin(2 * Math.PI * (u * s.folds.count + s.folds.shift + 0.06 * Math.sin(v * 5))) * v ** 1.4
+    return add(add(p, s.sag, hang), out0, ripple + curl(u, v))
+  }
+  const normalAt = (u: number, v: number): P3 => {
+    const e = 1e-3
+    // (just inside: a triangle's tip has no width of its own)
+    const [x, y] = [Math.min(1 - e, Math.max(e, u)), Math.min(1 - e, Math.max(0.02, v))]
+    const across2 = add(at(x + e, y), at(x - e, y), -1)
+    const down2 = add(at(x, y + e), at(x, y - e), -1)
+    const m = unit(cross(down2, across2))
+    return m[0] * out0[0] + m[1] * out0[1] + m[2] * out0[2] < 0 ? [-m[0], -m[1], -m[2]] : m
+  }
+  for (const side of [1, -1]) {
+    const columns = side > 0 ? COLUMNS : INSIDE
+    for (let i = 0; i < n; i++) {
+      const key = s.strips[i]!
+      const rows: number[][] = []
+      for (let r = 0; r <= s.rows; r++) {
+        const v = r / s.rows
+        rows.push(
+          columns.map((t) => {
+            // (never quite on the seam: a scallop starts anew there)
+            const u = (i + Math.min(1 - 1e-6, t)) / n
+            const m = normalAt(u, v)
+            const edge = side > 0 && ((t === 0 && i > 0) || (t === 1 && i < n - 1)) ? 1 : 0
+            return vertex(add(at(u, v), m, (side * s.thickness) / 2), [m[0] * side, m[1] * side, m[2] * side], key, edge, [u * across, v * down, 0], [0, 0, 1])
+          }),
+        )
+      }
+      for (let r = 0; r < s.rows; r++)
+        for (let k = 0; k + 1 < columns.length; k++) {
+          const [p, q, x, y] = [rows[r]![k]!, rows[r]![k + 1]!, rows[r + 1]![k + 1]!, rows[r + 1]![k]!]
+          if (side > 0) {
+            tri(p, y, x)
+            tri(p, x, q)
+          } else {
+            tri(p, x, y)
+            tri(p, q, x)
+          }
+        }
+    }
+  }
+  // the rim round it
+  const rim = (points: Array<readonly [number, number]>) => {
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [p, q] = [points[i]!, points[i + 1]!]
+      const key = s.strips[Math.min(n - 1, Math.floor(((p[0] + q[0]) / 2) * n))]!
+      const [np, nq] = [normalAt(...p), normalAt(...q)]
+      const along = add(at(...q), at(...p), -1)
+      if (length(along) < 1e-6) continue
+      const m = unit(cross(along, np))
+      const e = s.thickness / 2
+      const quad = [add(at(...p), np, e), add(at(...q), nq, e), add(at(...q), nq, -e), add(at(...p), np, -e)].map((w) =>
+        vertex(w, m, key, 0, [p[0] * across, p[1] * down, 0], [0, 0, 1]),
+      )
+      tri(quad[0]!, quad[2]!, quad[1]!)
+      tri(quad[0]!, quad[3]!, quad[2]!)
+    }
+  }
+  const steps = Array.from({ length: n }, (_, i) => COLUMNS.map((t) => (i + Math.min(1 - 1e-6, t)) / n)).flat()
+  const levels = Array.from({ length: s.rows + 1 }, (_, r) => r / s.rows)
+  rim(levels.map((v) => [0, v] as const))
+  rim(steps.map((u) => [u, 1] as const))
+  rim([...levels].reverse().map((v) => [1 - 1e-6, v] as const))
+  rim([...steps].reverse().map((u) => [u, 0] as const))
+}
 
 /** Build it, positions relative to `pivot`; `chars` are the palette's characters in order. */
 export function buildCanvas(def: Canvas, chars: readonly string[], pivot: P3): GeometryData {
@@ -80,86 +163,8 @@ export function buildCanvas(def: Canvas, chars: readonly string[], pivot: P3): G
     return out.position.length / 3 - 1
   }
   const colorOf = (key: string) => chars.indexOf(key) + 1
-
-  for (const s of def.sheets) {
-    const [a, b, c, d] = s.corners
-    const across = Math.max(length(add(b, a, -1)), length(add(c, d, -1)))
-    const down = Math.max(length(add(d, a, -1)), length(add(c, b, -1)))
-    const out0 = unit(cross(add(c, a, -1), add(b, d, -1)))
-    const n = s.strips.length
-    /** The sheet's middle at (u, v): v from its top to its hem. */
-    const at = (u: number, v: number): P3 => {
-      const drop = s.scallop ? 1 + ((s.scallop * Math.sin(Math.PI * ((u * n) % 1 || 0))) / down) * v : 1
-      const p = mix(mix(a, b, u), mix(d, c, u), v * drop)
-      const hang = 4 * v * (1 - v) * (0.55 + 0.45 * Math.sin(Math.PI * u))
-      const ripple = s.folds.depth * Math.sin(2 * Math.PI * (u * s.folds.count + s.folds.shift + 0.06 * Math.sin(v * 5))) * v ** 1.4
-      return add(add(p, s.sag, hang), out0, ripple)
-    }
-    const normalAt = (u: number, v: number): P3 => {
-      const e = 1e-3
-      // (just inside: a triangle's tip has no width of its own)
-      const [x, y] = [Math.min(1 - e, Math.max(e, u)), Math.min(1 - e, Math.max(0.02, v))]
-      const across2 = add(at(x + e, y), at(x - e, y), -1)
-      const down2 = add(at(x, y + e), at(x, y - e), -1)
-      const m = unit(cross(down2, across2))
-      return m[0] * out0[0] + m[1] * out0[1] + m[2] * out0[2] < 0 ? [-m[0], -m[1], -m[2]] : m
-    }
-    for (const side of [1, -1]) {
-      const columns = side > 0 ? COLUMNS : INSIDE
-      for (let i = 0; i < n; i++) {
-        const color = colorOf(s.strips[i]!)
-        const rows: number[][] = []
-        for (let r = 0; r <= s.rows; r++) {
-          const v = r / s.rows
-          rows.push(
-            columns.map((t) => {
-              // (never quite on the seam: a scallop starts anew there)
-              const u = (i + Math.min(1 - 1e-6, t)) / n
-              const m = normalAt(u, v)
-              const edge = side > 0 && ((t === 0 && i > 0) || (t === 1 && i < n - 1)) ? 1 : 0
-              return vertex(
-                add(at(u, v), m, (side * s.thickness) / 2),
-                [m[0] * side, m[1] * side, m[2] * side],
-                color,
-                HARD_SURFACES.cloth,
-                edge,
-                [u * across, v * down, 0],
-                [0, 0, 1],
-              )
-            }),
-          )
-        }
-        for (let r = 0; r < s.rows; r++)
-          for (let k = 0; k + 1 < columns.length; k++) {
-            const [p, q, x, y] = [rows[r]![k]!, rows[r]![k + 1]!, rows[r + 1]![k + 1]!, rows[r + 1]![k]!]
-            if (side > 0) out.index.push(p, y, x, p, x, q)
-            else out.index.push(p, x, y, p, q, x)
-          }
-      }
-    }
-    // the rim round it
-    const rim = (points: Array<readonly [number, number]>) => {
-      for (let i = 0; i + 1 < points.length; i++) {
-        const [p, q] = [points[i]!, points[i + 1]!]
-        const color = colorOf(s.strips[Math.min(n - 1, Math.floor(((p[0] + q[0]) / 2) * n))]!)
-        const [np, nq] = [normalAt(...p), normalAt(...q)]
-        const along = add(at(...q), at(...p), -1)
-        if (length(along) < 1e-6) continue
-        const m = unit(cross(along, np))
-        const e = s.thickness / 2
-        const quad = [add(at(...p), np, e), add(at(...q), nq, e), add(at(...q), nq, -e), add(at(...p), np, -e)].map((w) =>
-          vertex(w, m, color, HARD_SURFACES.cloth, 0, [p[0] * across, p[1] * down, 0], [0, 0, 1]),
-        )
-        out.index.push(quad[0]!, quad[2]!, quad[1]!, quad[0]!, quad[3]!, quad[2]!)
-      }
-    }
-    const steps = Array.from({ length: n }, (_, i) => COLUMNS.map((t) => (i + Math.min(1 - 1e-6, t)) / n)).flat()
-    const levels = Array.from({ length: s.rows + 1 }, (_, r) => r / s.rows)
-    rim(levels.map((v) => [0, v] as const))
-    rim(steps.map((u) => [u, 1] as const))
-    rim([...levels].reverse().map((v) => [1 - 1e-6, v] as const))
-    rim([...steps].reverse().map((u) => [u, 0] as const))
-  }
+  const cloth: SheetCorner = (p, n, key, edge, at, side) => vertex(p, n, colorOf(key), HARD_SURFACES.cloth, edge, at, side)
+  for (const s of def.sheets) buildSheet(s, cloth, (a, b, c) => void out.index.push(a, b, c))
 
   for (const r of def.rods) {
     const dir = add(r.to, r.from, -1)

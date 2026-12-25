@@ -11,6 +11,7 @@ import { playTune } from '@shared/tune'
 import { setupDeckTrim } from './trim'
 import { setupBuild } from './build'
 import { setupLift } from './lift'
+import { setupLookout } from './lookout'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, noneLifted, portions, type Accept, type ProjectState } from './logic'
 import { besides, planRoute, widen, type Shore } from './route'
@@ -62,7 +63,12 @@ const Config = z.object({
   /** A walk goes so many cells on, then they stand for a while: minutes from one leg to the next. */
   strollCells: z.number().int().min(1).max(40).default(7).meta({ label: 'stroll leg (cells)', step: 1 }),
   strollMinutes: z.number().min(0.2).max(60).default(1).meta({ label: 'stroll leg (min)', step: 0.1 }),
+  /** The telescope while one looks through it: how far it rises (degrees), how far to either side it seeks, in how long (s). */
+  scopeRise: z.number().min(0).max(50).default(24).meta({ label: 'telescope rises (deg)', step: 1 }),
+  scopeSeek: z.number().min(0).max(60).default(16).meta({ label: 'telescope seeks (deg)', step: 1 }),
+  scopeRound: z.number().min(4).max(120).default(22).meta({ label: 'telescope seeks, there and back (s)', step: 1 }),
 })
+export type ProjectsConfig = z.infer<typeof Config>
 
 const GROUND = ['#core:ground']
 
@@ -514,22 +520,7 @@ export default definePlugin({
         api.ui.open('projects:project')
       },
     })
-    let observing: { tilt: number; x: number; z: number } | undefined
-    const leaveView = () => {
-      if (observing) api.render.camera.tilt = observing.tilt
-      observing = undefined
-    }
-    api.events.on('interior:changed', leaveView)
-    api.events.on('session:started', leaveView)
-    api.systems.add({
-      id: 'leave-lookout',
-      phase: 'update',
-      run: () => {
-        if (!observing) return
-        const pos = player()?.transform
-        if (!pos || Math.hypot(pos.x - observing.x, pos.z - observing.z) > 1) leaveView()
-      },
-    })
+    const lookout = setupLookout(api, cfg, ours)
     for (const kind of ['dock', 'lookout'] as const)
       api.registry('interactions').register({
         id: 'projects:' + kind,
@@ -537,21 +528,14 @@ export default definePlugin({
         near: true,
         priority: 61,
         anim: 'none',
-        label: () => t(kind === 'dock' ? 'exp.call' : observing ? 'pr.leave' : 'pr.observe'),
+        label: () => t(kind === 'dock' ? 'exp.call' : lookout.observing ? 'pr.leave' : 'pr.observe'),
         when: (ctx) =>
           outdoors() &&
           order.some((p) => p.site?.kind === kind && over(p) && mine(p).site?.built && mine(p).site?.cells.some((c) => c.x === ctx.x && c.z === ctx.z)) &&
           !!(kind === 'dock' ? api.services.find('expeditions:call') : api.services.find('sky:observation')),
         run: (ctx) => {
           if (kind === 'dock') return api.services.find('expeditions:call')?.()
-          if (observing) return leaveView()
-          const status = api.services.find('sky:observation')?.()
-          api.ui.toast(t(`pr.sky.${status}`))
-          const pos = ctx.actor.transform
-          if (!pos || status === 'day' || status === 'clouds') return
-          const camera = api.render.camera
-          observing = { tilt: camera.tilt, x: pos.x, z: pos.z }
-          camera.tiltBy(90)
+          lookout.look(ctx.actor)
         },
       })
     const rewardText = (p: ProjectDef): string =>

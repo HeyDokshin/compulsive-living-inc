@@ -2,10 +2,12 @@
 """
 The player's house in three sizes (about 4 × 4 cells at 1/8 scale, door at the front, +z) and its mailbox.
 The houses are generated buildings (content/house/models/*.glb, made light by tools/models/house_glb.mjs);
-the mailbox is drawn here in voxels. Writes content/house/models.json5. Run: python3 tools/models/house.py
+the mailbox is made of boards and tin (made.py), the tent of cloth. Writes content/house/models.json5. Run: python3 tools/models/house.py
 """
 import json
 import os
+
+from made import board, both, model, nail, panel, part, rod, turned
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'house', 'models.json5')
@@ -27,26 +29,51 @@ CHIMNEYS = {1: [18.4, 29.9, 10.4], 2: [5.4, 37.4, 14.6], 3: [6.5, 34.2, 13.5]}
 # the windows light up at dusk this brightly (1 = as a bare lamp): their glass is painted lit already
 WINDOW_LIGHT = 0.6
 
-models = []
-# mailbox on a post (1/16)
-mb = {}
-for y in range(0, 10):
-    mb[(7, y, 7)] = 'q'
-    mb[(8, y, 7)] = 'q'
-for x in range(4, 12):
-    for y in range(10, 16):
-        for z in range(4, 11):
-            top = y == 15 and x in (4, 11)
-            if top:
-                continue
-            mb[(x, y, z)] = 'p'
-for y in range(11, 14):
-    mb[(11, y, 11)] = 'r'  # flag
-mb[(11, 14, 11)] = 'r'
-mb[(12, 14, 11)] = 'r'
-models.append({'id': 'house:mailbox', 'scale': 0.0625, 'palette': {'q': '#8a5a3a', 'p': '#6aa0d8', 'r': '#e8645a'},
-               'layers': [[''.join(mb.get((x, y, z), '.') for x in range(16)) for z in range(16)] for y in range(16)]})
 
+def mailbox():
+    """A round-topped tin on a post, blue as the tent; its door opens down on a hinge, its flag stands up for letters."""
+    z = (0, 0, 1)
+    shell = dict(round=(.7, .7, 3.6, 3.6), edge=.3)
+    body = [
+        # the post, its foot in a collar of stones; a shelf on two braces
+        board('q', (0, -.4, 0), (0, 10.1, 0), (2.1, 2.1), edge=.3),
+        *[turned('s', (x, -.35, d), ((r, 0), (r * 1.05, r * .5), (r * .6, r * .95), (0, r)), smooth=True, sides=9, oval=(1, w)) for x, d, r, w in
+          ((1.5, .7, .85, 1.2), (.5, 1.75, .95, .85), (-1.3, 1.3, .8, 1), (-1.75, -.3, .75, 1.3), (-.6, -1.6, .9, .9), (1.2, -1.2, .75, 1))],
+        board('q', (0, 10.4, -4.5), (0, 10.4, 4.7), (5, .85)),
+        both(board('q', (0, 6.3, .9), (0, 10, 3.9), (1.15, 1.05)), 'z'),
+        *[nail('i', (x, 7.1, 1.05)) for x in (0,)],
+        *[nail('i', (x, 10.85, d), (0, 1, 0)) for x in (-1.9, 1.9) for d in (-3.9,)],
+        # the tin: a body with a rolled hem at either end, dark inside
+        panel('p', (0, 10.85, 0), size=(7.2, 7.4), thick=9, **shell),
+        panel('p', (0, 10.75, -4.35), size=(7.6, 7.7), thick=.6, tone=.94, **shell),
+        panel('p', (0, 10.75, 4.2), size=(7.6, 7.7), thick=.6, tone=.94, **shell),
+        panel('k', (0, 11.1, 4.52), size=(6.5, 6.8), round=(.5, .5, 3.2, 3.2), thick=.1, edge=0),
+        rod('i', (-2.7, 10.85, 4.75), (2.7, 10.85, 4.75), .3, sides=8),
+        # the flag turns on this
+        turned('m', (3.55, 12.7, 1.6), ((.95, 0), (.95, .22), (.4, .34), (.4, .75)), along=(1, 0, 0), edge=.08, sides=12),
+    ]
+    door = [
+        panel('p', (0, 0, .25), size=(7.2, 7.35), thick=.5, **shell),
+        panel('p', (0, .85, .55), size=(5.5, 5.75), round=(.5, .5, 2.7, 2.7), thick=.26, edge=.12, tone=1.05),
+        turned('m', (0, 5.75, .55), ((.75, 0), (.75, .15), (.3, .3), (.28, .7), (.62, .95), (.66, 1.3), (.35, 1.55), (0, 1.6)), along=z, edge=.1, sides=12),
+        panel('o', (0, 1.55, .75), size=(3.5, 2.5), round=.55, thick=.24, edge=.1, face='house:number'),
+        *[nail('m', (x, 2.8, .87), z, r=.17) for x in (-1.45, 1.45)],
+    ]
+    flag = [
+        board('r', (0, -.8, 0), (0, 5.4, 0), (.3, .85), edge=.1, uneven=0),
+        panel('r', (.02, 2.9, -.3), outline=((0, 0), (3, .1), (2.45, 1.3), (3, 2.5), (0, 2.5)), thick=.3, turn=(0, 90, 0), edge=.1),
+        turned('m', (.1, 0, 0), ((.45, 0), (.45, .18), (0, .36)), along=(1, 0, 0), edge=.08, sides=9),
+    ]
+    return model(
+        'house:mailbox',
+        {'q': '#96643c', 'p': '#5b97d2', 'r': '#e2574c', 'm': '#ecbd5e', 'o': '#fbf3e2', 'k': '#2c2a30', 'i': '#4a4a50', 's': '#a39c92'},
+        {'q': 'wood', 'p': 'enamel', 'r': 'enamel', 'm': 'brass', 'o': 'enamel', 'k': 'plain', 'i': 'iron', 's': 'stone'},
+        body,
+        parts={'door': part((0, 10.95, 4.75), *door), 'flag': part((4.35, 12.7, 1.6), *flag)},
+    )
+
+
+models = []
 # the tent the house begins as (level 0; 36 × 24 × 34 voxels on the house's plot): canvas in broad bands of the
 # mailbox's blue over a ridge pole with a pennant, a flap for a door in front. The neighbours' tents are smaller
 # and striped in red (content/villagers/models.json5).
@@ -129,6 +156,7 @@ with open(OUT, 'w') as f:
         f.write(f"  {{\n    id: 'house:house_{level}',\n    scale: 0.125,\n    palette: {palette},\n")
         f.write(f"    mesh: {{ file: '{file}', node: 'house', lod: 'house_lod', size: {size}, {paint} }},\n    lights: {lamp},\n")
         f.write(f"    smoke: {json.dumps([CHIMNEYS[level]])},\n  }},\n")
+    f.write(mailbox() + '\n')
     for m in models:
         f.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n    palette: {json.dumps(m['palette'])},\n")
         f.write(m.get('canvas', ''))
@@ -137,4 +165,4 @@ with open(OUT, 'w') as f:
             f.write('      [' + ', '.join(f"'{r}'" for r in layer) + '],\n')
         f.write('    ],\n  },\n')
     f.write(']\n')
-print(f'{len(models) + len(HOUSES)} models → {os.path.relpath(OUT, ROOT)}')
+print(f'{len(models) + len(HOUSES) + 1} models → {os.path.relpath(OUT, ROOT)}')

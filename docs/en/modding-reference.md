@@ -61,6 +61,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 |---|---|
 | `items` | items |
 | `models`, `rigs`, `prefabs` | models, characters made of parts, entity templates |
+| `drawings` | pictures on made things (signs, plates, dials) |
 | `blocks`, `textures`, `materials` | blocks and how they look |
 | `sounds`, `particles` | effects |
 | `decor:pieces`, `decor:patterns`, `decor:finishes` | furniture, rare patterns, finishes |
@@ -104,9 +105,47 @@ Two registries are filled from code, because their entries contain functions: `i
 | `scale` | `1/12` | size of a voxel in blocks |
 | `style` | `'auto'` | `'bevel'` for sharp things, `'blocks'` for plain voxels |
 | `round` | | `{}` makes it smooth |
+| `made` | | boards, turned pieces, cloth and panels instead of voxels: see [made things](#made-things) |
 | `glow` | | letters that light up at dusk: `{ w: 1 }` |
 
 A model's front faces the last row of each layer. Files from [MagicaVoxel](https://ephtracy.github.io) in `content/models/` need no entry of their own.
+
+#### Made things
+
+`made` builds a model the way a joiner would: boards with their edges taken off, turned legs, bent wire, cushions, cloth and cut-out panels. It needs no `layers`. Lengths are voxels; `x` and `z` count from the middle of the thing, `y` from the ground, and the front looks to +z. The telescope (`content/projects/models.json5`) and the mailbox (`content/house/models.json5`) are worked examples.
+
+```json5
+{
+  id: 'my_mod:table', scale: 0.0625,        // a voxel is 1/16 of a block
+  palette: { w: '#a8703f' },
+  made: {
+    of: { w: 'wood' },                      // what each colour is made of: required
+    shapes: [
+      { is: 'board', key: 'w', from: [-8, 10.5, -3], to: [8, 10.5, -3], size: [2.9, 1], repeat: { count: 3, step: [0, 0, 3] } },
+      { is: 'board', key: 'w', from: [6.5, 0, 3.4], to: [6.2, 10, 3.2], size: [1.2, 1.2], end: [1.7, 1.7], mirror: 'xz' },
+    ],
+  },
+}
+```
+
+Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
+
+| Shape | Fields |
+|---|---|
+| `board` (board, beam, leg) | `from`, `to` (the grain runs along it), `size: [width, thickness]` (width is level; along x for an upright one), `end` (the size at `to`), `roll` (degrees), `bend` (how far its middle is bent), `edge`, `uneven` (0: machine-made) |
+| `turned` (anything round) | `at`, `along`, `profile: [[radius, along the axis], …]` up the outside and down the inside, `smooth`, `edge`, `sides`, `flat`, `oval: [across, up]`, `ribs: { count, depth }` |
+| `tube` (handle, wire, branch) | `path`, `r` (one radius, or several along it), `smooth` (default `true`), `closed`, `sides` |
+| `cushion` | `at` (middle of its underside), `size: [width, height, depth]`, `corner`, `puff`, `dent`, `piping` (a palette letter), `turn` |
+| `sheet` (cloth, paper) | `strips: 'aba'`, `corners` (top left, top right, bottom right, bottom left, from outside), `sag`, `folds: { count, depth }`, `scallop`, `curl` (per corner), `thickness`, `rows` |
+| `leaf` | `at`, `length`, `width`, `yaw`, `rise`, `curl`, `cup`, `outline`: `blade`, `leaf`, `petal`, `heart` |
+| `panel` (sign, door, plate) | `at` (the outline's 0, 0), `size: [width, height]` with `round` (one number, or bottom left, bottom right, top right, top left), or `outline` counterclockwise; `thick`, `edge`, `grain`, `turn`, `face` (a picture), `margin` |
+| `group` | `at`, `turn` (degrees), `shapes` |
+
+Every shape but `group` takes `tone`, and every one but `group` and `sheet` a palette letter, `key`. Any shape takes `mirror: 'x' | 'z' | 'xz'` and `repeat: { count, step, turn, about }`.
+
+- `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass.
+- `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
+- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`.
 
 ### Recipes
 
@@ -230,6 +269,7 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.placement.find({ x, z }, spec)` | a free place near a point, away from buildings and edges |
 | `api.walk.path(from, spec)` | a walkable route |
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
+| `api.render.views.turn(entity, part, x, y, z)` | turn a part of a [made thing](#made-things) about its hinge (radians), kept until changed; `turn(entity, null)` puts all of them back |
 
 ### Interface
 

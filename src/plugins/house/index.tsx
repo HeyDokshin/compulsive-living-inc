@@ -30,6 +30,7 @@ import { roomMaker } from './clearing'
 import { Config } from './config'
 import { ATTIC, BASEMENT, HOME, ROOM_NAMES, ROOMS, SIDE_ROOM, type Room } from './ids'
 import { choices, setupInterior } from './interior'
+import { setupLetterbox } from './letterbox'
 import { Mailbox } from './mailbox'
 import { drawHouse, growHouse, mailboxCell } from './grown'
 import { doorOn, facingIn, opposite, stepIn, type Wall } from './doors'
@@ -659,6 +660,7 @@ export default definePlugin({
       return home
     }
     api.placement.mark('mailbox', 'building')
+    const letterbox = setupLetterbox(api, cfg)
     api.events.on('session:started', () => {
       if (!homes().length && !placeHouse()) api.log.warn('no place for the house')
       for (const h of homes()) growHouse(api, h, { size: cfg.size, site: site(), model: houseModel() })
@@ -736,7 +738,7 @@ export default definePlugin({
       sound: 'ui:open',
       label: () => (api.services.find('mail:box')?.waiting() ? t('Почтовый ящик') + ' ✉️' : t('Почтовый ящик')),
       // new letters first; the loan and the house from there
-      run: () => void api.ui.open(api.services.find('mail:box')?.waiting() ? 'mail:letters' : 'house:mailbox'),
+      run: () => letterbox.open(api.services.find('mail:box')?.waiting() ? 'mail:letters' : 'house:mailbox'),
     })
     const atDoor = (ctx: { x: number; z: number }) => {
       if (!inside()) return false
