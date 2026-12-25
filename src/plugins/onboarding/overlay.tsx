@@ -30,7 +30,7 @@ const CSS = `
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
   .cl-intro-hint { top: auto; bottom: calc(var(--cl-bot, 12px) + 190px); max-width: calc(100vw - 32px); }
   .cl-ui:has(.cl-intro-hint) { --cl-over-dock: calc(var(--cl-bot, 12px) + 250px); }
-  .cl-ui:has(.cl-intro-hint) .cl-toasts { top: auto; bottom: var(--cl-over-dock); }
+  .cl-ui:has(.cl-intro-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-bot, 12px) + 250px); }
 }
 .cl-intro-edge { position: absolute; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .cl-intro-edge::before { content: ''; position: absolute; left: -18px; top: -16px; border: 16px solid transparent; border-left: 26px solid var(--ui-accent);
