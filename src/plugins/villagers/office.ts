@@ -50,6 +50,9 @@ interface Deps {
   outside: (npc: Entity) => void
 }
 
+/** Kept with the island's claims: leaving on that day is what the office asked of them, not their own idea. */
+export const askedToLeave = (id: string, day: number) => `villagers:asked:${id}:${day}`
+
 export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeOf, npcOf, door, houseFor, outside }: Deps) {
   const fits = (id: string, x: number, z: number) => {
     const home = homeOf(id)
@@ -72,6 +75,7 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
       const r = resident(id)
       if (!r || r.leaving >= 0) return false
       r.leaving = api.time.dayIndex + 1
+      api.time.claim(askedToLeave(id, r.leaving))
       touch()
       return true
     },
