@@ -959,6 +959,24 @@ describe('the planks of a trail and a shovel', () => {
     expect(i.grid.get(a)).toBe('core:sand')
   })
 
+  it("are left alone where a trail led over what is now its own building's floor", () => {
+    const id = 'projects:greenhouse'
+    const saved = i.saved() as { projects: Record<string, ProjectState> }
+    Object.assign(saved.projects[id]!, { started: true, stage: 4, shown: 4 })
+    i.load(saved as never)
+    i.start()
+    const door = i.props('glasshouse', id)[0]!.transform!
+    const aisle = { x: Math.floor(door.x), z: Math.floor(door.z) + 2 }
+    const k = `${aisle.x},${STAND - 1},${aisle.z}`
+    expect(i.grid.get(k)).toBe('projects:boardwalk')
+    const again = i.saved() as { projects: Record<string, ProjectState> }
+    again.projects[id]!.route = [aisle]
+    delete again.projects[id]!.deck
+    i.load(again as never)
+    i.start()
+    expect(lift().when!(at(k))).toBe(false)
+  })
+
   it('are left alone where they are the floor of a building', () => {
     const k = `3,${STAND - 1},3`
     i.grid.set(k, 'projects:boardwalk')

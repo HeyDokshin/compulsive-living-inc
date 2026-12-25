@@ -81,9 +81,11 @@ export function setupBuild(api: PluginApi, cfg: Spacing) {
       // on an island from before what lies under the planks was kept: the trail's own ground
       const blocks = api.registry('blocks')
       const before = blocks.all().find((b) => blocks.matches(b.id, ground))?.id
+      const floor = (c: Cell) => state.site?.cells.some((f) => f.x === c.x && f.z === c.z)
       for (const c of cells) {
         const y = api.world.surfaceY(c.x, c.z) - 1
-        if (before && api.world.getBlock(c.x, y, c.z) === DECK && !known(c)) (state.deck ??= []).push({ ...c, y, before, after: DECK, lifted: false })
+        if (before && api.world.getBlock(c.x, y, c.z) === DECK && !known(c) && !floor(c))
+          (state.deck ??= []).push({ ...c, y, before, after: DECK, lifted: false })
       }
     },
     roomAt,
