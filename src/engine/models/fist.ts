@@ -82,9 +82,12 @@ export function measureHand(meshes: readonly SkinnedMesh[], bone: Object3D, side
   return { bone, side, length, middle: (from + to) / 2, thick: (to - from) / 2 }
 }
 
+/** The middle of the open palm (blocks, the bone's axes). */
+export const palmOf = ({ side, length, middle, thick }: Hand): Vector3 => new Vector3(middle + side * thick, length * KNUCKLE * 0.95, 0)
+
 /** Give the hand its fingers and thumb. `scale`: blocks per unit of the file. */
 export function addFist(meshes: readonly SkinnedMesh[], hand: Hand, scale: number, name: string): Fist {
-  const { bone, side, length, middle, thick } = hand
+  const { bone, side, length, middle } = hand
   const knuckle = length * KNUCKLE
   const joint = length * JOINT
   const soft = length * SOFT
@@ -116,6 +119,6 @@ export function addFist(meshes: readonly SkinnedMesh[], hand: Hand, scale: numbe
       { bone: thumb.name, turn: about(0, 1, 0, side * THUMB[0]).multiply(about(0, 0, 1, -side * THUMB[1])) },
     ],
     handle: new Vector3(middle + side * HANDLE * 0.45, knuckle - HANDLE * 0.8, 0),
-    palm: new Vector3(middle + side * thick, knuckle * 0.95, 0),
+    palm: palmOf(hand),
   }
 }

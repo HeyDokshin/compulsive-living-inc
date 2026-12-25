@@ -309,7 +309,7 @@ export const ModelDefSchema = z.looseObject({
       walks: z.string().optional(),
       /** The arm with something in the hand: turns of bones (as in `moves`) over standing, walking and running. */
       hold: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).optional(),
-      /** A wide coat or a bag at the side: each arm (right, left) is held this many degrees further off the body, whatever it does. */
+      /** A wide coat or a bag at the side: each arm (right, left) is held this many degrees further off the body while it hangs (raised, it is off it anyway). */
       arms: z.tuple([z.number().min(0).max(40), z.number().min(0).max(40)]).optional(),
       /** Both hands on something in front (pushed, pulled), the same way. */
       grab: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).optional(),
@@ -330,6 +330,8 @@ export const ModelDefSchema = z.looseObject({
                 at: z.number().min(0).max(1),
                 ease: z.enum(['smooth', 'in', 'out', 'linear']).default('smooth'),
                 crouch: z.number().min(0).max(80).default(0),
+                /** The palms are together in front of the chest at this moment: `bones` say about where. */
+                meet: z.boolean().default(false),
                 bones: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).default({}),
               }),
             ),

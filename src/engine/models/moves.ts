@@ -1,4 +1,5 @@
 import { AnimationClip, Euler, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type Bone, type Object3D } from 'three'
+import { meetPalms, type Palms } from './meet'
 import { crouchAt, turnAt, type MoveKey } from './motion'
 
 export interface MoveDef {
@@ -73,8 +74,10 @@ export function overlays(scene: Object3D, pose: Standing, bones: Record<string, 
  * idle clip, about the character's own axes (x to its left, y up, z forward), so one description fits
  * every character whatever its bones' rest pose.
  */
-export function buildMove(name: string, def: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined): AnimationClip {
-  const { bones, stand, worldOf } = standing(scene, idle)
+export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined, palms?: Palms | null): AnimationClip {
+  const pose = standing(scene, idle)
+  const { bones, stand, worldOf } = pose
+  const def = palms && made.keys.some((k) => k.meet) ? { ...made, keys: made.keys.map((k) => (k.meet ? meetPalms(scene, pose, k, palms) : k)) } : made
   let hips = root.position.clone()
   const hipTrack = idle?.tracks.find((t) => t.name === `${root.name}.position`)
   if (hipTrack) hips = new Vector3().fromArray(hipTrack.values)

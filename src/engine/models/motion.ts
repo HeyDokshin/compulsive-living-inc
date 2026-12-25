@@ -142,6 +142,8 @@ export interface MoveKey {
   ease: Ease
   /** Knees bent by this many degrees, the feet staying on the ground. */
   crouch: number
+  /** The palms are together at this moment (see `meet.ts`). */
+  meet?: boolean
   bones: Record<string, Turn>
 }
 

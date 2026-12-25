@@ -30,6 +30,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
   type ToolMotion = { last: InstanceType<typeof T.Quaternion>; seen: boolean; lag: number; angle: number }
   const holders = new WeakMap<object, Holder>()
   const leans = new WeakMap<Entity, number>()
+  const stowed = new WeakSet<Entity>()
   const impacts = new WeakMap<Entity, { id: string; age: number }>()
   const tipAt = new T.Vector3()
   const wrist = new T.Quaternion()
@@ -56,6 +57,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
     impacts.set(ctx.actor, { id: ctx.held, age: 0 })
   })
   api.services.provide('items:held', {
+    stow: (actor, on) => void (on ? stowed.add(actor) : stowed.delete(actor)),
     lean: (actor, radians) => {
       leans.set(actor, radians)
       // Fishing reads the tip immediately after changing the angle.
@@ -122,7 +124,8 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
         const id = heldItem(e.inventory)
         const h = holders.get(e.view) ?? { id: null, tilt: 0 }
         // both hands are on something else
-        if (h.obj) h.obj.visible = !e.biped?.grip
+        const busy = !!e.biped?.grip || stowed.has(e)
+        if (h.obj) h.obj.visible = !busy
         const finish = e.inventory.equipped === null ? undefined : e.inventory.slots[e.inventory.equipped]?.finish
         if (h.id === id && h.finish === finish && (h.obj || !id)) {
           if (h.obj && id) {
@@ -160,6 +163,12 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
         holder.rotation.set(h.tilt + (leans.get(e) ?? 0), hold?.turn ?? 0, 0)
         const obj = api.render.models.voxel(model, { finish, scale, palette: items.get(id!)?.palette })
         holder.add(obj)
+        if (hold?.second !== undefined) {
+          const second = new T.Object3D()
+          second.name = 'second' // the other hand goes there (the engine's `reach.ts`)
+          second.position.y = hold.second * scale
+          holder.add(second)
+        }
         // Put the grip in the fist (e.g. a shovel by the top of its handle), whatever grid the model is drawn on.
         const grip = hold?.grip
         void api.render.models.info(model).then((info) => {
@@ -171,6 +180,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
           if (h.obj === holder) h.tip = heldTip(place, scale, info.pivot, hold?.tip)
         })
         hand.add(holder)
+        holder.visible = !busy
         h.obj = holder
       }
     },

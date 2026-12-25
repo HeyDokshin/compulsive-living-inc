@@ -2,6 +2,7 @@
 import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
+import type { Spread } from './hands'
 import type { FootGround, Sole } from './footPlacement'
 import type { Steps } from './skinnedTemplate'
 import type { Hanging } from './softParts'
@@ -93,8 +94,8 @@ export interface Template {
   lays: Record<Lay, Overlay[]>
   /** The right arm standing: a loaded one swings about that, not all the way. */
   still?: Overlay[]
-  /** The arms kept off a wide body, always. */
-  arms?: Overlay[]
+  /** The arms kept off a wide body while they hang. */
+  arms?: Spread[]
   /** Ears, tail, bag, hem: bones that trail behind the body. */
   soft: Hanging[]
   /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */

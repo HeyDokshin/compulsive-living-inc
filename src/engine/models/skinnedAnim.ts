@@ -27,8 +27,9 @@ const SHIFT_DOWN = 0.012
 /** A blow shakes the arms this fast and dies down so soon (see `bounce`). */
 const JAR_PACE = 46
 const JAR_DAMP = 0.26
-/** Moves with both hands on the handle. */
-const BOTH_HANDS: ReadonlySet<string> = new Set(['chop', 'dig', 'rowing'])
+/** Moves with both hands on the handle (of a thing that has a place for the second), and those with both on something else. */
+const BOTH_HANDS: ReadonlySet<string> = new Set(['chop', 'dig'])
+const HOLDING_ON: ReadonlySet<string> = new Set(['rowing', 'climb'])
 
 /** An overlay on one character's bone. */
 interface Laid {
@@ -331,7 +332,7 @@ export class Anim implements SkinnedAnim {
     for (const tr of this.shots) tr.action.paused = this.stopped > 0 && tr === this.shot
     this.pose(mixer, dt)
     this.started = true
-    this.hands?.update(slide, 1 - cover, this.twoHanded(), this.grabs)
+    this.hands?.update(slide, 1 - cover, this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
     this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
     if (this.grabbing > 0) this.over('grab', smooth(this.grabbing) * (1 - cover))
     const b = this.blending
@@ -367,14 +368,15 @@ export class Anim implements SkinnedAnim {
     }
     // (the hips are down already: the lean is of what is above them)
     this.over('pitch', (life.push * b.lean + (this.feet?.slope ?? 0) * (2 - idle) * b.lean) / 10)
+    this.hands?.reach()
     this.soft?.update(dt, b.soft)
   }
 
-  /** Is the left hand on a handle, too: in the moves made with both, for as long as they last. */
-  private twoHanded(): boolean {
-    if (this.named) return BOTH_HANDS.has(this.named.name)
+  /** Is one of these moves on (until it starts to leave)? */
+  private playing(moves: ReadonlySet<string>): boolean {
+    if (this.named) return moves.has(this.named.name)
     const shot = this.shot
-    return !!shot && shot.target > 0 && BOTH_HANDS.has(shot.action.getClip().name)
+    return !!shot && shot.target > 0 && moves.has(shot.action.getClip().name)
   }
 
   private over(name: Lay, share: number): void {
