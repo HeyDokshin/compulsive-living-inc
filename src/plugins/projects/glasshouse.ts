@@ -224,9 +224,9 @@ export function setupGlasshouse(
         const p = e.transform
         if (Math.abs(p.x - at.x) < INSIDE.x && Math.abs(p.z - at.z - 2) < INSIDE.z) inside = true
       }
-      const eye = camera.forwardXZ()
+      const eye = inside ? camera.forwardXZ() : null
       for (const s of view.shell) {
-        const goes = inside && (!s.x || s.x * eye.x < -FACING) && (!s.z || s.z * eye.z < -FACING)
+        const goes = eye && (!s.x || s.x * eye.x < -FACING) && (!s.z || s.z * eye.z < -FACING)
         const share = goes ? Math.max(0, s.share - dt / cfg.glassFade) : Math.min(1, s.share + dt / cfg.glassFade)
         if (share === s.share) continue
         s.share = share
