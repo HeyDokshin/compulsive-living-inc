@@ -1,10 +1,23 @@
-import { BoxGeometry, type InstancedMesh, MeshLambertMaterial, Scene, ShaderLib, type WebGLRenderer } from 'three'
+import {
+  BoxGeometry,
+  type BufferGeometry,
+  type InstancedMesh,
+  type Material,
+  MeshLambertMaterial,
+  Scene,
+  ShaderLib,
+  Uint8BufferAttribute,
+  type WebGLRenderer,
+} from 'three'
 import { describe, expect, it } from 'vitest'
-import { advanceLod, transitionMaterial } from '../../../src/engine/render/lodTransition'
+import { advanceLeaves, advanceLod, transitionMaterial } from '../../../src/engine/render/lodTransition'
 import { ModelBatches } from '../../../src/engine/render/Batches'
 import { ModelSchema } from '../../../src/engine/types'
 import type { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
+import { keepLeaves, leafMaterial } from '../../../src/engine/models/leafMaterial'
+import { growCards } from '../../../src/engine/models/leafCards'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { showLeaves } from '../../../src/engine/render/style'
 import { Shown } from '../../../src/engine/render/shownIn'
 
 describe('tree LOD transitions', () => {
@@ -141,5 +154,104 @@ describe('tree LOD transitions', () => {
     expect(fade.transparent).toBe(false)
     fade.dispose()
     mat.dispose()
+  })
+  it('makes the look it will have while someone stands behind it along with it, not when they do', () => {
+    const { batches, scene, spec, place } = crown()
+    batches.prepare(spec)
+    batches.begin()
+    batches.end()
+    const made = scene.children.length
+    expect(scene.children.filter((x) => x.visible)).toHaveLength(0)
+    place(0.4, 1)
+    expect(scene.children).toHaveLength(made)
+    batches.dispose()
+  })
+  it('a crown opening round someone keeps its single leaves in their one draw: only how far it is open is told to it', () => {
+    const { batches, leaves, place } = crown()
+    place(0, 1)
+    const mesh = leaves()
+    const matrix = mesh.instanceMatrix.version
+    const told = () => [mesh.count, mesh.instanceColor!.getX(0), mesh.instanceColor!.getY(0)]
+    expect(told()).toEqual([1, 0, 1])
+    place(0.25, 1)
+    expect(leaves()).toBe(mesh)
+    expect(told()).toEqual([1, 0.25, 1])
+    place(1, 0.5)
+    expect(told()).toEqual([1, 1, 0.5])
+    expect(mesh.instanceMatrix.version).toBe(matrix)
+    place(1, 0)
+    expect(mesh.visible).toBe(false)
+    batches.dispose()
+  })
+})
+
+/** A tree of one ball of leaves in the batches. */
+function crown() {
+  const uniforms = createSceneUniforms()
+  const scene = new Scene()
+  const geo: BufferGeometry = new BoxGeometry(8, 8, 8).translate(0, 12, 0)
+  const n = geo.getAttribute('position').count
+  geo.setAttribute('crown', new Uint8BufferAttribute(new Uint8Array(n * 4).fill(255), 4, true))
+  const of = (name: string) => geo.getAttribute(name).array
+  const rules = { count: 20, size: 1, width: 0.5, stand: 0.4, droop: 0.5 }
+  keepLeaves(geo, growCards({ position: of('position'), normal: of('normal'), uv: of('uv'), crown: of('crown'), index: geo.index!.array }, rules))
+  const mesh = { file: 'test:trees', node: 'tree', size: 16, bright: 1, leaf: 0.2, leaves: rules }
+  const material: Material = leafMaterial(uniforms, { map: null, normalMap: null, geometry: geo } as never, mesh as never, { l: '#7ab858', tint: 0.3, fill: 1 })
+  const mock: Pick<ModelLibrary, 'voxelGeometry'> = {
+    voxelGeometry(_, __, cb) {
+      cb(geo, 0.15, 'tree', material)
+    },
+  }
+  const batches = new ModelBatches(uniforms, scene, mock as ModelLibrary)
+  const spec = ModelSchema.parse({ shape: 'voxel', ref: 'test:tree', instanced: true })
+  return {
+    batches,
+    scene,
+    spec,
+    leaves: () => scene.children.find((x) => (x as InstancedMesh).geometry.hasAttribute('leafRoot')) as InstancedMesh,
+    place(thin: number, out: number) {
+      batches.begin()
+      batches.place(spec, 1, 2, 3, 0, undefined, false, 0, true, true, 1, thin, 1, out)
+      batches.end()
+    },
+  }
+}
+
+describe('the single leaves of a crown', () => {
+  it('come out in their time as it comes near, are all out wherever one stops, and do not come and go at the line', () => {
+    const s = advanceLod(undefined, 20, 18, 0, 0, 0)
+    let frame = 0
+    const at = (dist: number, reach = 13, skip = 1) => {
+      advanceLod(s, dist, 18, (frame += skip), 0.1, 0)
+      return advanceLeaves(s, dist, reach, 0.1, 0.5)
+    }
+    expect(at(14)).toBe(0)
+    expect(at(12.9)).toBeCloseTo(0.2)
+    for (let i = 0; i < 4; i++) at(12.9)
+    expect(s.leaves).toBeCloseTo(1)
+    expect(at(13.5)).toBeCloseTo(1) // (a step back over the line)
+    expect(at(14.5)).toBeCloseTo(0.8)
+    // the view moves away: there are none at all then
+    for (let i = 0; i < 5; i++) at(5, 0)
+    expect(s.leaves).toBe(0)
+    // out of the picture and back again: nobody sees them come
+    expect(at(5, 13, 3)).toBe(1)
+  })
+  it('are out or not at any zoom the camera stops at', () => {
+    const { style } = createSceneUniforms()
+    const leaves = { share: 1, from: 2.6, time: 0.5, reach: 13 }
+    for (const [zoom, out] of [
+      [2, 0],
+      [2.65, 1],
+      [2.5, 1],
+      [2.4, 0],
+      [3, 1],
+      [5.8, 1],
+    ] as const) {
+      let reach = 0
+      for (let i = 0; i < 60; i++) reach = showLeaves(style, leaves, zoom, 1 / 60)
+      expect([zoom, style.uLeafCards.value.x, reach]).toEqual([zoom, out, out * 13])
+    }
+    expect(showLeaves(style, { ...leaves, share: 0 }, 5.8, 1 / 60)).toBe(0)
   })
 })

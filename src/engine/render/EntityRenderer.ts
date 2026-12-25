@@ -153,6 +153,16 @@ export class EntityRenderer {
   lodDistance = TREE_LOD_DISTANCE
   focusZ = 0
 
+  /** Everything on the island that is drawn in batches, made before it comes into view (what stands far off as well). Done when their models have loaded. */
+  prepare(): Promise<void> {
+    for (const e of this.models) if (this.batched(e.model)) this.batches.prepare(e.model)
+    return this.library.settled()
+  }
+
+  private batched(spec: ModelSpec): boolean {
+    return spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
+  }
+
   render(ctx: TickContext): void {
     this.frame++
     const a = ctx.alpha
@@ -165,8 +175,7 @@ export class EntityRenderer {
     this.blobs.begin()
     for (const e of this.models) {
       const spec = e.model
-      const batched =
-        spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
+      const batched = this.batched(spec)
       if (!e.view && !batched) {
         const view = this.create(spec)
         this.scene.add(view)

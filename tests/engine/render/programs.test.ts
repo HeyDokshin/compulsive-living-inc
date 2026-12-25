@@ -21,11 +21,23 @@ describe('shader programs', () => {
   const renderer = (compileAsync: (root: Object3D) => Promise<unknown>) =>
     ({ info: { programs: [] }, getRenderTarget: () => null, setRenderTarget: () => {}, compileAsync }) as unknown as WebGLRenderer
 
+  const all = { prepare: () => Promise.resolve() }
+
+  it('of the island wait for the models of what stands on it, a while', async () => {
+    const done: string[] = []
+    const r = renderer(() => Promise.resolve(done.push('compiled')))
+    const late = { prepare: () => new Promise<void>((ok) => setTimeout(() => (done.push('loaded'), ok()), 20)) }
+    await compileScene(host, r, new Scene(), camera, late, 1)
+    expect(done).toEqual(['loaded', 'compiled'])
+    await compileScene(host, r, new Scene(), camera, { prepare: () => new Promise(() => {}) }, 0.01)
+    await compileScene(host, r, new Scene(), camera, { prepare: () => Promise.reject(new Error('a model that is wrong')) }, 1)
+    expect(done).toHaveLength(4)
+  })
   it('are compiled at every call, for what has come since: a new island, a room', async () => {
     let calls = 0
     const r = renderer(() => Promise.resolve(calls++))
-    await compileScene(host, r, new Scene(), camera, true, 1)
-    await compileScene(host, r, new Scene(), camera, true, 1)
+    await compileScene(host, r, new Scene(), camera, all, 1)
+    await compileScene(host, r, new Scene(), camera, all, 1)
     expect(calls).toBe(2)
   })
   it('of a room are those of what is shown: not of the island hidden behind it', async () => {
@@ -35,10 +47,10 @@ describe('shader programs', () => {
     scene.add(island.add(tree), chair)
     const seen: Object3D[] = []
     const r = renderer((root) => Promise.resolve(root.traverse((o) => seen.push(o))))
-    await compileScene(host, r, scene, camera, false, 1)
+    await compileScene(host, r, scene, camera, null, 1)
     expect(seen).toEqual([scene, chair])
     seen.length = 0
-    await compileScene(host, r, scene, camera, true, 1)
+    await compileScene(host, r, scene, camera, all, 1)
     expect(seen).toContain(tree)
   })
   it('do not keep the game waiting for ever, nor stop it', async () => {
@@ -48,7 +60,7 @@ describe('shader programs', () => {
       renderer(() => new Promise(() => {})),
       new Scene(),
       camera,
-      true,
+      all,
       0.01,
     )
     await compileScene(
@@ -58,7 +70,7 @@ describe('shader programs', () => {
       }),
       new Scene(),
       camera,
-      true,
+      all,
       1,
     )
     expect(Date.now() - started).toBeLessThan(1000)

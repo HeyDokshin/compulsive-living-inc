@@ -17,6 +17,7 @@ import type { ModelSpec } from '../types'
 import { castAs } from './depthKinds'
 import { Shown } from './shownIn'
 import { widthAt } from './EntityOffsets'
+import { HIDES_FROM } from './Sightline'
 import { transitionMaterial } from './lodTransition'
 import { stylize } from './style'
 import { crownLean, WIND_DIR } from './wind'
@@ -219,7 +220,7 @@ export class ModelBatches {
   private transitions = new Map<Instances, Instances>()
   /** Draws of what stands before who is followed, with holes in it. */
   private thinned = new Map<Instances, Instances>()
-  private sizes = new WeakMap<Piece[], { pieces: number; wide: number; high: number }>()
+  private sizes = new WeakMap<readonly Piece[], { pieces: number; wide: number; high: number }>()
   private transitionMaterials = new Map<Material, Material>()
   private windowMaterials = new Map<Material, Material>()
   private baseMaterials = new Set<Material>()
@@ -227,6 +228,8 @@ export class ModelBatches {
   private balls = new WeakMap<ModelSpec, Ball>()
   /** What part of a crown's single leaves is drawn (0…1). */
   leafShare = 1
+  /** Things change to their far copies through a fade. */
+  fading = false
   /** Bumps on clear: models that arrive late from before are dropped. */
   private epoch = 0
 
@@ -242,10 +245,16 @@ export class ModelBatches {
     for (const b of this.thinned.values()) b.begin()
   }
 
-  /** How wide (from its middle) and how high a thing of this look is; null while its model loads. */
-  size(spec: ModelSpec): { readonly wide: number; readonly high: number } | null {
+  /** What a thing of this look is made of: its pieces join as they load. Asked for before it is seen, it has nothing to wait for then. */
+  prepare(spec: ModelSpec): readonly Piece[] {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
+    return pieces
+  }
+
+  /** How wide (from its middle) and how high a thing of this look is; null while its model loads. */
+  size(spec: ModelSpec): { readonly wide: number; readonly high: number } | null {
+    const pieces = this.prepare(spec)
     if (!pieces.length) return null
     const known = this.sizes.get(pieces)
     if (known?.pieces === pieces.length) return known
@@ -320,8 +329,7 @@ export class ModelBatches {
     by = 1,
     leaves = 0,
   ): void {
-    let pieces = this.bySpec.get(spec)
-    if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
+    const pieces = this.prepare(spec)
     if (!pieces.length) return
     const c = Math.cos(rotY)
     const s = Math.sin(rotY)
@@ -441,6 +449,11 @@ export class ModelBatches {
         py: part.pivot[1],
         pz: part.pivot[2],
       })
+      // The looks it will have for a moment (open round someone, on its way to its far copy) are made with it: made when
+      // first wanted, their programs would be compiled in the middle of a frame.
+      if (!geo.boundingBox) geo.computeBoundingBox()
+      if (!material.transparent && at[1] + geo.boundingBox!.max.y * scale >= HIDES_FROM) this.thinner(batch)
+      if (this.fading && lodBatch && !flat && !material.transparent) this.transition(batch)
     }
     if (spec.shape === 'rig') this.library.rigGeometry(spec.ref!, spec, add)
     else

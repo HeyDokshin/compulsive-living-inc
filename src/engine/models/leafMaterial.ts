@@ -3,7 +3,7 @@ import type { SceneUniforms } from '../render/SceneUniforms'
 import { sightWindow } from '../render/lodTransition'
 import { stylize } from '../render/style'
 import type { ModelDef } from './defs'
-import { growCards, type CardRules } from './leafCards'
+import type { CardData } from './leafCards'
 import { plainMaterial, type Drawn } from './plainMaterial'
 import { CARD_NORMAL, TREE_COLOR, TREE_CUT, TREE_FRAGMENT_DECLS, TREE_NORMAL, TREE_THROUGH, TREE_VERTEX, TREE_VERTEX_DECLS } from './leafShader'
 
@@ -40,7 +40,7 @@ export function leafMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpe
   }
   if (spec.leaves) {
     const cards = treeMaterial(uniforms, model, spec, own, true)
-    CARDS.set(drawn, { material: cards, rules: spec.leaves })
+    CARDS.set(drawn, cards)
     drawn.addEventListener('dispose', () => cards.dispose())
   }
   return drawn
@@ -101,27 +101,52 @@ const LEAF_SHADOWS = new WeakMap<Material, Material>()
 /** What a thinned crown drawn with `material` casts its shadow with (the same clumps gone); none for a full one. */
 export const leafShadow = (material: Material): Material | undefined => LEAF_SHADOWS.get(material)
 
-/** The single leaves of a crown, drawn over it close up with a material of their own. */
-const CARDS = new WeakMap<Material, { material: Material; rules: CardRules }>()
-/** Grown once for each crown, freed with it. */
+/** What the single leaves of a crown are drawn with, over it, close up. */
+const CARDS = new WeakMap<Material, Material>()
+/** Made once for each crown, freed with it. */
 const GROWN = new WeakMap<BufferGeometry, BufferGeometry>()
+
+/** The leaves grown on a tree as it was read, and where its first point was then: it is drawn from copies moved to their pivot. */
+interface Leaves {
+  data: CardData
+  at: [number, number, number]
+  taken: boolean
+}
+
+const firstPoint = (geo: BufferGeometry): [number, number, number] => {
+  const p = geo.getAttribute('position')
+  return [p.getX(0), p.getY(0), p.getZ(0)]
+}
+
+/** Keep the leaves grown on a crown with it (and with its copies). */
+export function keepLeaves(geo: BufferGeometry, data: CardData): void {
+  geo.userData.leaves = { data, at: firstPoint(geo), taken: false } satisfies Leaves
+}
 
 /** The leaves that stand out of the crown `geo` drawn with `material`, if it has any. */
 export function leafCards(material: Material, geo: BufferGeometry): { geometry: BufferGeometry; material: Material } | undefined {
   const cards = CARDS.get(material)
-  if (!cards || !geo.index || !geo.hasAttribute('crown') || !geo.hasAttribute('uv')) return undefined
+  const leaves = geo.userData.leaves as Leaves | undefined
+  if (!cards || !leaves) return undefined
   let geometry = GROWN.get(geo)
   if (!geometry) {
-    const of = (name: string) => geo.getAttribute(name).array
-    const data = growCards({ position: of('position'), normal: of('normal'), uv: of('uv'), crown: of('crown'), index: geo.index.array }, cards.rules)
+    const { data, at } = leaves
+    const now = firstPoint(geo)
+    const moved = (from: Float32Array<ArrayBuffer>) => {
+      const to = leaves.taken ? from.slice() : from // (nearly always there is one copy: no second set of them then)
+      for (let i = 0; i < to.length; i++) to[i]! += now[i % 3]! - at[i % 3]!
+      return new BufferAttribute(to, 3)
+    }
     geometry = new BufferGeometry()
-    geometry.setAttribute('position', new BufferAttribute(data.position, 3))
+    geometry.setAttribute('position', moved(data.position))
     geometry.setAttribute('normal', new BufferAttribute(data.normal, 3))
     geometry.setAttribute('uv', new BufferAttribute(data.uv, 2))
     geometry.setAttribute('crown', new BufferAttribute(data.crown, 4, true))
-    geometry.setAttribute('leafRoot', new BufferAttribute(data.root, 3))
+    geometry.setAttribute('leafRoot', moved(data.root))
     geometry.setAttribute('leafUv', new BufferAttribute(data.leaf, 4, true))
     geometry.setIndex(new BufferAttribute(data.index, 1))
+    if (!leaves.taken) leaves.at = now
+    leaves.taken = true
     const grown = geometry
     geo.addEventListener('dispose', () => {
       GROWN.delete(geo)
@@ -129,7 +154,7 @@ export function leafCards(material: Material, geo: BufferGeometry): { geometry: 
     })
     GROWN.set(geo, geometry)
   }
-  return { geometry, material: cards.material }
+  return { geometry, material: cards }
 }
 
 /** The shadow pass of a thinned crown: the plain depth, but for the clumps the crown has lost (TREE_CUT). */

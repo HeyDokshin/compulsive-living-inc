@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BufferAttribute, BufferGeometry, ShaderLib, SphereGeometry, type WebGLProgramParametersWithUniforms } from 'three'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-import { leafCards, leafMaterial, leafShadow } from '../../../src/engine/models/leafMaterial'
+import { growCards } from '../../../src/engine/models/leafCards'
+import { keepLeaves, leafCards, leafMaterial, leafShadow } from '../../../src/engine/models/leafMaterial'
 import { weathered } from '../../../src/engine/render/surfaceWeather'
 
 const model = { geometry: new BufferGeometry() } as Parameters<typeof leafMaterial>[1]
@@ -61,6 +62,8 @@ describe('single leaves close up', () => {
   const ball = () => {
     const g = new SphereGeometry(4, 12, 8)
     g.setAttribute('crown', new BufferAttribute(new Uint8Array(g.getAttribute('position').count * 4).fill(255), 4, true))
+    const of = (name: string) => g.getAttribute(name).array
+    keepLeaves(g, growCards({ position: of('position'), normal: of('normal'), uv: of('uv'), crown: of('crown'), index: g.index!.array }, leafy.leaves))
     return g
   }
 
@@ -74,6 +77,16 @@ describe('single leaves close up', () => {
     geo.dispose()
     expect(freed).toBe(1)
   })
+  it('stand on the crown wherever the copy of the tree that is drawn was moved to (its pivot)', () => {
+    const m = leafMaterial(createSceneUniforms(), model, leafy, { l: '#88aa44', tint: 0.3, fill: 1 })
+    const read = ball()
+    const root = (g: BufferGeometry) => [...(leafCards(m, g)!.geometry.getAttribute('leafRoot').array as Float32Array)]
+    const [low, high] = [read.clone().translate(0, -5, 0), read.clone().translate(0, 3, 0)]
+    const at = root(low)
+    expect(Math.min(...at.filter((_, i) => i % 3 === 1))).toBeCloseTo(-9, 0)
+    root(high).forEach((v, i) => expect(v).toBeCloseTo(at[i]! + (i % 3 === 1 ? 8 : 0), 4))
+    expect(root(low)).toEqual(at)
+  })
   it('know in a copy of their material (its twin in the weather) that they are leaves', () => {
     const m = leafCards(leafMaterial(createSceneUniforms(), model, leafy, { l: '#88aa44', tint: 0.3, fill: 1 }), ball())!.material
     const twin = weathered(createSceneUniforms(), m)
@@ -82,7 +95,7 @@ describe('single leaves close up', () => {
     expect(shader.vertexShader).toContain('#define LEAF_CARDS')
     expect(shader.fragmentShader).toContain('#define LEAF_CARDS')
   })
-  it('a tree without them, or a crown whose leaves are not told from its bark, has none', () => {
+  it('a tree without them has none', () => {
     expect(leafCards(crown(1), ball())).toBeUndefined()
     const m = leafMaterial(createSceneUniforms(), model, leafy, { l: '#88aa44', tint: 0.3, fill: 1 })
     expect(leafCards(m, new SphereGeometry(4, 12, 8))).toBeUndefined()
