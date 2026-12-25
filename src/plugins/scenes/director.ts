@@ -14,7 +14,7 @@ export interface Told {
 }
 
 export interface DirectorRules {
-  /** The player is free for so long before anything begins, and at least so long between one performance and the next (s). */
+  /** The player is free for so long before anything begins, and at least so long before another teller comes (s). */
   gatherFor: number
   between: number
   /** Which topics come first; those not named come last. */
@@ -26,6 +26,8 @@ export class Director<T extends Told> {
   /** For how long the player has been free with something waiting to be told, and how much of the pause is left (s). */
   private calm = 0
   private pause = 0
+  /** Who has told something and has more to tell. */
+  private here: string | null = null
 
   constructor(private rules: DirectorRules) {}
 
@@ -46,10 +48,17 @@ export class Director<T extends Told> {
     this.calm += dt
     if (this.calm < this.rules.gatherFor || this.pause > 0) return null
     this.calm = 0
-    this.pause = this.rules.between
     const group = this.next()
     this.waiting = this.waiting.filter((n) => !group.includes(n))
+    const { teller } = group[0]!
+    this.here = this.hasMore(teller) ? teller : null
+    this.pause = this.here ? 0 : this.rules.between
     return group
+  }
+
+  /** They have something else to tell: a scene of its own, which comes next. */
+  hasMore(teller: string): boolean {
+    return this.waiting.some((n) => n.teller === teller)
   }
 
   private next(): T[] {
@@ -58,7 +67,8 @@ export class Director<T extends Told> {
       return i < 0 ? this.rules.topics.length : i
     }
     const sorted = [...this.waiting].sort((a, b) => rank(a) - rank(b) || a.order - b.order)
-    const first = sorted[0]!
+    // whoever is here and has not finished goes on
+    const first = sorted.find((n) => n.teller === this.here) ?? sorted[0]!
     const together = sorted.filter((n) => n.woven && n.teller === first.teller)
     return together.length ? together : [first]
   }

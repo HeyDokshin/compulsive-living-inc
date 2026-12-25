@@ -38,7 +38,12 @@ describe('news', () => {
     d.tell(told('trail', 'projects'))
     d.tell(told('day', 'morning'))
     expect(keys(d.tick(1, true))).toEqual(['trail', 'day'])
-    expect(keys(d.tick(3, true))).toEqual(['ask'])
+    // …at once, before anyone else: she is here already
+    expect(d.hasMore('kapa')).toBe(true)
+    d.tell(told('note', 'story', 'mira', { order: -1 }))
+    expect(keys(d.tick(1, true))).toEqual(['ask'])
+    expect(d.tick(1, true)).toBeNull()
+    expect(keys(d.tick(2, true))).toEqual(['note'])
   })
 
   it('told again before its turn takes the place of the first', () => {

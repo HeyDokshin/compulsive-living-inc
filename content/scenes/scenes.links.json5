@@ -2,7 +2,7 @@
 // (src/plugins/scenes/strings.ts: ru and en); one of each list is said, another one the next day.
 //   openings  before the first, for so many pieces and more · also / last  on to the next one / to the last one
 //   turns     to a piece of a topic that is no news of its own · rest  those there was no room for: {rest}
-//   sums / done  all of them once more: {list}, {List}; done — when each is something finished · byes  goodbye
+//   sums / done  all of them once more: {list}, {List}; done — when each is something finished · byes  goodbye · stays  instead of it, when a question or a task of theirs comes next
 [
   {
     id: 'scenes:kapa',
@@ -20,6 +20,7 @@
     sums: ['scenes.kapa.sums.1', 'scenes.kapa.sums.2'],
     done: ['scenes.kapa.done.1', 'scenes.kapa.done.2'],
     byes: ['scenes.kapa.bye.1', 'scenes.kapa.bye.2', 'scenes.kapa.bye.3'],
+    stays: ['scenes.kapa.stays.1', 'scenes.kapa.stays.2'],
   },
   {
     id: 'scenes:mira',
@@ -34,6 +35,7 @@
     sums: ['scenes.mira.sums.1'],
     done: ['scenes.mira.done.1'],
     byes: ['scenes.mira.bye.1', 'scenes.mira.bye.2'],
+    stays: ['scenes.mira.stays.1'],
   },
   {
     id: 'scenes:efim',
@@ -48,6 +50,7 @@
     sums: ['scenes.efim.sums.1'],
     done: ['scenes.efim.done.1'],
     byes: ['scenes.efim.bye.1', 'scenes.efim.bye.2'],
+    stays: ['scenes.efim.stays.1'],
   },
   {
     // whoever has no words of their own (the guests of the festivals)
@@ -63,5 +66,6 @@
     sums: ['scenes.anyone.sums.1'],
     done: ['scenes.anyone.done.1'],
     byes: ['scenes.anyone.bye.1', 'scenes.anyone.bye.2'],
+    stays: ['scenes.anyone.stays.1'],
   },
 ]

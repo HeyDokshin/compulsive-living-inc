@@ -18,6 +18,7 @@ const LINKS: Links = {
   sums: ['sum'],
   done: ['built'],
   byes: ['bye'],
+  stays: ['one more'],
 }
 const RULES = { brief: 4, most: 4 }
 const line = (text: string, more: Partial<Step> = {}): Step => ({ say: 'kapa', text, ...more })
@@ -64,6 +65,19 @@ describe('several pieces of news in one speech', () => {
     expect(said).toEqual(['hello', 'two A', 'trail!', 'trail, more', 'last pier!', 'pier, more', 'today sunny', 'mail', 'sum good day'])
     // one piece of news with the day: it is no list
     expect(heard([news('trail'), MORNING]).said).toEqual(['hello', 'one trail!', 'trail, more', 'today sunny', 'mail', 'good day'])
+  })
+
+  it('one who goes on with a scene of its own says no goodbye, not even the morning’s', () => {
+    const said = (parts: Piece[], links = LINKS) =>
+      weave(parts, links, 'kapa', 0, RULES, 'and', true)
+        .steps.filter((s) => s.say)
+        .map((s) => (s.lead ? led(s.lead, s.text!) : s.text!))
+    expect(said([news('trail'), news('pier')]).at(-1)).toBe('sum one more')
+    expect(said([news('trail'), MORNING]).slice(-2)).toEqual(['mail', 'one more'])
+    // (a teller with no such words)
+    expect(said([news('trail'), news('pier')], { ...LINKS, stays: [] }).at(-1)).toBe('sum')
+    expect(said([news('trail'), MORNING], { ...LINKS, stays: [] }).at(-1)).toBe('mail')
+    expect(weave([news('trail'), news('pier')], LINKS, 'kapa', 0, RULES, 'and', true).steps.some((s) => s.act)).toBe(false)
   })
 
   it('says it in other words the next time', () => {

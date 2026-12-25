@@ -36,7 +36,7 @@ export function setupTelling(api: PluginApi, cfg: z.infer<typeof Config>, perfor
       const steps = script.steps.filter((s) => kindOf(s) !== 'say' || performer.lineOf(s, vars).trim())
       return { steps, topic: news.topic, what: news.facts?.what, done: news.facts?.done }
     })
-    const woven = weave(pieces, words, first.as ?? first.teller, api.time.dayIndex, cfg, t('scenes.and'))
+    const woven = weave(pieces, words, first.as ?? first.teller, api.time.dayIndex, cfg, t('scenes.and'), director.hasMore(first.teller))
     const names = { ...namesOf(api), ...woven.vars }
     const said = (text: string) => fill(t(text), names, keyLabel)
     return {

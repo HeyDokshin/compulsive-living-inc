@@ -28,6 +28,8 @@ export const LinksSchema = z.looseObject({
   done: Variants,
   /** Goodbye, when no piece has one of its own. */
   byes: Variants,
+  /** Instead of goodbye, when they go on with a scene of its own (a question, a task). */
+  stays: z.array(z.string()).default([]),
 })
 export type Links = z.infer<typeof LinksSchema>
 
@@ -81,9 +83,9 @@ export function led(lead: string, line: string): string {
 
 /**
  * One speech of `parts` (in their order), `as` the cast key the teller has in them. `turn` picks among the variants:
- * another number, other words.
+ * another number, other words. `stays`: they have a scene of its own to go on with, so they don't say goodbye.
  */
-export function weave(parts: readonly Piece[], links: Links, as: string, turn: number, rules: WeaveRules, and: string): Woven {
+export function weave(parts: readonly Piece[], links: Links, as: string, turn: number, rules: WeaveRules, and: string, stays = false): Woven {
   const news = parts.filter((p) => p.what)
   const names = [...new Set(news.map((p) => p.what!))]
   const told = new Set(news.slice(0, rules.most))
@@ -127,8 +129,13 @@ export function weave(parts: readonly Piece[], links: Links, as: string, turn: n
 
   const sum = names.length > 1 ? pick(news.every((p) => p.done) ? links.done : links.sums) : undefined
   const bye = at('farewell')
-  steps.push({ act: as, anim: 'wave', part: end, link: true })
-  if (bye) steps.push({ ...bye.step, part: bye.part, link: true, lead: sum })
-  else link(end, pick(links.byes), sum)
+  if (stays) {
+    const words = [sum, links.stays.length ? pick(links.stays) : undefined].filter((w) => w !== undefined)
+    if (words.length) link(end, words.pop()!, words.pop())
+  } else {
+    steps.push({ act: as, anim: 'wave', part: end, link: true })
+    if (bye) steps.push({ ...bye.step, part: bye.part, link: true, lead: sum })
+    else link(end, pick(links.byes), sum)
+  }
   return { steps, vars: { n: String(news.length), list, List: capital(list), rest: listOf(rest, and) } }
 }

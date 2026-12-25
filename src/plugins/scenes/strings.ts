@@ -34,6 +34,8 @@ registerStrings('ru', {
   'scenes.kapa.bye.1': 'Побегу, пока новых новостей не набралось!',
   'scenes.kapa.bye.2': 'Ну, я пошла. Дел сегодня по самые уши!',
   'scenes.kapa.bye.3': 'А я дальше, обходить остров.',
+  'scenes.kapa.stays.1': 'И ещё один разговор, отдельный…',
+  'scenes.kapa.stays.2': 'Но это не всё: есть дело поважнее.',
   // --- Мира: картограф, точная и увлечённая
   'scenes.mira.one.1': 'И одна пометка на полях!',
   'scenes.mira.two.1': '[happy] У меня две пометки на полях. Читаю по порядку.',
@@ -49,6 +51,7 @@ registerStrings('ru', {
   'scenes.mira.done.1': '[happy] {List} — всё это теперь есть на карте!',
   'scenes.mira.bye.1': 'Пойду заточу карандаш, пока помню.',
   'scenes.mira.bye.2': 'А мне пора: карта сама себя не дорисует.',
+  'scenes.mira.stays.1': 'И один вопрос вне списка.',
   // --- Ефим: ворчливый и добрый
   'scenes.efim.one.1': 'И новость есть.',
   'scenes.efim.two.1': 'Новостей две. По одной ходить — ноги жалко.',
@@ -64,6 +67,7 @@ registerStrings('ru', {
   'scenes.efim.done.1': '[happy] {List}. Хорошая работа, а я редко хвалю.',
   'scenes.efim.bye.1': 'Ну, бывай. Чайник, поди, выкипел.',
   'scenes.efim.bye.2': 'Пойду. Погода меняется, колени не врут.',
+  'scenes.efim.stays.1': 'Погоди, не всё ещё.',
   // --- кто угодно
   'scenes.anyone.one.1': 'И есть новость!',
   'scenes.anyone.two.1': '[happy] Есть две новости!',
@@ -79,6 +83,7 @@ registerStrings('ru', {
   'scenes.anyone.done.1': '[joy] {List} — всё готово!',
   'scenes.anyone.bye.1': 'Ну всё, до встречи!',
   'scenes.anyone.bye.2': 'Вот и всё. Хорошего дня!',
+  'scenes.anyone.stays.1': 'И ещё кое-что…',
 })
 
 registerStrings('en', {
@@ -117,6 +122,8 @@ registerStrings('en', {
   'scenes.kapa.bye.1': 'I’ll run, before any more news piles up!',
   'scenes.kapa.bye.2': 'Well, I’m off. I’m up to my ears today!',
   'scenes.kapa.bye.3': 'And I’m off on my rounds again.',
+  'scenes.kapa.stays.1': 'And there’s one more talk, a separate one…',
+  'scenes.kapa.stays.2': 'But that’s not all: there’s a bigger matter.',
   // --- Mira: a cartographer, precise and keen
   'scenes.mira.one.1': 'And one note in the margin!',
   'scenes.mira.two.1': '[happy] I have two notes in the margin. In order, then.',
@@ -132,6 +139,7 @@ registerStrings('en', {
   'scenes.mira.done.1': '[happy] {List} — all of it is on the map now!',
   'scenes.mira.bye.1': 'I’ll go and sharpen my pencil while I still remember.',
   'scenes.mira.bye.2': 'I must go: the map won’t finish itself.',
+  'scenes.mira.stays.1': 'And one question that isn’t on the list.',
   // --- Efim: grumpy and kind
   'scenes.efim.one.1': 'And there is news.',
   'scenes.efim.two.1': 'Two pieces of news. Walking over with one at a time is hard on the legs.',
@@ -147,6 +155,7 @@ registerStrings('en', {
   'scenes.efim.done.1': '[happy] {List}. Good work, and I don’t say that often.',
   'scenes.efim.bye.1': 'Well, take care. The kettle must have boiled dry.',
   'scenes.efim.bye.2': 'I’m off. The weather is turning, and my knees don’t lie.',
+  'scenes.efim.stays.1': 'Hold on, that’s not all.',
   // --- anyone
   'scenes.anyone.one.1': 'And there is news!',
   'scenes.anyone.two.1': '[happy] There are two pieces of news!',
@@ -162,4 +171,5 @@ registerStrings('en', {
   'scenes.anyone.done.1': '[joy] {List} — all finished!',
   'scenes.anyone.bye.1': 'That’s all, see you!',
   'scenes.anyone.bye.2': 'That’s everything. Have a lovely day!',
+  'scenes.anyone.stays.1': 'And something else…',
 })
