@@ -44,6 +44,8 @@ interface Deps {
   homeOf: (id: string) => Entity | undefined
   npcOf: (id: string) => Entity | undefined
   door: (home: Entity) => { x: number; z: number }
+  /** Their home with this building (the one it has, by default), as big as its plot lets it. */
+  drawHome: (home: Entity, ref?: string) => void
   /** What a home's plot needs. */
   site: () => NonNullable<Parameters<PluginApi['placement']['find']>[1]>
   /** The house (a model id) that is theirs to have built. */
@@ -55,7 +57,7 @@ interface Deps {
 /** Kept with the island's claims: leaving on that day is what the office asked of them, not their own idea. */
 export const askedToLeave = (id: string, day: number) => `villagers:asked:${id}:${day}`
 
-export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeOf, npcOf, door, site, houseFor, outside }: Deps) {
+export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeOf, npcOf, door, drawHome, site, houseFor, outside }: Deps) {
   const fits = (id: string, x: number, z: number) => {
     const home = homeOf(id)
     const blocker = home?.blocker
@@ -100,7 +102,7 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
       api.entities.unset(home, 'blocker')
       Object.assign(home.transform, { x: x + n / 2, z: z + n / 2 })
       api.entities.set(home, 'blocker', blocker)
-      api.render.views.setModel(home, { ...home.model!, size: [n, 3, n] })
+      drawHome(home)
       const npc = npcOf(id)
       if (npc?.transform) {
         const step = door(home)
@@ -117,8 +119,7 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
       const home = homeOf(id)
       if (!r?.tent || !home?.model) return false
       r.tent = false
-      home.model.ref = houseFor(id)
-      api.render.views.refresh(home)
+      drawHome(home, houseFor(id))
       touch()
       api.events.emit('villagers:homeBuilt', { id })
       return true

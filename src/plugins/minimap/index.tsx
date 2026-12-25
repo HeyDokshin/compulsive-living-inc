@@ -34,8 +34,10 @@ export interface MapMark extends RegistryEntry {
   always?: boolean | (() => boolean)
   /** Where, in world coordinates (asked every frame: keep it cheap)… */
   places?(): ReadonlyArray<MapPlace>
-  /** …or every entity with this component, under its own name. */
+  /** …or every entity with this component, under `label`. */
   of?: keyof Components & string
+  /** With `of`: each under its own name, there being many. */
+  named?: boolean
 }
 
 export interface IslandMapPicture {
@@ -323,7 +325,7 @@ class Maps {
       const name = full && !mark.quiet ? t(mark.label ?? '') : ''
       if (mark.of)
         for (const e of this.placesOf(mark))
-          if (shown(m, fog, e.transform.x, e.transform.z, always)) this.pin(mark, e.transform, e.name ? t(e.name) : name, always)
+          if (shown(m, fog, e.transform.x, e.transform.z, always)) this.pin(mark, e.transform, e.name && (mark.named || !mark.label) ? t(e.name) : name, always)
       if (mark.places) for (const at of mark.places()) if (shown(m, fog, at.x, at.z, always)) this.pin(mark, at, name, always)
     }
     return view
