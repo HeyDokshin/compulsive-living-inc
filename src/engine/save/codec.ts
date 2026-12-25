@@ -72,7 +72,7 @@ export function decodeWorld(saved: SavedWorld, w: VoxelWorld): void {
 export function serializeEntities(entities: Entities): SavedEntity[] {
   const runtime = new Set(
     entities
-      .componentDefs()
+      .savedDefs()
       .filter((d) => !d.persistent)
       .map((d) => d.name),
   )
@@ -95,7 +95,7 @@ export function serializeEntities(entities: Entities): SavedEntity[] {
 /** The version each persistent component is written in now (the first is left out: it is what a missing entry means). */
 export function componentVersions(entities: Entities): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const d of entities.componentDefs()) if (d.persistent && d.version > 1) out[d.name] = d.version
+  for (const d of entities.savedDefs()) if (d.persistent && d.version > 1) out[d.name] = d.version
   return out
 }
 
