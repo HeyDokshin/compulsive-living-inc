@@ -107,6 +107,13 @@ describe('a made thing', () => {
     expect(colour({ w: '#000000' })).not.toEqual(colour())
   })
 
+  it('keeps its own colour where a finish says so', () => {
+    const colour = (palette?: Record<string, string>) => [
+      ...(meshes(lib.createVoxel('test:cupboard', { palette }))[0]!.geometry.getAttribute('color').array as Float32Array),
+    ]
+    expect(colour({ w: 'own' })).toEqual(colour())
+  })
+
   it('tells where the hand holds it, counted from its least corner', async () => {
     const at = (await lib.info('test:cupboard'))!
     expect(at.size[1]).toBeCloseTo(12, 1)
@@ -134,7 +141,7 @@ describe('made things of the game', () => {
   }
   /** Triangles near by: a thing that stands alone on the island may have more. */
   const MOST = 4500
-  const ALONE: Record<string, number> = { 'projects:stars': 8000 }
+  const ALONE: Record<string, number> = { 'projects:stars': 8000, 'workshops:tent': 5200 }
 
   it.each(all.map((d) => [d.id, d] as const))('%s has its colours and pictures, and is no heavier than it may be', (id, def) => {
     const made = def.made!

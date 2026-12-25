@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { oldPiers, pieces, renewOldPiers, type Columns, type DeckCell } from '../../../src/plugins/piers/layout'
+import { inWater, oldPiers, pieces, renewOldPiers, type Columns, type DeckCell } from '../../../src/plugins/piers/layout'
 
 const sizes = { postEvery: 2, postOut: 0.1, postDrop: 0.5, legDrop: 4 }
 const run = (w: number, length: number, at: (k: number, lane: number) => { x: number; z: number }): DeckCell[] =>
@@ -41,6 +41,16 @@ describe('a pier is put together', () => {
   it('two piers are two piers', () => {
     const two = [...run(2, 3, (k, lane) => ({ x: 10 + k, z: 20 + lane })), ...run(2, 3, (k, lane) => ({ x: 30 + lane, z: 5 - k }))]
     expect(pieces(two, () => false, sizes).filter((p) => p.part === 'mooring')).toHaveLength(4)
+  })
+})
+
+describe('the water round a pier', () => {
+  it('runs round a post as thick and as high as its model is, turned as it stands', () => {
+    const o = inWater({ part: 'post', x: 10, y: 7.5, z: 20, rotY: Math.PI / 2 }, { size: [4, 20, 8], pivot: [2, 1, 4], scale: 1 / 16 })
+    expect([o.low, o.high]).toEqual([7.5 - 1 / 16, 7.5 + 19 / 16])
+    expect(o.radius).toBeCloseTo(Math.hypot(1 / 8, 1 / 4))
+    expect(Math.max(...o.outline!.map((p) => p.x)) - 10).toBeCloseTo(1 / 4)
+    expect(Math.max(...o.outline!.map((p) => p.z)) - 20).toBeCloseTo(1 / 8)
   })
 })
 
