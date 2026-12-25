@@ -230,6 +230,7 @@ export class Audio {
     if (l.wave === 'noise') {
       const n = ctx.createBufferSource()
       n.buffer = this.noise!
+      n.loop = true // (a layer may last longer than the second of it there is; `stop` below ends it)
       n.playbackRate.value = pitch
       src = n
     } else {
