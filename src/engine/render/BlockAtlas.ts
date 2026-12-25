@@ -94,6 +94,7 @@ export class BlockAtlas {
     variants: new Float32Array(MAX_DETAIL_SLOTS * 2),
     looks: new Float32Array(MAX_DETAIL_SLOTS * 4),
     soaks: new Float32Array(MAX_DETAIL_SLOTS),
+    laid: new Float32Array(MAX_DETAIL_SLOTS),
   }
 
   constructor() {
@@ -201,7 +202,7 @@ function drawPattern(g: CanvasRenderingContext2D, x0: number, y0: number, fn: Pa
 }
 
 /** Detail slots the shader can tell apart (and look up variants for; terrainMaterial's MAX_SLOTS). */
-export const MAX_DETAIL_SLOTS = 16
+export const MAX_DETAIL_SLOTS = 24
 
 /** What the rounded island shows close up: materials by slot, and the patches that vary them. */
 export interface DetailPlan {
@@ -212,6 +213,8 @@ export interface DetailPlan {
   looks: Float32Array
   /** Per slot: how much of the rain it drinks up (blocks' `soaks`). */
   soaks: Float32Array
+  /** Per slot: how neatly it is laid (blocks' `laid`; the least of the blocks that share it). */
+  laid: Float32Array
 }
 
 /**
@@ -229,6 +232,8 @@ export function roundColors(table: BlockTable, blocks: BlockDef[], palette: Bloc
   const slots: string[] = []
   const soaks = new Float32Array(MAX_DETAIL_SLOTS)
   const soaksOf = new Float32Array(n)
+  const laid = new Float32Array(MAX_DETAIL_SLOTS).fill(1)
+  const laidOf = new Float32Array(n)
   /** Base material → the texture that named it first (its variants). */
   const varied = new Map<string, NonNullable<TextureDef['variants']>>()
   const slotOf = (m: string | undefined) => {
@@ -268,14 +273,19 @@ export function roundColors(table: BlockTable, blocks: BlockDef[], palette: Bloc
     detailTop[num] = slotOf(fill(top, faces[2]!))
     detailSide[num] = slotOf(fill(side, faces[4]!))
     soaksOf[num] = b.soaks ?? 0
+    laidOf[num] = b.laid ?? 0
     const slot = detailTop[num]!
     if (slot >= 0 && slot < soaks.length) soaks[slot] = Math.max(soaks[slot]!, soaksOf[num]!)
+    for (const s of [slot, detailSide[num]!]) if (s >= 0 && s < laid.length) laid[s] = Math.min(laid[s]!, laidOf[num]!)
   }
   table.topColor = top
   table.sideColor = side
   table.detailTop = detailTop
   table.detailSide = detailSide
   table.soaks = soaksOf
+  table.laid = laidOf
+  // (what no block is made of — patches, mud, snow — is as wild as can be)
+  laid.fill(0, slots.length)
   const variants = new Float32Array(MAX_DETAIL_SLOTS * 2)
   const looks = new Float32Array(MAX_DETAIL_SLOTS * 4)
   for (const [base, list] of varied) {
@@ -291,7 +301,7 @@ export function roundColors(table: BlockTable, blocks: BlockDef[], palette: Bloc
     }
     if (b < MAX_DETAIL_SLOTS && count) variants.set([first, count], b * 2)
   }
-  return { materials: slots, variants, looks, soaks }
+  return { materials: slots, variants, looks, soaks, laid }
 }
 
 function hash(s: string): number {

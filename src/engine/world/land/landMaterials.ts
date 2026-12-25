@@ -10,11 +10,15 @@ export interface MaterialPair {
   t: number
 }
 
+/** How fast paving's share grows from its border in (per block): whole half a block from it. */
+const PAVING_EDGE = 0.9
+
 /** Once per chunk: `material(px, y, pz)` writes the materials at a point of a layer into `pair` (nothing is allocated per point). */
 export function landMaterials(grid: LandGrid, input: LandInput) {
   const { sx, sz, pad, land: p } = input
   const { PX, LAYER, at, solid } = grid
   const warp = p.edgeWarp ?? 0
+  const laid = input.table.laid?.some((v) => v > 0) ? input.table.laid : undefined
   const ws = p.edgeScale ?? 0.4
   const ox = input.origin?.[0] ?? 0
   const oz = input.origin?.[1] ?? 0
@@ -44,6 +48,40 @@ export function landMaterials(grid: LandGrid, input: LandInput) {
     return (only[i] = b)
   }
   /**
+   * Paving within a cell of the point: its border with the ground round it runs along its cells' edges, so the share
+   * is how far the point lies in or out of them. False where there is none, or two pavings meet (they vote as any).
+   */
+  const paving = (px: number, y: number, pz: number): boolean => {
+    const bx = Math.floor(px)
+    const bz = Math.floor(pz)
+    let stone = 0
+    let other = 0
+    let toStone = 2
+    let toOther = 2
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = bx + dx
+        const z = bz + dz
+        if (x < -pad || z < -pad || x >= sx + pad || z >= sz + pad || !solid(x, y, z)) continue
+        const b = at(x, y, z)
+        const d = Math.hypot(Math.max(x - px, 0, px - (x + 1)), Math.max(z - pz, 0, pz - (z + 1)))
+        if (laid![b]! > 0) {
+          if (stone && stone !== b) return false
+          stone = b
+          toStone = Math.min(toStone, d)
+        } else if (d < toOther) {
+          toOther = d
+          other = b
+        }
+      }
+    if (!stone || !other) return false
+    const share = Math.min(1, Math.max(0, 0.5 + (toStone > 0 ? -toStone : toOther) * PAVING_EDGE))
+    pair.lo = Math.min(stone, other)
+    pair.hi = Math.max(stone, other)
+    pair.t = pair.hi === stone ? share : 1 - share
+    return true
+  }
+  /**
    * The ground's materials at a point of a layer, for organic borders: the blocks around vote with a
    * soft kernel of their distance, so a staircase of cells reads as a curve, and each material's vote
    * wavers with its own noise, so the curve wanders. The two strongest go out with the second's share:
@@ -56,6 +94,7 @@ export function landMaterials(grid: LandGrid, input: LandInput) {
       pair.t = 0.5
       return
     }
+    if (laid && paving(px, y, pz)) return
     const wx = ox + px
     const wz = oz + pz
     const qx = px + (warp ? warpAt(wx, wz, 0) * warp : 0)

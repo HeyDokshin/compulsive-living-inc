@@ -15,11 +15,14 @@ export const GROUND_BLEND = `
       groundDx = dFdx(triP) * uDetailSharp;
       groundDy = dFdy(triP) * uDetailSharp;
       // a border between two materials, drawn per pixel where their shares meet, ragged with noise
-      float edge = vMat2.y + ((tNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged;
+      // (paving keeps to its cells: a blade or two over its rim)
+      float wild = 1.0 - max(laidOf(vDetail), laidOf(vMat2.x));
+      float edgeHeight = uEdgeHeight * mix(0.3, 1.0, wild);
+      float edge = vMat2.y + ((tNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged * wild;
       // the turf hangs over a bank in tongues and blades
       edge += onBank * ((tNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (tNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
-      float reach = 0.55 * uEdgeHeight + edgeW;
+      float reach = 0.55 * edgeHeight + edgeW;
       Ground ground;
       float second;
       if (edge < 0.5 - reach) {
@@ -32,7 +35,7 @@ export const GROUND_BLEND = `
         // whichever stands higher wins: a narrow border along the shapes of both
         Ground g1 = groundAt(vDetail, triP, triW);
         Ground g2 = groundAt(vMat2.x, triP, triW);
-        edge += (g2.h - g1.h) * uEdgeHeight;
+        edge += (g2.h - g1.h) * edgeHeight;
         second = smoothstep(0.46 - edgeW, 0.54 + edgeW, edge);
         ground = mixGround(g1, g2, second);
         // a little shade where one lies over the other

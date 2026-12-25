@@ -72,8 +72,8 @@
     layers: [
       { kind: 'noise', colors: ['#dcc48e', '#eedaab', '#f8ebc8'], scale: 3, octaves: 5, relief: 0.35, seed: 82 },
       { kind: 'grain', colors: ['#c2a56c', '#fffaf0'], scale: 200, blend: 'overlay', opacity: 0.55, relief: 0.02, seed: 83 },
-      { kind: 'pebbles', colors: ['#a99a88', '#fff6ea'], scale: 12, relief: 0.35, params: { size: 0.2 }, seed: 85,
-        mask: { kind: 'pebbles', scale: 12, threshold: 0.75, softness: 0.08, params: { size: 0.2 }, seed: 85 } },
+      { kind: 'pebbles', colors: ['#a99a88', '#fff6ea'], scale: 12, relief: 0.35, params: { size: 0.3, share: 0.35 }, seed: 85,
+        mask: { kind: 'pebbles', scale: 12, threshold: 0.08, softness: 0.05, params: { size: 0.3, share: 0.35 }, seed: 85 } },
     ],
   },
   {
@@ -145,8 +145,8 @@
       { kind: 'noise', colors: ['#e2ca92', '#f0dcae', '#f8ebc8'], scale: 3, octaves: 5, relief: 0.35, seed: 14 },
       { kind: 'fibers', colors: ['#dfc68e', '#fbf0d2'], scale: 3, octaves: 3, blend: 'soft', opacity: 0.7, relief: 0.9, params: { stretch: 4 }, warp: 0.12, seed: 21 },
       { kind: 'grain', colors: ['#c2a56c', '#fffaf0'], scale: 200, blend: 'overlay', opacity: 0.55, relief: 0.02, seed: 22 },
-      { kind: 'pebbles', colors: ['#b9a38a', '#efe2cd'], scale: 13, opacity: 0.9, relief: 0.25, params: { size: 0.13 }, seed: 23,
-        mask: { kind: 'noise', scale: 4, threshold: 0.6, softness: 0.04, seed: 24 } },
+      { kind: 'pebbles', colors: ['#b9a38a', '#efe2cd'], scale: 13, opacity: 0.9, relief: 0.25, params: { size: 0.24, share: 0.12 }, seed: 23,
+        mask: { kind: 'pebbles', scale: 13, threshold: 0.08, softness: 0.05, params: { size: 0.24, share: 0.12 }, seed: 23 } },
     ],
   },
   {
@@ -158,8 +158,8 @@
       { kind: 'noise', colors: ['#8f7453', '#b0946f', '#cbb08a'], scale: 4, octaves: 6, relief: 0.6, seed: 13 },
       { kind: 'cells', colors: ['#836a4b', '#c2a67f'], scale: 9, opacity: 0.25, relief: 0.2, params: { jitter: 1, edge: 0.5, seams: 0.35 }, warp: 0.25, seed: 26,
         mask: { kind: 'noise', scale: 3, threshold: 0.5, softness: 0.1, seed: 27 } },
-      { kind: 'pebbles', colors: ['#867a6b', '#cfc5b4'], scale: 15, opacity: 0.8, relief: 0.35, params: { size: 0.22 }, seed: 24,
-        mask: { kind: 'pebbles', scale: 15, threshold: 0.8, softness: 0.06, params: { size: 0.22 }, seed: 24 } },
+      { kind: 'pebbles', colors: ['#867a6b', '#cfc5b4'], scale: 15, opacity: 0.8, relief: 0.35, params: { size: 0.34, share: 0.3 }, seed: 24,
+        mask: { kind: 'pebbles', scale: 15, threshold: 0.08, softness: 0.05, params: { size: 0.34, share: 0.3 }, seed: 24 } },
       { kind: 'blades', colors: ['#8d7f4e', '#cfc080'], scale: 12, relief: 0.1, opacity: 0.7, params: { length: 1.6, width: 0.1, bend: 0.4, fill: 0.12 }, seed: 28,
         mask: { kind: 'blades', scale: 12, threshold: 0.15, softness: 0.05, params: { length: 1.6, width: 0.1, bend: 0.4, fill: 0.12 }, seed: 28 } },
       { kind: 'grain', colors: ['#7f6646', '#e6d6bd'], scale: 160, blend: 'overlay', opacity: 0.45, seed: 25 },

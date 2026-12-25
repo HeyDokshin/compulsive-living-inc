@@ -62,6 +62,26 @@ describe('the materials of the ground at a point', () => {
     expect(pair.t).toBeGreaterThan(0.5)
   })
 
+  it('paving keeps to its cells: no wandering border, the same share at the same distance', () => {
+    const paved = chunk((x, y) => (y > 3 ? 0 : x >= 6 && x < 8 ? SAND : GRASS), { edgeWarp: 0.5 })
+    const input = { ...paved, table: { ...paved.table, laid: new Float32Array([0, 0, 0, 1]) } }
+    const { pair, material } = landMaterials(landGrid(input), input)
+    for (let z = 1.1; z < 15; z += 0.73) {
+      material(6, 3, z)
+      expect(pair).toEqual({ lo: GRASS, hi: SAND, t: 0.5 })
+      material(8.2, 3, z)
+      const out = pair.t
+      material(7.8, 3, z)
+      expect(out).toBeLessThan(0.5)
+      expect(pair.t).toBeCloseTo(1 - out, 5)
+    }
+    // whole in its middle, gone a block off
+    material(7, 3, 5.5)
+    expect(pair.t).toBe(1)
+    material(9.4, 3, 5.5)
+    expect(pair.t).toBeLessThan(0.05)
+  })
+
   it('says the same every time it is asked', () => {
     const input = chunk(world, { edgeWarp: 0.5 })
     const a = landMaterials(landGrid(input), input)

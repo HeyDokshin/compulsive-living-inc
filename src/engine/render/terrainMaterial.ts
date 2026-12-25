@@ -88,6 +88,7 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   /** Which detail slots accept fallen leaves/petals (1 for grass/soil, 0 for sand/stone/planks). */
   uLitterMask: { value: new Float32Array(MAX_SLOTS).fill(1) as Float32Array<ArrayBufferLike> },
   /** How much less water stands on each detail slot (in the puddles' field: 0 as any ground, 1 none): sand drinks it up. */
+  uLaid: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   uSoaks: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   /** Terrace edges: light on the rounded lip, shade under it, earthy layers and pebbles down the cliff (0…1 each). */
   uLip: { value: 0.22 },
