@@ -88,16 +88,32 @@ export const GROUND_LITTER = `
         vec2 lf = fract(lp) - 0.5;
         float lh = vHash(lc + 2.3);
         vec2 loff = (vec2(vHash(lc + 7.1), vHash(lc + 13.7)) - 0.5) * 0.45;
-        float la = lh * 6.2831;
+        float groundPx = length(fwidth(vWPos.xz));
+        float la = vHash(lc + 23.9) * 6.2831;
         vec2 lr = mat2(cos(la), -sin(la), sin(la), cos(la)) * (lf - loff);
         // blown against what stands in the way (a layer that gathers leaves): drifts, thick at the foot, where the
         // leaves lie bigger and overlap into a carpet
         float drift = fieldsAny(uFieldsLitter) ? fieldsOf(groundFields(vWPos.xz), uFieldsLitter) : 0.0;
         drift = smoothstep(0.05, 0.9, drift + (tNoise(vWPos.xz * 2.3 + 3.1) - 0.5) * 0.25);
-        float leafShape = 1.0 - smoothstep(0.12 + 0.16 * drift, 0.24 + 0.2 * drift, length(lr * vec2(1.0, 1.85 - 0.6 * drift)));
         float chance = step(1.0 - uLitter * (0.08 + 0.34 * cluster * cluster + 1.4 * drift), lh);
-        float l = up * leafShape * chance;
-        vec3 leafCol = mix(uLitterA, uLitterB, vHash(lc + 19.4)) * (0.85 + 0.25 * vHash(lc + 29.1));
-        diffuseColor.rgb = mix(diffuseColor.rgb, leafCol, l * 0.82);
+        if (up * chance > 0.0) {
+          // pointed at the tip, broad towards the stalk; no two of one length
+          float leafLong = (0.2 + 0.2 * drift) * (0.8 + 0.4 * vHash(lc + 31.7));
+          vec2 q = lr / leafLong;
+          float soft = max(0.05, groundPx * 4.2 / leafLong);
+          float broad = (0.5 + 0.12 * drift) * (1.0 - q.x * q.x) * (1.0 - 0.35 * q.x);
+          float l = up * smoothstep(0.0, soft, broad - abs(q.y)) * step(abs(q.x), 1.0);
+          // it lies over the grass: a little shade beside it
+          vec2 below = q - vec2(0.12, 0.16);
+          float under = up * smoothstep(0.0, 0.3, (0.5 + 0.12 * drift) * (1.0 - below.x * below.x) - abs(below.y)) * step(abs(below.x), 1.0);
+          diffuseColor.rgb *= 1.0 - 0.3 * under * (1.0 - l);
+          // two halves folded along the vein, the rim curling up
+          float vein = 1.0 - smoothstep(0.0, 0.07 + soft, abs(q.y));
+          vec3 leafCol = mix(uLitterA, uLitterB, vHash(lc + 19.4)) * (0.85 + 0.25 * vHash(lc + 29.1));
+          leafCol *= (1.0 + 0.1 * q.x) * (1.0 - 0.16 * vein) * (q.y > 0.0 ? 1.06 : 0.94);
+          diffuseColor.rgb = mix(diffuseColor.rgb, leafCol, l * 0.92);
+          vec2 fold = vec2(sin(la), cos(la)) * clamp(q.y * 1.6, -0.6, 0.6);
+          groundBump = mix(groundBump, vec3(-fold.x, 0.0, -fold.y), l);
+        }
       }
 `
