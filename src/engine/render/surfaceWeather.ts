@@ -229,8 +229,9 @@ const COVER = `
 #define SNOW_LIES_ON nonPerturbedNormal
 #endif
 float thingWet = 0.0;
-// how much of the spot is under snow
+// how much of the spot is under snow, for what is drawn over the lit colour (a dye)
 float thingSnow = 0.0;
+#define THING_SNOW thingSnow
 vec3 thingUp = vec3(0.0, 1.0, 0.0);
 if (uWeatherOn > 0.5) {
   thingUp = inverseTransformDirection(normal, viewMatrix);

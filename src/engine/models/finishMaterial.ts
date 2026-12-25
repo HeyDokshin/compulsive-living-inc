@@ -42,15 +42,17 @@ export class FinishMaterials {
       s.vertexShader =
         'varying vec3 vDyePos; varying vec3 vDyeNormal;\n' +
         s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDyePos=position; vDyeNormal=normal;')
-      // the snow that lies on it (surfaceWeather.ts) keeps its own colour
-      const bare = s.fragmentShader.includes('float thingSnow') ? '(1.-thingSnow)' : '1.'
       s.fragmentShader =
         'uniform vec3 uDye; varying vec3 vDyePos; varying vec3 vDyeNormal;' +
         (tile ? 'uniform sampler2D uTileMask;' : '') +
         '\n' +
         s.fragmentShader.replace(
           '#include <opaque_fragment>',
+          // (snow lying on it keeps its own colour: surfaceWeather.ts says where, if weather reaches the thing)
           `
+ #ifndef THING_SNOW
+ #define THING_SNOW 0.
+ #endif
  {
  vec3 nDye=abs(normalize(vDyeNormal));
  vec2 cloth=nDye.y>max(nDye.x,nDye.z)?vDyePos.xz:(nDye.x>nDye.z?vDyePos.zy:vDyePos.xy);
@@ -68,8 +70,8 @@ export class FinishMaterials {
  float sheen=1.-abs(dot(normalize(vViewPosition),normal));
  ${f.quality === 'mythical' ? 'dye=mix(dye,mix(vec3(.32,.92,.89),vec3(.94,.47,.96),.5+.5*sin(vDyePos.y*.65+sheen*4.)),.46);' : ''}
  float valueDye=dot(outgoingLight,vec3(.2126,.7152,.0722));
- outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84*${bare});
- ${f.quality === 'whimsical' ? `outgoingLight+=(vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.))*${bare};` : ''}
+ outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84*(1.-THING_SNOW));
+ ${f.quality === 'whimsical' ? 'outgoingLight+=(vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.))*(1.-THING_SNOW);' : ''}
  }
  #include <opaque_fragment>`,
         )
