@@ -81,13 +81,14 @@ export function sampleLight(
   const mix = (target: Color, p: string, n: string) => target.copy(a.set(p)).lerp(b.set(n), k)
   const lerp = (p: number, n: number) => p + (n - p) * k
 
-  // Sun rises at 6, peaks at 12, sets at 18. At night the moon takes the opposite arc.
+  // Sun rises at 6, peaks at 12, sets at 18. At night the moon rises where the sun set and goes back the way it came:
+  // the light that casts the shadows never jumps.
   const dayPhase = (h - 6) / 12
   const isNight = dayPhase < 0 || dayPhase > 1
   const phase = isNight ? ((h + 6) % 24) / 12 : dayPhase
   // never quite down: a low sun still throws long shadows (golden hour), it doesn't graze the ground
   const elevation = (Math.max(minElevationDeg, Math.sin(phase * Math.PI) * maxElevationDeg) * Math.PI) / 180
-  const az = ((azimuthDeg + (phase - 0.5) * sweepDeg) * Math.PI) / 180
+  const az = ((azimuthDeg + (isNight ? 0.5 - phase : phase - 0.5) * sweepDeg) * Math.PI) / 180
 
   mix(out.sun, prev.sun, next.sun)
   mix(out.sky, prev.sky, next.sky)
