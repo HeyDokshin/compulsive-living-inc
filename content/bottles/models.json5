@@ -1,0 +1,21 @@
+// A bottle the sea brought: on its side in the sand, a letter tied with a ribbon showing through the glass.
+[
+  {
+    id: 'bottles:washed_up',
+    scale: 0.03125,
+    style: 'blocks',
+    palette: { g: '#7cc6b8', G: '#a5dfd2', p: '#fff0d2', k: '#b98a58', r: '#e0705f' },
+    gloss: { g: 0.7, G: 0.8 },
+    layers: [
+      ['.................', '.................', '.................', '.................', '.................', '.................', '.................', '.................'],
+      ['.................', '.................', '.gGgg............', 'ggGggg...........', 'ggGggg...........', '.gGgg............', '.................', '.................'],
+      ['.................', '.gGggg...........', 'ggGggggg.........', 'ggGgggggg........', 'ggGgggggg........', 'ggGggggg.........', '.gGggg...........', '.................'],
+      ['.................', '.gGgggggg........', 'ggGggggggG.......', 'ggGggggggG.......', 'ggGggggggG.......', 'ggGggggggG.......', '.gGgggggg........', '.................'],
+      ['..Gggg...........', '.gGggggggG.......', 'ggGggggggGg......', 'ggGggggggGg......', 'ggGggggggGg......', 'ggGggggggGg......', '.gGggggggG.......', '..Gggg...........'],
+      ['.....gggg........', '..GggggggG.......', '.gGggggggGg......', 'ggGggggggGggg.G..', 'ggGggggggGggg.G..', '.gGggggggGg......', '..GggggggG.......', '.....gggg........'],
+      ['.................', '..GggggggG.......', '..GpprgggGggggG..', '.gGpprgggGggggG..', '.gGpprgggGggggG..', '..GpprgggGggggG..', '..GggggggG.......', '.................'],
+      ['.................', '......gggG.......', '...pprppgGg..gG..', '..GpprppgGggggGkk', '..GpprppgGggggGkk', '...pprppgGg..gG..', '......gggG.......', '.................'],
+      ['.................', '.................', '.......pgG....G..', '......ppgG...gGkk', '......ppgG...gGkk', '.......pgG....G..', '.................', '.................'],
+    ],
+  },
+]
