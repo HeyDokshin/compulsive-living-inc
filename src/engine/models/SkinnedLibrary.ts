@@ -10,22 +10,8 @@ import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
-import {
-  THIGH,
-  BREATH,
-  GLANCE,
-  LEAN,
-  PITCH,
-  SWAY,
-  addHandSocket,
-  borrowClips,
-  disposeTemplate,
-  handTurn,
-  measureStride,
-  plain,
-  rootBone,
-} from './skinnedTemplate'
-import type { Blending, Template } from './skinnedTypes'
+import { OWN_LAYS, THIGH, addHandSocket, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, plain, rootBone } from './skinnedTemplate'
+import { LAYS, type Blending, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 
 export type { Blending, SkinnedAnim } from './skinnedTypes'
@@ -210,40 +196,40 @@ export class SkinnedLibrary {
         hits[name] = move.hit * move.seconds
       }
       const pose = standing(scene, idle)
-      const hold = overlays(scene, pose, holding)
-      const grab = overlays(scene, pose, grabbing)
-      const breath = overlays(scene, pose, BREATH)
-      const lean = overlays(scene, pose, LEAN)
-      const pitch = overlays(scene, pose, PITCH)
-      const glance = overlays(scene, pose, GLANCE)
-      const sway = overlays(scene, pose, SWAY)
+      const turns = { hold: holding, grab: grabbing, ...OWN_LAYS }
+      const lays = Object.fromEntries(LAYS.map((name) => [name, overlays(scene, pose, turns[name])])) as Template['lays']
       // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
-      const grip = handTurn(scene, pose.stand, hold)
+      const grip = handTurn(scene, pose.stand, lays.hold)
       const scale = k.height / Math.max(0.01, size.y)
-      const walkStride = measureStride(scene, clips.get(roles.walk ?? 'walk')) * scale
-      const runStride = measureStride(scene, clips.get(roles.run ?? 'run')) * scale
+      const soles = solesOf(scene, bounds.min.y)
+      const steps = (role: string) => {
+        const s = measureSteps(scene, clips.get(roles[role] ?? role), soles, bounds.min.y, role === 'idle')
+        return { ...s, stride: s.stride * scale }
+      }
+      const walk = clips.get(roles.walk ?? 'walk')
+      const leg = ['shinL', 'footL'].reduce((sum, n) => sum + (scene.getObjectByName(n)?.position.length() ?? 0), 0)
+      if (walk && k.clipsFrom) clips.set(walk.name, goodStride(walk, steps('walk').stride, leg * scale))
+      const idleRise = steps('idle').rise
+      const walkSteps = steps('walk')
+      const runSteps = steps('run')
       // (last: the clips and moves above are for the bones of the file)
       const soft = addSoftBones(scene, k.soft ?? [])
       return {
         scene,
         clips,
         hits,
-        hold,
-        grab,
-        breath,
-        lean,
-        pitch,
-        glance,
-        sway,
+        lays,
         soft,
         grip,
         scale,
         sole: bounds.min.y,
+        soles,
         roles,
         walkPace: k.walkPace,
         runPace: k.runPace,
-        walkStride,
-        runStride,
+        idleRise,
+        walkSteps,
+        runSteps,
       }
     } catch (e) {
       log.error(`model "${id}":`, e)

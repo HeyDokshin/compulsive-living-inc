@@ -1,7 +1,8 @@
 /** What a skinned character is loaded into, and what its view plays. */
 import type { AnimationClip, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
-import type { FootGround } from './footPlacement'
+import type { FootGround, Sole } from './footPlacement'
+import type { Steps } from './skinnedTemplate'
 import type { Hanging } from './softParts'
 
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
@@ -37,6 +38,15 @@ export interface SkinnedAnim {
   dispose(): void
 }
 
+/**
+ * Turns laid over whatever else plays, each ten degrees or so of one thing: `hold` the arm of someone with a thing in the
+ * hand, `grab` both on something in front, `breath` a breath in, `lean` into a turn to the left, `pitch` forward (speeding
+ * up), `glance` a look to the left, `lift` the face turned up, `sway` the weight on the left leg, `jar` a blow felt in the
+ * arms, `relax` fingers as they hang, `fist` the right hand round what it holds, `fists` both round what is pushed.
+ */
+export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'relax', 'fist', 'fists'] as const
+export type Lay = (typeof LAYS)[number]
+
 export interface Template {
   scene: Object3D
   clips: Map<string, AnimationClip>
@@ -47,20 +57,17 @@ export interface Template {
   roles: Record<string, string>
   walkPace: number
   runPace: number
-  /** How far a loop of the walk and of the run carries this character (blocks). */
-  walkStride: number
-  runStride: number
+  /** The soles of the feet, left and right. */
+  soles: readonly Sole[] | undefined
+  /** How far up the body goes for the soles to stand on the ground when idle (the file's units; see `Steps.rise`). */
+  idleRise: number
+  /** The walk and the run over the ground (their strides in blocks). */
+  walkSteps: Steps
+  runSteps: Steps
   /** Moves' moments of effect (seconds). */
   hits: Record<string, number>
-  /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
-  hold: Overlay[]
-  grab: Overlay[]
-  breath: Overlay[]
-  /** Into a turn to the left, forward (speeding up), a look to the left, the weight on the left leg. */
-  lean: Overlay[]
-  pitch: Overlay[]
-  glance: Overlay[]
-  sway: Overlay[]
+  /** What is laid over the clips. */
+  lays: Record<Lay, Overlay[]>
   /** Ears, tail, bag, hem: bones that trail behind the body. */
   soft: Hanging[]
   /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */

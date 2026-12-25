@@ -2,7 +2,7 @@
 import { AnimationClip, Bone, Group, Quaternion, QuaternionKeyframeTrack, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { Anim } from '../../../src/engine/models/skinnedAnim'
-import type { Blending, Template } from '../../../src/engine/models/skinnedTypes'
+import { LAYS, type Blending, type Template } from '../../../src/engine/models/skinnedTypes'
 
 const X = new Vector3(1, 0, 0)
 const Z = new Vector3(0, 0, 1)
@@ -29,11 +29,12 @@ function figure() {
   const clip = (name: string, ...angles: number[]) => new AnimationClip(name, 1, [turns('arm', ...angles), turns('spine', 0, 0)])
   const clips = [clip('idle', 0, 0), clip('walk', 0, 0.4, 0, -0.4, 0), clip('run', 0, 0.6, 0, -0.6, 0), clip('seated', 0.8, 0.8), clip('chop', 0, 2, 1, 0)]
   const lean = [{ bone: 'spine', turn: q(Math.PI / 18, Z) }]
-  const none = { hold: [], grab: [], breath: [], pitch: [], glance: [], sway: [], soft: [] }
+  const steps = { contact: [new Float32Array([1]), new Float32Array([1])] as const, rise: 0 }
+  const lays = { ...(Object.fromEntries(LAYS.map((name) => [name, []])) as unknown as Template['lays']), lean }
   const t: Template = {
-    ...none,
     ...{ scene: body, clips: new Map(clips.map((c) => [c.name, c])), scale: 1, sole: 0, roles: {}, walkPace: 1, runPace: 1.8 },
-    ...{ walkStride: 1, runStride: 2, hits: {}, lean, grip: new Quaternion() },
+    ...{ soles: undefined, idleRise: 0, walkSteps: { stride: 1, ...steps }, runSteps: { stride: 2, ...steps } },
+    ...{ hits: {}, lays, soft: [], grip: new Quaternion() },
   }
   const anim = new Anim({ ...blending })
   anim.bind(body, t)
