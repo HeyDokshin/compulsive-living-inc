@@ -10,6 +10,9 @@ export const ProjectSchema = z.looseObject({
   /** Text keys. */
   title: z.string(),
   about: z.string(),
+  /** What it is, in small letters, among other news; and the sentence that names what came up before the newest stage (`{list}`). */
+  what: z.string().optional(),
+  before: z.string().optional(),
   /** The kind of place it is laid along, and for how many cells at most. */
   place: z.enum(PLACE_KINDS),
   length: z.number().int().min(1),
@@ -37,6 +40,8 @@ export const StageSchema = z.looseObject({
   project: z.string(),
   order: z.number(),
   title: z.string(),
+  /** What it left behind, in small letters: named when a later stage is told of at the same time. */
+  did: z.string().optional(),
   need: z.number().int().min(1),
   accepts: z
     .array(
@@ -50,7 +55,7 @@ export const StageSchema = z.looseObject({
     )
     .min(1),
   build: z.enum(['markers', 'deck', 'furnish', 'open']),
-  /** Scene played when it appears. */
+  /** Scene that tells of it. */
   scene: z.string(),
 })
 

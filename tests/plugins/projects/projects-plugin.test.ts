@@ -13,6 +13,7 @@ import { Registry } from '../../../src/engine/registry/Registry'
 import type { Entity, GameEvents, GameHooks } from '../../../src/engine/types'
 import projects from '../../../src/plugins/projects'
 import type { ProjectState } from '../../../src/plugins/projects/logic'
+import type { News } from '../../../src/plugins/scenes'
 import { findPath, type Cell, type PluginApi } from '../../../src/sdk'
 import { fakeControl, fakeQuery, nothing, STAND } from '../../helpers/fakeApi'
 import projectData from '../../../content/projects/projects.projects.json5?raw'
@@ -118,6 +119,8 @@ function island(seed = 7) {
   }
   const scene = signal<string | null>(null)
   const played: string[] = []
+  const news: News[] = []
+  const tellers: Array<() => void> = []
   const services: Record<string, unknown> = {
     'items:inventory': inventory,
     'economy:wallet': {
@@ -125,7 +128,10 @@ function island(seed = 7) {
       add: (n: number) => void (bells.value += n),
       spend: (n: number) => bells.value >= n && ((bells.value -= n), true),
     },
-    'scenes:play': { current: scene, play: (id: string) => (played.push(id), Promise.resolve({ skipped: false })) },
+    'scenes:play': {
+      current: scene,
+      tell: (n: News) => (played.push(n.script), news.push(n), new Promise((told) => tellers.push(() => told({ skipped: false })))),
+    },
     'decor:pieces': {
       get: () => ({ model: 'm' }),
       place: (piece: string, variant: string, x: number, z: number, rotY = 0) =>
@@ -225,6 +231,8 @@ function island(seed = 7) {
       given,
       scene,
       played,
+      news,
+      tellers,
       modal,
       inside,
       claims,
@@ -354,6 +362,41 @@ describe('what a filled stage brings', () => {
     expect(i.props('lamp').length).toBeGreaterThan(2)
     for (const e of i.props()) expect(i.deck()).not.toContain(key({ x: Math.floor(e.transform!.x), z: Math.floor(e.transform!.z) }))
     expect(i.state()).toMatchObject({ stage: 3, shown: 3 })
+  })
+  it('of several projects, all their stages at once, is one piece of news each: the newest stage, with a word of those before it', async () => {
+    const ids = DEFS.map((d) => d.id)
+    for (const id of ids) for (let n = 0; n < 4; n++) i.command(['fill', id])
+    for (let n = 0; n < ids.length; n++) i.tick()
+    for (const id of ids) expect(i.state(id)).toMatchObject({ stage: 4, shown: 4 })
+    expect(i.bells.value).toBe(ALL_BELLS)
+    // each stage is told again with the ones before it under the project's own key: the last of each is what is heard
+    const heard = [...new Map(i.news.map((n) => [n.key, n])).values()]
+    expect(heard.map((n) => [n.key, n.script])).toEqual([
+      [TRAIL, 'projects:shore_open'],
+      ['projects:greenhouse', 'projects:greenhouse_open'],
+      ['projects:stars', 'projects:stars_open'],
+      ['projects:pier', 'projects:pier_open'],
+    ])
+    for (const n of heard) {
+      expect(n).toMatchObject({ topic: 'projects', teller: 'kapa', facts: { done: true, what: expect.any(String) } })
+      expect((n.vars as { before: string }).before).not.toBe('')
+    }
+    // the camera is sent to what was built, and each is somewhere else
+    const { site } = i.state('projects:greenhouse')
+    const place = heard[1]!.facts!.place!
+    expect(site!.cells.some((c) => c.x === Math.floor(place.x) && c.z === Math.floor(place.z))).toBe(true)
+    expect(Math.abs(place.front!)).toBeLessThan(0.1) // (its door looks south)
+    expect(new Set(heard.map((n) => `${n.facts!.place!.x},${n.facts!.place!.z}`)).size).toBe(ids.length)
+  })
+  it('a stage that comes up once the last was told speaks only of itself', async () => {
+    fill()
+    i.tick()
+    i.tellers.at(-1)!()
+    await Promise.resolve()
+    await Promise.resolve()
+    fill()
+    i.tick()
+    expect((i.news.at(-1)!.vars as { before: string }).before).toBe('')
   })
   it('waits while a window is open, a scene plays or the player is indoors', () => {
     i.modal.value = true
