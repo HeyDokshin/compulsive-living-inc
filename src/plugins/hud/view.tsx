@@ -29,19 +29,20 @@ export function setupView(api: PluginApi) {
     camera.view = next
     mode.value = next
   }
+  /** In a room the camera is the room's own: no button there, and the key does nothing. */
+  const indoors = signal(false)
   const key = api.input.action('view', ['KeyY', 'Pad7'], t('hud.view.key'))
   const turn = () => {
-    // (the camera is the director's during a window or a shot)
-    if (api.ui.modalOpen.value || camera.shotWeight > 0) return
+    // (the camera is the director's during a window or a shot, and the room's own in a room)
+    if (api.ui.modalOpen.value || camera.shotWeight > 0 || indoors.value) return
     set(nextView(mode.value))
     api.ui.toast(t(`hud.view.${mode.value}`), { icon: ICONS[mode.value] })
   }
   api.input.on(key, turn)
-  // every island is first seen from above
-  api.events.on('session:started', () => set('top'))
-  // (in a room the camera is the room's own: no button there)
-  const indoors = signal(false)
-  api.events.on('interior:changed', () => void (indoors.value = !!api.interiors.current && !api.interiors.outdoors))
+  const moved = () => void (indoors.value = !!api.interiors.current && !api.interiors.outdoors)
+  api.events.on('interior:changed', moved)
+  // every island is first seen from above (and a save made in a room loads without `interior:changed`)
+  api.events.on('session:started', () => (set('top'), moved()))
   api.ui.slot(
     'hud.time',
     () =>
