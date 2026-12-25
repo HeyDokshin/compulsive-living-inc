@@ -7,7 +7,8 @@
  * Saved: the wear and the laid trails, as runs (`wear.ts`).
  */
 import { definePlugin, z, type Entity, type PluginApi } from '@sdk'
-import { createWear, decodeRuns, encodeRuns, layTrails, regrow, stamp, trailNetwork, type Anchor, type Ground, type WearGrid } from './wear'
+import { decodeRuns, encodeRuns } from '@shared/runs'
+import { createWear, layTrails, regrow, stamp, trailNetwork, type Anchor, type Ground, type WearGrid } from './wear'
 
 export interface TrailsWear {
   /** Wear at a column, 0 (lawn) … 1 (bare earth). */
