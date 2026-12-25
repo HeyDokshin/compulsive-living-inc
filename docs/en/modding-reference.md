@@ -72,7 +72,8 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers |
 | `villagers:lines`, `villagers:questions`, `villagers:requests` | what they say and ask for |
 | `stories:arcs`, `stories:chapters` | neighbours' stories |
-| `scenes:scripts` | cutscenes |
+| `scenes:scripts` | cutscenes. A step may say `role: 'greeting'` or `'farewell'` (heard once when several pieces of news are told together) and `extra: true` (left out when there is a lot to tell) |
+| `scenes:links` | what a teller says between several pieces of news: `<pack>:<teller>`, several variants of each |
 | `shop:shelves`, `economy:market` | the shop and daily prices |
 | `quests:tasks`, `quests:achievements`, `quests:rewards`, `quests:projects` | goals and rewards |
 | `events:calendar`, `events:guests`, `festivals:arcs`, `festivals:steps` | holidays and guests |
@@ -284,6 +285,12 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.render.weather.set({ snowfall })` | how hard it snows (0…1): the footprints in the snow fill up sooner. Everyone with a `biped` leaves them; there is nothing to call |
 | `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
 | `api.render.weather.lean(x, z, rotY, y, out)` | how far the wind has a plant over at `y` blocks up it, so that what sits on it goes along |
+| `api.render.warmUp(seconds?)` | gets what you have just put on the island ready to be drawn, before the camera goes there |
+| `scenes:play.play(id, opts)` | a cutscene. It waits for the end of the one playing now; `interrupt: true` skips that one (up to SDK 3 it always did) |
+| `scenes:play.tell({ topic, teller, script, key, order, facts, vars, stage })` | news for the player, told once they are free. All that one teller has to say is one scene (`scenes:told`; the event `scenes:started` names its `scripts`). `facts`: `what` it is about, `done`, and the `place` the camera shows. Give rewards before, not after |
+| `cutscene:talk.show(place \| null)`, `away` | in the middle of a conversation: the speaker points, and the camera flies to `{ x, y, z, reach, height, front }`; `null` brings it back |
+| `biped` action `point` | the arm out at something |
+| `projects:stages` `did`, `projects:projects` `what`, `before` | how a stage and a project are named when several are told of at once |
 | `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |
 | `api.config.define(schema)` | settings |
 | `api.save.register({ version, save, load, migrations, schema })` | saved data; `migrations[n]` upgrades version n to n + 1 |
