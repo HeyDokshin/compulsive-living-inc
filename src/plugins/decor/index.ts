@@ -7,18 +7,8 @@
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
-import {
-  FinishSchema as ItemFinishSchema,
-  type Finish,
-  registerStrings,
-  definePlugin,
-  t as tr,
-  z,
-  type Entity,
-  type InteractionContext,
-  type PluginApi,
-  type RegistryEntry,
-} from '@sdk'
+import { type Finish, registerStrings, definePlugin, t as tr, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
+import { DECOR_SAVED, DecorComponent } from './component'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
 import { fits, topmost, type Layer, type Placed } from './layers'
@@ -269,7 +259,7 @@ export default definePlugin({
     const pieces = api.createRegistry<PieceDef>('decor:pieces', PieceSchema)
     const patterns = api.createRegistry<PatternDef>('decor:patterns', PatternSchema)
     const byItem = new Map<string, { piece: PieceDef; variant: Variant; pattern?: PatternDef }>()
-    api.components.define('decor', z.object({ finish: ItemFinishSchema.optional(), piece: z.string(), variant: z.string(), pattern: z.string().optional() }))
+    api.components.define('decor', DecorComponent, DECOR_SAVED)
 
     const finishes = api.createRegistry<FinishDef>('decor:finishes', FinishSchema)
 
@@ -891,7 +881,7 @@ function setupGlow(
         const flicker = glow.flicker ? 0.8 + Math.sin(time * 11 + t.x) * 0.1 + Math.sin(time * 17) * 0.1 : 1
         const here = api.interiors.roomAt(t.x, t.z)
         const shown = here === api.interiors.current
-        const lift = here === null ? api.render.ground.lift(t.x, t.z) : 0
+        const lift = shown ? api.render.ground.lift(t.x, t.z) : 0
         l.halo.position.set(t.x, t.y + lift + glow.y, t.z).add(toCamera)
         l.halo.material.opacity = Math.min(1, n * flicker)
         l.halo.visible = l.halo.material.opacity > 0.01 && shown

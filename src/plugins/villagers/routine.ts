@@ -77,7 +77,7 @@ export function setupRoutine(
   activities.register({
     id: 'villagers:plaza',
     place: ({ near }) => {
-      const c = near(api.world.sizeX / 2, api.world.sizeZ / 2 + 6, 6)
+      const c = near(api.placement.sizeX / 2, api.placement.sizeZ / 2 + 6, 6)
       return c && { to: c }
     },
   })

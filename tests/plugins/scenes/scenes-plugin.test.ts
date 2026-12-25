@@ -124,9 +124,11 @@ describe('a scene asked for while another plays', () => {
     const s = stage()
     void s.service.play('test:task', never)
     await s.settle()
-    const next = s.service.play('test:pause')
+    const then = vi.fn()
+    void s.service.play('test:pause').then(then)
     s.dispose()
-    expect(await next).toEqual({ skipped: true })
+    await s.settle()
+    expect(then).not.toHaveBeenCalled() // (whoever waits must not go on on the next island)
     expect(s.log).toEqual(['start test:task', 'end test:task skipped'])
 
     const p = stage()

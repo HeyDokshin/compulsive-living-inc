@@ -631,7 +631,7 @@ export default definePlugin({
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
       const spec = { ...site(), w: cfg.size + 2 }
-      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.size / 2, z: api.world.sizeZ / 2 - cfg.size / 2 }, spec, 4)
+      const plot = api.placement.find({ x: api.placement.sizeX / 2 - cfg.size / 2, z: api.placement.sizeZ / 2 - cfg.size / 2 }, spec, 4)
       if (!plot) return null
       api.placement.clear(plot, spec)
       const home = api.entities.spawn({
@@ -696,8 +696,9 @@ export default definePlugin({
         if (here()) build()
       },
     })
-    // The builders work overnight.
+    // The builders work overnight (also when the date was set back since the order: not until it comes round again).
     api.events.on('time:day', ({ dayIndex }) => {
+      if (state.value.readyDay > dayIndex + 1) set({ readyDay: dayIndex + 1 })
       const s = state.value
       if (s.readyDay < 0 || dayIndex < s.readyDay) return
       if (s.digging) {

@@ -75,6 +75,7 @@ export interface Scenes {
   /**
    * Play a script; resolves when it ends (`skipped`: the player skipped it, or another scene took its place). A scene
    * playing now is skipped, and this one begins when that one is over; several asked for at once play one by one.
+   * If the plugins are unloaded meanwhile (another island is loaded), it never resolves.
    */
   play(id: string, opts?: PlayOptions): Promise<{ skipped: boolean }>
   /** Id of the scene playing now (null: none). */
@@ -283,8 +284,9 @@ export default definePlugin({
     const perform = async (id: string, opts: PlayOptions): Promise<{ skipped: boolean }> => {
       const script = scripts.get(id)
       const pl = player()
-      if (gone || !script || !pl) {
-        if (!gone) api.log.warn(`no scene "${id}" (or no player)`)
+      if (gone) return new Promise(() => {}) // (it waited its turn on an island that is left: see the end)
+      if (!script || !pl) {
+        api.log.warn(`no scene "${id}" (or no player)`)
         return { skipped: true }
       }
       current.value = id
@@ -407,6 +409,8 @@ export default definePlugin({
         current.value = null
         api.events.emit('scenes:ended', { id, skipped })
       }
+      // the island it was played on is gone, and its plugins with it: whoever waits here must not go on on the next one
+      if (gone) return new Promise(() => {})
       return { skipped }
     }
 

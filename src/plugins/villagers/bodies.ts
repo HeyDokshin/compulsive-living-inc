@@ -26,8 +26,8 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   const site = () => ({ w: cfg.homeSize, d: cfg.homeSize, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance })
   /** A flat square plot (`homeSize`) with a free row in front, away from other buildings and homes. */
   const placeHome = (v: VillagerDef, tent = false): Entity | null => {
-    const cx = Math.floor(api.world.sizeX / 2)
-    const cz = Math.floor(api.world.sizeZ / 2)
+    const cx = Math.floor(api.placement.sizeX / 2)
+    const cz = Math.floor(api.placement.sizeZ / 2)
     const n = cfg.homeSize
     const spec = site()
     const first = homeSeed(api.world.seed, v.id)
@@ -112,7 +112,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   const spawnBody = (v: VillagerDef, home: Entity) => {
     // on the doorstep, or as near to it as there is room to stand
     const step = door(home)
-    const d = api.placement.find(step, { anywhere: true }) ?? { ...step, y: api.world.surfaceY(step.x, step.z) }
+    const d = api.placement.find(step, { anywhere: true }) ?? { ...step, y: home.transform!.y }
     const s = v.scale ?? 1
     const { parts, palette, prop, skin } = dressOf(v, wornBy(v.id))
     return api.entities.spawn({

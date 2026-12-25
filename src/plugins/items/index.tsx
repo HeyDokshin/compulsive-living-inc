@@ -220,6 +220,8 @@ export default definePlugin({
     api.components.define(
       'item',
       z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1).default(1), dropped: z.boolean().optional() }),
+      // 2: `finish`, its paint. Things from before have none.
+      { version: 2, migrations: { 1: (old) => old } },
     )
 
     // Pockets + starting kit for the configured component (the player).
@@ -381,12 +383,11 @@ export default definePlugin({
         if (!inv || !s) return null
         let { x, z } = front(actor)
         let y = api.world.surfaceY(x, z)
-        const top = api.world.getBlock(x, y - 1, z)
         const t = actor.transform!
         if (
           y <= 0 ||
           Math.abs(y - t.y) > 1 ||
-          api.registry('blocks').isTagged(top, '#core:liquid') ||
+          api.registry('blocks').isTagged(api.world.getBlock(x, y, z), '#core:liquid') ||
           api.world.isSolid(x, y, z) ||
           api.hooks.run('place:blocked', false, { x, y, z })
         ) {

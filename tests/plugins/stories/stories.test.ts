@@ -66,6 +66,14 @@ describe("a neighbour's story", () => {
               }
     expect(differ).toEqual([])
   })
+  it('a visit that decides the ending is never passed for free, and the map says the same as the talk', () => {
+    const s = freshArc()
+    begin(s, 'c3', 'good')
+    const nowhere = now({ reachable: () => false })
+    const last: Way[] = [{ do: 'visit', place: 'pond', count: 1, ending: 'a' }]
+    expect([waysDone(s, last, nowhere), anyWayDone(s, last, nowhere)]).toEqual([[], false])
+    expect([waysDone(s, ways, nowhere), anyWayDone(s, ways, nowhere)]).toEqual([[1], true])
+  })
   it('goes on after any answer, counts an answer once, and ends by the deed', () => {
     const s = freshArc()
     expect(begin(s, 'c1', 'bad')).toBe('bad')

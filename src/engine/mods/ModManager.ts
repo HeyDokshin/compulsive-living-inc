@@ -52,6 +52,8 @@ export class ModManager {
   store: ModStore = new IndexedDbModStore()
   /** Mods are off for this run: the last start with them did not finish. */
   safeMode = false
+  /** Mods were installed, removed or switched since the running ones were started. */
+  pending = false
   private mods = new Map<string, Mod>()
   /** Player's choices; a mod without one follows its manifest. */
   private choices: Record<string, boolean> = {}
@@ -116,6 +118,7 @@ export class ModManager {
 
   setEnabled(id: string, on: boolean): void {
     this.choices[id] = on
+    this.pending = true
     writeJson(ENABLED_KEY, this.choices)
   }
 
@@ -139,6 +142,7 @@ export class ModManager {
     this.dropAssets(id)
     this.mods.delete(id)
     this.installedBytes.delete(id)
+    this.pending = true
     delete this.choices[id]
     writeJson(ENABLED_KEY, this.choices)
   }
@@ -149,8 +153,10 @@ export class ModManager {
     const text = JSON5.stringify({ version: '1.0.0', sdk: SDK_VERSION, ...m }, null, 2)
     const manifest = parseManifest(text)
     this.check(manifest)
+    const { pending } = this
     await this.install(manifest, { 'mod.json5': new TextEncoder().encode(text) })
     this.mods.get(m.id)!.active = true // nothing in it yet, so it needs no restart
+    this.pending = pending
   }
 
   read(id: string, path: string): string | undefined {
@@ -182,6 +188,7 @@ export class ModManager {
 
   /** Load the code of every enabled mod. Returns the plugins to register. */
   async activate(): Promise<GamePlugin[]> {
+    this.pending = false
     for (const m of this.mods.values()) {
       m.errors = []
       m.active = false

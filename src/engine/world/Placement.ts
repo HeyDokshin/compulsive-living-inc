@@ -75,6 +75,14 @@ export class Placement {
     })
   }
 
+  /** The island's size in cells. */
+  get sizeX(): number {
+    return this.island.sizeX
+  }
+  get sizeZ(): number {
+    return this.island.sizeZ
+  }
+
   /** Say what entities with a component are (see `SiteMark`). Returns the undo. */
   mark(component: string, as: SiteMark): () => void {
     this.marks.set(component, as)

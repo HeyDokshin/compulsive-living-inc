@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { EventBus } from '../../../src/engine/events/EventBus'
+import { setLocale } from '../../../src/engine/i18n/i18n'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { restoreEntities } from '../../../src/engine/save/codec'
@@ -114,6 +115,15 @@ describe('what a plugin could not read stays in the save', () => {
     // only what a plugin could not read is held back from saving
     expect(text).toContain('не сохраняется')
     expect(unreadNotice([], 2)).not.toContain('не сохраняется')
+    expect(unreadNotice([], 0, ['ants', 'bees'])).toMatch(/не запустились: ants, bees\).*не сохраняется/)
+  })
+
+  it('…in the language they play in', () => {
+    setLocale('en')
+    const text = unreadNotice([{ key: 'bees', owner: 'bees', reason: '' }], 2, ['ants'])
+    setLocale('ru')
+    expect(text).not.toMatch(/[а-яё]/i)
+    expect(text).toMatch(/data not read: bees; did not start: ants; .*: 2\)/)
   })
 })
 
@@ -132,7 +142,7 @@ describe('the island as it was read is kept beside it', () => {
     await keepBackup(storage, island)
     await keepBackup(storage, { ...island, plugins: { bees: { version: 3, data: 'y' } } })
     const others = await extraIslands(storage)
-    expect(others.map((m) => [m.slot, m.name])).toEqual([[BACKUP_SLOT, 'Дом (копия до загрузки)']])
+    expect(others.map((m) => [m.slot, m.name])).toEqual([[BACKUP_SLOT, 'Дом']])
     expect((await storage.read(BACKUP_SLOT))!.plugins.bees).toEqual({ version: 3, data: 'y' })
     expect((await storage.read(ISLAND_SLOT))!.meta.name).toBe('Дом')
   })

@@ -33,7 +33,7 @@ export function setupPier(api: PluginApi, cfg: OnboardingConfig) {
 
   const buildLanding = (): Landing | null => {
     const s = stall()?.transform
-    const near = s ? { x: s.x, z: s.z } : { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
+    const near = s ? { x: s.x, z: s.z } : { x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }
     const l = findLanding(
       { sizeX: api.world.sizeX, sizeZ: api.world.sizeZ, cell: cellOf },
       { length: cfg.pierLength, clear: cfg.clear, near, accept: ({ x, z }) => api.walk.stand(x, z) !== null && (!s || !!routeToShop({ x, z })) },
