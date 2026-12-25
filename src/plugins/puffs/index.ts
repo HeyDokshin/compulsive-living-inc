@@ -4,7 +4,7 @@
  * are none (the room's air is its own), and nothing keeps making puffs once its weather has passed.
  */
 import { definePlugin, z, type PluginApi, type Season } from '@sdk'
-import { breathAmount, PuffPool, scatter, steamAmount } from './pool'
+import { breathAmount, breathed, PuffPool, scatter, steamAmount } from './pool'
 import { smokeAmount, smokeRise, turnSpot } from './smoke'
 
 /** The look of each puff (not the island's chances). */
@@ -20,20 +20,24 @@ const Config = z.object({
   wind: z.number().min(0).max(4).default(0.9).meta({ step: 0.05 }),
   drag: z.number().min(0).max(8).default(1.6).meta({ step: 0.1 }),
   color: color().default('#f4f6fa'),
-  /** Breath: from this °C it starts to show, at this it shows fully; a breath every so many seconds, out of the
-   * mouth this high and this far ahead (blocks); how many puffs, how big, how long they live. */
+  /** Breath: from this °C it starts to show, at this it shows fully; a breath every so many seconds, let out over
+   * `out` of them; the mouth, a share of how high the eyes are (`low`: blocks, for a body with no eyes of its own),
+   * and this far ahead (blocks); how many puffs, how big, how long they live. Each is faint: they lie over one another
+   * right before a face. */
   breath: z
     .object({
       from: z.number().min(-20).max(20).default(5).meta({ label: 'from (°C)', step: 0.5 }),
       full: z.number().min(-30).max(10).default(-3).meta({ label: 'full (°C)', step: 0.5 }),
       every: z.number().min(0.5).max(10).default(3.2).meta({ label: 'every (s)', step: 0.1 }),
-      mouth: z.number().min(0).max(3).default(1.4).meta({ step: 0.05 }),
-      ahead: z.number().min(0).max(1).default(0.34).meta({ step: 0.02 }),
-      puffs: z.number().int().min(1).max(12).default(4).meta({ step: 1 }),
-      size: z.number().min(0.02).max(1).default(0.24).meta({ step: 0.01 }),
+      out: z.number().min(0.05).max(2).default(0.5).meta({ label: 'out (s)', step: 0.05 }),
+      mouth: z.number().min(0.3).max(1.2).default(0.82).meta({ step: 0.01 }),
+      low: z.number().min(0).max(3).default(0.9).meta({ step: 0.05 }),
+      ahead: z.number().min(0).max(1).default(0.3).meta({ step: 0.02 }),
+      puffs: z.number().int().min(1).max(16).default(7).meta({ step: 1 }),
+      size: z.number().min(0.02).max(1).default(0.44).meta({ step: 0.01 }),
       life: z.number().min(0.2).max(5).default(1.3).meta({ label: 'life (s)', step: 0.1 }),
-      push: z.number().min(0).max(2).default(0.55).meta({ step: 0.05 }),
-      opacity: z.number().min(0).max(1).default(0.55).meta({ step: 0.01 }),
+      push: z.number().min(0).max(2).default(0.42).meta({ step: 0.05 }),
+      opacity: z.number().min(0).max(1).default(0.13).meta({ step: 0.01 }),
     })
     .prefault({}),
   /** Steam off wet ground in the sun: puffs a second at full steam, over this far round the focus (blocks); size, life, rise, opacity. */
@@ -93,6 +97,7 @@ uniform float uPixels;
 uniform vec3 uOpacity;
 varying float vPuffA;
 varying float vSmoke;
+varying float vBreath;
 `
 const BEGIN = `
 #include <begin_vertex>
@@ -100,11 +105,12 @@ const BEGIN = `
   // aPuff: x = age / life (0…1), y = full size (blocks), z = which kind
   float t = aPuff.x;
   vSmoke = step(1.5, aPuff.z);
+  vBreath = 1.0 - step(0.5, aPuff.z);
   float opacity = aPuff.z < 0.5 ? uOpacity.x : aPuff.z < 1.5 ? uOpacity.y : uOpacity.z;
   // a puff swells as it goes and fades in quickly, out slowly
   float grow = mix(0.35, 1.0, sqrt(t));
-  // (smoke lives long: it shows at once, out of the chimney)
-  vPuffA = smoothstep(0.0, mix(0.12, 0.02, vSmoke), t) * (1.0 - smoothstep(0.35, 1.0, t)) * opacity;
+  // (smoke lives long: it shows at once, out of the chimney; breath thickens only as it leaves the face)
+  vPuffA = smoothstep(0.0, mix(0.12, 0.02, vSmoke) + 0.3 * vBreath, t) * (1.0 - smoothstep(0.35, 1.0, t)) * opacity;
   gl_PointSize = aPuff.y * grow * uPixels;
 }
 `
@@ -141,6 +147,9 @@ class Puffs {
   private walkers
   /** Each walker breathes on its own beat. */
   private beat = new WeakMap<object, number>()
+  /** How high the eyes of a walker's body are, by its view (asked once it breathes and its file is there). */
+  private eyes = new WeakMap<object, number>()
+  private readonly seeEyes = (slot: { root: object; height: number }) => void this.eyes.set(slot.root, slot.height)
   private clock = 0
   private steamDue = 0
   private smokeDue = 0
@@ -186,13 +195,15 @@ class Puffs {
       // (after three's own point size, which ours replaces)
       shader.vertexShader = shader.vertexShader.replace('gl_PointSize = size;', '')
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vPuffA;\nvarying float vSmoke;\nuniform vec3 uSmoke;')
+        .replace('#include <common>', '#include <common>\nvarying float vPuffA;\nvarying float vSmoke;\nvarying float vBreath;\nuniform vec3 uSmoke;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
           float d = length(gl_PointCoord - 0.5) * 2.0;
           diffuseColor.rgb = mix(diffuseColor.rgb, uSmoke, vSmoke);
-          diffuseColor.a *= vPuffA * smoothstep(1.0, 0.2, d);`,
+          // (breath has no edge at all: a few of them make one wisp, not a ball)
+          float wisp = max(0.0, 1.0 - d * d);
+          diffuseColor.a *= vPuffA * mix(smoothstep(1.0, 0.2, d), wisp * wisp, vBreath);`,
         )
     }
     mat.customProgramCacheKey = () => 'puffs'
@@ -257,27 +268,47 @@ class Puffs {
         beat = jitter() * b.every
         this.beat.set(e, beat)
       }
-      // once a beat, a breath of a few puffs (fainter breaths are fewer)
-      const was = Math.floor((this.clock - dt + beat) / b.every)
-      if (Math.floor((this.clock + beat) / b.every) === was) continue
-      const fx = Math.sin(t.rotY ?? 0)
-      const fz = Math.cos(t.rotY ?? 0)
+      // once a beat a breath, let out little by little (fainter breaths are fewer puffs)
+      const at = (this.clock + beat) % b.every
       const n = Math.max(1, Math.round(b.puffs * amount))
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) / n
+      const from = breathed(at - dt, b.out, n)
+      const to = breathed(at, b.out, n)
+      if (to <= from) continue
+      // out of the mouth as it is drawn: raised by the snow underfoot, and as tall as this body is
+      const view = e.view
+      if (view && !view.visible) continue
+      const x = view ? view.position.x : t.x
+      const z = view ? view.position.z : t.z
+      const y = (view ? view.position.y : t.y + this.api.render.ground.lift(t.x, t.z)) + this.mouthOf(view)
+      const yaw = view ? view.rotation.y : (t.rotY ?? 0)
+      const fx = Math.sin(yaw)
+      const fz = Math.cos(yaw)
+      for (let i = from; i < to; i++) {
+        // the last of it leaves slower and stays nearer
+        const push = b.push * (1.2 - 0.6 * (i / n))
+        const aside = (jitter() - 0.5) * b.push
         this.pool.spawn(
-          t.x + fx * b.ahead,
-          t.y + b.mouth,
-          t.z + fz * b.ahead,
-          fx * b.push * (0.6 + 0.6 * j),
-          0.08 + 0.1 * jitter(),
-          fz * b.push * (0.6 + 0.6 * j),
+          x + fx * b.ahead,
+          y,
+          z + fz * b.ahead,
+          fx * push + fz * aside,
+          0.02 + 0.16 * jitter(),
+          fz * push - fx * aside,
           b.life * (0.7 + 0.5 * jitter()),
-          b.size * (0.8 + 0.4 * jitter()),
+          b.size * (0.7 + 0.6 * jitter()),
           BREATH,
         )
       }
     }
+  }
+
+  /** How high over the feet a walker's mouth is (blocks). */
+  private mouthOf(view: object | undefined): number {
+    const b = this.cfg.breath
+    if (!view) return b.low
+    if (!this.eyes.has(view)) this.api.render.models.eachEyes(this.seeEyes)
+    const eyes = this.eyes.get(view)
+    return eyes === undefined ? b.low : eyes * b.mouth
   }
 
   private steam(dt: number, amount: number, focus: { x: number; y: number; z: number }): void {

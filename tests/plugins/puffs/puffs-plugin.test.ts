@@ -9,7 +9,10 @@ import { fakeGame, nothing } from '../../helpers/fakeApi'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 
-function withPuffs(weather: { temp: number | null; wet?: number; rain?: boolean }, opts: { walker?: boolean; house?: boolean } = {}) {
+function withPuffs(
+  weather: { temp: number | null; wet?: number; rain?: boolean },
+  opts: { walker?: boolean; house?: boolean; view?: THREE.Object3D; eyes?: number } = {},
+) {
   const g = fakeGame()
   const systems: System[] = []
   const added: THREE.Points[] = []
@@ -25,7 +28,11 @@ function withPuffs(weather: { temp: number | null; wet?: number; rain?: boolean 
         camera: { target: new THREE.Vector3(10, 5, 10) },
         pixelsPerBlock: 20,
         weather: { direction: [1, 0] },
-        models: { chimneys: (id: string) => (id === 'house:house_1' ? [{ x: 0.5, y: 3.8, z: -1 }] : []) },
+        models: {
+          chimneys: (id: string) => (id === 'house:house_1' ? [{ x: 0.5, y: 3.8, z: -1 }] : []),
+          eachEyes: (fn: (slot: object) => void) => opts.eyes && fn({ root: opts.view, height: opts.eyes }),
+        },
+        ground: { lift: () => 0.25 },
       },
       { get: (o, k) => (k in o ? o[k as never] : nothing) },
     ),
@@ -36,7 +43,7 @@ function withPuffs(weather: { temp: number | null; wet?: number; rain?: boolean 
     temperature: () => weather.temp,
     ground: () => ({ wet: weather.wet ?? 0, frost: 0 }),
   }
-  if (opts.walker !== false) g.spawn({ biped: {}, transform: { x: 10.5, y: 4, z: 10.5, rotY: 0 } })
+  if (opts.walker !== false) g.spawn({ biped: {}, transform: { x: 10.5, y: 4, z: 10.5, rotY: 0 }, ...(opts.view && { view: opts.view }) })
   if (opts.house) g.spawn({ model: { shape: 'voxel', ref: 'house:house_1' }, transform: { x: 14, y: 4, z: 12, rotY: 0 } })
   g.load(puffs)
   const points = added[0]!
@@ -56,6 +63,31 @@ describe('puffs plugin', () => {
   it('a walker breathes in the frost, and not in the warmth', () => {
     expect(withPuffs({ temp: -8 }).after(8)).toBeGreaterThan(0)
     expect(withPuffs({ temp: 18 }).after(8)).toBe(0)
+  })
+
+  /** The heights of the first puffs of a breath over the ground the walker stands on, and the most of them born in one frame. */
+  const breath = (opts: { view?: THREE.Object3D; eyes?: number }) => {
+    const p = withPuffs({ temp: -8 }, opts)
+    for (let i = 0; i < 100 && !p.points.geometry.drawRange.count; i++) p.after(0.05)
+    return { high: p.points.geometry.getAttribute('position').getY(0) - 4, born: p.points.geometry.drawRange.count }
+  }
+
+  it('breath leaves the mouth: under the eyes of this body, as high as it is drawn on the snow', () => {
+    const view = new THREE.Object3D()
+    view.position.set(10.5, 4.3, 10.5)
+    const { high, born } = breath({ view, eyes: 1 })
+    expect(high).toBeGreaterThan(0.3 + 0.7)
+    expect(high).toBeLessThan(0.3 + 0.95)
+    // (a few of them at one spot are a white ball over the face)
+    expect(born).toBeLessThanOrEqual(2)
+    // one with no eyes of its own, not drawn yet: over the snow all the same
+    expect(breath({}).high).toBeGreaterThan(0.25 + 0.5)
+  })
+
+  it('nobody breathes who is not drawn', () => {
+    const view = new THREE.Object3D()
+    view.visible = false
+    expect(withPuffs({ temp: -8 }, { view }).after(8)).toBe(0)
   })
 
   it('wet ground steams in the sun, not under the rain', () => {
