@@ -97,6 +97,51 @@ describe('a plugin that read its data and then failed to start', () => {
   })
 })
 
+describe('a plugin that defines its components in a newer version and then fails to set up', () => {
+  const Hive = z.object({ jars: z.number() })
+  const tenfold = { version: 2, migrations: { 1: (h: unknown) => ({ jars: (h as { jars: number }).jars * 10 }) } }
+  const saved = [{ components: { uid: 1, hive: { jars: 7 } } }]
+  /** Loaded into a game where the plugin is put right. */
+  const next = (out: ReturnType<typeof collect>) => {
+    const ents = entities()
+    ents.define('hive', 'bees', Hive, tenfold)
+    expect(restoreEntities(out.entities, ents, out.components)).toEqual([])
+    return (ents.world.entities[0] as unknown as { hive: unknown }).hive
+  }
+
+  it('the save says of the old data that it is old: the plugin put right brings it up', () => {
+    const ents = entities()
+    ents.define('hive', 'bees', Hive, tenfold)() // its setup() threw, before there was an entity
+    const s = new SaveService()
+    s.keepComponentVersions({}, ents)
+    restoreEntities(saved, ents, {})
+    const out = collect(s, ents)
+    expect(out.components.hive).toBeUndefined()
+    expect(next(out)).toEqual({ jars: 70 })
+  })
+
+  it('…and of data newer than the plugin that it is newer', () => {
+    const ents = entities()
+    ents.define('hive', 'bees', Hive, tenfold)()
+    const s = new SaveService()
+    s.keepComponentVersions({ hive: 3 }, ents)
+    restoreEntities(saved, ents, { hive: 3 })
+    expect(collect(s, ents).components.hive).toBe(3)
+  })
+
+  it('on a reload of its code, the entities go by the definition they were made with', () => {
+    const ents = entities()
+    const s = new SaveService()
+    const off = ents.define('hive', 'bees', Hive)
+    restoreEntities(saved, ents, {})
+    off()
+    ents.define('hive', 'bees', Hive, tenfold)()
+    const out = collect(s, ents)
+    expect(out.components.hive).toBeUndefined()
+    expect(next(out)).toEqual({ jars: 70 })
+  })
+})
+
 describe('data that cannot be read back after a reload of the code', () => {
   const throwing = { 1: () => { throw new Error('typo') } } // prettier-ignore
 
