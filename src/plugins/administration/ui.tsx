@@ -3,15 +3,24 @@ import { formatNumber, type PluginApi, t, ui, useState } from '@sdk'
 import type { Desk } from './index'
 import { left } from './logic'
 
-type Tab = 'people' | 'buildings' | 'catalog' | 'growth'
+export type Tab = 'people' | 'buildings' | 'catalog' | 'growth'
 
 const column = { display: 'flex', flexDirection: 'column', gap: '8px' } as const
 const row = { display: 'flex', alignItems: 'center', gap: '8px' } as const
 const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' } as const
 const fmt = formatNumber
 
-export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
-  const [tab, setTab] = useState<Tab>('people')
+export function OfficeWindow(props: {
+  api: PluginApi
+  desk: Desk
+  /** The page it opens at. */
+  first?: Tab
+  /** Its height at most (shares of the screen's, %). */
+  tall?: number
+  onTab?: (tab: Tab) => void
+}) {
+  const { api, desk, first = 'people', tall = 70, onTab } = props
+  const [tab, setTab] = useState<Tab>(first)
   const [note, setNote] = useState('')
   const [asking, setAsking] = useState<string | null>(null)
   const [, redraw] = useState(0)
@@ -282,11 +291,11 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
     ['growth', t('ad.tab.growth')],
   ]
   return (
-    <div style={{ ...column, gap: '12px', width: 'min(540px, 92vw)', maxHeight: 'calc(70 * var(--ui-vh))', overflowY: 'auto' }}>
+    <div style={{ ...column, gap: '12px', width: 'min(560px, 92vw)', maxHeight: `calc(${tall} * var(--ui-vh))`, overflowY: 'auto' }}>
       <div style={{ ...row, flexWrap: 'wrap' }}>
         <ui.Tabs label={t('ad.title')}>
           {tabs.map(([id, label]) => (
-            <ui.Button key={id} tab secondary={tab !== id} onClick={() => (setTab(id), setNote(''), setAsking(null))}>
+            <ui.Button key={id} tab secondary={tab !== id} onClick={() => (id !== tab && onTab?.(id), setTab(id), setNote(''), setAsking(null))}>
               {label}
             </ui.Button>
           ))}
