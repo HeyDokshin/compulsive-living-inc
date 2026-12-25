@@ -17,6 +17,9 @@ import type { VoxelModel } from './voxelModel'
 const FAR = 0.45
 const QUICK = 0.6
 
+/** Looks with other pictures than the model's own that are kept (near and far apart): a notice board has new ones each day. */
+const CHANGED = 24
+
 const RAD = Math.PI / 180
 /** What takes no dye. */
 const SHINY = new Set<MadeFinish>(['metal', 'glass'])
@@ -72,6 +75,7 @@ export class MadeModels {
         parts: opts.parts,
         // (an entity's palette may name another picture in the place of this one)
         face: (face) => this.atlas.place(palette?.[face] ?? face),
+        without: (face) => palette?.[face] === '',
       })
       names = groups.map((g) => {
         const name = `${key}|${g.part}|${g.finish}`
@@ -80,6 +84,7 @@ export class MadeModels {
       })
       this.names.set(key, names)
     }
+    if (palette && Object.keys(palette).some((k) => k.length > 1)) this.keep(key)
     const looks = (pattern ? JSON.stringify(pattern) : '') + (finish ? JSON.stringify(finish) : '')
     return names.map(({ name, part, finish: group }) => {
       const geo = known.get(name)!
@@ -95,6 +100,24 @@ export class MadeModels {
     })
   }
   private readonly names = new Map<string, Array<{ name: string; part: string; finish: MadeFinish }>>()
+  /** The looks with changed pictures, the one asked for longest ago first. */
+  private readonly changed = new Set<string>()
+
+  /** This one is wanted now; the oldest beyond what is kept is forgotten (one still drawn goes to the graphics card once more). */
+  private keep(key: string): void {
+    this.changed.delete(key)
+    this.changed.add(key)
+    if (this.changed.size <= CHANGED) return
+    const [old] = this.changed as Iterable<string> as [string]
+    this.changed.delete(old)
+    this.names.delete(old)
+    const { cache } = this.geometries
+    for (const [name, geo] of cache)
+      if (name.startsWith(`${old}|`)) {
+        geo.dispose()
+        cache.delete(name)
+      }
+  }
 
   private geometry(
     def: ModelDef,
@@ -191,5 +214,6 @@ export class MadeModels {
 
   clear(): void {
     this.names.clear()
+    this.changed.clear()
   }
 }

@@ -8,6 +8,7 @@
  * `villagers:office` and `villagers:tourists`, of buildings through their own services.
  */
 import { definePlugin, signal, t, z, type Signal } from '@sdk'
+import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
 import { arrivals, pageCount, pageOf, priceOf, type CatalogDef } from './catalog'
 import { funded, give, loadOffice, nextLevel, noFund, payable, type Cost, type LevelDef, type OfficeState } from './logic'
@@ -61,6 +62,10 @@ export const Config = z.object({
   depth: z.number().int().min(2).max(12).default(6).meta({ step: 1 }),
   /** How high it is to what flies or is thrown over it (blocks). */
   height: z.number().int().min(2).max(12).default(9).meta({ step: 1 }),
+  /** The board with its name: where it hangs from the middle of the building (blocks: right, up, forward). No model, no board. */
+  signboard: z
+    .object({ model: z.string(), x: z.number(), y: z.number(), z: z.number() })
+    .default({ model: 'administration:signboard', x: 0.35, y: 2.8, z: 1.74 }),
   /** A neighbour's plot (cells square, as the neighbours' `homeSize`): the marker's cell is its middle. */
   homeSize: z.number().int().min(2).max(8).default(4).meta({ step: 1 }),
   /** Where it stands: this far north of the island's middle (cells), or as near as there is room; free ground around it. */
@@ -157,6 +162,7 @@ export default definePlugin({
         office: {},
       })
     }
+    const hang = hangSigns(api, () => offices, cfg.signboard, { w: cfg.width, d: cfg.depth })
     api.events.on('session:started', () => {
       if (!api.save.hasData) state.value = loadOffice(undefined)
       if (!offices.first && !place()) api.log.warn('no place for the island office')
@@ -166,6 +172,7 @@ export default definePlugin({
         if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the island office to grow')
         drawOnPlot(api, e, model(), { w: cfg.width, d: cfg.depth })
       }
+      hang()
       grown()
     })
     api.findRegistry('minimap:marks')?.register({ id: 'administration:office', color: '#3f6f5a', icon: '🏛', label: 'ad.title', order: 13, of: 'office' })

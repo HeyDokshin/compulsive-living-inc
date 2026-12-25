@@ -136,16 +136,16 @@ Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `clot
 | `turned` (anything round) | `at`, `along`, `profile: [[radius, along the axis], …]` up the outside and down the inside, `smooth`, `edge`, `sides`, `flat`, `oval: [across, up]`, `ribs: { count, depth }` |
 | `tube` (handle, wire, branch) | `path`, `r` (one radius, or several along it), `smooth` (default `true`), `closed`, `sides` |
 | `cushion` | `at` (middle of its underside), `size: [width, height, depth]`, `corner`, `puff`, `dent`, `piping` (a palette letter), `turn` |
-| `sheet` (cloth, paper) | `strips: 'aba'`, `corners` (top left, top right, bottom right, bottom left, from outside), `sag`, `folds: { count, depth }`, `scallop`, `curl` (per corner), `thickness`, `rows` |
+| `sheet` (cloth, paper) | `strips: 'aba'`, `corners` (top left, top right, bottom right, bottom left, from outside), `sag`, `folds: { count, depth }`, `scallop`, `curl` (per corner), `thickness`, `rows`, `face` (a picture all over its outside) |
 | `leaf` | `at`, `length`, `width`, `yaw`, `rise`, `curl`, `cup`, `outline`: `blade`, `leaf`, `petal`, `heart` |
 | `panel` (sign, door, plate) | `at` (the outline's 0, 0), `size: [width, height]` with `round` (one number, or bottom left, bottom right, top right, top left), or `outline` counterclockwise; `thick`, `edge`, `grain`, `turn`, `face` (a picture), `margin` |
 | `group` | `at`, `turn` (degrees), `shapes` |
 
-Every shape but `group` takes `tone`, and every one but `group` and `sheet` a palette letter, `key`. Any shape takes `mirror: 'x' | 'z' | 'xz'` and `repeat: { count, step, turn, about }`.
+Every shape but `group` takes `tone`, and every one but `group` and `sheet` a palette letter, `key`. Any shape takes `mirror: 'x' | 'z' | 'xz'`, `repeat: { count, step, turn, about }` and `needs: 'my_mod:note'` (the picture it comes with, see below).
 
 - `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
-- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`.
+- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
 
 ### Recipes
 

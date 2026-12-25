@@ -1,0 +1,21 @@
+// Pictures of the office's things (src/engine/models/drawings.ts).
+[
+  {
+    // the board over its door: its name between two sprigs
+    id: 'administration:signboard', size: [512, 72],
+    ink: [
+      { d: 'M13 6H499Q506 6 506 13V59Q506 66 499 66H13Q6 66 6 59V13Q6 6 13 6Z', line: '#4b7fb5', width: 3 },
+      { text: 'ad.title', at: [256, 38], size: 31, color: '#27406f' },
+      { d: 'M-24 0H22M-14 0C-12-12-2-13 3-12C2-4-4 0-14 0ZM-14 0C-12 12-2 13 3 12C2 4-4 0-14 0ZM4 0C6-12 16-13 21-12C20-4 14 0 4 0ZM4 0C6 12 16 13 21 12C20 4 14 0 4 0Z', fill: '#6fae5c', line: '#3f7a35', width: 2.5, at: [36, 36], scale: 0.8 },
+      { d: 'M-24 0H22M-14 0C-12-12-2-13 3-12C2-4-4 0-14 0ZM-14 0C-12 12-2 13 3 12C2 4-4 0-14 0ZM4 0C6-12 16-13 21-12C20-4 14 0 4 0ZM4 0C6 12 16 13 21 12C20 4 14 0 4 0Z', fill: '#6fae5c', line: '#3f7a35', width: 2.5, at: [476, 36], turn: 180, scale: 0.8 },
+    ],
+  },
+  {
+    // a stake for a neighbour's plot: somebody will live here
+    id: 'administration:plot', size: [72, 68],
+    ink: [
+      { d: 'M36 18L17 36H22V58H50V36H55Z', fill: '#e8705f', line: '#8f3f34', width: 3 },
+      { d: 'M31 58V46H41V58Z', fill: '#fbf0d4', line: '#8f3f34', width: 2.5 },
+    ],
+  },
+]

@@ -107,6 +107,21 @@ describe('a made thing', () => {
     expect(colour({ w: '#000000' })).not.toEqual(colour())
   })
 
+  it('keeps the shapes of the pictures it had lately, not of all it ever had', () => {
+    let gone = 0
+    const shown = Array.from({ length: 60 }, (_, day) => {
+      const [m] = meshes(lib.createVoxel('test:cupboard', { palette: { 'test:paper': `test:note_${day}` } }))
+      m!.geometry.addEventListener('dispose', () => void gone++)
+      return m!.geometry
+    })
+    expect(gone).toBeGreaterThan(20)
+    expect(gone).toBeLessThan(60)
+    // (the last is still there to be drawn again, the first is made anew)
+    const again = (day: number) => meshes(lib.createVoxel('test:cupboard', { palette: { 'test:paper': `test:note_${day}` } }))[0]!.geometry
+    expect(again(59)).toBe(shown[59])
+    expect(again(0)).not.toBe(shown[0])
+  })
+
   it('tells where the hand holds it, counted from its least corner', async () => {
     const at = (await lib.info('test:cupboard'))!
     expect(at.size[1]).toBeCloseTo(12, 1)
@@ -134,7 +149,7 @@ describe('made things of the game', () => {
   }
   /** Triangles near by: a thing that stands alone on the island may have more. */
   const MOST = 4500
-  const ALONE: Record<string, number> = { 'projects:stars': 8000 }
+  const ALONE: Record<string, number> = { 'projects:stars': 8000, 'quests:board': 5200 }
 
   it.each(all.map((d) => [d.id, d] as const))('%s has its colours and pictures, and is no heavier than it may be', (id, def) => {
     const made = def.made!

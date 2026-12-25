@@ -7,6 +7,8 @@ import json
 import math
 import os
 
+from signs import put_signs
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'decor', 'models.json5')
 
@@ -65,14 +67,6 @@ add('decor:bench', b, {'p': '#d9a56c', 'P': '#c99560', 'q': '#8a5a3a', 'a': '#8a
 c = G()
 c.box(0, 11, 0, 9, 0, 11, lambda x, y, z: 'q' if (x in (0, 11)) + (y in (0, 9)) + (z in (0, 11)) >= 2 else ('p' if y % 3 else 'P'))
 add('decor:crate', c, {'p': '#c99560', 'P': '#b58450', 'q': '#8a5a3a'})
-
-# sign
-s = G()
-s.box(6, 7, 0, 9, 6, 7, 'q')
-s.box(1, 12, 9, 15, 7, 8, 'p')
-for x in range(3, 11, 2):
-    s.set(x, 13, 9, 'k').set(x + 1, 11, 9, 'k')
-add('decor:sign', s, {'p': '#e2b27f', 'q': '#8a5a3a', 'k': '#6e4630'})
 
 # fence segment (connects with neighbours: posts at both ends)
 f = G()
@@ -426,11 +420,6 @@ SHAPES['decor:crate'] = (1.6, [bx('P' if i % 2 else 'p', 0, 11, y0, y1, 0, 11, i
     + [P('q', [x, y, lo], [x, y, hi], 0.6, k=0.05) for y in (lo, top) for x in (lo, hi)]
     + [P('q', [lo, lo, 11.55], [hi, top, 11.55], 0.4, k=0.05), P('q', [lo, lo, 0.45], [hi, top, 0.45], 0.4, k=0.05)])
 
-SHAPES['decor:sign'] = (1.8, [P('q', [7, 0.6, 7], [7, 9.5, 7], 0.9), bx('p', 1, 12, 9, 15, 7, 8, round=0.7, k=0.1),
-    P('q', [1.6, 9.6, 8], [12.4, 9.6, 8], 0.5, k=0.05), P('q', [1.6, 15.4, 8], [12.4, 15.4, 8], 0.5, k=0.05),
-    P('k', [3.2, 13.5, 9.1], [5.6, 13.5, 9.1], 0.34), P('k', [6.8, 13.5, 9.1], [10.8, 13.5, 9.1], 0.34),
-    P('k', [3.2, 11.5, 9.1], [8.0, 11.5, 9.1], 0.34), P('k', [9.2, 11.5, 9.1], [10.8, 11.5, 9.1], 0.34)])
-
 SHAPES['decor:fence'] = (1.7, [P('q', [x, 0.6, 8], [x, 12.2, 8], 0.62) for x in (0.62, 15.38)]
     + [E('q', [x, 12.75, 8], [0.85, 0.5, 0.95], k=0.1) for x in (0.62, 15.38)]
     + [P('p', [1, y, 8], [15, y, 8], 0.72, k=0.1) for y in (5, 10)]
@@ -727,3 +716,4 @@ with open(OUT, 'w') as fo:
         fo.write('    ],\n  },\n')
     fo.write(SET + ']\n')
 print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}')
+put_signs('decor')

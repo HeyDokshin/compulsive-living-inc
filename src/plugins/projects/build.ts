@@ -27,7 +27,7 @@ function standing(built: readonly StageDef[]): Part[] {
   return out
 }
 
-export function setupBuild(api: PluginApi, cfg: Spacing) {
+export function setupBuild(api: PluginApi, cfg: Spacing, earth: (x: number, y: number, z: number) => Record<string, string> | undefined) {
   const ours = api.entities.query('projectProp', 'transform')
   const propsOf = (project: string) => [...ours].filter((e) => e.projectProp.project === project)
   // the island's own: nobody's to carry away
@@ -55,9 +55,10 @@ export function setupBuild(api: PluginApi, cfg: Spacing) {
     return !!e
   }
   const stake = (project: string) => (c: Cell, rotY: number) => {
+    const y = api.world.surfaceY(c.x, c.z)
     api.entities.spawn({
-      transform: { x: c.x + 0.5, y: api.world.surfaceY(c.x, c.z), z: c.z + 0.5, rotY },
-      model: { shape: 'voxel', ref: 'projects:stake', size: [1, 1, 1], color: '#c99560', anchor: 'bottom' },
+      transform: { x: c.x + 0.5, y, z: c.z + 0.5, rotY },
+      model: { shape: 'voxel', ref: 'projects:stake', palette: earth(c.x, y, c.z), size: [1, 1, 1], color: '#c99560', anchor: 'bottom' },
       blocker: { w: 1, d: 1, h: 1, round: 0.15 },
       projectProp: { project, part: 'marker' },
     })

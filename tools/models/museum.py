@@ -8,6 +8,8 @@ import json
 import math
 import os
 
+from signs import put_signs
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'museum', 'models.json5')
 
@@ -271,18 +273,6 @@ def twig(c):
     c[(6, 5, 7)] = 'l'
 prop('museum:terrarium', frame(floor=lambda x, z: 'h' if (x + z) % 3 else 'H', extra=twig),
      {'b': '#9a6a48', 'p': '#d9c3a0', 'h': '#9bd67a', 'H': '#7cc45e', 't': '#8a5a3a', 'l': '#7cc45e'})
-
-# placard on a little stand (an empty spot)
-pl = {}
-for y in range(0, 4):
-    pl[(5, y, 5)] = 'p'
-for x in range(2, 9):
-    for y in range(4, 8):
-        pl[(x, y, 5)] = 'w' if 2 < x < 8 and 4 < y < 7 else 'f'
-pl[(4, 6, 6)] = 'k'
-pl[(5, 6, 6)] = 'k'
-pl[(6, 5, 6)] = 'k'
-prop('museum:placard', grid_layers(pl, 11, 8, 11), {'p': '#9a6a48', 'f': '#c8956a', 'w': '#fff8e8', 'k': '#b8a890'})
 
 # lamp post
 lp = {}
@@ -697,3 +687,4 @@ with open(OUT, 'w') as f:
         f.write('    ],\n  },\n')
     f.write(']\n')
 print(f'{len(props)} props → {os.path.relpath(OUT, ROOT)}')
+put_signs('museum')

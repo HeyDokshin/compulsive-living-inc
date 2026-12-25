@@ -1,0 +1,16 @@
+// The picture on the sign by the pier (src/engine/models/drawings.ts).
+[
+  {
+    // an anchor over the waves
+    id: 'onboarding:pier', size: [176, 100],
+    ink: [
+      { d: 'M14 6H162Q170 6 170 14V86Q170 94 162 94H14Q6 94 6 86V14Q6 6 14 6Z', fill: '#bfe4ec' },
+      { d: 'M6 66Q22 58 38 66T70 66T102 66T134 66T170 66V86Q170 94 162 94H14Q6 94 6 86Z', fill: '#4a9fc0' },
+      { d: 'M88 28V78M70 38H106M54 58C56 74 72 80 88 80S120 74 122 58', line: '#27446e', width: 9 },
+      { d: 'M-8 0A8 8 0 1 0 8 0A8 8 0 1 0-8 0Z', line: '#27446e', width: 6, at: [88, 19] },
+      { d: 'M-9 8L0-9L9 8Z', fill: '#27446e', at: [55, 57], turn: -12 },
+      { d: 'M-9 8L0-9L9 8Z', fill: '#27446e', at: [121, 57], turn: 12 },
+      { d: 'M14 84Q22 79 30 84T46 84M132 84Q140 79 148 84T164 84', line: '#dff4f4', width: 4 },
+    ],
+  },
+]

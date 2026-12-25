@@ -16,12 +16,13 @@ import {
   type Object3D,
   type WebGLRenderer,
 } from 'three'
+import { facesOf } from '../models/made'
 import type { ModelLibrary } from '../models/ModelLibrary'
 
 /**
  * Item icons drawn from the things themselves: the model as the game shows it (soft edges, flat rugs,
- * materials), lit softly, seen from the iso angle — or tilted on its side for long tools — rendered
- * off screen and read back as a picture. The world's curve is switched off while it draws.
+ * materials), lit softly, seen from the iso angle — more from in front if there is a picture on it, or
+ * tilted on its side for long tools — rendered off screen and read back as a picture. The world's curve is switched off while it draws.
  */
 export class IconRenderer {
   private scene = new Scene()
@@ -48,7 +49,8 @@ export class IconRenderer {
 
   /** A PNG data URL of the model, or null if it cannot be drawn (unknown, empty). */
   async draw(modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite'): Promise<string | null> {
-    if (!(await this.library.getModel(modelId, palette))) return null
+    const got = await this.library.getModel(modelId, palette)
+    if (!got) return null
     const obj = this.library.createVoxel(modelId, { palette })
     if (!obj.children.length) return null // empty model
     if (!this.target) {
@@ -62,7 +64,7 @@ export class IconRenderer {
     this.holder.rotation.set(0, 0, 0)
     // long tools lie across the picture; everything else is seen from the iso angle
     if (style === 'sprite') this.holder.rotation.set(0, 0, -Math.PI / 4.5)
-    this.frame(obj, style)
+    this.frame(obj, style, !!got.def.made && facesOf(got.def.made).size > 0)
     const r = this.renderer
     const before = r.getRenderTarget()
     const curve = this.uniforms.style.uCurve.value
@@ -108,14 +110,15 @@ export class IconRenderer {
   }
 
   /** Point the camera at the object so it fills the picture with a little margin. */
-  private frame(obj: Object3D, style: 'iso' | 'sprite'): void {
+  private frame(obj: Object3D, style: 'iso' | 'sprite', pictured: boolean): void {
     this.holder.updateMatrixWorld(true)
     this.box.setFromObject(obj)
     this.box.getCenter(this.center)
     this.box.getSize(this.size)
     // flat things lying down (rugs) are seen from nearly above, the rest from the iso angle
     const lying = this.size.y < 0.15 * Math.max(this.size.x, this.size.z)
-    const dir = style === 'sprite' ? new Vector3(0, 0.15, 1) : lying ? new Vector3(0.35, 1.6, 0.45) : new Vector3(1, 0.95, 1)
+    const dir =
+      style === 'sprite' ? new Vector3(0, 0.15, 1) : lying ? new Vector3(0.35, 1.6, 0.45) : pictured ? new Vector3(0.6, 0.6, 1.25) : new Vector3(1, 0.95, 1)
     dir.normalize()
     const d = this.size.length() * 2 + 1
     this.camera.position.copy(this.center).addScaledVector(dir, d)

@@ -9,6 +9,8 @@ import json
 import math
 import os
 
+from signs import put_signs
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'stories', 'models.json5')
 W, D = '#c99560', '#8f5e3c'  # light and dark wood
@@ -699,18 +701,6 @@ def trail_camp():
     return v
 
 
-def trail_marker():
-    v = {}
-    disc(v, 4.5, 2.5, 0, 2.4, 's')
-    box(v, 4, 5, 0, 10, 2, 3, 'w')
-    box(v, 4, 5, 10, 10, 2, 3, 'P')
-    box(v, 1, 7, 6, 8, 3, 3, 'p')  # the arrow board
-    v[(8, 7, 3)] = v[(9, 7, 3)] = v[(8, 6, 3)] = v[(8, 8, 3)] = 'p'
-    box(v, 0, 0, 6, 8, 3, 3, 'P')
-    v[(1, 7, 3)] = 'P'
-    return v
-
-
 def map_corner():
     v = {}
     for x in range(0, 8):  # torn off along the diagonal
@@ -960,7 +950,6 @@ PART_TWO = [
     ('pin_cushion', pin_cushion, {'w': '#c99560', 'p': '#e88aa0', 'P': '#c86a84', 'm': '#c8ccd4', 'r': '#c8504a', 'y': '#f2c84e', 'e': '#fffaf0'}),
     ('spare_button', spare_button, {'b': '#7ab0ec', 'e': '#f4f8ff', 'n': '#5a6a8a', 't': '#e4e8f0'}),
     ("trail_camp", trail_camp, {'d': '#8f5e3c', 'w': '#c99560', 'p': '#c8b88c', 'P': '#a8986c', 'r': '#d8503a', 'e': '#fff6e0', 'g': '#6a8a5a', 'n': '#4a4a54'}),
-    ("trail_marker", trail_marker, {'w': '#c99560', 's': '#a8a8a0', 'p': '#d8503a', 'P': '#b03c2a'}),
     ("map_corner", map_corner, {'e': '#fff2d8', 'n': '#8a7a5a', 'r': '#d8503a'}),
     ("party_table", party_table, {'d': '#8f5e3c', 'w': '#c99560', 'p': '#f4ecdc', 'P': '#d8ccb4', 'c': '#fffaf0', 'k': '#f4a0b8', 'y': '#f2c14e', 'r': '#c8403a'}),
     ("date_calendar", date_calendar, {'p': '#8ed0b4', 'P': '#6eb496', 'e': '#fffaf0', 'n': '#c8c0b0', 'r': '#e8645a', 'm': '#a8b0bc'}),
@@ -998,3 +987,4 @@ print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}')
 for m in models:
     L = m['layers']
     print(f"  {m['id']:26} {len(L[0][0])}×{len(L)}×{len(L[0])}")
+put_signs('stories')

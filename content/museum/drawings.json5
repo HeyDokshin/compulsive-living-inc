@@ -1,0 +1,12 @@
+// Pictures in the museum (src/engine/models/drawings.ts).
+[
+  {
+    // nothing here yet: a glass to look for it with
+    id: 'museum:placard', size: [125, 60],
+    ink: [
+      { d: 'M5 5H120V55H5Z', line: '#cdb68a', width: 2 },
+      { d: 'M-10 0A10 10 0 1 0 10 0A10 10 0 1 0-10 0ZM8 8L17 17', line: '#7a5a3e', width: 4.5, at: [28, 26] },
+      { d: 'M56 20H108M56 31H100M56 42H86', line: '#b3a07c', width: 4 },
+    ],
+  },
+]

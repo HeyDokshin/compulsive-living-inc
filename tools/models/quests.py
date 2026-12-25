@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
-Island board (a notice board, 1/16) and the plaza fountain (3 × 3 cells at 1/8).
+The plaza fountain (3 × 3 cells at 1/8); the island board is of signs.py.
 Writes content/quests/models.json5. Run: python3 tools/models/quests.py
 """
 import json
 import math
 import os
+
+from signs import put_signs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -30,28 +32,6 @@ def write(path, models, header):
             f.write('    ],\n  },\n')
         f.write(']\n')
 
-
-# notice board: two posts, a board with pinned papers, a little roof
-b = {}
-for x in (1, 14):
-    for y in range(0, 22):
-        b[(x, y, 7)] = 'q'
-for x in range(0, 16):
-    for y in range(8, 20):
-        b[(x, y, 7)] = 'p' if x in (0, 15) or y in (8, 19) else 'c'
-papers = [(2, 10, 5, 4, 'w'), (8, 13, 5, 5, 'y'), (3, 15, 4, 3, 'k'), (9, 9, 4, 3, 'w')]
-for (x0, y0, w, h, c) in papers:
-    for x in range(x0, x0 + w):
-        for y in range(y0, y0 + h):
-            b[(x, y, 8)] = c
-    b[(x0 + w // 2, y0 + h - 1, 9)] = 'r'
-for k, y in enumerate(range(21, 25)):
-    for x in range(-1 + k, 17 - k):
-        for z in range(5, 10):
-            b[(x + 0, y, z)] = 'R' if z in (5, 9) else 'a'
-board = {'id': 'quests:board', 'scale': 0.0625, 'palette': {'q': '#8a5a3a', 'p': '#b07a50', 'c': '#d9b48a', 'w': '#fffaf0', 'y': '#fff2b8', 'k': '#cdeee0', 'r': '#e8645a', 'a': '#6fb7a8', 'R': '#4f9a8a'}}
-# shift x by +1 so the min corner is 0
-board['layers'] = layers({(x + 1, y, z): c for (x, y, z), c in b.items()})
 
 # fountain: round basin, water, a column with a bowl, sparkling top
 f = {}
@@ -79,7 +59,7 @@ for x in range(S):
 fountain = {'id': 'quests:fountain', 'scale': 0.125, 'palette': {'s': '#d8d2c8', 'S': '#efe8dc', 'w': '#8fd6ef', 'W': '#c9f3fb'}, 'layers': layers(f, 0, 0, S, S)}
 
 # what they are made of, where the colour would not tell
-board['surface'] = {'a': 'tiles-x', 'R': 'tiles-x', 'w': 'plain', 'y': 'plain', 'k': 'plain'}
 fountain['surface'] = {'s': 'stone', 'S': 'stone', 'w': 'plain', 'W': 'plain'}
-write(os.path.join(ROOT, 'content', 'quests', 'models.json5'), [board, fountain], 'island board and fountain')
-print('board, fountain written')
+write(os.path.join(ROOT, 'content', 'quests', 'models.json5'), [fountain], 'the fountain; the island board by signs.py')
+print('fountain written')
+put_signs('quests')

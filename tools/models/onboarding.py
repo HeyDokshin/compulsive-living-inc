@@ -8,6 +8,8 @@ Writes content/onboarding/models.json5. Run: python3 tools/models/onboarding.py
 import json
 import os
 
+from signs import put_signs
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'onboarding', 'models.json5')
 
@@ -202,14 +204,6 @@ models.append({
     'palette': {'o': '#e0b47c', 'd': '#8f5e3c', 'c': '#5a3a2c', 'T': '#3f9aa8'}, 'layers': o.layers(),
 })
 
-# --- a sign at the foot of the pier: a post and a board with a fish painted on it
-s = G()
-s.box(3, 4, 0, 9, 3, 4, 'p')
-s.box(0, 7, 7, 12, 5, 5, 'B').box(1, 6, 8, 11, 6, 6, 'W')
-for (x, y) in ((2, 10), (3, 9), (3, 10), (4, 9), (4, 10), (5, 10), (5, 9), (6, 9)):
-    s.set(x, y, 6, 'b')
-models.append({'id': 'onboarding:sign', 'scale': 0.0625, 'palette': {'p': '#8f5e3c', 'B': '#c8875a', 'W': '#fff4e0', 'b': '#68b2d2'}, 'layers': s.layers()})
-
 # the skinned models of the pack, kept as they are (made by rig_fit.py, not here)
 SKINNED = """  // Капа (content/onboarding/models/*.glb, made by tools/models/rig_fit.py): she plays the player's clips.
   { id: 'onboarding:kapa', skinned: { height: 1.5, light: 'onboarding:kapa_light', clipsFrom: 'player:boy',
@@ -242,3 +236,4 @@ with open(OUT, 'w') as f:
         f.write('    ],\n  },\n')
     f.write(']\n')
 print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}')
+put_signs('onboarding')
