@@ -43,6 +43,8 @@ export interface MapMark extends RegistryEntry {
 export interface IslandMapPicture {
   /** The whole island drawn, without fog or marks (drawn now if it hasn't been). Shared: don't draw on it. */
   picture(): HTMLCanvasElement
+  /** The land it shows, cell by cell (also from inside a room); null before the first island. */
+  land(): MapData | null
 }
 
 declare module '@sdk' {
@@ -276,6 +278,10 @@ class Maps {
     return this.island.base
   }
 
+  land(): MapData | null {
+    return this.fit(this.island)
+  }
+
   private sort(): readonly MapMark[] {
     return (this.sorted ??= [...this.marks.all()].sort((a, b) => (a.order ?? 50) - (b.order ?? 50)))
   }
@@ -455,7 +461,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     api.createRegistry<MapMark>('minimap:marks')
     const maps = new Maps(api, cfg)
-    api.services.provide('minimap:island', { picture: () => maps.picture() })
+    api.services.provide('minimap:island', { picture: () => maps.picture(), land: () => maps.land() })
     api.save.register<Saved>({ version: 1, save: () => maps.save(), load: (d) => maps.load(d) })
 
     /** The round map is up on the island and on islets: in a room there is nothing to find. */
