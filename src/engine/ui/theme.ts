@@ -104,7 +104,7 @@ ${windowPatternCss('#a9773f', 0.085)}
 .cl-tools { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 999px; min-width: 0; }
 .cl-dock-btn.tool { flex: 0 1 60px; min-width: 0; aspect-ratio: 1; padding: 0; background: var(--lg-well); box-shadow: var(--lg-well-edge); transition: transform .16s cubic-bezier(.3, 1.4, .5, 1), box-shadow .16s; }
 .cl-dock-btn.tool[aria-pressed='true'] { background: var(--lg-lit); box-shadow: var(--lg-lit-edge); }
-.cl-dock-btn.tool img { display: block; width: 76%; height: auto; aspect-ratio: 1; pointer-events: none; filter: var(--lg-lift); }
+.cl-dock-btn.tool img { display: block; width: 90%; height: auto; aspect-ratio: 1; pointer-events: none; filter: saturate(1.25) contrast(1.06) var(--lg-lift); }
 .cl-dock-btn.tool:empty { cursor: default; opacity: .6; }
 .cl-dock-btn.tool:empty:hover, .cl-dock-btn.tool:empty:active { transform: none; }
 /* the pockets: one glass panel of round cells — the pockets, a line, the quick bar — and glass pills under it */

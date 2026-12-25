@@ -8,16 +8,14 @@ import { cellsOf, growMeadow, KINDS, type Meadow, type MeadowRules } from './sca
 
 /** The least side of a plot (blocks): as the squares things are looked for in the picture by (the engine's `scatter`). */
 const SIDE = 8
-/** A plant on dry land follows from its cell and the next ones… */
-const NEXT = 1
-/** …one in the water also from the rocks near by, which come and go with the bank some cells away. */
+/** A plant follows from its cell, the next ones and the rocks near by, which come and go with the bank some cells away. */
 const ROCKS = 5
 
 /** What tells what grows, beside the ground. */
 export interface Growth {
   seed: number
   rules: MeadowRules
-  /** How far (cells) a change of the ground may tell in the water. */
+  /** How far (cells) a change of the ground may tell in the water: further than on land. */
   reach: number
 }
 
@@ -81,7 +79,7 @@ export class Plots {
         const p = c + r * cols
         // how far the cell is from the plot
         const away = Math.max(c * side - x, x - (c + 1) * side + 1, r * side - z, z - (r + 1) * side + 1)
-        if (this.stale[p] === Stale.Urgent || (away > NEXT && !this.wet[p])) continue
+        if (this.stale[p] === Stale.Urgent || (away > ROCKS && !this.wet[p])) continue
         if (this.stale[p]) this.waiting--
         this.stale[p] = Stale.Urgent
         this.urgent++

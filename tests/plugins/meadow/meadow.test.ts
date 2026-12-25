@@ -75,6 +75,20 @@ describe('meadow', () => {
     })
   })
 
+  it('grows nothing on land through a rock either, and leaves the rest as it was', () => {
+    const inside = (z: number) => z > 5 && z < 6
+    const all = (g: MeadowGround) => {
+      const out: string[] = []
+      const m = growMeadow(g, 7, rules)
+      for (const k of [Kind.Tuft, Kind.Clover, Kind.Bloom, Kind.Pebble]) each(m, k, (x, _y, z) => void out.push(`${k} ${x},${z}`))
+      return out
+    }
+    const free = all(ground())
+    const left = all({ ...ground(), rock: (_x, z) => inside(z) })
+    expect(free.length).toBeGreaterThan(left.length)
+    expect(left).toEqual(free.filter((k) => !inside(Number(k.split(',')[1]))))
+  })
+
   it('grows no reed through a rock, and leaves the others where they were', () => {
     const all: string[] = []
     each(growMeadow(ground(), 7, rules), Kind.Reed, (x, _y, z) => void all.push(`${x},${z}`))

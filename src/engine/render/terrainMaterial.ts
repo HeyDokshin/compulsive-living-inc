@@ -436,7 +436,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
             float big = wHash(cell + 5.0);
             float d = length(sq - at);
             float twinkle = 0.55 + 0.45 * sin(t * (1.5 + big * 3.0) + big * 40.0);
-            float star = step(0.55, big) * smoothstep(0.035 + big * 0.03, 0.0, d) * twinkle;
+            float star = step(0.55, big) * smoothstep(0.018 + big * 0.018, 0.0, d) * twinkle;
             emissiveAccum = vec3(1.0, 0.95, 0.82) * star * uStars * top * (1.0 - ice) * (1.0 - foam);
           }
           // a rare night: the surf glows blue where it breaks, in drifting patches (only the sea's)

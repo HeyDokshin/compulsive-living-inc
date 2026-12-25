@@ -78,6 +78,7 @@ const PUBLIC = [
   'voiceBlip',
   'voiceLine',
   'waterCharacter',
+  'waterCharacterSteps',
   'sampleWaterFlow',
   'z',
 ]

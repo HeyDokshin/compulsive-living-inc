@@ -2,6 +2,6 @@
 export const GAME_VERSION = '0.91.0'
 
 /** Version of the modding SDK. Goes up when a change breaks existing mods. */
-export const SDK_VERSION = 3
+export const SDK_VERSION = 4
 /** The oldest SDK a mod with code may be made for: below it, what the mod calls is no longer there. */
-export const MIN_SDK_VERSION = 3
+export const MIN_SDK_VERSION = 4

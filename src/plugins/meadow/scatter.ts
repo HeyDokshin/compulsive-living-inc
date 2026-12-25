@@ -101,6 +101,8 @@ export const STRIDE = 6
 const EDGE = 0.28
 /** …unless it is a straight edge, no corner of it cut round: there the grass goes nearly to the brink. */
 const BRINK = 0.1
+/** A bush keeps its middle this far from a rock (blocks, for one of the usual size). */
+const BUSH_OFF = 0.12
 /** …and from any side at all. */
 const INSET = 0.04
 const MAX_PER_CELL = 10
@@ -139,6 +141,8 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
   const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < sizeX && z < sizeZ
   const free = (i: number) => !g.blocked || g.blocked[i] === 0
   const push = (k: Kind, x: number, y: number, z: number, turn: number, size: number, tint: number) => {
+    // nothing grows out of a rock (reeds and lilies have looked for a free place already; turf is the ground of its cell)
+    if (k !== Kind.Turf && k !== Kind.Reed && k !== Kind.Lily && g.rock?.(x, z, k === Kind.Bush ? BUSH_OFF * size : 0, y, y + 0.5)) return
     const n = m.counts[k]!
     let a = m.items[k]!
     if ((n + 1) * STRIDE > a.length) {

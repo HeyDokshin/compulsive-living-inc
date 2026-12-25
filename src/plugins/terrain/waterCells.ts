@@ -6,13 +6,14 @@ const isDeck = (id: string) => id === 'core:planks' || id === 'piers:deck'
 type Columns = Pick<PluginApi['world'], 'sizeX' | 'sizeZ' | 'height' | 'AIR' | 'surfaceY' | 'getBlock'>
 
 /** Exposed liquid and liquid beneath a walkable plank deck. This scan is only
- * used by the visual current; gameplay still asks whether a cell is exposed. */
-export function visualWaterLevels(w: Columns, liquid: (id: string) => boolean) {
+ * used by the visual current; gameplay still asks whether a cell is exposed. A row of columns a step. */
+export function* visualWaterLevels(w: Columns, liquid: (id: string) => boolean) {
   const sx = w.sizeX,
     sz = w.sizeZ
   const ground = new Uint8Array(sx * sz),
     height = new Uint8Array(sx * sz)
-  for (let z = 0; z < sz; z++)
+  for (let z = 0; z < sz; z++) {
+    yield
     for (let x = 0; x < sx; x++) {
       const i = x + z * sx,
         y = w.surfaceY(x, z)
@@ -29,6 +30,7 @@ export function visualWaterLevels(w: Columns, liquid: (id: string) => boolean) {
       while (isLiquid(top + 1)) top++
       height[i] = top + 1
     }
+  }
   return { ground, height }
 }
 

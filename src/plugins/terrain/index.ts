@@ -5,7 +5,16 @@
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.
  */
 import { decodeRuns, encodeRuns } from '@shared/runs'
-import { definePlugin, waterCharacter, sampleWaterFlow, type WaterCharacter, type WaterObstacle, type WaterFlow, type PluginApi, type SurfaceRect } from '@sdk'
+import {
+  definePlugin,
+  sampleWaterFlow,
+  waterCharacterSteps,
+  type WaterCharacter,
+  type WaterObstacle,
+  type WaterFlow,
+  type PluginApi,
+  type SurfaceRect,
+} from '@sdk'
 import { Config, connect, ponds, rivers, seaBedY, seaEdges, seaRing, shape, tileRects, surface, td, voxels, type TerrainData, type WaterKind } from './gen'
 import { visualWaterLevels, waterDepths } from './waterCells'
 import { generatedKinds, KINDS, kindsFromBlocks, sameIsland } from './waterMap'
@@ -195,14 +204,14 @@ export default definePlugin({
 
     // Exposed water defines fishing. The visual field also continues under the
     // deck of a bridge, so a bridge cannot accidentally turn a river into a lake.
-    const waterKinds = () => {
+    function* waterKinds() {
       const w = api.world,
         sx = w.sizeX,
         sz = w.sizeZ
       if (!sx || !sz) return
-      const { ground, height } = visualWaterLevels(w, isLiquid)
+      const { ground, height } = yield* visualWaterLevels(w, isLiquid)
       const terrain = known()
-      map = waterCharacter(sx, sz, (x, z) => (height[x + z * sx] ? KINDS[terrain[x + z * sx]!]! : null), {
+      map = yield* waterCharacterSteps(sx, sz, (x, z) => (height[x + z * sx] ? KINDS[terrain[x + z * sx]!]! : null), {
         levelAt: (x, z) => height[x + z * sx]!,
         groundAt: (x, z) => ground[x + z * sx]!,
         seaLevel: w.sea,
@@ -210,9 +219,12 @@ export default definePlugin({
       })
       api.render.water.setCharacter(map)
     }
+    /** The field being worked out, a little each frame; the one before is drawn until it is done. */
+    let job: Generator<void> | null = null
     api.events.on('world:generated', () => {
       geometry.clear()
       map = null
+      job = null
       api.render.water.setCharacter(null)
       touch()
     })
@@ -243,9 +255,23 @@ export default definePlugin({
       after: ['boulders:rebuild', 'piers:piers'], // the water is measured against the rocks and piers as they are now, and the fishing pose against the water
       before: ['fishing:fishing'],
       run: ({ dt }) => {
-        if (api.interiors.current || !dirty || (delay -= dt) > 0) return
-        dirty = false
-        waterKinds()
+        if (api.interiors.current) {
+          job = null
+          return
+        }
+        if (dirty && (delay -= dt) <= 0) {
+          dirty = false
+          job = waterKinds()
+        }
+        if (!job) return
+        // (a new island waits for its first one)
+        const until = map ? performance.now() + cfg.waterBudget : Infinity
+        do
+          if (job.next().done) {
+            job = null
+            return
+          }
+        while (performance.now() < until)
       },
     })
 

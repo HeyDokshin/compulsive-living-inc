@@ -21,7 +21,10 @@ describe('the level of the water as it is drawn', () => {
         return y === 5 ? 'water' : 'air'
       },
     }
-    const { height, ground } = visualWaterLevels(w, (id) => id === 'water')
+    const steps = visualWaterLevels(w, (id) => id === 'water')
+    let step = steps.next()
+    while (!step.done) step = steps.next()
+    const { height, ground } = step.value
     const at = (x: number) => height[x + 8]!
     expect(at(2)).toBe(6)
     expect(at(3)).toBe(6)

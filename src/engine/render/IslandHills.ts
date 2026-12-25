@@ -189,26 +189,18 @@ export class IslandHills {
       }
       return ok
     }
+    // what lies on top of each column, looked up once: its water, and the planks laid to walk on
+    const wet = new Uint8Array(sizeX * sizeZ)
     for (let z = 0; z < sizeZ; z++) {
       for (let x = 0; x < sizeX; x++) {
-        if (this._flat?.has(x + z * sizeX)) continue
-        for (let y = height - 1; y >= 0; y--) {
-          const num = world.get(x, y, z)
-          if (!num) continue
-          if (liquid !== undefined && num < liquid.length && liquid[num] === 1) break
-          if (isDeckNum(num)) pads.push({ x0: x, z0: z, x1: x + 1, z1: z + 1, margin: 1.0, apron: 2.2 })
-          break
-        }
+        let num = 0
+        for (let y = height - 1; y >= 0 && !num; y--) num = world.get(x, y, z)
+        if (!num) wet[x + z * sizeX] = 1
+        else if (liquid !== undefined && num < liquid.length && liquid[num] === 1) wet[x + z * sizeX] = 1
+        else if (isDeckNum(num) && !this._flat?.has(x + z * sizeX)) pads.push({ x0: x, z0: z, x1: x + 1, z1: z + 1, margin: 1.0, apron: 2.2 })
       }
     }
-    const isWater = (x: number, z: number): boolean => {
-      for (let y = height - 1; y >= 0; y--) {
-        const num = world.get(x, y, z)
-        if (!num) continue
-        return liquid !== undefined && num < liquid.length && liquid[num] === 1
-      }
-      return true
-    }
+    const isWater = (x: number, z: number): boolean => wet[x + z * sizeX] === 1
     const prev = this.field
     const next = buildHillField({
       sizeX,
