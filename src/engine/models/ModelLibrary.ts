@@ -22,7 +22,7 @@ import type { DrawingDef } from './drawings'
 import { FaceAtlas } from './FaceAtlas'
 import { madeModel, MadeModels, type MadePiece } from './MadeModels'
 import { ModelFabrics } from './ModelFabrics'
-import { ModelGeometries } from './ModelGeometries'
+import { ModelGeometries, plantModel } from './ModelGeometries'
 import { ModelMaterials } from './ModelMaterials'
 import { ModelSpots } from './modelSpots'
 import { chimneysFor, lampsFor, leafKey, placeMatrices, resolveColors } from './modelGeometry'
@@ -87,7 +87,7 @@ export class ModelLibrary {
     private drawn?: Registry<DrawingDef>,
   ) {
     this.atlas = new FaceAtlas(drawn)
-    this.materials = new ModelMaterials(uniforms, this, this.fabric, this.meshModels, this.atlas)
+    this.materials = new ModelMaterials(uniforms, this.fabric, this.meshModels, this.atlas)
     this.made = new MadeModels(this, this.geometries, this.materials, this.atlas)
     this.round = new RoundParts(uniforms, this, this.geometries, this.fabric, this.materials.byLook)
     this.skinned = new SkinnedLibrary(uniforms, models)
@@ -444,9 +444,10 @@ export class ModelLibrary {
           }
           if (def.made) return madeModel(def)
           if (def.layers) return parseLayers(def.layers, def.palette)
+          if (def.plant) return plantModel(def)
           if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
           if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `made`, `layers`, `sdf`, `mesh` or `url`')
+          throw new Error('needs `made`, `layers`, `plant`, `sdf`, `mesh` or `url`')
         } catch (e) {
           log.error(`model "${id}":`, e)
           return null

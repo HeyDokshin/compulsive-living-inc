@@ -15,7 +15,7 @@ import type { MadeFinish } from './made'
 import type { MeshModel } from './MeshLibrary'
 import type { ModelFabrics } from './ModelFabrics'
 import { leafColors, leafKey } from './modelGeometry'
-import type { CharacterLook, Pattern } from './modelTypes'
+import type { Pattern } from './modelTypes'
 import { paintKey, paintMaterial } from './paintMaterial'
 import { createPlantMaterial } from './plantMaterial'
 import { wingMaterial } from './wing'
@@ -44,7 +44,6 @@ export class ModelMaterials {
 
   constructor(
     private readonly uniforms: SceneUniforms,
-    private readonly host: { look: CharacterLook },
     private readonly fabric: ModelFabrics,
     private readonly meshModels: ReadonlyMap<string, MeshModel>,
     private readonly atlas: FaceAtlas,
@@ -99,7 +98,10 @@ export class ModelMaterials {
       if (!own || !look) return own?.material ?? this.plain
       return this.own(id + look, () => leafMaterial(this.uniforms, own, def.mesh!, leafColors(palette!)))
     }
-    if (def.plant?.still === false && this.host.look.round) return this.own('plant', () => createPlantMaterial(this.uniforms))
+    if (geo.hasAttribute('living')) {
+      const sways = !def.plant!.still
+      return this.own(sways ? 'plant' : 'plant|still', () => createPlantMaterial(this.uniforms, sways))
+    }
     if (geo.userData.wing) return wingMaterial(this.uniforms, geo, this.byLook)
     if (def.opticalFinish) {
       const finish = def.opticalFinish

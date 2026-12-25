@@ -30,10 +30,10 @@ export function setHardSurfaceAttributes(
     )
 }
 
-/** The light on what is polished, painted or waxed: the sun in it, and the sky and the ground at a glancing eye. */
-const GLOSS_LIGHT = `#include <lights_fragment_end>
+/** The light on what is polished, painted or waxed (`gloss`: how much, see sheen.ts): the sun in it, and the sky and the ground at a glancing eye. */
+export const glossLight = (gloss: string) => `#include <lights_fragment_end>
         {
-          float surfaceGloss = hardGloss(vHardSurface);
+          float surfaceGloss = ${gloss};
           #ifdef THING_SNOW
             surfaceGloss *= 1.0 - THING_SNOW;
           #endif
@@ -127,7 +127,7 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         }
         #include <emissivemap_fragment>`,
       )
-      .replace('#include <lights_fragment_end>', made ? GLOSS_LIGHT : '#include <lights_fragment_end>')
+      .replace('#include <lights_fragment_end>', made ? glossLight('hardGloss(vHardSurface)') : '#include <lights_fragment_end>')
   }
   material.customProgramCacheKey = () => `${key()}|hard-surface:${shape}`
   return material
