@@ -6,6 +6,7 @@ import { patchShader, PUSHERS } from './shader'
 
 type THREE = PluginApi['render']['three']
 export type Material = InstanceType<THREE['MeshLambertMaterial']>
+type Shade = InstanceType<THREE['MeshBasicMaterial']>
 type Color = InstanceType<THREE['Color']>
 type Vec3 = InstanceType<THREE['Vector3']>
 type Texture = InstanceType<THREE['Texture']>
@@ -22,6 +23,8 @@ export interface KindLook {
   soil: number
   /** How far it drifts lying on the water (blocks). */
   drift: number
+  /** …and rides up and down with it (blocks). */
+  bob: number
   /** How far a walker pushes its top aside (blocks). */
   push: number
 }
@@ -85,6 +88,7 @@ export class Paint {
       sway: 0,
       soil: 0,
       drift: 0,
+      bob: 0,
       push: this.cfg.push.grass,
     }
   }
@@ -129,6 +133,11 @@ export class Paint {
           return look.drift
         },
       },
+      uBob: {
+        get value() {
+          return look.bob
+        },
+      },
     }
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, own, this.shared)
@@ -136,6 +145,24 @@ export class Paint {
     }
     mat.customProgramCacheKey = () => (o.hideUnderSnow ? 'meadow-snow' : 'meadow')
     return this.api.render.stylize(mat, { hideUnderSnow: o.hideUnderSnow, weather: o.weather ?? false, rooted: o.turf ?? false, lamps: 'vertex' })
+  }
+
+  /** The soft shade a lily lays on the water round it: darkest under it, gone at the rim of its square. */
+  shade(): Shade {
+    const T = this.api.render.three
+    const mat = new T.MeshBasicMaterial({ color: this.cfg.lily.shade.color, opacity: this.cfg.lily.shade.dark, transparent: true, depthWrite: false })
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vOut;')
+        // (the instance colour is for the shader of the plants)
+        .replace('#include <color_vertex>', '')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOut = position.xz;')
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vOut;')
+        .replace('#include <color_fragment>', 'float inner = max(0.0, 1.0 - dot(vOut, vOut));\ndiffuseColor.a *= inner * inner;')
+    }
+    mat.customProgramCacheKey = () => 'meadow-lily-shade'
+    return this.api.render.stylize(mat)
   }
 
   /** Colours for the season (the grass's tips change). `models`: the looks of plants drawn from models. */
@@ -165,6 +192,7 @@ export class Paint {
     set(Kind.Bloom, c.blooms.stem, c.blooms.leaf, c.blooms.leaf, 0, c.sway * 0.8, c.blooms.colors)
     for (const k of [Kind.Tuft, Kind.Turf, Kind.Plume]) this.looks[k]!.soil = c.soil.share
     this.looks[Kind.Lily]!.drift = c.sway * 0.15
+    this.looks[Kind.Lily]!.bob = c.lily.bob
     for (const l of this.looks) l.push = c.push.grass
     this.looks[Kind.Bloom]!.push = c.push.blooms
     this.looks[Kind.Bush]!.push = c.push.bushes
@@ -183,6 +211,7 @@ export class Paint {
       l.altAmount = 0.8
       l.sway = k === 'weed' ? wc.sway : k === Kind.Bush ? b.sway : k === Kind.Lily ? c.sway * 0.15 : c.sway * 0.8
       l.drift = k === Kind.Lily ? c.sway * 0.15 : 0
+      l.bob = k === Kind.Lily ? c.lily.bob : 0
       l.push = k === Kind.Bush ? c.push.bushes : k === Kind.Bloom ? c.push.blooms : c.push.grass
     }
   }

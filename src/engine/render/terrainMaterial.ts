@@ -3,7 +3,7 @@ import { WATER_OPTICS_GLSL } from './WaterOptics'
 import { LOCAL_WAVE_GLSL } from './LocalWaterWaves'
 import { WATER_FIELD_GLSL, MENISCUS_GLSL } from './waterField'
 import { SWELL_GLSL } from './waterLight'
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, type DataArrayTexture } from 'three'
 import { SNOW_NOISE_GLSL } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
@@ -13,6 +13,7 @@ import { NOISE_TEXTURE_GLSL } from './ground/noise'
 import { GROUND_SNOW } from './ground/snow'
 import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from './ground/wet'
 import { stylize } from './style'
+import { GLINTS_GLSL, RAIN_RINGS_GLSL } from './waterSparks'
 import { reflections, WATER_TRACE } from './WaterHistory'
 import { WIND_DELAY, WIND_GLSL } from './wind'
 
@@ -153,7 +154,15 @@ export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>)
   uWaveScale: { value: 1.6 },
   uWaveStrength: { value: 0.35 },
   /** Sparks of the sun in the wave crests: how bright. */
-  uGlints: { value: 0.38 },
+  uGlints: { value: 2 },
+  /** How bright the light's path on the waves is at most. */
+  uSheen: { value: 0.16 },
+  /** How much the light plays on the water now (0…1: none under clouds or in a moonless night; set every frame). */
+  uPlay: { value: 1 },
+  /** Where the sea ends it turns into the sky: into this colour (linear, set every frame), how much and how softly (see `render.water.horizonSoft`); how light the rain's rings are. */
+  uSkyEdge: { value: [0.45, 0.75, 0.9] as [number, number, number] },
+  uSeaEnd: { value: new Vector2(0.9, 0.05) },
+  uRainRings: { value: 0.22 },
   ...uniforms.waterField,
   /** How much of its swell, surf and ripples a pond and a river lose (0…1). */
   uPondCalm: { value: 0.9 },
@@ -222,11 +231,11 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float detail;\nattribute vec2 wetness;\nvarying float vShore;\nvarying float vDepth;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;',
+        '#include <common>\nattribute float detail;\nattribute vec2 wetness;\nvarying float vShore;\nvarying float vDepth;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\nvarying vec2 vRoll;',
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvShore = detail;\nvDepth = wetness.x;\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWNormal = normal;',
+        '#include <begin_vertex>\nvShore = detail;\nvDepth = wetness.x;\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWNormal = normal;\nvRoll = 2.0 * uCurve * dot(vWPos.xz - uCurveCenter.xz, uCurveDir) * uCurveDir;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -255,6 +264,11 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         uniform float uWaveScale;
         uniform float uWaveStrength;
         uniform float uGlints;
+        uniform float uSheen;
+        uniform float uPlay;
+        uniform vec3 uSkyEdge;
+        uniform vec2 uSeaEnd;
+        uniform float uRainRings;
         uniform float uPondCalm;
         uniform float uRiverCalm;
         uniform float uFlowSpeed;
@@ -269,16 +283,9 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         ${WIND_GLSL}
         varying vec3 vWPos;
         varying vec3 vWNormal;
+        varying vec2 vRoll;
         float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        /** Rings of rain drops on the water: one at a time per cell, some cells resting in a light rain. */
-        float rainRing(vec2 p, float t) {
-          vec2 c = floor(p);
-          float h = wHash(c + 2.7);
-          float life = fract(t * (0.7 + 0.5 * h) + h * 17.0);
-          vec2 at = 0.4 + 0.2 * vec2(wHash(c + 5.1), wHash(c + 8.3));
-          float r = 1.0 - smoothstep(0.015, 0.06, abs(length(fract(p) - at) - life * 0.36));
-          return r * (1.0 - life) * step(wHash(c + 11.9), 0.3 + uRain * 0.45);
-        }
+        ${RAIN_RINGS_GLSL}
         ${SWELL_GLSL}
         /** Analytical slope (dH/dx, dH/dz) of the three drifting wave layers in 3 texture fetches (was 9 via finite differences). */
         vec2 waveGrad(vec2 q, float t) {
@@ -286,7 +293,8 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           vec2 g1 = tNoiseGrad(q * 1.9 - vec2(t * 0.09, -t * 0.12)).yz;
           vec2 g2 = tNoiseGrad(q * 4.3 + vec2(-t * 0.2, t * 0.17)).yz;
           return g0 * 0.6 + g1 * (0.3 * 1.9) + g2 * (0.1 * 4.3);
-        }`,
+        }
+        ${GLINTS_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -294,6 +302,8 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         vec3 emissiveAccum = vec3(0.0);
         float foam = 0.0;
         float ice = 0.0;
+        float seaEnd = 0.0;
+        vec3 rings = vec3(0.0);
         float waterCoverage = 1.0;
         float deep = smoothstep(0.0, uClarity, vDepth);
         vec2 phase = swellPhase(vWPos.xz);
@@ -386,15 +396,20 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           col*=1.-contact.z*top*.045*(1.-uIce);
           col = mix(col, uFoamColor, foam);
           alpha = mix(alpha, 0.92, foam);
-          // At grazing angles the water picks up the local sky color, including sunset and overcast.
-          float ndv = clamp(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(vWNormal, 0.0)).xyz)), 0.0, 1.0);
+          // At grazing angles the water picks up the local sky color, including sunset and overcast. (The world rolls
+          // away: so does the surface, down to edge-on where the sea ends.)
+          vec3 rolled = vWNormal + vec3(vRoll.x, 0.0, vRoll.y) * top;
+          float facing = dot(normalize(vViewPosition), normalize((viewMatrix * vec4(rolled, 0.0)).xyz));
+          // past the horizon: the near sea hides it (water writes no depth, and may be drawn in any order)
+          if (facing * top < -0.03) discard;
+          float ndv = clamp(facing, 0.0, 1.0);
+          seaEnd = exp(-ndv * ndv / uSeaEnd.y) * uSeaEnd.x * top;
           float fres = pow(1.0 - ndv, 3.0) * (1.0 - foam) * top;
           col = mix(col, mix(uWaterShallow, uPuddleSky, 0.72), fres * 0.38);
           alpha = mix(alpha, 1.0, fres * 0.26);
           if (uRain > 0.0) {
-            float rings = (rainRing(q * 1.7, t) + rainRing(q * 2.6 + 3.7, t + 0.4) * 0.7) * top * (1.0 - foam);
-            col = mix(col, vec3(0.85, 0.94, 0.97), min(rings * 0.5, 0.5));
-            alpha = min(1.0, alpha + rings * 0.2);
+            rings = rainRings(q, t) * top * (1.0 - foam) * (1.0 - uIce) * min(1.0, uRain * 2.0);
+            col = mix(col, vec3(0.85, 0.94, 0.97), min(rings.z * uRainRings, 0.6));
           }
           // winter: ice from the banks out, a ragged edge, frosty and nearly opaque
           if (uIce > 0.0) {
@@ -421,7 +436,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
             float big = wHash(cell + 5.0);
             float d = length(sq - at);
             float twinkle = 0.55 + 0.45 * sin(t * (1.5 + big * 3.0) + big * 40.0);
-            float star = step(0.55, big) * smoothstep(0.035 + big * 0.03, 0.0, d) * twinkle;
+            float star = step(0.55, big) * smoothstep(0.018 + big * 0.018, 0.0, d) * twinkle;
             emissiveAccum = vec3(1.0, 0.95, 0.82) * star * uStars * top * (1.0 - ice) * (1.0 - foam);
           }
           // a rare night: the surf glows blue where it breaks, in drifting patches (only the sea's)
@@ -451,7 +466,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           if(resolved > 0.) localSlope = localWaveSlope(vWPos.xz) * resolved * (1.-ice) * (1.-foam) * smoothstep(.16,.58,film);
         }
         #endif
-        if (vWNormal.y > 0.5 && (uWaveStrength > 0.0 || contact.z > 0.0 || dot(localSlope,localSlope) > 0.)) {
+        if (vWNormal.y > 0.5 && (uWaveStrength > 0.0 || contact.z > 0.0 || dot(localSlope,localSlope) > 0. || rings.z > 0.)) {
           float fine = 1.0 - smoothstep(0.11, 0.48, footprint);
           vec2 ripple = waveGrad(rippleUV, uTime) * fine;
           vec2 swell = swellSlope(phase);
@@ -460,7 +475,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           // (and each gust ruffles the water as it crosses it, after the crowns and the grass)
           float ws = uWaveStrength * (0.6 + 0.4 * uWind * windGain(vWPos.xz, ${WIND_DELAY.water.toFixed(2)})) * (1.0 - foam) * (1.0 - ice * 0.9);
           vec2 capillary = contact.xy * (1.-ice) * (1.-foam);
-          vec2 slope = g*ws+capillary+localSlope;
+          vec2 slope = g*ws+capillary+localSlope+rings.xy*0.55;
           vec3 nw = normalize(vec3(-slope.x, 1.0, -slope.y));
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`,
@@ -472,15 +487,16 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
-        vec2 glintUV = vWPos.xz * uWaveScale * vec2(1.25, 1.8);
-        vec2 glintPixel = fwidth(glintUV);
-        float resolved = 1.0 - smoothstep(0.12, 0.42, max(glintPixel.x, glintPixel.y));
-        if (uGlints > 0.0 && vWNormal.y > 0.5 && resolved > 0.0) {
-          vec2 gs = waveGrad(glintUV, uTime) * 2.6;
-          gs += localSlope;
-          vec3 crest = normalize((viewMatrix * vec4(normalize(vec3(-gs.x, 1.0, -gs.y)), 0.0)).xyz);
-          float spark = pow(max(dot(crest, normalize(directLight.direction + geometryViewDir)), 0.0), 210.0);
-          reflectedLight.directSpecular += directLight.color * spark * uGlints * resolved * (1.0 - foam) * (1.0 - ice) * smoothstep(0.1, 0.65, vDepth) * smoothstep(0.2, 0.6, film);
+        // the light's own path over the water; aside of it a steep wave would throw back a dull blot
+        vec3 halfway = normalize(directLight.direction + geometryViewDir) * mat3(viewMatrix);
+        float path = lightPath(halfway);
+        // (near its middle it would be white from edge to edge: it nears uSheen and no more)
+        vec3 sheen = reflectedLight.directSpecular;
+        reflectedLight.directSpecular *= path * uPlay / (1.0 + max(sheen.r, max(sheen.g, sheen.b)) / uSheen);
+        if (uGlints * uPlay > 0.0 && vWNormal.y > 0.5) {
+          vec2 leans = waveGrad(vWPos.xz * uWaveScale * vec2(1.25, 1.8), uTime) * 2.6 + localSlope;
+          float spark = glints(vWPos.xz, leans, halfway, path, uTime);
+          reflectedLight.directSpecular += directLight.color * spark * uGlints * uPlay * (1.0 - foam) * (1.0 - ice) * smoothstep(0.1, 0.65, vDepth) * smoothstep(0.2, 0.6, film);
         }
         #endif`,
       )
@@ -519,6 +535,9 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           diffuseColor.a=combined;
         }
         #endif
+        // the sea does not end in a line: its last stretch is the sky's own colour
+        outgoingLight = mix(outgoingLight, uSkyEdge, seaEnd);
+        diffuseColor.a = mix(diffuseColor.a, 1.0, seaEnd);
         #include <opaque_fragment>`,
       )
       // the sky picture is for the mirror only: the sky's light on the water already comes from the light probe

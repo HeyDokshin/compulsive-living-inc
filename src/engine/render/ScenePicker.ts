@@ -4,7 +4,7 @@ import { Box3, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { Entity } from '../types'
 import { castLand } from '../world/land/cast'
-import { castCurved, cellUnderSurface, nearestPick, pickCurved, type VoxelHit } from '../world/pick'
+import { castCurved, CellsPassed, cellUnderSurface, nearestPick, pickCurved, rolledBy, type Vec3, type VoxelHit } from '../world/pick'
 import { pickThing, type Box3D, type ThingHit } from '../world/pickThing'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { BlockAtlas } from './BlockAtlas'
@@ -18,6 +18,8 @@ const PICK_REACH = 1200
  * a rounded kerb down to the next level, seen at the camera's angle (one block down is about 1.7).
  */
 const PICK_BEHIND = 2
+/** How much of the ray's way before what it meets is told of (blocks): along a trench looked into from low down. */
+const PICK_PASSED = 12
 
 export interface PickScene {
   dom: HTMLCanvasElement
@@ -42,6 +44,9 @@ export class ScenePicker {
     /** The world being drawn: the island's, or a room's. */
     public world: VoxelWorld,
   ) {}
+
+  /** What is meant by a hit, given the empty cells the ray went through last (the hook `world:pick`). */
+  meant: (hit: VoxelHit, passed: readonly Vec3[]) => VoxelHit = (hit) => hit
 
   /** Blocks picking goes through (e.g. a room's walls drawn low for the camera): see `pickThrough`. */
   private readonly pickSkips: Array<(x: number, y: number, z: number) => boolean> = []
@@ -123,11 +128,31 @@ export class ScenePicker {
 
   pick(clientX: number, clientY: number): VoxelHit | null {
     this.aim(clientX, clientY)
+    const hit = this.met()
+    if (!hit) return null
+    // the way there, over the ground as it is drawn: rolled away from the eye, raised by its swells and the snow
+    const { pickOrigin: o, pickDir: d } = this
+    const lift = this.smooth ? this.o.groundLift(o.x + d.x * hit.t, o.z + d.z * hit.t) : 0
+    const from = this.pickFrom.copy(o)
+    from.y += rolledBy(o, d, hit.t, this.pickCurve()) - lift
+    return this.meant(hit, this.passed.before(from, d, hit.t, PICK_PASSED))
+  }
+
+  private readonly pickFrom = new Vector3()
+  private readonly passed = new CellsPassed((x, y, z) => this.world.get(x, y, z) === 0)
+
+  /** Is the ground picked as it is drawn, round? */
+  private get smooth(): boolean {
+    return this.o.cfg.render.terrain.smoothPick && this.o.round()
+  }
+
+  /** The block, or the drawn ground, the ray meets first. */
+  private met(): VoxelHit | null {
     const o = this.pickOrigin
     const d = this.pickDir
     const curve = this.pickCurve()
     const voxel = pickCurved(o, d, this.pickHit, PICK_REACH, curve)
-    if (!this.o.cfg.render.terrain.smoothPick || !this.o.round()) return voxel
+    if (!this.smooth) return voxel
     const ground = castCurved(
       o,
       d,

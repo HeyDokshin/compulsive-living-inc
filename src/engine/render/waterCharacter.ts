@@ -111,6 +111,19 @@ function putVelocity(data: Uint8Array, o: number, vx: number, vz: number) {
 }
 
 export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number, z: number) => WaterKind | null, options?: FieldOptions): WaterCharacter {
+  const steps = waterCharacterSteps(sizeX, sizeZ, kindAt, options)
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
+}
+
+/** The same in small steps (a row of samples or a stone each), so that a whole island need not be worked out within one frame. */
+export function* waterCharacterSteps(
+  sizeX: number,
+  sizeZ: number,
+  kindAt: (x: number, z: number) => WaterKind | null,
+  options?: FieldOptions,
+): Generator<void, WaterCharacter> {
   const n = sizeX * sizeZ
   const kinds = new Uint8Array(n)
   const levels = new Uint8Array(n)
@@ -120,13 +133,16 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
   const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < sizeX && z < sizeZ
   const kind = (x: number, z: number) => (inside(x, z) ? kinds[x + z * sizeX]! : SEA)
 
-  for (let z = 0; z < sizeZ; z++)
+  for (let z = 0; z < sizeZ; z++) {
+    yield
     for (let x = 0; x < sizeX; x++) {
       const i = x + z * sizeX
       kinds[i] = code(kindAt(x, z))
       levels[i] = options ? clamp(options.levelAt(x, z), 0, 255) : 0
     }
-  for (let z = 0; z < sizeZ; z++)
+  }
+  for (let z = 0; z < sizeZ; z++) {
+    yield
     for (let x = 0; x < sizeX; x++) {
       const i = x + z * sizeX,
         k = kinds[i]!
@@ -137,6 +153,7 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
         queue.push(i)
       }
     }
+  }
   for (let q = 0; q < queue.length; q++) {
     const i = queue[q]!,
       x = i % sizeX,
@@ -150,7 +167,8 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
   }
   // Only use connected cardinal neighbors; a channel across a strip of land no longer
   // pulls the direction through the bank. Include the upstream side to round bends.
-  for (let z = 0; z < sizeZ; z++)
+  for (let z = 0; z < sizeZ; z++) {
+    yield
     for (let x = 0; x < sizeX; x++) {
       const i = x + z * sizeX,
         o = i * 4
@@ -172,10 +190,12 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
       const len = Math.hypot(fx, fz)
       if (len > 1e-6) putVelocity(base, o, fx / len, fz / len)
     }
+  }
 
   if (!options) return { sizeX, sizeZ, data: base }
   const shore = new Uint8Array(n * 4)
-  for (let z = 0; z < sizeZ; z++)
+  for (let z = 0; z < sizeZ; z++) {
+    yield
     for (let x = 0; x < sizeX; x++) {
       const i = x + z * sizeX,
         o = i * 4
@@ -204,6 +224,7 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
         shore[o + 2] = best === i ? 255 : 0
       }
     }
+  }
   // Desktop quality: six samples per block. Cap at a 2048² map on large custom islands.
   const resolution = Math.max(1, Math.min(6, Math.floor(2048 / Math.max(sizeX, sizeZ))))
   const stride = sizeX * resolution,
@@ -213,7 +234,8 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
   const vx = new Float32Array(stride * rows),
     vz = new Float32Array(stride * rows)
   // Record an ambient sea drift only near obstacles; open sea keeps its existing swell.
-  for (let z = 0; z < rows; z++)
+  for (let z = 0; z < rows; z++) {
+    yield
     for (let x = 0; x < stride; x++) {
       const cx = Math.floor(x / resolution),
         cz = Math.floor(z / resolution),
@@ -223,8 +245,10 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
       vx[i] = (base[o + 1]! - 128) / 127
       vz[i] = (base[o + 2]! - 128) / 127
     }
+  }
   for (const rock of options.obstacles ?? []) {
     if (!(rock.radius > 0) || !Number.isFinite(rock.x + rock.z + rock.radius + rock.low + rock.high)) continue
+    yield
     const reach = rock.radius + Math.max(0.75, rock.radius * 2.8)
     for (let z = Math.max(0, Math.floor((rock.z - reach) * resolution)); z < Math.min(rows, Math.ceil((rock.z + reach) * resolution)); z++)
       for (let x = Math.max(0, Math.floor((rock.x - reach) * resolution)); x < Math.min(stride, Math.ceil((rock.x + reach) * resolution)); x++) {
@@ -253,7 +277,8 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
         vz[i] = v[1]!
       }
   }
-  for (let z = 0; z < rows; z++)
+  for (let z = 0; z < rows; z++) {
+    yield
     for (let x = 0; x < stride; x++) {
       const px = (x + 0.5) / resolution,
         pz = (z + 0.5) / resolution
@@ -272,6 +297,7 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
       if (contact[i]! < 64) fx = fz = 0
       putVelocity(data, i * 4, fx, fz)
     }
+  }
   return { sizeX, sizeZ, resolution, data, shore, contact, waveMask: true, seaLevel: options.seaLevel }
 }
 

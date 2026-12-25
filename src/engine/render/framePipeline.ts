@@ -23,6 +23,7 @@ import { createLogger } from '../util/log'
 
 export { canvasAntialias } from './pixelBudget'
 import type { GpuStats } from './gpuStats'
+import { hideShade } from './cornerShade'
 import { HdrFX } from './HdrFX'
 import type { IsoCamera } from './IsoCamera'
 import { PostFX } from './PostFX'
@@ -123,6 +124,7 @@ export function applyPipeline(
     renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
     renderer.toneMappingExposure = style.exposure
   }
+  hideShade(water, !!host.hdr?.readsShare, wa.hidesShade)
   return resize
 }
 

@@ -56,7 +56,7 @@ export function Bench({ embedded, store, api, cfg, recipes, fresh, book, resultN
   }
 
   const tabs = embedded ? null : (
-    <div style={{ display: 'flex', gap: '8px' }}>
+    <ui.Tabs>
       <ui.Button tab secondary={tab !== 'craft'} onClick={() => setTab('craft')}>
         🔨 {t('Мастерить')}
       </ui.Button>
@@ -68,7 +68,7 @@ export function Bench({ embedded, store, api, cfg, recipes, fresh, book, resultN
       <ui.Button tab secondary={tab !== 'paint'} onClick={() => setTab('paint')}>
         🎨 {t('Перекрасить')} ({inv.count(actor, cfg.paint)})
       </ui.Button>
-    </div>
+    </ui.Tabs>
   )
 
   if (tab === 'paint') return <Paint api={api} cfg={cfg} actor={actor} tabs={tabs} />

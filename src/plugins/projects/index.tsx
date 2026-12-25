@@ -10,11 +10,12 @@ import { definePlugin, islandMap, pickDaily, PlaceFinder, signal, t, z, type Ent
 import { playTune } from '@shared/tune'
 import { setupDeckTrim } from './trim'
 import { setupBuild } from './build'
+import { setupLift } from './lift'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
-import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type ProjectState } from './logic'
+import { contribute, freshProject, helpedBy, loadProject, nextToShow, noneLifted, portions, type Accept, type ProjectState } from './logic'
 import { besides, planRoute, widen, type Shore } from './route'
 import { buildGreenhouse, GREENHOUSE, setupGreenhouse } from './greenhouse'
-import { BEACH, construct, landSite, planSite, restore, type Site } from './site'
+import { BEACH, construct, DECK, landSite, planSite, restore, type Site } from './site'
 import './strings'
 import { ProjectWindow } from './ui'
 
@@ -52,6 +53,8 @@ const Config = z.object({
   /** At which cell the first lamp and the first bench stand. */
   lampFirst: z.number().int().min(0).max(20).default(1).meta({ label: 'first lamp (cell)', step: 1 }),
   benchFirst: z.number().int().min(0).max(20).default(3).meta({ label: 'first bench (cell)', step: 1 }),
+  /** What a shovel gets for a cell of a trail's planks. */
+  plank: z.string().default('landscaping:wood'),
   /** Neighbours who come for a walk on a finished trail each day, and between which hours. */
   strollers: z.number().int().min(0).max(10).default(2).meta({ step: 1 }),
   strollFrom: z.number().min(0).max(24).default(17).meta({ label: 'stroll from (hour)', step: 0.5 }),
@@ -105,7 +108,9 @@ export default definePlugin({
     const over = (p: ProjectDef) => !mine(p).blocked && mine(p).shown >= stagesOf(p).length
     const current = (p: ProjectDef): StageDef | undefined => stagesOf(p)[mine(p).stage]
     api.save.register<{ projects: Record<string, ProjectState> }>({
-      version: 1,
+      version: 2,
+      // 2: a trail's planks may be taken up (`lifted`)
+      migrations: { 1: (old) => ({ projects: noneLifted((old as { projects?: Record<string, ProjectState> }).projects ?? {}) }) },
       save: () => ({ projects: state.value }),
       load: (d) => {
         const out: Record<string, ProjectState> = {}
@@ -170,6 +175,7 @@ export default definePlugin({
       }
     }
     const build = setupBuild(api, cfg)
+    setupLift(api, cfg, () => Object.values(state.value), touch)
     const { anchor: greenhouse, shelter } = setupGreenhouse(api)
     setupDeckTrim(
       api,
@@ -252,8 +258,9 @@ export default definePlugin({
         furnish(p, s.site)
       }
       if (built.some((x) => x.build === 'deck')) {
-        build.deck(s, shoreNow(map(), p.ground))
-        if (!p.site && !s.route.some(({ x, z }) => api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z) === 'projects:boardwalk')) return blocked(p)
+        build.deck(s, shoreNow(map(), p.ground), p.ground ?? BEACH)
+        if (!p.site && !s.deck?.some((c) => c.lifted) && !s.route.some(({ x, z }) => api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z) === DECK))
+          return blocked(p)
       }
       delete s.blocked
       build.props(p.id, built, s.route, shoreNow(), p.bench)

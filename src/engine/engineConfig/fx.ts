@@ -18,8 +18,26 @@ export const fxConfig = z
     sky: z
       .object({
         enabled: z.boolean().default(true),
-        cloudMode: z.enum(['off', 'layers', 'volume']).default('off'),
+        cloudMode: z.enum(['off', 'layers', 'volume']).default('volume'),
         cloudAltitude: z.number().min(6).max(40).default(11).meta({ step: 0.5 }),
+        /** How finely the clouds are drawn: looks into them along a line of sight. */
+        cloudSteps: z.number().int().min(4).max(48).default(24).meta({ label: 'cloud steps', step: 1 }),
+        /** The clouds come out of the haze over the sea in this much of the sky (radians). */
+        cloudHaze: z.number().min(0.001).max(0.5).default(0.02).meta({ label: 'cloud haze', step: 0.005 }),
+        /** The sky deepens from the horizon up over this much of it (radians: under the usual pitch some 0.17 of it shows). */
+        gradient: z.number().min(0.02).max(2).default(0.2).meta({ label: 'sky gradient', step: 0.01 }),
+        /** A closed sky: how bright it is high up (× the day's horizon), and how much darker over the sea. */
+        closedSky: z.number().min(0).max(1).default(0.58).meta({ label: 'closed sky', step: 0.02 }),
+        closedEdge: z.number().min(0).max(1).default(0.22).meta({ label: 'closed sky, over the sea', step: 0.02 }),
+        /** The sun and the moon as they are drawn: how big (degrees from the middle), how high over the horizon they climb and how far round they go (degrees: the picture is some 38 wide). */
+        sunSize: z.number().min(0).max(5).default(0.9).meta({ label: 'sun disc°', step: 0.05 }),
+        sunHigh: z.number().min(1).max(80).default(12.5).meta({ label: 'sun climbs°', step: 0.5 }),
+        moonSize: z.number().min(0).max(5).default(1.1).meta({ label: 'moon disc°', step: 0.05 }),
+        moonHigh: z.number().min(1).max(80).default(5.4).meta({ label: 'moon climbs°', step: 0.5 }),
+        bodyArc: z.number().min(0).max(180).default(24).meta({ label: 'sun and moon go round°', step: 1 }),
+        /** Stars: how bright, how big (degrees). */
+        stars: z.number().min(0).max(4).default(1.7).meta({ step: 0.05 }),
+        starSize: z.number().min(0.01).max(0.5).default(0.05).meta({ label: 'star size°', step: 0.005 }),
         /** The horizon's colour between the day-cycle sky (0) and background (1). */
         horizonMix: z.number().min(0).max(1).default(0.55).meta({ label: 'horizon mix', step: 0.01 }),
         horizonFalloff: z.number().min(0.1).max(3).default(0.5).meta({ label: 'horizon falloff', step: 0.05 }),
@@ -93,7 +111,7 @@ export const fxConfig = z
         range: z.number().min(1).max(400).default(52).meta({ step: 1 }),
         /** The sun's light in the air before the focus: none with the camera this close to it (blocks), all of it from this far. */
         clear: z.number().min(0).max(100).default(11).meta({ label: 'clear air up to', step: 0.5 }),
-        full: z.number().min(0).max(200).default(22).meta({ label: 'full air from', step: 0.5 }),
+        full: z.number().min(0).max(200).default(24).meta({ label: 'full air from', step: 0.5 }),
         /** The sun's light in the air (the High and Ultra levels turn it on). Radius in blocks, phase is the forward asymmetry. */
         volume: z.boolean().default(false),
         volumeDensity: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
@@ -128,37 +146,34 @@ export const fxConfig = z
       })
       .prefault({}),
     /**
-     * Liquid glass under HUD elements (`ui.useGlass`), after Figma's Glass effect: a lens drawn
-     * over the finished picture. Lengths in CSS px.
+     * Liquid glass under HUD elements (`ui.useGlass`): a light, milky lens drawn over the finished
+     * picture, clear and flat in the middle, bending what is behind it near the rim. Lengths in CSS px.
      */
     glass: z
       .object({
         enabled: z.boolean().default(true),
         /** Where the light comes from, degrees counter-clockwise from the right. */
-        lightAngle: z.number().min(-180).max(180).default(45).meta({ label: 'light angle', step: 1 }),
-        /** How bright the slopes facing the light shine. */
-        lightIntensity: z.number().min(0).max(1).default(0.33).meta({ label: 'light', step: 0.01 }),
-        /** How far the slopes bend what is behind them, in depths (0: flat glass). */
-        refraction: z.number().min(0).max(1).default(0.9).meta({ step: 0.01 }),
-        /** How thick the pane is: the band along the rim that curves. */
-        depth: z.number().min(1).max(200).default(90).meta({ step: 1 }),
+        lightAngle: z.number().min(-180).max(180).default(118).meta({ label: 'light angle', step: 1 }),
+        /** How bright the rim facing the light shines (and, weaker, the one opposite). */
+        lightIntensity: z.number().min(0).max(1).default(0.95).meta({ label: 'light', step: 0.01 }),
+        /** How far the rim bends what is behind it, in depths (0: flat glass). */
+        refraction: z.number().min(0).max(2).default(1.6).meta({ step: 0.01 }),
+        /** How wide the curved band along the rim is; the rest is flat. */
+        depth: z.number().min(1).max(200).default(24).meta({ step: 1 }),
         /** How much the colours part in the bend. */
-        dispersion: z.number().min(0).max(1).default(0.9).meta({ step: 0.01 }),
+        dispersion: z.number().min(0).max(1).default(0.35).meta({ step: 0.01 }),
         /** Blur of what is behind, px. */
-        frost: z.number().min(0).max(30).default(5).meta({ step: 0.5 }),
-        /** Dark and light grains over it. */
-        noise: z.number().min(0).max(0.5).default(0.1).meta({ step: 0.01 }),
-        /** A film of colour over it, and how thick: the labels on it stay readable. */
-        tint: z.string().default('#000000').meta({ color: true }),
-        tintAmount: z.number().min(0).max(1).default(0.24).meta({ label: 'tint amount', step: 0.01 }),
-        /** Over snow and bright sand the pane itself is darker: by how much over white, and from which brightness (0…1) on. */
-        brightShade: z.number().min(0).max(1).default(0.45).meta({ label: 'shade on bright', step: 0.01 }),
-        brightFrom: z.number().min(0).max(0.95).default(0.5).meta({ label: 'bright from', step: 0.01 }),
-        /** The faint drawn pattern over it. */
-        pattern: z.number().min(0).max(1).default(0.08).meta({ step: 0.01 }),
-        /** The fine dark line around, and the soft shadow under it. */
-        rim: z.number().min(0).max(1).default(0.38).meta({ step: 0.01 }),
-        shadow: z.number().min(0).max(1).default(0).meta({ step: 0.01 }),
+        frost: z.number().min(0).max(30).default(6).meta({ step: 0.5 }),
+        /** Colours behind come through livelier (1: as they are). */
+        vivid: z.number().min(0).max(3).default(1.4).meta({ step: 0.05 }),
+        /** The milk in it: its colour, and how much there is over a bright ground. */
+        tint: z.string().default('#fbfcff').meta({ color: true }),
+        tintAmount: z.number().min(0).max(1).default(0.4).meta({ label: 'tint amount', step: 0.01 }),
+        /** Over a dark ground there is more of it: the pane is never darker than this (0…1), so the dark words on it read at night. */
+        floor: z.number().min(0).max(1).default(0.73).meta({ label: 'least brightness', step: 0.01 }),
+        /** The cool shade inside the rim away from the light, and the soft shadow under the pane: they part it from snow. */
+        rim: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
+        shadow: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
       })
       .prefault({}),
     ao: z

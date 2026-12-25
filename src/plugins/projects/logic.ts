@@ -4,7 +4,7 @@
  * celebrated (`shown`) later, when the player is out on the island.
  */
 
-import { Change, Site } from './site'
+import { Laid, Site } from './site'
 export interface Cell {
   x: number
   z: number
@@ -36,7 +36,7 @@ export interface ProjectState {
   helpers: string[]
   route: Cell[]
   site?: Site
-  deck?: Site['cells']
+  deck?: Laid[]
   blocked?: boolean
 }
 
@@ -48,12 +48,16 @@ function nextStage(s: ProjectState): void {
   s.helpers = []
 }
 
+/** Projects as saved before a trail's planks could be taken up: they all lie. */
+export const noneLifted = (projects: Record<string, ProjectState>): Record<string, ProjectState> =>
+  Object.fromEntries(Object.entries(projects).map(([id, s]) => [id, s.deck ? { ...s, deck: s.deck.map((c) => ({ ...c, lifted: false })) } : s]))
+
 /** The state as saved, put right; `needs`: what each stage asks for now. */
 export function loadProject(raw: unknown, needs: readonly number[]): ProjectState {
   const d = (raw ?? {}) as Partial<ProjectState>
   const within = (n: unknown, max: number) => (Number.isInteger(n) ? Math.max(0, Math.min(max, n as number)) : 0)
   const s = freshProject()
-  if (d.deck) s.deck = Change.array().safeParse(d.deck).data
+  if (d.deck) s.deck = Laid.array().safeParse(d.deck).data
   if (d.site) s.site = Site.safeParse(d.site).data
   s.started = d.started === true
   s.stage = within(d.stage, needs.length)

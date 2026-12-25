@@ -3,7 +3,7 @@
  * controls via `IsoCamera.shot`, offers 5 live color filters (baked into the saved PNG), and
  * captures clean screenshots with a shutter flash and chime.
  */
-import { downloadFile, PAD_BACK, PAD_CONFIRM, signal, t, type CameraShot, type PluginApi } from '@sdk'
+import { downloadFile, PAD_BACK, PAD_CONFIRM, signal, t, ui, type CameraShot, type PluginApi } from '@sdk'
 
 export interface PhotoFilter {
   id: string
@@ -188,6 +188,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
   api.ui.slot(
     'screen',
     () => {
+      const glass = ui.useGlass()
       if (!active.value) return null
       return (
         <>
@@ -203,7 +204,8 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
             />
           )}
           <div
-            class="cl-glass"
+            class="cl-lg"
+            ref={glass}
             style={{
               position: 'fixed',
               left: '50%',
@@ -234,11 +236,11 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
                   style={{
                     padding: '4px 10px',
                     borderRadius: '999px',
-                    border: filterId.value === f.id ? '1.5px solid #fff' : '1px solid rgba(255,255,255,0.28)',
-                    background: filterId.value === f.id ? 'rgba(255,255,255,0.34)' : 'rgba(20,30,28,0.32)',
-                    color: '#fff',
-                    fontSize: '12px',
-                    fontWeight: 600,
+                    border: 0,
+                    background: filterId.value === f.id ? 'var(--lg-lit)' : 'var(--lg-well)',
+                    boxShadow: filterId.value === f.id ? '0 0 0 2px var(--lg-accent)' : 'var(--lg-well-edge)',
+                    color: 'inherit',
+                    font: '700 13px var(--ui-font)',
                     cursor: 'pointer',
                   }}
                 >
@@ -274,8 +276,8 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
                 style={{
                   ...btnStyle,
                   padding: '6px 14px',
-                  background: 'rgba(116, 206, 178, 0.85)',
-                  color: '#102822',
+                  background: 'var(--ui-accent)',
+                  color: 'var(--lg-ink)',
                   fontWeight: 700,
                 }}
               >
@@ -298,10 +300,10 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
 const btnStyle = {
   padding: '6px 10px',
   borderRadius: '999px',
-  border: '1px solid rgba(255,255,255,0.3)',
-  background: 'rgba(20,30,28,0.42)',
-  color: '#fff',
-  fontSize: '13px',
-  fontWeight: 600,
+  border: 0,
+  background: 'var(--lg-well)',
+  boxShadow: 'var(--lg-well-edge)',
+  color: 'inherit',
+  font: '700 14px var(--ui-font)',
   cursor: 'pointer',
 } as const

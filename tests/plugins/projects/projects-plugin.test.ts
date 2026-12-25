@@ -879,3 +879,107 @@ it('does not celebrate a trail deck when world edits are refused', () => {
   expect(i.state().shown).toBe(2)
   expect(i.deck().length).toBeGreaterThan(0)
 })
+
+describe('the planks of a trail and a shovel', () => {
+  const lift = () => i.registry('interactions').get('projects:lift') as unknown as InteractionDef
+  const cellOf = (k: string) => {
+    const [x, y, z] = k.split(',').map(Number) as [number, number, number]
+    return { x, y, z }
+  }
+  const at = (k: string) => ({ ...cellOf(k), actor: i.me, block: i.grid.get(k), entities: [] }) as never
+  const built = () => {
+    i.read()
+    for (let n = 0; n < 4; n++) (fill(), i.tick())
+    expect(i.state()).toMatchObject({ stage: 4, shown: 4 })
+    i.given.length = 0
+  }
+  /** The island as saved, opened anew. */
+  const reopened = (saved = i.saved()) => {
+    const { grid, entities } = i
+    i = island()
+    i.load(saved)
+    for (const [k, v] of grid) i.grid.set(k, v)
+    for (const e of entities) if (e.projectProp) i.entities.add(e)
+    i.start()
+  }
+
+  it('come up one cell at a time: the ground is back, the planks are in the pockets, the project stays done', () => {
+    built()
+    const [a, b] = i.deck() as [string, string]
+    const many = i.deck().length
+    expect(lift().when!(at(a))).toBe(true)
+    expect(lift().run(at(a))).not.toBe(false)
+    expect(i.grid.get(a)).toBe('core:sand')
+    expect(i.grid.get(b)).toBe('projects:boardwalk')
+    expect(i.given).toEqual(['landscaping:wood'])
+    expect(lift().when!(at(a))).toBe(false)
+    expect(i.deck()).toHaveLength(many - 1)
+    expect(i.state()).toMatchObject({ stage: 4, shown: 4 })
+  })
+
+  it('stay up after a visit indoors, a save and a load', () => {
+    built()
+    const [a, b] = i.deck() as [string, string]
+    lift().run(at(a))
+    i.in()
+    i.out()
+    expect(i.grid.get(a)).toBe('core:sand')
+    reopened()
+    expect(i.grid.get(a)).toBe('core:sand')
+    expect(i.grid.get(b)).toBe('projects:boardwalk')
+  })
+
+  it('may all be taken up, and the project is still done', () => {
+    built()
+    for (const k of i.deck()) lift().run(at(k))
+    i.out()
+    reopened()
+    for (let n = 0; n < 8; n++) i.tick()
+    expect(i.deck()).toEqual([])
+    expect(i.state()).toMatchObject({ stage: 4, shown: 4 })
+    expect(i.state().blocked).toBeUndefined()
+  })
+
+  it('stay where they are when the pockets are full', () => {
+    built()
+    const [a] = i.deck() as [string]
+    i.full()
+    expect(lift().run(at(a))).toBe(false)
+    expect(i.grid.get(a)).toBe('projects:boardwalk')
+  })
+
+  it('come up on an island from before it was kept what lay under them', () => {
+    built()
+    const saved = i.saved() as { projects: Record<string, ProjectState> }
+    delete saved.projects[TRAIL]!.deck
+    reopened(saved as never)
+    const [a] = i.deck() as [string]
+    expect(lift().when!(at(a))).toBe(true)
+    lift().run(at(a))
+    expect(i.grid.get(a)).toBe('core:sand')
+  })
+
+  it("are left alone where a trail led over what is now its own building's floor", () => {
+    const id = 'projects:greenhouse'
+    const saved = i.saved() as { projects: Record<string, ProjectState> }
+    Object.assign(saved.projects[id]!, { started: true, stage: 4, shown: 4 })
+    i.load(saved as never)
+    i.start()
+    const door = i.props('glasshouse', id)[0]!.transform!
+    const aisle = { x: Math.floor(door.x), z: Math.floor(door.z) + 2 }
+    const k = `${aisle.x},${STAND - 1},${aisle.z}`
+    expect(i.grid.get(k)).toBe('projects:boardwalk')
+    const again = i.saved() as { projects: Record<string, ProjectState> }
+    again.projects[id]!.route = [aisle]
+    delete again.projects[id]!.deck
+    i.load(again as never)
+    i.start()
+    expect(lift().when!(at(k))).toBe(false)
+  })
+
+  it('are left alone where they are the floor of a building', () => {
+    const k = `3,${STAND - 1},3`
+    i.grid.set(k, 'projects:boardwalk')
+    expect(lift().when!(at(k))).toBe(false)
+  })
+})

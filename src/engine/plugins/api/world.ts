@@ -199,7 +199,10 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       pickThing: (clientX, clientY, within, wants) => game.renderer.pickThing(clientX, clientY, within, wants),
       pickThrough: (skip) => track(game.renderer.pickThrough(skip)),
       blockerAt: (x, z) => game.blockers.at(x, z),
-      updateBlocker: (e) => game.blockers.update(e),
+      updateBlocker: (e) => {
+        game.blockers.update(e)
+        game.renderer.hillsChanged(e)
+      },
       getBlock: (x, y, z) => game.world.getBlock(x, y, z),
       setBlock: (x, y, z, id) => game.world.setBlock(x, y, z, id),
       isSolid: (x, y, z) => game.world.isSolid(x, y, z),

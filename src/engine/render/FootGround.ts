@@ -11,13 +11,12 @@ export interface Tread {
 }
 
 /** Room stairs are finer than their collision blocks. Sample the very boards that are drawn. */
-/** The walked floor as feet meet it: the blocks' tops with the drawn ground's lift (swells, hills, snow) over them. */
+/** The walked floor as feet meet it: the blocks' tops with the drawn ground's lift (swells, hills, bent edges, snow) over them. */
 export const liftedFloor =
-  (walking: Pick<WalkService, 'footFloor'>, lift: (x: number, z: number) => number): FootGround =>
+  (walking: Pick<WalkService, 'footFloor'>, lift: (x: number, z: number, y?: number) => number): FootGround =>
   (x, z, base, reach) => {
-    const up = lift(x, z)
-    const floor = walking.footFloor(x, z, base - up, reach)
-    return floor === undefined ? undefined : floor + up
+    const floor = walking.footFloor(x, z, base - lift(x, z), reach)
+    return floor === undefined ? undefined : floor + lift(x, z, floor)
   }
 
 export class FootSurfaces {

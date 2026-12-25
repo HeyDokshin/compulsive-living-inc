@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aroundObstacle, sampleWaterFlow, waterCharacter, type WaterObstacle } from '../../../src/engine/render/waterCharacter'
+import { aroundObstacle, sampleWaterFlow, waterCharacter, waterCharacterSteps, type WaterObstacle } from '../../../src/engine/render/waterCharacter'
 import { createTerrainMaterial, createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 import { ShaderLib, type Material, type WebGLRenderer } from 'three'
 import type { WaterKind } from '../../../src/engine/world/places'
@@ -27,6 +27,15 @@ describe('visual river current', () => {
     expect(aroundObstacle(1, 0, -1.2, 0.8, 1)[1]).toBeGreaterThan(0)
     expect(aroundObstacle(1, 0, -1.2, -0.8, 1)[1]).toBeLessThan(0)
     expect(aroundObstacle(1, 0, 8, 0, 1)).toEqual([1, 0])
+  })
+
+  it('is worked out in many small steps, to the same end', () => {
+    const steps = waterCharacterSteps(15, 8, river, options(river, [boulder]))
+    let n = 0
+    let step = steps.next()
+    for (; !step.done; step = steps.next()) n++
+    expect(n).toBeGreaterThan(8 * 6)
+    expect(step.value).toEqual(waterCharacter(15, 8, river, options(river, [boulder])))
   })
 
   it('uses a subcell velocity field that bends around the stone and lets the lee settle', () => {

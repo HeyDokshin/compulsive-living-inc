@@ -502,14 +502,14 @@ function Leaves({ state }: { state: Signal<QuestState> }) {
   const s = state.value
   const done = s.tasks.filter((t) => t.done).length
   return (
-    <div class="cl-pill" title={t('Пабблы за задания дня')}>
+    <ui.Pill title={t('Пабблы за задания дня')}>
       <span>💠</span>
       <span>{formatNumber(s.points)}</span>
       {s.tasks.length > 0 && (
-        <span style={{ opacity: 0.6, fontSize: '12px' }}>
+        <span style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>
           · {done}/{s.tasks.length}
         </span>
       )}
-    </div>
+    </ui.Pill>
   )
 }

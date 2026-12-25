@@ -1,6 +1,7 @@
 import type { Game } from '../Game'
 import { setLocale, type Locale } from '../i18n/i18n'
 import { uiPrefs } from '../ui/prefs'
+import { fitUiScale, uiScale, type UiScale } from '../ui/scale'
 import { createLogger } from '../util/log'
 
 const log = createLogger('settings')
@@ -25,8 +26,8 @@ export interface UserSettings {
   showFps: boolean
   /** Small camera shakes (a fish biting…). */
   cameraShake: boolean
-  /** Size of the whole interface (1 = normal). */
-  uiScale: number
+  /** Size of the whole interface: 1 — as drawn, 'auto' — by the window. */
+  uiScale: UiScale
   /** Dialogue text at once instead of letter by letter. */
   instantText: boolean
   /** UI & content language (Stage 17). */
@@ -43,7 +44,7 @@ export interface UserSettings {
   revision: number
 }
 
-export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.5]
+export const UI_SCALES: UiScale[] = ['auto', 0.85, 1, 1.15, 1.3, 1.5]
 
 export const DEFAULT_SETTINGS: UserSettings = {
   quality: 'auto',
@@ -55,14 +56,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   muted: false,
   showFps: false,
   cameraShake: true,
-  uiScale: 1,
+  uiScale: 'auto',
   instantText: false,
   locale: 'ru',
   bindings: {},
   options: {},
   graphics: {},
   dynamicResolution: false,
-  revision: 1,
+  revision: 2,
 }
 
 /** Engine config values per quality level (paths in config · engine). */
@@ -97,6 +98,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': true,
     'render.water.localWaves': true,
+    'fx.sky.cloudMode': 'volume',
+    'fx.sky.cloudSteps': 24,
     'fx.haze.volume': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
@@ -147,6 +150,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.sky.cloudMode': 'volume',
+    'fx.sky.cloudSteps': 24,
     'fx.haze.volume': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
@@ -197,6 +202,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.sky.cloudMode': 'volume',
+    'fx.sky.cloudSteps': 12,
     'fx.haze.volume': false,
     'render.water.reflections': true,
     'render.weatherDetail': 1,
@@ -248,6 +255,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': false,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.sky.cloudMode': 'off',
+    'fx.sky.cloudSteps': 12,
     'fx.haze.volume': false,
     'render.water.reflections': false,
     'render.weatherDetail': 0,
@@ -409,7 +418,8 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   // the sun's light in the air belongs to High and Ultra; `?volume=0` is the way out of it on a machine it does not suit
   if (query.get('volume') === '0') values['fx.haze.volume'] = false
   const clouds = query.get('clouds')
-  values['fx.sky.cloudMode'] = !living || clouds === '0' ? 'off' : clouds === 'layers' ? 'layers' : 'volume'
+  if (clouds === '0') values['fx.sky.cloudMode'] = 'off'
+  else if (clouds === 'layers' && values['fx.sky.cloudMode'] === 'volume') values['fx.sky.cloudMode'] = 'layers'
   values['render.water.sceneReflections'] = living && query.get('water') !== '0'
   values['render.water.sceneRefraction'] = level === 'ultra' && query.get('water') !== '0' && query.get('refraction') !== '0'
   values['render.water.localWaves'] = level === 'ultra' && query.get('water') !== '0' && query.get('waves') !== '0'
@@ -513,6 +523,8 @@ export function readSettings(stored: Record<string, unknown>): UserSettings {
     delete saved.dynamicResolution
     delete saved.autoQuality
   }
+  // …and before revision 2 the interface's size was 1 for everyone who had not chosen another
+  if ((saved.revision ?? 0) < 2 && saved.uiScale === 1) delete saved.uiScale
   return { ...DEFAULT_SETTINGS, ...saved, revision: DEFAULT_SETTINGS.revision }
 }
 
@@ -552,7 +564,8 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
     })
     uiPrefs.instantText.value = s.instantText
     setLocale(s.locale)
-    document.documentElement.style.setProperty('--ui-zoom', String(s.uiScale))
+    uiScale.value = s.uiScale
+    fitUiScale(game.engineConfig.ui.autoScale)
     game.input.setBindings(s.bindings)
     game.options.values.value = s.options
   } catch (e) {

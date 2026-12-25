@@ -42,25 +42,21 @@ let resizes: ResizeObserver | null = null
 /** The renderer is drawing the glass (the CSS stand-in steps aside). */
 export const liquidGlass = signal(false)
 
-/** What of the glass CSS draws, over the lens or instead of it (`fx.glass` in the engine config). */
+/** What of the glass CSS draws, around the lens or instead of it (`fx.glass` in the engine config). */
 export interface GlassLook {
   tint: string
-  tintAmount: number
-  pattern: number
-  rim: number
+  floor: number
   shadow: number
   frost: number
 }
 
 /** The same look as CSS custom properties for the UI's root. */
 export const glassVars = (g: GlassLook): Record<string, string> => ({
-  '--lg-film': `color-mix(in srgb, ${g.tint} ${Math.round(g.tintAmount * 100)}%, transparent)`,
-  // under small labels that lie right on snow or sand
-  '--lg-film-dim': `color-mix(in srgb, ${g.tint} ${Math.round(Math.min(1, g.tintAmount + 0.3) * 100)}%, transparent)`,
-  '--lg-pattern': String(g.pattern),
-  '--lg-rim': `rgba(0, 0, 0, ${g.rim})`,
-  '--lg-shadow': `rgba(20, 28, 40, ${g.shadow})`,
-  '--lg-frost': `${g.frost}px`,
+  // without the lens the film does the milk's work alone: over black it is as bright as the glass's floor
+  '--lg-film': `color-mix(in srgb, ${g.tint} ${Math.round(g.floor * 100)}%, transparent)`,
+  '--lg-shadow': `rgba(28, 44, 74, ${g.shadow})`,
+  // (the lens blurs wider than its number says; a backdrop blur does not)
+  '--lg-frost': `${g.frost * 2}px`,
 })
 
 export const glassLook = signal<Record<string, string>>({})
@@ -95,7 +91,8 @@ const onEnd = (ev: TransitionEvent | AnimationEvent) => {
   if (ev.pseudoElement || !nearGlass(ev.target)) return
   motion.end(performance.now())
 }
-const touch = () => motion.touch()
+/** The shapes may be elsewhere now, though nothing in the page's own tree said so (the interface was resized). */
+export const glassMoved = () => motion.touch()
 
 /** Listens on the UI root (once): its DOM changes and the motions in it. */
 function watch(root: Element): void {
@@ -105,7 +102,7 @@ function watch(root: Element): void {
   root.addEventListener('transitionrun', onStart as EventListener, true)
   root.addEventListener('animationstart', onStart as EventListener, true)
   for (const type of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) root.addEventListener(type, onEnd as EventListener, true)
-  window.addEventListener('resize', touch)
+  window.addEventListener('resize', glassMoved)
 }
 
 /** Draws liquid glass under `el` until the returned function is called. */
@@ -123,7 +120,7 @@ export function addGlass(el: HTMLElement): () => void {
   entries.push(entry)
   el.dataset.glass = ''
   if (root) watch(root)
-  resizes ??= new ResizeObserver(touch)
+  resizes ??= new ResizeObserver(glassMoved)
   resizes.observe(el)
   motion.touch()
   return () => {

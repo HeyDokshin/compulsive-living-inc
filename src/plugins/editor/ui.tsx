@@ -115,7 +115,7 @@ export function Editor({ api, cfg, kinds }: Props) {
             ))}
           </select>
           <input class="cl-input" value={query} placeholder="Поиск по имени или id" onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
-          <div style={{ height: '46vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <div style={{ height: 'calc(46 * var(--ui-vh))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '3px' }}>
             {entries.slice(0, cfg.listLimit).map((e) => (
               <button
                 key={e.id}
@@ -287,7 +287,7 @@ function Form(p: FormProps) {
                 : (api.content.ownerOf(registry, p.entry.id) ?? '').replace('content:', 'из набора ')}
         </span>
       </div>
-      <div style={{ maxHeight: '46vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '6px' }}>
+      <div style={{ maxHeight: 'calc(46 * var(--ui-vh))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '6px' }}>
         {asText !== null ? (
           <textarea class="cl-input cl-code" rows={18} spellcheck={false} value={asText} onInput={(e) => setAsText((e.target as HTMLTextAreaElement).value)} />
         ) : (

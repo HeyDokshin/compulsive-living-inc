@@ -44,9 +44,11 @@ import { Audio } from './audio/Audio'
 import { Particles } from './fx/Particles'
 import { ViewCulled } from './render/ViewCulled'
 import { createLogger } from './util/log'
+import { fitUiScale } from './ui/scale'
 import { ClockPill, DateCard } from './time/Clock'
 import { RoomTransit } from './session/RoomTransit'
 import { GameCore } from './GameCore'
+import { moonShare } from './time/calendar'
 import { clockSaver } from './time/TimeService'
 import { randomSaver } from './util/RandomStreams'
 import { parseConfigFiles } from './config/files'
@@ -124,7 +126,9 @@ export class Game extends GameCore {
     this.config.setMany('engine', { 'style.postfx': startsWithPostfx() })
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
     this.renderer.sea = () => this.world.sea
+    this.renderer.sky.moon = () => moonShare(this.time.now().ms)
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
+    this.renderer.picker.meant = (hit, passed) => this.hooks.run('world:pick', hit, { passed })
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.groundLift)
     this.input.attach(this.renderer.renderer.domElement)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
@@ -186,6 +190,9 @@ export class Game extends GameCore {
         this.ui.touch.value = this.input.device.value === 'touch'
       }),
     )
+    const fit = () => fitUiScale(this.engineConfig.ui.autoScale)
+    window.addEventListener('resize', fit)
+    this.disposers.push(() => window.removeEventListener('resize', fit))
     this.ui.onWindow = (id, open) => this.events.emit(open ? 'ui:opened' : 'ui:closed', { id })
     this.camera.onZoom = () => this.panel.refresh()
     for (const c of builtinCommands(this)) this.commands.register({ ...c, id: `debug:${c.name}` }, 'engine')
@@ -407,6 +414,7 @@ export class Game extends GameCore {
     Object.assign(this.input.repeat, c.pad.repeat)
     this.input.deadzone = c.pad.deadzone
     this.panel.visible = c.debug.showPanel
+    fitUiScale(c.ui.autoScale)
   }
 
   private wireEvents(): void {

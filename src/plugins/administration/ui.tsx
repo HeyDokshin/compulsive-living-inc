@@ -38,7 +38,7 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
           const hearts = bond.get(id)?.hearts ?? 0
           const leaving = office.leaving(id) >= 0
           return (
-            <div key={id} style={row} data-resident={id}>
+            <div key={id} class="cl-line" data-resident={id}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 800 }}>{nameOf(id)}</div>
                 <div style={soft}>
@@ -139,7 +139,7 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
           )}
           {house && sideRooms.some((r) => r.may === 'tent') && <div style={soft}>{t('ad.rooms.tent')}</div>}
           {house?.rooms().map((room) => (
-            <div key={room.id} style={row} data-room={room.id}>
+            <div key={room.id} class="cl-line" data-room={room.id}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '13px' }}>{t('ad.rooms.room', { name: room.name, w: room.w, d: room.d })}</div>
                 {!room.sides.some((sd) => sd.may === 'tent') && (
@@ -282,13 +282,15 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
     ['growth', t('ad.tab.growth')],
   ]
   return (
-    <div style={{ ...column, gap: '12px', width: 'min(540px, 92vw)', maxHeight: '70vh', overflowY: 'auto' }}>
-      <div role="tablist" aria-label={t('ad.title')} style={row}>
-        {tabs.map(([id, label]) => (
-          <ui.Button key={id} tab secondary={tab !== id} onClick={() => (setTab(id), setNote(''), setAsking(null))}>
-            {label}
-          </ui.Button>
-        ))}
+    <div style={{ ...column, gap: '12px', width: 'min(540px, 92vw)', maxHeight: 'calc(70 * var(--ui-vh))', overflowY: 'auto' }}>
+      <div style={{ ...row, flexWrap: 'wrap' }}>
+        <ui.Tabs label={t('ad.title')}>
+          {tabs.map(([id, label]) => (
+            <ui.Button key={id} tab secondary={tab !== id} onClick={() => (setTab(id), setNote(''), setAsking(null))}>
+              {label}
+            </ui.Button>
+          ))}
+        </ui.Tabs>
         <span style={{ ...soft, marginLeft: 'auto', whiteSpace: 'nowrap' }}>{t('ad.level', { level: s.level })}</span>
       </div>
       {body}

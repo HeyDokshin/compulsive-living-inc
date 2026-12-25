@@ -5,7 +5,7 @@
 {
   entries: [
     // Tools — one per slot, tagged #core:tools and with a kind tag for interactions.
-    { id: 'core:shovel', name: 'Лопата', description: 'Копать ямки, клады и места с трещинками, чистить снег на дорожках, выкапывать кусты, цветы, грядки и саженцы. Рельеф меняет большая лопата.', stack: 1, model: 'core:shovel', held: { anim: 'dig', grip: [2.5, 8.2, 1.5], second: -2.6, tilt: 3.6, use: 4.13, lag: 0.036, recoil: 0.16 }, tags: ['core:tools', 'core:shovels', 'core:diggers'], price: 200 },
+    { id: 'core:shovel', name: 'Лопата', description: 'Копать ямки, клады и места с трещинками, чистить снег, снимать дорожки и настилы, выкапывать кусты, цветы, грядки и саженцы. Рельеф меняет большая лопата.', stack: 1, model: 'core:shovel', held: { anim: 'dig', grip: [2.5, 8.2, 1.5], second: -2.6, tilt: 3.6, use: 4.13, lag: 0.036, recoil: 0.16 }, tags: ['core:tools', 'core:shovels', 'core:diggers'], price: 200 },
     { id: 'core:axe', name: 'Топор', description: 'Рубить деревья и раскалывать камни.', stack: 1, model: 'core:axe', held: { anim: 'chop', grip: [2.5, 2.6, 1.5], second: -1.7, tilt: 0.45, turn: -1.5708, lag: 0.045, recoil: 0.22 }, tags: ['core:tools', 'core:axes'], price: 200 },
     { id: 'core:net', name: 'Сачок', description: 'Ловить насекомых. Подходите медленно!', stack: 1, model: 'core:net', held: { grip: [3.5, 2, 1.5], tilt: 0.4, use: 1.2, lag: 0.025, recoil: 0.08 }, tags: ['core:tools', 'core:nets'], price: 200 },
     { id: 'core:fishing_rod', name: 'Удочка', description: 'Забросьте в воду и подсекайте, когда поплавок нырнёт.', stack: 1, model: 'core:fishing_rod', held: { grip: [1.5, 2, 1.5], tip: [2, 13, 1.5], tilt: 0.6, turn: -1.5708, use: 0, lag: 0.04 }, tags: ['core:tools', 'core:rods'], price: 200 },

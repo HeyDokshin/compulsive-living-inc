@@ -84,6 +84,8 @@ export const Config = z.object({
   seaBackdrop: z.boolean().default(true).meta({ label: 'sea backdrop' }),
   /** Grid cells per tile of the sea backdrop. */
   seaTile: z.number().int().min(4).max(128).default(32).meta({ label: 'sea tile', step: 1 }),
+  /** Time a frame may spend on working out the water's currents anew after the land has changed (ms). */
+  waterBudget: z.number().min(0.5).max(10).default(1.5).meta({ label: 'water field budget (ms)', step: 0.5 }),
   blocks: z
     .object({
       grass: z.string().default('core:grass'),

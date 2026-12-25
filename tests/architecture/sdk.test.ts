@@ -31,7 +31,9 @@ const PUBLIC = [
   'PLACE_KINDS',
   'PlaceFinder',
   'SDK_VERSION',
+  'bankOut',
   'batch',
+  'clearOfLand',
   'computed',
   'daySeed',
   'deepMerge',
@@ -76,6 +78,7 @@ const PUBLIC = [
   'voiceBlip',
   'voiceLine',
   'waterCharacter',
+  'waterCharacterSteps',
   'sampleWaterFlow',
   'z',
 ]

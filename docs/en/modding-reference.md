@@ -142,7 +142,7 @@ In data and code that *look for* a tag, write it with `#`: `{ tag: '#core:fruits
 | `garden:flowers` | flowers |
 | `collection:fish`, `collection:bugs`, `collection:fossils`, `collection:minerals` | finds |
 | `decor:pieces` | furniture |
-| `core:ground`, `core:grassland`, `core:beach`, `core:flora_soil` | blocks: ground, open grass, beach sand, soil where flowers grow |
+| `core:ground`, `core:grassland`, `core:beach`, `core:rock`, `core:flora_soil` | blocks: ground, open grass, beach sand, natural rock (no shovel digs it), soil where flowers grow |
 
 ## Code
 
@@ -172,9 +172,10 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Ingredients | `matches`, `have`, `plan`, `tally` |
 | Deeds | `api.deeds.did(kind, { actor, id, of, count, facts })` tells what somebody did; `api.deeds.on(fn)` hears every plugin's deeds at once, `api.deeds.fits(deed, params)` says whether a deed is what a task asks for (`tag`, `ids`, `place`, or a fact by name), `api.deeds.byPlayer(deed)` whether the player did it. Daily tasks, stories, festivals and the lighthouse count deeds, so a mod's activity counts in all of them: tell `mymod:dance` and give a task `track: 'mymod:dance'`. The game's kinds: `catch`, `pick`, `craft`, `cook`, `sell`, `buy`, `talk`, `gift`, `help`, `donate`, `harvest`, and the engine's `interact`, `open`, `visit`. A mod's kinds carry its id |
 | Chance | `api.random()` for what happens on the island (who moves in, what drops): the plugin's own row of numbers from the island's seed, saved with it, with `pick`, `chance`, `range`, `int`. `pickDaily` (same choice all day), `hash01`, `jitter`, `seededRandom(seed)` (the same row of numbers for the same seed), `daySeed(seed, day)`. `Math.random` only for what decorates a frame |
+| The land as it is drawn | `bankOut` (how far a bank leans out of its blocks at a height), `clearOfLand` (how far a point is from the land; below 0 it is inside) |
 | Plants you draw yourself | `leafSheet` (the vertices and normals of a blade of grass, a leaf, a petal), `stalk` (a round stem) |
 | Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place), `regrowPlot` (the same for a plot that is not square) |
-| Water | `waterCharacter` (where water is still and where it flows), `sampleWaterFlow` (the current's direction and strength at a point) |
+| Water | `waterCharacter` (where water is still and where it flows), `waterCharacterSteps` (the same in small steps, to spread over frames), `sampleWaterFlow` (the current's direction and strength at a point) |
 | Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette` |
 | Drawn patterns | A pattern of the player's own is a grid of `PATTERN_GRID` × `PATTERN_GRID` cells kept in its id (`own:…`): `encodePattern(cells)`, `decodePattern(id)`, `isOwnPattern(id)`; `patternUrl(pattern, color)` is the tile of any pattern as a CSS `url(…)` |
 | Camera | `VIEW_MODES` (`top`, `level`, `eye`), `nextView(mode)`; `api.render.camera.view` reads the view and sets it |
@@ -196,7 +197,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.entities.set(e, name, value)` / `unset(e, name)` / `has(e)` | give an entity a component (checked by its schema), take one away, ask whether the entity is still there |
 | `api.components.define(name, schema, { version, migrations })` | declare a component; it is saved with its entity and upgraded like saved data |
 | `api.interactions` | ask or perform what can be done at a cell |
-| Action tags | An entry of `interactions` may carry `tags`; other plugins know an action by its tag, never by its id, so a mod's action with the same tag counts the same. The game's tags: `core:digs`, `core:holes`, `core:hole_fills`, `core:net_swings`, `core:weeding`, `core:flower_watering`, `core:tree_shakes`, `core:placing`, `core:paving` |
+| Action tags | An entry of `interactions` may carry `tags`; other plugins know an action by its tag, never by its id, so a mod's action with the same tag counts the same. The game's tags: `core:digs`, `core:holes`, `core:hole_fills`, `core:lifts`, `core:net_swings`, `core:weeding`, `core:flower_watering`, `core:tree_shakes`, `core:placing`, `core:paving` |
 | Extension points for mods | A crop of your own: an entry of `farm:crops` under your id (`mymod:radish` is picked as `mymod:radish`, sown from `mymod:seeds_radish`; any number of stages in `stageDays`; the hook `farm:grows` for a growth rule of its own). A villager's activity: an entry of `villagers:activities` (`{ id, place(ctx) }`), named in a schedule by its id. A ground tool: the service `landscaping:ground` (`job`, `work`, `reason`) works a cell by the shovel's rules |
 
 ### Time and logic
@@ -217,7 +218,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 
 Common events: `session:created` (a new island), `session:started` (any island is ready), `time:hour`, `time:day`, `time:season`, `interaction:performed`, `world:blockChanged`, `interior:changed`.
 
-Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `interaction:resolve`, `world:beforeSetBlock`, `entity:beforeSpawn`, `light:adjust`.
+Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick` (which cell a point of the ground under the pointer means; `passed` lists the empty cells the ray went through), `interaction:resolve`, `world:beforeSetBlock`, `entity:beforeSpawn`, `light:adjust`.
 
 ### World
 
@@ -246,7 +247,7 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `interactio
 
 Slots: `screen`, `hud.top`, `hud.topLeft`, `hud.topRight`, `hud.center`, `hud.bottomLeft`, `hud.bottom`, `hud.bottomRight`, `hud.dock`, `hud.time`, and `menu` for the Esc menu.
 
-Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a round cell on glass), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`. `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
+Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a round cell on glass), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`, `Tabs` (a row of `Button tab` on one line that scrolls sideways when it does not fit). `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
 
 ### Services
 

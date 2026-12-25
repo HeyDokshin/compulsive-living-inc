@@ -1,8 +1,11 @@
 /**
  * The living meadow: thick grass tufts on the lawns, clover in clumps, pebbles, shells on the
- * beaches, reeds in the shallows and lily pads on still water — all as instanced geometry, swaying
+ * beaches, reeds in the shallows and lilies on still water — all as instanced geometry, swaying
  * in the weather's wind and parting around whoever walks through. The grass takes the season's
  * colours, hides under the snow, and shrinks into the ground's colour as the camera pulls back.
+ *
+ * Where the ground changes only the plots round it are grown anew (`plots.ts`). While snow lies about, the wildflowers are
+ * over: dry stalks stand in their places.
  *
  * Grass pulled up grows back over the days, and the lawns stand taller and go to seed with the year
  * (`growth.ts`).
@@ -15,10 +18,13 @@
 import { definePlugin, t, type Entity, type InteractionContext } from '@sdk'
 import { bushNear } from './bushSnow'
 import { Config } from './config'
-import { readGround, standing } from './ground'
+import { GroundReader, standing } from './ground'
 import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
+import { lilyReach } from './lilies'
+import { hash } from './noise'
+import { Plots, type Growth } from './plots'
 import { MEADOW_MIGRATIONS, type MeadowSave } from './save'
-import { cellsOf, growMeadow, hash, lawnEdges, Kind, STRIDE, Took, type Meadow, type MeadowGround } from './scatter'
+import { lawnEdges, Kind, KINDS, STRIDE, Took } from './scatter'
 import { MeadowView } from './view'
 
 export { MEADOW_MIGRATIONS } from './save'
@@ -46,17 +52,20 @@ export default definePlugin({
     const growing: Growing = new Map()
     /** Cells whose grass grew last night, and what share of its height that was. */
     const fresh = new Map<number, number>()
-    let cells: Uint8Array | undefined
-    const shells = new Set<number>()
     const cellKey = (x: number, z: number) => x * 65536 + z
-    let meadow: Meadow | undefined
-    let ground: MeadowGround | undefined
+    /** The island as it was read, and what grows there by which rules. */
+    let grown: { reader: GroundReader; plots: Plots; growth: Growth } | undefined
+    /** All of it is to be grown anew; or only round these cells (x, z, x, z…), where the ground changed. */
     let dirty = true
+    const edits: number[] = []
     /** Look again where the lawns end: on coming to the island and each morning, so that nothing springs up beside a path as it is laid. */
     let settle = true
     let taken: Uint8Array | undefined
     let density = -1
     let grass = -1
+    let hills = -1
+    /** Snow lies about: the wildflowers are over. */
+    let withered = false
 
     api.save.register<MeadowSave>({
       version: 3,
@@ -73,12 +82,17 @@ export default definePlugin({
       },
     })
 
+    const lay = (plot: number, meadow: Plots['meadows'][number]) => view.lay(plot, meadow, fresh)
     const rebuild = () => {
       dirty = false
+      edits.length = 0
       density = api.render.vegetationDensity
       grass = api.render.grassDensity
+      hills = api.render.ground.version
       view.loadPacks()
-      ground = readGround(api, cfg, took, planted, growing, ground)
+      const reader = new GroundReader(api, cfg, { took, planted, growing }, grown?.reader.ground)
+      reader.all()
+      const { ground } = reader
       if (settle || !ground.edges) {
         settle = false
         taken = standing(api, ground, taken)
@@ -86,10 +100,10 @@ export default definePlugin({
       }
       const date = api.time.now()
       view.turf(density, grass)
-      meadow = growMeadow(
-        ground,
-        api.world.seed,
-        {
+      const growth: Growth = {
+        seed: api.world.seed,
+        reach: lilyReach(cfg.lily),
+        rules: {
           ...cfg,
           density,
           grass,
@@ -105,14 +119,28 @@ export default definePlugin({
           borderBloom: cfg.blooms.border,
           turf: view.turfBlades > 0 ? throughYear(cfg.turf.year, date.month, date.day) : 0,
           plumes: throughYear(cfg.plumes.year, date.month, date.day),
+          withered: withered ? cfg.blooms.snow.stalks : undefined,
         },
-        meadow,
-      )
-      cells = cellsOf(meadow, ground.sizeX, ground.sizeZ, cells)
-      shells.clear()
-      const lying = meadow.items[Kind.Shell]!
-      for (let i = 0; i < meadow.counts[Kind.Shell]!; i++) shells.add(cellKey(Math.floor(lying[i * STRIDE]!), Math.floor(lying[i * STRIDE + 2]!)))
-      view.build(meadow, fresh)
+      }
+      const plots = new Plots(ground.sizeX, ground.sizeZ, cfg.region)
+      plots.all()
+      view.begin(plots, withered)
+      plots.grow(ground, growth, lay)
+      grown = { reader, plots, growth }
+    }
+    /** The ground changed in these cells: what grows round them, and the rest as it was. */
+    const regrow = () => {
+      if (!grown) return
+      const { reader, plots, growth } = grown
+      for (let i = 0; i < edits.length; i += 2) {
+        reader.column(edits[i]!, edits[i + 1]!)
+        plots.changed(edits[i]!, edits[i + 1]!, growth)
+      }
+      edits.length = 0
+      plots.grow(reader.ground, growth, lay, 0)
+    }
+    const edited = (x: number, z: number) => {
+      if (grown && x >= 0 && z >= 0 && x < grown.plots.sizeX && z < grown.plots.sizeZ) edits.push(x, z)
     }
     const take = (x: number, z: number, what: number) => {
       const k = cellKey(x, z)
@@ -120,23 +148,24 @@ export default definePlugin({
       const rest = what & ~Took.Grass
       if (rest) took.set(k, (took.get(k) ?? 0) | rest)
       if (what & Took.Bush) planted.delete(k)
-      dirty = true
+      edited(x, z)
+      rebuildDelay = 0
     }
     /** Is there any of it to take in that cell (outdoors, not under snow or a building)? */
     const grows = (x: number, z: number, what: number) =>
       !dirty &&
+      !edits.length &&
       !api.interiors.current &&
-      !!cells &&
-      !!ground &&
+      !!grown &&
       x >= 0 &&
       z >= 0 &&
-      x < ground.sizeX &&
-      z < ground.sizeZ &&
-      (cells[x + z * ground.sizeX]! & what) !== 0 &&
+      x < grown.plots.sizeX &&
+      z < grown.plots.sizeZ &&
+      (grown.plots.cells[x + z * grown.plots.sizeX]! & what) !== 0 &&
       !api.world.blockerAt(x, z) &&
       api.render.ground.snowDepth(x + 0.5, z + 0.5) <= cfg.underSnow
     /** Cells with flowers to dig up. */
-    const flowering = () => cells?.reduce((n, c) => n + (c & Took.Bloom ? 1 : 0), 0) ?? 0
+    const flowering = () => grown?.plots.cells.reduce((n, c) => n + (c & Took.Bloom ? 1 : 0), 0) ?? 0
     /** Into the pockets; false (with a word about it) if they are full. */
     const pocket = (actor: Entity, id: string): boolean => {
       if (!api.services.find('items:inventory') || !api.registry('items').has(id)) return true
@@ -153,13 +182,14 @@ export default definePlugin({
       phase: 'render',
       run: ({ dt }) => {
         const c = cfg.bushes.snow
-        if ((sinceBrush += dt) < c.every || !meadow) return
+        if ((sinceBrush += dt) < c.every || !grown) return
         sinceBrush = 0
-        const bushes = meadow.items[Kind.Bush]!
-        const n = meadow.counts[Kind.Bush]!
         for (const e of walkers) {
           const { x, z } = e.transform
-          if (api.render.ground.snowDepth(x, z) < c.deep) continue
+          const meadow = grown.plots.meadows[grown.plots.at(x, z)]
+          if (!meadow || api.render.ground.snowDepth(x, z) < c.deep) continue
+          const bushes = meadow.items[Kind.Bush]!
+          const n = meadow.counts[Kind.Bush]!
           for (let i = bushNear(bushes, n, x, z, c.reach); i >= 0; i = bushNear(bushes, n, x, z, c.reach, i + 1)) {
             const o = i * STRIDE
             if (api.render.weather.shedSnow(bushes[o]!, bushes[o + 2]!, c.radius))
@@ -175,24 +205,25 @@ export default definePlugin({
       phase: 'render',
       after: ['boulders:rebuild'], // no reed grows through a rock
       run: ({ dt }) => {
-        if (dirty) {
-          if (rebuildDelay > 0) rebuildDelay -= dt
-          if (rebuildDelay <= 0 || density !== api.render.vegetationDensity || grass !== api.render.grassDensity) {
-            rebuildDelay = 0
-            rebuild()
+        if (rebuildDelay > 0) rebuildDelay -= dt
+        if (dirty || density !== api.render.vegetationDensity || grass !== api.render.grassDensity) rebuild()
+        else if (edits.length && rebuildDelay <= 0) regrow()
+        else if (grown) {
+          const { reader, plots, growth } = grown
+          // the hills lie differently: the plants stand on them, a few plots a frame
+          if (hills !== api.render.ground.version) {
+            hills = api.render.ground.version
+            plots.all()
           }
-        } else if (density !== api.render.vegetationDensity || grass !== api.render.grassDensity) {
-          rebuild()
+          plots.grow(reader.ground, growth, lay, cfg.squares)
         }
         view.frame(dt)
       },
     })
-    const soon = () => {
-      dirty = true
-      rebuildDelay = 0
-    }
-    const blockSoon = () => {
-      dirty = true
+    const soon = () => void (dirty = true)
+    /** …once the edits pause for a moment (the rocks wait as long: no reed grows through one). */
+    const editedSoon = (x: number, z: number) => {
+      edited(x, z)
       if (rebuildDelay <= 0) rebuildDelay = 0.2
     }
     api.events.on('world:generated', () => {
@@ -219,14 +250,26 @@ export default definePlugin({
       view.morning()
     })
     api.events.on('content:loaded', () => view.loadPacks())
-    api.events.on('world:blockChanged', blockSoon)
-    api.events.on('trails:changed', soon)
+    // (rooms lie off the island: what changes in them is none of these cells)
+    api.events.on('world:blockChanged', ({ x, z }) => editedSoon(x, z))
+    api.events.on('trails:changed', () => grown?.reader.worn(editedSoon))
+    // wildflowers do not stand in bloom amid the snow
+    api.events.on('seasons:cover', ({ snow }) => {
+      const { over, back } = cfg.blooms.snow
+      const now = withered ? snow > back : snow > over
+      if (now === withered) return
+      withered = now
+      soon()
+    })
     const solid = api.entities.query('blocker', 'transform')
-    const onBuilding = (e: { blocker?: { w?: number; d?: number } }) => {
-      if (e.blocker && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1) blockSoon()
+    const stands = (e: { blocker?: { w?: number; d?: number }; transform?: { x: number; z: number } }) => {
+      if (!e.blocker || !e.transform) return
+      const { w = 1, d = 1 } = e.blocker
+      const { x, z } = e.transform
+      for (let i = Math.floor(x - w / 2); i <= Math.floor(x + w / 2); i++) for (let j = Math.floor(z - d / 2); j <= Math.floor(z + d / 2); j++) editedSoon(i, j)
     }
-    solid.onAdded(onBuilding)
-    solid.onRemoved(onBuilding)
+    solid.onAdded(stands)
+    solid.onRemoved(stands)
 
     // Pick up grass tufts on lawns as weeds to tidy up the island (empty hand).
     api.registry('interactions').register({
@@ -244,7 +287,14 @@ export default definePlugin({
         take(ctx.x, ctx.z, Took.Grass)
       },
     })
-    const isShell = (ctx: InteractionContext) => shells.has(cellKey(ctx.x, ctx.z))
+    /** Is it a shell that lies there? */
+    const isShell = ({ x, z }: InteractionContext) => {
+      const meadow = grown?.plots.meadows[grown.plots.at(x, z)]
+      if (!meadow) return false
+      const lying = meadow.items[Kind.Shell]!
+      for (let i = 0; i < meadow.counts[Kind.Shell]!; i++) if (Math.floor(lying[i * STRIDE]!) === x && Math.floor(lying[i * STRIDE + 2]!) === z) return true
+      return false
+    }
     api.registry('interactions').register({
       id: 'meadow:pick_stone',
       tool: null,
@@ -309,7 +359,8 @@ export default definePlugin({
       run: (ctx) => {
         if (api.services.find('items:inventory')?.remove(ctx.actor, ctx.held!, 1) !== 1) return false
         planted.add(cellKey(ctx.x, ctx.z))
-        dirty = true
+        edited(ctx.x, ctx.z)
+        rebuildDelay = 0
       },
     })
     // Pulling a weed entity also clears any meadow grass tufts on that same cell
@@ -329,10 +380,12 @@ export default definePlugin({
     api.commands.register({
       name: 'meadow',
       description: 'Сколько на лугу пучков травы, клевера, камешков, ракушек, тростника и кувшинок',
-      run: () =>
-        meadow
-          ? `tufts ${meadow.counts[Kind.Tuft]}, clover ${meadow.counts[Kind.Clover]}, pebbles ${meadow.counts[Kind.Pebble]}, shells ${meadow.counts[Kind.Shell]}, reeds ${meadow.counts[Kind.Reed]}, lilies ${meadow.counts[Kind.Lily]}, bushes ${meadow.counts[Kind.Bush]}, flowers ${meadow.counts[Kind.Bloom]} in ${flowering()} cells, turf ${meadow.counts[Kind.Turf]} × ${view.turfBlades} blades, gone to seed ${meadow.counts[Kind.Plume]}, growing back ${growing.size}`
-          : 'no meadow yet',
+      run: () => {
+        if (!grown) return 'no meadow yet'
+        const n = Array.from({ length: KINDS }, () => 0)
+        for (const m of grown.plots.meadows) m.counts.forEach((c, k) => (n[k]! += c))
+        return `tufts ${n[Kind.Tuft]}, clover ${n[Kind.Clover]}, pebbles ${n[Kind.Pebble]}, shells ${n[Kind.Shell]}, reeds ${n[Kind.Reed]}, lilies ${n[Kind.Lily]}, bushes ${n[Kind.Bush]}, flowers ${n[Kind.Bloom]} in ${flowering()} cells, turf ${n[Kind.Turf]} × ${view.turfBlades} blades, gone to seed ${n[Kind.Plume]}, growing back ${growing.size}`
+      },
     })
   },
 })

@@ -1,8 +1,8 @@
 /**
  * What grows where on the meadow, decided per cell from a hash of the cell and the world's seed (no
  * random sequence): grass tufts thick on lawns in drifting patches, clover in clumps, a pebble here
- * and there, shells on the beaches, reeds in the shallows along the banks, lily pads on still water
- * a little way out. The same world always gets the same meadow, an edit changes only the cells it
+ * and there, shells on the beaches, reeds in the shallows along the banks, lilies on still water
+ * (`lilies.ts`). The same world always gets the same meadow, an edit changes only the cells it
  * touches, and nothing has to be saved.
  *
  * Plants keep off a cell's rounded edges where the ground drops away (the rounded mesh sinks there),
@@ -10,39 +10,9 @@
  */
 
 import { tallness, thickness } from './growth'
-
-/** What tops each column. */
-export const enum Top {
-  None = 0,
-  Lawn = 1,
-  Sand = 2,
-  Water = 3,
-}
-
-export interface MeadowGround {
-  sizeX: number
-  sizeZ: number
-  /** Per column (x + z·sizeX): Y where things stand (above the highest solid block). */
-  land: Int16Array
-  /** Per column: what tops it (`Top`). For water, `land` is the bed's top and `surface` the water's. */
-  top: Uint8Array
-  /** Per column: Y of the water's surface (0 when dry). */
-  surface: Int16Array
-  /** Per column: 1 where nothing may grow (paths, buildings, things standing there). */
-  blocked?: Uint8Array
-  /** Per column: what was taken from there (`Took` flags): it doesn't grow back. */
-  took?: Uint8Array
-  /** Per column: how far pulled-up grass has grown back (0 = bare … 255 = all of it). */
-  grown?: Uint8Array
-  /** Per column: 1 where a bush was planted. */
-  planted?: Uint8Array
-  /** Per column: 1 where the lawn ends (`lawnEdges`), as it was when last looked at; worked out on the spot if left out. */
-  edges?: Uint8Array
-  /** Per column: how worn the ground is (0…255, trails): the grass thins out and stops; gravel shows. */
-  worn?: Uint8Array
-  /** Is a place inside a rock, between two heights? A reed does not grow through one. */
-  rock?: (x: number, z: number, low: number, high: number) => boolean
-}
+import { Top, nearLand, type Area, type MeadowGround } from './land'
+import { lilyAt, type Lily, type LilyRules } from './lilies'
+import { hash, patch } from './noise'
 
 /** What can be taken out of a cell of the meadow. */
 export const Took = { Grass: 1, Stone: 2, Bush: 4, Bloom: 8, All: 15 } as const
@@ -57,9 +27,10 @@ export interface MeadowRules {
   clover: number
   pebbles: number
   shells: number
-  /** Chance per bank cell (water beside land) of reeds; per open-water cell near the bank of a lily pad. */
+  /** Chance per bank cell (water beside land) of reeds. */
   reeds: number
-  lilies: number
+  /** Where lilies float (none if left out). */
+  lily?: LilyRules
   /** Overall share (the quality level's vegetation density). */
   density: number
   /** The grass alone, over that: how many times thicker its tufts stand (the quality level's; 1 if absent). */
@@ -94,6 +65,8 @@ export interface MeadowRules {
   turf?: number
   /** The share of lawn cells whose grass has gone to seed. */
   plumes?: number
+  /** Snow lies about: no wildflower is in bloom. Where they grew a dry stalk stands in this share of the cells (left out: they bloom). */
+  withered?: number
 }
 
 /** One thing that grows or lies there: kinds are drawn one mesh each. */
@@ -124,33 +97,12 @@ export interface Meadow {
 
 export const STRIDE = 6
 
-/** A hash of integers to 0…1 (one stream per `k`). */
-export function hash(x: number, z: number, k: number, seed: number): number {
-  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(z | 0, 0x165667b1) ^ Math.imul(k | 0, 0x9e3779b1) ^ Math.imul(seed | 0, 0x85ebca77)
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
-  h = Math.imul(h ^ (h >>> 12), 0x297a2d39)
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296
-}
-
-/** Smooth value noise in 0…1 over the hash. */
-export function patch(x: number, z: number, seed: number): number {
-  const x0 = Math.floor(x)
-  const z0 = Math.floor(z)
-  let fx = x - x0
-  let fz = z - z0
-  fx = fx * fx * (3 - 2 * fx)
-  fz = fz * fz * (3 - 2 * fz)
-  const a = hash(x0, z0, 99, seed)
-  const b = hash(x0 + 1, z0, 99, seed)
-  const c = hash(x0, z0 + 1, 99, seed)
-  const d = hash(x0 + 1, z0 + 1, 99, seed)
-  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz
-}
-
 /** How far in from a side where the ground drops away (or water starts) things keep. */
 const EDGE = 0.28
 /** …unless it is a straight edge, no corner of it cut round: there the grass goes nearly to the brink. */
 const BRINK = 0.1
+/** A bush keeps its middle this far from a rock (blocks, for one of the usual size). */
+const BUSH_OFF = 0.12
 /** …and from any side at all. */
 const INSET = 0.04
 const MAX_PER_CELL = 10
@@ -180,8 +132,8 @@ export function lawnEdges(g: MeadowGround, taken?: Uint8Array, out?: Uint8Array)
   return edges
 }
 
-/** Grow the meadow over a piece of ground. Pass `out` to reuse its arrays. */
-export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: Meadow): Meadow {
+/** Grow the meadow over a piece of ground, or over an `area` of it alone. Pass `out` to reuse its arrays. */
+export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: Meadow, area?: Area): Meadow {
   const m: Meadow = out ?? { items: Array.from({ length: KINDS }, () => new Float32Array(0)), counts: new Int32Array(KINDS) }
   m.counts.fill(0)
   const { sizeX, sizeZ } = g
@@ -189,6 +141,8 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
   const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < sizeX && z < sizeZ
   const free = (i: number) => !g.blocked || g.blocked[i] === 0
   const push = (k: Kind, x: number, y: number, z: number, turn: number, size: number, tint: number) => {
+    // nothing grows out of a rock (reeds and lilies have looked for a free place already; turf is the ground of its cell)
+    if (k !== Kind.Turf && k !== Kind.Reed && k !== Kind.Lily && g.rock?.(x, z, k === Kind.Bush ? BUSH_OFF * size : 0, y, y + 0.5)) return
     const n = m.counts[k]!
     let a = m.items[k]!
     if ((n + 1) * STRIDE > a.length) {
@@ -228,20 +182,12 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
     box[2] = z + (n ? edge : INSET)
     box[3] = z + 1 - (s ? edge : INSET)
   }
-  const nearLand = (x: number, z: number, reach: number) => {
-    for (let dz = -reach; dz <= reach; dz++)
-      for (let dx = -reach; dx <= reach; dx++) {
-        if (!inside(x + dx, z + dz)) continue
-        const t = g.top[at(x + dx, z + dz)]
-        if (t === Top.Lawn || t === Top.Sand) return true
-      }
-    return false
-  }
-
+  const lily: Lily = { x: 0, z: 0, size: 1 }
   const edges = r.borderBush || r.borderBloom ? (g.edges ?? lawnEdges(g)) : null
 
-  for (let z = 0; z < sizeZ; z++)
-    for (let x = 0; x < sizeX; x++) {
+  const { x0, z0, x1, z1 } = area ?? { x0: 0, z0: 0, x1: sizeX, z1: sizeZ }
+  for (let z = z0; z < z1; z++)
+    for (let x = x0; x < x1; x++) {
       const i = at(x, z)
       if (!free(i)) continue
       const top = g.top[i]
@@ -383,6 +329,19 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
               if (hash(x, z, 100, seed) < want - n) n++
               if (n) n += Math.floor((r.bloomClump ?? 0) * r.density + hash(x, z, 101, seed))
               const hue = patch(x * 0.045 + 300, z * 0.045 + 17, seed)
+              if (r.withered !== undefined) {
+                if (n && grown >= 1 && hash(x, z, 171, seed) < r.withered)
+                  push(
+                    Kind.Plume,
+                    mid(box, 0, hash(x, z, 130, seed)),
+                    y,
+                    mid(box, 2, hash(x, z, 140, seed)),
+                    hash(x, z, 150, seed) * 6.283,
+                    0.6 + 0.45 * hash(x, z, 160, seed),
+                    hash(x, z, 172, seed),
+                  )
+                n = 0
+              }
               for (let k = 0; k < Math.min(n, 5); k++) {
                 const own = hash(x, z, 110 + k, seed)
                 // (a few of the kinds next to the patch's own)
@@ -426,31 +385,19 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         }
       } else if (top === Top.Water) {
         const s = g.surface[i]!
-        const depth = s - y
+        const depth = Math.ceil(s) - y
         if (depth <= 0) continue
         // reeds stand in the shallows right by the bank, in clumps along it
-        if (depth <= 2 && nearLand(x, z, 1)) {
-          const along = patch(x * 0.35 + 5, z * 0.35, seed)
-          if (hash(x, z, 80, seed) < r.reeds * r.density * along * 2) {
-            const n = 2 + Math.floor(hash(x, z, 81, seed) * 3)
-            for (let k = 0; k < n; k++) {
-              const rx = x + 0.15 + 0.7 * hash(x, z, 82 + k, seed)
-              const rz = z + 0.15 + 0.7 * hash(x, z, 90 + k, seed)
-              if (g.rock?.(rx, rz, y, s + 1)) continue
-              push(Kind.Reed, rx, y, rz, hash(x, z, 98 + k, seed) * 6.283, 0.7 + 0.6 * hash(x, z, 106 + k, seed), (s - y) / 2)
-            }
+        if (depth <= 2 && nearLand(g, x, z, 1) && hash(x, z, 80, seed) < r.reeds * r.density * patch(x * 0.35 + 5, z * 0.35, seed) * 2) {
+          const n = 2 + Math.floor(hash(x, z, 81, seed) * 3)
+          for (let k = 0; k < n; k++) {
+            const rx = x + 0.15 + 0.7 * hash(x, z, 82 + k, seed)
+            const rz = z + 0.15 + 0.7 * hash(x, z, 90 + k, seed)
+            if (g.rock?.(rx, rz, 0, y, s + 1)) continue
+            push(Kind.Reed, rx, y, rz, hash(x, z, 98 + k, seed) * 6.283, 0.7 + 0.6 * hash(x, z, 106 + k, seed), depth / 2)
           }
-        } else if (!nearLand(x, z, 1) && nearLand(x, z, 3) && hash(x, z, 120, seed) < r.lilies * r.density) {
-          // lily pads a little way out, on the surface
-          push(
-            Kind.Lily,
-            x + 0.2 + 0.6 * hash(x, z, 121, seed),
-            s,
-            z + 0.2 + 0.6 * hash(x, z, 122, seed),
-            hash(x, z, 123, seed) * 6.283,
-            0.7 + 0.5 * hash(x, z, 124, seed),
-            hash(x, z, 125, seed),
-          )
+        } else if (r.lily && lilyAt(g, x, z, seed, r.lily, lily)) {
+          push(Kind.Lily, lily.x, s, lily.z, hash(x, z, 123, seed) * 6.283, lily.size, hash(x, z, 125, seed))
         }
       }
     }
@@ -484,10 +431,8 @@ export function commonKinds(counts: Int32Array, n: number, few: number): Int32Ar
   return to
 }
 
-/** What stands in each cell (`Took` flags; a shell counts as a stone), so it can be taken. Reuses `out` when it fits. */
-export function cellsOf(m: Meadow, sizeX: number, sizeZ: number, out?: Uint8Array): Uint8Array {
-  const n = sizeX * sizeZ
-  const cells = out && out.length === n ? out.fill(0) : new Uint8Array(n)
+/** What stands in each cell (`Took` flags; a shell counts as a stone), so it can be taken: added to what `cells` holds. */
+export function cellsOf(m: Meadow, sizeX: number, sizeZ: number, cells = new Uint8Array(sizeX * sizeZ)): Uint8Array {
   for (let k = 0; k < KINDS; k++) {
     const flag = FLAG[k]!
     if (!flag) continue

@@ -21,6 +21,8 @@ export interface WeatherDef extends RegistryEntry {
   frost: number
   /** Shadows of passing clouds on the ground (0…1). */
   clouds: number
+  /** How much of the sky clouds cover (0…1); as `clouds` if not said. */
+  cover?: number
   waters: boolean
 }
 

@@ -7,9 +7,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { uiPrefs } from './prefs'
 import { useSlotDrag, type SlotDragProps } from './slotDrag'
 
+/** A small pill of the HUD, of the same glass as the rest of it. */
 export function Pill({ children, title }: { children: ComponentChildren; title?: string }) {
+  const glass = useGlass()
   return (
-    <div class="cl-pill" title={title}>
+    <div class="cl-pill cl-lg" ref={glass} title={title}>
       {children}
     </div>
   )
@@ -48,7 +50,7 @@ export function Button(props: {
   onClick?: () => void
   secondary?: boolean
   disabled?: boolean
-  /** One of a row of tabs (the one not `secondary` is open): a gamepad's LB and RB go through them. */
+  /** One of a row of tabs (`Tabs`; the one not `secondary` is open): a gamepad's LB and RB go through them. */
   tab?: boolean
   /** One of a row of choices of a setting (the one not `secondary` is the chosen one). */
   option?: boolean
@@ -119,7 +121,7 @@ export function ItemSlot(props: {
 
 /**
  * A round cell on glass (the pockets, the quick bar): a thing's picture, how many of it. `held` — the
- * one in the hands (dark); `carried` — picked to be put elsewhere without a pointer (ringed).
+ * one in the hands (lit and ringed); `carried` — picked to be put elsewhere without a pointer (ringed).
  * `onSecond`: a right click, a gamepad's X.
  */
 export function Cell(props: {
@@ -331,3 +333,4 @@ export { useGlass, waveEdge }
 export { useSlotDrag }
 export type { SlotDragOptions, SlotDragProps, SlotRef } from './slotDrag'
 export { FinishPicker } from './FinishPicker'
+export { Tabs } from './Tabs'

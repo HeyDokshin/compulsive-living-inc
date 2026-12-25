@@ -31,6 +31,7 @@ describe('what is held on the graphics card is freed with its owner', () => {
     const cfg = EngineConfigSchema.parse({}).fx.glass
     const internals = glass as unknown as {
       frost: { dispose: () => void; width: number; height: number } | null
+      small: { dispose: () => void } | null
       frostGeo: { dispose: () => void }
       picture: { dispose: () => void } | null
       glassMaterial: { uniforms: { uScene: { value: unknown }; uFrost: { value: unknown } } }
@@ -55,9 +56,11 @@ describe('what is held on the graphics card is freed with its owner', () => {
 
     const picSpy = vi.spyOn(internals.picture!, 'dispose')
     const frostSpy = vi.spyOn(internals.frost!, 'dispose')
+    const smallSpy = vi.spyOn(internals.small!, 'dispose')
     glass.apply({ ...cfg, enabled: false })
     expect(picSpy).toHaveBeenCalledTimes(1)
     expect(frostSpy).toHaveBeenCalledTimes(1)
+    expect(smallSpy).toHaveBeenCalledTimes(1)
     expect(internals.picture).toBeNull()
     expect(internals.frost).toBeNull()
     expect(internals.glassMaterial.uniforms.uScene.value).toBeNull()

@@ -12,7 +12,7 @@ import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
 import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
 import { UI_CSS } from './theme'
 import { Holds } from '../control/Holds'
-import { glassLook, liquidGlass } from './glass'
+import { glassLook, liquidGlass, useGlass } from './glass'
 import { cancelSlotDrag } from './slotDrag'
 import { LEAVE_MS, WindowLayer, type WindowDef } from './WindowLayer'
 
@@ -579,14 +579,21 @@ function LoadingLayer({ host }: { host: UiHost }) {
   return host.loading.value ? <Loading veil={host.loading.value} /> : null
 }
 
+function Toast({ toast: t }: { toast: ToastEntry }) {
+  const glass = useGlass()
+  return (
+    <div class={`cl-toast cl-lg${t.leaving ? ' leaving' : ''}`} ref={glass}>
+      {t.icon && (isImageUrl(t.icon) ? <img src={t.icon} alt="" /> : <span class="cl-toast-icon">{t.icon}</span>)}
+      {t.text}
+    </div>
+  )
+}
+
 function ToastLayer({ host }: { host: UiHost }) {
   return (
     <div class="cl-toasts">
       {host.toasts.value.map((t) => (
-        <div key={t.key} class={`cl-toast${t.leaving ? ' leaving' : ''}`}>
-          {t.icon && (isImageUrl(t.icon) ? <img src={t.icon} alt="" /> : <span class="cl-toast-icon">{t.icon}</span>)}
-          {t.text}
-        </div>
+        <Toast key={t.key} toast={t} />
       ))}
     </div>
   )

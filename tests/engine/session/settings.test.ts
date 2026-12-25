@@ -115,13 +115,14 @@ describe('graphics options', () => {
     expect(mine['fx.bloom.enabled']).toBe(false)
     expect(mine['render.shadowMapSize']).toBe(QUALITY_PRESETS.ultra['render.shadowMapSize'])
   })
-  it('applies saved cloud choices without a launch flag and only on the HDR pipeline', () => {
+  it('draws clouds on every level with the HDR picture unless the player or the launch flag says no', () => {
     const option = GRAPHICS_OPTIONS.find((o) => o.id === 'clouds')!
     for (const quality of ['medium', 'high', 'ultra'] as const) {
-      expect(activeChoice(option, effectiveValues(quality, {}, ''))).toBe('cloudsOff')
-      expect(activeChoice(option, effectiveValues(quality, { clouds: 'cloudsOn' }, ''))).toBe('cloudsOn')
+      expect(activeChoice(option, effectiveValues(quality, {}, ''))).toBe('cloudsOn')
+      expect(activeChoice(option, effectiveValues(quality, { clouds: 'cloudsOff' }, ''))).toBe('cloudsOff')
+      expect(activeChoice(option, effectiveValues(quality, {}, '?clouds=0'))).toBe('cloudsOff')
     }
-    expect(activeChoice(option, effectiveValues('low', { clouds: 'cloudsOn' }, ''))).toBe('cloudsOff')
+    for (const search of ['', '?clouds=layers']) expect(activeChoice(option, effectiveValues('low', { clouds: 'cloudsOn' }, search))).toBe('cloudsOff')
     expect(activeChoice(option, effectiveValues('ultra', { clouds: 'cloudsOff' }, '?living=1'))).toBe('cloudsOff')
   })
 })
@@ -157,7 +158,7 @@ describe('experimental rendering profile', () => {
     for (const q of ['low', 'medium', 'high'] as const) {
       const values = effectiveValues(q, {}, '?living=1&volume=1')
       expect(values['fx.haze.volume']).toBe(q === 'high')
-      expect(values['fx.sky.cloudMode']).toBe('off')
+      expect(values['fx.sky.cloudMode']).toBe(QUALITY_PRESETS[q]['fx.sky.cloudMode'])
       expect(values['render.vegetation.foliageLight']).toBe(0)
       expect(values['render.water.sceneReflections']).toBe(false)
       expect(values['render.water.sceneRefraction']).toBe(false)
@@ -180,7 +181,7 @@ describe('experimental rendering profile', () => {
     expect(effectiveValues('ultra', {}, '?volume=0')['fx.haze.volume']).toBe(false)
     const on = effectiveValues('ultra', {}, '?living=1')
     expect(on['fx.haze.volume']).toBe(true)
-    expect(base['fx.sky.cloudMode']).toBe('off')
+    expect(base['fx.sky.cloudMode']).toBe('volume')
     expect(on['fx.sky.cloudMode']).toBe('volume')
     expect(effectiveValues('ultra', {}, '?living=1&clouds=layers')['fx.sky.cloudMode']).toBe('layers')
     expect(effectiveValues('ultra', {}, '?living=1&clouds=0')['fx.sky.cloudMode']).toBe('off')
@@ -198,5 +199,24 @@ describe('experimental rendering profile', () => {
     const cfg = new ConfigService()
     cfg.define('engine', EngineConfigSchema, 'engine')
     expect(() => cfg.setMany('engine', on)).not.toThrow()
+  })
+})
+
+describe('the size of the interface', () => {
+  it('goes by the window for whoever never chose one', () => {
+    expect(DEFAULT_SETTINGS.uiScale).toBe('auto')
+    // the old default, written down with every other setting
+    expect(readSettings({ uiScale: 1 }).uiScale).toBe('auto')
+    expect(readSettings({ uiScale: 1, revision: 1 }).uiScale).toBe('auto')
+    expect(readSettings({ master: 0.3 }).uiScale).toBe('auto')
+  })
+
+  it('stays as the player chose it', () => {
+    for (const uiScale of [0.85, 1.15, 1.3, 1.5]) {
+      expect(readSettings({ uiScale }).uiScale).toBe(uiScale)
+      expect(readSettings({ uiScale, revision: 1 }).uiScale).toBe(uiScale)
+    }
+    // 100% picked by hand since there is a choice of 'auto'
+    expect(readSettings({ uiScale: 1, revision: DEFAULT_SETTINGS.revision }).uiScale).toBe(1)
   })
 })

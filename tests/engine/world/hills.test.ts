@@ -204,4 +204,22 @@ describe('small hills field', () => {
     }
     expect(deckSum).toBeGreaterThan(bldgSum)
   })
+
+  it('changes only beside a cell that turns to water, not across the island', () => {
+    const sea = (x: number, z: number) => Math.hypot(x - 48, z - 48) > 40
+    const cell = [70, 30] as const // on the coast side of a slope
+    const before = buildHillField({ sizeX: 96, sizeZ: 96, isWater: sea, params })
+    const after = buildHillField({ sizeX: 96, sizeZ: 96, isWater: (x, z) => sea(x, z) || (x === cell[0] && z === cell[1]), params })
+    // the water's own flat rim, and at most the one hill that stood there
+    const reach = 6 + 1.28 * 1.26 * 16
+    let moved = 0
+    for (let z = 0; z <= 96; z++)
+      for (let x = 0; x <= 96; x++) {
+        const i = x + z * 97
+        if (before.heights[i] === after.heights[i]) continue
+        moved++
+        expect(Math.hypot(x - cell[0], z - cell[1]), `${x},${z}`).toBeLessThan(reach)
+      }
+    expect(moved).toBeGreaterThan(0)
+  })
 })

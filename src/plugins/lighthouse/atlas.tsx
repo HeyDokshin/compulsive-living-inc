@@ -73,7 +73,7 @@ function Story(props: Props) {
   const chapters = props.chapters.all().sort((a, b) => a.order - b.order)
   const light = s.choices.light && LIGHT_NAMES[s.choices.light]
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxHeight: '60vh', overflowY: 'auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxHeight: 'calc(60 * var(--ui-vh))', overflowY: 'auto' }}>
       {chapters.map((ch, i) => {
         const qs = order.filter((q) => q.chapter === ch.id)
         const shown = qs.filter((q) => s.done.includes(q.id) || q === active)

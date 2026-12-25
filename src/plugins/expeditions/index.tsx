@@ -831,7 +831,9 @@ export default definePlugin({
           )
         const read = placeList().map((p) => ({ p, list: notesOf(p.id).filter((n) => progress.notes.includes(n.id)) }))
         return (
-          <div style={{ width: 'min(520px, 88vw)', display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '60vh', overflowY: 'auto' }}>
+          <div
+            style={{ width: 'min(520px, 88vw)', display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: 'calc(60 * var(--ui-vh))', overflowY: 'auto' }}
+          >
             {read.every((r) => !r.list.length) && <div style={{ color: 'var(--ui-text-soft)' }}>{t('exp.no_notes')}</div>}
             {read
               .filter((r) => r.list.length)

@@ -1,13 +1,13 @@
 /**
  * Landscaping: paths and the shape of the land.
  * - Path kits (content/landscaping/landscaping.paths.json5) pave a cell of grass, sand or soil; the
- *   action on a path, the same kit or the big shovel in hand, lifts it and gives the kit back.
+ *   action on a path, the same kit or a shovel in hand, lifts it and gives the kit back.
  * - The small shovel (`#core:shovels`) digs holes where one stands level; either shovel fills them again.
  * - The big shovel (`#core:big_shovels`, sold by Тоша) shapes the land as it is set to: puts land on or takes it
  *   off (`terraform.ts` has the rules). What a shovel is about to do is drawn on the cell; where it can't, red and why.
  */
 import { pavingDyes } from './dyes'
-import { type Finish, definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry, registerStrings, t as tr } from '@sdk'
+import { type Finish, definePlugin, signal, ui, z, type InteractionContext, type InteractionDef, type RegistryEntry, registerStrings, t as tr } from '@sdk'
 import { createPreview, type PreviewShape } from './preview'
 import { isJob, shovelJob, TERRAFORM_MODES, type Job, type Refusal, type ShovelMode, type Spot, type TerraformMode } from './terraform'
 import english from './landscaping.en.json'
@@ -36,6 +36,8 @@ export interface GroundWork {
   work(ctx: InteractionContext, mode: ShovelMode): boolean
   /** A refusal in words, for a label or a toast. */
   reason(refusal: Refusal): string
+  /** Was land put on there: does the column stand higher than the island had it? */
+  raised(x: number, z: number): boolean
 }
 
 declare module '@sdk' {
@@ -78,6 +80,8 @@ const REFUSALS: Record<Refusal, string> = {
   path: 'Сначала снимите дорожку',
   water: 'Здесь вода',
   hard: 'Здесь слишком твёрдо',
+  rock: 'Это скала: её не выкопать',
+  built: 'Это часть постройки: её не снять',
   thing: 'Здесь что-то стоит',
   self: 'Вы сами тут стоите',
   uneven: 'Ямку копают там, где стоят: на том же уровне',
@@ -258,11 +262,8 @@ export default definePlugin({
         api.world.setBlock(ctx.x, ctx.y, ctx.z, p.block)
       },
     })
-    interactions.register({
-      id: 'landscaping:unpave',
-      tool: '#landscaping:path_tools',
-      button: 'secondary',
-      priority: 30,
+    const unpave: Omit<InteractionDef, 'id'> = {
+      tags: ['core:lifts'],
       label: 'Снять дорожку',
       sound: 'core:dig',
       particles: 'core:clods',
@@ -270,7 +271,7 @@ export default definePlugin({
       when: (ctx) => outdoors() && byBlock().has(ctx.block),
       run: (ctx) => {
         const p = byBlock().get(ctx.block)!
-        if (inventory().add(ctx.actor, p.id, 1, { quiet: true, finish: dyes.get(key(ctx.x, ctx.z)) }) > 0) {
+        if (inventory().add(ctx.actor, p.id, 1, { moved: true, finish: dyes.get(key(ctx.x, ctx.z)) }) > 0) {
           api.ui.toast(tr('Карманы полны'))
           return false
         }
@@ -279,7 +280,10 @@ export default definePlugin({
         dyes.delete(key(ctx.x, ctx.z))
         repaint()
       },
-    })
+    }
+    interactions.register({ ...unpave, id: 'landscaping:unpave', tool: '#landscaping:path_tools', button: 'secondary', priority: 30 })
+    // the small shovel takes what lies on the path and the snow first: never a choice of two
+    interactions.register({ ...unpave, id: 'landscaping:unpave_bare', tool: '#core:shovels', priority: -1 })
 
     // --- the shovels --------------------------------------------------------------------------
     const blocks = api.registry('blocks')
@@ -296,6 +300,13 @@ export default definePlugin({
       waterBy: 0,
     }
     const wet = (x: number, y: number, z: number) => blocks.isTagged(api.world.getBlock(x, y, z), '#core:liquid')
+    const groundOf = ({ x, y, z, block }: InteractionContext): Spot['ground'] => {
+      if (cfg.pavable.includes(block)) return 'soil'
+      if (byBlock().has(block)) return 'path'
+      if (wet(x, y, z)) return 'water'
+      if (blocks.isTagged(block, '#core:rock')) return 'rock'
+      return blocks.get(block)?.laid ? 'built' : 'hard'
+    }
     /** What a shovel in this mode would do there, or why it wouldn't. */
     const jobAt = (ctx: InteractionContext, m: ShovelMode) => {
       if (!outdoors() || !original) return 'hard'
@@ -306,9 +317,11 @@ export default definePlugin({
       s.original = original[x + z * api.world.sizeX] ?? s.stand
       s.feet = t?.y ?? s.stand
       s.hole = !!holes.at(x, z)
-      s.ground = cfg.pavable.includes(ctx.block) ? 'soil' : byBlock().has(ctx.block) ? 'path' : wet(x, y, z) ? 'water' : 'hard'
+      s.ground = groundOf(ctx)
       s.self = !!t && Math.floor(t.x) === x && Math.floor(t.z) === z
-      s.thing = ctx.entities.length > 0 || !!api.world.blockerAt(x, z) || (!s.hole && api.hooks.run('movement:blocked', false, { x, y: y + 1, z }))
+      // (what was dropped into a hole comes up as it is filled)
+      s.thing =
+        ctx.entities.some((e) => !s.hole || !e.item) || !!api.world.blockerAt(x, z) || (!s.hole && api.hooks.run('movement:blocked', false, { x, y: y + 1, z }))
       s.level = true
       s.holeBy = s.waterBy = 0
       const waterAt = (nx: number, nz: number) => {
@@ -367,6 +380,7 @@ export default definePlugin({
         return job.op === 'raise' ? raise(ctx, job.step) : lower(ctx, job.step)
       },
       reason: (refusal) => tr(REFUSALS[refusal]),
+      raised: (x, z) => api.world.surfaceY(x, z) > (shaped.get(key(x, z)) ?? Infinity),
     })
     const shovel = { tool: '#core:big_shovels', sound: 'core:dig', particles: 'core:clods', particleColor: 'block' as const }
     interactions.register({
@@ -442,10 +456,12 @@ export default definePlugin({
     api.ui.slot(
       'hud.bottomRight',
       () =>
-        showModes.value ? (
+        showModes.value || why.value ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
             {why.value ? <ui.Pill>{why.value}</ui.Pill> : null}
-            <ui.Modes items={modes} value={mode.value} onPick={(id) => isTerraform(id) && setMode(id)} hint={api.input.keyLabel(modeKey)} />
+            {showModes.value ? (
+              <ui.Modes items={modes} value={mode.value} onPick={(id) => isTerraform(id) && setMode(id)} hint={api.input.keyLabel(modeKey)} />
+            ) : null}
           </div>
         ) : null,
       { order: -10 },
@@ -486,7 +502,7 @@ export default definePlugin({
         shape.as = 'put'
         shape.y = holes.at(ctx.x, ctx.z)?.y ?? ctx.y + 1
         shape.h = 1
-      } else if (def.id === 'landscaping:hole') shape.as = 'take'
+      } else if (def.id === 'landscaping:hole' || interactions.isTagged(def.id, '#core:lifts')) shape.as = 'take'
       else if (def.id === 'landscaping:raise') {
         shape.as = 'put'
         shape.h = stepOf(ctx)
@@ -495,7 +511,7 @@ export default definePlugin({
         shape.h = stepOf(ctx)
         shape.y -= shape.h
       } else {
-        // something else altogether (a path lifted, a find dug up)
+        // something else altogether (snow cleared, a find dug up)
         preview.hide()
         return null
       }

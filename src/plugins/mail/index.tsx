@@ -166,7 +166,7 @@ function Letters(props: { api: PluginApi; letters: ReadonlySignal<readonly Lette
   }
   return (
     <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', width: 'min(640px, 90vw)' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: '1 1 180px', maxHeight: '52vh', overflowY: 'auto' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: '1 1 180px', maxHeight: 'calc(52 * var(--ui-vh))', overflowY: 'auto' }}>
         {all.map((l) => (
           <button
             key={l.id}
@@ -214,7 +214,7 @@ function Letters(props: { api: PluginApi; letters: ReadonlySignal<readonly Lette
               {playing ? t('Остановить') : t('Прослушать')}
             </ui.Button>
           )}
-          <div style={{ whiteSpace: 'pre-wrap', maxHeight: '42vh', overflowY: 'auto' }}>{body}</div>
+          <div style={{ whiteSpace: 'pre-wrap', maxHeight: 'calc(42 * var(--ui-vh))', overflowY: 'auto' }}>{body}</div>
           <div style={{ alignSelf: 'flex-end', fontStyle: 'italic', fontWeight: 700 }}>— {t(open.from)}</div>
           {open.gift && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', lineHeight: 'normal' }}>

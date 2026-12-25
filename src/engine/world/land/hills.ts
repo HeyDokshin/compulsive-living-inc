@@ -87,8 +87,6 @@ function makeRng(seed: number): () => number {
 interface Knoll {
   cx: number
   cz: number
-  rx: number
-  rz: number
   invRx: number
   invRz: number
   cosA: number
@@ -202,55 +200,32 @@ export function buildHillField(opts: {
   const sw0 = seed ^ 419
   const sw1 = seed ^ 523
 
-  // Collect inland vertices eligible to seed knolls (full height away from shorelines).
-  const inland: number[] = []
-  for (let vz = 0; vz < D; vz++) {
-    for (let vx = 0; vx < W; vx++) {
-      const i = vx + vz * W
-      if (waterDist[i]! >= WATER_FADE) inland.push(i)
-    }
-  }
-
+  // The knolls lie by the seed alone, spread over the whole world, and those too near the water are left out: one cell of
+  // water more or less changes the hills beside it and none further off.
   const baseRadius = clamp(0.45 / Math.max(0.01, scale), 5.5, 16)
-  const targetKnolls = inland.length > 64 ? clamp(Math.round(coverage * (inland.length / (baseRadius * baseRadius * 2.4))), 4, 28) : 0
+  const spread = Math.round(coverage * (n / (baseRadius * baseRadius * 2.4)))
   const minSpacing = baseRadius * (1.25 - 0.35 * coverage)
   const minSpacingSq = minSpacing * minSpacing
-  const knolls: Knoll[] = []
-
-  if (targetKnolls > 0) {
-    const maxTries = targetKnolls * 40
-    for (let tries = 0; tries < maxTries && knolls.length < targetKnolls; tries++) {
-      const vi = inland[Math.floor(rng() * inland.length)]!
-      const cx = vi % W
-      const cz = (vi / W) | 0
-      let tooClose = false
-      for (const k of knolls) {
-        const dx = cx - k.cx
-        const dz = cz - k.cz
-        if (dx * dx + dz * dz < minSpacingSq) {
-          tooClose = true
-          break
-        }
-      }
-      if (tooClose) continue
-      const rx = baseRadius * (0.72 + rng() * 0.56)
-      const rz = rx * (0.74 + rng() * 0.52)
-      const angle = rng() * Math.PI * 2
-      const peak = params.height * (0.78 + rng() * 0.22)
-      knolls.push({
-        cx,
-        cz,
-        rx,
-        rz,
-        invRx: 1 / rx,
-        invRz: 1 / rz,
-        cosA: Math.cos(angle),
-        sinA: Math.sin(angle),
-        peak,
-        bound: Math.max(rx, rz) + 4,
-      })
-    }
+  const all: Knoll[] = []
+  for (let tries = 0; tries < spread * 40 && all.length < spread; tries++) {
+    const cx = Math.floor(rng() * W)
+    const cz = Math.floor(rng() * D)
+    if (all.some((k) => (cx - k.cx) ** 2 + (cz - k.cz) ** 2 < minSpacingSq)) continue
+    const rx = baseRadius * (0.72 + rng() * 0.56)
+    const rz = rx * (0.74 + rng() * 0.52)
+    const angle = rng() * Math.PI * 2
+    all.push({
+      cx,
+      cz,
+      invRx: 1 / rx,
+      invRz: 1 / rz,
+      cosA: Math.cos(angle),
+      sinA: Math.sin(angle),
+      peak: params.height * (0.78 + rng() * 0.22),
+      bound: Math.max(rx, rz) + 4,
+    })
   }
+  const knolls = all.filter((k) => waterDist[k.cx + k.cz * W]! >= WATER_FADE)
 
   const raw = new Float32Array(n)
   const smaxKnoll = params.height * 0.16

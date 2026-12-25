@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { DepthTexture, DirectionalLight, LessEqualCompare, PerspectiveCamera, PointLight, WebGLRenderTarget, type WebGLRenderer } from 'three'
+import {
+  DepthTexture,
+  DirectionalLight,
+  LessEqualCompare,
+  PerspectiveCamera,
+  PointLight,
+  Vector2,
+  Vector3,
+  type Vector4,
+  WebGLRenderTarget,
+  type WebGLRenderer,
+} from 'three'
 import { HazeEffect } from '../../../src/engine/render/HazeEffect'
 import { airInFront } from '../../../src/engine/render/volume'
 import { mistAt, type MistLook } from '../../../src/engine/render/mist'
@@ -131,5 +142,32 @@ describe('half resolution light buffers', () => {
     haze.dispose()
     sun.dispose()
     target.dispose()
+  })
+})
+
+describe('haze over the open sea', () => {
+  const roll = { uCurve: { value: 0.02 }, uCurveCenter: { value: new Vector3(0, 0, 4) }, uCurveDir: { value: new Vector2(0, -1) } }
+  /** What the haze knows of the sea from an eye at this height (the sea at 1). */
+  const seen = (y: number, level: number | null = 1) => {
+    const camera = new PerspectiveCamera(40, 1, 0.1, 100)
+    camera.position.set(0, y, 10)
+    camera.updateMatrixWorld()
+    const haze = new HazeEffect()
+    haze.setFocus(10, 0, camera)
+    haze.setSea(level, roll)
+    return (haze.uniforms.get('seaRoll')!.value as Vector4).toArray()
+  }
+
+  it('knows how high the eye is over the rolled sea, and how far before its crest', () => {
+    const [over, along, curve, is] = seen(6)
+    expect(is).toBe(1)
+    expect(along).toBeCloseTo(-6)
+    expect(over).toBeCloseTo(5 + 0.02 * 36)
+    expect(curve).toBe(0.02)
+  })
+
+  it('is off where there is no sea, and with the eye under the water', () => {
+    expect(seen(6, null)[3]).toBe(0)
+    expect(seen(-2)[3]).toBe(0)
   })
 })

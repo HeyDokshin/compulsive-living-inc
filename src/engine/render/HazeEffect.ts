@@ -15,6 +15,7 @@ import {
 } from 'three'
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing'
 import { airInFront, SunAir, VOLUME_GLSL } from './volume'
+import { SEA_GLSL } from './horizon'
 import { MIST_GLSL, type MistLook } from './mist'
 
 /**
@@ -48,6 +49,7 @@ uniform float focusY;
 uniform mat4 toWorld;
 uniform float volumeFront;
 ${MIST_GLSL}
+${SEA_GLSL}
 float mHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float mNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -55,17 +57,20 @@ float mNoise(vec2 p) {
 }
 ${volume ? VOLUME_GLSL : ''}
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
-  if (depth >= 1.0) { outputColor = inputColor; return; }
-  float d = -getViewZ(depth) - focusZ - start;
+  vec4 farH = toWorld * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+  vec3 far = farH.xyz / farH.w - seaEye;
+  float sea = seaZ(far, cameraFar);
+  if (depth >= 1.0 && sea > 1e8) { outputColor = inputColor; return; }
+  float z = min(-getViewZ(depth), sea);
+  float d = z - focusZ - start;
   float k = amount * (1.0 - exp(-max(d, 0.0) / range));
   vec3 col = mix(inputColor.rgb, hazeColor, k);
   if (mist > 0.0 || mistPools > 0.0) {
-    vec4 at = toWorld * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-    at.xyz /= at.w;
+    vec3 at = seaEye + far * (z / cameraFar);
     // banks of it drift by, long across the wind: thicker here, the ground showing there
     vec2 p = (at.xz - mistDrift) * mistScale;
     float bank = mNoise(p * vec2(0.6, 1.0)) * 0.65 + mNoise(p * vec2(1.7, 2.6) + 5.3) * 0.35;
-    float m = mist > 0.0 ? mistAt(at.y - focusY, -getViewZ(depth) - focusZ, mist, mistLook, mistMost) : 0.0;
+    float m = mist > 0.0 ? mistAt(at.y - focusY, z - focusZ, mist, mistLook, mistMost) : 0.0;
     // where it pools of a still night (hollows, water, woods): low, and near as well as far
     if (mistPools > 0.0) {
       vec2 puv = (at.xz - mistPoolAt.xy) / mistPoolAt.zw;
@@ -78,7 +83,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     col = mix(col, hazeColor * mistLight, m);
   }
   if (shaftStrength > 0.001) {
-    ${volume ? 'if (volumeReady > 0.5) { col = scatterSun(col, uv, depth); } else' : ''}
+    ${volume ? 'if (volumeReady > 0.5) { col = scatterSun(col, uv, z); } else' : ''}
     {
     vec2 dir = normalize(sunDir2D);
     vec2 perp = vec2(-dir.y, dir.x);
@@ -90,7 +95,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     float rays = pow(w1 * 0.62 + w2 * 0.38, 2.2);
     // Stronger towards the sun-facing side and over mid/far depth so foreground stays crisp
     float side = smoothstep(-0.65, 0.55, along);
-    float depthFade = smoothstep(-4.0, 18.0, -getViewZ(depth) - focusZ);
+    float depthFade = smoothstep(-4.0, 18.0, z - focusZ);
     float beam = rays * side * mix(depthFade, 1.0, 0.28 * volumeFront) * shaftStrength;
     col += sunColor * beam;
     }
@@ -133,6 +138,9 @@ export class HazeEffect extends Effect {
         ['focusY', new Uniform(0)],
         ['toWorld', new Uniform(new Matrix4())],
         ['volumeFront', new Uniform(1)],
+        ['seaRoll', new Uniform(new Vector4())],
+        ['seaEye', new Uniform(new Vector3())],
+        ['seaAhead', new Uniform(new Vector2(0, -1))],
       ]),
     })
     if (sun) {
@@ -247,7 +255,22 @@ export class HazeEffect extends Effect {
     this.uniforms.get('focusY')!.value = y
     this.air?.clip.set(camera.near, camera.far)
     if (this.sun) this.uniforms.get('volumeEye')!.value.setFromMatrixPosition(camera.matrixWorld)
-    if (this.sun || this.uniforms.get('mist')!.value > 0 || this.uniforms.get('mistPools')!.value > 0)
-      (this.uniforms.get('toWorld')!.value as Matrix4).multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+    ;(this.uniforms.get('seaEye')!.value as Vector3).setFromMatrixPosition(camera.matrixWorld)
+    ;(this.uniforms.get('toWorld')!.value as Matrix4).multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+  }
+
+  /** The sea round the island: Y of its face (null: none here) and how the world rolls away (after `setFocus`: from the camera set there). */
+  setSea(level: number | null, roll?: Pick<SceneUniforms['style'], 'uCurve' | 'uCurveCenter' | 'uCurveDir'>): void {
+    const sea = this.uniforms.get('seaRoll')!.value as Vector4
+    sea.w = 0
+    if (level === null || !roll) return
+    const eye = this.uniforms.get('seaEye')!.value as Vector3
+    const crest = roll.uCurveCenter.value
+    const ahead = roll.uCurveDir.value
+    const curve = roll.uCurve.value
+    const along = (eye.x - crest.x) * ahead.x + (eye.z - crest.z) * ahead.y
+    const over = eye.y - level + curve * along * along
+    ;(this.uniforms.get('seaAhead')!.value as Vector2).copy(ahead)
+    if (over > 0) sea.set(over, along, curve, 1)
   }
 }

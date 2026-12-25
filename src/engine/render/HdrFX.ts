@@ -15,7 +15,7 @@ import {
   type Vector4,
 } from 'three'
 import {
-  BloomEffect,
+  type BloomEffect,
   EffectComposer,
   EffectPass,
   LookupTexture,
@@ -30,6 +30,7 @@ import {
 import { N8AOPostPass } from 'n8ao'
 import { readShare } from './cornerShade'
 import { upscaleSharpen } from './pixelBudget'
+import { hdrBloom } from './bloom'
 import { SharpenEffect } from './sharpen'
 import { smaa } from './smaa'
 import type { EngineConfig } from '../engineConfig'
@@ -99,6 +100,8 @@ export class HdrFX {
   private tmp = new Color()
   /** The camera's focus point (set every frame): the haze is counted from it. */
   readonly focus = new Vector3()
+  /** Y of the sea's face where there is one (outdoors): the air lies over it too. */
+  sea: number | null = null
   private cfg: FxConfig | null = null
   /** The frame's brightness, now and then, for the eye. */
   private readonly probe = new LuminanceProbe(LOG_LO, LOG_HI)
@@ -123,7 +126,7 @@ export class HdrFX {
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
     // our buffers are linear: no gamma here, the output pass encodes
     this.ao.configuration.gammaCorrection = false
-    // no second drawing of the see-through things (water): its shade is that of the bottom seen through it
+    // no second drawing of the see-through things: the water itself takes the shade of its bed away (`hideShade`)
     this.ao.autoDetectTransparency = false
     this.ao.configuration.transparencyAware = false
     this.composer.addPass(new RenderPass(scene, camera))
@@ -336,7 +339,7 @@ export class HdrFX {
       list.push((this.haze = new HazeEffect(fx.haze.volume ? this.sun : undefined, this.cloud)))
       this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     }
-    if (fx.bloom.enabled) list.push((this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: fx.bloom.threshold, intensity: fx.bloom.intensity })))
+    if (fx.bloom.enabled) list.push((this.bloom = hdrBloom(fx.bloom.threshold, fx.bloom.intensity)))
     list.push((this.tone = new ToneMappingEffect({ mode: TONE[fx.toneMapping] })))
     if (!this.lut || this.lut.image.width !== fx.grade.lutSize) {
       this.lut?.dispose()
@@ -386,6 +389,7 @@ export class HdrFX {
     }
     const away = -this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z
     this.haze?.setFocus(away, this.focus.y, this.camera)
+    this.haze?.setSea(this.sea, this.roll)
     if (this.cfg) {
       const { ao, haze } = this.cfg
       this.ao.configuration.aoRadius = ao.closeRadius + (ao.radius - ao.closeRadius) * airInFront(away, haze.clear, haze.full)

@@ -70,20 +70,56 @@ export function pickCurved(o: Vec3, d: Vec3, hit: (x: number, y: number, z: numb
   return castCurved(o, d, (from) => raycastVoxels(from, d, hit, maxDist), curve)
 }
 
+/** How much higher the ray has to run to meet, `t` along it, what the rolled world shows there. */
+export function rolledBy(o: Vec3, d: Vec3, t: number, curve?: Curvature): number {
+  if (!curve || curve.k <= 0) return 0
+  const away = (o.x + d.x * t - curve.center.x) * curve.forward.x + (o.z + d.z * t - curve.center.z) * curve.forward.z
+  return curve.k * away * away
+}
+
 /** `pickCurved` for any caster (the voxels, the smooth ground): `cast` takes the ray's origin, the direction stays. */
 export function castCurved(o: Vec3, d: Vec3, cast: (from: Vec3) => VoxelHit | null, curve?: Curvature): VoxelHit | null {
   let h = cast(o)
   if (!curve || curve.k <= 0 || !h) return h
   for (let i = 0; i < 4 && h; i++) {
-    const px = o.x + d.x * h.t
-    const pz = o.z + d.z * h.t
-    const dd = (px - curve.center.x) * curve.forward.x + (pz - curve.center.z) * curve.forward.z
-    const lift = curve.k * dd * dd
-    const next = cast({ x: o.x, y: o.y + lift, z: o.z })
+    const next = cast({ x: o.x, y: o.y + rolledBy(o, d, h.t, curve), z: o.z })
     if (!next || (next.x === h.x && next.y === h.y && next.z === h.z)) return next ?? h
     h = next
   }
   return h
+}
+
+/** The ray is followed this little way (blocks) into what it met: a point on a cell's very top lies in no cell yet. */
+const TOUCH = 0.05
+
+/** The empty cells on a ray's way. Asked for every frame while the camera moves: the cells of one answer are used again for the next. */
+export class CellsPassed {
+  private readonly cells: Vec3[] = []
+  private readonly made: Vec3[] = []
+  private readonly start = { x: 0, y: 0, z: 0 }
+
+  constructor(private readonly empty: (x: number, y: number, z: number) => boolean) {}
+
+  private readonly pass = (x: number, y: number, z: number): boolean => {
+    if (!this.empty(x, y, z)) return false
+    const c = (this.made[this.cells.length] ??= { x, y, z })
+    c.x = x
+    c.y = y
+    c.z = z
+    this.cells.push(c)
+    return false
+  }
+
+  /** Those over the ray's last `back` blocks before what it meets `t` away, the first of them first. */
+  before(o: Vec3, d: Vec3, t: number, back: number): readonly Vec3[] {
+    const from = Math.max(0, t - back)
+    this.start.x = o.x + d.x * from
+    this.start.y = o.y + d.y * from
+    this.start.z = o.z + d.z * from
+    this.cells.length = 0
+    raycastVoxels(this.start, d, this.pass, t - from + TOUCH)
+    return this.cells
+  }
 }
 
 /** Where a ray met the drawn, smooth ground, and which way the surface faces there. */

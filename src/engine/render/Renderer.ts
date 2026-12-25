@@ -25,8 +25,7 @@ import type { LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import type { PostFX } from './PostFX'
-import { CloudLayer } from './CloudLayer'
-import { drawClouds, driftClouds } from './frameSky'
+import { IslandSky } from './frameSky'
 import type { HdrFX } from './HdrFX'
 import { HudGlass } from './HudGlass'
 import { FrameGovernor } from './frameGovernor'
@@ -109,10 +108,10 @@ export class Renderer {
   private readonly hills: IslandHills
   /** Worn paths, snow and puddles on the island's ground (the plugin API's `render.ground.mask`). */
   readonly cover: GroundCover
-  private readonly ground: DrawnGround
+  readonly ground: DrawnGround
   /** The island water's flow, shore and contact maps. */
   readonly water: WaterMaps
-  private readonly picker: ScenePicker
+  readonly picker: ScenePicker
   private readonly resolution: Resolution
   /** What of the island's thousands of small things is in the picture, and their drawing. */
   readonly sighting: Sighting
@@ -137,6 +136,7 @@ export class Renderer {
     this.iso = new IsoCamera(cfg.camera)
     drawsPicture(this.iso.camera)
     this.lighting = new SceneLighting(uniforms, this.scene, this.renderer, cfg)
+    this.sky = new IslandSky(uniforms, this.scene)
 
     this.atlas = new BlockAtlas()
     this.island = new ChunkRenderer(uniforms, world, this.atlas, this.mesher)
@@ -153,7 +153,6 @@ export class Renderer {
       hills: this.hills,
       syncHills: () => this.syncHills(true),
       cover: this.cover,
-      terrain: () => this.cfg.render.terrain,
       isDeck: (id) => this.isDeck(id),
     })
     this.water = new WaterMaps(uniforms, this.island)
@@ -288,11 +287,7 @@ export class Renderer {
     const prevPipeline = this.pipeline
     this.pipeline = pipelineFor(this.cfg, this.renderer)
     this.water.configure(render.water, this.pipeline === 'hdr')
-    if (this.pipeline === 'hdr' && fx.sky.enabled && fx.sky.cloudMode !== 'off') this.cloudLayer ??= new CloudLayer(this.uniforms, this.scene)
-    else if (this.cloudLayer) {
-      this.cloudLayer.dispose()
-      this.cloudLayer = undefined
-    }
+    this.sky.configure(fx.sky, this.pipeline === 'hdr')
     if (applyPipeline(this, this.renderer, this.scene, this.iso.camera, this.sun, this.container, this.cfg, this.island.roundWaterMaterial))
       this.needsResize = true
     if (this.pipeline !== prevPipeline) this.needsResize = true
@@ -362,7 +357,7 @@ export class Renderer {
   clouds = 0
   cloudCover = 0
   cloudGround = 8
-  private cloudLayer?: CloudLayer
+  readonly sky: IslandSky
   /** How overcast the sky is (0…1): the colours are muted. */
   overcast = 0
   /** How misty it is (0…1): a layer over the ground, drawn by the haze pass. */
@@ -444,8 +439,7 @@ export class Renderer {
     this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     this.gi.frame(ctx.dt, this.lighting.sunDir, this.giSettings, this.world, onIsland, outdoors ? this.entityRenderer.lampGlow : 1)
-    driftClouds(this.uniforms, ctx.dt, !!this.cloudLayer)
-    this.uniforms.gi.uClouds.value = outdoors && (onIsland || !this.cloudLayer) ? this.clouds : 0
+    this.sky.drift(ctx.dt, outdoors ? this.clouds : 0)
     const strength = 1 - (outdoors ? this.overcast * this.cfg.style.overcastMute : 0)
     if (this.pipeline === 'hdr') this.hdr?.mute(strength)
     else if (this.pipeline === 'classic') this.postfx?.mute(strength, this.cfg.style)
@@ -464,10 +458,11 @@ export class Renderer {
     if (!this.held) {
       this.gpu.begin()
       if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
-      if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
+      this.sky.draw(outdoors, this, this.cfg)
       if (this.pipeline === 'hdr' && this.hdr) {
         this.hdr.setIsland(onIsland, outdoors)
         this.hdr.focus.copy(this.iso.target)
+        this.hdr.sea = outdoors ? (this.sea?.() ?? null) : null
         this.hdr.setMist(this.mist, ctx.dt * this.uniforms.style.uWind.value, this.mistPools)
         this.hdr.render(ctx.dt)
       } else if (this.pipeline === 'classic' && this.postfx) {
@@ -483,6 +478,7 @@ export class Renderer {
     }
     this.cost.end()
     this.gi.rest()
+    this.sky.rest()
     this.uniforms.gi.uClouds.value = 0
     this.uniforms.weather.uWeatherOn.value = 0
     if (!this.held) this.pictures.give(this.renderer.domElement)
@@ -505,16 +501,17 @@ export class Renderer {
   set flat(cells: ReadonlySet<number> | null) {
     this.hills.flat = cells
   }
-  /** Mark the smooth small-hill field for rebuilding (world regenerated, water edited, building moved). */
-  hillsChanged(): void {
-    this.hills.dirty = true
+  /** Mark the smooth small-hill field for rebuilding (world regenerated, water edited); `moved`: what stands in the way did, the ground is levelled where it stands now. */
+  hillsChanged(moved?: Entity): void {
+    if (moved) this.hills.blockerChanged(moved)
+    else this.hills.dirty = true
   }
   /** Rebuild the smooth small-hill field from current world water, building pads, and flat cells. */
   syncHills(markChunks: boolean): void {
     this.hills.sync(markChunks, this.cfg.render.terrain, this.tintSeed, this.isDeck)
   }
   /** How far the drawn ground lies above the blocks' tops at world (x, z) (see `DrawnGround`; 0 in rooms). */
-  readonly groundLift = (x: number, z: number): number => this.ground.lift(x, z)
+  readonly groundLift = (x: number, z: number, y?: number): number => this.ground.lift(x, z, y)
   /** How deep the snow lies at world (x, z) (blocks). */
   readonly snowDepthAt = (x: number, z: number): number => this.ground.snowDepth(x, z)
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
@@ -571,7 +568,7 @@ export class Renderer {
     this.hdr?.dispose()
     this.hdr = null
     this.glass.dispose()
-    this.cloudLayer?.dispose()
+    this.sky.dispose()
     this.weather.dispose()
     this.lighting.dispose()
     this.entityRenderer.dispose()

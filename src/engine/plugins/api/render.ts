@@ -93,9 +93,10 @@ export interface RenderApi {
      */
     inView(x: number, y: number, z: number, r: number): boolean
     /**
-     * Things standing still by the thousand (grass, flowers): given once with their places, and of them only those in
-     * the picture and not behind a hill are drawn — one draw a model, however far they are spread. With a light copy
-     * (`far`), each is drawn by it where it looks small. Removed on unload; the geometry and the material stay yours.
+     * Things standing still by the thousand (grass, flowers): given with their places in parts (`put`: a square of the
+     * island each, laid anew by itself), and of them only those in the picture and not behind a hill are drawn — one draw
+     * a model, however far they are spread. With a light copy (`far`), each is drawn by it where it looks small. Removed
+     * on unload; the geometry and the material stay yours.
      */
     scatter(things: ScatterOptions): Scatter
     /** Camera smoothly follows this entity (null = free camera). */
@@ -213,10 +214,13 @@ export interface RenderApi {
     ground: {
       /**
        * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the
-       * ground's soft swells and the snow's slabs in winter (on an islet the snow alone, 0 in closed rooms).
+       * ground's soft swells, its edges bent down (a terrace's lip, a shore) and the snow's slabs in winter (on an islet
+       * the snow alone, 0 in closed rooms). `y`: the height of the blocks' top one means, where two levels meet; without it, the column's own.
        * Entities are drawn on it already; markers and things a plugin draws itself on the ground add it.
        */
-      lift(x: number, z: number): number
+      lift(x: number, z: number, y?: number): number
+      /** Goes up when the hills lie differently (water or a building came or went): ask `lift` again. */
+      readonly version: number
       /** Exact tops of steps drawn by a room; remove them when its shell is disposed (they also go when the plugin unloads). */
       addTreads(boards: readonly Tread[]): () => void
       /**
@@ -293,6 +297,8 @@ export interface RenderApi {
        * unloading the plugin that set it.
        */
       setCharacter(map: WaterCharacter | null): void
+      /** How high the water is drawn at world (x, z), a little under the top of its block: what floats lies there. Null where none is on top. */
+      surfaceAt(x: number, z: number): number | null
       /** The active float's contact with the water; null clears it on reel, cancel or reset. */
       setContact(contact: WaterContact | null): void
       /** Add a ripple, or a V-shaped wake when given a travel heading in radians. */
@@ -484,7 +490,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         setLit: (e, k) => game.renderer.setLit(e, k),
       },
       ground: {
-        lift: (x, z) => game.renderer.groundLift(x, z),
+        lift: (x, z, y) => game.renderer.groundLift(x, z, y),
+        get version() {
+          return game.renderer.ground.version
+        },
         addTreads: (boards) => {
           // (the plugin's steps go with it, whether or not it took them away itself)
           return track(game.renderer.entityRenderer.footSurfaces.add(boards))
@@ -549,6 +558,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
       },
       water: {
+        surfaceAt: (x, z) => game.world.waterY(x, z),
         setCharacter: (map) => {
           if (map) once('water:character', () => game.renderer.water.setCharacter(null))
           game.renderer.water.setCharacter(map)

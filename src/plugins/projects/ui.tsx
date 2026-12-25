@@ -30,7 +30,7 @@ export function ProjectWindow(props: Props) {
   const stages = props.stagesOf(p)
   const now = stages[s.stage]
   return (
-    <div style={{ ...column, gap: '14px', width: 'min(460px, 88vw)', maxHeight: '68vh', overflowY: 'auto' }}>
+    <div style={{ ...column, gap: '14px', width: 'min(460px, 88vw)', maxHeight: 'calc(68 * var(--ui-vh))', overflowY: 'auto' }}>
       <div
         role="tablist"
         aria-label={t('pr.title')}
