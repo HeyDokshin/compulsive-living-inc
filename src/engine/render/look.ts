@@ -6,6 +6,7 @@ import type { SceneUniforms } from './SceneUniforms'
 import type { Color, MeshStandardMaterial } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import { bankLean } from '../world/land/bank'
 import type { LandParams } from '../world/land/landMesher'
 import type { EntityRenderer } from './EntityRenderer'
 import type { GiSettings } from './gi/IrradianceVolume'
@@ -24,15 +25,11 @@ export function landParams(tr: Render['terrain']): LandParams | null {
   return tr.style === 'round'
     ? {
         subdiv: tr.subdiv,
-        lip: tr.edgeBend,
+        ...bankLean(tr),
         lipWidth: tr.edgeWidth,
         rim: tr.edgeLight,
-        lean: tr.bankLean,
-        foot: tr.bankFoot,
-        turf: tr.turf,
-        turfMax: tr.turfMax,
+        tufts: tr.tufts,
         shoreDrop: tr.shoreDrop,
-        shoreLean: tr.shoreLean,
         shoreWarp: tr.shoreWarp,
         swell: tr.swell,
         swellScale: tr.swellScale,
@@ -61,7 +58,7 @@ export function islandMeshLook(render: Render, curvature: number, seed: number, 
 }
 
 /** The ground's and the weather's uniforms. */
-export function applyTerrainLook(uniforms: SceneUniforms, render: Render): void {
+export function applyTerrainLook(uniforms: SceneUniforms, render: Render, tmp: Color): void {
   const tr = render.terrain
   uniforms.terrain.uDetailStrength.value = tr.detail
   uniforms.terrain.uDetailScale.value = tr.detailScale
@@ -76,7 +73,7 @@ export function applyTerrainLook(uniforms: SceneUniforms, render: Render): void 
   uniforms.terrain.uLip.value = tr.lip
   uniforms.terrain.uUnderLip.value = tr.underLip
   uniforms.terrain.uStrata.value = tr.strata
-  uniforms.terrain.uPebbles.value = tr.pebbles
+  uniforms.terrain.uPaving.value.set(tr.pavingBevel, tr.pavingBevelTilt, tr.pavingShade, tr.pavingShadeWidth)
   uniforms.terrain.uBankLean.value = tr.bankLean
   uniforms.terrain.uSnowDepth.value = tr.snowDepth
   uniforms.terrain.uSnowEdge.value = tr.snowEdge
@@ -86,6 +83,10 @@ export function applyTerrainLook(uniforms: SceneUniforms, render: Render): void 
   uniforms.terrain.uSoaked.value = tr.soaked
   uniforms.terrain.uSnowBreak.value = tr.snowBreak
   uniforms.terrain.uSnowRelief.value = tr.snowRelief
+  tmp.set(tr.snowColor).multiplyScalar(tr.snowBright).toArray(uniforms.terrain.uSnowColor.value)
+  uniforms.terrain.uSnowNeutral.value = tr.snowNeutral
+  uniforms.terrain.uSnowLip.value = [tr.snowLip, tr.snowLipHigh]
+  uniforms.terrain.uSnowCap.value = [tr.snowCap, tr.snowCapMore]
   uniforms.weather.uThingWet.value = tr.thingWet
   uniforms.weather.uWetSheen.value = tr.wetSheen
   uniforms.weather.uThingSnow.value = tr.thingSnow
@@ -115,6 +116,7 @@ export function applyWaterLook(uniforms: SceneUniforms, wa: Render['water'], mat
   uniforms.water.uDeepAlpha.value = wa.deepAlpha
   uniforms.water.uFoam.value = wa.foam
   uniforms.water.uFoamWidth.value = wa.foamWidth
+  uniforms.water.uEdgeFoam.value.set(wa.pondFoam, wa.riverFoam, wa.edgeFoamWidth)
   uniforms.water.uGlints.value = wa.glints
   uniforms.water.uSheen.value = wa.sheen
   uniforms.water.uSeaEnd.value.set(wa.horizonMix, wa.horizonSoft)
@@ -129,6 +131,7 @@ export function applyWaterLook(uniforms: SceneUniforms, wa: Render['water'], mat
   uniforms.terrain.uCausticScale.value = wa.causticScale
   uniforms.terrain.uCausticFade.value = wa.causticFade
   uniforms.terrain.uWetDark.value = wa.wetDark
+  uniforms.terrain.uWetRim.value.set(wa.wetRim, wa.wetRimDark)
   uniforms.terrain.uBedTint.value = wa.bedTint
   material.roughness = wa.roughness
   material.envMapIntensity = wa.reflectionStrength

@@ -3,6 +3,7 @@ import { CAUSTIC_GLSL } from '../waterLight'
 import { NOISE_TEXTURE_GLSL } from './noise'
 import { PUDDLE_GLSL } from '../puddles'
 import { SNOW_NOISE_GLSL } from '../snowCover'
+import { PRINTS_GLSL } from './prints'
 import { LAMP_DECLS } from '../surfaceWeather'
 
 /** Detail slots the shader knows (same as BlockAtlas.MAX_DETAIL_SLOTS). */
@@ -20,7 +21,9 @@ uniform vec3 uSnowColor;
 uniform float uSnowRimShadow;
 uniform float uSnowRim;
 uniform float uBankLean;
-uniform vec2 uSnowSpill;
+uniform vec2 uSnowLip;
+uniform vec2 uSnowCap;
+uniform float uSnowNeutral;
 uniform vec2 uSoilSpill;
 uniform float uSnowGlint;
 uniform float uSnowBreak;
@@ -36,7 +39,7 @@ uniform float uLaid[MAX_SLOTS];
 /** How neatly a material is laid: paving keeps its border and has no finer layer, lying turned, over its joints. */
 float laidOf(float slot) { return slot < -0.5 ? 0.0 : uLaid[int(floor(slot + 0.5))]; }
 float soakOf(float slot) { return slot < -0.5 ? 0.0 : uSoaks[int(floor(slot + 0.5))]; }
-${SNOW_NOISE_GLSL}${PUDDLE_GLSL}${NOISE_TEXTURE_GLSL}
+${SNOW_NOISE_GLSL}${PUDDLE_GLSL}${NOISE_TEXTURE_GLSL}${PRINTS_GLSL}
 /** Wind-blown ripples and drifts on the snow: analytical (d/dx, d/dz) slope in 3 texture fetches (was 9). */
 vec2 snowWavesGrad(vec2 p) {
   vec2 w = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
@@ -73,12 +76,13 @@ uniform float uWearMask[MAX_SLOTS];
 uniform float uLip;
 uniform float uUnderLip;
 uniform float uStrata;
-uniform float uPebbles;
+uniform vec4 uPaving;
 uniform float uTime;
 uniform float uCaustics;
 uniform float uCausticScale;
 uniform float uCausticFade;
 uniform float uWetDark;
+uniform vec2 uWetRim;
 uniform float uBedTint,uWaterCapture;
 uniform vec3 uWaterShallow;
 uniform float uIce;
@@ -87,8 +91,6 @@ varying float vBank;
 varying float vDetail;
 varying vec3 vColor2;
 varying vec2 vMat2;
-// one corner's materials, for a triangle whose corners have different ones: between two numbers lie those of others
-flat varying vec2 vSlots;
 varying vec3 vWPos;
 varying vec3 vWNormal;
 ${CAUSTIC_GLSL}

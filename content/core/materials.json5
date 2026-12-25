@@ -103,14 +103,14 @@
     ],
   },
   {
-    // rock of a bank: slabs in layers, cracked, crumbs of earth between
+    // rock of a bank, the grain of its stones (the ground's shader lays them in beds): faint layers, hair cracks, pits, crumbs of earth
     id: 'core:cliff',
     shading: 0.5,
     occlusion: 0.8,
     layers: [
       { kind: 'strata', colors: ['#7d634b', '#a68a6b', '#c0a584'], scale: 3, octaves: 5, relief: 0.6, params: { bands: 6, waves: 2, wobble: 0.9, soft: 0.14 }, seed: 15 },
-      { kind: 'cells', colors: ['#6e5640', '#b59a7a', '#cdb696'], scale: 6, opacity: 0.6, relief: 0.8, params: { jitter: 1, edge: 0.3, seams: 0.4 }, warp: 0.22, seed: 16 },
-      { kind: 'cracks', colors: ['#54402e', '#ffffff'], scale: 4, blend: 'multiply', opacity: 0.4, relief: 0.3, params: { width: 0.02 }, warp: 0.3, seed: 19 },
+      { kind: 'noise', colors: ['#8d7257', '#b3987a', '#c9b294'], scale: 5, octaves: 6, opacity: 0.6, relief: 0.7, seed: 16 },
+      { kind: 'cracks', colors: ['#54402e', '#ffffff'], scale: 5, blend: 'multiply', opacity: 0.18, relief: 0.15, params: { width: 0.012 }, warp: 0.3, seed: 19 },
       { kind: 'pebbles', colors: ['#8d8275', '#c9bda9'], scale: 9, opacity: 0.9, relief: 0.4, params: { size: 0.2 }, seed: 17,
         mask: { kind: 'noise', scale: 3, threshold: 0.6, softness: 0.05, seed: 20 } },
       { kind: 'grain', colors: ['#74593f', '#d9c19f'], scale: 128, blend: 'overlay', opacity: 0.35, seed: 18 },

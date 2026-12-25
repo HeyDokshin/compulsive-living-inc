@@ -1,4 +1,4 @@
-/** What a pier is put together from (pure, tested in tests/plugins/piers/piers.test.ts), and the piers of older islands, built of plank blocks. */
+/** What a pier's deck stands on (pure, tested in tests/plugins/piers/piers.test.ts), and the piers of older islands, built of plank blocks. */
 
 export interface Cell {
   x: number
@@ -8,7 +8,7 @@ export interface Cell {
 export interface DeckCell extends Cell {
   y: number
 }
-export type Part = 'deck_1' | 'deck_2' | 'post' | 'mooring' | 'leg'
+export type Part = 'post' | 'mooring' | 'leg'
 export interface Piece {
   part: Part
   x: number
@@ -21,8 +21,7 @@ export interface Sizes {
   postEvery: number
   /** How far out of the deck's side a post's middle stands. */
   postOut: number
-  /** How far below the deck's top the deck's, a post's and a leg's models begin. */
-  deckDrop: number
+  /** How far below the deck's top a post's and a leg's models begin. */
   postDrop: number
   legDrop: number
 }
@@ -53,7 +52,7 @@ export function groups<T extends DeckCell>(cells: readonly T[]): T[][] {
   return out
 }
 
-/** The parts of every pier; `land`: can one step from the deck onto this cell? */
+/** The posts and legs of every pier; `land`: can one step from the deck onto this cell? */
 export function pieces(cells: readonly DeckCell[], land: (x: number, z: number, y: number) => boolean, s: Sizes): Piece[] {
   const out: Piece[] = []
   for (const group of groups(cells)) {
@@ -75,11 +74,6 @@ export function pieces(cells: readonly DeckCell[], land: (x: number, z: number, 
     const order = [...rows.keys()].sort((a, b) => (back ? b - a : a - b))
     order.forEach((w, k) => {
       const row = rows.get(w)!.sort((a, b) => a - b)
-      for (let i = 0; i < row.length; i++) {
-        const pair = row[i + 1] === row[i]! + 1
-        put(pair ? 'deck_2' : 'deck_1', row[i]! + (pair ? 1 : 0.5), w + 0.5, s.deckDrop)
-        if (pair) i++
-      }
       const last = k === order.length - 1
       if (!last && (k + 1) % s.postEvery !== 0) return
       // (the last pair at the very end of the deck)

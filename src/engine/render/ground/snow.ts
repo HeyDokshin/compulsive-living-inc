@@ -1,77 +1,172 @@
 /** Where the snow ends round what was shovelled (of the softened map, see snowCover.ts) and over how much of it. */
-const GONE_LINE = '0.3'
+const GONE_LINE = '0.38'
 const GONE_SOFT = '0.2'
+/** The line of sight goes down into the prints from this high over the snow (blocks), so many steps, so far each. */
+const HIGH = '0.035'
+const STEPS = 13
+const STEP = '0.0105'
 
-/** Lying snow: sculpted slabs, a thin rim breaking up over the ground, drifts for the low sun. Leaves `snowFactor`. */
+/**
+ * Lying snow, by one height per pixel: how far inside its edge a point is (blocks) says whether snow lies there and how
+ * its lip rounds; the prints are pressed into that. Leaves `snowFactor`, `snowSlope` (how its height runs over the
+ * ground, world), `snowOpen` (how open the spot is) and `snowDark` (how much of the sun the snow itself keeps off it).
+ */
 export const GROUND_SNOW = `
       float snowFactor = 0.0;
+      vec3 snowSlope = vec3(0.0);
+      float snowOpen = 1.0;
+      float snowDark = 0.0;
       if (uSnow > 0.0 && vWet.x < 0.02) {
-        // sculpted pillowy snow slabs: crisp edge, soft ambient contact shadow on the grass right outside the rim
-        // (everything that ends it is cut to a line a pixel wide: where it lies, the edge of a bank, the water)
-        float face = normalize(vWNormal).y;
-        float lipLine = face - 0.6 + (tNoise(vWPos.xz * 2.6) - 0.5) * 0.16;
-        float lipW = max(fwidth(lipLine) * 0.75, 1e-4);
-        float up = smoothstep(-lipW, lipW, lipLine);
-        float drift = snowDrifts(vWPos.xz);
+        vec2 xz = vWPos.xz;
+        vec3 wn = normalize(vWNormal);
         float e = snowLine();
+        // how far the drift stands over its line, and which way it grows
+        vec3 lie = snowDriftsD(xz);
+        lie.x -= e;
         // cleared off (shovelled): it ends as thinly as a drift does by itself, along a line that wanders, not cut with a knife
-        float shovel = 0.0;
         if (fieldsAny(uFieldsClear)) {
-          float gone = snowGoneSoft(snowTop(vWPos.xz, normalize(vWNormal), min(0.42, max(0.0, down) * uBankLean)));
-          gone += ((tNoise(vWPos.xz * 1.7 + 6.0) - 0.5) * 0.2 + (tNoise(vWPos.xz * 5.3 + 2.0) - 0.5) * 0.12) * smoothstep(0.02, 0.2, gone);
-          float left = e + (${GONE_LINE} - gone) / ${GONE_SOFT} * uSnowEdge;
-          shovel = smoothstep(0.0, uSnowEdge, drift - left);
-          drift = min(drift, left);
+          vec3 gone = snowGoneSoftD(snowTop(xz, wn, min(0.42, max(0.0, down) * uBankLean)));
+          gone.x += ((tNoise(xz * 1.7 + 6.0) - 0.5) * 0.2 + (tNoise(xz * 5.3 + 2.0) - 0.5) * 0.12) * smoothstep(0.02, 0.2, gone.x);
+          float left = (${GONE_LINE} - gone.x) / ${GONE_SOFT} * uSnowEdge;
+          if (left < lie.x) lie = vec3(left, gone.yz * (-uSnowEdge / ${GONE_SOFT}));
         }
         // trodden: thin on a trail, its earth and stones stand out of it
-        float trodden = snowTrod(vWPos.xz);
-        if (trodden < uSnowEdge) drift = min(drift, e + trodden);
+        float trodden = snowTrod(xz);
+        if (trodden < min(uSnowEdge, lie.x)) lie = vec3(trodden, lie.yz * 0.3);
         // by the water the drifts run out, a ragged line: it ends there as it does anywhere
-        float shoreAt = vWet.y + (tNoise(vWPos.xz * 1.1 + 17.0) - 0.5) * 0.16 + (tNoise(vWPos.xz * 3.7) - 0.5) * 0.06;
-        drift = mix(drift, min(drift, e - 0.25), smoothstep(0.07, 0.3, shoreAt) * smoothstep(0.0, 0.04, vWet.y));
-        // over the edge of a bank it hangs in tongues, shorter towards where it ends
-        float hang = uSnowSpill.x + uSnowSpill.y * tongue(vWPos.xz) * smoothstep(e, e + uSnowEdge, drift);
-        up = mix(up, spill(down, hang), step(0.5, onBank));
-        float driftW = max(fwidth(drift) * 0.75, 1e-5);
-        // how deep it lies: 0 at its rim, 1 where it is full; the thin rim breaks up over the ground's relief:
-        // blades and stones stand out of it, flecks of it lie on past its end
-        float deep = (drift - e) / uSnowEdge;
-        float thin = 1.0 - smoothstep(0.0, 1.0, abs(deep));
-        float broken = deep + ((tNoise(vWPos.xz * 2.9 + 4.0) - 0.5) * 0.7 + (tNoise(vWPos.xz * 9.3) - 0.5) * 0.55 + (0.45 - groundRelief) * 0.9) * uSnowBreak * thin;
-        float breakW = max(fwidth(broken), 0.2);
-        // (and past its end a dusting powders the turf)
-        float dusted = max(smoothstep(-breakW, breakW, broken), 0.3 * smoothstep(-0.8, 0.1, broken) * smoothstep(0.55, 0.85, groundRelief * 0.6 + tNoise(vWPos.xz * 17.0) * 0.6));
-        float s = up * mix(dusted, smoothstep(e - driftW, e + driftW, drift), step(0.5, onBank));
-        // how far outside its edge (blocks)
-        float off = (e - drift) / max(fwidth(drift), 1e-5) * length(fwidth(vWPos.xz));
-        // subtle ambient contact shadow cast onto grass/sand immediately outside the raised snow rim
-        float rimAO = mix(up * (1.0 - smoothstep(0.0, uSnowRim, off)), smoothstep(e - driftW, e + driftW, drift) * (1.0 - smoothstep(0.0, uSnowRim * 0.7, down - hang)), step(0.5, onBank)) * (1.0 - s) * min(1.0, uSnow * 1.8);
-        diffuseColor.rgb *= 1.0 - rimAO * uSnowRimShadow * (1.0 - shovel * 0.6);
-        // crisp clean white top with cool periwinkle subsurface tint along the thin rounded rim
-        float thick = smoothstep(e, e + uSnowEdge * 1.1, drift);
-        float grain = 0.96 + 0.04 * tNoise(vWPos.xz * 7.5);
-        // hollows of the drifts are bluer than their crests
-        float swellS = tNoise(vWPos.xz * 0.7) * 0.6 + tNoise(vWPos.xz * 1.9 + 3.0) * 0.4;
-        vec3 snow = uSnowColor * grain * mix(vec3(0.8, 0.88, 1.0), vec3(1.0), thick) * mix(vec3(0.84, 0.9, 1.0), vec3(1.0), smoothstep(0.25, 0.7, swellS));
+        float shoreAt = vWet.y + (tNoise(xz * 1.1 + 17.0) - 0.5) * 0.16 + (tNoise(xz * 3.7) - 0.5) * 0.06;
+        lie.x = mix(lie.x, min(lie.x, -0.25), smoothstep(0.07, 0.3, shoreAt) * smoothstep(0.0, 0.04, vWet.y));
+        // in blocks from its edge; that edge goes in soft clumps, a blade or two standing out of it
+        lie *= clamp(uSnowEdge / max(length(lie.yz), 1e-4), 0.25, 0.9) / uSnowEdge;
+        float inside = lie.x;
+        vec3 inward = vec3(lie.y, 0.0, lie.z);
+        float clumpy = (1.0 - smoothstep(0.15, 0.6, abs(inside))) * uSnowBreak;
+        if (clumpy > 0.0) {
+          vec3 big = tNoiseGrad(xz * 2.3 + 4.0);
+          vec3 small = tNoiseGrad(xz * 6.7);
+          inside += ((big.x - 0.5) * 0.34 + (small.x - 0.5) * 0.12 + (0.45 - groundRelief) * 0.012) * clumpy;
+          inward.xz += (big.yz * 0.78 + small.yz * 0.8) * clumpy;
+        }
+        // over the edge of a bank it hangs in thick caps, round below, no two of one length, shorter towards where it ends
+        if (onBank > 0.5) {
+          vec3 a = tNoiseGrad(xz * 1.25 + 5.0) * 2.0 - vec3(1.0, 0.0, 0.0);
+          vec3 b = tNoiseGrad(xz * 2.9 + 9.0) * 2.0 - vec3(1.0, 0.0, 0.0);
+          float la = sqrt(a.x * a.x + 0.012);
+          float lb = sqrt(b.x * b.x + 0.012);
+          float ends = clamp(inside / max(uSnowCap.x, 0.01), 0.0, 1.0);
+          ends *= 2.0 - ends;
+          float hang = (uSnowCap.x + uSnowCap.y * (la * 0.95 + lb * 0.5)) * ends - down;
+          // (the nearer edge of the two, one running softly into the other)
+          float soft = 0.02 + 0.34 * smoothstep(0.0, 0.3, down);
+          float k = clamp(0.5 + (inside - hang) / soft, 0.0, 1.0);
+          inside = mix(inside, hang, k) - 0.5 * soft * k * (1.0 - k);
+          inward = mix(inward, vec3((a.yz * (a.x / la * 1.19) + b.yz * (b.x / lb * 1.45)) * uSnowCap.y * ends, 1.0).xzy, k);
+        }
+        float px = max(length(fwidth(vWPos)) * 0.5, 1e-4);
+        float s = smoothstep(-px, px, inside);
+        // its lip: a quarter round, flattening out over its width
+        float t = 1.0 - clamp(inside / uSnowLip.x, 0.0, 1.0);
+        float high = uSnowLip.y * min(1.0, uSnow * 1.8);
+        float lipAt = high * sqrt(max(0.0, 1.0 - t * t));
+        // (a cap swells over its whole length)
+        float swells = onBank * smoothstep(0.0, 0.3, down) * 0.45 * exp(-max(inside, 0.0) * 3.5);
+        snowSlope = inward * (high / uSnowLip.x * t / sqrt(max(1.0 - t * t, 0.1)) + swells) * min(1.0, uSnowLip.x / (px * 3.0));
+        // where it turns down to its edge it sees less of the sky
+        snowOpen = 1.0 - 0.45 * t * t;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 sunAt = directionalLights[0].direction * mat3(viewMatrix);
+        #else
+          vec3 sunAt = vec3(0.0, 1.0, 0.0);
+        #endif
+        if (s < 1.0) {
+          // under its edge: a contact shade, and the shadow the lip throws away from the sun
+          snowOpen = mix(1.0 - uSnowRimShadow * exp(min(inside, 0.0) / (uSnowRim * 0.5)) * min(1.0, uSnow * 1.8), snowOpen, s);
+          float rise = dot(wn, sunAt);
+          float reach = high * dot(inward, sunAt - wn * rise) / max(rise, 0.12);
+          snowDark = (1.0 - s) * smoothstep(0.0, 0.05 + px, min(reach, 0.5) + inside) * smoothstep(0.0, 0.03, reach);
+        }
+        // how thick it is, in the rim and further in
+        float thick = smoothstep(0.0, uSnowLip.x * 2.0, inside);
+        float packed = 0.0;
+        float pit = 0.0;
+        if (uPrintsAt.z > 0.0 && s > 0.0 && onBank < 0.5) {
+          vec2 off = abs(xz - uPrintsAt.xy - uPrintsAt.z * 0.5);
+          float seen = smoothstep(0.0, 0.5, uPrintsAt.z * 0.5 - max(off.x, off.y));
+          vec2 here = seen > 0.0 ? snowPrint(xz) : vec2(0.0);
+          if (here.y > 0.004) {
+            // prints: what lies under the line of sight, down in them
+            vec2 at = xz;
+            if (uPrintsDeep > 0.5) {
+              vec3 eye = normalize(vViewPosition) * mat3(viewMatrix);
+              vec2 slant = eye.xz / max(eye.y, 0.3);
+              float ray = ${HIGH};
+              vec2 over = vec2(ray, 1.0);
+              vec2 under = vec2(ray, ray - snowPrint(xz + slant * ray).x);
+              for (int i = 0; i < ${STEPS} && under.y > 0.0; i++) {
+                over = under;
+                ray -= ${STEP};
+                under = vec2(ray, ray - snowPrint(xz + slant * ray).x);
+              }
+              // (between the last step over the snow and the first one under it: where a line between them meets it, twice)
+              for (int i = 0; i < 2; i++) {
+                ray = mix(over.x, under.x, clamp(over.y / max(over.y - under.y, 1e-5), 0.0, 1.0));
+                float left = ray - snowPrint(xz + slant * ray).x;
+                if (left > 0.0) over = vec2(ray, left);
+                else under = vec2(ray, left);
+              }
+              at = xz + slant * ray;
+              here = snowPrint(at);
+              // the shade of their walls
+              float run = max(length(sunAt.xz), 1e-3);
+              vec2 way = sunAt.xz / run;
+              float climb = max(sunAt.y, 0.05) / run;
+              float shade = 0.0;
+              for (int i = 1; i <= 4; i++) {
+                float far = 0.012 * float(i * i) + 0.012;
+                shade = max(shade, snowPrint(at + way * far).x - here.x - far * climb);
+              }
+              snowDark = max(snowDark, smoothstep(0.004, 0.026, shade) * seen * s);
+            }
+            vec2 slope = snowPrintSlope(at);
+            snowSlope += vec3(slope.x, 0.0, slope.y) * seen;
+            packed = here.y * seen;
+            // (without walls to see and shade in it, a dark bottom reads as a grey stone)
+            pit = clamp(-here.x / 0.08, 0.0, 1.0) * seen * mix(0.6, 1.0, uPrintsDeep);
+            snowOpen *= 1.0 - 0.4 * pit;
+            // through the thin snow of a rim it goes down to the ground
+            s *= smoothstep(-0.012, 0.006, lipAt + max(inside - uSnowLip.x, 0.0) * 0.3 + here.x * seen);
+          }
+        }
+        // down a bank its grain and waves run on over it, not drawn out from above
+        float steep = onBank * length(wn.xz);
+        vec2 outward = wn.xz / max(length(wn.xz), 1e-3);
+        vec2 lay = xz + outward * (onBank * max(down, 0.0));
+        // white, a little cooler in its thin rim, in the hollows of its drifts and where it is pressed
+        float grain = 0.96 + 0.04 * tNoise(lay * 7.5);
+        vec3 swell = tNoiseGrad(lay * 0.7) * vec3(0.6, 0.42, 0.42) + tNoiseGrad(lay * 1.9 + 3.0) * vec3(0.4, 0.76, 0.76);
+        vec3 snow = uSnowColor * grain * mix(vec3(0.9, 0.94, 1.0), vec3(1.0), thick) * mix(vec3(0.93, 0.955, 1.0), vec3(1.0), smoothstep(0.25, 0.7, swell.x));
+        snow *= mix(vec3(1.0), vec3(0.7, 0.78, 0.91), max(pit * 0.9, packed * 0.2));
         // rain turns its thin rim into grey slush
         snow = mix(snow, vec3(0.46, 0.5, 0.55), uWetness * (1.0 - thick) * 0.55);
-        // what hangs on a bank is a little bluer: the edge shows
-        snow *= mix(vec3(1.0), vec3(0.84, 0.9, 0.98), onBank * smoothstep(0.0, 0.12, down));
+        if (uSnowRelief > 0.0) {
+          // drifts and ripples for the low sun to rake over
+          vec2 waves = (swell.yz * 0.14 * thick + snowWavesGrad(lay)) * uSnowRelief;
+          float along = dot(waves, outward) * steep;
+          snowSlope += vec3(waves - outward * along, -along).xzy;
+        }
         // fine delicate view-dependent micro-sparkles on sunlit snow (off when uSnowGlint == 0 on Low)
         float glint = 0.0;
         if (uSnowGlint > 0.0) {
-          vec2 cell = floor(vWPos.xz * 78.0);
+          vec2 cell = floor(lay * 78.0);
           float g = vHash(cell + 0.37);
           // (a turn of its own: by one like its neighbours' they flash along a line of equal view, in arcs)
           float tw = fract(vHash(cell + 41.7) + dot(normalize(vViewPosition), vec3(4.3, 3.1, 3.7)));
-          glint = step(0.986, g) * smoothstep(0.88, 1.0, tw) * thick;
+          glint = step(0.986, g) * smoothstep(0.5, 0.3, length(fract(lay * 78.0) - 0.5)) * smoothstep(0.88, 1.0, tw) * thick * (1.0 - packed);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);
-        // soft drifts on it, for the low sun to find
-        drawnRelief = mix(drawnRelief, swellS * 3.4 + tNoise(vWPos.xz * 4.3 + 1.0) * 0.4 + thick * 0.8 + onBank * smoothstep(0.0, 0.16, hang - down) * 0.9, s);
         if (s > 0.0 && uCrustSlot > -0.5) {
           // its wind-packed crust: ripples and crumbs
-          Ground crust = groundOf(uCrustSlot, triP, vec3(0.0, 1.0, 0.0));
+          Ground crust = groundOf(uCrustSlot, triP, onBank > 0.5 ? triW : vec3(0.0, 1.0, 0.0));
           diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.0), crust.col, 0.5) * mix(1.0, crust.ao, 0.5), s);
           groundBump = mix(groundBump, crust.bump * 0.7, s);
         }

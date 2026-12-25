@@ -19,7 +19,7 @@ function winter() {
   // the shovel's map of the island says nothing of an islet
   cover.setLayer('snow:cleared', { map: { sizeX: 128, sizeZ: 128, data: new Uint8Array(128 * 128).fill(255) }, snowClear: true })
   const flat = new Set([5])
-  const hills = { dirty: false, version: 0, isFlat: (x: number) => flat.has(Math.floor(x)), lift: () => 0.25 }
+  const hills = { dirty: false, version: 0, isFlat: (x: number) => flat.has(Math.floor(x)), rise: () => 0, lift: () => 0.25 }
   const ground = new DrawnGround({
     island: { round: {} as never },
     hills,

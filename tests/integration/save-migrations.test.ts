@@ -407,6 +407,14 @@ describe('saves of older versions', () => {
     expect(savers.mail!.save()).toEqual({ letters: [{ ...letters[0], gift: { item: 'decor:planter_clay', count: 1 } }, letters[1], letter], next: 4 })
   })
 
+  it('garden: an island from before wild flowers went under the snow has none waiting for spring', () => {
+    const { saver, fromV1 } = saverOf(garden)
+    expect(fromV1({ seeded: true })).toEqual({ over: [] })
+    const over = [{ x: 4, z: 7, species: 'garden:tulip', color: 'red' }]
+    saver.load(upgrade(saver, { over }, 2))
+    expect(saver.save()).toEqual({ over })
+  })
+
   it('garden: flowers from before wild ones were told apart stay, and count as planted', () => {
     const g = fakeGame()
     const defs: Record<string, { schema: { parse(v: unknown): unknown }; opts?: { version?: number; migrations?: Record<number, (d: unknown) => unknown> } }> =

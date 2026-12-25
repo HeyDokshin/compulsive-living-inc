@@ -10,6 +10,7 @@ import type { LandParams } from '../world/land/landParams'
 import { layAt, NO_SHELVES, riseAt, SHELF_REACH, shelvesNear, type GroundLay } from '../world/land/shelf'
 import type { BlockAtlas } from './BlockAtlas'
 import type { ChunkRenderer } from './ChunkRenderer'
+import { FlatCells } from './FlatCells'
 
 /** The ground under buildings stays level: the footprints (in whole cells) of what is bigger than a cell and on the island. */
 export function blockerPads(blockers: Iterable<Entity>, sizeX: number, sizeZ: number): HillPad[] {
@@ -77,19 +78,25 @@ export class IslandHills {
     this.fieldDirty = v
   }
 
-  /** Island cells (x + z · sizeX) whose surface a plugin draws itself (`render.setFlat`). */
-  private _flat: ReadonlySet<number> | null = null
-  get flat(): ReadonlySet<number> | null {
-    return this._flat
-  }
-  set flat(cells: ReadonlySet<number> | null) {
-    if (this._flat === cells) return
-    this._flat = cells
-    this.dirty = true
+  /** Island cells (x + z · sizeX) whose surface plugins draw themselves (`render.ground.flatten`). */
+  private readonly flat = new FlatCells(() => this.island.world.sizeX)
+  /** This plugin's cells from now on, stood on so far `over` the blocks' tops: the ground is drawn anew where they came or went. */
+  flatten(id: string, cells: ReadonlySet<number> | null, over: number): void {
+    const changed: number[] = []
+    this.flat.set(id, cells, over, changed)
+    if (!changed.length) return
+    const { sizeX } = this.island.world
+    for (const c of changed) this.moved.push(c % sizeX, (c / sizeX) | 0, (c % sizeX) + 1, ((c / sizeX) | 0) + 1)
+    this.fieldDirty = true
   }
   isFlat(x: number, z: number): boolean {
-    return this._flat !== null && this._flat.has(Math.floor(x) + Math.floor(z) * this.island.world.sizeX)
+    return this.flat.has(x, z)
   }
+  /** How far over the blocks' tops the boards laid over the ground lift what stands at world (x, z) (0: none there), and one who walks (`walks`) beside them on the way up too. */
+  rise(x: number, z: number, walks: boolean): number {
+    return this.flat.rise(x, z, walks ? this.sameTop : null)
+  }
+  private readonly sameTop = (ax: number, az: number, bx: number, bz: number): boolean => this.edge.topAt(ax, az) === this.edge.topAt(bx, bz)
   /** What is in the way came, went or was moved: on the island it levels the ground under it (a building the hills round it too). */
   blockerChanged(e: Entity): void {
     const t = e.transform
@@ -142,6 +149,10 @@ export class IslandHills {
         shelfUnder(e, rect, 0)
         out.push(rect[0]!, rect[1]!, rect[2]!, rect[3]!, y, riseAt(lay, t.x, t.z))
       }
+      this.flat.boards(
+        (x, z) => this.edge.topAt(x, z),
+        (x0, z0, x1, z1, top) => void out.push(x0, z0, x1, z1, top, 0),
+      )
     }
     const all = Float32Array.from(out)
     island.shelves = world.chunks.map(({ cx, cz }) => shelvesNear(all, cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16))
@@ -172,12 +183,10 @@ export class IslandHills {
     }
     const { sizeX, sizeZ, height } = world
     const pads = blockerPads(this.blockers, sizeX, sizeZ)
-    if (this._flat) {
-      for (const idx of this._flat) {
-        const cx = idx % sizeX
-        const cz = (idx / sizeX) | 0
-        pads.push({ x0: cx, z0: cz, x1: cx + 1, z1: cz + 1, margin: 1.0, apron: 2.2 })
-      }
+    for (const idx of this.flat.cells()) {
+      const cx = idx % sizeX
+      const cz = (idx / sizeX) | 0
+      pads.push({ x0: cx, z0: cz, x1: cx + 1, z1: cz + 1, margin: 1.0, apron: 2.2 })
     }
     const liquid = this.atlas.table.liquid
     const deckCache = new Map<number, boolean>()
@@ -197,7 +206,7 @@ export class IslandHills {
         for (let y = height - 1; y >= 0 && !num; y--) num = world.get(x, y, z)
         if (!num) wet[x + z * sizeX] = 1
         else if (liquid !== undefined && num < liquid.length && liquid[num] === 1) wet[x + z * sizeX] = 1
-        else if (isDeckNum(num) && !this._flat?.has(x + z * sizeX)) pads.push({ x0: x, z0: z, x1: x + 1, z1: z + 1, margin: 1.0, apron: 2.2 })
+        else if (isDeckNum(num) && !this.flat.has(x, z)) pads.push({ x0: x, z0: z, x1: x + 1, z1: z + 1, margin: 1.0, apron: 2.2 })
       }
     }
     const isWater = (x: number, z: number): boolean => wet[x + z * sizeX] === 1

@@ -61,6 +61,10 @@ export const renderConfig = z
         /** How far out the foam reaches (blocks of depth). */
         foamWidth: z.number().min(0.05).max(2).default(0.44).meta({ label: 'foam width', step: 0.05 }),
         foamColor: z.string().default('#f6fcff').meta({ color: true }),
+        /** The thread of foam along the edge of a pond and of a river: how white, and how wide (blocks). */
+        pondFoam: z.number().min(0).max(1).default(0.75).meta({ label: 'pond edge foam', step: 0.05 }),
+        riverFoam: z.number().min(0).max(1).default(0.95).meta({ label: 'river edge foam', step: 0.05 }),
+        edgeFoamWidth: z.number().min(0.02).max(0.4).default(0.12).meta({ label: 'edge foam width', step: 0.01 }),
         /** Waves per block (larger = smaller waves) and how steep they get. */
         waveScale: z.number().min(0.2).max(6).default(1.45).meta({ label: 'wave scale', step: 0.1 }),
         waveStrength: z.number().min(0).max(2).default(0.36).meta({ label: 'wave strength', step: 0.05 }),
@@ -97,6 +101,9 @@ export const renderConfig = z
         bedTint: z.number().min(0).max(2).default(0.55).meta({ label: 'bed tint', step: 0.05 }),
         /** Ground at the water's edge darkened by the wet (0…1). */
         wetDark: z.number().min(0).max(1).default(0.38).meta({ label: 'wet dark', step: 0.05 }),
+        /** By ponds and rivers the ground is wet at all times so far from the water (blocks), and so much darker. */
+        wetRim: z.number().min(0).max(1).default(0.42).meta({ label: 'wet rim', step: 0.01 }),
+        wetRimDark: z.number().min(0).max(1).default(0.6).meta({ label: 'wet rim dark', step: 0.05 }),
       })
       .prefault({}),
     /**
@@ -114,11 +121,18 @@ export const renderConfig = z
         /** Light along it: the edge of a terrace shows from behind too. */
         edgeLight: z.number().min(0).max(1).default(0.3).meta({ label: 'edge light', step: 0.02 }),
         /** Its bank leans out this much per block down, and its foot spreads this far over the ground below. */
-        bankLean: z.number().min(0).max(0.3).default(0.17).meta({ label: 'bank lean', step: 0.01 }),
-        bankFoot: z.number().min(0).max(0.3).default(0.16).meta({ label: 'bank foot', step: 0.01 }),
-        /** How far down a bank the turf hangs: a share of its height, at most so many blocks. */
-        turf: z.number().min(0).max(1).default(0.68).meta({ step: 0.02 }),
-        turfMax: z.number().min(0).max(4).default(1.45).meta({ label: 'turf at most', step: 0.05 }),
+        bankLean: z.number().min(0).max(0.3).default(0.1).meta({ label: 'bank lean', step: 0.01 }),
+        bankFoot: z.number().min(0).max(0.3).default(0.12).meta({ label: 'bank foot', step: 0.01 }),
+        /** How far the rock of a bank stands out and in (blocks), and how far a staircase of cells is evened out in it. */
+        bankRelief: z.number().min(0).max(0.2).default(0.09).meta({ label: 'bank relief', step: 0.01 }),
+        bankEven: z.number().min(0).max(1).default(0.8).meta({ label: 'bank evenness', step: 0.05 }),
+        /** How far down a bank the turf hangs from its edge: a share of its height, at most so many blocks, longer and shorter by up to so much. */
+        turf: z.number().min(0).max(1).default(0.3).meta({ step: 0.02 }),
+        turfMax: z.number().min(0).max(4).default(0.75).meta({ label: 'turf at most', step: 0.05 }),
+        turfUneven: z.number().min(0).max(1).default(0.8).meta({ label: 'turf uneven', step: 0.05 }),
+        /** How thick it lies over the rock (blocks), and how many tufts and roots hang from it. */
+        turfThick: z.number().min(0).max(0.25).default(0.12).meta({ label: 'turf thickness', step: 0.01 }),
+        tufts: z.number().min(0).max(1).default(0.8).meta({ label: 'hanging tufts', step: 0.05 }),
         /** Shores: the edge sinks this far under the water, the bed runs out this far per block down. */
         shoreDrop: z.number().min(0).max(0.6).default(0.3).meta({ label: 'shore drop', step: 0.02 }),
         shoreLean: z.number().min(0).max(1.5).default(0.75).meta({ label: 'shore lean', step: 0.05 }),
@@ -156,21 +170,58 @@ export const renderConfig = z
         detailBump: z.number().min(0).max(6).default(0.55).meta({ label: 'detail relief', step: 0.1 }),
         /**
          * Terrace edges: the rounded lip catches light (a bevel), a band of shade under it, the cliff
-         * below in earthy layers with pebbles, embossed so the low sun rakes across them.
+         * below in layers of broken stone, embossed so the low sun rakes across them.
          */
         lip: z.number().min(0).max(1).default(0.08).meta({ label: 'lip light', step: 0.01 }),
         underLip: z.number().min(0).max(1).default(0.18).meta({ label: 'shade under lip', step: 0.01 }),
         strata: z.number().min(0).max(1).default(0.7).meta({ label: 'cliff layers', step: 0.01 }),
-        pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
+        /** Slabs, brick and boards: how wide their bevelled edge is (blocks) and how far it tilts, the shade on the ground beside it and how far that reaches (blocks). */
+        pavingBevel: z.number().min(0).max(0.2).default(0.055).meta({ label: 'paving bevel', step: 0.005 }),
+        pavingBevelTilt: z.number().min(0).max(3).default(1.1).meta({ label: 'paving bevel tilt', step: 0.1 }),
+        pavingShade: z.number().min(0).max(1).default(0.5).meta({ label: 'shade by paving', step: 0.05 }),
+        pavingShadeWidth: z.number().min(0.01).max(0.16).default(0.15).meta({ label: 'width of that shade', step: 0.01 }),
         /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), rim contact shadow, and glints. */
         snowDepth: z.number().min(0).max(1).default(0.3).meta({ label: 'snow depth', step: 0.01 }),
         snowEdge: z.number().min(0.01).max(0.5).default(0.11).meta({ label: 'snow rim', step: 0.01 }),
         /** How high the snow's wind-blown ripples stand (shading only). */
         snowRelief: z.number().min(0).max(3).default(1.3).meta({ label: 'snow relief', step: 0.05 }),
-        /** How far its thin rim breaks up over the ground's relief (0 = a smooth line). */
+        /** How far its edge wanders in soft clumps (0 = a smooth line). */
         snowBreak: z.number().min(0).max(2).default(1).meta({ label: 'snow breakup', step: 0.05 }),
-        snowRimShadow: z.number().min(0).max(1).default(0.32).meta({ label: 'snow rim shadow', step: 0.02 }),
+        snowRimShadow: z.number().min(0).max(1).default(0.6).meta({ label: 'snow rim shadow', step: 0.02 }),
         snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
+        /** Its own colour, how bright it is (over 1: fresh snow glows a little), and how little of the sky's blue its shade takes (0 = all of it, 1 = grey). */
+        snowColor: z.string().default('#eff6ff').meta({ label: 'snow color' }),
+        snowBright: z.number().min(0.5).max(2).default(1.16).meta({ label: 'snow brightness', step: 0.05 }),
+        snowNeutral: z.number().min(0).max(1).default(0.4).meta({ label: 'snow shade neutral', step: 0.05 }),
+        /** The rounded lip it ends in: how wide and how high (blocks, shading only). */
+        snowLip: z.number().min(0.02).max(0.6).default(0.2).meta({ label: 'snow lip width', step: 0.01 }),
+        snowLipHigh: z.number().min(0).max(0.4).default(0.15).meta({ label: 'snow lip height', step: 0.01 }),
+        /** The caps hanging over a bank: how long everywhere, and how much longer the longest are (blocks). */
+        snowCap: z.number().min(0).max(1).default(0.2).meta({ label: 'snow cap', step: 0.02 }),
+        snowCapMore: z.number().min(0).max(2).default(0.42).meta({ label: 'snow cap longest', step: 0.02 }),
+        /** Prints of feet in the snow. */
+        prints: z
+          .object({
+            /** How many stay (the oldest make way). */
+            most: z.number().int().min(16).max(2000).default(500).meta({ step: 1 }),
+            /** Side of the map they are drawn in (texels) and of the ground it covers close up (blocks; up to four times as much further off). */
+            map: z.number().int().min(256).max(2048).default(1536).meta({ step: 256 }),
+            span: z.number().int().min(4).max(32).default(12).meta({ step: 1 }),
+            /** Seen from aside they have depth, and shade falls into them (costs texture reads where there are prints). */
+            deep: z.boolean().default(true),
+            /** How deep a foot presses, how deep the body stands in it (blocks), and at most this share of the snow there. */
+            depth: z.number().min(0).max(0.3).default(0.085).meta({ step: 0.005 }),
+            sink: z.number().min(0).max(0.3).default(0.05).meta({ step: 0.005 }),
+            share: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+            /** How wide a print is (of its length), how high the rim round it (of its depth). */
+            width: z.number().min(0.2).max(1).default(0.54).meta({ step: 0.02 }),
+            rim: z.number().min(0).max(1).default(0.2).meta({ step: 0.05 }),
+            /** Hard snowfall fills them in so many seconds, the wind alone in so many; how fast snow that comes or goes levels them. */
+            fill: z.number().min(5).max(7200).default(240).meta({ label: 'filled by snow, s', step: 5 }),
+            stay: z.number().min(5).max(36000).default(2400).meta({ label: 'stay, s', step: 60 }),
+            change: z.number().min(0).max(100).default(8).meta({ step: 0.5 }),
+          })
+          .prefault({}),
         /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */
         puddles: z.number().min(0).max(0.8).default(0.27).meta({ step: 0.01 }),
         /** On a gloomy day the sky they mirror is so much darker. */

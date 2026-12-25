@@ -1,8 +1,11 @@
 /**
  * What the ground is made of at a spot: two materials meeting along a border that follows their
  * heights (blades over sand, stones out of earth), patches of others, trails worn into it, broad
- * damper and drier stretches, fallen leaves. Leaves `detailSlot`, `groundRelief`, `groundBump`, `bare`.
+ * damper and drier stretches, fallen leaves. Leaves `detailSlot`, `groundRelief`, `groundBump`, `bare`,
+ * and for the banks `bareSide`, `freshCut`, `turfEdge`, `edge`.
  */
+import { NEAT, PAVING_EDGE, TURF_FADE } from '../../world/land/landParams'
+
 export const GROUND_BLEND = `
       // on a bank, and how far down it (blocks)
       float onBank = min(vBank, 1.0);
@@ -14,22 +17,22 @@ export const GROUND_BLEND = `
       vec3 triP = vWPos * uDetailScale;
       groundDx = dFdx(triP) * uDetailSharp;
       groundDy = dFdy(triP) * uDetailSharp;
-      // a border between two materials, drawn per pixel where their shares meet, ragged with noise
-      // (paving keeps to its cells: a blade or two over its rim)
+      // a border between the two materials of the triangle, drawn per pixel where their shares meet, ragged with noise
+      // (what is laid keeps to its cells; neatly laid, slabs or brick, it ends in a line)
       vec2 slots = vec2(vDetail, vMat2.x);
-      vec2 slotsVary = step(vec2(1e-4), fwidth(slots));
-      if (slotsVary.x + slotsVary.y > 0.0) slots = vSlots;
-      float wild = 1.0 - max(laidOf(slots.x), laidOf(slots.y));
-      float edgeHeight = uEdgeHeight * mix(0.3, 1.0, wild);
-      float edge = vMat2.y + ((tNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged * wild;
-      // the turf hangs over a bank in tongues and blades
-      edge += onBank * ((tNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (tNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
+      vec2 laid = vec2(laidOf(slots.x), laidOf(slots.y));
+      float wild = 1.0 - max(laid.x, laid.y);
+      float neat = step(${NEAT}, max(laid.x, laid.y));
+      // (over a wall the noise runs on with the height: a border there is no plumb line)
+      vec2 wander = vWPos.xz + vWPos.y * vec2(0.83, -0.61);
+      float edge = vMat2.y;
+      // on a bank: the turf over its bare side, their border the turf's lower edge, frayed into blades
+      float turfEdge = (1.0 - step(0.6, fract(slots.x + 0.5))) * step(0.6, fract(slots.y + 0.5));
+      if (turfEdge > 0.5) edge += (tNoise(wander * 4.3 + 2.0) - 0.5) * 0.12 + (tNoise(vWPos.xz * 21.0 + vWPos.y * vec2(2.3, -1.9)) - 0.5) * 0.36;
+      else edge += ((tNoise(wander * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(wander * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged * wild;
+      float edgeHeight = uEdgeHeight * mix(mix(0.3, 1.0, wild), 0.2, turfEdge);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
-      // where the ground of one material alone begins (a share of a half: both are it), only that one is drawn, not a seam
-      float topOnly = 1.0 - step(0.001, onBank);
-      if (topOnly * slotsVary.y * (1.0 - slotsVary.x) > 0.5 && vMat2.y < 0.55) edge = -1.0;
-      if (topOnly * slotsVary.x * (1.0 - slotsVary.y) > 0.5 && vMat2.y > 0.45) edge = 2.0;
-      float reach = 0.55 * edgeHeight + edgeW;
+      float reach = 0.55 * edgeHeight * (1.0 - neat) + edgeW;
       Ground ground;
       float second;
       if (edge < 0.5 - reach) {
@@ -39,15 +42,36 @@ export const GROUND_BLEND = `
         second = 1.0;
         ground = groundAt(slots.y, triP, triW);
       } else {
-        // whichever stands higher wins: a narrow border along the shapes of both
         Ground g1 = groundAt(slots.x, triP, triW);
         Ground g2 = groundAt(slots.y, triP, triW);
-        edge += (g2.h - g1.h) * edgeHeight;
-        second = smoothstep(0.46 - edgeW, 0.54 + edgeW, edge);
+        if (neat > 0.5) {
+          second = smoothstep(0.5 - edgeW, 0.5 + edgeW, edge);
+        } else {
+          // whichever stands higher wins: a narrow border along the shapes of both
+          edge += (g2.h - g1.h) * edgeHeight;
+          second = smoothstep(0.46 - edgeW, 0.54 + edgeW, edge);
+        }
         ground = mixGround(g1, g2, second);
         // a little shade where one lies over the other
-        ground.ao *= 1.0 - 0.22 * uEdgeHeight * (1.0 - abs(second * 2.0 - 1.0));
+        if (neat < 0.5) ground.ao *= 1.0 - 0.22 * uEdgeHeight * (1.0 - abs(second * 2.0 - 1.0));
       }
+      if (neat > 0.5 && slots.x != slots.y) {
+        // what is laid stands a little over the ground: its edge bevelled, the ground right beside it in its shade
+        vec2 dx = dFdx(vWPos.xz);
+        vec2 dy = dFdy(vWPos.xz);
+        vec2 ds = vec2(dFdx(vMat2.y), dFdy(vMat2.y));
+        vec2 rise = vec2(ds.x * dy.y - ds.y * dx.y, ds.y * dx.x - ds.x * dy.x) * sign(dx.x * dy.y - dx.y * dy.x);
+        float slope = length(rise);
+        // (blocks from the edge, into the second)
+        float in2 = (vMat2.y - 0.5) / ${PAVING_EDGE.toFixed(3)};
+        float bevel = (1.0 - smoothstep(0.0, uPaving.x, abs(in2))) * mix(step(${NEAT}, laid.x), step(${NEAT}, laid.y), second);
+        if (slope > 0.0) ground.bump += vec3(rise.x, 0.0, rise.y) / slope * (bevel * uPaving.y * (1.0 - 2.0 * second));
+        float by = max(0.0, 1.0 - abs(in2) / uPaving.w);
+        ground.ao *= 1.0 - uPaving.z * by * by * (1.0 - mix(step(${NEAT}, laid.x), step(${NEAT}, laid.y), second));
+      }
+      // the bare side of a bank, and one freshly cut (their slots' fractions tell: \`SIDE_MARK\`)
+      float bareSide = step(0.6, fract(mix(slots.x, slots.y, step(0.5, second)) + 0.5));
+      float freshCut = step(0.8, fract(mix(slots.x, slots.y, step(0.5, second)) + 0.5));
       diffuseColor.rgb *= mix(vColor.rgb, vColor2, second) * ground.col;
       float detailSlot = second > 0.5 ? slots.y : slots.x;
       float lawn = detailSlot > -0.5 ? uLitterMask[int(floor(detailSlot + 0.5))] : 0.0;
@@ -68,7 +92,14 @@ export const GROUND_BLEND = `
           Ground dirt = groundOf(uWearSlot, triP, triW);
           // the earth shows between the blades first, the last of them stand up out of it
           trail += (dirt.h - ground.h) * uEdgeHeight * 0.75;
-          float worn = smoothstep(0.44, 0.54, trail) * mix(smoothstep(0.55, 0.85, wn.y), spill(down, uSoilSpill.x + uSoilSpill.y * tongue(vWPos.xz + 31.0)), onBank);
+          // (not on the tufts that hang free of the ground: their one material is there twice, all of it the second)
+          float worn = smoothstep(0.44, 0.54, trail) * (slots.x == slots.y ? step(vMat2.y, 0.5) : 1.0);
+          if (onBank > 0.0) {
+            // over the edge of a bank it crumbles away between the blades, the turf's own edge hanging out under it
+            float hang = uSoilSpill.x + uSoilSpill.y * tongue(vWPos.xz + 31.0);
+            if (turfEdge > 0.5) hang = min(hang, down + (0.5 - vMat2.y) * ${TURF_FADE.toFixed(2)} - 0.1);
+            worn *= spill(down + (tNoise(vWPos.xz * 15.0 + vWPos.y * vec2(4.3, -3.7)) - 0.5) * 0.16 + (ground.h - 0.5) * 0.2, hang);
+          } else worn *= smoothstep(0.55, 0.85, wn.y);
           // the grass at the trail's rim is trodden darker
           float rim = smoothstep(0.3, 0.44, trail) * (1.0 - worn);
           diffuseColor.rgb *= 1.0 - rim * 0.18;

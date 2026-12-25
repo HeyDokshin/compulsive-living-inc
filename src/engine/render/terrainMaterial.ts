@@ -1,9 +1,10 @@
 import type { SceneUniforms } from './SceneUniforms'
+import { FILM_END } from '../world/land/landParams'
 import { WATER_OPTICS_GLSL } from './WaterOptics'
 import { LOCAL_WAVE_GLSL } from './LocalWaterWaves'
 import { WATER_FIELD_GLSL, MENISCUS_GLSL } from './waterField'
 import { SWELL_GLSL } from './waterLight'
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, type DataArrayTexture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector3, Vector4, type DataArrayTexture } from 'three'
 import { SNOW_NOISE_GLSL } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
@@ -60,7 +61,9 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   uVarietySoft: { value: 0.24 },
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
   uSnow: uniforms.snow.uSnow,
-  uSnowColor: { value: [0.78, 0.9, 1.0] as [number, number, number] },
+  uSnowColor: { value: [0.9, 0.92, 0.96] as [number, number, number] },
+  /** How little of the sky's blue its shade takes (0…1). */
+  uSnowNeutral: { value: 0.6 },
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
   uSnowDepth: uniforms.snow.uSnowDepth,
   uSnowEdge: uniforms.snow.uSnowEdge,
@@ -76,8 +79,10 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   uLawnTint: { value: [1, 1, 1] as [number, number, number] },
   /** How far a bank leans out per block down (as its mesh does). */
   uBankLean: { value: 0.17 },
-  /** How far snow and bare soil hang over the edge of a bank (blocks): everywhere, and the longest tongues more. */
-  uSnowSpill: { value: [0.16, 0.46] as [number, number] },
+  /** The rounded lip the snow ends in: how wide, how high (blocks); how far it hangs over a bank: everywhere, and the longest caps more. */
+  uSnowLip: { value: [0.16, 0.12] as [number, number] },
+  uSnowCap: { value: [0.1, 0.42] as [number, number] },
+  /** How far bare soil hangs over the edge of a bank: everywhere, and the longest tongues more. */
   uSoilSpill: { value: [0.08, 0.5] as [number, number] },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
@@ -91,11 +96,12 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   /** How much less water stands on each detail slot (in the puddles' field: 0 as any ground, 1 none): sand drinks it up. */
   uLaid: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   uSoaks: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
-  /** Terrace edges: light on the rounded lip, shade under it, earthy layers and pebbles down the cliff (0…1 each). */
+  /** Terrace edges: light on the rounded lip, shade under the turf, how much the turf's strands and the cliff's stones show (0…1 each). */
   uLip: { value: 0.22 },
   uUnderLip: { value: 0.35 },
   uStrata: { value: 0.35 },
-  uPebbles: { value: 0.5 },
+  /** The edge of what is neatly laid: the bevel's width (blocks) and tilt, the shade beside it and its reach (blocks). */
+  uPaving: { value: new Vector4(0.055, 1.1, 0.5, 0.15) },
   /** Light and shade of the material detail as relief (bump), 0 = flat. */
   uDetailBump: { value: 1.5 },
   uIce: uniforms.waterLight.uIce,
@@ -118,6 +124,8 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   uBedTint: { value: 0.6 },
   /** Wet ground at the water's edge: how much darker it gets (0…1). */
   uWetDark: { value: 0.45 },
+  /** By ponds and rivers it is wet for good: so far from it (blocks), and so much darker. */
+  uWetRim: { value: new Vector2(0.42, 0.6) },
   /** Rain on the land: how wet it is and how far puddles spread, how hard it rains into them, the sky they mirror (linear), how dark soaked ground gets. */
   uWetness: uniforms.puddle.uWetness,
   uWetOpen: uniforms.puddle.uWetOpen,
@@ -146,6 +154,8 @@ export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>)
   /** Foam at the shore (0…1), how far out it reaches (blocks of depth), its colour (linear). */
   uFoam: { value: 0.85 },
   uFoamWidth: { value: 0.35 },
+  /** The thread of foam along the edge: of a pond, of a river, how wide (blocks). */
+  uEdgeFoam: { value: new Vector3(0.75, 0.95, 0.12) },
   uFoamColor: { value: [0.95, 0.98, 1.0] as [number, number, number] },
   /** A rare night: the sea's surf glows where it breaks (0…1), in this colour (linear). Never a river's or a pond's. */
   uSeaGlow: { value: 0 },
@@ -175,14 +185,14 @@ export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>)
 export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms.terrain, uniforms.waterField, uniforms.weather, uniforms.noise, {
+    Object.assign(shader.uniforms, uniforms.terrain, uniforms.waterField, uniforms.weather, uniforms.noise, uniforms.prints, {
       uTime: uniforms.style.uTime,
       uFrost: uniforms.style.uFrost,
     })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nflat varying vec2 vSlots;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
+        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
           'uniform float uBankLean;\n' +
           SNOW_NOISE_GLSL,
       )
@@ -192,8 +202,9 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
         // winter: snow lies in slabs on what faces up, raised by its depth, the rim's slope tilting the normal
         float snowLift = 0.0;
         if (uSnow > 0.0 && uSnowDepth > 0.0) {
-          // (thinner towards the water, none by it, none on a bank's bare earth)
-          float up = smoothstep(0.3, 0.75, normal.y) * (1.0 - smoothstep(0.04, 0.2, wetness.y)) * (1.0 - smoothstep(0.05, 0.3, min(bank, 1.0) * groundPair.y));
+          // (thinner towards the water, none by it, none on a bank's bare earth; its lip lies as high as the ground that ends there)
+          float earth = clamp((bank - 1.0) / 0.02, 0.0, 1.0) * mix(step(0.6, fract(detail + 0.5)), step(0.6, fract(groundPair.x + 0.5)), groundPair.y);
+          float up = smoothstep(0.3, 0.75, normal.y) * (1.0 - smoothstep(0.04, 0.2, wetness.y)) * (1.0 - smoothstep(0.05, 0.3, earth));
           if (up > 0.0 && wetness.x <= 0.0) {
             vec2 xz = (modelMatrix * vec4(position, 1.0)).xz;
             float d = uSnowDepth * min(1.0, uSnow * 1.5) * up;
@@ -208,7 +219,7 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvSlots = vec2(detail, groundPair.x);\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
+        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + GROUND_DECLS)
@@ -258,6 +269,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         uniform float uDeepAlpha;
         uniform float uFoam;
         uniform float uFoamWidth;
+        uniform vec3 uEdgeFoam;
         uniform vec3 uFoamColor;
         uniform float uSeaGlow;
         uniform vec3 uSeaGlowColor;
@@ -386,9 +398,28 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           run += runUp/.22 * (1.-smoothstep(.35,.95,film)) * (1.-deep);
           run = clamp(run,0.,1.);
           float runW = max(fwidth(run), 0.02);
-          float shown = mix(1.0, smoothstep(0.16 - runW, 0.16 + runW, run), top);
+          float shown = mix(1.0, smoothstep(${FILM_END} - runW, ${FILM_END} + runW, run), top);
           float lip = shown * top * (1.0 - smoothstep(0.2, 0.3 + runW, run)) * smoothstep(0.3, 0.55, tNoise(q * 1.1 + t * 0.06));
           foam = max(foam, lip * uFoam * 0.85 * surfFactor);
+          // by ponds and rivers a thin soft thread lies along the edge, torn here and there; a river's is pulled along
+          // with the run, and a second one comes and goes further out
+          float inland = 1.0 - seaSurf(waterKind);
+          float off = vColor.g - 0.5;
+          if (inland * top > 0.0 && off < 0.49) {
+            float river = riverSurf(waterKind);
+            vec2 eq = q - flowDir * t * 0.35 * river;
+            float torn = tNoise(eq * 4.6 + vec2(t * 0.05, -t * 0.04));
+            float from = off - 0.02 + (torn - 0.5) * uEdgeFoam.z * 0.7;
+            // a fine line at the very edge, thinner here and thicker there, and single bubbles that came off it
+            float wide = uEdgeFoam.z * mix(0.22, 0.62, smoothstep(0.3, 0.7, tNoise(eq * 1.3 + 3.1)));
+            // (water that washes further up lies clear past it)
+            float thread = 1.0 - smoothstep(wide * 0.35, wide, abs(from));
+            float bubbles = smoothstep(0.6, 0.78, tNoise(eq * 17.0 + torn)) * (1.0 - smoothstep(uEdgeFoam.z * 0.3, uEdgeFoam.z * 1.6, abs(from)));
+            thread = max(thread, bubbles * 0.7);
+            float lap = 0.24 + 0.1 * sin(washPhase(phase) + torn * 3.0);
+            float second = river * (1.0 - smoothstep(0.01, 0.045, abs(from - lap))) * smoothstep(0.48, 0.66, tNoise(eq * 2.1 + 8.3)) * smoothstep(0.35, 0.6, tNoise(eq * 9.0)) * 0.6;
+            foam = max(foam, shown * max(thread, second) * mix(uEdgeFoam.x, uEdgeFoam.y, river));
+          }
           // Broken patches on water that actually moves around the obstacle.
           // In the lee and in ponds there is just a subtle capillary slope.
           float caughtFoam=contact.z*flow*surfFactor*smoothstep(.49,.72,tNoise(q*7.5-flowDir*t*.23))*top;
