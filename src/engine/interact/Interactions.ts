@@ -36,7 +36,7 @@ export interface InteractionContext {
  * Highest `priority` wins.
  */
 export interface InteractionDef extends RegistryEntry {
-  /** Shown in the hint: "Копать", "Подобрать" (a text or its key, translated when shown). May depend on the context: then a function, which translates itself. */
+  /** Shown in the hint: "Копать", "Подобрать" (a text or its key, translated when shown). May depend on the context: then a function; a line it makes of parts it translates part by part. */
   label: string | ((ctx: InteractionContext) => string)
   priority?: number
   /**
@@ -126,7 +126,11 @@ export class Interactions {
   }
 
   label(def: InteractionDef, ctx: InteractionContext): string {
-    if (typeof def.label !== 'function') return t(def.label)
+    return t(this.labelText(def, ctx))
+  }
+
+  private labelText(def: InteractionDef, ctx: InteractionContext): string {
+    if (typeof def.label !== 'function') return def.label
     if (!ctx.target && def.entity) {
       const target = ctx.entities.find((e) => (e as Record<string, unknown>)[def.entity!] !== undefined)
       if (target) return def.label({ ...ctx, target })
