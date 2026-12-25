@@ -30,3 +30,33 @@ it('stays as it is when the same models are registered again, and clears when on
     library.dispose()
   }
 })
+
+it('the lamps and chimneys of a model are where it has them now', async () => {
+  const models = new Registry('models', ModelDefSchema)
+  const library = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
+  const house = (height?: number) => ({
+    ...{ id: 't:house', scale: 1, palette: { a: '#8a5a33' }, layers: [['a']] },
+    ...(height === undefined ? {} : { smoke: [[0, height, 0]], lights: [{ at: [0, height, 0], color: '#ffffff' }] }),
+  })
+  let files = 0
+  const heights = async (height?: number) => {
+    models.removeOwner('t')
+    models.register(house(height) as never, 't')
+    library.refresh(++files)
+    await library.preload(['t:house'])
+    return [library.lampsOf('t:house'), library.chimneysOf('t:house')].map((spots) => spots.map((s) => s.y))
+  }
+  try {
+    expect(await heights()).toEqual([[], []])
+    // built on
+    const [lamps, chimneys] = await heights(1)
+    expect([lamps!.length, chimneys!.length]).toEqual([1, 1])
+    // and higher
+    const [lampsUp, chimneysUp] = await heights(9)
+    expect([lampsUp![0]! - lamps![0]!, chimneysUp![0]! - chimneys![0]!]).toEqual([8, 8])
+    // and gone
+    expect(await heights()).toEqual([[], []])
+  } finally {
+    library.dispose()
+  }
+})

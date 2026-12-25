@@ -133,7 +133,7 @@ export class ModelLibrary {
     this.skinned.clear()
     this.meshes.clear()
     this.meshModels.clear()
-    this.lampCache.clear()
+    for (const spots of [this.lampCache, this.smokeCache]) spots.clear()
   }
 
   dispose(): void {
