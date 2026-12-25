@@ -35,10 +35,10 @@ describe('puffs of fluff', () => {
 
   it('a bunch keeps together', () => {
     const at = new Float32Array(60 * 3)
-    for (let i = 0; i < 60; i++) inBunch(i, 60, 5, 0.15, at, i * 3)
+    for (let i = 0; i < 60; i++) inBunch(i, 5, 0.15, at, i * 3)
     const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 1 - Math.abs(a - b))
     for (let i = 0; i < 60; i++)
-      for (let j = Math.floor(i / 12) * 12; j < i; j++) {
+      for (let j = i % 5; j < i; j += 5) {
         expect(apart(at[i * 3]!, at[j * 3]!)).toBeLessThanOrEqual(0.3001)
         expect(apart(at[i * 3 + 2]!, at[j * 3 + 2]!)).toBeLessThanOrEqual(0.3001)
       }

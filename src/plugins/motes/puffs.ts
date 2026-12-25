@@ -23,9 +23,9 @@ export function puff(t: number, r: PuffRules): number {
   return r.calm + (1 - r.calm) * (0.6 + 0.4 * own) * rise * rise * (3 - 2 * rise)
 }
 
-/** Where seed `i` of `n` starts in its box (x, y, z: 0…1): near the middle of its bunch, `spread` (0…1) from it at most; `out[to…]`. */
-export function inBunch(i: number, n: number, bunches: number, spread: number, out: Float32Array, to: number): void {
-  const b = Math.floor((i / n) * bunches)
+/** Where seed `i` starts in its box (x, y, z: 0…1), into `out[to…]`: `spread` (0…1) at most from the middle of its bunch. They fill in turn, so each puff has some of every bunch. */
+export function inBunch(i: number, bunches: number, spread: number, out: Float32Array, to: number): void {
+  const b = i % bunches
   const turn = part(i * GOLDEN) * Math.PI * 2
   const off = Math.sqrt(part(i * 0.7548777 + 0.2)) * spread
   out[to] = part(part((b + 1) * GOLDEN) + Math.cos(turn) * off)

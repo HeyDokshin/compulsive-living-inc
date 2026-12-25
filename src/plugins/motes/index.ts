@@ -43,18 +43,18 @@ const Config = z.object({
    * how much they shimmer (0…1), how bright; from and to which hour (they fade an hour either side); by season. */
   seeds: z
     .object({
-      count: z.number().int().min(0).max(1000).default(60).meta({ step: 5 }),
-      across: z.number().min(8).max(120).default(38).meta({ step: 1 }),
+      count: z.number().int().min(0).max(1000).default(90).meta({ step: 5 }),
+      across: z.number().min(8).max(120).default(30).meta({ step: 1 }),
       up: z.number().min(1).max(20).default(6).meta({ step: 0.5 }),
       /** They keep together in so many bunches, each this wide (a share of the box, 0…0.5). */
-      bunches: z.number().int().min(1).max(40).default(5).meta({ step: 1 }),
-      spread: z.number().min(0).max(0.5).default(0.14).meta({ step: 0.01 }),
+      bunches: z.number().int().min(1).max(40).default(3).meta({ step: 1 }),
+      spread: z.number().min(0).max(0.5).default(0.3).meta({ step: 0.01 }),
       /** A puff about every so many seconds, lasting so many; the share of them in the air between puffs. */
       every: z.number().min(1).max(120).default(15).meta({ label: 'puff every (s)', step: 1 }),
       lasts: z.number().min(1).max(60).default(8).meta({ label: 'puff lasts (s)', step: 1 }),
       calm: z.number().min(0).max(1).default(0.12).meta({ step: 0.02 }),
       size: z.number().min(0.02).max(0.8).default(0.2).meta({ step: 0.01 }),
-      most: z.number().min(0.001).max(0.2).default(0.022).meta({ label: 'largest (share of the picture)', step: 0.001 }),
+      most: z.number().min(0.001).max(0.2).default(0.025).meta({ label: 'largest (share of the picture)', step: 0.001 }),
       speed: z.number().min(0).max(3).default(0.6).meta({ step: 0.05 }),
       wobble: z.number().min(0).max(2).default(0.55).meta({ step: 0.05 }),
       twinkle: z.number().min(0).max(1).default(0.1).meta({ step: 0.05 }),
@@ -82,8 +82,8 @@ interface Layer {
   readonly additive: boolean
   readonly stray: number
   count(): number
-  /** Where mote `i` of `n` starts in the box (0…1), into `out[to…]`. */
-  place(i: number, n: number, out: Float32Array, to: number): void
+  /** Where mote `i` starts in the box (0…1), into `out[to…]`. */
+  place(i: number, out: Float32Array, to: number): void
   look(): { across: number; up: number; size: number; most: number; speed: number; wobble: number; twinkle: number }
   amount(hour: number, season: 'spring' | 'summer' | 'autumn' | 'winter'): number
   /** The share of those in the air at `t` seconds of drifting. */
@@ -183,7 +183,7 @@ export default definePlugin({
       stray: MOTE_STRAY,
       count: () => cfg.count,
       // (evenly: golden-ratio sequences)
-      place: (i, _n, out, to) => {
+      place: (i, out, to) => {
         out[to] = (i * 0.618034) % 1
         out[to + 1] = (i * 0.7548777) % 1
         out[to + 2] = (i * 0.5698403) % 1
@@ -219,7 +219,7 @@ export default definePlugin({
       additive: false,
       stray: 0,
       count: () => cfg.seeds.count,
-      place: (i, n, out, to) => inBunch(i, n, cfg.seeds.bunches, cfg.seeds.spread, out, to),
+      place: (i, out, to) => inBunch(i, cfg.seeds.bunches, cfg.seeds.spread, out, to),
       look: () => cfg.seeds,
       // all day, fading in and out an hour either side of `from` and `to`
       amount: (h, season) => {
@@ -296,7 +296,7 @@ class Motes {
     const mote = new Float32Array(n * 4)
     // a steady spread (the same motes every time)
     for (let i = 0; i < n; i++) {
-      this.layer.place(i, n, pos, i * 3)
+      this.layer.place(i, pos, i * 3)
       mote[i * 4] = (i * 0.381966 + 0.1) % 1
       mote[i * 4 + 1] = (i * 0.2451223 + 0.3) % 1
       mote[i * 4 + 2] = (i * 0.4301597 + 0.7) % 1
