@@ -255,7 +255,6 @@ try {
         const infoMem = g.renderer.renderer.info.memory
         const el = g.renderer.renderer.domElement
         return {
-          version: typeof g.profileRun === 'function' ? 'refactored' : '0.54.0-baseline',
           preset: g.renderer.pipeline === 'hdr' ? 'medium+' : 'low',
           pipeline: g.renderer.pipeline,
           dynamicResolution: g.engineConfig.fx.dynamic.enabled,
@@ -527,9 +526,12 @@ try {
     interior: summarizeRuns('interior'),
   }
 
+  // (the build names itself in what it saves: read when all is measured)
+  const gameVersion = await page.evaluate(async () => (await globalThis.game.sessions.save())?.gameVersion ?? 'unknown')
   const firstRun = runs[0]?.village
   const report = {
     meta: {
+      gameVersion,
       commit,
       dist: distHtml,
       timestamp: new Date().toISOString(),

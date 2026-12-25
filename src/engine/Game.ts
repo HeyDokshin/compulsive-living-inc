@@ -11,7 +11,6 @@ import { CameraController } from './render/CameraController'
 import { DebugPanel } from './debug/DebugPanel'
 import { DevConsole } from './debug/Console'
 import { builtinCommands } from './debug/builtinCommands'
-import { runProfile, type ProfileReport } from './debug/profiler'
 import { PluginManager, type PluginDefinition } from './plugins/PluginManager'
 import type { PluginApi } from './plugins/PluginApi'
 import { createPluginScope } from './plugins/createPluginApi'
@@ -515,11 +514,6 @@ export class Game extends GameCore {
     this.ui.slot('hud.time', () => h(ClockPill, { game: this, place: 'corner' }), 'engine', 0)
     this.ui.slot('hud.topRight', () => h(DateCard, { game: this }), 'engine', -10)
     this.ui.slot('hud.topRight', () => h(FpsMeter, { game: this }), 'engine', 100)
-  }
-
-  /** Run structured frame, scheduler, GPU, and memory profiling over `opts.seconds`. */
-  profileRun(opts?: { seconds?: number; top?: number }): Promise<ProfileReport> {
-    return runProfile(this, opts)
   }
 
   /** Stop simulation and dispose all engine subsystems, plugins, workers, UI, and GPU resources. */
