@@ -62,7 +62,7 @@ export interface PieceDef extends RegistryEntry {
   /** Given by someone (a neighbour's photo): as `unique`, but pieces that got a rare pattern before stay what they are. */
   given?: boolean
   /** `shade`: the light comes through its main part and takes its colour. */
-  glow?: { color: string; size: number; y: number; flicker: boolean; shade?: boolean }
+  glow?: { color: string; size: number; x: number; y: number; z: number; flicker: boolean; shade?: boolean }
   /** A sound it makes over and over (a clock ticks, a fire crackles): every `every` s, ± `jitter`. */
   sound?: { id: string; every: number; jitter: number }
   /** Parts of its model that move by themselves (moving.ts). */
@@ -161,7 +161,9 @@ const PieceSchema = z.looseObject({
     .object({
       color: z.string(),
       size: z.number().default(2),
+      x: z.number().default(0),
       y: z.number().default(1),
+      z: z.number().default(0),
       flicker: z.boolean().default(false),
       shade: z.boolean().default(false),
     })
@@ -884,15 +886,20 @@ function setupGlow(
         const here = api.interiors.roomAt(t.x, t.z)
         const shown = here === api.interiors.current
         const lift = shown ? api.render.ground.lift(t.x, t.z) : 0
-        l.halo.position.set(t.x, t.y + lift + glow.y, t.z)
+        const c = Math.cos(t.rotY)
+        const s = Math.sin(t.rotY)
+        const x = t.x + c * glow.x + s * glow.z
+        const z = t.z - s * glow.x + c * glow.z
+        const y = t.y + lift + glow.y
+        l.halo.position.set(x, y, z)
         l.halo.material.opacity = Math.min(1, n * flicker)
         const shines = l.halo.material.opacity > 0.01 && shown
-        l.halo.visible = shines && api.render.inView(t.x, t.y + lift + glow.y, t.z, glow.size)
+        l.halo.visible = shines && api.render.inView(x, y, z, glow.size)
         // light on the room: real where there are lamp lights, else painted pools (only in rooms:
         // outside the ground is uneven and the sky is wide)
         const lights = api.render.lights.max > 0
         if (lights && shines) {
-          api.render.lights.add(t.x, t.y + lift + glow.y, t.z, l.color, l.halo.material.opacity * cfg.lampLight, glow.size * cfg.lampLightReach)
+          api.render.lights.add(x, y, z, l.color, l.halo.material.opacity * cfg.lampLight, glow.size * cfg.lampLightReach)
         }
         const pools = !lights && shown && here !== null && cfg.lampPool > 0 && shines
         if (pools && (l.at[0] !== t.x || l.at[1] !== t.y || l.at[2] !== t.z)) layOut(l, t.x, t.y, t.z, glow.size, glow.y)

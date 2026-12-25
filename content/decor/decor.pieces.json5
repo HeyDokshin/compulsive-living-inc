@@ -47,7 +47,7 @@
     },
     {
       id: 'decor:lamp', name: 'Фонарь', description: 'Светит по вечерам.', model: 'decor:lamp', price: 900, blocker: true, round: 0.22,
-      glow: { color: '#ffe9a8', size: 2.2, y: 1.5 }, moves: { lantern: { as: 'sway' } },
+      glow: { color: '#ffe9a8', size: 2.2, y: 1.3 }, moves: { lantern: { as: 'sway' } },
       variants: [
         { id: 'black', name: 'чёрный', palette: { p: '#4a4a52' } },
         { id: 'white', name: 'белый', palette: { p: '#f0ece4' } },

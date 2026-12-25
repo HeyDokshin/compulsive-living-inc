@@ -3,7 +3,7 @@
 // its recipe is shared. `unique`: never sold, never in ordinary letters.
 {
   entries: [
-    { id: 'stories:hammock', name: 'Гамак с фонарём', description: 'Подарок Пончика. Засыпают в нём раньше, чем успевают лечь.', model: 'stories:hammock', price: 1600, unique: true, glow: { color: '#ffcf7a', size: 2.4, y: 1 }, moves: { lantern: { as: 'sway' } },
+    { id: 'stories:hammock', name: 'Гамак с фонарём', description: 'Подарок Пончика. Засыпают в нём раньше, чем успевают лечь.', model: 'stories:hammock', price: 1600, unique: true, glow: { color: '#ffcf7a', size: 2.4, x: 0.29, y: 0.85 }, moves: { lantern: { as: 'sway' } },
       variants: [
         { id: 'plain', name: 'льняной', palette: { p: '#d8c8a8', P: '#bfae8c' } },
         { id: 'quiet', name: 'тихий синий', palette: { p: '#6a86b8', P: '#5670a0' } },
