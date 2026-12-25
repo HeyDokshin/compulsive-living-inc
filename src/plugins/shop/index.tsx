@@ -7,6 +7,7 @@
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
 import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry, registerStrings, t } from '@sdk'
+import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
 import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
@@ -98,6 +99,8 @@ export const Config = z.object({
   depth: z.number().int().min(1).max(12).default(5).meta({ step: 1 }),
   /** How high the house is to what flies or is thrown over it (blocks). */
   height: z.number().int().min(2).max(12).default(7).meta({ step: 1 }),
+  /** The board with its name: where it hangs from the middle of the building (blocks: right, up, forward). No model, no board. */
+  signboard: z.object({ model: z.string(), x: z.number(), y: z.number(), z: z.number() }).default({ model: 'shop:signboard', x: 1.55, y: 2.3, z: 2.02 }),
   frontRows: z.number().int().min(1).max(4).default(2).meta({ label: 'front rows', step: 1 }),
   /** Keep this far from other big buildings (cells). */
   clearance: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
@@ -320,6 +323,7 @@ export default definePlugin({
         shopStall: {},
       })
     }
+    const hang = hangSigns(api, stalls, cfg.signboard, { w: cfg.width, d: cfg.depth })
     api.events.on('session:started', () => {
       roll()
       if (!stalls().length && !placeStall()) api.log.warn('no place for the shop stall')
@@ -329,6 +333,7 @@ export default definePlugin({
         if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the shop to grow')
         drawOnPlot(api, e, stallModel(), { w: cfg.width, d: cfg.depth })
       }
+      hang()
     })
 
     const look = { skin: cfg.keeperSkin, rigScale: cfg.keeperScale, pace: cfg.keeperPace, nodEvery: cfg.keeperNods }

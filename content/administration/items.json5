@@ -1,7 +1,7 @@
 // The office's own things.
 {
   entries: [
-    { id: 'administration:plot_marker', name: 'Колышек участка', description: 'Отметьте им место на лужайке — и дом соседа переедет туда.', stack: 1, model: 'projects:stake', price: 0,
-      tags: ['administration:markers'], held: { grip: [3.5, 1, 3.5] } },
+    { id: 'administration:plot_marker', name: 'Колышек участка', description: 'Отметьте им место на лужайке — и дом соседа переедет туда.', stack: 1, model: 'administration:plot_marker', price: 0,
+      tags: ['administration:markers'], held: { grip: [3, 1.5, 1] } },
   ],
 }
