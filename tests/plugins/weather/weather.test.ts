@@ -167,6 +167,39 @@ describe('real weather', () => {
     expect(m.kept()).toBeNull()
     expect(again.hourly).toBeNull()
   })
+  it('real weather turned off during a request and on again is asked for at once; a timeout still waits', async () => {
+    const cfg = { placeUrls: ['p'], forecastUrl: 'f', placeStep: 0.1, placeHours: 24, retryMinutes: 10, timeout: 0.001 }
+    const answers: Array<(v: unknown) => void> = []
+    const asks = (_url: string, signal: AbortSignal) =>
+      new Promise((yes, no) => {
+        answers.push(yes)
+        signal.addEventListener('abort', () => no(new Error('aborted')))
+      })
+    const live = (timeout = 8) => new LiveWeather({ ...cfg, timeout }, { read: () => null, write: () => {} }, asks, () => {})
+    const w = live()
+    const first = w.update(START)
+    w.forget()
+    // turned on again before the first request has heard that it was stopped
+    expect(w.due(START + 1000)).toBe(true)
+    const second = w.update(START + 1000)
+    expect(await first).toBe(false)
+    expect(w.due(START + 2000)).toBe(false) // the second is on its way
+    answers.at(-1)!({ latitude: 50, longitude: 9 })
+    await vi.waitFor(() => expect(answers).toHaveLength(3))
+    answers.at(-1)!(answer())
+    expect(await second).toBe(true)
+    // turned off and left so until the request has ended
+    const other = live()
+    const going = other.update(START)
+    other.forget()
+    await going
+    expect(other.due(START + 5000)).toBe(true)
+    // one the network did not answer in time is not asked again for a while
+    const slow = live(0.001)
+    expect(await slow.update(START)).toBe(false)
+    expect(slow.due(START + 5000)).toBe(false)
+    expect(slow.due(START + 11 * 60_000)).toBe(true)
+  })
   it('tries the next service, and waits after a failure', async () => {
     const down = vi.fn()
     const m = make((url) => {

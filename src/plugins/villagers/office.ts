@@ -44,13 +44,18 @@ interface Deps {
   homeOf: (id: string) => Entity | undefined
   npcOf: (id: string) => Entity | undefined
   door: (home: Entity) => { x: number; z: number }
+  /** What a home's plot needs. */
+  site: () => NonNullable<Parameters<PluginApi['placement']['find']>[1]>
   /** The house (a model id) that is theirs to have built. */
   houseFor: (id: string) => string
   /** They are out of doors again, with nowhere they were going. */
   outside: (npc: Entity) => void
 }
 
-export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeOf, npcOf, door, houseFor, outside }: Deps) {
+/** Kept with the island's claims: leaving on that day is what the office asked of them, not their own idea. */
+export const askedToLeave = (id: string, day: number) => `villagers:asked:${id}:${day}`
+
+export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeOf, npcOf, door, site, houseFor, outside }: Deps) {
   const fits = (id: string, x: number, z: number) => {
     const home = homeOf(id)
     const blocker = home?.blocker
@@ -60,7 +65,7 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
     // (the home itself stands in the way of a plot that overlaps its own)
     api.entities.unset(home, 'blocker')
     // (with the rules eased one by one, as for a home that is new: the player chose the place)
-    const spec = { w: n, d: n, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance }
+    const spec = site()
     const level = api.placement.relax((ok) => ok(x, z, spec))
     api.entities.set(home, 'blocker', blocker)
     return level !== null
@@ -72,6 +77,7 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
       const r = resident(id)
       if (!r || r.leaving >= 0) return false
       r.leaving = api.time.dayIndex + 1
+      api.time.claim(askedToLeave(id, r.leaving))
       touch()
       return true
     },
@@ -88,12 +94,13 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
       const home = homeOf(id)
       if (!home?.transform || !home.blocker || !fits(id, x, z)) return false
       const n = cfg.homeSize
-      const blocker = home.blocker
+      // (one that found no room to grow on an older island is as big as the others on its new plot)
+      const blocker = { ...home.blocker, w: n, d: n }
       api.placement.clear({ x, z }, { w: n, d: n, front: 1 })
       api.entities.unset(home, 'blocker')
       Object.assign(home.transform, { x: x + n / 2, z: z + n / 2 })
       api.entities.set(home, 'blocker', blocker)
-      api.render.views.refresh(home)
+      api.render.views.setModel(home, { ...home.model!, size: [n, 3, n] })
       const npc = npcOf(id)
       if (npc?.transform) {
         const step = door(home)

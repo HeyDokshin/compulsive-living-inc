@@ -16,13 +16,13 @@ import {
   ui,
   useEffect,
   voiceBlip,
-  z,
   type Entity,
   type PluginApi,
   type RegistryEntry,
   type Services,
   type Signal,
 } from '@sdk'
+import { Config } from './config'
 import { ScriptSchema, SceneRunner, checkScript, fill, forDevice, kindOf, textFor, type Cast, type Script, type Step } from './script'
 
 registerStrings('en', {
@@ -72,7 +72,11 @@ export interface PlayOptions {
 }
 
 export interface Scenes {
-  /** Play a script; resolves when it ends (`skipped`: the player skipped it). */
+  /**
+   * Play a script; resolves when it ends (`skipped`: the player skipped it, or another scene took its place). A scene
+   * playing now is skipped, and this one begins when that one is over; several asked for at once play one by one.
+   * If the plugins are unloaded meanwhile (another island is loaded), it never resolves.
+   */
   play(id: string, opts?: PlayOptions): Promise<{ skipped: boolean }>
   /** Id of the scene playing now (null: none). */
   readonly current: Signal<string | null>
@@ -105,28 +109,6 @@ declare module '@sdk' {
     'scenes:taskDone': { scene: string; task: string }
   }
 }
-
-const Config = z.object({
-  /** Pace of cast members walking in a scene (blocks/s). */
-  walkSpeed: z.number().min(0.3).max(8).default(2.2).meta({ label: 'walk speed', step: 0.1 }),
-  /** Walking pace of the rig (biped speed 1 = this many blocks/s). */
-  bipedPace: z.number().min(0.3).max(8).default(2.4).meta({ label: 'biped pace', step: 0.1 }),
-  /** How close a walk gets before it counts as there (blocks). */
-  arrive: z.number().min(0.02).max(1).default(0.08).meta({ step: 0.01 }),
-  /** Walking up to someone stops this far from them (blocks), not on top of them: room to talk. */
-  standOff: z.number().min(0.6).max(4).default(1.35).meta({ label: 'stand off', step: 0.05 }),
-  /** A rig's gesture: how long (s), how high a hop (blocks), how deep a bow (radians). */
-  gestureSeconds: z.number().min(0.1).max(5).default(0.9).meta({ label: 'gesture (s)', step: 0.05 }),
-  gestureHop: z.number().min(0).max(1).default(0.14).meta({ label: 'gesture hop', step: 0.01 }),
-  gestureTilt: z.number().min(0).max(1).default(0.16).meta({ label: 'gesture bow', step: 0.01 }),
-  /** Seconds a done task waits before the scene goes on (the player sees it worked). */
-  taskPause: z.number().min(0).max(3).default(0.6).meta({ label: 'pause after a task (s)', step: 0.05 }),
-  /** Tasks: blocks walked, seconds running or sneaking, zoom change, distance that counts as "next to". */
-  walkDistance: z.number().min(0.5).max(20).default(3).meta({ label: 'task: walk (blocks)', step: 0.5 }),
-  gaitSeconds: z.number().min(0.1).max(5).default(0.7).meta({ label: 'task: run / sneak (s)', step: 0.1 }),
-  zoomChange: z.number().min(1.01).max(3).default(1.2).meta({ label: 'task: zoom change (×)', step: 0.01 }),
-  nearDistance: z.number().min(0.5).max(6).default(1.9).meta({ label: 'task: near (blocks)', step: 0.1 }),
-})
 
 interface Line {
   speaker: string
@@ -262,15 +244,29 @@ export default definePlugin({
     })
 
     // --- the scene ---------------------------------------------------------------------------------
-    const play = async (id: string, opts: PlayOptions = {}): Promise<{ skipped: boolean }> => {
+    /** The end of the last scene asked for: the next one begins after it. */
+    let last: Promise<unknown> = Promise.resolve()
+    /** The scene playing now no longer waits for its `run` action. */
+    let letGo = () => {}
+    let gone = false
+    /** One scene at a time: the one playing is skipped, and the next begins once it has given everything back. */
+    const play = (id: string, opts: PlayOptions = {}): Promise<{ skipped: boolean }> => {
+      if (!scripts.get(id) || !player()) return perform(id, opts)
+      skip()
+      // (asked for by an action of the scene's own, it would wait for the action, and the action for the new scene)
+      letGo()
+      const playing = last.then(() => perform(id, opts))
+      last = playing.catch(() => undefined)
+      return playing
+    }
+    const perform = async (id: string, opts: PlayOptions): Promise<{ skipped: boolean }> => {
       const script = scripts.get(id)
       const pl = player()
+      if (gone) return new Promise(() => {}) // (it waited its turn on an island that is left: see the end)
       if (!script || !pl) {
         api.log.warn(`no scene "${id}" (or no player)`)
         return { skipped: true }
       }
-      if (current.value) skip()
-      await Promise.resolve() // let the skipped one clean up
       current.value = id
       skippable.value = opts.skippable !== false
       skipped = false
@@ -368,7 +364,7 @@ export default definePlugin({
             case 'run': {
               const action = opts.actions?.[s.run!]
               if (!action) api.log.warn(`scene ${id}: nothing to run for "${s.run}"`)
-              else await action()
+              else await Promise.race([new Promise<void>((done) => (letGo = done)), action()])
               runner.next()
               break
             }
@@ -391,6 +387,8 @@ export default definePlugin({
         current.value = null
         api.events.emit('scenes:ended', { id, skipped })
       }
+      // the island it was played on is gone, and its plugins with it: whoever waits here must not go on on the next one
+      if (gone) return new Promise(() => {})
       return { skipped }
     }
 
@@ -500,7 +498,10 @@ export default definePlugin({
       },
     }
     api.services.provide('scenes:play', service)
-    api.onDispose(skip)
+    api.onDispose(() => {
+      gone = true
+      skip()
+    })
 
     // the use key goes on to the next line (or shows the whole line while it types)
     let typing = false

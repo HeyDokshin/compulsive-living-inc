@@ -25,6 +25,7 @@ import {
   type RegistryEntry,
   seededRandom,
 } from '@sdk'
+import { meantSlots, meantStack } from '@shared/lostItems'
 import {
   refinish,
   addItems,
@@ -215,11 +216,14 @@ export default definePlugin({
       }),
       // 2: the first `hotbar` slots are the quick bar. Pockets from before have none: the owner's get theirs
       // when the island starts (tools first), anyone else's stay as they were.
-      { version: 2, migrations: { 1: (old) => old } },
+      // 3: presents given under an id that never was are the things that were meant (as for `item`, 2).
+      { version: 3, migrations: { 1: (old) => old, 2: (old) => meantSlots(old as Inventory) } },
     )
     api.components.define(
       'item',
       z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1).default(1), dropped: z.boolean().optional() }),
+      // 2: `finish`, its paint (things from before have none); presents given under an id that never was are the things meant
+      { version: 2, migrations: { 1: (old) => meantStack(old as Stack) } },
     )
 
     // Pockets + starting kit for the configured component (the player).
@@ -381,12 +385,11 @@ export default definePlugin({
         if (!inv || !s) return null
         let { x, z } = front(actor)
         let y = api.world.surfaceY(x, z)
-        const top = api.world.getBlock(x, y - 1, z)
         const t = actor.transform!
         if (
           y <= 0 ||
           Math.abs(y - t.y) > 1 ||
-          api.registry('blocks').isTagged(top, '#core:liquid') ||
+          api.registry('blocks').isTagged(api.world.getBlock(x, y, z), '#core:liquid') ||
           api.world.isSolid(x, y, z) ||
           api.hooks.run('place:blocked', false, { x, y, z })
         ) {

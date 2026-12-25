@@ -7,7 +7,8 @@
  * Saved: the wear and the laid trails, as runs (`wear.ts`).
  */
 import { definePlugin, z, type Entity, type PluginApi } from '@sdk'
-import { createWear, decodeRuns, encodeRuns, layTrails, regrow, stamp, trailNetwork, type Anchor, type Ground, type WearGrid } from './wear'
+import { decodeRuns, encodeRuns } from '@shared/runs'
+import { createWear, layTrails, regrow, stamp, trailNetwork, type Anchor, type Ground, type WearGrid } from './wear'
 
 export interface TrailsWear {
   /** Wear at a column, 0 (lawn) … 1 (bare earth). */
@@ -111,10 +112,10 @@ export default definePlugin({
       },
     })
 
-    /** Lay the island's trails afresh (keeping what was worn by walking). */
+    /** Lay the island's trails afresh (keeping what was worn by walking). It reads the island: never called in a room. */
     const lay = () => {
       layPending = false
-      const { sizeX, sizeZ } = api.world
+      const { sizeX, sizeZ } = api.placement
       const old = grid && grid.sizeX === sizeX && grid.sizeZ === sizeZ ? grid : null
       const g = createWear(sizeX, sizeZ)
       if (old) for (let i = 0; i < g.data.length; i++) g.data[i] = Math.max(0, old.data[i]! - old.base[i]!)
@@ -190,7 +191,8 @@ export default definePlugin({
       live = true
       const d = loaded
       loaded = null
-      const { sizeX, sizeZ } = api.world
+      // the island's size, not the played world's: the save may have been made in a room
+      const { sizeX, sizeZ } = api.placement
       const n = sizeX * sizeZ
       const data = d && d.sizeX === sizeX && d.sizeZ === sizeZ ? decodeRuns(d.wear, n) : null
       const base = data && d ? decodeRuns(d.base, n) : null
@@ -219,6 +221,7 @@ export default definePlugin({
       usage: '[lay|clear]',
       run: ([what]) => {
         if (what === 'lay') {
+          if (api.interiors.current) return 'not from inside a room'
           grid = null
           lay()
         } else if (what === 'clear' && grid) {

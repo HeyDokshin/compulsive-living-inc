@@ -17,6 +17,7 @@ import {
   voiceBlip,
 } from '@sdk'
 import type { PersonalityDef, QuestionDef, RequestDef, Resident, VillagerDef, VillagersConfig, VillagerState } from './index'
+import { askedToLeave } from './office'
 import { befriend, endings, fill, giftTaste, hearts, MAX_POINTS, pickLine, questionsFor, type Answer, type LineDef, type Situation } from './talk'
 
 interface Props {
@@ -175,7 +176,7 @@ export function Talk(props: Props) {
       }
     } else if ((taste === 'love' || taste === 'favourite') && h >= cfg.giftBackFrom && api.random() < cfg.giftBackChance && decor) {
       // something back: a piece of furniture
-      const pieces = decor.all().filter((p) => p.price > 0 && !p.unique)
+      const pieces = decor.all().filter((p) => p.price > 0 && !p.unique && !p.given)
       const p = pieces[Math.floor(api.random() * pieces.length)]
       const variants = p?.variants.filter((v) => !v.combo) ?? []
       const variant = variants[Math.floor(api.random() * variants.length)]
@@ -275,8 +276,9 @@ export function Talk(props: Props) {
                     [
                       t('Оставайся!'),
                       () => {
+                        const theirIdea = !api.time.claimed(askedToLeave(v.id, r.leaving))
                         r.leaving = -1
-                        add(10)
+                        add(theirIdea ? cfg.stayPoints : 0)
                         setText(say('stay'))
                       },
                     ],

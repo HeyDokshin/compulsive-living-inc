@@ -14,6 +14,7 @@ import { BlockSurfaces, type SurfaceRect } from './BlockSurfaces'
 import { ChunkRenderer } from './ChunkRenderer'
 import type { LightState } from './dayCycle'
 import { DebugHelpers } from './DebugHelpers'
+import { DrawnGround } from './DrawnGround'
 import { GroundCover } from './GroundCover'
 import { IslandHills } from './IslandHills'
 import { LitZones } from './litZones'
@@ -38,7 +39,6 @@ import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, de
 import { ScenePicker } from './ScenePicker'
 import { placeMoss, stylize, type StyleOptions } from './style'
 import type { SurfaceEdge } from './surfaceGrid'
-import { swellAt } from '../world/land/swell'
 import type { ThingHit } from '../world/pickThing'
 import type { VoxelHit } from '../world/pick'
 import { SceneLighting, type LightingUpdateContext } from './SceneLighting'
@@ -119,6 +119,7 @@ export class Renderer {
   private readonly hills: IslandHills
   /** Worn paths, snow and puddles on the island's ground (the plugin API's `render.ground.mask`). */
   readonly cover: GroundCover
+  private readonly ground: DrawnGround
   /** The island water's flow, shore and contact maps. */
   readonly water: WaterMaps
   private readonly picker: ScenePicker
@@ -154,6 +155,14 @@ export class Renderer {
     this.weather = new WeatherLight(uniforms, this.atlas, cfg, blockers)
     this.hills = new IslandHills(this.island, this.atlas, blockers)
     this.cover = new GroundCover(uniforms, this.island, this.atlas, world.palette)
+    this.ground = new DrawnGround({
+      island: this.island,
+      hills: this.hills,
+      syncHills: () => this.syncHills(true),
+      cover: this.cover,
+      terrain: () => this.cfg.render.terrain,
+      isDeck: (id) => this.isDeck(id),
+    })
     this.water = new WaterMaps(uniforms, this.island)
     this.surfaces = new BlockSurfaces(this.island, this.atlas, world.palette, cfg)
     this.resolution = new Resolution(this.renderer, container, cfg, this.governor, this.gpu)
@@ -219,6 +228,7 @@ export class Renderer {
       this.active.group.removeFromParent()
     }
     this.lighting.outdoors = outdoors
+    this.ground.show(world, outdoors)
     this.world = world ?? this.island.world
     this.entityRenderer.world = this.world
     this.picker.world = this.world
@@ -306,7 +316,7 @@ export class Renderer {
   /** Feed the frame time to dynamic resolution BEFORE rendering. */
   private govern(): void {
     const verdict = this.resolution.govern(this.pipeline !== 'none', this.lastCpuTime)
-    if (verdict !== 'none') this.updatePixelRatio()
+    if (verdict !== 'none' || this.resolution.stale) this.updatePixelRatio()
     if (verdict === 'drop') this.onTooSlow?.()
   }
 
@@ -501,25 +511,12 @@ export class Renderer {
   syncHills(markChunks: boolean): void {
     this.hills.sync(markChunks, this.cfg.render.terrain, this.tintSeed, this.isDeck)
   }
-  /** Is the island's own ground not drawn at world (x, z): a room is shown, the blocks are flat, or a plugin draws it? */
-  private bare(x: number, z: number): boolean {
-    return this.world !== this.island.world || !this.island.round || this.hills.isFlat(x, z)
-  }
-  /**
-   * How far the drawn ground lies above the blocks' tops at world (x, z): its swells, smooth small hills,
-   * and the snow's slabs on the island (0 in rooms, with flat blocks, and without snow).
-   */
-  readonly groundLift = (x: number, z: number): number => {
-    if (this.bare(x, z)) return 0
-    if (this.hills.dirty) this.syncHills(true)
-    const tr = this.cfg.render.terrain
-    return this.cover.snowDepth(x, z) + swellAt(x, z, tr.swell, tr.swellScale) + this.hills.lift(x, z)
-  }
-
+  /** How far the drawn ground lies above the blocks' tops at world (x, z) (see `DrawnGround`; 0 in rooms). */
+  readonly groundLift = (x: number, z: number): number => this.ground.lift(x, z)
   /** How deep the snow lies at world (x, z) (blocks). */
-  readonly snowDepthAt = (x: number, z: number): number => (this.bare(x, z) ? 0 : this.cover.snowDepth(x, z))
+  readonly snowDepthAt = (x: number, z: number): number => this.ground.snowDepth(x, z)
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
-  readonly puddleAt = (x: number, z: number): number => (this.snowDepthAt(x, z) > 0 ? 0 : this.cover.puddle(x, z))
+  readonly puddleAt = (x: number, z: number): number => this.ground.puddle(x, z)
 
   /** Let picking pass through the blocks `skip` says yes to (until the returned function is called). */
   pickThrough(skip: (x: number, y: number, z: number) => boolean): () => void {

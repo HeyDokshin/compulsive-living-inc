@@ -2,7 +2,8 @@
  * Mist pooling of a still night: the map of where it gathers (hollows, water, woods) is worked out from the island
  * when it is made and again each day (trees grow, are felled), at the next frame under the open sky: a house or an
  * islet is another world, and a loaded island has no trees yet when it is generated. How much of it lies follows the
- * hour, the wind and the rain. Drawn by the engine's haze (`render.weather.mistPools`).
+ * hour of light (from after the sunset until after the sunrise), the wind and the rain. Drawn by the engine's haze
+ * (`render.weather.mistPools`).
  */
 import type { PluginApi } from '@sdk'
 import type { WeatherConfig } from './config'
@@ -58,8 +59,9 @@ export class NightMist {
 
   /** How much of it lies now (0…1), outdoors (`out` 1) or not (0). */
   amount(wind: number, rain: number, out: number): number {
-    if (out && this.dirty) this.build()
+    // (an islet is out of doors too, but it is not the island: the map waits until one is home)
+    if (out && this.dirty && this.api.interiors.current === null) this.build()
     if (!this.map) return 0
-    return poolsNow(this.api.time.hour, wind, rain, this.cfg.pools) * this.cfg.pools.most * out
+    return poolsNow(this.api.time.sunHour, wind, rain, this.cfg.pools) * this.cfg.pools.most * out
   }
 }

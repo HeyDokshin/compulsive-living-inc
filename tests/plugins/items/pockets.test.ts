@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Entity } from '../../../src/engine/types'
 import farm from '../../../src/plugins/farm'
 import items, { type InventoryService } from '../../../src/plugins/items'
-import { fakeGame } from '../../helpers/fakeApi'
+import { fakeGame, STAND } from '../../helpers/fakeApi'
 
 let g: ReturnType<typeof fakeGame>
 let inv: InventoryService
@@ -48,6 +48,27 @@ describe('giving', () => {
     me.inventory!.slots[0] = null
     expect(inv.add(me, 't:chair', 1, { fresh: true })).toBe(0)
     expect(inv.count(me, 't:chair_rare')).toBe(1)
+  })
+})
+
+describe('putting down', () => {
+  /** What lies there, by its cell and height. */
+  const lying = () => [...g.entities].filter((e) => e.item).map(({ transform: t }) => [Math.floor(t!.x), t!.y, Math.floor(t!.z)])
+
+  it('puts it in front of one, but not into the water there: that goes to the feet', () => {
+    // a stream a block deep beside the one who stands at (10, 10) and looks along z
+    g.registry('blocks').register({ id: 't:water', tags: ['core:liquid'] } as never, 'test')
+    const wet = (z: number) => z === 11
+    g.api.world!.surfaceY = (_x: number, z: number) => (wet(z) ? STAND - 1 : STAND)
+    g.api.world!.getBlock = (_x: number, y: number, z: number) => (wet(z) && y === STAND - 1 ? 't:water' : y < STAND ? 'core:grass' : 'air')
+    inv.add(me, 't:brick', 2)
+    inv.drop(me, 0, 1)
+    me.transform!.rotY = Math.PI
+    inv.drop(me, 0, 1)
+    expect(lying()).toEqual([
+      [10, STAND, 10],
+      [10, STAND, 9],
+    ])
   })
 })
 

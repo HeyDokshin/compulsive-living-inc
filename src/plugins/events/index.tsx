@@ -199,8 +199,8 @@ export default definePlugin({
       const g = ev.guest ? guests.get(ev.guest) : undefined
       if (!g || !api.services.find('decor:pieces')) return
       const decor = api.services.get('decor:pieces')
-      const cx = Math.floor(api.world.sizeX / 2)
-      const cz = Math.floor(api.world.sizeZ / 2) + cfg.plazaOffset
+      const cx = Math.floor(api.placement.sizeX / 2)
+      const cz = Math.floor(api.placement.sizeZ / 2) + cfg.plazaOffset
       const ground = ['#core:ground']
       // room for the guest, the decor around and a free cell in front to talk from
       const at = api.placement.relax((fits) =>
@@ -324,7 +324,7 @@ export default definePlugin({
       order: 5,
       line: () => {
         const ev = today()
-        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}` } : null
+        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}`, today: true } : null
       },
     })
 

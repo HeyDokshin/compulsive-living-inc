@@ -187,7 +187,10 @@ export default definePlugin({
               const lasts = act.duration ?? own ?? LASTS[act.name]
               if (act.t === 0) clips.once(act.name, own ? own / lasts : 1)
               act.t += dt
-              if (act.t >= lasts) b.action = null
+              if (act.t >= lasts) {
+                b.action = null
+                clips.rest(act.name)
+              }
             }
             continue
           }

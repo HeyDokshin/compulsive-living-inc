@@ -92,9 +92,14 @@ export function inView(v: CullView, x: number, y: number, z: number, r: number):
 /** From here on the camera is at the eyes for good: the view from above no longer adds to the picture. */
 const EYES_ONLY = 0.999
 
-/** Half width of the square the shadow map must cover: what the picture shows on the ground, plus `margin`. */
-export function shadowHalf(v: Pick<CullView, 'halfW' | 'halfH' | 'pitch'>, margin: number, max: number, step = 4): number {
-  const need = Math.hypot(v.halfW, v.halfH / Math.sin(v.pitch)) + margin
+/**
+ * Half width of the square the shadow map must cover: what the picture shows on the ground, plus `margin`. From the
+ * eyes the picture reaches to the horizon, and the zoom of the view from above says nothing of it: `eyeRange` then.
+ */
+export function shadowHalf(v: Pick<CullView, 'halfW' | 'halfH' | 'pitch' | 'eyes'>, margin: number, max: number, eyeRange: number, step = 4): number {
+  const above = Math.hypot(v.halfW, v.halfH / Math.sin(v.pitch)) + margin
+  const eyes = v.eyes ?? 0
+  const need = eyes >= EYES_ONLY ? eyeRange : above + (eyeRange - above) * eyes
   return Math.min(max, Math.ceil(need / step) * step)
 }
 

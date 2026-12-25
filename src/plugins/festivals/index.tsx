@@ -505,7 +505,7 @@ export default definePlugin({
         if (!def) return null
         const s = arcState(def.id)
         const step = activeStep(orderOf(def.id), s)
-        return step ? { icon: '🏮', text: t('fest.daily', { name: t(def.name), step: stepTitle(step, s) }) } : null
+        return step ? { icon: '🏮', text: t('fest.daily', { name: t(def.name), step: stepTitle(step, s) }), today: true } : null
       },
     })
 

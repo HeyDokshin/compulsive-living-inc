@@ -1,11 +1,27 @@
 import type { PluginApi } from '@sdk'
+import type { ProjectDef } from './defs'
 import type { Site } from './site'
 /** Decorative trim follows the saved footprint, including docks facing west or north.
  * The walkable planks themselves remain world blocks for movement and picking. */
-export function setupDeckTrim(api: PluginApi, sites: () => { kind: string; site: Site }[]) {
+export function setupDeckTrim(api: PluginApi, projects: () => readonly ProjectDef[], siteOf: (p: ProjectDef) => Site | undefined) {
   const T = api.render.three
   let mesh: InstanceType<typeof T.InstancedMesh> | undefined
   let previous: Site[] = []
+  /** The site of a project that has a trim, once it is built (a house has none). */
+  const deck = (p: ProjectDef) => {
+    if (!p.site || p.site.kind === 'house') return undefined
+    const site = siteOf(p)
+    return site?.built ? site : undefined
+  }
+  /** Asked every frame: nothing is made to answer it. */
+  const changed = () => {
+    let n = 0
+    for (const p of projects()) {
+      const site = deck(p)
+      if (site && previous[n++] !== site) return true
+    }
+    return n !== previous.length
+  }
   let geometry: InstanceType<typeof T.BoxGeometry> | undefined
   let material: InstanceType<typeof T.MeshStandardMaterial> | undefined
   let piece: InstanceType<typeof T.Object3D> | undefined
@@ -18,8 +34,11 @@ export function setupDeckTrim(api: PluginApi, sites: () => { kind: string; site:
     run: () => {
       if (mesh) mesh.visible = !api.interiors.current
       if (api.interiors.current) return
-      const decks = sites()
-      if (decks.length === previous.length && decks.every(({ site }, i) => previous[i] === site)) return
+      if (!changed()) return
+      const decks = projects().flatMap((p) => {
+        const site = deck(p)
+        return site ? [{ kind: p.site!.kind, site }] : []
+      })
       previous = decks.map((d) => d.site)
       const parts: { matrix: InstanceType<typeof T.Matrix4>; color: string }[] = []
       for (const { site, kind } of decks) {

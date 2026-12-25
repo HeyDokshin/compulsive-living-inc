@@ -436,7 +436,7 @@ export class SceneLighting {
 
   private placeSun(dir: [number, number, number], cull: CullView, target: Vector3): void {
     const { render, style } = this.cfg
-    const half = shadowHalf(cull, render.shadowMargin, render.shadowRange)
+    const half = shadowHalf(cull, render.shadowMargin, render.shadowRange, render.eyeShadowRange)
     const sc = this.sun.shadow.camera
     if (sc.right !== half) {
       sc.left = sc.bottom = -half

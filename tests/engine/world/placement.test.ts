@@ -3,7 +3,7 @@ import { faultAt, mainland, nearDrop, NO_GROUND, relaxSteps, ringSearch, Use, ty
 
 const rules: SiteRules = { clearance: 1, edge: 1, step: 1 }
 
-/** A map drawn in text: `.` ground, `^` a block higher, `~` water, `T` a thing, `B` a building, `P` someone, `w` a weed. */
+/** A map drawn in text: `.` ground, `^` a block higher, `~` water, `T` a thing, `B` a one-cell building, `H` a house, `P` someone, `w` a weed. */
 function draw(...rows: string[]): SiteMap {
   const sizeX = rows[0]!.length
   const sizeZ = rows.length
@@ -13,7 +13,7 @@ function draw(...rows: string[]): SiteMap {
     [...row].forEach((c, x) => {
       const i = x + z * sizeX
       stand[i] = c === '~' ? NO_GROUND : c === '^' ? 9 : 8
-      use[i] = { T: Use.Thing, B: Use.Thing | Use.Building, P: Use.Body, w: Use.Wild }[c] ?? 0
+      use[i] = { T: Use.Thing, B: Use.Thing | Use.Building, H: Use.Thing | Use.Building | Use.House, P: Use.Body, w: Use.Wild }[c] ?? 0
     }),
   )
   return { sizeX, sizeZ, stand, use }
@@ -45,6 +45,28 @@ describe('placement rules', () => {
     // a thing that is no building may stand nearer once the ring is let go, and a one-cell thing by a house's wall (its mailbox) too
     expect(faultAt(draw('T.....', '......', '......', '......', '......', '......'), 2, 2, house, gap, ['edge', 'clearance'])).toBeNull()
     expect(faultAt(draw('......', '..B...', '......', '......'), 3, 1, { building: true }, gap, ['edge', 'clearance'])).toBeNull()
+  })
+
+  it('lets a house that stood there grow up to a one-cell building, but not to a house or with its doorway shut', () => {
+    const gap: SiteRules = { ...rules, gap: 2 }
+    const all = ['edge', 'clearance'] as const
+    const house = { w: 2, d: 2 }
+    const at = (x: number, z: number, c: string) =>
+      draw(...Array.from({ length: 7 }, (_, rz) => [...'.......'].map((o, rx) => (rx === x && rz === z ? c : o)).join('')))
+    // a new house keeps two cells from both; one that stood there only from the other house
+    for (const [x, z] of [
+      [1, 2],
+      [2, 3],
+      [5, 4],
+      [3, 6],
+    ] as const) {
+      expect(faultAt(at(x, z, 'B'), 3, 3, house, gap, all)).toBe('crowded')
+      expect(faultAt(at(x, z, 'B'), 3, 3, { ...house, stood: true }, gap, all)).toBeNull()
+      expect(faultAt(at(x, z, 'H'), 3, 3, { ...house, stood: true }, gap, all)).toBe('crowded')
+    }
+    // right before its front, or under it: never
+    expect(faultAt(at(4, 5, 'B'), 3, 3, { ...house, stood: true }, gap, all)).toBe('crowded')
+    expect(faultAt(at(3, 3, 'B'), 3, 3, { ...house, stood: true }, gap, all)).toBe('taken')
   })
 
   it('keeps everything out of a building’s ring, but not trees out of each other’s', () => {

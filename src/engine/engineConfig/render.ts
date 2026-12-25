@@ -21,6 +21,8 @@ export const renderConfig = z
     shadowRange: z.number().min(10).max(200).default(60).meta({ label: 'shadow range', step: 1 }),
     /** Blocks around the picture that still cast shadows into it. */
     shadowMargin: z.number().min(0).max(60).default(10).meta({ label: 'shadow margin', step: 1 }),
+    /** From the eyes shadows reach this far to the sides of the sun (and no further than `shadowRange`), whatever the zoom: the further, the coarser. */
+    eyeShadowRange: z.number().min(10).max(200).default(36).meta({ label: 'shadow range, from the eyes', step: 1 }),
     /** Size of a shadow texel (blocks) that `style.shadowSoftness` is tuned for. */
     softnessTexel: z.number().min(0.005).max(0.2).default(0.03).meta({ label: 'softness texel', step: 0.005 }),
     /** Blocks around the picture where things are still drawn. */

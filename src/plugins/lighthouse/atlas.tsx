@@ -144,56 +144,60 @@ function Page(props: Props & { page: PageDef; here: FindDef[] }) {
   )
 }
 
+/** The island's picture with the page's pins over it, in the canvas: the whole island, also from the phone in a room. */
+export function drawMap(c: HTMLCanvasElement, { api, cfg, state, opened, here }: Pick<Props, 'api' | 'cfg' | 'state' | 'opened'> & { here: FindDef[] }): void {
+  const saved = state.value
+  const island = api.services.find('minimap:island')
+  if (!island) return
+  const g = c.getContext('2d')!
+  const W = c.width
+  const sx = api.placement.sizeX
+  const sz = api.placement.sizeZ
+  const k = W / Math.max(sx, sz)
+  g.fillStyle = '#7fcde6'
+  g.fillRect(0, 0, W, W)
+  g.imageSmoothingEnabled = true
+  g.drawImage(island.picture(), 0, 0, sx * k, sz * k)
+  // an old map's tint
+  g.fillStyle = 'rgba(240, 222, 180, 0.16)'
+  g.fillRect(0, 0, W, W)
+  const dot = (x: number, z: number, r: number, fill: string) => {
+    g.beginPath()
+    g.arc(x * k, z * k, r, 0, Math.PI * 2)
+    g.fillStyle = fill
+    g.fill()
+    g.lineWidth = 2
+    g.strokeStyle = '#fffaf0'
+    g.stroke()
+  }
+  const lh = saved.sites.lighthouse
+  if (lh) dot(lh.x + 0.5, lh.z + 0.5, 6, '#e46a5c')
+  const ids = new Set(here.map((f) => f.id))
+  for (const f of here) {
+    const p = saved.sites.finds[f.id]
+    if (p && saved.story.finds.includes(f.id)) dot(p.x + 0.5, p.z + 0.5, 5, '#5a7a9a')
+  }
+  if (opened('hints')) {
+    g.setLineDash([5, 4])
+    g.lineWidth = 2
+    g.strokeStyle = '#5a7a9a'
+    const only: Saved = { ...saved, sites: { ...saved.sites, finds: Object.fromEntries(Object.entries(saved.sites.finds).filter(([id]) => ids.has(id))) } }
+    for (const h of hintCircles(only, cfg.hintRadius)) {
+      g.beginPath()
+      g.arc(h.x * k, h.z * k, h.ring * k, 0, Math.PI * 2)
+      g.stroke()
+    }
+    g.setLineDash([])
+  }
+}
+
 /** The whole island, with the lighthouse, this page's finds (found: a pin) and hint circles for the rest. */
 function PageMap(props: Props & { page: PageDef; here: FindDef[] }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const { api } = props
   const saved = props.state.value
   const size = Math.min(260, Math.floor(window.innerWidth * 0.8))
   useEffect(() => {
-    const c = ref.current
-    const island = api.services.find('minimap:island')
-    if (!c || !island) return
-    const g = c.getContext('2d')!
-    const W = c.width
-    const sx = api.world.sizeX
-    const sz = api.world.sizeZ
-    const k = W / Math.max(sx, sz)
-    g.fillStyle = '#7fcde6'
-    g.fillRect(0, 0, W, W)
-    g.imageSmoothingEnabled = true
-    g.drawImage(island.picture(), 0, 0, sx * k, sz * k)
-    // an old map's tint
-    g.fillStyle = 'rgba(240, 222, 180, 0.16)'
-    g.fillRect(0, 0, W, W)
-    const dot = (x: number, z: number, r: number, fill: string) => {
-      g.beginPath()
-      g.arc(x * k, z * k, r, 0, Math.PI * 2)
-      g.fillStyle = fill
-      g.fill()
-      g.lineWidth = 2
-      g.strokeStyle = '#fffaf0'
-      g.stroke()
-    }
-    const lh = saved.sites.lighthouse
-    if (lh) dot(lh.x + 0.5, lh.z + 0.5, 6, '#e46a5c')
-    const ids = new Set(props.here.map((f) => f.id))
-    for (const f of props.here) {
-      const p = saved.sites.finds[f.id]
-      if (p && saved.story.finds.includes(f.id)) dot(p.x + 0.5, p.z + 0.5, 5, '#5a7a9a')
-    }
-    if (props.opened('hints')) {
-      g.setLineDash([5, 4])
-      g.lineWidth = 2
-      g.strokeStyle = '#5a7a9a'
-      const only: Saved = { ...saved, sites: { ...saved.sites, finds: Object.fromEntries(Object.entries(saved.sites.finds).filter(([id]) => ids.has(id))) } }
-      for (const h of hintCircles(only, props.cfg.hintRadius)) {
-        g.beginPath()
-        g.arc(h.x * k, h.z * k, h.ring * k, 0, Math.PI * 2)
-        g.stroke()
-      }
-      g.setLineDash([])
-    }
+    if (ref.current) drawMap(ref.current, props)
   }, [props.page.id, saved])
   const ratio = Math.min(2, window.devicePixelRatio || 1)
   return (

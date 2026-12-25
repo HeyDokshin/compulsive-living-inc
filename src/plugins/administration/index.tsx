@@ -8,6 +8,7 @@
  * `villagers:office` and `villagers:tourists`, of buildings through their own services.
  */
 import { definePlugin, signal, t, z, type Signal } from '@sdk'
+import { onSmallPlot } from '@shared/smallPlot'
 import { arrivals, pageCount, pageOf, priceOf, type CatalogDef } from './catalog'
 import { funded, give, loadOffice, nextLevel, noFund, payable, type Cost, type LevelDef, type OfficeState } from './logic'
 import './strings'
@@ -145,7 +146,7 @@ export default definePlugin({
     })
     const place = () => {
       const spec = site()
-      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.offset - cfg.depth / 2 }, spec, 0)
+      const plot = api.placement.find({ x: api.placement.sizeX / 2 - cfg.width / 2, z: api.placement.sizeZ / 2 - cfg.offset - cfg.depth / 2 }, spec, 0)
       if (!plot) return null
       api.placement.clear(plot, spec)
       return api.entities.spawn({
@@ -162,8 +163,10 @@ export default definePlugin({
       // an office from a save made when it was a small house: as big as now, its front where it was
       for (const e of offices) {
         // no room anywhere: it stays the size it was, drawn as small as its plot lets it
-        if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the island office to grow')
-        else api.render.views.setModel(e, model())
+        const stuck = api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck'
+        if (stuck) api.log.warn('no room for the island office to grow')
+        const def = stuck ? api.registry('models').get(cfg.building) : undefined
+        api.render.views.setModel(e, def && e.blocker ? onSmallPlot(model(), { scale: def.scale, w: cfg.width, d: cfg.depth }, e.blocker) : model())
       }
       grown()
     })
@@ -251,8 +254,8 @@ export default definePlugin({
     }
     // (what came leaves the list in the same step: a load or a date set back brings nothing twice)
     api.events.on('time:day', ({ dayIndex }) => {
+      if (!state.value.orders.length) return
       const { come, wait } = arrivals(state.value.orders, dayIndex)
-      if (!come.length) return
       state.value = { ...state.value, orders: wait }
       for (const o of come) post(t('ad.catalog.letter', { name: t(items.get(o.item)?.name ?? o.item) }), o.item)
     })
