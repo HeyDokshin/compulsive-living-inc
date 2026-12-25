@@ -3,7 +3,7 @@
  * fruit, and the earth it stands in. What a flower is made of, where voxels would make bricks of its petals. Pure; tested in tests/engine/models/plant-mesh.test.ts.
  */
 import { z } from 'zod'
-import { fruit, mound, sway, type PlantCorner } from './plantSolids'
+import { crumbs, fruit, mound, sway, type PlantCorner } from './plantSolids'
 import { leafSheet, stalk, type SheetVertex } from './sheet'
 import type { GeometryData } from './voxelModel'
 
@@ -108,12 +108,14 @@ export type PlantDef = z.infer<typeof PlantSchema>
 export interface PlantGeometry extends GeometryData {
   /** Per vertex: its colour is so many times the palette's. */
   tone: number[]
-  /** Per vertex, three numbers (0…1): how it shines, whether it is loose earth, whether the wind bends it. */
+  /** Per vertex, three numbers (0…1): how it shines, whether it is loose earth (1; a crumb of it: `CRUMB`), whether the wind bends it. */
   living: number[]
 }
 
 /** How far a plant's normals turn to the sky: petals and leaves let the light through, they are never black. */
 const SOFT = 0.45
+/** Loose earth that is a crumb by itself (`living`). */
+export const CRUMB = 0.8
 /** A stalk nowhere thicker than this (voxels) has four sides. */
 const THREAD = 0.15
 const BALL = { rows: 4, cols: 10 }
@@ -190,8 +192,12 @@ export function buildPlant(plant: PlantDef, palette: Record<string, string>, fin
     live(f)
     fruit(f, fine, corner, triangle)
   }
-  living = [0, 1, 0]
-  for (const m of plant.mounds) mound(m, fine, corner, triangle)
+  for (const m of plant.mounds) {
+    living = [0, 1, 0]
+    const high = mound(m, fine, corner, triangle)
+    living = [0, CRUMB, 0]
+    crumbs(m, high, fine, corner, triangle)
+  }
   living = [0, 0, 1]
   for (const b of plant.balls) {
     const vertex = add(b.key, (u) => 1.08 - 0.45 * u, 0.2)

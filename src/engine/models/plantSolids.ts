@@ -108,10 +108,13 @@ export function fruit(f: z.infer<typeof FruitSchema>, fine: number, corner: Plan
   }
 }
 
+/** How high a heap is at (x, z) from its middle. */
+export type Lie = (x: number, z: number) => number
+
 /** How far its edge goes down into the ground (voxels): the lawn is not level. */
 const ROOTED = 0.7
 
-export function mound(m: z.infer<typeof MoundSchema>, fine: number, corner: PlantCorner, triangle: PlantTriangle): void {
+export function mound(m: z.infer<typeof MoundSchema>, fine: number, corner: PlantCorner, triangle: PlantTriangle): Lie {
   const sides = Math.max(8, Math.round(22 * fine))
   const rings = fine < COARSE ? [0, 0.5, 0.82, 1] : [0, 0.28, 0.5, 0.7, 0.86, 1]
   const [mx, my, mz] = m.at
@@ -148,7 +151,13 @@ export function mound(m: z.infer<typeof MoundSchema>, fine: number, corner: Plan
     }
     before = next
   })
+  return high
+}
+
+/** The crumbs about a heap that lies so. */
+export function crumbs(m: z.infer<typeof MoundSchema>, high: Lie, fine: number, corner: PlantCorner, triangle: PlantTriangle): void {
   if (fine < COARSE) return
+  const [mx, my, mz] = m.at
   for (let i = 0; i < m.clods; i++) {
     const a = i * GOLDEN + 0.8
     const r = m.r * (0.62 + 0.5 * Math.abs(sway(i, 3)))

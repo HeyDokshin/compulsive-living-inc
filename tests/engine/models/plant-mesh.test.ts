@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
-import { buildPlant, PlantSchema, type PlantGeometry } from '../../../src/engine/models/plantMesh'
+import { buildPlant, CRUMB, PlantSchema, type PlantGeometry } from '../../../src/engine/models/plantMesh'
 import { repoJson5 } from '../../helpers/content'
 
 const plants = ['garden', 'treasure', 'farm']
@@ -86,6 +86,9 @@ describe('little plants', () => {
     // its edge is under the ground, and it neither shines nor bends
     expect(Math.min(...heap.position.filter((_, i) => i % 3 === 1))).toBeLessThan(-0.4)
     expect(heap.living.slice(0, 3)).toEqual([0, 1, 0])
+    // the crumbs about it are told from it: snow covers each of them whole
+    const crumbs = buildPlant(plant({ mounds: [{ key: 'm', r: 5, high: 1.2, clods: 4 }] }), palette).living.filter((_, i) => i % 3 === 1)
+    expect([...new Set(crumbs)]).toEqual([1, CRUMB])
   })
   it('turn out the same every time', () => {
     const d = plants[0]!

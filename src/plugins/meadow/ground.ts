@@ -83,7 +83,7 @@ export class GroundReader {
     g.land[i] = y
     g.surface[i] = 0
     g.water[i] = Water.None
-    g.blocked![i] = w.blockerAt(x, z) || this.clear(i) ? 1 : 0
+    g.blocked![i] = w.blockerAt(x, z) ? 1 : this.clear(i) ? 2 : 0
     g.took![i] = kept.took.get(key) ?? 0
     g.grown![i] = Math.round((kept.growing.get(key) ?? 1) * 255)
     g.planted![i] = kept.planted.has(key) ? 1 : 0

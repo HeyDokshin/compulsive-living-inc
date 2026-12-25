@@ -384,7 +384,10 @@ export default definePlugin({
     api.services.provide('meadow:cover', {
       cleared: (id, cells) => {
         const { sizeX } = api.placement
-        for (const set of [cleared.get(id), cells]) for (const i of set ?? []) editedSoon(i % sizeX, Math.floor(i / sizeX))
+        const was = cleared.get(id)
+        const again = (i: number) => editedSoon(i % sizeX, Math.floor(i / sizeX))
+        for (const i of was ?? []) if (!cells?.has(i)) again(i)
+        for (const i of cells ?? []) if (!was?.has(i)) again(i)
         if (cells) cleared.set(id, cells)
         else cleared.delete(id)
       },

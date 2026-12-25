@@ -8,6 +8,7 @@ import { glossLight } from '../render/hardSurface'
 import type { SceneUniforms } from '../render/SceneUniforms'
 import { SHEEN_GLSL } from '../render/sheen'
 import { stylize } from '../render/style'
+import { CRUMB } from './plantMesh'
 
 /** How far one leans in a light breeze (a share of its height). */
 const SWAY = 0.1
@@ -41,6 +42,8 @@ function withLiving(uniforms: SceneUniforms, material: Material): Material {
         `#include <common>
         varying vec2 vLiving;
         // (no light comes through a fruit or a clod)
+        // (snow covers a crumb whole: its bare sides would be a ring of black dots about the heap)
+        #define SNOW_LIES_ON (abs(vLiving.y - ${CRUMB.toFixed(2)}) < 0.1 ? (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz : nonPerturbedNormal)
         #define THIN (1.0 - max(smoothstep(0.25, 0.4, vLiving.x), vLiving.y))
         ${NOISE_TEXTURE_GLSL}
         ${SHEEN_GLSL}

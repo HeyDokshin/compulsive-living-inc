@@ -237,12 +237,12 @@ describe('the greenhouse as it is seen', () => {
     expect(s.lamps).toHaveBeenCalledTimes(2)
     expect(named(all, 'projects:glasshouse_roof')!.parent!.visible).toBe(false)
     expect(named(all, 'projects:glasshouse_roof:far')!.parent!.visible).toBe(true)
-    // (what is on the shelves and in the beds is too small to be seen from there)
-    for (const small of ['projects:herb', 'projects:soil']) {
-      let seen = true
-      for (let o: THREE.Object3D | null = named(all, small)!; o; o = o.parent) seen &&= o.visible
-      expect(seen, small).toBe(false)
+    // (what is on the shelves is too small to be seen from there; the beds are not)
+    const seen = (name: string) => {
+      for (let o: THREE.Object3D | null = named(all, name)!; o; o = o.parent) if (!o.visible) return false
+      return true
     }
+    expect(['herb', 'soil', 'geranium'].filter((id) => seen(`projects:${id}`))).toEqual(['soil', 'geranium'])
     s.interiors.current = 'room'
     s.frame()
     expect(all.visible).toBe(false)

@@ -47,3 +47,33 @@ it("a crop with a rule of its own grows by it: a mod's hook answers for its crop
   g.day(106)
   expect(root.crop).toMatchObject({ stage: 5 })
 })
+
+it('nothing wild grows up through a bed, and it is told only when a bed came or went', () => {
+  const g = fakeGame()
+  let frame = () => {}
+  Object.assign(g.api, {
+    render: { views: { setModel: () => undefined } },
+    systems: { add: (s: { id: string; run(): void }) => void (s.id === 'beds' && (frame = s.run)) },
+    placement: { sizeX: 64, sizeZ: 64 },
+  })
+  const cleared: Array<[string, number[]]> = []
+  g.services['meadow:cover'] = { cleared: (id: string, cells: ReadonlySet<number>) => void cleared.push([id, [...cells]]) }
+  g.load(farm)
+  const sow = (x: number, z: number) => g.spawn({ crop: { crop: 'farm:carrot', stage: 0, days: 0, watered: -1 }, transform: { x, y: 4, z, rotY: 0 } } as never)
+  const first = sow(5.5, 2.5)
+  sow(6.5, 2.5)
+  frame()
+  frame()
+  expect(cleared).toEqual([['farm:beds', [5 + 2 * 64, 6 + 2 * 64]]])
+  g.api.entities!.despawn!(first as never)
+  frame()
+  expect(cleared.at(-1)).toEqual(['farm:beds', [6 + 2 * 64]])
+})
+
+it('a crop from an older save looks as crops look now', () => {
+  const { g, looks, sow } = island()
+  const carrot = sow('farm:carrot')
+  expect(looks.has(carrot)).toBe(false)
+  g.events.emit('session:started', {} as never)
+  expect(looks.get(carrot)).toBe('farm:mound')
+})

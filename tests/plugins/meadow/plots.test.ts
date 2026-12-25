@@ -203,7 +203,7 @@ describe('the meadow in plots', () => {
     const cleared = new Map<string, ReadonlySet<number>>()
     const reader = new GroundReader(api, cfg, { took: new Map(), planted: new Set(), growing: new Map(), cleared })
     reader.all()
-    const by: Growth = { seed: 7, rules, reach: lilyReach(cfg.lily) }
+    const by: Growth = { seed: 7, rules: { ...rules, bushNear: 1 }, reach: lilyReach(cfg.lily) }
     const plots = new Plots(SIZE, SIZE, 8)
     const grow = (cells: Iterable<number>) => {
       for (const i of cells) {
@@ -215,11 +215,16 @@ describe('the meadow in plots', () => {
     plots.all()
     grow([])
     const before = plots.meadows.map(plain)
+    const stood = plots.cells.slice()
     const site = new Set(cols.flatMap((c, i) => (!c.water && plots.cells[i] ? [i] : [])).slice(0, 35))
     expect(site.size).toBe(35)
     cleared.set('test:site', site)
     grow(site)
     for (const i of site) expect(plots.cells[i]).toBe(0)
+    // …and beside it stands what stood there: no bush comes up as by a wall
+    const bushes = (c: number) => c & Took.Bush
+    const elsewhere = (cells: Uint8Array) => cells.map((c, i) => (site.has(i) ? 0 : bushes(c)))
+    expect(elsewhere(plots.cells)).toEqual(elsewhere(stood))
     cleared.delete('test:site')
     grow(site)
     expect(plots.meadows.map(plain)).toEqual(before)

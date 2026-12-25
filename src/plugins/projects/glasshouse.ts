@@ -153,10 +153,10 @@ export function setupGlasshouse(
     if (fits(x, z, land)) return
     laid = { x, z, land: { ...land } }
     if (v.bed) {
-      v.near.remove(v.bed)
+      v.all.remove(v.bed)
       free(v.bed)
     }
-    v.near.add((v.bed = earth(x, z, rise)))
+    v.all.add((v.bed = earth(x, z, rise)))
   }
 
   /** The builders keep these cells level and clear: no grass comes up through the boards, no snow lies on them. */

@@ -91,7 +91,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Грядки: десять сезонных культур из семян, полив, урожай',
   dependsOn: ['items'],
-  optionalDependsOn: ['weather', 'daily'],
+  optionalDependsOn: ['weather', 'daily', 'meadow'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -161,6 +161,28 @@ export default definePlugin({
       if (id === api.id) for (const e of api.entities.query('crop')) look(e)
     })
 
+    // --- a bed is dug: nothing wild grows up through it -----------------------------------------
+    const grown = api.entities.query('crop', 'transform')
+    let dug = true
+    const redug = () => void (dug = true)
+    grown.onAdded(redug)
+    grown.onRemoved(redug)
+    api.events.on('world:generated', redug)
+    api.systems.add({
+      id: 'beds',
+      phase: 'render',
+      outdoors: true,
+      run: () => {
+        if (!dug) return
+        dug = false
+        const { sizeX } = api.placement
+        const cells = new Set<number>()
+        for (const e of grown) cells.add(Math.floor(e.transform.x) + Math.floor(e.transform.z) * sizeX)
+        api.services.find('meadow:cover')?.cleared('farm:beds', cells)
+      },
+    })
+    api.onDispose(() => api.services.find('meadow:cover')?.cleared('farm:beds', null))
+
     // --- each morning: yesterday's good day ---------------------------------------------------
     // (one object told to every crop's judges of a morning: nothing made anew for each)
     const asked = { crop: null as unknown as CropDef, entity: null as unknown as Entity, day: 0, season: 'spring' as Season }
@@ -178,8 +200,10 @@ export default definePlugin({
     // --- sowing, watering, picking -------------------------------------------------------------
     const blocks = api.registry('blocks')
     api.events.on('session:started', () => {
+      // (a save keeps how they looked then)
+      for (const e of grown) look(e)
       if (api.interiors.current) return
-      for (const { crop, transform } of api.entities.query('crop', 'transform')) {
+      for (const { crop, transform } of grown) {
         const x = Math.floor(transform.x),
           z = Math.floor(transform.z)
         crop.sheltered = blocks.isTagged(api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z), '#farm:sheltered')
