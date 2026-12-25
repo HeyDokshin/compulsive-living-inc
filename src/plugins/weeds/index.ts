@@ -78,6 +78,8 @@ export default definePlugin({
     api.save.register<{ owed: number }>({ version: 1, save: () => ({ owed }), load: (d) => void (owed = d.owed) })
     const onIsland = () => api.interiors.current === null
     const morning = (day: number) => {
+      // once per date: a day lived already, come back to, brings none
+      if (!api.time.claim(`weeds:morning:${day}`)) return
       if (!onIsland()) return void owed++
       grow(growToday(byCell.size, cfg.perDay, cfg.max), day)
     }

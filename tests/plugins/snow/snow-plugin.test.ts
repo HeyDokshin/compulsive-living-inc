@@ -14,7 +14,6 @@ function withSnow() {
   let shown: Uint8Array | null = null
   // (the plugin's own settings, as it reads them)
   let cfg!: { bury: number }
-  Object.assign(g.api.interiors as object, { outdoors: true })
   Object.assign(g.api, {
     placement: { sizeX: 64, sizeZ: 64 },
     config: { define: (schema: { parse(v: unknown): typeof cfg }) => (cfg = schema.parse({})) },

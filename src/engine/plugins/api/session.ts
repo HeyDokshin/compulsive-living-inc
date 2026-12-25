@@ -15,6 +15,11 @@ export interface SessionApi {
     readonly sunHour: number
     readonly dayIndex: number
     readonly season: Season
+    /**
+     * The season a day was or will be in, by its `dayIndex`: `season` is today's, and `time:day` tells of days gone by
+     * too (yesterday's growth, the days one was away).
+     */
+    seasonOn(dayIndex: number): Season
     /** How full the moon is on the island's date (0 new … 1 full). */
     readonly moon: number
     /** Move the clock (debug / time travel), e.g. `shift(3 * 86_400_000)`. Going back starts the day again. */
@@ -77,6 +82,7 @@ export function createSessionApi(ctx: ApiContext): SessionApi {
       get season() {
         return game.time.now().season
       },
+      seasonOn: (dayIndex) => game.time.seasonOn(dayIndex),
       get moon() {
         return moonFull(game.time.now().ms)
       },

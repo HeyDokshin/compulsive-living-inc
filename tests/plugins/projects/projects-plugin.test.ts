@@ -62,6 +62,7 @@ function island(seed = 7) {
     'decor:bench_mint',
   ])
     registry('items').register({ id, name: id, tags: TAGS[id] ?? [] } as never, 'x')
+  registry('blocks').register({ id: 'core:grass', tags: ['core:grassland'] } as never, 'x')
   registry('blocks').register({ id: 'core:sand', tags: ['core:beach'] } as never, 'x')
 
   registry('blocks').register({ id: 'core:water', tags: ['core:liquid'] } as never, 'x')

@@ -337,6 +337,9 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             hash(x, z, 53, seed),
           )
         }
+        // a bush the player planted stands whatever is trodden there
+        const planted = !!g.planted && g.planted[i] !== 0
+        if (planted) push(Kind.Bush, x + 0.5, y, z + 0.5, hash(x, z, 93, seed) * 6.283, 0.8 + 0.4 * hash(x, z, 94, seed), hash(x, z, 95, seed))
         if (bare < TRAIL) {
           // bushes: at the foot of terraces, by what stands on the lawn, now and then in the open
           let wallX = 0
@@ -354,9 +357,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           const border = edges ? edges[i]! : 0
           const chance =
             border * (r.borderBush ?? 0) + (wall ? (r.bushEdge ?? 0) : 0) + (near ? (r.bushNear ?? 0) : 0) + (r.bushField ?? 0) * Math.max(0, p - 0.35) * 3
-          if (g.planted && g.planted[i]) {
-            push(Kind.Bush, x + 0.5, y, z + 0.5, hash(x, z, 93, seed) * 6.283, 0.8 + 0.4 * hash(x, z, 94, seed), hash(x, z, 95, seed))
-          } else if (!(took & Took.Bush) && chance > 0 && hash(x, z, 90, seed) < chance * r.density) {
+          if (!planted && !(took & Took.Bush) && chance > 0 && hash(x, z, 90, seed) < chance * r.density) {
             push(
               Kind.Bush,
               x + 0.5 + wallX * 0.22 + (hash(x, z, 91, seed) - 0.5) * 0.3,

@@ -202,15 +202,22 @@ describe('saves of older versions', () => {
     expect(after.before).toBe(true)
   })
 
-  it('landscaping: what lay under dug cells stays, and the shovel raises', () => {
+  it('landscaping: what lay under dug cells stays, the shovel raises, and no column is known to be reshaped', () => {
     const { saver, fromV1 } = saverOf(landscaping)
     const under = [
       ['10,12', 'core:grass'],
       ['11,12', 'core:sand'],
     ]
-    expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [] })
+    expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [], shaped: [] })
     saver.load(upgrade(saver, { under, mode: 'lower' }, 2))
-    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [] })
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped: [] })
+    // (null: the save does not know them, unlike one with none)
+    expect(upgrade(saver, { under, mode: 'lower', dyes: [] }, 3)).toEqual({ under, mode: 'lower', dyes: [], shaped: null })
+    saver.load(upgrade(saver, { under, mode: 'lower', dyes: [] }, 3))
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped: [] })
+    const shaped = [['10,12', 8]]
+    saver.load({ under, mode: 'lower', dyes: [], shaped })
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped })
   })
 
   it('nature: an island that knew one wild kind is marked to have its trees mixed, once', () => {

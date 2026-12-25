@@ -700,8 +700,9 @@ export default definePlugin({
         if (here()) build()
       },
     })
-    // The builders work overnight.
+    // The builders work overnight (also when the date was set back since the order: not until it comes round again).
     api.events.on('time:day', ({ dayIndex }) => {
+      if (state.value.readyDay > dayIndex + 1) set({ readyDay: dayIndex + 1 })
       const s = state.value
       if (s.readyDay < 0 || dayIndex < s.readyDay) return
       if (s.digging) {

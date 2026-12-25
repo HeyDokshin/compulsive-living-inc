@@ -70,7 +70,7 @@ export default definePlugin({
 | `api.world.getBlock / setBlock / isSolid / surfaceY` | воксельный мир; `setBlock` проходит через хук `world:beforeSetBlock` |
 | `api.walk.stand(x, z)` / `floorAt(x, z)` / `path(from, spec)` / `walker(rules)` | ходьба по нарисованной земле: высота, где можно встать (`null` — нельзя) / высота под ногами в точке / путь (`nearest` — хотя бы до ближайшей достижимой клетки) / тело-круг с `move`, `inside`, `rescue` |
 | `api.world.regenerate(seed?)` / `regenerateSoon()` | пересоздать остров |
-| `api.world.sketch(run)` | заново просчитать карты генерации острова из его зерна, не трогая мир: `run` получает контекст `worldgen`. Нужен тому, что генерация знает, а сейв не хранит (так `terrain` после загрузки узнаёт, где река, а где пруд) |
+| `api.world.sketch(run)` | заново просчитать карты генерации острова из его зерна, не трогая мир: `run` получает контекст `worldgen`. Нужен тому, что генерация знает, а сейв не хранит. Годится, пока генератор тот же, что сделал остров: поэтому `terrain` хранит виды воды в сейве, а по зерну узнаёт их только у сейвов без них — и лишь если остров с ним сходится, иначе по блокам |
 | `api.registry('worldgen').register({ id, order, run(ctx) })` | шаг генерации мира |
 | `api.textures.pattern(name, fn)` | свой процедурный паттерн текстур |
 | `const shot = api.render.camera.shot(seconds, { clip })` | кинокадр поверх обычного вида: начинается с того, что камера показывает сейчас; двигать — писать в `shot.target`, `zoom`, `pitch`, `yaw`, `clip` (срезать всё ближе к камере); `shot.end(seconds)` возвращает вид. Кадры разных плагинов складываются стопкой: виден последний, и никто не выключает чужой |
@@ -97,7 +97,7 @@ export default definePlugin({
 | `api.audio.play(id, { at, volume, pitch })` | звук из реестра `sounds` (синтез или файл); `at` — тише вдали от камеры |
 | `api.audio.note({ wave, freq, duration, at, bus })` / `api.audio.loop({...})` | отдельные ноты (генеративная музыка) и непрерывные звуки (прибой); `api.audio.ready` / `time` |
 | `api.fx.burst(id, at, { color, amount, scale })` | частицы из реестра `particles` |
-| `api.time.now()` / `hour` / `sunHour` (час света: как если бы солнце вставало в 6 и садилось в 18 — для звёзд, светлячков, красок заката) / `season` / `dayIndex` / `shift(ms)` | часы игры; события `time:hour`, `time:day` (`catchUp` для пропущенных дней), `time:season` |
+| `api.time.now()` / `hour` / `sunHour` (час света: как если бы солнце вставало в 6 и садилось в 18 — для звёзд, светлячков, красок заката) / `season` / `seasonOn(dayIndex)` (сезон любого дня: для вчерашнего и пропущенных, `season` — сегодняшний) / `dayIndex` / `shift(ms)` | часы игры; события `time:hour`, `time:day` (`catchUp` для пропущенных дней), `time:season` |
 | хук `light:adjust` | поправить свет каждый кадр (погода) |
 | `api.content` | контент как данные: `registries()`, `schema(name)`, `get`, `without(name, id, mod)`, `check(name, entry)` — для редакторов |
 | `api.mods` | моды игрока: `list`, `create`, `read`, `write` (сразу в игре), `exportZip` |

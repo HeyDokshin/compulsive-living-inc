@@ -174,8 +174,8 @@ export interface RenderApi {
     ground: {
       /**
        * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the
-       * ground's soft swells and the snow's slabs in winter (0 in rooms). Entities are drawn on it already; markers and
-       * things a plugin draws itself on the ground add it.
+       * ground's soft swells and the snow's slabs in winter (on an islet the snow alone, 0 in closed rooms).
+       * Entities are drawn on it already; markers and things a plugin draws itself on the ground add it.
        */
       lift(x: number, z: number): number
       /** Exact tops of steps drawn by a room; remove them when its shell is disposed (they also go when the plugin unloads). */
@@ -185,7 +185,7 @@ export interface RenderApi {
        * there and no snow lies on it, so what stands there stands on the block's top. `null` — none.
        */
       flatten(cells: ReadonlySet<number> | null): void
-      /** How deep the snow lies at world (x, z) (blocks; 0 in rooms). */
+      /** How deep the snow lies at world (x, z) (blocks; 0 in closed rooms). */
       snowDepth(x: number, z: number): number
       /** Is a plant at world (x, z) wholly under the snow (a `stylize` one with `hideUnderSnow`: it need not be drawn)? */
       snowBuries(x: number, z: number): boolean

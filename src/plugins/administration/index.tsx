@@ -251,8 +251,8 @@ export default definePlugin({
     }
     // (what came leaves the list in the same step: a load or a date set back brings nothing twice)
     api.events.on('time:day', ({ dayIndex }) => {
+      if (!state.value.orders.length) return
       const { come, wait } = arrivals(state.value.orders, dayIndex)
-      if (!come.length) return
       state.value = { ...state.value, orders: wait }
       for (const o of come) post(t('ad.catalog.letter', { name: t(items.get(o.item)?.name ?? o.item) }), o.item)
     })

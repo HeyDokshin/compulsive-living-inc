@@ -370,7 +370,10 @@ export default definePlugin({
     /** What is paid for goes up in the morning; what could not be built then is tried again on coming out of a room. */
     const buildDue = () => {
       for (const [id, p] of Object.entries(state.value.projects)) {
-        if (p.state !== 'funded' || api.time.dayIndex < p.day) continue
+        if (p.state !== 'funded') continue
+        const today = api.time.dayIndex
+        p.day = Math.min(p.day, today + 1) // (the date was set back: overnight all the same)
+        if (today < p.day) continue
         const def = projects.get(id)
         if (def && build(def)) {
           p.state = 'built'

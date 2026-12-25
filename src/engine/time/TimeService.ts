@@ -1,7 +1,7 @@
 import type { EventBus } from '../events/EventBus'
 import type { EngineConfig } from '../engineConfig'
 import type { GameEvents } from '../types'
-import { localDayIndex, toGameDate, type GameDate } from './calendar'
+import { localDayIndex, seasonOfDay, toGameDate, type GameDate, type Season } from './calendar'
 
 /** What a save remembers about time. */
 export interface SavedTime {
@@ -74,6 +74,11 @@ export class TimeService {
       this.cachedAt = ms
     }
     return this.cached
+  }
+
+  /** The season of any day, by its index. */
+  seasonOn(dayIndex: number): Season {
+    return seasonOfDay(dayIndex, this.cfg.hemisphere)
   }
 
   /** Per frame: advance the scaled clock and fire hour/day/season events. */

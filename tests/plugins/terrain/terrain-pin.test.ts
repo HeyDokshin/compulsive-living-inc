@@ -1,7 +1,7 @@
 /**
  * The same seed gives the same island, block for block: the generated land, its tiers, water, paths and every
  * block of the world are pinned for a few seeds. A change here means islands made before no longer come out the
- * same from their seed (the water of a loaded island is worked out again from it) — only on purpose.
+ * same from their seed (a save keeps the kinds of its water; for those without them see `waterMap.ts`) — only on purpose.
  */
 import { describe, expect, it } from 'vitest'
 import { island } from './terrainIsland'

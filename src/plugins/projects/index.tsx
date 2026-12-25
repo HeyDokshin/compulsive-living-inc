@@ -13,7 +13,7 @@ import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './de
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type ProjectState } from './logic'
 import { besides, planRoute, widen, type Shore } from './route'
 import { buildGreenhouse, GREENHOUSE, setupGreenhouse } from './greenhouse'
-import { construct, landSite, planSite, restore, type Site } from './site'
+import { BEACH, construct, landSite, planSite, restore, type Site } from './site'
 import './strings'
 import { ProjectWindow } from './ui'
 
@@ -149,7 +149,7 @@ export default definePlugin({
     }
     const cell = { x: 0, y: 0, z: 0 }
     /** The island as it is now. People and things lying about don't count: they will not stay there. */
-    const shoreNow = (island = map(), ground = 'core:sand'): Shore => {
+    const shoreNow = (island = map(), ground = BEACH): Shore => {
       const taken = new Set<string>()
       // Stakes and lighting are placed by the project itself, outside the
       // normal furniture placement path. Respect reserved doorways here too.
@@ -160,7 +160,7 @@ export default definePlugin({
       for (const e of api.entities.query('transform')) if (e.decor || e.flower) taken.add(`${Math.floor(e.transform.x)},${Math.floor(e.transform.z)}`)
       return {
         land: island.land,
-        suitable: (x, z) => api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z) === ground,
+        suitable: (x, z) => api.registry('blocks').matches(api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z), ground),
         free: (x, z) => {
           const y = island.land(x, z)
           if (y === null || taken.has(`${x},${z}`) || api.world.blockerAt(x, z)) return false
@@ -246,7 +246,7 @@ export default definePlugin({
       if (p.site && built.some((x) => x.build === 'furnish')) {
         const old = p.id === GREENHOUSE && greenhouse()
         if (old && !s.site && p.site.kind === 'house') {
-          s.site = landSite(p.site, Math.floor(old.x - p.site.w / 2), old.y, Math.floor(old.z), p.ground ?? 'core:grass')
+          s.site = landSite(p.site, Math.floor(old.x - p.site.w / 2), old.y, Math.floor(old.z), () => 'core:grass')
           s.site.built = true
         }
         if (!reserveSite(p) || !s.site || !construct(api, s.site)) return blocked(p)
