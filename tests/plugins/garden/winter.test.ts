@@ -43,3 +43,17 @@ it('a wild flower does not come back where something stands by then', async () =
   cover(g, 0)
   expect(wild(g)).toHaveLength(before - 1)
 }, 60_000)
+
+it('on an island from before, what the rain bred of wild flowers goes under the snow with them', async () => {
+  const g = await wholeIsland(7)
+  cover(g, 0)
+  const parent = wild(g)[0]!
+  const own = { ...parent.flower!, wild: false }
+  g.entities.spawn({ transform: { ...parent.transform, x: parent.transform.x + 1 }, flower: { ...own } })
+  g.entities.spawn({ transform: { x: 40.5, y: 9, z: 40.5, rotY: 0 }, flower: { ...own } })
+  await reopen(g, (file) => {
+    Object.assign(file.plugins.garden!, { version: 1, data: { seeded: true } })
+  })
+  cover(g, 0.8)
+  expect(allWith(g, 'flower').map((e) => e.transform.x)).toEqual([40.5])
+}, 60_000)

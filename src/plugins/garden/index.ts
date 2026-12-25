@@ -18,6 +18,7 @@ import {
   type RegistryEntry,
 } from '@sdk'
 import { breedColor, type BreedRule } from './genetics'
+import { bredWild } from './wild'
 
 export interface Species extends RegistryEntry {
   name: string
@@ -280,11 +281,16 @@ export default definePlugin({
       snow = now.snow
       if (live) winter()
     })
-    api.save.register<{ over: Over[] }>({
+    /** From an older island: what the rain bred there is not told from what was planted yet. */
+    let mixed = false
+    api.save.register<{ over: Over[]; mixed?: boolean }>({
       version: 2,
       save: () => ({ over }),
-      load: (d) => void (over = d.over),
-      migrations: { 1: () => ({ over: [] }) },
+      load: (d) => {
+        over = d.over
+        mixed = !!d.mixed
+      },
+      migrations: { 1: () => ({ over: [], mixed: true }) },
     })
     let live = false
     api.events.on('session:started', () => {
@@ -293,6 +299,16 @@ export default definePlugin({
         over = []
         // New island, or an older save from before this plugin existed: plant it now.
         if (![...api.entities.query('flower')].length) spawnWild()
+      }
+      if (mixed) {
+        mixed = false
+        const all = [...api.entities.query('flower', 'transform')].map((e) => ({
+          ...e.flower,
+          x: Math.floor(e.transform.x),
+          z: Math.floor(e.transform.z),
+          of: e.flower,
+        }))
+        for (const f of bredWild(all)) f.of.wild = true
       }
       winter()
     })
