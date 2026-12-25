@@ -6,13 +6,21 @@ import { vi } from 'vitest'
 import type { GamePlugin } from '../../src/engine/Game'
 import { headless, type HeadlessGame } from '../../src/engine/headless/HeadlessGame'
 import type { InteractionContext, InteractionDef } from '../../src/engine/interact/Interactions'
+import { ISLAND_SLOT } from '../../src/engine/session/oneIsland'
 import type { Entity, Services } from '../../src/sdk'
 
 const plugins = Object.values(import.meta.glob<{ default: GamePlugin }>('../../src/plugins/*/index.{ts,tsx}', { eager: true })).map((m) => m.default)
 const contentFiles = import.meta.glob<string>('../../content/**/*.json5', { eager: true, query: '?raw', import: 'default' })
 const configFiles = import.meta.glob<string>('../../config/*.json5', { eager: true, query: '?raw', import: 'default' })
 
-export const headlessIsland = (seed = 5): Promise<HeadlessGame> => headless({ plugins, contentFiles, configFiles, island: { seed } })
+/** The island of a seed; `files`: content and config put over the game's own, as a mod or a changed setting would (`content/<pack>/<registry>.json5`). */
+export function headlessIsland(seed = 5, files: Record<string, string> = {}): Promise<HeadlessGame> {
+  const over = (own: Record<string, string>, dir: string) => ({
+    ...own,
+    ...Object.fromEntries(Object.entries(files).flatMap(([path, text]) => (path.startsWith(dir) ? [[`../../${path}`, text]] : []))),
+  })
+  return headless({ plugins, contentFiles: over(contentFiles, 'content/'), configFiles: over(configFiles, 'config/'), island: { seed } })
+}
 
 /** The date the island begins on (the tests must not depend on the day they are run); undo with `vi.useRealTimers()`. */
 export function clock(year: number, month: number, day: number, hour = 12): void {
@@ -28,6 +36,18 @@ export const action = (g: HeadlessGame, id: string): InteractionDef => g.registr
 
 export async function reload(g: HeadlessGame): Promise<void> {
   await g.sessions.save()
+  await g.sessions.load()
+}
+
+/** What a plugin would put into the save now. */
+export const savedOf = <T>(g: HeadlessGame, plugin: string): T => g.sessions.saves.snapshot()[plugin]!.data as T
+
+/** Saved and loaded with something else in a plugin's part of the save. */
+export async function reloadWith(g: HeadlessGame, plugin: string, patch: object): Promise<void> {
+  await g.sessions.save()
+  const save = (await g.sessions.storage.read(ISLAND_SLOT))!
+  Object.assign(save.plugins[plugin]!.data as object, patch)
+  await g.sessions.storage.write(save)
   await g.sessions.load()
 }
 

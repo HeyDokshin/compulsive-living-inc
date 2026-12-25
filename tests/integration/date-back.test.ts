@@ -1,28 +1,16 @@
 /** The island's date set back in the settings: what was ordered still comes, and days lived already give nothing anew. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
-import { ISLAND_SLOT } from '../../src/engine/session/oneIsland'
-import { clock, goInto, having, headlessIsland, service } from '../helpers/headlessIsland'
+import { clock, goInto, having, headlessIsland, reloadWith, savedOf, service } from '../helpers/headlessIsland'
 
 const DAY = 86_400_000
 beforeEach(() => clock(2026, 5, 1))
 afterEach(() => void vi.useRealTimers())
 
-const dataOf = <T>(g: HeadlessGame, plugin: string): T => g.sessions.saves.snapshot()[plugin]!.data as T
-
-/** The island as it is, with something else in a plugin's part of its save. */
-async function withData(g: HeadlessGame, plugin: string, patch: object): Promise<void> {
-  await g.sessions.save()
-  const save = (await g.sessions.storage.read(ISLAND_SLOT))!
-  Object.assign(save.plugins[plugin]!.data as object, patch)
-  await g.sessions.storage.write(save)
-  await g.sessions.load()
-}
-
 describe('ordered before the date was set back, it is there the next morning', () => {
   it('the next house', async () => {
     const g = await headlessIsland()
-    await withData(g, 'house', { level: 1 })
+    await reloadWith(g, 'house', { level: 1 })
     const works = () => service(g, 'house:works')
     const ordered = works().next()!.name
     expect(works().order()).toBe('ok')
@@ -34,16 +22,16 @@ describe('ordered before the date was set back, it is there the next morning', (
 
   it('a thing from the office catalogue', async () => {
     const g = await headlessIsland()
-    await withData(g, 'administration', { orders: [{ item: 'core:shell', day: g.time.now().dayIndex }] })
+    await reloadWith(g, 'administration', { orders: [{ item: 'core:shell', day: g.time.now().dayIndex }] })
     g.time.setDate(2026, 3, 1)
-    expect(dataOf<{ orders: unknown[] }>(g, 'administration').orders).toHaveLength(1)
+    expect(savedOf<{ orders: unknown[] }>(g, 'administration').orders).toHaveLength(1)
     g.days(1, 5)
-    expect(dataOf<{ orders: unknown[] }>(g, 'administration').orders).toHaveLength(0)
+    expect(savedOf<{ orders: unknown[] }>(g, 'administration').orders).toHaveLength(0)
   }, 60_000)
 
   it('the fountain on the plaza', async () => {
     const g = await headlessIsland()
-    await withData(g, 'quests', { projects: { 'quests:fountain': { state: 'funded', day: g.time.now().dayIndex + 1 } } })
+    await reloadWith(g, 'quests', { projects: { 'quests:fountain': { state: 'funded', day: g.time.now().dayIndex + 1 } } })
     g.time.setDate(2026, 3, 1)
     expect(having(g, 'fountain')).toHaveLength(0)
     g.days(1, 5)
