@@ -600,6 +600,8 @@ export default definePlugin({
       api.audio.play('nature:fell', { at: t })
       if (fruit) bringDown(e, fruit, n, by, 'nature:fruit_drop')
       wobble.delete(e)
+      // (it comes down without what has just dropped off it)
+      updateTree(e)
       timber(e, by, size(2).crown, (at) => {
         api.fx.burst('nature:leaves', { x: at.x, y: at.y + 0.6, z: at.z }, { color: canopyColors(e)[0], amount: 2 })
         api.fx.burst('core:dust', at, { amount: 1.5 })
