@@ -89,6 +89,11 @@ export class ModelMaterials {
     })
   }
 
+  /** What insects on bones are drawn with, one for all of them (drawn still, they share the glossy things'). */
+  insect(): Material {
+    return this.own('insect', () => createCharacterMaterial(this.uniforms))
+  }
+
   /** Plain voxel color, or the weave / leaves of the model's `fabric` (shown at every distance unless it is clothing). */
   of(id: string, def: ModelDef, geo: BufferGeometry, pattern?: Pattern, palette?: Record<string, string>): Material {
     const pat = pattern && this.fabric.textures ? this.fabric.pattern(pattern) : undefined

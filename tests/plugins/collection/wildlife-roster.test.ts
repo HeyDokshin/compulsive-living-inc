@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isAvailable } from '../../../src/plugins/collection/availability'
 import { parseHall } from '../../../src/plugins/museum/layout'
+import { InsectSchema } from '../../../src/engine/models/insect'
 import { repoJson5 } from '../../helpers/content'
 
 interface RawSpecies {
@@ -23,11 +24,13 @@ interface RawModel {
   scale?: number
   palette?: Record<string, string>
   layers?: string[][]
+  insect?: unknown
+  winged?: boolean
 }
 
 interface RawRig {
   id: string
-  parts?: Array<{ name?: string; model?: string }>
+  parts?: Array<{ name?: string; model?: string; hidden?: boolean }>
 }
 
 const loadEntries = <T>(path: string): T[] => {
@@ -73,10 +76,9 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     }
   })
 
-  it('draws every stage 32 species in one piece, each with its own outline', () => {
-    const from = { fish: 'collection:bleak', bug: 'collection:red_admiral' }
-    const added = [fish.slice(fish.findIndex((s) => s.id === from.fish)), bugs.slice(bugs.findIndex((s) => s.id === from.bug))].flat()
-    expect(added).toHaveLength(40)
+  it('draws every stage 32 fish in one piece, each with its own outline', () => {
+    const added = fish.slice(fish.findIndex((s) => s.id === 'collection:bleak'))
+    expect(added).toHaveLength(24)
     const outlines = new Set<string>()
     for (const s of added) {
       const layers = modelMap.get(s.id)!.layers!
@@ -96,8 +98,7 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
       }
       expect([...cells], `${s.id}: loose voxels`).toEqual([])
     }
-    // butterflies of one build share an outline; nothing else does
-    expect(outlines.size).toBeGreaterThanOrEqual(39)
+    expect(outlines.size).toBe(added.length)
   })
 
   it('verifies museum hall has adequate F and B display slots for the full fish and insect roster', () => {
@@ -128,54 +129,61 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
   })
 
   // The insect benchmark (docs/audits/11-wildlife-vertical-slice.md, section 3): what a generated model must keep.
-  it('draws every insect on the fine grid, mirrored across the body line, each with a look of its own', () => {
+  const drawn = (b: RawSpecies) => InsectSchema.parse(modelMap.get(b.model ?? b.id)!.insect)
+  const PAIRS: Record<string, number> = { garden_spider: 4, pill_bug: 7, caterpillar: 6, snail: 0 }
+  /** Spiders have none, a dragonfly's are two bristles between its eyes. */
+  const NO_FEELERS = new Set(['garden_spider', 'dragonfly', 'red_dragonfly', 'damselfly'].map((id) => `collection:${id}`))
+
+  it('draws every insect smooth: as many legs as it has in life, eyes with a glint, a look of its own', () => {
     const seen = new Map<string, string>()
     for (const b of bugs) {
       const model = modelMap.get(b.model ?? b.id)!
-      // 48 voxels to a block: plain voxel faces where things are blocky, smooth elsewhere
+      const insect = drawn(b)
       expect(model.scale, b.id).toBeCloseTo(1 / 48)
-      expect((model as { style?: string }).style, b.id).toBe('blocks')
-      expect((model as { round?: { fine?: boolean } }).round?.fine, b.id).toBe(true)
-      const layers = model.layers!
-      for (const layer of layers) {
-        expect(layer.length % 2, `${b.id}: the body line runs between the two middle rows`).toBe(0)
-        expect([...layer].reverse(), `${b.id} is mirrored`).toEqual(layer)
-      }
-      const voxels = layers.flat().join('').replaceAll('.', '').length
-      expect(voxels, b.id).toBeGreaterThanOrEqual(300)
-      expect(voxels, b.id).toBeLessThanOrEqual(3200)
+      expect(insect.legs.length, `${b.id}: pairs of legs`).toBe(PAIRS[b.id.split(':')[1]!] ?? 3)
+      expect(insect.feelers.length > 0, `${b.id}: feelers`).toBe(!NO_FEELERS.has(b.id))
+      expect(insect.hulls.filter((h) => h.spots?.some((d) => d.key === 'i')).length, `${b.id}: a glint in each eye`).toBeGreaterThan(0)
       expect(Object.keys(model.palette ?? {}).length, `${b.id} palette`).toBeGreaterThanOrEqual(4)
       // two species may share a builder, never the shape and the colours both
-      const look = JSON.stringify([layers, model.palette])
+      const look = JSON.stringify([insect, model.palette])
       expect(seen.get(look), `${b.id} looks like another`).toBeUndefined()
       seen.set(look, b.id)
     }
   })
 
+  it('stands every insect on its feet: hips sunk in the body, toes on the ground', () => {
+    for (const b of bugs)
+      for (const l of drawn(b).legs) {
+        if (l.use === 'hold') continue
+        const toe = l.points.at(-1)!
+        expect(toe[1], `${b.id}: a toe on the ground`).toBeLessThan(0.7)
+        expect(Math.abs(toe[2]), `${b.id}: feet out to the sides`).toBeGreaterThan(Math.abs(l.points[0]![2]))
+      }
+  })
+
   it('gives wings that flap to the fliers and a gait to every body plan', () => {
     const gaits = new Set(['butterfly', 'moth', 'bee', 'dragonfly', 'beetle', 'scurry', 'hopper', 'skater', 'creeper'])
-    const winged = bugs.filter((b) => rigMap.has(b.model ?? b.id))
-    expect(winged.length).toBe(24)
+    const shown = (b: RawSpecies) => rigMap.get(b.model ?? b.id)!.parts!.find((p) => p.name === 'wingR')
+    const winged = bugs.filter((b) => shown(b) && !shown(b)!.hidden)
+    expect(winged.length).toBe(25)
+    // …and beetles have theirs under the wing cases
+    for (const id of ['ladybug', 'stag_beetle', 'rhino_beetle', 'cockchafer', 'rose_chafer', 'firefly', 'mantis'])
+      expect(shown(bugs.find((b) => b.id === `collection:${id}`)!)?.hidden, id).toBe(true)
     for (const b of winged) {
       const names = rigMap.get(b.model ?? b.id)!.parts!.map((p) => p.name)
       expect(names, b.id).toEqual(expect.arrayContaining(['body', 'wingL', 'wingR']))
-      // wings are painted in UPPERCASE and nothing else is
-      const body = modelMap
-        .get(`${b.model ?? b.id}_body`)!
-        .layers!.flat()
-        .join('')
+      // wings are painted in UPPERCASE
       const wing = modelMap
         .get(`${b.model ?? b.id}_wing_l`)!
         .layers!.flat()
         .join('')
-      expect(body, b.id).not.toMatch(/[A-Z]/)
       expect(wing, b.id).not.toMatch(/[a-z]/)
       // a wing is one voxel thick, with an edge and veins of its own shades
       const wingModel = modelMap.get(`${b.model ?? b.id}_wing_l`)!
       expect(wingModel.layers!.length, b.id).toBe(1)
       // …and is drawn as a sheet, the insect standing still (the museum, the pocket) too
       expect((wingModel as { wing?: unknown }).wing, b.id).toBeDefined()
-      expect((modelMap.get(b.model ?? b.id) as { winged?: boolean }).winged, b.id).toBe(true)
+      expect(modelMap.get(b.model ?? b.id)!.winged, b.id).toBe(true)
       expect(new Set(wing.replaceAll('.', '')).size, b.id).toBeGreaterThanOrEqual(3)
     }
     for (const b of bugs) if (b.gait) expect(gaits.has(b.gait), `${b.id}: ${b.gait}`).toBe(true)
@@ -185,5 +193,7 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     expect(['dragonfly', 'red_dragonfly', 'damselfly'].map(gaitOf)).toEqual(Array(3).fill('dragonfly'))
     expect(gaitOf('pond_skater')).toBe('skater')
     expect(gaitOf('snail')).toBe('creeper')
+    // …and wings folded on a trunk do not open and shut as a butterfly's do
+    for (const b of winged) if (b.place?.includes('trees')) expect(b.flap, b.id).toBe('buzz')
   })
 })

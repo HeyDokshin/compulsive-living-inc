@@ -251,6 +251,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.time.sunHour` | the hour of light: what the clock would read if the sun rose at 6 and set at 18 — for what follows the sun (stars, fireflies, dusk colours) |
 | `api.render.weather.set({ snowfall })` | how hard it snows (0…1): the footprints in the snow fill up sooner. Everyone with a `biped` leaves them; there is nothing to call |
 | `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
+| `api.render.weather.lean(x, z, rotY, y, out)` | how far the wind has a plant over at `y` blocks up it, so that what sits on it goes along |
 | `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |
 | `api.config.define(schema)` | settings |
 | `api.save.register({ version, save, load, migrations, schema })` | saved data; `migrations[n]` upgrades version n to n + 1 |
@@ -270,6 +271,10 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.walk.path(from, spec)` | a walkable route |
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
 | `api.render.views.turn(entity, part, x, y, z)` | turn a part of a [made thing](#made-things) about its hinge (radians), kept until changed; `turn(entity, null)` puts all of them back |
+| `api.render.models.solid(model)` | the faces of a thing (`Solid`: corners in blocks, three to a triangle), to find places on it: how thick a trunk is, where a flower ends |
+| `api.render.ground.shade(x, y, z, radius, opacity)` | a soft round shadow for this frame, under a small thing that is no entity |
+
+An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feelers on bones (`src/engine/models/insect.ts`; `tools/models/insects.py` writes them). Drawn by `models.voxel` it stands still; by `models.rig` every leg has bones of its own (`legR0`, `shinR0`, `footR0`). A rig's part can be `hidden` until you show it (wings under a beetle's cases) and has `turn`, how it is turned at rest. `winged: true` gives the still model the wings of the rig with the same id.
 
 ### Interface
 

@@ -15,8 +15,9 @@ import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { furAt } from './skinFur'
 import { leafShadow } from './leafMaterial'
+import { insectModel, insectOnBones } from './insectMesh'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
-import { mergeStill, sortedMesh, type StillPart, type StillThing } from './still'
+import { addStill, sortedMesh, type StillThing } from './still'
 import { paintKey } from './paintMaterial'
 import type { DrawingDef } from './drawings'
 import { FaceAtlas } from './FaceAtlas'
@@ -148,7 +149,7 @@ export class ModelLibrary {
     group.name = id
     this.withModel(id, (model, def) => {
       // (its wings are sheets of their own there)
-      if (def.winged && this.look.round) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow }))
+      if (def.winged) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow, bones: false }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
       const o = def.made ? this.made.object(id, def, pivot, opts) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
@@ -226,28 +227,7 @@ export class ModelLibrary {
       }),
     ).then(() => {
       if (gone) return
-      const byMaterial = new Map<Material, StillPart[]>()
-      for (const t of things)
-        this.voxelGeometry(t.model, t.palette, (geo, scale, _key, material) => {
-          if (material.transparent) {
-            group.add(sortedMesh(geo, material, t, scale))
-            return
-          }
-          const parts = byMaterial.get(material)
-          const part = { geo, at: t, scale: scale * (t.scale ?? 1) }
-          if (parts) parts.push(part)
-          else byMaterial.set(material, [part])
-        })
-      for (const [material, parts] of byMaterial) {
-        const geo = mergeStill(parts)
-        merged.push(geo)
-        const mesh = new Mesh(geo, material)
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-        const shadow = leafShadow(material)
-        if (shadow) mesh.customDepthMaterial = shadow
-        group.add(mesh)
-      }
+      addStill(group, things, merged, (t, cb) => this.voxelGeometry(t.model, t.palette, (geo, scale, _key, material) => cb(geo, scale, material)))
     })
     return group
   }
@@ -262,6 +242,8 @@ export class ModelLibrary {
       parts?: Record<string, string>
       face?: Record<string, string | number | boolean>
       shadow?: boolean
+      /** An insect on its bones (default) or standing still. */
+      bones?: boolean
     } = {},
   ): Object3D {
     const root = new Group()
@@ -284,6 +266,7 @@ export class ModelLibrary {
       const pivotGroup = new Group()
       pivotGroup.name = part.name
       pivotGroup.position.set(...part.at)
+      if (part.turn) pivotGroup.rotation.set(...part.turn)
       byName.set(part.name, pivotGroup)
     }
     for (const part of rig.parts) {
@@ -295,7 +278,8 @@ export class ModelLibrary {
         parent.add(g)
       } else inner.add(g)
       const modelId = opts.parts?.[part.name] ?? part.model
-      if (!modelId || modelId === 'none') continue
+      if (part.hidden) g.visible = false
+      if (!modelId || modelId === 'none' || (part.hidden && opts.bones === false)) continue
       this.withModel(modelId, (model, def) => {
         const castShadow = opts.shadow !== false && !TINY_NO_SHADOW_PARTS.has(part.name)
         if (round && !def.mesh) {
@@ -317,7 +301,12 @@ export class ModelLibrary {
           return
         }
         const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def, undefined, opts.clothing?.[part.name])
-        if (mesh) {
+        if (mesh && def.insect && opts.bones !== false) {
+          const walks = insectOnBones(mesh, def.insect, this.materials.insect())
+          walks.castShadow = castShadow
+          g.add(walks)
+          root.userData.dispose = () => walks.skeleton.dispose()
+        } else if (mesh) {
           // (a see-through wing throws no shade worth a program of its own)
           mesh.castShadow = castShadow && !(mesh.material as Material).transparent
           g.add(mesh)
@@ -443,10 +432,11 @@ export class ModelLibrary {
             return { size: m.size, voxels: new Uint8Array(0), colors: [''] }
           }
           if (def.made) return madeModel(def)
+          if (def.insect) return insectModel(def.insect, def.palette)
           if (def.layers) return parseLayers(def.layers, def.palette)
           if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
           if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `made`, `layers`, `sdf`, `mesh` or `url`')
+          throw new Error('needs `made`, `insect`, `layers`, `sdf`, `mesh` or `url`')
         } catch (e) {
           log.error(`model "${id}":`, e)
           return null
@@ -469,6 +459,13 @@ export class ModelLibrary {
     finish?: Finish,
   ): void {
     this.withModel(id, (model, def) => {
+      if (def.winged)
+        for (const { model: wing, pivot, at, hidden, turn } of this.rigs.get(id)?.parts ?? [])
+          if (wing && wing !== id && !hidden)
+            this.withModel(wing, (m, d) => {
+              const { geo, key } = this.geometries.placed(this.geometries.of(wing, m, pivot, palette, d), at, turn)
+              cb(geo, def.scale, key, this.materials.of(wing, d, geo))
+            })
       const pivot = def.pivot ?? defaultPivot(model)
       if (def.made) return this.eachMade(id, def, pivot, { palette, pattern, finish }, (p, lod, shade) => cb(p.geo, def.scale, p.key, p.material, lod, shade))
       const { geo, key } = this.geometries.of(id, model, pivot, palette, def)

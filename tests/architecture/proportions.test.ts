@@ -5,7 +5,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Config as Office } from '../../src/plugins/administration'
-import { Config as Bugs } from '../../src/plugins/bugs'
+import { Config as Bugs } from '../../src/plugins/bugs/config'
 import { Config as Decor } from '../../src/plugins/decor'
 import { Config as House } from '../../src/plugins/house/config'
 import { Site as Lighthouse } from '../../src/plugins/lighthouse/site'
@@ -137,10 +137,10 @@ describe('proportions: trees', () => {
     expect(shape.crown * treeScale).toBeGreaterThan(H)
   })
 
-  it('a bug on a trunk sits on its bark, not inside it or out in the air', () => {
-    const trunk = shape.trunk * treeScale
-    expect(Bugs.parse({}).onTrunk).toBeGreaterThan(trunk)
-    expect(Bugs.parse({}).onTrunk).toBeLessThanOrEqual(trunk + 0.1)
+  it('bugs on a trunk keep below its crown', () => {
+    const { trunkLow, trunkHigh } = Bugs.parse({})
+    expect(trunkHigh).toBeLessThan(shape.crown * treeScale)
+    expect(trunkLow).toBeLessThan(trunkHigh)
   })
 
   it('a crown keeps the rain off as far as it reaches, and drips within that', () => {

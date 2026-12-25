@@ -1,6 +1,7 @@
 import { HARD_SURFACES, type HardSurface } from '../render/hardSurfaces'
 import { z } from 'zod'
 import { CanvasSchema } from './canvas'
+import { InsectSchema } from './insect'
 import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
 
@@ -116,7 +117,9 @@ export const ModelDefSchema = z.looseObject({
       veins: z.number().min(0).max(1).default(0.14),
     })
     .optional(),
-  /** An insect with wings: where things are round it is drawn by the rig of the same id, whose wings are sheets (`wing`), standing still too. */
+  /** An insect: hulls, legs, feelers and fur on bones (see insect.ts), drawn so everywhere; as a rig's part it moves by its bones. */
+  insect: InsectSchema.optional(),
+  /** An insect with wings: it is drawn with those of the rig of the same id, sheets (`wing`), standing still too. */
   winged: z.boolean().optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
   softNormals: z.number().min(0).max(1).optional(),
@@ -403,6 +406,10 @@ export const RigDefSchema = z.looseObject({
       at: Vec3,
       /** Parent part name (default: rig root). */
       parent: z.string().optional(),
+      /** Not to be seen until a plugin shows it (`visible`): the wings under a beetle's wing cases. Drawn still, the rig has none. */
+      hidden: z.boolean().optional(),
+      /** How it is turned at rest (radians round x, y, z at the pivot): wings folded over the back. */
+      turn: Vec3.optional(),
     }),
   ),
 })

@@ -3,6 +3,7 @@ import type { FaceSlot } from '../../models/ModelLibrary'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
+import { solidOf, type Solid } from '../../models/thingFaces'
 import { createCameraView, type CameraView } from './camera'
 import type { GroundLayer, GroundMask } from './groundLayer'
 import type { Prop, SawnSpec } from '../../render/Batches'
@@ -15,7 +16,7 @@ import type { Tread } from '../../render/FootGround'
 import type { PatternFn } from '../../render/textures'
 import type { WaterCharacter } from '../../render/waterCharacter'
 import type { WaterContact } from '../../render/waterField'
-import { gustAt, gustGain, WIND_DIR } from '../../render/wind'
+import { gustAt, gustGain, plantLean, WIND_DIR } from '../../render/wind'
 import type { Entity } from '../../types'
 import * as THREE from 'three'
 import type { ApiContext } from './context'
@@ -130,6 +131,9 @@ export interface RenderApi {
       /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
        * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
       meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
+      /** The faces of a thing as it stands still (whatever its model is drawn from): to find places on it — how thick
+       * a trunk is, where a flower ends. Null when there is nothing to touch. */
+      solid(model: NonNullable<Entity['model']>): Promise<Solid | null>
       /**
        * Load these models ahead (a house's next levels): when an entity takes one on later it shows at once instead of
        * after its file loads. Unknown ids are skipped.
@@ -202,6 +206,8 @@ export interface RenderApi {
        * Entities are drawn on it already; markers and things a plugin draws itself on the ground add it.
        */
       lift(x: number, z: number, y?: number): number
+      /** For this frame a soft round shadow lies at (x, y, z): under a small thing that is no entity (an insect), where the sun's own is too fine to be seen. */
+      shade(x: number, y: number, z: number, radius: number, opacity: number): void
       /** Goes up when the hills lie differently (water or a building came or went): ask `lift` again. */
       readonly version: number
       /** Exact tops of steps drawn by a room; remove them when its shell is disposed (they also go when the plugin unloads). */
@@ -268,6 +274,9 @@ export interface RenderApi {
       daylight(hours: { sunrise: number; sunset: number } | null): void
       /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
       gust(x: number, z: number): number
+      /** How far the wind has a flower standing at (x, z), turned by `rotY`, over at `y` blocks up it (blocks, into
+       * `out`): what sits on it goes along. */
+      lean(x: number, z: number, rotY: number, y: number, out: { x: number; z: number }): void
       /** Where the wind blows to (x, z; unit length): the way the gusts cross the island and the crowns lean. */
       readonly direction: readonly [number, number]
       /** Where the midday sun stands (x, z; unit length, towards it): the side of things that gets the most sun. */
@@ -425,6 +434,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         preload: (ids) => game.modelLibrary.preload(ids),
         chimneys: (id) => game.modelLibrary.chimneysOf(id),
         meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
+        solid: (model) => solidOf(game.modelLibrary, model),
         eachFace: (fn) => game.modelLibrary.eachFace(fn),
         eachEyes: (fn) => game.modelLibrary.skinned.eachEyes(fn),
       },
@@ -471,6 +481,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       ground: {
         lift: (x, z, y) => game.renderer.groundLift(x, z, y),
+        shade: (x, y, z, radius, opacity) => game.renderer.entityRenderer.shade(x, y, z, radius, opacity),
         get version() {
           return game.renderer.ground.version
         },
@@ -535,6 +546,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
             gustAt(x, z, game.renderer.uniforms.style.uTime.value, game.renderer.uniforms.style.uGust.value),
             game.renderer.uniforms.style.uGust.value[3],
           ),
+        lean: (x, z, rotY, y, out) => {
+          const { uTime, uGust, uWind } = game.renderer.uniforms.style
+          plantLean(x, z, rotY, y, uTime.value, uGust.value, uWind.value, out)
+        },
         direction: WIND_DIR,
         get noon(): readonly [number, number] {
           const az = (game.engineConfig.light.sunAzimuth * Math.PI) / 180
