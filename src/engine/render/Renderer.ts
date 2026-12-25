@@ -371,8 +371,10 @@ export class Renderer {
     aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style, this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
     if (this.hills.dirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
-    this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
-    this.entityRenderer.linearGhosts = this.pipeline === 'hdr'
+    const ghosts = this.entityRenderer.ghosts
+    ghosts.on = this.iso.shotWeight < 0.5
+    ghosts.linear = this.pipeline === 'hdr'
+    ghosts.cover = this.cfg.style.ghostCover
     this.entityRenderer.focusX = this.curveCenter.x
     this.entityRenderer.focusZ = this.curveCenter.z
     this.entityRenderer.lamps = this.lamps
