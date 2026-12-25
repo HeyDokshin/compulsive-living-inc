@@ -7,7 +7,7 @@
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
 import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry, registerStrings, t } from '@sdk'
-import { onSmallPlot } from '@shared/smallPlot'
+import { drawOnPlot } from '@shared/smallPlot'
 import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
 import { ShowSchema, type ShowDef } from './showing'
@@ -326,10 +326,8 @@ export default definePlugin({
       // a shop from a save made when it was an open stall: as big as the house is, its front where it was
       for (const e of stalls()) {
         // no room anywhere: it stays the size it was, drawn as small as its plot lets it
-        const stuck = api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck'
-        if (stuck) api.log.warn('no room for the shop to grow')
-        const def = stuck ? api.registry('models').get('shop:stall') : undefined
-        api.render.views.setModel(e, def && e.blocker ? onSmallPlot(stallModel(), { scale: def.scale, w: cfg.width, d: cfg.depth }, e.blocker) : stallModel())
+        if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the shop to grow')
+        drawOnPlot(api, e, stallModel(), { w: cfg.width, d: cfg.depth })
       }
     })
 
