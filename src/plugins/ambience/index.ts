@@ -47,9 +47,7 @@ const Config = z.object({
   crickets: z.boolean().default(true),
   /** Music of its own in rooms: room id (or `prefix*`) → mood (home, museum, shop); other rooms play the day's. */
   roomMusic: z.record(z.string(), z.enum(['home', 'museum', 'shop'])).default({
-    'house:home': 'home',
-    'house:attic': 'home',
-    'house:basement': 'home',
+    'house:*': 'home',
     'villagers:home_*': 'home',
     'museum:hall': 'museum',
     'shop:room': 'shop',
