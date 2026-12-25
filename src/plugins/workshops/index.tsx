@@ -70,7 +70,7 @@ export default definePlugin({
   version: '1.0.0',
   description: 'Мастерские острова',
   dependsOn: ['crafting', 'economy', 'rooms', 'museum'],
-  optionalDependsOn: ['phone', 'patterns'],
+  optionalDependsOn: ['phone', 'patterns', 'faces'],
   setup(api) {
     const cfg = api.config.define(config)
     const trades = api.createRegistry<Trade>('workshops:trades', tradeSchema)
@@ -117,8 +117,9 @@ export default definePlugin({
     api.events.on('session:started', () => {
       if (!api.save.hasData) album.value = fresh()
     })
+    let atHome: ReturnType<typeof installRooms> = () => null
     if (api.services.find('rooms:kit'))
-      installRooms(
+      atHome = installRooms(
         api,
         album,
         (id) => {
@@ -135,7 +136,7 @@ export default definePlugin({
       get title() {
         return t('Мастерские')
       },
-      component: () => <Studio api={api} album={album} cfg={cfg} start={start} />,
+      component: () => <Studio api={api} album={album} cfg={cfg} start={start} atHome={atHome} />,
     })
     api.ui.window({
       id: 'workshops:gallery',
@@ -183,7 +184,7 @@ function Gallery({ api, album }: { api: PluginApi; album: Album }) {
     </div>
   )
 }
-function Studio(props: Props & { start: string }) {
+function Studio(props: Props & { start: string; atHome: ReturnType<typeof installRooms> }) {
   const { api, album, cfg } = props
   const list = api.registry('workshops:trades').all()
   const [branch, choose] = useState(
@@ -198,6 +199,10 @@ function Studio(props: Props & { start: string }) {
   const b = list[branch]
   if (!b) return null
   const a = album.value
+  // (the lips move of the one who is here, not of whoever's page is open)
+  const here = props.atHome()
+  const says = here?.room === b.id ? here.mentor : null
+  const faces = api.services.find('faces:control')
   const book = api.services.get('crafting:book')
   const { missing, batches } = supplies(api, b, a)
   const nextClass = nextLesson(b, a, (id) => book.knows(id))
@@ -231,7 +236,16 @@ function Studio(props: Props & { start: string }) {
       <div style={{ ...row, background: b.accent, borderRadius: '18px', padding: '10px' }}>
         <ui.AsyncIcon src={api.ui.itemIcon(api.services.get('decor:pieces').itemId(b.project, 'default'))} size={68} />
         <div style={{ flex: 1 }}>
-          <ui.Dialogue speaker={t(b.speaker)} {...lesson} text={lesson.text || t(b.intro)} onBlip={(i, s) => voiceBlip(api, b.pitch, i, s)} />
+          <ui.Dialogue
+            speaker={t(b.speaker)}
+            {...lesson}
+            text={lesson.text || t(b.intro)}
+            onTyping={(on) => faces && says && faces.talk(says, on)}
+            onBlip={(i, s) => {
+              voiceBlip(api, b.pitch, i, s)
+              if (says) faces?.letter(says, i, s)
+            }}
+          />
         </div>
       </div>
       <div style={row}>

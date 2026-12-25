@@ -73,6 +73,7 @@ export interface CraftPace {
   /** How fast the paws go to the tool and back to the sides (1/s). */
   reach: number
 }
+/** The rooms, and who is at the counter of the one the player is in. */
 export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string) => void, cfg: { craft: CraftPace; wallHeight: number }) {
   const trades = () => api.registry('workshops:trades').all()
   const defined = new Set<string>()
@@ -326,4 +327,5 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       if (Math.floor(p.transform.x) === ox + door && Math.floor(p.transform.z) === oz + 15) api.interiors.exit(p)
     },
   })
+  return () => (mentor ? { room: active, mentor } : null)
 }
