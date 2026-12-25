@@ -4,7 +4,7 @@ How the project approaches quality. A stable document, revisited quarterly (see 
 
 **What it assumes**
 
-- **Product:** a single-player voxel island life sim in the browser (three.js, TypeScript, 67 plugins over an SDK), shipped as one self-contained `dist/index.html` that runs from `file://`, plus a macOS app; saves live in IndexedDB; a mod SDK is public.
+- **Product:** a single-player voxel island life sim in the browser (three.js, TypeScript, about 70 plugins over an SDK), shipped as one self-contained `dist/index.html` that runs from `file://`, plus a macOS app; saves live in IndexedDB; a mod SDK is public.
 - **Team:** one owner-developer, AI coding agents writing roughly 40% of commits, one occasional contributor; no dedicated QA.
 - **Cadence:** continuous — every merge to `main` is versioned and published to GitHub Pages automatically, often several releases a day.
 - **Constraints:** no QA budget beyond GitHub-hosted runners (no GPU), no backend, no accounts, no regulated data.
@@ -88,7 +88,7 @@ The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 bro
 
 **Exit (what allows a merge, which is a release)**
 
-- All required jobs green; no test skipped, quarantined or retried into passing.
+- All required jobs green; no test skipped or quarantined. An everyday walk (`playwright.config.ts`) that fails on GitHub gets one more try by itself; one that passes only then is named in the run's summary and is looked into. The GitHub-only suites (`playwright.ci.config.ts`) and the unit tests get no second try.
 - No loosened assertion or raised budget without owner sign-off in the pull request.
 - Size growth above 5% is acknowledged in the description (the job warns, it does not block).
 - Roadmap items touched are ticked in `docs/04-roadmap.md`.

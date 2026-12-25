@@ -1,10 +1,12 @@
 /** The camera's three views: from above, level with the horizon, and from the eyes of whoever it follows. */
-import { Vector3 } from 'three'
+import { Object3D, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { createCameraView } from '../../../src/engine/plugins/api/camera'
+import { CameraController } from '../../../src/engine/render/CameraController'
 import { IsoCamera } from '../../../src/engine/render/IsoCamera'
 import { nextView, VIEW_MODES, viewTilt } from '../../../src/engine/render/viewModes'
+import type { Entity } from '../../../src/engine/types'
 
 const cfg = EngineConfigSchema.parse({}).camera
 const camera = () => {
@@ -60,6 +62,33 @@ it('from the eyes: the camera stands where the head is and looks ahead, level; w
   settle(iso)
   expect(iso.eyeShown).toBeCloseTo(0, 2)
   expect(iso.camera.position.y).toBeGreaterThan(before.y + 5)
+})
+
+it('the eyes are `eyeHeight` above what the camera follows, and that is `focusHeight` above the feet', () => {
+  const iso = new IsoCamera(cfg)
+  const input = {
+    define() {},
+    on() {},
+    isDown: () => false,
+    look: { x: 0, y: 0 },
+    pointer: { x: 0, y: 0 },
+    mouseLook: { locked: false, dx: 0, dy: 0, capture() {}, release() {} },
+    consumeWheel: () => 0,
+    consumePinch: () => 1,
+  }
+  type Args = ConstructorParameters<typeof CameraController>
+  const world = { surfaceY: () => 5, voxels: { sizeX: 64, sizeZ: 64 } }
+  const entities = { world: { has: () => true } }
+  const controller = new CameraController(iso, cfg, input as unknown as Args[2], entities as unknown as Args[3], world as unknown as Args[4])
+  const feet = 5
+  controller.follow = { transform: { x: 30, y: feet, z: 30, rotY: 0 }, view: new Object3D() } as Entity
+  controller.snap()
+  iso.setView('eye')
+  for (let i = 0; i < 600; i++) {
+    controller.update({ dt: 1 / 60, alpha: 1 } as Parameters<CameraController['update']>[0])
+    iso.update(1 / 60)
+  }
+  expect(iso.camera.position.y - feet).toBeCloseTo(cfg.focusHeight + cfg.eyeHeight, 2)
 })
 
 it('in a room and during a shot the camera is the usual one, and comes back to the eyes after', () => {

@@ -24,7 +24,7 @@ The game finds your approximate city from your IP address and uses its forecast.
 Yes, with the installed app after its first launch, the macOS app or the downloaded HTML file. Without a connection the game can't fetch real weather.
 
 **It runs slowly.**
-Lower **Graphics quality** in the first tab of Settings. **Low** turns off shadows and effects. **Auto** steps down by itself when frames run late.
+Lower **Graphics quality** in the first tab of Settings. **Low** keeps only simple shadows and turns the effects off. **Auto** picks a level for your device. To let the game soften the picture when frames run late, turn on **Dynamic resolution** in the Graphics tab; if that is not enough, Auto then steps down a level.
 
 ## Mods
 
