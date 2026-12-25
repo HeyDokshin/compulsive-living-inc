@@ -34,6 +34,8 @@ export default definePlugin({
     api.components.define(
       'storage',
       z.object({ slots: z.array(z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1) }).nullable()) }),
+      // 2: `finish`, the paint of what lies in it. Things from before have none.
+      { version: 2, migrations: { 1: (old) => old } },
     )
     const open = signal<Entity | null>(null)
     const version = signal(0)

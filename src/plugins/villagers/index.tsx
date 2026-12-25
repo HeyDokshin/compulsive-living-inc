@@ -170,10 +170,12 @@ export default definePlugin({
     const moveIn = (v: VillagerDef, quiet = false) => {
       // whoever comes pitches a tent first; one whose house was built before comes back to a house
       const { house, ...known }: Partial<Memory> = state.value.past[v.id] ?? {}
-      const tent = !house
-      const home = placeHome(v, tent)
+      // (on the island already, but not in the records, which could not be read: their home and body are taken up again)
+      const standing = homeOf(v.id)
+      const tent = standing ? standing.model?.ref === cfg.tent : !house
+      const home = standing ?? placeHome(v, tent)
       if (!home) return false
-      spawnBody(v, home)
+      if (!npcOf(v.id)) spawnBody(v, home)
       const day = api.time.dayIndex
       state.value.residents[v.id] = {
         points: 0,
@@ -243,7 +245,8 @@ export default definePlugin({
       // a new island (or a save from before villagers): the first neighbours
       if (!Object.keys(state.value.residents).length && !api.save.hasData) {
         const first = api.hooks.run('villagers:first', [], NO_CTX)
-        for (const v of firstNeighbours(defs.all(), api.world.seed, first, cfg.startResidents, true)) moveIn(v, true)
+        const here = defs.all().filter((v) => homeOf(v.id))
+        for (const v of here.length ? here : firstNeighbours(defs.all(), api.world.seed, first, cfg.startResidents, true)) moveIn(v, true)
       }
       // Older saves may contain residents but no scheduled arrival. Preserve a valid date.
       if (state.value.nextArrival < 0) {

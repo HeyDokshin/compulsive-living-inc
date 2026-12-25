@@ -176,6 +176,40 @@ describe('TimeService', () => {
     expect(other.claimed(key)).toBe(false)
   })
 
+  it('a date from before there were days to count is refused; the island, its date and its claims stay', () => {
+    const { t, days } = clock('real')
+    t.reset()
+    t.shift(5 * 86_400_000)
+    t.claim('quests:task:1')
+    days.length = 0
+    const today = t.now().dayIndex
+    expect(() => t.setDate(2, 11, 25)).toThrow('такой даты не бывает')
+    for (let i = 0; i < 3; i++) t.tick(0.016, false)
+    expect(t.now().dayIndex).toBe(today)
+    expect(days).toEqual([])
+    expect(t.claimed('quests:task:1')).toBe(true)
+    // the first year there is: a date like any other
+    t.setDate(1970, 0, 2)
+    t.tick(0.016, false)
+    expect(t.now()).toMatchObject({ year: 1970, month: 0, day: 2 })
+    expect(t.claimed('quests:task:1')).toBe(true)
+  })
+
+  it('an island saved on such a date (it could be set before) keeps its claims when it is loaded', () => {
+    const { t } = clock('real')
+    t.reset()
+    t.claim('quests:task:1')
+    const saved = { ...t.save(), offsetMs: new Date(2, 11, 25).setFullYear(2) - Date.now(), lastDayIndex: -718_000 }
+    t.load(saved)
+    t.flushCatchUp()
+    for (let i = 0; i < 3; i++) t.tick(0.016, false)
+    expect(t.claimed('quests:task:1')).toBe(true)
+    t.setDate(2026, 5, 10)
+    t.tick(0.016, false)
+    expect(t.now()).toMatchObject({ year: 2026, month: 5, day: 10 })
+    expect(t.claimed('quests:task:1')).toBe(true)
+  })
+
   it('a save from a later date starts today again on load; v1 saves get empty claims', () => {
     const { t, days } = clock('real')
     t.reset()

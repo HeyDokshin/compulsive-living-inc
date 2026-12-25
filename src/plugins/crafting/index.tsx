@@ -287,7 +287,10 @@ export default definePlugin({
       if (loaded && !api.time.claimed(LESSON)) later()
     })
     api.events.on('session:created', () => !api.time.claimed(LESSON) && later())
-    api.onDispose(() => clearTimeout(lessonTimer))
+    api.onDispose(() => {
+      clearTimeout(lessonTimer)
+      lessonOn = false // (a lesson still going is not this plugin's to finish any more)
+    })
 
     api.commands.register({
       name: 'recipes',
