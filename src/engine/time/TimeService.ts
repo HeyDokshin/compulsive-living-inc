@@ -1,7 +1,7 @@
 import type { EventBus } from '../events/EventBus'
 import type { EngineConfig } from '../engineConfig'
 import type { GameEvents } from '../types'
-import { toGameDate, type GameDate } from './calendar'
+import { localDayIndex, toGameDate, type GameDate } from './calendar'
 
 /** What a save remembers about time. */
 export interface SavedTime {
@@ -37,6 +37,8 @@ export class TimeService {
   private scaledMs = Date.now()
   private lastHour = -1
   private lastDay = -1
+  /** The island has its days (new or loaded). Its own word, not a number of `lastDay`: before 1970 those are negative. */
+  private started = false
   private lastSeason = ''
   private pendingCatchUp = 0
   /** The save was made on a later date than today: today starts again once the session is running. */
@@ -82,6 +84,7 @@ export class TimeService {
 
   /** New island: today is day one, nothing to catch up. */
   reset(): void {
+    this.started = true
     this.offsetMs = 0
     this.scaledMs = Date.now()
     this.lastDay = this.now().dayIndex
@@ -113,6 +116,7 @@ export class TimeService {
 
   /** Restore a save; days that passed since then are replayed once the session has started. */
   load(s: SavedTime): void {
+    this.started = true
     this.offsetMs = s.offsetMs
     this.scaledMs = s.scaledMs
     this.claims = new Set(s.claims ?? [])
@@ -159,8 +163,9 @@ export class TimeService {
 
   /** Move the clock by `ms` (positive = forward). Days passed are lived through; going back starts the day again. */
   shift(ms: number): void {
-    // past the last date there is: the island would have no day at all from then on
-    if (Number.isNaN(new Date(this.nowMs() + ms).getTime())) throw new Error('такой даты не бывает')
+    // past the last date there is (the island would have no day at all from then on), or back before days are counted
+    const day = localDayIndex(new Date(this.nowMs() + ms))
+    if (Number.isNaN(day) || (day < 0 && ms < 0)) throw new Error('такой даты не бывает')
     if (this.cfg.mode === 'scaled') this.scaledMs += ms
     else this.offsetMs += ms
     this.checkBoundaries()
@@ -168,7 +173,7 @@ export class TimeService {
 
   private checkBoundaries(): void {
     const now = this.now()
-    if (this.lastDay < 0) this.reset()
+    if (!this.started) this.reset()
     // whole days (maybe several after a jump): only the last `maxCatchUpDays` are lived through
     if (now.dayIndex > this.lastDay) {
       this.lastDay = Math.max(this.lastDay, now.dayIndex - Math.max(1, this.cfg.maxCatchUpDays))

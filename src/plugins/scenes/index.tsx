@@ -72,7 +72,10 @@ export interface PlayOptions {
 }
 
 export interface Scenes {
-  /** Play a script; resolves when it ends (`skipped`: the player skipped it). */
+  /**
+   * Play a script; resolves when it ends (`skipped`: the player skipped it). If the plugins are unloaded meanwhile
+   * (another island is loaded), it never does.
+   */
   play(id: string, opts?: PlayOptions): Promise<{ skipped: boolean }>
   /** Id of the scene playing now (null: none). */
   readonly current: Signal<string | null>
@@ -391,6 +394,8 @@ export default definePlugin({
         current.value = null
         api.events.emit('scenes:ended', { id, skipped })
       }
+      // the island it was played on is gone, and its plugins with it: whoever waits here must not go on on the next one
+      if (unloaded) return new Promise(() => {})
       return { skipped }
     }
 
@@ -500,7 +505,11 @@ export default definePlugin({
       },
     }
     api.services.provide('scenes:play', service)
-    api.onDispose(skip)
+    let unloaded = false
+    api.onDispose(() => {
+      unloaded = true
+      skip()
+    })
 
     // the use key goes on to the next line (or shows the whole line while it types)
     let typing = false
