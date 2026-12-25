@@ -1,4 +1,4 @@
-import { Vector3, type Mesh, type Object3D } from 'three'
+import { Vector3, type InstancedMesh, type Mesh, type Object3D } from 'three'
 
 /** Can a ball at (x, y, z) with radius r show up in the picture (`ViewCull.inView`)? */
 type InView = (x: number, y: number, z: number, r: number) => boolean
@@ -9,11 +9,16 @@ type InView = (x: number, y: number, z: number, r: number) => boolean
  * frame, so what is put into such an object later is covered as well. Hidden by layers, not `visible`: whether a
  * part is shown at all stays its owner's to say. An object taken out of the scene is forgotten (its parts stay
  * unchecked by three, so they are drawn).
+ *
+ * What its geometry does not measure is always drawn: copies placed by matrices, and a part whose owner has
+ * switched three's check off (`frustumCulled = false`: a line or a patch whose points are rewritten in world units).
  */
 export class ViewCulled {
   private readonly roots = new Set<Object3D>()
   private readonly at = new Vector3()
   private inView: InView = () => true
+  /** Parts three's check was switched off for here, not by their owner. */
+  private readonly ours = new WeakSet<Object3D>()
 
   /** From now on; the returned function ends it. */
   add(root: Object3D): () => void {
@@ -33,7 +38,9 @@ export class ViewCulled {
   private readonly each = (o: Object3D): void => {
     const drawn = o as Mesh & { isSprite?: boolean; isLine?: boolean; isPoints?: boolean }
     if (!drawn.isMesh && !drawn.isSprite && !drawn.isLine && !drawn.isPoints) return
+    if (o.frustumCulled) this.ours.add(o)
     o.frustumCulled = false
+    if ((o as InstancedMesh).isInstancedMesh || !this.ours.has(o)) return
     const m = o.matrixWorld.elements
     const scale = Math.max(Math.hypot(m[0]!, m[1]!, m[2]!), Math.hypot(m[4]!, m[5]!, m[6]!), Math.hypot(m[8]!, m[9]!, m[10]!))
     const geometry = drawn.isSprite ? undefined : drawn.geometry
