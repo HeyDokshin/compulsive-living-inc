@@ -58,6 +58,21 @@ describe('things by the thousand', () => {
     expect(t.drawn(mesh)).toEqual([0, 2])
     expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 32 }])
   })
+  it('asks for the same upload every time the view moves, making nothing new for it', () => {
+    const t = things([4, 5, 25])
+    t.scatters.update(sight(1), cast(), 100)
+    const { instanceMatrix: places, instanceColor: tints } = t.meshes()[0]!
+    const first = [places.updateRanges[0], tints!.updateRanges[0]]
+    // (three empties the list when it has sent them)
+    places.clearUpdateRanges()
+    tints!.clearUpdateRanges()
+    t.field.hidden[0] = 1
+    t.scatters.update(sight(2), cast(), 100)
+    expect(places.updateRanges).toEqual([{ start: 0, count: 16 }])
+    expect(tints!.updateRanges).toEqual([{ start: 0, count: 3 }])
+    expect(places.updateRanges[0]).toBe(first[0])
+    expect(tints!.updateRanges[0]).toBe(first[1])
+  })
   it('draws each by its light copy where it looks small, and lets it be near the line', () => {
     const far = new SphereGeometry()
     const t = things([2, 10], { far, full: 20 })

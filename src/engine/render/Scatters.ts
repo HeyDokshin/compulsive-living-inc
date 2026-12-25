@@ -41,10 +41,25 @@ const CELL = 8
 /** A mesh starts with room for this many, and doubles. */
 const ROOM = 64
 
+/** What of an attribute goes to the GPU: three drops it from the list with each upload, so it is put back, not made anew. */
+interface Range {
+  start: number
+  count: number
+}
+
+function upload(a: InstancedBufferAttribute, range: Range, n: number): void {
+  range.count = n * a.itemSize
+  a.updateRanges.length = 0
+  a.updateRanges.push(range)
+  a.needsUpdate = true
+}
+
 /** An instanced mesh written from the front every time what it shows changes. */
 class Drawn {
   mesh: InstancedMesh
   n = 0
+  private readonly places: Range = { start: 0, count: 0 }
+  private readonly tints: Range = { start: 0, count: 0 }
 
   constructor(
     private scene: Scene,
@@ -96,14 +111,8 @@ class Drawn {
     this.mesh.count = this.n
     this.mesh.visible = this.n > 0
     if (!this.n) return
-    for (const [a, size] of [
-      [this.mesh.instanceMatrix, 16],
-      [this.mesh.instanceColor!, 3],
-    ] as const) {
-      a.clearUpdateRanges()
-      a.addUpdateRange(0, this.n * size)
-      a.needsUpdate = true
-    }
+    upload(this.mesh.instanceMatrix, this.places, this.n)
+    upload(this.mesh.instanceColor!, this.tints, this.n)
   }
 
   dispose(): void {
