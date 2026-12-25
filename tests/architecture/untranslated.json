@@ -86,13 +86,13 @@
     "src/plugins/villagers/talk.ts": 3,
     "src/plugins/villagers/tourists.tsx": 4,
     "src/plugins/visitors/index.ts": 2,
-    "src/plugins/voices/babble.ts": 13,
     "src/plugins/voices/index.ts": 2,
     "src/plugins/wardrobe/index.tsx": 16,
     "src/plugins/water/index.ts": 1,
     "src/plugins/weeds/index.ts": 4,
     "src/plugins/workshops/index.tsx": 30,
-    "src/plugins/workshops/rooms.ts": 1
+    "src/plugins/workshops/rooms.ts": 1,
+    "src/shared/babble.ts": 13
   },
   "locales": {},
   "content": {

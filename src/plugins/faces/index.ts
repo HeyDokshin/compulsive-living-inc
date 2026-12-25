@@ -8,8 +8,10 @@
  */
 import { definePlugin, z, type Entity, type EyePose, type EyeSlot, type FaceSlot, type PluginApi } from '@sdk'
 import { drawFace, type FacePose } from './draw'
-import { playEyes, wander, type FaceAim, type Wander } from './eyes'
-import { blinkAmount, EXPRESSIONS, moodOfLine, mouthOpen, stepBlink, stripTag, type Expression, type FaceClock } from './mood'
+import { moodLift, playEyes, wander, type FaceAim, type Wander } from './eyes'
+import { headTo, type HeadPose } from './heads'
+import { Lips } from './lips'
+import { blinkAmount, EXPRESSIONS, moodOfLine, stepBlink, stripTag, type Expression, type FaceClock } from './mood'
 
 export type { Expression } from './mood'
 
@@ -22,9 +24,13 @@ export interface Faces {
   show(target: Target, expr: Expression, seconds?: number): void
   /** The expression a face rests in (default neutral). */
   mood(target: Target, expr: Expression): void
-  /** Moving lips (a line being said). */
+  /** A line being said (true) or over: the lips move with its letters (`letter`), or by themselves when none come. */
   talk(target: Target, on: boolean): void
-  /** Eyes follow this (null: look ahead). */
+  /** They have just said letter `at` of `text`. */
+  letter(target: Target, at: number, text: string): void
+  /** They listen: whatever they hear, their mouth stays shut. */
+  listen(target: Target, on: boolean): void
+  /** Eyes and head follow this (null: look ahead). */
   look(target: Target, at: Target | null): void
   /** The expression a line suggests (a leading `[joy]` tag, words, punctuation) — null: none. */
   ofLine(text: string): Expression | null
@@ -52,23 +58,59 @@ const Config = z.object({
   wander: z.number().min(0).max(1).default(0.7).meta({ label: 'wandering eyes', step: 0.05 }),
   /** They look at whoever comes this near in front of them (blocks; skinned characters). */
   noticeWithin: z.number().min(0).max(20).default(5).meta({ label: 'notices within', step: 0.5 }),
+  /** Talking, seconds a vowel holds the mouth and closed lips keep it shut. */
+  vowel: z.number().min(0.03).max(0.4).default(0.085).meta({ label: 'vowel (s)', step: 0.005 }),
+  close: z.number().min(0.02).max(0.3).default(0.05).meta({ label: 'closed lips (s)', step: 0.005 }),
+  /** Seconds a letter takes when a line stands over the head whole, or nobody types it. */
+  mutter: z.number().min(0.01).max(0.2).default(0.045).meta({ label: 'letter (s)', step: 0.005 }),
+  /** How far the head turns to whom one talks with, and up or down to a taller or a shorter one (degrees). */
+  headTurn: z.number().min(0).max(60).default(15).meta({ label: 'head turns (°)', step: 1 }),
+  headLift: z.number().min(0).max(40).default(14).meta({ label: 'head lifts (°)', step: 1 }),
+  /** …how far it hangs or rises with the mood… */
+  headMood: z.number().min(0).max(30).default(11).meta({ label: 'head and mood (°)', step: 1 }),
+  /** …and goes down with a stressed syllable (degrees). */
+  headBeat: z.number().min(0).max(20).default(3.5).meta({ label: 'head beats (°)', step: 0.5 }),
+  /** How often one blinks at the end of a phrase (0…1). */
+  phraseBlink: z.number().min(0).max(1).default(0.35).meta({ label: 'blink at a pause', step: 0.05 }),
   /** Seconds an emote's expression stays. */
   emoteSeconds: z.number().min(0.2).max(20).default(2.4).meta({ step: 0.1 }),
 })
 
-/** How high above someone's feet their face is, roughly (blocks). */
+/** How high above someone's feet their face is while nothing tells it (blocks). */
 const FACE_HEIGHT = 0.95
+/** What is said when nobody says what (seconds of talking without a letter; the words themselves are never seen). */
+const WORDLESS = 0.4
+/** Seconds painted lips take after a syllable. */
+const LIPS = 0.024
+const MURMUR = 'na vo da, bo mi la nu. ma lo ri, bu ya mo ta, '
 
 interface FaceState extends FaceClock {
   mood: Expression
   expr: Expression | null
   until: number
   talking: boolean
+  lips: Lips
+  /** The line that is said by itself: letters come from here, not from `letter`. */
+  murmur: string | null
+  /** Seconds since they began to talk, and letters of the murmur said. */
+  spoken: number
+  said: number
+  /** The mouth stays shut: they listen… */
+  listens: boolean
+  /** …or have said what the face still shows. */
+  done: boolean
   lookAt: Target | null
+  /** How high their eyes are above the feet (blocks), and where the head is turned. */
+  height: number
+  head: HeadPose
+  /** A voxel rig's head (null: looked for, it has none). */
+  skull: Obj | null | undefined
   lookX: number
   lookY: number
   canvas: HTMLCanvasElement | null
   texture: InstanceType<PluginApi['render']['three']['CanvasTexture']> | null
+  /** How open the painted mouth is. */
+  mouth: number
   /** What the picture shows now (redraw only when it changes). */
   key: number
   /** The expression drawn last, and the picture it is fading from (no jumps between faces). */
@@ -110,12 +152,21 @@ export default definePlugin({
           expr: null,
           until: 0,
           talking: false,
+          lips: new Lips(),
+          murmur: null,
+          spoken: 0,
+          said: 0,
+          listens: false,
+          done: false,
           lookAt: null,
+          height: FACE_HEIGHT,
+          head: { turn: 0, up: 0, held: false },
+          skull: undefined,
           lookX: 0,
           lookY: 0,
           blinkIn: 1 + Math.random() * 3,
           blinkLeft: 0,
-          talkTime: 0,
+          mouth: 0,
           canvas: null,
           texture: null,
           key: -1,
@@ -138,13 +189,23 @@ export default definePlugin({
     }
 
     const control: Faces = {
-      show: (t, expr, seconds) => withState(t, (s) => ((s.expr = expr), (s.until = seconds ? time + seconds : Infinity))),
+      show: (t, expr, seconds) => withState(t, (s) => ((s.expr = expr), (s.done = false), (s.until = seconds ? time + seconds : Infinity))),
       mood: (t, expr) => withState(t, (s) => void (s.mood = expr)),
       talk: (t, on) =>
         withState(t, (s) => {
-          if (on && !s.talking) s.talkTime = 0
+          if (s.talking && !on) s.done = true
           s.talking = on
+          s.murmur = null
+          s.spoken = s.said = 0
+          s.lips.hush()
         }),
+      letter: (t, at, text) =>
+        withState(t, (s) => {
+          s.spoken = 0
+          s.murmur = null
+          s.lips.hear(at, text)
+        }),
+      listen: (t, on) => withState(t, (s) => void (s.listens = on)),
       look: (t, at) => withState(t, (s) => void (s.lookAt = at)),
       ofLine: moodOfLine,
     }
@@ -156,7 +217,9 @@ export default definePlugin({
       const expr = moodOfLine(text)
       if (expr) control.show(entity, expr, cfg.emoteSeconds)
       control.talk(entity, true)
-      saying.set(entity, time + Math.min(2.5, 0.4 + stripTag(text).length * 0.05))
+      const line = stripTag(text)
+      withState(entity, (s) => void (s.murmur = line))
+      saying.set(entity, time + line.length * cfg.mutter)
     })
     // an emote shown over a head: the face takes the expression its `#faces:<expression>` tag names
     api.events.on('emotes:shown', ({ entity, id }) => {
@@ -169,7 +232,7 @@ export default definePlugin({
     })
 
     // --- every frame: pose, then repaint the faces whose picture changed -----------------------------
-    const pose: FacePose = { expr: 'neutral', blink: 0, mouth: 0, lookX: 0, lookY: 0 }
+    const pose: FacePose = { expr: 'neutral', blink: 0, speaks: false, quiet: false, meets: false, mouth: 0, round: false, brow: 0, lookX: 0, lookY: 0 }
     const v = new T.Vector3()
     const blinkRange: [number, number] = [2, 5]
     /** The face as this character wears it: the head's layout with their own style over it. */
@@ -182,31 +245,58 @@ export default definePlugin({
       }
       return s.layout
     }
+    const aim: FaceAim = { expr: 'neutral', lookX: 0, lookY: 0, blink: 0, speaks: false, quiet: false, meets: false, talk: 0, round: 0, beat: 0 }
     const chance = () => Math.random()
-    const aim: FaceAim = { expr: 'neutral', lookX: 0, lookY: 0, blink: 0, talk: 0 }
+    /** The lips on by a frame: with the letters typed, or the line's own when nobody types it. */
+    const speak = (s: FaceState) => {
+      if (s.talking) {
+        s.spoken += frameDt
+        if (s.murmur === null && s.spoken > WORDLESS) s.murmur = MURMUR
+        for (; s.murmur && s.said * cfg.mutter < s.spoken; s.said++) s.lips.hear(s.said % s.murmur.length, s.murmur)
+      }
+      s.lips.step(frameDt, cfg)
+      if (!s.lips.paused) return
+      s.lips.paused = false
+      if (chance() < cfg.phraseBlink) s.blinkIn = 0
+    }
+    /** Whom they look at, from where they stand: into `v`, at the height of the other's eyes. */
+    const facing = (root: Obj, at: Obj): void => {
+      at.getWorldPosition(v)
+      v.y += stateOf(at).height
+      root.worldToLocal(v)
+    }
     const play = ({ root, height, gaze, pose: shown }: EyeSlot) => {
       const s = stateOf(root)
       if (s.expr && time > s.until) s.expr = null
       aim.expr = s.expr ?? s.mood
       stepBlink(s, frameDt, chance, blinkRange)
       aim.blink = blinkAmount(s)
-      if (s.talking) s.talkTime += frameDt
-      aim.talk = mouthOpen(s.talking, s.talkTime)
+      s.height = height
+      speak(s)
+      aim.speaks = s.talking
+      aim.quiet = s.listens || s.done
+      aim.talk = s.lips.open
+      aim.round = s.lips.round
+      aim.beat = s.lips.beat
       const at = s.lookAt ? rootOf(s.lookAt) : null
+      aim.meets = !!at
       wander(s.wander, frameDt, chance)
       // whoever they talk to; else who is near and in front of them, but for a glance aside now and then
       let seen = false
-      if (at) at.getWorldPosition(v)
-      else if (gaze) v.set(gaze.x, gaze.y, gaze.z)
-      if (at || gaze) {
-        root.worldToLocal(v)
-        seen = !!at || (v.z > 0.3 && Math.hypot(v.x, v.z) < cfg.noticeWithin && Math.abs(s.wander.x) < 0.3)
-      }
+      if (at) facing(root, at)
+      else if (gaze) root.worldToLocal(v.set(gaze.x, gaze.y + height, gaze.z))
+      if (at || gaze) seen = !!at || (v.z > 0.3 && Math.hypot(v.x, v.z) < cfg.noticeWithin && Math.abs(s.wander.x) < 0.3)
+      v.y -= height
+      headTo(s.head, at ? v : null, moodLift(aim.expr) * cfg.headMood, cfg, frameDt)
+      const anim = api.render.models.skinned(root)
+      anim?.head(s.head.held ? s.head.turn : null, s.head.up - s.lips.beat * cfg.headBeat)
       if (seen) {
-        const d = Math.max(0.4, Math.hypot(v.x, v.z))
-        aim.lookX = Math.max(-1, Math.min(1, (v.x / d) * 1.6)) * cfg.lookAmount
-        // (their eyes are about as high as one's own)
-        aim.lookY = Math.max(-1, Math.min(1, (v.y + FACE_HEIGHT - height) / d)) * cfg.lookAmount
+        // (the eyes go the rest of the way from where the head is turned)
+        const turned = at ? (s.head.turn * Math.PI) / 180 : 0
+        const lifted = at ? (s.head.up * Math.PI) / 180 : 0
+        const aside = Math.atan2(v.x, v.z) - turned
+        aim.lookX = Math.max(-1, Math.min(1, Math.sin(aside) * 1.6)) * cfg.lookAmount
+        aim.lookY = Math.max(-1, Math.min(1, Math.sin(Math.atan2(v.y, Math.hypot(v.x, v.z)) - lifted) * 1.6)) * cfg.lookAmount
       } else {
         aim.lookX = s.wander.x * cfg.wander
         aim.lookY = s.wander.y * cfg.wander
@@ -227,9 +317,22 @@ export default definePlugin({
       let lx = 0
       let ly = 0
       const atObj = s.lookAt ? rootOf(s.lookAt) : null
+      s.height = e[13]! + e[5]! * slot.face.center[1] - root.getWorldPosition(v).y
+      speak(s)
+      if (atObj) {
+        facing(root, atObj)
+        v.y -= s.height
+      }
+      headTo(s.head, atObj ? v : null, moodLift(s.expr ?? s.mood) * cfg.headMood, cfg, frameDt)
+      if (s.skull === undefined) s.skull = root.getObjectByName('head') ?? null
+      if (s.skull && s.head.held) {
+        // (whoever moves the rig has bowed and tilted the head for this frame already)
+        s.skull.rotation.y = (s.head.turn * Math.PI) / 180
+        s.skull.rotation.x -= ((s.head.up - s.lips.beat * cfg.headBeat) * Math.PI) / 180
+      }
       if (atObj) {
         atObj.getWorldPosition(v)
-        v.y += FACE_HEIGHT
+        v.y += stateOf(atObj).height
         slot.mesh.worldToLocal(v)
         const d = Math.max(1, Math.hypot(v.x, v.z))
         lx = Math.max(-1, Math.min(1, (v.x / d) * 2)) * cfg.lookAmount
@@ -242,10 +345,17 @@ export default definePlugin({
       pose.expr = s.expr ?? s.mood
       stepBlink(s, frameDt, chance, blinkRange)
       // all continuous: a blink closes and opens, lips move smoothly, eyes glide (fine steps)
-      const blink = pose.expr === 'happy' || pose.expr === 'joy' ? 0 : blinkAmount(s)
-      if (s.talking) s.talkTime += frameDt
+      const blink = (pose.expr === 'happy' && !atObj) || pose.expr === 'joy' ? 0 : blinkAmount(s)
       const bq = Math.round(blink * 8)
-      const mq = Math.round(mouthOpen(s.talking, s.talkTime) * 8)
+      s.mouth += (s.lips.open - s.mouth) * (1 - Math.exp(-frameDt / LIPS))
+      const mq = Math.round(s.mouth * 8)
+      const up = Math.round(s.lips.beat * 4)
+      pose.speaks = s.talking
+      pose.quiet = s.listens || s.done
+      pose.meets = !!atObj
+      pose.round = s.lips.round > 0.5
+      pose.brow = up / 4
+      const how = up * 16 + Number(pose.meets) * 8 + Number(pose.speaks) * 4 + Number(pose.quiet) * 2 + Number(pose.round)
       const qx = Math.round(s.lookX * 16)
       const qy = Math.round(s.lookY * 16)
       pose.blink = bq / 8
@@ -257,7 +367,7 @@ export default definePlugin({
         s.fade = Math.min(1, s.fade + frameDt / 0.2)
         slot.fadeFrom(s.prevTexture, s.fade)
       }
-      const key = ((((EXPRESSIONS.indexOf(pose.expr) * 9 + bq) * 17 + mq) * 33 + qx + 16) * 33 + qy + 16) * 2048 + res
+      const key = (((((EXPRESSIONS.indexOf(pose.expr) * 9 + bq) * 9 + mq) * 80 + how) * 33 + qx + 16) * 33 + qy + 16) * 2048 + res
       if (key === s.key) return
       s.key = key
       const h = Math.max(8, Math.round((res * slot.face.size[1]) / slot.face.size[0]))
