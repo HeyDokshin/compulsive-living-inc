@@ -120,13 +120,18 @@ const LIGHT = /* glsl */ `
     // hair and fur: a band of light across the strands, broken as strands are
     float strands = hair + fur * 0.4;
     if (strands > 0.02) {
-      vec3 down = normalize(vDown - normal * dot(vDown, normal) + vec3(1e-5));
+      // (over the shape of the hair, not over every groove in it: by the relief's own slopes the band fell apart into
+      // light and dark patches with sharp edges; at the crown, where the strands part, there is none)
+      vec3 along = vDown - formN * dot(vDown, formN);
+      float runs = length(along);
+      vec3 down = along / max(runs, 1e-3);
       vec3 hv = normalize(sunDir + eye);
-      float shift = (grainH - 0.5) * 0.55;
-      float t1 = dot(normalize(down + normal * (0.12 + shift)), hv);
-      float t2 = dot(normalize(down + normal * (shift - 0.2)), hv);
-      float lit = smoothstep(-0.15, 0.45, ndl) * (0.25 + 0.75 * reached);
-      float band = pow(max(0.0, 1.0 - t1 * t1), 60.0) * 0.3 + pow(max(0.0, 1.0 - t2 * t2), 14.0) * 0.22;
+      float shift = (grainH - 0.5) * 0.22;
+      float t1 = dot(normalize(down + formN * (0.12 + shift)), hv);
+      float t2 = dot(normalize(down + formN * (shift - 0.2)), hv);
+      float lit = smoothstep(-0.35, 0.65, dot(formN, sunDir)) * (0.25 + 0.75 * reached);
+      float band = pow(max(0.0, 1.0 - t1 * t1), 30.0) * 0.16 + pow(max(0.0, 1.0 - t2 * t2), 4.0) * 0.12;
+      band *= smoothstep(0.1, 0.6, runs) * (0.55 + 0.9 * grainH);
       outgoingLight += (diffuseColor.rgb * 1.7 + vec3(0.035, 0.03, 0.026)) * (sunCol * lit + ambient * 0.0) * (band * uSheen * 1.7 * strands);
     }
     // leather, metal, noses and eyes
