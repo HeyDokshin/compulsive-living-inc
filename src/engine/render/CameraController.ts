@@ -96,6 +96,7 @@ export class CameraController {
   /** The room kept in the picture (`keepIn`), and the last one there was. */
   private room: RoomBounds | null = null
   private lastRoom: RoomBounds | null = null
+  private readonly roomView = { yaw: 0, pitch: 0, aspect: 1 }
   /** The next picture is taken from the right place at once: no sweep there. */
   private arrived = false
   /** Another room is to be kept in the picture (or this one has grown). */
@@ -117,10 +118,12 @@ export class CameraController {
 
   /** The zoom at which the room we are in fills the picture (null: none is kept in it). */
   roomZoom(): number | null {
-    const { room, iso, cfg } = this
+    const { room, iso, cfg, roomView } = this
     if (!room) return null
-    const view = { yaw: iso.targetYaw, pitch: cfg.pitch, aspect: iso.halfWidth / iso.halfHeight }
-    return cfg.viewSize / 2 / roomHalf(room, view, this.interior.frame.high)
+    roomView.yaw = iso.targetYaw
+    roomView.pitch = cfg.pitch
+    roomView.aspect = iso.halfWidth / iso.halfHeight
+    return cfg.viewSize / 2 / roomHalf(room, roomView, this.interior.frame.high)
   }
 
   /** Point the camera at the middle of the island. */
@@ -271,5 +274,8 @@ export class CameraController {
       if (pinch !== 1) iso.zoomTimes(pinch)
       this.onZoom?.()
     }
+    // no farther out than the room fills the picture, however the window or the view has changed
+    const fills = indoors ? this.roomZoom() : null
+    if (fills !== null) cfg.zoom = Math.max(cfg.zoom, Math.min(fills, cfg.maxZoom))
   }
 }

@@ -350,7 +350,7 @@ The [plugin guide](../05-plugins.md) covers the rest, in Russian.
 
 ## Rooms
 
-A room is a world of its own (`api.interiors`). Its blocks are invisible; the `rooms:kit` service draws the walls, floor, windows and lamps over them. Closed rooms are flat and stay in the picture by themselves.
+A room is a world of its own (`api.interiors`). Its blocks are invisible; the `rooms:kit` service draws the walls, floor, windows and lamps over them. Closed rooms are flat and stay in the picture by themselves. The player can't zoom out farther than the room fills the picture.
 
 ```ts
 const shell = api.services.get('rooms:kit').build({
