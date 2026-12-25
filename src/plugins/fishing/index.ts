@@ -15,7 +15,7 @@ import { waterMarks, wakeStrength } from './waterMarks'
 import { WaterFx } from './fx'
 import { fishingLine, liftCrossing } from './lineWater'
 import { newPose, poseFish } from './pose'
-import { fishBody } from './body'
+import { fishBody, readyFish } from './body'
 import {
   bobberArcPosition,
   freshRodAnim,
@@ -338,6 +338,7 @@ export default definePlugin({
 
     const fx = new WaterFx(api, group)
     const marks = waterMarks(api, group)
+    readyFish(api, group)
 
     // --- casting -------------------------------------------------------------------------------
     const LINE_SEGMENTS = 20

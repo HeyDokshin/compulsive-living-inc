@@ -131,3 +131,22 @@ export function fishBody(api: PluginApi, id: string, length: number) {
     },
   }
 }
+
+/**
+ * One fish of every way of swimming, never shown: what they are drawn with is made while the island loads, or the first
+ * of each would stop the picture as it swims by. They go with the plugin.
+ */
+export function readyFish(api: PluginApi, group: InstanceType<Three['Group']>): void {
+  api.events.on('plugin:loaded', ({ id }) => {
+    if (id !== api.id) return
+    const ways = new Set<string>()
+    for (const { kind, model } of api.registry('collection:species').all()) {
+      const way = gait(model)
+      if (kind !== 'fish' || ways.has(way)) continue
+      ways.add(way)
+      const fish = fishBody(api, model, 1)
+      group.add(fish.body)
+      api.onDispose(() => fish.dispose())
+    }
+  })
+}

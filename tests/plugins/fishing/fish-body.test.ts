@@ -5,7 +5,7 @@ import { stylize } from '../../../src/engine/render/style'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
-import { fishBody, gait } from '../../../src/plugins/fishing/body'
+import { fishBody, gait, readyFish } from '../../../src/plugins/fishing/body'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { repoJson5 } from '../../helpers/content'
 
@@ -180,4 +180,27 @@ it('releases every owned material without disposing shared geometry over repeate
       expect(released).toBe(count)
     }
   }
+})
+
+it('one fish of every way of swimming waits unseen, so that what draws them is ready; it goes with the plugin', () => {
+  const loaded: Array<(e: { id: string }) => void> = []
+  const gone: Array<() => void> = []
+  const species = fish.map((model) => ({ kind: 'fish', model }))
+  const group = new T.Group()
+  readyFish(
+    {
+      ...api,
+      id: 'fishing',
+      registry: (name: string) => (name === 'models' ? models : { all: () => [...species, { kind: 'bug', model: 'collection:bee' }] }),
+      events: { on: (_: string, f: (e: { id: string }) => void) => loaded.push(f) },
+      onDispose: (f: () => void) => gone.push(f),
+    } as unknown as PluginApi,
+    group,
+  )
+  loaded.forEach((f) => f({ id: 'weeds' }))
+  expect(group.children).toHaveLength(0)
+  loaded.forEach((f) => f({ id: 'fishing' }))
+  expect(group.children.map((b) => b.visible)).toEqual(Array.from({ length: GAITS }, () => false))
+  gone.forEach((f) => f())
+  expect(group.children).toHaveLength(0)
 })

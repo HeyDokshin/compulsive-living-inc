@@ -202,7 +202,8 @@ export interface RenderApi {
       prop(model: NonNullable<Entity['model']>, opts?: { above?: number }): Prop & { drop(): void }
       /**
        * These may come onto the island at any moment (what a felled tree leaves): what they are drawn with is made while
-       * the island loads, or the first of them would stop the picture for as long as that takes. They go with the plugin.
+       * the island loads, on the ground and in a hand, or the first of them would stop the picture for as long as that
+       * takes. They go with the plugin.
        */
       expect(models: ReadonlyArray<NonNullable<Entity['model']>>): void
       /** Such a picture goes from where it is into that one's hands, and is gone. */

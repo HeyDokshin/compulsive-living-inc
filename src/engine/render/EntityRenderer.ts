@@ -171,7 +171,11 @@ export class EntityRenderer {
     for (const e of this.models) if (this.batched(e.model)) this.batches.prepare(e.model)
     for (const spec of this.expected)
       if (this.batched(spec)) this.batches.prepare(spec)
-      else if (!this.waiting.getObjectByName(spec.ref ?? '')) this.waiting.add(this.create(spec))
+      else if (!this.waiting.getObjectByName(spec.ref ?? '')) {
+        this.waiting.add(this.create(spec))
+        // (in a hand no weather lies on it: that is drawn by another program)
+        if (spec.shape === 'voxel' && spec.ref) this.waiting.add(this.library.createVoxel(spec.ref))
+      }
     return this.library.settled()
   }
 

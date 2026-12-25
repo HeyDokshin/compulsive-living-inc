@@ -310,7 +310,8 @@ export class ModelLibrary {
         }
         const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def, undefined, opts.clothing?.[part.name])
         if (mesh) {
-          mesh.castShadow = castShadow
+          // (a see-through wing throws no shade worth a program of its own)
+          mesh.castShadow = castShadow && !(mesh.material as Material).transparent
           g.add(mesh)
         }
       })

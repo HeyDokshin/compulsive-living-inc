@@ -45,7 +45,8 @@ it('batches forty contact patches and a bounded wake pool, with upward faces and
     fx.shadow(p, 1, 0.3, 0, 1)
     fx.burst(p, 1, 0.82, 1)
   }
-  expect(group.children).toHaveLength(2)
+  // (silt and bubbles are there from the start, so that what draws them is ready: but nothing stirred them)
+  expect(group.children.slice(2).map((m) => m.visible)).toEqual([false, false])
   expect(shade.geometry.drawRange.count).toBe(6 * 40)
   const a = shade.geometry.getAttribute('position')
   const v = (i: number) => new T.Vector3().fromBufferAttribute(a, i)
@@ -121,7 +122,7 @@ it('stirs silt on a hard shallow turn, keeps bubbles submerged and clears on obs
   dispose()
   expect(group.children).toHaveLength(0)
 })
-it('skips particle buffers for cruising, deep, blocked or stationary fish', () => {
+it('stirs nothing up for cruising, deep, blocked or stationary fish', () => {
   const { fx, group } = setup()
   const p = newPose('collection:koi', 0, 0)
   Object.assign(p, { x: 0.5, z: 0.7, y: 0.28, depth: 0.54 })
@@ -131,5 +132,5 @@ it('skips particle buffers for cruising, deep, blocked or stationary fish', () =
   fx.turn(p, 1, 0.3, -2, 1, 1, () => true)
   fx.turn(p, 1, 0.3, 0, 1, 1, () => false)
   fx.frame(0.1)
-  expect(group.children).toHaveLength(2)
+  expect(group.children.slice(2).map((m) => m.visible)).toEqual([false, false])
 })

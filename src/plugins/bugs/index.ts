@@ -9,6 +9,7 @@
  * keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { readyBugs } from './ready'
 import { haloSize, makeHalo, type Halo } from '@shared/halo'
 import { nightfall } from '@shared/nightfall'
 import {
@@ -352,6 +353,7 @@ export default definePlugin({
 
     // on a flower, bugs that crawl (#collection:crawlers) walk about it instead of hovering; over water only the winged fly
     const species = api.registry('collection:species')
+    readyBugs(api)
     const flies = (s: SpeciesDef, place: Place, winged: boolean) =>
       place === 'air' || (place === 'flowers' && !species.isTagged(s.id, '#collection:crawlers')) || (place === 'water' && winged)
 
