@@ -134,6 +134,26 @@ describe('picking up what lies near', () => {
     }
   }, 60_000)
 
+  it('F passes over a crop that is not ripe yet: what lies beside is picked up', async () => {
+    const { stand, press, record, game, lawn, x, z } = await onLawn()
+    stand(0)
+    game.entities.spawn({ transform: { x: x + 0.5, y: lawn.y, z: z + 1.5, rotY: 0 }, crop: { crop: 'farm:carrot', stage: 1, days: 0, watered: -1 } } as never)
+    const e = service(game, 'items:inventory').spawnDrop('core:stone', 1, x + 1.4, lawn.y, z + 0.5)
+    press('player:pickUp')
+    expect(record(e).went).toBeGreaterThan(0)
+  }, 60_000)
+
+  it('eating what is in the hands turns the player nowhere', async () => {
+    const { stand, press, game, t, player } = await onLawn()
+    hold(game, 'kitchen:carrot_salad')
+    stand(0.6)
+    press('player:use', 1)
+    game.tick(1)
+    expect(player.biped!.action?.name).toBe('pickup')
+    game.tick(20)
+    expect(t.rotY).toBe(0.6)
+  }, 60_000)
+
   it('what lies underfoot is picked up without turning', async () => {
     const { stand, drop, press, record, t } = await onLawn()
     stand(1)

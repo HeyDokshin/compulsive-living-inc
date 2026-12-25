@@ -2,7 +2,7 @@
  * Doing what there is to do with a cell, by whichever key or click it was asked for: a thing to pick up is turned to
  * first, then comes the move, and what it does happens at the move's own moment (the axe lands, the hands are there).
  */
-import { z, type Entity, type InteractionButton, type InteractionContext, type PluginApi } from '@sdk'
+import { z, type Entity, type InteractionButton, type InteractionContext, type InteractionDef, type PluginApi } from '@sdk'
 
 export const ReachConfig = z
   .object({
@@ -38,6 +38,9 @@ interface Doing extends Asked {
 }
 
 const NEAR = [-1, 0, 1] as const
+
+/** Is it done to a thing that is bent for, and so turned to? (What is done wherever one is — eating — is not.) */
+export const bendsTo = (def: InteractionDef | null | undefined): boolean => def?.anim === 'pickup' && !def.near
 
 /** How far one still has to turn from `rotY` to look at `to` (radians, the short way round). */
 function turnTo(from: { x: number; z: number; rotY: number }, to: { x: number; z: number }): number {
@@ -80,7 +83,7 @@ export class Reach {
     const wait = found && move !== 'none' && player.view ? (api.render.models.skinned(player.view)?.hit(move) ?? 0) : 0
     const t = player.transform!
     const underfoot = Math.floor(t.x) === asked.x && Math.floor(t.z) === asked.z
-    const to = found && move === 'pickup' && !underfoot ? (ctx.target?.transform ?? { x: asked.x + 0.5, z: asked.z + 0.5 }) : null
+    const to = bendsTo(found) && !underfoot ? (ctx.target?.transform ?? { x: asked.x + 0.5, z: asked.z + 0.5 }) : null
     if (found && move !== 'none' && player.biped && (to || wait > 0)) {
       this.doing = { ...asked, id: found.id, move, in: wait, begun: false, to }
       if (!to) this.bend(this.doing)
@@ -110,7 +113,8 @@ export class Reach {
   /** Where the thing lies that would be picked up from the cell. */
   private lies(x: number, z: number): { x: number; z: number } | null {
     const ctx = this.context({ x, z, button: 'primary', via: 'key', held: null })
-    if (this.api.interactions.find(ctx)?.anim !== 'pickup') return null
+    const def = this.api.interactions.find(ctx)
+    if (!bendsTo(def) || def?.idle) return null
     return ctx.target?.transform ?? { x: x + 0.5, z: z + 0.5 }
   }
 

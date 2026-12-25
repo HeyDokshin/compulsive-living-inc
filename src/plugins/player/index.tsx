@@ -22,7 +22,7 @@ import { Taps } from './taps'
 import { Footprints } from './footprints'
 import { Crowd } from './crowd'
 import { Cursor, RayWatch } from './cursor'
-import { Reach, ReachConfig } from './reach'
+import { bendsTo, Reach, ReachConfig } from './reach'
 import english from './player.en.json'
 
 registerStrings('en', english)
@@ -678,7 +678,7 @@ export default definePlugin({
       if (!path) return false
       const end = path.at(-1) ?? start
       const short = !isGoal(end.x, end.z)
-      st.walk = { path, target, act: actsThere && !short, pick: def?.anim === 'pickup', stuckFor: 0 }
+      st.walk = { path, target, act: actsThere && !short, pick: bendsTo(def), stuckFor: 0 }
       st.walkGait = null
       lastGoal = target
       st.lookIn = 0 // straighten the new path right away
