@@ -503,7 +503,7 @@ export default definePlugin({
         const st = state.value
         const news = st.news
         st.news = []
-        if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' ') }
+        if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' '), today: true }
         const asks = Object.entries(st.residents)
           .filter(([, r]) => r.request)
           .map(([id]) => t(defs.get(id)?.name ?? id))

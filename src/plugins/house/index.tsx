@@ -884,6 +884,7 @@ export default definePlugin({
           return {
             icon: '🏗',
             text: s.digging ? t('Строители копают подвал — к утру он будет готов.') : t('Строители заканчивают дом — к утру он станет больше.'),
+            today: true,
           }
         if (s.debt > 0)
           return {

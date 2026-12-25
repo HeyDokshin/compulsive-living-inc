@@ -124,7 +124,7 @@ export default definePlugin({
 | `api.systems.add({ …, outdoors: true })` | система острова: пока игрок в помещении, она стоит (жители, насекомые, рыба, рост) |
 | `api.render.material(id, size?)` | процедурный материал как готовая текстура (sRGB, повтор, мипмапы) — для своих поверхностей; общая, не удаляйте |
 | сервис `rooms:kit` → `build({ box, floorY, height, doors, windows, look, floorAt?, flights?, wells?, foundation?, lamps?, underground? })` | вид помещения поверх невидимых блоков: обои, панели, плинтусы и карнизы, пол из материалов с тенью у стен, окна с небом часа (звёзды ночью, капли в дождь), шторы (`setCurtains`), свет из окон и пыль в лучах, бра (`setLights`), дверь с наличником и коврик; ближние к камере стены низкие. `flights` — лестница вдоль стены (срезается вместе с ней), `wells` — проём в полу со ступенями вниз, `foundation` — на чём стоит пол, `lamps` — бра без окон, `underground` — свет не зависит от часа (`plugins/rooms/stairs.ts`) |
-| реестр `daily:sections` | строка в сводке дня: `{ id, order, line(api) → { icon, text } \| null }` |
+| реестр `daily:sections` | строка в сводке дня: `{ id, order, line(api) → { icon, text, today? } \| null }`; `today: true` — новость дня или то, что ждёт игрока (письмо, созревшая грядка): рассказчица говорит не больше восьми строк, и такие идут раньше того, что верно каждый день |
 | сервис `economy:wallet` | колокольчики: `bells` (сигнал), `add(n)`, `spend(n)` |
 | сервис `economy:market` | цены дня: `demand(category)`, `sellPrice(item)`; категории — реестр `economy:market` (тег, размах колебаний) |
 | `ui.Dialogue` / `ui.Choices` / `voiceBlip(api, pitch)` | персонаж говорит: текст печатается, «голос», варианты ответа (`even` — ни один ответ не выделен: для выбора, где подсказывать нельзя) |

@@ -101,7 +101,7 @@ export default definePlugin({
       order: 38,
       line: () => {
         const n = box.waiting()
-        return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : `${t('В почтовом ящике писем')}: ${n}.` } : null
+        return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : `${t('В почтовом ящике писем')}: ${n}.`, today: true } : null
       },
     })
 

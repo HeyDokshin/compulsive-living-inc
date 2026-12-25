@@ -403,6 +403,7 @@ export default definePlugin({
         return {
           icon: '🎈',
           text: tr('Пропущенных подарков с шариков: {length} — заберите их в телефоне («{APP_NAME}»).', { length: missed.length, APP_NAME: tr(APP_NAME) }),
+          today: true,
         }
       },
     })

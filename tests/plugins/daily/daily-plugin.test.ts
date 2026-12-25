@@ -62,3 +62,43 @@ describe('daily plugin', () => {
     expect(g.opened).toEqual([])
   })
 })
+
+describe('the narrator’s eight lines', () => {
+  type Line = { icon: string; text: string; today?: boolean }
+  /** What the narrator is given to say of a day with these lines (in this order), the greeting and the goodbye aside. */
+  const told = (lines: Line[]) => {
+    const g = fakeGame()
+    const commands: Array<{ name: string; run(args: string[]): unknown }> = []
+    let vars: Record<string, string> = {}
+    const now = { hour: 9, ms: new Date(2026, 5, 1, 9).getTime(), season: 'summer' }
+    Object.assign(g.api, {
+      time: { ...g.time, now: () => now },
+      save: { hasData: true, register: () => {} },
+      systems: { add: () => {} },
+      session: { player: 'Аня' },
+      commands: { register: (c: (typeof commands)[number]) => void commands.push(c) },
+    })
+    g.services['scenes:play'] = { play: (_id: string, o: { vars: Record<string, string> }) => void (vars = o.vars) }
+    g.registry('scenes:scripts').register({ id: 'daily:morning' } as never, 'test')
+    g.load(daily)
+    // (registered from the last to the first: the order is theirs)
+    lines.map((l, i) => g.registry('daily:sections').register({ id: `t:${lines.length - i}`, order: i, line: () => l } as never, 'test'))
+    commands.find((c) => c.name === 'daily')!.run([])
+    return Array.from({ length: 8 }, (_, i) => vars[`line${i + 1}`]!)
+  }
+  const line = (n: number, today = false): Line => ({ icon: '·', text: `${n}`, ...(today ? { today } : {}) })
+
+  it('are all the day has, when it has no more', () => {
+    expect(told([line(1), line(2, true), line(3)])).toEqual(['· 1', '· 2', '· 3', '', '', '', '', ''])
+  })
+
+  it('leave out what is so every day before what is of today only, and keep the order', () => {
+    const day = [line(1), line(2), line(3), line(4), line(5), line(6), line(7), line(8), line(9, true), line(10), line(11, true), line(12)]
+    expect(told(day)).toEqual([1, 2, 3, 4, 5, 6, 9, 11].map((n) => `· ${n}`))
+  })
+
+  it('are the first of today’s, when even those are more', () => {
+    const day = Array.from({ length: 12 }, (_, i) => line(i + 1, i > 1))
+    expect(told(day)).toEqual([3, 4, 5, 6, 7, 8, 9, 10].map((n) => `· ${n}`))
+  })
+})
