@@ -1,10 +1,10 @@
 /**
- * An insect that stays where it is put: on an islet's stone, in a museum's case, under a glass. It looks about, turns
- * on the spot foot by foot, feels with its feelers, opens and shuts its wings (the posture itself is `insectBody.ts`).
+ * An insect that stays where it is put: on an islet's stone, on a flower or a trunk in a museum, under a glass. It looks
+ * about, turns on the spot foot by foot (and walks, if it is shown a little farther on each frame), feels with its feelers, opens and shuts its wings (the posture itself is `insectBody.ts`).
  */
 import type { InsectDef } from '../engine/models/insect'
 import type { RigDef } from '../engine/models/defs'
-import { InsectBody, type InsectObject } from './insectBody'
+import { InsectBody, type InsectObject, type Trunk } from './insectBody'
 import type { Footing, Steps } from './insectLegs'
 import { newInsectPose } from './insectPose'
 
@@ -21,6 +21,8 @@ export class SittingInsect {
   body: InsectBody | null = null
   readonly pose = newInsectPose()
   private readonly on: Footing & { y: number }
+  /** What it stands on ends there (a flower's rim): no foot is put past it. */
+  private readonly rim = { a: 0, b: 0, r: 0 }
 
   /** `size`: blocks to a unit of its model; `flutters`: a butterfly, its wings open and shut; `t`: how far into its ways it begins (s). */
   constructor(
@@ -39,17 +41,34 @@ export class SittingInsect {
     this.pose.t = t
   }
 
-  /** A frame of it, standing at (x, y, z). */
-  show(dt: number, x: number, y: number, z: number): void {
+  /** A frame of it, standing at (x, y, z); `wide`: on something small, this far across from its middle there (a flower's head). */
+  show(dt: number, x: number, y: number, z: number, wide = 0): void {
+    this.on.curve = 0
+    this.on.y = y
+    this.rim.a = x
+    this.rim.b = z
+    this.rim.r = wide
+    this.on.edge = wide > 0 ? this.rim : undefined
+    this.stir(dt, x, z, null)
+  }
+
+  /** A frame of it on the bark of a trunk this thick (its radius), `round` it (radians from +z to +x) and at the height `y`; its heading is counted from straight up. */
+  climb(dt: number, trunk: Trunk, thick: number, round: number, y: number): void {
+    this.on.curve = 1 / thick
+    this.on.y = 0
+    this.on.edge = undefined
+    this.stir(dt, -round * thick, y, trunk)
+  }
+
+  private stir(dt: number, a: number, b: number, trunk: Trunk | null): void {
     const p = this.pose
     if (!this.body) {
       if (!InsectBody.ready(this.object, this.def)) return
       this.body = new InsectBody(this.object, this.def, this.rig)
     }
     p.t += dt
-    p.a = x
-    p.b = z
-    this.on.y = y
+    p.a = a
+    p.b = b
     const to = this.facing + TURNS.wide * Math.sin(Math.floor(p.t / TURNS.every) * 2.4)
     // (gently at the end)
     const left = to - p.heading
@@ -58,6 +77,6 @@ export class SittingInsect {
     p.low = -BREATH.deep * Math.sin(p.t * BREATH.rate)
     p.feel = 0.75
     if (this.flutters) p.wing = WINGS.open + (WINGS.shut - WINGS.open) * (0.5 - 0.5 * Math.cos(p.t * WINGS.rate))
-    this.body.show(p, dt, this.on, STEPS, null)
+    this.body.show(p, dt, this.on, STEPS, trunk)
   }
 }

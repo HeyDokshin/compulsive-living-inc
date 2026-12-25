@@ -5,6 +5,7 @@ import type { FaceSlot } from '../../models/ModelLibrary'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
+import type { TogetherThing } from '../../models/together'
 import { solidOf, type Solid } from '../../models/thingFaces'
 import { dissolver } from '../../render/dissolve'
 import { shared } from '../../render/release'
@@ -28,8 +29,15 @@ export interface ModelsApi {
   ): THREE.Object3D
   /** Different things standing still (a room's dressing), drawn together: one draw per material however many
    * models — the things of a `mesh` pack share one. Places in world units; `rotX` leans a thing back or forth
-   * before it is turned. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
-  still(things: readonly StillThing[]): THREE.Object3D
+   * before it is turned; `paint` shows a thing in one colour, as the shape of one that is not here. `material`: all of
+   * them in one draw with this material of yours, by shape and colour alone, each corner with the number of its thing
+   * (attribute `thing`): to move them in the shader. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
+  still(things: readonly StillThing[], opts?: { material?: THREE.Material }): THREE.Object3D
+  /** Many rigs or models (`rig`, `voxel`) that are moved by themselves, drawn together: a draw per material, however many
+   * there are. Go on moving them and their parts as before (they must be in the scene): they are only no longer drawn one
+   * by one. `paint`: one of them in this one colour. Add the returned object to the scene as it is, unmoved; call
+   * `obj.userData.dispose()` when you throw it away. */
+  together(things: readonly TogetherThing[]): THREE.Object3D
   /** The animations of a skinned glTF character's view (a rig model with `skin`), or null for other views
    * (or while the file loads: then the clips it is asked for start once it is there). */
   skinned(view: THREE.Object3D): SkinnedAnim | null
@@ -76,7 +84,8 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   voxel: (id, opts) => game.modelLibrary.createVoxel(id, opts),
   skinned: (view) => (view.userData.skinned as SkinnedAnim | undefined) ?? null,
   instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
-  still: (things) => game.modelLibrary.createStill(things),
+  still: (things, opts) => game.modelLibrary.createStill(things, opts?.material),
+  together: (things) => game.modelLibrary.createTogether(things),
   rig: (id, opts) =>
     opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
   dissolve: dissolver(track),
