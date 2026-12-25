@@ -5,7 +5,7 @@
  *
  * Pure: no three.js; the plugin turns the arrays into a geometry. Tested in Vitest.
  */
-import { cellHash } from './place'
+import { cellHash } from './hash'
 
 export interface RockMesh {
   /** About one block across, resting on y = 0 (bottom flat), centred on x = z = 0. */

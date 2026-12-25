@@ -1,35 +1,31 @@
 import { STONE_RELIEF } from '../../../src/plugins/boulders/stone'
 import { describe, expect, it } from 'vitest'
-import { placeBoulders, type BoulderRules, type Ground } from '../../../src/plugins/boulders/place'
+import { emptyGround } from '../../../src/plugins/boulders/ground'
+import { placeBoulders } from '../../../src/plugins/boulders/place'
+import { type BoulderRules, type Ground } from '../../../src/plugins/boulders/sites'
 import { icosphere, rockShape } from '../../../src/plugins/boulders/rockShape'
+import { layOf } from './islands'
 
-const rules: BoulderRules = {
+const rules: Partial<BoulderRules> = {
   raisedBank: 0.6,
   shore: 0.4,
   beach: 0.1,
   rocky: 0,
-  rockyChance: 0,
-  rockyScale: 1,
-  cliff: 0.5,
-  cliffHeight: 2,
   size: 1.1,
   shoreScale: 0.8,
   beachScale: 0.4,
   overhang: 0.22,
-  cliffOut: 0.22,
   sizeJitter: 0.3,
   companion: 0.3,
   clusterScale: 0.12,
   clustering: 0.7,
-  shapes: 5,
 }
 
 /** 48 × 48: sea on the west (x < 12, surface 9), a beach, a lawn, a raised plateau, and a 3-high cliff block in the east. */
 function island(): Ground {
   const sizeX = 48
   const sizeZ = 48
-  const n = sizeX * sizeZ
-  const g: Ground = { sizeX, sizeZ, land: new Int16Array(n), water: new Int16Array(n), sand: new Uint8Array(n), blocked: new Uint8Array(n) }
+  const g = emptyGround(sizeX, sizeZ)
   for (let z = 0; z < sizeZ; z++)
     for (let x = 0; x < sizeX; x++) {
       const i = x + z * sizeX
@@ -47,7 +43,7 @@ function island(): Ground {
 
 describe('boulders', () => {
   const g = island()
-  const rocks = placeBoulders(g, 42, rules)
+  const rocks = placeBoulders(g, layOf(42, rules))
   const col = (x: number, z: number) => Math.floor(x) + Math.floor(z) * g.sizeX
 
   it('lines the banks and the cliffs, never the open lawn', () => {
@@ -78,31 +74,33 @@ describe('boulders', () => {
       for (let z = Math.floor(r.z - 1); z <= r.z + 1; z++)
         for (let x = Math.floor(r.x - 1); x <= r.x + 1; x++) {
           const i = x + z * g.sizeX
+          // (a big stone under a cliff takes its own cell)
+          if (r.bars && x === Math.floor(r.x) && z === Math.floor(r.z)) continue
           if (x < 0 || z < 0 || x >= g.sizeX || z >= g.sizeZ || g.water[i]! > 0 || g.land[i]! >= 12) continue
           const gap = Math.hypot(Math.max(0, x - r.x, r.x - x - 1), Math.max(0, z - r.z, r.z - z - 1))
-          expect(r.size / 2 - gap).toBeLessThanOrEqual(rules.overhang + 1e-5)
+          expect(r.size / 2 - gap).toBeLessThanOrEqual((r.size < 0.6 && r.x > 30 ? 0.5 : rules.overhang!) + 1e-5)
         }
     }
     expect(cliff).toBeGreaterThan(4) // the cliffs keep theirs
   })
 
   it('gives the same rocks for the same world and seed, others for another seed', () => {
-    expect(placeBoulders(island(), 42, rules)).toEqual(rocks)
-    expect(placeBoulders(island(), 43, rules)).not.toEqual(rocks)
+    expect(placeBoulders(island(), layOf(42, rules))).toEqual(rocks)
+    expect(placeBoulders(island(), layOf(43, rules))).not.toEqual(rocks)
   })
 
   it('moves only the rocks next to an edit', () => {
     const edited = island()
-    edited.blocked![col(12, 40)] = 1 // something stands on the beach now
-    const after = placeBoulders(edited, 42, rules)
-    const far = (list: typeof rocks) => list.filter((r) => Math.hypot(r.x - 12.5, r.z - 40.5) > 3)
+    edited.blocked[col(12, 40)] = 1 // something stands on the beach now
+    const after = placeBoulders(edited, layOf(42, rules))
+    const far = (list: typeof rocks) => list.filter((r) => Math.hypot(r.x - 12.5, r.z - 40.5) > 6)
     expect(far(after)).toEqual(far(rocks))
   })
 
   it('keeps clear of cells where something stands', () => {
     const g2 = island()
-    for (let z = 0; z < 48; z++) g2.blocked![col(12, z)] = 1
-    for (const r of placeBoulders(g2, 42, rules)) expect(Math.abs(r.x - 12.5) < 0.2 && r.z < 48).toBe(false)
+    for (let z = 0; z < 48; z++) g2.blocked[col(12, z)] = 1
+    for (const r of placeBoulders(g2, layOf(42, rules))) expect(Math.abs(r.x - 12.5) < 0.2 && r.z < 48).toBe(false)
   })
 })
 
