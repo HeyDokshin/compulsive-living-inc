@@ -123,6 +123,16 @@ describe('proportions: trees', () => {
     expect(models.get('nature:young')!.mesh!.size! / 12).toBeLessThan(H)
   })
 
+  /** Fruit as they hang (the longest side, voxels; the peach is drawn by shapes: its height). */
+  const fruit = [...models.values()].filter((m) => m.id.startsWith('nature:fruit_') && m.mesh).map((m): [string, number] => [m.id, m.mesh!.size!])
+
+  it('finds the fruit', () => expect(fruit.length).toBeGreaterThan(8))
+
+  it.each(fruit)('%s: a fruit on a branch is between a fist and half a head', (_id, size) => {
+    expect((size * treeScale) / H).toBeGreaterThanOrEqual(0.15)
+    expect((size * treeScale) / H).toBeLessThanOrEqual(0.25)
+  })
+
   it('fruit hang where a shaken tree drops them from: above the head', () => {
     expect(shape.crown * treeScale).toBeGreaterThan(H)
   })
