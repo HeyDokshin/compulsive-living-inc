@@ -18,6 +18,7 @@ export const TypeSchema = z.looseObject({
   wind: z.number().min(0).max(1.5).default(0.25),
   frost: z.number().min(0).max(1).default(0),
   clouds: z.number().min(0).max(1).default(0),
+  cover: z.number().min(0).max(1).optional(),
   waters: z.boolean().default(false),
 })
 

@@ -3,6 +3,8 @@
  * curved world: things far ahead sink towards the horizon, so a plain frustum test of their unbent
  * position would hide them too early when zoomed out.
  */
+import { horizonTouch } from './horizon'
+
 export interface CullView {
   /** Camera focus. */
   x: number
@@ -172,7 +174,7 @@ export function aimCull(
   const s = (eye.x - curveCenter.x) * f.x + (eye.z - curveCenter.z) * f.z
   const over = eye.y - floor + curvature * s * s
   if (over <= 0) return // the camera is under the floor
-  const touch = s + Math.sqrt(over / curvature)
+  const touch = horizonTouch(over, s, curvature)
   c.horizonFrom = touch
   c.horizonTop = floor + curvature * touch * touch
   c.horizonSlope = 2 * curvature * touch

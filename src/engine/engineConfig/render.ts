@@ -72,7 +72,20 @@ export const renderConfig = z
         flowSpeed: z.number().min(0).max(4).default(0.9).meta({ label: 'flow speed', step: 0.05 }),
         flow: z.number().min(0).max(1).default(0.6).meta({ label: 'flow streaks', step: 0.05 }),
         /** Sparks of the sun in the wave crests: how bright (over 1 they bloom). */
-        glints: z.number().min(0).max(10).default(0.38).meta({ step: 0.1 }),
+        glints: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
+        /** …and those of a full moon by night, a share of it. */
+        moonGlints: z.number().min(0).max(2).default(0.5).meta({ label: 'moon glints', step: 0.05 }),
+        /** The sheen of the light's path on the waves: how bright at most (over 1 it is a white blot). */
+        sheen: z.number().min(0.01).max(5).default(0.16).meta({ step: 0.02 }),
+        /** Where the sea ends it turns into the sky: how much at most, and over how wide a strip (greater: wider). */
+        horizonMix: z.number().min(0).max(1).default(0.9).meta({ label: 'sea into sky', step: 0.05 }),
+        horizonSoft: z.number().min(0.001).max(1).default(0.05).meta({ label: 'sea into sky: strip', step: 0.005 }),
+        /** What a wave mirrors under the horizon, the sea again: how bright (× the sky's edge). */
+        seaMirror: z.number().min(0).max(1).default(0.5).meta({ label: 'sea in the waves', step: 0.05 }),
+        /** The corners' shade of the bed is not seen through the water: how much of it each share of opacity takes (0: all shows; 2: none from half opaque on). */
+        hidesShade: z.number().min(0).max(4).default(2).meta({ label: 'water hides bed shade', step: 0.1 }),
+        /** Rings of the rain: how light their crests are. */
+        rainRings: z.number().min(0).max(1).default(0.22).meta({ label: 'rain rings', step: 0.02 }),
         /** The sky mirrored in the water (an environment map of the day-cycle sky), and how strongly. */
         reflections: z.boolean().default(true),
         reflectionStrength: z.number().min(0).max(3).default(1.05).meta({ label: 'reflection strength', step: 0.05 }),

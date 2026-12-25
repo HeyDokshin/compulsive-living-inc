@@ -83,6 +83,8 @@ export class SceneLighting {
   readonly sunDir = new Vector3()
   /** True when rendering outdoors (island or `open: true` rooms). */
   outdoors = true
+  /** How gloomy the day is now (0…1, see `LightState.gloom`). */
+  gloom = 0
   /** Per-frame light adjustment (the engine routes it through the `light:adjust` hook — weather). */
   adjustLight?: (state: LightState, hour: number) => LightState
 
@@ -117,6 +119,8 @@ export class SceneLighting {
   private static readonly SKY_W = 64
   private static readonly SKY_H = 32
   private static readonly SKY_EVERY = 0.5
+  /** The sky as the waves see it: under the horizon is the sea again, not the ground. */
+  private readonly mirror: SkyLook = { ...this.skyLook, ground: [0, 0, 0] }
   private readonly skyPixels = new Float32Array(SceneLighting.SKY_W * SceneLighting.SKY_H * 4)
   private readonly skyHalf = new Uint16Array(SceneLighting.SKY_W * SceneLighting.SKY_H * 4)
   private readonly skyPicture = (() => {
@@ -213,12 +217,12 @@ export class SceneLighting {
   private updateLight(ctx: LightingUpdateContext): void {
     const light = this.cfg.light
     let dir: [number, number, number]
-    let gloom = 0
+    this.gloom = 0
     if (light.dayCycle) {
       if (light.timeSpeed > 0) light.time = (light.time + light.timeSpeed * ctx.dt) % 24
       let st = sampleLight(light.keys, light.time, light.sunAzimuth, light.maxElevation, this.lightState, light.minElevation, light.sunSweep)
       if (this.adjustLight) st = this.adjustLight(st, light.time)
-      gloom = st.gloom
+      this.gloom = st.gloom
       this.sun.color.copy(st.sun)
       this.sun.intensity = st.sunIntensity
       this.ambient.color.copy(st.sky)
@@ -230,7 +234,7 @@ export class SceneLighting {
       this.skyColor[0] = st.background.r
       this.skyColor[1] = st.background.g
       this.skyColor[2] = st.background.b
-      puddleSky(this.skyColor, gloom, this.cfg.render.terrain.puddleDim, this.uniforms.terrain.uPuddleSky.value)
+      puddleSky(this.skyColor, this.gloom, this.cfg.render.terrain.puddleDim, this.uniforms.terrain.uPuddleSky.value)
       this.skyLight(st, ctx)
       this.closeNight(ctx)
     } else {
@@ -244,7 +248,7 @@ export class SceneLighting {
     // windows and lamps: lit in the evening outside, always in a room
     const g = this.cfg.render.glow
     this.uniforms.glow.uGlow.value =
-      (!this.outdoors ? g.indoor : Math.max(lightsOn(light.time, g.on, g.off, g.fade, g.late), gloomLights(gloom, g.gloomFrom, g.gloomFull) * g.gloomy)) *
+      (!this.outdoors ? g.indoor : Math.max(lightsOn(light.time, g.on, g.off, g.fade, g.late), gloomLights(this.gloom, g.gloomFrom, g.gloomFull) * g.gloomy)) *
       g.intensity
   }
 
@@ -444,12 +448,16 @@ export class SceneLighting {
     // the sky drifts slowly with the time of day: redraw at most every `SKY_EVERY` seconds, and only when it changed
     const now = performance.now() / 1000
     if (now - this.skyEnvAt < SceneLighting.SKY_EVERY && this.skyEnvKey !== '') return
-    const key = skyKey(l)
+    const key = `${skyKey(l)} ${wa.seaMirror}`
     if (key === this.skyEnvKey) return
     this.skyEnvKey = key
     this.skyEnvAt = now
     // the picture holds radiance without the ambient's intensity: the water's envMapIntensity scales it
-    const px = skyEquirect(l, SceneLighting.SKY_W, SceneLighting.SKY_H, this.skyPixels)
+    const m = this.mirror
+    const { ground } = m
+    for (let c = 0; c < 3; c++) ground[c] = l.horizon[c]! * wa.seaMirror
+    Object.assign(m, l, { ground })
+    const px = skyEquirect(m, SceneLighting.SKY_W, SceneLighting.SKY_H, this.skyPixels)
     const k = l.intensity
     for (let i = 0; i < px.length; i++) this.skyHalf[i] = DataUtils.toHalfFloat(i % 4 === 3 ? 1 : px[i]! * k)
     this.skyPicture.needsUpdate = true

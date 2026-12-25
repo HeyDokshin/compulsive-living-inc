@@ -47,6 +47,7 @@ import { createLogger } from './util/log'
 import { ClockPill, DateCard } from './time/Clock'
 import { RoomTransit } from './session/RoomTransit'
 import { GameCore } from './GameCore'
+import { moonShare } from './time/calendar'
 import { clockSaver } from './time/TimeService'
 import { randomSaver } from './util/RandomStreams'
 import { parseConfigFiles } from './config/files'
@@ -124,6 +125,7 @@ export class Game extends GameCore {
     this.config.setMany('engine', { 'style.postfx': startsWithPostfx() })
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
     this.renderer.sea = () => this.world.sea
+    this.renderer.sky.moon = () => moonShare(this.time.now().ms)
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.renderer.picker.meant = (hit, passed) => this.hooks.run('world:pick', hit, { passed })
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.groundLift)

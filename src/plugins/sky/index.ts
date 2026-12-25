@@ -181,7 +181,7 @@ export default definePlugin({
         const want = out ? (w?.clouds ?? 0) * cfg.cloudShadow * daylight : 0
         const ease = 1 - Math.exp((-3 / cfg.cloudEase) * dt)
         cover.clouds = out ? cover.clouds + (want - cover.clouds) * ease : 0
-        cover.cloudCover = out ? cover.cloudCover + ((w?.clouds ?? 0) - cover.cloudCover) * ease : 0
+        cover.cloudCover = out ? cover.cloudCover + ((w?.cover ?? w?.clouds ?? 0) - cover.cloudCover) * ease : 0
         api.render.weather.set(cover)
         if (rate > 0 && Math.random() < (rate / 60) * dt) {
           meteors.fall()

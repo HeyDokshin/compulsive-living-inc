@@ -106,6 +106,11 @@ export function moonAge(ms: number): number {
   return ((d % SYNODIC) + SYNODIC) % SYNODIC
 }
 
+/** The same as a share of the moon's month: 0 new, ½ full, towards 1 new again. */
+export function moonShare(ms: number): number {
+  return moonAge(ms) / SYNODIC
+}
+
 /** How full the moon is (0 new … 1 full): the lit share of its face. */
 export function moonFull(ms: number): number {
   return (1 - Math.cos((2 * Math.PI * moonAge(ms)) / SYNODIC)) / 2

@@ -1,22 +1,8 @@
 import { named } from './renderStats'
 import type { SceneUniforms } from './SceneUniforms'
-import {
-  Color,
-  HalfFloatType,
-  Matrix4,
-  Mesh,
-  PlaneGeometry,
-  RepeatWrapping,
-  ShaderMaterial,
-  Vector2,
-  WebGLRenderTarget,
-  type Scene,
-  Vector3,
-  type WebGLRenderer,
-} from 'three'
+import { HalfFloatType, RepeatWrapping, ShaderMaterial, Vector2, WebGLRenderTarget, type Texture, type Vector3, type WebGLRenderer } from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
-import type { SceneLighting } from './SceneLighting'
-import type { IsoCamera } from './IsoCamera'
+import type { SkyUniforms } from './SkyDome'
 import { CLOUD_DENSITY, CLOUD_PROJECT } from './cloudField'
 import { SCREEN_VERTEX } from './volume'
 
@@ -41,7 +27,8 @@ float cell(vec2 p, float n) {
 }
 float shapeAt(vec2 at){
   float f = 0.52*cell(at,7.0)+0.28*cell(at+0.17,15.0)+0.14*cell(at+0.41,34.0)+0.06*cell(at,83.0);
-  float edge = 0.78 - 0.31*cover - 0.15*smoothstep(0.75,1.0,cover);
+  // (from 0.9 on the gaps close: at 1 there is no blue left)
+  float edge = 0.78 - 0.31*cover - 0.15*smoothstep(0.6,0.88,cover) - 0.15*smoothstep(0.9,1.0,cover);
   return smoothstep(edge-0.12, edge+0.24, f);
 }
 void main(){
@@ -59,11 +46,12 @@ void main(){
 
 // Reverse the island's visual curvature along a ray. Use the far intersection,
 // so a high, pulled-back camera never puts a cloud in front of the player.
-const SKY = `
+// The picture: the clouds' own light, and in alpha how much of the sky behind comes through (SkyDome lays them over it).
+const MARCH = `
 varying vec2 screenUV;
 uniform mat4 unproject;
 uniform vec3 eye, uCloudSun, horizon, zenith, lightTint;
-uniform float bend, cover;
+uniform float bend, cover, horizonAngle, soft, gloom;
 uniform vec2 focusXZ, forwardXZ;
 uniform int steps;
 ${CLOUD_PROJECT}
@@ -82,17 +70,16 @@ void main() {
   float start=crossHeight(ray,uCloudBase);
   float endAt=crossHeight(ray,uCloudBase+cloudDepth);
   float cosine=max(0.0,dot(ray,uCloudSun));
-  float blue=smoothstep(-0.16,0.18,ray.y);
-  vec3 sky=mix(horizon,zenith*vec3(0.29,0.56,0.92),blue);
-  sky+=lightTint*pow(cosine,15.0)*0.4;
   float trans=1.0;
   vec3 result=vec3(0.);
   float ds=(endAt-start)/float(steps);
-  float haze=1.0-smoothstep(85.0,160.0,start);
+  // far off, and low over the sea, they are lost in the air
+  float up=atan(ray.y,dot(forwardXZ,ray.xz))-horizonAngle;
+  float haze=(1.0-smoothstep(85.0,160.0,start))*(1.0-exp(-max(up,0.0)/soft));
   if (haze>0.0 && ds>0.0) {
     // Static interleaved gradient noise breaks up slice bands without temporal flicker.
     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
-    for(int i=0;i<24;++i){
+    for(int i=0;i<48;++i){
       if(i>=steps || trans<0.012) break;
       vec3 world=eye+ray*(start+ds*(float(i)+jitter));
       float z=dot(forwardXZ,world.xz-focusXZ);
@@ -110,14 +97,14 @@ void main() {
                         -0.95*smoothstep(h+0.18,h+0.39,0.82*farBlocker));
       float glow=clamp(0.03+0.4*h+0.38*(field.b-0.5)+0.74*litPath,0.0,1.0);
       float rim=pow(cosine,5.0)*(1.0-rho)*0.7;
-      vec3 shade=mix(horizon,zenith,0.55)*vec3(0.47,0.51,0.64);
-      vec3 lit=horizon*0.55+lightTint*(1.12-0.58*cover);
+      vec3 shade=mix(horizon,zenith,0.4)*vec3(0.62,0.65,0.72)*(1.0-0.3*gloom);
+      vec3 lit=horizon*0.55+lightTint*(1.12-0.58*cover)*(1.0-0.8*gloom);
       vec3 source=mix(shade,lit,glow)+lightTint*rim;
       result+=trans*absorb*source;
       trans*=1.0-absorb;
     }
   }
-  gl_FragColor=vec4(mix(sky,result+sky*trans,haze),1.0);
+  gl_FragColor=vec4(result*haze,mix(1.0,trans,haze));
 }
 `
 
@@ -125,76 +112,50 @@ function quad(fragmentShader: string, uniforms: ShaderMaterial['uniforms']) {
   return new FullScreenQuad(new ShaderMaterial({ vertexShader: SCREEN_VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false }))
 }
 
+/** Rows of the clouds' picture kept under the horizon: the picture is stretched, and a wave may dip. */
+const UNDER = 2
+
 export class CloudLayer {
   private tile = named(new WebGLRenderTarget(256, 256, { depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping }), 'cloud.tile')
   private sky = named(new WebGLRenderTarget(1, 1, { depthBuffer: false, type: HalfFloatType }), 'cloud.sky')
   private cover = { value: 0 }
   private bake: FullScreenQuad
-  private view: ReturnType<CloudLayer['makeView']>
   private march: FullScreenQuad
-  private backdrop = new Mesh(
-    new PlaneGeometry(2, 2),
-    new ShaderMaterial({
-      uniforms: { picture: { value: this.sky.texture } },
-      vertexShader: 'varying vec2 vScreen; void main(){ vScreen=uv;gl_Position=vec4(position.xy,1.0,1.0); }',
-      fragmentShader: 'varying vec2 vScreen;uniform sampler2D picture;void main(){ gl_FragColor=texture2D(picture,vScreen); }',
-      depthWrite: false,
-    }),
-  )
+  private bend = { value: 0 }
+  private focusXZ = { value: new Vector2() }
+  private steps = { value: 24 }
   private bakedCover = -1
   private slope = new Vector2()
   private size = new Vector2()
   constructor(
     private uniforms: SceneUniforms,
-    scene: Scene,
+    shared: SkyUniforms,
   ) {
     this.bake = quad(BAKE, { ...uniforms.cloud, ...uniforms.noise, cover: this.cover })
-    this.view = this.makeView()
-    this.march = quad(SKY, this.view)
-    this.backdrop.frustumCulled = false
-    this.backdrop.renderOrder = 10000
-    this.backdrop.visible = false
-    scene.add(this.backdrop)
-  }
-  private makeView() {
-    return {
-      ...this.uniforms.cloud,
-      ...this.uniforms.noise,
+    this.march = quad(MARCH, {
+      ...uniforms.cloud,
+      ...uniforms.noise,
+      ...shared,
       cover: this.cover,
-      unproject: { value: new Matrix4() },
-      eye: { value: new Vector3() },
-      horizon: { value: new Color() },
-      zenith: { value: new Color() },
-      lightTint: { value: new Color() },
-      bend: { value: 0 },
-      focusXZ: { value: new Vector2() },
-      forwardXZ: { value: new Vector2() },
-      steps: { value: 24 },
-    }
+      bend: this.bend,
+      focusXZ: this.focusXZ,
+      steps: this.steps,
+    })
   }
-  get visible(): boolean {
-    return this.backdrop.visible
+  /** The clouds over the island (rgb: their light, a: what comes through), right above the horizon's row only. */
+  get picture(): Texture {
+    return this.sky.texture
   }
+  /** No clouds over this place: none in the water either. */
   hide(): void {
-    this.backdrop.visible = false
     this.uniforms.cloud.uCloudBase.value = 0
   }
-  draw(
-    renderer: WebGLRenderer,
-    iso: Pick<IsoCamera, 'camera' | 'target'>,
-    forward: Vector2,
-    bend: number,
-    base: number,
-    cover: number,
-    light: Pick<SceneLighting, 'sunDir' | 'sun' | 'ambient'>,
-    background: Color,
-    layers: boolean,
-  ): void {
-    const { camera, target: focus } = iso
-    camera.updateMatrixWorld()
-    const sun = light.sunDir
+  /**
+   * The clouds' shadows for all that is lit, whatever the camera sees; and their picture, if any sky is in view:
+   * `row` — where the horizon stands in the picture (a share of its height), `crest` — where the world begins to roll.
+   */
+  draw(renderer: WebGLRenderer, sun: Vector3, base: number, cover: number, steps: number, row: number, crest: { x: number; z: number }, bend: number): void {
     const prev = renderer.getRenderTarget()
-    const u = this.view
     this.cover.value = cover
     this.uniforms.cloud.uCloudBase.value = base
     this.uniforms.cloud.uCloudSun.value.copy(sun)
@@ -206,21 +167,17 @@ export class CloudLayer {
       this.bake.render(renderer)
     }
     this.uniforms.cloud.uCloudField.value = this.tile.texture
-    const dir = camera.matrixWorld.elements
-    this.backdrop.visible = dir[9]! < Math.sin(((camera.fov * 0.5 + 14) * Math.PI) / 180)
-    if (this.visible) {
+    if (row < 1) {
       renderer.getDrawingBufferSize(this.size)
-      this.sky.setSize(Math.ceil(this.size.x / 2), Math.ceil(this.size.y / 2))
-      u.unproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
-      u.eye.value.copy(camera.position)
-      u.focusXZ.value.set(focus.x, focus.z)
-      u.forwardXZ.value.copy(forward)
-      u.bend.value = bend
-      u.horizon.value.copy(background)
-      const daylight = Math.min(1, background.r + background.g)
-      u.zenith.value.copy(light.ambient.color).multiplyScalar(0.18 + 0.82 * daylight)
-      u.lightTint.value.copy(light.sun.color).multiplyScalar(daylight)
-      u.steps.value = layers ? 4 : 24
+      const w = Math.ceil(this.size.x / 2)
+      const h = Math.ceil(this.size.y / 2)
+      this.sky.setSize(w, h)
+      const from = Math.min(h - 1, Math.max(0, Math.floor(row * h) - UNDER))
+      this.sky.scissorTest = true
+      this.sky.scissor.set(0, from, w, h - from)
+      this.bend.value = bend
+      this.focusXZ.value.set(crest.x, crest.z)
+      this.steps.value = steps
       renderer.setRenderTarget(this.sky)
       this.march.render(renderer)
     }
@@ -229,9 +186,6 @@ export class CloudLayer {
   dispose(): void {
     this.hide()
     this.uniforms.cloud.uCloudField.value = null
-    this.backdrop.removeFromParent()
-    this.backdrop.geometry.dispose()
-    this.backdrop.material.dispose()
     for (const q of [this.bake, this.march]) {
       q.material.dispose()
       q.dispose()

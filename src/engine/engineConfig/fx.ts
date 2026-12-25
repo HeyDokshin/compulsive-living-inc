@@ -18,8 +18,26 @@ export const fxConfig = z
     sky: z
       .object({
         enabled: z.boolean().default(true),
-        cloudMode: z.enum(['off', 'layers', 'volume']).default('off'),
+        cloudMode: z.enum(['off', 'layers', 'volume']).default('volume'),
         cloudAltitude: z.number().min(6).max(40).default(11).meta({ step: 0.5 }),
+        /** How finely the clouds are drawn: looks into them along a line of sight. */
+        cloudSteps: z.number().int().min(4).max(48).default(24).meta({ label: 'cloud steps', step: 1 }),
+        /** The clouds come out of the haze over the sea in this much of the sky (radians). */
+        cloudHaze: z.number().min(0.001).max(0.5).default(0.02).meta({ label: 'cloud haze', step: 0.005 }),
+        /** The sky deepens from the horizon up over this much of it (radians: under the usual pitch some 0.17 of it shows). */
+        gradient: z.number().min(0.02).max(2).default(0.2).meta({ label: 'sky gradient', step: 0.01 }),
+        /** A closed sky: how bright it is high up (× the day's horizon), and how much darker over the sea. */
+        closedSky: z.number().min(0).max(1).default(0.58).meta({ label: 'closed sky', step: 0.02 }),
+        closedEdge: z.number().min(0).max(1).default(0.22).meta({ label: 'closed sky, over the sea', step: 0.02 }),
+        /** The sun and the moon as they are drawn: how big (degrees from the middle), how high over the horizon they climb and how far round they go (degrees: the picture is some 38 wide). */
+        sunSize: z.number().min(0).max(5).default(0.9).meta({ label: 'sun disc°', step: 0.05 }),
+        sunHigh: z.number().min(1).max(80).default(12.5).meta({ label: 'sun climbs°', step: 0.5 }),
+        moonSize: z.number().min(0).max(5).default(1.1).meta({ label: 'moon disc°', step: 0.05 }),
+        moonHigh: z.number().min(1).max(80).default(5.4).meta({ label: 'moon climbs°', step: 0.5 }),
+        bodyArc: z.number().min(0).max(180).default(24).meta({ label: 'sun and moon go round°', step: 1 }),
+        /** Stars: how bright, how big (degrees). */
+        stars: z.number().min(0).max(4).default(1.7).meta({ step: 0.05 }),
+        starSize: z.number().min(0.01).max(0.5).default(0.05).meta({ label: 'star size°', step: 0.005 }),
         /** The horizon's colour between the day-cycle sky (0) and background (1). */
         horizonMix: z.number().min(0).max(1).default(0.55).meta({ label: 'horizon mix', step: 0.01 }),
         horizonFalloff: z.number().min(0.1).max(3).default(0.5).meta({ label: 'horizon falloff', step: 0.05 }),

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import JSON5 from 'json5'
+import { readFileSync } from 'node:fs'
+import { TypeSchema } from '../../../src/plugins/weather/config'
+import { repoPath } from '../../helpers/content'
 import { dayWeather, rainedOn, weatherAt, weightAt } from '../../../src/plugins/weather/forecast'
 import { daylightAt, LiveWeather, momentAt, parseHourly, parsePlace, parseSun, rainyDays, typeFor } from '../../../src/plugins/weather/live'
 
@@ -215,5 +218,18 @@ describe('real weather', () => {
     expect(w.due(START + 11 * 60_000)).toBe(true)
     down.mockReturnValue(true)
     expect(await w.update(START + 11 * 60_000)).toBe(true)
+  })
+})
+
+describe('the sky of each weather', () => {
+  const all = (JSON5.parse(readFileSync(repoPath('content/weather/weather.types.json5'), 'utf8')) as unknown[]).map((w) => TypeSchema.parse(w))
+  it('nothing falls from a clear sky, and a storm, snow and fog close it', () => {
+    for (const w of all) if (w.precipitation !== 'none' || w.mist >= 0.4) expect(w.cover, w.id).toBeGreaterThanOrEqual(0.6)
+    for (const id of ['weather:downpour', 'weather:storm', 'weather:snow', 'weather:snowfall', 'weather:fog'])
+      expect(all.find((w) => w.id === id)?.cover, id).toBe(1)
+  })
+  it('the shadows of clouds pass only where there is sun between them', () => {
+    for (const w of all) if (w.precipitation !== 'none') expect(w.clouds, w.id).toBe(0)
+    expect(TypeSchema.parse({ id: 'a:b', name: 'x' }).cover, 'as `clouds` if not said').toBeUndefined()
   })
 })

@@ -448,9 +448,9 @@ try {
                   cloudCover: r.cloudCover,
                   cloudStrength: r.clouds,
                   cloudDrift: r.uniforms.gi.uCloudAt.value.toArray(),
-                  cloudActive: r.cloudLayer?.visible ?? false,
-                  cloudBase: r.cloudLayer?.view.uCloudBase.value ?? 0,
-                  cloudSlope: r.cloudLayer?.view.uCloudSlope.value.toArray(),
+                  cloudActive: r.sky.clouded,
+                  cloudBase: r.uniforms.cloud.uCloudBase.value,
+                  cloudSlope: r.uniforms.cloud.uCloudSlope.value.toArray(),
                   foliageLight: render.vegetation.foliageLight,
                   sceneReflections: render.water.sceneReflections,
                   camera: [r.iso.viewYaw, r.iso.viewPitch],
@@ -490,7 +490,7 @@ try {
         // occlude much more light than gaps, even allowing for the slanted sun.
         metrics.cloudOcclusion = await page.evaluate(() => {
           const r = globalThis.game.renderer
-          const tile = r.cloudLayer.tile
+          const tile = r.sky.layer.tile
           const pixels = new Uint8Array(tile.width * tile.height * 4)
           r.renderer.readRenderTargetPixels(tile, 0, 0, tile.width, tile.height, pixels)
           let dense = 0,
