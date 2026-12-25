@@ -3,7 +3,7 @@
 // its recipe is shared. `unique`: never sold, never in ordinary letters.
 {
   entries: [
-    { id: 'stories:hammock', name: 'Гамак с фонарём', description: 'Подарок Пончика. Засыпают в нём раньше, чем успевают лечь.', model: 'stories:hammock', price: 1600, unique: true, glow: { color: '#ffcf7a', size: 2.4, x: 0.29, y: 0.85 }, moves: { lantern: { as: 'sway' } },
+    { id: 'stories:hammock', name: 'Гамак с фонарём', description: 'Подарок Пончика. Засыпают в нём раньше, чем успевают лечь.', model: 'stories:hammock', tall: 1.2, price: 1600, unique: true, glow: { color: '#ffcf7a', size: 2.4, x: 0.29, y: 0.85 }, moves: { lantern: { as: 'sway' } },
       variants: [
         { id: 'plain', name: 'льняной', palette: { p: '#d8c8a8', P: '#bfae8c' } },
         { id: 'quiet', name: 'тихий синий', palette: { p: '#6a86b8', P: '#5670a0' } },
@@ -51,7 +51,7 @@
         { id: 'walnut', name: 'ореховая', palette: { p: '#8f5e3c', P: '#744a2e' } },
         { id: 'mint', name: 'мятная', palette: { p: '#a8dcc8', P: '#8cc4ae' } },
       ] },
-    { id: 'stories:start_arch', name: 'Стартовая арка', description: 'Подарок Прыга. Бежать не обязательно.', model: 'stories:start_arch', price: 1600, unique: true,
+    { id: 'stories:start_arch', name: 'Стартовая арка', description: 'Подарок Прыга. Бежать не обязательно.', model: 'stories:start_arch', tall: 1.3, price: 1600, unique: true,
       variants: [
         { id: 'plain', name: 'простая', palette: { p: '#e8dcc4', P: '#c8bca4' } },
         { id: 'festival', name: 'праздничная', palette: { p: '#f07a6a', P: '#6ab0e0' } },

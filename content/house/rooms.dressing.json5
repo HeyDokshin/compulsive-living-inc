@@ -1,0 +1,14 @@
+// What is stowed in a tent, under its slopes where nobody stands up (only looks; models: tools/models/camp.py, the fields: content/shop/rooms.dressing.json5).
+// A side's things stand behind the line of its wall (`out` below 0), where the cloth comes down.
+{
+  entries: [
+    { id: 'house:tent_bedroll', set: 'house:tent', model: 'house:camp_bedroll', wall: 'west', stays: true, at: [[1.75, 0, -0.22, 3]] },
+    { id: 'house:tent_blankets', set: 'house:tent', model: 'house:camp_blankets', wall: 'west', stays: true, at: [[2.75, 0, -0.22, -4]] },
+    { id: 'house:tent_flowers', set: 'house:tent', model: 'house:camp_flowers', wall: 'west', stays: true, at: [[3.55, 0, -0.2]] },
+    { id: 'house:tent_rope', set: 'house:tent', model: 'house:camp_rope', wall: 'west', stays: true, at: [[4.35, 0, -0.22]] },
+    { id: 'house:tent_kitchen', set: 'house:tent', model: 'house:camp_kitchen', wall: 'east', stays: true, at: [[1.8, 0, -0.24]] },
+    { id: 'house:tent_books', set: 'house:tent', model: 'house:camp_books', wall: 'east', stays: true, at: [[2.65, 0, -0.2]] },
+    { id: 'house:tent_rucksack', set: 'house:tent', model: 'house:camp_rucksack', wall: 'east', stays: true, at: [[3.55, 0, -0.24, -6]] },
+    { id: 'house:tent_bunting', set: 'house:tent', model: 'house:camp_bunting', wall: 'north', at: [[3, 1.98, 0.13]] },
+  ],
+}

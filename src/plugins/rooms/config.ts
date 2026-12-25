@@ -3,6 +3,8 @@ import { z } from '@sdk'
 
 const Hex = z.string()
 
+const Cover = z.object({ material: z.string(), color: Hex })
+
 /** The light of a room's lanterns (dressing that is a `lamp`). */
 export const Lanterns = z.object({
   /** Their color, how bright by day and in the middle of the night, how far they light (blocks). */
@@ -104,6 +106,41 @@ export const Config = z.object({
       leaves: z.number().min(0).max(1).default(0.14).meta({ label: 'leaf shade', step: 0.01 }),
       leafSize: z.number().min(0.1).max(4).default(1).meta({ label: 'leaf size', step: 0.05 }),
       leafSpeed: z.number().min(0).max(2).default(0.12).meta({ label: 'leaf stir', step: 0.01 }),
+    })
+    .prefault({}),
+  /** Rooms that are tents (`tent` of a shell). */
+  tent: z
+    .object({
+      /** The cloth stands so far from the middle, goes straight up to the eave and leans in to the ridge; the slopes hang through by `sag` (blocks). */
+      half: z.number().min(2).max(6).default(2.55).meta({ step: 0.05 }),
+      eave: z.number().min(0).max(2).default(0.7).meta({ step: 0.05 }),
+      ridge: z.number().min(2).max(6).default(3.25).meta({ step: 0.05 }),
+      sag: z.number().min(0).max(0.6).default(0.15).meta({ step: 0.01 }),
+      /** How high a side rolled up before the camera still stands. */
+      rolled: z.number().min(0.1).max(1).default(0.36).meta({ step: 0.02 }),
+      /** How much of the day shines through the cloth, and how much more with the sun behind it. */
+      through: z.number().min(0).max(1).default(0.36).meta({ label: 'light through', step: 0.02 }),
+      behind: z.number().min(0).max(1).default(0.34).meta({ label: 'sun behind', step: 0.02 }),
+      /** How far a breeze moves the cloth (blocks) and swings the lantern (radians). */
+      stir: z.number().min(0).max(0.2).default(0.022).meta({ step: 0.002 }),
+      swing: z.number().min(0).max(0.5).default(0.05).meta({ step: 0.01 }),
+      /** The lantern hangs so far under the ridge; how bright it lights and how far (blocks). */
+      drop: z.number().min(0).max(2).default(0.3).meta({ step: 0.05 }),
+      lantern: z.number().min(0).max(8).default(1.5).meta({ label: 'lantern light', step: 0.05 }),
+      reach: z.number().min(0.5).max(12).default(6).meta({ step: 0.1 }),
+      /** What hangs there (half a block high, standing on its foot). */
+      lamp: z.string().default('house:camp_lantern'),
+      /** The sheet on the ground, its folded edge, the poles, the ropes and ties, the ground it stands on (and under snow). */
+      ground: Cover.default({ material: 'core:canvas', color: '#fbe3b8' }),
+      hem: Cover.default({ material: 'core:canvas', color: '#c99c62' }),
+      pole: Cover.default({ material: 'core:wood', color: '#e6c39a' }),
+      rope: Cover.default({ material: 'core:canvas', color: '#ead2a0' }),
+      lawn: Cover.default({ material: 'core:grass', color: '#ffffff' }),
+      lawnInWinter: Cover.default({ material: 'core:snow_crust', color: '#e8f0fa' }),
+      /** The air under the cloth, unless the room brings its own `mood`: the day comes in soft and warm. */
+      air: z
+        .object({ color: Hex, tint: z.number().min(0).max(1), ambient: z.number().min(0).max(4), sun: z.number().min(0).max(2) })
+        .default({ color: '#ffe2b4', tint: 0.45, ambient: 1.3, sun: 0.55 }),
     })
     .prefault({}),
   /** Lamps on the walls: their color and their glow. */

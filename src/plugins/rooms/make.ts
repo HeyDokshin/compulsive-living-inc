@@ -7,7 +7,7 @@ import type { Material, Obj, Surface, Three } from './types'
 type Geometry = InstanceType<Three['Mesh']>['geometry']
 
 export interface Maker {
-  surface(s: Surface, opts?: { side?: Material['side']; vertexColors?: boolean }): Material
+  surface(s: Surface, opts?: { side?: Material['side']; vertexColors?: boolean }): InstanceType<Three['MeshLambertMaterial']>
   geometry(b: MeshBuilder): Geometry
   /** Null: there is nothing in it. */
   mesh(b: MeshBuilder, mat: Material, parent: Obj): InstanceType<Three['Mesh']> | null
@@ -33,7 +33,7 @@ export function maker(api: PluginApi, cfg: Config): Maker {
           side: opts.side ?? T.FrontSide,
         }),
       )
-      return finishes.get(own(m), s.finish)
+      return finishes.get(own(m), s.finish) as typeof m
     },
     geometry: (b) => {
       const g = own(new T.BufferGeometry())

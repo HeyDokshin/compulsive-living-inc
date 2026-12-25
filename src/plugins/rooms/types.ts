@@ -59,8 +59,18 @@ export interface ShellSpec {
   /** Its own air at any hour (a dim blue aquarium, a warm glasshouse): the light everywhere turns to `color` by `tint` (0…1);
    * how bright it is and how much of the sun is left (1 = as they come). */
   mood?: { color: string; tint: number; ambient?: number; sun?: number }
+  /** A tent over the same cells instead of walls: `look`, `windows` and `lamps` are not drawn; the first of `doors` is the way in. */
+  tent?: TentForm
   /** What dresses it: a set of the registry `rooms:dressing`. */
   dressing?: RoomDressing
+}
+
+/** What makes a tent this one's; the rest (poles, ropes, the grass round it) is the kit's `tent`. */
+export interface TentForm {
+  /** Its stripes: their colour, and the one between them that its ends are of too. */
+  cloth: readonly [string, string]
+  /** The sheet on the ground. */
+  ground?: Surface
 }
 
 export interface RoomDressing {
@@ -116,6 +126,8 @@ export interface Shell {
 export interface RoomsKit {
   /** Draw a room's shell (until `dispose`). */
   build(spec: ShellSpec): Shell
+  /** In a room that is a tent: how high the cloth hangs over what reaches from x0 to x1 (world), at its lowest. */
+  underCloth(box: RoomBox, x0: number, x1: number): number
 }
 
 export type Three = PluginApi['render']['three']

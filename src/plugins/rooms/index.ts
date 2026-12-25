@@ -15,13 +15,15 @@ import { drawDressing, type Dressing } from './drawDressing'
 import { maker } from './make'
 import { canvasTextures } from './pictures'
 import { dayBlend } from './shell'
+import { drawTent } from './tent'
+import { clothHeight, tentIn } from './tentShape'
 import type { Drawn, DrawnRoom, Now, RoomsKit, ShellSpec } from './types'
 import { drawWalls } from './walls'
 import { lightDirection } from './windowLight'
 
 export type { RoomBox } from './shell'
 export type { DressingDef } from './dressing'
-export type { BuiltIn, Flight, RoomDressing, RoomsKit, Shell, ShellLook, ShellSpec, StairLook, Surface, Well } from './types'
+export type { BuiltIn, Flight, RoomDressing, RoomsKit, Shell, ShellLook, ShellSpec, StairLook, Surface, TentForm, Well } from './types'
 
 declare module '@sdk' {
   interface Services {
@@ -69,11 +71,15 @@ export default definePlugin({
 
     const dressing = api.createRegistry<DressingDef>('rooms:dressing', DressingSchema)
     const kit: RoomsKit = {
+      underCloth: (box, x0, x1) => {
+        const { x } = tentIn(box)
+        return clothHeight(cfg.tent, Math.max(Math.abs(x0 - x), Math.abs(x1 - x)))
+      },
       build: (spec) => {
         const root = api.render.add(new T.Group(), { cull: true })
         root.name = 'room-shell'
         const room: DrawnRoom = { api, cfg, T, tex, spec, root, make: maker(api, cfg) }
-        const l: Live = { spec, lights: true, drawn: drawWalls(room), dressing: drawDressing(room, dressing.all()) }
+        const l: Live = { spec, lights: true, drawn: spec.tent ? drawTent(room, spec.tent) : drawWalls(room), dressing: drawDressing(room, dressing.all()) }
         live.add(l)
         return {
           setLights: (on) => void (l.lights = on),
@@ -97,7 +103,7 @@ export default definePlugin({
       (st) => {
         if (!api.interiors.current) return st
         for (const l of live) {
-          const { night, underground, mood } = l.spec
+          const { night, underground, mood = l.spec.tent && cfg.tent.air } = l.spec
           if (mood) {
             tint.set(mood.color)
             st.sky.lerp(tint, mood.tint)
@@ -145,6 +151,7 @@ export default definePlugin({
         const wet = w && w.precipitation === 'rain' ? Math.min(1, 0.5 + w.intensity * 0.5) : 0
         now.rain += (wet - now.rain) * Math.min(1, dt * 0.8)
         now.grey = w ? 1 - Math.min(0.6, (1 - w.light.sun) * 0.7) : 1
+        now.wind = api.render.weather.gust(0, 0)
         tex.rain.offset.y = (tex.rain.offset.y + dt * 0.35) % 1
         // the walls towards the camera are low: in a close-up, towards where that looks from
         const cam = api.render.camera

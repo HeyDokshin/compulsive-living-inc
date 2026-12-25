@@ -14,7 +14,6 @@ import {
   basementStairs,
   basementWell,
   behind,
-  moveToWall,
   onSteps,
   planRoom,
   stairsUp,
@@ -30,6 +29,7 @@ import { roomMaker } from './clearing'
 import { Config } from './config'
 import { ATTIC, BASEMENT, HOME, ROOM_NAMES, ROOMS, SIDE_ROOM, type Room } from './ids'
 import { choices, setupInterior } from './interior'
+import { setupMoving } from './moving'
 import { setupLetterbox } from './letterbox'
 import { Mailbox } from './mailbox'
 import { drawHouse, growHouse, mailboxCell } from './grown'
@@ -47,6 +47,8 @@ export interface LevelDef extends RegistryEntry {
   name: string
   model: string
   room: { w: number; d: number }
+  /** Its room is a tent of this cloth: no wallpaper, no windows. */
+  tent?: { cloth: [string, string] }
   /** An attic up the stairs (cells, walls included). */
   attic?: { w: number; d: number }
   /** The basement that can be dug under it, and what that costs. */
@@ -125,6 +127,7 @@ export default definePlugin({
         name: z.string(),
         model: z.string(),
         room: z.object({ w: z.number().int(), d: z.number().int() }),
+        tent: z.object({ cloth: z.tuple([z.string(), z.string()]) }).optional(),
         attic: z.object({ w: z.number().int(), d: z.number().int() }).optional(),
         basement: z.object({ w: z.number().int(), d: z.number().int(), cost: z.number().int().min(0) }).optional(),
         cost: z.number().int().min(0),
@@ -195,6 +198,9 @@ export default definePlugin({
     api.services.provide('house:info', { level: () => state.value.level, debt: () => state.value.debt, basement: () => state.value.basement })
 
     const levelDef = (n = state.value.level) => levels.all().find((l) => l.level === n)
+    /** The cloth, while home is a tent. */
+    const tent = () => levelDef()?.tent
+    const windowed = (room: Room) => room !== BASEMENT && !(room === HOME && tent())
     const plan = (room: Room = HOME): RoomPlan => {
       const l = levelDef()
       const a = areaOf(room)
@@ -351,6 +357,7 @@ export default definePlugin({
         ...(steps.some((st) => !st.landing) || under
           ? { foundation: { surface: room === ATTIC ? (surface(wallOf(HOME), 'wall')?.look ?? cfg.stairs) : cfg.footings, depth: cfg.footings.depth } }
           : {}),
+        ...(room === HOME && tent() ? { tent: tent(), dressing: { set: 'house:tent' } } : {}),
         underground: under,
         lamps: under ? lampsOf(p).map(cell) : [],
       })
@@ -408,6 +415,7 @@ export default definePlugin({
           }
         }
       makeRoom(room)
+      if (room === HOME) moving.tidy()
       showShell()
     }
     const makeRoom = roomMaker<Room>(api, {
@@ -416,6 +424,7 @@ export default definePlugin({
       doorSteps: (room) => doorsIn(room).map((d) => stepIn(plan(room), d.wall)),
       hidden: (room) => hidden(room),
     })
+    const moving = setupMoving(api, { plan, floorY: cfg.floorY + 1, tent: () => !!tent() })
     // nobody steps onto them (or off a rail) by themselves, however low they are there
     api.hooks.tap('movement:blocked', (no, { x, z }) => {
       if (no || !ways) return no
@@ -670,19 +679,6 @@ export default definePlugin({
       for (const h of homes()) drawHouse(api, h, { size: cfg.size, model: houseModel() })
     }
 
-    /** Pictures and shelves go out with the walls they hang on, when rooms grow from what they `before` were. */
-    const rehang = (before: RoomPlan[]) => {
-      for (const e of api.entities.query('decor', 'transform')) {
-        const i = ROOMS.findIndex((room) => room === api.interiors.roomAt(e.transform.x, e.transform.z))
-        if (i < 0 || decor().get(e.decor.piece)?.layer !== 'wall') continue
-        const a = areaOf(ROOMS[i]!)
-        const at = moveToWall(before[i]!, plan(ROOMS[i]!), Math.floor(e.transform.x) - a.x, Math.floor(e.transform.z) - a.z)
-        if (!at) continue
-        e.transform.x = a.x + at.x + 0.5
-        e.transform.z = a.z + at.z + 0.5
-        api.world.updateBlocker(e)
-      }
-    }
     setupWorks(api, {
       state,
       set,
@@ -693,7 +689,7 @@ export default definePlugin({
       grown: (change) => {
         const before = ROOMS.map((room) => plan(room))
         change()
-        rehang(before)
+        moving.grow(before)
         if (here()) build()
       },
     })
@@ -711,7 +707,7 @@ export default definePlugin({
       const next = levelDef(s.level + 1)
       const before = ROOMS.map((room) => plan(room))
       set({ level: next ? s.level + 1 : s.level, readyDay: -1 })
-      rehang(before)
+      moving.grow(before)
       refreshHouse()
       if (here()) build()
       const done = next?.attic ? 'Готово: {name}! Наверх — по лестнице у задней стены.' : 'Готово: {name}! Комната стала больше.'
@@ -803,7 +799,7 @@ export default definePlugin({
       label: () => (state.value.curtains ? t('Открыть шторы') : t('Задёрнуть шторы')),
       when: (ctx) => {
         const room = here()
-        return !!room && room !== BASEMENT && windowsOf(plan(room), hidden(room)).some((c) => c.x === ctx.x - areaOf(room).x && c.z === ctx.z - areaOf(room).z)
+        return !!room && windowed(room) && windowsOf(plan(room), hidden(room)).some((c) => c.x === ctx.x - areaOf(room).x && c.z === ctx.z - areaOf(room).z)
       },
       run: () => void set({ curtains: !state.value.curtains }),
     })
@@ -814,6 +810,10 @@ export default definePlugin({
       const f = finishes.get(slot?.id ?? '')
       const room = here()
       if (!f || !slot || !room) return false
+      if (room === HOME && tent()) {
+        api.ui.toast(t('house.tent.noFinish'))
+        return false
+      }
       const old = f.kind === 'wall' ? wallOf(room) : floorOf(room)
       const key = dyeKey(room, f.kind)
       const o = own(room)
@@ -851,7 +851,8 @@ export default definePlugin({
         return (
           room && {
             name: t(ROOM_NAMES[room]),
-            windows: room !== BASEMENT,
+            windows: windowed(room),
+            canvas: room === HOME && !!tent(),
             wall: wallOf(room),
             floor: floorOf(room),
           }

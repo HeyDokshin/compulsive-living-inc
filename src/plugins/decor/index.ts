@@ -11,7 +11,8 @@ import { type Finish, registerStrings, definePlugin, phrase, t as tr, z, type En
 import { DECOR_SAVED, DecorComponent } from './component'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
-import { MovesSchema, MovingConfig, setupMoving, type Moves } from './moving'
+import { MovingConfig, setupMoving, type Moves } from './moving'
+import { PieceSchema } from './schema'
 import { SettleConfig, setupSettle } from './settle'
 import { fits, topmost, type Layer, type Placed } from './layers'
 import { inRooms } from '@shared/roomList'
@@ -51,6 +52,8 @@ export interface PieceDef extends RegistryEntry {
   layer: Layer
   /** Tables: height of the top other pieces stand on (blocks). */
   surface: number
+  /** How high it is (blocks), if that is more than a room's lowest places have (1.15; tests/plugins/decor/tall.test.ts). */
+  tall?: number
   /** Only inside rooms (wall pieces). */
   indoor: boolean
   /** Light enough to push and pull along the ground. */
@@ -134,57 +137,15 @@ declare module '@sdk' {
      * it is — nothing offers to take, turn or push it — and doesn't count as the player's furnishing.
      */
     'decor:fixed': { value: boolean; ctx: { entity: Entity } }
+    /**
+     * Is there room for this piece here (a low ceiling, a wall nothing hangs on)? Its middle, its foot, how far it
+     * reaches along x. Asked wherever a piece is put down or moved to.
+     */
+    'decor:fits': { value: boolean; ctx: { piece: PieceDef; x: number; y: number; z: number; w: number } }
     /** May this placed piece be pushed about? */
     'decor:canPush': { value: boolean; ctx: { entity: Entity } }
   }
 }
-
-const PieceSchema = z.looseObject({
-  id: z.string(),
-  tags: z.array(z.string()).optional(),
-  name: z.string(),
-  description: z.string().optional(),
-  model: z.string(),
-  price: z.number().int().min(0).default(100),
-  stack: z.number().int().min(1).default(1),
-  blocker: z.boolean().default(true),
-  /** Something round on its spot (a post, a pot): one walks past its sides, this far from its middle. */
-  round: z.number().min(0.05).max(0.49).optional(),
-  layer: z.enum(['floor', 'rug', 'top', 'wall']).default('floor'),
-  surface: z.number().min(0).max(2).default(0),
-  indoor: z.boolean().default(false),
-  push: z.boolean().default(false),
-  size: z.tuple([z.number().min(0.2).max(4), z.number().min(0.2).max(4)]).optional(),
-  unique: z.boolean().default(false),
-  given: z.boolean().default(false),
-  glow: z
-    .object({
-      color: z.string(),
-      size: z.number().default(2),
-      x: z.number().default(0),
-      y: z.number().default(1),
-      z: z.number().default(0),
-      flicker: z.boolean().default(false),
-      shade: z.boolean().default(false),
-    })
-    .optional(),
-  sound: z.object({ id: z.string(), every: z.number().min(0.1).default(1), jitter: z.number().min(0).default(0) }).optional(),
-  moves: MovesSchema.optional(),
-  parts: z
-    .array(z.object({ zone: z.enum(['a', 'b', 'c']), kind: z.enum(['wood', 'cloth', 'metal']), label: z.string(), main: z.boolean().default(false) }))
-    .min(1)
-    .optional(),
-  variants: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string().default(''),
-        palette: z.record(z.string(), z.string()).default({}),
-        choice: z.record(z.string(), z.string()).optional(),
-      }),
-    )
-    .min(1),
-})
 
 const FinishSchema = z.object({
   id: z.string(),
@@ -463,8 +424,9 @@ export default definePlugin({
       }
       return true
     }
-    /** Where a piece would go in a cell (its middle, base height), or null. `actorY` = the floor the actor stands on. */
-    const spotFor = (piece: PieceDef, x: number, z: number, actorY: number, anywhere = false, rotY = 0, wx = 1, wz = 1): Spot | null => {
+    const suits = (piece: PieceDef, x: number, y: number, z: number, rotY: number) =>
+      api.hooks.run('decor:fits', true, { piece, x, y, z, w: turnedSize(piece.size ?? ONE, rotY)[0] })
+    const standFor = (piece: PieceDef, x: number, z: number, actorY: number, anywhere: boolean, rotY: number, wx: number, wz: number): Spot | null => {
       const middle = (y: number | null): Spot | null => (y === null ? null : { x: x + 0.5, y, z: z + 0.5 })
       const room = api.interiors.current
       if (!anywhere && (room ? !inRooms(cfg.rooms, room) : piece.indoor)) return null
@@ -494,6 +456,11 @@ export default definePlugin({
           return middle(api.world.isSolid(x, y, z) && api.world.isSolid(x, y + 1, z) ? y + cfg.wallHeight : null)
         }
       }
+    }
+    /** Where a piece would go in a cell (its middle, base height), or null. `actorY` = the floor the actor stands on. */
+    const spotFor = (piece: PieceDef, x: number, z: number, actorY: number, anywhere = false, rotY = 0, wx = 1, wz = 1): Spot | null => {
+      const at = standFor(piece, x, z, actorY, anywhere, rotY, wx, wz)
+      return at && suits(piece, at.x, at.y, at.z, rotY) ? at : null
     }
     const blockerOf = (piece: PieceDef, rotY: number): Entity['blocker'] => {
       const [w, d] = turnedSize(piece.size ?? ONE, rotY)
@@ -554,6 +521,7 @@ export default definePlugin({
         if (!t || !roomFor(sizeOf(piece), x, z, t.rotY, t.y, piece, by) || api.interiors.roomAt(x, z) !== api.interiors.roomAt(t.x, t.z)) return null
         const top = topOf(piece)
         const moved = top ? [piece, top] : [piece]
+        if (moved.some((e) => !suits(pieceOf(e.decor!.piece)!, x, e.transform!.y, z, e.transform!.rotY))) return null
         for (const e of moved) {
           e.transform!.x = x
           e.transform!.z = z
