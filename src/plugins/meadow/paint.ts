@@ -158,7 +158,6 @@ export class Paint {
     for (const k of [Kind.Tuft, Kind.Turf, Kind.Plume]) this.looks[k]!.soil = c.soil.share
     this.looks[Kind.Lily]!.drift = c.sway * 0.15
     this.shared.uDry.value.set(c.grassDry)
-    this.shared.uTakesShade.value.set(c.shade.root, c.shade.tip)
     this.tone.set(c.soil.tone)
     const w = this.weed
     const wc = c.weeds
@@ -181,10 +180,12 @@ export class Paint {
     this.season(this.seasonNow, models)
   }
 
-  /** Every frame: the lawn's colour as the season has it now, for the roots of what grows in it. */
+  /** Every frame: the lawn's colour as the season has it now, for the roots of what grows in it; and how much of the corners' shade it takes. */
   soil(): void {
-    const { block } = this.cfg.soil
-    const ground = this.api.render.ground
+    const { soil, shade } = this.cfg
+    const { block } = soil
+    const { ground, shadeByAlpha } = this.api.render
+    this.shared.uTakesShade.value.set(shadeByAlpha ? shade.root : 1, shadeByAlpha ? shade.tip : 1)
     const { uSoilSunny: sunny, uSoilShady: shady } = this.shared
     ground.lawnColor(block, 0, sunny.value).multiply(this.tone)
     ground.lawnColor(block, 1, shady.value).multiply(this.tone)

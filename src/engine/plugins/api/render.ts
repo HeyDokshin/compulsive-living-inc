@@ -78,6 +78,11 @@ export interface RenderApi {
     setZoom(zoom: number): void
     /** How many plants to draw as geometry (grass blades, clover…), as a share of the full count: set by the quality level. */
     readonly vegetationDensity: number
+    /**
+     * May an opaque material write into its alpha how much of the corners' shade it takes (0…1)? That shade blackens
+     * thin things standing close (grass). When false nothing reads the alpha: leave it 1, or the thing shines through.
+     */
+    readonly shadeByAlpha: boolean
     /** The grass alone, over that: how many times thicker it stands (tufts, blades of turf). Set by the quality level. */
     readonly grassDensity: number
     /** Screen pixels per block at the current zoom (detail decisions: texture sizes, fur). */
@@ -358,6 +363,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         const free = field.dispose.bind(field)
         field.dispose = track(free)
         return field
+      },
+      get shadeByAlpha() {
+        const { pipeline, hdr } = game.renderer
+        return pipeline === 'hdr' && !!hdr?.readsShare
       },
       get vegetationDensity() {
         return game.engineConfig.render.vegetation.density

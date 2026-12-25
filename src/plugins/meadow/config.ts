@@ -57,13 +57,12 @@ export const Config = z.object({
     .prefault({}),
   /**
    * How much of the corners' shade (ambient occlusion) thin plants take at the root and at the tip: that shade is worked out
-   * from the picture's depth, takes a blade leaning over for a ceiling and blackens it. Under 1 only with a picture that
-   * reads it out of the alpha (0.6 and 0.1 are right then); one that does not would show the grass far too bright.
+   * from the picture's depth, takes a blade leaning over for a ceiling and blackens it.
    */
   shade: z
     .object({
-      root: z.number().min(0).max(1).default(1).meta({ label: 'corner shade at the root', step: 0.05 }),
-      tip: z.number().min(0).max(1).default(1).meta({ label: 'corner shade at the tip', step: 0.05 }),
+      root: z.number().min(0).max(1).default(0.6).meta({ label: 'corner shade at the root', step: 0.05 }),
+      tip: z.number().min(0).max(1).default(0.1).meta({ label: 'corner shade at the tip', step: 0.05 }),
     })
     .prefault({}),
   grassDry: color().default('#d4c36e'),

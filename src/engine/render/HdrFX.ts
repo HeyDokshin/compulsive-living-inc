@@ -28,6 +28,7 @@ import {
   type Effect,
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
+import { readShare } from './cornerShade'
 import { upscaleSharpen } from './pixelBudget'
 import { SharpenEffect } from './sharpen'
 import { smaa } from './smaa'
@@ -138,6 +139,11 @@ export class HdrFX {
   static supported(renderer: WebGLRenderer): boolean {
     const ext = renderer.extensions
     return ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float')
+  }
+
+  /** Is what an opaque thing wrote in its alpha read as its share of the corners' shade (cornerShade.ts)? */
+  get readsShare(): boolean {
+    return this.ao.enabled
   }
 
   /** Where the scene is drawn (materials are compiled for it). */
@@ -378,6 +384,7 @@ export class HdrFX {
       const { ao, haze } = this.cfg
       this.ao.configuration.aoRadius = ao.closeRadius + (ao.radius - ao.closeRadius) * airInFront(away, haze.clear, haze.full)
     }
+    readShare(this.ao)
     if (!this.island || !this.optics) {
       this.composer.render(dt)
       return
