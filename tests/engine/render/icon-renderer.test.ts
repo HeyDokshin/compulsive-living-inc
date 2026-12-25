@@ -1,20 +1,24 @@
-/** Bag icons (render/IconRenderer.ts): what draws them is linked in the background first, once for each material. */
-import { BoxGeometry, type Color, Group, Mesh, MeshLambertMaterial, type Object3D } from 'three'
+/** Bag icons (render/IconRenderer.ts): what draws them is linked in the background first, once for each material; a picture on a thing is seen. */
+import { BoxGeometry, type Camera, type Color, Group, Mesh, MeshLambertMaterial, type Object3D } from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import { IconRenderer } from '../../../src/engine/render/IconRenderer'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
 afterEach(() => void vi.unstubAllGlobals())
 
-it('waits for its programs before it draws, asks for them once, and gives the game its target back', async () => {
+/** A page to make the picture on. */
+const page = () =>
   vi.stubGlobal('document', {
     createElement: () => ({
       getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: () => {} }),
       toDataURL: () => 'data:icon',
     }),
   })
+
+it('waits for its programs before it draws, asks for them once, and gives the game its target back', async () => {
+  page()
   const material = new MeshLambertMaterial()
-  const library = { getModel: () => Promise.resolve({}), createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), material)) as Object3D }
+  const library = { getModel: () => Promise.resolve({ def: {} }), createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), material)) as Object3D }
   const did: string[] = []
   const screen = { name: 'the game’s' }
   let target: unknown = screen
@@ -42,4 +46,30 @@ it('waits for its programs before it draws, asks for them once, and gives the ga
   expect(did).toEqual(['link', 'draw', 'read', 'draw', 'read'])
   expect(target).toBe(screen)
   expect(renderer.info.render.calls).toBe(7)
+})
+
+it('looks at a thing with a picture on it more from in front', async () => {
+  page()
+  const sign = { made: { shapes: [{ is: 'panel', face: 'test:sign' }], parts: {} } }
+  const library = {
+    getModel: (id: string) => Promise.resolve({ def: id === 'test:sign' ? sign : {} }),
+    createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), new MeshLambertMaterial())) as Object3D,
+  }
+  const from: number[] = []
+  const renderer = {
+    getRenderTarget: () => null,
+    setRenderTarget: () => {},
+    getClearColor: (c: Color) => c,
+    getClearAlpha: () => 1,
+    setClearColor: () => {},
+    clear: () => {},
+    info: { render: { calls: 0, triangles: 0 } },
+    compileAsync: () => Promise.resolve(),
+    render: (_: unknown, { position }: Camera) => void from.push(position.x / position.z),
+    readRenderTargetPixelsAsync: () => Promise.resolve(),
+  }
+  const icons = new IconRenderer(createSceneUniforms(), renderer as never, library as never, 8)
+  for (const id of ['test:stone', 'test:sign']) await icons.draw(id, undefined, 'iso')
+  expect(from[0]).toBeCloseTo(1)
+  expect(from[1]).toBeLessThan(0.6)
 })
