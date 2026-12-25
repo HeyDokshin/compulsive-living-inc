@@ -156,6 +156,8 @@ try {
     globalThis.game.ui.close()
   })
   await cmd('weather clear')
+  // (the date too: `seasons` on its own lasts half a minute, and the rest of the route would be in the real month)
+  await cmd(`time ${new Date(await page.evaluate(() => globalThis.game.time.now().ms)).getFullYear()}-05-15`)
   await cmd('time 17:00')
   await cmd('seasons 5')
   await settle(null, 1000)
