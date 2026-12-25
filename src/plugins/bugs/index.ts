@@ -159,7 +159,7 @@ export const Config = z.object({
   missScareRadius: z.number().min(0).max(10).default(2.5).meta({ label: 'scare radius: miss', step: 0.1 }),
   /** The net catches bugs this close to the swing point in front of the player. */
   netReach: z.number().min(0.3).max(3).default(1.8).meta({ label: 'net reach', step: 0.05 }),
-  scale: z.number().min(0.2).max(2).default(0.63).meta({ label: 'bug scale', step: 0.01 }),
+  scale: z.number().min(0.2).max(2).default(0.55).meta({ label: 'bug scale', step: 0.01 }),
   /** Brightness of glowing bugs (fireflies, moths) at night. */
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
   /** …and how wide their light is (× the species' own), at most what share of the picture's height. */

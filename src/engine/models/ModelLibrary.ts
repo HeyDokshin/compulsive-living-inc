@@ -30,6 +30,7 @@ import { ModelGeometries } from './ModelGeometries'
 import { chimneysFor, lampsFor, leafColors, leafKey, placeMatrices, resolveColors } from './modelGeometry'
 import { PLUSH_LOOK, type CharacterLook, type FaceSlot, type ModelLamp, type ModelSpot, type Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
+import { wingMaterial } from './wing'
 
 export type { CharacterLook, FaceSlot, ModelLamp, ModelSpot } from './modelTypes'
 export { surfaceFor } from './thingMesh'
@@ -148,6 +149,8 @@ export class ModelLibrary {
     const group = new Group()
     group.name = id
     this.withModel(id, (model, def) => {
+      // (its wings are sheets of their own there)
+      if (def.winged && this.look.round) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow }))
       const mesh = this.mesh(id, model, def.pivot ?? defaultPivot(model), opts.palette, def, opts.pattern, opts.finish)
       if (!mesh) return
       const s = opts.scale ?? def.scale
@@ -256,6 +259,7 @@ export class ModelLibrary {
       clothing?: ModelSpec['clothing']
       parts?: Record<string, string>
       face?: Record<string, string | number | boolean>
+      shadow?: boolean
     } = {},
   ): Object3D {
     const root = new Group()
@@ -291,7 +295,7 @@ export class ModelLibrary {
       const modelId = opts.parts?.[part.name] ?? part.model
       if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
-        const castShadow = !TINY_NO_SHADOW_PARTS.has(part.name)
+        const castShadow = opts.shadow !== false && !TINY_NO_SHADOW_PARTS.has(part.name)
         if (round && !def.mesh) {
           // a part's own model can be rounder or crisper than the rig (a soft body under a round head)
           for (const o of this.round.part(modelId, model, part.pivot, opts.palette, def, def.round ?? round, castShadow)) {
@@ -353,6 +357,7 @@ export class ModelLibrary {
     const def = this.defOf(id)
     if (!def) return null
     const model = this.ready.get(id) ?? (await this.load(id, def))
+    if (def.winged) await this.preload(this.rigs.get(id)?.parts.flatMap((p) => p.model ?? []) ?? [])
     return model ? { model, def, colors: resolveColors(model, def, palette) } : null
   }
 
@@ -531,6 +536,7 @@ export class ModelLibrary {
       this.fabricMaterials.set('plant', m)
       return m
     }
+    if (geo.userData.wing) return wingMaterial(this.uniforms, geo, this.fabricMaterials)
     if (def.opticalFinish) {
       let material = this.fabricMaterials.get(id + '|optical')
       if (!material) {

@@ -30,7 +30,7 @@ export class RoundParts {
     /** Materials of models with a fabric, by model id (shared with the library's other materials). */
     private fabricMaterials: Map<string, Material>,
   ) {
-    this.characterMaterial = createCharacterMaterial(uniforms)
+    this.characterMaterial = createCharacterMaterial(uniforms, undefined, undefined, undefined, true)
   }
 
   /** Drop the fur materials (content changed). */
@@ -115,10 +115,10 @@ export class RoundParts {
       : undefined
     const fabric = this.fabric.slots(def, geo)
     let bodyMat: Material = this.characterMaterial
-    if (faceUniforms) bodyMat = createCharacterMaterial(this.uniforms, faceUniforms, fabric)
+    if (faceUniforms) bodyMat = createCharacterMaterial(this.uniforms, faceUniforms, fabric, undefined, true)
     else if (fabric) {
-      bodyMat = this.fabricMaterials.get(id) ?? createCharacterMaterial(this.uniforms, undefined, fabric)
-      this.fabricMaterials.set(id, bodyMat)
+      bodyMat = this.fabricMaterials.get(id + '|figure') ?? createCharacterMaterial(this.uniforms, undefined, fabric, undefined, true)
+      this.fabricMaterials.set(id + '|figure', bodyMat)
     }
     const body = new Mesh(geo, bodyMat)
     body.castShadow = castShadow

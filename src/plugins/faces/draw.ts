@@ -183,11 +183,11 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
         g.lineTo(bx + half, by + (side === 1 ? -b[1] : b[1]) * half * 0.6)
         g.stroke()
       } else {
-        // soft curved plush bean brow
+        // soft curved plush bean brow, its inner end a little up: a kind face (down, it frowned at everyone)
         const half = rx * 0.68
         g.beginPath()
-        g.moveTo(bx - half, by + side * ry * 0.08)
-        g.quadraticCurveTo(bx, by - ry * 0.22, bx + half, by - side * ry * 0.04)
+        g.moveTo(bx - half, by - side * ry * 0.09)
+        g.quadraticCurveTo(bx, by - ry * 0.22, bx + half, by + side * ry * 0.09)
         g.stroke()
       }
     }

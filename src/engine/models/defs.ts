@@ -17,11 +17,12 @@ const SdfPrimSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('capsule'), ...SdfBaseFields, a: Vec3, b: Vec3, r: z.number().positive(), r2: z.number().positive().optional() }),
   z.object({ kind: z.literal('box'), ...SdfBaseFields, at: Vec3, r: Vec3, round: z.number().min(0).optional() }),
   z.object({ kind: z.literal('cone'), ...SdfBaseFields, a: Vec3, b: Vec3, ra: z.number().positive(), rb: z.number().positive() }),
+  z.object({ kind: z.literal('ring'), ...SdfBaseFields, at: Vec3, r: z.number().positive(), wire: z.number().positive() }),
 ])
 
 /** Smooth plush shapes from SDF primitives (see sdfBody.ts). */
 const SdfDefSchema = z.object({
-  res: z.number().min(0.8).max(5).optional(),
+  res: z.number().min(0.8).max(8).optional(),
   pad: z.number().min(0.1).max(4).optional(),
   shapes: z.array(SdfPrimSchema).min(1),
 })
@@ -36,6 +37,8 @@ const RoundSchema = z.object({
   iso: z.number().min(0.2).max(0.8).default(0.42),
   /** A voxel's middle stays at least this dense (odd subdiv), so nothing thin vanishes. */
   keep: z.number().min(0).max(1).optional(),
+  /** For a fine grid: the body is rounded hard while threads (legs, feelers) keep their middle, and colours meet in clean lines, not in the steps of the voxels. */
+  fine: z.boolean().optional(),
 })
 
 /**
@@ -103,6 +106,17 @@ export const ModelDefSchema = z.looseObject({
   sdf: SdfDefSchema.optional(),
   /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind; its `layers` say how big it is and draw it where things are blocky. */
   plant: PlantSchema.optional(),
+  /** An insect's wing, one voxel thick: a thin sheet with a smooth picture (see wing.ts); in plain voxels where things are blocky. */
+  wing: z
+    .object({
+      /** Glassy wings: how much a palette character hides of what is behind it (0…1). */
+      clear: z.record(z.string(), z.number().min(0).max(1)).optional(),
+      /** How dark the veins from the root are. */
+      veins: z.number().min(0).max(1).default(0.14),
+    })
+    .optional(),
+  /** An insect with wings: where things are round it is drawn by the rig of the same id, whose wings are sheets (`wing`), standing still too. */
+  winged: z.boolean().optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
   softNormals: z.number().min(0).max(1).optional(),
   /** SDF models: leaves (or petals) sticking out all over (see leaves.ts): sprigs, a leaf's length in voxels, how much they stand up. */

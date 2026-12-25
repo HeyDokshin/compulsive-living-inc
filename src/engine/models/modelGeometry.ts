@@ -103,10 +103,12 @@ export function pictureTexture(pic: FlatPicture): Texture {
 export function toGeometry(data: GeometryData, colors: string[]): BufferGeometry {
   const rgb = colors.map((c) => new Color(c))
   const col: number[] = []
-  for (const ci of data.colorIndex) {
+  data.colorIndex.forEach((ci, i) => {
     const c = rgb[ci] ?? rgb[0]!
-    col.push(c.r, c.g, c.b)
-  }
+    const share = data.blend?.share[i] ?? 0
+    const o = share > 0 ? (rgb[data.blend!.with[i]!] ?? c) : c
+    col.push(c.r + (o.r - c.r) * share, c.g + (o.g - c.g) * share, c.b + (o.b - c.b) * share)
+  })
   const geo = new BufferGeometry()
   geo.userData.shared = true
   geo.setAttribute('position', new Float32BufferAttribute(data.position, 3))

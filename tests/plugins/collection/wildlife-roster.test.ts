@@ -132,10 +132,10 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     const seen = new Map<string, string>()
     for (const b of bugs) {
       const model = modelMap.get(b.model ?? b.id)!
-      // 48 voxels to a block, in plain voxel faces: nothing is rounded off
+      // 48 voxels to a block: plain voxel faces where things are blocky, smooth elsewhere
       expect(model.scale, b.id).toBeCloseTo(1 / 48)
       expect((model as { style?: string }).style, b.id).toBe('blocks')
-      expect((model as { round?: unknown }).round, b.id).toBeUndefined()
+      expect((model as { round?: { fine?: boolean } }).round?.fine, b.id).toBe(true)
       const layers = model.layers!
       for (const layer of layers) {
         expect(layer.length % 2, `${b.id}: the body line runs between the two middle rows`).toBe(0)
@@ -173,6 +173,9 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
       // a wing is one voxel thick, with an edge and veins of its own shades
       const wingModel = modelMap.get(`${b.model ?? b.id}_wing_l`)!
       expect(wingModel.layers!.length, b.id).toBe(1)
+      // …and is drawn as a sheet, the insect standing still (the museum, the pocket) too
+      expect((wingModel as { wing?: unknown }).wing, b.id).toBeDefined()
+      expect((modelMap.get(b.model ?? b.id) as { winged?: boolean }).winged, b.id).toBe(true)
       expect(new Set(wing.replaceAll('.', '')).size, b.id).toBeGreaterThanOrEqual(3)
     }
     for (const b of bugs) if (b.gait) expect(gaits.has(b.gait), `${b.id}: ${b.gait}`).toBe(true)

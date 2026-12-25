@@ -543,7 +543,7 @@
     scale: 0.08333333333333333,
     palette: { s: '#3a4254', S: '#fffaf4', e: '#2b1d17', n: '#4a2e2a', b: '#ffb0b8', i: '#ffc4d6', d: '#3a3434', y: '#f5a038', w: '#fffaf0' },
     sdf: {
-      res: 2.1,
+      res: 3.2,
       shapes: [
         { kind: 'ellipsoid', key: 's', at: [4, 3.2, 3.5], r: [4.1, 3.3, 3.45] },
         { kind: 'ellipsoid', key: 'S', at: [2.55, 2.85, 5.65], r: [1.75, 2.15, 1.45], k: 0.25 },
@@ -553,7 +553,6 @@
       ],
     },
     gloss: { y: 0.68, s: 0.12, S: 0.08 },
-    fur: { keys: { s: 0.42, S: 0.35 }, length: 0.32, density: 10, droop: 0.06, thickness: 0.38 },
     face: {
       center: [4, 3.0],
       size: [8.0, 5.0],
@@ -599,7 +598,7 @@
   {
     id: 'villagers:head_deer',
     scale: 0.08333333333333333,
-    palette: { s: '#c88a5a', S: '#fff4e6', e: '#2b1d17', n: '#5e3b28', b: '#ffadbb', i: '#f6c8b0', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
+    palette: { s: '#c88a5a', S: '#fff4e6', e: '#2b1d17', n: '#5e3b28', b: '#ffadbb', i: '#f6c8b0', d: '#3a3434', y: '#ffb34a', w: '#fffaf0', h: '#8d6a4c' },
     sdf: {
       res: 2.1,
       shapes: [
@@ -611,13 +610,13 @@
         { kind: 'ellipsoid', key: 's', at: [7.85, 4.95, 3.35], r: [1.75, 0.88, 0.68], rot: [0, 0, 22], k: 0.32 },
         { kind: 'ellipsoid', key: 'i', at: [0.25, 4.88, 3.78], r: [1.15, 0.48, 0.35], rot: [0, 0, -22], k: 0.14 },
         { kind: 'ellipsoid', key: 'i', at: [7.75, 4.88, 3.78], r: [1.15, 0.48, 0.35], rot: [0, 0, 22], k: 0.14 },
-        { kind: 'capsule', key: 'n', a: [2.55, 5.85, 3.3], b: [1.95, 8.85, 3.3], r: 0.4, r2: 0.28, k: 0.18 },
-        { kind: 'capsule', key: 'n', a: [5.45, 5.85, 3.3], b: [6.05, 8.85, 3.3], r: 0.4, r2: 0.28, k: 0.18 },
-        { kind: 'capsule', key: 'n', a: [2.2, 7.45, 3.3], b: [1.25, 8.35, 3.5], r: 0.28, k: 0.14 },
-        { kind: 'capsule', key: 'n', a: [5.8, 7.45, 3.3], b: [6.75, 8.35, 3.5], r: 0.28, k: 0.14 },
+        { kind: 'capsule', key: 'h', a: [2.55, 5.85, 3.3], b: [1.85, 8.85, 3.2], r: 0.56, r2: 0.38, k: 0.3 },
+        { kind: 'capsule', key: 'h', a: [5.45, 5.85, 3.3], b: [6.15, 8.85, 3.2], r: 0.56, r2: 0.38, k: 0.3 },
+        { kind: 'capsule', key: 'h', a: [2.2, 7.3, 3.3], b: [1.0, 8.2, 3.6], r: 0.42, r2: 0.32, k: 0.3 },
+        { kind: 'capsule', key: 'h', a: [5.8, 7.3, 3.3], b: [7.0, 8.2, 3.6], r: 0.42, r2: 0.32, k: 0.3 },
       ],
     },
-    gloss: { n: 0.65, s: 0.06 },
+    gloss: { n: 0.65, h: 0.14, s: 0.06 },
     fur: { keys: { s: 0.78, S: 0.55 }, length: 0.4, density: 9.5, droop: 0.08, thickness: 0.38 },
     face: {
       center: [4, 2.9],
@@ -646,7 +645,6 @@
       ],
     },
     gloss: { i: 0.42, s: 0.14 },
-    fur: { keys: { s: 0.28, i: 0.15 }, length: 0.28, density: 10, droop: 0.06, thickness: 0.35 },
     face: {
       center: [4, 3.0],
       size: [8.2, 5.2],
@@ -1026,17 +1024,18 @@
     id: 'villagers:glasses_round',
     scale: 0.08333333333333333,
     palette: { b: '#c89e4c' },
+    // (a wire this thin needs a fine grid: on a coarse one the rims fell between its points and only shards were left)
     sdf: {
-      res: 3.2,
-      pad: 0.5,
+      res: 6.5,
+      pad: 0.4,
       shapes: [
-        { kind: 'ellipsoid', key: 'b', at: [2.28, 2.98, 7.5], r: [1.24, 1.24, 0.24] },
-        { kind: 'ellipsoid', key: 'b', op: 'sub', at: [2.28, 2.98, 7.5], r: [0.9, 0.9, 0.55], k: 0.04 },
-        { kind: 'ellipsoid', key: 'b', at: [5.72, 2.98, 7.5], r: [1.24, 1.24, 0.24], k: 0.02 },
-        { kind: 'ellipsoid', key: 'b', op: 'sub', at: [5.72, 2.98, 7.5], r: [0.9, 0.9, 0.55], k: 0.04 },
-        { kind: 'capsule', key: 'b', a: [3.35, 3.08, 7.54], b: [4.65, 3.08, 7.54], r: 0.17, k: 0.05 },
-        { kind: 'capsule', key: 'b', a: [1.14, 3.0, 7.4], b: [0.05, 2.92, 4.3], r: 0.16, k: 0.05 },
-        { kind: 'capsule', key: 'b', a: [6.86, 3.0, 7.4], b: [7.95, 2.92, 4.3], r: 0.16, k: 0.05 },
+        { kind: 'ring', key: 'b', at: [2.26, 2.98, 7.42], r: 1.16, wire: 0.14, rot: [0, -8, 0] },
+        { kind: 'ring', key: 'b', at: [5.74, 2.98, 7.42], r: 1.16, wire: 0.14, rot: [0, 8, 0] },
+        // over the nose, and back to the ears
+        { kind: 'capsule', key: 'b', a: [3.4, 3.2, 7.56], b: [4, 3.42, 7.72], r: 0.13, k: 0.08 },
+        { kind: 'capsule', key: 'b', a: [4, 3.42, 7.72], b: [4.6, 3.2, 7.56], r: 0.13, k: 0.08 },
+        { kind: 'capsule', key: 'b', a: [1.12, 3.1, 7.26], b: [-0.12, 3.2, 4.0], r: 0.13, k: 0.08 },
+        { kind: 'capsule', key: 'b', a: [6.88, 3.1, 7.26], b: [8.12, 3.2, 4.0], r: 0.13, k: 0.08 },
       ],
     },
     gloss: { b: 0.88 },

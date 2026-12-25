@@ -14,6 +14,7 @@ import { buildSdfGeometry } from './sdfBody'
 import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { buildThing, flatAxis, flatPicture, type ModelBuild } from './thingMesh'
 import { buildVoxelGeometry, defaultPivot, type VoxelModel } from './voxelModel'
+import { wingGeometry } from './wing'
 
 /** Geometries of models as they are drawn (blocks, soft-edged, round, from shapes, flat pictures, glTF), cached by look. */
 export class ModelGeometries {
@@ -64,6 +65,12 @@ export class ModelGeometries {
         geo.computeBoundingSphere()
         this.cache.set(key, geo)
       }
+      return { geo, key }
+    }
+    if (def.wing && this.host.look.round) {
+      const key = `${id}|wing|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}`
+      let geo = this.cache.get(key)
+      if (!geo) this.cache.set(key, (geo = wingGeometry(model, pivot, resolveColors(model, def, palette), def.palette, def.wing)))
       return { geo, key }
     }
     // soft and round (low-poly: a sample per voxel) where the model or its rig asks for it
