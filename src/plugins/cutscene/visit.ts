@@ -11,6 +11,9 @@ export interface VisitSettings extends FlightSettings {
   placeDrift: number
 }
 
+/** The longest step of a flight (s). */
+const LONGEST = 1 / 20
+
 const none = (): Shot => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1, clip: 1 })
 /** Sides a place is looked at from: turned so far from its front (degrees); it is a little nicer at an angle. */
 const SIDES = [28, -28, 52, -52, 5, 90, -90, 135, -135, 180]
@@ -98,8 +101,10 @@ export function setupVisits(api: PluginApi, cfg: VisitSettings, standsThere: (x:
       }
       if (!place) Object.assign(to, home)
       if (!seconds) seconds = flightSeconds(from, to, cfg)
-      flown = Math.min(1, flown + dt / seconds)
-      since += dt
+      // (after a frame that took long it goes on from where it was, not from where it would have been)
+      const step = Math.min(dt, LONGEST)
+      flown = Math.min(1, flown + step / seconds)
+      since += step
       flyAt(from, to, flown, cfg, at)
       take.target.set(at.x, at.y, at.z)
       // (it turns on from the start, so that arriving is not a stop)
