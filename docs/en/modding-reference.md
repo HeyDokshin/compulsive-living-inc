@@ -106,6 +106,7 @@ Two registries are filled from code, because their entries contain functions: `i
 | `style` | `'auto'` | `'bevel'` for sharp things, `'blocks'` for plain voxels |
 | `round` | | `{}` makes it smooth |
 | `made` | | boards, turned pieces, cloth and panels instead of voxels: see [made things](#made-things) |
+| `plant` | | stalks, leaves, fruit and loose earth, moved by the wind: see [plants](#plants) |
 | `glow` | | letters that light up at dusk: `{ w: 1 }` |
 
 A model's front faces the last row of each layer. Files from [MagicaVoxel](https://ephtracy.github.io) in `content/models/` need no entry of their own.
@@ -146,6 +147,32 @@ Every shape but `group` takes `tone`, and every one but `group` and `sheet` a pa
 - `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
 - `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
+
+#### Plants
+
+`plant` grows a model from round stalks, leaves and fruit, and it sways in the wind. It needs no `layers`: with them the model is drawn in blocks on Low graphics, without them as a simpler copy of the same plant. Lengths are voxels as for `made`; angles are radians.
+
+```json5
+{
+  id: 'my_mod:plant_radish', scale: 0.0625,
+  palette: { m: '#bd8d63', l: '#74a94f', f: '#d8456b', w: '#fff1ea' },
+  plant: {
+    mounds: [{ key: 'm', r: 5.6, high: 0.8 }],
+    fruits: [{ key: 'f', at: [0, -0.6, 0], profile: [[0, 0], [1.2, 0.8], [1.4, 1.8], [0.3, 2.8], [0, 2.8]], over: { key: 'w', from: 0.4, to: 0.1 }, rests: true }],
+    whorls: [{ key: 'l', at: [0, 2, 0], count: 6, rise: 1.1, curl: -0.8, length: 4, width: 1.4, outline: 'leaf' }],
+  },
+}
+```
+
+| Field | What it is | Its own fields |
+|---|---|---|
+| `stalks` | stems, sticks | `through: [[x, y, z, radius], …]` |
+| `whorls` | leaves or petals round a point | `at`, `count`, `out`, `turn`, `rise`, `curl`, `length`, `width`, `cup`, `outline` (`blade`, `leaf`, `petal`, `heart`), `rows`, `cols`, `root`, `tip` (brightness), `vary` |
+| `fruits` | fruit, root, cob | `at`, `along`, `profile: [[radius, along the axis], …]` (a smooth curve), `oval`, `ribs: { count, depth }`, `grains: { rows, around, high }`, `seeds: { key, count, size }`, `over: { key, from, to }`, `streaks: { key, count }`, `lumpy`, `tone`, `rows`, `sides` |
+| `mounds` | a heap of loose earth | `at`, `r`, `high`, `lumps`, `clods` |
+| `balls` | hearts and buds | `at`, `r: [across, up]` |
+
+`shine` (0 to 1) on stalks, whorls and fruits: 0.2 is a waxy leaf, 0.5 a tomato. `rests: true` keeps the wind from bending that piece, `still: true` the whole plant. The letter `m` of a crop is its earth: the farm recolours it when dry or watered.
 
 ### Recipes
 
@@ -270,6 +297,10 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.placement.find({ x, z }, spec)` | a free place near a point, away from buildings and edges |
 | `api.walk.path(from, spec)` | a walkable route |
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
+| `api.render.models.voxel(id, { weather, far })` | `weather: true`: snow, rain and lamplight fall on it as on an entity outdoors; `far: true`: the light copy of a `made` model, for a building seen from far away |
+| `api.render.models.dissolve(thing, share)` | draw so much of a thing in the scene (1 all, 0 none), the rest gone in fine holes: a wall or a roof before the player. Call it when the share changes, not every frame |
+| `api.render.weather.dryUnder({ x0, z0, x1, z1, top } \| null)` | under a roof of glass: neither snow nor rain on what stands there lower than `top`. One place on the island; the snow on the ground is `snow:cover`'s |
+| `api.services.find('meadow:cover')?.cleared(id, cells \| null)` | no wild grass or flowers in these cells of the island (`x + z · sizeX`), a set under your own name: a bed, boards, anything that lies there and blocks nobody. `null` brings back what grew |
 | `api.render.views.turn(entity, part, x, y, z)` | turn a part of a [made thing](#made-things) about its hinge (radians), kept until changed; `turn(entity, null)` puts all of them back |
 | `api.render.models.solid(model)` | the faces of a thing (`Solid`: corners in blocks, three to a triangle), to find places on it: how thick a trunk is, where a flower ends |
 | `api.render.ground.shade(x, y, z, radius, opacity)` | a soft round shadow for this frame, under a small thing that is no entity |

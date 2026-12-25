@@ -23,7 +23,7 @@ import type { DrawingDef } from './drawings'
 import { FaceAtlas } from './FaceAtlas'
 import { madeModel, MadeModels, type MadePiece } from './MadeModels'
 import { ModelFabrics } from './ModelFabrics'
-import { ModelGeometries } from './ModelGeometries'
+import { ModelGeometries, plantModel } from './ModelGeometries'
 import { ModelMaterials } from './ModelMaterials'
 import { ModelSpots } from './modelSpots'
 import { chimneysFor, lampsFor, leafKey, placeMatrices, resolveColors } from './modelGeometry'
@@ -88,7 +88,7 @@ export class ModelLibrary {
     private drawn?: Registry<DrawingDef>,
   ) {
     this.atlas = new FaceAtlas(drawn)
-    this.materials = new ModelMaterials(uniforms, this, this.fabric, this.meshModels, this.atlas)
+    this.materials = new ModelMaterials(uniforms, this.fabric, this.meshModels, this.atlas)
     this.made = new MadeModels(this, this.geometries, this.materials, this.atlas)
     this.round = new RoundParts(uniforms, this, this.geometries, this.fabric, this.materials.byLook)
     this.skinned = new SkinnedLibrary(uniforms, models)
@@ -143,7 +143,7 @@ export class ModelLibrary {
   /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
   createVoxel(
     id: string,
-    opts: { scale?: number; palette?: Record<string, string>; finish?: Finish; pattern?: Pattern; shadow?: boolean; weather?: boolean } = {},
+    opts: { scale?: number; palette?: Record<string, string>; finish?: Finish; pattern?: Pattern; shadow?: boolean; weather?: boolean; far?: boolean } = {},
   ): Object3D {
     const group = new Group()
     group.name = id
@@ -152,7 +152,7 @@ export class ModelLibrary {
       if (def.winged) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow, bones: false }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
-      const o = def.made ? this.made.object(id, def, pivot, opts) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
+      const o = def.made ? this.made.object(id, def, pivot, opts, opts.far) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
       if (!o) return
       o.scale.setScalar(s)
       o.traverse((part) => {
@@ -434,9 +434,10 @@ export class ModelLibrary {
           if (def.made) return madeModel(def)
           if (def.insect) return insectModel(def.insect, def.palette)
           if (def.layers) return parseLayers(def.layers, def.palette)
+          if (def.plant) return plantModel(def)
           if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
           if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `made`, `insect`, `layers`, `sdf`, `mesh` or `url`')
+          throw new Error('needs `made`, `insect`, `layers`, `plant`, `sdf`, `mesh` or `url`')
         } catch (e) {
           log.error(`model "${id}":`, e)
           return null

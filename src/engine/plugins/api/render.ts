@@ -7,6 +7,7 @@ import { solidOf, type Solid } from '../../models/thingFaces'
 import { createCameraView, type CameraView } from './camera'
 import type { GroundLayer, GroundMask } from './groundLayer'
 import type { Prop, SawnSpec } from '../../render/Batches'
+import { dissolver } from '../../render/dissolve'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
 import type { Scatter, ScatterOptions } from '../../render/Scatters'
@@ -22,6 +23,7 @@ import * as THREE from 'three'
 import type { ApiContext } from './context'
 import { createWeatherLook, type WeatherLook } from './weatherLook'
 import { bareSpots, shedSnow, type BareSpot } from '../../render/snowShed'
+import { keepDry, type DryPlace } from '../../render/surfaceWeather'
 
 /** The picture: scene, models, the look of the ground, camera, textures. */
 export interface RenderApi {
@@ -92,8 +94,12 @@ export interface RenderApi {
     ): THREE.Mesh
     /** Models by id, as objects for the scene. */
     models: {
-      /** A voxel model from the `models` registry as a three.js object (appears when loaded). Not added to the scene. */
-      voxel(id: string, opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean }): THREE.Object3D
+      /** A model from the `models` registry as a three.js object (appears when loaded). Not added to the scene.
+       * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one, for where it is seen from far away. */
+      voxel(
+        id: string,
+        opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
+      ): THREE.Object3D
       /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
        * tanks, pedestals, signs). Places in world units. Not added to the scene; call
        * `obj.userData.dispose()` when you throw it away. */
@@ -123,6 +129,9 @@ export interface RenderApi {
           face?: Record<string, string | number | boolean>
         },
       ): THREE.Object3D
+      /** Draw so much of a thing that stands in the scene (1: all, 0: none), the rest gone in fine holes: a wall that goes from
+       * before the player. Ask when the share changes, not every frame; its materials stay shared with others. */
+      dissolve(thing: THREE.Object3D, share: number): void
       /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands, before it is
        * turned; none for other models, and none until the model has loaded. The same array every call. */
       chimneys(id: string): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>
@@ -257,6 +266,9 @@ export interface RenderApi {
       /** The places bare now (x, z, radius, seconds since the snow came off), to save; and snow back on them all. */
       bareOfSnow(): BareSpot[]
       snowBack(): void
+      /** Under a roof of glass: on nothing that stands between these x and z, lower than `top`, does snow lie or rain fall
+       * (null: there is none). One place on the island; the snow of the ground is the `snow` plugin's (`snow:cover`). */
+      dryUnder(place: DryPlace | null): void
       /** How much of the weather is drawn at this quality: 0 plain, 1 with the sheen of what is wet, 2 with everything. */
       readonly detail: number
       /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
@@ -430,6 +442,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         still: (things) => game.modelLibrary.createStill(things),
         rig: (id, opts) =>
           opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
+        dissolve: dissolver(track),
         info: (id) => game.modelLibrary.info(id),
         preload: (ids) => game.modelLibrary.preload(ids),
         chimneys: (id) => game.modelLibrary.chimneysOf(id),
@@ -531,6 +544,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         bareOfSnow: () => {
           const u = game.renderer.uniforms
           return bareSpots(u.weather.uSnowShed.value, u.style.uTime.value, u.weather.uSnowBack.value)
+        },
+        dryUnder: (place) => {
+          once('dry', () => keepDry(game.renderer.uniforms, null))
+          keepDry(game.renderer.uniforms, place)
         },
         snowBack: () => void game.renderer.uniforms.weather.uSnowShed.value.fill(0),
         get detail() {

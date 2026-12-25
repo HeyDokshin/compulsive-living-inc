@@ -24,6 +24,22 @@ import { createSnowShed, SNOW_SHED_BARE, SNOW_SHED_SPOTS } from './snowShed'
  * Snow knocked off a thing (snowShed.ts) is gone from the whole of it: the shader knows where each thing stands.
  */
 
+/** A place under a roof: from (x0, z0) to (x1, z1), below `top`. */
+export interface DryPlace {
+  x0: number
+  z0: number
+  x1: number
+  z1: number
+  top: number
+}
+/** Nothing falls on what is in that place (null: there is none). */
+export function keepDry(uniforms: SceneUniforms, place: DryPlace | null): void {
+  const { uDryPlace, uDryTop } = uniforms.weather
+  if (place) uDryPlace.value.set(place.x0, place.z0, place.x1, place.z1)
+  else uDryPlace.value.set(1, 1, 0, 0)
+  uDryTop.value = place?.top ?? 0
+}
+
 /** Lamps that light the island at once (the nearest and brightest, see `LampList.choose`). */
 export const MAX_LAMPS = 4
 
@@ -40,6 +56,9 @@ export const createWeatherUniforms = () => ({
   /** Where snow was knocked off things (snowShed.ts: x, z, radius, when), and how long till it lies again (s). */
   uSnowShed: { value: createSnowShed() },
   uSnowBack: { value: 240 },
+  /** Under a roof of glass: x, z from … to, and up to what height neither snow nor rain falls (`keepDry`). */
+  uDryPlace: { value: new Vector4(1, 1, 0, 0) },
+  uDryTop: { value: 0 },
   /** Wet things: how much darker, and how strong their sheen is. */
   uThingWet: { value: 0.3 },
   uWetSpecularAA: { value: 0 },
@@ -201,6 +220,8 @@ uniform float uSnow;
 uniform float uWetness;
 uniform float uThingSnow;
 uniform vec3 uThingSnowColor;
+uniform vec4 uDryPlace;
+uniform float uDryTop;
 ${SNOW_LIES}
 // where the thing itself stands (x, z): its snow comes off as one, not by where each point of it is
 flat varying vec2 vThingAt;
@@ -239,6 +260,7 @@ if (uWeatherOn > 0.5) {
     // under eaves and in doorways neither falls
     float open = 1.0;
     if (uGIOn > 0.5 && uWeatherDetail > 1.5) open = smoothstep(0.2, 0.55, texture(uGIA, (vGIWorld + vec3(0.0, uGIBias, 0.0) - uGIOrigin) * uGIScale).a);
+    if (vGIWorld.y < uDryTop && all(greaterThan(vGIWorld.xz, uDryPlace.xy)) && all(lessThan(vGIWorld.xz, uDryPlace.zw))) open = 0.0;
     thingWet = uWetness * open;
     diffuseColor.rgb *= 1.0 - uThingWet * thingWet * (0.6 + 0.4 * max(thingUp.y, 0.0));
     // how its edge is torn, and which way that rises (worked out: taken from the neighbouring pixels, which come in

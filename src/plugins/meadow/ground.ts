@@ -9,6 +9,8 @@ export interface Kept {
   took: ReadonlyMap<number, number>
   planted: ReadonlySet<number>
   growing: Growing
+  /** Cells kept clear (x + z · sizeX), by who does. */
+  cleared: ReadonlyMap<string, ReadonlySet<number>>
 }
 
 /** Cells where something stands or lies (flowers, things, furniture): all but those who walk and fly. */
@@ -81,7 +83,7 @@ export class GroundReader {
     g.land[i] = y
     g.surface[i] = 0
     g.water[i] = Water.None
-    g.blocked![i] = w.blockerAt(x, z) ? 1 : 0
+    g.blocked![i] = w.blockerAt(x, z) ? 1 : this.clear(i) ? 2 : 0
     g.took![i] = kept.took.get(key) ?? 0
     g.grown![i] = Math.round((kept.growing.get(key) ?? 1) * 255)
     g.planted![i] = kept.planted.has(key) ? 1 : 0
@@ -95,6 +97,11 @@ export class GroundReader {
     }
     const id = y > 0 ? w.getBlock(x, y - 1, z) : ''
     g.top[i] = this.lawn.has(id) ? Top.Lawn : this.beach.has(id) ? Top.Sand : Top.None
+  }
+
+  private clear(i: number): boolean {
+    for (const cells of this.kept.cleared.values()) if (cells.has(i)) return true
+    return false
   }
 
   private wear(x: number, z: number): number {

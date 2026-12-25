@@ -182,8 +182,9 @@ export class MadeModels {
     return { geo, key }
   }
 
-  /** All of it to show, in voxels: its parts are groups named after them, each in one that stands as the part does at rest. */
-  object(id: string, def: ModelDef, pivot: readonly [number, number, number], look: MadeLook, parts = true): Group {
+  /** All of it to show, in voxels: its parts are groups named after them, each in one that stands as the part does at rest; `far`: the coarse copy, in one. */
+  object(id: string, def: ModelDef, pivot: readonly [number, number, number], look: MadeLook, far = false): Group {
+    const parts = !far
     const out = new Group()
     const groups = new Map<string, Group>()
     const made = def.made!
@@ -201,7 +202,7 @@ export class MadeModels {
         if (on) on.add(rest)
         else out.add(rest)
       }
-    for (const p of this.pieces(id, def, pivot, look, { parts })) {
+    for (const p of this.pieces(id, def, pivot, look, { parts, far })) {
       const mesh = new Mesh(p.geo, p.material)
       mesh.castShadow = p.finish !== 'glass'
       mesh.receiveShadow = true

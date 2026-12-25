@@ -1,24 +1,81 @@
 /**
- * A little plant from its recipe (`plant` on a model): round stalks, whorls of thin leaves or petals, round hearts.
- * What a flower is made of, where voxels would make bricks of its petals. Pure; tested in tests/engine/models/plant-mesh.test.ts.
+ * A little plant from its recipe (`plant` on a model): round stalks, whorls of thin leaves or petals, round hearts,
+ * fruit, and the earth it stands in. What a flower is made of, where voxels would make bricks of its petals. Pure; tested in tests/engine/models/plant-mesh.test.ts.
  */
 import { z } from 'zod'
+import { crumbs, fruit, mound, sway, type PlantCorner } from './plantSolids'
 import { leafSheet, stalk, type SheetVertex } from './sheet'
 import type { GeometryData } from './voxelModel'
 
 const at = z.tuple([z.number(), z.number(), z.number()])
+/** How it shines: 0 not at all, 0.2 a waxy leaf, 0.5 a tomato. */
+const shine = z.number().min(0).max(1)
+/** It lies on the ground, or is what does not give: the wind does not bend it. */
+const rests = z.boolean().default(false)
+
+/** Something round by its profile, a smooth curve: a fruit, a root, a cob. */
+export const FruitSchema = z.object({
+  key: z.string(),
+  /** Where its axis starts, and which way it goes. */
+  at,
+  along: at.default([0, 1, 0]),
+  /** [radius, how far along the axis] from one end to the other. */
+  profile: z.array(z.tuple([z.number().min(0), z.number()])).min(3),
+  /** Wider one way than the other. */
+  oval: z.tuple([z.number().positive(), z.number().positive()]).default([1, 1]),
+  rows: z.number().int().min(3).max(24).default(8),
+  sides: z.number().int().min(5).max(32).default(12),
+  /** Grooves from end to end (a pumpkin): how many, how deep (a share of the radius). */
+  ribs: z.object({ count: z.number().int().min(3).max(16), depth: z.number().min(0).max(0.5) }).optional(),
+  /** Rows of round grains (a cob, a berry): from end to end, around, and how far they stand out (voxels). */
+  grains: z.object({ rows: z.number().int().min(2).max(14), around: z.number().int().min(4).max(16), high: z.number().positive() }).optional(),
+  /** Pips on its skin, of another colour. */
+  seeds: z.object({ key: z.string(), count: z.number().int().min(1).max(60), size: z.number().positive() }).optional(),
+  /** Another colour comes in between these shares of its length (the purple top of a turnip). */
+  over: z.object({ key: z.string(), from: z.number(), to: z.number() }).optional(),
+  /** Streaks of another colour from end to end, ragged (a watermelon). */
+  streaks: z.object({ key: z.string(), count: z.number().int().min(2).max(12) }).optional(),
+  /** How uneven it grew (a potato). */
+  lumpy: z.number().min(0).max(1).default(0),
+  /** How bright its colour is at its start and at its end. */
+  tone: z.tuple([z.number(), z.number()]).default([0.84, 1.04]),
+  shine: shine.default(0.5),
+  rests,
+})
+
+/** A low heap of loose earth, its edge under the ground; it never bends and never shines. */
+export const MoundSchema = z.object({
+  key: z.string(),
+  at: at.default([0, 0, 0]),
+  r: z.number().positive(),
+  high: z.number().positive(),
+  /** How lumpy it is (1: dug by hand), and how many crumbs lie about its edge. */
+  lumps: z.number().min(0).max(2).default(1),
+  clods: z.number().int().min(0).max(24).default(6),
+})
 
 /** Everything in voxels from where the plant stands; `key`: the palette's character. */
 export const PlantSchema = z.object({
   /** It does not move with the wind (a heap of earth, sticks). */
   still: z.boolean().default(false),
   /** Round stalks through points: x, y, z and the radius there. */
-  stalks: z.array(z.object({ key: z.string(), through: z.array(z.tuple([z.number(), z.number(), z.number(), z.number().positive()])).min(2) })).default([]),
+  stalks: z
+    .array(
+      z.object({
+        key: z.string(),
+        shine: shine.default(0),
+        rests,
+        through: z.array(z.tuple([z.number(), z.number(), z.number(), z.number().positive()])).min(2),
+      }),
+    )
+    .default([]),
   /** Leaves or petals all round a point. */
   whorls: z
     .array(
       z.object({
         key: z.string(),
+        shine: shine.default(0),
+        rests,
         at,
         count: z.number().int().min(1).max(40),
         /** How far from that point they start, and how far round the first one is turned (radians). */
@@ -41,6 +98,8 @@ export const PlantSchema = z.object({
       }),
     )
     .default([]),
+  fruits: z.array(FruitSchema).default([]),
+  mounds: z.array(MoundSchema).default([]),
   /** Round hearts and buds: the radius across and up. */
   balls: z.array(z.object({ key: z.string(), at, r: z.tuple([z.number().positive(), z.number().positive()]) })).default([]),
 })
@@ -49,42 +108,60 @@ export type PlantDef = z.infer<typeof PlantSchema>
 export interface PlantGeometry extends GeometryData {
   /** Per vertex: its colour is so many times the palette's. */
   tone: number[]
+  /** Per vertex, three numbers (0…1): how it shines, whether it is loose earth (1; a crumb of it: `CRUMB`), whether the wind bends it. */
+  living: number[]
 }
 
-/** A steady −1…1 from two numbers. */
-function sway(a: number, b: number): number {
-  const n = Math.sin(a * 12.9898 + b * 78.233 + 0.5) * 43758.5453
-  return (n - Math.floor(n)) * 2 - 1
-}
 /** How far a plant's normals turn to the sky: petals and leaves let the light through, they are never black. */
 const SOFT = 0.45
+/** Loose earth that is a crumb by itself (`living`). */
+export const CRUMB = 0.8
+/** A stalk nowhere thicker than this (voxels) has four sides. */
+const THREAD = 0.15
 const BALL = { rows: 4, cols: 10 }
 /** How unlike in brightness the leaves of one whorl are. */
 const SHADES = 0.05
 
-export function buildPlant(plant: PlantDef, palette: Record<string, string>): PlantGeometry {
-  const out: PlantGeometry = { position: [], normal: [], colorIndex: [], index: [], tone: [] }
+/** `fine`: 1 close up; less: fewer pieces to a leaf, for a copy seen from far away. */
+export function buildPlant(plant: PlantDef, palette: Record<string, string>, fine = 1): PlantGeometry {
+  const share: number[] = []
+  const mixed: number[] = []
+  const out: PlantGeometry = { position: [], normal: [], colorIndex: [], index: [], tone: [], living: [], blend: { with: mixed, share } }
   const chars = Object.keys(palette)
+  const few = (n: number, least: number) => Math.max(least, Math.round(n * fine))
+  /** How what is added next shines, whether it is earth, whether it bends. */
+  let living: [number, number, number] = [0, 0, 1]
+  const live = (s: { shine: number; rests: boolean }) => void (living = [s.shine, 0, Number(!s.rests)])
+  const corner: PlantCorner = (key, p, n, tone, over) => {
+    out.position.push(...p)
+    out.normal.push(...n)
+    out.colorIndex.push(chars.indexOf(key) + 1)
+    out.tone.push(tone)
+    out.living.push(...living)
+    mixed.push(over ? chars.indexOf(over.key) + 1 : 0)
+    share.push(over?.share ?? 0)
+    return out.position.length / 3 - 1
+  }
   const triangle = (a: number, b: number, c: number) => void out.index.push(a, b, c)
   const add =
     (key: string, tone: (u: number, v: number) => number, soft = SOFT): SheetVertex =>
     (u, v, x, y, z, nx, ny, nz) => {
       const up = ny * (1 - soft) + soft
       const l = Math.hypot(nx * (1 - soft), up, nz * (1 - soft)) || 1
-      out.position.push(x, y, z)
-      out.normal.push((nx * (1 - soft)) / l, up / l, (nz * (1 - soft)) / l)
-      out.colorIndex.push(chars.indexOf(key) + 1)
-      out.tone.push(tone(u, v))
-      return out.position.length / 3 - 1
+      return corner(key, [x, y, z], [(nx * (1 - soft)) / l, up / l, (nz * (1 - soft)) / l], tone(u, v))
     }
-  for (const s of plant.stalks)
+  for (const s of plant.stalks) {
+    live(s)
+    const thin = Math.max(...s.through.map((p) => p[3])) < THREAD
     stalk(
       s.through,
-      6,
+      few(thin ? 4 : 6, 3),
       add(s.key, (u) => 0.72 + 0.28 * u, 0.3),
       triangle,
     )
+  }
   plant.whorls.forEach((w, n) => {
+    live(w)
     // (a vein or a fold down the middle, a shade darker; the very edge a shade lighter)
     let own = 1
     const vertex = add(w.key, (u, v) => own * (w.root + (w.tip - w.root) * Math.min(1, u * 1.4)) * (0.87 + 0.13 * Math.abs(v)))
@@ -103,14 +180,25 @@ export function buildPlant(plant: PlantDef, palette: Record<string, string>): Pl
           width: w.width,
           cup: w.cup,
           outline: w.outline,
-          rows: w.rows,
-          cols: w.cols,
+          rows: few(w.rows, 2),
+          cols: few(w.cols, 1),
         },
         vertex,
         triangle,
       )
     }
   })
+  for (const f of plant.fruits) {
+    live(f)
+    fruit(f, fine, corner, triangle)
+  }
+  for (const m of plant.mounds) {
+    living = [0, 1, 0]
+    const high = mound(m, fine, corner, triangle)
+    living = [0, CRUMB, 0]
+    crumbs(m, high, fine, corner, triangle)
+  }
+  living = [0, 0, 1]
   for (const b of plant.balls) {
     const vertex = add(b.key, (u) => 1.08 - 0.45 * u, 0.2)
     let before = -1

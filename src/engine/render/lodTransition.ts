@@ -43,7 +43,8 @@ export function advanceLeaves(state: LodState, dist: number, reach: number, dt: 
   return (state.leaves = target ? Math.min(1, Math.max(0, was) + step) : Math.max(0, was - step))
 }
 
-const LOD_SAMPLE = `
+/** `lodSample` (0…1): when this point of the picture goes, as a thing goes out of it bit by bit. */
+export const LOD_SAMPLE = `
   float lodSample = uFadeNoiseSize > 0.0
     ? texture2D(uFadeNoise, floor(gl_FragCoord.xy) / uFadeNoiseSize + 0.5 / uFadeNoiseSize).r * (255.0 / 256.0)
     : fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056,0.00583715))));

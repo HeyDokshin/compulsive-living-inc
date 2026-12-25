@@ -106,7 +106,7 @@ export const ModelDefSchema = z.looseObject({
     .optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
   sdf: SdfDefSchema.optional(),
-  /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind; its `layers` say how big it is and draw it where things are blocky. */
+  /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind. It needs no `layers`; with them it is drawn of voxels where things are blocky. */
   plant: PlantSchema.optional(),
   /** An insect's wing, one voxel thick: a thin sheet with a smooth picture (see wing.ts); in plain voxels where things are blocky. */
   wing: z

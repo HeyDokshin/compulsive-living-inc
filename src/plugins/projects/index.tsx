@@ -72,10 +72,15 @@ const Config = z.object({
   scopeRise: z.number().min(0).max(50).default(24).meta({ label: 'telescope rises (deg)', step: 1 }),
   scopeSeek: z.number().min(0).max(60).default(16).meta({ label: 'telescope seeks (deg)', step: 1 }),
   scopeRound: z.number().min(4).max(120).default(22).meta({ label: 'telescope seeks, there and back (s)', step: 1 }),
+  /** The greenhouse: the lamps at its door (how bright, how many blocks they reach), and how long the walls take to go when one comes in (s). */
+  glassLamp: z.number().min(0).max(4).default(1.1).meta({ label: 'greenhouse lamps', step: 0.1 }),
+  glassReach: z.number().min(1).max(12).default(4.5).meta({ label: 'greenhouse lamps reach', step: 0.5 }),
+  glassFade: z.number().min(0.01).max(2).default(0.22).meta({ label: 'greenhouse walls go (s)', step: 0.02 }),
 })
 export type ProjectsConfig = z.infer<typeof Config>
 
 const GROUND = ['#core:ground']
+const isGreenhouse = (p: ProjectDef) => p.id === GREENHOUSE
 
 export default definePlugin({
   id: 'projects',
@@ -83,7 +88,7 @@ export default definePlugin({
   description: 'Общие проекты острова: тропа, оранжерея, звёздная площадка и пристань',
   dependsOn: ['items', 'scenes'],
   // after `stories`: a neighbour's own story has the first word on where they go
-  optionalDependsOn: ['villagers', 'stories', 'decor', 'economy', 'terrain', 'minimap', 'daily', 'snow', 'sky', 'expeditions'],
+  optionalDependsOn: ['villagers', 'stories', 'decor', 'economy', 'terrain', 'minimap', 'daily', 'snow', 'meadow', 'sky', 'expeditions'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -197,7 +202,15 @@ export default definePlugin({
     state.subscribe(() => signs.dress())
     const build = setupBuild(api, cfg, signs.earth)
     setupLift(api, cfg, () => Object.values(state.value), touch)
-    const { anchor: greenhouse, shelter } = setupGreenhouse(api)
+    const { anchor: greenhouse, shelter } = setupGreenhouse(
+      api,
+      cfg,
+      () => {
+        const p = order.find(isGreenhouse)
+        return p && stagesOf(p)[mine(p).shown - 1]?.build
+      },
+      () => state.value[GREENHOUSE]?.site,
+    )
     setupDeckTrim(
       api,
       () => order,
@@ -262,6 +275,8 @@ export default definePlugin({
       if (!count) return true
       const s = mine(p)
       const built = stagesOf(p).slice(0, count)
+      // (it is pegged out where it is going to stand; no room yet: that is told when it is to be built)
+      if (isGreenhouse(p) && !s.site) reserveSite(p)
       if (p.site && built.some((x) => x.build === 'furnish')) {
         const old = p.id === GREENHOUSE && greenhouse()
         if (old && !s.site && p.site.kind === 'house') {

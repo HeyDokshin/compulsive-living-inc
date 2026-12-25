@@ -96,7 +96,7 @@ describe('the meadow in plots', () => {
     [3, 24],
   ])('is after 240 edits what it would be grown anew (seed %i, regions of %i blocks)', async (seed, region) => {
     const { api, cols, blocked, worn } = await land(seed)
-    const kept = { took: new Map<number, number>(), planted: new Set<number>(), growing: new Map<number, number>() }
+    const kept = { took: new Map<number, number>(), planted: new Set<number>(), growing: new Map<number, number>(), cleared: new Map<string, Set<number>>() }
     const by: Growth = { seed, rules, reach: lilyReach(cfg.lily) }
     const reader = new GroundReader(api, cfg, kept)
     reader.all()
@@ -166,7 +166,7 @@ describe('the meadow in plots', () => {
 
   it('an edit is answered at once and by itself while the rest wait their turn', async () => {
     const { api } = await land(7)
-    const reader = new GroundReader(api, cfg, { took: new Map(), planted: new Set(), growing: new Map() })
+    const reader = new GroundReader(api, cfg, { took: new Map(), planted: new Set(), growing: new Map(), cleared: new Map() })
     reader.all()
     const by: Growth = { seed: 7, rules, reach: lilyReach(cfg.lily) }
     const plots = new Plots(SIZE, SIZE, 8)
@@ -187,7 +187,7 @@ describe('the meadow in plots', () => {
 
   it('together are the meadow grown in one piece', async () => {
     const { api } = await land(7)
-    const reader = new GroundReader(api, cfg, { took: new Map(), planted: new Set(), growing: new Map() })
+    const reader = new GroundReader(api, cfg, { took: new Map(), planted: new Set(), growing: new Map(), cleared: new Map() })
     reader.all()
     const plots = new Plots(SIZE, SIZE, 8)
     plots.all()
@@ -196,5 +196,37 @@ describe('the meadow in plots', () => {
     const sorted = (ms: Meadow[], k: number) =>
       ms.flatMap((m) => Array.from({ length: m.counts[k]! }, (_, i) => m.items[k]!.slice(i * STRIDE, (i + 1) * STRIDE).join())).sort()
     for (let k = 0; k < KINDS; k++) expect(sorted(plots.meadows, k)).toEqual(sorted([one], k))
+  })
+
+  it('grows nothing where someone keeps it clear, and all of it again after', async () => {
+    const { api, cols } = await land(7)
+    const cleared = new Map<string, ReadonlySet<number>>()
+    const reader = new GroundReader(api, cfg, { took: new Map(), planted: new Set(), growing: new Map(), cleared })
+    reader.all()
+    const by: Growth = { seed: 7, rules: { ...rules, bushNear: 1 }, reach: lilyReach(cfg.lily) }
+    const plots = new Plots(SIZE, SIZE, 8)
+    const grow = (cells: Iterable<number>) => {
+      for (const i of cells) {
+        reader.column(i % SIZE, Math.floor(i / SIZE))
+        plots.changed(i % SIZE, Math.floor(i / SIZE), by)
+      }
+      plots.grow(reader.ground, by, () => {})
+    }
+    plots.all()
+    grow([])
+    const before = plots.meadows.map(plain)
+    const stood = plots.cells.slice()
+    const site = new Set(cols.flatMap((c, i) => (!c.water && plots.cells[i] ? [i] : [])).slice(0, 35))
+    expect(site.size).toBe(35)
+    cleared.set('test:site', site)
+    grow(site)
+    for (const i of site) expect(plots.cells[i]).toBe(0)
+    // …and beside it stands what stood there: no bush comes up as by a wall
+    const bushes = (c: number) => c & Took.Bush
+    const elsewhere = (cells: Uint8Array) => cells.map((c, i) => (site.has(i) ? 0 : bushes(c)))
+    expect(elsewhere(plots.cells)).toEqual(elsewhere(stood))
+    cleared.delete('test:site')
+    grow(site)
+    expect(plots.meadows.map(plain)).toEqual(before)
   })
 })

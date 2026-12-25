@@ -1,15 +1,18 @@
 /** The trim of the star deck and the pier, and the greenhouse floor: drawn anew when something changed, and a look at them costs nothing. */
 import * as THREE from 'three'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Entity, PluginApi } from '@sdk'
 import type { GamePlugin } from '../../../src/engine/Game'
 import { headless } from '../../../src/engine/headless/HeadlessGame'
-import type { ProjectDef } from '../../../src/plugins/projects/defs'
+import type { ProjectDef, StageDef } from '../../../src/plugins/projects/defs'
 import { setupGreenhouse } from '../../../src/plugins/projects/greenhouse'
+import type { ProjectsConfig } from '../../../src/plugins/projects/index'
 import type { Site } from '../../../src/plugins/projects/site'
 import { setupDeckTrim } from '../../../src/plugins/projects/trim'
 
 afterEach(() => vi.restoreAllMocks())
+
+const cfg = { glassLamp: 1, glassReach: 4, glassFade: 0.2 } as ProjectsConfig
 
 const site = (x: number, z: number, built = true): Site => ({
   built,
@@ -24,22 +27,58 @@ function stage(things: Partial<Entity>[] = []) {
   const interiors = { current: null as string | null }
   const terrain = { style: 'round', swell: 1, swellScale: 1, hills: 1, hillScale: 1, hillCoverage: 1 }
   const lift = vi.fn(() => 0)
+  const time = { sunHour: 12, season: 'summer' }
+  const lamps = vi.fn()
+  const dissolve = vi.fn<(thing: THREE.Object3D, share: number) => void>()
+  const dryUnder = vi.fn()
+  const grass = vi.fn<(id: string, cells: ReadonlySet<number> | null) => void>()
+  const level = vi.fn<(id: string, cells: ReadonlySet<number> | null, over?: number) => void>()
+  const snow = vi.fn<(id: string, cells: ReadonlySet<number> | null) => void>()
+  const forward = { x: 0, z: -1 }
+  const eye = new THREE.Vector3(10, 5, 12)
+  const made = (name: string) => Object.assign(new THREE.Group(), { name })
   const api = {
     render: {
       three: THREE,
       stylize: (m: THREE.Material) => m,
       add: (o: THREE.Object3D) => (scene.add(o), o),
-      ground: { lift, snowDepth: () => 0 },
-      camera: { forwardXZ: () => ({ x: 0, z: -1 }) },
+      remove: (o: THREE.Object3D) => void scene.remove(o),
+      models: {
+        voxel: (id: string, o?: { far?: boolean }) => made(o?.far ? `${id}:far` : id),
+        instanced: (id: string, places: object[]) => Object.assign(made(id), { places }),
+        dissolve,
+      },
+      lights: { add: lamps },
+      weather: { dryUnder },
+      ground: { lift, flatten: level, snowDepth: () => 0 },
+      camera: { forwardXZ: () => forward, target: eye },
     },
     interiors,
-    engineConfig: { render: { terrain } },
+    engineConfig: { render: { terrain, lodDistance: 18 } },
+    time,
     entities: { query: (...keys: string[]) => things.filter((e) => keys.every((k) => k in e)) },
-    services: { find: () => undefined },
+    services: { find: (name: string) => ({ 'meadow:cover': { cleared: grass }, 'snow:cover': { swept: snow, roof: () => undefined } })[name] },
+    placement: { sizeX: 64 },
     systems: { add: (s: { run: (typeof systems)[number] }) => void systems.push(s.run) },
     onDispose: () => undefined,
   } as unknown as PluginApi
-  return { api, scene, interiors, terrain, lift, frame: () => systems.forEach((run) => run({ dt: 1 / 60 })) }
+  return {
+    api,
+    scene,
+    interiors,
+    terrain,
+    lift,
+    time,
+    lamps,
+    dissolve,
+    dryUnder,
+    grass,
+    snow,
+    level,
+    forward,
+    eye,
+    frame: () => systems.forEach((run) => run({ dt: 1 / 60 })),
+  }
 }
 
 it('the trim follows what is built, and only then is drawn anew', () => {
@@ -86,7 +125,12 @@ it('the trim follows what is built, and only then is drawn anew', () => {
 it('the greenhouse floor is laid on the ground again when the ground or its place changed, and only then', () => {
   const at = { x: 10, y: 5, z: 10, rotY: 0 }
   const s = stage([{ projectProp: { project: 'projects:greenhouse', part: 'glasshouse' }, transform: at } as never])
-  setupGreenhouse(s.api)
+  setupGreenhouse(
+    s.api,
+    cfg,
+    () => 'open',
+    () => undefined,
+  )
   s.frame()
   const once = s.lift.mock.calls.length
   expect(once).toBeGreaterThan(0)
@@ -108,6 +152,141 @@ it('the greenhouse floor is laid on the ground again when the ground or its plac
   again()
   at.z = 12
   again()
+})
+
+describe('the greenhouse as it is seen', () => {
+  const back = { x: 10, y: 5, z: 10, rotY: 0 }
+  const player = { x: 10, y: 5, z: 20, rotY: 0 }
+  const house = (built: () => StageDef['build'] = () => 'open') => {
+    const s = stage([
+      { projectProp: { project: 'projects:greenhouse', part: 'glasshouse' }, transform: back } as never,
+      { player: {}, transform: player } as never,
+    ])
+    setupGreenhouse(s.api, cfg, built, () => undefined)
+    return s
+  }
+  type Bed = THREE.Group & { places: Array<{ x: number; y: number; z: number }> }
+  const named = (o: THREE.Object3D, name: string) => {
+    let found: Bed | undefined
+    o.traverse((x) => void (x.name === name && (found = x as Bed)))
+    return found
+  }
+
+  it('has the roof and the walls before the player go while they are inside, and come back', () => {
+    const s = house()
+    s.frame()
+    expect(s.dissolve).not.toHaveBeenCalled()
+    Object.assign(player, { z: 12 })
+    for (let i = 0; i < 30; i++) s.frame()
+    const share = new Map(s.dissolve.mock.calls.map(([thing, share]) => [thing.name + Math.sign(thing.position.x), share]))
+    // the camera looks to −z: the front is before it, the back behind the player
+    expect([...share]).toEqual([
+      ['projects:glasshouse_front0', 0],
+      ['projects:glasshouse_roof0', 0],
+    ])
+    const asked = s.dissolve.mock.calls.length
+    s.frame()
+    expect(s.dissolve).toHaveBeenCalledTimes(asked)
+    Object.assign(s.forward, { x: 1, z: 0 })
+    for (let i = 0; i < 30; i++) s.frame()
+    const last = (name: string, x: number) => [...s.dissolve.mock.calls].reverse().find(([o]) => o.name === name && Math.sign(o.position.x) === x)?.[1]
+    expect(last('projects:glasshouse_side', -1)).toBe(0)
+    expect(last('projects:glasshouse_side', 1)).toBeUndefined()
+    expect(last('projects:glasshouse_front', 0)).toBe(1)
+    // a post goes only with both its walls
+    expect(s.dissolve.mock.calls.some(([o]) => o.name === 'projects:glasshouse_post')).toBe(false)
+    Object.assign(s.forward, { x: 0.7, z: -0.7 })
+    for (let i = 0; i < 30; i++) s.frame()
+    const gone = new Map(
+      s.dissolve.mock.calls.filter(([o]) => o.name === 'projects:glasshouse_post').map(([o, share]) => [`${o.position.x},${o.position.z}`, share]),
+    )
+    expect([...gone]).toEqual([['-3,2', 0]])
+    Object.assign(player, { z: 20 })
+    for (let i = 0; i < 30; i++) s.frame()
+    expect(last('projects:glasshouse_roof', 0)).toBe(1)
+  })
+
+  it('has flowers in its boxes once it is open, others in winter, and earth under every one of them', () => {
+    let built: StageDef['build'] = 'furnish'
+    const s = house(() => built)
+    s.frame()
+    const all = s.scene.children[0]!
+    expect(named(all, 'projects:geranium')).toBeUndefined()
+    expect(named(all, 'projects:soil')!.places).toHaveLength(12)
+    built = 'open'
+    s.frame()
+    const flowers = named(all, 'projects:geranium')!
+    // the boxes' earth: tools/models/greenhouse.py, `flower_box`
+    for (const p of flowers.places) expect(p.y).toBeLessThanOrEqual((5.2 + 3.6) / 16)
+    s.time.season = 'winter'
+    s.frame()
+    expect(named(all, 'projects:geranium')).toBeUndefined()
+    expect(named(all, 'projects:fir')).toBeDefined()
+  })
+
+  it('lights its lamps at night, keeps the rain off what is in it, and is a light copy far away', () => {
+    const s = house()
+    s.frame()
+    expect(s.lamps).not.toHaveBeenCalled()
+    expect(s.dryUnder).toHaveBeenCalledTimes(1)
+    const all = s.scene.children[0]!
+    expect(named(all, 'projects:glasshouse_roof')!.parent!.visible).toBe(true)
+    s.time.sunHour = 23
+    s.eye.x = 60
+    s.frame()
+    expect(s.lamps).toHaveBeenCalledTimes(2)
+    expect(named(all, 'projects:glasshouse_roof')!.parent!.visible).toBe(false)
+    expect(named(all, 'projects:glasshouse_roof:far')!.parent!.visible).toBe(true)
+    // (what is on the shelves is too small to be seen from there; the beds are not)
+    const seen = (name: string) => {
+      for (let o: THREE.Object3D | null = named(all, name)!; o; o = o.parent) if (!o.visible) return false
+      return true
+    }
+    expect(['herb', 'soil', 'geranium'].filter((id) => seen(`projects:${id}`))).toEqual(['soil', 'geranium'])
+    s.interiors.current = 'room'
+    s.frame()
+    expect(all.visible).toBe(false)
+    expect(s.dryUnder).toHaveBeenLastCalledWith(null)
+  })
+
+  it('is pegged out, then begun, on the ground kept for it', () => {
+    const s = stage()
+    let built: StageDef['build'] | undefined
+    let at: Site | undefined = site(3, 3, false)
+    setupGreenhouse(
+      s.api,
+      cfg,
+      () => built,
+      () => at,
+    )
+    const shown = () => s.scene.children.map((c) => c.children[0]!.name)
+    s.frame()
+    expect(shown()).toEqual([])
+    built = 'markers'
+    s.frame()
+    s.frame()
+    expect(shown()).toEqual(['projects:glasshouse_plot'])
+    built = 'deck'
+    s.frame()
+    expect(shown()).toEqual(['projects:glasshouse_start'])
+    // it lies level, and neither grass nor snow comes through it
+    const first = new Set(at.cells.map((c) => c.x + c.z * 64))
+    expect(s.grass).toHaveBeenLastCalledWith('projects:plot', first)
+    expect(s.snow).toHaveBeenLastCalledWith('projects:plot', first)
+    expect(s.level.mock.lastCall!.slice(0, 2)).toEqual(['projects:plot', first])
+    // another place was found for it
+    at = site(20, 3, false)
+    s.frame()
+    expect(s.scene.children).toHaveLength(1)
+    expect(s.scene.children[0]!.position.x).toBe(at.cells[0]!.x + 3.5)
+    expect(s.grass.mock.lastCall![1]).toContain(at.cells[0]!.x + at.cells[0]!.z * 64)
+    at = undefined
+    s.frame()
+    expect(shown()).toEqual([])
+    expect(s.grass).toHaveBeenLastCalledWith('projects:plot', null)
+    expect(s.snow).toHaveBeenLastCalledWith('projects:plot', null)
+    expect(s.level.mock.lastCall!.slice(0, 2)).toEqual(['projects:plot', null])
+  })
 })
 
 const plugins = Object.values(import.meta.glob<{ default: GamePlugin }>('../../../src/plugins/*/index.{ts,tsx}', { eager: true })).map((m) => m.default)
