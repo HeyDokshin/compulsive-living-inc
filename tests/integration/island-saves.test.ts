@@ -4,7 +4,7 @@ import type { GamePlugin } from '../../src/engine/Game'
 import { headless, type HeadlessGame } from '../../src/engine/headless/HeadlessGame'
 import type { SaveData } from '../../src/engine/save/format'
 import { BACKUP_SLOT, ISLAND_SLOT } from '../../src/engine/session/oneIsland'
-import type { PluginApi } from '../../src/sdk'
+import type { PluginApi, Services } from '../../src/sdk'
 
 const plugins = Object.values(import.meta.glob<{ default: GamePlugin }>('../../src/plugins/*/index.{ts,tsx}', { eager: true })).map((m) => m.default)
 const contentFiles = import.meta.glob<string>('../../content/**/*.json5', { eager: true, query: '?raw', import: 'default' })
@@ -224,4 +224,44 @@ it('an island this window puts there itself is not taken for another window’s 
   expect(a.ui.cover.value).toBeNull()
   hours(2)
   expect(await a.sessions.save()).not.toBeNull()
+}, 60_000)
+
+/** How many things of each kind stand on the island: by the parts that make them what they are. */
+const COMMON = new Set(['uid', 'prefab', 'name', 'transform', 'model', 'silhouette', 'blobShadow', 'blocker'])
+function census(g: HeadlessGame): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const e of g.entities.world.entities)
+    for (const [part, value] of Object.entries(e)) if (value !== undefined && !COMMON.has(part)) out[part] = (out[part] ?? 0) + 1
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
+}
+
+it('while data of plugins cannot be read, the island is not furnished anew at every load', async () => {
+  const g = await island()
+  const who = () => g.entities.world.entities.flatMap((e) => (e.villager ? [e.villager.id] : [])).sort()
+  // one more than an island begins with
+  const bond = () => g.services.get('villagers:bond') as Services['villagers:bond']
+  expect(
+    g.registries
+      .get<{ id: string }>('villagers:villagers')
+      .ids()
+      .some((id) => !who().includes(id) && bond().invite(id)),
+  ).toBe(true)
+  const neighbours = who()
+  await g.sessions.save()
+  const good = (await stored(g)).plugins
+  const first = census(g)
+  await edit(g, (d) => {
+    for (const [key, saved] of Object.entries(d.plugins)) if (!key.startsWith('engine:')) saved.version = 99
+  })
+  for (let i = 0; i < 3; i++) {
+    await g.sessions.load()
+    expect(census(g)).toEqual(first)
+    expect(who()).toEqual(neighbours)
+    expect([...bond().ids()].sort()).toEqual(neighbours) // each of them can be talked to
+    await g.sessions.save()
+  }
+  // …and once it can be read again, nothing is there twice
+  await edit(g, (d) => (d.plugins = good))
+  await g.sessions.load()
+  expect(census(g)).toEqual(first)
 }, 60_000)
