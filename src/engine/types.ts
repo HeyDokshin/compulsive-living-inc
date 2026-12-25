@@ -246,7 +246,7 @@ export interface GameHooks {
   'place:blocked': { value: boolean; ctx: { x: number; y: number; z: number } }
   /**
    * Which cell a point of the ground under the pointer means (value: the block met there). `passed`: the empty cells
-   * the ray went through last on its way, the first of them first. E.g. a hole is meant wherever its mouth is pointed
+   * the ray went through last on its way, the first of them first (not to be kept: used again for the next point). E.g. a hole is meant wherever its mouth is pointed
    * at, whatever wall shows behind it.
    */
   'world:pick': { value: VoxelHit; ctx: { passed: ReadonlyArray<{ x: number; y: number; z: number }> } }

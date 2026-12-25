@@ -4,7 +4,7 @@ import { Box3, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { Entity } from '../types'
 import { castLand } from '../world/land/cast'
-import { castCurved, cellsBefore, cellUnderSurface, nearestPick, pickCurved, rolledBy, type Vec3, type VoxelHit } from '../world/pick'
+import { castCurved, CellsPassed, cellUnderSurface, nearestPick, pickCurved, rolledBy, type Vec3, type VoxelHit } from '../world/pick'
 import { pickThing, type Box3D, type ThingHit } from '../world/pickThing'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { BlockAtlas } from './BlockAtlas'
@@ -133,11 +133,13 @@ export class ScenePicker {
     // the way there, over the ground as it is drawn: rolled away from the eye, raised by its swells and the snow
     const { pickOrigin: o, pickDir: d } = this
     const lift = this.smooth ? this.o.groundLift(o.x + d.x * hit.t, o.z + d.z * hit.t) : 0
-    const from = { x: o.x, y: o.y + rolledBy(o, d, hit.t, this.pickCurve()) - lift, z: o.z }
-    return this.meant(hit, cellsBefore(from, d, hit.t, PICK_PASSED, this.empty))
+    const from = this.pickFrom.copy(o)
+    from.y += rolledBy(o, d, hit.t, this.pickCurve()) - lift
+    return this.meant(hit, this.passed.before(from, d, hit.t, PICK_PASSED))
   }
 
-  private readonly empty = (x: number, y: number, z: number): boolean => this.world.get(x, y, z) === 0
+  private readonly pickFrom = new Vector3()
+  private readonly passed = new CellsPassed((x, y, z) => this.world.get(x, y, z) === 0)
 
   /** Is the ground picked as it is drawn, round? */
   private get smooth(): boolean {
