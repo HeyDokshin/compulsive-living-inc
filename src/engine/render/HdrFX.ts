@@ -99,6 +99,8 @@ export class HdrFX {
   private tmp = new Color()
   /** The camera's focus point (set every frame): the haze is counted from it. */
   readonly focus = new Vector3()
+  /** Y of the sea's face where there is one (the island): the air lies over it too. */
+  sea: number | null = null
   private cfg: FxConfig | null = null
   /** The frame's brightness, now and then, for the eye. */
   private readonly probe = new LuminanceProbe(LOG_LO, LOG_HI)
@@ -123,7 +125,7 @@ export class HdrFX {
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
     // our buffers are linear: no gamma here, the output pass encodes
     this.ao.configuration.gammaCorrection = false
-    // no second drawing of the see-through things (water): its shade is that of the bottom seen through it
+    // no second drawing of the see-through things: the water itself takes the shade of its bed away (`hideShade`)
     this.ao.autoDetectTransparency = false
     this.ao.configuration.transparencyAware = false
     this.composer.addPass(new RenderPass(scene, camera))
@@ -386,6 +388,7 @@ export class HdrFX {
     }
     const away = -this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z
     this.haze?.setFocus(away, this.focus.y, this.camera)
+    this.haze?.setSea(this.island ? this.sea : null, this.roll)
     if (this.cfg) {
       const { ao, haze } = this.cfg
       this.ao.configuration.aoRadius = ao.closeRadius + (ao.radius - ao.closeRadius) * airInFront(away, haze.clear, haze.full)
