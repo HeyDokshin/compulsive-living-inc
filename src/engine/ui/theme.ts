@@ -480,8 +480,8 @@ ${windowPatternCss('#a9773f', 0.085)}
  * button over the pill of tools; the phone in the top left. The minimal layout stands a little bigger.
  */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  /* (--cl-dock-top: clear of the pockets button and the tools under it) */
-  .cl-ui { --cl-map-size: 122px; --cl-dock-top: calc(var(--cl-bot) + 180px); }
+  /* (--cl-dock-top: clear of the pockets button and the tools under it; --cl-over-dock: of a card standing there too, which raises it) */
+  .cl-ui { --cl-map-size: 122px; --cl-dock-top: calc(var(--cl-bot) + 180px); --cl-over-dock: var(--cl-dock-top); }
   .cl-ui[data-layout='minimal'] { --cl-top: max(24px, env(safe-area-inset-top)); --cl-right: max(24px, env(safe-area-inset-right)); --cl-clock-w: 103px; --cl-map-size: 159px; }
   .cl-ui[data-layout='minimal'] .cl-clock-top { padding: 12px 24px; font-size: 20px; }
   .cl-ui[data-layout='minimal'] .cl-dock-photo { padding: 12px; }
@@ -490,9 +490,9 @@ ${windowPatternCss('#a9773f', 0.085)}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: var(--cl-bot); left: 0; right: 0; max-width: calc(100vw - 18px); flex-direction: column; gap: 16px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { order: -1; padding: 16px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 40px + var(--cl-map-size) + 24px); right: var(--cl-right); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: var(--cl-dock-top); right: var(--cl-right); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { bottom: var(--cl-dock-top); }
-  .cl-toasts { top: auto; bottom: var(--cl-dock-top); flex-direction: column-reverse; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: var(--cl-over-dock); right: var(--cl-right); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { bottom: var(--cl-over-dock); }
+  .cl-toasts { top: auto; bottom: var(--cl-over-dock); flex-direction: column-reverse; }
 }
 /*
  * A phone on its side: the map in the bottom left corner, the pill of small tools and the pockets

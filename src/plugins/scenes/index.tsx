@@ -592,10 +592,12 @@ const CSS = `
 .cl-scene-skip:hover { background: rgba(30, 20, 30, .65); }
 .cl-ui[data-touch] .cl-scene-skip { padding: 12px 18px; }
 /* a phone held upright: the clock, the map and the phone fill the top (theme.ts) — the task's card goes over the buttons at the
-   bottom (toasts stand over it), skipping under the map */
+   bottom (what is in the hand stands over it, toasts over both), skipping under the map */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
   .cl-scene-hint { top: auto; bottom: var(--cl-dock-top); max-width: calc(100vw - 32px); font-size: 15px; padding: 10px 16px; }
-  .cl-ui:has(.cl-scene-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-dock-top) + 112px); }
+  .cl-ui:has(.cl-scene-hint) { --cl-over-dock: calc(var(--cl-dock-top) + 112px); }
+  .cl-ui:has(.cl-scene-hint) .cl-toasts { top: auto; bottom: var(--cl-over-dock); }
+  .cl-ui:has(.cl-scene-hint):has(.cl-slot-hud\\.bottomRight > *) .cl-toasts { bottom: calc(var(--cl-over-dock) + 56px); }
   .cl-scene-skip { top: calc(var(--cl-top) + 40px + var(--cl-map-size) + 48px); }
 }
 `
