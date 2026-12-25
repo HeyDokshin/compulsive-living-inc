@@ -12,7 +12,7 @@ export const Site = z.object({
   built: z.boolean(),
 })
 export type Site = z.infer<typeof Site>
-const plank = 'projects:boardwalk'
+const plank = 'projects:boardwalk' as const
 const bed = 'projects:bed'
 
 type LandSpec = Exclude<NonNullable<ProjectDef['site']>, { kind: 'dock' }>
@@ -37,7 +37,7 @@ export function planSite(api: PluginApi, p: ProjectDef, near: Cell, from: Cell, 
   if (!spec) return null
   const { world } = api
   const reaches = (to: Cell, avoid?: (x: number, z: number) => boolean) => api.walk.path(from, { to, avoid, links: true }) !== null
-  const changeAt = (x: number, y: number, z: number, after: typeof plank | typeof bed = plank) => ({ x, y, z, before: world.getBlock(x, y, z), after })
+  const plankAt = (x: number, y: number, z: number) => ({ x, y, z, before: world.getBlock(x, y, z), after: plank })
   const taken = (x: number, z: number) => reserved.has(x + ',' + z) || !!world.blockerAt(x, z)
   if (spec.kind === 'dock') {
     const wet = (x: number, z: number) => api.registry('blocks').isTagged(world.getBlock(x, world.surfaceY(x, z), z), '#core:liquid')
@@ -67,7 +67,7 @@ export function planSite(api: PluginApi, p: ProjectDef, near: Cell, from: Cell, 
     )
     if (!l) return null
     const y = world.surfaceY(l.x, l.z)
-    return { entrance: { x: l.x, z: l.z, y }, cells: pierCells(l).map((c) => changeAt(c.x, y - 1, c.z)), built: false }
+    return { entrance: { x: l.x, z: l.z, y }, cells: pierCells(l).map((c) => plankAt(c.x, y - 1, c.z)), built: false }
   }
   const { w, d } = spec
   const plot = { w, d, front: 1, ground: [p.ground ?? 'core:grass'] }

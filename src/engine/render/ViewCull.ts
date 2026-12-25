@@ -92,10 +92,13 @@ export function inView(v: CullView, x: number, y: number, z: number, r: number):
 /** From here on the camera is at the eyes for good: the view from above no longer adds to the picture. */
 const EYES_ONLY = 0.999
 
+/** The shadow map's half width grows by this much at a time (blocks): it doesn't follow every move of the zoom. */
+const SHADOW_STEP = 4
+
 /** Half width of the square the shadow map must cover: what the picture shows on the ground, plus `margin`. */
-export function shadowHalf(v: Pick<CullView, 'halfW' | 'halfH' | 'pitch'>, margin: number, max: number, step = 4): number {
+export function shadowHalf(v: Pick<CullView, 'halfW' | 'halfH' | 'pitch'>, margin: number, max: number): number {
   const need = Math.hypot(v.halfW, v.halfH / Math.sin(v.pitch)) + margin
-  return Math.min(max, Math.ceil(need / step) * step)
+  return Math.min(max, Math.ceil(need / SHADOW_STEP) * SHADOW_STEP)
 }
 
 /** The camera, as far as `aimCull` needs it. */

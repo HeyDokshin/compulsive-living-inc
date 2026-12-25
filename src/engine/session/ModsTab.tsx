@@ -19,9 +19,9 @@ export function ModsTab({ game }: { game: Game }) {
   const [pending, setPending] = useState<Pending | null>(null)
   const [confirm, setConfirm] = useState('')
   const [note, setNote] = useState('')
-  const refresh = (changed = true) => {
+  const refresh = () => {
     setList(mods.list())
-    setDirty((d) => d || changed)
+    setDirty(true)
   }
   const attempt = async (fn: () => Promise<void>) => {
     setNote('')
