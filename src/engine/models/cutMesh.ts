@@ -27,33 +27,26 @@ export function cutAbove(mesh: CutMesh, height: number, cap: CapPoint): CutOutpu
   const names = Object.keys(mesh.attributes)
   const pos = mesh.attributes.position!.array
   const y = (i: number) => pos[i * 3 + 1]!
-  const out: Record<string, number[]> = {}
-  for (const n of names) out[n] = []
-  let count = 0
-  const index: number[] = []
+  // The points stay as they are, those under the cut too (nothing is drawn of them): copied whole, new ones after them.
+  const old = pos.length / 3
+  const more: Record<string, number[]> = {}
+  for (const n of names) more[n] = []
+  let count = old
+  const index = new Uint32Array(mesh.index.length)
+  let used = 0
+  const added: number[] = []
 
-  const kept = new Int32Array(pos.length / 3).fill(-1)
-  const keep = (i: number) => {
-    if (kept[i]! < 0) {
-      for (const n of names) {
-        const { array, size } = mesh.attributes[n]!
-        for (let c = 0; c < size; c++) out[n]!.push(array[i * size + c]!)
-      }
-      kept[i] = count++
-    }
-    return kept[i]!
-  }
   const crossings = new Map<number, number>()
   const cross = (a: number, b: number) => {
     // (the same point from both sides of an edge)
     const [lo, hi] = a < b ? [a, b] : [b, a]
-    const key = lo * kept.length + hi
+    const key = lo * old + hi
     let at = crossings.get(key)
     if (at === undefined) {
       const k = (height - y(lo)) / (y(hi) - y(lo))
       for (const n of names) {
         const { array, size } = mesh.attributes[n]!
-        for (let c = 0; c < size; c++) out[n]!.push(array[lo * size + c]! * (1 - k) + array[hi * size + c]! * k)
+        for (let c = 0; c < size; c++) more[n]!.push(array[lo * size + c]! * (1 - k) + array[hi * size + c]! * k)
       }
       crossings.set(key, (at = count++))
     }
@@ -63,32 +56,37 @@ export function cutAbove(mesh: CutMesh, height: number, cap: CapPoint): CutOutpu
   /** The rim: from which point to which, as the end that closes it goes round. */
   const rim: Array<readonly [number, number]> = []
   for (let f = 0; f < mesh.index.length; f += 3) {
-    const face = [mesh.index[f]!, mesh.index[f + 1]!, mesh.index[f + 2]!]
-    const over = face.filter((i) => y(i) >= height).length
+    const [i, j, k] = [mesh.index[f]!, mesh.index[f + 1]!, mesh.index[f + 2]!]
+    const over = Number(y(i) >= height) + Number(y(j) >= height) + Number(y(k) >= height)
     if (over === 0) continue
     if (over === 3) {
-      index.push(keep(face[0]!), keep(face[1]!), keep(face[2]!))
+      index[used++] = i
+      index[used++] = j
+      index[used++] = k
       continue
     }
+    const face = [i, j, k]
     const left: number[] = []
     let from = 0
     let to = 0
     for (let k = 0; k < 3; k++) {
       const a = face[k]!
       const b = face[(k + 1) % 3]!
-      if (y(a) >= height) left.push(keep(a))
+      if (y(a) >= height) left.push(a)
       if (y(a) >= height === y(b) >= height) continue
       const at = cross(a, b)
       left.push(at)
       if (y(a) >= height) from = at
       else to = at
     }
-    for (let k = 2; k < left.length; k++) index.push(left[0]!, left[k - 1]!, left[k]!)
+    for (let k = 2; k < left.length; k++) added.push(left[0]!, left[k - 1]!, left[k]!)
     rim.push([to, from])
   }
 
-  const at = out.position!
-  const key = (i: number) => `${Math.round(at[i * 3]! * SAME)},${Math.round(at[i * 3 + 2]! * SAME)}`
+  const at = more.position!
+  const x = (i: number) => at[(i - old) * 3]!
+  const z = (i: number) => at[(i - old) * 3 + 2]!
+  const key = (i: number) => `${Math.round(x(i) * SAME)},${Math.round(z(i) * SAME)}`
   const next = new Map<string, readonly [number, number]>()
   for (const edge of rim) next.set(key(edge[0]), edge)
   while (next.size) {
@@ -103,27 +101,34 @@ export function cutAbove(mesh: CutMesh, height: number, cap: CapPoint): CutOutpu
     let mx = 0
     let mz = 0
     for (const i of loop) {
-      mx += at[i * 3]! / loop.length
-      mz += at[i * 3 + 2]! / loop.length
+      mx += x(i) / loop.length
+      mz += z(i) / loop.length
     }
     const middle = count
-    const add = (i: number, x: number, z: number) => {
+    const add = (i: number, px: number, pz: number) => {
       for (const n of names) {
         const { size } = mesh.attributes[n]!
-        const own = n === 'position' ? [x, height, z] : n === 'normal' ? [0, -1, 0] : cap(n, x - mx, z - mz)
-        for (let c = 0; c < size; c++) out[n]!.push(own ? own[c]! : out[n]![i * size + c]!)
+        const own = n === 'position' ? [px, height, pz] : n === 'normal' ? [0, -1, 0] : cap(n, px - mx, pz - mz)
+        for (let c = 0; c < size; c++) more[n]!.push(own ? own[c]! : more[n]![(i - old) * size + c]!)
       }
       return count++
     }
     add(loop[0]!, mx, mz)
-    for (const i of loop) add(i, at[i * 3]!, at[i * 3 + 2]!)
-    for (let k = 0; k < loop.length; k++) index.push(middle, middle + 1 + k, middle + 1 + ((k + 1) % loop.length))
+    for (const i of loop) add(i, x(i), z(i))
+    for (let k = 0; k < loop.length; k++) added.push(middle, middle + 1 + k, middle + 1 + ((k + 1) % loop.length))
   }
 
   const attributes: CutOutput['attributes'] = {}
   for (const n of names) {
     const { array, size } = mesh.attributes[n]!
-    attributes[n] = { array: array instanceof Uint8Array ? Uint8Array.from(out[n]!, Math.round) : Float32Array.from(out[n]!), size }
+    const bytes = array instanceof Uint8Array
+    const all = bytes ? new Uint8Array(count * size) : new Float32Array(count * size)
+    all.set(array)
+    all.set(bytes ? more[n]!.map(Math.round) : more[n]!, old * size)
+    attributes[n] = { array: all, size }
   }
-  return { index: Uint32Array.from(index), attributes }
+  const whole = new Uint32Array(used + added.length)
+  whole.set(index.subarray(0, used))
+  whole.set(added, used)
+  return { index: whole, attributes }
 }

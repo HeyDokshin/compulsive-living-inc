@@ -271,6 +271,9 @@ export class ModelBatches {
     geo = new BufferGeometry()
     for (const [name, { array, size }] of Object.entries(cut.attributes)) geo.setAttribute(name, new BufferAttribute(array, size, array instanceof Uint8Array))
     geo.setIndex(new BufferAttribute(cut.index, 1))
+    // (measured with the whole of it: no smaller than it is)
+    geo.boundingBox = whole.boundingBox
+    geo.boundingSphere = whole.boundingSphere
     this.sawn.set(key, geo)
     return geo
   }
