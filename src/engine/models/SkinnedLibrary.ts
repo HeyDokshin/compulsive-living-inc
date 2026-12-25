@@ -6,6 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
+import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
 import { pinRootMotion } from './rootMotion'
@@ -111,6 +112,7 @@ export class SkinnedLibrary {
       body.traverse((o) => {
         if ((o as Mesh).isMesh) {
           o.castShadow = true
+          if (isSkinned(o as Mesh)) castAs(o as Mesh, 'skinned')
           o.receiveShadow = true
           // the skeleton moves the mesh past its bind-pose bounds: never culled by those
           o.frustumCulled = false

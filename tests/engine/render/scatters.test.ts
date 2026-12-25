@@ -7,7 +7,12 @@ import type { Sight } from '../../../src/engine/render/Sight'
 
 /** The picture: x under 20. A block looks as large as the distance to x = 0 lets it. */
 const sight = (version = 1) =>
-  ({ version, seen: (x: number, _y: number, _z: number, r: number) => x - r < 20, span: (x: number) => Math.max(1, x) }) as unknown as Sight
+  ({
+    version,
+    seen: (x: number, _y: number, _z: number, r: number) => x - r < 20,
+    seenAt: (b: Float32Array, i: number) => b[i]! - b[i + 3]! < 20,
+    spanAt: (b: Float32Array, i: number) => Math.max(1, b[i]!),
+  }) as unknown as Sight
 /** Shadows of what is under x = 30. */
 const cast = (version = 1) => ({ version, casts: (x: number, _y: number, _z: number, r: number) => x - r < 30 }) as unknown as CastSight
 

@@ -7,6 +7,7 @@
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type BufferGeometry, type Material, type Scene } from 'three'
 import type { CastSight } from './CastSight'
 import type { Sight } from './Sight'
+import { castAs } from './depthKinds'
 import { Shown } from './shownIn'
 
 export interface ScatterOptions {
@@ -152,6 +153,7 @@ class Field implements Scatter {
     this.shade = o.casts
       ? new Drawn(scene, o.far ?? o.geometry, o.material, (mesh) => {
           mesh.castShadow = true
+          castAs(mesh, 'tinted')
           mesh.layers.mask = Shown.Shadow
         })
       : null
@@ -226,21 +228,17 @@ class Field implements Scatter {
         const i = this.order[k]!
         if (this.hidden[i]) continue
         const b = i * 4
-        const x = balls[b]!
-        const y = balls[b + 1]!
-        const z = balls[b + 2]!
-        const r = balls[b + 3]!
-        const seen = inside && sight.seen(x, y, z, r)
+        const seen = inside && sight.seenAt(balls, b)
         if (seen) {
           let drawn = this.near
           if (this.far) {
-            const light = rows / sight.span(x, y, z) < (this.o.full ?? 0) * (this.light[i] ? 1 + KEEP : 1 - KEEP)
+            const light = rows / sight.spanAt(balls, b) < (this.o.full ?? 0) * (this.light[i] ? 1 + KEEP : 1 - KEEP)
             this.light[i] = light ? 1 : 0
             if (light) drawn = this.far
           }
           drawn.push(matrices, tints, i)
         }
-        if (shades && cast.casts(x, y, z, r, seen)) this.shade!.push(matrices, tints, i)
+        if (shades && cast.casts(balls[b]!, balls[b + 1]!, balls[b + 2]!, balls[b + 3]!, seen)) this.shade!.push(matrices, tints, i)
       }
     }
     this.near.done()

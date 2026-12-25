@@ -75,8 +75,8 @@ describe('what the picture shows', () => {
   it('tells how large things look by how far they are', () => {
     const s = new Sight()
     s.aim(closeUp(), flat, null, 0, 0)
-    expect(s.span(32, 5, 32)).toBeCloseTo(2 * Math.tan((11 * Math.PI) / 180) * Math.hypot(5.3, 9.2), 3)
-    expect(s.span(32, 5, 20)).toBeGreaterThan(s.span(32, 5, 32))
+    expect(s.spanAt(new Float64Array([32, 5, 32, 0]), 0)).toBeCloseTo(2 * Math.tan((11 * Math.PI) / 180) * Math.hypot(5.3, 9.2), 3)
+    expect(s.spanAt(new Float64Array([32, 5, 20, 0]), 0)).toBeGreaterThan(s.spanAt(new Float64Array([32, 5, 32, 0]), 0))
   })
 })
 

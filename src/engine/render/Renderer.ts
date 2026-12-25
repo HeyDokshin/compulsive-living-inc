@@ -404,7 +404,7 @@ export class Renderer {
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12)
-    this.entityRenderer.shownIn = this.shownIn
+    this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
     this.entityRenderer.render(ctx)
     this.sighting.show(this.renderer.domElement.height, this.sun.castShadow, this.lighting.square)
     this.active.cull()

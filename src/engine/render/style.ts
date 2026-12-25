@@ -97,6 +97,8 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
   const sway = opts.sway ?? 0
   const hideUnderSnow = opts.hideUnderSnow === true
   const rooted = opts.rooted === true
+  // both sides of a see-through sheet in one draw: three makes two of it, and works its program out anew for each
+  if (!material.depthWrite) material.forceSinglePass = true
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
     if (material.userData.microBevel) addMicroBevel(shader)

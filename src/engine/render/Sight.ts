@@ -56,6 +56,7 @@ export class Sight {
   /** By ray, then by block of the way: the steepest line of sight the ground up to there stops. */
   private readonly rise = new Float32Array(RAYS * REACH)
   private hills = false
+  private readonly ball = new Float64Array(4)
   private tanH = 0
   private readonly last = new Float64Array(12).fill(NaN)
   private lastGround = -1
@@ -153,6 +154,19 @@ export class Sight {
 
   /** Is any of the ball at (x, y, z) with radius r in the picture? */
   seen(x: number, y: number, z: number, r: number): boolean {
+    this.ball[0] = x
+    this.ball[1] = y
+    this.ball[2] = z
+    this.ball[3] = r
+    return this.seenAt(this.ball, 0)
+  }
+
+  /** The same of the ball written in a list from `at` on: x, y, z, radius (asked by the thousand: numbers passed one by one are boxed). */
+  seenAt(balls: Float32Array | Float64Array, at: number): boolean {
+    const x = balls[at]!
+    const y = balls[at + 1]!
+    const z = balls[at + 2]!
+    const r = balls[at + 3]!
     const o = this.roll
     const along = (x - o.x) * o.dx + (z - o.z) * o.dz
     const flat = y - o.k * along * along
@@ -191,8 +205,11 @@ export class Sight {
     return true
   }
 
-  /** How many blocks of height the picture's height takes in at (x, y, z): the smaller, the bigger things there look. */
-  span(x: number, y: number, z: number): number {
+  /** How many blocks of height the picture's height takes in where the ball written from `at` on stands: the smaller, the bigger things there look. */
+  spanAt(balls: Float32Array | Float64Array, at: number): number {
+    const x = balls[at]!
+    const y = balls[at + 1]!
+    const z = balls[at + 2]!
     const o = this.roll
     const along = (x - o.x) * o.dx + (z - o.z) * o.dz
     return 2 * this.tanH * Math.hypot(x - this.ex, y - o.k * along * along - this.ey, z - this.ez)

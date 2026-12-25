@@ -13,6 +13,7 @@ import {
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { leafShadow } from '../models/MeshLibrary'
 import type { ModelSpec } from '../types'
+import { castAs } from './depthKinds'
 import { Shown } from './shownIn'
 import { transitionMaterial } from './lodTransition'
 import { stylize } from './style'
@@ -284,6 +285,7 @@ export class ModelBatches {
           mesh.layers.mask = Shown.Shadow
           const thinned = leafShadow(material) // a thinned crown's shadow is thinned too
           if (thinned) mesh.customDepthMaterial = thinned
+          else castAs(mesh, 'instanced')
         })
         this.byKey.set(key, batch)
       }
