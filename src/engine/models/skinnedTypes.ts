@@ -1,6 +1,7 @@
 /** What a skinned character is loaded into, and what its view plays. */
 import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
+import type { Fist } from './fist'
 import type { FootGround, Sole } from './footPlacement'
 import type { Steps } from './skinnedTemplate'
 import type { Hanging } from './softParts'
@@ -60,9 +61,9 @@ export interface EyeSlot {
  * Turns laid over whatever else plays, each ten degrees or so of one thing: `hold` the arm of someone with a thing in the
  * hand, `grab` both on something in front, `breath` a breath in, `lean` into a turn to the left, `pitch` forward (speeding
  * up), `glance` a look to the left, `lift` the face turned up, `sway` the weight on the left leg, `jar` a blow felt in the
- * arms, `relax` fingers as they hang, `fist` the right hand round what it holds, `fists` both round what is pushed.
+ * arms.
  */
-export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'relax', 'fist', 'fists'] as const
+export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar'] as const
 export type Lay = (typeof LAYS)[number]
 
 export interface Template {
@@ -90,10 +91,18 @@ export interface Template {
   hits: Record<string, number>
   /** What is laid over the clips. */
   lays: Record<Lay, Overlay[]>
+  /** The right arm standing: a loaded one swings about that, not all the way. */
+  still?: Overlay[]
+  /** The arms kept off a wide body, always. */
+  arms?: Overlay[]
   /** Ears, tail, bag, hem: bones that trail behind the body. */
   soft: Hanging[]
   /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */
   grip: Quaternion
+  /** The hands that close (a file whose hands could be measured); the palm turned up under a small thing; the arm let down with one that hangs. */
+  fists?: { right?: Fist; left?: Fist }
+  tray?: { turn: Overlay[]; grip: Quaternion }
+  hang?: { turn: Overlay[]; grip: Quaternion }
 }
 
 /** How animations blend (`render.characters` in the engine config), seconds. */

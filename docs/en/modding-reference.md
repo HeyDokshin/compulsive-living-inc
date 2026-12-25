@@ -93,7 +93,7 @@ Two registries are filled from code, because their entries contain functions: `i
 | `model` | | id of a model, also used for the icon |
 | `palette` | | recolours the model: `{ a: '#ff0000' }` |
 | `tags` | | list of tags, without `#` |
-| `held` | | in the hand: `grip` (voxel in the fist), `tilt`, `scale` |
+| `held` | | in the hand: `grip` (voxel in the fist; without it the thing lies on the open palm), `tilt`, `scale`, `hang` (hangs from the fist, like a watering can) |
 
 ### Models
 

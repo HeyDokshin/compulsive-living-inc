@@ -1,7 +1,6 @@
 /** A skinned character's file made ready: plain materials, borrowed clips, its stride, its poses and the hand that holds things. */
 import {
   AnimationMixer,
-  Group,
   Matrix4,
   Vector3,
   AnimationClip,
@@ -19,6 +18,7 @@ import { type Overlay } from './moves'
 import { stretchTurns } from './motion'
 import { contactsOf, evenSteps, fitRootMotion, riseOf, strideOf, strideUnder } from './rootMotion'
 import { FEET, type Sole } from './footPlacement'
+import { handOf } from './hands'
 import type { Lay, Template } from './skinnedTypes'
 
 export function disposeTemplate(t: Template): void {
@@ -189,14 +189,6 @@ const GLANCE: Turns = { spine002: [0, 1.5, 0], spine004: [0, 3, 0], spine005: [0
 const LIFT: Turns = { spine002: [-1, 0, 0], spine004: [-3, 0, 0], spine005: [-7, 0, 0] }
 /** The weight on the left leg: the hips tip to it, the back and the head stay up. */
 const SWAY: Turns = { spine: [0, 0, 9], spine001: [0, 0, -9], spine002: [0, 1, -5], spine005: [0, 0, 4] }
-/** Fingers bent into the palm (degrees about the character's axes, the arms hanging). */
-const curl = (side: 'L' | 'R', bend: number, thumb: number): Turns => {
-  const k = side === 'L' ? -1 : 1
-  return {
-    ...Object.fromEntries([1, 2, 3].map((n) => [`f_middle0${n}${side}`, [0, 0, bend * k] as const])),
-    ...Object.fromEntries([2, 3].map((n) => [`thumb0${n}${side}`, [0, 0, thumb * k] as const])),
-  }
-}
 /** A blow comes back up the arms and into the shoulders. */
 const JAR: Turns = {
   spine002: [-3, 0, 0],
@@ -207,55 +199,19 @@ const JAR: Turns = {
   upper_armL: [-6, 0, 0],
   forearmL: [-5, 0, 0],
 }
-const RELAX = { ...curl('L', 14, 6), ...curl('R', 14, 6) }
-const FIST = curl('R', 52, 24)
-const FISTS = { ...curl('L', 24, 10), ...curl('R', 24, 10) }
 /** Everything laid over the clips, but for what a model brings itself (`hold`, `grab`). */
 export const OWN_LAYS: Record<Exclude<Lay, 'hold' | 'grab'>, Turns> = {
   ...{ breath: BREATH, lean: LEAN, pitch: PITCH, glance: GLANCE, lift: LIFT, sway: SWAY, jar: JAR },
-  ...{ relax: RELAX, fist: FIST, fists: FISTS },
 }
-
-/** From the wrist to the middle of the palm (rig voxels). */
-const PALM = 0.75
-const HAND_NAMES = ['handR', 'RightHand', 'mixamorigRightHand', 'hand_r']
-
-export const handOf = (body: Object3D): Object3D | undefined => HAND_NAMES.map((n) => body.getObjectByName(n)).find((o) => !!o)
 
 /** What undoes the right hand's turn when standing with the overlays `over` on. */
 export function handTurn(scene: Object3D, stand: ReadonlyMap<string, Quaternion>, over: readonly Overlay[]): Quaternion {
   const out = new Quaternion()
   for (let o: Object3D | null = handOf(scene) ?? null; o; o = o.parent) {
     const name = o.name
-    const turn = over.find((v) => v.bone === name)?.turn
-    if (turn) out.premultiply(turn)
+    // (laid one over the other: the last is the nearest to the hand)
+    for (let i = over.length - 1; i >= 0; i--) if (over[i]!.bone === name) out.premultiply(over[i]!.turn)
     out.premultiply(stand.get(name) ?? o.quaternion)
   }
   return out.invert()
-}
-
-/**
- * Held items hang off a part named `armR` in rig voxel units (1/12 of a block): give the right hand
- * such a part, so tools sit in the fist of a skinned character as they do on a rig.
- */
-export function addHandSocket(body: Object3D, t: Template): void {
-  // three.js drops dots and colons from node names: Blender's `hand.R` is `handR`, Mixamo's `mixamorig:RightHand` is `mixamorigRightHand`
-  const hand = handOf(body)
-  if (!hand) return
-  const unscale = new Group()
-  unscale.scale.setScalar(1 / t.scale)
-  const rigScale = new Group()
-  rigScale.scale.setScalar(1 / 12)
-  // the palm, up the bone towards the fingers; turned so that the character's axes are the thing's
-  const palm = new Group()
-  palm.position.y = PALM
-  palm.quaternion.copy(t.grip)
-  const arm = new Group()
-  arm.name = 'armR'
-  // a rig's arm has its fist at (0, -3.4, 0.4): put that on the palm
-  arm.position.set(0, 3.4, -0.4)
-  hand.add(unscale)
-  unscale.add(rigScale)
-  rigScale.add(palm)
-  palm.add(arm)
 }

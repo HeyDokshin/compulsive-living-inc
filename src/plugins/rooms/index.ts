@@ -522,9 +522,9 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
           }
           boxOn(trim, run, o.a, o.b, 0, 0.03, -0.02, cfg.thick) // threshold
           if (!cutaway) {
-            // a mat in front of the door, inside
+            // a mat in front of the door, inside (thin: shoes stand on it, not in it)
             const mat = new MeshBuilder(tiles)
-            boxOn(mat, run, o.a + 0.08, o.b - 0.08, 0, 0.035, -0.95, -0.08)
+            boxOn(mat, run, o.a + 0.08, o.b - 0.08, 0, 0.018, -0.95, -0.08)
             toMesh(mat, matMat, root)
           }
         }

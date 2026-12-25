@@ -125,7 +125,7 @@ const Config = z.object({
   /** People are gone round: how wide they are (half, blocks), and how long one leans on them before squeezing past (s). */
   people: z
     .object({
-      radius: z.number().min(0).max(0.5).default(0.24).meta({ step: 0.01 }),
+      radius: z.number().min(0).max(0.5).default(0.3).meta({ step: 0.01 }),
       patience: z.number().min(0).max(10).default(0.6).meta({ label: 'patience (s)', step: 0.1 }),
     })
     .prefault({}),

@@ -9,9 +9,10 @@ import type { ModelDef } from './defs'
 import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
+import { HANG, addFists, addHandSocket, armStand, trayTurn } from './hands'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
-import { OWN_LAYS, THIGH, addHandSocket, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone } from './skinnedTemplate'
+import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone } from './skinnedTemplate'
 import { LAYS, type Blending, type EyeSlot, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds } from './skinKinds'
@@ -239,7 +240,12 @@ export class SkinnedLibrary {
       const turns = { hold: holding, grab: grabbing, ...OWN_LAYS }
       const lays = Object.fromEntries(LAYS.map((name) => [name, overlays(scene, pose, turns[name])])) as Template['lays']
       // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
-      const grip = handTurn(scene, pose.stand, lays.hold)
+      const arms = k.arms ? overlays(scene, pose, { upper_armR: [0, 0, -k.arms[0]], upper_armL: [0, 0, k.arms[1]] }) : []
+      const grip = handTurn(scene, pose.stand, [...arms, ...lays.hold])
+      const up = trayTurn(scene)
+      const tray = { turn: up, grip: handTurn(scene, pose.stand, [...arms, ...lays.hold, ...up]) }
+      const down = overlays(scene, pose, HANG)
+      const hang = { turn: down, grip: handTurn(scene, pose.stand, [...arms, ...down]) }
       const scale = k.height / Math.max(0.01, size.y)
       const soles = solesOf(scene, bounds.min.y)
       const steps = (role: string) => {
@@ -254,6 +260,7 @@ export class SkinnedLibrary {
       const runSteps = steps('run')
       // (last: the clips and moves above are for the bones of the file)
       const soft = addSoftBones(scene, k.soft ?? [])
+      const fists = addFists(scene, scale)
       // (fur after them: it hangs on the same bones as the ears and the tail it grows on)
       const fur: NonNullable<Template['fur']> = new Map()
       for (const [m, src] of sources) {
@@ -269,8 +276,13 @@ export class SkinnedLibrary {
         clips,
         hits,
         lays,
+        arms,
+        still: armStand(scene, pose.stand),
         soft,
         grip,
+        tray,
+        hang,
+        fists,
         scale,
         sole: bounds.min.y,
         soles,

@@ -484,6 +484,8 @@
   {
     id: 'decor:rug_round',
     scale: 0.0625,
+    // thin: most of its voxel is in the floor, so shoes and chair legs stand on it, not in it
+    pivot: [8, 0.72, 8],
     palette: {"p": "#f6bccb", "P": "#e8879e", "w": "#fffaf0"},
     gloss: { p: 0.0, P: 0.0, w: 0.0 },
     layers: [
@@ -493,6 +495,8 @@
   {
     id: 'decor:rug_square',
     scale: 0.0625,
+    // thin: most of its voxel is in the floor, so shoes and chair legs stand on it, not in it
+    pivot: [8, 0.72, 8],
     palette: {"p": "#a6cbea", "P": "#90b8da", "q": "#fffaf0"},
     gloss: { p: 0.0, P: 0.0, q: 0.0 },
     layers: [

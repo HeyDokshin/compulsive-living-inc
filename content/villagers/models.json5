@@ -34,6 +34,7 @@
     },
   },
   { id: 'villagers:iriska', skinned: {
+      arms: [15, 7],
     eyes: { left: [0.139, 1.416], right: [-0.143, 1.416], size: [0.036, 0.039], front: 0.1, color: '#191210', lid: '#ee8735', drawn: true },
     mouth: { at: [0, 1.254], wide: 0.05 },
     surfaces: [
@@ -86,6 +87,7 @@
     },
   },
   { id: 'villagers:klyaksa', skinned: {
+      arms: [14, 10],
     eyes: { left: [0.169, 1.526], right: [-0.172, 1.526], size: [0.04, 0.049], front: 0.1, color: '#111111', lid: '#fdbd22', spark: 0.7 },
     mouth: { at: [0, 1.343], wide: 0.075 },
     surfaces: [
@@ -101,6 +103,7 @@
     },
   },
   { id: 'villagers:kolyuchka', skinned: {
+      arms: [5, 5],
     eyes: { left: [0.151, 1.296], right: [-0.152, 1.297], size: [0.031, 0.037], front: 0.1, color: '#171310', lid: '#cdb49d', drawn: true },
     mouth: { at: [0, 1.17], wide: 0.045 },
     surfaces: [
@@ -117,6 +120,7 @@
     },
   },
   { id: 'villagers:kuvshinka', skinned: {
+      arms: [6, 6],
     eyes: { left: [0.201, 1.552], right: [-0.202, 1.552], size: [0.058, 0.058], front: 0.05, color: '#100c0a', lid: '#7f9008', spark: 1 },
     mouth: { at: [0, 1.307], wide: 0.09 },
     surfaces: [
@@ -145,6 +149,7 @@
     },
   },
   { id: 'villagers:pugovka', skinned: {
+      arms: [4, 8],
     eyes: { left: [0.15, 1.522], right: [-0.152, 1.522], size: [0.035, 0.038], front: 0.05, color: '#111111', lid: '#debc9f', drawn: true },
     mouth: { at: [0, 1.357], wide: 0.045 },
     surfaces: [
@@ -177,6 +182,7 @@
     },
   },
   { id: 'villagers:zefirka', skinned: {
+      arms: [3, 8],
     eyes: { left: [0.164, 1.349], right: [-0.163, 1.347], size: [0.04, 0.047], front: 0.05, color: '#2b2622', lid: '#e4d3ba', spark: 0.5 },
     mouth: { at: [0, 1.177], wide: 0.055 },
     surfaces: [

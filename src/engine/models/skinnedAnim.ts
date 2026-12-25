@@ -6,6 +6,7 @@ import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type G
 import { type Overlay } from './moves'
 import { cadence, loopAt } from './rootMotion'
 import { FootPlacement, type FootGround } from './footPlacement'
+import { Hands } from './hands'
 import { rootBone } from './skinnedTemplate'
 import { SoftMotion } from './softMotion'
 import { hangingOf, type Hanging } from './softParts'
@@ -26,6 +27,8 @@ const SHIFT_DOWN = 0.012
 /** A blow shakes the arms this fast and dies down so soon (see `bounce`). */
 const JAR_PACE = 46
 const JAR_DAMP = 0.26
+/** Moves with both hands on the handle. */
+const BOTH_HANDS: ReadonlySet<string> = new Set(['chop', 'dig', 'rowing'])
 
 /** An overlay on one character's bone. */
 interface Laid {
@@ -124,9 +127,7 @@ export class Anim implements SkinnedAnim {
   /** Everyone stands in a moment and at a pace of their own. */
   private readonly idleFrom = Math.random()
   private readonly idlePace = 0.9 + Math.random() * 0.2
-  /** The right hand's socket: something hangs in it when something is held. */
-  private socket: Object3D | undefined
-  private held = 0
+  private hands: Hands | null = null
   /** Time put by in a frame that was left out. */
   private saved = 0
   disposed = false
@@ -148,7 +149,7 @@ export class Anim implements SkinnedAnim {
       if ((o as Bone).isBone && !hanging.some((h) => h.object === o)) this.posed.push({ bone: o, bare: o.quaternion.clone(), off: new Quaternion() })
     })
     this.soft = hanging.length ? new SoftMotion(body, hanging) : null
-    this.socket = body.getObjectByName('armR')
+    this.hands = new Hands(body, t)
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
   }
 
@@ -169,7 +170,7 @@ export class Anim implements SkinnedAnim {
     this.posed.length = 0
     this.hips = null
     this.soft = null
-    this.socket = undefined
+    this.hands = null
   }
 
   private clip(name: string): AnimationClip | undefined {
@@ -250,7 +251,7 @@ export class Anim implements SkinnedAnim {
   }
 
   get holding(): boolean {
-    return !!this.socket?.children.length
+    return !!this.hands?.holding
   }
 
   update(passed: number, ground?: FootGround, far = false): void {
@@ -323,8 +324,7 @@ export class Anim implements SkinnedAnim {
     for (const tr of this.shots) tr.action.paused = this.stopped > 0 && tr === this.shot
     this.pose(mixer, dt)
     this.started = true
-    this.held = approach(this.held, this.holding ? 1 : 0, slide)
-    if (this.held > 0) this.over('hold', smooth(this.held) * (1 - cover))
+    this.hands?.update(slide, 1 - cover, this.twoHanded(), this.grabs)
     this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
     if (this.grabbing > 0) this.over('grab', smooth(this.grabbing) * (1 - cover))
     const b = this.blending
@@ -344,9 +344,6 @@ export class Anim implements SkinnedAnim {
     this.over('glance', (life.look * b.glance) / 10)
     this.over('lift', (life.lift * b.glance * 0.4) / 10)
     this.over('jar', bounce(this.jarring, JAR_PACE, JAR_DAMP, dt))
-    this.over('relax', 1 - smooth(this.held) * 0.5)
-    if (this.held > 0) this.over('fist', smooth(this.held))
-    if (this.grabbing > 0) this.over('fists', smooth(this.grabbing))
     if (this.hips) {
       const side = life.weight * b.sway * this.hipsBare.y
       this.hips.position.x += side * SHIFT_SIDE
@@ -364,6 +361,13 @@ export class Anim implements SkinnedAnim {
     // (the hips are down already: the lean is of what is above them)
     this.over('pitch', (life.push * b.lean + (this.feet?.slope ?? 0) * (2 - idle) * b.lean) / 10)
     this.soft?.update(dt, b.soft)
+  }
+
+  /** Is the left hand on a handle, too: in the moves made with both, for as long as they last. */
+  private twoHanded(): boolean {
+    if (this.named) return BOTH_HANDS.has(this.named.name)
+    const shot = this.shot
+    return !!shot && shot.target > 0 && BOTH_HANDS.has(shot.action.getClip().name)
   }
 
   private over(name: Lay, share: number): void {

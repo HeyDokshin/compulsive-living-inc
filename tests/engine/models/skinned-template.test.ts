@@ -1,7 +1,8 @@
 /** A skinned character's file made ready: its root bone, borrowed clips, the hand that holds things. */
 import { AnimationClip, Bone, Group, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three'
 import { describe, expect, it } from 'vitest'
-import { addHandSocket, borrowClips, goodStride, handTurn, rootBone } from '../../../src/engine/models/skinnedTemplate'
+import { addHandSocket } from '../../../src/engine/models/hands'
+import { borrowClips, goodStride, handTurn, rootBone } from '../../../src/engine/models/skinnedTemplate'
 import type { Template } from '../../../src/engine/models/skinnedTypes'
 
 /** A body: hips (at `height`) → spine → right hand. */
