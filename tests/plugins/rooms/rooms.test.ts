@@ -7,6 +7,22 @@ import { cutAway, dayBlend, facesCamera, floorShade, openingTop, planWalls, side
 const box = { x0: 10, z0: 20, w: 8, d: 6 }
 
 describe('room shell', () => {
+  it('cuts long faces at whole blocks, so that they bend with the world as their neighbours do', () => {
+    const b = new MeshBuilder()
+    b.box([10.7, 7, 21], [14.3, 8, 21.3], [], (y) => (y > 7.5 ? 1 : 0.5))
+    const xs = new Set(b.pos.filter((_, i) => i % 3 === 0).map((x) => Math.round(x * 1000) / 1000))
+    expect([...xs].sort((m, n) => m - n)).toEqual([10.7, 11, 12, 13, 14, 14.3])
+    // the same box still: its area, its shade by height
+    let area = 0
+    for (let i = 0; i < b.idx.length; i += 3) {
+      const [p, q, r] = [0, 1, 2].map((k) => b.pos.slice(b.idx[i + k]! * 3, b.idx[i + k]! * 3 + 3))
+      const [u, v] = [q!.map((c, k) => c - p![k]!), r!.map((c, k) => c - p![k]!)]
+      area += Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2
+    }
+    expect(area).toBeCloseTo(2 * (3.6 * 1 + 3.6 * 0.3 + 1 * 0.3), 4)
+    b.col.forEach((c, i) => i % 3 === 0 && expect(c).toBeCloseTo(b.pos[i + 1]! > 7.5 ? 1 : 0.5, 5))
+  })
+
   it('puts walls on the inner side of the ring, north and south closing the corners', () => {
     const runs = planWalls(box, [], [], 0.3)
     const by = Object.fromEntries(runs.map((r) => [r.side, r]))
