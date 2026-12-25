@@ -146,7 +146,6 @@ const Config = z.object({
   /** Neighbours tell at most this many recipes a day. */
   villagerRecipesPerDay: z.number().int().min(0).max(4).default(1).meta({ label: 'neighbour recipes / day', step: 1 }),
 })
-export type KitchenConfig = z.infer<typeof Config>
 
 const TAG_KEYS: Record<string, string> = {
   '#core:fruits': 'kitchen.tag.fruits',

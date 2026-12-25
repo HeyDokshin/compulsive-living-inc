@@ -54,7 +54,6 @@ export function toGameDate(ms: number, hemisphere: Hemisphere = 'north'): GameDa
 const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
 export const SEASON_NAMES: Record<Season, string> = { spring: 'весна', summer: 'лето', autumn: 'осень', winter: 'зима' }
-export const SEASON_ICONS: Record<Season, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' }
 
 export function formatDate(g: GameDate): string {
   return `${WEEKDAYS[g.weekday]}, ${g.day} ${MONTHS[g.month]}`
