@@ -97,6 +97,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': true,
     'render.water.localWaves': true,
+    'fx.sky.cloudMode': 'volume',
+    'fx.sky.cloudSteps': 24,
     'fx.haze.volume': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
@@ -147,6 +149,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.sky.cloudMode': 'volume',
+    'fx.sky.cloudSteps': 24,
     'fx.haze.volume': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
@@ -197,6 +201,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.sky.cloudMode': 'volume',
+    'fx.sky.cloudSteps': 12,
     'fx.haze.volume': false,
     'render.water.reflections': true,
     'render.weatherDetail': 1,
@@ -248,6 +254,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': false,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.sky.cloudMode': 'off',
+    'fx.sky.cloudSteps': 12,
     'fx.haze.volume': false,
     'render.water.reflections': false,
     'render.weatherDetail': 0,
@@ -409,7 +417,8 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   // the sun's light in the air belongs to High and Ultra; `?volume=0` is the way out of it on a machine it does not suit
   if (query.get('volume') === '0') values['fx.haze.volume'] = false
   const clouds = query.get('clouds')
-  values['fx.sky.cloudMode'] = !living || clouds === '0' ? 'off' : clouds === 'layers' ? 'layers' : 'volume'
+  if (clouds === '0') values['fx.sky.cloudMode'] = 'off'
+  else if (clouds === 'layers' && values['fx.sky.cloudMode'] === 'volume') values['fx.sky.cloudMode'] = 'layers'
   values['render.water.sceneReflections'] = living && query.get('water') !== '0'
   values['render.water.sceneRefraction'] = level === 'ultra' && query.get('water') !== '0' && query.get('refraction') !== '0'
   values['render.water.localWaves'] = level === 'ultra' && query.get('water') !== '0' && query.get('waves') !== '0'

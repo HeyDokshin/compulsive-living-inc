@@ -25,8 +25,7 @@ import type { LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import type { PostFX } from './PostFX'
-import { CloudLayer } from './CloudLayer'
-import { drawClouds, driftClouds } from './frameSky'
+import { IslandSky } from './frameSky'
 import type { HdrFX } from './HdrFX'
 import { HudGlass } from './HudGlass'
 import { FrameGovernor } from './frameGovernor'
@@ -137,6 +136,7 @@ export class Renderer {
     this.iso = new IsoCamera(cfg.camera)
     drawsPicture(this.iso.camera)
     this.lighting = new SceneLighting(uniforms, this.scene, this.renderer, cfg)
+    this.sky = new IslandSky(uniforms, this.scene)
 
     this.atlas = new BlockAtlas()
     this.island = new ChunkRenderer(uniforms, world, this.atlas, this.mesher)
@@ -288,11 +288,7 @@ export class Renderer {
     const prevPipeline = this.pipeline
     this.pipeline = pipelineFor(this.cfg, this.renderer)
     this.water.configure(render.water, this.pipeline === 'hdr')
-    if (this.pipeline === 'hdr' && fx.sky.enabled && fx.sky.cloudMode !== 'off') this.cloudLayer ??= new CloudLayer(this.uniforms, this.scene)
-    else if (this.cloudLayer) {
-      this.cloudLayer.dispose()
-      this.cloudLayer = undefined
-    }
+    this.sky.configure(fx.sky, this.pipeline === 'hdr')
     if (applyPipeline(this, this.renderer, this.scene, this.iso.camera, this.sun, this.container, this.cfg, this.island.roundWaterMaterial))
       this.needsResize = true
     if (this.pipeline !== prevPipeline) this.needsResize = true
@@ -362,7 +358,7 @@ export class Renderer {
   clouds = 0
   cloudCover = 0
   cloudGround = 8
-  private cloudLayer?: CloudLayer
+  readonly sky: IslandSky
   /** How overcast the sky is (0…1): the colours are muted. */
   overcast = 0
   /** How misty it is (0…1): a layer over the ground, drawn by the haze pass. */
@@ -444,8 +440,7 @@ export class Renderer {
     this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     this.gi.frame(ctx.dt, this.lighting.sunDir, this.giSettings, this.world, onIsland, outdoors ? this.entityRenderer.lampGlow : 1)
-    driftClouds(this.uniforms, ctx.dt, !!this.cloudLayer)
-    this.uniforms.gi.uClouds.value = outdoors && (onIsland || !this.cloudLayer) ? this.clouds : 0
+    this.sky.drift(ctx.dt, outdoors ? this.clouds : 0, onIsland)
     const strength = 1 - (outdoors ? this.overcast * this.cfg.style.overcastMute : 0)
     if (this.pipeline === 'hdr') this.hdr?.mute(strength)
     else if (this.pipeline === 'classic') this.postfx?.mute(strength, this.cfg.style)
@@ -464,10 +459,11 @@ export class Renderer {
     if (!this.held) {
       this.gpu.begin()
       if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
-      if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
+      this.sky.draw(onIsland && outdoors, this, this.cfg)
       if (this.pipeline === 'hdr' && this.hdr) {
         this.hdr.setIsland(onIsland, outdoors)
         this.hdr.focus.copy(this.iso.target)
+        this.hdr.sea = this.sea?.() ?? null
         this.hdr.setMist(this.mist, ctx.dt * this.uniforms.style.uWind.value, this.mistPools)
         this.hdr.render(ctx.dt)
       } else if (this.pipeline === 'classic' && this.postfx) {
@@ -571,7 +567,7 @@ export class Renderer {
     this.hdr?.dispose()
     this.hdr = null
     this.glass.dispose()
-    this.cloudLayer?.dispose()
+    this.sky.dispose()
     this.weather.dispose()
     this.lighting.dispose()
     this.entityRenderer.dispose()
