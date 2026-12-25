@@ -133,6 +133,23 @@ describe('soft-edged voxels', () => {
     ).toBe(true)
   })
 
+  it('laps flat pieces and edges over each other when asked, and moves nothing else', () => {
+    // an L: long pieces beside short ones
+    const shape = model([9, 5, 2], (x, y) => (x < 2 || y < 2 ? 1 : 0))
+    const tight = buildSoftVoxels(shape, [0, 0, 0], 0.3)
+    const lapped = buildSoftVoxels(shape, [0, 0, 0], 0.3, Infinity, false, 0.02)
+    expect(lapped.index).toEqual(tight.index)
+    expect(lapped.normal).toEqual(tight.normal)
+    let moved = 0
+    tight.position.forEach((v, i) => {
+      const by = Math.abs(lapped.position[i]! - v)
+      expect(by).toBeLessThan(0.02 + 1e-9)
+      // never out of its own plane
+      if (by > 0) (moved++, expect(Math.abs(tight.normal[i]!)).toBeLessThan(1e-9))
+    })
+    expect(moved).toBeGreaterThan(0)
+  })
+
   it('works each corner out once', () => {
     expect(cornerOf(1)).toBe(cornerOf(1))
     expect(cornerOf(0).kind).toBe('pass')

@@ -30,6 +30,9 @@ export interface ThingDef {
   fabric?: { keys: Record<string, string> }
 }
 
+/** How far its flat pieces and edges lie over each other (voxels): no pinholes between them. */
+const LAP = 0.012
+
 /**
  * One solid with soft edges (or plain voxel faces, see `ModelBuild.maxBoxes`), positions relative to `pivot`. With
  * `detail` every vertex also carries what it is made of.
@@ -40,7 +43,7 @@ export function buildThing(model: VoxelModel, pivot: [number, number, number], d
   // pieces merge up to one block: longer ones would cut corners on the curved world
   const longest = Math.max(1, Math.round(1 / def.scale))
   const plain = def.style === 'blocks' || (def.style === 'auto' && isSmall(model, def.scale) && splitBoxes(model, (c) => parts[c]!).length > b.maxBoxes)
-  const build = (m: VoxelModel) => (plain ? buildVoxelGeometry(m, pivot, longest, detail) : buildSoftVoxels(m, pivot, b.bevel, longest, detail))
+  const build = (m: VoxelModel) => (plain ? buildVoxelGeometry(m, pivot, longest, detail) : buildSoftVoxels(m, pivot, b.bevel, longest, detail, LAP))
   const own = def.parts && !plain ? parts : model.colors.map((_, i) => i)
   const paint = (c: number) => own[c]!
   if (!detail) return build({ ...model, voxels: model.voxels.map(paint) })

@@ -13,9 +13,17 @@ const NO_JOINTS = [false, false, false, false]
 /**
  * The surface of a voxel model with edges rounded by `radius` voxels, positions relative to `pivot`. Flat pieces are
  * at most `maxMerge` voxels long: longer ones would show the curved world's bend. With `seams` it also tells where
- * voxels of different kinds meet flush (`seam`).
+ * voxels of different kinds meet flush (`seam`). A long piece beside short ones shares no vertices with them, and the
+ * background would glint through between the two: `lap` (voxels) lays pieces that far over each other.
  */
-export function buildSoftVoxels(m: VoxelModel, pivot: readonly [number, number, number], radius: number, maxMerge = Infinity, seams = false): GeometryData {
+export function buildSoftVoxels(
+  m: VoxelModel,
+  pivot: readonly [number, number, number],
+  radius: number,
+  maxMerge = Infinity,
+  seams = false,
+  lap = 0,
+): GeometryData {
   const r = Math.min(MOST, Math.max(0.01, radius))
   const size = m.size
   const stride = [1, size[0] * size[2], size[0]] as const
@@ -133,7 +141,7 @@ export function buildSoftVoxels(m: VoxelModel, pivot: readonly [number, number, 
               h++
             }
             for (let k = 0; k < h; k++) mask.fill(0, i + (j + k) * nu, i + w + (j + k) * nu)
-            const [u0, u1, v0, v1] = [line(i), line(i + w), line(j), line(j + h)]
+            const [u0, u1, v0, v1] = [line(i) - lap, line(i + w) + lap, line(j) - lap, line(j + h) + lap]
             const by = c >> 8
             for (const [pu, pv, near] of [
               [u0, v0, 5],
@@ -196,10 +204,10 @@ export function buildSoftVoxels(m: VoxelModel, pivot: readonly [number, number, 
             ]
             for (let k = 0; k < 2; k++) {
               for (const [e, z] of [
-                [k, from],
-                [k, to],
-                [k + 1, to],
-                [k + 1, from],
+                [k, from - lap],
+                [k, to + lap],
+                [k + 1, to + lap],
+                [k + 1, from - lap],
               ] as const) {
                 const { da, db, na, nb } = ring[e]!
                 const p = [0, 0, 0]
@@ -209,7 +217,7 @@ export function buildSoftVoxels(m: VoxelModel, pivot: readonly [number, number, 
                 p[b] = j + db
                 n[a] = na
                 n[b] = nb
-                vertex(p, n, c, z === from ? joint0 : joint1)
+                vertex(p, n, c, z < (from + to) / 2 ? joint0 : joint1)
               }
               quad(ia * ib < 0)
             }
