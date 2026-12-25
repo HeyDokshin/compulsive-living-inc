@@ -365,10 +365,13 @@ export class FootPlacement {
     const sole = this.lowest(leg, leg.rotation, leg.target, scale, bx, bz, Math.tan(leg.tilt), Math.sin(way), Math.cos(way))
     let high = stands ? 0 : lift
     if (leg.stepping > 0) high += size * STEP_LIFT * Math.sin((Math.PI * leg.stepping) / STEP_TIME)
-    const up = leg.y.x + high
+    let up = leg.y.x + high
+    const side = Math.hypot(leg.target.x - leg.hip.x, leg.target.z - leg.hip.z)
+    // in the air it goes along with the body: the ground far below it is no longer its business
+    const least = leg.hip.y + this.drop - Math.sqrt(Math.max(0, (size * REACH) ** 2 - side * side)) - (base + up - sole)
+    if (!stands && least > 0) ((up += least), (leg.y.x += least))
     leg.target.y = base + up - sole
     // (a leg folds only so far)
-    const side = Math.hypot(leg.target.x - leg.hip.x, leg.target.z - leg.hip.z)
     const top = leg.hip.y + this.drop - Math.sqrt(Math.max(0, (size * FOLDED) ** 2 - side * side))
     if (leg.target.y > top - size * 0.1) leg.target.y = top - size * 0.1 + reachFor(leg.target.y - top + size * 0.1, size * 0.1, size * 0.1)
     leg.speed.set((bx - leg.drawn.x) / dt, (base + up - leg.drawn.y) / dt, (bz - leg.drawn.z) / dt)

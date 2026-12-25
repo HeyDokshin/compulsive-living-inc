@@ -156,22 +156,21 @@ export function measureSteps(scene: Object3D, clip: AnimationClip | undefined, s
   if (stands) return { ...none, rise: soles ? riseOf(balls, none.contact, height) : 0 }
   // by the ankles first, then by what stands still on the ground: the balls of the feet while they bear the weight
   const ankles = feet.map((f) => f.ankle)
-  let stride = strideOf(ankles, clip.duration)
-  const treads = () => balls.map((f) => contactsOf(f, stride))
-  for (let i = 0; i < 2; i++) stride = strideUnder(balls, treads()) || stride
-  const [left, right] = treads()
-  const contact = evenSteps(left!, right!)
+  const about = strideOf(ankles, clip.duration)
+  const contact = evenSteps(contactsOf(balls[0]!, about), contactsOf(balls[1]!, about))
+  const stride = strideUnder(balls, contact) || about
   return { stride, contact, rise: soles ? riseOf(balls, contact, height) : 0 }
 }
 
-/** A walk steps a stride of this many legs at least: shorter ones are made for a stroll, and here one goes briskly. */
-const STRIDE_LEGS = 2.9
-const LONGEST_STRETCH = 2.3
+/** While it bears the weight a walking foot goes back under the body by so many leg lengths: less is a shuffle, more a lunge. */
+const TREAD_LEGS = 1.3
+const STRETCH = [0.6, 2.3] as const
 
-/** `clip` with its legs swung so much further that a loop carries one a good stride (as it is, if it does). */
-export function goodStride(clip: AnimationClip, stride: number, leg: number): AnimationClip {
-  const by = stride > 0 ? Math.min(LONGEST_STRETCH, (leg * STRIDE_LEGS) / stride) : 1
-  if (by <= 1) return clip
+/** `clip` with its legs swung so much further, or less far, that it steps out well for legs so long (as `steps`, in one measure). */
+export function goodStride(clip: AnimationClip, { stride, contact }: Steps, leg: number): AnimationClip {
+  const down = (contact[0].reduce((a, b) => a + b, 0) / contact[0].length + contact[1].reduce((a, b) => a + b, 0) / contact[1].length) / 2
+  if (stride <= 0 || down <= 0) return clip
+  const by = Math.min(STRETCH[1], Math.max(STRETCH[0], (leg * TREAD_LEGS) / (stride * down)))
   const tracks = clip.tracks.map((t) => (THIGH.test(t.name) ? new QuaternionKeyframeTrack(t.name, t.times, stretchTurns(t.values, by)) : t))
   return new AnimationClip(clip.name, clip.duration, tracks)
 }

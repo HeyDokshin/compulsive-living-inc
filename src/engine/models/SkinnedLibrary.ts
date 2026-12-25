@@ -208,7 +208,7 @@ export class SkinnedLibrary {
       }
       const walk = clips.get(roles.walk ?? 'walk')
       const leg = ['shinL', 'footL'].reduce((sum, n) => sum + (scene.getObjectByName(n)?.position.length() ?? 0), 0)
-      if (walk && k.clipsFrom) clips.set(walk.name, goodStride(walk, steps('walk').stride, leg * scale))
+      if (walk && k.clipsFrom) clips.set(walk.name, goodStride(walk, steps('walk'), leg * scale))
       const idleRise = steps('idle').rise
       const walkSteps = steps('walk')
       const runSteps = steps('run')

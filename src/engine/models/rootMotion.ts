@@ -86,7 +86,7 @@ export function contactsOf({ y, z }: FootPath, stride: number): Float32Array {
   const down: boolean[] = []
   for (let i = 0; i < n; i++) {
     const back = ((z[(i + n - 1) % n]! - z[(i + 1) % n]!) * n) / 2
-    down.push(y[i]! < low + (high - low) * 0.45 && back > stride * 0.45)
+    down.push(y[i]! < low + (high - low) * 0.4 && back > stride * 0.35)
   }
   // the longest stay on the ground is the step; anything else is a foot passing low
   let best = 0
