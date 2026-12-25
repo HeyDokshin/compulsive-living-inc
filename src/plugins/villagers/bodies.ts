@@ -1,5 +1,6 @@
 /** Villagers' houses and bodies in the world: where a home goes, what they wear, the day's mood on their face. */
 import { ringSearch, seededRandom, type Entity, type PluginApi, type Services } from '@sdk'
+import { drawOnPlot } from '@shared/smallPlot'
 import type { VillagersConfig } from './config'
 import { homeSeed } from './arrivals'
 import { dayLook } from './day'
@@ -57,6 +58,11 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
       villagerHome: { id: v.id },
     })
   }
+  /** Their home with this building (the one it has, by default), as big as its plot lets it. */
+  const drawHome = (home: Entity, ref = home.model?.ref) => {
+    const n = cfg.homeSize
+    if (home.model) drawOnPlot(api, home, { ...home.model, ref, size: [n, 3, n] }, { w: n, d: n })
+  }
   /** A home from a save made when homes were smaller: as big as now, on nothing that stands there; whoever is in stays in. */
   const growHome = (home: Home) => {
     const n = cfg.homeSize
@@ -65,8 +71,8 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     const npc = npcOf(home.villagerHome.id)?.transform
     const inside = !!npc && Math.abs(npc.x - home.transform.x) < was / 2 && Math.abs(npc.z - home.transform.z) < was / 2
     // no room anywhere: it stays the size it was, drawn as small as its plot lets it
-    if (api.placement.grow(home, { w: n, d: n, h: 4 }, site()) === 'stuck') return api.log.warn(`no room for a home to grow: ${home.villagerHome.id}`)
-    api.render.views.setModel(home, { ...home.model!, size: [n, 3, n] })
+    if (api.placement.grow(home, { w: n, d: n, h: 4 }, site()) === 'stuck') api.log.warn(`no room for a home to grow: ${home.villagerHome.id}`)
+    drawHome(home)
     if (inside) Object.assign(npc, { x: home.transform.x, y: home.transform.y, z: home.transform.z })
   }
   /** What they wear today: what they were told to (`villagers outfit`), or the day's choice. */
@@ -125,5 +131,5 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
       inventory: { slots: [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])], equipped: prop ? 1 : null },
     })
   }
-  return { door, site, placeHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody }
+  return { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody }
 }

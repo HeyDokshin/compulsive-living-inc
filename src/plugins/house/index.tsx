@@ -31,7 +31,7 @@ import { Config } from './config'
 import { ATTIC, BASEMENT, HOME, ROOM_NAMES, ROOMS, SIDE_ROOM, type Room } from './ids'
 import { choices, setupInterior } from './interior'
 import { Mailbox } from './mailbox'
-import { growHouse, mailboxCell } from './grown'
+import { drawHouse, growHouse, mailboxCell } from './grown'
 import { doorOn, facingIn, opposite, stepIn, type Wall } from './doors'
 import { extendRoom, noWings, SIDES, type Wings } from './wings'
 import { setupWorks, type Works } from './works'
@@ -666,7 +666,7 @@ export default definePlugin({
       void api.render.models.preload(levels.all().map((l) => l.model))
     })
     const refreshHouse = () => {
-      for (const h of homes()) api.render.views.setModel(h, houseModel())
+      for (const h of homes()) drawHouse(api, h, { size: cfg.size, model: houseModel() })
     }
 
     /** Pictures and shelves go out with the walls they hang on, when rooms grow from what they `before` were. */
