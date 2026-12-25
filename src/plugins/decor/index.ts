@@ -19,6 +19,7 @@ import {
   type PluginApi,
   type RegistryEntry,
 } from '@sdk'
+import { nightGlow } from '@shared/nightGlow'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
 import { fits, topmost, type Layer, type Placed } from './layers'
@@ -845,10 +846,6 @@ function setupGlow(
       }
     }
   }
-  const night = () => {
-    const h = api.time.hour
-    return Math.min(1, Math.max(0, (Math.abs(h - 12.5) - 5.5) / 1.5))
-  }
   let time = 0
   const decor = api.entities.query('decor', 'transform')
   /** From the scene towards the camera (unit). */
@@ -858,7 +855,7 @@ function setupGlow(
     phase: 'render',
     run: ({ dt }) => {
       time += dt
-      const n = Math.max(night(), api.interiors.current ? cfg.indoorGlow : 0) * cfg.glow
+      const n = Math.max(nightGlow(api.time.hour), api.interiors.current ? cfg.indoorGlow : 0) * cfg.glow
       const cam = api.render.camera
       toCamera.copy(cam.camera.position).sub(cam.target).normalize().multiplyScalar(cfg.haloForward)
       const yaw = (cam.targetYaw * Math.PI) / 180

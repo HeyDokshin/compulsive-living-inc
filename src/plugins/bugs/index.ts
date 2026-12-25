@@ -9,6 +9,7 @@
  * keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { nightGlow } from '@shared/nightGlow'
 import {
   bugFleeModeForPlace,
   bugGaitFor,
@@ -244,11 +245,6 @@ export default definePlugin({
     api.events.on('interior:changed', ({ id }) => void (group.visible = !id))
     const haloTexture = new T.CanvasTexture(haloCanvas())
     api.onDispose(() => haloTexture.dispose())
-    /** 0 by day, 1 at night (glowing bugs show then). */
-    const night = () => {
-      const h = api.time.hour
-      return Math.min(1, Math.max(0, (Math.abs(h - 12.5) - 5.5) / 1.5))
-    }
     const bugs: Bug[] = []
     const hosts = new Set<Entity>()
 
@@ -682,7 +678,7 @@ export default definePlugin({
         const g = b.species.glow!
         const pulse = g.pulse ? 0.55 + 0.45 * Math.sin(b.t * 3.1) : 1
         b.halo.position.set(b.x, b.y + lift + posture.bobY + 0.12, b.z)
-        b.halo.material.opacity = Math.min(1, cfg.glow * night() * pulse * (s / cfg.scale))
+        b.halo.material.opacity = Math.min(1, cfg.glow * nightGlow(api.time.hour) * pulse * (s / cfg.scale))
         b.halo.visible = b.halo.material.opacity > 0.01
       }
     }
