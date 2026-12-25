@@ -58,7 +58,8 @@ export class NightMist {
 
   /** How much of it lies now (0…1), outdoors (`out` 1) or not (0). */
   amount(wind: number, rain: number, out: number): number {
-    if (out && this.dirty) this.build()
+    // (an islet is out of doors too, but it is not the island: the map waits until one is home)
+    if (out && this.dirty && this.api.interiors.current === null) this.build()
     if (!this.map) return 0
     return poolsNow(this.api.time.hour, wind, rain, this.cfg.pools) * this.cfg.pools.most * out
   }
