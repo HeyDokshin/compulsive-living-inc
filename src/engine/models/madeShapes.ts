@@ -111,6 +111,9 @@ function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
   const sides = s.sides ?? Math.max(s.ribs ? s.ribs.count * (fine < COARSE ? 1 : 3) : 0, sidesFor(widest * Math.max(...s.oval), fine))
   solid.frame = within(solid.frame, frameAlong(s.at, s.along))
   const flatRolled = UNROLLED.has(solid.kind)
+  // (a basket's withies go round it, not up)
+  const round = solid.kind === HARD_SURFACES.wicker
+  const onSheet = ([x, y, z]: P3): P3 => (round ? [y, x, z] : [x, y, z])
   // (threads meet where the sheet closes round it)
   const girth = Math.max(2, Math.round(2 * Math.PI * widest))
   const step = (2 * Math.PI) / sides
@@ -128,8 +131,8 @@ function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
       }
       out.push(
         solid.corner([x, c * wide * s.oval[1], d * wide * s.oval[0]], m, {
-          own: flatRolled ? [x, (a / (2 * Math.PI)) * girth, r] : [x, c * wide, d * wide],
-          side: flatRolled ? [nx, 0, nr] : [nx, nr * c, nr * d],
+          own: flatRolled ? onSheet([x, (a / (2 * Math.PI)) * girth, r]) : [x, c * wide, d * wide],
+          side: flatRolled ? onSheet([nx, 0, nr]) : [nx, nr * c, nr * d],
           edge,
         }),
       )
