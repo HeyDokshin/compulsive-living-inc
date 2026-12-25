@@ -9,6 +9,7 @@ import administration from '../../src/plugins/administration'
 import balloons from '../../src/plugins/balloons'
 import bottles from '../../src/plugins/bottles'
 import crafting from '../../src/plugins/crafting'
+import decor from '../../src/plugins/decor'
 import expeditions from '../../src/plugins/expeditions'
 import festivals from '../../src/plugins/festivals'
 import garden from '../../src/plugins/garden'
@@ -16,12 +17,20 @@ import house from '../../src/plugins/house'
 import items from '../../src/plugins/items'
 import landscaping from '../../src/plugins/landscaping'
 import lighthouse from '../../src/plugins/lighthouse'
+import mail from '../../src/plugins/mail'
 import museum from '../../src/plugins/museum'
 import nature from '../../src/plugins/nature'
 import shop from '../../src/plugins/shop'
+import storage from '../../src/plugins/storage'
 import villagers from '../../src/plugins/villagers'
+import { Entities } from '../../src/engine/ecs/Entities'
+import { EventBus } from '../../src/engine/events/EventBus'
+import { Hooks } from '../../src/engine/events/Hooks'
+import { Registry } from '../../src/engine/registry/Registry'
+import { componentVersions, restoreEntities } from '../../src/engine/save/codec'
 import { fakeGame, nothing } from '../helpers/fakeApi'
 import { upgrade, type Saver } from '../helpers/saves'
+import type { Migrations } from '../../src/engine/save/versions'
 import { ROOT } from '../architecture/sources'
 
 /**
@@ -62,16 +71,19 @@ const TESTED: Record<string, string> = {
   balloons: 'tests/integration/save-migrations.test.ts',
   bottles: 'tests/integration/save-migrations.test.ts',
   crafting: 'tests/integration/save-migrations.test.ts',
+  decor: 'tests/integration/save-migrations.test.ts',
   expeditions: 'tests/integration/save-migrations.test.ts',
   garden: 'tests/integration/save-migrations.test.ts',
   house: 'tests/integration/save-migrations.test.ts',
   items: 'tests/integration/save-migrations.test.ts',
   landscaping: 'tests/integration/save-migrations.test.ts',
   lighthouse: 'tests/integration/save-migrations.test.ts',
+  mail: 'tests/integration/save-migrations.test.ts',
   meadow: 'tests/plugins/meadow/meadow.test.ts',
   museum: 'tests/integration/save-migrations.test.ts',
   nature: 'tests/integration/save-migrations.test.ts',
   shop: 'tests/integration/save-migrations.test.ts',
+  storage: 'tests/integration/save-migrations.test.ts',
   treasure: 'tests/integration/finds-plugins.test.ts',
   villagers: 'tests/integration/save-migrations.test.ts',
   workshops: 'tests/plugins/workshops/workshops.test.ts',
@@ -144,7 +156,7 @@ describe('saves of older versions', () => {
     g.items({ id: 'core:axe', stack: 1, tags: ['core:tools'] }, { id: 'core:apple' }, { id: 'core:fishing_rod', stack: 1, tags: ['core:tools'] })
     g.load(items as never)
     const def = defs.inventory!
-    expect(def.opts?.version).toBe(2)
+    expect(def.opts?.version).toBe(3)
     const old = { slots: [{ id: 'core:apple', count: 3 }, { id: 'core:axe', count: 1 }, null, { id: 'core:fishing_rod', count: 1 }], equipped: 3 }
     const pockets = def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old)))) as typeof old & { hotbar?: number }
     expect(pockets).toEqual(old) // nothing of it is touched by the step itself
@@ -156,6 +168,26 @@ describe('saves of older versions', () => {
     expect(me.inventory!.slots.slice(0, 2).map((x) => x?.id)).toEqual(['core:axe', 'core:fishing_rod'])
     expect(me.inventory!.slots[BAR]).toEqual({ id: 'core:apple', count: 3 })
     expect(me.inventory!.slots[me.inventory!.equipped!]!.id).toBe('core:fishing_rod')
+  })
+
+  it.each([
+    ['item', items, { id: 'core:stool', count: 1 }],
+    ['decor', decor, { piece: 'decor:stool', variant: 'natural' }],
+    ['storage', storage, { slots: [null, { id: 'core:stool', count: 1 }] }],
+  ] as const)('%s: comes through as it was, painted (paint was written before it had a version) or not', (name, plugin, old) => {
+    // decor paints the glow of its lamps on a canvas when it is set up
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
+    const g = fakeGame()
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    Object.assign(g.api, { components: { define: (n: string, schema: never, opts?: never) => void defs.define(n, 'test', schema, opts) } })
+    g.load(plugin as never)
+    const finish = { quality: 'normal', color: '#aa3322' }
+    const painted = 'slots' in old ? { slots: old.slots.map((s) => s && { ...s, finish }) } : { ...old, finish }
+    const saved = [old, painted].map((value, i) => ({ components: { uid: i + 1, [name]: value } }))
+    expect(restoreEntities(saved, defs)).toEqual([]) // (no version said: the first)
+    expect(defs.world.entities.map((e) => (e as unknown as Record<string, unknown>)[name])).toEqual([old, painted])
+    // …and a game from before paint is told it does not know this one
+    expect(componentVersions(defs)[name]).toBe(2)
   })
 
   it('shop: the day’s purchases stay, and the shop as it was is the first level', () => {
@@ -173,15 +205,22 @@ describe('saves of older versions', () => {
     expect(after.before).toBe(true)
   })
 
-  it('landscaping: what lay under dug cells stays, and the shovel raises', () => {
+  it('landscaping: what lay under dug cells stays, the shovel raises, and no column is known to be reshaped', () => {
     const { saver, fromV1 } = saverOf(landscaping)
     const under = [
       ['10,12', 'core:grass'],
       ['11,12', 'core:sand'],
     ]
-    expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [] })
+    expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [], shaped: [] })
     saver.load(upgrade(saver, { under, mode: 'lower' }, 2))
-    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [] })
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped: [] })
+    // (null: the save does not know them, unlike one with none)
+    expect(upgrade(saver, { under, mode: 'lower', dyes: [] }, 3)).toEqual({ under, mode: 'lower', dyes: [], shaped: null })
+    saver.load(upgrade(saver, { under, mode: 'lower', dyes: [] }, 3))
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped: [] })
+    const shaped = [['10,12', 8]]
+    saver.load({ under, mode: 'lower', dyes: [], shaped })
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [], shaped })
   })
 
   it('nature: an island that knew one wild kind is marked to have its trees mixed, once', () => {
@@ -294,6 +333,51 @@ describe('saves of older versions', () => {
     // an island saved before the plugin existed
     saver.load(undefined)
     expect(saver.save()).toEqual({ arcs: {} })
+  })
+
+  it('the rating’s presents that never were (3, 7 and 9 stars) are the real things, wherever they lie; the rest stays as it was', () => {
+    type Def = { schema: { parse(v: unknown): unknown }; opts?: { version: number; migrations?: Migrations } }
+    const g = fakeGame()
+    const defs: Record<string, Def> = {}
+    const savers: Record<string, Saver> = {}
+    for (const plugin of [items, storage, mail]) {
+      Object.assign(g.api, {
+        testing: false,
+        save: { hasData: true, register: (s: Saver) => void (savers[plugin.id] = s) },
+        config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+        components: { define: (name: string, schema: Def['schema'], opts?: never) => void (defs[name] = { schema, opts }) },
+      })
+      g.load(plugin as never)
+    }
+    const component = (name: string, old: unknown, from: number) => defs[name]!.schema.parse(upgrade(defs[name]!.opts!, old, from))
+    const lantern = { id: 'decor:stone_lantern_default', count: 1 }
+    const lost = [
+      { id: 'decor:planter_default', count: 1 },
+      null,
+      { id: 'decor:wind_chime_default', count: 2 },
+      lantern,
+      { id: 'decor:mushroom_lamp_default', count: 1 },
+    ]
+    const real = [
+      { id: 'decor:planter_clay', count: 1 },
+      null,
+      { id: 'decor:wind_chime_mint', count: 2 },
+      lantern,
+      { id: 'decor:mushroom_lamp_cream', count: 1 },
+    ]
+    expect(component('inventory', { slots: lost, hotbar: 2, equipped: 3 }, 2)).toEqual({ slots: real, hotbar: 2, equipped: 3 })
+    expect(component('storage', { slots: lost }, 1)).toEqual({ slots: real })
+    expect(component('item', { ...lost[0], dropped: true }, 1)).toEqual({ ...real[0], dropped: true })
+    expect(component('item', lantern, 1)).toEqual(lantern)
+
+    const letter = { id: 1, from: 'Капа', text: '…', day: 40, read: false, taken: false }
+    const letters = [
+      { ...letter, id: 3, gift: { item: 'decor:planter_default', count: 1 } },
+      { ...letter, id: 2, gift: { item: 'core:apple', count: 2 } },
+      letter,
+    ]
+    savers.mail!.load(upgrade(savers.mail!, { letters, next: 4 }, 1))
+    expect(savers.mail!.save()).toEqual({ letters: [{ ...letters[0], gift: { item: 'decor:planter_clay', count: 1 } }, letters[1], letter], next: 4 })
   })
 
   it('garden: flowers from before wild ones were told apart stay, and count as planted', () => {

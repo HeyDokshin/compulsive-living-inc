@@ -15,7 +15,7 @@
     "src/engine/render/CameraController.ts": 4,
     "src/engine/session/ModsTab.tsx": 17,
     "src/engine/session/RoomTransit.ts": 3,
-    "src/engine/session/SessionManager.ts": 9,
+    "src/engine/session/SessionManager.ts": 5,
     "src/engine/session/SettingsTab.tsx": 6,
     "src/engine/session/Title.ts": 7,
     "src/engine/session/TitleScreen.tsx": 12,

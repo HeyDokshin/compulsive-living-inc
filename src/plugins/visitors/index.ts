@@ -320,7 +320,7 @@ export default definePlugin({
     })
 
     // --- leaving -----------------------------------------------------------------------------------
-    const busy = () => api.services.find('scenes:play')?.current.value !== null
+    const busy = () => !!api.services.find('scenes:play')?.current.value
     let look = 0
     api.systems.add({
       id: 'leave',

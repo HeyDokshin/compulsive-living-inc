@@ -3,6 +3,7 @@
  * has its own slots, saved with it. A chest with things in it can't be picked up.
  */
 import { FinishSchema, definePlugin, moveCell, signal, ui, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { meantSlots } from '@shared/lostItems'
 import { isEmpty, putInto, takeFrom, type Slot } from './slots'
 
 /** The two rows of cells in the chest's window, as drags name them. */
@@ -34,6 +35,8 @@ export default definePlugin({
     api.components.define(
       'storage',
       z.object({ slots: z.array(z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1) }).nullable()) }),
+      // 2: `finish`, the paint of what lies in it (things from before have none); presents under an id that never was are the things meant
+      { version: 2, migrations: { 1: (old) => meantSlots(old as { slots: Slot[] }) } },
     )
     const open = signal<Entity | null>(null)
     const version = signal(0)

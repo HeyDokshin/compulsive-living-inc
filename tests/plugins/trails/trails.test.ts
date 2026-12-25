@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Config } from '../../../src/plugins/trails'
-import { createWear, decodeRuns, encodeRuns, findPath, layTrails, regrow, stamp, trailNetwork, type Ground } from '../../../src/plugins/trails/wear'
+import { decodeRuns, encodeRuns } from '../../../src/shared/runs'
+import { createWear, findPath, layTrails, regrow, stamp, trailNetwork, type Ground } from '../../../src/plugins/trails/wear'
 
 /** Open ground, with walls where `wall` says so and a cliff (no stepping across) where `cliff` says so. */
 function ground(sizeX: number, sizeZ: number, wall: (x: number, z: number) => boolean = () => false, cliff?: (a: number, b: number) => boolean): Ground {

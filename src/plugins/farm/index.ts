@@ -167,7 +167,7 @@ export default definePlugin({
     const judged = (crop: CropDef, entity: Entity, day: number, season: Season) => Object.assign(asked, { crop, entity, day, season })
     const rainedOn = (day: number) => api.services.find('weather:forecast')?.rainedOn(day) ?? false
     api.events.on('time:day', ({ dayIndex }) => {
-      const season = api.time.season
+      const season = api.time.seasonOn(dayIndex - 1)
       for (const e of api.entities.query('crop')) {
         const c = crops.get(e.crop.crop)
         if (c && growDay(c, e.crop, dayIndex - 1, season, rainedOn, (good) => api.hooks.run('farm:grows', good, judged(c, e, dayIndex - 1, season)))) look(e)
@@ -307,7 +307,7 @@ export default definePlugin({
           const c = crops.get(e.crop.crop)
           if (c && isRipe(c, e.crop)) n++
         }
-        return n ? { icon: '🥕', text: t('farm.daily', { count: n }) } : null
+        return n ? { icon: '🥕', text: t('farm.daily', { count: n }), today: true } : null
       },
     })
 

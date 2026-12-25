@@ -75,6 +75,11 @@ export const Config = z.object({
       minRegion: z.number().int().min(1).max(500).default(16).meta({ label: 'min region', step: 1 }),
     })
     .prefault({}),
+  /**
+   * An island from a save without its kinds of water: today's generator is asked for them if at least this share of the
+   * rivers and ponds it makes of the seed are on the island (its own: all of them; an older generator's: half at most).
+   */
+  sameIsland: z.number().min(0).max(1).default(0.75).meta({ label: 'same island (share)', step: 0.05 }),
   /** Decoration only: flat sea and sea bed drawn past the world edge so the island doesn't float in the sky. */
   seaBackdrop: z.boolean().default(true).meta({ label: 'sea backdrop' }),
   /** Grid cells per tile of the sea backdrop. */

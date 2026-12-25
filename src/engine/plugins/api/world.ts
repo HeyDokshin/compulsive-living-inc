@@ -13,8 +13,12 @@ import type { ApiContext } from './context'
 
 /** The island and its rooms: blocks, walking, placing things, interactions. */
 export interface WorldApi {
-  /** The voxel island. Coordinates are block units; a block occupies [x, x+1). */
+  /**
+   * The voxel world being played: the island, or a room's own small world while the player is in one (also as a day
+   * begins or a save is opened there). Coordinates are block units; a block occupies [x, x+1).
+   */
   world: {
+    /** The size of the world being played. The island's, wherever the player is: `placement.sizeX`. */
     readonly sizeX: number
     readonly sizeZ: number
     readonly height: number
@@ -87,6 +91,9 @@ export interface WorldApi {
    * What the player puts down by hand doesn't go through it.
    */
   placement: {
+    /** The island's size in cells, also from inside a room (where `world.sizeX` is the room's): its middle is half of it. */
+    readonly sizeX: number
+    readonly sizeZ: number
     /** The height a thing would stand at with its back left cell at (x, z), or null if it can't go there. */
     fits(x: number, z: number, spec?: SiteSpec): number | null
     /** The nearest place to a cell (looking `from`…`to` cells away); if there is none — with the rules let go one by one. */
@@ -206,6 +213,12 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       walker: (rules) => game.walk.walker(rules),
     },
     placement: {
+      get sizeX() {
+        return game.placement.sizeX
+      },
+      get sizeZ() {
+        return game.placement.sizeZ
+      },
       fits: (x, z, spec) => game.placement.fits(x, z, spec),
       find: (near, spec, from, to) => game.placement.find(near, spec, from, to),
       relax: (attempt) => game.placement.relax(attempt),

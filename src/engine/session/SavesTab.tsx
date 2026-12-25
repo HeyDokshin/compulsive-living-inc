@@ -5,7 +5,7 @@ import { downloadFile, pickFile } from '../ui/files'
 import { t } from '../i18n/i18n'
 import type { Game } from '../Game'
 import type { SaveMeta } from '../save/format'
-import { backupName } from './oneIsland'
+import { BACKUP_SLOT, backupName, plainName } from './oneIsland'
 
 export const fmtTime = (s: number) => {
   const h = Math.floor(s / 3600)
@@ -91,7 +91,9 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
       }}
     >
       <div>
-        <div style={{ fontWeight: 800, fontSize: current ? '16px' : '14px' }}>{m.name}</div>
+        <div style={{ fontWeight: 800, fontSize: current ? '16px' : '14px' }}>
+          {m.slot === BACKUP_SLOT ? t('island.copyName', { name: plainName(m.name) }) : m.name}
+        </div>
         <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>
           {sm.missingMods(m).length > 0 && <div style={{ color: '#c96f4a' }}>{t('island.missingMods', { mods: sm.missingMods(m).join(', ') })}</div>}
           {[m.player, fmtDate(m.savedAt), fmtTime(m.playTime), t('island.seed', { seed: m.seed })].filter(Boolean).join(' · ')}
@@ -148,13 +150,13 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
                   {t('island.download')}
                 </Button>
                 {ask(`swap:${m.slot}`, t('island.swap'), t('island.swapAsk', { name: island?.name ?? '' }), () =>
-                  run(t('island.swapped', { name: m.name }), async () => {
+                  run(t('island.swapped', { name: plainName(m.name) }), async () => {
                     await sm.swapIn(m.slot)
                     if (onTitle) await game.title.load()
                     else await sm.load()
                   }),
                 )}
-                {ask(`del:${m.slot}`, t('island.delete'), t('island.deleteAsk'), () => run(t('island.deleted'), () => sm.storage.remove(m.slot)))}
+                {ask(`del:${m.slot}`, t('island.delete'), t('island.deleteAsk'), () => run(t('island.deleted'), () => sm.removeExtra(m)))}
               </>,
             ),
           )}
