@@ -32,6 +32,10 @@ const TAIL = 0.12
 const BEFORE = 0.2
 const PALE = { core: 0, point: 0.2, soft: 0.6, fall: 2.2 }
 
+/** The shade under one that stands: so far apart, so wide (shares of half its length), so little over the ground (blocks). */
+const SHADE = { apart: 0.34, wide: 0.72, over: 0.012 }
+const SIDES = [1, -1] as const
+
 interface Bug {
   species: SpeciesDef
   obj: Obj
@@ -42,6 +46,8 @@ interface Bug {
   steps: Steps
   halo: Halo | null
   sways: Spot['sways']
+  /** Half as long as it is (blocks, grown). */
+  long: number
   host: Entity | null
   grown: number
   scareCooldown: number
@@ -135,6 +141,7 @@ export default definePlugin({
           steps: gait.steps,
           halo,
           sways: spot.sways,
+          long: def ? (def.size[0] / 2) * size : 0,
           host: spot.host,
           grown: 0,
           scareCooldown: cfg.scareCooldown,
@@ -279,6 +286,20 @@ export default definePlugin({
         api.render.weather.lean(x, z, rotY, life.y - y, leans)
         obj.position.x += leans.x * (1 - pose.spread)
         obj.position.z += leans.z * (1 - pose.spread)
+      }
+      if (life.on === spots.ground && !life.flying) {
+        // where it touches the ground: two spots of shade, before and behind
+        const high = Math.max(0, 1 - pose.high * 3)
+        const along = b.long * SHADE.apart
+        const [dx, dz] = [Math.sin(life.heading) * along, Math.cos(life.heading) * along]
+        for (const side of SIDES)
+          api.render.ground.shade(
+            life.x + dx * side,
+            life.on.height(life.x, life.z) + SHADE.over,
+            life.z + dz * side,
+            b.long * SHADE.wide * b.grown,
+            cfg.shade * high * b.grown,
+          )
       }
       if (b.halo) glow(b, b.halo, big, life.y + pose.high)
     }

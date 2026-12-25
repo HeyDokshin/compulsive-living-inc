@@ -200,6 +200,8 @@ export interface RenderApi {
        * Entities are drawn on it already; markers and things a plugin draws itself on the ground add it.
        */
       lift(x: number, z: number, y?: number): number
+      /** For this frame a soft round shadow lies at (x, y, z): under a small thing that is no entity (an insect), where the sun's own is too fine to be seen. */
+      shade(x: number, y: number, z: number, radius: number, opacity: number): void
       /** Goes up when the hills lie differently (water or a building came or went): ask `lift` again. */
       readonly version: number
       /** Exact tops of steps drawn by a room; remove them when its shell is disposed (they also go when the plugin unloads). */
@@ -477,6 +479,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       ground: {
         lift: (x, z, y) => game.renderer.groundLift(x, z, y),
+        shade: (x, y, z, radius, opacity) => void game.renderer.entityRenderer.shades.push(x, y, z, radius, opacity),
         get version() {
           return game.renderer.ground.version
         },

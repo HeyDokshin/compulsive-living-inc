@@ -121,6 +121,8 @@ export class EntityRenderer {
     }
   }
 
+  /** Soft shadows asked for this frame by what is no entity: x, y, z, radius, how dark — one after another. */
+  readonly shades: number[] = []
   readonly posed = new Set<(dt: number) => void>()
   private frame = 0
   /** `pose` began this frame already. */
@@ -323,6 +325,9 @@ export class EntityRenderer {
       this.batches.place(p.model, p.x, p.y, p.z, p.rotY, p.lean, false, 0, true, true, p.tall, 0, p.size, near)
     }
     this.batches.end()
+    for (let i = 0; i < this.shades.length; i += 5)
+      this.blobs.push(this.shades[i]!, this.shades[i + 1]!, this.shades[i + 2]!, this.shades[i + 3]! * 2, this.shades[i + 4]!)
+    this.shades.length = 0
     this.blobs.end()
     // new things grow in — one by one; a whole island appearing at once (a session starts) is just there
     if (this.born.length && this.born.length <= 6) for (const v of this.born) this.arriving.set(v, 0)

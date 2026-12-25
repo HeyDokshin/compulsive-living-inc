@@ -465,7 +465,7 @@ def caterpillar():
         x = -7.6 + i * 1.75
         r = 1.5 if 0 < i < n - 1 else 1.32
         part = g.bone(f'ring{i}', (x, 0, 0))
-        g.ball('ab'[i % 2], (x, y, 0), (1.32, r, r), part=part, full=2.8, spots=[('s', 0.5, 66, 0.34, 1, True), ('k', 0.5, 40, 0.15, 1, True)], fuzz=[('f', 9, 1.1, 0.35, 0.65, 110, 0.15)])
+        g.ball('ab'[i % 2], (x, y, 0), (1.32, r, r), part=part, full=2.8, spots=[('s', 0.5, 66, 0.34, 1, True), ('k', 0.5, 40, 0.15, 1, True)], fuzz=[('f', 10, 0.55, 0.35, 0.65, 80, 0.12)])
         if i not in (1, 2, 7):
             g.leg('l' if i > 5 else 'b', [(x, 1.25, 0.7), (x, 0.08, 1.0)], (0.42, 0.34), use='soft')
     g.bone('head', (7.4, y, 0))

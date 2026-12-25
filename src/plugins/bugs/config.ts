@@ -65,6 +65,8 @@ export const Config = z.object({
   /** The net catches bugs this close to the swing point in front of the player. */
   netReach: num(0.3, 3, 1.8, 'net reach', 0.05),
   scale: num(0.2, 2, 0.55, 'bug scale', 0.01),
+  /** How dark the shade under one that walks is. */
+  shade: num(0, 1, 0.42, 'shade under it', 0.02),
   /** Brightness of glowing bugs (fireflies, moths) at night. */
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
   /** …and how wide their light is (× the species' own), at most what share of the picture's height. */

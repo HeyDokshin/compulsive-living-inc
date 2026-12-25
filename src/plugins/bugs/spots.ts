@@ -150,5 +150,5 @@ export function bugSpots(api: PluginApi, cfg: Config, rand: () => number) {
     return null
   }
 
-  return { find, land, free, taken, side: (rock: Girth, angle: number) => sideAt(rock, angle, FOOT) }
+  return { find, ground, land, free, taken, side: (rock: Girth, angle: number) => sideAt(rock, angle, FOOT) }
 }
