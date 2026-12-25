@@ -839,6 +839,20 @@ describe('while the player is in a room', () => {
     const board = i.board()
     board.select(board.choices.find((p) => p.id === GARDEN)!)
   }
+  it('a talk in a neighbour’s home helps a project with a site as one outdoors does', () => {
+    selected()
+    i.in()
+    i.talk('neighbour')
+    expect(i.state(GARDEN)).toMatchObject({ helpers: ['neighbour'], given: stage(0, GARDEN).accepts.find((a) => a.do === 'talk')!.worth })
+    expect(i.state(GARDEN).blocked).toBeUndefined()
+  })
+  it('a site found blocked outdoors stays so: the talk counts and tells nothing of the ground', () => {
+    selected()
+    i.state(GARDEN).blocked = true
+    i.in()
+    i.talk('neighbour')
+    expect(i.state(GARDEN)).toMatchObject({ helpers: ['neighbour'], blocked: true })
+  })
   it('the ground kept for a building is still kept: nothing comes up on it by itself', () => {
     selected()
     i.talk('neighbour')

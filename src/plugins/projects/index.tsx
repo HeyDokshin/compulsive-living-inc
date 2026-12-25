@@ -399,11 +399,14 @@ export default definePlugin({
       for (const p of selected ? [selected, ...order.filter((p) => p !== selected)] : order) {
         const stage = current(p)
         if (!mine(p).started || !stage || !stage.accepts.some((a) => a.do === 'talk') || mine(p).helpers.includes(id)) continue
-        if (!reserveSite(p)) {
-          blocked(p)
-          continue
+        // (in a neighbour's home there is no ground to look at: that is done before anything is built)
+        if (outdoors()) {
+          if (!reserveSite(p)) {
+            blocked(p)
+            continue
+          }
+          delete mine(p).blocked
         }
-        delete mine(p).blocked
         const did = stage && helpedBy(mine(p), stage, id)
         if (!stage || !did) continue
         api.ui.toast(t('pr.helped', { name: nameOfNeighbour(id) }), { icon: '🪧' })
