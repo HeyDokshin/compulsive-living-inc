@@ -18,7 +18,7 @@ export function setupSettle(api: PluginApi, cfg: z.infer<typeof SettleConfig>) {
   const landing = new Map<Entity, { age: number; high: number; arc: number }>()
   const from = { x: 0, y: 0, z: 0, roll: 0 }
   const rules: TossRules = { seconds: 0, arc: 0, bounce: 0, squash: 0 }
-  const pose: TossPose = { x: 0, y: 0, z: 0, roll: 0, tall: 1 }
+  const pose: TossPose = { x: 0, y: 0, z: 0, roll: 0, tall: 1, size: 1 }
   const show = (e: Entity, age: number, high: number, arc: number): boolean => {
     from.y = high
     rules.seconds = cfg.seconds

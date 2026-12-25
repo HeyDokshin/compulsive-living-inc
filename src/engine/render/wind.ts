@@ -49,6 +49,26 @@ export function boughLean(now: number, late: number, tier: number): number {
   return (now + BOUGH.spring * (now - late)) * (BOUGH.stiff + (BOUGH.give - BOUGH.stiff) * t)
 }
 
+/** How much of its lean in the wind a crown gives where it is `y` voxels up, and how high its boughs are (0…1). */
+const crownTier = (y: number) => {
+  const t = Math.min(1, Math.max(0, (y - 6) / 20))
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * How far (voxels, downwind) the wind has a crown over at `y` voxels up a tree that stands at (x, z): what the crown's
+ * shader does (models/leafShader.ts), for what hangs on it. Without the flutter of the leaves.
+ */
+export function crownLean(x: number, z: number, y: number, time: number, wave: readonly number[], wind: number): number {
+  const delay = WIND_DELAY.crowns + 0.5 - y * 0.03
+  const gust = gustAt(x, z, time, wave, delay)
+  const lean = boughLean(gust, gustAt(x, z, time, wave, delay + BOUGH.lag), crownTier(y))
+  const k = Math.min(1, Math.max(0, y / 12))
+  return Math.max(0, y) * k * k * (3 - 2 * k) * (CROWN_BEND.still + wave[3]! * CROWN_BEND.gust * lean) * wind
+}
+/** A crown's bend a voxel of its height: always, and in the hardest gust. */
+export const CROWN_BEND = { still: 0.004, gust: 0.05 } as const
+
 /** GLSL mirror (needs `uTime`): `windGust(xz, delay)` 0…1 and `windGain(xz, delay)`; `WIND_GRASS_DELAY` for the grass, drawn by a plugin. */
 export const WIND_GLSL = `
 uniform vec4 uGust;

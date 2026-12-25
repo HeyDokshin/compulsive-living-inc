@@ -8,7 +8,7 @@ import {
   flatGeometry,
   furTriangles,
   lampsFor,
-  leafFill,
+  leafColors,
   leafKey,
   placeMatrices,
   resolveColors,
@@ -47,12 +47,12 @@ describe('colours of a model', () => {
 
   it('tell a tree in other leaves apart, and only a tree', () => {
     const tree = def({ mesh: { file: 'trees.glb', node: 'oak', leaf: 1 } })
-    expect(leafKey(tree, { l: '#aabb33', tint: '0.2' })).toBe('|leaf:#aabb33,0.2,1')
-    expect(leafKey(tree, { l: '#aabb33' })).toBe('|leaf:#aabb33,,1')
+    expect(leafKey(tree, { l: '#aabb33', tint: '0.2' })).toBe('|leaf:#aabb33,,,0.2,1')
+    expect(leafKey(tree, { l: '#aabb33' })).toBe('|leaf:#aabb33,,,,1')
     // a thinner crown (winter) is drawn apart from a full one
-    expect(leafKey(tree, { l: '#aabb33', fill: '0.3' })).toBe('|leaf:#aabb33,,0.3')
-    expect(leafFill({ fill: '7' })).toBe(1)
-    expect(leafFill({ fill: 'bare' })).toBe(1)
+    expect(leafKey(tree, { l: '#aabb33', fill: '0.3' })).toBe('|leaf:#aabb33,,,,0.3')
+    expect(leafColors({ l: '#aabb33', fill: '7' }).fill).toBe(1)
+    expect(leafColors({ l: '#aabb33', fill: 'bare' }).fill).toBe(1)
     expect(leafKey(tree)).toBe('')
     expect(leafKey(def(), { l: '#aabb33' })).toBe('')
   })

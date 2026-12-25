@@ -22,7 +22,7 @@ const KNOWN: Record<string, number> = {
   'src/plugins/house/index.tsx': 940,
   'src/plugins/lighthouse/index.tsx': 700,
   'src/plugins/museum/interior.ts': 650,
-  'src/plugins/nature/index.ts': 850,
+  'src/plugins/nature/index.ts': 800,
   'src/plugins/player/index.tsx': 900,
   'src/plugins/projects/index.tsx': 700,
   'src/plugins/rooms/index.ts': 1000,
@@ -33,7 +33,7 @@ const KNOWN: Record<string, number> = {
 
 /** What the list held when it was last made shorter: the files on it, and their ceilings added up. Both only go down. */
 const LISTED = 15
-const CEILINGS = 12390
+const CEILINGS = 12340
 
 describe('file size', () => {
   const sizes = new Map<string, number>()

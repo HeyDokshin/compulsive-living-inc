@@ -6,11 +6,13 @@ interface Offset {
   z: number
   roll: number
   tall: number
+  size: number
   wasX: number
   wasY: number
   wasZ: number
   wasRoll: number
   wasTall: number
+  wasSize: number
   /** Set by a frame, not by a tick: already where it should be. */
   live: boolean
   /** Put back by a tick: it still has the way home to be drawn. */
@@ -27,6 +29,7 @@ export class EntityOffsets {
   z = 0
   roll = 0
   tall = 1
+  size = 1
 
   /** A tick begins: what was set last is where the way to the next starts. */
   tickBegins(): void {
@@ -41,6 +44,7 @@ export class EntityOffsets {
       o.wasZ = o.z
       o.wasRoll = o.roll
       o.wasTall = o.tall
+      o.wasSize = o.size
     }
   }
 
@@ -49,13 +53,13 @@ export class EntityOffsets {
   }
 
   /** `x` null puts it back. */
-  set(e: Entity, x: number | null, y = 0, z = 0, roll = 0, tall = 1): void {
+  set(e: Entity, x: number | null, y = 0, z = 0, roll = 0, tall = 1, size = 1): void {
     const o = this.all.get(e)
     if (x === null) {
       if (!o) return
       if (!this.inTick || o.live) return void this.all.delete(e)
       o.x = o.y = o.z = o.roll = 0
-      o.tall = 1
+      o.tall = o.size = 1
       o.ending = true
       return
     }
@@ -66,16 +70,17 @@ export class EntityOffsets {
       o.z = z
       o.roll = roll
       o.tall = tall
+      o.size = size
       o.live = live
       o.ending = false
-    } else this.all.set(e, { x, y, z, roll, tall, wasX: 0, wasY: 0, wasZ: 0, wasRoll: 0, wasTall: 1, live, ending: false })
+    } else this.all.set(e, { x, y, z, roll, tall, size, wasX: 0, wasY: 0, wasZ: 0, wasRoll: 0, wasTall: 1, wasSize: 1, live, ending: false })
   }
 
   has(e: Entity): boolean {
     return this.all.has(e)
   }
 
-  /** Is it drawn elsewhere now? Then `x`, `y`, `z`, `roll` and `tall` say how. */
+  /** Is it drawn elsewhere now? Then `x`, `y`, `z`, `roll`, `tall` and `size` say how. */
   read(e: Entity, alpha: number): boolean {
     const o = this.all.get(e)
     if (!o) return false
@@ -85,6 +90,7 @@ export class EntityOffsets {
     this.z = o.wasZ + (o.z - o.wasZ) * a
     this.roll = o.wasRoll + (o.roll - o.wasRoll) * a
     this.tall = o.wasTall + (o.tall - o.wasTall) * a
+    this.size = o.wasSize + (o.size - o.wasSize) * a
     return true
   }
 

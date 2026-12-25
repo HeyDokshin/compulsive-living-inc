@@ -18,11 +18,9 @@ import {
   ui,
   z,
   type Entity,
-  type PluginApi,
   type ComponentType,
   type ReadonlySignal,
   type RegistryEntry,
-  seededRandom,
 } from '@sdk'
 import { meantSlots, meantStack } from '@shared/lostItems'
 import {
@@ -43,6 +41,7 @@ import { AsideConfig, setupAside } from './aside'
 import { setupGround, TossConfig, type TossOptions } from './ground'
 import { setupHeldViews } from './heldView'
 import { DockTools, HeldHud, Pockets } from './pockets'
+import { scatterShells } from './shells'
 import grid from './assets/grid.svg'
 import gridSmall from './assets/grid-24.svg'
 import english from './items.en.json'
@@ -558,7 +557,7 @@ export default definePlugin({
     const service = api.services.get('items:inventory')
     const scatter = () => {
       for (const e of [...api.entities.query('item')]) api.entities.despawn(e)
-      scatterShells(api, cfg, service)
+      scatterShells(api, cfg.shells, service)
     }
     // First visit only: restored saves (and hot reloads) already have their items on the ground.
     if (!api.save.loaded && ![...api.entities.query('item')].length) scatter()
@@ -566,36 +565,3 @@ export default definePlugin({
     api.events.on('world:generated', scatter)
   },
 })
-
-/** Shells on sand cells near the water, deterministic per world seed. */
-function scatterShells(api: PluginApi, cfg: Config, service: InventoryService): void {
-  const w = api.world
-  const blocks = api.registry('blocks')
-  const rand = seededRandom(w.seed ^ 0x5eed)
-  const spots: Array<[number, number, number]> = []
-  for (let z = 2; z < w.sizeZ - 2; z++) {
-    for (let x = 2; x < w.sizeX - 2; x++) {
-      const y = w.surfaceY(x, z)
-      // dry sand only: sand on top and nothing (no water) above it
-      if (y <= 0 || !blocks.isTagged(w.getBlock(x, y - 1, z), '#core:beach') || w.getBlock(x, y, z) !== w.AIR) continue
-      let nearWater = false
-      for (let dz = -2; dz <= 2 && !nearWater; dz++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          // water surfaces sit a little below the beach: look a few cells down
-          for (let dy = 1; dy <= 3 && !nearWater; dy++) {
-            if (blocks.isTagged(w.getBlock(x + dx, y - dy, z + dz), '#core:liquid')) nearWater = true
-          }
-          if (nearWater) break
-        }
-      }
-      if (nearWater) spots.push([x, y, z])
-    }
-  }
-  for (let left = cfg.shells; left > 0 && spots.length;) {
-    const [x, y, z] = spots.splice(Math.floor(rand() * spots.length), 1)[0]!
-    // shells are washed up by the water: the one thing that belongs at its edge
-    if (api.placement.fits(x, z, { shore: true }) === null) continue
-    left--
-    service.spawnDrop('core:shell', 1, x + 0.5, y, z + 0.5)
-  }
-}

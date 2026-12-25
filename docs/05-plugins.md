@@ -104,7 +104,7 @@ export default definePlugin({
 | `api.content` | контент как данные: `registries()`, `schema(name)`, `get`, `without(name, id, mod)`, `check(name, entry)` — для редакторов |
 | `api.mods` | моды игрока: `list`, `create`, `read`, `write` (сразу в игре), `exportZip` |
 | слот `menu` | кнопка в Esc-меню (`api.ui.slot('menu', …)`) |
-| `api.render.views.offset(entity, x, y, z, roll?, tall?)` / `offset(entity, null)` | нарисовать сущность в стороне от её места (падающий фрукт) и вернуть обратно; `tall` — доля высоты (сплющить при ударе о землю): только картинка, подбор и сейв — по настоящей клетке |
+| `api.render.views.offset(entity, x, y, z, roll?, tall?, size?)` / `offset(entity, null)` | нарисовать сущность в стороне от её места (падающий фрукт) и вернуть обратно; `tall` — доля высоты (сплющить при ударе о землю), `size` — во сколько раз больше: только картинка, подбор и сейв — по настоящей клетке |
 | `api.render.views.leaveTo(entity, taker)` | вызвать перед `despawn`: картинка сущности улетит в руки тому, кто её взял, а не сожмётся на месте |
 | `api.render.views.prop(model)` / `handTo(prop, taker)` | картинка вещи, которой на острове уже нет (падающее срубленное дерево, сорванный цветок): рисуется в общем батче, двигается записью в поля, `drop()` убирает; `handTo` — улетает в руки |
 | `api.render.weather.wind(strength)` | как сильно качаются растения (1 — лёгкий ветерок) |

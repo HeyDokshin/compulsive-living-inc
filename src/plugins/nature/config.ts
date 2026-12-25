@@ -1,6 +1,5 @@
 /** The balance of living nature: trees, rocks, sticks, dig spots. */
 import { z } from '@sdk'
-import { TimberConfig } from './felling'
 import { DEFAULT_RULES } from './growth'
 import { Shape } from './size'
 
@@ -20,24 +19,27 @@ export const Config = z.object({
   /** A shaken tree's crown: how long it sways (s), how fast (rad/s) and how far it leans (rad). */
   wobble: z
     .object({
-      seconds: z.number().min(0.1).max(3).default(1.1).meta({ step: 0.05 }),
-      speed: z.number().min(1).max(80).default(26).meta({ step: 1 }),
-      lean: z.number().min(0).max(0.5).default(0.09).meta({ step: 0.005 }),
+      seconds: z.number().min(0.1).max(5).default(1.7).meta({ step: 0.05 }),
+      speed: z.number().min(1).max(80).default(15).meta({ step: 1 }),
+      lean: z.number().min(0).max(0.5).default(0.13).meta({ step: 0.005 }),
       /** Share of the lean the other way round, so it sways, not swings on a hinge. */
-      cross: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
+      cross: z.number().min(0).max(1).default(0.4).meta({ step: 0.05 }),
+      /** Leaves a blow of an axe brings down, against a good shake. */
+      chopLeaves: z.number().min(0).max(2).default(0.35).meta({ step: 0.05 }),
     })
-    .default({ seconds: 1.1, speed: 26, lean: 0.09, cross: 0.45 }),
+    .prefault({}),
   /** What comes down from a tree: how long it falls (s), how high it hops (share of the fall), one after another (s), how far it turns over (rad). */
   fall: z
     .object({
       seconds: z.number().min(0.1).max(2).default(0.5).meta({ step: 0.05 }),
       bounce: z.number().min(0).max(0.5).default(0.07).meta({ step: 0.01 }),
+      /** How flat it is pressed as it lands (0…1), and how big it hangs on its branch against what is picked up. */
+      squash: z.number().min(0).max(0.6).default(0.24).meta({ step: 0.02 }),
+      hung: z.number().min(0.1).max(2).default(0.72).meta({ step: 0.02 }),
       gap: z.number().min(0).max(1).default(0.12).meta({ step: 0.02 }),
       roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
     })
     .prefault({}),
-  /** How a cut tree comes down. */
-  timber: TimberConfig,
   /** Chopped wood springs from this high on the trunk, a chip from this high on a stone; what is dug up jumps this high (blocks). */
   spring: z
     .object({
@@ -87,6 +89,14 @@ export const Config = z.object({
     .object({
       blows: z.number().int().min(1).max(20).default(3).meta({ step: 1 }),
       cost: z.number().int().min(0).max(10).default(1).meta({ step: 1 }),
+      /** How it goes over: from the last blow to the ground (s), how far (rad), and how soon it is gone from there (s). */
+      fall: z
+        .object({
+          seconds: z.number().min(0.2).max(4).default(1.35).meta({ step: 0.05 }),
+          over: z.number().min(0.3).max(1.57).default(1.22).meta({ step: 0.02 }),
+          fade: z.number().min(0.05).max(3).default(0.45).meta({ step: 0.05 }),
+        })
+        .prefault({}),
     })
     .prefault({}),
   woodPerDay: z.number().int().min(1).max(20).default(DEFAULT_RULES.woodPerDay).meta({ label: 'wood per tree per day', step: 1 }),

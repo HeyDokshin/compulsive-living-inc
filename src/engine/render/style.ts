@@ -1,7 +1,7 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { addMicroBevel } from './microBevel'
 import { applyWaterLight, type WaterEffect } from './waterLight'
-import { Vector2, Vector3, type Material } from 'three'
+import { MathUtils, Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS } from './gi/giShader'
 import { PUDDLE_GLSL } from './puddles'
 import { SINK, SNOW_NOISE_GLSL } from './snowCover'
@@ -28,6 +28,8 @@ export const createStyleUniforms = () => ({
   uNoon: { value: new Vector2(0, 1) },
   /** Moss at the foot of trunks on their shaded side (0…1). */
   uTrunkMoss: { value: 0 },
+  /** The single leaves on crowns close up: how far out they are (0…1, by the zoom), and how far from the middle of the view they show (blocks). */
+  uLeafCards: { value: new Vector2(0, 1) },
   /** Rime on the ground and the plants (0…1). */
   uFrost: { value: 0 },
 })
@@ -37,6 +39,17 @@ export function placeMoss(style: ReturnType<typeof createStyleUniforms>, trunkMo
   style.uTrunkMoss.value = trunkMoss
   const noon = (sunAzimuth * Math.PI) / 180
   style.uNoon.value.set(Math.sin(noon), Math.cos(noon))
+}
+
+/** The single leaves on crowns as the view comes near (`render.vegetation.leaves`); how far off trees show them (0: none now). */
+export function showLeaves(
+  style: ReturnType<typeof createStyleUniforms>,
+  leaves: { share: number; from: number; full: number; reach: number },
+  zoom: number,
+): number {
+  const near = leaves.share > 0 ? MathUtils.smoothstep(zoom, leaves.from, Math.max(leaves.from + 0.1, leaves.full)) : 0
+  style.uLeafCards.value.set(near, Math.max(1, leaves.reach))
+  return near > 0 ? leaves.reach : 0
 }
 
 export interface StyleOptions {

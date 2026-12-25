@@ -41,7 +41,7 @@ export function setupGround(api: PluginApi, cfg: GroundLook, shownModel: (id: st
   const items = api.registry('items')
   const drops = api.entities.query('item', 'view')
   const flights = new Map<Entity, Flight>()
-  const pose: TossPose = { x: 0, y: 0, z: 0, roll: 0, tall: 1 }
+  const pose: TossPose = { x: 0, y: 0, z: 0, roll: 0, tall: 1, size: 1 }
 
   // Tall things (tools) lie down on the ground instead of standing like posts.
   const laid = new WeakSet<object>()
@@ -91,7 +91,7 @@ export function setupGround(api: PluginApi, cfg: GroundLook, shownModel: (id: st
         const here = api.entities.has(e) // (picked up on its way)
         if (here && was < f.rules.seconds && f.age >= f.rules.seconds) f.land?.()
         if (here && tossPose(f.age, f.from, f.rules, pose)) {
-          api.render.views.offset(e, pose.x, pose.y, pose.z, pose.roll, pose.tall)
+          api.render.views.offset(e, pose.x, pose.y, pose.z, pose.roll, pose.tall, pose.size)
           continue
         }
         flights.delete(e)
@@ -117,12 +117,18 @@ export function setupGround(api: PluginApi, cfg: GroundLook, shownModel: (id: st
         age: -(opts.delay ?? 0),
         // (which way it turns over: by where it comes down)
         from: { x: from.x - t.x, y: from.y - t.y, z: from.z - t.z, roll: Math.floor(t.x + t.z) % 2 ? -roll : roll },
-        rules: { seconds: opts.seconds ?? c.seconds, arc: opts.arc ?? c.arc, bounce: opts.bounce ?? c.bounce, squash: opts.squash ?? c.squash },
+        rules: {
+          seconds: opts.seconds ?? c.seconds,
+          arc: opts.arc ?? c.arc,
+          bounce: opts.bounce ?? c.bounce,
+          squash: opts.squash ?? c.squash,
+          size: opts.size,
+        },
         land: opts.land,
       }
       flights.set(e, f)
       tossPose(f.age, f.from, f.rules, pose)
-      api.render.views.offset(e, pose.x, pose.y, pose.z, pose.roll, pose.tall)
+      api.render.views.offset(e, pose.x, pose.y, pose.z, pose.roll, pose.tall, pose.size)
     },
     /** Out of the hands onto the ground. */
     fromHands(e: Entity, actor: Entity): void {

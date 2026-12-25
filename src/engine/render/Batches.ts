@@ -10,20 +10,25 @@ import {
   type Object3D,
   type Texture,
 } from 'three'
+import { CARD_CORNERS } from '../models/leafCards'
 import type { ModelLibrary } from '../models/ModelLibrary'
-import { leafShadow } from '../models/MeshLibrary'
+import { leafCards, leafShadow } from '../models/leafMaterial'
 import type { ModelSpec } from '../types'
 import { castAs } from './depthKinds'
 import { Shown } from './shownIn'
 import { widthAt } from './EntityOffsets'
 import { transitionMaterial } from './lodTransition'
 import { stylize } from './style'
+import { crownLean, WIND_DIR } from './wind'
 import { disposeWeathered, weathered } from './surfaceWeather'
 import { growBall, type Ball } from './viewBounds'
 
 const START = 32
 /** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z, height. */
 const SLOT = 9
+/** What hangs on a crown swings this long after it (s), so far (radians a voxel). */
+const SWING_LAG = 0.35
+const SWING = 0.5
 const HERE = [0, 0, 0] as const
 const NO_PART = { root: '', pivot: HERE }
 
@@ -168,6 +173,8 @@ interface Piece {
   shade?: Instances
   /** The two copies may fade into each other. */
   fades: boolean
+  /** Single leaves over a crown, close up (models/leafCards.ts). */
+  cards?: Instances
   scale: number
   /** Offset from the entity before turning. */
   x: number
@@ -175,6 +182,8 @@ interface Piece {
   z: number
   /** The top part it hangs from (itself for a top part): a tilt of that part moves it too, round that part's pivot. */
   root: string
+  /** It hangs on another part (a fruit on a crown). */
+  hangs: boolean
   px: number
   py: number
   pz: number
@@ -215,6 +224,8 @@ export class ModelBatches {
   private baseMaterials = new Set<Material>()
   /** The ball round each spec's pieces as they stand unturned; grows as they load. */
   private balls = new WeakMap<ModelSpec, Ball>()
+  /** What part of a crown's single leaves is drawn (0…1). */
+  leafShare = 1
   /** Bumps on clear: models that arrive late from before are dropped. */
   private epoch = 0
 
@@ -289,7 +300,8 @@ export class ModelBatches {
 
   /**
    * `seen`: it is in the picture; `casts`: its shadow is wanted. `tall`: this share of its own height, `by` times its
-   * size; `thin`: how much of it goes, so one can be seen behind it (0…1).
+   * size; `thin`: how much of it goes, so one can be seen behind it (0…1); `leaves`: near enough for the single leaves
+   * of a crown.
    */
   place(
     spec: ModelSpec,
@@ -305,13 +317,16 @@ export class ModelBatches {
     tall = 1,
     thin = 0,
     by = 1,
+    leaves = false,
   ): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
     const c = Math.cos(rotY)
     const s = Math.sin(rotY)
+    const wind = leaves ? this.uniforms.style : undefined
     for (const p of pieces) {
+      const scale = p.scale * by
       let ox = p.x,
         oy = p.y,
         oz = p.z,
@@ -342,12 +357,24 @@ export class ModelBatches {
         oy *= tall * by
         oz *= wide
       }
-      const scale = p.scale * by
-      const wx = x + c * ox + s * oz,
-        wy = y + oy,
-        wz = z - s * ox + c * oz
+      let wx = x + c * ox + s * oz
+      const wy = y + oy
+      let wz = z - s * ox + c * oz
+      if (wind && p.hangs) {
+        // what hangs on a crown goes with it in the wind, and swings a little behind it
+        const up = p.y / p.scale
+        const gust = wind.uGust.value
+        const lean = crownLean(x, z, up, wind.uTime.value, gust, wind.uWind.value)
+        const swing = (crownLean(x, z, up, wind.uTime.value - SWING_LAG, gust, wind.uWind.value) - lean) * SWING
+        wx += WIND_DIR[0] * lean * scale
+        wz += WIND_DIR[1] * lean * scale
+        tx -= (s * WIND_DIR[0] + c * WIND_DIR[1]) * swing
+        tz += (c * WIND_DIR[0] - s * WIND_DIR[1]) * swing
+      }
       if (casts) p.shade?.push(wx, wy, wz, rotY, scale, 0, tx, tz, tall)
       if (!seen) continue
+      // (a crown opened round someone behind it is without its single leaves: they would fill the window)
+      if (leaves && thin <= 0) p.cards?.push(wx, wy, wz, rotY, scale, 0, tx, tz, tall)
       if (thin > 0 && !(p.batch.mesh.material as Material).transparent) {
         this.thinner(far && p.lodBatch ? p.lodBatch : p.batch).push(wx, wy, wz, rotY, scale, thin, tx, tz, tall)
       } else if (blend > 0 && blend < 1 && p.lodBatch && p.fades) {
@@ -386,7 +413,7 @@ export class ModelBatches {
       key: string,
       at: readonly [number, number, number],
       material: Material,
-      part: { root: string; pivot: readonly [number, number, number] } = NO_PART,
+      part: { root: string; pivot: readonly [number, number, number]; hangs?: boolean } = NO_PART,
       lod?: { geo: BufferGeometry; key: string },
     ) => {
       if (epoch !== this.epoch) return
@@ -402,11 +429,13 @@ export class ModelBatches {
         lodBatch,
         shade,
         fades: !flat && !material.transparent,
+        cards: this.cardsOf(material, geo, key),
         scale,
         x: at[0],
         y: at[1],
         z: at[2],
         root: part.root,
+        hangs: part.hangs === true,
         px: part.pivot[0],
         py: part.pivot[1],
         pz: part.pivot[2],
@@ -422,6 +451,23 @@ export class ModelBatches {
         spec.finish,
       )
     return pieces
+  }
+
+  /** The leaves that stand out of a crown: they take its shadows and cast none of their own. */
+  private cardsOf(material: Material, geo: BufferGeometry, key: string): Instances | undefined {
+    const cards = leafCards(material, geo)
+    if (!cards) return undefined
+    const name = `${key}|leaves`
+    let batch = this.byKey.get(name)
+    if (!batch) {
+      this.baseMaterials.add(cards.material)
+      batch = new Instances(this.parent, cards.geometry, weathered(this.uniforms, cards.material), (mesh) => {
+        mesh.receiveShadow = true
+        mesh.onBeforeRender = () => cards.geometry.setDrawRange(0, Math.round((cards.geometry.index!.count / CARD_CORNERS) * this.leafShare) * CARD_CORNERS)
+      })
+      this.byKey.set(name, batch)
+    }
+    return batch
   }
 
   end(): void {

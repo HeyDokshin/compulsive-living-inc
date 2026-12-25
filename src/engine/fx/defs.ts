@@ -25,6 +25,8 @@ export const ParticleDefSchema = z.looseObject({
   glow: z.boolean().default(false),
   /** Shrink to nothing over the lifetime. */
   shrink: z.boolean().default(true),
+  /** How thin it is against its width: 1 a cube, 0.1 a leaf, which also flutters to and fro as it falls. */
+  thin: z.number().min(0.02).max(1).default(1),
   /** Spin speed (rad/s). */
   spin: z.number().default(4),
 })

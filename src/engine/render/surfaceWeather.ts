@@ -15,6 +15,8 @@ import { createSnowShed, SNOW_SHED_BARE, SNOW_SHED_SPOTS } from './snowShed'
  * Wraps a lit material that is already `stylize`d (it reads the world position of the bounced light).
  * A material may define `SNOW_CAP_HEIGHT` (a GLSL float in its fragment shader: how high up the thing a point is,
  * 0…1): its snow then lies as a cap on its top instead of on every face that looks up.
+ * One may define `SNOW_FACES_UP` instead (−1…1: how far up the thing looks round about a point): its snow then lies
+ * by that, in one soft sheet over all its small faces (a crown: see models/leafShader.ts).
  * Snow knocked off a thing (snowShed.ts) is gone from the whole of it: the shader knows where each thing stands.
  */
 
@@ -130,6 +132,40 @@ if (uWeatherDetail > 0.5) {
 `
 }
 
+/** The snow of a thing: where it begins to lie by how far up a face looks (−1…1), and what was knocked off it. */
+const SNOW_LIES = `
+uniform vec4 uSnowShed[${SNOW_SHED_SPOTS}];
+uniform float uSnowBack;
+// (it slides off over this long, s)
+#define SNOW_SHED_FALL 0.35
+// how much farther down than on a plain thing snow lies on a crown
+#define SNOW_SHOULDERS 0.3
+float snowFrom() { return mix(1.02, 0.6, min(1.0, uSnow * uThingSnow)); }
+// knocked off (a shaken tree, a bush walked through): bare for a while, then it gathers again
+float snowLeft(vec2 stands) {
+  float left = 1.0;
+  for (int i = 0; i < ${SNOW_SHED_SPOTS}; i++) {
+    vec4 shed = uSnowShed[i];
+    float age = (uTime - shed.w) / uSnowBack;
+    if (shed.z > 0.0 && age >= 0.0 && age < 1.0)
+      left *= 1.0 - step(distance(stands, shed.xy), shed.z) * (1.0 - smoothstep(${SNOW_SHED_BARE.toFixed(2)}, 1.0, age)) * smoothstep(0.0, 1.0, (uTime - shed.w) / SNOW_SHED_FALL);
+  }
+  return left;
+}
+`
+
+/** For a vertex shader (with `uTime`): how much snow (0…1) lies on a point facing `up`, of a thing standing at `stands`. */
+export const SNOW_LIES_GLSL = `
+uniform float uWeatherOn;
+uniform float uSnow;
+uniform float uThingSnow;
+${SNOW_LIES}
+float snowLies(float up, vec2 stands) {
+  float from = snowFrom();
+  return smoothstep(from - SNOW_SHOULDERS - 0.24, from - SNOW_SHOULDERS + 0.1, up) * smoothstep(0.0, 0.12, uSnow) * snowLeft(stands);
+}
+`
+
 const DECLS = `
 ${LAMP_DECLS}
 uniform float uWeatherOn;
@@ -142,15 +178,14 @@ uniform float uSnow;
 uniform float uWetness;
 uniform float uThingSnow;
 uniform vec3 uThingSnowColor;
-uniform vec4 uSnowShed[${SNOW_SHED_SPOTS}];
-uniform float uSnowBack;
+${SNOW_LIES}
 // where the thing itself stands (x, z): its snow comes off as one, not by where each point of it is
 flat varying vec2 vThingAt;
-// (it slides off over this long, s)
-#define SNOW_SHED_FALL 0.35
 uniform float uThingWet;
 uniform float uWetSheen;
 uniform vec3 uPuddleSky;
+// how thick snow on things looks at its rim (blocks)
+#define SNOW_THICK 0.035
 float twHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float twNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -171,22 +206,29 @@ if (uWeatherOn > 0.5) {
     thingWet = uWetness * open;
     diffuseColor.rgb *= 1.0 - uThingWet * thingWet * (0.6 + 0.4 * max(thingUp.y, 0.0));
     float ragged = (twNoise(vGIWorld.xz * 2.3 + vGIWorld.y * 1.7) - 0.5) * 0.3 + (twNoise(vGIWorld.xz * 8.1 + vGIWorld.y * 5.0) - 0.5) * 0.22;
-    float from = mix(1.02, 0.6, min(1.0, uSnow * uThingSnow));
+    float from = snowFrom();
     // a wide rim: on a thing of many small faces (a bush, a crown) each face is dusted by how far it looks up,
     // and the noise carries the snow's edge across them; a narrow one whitens whole faces — a heap of white shards
     float snowUp = thingUp.y;
+    #ifdef SNOW_FACES_UP
+      // (in one sheet, its rim hardly torn, and reaching down the shoulders)
+      snowUp = mix(thingUp.y, SNOW_FACES_UP, 0.8) + SNOW_SHOULDERS;
+      ragged *= 0.45;
+    #endif
     #ifdef SNOW_CAP_HEIGHT
       // a thing whose faces look every way (a bush of leaves): the snow lies on its top as a cap, by how high up it
       // a point is (the define: 0 at its foot … 1 at its top), not on each leaf by itself
       snowUp = mix(thingUp.y, (SNOW_CAP_HEIGHT) * 2.0 - 0.45, 0.75);
     #endif
     float cap = smoothstep(from - 0.14, from + 0.24, snowUp + ragged * 1.5) * smoothstep(0.0, 0.12, uSnow) * open;
-    // knocked off (a shaken tree, a bush walked through): bare for a while, then it gathers again
-    for (int i = 0; i < ${SNOW_SHED_SPOTS}; i++) {
-      vec4 shed = uSnowShed[i];
-      float age = (uTime - shed.w) / uSnowBack;
-      if (shed.z > 0.0 && age >= 0.0 && age < 1.0)
-        cap *= 1.0 - step(distance(vThingAt, shed.xy), shed.z) * (1.0 - smoothstep(${SNOW_SHED_BARE.toFixed(2)}, 1.0, age)) * min(1.0, (uTime - shed.w) / SNOW_SHED_FALL);
+    cap *= snowLeft(vThingAt);
+    // it has a thickness: its rim is rounded, catching the light on one side and shading on the other
+    if (uWeatherDetail > 0.5) {
+      vec3 capX = dFdx(-vViewPosition), capY = dFdy(-vViewPosition);
+      vec3 capR = cross(capY, normal), capU = cross(normal, capX);
+      float capDet = dot(capX, capR);
+      vec2 rise = vec2(dFdx(cap), dFdy(cap)) * SNOW_THICK;
+      normal = normalize(abs(capDet) * normal - sign(capDet) * (rise.x * capR + rise.y * capU));
     }
     #ifdef SNOW_CAP_HEIGHT
       // and the cap is one soft heap: lit as snow lying level, not as the leaves under it

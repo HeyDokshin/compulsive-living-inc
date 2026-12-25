@@ -86,6 +86,13 @@ export class Ghosts {
     g.uniform.value.y = this.cover
   }
 
+  /** For this frame: are they drawn, into linear light, and what is cover (blocks over the feet). */
+  aim(on: boolean, linear: boolean, cover: number): void {
+    this.on = on
+    this.linear = linear
+    this.cover = cover
+  }
+
   private make(): GhostOf {
     const uniform = { value: { x: 0, y: 0 } }
     const material = stylize(

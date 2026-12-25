@@ -36,10 +36,11 @@ import { aimCull, inView, type CullView } from './ViewCull'
 import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
+import { Pictures } from './Pictures'
 import { ScenePicker } from './ScenePicker'
 import { drawsPicture } from './shownIn'
 import { Sighting } from './Sighting'
-import { placeMoss, stylize, type StyleOptions } from './style'
+import { placeMoss, showLeaves, stylize, type StyleOptions } from './style'
 import type { SurfaceEdge } from './surfaceGrid'
 import type { ThingHit } from '../world/pickThing'
 import type { VoxelHit } from '../world/pick'
@@ -394,10 +395,7 @@ export class Renderer {
     this.sighting.aim(this.iso, this.curveCenter, this.cull.curvature, hides ? this.island.world : null, this.cfg.render.hillsSunk)
     if (this.hills.dirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
-    const ghosts = this.entityRenderer.ghosts
-    ghosts.on = this.iso.shotWeight < 0.5
-    ghosts.linear = this.pipeline === 'hdr'
-    ghosts.cover = this.cfg.style.ghostCover
+    this.entityRenderer.ghosts.aim(this.iso.shotWeight < 0.5, this.pipeline === 'hdr', this.cfg.style.ghostCover)
     this.entityRenderer.focusX = this.curveCenter.x
     this.entityRenderer.focusZ = this.curveCenter.z
     this.entityRenderer.lamps = this.lamps
@@ -418,6 +416,7 @@ export class Renderer {
     this.library.updateFur(ppb / 12)
     this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
     this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)
+    this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom)
     this.entityRenderer.render(ctx)
     this.sighting.show(this.renderer.domElement.height, this.sun.castShadow, this.lighting.square)
     this.active.cull()
@@ -476,7 +475,7 @@ export class Renderer {
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
     // a picture asked for is of the island alone
-    if (this.cfg.fx.glass.enabled && !this.pictures.length) {
+    if (this.cfg.fx.glass.enabled && !this.pictures.wanted) {
       this.cost.only = 'glass'
       this.glass.draw(this.renderer)
       this.cost.only = null
@@ -486,19 +485,13 @@ export class Renderer {
     this.gi.rest()
     this.uniforms.gi.uClouds.value = 0
     this.uniforms.weather.uWeatherOn.value = 0
-    // read the picture now, before the browser clears the drawing buffer
-    if (this.pictures.length) {
-      const wanted = this.pictures.splice(0)
-      this.renderer.domElement.toBlob((b) => wanted.forEach((fn) => fn(b)), 'image/png')
-    }
+    this.pictures.give(this.renderer.domElement)
     this.lastCpuTime = (performance.now() - renderStart) / 1000
   }
 
-  private readonly pictures: Array<(b: Blob | null) => void> = []
+  private readonly pictures = new Pictures()
   /** The next frame as a PNG (the 3D picture only). */
-  picture(): Promise<Blob | null> {
-    return new Promise((resolve) => this.pictures.push(resolve))
-  }
+  readonly picture = (): Promise<Blob | null> => this.pictures.ask()
 
   /** Compile what is in the scene and has not been yet, in the background where the browser can. Done when all can be drawn without a wait, or after `maxWait` seconds. */
   warmUp(maxWait: number): Promise<void> {

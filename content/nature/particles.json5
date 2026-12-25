@@ -1,6 +1,10 @@
 [
-  { id: 'nature:leaves', count: 10, colors: ['#7cc45e', '#9ad97a'], size: [0.06, 0.12], speed: [0.4, 1.2], spread: 1.5,
-    gravity: 1.4, drag: 2, life: [0.8, 1.4], radius: 0.9, spin: 5 },
+  // (leaves drift down from all over a crown and settle)
+  { id: 'nature:leaves', count: 30, colors: ['#7cc45e', '#9ad97a'], size: [0.1, 0.18], speed: [0.3, 1.3], spread: 2.4,
+    gravity: 2.4, drag: 2.4, life: [1.4, 2.4], radius: 2, spin: 3.2, thin: 0.12 },
+  // (under a tree that comes down)
+  { id: 'nature:tree_dust', count: 22, colors: ['#e9dfc8', '#d8c9a8', '#f3ecdc'], size: [0.05, 0.11], speed: [0.8, 2.2], spread: 1.5,
+    gravity: 0.6, drag: 3, life: [0.4, 0.9], radius: 1.3, spin: 1.5 },
   // (snow shaken off a crown: it sifts down slowly and wide)
   { id: 'nature:snowfall', count: 28, colors: ['#ffffff', '#eef4fb', '#dfe9f5'], size: [0.05, 0.11], speed: [0.2, 0.9], spread: 1.6,
     gravity: 2.6, drag: 1.6, life: [0.9, 1.5], radius: 1.1, spin: 2 },

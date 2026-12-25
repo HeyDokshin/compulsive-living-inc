@@ -46,7 +46,7 @@ export class EntityRenderer {
   private placed: ReturnType<typeof placedQuery>
   private walkers: ReturnType<typeof walkerQuery>
   private blobs: BlobBatch
-  private batches: ModelBatches
+  readonly batches: ModelBatches
   private unsubRemoved: () => void
 
   constructor(
@@ -145,6 +145,8 @@ export class EntityRenderer {
   turnTime = 0
   /** Seconds to crossfade compatible opaque copies. */
   lodTransition = 0
+  /** Trees this near (blocks) show the single leaves of their crowns; 0: none do. */
+  leafReach = 0
   /** Light copies of rich things are drawn from this far off (blocks). */
   lodDistance = TREE_LOD_DISTANCE
   focusZ = 0
@@ -199,8 +201,8 @@ export class EntityRenderer {
         if (away) {
           view.position.set(x + off.x, y + off.y, z + off.z)
           view.rotation.z = off.roll
-          const wide = widthAt(off.tall)
-          view.scale.set(wide, off.tall, wide)
+          const wide = widthAt(off.tall) * off.size
+          view.scale.set(wide, off.tall * off.size, wide)
           view.userData.away = true
         } else {
           view.position.set(x, y, z)
@@ -253,7 +255,9 @@ export class EntityRenderer {
           const size = this.sight.share > 0 && dist < SIGHT ? this.batches.size(spec) : null
           const thin = size ? this.sight.thin(e, x, y, z, size.wide, size.high) : 0
           const tall = away ? off.tall : 1
-          this.batches.place(spec, px, py, pz, rotY, tilt, state.far, state.blend, shown !== Shown.Shadow, shown !== Shown.Picture, tall, thin)
+          const by = away ? off.size : 1
+          const { far, blend } = state
+          this.batches.place(spec, px, py, pz, rotY, tilt, far, blend, shown !== Shown.Shadow, shown !== Shown.Picture, tall, thin, by, dist < this.leafReach)
         }
       } else if (view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
@@ -272,7 +276,10 @@ export class EntityRenderer {
       if (view && e.silhouette) this.ghosts.frame(view, e.silhouette, y, (this.frame + (e.uid ?? 0)) % 15 === 0)
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
     }
-    for (const p of this.props) this.batches.place(p.model, p.x, p.y, p.z, p.rotY, p.lean, false, 0, true, true, p.tall, 0, p.size)
+    for (const p of this.props) {
+      const near = Math.hypot(p.x - this.focusX, p.z - this.focusZ) < this.leafReach
+      this.batches.place(p.model, p.x, p.y, p.z, p.rotY, p.lean, false, 0, true, true, p.tall, 0, p.size, near)
+    }
     this.batches.end()
     this.blobs.end()
     // new things grow in — one by one; a whole island appearing at once (a session starts) is just there
@@ -333,11 +340,12 @@ export class EntityRenderer {
 
   /**
    * Draw an entity away from where it is (blocks; `roll`: turned over, radians — not for instanced
-   * models; `tall`: stretched to this share of its height, its bulk kept) until changed; `x` null puts
-   * it back. Its shadow stays on the ground below its place. Set from a tick it is mixed between ticks.
+   * models; `tall`: stretched to this share of its height, its bulk kept; `size`: times its size) until
+   * changed; `x` null puts it back. Its shadow stays on the ground below its place. Set from a tick it is
+   * mixed between ticks.
    */
-  offset(e: Entity, x: number | null, y = 0, z = 0, roll = 0, tall = 1): void {
-    this.offsets.set(e, x, y, z, roll, tall)
+  offset(e: Entity, x: number | null, y = 0, z = 0, roll = 0, tall = 1, size = 1): void {
+    this.offsets.set(e, x, y, z, roll, tall, size)
   }
 
   /** When this thing goes, it is drawn into someone's hands instead of shrinking where it lay. */

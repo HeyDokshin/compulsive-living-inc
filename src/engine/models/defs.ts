@@ -77,6 +77,21 @@ export const ModelDefSchema = z.looseObject({
       longer: z.object({ from: z.number().min(0).max(1), to: z.number().min(0).max(1), by: z.number().min(0.2).max(8) }).optional(),
       leaf: z.number().positive().optional(),
       leafThickness: z.number().min(0.15).max(3).optional(),
+      /** Bark all over it (a stump, a dead tree): drawn in relief close up, as the trunk of a tree with `leaf` is. */
+      bark: z.boolean().default(false),
+      /**
+       * The single leaves that show on its crown close up (see leafCards.ts): how many, how long (voxels), how wide
+       * against that, how far they stand out (0…1) and how far they hang down (0…1).
+       */
+      leaves: z
+        .object({
+          count: z.number().int().min(100).max(12000).default(5200),
+          size: z.number().min(0.2).max(6).default(1.5),
+          width: z.number().min(0.05).max(1.5).default(0.62),
+          stand: z.number().min(0).max(1).default(0.42),
+          droop: z.number().min(0).max(1).default(0.6),
+        })
+        .optional(),
       bright: z.number().positive().default(1),
       paint: z
         .object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional(), light: z.number().min(0).max(2).default(0.45) })

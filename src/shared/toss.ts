@@ -12,15 +12,18 @@ export interface TossRules {
   bounce: number
   /** How flat it is at the moment it lands (share of its height it loses). */
   squash: number
+  /** How big it is where it is let go (1: as it lies): it grows to its size on the way (a fruit on its branch). */
+  size?: number
 }
 
-/** How far from its place it is drawn, how far it has turned over (radians), and its height (1: as it is). */
+/** How far from its place it is drawn, how far it has turned over (radians), its height and its size (1: as it is). */
 export interface TossPose {
   x: number
   y: number
   z: number
   roll: number
   tall: number
+  size: number
 }
 
 /** A landing's wobble: how fast it dies down and how fast it goes (1/s), and how long till nothing is seen of it (s). */
@@ -53,7 +56,7 @@ export function tossTime(from: number, r: TossRules): number {
  * The pose `age` seconds after letting go (below 0: still held at `from`), written into `out`. `from`: where it
  * was let go, seen from where it lands. False once it lies still.
  */
-export function tossPose(age: number, from: Readonly<Omit<TossPose, 'tall'>>, r: TossRules, out: TossPose): boolean {
+export function tossPose(age: number, from: Readonly<Omit<TossPose, 'tall' | 'size'>>, r: TossRules, out: TossPose): boolean {
   const k = Math.max(0, age / r.seconds)
   const a = lift(from.y, r)
   if (k < 1) {
@@ -62,9 +65,12 @@ export function tossPose(age: number, from: Readonly<Omit<TossPose, 'tall'>>, r:
     out.y = Math.max(Math.min(0, from.y), from.y * (1 - k) + 4 * a * k * (1 - k))
     out.roll = from.roll * (1 - k)
     out.tall = 1 + r.squash * STRETCH * k * k
+    const hung = r.size ?? 1
+    out.size = hung + (1 - hung) * k
     return true
   }
   out.x = out.y = out.z = out.roll = 0
+  out.size = 1
   const { k: at, high } = top(from.y, a)
   const fall = r.seconds * (1 - at)
   let since = age - r.seconds
