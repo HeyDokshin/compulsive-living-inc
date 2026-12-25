@@ -4,7 +4,7 @@
  *
  *   node tools/untranslated.mjs            how many, file by file and pack by pack
  *   node tools/untranslated.mjs <file>…    the texts themselves, with their lines (of a pack of content: the texts)
- *   node tools/untranslated.mjs --write    record the present counts (tests/architecture/untranslated.json)
+ *   node tools/untranslated.mjs --write    record lower counts (tests/architecture/untranslated.json); more Russian is refused
  *
  * A text counts when it has Russian letters, is not in a comment or in a `registerStrings('ru', …)` dictionary, and
  * is not itself a key of an English entry (`'Почтовый ящик': 'Mailbox'`, in a dictionary or in a `*.en.json`). Also counted: numbers and dates
@@ -247,6 +247,8 @@ export function contentReport(packs, english) {
   return found
 }
 
+const sum = (/** @type {Record<string, number>} */ counts) => Object.values(counts).reduce((a, b) => a + b, 0)
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('..', import.meta.url))
   /** @returns {Array<{ path: string; text: string }>} */
@@ -264,7 +266,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const content = contentReport(packs, everyEnglish)
   const args = process.argv.slice(2)
   if (args[0] === '--write') {
-    writeFileSync(join(root, 'tests/architecture/untranslated.json'), `${JSON.stringify({ texts: found, locales, content }, null, 2)}\n`)
+    const list = join(root, 'tests/architecture/untranslated.json')
+    const now = { texts: found, locales, content }
+    /** @type {typeof now} */
+    const was = JSON.parse(readFileSync(list, 'utf8'))
+    let refused = false
+    for (const kind of /** @type {const} */ (['texts', 'locales', 'content'])) {
+      // a file split in two takes its texts to a new place: that is said aloud, but only a larger sum is refused
+      const grown = Object.entries(now[kind]).filter(([path, count]) => count > (was[kind][path] ?? 0))
+      for (const [path, count] of grown) console.error(`${kind}: ${path}: ${count} (was ${was[kind][path] ?? 0})`)
+      if (sum(now[kind]) <= sum(was[kind])) continue
+      refused = true
+      console.error(`${kind}: ${sum(now[kind])} in all, ${sum(was[kind])} recorded: give the new ones their English`)
+    }
+    if (refused) process.exitCode = 1
+    else writeFileSync(list, `${JSON.stringify(now, null, 2)}\n`)
   } else if (args.length) {
     for (const want of args) {
       const source = sources.find((s) => s.path === want.replaceAll('\\', '/'))
@@ -275,7 +291,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   } else {
     for (const [path, count] of Object.entries(found).sort((a, b) => b[1] - a[1])) console.log(`${String(count).padStart(4)}  ${path}`)
-    const sum = (/** @type {Record<string, number>} */ counts) => Object.values(counts).reduce((a, b) => a + b, 0)
     for (const [path, count] of Object.entries(content).sort((a, b) => b[1] - a[1])) console.log(`${String(count).padStart(4)}  ${path}`)
     console.log(`\n${sum(found)} Russian texts without English in ${Object.keys(found).length} files; ${sum(locales)} numbers or dates formatted for 'ru-RU'`)
     console.log(`${sum(content)} Russian texts without English in ${Object.keys(content).length} packs of content`)
