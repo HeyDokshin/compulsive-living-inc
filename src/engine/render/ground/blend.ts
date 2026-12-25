@@ -4,11 +4,7 @@
  * damper and drier stretches, fallen leaves. Leaves `detailSlot`, `groundRelief`, `groundBump`, `bare`,
  * and for the banks `bareSide`, `freshCut`, `turfEdge`, `edge`.
  */
-import { NEAT } from '../../world/land/landFaces'
-import { PAVING_EDGE } from '../../world/land/landParams'
-
-/** How far a blade leans over the edge of what is laid beside it (blocks). */
-const LAID_LEAN = 0.06
+import { NEAT, PAVING_EDGE, TURF_FADE } from '../../world/land/landParams'
 
 export const GROUND_BLEND = `
       // on a bank, and how far down it (blocks)
@@ -36,7 +32,7 @@ export const GROUND_BLEND = `
       else edge += ((tNoise(wander * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(wander * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged * wild;
       float edgeHeight = uEdgeHeight * mix(mix(0.3, 1.0, wild), 0.2, turfEdge);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
-      float reach = mix(0.55 * edgeHeight, ${(LAID_LEAN * PAVING_EDGE).toFixed(4)}, neat) + edgeW;
+      float reach = 0.55 * edgeHeight * (1.0 - neat) + edgeW;
       Ground ground;
       float second;
       if (edge < 0.5 - reach) {
@@ -49,9 +45,6 @@ export const GROUND_BLEND = `
         Ground g1 = groundAt(slots.x, triP, triW);
         Ground g2 = groundAt(slots.y, triP, triW);
         if (neat > 0.5) {
-          // a line; now and then a blade of what grows beside it leans over
-          float over = smoothstep(0.55, 0.8, laid.y > laid.x ? g1.h : g2.h) * smoothstep(0.45, 0.7, tNoise(vWPos.xz * 6.1 + 5.0)) * ${(LAID_LEAN * PAVING_EDGE).toFixed(4)};
-          edge += laid.y > laid.x ? -over : laid.x > laid.y ? over : 0.0;
           second = smoothstep(0.5 - edgeW, 0.5 + edgeW, edge);
         } else {
           // whichever stands higher wins: a narrow border along the shapes of both
@@ -99,7 +92,14 @@ export const GROUND_BLEND = `
           Ground dirt = groundOf(uWearSlot, triP, triW);
           // the earth shows between the blades first, the last of them stand up out of it
           trail += (dirt.h - ground.h) * uEdgeHeight * 0.75;
-          float worn = smoothstep(0.44, 0.54, trail) * mix(smoothstep(0.55, 0.85, wn.y), spill(down, uSoilSpill.x + uSoilSpill.y * tongue(vWPos.xz + 31.0)), onBank);
+          // (not on the tufts that hang free of the ground: their one material is there twice, all of it the second)
+          float worn = smoothstep(0.44, 0.54, trail) * (slots.x == slots.y ? step(vMat2.y, 0.5) : 1.0);
+          if (onBank > 0.0) {
+            // over the edge of a bank it crumbles away between the blades, the turf's own edge hanging out under it
+            float hang = uSoilSpill.x + uSoilSpill.y * tongue(vWPos.xz + 31.0);
+            if (turfEdge > 0.5) hang = min(hang, down + (0.5 - vMat2.y) * ${TURF_FADE.toFixed(2)} - 0.1);
+            worn *= spill(down + (tNoise(vWPos.xz * 15.0 + vWPos.y * vec2(4.3, -3.7)) - 0.5) * 0.16 + (ground.h - 0.5) * 0.2, hang);
+          } else worn *= smoothstep(0.55, 0.85, wn.y);
           // the grass at the trail's rim is trodden darker
           float rim = smoothstep(0.3, 0.44, trail) * (1.0 - worn);
           diffuseColor.rgb *= 1.0 - rim * 0.18;

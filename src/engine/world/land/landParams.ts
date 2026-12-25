@@ -63,6 +63,8 @@ export const LAND_PAD = 3
 export const ROWS = 5
 /** Over this much of a bank (blocks) the share of the bare side grows from none to all, half of it at the turf's lower edge. */
 export const TURF_FADE = 0.6
+/** Laid this neatly (`BlockDef.laid`) a material ends in a line. */
+export const NEAT = 0.99
 /** How fast a laid material's share grows from its border in (per block): whole half a block from it. */
 export const PAVING_EDGE = 0.9
 /** Reach (blocks) of a block's vote for the material of the ground around it. */

@@ -43,6 +43,9 @@ const RIM_UNDER = 0.03
 /** Tufts along a piece of the turf's edge (a third of a block) at most; how often a root hangs under it. */
 const HANGING = 2.6
 const ROOTS = 0.3
+/** Points along a leaf or a root, and how wide it is at each. */
+const JOINTS = 4
+const WIDTHS = [0.7, 1, 0.75, 0]
 /** Streams of the noise that says where a tuft is and what it is like. */
 const TUFT_SEED = 211
 
@@ -160,39 +163,30 @@ export function landWalls({ input, faces, over, place }: Deps) {
   }
 
   const one = new Float64Array(2)
-  /** A narrow leaf of three points' length from a root to its tip; `w`: half its width. */
-  const strand = (
-    of: number,
-    sx: number,
-    sz: number,
-    w: number,
-    q: Float64Array,
-    nx: number,
-    ny: number,
-    nz: number,
-    shade: number,
-    tip: number,
-    bank: number,
-  ): void => {
+  const q = new Float64Array(JOINTS * 3)
+  /** A narrow leaf along the points of `q`, from its root to its tip; `w`: half its width. */
+  const strand = (of: number, sx: number, sz: number, w: number, nx: number, ny: number, nz: number, shade: number, tip: number, bank: number): void => {
     one[0] = of
     one[1] = 1
-    const point = (i: number, side: number, light: number): number => {
-      const v = place(q[i * 3]! + sx * w * side, q[i * 3 + 1]!, q[i * 3 + 2]! + sz * w * side, nx, ny, nz)
-      v.shade = light
-      v.bank = bank
-      return faces.add(v, one, 1, true)
+    let left = -1
+    let right = -1
+    for (let i = 0; i < JOINTS; i++) {
+      const wide = WIDTHS[i]!
+      const point = (side: number): number => {
+        const v = place(q[i * 3]! + sx * w * side, q[i * 3 + 1]!, q[i * 3 + 2]! + sz * w * side, nx, ny, nz)
+        v.shade = shade + ((tip - shade) * i) / (JOINTS - 1)
+        v.bank = bank
+        return faces.add(v, one, 1, true)
+      }
+      const l = point(-wide)
+      const r = wide > 0 ? point(wide) : l
+      if (i > 0) faces.free(left, right, r)
+      if (i > 0 && wide > 0) faces.free(left, r, l)
+      left = l
+      right = r
     }
-    const a = point(0, -0.7, shade)
-    const b = point(0, 0.7, shade)
-    const c = point(1, -1, (shade + tip) / 2)
-    const d = point(1, 1, (shade + tip) / 2)
-    const e = point(2, 0, tip)
-    faces.tri(a, d, c)
-    faces.tri(a, b, d)
-    faces.tri(c, d, e)
   }
 
-  const q = new Float64Array(9)
   /** What hangs from the turf over a piece of the bank between two crossings, once a bank: in the layer its edge is in. */
   const fringe = (a: Crossing, b: Crossing, y: number): void => {
     const rim = (a.run.rim + b.run.rim) / 2
@@ -242,19 +236,17 @@ export function landWalls({ input, faces, over, place }: Deps) {
         const out = 0.16 + 0.22 * hash()
         const rx = x - fz * side * 0.07
         const rz = z + fx * side * 0.07
-        // (its root is in the turf)
-        q[0] = rx - fx * 0.05
-        q[1] = h + 0.05
-        q[2] = rz - fz * 0.05
-        // (over in an arc: out first, then down)
-        q[3] = rx + (fx * out - fz * lean * 0.3) * len
-        q[4] = h - 0.3 * len
-        q[5] = rz + (fz * out + fx * lean * 0.3) * len
-        q[6] = rx + (fx * out * 1.25 - fz * lean * 0.55) * len
-        q[7] = h - (1 - Math.abs(lean) * 0.3) * len
-        q[8] = rz + (fz * out * 1.25 + fx * lean * 0.55) * len
+        // out of the turf in an arc: out first, then down
+        for (let i = 0; i < JOINTS; i++) {
+          const t = i / (JOINTS - 1)
+          const far = out * 1.25 * (1 - (1 - t) ** 2) * len - 0.05 * (1 - t)
+          const aside = lean * 0.55 * t * len
+          q[i * 3] = rx + fx * far - fz * aside
+          q[i * 3 + 1] = h + 0.05 * (1 - t) - (1 - Math.abs(lean) * 0.3) * t ** 1.7 * len
+          q[i * 3 + 2] = rz + fz * far + fx * aside
+        }
         const l = Math.hypot(1, 0.55)
-        strand(face, -fz, fx, 0.01 + 0.009 * hash(), q, (fx - fz * lean * 0.4) / l, 0.55 / l, (fz + fx * lean * 0.4) / l, light * 0.9, light * 1.16, 1 + down)
+        strand(face, -fz, fx, 0.01 + 0.009 * hash(), (fx - fz * lean * 0.4) / l, 0.55 / l, (fz + fx * lean * 0.4) / l, light * 0.9, light * 1.16, 1 + down)
       }
     }
     // (thick here, bare there: they grow in patches)
@@ -266,14 +258,16 @@ export function landWalls({ input, faces, over, place }: Deps) {
       const len = Math.min(0.15 + 0.5 * hash(), rim - Math.max(a.run.bottom, b.run.bottom) - 0.1)
       if (len < 0.1) return
       const side = (hash() - 0.5) * 0.3
-      for (let k = 0; k < 3; k++) {
-        on(s, -0.02 - (len * k) / 2)
-        const aside = side * len * (k === 1 ? 1.4 : k)
+      for (let k = 0; k < JOINTS; k++) {
+        const t = k / (JOINTS - 1)
+        on(s, -0.02 - len * t)
+        // (it winds a little)
+        const aside = side * len * (2 * t + 0.5 * Math.sin(t * 5))
         q[k * 3] = at.x + at.fx * 0.02 - at.fz * aside
         q[k * 3 + 1] = at.h
         q[k * 3 + 2] = at.z + at.fz * 0.02 + at.fx * aside
       }
-      strand(faces.face(s < 0.5 ? ba : bb, Side.Bare), -at.fz, at.fx, 0.006 + 0.006 * hash(), q, at.fx, 0.3, at.fz, 0.85, 0.7, 1 + at.down)
+      strand(faces.face(s < 0.5 ? ba : bb, Side.Bare), -at.fz, at.fx, 0.006 + 0.006 * hash(), at.fx, 0.3, at.fz, 0.85, 0.7, 1 + at.down)
     }
   }
   return { at, face, wall, fringe }

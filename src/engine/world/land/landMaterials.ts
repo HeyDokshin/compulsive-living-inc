@@ -1,7 +1,7 @@
 /** Which materials the ground is made of at a point, for organic borders between them. */
 import { valueNoise } from '../mesher/mesher'
 import type { LandGrid } from './landGrid'
-import { PAVING_EDGE, VOTE, type LandInput } from './landParams'
+import { NEAT, PAVING_EDGE, VOTE, type LandInput } from './landParams'
 
 /** As many materials as a point keeps. */
 export const MIX = 4
@@ -85,45 +85,65 @@ export function landMaterials(grid: LandGrid, input: LandInput) {
     return sum
   }
   /** How much of a point is of one of two sides, by how far it lies from cells of each (0 — in one). */
-  const share = (own: number, other: number): number => Math.min(1, Math.max(0, 0.5 + (own > 0 ? -own : other) * PAVING_EDGE))
+  const share = (own: number, other: number): number => Math.min(1, Math.max(0, 0.5 + (other - own) * PAVING_EDGE))
+  /** What of `whole` each of the neatly (or the loosely) laid has, by how far its cells are and the nearest of another. */
+  const divide = (from: number, neat: boolean, whole: number): void => {
+    let near = 1
+    let second = 1
+    let nearest = -1
+    for (let i = from; i < n; i++) {
+      if (laid![candB[i]!]! >= NEAT !== neat) continue
+      if (nearest < 0 || candW[i]! < near) ((second = nearest < 0 ? 1 : near), (near = candW[i]!), (nearest = i))
+      else second = Math.min(second, candW[i]!)
+    }
+    let all = 0
+    for (let i = from; i < n; i++) if (laid![candB[i]!]! >= NEAT === neat) all += candW[i] = share(candW[i]!, i === nearest ? second : near)
+    for (let i = from; i < n; i++) if (laid![candB[i]!]! >= NEAT === neat) candW[i] = all > 0 ? (candW[i]! / all) * whole : 0
+  }
   /**
-   * What is laid keeps to its cells: its share is how far the point lies in or out of them, along their edges. Whatever
-   * lies loose there has what is left of `sum`, its own votes. Is anything laid near?
+   * What is laid keeps to its cells: its share is how far the point lies in or out of them. First what is neatly laid
+   * against all the rest (square at the corners), then what is laid loosely against the ground, which has what is left,
+   * by its own votes (`sum`); of two of one sort each has its part by its own cells. Is anything laid near?
    */
   const pave = (px: number, y: number, pz: number, sum: number): boolean => {
     const bx = Math.floor(px)
     const bz = Math.floor(pz)
-    const loose = n
-    let toLaid = 2
-    let toLoose = 2
-    // (the distance to each kind laid, where its votes will be)
+    const ground = n
+    // how far the nearest cell of each sort is (a cell of the next ring but one: a block or more)
+    let toNeat = 1
+    let toRest = 1
+    let toLoose = 1
+    let toGround = 1
     for (let dz = -1; dz <= 1; dz++)
       for (let dx = -1; dx <= 1; dx++) {
         const x = bx + dx
         const z = bz + dz
         if (x < -pad || z < -pad || x >= sx + pad || z >= sz + pad || !solid(x, y, z)) continue
         const b = at(x, y, z)
-        const d = Math.hypot(Math.max(x - px, 0, px - (x + 1)), Math.max(z - pz, 0, pz - (z + 1)))
+        const ex = Math.max(x - px, 0, px - (x + 1))
+        const ez = Math.max(z - pz, 0, pz - (z + 1))
+        const square = Math.max(ex, ez)
+        const round = Math.hypot(ex, ez)
+        const neat = laid![b]! >= NEAT
+        if (neat) toNeat = Math.min(toNeat, square)
+        else toRest = Math.min(toRest, square)
         if (!(laid![b]! > 0)) {
-          toLoose = Math.min(toLoose, d)
+          toGround = Math.min(toGround, round)
           continue
         }
-        toLaid = Math.min(toLaid, d)
-        let i = loose
+        if (!neat) toLoose = Math.min(toLoose, round)
+        // (its distance, where its votes will be)
+        let i = ground
         while (i < n && candB[i] !== b) i++
-        if (i === n) ((candB[n] = b), (candW[n++] = 2))
-        candW[i] = Math.min(candW[i]!, d)
+        if (i === n) ((candB[n] = b), (candW[n++] = 1))
+        candW[i] = Math.min(candW[i]!, neat ? square : round)
       }
-    if (n === loose) return false
-    const rest = sum > 0 ? share(toLoose, toLaid) / sum : 0
-    for (let i = 0; i < loose; i++) candW[i] = candW[i]! * rest
-    // each kind against the nearest cell of anything else
-    let near = 2
-    let second = 2
-    for (let i = loose; i < n; i++)
-      if (candW[i]! < near) ((second = near), (near = candW[i]!))
-      else second = Math.min(second, candW[i]!)
-    for (let i = loose; i < n; i++) candW[i] = share(candW[i]!, Math.min(toLoose, candW[i] === near ? second : near))
+    if (n === ground) return false
+    const neatly = share(toNeat, toRest)
+    const loosely = (1 - neatly) * (sum > 0 ? share(toLoose, toGround) : 1)
+    for (let i = 0; i < ground; i++) candW[i] = (candW[i]! / sum) * (1 - neatly - loosely)
+    divide(ground, true, neatly)
+    divide(ground, false, loosely)
     return true
   }
   /**

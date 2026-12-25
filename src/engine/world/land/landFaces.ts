@@ -7,6 +7,7 @@
 import { tintAt, type BlockTable, type TintParams } from '../mesher/mesher'
 import { MIX, type landMaterials } from './landMaterials'
 import type { LandOut } from './landOut'
+import { NEAT } from './landParams'
 
 /** A block shows its top (turf, sand), the bare side of a bank under it, or the wall a spade has cut: the face's number is the block's plus so many times the blocks there are. */
 export const enum Side {
@@ -20,10 +21,10 @@ export const SIDE_MARK = 0.2
 export const QUIET = 0.08
 /** How far up a point faces, against how far aside, at most, if snow is not to lie on it. */
 const STEEP = 0.3
-/** Laid this neatly (`BlockDef.laid`) a material ends in a line. */
-export const NEAT = 0.99
-/** Faces a point keeps: the tops of its materials and what is under them. */
-const FACES = MIX * 2
+/** (the shares are kept as single precision) */
+const HALF = 0.5 - 1e-6
+/** The second of a pair, for what hangs free of the ground: the first again, all of it (so the shader knows it). */
+const FREE = -1
 
 type Materials = ReturnType<typeof landMaterials>
 
@@ -119,12 +120,15 @@ export interface LandPoint {
 
 export class LandFaces {
   private readonly blocks: number
-  /** Ten numbers a point (`LandPoint`), and its faces: ids and shares. */
+  /** Ten numbers a point (`LandPoint`), and its faces, from `first` of it to `first` of the next: ids and shares. */
   private readonly at: number[] = []
+  private readonly first: number[] = [0]
   private readonly ids: number[] = []
   private readonly shares: number[] = []
+  /** What is strongest at a point, and how much of it all is neatly laid. */
   private readonly main: number[] = []
-  /** Points where more than two materials are near: only the strongest is drawn there. */
+  private readonly neatly: number[] = []
+  /** Points where more than two materials are near: only the strongest is drawn there (but the lines of what is neatly laid go on). */
   private readonly alone: number[] = []
   /** Per point the vertices made of it so far, a chain: the pair of each. */
   private readonly head: number[] = []
@@ -149,20 +153,20 @@ export class LandFaces {
   add(p: Readonly<LandPoint>, faces: ArrayLike<number>, n: number, alone: boolean): number {
     const id = this.head.length
     this.at.push(p.x, p.y, p.z, p.nx, p.ny, p.nz, p.under, p.near, p.shade, p.bank)
-    for (let i = 0; i < FACES; i++) {
-      this.ids.push(i < n ? faces[i * 2]! : -1)
-      this.shares.push(i < n ? faces[i * 2 + 1]! : 0)
-    }
+    for (let i = 0; i < n; i++) (this.ids.push(faces[i * 2]!), this.shares.push(faces[i * 2 + 1]!))
+    this.first.push(this.ids.length)
+    let neatly = 0
+    for (let i = 0; i < n; i++) if (this.neat(faces[i * 2]!)) neatly += faces[i * 2 + 1]!
     let best = -1
     let most = 0
     for (let i = 0; i < n; i++) {
       const f = faces[i * 2]!
-      const w = faces[i * 2 + 1]!
       // what is neatly laid shows where it has half or more, whatever share the strongest of the others has
-      const rank = w < 0.5 && this.neat(f) ? w - 1 : w
+      const rank = faces[i * 2 + 1]! - (this.neat(f) === neatly > HALF ? 0 : 1)
       // (of two alike the lower number: neighbours agree)
-      if (best < 0 || rank > most + 1e-9 || (rank > most - 1e-9 && f < best)) ((most = Math.max(best < 0 ? rank : most, rank)), (best = f))
+      if (best < 0 || rank > most + 1e-9 || (rank > most - 1e-9 && f < best)) ((most = best < 0 ? rank : Math.max(most, rank)), (best = f))
     }
+    this.neatly.push(neatly)
     this.main.push(Math.max(0, best))
     this.alone.push(alone ? 1 : 0)
     this.head.push(-1)
@@ -171,17 +175,19 @@ export class LandFaces {
 
   /** The same point again, lower by so much. */
   under(id: number, by: number): number {
-    const [o, f] = [id * 10, id * FACES]
+    const o = id * 10
     for (let i = 0; i < 10; i++) this.at.push(this.at[o + i]! - (i === 1 ? by : 0))
-    for (let i = 0; i < FACES; i++) (this.ids.push(this.ids[f + i]!), this.shares.push(this.shares[f + i]!))
+    for (let i = this.first[id]!; i < this.first[id + 1]!; i++) (this.ids.push(this.ids[i]!), this.shares.push(this.shares[i]!))
+    this.first.push(this.ids.length)
     this.main.push(this.main[id]!)
+    this.neatly.push(this.neatly[id]!)
     this.alone.push(this.alone[id]!)
     this.head.push(-1)
     return this.head.length - 1
   }
 
   private shareOf(id: number, face: number): number {
-    for (let i = id * FACES; i < (id + 1) * FACES; i++) if (this.ids[i] === face) return this.shares[i]!
+    for (let i = this.first[id]!; i < this.first[id + 1]!; i++) if (this.ids[i] === face) return this.shares[i]!
     return 0
   }
 
@@ -194,9 +200,10 @@ export class LandFaces {
     out.normal.push(at[o + 3]!, at[o + 4]!, at[o + 5]!)
     out.wetness.push(at[o + 6]!, at[o + 7]!)
     this.paint(out.color, a, at[o]!, at[o + 2]!, at[o + 8]!)
-    this.paint(out.color2, b, at[o]!, at[o + 2]!, at[o + 8]!)
+    const second = b === FREE ? a : b
+    this.paint(out.color2, second, at[o]!, at[o + 2]!, at[o + 8]!)
     out.detail.push(this.slotOf(a))
-    out.mat2.push(this.slotOf(b), a === b ? 0 : this.border(id, a, b))
+    out.mat2.push(this.slotOf(second), b === FREE ? 1 : a === b ? 0 : this.border(id, a, b))
     out.bank.push(at[o + 9]!)
     this.pairA.push(a)
     this.pairB.push(b)
@@ -207,12 +214,12 @@ export class LandFaces {
 
   /** The share of `b` against `a` at a point: half and half where their border runs. */
   private border(id: number, a: number, b: number): number {
-    const [wa, wb] = [this.shareOf(id, a), this.shareOf(id, b)]
-    // what is neatly laid ends in the same line whatever lies beside it
-    const [na, nb] = [this.neat(a), this.neat(b)]
-    if (na !== nb) return nb ? wb : 1 - wa
-    if (this.alone[id]) return this.main[id] === b ? 1 : 0
-    return wb / (wa + wb)
+    // what is neatly laid ends in the same line whatever it is and whatever lies beside it
+    const nb = this.neat(b)
+    if (this.neat(a) !== nb) return nb ? this.neatly[id]! : 1 - this.neatly[id]!
+    if (this.alone[id] && !nb) return this.main[id] === b ? 1 : 0
+    const wb = this.shareOf(id, b)
+    return wb / (this.shareOf(id, a) + wb)
   }
 
   private neat(face: number): boolean {
@@ -251,6 +258,12 @@ export class LandFaces {
     }
   }
 
+  /** A triangle of a leaf or a root hanging free, of one material. */
+  free(p: number, q: number, r: number): void {
+    const a = this.main[p]!
+    this.out.index.push(this.vertex(p, a, FREE), this.vertex(q, a, FREE), this.vertex(r, a, FREE))
+  }
+
   /** A triangle: of what is strongest at its corners, or of that and whatever comes through from the others most. */
   tri(p: number, q: number, r: number): void {
     const [a, b, c] = [this.main[p]!, this.main[q]!, this.main[r]!]
@@ -267,9 +280,9 @@ export class LandFaces {
     let best = main
     let most = 0
     for (const id of [p, q, r]) {
-      for (let i = id * FACES; i < (id + 1) * FACES; i++) {
+      for (let i = this.first[id]!; i < this.first[id + 1]!; i++) {
         const f = this.ids[i]!
-        if (f === -1 || f === main || this.shares[i]! < QUIET) continue
+        if (f === main || this.shares[i]! < QUIET) continue
         // (a line and the shade beside it are there whoever else is near)
         const line = this.neat(f) || this.neat(main)
         if (this.alone[id] && !line) continue
@@ -280,29 +293,54 @@ export class LandFaces {
     return best
   }
 
+  /**
+   * Where in a triangle of three materials they meet (the weights of its corners): its middle, but on the line what is
+   * neatly laid ends in, if one of its sides is: straight over from where the border of the other two comes in.
+   */
+  private meeting(p: number, q: number, r: number): [number, number, number] {
+    const v = [p, q, r]
+    const neat = v.map((id) => this.neat(this.main[id]!))
+    const lone = neat[0] === neat[1] ? 2 : neat[0] === neat[2] ? 1 : 0
+    const w: [number, number, number] = [1 / 3, 1 / 3, 1 / 3]
+    const [i, j] = [(lone + 1) % 3, (lone + 2) % 3] as const
+    if (neat[lone] === neat[i]) return w
+    const [l, a, b] = [v[lone]!, v[i]!, v[j]!]
+    // how far the line is from the corner that differs, along its two sides; how far the border is along the third
+    const along = (to: number): number => (0.5 - this.neatly[l]!) / (this.neatly[to]! - this.neatly[l]!)
+    const [ta, tb] = [along(a), along(b)]
+    const t = this.border(a, this.main[b]!, this.main[a]!) - 0.5
+    const c = t / (t + 0.5 - this.border(b, this.main[b]!, this.main[a]!))
+    let over = 0
+    let long = 0
+    for (const k of [0, 2]) {
+      const [at, x, z] = [this.at[l * 10 + k]!, this.at[a * 10 + k]!, this.at[b * 10 + k]!]
+      const from = at + (x - at) * ta
+      const way = at + (z - at) * tb - from
+      over += (x + (z - x) * c - from) * way
+      long += way * way
+    }
+    const s = long > 0 ? Math.min(0.95, Math.max(0.05, over / long)) : 0.5
+    w[i] = (1 - s) * ta
+    w[j] = s * tb
+    w[lone] = 1 - w[i] - w[j]
+    return w
+  }
+
   private middle(p: number, q: number, r: number): number {
-    const v = Array.from({ length: 10 }, (_, i) => (this.at[p * 10 + i]! + this.at[q * 10 + i]! + this.at[r * 10 + i]!) / 3) as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ]
-    // (each two of them half and half: what is laid against the other two together)
+    const [wp, wq, wr] = this.meeting(p, q, r)
+    const v = (i: number): number => this.at[p * 10 + i]! * wp + this.at[q * 10 + i]! * wq + this.at[r * 10 + i]! * wr
     const of = [this.main[p]!, this.main[q]!, this.main[r]!]
+    const [nx, nz] = [v(3), v(5)]
     // where bare earth is one of them it stands steep: no snow lifts one pair there and not the next
-    if (of.some((f) => f >= this.blocks)) v[4] = Math.min(v[4], STEEP * Math.hypot(v[3], v[5]))
-    const l = Math.hypot(v[3], v[4], v[5]) || 1
-    const at: LandPoint = { x: v[0], y: v[1], z: v[2], nx: v[3] / l, ny: v[4] / l, nz: v[5] / l, under: v[6], near: v[7], shade: v[8], bank: v[9] }
-    const laid = of.some((f) => this.neat(f))
+    const ny = of.some((f) => f >= this.blocks) ? Math.min(v(4), STEEP * Math.hypot(nx, nz)) : v(4)
+    const l = Math.hypot(nx, ny, nz) || 1
+    const at: LandPoint = { x: v(0), y: v(1), z: v(2), nx: nx / l, ny: ny / l, nz: nz / l, under: v(6), near: v(7), shade: v(8), bank: v(9) }
+    // (each two of them half and half: what is neatly laid together against the rest)
+    const neat = of.filter((f) => this.neat(f)).length
+    const part = (f: number): number => (neat % 3 === 0 ? 1 / 3 : 0.5 / (this.neat(f) ? neat : 3 - neat))
     return this.add(
       at,
-      of.flatMap((f) => [f, !laid ? 1 / 3 : this.neat(f) ? 1 / 2 : 1 / 4]),
+      of.flatMap((f) => [f, part(f)]),
       3,
       false,
     )

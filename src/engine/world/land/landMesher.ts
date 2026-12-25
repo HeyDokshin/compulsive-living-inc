@@ -153,7 +153,8 @@ export function meshLand(input: LandInput): MeshOutput {
   /** A point of the ground's top, between two samples or at one. */
   const topPoint = (ax: number, az: number, bx: number, bz: number, t: number, shade: number, at: LandPoint): number => {
     at.shade = shade
-    return faces.add(at, mix, tops.between(ax, az, bx, bz, t, mix), tops.round(ax, az, bx, bz, near) > 2)
+    const n = tops.between(ax, az, bx, bz, t, mix)
+    return faces.add(at, mix, n, n > 1 && tops.round(ax, az, bx, bz, near) > 2)
   }
   const walls = landWalls({ input, faces, over, place })
   const coord = (c: number) => (c + 0.5) / k

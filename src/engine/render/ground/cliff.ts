@@ -17,11 +17,11 @@ export const GROUND_CLIFF = `
         float lip = smoothstep(0.3, 0.55, tn.y) * (1.0 - smoothstep(0.8, 0.96, tn.y));
         diffuseColor.rgb *= 1.0 + lip * uLip;
         if (bareSide < 0.5) {
-          // the turf: blades hang down it in strands, lighter and darker, the hollows between them deep
+          // the turf (a slab's or sand's edge has none): blades hang down it in strands, lighter and darker, the hollows between them deep
           vec2 comb = vWPos.xz * 13.0 + vWPos.y * vec2(1.9, -1.5) + (tNoise(wander * 2.1) - 0.5) * 2.6;
           float strands = tNoise(comb) * 0.5 + tNoise(comb * 2.2 + 7.0) * 0.5;
           float tufts = tNoise(wander * 2.6 + vWPos.y * 1.9 + 3.0);
-          float hangs = smoothstep(0.08, 0.35, down) * (1.0 - smoothstep(0.55, 0.85, tn.y));
+          float hangs = lawn * smoothstep(0.08, 0.35, down) * (1.0 - smoothstep(0.55, 0.85, tn.y));
           diffuseColor.rgb *= 1.0 + hangs * uStrata * ((strands - 0.5) * 1.3 + (tufts - 0.5) * 0.7);
           drawnRelief += hangs * (strands * 0.9 + tufts * 1.2);
         } else {
@@ -31,10 +31,11 @@ export const GROUND_CLIFF = `
           float below = turfEdge > 0.5 ? max(0.0, (edge - 0.5) * ${TURF_FADE.toFixed(2)}) : 1.0;
           float px = length(fwidth(vWPos));
           vec3 rock = vec3(1.0);
+          float ledge = 0.0;
           float stony = steep * (1.0 - freshCut) * uStrata;
           if (stony > 0.0) {
             // (beds dip and rise, thin out and swell)
-            float level = (vWPos.y + (tNoise(vWPos.xz * 0.37 + 4.1) - 0.5) * 1.5 + (tNoise(wander * 1.1 + 6.0) - 0.5) * 0.5 + (tNoise(wander * 3.3) - 0.5) * 0.1) * ${BEDS.toFixed(2)};
+            float level = (vWPos.y + sin(dot(vWPos.xz, vec2(0.83, 0.47)) + 1.3) * 0.36 + sin(dot(vWPos.xz, vec2(-0.61, 1.27)) + 4.0) * 0.2 + (tNoise(wander * 1.1 + 6.0) - 0.5) * 0.5 + (tNoise(wander * 3.3) - 0.5) * 0.1) * ${BEDS.toFixed(2)};
             float bed = floor(level);
             float up = level - bed;
             // the stones of a bed: the nearest two of the points strewn over its plan
@@ -71,6 +72,7 @@ export const GROUND_CLIFF = `
             // warm stones and greyer ones, dark and light, each darker towards its foot
             rock = mix(vec3(1.2, 1.32, 1.46), vec3(2.3, 2.16, 1.98), own * 0.7 + 0.3 * tNoise(wander * 5.0)) * mix(vec3(1.0), vec3(0.86, 1.02, 1.3), vHash(id + 17.0) * 0.8);
             rock *= mix(0.68, 1.0, smoothstep(0.0, 0.55, up)) * (1.0 - 0.75 * dark);
+            ledge = smoothstep(0.7, 0.97, up) * stony;
             // its upper edge catches the light
             rock *= 1.0 + 0.3 * seen * smoothstep(0.6, 0.9, up) * (1.0 - smoothstep(0.9, 0.97, up)) * smoothstep(0.02, 0.07, beside);
             // rounded over at its joints, each leaning its own way
@@ -83,14 +85,16 @@ export const GROUND_CLIFF = `
             rock = mix(vec3(1.0), rock, stony);
           }
           // the soil the turf grows in, crumbling over the first stones
-          float soil = (1.0 - smoothstep(0.05, 0.2, below + (tNoise(wander * 3.7 + 9.0) - 0.5) * 0.22)) * (1.0 - freshCut) * steep;
+          float soil = (turfEdge > 0.5 ? uLitterMask[int(floor(slots.x + 0.5))] : 0.0) * (1.0 - smoothstep(0.05, 0.2, below + (tNoise(wander * 3.7 + 9.0) - 0.5) * 0.22)) * (1.0 - freshCut) * steep;
           rock = mix(rock, vec3(0.72, 0.6, 0.48), soil * 0.8);
           groundBump *= 1.0 - soil * 0.7;
           rock = mix(rock, vec3(0.5, 0.42, 0.36), freshCut);
           diffuseColor.rgb *= rock;
-          // moss where the rock leans back and in its hollows
-          float moss = smoothstep(0.55, 0.75, tPatch(wander * 0.6 + 2.0) * 0.8 + tn.y * 0.3 + (0.5 - ground.h) * 0.35);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.2, 0.06) * (0.6 + 0.8 * ground.h), moss * steep * (1.0 - freshCut) * 0.6);
+          // moss in cushions: in damp stretches, on the ledges of the beds and in the rock's hollows
+          float cushions = tNoise(wander * 7.3 + 4.0);
+          float moss = smoothstep(0.68, 0.76, tPatch(wander * 0.6 + 2.0) * 0.5 + cushions * 0.3 + ledge * 0.2 + tn.y * 0.2 + (0.5 - ground.h) * 0.3);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.23, 0.05) * (0.45 + 0.7 * cushions + 0.5 * ground.h), moss * steep * (1.0 - freshCut) * 0.85);
+          drawnRelief += moss * steep * cushions * 0.8;
           // the turf over it keeps the light off
           diffuseColor.rgb *= 1.0 - uUnderLip * (1.0 - smoothstep(0.0, 0.3, below)) * (1.0 - freshCut);
         }
