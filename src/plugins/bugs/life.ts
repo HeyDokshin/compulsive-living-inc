@@ -282,7 +282,8 @@ function calm(b: BugLife, dt: number, env: Around): void {
     if ((b.rest -= dt) <= 0 && !aims(b, env)) rests(b, env, 0.3 + bugPause(b.gait, env.rand()))
     return
   }
-  if (walkTo(b, b.ta, b.tb, full, cfg.walkTurn, cfg.turnStop, cfg.speedRamp, dt, b.backs) < THERE || b.since > GIVES_UP) rests(b, env, bugPause(b.gait, env.rand()))
+  if (walkTo(b, b.ta, b.tb, full, cfg.walkTurn, cfg.turnStop, cfg.speedRamp, dt, b.backs) < THERE || b.since > GIVES_UP)
+    rests(b, env, bugPause(b.gait, env.rand()))
 }
 
 /** Pick the next place to walk to, if there is one. */

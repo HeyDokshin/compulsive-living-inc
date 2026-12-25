@@ -18,7 +18,20 @@ const GROUND = { curve: 0, height: () => 0 }
 
 function bug(env: Around, gait: BugGaitName, place: Place, mode: BugFleeMode, over: Partial<BugLife> = {}, at = { x: 0, y: 0, z: 0, heading: 0 }): BugLife {
   return newLife(
-    { place, gait: cfg.gaits[gait], flier: false, cased: false, wide: 0.12, long: 0.15, on: GROUND, trunk: null, rock: null, around: { x: 0, z: 0 }, mode, ...over },
+    {
+      place,
+      gait: cfg.gaits[gait],
+      flier: false,
+      cased: false,
+      wide: 0.12,
+      long: 0.15,
+      on: GROUND,
+      trunk: null,
+      rock: null,
+      around: { x: 0, z: 0 },
+      mode,
+      ...over,
+    },
     at,
     env,
   )
@@ -184,7 +197,14 @@ describe('an insect in fright', () => {
   it.each(['run', 'fly', 'hop', 'curl'] as const)('when its tree is felled it does not stay in the air (%s)', (mode) => {
     const { env } = world()
     const on = { curve: 5, height: () => 0 }
-    const b = bug(env, mode === 'hop' ? 'hopper' : 'beetle', 'trees', mode, { on, trunk: { x: 5, z: 9 }, cased: mode === 'fly' }, { x: 0, y: 0.8, z: 0, heading: 0 })
+    const b = bug(
+      env,
+      mode === 'hop' ? 'hopper' : 'beetle',
+      'trees',
+      mode,
+      { on, trunk: { x: 5, z: 9 }, cased: mode === 'fly' },
+      { x: 0, y: 0.8, z: 0, heading: 0 },
+    )
     run(b, env, 2)
     bereft(b, GROUND, 5, 8)
     let was = b.y + b.high
