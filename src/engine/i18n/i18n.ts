@@ -137,7 +137,7 @@ registerStrings('ru', {
   'settings.date': 'Дата на острове',
   'settings.date.today': 'Как на устройстве',
   'settings.date.hint':
-    'Перевод даты в любую сторону начинает выбранный день. Постройки, вещи, дружба и сюжет не откатываются, а награды не выдаются дважды. Часы устройства не меняются.',
+    'Новая дата наступает, когда вы выйдете из поля или нажмёте Enter. Перевод даты в любую сторону начинает выбранный день. Постройки, вещи, дружба и сюжет не откатываются, а награды не выдаются дважды. Часы устройства не меняются.',
   'settings.quality': 'Качество графики',
   'settings.quality.auto': 'Авто',
   'settings.quality.auto.hint': 'по устройству',
@@ -295,7 +295,7 @@ registerStrings('en', {
   'settings.date': 'Island date',
   'settings.date.today': 'Same as device',
   'settings.date.hint':
-    'Moving the date either way starts the chosen day. Buildings, items, friendships and the story are never rolled back, and rewards are never paid twice. The device clock is not changed.',
+    'A new date comes when you leave the field or press Enter. Moving the date either way starts the chosen day. Buildings, items, friendships and the story are never rolled back, and rewards are never paid twice. The device clock is not changed.',
   'settings.quality': 'Graphics quality',
   'settings.quality.auto': 'Auto',
   'settings.quality.auto.hint': 'matched to device',
