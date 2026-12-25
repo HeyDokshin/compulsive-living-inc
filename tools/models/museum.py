@@ -330,6 +330,24 @@ for y in range(1, 4):
 bl[(5, 4, 5)] = 'g'
 prop('museum:bell', grid_layers(bl, 11, 5, 11), {'b': '#6e4630', 'g': '#f2c14e'})
 
+# the curator's tall stool behind the desk: four legs, rungs between them, a cushion with cut corners
+SW, SD = 14, 11
+st = {}
+for x in range(SW):
+    for z in range(SD):
+        leg = min(x, SW - 1 - x) in (1, 2) and min(z, SD - 1 - z) in (1, 2)
+        rung = (min(x, SW - 1 - x) == 1 and 2 < z < SD - 3) or (min(z, SD - 1 - z) == 1 and 2 < x < SW - 3)
+        for y in range(10):
+            if leg or (rung and y == 4):
+                st[(x, y, z)] = 'd'
+        st[(x, 10, z)] = 'b'
+        cut = min(x, SW - 1 - x) + min(z, SD - 1 - z)
+        if cut > 0:
+            st[(x, 11, z)] = 'c'
+        if cut > 1 and 0 < x < SW - 1 and 0 < z < SD - 1:
+            st[(x, 12, z)] = 'c'
+prop('museum:stool', grid_layers(st, SW, 13, SD), {'b': '#6e4630', 'd': '#8f5e3c', 'c': '#d47a86'})
+
 # --- the curator: a calm capybara in round glasses and a bow tie (rig: body + head) -----------
 body = {}
 BW, BH, BD = 10, 9, 8
