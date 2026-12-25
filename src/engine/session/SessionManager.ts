@@ -299,7 +299,11 @@ export class SessionManager {
   async save(closing = false): Promise<SaveMeta | null> {
     if (this.switching || this.session.demo) return null
     const { session } = this
-    if (!(closing && this.guard.sure && !this.replacing) && (!(await this.current()) || this.switching || session !== this.session)) return null
+    if (!(closing && this.guard.sure && !this.replacing)) {
+      if (!(await this.current())) return null
+      // (while it looked, another island may have been loaded, or be on its way into the storage)
+      if (this.switching || this.replacing || session !== this.session) return null
+    }
     const data = this.collect()
     await this.guard.write(data)
     this.session.slot = data.meta.slot
