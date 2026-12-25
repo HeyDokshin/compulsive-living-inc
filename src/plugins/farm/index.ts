@@ -5,7 +5,7 @@
  * picked by hand (some grow back), a shovel digs one up. The harvest is cooked, gifted, ordered or
  * sold. Seeds are sold next to the flower seeds.
  */
-import { definePlugin, t, z, type Entity, type InteractionContext, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, phrase, t, z, type Entity, type InteractionContext, type RegistryEntry, type Season } from '@sdk'
 import { afterHarvest, daysToRipe, growDay, harvestYield, inSeason, isRipe, ripeStage, type CropRule } from './growth'
 import './strings'
 
@@ -117,7 +117,7 @@ export default definePlugin({
         if (!reg.has(produce))
           reg.register({
             id: produce,
-            name: cropName(c),
+            name: phrase(() => cropName(c)),
             stack: 20,
             model: produce,
             tags: ['farm:crops', ...c.seasons.map((s) => `farm:${s}`)],
@@ -128,8 +128,8 @@ export default definePlugin({
         if (!reg.has(seeds))
           reg.register({
             id: seeds,
-            name: t('farm.seeds', { name: cropName(c).toLocaleLowerCase() }),
-            description: t('farm.seeds.about', { seasons: seasonsText(c.seasons) }),
+            name: phrase(() => t('farm.seeds', { name: cropName(c).toLocaleLowerCase() })),
+            description: phrase(() => t('farm.seeds.about', { seasons: seasonsText(c.seasons) })),
             stack: 20,
             model: 'farm:seeds',
             pictures: produceItem(c),
@@ -155,7 +155,7 @@ export default definePlugin({
         anchor: 'bottom',
         instanced: true,
       })
-      e.name = cropName(c)
+      e.name = phrase(() => cropName(c))
     }
     api.events.on('plugin:loaded', ({ id }) => {
       if (id === api.id) for (const e of api.entities.query('crop')) look(e)

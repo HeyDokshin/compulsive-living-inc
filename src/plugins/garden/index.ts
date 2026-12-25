@@ -3,7 +3,19 @@
  * (content/garden/garden.species.json5). Each morning, flowers that were watered (or rained on)
  * may give a new flower next to them — sometimes in a new color. Wild patches grow on new islands.
  */
-import { FinishSchema, type Finish, definePlugin, seededRandom, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
+import {
+  FinishSchema,
+  type Finish,
+  definePlugin,
+  phrase,
+  registerStrings,
+  t,
+  seededRandom,
+  z,
+  type Entity,
+  type InteractionContext,
+  type RegistryEntry,
+} from '@sdk'
 import { breedColor, type BreedRule } from './genetics'
 
 export interface Species extends RegistryEntry {
@@ -67,6 +79,28 @@ const Config = z.object({
     .prefault({}),
 })
 
+registerStrings('ru', {
+  'garden.flower': '{name}, {color}',
+})
+registerStrings('en', {
+  'garden.flower': '{color} {name}',
+  красный: 'red',
+  жёлтый: 'yellow',
+  розовый: 'pink',
+  оранжевый: 'orange',
+  фиолетовый: 'purple',
+  'Семена: {name}': 'Seeds: {name}',
+  'Уже полит': 'Already watered',
+  Полить: 'Water',
+  Сорвать: 'Pick',
+  Посеять: 'Sow',
+})
+/** «Тюльпан, красный», "Red tulip". */
+const flowerName = (s: Species, color: string) =>
+  phrase(() => {
+    const name = t('garden.flower', { name: t(s.name).toLowerCase(), color: t(COLOR_NAMES[color] ?? color) })
+    return name.charAt(0).toUpperCase() + name.slice(1)
+  })
 const flowerItem = (s: Species, color: string) => `garden:${s.short}_${color}`
 const seedsItem = (s: Species) => `garden:seeds_${s.short}`
 
@@ -104,7 +138,7 @@ export default definePlugin({
           if (reg.has(id)) continue
           reg.register({
             id,
-            name: `${s.name}, ${COLOR_NAMES[color] ?? color}`,
+            name: flowerName(s, color),
             stack: 10,
             model: s.model,
             palette: { p: hex, ...s.palette?.[color] },
@@ -117,7 +151,7 @@ export default definePlugin({
         if (!reg.has(seeds)) {
           reg.register({
             id: seeds,
-            name: `Семена: ${s.name.toLowerCase()}`,
+            name: phrase(() => t('Семена: {name}', { name: t(s.name).toLowerCase() })),
             stack: 10,
             model: 'garden:seeds',
             pictures: flowerItem(s, s.base[0]!),
@@ -145,7 +179,7 @@ export default definePlugin({
         anchor: 'bottom',
         instanced: true,
       })
-      e.name = `${s.name}, ${COLOR_NAMES[f.color] ?? f.color}`
+      e.name = flowerName(s, f.color)
     }
     const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number, finish?: Finish, wild = false) => {
       const e = api.entities.spawn({
@@ -263,7 +297,7 @@ export default definePlugin({
       tool: '#core:watering_cans',
       entity: 'flower',
       priority: 30,
-      label: (ctx) => (ctx.target!.flower!.watered === api.time.dayIndex ? 'Уже полит' : 'Полить'),
+      label: (ctx) => (ctx.target!.flower!.watered === api.time.dayIndex ? t('Уже полит') : t('Полить')),
       sound: 'core:splash',
       particles: 'core:splash',
       run: (ctx) => {
@@ -280,7 +314,7 @@ export default definePlugin({
       const s = species.get(e.flower!.species)
       if (!s) return false
       if (items().add(ctx.actor, flowerItem(s, e.flower!.color), 1, { finish: e.flower!.finish }) > 0) {
-        api.ui.toast('Карманы полны')
+        api.ui.toast(t('Карманы полны'))
         return false
       }
       api.entities.despawn(e)

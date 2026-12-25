@@ -6,7 +6,7 @@
  * a time, in order), four themed tastings and a table to fill for each season. Nothing closes because
  * of a date: a season's table waits for its season next year, what was handed in stays.
  */
-import { definePlugin, t, tally, z, type Entity, type Ingredient, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, phrase, t, tally, z, type Entity, type Ingredient, type RegistryEntry, type Season } from '@sdk'
 import {
   fillOrder,
   freshKitchen,
@@ -189,8 +189,8 @@ export default definePlugin({
         if (items.has(d.id)) continue
         items.register({
           id: d.id,
-          name: dishName(d),
-          description: t('kitchen.dish.about'),
+          name: phrase(() => dishName(d)),
+          description: phrase(() => t('kitchen.dish.about')),
           stack: 10,
           model: `kitchen:${d.ware}`,
           palette: { f: d.f, F: d.F },
@@ -207,7 +207,7 @@ export default definePlugin({
     const itemName = (id: string) => t(items.get(id)?.name ?? id)
     const wantName = (w: Want) => (w.item ? itemName(w.item) : t(TAG_KEYS[w.tag ?? ''] ?? w.tag ?? ''))
     const villagerName = (id: string) => {
-      return api.findRegistry('villagers:villagers')?.get(id)?.name ?? id
+      return t(api.findRegistry('villagers:villagers')?.get(id)?.name ?? id)
     }
     const num = (n: number) => n.toLocaleString(t('kitchen.numLocale'))
     const rewardText = (r: Reward) =>
@@ -382,7 +382,7 @@ export default definePlugin({
       when: (ctx) => ctx.target?.decor?.piece === cfg.stovePiece,
       run: (ctx) => decor().take(ctx.actor, ctx.target!),
     })
-    api.ui.window({ id: 'kitchen:stove', title: t('kitchen.window'), component: () => <KitchenWindow api={api} kitchen={kitchen} /> })
+    api.ui.window({ id: 'kitchen:stove', title: 'kitchen.window', component: () => <KitchenWindow api={api} kitchen={kitchen} /> })
 
     // one stove near the middle of every island (new ones and older saves alike)
     const stoves = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.stovePiece)

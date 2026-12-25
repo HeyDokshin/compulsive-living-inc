@@ -2,7 +2,7 @@
  * Furniture painted part by part: a piece lists its parts (a zone of the model and the kind of finish it takes),
  * and every combination of finishes is a variant of it. Pure: pieces and finishes in, variants out.
  */
-import { t, type RegistryEntry } from '@sdk'
+import { phrase, t, type RegistryEntry } from '@sdk'
 import type { PieceDef, Variant } from './index'
 
 /** What a part can be made of (content/decor/decor.finishes.json5). */
@@ -34,7 +34,7 @@ export const finishKey = (f: FinishDef): string => `dc.${f.kind}.${finishShort(f
 /** A text by its key, or what the content calls it (mods have no keys). */
 const named = (key: string, name: string): string => {
   const s = t(key)
-  return s === key ? name : s
+  return s === key ? t(name) : s
 }
 export const finishName = (f: FinishDef): string => named(finishKey(f), f.name)
 export const pieceName = (p: PieceDef): string => (p.parts ? named(`dc.${p.id}`, p.name) : p.name)
@@ -59,7 +59,7 @@ const sameChoice = (parts: readonly PartDef[], a: Record<string, string>, b: Rec
 /** The variant with its colours and name worked out of what its parts are made of. */
 function finished(v: Variant, parts: readonly PartDef[], finishes: readonly FinishDef[]): Variant {
   const palette: Record<string, string> = {}
-  const names: string[] = []
+  const made: FinishDef[] = []
   for (const part of parts) {
     const f = finishes.find((x) => x.kind === part.kind && finishShort(x) === v.choice?.[part.zone])
     if (!f) continue
@@ -68,10 +68,9 @@ function finished(v: Variant, parts: readonly PartDef[], finishes: readonly Fini
       palette.p = f.color
       palette.P = shade(f.color)
     }
-    const name = finishName(f)
-    if (!names.includes(name)) names.push(name)
+    if (!made.includes(f)) made.push(f)
   }
-  return { ...v, name: v.name || names.join(' · '), palette: { ...palette, ...v.palette } }
+  return { ...v, name: v.name || phrase(() => made.map(finishName).join(' · ')), palette: { ...palette, ...v.palette } }
 }
 
 /** All variants of a piece: those it lists, then every other combination of finishes (`combo`). */

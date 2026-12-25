@@ -120,12 +120,14 @@
   "латунь": "brass",
   "медь": "copper",
   "серебро": "silver",
-  "в звёздочку": "starry",
-  "в горошек": "polka-dot",
+  "в звёздочку": "with stars",
+  "в горошек": "with polka dots",
   "в сердечки": "with hearts",
-  "в цветочек": "floral",
-  "в полоску": "striped",
-  "в клетку": "checked",
+  "в цветочек": "with flowers",
+  "в полоску": "with stripes",
+  "в клетку": "with checks",
   "с волнами": "with waves",
-  "с зигзагом": "zigzag"
+  "с зигзагом": "with zigzags",
+  "Редкая: такой узор попадается нечасто.": "Rare: a pattern like this doesn’t turn up often.",
+  "Редкая находка: {name}!": "A rare find: {name}!"
 }
