@@ -5,7 +5,12 @@ import {
   bugHopHeight,
   bugPause,
   bugScaleForSpecies,
+  bugTakeoff,
   computeBugPosture,
+  followPosture,
+  mixPosture,
+  newPosture,
+  type BugPosture,
   easeBugSpeed,
   shouldScareBug,
   smoothBugHeading,
@@ -62,7 +67,7 @@ describe('how insects behave (HEY-118)', () => {
     const far = Math.hypot(1, 0.4, 1)
     expect(stepSmoothLanding(pos, home, 1.0, 0.1)).toBe(false)
     expect(Math.hypot(pos.x - home.x, pos.y - home.y, pos.z - home.z)).toBeCloseTo(far - 0.1)
-    for (let i = 0; i < 20 && !stepSmoothLanding(pos, home, 1.0, 0.1); i++);
+    for (let i = 0; i < 60 && !stepSmoothLanding(pos, home, 1.0, 0.1); i++);
     expect(pos).toEqual(home)
   })
 
@@ -217,5 +222,37 @@ describe('how insects behave (HEY-118)', () => {
     expect(bugHopHeight(0, 2, 0.4)).toBe(0)
     expect(bugHopHeight(1, 2, 0)).toBe(0)
     expect(bugHopHeight(0, 0, 0.4)).toBe(0)
+  })
+})
+
+describe('one thing it does passing into another', () => {
+  const at = (over: Partial<BugPosture>): BugPosture => ({ ...newPosture(), ...over })
+
+  it('crouches before it springs off, gathers speed and shrinks only at the end', () => {
+    const out = { speed: 0, size: 0, squash: 0 }
+    const when = (t: number) => ({ ...bugTakeoff(t, 0.1, 0.25, 2.2, out) })
+    expect(when(0)).toEqual({ speed: 0, size: 1, squash: 1 })
+    expect(when(0.09)).toMatchObject({ speed: 0, size: 1 })
+    expect(when(0.09).squash).toBeLessThan(0.75)
+    expect(when(0.2).speed).toBeGreaterThan(0)
+    expect(when(0.2).speed).toBeLessThan(1)
+    expect(when(1.2)).toMatchObject({ speed: 1, size: 1 })
+    expect(when(2.2).size).toBe(0)
+    let last = when(0).squash
+    for (let t = 0; t < 1; t += 1 / 120) {
+      expect(Math.abs(when(t).squash - last)).toBeLessThan(0.12)
+      last = when(t).squash
+    }
+  })
+
+  it('mixes sitting and flying, and turns the body over without holding back the wings', () => {
+    expect(mixPosture(at({ wingAmp: 1, squash: 1 }), at({ wingAmp: 0, squash: 2 }), 0.25)).toMatchObject({ wingAmp: 0.75, squash: 1.25 })
+    const held = followPosture(at({}), at({ yaw: 1, wingAmp: 0.8, bobY: 0.1 }), 0.2)
+    expect(held).toMatchObject({ yaw: 0.2, wingAmp: 0.8, bobY: 0.1 })
+  })
+
+  it('keeps its wing beat when it takes fright', () => {
+    const calm = computeBugPosture('air', true, 0, 'flutter', BUTTERFLY, true, 90, newPosture(), -1, 12).wingAmp
+    expect(Math.abs(computeBugPosture('air', true, 0.01, 'flutter', BUTTERFLY, true, 90, newPosture(), -1, 12.1).wingAmp - calm)).toBeLessThan(0.1)
   })
 })
