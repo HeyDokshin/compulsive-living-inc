@@ -67,6 +67,8 @@ export const RUN_UP = 1
 export const DRY = 0.7
 /** Water shallower than this (blocks) thins out to nothing. */
 export const FILM = 0.22
+/** …and is no longer drawn where it is thinner than this share of that. */
+export const FILM_END = 0.16
 /** A pit: no deeper than this (blocks), with ground on both sides of it at most this far off (cells, within `LAND_PAD`). */
 export const PIT_DEPTH = 1
 export const PIT_REACH = 2

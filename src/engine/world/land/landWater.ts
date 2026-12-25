@@ -4,7 +4,7 @@ import type { Edge } from './contour'
 import type { LandGrid } from './landGrid'
 import type { LandOut } from './landOut'
 import type { landSide } from './landSide'
-import { FILM, MAX_DEPTH, ROWS, RUN_UP, SHORE_WIDTH, type LandInput } from './landParams'
+import { FILM, FILM_END, MAX_DEPTH, ROWS, RUN_UP, SHORE_WIDTH, type LandInput } from './landParams'
 import { swellAt } from './swell'
 
 interface Deps {
@@ -74,10 +74,13 @@ export function landWaterMesher({ grid, side, input, water, k, NX, NZ, coord, me
       softAt(x, z)
       const d = measure(masks, x - soft.dx, z - soft.dz).d
       const t = Math.max(0, 1 - d / SHORE_WIDTH)
-      const over =
-        p.shoreDrop - LIQUID_INSET + (d > 0 ? p.shoreDrop * (t * t - 1) : -d / Math.max(0.1, p.shoreLean)) - swellAt(ox + x, oz + z, swell, swellScale)
-      // (and how far off the land's outline it is: ½ on it, 1 from half a block out)
-      water.color.push(Math.max(0, Math.min(1, over / FILM)), Math.max(0, Math.min(1, 0.5 - d)), 1)
+      const lean = Math.max(0.1, p.shoreLean)
+      const low = LIQUID_INSET + swellAt(ox + x, oz + z, swell, swellScale)
+      const over = p.shoreDrop - low + (d > 0 ? p.shoreDrop * (t * t - 1) : -d / lean)
+      // (and how far it is from where one sees it end: ½ there, 1 from half a block out)
+      const ends = low + FILM_END * FILM
+      const end = ends < p.shoreDrop ? SHORE_WIDTH * (1 - Math.sqrt(Math.max(0, ends) / p.shoreDrop)) : (p.shoreDrop - ends) * lean
+      water.color.push(Math.max(0, Math.min(1, over / FILM)), Math.max(0, Math.min(1, 0.5 + end - d)), 1)
       water.detail.push(shore)
       // the bed runs up to the shore: shallower the more land is round about
       water.wetness.push(Math.max(0.02, around(x, z, depthAt) * (1 - Math.min(1, shore * 1.7))), shore)

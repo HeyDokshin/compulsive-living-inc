@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { cornerMask, edgeAt } from '../../../src/engine/world/land/contour'
 import { buildHillField, HILL_SLICE_PAD, sliceHillField } from '../../../src/engine/world/land/hills'
 import { meshLand, type LandInput } from '../../../src/engine/world/land/landMesher'
-import { DRY, ROWS, SHORE_FILL } from '../../../src/engine/world/land/landParams'
+import { DRY, FILM_END, ROWS, SHORE_FILL } from '../../../src/engine/world/land/landParams'
 import { GRASS, HILL_PARAMS, land0, landChunk, SAND, WATER } from './landFixtures'
 
 const H = 12
@@ -231,6 +231,12 @@ describe('water depth and wet shores', () => {
     expect(Math.max(...off(3.7, 3.95))).toBeLessThan(0.5)
     expect(Math.min(...off(4.1, 4.3))).toBeGreaterThan(0.5)
     expect(Math.min(...off(5.2, 9))).toBe(1)
+    // half way is just where the shader lets the water end
+    for (let v = 0; v < w.position.length / 3; v++) {
+      const [film, green] = [w.color[v * 3]!, w.color[v * 3 + 1]!]
+      if (w.normal[v * 3 + 1]! < 0.5 || Math.abs(green - 0.5) < 1e-6) continue
+      expect(green > 0.5, `${film} ${green}`).toBe(film > FILM_END)
+    }
   })
 
   it('marks the drowned bed and the wet bank', () => {
