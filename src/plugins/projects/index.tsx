@@ -171,11 +171,10 @@ export default definePlugin({
     }
     const build = setupBuild(api, cfg)
     const { anchor: greenhouse, shelter } = setupGreenhouse(api)
-    setupDeckTrim(api, () =>
-      order.flatMap((p) => {
-        const site = mine(p).site
-        return site?.built && p.site && p.site.kind !== 'house' ? [{ kind: p.site.kind, site }] : []
-      }),
+    setupDeckTrim(
+      api,
+      () => order,
+      (p) => mine(p).site,
     )
     const ours = api.entities.query('projectProp')
     const hasSign = (p: ProjectDef) => [...ours].some((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')
