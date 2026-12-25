@@ -9,6 +9,7 @@ import type { ComponentChildren, VNode } from 'preact'
 import type { GamePlugin } from '../../src/engine/Game'
 import { headless, type HeadlessGame } from '../../src/engine/headless/HeadlessGame'
 import { setLocale, t, type Locale } from '../../src/engine/i18n/i18n'
+import { finishKey } from '../../src/plugins/decor/finishes'
 import { mount, said, walk } from '../helpers/component'
 
 const plugins = Object.values(import.meta.glob<{ default: GamePlugin }>('../../src/plugins/*/index.{ts,tsx}', { eager: true })).map((m) => m.default)
@@ -97,6 +98,20 @@ describe.each<[string, Locale]>([
     ])
   })
 
+  it('a piece of furniture and its finishes have the same English name everywhere: the thing, the piece, the workbench', () => {
+    expect(['decor:casket_natural', 'decor:table_blue_blue', 'decor:table_blue_walnut'].map((id) => item(g, id))).toEqual([
+      'Casket (oak · brass)', // (the quests ask for a casket)
+      'Table (blue paint)',
+      'Table (blue paint · walnut)',
+    ])
+    const keyed = [
+      ...(registry(g, 'decor:pieces').all() as Loose[]).filter((p) => p.parts).map((p) => [`dc.${p.id}`, p.name]),
+      ...(registry(g, 'decor:finishes').all() as Loose[]).map((f) => [finishKey(f), f.name]),
+    ].filter(([key]) => t(key!) !== key)
+    expect(keyed.length).toBeGreaterThan(30)
+    expect(keyed.filter(([key, name]) => t(name!) !== t(key!)).map(([key, name]) => `${key}: ${t(key!)}, but ${name}: ${t(name!)}`)).toEqual([])
+  })
+
   it('every window has its English title', () => {
     const titles = windowsOf(g)
       .filter((w) => w.id !== 'editor:main') // the author's tool
@@ -150,7 +165,11 @@ describe.each<[string, Locale]>([
       'Sell',
       'Dig up the treasure',
     ])
+    // a label worked out on the spot
+    const climb = () => g.interactions.label(g.interactionDefs.get('ladder:climb')!, { actor: player(g), x: 0, z: 0 } as never)
+    expect(climb()).toBe('Go down')
     setLocale('ru')
+    expect(climb()).toBe('Спуститься')
     expect(shown().filter((s) => !RU.test(s))).toEqual([])
   })
 })

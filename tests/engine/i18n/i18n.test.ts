@@ -95,6 +95,17 @@ describe('a text made of parts and kept (a name in a registry, a name of an enti
     expect([t(soup), t(recipe)]).toEqual(['Test soup', 'Test soup recipe'])
   })
 
+  it('says its own words, also when the same Russian text has another English of its own', () => {
+    registerStrings('ru', { 'test.chest': 'Тест-комод' })
+    registerStrings('en', { 'test.chest': 'Test sideboard', 'Тест-комод': 'Test chest of drawers', 'Тест-сундук': 'Test trunk' })
+    const byKey = phrase(() => t('test.chest'))
+    const byText = phrase(() => t('Тест-сундук')) // (its words are its own text: the dictionary says them)
+    setLocale('en')
+    expect([t(byKey), t(byText)]).toEqual(['Test sideboard', 'Test trunk'])
+    setLocale('ru')
+    expect([t(byKey), t(byText)]).toEqual(['Тест-комод', 'Тест-сундук'])
+  })
+
   it('a phrase nobody translated stays as it is', () => {
     const name = phrase(() => t('Тест без перевода'))
     setLocale('en')

@@ -73,12 +73,13 @@ function sayPhrase(text: string): string | undefined {
 }
 
 /**
- * Translate a key in the active locale (a phrase: its parts), falling back to Russian, then the key itself.
+ * Translate a key in the active locale, falling back to Russian, then the key itself. A phrase says its own words
+ * first: the same Russian text may stand in the dictionary with another English.
  * Supports `{name}` interpolation.
  */
 export function t(key: string, vars?: Vars): string {
   const lang = spoken()
-  return fill(dicts[lang].get(key) ?? (lang === 'ru' ? undefined : sayPhrase(key)) ?? dicts.ru.get(key) ?? key, vars)
+  return fill((lang === 'ru' ? undefined : sayPhrase(key)) ?? dicts[lang].get(key) ?? dicts.ru.get(key) ?? key, vars)
 }
 
 /** How each language writes numbers and dates, and which form of a word goes with a number. */
