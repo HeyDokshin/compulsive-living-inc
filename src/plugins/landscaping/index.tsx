@@ -427,7 +427,8 @@ export default definePlugin({
     }
     const modeKey = api.input.action('mode', ['KeyV', 'Pad11'], tr('Большая лопата: насыпать, срыть'))
     api.input.on(modeKey, () => {
-      if (!api.ui.modalOpen.value && isHeld('#core:big_shovels')) setMode(TERRAFORM_MODES[(TERRAFORM_MODES.indexOf(mode.value) + 1) % TERRAFORM_MODES.length]!)
+      if (!api.ui.modalOpen.value && !api.control.locked && isHeld('#core:big_shovels'))
+        setMode(TERRAFORM_MODES[(TERRAFORM_MODES.indexOf(mode.value) + 1) % TERRAFORM_MODES.length]!)
     })
     const showModes = signal(false)
     const modes = TERRAFORM_MODES.map((id) => ({ id, label: tr(MODE_NAMES[id]) }))

@@ -224,7 +224,7 @@ export function IslandDate({ game }: { game: Game }) {
             min="1970-01-01"
             max="9999-12-31"
             aria-label={t('settings.date')}
-            style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid var(--ui-border, #ccc)' }}
+            style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid #ccc' }}
             onInput={(e) => {
               edited.current = true
               setValue(e.currentTarget.value)

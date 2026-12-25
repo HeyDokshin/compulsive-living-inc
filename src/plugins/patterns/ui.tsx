@@ -54,7 +54,7 @@ export function Editor({ desk }: { desk: Desk }) {
                 border: 0,
                 borderRadius: '3px',
                 cursor: 'pointer',
-                background: on ? 'var(--ui-text)' : 'var(--ui-paper, #fff8ea)',
+                background: on ? 'var(--ui-text)' : '#fff8ea',
               }}
               onPointerDown={(e) => {
                 ;(e.currentTarget as Element).releasePointerCapture?.(e.pointerId)

@@ -1,9 +1,22 @@
-import { deepMerge, downloadFile, JSON5, ui, useMemo, useState, type ComponentChildren, type PluginApi, type RegistryEntry, type RegistryView } from '@sdk'
+import {
+  deepMerge,
+  downloadFile,
+  JSON5,
+  ui,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentChildren,
+  type PluginApi,
+  type RegistryEntry,
+  type RegistryView,
+} from '@sdk'
 import type { EditorConfig, KindDef } from './index'
 import {
   dropEntry,
   fieldsOf,
   freeId,
+  isColor,
   isObj,
   matches,
   packPath,
@@ -188,7 +201,8 @@ function Form(p: FormProps) {
   const [busy, setBusy] = useState(false)
   const [sure, setSure] = useState(false)
   const schema = useMemo(() => api.content.schema(registry), [registry])
-  const fields = fieldsOf(schema, draft)
+  // A field stays what it was as the form was laid out, whatever is typed in it. Laid out anew (its inputs too) from a text.
+  const [form, setForm] = useState(() => ({ fields: fieldsOf(schema, p.entry), round: 0 }))
   const base = p.isOwn ? null : ((api.content.without(registry, p.entry.id, p.modId) ?? null) as Obj | null)
 
   const work = async (fn: () => Promise<void>) => {
@@ -200,17 +214,35 @@ function Form(p: FormProps) {
       setBusy(false)
     }
   }
+  /** The entry as it is typed now, in the text or in the fields; null (and why is said) while something of it can't be read. */
+  const typed = (): Entry | null => {
+    if (asText === null) {
+      const wrong = Object.entries(broken).map(([k, m]) => `${k}: ${m}`)
+      setErrors(wrong)
+      return wrong.length ? null : draft
+    }
+    try {
+      const parsed: unknown = JSON5.parse(asText)
+      if (!isObj(parsed)) throw new Error('нужен объект { … }')
+      setErrors([])
+      return { ...parsed, id: p.isNew && typeof parsed.id === 'string' ? parsed.id : draft.id } as Entry
+    } catch (e) {
+      setErrors([`Текст не читается: ${e instanceof Error ? e.message : String(e)}`])
+      return null
+    }
+  }
+  /** From the fields to the text and back, with what was typed. */
+  const turn = () => {
+    const entry = typed()
+    if (!entry) return
+    if (asText === null) return setAsText(JSON.stringify(entry, null, 2))
+    setDraft(entry)
+    setForm({ fields: fieldsOf(schema, entry), round: form.round + 1 })
+    setAsText(null)
+  }
   const save = () => {
-    let entry: Entry = draft
-    if (asText !== null) {
-      try {
-        const parsed: unknown = JSON5.parse(asText)
-        if (!isObj(parsed)) throw new Error('нужен объект { … }')
-        entry = { ...parsed, id: p.isNew && typeof parsed.id === 'string' ? parsed.id : draft.id } as Entry
-      } catch (e) {
-        return setErrors([`Текст не читается: ${e instanceof Error ? e.message : String(e)}`])
-      }
-    } else if (Object.keys(broken).length) return setErrors(Object.entries(broken).map(([k, m]) => `${k}: ${m}`))
+    let entry = typed()
+    if (!entry) return
     const problems = api.content.check(registry, entry)
     if (p.isNew && !entry.id.startsWith(`${p.modId}:`)) problems.push(`id: должен начинаться с «${p.modId}:»`)
     if (p.isNew && api.content.ids(registry).includes(entry.id)) problems.push('id: такой уже есть')
@@ -220,8 +252,8 @@ function Form(p: FormProps) {
       else if (problems.length === 0) entry = deepMerge(base, entry) as Entry
     }
     if (problems.length) return setErrors(problems)
-    setErrors([])
-    void work(() => p.onSave(entry, base))
+    const done = entry
+    void work(() => p.onSave(done, base))
   }
   const give = () => {
     const actor = api.entities.player()
@@ -259,9 +291,9 @@ function Form(p: FormProps) {
         {asText !== null ? (
           <textarea class="cl-input cl-code" rows={18} spellcheck={false} value={asText} onInput={(e) => setAsText((e.target as HTMLTextAreaElement).value)} />
         ) : (
-          fields.map((f) => (
+          form.fields.map((f) => (
             <FieldRow
-              key={f.key}
+              key={`${form.round} ${f.key}`}
               label={p.fieldNames[f.key] ?? f.key}
               field={f}
               changed={!!base && JSON.stringify(base[f.key]) !== JSON.stringify(draft[f.key])}
@@ -293,7 +325,7 @@ function Form(p: FormProps) {
           <ui.Button disabled={busy} onClick={save}>
             {busy ? 'Сохраняем…' : 'Сохранить'}
           </ui.Button>
-          <ui.Button secondary onClick={() => setAsText(asText === null ? JSON.stringify(draft, null, 2) : null)}>
+          <ui.Button secondary onClick={turn}>
             {asText === null ? 'Текстом' : 'Полями'}
           </ui.Button>
           {p.isNew ? (
@@ -338,6 +370,9 @@ function FieldRow({ label, field, changed, children }: { label: string; field: F
 function FieldInput({ field, value, onValue, onBroken }: { field: Field; value: unknown; onValue(v: unknown): void; onBroken(message: string): void }) {
   /** What is typed right now (may not be a value yet). */
   const [text, setText] = useState(() => toText(field, value))
+  /** The last whole colour typed: the swatch shows it while the next one is unfinished. */
+  const swatch = useRef(text)
+  if (isColor(text)) swatch.current = text
   const type = (raw: string) => {
     setText(raw)
     if (raw.trim() === '' && field.kind !== 'text' && field.kind !== 'long') return onValue(undefined)
@@ -386,7 +421,7 @@ function FieldInput({ field, value, onValue, onBroken }: { field: Field; value: 
     case 'color':
       return (
         <span style={row}>
-          <input type="color" value={text} onInput={input} style={{ width: '44px', height: '36px', border: 0, background: 'none' }} />
+          <input type="color" value={swatch.current} onInput={input} style={{ width: '44px', height: '36px', border: 0, background: 'none' }} />
           <input class="cl-input" style={{ width: '120px' }} value={text} onInput={input} />
         </span>
       )

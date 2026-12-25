@@ -227,7 +227,7 @@ function TouristTalk({
   voice: (id: string) => { voice: number; speed: number }
 }) {
   const v = who.value?.tourist ? defs.get(who.value.tourist.id) : undefined
-  const [text, setText] = useState(() => (v ? t('vt.greet', names(v)) : ''))
+  const [line, setText] = ui.useLine(() => (v ? t('vt.greet', names(v)) : ''))
   const [staying, setStaying] = useState(false)
   if (!v) return null
   const sound = voice(v.id)
@@ -242,7 +242,7 @@ function TouristTalk({
     <div style={{ width: 'min(580px, 90vw)' }}>
       <ui.Dialogue
         speaker={t('vt.speaker', names(v))}
-        text={text}
+        {...line}
         typeSpeed={sound.speed}
         onBlip={(i, s) => voiceBlip(api, sound.voice, i, s)}
         onTyping={(on) => scene?.typing(on)}

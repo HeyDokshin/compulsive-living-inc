@@ -112,10 +112,11 @@ export class Detail {
     this.looseOnes.length = 0
   }
 
-  clear(): void {
-    for (const d of this.regions) {
-      d.far?.removeFromParent()
-      d.far?.dispose()
+  clear(api: PluginApi): void {
+    for (const { far } of this.regions) {
+      if (!far) continue
+      api.render.remove(far)
+      far.dispose()
     }
     this.regions.length = 0
   }

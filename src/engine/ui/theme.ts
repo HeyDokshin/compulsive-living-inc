@@ -19,19 +19,15 @@ ${windowPatternCss('#a9773f', 0.085)}
   --ui-accent-edge: #2e8b6d;
   --ui-accent-ink: #2f8f70;
   --ui-accent-wash: #e8f7f1;
-  --ui-accent-2: #ff9eb8;
   --ui-gold: #f5c358;
   --ui-shadow: 0 6px 18px rgba(96, 70, 54, .14), 0 1px 3px rgba(96, 70, 54, .08);
   --ui-shadow-window: 0 18px 40px rgba(78, 56, 44, .28);
   --ui-spring: cubic-bezier(.3, 1.4, .5, 1);
   --ui-zoom: 1;
-  --ui-radius: 20px;
   --ui-font: "Nunito", ui-rounded, "SF Pro Rounded", "Varela Round", system-ui, sans-serif;
   /* liquid glass: the HUD floats over the island, frosted, with slowly drifting luminous patterns */
   --ui-glass: rgba(255, 255, 255, .26);
   --ui-glass-dim: var(--lg-film-dim, rgba(0, 0, 0, .46));
-  --ui-glass-btn: rgba(20, 28, 34, .26);
-  --ui-glass-on: rgba(20, 28, 34, .52);
   --ui-glass-blur: blur(calc(var(--lg-frost, 5px) * 3)) saturate(1.5);
   --ui-glass-edge: inset 0 1.5px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(255, 255, 255, .18), 0 12px 30px rgba(30, 38, 60, .2);
   --ui-glass-text: 0 1px 2px rgba(20, 26, 42, .46);
@@ -40,9 +36,7 @@ ${windowPatternCss('#a9773f', 0.085)}
   --cl-dock-h: 84px;
   --cl-map-size: clamp(120px, min(32vh, 50vw - 346px), 244px);
 }
-.cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text);
-  /* toasts drop under the clock wherever it stands at the top (minimal layout, narrower screens) */
-  --cl-under-clock: calc(max(20px, env(safe-area-inset-top)) + 52px); }
+.cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text); }
 /* an installed iPhone app (session/install.ts): the whole screen, whatever iOS lays fixed layers out in */
 :root[data-full-height] .cl-ui { bottom: auto; height: calc(var(--cl-app-h) / var(--ui-zoom, 1)); }
 .cl-ui * { box-sizing: border-box; }
@@ -88,8 +82,8 @@ ${windowPatternCss('#a9773f', 0.085)}
   -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); }
 /* liquid glass drawn by the renderer under elements with \`ui.useGlass\`: their CSS glass steps aside */
 .cl-ui[data-lglass] [data-glass]:not(.cl-lg)::before { display: none; }
-/* HUD pills & task card use tinted frosted glass so labels ("Закопать", "Трава") stay crisp on white snow and bright sand */
-.cl-slot .cl-pill, .cl-task-card { --glass-bg: var(--ui-glass-dim); }
+/* HUD pills use tinted frosted glass so labels ("Закопать", "Трава") stay crisp on white snow and bright sand */
+.cl-slot .cl-pill { --glass-bg: var(--ui-glass-dim); }
 .cl-slot .cl-pill { filter: none; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .82); }
 .cl-glass .cl-key, .cl-modes .cl-key, .cl-slot .cl-pill .cl-key { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .42); color: #fff; text-shadow: none; }
 
@@ -486,7 +480,8 @@ ${windowPatternCss('#a9773f', 0.085)}
  * button over the pill of tools; the phone in the top left. The minimal layout stands a little bigger.
  */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  .cl-ui { --cl-map-size: 122px; }
+  /* (--cl-dock-top: clear of the pockets button and the tools under it; --cl-over-dock: of a card standing there too, which raises it) */
+  .cl-ui { --cl-map-size: 122px; --cl-dock-top: calc(var(--cl-bot) + 180px); --cl-over-dock: var(--cl-dock-top); }
   .cl-ui[data-layout='minimal'] { --cl-top: max(24px, env(safe-area-inset-top)); --cl-right: max(24px, env(safe-area-inset-right)); --cl-clock-w: 103px; --cl-map-size: 159px; }
   .cl-ui[data-layout='minimal'] .cl-clock-top { padding: 12px 24px; font-size: 20px; }
   .cl-ui[data-layout='minimal'] .cl-dock-photo { padding: 12px; }
@@ -495,9 +490,9 @@ ${windowPatternCss('#a9773f', 0.085)}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: var(--cl-bot); left: 0; right: 0; max-width: calc(100vw - 18px); flex-direction: column; gap: 16px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { order: -1; padding: 16px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 40px + var(--cl-map-size) + 24px); right: var(--cl-right); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: calc(var(--cl-bot) + 180px); right: var(--cl-right); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { bottom: calc(var(--cl-bot) + 180px); }
-  .cl-toasts { top: auto; bottom: calc(var(--cl-bot) + 180px); flex-direction: column-reverse; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: var(--cl-over-dock); right: var(--cl-right); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { bottom: var(--cl-over-dock); }
+  .cl-toasts { top: auto; bottom: var(--cl-over-dock); flex-direction: column-reverse; }
 }
 /*
  * A phone on its side: the map in the bottom left corner, the pill of small tools and the pockets

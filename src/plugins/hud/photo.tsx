@@ -120,7 +120,8 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
 
   // Keyboard support inside Photo Mode: arrows/WASD orbit & tilt, +/- zoom, Space/Enter snap
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!active.value) return
+    // (with a modifier it is the browser's shortcut: its own zoom, a new tab)
+    if (!active.value || e.metaKey || e.ctrlKey || e.altKey) return
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
       e.preventDefault()
       adjust(-15, 0, 1)
@@ -141,7 +142,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
       adjust(0, 0, 1 / 1.12)
     } else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault()
-      void snap()
+      if (!e.repeat) void snap()
     }
   }
   // Esc leaves photo mode instead of opening the menu over it

@@ -132,14 +132,16 @@ export function setupInterior(api: PluginApi, deps: InteriorDeps): void {
     ?.register({ id: 'house:interior', name: t('house.interior.title'), icon: '🛋️', color: '#f3dcc0', order: 60, window: 'house:interior' })
   const key = api.input.action('interior', ['KeyH'], t('house.interior.key'))
   const open = () => {
-    if (api.ui.modalOpen.value) return
+    if (api.ui.modalOpen.value || api.control.locked) return
     if (deps.room()) api.ui.open('house:interior')
     else api.ui.toast(t('house.interior.outside'), { icon: '🏠' })
   }
   api.input.on(key, open)
-  // (the button is redrawn when the player walks in or out)
+  // (the button is redrawn when the player walks in or out; a save made at home loads without a change)
   const inside = signal(false)
-  api.events.on('interior:changed', () => void (inside.value = !!deps.room()))
+  const moved = () => void (inside.value = !!deps.room())
+  api.events.on('interior:changed', moved)
+  api.events.on('session:started', moved)
   api.ui.slot(
     'hud.time',
     () =>

@@ -57,6 +57,11 @@ export interface RenderApi {
      * (three's own check takes the world for flat). For things spread over the island or moving about it.
      */
     add<T extends THREE.Object3D>(object: T, opts?: { cull?: boolean }): T
+    /**
+     * Take what `add` put there out of the scene for good (a view built anew): the engine keeps it no longer, so what
+     * it held is the plugin's to free. Only out of sight for a while — `visible`.
+     */
+    remove(object: THREE.Object3D): void
     /** Give a custom material the game's look: world curvature, optional sway (plants) or flowing UVs. */
     stylize<T extends THREE.Material>(material: T, opts?: StyleOptions): T
     /** A procedural material (`materials` registry) as a tiling sRGB texture, `size` texels across
@@ -299,6 +304,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
     undone.add(what)
     track(undo)
   }
+  /** Whom the plugin gave the camera to last. */
+  let followed: Entity | null = null
+  /** What the plugin has in the scene, and how the engine forgets it. */
+  const added = new Map<THREE.Object3D, () => void>()
   return {
     render: {
       three: THREE,
@@ -326,32 +335,45 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       follow: (entity) => {
         game.camera.follow = entity
         if (entity) game.camera.placed = true
-        track(() => {
-          if (game.camera.follow === entity) game.camera.follow = null
+        followed = entity
+        once('follow', () => {
+          if (game.camera.follow === followed) game.camera.follow = null
         })
       },
       blockSurface: (blockId, rects, y, opts) => {
         const block = game.blocks.get(blockId)
         const mesh = game.renderer.createBlockSurface(blockId, rects, y, opts?.transparent ?? !!block?.transparent, opts?.cull, opts?.depth, opts?.edge)
         game.renderer.scene.add(mesh)
-        track(() => {
+        const free = track(() => {
           mesh.removeFromParent()
           mesh.geometry.dispose()
         })
+        // out of the scene it is over (`BlockSurfaces` keeps it no longer either)
+        mesh.addEventListener('removed', free)
         return mesh
       },
       material: (id, size = 256) => shared(game.materialTextures.get(id, size)),
       add: (obj, opts) => {
         game.renderer.scene.add(obj)
-        if (opts?.cull) track(game.viewCulled.add(obj))
-        track(() => {
+        const uncull = opts?.cull ? game.viewCulled.add(obj) : undefined
+        if (added.has(obj)) return obj // (put back)
+        const forget = track(() => {
+          uncull?.()
+          if (!added.delete(obj)) return // `remove`: the plugin's alone
           obj.removeFromParent()
           // (the object's own way of freeing itself first, then everything in it)
           ;(obj.userData.dispose as (() => void) | undefined)?.()
           obj.userData.dispose = undefined
           release(obj)
         })
+        added.set(obj, forget)
         return obj
+      },
+      remove: (obj) => {
+        obj.removeFromParent()
+        const forget = added.get(obj)
+        added.delete(obj)
+        forget?.()
       },
       models: {
         voxel: (id, opts) => game.modelLibrary.createVoxel(id, opts),
@@ -392,10 +414,8 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       ground: {
         lift: (x, z) => game.renderer.groundLift(x, z),
         addTreads: (boards) => {
-          const remove = game.renderer.entityRenderer.footSurfaces.add(boards)
           // (the plugin's steps go with it, whether or not it took them away itself)
-          track(remove)
-          return remove
+          return track(game.renderer.entityRenderer.footSurfaces.add(boards))
         },
         flatten: (cells) => void (game.renderer.flat = cells),
         snowBuries: (x, z) => game.renderer.cover.snowBuries(x, z),

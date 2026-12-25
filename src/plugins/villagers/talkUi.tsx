@@ -79,7 +79,7 @@ export function Talk(props: Props) {
     props.touch()
   }
 
-  const [text, setText] = useState(() => {
+  const [line, setText] = ui.useLine(() => {
     if (!r) return '…'
     let first = say(r.met ? 'greet' : 'hello')
     r.met = true
@@ -243,7 +243,7 @@ export function Talk(props: Props) {
     <div style={{ width: 'min(580px, 90vw)' }}>
       <ui.Dialogue
         speaker={`${t(v.name)} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${t(cfg.levels[h] ?? '')}`}
-        text={text}
+        {...line}
         typeSpeed={pers?.speed ?? 0.028}
         onBlip={(i, s) => voiceBlip(api, pers?.voice ?? 320, i, s)}
         onTyping={(on) => scene?.typing(on)}

@@ -135,7 +135,7 @@ export function setupShopRoom(
   const leaving: Obj[] = []
   const clearLeaving = () => {
     for (const obj of leaving) {
-      obj.removeFromParent()
+      api.render.remove(obj)
       // (what the engine already freed with the plugin has no way of its own left)
       ;(obj.userData.dispose as (() => void) | undefined)?.()
     }
@@ -182,9 +182,10 @@ export function setupShopRoom(
   const roundTex = new T.CanvasTexture(round)
   api.onDispose(() => roundTex.dispose())
   const noLight = () => {
-    light?.mesh.removeFromParent()
-    light?.geo.dispose()
-    light?.mat.dispose()
+    if (!light) return
+    api.render.remove(light.mesh)
+    light.geo.dispose()
+    light.mat.dispose()
     light = null
   }
   const layLight = () => {

@@ -221,7 +221,7 @@ class FloraView {
   private clear(): void {
     this.kinds = []
     for (const m of this.meshes) {
-      m.removeFromParent()
+      this.api.render.remove(m)
       m.geometry.dispose()
       ;(m.material as InstanceType<THREE['Material']>).dispose()
       m.dispose()

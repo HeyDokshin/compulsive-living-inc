@@ -21,6 +21,7 @@ import { Pace } from './pace'
 import { Taps } from './taps'
 import { Footprints } from './footprints'
 import { Crowd } from './crowd'
+import { Cursor, RayWatch } from './cursor'
 
 declare module '@sdk' {
   interface Components {
@@ -96,6 +97,12 @@ const stateOf = (api: PluginApi) => {
       }),
     )
   return st
+}
+
+/** The walk is over, and the pace a scene gave it goes with it: from here on the keys decide. */
+const endWalk = (st: Shared) => {
+  st.walk = null
+  st.walkGait = null
 }
 
 const Config = z.object({
@@ -328,7 +335,7 @@ export default definePlugin({
           let tz = 0
           if (mag > 0.01) {
             st.keysAt = performance.now()
-            st.walk = null // keys/stick take over from click-to-walk
+            endWalk(st) // keys/stick take over from click-to-walk
             api.render.camera.screenToWorldDir(r, u, dir)
             const len = Math.hypot(dir.x, dir.z) || 1
             const k = Math.min(1, mag) * speed
@@ -352,7 +359,7 @@ export default definePlugin({
             if (next && Math.abs(api.world.surfaceY(next.x, next.z) - t.y) > cfg.step + 0.1 && linked(Math.floor(t.x), Math.floor(t.z), next.x, next.z)) {
               api.events.emit('player:link', { ax: Math.floor(t.x), az: Math.floor(t.z), bx: next.x, bz: next.z })
               // nobody took the player across: no way on
-              if (!api.control.frozen) st.walk = null
+              if (!api.control.frozen) endWalk(st)
               continue
             }
             if (next) {
@@ -364,8 +371,7 @@ export default definePlugin({
               tx = (dx / len) * k
               tz = (dz / len) * k
             } else {
-              st.walk = null
-              st.walkGait = null
+              endWalk(st)
               if (w.target) {
                 t.rotY = Math.atan2(w.target.x + 0.5 - t.x, w.target.z + 0.5 - t.z)
                 if (w.act) api.events.emit('player:arrived', { x: w.target.x, z: w.target.z })
@@ -400,7 +406,7 @@ export default definePlugin({
           // Give up a click-walk that can't make progress (blocked by something new).
           if (st.walk) {
             st.walk.stuckFor = hs < 0.3 && Math.hypot(tx, tz) > 0.1 ? st.walk.stuckFor + dt : 0
-            if (st.walk.stuckFor > 0.8) ((st.walk = null), (st.walkGait = null))
+            if (st.walk.stuckFor > 0.8) endWalk(st)
           }
           // Footsteps (and puffs of dust when running) by the block underfoot; soft when sneaking.
           if (p.grounded && hs > 0.3) {
@@ -483,7 +489,7 @@ export default definePlugin({
     const cursor = new Cursor(api, cfg)
     const st = stateOf(api)
     // The cell under the mouse. Re-pick only when the mouse or the camera moved (the ray walk is cheap, but not free).
-    let pickKey = ''
+    const ray = new RayWatch()
     let pickCell: Cell | null = null
     let pickGround: Cell | null = null
     /** Things there is something to do with are pointed at wherever they are drawn; the rest is the ground behind them. */
@@ -496,11 +502,7 @@ export default definePlugin({
     const pointed = (ground = false): Cell | null => {
       const ptr = api.input.pointer
       if (!ptr.inside) return null
-      const c = api.render.camera.target
-      const f = api.render.camera.forwardXZ()
-      const key = `${ptr.x},${ptr.y},${c.x.toFixed(2)},${c.y.toFixed(2)},${c.z.toFixed(2)},${f.x.toFixed(3)},${api.engineConfig.camera.zoom}`
-      if (key !== pickKey) {
-        pickKey = key
+      if (ray.moved(ptr.x, ptr.y, api.render.camera.camera)) {
         const hit = api.world.pick(ptr.x, ptr.y)
         pickGround = hit ? { x: hit.x, z: hit.z } : null
         pickCell = api.world.pickThing(ptr.x, ptr.y, hit?.t ?? Infinity, useful) ?? pickGround
@@ -508,7 +510,7 @@ export default definePlugin({
       return ground ? pickGround : pickCell
     }
     // the ground changed under the cursor: look again
-    api.events.on('world:blockChanged', () => (pickKey = ''))
+    api.events.on('world:blockChanged', () => ray.forget())
     // Mouse hover: show the hovered cell for a while after the mouse moves.
     const hovered = (): Cell | null => {
       if (api.ui.modalOpen.value || api.control.locked || performance.now() - api.input.pointer.movedAt > cfg.hoverTimeout * 1000) return null
@@ -713,6 +715,7 @@ export default definePlugin({
       const end = path.at(-1) ?? start
       const short = !isGoal(end.x, end.z)
       st.walk = { path, target, act: actsThere && !short, stuckFor: 0 }
+      st.walkGait = null
       lastGoal = target
       st.lookIn = 0 // straighten the new path right away
       return true
@@ -721,10 +724,10 @@ export default definePlugin({
     const inPlace = (c: Cell) => !!api.interactions.find({ ...api.interactions.at(player, c.x, c.z), via: 'click' })?.inPlace
     const taps = new Taps(cfg.doubleTap)
     /** The walk the last press put an end to: a second finger (zoom, turn, tilt) gives it back. */
-    let before: { walk: Walk | null; run: boolean } | null = null
+    let before: { walk: Walk | null; gait: Gait | null; run: boolean } | null = null
     api.input.on('player:click', () => {
       if (api.ui.modalOpen.value || api.control.locked) return
-      before = { walk: st.walk, run: st.clickRun }
+      before = { walk: st.walk, gait: st.walkGait, run: st.clickRun }
       // twice in a row, still on the way there: run (already there, it is one more try at what's there)
       const again = taps.press(performance.now() / 1000, api.input.pointer.x, api.input.pointer.y)
       st.clickRun = again && !!st.walk
@@ -733,17 +736,17 @@ export default definePlugin({
       // the line is out: any click, wherever it lands, is for it
       if (inPlace(cursor.front)) {
         st.clickHeld = false
-        st.walk = null
+        endWalk(st)
         return act(cursor.front.x, cursor.front.z, 'click')
       }
-      pickKey = '' // people walk about under a mouse that rests
+      ray.forget() // people walk about under a mouse that rests
       const cell = pointed()
       onThing = cell && cell !== pointed(true) ? { x: api.input.pointer.x, y: api.input.pointer.y } : null
       st.press = null
       // right there, and holding on would do something: a tap or a hold? (see `drag`)
       const t = player.transform!
       if (cell && Math.abs(Math.floor(t.x) - cell.x) + Math.abs(Math.floor(t.z) - cell.z) === 1 && holdable(cell.x, cell.z, 'click')) {
-        st.walk = null
+        endWalk(st)
         st.press = { x: cell.x, z: cell.z, via: 'click', at: performance.now() }
         return
       }
@@ -754,6 +757,7 @@ export default definePlugin({
       st.clickHeld = false
       st.press = null
       st.walk = before.walk
+      st.walkGait = before.gait
       st.clickRun = before.run
       before = null
       lastGoal = null
@@ -819,10 +823,7 @@ export default definePlugin({
       get walking() {
         return !!st.walk
       },
-      stop() {
-        st.walk = null
-        st.walkGait = null
-      },
+      stop: () => endWalk(st),
     }
     api.services.provide('player:control', control)
     // through a door: the path led to the place left behind
@@ -857,128 +858,4 @@ function placeAtSpawn(api: PluginApi, e: Entity, view: number): void {
   t.y = at.y
   t.z = at.z + 0.5
   if (e.player) e.player.vx = e.player.vz = e.player.vy = 0
-}
-
-type Three = PluginApi['render']['three']
-
-/** Rounded-square marker on the cell in front of the player (the cell "use" acts on). */
-class Cursor {
-  private mesh: InstanceType<Three['Mesh']>
-  private last = ''
-  private pos = { x: 0, y: 0, z: 0 }
-  private time = 0
-  /** The marked cell is a wall's top (the marker fades out). */
-  private high = false
-  /** Cell (column) in front of the player — what the use key acts on. */
-  front = { x: 0, z: 0 }
-  /** Cell the marker shows (front, or the mouse-hovered / clicked one). */
-  cell = { x: 0, z: 0 }
-
-  constructor(
-    private api: PluginApi,
-    private cfg: Config,
-  ) {
-    const T = api.render.three
-    const tex = new T.CanvasTexture(cursorCanvas())
-    tex.colorSpace = T.SRGBColorSpace
-    const mat = api.render.stylize(new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: cfg.cursorColor }))
-    this.mesh = api.render.add(new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat))
-    this.mesh.renderOrder = 2
-  }
-
-  /** `quiet`: the cell is resolved (the target) but no marker is drawn (playing with the mouse). */
-  update(e: Entity, dt: number, pointed: Cell | null = null, quiet = false): void {
-    this.time += dt
-    const t = e.transform
-    const view = e.view
-    // the cell in front (what E does) is resolved whether or not its marker is drawn
-    const ready = !this.api.ui.modalOpen.value && !!t && !!view
-    // the marker fades out and in instead of blinking
-    const mat = this.mesh.material as InstanceType<Three['MeshBasicMaterial']>
-    const goal = ready && this.cfg.cursor && !quiet && !this.high ? 1 : 0
-    mat.opacity += (goal - mat.opacity) * Math.min(1, dt * 12)
-    this.mesh.visible = mat.opacity > 0.01
-    if (!ready) return
-    mat.color.set(this.cfg.cursorColor)
-    // The cell one step ahead in the facing direction.
-    const fx = Math.sin(t.rotY)
-    const fz = Math.cos(t.rotY)
-    let ax = view.position.x + fx * 0.85
-    let az = view.position.z + fz * 0.85
-    let cx = Math.floor(ax)
-    let cz = Math.floor(az)
-    const ownX = Math.floor(view.position.x)
-    const ownZ = Math.floor(view.position.z)
-    if (cx === ownX && cz === ownZ) {
-      ax = view.position.x + fx * 1.3
-      az = view.position.z + fz * 1.3
-      cx = Math.floor(ax)
-      cz = Math.floor(az)
-    }
-    // keep the cell in front while the spot ahead is still near it (walking along a row doesn't flicker)
-    const hold = this.cfg.targetHold
-    const pf = this.front
-    if (
-      (cx !== pf.x || cz !== pf.z) &&
-      (pf.x !== ownX || pf.z !== ownZ) &&
-      ax > pf.x - hold &&
-      ax < pf.x + 1 + hold &&
-      az > pf.z - hold &&
-      az < pf.z + 1 + hold &&
-      Math.abs(pf.x - ownX) <= 1 &&
-      Math.abs(pf.z - ownZ) <= 1
-    ) {
-      cx = pf.x
-      cz = pf.z
-    }
-    this.front.x = cx
-    this.front.z = cz
-    if (pointed) {
-      cx = pointed.x
-      cz = pointed.z
-    }
-    this.cell.x = cx
-    this.cell.z = cz
-    const ctx = this.api.interactions.at(e, cx, cz)
-    const top = ctx.y + 1
-    // a wall in front (its top far above the feet): no marker floating up there
-    this.high = top > t.y + this.cfg.markerMaxRise
-    const k = Math.min(1, dt * 18)
-    this.pos.x += (cx + 0.5 - this.pos.x) * k
-    this.pos.z += (cz + 0.5 - this.pos.z) * k
-    // on the snow, not under it: the highest of the drawn ground at the cell's middle and corners
-    const lift = this.api.render.ground.lift
-    const snow = Math.max(
-      lift(cx + 0.5, cz + 0.5),
-      lift(cx + 0.05, cz + 0.05),
-      lift(cx + 0.95, cz + 0.05),
-      lift(cx + 0.05, cz + 0.95),
-      lift(cx + 0.95, cz + 0.95),
-    )
-    this.pos.y += (top + 0.03 + snow - this.pos.y) * k
-    this.mesh.position.set(this.pos.x, this.pos.y, this.pos.z)
-    this.mesh.scale.setScalar(1 + Math.sin(this.time * 4) * 0.035)
-
-    const key = `${cx},${top},${cz},${ctx.block}`
-    if (key !== this.last) {
-      this.last = key
-      this.api.events.emit('player:target', { x: cx, y: ctx.y, z: cz, block: ctx.block })
-    }
-  }
-}
-
-function cursorCanvas(): HTMLCanvasElement {
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const g = c.getContext('2d')!
-  const r = 14
-  const m = 5
-  g.lineWidth = 5
-  g.strokeStyle = 'rgba(255,255,255,0.95)'
-  g.fillStyle = 'rgba(255,255,255,0.18)'
-  g.beginPath()
-  g.roundRect(m, m, 64 - m * 2, 64 - m * 2, r)
-  g.fill()
-  g.stroke()
-  return c
 }

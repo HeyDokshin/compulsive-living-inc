@@ -59,6 +59,8 @@ export interface WorldApi {
     isSolid(x: number, y: number, z: number): boolean
     /** Y of the cell above the highest solid block in a column — where things stand. */
     surfaceY(x: number, z: number): number
+    /** Y of the cell above the highest block of a column, water and all: an interaction there is with `topAt - 1`. */
+    topAt(x: number, z: number): number
     regenerate(seed?: number): Promise<void>
     /** Debounced regenerate (use from config sliders). */
     regenerateSoon(): void
@@ -202,6 +204,7 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       setBlock: (x, y, z, id) => game.world.setBlock(x, y, z, id),
       isSolid: (x, y, z) => game.world.isSolid(x, y, z),
       surfaceY: (x, z) => game.world.surfaceY(x, z),
+      topAt: (x, z) => game.world.voxels.surfaceY(x, z),
       regenerate: (seed) => game.world.regenerate(seed),
       regenerateSoon: () => game.world.regenerateSoon(),
       sketch: (run) => game.world.sketch(run),

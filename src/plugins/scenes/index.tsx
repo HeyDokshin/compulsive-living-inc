@@ -16,13 +16,13 @@ import {
   ui,
   useEffect,
   voiceBlip,
-  z,
   type Entity,
   type PluginApi,
   type RegistryEntry,
   type Services,
   type Signal,
 } from '@sdk'
+import { Config } from './config'
 import { ScriptSchema, SceneRunner, checkScript, fill, forDevice, kindOf, textFor, type Cast, type Script, type Step } from './script'
 
 registerStrings('en', {
@@ -109,28 +109,6 @@ declare module '@sdk' {
     'scenes:taskDone': { scene: string; task: string }
   }
 }
-
-const Config = z.object({
-  /** Pace of cast members walking in a scene (blocks/s). */
-  walkSpeed: z.number().min(0.3).max(8).default(2.2).meta({ label: 'walk speed', step: 0.1 }),
-  /** Walking pace of the rig (biped speed 1 = this many blocks/s). */
-  bipedPace: z.number().min(0.3).max(8).default(2.4).meta({ label: 'biped pace', step: 0.1 }),
-  /** How close a walk gets before it counts as there (blocks). */
-  arrive: z.number().min(0.02).max(1).default(0.08).meta({ step: 0.01 }),
-  /** Walking up to someone stops this far from them (blocks), not on top of them: room to talk. */
-  standOff: z.number().min(0.6).max(4).default(1.35).meta({ label: 'stand off', step: 0.05 }),
-  /** A rig's gesture: how long (s), how high a hop (blocks), how deep a bow (radians). */
-  gestureSeconds: z.number().min(0.1).max(5).default(0.9).meta({ label: 'gesture (s)', step: 0.05 }),
-  gestureHop: z.number().min(0).max(1).default(0.14).meta({ label: 'gesture hop', step: 0.01 }),
-  gestureTilt: z.number().min(0).max(1).default(0.16).meta({ label: 'gesture bow', step: 0.01 }),
-  /** Seconds a done task waits before the scene goes on (the player sees it worked). */
-  taskPause: z.number().min(0).max(3).default(0.6).meta({ label: 'pause after a task (s)', step: 0.05 }),
-  /** Tasks: blocks walked, seconds running or sneaking, zoom change, distance that counts as "next to". */
-  walkDistance: z.number().min(0.5).max(20).default(3).meta({ label: 'task: walk (blocks)', step: 0.5 }),
-  gaitSeconds: z.number().min(0.1).max(5).default(0.7).meta({ label: 'task: run / sneak (s)', step: 0.1 }),
-  zoomChange: z.number().min(1.01).max(3).default(1.2).meta({ label: 'task: zoom change (×)', step: 0.01 }),
-  nearDistance: z.number().min(0.5).max(6).default(1.9).meta({ label: 'task: near (blocks)', step: 0.1 }),
-})
 
 interface Line {
   speaker: string
@@ -615,11 +593,13 @@ const CSS = `
 .cl-scene-skip:hover { background: rgba(30, 20, 30, .65); }
 .cl-ui[data-touch] .cl-scene-skip { padding: 12px 18px; }
 /* a phone held upright: the clock, the map and the phone fill the top (theme.ts) — the task's card goes over the buttons at the
-   bottom (toasts stand over it), skipping under the map */
+   bottom (what is in the hand stands over it, toasts over both), skipping under the map */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  .cl-scene-hint { top: auto; bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px); max-width: calc(100vw - 32px); font-size: 15px; padding: 10px 16px; }
-  .cl-ui:has(.cl-scene-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px + 112px); }
-  .cl-scene-skip { top: calc(var(--cl-row2, 72px) + var(--cl-map-size, 128px) + 28px); }
+  .cl-scene-hint { top: auto; bottom: var(--cl-dock-top); max-width: calc(100vw - 32px); font-size: 15px; padding: 10px 16px; }
+  .cl-ui:has(.cl-scene-hint) { --cl-over-dock: calc(var(--cl-dock-top) + 112px); }
+  .cl-ui:has(.cl-scene-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-dock-top) + 112px); }
+  .cl-ui:has(.cl-scene-hint):has(.cl-slot-hud\\.bottomRight > *) .cl-toasts { bottom: calc(var(--cl-over-dock) + 56px); }
+  .cl-scene-skip { top: calc(var(--cl-top) + 40px + var(--cl-map-size) + 48px); }
 }
 `
 /** The page the sheet was put into: once a page. */
@@ -683,6 +663,7 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
       <ui.Dialogue
         speaker={line.speaker}
         text={line.text}
+        said={line}
         typeSpeed={line.cast.speed}
         onBlip={(i, s) => voiceBlip(api, line.cast.voice, i, s)}
         onTyping={(on) => (onTyping(on), scene?.typing(on))}
