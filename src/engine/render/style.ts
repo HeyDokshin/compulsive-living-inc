@@ -70,6 +70,8 @@ export interface StyleOptions {
   thin?: boolean
   /** A thing standing outdoors: snow lies on it, rain wets it, lamps light it (see surfaceWeather.ts). */
   weather?: boolean
+  /** A sprite: drawn this much nearer the camera (blocks) than it is, in the same spot of the picture — a glow before what glows, not cut off by the wall behind. */
+  nearer?: number
 }
 
 const DECLS = `
@@ -192,6 +194,17 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
         gl_Position = projectionMatrix * mvPosition;
       }`,
     )
+    // a sprite stands where its middle is: that sinks with the world, else a glow far off hangs over its lamp
+    shader.vertexShader = shader.vertexShader.replace(
+      'vec4 mvPosition = modelViewMatrix[ 3 ];',
+      `vec4 mvPosition = modelViewMatrix[ 3 ];
+      if (uCurve > 0.0) {
+        vec4 cw = modelMatrix[ 3 ];
+        float dd = dot(cw.xz - uCurveCenter.xz, uCurveDir);
+        cw.y -= uCurve * dd * dd;
+        mvPosition = viewMatrix * cw;
+      }${opts.nearer ? `\n      mvPosition.xyz -= normalize(mvPosition.xyz) * ${opts.nearer.toFixed(3)};` : ''}`,
+    )
     // lit materials take the island's bounced light (see gi/IrradianceVolume)
     if (shader.fragmentShader.includes('#include <lights_fragment_begin>') && shader.vertexShader.includes('#include <project_vertex>')) {
       Object.assign(shader.uniforms, uniforms.gi)
@@ -213,7 +226,7 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
     }
   }
   material.customProgramCacheKey = () =>
-    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}${opts.thin ? ':thin' : ''}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
+    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}${opts.thin ? ':thin' : ''}${opts.nearer ? `:near${opts.nearer}` : ''}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
   material.needsUpdate = true
   return opts.weather ? withWeather(uniforms, material) : material
 }

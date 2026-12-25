@@ -1,7 +1,7 @@
 import { Registry } from '../../../src/engine/registry/Registry'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
-import { Scene, InstancedMesh, BufferGeometry, MeshLambertMaterial } from 'three'
+import { Scene, InstancedMesh, BufferGeometry, Mesh, MeshLambertMaterial } from 'three'
 import { setFurBudget } from '../../../src/engine/render/furLod'
 import { describe, expect, it, vi } from 'vitest'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS, TREE_LOD_DISTANCE, lodFurShells, useLodMesh } from '../../../src/engine/render/lod'
@@ -98,6 +98,11 @@ describe('less of a thing is drawn the farther it stands', () => {
       // the part is loaded a moment later, and with it the list cached too early is forgotten
       await vi.waitFor(() => expect(root.userData.furShells).toBeUndefined())
       const m = root.getObjectByName('body')!.children.find((o) => o.userData.fur) as InstancedMesh
+      // (what drops the body out of the picture drops its fur as well)
+      const body = root.getObjectByName('body')!.children.find((o) => !o.userData.fur) as Mesh
+      expect(m.boundingSphere).toBe(body.geometry.boundingSphere)
+      expect(m.boundingSphere!.radius).toBeGreaterThan(0)
+      expect(m.frustumCulled).toBe(body.frustumCulled)
       lib.updateFur(10)
       setFurBudget(m, 2)
       for (let i = 1; i < 60; i++) lib.updateFur(10)

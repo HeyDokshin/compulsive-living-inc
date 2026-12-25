@@ -84,6 +84,24 @@ describe('things drawn only when in the picture', () => {
     }
     expect([copies.frustumCulled, line.frustumCulled, plain.frustumCulled]).toEqual([false, false, false])
   })
+  it('measures copies by the ball round them all, where one is known: fur goes with the body it grows on', () => {
+    const scene = new Scene()
+    const body = box(40)
+    const fur = new InstancedMesh(body.geometry, new MeshBasicMaterial(), 8)
+    body.geometry.computeBoundingSphere()
+    fur.boundingSphere = body.geometry.boundingSphere
+    fur.position.copy(body.position)
+    scene.add(body, fur)
+    const culled = new ViewCulled()
+    culled.add(body)
+    culled.add(fur)
+    for (const x of [40, 4]) {
+      body.position.x = fur.position.x = x
+      scene.updateMatrixWorld(true)
+      culled.cull(inView)
+      expect([body.layers.mask, fur.layers.mask]).toEqual(x === 40 ? [0, 0] : [1, 1])
+    }
+  })
   it('stops when told to, and forgets what has left the scene', () => {
     const scene = new Scene()
     const a = box(40)
