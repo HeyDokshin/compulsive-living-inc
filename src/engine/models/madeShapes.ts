@@ -12,6 +12,8 @@ const TINY = 0.35
 /** An edge rounded this wide (voxels) is given a corner in its middle, and wears there; a narrower one only shades round. */
 const SEEN_ROUND = 0.15
 
+/** Sides a shape names itself: fewer in a copy seen from far away. */
+const named = (sides: number | undefined, fine: number) => sides && (fine < COARSE ? Math.max(Math.min(5, sides), Math.round(sides * 0.6)) : sides)
 /** The sides of something round, by its radius (voxels). */
 const sidesFor = (r: number, fine: number) => Math.max(5, Math.min(28, Math.round((5 + 6 * Math.sqrt(r)) * fine)))
 
@@ -108,7 +110,7 @@ function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
   if (line[0]![0] > 1e-3) line.unshift([0, line[0]![1]])
   if (line.at(-1)![0] > 1e-3) line.push([0, line.at(-1)![1]])
   const points = rounded(line, fine < COARSE ? 0 : s.edge, false, s.edge >= SEEN_ROUND && widest > 0.8)
-  const sides = s.sides ?? Math.max(s.ribs ? s.ribs.count * (fine < COARSE ? 1 : 3) : 0, sidesFor(widest * Math.max(...s.oval), fine))
+  const sides = named(s.sides, fine) ?? Math.max(s.ribs ? s.ribs.count * (fine < COARSE ? 1 : 3) : 0, sidesFor(widest * Math.max(...s.oval), fine))
   solid.frame = within(solid.frame, frameAlong(s.at, s.along))
   const flatRolled = UNROLLED.has(solid.kind)
   // (a basket's withies go round it, not up)
@@ -170,7 +172,7 @@ function tube(s: ShapeOf<'tube'>, solid: Solid, { fine }: Making): void {
     s.smooth ? Math.max(2, Math.round((n > 8 ? 2 : 4) * fine)) : 1,
     s.closed,
   )
-  const sides = s.sides ?? Math.max(4, Math.min(12, Math.round((5 + 5 * Math.sqrt(thickest)) * fine)))
+  const sides = named(s.sides, fine) ?? Math.max(4, Math.min(12, Math.round((5 + 5 * Math.sqrt(thickest)) * fine)))
   const at = (i: number): P3 => {
     const p = points[(i + points.length) % points.length]!
     return [p[0], p[1], p[2]]

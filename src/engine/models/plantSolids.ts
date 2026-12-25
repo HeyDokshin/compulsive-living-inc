@@ -164,8 +164,8 @@ function clod(at: P3, size: number, n: number, key: string, corner: PlantCorner,
       const r = size * (1 + 0.24 * sway(i + k * 7, n))
       return corner(key, add(at, [m[0] * 1.2, m[1] * 0.85, m[2]], r), m, 1.05 - 0.2 * (k / rows))
     })
-    // (the first of them is a single corner: nothing is above it)
-    for (let i = 0; i < before.length || (k === 1 && i < sides); i++) {
+    const seams = k > 0 ? sides : 0
+    for (let i = 0; i < seams; i++) {
       const j = (i + 1) % sides
       if (before.length > 1) triangle(before[i]!, before[j]!, next[i % next.length]!)
       if (next.length > 1) triangle(before[j % before.length]!, next[j]!, next[i]!)
