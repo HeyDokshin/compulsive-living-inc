@@ -51,17 +51,17 @@ void main() {
   float pressed = smoothstep(0.045, -0.15, d);
   // the heel comes down hardest and the ball pushes off; the arch between them bears least
   float bottom = 1.0 - 0.22 * smoothstep(0.17, 0.0, abs(vAt.y + 0.1)) - 0.1 * lump;
-  bottom -= uTread * smoothstep(-0.05, -0.1, d) * smoothstep(-0.2, 0.5, cos(vAt.y * 52.0)) * 0.2;
+  bottom -= uTread * smoothstep(-0.05, -0.1, d) * smoothstep(-0.2, 0.5, cos(vAt.y * 52.0)) * 0.09;
   float rim = exp(-pow((d - 0.1) / 0.075, 2.0)) * (0.2 + 1.2 * lump);
   vec2 ahead = (vAt - vec2(-0.03, 0.62)) / vec2(wide * 1.1, 0.15);
   float pushed = exp(-dot(ahead, ahead)) * (0.4 + 0.7 * lump) * smoothstep(-0.02, 0.08, d);
   float height = mix((rim + pushed) * uRim, -bottom, pressed) * vPrint.y;
   // what it covers is as it leaves it; round it the snow is trodden a little more with each step
   float covers = 1.0 - smoothstep(0.14, 0.32, d);
-  float round = 0.2 * (1.0 - smoothstep(0.25, 1.1, length(vAt)));
+  float round = 0.3 * (1.0 - smoothstep(0.3, 1.1, length(vAt)));
   float share = max(covers, round) * vPrint.z;
   float packed = mix(1.0, mix(0.3, 1.0, pressed), covers);
-  gl_FragColor = vec4(vec2(mix(-0.35 * vPrint.y, height, covers), packed) * share, 0.0, share);
+  gl_FragColor = vec4(vec2(mix(-0.45 * vPrint.y, height, covers), packed) * share, 0.0, share);
 }`
 
 /** For the ground: the map, where it lies, and what is made of it. */
