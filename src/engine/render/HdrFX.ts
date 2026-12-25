@@ -15,7 +15,7 @@ import {
   type Vector4,
 } from 'three'
 import {
-  BloomEffect,
+  type BloomEffect,
   EffectComposer,
   EffectPass,
   LookupTexture,
@@ -30,6 +30,7 @@ import {
 import { N8AOPostPass } from 'n8ao'
 import { readShare } from './cornerShade'
 import { upscaleSharpen } from './pixelBudget'
+import { hdrBloom } from './bloom'
 import { SharpenEffect } from './sharpen'
 import { smaa } from './smaa'
 import type { EngineConfig } from '../engineConfig'
@@ -338,7 +339,7 @@ export class HdrFX {
       list.push((this.haze = new HazeEffect(fx.haze.volume ? this.sun : undefined, this.cloud)))
       this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     }
-    if (fx.bloom.enabled) list.push((this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: fx.bloom.threshold, intensity: fx.bloom.intensity })))
+    if (fx.bloom.enabled) list.push((this.bloom = hdrBloom(fx.bloom.threshold, fx.bloom.intensity)))
     list.push((this.tone = new ToneMappingEffect({ mode: TONE[fx.toneMapping] })))
     if (!this.lut || this.lut.image.width !== fx.grade.lutSize) {
       this.lut?.dispose()
