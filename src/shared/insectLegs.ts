@@ -26,6 +26,14 @@ function onto({ edge }: Footing, a: number, b: number): { readonly a: number; re
   return spot
 }
 
+/** What is so much higher or lower than under its body is another step of the land (blocks): no foot goes there. */
+const LEDGE = 0.4
+/** How high it is at a place, for an insect that is at height `here`: over a ledge as if the ground went on. */
+export function footing(on: Footing, a: number, b: number, here: number): number {
+  const h = on.height(a, b)
+  return Math.abs(h - here) > LEDGE ? here : h
+}
+
 /** How a leg is built, in the insect's own units. */
 export interface LegPlan {
   /** Its number in the model, 1 the right one, -1 the left. */
@@ -191,13 +199,14 @@ export class InsectFeet {
     const c = Math.cos(heading)
     const k = narrow(this.plan, size, on)
     const { legs } = this.plan
+    const here = on.height(a, b)
     for (let i = 0; i < legs.length; i++) {
       const { toe } = legs[i]!
       const at = onto(on, a + (toe[0] * s - toe[2] * k * c) * size, b + (toe[0] * c + toe[2] * k * s) * size)
       this.a[i] = at.a
       this.b[i] = at.b
       this.strained[i] = 0
-      this.h[i] = on.height(this.a[i]!, this.b[i]!)
+      this.h[i] = footing(on, this.a[i]!, this.b[i]!, here)
       this.step[i] = -1
     }
     this.was.a = a
@@ -253,6 +262,7 @@ export class InsectFeet {
     const s = Math.sin(heading)
     const c = Math.cos(heading)
     const close = narrow(plan, size, on) * size
+    const here = on.height(a, b)
     let off = false
     for (let i = 0; i < plan.legs.length; i++) {
       const l = plan.legs[i]!
@@ -289,7 +299,7 @@ export class InsectFeet {
           const at = onto(on, ha + va * lead, hb + vb * lead)
           to[i * 3] = at.a
           to[i * 3 + 1] = at.b
-          to[i * 3 + 2] = on.height(to[i * 3]!, to[i * 3 + 1]!)
+          to[i * 3 + 2] = footing(on, to[i * 3]!, to[i * 3 + 1]!, here)
         }
       }
       if (k >= 1) {

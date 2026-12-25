@@ -1,5 +1,5 @@
 /** What an insect is on, as its body takes to it: the plane under its feet, and the bark a soft body lies round (pure). */
-import type { Footing, InsectFeet } from './insectLegs'
+import { footing, type Footing, type InsectFeet } from './insectLegs'
 import type { InsectPose } from './insectPose'
 import type { Quat, Vec } from './turns'
 
@@ -19,6 +19,7 @@ export class Plane {
   /** The plane under the feet that count (least squares), or under the body where it has none. */
   under(p: InsectPose, feet: InsectFeet, on: Footing): void {
     const { legs } = feet.plan
+    const here = on.height(p.a, p.b)
     let n = 0
     let sh = 0
     let sff = 0
@@ -31,7 +32,7 @@ export class Plane {
       const l = legs[i]!
       if (l.use === 'hold') continue
       // (a foot in the air is over its last ground)
-      const h = feet.step[i]! >= 0 ? on.height(feet.a[i]!, feet.b[i]!) : feet.h[i]!
+      const h = feet.step[i]! >= 0 ? footing(on, feet.a[i]!, feet.b[i]!, here) : feet.h[i]!
       const f = l.toe[0]
       const r = l.toe[2]
       n++
@@ -47,11 +48,11 @@ export class Plane {
       const u = p.size * 6
       const s = Math.sin(p.heading) * u
       const c = Math.cos(p.heading) * u
-      const front = on.height(p.a + s, p.b + c)
-      const behind = on.height(p.a - s, p.b - c)
-      this.level = (front + behind + 2 * on.height(p.a, p.b)) / 4
+      const front = footing(on, p.a + s, p.b + c, here)
+      const behind = footing(on, p.a - s, p.b - c, here)
+      this.level = (front + behind + 2 * here) / 4
       this.slope = Math.atan((front - behind) / (2 * u))
-      this.bank = Math.atan((on.height(p.a - c, p.b + s) - on.height(p.a + c, p.b - s)) / (2 * u)) * -1
+      this.bank = Math.atan((footing(on, p.a - c, p.b + s, here) - footing(on, p.a + c, p.b - s, here)) / (2 * u)) * -1
       return
     }
     const mean = sh / n

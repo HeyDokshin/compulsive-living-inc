@@ -91,6 +91,16 @@ describe('insects on their feet', () => {
     }
   })
 
+  it.each(['ant', 'snail', 'pill_bug', 'garden_spider'])('%s: by a ledge it stays level, no foot goes down the wall', (id) => {
+    const w = standIn(id)
+    const ledge = { curve: 0, height: (a: number) => (a > 0.04 ? -1 : 0) }
+    w.pose.heading = 0.4
+    w.rest(ledge, 1)
+    w.go(ledge, 2, () => void (w.pose.b += 0.003))
+    expect(w.up()[1]).toBeGreaterThan(0.98)
+    for (const toe of w.toes()) expect(toe[1]).toBeGreaterThan(-0.05)
+  })
+
   it('on a small flower no foot stands beyond the rim, turning about too, and it comes to rest', () => {
     const w = standIn('mantis')
     const edge = { a: 0.02, b: 0, r: 0.1 }
