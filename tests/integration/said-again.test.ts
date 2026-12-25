@@ -16,8 +16,7 @@ afterEach(() => {
 it('at the shop, in the museum, by a tourist and a festival’s guest', async () => {
   const { game, player } = await realIsland()
   /** Talk to one who stands on the island. */
-  const meet = (interaction: string, who: () => object) => () =>
-    game.interactionDefs.require(interaction).run({ actor: player, target: who() } as never)
+  const meet = (interaction: string, who: () => object) => () => game.interactionDefs.require(interaction).run({ actor: player, target: who() } as never)
   // (one who won't stay, whatever is asked: the island is not pretty enough yet)
   await game.commands.require('villagers:tourist').run(['come'], {} as never)
   const tourist = () => game.entities.world.entities.find((e) => e.tourist)!
@@ -40,7 +39,10 @@ it('at the shop, in the museum, by a tourist and a festival’s guest', async ()
     const pick = async () => {
       await page.wait(60_000)
       expect([window, typing()]).toEqual([window, [false]])
-      page.send('click', page.body.all('button').find((b) => b.text === answer)!)
+      page.send(
+        'click',
+        page.body.all('button').find((b) => b.text === answer)!,
+      )
       await page.wait(0)
     }
     await pick()
