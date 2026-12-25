@@ -38,7 +38,7 @@ it('of the days one was away, each is judged for crops by its own season', async
   expect(asked).toEqual(['29 spring', '30 spring', '31 spring', '1 summer', '2 summer'])
 }, 60_000)
 
-it('it rained on the same days of spring, asked in spring or in summer', async () => {
+it('rained on the same days of spring, asked in spring or in summer', async () => {
   clock(2026, 4, 31)
   const g = await headlessIsland()
   const today = g.time.now().dayIndex
