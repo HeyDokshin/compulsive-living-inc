@@ -21,6 +21,8 @@ export interface Visitors {
   lead(id: string, to: Cell, near?: number): boolean
   /** Got where they were going (or aren't going anywhere). */
   there(id: string): boolean
+  /** Wanted where they are: told to stay, on their way somewhere, or a scene is playing. */
+  busy(id: string): boolean
   /** They may go about their business again: gone when the player is away and doesn't see. */
   release(id: string): void
   /** Gone at once. */
@@ -117,6 +119,7 @@ export default definePlugin({
     const staying = new Set<string>()
     const walks = new Map<string, Walk>()
     const player = () => api.entities.player()
+    const inScene = () => !!api.services.find('scenes:play')?.current.value
 
     const get = (id: string): Entity | undefined => {
       const e = about.get(id)
@@ -262,6 +265,7 @@ export default definePlugin({
       come,
       lead: (id, to, near = 0.5) => walk(id, to, { speed: cfg.leadSpeed, lead: true, near }) !== null,
       there: (id) => !walks.has(id),
+      busy: (id) => staying.has(id) || walks.has(id) || inScene(),
       release: (id) => void staying.delete(id),
       dismiss,
     })
@@ -271,7 +275,6 @@ export default definePlugin({
     const pace = { speed: 0, gather: 0, turn: 0, corner: 0, arrive: 0 }
     api.systems.add({
       id: 'walk',
-      outdoors: true,
       phase: 'update',
       run: ({ dt }) => {
         if (!walks.size) return
@@ -288,6 +291,8 @@ export default definePlugin({
             stopWalk(id)
             continue
           }
+          // (only the place being played has ground to walk on)
+          if (api.interiors.roomAt(t.x, t.z) !== api.interiors.current) continue
           if (w.lead && p) {
             const behind = Math.hypot(p.x - t.x, p.z - t.z)
             w.waiting = behind > (w.waiting ? cfg.goOnAt : cfg.waitAt)
@@ -316,7 +321,6 @@ export default definePlugin({
     })
 
     // --- leaving -----------------------------------------------------------------------------------
-    const busy = () => !!api.services.find('scenes:play')?.current.value
     let look = 0
     api.systems.add({
       id: 'leave',
@@ -324,7 +328,7 @@ export default definePlugin({
       run: ({ dt }) => {
         if ((look -= dt) > 0) return
         look = 0.5
-        if (!about.size || busy() || api.interiors.current !== null) return
+        if (!about.size || inScene() || api.interiors.current !== null) return
         const p = player()?.transform
         if (!p) return
         for (const id of about.keys()) {
