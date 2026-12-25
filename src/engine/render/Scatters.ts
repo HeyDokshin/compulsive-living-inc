@@ -1,8 +1,9 @@
 /**
  * Things standing still by the thousand (grass, flowers, bushes): given with their places, a part of the island at a
- * time, so that one part can be laid anew and the others stay as they are; and every frame only those in the picture are drawn (`Sight`: the lens and the hills), in one draw a model however far they are spread —
- * two where a model has a light copy, chosen for each by how big it looks. What casts shadows casts them by the
- * light copy, those just outside the picture too.
+ * time, so that one part can be laid anew and the others stay as they are. Every frame only those in the picture are
+ * drawn (`Sight`: the lens and the hills), in one draw a model however far they are spread — two where a model has a
+ * light copy, chosen for each by how big it looks. What casts shadows casts them by the light copy, those just outside
+ * the picture too.
  */
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type BufferGeometry, type Material, type Scene } from 'three'
 import type { CastSight } from './CastSight'
@@ -131,12 +132,23 @@ class Drawn {
   }
 }
 
+/** A square of ground with things of a part on it: `from`…`to` in the order they are looked through, and the ball round them. */
+interface Cell {
+  from: number
+  to: number
+  x: number
+  y: number
+  z: number
+  r: number
+}
+
 /** What is known of a part's things: which are left out, the ball round each (x, y, z, radius), which were drawn by their light copy last time. */
 class Part implements ScatterPart {
   readonly hidden: Uint8Array
   readonly light: Uint8Array
   readonly balls: Float32Array
   readonly order: Uint32Array
+  readonly cells: Cell[] = []
   constructor(
     readonly matrices: Float32Array,
     readonly tints: Float32Array,
@@ -149,24 +161,12 @@ class Part implements ScatterPart {
   }
 }
 
-/** A square of ground with things of a part on it: `from`…`to` in the order they are looked through, and the ball round them. */
-interface Cell {
-  part: Part
-  from: number
-  to: number
-  x: number
-  y: number
-  z: number
-  r: number
-}
-
 class Field implements Scatter {
   visible = true
   private readonly near: Drawn
   private readonly far: Drawn | null
   private readonly shade: Drawn | null
   private readonly parts = new Map<number, Part>()
-  private cells: Cell[] = []
   private stale = true
   private shown = -1
 
@@ -194,19 +194,17 @@ class Field implements Scatter {
   }
 
   put(key: number, matrices: Float32Array, tints: Float32Array): ScatterPart {
-    const old = this.parts.get(key)
-    if (old) this.cells = this.cells.filter((c) => c.part !== old)
+    if (matrices.length || this.parts.has(key)) this.stale = true
     const part = new Part(matrices, tints)
     if (matrices.length) this.parts.set(key, part)
     else this.parts.delete(key)
     this.sort(part)
-    if (old || matrices.length) this.stale = true
     return part
   }
 
   private sort(part: Part): void {
     const { geometry } = this.o
-    const { matrices: m, balls, order } = part
+    const { matrices: m, balls, order, cells } = part
     if (!geometry.boundingSphere) geometry.computeBoundingSphere()
     const { center, radius } = geometry.boundingSphere!
     const byCell = new Map<number, number[]>()
@@ -223,7 +221,7 @@ class Field implements Scatter {
     }
     let at = 0
     for (const list of byCell.values()) {
-      const cell: Cell = { part, from: at, to: at + list.length, x: 0, y: 0, z: 0, r: 0 }
+      const cell: Cell = { from: at, to: at + list.length, x: 0, y: 0, z: 0, r: 0 }
       for (const i of list) {
         order[at++] = i
         cell.x += balls[i * 4]! / list.length
@@ -234,7 +232,7 @@ class Field implements Scatter {
         const b = i * 4
         cell.r = Math.max(cell.r, Math.hypot(balls[b]! - cell.x, balls[b + 1]! - cell.y, balls[b + 2]! - cell.z) + balls[b + 3]!)
       }
-      this.cells.push(cell)
+      cells.push(cell)
     }
   }
 
@@ -263,11 +261,19 @@ class Field implements Scatter {
     this.near.n = 0
     if (this.far) this.far.n = 0
     if (this.shade) this.shade.n = 0
-    for (const cell of this.cells) {
+    for (const part of this.parts.values()) this.choose(part, sight, cast, rows)
+    this.near.done()
+    this.far?.done()
+    this.shade?.done()
+  }
+
+  /** Those of a part to be drawn, and to cast shadows. */
+  private choose(part: Part, sight: Sight, cast: CastSight, rows: number): void {
+    const { matrices, tints, balls, order, hidden, light: small, cells } = part
+    for (const cell of cells) {
       const inside = sight.seen(cell.x, cell.y, cell.z, cell.r)
       const shades = this.shade !== null && cast.casts(cell.x, cell.y, cell.z, cell.r, inside)
       if (!inside && !shades) continue
-      const { matrices, tints, balls, order, hidden, light: small } = cell.part
       for (let k = cell.from; k < cell.to; k++) {
         const i = order[k]!
         if (hidden[i]) continue
@@ -285,9 +291,6 @@ class Field implements Scatter {
         if (shades && cast.casts(balls[b]!, balls[b + 1]!, balls[b + 2]!, balls[b + 3]!, seen)) this.shade!.push(matrices, tints, i)
       }
     }
-    this.near.done()
-    this.far?.done()
-    this.shade?.done()
   }
 
   dispose(): void {

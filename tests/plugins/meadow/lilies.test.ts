@@ -99,6 +99,16 @@ describe('lilies', () => {
     for (const l of all) expect(l.x - lily.half * l.size).toBeGreaterThanOrEqual(4)
   })
 
+  it('move aside in their cell for a small rock', () => {
+    const g = drawn(POND)
+    const free = lilies(g).length
+    // a pebble's worth of rock at the corner of every cell
+    g.rock = (x, z, r) => Math.hypot(x - Math.round(x), z - Math.round(z)) < r - 0.35
+    const all = lilies(g)
+    for (const l of all) expect(Math.hypot(l.x - Math.round(l.x), l.z - Math.round(l.z))).toBeGreaterThanOrEqual(lily.half * l.size + lily.clear - 0.35)
+    expect(all.length).toBeGreaterThan(free * 0.6)
+  })
+
   it.each([1, 3, 7, 42, 2024])('are on the island of seed %i, and none of them in the open sea', async (seed) => {
     const { world, data } = await island(seed)
     const n = SIZE * SIZE
@@ -114,11 +124,16 @@ describe('lilies', () => {
       const [x, z] = [i % SIZE, Math.floor(i / SIZE)]
       const y = world.surfaceY(x, z)
       const wet = world.getId(x, y - 1, z) === 'core:water'
+      let bed = y
+      while (bed > 0 && world.getId(x, bed - 1, z) === 'core:water') bed--
+      g.land[i] = bed
       g.top[i] = wet ? Top.Water : Top.Lawn
       g.surface[i] = wet ? y - LIQUID_INSET : 0
       g.water[i] = wet ? { sea: Water.Sea, river: Water.River, pond: Water.Pond }[waterKindAt(data, i)!] : Water.None
     }
-    const m = growMeadow(g, seed, rules)
+    // (the reeds take their share of the banks first)
+    const m = growMeadow(g, seed, { ...rules, reeds: Config.parse({}).reeds })
+    expect(m.counts[Kind.Reed]).toBeGreaterThan(0)
     const by = { [Water.Sea]: 0, [Water.River]: 0, [Water.Pond]: 0, [Water.None]: 0 }
     const a = m.items[Kind.Lily]!
     for (let i = 0; i < m.counts[Kind.Lily]!; i++) {

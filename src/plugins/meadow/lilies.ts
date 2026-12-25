@@ -24,6 +24,9 @@ export interface LilyRules {
   clear: number
 }
 
+/** Spots of a cell tried for one clear of the rocks. */
+const SPOTS = 4
+
 /** Looks around a cell of the sea: this many directions, evenly. */
 const WAYS = 16
 const WAY_X = Array.from({ length: WAYS }, (_, i) => Math.cos((i / WAYS) * Math.PI * 2))
@@ -98,10 +101,13 @@ export function lilyAt(g: MeadowGround, x: number, z: number, seed: number, r: L
   out.size = (w || e || n || s ? 0.55 : 0.75) + 0.35 * hash(x, z, 124, seed)
   const off = r.half * out.size + r.clear
   const place = (lo: number, hi: number, k: number) => (lo > hi ? (lo + hi) / 2 : lo + (hi - lo) * hash(x, z, k, seed))
-  out.x = x + place(w ? off : 0.2, e ? 1 - off : 0.8, 121)
-  out.z = z + place(n ? off : 0.2, s ? 1 - off : 0.8, 122)
   const y = g.surface[x + z * g.sizeX]!
-  return !g.rock?.(out.x, out.z, off, y - 0.3, y + 0.3)
+  for (let i = 0; i < SPOTS; i++) {
+    out.x = x + place(w ? off : 0.2, e ? 1 - off : 0.8, 121 + i * 10)
+    out.z = z + place(n ? off : 0.2, s ? 1 - off : 0.8, 122 + i * 10)
+    if (!g.rock?.(out.x, out.z, off, y - 0.3, y + 0.3)) return true
+  }
+  return false
 }
 
 /** How many cells away a change of the ground may still tell a lily from none. */

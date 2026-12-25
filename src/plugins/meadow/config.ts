@@ -103,6 +103,10 @@ export const Config = z.object({
       kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
       /** Those of them that have no flower: while snow lies about only these float. */
       leaves: z.array(z.string()).default(['meadow:lily_pad', 'meadow:lily_wide']),
+      /** These are one flower or leaf: so many leaves of that model float round each. */
+      single: z.array(z.string()).default(['meadow:lily_bloom', 'meadow:lily_pad', 'meadow:lily_wide']),
+      mates: z.number().int().min(0).max(8).default(4).meta({ label: 'leaves round a single one', step: 1 }),
+      mate: z.string().default('meadow:lily_pad'),
       /** Chance per cell of still water: on a pond, on a river away from its falls, in a bay of the sea shut in by land. Of two side by side one grows. */
       pond: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
       river: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),

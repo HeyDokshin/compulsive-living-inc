@@ -6,6 +6,7 @@ import type { Shape } from './builder'
 import { CloseUp, type Places } from './close'
 import { plumeShape, tuftShape, turfShape } from './grass'
 import { Copy, Paint, type KindLook, type Material } from './paint'
+import { withLeaves } from './lilyGroup'
 import { packGrowth, PUSHERS } from './shader'
 import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, shellShape, weedShape } from './shapes'
 import { TraceField } from './trace'
@@ -226,34 +227,39 @@ export class MeadowView {
     const models = this.api.registry('models')
     for (const list of lists) list[1] = list[1].filter((id) => models.has(id))
     const light = this.api.render.vegetationDensity < c.lightBelow
-    const key = JSON.stringify([light, lists])
+    const { single, mates, mate, half } = c.lily
+    const key = JSON.stringify([light, lists, single, mates, mate, half])
     if (key === this.packKey) return
     this.packKey = key
-    void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => this.api.render.models.meshParts(id, light)))] as const)).then(
-      (all) => {
-        if (key !== this.packKey) return
-        this.clear()
-        this.weeds.clear()
-        this.clearPacks()
-        for (const [k, parts] of all) {
-          const look = this.paint.look()
-          this.packLooks.set(k, look)
-          const variants: Variant[] = []
-          // the things of a pack share a picture: one material for them
-          const mats = new Map<Texture | null, Material>()
-          for (const [i, p] of parts.entries()) {
-            if (!p) continue
-            let mat = mats.get(p.map)
-            if (!mat) mats.set(p.map, (mat = this.paint.material(look, { hideUnderSnow: k === 'weed' || this.sinks(k), map: p.map, weather: k === Kind.Bush })))
-            variants.push({ id: lists.find((l) => l[0] === k)![1][i], geo: this.plant(p.geometry), far: p.far ? this.plant(p.far) : undefined, mat })
-          }
-          if (variants.length) this.packs.set(k, variants)
+    const load = async (k: Kind | 'weed', id: string) => {
+      const parts = await this.api.render.models.meshParts(id, light)
+      if (!parts || k !== Kind.Lily || !single.includes(id) || !models.has(mate)) return parts
+      const leaf = await this.api.render.models.meshParts(mate, light)
+      return leaf ? { ...parts, geometry: withLeaves(this.T, parts.geometry, leaf.geometry, mates, half) } : parts
+    }
+    void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => load(k, id)))] as const)).then((all) => {
+      if (key !== this.packKey) return
+      this.clear()
+      this.weeds.clear()
+      this.clearPacks()
+      for (const [k, parts] of all) {
+        const look = this.paint.look()
+        this.packLooks.set(k, look)
+        const variants: Variant[] = []
+        // the things of a pack share a picture: one material for them
+        const mats = new Map<Texture | null, Material>()
+        for (const [i, p] of parts.entries()) {
+          if (!p) continue
+          let mat = mats.get(p.map)
+          if (!mat) mats.set(p.map, (mat = this.paint.material(look, { hideUnderSnow: k === 'weed' || this.sinks(k), map: p.map, weather: k === Kind.Bush })))
+          variants.push({ id: lists.find((l) => l[0] === k)![1][i], geo: this.plant(p.geometry), far: p.far ? this.plant(p.far) : undefined, mat })
         }
-        this.paint.repaint(this.packLooks)
-        this.weeds.again()
-        this.changed()
-      },
-    )
+        if (variants.length) this.packs.set(k, variants)
+      }
+      this.paint.repaint(this.packLooks)
+      this.weeds.again()
+      this.changed()
+    })
   }
 
   /** A model as a plant: the higher a point, the more it sways. */
