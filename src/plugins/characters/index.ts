@@ -214,6 +214,8 @@ export default definePlugin({
 
     let time = 0
     const bipeds = api.entities.query('biped', 'view')
+    /** The neighbour nearest to the player as of the last frame: the player glances at them as they do at the player. */
+    let company: Entity | null = null
     api.systems.add({
       id: 'biped',
       phase: 'render',
@@ -227,13 +229,20 @@ export default definePlugin({
         const held = api.control.locked || api.ui.modalOpen.value
         const player = api.entities.player()
         const focus = player?.view?.position ?? player?.transform ?? null
+        const met = company?.view?.visible ? company.view.position : null
+        let nearest = Infinity
+        company = null
         for (const e of bipeds) {
           const b = e.biped
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
           const clips = api.render.models.skinned(e.view)
           const pose = poses.get(e)
           if (clips) {
-            clips.gaze(e.villager ? focus : null)
+            clips.gaze(e.villager ? focus : e === player ? met : null)
+            if (e.villager && focus && e.view.visible) {
+              const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
+              if (d < nearest) ((nearest = d), (company = e))
+            }
             if (!pose || !clips.loop(pose)) clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)
             clips.grab(!!b.grip, b.grip === 'pull')
             const act = b.action

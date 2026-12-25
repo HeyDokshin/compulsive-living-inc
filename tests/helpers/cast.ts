@@ -9,6 +9,7 @@ import { ModelDefSchema, type ModelDef } from '../../src/engine/models/defs'
 import { SkinnedLibrary } from '../../src/engine/models/SkinnedLibrary'
 import type { SkinnedAnim } from '../../src/engine/models/skinnedTypes'
 import { createSceneUniforms } from '../../src/engine/render/SceneUniforms'
+import { mulberry32 } from '../../src/engine/util/random'
 import { repoJson5, repoPath } from './content'
 
 /** A character's file without its pictures (there is nothing here to decode them). */
@@ -91,8 +92,12 @@ export function handInBody(a: Actor, side: 'R' | 'L'): number {
   return deepest
 }
 
-/** Brings characters on stage (stubs `fetch`: call `vi.unstubAllGlobals()` when done). */
-export async function cast(ids: readonly string[] = CAST, light = false): Promise<Actor[]> {
+/**
+ * Brings characters on stage (stubs `fetch` and `Math.random`: call `vi.unstubAllGlobals()` when done). Everyone stands
+ * in a moment of their own by chance: `seed` makes it the same chance every time.
+ */
+export async function cast(ids: readonly string[] = CAST, light = false, seed = 1): Promise<Actor[]> {
+  vi.stubGlobal('Math', Object.create(Math, { random: { value: mulberry32(seed) } }))
   const defs = new Map<string, ModelDef>()
   for (const f of MODELS) for (const m of repoJson5<{ id: string }[]>(f)) if ('skinned' in m) defs.set(m.id, ModelDefSchema.parse(m))
   const file = (id: string) => repoPath(`content/${id.split(':')[0]}/models/${id.split(':')[1]}.glb`)

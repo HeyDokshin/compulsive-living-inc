@@ -87,7 +87,7 @@
     },
   },
   { id: 'villagers:klyaksa', skinned: {
-      arms: [14, 10],
+      arms: [20, 10],
     eyes: { left: [0.169, 1.526], right: [-0.172, 1.526], size: [0.04, 0.049], front: 0.1, color: '#111111', lid: '#fdbd22', spark: 0.7 },
     mouth: { at: [0, 1.343], wide: 0.075 },
     surfaces: [

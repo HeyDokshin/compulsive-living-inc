@@ -27,6 +27,7 @@ uniform vec3 uAlt;
 uniform vec3 uHeads[4];
 uniform float uAltAmount;
 uniform float uSwayAmp;
+uniform float uPushBy;
 /** How much of the root's colour is the lawn's under it; that colour in its sunny and shady patches; dry ends. */
 uniform float uSoilShare;
 uniform vec3 uSoilSunny;
@@ -96,7 +97,7 @@ export const VERTEX_BODY = `
     float dist = length(d);
     float k = (1.0 - smoothstep(pu.z * 0.25, pu.z, dist)) * pu.w;
     // (right under the foot it lies flat, not to one side: it would jump over as the foot passes)
-    off += (dist > 1e-3 ? d / dist : vec2(0.0)) * k * smoothstep(0.0, pu.z * 0.35, dist) * 0.22 * bend;
+    off += (dist > 1e-3 ? d / dist : vec2(0.0)) * k * smoothstep(0.0, pu.z * 0.35, dist) * uPushBy * bend;
     press = max(press, k);
   }
   // where walkers went the grass still lies, standing back up over a few seconds, quivering as it comes free

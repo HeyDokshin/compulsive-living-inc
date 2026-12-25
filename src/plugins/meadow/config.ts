@@ -29,6 +29,14 @@ export const Config = z.object({
   sway: z.number().min(0).max(0.5).default(0.06).meta({ step: 0.01 }),
   pushRadius: z.number().min(0.1).max(3).default(0.65).meta({ label: 'push radius', step: 0.05 }),
   pushStrength: z.number().min(0).max(2).default(1).meta({ label: 'push strength', step: 0.05 }),
+  /** …and how far aside the top of each goes (blocks): a tall flower farther than the grass, so that no leg shows through it. */
+  push: z
+    .object({
+      grass: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
+      blooms: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
+      bushes: z.number().min(0).max(1).default(0.3).meta({ step: 0.01 }),
+    })
+    .prefault({}),
   /** Where walkers went the grass stays pressed and stands back up: the square kept around the focus (cells, block
    * per cell), how many seconds the grass takes to rise (time constant), how deep a step presses (0 … 1). */
   trace: z

@@ -22,6 +22,8 @@ export interface KindLook {
   soil: number
   /** How far it drifts lying on the water (blocks). */
   drift: number
+  /** How far a walker pushes its top aside (blocks). */
+  push: number
 }
 
 /** Which copy of a shape a material draws: the fine one near the focus, the coarse one everywhere else, or the only one. */
@@ -83,6 +85,7 @@ export class Paint {
       sway: 0,
       soil: 0,
       drift: 0,
+      push: this.cfg.push.grass,
     }
   }
 
@@ -114,6 +117,11 @@ export class Paint {
       uSoilShare: {
         get value() {
           return look.soil
+        },
+      },
+      uPushBy: {
+        get value() {
+          return look.push
         },
       },
       uDrift: {
@@ -157,6 +165,9 @@ export class Paint {
     set(Kind.Bloom, c.blooms.stem, c.blooms.leaf, c.blooms.leaf, 0, c.sway * 0.8, c.blooms.colors)
     for (const k of [Kind.Tuft, Kind.Turf, Kind.Plume]) this.looks[k]!.soil = c.soil.share
     this.looks[Kind.Lily]!.drift = c.sway * 0.15
+    for (const l of this.looks) l.push = c.push.grass
+    this.looks[Kind.Bloom]!.push = c.push.blooms
+    this.looks[Kind.Bush]!.push = c.push.bushes
     this.shared.uDry.value.set(c.grassDry)
     this.tone.set(c.soil.tone)
     const w = this.weed
@@ -172,6 +183,7 @@ export class Paint {
       l.altAmount = 0.8
       l.sway = k === 'weed' ? wc.sway : k === Kind.Bush ? b.sway : k === Kind.Lily ? c.sway * 0.15 : c.sway * 0.8
       l.drift = k === Kind.Lily ? c.sway * 0.15 : 0
+      l.push = k === Kind.Bush ? c.push.bushes : k === Kind.Bloom ? c.push.blooms : c.push.grass
     }
   }
 
