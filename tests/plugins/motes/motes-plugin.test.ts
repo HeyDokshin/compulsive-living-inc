@@ -26,7 +26,7 @@ function withMotes() {
         three: THREE,
         add: <T extends THREE.Points>(o: T) => (added.push(o), o),
         stylize: <T>(m: T) => m,
-        camera: { target: new THREE.Vector3(10, 5, 10) },
+        camera: { target: new THREE.Vector3(10, 5, 10), halfHeight: 3, camera: new THREE.PerspectiveCamera(22, 1.6) },
         pixelsPerBlock: 20,
         vegetationDensity: 1,
       },

@@ -4,6 +4,7 @@
  * fireflies you can catch are the bugs plugin's; these are the ones that just glow.
  */
 import { definePlugin, z, type PluginApi } from '@sdk'
+import { aimAirDots, sizeAirDots } from '@shared/airDots'
 
 const Config = z.object({
   /** How bright the stars in the water are on a clear night. */
@@ -11,10 +12,11 @@ const Config = z.object({
   /** Fireflies: the months they are out (1–12, the south turns them round) and from when to when at night. */
   fireflyMonths: z.array(z.number().int().min(1).max(12)).default([6, 7, 8]),
   fireflyHours: z.tuple([z.number(), z.number()]).default([20, 3]),
-  /** How many around you, how far out, how big their glow, its color. */
+  /** How many around you, how far out, how big their glow (blocks; at most what share of the picture's height), its color. */
   fireflies: z.number().int().min(0).max(200).default(36).meta({ step: 1 }),
   radius: z.number().min(3).max(30).default(11).meta({ step: 1 }),
   size: z.number().min(0.05).max(2).default(0.32).meta({ step: 0.01 }),
+  most: z.number().min(0.001).max(0.2).default(0.045).meta({ label: 'largest (share of the picture)', step: 0.005 }),
   color: z.string().default('#e8ff7a').meta({ color: true }),
 })
 type Config = z.infer<typeof Config>
@@ -68,6 +70,7 @@ class Fireflies {
   private fade = 0
   private time = 0
   private base: InstanceType<PluginApi['render']['three']['Color']>
+  private readonly dots
 
   constructor(
     private api: PluginApi,
@@ -92,18 +95,18 @@ class Fireflies {
     g.fillStyle = grad
     g.fillRect(0, 0, 32, 32)
     const tex = new T.CanvasTexture(c)
-    const mat = api.render.stylize(
-      // point sizes are pixels, not shrunk with distance (set from the zoom each frame)
-      new T.PointsMaterial({
-        size: 8,
-        map: tex,
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        sizeAttenuation: false,
-      }),
-    )
+    const glow = new T.PointsMaterial({
+      map: tex,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      sizeAttenuation: false,
+    })
+    const dots = (this.dots = { uAirDot: { value: new T.Vector4() } })
+    glow.onBeforeCompile = (shader) => void sizeAirDots(shader, dots)
+    glow.customProgramCacheKey = () => 'night:fireflies'
+    const mat = api.render.stylize(glow)
     this.points = new T.Points(geo, mat)
     this.points.name = 'night:fireflies'
     this.points.frustumCulled = false
@@ -130,7 +133,7 @@ class Fireflies {
       return
     }
     this.base.set(this.cfg.color)
-    ;(this.points.material as InstanceType<PluginApi['render']['three']['PointsMaterial']>).size = this.cfg.size * this.api.render.pixelsPerBlock
+    aimAirDots(this.dots, this.api.render, this.cfg.size, this.cfg.most)
     const t = this.api.render.camera.target
     const r = this.cfg.radius
     for (let i = 0; i < n; i++) {
