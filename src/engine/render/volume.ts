@@ -2,6 +2,7 @@ import { named } from './renderStats'
 import type { SceneUniforms } from './SceneUniforms'
 import { HalfFloatType, NearestFilter, ShaderMaterial, Uniform, Vector2, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
 import { CLOUD_PROJECT } from './cloudField'
+import { SEA_GLSL } from './horizon'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 
 /** HEY-142. The directional shadow projection is affine. Transform the first point
@@ -36,14 +37,13 @@ vec3 scatterLamp(vec2 uv, float depth) {
   return lampRadiance * integral;
 }
 
-// Read only neighbouring samples from the same depth layer.
-vec3 scatterSun(vec3 color, vec2 uv, float depth) {
+// Read only neighbouring samples from the same depth layer (z: how far off is what is seen here).
+vec3 scatterSun(vec3 color, vec2 uv, float z) {
   ivec2 sizeAir = textureSize(sunAir, 0);
   vec2 p = uv * vec2(sizeAir) - 0.5;
   vec2 f = fract(p);
   vec2 sum = vec2(0.0);
   float weight = 0.0;
-  float z = -getViewZ(depth);
   for(int j=0;j<2;++j) for(int i=0;i<2;++i) {
     ivec2 at = clamp(ivec2(floor(p)) + ivec2(i,j), ivec2(0), sizeAir-1);
     vec3 a = texelFetch(sunAir, at, 0).rgb;
@@ -70,6 +70,7 @@ uniform vec3 volumeSun, volumeLook, volumeEye;
 uniform float focusZ, focusY, shaftStrength, volumeFront;
 uniform vec2 clipRange, mistDrift;
 varying vec2 screenUV;
+${SEA_GLSL}
 // One of 16 starting offsets, each of them once in any 4 x 4 pixels: AIR_SMOOTH takes the mean over just such a
 // square, so what is left of the pattern is nothing (a random offset would leave a weave over all that is dark).
 float airOffset(ivec2 p) {
@@ -81,9 +82,13 @@ void main() {
   vec2 uv = screenUV;
   float depth = texture2D(sceneDepth,uv).r;
   float z = clipRange.x*clipRange.y/mix(clipRange.y,clipRange.x,depth);
-  if(depth >= 1.0){ gl_FragColor=vec4(1.0,0.0,z,1.0); return; }
-  vec4 endH = toWorld * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-  vec3 ray = endH.xyz / endH.w - volumeEye;
+  vec4 farH = toWorld * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+  vec3 far = farH.xyz / farH.w - volumeEye;
+  float sea = seaZ(far, clipRange.y);
+  if(depth >= 1.0 && sea > 1e8){ gl_FragColor=vec4(1.0,0.0,z,1.0); return; }
+  // the air ends at the water, not at its bed
+  z = min(z, sea);
+  vec3 ray = far * (z / clipRange.y);
   float distanceToSurface = length(ray);
   vec3 dir = ray / max(distanceToSurface, 0.0001);
   // Limit the march to the air near the island, even for a long camera boom; close up only what is behind the focus has air.

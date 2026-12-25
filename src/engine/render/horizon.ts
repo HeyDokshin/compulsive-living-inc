@@ -50,3 +50,27 @@ function rowOf(slope: number, world: Matrix4, projection: Matrix4, forward: { x:
   if (up < 1e-6) return ahead > 0 ? 2 : -1
   return ((ahead / up) * p[5]! - p[9]! + 1) / 2
 }
+
+/**
+ * How far off the sea's face is along a line of sight, for what is laid over the finished picture (haze, mist, the sun's
+ * light in the air): the water writes no depth, and under the last of the sea there is no bed to be seen.
+ */
+export const SEA_GLSL = `
+/** The eye over the rolled sea, how far ahead of the roll's crest it is, the roll; w — is there a sea. */
+uniform vec4 seaRoll;
+uniform vec3 seaEye;
+uniform vec2 seaAhead;
+/** \`far\`: from the eye to the far plane, \`farZ\` off. As view depth; 1e9: no sea there. */
+float seaZ(vec3 far, float farZ) {
+  float f = dot(seaAhead, far.xz);
+  if (seaRoll.w < 0.5 || f <= 0.0) return 1e9;
+  float slope = far.y / f;
+  float b = 2.0 * seaRoll.z * seaRoll.y + slope;
+  float t = -1.0;
+  if (seaRoll.z > 1e-6) {
+    float d = b * b - 4.0 * seaRoll.z * seaRoll.x;
+    if (d >= 0.0) t = (-b - sqrt(d)) / (2.0 * seaRoll.z);
+  } else if (slope < 0.0) t = -seaRoll.x / slope;
+  return t > 0.0 ? t / f * farZ : 1e9;
+}
+`

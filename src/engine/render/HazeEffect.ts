@@ -15,6 +15,7 @@ import {
 } from 'three'
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing'
 import { airInFront, SunAir, VOLUME_GLSL } from './volume'
+import { SEA_GLSL } from './horizon'
 import { MIST_GLSL, type MistLook } from './mist'
 
 /**
@@ -47,27 +48,8 @@ uniform vec2 mistDrift;
 uniform float focusY;
 uniform mat4 toWorld;
 uniform float volumeFront;
-uniform vec4 seaRoll;
-uniform vec3 seaEye;
-uniform vec2 seaAhead;
 ${MIST_GLSL}
-/**
- * The water writes no depth, and under the last of the sea there is no bed to be seen: how far off the sea's face is
- * along \`far\` (from the eye to the far plane), as view depth. seaRoll: the eye over it, how far ahead of the roll's
- * crest, the roll; w — is there a sea.
- */
-float seaZ(vec3 far) {
-  float f = dot(seaAhead, far.xz);
-  if (seaRoll.w < 0.5 || f <= 0.0) return 1e9;
-  float slope = far.y / f;
-  float b = 2.0 * seaRoll.z * seaRoll.y + slope;
-  float t = -1.0;
-  if (seaRoll.z > 1e-6) {
-    float d = b * b - 4.0 * seaRoll.z * seaRoll.x;
-    if (d >= 0.0) t = (-b - sqrt(d)) / (2.0 * seaRoll.z);
-  } else if (slope < 0.0) t = -seaRoll.x / slope;
-  return t > 0.0 ? t / f * cameraFar : 1e9;
-}
+${SEA_GLSL}
 float mHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float mNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -77,7 +59,7 @@ ${volume ? VOLUME_GLSL : ''}
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   vec4 farH = toWorld * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
   vec3 far = farH.xyz / farH.w - seaEye;
-  float sea = seaZ(far);
+  float sea = seaZ(far, cameraFar);
   if (depth >= 1.0 && sea > 1e8) { outputColor = inputColor; return; }
   float z = min(-getViewZ(depth), sea);
   float d = z - focusZ - start;
@@ -101,7 +83,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     col = mix(col, hazeColor * mistLight, m);
   }
   if (shaftStrength > 0.001) {
-    ${volume ? 'if (volumeReady > 0.5) { col = scatterSun(col, uv, depth); } else' : ''}
+    ${volume ? 'if (volumeReady > 0.5) { col = scatterSun(col, uv, z); } else' : ''}
     {
     vec2 dir = normalize(sunDir2D);
     vec2 perp = vec2(-dir.y, dir.x);
