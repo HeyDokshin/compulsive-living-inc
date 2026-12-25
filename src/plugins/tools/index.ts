@@ -48,6 +48,17 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const interactions = api.registry('interactions')
     const dug = new Map<number, Hole>()
+    const dropped = api.entities.query('item', 'transform')
+    /** What was dropped into a hole hops up onto the ground it is filled with. */
+    const bringUp = ({ x, y, z }: Hole) => {
+      for (const e of dropped) {
+        const t = e.transform
+        if (Math.floor(t.x) !== x || Math.floor(t.z) !== z || t.y < y || t.y > y + 0.99) continue
+        const from = { x: t.x, y: t.y, z: t.z }
+        t.y = y + 1
+        api.services.get('items:inventory').toss(e, from)
+      }
+    }
     const holes: Holes = {
       at: (x, z) => (dug.size ? dug.get(cellKey(x, z)) : undefined),
       dig(x, y, z) {
@@ -60,7 +71,9 @@ export default definePlugin({
         const h = holes.at(x, z)
         if (!h) return false
         dug.delete(cellKey(x, z))
-        return api.world.setBlock(x, h.y, z, h.block)
+        if (!api.world.setBlock(x, h.y, z, h.block)) return false
+        bringUp(h)
+        return true
       },
     }
     api.services.provide('tools:holes', holes)
@@ -75,6 +88,11 @@ export default definePlugin({
     api.hooks.tap('movement:round', (r, { x, y, z }) => {
       const h = holes.at(x, z)
       return h && (y === h.y || y === h.y + 1) ? cfg.holeRadius : r
+    })
+    // At the camera's angle the ray through a hole's mouth meets a wall, the block of the cell behind: the hole is meant.
+    api.hooks.tap('world:pick', (hit, { passed }) => {
+      const c = passed.find((c) => holes.at(c.x, c.z)?.y === c.y)
+      return c ? { ...hit, x: c.x, y: c.y - 1, z: c.z, face: [0, 1, 0] } : hit
     })
     api.save.register<Array<[string, { y: number; block: string }]>>({
       version: 1,
@@ -102,14 +120,15 @@ export default definePlugin({
       id: 'tools:fill_hole',
       tags: ['core:hole_fills'],
       tool: '#core:diggers',
-      priority: 20,
+      // (before picking up what was dropped into it: that comes up with the ground)
+      priority: 110,
       label: 'Закопать',
       sound: 'core:dig',
       particles: 'core:clods',
       when: (ctx) => {
         if (api.interiors.current) return false
         const h = holes.at(ctx.x, ctx.z)
-        if (!h || ctx.entities.length > 0) return false
+        if (!h || ctx.entities.some((e) => !e.item)) return false
         // Match either a dry dug hole (ctx.y === h.y - 1) or a water-flooded trench cell (ctx.y === h.y)
         return ctx.y === h.y - 1 || (ctx.y === h.y && blocks.isTagged(ctx.block, '#core:liquid'))
       },

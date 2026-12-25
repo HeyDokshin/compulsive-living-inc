@@ -1,5 +1,6 @@
-// Blocks the community projects lay. They belong to the island: no tool takes them up. Not tagged
-// `landscaping:paved`, so the trail doesn't count towards the island's stars (that is for HEY-20 to decide).
+// Blocks the community projects lay. A trail's boardwalk is taken up with a shovel, cell by cell
+// (plugins/projects/lift.ts); the floors of the buildings stay. Not tagged `landscaping:paved`,
+// so the trail doesn't count towards the island's stars (that is for HEY-20 to decide).
 {
   entries: [
     { id: 'projects:bed', name: 'Грядка оранжереи', color: '#986142', textures: { all: 'core:dirt' }, sounds: { step: 'core:step_grass' }, tags: ['core:ground', 'farm:sheltered'] },

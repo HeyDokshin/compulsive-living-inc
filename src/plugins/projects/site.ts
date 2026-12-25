@@ -6,13 +6,17 @@ import type { Cell, ProjectState } from './logic'
 const coord = z.number().int().nonnegative()
 const cell = z.object({ x: coord, z: coord, y: coord })
 export const Change = cell.extend({ before: z.string(), after: z.enum(['projects:boardwalk', 'projects:bed']) })
+/** A cell of a trail's planks; `lifted`: someone took them up, and they are not laid there again. */
+export const Laid = Change.extend({ lifted: z.boolean() })
+export type Laid = z.infer<typeof Laid>
 export const Site = z.object({
   entrance: cell,
   cells: z.array(Change).min(1).max(128),
   built: z.boolean(),
 })
 export type Site = z.infer<typeof Site>
-const plank = 'projects:boardwalk' as const
+/** The block of planks: a trail's deck, a building's floor. */
+export const DECK = 'projects:boardwalk' as const
 /** The ground a project is on where its entry names none (a `#tag`, or a block's id): a trail and a dock, and a building. */
 export const BEACH = '#core:beach'
 const LAWN = '#core:grassland'
@@ -31,7 +35,7 @@ export function landSite(spec: LandSpec, x: number, y: number, z: number, before
         v = Math.floor(i / w)
       const soil = spec.kind === 'house' && u > 0 && u < w - 1 && u !== mid && v > 0 && v < d - 1
       const at = { x: x + u, y: y - 1, z: z + v }
-      return { ...at, before: before(at.x, at.y, at.z), after: soil ? bed : plank }
+      return { ...at, before: before(at.x, at.y, at.z), after: soil ? bed : DECK }
     }),
   }
 }
@@ -42,7 +46,7 @@ export function planSite(api: PluginApi, p: ProjectDef, near: Cell, from: Cell, 
   const { world } = api
   const blocks = api.registry('blocks')
   const reaches = (to: Cell, avoid?: (x: number, z: number) => boolean) => api.walk.path(from, { to, avoid, links: true }) !== null
-  const plankAt = (x: number, y: number, z: number) => ({ x, y, z, before: world.getBlock(x, y, z), after: plank })
+  const plankAt = (x: number, y: number, z: number) => ({ x, y, z, before: world.getBlock(x, y, z), after: DECK })
   const taken = (x: number, z: number) => reserved.has(x + ',' + z) || !!world.blockerAt(x, z)
   if (spec.kind === 'dock') {
     const wet = (x: number, z: number) => blocks.isTagged(world.getBlock(x, world.surfaceY(x, z), z), '#core:liquid')
@@ -54,7 +58,7 @@ export function planSite(api: PluginApi, p: ProjectDef, near: Cell, from: Cell, 
           if (taken(x, z)) return 'other'
           if (wet(x, z)) return 'sea'
           const id = world.getBlock(x, world.surfaceY(x, z) - 1, z)
-          return id === plank || blocks.matches(id, p.ground ?? BEACH) ? 'sand' : 'other'
+          return id === DECK || blocks.matches(id, p.ground ?? BEACH) ? 'sand' : 'other'
         },
       },
       {

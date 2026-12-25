@@ -88,6 +88,7 @@ it('every tag a plugin reacts to an action by is carried by some action of the g
     'core:net_swings',
     'core:weeding',
     'core:hole_fills',
+    'core:lifts',
     'core:holes',
     'core:flower_watering',
     'core:tree_shakes',

@@ -255,24 +255,38 @@ export default definePlugin({
         api.entities.despawn(e)
       },
     })
+    /** Is it for the hands? (A can waters it, a shovel digs it up.) */
+    const byHand = ({ held }: InteractionContext) =>
+      !held || !(api.registry('items').isTagged(held, '#core:watering_cans') || api.registry('items').isTagged(held, '#core:shovels'))
+    const ripe = (p: NonNullable<Entity['crop']>) => {
+      const c = crops.get(p.crop)
+      return !!c && isRipe(c, p)
+    }
+    // not ripe yet: how long it takes is all there is
+    interactions.register({
+      id: 'farm:growing',
+      entity: 'crop',
+      priority: 21,
+      idle: true,
+      anim: 'pickup',
+      label: (ctx) => {
+        const p = ctx.target!.crop!
+        const c = crops.get(p.crop)
+        if (!c) return t('farm.pick')
+        if (!p.sheltered && !inSeason(c, api.time.season)) return t('farm.waiting', { name: cropName(c), seasons: seasonsText(c.seasons) })
+        return t('farm.growing', { name: cropName(c), days: daysToRipe(c, p) })
+      },
+      when: (ctx) => byHand(ctx) && !ripe(ctx.target!.crop!),
+      run: () => false,
+    })
     interactions.register({
       id: 'farm:pick',
       entity: 'crop',
       priority: 21,
       anim: 'pickup',
       sound: 'core:pickup',
-      label: (ctx) => {
-        const p = ctx.target!.crop!
-        const c = crops.get(p.crop)
-        if (!c || isRipe(c, p)) return t('farm.pick')
-        if (!p.sheltered && !inSeason(c, api.time.season)) return t('farm.waiting', { name: cropName(c), seasons: seasonsText(c.seasons) })
-        return t('farm.growing', { name: cropName(c), days: daysToRipe(c, p) })
-      },
-      when: (ctx) => {
-        const held = ctx.held ?? ''
-        const reg = api.registry('items')
-        return !reg.isTagged(held, '#core:watering_cans') && !reg.isTagged(held, '#core:shovels')
-      },
+      label: () => t('farm.pick'),
+      when: (ctx) => byHand(ctx) && ripe(ctx.target!.crop!),
       run: (ctx) => {
         const e = ctx.target!
         const p = e.crop!
