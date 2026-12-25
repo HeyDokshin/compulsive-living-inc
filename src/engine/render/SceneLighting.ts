@@ -26,7 +26,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
-import { createLightState, sampleLight, type LightState } from './dayCycle'
+import { createLightState, nightShare, sampleLight, type LightState } from './dayCycle'
 import { gloomLights, lightsOn } from './glow'
 import { puddleSky } from './puddles'
 import { RoomReflections } from './RoomReflections'
@@ -36,6 +36,7 @@ import { LAMP_STRIDE, LampList } from './lamps'
 import type { LampBounce } from './gi/LampBounce'
 import { penumbraScale, withPcss } from './pcss'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
+import { drawsShadows } from './shownIn'
 import { MAX_LAMPS } from './surfaceWeather'
 import { shadowHalf, type CullView } from './ViewCull'
 
@@ -135,6 +136,8 @@ export class SceneLighting {
   private readonly sunRight = new Vector3()
   private readonly sunUp = new Vector3()
   private readonly sunAt = new Vector3()
+  /** The square of the world the sun's shadow map covers. */
+  readonly square = { sun: this.sunDir, right: this.sunRight, up: this.sunUp, at: this.sunAt, half: 0 }
   private readonly pcssAvailable: boolean
 
   constructor(
@@ -149,6 +152,7 @@ export class SceneLighting {
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     const s = this.sun.shadow.camera
+    drawsShadows(s)
     s.near = 1
     s.far = 400
     this.sun.shadow.bias = -0.00035
@@ -197,10 +201,12 @@ export class SceneLighting {
     this.skyEnvKey = ''
   }
 
-  update(ctx: LightingUpdateContext): void {
+  /** `held`: nothing is drawn in this frame, the room's reflections neither. */
+  update(ctx: LightingUpdateContext, held = false): void {
     this.updateLight(ctx)
     this.updateLamps(ctx.target)
-    this.reflections.update(ctx.dt, this.cfg.fx.reflections, this.ambient)
+    if (held) this.reflections.clock.settled()
+    else this.reflections.update(ctx.dt, this.cfg.fx.reflections, this.ambient)
     if (this.cfg.fx.haze.volume) ctx.hdr?.setLamp(this.outdoors ? undefined : this.bulbs[0])
   }
 
@@ -226,6 +232,7 @@ export class SceneLighting {
       this.skyColor[2] = st.background.b
       puddleSky(this.skyColor, gloom, this.cfg.render.terrain.puddleDim, this.uniforms.terrain.uPuddleSky.value)
       this.skyLight(st, ctx)
+      this.closeNight(ctx)
     } else {
       if (this.cfg.fx.haze.volume) ctx.hdr?.setSunShafts(0, 0, 0, 1, 0, 0, 0)
       const az = MathUtils.degToRad(light.sunAzimuth)
@@ -241,6 +248,26 @@ export class SceneLighting {
       g.intensity
   }
 
+  private readonly moonTint = new Color()
+  private moonTintOf = ''
+
+  /** At night the lights of the sky and the moon grow as the view comes close: a face is made out, the far view stays dark (`light.closeNight`). */
+  private closeNight(ctx: LightingUpdateContext): void {
+    const c = this.cfg.light.closeNight
+    const night = this.outdoors ? nightShare(this.cfg.light.time) : 0
+    if (night <= 0) return
+    const zoom = this.cfg.camera.viewSize / 2 / Math.max(1e-3, ctx.cull.halfH)
+    const near = MathUtils.smoothstep(zoom, c.from, Math.max(c.from + 0.1, c.full))
+    const k = night * near * MathUtils.lerp(1, c.snow, Math.min(1, this.uniforms.snow.uSnow.value)) * (ctx.pipeline === 'hdr' ? 1 : c.plain)
+    // (only how strong they shine: what the water mirrors and the sky's own light are not worked out again for it)
+    const sky = 1 + (c.sky - 1) * k
+    this.probe.intensity *= sky
+    this.ambient.intensity *= sky
+    this.sun.intensity *= 1 + (c.moon - 1) * k
+    if (this.moonTintOf !== c.tint) this.moonTint.set((this.moonTintOf = c.tint))
+    this.sun.color.lerp(this.moonTint, k)
+  }
+
   private updateLamps(target: Vector3): void {
     const c = this.cfg.render.lamps
     // how many lights there are is part of every lit material's shader: while inside, the count stays
@@ -253,6 +280,7 @@ export class SceneLighting {
       b.shadow.radius = 3
       // a lamp's light sits inside its own shade: what is that close casts no shadow
       b.shadow.camera.near = 0.5
+      drawsShadows(b.shadow.camera)
       b.visible = false
       this.scene.add(b)
       this.bulbs.push(b)
@@ -443,6 +471,7 @@ export class SceneLighting {
       sc.right = sc.top = half
       sc.updateProjectionMatrix()
     }
+    this.square.half = half
     const texel = (2 * half) / render.shadowMapSize
     // PCSS: the radius carries texels of penumbra per unit of map depth; PCF: a fixed blur
     this.sun.shadow.radius =

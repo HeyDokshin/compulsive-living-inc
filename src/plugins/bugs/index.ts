@@ -9,8 +9,16 @@
  * keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { readyBugs } from './ready'
+import { haloSize, makeHalo, type Halo } from '@shared/halo'
 import { nightfall } from '@shared/nightfall'
 import {
+  bugTakeoff,
+  FLEE_RATE,
+  followPosture,
+  mixPosture,
+  newPosture,
+  type BugTakeoff,
   bugFleeModeForPlace,
   bugGaitFor,
   bugHopHeight,
@@ -152,9 +160,12 @@ export const Config = z.object({
   missScareRadius: z.number().min(0).max(10).default(2.5).meta({ label: 'scare radius: miss', step: 0.1 }),
   /** The net catches bugs this close to the swing point in front of the player. */
   netReach: z.number().min(0.3).max(3).default(1.8).meta({ label: 'net reach', step: 0.05 }),
-  scale: z.number().min(0.2).max(2).default(0.63).meta({ label: 'bug scale', step: 0.01 }),
+  scale: z.number().min(0.2).max(2).default(0.55).meta({ label: 'bug scale', step: 0.01 }),
   /** Brightness of glowing bugs (fireflies, moths) at night. */
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+  /** …and how wide their light is (× the species' own), at most what share of the picture's height. */
+  haloScale: z.number().min(0).max(2).default(0.75).meta({ label: 'halo size', step: 0.05 }),
+  haloMost: z.number().min(0.01).max(0.5).default(0.12).meta({ label: 'largest halo (share of the picture)', step: 0.01 }),
   flySpeed: z.number().min(0.1).max(6).default(1.1).meta({ label: 'fly speed', step: 0.1 }),
   crawlSpeed: z.number().min(0.05).max(3).default(0.35).meta({ label: 'crawl speed', step: 0.05 }),
   /** Seconds a bug stays before it may leave (when the player isn't close). */
@@ -168,12 +179,19 @@ export const Config = z.object({
   skimHeight: z.number().min(0).max(2).default(0.25).meta({ label: 'skim height', step: 0.05 }),
   skimSpan: z.number().min(0).max(2).default(0.5).meta({ label: 'skim span', step: 0.05 }),
   speedRamp: z.number().min(0).max(2).default(0.25).meta({ label: 'speed ramp (s)', step: 0.05 }),
+  /** Sitting down on a perch and taking off is spread over this long; a body turns and leans over in about this long (s). */
+  settleTime: z.number().min(0.01).max(2).default(0.28).meta({ label: 'takes off, sits down (s)', step: 0.02 }),
+  leanTime: z.number().min(0.01).max(1).default(0.12).meta({ label: 'leans over (s)', step: 0.01 }),
+  /** Frightened, it crouches this long before it springs off (s), and turns away this fast (rad/s). A new one grows out this long (s). */
+  crouch: z.number().min(0).max(1).default(0.09).meta({ label: 'crouches (s)', step: 0.01 }),
+  fleeTurn: z.number().min(1).max(60).default(14).meta({ label: 'turns away (rad/s)', step: 1 }),
+  growIn: z.number().min(0.01).max(3).default(0.5).meta({ label: 'grows in (s)', step: 0.05 }),
   /** The slowest a flier gets while easing in and out (share of its speed). */
   easeFloor: z.number().min(0.01).max(1).default(0.12).meta({ label: 'ease floor', step: 0.01 }),
   /** How each body plan moves: speed, pauses (a hover in the air), wing beat, bobbing, sway, hops. */
   gaits: z
     .object({
-      butterfly: gait({ speed: 0.8, wing: [9, 1.0, 0.4], bob: [0.07, 4.6], lean: 0.14, glide: 0.22 }),
+      butterfly: gait({ speed: 0.8, wing: [9, 1.2, 0.45], bob: [0.07, 4.6], lean: 0.14, glide: 0.22 }),
       moth: gait({ speed: 1, wing: [17, 0.75, 0.3], bob: [0.04, 7], lean: 0.1, glide: 0.08 }),
       bee: gait({ speed: 0.9, pause: [0.3, 1.2], wing: [70, 0.35, 0], bob: [0.02, 6], lean: 0.1, look: 0.25 }),
       dragonfly: gait({ speed: 2.6, pause: [0.7, 2], wing: [55, 0.16, 0], bob: [0.012, 3], lean: 0.07, look: 0.5 }),
@@ -187,6 +205,12 @@ export const Config = z.object({
 })
 type Config = z.infer<typeof Config>
 
+/** The light round a bug: one with a lantern of its own is a point of light in a soft glow, a pale moth only glimmers (its wings are to be seen). */
+const LANTERN = { core: 1, point: 0.2, soft: 0.5, fall: 2.6 }
+/** How far behind its middle a bug has it, and how far before that, towards the lens (blocks). */
+const TAIL = 0.12
+const BEFORE = 0.2
+const PALE = { core: 0, point: 0.2, soft: 0.6, fall: 2.2 }
 const PLACES = ['flowers', 'trees', 'air', 'ground', 'rocks', 'water', 'beach'] as const
 type Place = (typeof PLACES)[number]
 
@@ -206,7 +230,7 @@ interface Bug {
   hop: number
   /** Wing parts of a rigged bug (flap), if any. */
   wings: [Obj, Obj] | null
-  halo: InstanceType<Three['Sprite']> | null
+  halo: Halo | null
   x: number
   y: number
   z: number
@@ -214,6 +238,13 @@ interface Bug {
   home: { x: number; y: number; z: number }
   host: Entity | null
   heading: number
+  /** Where it flees to. */
+  away: number
+  /** Wing beats so far (rad), how much it flies (0 sits … 1), how much of it has grown in, and how it holds itself. */
+  beat: number
+  aloft: number
+  grown: number
+  held: BugPosture
   tx: number
   ty: number
   tz: number
@@ -243,8 +274,6 @@ export default definePlugin({
     // indoors only the room is drawn
     group.visible = !api.interiors.current
     api.events.on('interior:changed', ({ id }) => void (group.visible = !id))
-    const haloTexture = new T.CanvasTexture(haloCanvas())
-    api.onDispose(() => haloTexture.dispose())
     const bugs: Bug[] = []
     const hosts = new Set<Entity>()
 
@@ -324,6 +353,7 @@ export default definePlugin({
 
     // on a flower, bugs that crawl (#collection:crawlers) walk about it instead of hovering; over water only the winged fly
     const species = api.registry('collection:species')
+    readyBugs(api)
     const flies = (s: SpeciesDef, place: Place, winged: boolean) =>
       place === 'air' || (place === 'flowers' && !species.isTagged(s.id, '#collection:crawlers')) || (place === 'water' && winged)
 
@@ -341,17 +371,7 @@ export default definePlugin({
         const wingR = rigged ? obj.getObjectByName('wingR') : undefined
         let halo: Bug['halo'] = null
         if (species.glow) {
-          halo = new T.Sprite(
-            new T.SpriteMaterial({
-              map: haloTexture,
-              color: species.glow.color,
-              transparent: true,
-              depthWrite: false,
-              blending: T.AdditiveBlending,
-              opacity: 0,
-            }),
-          )
-          halo.scale.setScalar(species.glow.size)
+          halo = makeHalo(api.render, species.glow.color, species.glow.pulse ? LANTERN : PALE)
           group.add(halo)
         }
         const flier = flies(species, place, !!(wingL && wingR))
@@ -374,6 +394,12 @@ export default definePlugin({
           home: { x: spot.x, y: spot.y, z: spot.z },
           host: spot.host,
           heading: spot.heading,
+          away: spot.heading,
+          // (they face every way: no two beat together)
+          beat: spot.heading * 3,
+          aloft: place === 'air' || (flier && place === 'water') ? 1 : 0,
+          grown: 0,
+          held: newPosture(),
           tx: spot.x,
           ty: spot.y,
           tz: spot.z,
@@ -420,8 +446,7 @@ export default definePlugin({
       if (b.host) hosts.delete(b.host)
       b.host = null
       const p = player()
-      const away = p ? Math.atan2(b.x - p.transform.x, b.z - p.transform.z) : b.heading
-      b.heading = away
+      b.away = p ? Math.atan2(b.x - p.transform.x, b.z - p.transform.z) : b.heading
       b.flying = b.fleeMode === 'takeoff'
     }
 
@@ -516,28 +541,29 @@ export default definePlugin({
         b.landing = false
         b.fleeing += dt
         const dur = b.fleeMode === 'hide' ? 1.1 : 2.2
+        const off = bugTakeoff(b.fleeing, cfg.crouch, cfg.speedRamp, dur, spring)
+        b.heading = smoothBugHeading(b.heading, b.away, cfg.fleeTurn, dt)
         if (b.fleeMode === 'takeoff') {
-          const speed = cfg.flySpeed * 3
+          const speed = cfg.flySpeed * 3 * off.speed
           b.x += Math.sin(b.heading) * speed * dt
           b.z += Math.cos(b.heading) * speed * dt
-          b.y += dt * 1.75
+          b.y += dt * 1.75 * off.speed
         } else if (b.fleeMode === 'dart') {
-          const speed = cfg.crawlSpeed * 6.5
+          const speed = cfg.crawlSpeed * 6.5 * off.speed
           b.x += Math.sin(b.heading) * speed * dt
           b.z += Math.cos(b.heading) * speed * dt
         } else if (b.fleeMode === 'hide') {
-          const speed = cfg.crawlSpeed * 2.4
+          const speed = cfg.crawlSpeed * 2.4 * off.speed
           b.x += Math.sin(b.heading) * speed * dt
           b.z += Math.cos(b.heading) * speed * dt
           b.y -= dt * 0.18
         } else {
           const zig = b.heading + Math.sin(b.t * 14) * 0.35
-          const speed = cfg.crawlSpeed * 5
+          const speed = cfg.crawlSpeed * 5 * off.speed
           b.x += Math.sin(zig) * speed * dt
           b.z += Math.cos(zig) * speed * dt
         }
-        const k = Math.max(0, 1 - b.fleeing / dur)
-        place(b, s * k, flyer || b.flying)
+        place(b, s * off.size, flyer || b.flying, dt, off.squash)
         return
       }
       const g = cfg.gaits[b.gait]
@@ -590,6 +616,7 @@ export default definePlugin({
             b.rest -= dt
             if (b.rest <= 0) {
               b.flying = true
+              b.since = 0
               b.rest = -(2 + Math.random() * 3)
             }
           } else {
@@ -598,7 +625,7 @@ export default definePlugin({
             b.tx = b.home.x + Math.sin(a) * 0.55
             b.tz = b.home.z + Math.cos(a) * 0.55
             b.ty = b.home.y + 0.35 + Math.sin(b.t * 3.1) * 0.15
-            moveTo(b, cfg.flySpeed * g.speed, dt)
+            moveTo(b, cfg.flySpeed * g.speed * (cfg.speedRamp > 0 ? Math.min(1, b.since / cfg.speedRamp) : 1), dt)
             b.y += (b.ty - b.y) * Math.min(1, dt * 3)
             if (b.rest >= 0) b.landing = true
           }
@@ -635,7 +662,7 @@ export default definePlugin({
           // trees and rocks: sit still, now and then a little shuffle
           b.y = b.home.y + (b.place === 'trees' ? Math.sin(b.t * 0.7) * 0.04 : 0)
       }
-      place(b, s, b.flying)
+      place(b, s, b.flying, dt)
     }
 
     /** Start towards (tx, tz). */
@@ -657,19 +684,33 @@ export default definePlugin({
       return d - step
     }
 
-    const posture: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0, yaw: 0, squash: 1, stretch: 1 }
-    const place = (b: Bug, s: number, flying: boolean) => {
+    const aloft = newPosture()
+    const perched = newPosture()
+    const spring: BugTakeoff = { speed: 0, size: 1, squash: 1 }
+    const toLens = new T.Vector3()
+    const place = (b: Bug, size: number, flying: boolean, dt: number, squash = 1) => {
       const o = b.obj
       const g = cfg.gaits[b.gait]
       // how far through a hop it is, where it hops
       const hopAt = !flying && b.moving && g.hop > 0 && b.span > 0 ? 1 - b.leg / b.span : -1
-      computeBugPosture(b.place, flying, b.fleeing, b.species.flap, g, b.moving, b.t, posture, hopAt)
-      posture.bobY += b.fleeing ? 0 : b.hop
+      b.beat += g.wingRate * (b.fleeing ? FLEE_RATE : 1) * dt
+      b.grown = Math.min(1, b.grown + dt / cfg.growIn)
+      const s = size * b.grown * (2 - b.grown)
+      const step = dt / cfg.settleTime
+      b.aloft = flying ? Math.min(1, b.aloft + step) : Math.max(0, b.aloft - step)
+      // (in between it does a little of both: the wings open as it lets go of the flower)
+      const wanted = b.aloft > 0 ? computeBugPosture(b.place, true, b.fleeing, b.species.flap, g, b.moving, b.t, aloft, -1, b.beat) : perched
+      if (b.aloft < 1) {
+        computeBugPosture(b.place, false, b.fleeing, b.species.flap, g, b.moving, b.t, perched, hopAt)
+        if (b.aloft > 0) mixPosture(wanted, perched, 1 - b.aloft)
+      }
+      const posture = followPosture(b.held, wanted, 1 - Math.exp(-dt / cfg.leanTime))
+      const high = posture.bobY + (b.fleeing ? 0 : b.hop)
       const lift = b.place === 'water' ? 0 : api.render.ground.lift(b.x, b.z)
-      o.position.set(b.x, b.y + lift + posture.bobY, b.z)
+      o.position.set(b.x, b.y + lift + high, b.z)
       o.rotation.set(posture.roll, b.heading - Math.PI / 2 + posture.yaw, b.place === 'trees' && !b.fleeing ? 1.25 : posture.pitch)
       // (the body runs along its own x)
-      o.scale.set(s * posture.stretch, s * posture.squash, s)
+      o.scale.set(s * posture.stretch, s * posture.squash * squash, s)
       if (b.wings) {
         b.wings[0].rotation.x = posture.wingAmp
         b.wings[1].rotation.x = -posture.wingAmp
@@ -677,9 +718,14 @@ export default definePlugin({
       if (b.halo) {
         const g = b.species.glow!
         const pulse = g.pulse ? 0.55 + 0.45 * Math.sin(b.t * 3.1) : 1
-        b.halo.position.set(b.x, b.y + lift + posture.bobY + 0.12, b.z)
+        // (a lantern is at the tail, and before it: inside the body it would not be seen; the rest glimmer all over)
+        const back = g.pulse ? TAIL * (s / cfg.scale) : 0
+        const at = b.halo.position
+        at.set(b.x - Math.sin(b.heading) * back, b.y + lift + high + (g.pulse ? 0.03 : 0.12), b.z - Math.cos(b.heading) * back)
+        if (g.pulse) at.add(toLens.copy(api.render.camera.camera.position).sub(at).setLength(BEFORE))
         b.halo.material.opacity = Math.min(1, cfg.glow * nightfall(api.time.sunHour) * pulse * (s / cfg.scale))
-        b.halo.visible = b.halo.material.opacity > 0.01
+        b.halo.scale.setScalar(haloSize(g.size * cfg.haloScale, cfg.haloMost, api.render.camera.halfHeight))
+        b.halo.visible = b.halo.material.opacity > 0.01 && api.render.inView(b.x, b.y + lift, b.z, 1)
       }
     }
 
@@ -692,17 +738,3 @@ export default definePlugin({
     })
   },
 })
-
-/** A soft round light: white center fading out (tinted per species by the sprite color). */
-function haloCanvas(): HTMLCanvasElement {
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  grad.addColorStop(0, 'rgba(255,255,255,0.95)')
-  grad.addColorStop(0.25, 'rgba(255,255,255,0.45)')
-  grad.addColorStop(1, 'rgba(255,255,255,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 64, 64)
-  return c
-}

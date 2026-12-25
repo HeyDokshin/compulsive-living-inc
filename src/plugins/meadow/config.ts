@@ -29,6 +29,14 @@ export const Config = z.object({
   sway: z.number().min(0).max(0.5).default(0.06).meta({ step: 0.01 }),
   pushRadius: z.number().min(0.1).max(3).default(0.65).meta({ label: 'push radius', step: 0.05 }),
   pushStrength: z.number().min(0).max(2).default(1).meta({ label: 'push strength', step: 0.05 }),
+  /** …and how far aside the top of each goes (blocks): a tall flower farther than the grass, so that no leg shows through it. */
+  push: z
+    .object({
+      grass: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
+      blooms: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
+      bushes: z.number().min(0).max(1).default(0.3).meta({ step: 0.01 }),
+    })
+    .prefault({}),
   /** Where walkers went the grass stays pressed and stands back up: the square kept around the focus (cells, block
    * per cell), how many seconds the grass takes to rise (time constant), how deep a step presses (0 … 1). */
   trace: z
@@ -47,9 +55,33 @@ export const Config = z.object({
   grassTip: z
     .object({ spring: color().default('#b4d274'), summer: color().default('#a0c460'), autumn: color().default('#d6b458'), winter: color().default('#94a060') })
     .prefault({}),
+  /** The roots take the lawn's own colour under them (its patches, its season): how much of it, whose colour, and what that is multiplied by (the ground's picture is darker and warmer than its colour). */
+  soil: z
+    .object({
+      share: z.number().min(0).max(1).default(1).meta({ label: 'root like the lawn', step: 0.05 }),
+      block: z.string().default('core:grass'),
+      tone: color().default('#cfd195'),
+    })
+    .prefault({}),
+  /**
+   * How much of the corners' shade (ambient occlusion) thin plants take at the root and at the tip: that shade is worked out
+   * from the picture's depth, takes a blade leaning over for a ceiling and blackens it.
+   */
+  shade: z
+    .object({
+      root: z.number().min(0).max(1).default(0.6).meta({ label: 'corner shade at the root', step: 0.05 }),
+      tip: z.number().min(0).max(1).default(0.1).meta({ label: 'corner shade at the tip', step: 0.05 }),
+    })
+    .prefault({}),
   grassDry: color().default('#d4c36e'),
   dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),
-  cloverColors: z.object({ root: color().default('#5b9a42'), tip: color().default('#92c966') }).prefault({}),
+  cloverColors: z
+    .object({
+      root: color().default('#5b9a42'),
+      tip: color().default('#92c966'),
+      heads: z.array(color()).length(4).default(['#f6f1e6', '#f3d5de', '#e9a9c0', '#f6f1e6']),
+    })
+    .prefault({}),
   stone: z.object({ root: color().default('#8c8880'), tip: color().default('#d4cfc4') }).prefault({}),
   shell: z.object({ root: color().default('#e7b9a2'), tip: color().default('#fbefe4') }).prefault({}),
   reed: z.object({ root: color().default('#5e8b46'), tip: color().default('#bfcc7e'), head: color().default('#7a4a2b') }).prefault({}),
@@ -199,26 +231,27 @@ export const Config = z.object({
     .prefault({}),
   /** Below this vegetation density (the quality level's) plants are drawn by their light copies alone, where they have one. */
   lightBelow: z.number().min(0).max(2).default(0.8).meta({ label: 'light copies below', step: 0.05 }),
-  /** Above it: the full models beside where the camera looks, the light copies elsewhere. */
-  detail: z
+  /** Above it: full models where a block takes at least this many pixels of the picture, light copies where it looks smaller. */
+  fullPixels: z.number().min(0).max(400).default(140).meta({ label: 'full models from px a block', step: 5 }),
+  /** Round where the camera looks (blocks) the grass is drawn blade by blade, with midribs and small ones between; it needs a block to be this many pixels of the picture. */
+  close: z
     .object({
-      /** Regions within this many blocks of where the camera looks are drawn in full. */
-      distance: z.number().min(0).max(64).default(6).meta({ label: 'full models within', step: 1 }),
-      /** How far past that line a region keeps what it shows (blocks). */
-      slack: z.number().min(0).max(8).default(1).meta({ step: 0.25 }),
-      /** …and only when a block is at least this many pixels of the picture: from high above, light copies everywhere. */
-      pixels: z.number().min(0).max(400).default(140).meta({ label: 'full models from px a block', step: 5 }),
+      distance: z.number().min(0).max(24).default(6).meta({ label: 'fine grass within', step: 0.5 }),
+      pixels: z.number().min(0).max(400).default(90).meta({ label: 'fine grass from px a block', step: 5 }),
+      /** Where the quality draws a smaller share of the plants than this (Low), there is none. */
+      least: z.number().min(0).max(1).default(0.5).meta({ label: 'fine grass from share of plants', step: 0.05 }),
+      /** …and the light tufts, all the grass there is then, are that much bigger: so many blades more, a blade so many times wider than a fine one, so many times taller. */
+      alone: z
+        .object({
+          width: z.number().min(1).max(4).default(2.1).meta({ step: 0.05 }),
+          height: z.number().min(0.5).max(2).default(1.3).meta({ step: 0.05 }),
+          blades: z.number().int().min(0).max(8).default(2).meta({ step: 1 }),
+        })
+        .prefault({}),
     })
     .prefault({}),
-  /**
-   * Region size (blocks) of the grass/meadow meshes: whole regions out of the picture are skipped. The picture is
-   * some 7 blocks across at the usual zoom: at 16 a third more triangles are drawn for a quarter fewer draws.
-   */
+  /** Side of the regions (blocks) in which only a few kinds of flowers and lilies grow. */
   region: z.number().int().min(8).max(128).default(8).meta({ step: 8 }),
-  regionSparse: z.number().int().min(8).max(128).default(48).meta({ label: 'region of sparse plants', step: 8 }),
-  /** Plants whose models are all under `lightTriangles` triangles go by this larger region: skipping them saves little, drawing them apart costs draws. */
-  regionLight: z.number().int().min(8).max(128).default(16).meta({ label: 'region of light plants', step: 8 }),
-  lightTriangles: z.number().int().min(0).max(5000).default(120).meta({ label: 'light plant (triangles)', step: 10 }),
   /** Top blocks that make a lawn, and a beach. */
   lawn: z.string().default('#core:flora_soil'),
   beach: z.string().default('#core:beach'),

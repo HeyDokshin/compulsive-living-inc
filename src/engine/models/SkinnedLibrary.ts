@@ -1,32 +1,24 @@
 import type { SceneUniforms } from '../render/SceneUniforms'
-import { Box3, Group, Vector3, type AnimationClip, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
+import { Box3, Group, Vector3, type AnimationClip, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
+import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
+import { HANG, addFists, addHandSocket, armStand, palmsOf, spreadArms, trayTurn } from './hands'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
-import {
-  THIGH,
-  BREATH,
-  GLANCE,
-  LEAN,
-  PITCH,
-  SWAY,
-  addHandSocket,
-  borrowClips,
-  disposeTemplate,
-  handTurn,
-  measureStride,
-  plain,
-  rootBone,
-} from './skinnedTemplate'
-import type { Blending, Template } from './skinnedTypes'
+import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone } from './skinnedTemplate'
+import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
+import { setKinds } from './skinKinds'
+import { furGeometry, furLayers, SkinFur, type FurNow } from './skinFur'
+import { createSkinFace, restingEyes } from '../render/skinFace'
+import { skinSurface } from '../render/skinSurface'
 
 export type { Blending, SkinnedAnim } from './skinnedTypes'
 
@@ -37,10 +29,12 @@ const STEADY_IDLE = 0.45
 const STEADY = 0.045
 /** Something worn tilts as if its weight hung this far under it (the file's units). */
 const WEAR_REACH = 0.25
+/** Where the eyes are, more or less (the file's units above the ground). */
+const EYE_LEVEL = 1.4
 
 /**
- * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, shared geometry,
- * materials and clips), the clips' root motion pinned (the entity moves, not the animation).
+ * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, face and materials, shared
+ * geometry, pictures and clips), the clips' root motion pinned (the entity moves, not the animation).
  * The file loads asynchronously; the view is an empty group until it is ready.
  */
 export class SkinnedLibrary {
@@ -48,6 +42,9 @@ export class SkinnedLibrary {
   private loaded: Template[] = []
   private epoch = 0
   private closed = false
+  private readonly eyes = new Set<EyeSlot>()
+  /** Everyone's fur at this zoom. */
+  readonly fur: FurNow = { layers: 0, grown: 0 }
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Shared by every character. */
@@ -75,6 +72,14 @@ export class SkinnedLibrary {
     return !!this.models.get(id)?.skinned
   }
 
+  /** Everyone's eyes and mouth, for the plugin that plays them. */
+  eachEyes(fn: (slot: EyeSlot) => void): void {
+    for (const s of this.eyes) {
+      if ((s.root.userData.skinned as Anim).disposed) this.eyes.delete(s)
+      else fn(s)
+    }
+  }
+
   create(id: string, part?: (slot: string) => Object3D | undefined): Object3D {
     const group = new Group()
     group.name = id
@@ -94,6 +99,23 @@ export class SkinnedLibrary {
       if (epoch !== this.epoch) return this.fill(id, group, anim, part)
       if (!t) return
       const body = cloneSkinned(t.scene)
+      const fur = new SkinFur(this.fur)
+      const eyes: EyeSlot = {
+        root: group,
+        height: t.scale * EYE_LEVEL,
+        pose: restingEyes(),
+        get gaze() {
+          return anim.gazeTarget
+        },
+      }
+      const face = t.face?.()
+      const own: Material[] = []
+      const mine = (m: Material): Material => {
+        m.userData.own = true
+        own.push(m)
+        return m
+      }
+      const furry: Array<[SkinnedMesh, Coat]> = []
       const worn: Hanging[] = []
       const fit = this.models.get(id)?.skinned?.attachment
       if (fit && part) {
@@ -111,14 +133,28 @@ export class SkinnedLibrary {
       body.traverse((o) => {
         if ((o as Mesh).isMesh) {
           o.castShadow = true
+          if (isSkinned(o as Mesh)) castAs(o as Mesh, 'skinned')
+          const coat = face && t.coats?.get((o as Mesh).material)
+          if (coat) {
+            ;(o as Mesh).material = mine(coat.make(face))
+            o.onBeforeRender = () => face.pose(eyes.pose)
+            if (coat.fur) furry.push([o as SkinnedMesh, coat])
+          }
           o.receiveShadow = true
           // the skeleton moves the mesh past its bind-pose bounds: never culled by those
           o.frustumCulled = false
         }
       })
+      // (after the walk above: the layers are no bodies)
+      for (const [skin, coat] of furry) {
+        const layers = furLayers()
+        fur.add(skin, coat.fur!, mine(coat.make(face!, layers)), layers)
+      }
+      group.userData.skinFur = fur
+      if (face) this.eyes.add(eyes)
       addHandSocket(body, t)
       group.add(body)
-      anim.bind(body, t, worn)
+      anim.bind(body, t, worn, own)
     })
   }
 
@@ -165,11 +201,20 @@ export class SkinnedLibrary {
         }
         clips.set(clip.name, clip)
       }
+      const k = def.skinned
+      const coats: NonNullable<Template['coats']> = new Map()
+      const plain = createSkinFace(k)
       scene.traverse((o) => {
         const m = o as Mesh
-        if (m.isMesh) m.material = plain(this.uniforms, m.material as MeshStandardMaterial)
+        if (!m.isMesh) return
+        const src = m.material as MeshStandardMaterial
+        setKinds(m.geometry, src.map, this.light ? undefined : k.surfaces)
+        const coat: Coat = { make: (face, fur) => skinSurface(this.uniforms, src, face, fur), fur: null }
+        // (this one keeps the pictures for all of them, and frees them with the template)
+        m.material = coat.make(plain)
+        coats.set(m.material, coat)
+        src.dispose()
       })
-      const k = def.skinned
       let roles = k.clips
       const loops = [roles.idle ?? 'idle', roles.walk ?? 'walk', roles.run ?? 'run']
       for (const clip of clips.values()) {
@@ -205,45 +250,65 @@ export class SkinnedLibrary {
       const holding = k.hold ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.hold : undefined) ?? {}
       const grabbing = k.grab ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.grab : undefined) ?? {}
       const idle = clips.get(roles.idle ?? 'idle')
+      const scale = k.height / Math.max(0.01, size.y)
+      const palms = palmsOf(scene, scale)
       for (const [name, move] of Object.entries(moves)) {
-        if (root) clips.set(name, buildMove(name, move, scene, root, idle))
+        if (root) clips.set(name, buildMove(name, move, scene, root, idle, palms))
         hits[name] = move.hit * move.seconds
       }
       const pose = standing(scene, idle)
-      const hold = overlays(scene, pose, holding)
-      const grab = overlays(scene, pose, grabbing)
-      const breath = overlays(scene, pose, BREATH)
-      const lean = overlays(scene, pose, LEAN)
-      const pitch = overlays(scene, pose, PITCH)
-      const glance = overlays(scene, pose, GLANCE)
-      const sway = overlays(scene, pose, SWAY)
+      const turns = { hold: holding, grab: grabbing, ...OWN_LAYS }
+      const lays = Object.fromEntries(LAYS.map((name) => [name, overlays(scene, pose, turns[name])])) as Template['lays']
       // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
-      const grip = handTurn(scene, pose.stand, hold)
-      const scale = k.height / Math.max(0.01, size.y)
-      const walkStride = measureStride(scene, clips.get(roles.walk ?? 'walk')) * scale
-      const runStride = measureStride(scene, clips.get(roles.run ?? 'run')) * scale
+      const arms = k.arms ? spreadArms(scene, pose, k.arms) : []
+      const grip = handTurn(scene, pose.stand, [...arms, ...lays.hold])
+      const up = trayTurn(scene)
+      const tray = { turn: up, grip: handTurn(scene, pose.stand, [...arms, ...lays.hold, ...up]) }
+      const down = overlays(scene, pose, HANG)
+      const hang = { turn: down, grip: handTurn(scene, pose.stand, [...arms, ...down]) }
+      const soles = solesOf(scene, bounds.min.y)
+      const steps = (role: string) => {
+        const s = measureSteps(scene, clips.get(roles[role] ?? role), soles, bounds.min.y, role)
+        return { ...s, stride: s.stride * scale }
+      }
+      const walk = clips.get(roles.walk ?? 'walk')
+      const leg = ['shinL', 'footL'].reduce((sum, n) => sum + (scene.getObjectByName(n)?.position.length() ?? 0), 0)
+      if (walk && k.clipsFrom) clips.set(walk.name, goodStride(scene, walk, soles, bounds.min.y, leg))
+      const idleRise = steps('idle').rise
+      const walkSteps = steps('walk')
+      const runSteps = steps('run')
       // (last: the clips and moves above are for the bones of the file)
       const soft = addSoftBones(scene, k.soft ?? [])
+      const fists = addFists(scene, scale)
+      // (fur after them: it hangs on the same bones as the ears and the tail it grows on)
+      if (!this.light)
+        scene.traverse((o) => {
+          const coat = coats.get((o as Mesh).material)
+          if (coat) coat.fur = furGeometry((o as Mesh).geometry)
+        })
       return {
         scene,
+        face: () => createSkinFace(k),
+        coats,
         clips,
         hits,
-        hold,
-        grab,
-        breath,
-        lean,
-        pitch,
-        glance,
-        sway,
+        lays,
+        arms,
+        still: armStand(scene, pose.stand),
         soft,
         grip,
+        tray,
+        hang,
+        fists,
         scale,
         sole: bounds.min.y,
+        soles,
         roles,
         walkPace: k.walkPace,
         runPace: k.runPace,
-        walkStride,
-        runStride,
+        idleRise,
+        walkSteps,
+        runSteps,
       }
     } catch (e) {
       log.error(`model "${id}":`, e)

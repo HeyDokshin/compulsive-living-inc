@@ -6,6 +6,8 @@ export interface Slide {
   at: number
   /** Let go early: it goes back to the place it came from. */
   back: boolean
+  /** What of the last tick was left over at the place ahead: the next step begins with it, or it would slow down there. */
+  past: number
 }
 
 export interface Box {
@@ -59,6 +61,8 @@ export function slide(s: Slide, step: number, held: boolean, settle: number): bo
     s.at = Math.max(0, s.at - step * settle)
     return s.at === 0
   }
-  s.at = Math.min(1, s.at + step * (held ? 1 : settle))
+  const to = s.at + step * (held ? 1 : settle)
+  s.past = Math.max(0, to - 1)
+  s.at = Math.min(1, to)
   return s.at === 1
 }

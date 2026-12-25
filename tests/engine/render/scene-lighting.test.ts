@@ -65,6 +65,35 @@ describe('the lighting of a scene', () => {
     waterMaterial.dispose()
   })
 
+  it('lets one see close by at night, and leaves the day, the far view and a room as they were', () => {
+    const { cfg, lighting, frame, waterMaterial } = setup()
+    const view = (zoom: number) => void (cfg.camera.viewSize = 20 * zoom) // (the view here is 10 blocks up and down)
+    const lit = (hour: number, zoom: number) => {
+      cfg.light.time = hour
+      view(zoom)
+      frame()
+      return [lighting.probe.intensity, lighting.sun.intensity] as const
+    }
+    const far = lit(23, 1.8)
+    const near = lit(23, 5.8)
+    expect(far[0]).toBe(1)
+    expect(near[0]).toBeCloseTo(cfg.light.closeNight.sky)
+    expect(near[1]).toBeCloseTo(far[1] * cfg.light.closeNight.moon)
+    const between = lit(23, 4)[0]
+    expect(between).toBeGreaterThan(1.1)
+    expect(between).toBeLessThan(near[0] - 0.1)
+    for (const hour of [6, 12, 18]) expect(lit(hour, 5.8)).toEqual(lit(hour, 1.8))
+    // snow is bright enough by itself
+    const { uSnow } = (lighting as unknown as { uniforms: ReturnType<typeof createSceneUniforms> }).uniforms.snow
+    uSnow.value = 1
+    expect(lit(23, 5.8)[0]).toBeLessThan(1 + (near[0] - 1) * 0.5)
+    uSnow.value = 0
+    lighting.outdoors = false
+    expect(lit(23, 5.8)[0]).toBe(1)
+    lighting.dispose()
+    waterMaterial.dispose()
+  })
+
   it('gives a room its bulb, and frees the bulb’s shadow map when the camera is back in the open', () => {
     const { lighting, frame, waterMaterial } = setup()
     frame()

@@ -163,7 +163,7 @@ export function setupShopRoom(
         if (def.lamp) lanterns.push({ wall, x: thing.x, y: thing.y + 0.2, z: thing.z })
       }
     }
-    for (const [wall, things] of by) dressed.push({ wall, obj: api.render.add(api.render.models.still(things)) })
+    for (const [wall, things] of by) dressed.push({ wall, obj: api.render.add(api.render.models.still(things), { cull: true }) })
     layLight()
   }
   // the light painted on the floor and the tops: it brightens what is under it, so the wood keeps its grain
@@ -213,7 +213,7 @@ export function setupShopRoom(
         blendDstAlpha: T.OneFactor,
       }),
     )
-    const mesh = api.render.add(new T.Mesh(geo, mat))
+    const mesh = api.render.add(new T.Mesh(geo, mat), { cull: true })
     mesh.position.set(p.x0, FLOOR + 1, p.z0)
     mesh.renderOrder = 3
     mesh.visible = false
@@ -237,7 +237,7 @@ export function setupShopRoom(
   }
 
   // --- the goods on display ------------------------------------------------------------------------
-  const group = api.render.add(new T.Group())
+  const group = api.render.add(new T.Group(), { cull: true })
   group.visible = false
   const goodsView = new Display(api, opts.showing)
   group.add(goodsView.object)
@@ -309,7 +309,7 @@ export function setupShopRoom(
         keeper.position.set(k.x + 1.5, FLOOR + 1, k.z - 1)
         goal.x = keeper.position.x
         goal.z = keeper.position.z
-        group.parent?.add(keeper)
+        group.add(keeper)
       }
       const keeper = tosha.obj
       for (const pl of players) {

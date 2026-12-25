@@ -309,13 +309,13 @@ def bee(abdomen, bands, thorax, collar=None, waist=False, eyes=1, feelers=2, win
 
 
 add('bumblebee', bee((7.4, 5.4, 6.0), lambda x: 'w' if x <= 1 else 'k' if x <= 3 else 'a' if x <= 5 else 'k', (4.6, 5.0, 5.6), collar='a', wings=(7, 4, 0.6)),
-    {'a': '#ffd23a', 'k': '#322a2c', 'w': '#fbf6ea', 'f': '#3c3234', 'e': '#1a1618', 'l': '#2a2224', 'G': '#eef6fc', 'V': '#c4d6e4'})
+    {'a': '#ffd23a', 'k': '#322a2c', 'w': '#fbf6ea', 'f': '#3c3234', 'e': '#1a1618', 'l': '#2a2224', 'G': '#eef6fc', 'V': '#c4d6e4'}, glassy=0.4)
 add('honeybee', bee((7.6, 4.0, 4.2), lambda x: 'k' if x % 2 == 0 else 'a', (4.0, 4.0, 4.4), wings=(8, 4, 0.6)),
-    {'a': '#f0a83a', 'k': '#5a3a26', 'f': '#b08a52', 'e': '#2a1e18', 'l': '#4a3222', 'G': '#f2f8fc', 'V': '#cfdce6'})
+    {'a': '#f0a83a', 'k': '#5a3a26', 'f': '#b08a52', 'e': '#2a1e18', 'l': '#4a3222', 'G': '#f2f8fc', 'V': '#cfdce6'}, glassy=0.4)
 add('wasp', bee((8.0, 3.6, 3.6), lambda x: 'k' if x in (0, 3, 6) else 'a', (4.0, 3.8, 3.8), collar='a', waist=True, feelers=3, wings=(9, 4, 0.75), sting=True, face='a'),
-    {'a': '#ffe22e', 'k': '#2a2426', 'f': '#2a2426', 'e': '#1a1618', 'l': '#f0c02a', 'G': '#f4f6ee', 'V': '#d2c8a8'})
+    {'a': '#ffe22e', 'k': '#2a2426', 'f': '#2a2426', 'e': '#1a1618', 'l': '#f0c02a', 'G': '#f4f6ee', 'V': '#d2c8a8'}, glassy=0.4)
 add('hoverfly', bee((6.0, 2.6, 4.2), lambda x: 'k' if x in (1, 3, 5) else 'a', (3.4, 3.2, 3.8), eyes=2, feelers=1, wings=(7, 4, 0.35)),
-    {'a': '#ffb936', 'k': '#3a2e2a', 'f': '#8a7440', 'e': '#8c3226', 'l': '#5a4632', 'G': '#eef8fc', 'V': '#c2d8e2'})
+    {'a': '#ffb936', 'k': '#3a2e2a', 'f': '#8a7440', 'e': '#8c3226', 'l': '#5a4632', 'G': '#eef8fc', 'V': '#c2d8e2'}, glassy=0.4)
 
 
 # --- dragonflies, damselflies, lacewings ---------------------------------------------------------------
@@ -368,15 +368,15 @@ def netwing(abdomen=14, stout=True, eyes='joined', wings=((15, 2, 9, 0.0), (12, 
 
 
 DARTER = {'w': '#b8ecf6', 'l': '#22323e', 'G': '#e2f4fc', 'V': '#b4d8ec', 'P': '#4a6076'}
-add('dragonfly', netwing(), {'a': '#3cc2ea', 'b': '#1f6f9e', 'e': '#1d8a74', **DARTER}, gloss={'e': 0.8})
+add('dragonfly', netwing(), {'a': '#3cc2ea', 'b': '#1f6f9e', 'e': '#1d8a74', **DARTER}, gloss={'e': 0.8}, glassy=0.42)
 add('red_dragonfly', netwing(abdomen=11, wings=((15, 2, 8, 0.0), (12, 2, 8, 0.0))),
-    {'a': '#f2583c', 'b': '#b0342c', 'w': '#f8b89a', 'e': '#8a2a26', 'l': '#3a2222', 'G': '#fff2e6', 'V': '#f0c8a8', 'P': '#b8482e'}, gloss={'e': 0.8})
+    {'a': '#f2583c', 'b': '#b0342c', 'w': '#f8b89a', 'e': '#8a2a26', 'l': '#3a2222', 'G': '#fff2e6', 'V': '#f0c8a8', 'P': '#b8482e'}, gloss={'e': 0.8}, glassy=0.42)
 add('damselfly', netwing(abdomen=13, stout=False, eyes='apart', wings=((15, 2, 9, 0.75), (13, 2, 9, 0.85)), root=False, mark=None, spots=False),
-    {'a': '#2f7cf0', 'b': '#1c3f9a', 'w': '#9cc4ff', 'e': '#10204a', 'l': '#1a2440', 'G': '#3f66d8', 'V': '#2a48a8', 'P': '#1c2f7a'}, gloss={'e': 0.8, 'G': 0.6})
+    {'a': '#2f7cf0', 'b': '#1c3f9a', 'w': '#9cc4ff', 'e': '#10204a', 'l': '#1a2440', 'G': '#3f66d8', 'V': '#2a48a8', 'P': '#1c2f7a'}, gloss={'e': 0.8, 'G': 0.6}, glassy=0.72)
 add('lacewing', netwing(abdomen=8, stout=False, eyes='small', wings=((15, 4, 9, 0.75), (11, 2, 5, 0.75)), root=False, mark=None, feelers=4),
-    {'a': '#9ee86a', 'b': '#7cc850', 'w': '#c8f4a0', 'e': '#f4c83a', 'l': '#5c9a3c', 'G': '#e2fbd8', 'V': '#a8e088', 'P': '#7cc850'}, gloss={'e': 0.85})
+    {'a': '#9ee86a', 'b': '#7cc850', 'w': '#c8f4a0', 'e': '#f4c83a', 'l': '#5c9a3c', 'G': '#e2fbd8', 'V': '#a8e088', 'P': '#7cc850'}, gloss={'e': 0.85}, glassy=0.42)
 add('antlion', netwing(abdomen=12, stout=False, eyes='small', wings=((15, 2, 11, 0.35), (12, 2, 10, 0.45)), root=False, mark=9, feelers=2, spots=True),
-    {'a': '#8a7c6c', 'b': '#5c5048', 'w': '#b8ac9a', 'e': '#2c2620', 'l': '#4a4038', 'G': '#eae4d8', 'V': '#c2b8a4', 'P': '#5c5048'})
+    {'a': '#8a7c6c', 'b': '#5c5048', 'w': '#b8ac9a', 'e': '#2c2620', 'l': '#4a4038', 'G': '#eae4d8', 'V': '#c2b8a4', 'P': '#5c5048'}, glassy=0.42)
 
 
 # --- beetles and bugs ----------------------------------------------------------------------------------
@@ -753,7 +753,7 @@ add('pond_skater', pond_skater(), {'a': '#647694', 'b': '#3c4a62', 'e': '#141a26
 # Everything above is blocked out 24 voxels to a block. `fine` redraws it 48 to a block, where the small
 # things an insect is made of fit: legs and feelers one voxel thin with knees, wings one voxel thick with
 # an edge and veins, a glint in the eye, the corners of the body taken off.
-EYES = {'e', 'g', 'c'}
+EYES = {'e'}
 RIM = 0.72     # a wing's edge: this share of its colour's brightness
 VEIN = 0.88    # a vein
 VEIN_EVERY = 4  # fine voxels between veins, along the body
@@ -792,6 +792,18 @@ def fine(g, palette, wings):
         steps = [(a, b, e) for a in {0, dx} for b in {0, dy} for e in {0, dz} if (a, b, e) not in ((0, 0, 0), (dx, dy, dz))]
         return not any((x + a, y + b, z + e) in v for a, b, e in steps)
 
+    def within(ball, x, y, z):
+        (cx, cy, cz), (rx, ry, rz), only_top = ball
+        # (the coarse cells were those whose middle is inside: a touch wider, or their halves would shrink it)
+        return ((x - cx) / (rx + 0.15)) ** 2 + ((y - cy) / (ry + 0.15)) ** 2 + ((z - cz) / (rz + 0.15)) ** 2 <= 1 and (not only_top or y >= int(cy))
+
+    # which ball each voxel is of: the last one drawn over it
+    round_of = {}
+    for ball in g.balls:
+        for x, y, z in v:
+            if within(ball, x + 0.5, y + 0.5, z + 0.5):
+                round_of[(x, y, z)] = ball
+
     for (x, y, z), c in v.items():
         near = [((dx, dy, dz), (x + dx, y + dy, z + dz) in v) for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
         inner = (0,) if z > 0 else (1,) if z < 0 else (0, 1)  # the fine row(s) nearer the body line
@@ -822,12 +834,33 @@ def fine(g, palette, wings):
                             (x, y + d[1], z) not in v and (x, y - d[1], z) in v,
                             (x, y, z + d[2]) not in v and (x, y, z - d[2]) in v,
                         ]
+                        # a ball is drawn anew on the fine grid, not in steps of two
+                        ball = round_of.get((x, y, z))
+                        if ball and not within(ball, x + 0.25 + 0.5 * i, y + 0.25 + 0.5 * j, z + 0.25 + 0.5 * k) and any(bare):
+                            continue
                         # (a corner something hangs on aslant stays)
-                        if sum(bare) >= 2 and not any(across(x, y, z, d[0] * a, d[1] * b, d[2] * e) for a, b, e in ((1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1))):
+                        if not ball and sum(bare) >= 2 and not any(across(x, y, z, d[0] * a, d[1] * b, d[2] * e) for a, b, e in ((1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1))):
                             continue
                         put(x, y, z, i, j, k, c)
             if c in EYES and z != 0 and (x, y + 1, z) not in v:
                 put(x, y, z, 1, 1, 0 if z < 0 else 1, tone(c, 0, False))  # the glint: up, ahead, outward
+
+    # what of a ball the coarse grid left out: half steps beyond its cells, in the colour of the cell they lean on
+    for (x, y, z), ball in round_of.items():
+        c = v[(x, y, z)]
+        if c in wings or c in EYES:
+            continue
+        for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+            if (x + dx, y + dy, z + dz) in v:
+                continue
+            for i in (0, 1):
+                for j in (0, 1):
+                    for k in (0, 1):
+                        near_side = (dx <= 0 or i == 0) and (dx >= 0 or i == 1) and (dy <= 0 or j == 0) and (dy >= 0 or j == 1) and (dz <= 0 or k == 0) and (dz >= 0 or k == 1)
+                        at = (x + dx, y + dy, z + dz, i, j, k)
+                        if near_side and within(ball, at[0] + 0.25 + 0.5 * i, at[1] + 0.25 + 0.5 * j, at[2] + 0.25 + 0.5 * k):
+                            if not out.has(2 * at[0] + i, 2 * at[1] + j, 2 * at[2] + k):
+                                put(*at, c)
 
     # Nothing may come loose: a thread that missed what it hangs on (a wing lying low under it, a corner
     # taken off the body) gets its voxel back whole, and then so do the voxels around it.

@@ -59,3 +59,6 @@ export function toolRecoil(age: number, strength: number): number {
   if (age <= 0 || age >= 0.45) return 0
   return strength * -Math.expm1(-age / 0.011) * Math.exp(-age / 0.087) * Math.cos(age * 30)
 }
+
+/** The tilt of a thing held up for everyone to see. One carried head up by the far end of its handle (a shovel) is shown so, too. */
+export const shownTilt = (up: number, carried: number): number => (Math.abs(carried) > Math.PI / 2 ? up + Math.PI : up)

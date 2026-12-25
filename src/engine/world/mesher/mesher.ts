@@ -26,6 +26,8 @@ export interface BlockTable {
   /** Rounded island: detail material slot of a block's top and sides (-1 = none). */
   /** Per block: how much of the rain it drinks up (see `BlockDef.soaks`). */
   soaks?: Float32Array
+  /** Per block: how neatly its border keeps to its cells (see `BlockDef.laid`). */
+  laid?: Float32Array
   detailTop?: Int16Array
   detailSide?: Int16Array
 }
@@ -297,10 +299,15 @@ function emitQuad(
   }
 }
 
-/** Color multiplier at world (x, z): two octaves of smooth value noise blending `a` and `b`. */
-export function tintAt(t: TintParams, x: number, z: number): [number, number, number] {
+/** Which way the patches lean at world (x, z): 0 = `a` … 1 = `b`. Two octaves of smooth value noise. */
+export function tintShade(t: Pick<TintParams, 'scale' | 'seed'>, x: number, z: number): number {
   const n = 0.65 * valueNoise(x * t.scale, z * t.scale, t.seed) + 0.35 * valueNoise(x * t.scale * 2.7 + 31.7, z * t.scale * 2.7 - 12.3, t.seed + 1)
-  const k = smooth(Math.min(1, Math.max(0, (n - 0.2) / 0.6)))
+  return smooth(Math.min(1, Math.max(0, (n - 0.2) / 0.6)))
+}
+
+/** Color multiplier at world (x, z): `a` and `b` blended by `tintShade`. */
+export function tintAt(t: TintParams, x: number, z: number): [number, number, number] {
+  const k = tintShade(t, x, z)
   const mix = (i: number) => 1 + (t.a[i]! + (t.b[i]! - t.a[i]!) * k - 1) * t.strength
   return [mix(0), mix(1), mix(2)]
 }

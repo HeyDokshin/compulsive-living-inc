@@ -27,7 +27,7 @@ const TINY = 0.12
  * One number per place: corners split by a seam of the picture stand in the same place and get the same one.
  * @param {ArrayLike<number>} position
  */
-function places(position) {
+export function places(position) {
   /** @type {Map<string, number>} */
   const seen = new Map()
   return Array.from({ length: position.length / 3 }, (_, i) => {

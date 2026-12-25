@@ -1,4 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
+import type { Sight } from './Sight'
 import {
   Color,
   HalfFloatType,
@@ -20,7 +21,6 @@ import {
   LookupTexture,
   LUT3DEffect,
   RenderPass,
-  SMAAEffect,
   SMAAPreset,
   ToneMappingEffect,
   ToneMappingMode,
@@ -28,20 +28,23 @@ import {
   type Effect,
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
+import { readShare } from './cornerShade'
 import { upscaleSharpen } from './pixelBudget'
 import { SharpenEffect } from './sharpen'
+import { smaa } from './smaa'
 import type { EngineConfig } from '../engineConfig'
 import { buildGradeLut, gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
-import { Adaptation, blendGrade, meanLogLuminance } from './exposure'
+import { Adaptation, blendGrade } from './exposure'
 import { LuminanceProbe } from './LuminanceProbe'
 import { WaterHistory } from './WaterHistory'
 import { WaterOptics } from './WaterOptics'
 import { HazeEffect } from './HazeEffect'
+import { airInFront } from './volume'
 import { DitherEffect, setFadeNoise } from './ditherNoise'
 
 type FxConfig = EngineConfig['fx']
 
-/** The span of log2 luminance the probe can tell apart (its 8 bits): from deep night to the sun on snow. */
+/** The span of log2 luminance the probe can tell apart: from deep night to the sun on snow. */
 const LOG_LO = -12
 const LOG_HI = 6
 /** The grade's profiles are blended in steps of this (each step makes the table anew). */
@@ -114,6 +117,7 @@ export class HdrFX {
     private cloud?: SceneUniforms['cloud'],
     private opticsUniforms?: SceneUniforms['waterOptics'],
     private roll?: SceneUniforms['style'],
+    private sight?: Sight,
   ) {
     this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
@@ -125,9 +129,9 @@ export class HdrFX {
     this.composer.addPass(new RenderPass(scene, camera))
     this.composer.addPass(this.ao)
     this.composer.addPass(this.probe)
-    this.probe.onRead = (px, w, h) => {
+    this.probe.onRead = (mean) => {
       const a = this.cfg?.adapt
-      if (a?.enabled) this.eye.measured(meanLogLuminance(px, w, h, LOG_LO, LOG_HI, a.centre), a)
+      if (a?.enabled) this.eye.measured(mean, a)
     }
   }
 
@@ -135,6 +139,16 @@ export class HdrFX {
   static supported(renderer: WebGLRenderer): boolean {
     const ext = renderer.extensions
     return ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float')
+  }
+
+  /** Is what an opaque thing wrote in its alpha read as its share of the corners' shade (cornerShade.ts)? */
+  get readsShare(): boolean {
+    return this.ao.enabled
+  }
+
+  /** Is the exposure right for the place it is in (else the first measurement will set it, at once)? */
+  get seen(): boolean {
+    return !this.cfg?.adapt.enabled || this.eye.settled
   }
 
   /** Where the scene is drawn (materials are compiled for it). */
@@ -162,7 +176,7 @@ export class HdrFX {
 
   apply(fx: FxConfig, reflect = this.history !== undefined, refract = this.optics !== undefined): void {
     if (refract && this.water && this.opticsUniforms && this.roll && !this.optics)
-      this.optics = new WaterOptics(this.opticsUniforms, this.scene, this.camera, this.water, this.roll)
+      this.optics = new WaterOptics(this.opticsUniforms, this.scene, this.camera, this.water, this.roll, this.sight)
     else if (!refract && this.optics) {
       this.optics.dispose()
       this.optics = undefined
@@ -181,7 +195,6 @@ export class HdrFX {
     this.ao.enabled = fx.ao.enabled
     const ao = this.ao.configuration
     if (ao.halfRes !== fx.ao.halfRes) ao.halfRes = fx.ao.halfRes
-    if (ao.aoRadius !== fx.ao.radius) ao.aoRadius = fx.ao.radius
     if (ao.distanceFalloff !== fx.ao.falloff) ao.distanceFalloff = fx.ao.falloff
     if (ao.intensity !== fx.ao.intensity) ao.intensity = fx.ao.intensity
     if (!ao.color.equals(this.tmp.set(fx.ao.color))) ao.color = this.tmp.clone()
@@ -213,6 +226,7 @@ export class HdrFX {
     if (this.tone) this.tone.mode = TONE[fx.toneMapping]
     if (this.dither) this.dither.amount = fx.dither.amount
     setFadeNoise(fx.dither.enabled && fx.dither.fade, fx.dither.size)
+    this.haze?.setFront(fx.haze.clear, fx.haze.full)
     this.haze?.setVolume(fx.haze.volumeDensity, fx.haze.volumeRadius, fx.haze.volumePhase)
     this.haze?.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     if (this.vignette) {
@@ -220,7 +234,7 @@ export class HdrFX {
       this.vignette.offset = fx.vignette.offset
     }
     this.probe.every = fx.adapt.every
-    this.probe.patience = fx.adapt.patience
+    this.probe.centre = fx.adapt.centre
     this.probe.enabled = fx.adapt.enabled
     if (!fx.adapt.enabled) this.eye.reset()
     this.updateLut(fx.grade)
@@ -252,13 +266,16 @@ export class HdrFX {
     return this.haze !== null
   }
 
-  /** Ground mist (0…1), drifted so far (blocks); and mist pooling by `pools.map` (`pools.amount`, 0…1; see HazeEffect.setPools). None indoors. */
-  setMist(amount: number, drift: number, pools: { map: Texture | null; amount: number; at: Vector4 }): void {
+  private drift = 0
+
+  /** Ground mist (0…1), carried by so much wind since the last frame; and mist pooling by `pools.map` (`pools.amount`, 0…1; see HazeEffect.setPools). None indoors. */
+  setMist(amount: number, wind: number, pools: { map: Texture | null; amount: number; at: Vector4 }): void {
     const look = this.cfg?.mist
     if (!this.haze || !look) return
+    this.drift += wind * look.drift
     this.haze.setMist(amount, look, this.hazeOn)
     this.haze.setPools(pools.map, pools.amount, pools.at, this.hazeOn)
-    this.haze.setMistAir(look.mute, look.light, look.layers, look.scale, drift)
+    this.haze.setMistAir(look.mute, look.light, look.layers, look.scale, this.drift)
   }
 
   /** How strong the colours are (a share of the grade's saturation): an overcast sky mutes them. */
@@ -314,7 +331,7 @@ export class HdrFX {
     this.bloom = this.vignette = this.haze = this.dither = this.sharpen = null
     const list: Effect[] = []
     // SMAA first: it reads the scene itself
-    if (fx.smaa) list.push(new SMAAEffect({ preset: SMAA_PRESETS[fx.smaaPreset] }))
+    if (fx.smaa) list.push(smaa(SMAA_PRESETS[fx.smaaPreset]))
     if (fx.haze.enabled) {
       list.push((this.haze = new HazeEffect(fx.haze.volume ? this.sun : undefined, this.cloud)))
       this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
@@ -346,11 +363,9 @@ export class HdrFX {
   }
 
   render(dt: number): void {
-    // (first of all: nothing of this frame is drawn yet, so taking the measurement waits for nothing)
     this.probe.collect()
     this.adapt(dt)
     this.draw(dt)
-    this.probe.mark()
   }
 
   private draw(dt: number): void {
@@ -369,7 +384,13 @@ export class HdrFX {
       this.far = far
       this.effects.mainCamera = this.camera
     }
-    if (this.haze) this.haze.setFocus(-this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z, this.focus.y, this.camera)
+    const away = -this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z
+    this.haze?.setFocus(away, this.focus.y, this.camera)
+    if (this.cfg) {
+      const { ao, haze } = this.cfg
+      this.ao.configuration.aoRadius = ao.closeRadius + (ao.radius - ao.closeRadius) * airInFront(away, haze.clear, haze.full)
+    }
+    readShare(this.ao)
     if (!this.island || !this.optics) {
       this.composer.render(dt)
       return

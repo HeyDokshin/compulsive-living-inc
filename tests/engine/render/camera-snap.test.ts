@@ -19,7 +19,7 @@ describe('the camera after a teleport', () => {
       consumeWheel: () => 0,
       consumePinch: () => 1,
     }
-    const cfg = { focusHeight: 0.5, lookAhead: 0.2, followSmoothing: 8 }
+    const cfg = { focusHeight: 0.5, lookAhead: 0.2, lookAheadSmoothing: 4, followSmoothing: 8 }
     const world = { surfaceY: () => 5, voxels: { sizeX: 64, sizeZ: 64 } }
     const cam = new CameraController(
       iso as unknown as Args[0],

@@ -27,6 +27,8 @@ export { VIEW_MODES, nextView } from '../engine/render/viewModes'
 export type { ViewMode } from '../engine/render/viewModes'
 export type { EntityQuery, EntityOf } from '../engine/plugins/api/entityQuery'
 export type { FaceSlot } from '../engine/models/ModelLibrary'
+export type { EyeSlot } from '../engine/models/skinnedTypes'
+export type { EyePose } from '../engine/render/skinFace'
 export type {
   Components,
   Entity,
@@ -119,6 +121,7 @@ export { downloadFile } from '../engine/ui/files'
 export { deepMerge } from '../engine/util/objects'
 export { default as JSON5 } from 'json5'
 export { SDK_VERSION } from '../engine/version'
+export { leafSheet, stalk, type SheetSpec } from '../engine/models/sheet'
 export { nearDrop, ringSearch } from '../engine/world/siteRules'
 export { waterCharacter, sampleWaterFlow, type WaterCharacter, type WaterFlow, type WaterObstacle } from '../engine/render/waterCharacter'
 export type { WaterContact } from '../engine/render/waterField'

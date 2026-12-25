@@ -1,0 +1,45 @@
+/** Bag icons (render/IconRenderer.ts): what draws them is linked in the background first, once for each material. */
+import { BoxGeometry, type Color, Group, Mesh, MeshLambertMaterial, type Object3D } from 'three'
+import { afterEach, expect, it, vi } from 'vitest'
+import { IconRenderer } from '../../../src/engine/render/IconRenderer'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+afterEach(() => void vi.unstubAllGlobals())
+
+it('waits for its programs before it draws, asks for them once, and gives the game its target back', async () => {
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: () => {} }),
+      toDataURL: () => 'data:icon',
+    }),
+  })
+  const material = new MeshLambertMaterial()
+  const library = { getModel: () => Promise.resolve({}), createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), material)) as Object3D }
+  const did: string[] = []
+  const screen = { name: 'the game’s' }
+  let target: unknown = screen
+  let linked = () => {}
+  const renderer = {
+    getRenderTarget: () => target,
+    setRenderTarget: (t: unknown) => void (target = t),
+    getClearColor: (c: Color) => c,
+    getClearAlpha: () => 1,
+    setClearColor: () => {},
+    clear: () => {},
+    info: { render: { calls: 7, triangles: 9 } },
+    compileAsync: () => (did.push(target === screen ? 'linked for the screen' : 'link'), new Promise<void>((r) => (linked = r))),
+    render: () => (did.push('draw'), (renderer.info.render.calls = 1)),
+    readRenderTargetPixelsAsync: () => (did.push('read'), Promise.resolve()),
+  }
+  const icons = new IconRenderer(createSceneUniforms(), renderer as never, library as never, 8)
+  const first = icons.draw('core:apple', undefined, 'iso')
+  await new Promise((r) => setTimeout(r, 0))
+  expect(did).toEqual(['link'])
+  expect(target).toBe(screen)
+  linked()
+  expect(await first).toBe('data:icon')
+  expect(await icons.draw('core:apple', undefined, 'iso')).toBe('data:icon')
+  expect(did).toEqual(['link', 'draw', 'read', 'draw', 'read'])
+  expect(target).toBe(screen)
+  expect(renderer.info.render.calls).toBe(7)
+})

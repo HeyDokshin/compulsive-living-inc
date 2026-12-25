@@ -1,14 +1,17 @@
 import { Bone, Group, Quaternion, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { FootPlacement } from '../../../src/engine/models/footPlacement'
+import { FootPlacement, type FootGround } from '../../../src/engine/models/footPlacement'
 
-function biped(scale: number) {
+const DT = 1 / 60
+const flat: FootGround = () => 0
+
+/** Two legs under hips, both feet on the ground; `frame` is one drawn frame: the clips' pose (`pose` changes it), then the feet. */
+function biped(scale = 1) {
   const actor = new Group()
   const body = new Group()
   body.scale.setScalar(scale)
   actor.add(body)
   const hips = new Bone()
-  hips.position.y = 0.94
   body.add(hips)
   const legs = ['L', 'R'].map((side, i) => {
     const upper = new Bone()
@@ -23,87 +26,142 @@ function biped(scale: number) {
     knee.add(foot)
     return { upper, knee, foot }
   })
-  return { actor, hips, legs, ik: FootPlacement.bind(body, hips, 0)! }
+  hips.position.y = 0.94
+  const ik = FootPlacement.bind(body, hips, 0)!
+  const frame = (ground: FootGround = flat, { dt = DT, influence = 1, left = 1, right = 1, standing = false, pose = () => {} } = {}) => {
+    hips.position.set(0, 0.94, 0)
+    for (const { upper, knee, foot } of legs) for (const b of [upper, knee, foot]) b.quaternion.identity()
+    pose()
+    ik.update(dt, ground, influence, actor.rotation.y, left, right, standing)
+  }
+  const run = (n: number, ...rest: Parameters<typeof frame>) => {
+    for (let i = 0; i < n; i++) frame(...rest)
+  }
+  const at = (i: number) => legs[i]!.foot.getWorldPosition(new Vector3())
+  return { actor, hips, legs, ik, frame, run, at }
 }
 
 describe('skinned foot placement', () => {
   it.each([0.85, 1, 1.16])('keeps a foot in the world through motion and a turn at scale %s', (scale) => {
-    const { actor, hips, legs, ik } = biped(scale)
-    const flat = () => 0
-    ik.update(0.1, flat, 1, 0)
-    const left = legs[0]!
-    const planted = left.foot.getWorldPosition(new Vector3())
-    ik.restore()
+    const { actor, legs, frame, at } = biped(scale)
+    frame()
+    const planted = at(0)
     actor.position.z += 0.06
     actor.rotation.y = 0.22
-    ik.update(1 / 60, flat, 1, actor.rotation.y)
-    const foot = left.foot.getWorldPosition(new Vector3())
-    const knee = left.knee.getWorldPosition(new Vector3())
-    const hip = left.upper.getWorldPosition(new Vector3())
-    expect(foot.distanceTo(planted)).toBeLessThan(0.001)
-    expect(knee.distanceTo(foot)).toBeCloseTo(left.foot.position.length() * scale)
-    expect(knee.distanceTo(hip)).toBeCloseTo(left.knee.position.length() * scale)
-    ik.restore()
-    expect(hips.position.y).toBe(0.94)
-    expect(left.upper.quaternion.w).toBe(1)
-    expect(left.knee.quaternion.w).toBe(1)
-    expect(left.foot.quaternion.w).toBe(1)
+    frame()
+    const knee = legs[0]!.knee.getWorldPosition(new Vector3())
+    const hip = legs[0]!.upper.getWorldPosition(new Vector3())
+    expect(at(0).distanceTo(planted)).toBeLessThan(0.001)
+    expect(knee.distanceTo(at(0))).toBeCloseTo(legs[0]!.foot.position.length() * scale)
+    expect(knee.distanceTo(hip)).toBeCloseTo(legs[0]!.knee.position.length() * scale)
   })
-
-  /** A body on a step: the ground is 0.2 higher under the left foot. */
-  const onStep = () => {
-    const b = biped(1)
-    const step = (x: number) => (x < 0 ? 0.2 : 0)
-    b.ik.update(0.1, step, 1, 0)
-    return { ...b, step }
-  }
 
   it('supports each foot at the height of the ground under it', () => {
-    const { legs } = onStep()
-    expect(legs[0]!.foot.getWorldPosition(new Vector3()).y).toBeCloseTo(0.35)
-    expect(legs[1]!.foot.getWorldPosition(new Vector3()).y).toBeCloseTo(0.15)
+    const { run, at } = biped()
+    const step: FootGround = (x) => (x < 0 ? 0.2 : 0)
+    run(30, step)
+    expect(at(0).y).toBeCloseTo(0.35, 2)
+    expect(at(1).y).toBeCloseTo(0.15, 2)
   })
 
-  it('clears its anchors when the body is put somewhere else', () => {
-    const { actor, legs, ik, step } = onStep()
-    ik.restore()
+  it('starts anew when the body is put somewhere else', () => {
+    const { actor, frame, at } = biped()
+    frame()
     actor.position.x = 20
-    ik.update(0.1, step, 1, 0)
-    expect(legs[0]!.foot.getWorldPosition(new Vector3()).x).toBeCloseTo(19.84)
+    frame()
+    expect(at(0).x).toBeCloseTo(19.84)
   })
 
   it('leaves the feet alone in a pose that is not on the ground', () => {
-    const { legs, ik } = onStep()
-    ik.restore()
-    const loosePose = legs[0]!.foot.getWorldPosition(new Vector3())
-    ik.update(0.1, () => 0.2, 0, 0)
-    expect(legs[0]!.foot.getWorldPosition(new Vector3()).distanceTo(loosePose)).toBeCloseTo(0)
+    const { frame, legs } = biped()
+    frame(() => 0.2)
+    frame(() => 0.2, { influence: 0 })
+    expect(legs[0]!.knee.quaternion.w).toBe(1)
   })
 
-  it.each([Math.PI / 2, -Math.PI / 2, Math.PI])('lets a planted foot go when the body turns by %s where it stands', (yaw) => {
-    const { actor, legs, ik } = biped(1)
-    const flat = () => 0
-    const facing = new Quaternion()
-    const heading = new Quaternion()
-    const step = () => {
-      ik.restore()
-      ik.update(1 / 60, flat, 1, actor.rotation.y)
-    }
-    for (let i = 0; i < 30; i++) step()
+  it.each([Math.PI / 2, -Math.PI / 2, Math.PI])('steps round when the body turns by %s where it stands', (yaw) => {
+    const { actor, legs, run } = biped()
+    run(10, flat, { standing: true })
     actor.rotation.y = yaw
-    for (let i = 0; i < 60; i++) step()
-    actor.getWorldQuaternion(heading)
-    for (const leg of legs) expect(leg.foot.getWorldQuaternion(facing).angleTo(heading)).toBeLessThan(0.05)
+    run(60, flat, { standing: true })
+    const heading = actor.getWorldQuaternion(new Quaternion())
+    for (const leg of legs) expect(leg.foot.getWorldQuaternion(new Quaternion()).angleTo(heading)).toBeLessThan(0.05)
   })
 
-  it('follows the grade for the body lean and lets an animated foot swing', () => {
-    const { hips, legs, ik } = biped(1)
-    const slope = (_x: number, z: number) => z * 0.24
-    ik.update(0.1, slope, 1, 0)
-    expect(ik.slope).toBeGreaterThan(0.14)
-    ik.restore()
-    hips.position.y += 0.25
-    ik.update(0.12, slope, 1, 0)
-    expect(legs[0]!.foot.getWorldPosition(new Vector3()).y).toBeCloseTo(0.4)
+  it('steps back under the body one foot at a time when it stops astride', () => {
+    const { actor, run, frame, at } = biped()
+    run(10)
+    actor.position.z += 0.2
+    let both = 0
+    for (let i = 0; i < 60; i++) {
+      frame(flat, { standing: true })
+      if (at(0).y > 0.16 && at(1).y > 0.16) both++
+    }
+    expect(both).toBe(0)
+    expect(at(0).z).toBeCloseTo(0.2, 1)
+    expect(at(1).z).toBeCloseTo(0.2, 1)
+  })
+
+  it('lands and lifts a walking foot without a jump, whatever the frame rate', () => {
+    for (const rate of [30, 60, 144]) {
+      const { actor, legs, frame, at } = biped()
+      const dt = 1 / rate
+      const speed = 1.2
+      let was = at(0)
+      let most = 0
+      for (let i = 0; i < rate * 3; i++) {
+        const phase = (i * dt * 1.6) % 1
+        actor.position.z += speed * dt
+        // half the loop on the ground going back under the body, half in the air
+        const swing = phase < 0.5 ? 0.4 - phase * 1.6 : -0.4 + (phase - 0.5) * 1.6
+        const pose = () => {
+          legs[0]!.upper.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -swing)
+          legs[0]!.knee.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), phase < 0.5 ? 0 : Math.sin((phase - 0.5) * 2 * Math.PI) * 0.6)
+        }
+        frame(flat, { dt, left: phase < 0.5 ? 1 : 0, pose })
+        const now = at(0)
+        if (i > 2) most = Math.max(most, now.distanceTo(was) / dt)
+        was = now
+      }
+      expect(most, `at ${rate} frames a second`).toBeLessThan(speed * 5)
+    }
+  })
+
+  it('never turns a knee inside out, however far the foot is left behind or ahead', () => {
+    const { actor, legs, frame, run } = biped()
+    for (const way of [1, -1]) {
+      run(20)
+      for (let i = 0; i < 20; i++) {
+        actor.position.z += way * 0.03
+        frame()
+        const [hip, knee, ankle] = [legs[0]!.upper, legs[0]!.knee, legs[0]!.foot].map((o) => o.getWorldPosition(new Vector3()))
+        const line = ankle!.sub(hip!)
+        const off = knee!.sub(hip!)
+        off.addScaledVector(line, -off.dot(line) / line.lengthSq())
+        expect(off.z).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('gives at the knees when the body lands, and comes up again', () => {
+    const { actor, hips, frame, run } = biped()
+    const ground: FootGround = (_x, _z, base, reach) => (base <= reach ? 0 : undefined)
+    actor.position.y = 1
+    run(5, ground)
+    for (let i = 0; i < 6; i++) ((actor.position.y -= 1 / 6), frame(ground))
+    let low = Infinity
+    for (let i = 0; i < 12; i++) (frame(ground), (low = Math.min(low, hips.position.y)))
+    expect(low).toBeLessThan(0.86)
+    run(60, ground)
+    expect(hips.position.y).toBeGreaterThan(0.89)
+  })
+
+  it('follows the grade for the body lean and tilts the feet to it', () => {
+    const { ik, legs, run } = biped()
+    const slope: FootGround = (_x, z) => z * 0.24
+    run(60, slope)
+    expect(ik.slope).toBeCloseTo(0.24, 1)
+    const up = new Vector3(0, 1, 0).applyQuaternion(legs[0]!.foot.getWorldQuaternion(new Quaternion()))
+    expect(Math.atan2(-up.z, up.y)).toBeCloseTo(Math.atan(0.24), 2)
   })
 })

@@ -4,17 +4,27 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 
 // One channel per outdoor lamp. Each row stores the highest elevation encountered
 // before that distance, so the ground behind a wall is dark but the roof can stay lit.
+// A thing (a blocker: a house, a tree, a bench) is only known by the ground it takes and its height. It shades what
+// is behind it, never itself: its walls stand somewhere inside that ground, and would all be "behind" its edge.
+// And a lamp that hangs on a thing, or is one, is not shut in by it.
 export const RAYS = 128,
   RINGS = 48
 const footprintStart = (center: number, size: number) => Math.floor(center - size / 2 + 0.001)
 const dx = Float32Array.from({ length: RAYS }, (_, i) => Math.cos((i * Math.PI * 2) / RAYS))
 const dz = Float32Array.from({ length: RAYS }, (_, i) => Math.sin((i * Math.PI * 2) / RAYS))
+/** The sine of how high something `up` over the lamp stands, `away` from it. */
+const elevation = (up: number, away: number) => {
+  const h = up - 0.08
+  return h / Math.sqrt(away * away + h * h)
+}
 export class LampHorizon {
   readonly pixels = new Uint8Array(RAYS * RINGS * 4)
   readonly texture = new DataTexture(this.pixels, RAYS, RINGS)
   private readonly last = new Float32Array(16).fill(NaN)
   private readonly heights = new Map<number, number>()
   private readonly roofs = new Map<number, number>()
+  /** Whose roof it is: the number of the blocker (from 1). */
+  private readonly owners = new Map<number, number>()
   private revision = NaN
   private chunks?: VoxelWorld['chunks']
   constructor() {
@@ -42,16 +52,22 @@ export class LampHorizon {
       this.last.fill(NaN)
       this.heights.clear()
       this.roofs.clear()
+      this.owners.clear()
+      let id = 0
       for (const { transform: t, blocker: b } of blockers) {
         if (!t || !b) continue
+        id++
         const w = b.w ?? 1,
           d = b.d ?? 1,
+          top = t.y + (b.h ?? 3),
           x0 = footprintStart(t.x, w),
           z0 = footprintStart(t.z, d)
         for (let i = Math.max(0, x0); i < Math.min(world.sizeX, x0 + w); i++)
           for (let j = Math.max(0, z0); j < Math.min(world.sizeZ, z0 + d); j++) {
             const k = i + j * world.sizeX
-            this.roofs.set(k, Math.max(this.roofs.get(k) ?? 0, t.y + (b.h ?? 3)))
+            if (top <= (this.roofs.get(k) ?? 0)) continue
+            this.roofs.set(k, top)
+            this.owners.set(k, id)
           }
       }
     }
@@ -65,21 +81,33 @@ export class LampHorizon {
       if (this.last[o] === x && this.last[o + 1] === y && this.last[o + 2] === z && this.last[o + 3] === reach) continue
       changed = true
       this.last.set(lights.subarray(o, o + 4), o)
+      const lampU = Math.floor(x),
+        lampV = Math.floor(z)
+      const own = this.owners.get(lampU + lampV * world.sizeX) ?? 0
       for (let a = 0; a < RAYS; a++) {
         let highest = -1
+        /** The thing the ray is in now, and how high it stands: it counts once the ray is out of it. */
+        let inside = 0,
+          behind = -1
         for (let j = 0; j < RINGS; j++) {
           const r = ((j + 0.5) * reach) / RINGS
           const u = Math.floor(x + r * dx[a]!),
             v = Math.floor(z + r * dz[a]!)
-          if (u >= 0 && v >= 0 && u < world.sizeX && v < world.sizeZ && (u !== Math.floor(x) || v !== Math.floor(z))) {
+          if (u >= 0 && v >= 0 && u < world.sizeX && v < world.sizeZ && (u !== lampU || v !== lampV)) {
             const k = u + v * world.sizeX
-            let top = this.heights.get(k)
-            if (top === undefined) {
-              top = Math.max(this.roofs.get(k) ?? 0, world.surfaceY(u, v, solid))
-              this.heights.set(k, top)
+            const thing = this.owners.get(k) ?? 0
+            if (thing !== inside) {
+              highest = Math.max(highest, behind)
+              behind = -1
+              inside = thing
             }
-            const h = top - y - 0.08
-            highest = Math.max(highest, h / Math.sqrt(r * r + h * h))
+            let ground = this.heights.get(k)
+            if (ground === undefined) {
+              ground = world.surfaceY(u, v, solid)
+              this.heights.set(k, ground)
+            }
+            highest = Math.max(highest, elevation(ground - y, r))
+            if (thing !== 0 && thing !== own) behind = Math.max(behind, elevation(this.roofs.get(k)! - y, r))
           }
           this.pixels[(j * RAYS + a) * 4 + i] = Math.round(127.5 * (highest + 1))
         }

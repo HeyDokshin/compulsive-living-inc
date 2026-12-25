@@ -67,9 +67,16 @@ ${CLOUD_PROJECT}
 uniform highp sampler2D volumeDepth, sceneDepth;
 uniform mat4 volumeMatrix, toWorld;
 uniform vec3 volumeSun, volumeLook, volumeEye;
-uniform float focusZ, focusY, shaftStrength;
+uniform float focusZ, focusY, shaftStrength, volumeFront;
 uniform vec2 clipRange, mistDrift;
 varying vec2 screenUV;
+// One of 16 starting offsets, each of them once in any 4 x 4 pixels: AIR_SMOOTH takes the mean over just such a
+// square, so what is left of the pattern is nothing (a random offset would leave a weave over all that is dark).
+float airOffset(ivec2 p) {
+  ivec2 a = p & 1;
+  ivec2 b = (p >> 1) & 1;
+  return (float(((a.x ^ a.y) * 2 + a.y) * 4 + (b.x ^ b.y) * 2 + b.y) + 0.5) / 16.0;
+}
 void main() {
   vec2 uv = screenUV;
   float depth = texture2D(sceneDepth,uv).r;
@@ -79,12 +86,12 @@ void main() {
   vec3 ray = endH.xyz / endH.w - volumeEye;
   float distanceToSurface = length(ray);
   vec3 dir = ray / max(distanceToSurface, 0.0001);
-  // Limit the march to the air near the island, even for a long camera boom.
-  float beginRay = max(0.0, (focusZ - volumeLook.y) * distanceToSurface / max(z, 0.001));
-  float span = min(max(distanceToSurface - beginRay, 0.0), 2.0 * volumeLook.y);
+  // Limit the march to the air near the island, even for a long camera boom; close up only what is behind the focus has air.
+  float front = volumeLook.y * volumeFront;
+  float beginRay = max(0.0, (focusZ - front) * distanceToSurface / max(z, 0.001));
+  float span = min(max(distanceToSurface - beginRay, 0.0), front + volumeLook.y);
   float stride = span / 16.0;
-  float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  vec3 p = volumeEye + dir * (beginRay + stride * mix(0.5, jitter, 0.64));
+  vec3 p = volumeEye + dir * (beginRay + stride * airOffset(ivec2(gl_FragCoord.xy)));
   vec3 delta = dir * stride;
   vec3 shadow = (volumeMatrix * vec4(p, 1.0)).xyz;
   vec3 stepShadow = (volumeMatrix * vec4(delta, 0.0)).xyz;
@@ -116,11 +123,49 @@ void main() {
 }
 `
 
-/** One half-resolution target. RG stores transmittance and radiance, B stores linear depth. */
+/** The mean over 4 pixels along `along` (five taps, the end ones by half), of the same depth only: twice, across and up. */
+const AIR_SMOOTH = `
+uniform highp sampler2D air;
+uniform vec2 along;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  ivec2 most = textureSize(air, 0) - 1;
+  vec3 here = texelFetch(air, at, 0).rgb;
+  vec3 sum = vec3(0.0);
+  for (int i = -2; i <= 2; ++i) {
+    vec3 a = texelFetch(air, clamp(at + ivec2(along) * i, ivec2(0), most), 0).rgb;
+    float dz = (here.b - a.b) * 2.0;
+    sum += vec3(a.rg, 1.0) * (abs(i) == 2 ? 0.5 : 1.0) / (1.0 + dz * dz);
+  }
+  gl_FragColor = vec4(sum.rg / sum.b, here.b, 1.0);
+}`
+
+const airTarget = (name: string) =>
+  named(new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }), name)
+
+/**
+ * How much of the air between the camera and the focus is drawn (0…1), the camera `distance` blocks from it: none
+ * nearer than `clear` (a close-up is of the hero, not of the haze before him), all of it from `full` on.
+ */
+export function airInFront(distance: number, clear: number, full: number): number {
+  const k = Math.min(1, Math.max(0, (distance - clear) / Math.max(1e-3, full - clear)))
+  return k * k * (3 - 2 * k)
+}
+
+/** Half-resolution targets. RG stores transmittance and radiance, B stores linear depth. */
 export class SunAir {
-  readonly target = named(
-    new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }),
-    'haze.air',
+  readonly target = airTarget('haze.air')
+  private readonly half = airTarget('haze.air.smooth')
+  private readonly along = new Vector2()
+  private readonly source = new Uniform<Texture | null>(null)
+  private readonly smooth = new FullScreenQuad(
+    new ShaderMaterial({
+      uniforms: { air: this.source, along: new Uniform(this.along) },
+      vertexShader: SCREEN_VERTEX,
+      fragmentShader: AIR_SMOOTH,
+      depthTest: false,
+      depthWrite: false,
+    }),
   )
   readonly clip = new Vector2()
   readonly depth = new Uniform<Texture | null>(null)
@@ -137,12 +182,26 @@ export class SunAir {
     )
   }
   draw(renderer: WebGLRenderer, width: number, height: number): void {
-    this.target.setSize(Math.ceil(width / 2), Math.ceil(height / 2))
+    const w = Math.ceil(width / 2)
+    const h = Math.ceil(height / 2)
+    this.target.setSize(w, h)
+    this.half.setSize(w, h)
     renderer.setRenderTarget(this.target)
     this.quad.render(renderer)
+    this.average(renderer, this.target, this.half, 1, 0)
+    this.average(renderer, this.half, this.target, 0, 1)
+  }
+  private average(renderer: WebGLRenderer, from: WebGLRenderTarget, to: WebGLRenderTarget, x: number, y: number): void {
+    this.source.value = from.texture
+    this.along.set(x, y)
+    renderer.setRenderTarget(to)
+    this.smooth.render(renderer)
   }
   dispose(): void {
     this.target.dispose()
+    this.half.dispose()
+    this.smooth.material.dispose()
+    this.smooth.dispose()
     this.quad.material.dispose()
     this.quad.dispose()
   }

@@ -1,6 +1,7 @@
 /** The scenes plugin itself: one scene at a time, whoever asks for the next one and whenever they do. */
 import { describe, expect, it, vi } from 'vitest'
 import scenes, { type PlayOptions, type Scenes } from '../../../src/plugins/scenes'
+import type { Entity } from '@sdk'
 import { fakeControl, fakeGame, nothing } from '../../helpers/fakeApi'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
@@ -11,12 +12,15 @@ function stage() {
   const systems: System[] = []
   const control = fakeControl()
   const disposers: Array<() => void> = []
+  const keys = new Map<string, () => void>()
   g.services['player:control'] = { walking: false, stop: () => undefined, walkTo: () => false }
   Object.assign(g.api, {
     control,
     systems: { add: (s: System) => void systems.push(s) },
-    input: { device: { value: 'keyboard' }, on: () => undefined, keyLabel: (a: string) => a },
+    input: { device: { value: 'keyboard' }, on: (a: string, fn: () => void) => void keys.set(a, fn), keyLabel: (a: string) => a },
     render: nothing,
+    // a step up from x = 8 on
+    walk: { floorAt: (x: number) => (x > 7.9 ? 1 : 0) },
     onDispose: (fn: () => void) => void disposers.push(fn),
     log: { warn: () => undefined, error: () => undefined },
   })
@@ -60,7 +64,7 @@ function stage() {
     await settle()
   }
   const holds = () => control.holds.list().map((h) => h.reason)
-  return { g, service, log, settle, frame, holds, dispose: () => disposers.forEach((f) => f()) }
+  return { g, keys, service, log, settle, frame, holds, dispose: () => disposers.forEach((f) => f()) }
 }
 const never: PlayOptions = { tasks: { do: { check: () => false } } }
 
@@ -138,5 +142,36 @@ describe('a scene asked for while another plays', () => {
     p.g.entities.clear()
     expect(await other).toEqual({ skipped: true })
     expect(p.holds()).toEqual([])
+  })
+
+  it('one who has just spoken walks away: the close-up, which holds them turned to the player, lets go of them first', async () => {
+    const s = stage()
+    const cut = { begin: vi.fn(), end: vi.fn() }
+    s.g.services['cutscene:talk'] = cut
+    s.g.registry('scenes:scripts').register(
+      {
+        id: 'test:leave',
+        cast: CAST,
+        steps: [
+          { say: 'who', text: 'Пойду' },
+          { walk: 'who', to: 'there' },
+        ],
+      } as never,
+      'test',
+    )
+    const who = { transform: { x: 5, y: 0, z: 5, rotY: 3 } } as Entity
+    s.g.entities.add(who as never)
+    const done = s.service.play('test:leave', { actors: { who }, spots: { there: { x: 8, z: 5 } } })
+    await s.settle()
+    expect(cut.begin).toHaveBeenCalledWith(who)
+    expect(cut.end).not.toHaveBeenCalled()
+    s.keys.get('player:use')!()
+    await s.settle()
+    expect(cut.end).toHaveBeenCalledTimes(1)
+    for (let i = 0; i < 600 && s.service.current.value; i++) await s.frame(1 / 60)
+    expect(await done).toEqual({ skipped: false })
+    expect(who.transform!.x).toBeCloseTo(8)
+    // (nobody is left hanging before the top of the last step)
+    expect(who.transform!.y).toBe(1)
   })
 })

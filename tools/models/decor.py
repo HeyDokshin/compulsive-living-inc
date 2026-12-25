@@ -671,12 +671,19 @@ EXTRA = {
     'decor:barrel': ["gloss: { k: 0.55 }", "surface: { p: 'wood-y', P: 'wood-y' }"],
     'decor:wind_chime': ["gloss: { m: 0.7 }"],
     'decor:armchair': ["gloss: { p: 0.02, P: 0.02, w: 0.0 }"],
-    'decor:rug_round': ["gloss: { p: 0.0, P: 0.0, w: 0.0 }"],
-    'decor:rug_square': ["gloss: { p: 0.0, P: 0.0, q: 0.0 }"],
+    'decor:rug_round': ["pivot: [8, 0.72, 8]", "gloss: { p: 0.0, P: 0.0, w: 0.0 }"],
+    'decor:rug_square': ["pivot: [8, 0.72, 8]", "gloss: { p: 0.0, P: 0.0, q: 0.0 }"],
     'decor:wall_clock': ["gloss: { w: 0.5 }"],
     'decor:wall_shelf': ["gloss: { l: 0.45, c: 0.85 }"],
     'decor:workbench': ["gloss: { m: 0.7 }", "surface: { p: 'wood-z', P: 'wood-z', q: 'wood-y', h: 'wood-x', s: 'wood-x' }"],
     'decor:gift_box': ["gloss: { r: 0.3 }"],
+}
+
+# What the colour of a piece would not tell of its surface (the rest is guessed from it).
+SURFACE = {
+    'decor:armchair': " p: 'cloth', P: 'cloth', w: 'cloth' ",
+    'decor:gift_box': " p: 'plain', w: 'plain' ",
+    'decor:birdhouse': " p: 'wood' ",
 }
 
 # Things from tools/models/furniture.py, written as they are.
@@ -710,6 +717,8 @@ with open(OUT, 'w') as fo:
         keys = ', '.join(f"{k}: '{v}'" for k, v in m.get('fabric', {}).items())
         fabric = f"    fabric: {{ keys: {{ {keys} }}, tile: 6, strength: 0.6, always: true }},\n" if keys else ''
         extra = ''.join(f'    {line},\n' for line in EXTRA.get(m['id'], []))
+        if 'surface:' not in extra and m.get('style') == 'blocks':
+            extra += f"    surface: {{{SURFACE.get(m['id'], '')}}},\n"
         if 'style' in m:
             extra = f"    style: '{m['style']}',\n" + extra
         fo.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n{pivot}    palette: {json.dumps(m['palette'])},\n{extra}{fabric}    layers: [\n")

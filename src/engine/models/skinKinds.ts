@@ -1,0 +1,70 @@
+import { BufferAttribute, type BufferGeometry, type Texture } from 'three'
+import type { ModelDef } from './defs'
+
+/** What a skinned character is made of, in the order its material reads them (`render/skinSurface.ts`). */
+const KINDS = ['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss'] as const
+
+export type Surfaces = NonNullable<NonNullable<ModelDef['skinned']>['surfaces']>
+
+/** Colours apart by brightness are nearer than colours apart by hue: a shaded fold is still the same cloth. */
+const LIGHTNESS = 0.45
+
+function rgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+/** Finds what a spot is made of: the surface whose colour is nearest among those at that height. Null: nothing is listed. */
+export function kindFinder(surfaces: Surfaces): (r: number, g: number, b: number, y: number) => number {
+  const list = surfaces.map((s) => ({ rgb: rgb(s.color), from: s.from ?? -Infinity, to: s.to ?? Infinity, kind: KINDS.indexOf(s.is) }))
+  return (r, g, b, y) => {
+    let best = -1
+    let least = Infinity
+    for (const s of list) {
+      if (y < s.from || y > s.to) continue
+      const [dr, dg, db] = [r - s.rgb[0], g - s.rgb[1], b - s.rgb[2]]
+      const grey = (dr + dg + db) / 3
+      const d = (dr - grey) ** 2 + (dg - grey) ** 2 + (db - grey) ** 2 + 3 * grey * grey * LIGHTNESS
+      if (d < least) {
+        least = d
+        best = s.kind
+      }
+    }
+    return best
+  }
+}
+
+/** Texels across the copy of the picture the kinds are read from: a mean of the threads, not a thread. */
+const SAMPLED = 256
+
+/** Tell the vertices what they are made of, by the colour of the picture there. Without a picture (or a list): plain cloth. */
+export function setKinds(geometry: BufferGeometry, picture: Texture | null, surfaces: Surfaces | undefined): void {
+  const at = geometry.getAttribute('position')
+  const uv = geometry.getAttribute('uv')
+  const n = at?.count ?? 0
+  const data = [new Uint8Array(n * 4), new Uint8Array(n * 4)] as const
+  const px = surfaces?.length && uv && picture ? readPicture(picture) : null
+  if (px) {
+    const find = kindFinder(surfaces!)
+    for (let i = 0; i < n; i++) {
+      const x = Math.min(SAMPLED - 1, Math.max(0, Math.floor(uv.getX(i) * SAMPLED)))
+      const y = Math.min(SAMPLED - 1, Math.max(0, Math.floor(uv.getY(i) * SAMPLED)))
+      const o = (y * SAMPLED + x) * 4
+      const kind = find(px[o]!, px[o + 1]!, px[o + 2]!, at.getY(i))
+      if (kind >= 0) data[kind >> 2]![i * 4 + (kind & 3)] = 255
+    }
+  }
+  geometry.setAttribute('kindA', new BufferAttribute(data[0], 4, true))
+  geometry.setAttribute('kindB', new BufferAttribute(data[1], 4, true))
+}
+
+function readPicture(picture: Texture): Uint8ClampedArray | null {
+  const image = picture.image as CanvasImageSource | undefined
+  if (!image || typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = SAMPLED
+  const g = canvas.getContext('2d', { willReadFrequently: true })
+  if (!g) return null
+  g.drawImage(image, 0, 0, SAMPLED, SAMPLED)
+  return g.getImageData(0, 0, SAMPLED, SAMPLED).data
+}

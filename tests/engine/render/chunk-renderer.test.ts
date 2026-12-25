@@ -1,4 +1,4 @@
-import { BufferGeometry, DataTexture, DirectionalLight, Mesh } from 'three'
+import { BufferGeometry, DataTexture, DirectionalLight, Mesh, Sphere, Vector3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { ChunkRenderer } from '../../../src/engine/render/ChunkRenderer'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
@@ -40,8 +40,14 @@ describe('the chunks of an island and of a room', () => {
     const stubAtlas = { texture: null, table: {}, tableVersion: 1 } as never
     const stubPool = { capacity: 1, stats: () => ({ workers: 0 }), mesh: () => Promise.resolve({}) } as never
     const cr = new ChunkRenderer(createSceneUniforms(), world, stubAtlas, stubPool)
-    const nearMesh = new Mesh(new BufferGeometry(), cr.roundMaterial)
-    const farMesh = new Mesh(new BufferGeometry(), cr.roundMaterial)
+    const chunk = (x: number) => {
+      const mesh = new Mesh(new BufferGeometry(), cr.roundMaterial)
+      mesh.geometry.boundingSphere = new Sphere(new Vector3(8, 8, 8), Math.hypot(8, 8, 8))
+      mesh.position.set(x, 0, x)
+      return mesh
+    }
+    const nearMesh = chunk(0)
+    const farMesh = chunk(48)
     nearMesh.visible = true
     farMesh.visible = true
     nearMesh.castShadow = true

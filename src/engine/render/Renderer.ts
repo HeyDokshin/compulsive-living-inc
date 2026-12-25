@@ -36,8 +36,11 @@ import { aimCull, inView, type CullView } from './ViewCull'
 import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
+import { Pictures } from './Pictures'
 import { ScenePicker } from './ScenePicker'
-import { placeMoss, stylize, type StyleOptions } from './style'
+import { drawsPicture } from './shownIn'
+import { Sighting } from './Sighting'
+import { placeMoss, showLeaves, stylize, type StyleOptions } from './style'
 import type { SurfaceEdge } from './surfaceGrid'
 import type { ThingHit } from '../world/pickThing'
 import type { VoxelHit } from '../world/pick'
@@ -111,6 +114,8 @@ export class Renderer {
   readonly water: WaterMaps
   private readonly picker: ScenePicker
   private readonly resolution: Resolution
+  /** What of the island's thousands of small things is in the picture, and their drawing. */
+  readonly sighting: Sighting
 
   constructor(
     /** What every material of this picture shares (the library's materials are made from the same set). */
@@ -130,6 +135,7 @@ export class Renderer {
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true
     container.appendChild(this.renderer.domElement)
     this.iso = new IsoCamera(cfg.camera)
+    drawsPicture(this.iso.camera)
     this.lighting = new SceneLighting(uniforms, this.scene, this.renderer, cfg)
 
     this.atlas = new BlockAtlas()
@@ -151,6 +157,7 @@ export class Renderer {
       isDeck: (id) => this.isDeck(id),
     })
     this.water = new WaterMaps(uniforms, this.island)
+    this.sighting = new Sighting(this.scene, this.atlas, (id) => this.isDeck(id))
     this.surfaces = new BlockSurfaces(this.island, this.atlas, world.palette, cfg)
     this.resolution = new Resolution(this.renderer, container, cfg, this.governor, this.gpu)
     this.gi = new IrradianceVolume(
@@ -198,6 +205,11 @@ export class Renderer {
   }
 
   readonly inView = (x: number, y: number, z: number, r: number) => inView(this.cull, x, y, z, r)
+
+  /** The same, exactly, for the picture and the shadow maps apart (`Shown`); null in a room: its mirrors look past the picture. */
+  get shownIn(): Sighting['shownIn'] | null {
+    return this.active === this.island ? this.sighting.shownIn : null
+  }
 
   /** The chunks being drawn: a room's while inside one, else the island's. */
   get chunks(): ChunkRenderer {
@@ -312,7 +324,16 @@ export class Renderer {
   private tmpColor = new Color()
   private lightingCtx?: LightingUpdateContext
 
-  /** Engine system, start of each tick: remember transforms so rendering can interpolate. */
+  /** Start of a frame: people are put where they are drawn in it. */
+  pose(ctx: TickContext): void {
+    this.entityRenderer.pose(ctx)
+  }
+
+  /** End of a tick. */
+  ticked(): void {
+    this.entityRenderer.ticked()
+  }
+
   snapshot(): void {
     this.entityRenderer.snapshot()
   }
@@ -346,7 +367,6 @@ export class Renderer {
   overcast = 0
   /** How misty it is (0…1): a layer over the ground, drawn by the haze pass. */
   mist = 0
-  private mistDrift = 0
   /** Where mist pools and how much of it lies (`render.weather.mistPools`, `set({ pools })`). */
   readonly mistPools = new MistPools(() => this.island.world)
   /** Does this picture have a pass for the mist (else whoever wants mist draws it)? */
@@ -354,11 +374,13 @@ export class Renderer {
     return this.pipeline === 'hdr' && this.hdr !== null && this.hdr.drawsMist
   }
 
+  /** A closed veil hides the picture: all is placed and lit, but nothing drawn — the first draw would link each shader in turn (see `RoomTransit`). */
+  held = false
+
   render(ctx: TickContext): void {
     const renderStart = performance.now()
-    // Dynamic resolution & pending canvas resizes MUST happen BEFORE drawing the frame:
-    // calling renderer.setSize() after rendering wipes the WebGL drawing buffer to transparent
-    // right before the browser composites it (causing blue background flashes in Safari/WebKit).
+    // Dynamic resolution and a new canvas size come BEFORE the drawing: a canvas sized after it is wiped right before
+    // the browser shows it (blue flashes in Safari).
     this.govern()
     if (this.needsResize) this.resize()
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
@@ -369,10 +391,11 @@ export class Renderer {
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
     aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style, this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
+    const hides = this.active === this.island && this.cfg.render.hillsHide
+    this.sighting.aim(this.iso, this.curveCenter, this.cull.curvature, hides ? this.island.world : null, this.cfg.render.hillsSunk)
     if (this.hills.dirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
-    this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
-    this.entityRenderer.linearGhosts = this.pipeline === 'hdr'
+    this.entityRenderer.ghosts.aim(this.iso.shotWeight < 0.5, this.pipeline === 'hdr', this.cfg.style.ghostCover)
     this.entityRenderer.focusX = this.curveCenter.x
     this.entityRenderer.focusZ = this.curveCenter.z
     this.entityRenderer.lamps = this.lamps
@@ -391,7 +414,11 @@ export class Renderer {
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12)
+    this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
+    this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)
+    this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom, ctx.dt)
     this.entityRenderer.render(ctx)
+    this.sighting.show(this.renderer.domElement.height, this.sun.castShadow, this.lighting.square)
     this.active.cull()
     this.surfaces.cull(this.cull)
     if (this.detail && !this.active.round) {
@@ -412,8 +439,7 @@ export class Renderer {
     lc.dt = ctx.dt
     lc.pipeline = this.pipeline
     lc.hdr = this.hdr
-    lc.waterMaterial = this.island.roundWaterMaterial
-    this.lighting.update(lc)
+    this.lighting.update(lc, this.held)
     this.weather.update(this.world, onIsland && outdoors)
     this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
@@ -435,52 +461,41 @@ export class Renderer {
     this.uniforms.style.uCurveCenter.value.copy(this.curveCenter)
     const f = this.iso.forwardXZ()
     this.uniforms.style.uCurveDir.value.set(f.x, f.z)
-    this.gpu.begin()
-    if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
-    if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
-    if (this.pipeline === 'hdr' && this.hdr) {
-      this.hdr.setIsland(onIsland, outdoors)
-      this.hdr.focus.copy(this.iso.target)
-      this.mistDrift += ctx.dt * this.uniforms.style.uWind.value * this.cfg.fx.mist.drift
-      this.hdr.setMist(this.mist, this.mistDrift, this.mistPools)
-      this.hdr.render(ctx.dt)
-    } else if (this.pipeline === 'classic' && this.postfx) {
-      this.postfx.render(ctx.dt)
-    } else this.renderer.render(this.scene, this.iso.camera)
-    // a picture asked for is of the island alone
-    if (this.cfg.fx.glass.enabled && !this.pictures.length) {
-      this.cost.only = 'glass'
-      this.glass.draw(this.renderer)
-      this.cost.only = null
+    if (!this.held) {
+      this.gpu.begin()
+      if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
+      if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
+      if (this.pipeline === 'hdr' && this.hdr) {
+        this.hdr.setIsland(onIsland, outdoors)
+        this.hdr.focus.copy(this.iso.target)
+        this.hdr.setMist(this.mist, ctx.dt * this.uniforms.style.uWind.value, this.mistPools)
+        this.hdr.render(ctx.dt)
+      } else if (this.pipeline === 'classic' && this.postfx) {
+        this.postfx.render(ctx.dt)
+      } else this.renderer.render(this.scene, this.iso.camera)
+      // a picture asked for is of the island alone
+      if (this.cfg.fx.glass.enabled && !this.pictures.wanted) {
+        this.cost.only = 'glass'
+        this.glass.draw(this.renderer)
+        this.cost.only = null
+      }
+      this.gpu.end()
     }
-    this.gpu.end()
     this.cost.end()
     this.gi.rest()
     this.uniforms.gi.uClouds.value = 0
     this.uniforms.weather.uWeatherOn.value = 0
-    // read the picture now, before the browser clears the drawing buffer
-    if (this.pictures.length) {
-      const wanted = this.pictures.splice(0)
-      this.renderer.domElement.toBlob((b) => wanted.forEach((fn) => fn(b)), 'image/png')
-    }
+    if (!this.held) this.pictures.give(this.renderer.domElement)
     this.lastCpuTime = (performance.now() - renderStart) / 1000
   }
 
-  private readonly pictures: Array<(b: Blob | null) => void> = []
+  private readonly pictures = new Pictures()
   /** The next frame as a PNG (the 3D picture only). */
-  picture(): Promise<Blob | null> {
-    return new Promise((resolve) => this.pictures.push(resolve))
-  }
+  readonly picture = (): Promise<Blob | null> => this.pictures.ask()
 
-  private warming: Promise<void> | null = null
-  /** Compile every material of the scene now (in the background where the browser can) instead of on first sight. */
-  warmUp(): Promise<void> {
-    if (this.warming) return this.warming
-    const run = compileScene(this, this.renderer, this.scene, this.iso.camera)
-    this.warming = run.finally(() => {
-      if (this.warming === run) this.warming = null
-    })
-    return this.warming
+  /** Compile what is in the scene and has not been yet, in the background where the browser can. Done when all can be drawn without a wait, or after `maxWait` seconds. */
+  warmUp(maxWait: number): Promise<void> {
+    return compileScene(this, this.renderer, this.scene, this.iso.camera, this.active === this.island ? this.entityRenderer : null, maxWait)
   }
 
   /** Island cells (x + z · sizeX) whose surface a plugin draws itself (`render.setFlat`). */
@@ -564,6 +579,7 @@ export class Renderer {
     this.cover.dispose()
     this.water.dispose()
     this.surfaces.dispose()
+    this.sighting.dispose()
     if (this.active !== this.island) this.active.dispose()
     this.island.dispose()
     this.atlas.dispose()

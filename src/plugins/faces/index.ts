@@ -4,9 +4,11 @@
  * while a line is being typed, and show expressions — from emotes, from what is said
  * (`faces:control.ofLine`), or set by any plugin. The picture is redrawn only when something
  * changes, at a resolution that follows the zoom: tiny far away, crisp in a close-up.
+ * Skinned characters have their eyes and mouth drawn by their own material: here only told what to do (`eyes.ts`).
  */
-import { definePlugin, z, type Entity, type FaceSlot, type PluginApi } from '@sdk'
+import { definePlugin, z, type Entity, type EyePose, type EyeSlot, type FaceSlot, type PluginApi } from '@sdk'
 import { drawFace, type FacePose } from './draw'
+import { playEyes, wander, type FaceAim, type Wander } from './eyes'
 import { blinkAmount, EXPRESSIONS, moodOfLine, mouthOpen, stepBlink, stripTag, type Expression, type FaceClock } from './mood'
 
 export type { Expression } from './mood'
@@ -46,9 +48,16 @@ const Config = z.object({
   minSize: z.number().int().min(16).max(256).default(32).meta({ label: 'min size', step: 16 }),
   /** How far the eyes turn towards what they look at (0…1). */
   lookAmount: z.number().min(0).max(1).default(0.8).meta({ step: 0.05 }),
+  /** How far they stray when there is nothing to look at (0…1; skinned characters). */
+  wander: z.number().min(0).max(1).default(0.7).meta({ label: 'wandering eyes', step: 0.05 }),
+  /** They look at whoever comes this near in front of them (blocks; skinned characters). */
+  noticeWithin: z.number().min(0).max(20).default(5).meta({ label: 'notices within', step: 0.5 }),
   /** Seconds an emote's expression stays. */
   emoteSeconds: z.number().min(0.2).max(20).default(2.4).meta({ step: 0.1 }),
 })
+
+/** How high above someone's feet their face is, roughly (blocks). */
+const FACE_HEIGHT = 0.95
 
 interface FaceState extends FaceClock {
   mood: Expression
@@ -71,6 +80,9 @@ interface FaceState extends FaceClock {
   /** The head's face with the character's own style over it (`model.face`), and what it was made from. */
   layout: FaceSlot['face'] | null
   layoutFrom: object | null
+  /** A skinned character's eyes without the blink, and where they stray when nothing holds them. */
+  held: EyePose | null
+  wander: Wander
 }
 
 export default definePlugin({
@@ -113,6 +125,8 @@ export default definePlugin({
           fade: 1,
           layout: null,
           layoutFrom: null,
+          held: null,
+          wander: { x: 0, y: 0, next: 1 },
         }
         states.set(root, s)
       }
@@ -168,6 +182,37 @@ export default definePlugin({
       }
       return s.layout
     }
+    const chance = () => Math.random()
+    const aim: FaceAim = { expr: 'neutral', lookX: 0, lookY: 0, blink: 0, talk: 0 }
+    const play = ({ root, height, gaze, pose: shown }: EyeSlot) => {
+      const s = stateOf(root)
+      if (s.expr && time > s.until) s.expr = null
+      aim.expr = s.expr ?? s.mood
+      stepBlink(s, frameDt, chance, blinkRange)
+      aim.blink = blinkAmount(s)
+      if (s.talking) s.talkTime += frameDt
+      aim.talk = mouthOpen(s.talking, s.talkTime)
+      const at = s.lookAt ? rootOf(s.lookAt) : null
+      wander(s.wander, frameDt, chance)
+      // whoever they talk to; else who is near and in front of them, but for a glance aside now and then
+      let seen = false
+      if (at) at.getWorldPosition(v)
+      else if (gaze) v.set(gaze.x, gaze.y, gaze.z)
+      if (at || gaze) {
+        root.worldToLocal(v)
+        seen = !!at || (v.z > 0.3 && Math.hypot(v.x, v.z) < cfg.noticeWithin && Math.abs(s.wander.x) < 0.3)
+      }
+      if (seen) {
+        const d = Math.max(0.4, Math.hypot(v.x, v.z))
+        aim.lookX = Math.max(-1, Math.min(1, (v.x / d) * 1.6)) * cfg.lookAmount
+        // (their eyes are about as high as one's own)
+        aim.lookY = Math.max(-1, Math.min(1, (v.y + FACE_HEIGHT - height) / d)) * cfg.lookAmount
+      } else {
+        aim.lookX = s.wander.x * cfg.wander
+        aim.lookY = s.wander.y * cfg.wander
+      }
+      playEyes(shown, (s.held ??= { ...shown }), aim, frameDt)
+    }
     const paint = (slot: FaceSlot) => {
       const root = slot.root
       if (!root.visible) return
@@ -184,7 +229,7 @@ export default definePlugin({
       const atObj = s.lookAt ? rootOf(s.lookAt) : null
       if (atObj) {
         atObj.getWorldPosition(v)
-        v.y += 0.8 // their face, roughly
+        v.y += FACE_HEIGHT
         slot.mesh.worldToLocal(v)
         const d = Math.max(1, Math.hypot(v.x, v.z))
         lx = Math.max(-1, Math.min(1, (v.x / d) * 2)) * cfg.lookAmount
@@ -195,7 +240,7 @@ export default definePlugin({
       s.lookY += (ly - s.lookY) * 0.2
       if (s.expr && time > s.until) s.expr = null
       pose.expr = s.expr ?? s.mood
-      stepBlink(s, frameDt, Math.random, blinkRange)
+      stepBlink(s, frameDt, chance, blinkRange)
       // all continuous: a blink closes and opens, lips move smoothly, eyes glide (fine steps)
       const blink = pose.expr === 'happy' || pose.expr === 'joy' ? 0 : blinkAmount(s)
       if (s.talking) s.talkTime += frameDt
@@ -288,6 +333,7 @@ export default definePlugin({
         blinkRange[0] = cfg.blinkMin
         blinkRange[1] = Math.max(cfg.blinkMin, cfg.blinkMax)
         api.render.models.eachFace(paint)
+        api.render.models.eachEyes(play)
       },
     })
     api.onDispose(() => {

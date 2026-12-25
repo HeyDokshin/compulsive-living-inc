@@ -61,6 +61,8 @@ const Config = z.object({
 /** The phone app where missed bottles wait (also named in the morning note). */
 const APP_NAME = 'Бутылки с берега'
 
+const BOTTLE = 'bottles:washed_up'
+
 export default definePlugin({
   id: 'bottles',
   version: '0.1.0',
@@ -107,7 +109,8 @@ export default definePlugin({
       const present = new Set<string>()
       for (const e of [...api.entities.query('recipeBottle')]) {
         const id = e.recipeBottle!.recipeId
-        if (!active.has(id)) api.entities.despawn(e)
+        // (one of an older island is still a plain box)
+        if (!active.has(id) || e.model?.ref !== BOTTLE) api.entities.despawn(e)
         else present.add(id)
       }
       for (const rec of active.values()) {
@@ -115,8 +118,8 @@ export default definePlugin({
         const y = topBlockY(api.world, rec.x, rec.z)
         api.entities.spawn({
           name: 'Бутылка с рецептом',
-          transform: { x: rec.x + 0.5, y: y + 1.05, z: rec.z + 0.5, rotY: 0.4 },
-          model: { shape: 'box', size: [0.24, 0.44, 0.24], color: '#7cc6b8', anchor: 'bottom' },
+          transform: { x: rec.x + 0.5, y: y + 1, z: rec.z + 0.5, rotY: 0.4 },
+          model: { shape: 'voxel', ref: BOTTLE, size: [1, 1, 1], color: '#7cc6b8', anchor: 'bottom' },
           recipeBottle: { recipeId: rec.recipeId },
         })
       }

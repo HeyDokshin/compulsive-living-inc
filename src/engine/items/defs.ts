@@ -28,10 +28,13 @@ export const ItemDefSchema = z.looseObject({
   pictures: z.string().optional(),
   /** How it sits in the hand: `grip` = the spot of the model held in the fist (sixteenths of a block, so a voxel of a 1/16 model); `tilt` (radians) tips the
    * top of the model forward (+) or back (−); `turn` (radians) turns it about its own height; `scale` multiplies the held size;
-   * `use`: the tilt while one works with it (`anim`), if another. */
+   * `second`: how far up the handle from there the other hand takes hold in a move made with both (sixteenths, down by minus);
+   * `use`: the tilt while one works with it (`anim`), if another; `hang`: let down in the fist by `grip`, its bow (a can, a lantern).
+   * A thing with no `grip` lies on the open palm. */
   held: z
     .object({
       grip: z.tuple([z.number(), z.number(), z.number()]).optional(),
+      second: z.number().optional(),
       /** Where a line leaves the tool, in the same coordinates as grip. */
       tip: z.tuple([z.number(), z.number(), z.number()]).optional(),
       /** How much the tool lags behind a moving wrist (seconds) and kicks on contact (radians). */
@@ -41,6 +44,7 @@ export const ItemDefSchema = z.looseObject({
       turn: z.number().optional(),
       use: z.number().optional(),
       scale: z.number().positive().default(1),
+      hang: z.boolean().optional(),
       /** How one moves using it, where the interaction doesn't say (default 'swing'). */
       anim: z.enum(['swing', 'chop', 'dig', 'water']).optional(),
     })

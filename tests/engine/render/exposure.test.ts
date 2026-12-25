@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Adaptation, blendGrade, exposureTarget, meanLogLuminance, stepExposure, type AdaptRule } from '../../../src/engine/render/exposure'
+import { Adaptation, blendGrade, exposureTarget, stepExposure, type AdaptRule } from '../../../src/engine/render/exposure'
 import { gradeColor, NEUTRAL_GRADE, type GradeSettings } from '../../../src/engine/render/gradeLut'
 
 const rule: AdaptRule = { ref: 0, strength: 0.5, dark: -3, up: 0.8, down: 0.5, brighten: 0.5, darken: 1 }
@@ -23,32 +23,6 @@ describe('the eye getting used to the light', () => {
     expect(stepExposure(0, -1, 0.5, rule)).toBeCloseTo(-0.5)
     expect(stepExposure(0.9, 1, 0.5, rule)).toBe(1)
     expect(stepExposure(-0.1, -0.2, 1, rule)).toBe(-0.2)
-  })
-})
-
-describe('the frame’s brightness', () => {
-  /** A probe picture: every pixel the same encoded value, but one. */
-  const picture = (w: number, h: number, v: number, odd?: { x: number; y: number; v: number }) => {
-    const px = new Uint8Array(w * h * 4)
-    for (let i = 0; i < w * h; i++) px[i * 4] = v
-    if (odd) px[(odd.y * w + odd.x) * 4] = odd.v
-    return px
-  }
-
-  it('reads back as the log2 luminance it encodes', () => {
-    expect(meanLogLuminance(picture(4, 4, 0), 4, 4, -8, 8, 0)).toBeCloseTo(-8)
-    expect(meanLogLuminance(picture(4, 4, 255), 4, 4, -8, 8, 0)).toBeCloseTo(8)
-    // red is coarse, green finer
-    const fine = picture(1, 1, 128)
-    fine[1] = 128
-    expect(meanLogLuminance(fine, 1, 1, -8, 8, 0)).toBeCloseTo(-8 + ((128 + 128 / 255) / 255) * 16, 5)
-  })
-
-  it('counts the middle of the picture more than its edges', () => {
-    const corner = picture(5, 5, 128, { x: 0, y: 0, v: 255 })
-    const middle = picture(5, 5, 128, { x: 2, y: 2, v: 255 })
-    expect(meanLogLuminance(middle, 5, 5, -8, 8, 0.8)).toBeGreaterThan(meanLogLuminance(corner, 5, 5, -8, 8, 0.8))
-    expect(meanLogLuminance(middle, 5, 5, -8, 8, 0)).toBeCloseTo(meanLogLuminance(corner, 5, 5, -8, 8, 0))
   })
 })
 

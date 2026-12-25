@@ -1,5 +1,5 @@
 import type { Entity, Finish, PluginApi } from '@sdk'
-import { heldPlace, heldTip, toolRecoil, wristLag } from './held'
+import { heldPlace, heldTip, shownTilt, toolRecoil, wristLag } from './held'
 import { heldItem } from './inventory'
 
 interface HeldLook {
@@ -22,15 +22,31 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
     /** Tip relative to the palm, in holder units. */
     tip?: [number, number, number]
     motion?: ToolMotion
+    /** It lies on the open palm; how far it is set upright over a raised hand (0…1). */
+    palm?: boolean
+    upright?: number
   }
   const T = api.render.three
   type ToolMotion = { last: InstanceType<typeof T.Quaternion>; seen: boolean; lag: number; angle: number }
   const holders = new WeakMap<object, Holder>()
   const leans = new WeakMap<Entity, number>()
+  const stowed = new WeakSet<Entity>()
   const impacts = new WeakMap<Entity, { id: string; age: number }>()
   const tipAt = new T.Vector3()
   const wrist = new T.Quaternion()
   const delta = new T.Quaternion()
+  const upright = new T.Quaternion()
+  const UP = new T.Vector3(0, 1, 0)
+  /** Shown to everyone, a thing on the palm stands upright, whichever way the raised hand has turned. */
+  const stand = (e: Entity, h: Holder, dt: number) => {
+    const shown = e.biped?.action?.name === 'present' ? 1 : 0
+    h.upright = (h.upright ?? 0) + (shown - (h.upright ?? 0)) * (1 - Math.exp(-dt / cfg.heldTurn))
+    if (h.upright < 0.01 || !h.obj?.parent) return
+    h.obj.rotation.set(angle(h, leans.get(e) ?? 0), items.get(h.id!)?.held?.turn ?? 0, 0)
+    h.obj.parent.getWorldQuaternion(wrist).invert()
+    upright.setFromAxisAngle(UP, e.transform?.rotY ?? 0).premultiply(wrist)
+    h.obj.quaternion.slerp(upright, h.upright)
+  }
   const angle = (h: Holder, lean: number) => h.tilt + lean + (h.motion?.angle ?? 0)
   const actions = api.registry('interactions')
   api.events.on('interaction:performed', ({ id, ctx }) => {
@@ -41,6 +57,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
     impacts.set(ctx.actor, { id: ctx.held, age: 0 })
   })
   api.services.provide('items:held', {
+    stow: (actor, on) => void (on ? stowed.add(actor) : stowed.delete(actor)),
     lean: (actor, radians) => {
       leans.set(actor, radians)
       // Fishing reads the tip immediately after changing the angle.
@@ -63,7 +80,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
     const held = items.get(id)?.held
     const act = e.biped?.action?.name
     const skinned = api.render.models.skinned(e.view!) !== null
-    if (act === 'present') return skinned ? cfg.shownTilt : cfg.shownTiltRig
+    if (act === 'present') return shownTilt(skinned ? cfg.shownTilt : cfg.shownTiltRig, held?.tilt ?? 0)
     if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
     return held?.tilt ?? 0
   }
@@ -71,6 +88,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
   api.render.views?.afterPose?.((dt) => {
     for (const e of heldViews) {
       const h = holders.get(e.view)
+      if (h?.palm && h.obj?.visible) stand(e, h, dt)
       const motion = h?.motion
       const hand = h?.obj?.parent
       if (!h?.id || !motion || !hand || !h.obj) continue
@@ -106,7 +124,8 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
         const id = heldItem(e.inventory)
         const h = holders.get(e.view) ?? { id: null, tilt: 0 }
         // both hands are on something else
-        if (h.obj) h.obj.visible = !e.biped?.grip
+        const busy = !!e.biped?.grip || stowed.has(e)
+        if (h.obj) h.obj.visible = !busy
         const finish = e.inventory.equipped === null ? undefined : e.inventory.slots[e.inventory.equipped]?.finish
         if (h.id === id && h.finish === finish && (h.obj || !id)) {
           if (h.obj && id) {
@@ -119,14 +138,17 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
         h.obj = undefined
         h.tip = undefined
         h.motion = undefined
+        h.upright = 0
         h.id = id
         h.finish = finish
         holders.set(e.view, h)
-        const hand = e.view.getObjectByName('armR')
         const model = id ? shownModel(id) : undefined
-        if (!hand || !model) continue
         // a parcel is held upright at its own size, not by the grip or tilt of the thing inside
         const hold = model === parcel ? undefined : items.get(id!)?.held
+        // what has a handle or a stem is held by it, the rest lies on the open palm (a rig has only its fist)
+        const hand = e.view.getObjectByName(hold?.hang ? 'hangR' : hold?.grip ? 'armR' : 'palmR') ?? e.view.getObjectByName('armR')
+        if (!hand || !model) continue
+        h.palm = hand.name === 'palmR'
         const holder = new T.Group()
         if (hold?.lag || hold?.recoil) h.motion = { last: new T.Quaternion(), seen: false, lag: 0, angle: 0 }
         holder.name = 'held'
@@ -141,6 +163,12 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
         holder.rotation.set(h.tilt + (leans.get(e) ?? 0), hold?.turn ?? 0, 0)
         const obj = api.render.models.voxel(model, { finish, scale, palette: items.get(id!)?.palette })
         holder.add(obj)
+        if (hold?.second !== undefined) {
+          const second = new T.Object3D()
+          second.name = 'second' // the other hand goes there (the engine's `reach.ts`)
+          second.position.y = hold.second * scale
+          holder.add(second)
+        }
         // Put the grip in the fist (e.g. a shovel by the top of its handle), whatever grid the model is drawn on.
         const grip = hold?.grip
         void api.render.models.info(model).then((info) => {
@@ -152,6 +180,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
           if (h.obj === holder) h.tip = heldTip(place, scale, info.pivot, hold?.tip)
         })
         hand.add(holder)
+        holder.visible = !busy
         h.obj = holder
       }
     },

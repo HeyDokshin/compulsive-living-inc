@@ -19,20 +19,35 @@ export const Config = z.object({
   /** A shaken tree's crown: how long it sways (s), how fast (rad/s) and how far it leans (rad). */
   wobble: z
     .object({
-      seconds: z.number().min(0.1).max(3).default(1.1).meta({ step: 0.05 }),
-      speed: z.number().min(1).max(80).default(26).meta({ step: 1 }),
-      lean: z.number().min(0).max(0.5).default(0.09).meta({ step: 0.005 }),
+      seconds: z.number().min(0.1).max(5).default(1.7).meta({ step: 0.05 }),
+      speed: z.number().min(1).max(80).default(15).meta({ step: 1 }),
+      lean: z.number().min(0).max(0.5).default(0.13).meta({ step: 0.005 }),
       /** Share of the lean the other way round, so it sways, not swings on a hinge. */
-      cross: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
+      cross: z.number().min(0).max(1).default(0.4).meta({ step: 0.05 }),
+      /** Leaves a blow of an axe brings down, against a good shake. */
+      chopLeaves: z.number().min(0).max(2).default(0.35).meta({ step: 0.05 }),
     })
-    .default({ seconds: 1.1, speed: 26, lean: 0.09, cross: 0.45 }),
+    .prefault({}),
   /** What comes down from a tree: how long it falls (s), how high it hops (share of the fall), one after another (s), how far it turns over (rad). */
   fall: z
     .object({
       seconds: z.number().min(0.1).max(2).default(0.5).meta({ step: 0.05 }),
       bounce: z.number().min(0).max(0.5).default(0.07).meta({ step: 0.01 }),
+      /** How flat it is pressed as it lands (0…1), and how big it hangs on its branch against what is picked up. */
+      squash: z.number().min(0).max(0.6).default(0.24).meta({ step: 0.02 }),
+      hung: z.number().min(0.1).max(2).default(0.72).meta({ step: 0.02 }),
       gap: z.number().min(0).max(1).default(0.12).meta({ step: 0.02 }),
       roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
+    })
+    .prefault({}),
+  /** Chopped wood springs from this high on the trunk, a chip from this high on a stone; what is dug up jumps this high (blocks). */
+  spring: z
+    .object({
+      tree: z.number().min(0).max(4).default(0.35).meta({ step: 0.05 }),
+      rock: z.number().min(0).max(4).default(0.5).meta({ step: 0.05 }),
+      dug: z.number().min(0).max(4).default(0.8).meta({ step: 0.05 }),
+      /** What is dug up starts from this high in the cell it lay under (blocks). */
+      hole: z.number().min(0).max(2).default(0.7).meta({ step: 0.05 }),
     })
     .prefault({}),
   /** Snow on a crown comes down when the tree is shaken or chopped: it lies on one if it lies this deep (blocks) out from under it, and falls from up in the crown (`shape.snowReach`, `snowHeight`); the tree is found `crown` blocks around its foot (less than to the next tree), and is bare till it gathers again. */
@@ -76,6 +91,26 @@ export const Config = z.object({
     .object({
       blows: z.number().int().min(1).max(20).default(3).meta({ step: 1 }),
       cost: z.number().int().min(0).max(10).default(1).meta({ step: 1 }),
+      /** How it goes over: from the last blow to the ground (s), how far (rad), and how soon it is gone from there (s). */
+      fall: z
+        .object({
+          seconds: z.number().min(0.2).max(4).default(1.35).meta({ step: 0.05 }),
+          over: z.number().min(0.3).max(1.57).default(1.3).meta({ step: 0.02 }),
+          fade: z.number().min(0.05).max(3).default(0.45).meta({ step: 0.05 }),
+          /** Leaves that fly up as it lands: so many of the crown's first colour, so many of its last (1: a burst as it is). */
+          leaves: z.number().min(0).max(5).default(1.6).meta({ step: 0.1 }),
+          leavesToo: z.number().min(0).max(5).default(0.8).meta({ step: 0.1 }),
+        })
+        .prefault({}),
+      /** The stump comes in this share as wide as it is (the trunk's width), and gets its own in this long (s). */
+      stump: z
+        .object({
+          seconds: z.number().min(0.01).max(2).default(0.35).meta({ step: 0.05 }),
+          from: z.number().min(0.3).max(1).default(0.78).meta({ step: 0.02 }),
+          /** Chips that fly at the last blow (1: a burst as it is). */
+          chips: z.number().min(0).max(5).default(2).meta({ step: 0.1 }),
+        })
+        .prefault({}),
     })
     .prefault({}),
   woodPerDay: z.number().int().min(1).max(20).default(DEFAULT_RULES.woodPerDay).meta({ label: 'wood per tree per day', step: 1 }),

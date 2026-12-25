@@ -93,7 +93,7 @@ Two registries are filled from code, because their entries contain functions: `i
 | `model` | | id of a model, also used for the icon |
 | `palette` | | recolours the model: `{ a: '#ff0000' }` |
 | `tags` | | list of tags, without `#` |
-| `held` | | in the hand: `grip` (voxel in the fist), `tilt`, `scale` |
+| `held` | | in the hand: `grip` (voxel in the fist; without it the thing lies on the open palm), `tilt`, `scale`, `hang` (hangs from the fist, like a watering can) |
 
 ### Models
 
@@ -172,6 +172,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Ingredients | `matches`, `have`, `plan`, `tally` |
 | Deeds | `api.deeds.did(kind, { actor, id, of, count, facts })` tells what somebody did; `api.deeds.on(fn)` hears every plugin's deeds at once, `api.deeds.fits(deed, params)` says whether a deed is what a task asks for (`tag`, `ids`, `place`, or a fact by name), `api.deeds.byPlayer(deed)` whether the player did it. Daily tasks, stories, festivals and the lighthouse count deeds, so a mod's activity counts in all of them: tell `mymod:dance` and give a task `track: 'mymod:dance'`. The game's kinds: `catch`, `pick`, `craft`, `cook`, `sell`, `buy`, `talk`, `gift`, `help`, `donate`, `harvest`, and the engine's `interact`, `open`, `visit`. A mod's kinds carry its id |
 | Chance | `api.random()` for what happens on the island (who moves in, what drops): the plugin's own row of numbers from the island's seed, saved with it, with `pick`, `chance`, `range`, `int`. `pickDaily` (same choice all day), `hash01`, `jitter`, `seededRandom(seed)` (the same row of numbers for the same seed), `daySeed(seed, day)`. `Math.random` only for what decorates a frame |
+| Plants you draw yourself | `leafSheet` (the vertices and normals of a blade of grass, a leaf, a petal), `stalk` (a round stem) |
 | Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place), `regrowPlot` (the same for a plot that is not square) |
 | Water | `waterCharacter` (where water is still and where it flows), `sampleWaterFlow` (the current's direction and strength at a point) |
 | Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette` |

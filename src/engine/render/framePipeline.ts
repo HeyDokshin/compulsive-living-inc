@@ -10,12 +10,16 @@ import {
   NoToneMapping,
   type DirectionalLight,
   type MeshStandardMaterial,
+  type Object3D,
   type Scene,
   type WebGLRenderer,
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { FrameGovernor, GovernorVerdict } from './frameGovernor'
+import type { Sighting } from './Sighting'
 import { pixelRatio } from './pixelBudget'
+import { keepPrograms } from './programs'
+import { createLogger } from '../util/log'
 
 export { canvasAntialias } from './pixelBudget'
 import type { GpuStats } from './gpuStats'
@@ -25,12 +29,15 @@ import { PostFX } from './PostFX'
 
 export type Pipeline = 'none' | 'classic' | 'hdr'
 
+const log = createLogger('render')
+
 /** Who draws the frame (the renderer itself). */
 export interface PipelineHost {
   uniforms: SceneUniforms
   pipeline: Pipeline
   postfx: PostFX | null
   hdr: HdrFX | null
+  sighting: Pick<Sighting, 'sight'>
 }
 
 /** The pipeline the config asks for, as far as this device can draw it. */
@@ -74,7 +81,7 @@ export function applyPipeline(
       host.postfx = null
     }
     if (!host.hdr) {
-      host.hdr = new HdrFX(renderer, scene, camera, sun, water, host.uniforms.cloud, host.uniforms.waterOptics, host.uniforms.style)
+      host.hdr = new HdrFX(renderer, scene, camera, sun, water, host.uniforms.cloud, host.uniforms.waterOptics, host.uniforms.style, host.sighting.sight)
       const w = container.clientWidth
       const h = container.clientHeight
       if (w > 0 && h > 0) host.hdr.setSize(w, h)
@@ -201,17 +208,34 @@ export class Resolution {
   }
 }
 
-/** Compile every material of the scene now (in the background where the browser can), for the target the pipeline draws the scene into. */
-export function compileScene(host: PipelineHost, renderer: WebGLRenderer, scene: Scene, camera: IsoCamera['camera']): Promise<void> {
+/**
+ * Compile the scene's materials now (in the background where the browser can), for the target the pipeline draws the
+ * scene into: on the `island` of all there is in it, once the models of what stands there have loaded, what is hidden
+ * too; or only of what is shown (in a room, whose lamps make every program another one, the hidden island would double
+ * the work). Resolves when they are ready, or after `maxWait` seconds. The programs stay (see programs.ts).
+ */
+export async function compileScene(
+  host: PipelineHost,
+  renderer: WebGLRenderer,
+  scene: Scene,
+  camera: IsoCamera['camera'],
+  island: { prepare(): Promise<void> } | null,
+  maxWait: number,
+): Promise<void> {
+  const late = new Promise<void>((done) => setTimeout(done, maxWait * 1000))
+  if (island) await Promise.race([island.prepare(), late]).catch((e: unknown) => log.warn('models of the island:', e))
   const target = renderer.getRenderTarget()
   if (host.pipeline === 'hdr' && host.hdr) renderer.setRenderTarget(host.hdr.sceneTarget)
   else if (host.pipeline === 'classic' && host.postfx) renderer.setRenderTarget(host.postfx.sceneTarget)
-  const done = renderer.compileAsync(scene, camera)
-  renderer.setRenderTarget(target)
-  return done.then(
-    () => undefined,
-    (e) => {
-      throw e
-    },
-  )
+  try {
+    // (three goes over all of what it is given, shown or not; the lights are the scene's)
+    const shown = { traverse: (fn: (o: Object3D) => void) => scene.traverseVisible(fn), traverseVisible: () => {} }
+    const ready = island ? renderer.compileAsync(scene, camera) : renderer.compileAsync(shown as unknown as Object3D, camera, scene)
+    renderer.setRenderTarget(target)
+    keepPrograms(renderer)
+    await Promise.race([ready, late])
+  } catch (e) {
+    renderer.setRenderTarget(target)
+    log.warn('shader warm-up:', e) // (they are compiled when first drawn then)
+  }
 }

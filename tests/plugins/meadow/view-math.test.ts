@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isLight, nearestWalkers, packShown, regionIsFar, turfBladesFor, zoomGrowth } from '../../../src/plugins/meadow/viewMath'
+import { nearestWalkers, turfBladesFor, zoomGrowth } from '../../../src/plugins/meadow/viewMath'
 
 const walker = (x: number, z: number) => ({ transform: { x, z } })
 
@@ -17,19 +17,6 @@ describe('walkers the grass parts around', () => {
     const push = new Float32Array(4)
     nearestWalkers(push, new Float64Array(1), [walker(0, 0), walker(9, 9)], 10, 10, 1, 1)
     expect([push[0], push[1]]).toEqual([9, 9])
-  })
-})
-
-describe('plants the snow has buried', () => {
-  it('packs the ones still shown to the front, in order', () => {
-    const at = new Float32Array(3 * 16).map((_, i) => Math.floor(i / 16) + 1)
-    const tint = new Float32Array(3 * 3).map((_, i) => (Math.floor(i / 3) + 1) * 10)
-    const to = new Float32Array(3 * 16)
-    const toTint = new Float32Array(3 * 3)
-    expect(packShown(to, toTint, at, tint, new Uint8Array([0, 1, 1]))).toBe(2)
-    expect([...to.slice(0, 32)]).toEqual([...Array.from({ length: 16 }, () => 2), ...Array.from({ length: 16 }, () => 3)])
-    expect([...toTint.slice(0, 6)]).toEqual([20, 20, 20, 30, 30, 30])
-    expect(packShown(to, toTint, at, tint, new Uint8Array([0, 0, 0]))).toBe(0)
   })
 })
 
@@ -53,31 +40,5 @@ describe('how much grass the quality and the zoom allow', () => {
     expect(zoomGrowth(40, 12, 24)).toBe(1)
     // no fade set: always full
     expect(zoomGrowth(1, 24, 24)).toBe(1)
-  })
-})
-
-describe('regionIsFar', () => {
-  it('draws the region the camera looks into, and those beside it, in full', () => {
-    expect(regionIsFar(8, 8, 0, 0, 16, 16, 6, 1, true)).toBe(false)
-    expect(regionIsFar(20, 8, 0, 0, 16, 16, 6, 1, false)).toBe(false)
-    expect(regionIsFar(30, 8, 0, 0, 16, 16, 6, 1, false)).toBe(true)
-    // by the corner, not by the sides
-    expect(regionIsFar(21, 21, 0, 0, 16, 16, 6, 1, false)).toBe(true)
-  })
-
-  it('keeps what it showed a little past the line', () => {
-    expect(regionIsFar(22.5, 8, 0, 0, 16, 16, 6, 1, false)).toBe(false)
-    expect(regionIsFar(22.5, 8, 0, 0, 16, 16, 6, 1, true)).toBe(true)
-  })
-})
-
-describe('which plants go by larger regions', () => {
-  const model = (triangles: number, indexed = true) => ({
-    geo: indexed ? { index: { count: triangles * 3 }, attributes: {} } : { index: null, attributes: { position: { count: triangles * 3 } } },
-  })
-  it('those whose models are all light', () => {
-    expect(isLight([model(18), model(35, false)], 120)).toBe(true)
-    expect(isLight([model(18), model(750)], 120)).toBe(false)
-    expect(isLight([model(120)], 120)).toBe(false)
   })
 })

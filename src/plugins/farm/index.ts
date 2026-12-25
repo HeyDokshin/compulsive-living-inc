@@ -288,6 +288,7 @@ export default definePlugin({
           return false
         }
         if (left > 0) inventory().spawnDrop(item, left, e.transform!.x, e.transform!.y, e.transform!.z)
+        inventory().lift(ctx.actor, item, e.transform!)
         api.events.emit('farm:harvested', { crop: c.id, item, count: n })
         api.deeds.did('harvest', { id: item, of: 'items', count: n, facts: { crop: c.id } })
         const next = afterHarvest(c, p)

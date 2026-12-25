@@ -153,7 +153,7 @@ try {
       const r = globalThis.game.renderer
       const begin = r.gpu.begin.bind(r.gpu)
       r.gpu.begin = () => {
-        r.cloudOffset.set(offset, offset * 0.35)
+        r.uniforms.gi.uCloudAt.value.set(offset, offset * 0.35)
         begin()
       }
     }, opts.cloudOffset)
@@ -432,23 +432,30 @@ try {
                 }
                 const percentile = (a, p) => (a.length ? +a.sort((x, y) => x - y)[Math.floor(p * a.length)].toFixed(2) : null)
                 const haze = r.hdr?.haze?.uniforms
+                const canvas = r.renderer.domElement
+                const gl = r.renderer.getContext()
                 return {
-                  ...r.canvasSize(),
+                  cssWidth: canvas.clientWidth,
+                  cssHeight: canvas.clientHeight,
+                  bufferWidth: canvas.width,
+                  bufferHeight: canvas.height,
+                  pixelRatio: r.renderer.getPixelRatio(),
+                  renderScale: r.governor.scale,
                   wallFps: +(((r.drawnFrames - firstFrame) * 1000) / (performance.now() - wallStart)).toFixed(2),
                   drawnFps: +(((r.drawnFrames - firstFrame) * 1000) / (last - startTime)).toFixed(2),
                   orbit,
                   cloudMode: fx.sky.cloudMode,
                   cloudCover: r.cloudCover,
                   cloudStrength: r.clouds,
-                  cloudDrift: r.cloudOffset?.toArray(),
+                  cloudDrift: r.uniforms.gi.uCloudAt.value.toArray(),
                   cloudActive: r.cloudLayer?.visible ?? false,
                   cloudBase: r.cloudLayer?.view.uCloudBase.value ?? 0,
                   cloudSlope: r.cloudLayer?.view.uCloudSlope.value.toArray(),
                   foliageLight: render.vegetation.foliageLight,
                   sceneReflections: render.water.sceneReflections,
                   camera: [r.iso.viewYaw, r.iso.viewPitch],
-                  renderer: r.gpuRendererInfo(),
-                  memory: r.memoryStats(),
+                  renderer: String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)),
+                  memory: { ...r.renderer.info.memory, programs: r.renderer.info.programs?.length ?? 0 },
                   frameMedianMs: percentile(times, 0.5),
                   frameP95Ms: percentile(times, 0.95),
                   gpuMedianMs: percentile(gpu, 0.5),
@@ -515,7 +522,7 @@ try {
           metrics.volume !== (opts.without !== 'volume'))
       )
         throw new Error('Experimental Ultra settings not applied')
-      if (opts.quality === 'ultra' && !opts.living && (metrics.shadow !== 4096 || metrics.ao !== 'High' || metrics.fxSamples !== 2 || metrics.maxPixels !== 4))
+      if (opts.quality === 'ultra' && !opts.living && (metrics.shadow !== 4096 || metrics.ao !== 'High' || metrics.fxSamples !== 2 || metrics.maxPixels !== 3))
         throw new Error('Ultra HDR settings not applied')
       if (
         (opts.volume || opts.living) &&

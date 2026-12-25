@@ -44,6 +44,8 @@ export function readGround(
           grown: new Uint8Array(n),
           worn: new Uint8Array(n),
         }
+  const rocks = api.services.find('boulders:clearance')
+  g.rock = rocks ? (x, z, low, high) => rocks.blocked(x, z, 0, low, high) : undefined
   const trails = api.services.find('trails:wear') ?? null
   const blocks = api.registry('blocks')
   const liquid = new Set(blocks.resolve('#core:liquid').map((b) => b.id))

@@ -38,9 +38,12 @@ export class ModelFabrics {
   /** Fabric slot weights per vertex (one-hot from the painted character; blends between). */
   set(geo: BufferGeometry, colorIndex: ArrayLike<number>, model: VoxelModel, def: ModelDef): void {
     const f = this.of(model, def)
-    if (!f) return
+    // (`fabric` with no keys: clean by its own wish, whatever its colours suggest)
+    if (!f || !Object.keys(f.keys).length) return
     const weights = fabricWeights(colorIndex, def.palette, f)
     const surface = geo.getAttribute('hardSurface')
+    // (it already has one for every colour)
+    if (surface && !def.fabric) return
     if (surface) {
       for (let i = 0; i < colorIndex.length; i++) if (surface.getX(i)) weights.fill(0, i * 3, i * 3 + 3)
       if (!weights.some((weight) => weight > 0)) return

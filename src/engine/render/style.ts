@@ -3,6 +3,7 @@ import { addMicroBevel } from './microBevel'
 import { applyWaterLight, type WaterEffect } from './waterLight'
 import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS } from './gi/giShader'
+import { withLamps, type LampShade } from './lampShade'
 import { PUDDLE_GLSL } from './puddles'
 import { SINK, SNOW_NOISE_GLSL } from './snowCover'
 import { withWeather } from './surfaceWeather'
@@ -28,6 +29,8 @@ export const createStyleUniforms = () => ({
   uNoon: { value: new Vector2(0, 1) },
   /** Moss at the foot of trunks on their shaded side (0…1). */
   uTrunkMoss: { value: 0 },
+  /** The single leaves on crowns close up: are they out (0…1, going from one to the other), and how far from the middle of the view they show (blocks). */
+  uLeafCards: { value: new Vector2(0, 1) },
   /** Rime on the ground and the plants (0…1). */
   uFrost: { value: 0 },
 })
@@ -37,6 +40,26 @@ export function placeMoss(style: ReturnType<typeof createStyleUniforms>, trunkMo
   style.uTrunkMoss.value = trunkMoss
   const noon = (sunAzimuth * Math.PI) / 180
   style.uNoon.value.set(Math.sin(noon), Math.cos(noon))
+}
+
+/** Once out, the single leaves stay till the view is this share of their zoom: a hand that rests on the line doesn't make them flicker. */
+const LEAVES_STAY = 0.94
+
+/**
+ * The single leaves on crowns as the view comes near (`render.vegetation.leaves`); how far off trees show them (0: none
+ * now). They are out or they are not, wherever the camera stops: only time brings them, crown by crown (`advanceLeaves`).
+ */
+export function showLeaves(
+  style: ReturnType<typeof createStyleUniforms>,
+  leaves: { share: number; from: number; time: number; reach: number },
+  zoom: number,
+  dt: number,
+): number {
+  const was = style.uLeafCards.value.x
+  const out = leaves.share > 0 && zoom >= leaves.from * (was > 0.5 ? LEAVES_STAY : 1)
+  const step = leaves.time > 0 ? dt / leaves.time : 1
+  style.uLeafCards.value.set(out ? Math.min(1, was + step) : Math.max(0, was - step), Math.max(1, leaves.reach))
+  return out ? leaves.reach : 0
 }
 
 export interface StyleOptions {
@@ -53,8 +76,14 @@ export interface StyleOptions {
    * on. Every blade by itself hides under the snow (with `hideUnderSnow`), on trails and in puddles.
    */
   rooted?: boolean
+  /** Petals and leaves on a two-sided Lambert material: the back is lit from the sky as the front is, a little dimmer, and the sun behind them glows through. */
+  thin?: boolean
   /** A thing standing outdoors: snow lies on it, rain wets it, lamps light it (see surfaceWeather.ts). */
   weather?: boolean
+  /** How the island's lamps light a thing that takes no weather (see lampShade.ts); each pixel by itself unless told otherwise, `false`: not at all. */
+  lamps?: LampShade | false
+  /** A sprite: drawn this much nearer the camera (blocks) than it is, in the same spot of the picture — a glow before what glows, not cut off by the wall behind. */
+  nearer?: number
 }
 
 const DECLS = `
@@ -65,6 +94,27 @@ uniform vec2 uCurveDir;
 uniform float uWaterSpeed;
 uniform float uWind;
 ${WIND_GLSL}`
+
+/** What `thin` adds to the fragment shader. */
+function thinLight(fragment: string): string {
+  return (
+    fragment
+      // (three turns the normal round on the back; turned round again it is the upward one)
+      .replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\nnonPerturbedNormal = normal;\n#endif',
+      )
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= 0.88;')
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          float through = pow(clamp(dot(-normalize(vViewPosition), directLight.direction), 0.0, 1.0), 2.0);
+          reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * (0.05 + 0.3 * through);
+        #endif`,
+      )
+  )
+}
 
 const ROOTED_DECLS = `
 attribute vec2 root;
@@ -97,6 +147,8 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
   const sway = opts.sway ?? 0
   const hideUnderSnow = opts.hideUnderSnow === true
   const rooted = opts.rooted === true
+  // both sides of a see-through sheet in one draw: three makes two of it, and works its program out anew for each
+  if (!material.depthWrite) material.forceSinglePass = true
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
     if (material.userData.microBevel) addMicroBevel(shader)
@@ -157,6 +209,17 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
         gl_Position = projectionMatrix * mvPosition;
       }`,
     )
+    // a sprite stands where its middle is: that sinks with the world, else a glow far off hangs over its lamp
+    shader.vertexShader = shader.vertexShader.replace(
+      'vec4 mvPosition = modelViewMatrix[ 3 ];',
+      `vec4 mvPosition = modelViewMatrix[ 3 ];
+      if (uCurve > 0.0) {
+        vec4 cw = modelMatrix[ 3 ];
+        float dd = dot(cw.xz - uCurveCenter.xz, uCurveDir);
+        cw.y -= uCurve * dd * dd;
+        mvPosition = viewMatrix * cw;
+      }${opts.nearer ? `\n      mvPosition.xyz -= normalize(mvPosition.xyz) * ${opts.nearer.toFixed(3)};` : ''}`,
+    )
     // lit materials take the island's bounced light (see gi/IrradianceVolume)
     if (shader.fragmentShader.includes('#include <lights_fragment_begin>') && shader.vertexShader.includes('#include <project_vertex>')) {
       Object.assign(shader.uniforms, uniforms.gi)
@@ -166,7 +229,10 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + GI_FRAGMENT_DECLS)
         .replace('#include <lights_fragment_begin>', () => GI_FRAGMENT)
+      // (what is in the water keeps the light of the pond)
+      if (opts.lamps !== false && !opts.weather && !opts.waterEffect) withLamps(uniforms, shader, opts.lamps ?? 'pixel')
     }
+    if (opts.thin) shader.fragmentShader = thinLight(shader.fragmentShader)
     if (opts.waterEffect) {
       applyWaterLight(uniforms, shader, opts.waterEffect)
     }
@@ -177,7 +243,7 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
     }
   }
   material.customProgramCacheKey = () =>
-    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
+    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}${opts.thin ? ':thin' : ''}${opts.lamps === undefined ? '' : `:lamps-${opts.lamps}`}${opts.nearer ? `:near${opts.nearer}` : ''}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
   material.needsUpdate = true
   return opts.weather ? withWeather(uniforms, material) : material
 }

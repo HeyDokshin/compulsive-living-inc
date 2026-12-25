@@ -264,6 +264,10 @@ export interface ActivityDef extends RegistryEntry {
 /** What a villager is up to right now (not saved: worked out again from the hour). */
 export interface Brain {
   path: Cell[]
+  /** How fast they go now (blocks a second). */
+  v: number
+  /** Where they turn to while they stand (radians). */
+  look?: number
   wait: number
   activity: string
   /** What to do on arrival: water a flower at, face a point. */

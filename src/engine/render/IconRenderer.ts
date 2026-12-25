@@ -11,6 +11,8 @@ import {
   SRGBColorSpace,
   Vector3,
   WebGLRenderTarget,
+  type Material,
+  type Mesh,
   type Object3D,
   type WebGLRenderer,
 } from 'three'
@@ -30,6 +32,8 @@ export class IconRenderer {
   private size = new Vector3()
   private center = new Vector3()
   private clear = new Color()
+  /** Materials whose program for these lights is there, or on its way. */
+  private linked = new WeakSet<Material>()
 
   constructor(
     private uniforms: SceneUniforms,
@@ -47,16 +51,18 @@ export class IconRenderer {
     if (!(await this.library.getModel(modelId, palette))) return null
     const obj = this.library.createVoxel(modelId, { palette })
     if (!obj.children.length) return null // empty model
+    if (!this.target) {
+      this.target = new WebGLRenderTarget(this.px, this.px, { samples: 4 })
+      this.target.texture.colorSpace = SRGBColorSpace
+    }
+    await this.ready(obj, this.target)
+    if (!this.target) return null // (put away meanwhile)
     this.holder.clear()
     this.holder.add(obj)
     this.holder.rotation.set(0, 0, 0)
     // long tools lie across the picture; everything else is seen from the iso angle
     if (style === 'sprite') this.holder.rotation.set(0, 0, -Math.PI / 4.5)
     this.frame(obj, style)
-    if (!this.target) {
-      this.target = new WebGLRenderTarget(this.px, this.px, { samples: 4 })
-      this.target.texture.colorSpace = SRGBColorSpace
-    }
     const r = this.renderer
     const before = r.getRenderTarget()
     const curve = this.uniforms.style.uCurve.value
@@ -68,8 +74,9 @@ export class IconRenderer {
     r.setClearColor(0x000000, 0)
     r.clear()
     r.render(this.scene, this.camera)
+    // (asked for now, there a frame or two later: the next icon may be drawn into the target meanwhile)
     const pixels = new Uint8Array(this.px * this.px * 4)
-    r.readRenderTargetPixels(this.target, 0, 0, this.px, this.px, pixels)
+    const read = r.readRenderTargetPixelsAsync(this.target, 0, 0, this.px, this.px, pixels)
     r.setRenderTarget(before)
     r.setClearColor(this.clear, alpha)
     this.uniforms.style.uCurve.value = curve
@@ -77,7 +84,27 @@ export class IconRenderer {
     r.info.render.calls = info.calls
     r.info.render.triangles = info.triangles
     this.holder.clear()
+    await read
     return toDataUrl(pixels, this.px)
+  }
+
+  /** Under these lights a thing is drawn by another program than on the island: it is linked in the background, not while the bag opens. */
+  private async ready(obj: Object3D, target: WebGLRenderTarget): Promise<void> {
+    let fresh = false
+    obj.traverse((o) => {
+      const material = (o as Mesh).material as Material | Material[] | undefined
+      for (const m of material ? [material].flat() : []) {
+        if (this.linked.has(m)) continue
+        this.linked.add(m)
+        fresh = true
+      }
+    })
+    if (!fresh) return
+    const before = this.renderer.getRenderTarget()
+    this.renderer.setRenderTarget(target)
+    const linked = this.renderer.compileAsync(obj, this.camera, this.scene)
+    this.renderer.setRenderTarget(before)
+    await linked
   }
 
   /** Point the camera at the object so it fills the picture with a little margin. */

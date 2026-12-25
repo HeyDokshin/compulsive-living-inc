@@ -11,6 +11,7 @@ import type { ChunkRenderer } from './ChunkRenderer'
 import { CHANNELS, type CoverMap } from './ground/fields'
 import { GroundFields } from './GroundFields'
 import { puddleAt } from './puddles'
+import { tintShade } from '../world/mesher/mesher'
 import { snowBuries, snowLift, type SnowLayer, type SnowLook } from './snowCover'
 
 export type { CoverMap }
@@ -195,6 +196,26 @@ export class GroundCover {
     const bx = Math.floor(x)
     const bz = Math.floor(z)
     return this.atlas.table.soaks?.[w.get(bx, w.surfaceY(bx, bz) - 1, bz)] ?? 0
+  }
+
+  /** Which way the lawn's soft patches of colour lean at world (x, z): 0 the sunny ones … 1 the shady. */
+  lawnShade(x: number, z: number): number {
+    const t = this.island.tint
+    return t ? tintShade(t, x, z) : 0
+  }
+
+  /** The colour a block's top is drawn there, the season's in it (linear, into `out`); black for a block that is not. */
+  lawnColor(block: string, shade: number, out: Color): Color {
+    const table = this.atlas.table
+    const num = this.palette.peek(block)
+    if (num === undefined || !table.topColor || num * 3 + 2 >= table.topColor.length) return out.setRGB(0, 0, 0)
+    const season = this.uniforms.terrain.uLawnTint.value
+    const t = table.tint?.[num] ? this.island.tint : undefined
+    const at = (i: 0 | 1 | 2) => {
+      const patch = t ? 1 + (t.a[i] + (t.b[i] - t.a[i]) * shade - 1) * t.strength : 1
+      return table.topColor![num * 3 + i]! * patch * season[i]
+    }
+    return out.setRGB(at(0), at(1), at(2))
   }
 
   private wearLook: WearLook = { block: 'core:dirt', on: [] }

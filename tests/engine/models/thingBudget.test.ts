@@ -1,22 +1,14 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { buildThing, isSmall, type ModelBuild } from '../../../src/engine/models/thingMesh'
 import { buildVoxelGeometry, defaultPivot, parseLayers } from '../../../src/engine/models/voxelModel'
-import { repoJson5, repoPath } from '../../helpers/content'
+import { repoPath } from '../../helpers/content'
+import { modelsOf, PACKS } from '../../helpers/models'
 
 /** The packs whose models may be round: creatures, what they wear (the workshops sew clothes too), trees. Every other pack is a set of things. */
 const ROUND = ['collection', 'core', 'nature', 'villagers', 'wardrobe', 'workshops']
-
-/** The models of a pack (a list, or a file with `entries`); none where the pack has no models. */
-const modelsOf = (pack: string) => {
-  const file = `content/${pack}/models.json5`
-  if (!existsSync(repoPath(file))) return []
-  const raw = repoJson5(file)
-  return (Array.isArray(raw) ? raw : (raw as { entries: unknown[] }).entries).map((d) => ModelDefSchema.parse(d))
-}
-const PACKS = readdirSync(repoPath('content'))
 
 /** Triangles a thing may cost: small things are drawn many times over, big ones (stalls, houses) once. */
 const BUDGET = (small: boolean) => (small ? 8000 : 48000)
@@ -85,7 +77,8 @@ describe('things built from voxels', () => {
   it('rounds off no thing in the sets of things', () => {
     const rounded = PACKS.filter((pack) => !ROUND.includes(pack))
       .flatMap(modelsOf)
-      .filter((d) => d.round || d.sdf)
+      // (the guests of the fair are people, not things)
+      .filter((d) => (d.round || d.sdf) && !/^events:(head|arm|feet|tail)_/.test(d.id))
     expect(rounded.map((d) => d.id)).toEqual([])
   })
 

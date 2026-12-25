@@ -1,0 +1,145 @@
+// Characters' pictures texel by texel (for skin_pictures.mjs): where each lies on the body, gaps filled, marks painted over.
+/** @typedef {{ size: number, data: any }} Picture RGBA, a byte each */
+/** @typedef {{ x: number, y: number, rx: number, ry: number }} Mark */
+
+/** How far past a piece's edge (texels) its own color is kept before the pieces around are mixed. */
+const RIM = 2
+
+/**
+ * For every texel the triangles cover: where it is on the character (x, y, z in the file's units); NaN elsewhere.
+ * @param {import('./seams.mjs').Skin} skin
+ * @param {number} size
+ */
+export function placesOf(skin, size) {
+  /** @type {Record<string, any>} */
+  const { position, uv, index } = skin
+  /** @type {any} */
+  const at = new Float32Array(size * size * 3).fill(NaN)
+  /** @param {number} v @param {number} k */
+  const u = (v, k) => (uv[v * 2 + k] ?? 0) * size - 0.5
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = /** @type {[number, number, number]} */ (index.slice(t, t + 3))
+    const [ax, ay, bx, by, cx, cy] = [u(a, 0), u(a, 1), u(b, 0), u(b, 1), u(c, 0), u(c, 1)]
+    const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+    if (Math.abs(area) < 1e-9) continue
+    const [x0, x1] = [Math.max(0, Math.ceil(Math.min(ax, bx, cx))), Math.min(size - 1, Math.floor(Math.max(ax, bx, cx)))]
+    const [y0, y1] = [Math.max(0, Math.ceil(Math.min(ay, by, cy))), Math.min(size - 1, Math.floor(Math.max(ay, by, cy)))]
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const l = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / area
+        const m = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / area
+        const n = 1 - l - m
+        if (l < -1e-6 || m < -1e-6 || n < -1e-6) continue
+        for (let k = 0; k < 3; k++) at[(y * size + x) * 3 + k] = position[a * 3 + k] * l + position[b * 3 + k] * m + position[c * 3 + k] * n
+      }
+  }
+  return at
+}
+
+/**
+ * Fill what the pieces leave free: their edges carried on for `RIM` texels, then ever wider means of what is around.
+ * @param {Picture} picture
+ * @param {(texel: number) => boolean} covered
+ */
+export function fillGaps({ size, data }, covered) {
+  /** @type {any} */
+  let known = new Uint8Array(size * size)
+  for (let i = 0; i < known.length; i++) known[i] = covered(i) ? 1 : 0
+  for (let r = 0; r < RIM; r++) {
+    const next = known.slice()
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const i = y * size + x
+        if (known[i]) continue
+        /** @type {any} */
+        const sum = [0, 0, 0]
+        let n = 0
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const [px, py] = [x + dx, y + dy]
+            const j = py * size + px
+            if (px < 0 || py < 0 || px >= size || py >= size || !known[j]) continue
+            for (let k = 0; k < 3; k++) sum[k] += data[j * 4 + k]
+            n++
+          }
+        if (!n) continue
+        for (let k = 0; k < 3; k++) data[i * 4 + k] = sum[k] / n
+        next[i] = 1
+      }
+    known = next
+  }
+  // halved again and again, counting only what is known; each free texel takes the first mean that knows anything
+  /** @type {any[]} */
+  const levels = [{ w: size, sum: new Float32Array(size * size * 3), n: Float32Array.from(known) }]
+  for (let i = 0; i < known.length; i++) if (known[i]) for (let k = 0; k < 3; k++) levels[0].sum[i * 3 + k] = data[i * 4 + k]
+  for (let w = size; w > 1; w /= 2) {
+    const up = levels[levels.length - 1]
+    const h = w / 2
+    /** @type {any} */
+    const down = { w: h, sum: new Float32Array(h * h * 3), n: new Float32Array(h * h) }
+    for (let y = 0; y < w; y++)
+      for (let x = 0; x < w; x++) {
+        const from = y * w + x
+        const to = (y >> 1) * h + (x >> 1)
+        down.n[to] += up.n[from]
+        for (let k = 0; k < 3; k++) down.sum[to * 3 + k] += up.sum[from * 3 + k]
+      }
+    levels.push(down)
+  }
+  for (let i = 0; i < known.length; i++) {
+    if (known[i]) continue
+    const [x, y] = [i % size, Math.floor(i / size)]
+    for (let l = 1; l < levels.length; l++) {
+      const level = levels[l]
+      const j = (y >> l) * level.w + (x >> l)
+      if (!level.n[j]) continue
+      for (let k = 0; k < 3; k++) data[i * 4 + k] = level.sum[j * 3 + k] / level.n[j]
+      break
+    }
+  }
+}
+
+/**
+ * Paint over what is inside `marks` on the front: with the colors around it (`flat` null) or with one (a relief laid flat).
+ * @param {Picture} picture
+ * @param {any} places from `placesOf`
+ * @param {readonly Mark[]} marks
+ * @param {readonly [number, number, number] | null} flat
+ */
+export function paintOver({ data }, places, marks, flat) {
+  for (const mark of marks) {
+    /** @type {number[]} */
+    const inside = []
+    /** @type {{ x: number, y: number, c: any }[]} */
+    const around = []
+    for (let i = 0; i * 3 < places.length; i++) {
+      const [x, y, z] = [places[i * 3], places[i * 3 + 1], places[i * 3 + 2]]
+      if (!(z > 0)) continue
+      const r = Math.hypot((x - mark.x) / mark.rx, (y - mark.y) / mark.ry)
+      if (r < 1) inside.push(i)
+      else if (r < 1.25) around.push({ x, y, c: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] })
+    }
+    const step = Math.max(1, Math.floor(around.length / 400))
+    const ring = around.filter((_, k) => k % step === 0)
+    for (const i of inside) {
+      const [x, y] = [places[i * 3], places[i * 3 + 1]]
+      /** @type {any} */
+      const sum = [0, 0, 0]
+      let all = 0
+      for (const p of ring) {
+        const w = 1 / ((p.x - x) ** 2 + (p.y - y) ** 2 + 1e-6) ** 1.5
+        for (let k = 0; k < 3; k++) sum[k] += p.c[k] * w
+        all += w
+      }
+      for (let k = 0; k < 3; k++) data[i * 4 + k] = flat ? /** @type {any} */ (flat)[k] : sum[k] / all
+    }
+  }
+}
+
+/**
+ * Slopes of a relief that face into the body: nothing really does, so they are laid flat.
+ * @param {Picture} relief
+ */
+export function layFlat({ data }) {
+  for (let i = 0; i < data.length; i += 4) if (data[i + 2] < 128) data.set([128, 128, 255], i)
+}

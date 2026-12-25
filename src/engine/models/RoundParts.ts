@@ -30,7 +30,7 @@ export class RoundParts {
     /** Materials of models with a fabric, by model id (shared with the library's other materials). */
     private fabricMaterials: Map<string, Material>,
   ) {
-    this.characterMaterial = createCharacterMaterial(uniforms)
+    this.characterMaterial = createCharacterMaterial(uniforms, undefined, undefined, undefined, true)
   }
 
   /** Drop the fur materials (content changed). */
@@ -115,10 +115,10 @@ export class RoundParts {
       : undefined
     const fabric = this.fabric.slots(def, geo)
     let bodyMat: Material = this.characterMaterial
-    if (faceUniforms) bodyMat = createCharacterMaterial(this.uniforms, faceUniforms, fabric)
+    if (faceUniforms) bodyMat = createCharacterMaterial(this.uniforms, faceUniforms, fabric, undefined, true)
     else if (fabric) {
-      bodyMat = this.fabricMaterials.get(id) ?? createCharacterMaterial(this.uniforms, undefined, fabric)
-      this.fabricMaterials.set(id, bodyMat)
+      bodyMat = this.fabricMaterials.get(id + '|figure') ?? createCharacterMaterial(this.uniforms, undefined, fabric, undefined, true)
+      this.fabricMaterials.set(id + '|figure', bodyMat)
     }
     const body = new Mesh(geo, bodyMat)
     body.castShadow = castShadow
@@ -155,7 +155,9 @@ export class RoundParts {
       const shells = new InstancedMesh(furGeo, mat, this.host.look.maxShells)
       shells.count = Math.max(0, this.furShells)
       shells.visible = this.furShells > 0
-      shells.frustumCulled = false
+      // (its copies have no places of their own to measure: it is in the picture whenever the body under it is)
+      if (!geo.boundingSphere) geo.computeBoundingSphere()
+      shells.boundingSphere = geo.boundingSphere
       shells.userData.fur = true
       if (faceUniforms) shells.userData.ownMat = true
       this.furMeshes.add(shells)
@@ -197,6 +199,7 @@ export class RoundParts {
     this.uniforms.plush.uSheen.value = l.sheen
     this.uniforms.plush.uBump.value = l.bump
     this.uniforms.plush.uShade.value = l.shade
+    this.uniforms.plush.uFill.value = l.fill
     // Keep a stable mip chain as the zoom changes so regenerated fibers cannot jump between sizes.
     const near = l.fabric ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
     this.uniforms.fabric.uMatFade.value = near

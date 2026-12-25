@@ -24,6 +24,16 @@ describe('things drawn only when in the picture', () => {
     expect([here.layers.mask, away.layers.mask]).toEqual([1, 0])
     expect([here.frustumCulled, away.frustumCulled, here.visible, away.visible]).toEqual([false, false, true, true])
   })
+  it('tells the picture from the shadow maps, where it is told which', () => {
+    const scene = new Scene()
+    const [both, shade, away] = [box(4), box(15), box(40)]
+    scene.add(both, shade, away)
+    scene.updateMatrixWorld(true)
+    const culled = new ViewCulled()
+    for (const o of [both, shade, away]) culled.add(o)
+    culled.cull(inView, (x) => (x < 10 ? 1 : 2))
+    expect([both.layers.mask, shade.layers.mask, away.layers.mask]).toEqual([1, 2, 0])
+  })
   it('follows what moves, and takes in what is put there later', () => {
     const scene = new Scene()
     const group = scene.add(new Group()).children[0] as Group
@@ -73,6 +83,24 @@ describe('things drawn only when in the picture', () => {
       expect([copies.layers.mask, line.layers.mask, plain.layers.mask]).toEqual([1, 1, 0])
     }
     expect([copies.frustumCulled, line.frustumCulled, plain.frustumCulled]).toEqual([false, false, false])
+  })
+  it('measures copies by the ball round them all, where one is known: fur goes with the body it grows on', () => {
+    const scene = new Scene()
+    const body = box(40)
+    const fur = new InstancedMesh(body.geometry, new MeshBasicMaterial(), 8)
+    body.geometry.computeBoundingSphere()
+    fur.boundingSphere = body.geometry.boundingSphere
+    fur.position.copy(body.position)
+    scene.add(body, fur)
+    const culled = new ViewCulled()
+    culled.add(body)
+    culled.add(fur)
+    for (const x of [40, 4]) {
+      body.position.x = fur.position.x = x
+      scene.updateMatrixWorld(true)
+      culled.cull(inView)
+      expect([body.layers.mask, fur.layers.mask]).toEqual(x === 40 ? [0, 0] : [1, 1])
+    }
   })
   it('stops when told to, and forgets what has left the scene', () => {
     const scene = new Scene()

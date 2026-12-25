@@ -40,6 +40,8 @@ export interface MeadowGround {
   edges?: Uint8Array
   /** Per column: how worn the ground is (0…255, trails): the grass thins out and stops; gravel shows. */
   worn?: Uint8Array
+  /** Is a place inside a rock, between two heights? A reed does not grow through one. */
+  rock?: (x: number, z: number, low: number, high: number) => boolean
 }
 
 /** What can be taken out of a cell of the meadow. */
@@ -431,16 +433,12 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           const along = patch(x * 0.35 + 5, z * 0.35, seed)
           if (hash(x, z, 80, seed) < r.reeds * r.density * along * 2) {
             const n = 2 + Math.floor(hash(x, z, 81, seed) * 3)
-            for (let k = 0; k < n; k++)
-              push(
-                Kind.Reed,
-                x + 0.15 + 0.7 * hash(x, z, 82 + k, seed),
-                y,
-                z + 0.15 + 0.7 * hash(x, z, 90 + k, seed),
-                hash(x, z, 98 + k, seed) * 6.283,
-                0.7 + 0.6 * hash(x, z, 106 + k, seed),
-                (s - y) / 2,
-              )
+            for (let k = 0; k < n; k++) {
+              const rx = x + 0.15 + 0.7 * hash(x, z, 82 + k, seed)
+              const rz = z + 0.15 + 0.7 * hash(x, z, 90 + k, seed)
+              if (g.rock?.(rx, rz, y, s + 1)) continue
+              push(Kind.Reed, rx, y, rz, hash(x, z, 98 + k, seed) * 6.283, 0.7 + 0.6 * hash(x, z, 106 + k, seed), (s - y) / 2)
+            }
           }
         } else if (!nearLand(x, z, 1) && nearLand(x, z, 3) && hash(x, z, 120, seed) < r.lilies * r.density) {
           // lily pads a little way out, on the surface

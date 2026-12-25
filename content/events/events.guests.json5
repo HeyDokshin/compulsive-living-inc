@@ -14,7 +14,7 @@
       },
     },
     {
-      id: 'events:pip', name: 'Пип', animal: 'пингвин', head: 'events:head_penguin', voice: 520, speed: 0.024,
+      id: 'events:pip', name: 'Пип', animal: 'пингвин', head: 'events:head_penguin', parts: { armL: 'events:arm_flipper', armR: 'events:arm_flipper', shoeL: 'events:feet_webbed', shoeR: 'events:feet_webbed' }, voice: 520, speed: 0.024,
       colors: { s: '#3a3a48', S: '#fffaf0', t: '#e8645a', p: '#fffaf0', o: '#ffb34a' },
       lines: {
         greet: ['Привет-привет! Я Пип, пингвин, и я обожаю праздники, пип!', 'Ура, гости! Смотри, какие огоньки!'],
@@ -25,7 +25,7 @@
       },
     },
     {
-      id: 'events:myata', name: 'Мята', animal: 'коза-цветочница', head: 'events:head_goat', voice: 430, speed: 0.027,
+      id: 'events:myata', name: 'Мята', animal: 'коза-цветочница', head: 'events:head_goat', parts: { tail: 'events:tail_tuft' }, voice: 430, speed: 0.027,
       colors: { s: '#f4ecdc', S: '#fffaf0', t: '#8fcf8a', p: '#e9c46a', o: '#7a5a3a' },
       lines: {
         greet: ['Здравствуй! Я Мята, вожу луковицы с острова на остров, ме-е.', 'Доброго цвета! Смотри, что уже проклюнулось.'],
@@ -36,7 +36,7 @@
       },
     },
     {
-      id: 'events:plyos', name: 'Плёс', animal: 'выдр-музыкант', head: 'events:head_otter', voice: 260, speed: 0.03,
+      id: 'events:plyos', name: 'Плёс', animal: 'выдр-музыкант', head: 'events:head_otter', parts: { tail: 'events:tail_otter' }, voice: 260, speed: 0.03,
       colors: { s: '#8a6248', S: '#f3e3c8', t: '#4aa3c8', p: '#f3e3c8', o: '#5a3e2c' },
       lines: {
         greet: ['Привет, сухопутный! Я Плёс, пою у костров по всем берегам, плюх.', 'О, слушатель! Подходи ближе к огню.'],
@@ -47,7 +47,7 @@
       },
     },
     {
-      id: 'events:koritsa', name: 'Корица', animal: 'лосиха-пекарь', head: 'events:head_moose', voice: 190, speed: 0.034,
+      id: 'events:koritsa', name: 'Корица', animal: 'лосиха-пекарь', head: 'events:head_moose', parts: { tail: 'events:tail_tuft' }, voice: 190, speed: 0.034,
       colors: { s: '#8a5a3c', S: '#e8d2b0', t: '#c8553a', p: '#f1e3c8', o: '#4a3020' },
       lines: {
         greet: ['Добро пожаловать к столу! Я Корица, пеку для ярмарок, фыр.', 'Заходи, не стой на ветру. Пахнет пирогами, правда?'],

@@ -29,6 +29,9 @@ export const renderConfig = z
     cullMargin: z.number().min(0).max(60).default(4).meta({ label: 'cull margin', step: 1 }),
     /** Things behind the horizon are not drawn. The edge of the world is taken this many blocks under the sea's surface: water is seen through. */
     horizonDepth: z.number().min(0).max(16).default(3).meta({ label: 'horizon depth', step: 0.5 }),
+    /** Plants behind a rise of the ground are not drawn. The ground is taken this much lower than its blocks (blocks): its edges are rounded. */
+    hillsHide: z.boolean().default(true).meta({ label: 'hills hide plants' }),
+    hillsSunk: z.number().min(0).max(4).default(0.35).meta({ label: 'hills taken lower', step: 0.05 }),
     shadowMapSize: z.number().int().min(256).max(4096).default(2048).meta({ label: 'shadow map size', step: 256 }),
     /** Antialiasing samples of the post-processing target (0 = off). */
     msaa: z.number().int().min(0).max(8).default(4).meta({ label: 'MSAA samples', step: 1 }),
@@ -189,15 +192,15 @@ export const renderConfig = z
     /** How things are built from their voxel models (furniture, tools, exhibits, buildings). */
     models: z
       .object({
-        /** 'auto': soft-edged boxes, or plain voxel faces for small things of many pieces; 'blocks': plain voxel faces (cheapest). */
+        /** 'auto': one solid with soft edges, or plain voxel faces for small things of many pieces; 'blocks': plain voxel faces (cheapest). */
         style: z.enum(['auto', 'blocks']).default('auto'),
         /** Outer edge shading on block models, in voxel units. Zero keeps flat normals. */
         microBevel: z.number().min(0).max(0.25).default(0).meta({ step: 0.01 }),
-        /** Directional wood, stone relief and wear on marked block models. */
+        /** Wood, stone, brick, cloth… of things drawn per pixel, wear on their edges. */
         surfaceDetail: z.boolean().default(false),
-        /** Bevel on the edges of boxes (voxels). */
+        /** Rounding of a thing's outer edges (voxels). */
         bevel: z.number().min(0).max(2).default(0.45).meta({ step: 0.05 }),
-        /** More boxes than this and a small thing keeps plain voxel faces instead (a bevel on every voxel is too much). */
+        /** More pieces than this and a small thing keeps plain voxel faces instead (rounding every voxel is too much). */
         maxBoxes: z.number().int().min(1).max(500).default(36).meta({ label: 'max boxes', step: 1 }),
         /** Shades of one material closer than this merge into one piece (sum of RGB differences). */
         merge: z.number().min(0).max(255).default(70).meta({ label: 'merge shades', step: 1 }),
@@ -228,6 +231,18 @@ export const renderConfig = z
         density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
         /** The grass alone, over that: how many times thicker its tufts and the blades of its turf stand. */
         grass: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+        /**
+         * Single leaves on the crowns, seen close up: what share of them is drawn (0: none), how near the view has to
+         * be, how long they take to come out (s), and how far from its middle they stand (blocks).
+         */
+        leaves: z
+          .object({
+            share: z.number().min(0).max(1).default(1).meta({ label: 'leaves on crowns', step: 0.05 }),
+            from: z.number().min(0.5).max(20).default(2.6).meta({ label: 'leaves from zoom', step: 0.1 }),
+            time: z.number().min(0).max(3).default(0.5).meta({ label: 'leaves come out (s)', step: 0.05 }),
+            reach: z.number().min(0).max(60).default(13).meta({ label: 'leaves as far as', step: 1 }),
+          })
+          .prefault({}),
         /** Moss at the foot of trunks, on the side the midday sun misses (0…1). */
         trunkMoss: z.number().min(0).max(1).default(0.75).meta({ label: 'moss on trunks', step: 0.05 }),
       })
@@ -318,6 +333,10 @@ export const renderConfig = z
         furFrom: z.number().min(0.5).max(20).default(1.8).meta({ label: 'fur from (px/voxel)', step: 0.1 }),
         /** …and is fully grown at this many. */
         furFull: z.number().min(0.5).max(40).default(4.8).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
+        /** Skinned animals' fur: this share of the shells above, from so many screen pixels per voxel, all grown at so many. */
+        skinShells: z.number().min(0).max(1).default(0.36).meta({ label: 'animals: shells', step: 0.05 }),
+        skinFurFrom: z.number().min(1).max(60).default(12.5).meta({ label: 'animals: fur from (px/voxel)', step: 0.5 }),
+        skinFurFull: z.number().min(1).max(80).default(15.5).meta({ label: 'animals: fur full (px/voxel)', step: 0.5 }),
         /** Soft rim light at the edges (plush, never plastic). */
         rim: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
         /** Extra rim with the sun behind: light glowing through the fuzz. */
@@ -328,6 +347,8 @@ export const renderConfig = z
         bump: z.number().min(0).max(3).default(0.78).meta({ label: 'weave relief', step: 0.05 }),
         /** How deep the shade is on the side turned from the sun and under a figure's own shadow. */
         shade: z.number().min(0).max(0.8).default(0.45).meta({ label: 'form shade', step: 0.01 }),
+        /** Skinned characters: this much more of the light around them than a wall takes (a face stays readable in its own shade). */
+        fill: z.number().min(0).max(1.5).default(0.6).meta({ label: 'face light', step: 0.05 }),
       })
       .prefault({}),
     /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */

@@ -77,6 +77,7 @@ export class TerrainDetail {
     u.uVariants.value = plan.variants
     u.uVariantLooks.value = plan.looks
     u.uSoaks.value = plan.soaks
+    u.uLaid.value = plan.laid
     u.uMudSlot.value = mud
     u.uCrustSlot.value = crust
   }

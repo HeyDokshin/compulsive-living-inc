@@ -22,6 +22,7 @@ import {
   type Services,
   type Signal,
 } from '@sdk'
+import { stroll } from '@shared/stroll'
 import { Config } from './config'
 import { ScriptSchema, SceneRunner, checkScript, fill, forDevice, kindOf, textFor, type Cast, type Script, type Step } from './script'
 
@@ -173,37 +174,36 @@ export default definePlugin({
     }
 
     // --- cast members walking -----------------------------------------------------------------------
-    const walkers = new Map<Target, { x: number; z: number; speed: number }>()
+    const walkers = new Map<Target, { path: Array<{ x: number; z: number }>; speed: number; v: number; at: { x: number; z: number; rotY: number } }>()
+    const pace = { speed: 0, gather: 0, turn: 0, corner: 0, arrive: 0 }
     api.systems.add({
       id: 'scene',
       phase: 'frame',
       run: ({ dt }) => {
+        pace.gather = cfg.gather
+        pace.turn = cfg.turnRate
+        pace.arrive = cfg.arrive
         for (const [t, w] of walkers) {
-          const p = posOf(t)
-          if (!p) {
+          const at = isObj(t) ? w.at : t.transform
+          if (!at) {
             walkers.delete(t)
             continue
           }
-          const dx = w.x - p.x
-          const dz = w.z - p.z
-          const d = Math.hypot(dx, dz)
-          const step = Math.min(d, w.speed * dt)
-          const nx = p.x + (dx / (d || 1)) * step
-          const nz = p.z + (dz / (d || 1)) * step
-          const rot = Math.atan2(dx, dz)
+          if (isObj(t)) ((at.x = t.position.x), (at.z = t.position.z), (at.rotY = t.rotation.y))
+          pace.speed = w.speed
+          w.v = stroll(at, w.path, w.v, pace, dt)
           if (isObj(t)) {
-            t.position.x = nx
-            t.position.z = nz
-            if (d > 0.05) t.rotation.y = turnTo(t.rotation.y, rot, dt)
+            t.position.x = at.x
+            t.position.z = at.z
+            t.rotation.y = at.rotY
           } else {
             const tr = t.transform!
-            tr.x = nx
-            tr.z = nz
-            tr.y = api.walk.floorAt(nx, nz)
-            if (d > 0.05) tr.rotY = turnTo(tr.rotY, rot, dt)
-            if (t.biped) t.biped.speed = d > cfg.arrive ? w.speed / cfg.bipedPace : 0
+            tr.y += (api.walk.floorAt(tr.x, tr.z) - tr.y) * Math.min(1, dt * cfg.stepRate)
+            if (t.biped) t.biped.speed = w.path.length ? w.v / cfg.bipedPace : 0
+            // (nobody eases them up the last step any more)
+            if (!w.path.length) tr.y = api.walk.floorAt(tr.x, tr.z)
           }
-          if (d <= cfg.arrive) walkers.delete(t)
+          if (!w.path.length) walkers.delete(t)
         }
         for (const w of [...waits]) {
           if (w.until(dt)) {
@@ -475,7 +475,13 @@ export default definePlugin({
         await waitUntil(() => !api.services.find('player:control') || !control().walking)
         return
       }
-      walkers.set(who, { x: to.x, z: to.z, speed })
+      // the close-up holds whom it is of turned to the player: one who walks away is let go of first
+      if (who === lastPartner) {
+        cutscene()?.end()
+        lastPartner = null
+      }
+      // (a path of one cell, its middle where they go)
+      walkers.set(who, { path: [{ x: to.x - 0.5, z: to.z - 0.5 }], speed, v: 0, at: { x: 0, z: 0, rotY: 0 } })
       await waitUntil(() => !walkers.has(who))
     }
 
@@ -567,11 +573,6 @@ export default definePlugin({
     })
   },
 })
-
-function turnTo(from: number, to: number, dt: number): number {
-  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from))
-  return from + d * Math.min(1, dt * 8)
-}
 
 const CSS = `
 .cl-scene { position: absolute; left: 0; right: 0; margin: 0 auto; bottom: max(18px, env(safe-area-inset-bottom)); width: min(580px, calc(90vw / var(--ui-zoom)));

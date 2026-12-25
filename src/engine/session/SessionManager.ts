@@ -264,7 +264,7 @@ export class SessionManager {
       g.renderer.chunks.update(g.renderer.iso.target.x, g.renderer.iso.target.z)
       this.sinceSave = 0
       g.events.emit('session:started', { loaded: !!save, slot: this.session.slot })
-      void g.renderer.warmUp().catch((e) => log.warn('shader warm-up:', e))
+      void g.renderer.warmUp(g.engineConfig.title.maxWait)
       g.time.flushCatchUp() // days that passed while away (plugins are listening now)
       const stopped = save ? this.stopped(save) : []
       if (save && (unread.failed.length || unread.lost || stopped.length)) {

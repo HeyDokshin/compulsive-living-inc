@@ -1,4 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
+import { Shown } from './shownIn'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -70,6 +71,8 @@ export class ChunkRenderer {
   isVisible: (cx: number, cz: number) => boolean = () => true
   /** Can a ball show up in the picture? (set by the Renderer; knows about the curved world) */
   inView: (x: number, y: number, z: number, r: number) => boolean = () => true
+  /** Which drawings a ball belongs in (`Shown`), by its own measure; null: both. */
+  shownIn: ((x: number, y: number, z: number, r: number) => number) | null = null
 
   constructor(
     private uniforms: SceneUniforms,
@@ -204,13 +207,24 @@ export class ChunkRenderer {
 
   /** Every frame: show the chunks that are allowed and in the picture. */
   cull(): void {
-    for (const [ci, m] of this.meshes) {
-      const c = this.world.chunks[ci]
-      if (!c) continue
-      const v = this.isVisible(c.cx, c.cz)
-      if (m.opaque) m.opaque.visible = v && this.meshInView(m.opaque)
-      if (m.transparent) m.transparent.visible = v && this.meshInView(m.transparent)
-    }
+    this.meshes.forEach(this.cullChunk)
+  }
+
+  // (a callback, not a loop over entries: those are made anew for every chunk and frame)
+  private readonly cullChunk = (m: ChunkMeshes, ci: number): void => {
+    const c = this.world.chunks[ci]
+    if (!c) return
+    const v = this.isVisible(c.cx, c.cz)
+    if (m.opaque) this.show(m.opaque, v)
+    if (m.transparent) this.show(m.transparent, v)
+  }
+
+  private show(mesh: Mesh, allowed: boolean): void {
+    mesh.visible = allowed && this.meshInView(mesh)
+    if (!mesh.visible) return
+    const s = mesh.geometry.boundingSphere
+    const at = mesh.position
+    mesh.layers.mask = s && this.shownIn ? this.shownIn(at.x + s.center.x, at.y + s.center.y, at.z + s.center.z, s.radius) : Shown.Both
   }
 
   /** By the ball around what the mesh holds (the land, not the chunk's whole column of air over it). */
@@ -230,17 +244,15 @@ export class ChunkRenderer {
     sun.shadow.updateMatrices(sun)
     this.shadowProj.multiplyMatrices(sun.shadow.camera.projectionMatrix, sun.shadow.camera.matrixWorldInverse)
     this.shadowFrustum.setFromProjectionMatrix(this.shadowProj)
-    const half = this.world.height / 2
-    const r = Math.hypot(8, half, 8)
-    for (const [ci, m] of this.meshes) {
-      const opaque = m.opaque
-      if (!opaque || !opaque.visible) continue
-      const c = this.world.chunks[ci]
-      if (!c) continue
-      this.chunkSphere.center.set(this.world.originX + c.cx * 16 + 8, half, this.world.originZ + c.cz * 16 + 8)
-      this.chunkSphere.radius = r
-      opaque.castShadow = this.shadowFrustum.intersectsSphere(this.chunkSphere)
-    }
+    this.meshes.forEach(this.cullShadow)
+  }
+
+  private readonly cullShadow = ({ opaque }: ChunkMeshes): void => {
+    const ball = opaque?.geometry.boundingSphere
+    if (!opaque?.visible || !ball) return
+    this.chunkSphere.center.copy(ball.center).add(opaque.position)
+    this.chunkSphere.radius = ball.radius
+    opaque.castShadow = this.shadowFrustum.intersectsSphere(this.chunkSphere)
   }
 
   /** Cover the glide corridor even when a saved player is far from the title camera. */

@@ -1,0 +1,82 @@
+/** The surface of skinned characters: its light, its grain, its eyes. */
+import { MeshStandardMaterial, Texture, Vector2 } from 'three'
+import { describe, expect, it } from 'vitest'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { skinDetailPixels } from '../../../src/engine/render/skinDetail'
+import { createSkinFace, restingEyes } from '../../../src/engine/render/skinFace'
+import { skinSurface } from '../../../src/engine/render/skinSurface'
+import { ModelDefSchema } from '../../../src/engine/models/defs'
+
+const skinned = (more: object) => ModelDefSchema.parse({ id: 'a:b', skinned: more }).skinned!
+const EYES = { left: [0.1, 1.3], right: [-0.1, 1.3], size: [0.03, 0.04], lid: '#f0c0a0' }
+
+describe("a skinned character's surface", () => {
+  const compile = (src: MeshStandardMaterial) => {
+    const uniforms = createSceneUniforms()
+    const mat = skinSurface(uniforms, src, createSkinFace(skinned({ eyes: EYES })))
+    const shader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <project_vertex>',
+      fragmentShader:
+        '#include <common>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>\n#include <opaque_fragment>',
+    }
+    mat.onBeforeCompile(shader as never, {} as never)
+    return { mat, shader, uniforms }
+  }
+
+  it('keeps which way the relief faces: the loader turns its y over, and lost, every fold is lit from the wrong side', () => {
+    const src = new MeshStandardMaterial({ normalMap: new Texture(), normalScale: new Vector2(1, -1) })
+    const { mat } = compile(src)
+    expect(mat.normalScale.toArray()).toEqual([1, -1])
+    mat.dispose()
+  })
+
+  it('shades by the sun with its shadow, with the depth every figure shares, before the colour is written out', () => {
+    const { mat, shader, uniforms } = compile(new MeshStandardMaterial())
+    expect(shader.uniforms.uShade).toBe(uniforms.plush.uShade)
+    const at = (s: string) => shader.fragmentShader.indexOf(s)
+    expect(at('sheenForm(dot(formN')).toBeGreaterThan(at('#include <lights_fragment_end>'))
+    expect(at('sheenForm(dot(formN')).toBeLessThan(at('#include <opaque_fragment>'))
+    // no bare ints where floats are meant (`loadless` GLSL compiles only on the card)
+    expect(shader.fragmentShader).toContain('skinEye(vBindAt.xy, uEyeR')
+    mat.dispose()
+  })
+})
+
+describe('the grain of materials', () => {
+  it('is one tile without a seam, around a half', () => {
+    const size = 64
+    const px = skinDetailPixels(size)
+    for (let k = 0; k < 4; k++) {
+      let sum = 0
+      let seam = 0
+      let inside = 0
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) sum += px[(y * size + x) * 4 + k]!
+        seam += Math.abs(px[y * size * 4 + k]! - px[(y * size + size - 1) * 4 + k]!)
+        inside += Math.abs(px[(y * size + 31) * 4 + k]! - px[(y * size + 32) * 4 + k]!)
+      }
+      expect(sum / (size * size) / 255).toBeGreaterThan(0.38)
+      expect(sum / (size * size) / 255).toBeLessThan(0.62)
+      // the step over the edge is like any other
+      expect(seam / size).toBeLessThan(inside / size + 40)
+    }
+  })
+})
+
+describe('the eyes', () => {
+  it('without any in the model the face is nowhere, and nothing moves', () => {
+    const face = createSkinFace(skinned({}))
+    expect(face.uniforms.uEyeFront.value).toBeGreaterThan(100)
+    face.pose({ ...restingEyes(), talk: 1 })
+    expect(face.uniforms.uMouth.value.w).toBe(0)
+  })
+
+  it('take the pose as it is', () => {
+    const face = createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.05 } }))
+    face.pose({ shut: 0.5, smile: 1, wink: 0.2, slope: -0.3, wide: 0.1, lookX: 0.4, lookY: -0.6, talk: 0.7 })
+    expect(face.uniforms.uEyeLids.value.toArray()).toEqual([0.5, 1, 0.2, -0.3])
+    expect(face.uniforms.uEyeLook.value.toArray()).toEqual([0.4, -0.6, 0.1, 0])
+    expect(face.uniforms.uMouth.value.w).toBe(0.7)
+  })
+})

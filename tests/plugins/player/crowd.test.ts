@@ -11,7 +11,7 @@ const walk = (people: Array<[number, number]>, vx: number, seconds: number, pati
   const track: Array<{ x: number; z: number }> = []
   for (let t = 0; t < seconds; t += 1 / 30) {
     walker.people.clear()
-    for (const [x, pz] of people) walker.people.add(x, pz, 0.24)
+    for (const [x, pz] of people) walker.people.add(x, pz, 0.3)
     crowd.settle(walker.people, b.x, b.z, R)
     const was = b.x
     const wasZ = b.z

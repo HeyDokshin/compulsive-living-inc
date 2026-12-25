@@ -12,9 +12,14 @@
     { wave: 'noise', duration: 0.04, gain: 0.16, filter: { type: 'bandpass', freq: 2200, q: 1.2 } },
   ] },
   { id: 'nature:fell', volume: 0.9, pitchJitter: 0.06, layers: [
+    // (it cracks, then the crown rushes down through the air)
     { wave: 'triangle', freq: 150, freqEnd: 60, duration: 0.35, gain: 0.3 },
-    { wave: 'noise', duration: 0.7, attack: 0.05, gain: 0.2, filter: { type: 'lowpass', freq: 1600, freqEnd: 400 } },
-    { wave: 'sine', delay: 0.45, freq: 90, freqEnd: 45, duration: 0.25, gain: 0.35 },
+    { wave: 'triangle', delay: 0.3, freq: 95, freqEnd: 70, duration: 0.3, gain: 0.14 },
+    { wave: 'noise', delay: 0.25, duration: 1.1, attack: 0.8, gain: 0.2, filter: { type: 'lowpass', freq: 500, freqEnd: 1700 } },
+  ] },
+  { id: 'nature:tree_down', volume: 0.9, pitchJitter: 0.06, layers: [
+    { wave: 'sine', freq: 90, freqEnd: 42, duration: 0.3, gain: 0.4 },
+    { wave: 'noise', duration: 0.6, attack: 0.02, gain: 0.24, filter: { type: 'lowpass', freq: 1800, freqEnd: 350 } },
   ] },
   { id: 'nature:rock_hit', volume: 0.8, pitchJitter: 0.1, layers: [
     { wave: 'sine', freq: 950, freqEnd: 720, duration: 0.09, gain: 0.18 },

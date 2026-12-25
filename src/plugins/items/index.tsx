@@ -18,12 +18,9 @@ import {
   ui,
   z,
   type Entity,
-  type EntityOf,
-  type PluginApi,
   type ComponentType,
   type ReadonlySignal,
   type RegistryEntry,
-  seededRandom,
 } from '@sdk'
 import { meantSlots, meantStack } from '@shared/lostItems'
 import {
@@ -40,8 +37,11 @@ import {
   type Inventory,
   type Stack,
 } from './inventory'
+import { AsideConfig, setupAside } from './aside'
+import { setupGround, TossConfig, type TossOptions } from './ground'
 import { setupHeldViews } from './heldView'
 import { DockTools, HeldHud, Pockets } from './pockets'
+import { scatterShells } from './shells'
 import grid from './assets/grid.svg'
 import gridSmall from './assets/grid-24.svg'
 import english from './items.en.json'
@@ -98,6 +98,8 @@ declare module '@sdk' {
 
 /** The thing in someone's hand, for the plugin whose tool it is (a rod bends, a line starts at its tip). */
 export interface HeldService {
+  /** Put away what is in this actor's hand while both are at something else (a climb), or take it out again. */
+  stow(actor: Entity, on: boolean): void
   /** Lean the held thing this much more (radians, forward is positive) until told otherwise; 0 — as it is carried. */
   lean(actor: Entity, radians: number): void
   /** Where the far end of the held thing is in the world, written into `out`; false when nothing is drawn in the hand. */
@@ -132,6 +134,10 @@ export interface InventoryService {
   exchangeWith(actor: Entity, slot: number, cells: Array<Stack | null>, at: number, into?: boolean): boolean
   /** Drop from a slot onto the cell in front of the actor. */
   drop(actor: Entity, slot: number, count?: number): Entity | null
+  /** Its picture comes flying from there to where it lies (`spawnDrop`), lands and settles. */
+  toss(drop: Entity, from: { x: number; y: number; z: number }, opts?: TossOptions): void
+  /** Something picked that was not an item on the ground (a flower, a fruit off its bed): seen going from there into the hands. */
+  lift(actor: Entity, id: string, from: { x: number; y: number; z: number; rotY?: number }, finish?: Finish): void
   spawnDrop(id: string, count: number, x: number, y: number, z: number, finish?: Finish): Entity
   /** Bumps on every change — read it in UI components to re-render. */
   readonly version: ReadonlySignal<number>
@@ -175,6 +181,9 @@ const Config = z.object({
   /** Tilt that stands a thing upright in a raised hand: on a skinned character, on a rig. */
   shownTilt: z.number().default(1.85).meta({ step: 0.05 }),
   shownTiltRig: z.number().default(2.9).meta({ step: 0.05 }),
+  aside: AsideConfig,
+  /** How a thing thrown down, sprung out of a stone or let fall comes to the ground. */
+  toss: TossConfig,
   /** Seconds between glints on items lying nearby (0 = none). */
   glintEvery: z.number().min(0.2).max(30).default(1.4).meta({ label: 'glint every (s)', step: 0.1 }),
 })
@@ -269,6 +278,7 @@ export default definePlugin({
       return { x: Math.floor(t.x + Math.sin(t.rotY) * 0.9), z: Math.floor(t.z + Math.cos(t.rotY) * 0.9) }
     }
 
+    const ground = setupGround(api, cfg, shownModel)
     const service: InventoryService = {
       version,
       of: (a) => a.inventory,
@@ -298,6 +308,7 @@ export default definePlugin({
         const t = actor.transform
         if (left <= 0 || !t) return
         const e = service.spawnDrop(id, left, t.x, t.y, t.z, opts?.finish)
+        ground.fromHands(e, actor)
         if (opts?.quiet || opts?.moved) e.item!.dropped = true
       },
       exchange(actor, slot, id) {
@@ -307,6 +318,7 @@ export default definePlugin({
         if (!inv || !old || !t || !items.has(id)) return false
         const drop = service.spawnDrop(old.id, old.count, t.x, t.y, t.z, old.finish)
         drop.item!.dropped = true
+        ground.fromHands(drop, actor)
         if (inv.equipped === slot) inv.equipped = null
         inv.slots[slot] = { id, count: 1 }
         changed(actor)
@@ -408,8 +420,11 @@ export default definePlugin({
         api.fx.burst('core:dust', { x: x + 0.5, y, z: z + 0.5 }, { amount: 0.75 })
         const e = service.spawnDrop(taken.id, taken.count, x + 0.5, y, z + 0.5, taken.finish)
         e.item!.dropped = true
+        ground.fromHands(e, actor)
         return e
       },
+      toss: (e, from, opts) => ground.toss(e, from, opts),
+      lift: (actor, id, from, finish) => ground.lift(actor, id, from, finish),
       spawnDrop(id, count, x, y, z, finish) {
         const def = items.get(id)
         const model = shownModel(id)
@@ -446,7 +461,10 @@ export default definePlugin({
           return false
         }
         if (left > 0) it.count = left
-        else api.entities.despawn(target)
+        else {
+          api.render.views.leaveTo(target, ctx.actor)
+          api.entities.despawn(target)
+        }
       },
     })
 
@@ -533,50 +551,7 @@ export default definePlugin({
     })
 
     setupHeldViews(api, cfg, shownModel, PARCEL)
-
-    // Ground items: a gentle breathing and an occasional glint so they read as "pick me up".
-    let time = 0
-    let glintIn = 1
-    const drops = api.entities.query('item', 'view')
-    // Tall things (tools) lie down on the ground instead of standing like posts.
-    const laid = new WeakSet<object>()
-    const layDown = (e: Entity) => {
-      laid.add(e.view!)
-      const def = items.get(e.item!.id)
-      if (!def?.model || def.ground?.lie === false || def.ground?.parcel) return
-      const view = e.view!
-      void api.render.models.info(def.model).then((info) => {
-        const inner = view.children[0]
-        if (!info || !inner) return
-        const [sx, sy, sz] = info.size
-        const tall = sy >= 1.6 * Math.max(sx, sz)
-        if (!(def.ground?.lie ?? tall)) return
-        // rotate about the bottom center: height runs along x, width becomes thickness
-        inner.rotation.z = Math.PI / 2
-        inner.position.set((sy / 2) * info.scale, (sx / 2) * info.scale, 0)
-      })
-    }
-    api.systems.add({
-      id: 'groundBob',
-      phase: 'render',
-      run: ({ dt }) => {
-        time += dt
-        glintIn -= dt
-        const glintNow = glintIn <= 0
-        if (glintNow) glintIn = cfg.glintEvery * (0.6 + Math.random() * 0.8)
-        // One pass: bob every drop; pick a random nearby one for the glint (reservoir sampling).
-        const c = api.render.camera.target
-        let pick: EntityOf<typeof drops> | undefined
-        let seen = 0
-        for (const e of drops) {
-          if (!laid.has(e.view)) layDown(e)
-          const s = 1 + Math.sin(time * 3 + (e.uid ?? 0)) * 0.04
-          e.view.scale.set(s, 1 / s, s)
-          if (glintNow && Math.hypot(e.transform!.x - c.x, e.transform!.z - c.z) < 14 && Math.random() * ++seen < 1) pick = e
-        }
-        if (pick) api.fx.burst('core:glint', { x: pick.transform!.x, y: pick.transform!.y + 0.35, z: pick.transform!.z })
-      },
-    })
+    setupAside(api, cfg.aside)
   },
 
   start(api) {
@@ -584,7 +559,7 @@ export default definePlugin({
     const service = api.services.get('items:inventory')
     const scatter = () => {
       for (const e of [...api.entities.query('item')]) api.entities.despawn(e)
-      scatterShells(api, cfg, service)
+      scatterShells(api, cfg.shells, service)
     }
     // First visit only: restored saves (and hot reloads) already have their items on the ground.
     if (!api.save.loaded && ![...api.entities.query('item')].length) scatter()
@@ -592,36 +567,3 @@ export default definePlugin({
     api.events.on('world:generated', scatter)
   },
 })
-
-/** Shells on sand cells near the water, deterministic per world seed. */
-function scatterShells(api: PluginApi, cfg: Config, service: InventoryService): void {
-  const w = api.world
-  const blocks = api.registry('blocks')
-  const rand = seededRandom(w.seed ^ 0x5eed)
-  const spots: Array<[number, number, number]> = []
-  for (let z = 2; z < w.sizeZ - 2; z++) {
-    for (let x = 2; x < w.sizeX - 2; x++) {
-      const y = w.surfaceY(x, z)
-      // dry sand only: sand on top and nothing (no water) above it
-      if (y <= 0 || !blocks.isTagged(w.getBlock(x, y - 1, z), '#core:beach') || w.getBlock(x, y, z) !== w.AIR) continue
-      let nearWater = false
-      for (let dz = -2; dz <= 2 && !nearWater; dz++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          // water surfaces sit a little below the beach: look a few cells down
-          for (let dy = 1; dy <= 3 && !nearWater; dy++) {
-            if (blocks.isTagged(w.getBlock(x + dx, y - dy, z + dz), '#core:liquid')) nearWater = true
-          }
-          if (nearWater) break
-        }
-      }
-      if (nearWater) spots.push([x, y, z])
-    }
-  }
-  for (let left = cfg.shells; left > 0 && spots.length;) {
-    const [x, y, z] = spots.splice(Math.floor(rand() * spots.length), 1)[0]!
-    // shells are washed up by the water: the one thing that belongs at its edge
-    if (api.placement.fits(x, z, { shore: true }) === null) continue
-    left--
-    service.spawnDrop('core:shell', 1, x + 0.5, y, z + 0.5)
-  }
-}

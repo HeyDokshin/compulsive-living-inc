@@ -20,7 +20,7 @@ const LOOKS: Record<string, number> = {
   'src/plugins/faces/index.ts': 2,
   'src/plugins/fishing/index.ts': 15,
   'src/plugins/garden/index.ts': 1,
-  'src/plugins/items/index.tsx': 2,
+  'src/plugins/items/ground.ts': 2,
   'src/plugins/museum/curator.tsx': 1,
   'src/plugins/nature/index.ts': 1,
   'src/plugins/night/index.ts': 5,

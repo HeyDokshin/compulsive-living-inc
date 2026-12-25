@@ -4,6 +4,7 @@
     id: 'quests:board',
     scale: 0.0625,
     palette: {"q": "#8a5a3a", "p": "#b07a50", "c": "#d9b48a", "w": "#fffaf0", "y": "#fff2b8", "k": "#cdeee0", "r": "#e8645a", "a": "#6fb7a8", "R": "#4f9a8a"},
+    surface: {"a": "tiles-x", "R": "tiles-x", "w": "plain", "y": "plain", "k": "plain"},
     layers: [
       ['..................', '..................', '..................', '..................', '..................', '..................', '..................', '..q............q..', '..................', '..................'],
       ['..................', '..................', '..................', '..................', '..................', '..................', '..................', '..q............q..', '..................', '..................'],
@@ -36,6 +37,7 @@
     id: 'quests:fountain',
     scale: 0.125,
     palette: {"s": "#d8d2c8", "S": "#efe8dc", "w": "#8fd6ef", "W": "#c9f3fb"},
+    surface: {"s": "stone", "S": "stone", "w": "plain", "W": "plain"},
     layers: [
       ['........................', '.......ssssssssss.......', '......ssssssssssss......', '....ssssssssssssssss....', '...ssssssssssssssssss...', '...ssssssssssssssssss...', '..ssssssssssssssssssss..', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '.ssssssssssssssssssssss.', '..ssssssssssssssssssss..', '...ssssssssssssssssss...', '...ssssssssssssssssss...', '....ssssssssssssssss....', '......ssssssssssss......', '.......ssssssssss.......', '........................'],
       ['........................', '.......ssssssssss.......', '......ssswwwwwwsss......', '....ssswwwwwwwwwwsss....', '...sswwwwwwwwwwwwwwss...', '...swwwwwwwwwwwwwwwws...', '..sswwwwwwwwwwwwwwwwss..', '.sswwwwwwwwwwwwwwwwwwss.', '.sswwwwwwwwwwwwwwwwwwss.', '.swwwwwwwwwwwwwwwwwwwws.', '.swwwwwwwwwwwwwwwwwwwws.', '.swwwwwwwwwwwwwwwwwwwws.', '.swwwwwwwwwwwwwwwwwwwws.', '.swwwwwwwwwwwwwwwwwwwws.', '.swwwwwwwwwwwwwwwwwwwws.', '.sswwwwwwwwwwwwwwwwwwss.', '.sswwwwwwwwwwwwwwwwwwss.', '..sswwwwwwwwwwwwwwwwss..', '...swwwwwwwwwwwwwwwws...', '...sswwwwwwwwwwwwwwss...', '....ssswwwwwwwwwwsss....', '......ssswwwwwwsss......', '.......ssssssssss.......', '........................'],

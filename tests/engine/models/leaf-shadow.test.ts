@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { BufferGeometry, ShaderLib, Texture, type MeshDepthMaterial, type WebGLProgramParametersWithUniforms } from 'three'
+import { BufferAttribute, BufferGeometry, ShaderLib, SphereGeometry, type WebGLProgramParametersWithUniforms } from 'three'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-import { leafMaterial, leafShadow } from '../../../src/engine/models/MeshLibrary'
+import { growCards } from '../../../src/engine/models/leafCards'
+import { keepLeaves, leafCards, leafMaterial, leafShadow } from '../../../src/engine/models/leafMaterial'
+import { weathered } from '../../../src/engine/render/surfaceWeather'
 
 const model = { geometry: new BufferGeometry() } as Parameters<typeof leafMaterial>[1]
 const spec = { file: 'trees.glb', node: 'oak', leaf: 1, bright: 1 } as Parameters<typeof leafMaterial>[2]
@@ -22,22 +24,17 @@ describe('the shadow of a crown', () => {
     shadow.onBeforeCompile(shader, undefined as never)
     expect(shader.fragmentShader).toContain('discard')
     expect(shader.vertexShader).toContain('vLeafAt = position')
+    expect(shader.vertexShader).toContain('vCrown = crown')
     expect((shader.uniforms as Record<string, { value: number }>).uLeafFill!.value).toBe(0.3)
   })
-  it("reads what is a leaf off the tree's picture, as the crown does: without it nothing is cut out of the shadow", () => {
-    const map = new Texture()
-    const drawn = leafMaterial(createSceneUniforms(), { ...model, map }, spec, { l: '#88aa44', tint: 0.3, fill: 0.3 })
-    expect((leafShadow(drawn) as MeshDepthMaterial).map).toBe(map)
-  })
-  it('cuts whole soft clumps out of a crown, by the picture seen from afar: no cubes, no rings of dark lines left', () => {
+  it('cuts whole soft clumps out of the crown, told by its shape and not by the hue of a pixel: no rings of dark lines left', () => {
     const shader = {
       uniforms: {},
       vertexShader: ShaderLib.lambert.vertexShader,
       fragmentShader: ShaderLib.lambert.fragmentShader,
     } as unknown as WebGLProgramParametersWithUniforms
     crown(0.3).onBeforeCompile(shader, undefined as never)
-    expect(shader.fragmentShader).toContain('leafClump(vLeafAt) > leafKeep(uLeafFill)')
-    expect(shader.fragmentShader).toContain('texture2D(map, vMapUv, LEAF_CLUMP_BIAS)')
+    expect(shader.fragmentShader).toContain('vCrown.x > 0.5 && leafClump(vLeafAt) > leafKeep(uLeafFill)')
     expect(shader.fragmentShader).not.toContain('floor(vLeafAt')
   })
 })
@@ -57,5 +54,50 @@ describe('moss on a trunk', () => {
     expect(u.uTrunkMoss).toBe(uniforms.style.uTrunkMoss)
     expect(shader.vertexShader).toContain('vMossSide')
     expect(shader.fragmentShader).toContain('uTrunkMoss')
+  })
+})
+
+describe('single leaves close up', () => {
+  const leafy = { ...spec, leaves: { count: 100, size: 1, width: 0.6, stand: 0.4, droop: 0.5 } }
+  const ball = () => {
+    const g = new SphereGeometry(4, 12, 8)
+    g.setAttribute('crown', new BufferAttribute(new Uint8Array(g.getAttribute('position').count * 4).fill(255), 4, true))
+    const of = (name: string) => g.getAttribute(name).array
+    keepLeaves(g, growCards({ position: of('position'), normal: of('normal'), uv: of('uv'), crown: of('crown'), index: g.index!.array }, leafy.leaves))
+    return g
+  }
+
+  it('are grown once for a crown, and freed with it', () => {
+    const m = leafMaterial(createSceneUniforms(), model, leafy, { l: '#88aa44', tint: 0.3, fill: 1 })
+    const geo = ball()
+    const cards = leafCards(m, geo)!
+    expect(leafCards(m, geo)!.geometry).toBe(cards.geometry)
+    let freed = 0
+    cards.geometry.addEventListener('dispose', () => freed++)
+    geo.dispose()
+    expect(freed).toBe(1)
+  })
+  it('stand on the crown wherever the copy of the tree that is drawn was moved to (its pivot)', () => {
+    const m = leafMaterial(createSceneUniforms(), model, leafy, { l: '#88aa44', tint: 0.3, fill: 1 })
+    const read = ball()
+    const root = (g: BufferGeometry) => [...(leafCards(m, g)!.geometry.getAttribute('leafRoot').array as Float32Array)]
+    const [low, high] = [read.clone().translate(0, -5, 0), read.clone().translate(0, 3, 0)]
+    const at = root(low)
+    expect(Math.min(...at.filter((_, i) => i % 3 === 1))).toBeCloseTo(-9, 0)
+    root(high).forEach((v, i) => expect(v).toBeCloseTo(at[i]! + (i % 3 === 1 ? 8 : 0), 4))
+    expect(root(low)).toEqual(at)
+  })
+  it('know in a copy of their material (its twin in the weather) that they are leaves', () => {
+    const m = leafCards(leafMaterial(createSceneUniforms(), model, leafy, { l: '#88aa44', tint: 0.3, fill: 1 }), ball())!.material
+    const twin = weathered(createSceneUniforms(), m)
+    const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader }
+    twin.onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, undefined as never)
+    expect(shader.vertexShader).toContain('#define LEAF_CARDS')
+    expect(shader.fragmentShader).toContain('#define LEAF_CARDS')
+  })
+  it('a tree without them has none', () => {
+    expect(leafCards(crown(1), ball())).toBeUndefined()
+    const m = leafMaterial(createSceneUniforms(), model, leafy, { l: '#88aa44', tint: 0.3, fill: 1 })
+    expect(leafCards(m, new SphereGeometry(4, 12, 8))).toBeUndefined()
   })
 })

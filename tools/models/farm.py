@@ -33,6 +33,8 @@ def write(path, title, models, tail=''):
         for m in models:
             f.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n    palette: {json.dumps(m['palette'])},\n")
             f.write(f"    style: '{m['style']}',\n")
+            if 'surface' in m:
+                f.write(f"    surface: {json.dumps(m['surface'])},\n")
             f.write('    layers: [\n')
             for layer in m['layers']:
                 f.write('      [' + ', '.join(f"'{r}'" for r in layer) + '],\n')
@@ -406,6 +408,7 @@ WATERMELON_FRUIT = """  { id: 'farm:watermelon', scale: 0.0625, mesh: { file: 'c
 def kitchen_models():
     n, v = stove()
     out = [model('kitchen:stove', n, v, {'b': '#d9876a', 'B': '#c4705a', 'k': '#4e4a52', 'o': '#ffb347', 'p': '#8c97a8', 'f': '#f2b05a'})]
+    out[0]['surface'] = {'b': 'brick', 'B': 'brick', 'k': 'metal', 'p': 'metal', 'o': 'plain', 'f': 'plain'}
     ware = {'w': '#fbf4ea', 'k': '#c98a5a', 'f': '#f2b05a', 'F': '#c98a4a'}
     for name, fn in [('bowl', bowl), ('plate', plate), ('cup', cup), ('pie', pie), ('jar', jar), ('bread', bread)]:
         out.append(model(f'kitchen:{name}', N3, fn(), ware, fine=True))

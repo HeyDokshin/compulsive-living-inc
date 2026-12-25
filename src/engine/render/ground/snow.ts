@@ -62,7 +62,8 @@ export const GROUND_SNOW = `
         if (uSnowGlint > 0.0) {
           vec2 cell = floor(vWPos.xz * 78.0);
           float g = vHash(cell + 0.37);
-          float tw = fract(g * 7.31 + dot(normalize(vViewPosition), vec3(4.3, 3.1, 3.7)));
+          // (a turn of its own: by one like its neighbours' they flash along a line of equal view, in arcs)
+          float tw = fract(vHash(cell + 41.7) + dot(normalize(vViewPosition), vec3(4.3, 3.1, 3.7)));
           glint = step(0.986, g) * smoothstep(0.88, 1.0, tw) * thick;
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);

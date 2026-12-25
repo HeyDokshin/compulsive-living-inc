@@ -8,7 +8,7 @@
 
 ## 1. What Was Built
 - **Growth by the day** (`src/plugins/nature/growth.ts`, pure): one fruit per `fruitDays` (1), up to `fruitMax` (3), computed from the date. New wild trees start with 0–3, the same for the same seed.
-- **Falling** (`src/plugins/nature/fall.ts`, pure, plus the new SDK call `api.render.offset`): speeding up, one small bounce, exact rest. Landing cells are free and reachable; cells with flowers are used last.
+- **Falling** (`src/shared/toss.ts`, pure, plus the new SDK call `api.render.offset`): speeding up, one small bounce, exact rest. Landing cells are free and reachable; cells with flowers are used last.
 - **Islet fruit:** `trees` in `expeditions:places`; `away` in `nature:trees`. Planted once per islet, remembered in `progress.grown`. The boat window names the fruit once it has been picked.
 - **Sticks:** `stick: { chance }` on a tree kind (oak, 0.35), one try per tree per day. Morning sticks now come from seed and day.
 - **Fix:** a morning that comes while the player is away is done on their return, once.

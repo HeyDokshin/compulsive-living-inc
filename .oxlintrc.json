@@ -85,7 +85,7 @@
     },
     {
       // A worker module has its default export made by Vite.
-      "files": ["src/engine/world/mesher/**", "src/engine/materials/**", "src/engine/render/gi/**"],
+      "files": ["src/engine/world/mesher/**", "src/engine/materials/**", "src/engine/render/gi/**", "src/engine/models/CrownGrower.ts"],
       "rules": { "import/default": "off", "unicorn/require-post-message-target-origin": "off" }
     },
     {

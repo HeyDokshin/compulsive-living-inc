@@ -1,4 +1,7 @@
+import { HARD_SURFACES, type HardSurface } from '../render/hardSurfaces'
 import { z } from 'zod'
+import { CanvasSchema } from './canvas'
+import { PlantSchema } from './plantMesh'
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
@@ -14,11 +17,12 @@ const SdfPrimSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('capsule'), ...SdfBaseFields, a: Vec3, b: Vec3, r: z.number().positive(), r2: z.number().positive().optional() }),
   z.object({ kind: z.literal('box'), ...SdfBaseFields, at: Vec3, r: Vec3, round: z.number().min(0).optional() }),
   z.object({ kind: z.literal('cone'), ...SdfBaseFields, a: Vec3, b: Vec3, ra: z.number().positive(), rb: z.number().positive() }),
+  z.object({ kind: z.literal('ring'), ...SdfBaseFields, at: Vec3, r: z.number().positive(), wire: z.number().positive() }),
 ])
 
 /** Smooth plush shapes from SDF primitives (see sdfBody.ts). */
 const SdfDefSchema = z.object({
-  res: z.number().min(0.8).max(5).optional(),
+  res: z.number().min(0.8).max(8).optional(),
   pad: z.number().min(0.1).max(4).optional(),
   shapes: z.array(SdfPrimSchema).min(1),
 })
@@ -33,6 +37,8 @@ const RoundSchema = z.object({
   iso: z.number().min(0.2).max(0.8).default(0.42),
   /** A voxel's middle stays at least this dense (odd subdiv), so nothing thin vanishes. */
   keep: z.number().min(0).max(1).optional(),
+  /** For a fine grid: the body is rounded hard while threads (legs, feelers) keep their middle, and colours meet in clean lines, not in the steps of the voxels. */
+  fine: z.boolean().optional(),
 })
 
 /**
@@ -75,6 +81,21 @@ export const ModelDefSchema = z.looseObject({
       longer: z.object({ from: z.number().min(0).max(1), to: z.number().min(0).max(1), by: z.number().min(0.2).max(8) }).optional(),
       leaf: z.number().positive().optional(),
       leafThickness: z.number().min(0.15).max(3).optional(),
+      /** Bark all over it (a stump, a dead tree): drawn in relief close up, as the trunk of a tree with `leaf` is. */
+      bark: z.boolean().default(false),
+      /**
+       * The single leaves that show on its crown close up (see leafCards.ts): how many, how long (voxels), how wide
+       * against that, how far they stand out (0…1) and how far they hang down (0…1).
+       */
+      leaves: z
+        .object({
+          count: z.number().int().min(100).max(12000).default(5200),
+          size: z.number().min(0.2).max(6).default(1.5),
+          width: z.number().min(0.05).max(1.5).default(0.62),
+          stand: z.number().min(0).max(1).default(0.42),
+          droop: z.number().min(0).max(1).default(0.6),
+        })
+        .optional(),
       bright: z.number().positive().default(1),
       paint: z
         .object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional(), light: z.number().min(0).max(2).default(0.45) })
@@ -83,6 +104,19 @@ export const ModelDefSchema = z.looseObject({
     .optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
   sdf: SdfDefSchema.optional(),
+  /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind; its `layers` say how big it is and draw it where things are blocky. */
+  plant: PlantSchema.optional(),
+  /** An insect's wing, one voxel thick: a thin sheet with a smooth picture (see wing.ts); in plain voxels where things are blocky. */
+  wing: z
+    .object({
+      /** Glassy wings: how much a palette character hides of what is behind it (0…1). */
+      clear: z.record(z.string(), z.number().min(0).max(1)).optional(),
+      /** How dark the veins from the root are. */
+      veins: z.number().min(0).max(1).default(0.14),
+    })
+    .optional(),
+  /** An insect with wings: where things are round it is drawn by the rig of the same id, whose wings are sheets (`wing`), standing still too. */
+  winged: z.boolean().optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
   softNormals: z.number().min(0).max(1).optional(),
   /** SDF models: leaves (or petals) sticking out all over (see leaves.ts): sprigs, a leaf's length in voxels, how much they stand up. */
@@ -94,7 +128,7 @@ export const ModelDefSchema = z.looseObject({
     })
     .optional(),
   /**
-   * How the model is built (when it isn't `round`): 'auto' — bevelled boxes for angular things
+   * How the model is built (when it isn't `round`): 'auto' — one solid with soft edges for angular things
    * (furniture, crates, buildings), plain voxel faces for small ones with many small boxes (pots, vases,
    * lamps); 'bevel' / 'blocks' force one. `render.models` in the engine config sets the defaults.
    */
@@ -104,8 +138,14 @@ export const ModelDefSchema = z.looseObject({
    * `{ seat: 'pP' }`. Without it neighbouring shades of one material merge by themselves.
    */
   parts: z.record(z.string(), z.string()).optional(),
-  /** Block models: surface and (for wood) grain axis per palette character in model space. */
-  surface: z.record(z.string(), z.enum(['wood-x', 'wood-y', 'wood-z', 'stone'])).optional(),
+  /**
+   * What each palette character is made of (`render.models.surfaceDetail`): wood by the way its grain runs in the
+   * model (`wood`: along the board it is in), roof tiles by the way their rows do. What isn't named is guessed from
+   * its colour: always on things with soft edges, on plain voxels where there is a `surface` at all (`{}` will do).
+   */
+  surface: z.record(z.string(), z.enum(['wood', ...(Object.keys(HARD_SURFACES) as HardSurface[])])).optional(),
+  /** Of cloth stretched on poles (a tent): drawn as that; its `layers` are its size, and what it looks like in plain voxels. */
+  canvas: CanvasSchema.optional(),
   /** Optical finish of a voxel prop. Glass uses its own sorted draw. */
   opticalFinish: z
     .discriminatedUnion('kind', [
@@ -184,6 +224,8 @@ export const ModelDefSchema = z.looseObject({
           bone: z.string().min(1),
           at: Vec3,
           scale: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
+          /** The model wears one of its own there already: it is not put on for a day's look. */
+          own: z.boolean().default(false),
           /** Degrees it tilts at most as the body moves under it. */
           tilt: z.number().min(0).max(45).default(7),
         })
@@ -212,6 +254,42 @@ export const ModelDefSchema = z.looseObject({
           }),
         )
         .optional(),
+      /**
+       * What it is made of: colours of its picture (between heights `from` and `to`, the file's units) and the material
+       * they are — how it answers the light, and the grain it has close up.
+       */
+      surfaces: z
+        .array(
+          z.object({
+            color: z.string().regex(/^#[0-9a-f]{6}$/i),
+            is: z.enum(['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss']),
+            from: z.number().optional(),
+            to: z.number().optional(),
+          }),
+        )
+        .optional(),
+      /**
+       * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
+       * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only
+       * the lids and the light over the picture's. `front`: the face lies in front of this z.
+       */
+      eyes: z
+        .object({
+          left: z.tuple([z.number(), z.number()]),
+          right: z.tuple([z.number(), z.number()]),
+          /** Half the width and height of an eye. */
+          size: z.tuple([z.number().positive(), z.number().positive()]),
+          front: z.number().default(0.1),
+          color: z.string().default('#2b1d17'),
+          /** Colour of the lids: the skin or fur around. */
+          lid: z.string(),
+          drawn: z.boolean().default(false),
+          /** How bright the light in them is (0: the picture has its own). */
+          spark: z.number().min(0).max(1).default(1),
+        })
+        .optional(),
+      /** The middle of its mouth's line and half its width: it opens there as the character talks. */
+      mouth: z.object({ at: z.tuple([z.number(), z.number()]), wide: z.number().positive() }).optional(),
       clips: z.record(z.string(), z.string()).default({}),
       /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
       walkPace: z.number().positive().default(1),
@@ -231,6 +309,8 @@ export const ModelDefSchema = z.looseObject({
       walks: z.string().optional(),
       /** The arm with something in the hand: turns of bones (as in `moves`) over standing, walking and running. */
       hold: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).optional(),
+      /** A wide coat or a bag at the side: each arm (right, left) is held this many degrees further off the body while it hangs (raised, it is off it anyway). */
+      arms: z.tuple([z.number().min(0).max(40), z.number().min(0).max(40)]).optional(),
       /** Both hands on something in front (pushed, pulled), the same way. */
       grab: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).optional(),
       /**
@@ -250,6 +330,8 @@ export const ModelDefSchema = z.looseObject({
                 at: z.number().min(0).max(1),
                 ease: z.enum(['smooth', 'in', 'out', 'linear']).default('smooth'),
                 crouch: z.number().min(0).max(80).default(0),
+                /** The palms are together in front of the chest at this moment: `bones` say about where. */
+                meet: z.boolean().default(false),
                 bones: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).default({}),
               }),
             ),

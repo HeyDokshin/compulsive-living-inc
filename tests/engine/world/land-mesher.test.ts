@@ -1,9 +1,11 @@
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { landParams } from '../../../src/engine/render/look'
 import { shapeBed } from '../../../src/engine/render/surfaceGrid'
 import { describe, expect, it } from 'vitest'
 import { cornerMask, edgeAt } from '../../../src/engine/world/land/contour'
 import { buildHillField, HILL_SLICE_PAD, sliceHillField } from '../../../src/engine/world/land/hills'
 import { meshLand, type LandInput } from '../../../src/engine/world/land/landMesher'
-import { DRY, SHORE_FILL } from '../../../src/engine/world/land/landParams'
+import { DRY, ROWS, SHORE_FILL } from '../../../src/engine/world/land/landParams'
 import { GRASS, HILL_PARAMS, land0, landChunk, SAND, WATER } from './landFixtures'
 
 const H = 12
@@ -417,6 +419,31 @@ describe('terraces', () => {
       // (its first row is the lip, facing up as the ground there does)
       expect(m.normal[v * 3 + 1]!).toBeLessThan(0.81)
     }
+  })
+
+  it('never stand up over the lawn: a bank goes only down and out from the lip, however far that bends', () => {
+    const round = landParams(EngineConfigSchema.parse({}).render.terrain)!
+    expect(round.lip).toBeGreaterThan(1 / ROWS)
+    // (a corner of the terrace too: there the ridge showed as dark flaps)
+    const corner = (x: number, y: number, z: number) => (y <= 4 || (y <= 6 && x < 8 && z < 8) ? GRASS : 0)
+    const g = meshLand(chunk(0, corner, { ...round, swell: 0, shoreWarp: 0 })).opaque
+    let seen = 0
+    for (let i = 0; i < g.index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => g.index[i + k]!) as [number, number, number]
+      if (![a, b, c].every((v) => g.bank![v]! >= 1)) continue
+      const p = (v: number, d: number) => g.position[v * 3 + d]!
+      if (Math.max(p(a, 1), p(b, 1), p(c, 1)) < 5.5) continue
+      for (const v of [a, b, c]) expect(p(v, 1)).toBeLessThanOrEqual(7 - round.lip + 1e-5)
+      // it faces out of the terrace, as its normals say
+      const up = (p(b, 2) - p(a, 2)) * (p(c, 0) - p(a, 0)) - (p(b, 0) - p(a, 0)) * (p(c, 2) - p(a, 2))
+      const nx = (p(b, 1) - p(a, 1)) * (p(c, 2) - p(a, 2)) - (p(b, 2) - p(a, 2)) * (p(c, 1) - p(a, 1))
+      const nz = (p(b, 0) - p(a, 0)) * (p(c, 1) - p(a, 1)) - (p(b, 1) - p(a, 1)) * (p(c, 0) - p(a, 0))
+      if (Math.hypot(nx, up, nz) < 1e-6) continue
+      expect(nx * g.normal[a * 3]! + nz * g.normal[a * 3 + 2]!).toBeGreaterThan(0)
+      seen++
+    }
+    expect(seen).toBeGreaterThan(50)
+    expect(openEdges(g, (x, z) => (x < 8 && z < 8 ? 7 : 5))).toEqual([])
   })
 
   it('are turf above and bare earth below', () => {

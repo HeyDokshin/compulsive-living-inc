@@ -37,6 +37,7 @@ export interface LayoutDef extends RegistryEntry {
   blocks: { wall: string; wainscot: string; glass: string; pedestal: string; desk: string }
   props: { tank: string; terrarium: string; placard: string; plant: string; lamp: string; bell: string }
   curator: string
+  seat: { model: string; high: number }
 }
 
 export const LayoutSchema = z.looseObject({
@@ -75,6 +76,8 @@ export const LayoutSchema = z.looseObject({
     .prefault({}),
   /** Rig of the curator standing at the C cells. */
   curator: z.string().default('museum:curator'),
+  /** What she sits on behind the desk, and how high its seat is (blocks). */
+  seat: z.object({ model: z.string(), high: z.number().min(0).max(2) }).default({ model: 'museum:stool', high: 0.79 }),
   /** What the hall looks like (rooms kit surfaces); floors per layout character ('.' = default). */
   look: z
     .object({
@@ -323,7 +326,7 @@ export function setupHall(
   })
 
   // --- exhibits -----------------------------------------------------------------------------------
-  const group = api.render.add(new T.Group())
+  const group = api.render.add(new T.Group(), { cull: true })
   group.visible = inside()
   // The hall exists only while you're in it (its world is made fresh each time you go in).
   api.events.on('interior:changed', ({ id }) => {
@@ -465,7 +468,8 @@ export function setupHall(
     curator = null
     if (p.curator) {
       curator = api.render.models.rig(l.curator)
-      curator.position.set(a.x + p.curator.x, cfg.floorY + 2, a.z + p.curator.z)
+      curator.position.set(a.x + p.curator.x, cfg.floorY + 1 + l.seat.high, a.z + p.curator.z)
+      still(l.seat.model, { x: p.curator.x - 0.5, z: p.curator.z - 0.5 }, cfg.floorY + 1, 0)
       curator.scale.setScalar(cfg.curatorScale)
       group.add(curator)
     }

@@ -1,6 +1,7 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { viewTilt, type ViewMode } from './viewModes'
 import type { EngineConfig } from '../engineConfig'
+import { spring, type Spring } from './spring'
 
 export function shotNear(distance: number, clip: number, weight: number): number {
   return MathUtils.lerp(Math.max(0.4, distance * 0.08), Math.max(0.4, distance - clip), weight)
@@ -8,6 +9,9 @@ export function shotNear(distance: number, clip: number, weight: number): number
 
 /** Looking up, the ground is checked at this many points between the focus and the camera. */
 const CLEAR_STEPS = 6
+
+/** …and what stands on it this often (blocks). */
+const ROOF_STEP = 0.7
 
 /** Distance from target for a narrow-FOV perspective camera to frame `halfHeight` blocks above and below the focus. */
 export function miniatureDistance(halfHeight: number, fovDeg: number): number {
@@ -41,6 +45,8 @@ export interface CameraShot {
 export class IsoCamera {
   readonly camera = new PerspectiveCamera(22, 1, 0.5, 600)
   readonly target = new Vector3(0, 0, 0)
+  /** The middle of who is followed, where they are drawn (the focus runs ahead of them); null: nobody is. */
+  subject: Vector3 | null = null
   /** Frustum half-extents at the focus plane (world blocks). */
   halfWidth = 1
   halfHeight = 1
@@ -172,6 +178,10 @@ export class IsoCamera {
   private floor = 0
   /** Height of the ground at (x, z): looking up, the camera stays above it. */
   groundAt?: (x: number, z: number) => number
+  /** Top of the building at (x, z), 0 where there is none: behind one the camera looks over it. */
+  roofAt?: (x: number, z: number) => number
+  /** The pitch shown (degrees), and how fast it changes: up over a roof and back down. */
+  private readonly over: Spring = { x: 0, v: 0 }
 
   /** The view chosen: from above, level with the horizon, or from the eyes (viewModes.ts). */
   view: ViewMode = 'top'
@@ -201,6 +211,21 @@ export class IsoCamera {
       if (rise > 0) need = Math.max(need, Math.atan2(rise, d))
     }
     return need
+  }
+
+  /** The pitch (degrees) from which one sees over the buildings and the hills in front of what is looked at. */
+  private pitchOver(yaw: number, dist: number, base: number): number {
+    const c = this.cfg
+    if (this.level || !this.roofAt || !this.groundAt || c.seeOver <= base || this.view === 'eye') return base
+    const { x, y, z } = this.viewTarget
+    const sin = Math.sin(yaw)
+    const cos = Math.cos(yaw)
+    let need = 0
+    for (let d = ROOF_STEP; d < dist; d += ROOF_STEP) {
+      const top = Math.max(this.groundAt(x + sin * d, z + cos * d), this.roofAt(x + sin * d, z + cos * d))
+      need = Math.max(need, (top + c.seeOverBy - y) / d)
+    }
+    return Math.min(c.seeOver, Math.max(base, MathUtils.radToDeg(Math.atan(need))))
   }
 
   rotate(steps: number): void {
@@ -286,7 +311,11 @@ export class IsoCamera {
     this.viewTarget.y += up * up * half * c.skyLift
     const floor = this.tiltNow > 0.5 ? Math.min(c.pitch, MathUtils.radToDeg(this.clearPitch(yaw, dist))) : 0
     this.floor += (floor - this.floor) * (1 - Math.exp(-c.tiltSmoothing * dt))
-    const usual = Math.max(base, this.floor)
+    // (looked up on purpose, one sees what one sees)
+    const over = this.tiltNow > 0.5 ? base : this.pitchOver(yaw, dist, base)
+    if (!this.over.x) this.over.x = base
+    spring(this.over, over, c.seeOverTime, dt)
+    const usual = Math.max(base, this.floor, this.over.x)
     this.viewPitch = usual + (s.pitch - usual) * w
     const pitch = MathUtils.degToRad(this.viewPitch)
     if (w > 0) this.viewTarget.lerp(s.target, w)

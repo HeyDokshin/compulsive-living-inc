@@ -9,6 +9,7 @@ chars left → right (x), '.' = empty, palette char → color.
 class Grid:
     def __init__(self):
         self.v = {}
+        self.balls = []  # the ellipsoids drawn, for a grid that redraws them finer: (centre, radii, only_top)
 
     def set(self, x, y, z, c):
         self.v[(int(x), int(y), int(z))] = c
@@ -41,6 +42,7 @@ def h01(x, y, z, s=0):
 
 
 def ellipsoid(g, cx, cy, cz, rx, ry, rz, color, only_top=False):
+    g.balls.append(((cx, cy, cz), (rx, ry, rz), only_top))
     for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
         for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
             if only_top and y + 0.5 < cy:

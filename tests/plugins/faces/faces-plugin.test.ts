@@ -47,7 +47,7 @@ function head() {
     picture: () => undefined,
     fadeFrom: (t: { image: Canvas } | null, mix: number) => void (from = t && mix < 1 ? { picture: t.image.picture, mix } : null),
   }
-  const render = { three: THREE, pixelsPerBlock: 30, models: { eachFace: (fn: (s: typeof slot) => void) => fn(slot) } }
+  const render = { three: THREE, pixelsPerBlock: 30, models: { eachEyes: () => {}, eachFace: (fn: (s: typeof slot) => void) => fn(slot) } }
   Object.assign(g.api, { render, onDispose: () => undefined, systems: { add: (s: { run: typeof paint }) => void (paint = s.run) } })
   g.load(faces)
   const control = g.services['faces:control'] as Faces

@@ -72,6 +72,17 @@ describe('when a room is pictured', () => {
     expect(run(clock, 30)).toEqual([0.3, 2.3])
   })
 
+  it('a room that settled under a closed veil is pictured with its first frame, and once more for what loaded late', () => {
+    const clock = new ProbeClock()
+    clock.settled()
+    expect(run(clock, 5)).toEqual([])
+    clock.enter()
+    clock.settled()
+    expect(run(clock, 30)).toEqual([0.1, 2.1])
+    clock.settled()
+    expect(run(clock, 5)).toEqual([])
+  })
+
   it('updated: again every few seconds', () => {
     const clock = new ProbeClock()
     clock.mode = 'updated'

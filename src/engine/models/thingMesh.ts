@@ -1,9 +1,12 @@
 /**
- * How a thing is built from its voxel model (pure, no three.js): soft-edged boxes for angular things,
+ * How a thing is built from its voxel model (pure, no three.js): one solid with soft edges for angular things,
  * plain voxel faces for small ones of many pieces and where asked. Shared by the model library
  * and the triangle budget test.
  */
-import { buildBevelGeometry, shadeParts, splitBoxes } from './bevelMesh'
+import { shadeParts, splitBoxes } from './pieces'
+import type { HardSurface } from '../render/hardSurfaces'
+import { looksOf, withLooks } from './thingLooks'
+import { buildSoftVoxels } from './softVoxels'
 import { buildVoxelGeometry, type GeometryData, type VoxelModel } from './voxelModel'
 
 /** `render.models` in the engine config. */
@@ -15,24 +18,43 @@ export interface ModelBuild {
 }
 
 export interface ThingDef {
-  style: 'auto' | 'bevel'
+  style: 'auto' | 'bevel' | 'blocks'
   /** World units per voxel. */
   scale: number
   parts?: Record<string, string>
   /** What lights up at dusk: never one piece with what doesn't, however alike their colours. */
   glow?: Record<string, number>
   palette: Record<string, string>
+  surface?: Record<string, HardSurface | 'wood'>
+  /** What the model weaves itself stays as it is. */
+  fabric?: { keys: Record<string, string> }
 }
 
-/** Soft-edged boxes (or plain voxel faces, see `ModelBuild.maxBoxes`), positions relative to `pivot`. */
-export function buildThing(model: VoxelModel, pivot: [number, number, number], def: ThingDef, b: ModelBuild): GeometryData {
+/** How far its flat pieces and edges lie over each other (voxels): no pinholes between them. */
+const LAP = 0.012
+
+/**
+ * One solid with soft edges (or plain voxel faces, see `ModelBuild.maxBoxes`), positions relative to `pivot`. With
+ * `detail` every vertex also carries what it is made of.
+ */
+export function buildThing(model: VoxelModel, pivot: [number, number, number], def: ThingDef, b: ModelBuild, detail = false): GeometryData {
+  // (the light and the dark board of one wall count as one piece here, but each keeps its colour and its grain)
   const parts = partsOf(model, def, b.merge)
-  const boxes = splitBoxes(model, (c) => parts[c]!)
-  if (def.style === 'auto' && boxes.length > b.maxBoxes && isSmall(model, def.scale))
-    // faces merge up to one block, as in the library's plain build
-    return buildVoxelGeometry(model, pivot, Math.max(1, Math.round(1 / def.scale)))
-  for (const box of boxes) box.color = parts[box.color]!
-  return buildBevelGeometry(boxes, pivot, b.bevel)
+  // pieces merge up to one block: longer ones would cut corners on the curved world
+  const longest = Math.max(1, Math.round(1 / def.scale))
+  const plain = def.style === 'blocks' || (def.style === 'auto' && isSmall(model, def.scale) && splitBoxes(model, (c) => parts[c]!).length > b.maxBoxes)
+  const build = (m: VoxelModel) => (plain ? buildVoxelGeometry(m, pivot, longest, detail) : buildSoftVoxels(m, pivot, b.bevel, longest, detail, LAP))
+  const own = def.parts && !plain ? parts : model.colors.map((_, i) => i)
+  const paint = (c: number) => own[c]!
+  if (!detail) return build({ ...model, voxels: model.voxels.map(paint) })
+  const chars = Object.keys(def.palette)
+  const char = (c: number) => chars[c - 1] ?? ''
+  const looks = looksOf(model, splitBoxes(model, paint), {
+    paint,
+    named: (c) => def.surface?.[char(c)] ?? (def.glow?.[char(c)] || def.fabric?.keys[char(c)] ? 'plain' : undefined),
+    suggests: (c) => surfaceFor(model.colors[c]!),
+  })
+  return withLooks(build(looks.model), looks)
 }
 
 /** A thing at most this many blocks across: a small one (a pot, a lamp), not a stall or a house. */

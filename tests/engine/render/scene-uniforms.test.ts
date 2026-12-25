@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { MeshLambertMaterial, ShaderLib, type Material } from 'three'
+import { MeshLambertMaterial, ShaderLib, SpriteMaterial, type Material } from 'three'
 import { describe, expect, it } from 'vitest'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { stylize } from '../../../src/engine/render/style'
@@ -43,6 +43,20 @@ describe('the uniforms of a picture', () => {
     const ground = compiled(createTerrainMaterial(b))
     expect(ground.uniforms.uSnow).toBe(b.snow.uSnow)
     expect(ground.uniforms.uTime).toBe(b.style.uTime)
+  })
+
+  it('a sprite sinks with the rolled world, and stands nearer the camera if asked', () => {
+    const u = createSceneUniforms()
+    const drawn = (opts?: { nearer: number }) => {
+      const m = stylize(u, new SpriteMaterial(), opts)
+      const shader = { ...ShaderLib.sprite, uniforms: {} } as Shader
+      m.onBeforeCompile(shader, null as never)
+      return { vertex: shader.vertexShader, key: m.customProgramCacheKey() }
+    }
+    expect(drawn().vertex).toContain('mvPosition = viewMatrix * cw;')
+    expect(drawn().vertex).not.toContain('normalize(mvPosition.xyz)')
+    expect(drawn({ nearer: 0.7 }).vertex).toContain('normalize(mvPosition.xyz) * 0.700')
+    expect(drawn({ nearer: 0.7 }).key).not.toBe(drawn().key)
   })
 
   it('no module of the engine keeps a uniform object of its own for all to write into', () => {

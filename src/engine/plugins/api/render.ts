@@ -1,10 +1,13 @@
 import type { Finish } from '../../items/finish'
 import type { FaceSlot } from '../../models/ModelLibrary'
+import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
 import { createCameraView, type CameraView } from './camera'
+import type { Prop, SawnSpec } from '../../render/Batches'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
+import type { Scatter, ScatterOptions } from '../../render/Scatters'
 import { type StyleOptions } from '../../render/style'
 import type { SurfaceEdge } from '../../render/surfaceGrid'
 import type { Tread } from '../../render/FootGround'
@@ -75,6 +78,11 @@ export interface RenderApi {
     setZoom(zoom: number): void
     /** How many plants to draw as geometry (grass blades, clover…), as a share of the full count: set by the quality level. */
     readonly vegetationDensity: number
+    /**
+     * May an opaque material write into its alpha how much of the corners' shade it takes (0…1)? That shade blackens
+     * thin things standing close (grass). When false nothing reads the alpha: leave it 1, or the thing shines through.
+     */
+    readonly shadeByAlpha: boolean
     /** The grass alone, over that: how many times thicker it stands (tufts, blades of turf). Set by the quality level. */
     readonly grassDensity: number
     /** Screen pixels per block at the current zoom (detail decisions: texture sizes, fur). */
@@ -84,6 +92,12 @@ export interface RenderApi {
      * three's own check does not: a mesh that hides itself by this sets `frustumCulled = false`.
      */
     inView(x: number, y: number, z: number, r: number): boolean
+    /**
+     * Things standing still by the thousand (grass, flowers): given once with their places, and of them only those in
+     * the picture and not behind a hill are drawn — one draw a model, however far they are spread. With a light copy
+     * (`far`), each is drawn by it where it looks small. Removed on unload; the geometry and the material stay yours.
+     */
+    scatter(things: ScatterOptions): Scatter
     /** Camera smoothly follows this entity (null = free camera). */
     follow(entity: Entity | null): void
     /**
@@ -146,6 +160,8 @@ export interface RenderApi {
       preload(ids: readonly string[]): Promise<void>
       /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
       eachFace(fn: (slot: FaceSlot) => void): void
+      /** The eyes and mouth of every skinned character in the scene — to blink, look and talk with (`slot.pose`). */
+      eachEyes(fn: (slot: EyeSlot) => void): void
     }
     /** What is drawn for an entity: its model and how it is posed. */
     views: {
@@ -171,9 +187,27 @@ export interface RenderApi {
        * Draw an entity this far from where it is (blocks; `roll`: turned over, radians — not for
        * `instanced` models) until changed; `x` null puts it back. Only the picture: the entity stays
        * where it is, can be used there and is saved there. Call each frame of an animation (a fruit
-       * falling out of a tree); its blob shadow waits on the ground.
+       * falling out of a tree); its blob shadow waits on the ground. `tall`: stretched to this share of its height (1),
+       * its bulk kept — a thing that lands squashes; `size`: so many times its size (1). Set from a tick, it is mixed between ticks like the thing itself.
        */
-      offset(entity: Entity, x: number | null, y?: number, z?: number, roll?: number): void
+      offset(entity: Entity, x: number | null, y?: number, z?: number, roll?: number, tall?: number, size?: number): void
+      /** This thing is being taken: when it is despawned, its picture goes into that one's hands (else it shrinks where it lay). */
+      leaveTo(entity: Entity, taker: Entity): void
+      /**
+       * A picture of a thing that is on the island no more (a felled tree coming down), drawn with the others of its
+       * look: nobody meets it and no save has it. Write its fields to move it; `drop()` when it is over
+       * (and when your plugin goes). `above`: only what of it stands over this height (blocks), sawn through there
+       * (the tree over its stump); it is still moved by its foot.
+       */
+      prop(model: NonNullable<Entity['model']>, opts?: { above?: number }): Prop & { drop(): void }
+      /**
+       * These may come onto the island at any moment (what a felled tree leaves): what they are drawn with is made while
+       * the island loads, on the ground and in a hand, or the first of them would stop the picture for as long as that
+       * takes. They go with the plugin.
+       */
+      expect(models: ReadonlyArray<NonNullable<Entity['model']>>): void
+      /** Such a picture goes from where it is into that one's hands, and is gone. */
+      handTo(prop: Prop, taker: Entity): void
     }
     /** The drawn ground: what lies on it and how high it stands. */
     ground: {
@@ -198,6 +232,11 @@ export interface RenderApi {
       readonly snowVersion: number
       /** How much rain water stands on flat ground at world (x, z): 0 = none … 1 = a puddle (none under snow). */
       puddleAt(x: number, z: number): number
+      /** Which way the lawn's soft patches of colour lean at world (x, z): 0 the sunny ones … 1 the shady. */
+      lawnShade(x: number, z: number): number
+      /** The colour a block's top is drawn in patches that lean so, the season's colour in it, before its material's
+       * own light and dark (linear, written into `out`): what grows there takes it at the root. */
+      lawnColor(block: string, shade: number, out: THREE.Color): THREE.Color
       /**
        * A layer of the island's ground under this id (`namespace:name`): put, replaced, or (null) taken away. There is
        * room for four at a time, and their maps are all the island's size. A layer is taken away with its plugin.
@@ -326,6 +365,16 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         return game.renderer.pixelsPerBlock
       },
       inView: (x, y, z, r) => game.renderer.inView(x, y, z, r),
+      scatter: (things) => {
+        const field = game.renderer.sighting.scatters.add(things)
+        const free = field.dispose.bind(field)
+        field.dispose = track(free)
+        return field
+      },
+      get shadeByAlpha() {
+        const { pipeline, hdr } = game.renderer
+        return pipeline === 'hdr' && !!hdr?.readsShare
+      },
       get vegetationDensity() {
         return game.engineConfig.render.vegetation.density
       },
@@ -392,6 +441,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         chimneys: (id) => game.modelLibrary.chimneysOf(id),
         meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
         eachFace: (fn) => game.modelLibrary.eachFace(fn),
+        eachEyes: (fn) => game.modelLibrary.skinned.eachEyes(fn),
       },
       views: {
         afterPose: (fn) => {
@@ -401,7 +451,29 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
         refresh: (e) => game.renderer.entityRenderer.refresh(e),
         tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
-        offset: (e, x, y, z, roll) => game.renderer.entityRenderer.offset(e, x, y, z, roll),
+        offset: (e, x, y, z, roll, tall, size) => game.renderer.entityRenderer.offset(e, x, y, z, roll, tall, size),
+        expect: (models) => {
+          const { expected } = game.renderer.entityRenderer
+          for (const m of models) expected.add(m)
+          track(() => models.forEach((m) => expected.delete(m)))
+        },
+        prop: (model, opts) => {
+          const { props } = game.renderer.entityRenderer
+          const p: Prop = {
+            model: opts?.above ? ({ ...model, above: opts.above } as SawnSpec) : model,
+            x: 0,
+            y: 0,
+            z: 0,
+            rotY: 0,
+            lean: { part: null, x: 0, z: 0 },
+            size: 1,
+            tall: 1,
+          }
+          props.add(p)
+          return Object.assign(p, { drop: () => void props.delete(p) })
+        },
+        handTo: (prop, taker) => game.renderer.entityRenderer.handTo(prop, taker),
+        leaveTo: (e, taker) => game.renderer.entityRenderer.leaveTo(e, taker),
         setModel: (e, model) => {
           // a plain assignment would not put a new component into the ECS queries (nothing would draw it)
           if (e.model) {
@@ -424,6 +496,8 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
         snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
         puddleAt: (x, z) => game.renderer.puddleAt(x, z),
+        lawnShade: (x, z) => game.renderer.cover.lawnShade(x, z),
+        lawnColor: (block, shade, out) => game.renderer.cover.lawnColor(block, shade, out),
         layer: (id, layer) => {
           ctx.mine('Ground layer', id)
           if (layer) once(`layer:${id}`, () => game.renderer.cover.setLayer(id, null))

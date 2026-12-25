@@ -1,7 +1,8 @@
 /** A skinned character's file made ready: its root bone, borrowed clips, the hand that holds things. */
 import { AnimationClip, Bone, Group, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three'
 import { describe, expect, it } from 'vitest'
-import { addHandSocket, borrowClips, handTurn, rootBone } from '../../../src/engine/models/skinnedTemplate'
+import { addHandSocket } from '../../../src/engine/models/hands'
+import { borrowClips, goodStride, handTurn, measureSteps, rootBone } from '../../../src/engine/models/skinnedTemplate'
 import type { Template } from '../../../src/engine/models/skinnedTypes'
 
 /** A body: hips (at `height`) → spine → right hand. */
@@ -88,5 +89,48 @@ describe('the hand that holds things', () => {
     const scene = new Group()
     addHandSocket(scene, template(scene))
     expect(scene.getObjectByName('armR')).toBeUndefined()
+  })
+})
+
+describe('a walk', () => {
+  /** Two legs `long` under hips, swinging by turns, each foot lifted on its way forward. */
+  const walker = (long: number, swing: number) => {
+    const scene = new Group()
+    const hips = new Bone()
+    hips.position.y = long
+    scene.add(hips)
+    const times = Array.from({ length: 25 }, (_, i) => i / 24)
+    const X = new Vector3(1, 0, 0)
+    const tracks = [0, 0.5].flatMap((later, k) => {
+      const [thigh, shin, foot] = [`thigh${'LR'[k]}`, `shin${'LR'[k]}`, `foot${'LR'[k]}`].map((name) => Object.assign(new Bone(), { name }))
+      hips.add(thigh!.add(shin!.add(foot!)))
+      shin!.position.y = foot!.position.y = -long / 2
+      const turns = (name: string, of: (t: number) => number) =>
+        new QuaternionKeyframeTrack(
+          `${name}.quaternion`,
+          times,
+          times.flatMap((t) => new Quaternion().setFromAxisAngle(X, of((t + later) % 1)).toArray()),
+        )
+      return [turns(thigh!.name, (t) => -swing * Math.cos(t * 2 * Math.PI)), turns(shin!.name, (t) => (t < 0.5 ? 0 : Math.sin((t - 0.5) * 2 * Math.PI) * 0.8))]
+    })
+    return { scene, clip: new AnimationClip('walk', 1, tracks) }
+  }
+  const strideFor = (long: number, swing: number) => {
+    const { scene, clip } = walker(long, swing)
+    return measureSteps(scene, goodStride(scene, clip, undefined, 0, long), undefined, 0, 'walk').stride / long
+  }
+
+  it('goes as many leg lengths a loop whatever the legs and however far the clip swings them', () => {
+    for (const [long, swing] of [
+      [1, 0.35],
+      [1, 0.6],
+      [0.4, 0.45],
+    ] as const)
+      expect(strideFor(long, swing), `${long} ${swing}`).toBeCloseTo(3.2, 0)
+  })
+
+  it('is left alone when there is nothing to measure', () => {
+    const { clip } = walker(1, 0.4)
+    expect(goodStride(new Group(), clip, undefined, 0, 1)).toBe(clip)
   })
 })

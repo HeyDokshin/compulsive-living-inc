@@ -88,6 +88,7 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   /** Which detail slots accept fallen leaves/petals (1 for grass/soil, 0 for sand/stone/planks). */
   uLitterMask: { value: new Float32Array(MAX_SLOTS).fill(1) as Float32Array<ArrayBufferLike> },
   /** How much less water stands on each detail slot (in the puddles' field: 0 as any ground, 1 none): sand drinks it up. */
+  uLaid: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   uSoaks: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   /** Terrace edges: light on the rounded lip, shade under it, earthy layers and pebbles down the cliff (0…1 each). */
   uLip: { value: 0.22 },
@@ -172,7 +173,7 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
+        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nflat varying vec2 vSlots;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
           'uniform float uBankLean;\n' +
           SNOW_NOISE_GLSL,
       )
@@ -198,7 +199,7 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
+        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvSlots = vec2(detail, groundPair.x);\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + GROUND_DECLS)
@@ -524,5 +525,6 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
       .replace('#include <lights_fragment_maps>', ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', ''))
   }
   mat.customProgramCacheKey = () => 'water-round'
-  return stylize(uniforms, mat)
+  // (its pictures take up all the room a shader has for them: the lamps shine on the bed, not on the water)
+  return stylize(uniforms, mat, { lamps: false })
 }

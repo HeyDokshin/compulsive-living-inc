@@ -102,6 +102,12 @@ export default definePlugin({
         api.entities.despawn(e)
     })
 
+    // (a bunch pulled up is drawn as nothing on a new island is: made ready while the island loads)
+    api.events.on('plugin:loaded', ({ id }) => {
+      const ref = api.registry('items').get(ITEM)?.model
+      if (id === api.id && ref) api.render.views.expect([{ shape: 'voxel', ref, size: [1, 1, 1], color: '#ccc', anchor: 'bottom' }])
+    })
+
     // --- pulling up ------------------------------------------------------------------------------
     api.registry('interactions').register({
       id: 'weeds:pull',
@@ -117,6 +123,7 @@ export default definePlugin({
         const t = target.transform!
         api.entities.despawn(target)
         if (items().add(ctx.actor, ITEM, 1) > 0) items().spawnDrop(ITEM, 1, t.x, t.y, t.z)
+        else items().lift(ctx.actor, ITEM, t)
       },
     })
 

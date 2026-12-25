@@ -4,23 +4,13 @@
  * with fossils. Trees change color with the seasons. Everything advances on `time:day`, including days
  * missed while away. Trees on an expedition's islet are the same entities at the islet's coordinates.
  */
-import {
-  definePlugin,
-  nearDrop,
-  z,
-  type Entity,
-  type InteractionContext,
-  type PluginApi,
-  type RegistryEntry,
-  type Season,
-  phrase,
-  registerStrings,
-  t as tr,
-} from '@sdk'
+import { definePlugin, nearDrop, z, type Entity, type InteractionContext, type RegistryEntry, type Season, phrase, registerStrings, t as tr } from '@sdk'
 import { Config } from './config'
-import { fallPose, type FallPose } from './fall'
-import { chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
+import { liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
+import { feet, freeCellsAround } from './cells'
+import { setupFelling } from './felling'
+import { treeMotion } from './motion'
 import english from './nature.en.json'
 import { treeSize } from './size'
 
@@ -89,15 +79,17 @@ declare module '@sdk' {
   }
 }
 
-// l, d, h: the leaves' colours; tint: how far a tree's own colours lean to `l` (0…1); fill: how full the crown is
+// l, d, h: the leaves' colours, most of them and the deeper and lighter ones among them; tint: how far a tree's own
+// colours lean to these (0…1); fill: how full the crown is
 // (0…1). Crowns stay whole all year: a tree is one closed shell with no boughs inside, so a thinned crown shows
 // torn holes and crumbs, not bare boughs; a kind may still thin its own (`seasons` in its def)
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6', fill: '1' },
+  // (blossom, with young green leaves among it)
+  spring: { l: '#f6cfdb', d: '#9cc468', h: '#fff1f3', tint: '0.92', fill: '1' },
   summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478', tint: '0.3', fill: '1' },
   autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '1' },
   // (what is white on them in winter is the snow itself)
-  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3', fill: '1' },
+  winter: { l: '#6f8f66', d: '#4c6b50', h: '#8aa67c', tint: '0.7', fill: '1' },
 }
 
 interface Planned {
@@ -165,9 +157,7 @@ export default definePlugin({
     const atHome = (e: { transform: { x: number; z: number } }) => !api.interiors.roomAt(e.transform.x, e.transform.z)
     const homeTrees = () => [...api.entities.query('tree', 'transform')].filter(atHome)
 
-    // a shaken (or chopped) tree's crown sways a moment where it stands — it stays in its batch
-    const wobble = new Map<Entity, number>()
-    const startWobble = (e: Entity) => void wobble.set(e, clock)
+    const motion = treeMotion(api, cfg)
 
     // --- looks ------------------------------------------------------------------------------
     let seasonOverride: Season | undefined
@@ -221,50 +211,8 @@ export default definePlugin({
     })
     api.events.on('plugin:loaded', ({ id }) => id === api.id && refreshAll())
 
-    // A shaken tree wobbles for a moment.
-    let clock = 0
-    api.systems.add({
-      id: 'wobble', // (on an islet too)
-      phase: 'render',
-      run: ({ dt }) => {
-        clock += dt
-        const w = cfg.wobble
-        for (const [e, start] of wobble) {
-          const age = clock - start
-          if (age < w.seconds && api.entities.has(e)) {
-            // a sway that dies down, a little round both axes so it doesn't look like a hinge
-            const fade = 1 - age / w.seconds
-            const a = Math.sin(age * w.speed) * w.lean * fade * fade
-            api.render.views.tilt(e, 'canopy', a * w.cross, a)
-            continue
-          }
-          wobble.delete(e)
-          api.render.views.tilt(e, null)
-        }
-        for (const [e, f] of falling) {
-          const age = clock - f.start
-          const here = api.entities.has(e) // (picked up on its way down)
-          if (here && !f.landed && age >= cfg.fall.seconds) {
-            f.landed = true
-            api.audio.play(f.sound, { at: e.transform! })
-          }
-          if (here && fallPose(age, f.from, cfg.fall, pose)) {
-            api.render.views.offset(e, pose.x, pose.y, pose.z, pose.roll)
-            continue
-          }
-          falling.delete(e)
-          api.render.views.offset(e, null)
-        }
-      },
-    })
-
     // --- things coming down from a tree ---------------------------------------------------------
     // They lie where they land from the start (saved, picked up there); only their picture falls.
-    const falling = new Map<Entity, { start: number; from: FallPose; sound: string; landed: boolean }>()
-    const pose: FallPose = { x: 0, y: 0, z: 0, roll: 0 }
-    api.onDispose(() => {
-      for (const e of falling.keys()) api.render.views.offset(e, null)
-    })
     /** Where a tree's fruit hang (blocks from its foot, as it is turned). */
     const hangs = (e: Entity): Array<{ x: number; y: number; z: number }> => {
       const m = e.model
@@ -278,7 +226,8 @@ export default definePlugin({
             .get(m.ref)
             ?.parts.filter((p) => p.name.startsWith('fruit'))) ||
         []
-      return parts.map(({ at: [x, y, z] }) => ({ x: (c * x + n * z) * s, y: y * s, z: (c * z - n * x) * s }))
+      // (a fruit hangs by its top, and lies on its bottom)
+      return parts.map(({ at: [x, y, z], pivot }) => ({ x: (c * x + n * z) * s, y: (y - pivot[1]) * s, z: (c * z - n * x) * s }))
     }
     /** `count` things from a tree into the cells round it, one after another; with no room there, to `by`'s feet. */
     const bringDown = (tree: Entity, item: string, count: number, by: Entity, sound: string): Entity[] => {
@@ -292,14 +241,17 @@ export default definePlugin({
         const e = items().spawnDrop(item, 1, at.x + 0.5, at.y, at.z + 0.5)
         const h = places[i % Math.max(1, places.length)]
         if (h) {
-          const from = { x: t.x + h.x - at.x - 0.5, y: t.y + h.y - at.y, z: t.z + h.z - at.z - 0.5, roll: cfg.fall.roll * (i % 2 ? -1 : 1) }
-          falling.set(e, { start: clock + i * cfg.fall.gap, from, sound, landed: false })
-          api.render.views.offset(e, from.x, from.y, from.z, from.roll)
+          const { seconds, bounce, squash, hung, roll, gap } = cfg.fall
+          const land = () => api.audio.play(sound, { at: e.transform! })
+          items().toss(e, { x: t.x + h.x, y: t.y + h.y, z: t.z + h.z }, { seconds, bounce, squash, size: hung, roll, arc: 0, delay: i * gap, land })
         }
         out.push(e)
       }
       return out
     }
+
+    /** A chip springs out of a trunk or a stone from this high on it (blocks). */
+    const outOf = (e: Entity, high: number) => ({ x: e.transform!.x, y: e.transform!.y + high, z: e.transform!.z })
 
     /** Kinds that grow by themselves and bear nothing. */
     const wildKinds = () => kinds.all().filter((k) => !k.fruitItem && k.weight > 0)
@@ -531,12 +483,11 @@ export default definePlugin({
       if (snowy(e, t.x, t.z) && api.render.weather.shedSnow(t.x, t.z, cfg.snow.crown))
         api.fx.burst('nature:snowfall', { x: t.x, y: t.y + size(e.tree?.stage ?? 2).snowHeight, z: t.z })
     }
-    const leaves = (e: Entity) => {
+    const leaves = (e: Entity, amount = 1) => {
       const t = e.transform!
       const s = size(e.tree?.stage ?? 2)
-      snowOff(e)
       const colors = canopyColors(e)
-      api.fx.burst('nature:leaves', { x: t.x, y: t.y + s.crown, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)] })
+      api.fx.burst('nature:leaves', { x: t.x, y: t.y + s.boughs, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)], amount })
     }
 
     interactions.register({
@@ -550,8 +501,9 @@ export default definePlugin({
       run: (ctx) => {
         const e = ctx.target!
         if (e.tree!.stage < 2) return false
-        startWobble(e)
+        motion.sway(e, ctx.actor)
         api.audio.play('nature:rustle', { at: e.transform })
+        snowOff(e)
         leaves(e)
         const kind = kinds.get(e.tree!.kind)
         const n = shake(e.tree!, api.time.dayIndex, rules())
@@ -570,62 +522,18 @@ export default definePlugin({
       if (!stickFalls(api.world.seed, api.time.dayIndex, x, z, chance)) return
       for (const s of bringDown(e, cfg.sticks.item, 1, by, 'core:drop')) stickLook(s, cellRandom(x, z, api.time.dayIndex))
     }
-    interactions.register({
-      id: 'nature:chop',
-      tool: '#core:axes',
-      entity: 'tree',
-      priority: 40,
-      label: 'Рубить',
-      when: (ctx) => ctx.target!.tree!.stage === 2,
-      sound: 'nature:chop',
-      particles: 'nature:chips',
-      run: (ctx) => {
-        const e = ctx.target!
-        const today = api.time.dayIndex
-        startWobble(e)
-        snowOff(e)
-        const gave = chop(e.tree!, today, rules())
-        if (gave) {
-          const cell = freeCellsAround(api, e, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
-          items().spawnDrop('core:wood', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
-        }
-        if (e.tree!.native) {
-          if (!gave) api.ui.toast(tr('Сегодня это дерево уже отдало всю древесину. Пусть растёт: оно здесь родное'))
-          return
-        }
-        // one who has eaten brings it down; hungry, one only gathers its wood
-        const meter = api.services.find('energy:meter') ?? null
-        if (!meter || meter.eaten(ctx.actor) < cfg.fell.cost) {
-          if (!gave) api.ui.toast(tr('Сегодня это дерево уже отдало всю древесину. Перекусите — и его можно будет срубить'))
-          return
-        }
-        if (cut(e.tree!, today, cfg.fell.blows)) {
-          meter.spend(ctx.actor, cfg.fell.cost)
-          fell(e, ctx.actor)
-        }
-      },
-    })
-    /** Down it comes: what hung on it lies about, a stump is left. */
-    const fell = (e: Entity, by: Entity) => {
-      const t = { ...e.transform! }
-      const fruit = kinds.get(e.tree!.kind)?.fruitItem
-      const n = shake(e.tree!, api.time.dayIndex, rules())
-      leaves(e)
-      api.audio.play('nature:fell', { at: t })
-      if (fruit) bringDown(e, fruit, n, by, 'nature:fruit_drop')
-      wobble.delete(e)
-      api.entities.despawn(e)
-      updateStump(api.entities.spawn('nature:stump', { transform: t }))
-    }
-    interactions.register({
-      id: 'nature:dig_stump',
-      tool: '#core:shovels',
-      entity: 'stump',
-      priority: 40,
-      label: 'Выкопать пень',
-      sound: 'core:dig',
-      particles: 'core:clods',
-      run: (ctx) => api.entities.despawn(ctx.target!),
+    setupFelling(api, cfg, {
+      size: () => size(2),
+      rules,
+      fruitOf: (e) => kinds.get(e.tree!.kind)?.fruitItem,
+      blocked,
+      motion,
+      leaves,
+      colors: canopyColors,
+      snowOff,
+      bringDown,
+      updateTree,
+      updateStump,
     })
     interactions.register({
       id: 'nature:dig_up',
@@ -707,7 +615,8 @@ export default definePlugin({
         rock.hits++
         const cell = freeCellsAround(api, ctx.target!, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
         api.events.emit('nature:rock_hit', { actor: ctx.actor, at: { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 } })
-        items().spawnDrop(api.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        const piece = items().spawnDrop(api.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        items().toss(piece, outOf(ctx.target!, cfg.spring.rock))
       },
     })
 
@@ -724,7 +633,11 @@ export default definePlugin({
       run: (ctx) => {
         api.entities.despawn(ctx.target!)
         const id = api.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
-        items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5)
+        items().toss(
+          items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5),
+          { x: ctx.x + 0.5, y: ctx.y + cfg.spring.hole, z: ctx.z + 0.5 },
+          { arc: cfg.spring.dug },
+        )
         api.fx.burst('core:sparkle', { x: ctx.x + 0.5, y: ctx.y + 1.3, z: ctx.z + 0.5 })
       },
     })
@@ -766,65 +679,3 @@ export default definePlugin({
     })
   },
 })
-
-/** The cell someone stands in. */
-const feet = (e: Entity) => ({ x: Math.floor(e.transform!.x), y: e.transform!.y, z: Math.floor(e.transform!.z) })
-
-function entitiesAt(api: PluginApi, x: number, z: number): Entity[] {
-  const out: Entity[] = []
-  for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) out.push(e)
-  return out
-}
-
-/** Free neighbour cells of an entity (prefer the side facing `towards`) for dropping things; those with flowers or someone in them last. */
-function freeCellsAround(
-  api: PluginApi,
-  e: Entity,
-  blocked: { has(k: string): boolean },
-  n: number,
-  towards?: Entity,
-  rand: () => number = api.random,
-): Array<{ x: number; y: number; z: number }> {
-  const t = e.transform!
-  const cx = Math.floor(t.x)
-  const cz = Math.floor(t.z)
-  let dirs: Array<[number, number]> = [
-    [0, 1],
-    [1, 0],
-    [0, -1],
-    [-1, 0],
-    [1, 1],
-    [-1, 1],
-    [1, -1],
-    [-1, -1],
-  ]
-  if (towards?.transform) {
-    const ax = towards.transform.x - t.x
-    const az = towards.transform.z - t.z
-    dirs = dirs.sort((a, b) => b[0] * ax + b[1] * az - (a[0] * ax + a[1] * az))
-  } else
-    for (let i = dirs.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1))
-      const d = dirs[i]!
-      dirs[i] = dirs[j]!
-      dirs[j] = d
-    }
-  const blocks = api.registry('blocks')
-  const out: Array<{ x: number; y: number; z: number }> = []
-  const busy: typeof out = []
-  for (const [dx, dz] of dirs) {
-    if (out.length >= n) break
-    const x = cx + dx
-    const z = cz + dz
-    const y = api.world.surfaceY(x, z)
-    if (y <= 0 || blocked.has(`${x},${z}`) || Math.abs(y - t.y) > 1) continue
-    if (blocks.isTagged(api.world.getBlock(x, y, z), '#core:liquid') || blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:liquid')) continue
-    const there = entitiesAt(api, x, z)
-    if (there.some((o) => o.item || o.tree || o.rock)) continue
-    // furniture, walls, weeds, an islet's own things
-    const cell = { x, y, z }
-    if (api.hooks.run('movement:blocked', false, cell) || api.hooks.run('place:blocked', false, cell)) continue
-    ;(there.length ? busy : out).push(cell)
-  }
-  return out.concat(busy).slice(0, n)
-}

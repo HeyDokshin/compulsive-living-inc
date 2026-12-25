@@ -13,6 +13,8 @@ export const Config = z.object({
   windowTop: z.number().min(1.5).max(3.8).default(1.95).meta({ label: 'window top', step: 0.05 }),
   /** Wall lamps hang this high (above what hangs on the wall beside a window: pictures end at 1.85); the door's knob sits at this share of the door's height. */
   lampHeight: z.number().min(0.5).max(3.5).default(2).meta({ label: 'wall lamp height', step: 0.05 }),
+  /** …and this far to the side of the window: clear of its curtain and rod. */
+  lampAside: z.number().min(0.3).max(2).default(0.75).meta({ label: 'wall lamp aside', step: 0.05 }),
   knobHeight: z.number().min(0.2).max(0.8).default(0.45).meta({ label: 'door knob (share of door)', step: 0.01 }),
   baseboard: z.number().min(0).max(0.5).default(0.17).meta({ step: 0.01 }),
   cornice: z.number().min(0).max(0.5).default(0.14).meta({ step: 0.01 }),
@@ -63,7 +65,9 @@ export const Config = z.object({
   sunlight: Hex.default('#fff1cf').meta({ color: true }),
   moonlight: Hex.default('#9fb6ff').meta({ color: true }),
   lightPool: z.number().min(0).max(1).default(0.42).meta({ label: 'light pool', step: 0.01 }),
-  beam: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
+  /** The light in the air under a window: how bright a block of it is seen through, and in how many thin sheets it is drawn. */
+  beam: z.number().min(0).max(1).default(0.35).meta({ step: 0.01 }),
+  beamSheets: z.number().int().min(1).max(48).default(16).meta({ label: 'beam sheets', step: 1 }),
   motes: z.number().int().min(0).max(200).default(36).meta({ label: 'dust motes per window', step: 1 }),
   /** The sun's (and the moon's) own patch through each window: it follows the light and breaks at the walls (`windowSun.ts`). */
   sun: z
@@ -88,6 +92,7 @@ export const Config = z.object({
   /** Lamps on the walls: their glow and the warmth of the room in the evening. */
   lamp: Hex.default('#ffc978').meta({ color: true }),
   lampGlow: z.number().min(0).max(2).default(0.9).meta({ label: 'lamp glow', step: 0.05 }),
+  glowForward: z.number().min(0).max(2).default(0.7).meta({ label: 'glow forward', step: 0.05 }),
   evening: z.number().min(0).max(1).default(0.35).meta({ label: 'warm evening light', step: 0.01 }),
   /** Where lamps get real light (`api.render.lights.max`): how bright a wall lamp lights the room, how far (blocks). */
   lampLight: z.number().min(0).max(8).default(0.55).meta({ label: 'lamp light', step: 0.05 }),

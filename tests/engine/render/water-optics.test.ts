@@ -260,4 +260,17 @@ describe('current frame water optics', () => {
     expect(shader.fragmentShader).toContain('uSeaGlowColor * foam * seaSurf(waterKind)')
     water.dispose()
   })
+  it('does not draw the island again for water behind a hill, nor its part of the picture', () => {
+    const { renderer, scene, camera, surface, uniforms, water, waterOptics } = setup()
+    camera.position.z = 5
+    water.geometry = mergeGeometries([new BoxGeometry(), new BoxGeometry().translate(1, 0, -20)])
+    const behind: number[] = []
+    const optics = new WaterOptics(waterOptics, scene, camera, surface, uniforms.style, { hides: (_x, z) => (behind.push(z), z < -10) })
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    expect(behind).toEqual(expect.arrayContaining([0, -20]))
+    const all = new WaterOptics(waterOptics, scene, camera, surface, uniforms.style, { hides: () => true })
+    expect(all.capture(renderer, 640, 360)).toBe(false)
+    optics.dispose()
+    all.dispose()
+  })
 })

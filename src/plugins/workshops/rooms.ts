@@ -85,7 +85,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
   }
   define()
   api.events.on('content:loaded', define)
-  const group = api.render.add(new api.render.three.Group())
+  const group = api.render.add(new api.render.three.Group(), { cull: true })
   let active = '',
     ox = 0,
     oz = 0

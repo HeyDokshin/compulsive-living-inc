@@ -91,6 +91,9 @@ export const fxConfig = z
         amount: z.number().min(0).max(1).default(0.24).meta({ step: 0.01 }),
         start: z.number().min(0).max(100).default(8).meta({ step: 1 }),
         range: z.number().min(1).max(400).default(52).meta({ step: 1 }),
+        /** The sun's light in the air before the focus: none with the camera this close to it (blocks), all of it from this far. */
+        clear: z.number().min(0).max(100).default(11).meta({ label: 'clear air up to', step: 0.5 }),
+        full: z.number().min(0).max(200).default(22).meta({ label: 'full air from', step: 0.5 }),
         /** The sun's light in the air (the High and Ultra levels turn it on). Radius in blocks, phase is the forward asymmetry. */
         volume: z.boolean().default(false),
         volumeDensity: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
@@ -165,6 +168,8 @@ export const fxConfig = z
         intensity: z.number().min(0).max(10).default(3.6).meta({ step: 0.1 }),
         /** Reach of the occlusion, in blocks. */
         radius: z.number().min(0.1).max(8).default(1.8).meta({ step: 0.05 }),
+        /** The same up close (from `haze.full` blocks to the focus in to `haze.clear`): small things stand on the ground there, and a wide shade would only darken the picture. */
+        closeRadius: z.number().min(0.1).max(8).default(0.8).meta({ label: 'radius up close', step: 0.05 }),
         falloff: z.number().min(0.05).max(4).default(1).meta({ step: 0.05 }),
         quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('High'),
         halfRes: z.boolean().default(true).meta({ label: 'half resolution' }),
@@ -199,8 +204,8 @@ export const fxConfig = z
       .prefault({}),
     /**
      * The eye getting used to the light (see render/exposure.ts): the frame's brightness measured every `every`
-     * seconds, and when the GPU is behind, not until it has caught up or `patience` seconds have gone; `ref` — the mean log2 luminance of a plain sunny day, left as it is; `strength` of the difference made
-     * up, at most `up` stops brighter and `down` darker, nothing below `dark` (a night stays a night); stops a second
+     * seconds, or as often as a GPU that is behind can tell it; `ref` — the mean log2 luminance of a plain sunny day,
+     * left as it is; `strength` of the difference made up, at most `up` stops brighter and `down` darker, nothing below `dark` (a night stays a night); stops a second
      * toward the light (`darken`) and the dark (`brighten`); how much the middle of the picture counts (`centre`).
      * The grade's profiles: in a room (`indoor`) and in deep shade (`shade`, as far as the eye has brightened):
      * saturation and contrast multiplied, warmth and lift added; blended at `gradeSpeed` a second.
@@ -209,7 +214,6 @@ export const fxConfig = z
       .object({
         enabled: z.boolean().default(true),
         every: z.number().min(0.05).max(2).default(0.25).meta({ label: 'every (s)', step: 0.05 }),
-        patience: z.number().min(0).max(60).default(4).meta({ label: 'patience (s)', step: 0.5 }),
         ref: z.number().min(-8).max(8).default(-2.6).meta({ step: 0.05 }),
         strength: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
         dark: z.number().min(-12).max(4).default(-3.3).meta({ step: 0.1 }),

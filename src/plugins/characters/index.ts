@@ -5,7 +5,8 @@
  * Gameplay code only sets `biped.speed` (0 = idle, 1 = walking pace, >1 = running) and starts
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
-import { definePlugin, z, type Entity } from '@sdk'
+import { definePlugin, z, type Entity, type SkinnedAnim } from '@sdk'
+import { Idler, type Around } from './idle'
 import { angleDelta, stepSpring, type SpringState } from './spring'
 
 const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row', 'climb'] as const
@@ -65,6 +66,17 @@ const Config = z.object({
   gripReach: z.number().min(0).max(2).default(1.35).meta({ label: 'grip arms (rad)', step: 0.05 }),
   holdBend: z.number().min(0).max(1).default(0.32).meta({ label: 'held tool arm bend (rad)', step: 0.02 }),
   idleSway: z.number().min(0).max(0.2).default(0.025).meta({ label: 'idle hip sway (rad)', step: 0.005 }),
+  /** With nothing to do one stretches, looks at the sky, shivers in the snow: seconds before the first, between them (0: never), and how many more by chance. */
+  idleAfter: z.number().min(0).max(120).default(5).meta({ label: 'first idle gesture (s)', step: 1 }),
+  idleEvery: z.number().min(0).max(120).default(7).meta({ label: 'idle gestures every (s)', step: 1 }),
+  idleMore: z.number().min(0).max(120).default(8).meta({ label: 'idle gestures: up to more (s)', step: 1 }),
+  /** Night, for a yawn, by the clock (hours); cold under so many degrees. */
+  yawnFrom: z.number().min(0).max(24).default(21).meta({ label: 'yawns from (h)', step: 0.5 }),
+  yawnTo: z.number().min(0).max(24).default(7).meta({ label: 'yawns to (h)', step: 0.5 }),
+  coldBelow: z.number().min(-40).max(40).default(3).meta({ label: 'cold below (°C)', step: 1 }),
+  /** A tool that hits something: the move stands still so long (seconds) and the arms shake (degrees per unit of the tool's `recoil`). */
+  hitStop: z.number().min(0).max(0.3).default(0.055).meta({ label: 'hit stop (s)', step: 0.005 }),
+  hitShake: z.number().min(0).max(120).default(45).meta({ label: 'hit shake (°)', step: 1 }),
   /** A rig that sits: the legs out in front (rad), the arms' reach and pull at the oars (rad), strokes a second. */
   seat: z
     .object({
@@ -104,6 +116,7 @@ export default definePlugin({
   id: 'characters',
   version: '0.1.0',
   description: 'Процедурная анимация двуногих ригов (ходьба, бег, дыхание)',
+  optionalDependsOn: ['weather'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -163,25 +176,77 @@ export default definePlugin({
       return speed > cfg.topSpeed || speed < 0.02 ? undefined : speed
     }
 
+    // what everyone does with nothing to do
+    const idlers = new WeakMap<object, Idler>()
+    const around: Around = { indoors: false, night: false, cold: false, rain: false, busy: false }
+    const lookAround = () => {
+      const { hour, season } = api.time
+      const sky = api.services.find('weather:forecast')
+      const falls = sky?.current()?.precipitation
+      const degrees = sky?.temperature()
+      around.indoors = api.interiors.current !== null
+      around.night = hour >= cfg.yawnFrom || hour < cfg.yawnTo
+      around.rain = falls === 'rain'
+      around.cold = falls === 'snow' || (degrees === undefined || degrees === null ? season === 'winter' : degrees < cfg.coldBelow)
+    }
+    let lookIn = 0
+    const idleAbout = (e: Entity, clips: SkinnedAnim, still: boolean, dt: number) => {
+      let one = idlers.get(e)
+      if (!one) idlers.set(e, (one = new Idler((e.uid ?? 0) * 7919 + 17)))
+      if (!still) {
+        const was = one.busy()
+        if (was) clips.rest(was)
+        return
+      }
+      around.busy = clips.holding
+      const move = one.stand(dt, cfg, around, (name) => clips.has(name))
+      if (move) clips.once(move)
+    }
+
+    // what a tool hits is felt in the arms (the item itself kicks back in the hand by the same `recoil`)
+    const tools = api.registry('interactions')
+    const items = api.registry('items')
+    api.events.on('interaction:performed', ({ id, ctx }) => {
+      const recoil = ctx.held && (ctx.button ?? 'primary') === 'primary' ? items.get(ctx.held)?.held?.recoil : undefined
+      const def = tools.get(id)
+      if (recoil && def?.tool && !def.idle && ctx.actor.view) api.render.models.skinned(ctx.actor.view)?.jar(recoil * cfg.hitShake, cfg.hitStop)
+    })
+
     let time = 0
     const bipeds = api.entities.query('biped', 'view')
+    /** The neighbour nearest to the player as of the last frame: the player glances at them as they do at the player. */
+    let company: Entity | null = null
     api.systems.add({
       id: 'biped',
       phase: 'render',
       run: ({ dt }) => {
         time += dt
+        // (now and then: it does not change from frame to frame)
+        if ((lookIn -= dt) <= 0) {
+          lookIn = 1
+          lookAround()
+        }
+        const held = api.control.locked || api.ui.modalOpen.value
         const player = api.entities.player()
         const focus = player?.view?.position ?? player?.transform ?? null
+        const met = company?.view?.visible ? company.view.position : null
+        let nearest = Infinity
+        company = null
         for (const e of bipeds) {
           const b = e.biped
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
           const clips = api.render.models.skinned(e.view)
           const pose = poses.get(e)
           if (clips) {
-            clips.gaze(e.villager ? focus : null)
+            clips.gaze(e.villager ? focus : e === player ? met : null)
+            if (e.villager && focus && e.view.visible) {
+              const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
+              if (d < nearest) ((nearest = d), (company = e))
+            }
             if (!pose || !clips.loop(pose)) clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)
             clips.grab(!!b.grip, b.grip === 'pull')
             const act = b.action
+            idleAbout(e, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
             if (act) {
               const own = clips.seconds(act.name)
               const lasts = act.duration ?? own ?? LASTS[act.name]

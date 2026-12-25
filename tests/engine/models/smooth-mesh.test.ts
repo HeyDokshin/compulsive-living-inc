@@ -85,6 +85,45 @@ describe('normals of every model shipped', () => {
   })
 })
 
+describe('a fine model (`fine`: insects)', () => {
+  // a ball 12 voxels across on a thread for a leg, its front half another colour
+  const layers = Array.from({ length: 18 }, (_, y) =>
+    Array.from({ length: 12 }, (_, z) =>
+      Array.from({ length: 12 }, (_, x) => {
+        if (y < 6) return x === 6 && z === 6 ? 'a' : '.'
+        return (x - 5.5) ** 2 + (y - 11.5) ** 2 + (z - 5.5) ** 2 <= 36 ? (z > 5 ? 'b' : 'a') : '.'
+      }).join(''),
+    ),
+  )
+  const ball = parseLayers(layers, { a: '#ff0000', b: '#00ff00' })
+  const g = buildSmoothGeometry(ball, [6, 0, 6], { subdiv: 1, smooth: 4, iso: 0.34, keep: 0.66, fine: true })
+
+  it('keeps the thread and makes the body an even ball, without a bump at every voxel', () => {
+    expect(g.min[1]).toBeLessThan(0.5)
+    const radii: number[] = []
+    for (let i = 0; i < g.position.length; i += 3)
+      if (g.position[i + 1]! > 10) radii.push(Math.hypot(g.position[i]!, g.position[i + 1]! - 12, g.position[i + 2]!))
+    expect(radii.length).toBeGreaterThan(100)
+    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.75)
+  })
+
+  it('is closed, though it stands out further than its voxels', () => {
+    const edges = new Map<string, number>()
+    for (let t = 0; t < g.index.length; t += 3)
+      for (let e = 0; e < 3; e++) {
+        const [a, b] = [g.index[t + e]!, g.index[t + ((e + 1) % 3)]!]
+        const key = a < b ? `${a},${b}` : `${b},${a}`
+        edges.set(key, (edges.get(key) ?? 0) + 1)
+      }
+    for (const n of edges.values()) expect(n).toBe(2)
+  })
+
+  it('mixes the colours along their border only', () => {
+    expect(g.blend!.share.some((s) => s > 0.1)).toBe(true)
+    expect(g.blend!.share.filter((s) => s > 0.1).length).toBeLessThan(g.blend!.share.length / 3)
+  })
+})
+
 describe('soft normals for a crown', () => {
   // two points either side of the middle, both facing straight up
   const data = () => ({ position: [-1, 0, 0, 1, 0, 0], normal: [0, 1, 0, 0, 1, 0] })

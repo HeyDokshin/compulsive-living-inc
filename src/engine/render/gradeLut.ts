@@ -36,6 +36,9 @@ export const NEUTRAL_GRADE: GradeSettings = {
   highlightAmount: 0,
 }
 
+/** The shadows' tint is whole from this luma on, and fades to none at black. */
+const TINT_FROM = 0.28
+
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 
 /** Grade one display colour (r, g, b 0..1) into `out`. */
@@ -55,7 +58,9 @@ export function gradeColor(r: number, g: number, b: number, s: GradeSettings, ou
   b = l + (b - l) * s.saturation
   // split toning: shadows lean to one colour, highlights to another (soft weights by luma)
   l = clamp01(0.2126 * r + 0.7152 * g + 0.0722 * b)
-  const ws = (1 - l) * (1 - l) * s.shadowAmount
+  // (black stays black: a tint added there would turn dark hair and bark violet)
+  const lit = clamp01(l / TINT_FROM)
+  const ws = (1 - l) * (1 - l) * lit * lit * (3 - 2 * lit) * s.shadowAmount
   const wh = l * l * s.highlightAmount
   r += (s.shadowTint[0] - 0.5) * ws + (s.highlightTint[0] - 0.5) * wh
   g += (s.shadowTint[1] - 0.5) * ws + (s.highlightTint[1] - 0.5) * wh

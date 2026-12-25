@@ -1,8 +1,13 @@
 /** What a skinned character is loaded into, and what its view plays. */
-import type { AnimationClip, Object3D, Quaternion } from 'three'
+import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
-import type { FootGround } from './footPlacement'
+import type { Fist } from './fist'
+import type { Spread } from './hands'
+import type { FootGround, Sole } from './footPlacement'
+import type { Steps } from './skinnedTemplate'
 import type { Hanging } from './softParts'
+import type { FurLayers } from './skinFur'
+import type { EyePose, SkinFace } from '../render/skinFace'
 
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
 export interface SkinnedAnim {
@@ -31,14 +36,55 @@ export interface SkinnedAnim {
   gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
-  /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). */
-  update(dt: number, ground?: FootGround): void
+  /** What the hands hit gives back: the move stands still for `hold` seconds and the arms shake about `degrees`, calming down. */
+  jar(degrees: number, hold: number): void
+  /** Whether something is in the right hand. */
+  readonly holding: boolean
+  /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). `far`: too small to see every frame of it. */
+  update(dt: number, ground?: FootGround, far?: boolean): void
   /** Throw it away with its view (the renderer does so for characters of entities). */
   dispose(): void
 }
 
+/** The eyes and mouth of a skinned character in the scene. */
+export interface EyeSlot {
+  /** Its view (an entity's, or a model a plugin placed itself), facing +z. */
+  readonly root: Object3D
+  /** How high above its feet the eyes are (blocks). */
+  readonly height: number
+  /** What its head glances toward (world), if anything. */
+  readonly gaze: Parameters<SkinnedAnim['gaze']>[0]
+  /** What the face does: write here, it is drawn so from the next frame. */
+  readonly pose: EyePose
+}
+
+/**
+ * Turns laid over whatever else plays, each ten degrees or so of one thing: `hold` the arm of someone with a thing in the
+ * hand, `grab` both on something in front, `breath` a breath in, `lean` into a turn to the left, `pitch` forward (speeding
+ * up), `glance` a look to the left, `lift` the face turned up, `sway` the weight on the left leg, `jar` a blow felt in the
+ * arms.
+ */
+export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar'] as const
+export type Lay = (typeof LAYS)[number]
+
+/**
+ * How a body is covered. Each character gets materials of its own: three sends a material's uniforms only when it goes
+ * over to another material, so of two characters sharing one the second would be drawn with the first one's face and
+ * hair. (The program is one for all: `customProgramCacheKey`.)
+ */
+export interface Coat {
+  /** The skin with this face on it; with `fur`, one layer of the fur over it. */
+  make(face: SkinFace, fur?: FurLayers): Material
+  /** Where fur grows on it; null: nowhere. */
+  fur: InstancedBufferGeometry | null
+}
+
 export interface Template {
   scene: Object3D
+  /** What its bodies are covered with, by the material they have in `scene` (which is never drawn: see `Coat`). */
+  coats?: Map<Material | Material[], Coat>
+  /** A face for one character of this kind. */
+  face?: () => SkinFace
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number
@@ -47,24 +93,29 @@ export interface Template {
   roles: Record<string, string>
   walkPace: number
   runPace: number
-  /** How far a loop of the walk and of the run carries this character (blocks). */
-  walkStride: number
-  runStride: number
+  /** The soles of the feet, left and right. */
+  soles: readonly Sole[] | undefined
+  /** How far up the body goes for the soles to stand on the ground when idle (the file's units; see `Steps.rise`). */
+  idleRise: number
+  /** The walk and the run over the ground (their strides in blocks). */
+  walkSteps: Steps
+  runSteps: Steps
   /** Moves' moments of effect (seconds). */
   hits: Record<string, number>
-  /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
-  hold: Overlay[]
-  grab: Overlay[]
-  breath: Overlay[]
-  /** Into a turn to the left, forward (speeding up), a look to the left, the weight on the left leg. */
-  lean: Overlay[]
-  pitch: Overlay[]
-  glance: Overlay[]
-  sway: Overlay[]
+  /** What is laid over the clips. */
+  lays: Record<Lay, Overlay[]>
+  /** The right arm standing: a loaded one swings about that, not all the way. */
+  still?: Overlay[]
+  /** The arms kept off a wide body while they hang. */
+  arms?: Spread[]
   /** Ears, tail, bag, hem: bones that trail behind the body. */
   soft: Hanging[]
   /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */
   grip: Quaternion
+  /** The hands that close (a file whose hands could be measured); the palm turned up under a small thing; the arm let down with one that hangs. */
+  fists?: { right?: Fist; left?: Fist }
+  tray?: { turn: Overlay[]; grip: Quaternion }
+  hang?: { turn: Overlay[]; grip: Quaternion }
 }
 
 /** How animations blend (`render.characters` in the engine config), seconds. */

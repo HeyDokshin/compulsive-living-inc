@@ -19,14 +19,19 @@ import { addShutters } from './shutters'
 import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
-import { leafMaterial, leafShadow, MeshLibrary, type MeshModel } from './MeshLibrary'
-import { mergeStill, type StillPart, type StillThing } from './still'
+import { furAt } from './skinFur'
+import { leafMaterial, leafShadow } from './leafMaterial'
+import { MeshLibrary, type MeshModel } from './MeshLibrary'
+import { mergeStill, sortedMesh, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
+import { createPlantMaterial } from './plantMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
-import { chimneysFor, lampsFor, leafFill, leafKey, placeMatrices, resolveColors } from './modelGeometry'
-import type { CharacterLook, FaceSlot, ModelLamp, ModelSpot, Pattern } from './modelTypes'
+import { ModelSpots } from './modelSpots'
+import { chimneysFor, lampsFor, leafColors, leafKey, placeMatrices, resolveColors } from './modelGeometry'
+import { PLUSH_LOOK, type CharacterLook, type FaceSlot, type ModelLamp, type ModelSpot, type Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
+import { wingMaterial } from './wing'
 
 export type { CharacterLook, FaceSlot, ModelLamp, ModelSpot } from './modelTypes'
 export { surfaceFor } from './thingMesh'
@@ -47,20 +52,7 @@ export class ModelLibrary {
   /** The same, for models with parts that light up at dusk (`glow`). */
   private glowMaterial: Material
   /** Round characters (`round` rigs): smooth parts, fur and drawn faces. Set from the engine config. */
-  look: CharacterLook = {
-    round: true,
-    fur: true,
-    faces: true,
-    fabric: true,
-    maxShells: 12,
-    furFrom: 2.4,
-    furFull: 6,
-    rim: 0.28,
-    rimBack: 0.35,
-    sheen: 0.35,
-    bump: 0.6,
-    shade: 0.45,
-  }
+  look: CharacterLook = { ...PLUSH_LOOK }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
   private finishes = new FinishMaterials()
@@ -133,7 +125,7 @@ export class ModelLibrary {
     this.skinned.clear()
     this.meshes.clear()
     this.meshModels.clear()
-    for (const spots of [this.lampCache, this.smokeCache]) spots.clear()
+    for (const spots of [this.lamps, this.chimneys]) spots.clear()
   }
 
   dispose(): void {
@@ -158,6 +150,8 @@ export class ModelLibrary {
     const group = new Group()
     group.name = id
     this.withModel(id, (model, def) => {
+      // (its wings are sheets of their own there)
+      if (def.winged && this.look.round) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow }))
       const mesh = this.mesh(id, model, def.pivot ?? defaultPivot(model), opts.palette, def, opts.pattern, opts.finish)
       if (!mesh) return
       const s = opts.scale ?? def.scale
@@ -266,6 +260,7 @@ export class ModelLibrary {
       clothing?: ModelSpec['clothing']
       parts?: Record<string, string>
       face?: Record<string, string | number | boolean>
+      shadow?: boolean
     } = {},
   ): Object3D {
     const root = new Group()
@@ -301,7 +296,7 @@ export class ModelLibrary {
       const modelId = opts.parts?.[part.name] ?? part.model
       if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
-        const castShadow = !TINY_NO_SHADOW_PARTS.has(part.name)
+        const castShadow = opts.shadow !== false && !TINY_NO_SHADOW_PARTS.has(part.name)
         if (round && !def.mesh) {
           // a part's own model can be rounder or crisper than the rig (a soft body under a round head)
           for (const o of this.round.part(modelId, model, part.pivot, opts.palette, def, def.round ?? round, castShadow)) {
@@ -315,7 +310,8 @@ export class ModelLibrary {
         }
         const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def, undefined, opts.clothing?.[part.name])
         if (mesh) {
-          mesh.castShadow = castShadow
+          // (a see-through wing throws no shade worth a program of its own)
+          mesh.castShadow = castShadow && !(mesh.material as Material).transparent
           g.add(mesh)
         }
       })
@@ -336,6 +332,8 @@ export class ModelLibrary {
   /** Once a frame: how many fur shells to draw for this many screen pixels per voxel (see `RoundParts.updateFur`). */
   updateFur(pixelsPerVoxel: number): void {
     this.round.updateFur(pixelsPerVoxel)
+    const l = this.look
+    furAt(this.skinned.fur, pixelsPerVoxel, l.fur ? l.maxShells * l.skinShells : 0, l.skinFurFrom, l.skinFurFull)
   }
 
   private readonly expanded = new WeakMap<ModelDef, ModelDef>()
@@ -361,6 +359,7 @@ export class ModelLibrary {
     const def = this.defOf(id)
     if (!def) return null
     const model = this.ready.get(id) ?? (await this.load(id, def))
+    if (def.winged) await this.preload(this.rigs.get(id)?.parts.flatMap((p) => p.model ?? []) ?? [])
     return model ? { model, def, colors: resolveColors(model, def, palette) } : null
   }
 
@@ -374,6 +373,11 @@ export class ModelLibrary {
     )
   }
 
+  /** Done when every model asked for so far has loaded (or failed to). */
+  async settled(): Promise<void> {
+    await Promise.all(this.parsed.values())
+  }
+
   /** A still glTF thing's geometry (world units, standing on its middle) and picture, for a plugin that draws it its own way. */
   async meshParts(id: string, light = false): Promise<{ geometry: BufferGeometry; far: BufferGeometry | null; map: Texture | null } | null> {
     const got = await this.getModel(id)
@@ -385,29 +389,15 @@ export class ModelLibrary {
     return { geometry: placed((light && own.lod) || own.geometry), far: !light && own.lod ? placed(own.lod) : null, map: own.map }
   }
 
-  private readonly lampCache = new Map<string, readonly ModelLamp[]>()
-  private readonly smokeCache = new Map<string, readonly ModelSpot[]>()
+  private readonly lamps = new ModelSpots((d) => !!d.lights?.length, lampsFor)
+  private readonly chimneys = new ModelSpots((d) => !!d.smoke?.length, chimneysFor)
   /** The lamps on a model (`lights` in its def), in blocks from where it stands; none while it loads. */
   lampsOf(id: string): readonly ModelLamp[] {
-    return this.spots(this.lampCache, id, (d) => !!d.lights?.length, lampsFor)
+    return this.lamps.of(id, this.defOf(id), this.ready.get(id))
   }
   /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands; none while it loads. */
   chimneysOf(id: string): readonly ModelSpot[] {
-    return this.spots(this.smokeCache, id, (d) => !!d.smoke?.length, chimneysFor)
-  }
-  private spots<T>(cache: Map<string, readonly T[]>, id: string, has: (d: ModelDef) => boolean, make: (d: ModelDef, m: VoxelModel) => T[]): readonly T[] {
-    const was = cache.get(id)
-    if (was) return was
-    const def = this.defOf(id)
-    if (!def || !has(def)) {
-      cache.set(id, [])
-      return []
-    }
-    const model = this.ready.get(id)
-    if (!model) return []
-    const got = make(def, model)
-    cache.set(id, got)
-    return got
+    return this.chimneys.of(id, this.defOf(id), this.ready.get(id))
   }
 
   private withModel(id: string, cb: (model: VoxelModel, def: ModelDef) => void): void {
@@ -482,7 +472,7 @@ export class ModelLibrary {
       key: string,
       at: [number, number, number],
       material: Material,
-      part: { root: string; pivot: [number, number, number] },
+      part: { root: string; pivot: [number, number, number]; hangs: boolean },
       lod?: { geo: BufferGeometry; key: string },
     ) => void,
   ): void {
@@ -493,7 +483,7 @@ export class ModelLibrary {
       // the top part it hangs from: leaning that one moves this one too
       let root = part
       while (root.parent) root = rig.parts.find((q) => q.name === root.parent) ?? { ...root, parent: undefined }
-      const where = { root: root.name, pivot: [root.at[0] * scale, root.at[1] * scale, root.at[2] * scale] as [number, number, number] }
+      const where = { root: root.name, hangs: root !== part, pivot: [root.at[0] * scale, root.at[1] * scale, root.at[2] * scale] as [number, number, number] }
       const modelId = opts.parts?.[part.name] ?? part.model
       if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
@@ -525,11 +515,16 @@ export class ModelLibrary {
       const key = id + look
       let m = this.fabricMaterials.get(key)
       if (!m) {
-        const l = palette!.l!
-        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0, fill: leafFill(palette) })))
+        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, leafColors(palette!))))
       }
       return m
     }
+    if (def.plant?.still === false && this.look.round) {
+      const m = this.fabricMaterials.get('plant') ?? createPlantMaterial(this.uniforms)
+      this.fabricMaterials.set('plant', m)
+      return m
+    }
+    if (geo.userData.wing) return wingMaterial(this.uniforms, geo, this.fabricMaterials)
     if (def.opticalFinish) {
       let material = this.fabricMaterials.get(id + '|optical')
       if (!material) {
@@ -547,7 +542,10 @@ export class ModelLibrary {
     const gloss = !!def.gloss || !!def.sdf
     if (!hard && !fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${hard ? '|hard' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}${fabric ? '|fabric' : ''}`
+    // (what is made of hard surfaces alone tells them by its corners: one material for every such thing)
+    const own = !hard || fabric || pat || map
+    const soft = hard && geo.hasAttribute('seam')
+    const key = `${own ? id : ''}${hard ? '|hard' : ''}${soft ? ':soft' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}${fabric ? '|fabric' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
       const mat =
@@ -555,8 +553,8 @@ export class ModelLibrary {
           ? createCharacterMaterial(this.uniforms, undefined, fabric, pat)
           : stylize(this.uniforms, new MeshLambertMaterial({ vertexColors: true }))
       if (hard) {
-        mat.userData.microBevel = true
-        withHardSurface(mat)
+        mat.userData.microBevel = !soft
+        withHardSurface(this.uniforms, mat, soft)
       }
       if (glow) withGlow(this.uniforms, mat)
       if (map) {
@@ -588,13 +586,4 @@ export class ModelLibrary {
     mesh.receiveShadow = true
     return mesh
   }
-}
-
-function sortedMesh(geometry: BufferGeometry, material: Material, at: StillPart['at'], scale: number): Mesh {
-  const mesh = new Mesh(geometry, material)
-  mesh.position.set(at.x, at.y, at.z)
-  mesh.rotation.set(at.rotX ?? 0, at.rotY ?? 0, 0, 'YXZ')
-  mesh.scale.setScalar(scale * (at.scale ?? 1))
-  mesh.receiveShadow = true
-  return mesh
 }

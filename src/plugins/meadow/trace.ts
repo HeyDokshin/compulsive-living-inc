@@ -1,3 +1,14 @@
+/** A step this much shallower than how deep the grass lies still holds it. */
+const HELD = 0.8
+/** Swings a second as the grass comes free, and how fast they die down (a second). */
+const SWINGS = 1.7
+const DAMPING = 2.2
+
+/** How far grass let go `free` seconds ago swings past where it lies (−1…1): up first, then back, and at rest soon after. */
+export function quiver(free: number): number {
+  return free <= 0 || free > 4 ? 0 : -Math.sin(free * SWINGS * Math.PI * 2) * Math.exp(-free * DAMPING)
+}
+
 /**
  * Where walkers have pressed the grass down: a square of cells around the camera's focus. Each cell holds how far
  * the grass lies (0 … 1) and which way, away from the walker that pressed it. Stepping presses a cell no deeper than
@@ -5,7 +16,7 @@
  * square follows the focus. Packed into a small picture the grass's shader reads.
  */
 export class TraceField {
-  /** RGBA per cell: direction x and z (128 is none), amount, unused. */
+  /** RGBA per cell: direction x and z (128 is none), amount, how far it quivers past that along the direction (128 is not at all). */
   readonly data: Uint8Array
   /** World position of the square's least corner. */
   originX = 0
@@ -13,6 +24,8 @@ export class TraceField {
   private amount: Float32Array
   private dx: Float32Array
   private dz: Float32Array
+  /** Seconds since the foot came off. */
+  private free: Float32Array
   private live = 0
   private dirty = false
   private readonly dir: [number, number] = [0, 0]
@@ -26,6 +39,7 @@ export class TraceField {
     this.amount = new Float32Array(n)
     this.dx = new Float32Array(n)
     this.dz = new Float32Array(n)
+    this.free = new Float32Array(n)
     this.data = new Uint8Array(n * 4)
   }
 
@@ -77,6 +91,7 @@ export class TraceField {
         this.amount[to] = a
         this.dx[to] = this.dx[from]!
         this.dz[to] = this.dz[from]!
+        this.free[to] = this.free[from]!
         if (a > 0) this.live++
       }
     }
@@ -101,6 +116,8 @@ export class TraceField {
         const k = (1 - t * t * (3 - 2 * t)) * strength
         const at = j * n + i
         const was = this.amount[at]!
+        // (still under the foot: it is held)
+        if (k > 0.05 && k >= was * HELD) this.free[at] = 0
         if (k <= was) continue
         if (was <= 0) this.live++
         this.amount[at] = Math.min(1, k)
@@ -127,6 +144,7 @@ export class TraceField {
       if (next < 1 / 255) a[i] = 0
       else {
         a[i] = next
+        this.free[i]! += dt
         live++
       }
     }
@@ -144,6 +162,7 @@ export class TraceField {
       d[i * 4] = a > 0 ? Math.round(128 + this.dx[i]! * 127) : 128
       d[i * 4 + 1] = a > 0 ? Math.round(128 + this.dz[i]! * 127) : 128
       d[i * 4 + 2] = Math.round(a * 255)
+      d[i * 4 + 3] = a > 0 ? Math.round(128 + quiver(this.free[i]!) * a * 127) : 128
     }
     return true
   }

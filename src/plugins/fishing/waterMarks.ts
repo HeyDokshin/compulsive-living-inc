@@ -105,8 +105,9 @@ export function waterMarks(api: PluginApi, group: Group) {
   const shade = marks(api, group, 'bedShade', 41)
   const wake = marks(api, group, 'wake', 48)
   const trails = Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0, yaw: 0, t: 1, power: 0, size: 0 }))
-  // Allocate the two small draw buffers only after the first sharp bottom turn.
-  let clouds: ReturnType<typeof marks> | undefined, bubbles: ReturnType<typeof marks> | undefined
+  // (made with the rest, though rarely seen: what is there while the island loads is ready to be drawn)
+  const clouds = marks(api, group, 'silt', 12)
+  const bubbles = marks(api, group, 'bubble', 24)
   const plumes = Array.from({ length: 12 }, () => ({ t: 1, x: 0, y: 0, z: 0, top: 0, power: 0, sign: 1, wet: undefined as Wet | undefined }))
   let cooldown = new WeakMap<Pose, number>()
   let clock = 0,
@@ -120,8 +121,8 @@ export function waterMarks(api: PluginApi, group: Group) {
         q.t = 1
         q.wet = undefined
       }
-      clouds?.reset()
-      bubbles?.reset()
+      clouds.reset()
+      bubbles.reset()
       shade.reset()
       wake.reset()
     },
@@ -133,8 +134,6 @@ export function waterMarks(api: PluginApi, group: Group) {
         z = p.z - Math.cos(p.yaw) * length * 0.28
       // Restrict the plume to the same shallow cell as the sampled bed.
       if (Math.floor(x) !== Math.floor(p.x) || Math.floor(z) !== Math.floor(p.z) || !wetAt(wet, x, z)) return
-      clouds ??= marks(api, group, 'silt', 12)
-      bubbles ??= marks(api, group, 'bubble', 24)
       cooldown.set(p, clock + 0.54)
       const q = plumes[slot++ % plumes.length]!
       q.t = 0
@@ -148,8 +147,8 @@ export function waterMarks(api: PluginApi, group: Group) {
     },
     frame(dt: number) {
       clock += dt
-      clouds?.reset()
-      bubbles?.reset()
+      clouds.reset()
+      bubbles.reset()
       for (const q of plumes) {
         if (!q.wet) continue
         q.t += dt / 0.82
@@ -163,7 +162,7 @@ export function waterMarks(api: PluginApi, group: Group) {
         if (size < 0.04) continue
         const alpha = q.power * Math.min(1, t * 8) * (1 - t)
         const clear = wetAt(q.wet, q.x + size, q.z) && wetAt(q.wet, q.x - size, q.z) && wetAt(q.wet, q.x, q.z + size) && wetAt(q.wet, q.x, q.z - size)
-        if (clear) clouds!.add(q.x, q.y + 0.07 * t, q.z, 0.6 * q.sign, size, size * 0.82, alpha * 0.44)
+        if (clear) clouds.add(q.x, q.y + 0.07 * t, q.z, 0.6 * q.sign, size, size * 0.82, alpha * 0.44)
         for (let j = 0; j < 2; j++) {
           const u = (t - j * 0.16) * 1.25
           if (u <= 0 || u >= 1) continue
@@ -171,7 +170,7 @@ export function waterMarks(api: PluginApi, group: Group) {
           const z = q.z + (j - 0.5) * size * 0.7
           if (!wetAt(q.wet, x, z)) continue
           const radius = Math.min(size * 0.3, 0.019 + 0.013 * u)
-          bubbles!.add(x, q.y + (q.top - q.y) * u, z, 0, radius * 1.35, radius, q.power * Math.sin(u * Math.PI) * 0.63)
+          bubbles.add(x, q.y + (q.top - q.y) * u, z, 0, radius * 1.35, radius, q.power * Math.sin(u * Math.PI) * 0.63)
         }
       }
       shade.reset()
