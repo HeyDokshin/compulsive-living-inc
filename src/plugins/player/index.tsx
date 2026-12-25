@@ -98,6 +98,12 @@ const stateOf = (api: PluginApi) => {
   return st
 }
 
+/** The walk is over, and the pace a scene gave it goes with it: from here on the keys decide. */
+const endWalk = (st: Shared) => {
+  st.walk = null
+  st.walkGait = null
+}
+
 const Config = z.object({
   /** Holding the use key or the left mouse button: bugs don't notice. */
   sneakSpeed: z.number().min(0.2).max(6).default(1.2).meta({ label: 'sneak speed', step: 0.1 }),
@@ -328,7 +334,7 @@ export default definePlugin({
           let tz = 0
           if (mag > 0.01) {
             st.keysAt = performance.now()
-            st.walk = null // keys/stick take over from click-to-walk
+            endWalk(st) // keys/stick take over from click-to-walk
             api.render.camera.screenToWorldDir(r, u, dir)
             const len = Math.hypot(dir.x, dir.z) || 1
             const k = Math.min(1, mag) * speed
@@ -352,7 +358,7 @@ export default definePlugin({
             if (next && Math.abs(api.world.surfaceY(next.x, next.z) - t.y) > cfg.step + 0.1 && linked(Math.floor(t.x), Math.floor(t.z), next.x, next.z)) {
               api.events.emit('player:link', { ax: Math.floor(t.x), az: Math.floor(t.z), bx: next.x, bz: next.z })
               // nobody took the player across: no way on
-              if (!api.control.frozen) st.walk = null
+              if (!api.control.frozen) endWalk(st)
               continue
             }
             if (next) {
@@ -364,8 +370,7 @@ export default definePlugin({
               tx = (dx / len) * k
               tz = (dz / len) * k
             } else {
-              st.walk = null
-              st.walkGait = null
+              endWalk(st)
               if (w.target) {
                 t.rotY = Math.atan2(w.target.x + 0.5 - t.x, w.target.z + 0.5 - t.z)
                 if (w.act) api.events.emit('player:arrived', { x: w.target.x, z: w.target.z })
@@ -400,7 +405,7 @@ export default definePlugin({
           // Give up a click-walk that can't make progress (blocked by something new).
           if (st.walk) {
             st.walk.stuckFor = hs < 0.3 && Math.hypot(tx, tz) > 0.1 ? st.walk.stuckFor + dt : 0
-            if (st.walk.stuckFor > 0.8) ((st.walk = null), (st.walkGait = null))
+            if (st.walk.stuckFor > 0.8) endWalk(st)
           }
           // Footsteps (and puffs of dust when running) by the block underfoot; soft when sneaking.
           if (p.grounded && hs > 0.3) {
@@ -713,6 +718,7 @@ export default definePlugin({
       const end = path.at(-1) ?? start
       const short = !isGoal(end.x, end.z)
       st.walk = { path, target, act: actsThere && !short, stuckFor: 0 }
+      st.walkGait = null
       lastGoal = target
       st.lookIn = 0 // straighten the new path right away
       return true
@@ -721,10 +727,10 @@ export default definePlugin({
     const inPlace = (c: Cell) => !!api.interactions.find({ ...api.interactions.at(player, c.x, c.z), via: 'click' })?.inPlace
     const taps = new Taps(cfg.doubleTap)
     /** The walk the last press put an end to: a second finger (zoom, turn, tilt) gives it back. */
-    let before: { walk: Walk | null; run: boolean } | null = null
+    let before: { walk: Walk | null; gait: Gait | null; run: boolean } | null = null
     api.input.on('player:click', () => {
       if (api.ui.modalOpen.value || api.control.locked) return
-      before = { walk: st.walk, run: st.clickRun }
+      before = { walk: st.walk, gait: st.walkGait, run: st.clickRun }
       // twice in a row, still on the way there: run (already there, it is one more try at what's there)
       const again = taps.press(performance.now() / 1000, api.input.pointer.x, api.input.pointer.y)
       st.clickRun = again && !!st.walk
@@ -733,7 +739,7 @@ export default definePlugin({
       // the line is out: any click, wherever it lands, is for it
       if (inPlace(cursor.front)) {
         st.clickHeld = false
-        st.walk = null
+        endWalk(st)
         return act(cursor.front.x, cursor.front.z, 'click')
       }
       pickKey = '' // people walk about under a mouse that rests
@@ -743,7 +749,7 @@ export default definePlugin({
       // right there, and holding on would do something: a tap or a hold? (see `drag`)
       const t = player.transform!
       if (cell && Math.abs(Math.floor(t.x) - cell.x) + Math.abs(Math.floor(t.z) - cell.z) === 1 && holdable(cell.x, cell.z, 'click')) {
-        st.walk = null
+        endWalk(st)
         st.press = { x: cell.x, z: cell.z, via: 'click', at: performance.now() }
         return
       }
@@ -754,6 +760,7 @@ export default definePlugin({
       st.clickHeld = false
       st.press = null
       st.walk = before.walk
+      st.walkGait = before.gait
       st.clickRun = before.run
       before = null
       lastGoal = null
@@ -819,10 +826,7 @@ export default definePlugin({
       get walking() {
         return !!st.walk
       },
-      stop() {
-        st.walk = null
-        st.walkGait = null
-      },
+      stop: () => endWalk(st),
     }
     api.services.provide('player:control', control)
     // through a door: the path led to the place left behind
