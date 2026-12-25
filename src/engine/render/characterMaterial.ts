@@ -208,14 +208,17 @@ uniform sampler2D uPat;
 uniform vec3 uPatColor;
 uniform float uPatScale;
 `
-/** Expects `vMatPos` and `vObjNormal`. */
+/** Expects `vMatPos` and `vObjNormal`; `PATTERN_ON`: how much of it lies here, if not everywhere. */
 export const PATTERN_SAMPLE = `
+  #ifndef PATTERN_ON
+  #define PATTERN_ON 1.0
+  #endif
   {
     vec3 tw2 = pow(abs(normalize(vObjNormal)), vec3(4.0));
     tw2 /= (tw2.x + tw2.y + tw2.z + 1e-5);
     vec3 pp = vMatPos * uPatScale;
     float m = texture2D(uPat, pp.zy).r * tw2.x + texture2D(uPat, pp.xz).r * tw2.y + texture2D(uPat, pp.xy).r * tw2.z;
-    diffuseColor.rgb = mix(diffuseColor.rgb, uPatColor, smoothstep(0.35, 0.65, m) * 0.92);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uPatColor, smoothstep(0.35, 0.65, m) * 0.92 * PATTERN_ON);
   }
 `
 

@@ -34,7 +34,7 @@ export class FinishMaterials {
         this.tiles.set(f.pattern, tile)
       }
     }
-    // (a made thing says which of its colours take the dye: attribute `dyed`)
+    // (a made thing says which of its colours take the dye: `withDyed`)
     const some = base.userData.dyed === true
     m.customProgramCacheKey = () => base.customProgramCacheKey() + '|finish:' + f.quality + (f.weave ?? '') + (some ? '|some' : '')
     m.onBeforeCompile = (s, r) => {
@@ -43,11 +43,9 @@ export class FinishMaterials {
       if (tile) s.uniforms.uTileMask = { value: tile }
       s.vertexShader =
         'varying vec3 vDyePos; varying vec3 vDyeNormal;\n' +
-        (some ? 'attribute float dyed; varying float vDyed;\n' : '') +
-        s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvDyePos=position; vDyeNormal=normal;${some ? ' vDyed=dyed;' : ''}`)
+        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDyePos=position; vDyeNormal=normal;')
       s.fragmentShader =
         'uniform vec3 uDye; varying vec3 vDyePos; varying vec3 vDyeNormal;' +
-        (some ? 'varying float vDyed;' : '') +
         (tile ? 'uniform sampler2D uTileMask;' : '') +
         '\n' +
         s.fragmentShader.replace(

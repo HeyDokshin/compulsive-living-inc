@@ -59,6 +59,8 @@ export function formShade(ndl: number, shadow: number, sun: number, strength: nu
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
 
 export const SHEEN_GLSL = /* glsl */ `
+#ifndef SHEEN
+#define SHEEN
 float sheenCloth(float gloss) { return 1.0 - smoothstep(${f(CLOTH_UP_TO[0])}, ${f(CLOTH_UP_TO[1])}, gloss); }
 float sheenGlaze(float gloss) { return smoothstep(${f(GLAZE_FROM[0])}, ${f(GLAZE_FROM[1])}, gloss); }
 float sheenHighlight(float gloss, float ndh, float ndl) {
@@ -81,4 +83,5 @@ float sheenFormOf(float ndl, vec3 lit, vec3 full, float strength) {
 float sheenFuzz(float gloss, float ndv, float ndl) {
   return pow(1.0 - clamp(ndv, 0.0, 1.0), ${f(NAP_POWER)}) * clamp(ndl * 0.5 + 0.5, 0.0, 1.0) * sheenCloth(gloss) * ${f(NAP_BRIGHT)};
 }
+#endif
 `

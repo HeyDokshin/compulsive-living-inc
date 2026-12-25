@@ -20,6 +20,20 @@ import { paintKey, paintMaterial } from './paintMaterial'
 import { createPlantMaterial } from './plantMaterial'
 import { wingMaterial } from './wing'
 
+/** Some of its colours alone take a dye or a pattern (attribute `dyed`, `vDyed` in the shader). */
+function withDyed(material: Material): void {
+  const prepare = material.onBeforeCompile.bind(material)
+  const key = material.customProgramCacheKey.bind(material)
+  material.userData.dyed = true
+  material.onBeforeCompile = (shader, renderer) => {
+    prepare(shader, renderer)
+    shader.vertexShader =
+      'attribute float dyed; varying float vDyed;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDyed = dyed;')
+    shader.fragmentShader = 'varying float vDyed;\n#define PATTERN_ON step(0.5, vDyed)\n' + shader.fragmentShader
+  }
+  material.customProgramCacheKey = () => `${key()}|dyed`
+}
+
 export class ModelMaterials {
   private readonly crisp: Material
   readonly plain: Material
@@ -68,7 +82,7 @@ export class ModelMaterials {
         ? createCharacterMaterial(this.uniforms, undefined, undefined, pat)
         : stylize(this.uniforms, new MeshLambertMaterial({ vertexColors: true }))
       m.userData.shared = true
-      m.userData.dyed = dyed
+      if (dyed) withDyed(m)
       if (hard) withHardSurface(this.uniforms, m, 'made')
       if (faces) withFaces(this.atlas, m)
       return lit(m)
