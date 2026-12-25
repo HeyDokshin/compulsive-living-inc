@@ -173,7 +173,7 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
+        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nflat varying vec2 vSlots;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
           'uniform float uBankLean;\n' +
           SNOW_NOISE_GLSL,
       )
@@ -199,7 +199,7 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
+        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvSlots = vec2(detail, groundPair.x);\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + GROUND_DECLS)

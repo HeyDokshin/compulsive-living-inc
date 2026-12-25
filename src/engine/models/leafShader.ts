@@ -30,11 +30,13 @@ export const TREE_VERTEX = `
   vec3 stands = vec3(0.0);
   #ifdef USE_INSTANCING
     stands = (modelMatrix * instanceMatrix[3]).xyz;
-    vMossSide = dot(normalize((modelMatrix * instanceMatrix * vec4(objectNormal, 0.0)).xyz).xz, uNoon);
+    vec3 fromFoot = (modelMatrix * instanceMatrix * vec4(position, 0.0)).xyz;
   #else
     stands = modelMatrix[3].xyz;
-    vMossSide = dot(normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).xz, uNoon);
+    vec3 fromFoot = (modelMatrix * vec4(position, 0.0)).xyz;
   #endif
+  // (which side of the trunk it is by where it lies round it: the faces of a trunk of few would show, each its own)
+  vMossSide = dot(fromFoot.xz / max(1e-4, length(fromFoot.xz)), uNoon);
   // the single leaves come out as the camera comes near, and fold back into the crown farther off
   vLeafNear = uLeafCards.x * (1.0 - smoothstep(uLeafCards.y * ${FULL_WITHIN}, uLeafCards.y, distance(stands.xz, uCurveCenter.xz)));
   vec3 root = position;
@@ -210,7 +212,7 @@ vec4 bark = vec4(0.5, 0.0, 0.0, 0.0);
       float low = 1.0 - smoothstep(1.0, 9.0, vLeafAt.y);
       float shade = smoothstep(-0.5, 0.6, -vMossSide);
       float tufts = leafNoise(vLeafAt * 0.62).x * 0.55 + leafNoise(vLeafAt * 2.7 + 5.0).x * 0.3 + bark.x * 0.15;
-      float moss = smoothstep(0.0, 0.16, low * (0.2 + 0.8 * shade) * uTrunkMoss - tufts * 0.8);
+      float moss = smoothstep(-0.06, 0.26, low * (0.2 + 0.8 * shade) * uTrunkMoss - tufts * 0.8);
       vec3 green = mix(vec3(0.13, 0.2, 0.05), vec3(0.3, 0.4, 0.13), leafNoise(vLeafAt * 5.5).x);
       own = mix(own, green, moss * 0.85);
     }

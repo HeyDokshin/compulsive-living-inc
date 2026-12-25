@@ -44,7 +44,7 @@ export const GROUND_PUDDLES = `
       if (max(uWetness, uWetShade) > 0.0 && vWet.x <= 0.0) {
         float wy = normalize(vWNormal).y;
         float flatUp = smoothstep(0.2, 0.7, wy);
-        float drinks = mix(soakOf(vDetail), soakOf(vMat2.x), smoothstep(0.3, 0.7, vMat2.y));
+        float drinks = mix(soakOf(slots.x), soakOf(slots.y), smoothstep(0.3, 0.7, vMat2.y));
         // which wetness this spot has: sand that drinks the rain dries first, what the sky can't see dries last
         // (by walls and cliffs little of the sky is seen; under crowns the map says so, its edge ragged)
         float sheltered = 0.0;

@@ -16,25 +16,32 @@ export const GROUND_BLEND = `
       groundDy = dFdy(triP) * uDetailSharp;
       // a border between two materials, drawn per pixel where their shares meet, ragged with noise
       // (paving keeps to its cells: a blade or two over its rim)
-      float wild = 1.0 - max(laidOf(vDetail), laidOf(vMat2.x));
+      vec2 slots = vec2(vDetail, vMat2.x);
+      vec2 slotsVary = step(vec2(1e-4), fwidth(slots));
+      if (slotsVary.x + slotsVary.y > 0.0) slots = vSlots;
+      float wild = 1.0 - max(laidOf(slots.x), laidOf(slots.y));
       float edgeHeight = uEdgeHeight * mix(0.3, 1.0, wild);
       float edge = vMat2.y + ((tNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged * wild;
       // the turf hangs over a bank in tongues and blades
       edge += onBank * ((tNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (tNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
+      // where the ground of one material alone begins (a share of a half: both are it), only that one is drawn, not a seam
+      float topOnly = 1.0 - step(0.001, onBank);
+      if (topOnly * slotsVary.y * (1.0 - slotsVary.x) > 0.5 && vMat2.y < 0.55) edge = -1.0;
+      if (topOnly * slotsVary.x * (1.0 - slotsVary.y) > 0.5 && vMat2.y > 0.45) edge = 2.0;
       float reach = 0.55 * edgeHeight + edgeW;
       Ground ground;
       float second;
       if (edge < 0.5 - reach) {
         second = 0.0;
-        ground = groundAt(vDetail, triP, triW);
+        ground = groundAt(slots.x, triP, triW);
       } else if (edge > 0.5 + reach) {
         second = 1.0;
-        ground = groundAt(vMat2.x, triP, triW);
+        ground = groundAt(slots.y, triP, triW);
       } else {
         // whichever stands higher wins: a narrow border along the shapes of both
-        Ground g1 = groundAt(vDetail, triP, triW);
-        Ground g2 = groundAt(vMat2.x, triP, triW);
+        Ground g1 = groundAt(slots.x, triP, triW);
+        Ground g2 = groundAt(slots.y, triP, triW);
         edge += (g2.h - g1.h) * edgeHeight;
         second = smoothstep(0.46 - edgeW, 0.54 + edgeW, edge);
         ground = mixGround(g1, g2, second);
@@ -42,7 +49,7 @@ export const GROUND_BLEND = `
         ground.ao *= 1.0 - 0.22 * uEdgeHeight * (1.0 - abs(second * 2.0 - 1.0));
       }
       diffuseColor.rgb *= mix(vColor.rgb, vColor2, second) * ground.col;
-      float detailSlot = second > 0.5 ? vMat2.x : vDetail;
+      float detailSlot = second > 0.5 ? slots.y : slots.x;
       float lawn = detailSlot > -0.5 ? uLitterMask[int(floor(detailSlot + 0.5))] : 0.0;
       if (uMacro > 0.0) {
         // broad stretches: damp and deep here, sunburnt and pale there

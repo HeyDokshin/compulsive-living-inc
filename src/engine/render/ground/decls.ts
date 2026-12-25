@@ -87,6 +87,8 @@ varying float vBank;
 varying float vDetail;
 varying vec3 vColor2;
 varying vec2 vMat2;
+// one corner's materials, for a triangle whose corners have different ones: between two numbers lie those of others
+flat varying vec2 vSlots;
 varying vec3 vWPos;
 varying vec3 vWNormal;
 ${CAUSTIC_GLSL}

@@ -209,7 +209,8 @@ if (uWeatherOn > 0.5) {
     float from = snowFrom();
     // a wide rim: on a thing of many small faces (a bush, a crown) each face is dusted by how far it looks up,
     // and the noise carries the snow's edge across them; a narrow one whitens whole faces — a heap of white shards
-    float snowUp = thingUp.y;
+    // (by the shape of the thing, not by the threads and grain drawn on it: those tear the snow to dots)
+    float snowUp = mix(thingUp.y, inverseTransformDirection(nonPerturbedNormal, viewMatrix).y, 0.85);
     #ifdef SNOW_FACES_UP
       // (in one sheet, its rim hardly torn, and reaching down the shoulders)
       snowUp = mix(thingUp.y, SNOW_FACES_UP, 0.8) + SNOW_SHOULDERS;
