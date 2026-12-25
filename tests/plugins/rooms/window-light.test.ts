@@ -153,7 +153,7 @@ describe('where the light comes from by the hour', () => {
     for (const edge of [6, 18]) for (let i = 0; i < 3; i++) expect(at(edge - 0.001).d[i]).toBeCloseTo(at(edge + 0.001).d[i]!, 2)
     for (let i = 0; i < 3; i++) expect(at(21).d[i]).toBeCloseTo(at(15).d[i]!, 5)
   })
-  it('it turns the same way as the light out of doors, all day and all night', () => {
+  it('turns the same way as the light out of doors, all day and all night', () => {
     const azimuth = (d: readonly number[]) => Math.atan2(d[0]!, d[2]!)
     const turn = (a: readonly number[], b: readonly number[]) => Math.sign(Math.sin(azimuth(b) - azimuth(a)))
     const outside = (h: number) => sampleLight(DEFAULT_LIGHT_KEYS, h, 180, 38).dir
