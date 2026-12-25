@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { DepthTexture, DirectionalLight, LessEqualCompare, PointLight, WebGLRenderTarget, type WebGLRenderer } from 'three'
+import { DepthTexture, DirectionalLight, LessEqualCompare, PerspectiveCamera, PointLight, WebGLRenderTarget, type WebGLRenderer } from 'three'
 import { HazeEffect } from '../../../src/engine/render/HazeEffect'
+import { airInFront } from '../../../src/engine/render/volume'
 import { mistAt, type MistLook } from '../../../src/engine/render/mist'
 
 describe('ground mist', () => {
@@ -67,6 +68,30 @@ describe('experimental sun volume', () => {
   })
 })
 
+describe('the air before the focus', () => {
+  it('is clear in a close-up and whole from afar, with no step between', () => {
+    expect(airInFront(10.6, 11, 22)).toBe(0)
+    expect(airInFront(24, 11, 22)).toBe(1)
+    let last = 0
+    for (let d = 10; d <= 23; d += 0.5) {
+      const k = airInFront(d, 11, 22)
+      expect(k).toBeGreaterThanOrEqual(last)
+      expect(k - last).toBeLessThan(0.08)
+      last = k
+    }
+  })
+
+  it('follows how far the camera stands from what it looks at', () => {
+    const haze = new HazeEffect()
+    const camera = new PerspectiveCamera()
+    haze.setFront(11, 22)
+    haze.setFocus(10, 0, camera)
+    expect(haze.uniforms.get('volumeFront')!.value).toBe(0)
+    haze.setFocus(30, 0, camera)
+    expect(haze.uniforms.get('volumeFront')!.value).toBe(1)
+  })
+})
+
 describe('the glow of a lamp in the haze', () => {
   it('clears the local scattering volume on room exit or when the light goes dark', () => {
     const effect = new HazeEffect(new DirectionalLight())
@@ -97,7 +122,12 @@ describe('half resolution light buffers', () => {
     expect(sizes).toHaveLength(0)
     haze.setSunShafts(1, 1, 1, 1, 0, 0.1, 0)
     haze.update(renderer, target)
-    expect(sizes).toEqual([[451, 302]])
+    // the march, and the mean over its pattern: across, then up
+    expect(sizes).toEqual([
+      [451, 302],
+      [451, 302],
+      [451, 302],
+    ])
     haze.dispose()
     sun.dispose()
     target.dispose()

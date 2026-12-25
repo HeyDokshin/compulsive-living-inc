@@ -20,7 +20,6 @@ import {
   LookupTexture,
   LUT3DEffect,
   RenderPass,
-  SMAAEffect,
   SMAAPreset,
   ToneMappingEffect,
   ToneMappingMode,
@@ -30,6 +29,7 @@ import {
 import { N8AOPostPass } from 'n8ao'
 import { upscaleSharpen } from './pixelBudget'
 import { SharpenEffect } from './sharpen'
+import { smaa } from './smaa'
 import type { EngineConfig } from '../engineConfig'
 import { buildGradeLut, gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
 import { Adaptation, blendGrade, meanLogLuminance } from './exposure'
@@ -37,6 +37,7 @@ import { LuminanceProbe } from './LuminanceProbe'
 import { WaterHistory } from './WaterHistory'
 import { WaterOptics } from './WaterOptics'
 import { HazeEffect } from './HazeEffect'
+import { airInFront } from './volume'
 import { DitherEffect, setFadeNoise } from './ditherNoise'
 
 type FxConfig = EngineConfig['fx']
@@ -181,7 +182,6 @@ export class HdrFX {
     this.ao.enabled = fx.ao.enabled
     const ao = this.ao.configuration
     if (ao.halfRes !== fx.ao.halfRes) ao.halfRes = fx.ao.halfRes
-    if (ao.aoRadius !== fx.ao.radius) ao.aoRadius = fx.ao.radius
     if (ao.distanceFalloff !== fx.ao.falloff) ao.distanceFalloff = fx.ao.falloff
     if (ao.intensity !== fx.ao.intensity) ao.intensity = fx.ao.intensity
     if (!ao.color.equals(this.tmp.set(fx.ao.color))) ao.color = this.tmp.clone()
@@ -213,6 +213,7 @@ export class HdrFX {
     if (this.tone) this.tone.mode = TONE[fx.toneMapping]
     if (this.dither) this.dither.amount = fx.dither.amount
     setFadeNoise(fx.dither.enabled && fx.dither.fade, fx.dither.size)
+    this.haze?.setFront(fx.haze.clear, fx.haze.full)
     this.haze?.setVolume(fx.haze.volumeDensity, fx.haze.volumeRadius, fx.haze.volumePhase)
     this.haze?.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     if (this.vignette) {
@@ -314,7 +315,7 @@ export class HdrFX {
     this.bloom = this.vignette = this.haze = this.dither = this.sharpen = null
     const list: Effect[] = []
     // SMAA first: it reads the scene itself
-    if (fx.smaa) list.push(new SMAAEffect({ preset: SMAA_PRESETS[fx.smaaPreset] }))
+    if (fx.smaa) list.push(smaa(SMAA_PRESETS[fx.smaaPreset]))
     if (fx.haze.enabled) {
       list.push((this.haze = new HazeEffect(fx.haze.volume ? this.sun : undefined, this.cloud)))
       this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
@@ -369,7 +370,12 @@ export class HdrFX {
       this.far = far
       this.effects.mainCamera = this.camera
     }
-    if (this.haze) this.haze.setFocus(-this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z, this.focus.y, this.camera)
+    const away = -this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z
+    this.haze?.setFocus(away, this.focus.y, this.camera)
+    if (this.cfg) {
+      const { ao, haze } = this.cfg
+      this.ao.configuration.aoRadius = ao.closeRadius + (ao.radius - ao.closeRadius) * airInFront(away, haze.clear, haze.full)
+    }
     if (!this.island || !this.optics) {
       this.composer.render(dt)
       return
