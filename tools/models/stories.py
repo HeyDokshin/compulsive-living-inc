@@ -2,12 +2,15 @@
 """
 The neighbours' stories' things (1/16 of a block per voxel): for each story the big piece of its
 place, the small piece beside it and the keepsake. 'p' is the paint of a piece, 'P' its shade
-(variants recolor them). Writes content/stories/models.json5.
+(variants recolor them; the hammock is in cloth.py). Writes content/stories/models.json5.
 Run: python3 tools/models/stories.py
 """
 import json
 import math
 import os
+
+from cloth import hammock
+from made import put
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'stories', 'models.json5')
@@ -60,23 +63,6 @@ def lantern(v, x, y, z):
 
 
 # --- big pieces ---------------------------------------------------------------------------------
-
-
-def hammock():
-    v = {}
-    for x in (0, 15):
-        box(v, x, x, 0, 13, 7, 8, 'd')
-        box(v, x, x, 0, 0, 5, 10, 'd')
-    for x in range(1, 15):
-        y = 4 + round(((x - 7.5) / 7.0) ** 2 * 6)
-        box(v, x, x, y, y, 4, 11, 'p' if (x // 2) % 2 else 'P')
-        if 3 <= x <= 12:
-            v[(x, y + 1, 4)] = v[(x, y + 1, 11)] = 'P'
-    box(v, 3, 5, 6, 7, 6, 9, 'c')
-    # a canopy over the head, and the lantern it all began with
-    box(v, 0, 5, 14, 14, 4, 11, 'p')
-    lantern(v, 14, 14, 7)
-    return v
 
 
 def post_table():
@@ -919,7 +905,6 @@ def model(mid, v, palette):
 
 
 models = [
-    model('hammock', hammock(), {'d': D, 'p': '#d8c8a8', 'P': '#bfae8c', 'c': '#fff6e4', 'm': '#8a6a3a', 'l': '#ffd27a'}),
     model('post_table', post_table(), {'d': D, 'w': W, 'p': '#b8a888', 'P': '#9c8c6c', 'e': '#fffaf0', 'r': '#c8403a', 'm': '#2b3654'}),
     model('tea_table', tea_table(), {'d': D, 'w': W, 'p': '#f0e8d8', 'P': '#dccfb8', 'c': '#ffffff', 't': '#b8743a', 'r': '#7aa88a'}),
     model('tasting_table', tasting_table(), {'d': D, 'w': W, 'p': '#f4ecdc', 'P': '#d8ccb4', 'c': '#ffffff', 'b': '#d89a4a', 'k': '#b8763a', 'm': '#a8b0bc'}),
@@ -994,6 +979,7 @@ def dump(ms):
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, 'w') as f:
     f.write(dump(models))
+put(OUT, hammock())
 print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}')
 for m in models:
     L = m['layers']
