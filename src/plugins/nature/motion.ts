@@ -4,14 +4,18 @@
  */
 import type { Entity, PluginApi } from '@sdk'
 import type { Config } from './config'
-import { fellPose, swayPose, treeLean, type FellPose, type Lean } from './sway'
+import type { TreeSize } from './size'
+import { fellPose, hinged, stumpWidth, swayPose, treeLean, type FellPose, type Lean } from './sway'
 
 interface Felled {
   image: ReturnType<PluginApi['render']['views']['prop']>
   start: number
-  /** The way it goes over (unit length), as it stood, and where the middle of its crown comes down. */
+  /** The way it goes over (unit length), its foot as it stood, the edge of the stump it goes over, and where the middle of its crown comes down. */
   x: number
   z: number
+  foot: { x: number; y: number; z: number }
+  cut: number
+  edge: number
   crown: { x: number; y: number; z: number }
   colors: string[]
   landed: boolean
@@ -22,6 +26,8 @@ export function treeMotion(api: PluginApi, cfg: Config) {
   // a shaken (or struck) tree sways where it stands — it stays in its batch
   const swaying = new Map<Entity, { start: number; x: number; z: number }>()
   const felled = new Set<Felled>()
+  const stumps = new Map<Entity, number>()
+  const foot = { x: 0, y: 0, z: 0 }
   const fell: FellPose = { lean: 0, size: 1, down: false }
   const lean: Lean = { x: 0, z: 0 }
   const tilt: Lean = { x: 0, z: 0 }
@@ -46,6 +52,10 @@ export function treeMotion(api: PluginApi, cfg: Config) {
         f.image.lean.x = tilt.x
         f.image.lean.z = tilt.z
         f.image.size = fell.size
+        hinged(f.x * f.edge, f.cut, f.z * f.edge, f.image.rotY, tilt, fell.size, foot)
+        f.image.x = f.foot.x + foot.x
+        f.image.y = f.foot.y + foot.y
+        f.image.z = f.foot.z + foot.z
         if (fell.down && !f.landed) {
           f.landed = true
           api.audio.play('nature:tree_down', { at: f.crown })
@@ -57,9 +67,25 @@ export function treeMotion(api: PluginApi, cfg: Config) {
         f.image.drop()
         felled.delete(f)
       }
+      for (const [e, start] of stumps) {
+        const wide = stumpWidth(clock - start, cfg.fell.stump)
+        if (wide < 1 && api.entities.has(e)) {
+          stand(e, wide)
+          continue
+        }
+        stumps.delete(e)
+        api.render.views.offset(e, null)
+      }
     },
   })
+  /** As high as it is, and this share as wide (what is stretched goes thin: `offset`). */
+  const stand = (e: Entity, wide: number) => {
+    const tall = wide ** (-2 / 3)
+    api.render.views.offset(e, 0, 0, 0, 0, tall, 1 / tall)
+  }
   const clear = () => {
+    for (const e of stumps.keys()) api.render.views.offset(e, null)
+    stumps.clear()
     for (const e of swaying.keys()) api.render.views.tilt(e, null)
     swaying.clear()
     for (const f of felled) f.image.drop()
@@ -82,20 +108,25 @@ export function treeMotion(api: PluginApi, cfg: Config) {
       swaying.set(e, { start: clock, ...away(e, by) })
     },
     /** A tree about to leave the island goes over, away from whoever felled it. Call before it is despawned. */
-    fell(e: Entity, by: Entity, crownHeight: number, colors: string[]): void {
+    fell(e: Entity, by: Entity, size: TreeSize, colors: string[]): void {
       swaying.delete(e)
       const { model, transform: t } = e
       if (!model || !t) return
       const to = away(e, by)
-      const x = t.x + to.x * crownHeight * Math.sin(cfg.fell.fall.over)
-      const z = t.z + to.z * crownHeight * Math.sin(cfg.fell.fall.over)
-      const y = t.y + crownHeight * Math.cos(cfg.fell.fall.over)
-      const image = api.render.views.prop(model)
-      image.x = t.x
-      image.y = t.y + api.render.ground.lift(t.x, t.z)
-      image.z = t.z
-      image.rotY = t.rotY
-      felled.add({ image, start: clock, ...to, crown: { x, y, z }, colors, landed: false })
+      const { over } = cfg.fell.fall
+      const { cut, cutEdge: edge } = size
+      const along = edge + (size.crown - cut) * Math.sin(over)
+      const crown = { x: t.x + to.x * along, y: t.y + cut + (size.crown - cut) * Math.cos(over), z: t.z + to.z * along }
+      const image = api.render.views.prop(model, { above: cut })
+      const foot = { x: t.x, y: t.y + api.render.ground.lift(t.x, t.z), z: t.z }
+      Object.assign(image, foot, { rotY: t.rotY })
+      felled.add({ image, start: clock, ...to, foot, cut, edge, crown, colors, landed: false })
+      api.fx.burst('nature:chips', { x: t.x + to.x * -edge, y: foot.y + cut, z: t.z + to.z * -edge }, { amount: 2 })
+    },
+    /** The stump it leaves comes in as wide as the trunk was, and spreads to its roots while the chips fly. */
+    stump(e: Entity): void {
+      stumps.set(e, clock)
+      stand(e, cfg.fell.stump.from)
     },
   }
 }

@@ -73,6 +73,40 @@ export function fellPose(age: number, r: FellRules, out: FellPose): boolean {
   return true
 }
 
+/** A stump that comes in where a trunk was: as narrow as that at first, then its own width (seconds, share of its width at first). */
+export interface StumpRules {
+  seconds: number
+  from: number
+}
+
+/** The width of a stump `age` seconds after the tree over it was cut (a share of its own). */
+export function stumpWidth(age: number, r: StumpRules): number {
+  const k = Math.min(1, Math.max(0, age / r.seconds))
+  return r.from + (1 - r.from) * k * (2 - k)
+}
+
+/**
+ * Where a tree turned by `rotY`, tilted by `tilt` and drawn `size` times its size has its foot, for the point
+ * (x, y, z) of it (blocks from the foot as it stood, the ways of the world) to stay where it was: seen from the foot as it stood.
+ */
+export function hinged(x: number, y: number, z: number, rotY: number, tilt: Lean, size: number, out: { x: number; y: number; z: number }): void {
+  const c = Math.cos(rotY)
+  const s = Math.sin(rotY)
+  const lx = c * x - s * z
+  const lz = s * x + c * z
+  const ca = Math.cos(tilt.x)
+  const sa = Math.sin(tilt.x)
+  const cb = Math.cos(tilt.z)
+  const sb = Math.sin(tilt.z)
+  // (tilted round x after z, then turned: as the batches lean it)
+  const ox = cb * lx - sb * y
+  const oy = ca * sb * lx + ca * cb * y - sa * lz
+  const oz = sa * sb * lx + sa * cb * y + ca * lz
+  out.x = x - (c * ox + s * oz) * size
+  out.y = y - oy * size
+  out.z = z - (c * oz - s * ox) * size
+}
+
 /** A lean the way (x, z) in the world as the tilt (round x and z) of a tree turned by `rotY`. */
 export function treeLean(x: number, z: number, rotY: number, out: Lean): Lean {
   const c = Math.cos(rotY)

@@ -1,6 +1,17 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { FinishMaterials } from '../models/finishMaterial'
-import { BoxGeometry, CanvasTexture, type InstancedMesh, Mesh, type Material, MeshLambertMaterial, SRGBColorSpace, type Object3D, type Scene } from 'three'
+import {
+  BoxGeometry,
+  CanvasTexture,
+  Group,
+  type InstancedMesh,
+  Mesh,
+  type Material,
+  MeshLambertMaterial,
+  SRGBColorSpace,
+  type Object3D,
+  type Scene,
+} from 'three'
 import { furOf } from '../models/skinFur'
 import { setFurBudget } from './furLod'
 import { countNodes, disposeGhost, Ghosts } from './ghost'
@@ -63,6 +74,8 @@ export class EntityRenderer {
     this.walkers = walkerQuery(entities)
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
     this.batches = new ModelBatches(uniforms, scene, library)
+    this.waiting.visible = false
+    scene.add(this.waiting)
     // things leave softly: the view shrinks away instead of vanishing
     this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
       this.farMeshes.delete(e)
@@ -156,8 +169,16 @@ export class EntityRenderer {
   /** Everything on the island that is drawn in batches, made before it comes into view (what stands far off as well). Done when their models have loaded. */
   prepare(): Promise<void> {
     for (const e of this.models) if (this.batched(e.model)) this.batches.prepare(e.model)
+    for (const spec of this.expected)
+      if (this.batched(spec)) this.batches.prepare(spec)
+      else if (!this.waiting.getObjectByName(spec.ref ?? '')) this.waiting.add(this.create(spec))
     return this.library.settled()
   }
+
+  /** What may come onto the island at any moment (what a felled tree leaves): made ready with what stands there. */
+  readonly expected = new Set<ModelSpec>()
+  /** …and one of each that is drawn by itself, never shown: a program is compiled for what is in the scene. */
+  private readonly waiting = new Group()
 
   private batched(spec: ModelSpec): boolean {
     return spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
@@ -388,6 +409,12 @@ export class EntityRenderer {
       this.entities.world.removeComponent(e, 'view')
     }
     this.batches.clear()
+    this.forgetWaiting()
+  }
+
+  private forgetWaiting(): void {
+    for (const view of this.waiting.children) disposeView(view)
+    this.waiting.clear()
   }
 
   create(spec: ModelSpec): Object3D {
@@ -439,6 +466,8 @@ export class EntityRenderer {
       this.entities.world.removeComponent(e, 'view')
     }
     this.leaving.dispose()
+    this.forgetWaiting()
+    this.waiting.removeFromParent()
     this.arriving.clear()
     this.born.length = 0
     this.batches.dispose()

@@ -1,6 +1,7 @@
+import { Matrix4, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { Config } from '../../../src/plugins/nature/config'
-import { fellPose, swayPose, treeLean, type FellPose } from '../../../src/plugins/nature/sway'
+import { fellPose, hinged, stumpWidth, swayPose, treeLean, type FellPose } from '../../../src/plugins/nature/sway'
 
 const { wobble, fell } = Config.parse({})
 const STEP = 1 / 60
@@ -55,6 +56,43 @@ describe('a felled tree', () => {
       expect(Math.abs(now.lean - was.lean)).toBeLessThan(0.08)
       expect(Math.abs(now.size - was.size)).toBeLessThan(0.1)
       expect(now.lean).toBeLessThanOrEqual(fell.fall.over + 1e-9)
+      was = now
+    }
+  })
+})
+
+describe('a tree going over the edge of its stump', () => {
+  it('turns round that edge: the edge stays where it is, however the tree was turned and however little is left of it', () => {
+    const edge = { x: 0.2, y: 0.5, z: -0.15 }
+    for (const turn of [0, 0.7, 4])
+      for (const [lean, size] of [
+        [0, 1],
+        [0.6, 1],
+        [1.3, 0.3],
+      ] as const) {
+        const tilt = treeLean(edge.x * 4 * lean, edge.z * 4 * lean, turn, { x: 0, z: 0 })
+        const foot = { x: 9, y: 9, z: 9 }
+        hinged(edge.x, edge.y, edge.z, turn, tilt, size, foot)
+        if (!lean) expect([foot.x, foot.y, foot.z].map((v) => Math.abs(v) < 1e-9)).toEqual([true, true, true])
+        // the point of the tree that is on the edge, as the batches would draw it: turned, tilted round x after z, moved to the foot
+        const at = new Vector3(edge.x, edge.y, edge.z).applyAxisAngle(new Vector3(0, 1, 0), -turn)
+        at.applyMatrix4(new Matrix4().makeRotationZ(tilt.z)).applyMatrix4(new Matrix4().makeRotationX(tilt.x))
+        at.multiplyScalar(size)
+          .applyAxisAngle(new Vector3(0, 1, 0), turn)
+          .add(new Vector3(foot.x, foot.y, foot.z))
+        expect(at.x).toBeCloseTo(edge.x, 6)
+        expect(at.y).toBeCloseTo(edge.y, 6)
+        expect(at.z).toBeCloseTo(edge.z, 6)
+      }
+  })
+  it('the stump under it is as wide as the trunk at first, and spreads without a jump', () => {
+    expect(stumpWidth(0, fell.stump)).toBe(fell.stump.from)
+    expect(stumpWidth(fell.stump.seconds, fell.stump)).toBe(1)
+    let was = stumpWidth(0, fell.stump)
+    for (let age = 0; age < 1; age += STEP) {
+      const now = stumpWidth(age, fell.stump)
+      expect(now - was).toBeGreaterThanOrEqual(0)
+      expect(now - was).toBeLessThan(0.03)
       was = now
     }
   })

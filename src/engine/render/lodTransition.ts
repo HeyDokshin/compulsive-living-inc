@@ -94,7 +94,8 @@ export function transitionMaterial(base: Material, window = false): Material {
       )
     if (window) {
       Object.assign(shader.uniforms, { uSight: sightWindow })
-      shader.vertexShader = '#define SIGHT_WINDOW\nvarying vec4 vSight;\n' + shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvSight = gl_Position;')
+      shader.vertexShader =
+        '#define SIGHT_WINDOW\nvarying vec4 vSight;\n' + shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvSight = gl_Position;')
     }
     shader.fragmentShader =
       (window ? 'varying vec4 vSight;\n' + SIGHT_GLSL : '') +

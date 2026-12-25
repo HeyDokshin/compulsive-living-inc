@@ -6,7 +6,7 @@
  * Pure: no three.js, tested in tests/engine/models/crown.test.ts.
  */
 
-/** Of each point, 0…255: leaf (0 bark), the crown round it faces up (128 sideways), it stands out of it (128 even), open to the sky. */
+/** Of each point, 0…255: leaf (0 bark), the crown round it faces up (128 sideways), it stands out of it (128 even; bark: 0), open to the sky. */
 export const CROWN_CHANNELS = 4
 
 export interface CrownShape {
@@ -108,7 +108,7 @@ export function crownField({ position, normal, leafy }: CrownShape): CrownField 
       let stands = 0
       for (let k = 0; k < 3; k++) stands += (at[i * 3 + k]! - got[5 + k]! / many) * facing[i * 3 + k]!
       out[o + 1] = byte(up * 0.5 + 0.5)
-      out[o + 2] = byte((stands / OUT) * 0.5 + 0.5)
+      out[o + 2] = out[o] ? byte((stands / OUT) * 0.5 + 0.5) : 0
       out[o + 3] = byte(1 - over[(Math.round(z) * h + Math.round(y)) * w + Math.round(x)]!)
     }
     return out

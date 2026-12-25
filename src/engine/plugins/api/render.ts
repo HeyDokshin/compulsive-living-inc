@@ -4,7 +4,7 @@ import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
 import { createCameraView, type CameraView } from './camera'
-import type { Prop } from '../../render/Batches'
+import type { Prop, SawnSpec } from '../../render/Batches'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
 import type { Scatter, ScatterOptions } from '../../render/Scatters'
@@ -196,9 +196,15 @@ export interface RenderApi {
       /**
        * A picture of a thing that is on the island no more (a felled tree coming down), drawn with the others of its
        * look: nobody meets it and no save has it. Write its fields to move it; `drop()` when it is over
-       * (and when your plugin goes).
+       * (and when your plugin goes). `above`: only what of it stands over this height (blocks), sawn through there
+       * (the tree over its stump); it is still moved by its foot.
        */
-      prop(model: NonNullable<Entity['model']>): Prop & { drop(): void }
+      prop(model: NonNullable<Entity['model']>, opts?: { above?: number }): Prop & { drop(): void }
+      /**
+       * These may come onto the island at any moment (what a felled tree leaves): what they are drawn with is made while
+       * the island loads, or the first of them would stop the picture for as long as that takes. They go with the plugin.
+       */
+      expect(models: ReadonlyArray<NonNullable<Entity['model']>>): void
       /** Such a picture goes from where it is into that one's hands, and is gone. */
       handTo(prop: Prop, taker: Entity): void
     }
@@ -445,9 +451,23 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         refresh: (e) => game.renderer.entityRenderer.refresh(e),
         tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
         offset: (e, x, y, z, roll, tall, size) => game.renderer.entityRenderer.offset(e, x, y, z, roll, tall, size),
-        prop: (model) => {
+        expect: (models) => {
+          const { expected } = game.renderer.entityRenderer
+          for (const m of models) expected.add(m)
+          track(() => models.forEach((m) => expected.delete(m)))
+        },
+        prop: (model, opts) => {
           const { props } = game.renderer.entityRenderer
-          const p: Prop = { model, x: 0, y: 0, z: 0, rotY: 0, lean: { part: null, x: 0, z: 0 }, size: 1, tall: 1 }
+          const p: Prop = {
+            model: opts?.above ? ({ ...model, above: opts.above } as SawnSpec) : model,
+            x: 0,
+            y: 0,
+            z: 0,
+            rotY: 0,
+            lean: { part: null, x: 0, z: 0 },
+            size: 1,
+            tall: 1,
+          }
           props.add(p)
           return Object.assign(p, { drop: () => void props.delete(p) })
         },
