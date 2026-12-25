@@ -210,6 +210,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.time.hour`, `season`, `dayIndex`, `now()` | the game's clock |
 | `api.time.seasonOn(dayIndex)` | the season of any day: for yesterday and the days one was away (`season` is today's) |
 | `api.time.sunHour` | the hour of light: what the clock would read if the sun rose at 6 and set at 18 — for what follows the sun (stars, fireflies, dusk colours) |
+| `api.render.weather.set({ snowfall })` | how hard it snows (0…1): the footprints in the snow fill up sooner. Everyone with a `biped` leaves them; there is nothing to call |
 | `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
 | `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |
 | `api.config.define(schema)` | settings |

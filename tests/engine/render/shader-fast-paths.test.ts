@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createCharacterMaterial } from '../../../src/engine/render/characterMaterial'
 import { GI_FRAGMENT } from '../../../src/engine/render/gi/giShader'
 import { GROUND_NORMALS } from '../../../src/engine/render/ground/lights'
+import { GROUND_SNOW } from '../../../src/engine/render/ground/snow'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 
@@ -60,5 +61,11 @@ describe('shaders skip the work that would show nothing', () => {
     expect(GI_FRAGMENT).toContain('uGIMix >= 0.999')
     expect(GROUND_NORMALS).toContain('snowWavesGrad(')
     expect(GROUND_NORMALS).toContain('if (abs(dh.x) + abs(dh.y) > 1e-5)')
+  })
+
+  it('snow is lit by its own slope: differences between pixels draw a dashed line along a crest', () => {
+    expect(GROUND_SNOW).not.toMatch(/dFd[xy]/)
+    expect(GROUND_SNOW).not.toContain('drawnRelief')
+    expect(GROUND_NORMALS).toContain('uDetailBump * (1.0 - snowFactor)')
   })
 })
