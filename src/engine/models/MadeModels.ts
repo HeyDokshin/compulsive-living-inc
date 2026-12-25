@@ -64,7 +64,8 @@ export class MadeModels {
     let names = this.names.get(key)
     if (!names) {
       const chars = Object.keys(def.palette)
-      const colors = ['#000000', ...chars.map((c) => palette?.[c] ?? def.palette[c]!)]
+      // ('own', a finish of the thing as it is drawn: its own colour)
+      const colors = ['#000000', ...chars.map((c) => (palette?.[c] === 'own' ? undefined : palette?.[c]) ?? def.palette[c]!)]
       const groups = buildMade(made, {
         chars,
         fine: opts.far ? FAR : quick ? QUICK : 1,

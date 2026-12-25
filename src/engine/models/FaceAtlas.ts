@@ -21,7 +21,7 @@ export class FaceAtlas {
       first = false
     })
     // (words drawn before the font has come are drawn again with it)
-    if (typeof document !== 'undefined') void document.fonts?.load(FONT).then(() => this.redraw())
+    if (typeof document !== 'undefined') void Promise.resolve(document.fonts?.load(FONT)).then(() => this.redraw())
   }
 
   /** Where a picture is; drawn when it is first asked for. */
