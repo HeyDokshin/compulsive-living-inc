@@ -1,7 +1,7 @@
 /**
  * Thematic exhibits for the museum's additional halls (Stage 32 / HEY-29).
- * Keeps placement (`hallId`, `slotIndex`), display identity (`donatedForExhibit`), and reward
- * eligibility (`isExhibitComplete`, `claimExhibitReward`) cleanly separated from rendering.
+ * Keeps placement (`hallId`, `slotIndex`) and reward eligibility (`isExhibitComplete`,
+ * `claimExhibitReward`) cleanly separated from rendering.
  */
 import { z, type RegistryEntry } from '@sdk'
 
@@ -61,11 +61,6 @@ export function loadExhibitState(raw: unknown): ExhibitRewardState {
     }
   }
   return out
-}
-
-/** Donated species IDs matching this exhibit (in definition order). */
-export function donatedForExhibit(exhibit: ThematicExhibitDef, donated: (id: string) => boolean): string[] {
-  return exhibit.speciesIds.filter((id) => donated(id))
 }
 
 /** True when every species of the exhibit has been donated. */
