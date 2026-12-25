@@ -100,6 +100,7 @@ export default definePlugin({
       climb.unlock()
       if (climb.prop) climb.prop.visible = false
       if (climb.who.biped?.action?.name === 'climb') climb.who.biped.action = null
+      api.services.get('items:held').stow(climb.who, false)
       climb = null
     }
     const start = (who: Entity, way: Way, carried: boolean): boolean => {
@@ -116,6 +117,8 @@ export default definePlugin({
         prop.rotation.y = Math.atan2(l.dx, l.dz)
         api.audio.play('core:step_wood', { at: t })
       }
+      // both hands are on the rungs, and the carried ladder is the one that stands there
+      api.services.get('items:held').stow(who, true)
       climb = {
         who,
         way,
