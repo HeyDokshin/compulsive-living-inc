@@ -92,6 +92,7 @@ registerStrings('ru', {
   'island.extras': 'Острова из прошлых версий',
   'island.extrasHint':
     'Раньше можно было держать несколько островов, теперь остров один. Эти острова лежат отдельно, пока вы не решите: скачать файл, сыграть одним из них вместо текущего (острова поменяются местами) или удалить.',
+  'island.copyName': '{name} (копия до загрузки)',
   'island.swap': 'Играть им',
   'island.swapAsk': 'Поменять местами с «{name}»? Ваш остров сохранится и останется в этом списке.',
   'island.swapped': 'Теперь ваш остров — «{name}»',
@@ -106,6 +107,12 @@ registerStrings('ru', {
   'island.hours': '{h} ч {m} мин',
   'island.minutes': '{m} мин',
   'island.dateLocale': 'ru-RU',
+  'save.unread':
+    'Часть сохранения не загрузилась ({what}). В файле она осталась как была, копия острова лежит рядом — обновите игру или моды и загрузите остров снова.',
+  'save.unread.data': 'не прочитались данные: {plugins}',
+  'save.unread.stopped': 'не запустились: {plugins}',
+  'save.unread.lost': 'не восстановилось предметов и жителей: {count}',
+  'save.unread.held': 'Пока это не исправлено, новое в этих частях игры не сохраняется.',
   'newIsland.replaces': 'Новый остров займёт место острова «{name}». Скачайте его копию, если хотите вернуться к нему.',
   'newIsland.sure': 'Остров «{name}» исчезнет, если вы не скачали его копию. Точно начать новый?',
   'newIsland.yes': 'Да, начать новый',
@@ -236,6 +243,7 @@ registerStrings('en', {
   'island.extras': 'Islands from older versions',
   'island.extrasHint':
     'You used to be able to keep several islands; now there is one. These are kept aside until you decide: download a file, play one instead of the current island (they trade places) or delete it.',
+  'island.copyName': '{name} (copy before loading)',
   'island.swap': 'Play this one',
   'island.swapAsk': 'Trade places with “{name}”? Your island is saved and stays in this list.',
   'island.swapped': 'Your island is now “{name}”',
@@ -250,6 +258,12 @@ registerStrings('en', {
   'island.hours': '{h} h {m} min',
   'island.minutes': '{m} min',
   'island.dateLocale': 'en-GB',
+  'save.unread':
+    'Part of the save did not load ({what}). It is still in the file as it was, and a copy of the island is kept beside it: update the game or the mods and load the island again.',
+  'save.unread.data': 'data not read: {plugins}',
+  'save.unread.stopped': 'did not start: {plugins}',
+  'save.unread.lost': 'things and residents not restored: {count}',
+  'save.unread.held': 'Until this is put right, new progress in these parts of the game is not saved.',
   'newIsland.replaces': 'A new island takes the place of “{name}”. Download a copy if you want to come back to it.',
   'newIsland.sure': '“{name}” will be gone unless you downloaded a copy. Start a new island anyway?',
   'newIsland.yes': 'Yes, start a new one',

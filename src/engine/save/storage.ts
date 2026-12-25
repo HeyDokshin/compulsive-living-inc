@@ -5,7 +5,8 @@ import type { SaveData, SaveMeta } from './format'
 export interface SaveStorage {
   list(): Promise<SaveMeta[]>
   read(slot: string): Promise<SaveData | null>
-  write(data: SaveData): Promise<void>
+  /** Several saves are written together or not at all. */
+  write(...saves: [SaveData, ...SaveData[]]): Promise<void>
   remove(slot: string): Promise<void>
 }
 
@@ -18,8 +19,8 @@ export class MemoryStorage implements SaveStorage {
     const s = this.saves.get(slot)
     return s ? structuredClone(s) : null
   }
-  async write(data: SaveData) {
-    this.saves.set(data.meta.slot, structuredClone(data))
+  async write(...saves: SaveData[]) {
+    for (const data of structuredClone(saves)) this.saves.set(data.meta.slot, data)
   }
   async remove(slot: string) {
     this.saves.delete(slot)
@@ -46,10 +47,12 @@ export class IndexedDbStorage implements SaveStorage {
     return (await this.db.run<SaveData | undefined>('data', 'readonly', (tx) => tx.objectStore('data').get(slot))) ?? null
   }
 
-  write(data: SaveData): Promise<void> {
+  write(...saves: SaveData[]): Promise<void> {
     return this.db.run(['meta', 'data'], 'readwrite', (tx) => {
-      tx.objectStore('meta').put(data.meta)
-      tx.objectStore('data').put(data)
+      for (const data of saves) {
+        tx.objectStore('meta').put(data.meta)
+        tx.objectStore('data').put(data)
+      }
       // said outright: a page closing now would drop a transaction still waiting for more requests
       tx.commit()
     })

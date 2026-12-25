@@ -6,6 +6,7 @@ import { decodeWorld, restoreEntities, saveFromJson, saveToJson } from '../save/
 import type { SaveData, SaveMeta } from '../save/format'
 import { GAME_VERSION } from '../version'
 import { createLogger } from '../util/log'
+import { t } from '../i18n/i18n'
 import { ISLAND_SLOT, extraIslands, keepBackup, settleIsland, swapIsland } from './oneIsland'
 
 const log = createLogger('session')
@@ -62,12 +63,13 @@ const SaveShape = z.object({
  * All switches go through the game's task queue.
  */
 /** What the player is told when part of a save did not load (it is kept in the save as it was). */
-export function unreadNotice(failed: readonly LoadFailure[], lost: number): string {
+export function unreadNotice(failed: readonly LoadFailure[], lost: number, stopped: readonly string[] = []): string {
   const parts: string[] = []
-  if (failed.length) parts.push(`не прочитались данные: ${[...new Set(failed.map((f) => f.owner))].join(', ')}`)
-  if (lost) parts.push(`не восстановилось предметов и жителей: ${lost}`)
-  const held = failed.length ? ' Пока это не исправлено, новое в этих частях игры не сохраняется.' : ''
-  return `Часть сохранения не загрузилась (${parts.join('; ')}). В файле она осталась как была, копия острова лежит рядом — обновите игру или моды и загрузите остров снова.${held}`
+  if (failed.length) parts.push(t('save.unread.data', { plugins: [...new Set(failed.map((f) => f.owner))].join(', ') }))
+  if (stopped.length) parts.push(t('save.unread.stopped', { plugins: stopped.join(', ') }))
+  if (lost) parts.push(t('save.unread.lost', { count: lost }))
+  const told = t('save.unread', { what: parts.join('; ') })
+  return failed.length || stopped.length ? `${told} ${t('save.unread.held')}` : told
 }
 
 export class SessionManager {
@@ -200,14 +202,22 @@ export class SessionManager {
       g.events.emit('session:started', { loaded: !!save, slot: this.session.slot })
       void g.renderer.warmUp().catch((e) => log.warn('shader warm-up:', e))
       g.time.flushCatchUp() // days that passed while away (plugins are listening now)
-      if (save && (unread.failed.length || unread.lost)) {
-        g.ui.notify(unreadNotice(unread.failed, unread.lost))
+      const stopped = save ? this.stopped(save) : []
+      if (save && (unread.failed.length || unread.lost || stopped.length)) {
+        g.ui.notify(unreadNotice(unread.failed, unread.lost, stopped))
         await keepBackup(this.storage, save).catch((e) => log.warn('the copy of the island as it was read could not be kept:', e))
       }
       log.info(save ? `loaded "${save.meta.name}" (${save.meta.slot})` : `new island, seed ${g.worldConfig.seed}`)
     } finally {
       this.switching = false
     }
+  }
+
+  /** Plugins the save has data of that are here but did not start (their data waits in the save). */
+  private stopped(save: SaveData): string[] {
+    const { states } = this.game.plugins
+    const owners = new Set(Object.keys(save.plugins).map((key) => key.split(':')[0]!))
+    return [...owners].filter((id) => ['failed', 'skipped'].includes(states.get(id)?.state ?? ''))
   }
 
   /** Mods a save was made with that are not working now. */

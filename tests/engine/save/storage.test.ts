@@ -52,6 +52,17 @@ describe('the browser closes the database under the game (an app back from the b
       expect(idb.connections).toHaveLength(5)
     })
 
+  it('several saves go in together or not at all', async () => {
+    const s = new IndexedDbStorage()
+    const old = (slot: string, playTime: number) => ({ meta: { slot, savedAt: 1, playTime } }) as SaveData
+    await s.write(old('island', 1), old('slot2', 2))
+    expect(await s.list()).toHaveLength(2)
+    idb.failNext()
+    await expect(s.write(old('island', 2), old('slot2', 1))).rejects.toThrow()
+    expect((await s.read('island'))?.meta.playTime).toBe(1)
+    expect((await s.read('slot2'))?.meta.playTime).toBe(2)
+  })
+
   it('a save that failed is an error once: the one after it goes over a new connection', async () => {
     const s = new IndexedDbStorage()
     await s.write(save(1))
