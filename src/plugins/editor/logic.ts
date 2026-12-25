@@ -100,6 +100,7 @@ interface JsonSchema {
 }
 
 const COLOR = /^#[0-9a-f]{6}$/i
+export const isColor = (text: string): boolean => COLOR.test(text)
 
 /** Fields of an entry: what its schema knows plus whatever else it holds. `id` is not a field. */
 export function fieldsOf(schema: unknown, entry: Obj): Field[] {
@@ -120,7 +121,7 @@ function kindOf(p: JsonSchema, value: unknown): FieldKind {
   if (type === 'boolean' || typeof value === 'boolean') return 'bool'
   if (type === 'number' || type === 'integer' || typeof value === 'number') return 'number'
   if (type === 'string' || typeof value === 'string') {
-    if (typeof value === 'string' && COLOR.test(value)) return 'color'
+    if (typeof value === 'string' && isColor(value)) return 'color'
     return typeof value === 'string' && value.length > 60 ? 'long' : 'text'
   }
   if (Array.isArray(value) ? value.length > 0 && value.every((x) => typeof x === 'string') : p.items?.type === 'string') return 'lines'
