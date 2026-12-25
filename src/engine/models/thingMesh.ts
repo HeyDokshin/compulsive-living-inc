@@ -1,9 +1,10 @@
 /**
- * How a thing is built from its voxel model (pure, no three.js): soft-edged boxes for angular things,
+ * How a thing is built from its voxel model (pure, no three.js): one solid with soft edges for angular things,
  * plain voxel faces for small ones of many pieces and where asked. Shared by the model library
  * and the triangle budget test.
  */
-import { buildBevelGeometry, shadeParts, splitBoxes } from './bevelMesh'
+import { shadeParts, splitBoxes } from './pieces'
+import { buildSoftVoxels } from './softVoxels'
 import { buildVoxelGeometry, type GeometryData, type VoxelModel } from './voxelModel'
 
 /** `render.models` in the engine config. */
@@ -24,15 +25,14 @@ export interface ThingDef {
   palette: Record<string, string>
 }
 
-/** Soft-edged boxes (or plain voxel faces, see `ModelBuild.maxBoxes`), positions relative to `pivot`. */
+/** One solid with soft edges (or plain voxel faces, see `ModelBuild.maxBoxes`), positions relative to `pivot`. */
 export function buildThing(model: VoxelModel, pivot: [number, number, number], def: ThingDef, b: ModelBuild): GeometryData {
   const parts = partsOf(model, def, b.merge)
-  const boxes = splitBoxes(model, (c) => parts[c]!)
-  if (def.style === 'auto' && boxes.length > b.maxBoxes && isSmall(model, def.scale))
-    // faces merge up to one block, as in the library's plain build
-    return buildVoxelGeometry(model, pivot, Math.max(1, Math.round(1 / def.scale)))
-  for (const box of boxes) box.color = parts[box.color]!
-  return buildBevelGeometry(boxes, pivot, b.bevel)
+  // pieces merge up to one block: longer ones would cut corners on the curved world
+  const longest = Math.max(1, Math.round(1 / def.scale))
+  if (def.style === 'auto' && isSmall(model, def.scale) && splitBoxes(model, (c) => parts[c]!).length > b.maxBoxes)
+    return buildVoxelGeometry(model, pivot, longest)
+  return buildSoftVoxels(model, (c) => parts[c]!, pivot, b.bevel, longest)
 }
 
 /** A thing at most this many blocks across: a small one (a pot, a lamp), not a stall or a house. */
