@@ -78,6 +78,11 @@ export class Adaptation {
   private fresh = true
   private readonly kept = new Map<string, number>()
 
+  /** Does it know the light of the place it is in: from a measurement, or from the last time here? */
+  get settled(): boolean {
+    return !this.fresh || this.kept.has(this.place)
+  }
+
   /** A different place (`key`: the island, a room…), `indoor` or out in the open; false if it is where it was. */
   setPlace(key: string, indoor: boolean): boolean {
     if (key === this.place) return false

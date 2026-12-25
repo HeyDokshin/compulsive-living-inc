@@ -201,10 +201,12 @@ export class SceneLighting {
     this.skyEnvKey = ''
   }
 
-  update(ctx: LightingUpdateContext): void {
+  /** `held`: nothing is drawn in this frame, the room's reflections neither. */
+  update(ctx: LightingUpdateContext, held = false): void {
     this.updateLight(ctx)
     this.updateLamps(ctx.target)
-    this.reflections.update(ctx.dt, this.cfg.fx.reflections, this.ambient)
+    if (held) this.reflections.clock.settled()
+    else this.reflections.update(ctx.dt, this.cfg.fx.reflections, this.ambient)
     if (this.cfg.fx.haze.volume) ctx.hdr?.setLamp(this.outdoors ? undefined : this.bulbs[0])
   }
 

@@ -8,6 +8,7 @@ import type { MaterialService } from '../materials/MaterialService'
  */
 export class MaterialTextures {
   private textures = new Map<string, { texture: DataTexture; version: number }>()
+  private readonly filling = new Set<Promise<void>>()
 
   constructor(
     private materials: MaterialService,
@@ -34,7 +35,8 @@ export class MaterialTextures {
 
   private fill(id: string, size: number, entry: { texture: DataTexture; version: number }): void {
     const version = (entry.version = this.materials.version)
-    void this.materials.render(id, size).then((px) => {
+    const filled = this.materials.render(id, size).then((px) => {
+      this.filling.delete(filled)
       if (!px || entry.version !== version) return
       const tex = entry.texture
       // a new size of picture needs a fresh GPU texture: same object, re-uploaded
@@ -43,6 +45,14 @@ export class MaterialTextures {
       tex.dispose()
       tex.needsUpdate = true
     })
+    this.filling.add(filled)
+  }
+
+  /** Till all that was asked for so far has its picture: nothing is plain grey (or `maxWait` seconds have gone). False: there was nothing to wait for. */
+  async ready(maxWait: number): Promise<boolean> {
+    if (!this.filling.size) return false
+    await Promise.race([Promise.all(this.filling), new Promise((done) => setTimeout(done, maxWait * 1000))])
+    return true
   }
 
   dispose(): void {

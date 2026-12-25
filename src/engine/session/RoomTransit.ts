@@ -5,6 +5,11 @@ import type { Entity } from '../types'
 import { fromCorner, type Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from '../world/Interiors'
 import { VoxelWorld } from '../world/VoxelWorld'
 
+/** Pictures of a new place drawn before the veil opens on it. */
+const FIRST_PICTURES = 2
+/** Seconds more it stays closed, at most, till the eye has got used to the light there. */
+const EYE_WAIT = 1
+
 /**
  * Going into rooms and back out: the veil, the room's own world, where the actor lands, the camera,
  * the light and the sound inside. `Interiors` knows where rooms lie and who is in which; this moves
@@ -86,6 +91,7 @@ export class RoomTransit {
         id ? (room?.icon ?? '🚪') : '🏝️',
         c.veilIn * 1000,
       )
+      this.game.renderer.held = true
       if (id) {
         const t = actor.transform
         this.interiors.enter(id, { x: t.x, y: t.y, z: t.z, rotY: t.rotY })
@@ -107,9 +113,18 @@ export class RoomTransit {
       if (!(await waitForTerrain(this.game.renderer.chunks, c.maxWait))) {
         this.game.title.show('main', t('Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.'))
       }
-      // what the room is drawn with is ready before the veil opens
+      // all the place is drawn with is linked in the background, before any of it is drawn; its floors and walls are painted
+      const painted = this.game.materialTextures.ready(c.maxWait)
       await this.game.renderer.warmUp(c.maxWait)
+      // (and what came while they were: models load by themselves)
+      if (await painted) await this.game.renderer.warmUp(c.maxWait)
+      // the first pictures take long (all of it goes to the GPU, shiny things picture the room): still under the veil
+      this.game.renderer.held = false
+      const till = performance.now() + EYE_WAIT * 1000
+      for (let n = 0; n < FIRST_PICTURES || (this.game.renderer.hdr?.seen === false && performance.now() < till); n++)
+        await new Promise((done) => requestAnimationFrame(done))
     } finally {
+      this.game.renderer.held = false
       if (veiled) this.game.ui.unveil(c.veilOut * 1000)
       this.moving = false
     }

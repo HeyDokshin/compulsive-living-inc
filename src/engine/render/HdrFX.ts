@@ -146,6 +146,11 @@ export class HdrFX {
     return this.ao.enabled
   }
 
+  /** Is the exposure right for the place it is in (else the first measurement will set it, at once)? */
+  get seen(): boolean {
+    return !this.cfg?.adapt.enabled || this.eye.settled
+  }
+
   /** Where the scene is drawn (materials are compiled for it). */
   get sceneTarget() {
     return this.composer.inputBuffer
@@ -261,13 +266,16 @@ export class HdrFX {
     return this.haze !== null
   }
 
-  /** Ground mist (0…1), drifted so far (blocks); and mist pooling by `pools.map` (`pools.amount`, 0…1; see HazeEffect.setPools). None indoors. */
-  setMist(amount: number, drift: number, pools: { map: Texture | null; amount: number; at: Vector4 }): void {
+  private drift = 0
+
+  /** Ground mist (0…1), carried by so much wind since the last frame; and mist pooling by `pools.map` (`pools.amount`, 0…1; see HazeEffect.setPools). None indoors. */
+  setMist(amount: number, wind: number, pools: { map: Texture | null; amount: number; at: Vector4 }): void {
     const look = this.cfg?.mist
     if (!this.haze || !look) return
+    this.drift += wind * look.drift
     this.haze.setMist(amount, look, this.hazeOn)
     this.haze.setPools(pools.map, pools.amount, pools.at, this.hazeOn)
-    this.haze.setMistAir(look.mute, look.light, look.layers, look.scale, drift)
+    this.haze.setMistAir(look.mute, look.light, look.layers, look.scale, this.drift)
   }
 
   /** How strong the colours are (a share of the grade's saturation): an overcast sky mutes them. */
