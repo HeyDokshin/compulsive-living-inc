@@ -44,6 +44,8 @@ export interface GuestDef extends RegistryEntry {
   name: string
   animal: string
   head: string
+  /** Other parts of the body that are their own (a tail, flippers): slot of the rig → model. */
+  parts?: Record<string, string>
   voice: number
   speed: number
   colors: Record<string, string>
@@ -137,6 +139,7 @@ export default definePlugin({
         name: z.string(),
         animal: z.string(),
         head: z.string(),
+        parts: z.record(z.string(), z.string()).optional(),
         voice: z.number().default(320),
         speed: z.number().default(0.028),
         colors: z.record(z.string(), z.string()).default({}),
@@ -211,7 +214,7 @@ export default definePlugin({
       api.entities.spawn({
         name: g.name,
         transform: { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: 0 },
-        model: { shape: 'rig', ref: 'core:chibi', palette: g.colors, parts: { head: g.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        model: { shape: 'rig', ref: 'core:chibi', palette: g.colors, parts: { ...g.parts, head: g.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
         biped: { speed: 0 },
         blobShadow: { radius: 0.34, opacity: 0.3 },
         blocker: { w: 1, d: 1, h: 2 },
