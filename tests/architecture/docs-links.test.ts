@@ -92,3 +92,44 @@ describe('docs and comments point at files that exist', () => {
     expect(stale).toEqual([])
   })
 })
+
+describe('the English guides leave nothing out', () => {
+  const read = (file: string) => readFileSync(resolve(ROOT, file), 'utf8')
+
+  it('the project structure names every plugin, engine folder, tool and workflow', () => {
+    const guide = read('docs/en/project-structure.md')
+    const inside = (dir: string) =>
+      readdirSync(resolve(ROOT, dir), { withFileTypes: true })
+        .filter((e) => !e.name.startsWith('.') && !SKIP_DIRS.has(e.name))
+        .map((e) => ({ path: `${dir}/${e.name}${e.isDirectory() ? '/' : ''}`, name: e.name, folder: e.isDirectory() }))
+    const missing = [
+      ...[...inside('src/plugins'), ...inside('src/engine')].filter((e) => e.folder && !guide.includes(`\`${e.name}\``)),
+      ...inside('tools').filter((e) => !guide.includes(`\`${e.path}\``)),
+      ...inside('.github/workflows').filter((e) => !guide.includes(`\`${e.name}\``)),
+    ].map((e) => e.path)
+    expect(missing).toEqual([])
+  })
+
+  it('the key table has every key and gamepad button the game binds', () => {
+    const guide = read('docs/en/getting-started.md')
+    const [keys, pad] = [new Set<string>(), new Set<string>()]
+    for (const row of guide.split('\n').filter((l) => l.startsWith('|'))) {
+      const [, first = '', second = ''] = row.split('|')
+      for (const m of first.matchAll(/`([^`]+)`/g)) for (const k of m[1]!.split(' ')) keys.add(k)
+      for (const m of second.matchAll(/`(\d+)`/g)) pad.add(m[1]!)
+    }
+    // (as `api.input.action` and the engine's `input.define` name them; the arrows, the numbers and the d-pad are rows of words)
+    const binds = /\.(?:action|define)\([^[\]]*\[((?:'\w+'(?:, )?)+)\]/g
+    const missing = new Set<string>()
+    for (const file of walk(resolve(ROOT, 'src'), (n) => /\.tsx?$/.test(n)))
+      for (const bound of readFileSync(file, 'utf8').matchAll(binds))
+        for (const [, code = ''] of bound[1]!.matchAll(/'(\w+)'/g)) {
+          const key = /^Key([A-Z])$/.exec(code)?.[1] ?? /^(?:F\d+|Space|Enter|Tab|Page\w+)$/.exec(code)?.[0]
+          const button = /^Pad(\d|1[01])$/.exec(code)?.[1]
+          if (key && !keys.has(key)) missing.add(`${key} (${rel(file)})`)
+          if (button && !pad.has(button)) missing.add(`gamepad ${button} (${rel(file)})`)
+        }
+    expect(keys.size).toBeGreaterThan(15)
+    expect([...missing]).toEqual([])
+  })
+})

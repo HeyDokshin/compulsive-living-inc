@@ -66,6 +66,10 @@ it('lowers the counts as files stop using it', () => {
 })
 
 it('adds no file to the list, and no use to a file on it', () => {
-  expect(Object.keys(LOOKS).length).toBeLessThanOrEqual(LISTED)
-  expect(Object.values(LOOKS).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(USES)
+  // (exactly: a pin above the list would leave room to add as much)
+  expect(Object.keys(LOOKS).length, 'the list only gets shorter; then lower LISTED too').toBe(LISTED)
+  expect(
+    Object.values(LOOKS).reduce((a, b) => a + b, 0),
+    'this only goes down: when a file takes fewer chances, lower USES to the sum',
+  ).toBe(USES)
 })

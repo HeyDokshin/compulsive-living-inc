@@ -1,7 +1,7 @@
 /**
  * English coverage (HEY-124): Russian text that sits in the code with no English beside it is counted, file by
  * file, and so is a number or a date formatted for Russia whatever the language. A file may have fewer, never more,
- * and a new file none: `node tools/untranslated.mjs` lists them, `--write` records a lower count.
+ * and a new file none: `node tools/untranslated.mjs` lists them, `--write` records a lower count (and only a lower one).
  */
 import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
@@ -19,6 +19,9 @@ const allowed = JSON.parse(readFileSync(resolve(ROOT, 'tests/architecture/untran
   locales: Record<string, number>
   content: Record<string, number>
 }
+
+/** What the list added up to when this was set. The command above lowers the list; these are lowered now and then, never raised. */
+const MOST = { texts: 671, locales: 0, content: 75 }
 
 describe('the scan for Russian left in the code', () => {
   const english = englishKeys([{ path: 'a.ts', text: "registerStrings('en', { 'Почтовый ящик': 'Mailbox', 'shop.title': 'Shop' })" }])
@@ -129,7 +132,17 @@ describe('English coverage', () => {
   })
 
   it('the recorded counts are the present ones: what was translated stays translated', () => {
-    expect({ texts: now.texts, locales: now.locales, content: packs }, 'run `node tools/untranslated.mjs --write`').toEqual(allowed)
+    expect(
+      { texts: now.texts, locales: now.locales, content: packs },
+      'fewer than recorded: run `node tools/untranslated.mjs --write`; more: give the new texts their English',
+    ).toEqual(allowed)
+  })
+
+  it('the list itself does not grow, by hand either', () => {
+    for (const kind of ['texts', 'locales', 'content'] as const) {
+      const total = Object.values(allowed[kind]).reduce((a, b) => a + b, 0)
+      expect(total, kind).toBeLessThanOrEqual(MOST[kind])
+    }
   })
 
   it('an English entry under a Russian text fills in the same {placeholders}', () => {

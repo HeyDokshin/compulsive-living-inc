@@ -27,7 +27,7 @@ A cosy social sandbox on a voxel island, played in the browser. It runs in real 
 
 - **In the browser:** https://heydokshin.github.io/compulsive-living-inc/
 - **As an installed app:** use the install button at the bottom of the title screen menu (it appears when your browser supports it), or "Add to Home Screen" in Safari. It then works offline.
-- **Download:** get the [latest release](https://github.com/HeyDokshin/compulsive-living-inc/releases/latest). There is a macOS app (unzip it; the first time, right-click → Open) and a single HTML file that opens with a double click on any system.
+- **Download:** get the [latest release](https://github.com/HeyDokshin/compulsive-living-inc/releases/latest). There is a single HTML file that opens with a double click on any system, and a macOS app (unzip it; the first time, right-click → Open). The app is built separately and can join a new release a little later.
 
 The game starts in Russian. To switch, open Settings (the fourth button on the title screen on your first visit), go to the fourth tab, Interface, and pick **English**.
 

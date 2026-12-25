@@ -82,6 +82,11 @@ describe('public SDK', () => {
   it('exports exactly the documented names', () => {
     expect(Object.keys(sdk).sort()).toEqual([...PUBLIC].sort())
   })
+  it.each(['docs/en/modding-reference.md', 'docs/06-modding.md'])('%s names every one of them', (guide) => {
+    // (what is exported, not what a sentence elsewhere happens to say: names stand in backticks, `name` or `name(…)`)
+    const text = readFileSync(resolve(SRC, '..', guide), 'utf8')
+    expect(PUBLIC.filter((name) => !new RegExp(`\`${name}(\\(.*?\\))?\``).test(text))).toEqual([])
+  })
   it('holds nothing of the game itself: src/sdk is one file and takes nothing from src/shared', () => {
     expect(readdirSync(resolve(SRC, 'sdk'))).toEqual(['index.ts'])
     expect(readFileSync(resolve(SRC, 'sdk/index.ts'), 'utf8')).not.toMatch(/shared\//)

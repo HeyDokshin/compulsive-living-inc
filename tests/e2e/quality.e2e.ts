@@ -40,6 +40,7 @@ const SETTLE = 400_000
  * so more of it is drawn; plants in near and far copies): on CI — Medium island 334 calls / 1.57M, the scene
  * 225 / 1.05M; Ultra island 569 / 4.20M, the scene 460 / 3.54M (it is drawn twice with water in view, and now
  * water is in view). The shadow maps did not grow (80 calls). Low and the rooms are as they were.
+ * The Ultra house's shadows are held to 250k (222k when measured): their limit was above the whole frame's.
  * Raise on purpose, with a reason.
  */
 const pass = (calls: number, triangles: number) => ({ calls, triangles })
@@ -54,7 +55,7 @@ const BUDGETS = {
   },
   ultra: {
     island: { calls: 650, triangles: 4_800_000, shadows: pass(140, 1_070_000), scene: pass(530, 4_100_000) },
-    room: { calls: 170, triangles: 320_000, shadows: pass(32, 330_000), scene: pass(66, 100_000) },
+    room: { calls: 170, triangles: 320_000, shadows: pass(32, 250_000), scene: pass(66, 100_000) },
   },
 } as const
 /** Full-screen passes (sky, effects) and the interface's glass: a few quads each, on any level. */
@@ -62,14 +63,15 @@ const QUADS = { post: 40, glass: 6 }
 
 type Budget = (typeof BUDGETS)[keyof typeof BUDGETS]['island' | 'room']
 function within(cost: FrameCost, budget: Budget, label: string): void {
-  expect(cost.calls, `${label}: calls`).toBeLessThan(budget.calls)
-  expect(cost.triangles, `${label}: triangles`).toBeLessThan(budget.triangles)
+  // (the passes first: they say what grew, the whole only that something did)
   for (const name of ['shadows', 'scene'] as const) {
     expect(cost.passes[name].calls, `${label}: ${name} calls`).toBeLessThan(budget[name].calls)
     expect(cost.passes[name].triangles, `${label}: ${name} triangles`).toBeLessThan(budget[name].triangles)
   }
   expect(cost.passes.post.calls, `${label}: full-screen passes`).toBeLessThan(QUADS.post)
   expect(cost.passes.glass.calls, `${label}: glass`).toBeLessThan(QUADS.glass)
+  expect(cost.calls, `${label}: calls`).toBeLessThan(budget.calls)
+  expect(cost.triangles, `${label}: triangles`).toBeLessThan(budget.triangles)
 }
 
 for (const [level, budget] of Object.entries(BUDGETS)) {

@@ -4,7 +4,8 @@
  *
  *   node tools/untranslated.mjs            how many, file by file and pack by pack
  *   node tools/untranslated.mjs <file>…    the texts themselves, with their lines (of a pack of content: the texts)
- *   node tools/untranslated.mjs --write    record the present counts (tests/architecture/untranslated.json)
+ *   node tools/untranslated.mjs --write    record lower counts (tests/architecture/untranslated.json); more Russian is refused
+ *                                          (a list with the marks of a merge, or gone, is compared with the last commit's)
  *
  * A text counts when it has Russian letters, is not in a comment or in a `registerStrings('ru', …)` dictionary, and
  * is not itself a key of an English entry (`'Почтовый ящик': 'Mailbox'`, in a dictionary or in a `*.en.json`). Also counted: numbers and dates
@@ -12,6 +13,7 @@
  * dictionary or in a file of English under the Russian text (`src/plugins/<plugin>/<what>.en.json`). tests/architecture/i18n-coverage.test.ts holds every file to its
  * recorded count: fewer is fine, more is not.
  */
+import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -247,6 +249,27 @@ export function contentReport(packs, english) {
   return found
 }
 
+/**
+ * The recorded counts to compare with: the list as it lies there, or, when a merge left its marks in it or it is
+ * gone, the one of the last commit. Null: neither can be read.
+ * @param {string} root
+ * @param {string} path
+ * @returns {{ texts: Record<string, number>; locales: Record<string, number>; content: Record<string, number> } | null}
+ */
+function recorded(root, path) {
+  const committed = () => spawnSync('git', ['show', `HEAD:./${path}`], { cwd: root, encoding: 'utf8' }).stdout
+  for (const text of [() => readFileSync(join(root, path), 'utf8'), committed]) {
+    try {
+      return JSON.parse(text())
+    } catch {
+      // the next one
+    }
+  }
+  return null
+}
+
+const sum = (/** @type {Record<string, number>} */ counts) => Object.values(counts).reduce((a, b) => a + b, 0)
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('..', import.meta.url))
   /** @returns {Array<{ path: string; text: string }>} */
@@ -264,7 +287,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const content = contentReport(packs, everyEnglish)
   const args = process.argv.slice(2)
   if (args[0] === '--write') {
-    writeFileSync(join(root, 'tests/architecture/untranslated.json'), `${JSON.stringify({ texts: found, locales, content }, null, 2)}\n`)
+    const list = 'tests/architecture/untranslated.json'
+    const now = { texts: found, locales, content }
+    const was = recorded(root, list)
+    if (!was) {
+      console.error(`${list} cannot be read, nor can the last commit's: take one side of the merge (git checkout --ours ${list}), then run this again`)
+      process.exit(1)
+    }
+    let refused = false
+    for (const kind of /** @type {const} */ (['texts', 'locales', 'content'])) {
+      // a file split in two takes its texts to a new place: that is said aloud, but only a larger sum is refused
+      const grown = Object.entries(now[kind]).filter(([path, count]) => count > (was[kind][path] ?? 0))
+      for (const [path, count] of grown) console.error(`${kind}: ${path}: ${count} (was ${was[kind][path] ?? 0})`)
+      if (sum(now[kind]) <= sum(was[kind])) continue
+      refused = true
+      console.error(`${kind}: ${sum(now[kind])} in all, ${sum(was[kind])} recorded: give the new ones their English`)
+    }
+    if (refused) process.exitCode = 1
+    else writeFileSync(join(root, list), `${JSON.stringify(now, null, 2)}\n`)
   } else if (args.length) {
     for (const want of args) {
       const source = sources.find((s) => s.path === want.replaceAll('\\', '/'))
@@ -275,7 +315,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   } else {
     for (const [path, count] of Object.entries(found).sort((a, b) => b[1] - a[1])) console.log(`${String(count).padStart(4)}  ${path}`)
-    const sum = (/** @type {Record<string, number>} */ counts) => Object.values(counts).reduce((a, b) => a + b, 0)
     for (const [path, count] of Object.entries(content).sort((a, b) => b[1] - a[1])) console.log(`${String(count).padStart(4)}  ${path}`)
     console.log(`\n${sum(found)} Russian texts without English in ${Object.keys(found).length} files; ${sum(locales)} numbers or dates formatted for 'ru-RU'`)
     console.log(`${sum(content)} Russian texts without English in ${Object.keys(content).length} packs of content`)

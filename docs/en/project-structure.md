@@ -39,8 +39,12 @@ Folders in `src/engine/`, by what they do.
 | `plugins` | loading plugins, and the `api` object they receive |
 | `mods` | finding, checking and running mods |
 | `content`, `config` | reading data files and settings |
+| `engineConfig` | the engine's own settings and their defaults, one schema per file |
 | `save` | save format, storage and migrations |
 | `time` | clock, calendar and seasons |
+| `deeds` | what somebody did (a catch, a gift, a talk), told to every plugin |
+| `control` | who holds the player's controls: a scene, a photo, a window |
+| `headless` | the game without a screen, for tests |
 | `util` | small shared helpers |
 
 **World**
@@ -80,13 +84,13 @@ The game picks up every folder in `src/plugins/` that has an `index.ts` or `inde
 | Area | Plugins |
 |---|---|
 | Player and items | `player` `characters` `wardrobe` `emotes` `items` `tools` `energy` `storage` `ladder` `push` |
-| Land and nature | `terrain` `water` `boulders` `nature` `flora` `meadow` `garden` `farm` `weeds` `trails` `landscaping` `piers` |
-| Sky and seasons | `weather` `sky` `night` `seasons` `snow` `motes` `ambience` |
+| Land and nature | `terrain` `water` `boulders` `nature` `flora` `meadow` `garden` `farm` `weeds` `trails` `landscaping` `piers` `drifts` |
+| Sky and seasons | `weather` `sky` `night` `seasons` `snow` `puffs` `motes` `ambience` |
 | Finding things | `fishing` `bugs` `minerals` `treasure` `bottles` `balloons` `collection` `museum` |
-| Home and making | `decor` `house` `rooms` `crafting` `workshops` `kitchen` |
+| Home and making | `decor` `house` `rooms` `crafting` `workshops` `kitchen` `patterns` |
 | Trade and mail | `economy` `shop` `mail` |
-| Neighbours and stories | `villagers` `stories` `visitors` `scenes` `cutscene` `faces` `voices` `quests` `lighthouse` `onboarding` |
-| Events and trips | `events` `festivals` `projects` `expeditions` `daily` |
+| Neighbours and stories | `villagers` `stories` `visitors` `scenes` `cutscene` `faces` `voices` `quests` `lighthouse` `onboarding` `administration` |
+| Events and trips | `events` `festivals` `projects` `expeditions` `daily` `rating` |
 | Interface | `hud` `minimap` `phone` `editor` |
 
 Most plugins follow the same pattern:
@@ -138,7 +142,11 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
 | `tools/size.mjs` | compares build sizes |
+| `tools/e2e-shares.mjs` | shares the browser tests out among GitHub's runners by how long each takes |
+| `tools/untranslated.mjs` | lists Russian text that has no English; `--write` records that there is less of it |
 | `tools/pwa.ts` | icons and offline copy for the installable web app |
+| `tools/icons/` | the logo and the script that makes the app's icons from it |
+| `tools/glbInfo.mjs` | what a 3D model file costs once loaded |
 | `tools/models/` | Python and Node scripts that make and prepare 3D models |
 
 ## GitHub workflows
@@ -146,7 +154,8 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | File | When | What |
 |---|---|---|
 | `test.yml` | every push and pull request | checks; on pull requests also the release rule, build, browser tests, old saves and size |
-| `publish.yml` | push to `main` | raises the version from `changes/`, then publishes the web version and the release |
+| `publish.yml` | push to `main` | raises the version from `changes/`, then publishes the web version and the release with the one-file game |
+| `mac-app.yml` | `publish.yml` starts it; by hand with a tag | builds the macOS app and adds it to that release; the release does not wait for it |
 | `nightly.yml` | every night | everything, in Chromium, WebKit and Firefox |
 | `security.yml` | pull requests that touch code, `main`, Mondays | known vulnerabilities in packages |
 

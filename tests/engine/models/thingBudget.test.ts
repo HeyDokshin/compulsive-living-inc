@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
-import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { buildThing, isSmall, type ModelBuild } from '../../../src/engine/models/thingMesh'
-import { defaultPivot, parseLayers } from '../../../src/engine/models/voxelModel'
+import { buildVoxelGeometry, defaultPivot, parseLayers } from '../../../src/engine/models/voxelModel'
 import { repoJson5, repoPath } from '../../helpers/content'
 
 /** The packs whose models may be round: creatures, what they wear (the workshops sew clothes too), trees. Every other pack is a set of things. */
@@ -23,7 +23,23 @@ const BUDGET = (small: boolean) => (small ? 8000 : 48000)
 /** As the game builds them, before anyone tunes it (look.ts hands these to the model library). */
 const BUILD: ModelBuild = EngineConfigSchema.parse({}).render.models
 
-const models = PACKS.flatMap(modelsOf).filter((d) => d.layers && !d.round && d.style !== 'blocks')
+const models = PACKS.flatMap(modelsOf).filter((d) => d.layers && !d.round)
+
+/** What a model costs, built the way ModelGeometries builds its style (plain voxels with the rims of Ultra: the dearer way). */
+const triangles = (d: ModelDef) => {
+  const m = parseLayers(d.layers!, d.palette)
+  const pivot = d.pivot ?? defaultPivot(m)
+  const g =
+    d.style === 'blocks'
+      ? buildVoxelGeometry(m, pivot, Math.max(1, Math.round(1 / d.scale)), true)
+      : buildThing(m, pivot, { style: d.style, scale: d.scale, parts: d.parts, palette: d.palette }, BUILD)
+  return { tris: g.index.length / 3, budget: BUDGET(isSmall(m, d.scale)) }
+}
+const overBudget = (defs: ModelDef[]) =>
+  defs.flatMap((d) => {
+    const { tris, budget } = triangles(d)
+    return tris > budget ? [`${d.id}: ${tris}`] : []
+  })
 
 describe('things built from voxels', () => {
   it('keeps a small thing of many pieces in plain voxel faces: rounded off it looks like soap', () => {
@@ -73,22 +89,22 @@ describe('things built from voxels', () => {
     expect(rounded.map((d) => d.id)).toEqual([])
   })
 
-  it('finds the models', () => expect(models.length).toBeGreaterThan(50))
+  it('finds the models, plain voxels among them', () => {
+    expect(models.filter((d) => d.style === 'blocks').length).toBeGreaterThan(50)
+    expect(models.filter((d) => d.style !== 'blocks').length).toBeGreaterThan(50)
+  })
 
   it('stays within its triangle budget', () => {
-    const over: string[] = []
-    for (const d of models) {
-      const m = parseLayers(d.layers!, d.palette)
-      const g = buildThing(
-        m,
-        d.pivot ?? defaultPivot(m),
-        { style: d.style === 'bevel' ? 'bevel' : 'auto', scale: d.scale, parts: d.parts, palette: d.palette },
-        BUILD,
-      )
-      const tris = g.index.length / 3
-      if (tris > BUDGET(isSmall(m, d.scale))) over.push(`${d.id}: ${tris}`)
-    }
-    expect(over).toEqual([])
+    expect(overBudget(models)).toEqual([])
+  })
+
+  it('would find a small thing in plain voxels with too noisy a surface', () => {
+    // 22 voxels to a side, two colours by turns, every other voxel of the skin missing: no two faces merge
+    const at = (x: number, y: number, z: number) => ((x + y + z) % 2 ? ([x, y, z].some((c) => c % 21 === 0) ? '.' : 'a') : 'b')
+    const side = Array.from({ length: 22 }, (_, i) => i)
+    const layers = side.map((y) => side.map((z) => side.map((x) => at(x, y, z)).join('')))
+    const noisy = ModelDefSchema.parse({ id: 'test:noisy', scale: 1 / 32, style: 'blocks', palette: { a: '#d05030', b: '#3060d0' }, layers })
+    expect(overBudget([noisy])).toEqual([expect.stringMatching(/^test:noisy: \d{5}$/)])
   })
 })
 
