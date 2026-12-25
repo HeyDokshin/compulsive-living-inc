@@ -3,6 +3,7 @@
  * they walk there, come up to say hello, water flowers and answer the player's emotes.
  */
 import { t, voiceLine, type Cell, type Entity, type PluginApi } from '@sdk'
+import { coast, stroll, turnBy } from '@shared/stroll'
 import type { VillagersConfig } from './config'
 import type { VillagerRegistries } from './registries'
 import { activityAt, endings, fill, pickLine, type Situation } from './talk'
@@ -19,6 +20,9 @@ const SIDES: ReadonlyArray<readonly [number, number]> = [
 
 /** What shows over a neighbour's head on an ordinary day (a note twice as often). */
 const IDLE_EMOTES = ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note']
+
+/** Speed (blocks/s) their walk clip is made for. */
+const PACE = 3.1
 
 interface Deps extends Pick<VillagerRegistries, 'defs' | 'personalities' | 'lines' | 'activities'> {
   cfg: VillagersConfig
@@ -216,8 +220,9 @@ export function setupRoutine(
       // (from outside nobody is seen through their walls; in a room only its host is near, and they are up)
       if (!inRoom && (!b || b.asleep || b.home)) continue
       if (Math.hypot(npc.transform.x - entity.transform!.x, npc.transform.z - entity.transform!.z) > cfg.emoteRadius) continue
-      npc.transform.rotY = Math.atan2(entity.transform!.x - npc.transform.x, entity.transform!.z - npc.transform.z)
-      if (b) Object.assign(b, { path: [], wait: 2.5, hail: false })
+      const look = Math.atan2(entity.transform!.x - npc.transform.x, entity.transform!.z - npc.transform.z)
+      if (b) Object.assign(b, { path: [], wait: 2.5, hail: false, look })
+      else npc.transform.rotY = look
       answers.push({ npc, id: reply[Math.floor(api.random() * reply.length)]!, in: 0.5 + api.random() * 0.7 })
     }
   })
@@ -236,12 +241,28 @@ export function setupRoutine(
     },
   })
   const player = () => api.entities.player()
+  const pace = { speed: 0, gather: 0, turn: 0, corner: 0, arrive: 0 }
+  /** Standing: the last of the walk runs out, and they turn to what they look at. */
+  const stand = (npc: Npc, b: Brain, dt: number) => {
+    const t = npc.transform
+    if (b.v > 0) b.v = coast(t, b.v, pace, dt)
+    else if (b.look !== undefined) {
+      t.rotY = turnBy(t.rotY, b.look, cfg.lookRate * dt)
+      if (t.rotY === b.look) b.look = undefined
+    }
+    npc.biped!.speed = b.v / PACE
+  }
   api.systems.add({
     id: 'brains',
     outdoors: true, // the island waits while you're in a room
     phase: 'update',
     run: ({ dt }) => {
       searchesThisTick = 0
+      pace.speed = cfg.walkSpeed
+      pace.gather = cfg.gather
+      pace.turn = cfg.turnRate
+      pace.corner = cfg.corner
+      pace.arrive = cfg.arrive
       hailIn -= dt
       const pl = player()
       const hour = api.time.hour
@@ -255,7 +276,10 @@ export function setupRoutine(
         if (!b) {
           // in the house (a save made at night): asleep there until the morning wakes them
           const asleep = Math.abs(t.x - home.transform.x) < 1.5 && Math.abs(t.z - home.transform.z) < 1.5
-          brains.set(npc, (b = { path: [], wait: api.random() * 2, activity: asleep ? 'sleep' : '', asleep, emoteIn: api.random() * cfg.emoteEvery, steps: 0 }))
+          brains.set(
+            npc,
+            (b = { path: [], v: 0, wait: api.random() * 2, activity: asleep ? 'sleep' : '', asleep, emoteIn: api.random() * cfg.emoteEvery, steps: 0 }),
+          )
         }
         const busy = talkingTo === npc || held.has(npc.villager.id)
         if (b.up && !busy) b.up = Math.max(0, b.up - dt)
@@ -281,6 +305,10 @@ export function setupRoutine(
             b.asleep = false
             b.home = false
           }
+        }
+        if (b.home || b.asleep) {
+          b.v = 0
+          b.look = undefined
         }
         if (b.home) {
           npc.biped!.speed = 0
@@ -318,19 +346,19 @@ export function setupRoutine(
         // in a conversation: stand and look at the player
         if (busy && pl) {
           const face = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
-          t.rotY = api.services.find('cutscene:talk')?.cheat(face) ?? face
-          npc.biped!.speed = 0
+          b.look = api.services.find('cutscene:talk')?.cheat(face) ?? face
+          stand(npc, b, dt)
           continue
         }
         const next = b.path[0]
         if (!next) {
-          npc.biped!.speed = 0
+          stand(npc, b, dt)
           if (b.hail) {
             b.hail = false
             b.wait = 4
             const r = resident(npc.villager.id)
             if (pl && r && Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z) < 4) {
-              t.rotY = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
+              b.look = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
               r.hailDay = api.time.dayIndex
               const greeting = line(v, r, 'hail')
               emotes()?.say(npc, greeting)
@@ -343,7 +371,7 @@ export function setupRoutine(
           if ((b.wait -= dt) > 0) continue
           if (b.water) {
             // water the flower through the interaction matrix, temporarily equipping the watering can
-            t.rotY = Math.atan2(b.water.x + 0.5 - t.x, b.water.z + 0.5 - t.z)
+            b.look = Math.atan2(b.water.x + 0.5 - t.x, b.water.z + 0.5 - t.z)
             const prevEq = npc.inventory?.equipped ?? null
             if (npc.inventory) npc.inventory.equipped = 0
             const ctx = api.interactions.at(npc, b.water.x, b.water.z)
@@ -356,7 +384,7 @@ export function setupRoutine(
             continue
           }
           if (b.face) {
-            t.rotY = Math.atan2(b.face.x - t.x, b.face.z - t.z)
+            b.look = Math.atan2(b.face.x - t.x, b.face.z - t.z)
             b.face = undefined
             b.wait = 4 + api.random() * 8
             continue
@@ -365,32 +393,15 @@ export function setupRoutine(
           if (!b.path.length && !b.asleep) b.wait = 1 + api.random() * 3
           continue
         }
-        // walk to the next cell center; wait if the player is right there
-        const tx = next.x + 0.5
-        const tz = next.z + 0.5
-        const dx = tx - t.x
-        const dz = tz - t.z
-        const dist = Math.hypot(dx, dz)
-        if (pl && Math.hypot(pl.transform.x - tx, pl.transform.z - tz) < 0.6) {
-          npc.biped!.speed = 0
-          continue
-        }
-        const step = cfg.walkSpeed * dt
-        if (dist <= step) {
-          t.x = tx
-          t.z = tz
-          b.path.shift()
-        } else {
-          t.x += (dx / dist) * step
-          t.z += (dz / dist) * step
-        }
-        const want = Math.atan2(dx, dz)
-        const turn = Math.atan2(Math.sin(want - t.rotY), Math.cos(want - t.rotY))
-        t.rotY += turn * Math.min(1, dt * 10)
+        // on along the way; wait if the player is right there
+        b.look = undefined
+        const blocked = pl && Math.hypot(pl.transform.x - next.x - 0.5, pl.transform.z - next.z - 0.5) < 0.6
+        b.v = blocked ? coast(t, b.v, pace, dt) : stroll(t, b.path, b.v, pace, dt)
         const gy = api.walk.floorAt(t.x, t.z)
         t.y += (gy - t.y) * Math.min(1, dt * 12)
-        npc.biped!.speed = cfg.walkSpeed / 3.1
-        if ((b.steps += step) >= cfg.stride) {
+        npc.biped!.speed = b.v / PACE
+        if (blocked) continue
+        if ((b.steps += b.v * dt) >= cfg.stride) {
           b.steps = 0
           const sound = blocks.get(api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z)))?.sounds?.step
           if (sound) api.audio.play(sound, { at: t, volume: cfg.stepVolume })

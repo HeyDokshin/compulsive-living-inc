@@ -112,6 +112,7 @@ it('one who is there already, or has only something to look at, turns to it', ()
     v.activities.register({ id: 'mymod:view', place: () => place } as never)
     v.brain()
     v.brain()
+    v.brain() // (they turn, they don't snap round)
     expect(v.npc.transform!.rotY).toBe(0)
   }
 })
