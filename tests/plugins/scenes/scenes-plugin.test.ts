@@ -1,0 +1,140 @@
+/** The scenes plugin itself: one scene at a time, whoever asks for the next one and whenever they do. */
+import { describe, expect, it, vi } from 'vitest'
+import scenes, { type PlayOptions, type Scenes } from '../../../src/plugins/scenes'
+import { fakeControl, fakeGame, nothing } from '../../helpers/fakeApi'
+
+type System = { id: string; run(ctx: { dt: number; time: number }): void }
+const CAST = { who: { name: 'Кто-то', voice: 300, speed: 0.03 } }
+
+function stage() {
+  const g = fakeGame()
+  const systems: System[] = []
+  const control = fakeControl()
+  const disposers: Array<() => void> = []
+  g.services['player:control'] = { walking: false, stop: () => undefined, walkTo: () => false }
+  Object.assign(g.api, {
+    control,
+    systems: { add: (s: System) => void systems.push(s) },
+    input: { device: { value: 'keyboard' }, on: () => undefined, keyLabel: (a: string) => a },
+    render: nothing,
+    onDispose: (fn: () => void) => void disposers.push(fn),
+    log: { warn: () => undefined, error: () => undefined },
+  })
+  g.load(scenes)
+  g.player(1)
+  const reg = g.registry('scenes:scripts')
+  reg.register(
+    {
+      id: 'test:task',
+      cast: CAST,
+      steps: [
+        { task: 'do', text: 'Сделай' },
+        { say: 'who', text: 'Готово' },
+      ],
+    } as never,
+    'test',
+  )
+  reg.register(
+    {
+      id: 'test:line',
+      cast: CAST,
+      steps: [
+        { say: 'who', text: 'Раз' },
+        { say: 'who', text: 'Два' },
+      ],
+    } as never,
+    'test',
+  )
+  reg.register({ id: 'test:pause', cast: CAST, steps: [{ wait: 1 }] } as never, 'test')
+  reg.register({ id: 'test:run', cast: CAST, steps: [{ run: 'act' }, { wait: 1 }] } as never, 'test')
+  const log: string[] = []
+  g.events.on('scenes:started', ({ id }) => void log.push(`start ${id}`))
+  g.events.on('scenes:ended', ({ id, skipped }) => void log.push(`end ${id}${skipped ? ' skipped' : ''}`))
+  const service = g.services['scenes:play'] as Scenes
+  /** Whatever was promised by now has happened. */
+  const settle = async () => {
+    for (let i = 0; i < 50; i++) await Promise.resolve()
+  }
+  const frame = async (seconds: number) => {
+    systems.find((s) => s.id === 'scene')!.run({ dt: seconds, time: 0 })
+    await settle()
+  }
+  const holds = () => control.holds.list().map((h) => h.reason)
+  return { g, service, log, settle, frame, holds, dispose: () => disposers.forEach((f) => f()) }
+}
+const never: PlayOptions = { tasks: { do: { check: () => false } } }
+
+describe('a scene asked for while another plays', () => {
+  for (const [when, first, opts] of [
+    ['a task of the player’s', 'test:task', never],
+    ['a line', 'test:line', {}],
+    ['a pause', 'test:pause', {}],
+  ] as const)
+    it(`skips it during ${when}, begins once it is over, and leaves the player free`, async () => {
+      const s = stage()
+      const one = s.service.play(first, opts)
+      await s.settle()
+      expect(s.service.current.value).toBe(first)
+      const two = s.service.play('test:pause')
+      await s.settle()
+      expect(s.log).toEqual([`start ${first}`, `end ${first} skipped`, 'start test:pause'])
+      expect(await one).toEqual({ skipped: true })
+      expect(s.service.current.value).toBe('test:pause')
+      expect(s.holds().sort()).toEqual(['scenes:play', 'scenes:stage'])
+      await s.frame(2)
+      expect(await two).toEqual({ skipped: false })
+      expect(s.service.current.value).toBeNull()
+      expect(s.holds()).toEqual([])
+    })
+
+  it('several asked for at once play one after another', async () => {
+    const s = stage()
+    const all = Promise.all([s.service.play('test:task', never), s.service.play('test:pause'), s.service.play('test:pause')])
+    await s.settle()
+    expect(s.log).toEqual(['start test:task'])
+    s.service.skip()
+    await s.settle()
+    await s.frame(2)
+    await s.frame(2)
+    expect(await all).toEqual([{ skipped: true }, { skipped: false }, { skipped: false }])
+    expect(s.log).toEqual(['start test:task', 'end test:task skipped', 'start test:pause', 'end test:pause', 'start test:pause', 'end test:pause'])
+    expect(s.holds()).toEqual([])
+  })
+
+  it('by an action of its own, which waits for the other to end, comes after it', async () => {
+    for (const late of [false, true]) {
+      const s = stage()
+      const after = vi.fn()
+      const act = async () => {
+        if (late) await Promise.resolve()
+        await s.service.play('test:pause')
+        after()
+      }
+      void s.service.play('test:run', { actions: { act } })
+      await s.settle()
+      expect(s.log).toEqual(['start test:run', 'end test:run skipped', 'start test:pause'])
+      expect(after).not.toHaveBeenCalled()
+      await s.frame(2)
+      expect(after).toHaveBeenCalledTimes(1)
+      expect(s.holds()).toEqual([])
+    }
+  })
+
+  it('does not begin when the plugin is gone, or the player, by the time the first has ended', async () => {
+    const s = stage()
+    void s.service.play('test:task', never)
+    await s.settle()
+    const next = s.service.play('test:pause')
+    s.dispose()
+    expect(await next).toEqual({ skipped: true })
+    expect(s.log).toEqual(['start test:task', 'end test:task skipped'])
+
+    const p = stage()
+    void p.service.play('test:task', never)
+    await p.settle()
+    const other = p.service.play('test:pause')
+    p.g.entities.clear()
+    expect(await other).toEqual({ skipped: true })
+    expect(p.holds()).toEqual([])
+  })
+})
