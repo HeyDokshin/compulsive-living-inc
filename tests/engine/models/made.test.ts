@@ -279,6 +279,31 @@ describe('what a made thing is of', () => {
     expect(face.filter((v, i) => i % 3 === 2 && v > 0).length).toBeGreaterThan(3)
   })
 
+  it('puts a picture on the outside of a paper, all over it', () => {
+    const paper = { is: 'sheet', strips: 'c', corners: [[-2, 6, 0], [2, 6, 0], [2, 0, 0], [-2, 0, 0]], curl: [0, 0, 1, 0], face: 'test:note' } // prettier-ignore
+    const [{ data }] = build([paper], { face: () => [100, 50, 40, 60] }) as [MadeGroup]
+    const shown = data.position.flatMap((_, i) => (i % 3 === 0 && data.face[i + 2] ? [i / 3] : []))
+    expect(shown.length).toBeGreaterThan(0)
+    for (const i of shown) {
+      expect(data.normal[i * 3 + 2]).toBeGreaterThan(0)
+      // (where the corner has curled it leans a little aside)
+      expect(Math.abs(data.face[i * 3]! - 120 - data.position[i * 3]! * 10)).toBeLessThan(1.5)
+      expect(data.face[i * 3 + 1]).toBeGreaterThanOrEqual(50)
+      expect(data.face[i * 3 + 1]).toBeLessThanOrEqual(110)
+    }
+  })
+
+  it('goes without what comes with a picture it has not, and the rest is as it was', () => {
+    const board = { is: 'board', key: 'w', from: [-4, 1, 0], to: [4, 1, 0], size: [2, 1] }
+    const note = { is: 'group', needs: 'test:note', shapes: [{ is: 'panel', key: 'c', at: [0, 2, 0], size: [2, 2], face: 'test:note' }, { is: 'board', key: 'w', from: [0, 4, 0], to: [0, 5, 0], size: [1, 1] }] } // prettier-ignore
+    const last = { ...board, from: [-4, 8, 0], to: [4, 8, 0] }
+    const corners = (g: MadeGroup[]) => g.reduce((n, { data }) => n + data.position.length / 3, 0)
+    const [all, bare] = [build([board, note, last]), build([board, note, last], { without: (id) => id === 'test:note' })]
+    expect(corners(bare)).toBe(corners(build([board, last])))
+    // (the last board keeps its own grain and size)
+    expect(bare[0]!.data.position.slice(-30)).toEqual(all[0]!.data.position.slice(-30))
+  })
+
   it('is lighter from far away', () => {
     const shapes = Object.values(SHAPES).map(({ shape }) => ({ key: 'w', ...shape }))
     const count = (fine: number) => build(shapes, { fine }).reduce((n, g) => n + triangles(g.data), 0)

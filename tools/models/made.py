@@ -82,10 +82,10 @@ def cushion(key, at, size, corner=None, puff=None, dent=None, piping=None, turn=
     return _shape('cushion', key, at=at, turn=turn, size=size, corner=corner, puff=puff, dent=dent, piping=piping, **kw)
 
 
-def sheet(strips, corners, sag=None, folds=None, scallop=None, curl=None, thickness=None, rows=None, **kw):
+def sheet(strips, corners, sag=None, folds=None, scallop=None, curl=None, thickness=None, rows=None, face=None, **kw):
     """corners: top left, top right, bottom right, bottom left, seen from outside; curl: how far each has curled up."""
     folds = {'count': folds[0], 'depth': folds[1]} if folds else None
-    return _shape('sheet', None, strips=strips, corners=corners, sag=sag, folds=folds, scallop=scallop, curl=curl, thickness=thickness, rows=rows, **kw)
+    return _shape('sheet', None, strips=strips, corners=corners, sag=sag, folds=folds, scallop=scallop, curl=curl, thickness=thickness, rows=rows, face=face, **kw)
 
 
 def leaf(key, at, length, width, yaw=None, rise=None, curl=None, cup=None, outline=None, **kw):

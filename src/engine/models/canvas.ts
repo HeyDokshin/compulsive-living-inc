@@ -59,8 +59,11 @@ const INSIDE = [0, 0.3, 0.5, 0.7, 1]
 /** How far from its corner a sheet curls (a share of its width and its height added up). */
 const CURL = 0.6
 
-/** A corner of a sheet: where, its normal, its palette character, how near a seam, and where it is on the flat sheet. */
-export type SheetCorner = (p: P3, n: P3, key: string, seam: number, at: P3, side: P3) => number
+/**
+ * A corner of a sheet: where, its normal, its palette character, how near a seam, and where it is on the flat sheet;
+ * `share`, on its outside: how far across and down it is (0…1).
+ */
+export type SheetCorner = (p: P3, n: P3, key: string, seam: number, at: P3, side: P3, share?: readonly [number, number]) => number
 
 /** One sheet, handed over corner by corner and triangle by triangle. */
 export function buildSheet(s: SheetDef, vertex: SheetCorner, tri: (a: number, b: number, c: number) => void): void {
@@ -103,7 +106,16 @@ export function buildSheet(s: SheetDef, vertex: SheetCorner, tri: (a: number, b:
             const u = (i + Math.min(1 - 1e-6, t)) / n
             const m = normalAt(u, v)
             const edge = side > 0 && ((t === 0 && i > 0) || (t === 1 && i < n - 1)) ? 1 : 0
-            return vertex(add(at(u, v), m, (side * s.thickness) / 2), [m[0] * side, m[1] * side, m[2] * side], key, edge, [u * across, v * down, 0], [0, 0, 1])
+            const share = side > 0 ? ([u, v] as const) : undefined
+            return vertex(
+              add(at(u, v), m, (side * s.thickness) / 2),
+              [m[0] * side, m[1] * side, m[2] * side],
+              key,
+              edge,
+              [u * across, v * down, 0],
+              [0, 0, 1],
+              share,
+            )
           }),
         )
       }

@@ -309,13 +309,14 @@ function cushion(s: ShapeOf<'cushion'>, solid: Solid, { fine, paint }: Making): 
 /** A side this long drawn in so that all of them come in by as much, whatever their length. */
 const mixTo = (k: number, side: number, half: number) => 1 - ((1 - k) * half) / (side / 2)
 
-function sheet(s: ShapeOf<'sheet'>, solid: Solid, { fine, paint }: Making): void {
+function sheet(s: ShapeOf<'sheet'>, solid: Solid, { fine, paint, face }: Making): void {
   let held = s.strips[0]!
+  const rect = s.face ? face(s.face) : null
   buildSheet(
     { ...s, rows: Math.max(1, Math.round(s.rows * Math.min(1, fine * 1.2))) },
-    (p, n, key, seam, own, side) => {
+    (p, n, key, seam, own, side, share) => {
       if (key !== held) paint((held = key))
-      return solid.corner(p, n, { own, side, seam, edge: 0 })
+      return solid.corner(p, n, { own, side, seam, edge: 0, face: rect && share ? [rect[0] + share[0] * rect[2], rect[1] + share[1] * rect[3], 1] : undefined })
     },
     (a, b, c) => solid.tri(a, b, c),
   )
