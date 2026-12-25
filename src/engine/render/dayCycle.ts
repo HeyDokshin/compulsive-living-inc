@@ -41,6 +41,14 @@ export function sunHour(hour: number, sunrise: number, sunset: number): number {
   return (KEY_SUNSET + ((since - day) / (24 - day)) * (24 - (KEY_SUNSET - KEY_SUNRISE))) % 24
 }
 
+/** How far the night has come at an hour of light (0: the sun is up … 1: an hour and a half after it is down). */
+export function nightShare(hour: number): number {
+  const h = ((hour % 24) + 24) % 24
+  const k = Math.min(1, Math.max(0, (h > KEY_SUNSET ? h - KEY_SUNSET : KEY_SUNRISE - h) / DUSK))
+  return k * k * (3 - 2 * k)
+}
+const DUSK = 1.5
+
 /** A reusable result object (sampleLight writes into it — no allocations per frame). */
 export function createLightState(): LightState {
   return {
