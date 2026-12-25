@@ -92,7 +92,7 @@ registerStrings('ru', {
   'lh.q.bugs': 'Поймать насекомых — светлячки любят маяки: {count}',
   'lh.q.donate': 'Подарить музею находку для витрины маяка',
   'lh.q.invite': 'Позвать соседей на зажжение — подарить подарки: {count}',
-  'lh.q.evening': 'Вечером (после 18:00) прийти к маяку',
+  'lh.q.evening': 'Прийти к маяку вечером, после заката',
 
   // --- finds: name and Efim's note on the atlas page
   'lh.f.anchor': 'Якорь в песке',
@@ -285,7 +285,7 @@ registerStrings('en', {
   'lh.q.bugs': 'Catch bugs — fireflies love lighthouses: {count}',
   'lh.q.donate': 'Donate a find to the museum for the lighthouse case',
   'lh.q.invite': 'Invite the neighbours to the lighting — give gifts: {count}',
-  'lh.q.evening': 'Come to the lighthouse in the evening (after 18:00)',
+  'lh.q.evening': 'Come to the lighthouse in the evening, after sunset',
 
   'lh.f.anchor': 'Anchor in the sand',
   'lh.f.anchor.note': '“The anchor of my first boat. I tied the boat to it — the storm took the boat. The anchor stayed: faithful.”',

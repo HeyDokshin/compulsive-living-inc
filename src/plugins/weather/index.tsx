@@ -224,7 +224,8 @@ export default definePlugin({
         tint.copy(tintGoal)
       }
       if (def.waters) rained.set(api.time.dayIndex, true)
-      const night = api.time.hour < 6 || api.time.hour >= 19
+      // (by the light: the sun is up from 6 to 18 of its hours, whenever that is on the clock)
+      const night = api.time.sunHour < 6 || api.time.sunHour >= 18
       const temp = moment ? Math.round(moment.temp) : null
       const s = shown.value
       if (s?.def !== def || s.night !== night || s.temp !== temp) shown.value = { def, night, temp }
@@ -357,7 +358,7 @@ export default definePlugin({
           groups.length === 1
             ? t('Весь день {v}', { v: t(groups[0]![1].name).toLowerCase() })
             : groups.map(([w, d]) => `${w.join(t(' и '))} ${t(d.name).toLowerCase()}`).join(', ')
-        return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.' }
+        return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.', today: true }
       },
     })
     api.commands.register({

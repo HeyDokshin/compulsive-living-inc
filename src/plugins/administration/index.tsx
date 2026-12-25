@@ -8,6 +8,7 @@
  * `villagers:office` and `villagers:tourists`, of buildings through their own services.
  */
 import { definePlugin, signal, t, z, type Signal } from '@sdk'
+import { drawOnPlot } from '@shared/smallPlot'
 import { arrivals, pageCount, pageOf, priceOf, type CatalogDef } from './catalog'
 import { funded, give, loadOffice, nextLevel, noFund, payable, type Cost, type LevelDef, type OfficeState } from './logic'
 import './strings'
@@ -163,7 +164,7 @@ export default definePlugin({
       for (const e of offices) {
         // no room anywhere: it stays the size it was, drawn as small as its plot lets it
         if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the island office to grow')
-        else api.render.views.setModel(e, model())
+        drawOnPlot(api, e, model(), { w: cfg.width, d: cfg.depth })
       }
       grown()
     })

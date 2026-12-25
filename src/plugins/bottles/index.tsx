@@ -242,8 +242,9 @@ export default definePlugin({
           return {
             icon: '🍾',
             text: t('Пропущенных бутылок с рецептами: {missed} — откройте их в телефоне («{APP_NAME}»).', { missed, APP_NAME: t(APP_NAME) }),
+            today: true,
           }
-        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.') }
+        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.'), today: true }
       },
     })
 

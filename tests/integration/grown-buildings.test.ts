@@ -150,6 +150,65 @@ it('a grown building that has no room where it stood goes to the nearest free pl
   expect(all(game).some((e) => e.name === 'bench')).toBe(true)
 }, 60_000)
 
+/** The player's things all over the island, a few steps from each other, and round these buildings: no `room` for a bigger one. */
+function crowd(game: HeadlessGame, round: Built[], room: { w: number; d: number }) {
+  const { sizeX, sizeZ } = game.world.island
+  const put = (x: number, z: number, floor?: number) => {
+    const y = game.placement.fits(x, z, { anywhere: true }) ?? floor
+    if (y !== undefined) game.entities.spawn({ name: 'bench', transform: { x: x + 0.5, y, z: z + 0.5, rotY: 0 }, blocker: { w: 1, d: 1, h: 1 } } as Entity)
+  }
+  const free = () => game.placement.find({ x: sizeX / 2, z: sizeZ / 2 }, room, 0)
+  let things = 0
+  for (let at = free(); at && things < 1500; at = free(), things++) put(at.x + (room.w >> 1), at.z + (room.d >> 1), at.y)
+  expect(free()).toBeNull()
+  for (const b of round) {
+    const p = plot(b)
+    for (let x = p.x - 1; x <= p.x1; x++) for (let z = p.z - 1; z <= p.z1; z++) if (x < p.x || x >= p.x1 || z < p.z || z >= p.z1) put(x, z)
+  }
+}
+/** A command of the console. */
+const run = (game: HeadlessGame, name: string, ...args: string[]) =>
+  game.commands
+    .all()
+    .find((c) => c.name === name)!
+    .run(args, {} as never)
+/** How big the model is drawn (its longest side, in blocks: see `ModelLibrary.createVoxel`), of how big it is made. */
+function shareOf(game: HeadlessGame, b: Built): number {
+  const def = game.registries.get('models').get(b.model!.ref!) as unknown as { scale: number }
+  return (b.model!.scale ?? def.scale) / def.scale
+}
+
+it('a shop and an office with no room to grow anywhere are drawn as small as the plots they keep, and as big as now once there is room', async () => {
+  const game = await headless({ plugins, contentFiles, configFiles: { ...configFiles, ...OLD }, island: { seed: 7 } })
+  game.tick(50)
+  crowd(game, [one(game, 'shopStall'), one(game, 'office')], { w: 7, d: 5 })
+  const load = async () => {
+    expect(await game.sessions.save()).not.toBeNull()
+    for (const path of Object.keys(OLD)) game.config.setFileData(/config\/(\w+)\.json5$/.exec(path)![1]!, {})
+    await game.sessions.load()
+    game.tick(50)
+  }
+  const share = (b: Built) => shareOf(game, b)
+  await load()
+  const small = { shop: one(game, 'shopStall'), office: one(game, 'office') }
+  expect([small.shop.blocker.w, small.shop.blocker.d, small.office.blocker.w, small.office.blocker.d]).toEqual([3, 2, 4, 4]) // (stuck, both)
+  expect(share(small.shop)).toBeCloseTo(2 / 5) // of 7 × 5 on 3 × 2
+  expect(share(small.office)).toBeCloseTo(4 / 7) // of 7 × 6 on 4 × 4
+  // still as small after another load
+  await load()
+  expect(share(one(game, 'shopStall'))).toBeCloseTo(2 / 5)
+
+  for (const e of all(game).filter((x) => x.name === 'bench')) game.entities.despawn(e)
+  await load()
+  for (const [component, size] of [
+    ['shopStall', [7, 5]],
+    ['office', [7, 6]],
+  ] as const) {
+    const b = one(game, component)
+    expect([b.blocker.w, b.blocker.d], component).toEqual(size)
+    expect(share(b), component).toBe(1)
+  }
+}, 120_000)
 /** The player's house and the neighbours' homes as they were before they grew by a cell. */
 const SMALL: Record<string, string> = { '/config/villagers.json5': '{ homeSize: 3 }', '/config/house.json5': '{ size: 4 }' }
 const smaller = async (seed: number) => {
@@ -255,6 +314,26 @@ it.each([7, 4242, 42])(
   },
   60_000,
 )
+
+it('homes and the house with no room to grow are drawn as small as the plots they keep, also when the house gets its next level', async () => {
+  const game = await smaller(7)
+  crowd(game, [one(game, 'home'), ...homesOf(game)], { w: 3, d: 3 })
+  await opened(game)
+  const sizes = () => ({
+    house: [one(game, 'home').blocker.w, shareOf(game, one(game, 'home'))],
+    homes: homesOf(game).map((h) => [h.blocker.w, shareOf(game, h)]),
+  })
+  expect(homesOf(game).length).toBeGreaterThan(1)
+  expect(sizes()).toEqual({ house: [4, 4 / 5], homes: homesOf(game).map(() => [3, 3 / 4]) })
+  const tent = one(game, 'home').model!.ref
+  await run(game, 'house', 'level', '2')
+  expect(one(game, 'home').model!.ref).not.toBe(tent)
+  expect(shareOf(game, one(game, 'home'))).toBeCloseTo(4 / 5)
+
+  for (const e of all(game).filter((x) => x.name === 'bench')) game.entities.despawn(e)
+  await opened(game)
+  expect(sizes()).toEqual({ house: [5, 1], homes: homesOf(game).map(() => [4, 1]) })
+}, 120_000)
 
 it.each([7, 4242, 20260101, 1, 42, 12345])(
   'island %i: no building stands before the door of the shop or the office',

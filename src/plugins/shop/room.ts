@@ -224,13 +224,13 @@ export function setupShopRoom(
     for (const d of dressed) d.obj.visible = !d.wall || !wallIsCut(d.wall, yaw)
     if (lightFor !== api.render.lights.max) layLight()
     if (light) {
-      const shine = eveningAt(api.time.hour, opts.pools.from, opts.pools.full) * opts.pools.strength
+      const shine = eveningAt(api.time.sunHour, opts.pools.from, opts.pools.full) * opts.pools.strength
       light.mesh.visible = shine > 0.005
       light.mat.color.set(opts.lamps.color).multiplyScalar(shine)
     }
     if (!api.render.lights.max) return
     const { day, night, reach, color } = opts.lamps
-    const dark = (1 + Math.cos((api.time.hour / 24) * Math.PI * 2)) / 2
+    const dark = (1 + Math.cos((api.time.sunHour / 24) * Math.PI * 2)) / 2
     lampColor.set(color)
     for (const l of lanterns) if (!l.wall || !wallIsCut(l.wall, yaw)) api.render.lights.add(l.x, l.y, l.z, lampColor, day + (night - day) * dark, reach)
   }

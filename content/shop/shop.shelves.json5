@@ -5,7 +5,7 @@
 // (0 = all, −1 = not there yet); without it the shelf is the same at every level (the permanent ones).
 {
   entries: [
-    { id: 'shop:daily', name: 'Поделки дня', tag: '#decor:pieces', exclude: ['#decor:unique', '#decor:combo', '#decor:combo_rare'], count: 3, levels: [3, 6, 12, 16, 16], stock: 1, markup: 1.3, order: 10 },
+    { id: 'shop:daily', name: 'Поделки дня', tag: '#decor:pieces', exclude: ['#decor:unique', '#decor:rare', '#decor:combo', '#decor:combo_rare'], count: 3, levels: [3, 6, 12, 16, 16], stock: 1, markup: 1.3, order: 10 },
     { id: 'shop:special', name: 'Особый товар', tag: '#decor:rare', count: 1, levels: [-1, -1, 1, 1, 1], stock: 1, markup: 1.2, order: 11 },
     // furniture in finishes of one's own choosing (the combinations of decor.finishes.json5), a new one every day
     { id: 'shop:custom', name: 'На заказ', tag: '#decor:combo', count: 1, levels: [-1, 1, 1, 1, 1], stock: 1, markup: 1.2, order: 12 },

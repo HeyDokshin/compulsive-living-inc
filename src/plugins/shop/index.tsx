@@ -7,6 +7,7 @@
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
 import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry, registerStrings } from '@sdk'
+import { drawOnPlot } from '@shared/smallPlot'
 import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
 import { ShowSchema, type ShowDef } from './showing'
@@ -113,7 +114,7 @@ export const Config = z.object({
   keeperApart: z.number().min(0.2).max(2).default(0.8).meta({ label: 'keeper apart', step: 0.05 }),
   keeperRadius: z.number().min(0.05).max(0.5).default(0.3).meta({ label: 'keeper radius', step: 0.05 }),
   followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
-  /** The room's lanterns: their color, how bright by day and at midnight, how far they light (blocks). */
+  /** The room's lanterns: their color, how bright by day and in the middle of the night, how far they light (blocks). */
   lanternColor: z.string().default('#ffc27a').meta({ label: 'lantern color', color: true }),
   lanternDay: z.number().min(0).max(4).default(1.1).meta({ label: 'lanterns by day', step: 0.05 }),
   lanternNight: z.number().min(0).max(4).default(1.3).meta({ label: 'lanterns at night', step: 0.05 }),
@@ -121,7 +122,7 @@ export const Config = z.object({
    * hour has it), how warm (0…1). */
   nightAmbient: z.number().min(0).max(4).default(1.5).meta({ label: 'room at night', step: 0.05 }),
   nightWarm: z.number().min(0).max(1).default(0.7).meta({ label: 'warm at night', step: 0.05 }),
-  /** Pools of lamplight painted on the floor and the tops: how bright, when they come on, when they are full. */
+  /** Pools of lamplight painted on the floor and the tops: how bright, when they come on, when they are full (hours of light: the sun sets at 18, see `api.time.sunHour`). */
   pools: z
     .object({
       strength: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
@@ -326,7 +327,7 @@ export default definePlugin({
       for (const e of stalls()) {
         // no room anywhere: it stays the size it was, drawn as small as its plot lets it
         if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the shop to grow')
-        else api.render.views.setModel(e, stallModel())
+        drawOnPlot(api, e, stallModel(), { w: cfg.width, d: cfg.depth })
       }
     })
 

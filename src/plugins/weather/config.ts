@@ -140,7 +140,8 @@ export const Config = z.object({
     .prefault({}),
   /** Mist pooling of a still night: how thick at most (0…1); where (see pools.ts: how far round a hollow is
    * measured and how deep it fills, how far water's mist reaches, how thick a wood makes it and over how far);
-   * and when (hours it gathers from, lies full from, lifts from and is gone by; the wind that blows it away). */
+   * and when (hours of light, the sun up at 6 and down at 18: it gathers from, lies full from, lifts from and is
+   * gone by; the wind that blows it away). */
   pools: z
     .object({
       most: z.number().min(0).max(1).default(0.75).meta({ label: 'night mist', step: 0.05 }),

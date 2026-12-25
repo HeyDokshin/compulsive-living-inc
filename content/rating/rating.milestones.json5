@@ -4,13 +4,13 @@
   entries: [
     { id: 'rating:star_1', stars: 1, gift: { item: 'meadow:bush', count: 3 } },
     { id: 'rating:star_2', stars: 2, bells: 1500 },
-    { id: 'rating:star_3', stars: 3, gift: { item: 'decor:planter_default', count: 1 } },
+    { id: 'rating:star_3', stars: 3, gift: { item: 'decor:planter_clay', count: 1 } },
     { id: 'rating:star_4', stars: 4, bells: 4000 },
     { id: 'rating:star_5', stars: 5, gift: { item: 'decor:stone_lantern_default', count: 1 } },
     { id: 'rating:star_6', stars: 6, bells: 8000 },
-    { id: 'rating:star_7', stars: 7, gift: { item: 'decor:wind_chime_default', count: 1 } },
+    { id: 'rating:star_7', stars: 7, gift: { item: 'decor:wind_chime_mint', count: 1 } },
     { id: 'rating:star_8', stars: 8, bells: 15000 },
-    { id: 'rating:star_9', stars: 9, gift: { item: 'decor:mushroom_lamp_default', count: 1 } },
+    { id: 'rating:star_9', stars: 9, gift: { item: 'decor:mushroom_lamp_cream', count: 1 } },
     { id: 'rating:star_10', stars: 10, bells: 30000 },
   ],
 }

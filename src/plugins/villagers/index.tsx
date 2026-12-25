@@ -140,7 +140,7 @@ export default definePlugin({
       minor: true,
       of: 'villagerHome',
     })
-    const { door, site, placeHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
+    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
       cfg,
       defs,
       outfits,
@@ -259,8 +259,7 @@ export default definePlugin({
         const id = home.villagerHome.id
         const ref = houseOf(cfg.houses, id, defs.get(id)?.building)
         if (!home.model || !state.value.residents[id] || state.value.residents[id].tent || home.model.ref === ref) continue
-        home.model.ref = ref
-        api.render.views.refresh(home)
+        drawHome(home, ref)
       }
       // bodies or homes lost (content changed): put them back
       for (const id of Object.keys(state.value.residents)) {
@@ -500,7 +499,7 @@ export default definePlugin({
         const st = state.value
         const news = st.news
         st.news = []
-        if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' ') }
+        if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' '), today: true }
         const asks = Object.entries(st.residents)
           .filter(([, r]) => r.request)
           .map(([id]) => t(defs.get(id)?.name ?? id))
@@ -536,6 +535,7 @@ export default definePlugin({
       homeOf,
       npcOf,
       door,
+      drawHome,
       site,
       houseFor: (id) => houseOf(cfg.houses, id, defs.get(id)?.building),
       outside: (npc) => {
