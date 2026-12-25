@@ -89,8 +89,9 @@ export const GROUND_PUDDLES = `
             float rt = fract(uTime * (0.8 + 0.6 * rh) + rh * 17.0);
             vec2 rd = fract(rq) - 0.35 - 0.3 * vec2(vHash(rc + 5.1), vHash(rc + 8.3));
             float rl = length(rd);
-            float wave = rl - rt * 0.36;
-            rippleSlope += rd / max(rl, 1e-3) * sin(clamp(wave * 34.0, -3.1416, 3.1416)) * (1.0 - rt) * step(vHash(rc + 11.9), 0.35 + uRain * 0.5) * 0.45;
+            // (no two drops alike: some rings go wider)
+            float wave = rl - rt * mix(0.18, 0.36, vHash(rc + 21.3));
+            rippleSlope += rd / max(rl, 1e-3) * sin(clamp(wave * 34.0, -3.1416, 3.1416)) * (1.0 - rt) * (1.0 - rt) * smoothstep(0.0, 0.08, rt) * step(vHash(rc + 11.9), 0.35 + uRain * 0.5) * 0.5;
           }
           rippleSlope *= puddle;
           groundRelief = mix(groundRelief, 0.5, puddle);

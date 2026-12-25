@@ -101,7 +101,8 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     const wardrobe = (p?.wardrobe ?? []).filter((o) => {
       const outfit = outfits.get(o)
       if (!outfit) return false
-      if (outfit.parts.wrap) return !!v.skin && api.registry('models').get(v.skin)?.skinned?.attachment?.slot === 'wrap'
+      const place = v.skin ? api.registry('models').get(v.skin)?.skinned?.attachment : undefined
+      if (outfit.parts.wrap) return place?.slot === 'wrap' && !place.own
       return !v.skin || !!v.skins?.[o]
     })
     r.today = dayLook(v, { moods: p?.moods ?? {}, wardrobe, changeChance: cfg.changeChance, seed: api.world.seed, day })

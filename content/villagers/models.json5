@@ -43,7 +43,7 @@
       { color: '#0a0a0c', is: 'gloss', from: 1.26, to: 1.38 }, { color: '#d8a63a', is: 'metal', from: 1.6, to: 1.8 }, { color: '#98251d', is: 'wool', from: 0.7, to: 1.2 },
       { color: '#efdcc0', is: 'wool', from: 0.7, to: 1.17 }, { color: '#5e3f25', is: 'leather', from: 0.2, to: 1.1 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.096, 0.064], scale: [0.12, 0.112, 0.124] }, height: 1.55, light: 'villagers:iriska_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.096, 0.064], scale: [0.12, 0.112, 0.124], own: true }, height: 1.55, light: 'villagers:iriska_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
       soft: [
         { bone: 'spine005', from: [0.33, 1.52, -0.01], to: [0.365, 1.87, -0.01], size: [0.06, 0.1, 0.09], mirror: true, freq: 3.6, most: 12 },
         { bone: 'spine', from: [0, 0.42, -0.25], to: [-0.55, 0.2, -0.38], size: [0.2, 0.28, 0.2], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },

@@ -210,6 +210,8 @@ export const ModelDefSchema = z.looseObject({
           bone: z.string().min(1),
           at: Vec3,
           scale: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
+          /** The model wears one of its own there already: it is not put on for a day's look. */
+          own: z.boolean().default(false),
           /** Degrees it tilts at most as the body moves under it. */
           tilt: z.number().min(0).max(45).default(7),
         })
