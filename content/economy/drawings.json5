@@ -1,0 +1,12 @@
+// Pictures on the things of the market (src/engine/models/drawings.ts).
+[
+  {
+    // the tag on the sell box: a leaf like the one on its coin, and a price scribbled out for a better one
+    id: 'economy:price', size: [46, 58],
+    ink: [
+      { d: 'M23 5A3 3 0 1 0 23.1 5Z', fill: '#8f6040' },
+      { d: 'M10 24L26 20M10 20L26 25', line: '#a58a6c', width: 2 },
+      { d: 'M23 48C12 44 12 34 22 28C33 34 34 44 23 48ZM23 50V36', fill: '#8fbe68', line: '#4f7d3a', width: 2 },
+    ],
+  },
+]

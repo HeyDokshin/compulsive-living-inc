@@ -1044,6 +1044,7 @@
     id: 'villagers:photo',
     scale: 0.0625,
     palette: {"f": "#c99560", "b": "#a6d8f0", "s": "#c99a70", "e": "#2a2230"},
+    surface: { f: 'wood', b: 'paper', s: 'paper', e: 'paper' },
     layers: [
       ['...ff...', 'ffffffff', '........', '........'],
       ['...ff...', 'fbbbbbbf', '........', '........'],

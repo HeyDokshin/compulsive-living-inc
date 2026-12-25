@@ -182,6 +182,7 @@ def put(path, *models):
     for m in models:
         id = re.search(r"id: '([^']+)'", m).group(1)
         found = re.search(r"^  \{\n(?:    //[^\n]*\n)*    id: '" + re.escape(id) + r"',.*?^  \},\n", text, re.S | re.M)
+        found = found or re.search(r'^  \{ ?"?id"?: [\'"]' + re.escape(id) + r'[\'"][^\n]*\n', text, re.M)
         if found:
             text = text[:found.start()] + m + '\n' + text[found.end():]
         else:

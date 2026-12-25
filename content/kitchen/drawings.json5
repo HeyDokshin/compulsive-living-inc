@@ -1,0 +1,11 @@
+// Pictures on the kitchen's things (src/engine/models/drawings.ts).
+[
+  {
+    // a jar's label: a berry in a wreath, a line for the year
+    id: 'kitchen:label', size: [36, 32],
+    ink: [
+      { d: 'M3 3H33V29H3Z', line: '#c98a5a', width: 1.5 }, { d: 'M18 21C10 16 12 9 18 11C24 9 26 16 18 21Z', fill: '#d9534a' },
+      { d: 'M18 11L13 7M18 11L23 7M18 11V6', line: '#5b9650', width: 2 }, { d: 'M9 25H27', line: '#8a7460', width: 1.5 },
+    ],
+  },
+]

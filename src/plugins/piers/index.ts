@@ -5,7 +5,7 @@
  * become such piers when the island is loaded.
  */
 import { definePlugin, z, type WaterObstacle } from '@sdk'
-import { groups, pieces, renewOldPiers, type DeckCell, type Part } from './layout'
+import { groups, inWater, pieces, renewOldPiers, type Bulk, type DeckCell, type Part } from './layout'
 
 export interface PierDeck {
   /** A cell of a pier: one stands on it at `y`. */
@@ -65,6 +65,19 @@ export default definePlugin({
 
     api.services.provide('piers:deck', { lay: (x, y, z) => void api.world.setBlock(x, y - 1, z, DECK) })
 
+    // the water runs round the posts once it is known how thick they are
+    const bulk = new Map<Part, Bulk>()
+    const measure = () => {
+      for (const part of ['post', 'mooring', 'leg'] as const)
+        void api.render.models.info(`piers:${part}`).then((model) => {
+          if (!model) return
+          bulk.set(part, model)
+          touch()
+        })
+    }
+    api.events.on('content:loaded', measure)
+    measure()
+
     const build = () => {
       clear()
       const w = api.world
@@ -102,29 +115,10 @@ export default definePlugin({
       const places = new Map<Part, Array<{ x: number; y: number; z: number; rotY: number }>>()
       const land = (x: number, z: number, y: number) => w.surfaceY(x, z) === y && w.getBlock(x, y - 1, z) !== DECK
       const obstacles: WaterObstacle[] = []
-      for (const { part, ...at } of pieces(cells, land, cfg)) {
-        places.set(part, [...(places.get(part) ?? []), at])
-        if (inside !== null || (part !== 'leg' && part !== 'post' && part !== 'mooring')) continue
-        const model = api.registry('models').get(`piers:${part}`)
-        const layers = model?.layers
-        if (!model || !layers?.length) continue
-        const scale = model.scale
-        const width = layers[0]?.[0]?.length ?? 1,
-          depth = layers[0]?.length ?? 1
-        const halfW = (width * scale) / 2,
-          halfD = (depth * scale) / 2
-        const c = Math.cos(at.rotY),
-          s = Math.sin(at.rotY)
-        const outline = [
-          [-halfW, -halfD],
-          [halfW, -halfD],
-          [halfW, halfD],
-          [-halfW, halfD],
-        ].map(([x, z]) => ({
-          x: at.x + x! * c + z! * s,
-          z: at.z - x! * s + z! * c,
-        }))
-        obstacles.push({ x: at.x, z: at.z, radius: Math.hypot(halfW, halfD), low: at.y, high: at.y + layers.length * scale, outline })
+      for (const at of pieces(cells, land, cfg)) {
+        places.set(at.part, [...(places.get(at.part) ?? []), at])
+        const model = bulk.get(at.part)
+        if (inside === null && model) obstacles.push(inWater(at, model))
       }
       if (inside === null) api.services.find('terrain:water')?.setObstacles?.('piers', obstacles)
       for (const [part, list] of places) group.add(api.render.models.instanced(`piers:${part}`, list))

@@ -14,6 +14,7 @@ import os
 
 from made import put
 from scarecrow import scarecrow
+from surfaces import surfaces
 from voxgrid import refine
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -416,9 +417,28 @@ def pumpkin_lantern():
     return v
 
 
+# What their colours are made of: as a rule (wood, earth, flowers and faces of the photos), and each thing's own.
+USUAL = 'wd wood, enarbcgsykoOl plain'
+SURFACE = {
+    'paper_lantern': 'pPl paper',
+    'lights_lantern': 'mr metal, l plain',
+    'garland': 'n wicker, abcl plain',
+    'snow_light': 'cl plain',
+    'bulb_crate': 'o plain',
+    'birdhouse': 'w painted, r painted',
+    'paper_boat': 'pPl paper, f cloth',
+    'bunting': 'n wicker, abcl cloth',
+    'guitar': 'nW wood',
+    'firefly_jar': 'r metal, n plain',
+    'harvest_basket': 'wd wicker',
+    'sheaf': 'sy wicker, r cloth',
+}
+
+
 def model(name, v, palette):
     # drawn 16 voxels to a block, written twice as fine in plain voxel faces
-    return {'id': f'festivals:{name}', 'scale': 0.03125, 'style': 'blocks', 'palette': palette, 'layers': layers(refine(v))}
+    surface = surfaces(palette, SURFACE.get(name, ''), USUAL)
+    return {'id': f'festivals:{name}', 'scale': 0.03125, 'style': 'blocks', 'palette': palette, 'surface': surface, 'layers': layers(refine(v))}
 
 
 models = [
@@ -456,6 +476,7 @@ def dump(ms):
         out.append(f"    scale: {m['scale']},")
         out.append(f"    style: '{m['style']}',")
         out.append(f"    palette: {json.dumps(m['palette'])},")
+        out.append(f"    surface: {json.dumps(m['surface'])},")
         out.append('    layers: [')
         for layer in m['layers']:
             out.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')

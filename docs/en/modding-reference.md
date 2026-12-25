@@ -108,12 +108,13 @@ Two registries are filled from code, because their entries contain functions: `i
 | `made` | | boards, turned pieces, cloth and panels instead of voxels: see [made things](#made-things) |
 | `plant` | | stalks, leaves, fruit and loose earth, moved by the wind: see [plants](#plants) |
 | `glow` | | letters that light up at dusk: `{ w: 1 }` |
+| `surface` | | what each letter of a voxel thing is made of: `{ w: 'wood', m: 'metal' }`. What isn't named is guessed from its colour, often wrongly: grey becomes stone, beige becomes wood |
 
 A model's front faces the last row of each layer. Files from [MagicaVoxel](https://ephtracy.github.io) in `content/models/` need no entry of their own.
 
 #### Made things
 
-`made` builds a model the way a joiner would: boards with their edges taken off, turned legs, bent wire, cushions, cloth and cut-out panels. It needs no `layers`. Lengths are voxels; `x` and `z` count from the middle of the thing, `y` from the ground, and the front looks to +z. The telescope (`content/projects/models.json5`) and the mailbox (`content/house/models.json5`) are worked examples.
+`made` builds a model the way a joiner would: boards with their edges taken off, turned legs, bent wire, cushions, cloth and cut-out panels. It needs no `layers`. Lengths are voxels; `x` and `z` count from the middle of the thing, `y` from the ground, and the front looks to +z. The telescope (`content/projects/models.json5`), the mailbox (`content/house/models.json5`) and the furniture (`content/decor/models.json5`) are worked examples.
 
 ```json5
 {
@@ -129,7 +130,7 @@ A model's front faces the last row of each layer. Files from [MagicaVoxel](https
 }
 ```
 
-Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
+Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `flame` (fire: it shines by day as well), `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
 
 | Shape | Fields |
 |---|---|
@@ -144,9 +145,13 @@ Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `clot
 
 Every shape but `group` takes `tone`, and every one but `group` and `sheet` a palette letter, `key`. Any shape takes `mirror: 'x' | 'z' | 'xz'`, `repeat: { count, step, turn, about }` and `needs: 'my_mod:note'` (the picture it comes with, see below).
 
-- `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass.
+- `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass. In the `palette` of an item or an entity `'own'` instead of a colour keeps the model's.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
 - `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
+
+A piece's light at night is `glow: { color, size, x, y, z, flicker }`; `x`, `y`, `z` say where in the thing it is (blocks from the middle of its foot, the front to `+z`; 0, 1, 0 by default).
+
+A piece of furniture (`decor:pieces`) can bring parts to life by itself with `moves: { lantern: { as: 'sway' } }`: `sway` swings in the wind (and hangs still indoors), `fire` licks like a flame, `hour` and `minute` are hands that follow the game's time (`shows`: the hour they are drawn at, `0` by default). Only the pieces nearest to the camera swing (`moving` in the settings of `decor`); clocks always go.
 
 #### Plants
 

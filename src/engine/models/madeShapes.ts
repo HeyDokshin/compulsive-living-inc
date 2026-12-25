@@ -13,7 +13,7 @@ const TINY = 0.35
 const SEEN_ROUND = 0.15
 
 /** Sides a shape names itself: fewer in a copy seen from far away. */
-const named = (sides: number | undefined, fine: number) => sides && (fine < COARSE ? Math.max(Math.min(5, sides), Math.round(sides * 0.6)) : sides)
+const named = (sides: number | undefined, fine: number) => sides && (fine < COARSE ? Math.max(Math.min(4, sides), Math.round(sides * 0.6)) : sides)
 /** The sides of something round, by its radius (voxels). */
 const sidesFor = (r: number, fine: number) => Math.max(5, Math.min(28, Math.round((5 + 6 * Math.sqrt(r)) * fine)))
 
@@ -110,7 +110,8 @@ function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
   if (line[0]![0] > 1e-3) line.unshift([0, line[0]![1]])
   if (line.at(-1)![0] > 1e-3) line.push([0, line.at(-1)![1]])
   const points = rounded(line, fine < COARSE ? 0 : s.edge, false, s.edge >= SEEN_ROUND && widest > 0.8)
-  const sides = (s.flat ? s.sides : named(s.sides, fine)) ?? Math.max(s.ribs ? s.ribs.count * (fine < COARSE ? 1 : 3) : 0, sidesFor(widest * Math.max(...s.oval), fine))
+  const sides =
+    (s.flat ? s.sides : named(s.sides, fine)) ?? Math.max(s.ribs ? s.ribs.count * (fine < COARSE ? 1 : 3) : 0, sidesFor(widest * Math.max(...s.oval), fine))
   solid.frame = within(solid.frame, frameAlong(s.at, s.along))
   const flatRolled = UNROLLED.has(solid.kind)
   // (a basket's withies go round it, not up)

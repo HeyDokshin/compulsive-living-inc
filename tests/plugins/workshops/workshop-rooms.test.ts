@@ -199,11 +199,12 @@ it('builds nonempty Three.js models that fit their pedestals and the artisan ais
     }
   library.clear()
 })
-it("draws the workshops' goods in voxels: a smooth shape is only for what has no voxels of its own", () => {
+it("draws the workshops' goods in voxels, unless they are made of cloth and boards: a smooth shape is only for what has no voxels of its own", () => {
   const defs = ModelDefSchema.array().parse(file('models'))
   for (const b of trades)
     for (const id of b.recipes) {
       const def = defs.find((d) => d.id === id)!
+      if (def.made) continue
       expect(def.layers, id).toBeTruthy()
       expect(def.sdf, id).toBeUndefined()
       // plain voxel faces, not rounded off

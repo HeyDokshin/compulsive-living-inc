@@ -58,8 +58,6 @@ def wide_bed(p, c):
 FIRST = {
     'bed': ('Cozy_Wooden_Bed', 4000, bed),
     'chest': ('Wooden_Treasure_Chest', 2600, chest),
-    'coffee_table': ('Golden_Oak_Table', 1600, lambda p, c: np.where(p[:, 2] < 0.295, 1, 0)),
-    'stool': ('Wooden_Stool', 1800, lambda p, c: np.where(p[:, 2] < 0.565, 1, 0)),
     'table_lamp': ('Classic_Wooden_Table_Lamp', 1800, lamp),
 }
 MORE = {
@@ -69,15 +67,7 @@ MORE = {
     'wide_bed': ('Serene_Haven_Bed', 4000, wide_bed),
     'pouf': ('Honeywood_Stool', 1800, lambda p, c: np.where(p[:, 2] > 0.11, 1, 0)),
     'mushroom_lamp': ('Mushroom_Glow_Lamp', 1400, lambda p, c: np.where((p[:, 2] > 0.27) | (np.hypot(p[:, 0], p[:, 1]) > 0.3) & (p[:, 2] > 0), 1, 0)),
-    'sideboard': ('Rounded_Reed_Sideboard', 2000, by_colour()),
-    'low_bench': ('Nordic_Oak_Bench', 2200, lambda p, c: np.where(p[:, 2] < 0.2, 1, 0)),
-    'rack': ('Wooden_Storage_Shelf', 2000, by_colour()),
 }
-
-
-def legs(below, longer):
-    """Everything under `below` drawn out so many times."""
-    return lambda p: np.where(p[:, 2] < below, below + (p[:, 2] - below) * longer, p[:, 2])
 
 
 def pole(p, lo=-0.6, hi=0.1, longer=3.3):
@@ -89,11 +79,11 @@ def pole(p, lo=-0.6, hi=0.1, longer=3.3):
 
 
 # The same things in other proportions (and the same picture).
-SHAPES = {'table': ('coffee_table', legs(0.17, 1.77)), 'bar_stool': ('stool', legs(0.5, 1.81)), 'floor_lamp': ('table_lamp', pole)}
+SHAPES = {'floor_lamp': ('table_lamp', pole)}
 # Pack → its things, those told by colour (specks go with what is around them), other proportions.
 PACKS = {
     'furniture.glb': (FIRST, {'bed'}, SHAPES),
-    'furniture_more.glb': (MORE, {'rocking_chair', 'hearth_chair', 'cloud_chair', 'wide_bed', 'sideboard', 'rack'}, {}),
+    'furniture_more.glb': (MORE, {'rocking_chair', 'hearth_chair', 'cloud_chair', 'wide_bed'}, {}),
 }
 THINGS, SPECKLED, SHAPES = PACKS[os.path.basename(out)]
 

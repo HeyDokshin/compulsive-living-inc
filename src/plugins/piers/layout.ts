@@ -1,5 +1,7 @@
 /** What a pier's deck stands on (pure, tested in tests/plugins/piers/piers.test.ts), and the piers of older islands, built of plank blocks. */
 
+import type { WaterObstacle } from '@sdk'
+
 export interface Cell {
   x: number
   z: number
@@ -24,6 +26,35 @@ export interface Sizes {
   /** How far below the deck's top a post's and a leg's models begin. */
   postDrop: number
   legDrop: number
+}
+
+/** How big a model is and what it is drawn from, in its own units (`api.render.models.info`). */
+export interface Bulk {
+  size: readonly [number, number, number]
+  pivot: readonly [number, number, number]
+  scale: number
+}
+
+/** What a post or a leg is to the water that runs round it: its box, turned as it stands. */
+export function inWater(at: Piece, { size, pivot, scale }: Bulk): WaterObstacle {
+  const halfW = (size[0] * scale) / 2
+  const halfD = (size[2] * scale) / 2
+  const c = Math.cos(at.rotY)
+  const s = Math.sin(at.rotY)
+  const low = at.y - pivot[1] * scale
+  return {
+    x: at.x,
+    z: at.z,
+    radius: Math.hypot(halfW, halfD),
+    low,
+    high: low + size[1] * scale,
+    outline: [
+      [-halfW, -halfD],
+      [halfW, -halfD],
+      [halfW, halfD],
+      [-halfW, halfD],
+    ].map(([x, z]) => ({ x: at.x + x! * c + z! * s, z: at.z - x! * s + z! * c })),
+  }
 }
 
 const SIDES = [

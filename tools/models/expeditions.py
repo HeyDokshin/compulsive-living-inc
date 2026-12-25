@@ -8,6 +8,8 @@ import json
 import math
 import os
 
+from surfaces import surfaces
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'expeditions', 'models.json5')
 
@@ -26,9 +28,33 @@ def layers(v):
     return [[''.join(v.get((x, y, z), '.') for x in range(x0, x1 + 1)) for z in range(z0, z1 + 1)] for y in range(top + 1)]
 
 
+# What their colours are made of: as a rule (stones; all that grows), and each thing's own.
+USUAL = 'ad stone, msgGbBfFpPykKcet plain'
+SURFACE = {
+    'icicles': 'm plain',
+    'cairn': 'w wood, l plain, r cloth',
+    'basin': 'q plain',
+    'net': 'n cloth, f wood',
+    'nest': 'n wicker, e plain',
+    'nest_staked': 'n wicker, e plain, w wood, r cloth',
+    'chime': 'w wood, m metal, b metal',
+    'debris': 'wW wood, b plain, r cloth',
+    'clog': 'lL bark, t bark',
+    'frog_stone': 'fe plain',
+    'note': 'g plain, p paper, c wood',
+    'bush': 't bark',
+    'bush_red': 't bark',
+    'stone_spot': 'd stone',
+    'shells': 'abc plain',
+    'starfish': 'ab plain',
+    'anemone': 'ab plain',
+    'crystals': 'ab plain',
+}
+
+
 def model(mid, v, palette):
-    m = {'id': mid, 'scale': 0.0625, 'palette': palette, 'layers': layers(v)}
-    return m
+    surface = surfaces(palette, SURFACE.get(mid.split(':')[1], ''), USUAL)
+    return {'id': mid, 'scale': 0.0625, 'palette': palette, 'surface': surface, 'layers': layers(v)}
 
 
 def ball(v, cx, cy, cz, r, c, sy=1.0, sz=1.0):
@@ -381,6 +407,7 @@ def dump(ms):
         out.append(f"    id: '{m['id']}',")
         out.append(f"    scale: {m['scale']},")
         out.append(f"    palette: {json.dumps(m['palette'])},")
+        out.append(f"    surface: {json.dumps(m['surface'])},")
         out.append('    layers: [')
         for layer in m['layers']:
             out.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')

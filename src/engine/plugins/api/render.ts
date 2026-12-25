@@ -1,13 +1,7 @@
-import type { Finish } from '../../items/finish'
-import type { FaceSlot } from '../../models/ModelLibrary'
-import type { EyeSlot } from '../../models/skinnedTypes'
-import type { SkinnedAnim } from '../../models/SkinnedLibrary'
-import type { StillThing } from '../../models/still'
-import { solidOf, type Solid } from '../../models/thingFaces'
 import { createCameraView, type CameraView } from './camera'
+import { createModelsApi, type ModelsApi } from './models'
 import type { GroundLayer, GroundMask } from './groundLayer'
 import type { Prop, SawnSpec } from '../../render/Batches'
-import { dissolver } from '../../render/dissolve'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
 import type { Scatter, ScatterOptions } from '../../render/Scatters'
@@ -93,66 +87,7 @@ export interface RenderApi {
       opts?: { transparent?: boolean; cull?: boolean; depth?: number; edge?: SurfaceEdge },
     ): THREE.Mesh
     /** Models by id, as objects for the scene. */
-    models: {
-      /** A model from the `models` registry as a three.js object (appears when loaded). Not added to the scene.
-       * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one, for where it is seen from far away. */
-      voxel(
-        id: string,
-        opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
-      ): THREE.Object3D
-      /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
-       * tanks, pedestals, signs). Places in world units. Not added to the scene; call
-       * `obj.userData.dispose()` when you throw it away. */
-      instanced(
-        id: string,
-        places: ReadonlyArray<{ x: number; y: number; z: number; rotY?: number; scale?: number }>,
-        opts?: { palette?: Record<string, string> },
-      ): THREE.Object3D
-      /** Different things standing still (a room's dressing), drawn together: one draw per material however many
-       * models — the things of a `mesh` pack share one. Places in world units; `rotX` leans a thing back or forth
-       * before it is turned. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
-      still(things: readonly StillThing[]): THREE.Object3D
-      /** The animations of a skinned glTF character's view (a rig model with `skin`), or null for other views
-       * (or while the file loads: then the clips it is asked for start once it is there). */
-      skinned(view: THREE.Object3D): SkinnedAnim | null
-      /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
-       * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene.
-       * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it:
-       * call its `update(dt)` every frame and `dispose()` when you throw it away). */
-      rig(
-        id: string,
-        opts?: {
-          skin?: string
-          scale?: number
-          palette?: Record<string, string>
-          parts?: Record<string, string>
-          face?: Record<string, string | number | boolean>
-        },
-      ): THREE.Object3D
-      /** Draw so much of a thing that stands in the scene (1: all, 0: none), the rest gone in fine holes: a wall that goes from
-       * before the player. Ask when the share changes, not every frame; its materials stay shared with others. */
-      dissolve(thing: THREE.Object3D, share: number): void
-      /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands, before it is
-       * turned; none for other models, and none until the model has loaded. The same array every call. */
-      chimneys(id: string): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>
-      /** Size (voxels), origin (from its least corner) and scale of a model — to hold, lay down or attach it precisely. */
-      info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
-      /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
-       * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
-      meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
-      /** The faces of a thing as it stands still (whatever its model is drawn from): to find places on it — how thick
-       * a trunk is, where a flower ends. Null when there is nothing to touch. */
-      solid(model: NonNullable<Entity['model']>): Promise<Solid | null>
-      /**
-       * Load these models ahead (a house's next levels): when an entity takes one on later it shows at once instead of
-       * after its file loads. Unknown ids are skipped.
-       */
-      preload(ids: readonly string[]): Promise<void>
-      /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
-      eachFace(fn: (slot: FaceSlot) => void): void
-      /** The eyes and mouth of every skinned character in the scene — to blink, look and talk with (`slot.pose`). */
-      eachEyes(fn: (slot: EyeSlot) => void): void
-    }
+    models: ModelsApi
     /** What is drawn for an entity: its model and how it is posed. */
     views: {
       /** Run after this frame’s entity poses and before the scene is drawn. */
@@ -435,22 +370,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         added.delete(obj)
         forget?.()
       },
-      models: {
-        voxel: (id, opts) => game.modelLibrary.createVoxel(id, opts),
-        skinned: (view) => (view.userData.skinned as SkinnedAnim | undefined) ?? null,
-        instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
-        still: (things) => game.modelLibrary.createStill(things),
-        rig: (id, opts) =>
-          opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
-        dissolve: dissolver(track),
-        info: (id) => game.modelLibrary.info(id),
-        preload: (ids) => game.modelLibrary.preload(ids),
-        chimneys: (id) => game.modelLibrary.chimneysOf(id),
-        meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
-        solid: (model) => solidOf(game.modelLibrary, model),
-        eachFace: (fn) => game.modelLibrary.eachFace(fn),
-        eachEyes: (fn) => game.modelLibrary.skinned.eachEyes(fn),
-      },
+      models: createModelsApi(game, track),
       views: {
         afterPose: (fn) => {
           const callbacks = game.renderer.entityRenderer.posed

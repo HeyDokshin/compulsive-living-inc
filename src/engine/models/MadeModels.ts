@@ -5,7 +5,7 @@ import { setHardSurfaceAttributes } from '../render/hardSurface'
 import { LOD_MIN_TRIANGLES } from '../render/lod'
 import type { ModelDef } from './defs'
 import type { FaceAtlas } from './FaceAtlas'
-import { boundsOf, buildMade, facesOf, finishOf, type MadeFinish, type MadeGroup } from './made'
+import { boundsOf, buildMade, facesOf, finishOf, type Made, type MadeFinish, type MadeGroup } from './made'
 import type { ModelGeometries } from './ModelGeometries'
 import { setGlow, toGeometry } from './modelGeometry'
 import type { ModelMaterials } from './ModelMaterials'
@@ -23,6 +23,12 @@ const CHANGED = 24
 const RAD = Math.PI / 180
 /** What takes no dye. */
 const SHINY = new Set<MadeFinish>(['metal', 'glass'])
+
+/** A pattern is painted on glaze as on enamel, which shines nearly as much: glaze is drawn by a material without pictures. */
+const patterned = (made: Made): Made => ({
+  ...made,
+  of: Object.fromEntries(Object.entries(made.of).map(([key, of]) => [key, finishOf(of) === 'glaze' ? 'enamel' : of])),
+})
 
 export interface MadeLook {
   palette?: Record<string, string>
@@ -58,17 +64,17 @@ export class MadeModels {
 
   /** The draws it takes. `parts`: those that turn apart, each about its own point; `far`: the coarse copy. */
   pieces(id: string, def: ModelDef, pivot: readonly [number, number, number], look: MadeLook, opts: { parts?: boolean; far?: boolean } = {}): MadePiece[] {
-    const made = def.made!
     const { palette, pattern, finish } = look
     const quick = this.host.build.style === 'blocks'
     const detail = this.host.surfaceDetail
-    const key = `${id}|made:${opts.parts ? 'parts' : ''}${opts.far ? 'far' : ''}${quick ? 'quick' : ''}${detail ? 'hard' : ''}|${pivot.join()}|${palette ? JSON.stringify(palette) : ''}`
+    const key = `${id}|made:${opts.parts ? 'parts' : ''}${opts.far ? 'far' : ''}${quick ? 'quick' : ''}${detail ? 'hard' : ''}${pattern ? 'painted' : ''}|${pivot.join()}|${palette ? JSON.stringify(palette) : ''}`
     const known = this.geometries.cache
     let names = this.names.get(key)
     if (!names) {
       const chars = Object.keys(def.palette)
-      const colors = ['#000000', ...chars.map((c) => palette?.[c] ?? def.palette[c]!)]
-      const groups = buildMade(made, {
+      // ('own', a finish of the thing as it is drawn: its own colour)
+      const colors = ['#000000', ...chars.map((c) => (palette?.[c] === 'own' ? undefined : palette?.[c]) ?? def.palette[c]!)]
+      const groups = buildMade(pattern ? patterned(def.made!) : def.made!, {
         chars,
         fine: opts.far ? FAR : quick ? QUICK : 1,
         merged: quick,

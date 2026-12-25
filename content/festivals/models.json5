@@ -5,6 +5,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"d": "#8f5e3c", "p": "#fff0d0", "P": "#e8645a", "l": "#ffd27a"},
+    surface: {"d": "wood", "p": "paper", "P": "paper", "l": "paper"},
     layers: [
       ['..............', '..............', '......dd......', '......dd......', '......dd......', '.....dddd.....', '..dddddddddd..', '..dddddddddd..', '.....dddd.....', '......dd......', '......dd......', '......dd......', '..............', '..............'],
       ['..............', '..............', '......dd......', '......dd......', '.....dddd.....', '....dddddd....', '..dddddddddd..', '..dddddddddd..', '....dddddd....', '.....dddd.....', '......dd......', '......dd......', '..............', '..............'],
@@ -35,6 +36,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"m": "#4a4a58", "l": "#ffe08a", "r": "#d8504a", "y": "#f2c84e"},
+    surface: {"m": "metal", "l": "plain", "r": "metal", "y": "plain"},
     layers: [
       ['................', '................', '.....mmmmmm.....', '....mmmmmmmm....', '...mmmmmmmmmm...', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '...mmmmmmmmmm...', '....mmmmmmmm....', '.....mmmmmm.....', '................', '................'],
       ['................', '................', '.....mmmmmm.....', '....mmmmmmmm....', '...mmmmmmmmmm...', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '..mmmmmmmmmmmm..', '...mmmmmmmmmm...', '....mmmmmmmm....', '.....mmmmmm.....', '................', '................'],
@@ -75,6 +77,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"d": "#8f5e3c", "n": "#4a4a58", "a": "#e8645a", "l": "#ffd27a", "b": "#6aa8e8", "c": "#7ac87a"},
+    surface: {"d": "wood", "n": "wicker", "a": "plain", "l": "plain", "b": "plain", "c": "plain"},
     layers: [
       ['dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd'],
       ['dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd'],
@@ -107,6 +110,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c99560", "d": "#8f5e3c", "c": "#ffffff", "g": "#4a9a6a", "y": "#ffd24a", "s": "#bfe4f4"},
+    surface: {"w": "wood", "d": "wood", "c": "plain", "g": "plain", "y": "plain", "s": "plain"},
     layers: [
       ['..................', '..................', '..................', '.......wwww.......', '......wwwwww......', '.....wwwwwwww.....', '....wwwwwwwwww....', '...wwwwwwwwwwww...', '...wwwwwwwwwwww...', '...wwwwwwwwwwww...', '...wwwwwwwwwwww...', '....wwwwwwwwww....', '.....wwwwwwww.....', '......wwwwww......', '.......wwww.......', '..................', '..................', '..................'],
       ['..................', '..................', '.......wwww.......', '......wwwwww......', '.....wwwwwwww.....', '....wwwwwwwwww....', '...wwwwwwwwwwww...', '..wwwwwwwwwwwwww..', '..wwwwwwwwwwwwww..', '..wwwwwwwwwwwwww..', '..wwwwwwwwwwwwww..', '...wwwwwwwwwwww...', '....wwwwwwwwww....', '.....wwwwwwww.....', '......wwwwww......', '.......wwww.......', '..................', '..................'],
@@ -135,6 +139,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#dff0fa", "n": "#3a3a48", "c": "#fffaf0", "o": "#ffb34a", "r": "#e8645a"},
+    surface: {"w": "wood", "d": "wood", "e": "plain", "n": "plain", "c": "plain", "o": "plain", "r": "plain"},
     layers: [
       ['..................', '........dd........', '........ww........', '.wwwwwwwwwwwwwwww.', '.wwwwwwwwwwwwwwww.', '..wwww..ww..wwww..'],
       ['........dd........', '........dd........', '.wwwwwwwwwwwwwwww.', 'wwwwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwwwww', '.wwwwwwwwwwwwwwww.'],
@@ -165,6 +170,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"c": "#e8f6ff", "l": "#bfe8ff"},
+    surface: {"c": "plain", "l": "plain"},
     layers: [
       ['..........', '..........', '..........', '..........', '....ll....', '....ll....', '..........', '..........', '..........', '..........'],
       ['..........', '..........', '..........', '..........', '....ll....', '....ll....', '..........', '..........', '..........', '..........'],
@@ -183,6 +189,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#6e4a34", "g": "#5aa85a", "a": "#ff8fb0", "b": "#ffd24a", "c": "#c58af0"},
+    surface: {"w": "wood", "d": "wood", "e": "plain", "g": "plain", "a": "plain", "b": "plain", "c": "plain"},
     layers: [
       ['................', '................', '................', '.....wwwwww.....', '....wwwwwwww....', '...wwwwwwwwww...', '...wwwwwwwwww...', '...wwwwwwwwww...', '...wwwwwwwwww...', '...wwwwwwwwww...', '...wwwwwwwwww...', '....wwwwwwww....', '.....wwwwww.....', '................', '................', '................'],
       ['................', '................', '.....wwwwww.....', '....wwwwwwww....', '...wwwwwwwwww...', '..wwwwwwwwwwww..', '..wwwwwwwwwwww..', '..wwwwwwwwwwww..', '..wwwwwwwwwwww..', '..wwwwwwwwwwww..', '..wwwwwwwwwwww..', '...wwwwwwwwww...', '....wwwwwwww....', '.....wwwwww.....', '................', '................'],
@@ -215,6 +222,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"d": "#8f5e3c", "g": "#5aa85a", "a": "#ff8fb0", "b": "#ffd24a", "c": "#fffaf0"},
+    surface: {"d": "wood", "g": "plain", "a": "plain", "b": "plain", "c": "plain"},
     layers: [
       ['.dddd......................dddd.', 'dddddd....................dddddd', 'dddddd....................dddddd', 'dddddd....................dddddd', 'dddddd....................dddddd', '.dddd......................dddd.'],
       ['.dddd......................dddd.', 'dddddd....................dddddd', 'dddddd....................dddddd', 'dddddd....................dddddd', 'dddddd....................dddddd', '.dddd......................dddd.'],
@@ -255,6 +263,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#6e4a34", "o": "#e8c08a", "g": "#7cc45a"},
+    surface: {"w": "wood", "d": "wood", "e": "plain", "o": "plain", "g": "plain"},
     layers: [
       ['....................', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '.dwwwwwwwwwwwwwwwwd.', '....................'],
       ['.dwwwwwwwwwwwwwwwwd.', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', 'ddwwwwwwwwwwwwwwwwdd', '.dwwwwwwwwwwwwwwwwd.'],
@@ -277,6 +286,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#f3e3c8", "d": "#8f5e3c", "n": "#3a2a2a", "r": "#d8553f", "g": "#5aa85a", "a": "#ff8fb0"},
+    surface: {"w": "painted", "d": "wood", "n": "plain", "r": "painted", "g": "plain", "a": "plain"},
     layers: [
       ['..............', '..............', '......dd......', '......dd......', '.....dddd.....', '....dddddd....', '..ddddddddd...', '..ddddddddd...', '....dddddd....', '.....dddd.....', '......dd......', '......dd......', '..............', '..............'],
       ['..............', '..............', '......dd......', '......dd......', '.....dddd.....', '....dddddd....', '..dddddddddd..', '..dddddddddd..', '....dddddd....', '.....dddd.....', '......dd......', '......dd......', '..............', '..............'],
@@ -319,6 +329,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#e4f4d8", "n": "#3a3a48", "c": "#fffaf0", "k": "#e6d6b4", "b": "#ffadbb", "g": "#8fcf8a"},
+    surface: {"w": "wood", "d": "wood", "e": "plain", "n": "plain", "c": "plain", "k": "plain", "b": "plain", "g": "plain"},
     layers: [
       ['..................', '........dd........', '........ww........', '.wwwwwwwwwwwwwwww.', '.wwwwwwwwwwwwwwww.', '..wwww..ww..wwww..'],
       ['........dd........', '........dd........', '.wwwwwwwwwwwwwwww.', 'wwwwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwwwww', '.wwwwwwwwwwwwwwww.'],
@@ -349,6 +360,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"p": "#fffaf0", "P": "#bfe0f0", "l": "#fff0d0", "f": "#ffb34a"},
+    surface: {"p": "paper", "P": "paper", "l": "paper", "f": "cloth"},
     layers: [
       ['......................', '......................', '......................', '.....pppppppppppp.....', '.....pppppppppppp.....', '.....pppppppppppp.....', '.....pppppppppppp.....', '......................', '......................', '......................'],
       ['......................', '......................', '.....pppppppppppp.....', '....pppppppppppppp....', '....pppppppppppppp....', '....pppppppppppppp....', '....pppppppppppppp....', '.....pppppppppppp.....', '......................', '......................'],
@@ -373,6 +385,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"d": "#8f5e3c", "n": "#4a4a58", "a": "#e8645a", "l": "#ffd27a", "b": "#6aa8e8", "c": "#7ac87a"},
+    surface: {"d": "wood", "n": "wicker", "a": "cloth", "l": "cloth", "b": "cloth", "c": "cloth"},
     layers: [
       ['dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd'],
       ['dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd', 'dd............................dd'],
@@ -405,6 +418,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c9853a", "W": "#e8b060", "d": "#8f5e3c", "n": "#3a2a2a"},
+    surface: {"w": "wood", "W": "wood", "d": "wood", "n": "wood"},
     layers: [
       ['..nn........nn..', '..nn........nn..', '..nn........nn..', '..nn........nn..', '...nnnnnnnnnn...', '...nnnnnnnnnn...', '..nn........nn..', '..nn........nn..'],
       ['..nn........nn..', '..nn........nn..', '..nn........nn..', '..nn........nn..', '..nnnnnnnnnnnn..', '..nnnnnnnnnnnn..', '..nn........nn..', '..nn........nn..'],
@@ -445,6 +459,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"s": "#bfe4f4", "l": "#e8ff8a", "n": "#8f5e3c", "r": "#e8645a"},
+    surface: {"s": "plain", "l": "plain", "n": "plain", "r": "metal"},
     layers: [
       ['............', '...ssssss...', '..ssssssss..', '.ssssssssss.', '.ssssssssss.', '.ssssssssss.', '.ssssssssss.', '.ssssssssss.', '.ssssssssss.', '..ssssssss..', '...ssssss...', '............'],
       ['...ssssss...', '..ssssssss..', '.ssssssssss.', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', '.ssssssssss.', '..ssssssss..', '...ssssss...'],
@@ -471,6 +486,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#d8ecf8", "n": "#3a2a2a", "c": "#f3e3c8", "s": "#8a6248", "y": "#e8c66a", "b": "#4aa3c8"},
+    surface: {"w": "wood", "d": "wood", "e": "plain", "n": "plain", "c": "plain", "s": "plain", "y": "plain", "b": "plain"},
     layers: [
       ['..................', '........dd........', '........ww........', '.wwwwwwwwwwwwwwww.', '.wwwwwwwwwwwwwwww.', '..wwww..ww..wwww..'],
       ['........dd........', '........dd........', '.wwwwwwwwwwwwwwww.', 'wwwwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwwwww', '.wwwwwwwwwwwwwwww.'],
@@ -501,6 +517,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c99560", "d": "#8f5e3c", "a": "#d8553f", "y": "#e8c84a", "g": "#7cc45a"},
+    surface: {"w": "wicker", "d": "wicker", "a": "plain", "y": "plain", "g": "plain"},
     layers: [
       ['..................', '..................', '..................', '.......dwwd.......', '......wwddww......', '.....dwwddwwd.....', '....wwddwwddww....', '...dwwddwwddwwd...', '...wddwwddwwddw...', '...wddwwddwwddw...', '...dwwddwwddwwd...', '....wwddwwddww....', '.....dwwddwwd.....', '......wwddww......', '.......dwwd.......', '..................', '..................', '..................'],
       ['..................', '..................', '.......dwwd.......', '......ddwwdd......', '.....dwwddwwd.....', '....ddwwddwwdd....', '...dwwddwwddwwd...', '..ddwwddwwddwwdd..', '..wwddwwddwwddww..', '..wwddwwddwwddww..', '..ddwwddwwddwwdd..', '...dwwddwwddwwd...', '....ddwwddwwdd....', '.....dwwddwwd.....', '......ddwwdd......', '.......dwwd.......', '..................', '..................'],
@@ -527,6 +544,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"s": "#e0b85a", "y": "#f2d47a", "r": "#c8553a"},
+    surface: {"s": "wicker", "y": "wicker", "r": "cloth"},
     layers: [
       ['..............', '..............', '..............', '.....ysss.....', '....ssssyy....', '...yssssyys...', '...sssyysss...', '...sssyysss...', '...syyssssy...', '....yyssss....', '.....sssy.....', '..............', '..............', '..............'],
       ['..............', '..............', '.....ysss.....', '....yyssss....', '...yssssyys...', '..yyssssyyss..', '..ssssyyssss..', '..ssssyyssss..', '..ssyyssssyy..', '...syyssssy...', '....ssssyy....', '.....sssy.....', '..............', '..............'],
@@ -561,6 +579,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"o": "#f08a3a", "O": "#d8702a", "l": "#ffe08a", "g": "#5a8a3a"},
+    surface: {"o": "plain", "O": "plain", "l": "plain", "g": "plain"},
     layers: [
       ['..................', '..................', '..................', '........oo........', '........OO........', '.....OOOOOOOO.....', '.....OooooooO.....', '.....OooooooO.....', '...oOOooooooOOo...', '...oOOooooooOOo...', '.....OooooooO.....', '.....OooooooO.....', '.....OOOOOOOO.....', '........OO........', '........oo........', '..................', '..................', '..................'],
       ['..................', '..................', '........oo........', '........oo........', '.....OOOOOOOO.....', '....OOOOOOOOOO....', '....OOooooooOO....', '....OOooooooOO....', '..ooOOooooooOOoo..', '..ooOOooooooOOoo..', '....OOooooooOO....', '....OOooooooOO....', '....OOOOOOOOOO....', '.....OOOOOOOO.....', '........oo........', '........oo........', '..................', '..................'],
@@ -587,6 +606,7 @@
     scale: 0.03125,
     style: 'blocks',
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#f8ecd4", "n": "#3a2a2a", "c": "#c9a482", "s": "#8a5a3c", "k": "#e6d6b4", "r": "#c8553a"},
+    surface: {"w": "wood", "d": "wood", "e": "plain", "n": "plain", "c": "plain", "s": "plain", "k": "plain", "r": "plain"},
     layers: [
       ['..................', '........dd........', '........ww........', '.wwwwwwwwwwwwwwww.', '.wwwwwwwwwwwwwwww.', '..wwww..ww..wwww..'],
       ['........dd........', '........dd........', '.wwwwwwwwwwwwwwww.', 'wwwwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwwwww', '.wwwwwwwwwwwwwwww.'],

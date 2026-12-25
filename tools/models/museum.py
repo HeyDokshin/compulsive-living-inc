@@ -9,6 +9,7 @@ import math
 import os
 
 from signs import put_signs
+from surfaces import surfaces
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'museum', 'models.json5')
@@ -196,6 +197,7 @@ SURFACE = {
     **{c: 'tiles-z' for c in 'trR'},
     **{c: 'wood' for c in 'fdDn'},
     'k': 'metal',
+    **{c: 'plain' for c in 'lhbma'},
 }
 
 # the lanterns and the lit doorway light the ground in front (voxels: where, colour, brightness, reach in blocks)
@@ -256,8 +258,37 @@ def frame(size=14, height=12, base='b', post='p', rim='p', floor=None, extra=Non
 
 props = []
 
+# What the props' colours are made of: as a rule, and each one's own (the curator is no thing: he has none).
+USUAL = 'bpdf wood, e paper, acghklnoqrstwyAHLPRS plain'
+SURFACES = {
+    'tank': 'bp wood, sg plain',
+    'placard': 'w paper, k paper',
+    'plant': 'c clay',
+    'bell': 'g metal',
+    'stool': 'c cloth',
+    'art_tides_1': 'ckw clay',
+    'art_tides_2': 'r wicker',
+    'art_canopy_1': 'e cloth, w wood, k metal',
+    'art_canopy_2': 'h wood, k metal',
+    'art_canopy_3': 'b paper',
+    'art_canopy_4': 'kK metal',
+    'art_stone_1': 'd stone, h wood, mM stone',
+    'art_stone_2': 'q paper',
+    'art_stone_3': 'bBg stone',
+    'art_stone_4': 'g stone',
+    'globe': 'D wood, sSl paper, k metal',
+    'memory_cabinet': 'D wood',
+    'float_lamp': 'r wicker',
+    'herbarium': 'f wood, w paper',
+    'strata': 'bB stone, cfs plain',
+}
+
+
 def prop(pid, layers, palette):
-    props.append({'id': pid, 'scale': 0.0625, 'palette': palette, 'layers': layers})
+    m = {'id': pid, 'scale': 0.0625, 'palette': palette, 'layers': layers}
+    if 'curator' not in pid:
+        m['surface'] = surfaces(palette, SURFACES.get(pid.split(':')[1], ''), USUAL)
+    props.append(m)
 
 
 # fish tank: wooden base, sand and pebbles, posts and rim (the water is a see-through box drawn by the plugin)
@@ -678,7 +709,7 @@ with open(OUT, 'w') as f:
         # the reading lamp's shade lights up
         if m['id'] == 'museum:lamp':
             f.write('    glow: { l: 1 },\n')
-        for extra in ('fur', 'fabric', 'face', 'pivot', 'glow', 'round'):
+        for extra in ('surface', 'fur', 'fabric', 'face', 'pivot', 'glow', 'round'):
             if extra in m:
                 f.write(f"    {extra}: {json.dumps(m[extra])},\n")
         f.write("    layers: [\n")

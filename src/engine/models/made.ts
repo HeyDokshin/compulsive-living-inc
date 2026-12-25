@@ -32,6 +32,7 @@ export const MATERIALS = {
   wax: 'wax',
   iron: 'iron',
   enamel: 'enamel',
+  flame: 'flame',
   plain: 'plain',
   brass: 'metal!',
   steel: 'metal!',

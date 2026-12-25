@@ -130,6 +130,27 @@ describe('a made thing', () => {
     expect(again(0)).not.toBe(shown[0])
   })
 
+  it('keeps its own colour where a finish says so', () => {
+    const colour = (palette?: Record<string, string>) => [
+      ...(meshes(lib.createVoxel('test:cupboard', { palette }))[0]!.geometry.getAttribute('color').array as Float32Array),
+    ]
+    expect(colour({ w: 'own' })).toEqual(colour())
+  })
+
+  it('shows a pattern on glaze too', async () => {
+    const cup = cupboard('test:cup')
+    cup.made!.of.c = 'glaze'
+    models.register(cup, 'test')
+    await lib.preload([cup.id])
+    const drawn = (pattern?: { material: string; color: string; tile: number }) => {
+      const all = meshes(lib.createVoxel(cup.id, { pattern }))
+      return [all.length, all.filter((m) => m.geometry.hasAttribute('hardSurface')).length]
+    }
+    // (by itself its glaze is a draw of its own; patterned, it goes with the wood)
+    expect(drawn()).toEqual([5, 2])
+    expect(drawn({ material: 'core:motif_dots', color: '#ffffff', tile: 5 })).toEqual([4, 2])
+  })
+
   it('tells where the hand holds it, counted from its least corner', async () => {
     const at = (await lib.info('test:cupboard'))!
     expect(at.size[1]).toBeCloseTo(12, 1)
@@ -162,6 +183,7 @@ describe('made things of the game', () => {
   const ALONE: Record<string, number> = {
     'projects:stars': 8000,
     'quests:board': 5200,
+    'workshops:tent': 5200,
     // (a building, in parts)
     'projects:glasshouse_front': 8500,
     'projects:glasshouse_roof': 7500,

@@ -140,6 +140,7 @@
   {
     id: 'nature:dig_spot',
     palette: {"c": "#7a5638", "d": "#5c3f28"},
+    surface: { c: 'plain', d: 'plain' },
     layers: [
       ['....c....', '.c..c..c.', '..c.c.c..', '....c....', 'ccccdcccc', '....c....', '..c.c.c..', '.c..c..c.', '....c....'],
     ],
@@ -149,6 +150,7 @@
     id: 'nature:fossil',
     scale: 0.0625,
     palette: {"b": "#d9c7a8", "s": "#a8916c"},
+    surface: { b: 'stone', s: 'stone' },
     layers: [
       ['..bb..', '.bbbb.', 'bbbbbb', 'bbbbbb', '.bbbb.', '..bb..'],
       ['......', '..s...', '.s.s..', '....s.', '..ss..', '......'],
@@ -159,6 +161,7 @@
     id: 'nature:iron',
     scale: 0.0625,
     palette: {"i": "#9aa3b8", "h": "#d4dae6"},
+    surface: { i: 'metal', h: 'metal' },
     layers: [
       ['....', '.ih.', '.hh.', '....'],
       ['.hi.', 'iiii', 'iiii', '.hi.'],

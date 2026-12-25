@@ -4,6 +4,7 @@
     id: 'crafting:card',
     scale: 0.0625,
     palette: {"w": "#fffaf0", "b": "#7fcfb0", "k": "#a08c7c", "p": "#ffb3c7"},
+    surface: {"w": "paper", "b": "paper", "k": "paper", "p": "paper"},
     layers: [
       ['bbbbbbbbbbbb', 'bwwwwwwwwwwb', 'bwwwwwwwwwwb', 'bwwwwwwwwwwb', 'bwwwwwwwwwwb', 'bwwwwwwwwwwb', 'bwwwwwwwwwwb', 'bbbbbbbbbbbb'],
       ['............', '............', '..kwkkwkkw..', '............', '......pppp..', '......pppp..', '............', '............'],
@@ -13,6 +14,7 @@
     id: 'crafting:paint',
     scale: 0.0625,
     palette: {"m": "#c9ccd4", "l": "#ff8fa8", "p": "#ff8fa8", "h": "#8a8a96"},
+    surface: {"m": "metal", "l": "paper", "p": "plain", "h": "metal"},
     layers: [
       ['..mmm..', '.mmmmm.', 'mmmmmmm', 'mmmmmmm', 'mmmmmmm', '.mmmmm.', '..mmm..'],
       ['..mmm..', '.mmmmm.', 'mmmmmmm', 'mmmmmmm', 'mmmmmmm', '.mmmmm.', '..mmm..'],
@@ -30,6 +32,7 @@
     id: 'crafting:bait',
     scale: 0.0625,
     palette: {"g": "#cdeef7", "c": "#c99560", "w": "#e8a090"},
+    surface: {"g": "plain", "c": "wood", "w": "plain"},
     layers: [
       ['..gg..', '.gggg.', 'gggggg', 'gggggg', '.gggg.', '..gg..'],
       ['..gg..', '.gggg.', 'gggggg', 'gggggg', '.gggg.', '..gg..'],

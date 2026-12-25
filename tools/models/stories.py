@@ -2,7 +2,7 @@
 """
 The neighbours' stories' things (1/16 of a block per voxel): for each story the big piece of its
 place, the small piece beside it and the keepsake. 'p' is the paint of a piece, 'P' its shade
-(variants recolor them). Writes content/stories/models.json5.
+(variants recolor them; the hammock is in cloth.py). Writes content/stories/models.json5.
 Run: python3 tools/models/stories.py
 """
 import json
@@ -10,6 +10,9 @@ import math
 import os
 
 from signs import put_signs
+from cloth import hammock
+from made import put
+from surfaces import surfaces
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'stories', 'models.json5')
@@ -62,23 +65,6 @@ def lantern(v, x, y, z):
 
 
 # --- big pieces ---------------------------------------------------------------------------------
-
-
-def hammock():
-    v = {}
-    for x in (0, 15):
-        box(v, x, x, 0, 13, 7, 8, 'd')
-        box(v, x, x, 0, 0, 5, 10, 'd')
-    for x in range(1, 15):
-        y = 4 + round(((x - 7.5) / 7.0) ** 2 * 6)
-        box(v, x, x, y, y, 4, 11, 'p' if (x // 2) % 2 else 'P')
-        if 3 <= x <= 12:
-            v[(x, y + 1, 4)] = v[(x, y + 1, 11)] = 'P'
-    box(v, 3, 5, 6, 7, 6, 9, 'c')
-    # a canopy over the head, and the lantern it all began with
-    box(v, 0, 5, 14, 14, 4, 11, 'p')
-    lantern(v, 14, 14, 7)
-    return v
 
 
 def post_table():
@@ -904,12 +890,61 @@ def lighthouse_match():
     return v
 
 
+# What their colours are made of: as a rule, and each thing's own.
+USUAL = 'wdW wood, pPrbf cloth, e paper, m metal, y metal, n plain'
+SURFACE = {
+    'post_table': 'pP cloth, m plain, r plain',
+    'tea_table': 'crt plain',
+    'tasting_table': 'cbk plain',
+    'start_arch': 'pPen painted, r cloth, y cloth',
+    'cloud_bridge': 'pW wood, c plain',
+    'work_bench': 'pP painted, c painted, r painted',
+    'reading_nook': 'nbrc cloth',
+    'night_lantern': 'p paper',
+    'letter_tray': 'pP wood, b paper, r plain',
+    'poem_jar': 'p plain',
+    'spice_rack': 'pP wood, rygbco plain',
+    'medal_stand': 'pP wood',
+    'cloud_jar': 'spP plain',
+    'tool_box': 'pP metal, r painted',
+    'ink_lamp': 'p cloth, l paper',
+    'copper_button': 'abn metal',
+    'lost_stamp': 'bgy paper',
+    'first_poem': 'n plain',
+    'grandma_spoon': 'r painted',
+    'cloud_compass': 'scr plain',
+    'pocket_clock': 'r plain',
+    'lost_shelf': 'pP wood, bre leather, y cloth, n plain',
+    'found_bell': 'pP metal, e plain',
+    'odd_mitten': 'e cloth',
+    'gazebo': 'pP wood, l paper',
+    'nail_jar': 'pP metal',
+    'first_nail': 'r cloth',
+    'press_desk': 'pP wood, g plain, c plain',
+    'leaf_frame': 'pP plain',
+    'dress_form': 'spPe cloth, w wood, y cloth',
+    'pin_cushion': 'rey plain',
+    'spare_button': 'bent plain',
+    'trail_camp': 'pP cloth, g cloth',
+    'trail_marker': 'pP painted, s stone',
+    'map_corner': 'n paper, r plain',
+    'party_table': 'cky plain, r plain',
+    'date_calendar': 'pP paper, n paper, r paper',
+    'birthday_candle': 'kcy plain',
+    'mural_wall': 'sSpP stone, g plain, y painted',
+    'paint_jars': 'cpPe plain',
+    'first_blot': 'rb plain',
+    'umbrella_bench': 'g plain, t clay, f plain',
+    'rain_gauge': 'pbe plain',
+    'lighthouse_match': 'bn paper, r plain',
+}
+
+
 def model(mid, v, palette):
-    return {'id': f'stories:{mid}', 'scale': 0.0625, 'palette': palette, 'layers': layers(v)}
+    return {'id': f'stories:{mid}', 'scale': 0.0625, 'palette': palette, 'surface': surfaces(palette, SURFACE.get(mid, ''), USUAL), 'layers': layers(v)}
 
 
 models = [
-    model('hammock', hammock(), {'d': D, 'p': '#d8c8a8', 'P': '#bfae8c', 'c': '#fff6e4', 'm': '#8a6a3a', 'l': '#ffd27a'}),
     model('post_table', post_table(), {'d': D, 'w': W, 'p': '#b8a888', 'P': '#9c8c6c', 'e': '#fffaf0', 'r': '#c8403a', 'm': '#2b3654'}),
     model('tea_table', tea_table(), {'d': D, 'w': W, 'p': '#f0e8d8', 'P': '#dccfb8', 'c': '#ffffff', 't': '#b8743a', 'r': '#7aa88a'}),
     model('tasting_table', tasting_table(), {'d': D, 'w': W, 'p': '#f4ecdc', 'P': '#d8ccb4', 'c': '#ffffff', 'b': '#d89a4a', 'k': '#b8763a', 'm': '#a8b0bc'}),
@@ -971,6 +1006,7 @@ def dump(ms):
         out.append(f"    id: '{m['id']}',")
         out.append(f"    scale: {m['scale']},")
         out.append(f"    palette: {json.dumps(m['palette'])},")
+        out.append(f"    surface: {json.dumps(m['surface'])},")
         out.append('    layers: [')
         for layer in m['layers']:
             out.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')
@@ -983,6 +1019,7 @@ def dump(ms):
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, 'w') as f:
     f.write(dump(models))
+put(OUT, hammock())
 print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}')
 for m in models:
     L = m['layers']

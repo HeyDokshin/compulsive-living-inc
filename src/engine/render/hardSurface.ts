@@ -30,6 +30,13 @@ export function setHardSurfaceAttributes(
     )
 }
 
+/** A fire is its own light, whatever falls on it. */
+const FIRE_LIGHT = `#include <emissivemap_fragment>
+        if (vHardSurface > 20.5) {
+          totalEmissiveRadiance += diffuseColor.rgb * 1.1;
+          diffuseColor.rgb *= 0.3;
+        }`
+
 /** The light on what is polished, painted or waxed (`gloss`: how much, see sheen.ts): the sun in it, and the sky and the ground at a glancing eye. */
 export const glossLight = (gloss: string) => `#include <lights_fragment_end>
         {
@@ -125,7 +132,7 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
           vec3 grad = sign(det) * unit * (hx * rx + hy * ry);
           if (abs(det) > 1e-10) normal = normalize(abs(det) * normal - grad * (1.0 - smoothstep(0.35, 0.6, surfacePx)));
         }
-        #include <emissivemap_fragment>`,
+        ${made ? FIRE_LIGHT : '#include <emissivemap_fragment>'}`,
       )
       .replace('#include <lights_fragment_end>', made ? glossLight('hardGloss(vHardSurface)') : '#include <lights_fragment_end>')
   }
