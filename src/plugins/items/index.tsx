@@ -98,6 +98,8 @@ declare module '@sdk' {
 
 /** The thing in someone's hand, for the plugin whose tool it is (a rod bends, a line starts at its tip). */
 export interface HeldService {
+  /** Put away what is in this actor's hand while both are at something else (a climb), or take it out again. */
+  stow(actor: Entity, on: boolean): void
   /** Lean the held thing this much more (radians, forward is positive) until told otherwise; 0 — as it is carried. */
   lean(actor: Entity, radians: number): void
   /** Where the far end of the held thing is in the world, written into `out`; false when nothing is drawn in the hand. */

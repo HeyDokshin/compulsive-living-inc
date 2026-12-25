@@ -52,20 +52,19 @@ export const CAST = MODELS.flatMap((f) => repoJson5<{ id: string; skinned?: unkn
 const SLICES = 14
 const SECTORS = 24
 /**
- * How deep one of the hands goes into the trunk, its coat and its bag (blocks): the trunk is measured in slices, as far
- * as it reaches in each direction from its middle.
+ * How deep the deepest of `points` is in a body made of `shape` (blocks): measured in slices, as far as it reaches in
+ * each direction from its middle.
  */
-export function handInBody(a: Actor, side: 'R' | 'L'): number {
-  const trunk = a.points((b) => /^spine(00[123])?$/.test(b), 2)
+export function deepIn(shape: readonly Vector3[], points: readonly Vector3[]): number {
   let low = Infinity
   let high = -Infinity
-  for (const p of trunk) {
+  for (const p of shape) {
     low = Math.min(low, p.y)
     high = Math.max(high, p.y)
   }
   const slice = (y: number) => Math.min(SLICES - 1, Math.floor(((y - low) / (high - low)) * SLICES))
   const middle = Array.from({ length: SLICES }, () => ({ x: 0, z: 0, n: 0 }))
-  for (const p of trunk) {
+  for (const p of shape) {
     const m = middle[slice(p.y)]!
     m.x += p.x
     m.z += p.z
@@ -79,18 +78,29 @@ export function handInBody(a: Actor, side: 'R' | 'L'): number {
     const sector = Math.floor((Math.atan2(z, x) / (Math.PI * 2) + 1) * SECTORS) % SECTORS
     return [slice(p.y) * SECTORS + sector, Math.hypot(x, z)]
   }
-  for (const p of trunk) {
+  for (const p of shape) {
     const [at, far] = place(p)
     reach.set(at, Math.max(reach.get(at) ?? 0, far))
   }
   let deepest = 0
-  for (const p of a.points((b) => new RegExp(`^(hand|fingers|tips|thumb)${side}$`).test(b))) {
+  for (const p of points) {
     if (p.y < low || p.y > high) continue
     const [at, far] = place(p)
     deepest = Math.max(deepest, (reach.get(at) ?? 0) - far)
   }
   return deepest
 }
+
+/** The skin of a hand, and of the head with its hair. */
+export const handOf = (a: Actor, side: 'R' | 'L') => a.points((b) => new RegExp(`^(hand|fingers|tips|thumb)${side}$`).test(b))
+export const headOf = (a: Actor) => a.points((b) => b === 'spine005' || b === 'spine004')
+
+/** How deep one of the hands goes into the trunk, its coat and its bag (blocks). */
+export const handInBody = (a: Actor, side: 'R' | 'L'): number =>
+  deepIn(
+    a.points((b) => /^spine(00[123])?$/.test(b), 2),
+    handOf(a, side),
+  )
 
 /**
  * Brings characters on stage (stubs `fetch` and `Math.random`: call `vi.unstubAllGlobals()` when done). Everyone stands

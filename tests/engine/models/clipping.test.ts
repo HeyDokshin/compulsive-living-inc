@@ -1,8 +1,10 @@
 /** The characters' own skin, posed as the game poses it: what goes through what, for everyone and with everything in hand. */
-import { Group, Line3, Vector3 } from 'three'
+import { Group, Line3, Quaternion, Vector3 } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { cast, handInBody, type Actor } from '../../helpers/cast'
+import { wristLag } from '../../../src/plugins/items/held'
+import { cast, deepIn, handInBody, handOf, headOf, type Actor } from '../../helpers/cast'
 import { repoJson5 } from '../../helpers/content'
+import { SECOND } from '../../../src/engine/models/reach'
 
 let all: Actor[] = []
 /** The same from their lighter files: enough to measure a whole body by. */
@@ -173,6 +175,171 @@ describe('tails and the ground', () => {
     }
     const [who, deep] = worst(found)
     expect(deep, who).toBeLessThan(0.04)
+  })
+})
+
+/** A held thing as `heldView.ts` puts it into the fist: turned as it is carried or worked with, late behind the wrist. */
+class Tool {
+  readonly thing = new Group()
+  readonly second = new Group()
+  /** The middles of its voxels, from its grip (the socket's units). */
+  private readonly body: Vector3[] = []
+  private tilt: number
+  private lag = 0
+  private readonly was = new Quaternion()
+  private readonly held: { anim?: string; grip: number[]; tilt?: number; turn?: number; use?: number; lag?: number; second?: number }
+
+  constructor(
+    private readonly a: Actor,
+    id: string,
+  ) {
+    const item = repoJson5<{ entries: { id: string; model: string; held: Tool['held'] }[] }>('content/items/items.json5').entries.find((i) => i.id === id)!
+    this.held = item.held
+    this.tilt = item.held.tilt ?? 0
+    const { layers, scale } = models.get(item.model)!
+    const size = scale * 16
+    const put = (x: number, y: number, z: number) => new Vector3(x * size - this.held.grip[0]!, y * size - this.held.grip[1]!, z * size - this.held.grip[2]!)
+    for (const [y, layer] of layers.entries())
+      for (const [z, row] of layer.entries())
+        for (const [x, c] of [...row].entries()) if (c !== '.') this.body.push(put(x + 0.5, y + 0.5, z + 0.5).multiplyScalar((HELD * 12) / 16))
+    this.thing.position.set(0, -3.4, 0.4)
+    this.thing.rotation.set(this.tilt, this.held.turn ?? 0, 0)
+    this.second.name = SECOND
+    this.second.position.y = ((this.held.second ?? 0) * HELD * 12) / 16
+    if (this.held.second !== undefined) this.thing.add(this.second)
+    socket(a, 'armR').add(this.thing)
+    a.view.updateMatrixWorld(true)
+    socket(a, 'armR').getWorldQuaternion(this.was)
+  }
+
+  /** A frame of the game: the character's, then the thing's in its hand. */
+  step(move: string): void {
+    this.a.play(1 / 60)
+    const { anim = 'swing', tilt = 0, use = tilt, lag = 0 } = this.held
+    this.tilt += ((move === anim ? use : tilt) - this.tilt) * (1 - Math.exp(-1 / 60 / 0.12))
+    const now = socket(this.a, 'armR').getWorldQuaternion(new Quaternion())
+    const by = this.was.invert().multiply(now)
+    this.lag = wristLag(2 * Math.atan2(by.x * Math.sign(by.w), Math.abs(by.w)) * 60, lag, this.lag, 1 / 60)
+    this.was.copy(now)
+    this.thing.rotation.x = this.tilt + this.lag
+    this.thing.updateMatrixWorld(true)
+  }
+
+  points = () => this.body.map((p) => this.thing.localToWorld(p.clone()))
+}
+
+describe('the head', () => {
+  /** What the slices of a head with cheeks, hair and ears may be off by (blocks). */
+  const BRUSH = 0.055
+
+  it('is passed by the hands and what is in them in every move that raises them', () => {
+    const found: [string, number][] = []
+    for (const a of light)
+      for (const [move, id] of [
+        ['wave'],
+        ['cheer'],
+        ['clap'],
+        ['climb'],
+        ['chop', 'core:axe'],
+        ['dig', 'core:shovel'],
+        ['swing', 'core:fishing_rod'],
+        ['swing', 'core:net'],
+      ] as const) {
+        // (only the player goes up ladders)
+        if (move === 'climb' && !a.id.startsWith('player:')) continue
+        const tool = id && new Tool(a, id)
+        a.anim.gait(0)
+        a.play(0.6)
+        a.anim.once(move)
+        // (and on, while it leaves the move)
+        const frames = Math.round((a.anim.seconds(move)! + 0.2) * 60)
+        for (let i = 0; i < frames; i++) {
+          if (tool) tool.step(move)
+          else a.play(1 / 60)
+          if (i % 2) continue
+          const head = headOf(a)
+          for (const side of ['R', 'L'] as const) found.push([`${a.id}: ${move}, hand ${side} at ${(i / 60).toFixed(2)}`, deepIn(head, handOf(a, side))])
+          if (tool) found.push([`${a.id}: ${move}, ${id} at ${(i / 60).toFixed(2)}`, deepIn(head, tool.points())])
+        }
+        tool?.thing.removeFromParent()
+        a.play(0.4)
+      }
+    const [who, deep] = worst(found)
+    expect(deep, who).toBeLessThan(BRUSH)
+  })
+})
+
+describe('both hands', () => {
+  it('are on the handle in the blow and in the dig, and the second one comes to it without a jerk', () => {
+    for (const a of light.filter((x) => x.id.startsWith('player:')))
+      for (const [move, id] of [
+        ['chop', 'core:axe'],
+        ['dig', 'core:shovel'],
+        ['dig', 'landscaping:big_shovel'],
+      ] as const) {
+        const tool = new Tool(a, id)
+        a.anim.gait(0)
+        a.play(0.6)
+        a.anim.once(move)
+        const hand = socket(a, 'handL')
+        const fore = socket(a, 'forearmL')
+        const was = fore.quaternion.clone()
+        const seconds = a.anim.seconds(move)!
+        let turned = 0
+        for (let i = 0; i < Math.round((seconds + 0.3) * 60); i++) {
+          tool.step(move)
+          turned = Math.max(turned, was.angleTo(fore.quaternion))
+          was.copy(fore.quaternion)
+          const at = (i + 1) / 60
+          if (at < 0.28 || at > a.anim.hit(move) + 0.08) continue
+          // the closed fist's own handle runs through the thing's
+          const grip = tool.second.getWorldPosition(new Vector3())
+          const palm = Math.min(...handOf(a, 'L').map((p) => p.distanceTo(grip)))
+          expect(palm, `${a.id} ${id} at ${at.toFixed(2)}`).toBeLessThan(0.05)
+          expect(hand.getWorldPosition(new Vector3()).distanceTo(grip), `${a.id} ${id} at ${at.toFixed(2)}`).toBeLessThan(0.13)
+        }
+        expect(turned, `${a.id} ${id}: the elbow in one frame`).toBeLessThan(0.6)
+        tool.thing.removeFromParent()
+        a.play(0.4)
+      }
+  })
+
+  it('meet when they clap, on shoulders of any width', () => {
+    for (const a of light) {
+      a.anim.gait(0)
+      a.play(0.6)
+      a.anim.once('clap')
+      let gap = Infinity
+      for (let i = 0; i < 40; i++) {
+        a.play(1 / 60)
+        const left = handOf(a, 'L')
+        for (const p of handOf(a, 'R')) for (const q of left) gap = Math.min(gap, p.distanceTo(q))
+      }
+      a.play(1)
+      // (the hedgehog's arms are too short for her coat of spines: her paws all but meet)
+      expect(gap, a.id).toBeLessThan(a.id === 'villagers:kolyuchka' ? 0.1 : 0.015)
+    }
+  })
+
+  it('take hold of furniture alike, also with a tool put away for it', () => {
+    for (const a of light) {
+      const height = () => {
+        a.anim.gait(0)
+        a.anim.grab(true)
+        a.play(1)
+        return socket(a, 'handR').getWorldPosition(new Vector3()).y
+      }
+      const empty = height()
+      const tool = new Tool(a, 'core:axe')
+      a.anim.grab(false)
+      a.play(1)
+      tool.thing.visible = false
+      // (one breathes meanwhile)
+      expect(Math.abs(height() - empty), a.id).toBeLessThan(0.04)
+      tool.thing.removeFromParent()
+      a.anim.grab(false)
+      a.play(0.6)
+    }
   })
 })
 

@@ -1,8 +1,10 @@
 /** What a character's hands do about the thing in them: close round a handle, or carry it on the open palm. */
-import { Group, Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three'
-import { addFist, measureHand, type Fist } from './fist'
+import { Group, Matrix4, Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three'
+import { addFist, measureHand, palmOf, type Fist } from './fist'
+import type { Palms } from './meet'
 import { approach, smooth } from './motion'
-import type { Overlay } from './moves'
+import { overlays, type Overlay, type Standing } from './moves'
+import { SECOND, SecondHand } from './reach'
 import type { Template } from './skinnedTypes'
 
 const RIGHT = ['handR', 'RightHand', 'mixamorigRightHand', 'hand_r']
@@ -14,6 +16,8 @@ export const handOf = (body: Object3D): Object3D | undefined => named(body, RIGH
 const TRAY = { arm: 0.7, wrist: 0.8 }
 /** The arm let down with something hanging from the fist, a little off the leg (degrees about the character's axes). */
 export const HANG: Record<string, readonly [number, number, number]> = { upper_armR: [-6, 0, -13] }
+/** Turned this far from hanging down (cosines) an arm is off a wide body by itself; up to the second it has all of its spread. */
+const RAISED = [0.45, 0.8] as const
 /** An arm with something in the hand swings this much less as one walks and runs: what it carries stays off the face. */
 const STEADY = 0.78
 /** How far the fingers close round a thing on the palm (1: a fist). */
@@ -25,11 +29,30 @@ const PALM = 0.75
 /** A rig's fist, at the end of its arm (rig voxels): things in the hand are placed about it. */
 const RIG_FIST = [0, -3.4, 0.4] as const
 const VOXEL = 1 / 12
+const NONE = new Quaternion()
+
+const skins = (scene: Object3D): SkinnedMesh[] => {
+  const meshes: SkinnedMesh[] = []
+  scene.traverse((o) => void ((o as SkinnedMesh).isSkinnedMesh && meshes.push(o as SkinnedMesh)))
+  return meshes
+}
+
+/** Where the palms are on the hands, for a move that brings them together (null: nobody could measure them). */
+export function palmsOf(scene: Object3D, scale: number): Palms | null {
+  const meshes = skins(scene)
+  const of = (names: readonly string[], side: 1 | -1) => {
+    const bone = named(scene, names)
+    const hand = bone && measureHand(meshes, bone, side, scale)
+    return hand ? palmOf(hand).divideScalar(scale) : null
+  }
+  const right = of(RIGHT, -1)
+  const left = of(LEFT, 1)
+  return right && left && { right, left }
+}
 
 /** Both hands of a file made ready to close. */
 export function addFists(scene: Object3D, scale: number): Template['fists'] {
-  const meshes: SkinnedMesh[] = []
-  scene.traverse((o) => void ((o as SkinnedMesh).isSkinnedMesh && meshes.push(o as SkinnedMesh)))
+  const meshes = skins(scene)
   const of = (names: readonly string[], side: 1 | -1, name: string): Fist | undefined => {
     const bone = named(scene, names)
     const hand = bone && measureHand(meshes, bone, side, scale)
@@ -46,6 +69,21 @@ export function armStand(scene: Object3D, stand: ReadonlyMap<string, Quaternion>
     if (turn) out.push({ bone: o.name, turn })
   }
   return out
+}
+
+/** An arm held off a wide body: only as far as it hangs, or one raised over the head would be spread into it. */
+export interface Spread extends Overlay {
+  /** Where the arm points, in its own axes, and where it does so hanging, in the shoulder's. */
+  along: Vector3
+  hang: Vector3
+}
+
+/** The right and the left arm held so many degrees off the body. */
+export function spreadArms(scene: Object3D, pose: Standing, [right, left]: readonly [number, number]): Spread[] {
+  return overlays(scene, pose, { upper_armR: [0, 0, -right], upper_armL: [0, 0, left] }).map((o) => {
+    const along = scene.getObjectByName(o.bone)!.children[0]?.position.clone().normalize() ?? new Vector3(0, 1, 0)
+    return { ...o, along, hang: along.clone().applyQuaternion(pose.stand.get(o.bone) ?? NONE) }
+  })
 }
 
 /** The turns that bring the right palm up. */
@@ -98,11 +136,17 @@ interface Laid {
   bone: Object3D
   turn: Quaternion
 }
-const NONE = new Quaternion()
 const part = new Quaternion()
+const points = new Vector3()
+
+/** What is seen in this hand: a thing put away while both hands are at something else is not in it. */
+function shown(socket: Object3D | undefined): Object3D | undefined {
+  if (socket) for (const o of socket.children) if (o.visible) return o
+  return undefined
+}
 
 export class Hands {
-  private readonly arms: Laid[]
+  private readonly arms: (Laid & Spread)[]
   private readonly still: Laid[]
   private readonly hold: Laid[]
   private readonly right: Laid[]
@@ -117,6 +161,14 @@ export class Hands {
   private up = 0
   private down = 0
   private both = RELAXED
+  private readonly second: SecondHand
+  /** The thing whose second grip `grip` is (null: it has none), where that is in the right hand, and how much the left one is on it. */
+  private thing: Object3D | undefined
+  private grip: Object3D | null = null
+  private readonly at = new Matrix4()
+  private taken = 0
+  /** How well it gets there: an arm too short for that keeps its hand open. */
+  private near = 1
 
   constructor(body: Object3D, t: Template) {
     const lay = (list: readonly Overlay[] = []): Laid[] =>
@@ -124,7 +176,10 @@ export class Hands {
         const o = body.getObjectByName(bone)
         return o ? [{ bone: o, turn }] : []
       })
-    this.arms = lay(t.arms)
+    this.arms = (t.arms ?? []).flatMap((a) => {
+      const o = body.getObjectByName(a.bone)
+      return o ? [{ ...a, bone: o }] : []
+    }) as (Laid & Spread)[]
     this.still = lay(t.still)
     this.hold = lay(t.lays.hold)
     this.right = lay(t.fists?.right?.closed)
@@ -134,34 +189,59 @@ export class Hands {
     this.fist = body.getObjectByName('armR')
     this.palm = body.getObjectByName('palmR')
     this.bow = body.getObjectByName('hangR')
+    this.second = new SecondHand(body, named(body, LEFT), t)
   }
 
   /** Is anything in the right hand? */
   get holding(): boolean {
-    return !!(this.fist?.children.length || this.palm?.children.length || this.bow?.children.length)
+    return !!(shown(this.fist) ?? shown(this.palm) ?? shown(this.bow))
   }
 
   /**
    * After the clips. `slide`: share of a blend this frame takes; `free`: how much of the body no one-shot has;
-   * `both`: the left hand is on the handle, too; `grabs`: both hold on to something in front.
+   * `both`: the move is made with both hands; `holds`: they hold on to something that is not in them (oars, rungs, a
+   * chair pushed along).
    */
-  update(slide: number, free: number, both: boolean, grabs: boolean): void {
-    const grips = !!this.fist?.children.length
-    const carries = !!this.palm?.children.length
-    const hangs = !!this.bow?.children.length
+  update(slide: number, free: number, both: boolean, holds: boolean): void {
+    const thing = shown(this.fist)
+    const grips = !!thing
+    const carries = !!shown(this.palm)
+    const hangs = !!shown(this.bow)
+    if (thing && thing !== this.thing) {
+      this.thing = thing
+      this.grip = thing.getObjectByName(SECOND) ?? null
+    }
+    const takes = both && grips && !!this.grip
+    this.taken = approach(this.taken, takes ? 1 : 0, slide)
     this.arm = approach(this.arm, grips || carries ? 1 : 0, slide)
-    this.closed = approach(this.closed, grips || hangs || both || grabs ? 1 : carries ? CUPPED : RELAXED, slide)
+    this.closed = approach(this.closed, grips || hangs || holds ? 1 : carries ? CUPPED : RELAXED, slide)
     this.up = approach(this.up, carries ? 1 : 0, slide)
     this.down = approach(this.down, hangs ? 1 : 0, slide)
-    this.both = approach(this.both, both || grabs ? 1 : RELAXED, slide)
+    this.both = approach(this.both, holds ? 1 : takes ? Math.max(RELAXED, this.near) : RELAXED, slide)
     const steady = smooth(this.arm) * free * STEADY
     if (steady > 0) for (const l of this.still) l.bone.quaternion.slerp(l.turn, steady)
-    Hands.lay(this.arms, 1)
+    for (const l of this.arms) {
+      const hangs = points.copy(l.along).applyQuaternion(l.bone.quaternion).dot(l.hang)
+      l.bone.quaternion.multiply(part.slerpQuaternions(NONE, l.turn, smooth((hangs - RAISED[0]) / (RAISED[1] - RAISED[0]))))
+    }
     Hands.lay(this.hold, smooth(this.arm) * free)
     Hands.lay(this.hang, smooth(this.down) * free)
     Hands.lay(this.tray, smooth(this.up) * free)
     Hands.lay(this.right, smooth(this.closed))
     Hands.lay(this.left, smooth(this.both))
+  }
+
+  /** Last of all, when everything else has moved the body and what is in the right hand: the left one goes to its handle. */
+  reach(): void {
+    if (this.taken <= 0 || !this.fist) return
+    const { thing, grip } = this
+    // (the thing is gone from the hand: from where it was the fingers come off as they do from any other)
+    if (thing && grip && thing.parent === this.fist) {
+      thing.updateMatrix()
+      grip.updateMatrix()
+      this.at.multiplyMatrices(thing.matrix, grip.matrix)
+    }
+    this.near = this.second.reach(this.fist, this.at, smooth(this.taken))
   }
 
   private static lay(list: readonly Laid[], share: number): void {

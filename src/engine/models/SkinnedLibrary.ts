@@ -9,7 +9,7 @@ import type { ModelDef } from './defs'
 import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
-import { HANG, addFists, addHandSocket, armStand, trayTurn } from './hands'
+import { HANG, addFists, addHandSocket, armStand, palmsOf, spreadArms, trayTurn } from './hands'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
 import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone } from './skinnedTemplate'
@@ -232,21 +232,22 @@ export class SkinnedLibrary {
       const holding = k.hold ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.hold : undefined) ?? {}
       const grabbing = k.grab ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.grab : undefined) ?? {}
       const idle = clips.get(roles.idle ?? 'idle')
+      const scale = k.height / Math.max(0.01, size.y)
+      const palms = palmsOf(scene, scale)
       for (const [name, move] of Object.entries(moves)) {
-        if (root) clips.set(name, buildMove(name, move, scene, root, idle))
+        if (root) clips.set(name, buildMove(name, move, scene, root, idle, palms))
         hits[name] = move.hit * move.seconds
       }
       const pose = standing(scene, idle)
       const turns = { hold: holding, grab: grabbing, ...OWN_LAYS }
       const lays = Object.fromEntries(LAYS.map((name) => [name, overlays(scene, pose, turns[name])])) as Template['lays']
       // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
-      const arms = k.arms ? overlays(scene, pose, { upper_armR: [0, 0, -k.arms[0]], upper_armL: [0, 0, k.arms[1]] }) : []
+      const arms = k.arms ? spreadArms(scene, pose, k.arms) : []
       const grip = handTurn(scene, pose.stand, [...arms, ...lays.hold])
       const up = trayTurn(scene)
       const tray = { turn: up, grip: handTurn(scene, pose.stand, [...arms, ...lays.hold, ...up]) }
       const down = overlays(scene, pose, HANG)
       const hang = { turn: down, grip: handTurn(scene, pose.stand, [...arms, ...down]) }
-      const scale = k.height / Math.max(0.01, size.y)
       const soles = solesOf(scene, bounds.min.y)
       const steps = (role: string) => {
         const s = measureSteps(scene, clips.get(roles[role] ?? role), soles, bounds.min.y, role === 'idle')
