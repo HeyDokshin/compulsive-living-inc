@@ -49,8 +49,9 @@ describe('surfaces mapped by palette through the model library', () => {
     const shader = { ...ShaderLib.lambert, uniforms: {} } as Parameters<Material['onBeforeCompile']>[0]
     detail.material.onBeforeCompile(shader, {} as WebGLRenderer)
     expect(shader.vertexShader).toContain('vRimDistance=rimDistance')
-    expect(shader.fragmentShader).toContain('hardSurfaceDetail(vSurfacePos')
-    expect(shader.fragmentShader).toContain('hardSurfaceDetail(vSurfacePos + surfaceDx')
+    // (defined and asked in one place: every call more would be the whole of all the surfaces again)
+    expect(shader.fragmentShader.split('hardSurfaceDetail(')).toHaveLength(3)
+    expect(shader.fragmentShader).toContain('surfaceRise.x * rx')
     expect(shader.fragmentShader).toContain('vGlow')
   })
 
