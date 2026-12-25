@@ -145,7 +145,7 @@ export class MeadowView {
     for (const g of this.geometries) g.dispose()
     const c = this.cfg
     const shapes: Shape[] = [
-      tuftShape(c.blades, c.height, this.voxel()),
+      this.lightTuft(),
       cloverShape(),
       pebbleShape(),
       shellShape(),
@@ -163,6 +163,13 @@ export class MeadowView {
     this.weeds.again()
     this.paint.repaint(this.packLooks)
     this.loadPacks()
+  }
+
+  /** Is there no fine copy of the grass at this quality? The light one then stands for all of it. */
+  private alone = false
+  private lightTuft(): Shape {
+    const { blades, height, close } = this.cfg
+    return this.alone ? tuftShape(blades, height * close.alone.height, this.voxel(), false, close.alone.width) : tuftShape(blades, height, this.voxel())
   }
 
   /** The fine copies' shapes. */
@@ -281,8 +288,14 @@ export class MeadowView {
 
   /** Blades of turf per cell. */
   turfBlades = 0
-  /** Turf for that much vegetation and that much grass over it (the quality level's). */
+  /** The grass for that much vegetation and that much grass over it (the quality level's): its turf, and tufts to be seen by themselves where there is no fine copy. */
   turf(density: number, grass = 1): void {
+    const alone = density < this.cfg.close.least
+    if (alone !== this.alone) {
+      this.alone = alone
+      this.geometries[Kind.Tuft]!.dispose()
+      this.geometries[Kind.Tuft] = this.geometry(this.lightTuft())
+    }
     const n = turfBladesFor(density, this.cfg.turf, grass)
     if (n === this.turfBlades) return
     this.turfBlades = n

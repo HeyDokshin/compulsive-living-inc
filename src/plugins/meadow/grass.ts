@@ -24,7 +24,7 @@ interface Blade {
   dry: number
 }
 
-function blade(o: Builder, b: Blade, fine: boolean, rows: number, soft: number, cols = fine ? 2 : 1): void {
+function blade(o: Builder, b: Blade, fine: boolean, rows: number, soft: number, cols = fine ? 2 : 1, wide = COARSE): void {
   leaf(
     o,
     {
@@ -35,7 +35,7 @@ function blade(o: Builder, b: Blade, fine: boolean, rows: number, soft: number, 
       rise: b.rise,
       curl: b.curl,
       length: b.length,
-      width: b.width * (fine ? 1 : COARSE),
+      width: b.width * (fine ? 1 : wide),
       cup: 0.5,
       outline: 'blade',
       rows,
@@ -46,8 +46,8 @@ function blade(o: Builder, b: Blade, fine: boolean, rows: number, soft: number, 
   )
 }
 
-/** `blades` blades fanning out of a small root, the outer ones lower. With `voxel` (a voxel's size in blocks) they are little upright boxes instead. */
-export function tuftShape(blades: number, height: number, voxel = 0, fine = false): Shape {
+/** `blades` blades fanning out of a small root, the outer ones lower. With `voxel` (a voxel's size in blocks) they are little upright boxes instead. `wide`: how much wider than a fine blade a coarse one is. */
+export function tuftShape(blades: number, height: number, voxel = 0, fine = false, wide = COARSE): Shape {
   const o = new Builder()
   for (let i = 0; i < blades; i++) {
     const yaw = (i / blades) * Math.PI * 2 + rnd(i, 1) * 0.9
@@ -63,7 +63,15 @@ export function tuftShape(blades: number, height: number, voxel = 0, fine = fals
     const length = height * (upright ? 1.02 + rnd(i, 3) * 0.3 : 0.78 + rnd(i, 3) * 0.42)
     const rise = upright ? 1.5 - rnd(i, 5) * 0.12 : 1.28 - rnd(i, 5) * 0.2
     const curl = upright ? -0.25 - rnd(i, 6) * 0.35 : -0.65 - rnd(i, 6) * 0.6
-    blade(o, { x, z, yaw, length, width: 0.042 + rnd(i, 4) * 0.018, rise, curl, dry: rnd(i, 7) > 0.68 ? 0.5 + rnd(i, 8) * 0.4 : 0 }, fine, fine ? 4 : 2, 0.72)
+    blade(
+      o,
+      { x, z, yaw, length, width: 0.042 + rnd(i, 4) * 0.018, rise, curl, dry: rnd(i, 7) > 0.68 ? 0.5 + rnd(i, 8) * 0.4 : 0 },
+      fine,
+      fine ? 4 : 2,
+      0.72,
+      fine ? 2 : 1,
+      wide,
+    )
   }
   o.stand(0, 0)
   if (fine && !voxel) {

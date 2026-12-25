@@ -240,6 +240,14 @@ export const Config = z.object({
       pixels: z.number().min(0).max(400).default(90).meta({ label: 'fine grass from px a block', step: 5 }),
       /** Where the quality draws a smaller share of the plants than this (Low), there is none. */
       least: z.number().min(0).max(1).default(0.5).meta({ label: 'fine grass from share of plants', step: 0.05 }),
+      /** …and the light tufts, all the grass there is then, are that much bigger: so many blades more, a blade so many times wider than a fine one, so many times taller. */
+      alone: z
+        .object({
+          width: z.number().min(1).max(4).default(2.1).meta({ step: 0.05 }),
+          height: z.number().min(0.5).max(2).default(1.3).meta({ step: 0.05 }),
+          blades: z.number().int().min(0).max(8).default(2).meta({ step: 1 }),
+        })
+        .prefault({}),
     })
     .prefault({}),
   /** Side of the regions (blocks) in which only a few kinds of flowers and lilies grow. */
