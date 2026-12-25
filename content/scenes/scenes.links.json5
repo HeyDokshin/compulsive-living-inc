@@ -1,0 +1,67 @@
+// What a teller says between several pieces of news told as one (src/plugins/scenes/weave.ts). Texts are keys
+// (src/plugins/scenes/strings.ts: ru and en); one of each list is said, another one the next day.
+//   openings  before the first, for so many pieces and more · also / last  on to the next one / to the last one
+//   turns     to a piece of a topic that is no news of its own · rest  those there was no room for: {rest}
+//   sums / done  all of them once more: {list}, {List}; done — when each is something finished · byes  goodbye
+[
+  {
+    id: 'scenes:kapa',
+    openings: [
+      { from: 1, say: ['scenes.kapa.one.1', 'scenes.kapa.one.2'] },
+      { from: 2, say: ['scenes.kapa.two.1', 'scenes.kapa.two.2', 'scenes.kapa.two.3'] },
+      { from: 3, say: ['scenes.kapa.three.1', 'scenes.kapa.three.2', 'scenes.kapa.three.3'] },
+      { from: 4, say: ['scenes.kapa.four.1', 'scenes.kapa.four.2'] },
+      { from: 5, say: ['scenes.kapa.many.1', 'scenes.kapa.many.2'] },
+    ],
+    also: ['scenes.kapa.also.1', 'scenes.kapa.also.2', 'scenes.kapa.also.3', 'scenes.kapa.also.4'],
+    last: ['scenes.kapa.last.1', 'scenes.kapa.last.2', 'scenes.kapa.last.3'],
+    turns: { morning: ['scenes.kapa.today.1', 'scenes.kapa.today.2'] },
+    rest: ['scenes.kapa.rest.1', 'scenes.kapa.rest.2'],
+    sums: ['scenes.kapa.sums.1', 'scenes.kapa.sums.2'],
+    done: ['scenes.kapa.done.1', 'scenes.kapa.done.2'],
+    byes: ['scenes.kapa.bye.1', 'scenes.kapa.bye.2', 'scenes.kapa.bye.3'],
+  },
+  {
+    id: 'scenes:mira',
+    openings: [
+      { from: 1, say: ['scenes.mira.one.1'] },
+      { from: 2, say: ['scenes.mira.two.1', 'scenes.mira.two.2'] },
+      { from: 3, say: ['scenes.mira.many.1', 'scenes.mira.many.2'] },
+    ],
+    also: ['scenes.mira.also.1', 'scenes.mira.also.2'],
+    last: ['scenes.mira.last.1', 'scenes.mira.last.2'],
+    rest: ['scenes.mira.rest.1'],
+    sums: ['scenes.mira.sums.1'],
+    done: ['scenes.mira.done.1'],
+    byes: ['scenes.mira.bye.1', 'scenes.mira.bye.2'],
+  },
+  {
+    id: 'scenes:efim',
+    openings: [
+      { from: 1, say: ['scenes.efim.one.1'] },
+      { from: 2, say: ['scenes.efim.two.1', 'scenes.efim.two.2'] },
+      { from: 3, say: ['scenes.efim.many.1', 'scenes.efim.many.2'] },
+    ],
+    also: ['scenes.efim.also.1', 'scenes.efim.also.2'],
+    last: ['scenes.efim.last.1', 'scenes.efim.last.2'],
+    rest: ['scenes.efim.rest.1'],
+    sums: ['scenes.efim.sums.1'],
+    done: ['scenes.efim.done.1'],
+    byes: ['scenes.efim.bye.1', 'scenes.efim.bye.2'],
+  },
+  {
+    // whoever has no words of their own (the guests of the festivals)
+    id: 'scenes:anyone',
+    openings: [
+      { from: 1, say: ['scenes.anyone.one.1'] },
+      { from: 2, say: ['scenes.anyone.two.1', 'scenes.anyone.two.2'] },
+      { from: 3, say: ['scenes.anyone.many.1', 'scenes.anyone.many.2'] },
+    ],
+    also: ['scenes.anyone.also.1', 'scenes.anyone.also.2'],
+    last: ['scenes.anyone.last.1', 'scenes.anyone.last.2'],
+    rest: ['scenes.anyone.rest.1'],
+    sums: ['scenes.anyone.sums.1'],
+    done: ['scenes.anyone.done.1'],
+    byes: ['scenes.anyone.bye.1', 'scenes.anyone.bye.2'],
+  },
+]

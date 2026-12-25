@@ -117,6 +117,14 @@
           { at: 0.2, ease: 'out', bones: { spine002: [-6, 0, 0], spine005: [-12, 0, 0], upper_armR: [-160, 0, -12], upper_armL: [-160, 0, 12] } },
           { at: 0.86, bones: { spine002: [-6, 0, 0], spine005: [-12, 0, 0], upper_armR: [-160, 0, -12], upper_armL: [-160, 0, 12] } },
         ] },
+        // over there: the arm out ahead, a little up, the eyes along it
+        point: { seconds: 1.8, keys: [
+          { at: 0.14, crouch: 4, bones: { spine001: [2, 0, 0], upper_armR: [-30, 0, -14], forearmR: [-58, 0, 0] } },
+          { at: 0.3, ease: 'out', bones: { spine001: [3, 8, 0], spine002: [2, 8, 0], spine005: [-9, -8, 0], upper_armR: [-98, 0, -8], forearmR: [-6, 0, 0], upper_armL: [8, 0, 6] } },
+          { at: 0.42, bones: { spine001: [2, 7, 0], spine002: [2, 7, 0], spine005: [-6, -7, 0], upper_armR: [-92, 0, -8], forearmR: [-14, 0, 0], upper_armL: [6, 0, 6] } },
+          { at: 0.54, ease: 'out', bones: { spine001: [3, 8, 0], spine002: [2, 8, 0], spine005: [-9, -8, 0], upper_armR: [-100, 0, -8], forearmR: [-4, 0, 0], upper_armL: [8, 0, 6] } },
+          { at: 0.8, bones: { spine001: [2, 8, 0], spine002: [2, 8, 0], spine005: [-8, -6, 0], upper_armR: [-96, 0, -8], forearmR: [-6, 0, 0], upper_armL: [8, 0, 6] } },
+        ] },
         // what one does with nothing to do (the `characters` plugin picks; the weather and the hour have their own)
         stretch: { seconds: 2.8, keys: [
           { at: 0.12, crouch: 8, bones: { spine001: [4, 0, 0], spine005: [5, 0, 0], upper_armR: [-20, 0, 4], upper_armL: [-20, 0, -4], forearmR: [-30, 0, 0], forearmL: [-30, 0, 0] } },
