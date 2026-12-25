@@ -183,7 +183,7 @@ export default definePlugin({
     api.createRegistry<WardrobeOption>('wardrobe:options', OptionSchema)
     const studio = setupStudio(api, cfg.studio)
     const key = api.input.action('open', ['KeyC'], 'Внешность')
-    api.input.on(key, () => !api.ui.modalOpen.value && api.ui.open('wardrobe:editor'))
+    api.input.on(key, () => !api.ui.modalOpen.value && !api.control.locked && api.ui.open('wardrobe:editor'))
 
     const creating = signal(false)
     const atelier: Atelier = {

@@ -478,7 +478,7 @@ export default definePlugin({
     const key = api.input.action('map', ['KeyM', 'Pad8'], 'Карта')
     api.input.on(key, () => {
       if (api.ui.openId.value === 'minimap:full') api.ui.close()
-      else if (!api.ui.modalOpen.value) api.ui.open('minimap:full')
+      else if (!api.ui.modalOpen.value && !api.control.locked) api.ui.open('minimap:full')
     })
     api.ui.window({ id: 'minimap:full', key, title: t('map.title'), wide: true, component: () => <FullMap api={api} maps={maps} cfg={cfg} /> })
   },
