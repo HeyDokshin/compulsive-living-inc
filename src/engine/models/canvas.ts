@@ -55,6 +55,8 @@ export type Canvas = z.infer<typeof CanvasSchema>
 const COLUMNS = [0, 0.07, 0.3, 0.5, 0.7, 0.93, 1]
 /** The same from inside, where nobody looks for stitches. */
 const INSIDE = [0, 0.3, 0.5, 0.7, 1]
+/** Both, seen from far away. */
+const FAR = [0, 0.5, 1]
 
 /** How far from its corner a sheet curls (a share of its width and its height added up). */
 const CURL = 0.6
@@ -65,8 +67,8 @@ const CURL = 0.6
  */
 export type SheetCorner = (p: P3, n: P3, key: string, seam: number, at: P3, side: P3, share?: readonly [number, number]) => number
 
-/** One sheet, handed over corner by corner and triangle by triangle. */
-export function buildSheet(s: SheetDef, vertex: SheetCorner, tri: (a: number, b: number, c: number) => void): void {
+/** One sheet, handed over corner by corner and triangle by triangle. `coarse`: as it is seen from far away. */
+export function buildSheet(s: SheetDef, vertex: SheetCorner, tri: (a: number, b: number, c: number) => void, coarse = false): void {
   const [a, b, c, d] = s.corners
   const across = Math.max(length(add(b, a, -1)), length(add(c, d, -1)))
   const down = Math.max(length(add(d, a, -1)), length(add(c, b, -1)))
@@ -94,7 +96,7 @@ export function buildSheet(s: SheetDef, vertex: SheetCorner, tri: (a: number, b:
     return m[0] * out0[0] + m[1] * out0[1] + m[2] * out0[2] < 0 ? [-m[0], -m[1], -m[2]] : m
   }
   for (const side of [1, -1]) {
-    const columns = side > 0 ? COLUMNS : INSIDE
+    const columns = coarse ? FAR : side > 0 ? COLUMNS : INSIDE
     for (let i = 0; i < n; i++) {
       const key = s.strips[i]!
       const rows: number[][] = []
@@ -149,7 +151,7 @@ export function buildSheet(s: SheetDef, vertex: SheetCorner, tri: (a: number, b:
       tri(quad[0]!, quad[3]!, quad[2]!)
     }
   }
-  const steps = Array.from({ length: n }, (_, i) => COLUMNS.map((t) => (i + Math.min(1 - 1e-6, t)) / n)).flat()
+  const steps = Array.from({ length: n }, (_, i) => (coarse ? FAR : COLUMNS).map((t) => (i + Math.min(1 - 1e-6, t)) / n)).flat()
   const levels = Array.from({ length: s.rows + 1 }, (_, r) => r / s.rows)
   rim(levels.map((v) => [0, v] as const))
   rim(steps.map((u) => [u, 1] as const))
