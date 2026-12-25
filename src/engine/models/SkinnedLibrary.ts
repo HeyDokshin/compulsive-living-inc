@@ -14,6 +14,7 @@ import { THIGH, BREATH, GLANCE, LEAN, PITCH, SWAY, addHandSocket, borrowClips, d
 import type { Blending, EyeSlot, Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds } from './skinKinds'
+import { furGeometry, SkinFur, type FurNow } from './skinFur'
 import { createSkinFace, restingEyes } from '../render/skinFace'
 import { skinSurface } from '../render/skinSurface'
 
@@ -40,6 +41,8 @@ export class SkinnedLibrary {
   private epoch = 0
   private closed = false
   private readonly eyes = new Set<EyeSlot>()
+  /** Everyone's fur at this zoom. */
+  readonly fur: FurNow = { layers: 0, grown: 0 }
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Shared by every character. */
@@ -94,6 +97,7 @@ export class SkinnedLibrary {
       if (epoch !== this.epoch) return this.fill(id, group, anim, part)
       if (!t) return
       const body = cloneSkinned(t.scene)
+      const fur = new SkinFur(this.fur)
       const eyes: EyeSlot = { root: group, height: t.scale * EYE_LEVEL, pose: restingEyes() }
       const worn: Hanging[] = []
       const fit = this.models.get(id)?.skinned?.attachment
@@ -119,6 +123,9 @@ export class SkinnedLibrary {
           if (t.face) o.onBeforeRender = () => t.face!.pose(eyes.pose)
         }
       })
+      // (after the walk above: the layers are no bodies)
+      for (const [name, f] of t.fur ?? []) fur.add(body.getObjectByName(name) as SkinnedMesh, f.geometry, f.material, f.layers)
+      group.userData.skinFur = fur
       if (t.face) this.eyes.add(eyes)
       addHandSocket(body, t)
       group.add(body)
@@ -171,11 +178,13 @@ export class SkinnedLibrary {
       }
       const k = def.skinned
       const face = createSkinFace(k)
+      const sources = new Map<Mesh, MeshStandardMaterial>()
       scene.traverse((o) => {
         const m = o as Mesh
         if (!m.isMesh) return
         const src = m.material as MeshStandardMaterial
         setKinds(m.geometry, src.map, this.light ? undefined : k.surfaces)
+        sources.set(m, src)
         m.material = skinSurface(this.uniforms, src, face)
       })
       let roles = k.clips
@@ -232,9 +241,18 @@ export class SkinnedLibrary {
       const runStride = measureStride(scene, clips.get(roles.run ?? 'run')) * scale
       // (last: the clips and moves above are for the bones of the file)
       const soft = addSoftBones(scene, k.soft ?? [])
+      // (fur after them: it hangs on the same bones as the ears and the tail it grows on)
+      const fur: NonNullable<Template['fur']> = new Map()
+      for (const [m, src] of sources) {
+        const geometry = this.light ? null : furGeometry(m.geometry)
+        const layers = { uLayers: { value: 1 }, uGrown: { value: 0 } }
+        if (geometry) fur.set(m.name, { geometry, material: skinSurface(this.uniforms, src, face, layers), layers })
+        src.dispose()
+      }
       return {
         scene,
         face,
+        fur,
         clips,
         hits,
         hold,

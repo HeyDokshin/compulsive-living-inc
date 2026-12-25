@@ -59,4 +59,28 @@ export interface CharacterLook {
   shade: number
   /** How much more of the light around skinned characters take than a wall would. */
   fill: number
+  /** Fur of skinned characters: its share of `maxShells`, and the screen pixels per voxel it starts and is full grown at. */
+  skinShells: number
+  skinFurFrom: number
+  skinFurFull: number
+}
+
+/** The look before the engine config is applied. */
+export const PLUSH_LOOK: Readonly<CharacterLook> = {
+  round: true,
+  fur: true,
+  faces: true,
+  fabric: true,
+  maxShells: 12,
+  furFrom: 2.4,
+  furFull: 6,
+  rim: 0.28,
+  rimBack: 0.35,
+  sheen: 0.35,
+  bump: 0.6,
+  shade: 0.45,
+  fill: 0.6,
+  skinShells: 0.36,
+  skinFurFrom: 12,
+  skinFurFull: 18,
 }

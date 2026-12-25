@@ -18,6 +18,10 @@ import { FEET } from './footPlacement'
 import type { Template } from './skinnedTypes'
 
 export function disposeTemplate(t: Template): void {
+  for (const f of t.fur?.values() ?? []) {
+    f.geometry.dispose()
+    f.material.dispose()
+  }
   t.scene.traverse((o) => {
     const m = o as Mesh
     if (!m.isMesh) return

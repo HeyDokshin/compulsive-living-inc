@@ -1,4 +1,15 @@
-import { MeshLambertMaterial, SRGBColorSpace, Vector2, type MeshStandardMaterial } from 'three'
+import {
+  AlwaysStencilFunc,
+  BackSide,
+  DoubleSide,
+  FrontSide,
+  ReplaceStencilOp,
+  MeshLambertMaterial,
+  SRGBColorSpace,
+  Vector2,
+  type MeshStandardMaterial,
+} from 'three'
+import type { FurLayers } from '../models/skinFur'
 import type { SceneUniforms } from './SceneUniforms'
 import { SHEEN_GLSL } from './sheen'
 import { skinDetail } from './skinDetail'
@@ -36,8 +47,8 @@ const SURFACE = /* glsl */ `
       vec3 w = pow(abs(normalize(vBindN)), vec3(5.0));
       w /= w.x + w.y + w.z;
       vec4 d = texture2D(uSkinDetail, p.zy) * w.x + texture2D(uSkinDetail, p.xz) * w.y + texture2D(uSkinDetail, p.xy) * w.z;
-      grainH = 0.5 + (dot(d, vec4(kindA.w, kindA.y + kindA.z * 1.25, kindB.x * 0.7, kindB.y * 0.8)) - 0.5 * worn) * uMatFade;
-      diffuseColor.rgb *= 1.0 + (grainH - 0.5) * mix(0.62, 0.4, clamp(kindA.y + kindA.z, 0.0, 1.0));
+      grainH = 0.5 + (dot(d, vec4(kindA.w, kindA.y + kindA.z * 1.25, kindB.x * 0.7, kindB.y * 0.6)) - 0.5 * worn) * uMatFade;
+      diffuseColor.rgb *= 1.0 + (grainH - 0.5) * mix(0.52, 0.32, clamp(kindA.y + kindA.z * 0.6, 0.0, 1.0));
     }
   }
   if (vBindAt.z > uEyeFront) {
@@ -49,11 +60,13 @@ const SURFACE = /* glsl */ `
 
 /** The relief of the file (hair's is only noise: less of it), then the material's own grain over it. */
 const RELIEF = /* glsl */ `
+// (seen from behind: a fold where an arm hangs down. It is lit as the cloth around it, not as its lining)
+normal *= faceDirection;
 #ifdef USE_NORMALMAP_TANGENTSPACE
   vec3 formN = normal;
   vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0;
   mapN.xy *= normalScale * (1.0 - 0.45 * kindA.z) * (1.0 - laidFlat);
-  normal = normalize(tbn * mapN);
+  normal = normalize(tbn * mapN) * faceDirection;
 #else
   vec3 formN = normal;
 #endif
@@ -117,7 +130,7 @@ const LIGHT = /* glsl */ `
       outgoingLight += (diffuseColor.rgb * 1.7 + vec3(0.035, 0.03, 0.026)) * (sunCol * lit + ambient * 0.0) * (band * uSheen * 1.7 * strands);
     }
     // leather, metal, noses and eyes
-    float gloss = clamp(kindB.y * 0.42 + kindB.z * 0.86 + kindB.w * 0.7 + skin * 0.07, 0.0, 1.0) * (1.0 - eyeShine) + eyeShine * 0.9;
+    float gloss = clamp(kindB.y * 0.3 + kindB.z * 0.86 + kindB.w * 0.7 + skin * 0.07, 0.0, 1.0) * (1.0 - eyeShine) + eyeShine * 0.6;
     float metal = kindB.z * (1.0 - eyeShine);
     if (gloss > 0.03) {
       vec3 hv = normalize(sunDir + eye);
@@ -136,15 +149,60 @@ const LIGHT = /* glsl */ `
   }
 `
 
-/** The file's own material (a picture, a relief) as the game's surface of a character. */
-export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, face: SkinFace): MeshLambertMaterial {
+/** Hairs: how long (the file's units), how many along one of them, how much the tips hang down. */
+const HAIR = { long: 0.015, dense: 88, hang: 0.55 } as const
+const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
+
+/** A layer of fur is the skin moved out along its normals, combed down… */
+const LAYER_VERTEX = /* glsl */ `
+  vLayer = (float(gl_InstanceID) + 1.0) / uLayers;
+  // (short about the eyes and the mouth: the lines of the face stay)
+  float plain = uEyeFront > 100.0 || position.z < 0.0 ? 1.0 : min(length((position.xy - uMouth.xy) * vec2(0.8, 1.1)), min(length(position.xy - uEyeR.xy), length(position.xy - uEyeL.xy)) + 0.02);
+  transformed += (normal + vec3(0.0, -${f(HAIR.hang)} * vLayer, 0.0)) * (vLayer * ${f(HAIR.long)} * uGrown * kindA.y * mix(0.22, 1.0, smoothstep(0.05, 0.19, plain)));
+`
+/** …of which only the hairs' cross-sections are left; none over the eyes and the mouth. */
+const LAYER_FRAGMENT = /* glsl */ `
+  {
+    if (vLayer > vKindA.y + 0.001) discard;
+    if (vBindAt.z > uEyeFront) {
+      if (length((vBindAt.xy - uEyeR.xy) / uEyeR.zw) < 1.3 || length((vBindAt.xy - uEyeL.xy) / uEyeL.zw) < 1.3) discard;
+      if (uMouth.w > 0.03 && length((vBindAt.xy - uMouth.xy) / uMouth.z) < 1.0) discard;
+    }
+    // hairs lean together in tufts
+    vec3 tuft = sin(vBindAt.yzx * 41.0) * cos(vBindAt.zxy * 33.0);
+    vec3 at = vBindAt + tuft * (0.006 * vLayer);
+    at.y += vLayer * 0.004;
+    vec3 q = at * ${f(HAIR.dense)};
+    vec3 cell = floor(q);
+    vec3 h = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)), dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+    float thick = 0.62 * pow(1.0 - vLayer * (0.62 + 0.38 * h.z), 0.6);
+    if (vLayer * (0.62 + 0.38 * h.z) > 0.97 || length(fract(q) - (0.28 + 0.44 * h)) > thick) discard;
+    diffuseColor.rgb *= mix(0.9, 1.1, vLayer) * (0.93 + 0.14 * h.x);
+  }
+`
+
+/**
+ * The file's own material (a picture, a relief) as the game's surface of a character. With `fur`, one layer of its
+ * fur (\`models/skinFur.ts\`): the same light on the same picture.
+ */
+export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, face: SkinFace, fur?: FurLayers): MeshLambertMaterial {
   if (src.map) src.map.colorSpace = SRGBColorSpace
   // (the loader turns the relief's y over for files without tangents: without it every slope in it faced the wrong way)
   const normalScale = src.normalScale?.clone() ?? new Vector2(1, 1)
-  const material = new MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, normalScale, color: src.color, userData: { shared: true } })
-  src.dispose()
+  const material = new MeshLambertMaterial({
+    map: src.map,
+    normalMap: src.normalMap,
+    normalScale,
+    color: src.color,
+    // a sleeve folds over itself at the shoulder: one-sided, one looked through a slit there. (Its shadow as before)
+    side: DoubleSide,
+    shadowSide: BackSide,
+    userData: { shared: true },
+  })
+  // the fur writes the stencil like the body does: a body under its fur is not a hidden one (see the silhouettes)
+  if (fur) Object.assign(material, { side: FrontSide, stencilWrite: true, stencilRef: 1, stencilFunc: AlwaysStencilFunc, stencilZPass: ReplaceStencilOp })
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms.plush, uniforms.fabric, face.uniforms, { uSkinDetail: { value: skinDetail() } })
+    Object.assign(shader.uniforms, uniforms.plush, uniforms.fabric, face.uniforms, { uSkinDetail: { value: skinDetail() } }, fur)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 kindA, kindB;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal;')
@@ -157,13 +215,19 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
           vDown = normalMatrix * vec3(0.0, -1.0, 0.0);
         #endif`,
       )
+    if (fur) shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + LAYER_VERTEX)
+    if (fur)
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <common>',
+        '#include <common>\nuniform float uLayers, uGrown, uEyeFront;\nuniform vec4 uEyeR, uEyeL, uMouth;\nvarying float vLayer;',
+      )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + DECLS)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE)
+      .replace('#include <common>', '#include <common>\n' + (fur ? 'varying float vLayer;\n' : '') + DECLS)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur ? LAYER_FRAGMENT : '') + SURFACE)
       .replace('#include <normal_fragment_maps>', RELIEF)
       .replace('#include <lights_fragment_begin>', SUN)
       .replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>')
   }
-  material.customProgramCacheKey = () => 'skin-surface'
+  material.customProgramCacheKey = () => (fur ? 'skin-fur' : 'skin-surface')
   return stylize(uniforms, material)
 }

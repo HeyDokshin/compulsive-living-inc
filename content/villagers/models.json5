@@ -177,8 +177,8 @@
     },
   },
   { id: 'villagers:zefirka', skinned: {
-    eyes: { left: [0.164, 1.349], right: [-0.163, 1.347], size: [0.04, 0.047], front: 0.05, color: '#2b2622', lid: '#d9bb92', spark: 0.5 },
-    mouth: { at: [0, 1.177], wide: 0.045 },
+    eyes: { left: [0.164, 1.349], right: [-0.163, 1.347], size: [0.04, 0.047], front: 0.05, color: '#2b2622', lid: '#e4d3ba', spark: 0.5 },
+    mouth: { at: [0, 1.177], wide: 0.055 },
     surfaces: [
       { color: '#cda171', is: 'fur' }, { color: '#d3b08a', is: 'fur' }, { color: '#e9e2d6', is: 'fur', from: 1.02 },
       { color: '#e7a69c', is: 'skin', from: 1.5 }, { color: '#aa773f', is: 'leather', to: 0.15 }, { color: '#da9f95', is: 'cloth', from: 0.2, to: 1.12 },

@@ -1,8 +1,9 @@
 /** What a skinned character is loaded into, and what its view plays. */
-import type { AnimationClip, Object3D, Quaternion } from 'three'
+import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
 import type { FootGround } from './footPlacement'
 import type { Hanging } from './softParts'
+import type { FurLayers } from './skinFur'
 import type { EyePose, SkinFace } from '../render/skinFace'
 
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
@@ -52,6 +53,8 @@ export interface Template {
   scene: Object3D
   /** The part of its material that draws the eyes and the mouth. */
   face?: SkinFace
+  /** Fur over its bodies, by their names. */
+  fur?: Map<string, { geometry: InstancedBufferGeometry; material: Material; layers: FurLayers }>
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number

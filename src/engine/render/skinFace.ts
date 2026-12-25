@@ -90,7 +90,7 @@ void skinEye(vec2 at, vec4 eye, float side, float shut, inout vec3 skin, inout f
   float light = max(main_, small * 0.55) * uEyeSpark.x * ball;
   // the lid: from above the eye down to its foot, or both together into a smiling arc
   float smile = uEyeLids.y;
-  float a = mix(1.3, mix(-0.42, 0.42, smile), shut) - uEyeLids.w * side * q.x * 0.5 * (1.0 - shut);
+  float a = mix(1.3, mix(-0.42, 0.42, smile), shut) + uEyeLids.w * side * q.x * 0.5 * (1.0 - shut);
   float b = mix(-1.15, mix(0.34, -0.85, smile), shut);
   float line = a + b * q.x * q.x;
   float near = 1.0 - smoothstep(1.16, 1.36, uEyeDrawn > 0.5 ? r / max(wide, 1.0) : r);
@@ -99,7 +99,7 @@ void skinEye(vec2 at, vec4 eye, float side, float shut, inout vec3 skin, inout f
   // (smiling, or all the way down: nothing of the eye under the line either)
   lid = max(lid, near * smoothstep(0.72, 0.98, shut));
   skin = mix(skin, uEyeLid * (0.93 + 0.07 * smoothstep(0.0, 0.5, abs(q.y - line))), lid);
-  float thick = mix(0.10, 0.17, shut) * sqrt(max(0.0, 1.0 - pow(abs(q.x) / 1.12, 4.0)));
+  float thick = mix(0.10, 0.23, shut) * sqrt(max(0.0, 1.0 - pow(abs(q.x) / 1.12, 4.0)));
   float lash = (1.0 - smoothstep(thick - aa, thick + aa, abs(q.y - line))) * step(abs(q.x), 1.12) * smoothstep(0.06, 0.3, shut + abs(uEyeLids.w) * 0.5);
   skin = mix(skin, uEyeColor * 0.75, lash);
   seen *= (1.0 - lid) * (1.0 - lash);

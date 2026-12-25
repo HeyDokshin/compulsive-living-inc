@@ -143,7 +143,10 @@ const RIM = `
     // warm subsurface bounce + grazing felt fuzz
     vec3 sssTint = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 0.94, 0.86) + vec3(0.05, 0.015, 0.01), 0.55 * (1.0 - glossVal));
     outgoingLight += sssTint * sunCol * (wrap * 0.28);
-    outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.28) * (rim * (vec3(uRim) + sunFull * (back * uRimBack)) + velvet * 0.14);
+    // (as bright as the sky and the sun are, in the thing's own colour: a white edge of its own was a halo, day and night)
+    vec3 sky = min(irradiance * RECIPROCAL_PI, vec3(1.0));
+    float reached = clamp(dot(sunCol, vec3(1.0)) / max(1e-4, dot(sunFull, vec3(1.0))), 0.0, 1.0);
+    outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.1) * (rim * (sky * uRim + sunFull * (back * uRimBack * (0.12 + 0.3 * reached))) + sky * (velvet * 0.14));
     // crisp specular highlight on leather boots, raincoats, glasses, brass buttons & wet noses
     // (glaze and glass: the same, with a clean-edged spark on top — \`sheen.ts\`)
     if (glossVal > 0.02) {
