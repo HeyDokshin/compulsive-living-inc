@@ -13,9 +13,16 @@ export interface LandParams {
   /** A bank leans out this much per block down, and its foot spreads this far. */
   lean: number
   foot: number
-  /** How far down a bank the turf hangs (share of its height, at most this many blocks). */
+  /** How far down a bank the turf hangs from the lip (share of its height, at most this many blocks), and how unevenly (0…1). */
   turf: number
   turfMax: number
+  turfUneven?: number
+  /** How thick it lies over the rock (blocks), and how many tufts and roots hang from it (0…1). */
+  turfThick?: number
+  tufts?: number
+  /** How far the rock under it stands out and in (blocks), and how far a staircase of cells is evened out there (0…1). */
+  bankRelief?: number
+  bankEven?: number
   /** Shores: the edge sinks this far, and the bed runs out this far per block down. */
   shoreDrop: number
   shoreLean: number
@@ -53,7 +60,11 @@ export interface LandInput {
 export const LAND_PAD = 3
 
 /** Rows of a bank's face per block. */
-export const ROWS = 4
+export const ROWS = 5
+/** Over this much of a bank (blocks) the share of the bare side grows from none to all, half of it at the turf's lower edge. */
+export const TURF_FADE = 0.6
+/** How fast a laid material's share grows from its border in (per block): whole half a block from it. */
+export const PAVING_EDGE = 0.9
 /** Reach (blocks) of a block's vote for the material of the ground around it. */
 export const VOTE = 2
 /** Deepest water measured (blocks). */

@@ -114,11 +114,18 @@ export const renderConfig = z
         /** Light along it: the edge of a terrace shows from behind too. */
         edgeLight: z.number().min(0).max(1).default(0.3).meta({ label: 'edge light', step: 0.02 }),
         /** Its bank leans out this much per block down, and its foot spreads this far over the ground below. */
-        bankLean: z.number().min(0).max(0.3).default(0.17).meta({ label: 'bank lean', step: 0.01 }),
-        bankFoot: z.number().min(0).max(0.3).default(0.16).meta({ label: 'bank foot', step: 0.01 }),
-        /** How far down a bank the turf hangs: a share of its height, at most so many blocks. */
-        turf: z.number().min(0).max(1).default(0.68).meta({ step: 0.02 }),
-        turfMax: z.number().min(0).max(4).default(1.45).meta({ label: 'turf at most', step: 0.05 }),
+        bankLean: z.number().min(0).max(0.3).default(0.1).meta({ label: 'bank lean', step: 0.01 }),
+        bankFoot: z.number().min(0).max(0.3).default(0.12).meta({ label: 'bank foot', step: 0.01 }),
+        /** How far the rock of a bank stands out and in (blocks), and how far a staircase of cells is evened out in it. */
+        bankRelief: z.number().min(0).max(0.2).default(0.09).meta({ label: 'bank relief', step: 0.01 }),
+        bankEven: z.number().min(0).max(1).default(0.8).meta({ label: 'bank evenness', step: 0.05 }),
+        /** How far down a bank the turf hangs from its edge: a share of its height, at most so many blocks, longer and shorter by up to so much. */
+        turf: z.number().min(0).max(1).default(0.3).meta({ step: 0.02 }),
+        turfMax: z.number().min(0).max(4).default(0.75).meta({ label: 'turf at most', step: 0.05 }),
+        turfUneven: z.number().min(0).max(1).default(0.8).meta({ label: 'turf uneven', step: 0.05 }),
+        /** How thick it lies over the rock (blocks), and how many tufts and roots hang from it. */
+        turfThick: z.number().min(0).max(0.25).default(0.12).meta({ label: 'turf thickness', step: 0.01 }),
+        tufts: z.number().min(0).max(1).default(0.8).meta({ label: 'hanging tufts', step: 0.05 }),
         /** Shores: the edge sinks this far under the water, the bed runs out this far per block down. */
         shoreDrop: z.number().min(0).max(0.6).default(0.3).meta({ label: 'shore drop', step: 0.02 }),
         shoreLean: z.number().min(0).max(1.5).default(0.75).meta({ label: 'shore lean', step: 0.05 }),
@@ -156,12 +163,16 @@ export const renderConfig = z
         detailBump: z.number().min(0).max(6).default(0.55).meta({ label: 'detail relief', step: 0.1 }),
         /**
          * Terrace edges: the rounded lip catches light (a bevel), a band of shade under it, the cliff
-         * below in earthy layers with pebbles, embossed so the low sun rakes across them.
+         * below in layers of broken stone, embossed so the low sun rakes across them.
          */
         lip: z.number().min(0).max(1).default(0.08).meta({ label: 'lip light', step: 0.01 }),
         underLip: z.number().min(0).max(1).default(0.18).meta({ label: 'shade under lip', step: 0.01 }),
         strata: z.number().min(0).max(1).default(0.7).meta({ label: 'cliff layers', step: 0.01 }),
-        pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
+        /** Slabs, brick and boards: how wide their bevelled edge is (blocks) and how far it tilts, the shade on the ground beside it and how far that reaches (blocks). */
+        pavingBevel: z.number().min(0).max(0.2).default(0.055).meta({ label: 'paving bevel', step: 0.005 }),
+        pavingBevelTilt: z.number().min(0).max(3).default(1.1).meta({ label: 'paving bevel tilt', step: 0.1 }),
+        pavingShade: z.number().min(0).max(1).default(0.5).meta({ label: 'shade by paving', step: 0.05 }),
+        pavingShadeWidth: z.number().min(0.01).max(0.16).default(0.15).meta({ label: 'width of that shade', step: 0.01 }),
         /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), rim contact shadow, and glints. */
         snowDepth: z.number().min(0).max(1).default(0.3).meta({ label: 'snow depth', step: 0.01 }),
         snowEdge: z.number().min(0.01).max(0.5).default(0.11).meta({ label: 'snow rim', step: 0.01 }),

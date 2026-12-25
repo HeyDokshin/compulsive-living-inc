@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { cornerMask, edgeAt } from '../../../src/engine/world/land/contour'
 import { buildHillField, HILL_SLICE_PAD, sliceHillField } from '../../../src/engine/world/land/hills'
 import { meshLand, type LandInput } from '../../../src/engine/world/land/landMesher'
-import { DRY, ROWS, SHORE_FILL } from '../../../src/engine/world/land/landParams'
-import { GRASS, HILL_PARAMS, land0, landChunk, SAND, WATER } from './landFixtures'
+import { bankRun, bankRunAt, clearOfLand } from '../../../src/engine/world/land/bank'
+import { SIDE_MARK } from '../../../src/engine/world/land/landFaces'
+import { DRY, SHORE_FILL } from '../../../src/engine/world/land/landParams'
+import { GRASS, HILL_PARAMS, land0, landChunk, SAND, table, WATER } from './landFixtures'
 
 const H = 12
 
@@ -94,10 +96,11 @@ describe('the land', () => {
         expect(a.detail![v]).toBe(0)
         expect(a.color[v * 3 + 1]).toBeGreaterThan(a.color[v * 3]!) // green
       } else if (a.bank![v]! >= 1) {
-        // the turf hangs over the bare side
+        // the turf hangs over the bare side, which says so in its slot's fraction
+        if (a.detail![v] === a.mat2![v * 2]) continue
         turf++
         expect(a.detail![v]).toBe(0)
-        expect(a.mat2![v * 2]).toBe(1)
+        expect(a.mat2![v * 2]).toBeCloseTo(1 + SIDE_MARK)
       }
     }
     // walls stand up: many triangles face sideways
@@ -171,17 +174,16 @@ describe('the land', () => {
       expect([...again.color2!]).toEqual([...m.color2!])
       // chunk 2 shares the border x = 32 with chunk 1: the same pair and share there
       const next = meshLand(chunk(2, beach, organic)).opaque
-      const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`
-      const there = new Map<string, number>()
-      for (let v = 0; v < next.position.length / 3; v++) there.set(key(next.position[v * 3]! + 16, next.position[v * 3 + 1]!, next.position[v * 3 + 2]!), v)
+      // (a point has a vertex for each pair drawn round it)
+      const says = (g: typeof m, v: number, x: number) =>
+        [x, g.position[v * 3 + 1]!, g.position[v * 3 + 2]!, g.detail![v]!, g.mat2![v * 2]!, g.mat2![v * 2 + 1]!].map((c) => c.toFixed(3)).join()
+      const there = new Set(Array.from({ length: next.position.length / 3 }, (_, v) => says(next, v, next.position[v * 3]! + 16)))
       let shared = 0
       for (let v = 0; v < m.position.length / 3; v++) {
-        const w = there.get(key(m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!))
-        if (w === undefined) continue
+        // (the last samples of this chunk are the first of the next)
+        if (m.position[v * 3]! < 16.1) continue
         shared++
-        expect(next.detail![w]).toBe(m.detail![v])
-        expect(next.mat2![w * 2]).toBe(m.mat2![v * 2])
-        expect(next.mat2![w * 2 + 1]).toBeCloseTo(m.mat2![v * 2 + 1]!, 5)
+        expect(there.has(says(m, v, m.position[v * 3]!))).toBe(true)
       }
       expect(shared).toBeGreaterThan(0)
     })
@@ -389,7 +391,8 @@ describe('terraces', () => {
   it('are bare earth all the way where a spade cut them, and turf still where a terrace is as low', () => {
     const pit = (x: number, y: number, z: number) => (y <= 4 && !(y === 4 && x === 8 && z === 8) ? GRASS : 0)
     const low = (x: number, y: number) => (y <= 4 || (y === 5 && x < 8) ? GRASS : 0)
-    const shares = (block: (x: number, y: number, z: number) => number, under: number) => {
+    /** What shows on the banks there: the slot of the stronger material. */
+    const shown = (block: (x: number, y: number, z: number) => number, under: number) => {
       const g = meshLand(chunk(0, block)).opaque
       const out: number[] = []
       for (let v = 0; v < g.bank!.length; v++)
@@ -400,15 +403,16 @@ describe('terraces', () => {
           g.position[v * 3 + 2]! > 2 &&
           g.position[v * 3 + 2]! < 14
         )
-          out.push(g.mat2![v * 2 + 1]!)
+          out.push(g.mat2![v * 2 + 1]! > 0.5 ? g.mat2![v * 2]! : g.detail![v]!)
       return out
     }
-    const cut = shares(pit, 4.8)
+    const cut = shown(pit, 4.8)
     expect(cut.length).toBeGreaterThan(0)
-    for (const v of cut) expect(v).toBe(2)
-    const terrace = shares(low, 5.8)
+    for (const v of cut) expect(v).toBeCloseTo(1 + 2 * SIDE_MARK)
+    const terrace = shown(low, 5.8)
     expect(terrace.length).toBeGreaterThan(0)
-    for (const v of terrace) expect(v).toBeLessThanOrEqual(1)
+    for (const v of terrace) expect(v).toBeLessThanOrEqual(1 + SIDE_MARK + 1e-6)
+    expect(terrace).toContain(0)
   })
 
   it('lean out from their edge, never far', () => {
@@ -423,10 +427,10 @@ describe('terraces', () => {
 
   it('never stand up over the lawn: a bank goes only down and out from the lip, however far that bends', () => {
     const round = landParams(EngineConfigSchema.parse({}).render.terrain)!
-    expect(round.lip).toBeGreaterThan(1 / ROWS)
+    expect(round.lip).toBeGreaterThan(0.25)
     // (a corner of the terrace too: there the ridge showed as dark flaps)
     const corner = (x: number, y: number, z: number) => (y <= 4 || (y <= 6 && x < 8 && z < 8) ? GRASS : 0)
-    const g = meshLand(chunk(0, corner, { ...round, swell: 0, shoreWarp: 0 })).opaque
+    const g = meshLand(chunk(0, corner, { ...round, swell: 0, shoreWarp: 0, tufts: 0 })).opaque
     let seen = 0
     for (let i = 0; i < g.index.length; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => g.index[i + k]!) as [number, number, number]
@@ -439,7 +443,8 @@ describe('terraces', () => {
       const nx = (p(b, 1) - p(a, 1)) * (p(c, 2) - p(a, 2)) - (p(b, 2) - p(a, 2)) * (p(c, 1) - p(a, 1))
       const nz = (p(b, 0) - p(a, 0)) * (p(c, 1) - p(a, 1)) - (p(b, 1) - p(a, 1)) * (p(c, 0) - p(a, 0))
       if (Math.hypot(nx, up, nz) < 1e-6) continue
-      expect(nx * g.normal[a * 3]! + nz * g.normal[a * 3 + 2]!).toBeGreaterThan(0)
+      // (but where the turf folds back under its edge: there it faces down)
+      if (up > -0.3 * Math.hypot(nx, nz)) expect(nx * g.normal[a * 3]! + nz * g.normal[a * 3 + 2]!).toBeGreaterThan(0)
       seen++
     }
     expect(seen).toBeGreaterThan(50)
@@ -451,8 +456,62 @@ describe('terraces', () => {
     const low = rows.filter((v) => m.position[v * 3 + 1]! < 5.3)
     expect(high.length).toBeGreaterThan(0)
     expect(low.length).toBeGreaterThan(0)
-    for (const v of high) expect(m.mat2![v * 2 + 1]!).toBeLessThan(0.5)
-    for (const v of low) expect(m.mat2![v * 2 + 1]!).toBeGreaterThan(0.5)
+    const slot = (v: number) => (m.mat2![v * 2 + 1]! > 0.5 ? m.mat2![v * 2]! : m.detail![v]!)
+    for (const v of high) expect(slot(v)).toBe(0)
+    for (const v of low) expect(slot(v)).toBeCloseTo(1 + SIDE_MARK)
+  })
+
+  describe('as the island has them', () => {
+    const round = { ...landParams(EngineConfigSchema.parse({}).render.terrain)!, swell: 0, shoreWarp: 0 }
+    // three high: grass, sand under it, grass again; a staircase of an outline
+    const layered = (x: number, y: number, z: number) => (y <= 4 ? GRASS : y <= 7 && x + Math.floor(z / 2) < 10 ? (y === 6 ? SAND : GRASS) : 0)
+    const living = { ...table, tint: new Uint8Array([0, 1, 0, 0]) }
+    const input = { ...chunk(0, layered, round), table: living }
+    const g = meshLand(input).opaque
+
+    it('are as light where they begin as the ground that ends there, and of one stone from top to bottom', () => {
+      const key = (v: number) => [0, 1, 2].map((c) => g.position[v * 3 + c]!.toFixed(3)).join()
+      const lips = new Map<string, number>()
+      for (let v = 0; v < g.bank!.length; v++) if (!g.bank![v]) lips.set(key(v), v)
+      let met = 0
+      const sides = new Set<number>()
+      for (let v = 0; v < g.bank!.length; v++) {
+        if (!g.bank![v]) continue
+        if (g.mat2![v * 2]! % 1 > 0.1) sides.add(Math.round(g.mat2![v * 2]! * 100))
+        const top = lips.get(key(v))
+        if (top === undefined || g.bank![v]! > 1.01) continue
+        met++
+        for (let c = 0; c < 3; c++) expect(g.color[v * 3 + c]!).toBeCloseTo(g.color[top * 3 + c]!, 5)
+      }
+      expect(met).toBeGreaterThan(20)
+      expect([...sides]).toEqual([100 + 100 * SIDE_MARK])
+    })
+
+    it('stand where the boulders are told they do', () => {
+      const cells = { solid: (x: number, y: number, z: number) => layered(x, y, z) !== 0, liquid: () => false }
+      const g = meshLand({ ...input, land: { ...round, tufts: 0 } }).opaque
+      let seen = 0
+      let sum = 0
+      for (let v = 0; v < g.bank!.length; v++) {
+        const [x, y, z] = [0, 1, 2].map((c) => g.position[v * 3 + c]!) as [number, number, number]
+        // (the lip is the ground's)
+        if (g.bank![v]! < 1.3 || g.normal[v * 3 + 1]! > 0.4 || x < 1 || z < 1 || x > 15 || z > 15) continue
+        const run = bankRunAt(cells, H, Math.floor(y - 1e-6), x, z, bankRun())
+        if (run.top !== 8 || y > 6.3) continue
+        seen++
+        const off = Math.abs(clearOfLand(cells, H, round, x, y - 1e-6, z))
+        sum += off
+        // (furthest in the staircase's corners, where the wall is drawn evener than its cells)
+        expect(off).toBeLessThan(0.3)
+      }
+      expect(sum / seen).toBeLessThan(0.12)
+      expect(seen).toBeGreaterThan(50)
+    })
+
+    it('grow tufts out of living turf only', () => {
+      const count = (tint: Uint8Array) => meshLand({ ...input, table: { ...living, tint } }).opaque.index.length
+      expect(g.index.length).toBeGreaterThan(count(new Uint8Array(4)) + 300)
+    })
   })
 
   it('joins the offshore bed to the submerged edge without a gap when the ground swells', () => {

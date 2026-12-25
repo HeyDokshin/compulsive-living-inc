@@ -79,7 +79,8 @@ describe.each([7, 2, 14, 42])('the cliffs of the island of seed %i', (seed) => {
         // its underside is in the ground
         if (p[i + 1]! < 0.02) expect(over).toBeLessThan(0.05)
       }
-      expect(seen / (p.length / 3)).toBeGreaterThan(0.2)
+      // (what lies under the turf's overhang counts as hidden here)
+      expect(seen / (p.length / 3)).toBeGreaterThan(0.1)
       shown += seen / (p.length / 3)
     }
     expect(shown / rocks.length).toBeGreaterThan(0.4)

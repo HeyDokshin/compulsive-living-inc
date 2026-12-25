@@ -4,7 +4,7 @@
  * mostly inside it, or show its underside, is left out. A big one is in the way, so it never lies where it would cut
  * one place off from another. Pure.
  */
-import { bankOut, clearOfLand, type BankRun, type LandCells } from '@sdk'
+import { bankOut, bankRun, clearOfLand, type LandCells } from '@sdk'
 import { cellHash, SIDES } from './hash'
 import { clusterAt, reaches, rock, type Ground, type Lay, type RockSite } from './sites'
 
@@ -124,11 +124,12 @@ export function cliffGroup(g: Ground, lay: Lay, x: number, z: number, out: RockS
     liquid: () => false,
   }
   const walls = SIDES.filter(([dx, dz]) => cliffOver(g, lay, x + dx, z + dz, low))
-  const bank: BankRun = { top: 0, bottom: low, shore: 0, pit: 0 }
+  const bank = { ...bankRun(), bottom: low }
   /** How far from the cell's side a stone's middle is, against the wall there. */
   const off = (dx: number, dz: number, size: number): number => {
-    bank.top = g.land[x + dx + (z + dz) * g.sizeX]!
-    return bankOut(lay.bank, bank, low + FOOT) + size * r.cliffOff
+    // (the turf over it ends higher up)
+    bank.top = bank.rim = g.land[x + dx + (z + dz) * g.sizeX]!
+    return bankOut(lay.bank, bank, low + FOOT, x + 0.5 + dx * 0.5, z + 0.5 + dz * 0.5) + size * r.cliffOff
   }
   const h = (k: number) => cellHash(x, z, k, seed)
   const put = (k: number, px: number, pz: number, size: number, sink: number, [wx, wz]: readonly [number, number], bars: number, over: number): boolean => {

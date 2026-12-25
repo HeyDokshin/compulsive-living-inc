@@ -39,58 +39,67 @@ describe('the grid of a chunk', () => {
 })
 
 describe('the materials of the ground at a point', () => {
+  const asked = (input: LandInput) => {
+    const { mix, mixAt } = landMaterials(landGrid(input), input)
+    return (x: number, y: number, z: number, bank = false): Record<number, number> => {
+      mixAt(x, y, z, bank)
+      return Object.fromEntries(Array.from({ length: mix.n }, (_, i) => [mix.ids[i]!, mix.shares[i]!]))
+    }
+  }
+
   it('is one material far from a border', () => {
-    const input = chunk(world)
-    const { pair, material } = landMaterials(landGrid(input), input)
-    material(12.5, 0, 4.5)
-    expect(pair).toEqual({ lo: SAND, hi: SAND, t: 0.5 })
-    material(1.5, 0, 12.5)
-    expect(pair).toEqual({ lo: GRASS, hi: GRASS, t: 0.5 })
+    const at = asked(chunk(world))
+    expect(at(12.5, 0, 4.5)).toEqual({ [SAND]: 1 })
+    expect(at(1.5, 0, 12.5)).toEqual({ [GRASS]: 1 })
   })
 
   it('is both at a border, the nearer one having the larger share', () => {
-    const input = chunk(world)
-    const { pair, material } = landMaterials(landGrid(input), input)
-    material(8, 0, 10.5)
-    expect([pair.lo, pair.hi]).toEqual([GRASS, SAND])
-    expect(pair.t).toBeGreaterThan(0.3)
-    expect(pair.t).toBeLessThan(0.7)
-    material(7.2, 0, 10.5)
-    const west = pair.t
-    material(8.8, 0, 10.5)
-    expect(west).toBeLessThan(0.5)
-    expect(pair.t).toBeGreaterThan(0.5)
+    const at = asked(chunk(world))
+    expect(at(8, 0, 10.5)[SAND]).toBeGreaterThan(0.3)
+    expect(at(8, 0, 10.5)[SAND]).toBeLessThan(0.7)
+    expect(at(7.2, 0, 10.5)[GRASS]).toBeGreaterThan(0.5)
+    expect(at(8.8, 0, 10.5)[SAND]).toBeGreaterThan(0.5)
   })
 
+  // two cells of planks between a lawn and a beach
+  const PLANKS = 2
+  const paved = chunk((x, y) => (y > 3 ? 0 : x >= 6 && x < 8 ? PLANKS : x < 6 ? GRASS : SAND), { edgeWarp: 0.5 })
+  const planked = { ...paved, table: { ...paved.table, liquid: new Uint8Array(4), laid: new Float32Array([0, 0, 1, 0]) } }
+
   it('paving keeps to its cells: no wandering border, the same share at the same distance', () => {
-    const paved = chunk((x, y) => (y > 3 ? 0 : x >= 6 && x < 8 ? SAND : GRASS), { edgeWarp: 0.5 })
-    const input = { ...paved, table: { ...paved.table, laid: new Float32Array([0, 0, 0, 1]) } }
-    const { pair, material } = landMaterials(landGrid(input), input)
+    const at = asked(planked)
     for (let z = 1.1; z < 15; z += 0.73) {
-      material(6, 3, z)
-      expect(pair).toEqual({ lo: GRASS, hi: SAND, t: 0.5 })
-      material(8.2, 3, z)
-      const out = pair.t
-      material(7.8, 3, z)
-      expect(out).toBeLessThan(0.5)
-      expect(pair.t).toBeCloseTo(1 - out, 5)
+      expect(at(6, 3, z)[PLANKS]).toBeCloseTo(0.5)
+      expect(at(8.2, 3, z)[PLANKS]).toBeLessThan(0.5)
+      expect(at(7.8, 3, z)[PLANKS]).toBeCloseTo(1 - at(8.2, 3, z)[PLANKS]!)
     }
-    // whole in its middle, gone a block off
-    material(7, 3, 5.5)
-    expect(pair.t).toBe(1)
-    material(9.4, 3, 5.5)
-    expect(pair.t).toBeLessThan(0.05)
+    // whole in its middle, gone a little more than half a block off
+    expect(at(7, 3, 5.5)[PLANKS]).toBe(1)
+    expect(at(8.6, 3, 5.5)[PLANKS]).toBeUndefined()
+  })
+
+  it('has no steps in it: beside paving too the shares go on from one place to the next', () => {
+    const at = asked(planked)
+    let before = at(4, 3, 7.7)
+    for (let x = 4.02; x < 11; x += 0.02) {
+      const now = at(x, 3, 7.7)
+      for (const b of [GRASS, PLANKS, SAND]) expect(Math.abs((now[b] ?? 0) - (before[b] ?? 0))).toBeLessThan(0.08)
+      before = now
+    }
+  })
+
+  it('does not let what is laid hang down a bank: the ground round it does', () => {
+    const at = asked(planked)
+    expect(at(6.5, 3, 5.5, true)[PLANKS]).toBeUndefined()
+    expect(at(6.5, 3, 5.5, true)[GRASS]).toBeGreaterThan(0.4)
   })
 
   it('says the same every time it is asked', () => {
-    const input = chunk(world, { edgeWarp: 0.5 })
-    const a = landMaterials(landGrid(input), input)
-    const b = landMaterials(landGrid(input), input)
+    const [a, b] = [asked(chunk(world, { edgeWarp: 0.5 })), asked(chunk(world, { edgeWarp: 0.5 }))]
     for (let x = 6.1; x < 10; x += 0.37) {
-      a.material(x, 0, 9.3)
-      b.material(x, 0, 9.3)
-      b.material(x, 0, 9.3)
-      expect(a.pair).toEqual(b.pair)
+      const first = a(x, 0, 9.3)
+      b(x, 0, 9.3)
+      expect(b(x, 0, 9.3)).toEqual(first)
     }
   })
 })

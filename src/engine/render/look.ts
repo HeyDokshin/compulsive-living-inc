@@ -6,6 +6,7 @@ import type { SceneUniforms } from './SceneUniforms'
 import type { Color, MeshStandardMaterial } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import { bankLean } from '../world/land/bank'
 import type { LandParams } from '../world/land/landMesher'
 import type { EntityRenderer } from './EntityRenderer'
 import type { GiSettings } from './gi/IrradianceVolume'
@@ -24,15 +25,11 @@ export function landParams(tr: Render['terrain']): LandParams | null {
   return tr.style === 'round'
     ? {
         subdiv: tr.subdiv,
-        lip: tr.edgeBend,
+        ...bankLean(tr),
         lipWidth: tr.edgeWidth,
         rim: tr.edgeLight,
-        lean: tr.bankLean,
-        foot: tr.bankFoot,
-        turf: tr.turf,
-        turfMax: tr.turfMax,
+        tufts: tr.tufts,
         shoreDrop: tr.shoreDrop,
-        shoreLean: tr.shoreLean,
         shoreWarp: tr.shoreWarp,
         swell: tr.swell,
         swellScale: tr.swellScale,
@@ -76,7 +73,7 @@ export function applyTerrainLook(uniforms: SceneUniforms, render: Render): void 
   uniforms.terrain.uLip.value = tr.lip
   uniforms.terrain.uUnderLip.value = tr.underLip
   uniforms.terrain.uStrata.value = tr.strata
-  uniforms.terrain.uPebbles.value = tr.pebbles
+  uniforms.terrain.uPaving.value.set(tr.pavingBevel, tr.pavingBevelTilt, tr.pavingShade, tr.pavingShadeWidth)
   uniforms.terrain.uBankLean.value = tr.bankLean
   uniforms.terrain.uSnowDepth.value = tr.snowDepth
   uniforms.terrain.uSnowEdge.value = tr.snowEdge
