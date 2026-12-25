@@ -108,7 +108,7 @@ export interface BugPosture {
 }
 
 /** How much faster the wings beat and the body shakes on the run. */
-const FLEE_RATE = 1.35
+export const FLEE_RATE = 1.35
 /** Stride rocking of a crawler (rad/s) and the share of its sway that goes into pitch. */
 const STRIDE_RATE = 11
 const STRIDE_PITCH = 0.8
@@ -150,17 +150,18 @@ export function computeBugPosture(
   t: number,
   out: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0, yaw: 0, squash: 1, stretch: 1 },
   hopAt = -1,
+  /** How far through its wing beats it is (rad), where that was counted as it went: a change of pace then breaks no beat. */
+  beatAt = t * gait.wingRate * (fleeing > 0 ? FLEE_RATE : 1),
 ): BugPosture {
   const buzz = flap === 'buzz'
   out.yaw = 0
   out.squash = 1
   out.stretch = 1
   if (flying) {
-    const rate = gait.wingRate * (fleeing > 0 ? FLEE_RATE : 1)
     // clapping wings open from nearly shut; buzzing wings blur about a half-open middle
-    if (buzz) out.wingAmp = gait.wingSwing * (1 + Math.sin(t * rate))
+    if (buzz) out.wingAmp = gait.wingSwing * (1 + Math.sin(beatAt))
     else {
-      const beat = (t * rate) / Math.PI
+      const beat = beatAt / Math.PI
       // now and then a glide: the wings stop where they are widest for a moment
       const held = fleeing > 0 || gait.glide <= 0 ? 0 : Math.max(0, Math.min(1, (Math.sin(t * GLIDE_RATE) - Math.cos(Math.PI * gait.glide)) / GLIDE_EASE))
       const open = clap(beat - Math.floor(beat))
@@ -199,6 +200,50 @@ export function computeBugPosture(
   return out
 }
 
+/** A flier slows down over this much of the way onto its perch (blocks). */
+const LAND_OVER = 0.4
+
+export const newPosture = (): BugPosture => ({ pitch: 0, roll: 0, bobY: 0, wingAmp: 0, yaw: 0, squash: 1, stretch: 1 })
+
+/** `a` with this share `k` of `b` in it (0: `a` as it is), written into `a`: sitting down and taking off are not a cut. */
+export function mixPosture(a: BugPosture, b: BugPosture, k: number): BugPosture {
+  a.pitch += (b.pitch - a.pitch) * k
+  a.roll += (b.roll - a.roll) * k
+  a.bobY += (b.bobY - a.bobY) * k
+  a.wingAmp += (b.wingAmp - a.wingAmp) * k
+  a.yaw += (b.yaw - a.yaw) * k
+  a.squash += (b.squash - a.squash) * k
+  a.stretch += (b.stretch - a.stretch) * k
+  return a
+}
+
+/** The body as it is held (`now`) on its way to `to`: it turns and leans over, the wings and the bobbing keep their own beat. */
+export function followPosture(now: BugPosture, to: BugPosture, share: number): BugPosture {
+  const { wingAmp, bobY } = to
+  mixPosture(now, to, share)
+  now.wingAmp = wingAmp
+  now.bobY = bobY
+  return now
+}
+
+export interface BugTakeoff {
+  /** Share of the full speed (0…1), of its size, and of its height it is squashed to before the jump. */
+  speed: number
+  size: number
+  squash: number
+}
+
+/** `since` seconds after a fright that lasts `lasts`: it crouches for `crouch` seconds, springs off, and is gone (small) only at the end. */
+export function bugTakeoff(since: number, crouch: number, ramp: number, lasts: number, out: BugTakeoff): BugTakeoff {
+  const off = Math.max(0, since - crouch)
+  const go = ramp > 0 ? Math.min(1, off / ramp) : 1
+  out.speed = go * go * (3 - 2 * go)
+  out.squash = since < crouch ? 1 - 0.3 * Math.sin((Math.PI / 2) * (since / crouch)) : 1 + 0.25 * Math.exp(-off * 14) - 0.55 * Math.exp(-off * 30)
+  const end = Math.max(0, Math.min(1, (lasts - since) / (lasts * 0.3)))
+  out.size = end * end * (3 - 2 * end)
+  return out
+}
+
 /**
  * Smoothly glide a flower bug back to its landing perch instead of teleporting on rest.
  * Returns `true` once settled within threshold.
@@ -214,11 +259,12 @@ export function stepSmoothLanding(pos: { x: number; y: number; z: number }, home
     pos.z = home.z
     return true
   }
-  const step = Math.min(dist, speed * dt)
+  // softly onto the perch: slower the nearer
+  const step = Math.min(dist, speed * Math.min(1, Math.max(0.15, dist / LAND_OVER)) * dt)
   pos.x += (dx / dist) * step
   pos.y += (dy / dist) * step
   pos.z += (dz / dist) * step
-  return dist - step <= 0.03
+  return dist - step <= 1e-4
 }
 
 /**

@@ -4,6 +4,7 @@ import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
 import { createCameraView, type CameraView } from './camera'
+import type { Prop } from '../../render/Batches'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
 import type { Scatter, ScatterOptions } from '../../render/Scatters'
@@ -181,9 +182,20 @@ export interface RenderApi {
        * Draw an entity this far from where it is (blocks; `roll`: turned over, radians — not for
        * `instanced` models) until changed; `x` null puts it back. Only the picture: the entity stays
        * where it is, can be used there and is saved there. Call each frame of an animation (a fruit
-       * falling out of a tree); its blob shadow waits on the ground.
+       * falling out of a tree); its blob shadow waits on the ground. `tall`: stretched to this share of its height (1),
+       * its bulk kept — a thing that lands squashes. Set from a tick, it is mixed between ticks like the thing itself.
        */
-      offset(entity: Entity, x: number | null, y?: number, z?: number, roll?: number): void
+      offset(entity: Entity, x: number | null, y?: number, z?: number, roll?: number, tall?: number): void
+      /** This thing is being taken: when it is despawned, its picture goes into that one's hands (else it shrinks where it lay). */
+      leaveTo(entity: Entity, taker: Entity): void
+      /**
+       * A picture of a thing that is on the island no more (a felled tree coming down), drawn with the others of its
+       * look: nobody meets it and no save has it. Write its fields to move it; `drop()` when it is over
+       * (and when your plugin goes).
+       */
+      prop(model: NonNullable<Entity['model']>): Prop & { drop(): void }
+      /** Such a picture goes from where it is into that one's hands, and is gone. */
+      handTo(prop: Prop, taker: Entity): void
     }
     /** The drawn ground: what lies on it and how high it stands. */
     ground: {
@@ -418,7 +430,15 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
         refresh: (e) => game.renderer.entityRenderer.refresh(e),
         tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
-        offset: (e, x, y, z, roll) => game.renderer.entityRenderer.offset(e, x, y, z, roll),
+        offset: (e, x, y, z, roll, tall) => game.renderer.entityRenderer.offset(e, x, y, z, roll, tall),
+        prop: (model) => {
+          const { props } = game.renderer.entityRenderer
+          const p: Prop = { model, x: 0, y: 0, z: 0, rotY: 0, lean: { part: null, x: 0, z: 0 }, size: 1, tall: 1 }
+          props.add(p)
+          return Object.assign(p, { drop: () => void props.delete(p) })
+        },
+        handTo: (prop, taker) => game.renderer.entityRenderer.handTo(prop, taker),
+        leaveTo: (e, taker) => game.renderer.entityRenderer.leaveTo(e, taker),
         setModel: (e, model) => {
           // a plain assignment would not put a new component into the ECS queries (nothing would draw it)
           if (e.model) {

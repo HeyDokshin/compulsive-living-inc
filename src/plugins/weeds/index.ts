@@ -117,6 +117,7 @@ export default definePlugin({
         const t = target.transform!
         api.entities.despawn(target)
         if (items().add(ctx.actor, ITEM, 1) > 0) items().spawnDrop(ITEM, 1, t.x, t.y, t.z)
+        else items().lift(ctx.actor, ITEM, t)
       },
     })
 

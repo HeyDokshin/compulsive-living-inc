@@ -328,6 +328,7 @@ export default definePlugin({
         api.ui.toast(t('Карманы полны'))
         return false
       }
+      if (e.transform) items().lift(ctx.actor, flowerItem(s, e.flower!.color), e.transform)
       api.entities.despawn(e)
     }
     interactions.register({

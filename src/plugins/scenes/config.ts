@@ -6,8 +6,11 @@ export const Config = z.object({
   walkSpeed: z.number().min(0.3).max(8).default(2.2).meta({ label: 'walk speed', step: 0.1 }),
   /** Walking pace of the rig (biped speed 1 = this many blocks/s). */
   bipedPace: z.number().min(0.3).max(8).default(2.4).meta({ label: 'biped pace', step: 0.1 }),
-  /** How close a walk gets before it counts as there (blocks). */
-  arrive: z.number().min(0.02).max(1).default(0.08).meta({ step: 0.01 }),
+  /** They get going and stop this quickly (blocks/s²), turn this fast (rad/s), slow down over this much of the end (blocks), take steps up and down at this rate (1/s). */
+  gather: z.number().min(0.5).max(60).default(7).meta({ label: 'gets going', step: 0.5 }),
+  turnRate: z.number().min(1).max(30).default(7).meta({ label: 'turns (rad/s)', step: 0.5 }),
+  arrive: z.number().min(0.1).max(3).default(0.7).meta({ step: 0.05 }),
+  stepRate: z.number().min(1).max(60).default(12).meta({ label: 'steps up', step: 1 }),
   /** Walking up to someone stops this far from them (blocks), not on top of them: room to talk. */
   standOff: z.number().min(0.6).max(4).default(1.35).meta({ label: 'stand off', step: 0.05 }),
   /** A rig's gesture: how long (s), how high a hop (blocks), how deep a bow (radians). */

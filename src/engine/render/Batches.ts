@@ -15,14 +15,15 @@ import { leafShadow } from '../models/MeshLibrary'
 import type { ModelSpec } from '../types'
 import { castAs } from './depthKinds'
 import { Shown } from './shownIn'
+import { widthAt } from './EntityOffsets'
 import { transitionMaterial } from './lodTransition'
 import { stylize } from './style'
 import { disposeWeathered, weathered } from './surfaceWeather'
 import { growBall, type Ball } from './viewBounds'
 
 const START = 32
-/** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z. */
-const SLOT = 8
+/** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z, height. */
+const SLOT = 9
 const HERE = [0, 0, 0] as const
 const NO_PART = { root: '', pivot: HERE }
 
@@ -49,9 +50,10 @@ class Instances {
 
   /**
    * Put the next instance at (x, y, z), turned around y, scaled; `extra` = any per-instance number;
-   * `tiltX`, `tiltZ` lean it (radians, around its own x and z, after the turn — a tree's crown swaying).
+   * `tiltX`, `tiltZ` lean it (radians, around its own x and z, after the turn — a tree's crown swaying);
+   * `tall`: this share of its own height, as much wider (it lands and squashes).
    */
-  push(x: number, y: number, z: number, rotY: number, scale: number, extra = 0, tiltX = 0, tiltZ = 0): void {
+  push(x: number, y: number, z: number, rotY: number, scale: number, extra = 0, tiltX = 0, tiltZ = 0, tall = 1): void {
     const i = this.n++
     if (i >= this.mesh.instanceMatrix.count) this.grow()
     const s = this.slots
@@ -70,7 +72,8 @@ class Instances {
       s[o + 4] === Math.fround(scale) &&
       s[o + 5] === Math.fround(extra) &&
       s[o + 6] === Math.fround(tiltX) &&
-      s[o + 7] === Math.fround(tiltZ)
+      s[o + 7] === Math.fround(tiltZ) &&
+      s[o + 8] === Math.fround(tall)
     )
       return
     s[o] = x
@@ -81,6 +84,7 @@ class Instances {
     s[o + 5] = extra
     s[o + 6] = tiltX
     s[o + 7] = tiltZ
+    s[o + 8] = tall
     this.dirty = true
     const m = this.mesh.instanceMatrix.array
     // turn (y) · tilt x · tilt z, scaled; column-major
@@ -91,15 +95,17 @@ class Instances {
     const cb = Math.cos(tiltZ)
     const sb = Math.sin(tiltZ)
     const p = i * 16
-    m[p] = (c * cb + k * sa * sb) * scale
-    m[p + 1] = ca * sb * scale
-    m[p + 2] = (c * sa * sb - k * cb) * scale
-    m[p + 4] = (k * sa * cb - c * sb) * scale
-    m[p + 5] = ca * cb * scale
-    m[p + 6] = (k * sb + c * sa * cb) * scale
-    m[p + 8] = k * ca * scale
-    m[p + 9] = -sa * scale
-    m[p + 10] = c * ca * scale
+    const high = scale * tall
+    const wide = tall === 1 ? scale : scale * widthAt(tall)
+    m[p] = (c * cb + k * sa * sb) * wide
+    m[p + 1] = ca * sb * wide
+    m[p + 2] = (c * sa * sb - k * cb) * wide
+    m[p + 4] = (k * sa * cb - c * sb) * high
+    m[p + 5] = ca * cb * high
+    m[p + 6] = (k * sb + c * sa * cb) * high
+    m[p + 8] = k * ca * wide
+    m[p + 9] = -sa * wide
+    m[p + 10] = c * ca * wide
     m[p + 12] = x
     m[p + 13] = y
     m[p + 14] = z
@@ -176,9 +182,23 @@ interface Piece {
 
 /** A part of an instanced rig leaning (radians round its pivot, in the entity's own frame). */
 export interface PartTilt {
-  part: string
+  /** Null: the whole of it, round its foot. */
+  part: string | null
   x: number
   z: number
+}
+
+/** A picture of a thing that is on the island no more (or not yet): it is in no save and nobody meets it. Write its fields to move it. */
+export interface Prop {
+  readonly model: ModelSpec
+  x: number
+  y: number
+  z: number
+  rotY: number
+  /** Leaning over its foot (radians round its own x and z), its size (1: its own), and this share of its height. */
+  readonly lean: { readonly part: null; x: number; z: number }
+  size: number
+  tall: number
 }
 
 /** Entities whose model says `instanced`: one draw call per model and palette, however many there are. */
@@ -187,7 +207,11 @@ export class ModelBatches {
   /** What each model spec is made of (specs are replaced, not edited); pieces join as their models load. */
   private bySpec = new WeakMap<ModelSpec, Piece[]>()
   private transitions = new Map<Instances, Instances>()
+  /** Draws of what stands before who is followed, with holes in it. */
+  private thinned = new Map<Instances, Instances>()
+  private sizes = new WeakMap<Piece[], { pieces: number; wide: number; high: number }>()
   private transitionMaterials = new Map<Material, Material>()
+  private windowMaterials = new Map<Material, Material>()
   private baseMaterials = new Set<Material>()
   /** The ball round each spec's pieces as they stand unturned; grows as they load. */
   private balls = new WeakMap<ModelSpec, Ball>()
@@ -203,18 +227,53 @@ export class ModelBatches {
   begin(): void {
     for (const b of this.byKey.values()) b.begin()
     for (const b of this.transitions.values()) b.begin()
+    for (const b of this.thinned.values()) b.begin()
+  }
+
+  /** How wide (from its middle) and how high a thing of this look is; null while its model loads. */
+  size(spec: ModelSpec): { readonly wide: number; readonly high: number } | null {
+    let pieces = this.bySpec.get(spec)
+    if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
+    if (!pieces.length) return null
+    const known = this.sizes.get(pieces)
+    if (known?.pieces === pieces.length) return known
+    const size = { pieces: pieces.length, wide: 0, high: 0 }
+    for (const p of pieces) {
+      const geo = p.batch.mesh.geometry
+      if (!geo.boundingBox) geo.computeBoundingBox()
+      const b = geo.boundingBox!
+      const side = Math.max(Math.abs(b.min.x), b.max.x, Math.abs(b.min.z), b.max.z)
+      size.wide = Math.max(size.wide, side * p.scale + Math.hypot(p.x, p.z))
+      size.high = Math.max(size.high, p.y + b.max.y * p.scale)
+    }
+    this.sizes.set(pieces, size)
+    return size
+  }
+
+  private thinner(source: Instances): Instances {
+    let batch = this.thinned.get(source)
+    if (batch) return batch
+    batch = new Instances(this.parent, source.mesh.geometry, this.masked(source.mesh.material as Material, true), (mesh, capacity) => {
+      mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
+      mesh.receiveShadow = true
+      // (its shadow is drawn apart and stays whole: only the picture has holes)
+    })
+    this.thinned.set(source, batch)
+    return batch
+  }
+
+  private masked(original: Material, window = false): Material {
+    const made = window ? this.windowMaterials : this.transitionMaterials
+    let mat = made.get(original)
+    if (!mat) made.set(original, (mat = transitionMaterial(original, window)))
+    return mat
   }
 
   // Separate temporary draws keep the persistent batches free of shader masks.
   private transition(source: Instances): Instances {
     const cached = this.transitions.get(source)
     if (cached) return cached
-    const original = source.mesh.material as Material
-    let mat = this.transitionMaterials.get(original)
-    if (!mat) {
-      mat = transitionMaterial(original)
-      this.transitionMaterials.set(original, mat)
-    }
+    const mat = this.masked(source.mesh.material as Material)
     const batch = new Instances(this.parent, source.mesh.geometry, mat, (mesh, capacity) => {
       mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
       mesh.receiveShadow = true
@@ -228,8 +287,25 @@ export class ModelBatches {
     return this.balls.get(spec) ?? null
   }
 
-  /** `seen`: it is in the picture; `casts`: its shadow is wanted. */
-  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false, blend = Number(far), seen = true, casts = true): void {
+  /**
+   * `seen`: it is in the picture; `casts`: its shadow is wanted. `tall`: this share of its own height, `by` times its
+   * size; `thin`: how much of it goes, so one can be seen behind it (0…1).
+   */
+  place(
+    spec: ModelSpec,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    tilt?: PartTilt,
+    far = false,
+    blend = Number(far),
+    seen = true,
+    casts = true,
+    tall = 1,
+    thin = 0,
+    by = 1,
+  ): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
@@ -241,7 +317,8 @@ export class ModelBatches {
         oz = p.z,
         tx = 0,
         tz = 0
-      if (tilt && p.root === tilt.part) {
+      const all = tilt?.part === null
+      if (tilt && (all || p.root === tilt.part)) {
         tx = tilt.x
         tz = tilt.z
         // leaned round the part's pivot: offset = pivot + tilt · (offset − pivot)
@@ -249,24 +326,36 @@ export class ModelBatches {
         const sa = Math.sin(tilt.x)
         const cb = Math.cos(tilt.z)
         const sb = Math.sin(tilt.z)
-        const vx = p.x - p.px
-        const vy = p.y - p.py
-        const vz = p.z - p.pz
-        ox = p.px + cb * vx - sb * vy
-        oy = p.py + ca * sb * vx + ca * cb * vy - sa * vz
-        oz = p.pz + sa * sb * vx + sa * cb * vy + ca * vz
+        const qx = all ? 0 : p.px
+        const qy = all ? 0 : p.py
+        const qz = all ? 0 : p.pz
+        const vx = p.x - qx
+        const vy = p.y - qy
+        const vz = p.z - qz
+        ox = qx + cb * vx - sb * vy
+        oy = qy + ca * sb * vx + ca * cb * vy - sa * vz
+        oz = qz + sa * sb * vx + sa * cb * vy + ca * vz
       }
+      if (tall !== 1 || by !== 1) {
+        const wide = widthAt(tall) * by
+        ox *= wide
+        oy *= tall * by
+        oz *= wide
+      }
+      const scale = p.scale * by
       const wx = x + c * ox + s * oz,
         wy = y + oy,
         wz = z - s * ox + c * oz
-      if (casts) p.shade?.push(wx, wy, wz, rotY, p.scale, 0, tx, tz)
+      if (casts) p.shade?.push(wx, wy, wz, rotY, scale, 0, tx, tz, tall)
       if (!seen) continue
-      if (blend > 0 && blend < 1 && p.lodBatch && p.fades) {
-        this.transition(p.batch).push(wx, wy, wz, rotY, p.scale, blend, tx, tz)
-        this.transition(p.lodBatch).push(wx, wy, wz, rotY, p.scale, -blend, tx, tz)
+      if (thin > 0 && !(p.batch.mesh.material as Material).transparent) {
+        this.thinner(far && p.lodBatch ? p.lodBatch : p.batch).push(wx, wy, wz, rotY, scale, thin, tx, tz, tall)
+      } else if (blend > 0 && blend < 1 && p.lodBatch && p.fades) {
+        this.transition(p.batch).push(wx, wy, wz, rotY, scale, blend, tx, tz, tall)
+        this.transition(p.lodBatch).push(wx, wy, wz, rotY, scale, -blend, tx, tz, tall)
       } else {
         const target = far && p.lodBatch ? p.lodBatch : p.batch
-        target.push(wx, wy, wz, rotY, p.scale, 0, tx, tz)
+        target.push(wx, wy, wz, rotY, scale, 0, tx, tz, tall)
       }
     }
   }
@@ -338,6 +427,7 @@ export class ModelBatches {
   end(): void {
     for (const b of this.byKey.values()) b.end()
     for (const b of this.transitions.values()) b.end()
+    for (const b of this.thinned.values()) b.end()
   }
 
   /** Forget everything (models changed). */
@@ -347,8 +437,12 @@ export class ModelBatches {
     this.byKey.clear()
     for (const b of this.transitions.values()) b.dispose()
     this.transitions.clear()
+    for (const b of this.thinned.values()) b.dispose()
+    this.thinned.clear()
     for (const m of this.transitionMaterials.values()) m.dispose()
     this.transitionMaterials.clear()
+    for (const m of this.windowMaterials.values()) m.dispose()
+    this.windowMaterials.clear()
     for (const m of this.baseMaterials) disposeWeathered(m)
     this.baseMaterials.clear()
     this.bySpec = new WeakMap()

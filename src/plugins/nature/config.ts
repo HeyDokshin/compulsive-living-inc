@@ -1,5 +1,6 @@
 /** The balance of living nature: trees, rocks, sticks, dig spots. */
 import { z } from '@sdk'
+import { TimberConfig } from './felling'
 import { DEFAULT_RULES } from './growth'
 import { Shape } from './size'
 
@@ -33,6 +34,16 @@ export const Config = z.object({
       bounce: z.number().min(0).max(0.5).default(0.07).meta({ step: 0.01 }),
       gap: z.number().min(0).max(1).default(0.12).meta({ step: 0.02 }),
       roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
+    })
+    .prefault({}),
+  /** How a cut tree comes down. */
+  timber: TimberConfig,
+  /** Chopped wood springs from this high on the trunk, a chip from this high on a stone; what is dug up jumps this high (blocks). */
+  spring: z
+    .object({
+      tree: z.number().min(0).max(4).default(0.7).meta({ step: 0.05 }),
+      rock: z.number().min(0).max(4).default(0.5).meta({ step: 0.05 }),
+      dug: z.number().min(0).max(4).default(0.8).meta({ step: 0.05 }),
     })
     .prefault({}),
   /** Snow on a crown comes down when the tree is shaken or chopped: it lies on one if it lies this deep (blocks) out from under it, and falls from up in the crown (`shape.snowReach`, `snowHeight`); the tree is found `crown` blocks around its foot (less than to the next tree), and is bare till it gathers again. */

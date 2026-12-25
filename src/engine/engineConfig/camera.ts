@@ -28,6 +28,13 @@ export const cameraConfig = z
     eyePitchMax: z.number().min(0).max(89).default(70).meta({ label: 'eye look up/down (°)', step: 1 }),
     /** Looking up, the camera keeps this far (blocks) above the ground. */
     clearance: z.number().min(0).max(4).default(0.5).meta({ step: 0.1 }),
+    /** Behind a house or a hill the camera rises to look over it: no higher than this (degrees; `pitch` turns it off), keeping this far above it (blocks), taking about this long (s). */
+    seeOver: z.number().min(10).max(85).default(74).meta({ label: 'look over things (°)', step: 1 }),
+    seeOverBy: z.number().min(0).max(3).default(0.3).meta({ label: 'look over by', step: 0.05 }),
+    seeOverTime: z.number().min(0.05).max(3).default(0.45).meta({ label: 'look over (s)', step: 0.05 }),
+    /** A crown between the camera and who is followed opens round them: this far (0: not at all), in about this long (s). */
+    seeThrough: z.number().min(0).max(1).default(1).meta({ label: 'open crowns', step: 0.05 }),
+    seeThroughTime: z.number().min(0.01).max(2).default(0.3).meta({ label: 'open crowns (s)', step: 0.02 }),
     /** Strength of camera shakes (bites, thuds); 0 turns them off. */
     shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
     viewSize: z.number().min(4).max(200).default(24).meta({ label: 'view size (blocks)', step: 1 }),
@@ -39,6 +46,8 @@ export const cameraConfig = z
     rotateSmoothing: z.number().min(1).max(40).default(12).meta({ step: 0.5 }),
     panSpeed: z.number().min(0).max(80).default(12).meta({ step: 0.5 }),
     followSmoothing: z.number().min(0.5).max(30).default(5).meta({ label: 'follow smoothing', step: 0.5 }),
+    /** How quickly its idea of where one is going follows (1/s): lower is calmer, on zigzags most of all. */
+    lookAheadSmoothing: z.number().min(0.5).max(30).default(4).meta({ label: 'look ahead smoothing', step: 0.5 }),
     /** Seconds of movement the camera looks ahead of a followed entity. */
     lookAhead: z.number().min(0).max(2).default(0.35).meta({ label: 'look ahead (s)', step: 0.05 }),
     /** Lift the focus point (blocks) so the followed character sits slightly below screen center. */

@@ -8,6 +8,7 @@
  * Entities tagged `visitor` are not kept: they are cleared away when an island is loaded.
  */
 import { definePlugin, ringSearch, z, type Cell, type Entity } from '@sdk'
+import { coast, stroll, turnBy } from '@shared/stroll'
 
 export interface Visitors {
   /** The one who is about now, if any. */
@@ -64,6 +65,10 @@ const Config = z.object({
   callEvery: z.number().min(1).max(60).default(5).meta({ label: 'call every (s)', step: 0.5 }),
   /** Gone once this far from the player (blocks) and out of sight. */
   leaveDistance: z.number().min(4).max(60).default(14).meta({ label: 'leave distance', step: 1 }),
+  /** How quickly they get going and stop (blocks/s²), how wide they take a corner and slow down to arrive (blocks). */
+  gather: z.number().min(0.5).max(60).default(9).meta({ label: 'gets going', step: 0.5 }),
+  corner: z.number().min(0.05).max(0.45).default(0.32).meta({ step: 0.01 }),
+  arrive: z.number().min(0.1).max(3).default(0.8).meta({ step: 0.05 }),
   turnSpeed: z.number().min(1).max(30).default(9).meta({ label: 'turn speed', step: 0.5 }),
   pathNodes: z.number().int().min(100).max(20000).default(6000).meta({ step: 100 }),
   people: z.record(z.string(), PersonSchema).default({
@@ -88,6 +93,8 @@ const Config = z.object({
 /** Where a visitor is going. */
 interface Walk {
   path: Cell[]
+  /** How fast they go now. */
+  v: number
   speed: number
   /** Waits for the player to keep up. */
   lead: boolean
@@ -176,7 +183,7 @@ export default definePlugin({
       const path = api.walk.path(cellOf(e.transform), { to, goal, avoid: off, maxNodes: cfg.pathNodes })
       if (!path) return null
       return new Promise((done) => {
-        walks.set(id, { path, speed: opts.speed, lead: opts.lead, waiting: false, callIn: cfg.callEvery, done })
+        walks.set(id, { path, v: 0, speed: opts.speed, lead: opts.lead, waiting: false, callIn: cfg.callEvery, done })
       })
     }
 
@@ -261,11 +268,7 @@ export default definePlugin({
 
     // --- walking -----------------------------------------------------------------------------------
     const emotes = () => api.services.find('emotes:show') ?? null
-    const turn = (e: Entity, want: number, dt: number) => {
-      const t = e.transform!
-      const d = Math.atan2(Math.sin(want - t.rotY), Math.cos(want - t.rotY))
-      t.rotY += d * Math.min(1, dt * cfg.turnSpeed)
-    }
+    const pace = { speed: 0, gather: 0, turn: 0, corner: 0, arrive: 0 }
     api.systems.add({
       id: 'walk',
       outdoors: true,
@@ -273,7 +276,12 @@ export default definePlugin({
       run: ({ dt }) => {
         if (!walks.size) return
         const p = player()?.transform
+        pace.gather = cfg.gather
+        pace.turn = cfg.turnSpeed
+        pace.corner = cfg.corner
+        pace.arrive = cfg.arrive
         for (const [id, w] of walks) {
+          pace.speed = w.speed
           const e = get(id)
           const t = e?.transform
           if (!e || !t) {
@@ -284,8 +292,9 @@ export default definePlugin({
             const behind = Math.hypot(p.x - t.x, p.z - t.z)
             w.waiting = behind > (w.waiting ? cfg.goOnAt : cfg.waitAt)
             if (w.waiting) {
-              if (e.biped) e.biped.speed = 0
-              turn(e, face(e, p), dt)
+              if (w.v > 0) w.v = coast(t, w.v, pace, dt)
+              else t.rotY = turnBy(t.rotY, face(e, p), cfg.turnSpeed * dt)
+              if (e.biped) e.biped.speed = w.v / cfg.bipedPace
               if ((w.callIn -= dt) <= 0) {
                 w.callIn = cfg.callEvery
                 if (e.biped) e.biped.action = { name: 'wave', t: 0 }
@@ -295,26 +304,13 @@ export default definePlugin({
             }
             w.callIn = Math.min(w.callIn, 1)
           }
-          const next = w.path[0]
-          if (!next) {
+          if (!w.path.length) {
             stopWalk(id)
             continue
           }
-          const dx = next.x + 0.5 - t.x
-          const dz = next.z + 0.5 - t.z
-          const dist = Math.hypot(dx, dz)
-          const step = w.speed * dt
-          if (dist <= step) {
-            t.x = next.x + 0.5
-            t.z = next.z + 0.5
-            w.path.shift()
-          } else {
-            t.x += (dx / dist) * step
-            t.z += (dz / dist) * step
-            turn(e, Math.atan2(dx, dz), dt)
-          }
+          w.v = stroll(t, w.path, w.v, pace, dt)
           t.y += (api.walk.floorAt(t.x, t.z) - t.y) * Math.min(1, dt * 12)
-          if (e.biped) e.biped.speed = w.speed / cfg.bipedPace
+          if (e.biped) e.biped.speed = w.v / cfg.bipedPace
         }
       },
     })

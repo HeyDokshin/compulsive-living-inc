@@ -67,6 +67,12 @@ export const Config = z.object({
   leaveNoticeDays: z.number().int().min(1).max(30).default(2).meta({ label: 'leave notice (days)', step: 1 }),
   /** Points for asking one who thought of moving to stay (none when it was the island office that asked them to go). */
   stayPoints: z.number().int().min(0).max(30).default(10).meta({ label: 'stay points', step: 1 }),
+  /** …how quickly they get going and stop (blocks/s²), how fast they turn (rad/s: walking, standing), how wide they take a corner and slow down to arrive (blocks). */
+  gather: z.number().min(0.5).max(60).default(6).meta({ label: 'gets going', step: 0.5 }),
+  turnRate: z.number().min(1).max(30).default(6.5).meta({ label: 'turns walking (rad/s)', step: 0.5 }),
+  lookRate: z.number().min(1).max(30).default(5).meta({ label: 'turns standing (rad/s)', step: 0.5 }),
+  corner: z.number().min(0.05).max(0.45).default(0.32).meta({ step: 0.01 }),
+  arrive: z.number().min(0.1).max(3).default(0.7).meta({ step: 0.05 }),
   walkSpeed: z.number().min(0.3).max(6).default(1.7).meta({ label: 'walk speed', step: 0.1 }),
   /** Nodes one path search may look at (paths are found one per tick). */
   pathNodes: z.number().int().min(100).max(20000).default(2500).meta({ label: 'path nodes', step: 100 }),

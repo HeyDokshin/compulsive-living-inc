@@ -5,6 +5,7 @@ import type { Input } from '../input/Input'
 import type { Entity, TickContext } from '../types'
 import type { WorldService } from '../world/WorldService'
 import type { IsoCamera } from './IsoCamera'
+import { spring, type Spring } from './spring'
 
 const ACTIONS = {
   rotL: 'camera:rotateLeft',
@@ -17,6 +18,8 @@ const ACTIONS = {
   tiltDown: 'camera:tiltDown',
   tiltDrag: 'camera:tiltDrag',
 }
+
+const AXES = ['x', 'y', 'z'] as const
 
 /**
  * Where the camera looks: chases a followed entity (with look-ahead), or pans freely with keys.
@@ -48,7 +51,10 @@ export class CameraController {
   busy?: () => boolean
   private dir = new Vector3()
   private vel = new Vector3()
+  /** The focus on its way after who is followed, an axis each. */
+  private chase: Record<'x' | 'y' | 'z', Spring> = { x: { x: 0, v: 0 }, y: { x: 0, v: 0 }, z: { x: 0, v: 0 } }
   private last = new Vector3()
+  private subject = new Vector3()
   private goal = new Vector3()
 
   constructor(
@@ -103,6 +109,12 @@ export class CameraController {
     this.iso.target.set(fe.transform.x, fe.transform.y + this.cfg.focusHeight, fe.transform.z)
     this.last.set(fe.transform.x, fe.transform.y, fe.transform.z)
     this.vel.set(0, 0, 0)
+    this.rest()
+  }
+
+  /** The focus stands still where it is. */
+  private rest(): void {
+    this.chase.x.v = this.chase.y.v = this.chase.z.v = 0
   }
 
   /** Is the picture seen from the eyes, with nothing else holding the camera or the mouse? */
@@ -153,6 +165,7 @@ export class CameraController {
   update(ctx: TickContext): void {
     const { iso, cfg } = this
     const fe = this.follow
+    iso.subject = null
     const indoors = this.insideRoom()
     iso.cutsAway = !indoors
     iso.level = indoors || !!this.cinematic
@@ -172,6 +185,7 @@ export class CameraController {
       // (a narrower picture has less room beside the menu: a square one shifts nothing)
       const room = Math.min(1, Math.max(0, (iso.halfWidth / iso.halfHeight - 1) / 0.6))
       iso.screenToWorldDir(1, 0, this.dir)
+      this.rest()
       this.goal.addScaledVector(this.dir, -drift.shift * room * 2 * iso.halfWidth)
       // Far away (the title just opened): cut, don't sweep.
       if (iso.target.distanceToSquared(this.goal) > 9) iso.target.copy(this.goal)
@@ -180,14 +194,22 @@ export class CameraController {
       // Smoothed velocity of the followed view → look ahead in the direction of travel.
       const pos = fe.view.position
       if (ctx.dt > 0) {
-        const kv = 1 - Math.exp(-6 * ctx.dt)
+        const kv = 1 - Math.exp(-cfg.lookAheadSmoothing * ctx.dt)
         this.vel.x += ((pos.x - this.last.x) / ctx.dt - this.vel.x) * kv
         this.vel.z += ((pos.z - this.last.z) / ctx.dt - this.vel.z) * kv
       }
       this.last.copy(pos)
+      iso.subject = this.subject.set(pos.x, pos.y + cfg.focusHeight, pos.z)
       if (Math.hypot(this.vel.x, this.vel.z) > 30) this.vel.set(0, 0, 0) // a teleport, not travel
       this.goal.set(pos.x + this.vel.x * cfg.lookAhead, pos.y + cfg.focusHeight, pos.z + this.vel.z * cfg.lookAhead)
-      iso.target.lerp(this.goal, 1 - Math.exp(-cfg.followSmoothing * ctx.dt))
+      // critically damped: it gets going and stops as softly as it can without ever swinging past
+      const late = 1 / cfg.followSmoothing
+      for (const axis of AXES) {
+        const s = this.chase[axis]
+        s.x = iso.target[axis]
+        spring(s, this.goal[axis], late, ctx.dt)
+        iso.target[axis] = s.x
+      }
     } else {
       const i = this.input
       const r = Number(i.isDown(ACTIONS.right)) - Number(i.isDown(ACTIONS.left))
