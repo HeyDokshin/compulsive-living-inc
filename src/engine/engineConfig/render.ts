@@ -61,6 +61,10 @@ export const renderConfig = z
         /** How far out the foam reaches (blocks of depth). */
         foamWidth: z.number().min(0.05).max(2).default(0.44).meta({ label: 'foam width', step: 0.05 }),
         foamColor: z.string().default('#f6fcff').meta({ color: true }),
+        /** The thread of foam along the edge of a pond and of a river: how white, and how wide (blocks). */
+        pondFoam: z.number().min(0).max(1).default(0.75).meta({ label: 'pond edge foam', step: 0.05 }),
+        riverFoam: z.number().min(0).max(1).default(0.95).meta({ label: 'river edge foam', step: 0.05 }),
+        edgeFoamWidth: z.number().min(0.02).max(0.4).default(0.12).meta({ label: 'edge foam width', step: 0.01 }),
         /** Waves per block (larger = smaller waves) and how steep they get. */
         waveScale: z.number().min(0.2).max(6).default(1.45).meta({ label: 'wave scale', step: 0.1 }),
         waveStrength: z.number().min(0).max(2).default(0.36).meta({ label: 'wave strength', step: 0.05 }),
@@ -97,6 +101,9 @@ export const renderConfig = z
         bedTint: z.number().min(0).max(2).default(0.55).meta({ label: 'bed tint', step: 0.05 }),
         /** Ground at the water's edge darkened by the wet (0…1). */
         wetDark: z.number().min(0).max(1).default(0.38).meta({ label: 'wet dark', step: 0.05 }),
+        /** By ponds and rivers the ground is wet at all times so far from the water (blocks), and so much darker. */
+        wetRim: z.number().min(0).max(1).default(0.42).meta({ label: 'wet rim', step: 0.01 }),
+        wetRimDark: z.number().min(0).max(1).default(0.6).meta({ label: 'wet rim dark', step: 0.05 }),
       })
       .prefault({}),
     /**

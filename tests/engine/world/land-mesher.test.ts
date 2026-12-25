@@ -216,6 +216,23 @@ describe('water depth and wet shores', () => {
     expect(deep).toBeGreaterThanOrEqual(1.5)
   })
 
+  it('tells the water how far off its edge it is, up to half a block out', () => {
+    const w = out.transparent
+    const off = (from: number, to: number) => {
+      const found: number[] = []
+      for (let v = 0; v < w.position.length / 3; v++) {
+        const [x, z] = [w.position[v * 3]!, w.position[v * 3 + 2]!]
+        // (the western shore, x 4)
+        if (w.normal[v * 3 + 1]! > 0.5 && z > 6 && z < 10 && x >= from && x <= to) found.push(w.color[v * 3 + 1]!)
+      }
+      return found
+    }
+    expect(Math.max(...off(3, 3.6))).toBeLessThan(0.2)
+    expect(Math.max(...off(3.7, 3.95))).toBeLessThan(0.5)
+    expect(Math.min(...off(4.1, 4.3))).toBeGreaterThan(0.5)
+    expect(Math.min(...off(5.2, 9))).toBe(1)
+  })
+
   it('marks the drowned bed and the wet bank', () => {
     const g = out.opaque
     let drowned = 0

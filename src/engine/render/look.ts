@@ -115,6 +115,7 @@ export function applyWaterLook(uniforms: SceneUniforms, wa: Render['water'], mat
   uniforms.water.uDeepAlpha.value = wa.deepAlpha
   uniforms.water.uFoam.value = wa.foam
   uniforms.water.uFoamWidth.value = wa.foamWidth
+  uniforms.water.uEdgeFoam.value.set(wa.pondFoam, wa.riverFoam, wa.edgeFoamWidth)
   uniforms.water.uGlints.value = wa.glints
   uniforms.water.uSheen.value = wa.sheen
   uniforms.water.uSeaEnd.value.set(wa.horizonMix, wa.horizonSoft)
@@ -129,6 +130,7 @@ export function applyWaterLook(uniforms: SceneUniforms, wa: Render['water'], mat
   uniforms.terrain.uCausticScale.value = wa.causticScale
   uniforms.terrain.uCausticFade.value = wa.causticFade
   uniforms.terrain.uWetDark.value = wa.wetDark
+  uniforms.terrain.uWetRim.value.set(wa.wetRim, wa.wetRimDark)
   uniforms.terrain.uBedTint.value = wa.bedTint
   material.roughness = wa.roughness
   material.envMapIntensity = wa.reflectionStrength

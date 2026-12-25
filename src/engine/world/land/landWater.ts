@@ -76,7 +76,8 @@ export function landWaterMesher({ grid, side, input, water, k, NX, NZ, coord, me
       const t = Math.max(0, 1 - d / SHORE_WIDTH)
       const over =
         p.shoreDrop - LIQUID_INSET + (d > 0 ? p.shoreDrop * (t * t - 1) : -d / Math.max(0.1, p.shoreLean)) - swellAt(ox + x, oz + z, swell, swellScale)
-      water.color.push(Math.max(0, Math.min(1, over / FILM)), 1, 1)
+      // (and how far off the land's outline it is: ½ on it, 1 from half a block out)
+      water.color.push(Math.max(0, Math.min(1, over / FILM)), Math.max(0, Math.min(1, 0.5 - d)), 1)
       water.detail.push(shore)
       // the bed runs up to the shore: shallower the more land is round about
       water.wetness.push(Math.max(0.02, around(x, z, depthAt) * (1 - Math.min(1, shore * 1.7))), shore)

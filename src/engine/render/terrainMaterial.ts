@@ -3,7 +3,7 @@ import { WATER_OPTICS_GLSL } from './WaterOptics'
 import { LOCAL_WAVE_GLSL } from './LocalWaterWaves'
 import { WATER_FIELD_GLSL, MENISCUS_GLSL } from './waterField'
 import { SWELL_GLSL } from './waterLight'
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, type DataArrayTexture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector3, type DataArrayTexture } from 'three'
 import { SNOW_NOISE_GLSL } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
@@ -118,6 +118,8 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   uBedTint: { value: 0.6 },
   /** Wet ground at the water's edge: how much darker it gets (0…1). */
   uWetDark: { value: 0.45 },
+  /** By ponds and rivers it is wet for good: so far from it (blocks), and so much darker. */
+  uWetRim: { value: new Vector2(0.42, 0.6) },
   /** Rain on the land: how wet it is and how far puddles spread, how hard it rains into them, the sky they mirror (linear), how dark soaked ground gets. */
   uWetness: uniforms.puddle.uWetness,
   uWetOpen: uniforms.puddle.uWetOpen,
@@ -146,6 +148,8 @@ export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>)
   /** Foam at the shore (0…1), how far out it reaches (blocks of depth), its colour (linear). */
   uFoam: { value: 0.85 },
   uFoamWidth: { value: 0.35 },
+  /** The thread of foam along the edge: of a pond, of a river, how wide (blocks). */
+  uEdgeFoam: { value: new Vector3(0.75, 0.95, 0.12) },
   uFoamColor: { value: [0.95, 0.98, 1.0] as [number, number, number] },
   /** A rare night: the sea's surf glows where it breaks (0…1), in this colour (linear). Never a river's or a pond's. */
   uSeaGlow: { value: 0 },
@@ -258,6 +262,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         uniform float uDeepAlpha;
         uniform float uFoam;
         uniform float uFoamWidth;
+        uniform vec3 uEdgeFoam;
         uniform vec3 uFoamColor;
         uniform float uSeaGlow;
         uniform vec3 uSeaGlowColor;
@@ -389,6 +394,23 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           float shown = mix(1.0, smoothstep(0.16 - runW, 0.16 + runW, run), top);
           float lip = shown * top * (1.0 - smoothstep(0.2, 0.3 + runW, run)) * smoothstep(0.3, 0.55, tNoise(q * 1.1 + t * 0.06));
           foam = max(foam, lip * uFoam * 0.85 * surfFactor);
+          // by ponds and rivers a thin soft thread lies along the edge, torn here and there; a river's is pulled along
+          // with the run, and a second one comes and goes further out
+          float inland = 1.0 - seaSurf(waterKind);
+          float off = vColor.g - 0.5;
+          if (inland * top > 0.0 && off < 0.49) {
+            float river = riverSurf(waterKind);
+            vec2 eq = q - flowDir * t * 0.35 * river;
+            float torn = tNoise(eq * 4.6 + vec2(t * 0.05, -t * 0.04));
+            float from = off - 0.04 + (torn - 0.5) * uEdgeFoam.z * 0.9;
+            float thread = 1.0 - smoothstep(0.0, uEdgeFoam.z, from);
+            // whole at the very edge, a lace of bubbles further out
+            thread *= smoothstep(0.42, 0.7, tNoise(eq * 11.0 + torn) + thread * 0.45);
+            thread *= mix(0.45, 1.0, smoothstep(0.25, 0.5, tNoise(eq * 1.3 + 3.1)));
+            float lap = 0.24 + 0.1 * sin(washPhase(phase) + torn * 3.0);
+            float second = river * (1.0 - smoothstep(0.01, 0.045, abs(from - lap))) * smoothstep(0.48, 0.66, tNoise(eq * 2.1 + 8.3)) * smoothstep(0.35, 0.6, tNoise(eq * 9.0)) * 0.6;
+            foam = max(foam, shown * max(thread, second) * mix(uEdgeFoam.x, uEdgeFoam.y, river));
+          }
           // Broken patches on water that actually moves around the obstacle.
           // In the lee and in ponds there is just a subtle capillary slope.
           float caughtFoam=contact.z*flow*surfFactor*smoothstep(.49,.72,tNoise(q*7.5-flowDir*t*.23))*top;

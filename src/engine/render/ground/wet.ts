@@ -3,6 +3,7 @@ export const GROUND_SHORE = `
       float shoreDamp = 0.0;
       if (vWet.y > 0.0 && uWetDark > 0.0) {
         float near = smoothstep(0.015,0.3,vWet.y);
+        float soaked = 0.0;
         float wetK = vWet.y * (1.0 - smoothstep(0.0,0.1,vWet.x));
         vec2 uv=waterUV(vWPos.xz);
         vec2 info=shoreInfo(uv);
@@ -15,12 +16,17 @@ export const GROUND_SHORE = `
             float up=smoothstep(.12,.75,normalize(vWNormal).y);
             float memory=shoreMemory(swellPhase(vWPos.xz),info.y,h);
             wetK=max(wetK*.14,near*same*memory*mix(.28,1.,up));
+            // still water soaks a rim over itself for good, uneven as the ground drinks it
+            // (half of what lies round the edge is water, a third less a block off it)
+            float rim=uWetRim.x*(.5+tNoise(vWPos.xz*3.1));
+            soaked=(1.-seaSurf(info.y))*same*smoothstep(-.06,0.,h)*(1.-smoothstep(rim*.3,rim+.001,(.5-vWet.y)*3.));
           } else if(vWet.x<=0.) wetK*=.14;
         }
         wetK *= (1.0-uSnow)*(1.0-uIce);
         shoreDamp=vWet.x<=0. ? wetK : 0.;
         vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 1.6;
         diffuseColor.rgb = mix(diffuseColor.rgb, min(dark,diffuseColor.rgb), clamp(wetK*uWetDark,0.,1.));
+        diffuseColor.rgb *= 1.0 - uWetRim.y*soaked*(1.0-uSnow)*(1.0-uIce);
       }
       if (vWet.x > 0.0) {
         // under water: the water absorbs the red first, so the bed turns turquoise the deeper it lies
