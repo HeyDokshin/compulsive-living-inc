@@ -8,7 +8,7 @@ import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
-import { HANG, addFists, addHandSocket, trayTurn } from './hands'
+import { HANG, addFists, addHandSocket, armStand, trayTurn } from './hands'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
 import { THIGH, BREATH, GLANCE, LEAN, PITCH, SWAY, borrowClips, disposeTemplate, handTurn, measureStride, plain, rootBone } from './skinnedTemplate'
@@ -223,6 +223,7 @@ export class SkinnedLibrary {
         hits,
         hold,
         arms,
+        still: armStand(scene, pose.stand),
         grab,
         breath,
         lean,

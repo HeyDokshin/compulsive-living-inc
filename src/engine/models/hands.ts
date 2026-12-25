@@ -14,6 +14,8 @@ export const handOf = (body: Object3D): Object3D | undefined => named(body, RIGH
 const TRAY = { arm: 0.7, wrist: 0.8 }
 /** The arm let down with something hanging from the fist, a little off the leg (degrees about the character's axes). */
 export const HANG: Record<string, readonly [number, number, number]> = { upper_armR: [-6, 0, -13] }
+/** An arm with something in the hand swings this much less as one walks and runs: what it carries stays off the face. */
+const STEADY = 0.78
 /** How far the fingers close round a thing on the palm (1: a fist). */
 const CUPPED = 0.28
 /** From the wrist to the middle of the palm (rig voxels), for a hand nobody could measure. */
@@ -32,6 +34,16 @@ export function addFists(scene: Object3D, scale: number): Template['fists'] {
     return hand ? addFist(meshes, hand, scale, name) : undefined
   }
   return { right: of(RIGHT, -1, 'R'), left: of(LEFT, 1, 'L') }
+}
+
+/** The right arm's bones, shoulder to hand, as they are when standing (what a loaded arm keeps to). */
+export function armStand(scene: Object3D, stand: ReadonlyMap<string, Quaternion>): Overlay[] {
+  const out: Overlay[] = []
+  for (let o = handOf(scene) as Object3D | null | undefined, i = 0; o && i < 3; o = o.parent, i++) {
+    const turn = stand.get(o.name)
+    if (turn) out.push({ bone: o.name, turn })
+  }
+  return out
 }
 
 /** The turns that bring the right palm up. */
@@ -89,6 +101,7 @@ const part = new Quaternion()
 
 export class Hands {
   private readonly arms: Laid[]
+  private readonly still: Laid[]
   private readonly hold: Laid[]
   private readonly right: Laid[]
   private readonly left: Laid[]
@@ -110,6 +123,7 @@ export class Hands {
         return o ? [{ bone: o, turn }] : []
       })
     this.arms = lay(t.arms)
+    this.still = lay(t.still)
     this.hold = lay(t.hold)
     this.right = lay(t.fists?.right?.closed)
     this.left = lay(t.fists?.left?.closed)
@@ -133,6 +147,8 @@ export class Hands {
     this.up = approach(this.up, carries ? 1 : 0, slide)
     this.down = approach(this.down, hangs ? 1 : 0, slide)
     this.both = approach(this.both, both ? 1 : 0, slide)
+    const steady = smooth(this.arm) * free * STEADY
+    if (steady > 0) for (const l of this.still) l.bone.quaternion.slerp(l.turn, steady)
     Hands.lay(this.arms, 1)
     Hands.lay(this.hold, smooth(this.arm) * free)
     Hands.lay(this.hang, smooth(this.down) * free)

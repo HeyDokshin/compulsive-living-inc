@@ -37,8 +37,8 @@ export interface Actor {
   skin: SkinnedMesh
   /** Plays on for so many seconds, a frame at a time, and brings every matrix up to date. */
   play(seconds: number): void
-  /** Where the skin's corners are now (world, blocks), those whose heaviest bone passes `which`. */
-  points(which?: (bone: string) => boolean): Vector3[]
+  /** Where the skin's corners are now (world, blocks), those whose heaviest bone passes `which` (every so-manieth of them). */
+  points(which?: (bone: string) => boolean, every?: number): Vector3[]
 }
 
 const MODELS = ['content/player/models.json5', 'content/villagers/models.json5']
@@ -55,7 +55,7 @@ const SECTORS = 24
  * as it reaches in each direction from its middle.
  */
 export function handInBody(a: Actor, side: 'R' | 'L'): number {
-  const trunk = a.points((b) => /^spine(00[123])?$/.test(b))
+  const trunk = a.points((b) => /^spine(00[123])?$/.test(b), 2)
   let low = Infinity
   let high = -Infinity
   for (const p of trunk) {
@@ -127,7 +127,8 @@ export async function cast(ids: readonly string[] = CAST, light = false): Promis
         for (let i = 0; i < Math.max(1, Math.round(seconds * 60)); i++) anim.update(1 / 60)
         view.updateMatrixWorld(true)
       },
-      points: (which = () => true) => heaviest.flatMap((bone, i) => (which(bone) ? [mesh.localToWorld(mesh.getVertexPosition(i, new Vector3()))] : [])),
+      points: (which = () => true, every = 1) =>
+        heaviest.flatMap((bone, i) => (i % every === 0 && which(bone) ? [mesh.localToWorld(mesh.getVertexPosition(i, new Vector3()))] : [])),
     })
   }
   return actors

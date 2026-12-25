@@ -55,6 +55,8 @@ export interface Template {
   hits: Record<string, number>
   /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
   hold: Overlay[]
+  /** The right arm standing: a loaded one swings about that, not all the way. */
+  still?: Overlay[]
   /** The arms kept off a wide body, always. */
   arms?: Overlay[]
   grab: Overlay[]
