@@ -1,7 +1,7 @@
 /** A skinned character's file made ready: its root bone, borrowed clips, the hand that holds things. */
 import { AnimationClip, Bone, Group, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three'
 import { describe, expect, it } from 'vitest'
-import { addHandSocket, borrowClips, handTurn, rootBone } from '../../../src/engine/models/skinnedTemplate'
+import { addHandSocket, borrowClips, goodStride, handTurn, rootBone } from '../../../src/engine/models/skinnedTemplate'
 import type { Template } from '../../../src/engine/models/skinnedTypes'
 
 /** A body: hips (at `height`) → spine → right hand. */
@@ -88,5 +88,25 @@ describe('the hand that holds things', () => {
     const scene = new Group()
     addHandSocket(scene, template(scene))
     expect(scene.getObjectByName('armR')).toBeUndefined()
+  })
+})
+
+describe('a walk', () => {
+  const swing = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.4)
+  const back = swing.clone().invert()
+  const clip = new AnimationClip('walk', 1, [new QuaternionKeyframeTrack('thighL.quaternion', [0, 1], [...swing.toArray(), ...back.toArray()])])
+  const widest = (c: AnimationClip) => {
+    const v = c.tracks[0]!.values
+    return new Quaternion().fromArray(v).angleTo(new Quaternion().fromArray(v, 4))
+  }
+  const steps = (stride: number) => ({ stride, contact: [Float32Array.of(0.5), Float32Array.of(0.5)] as const, rise: 0 })
+
+  it('is stretched for legs that could step out further and drawn in for shorter ones', () => {
+    expect(widest(goodStride(clip, steps(1), 0.7))).toBeGreaterThan(widest(clip) * 1.3)
+    expect(widest(goodStride(clip, steps(1), 0.28))).toBeLessThan(widest(clip) * 0.9)
+  })
+
+  it('is left alone when there is nothing to measure', () => {
+    expect(goodStride(clip, steps(0), 0.5)).toBe(clip)
   })
 })

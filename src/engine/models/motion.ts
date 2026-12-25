@@ -145,7 +145,8 @@ export interface MoveKey {
   bones: Record<string, Turn>
 }
 
-const EASES: Record<Ease, (t: number) => number> = { smooth, in: (t) => t * t, out: (t) => 1 - (1 - t) * (1 - t), linear: (t) => t }
+/** (`out` starts from rest all the same, only sooner: a wind-up is quick, not a jerk) */
+const EASES: Record<Ease, (t: number) => number> = { smooth, in: (t) => t * t, out: (t) => smooth(t ** 0.72), linear: (t) => t }
 const STILL: Turn = [0, 0, 0]
 
 /**

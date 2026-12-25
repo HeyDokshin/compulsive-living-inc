@@ -198,9 +198,10 @@ export class EntityRenderer {
             this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
       const anim = view?.userData.skinned as SkinnedAnim | undefined
-      anim?.update(ctx.dt, e.biped && !off && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       if (view) furOf(view)?.at(dist)
+      const far = dist > this.lodDistance
+      anim?.update(ctx.dt, e.biped && !off && !far && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined, far)
       const tilt = this.tilts.get(e)
       if (batched) {
         const previous = this.farMeshes.get(e)

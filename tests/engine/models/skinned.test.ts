@@ -2,7 +2,7 @@ import { Group, Mesh, Quaternion, type Object3D } from 'three'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SkinnedLibrary } from '../../../src/engine/models/SkinnedLibrary'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-import type { SkinnedAnim } from '../../../src/engine/models/skinnedTypes'
+import { LAYS, type SkinnedAnim } from '../../../src/engine/models/skinnedTypes'
 
 const uniforms = createSceneUniforms()
 
@@ -22,7 +22,8 @@ function library(attachment?: unknown) {
     joint.position.y = 1
     joint.rotation.x = Math.PI / 2
     scene.add(new Mesh(), joint)
-    const none = { hold: [], grab: [], breath: [], lean: [], pitch: [], glance: [], sway: [], soft: [] }
+    const lays = Object.fromEntries(LAYS.map((name) => [name, []]))
+    const none = { lays, soft: [], idleRise: 0 }
     return { scene, scale: 1, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), ...none }
   }
   Object.assign(lib, { load: () => new Promise((done) => arrive.push(() => done(template()))) })
