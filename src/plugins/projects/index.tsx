@@ -127,10 +127,9 @@ export default definePlugin({
     const items = api.registry('items')
     const inventory = () => api.services.get('items:inventory')
     const wallet = () => api.services.find('economy:wallet') ?? null
-    const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
     const slots = (what: string) => {
       const p = player()
-      return (p ? (inventory().of(p)?.slots ?? []) : []).flatMap((s) => (s && isOf(what, s.id) ? [s] : []))
+      return (p ? (inventory().of(p)?.slots ?? []) : []).flatMap((s) => (s && items.matches(s.id, what) ? [s] : []))
     }
     const available = (a: Accept): number =>
       a.do === 'bells' ? (wallet()?.bells.value ?? 0) : a.do === 'item' ? slots(a.item ?? '').reduce((n, s) => n + s.count, 0) : 0

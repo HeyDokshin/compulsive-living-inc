@@ -311,7 +311,6 @@ export default definePlugin({
     const rawName = (a: Tale) => bond().def(a.villager)?.name ?? a.villager
     const nameOf = (a: Tale) => t(rawName(a))
     const inventory = () => api.services.get('items:inventory')
-    const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
     const have = (what: string): number => {
       const p = player()
       if (!p) return 0
@@ -320,14 +319,14 @@ export default definePlugin({
       let n = 0
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i]
-        if (s && isOf(what, s.id)) n += s.count
+        if (s && items.matches(s.id, what)) n += s.count
       }
       return n
     }
     const take = (what: string, count: number) => {
       const p = player()
       if (!p) return
-      for (const id of new Set((inventory().of(p)?.slots ?? []).flatMap((s) => (s && isOf(what, s.id) ? [s.id] : [])))) {
+      for (const id of new Set((inventory().of(p)?.slots ?? []).flatMap((s) => (s && items.matches(s.id, what) ? [s.id] : [])))) {
         if (count <= 0) return
         count -= inventory().remove(p, id, count)
       }

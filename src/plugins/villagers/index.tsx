@@ -468,6 +468,11 @@ export default definePlugin({
       ),
     })
 
+    /** How a neighbour's lines sound, by their character. */
+    const voice = (id: string) => {
+      const p = personalities.get(defs.get(id)?.personality ?? '')
+      return { voice: p?.voice ?? 320, speed: p?.speed ?? 0.028 }
+    }
     api.services.provide('villagers:bond', {
       get: (id) => {
         const r = resident(id)
@@ -475,10 +480,7 @@ export default definePlugin({
       },
       def: (id) => defs.get(id),
       letterText,
-      voice: (id) => {
-        const p = personalities.get(defs.get(id)?.personality ?? '')
-        return { voice: p?.voice ?? 320, speed: p?.speed ?? 0.028 }
-      },
+      voice,
       ids: () => Object.keys(state.value.residents),
       body: npcOf,
       respond: (id, fit) => {
@@ -559,10 +561,7 @@ export default definePlugin({
       },
       living: () => Object.keys(state.value.residents).length,
       moveIn,
-      voice: (id) => {
-        const p = personalities.get(defs.get(id)?.personality ?? '')
-        return { voice: p?.voice ?? 320, speed: p?.speed ?? 0.028 }
-      },
+      voice,
     })
   },
 })
