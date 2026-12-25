@@ -19,12 +19,13 @@ import { addShutters } from './shutters'
 import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
-import { leafMaterial, leafShadow, MeshLibrary, type MeshModel } from './MeshLibrary'
+import { leafMaterial, leafShadow } from './leafMaterial'
+import { MeshLibrary, type MeshModel } from './MeshLibrary'
 import { mergeStill, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
-import { chimneysFor, lampsFor, leafFill, leafKey, placeMatrices, resolveColors } from './modelGeometry'
+import { chimneysFor, lampsFor, leafColors, leafKey, placeMatrices, resolveColors } from './modelGeometry'
 import type { CharacterLook, FaceSlot, ModelLamp, ModelSpot, Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
 
@@ -482,7 +483,7 @@ export class ModelLibrary {
       key: string,
       at: [number, number, number],
       material: Material,
-      part: { root: string; pivot: [number, number, number] },
+      part: { root: string; pivot: [number, number, number]; hangs: boolean },
       lod?: { geo: BufferGeometry; key: string },
     ) => void,
   ): void {
@@ -493,7 +494,7 @@ export class ModelLibrary {
       // the top part it hangs from: leaning that one moves this one too
       let root = part
       while (root.parent) root = rig.parts.find((q) => q.name === root.parent) ?? { ...root, parent: undefined }
-      const where = { root: root.name, pivot: [root.at[0] * scale, root.at[1] * scale, root.at[2] * scale] as [number, number, number] }
+      const where = { root: root.name, hangs: root !== part, pivot: [root.at[0] * scale, root.at[1] * scale, root.at[2] * scale] as [number, number, number] }
       const modelId = opts.parts?.[part.name] ?? part.model
       if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
@@ -525,8 +526,7 @@ export class ModelLibrary {
       const key = id + look
       let m = this.fabricMaterials.get(key)
       if (!m) {
-        const l = palette!.l!
-        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0, fill: leafFill(palette) })))
+        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, leafColors(palette!))))
       }
       return m
     }

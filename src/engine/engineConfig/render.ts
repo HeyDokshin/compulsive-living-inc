@@ -228,6 +228,18 @@ export const renderConfig = z
         density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
         /** The grass alone, over that: how many times thicker its tufts and the blades of its turf stand. */
         grass: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+        /**
+         * Single leaves on the crowns, seen close up: what share of them is drawn (0: none), how near the view has to
+         * be (they come out between these zooms), and how far from its middle they stand (blocks).
+         */
+        leaves: z
+          .object({
+            share: z.number().min(0).max(1).default(1).meta({ label: 'leaves on crowns', step: 0.05 }),
+            from: z.number().min(0.5).max(20).default(2.6).meta({ label: 'leaves from zoom', step: 0.1 }),
+            full: z.number().min(0.5).max(20).default(4).meta({ label: 'all leaves from zoom', step: 0.1 }),
+            reach: z.number().min(0).max(60).default(13).meta({ label: 'leaves as far as', step: 1 }),
+          })
+          .prefault({}),
         /** Moss at the foot of trunks, on the side the midday sun misses (0…1). */
         trunkMoss: z.number().min(0).max(1).default(0.75).meta({ label: 'moss on trunks', step: 0.05 }),
       })

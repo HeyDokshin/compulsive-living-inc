@@ -33,6 +33,7 @@ import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
+import { Afterimages } from './Afterimages'
 
 /**
  * `model` component → three.js `view`, interpolated between simulation ticks.
@@ -46,7 +47,7 @@ export class EntityRenderer {
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
   private tilts = new WeakMap<Entity, PartTilt>()
   /** Things drawn away from where they are (a fruit on its way down). */
-  private offsets = new WeakMap<Entity, { x: number; y: number; z: number; roll: number; wasX: number; wasZ: number }>()
+  private offsets = new WeakMap<Entity, { x: number; y: number; z: number; roll: number; size: number; tall: number; wasX: number; wasZ: number }>()
   private boxGeometries = new Map<string, BoxGeometry>()
   private boxFinishes = new FinishMaterials()
   private boxMaterials = new Map<string, MeshLambertMaterial>()
@@ -58,7 +59,8 @@ export class EntityRenderer {
   private models: ReturnType<typeof modelQuery>
   private placed: ReturnType<typeof placedQuery>
   private blobs: BlobBatch
-  private batches: ModelBatches
+  readonly batches: ModelBatches
+  readonly afterimages: Afterimages
   private unsubRemoved: () => void
 
   constructor(
@@ -73,6 +75,7 @@ export class EntityRenderer {
     this.placed = placedQuery(entities)
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
     this.batches = new ModelBatches(uniforms, scene, library)
+    this.afterimages = new Afterimages(this.batches)
     // things leave softly: the view shrinks away instead of vanishing
     this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
       this.farMeshes.delete(e)
@@ -130,6 +133,9 @@ export class EntityRenderer {
   turnTime = 0
   /** Seconds to crossfade compatible opaque copies. */
   lodTransition = 0
+  /** Trees this near (blocks) show the single leaves of their crowns; 0: none do. */
+  leafReach = 0
+  private inLeafReach = (x: number, z: number) => Math.hypot(x - this.focusX, z - this.focusZ) < this.leafReach
   /** Light copies of rich things are drawn from this far off (blocks). */
   lodDistance = TREE_LOD_DISTANCE
   focusZ = 0
@@ -188,6 +194,8 @@ export class EntityRenderer {
         if (off) {
           view.position.set(x + lerp(off.wasX, off.x, a), y + off.y, z + lerp(off.wasZ, off.z, a))
           view.rotation.z = off.roll
+          const wide = off.size / Math.sqrt(off.tall)
+          view.scale.set(wide, off.size * off.tall, wide)
         } else view.position.set(x, y, z)
         const was = view.userData.yaw as number | undefined
         // characters turn rather than snap round (not when they have just appeared or been put elsewhere)
@@ -220,8 +228,9 @@ export class EntityRenderer {
         const previous = this.farMeshes.get(e)
         const state = advanceLod(previous, dist, this.lodDistance, this.frame, ctx.dt, this.lodTransition)
         if (!previous) this.farMeshes.set(e, state)
-        if (off) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, state.far, state.blend)
-        else this.batches.place(spec, x, y, z, rotY, tilt, state.far, state.blend)
+        const leaves = this.inLeafReach(x, z)
+        if (off) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, state.far, state.blend, leaves)
+        else this.batches.place(spec, x, y, z, rotY, tilt, state.far, state.blend, leaves)
       } else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
@@ -248,6 +257,7 @@ export class EntityRenderer {
       }
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
     }
+    this.afterimages.place(this.lift, this.inLeafReach)
     this.batches.end()
     this.blobs.end()
     // new things grow in — one by one; a whole island appearing at once (a session starts) is just there
@@ -303,19 +313,24 @@ export class EntityRenderer {
 
   /**
    * Draw an entity away from where it is (blocks; `roll`: turned over, radians — not for instanced
-   * models) until changed; `x` null puts it back. Its shadow stays on the ground below its place.
+   * models; `size`, `tall`: its size, and its height against its width) until changed; `x` null puts it back. Its shadow stays on the ground below its place.
    */
-  offset(e: Entity, x: number | null, y = 0, z = 0, roll = 0): void {
+  offset(e: Entity, x: number | null, y = 0, z = 0, roll = 0, size = 1, tall = 1): void {
     const was = this.offsets.get(e)
     if (x === null) {
-      if (was && e.view) e.view.rotation.z = 0
+      if (was && e.view) {
+        e.view.rotation.z = 0
+        e.view.scale.setScalar(1)
+      }
       this.offsets.delete(e)
     } else if (was) {
       was.x = x
       was.y = y
       was.z = z
       was.roll = roll
-    } else this.offsets.set(e, { x, y, z, roll, wasX: 0, wasZ: 0 })
+      was.size = size
+      was.tall = tall
+    } else this.offsets.set(e, { x, y, z, roll, size, tall, wasX: 0, wasZ: 0 })
   }
 
   /** Recreate one entity's view (its `model` changed, e.g. new clothes). */

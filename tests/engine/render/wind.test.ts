@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BOUGH, boughLean, gustAt, gustGain, gustWave, WIND_DELAY, WIND_GLSL, WIND_DIR } from '../../../src/engine/render/wind'
+import { TREE_VERTEX } from '../../../src/engine/models/leafShader'
+import { BOUGH, boughLean, CROWN_BEND, crownLean, gustAt, gustGain, gustWave, WIND_DELAY, WIND_GLSL, WIND_DIR } from '../../../src/engine/render/wind'
 
 describe('the gusts of the wind', () => {
   const wave = gustWave(22, 5, 0.7)
@@ -59,5 +60,25 @@ describe('boughs in the wind', () => {
   it('is the same in the shaders', () => {
     expect(WIND_GLSL).toContain('float boughLean(float now, float late, float tier)')
     expect(WIND_GLSL).toContain(BOUGH.give.toFixed(3))
+  })
+})
+
+describe('what hangs on a crown', () => {
+  const wave = gustWave(22, 5, 0.7)
+  it('goes with the crown: nothing at the foot, more the higher, and only as far as it bends', () => {
+    expect(crownLean(3, 4, 0, 7, wave, 1)).toBe(0)
+    let most = 0
+    for (let t = 0; t < 30; t += 0.2) {
+      const low = Math.abs(crownLean(3, 4, 6, t, wave, 1))
+      const high = Math.abs(crownLean(3, 4, 16, t, wave, 1))
+      if (high > 0.2) expect(high).toBeGreaterThan(low)
+      most = Math.max(most, high)
+    }
+    expect(most).toBeGreaterThan(0.3)
+    expect(most).toBeLessThan(1.6)
+    expect(crownLean(3, 4, 16, 2, wave, 0)).toBe(0)
+  })
+  it('its shader bends by the same numbers', () => {
+    expect(TREE_VERTEX).toContain(`(${CROWN_BEND.still} + uGust.w * ${CROWN_BEND.gust} * lean`)
   })
 })

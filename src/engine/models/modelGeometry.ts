@@ -2,6 +2,7 @@
  * A model's numbers as three.js geometry: colours, pictures of flat things, what glows, where its lamps are
  * (tested in tests/engine/models/model-geometry.test.ts).
  */
+import type { LeafColors } from './leafMaterial'
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, SRGBColorSpace, type Object3D, type Texture } from 'three'
 import type { ModelDef } from './defs'
 import type { ModelLamp, ModelSpot } from './modelTypes'
@@ -10,11 +11,11 @@ import { defaultPivot, type GeometryData, type VoxelModel } from './voxelModel'
 
 /** What tells a tree in these leaves from the same one in others ('' where leaves keep the picture's colours). */
 export function leafKey(def: ModelDef, palette?: Record<string, string>): string {
-  return def.mesh?.leaf && palette?.l ? `|leaf:${palette.l},${palette.tint ?? ''},${leafFill(palette)}` : ''
+  return def.mesh?.leaf && palette?.l ? `|leaf:${palette.l},${palette.d ?? ''},${palette.h ?? ''},${palette.tint ?? ''},${leafFill(palette)}` : ''
 }
 
 /** How full a crown is by its palette's `fill` (0…1; all leaves when it doesn't say). */
-export function leafFill(palette?: Record<string, string>): number {
+function leafFill(palette?: Record<string, string>): number {
   const f = Number(palette?.fill ?? 1)
   return Number.isFinite(f) ? Math.min(1, Math.max(0, f)) : 1
 }
@@ -222,3 +223,12 @@ export function placeMatrices(
     out.set([c, 0, -k, 0, 0, s, 0, 0, k, 0, c, 0, p.x, p.y, p.z, 1], i * 16)
   })
 }
+
+/** The colours a palette gives a tree's leaves (one with an `l`: see `leafKey`). */
+export const leafColors = (palette: Record<string, string>): LeafColors => ({
+  l: palette.l!,
+  d: palette.d,
+  h: palette.h,
+  tint: Number(palette.tint ?? 0) || 0,
+  fill: leafFill(palette),
+})

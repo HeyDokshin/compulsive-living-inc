@@ -37,7 +37,7 @@ import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
 import { ScenePicker } from './ScenePicker'
-import { placeMoss, stylize, type StyleOptions } from './style'
+import { placeMoss, showLeaves, stylize, type StyleOptions } from './style'
 import type { SurfaceEdge } from './surfaceGrid'
 import type { ThingHit } from '../world/pickThing'
 import type { VoxelHit } from '../world/pick'
@@ -391,6 +391,7 @@ export class Renderer {
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12)
+    this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom)
     this.entityRenderer.render(ctx)
     this.active.cull()
     this.surfaces.cull(this.cull)

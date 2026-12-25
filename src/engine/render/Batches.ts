@@ -10,17 +10,22 @@ import {
   type Object3D,
   type Texture,
 } from 'three'
+import { CARD_CORNERS } from '../models/leafCards'
 import type { ModelLibrary } from '../models/ModelLibrary'
-import { leafShadow } from '../models/MeshLibrary'
+import { leafCards, leafShadow } from '../models/leafMaterial'
 import type { ModelSpec } from '../types'
 import { castByCopy, joinCopy } from './shadowCopy'
 import { transitionMaterial } from './lodTransition'
 import { stylize } from './style'
+import { crownLean, WIND_DIR } from './wind'
 import { disposeWeathered, weathered } from './surfaceWeather'
 
 const START = 32
 /** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z. */
 const SLOT = 8
+/** What hangs on a crown swings this long after it (s), so far (radians a voxel). */
+const SWING_LAG = 0.35
+const SWING = 0.5
 const HERE = [0, 0, 0] as const
 const NO_PART = { root: '', pivot: HERE }
 
@@ -156,6 +161,8 @@ interface Piece {
   batch: Instances
   /** Optional coarse distance-LOD batch for high-poly canopies/bushes far from focus (E7). */
   lodBatch?: Instances
+  /** Single leaves over a crown, close up (models/leafCards.ts). */
+  cards?: Instances
   scale: number
   /** Offset from the entity before turning. */
   x: number
@@ -163,6 +170,8 @@ interface Piece {
   z: number
   /** The top part it hangs from (itself for a top part): a tilt of that part moves it too, round that part's pivot. */
   root: string
+  /** It hangs on another part (a fruit on a crown). */
+  hangs: boolean
   px: number
   py: number
   pz: number
@@ -183,6 +192,8 @@ export class ModelBatches {
   private transitions = new Map<Instances, Instances>()
   private transitionMaterials = new Map<Material, Material>()
   private baseMaterials = new Set<Material>()
+  /** What part of a crown's single leaves is drawn (0…1). */
+  leafShare = 1
   /** Geometries made here: rich things with their light copies (for the shadow). */
   private joined: BufferGeometry[] = []
   /** Bumps on clear: models that arrive late from before are dropped. */
@@ -221,13 +232,15 @@ export class ModelBatches {
     return batch
   }
 
-  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false, blend = Number(far)): void {
+  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false, blend = Number(far), leaves = false, size = 1): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
     const c = Math.cos(rotY)
     const s = Math.sin(rotY)
+    const wind = leaves ? this.uniforms.style : undefined
     for (const p of pieces) {
+      const scale = p.scale * size
       let ox = p.x,
         oy = p.y,
         oz = p.z,
@@ -248,9 +261,21 @@ export class ModelBatches {
         oy = p.py + ca * sb * vx + ca * cb * vy - sa * vz
         oz = p.pz + sa * sb * vx + sa * cb * vy + ca * vz
       }
-      const wx = x + c * ox + s * oz,
-        wy = y + oy,
-        wz = z - s * ox + c * oz
+      let wx = x + (c * ox + s * oz) * size
+      const wy = y + oy * size
+      let wz = z + (c * oz - s * ox) * size
+      if (wind && p.hangs) {
+        // what hangs on a crown goes with it in the wind, and swings a little behind it
+        const up = p.y / p.scale
+        const gust = wind.uGust.value
+        const lean = crownLean(x, z, up, wind.uTime.value, gust, wind.uWind.value)
+        const swing = (crownLean(x, z, up, wind.uTime.value - SWING_LAG, gust, wind.uWind.value) - lean) * SWING
+        wx += WIND_DIR[0] * lean * p.scale
+        wz += WIND_DIR[1] * lean * p.scale
+        tx -= (s * WIND_DIR[0] + c * WIND_DIR[1]) * swing
+        tz += (c * WIND_DIR[0] - s * WIND_DIR[1]) * swing
+      }
+      if (leaves) p.cards?.push(wx, wy, wz, rotY, scale, 0, tx, tz)
       if (
         blend > 0 &&
         blend < 1 &&
@@ -259,11 +284,11 @@ export class ModelBatches {
         p.batch.mesh.castShadow &&
         !(p.batch.mesh.material as Material).transparent
       ) {
-        this.transition(p.batch, true).push(wx, wy, wz, rotY, p.scale, blend, tx, tz)
-        this.transition(p.lodBatch, false).push(wx, wy, wz, rotY, p.scale, -blend, tx, tz)
+        this.transition(p.batch, true).push(wx, wy, wz, rotY, scale, blend, tx, tz)
+        this.transition(p.lodBatch, false).push(wx, wy, wz, rotY, scale, -blend, tx, tz)
       } else {
         const target = far && p.lodBatch ? p.lodBatch : p.batch
-        target.push(wx, wy, wz, rotY, p.scale, 0, tx, tz)
+        target.push(wx, wy, wz, rotY, scale, 0, tx, tz)
       }
     }
   }
@@ -295,13 +320,27 @@ export class ModelBatches {
       key: string,
       at: readonly [number, number, number],
       material: Material,
-      part: { root: string; pivot: readonly [number, number, number] } = NO_PART,
+      part: { root: string; pivot: readonly [number, number, number]; hangs?: boolean } = NO_PART,
       lod?: { geo: BufferGeometry; key: string },
     ) => {
       if (epoch !== this.epoch) return
       const batch = getBatch(geo, key, material, lod?.geo)
       const lodBatch = lod ? getBatch(lod.geo, lod.key, material) : undefined
-      pieces.push({ batch, lodBatch, scale, x: at[0], y: at[1], z: at[2], root: part.root, px: part.pivot[0], py: part.pivot[1], pz: part.pivot[2] })
+      const cards = this.cardsOf(material, geo, key)
+      pieces.push({
+        batch,
+        lodBatch,
+        cards,
+        scale,
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        root: part.root,
+        hangs: part.hangs === true,
+        px: part.pivot[0],
+        py: part.pivot[1],
+        pz: part.pivot[2],
+      })
     }
     if (spec.shape === 'rig') this.library.rigGeometry(spec.ref!, spec, add)
     else
@@ -313,6 +352,23 @@ export class ModelBatches {
         spec.finish,
       )
     return pieces
+  }
+
+  /** The leaves that stand out of a crown: they take its shadows and cast none of their own. */
+  private cardsOf(material: Material, geo: BufferGeometry, key: string): Instances | undefined {
+    const cards = leafCards(material, geo)
+    if (!cards) return undefined
+    const name = `${key}|leaves`
+    let batch = this.byKey.get(name)
+    if (!batch) {
+      this.baseMaterials.add(cards.material)
+      batch = new Instances(this.parent, cards.geometry, weathered(this.uniforms, cards.material), (mesh) => {
+        mesh.receiveShadow = true
+        mesh.onBeforeRender = () => cards.geometry.setDrawRange(0, Math.round((cards.geometry.index!.count / CARD_CORNERS) * this.leafShare) * CARD_CORNERS)
+      })
+      this.byKey.set(name, batch)
+    }
+    return batch
   }
 
   end(): void {

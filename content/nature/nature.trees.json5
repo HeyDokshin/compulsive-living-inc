@@ -2,13 +2,15 @@
 // fruit shown on the branches; sapling: item you get when digging up a young tree.
 // stick: shaking it may bring a stick down (chance, once a day).
 // looks: rigs it may look like (by where it stands); weight: how often it grows wild.
-// seasons: leaf colors per season (l leaves, d and h darker and lighter ones that fly off it; `tint`: how far
-// the tree's own colors lean to l, 0…1; `fill`: how full the crown is, 0…1 — evergreens stay full).
+// seasons: leaf colors per season (l most leaves, d and h darker and lighter ones among them; `tint`: how far
+// the tree's own colors lean to them, 0…1; `fill`: how full the crown is, 0…1 — evergreens stay full).
 [
   { id: 'nature:apple', name: 'Яблоня', fruitItem: 'core:apple', fruitModel: 'nature:fruit_apple',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_apple' },
   { id: 'nature:peach', name: 'Персик', fruitItem: 'core:peach', fruitModel: 'nature:fruit_peach',
-    looks: ['nature:tree_sakura', 'nature:tree_fruit'], sapling: 'nature:sapling_peach' },
+    looks: ['nature:tree_sakura', 'nature:tree_fruit'], sapling: 'nature:sapling_peach',
+    // (the look is a pink tree: leaves of its own only out of blossom)
+    seasons: { summer: { tint: '0.9' }, winter: { tint: '0.9' } } },
   { id: 'nature:orange', name: 'Апельсин', fruitItem: 'core:orange', fruitModel: 'nature:fruit_orange',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_orange' },
   // exotic: never the island's own fruit, only a rare tree here and there
@@ -18,7 +20,9 @@
   { id: 'nature:lemon', name: 'Лимон', fruitItem: 'core:lemon', fruitModel: 'nature:fruit_lemon',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_lemon' },
   { id: 'nature:cherry', name: 'Вишня', fruitItem: 'core:cherry', fruitModel: 'nature:fruit_cherry',
-    looks: ['nature:tree_sakura', 'nature:tree_fruit'], sapling: 'nature:sapling_cherry' },
+    looks: ['nature:tree_sakura', 'nature:tree_fruit'], sapling: 'nature:sapling_cherry',
+    // (the look is a pink tree: leaves of its own only out of blossom)
+    seasons: { summer: { tint: '0.9' }, winter: { tint: '0.9' } } },
   { id: 'nature:persimmon', name: 'Хурма', fruitItem: 'core:persimmon', fruitModel: 'nature:fruit_persimmon',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_persimmon' },
   { id: 'nature:grape', name: 'Виноградное дерево', fruitItem: 'core:grape', fruitModel: 'nature:fruit_grape',
@@ -57,6 +61,7 @@
   { id: 'nature:sakura', name: 'Сакура', sapling: 'nature:sapling_sakura', looks: ['nature:tree_sakura'], weight: 1.5,
     seasons: {
       spring: { tint: '0', fill: '1' }, summer: { tint: '0' }, autumn: { l: '#dc7050', d: '#b0503c', h: '#f0986a' },
+      winter: { l: '#8c9a78', d: '#6c7f62', h: '#a9b08f', tint: '0.85' },
     } },
   { id: 'nature:willow', name: 'Ива', sapling: 'nature:sapling_willow', looks: ['nature:tree_willow'], weight: 1.5,
     seasons: {

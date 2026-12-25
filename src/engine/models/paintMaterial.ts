@@ -5,7 +5,8 @@ import { LIT_GLSL } from '../render/litZones'
 import { stylize } from '../render/style'
 import type { ModelSpec } from '../types'
 import type { ModelDef } from './defs'
-import { plainMaterial, type MeshModel } from './MeshLibrary'
+import type { MeshModel } from './MeshLibrary'
+import { plainMaterial } from './plainMaterial'
 
 /**
  * Things from glTF files painted zone by zone (`mesh.paint`): the file's mask tells the zones apart (green `b`, blue
