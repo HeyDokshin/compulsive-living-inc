@@ -306,7 +306,7 @@ export class Renderer {
   /** Feed the frame time to dynamic resolution BEFORE rendering. */
   private govern(): void {
     const verdict = this.resolution.govern(this.pipeline !== 'none', this.lastCpuTime)
-    if (verdict !== 'none') this.updatePixelRatio()
+    if (verdict !== 'none' || this.resolution.stale) this.updatePixelRatio()
     if (verdict === 'drop') this.onTooSlow?.()
   }
 
