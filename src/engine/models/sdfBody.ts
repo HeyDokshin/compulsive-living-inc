@@ -1,6 +1,6 @@
 /**
  * Smooth plush meshes from Signed Distance Field (SDF) primitives (pure, no three.js):
- * ellipsoids, tapered capsules, rounded boxes, and capped cones blended with polynomial smooth-min
+ * ellipsoids, tapered capsules, rounded boxes, capped cones and rings blended with polynomial smooth-min
  * and turned into watertight smooth meshes via Surface Nets. Normals are computed from the exact
  * SDF gradient so heads, bodies, limbs, muzzles, ears, and held tools have zero voxel stair-steps.
  *
@@ -56,7 +56,17 @@ export interface SdfCone extends SdfBase {
   rb: number
 }
 
-export type SdfPrim = SdfEllipsoid | SdfCapsule | SdfBox | SdfCone
+/** A round wire bent into a circle about z (turned with `rot`): the rim of glasses, a hoop. */
+export interface SdfRing extends SdfBase {
+  kind: 'ring'
+  at: Vec3
+  /** The circle's radius, to the middle of the wire. */
+  r: number
+  /** The wire's own radius. */
+  wire: number
+}
+
+export type SdfPrim = SdfEllipsoid | SdfCapsule | SdfBox | SdfCone | SdfRing
 
 export interface SdfDef {
   /** Sampling resolution (samples per voxel, default 2.2). Higher = smoother, more triangles. */
@@ -132,6 +142,15 @@ function compile(shapes: readonly SdfPrim[], chars: readonly string[]): Compiled
       maxY = prim.at[1] + (inv ? rad : ry)
       minZ = prim.at[2] - (inv ? rad : rz)
       maxZ = prim.at[2] + (inv ? rad : rz)
+    } else if (prim.kind === 'ring') {
+      const r = prim.r + prim.wire
+      const z = inv ? r : prim.wire
+      minX = prim.at[0] - r
+      maxX = prim.at[0] + r
+      minY = prim.at[1] - r
+      maxY = prim.at[1] + r
+      minZ = prim.at[2] - z
+      maxZ = prim.at[2] + z
     } else if (prim.kind === 'capsule') {
       const r = Math.max(prim.r, prim.r2 ?? prim.r)
       minX = Math.min(prim.a[0], prim.b[0]) - r
@@ -194,6 +213,20 @@ function primSd(cp: CompiledPrim, x: number, y: number, z: number): number {
     const qy = Math.abs(ly) - Math.max(0, p.r[1] - rd)
     const qz = Math.abs(lz) - Math.max(0, p.r[2] - rd)
     return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - rd
+  }
+  if (p.kind === 'ring') {
+    let lx = x - p.at[0]
+    let ly = y - p.at[1]
+    let lz = z - p.at[2]
+    if (cp.inv) {
+      const m = cp.inv
+      const tx = m[0]! * lx + m[1]! * ly + m[2]! * lz
+      const ty = m[3]! * lx + m[4]! * ly + m[5]! * lz
+      lz = m[6]! * lx + m[7]! * ly + m[8]! * lz
+      lx = tx
+      ly = ty
+    }
+    return Math.hypot(Math.hypot(lx, ly) - p.r, lz) - p.wire
   }
   if (p.kind === 'capsule') {
     const pax = x - p.a[0]
@@ -261,23 +294,57 @@ export function evalSdf(compiled: readonly CompiledPrim[], x: number, y: number,
   return d
 }
 
-/** Palette index of the additive primitive closest to surface point (x, y, z). */
-function nearestKey(compiled: readonly CompiledPrim[], x: number, y: number, z: number): number {
-  let best = 1
-  let bestScore = Infinity
+/** Later detail primitives (buttons, stripes, noses) own the surface right on them; the claim comes in over this much, so its edge is a line. */
+const CLAIM = { from: 0.2, full: 0.14, by: 0.14 }
+
+/** How near the surface point is to a primitive, with the claim of a detail (the least wins the point's colour). */
+function claim(cp: CompiledPrim, i: number, x: number, y: number, z: number): number {
+  const pd = primSd(cp, x, y, z)
+  if (cp.k > 0.35) return pd - i * 0.002
+  const own = Math.max(0, Math.min(1, (CLAIM.from - pd) / (CLAIM.from - CLAIM.full)))
+  return pd - i * 0.002 - own * (CLAIM.by + i * 0.002)
+}
+
+/** Whose colour a surface point has, and whose is next to it: `share` of the neighbour's (0…½) within `width` of the line between them. */
+interface ColorAt {
+  own: number
+  beside: number
+  share: number
+}
+const at: ColorAt = { own: 1, beside: 1, share: 0 }
+
+/**
+ * The colour of a surface point (`at`, reused): of the additive primitive nearest to it. Near the line where two
+ * colours meet it is a mix by how far off that line is, so the line runs smoothly between the vertices — told
+ * apart outright, every edge of a stripe followed the grid's steps.
+ */
+function colorAt(compiled: readonly CompiledPrim[], x: number, y: number, z: number, width: number): ColorAt {
+  at.own = 1
+  let best = Infinity
   for (let i = 0; i < compiled.length; i++) {
     const cp = compiled[i]!
     if (cp.sub) continue
-    const pd = primSd(cp, x, y, z)
-    // Later detail primitives (buttons, stripes, pockets, noses) take crisp ownership right on their surface
-    const detailBias = pd < 0.2 && cp.k <= 0.35 ? -0.14 - i * 0.004 : -i * 0.002
-    const score = pd + detailBias
-    if (score <= bestScore + 1e-4) {
-      bestScore = score
-      best = cp.colorIdx
+    const score = claim(cp, i, x, y, z)
+    if (score <= best + 1e-4) {
+      best = score
+      at.own = cp.colorIdx
     }
   }
-  return best
+  at.beside = at.own
+  at.share = 0
+  if (width <= 0) return at
+  let next = Infinity
+  for (let i = 0; i < compiled.length; i++) {
+    const cp = compiled[i]!
+    if (cp.sub || cp.colorIdx === at.own) continue
+    const score = claim(cp, i, x, y, z)
+    if (score < next) {
+      next = score
+      at.beside = cp.colorIdx
+    }
+  }
+  at.share = Math.max(0, 0.5 - (next - best) / (2 * width))
+  return at
 }
 
 /**
@@ -305,7 +372,7 @@ export function sdfToVoxelModel(def: SdfDef, palette: Record<string, string>): V
     for (let z = 0; z < sz; z++) {
       for (let x = 0; x < sx; x++) {
         if (evalSdf(compiled, x + 0.5, y + 0.5, z + 0.5) <= 0.35) {
-          voxels[x + z * sx + y * sx * sz] = nearestKey(compiled, x + 0.5, y + 0.5, z + 0.5)
+          voxels[x + z * sx + y * sx * sz] = colorAt(compiled, x + 0.5, y + 0.5, z + 0.5, 0).own
         }
       }
     }
@@ -387,6 +454,9 @@ export function buildSdfGeometry(def: SdfDef, palette: Record<string, string>, p
 
   // Compute exact SDF gradient normals & color zones at each surface vertex.
   const eps = Math.min(0.08, 0.25 * invRes)
+  const soft = Math.min(0.4, 0.8 * invRes)
+  const beside: number[] = []
+  const share: number[] = []
   for (let i = 0; i < nets.position.length; i += 3) {
     const vx = x0 + nets.position[i]! * invRes
     const vy = y0 + nets.position[i + 1]! * invRes
@@ -403,7 +473,10 @@ export function buildSdfGeometry(def: SdfDef, palette: Record<string, string>, p
     if (gl > 1e-6) out.normal.push(gx / gl, gy / gl, gz / gl)
     else out.normal.push(nets.normal[i]!, nets.normal[i + 1]!, nets.normal[i + 2]!)
 
-    out.colorIndex.push(nearestKey(compiled, vx, vy, vz))
+    const color = colorAt(compiled, vx, vy, vz, soft)
+    out.colorIndex.push(color.own)
+    beside.push(color.beside)
+    share.push(color.share)
     if (px < out.min[0]) out.min[0] = px
     if (py < out.min[1]) out.min[1] = py
     if (pz < out.min[2]) out.min[2] = pz
@@ -412,5 +485,6 @@ export function buildSdfGeometry(def: SdfDef, palette: Record<string, string>, p
     if (pz > out.max[2]) out.max[2] = pz
   }
 
+  out.blend = { with: beside, share }
   return out
 }

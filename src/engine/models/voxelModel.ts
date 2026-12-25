@@ -98,6 +98,8 @@ export interface GeometryData {
   normal: number[]
   /** Color index per vertex (resolved to RGB by the caller, so palettes can be swapped). */
   colorIndex: number[]
+  /** Next to a line between two colours: the other colour's index, and its share in the vertex (0…½). */
+  blend?: { with: number[]; share: number[] }
   index: number[]
   /** What each vertex is made of (`HARD_SURFACES`; 0: a plain colour), where that was asked for. */
   kind?: number[]
