@@ -54,6 +54,16 @@ export function shownCurvature(style: { curvature: number; eyeCurvature: number 
   return style.curvature + (Math.min(style.curvature, style.eyeCurvature) - style.curvature) * eyes
 }
 
+type Roll = { curvature: number; eyeCurvature: number }
+const closedRoll: Roll = { curvature: 0, eyeCurvature: 0 }
+
+/** How the world rolls where the player is: as the style says under the sky, by `interior.curvature` in a closed room (its walls and floor are straight). */
+export function rollOf(cfg: { style: Roll; interior: { curvature: number } }, outdoors: boolean): Roll {
+  if (outdoors) return cfg.style
+  closedRoll.curvature = closedRoll.eyeCurvature = cfg.interior.curvature
+  return closedRoll
+}
+
 /** Can a ball at (x, y, z) with radius r show up in the picture? */
 export function inView(v: CullView, x: number, y: number, z: number, r: number): boolean {
   const dx = x - v.x

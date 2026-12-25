@@ -56,7 +56,7 @@ it('the newest of several is shown; an older one ending changes nothing, and the
 it("a plugin's shots end with the plugin, and its view of the camera has no way to end another's", () => {
   const iso = camera()
   const undo: (() => void)[] = []
-  const view = createCameraView(iso, (fn) => (undo.push(fn), fn))
+  const view = createCameraView(iso, (fn) => (undo.push(fn), fn), () => () => {})
   const other = iso.take(1)
   view.shot(1, { clip: 200 }).zoom = 7
   iso.update(1)

@@ -18,6 +18,7 @@ import {
   facesCamera,
   floorShade,
   planWalls,
+  shellBounds,
   openingTop,
   sideOf,
   SCONCE,
@@ -80,7 +81,7 @@ export interface ShellSpec {
   blinds?: number
   /** Below the ground: the hour outside makes no difference, the lamps are always lit. */
   underground?: boolean
-  /** Its own light after dark, for a room its lamps don't reach across (default: the kit's `nightDim` and `evening`):
+  /** Its own light after dark, for a room its lamps don't reach across (default: the kit's `nightAmbient` and `nightWarm`):
    * how bright the ambient light is (1 = as it comes) and how far its color turns to the lamps' (0…1). */
   night?: { ambient: number; warm: number }
 }
@@ -173,11 +174,10 @@ export default definePlugin({
           }
           if (!l.lights) continue
           warm.set(cfg.lamp)
-          const warmth = (l.night?.warm ?? cfg.evening) * night
+          const warmth = (l.night?.warm ?? cfg.nightWarm) * night
           st.sky.lerp(warm, warmth)
           st.ground.lerp(warm, warmth * 0.6)
-          if (l.night) st.ambient *= 1 + (l.night.ambient - 1) * night
-          else if (api.render.lights.max > 0) st.ambient *= 1 - cfg.nightDim * night
+          st.ambient *= 1 + ((l.night?.ambient ?? cfg.nightAmbient) - 1) * night
         }
         return st
       },
@@ -302,6 +302,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   disposables.push(
     { dispose: api.render.lights.reflect(surfaces.floor, new T.Color(look.floor.color)) },
     { dispose: api.render.reflections.room(surfaces.inside) },
+    { dispose: api.render.camera.room(shellBounds(box, Y, H, cfg.thick)) },
   )
   const tiles = cfg.tiles
   const wallMat = surfaceMaterial(look.wall)

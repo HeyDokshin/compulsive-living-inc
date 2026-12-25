@@ -201,3 +201,9 @@ export interface SurfaceBox {
   y1: number
   z1: number
 }
+
+/** The room as it is seen from outside: its walls' outer faces, `y0` the floor, `y1` their tops. */
+export function shellBounds(box: RoomBox, floorY: number, height: number, thick: number): SurfaceBox {
+  const out = 1 - thick
+  return { x0: box.x0 + out, z0: box.z0 + out, x1: box.x0 + box.w - out, z1: box.z0 + box.d - out, y0: floorY, y1: floorY + height }
+}

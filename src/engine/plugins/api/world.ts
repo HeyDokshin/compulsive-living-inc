@@ -1,3 +1,4 @@
+import type { BackdropKey } from '../../render/RoomBackdrop'
 import type { InteractionContext, InteractionDef } from '../../interact/Interactions'
 import { cellContext } from '../../interact/cellContext'
 import type { Components, Entity } from '../../types'
@@ -139,8 +140,12 @@ export interface WorldApi {
     /** Name and icon shown on the loading veil; `size` (cells, walls included) for a room bigger than
      * the usual 16 × 16 — up to 48 × 48; `echo` (0…1) how much steps and sounds ring in it; `open`:
      * a place under the sky (an expedition's islet), lit, rained on and heard like the island — the
-     * island itself still waits, as for any room. */
-    define(id: string, look: { name: string; icon: string; size?: { w: number; d: number }; echo?: number; open?: boolean }): void
+     * island itself still waits, as for any room; `backdrop`: the room's own colours behind it, by the hour of light (one
+     * key: the same all day), else the gradient every room has (`interior.backdrop`). */
+    define(
+      id: string,
+      look: { name: string; icon: string; size?: { w: number; d: number }; echo?: number; open?: boolean; backdrop?: readonly BackdropKey[] },
+    ): void
     /** Where a room is built (world coordinates, far off the island): build its voxels there with
      * `world.setBlock` on `interior:changed` (the room's world starts empty each time). */
     area(id: string): { x: number; z: number; w: number; d: number }
@@ -247,6 +252,7 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
           icon: look.icon,
           ...(look.echo !== undefined ? { echo: look.echo } : {}),
           ...(look.open ? { open: true } : {}),
+          ...(look.backdrop?.length ? { backdrop: look.backdrop } : {}),
         })
         if (look.size) game.interiors.setSize(id, look.size.w, look.size.d)
         // defined again while you're in it (its config changed): it sounds the new way at once

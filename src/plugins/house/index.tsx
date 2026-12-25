@@ -332,7 +332,6 @@ export default definePlugin({
         box: { x0: a.x + p.x0, z0: a.z + p.z0, w: p.w, d: p.d },
         floorY: cfg.floorY + 1,
         height: heightOf(room),
-        night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
         doors: [...(room === HOME ? [p.door] : []), ...doorsIn(room).map((d) => d.cell)].map(cell),
         windows: under ? [] : windowsOf(p, hidden(room)).map(cell),
         look: {

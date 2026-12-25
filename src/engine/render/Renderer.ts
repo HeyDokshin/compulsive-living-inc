@@ -31,7 +31,7 @@ import { HudGlass } from './HudGlass'
 import { FrameGovernor } from './frameGovernor'
 import { applyPipeline, canvasAntialias, compileScene, pipelineFor, Resolution, type Pipeline } from './framePipeline'
 import { GpuStats } from './gpuStats'
-import { aimCull, inView, type CullView } from './ViewCull'
+import { aimCull, inView, rollOf, type CullView } from './ViewCull'
 import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
@@ -191,6 +191,7 @@ export class Renderer {
         entities: this.entityRenderer,
         things: entities.world.with('model', 'transform'),
         curveCenter: this.curveCenter,
+        curvature: () => this.cull.curvature,
         round: () => !!this.active.round,
         groundLift: this.groundLift,
       },
@@ -388,7 +389,7 @@ export class Renderer {
     this.iso.update(ctx.dt)
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
-    aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style, this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
+    aimCull(this.cull, this.iso, this.curveCenter, rollOf(this.cfg, this.lighting.outdoors), this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
     const hides = this.active === this.island && this.cfg.render.hillsHide
     this.sighting.aim(this.iso, this.curveCenter, this.cull.curvature, hides ? this.island.world : null, this.cfg.render.hillsSunk)
     if (this.hills.dirty) this.syncHills(true)

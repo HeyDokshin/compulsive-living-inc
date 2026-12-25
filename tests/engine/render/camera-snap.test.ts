@@ -27,6 +27,7 @@ describe('the camera after a teleport', () => {
       input as unknown as Args[2],
       { world: { has: () => true } } as unknown as Args[3],
       world as unknown as Args[4],
+      { frame: { edge: 0.25, safe: 0.6, crop: 0.1, high: 0.8 } } as Args[5],
     )
     const view = new Object3D()
     view.position.set(1200, 5, 1200) // in a room, far off

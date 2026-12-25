@@ -297,7 +297,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
     render: {
       three: THREE,
       scene: game.renderer.scene,
-      camera: createCameraView(game.renderer.iso, track),
+      camera: createCameraView(game.renderer.iso, track, (room) => game.camera.keepIn(room)),
       stylize: (material, opts) => game.renderer.stylize(material, opts),
       snapshot: () => game.renderer.picture(),
       shake: (amplitude, seconds) => {

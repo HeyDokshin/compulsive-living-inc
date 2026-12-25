@@ -1,4 +1,5 @@
 import { waitForTerrain } from '../render/ChunkRenderer'
+import { sampleBackdrop, type BackdropKey } from '../render/RoomBackdrop'
 import type { Game } from '../Game'
 import { t } from '../i18n/i18n'
 import type { Entity } from '../types'
@@ -26,14 +27,20 @@ export class RoomTransit {
   /** Rooms: light inside, outdoor systems paused, and the saved state (who is in which room). */
   private wire(interiors: Interiors): void {
     this.game.scheduler.indoors = () => interiors.current !== null
+    // a room built or grown with the player in it (an island loaded there): under the veil `change` does it
+    this.game.camera.onRoom = () => {
+      if (!this.moving && !this.outdoors) this.comeClose()
+    }
     // inside a room only its things are drawn; outside, nothing of any room
     this.game.renderer.entityRenderer.visibleAt = (x, z) => interiors.roomAt(x, z) === interiors.current
     this.game.hooks.tap(
       'light:adjust',
-      (st) => {
+      (st, { hour }) => {
         if (this.outdoors) return st
         const c = this.game.engineConfig.interior
-        st.background.set(c.background)
+        const { backdrop } = this.game.renderer.sky
+        sampleBackdrop(this.rooms.get(interiors.current!)?.backdrop ?? c.backdrop, hour, backdrop)
+        st.background.copy(backdrop.bottom).lerp(backdrop.top, 0.5)
         st.ambient = Math.max(st.ambient, c.minAmbient)
         st.sunIntensity *= c.sun
         return st
@@ -58,7 +65,7 @@ export class RoomTransit {
   }
 
   /** Names and icons of rooms (for the loading veil). */
-  readonly rooms = new Map<string, { name: string; icon: string; echo?: number; open?: boolean }>()
+  readonly rooms = new Map<string, { name: string; icon: string; echo?: number; open?: boolean; backdrop?: readonly BackdropKey[] }>()
 
   /** Under the sky: on the island, or in an open-air place. */
   get outdoors(): boolean {
@@ -97,7 +104,6 @@ export class RoomTransit {
         this.interiors.enter(id, { x: t.x, y: t.y, z: t.z, rotY: t.rotY })
         this.openSpace(id)
         if (at) this.moveActor(actor, at)
-        if (this.comeClose() && c.zoomGlide > 0) this.game.renderer.iso.glide(c.zoomGlide)
       } else {
         const back = this.interiors.exit()
         this.openSpace(null)
@@ -110,6 +116,8 @@ export class RoomTransit {
         }
       }
       this.game.events.emit('interior:changed', { id })
+      // (built: how big it is is known)
+      if (id && this.comeClose() && c.zoomGlide > 0) this.game.renderer.iso.glide(c.zoomGlide)
       if (!(await waitForTerrain(this.game.renderer.chunks, c.maxWait))) {
         this.game.title.show('main', t('Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.'))
       }
@@ -130,12 +138,20 @@ export class RoomTransit {
     }
   }
 
-  /** In a room the camera is no farther than `minZoom`; the zoom outside is kept for the way out. Did it move? */
+  /**
+   * The camera comes as near as the room asks: one that fits the picture fills it, in a bigger one it is no farther
+   * than `minZoom` and no nearer than `hallZoom`; the zoom outside is kept for the way out. Did it move?
+   */
   private comeClose(): boolean {
     const { camera, interior } = this.game.engineConfig
     this.outdoorZoom ??= camera.zoom
-    if (camera.zoom >= interior.minZoom) return false
-    camera.zoom = interior.minZoom
+    const fills = this.game.camera.roomZoom()
+    const zoom =
+      fills !== null && fills >= interior.minZoom
+        ? Math.min(fills, camera.maxZoom)
+        : Math.max(interior.minZoom, fills === null ? this.outdoorZoom : Math.min(this.outdoorZoom, interior.hallZoom))
+    if (camera.zoom === zoom) return false
+    camera.zoom = zoom
     return true
   }
 

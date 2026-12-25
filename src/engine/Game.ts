@@ -135,7 +135,7 @@ export class Game extends GameCore {
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
     this.materialTextures = new MaterialTextures(this.materials, () => this.renderer.maxAnisotropy)
     this.renderer.detail = new AtlasDetail(this.renderer.uniforms, this.renderer.atlas, this.materials, (id) => this.textures.get(id))
-    this.camera = new CameraController(this.renderer.iso, this.engineConfig.camera, this.input, this.entities, this.world)
+    this.camera = new CameraController(this.renderer.iso, this.engineConfig.camera, this.input, this.entities, this.world, this.engineConfig.interior)
     this.renderer.iso.roofAt = roofs(this.blockers)
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them

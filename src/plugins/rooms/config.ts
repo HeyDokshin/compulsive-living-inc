@@ -89,15 +89,16 @@ export const Config = z.object({
       leafSpeed: z.number().min(0).max(2).default(0.12).meta({ label: 'leaf stir', step: 0.01 }),
     })
     .prefault({}),
-  /** Lamps on the walls: their glow and the warmth of the room in the evening. */
+  /** Lamps on the walls: their color and their glow. */
   lamp: Hex.default('#ffc978').meta({ color: true }),
   lampGlow: z.number().min(0).max(2).default(0.9).meta({ label: 'lamp glow', step: 0.05 }),
   glowForward: z.number().min(0).max(2).default(0.7).meta({ label: 'glow forward', step: 0.05 }),
-  evening: z.number().min(0).max(1).default(0.35).meta({ label: 'warm evening light', step: 0.01 }),
   /** Where lamps get real light (`api.render.lights.max`): how bright a wall lamp lights the room, how far (blocks). */
   lampLight: z.number().min(0).max(8).default(0.55).meta({ label: 'lamp light', step: 0.05 }),
   lampReach: z.number().min(0.5).max(12).default(4.5).meta({ label: 'lamp reach', step: 0.1 }),
-  /** …and the room's ambient light at night is this much dimmer then, so the lamps' pools read (0…1). */
-  nightDim: z.number().min(0).max(1).default(0.5).meta({ label: 'night dim', step: 0.01 }),
+  /** A room after dark, unless it brings its own (`night` of a shell): how bright the light everywhere is (1 = as it comes) and how far its
+   * color turns to the lamps' (0…1). Lamps reach a few blocks: this is what is seen by between them. */
+  nightAmbient: z.number().min(0).max(4).default(1.4).meta({ label: 'night ambient', step: 0.05 }),
+  nightWarm: z.number().min(0).max(1).default(0.6).meta({ label: 'night warmth', step: 0.05 }),
 })
 export type Config = z.infer<typeof Config>
