@@ -1,5 +1,6 @@
 import type { Finish } from '../../items/finish'
 import type { FaceSlot } from '../../models/ModelLibrary'
+import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
 import { createCameraView, type CameraView } from './camera'
@@ -146,6 +147,8 @@ export interface RenderApi {
       preload(ids: readonly string[]): Promise<void>
       /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
       eachFace(fn: (slot: FaceSlot) => void): void
+      /** The eyes and mouth of every skinned character in the scene — to blink, look and talk with (`slot.pose`). */
+      eachEyes(fn: (slot: EyeSlot) => void): void
     }
     /** What is drawn for an entity: its model and how it is posed. */
     views: {
@@ -392,6 +395,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         chimneys: (id) => game.modelLibrary.chimneysOf(id),
         meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
         eachFace: (fn) => game.modelLibrary.eachFace(fn),
+        eachEyes: (fn) => game.modelLibrary.skinned.eachEyes(fn),
       },
       views: {
         afterPose: (fn) => {

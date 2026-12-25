@@ -1,5 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
-import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Material, type Texture } from 'three'
+import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Texture } from 'three'
 import { SHEEN_GLSL } from './sheen'
 import { stylize } from './style'
 import { WIND_DELAY, WIND_DIR } from './wind'
@@ -34,6 +34,8 @@ export const createPlushUniforms = () => ({
   uBump: { value: 0.6 },
   /** How deep the shade lies on the side turned from the sun and under the figure's own shadow. */
   uShade: { value: 0.45 },
+  /** How much more of the light around a skinned character takes than a wall would. */
+  uFill: { value: 0.6 },
 })
 
 const PLUSH_DECLS = `
@@ -56,25 +58,6 @@ const SUN_AFTER_LIGHTS = `#include <lights_fragment_begin>
     sunFull = directionalLights[0].color;
   #endif
 `
-
-/**
- * The form shade alone, for a material that is not plush (skinned characters from files): the far
- * side and what the figure shadows on itself lie in the same deeper shade as on every other figure.
- */
-export function withFormShade<T extends Material>(uniforms: SceneUniforms, material: T): T {
-  const prev = material.onBeforeCompile
-  const prevKey = material.customProgramCacheKey.bind(material)
-  material.onBeforeCompile = (shader, renderer) => {
-    prev.call(material, shader, renderer)
-    shader.uniforms.uShade = uniforms.plush.uShade
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uShade;\n' + SHEEN_GLSL)
-      .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
-      .replace('#include <opaque_fragment>', 'outgoingLight *= sheenFormOf(dot(normal, sunDir), sunCol, sunFull, uShade);\n#include <opaque_fragment>')
-  }
-  material.customProgramCacheKey = () => prevKey() + '|form'
-  return material
-}
 
 export interface FurLook {
   /** Strand length (voxels). */

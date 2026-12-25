@@ -57,4 +57,6 @@ export interface CharacterLook {
   bump: number
   /** How deep the shade is on the far side and under a figure's own shadow. */
   shade: number
+  /** How much more of the light around skinned characters take than a wall would. */
+  fill: number
 }

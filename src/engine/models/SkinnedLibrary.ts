@@ -10,23 +10,12 @@ import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
-import {
-  THIGH,
-  BREATH,
-  GLANCE,
-  LEAN,
-  PITCH,
-  SWAY,
-  addHandSocket,
-  borrowClips,
-  disposeTemplate,
-  handTurn,
-  measureStride,
-  plain,
-  rootBone,
-} from './skinnedTemplate'
-import type { Blending, Template } from './skinnedTypes'
+import { THIGH, BREATH, GLANCE, LEAN, PITCH, SWAY, addHandSocket, borrowClips, disposeTemplate, handTurn, measureStride, rootBone } from './skinnedTemplate'
+import type { Blending, EyeSlot, Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
+import { setKinds } from './skinKinds'
+import { createSkinFace, restingEyes } from '../render/skinFace'
+import { skinSurface } from '../render/skinSurface'
 
 export type { Blending, SkinnedAnim } from './skinnedTypes'
 
@@ -37,6 +26,8 @@ const STEADY_IDLE = 0.45
 const STEADY = 0.045
 /** Something worn tilts as if its weight hung this far under it (the file's units). */
 const WEAR_REACH = 0.25
+/** Where the eyes are, more or less (the file's units above the ground). */
+const EYE_LEVEL = 1.4
 
 /**
  * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, shared geometry,
@@ -48,6 +39,7 @@ export class SkinnedLibrary {
   private loaded: Template[] = []
   private epoch = 0
   private closed = false
+  private readonly eyes = new Set<EyeSlot>()
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Shared by every character. */
@@ -75,6 +67,14 @@ export class SkinnedLibrary {
     return !!this.models.get(id)?.skinned
   }
 
+  /** Everyone's eyes and mouth, for the plugin that plays them. */
+  eachEyes(fn: (slot: EyeSlot) => void): void {
+    for (const s of this.eyes) {
+      if ((s.root.userData.skinned as Anim).disposed) this.eyes.delete(s)
+      else fn(s)
+    }
+  }
+
   create(id: string, part?: (slot: string) => Object3D | undefined): Object3D {
     const group = new Group()
     group.name = id
@@ -94,6 +94,7 @@ export class SkinnedLibrary {
       if (epoch !== this.epoch) return this.fill(id, group, anim, part)
       if (!t) return
       const body = cloneSkinned(t.scene)
+      const eyes: EyeSlot = { root: group, height: t.scale * EYE_LEVEL, pose: restingEyes() }
       const worn: Hanging[] = []
       const fit = this.models.get(id)?.skinned?.attachment
       if (fit && part) {
@@ -114,8 +115,11 @@ export class SkinnedLibrary {
           o.receiveShadow = true
           // the skeleton moves the mesh past its bind-pose bounds: never culled by those
           o.frustumCulled = false
+          // (one material per character: its face is this one's while this one is drawn)
+          if (t.face) o.onBeforeRender = () => t.face!.pose(eyes.pose)
         }
       })
+      if (t.face) this.eyes.add(eyes)
       addHandSocket(body, t)
       group.add(body)
       anim.bind(body, t, worn)
@@ -165,11 +169,15 @@ export class SkinnedLibrary {
         }
         clips.set(clip.name, clip)
       }
+      const k = def.skinned
+      const face = createSkinFace(k)
       scene.traverse((o) => {
         const m = o as Mesh
-        if (m.isMesh) m.material = plain(this.uniforms, m.material as MeshStandardMaterial)
+        if (!m.isMesh) return
+        const src = m.material as MeshStandardMaterial
+        setKinds(m.geometry, src.map, this.light ? undefined : k.surfaces)
+        m.material = skinSurface(this.uniforms, src, face)
       })
-      const k = def.skinned
       let roles = k.clips
       const loops = [roles.idle ?? 'idle', roles.walk ?? 'walk', roles.run ?? 'run']
       for (const clip of clips.values()) {
@@ -226,6 +234,7 @@ export class SkinnedLibrary {
       const soft = addSoftBones(scene, k.soft ?? [])
       return {
         scene,
+        face,
         clips,
         hits,
         hold,

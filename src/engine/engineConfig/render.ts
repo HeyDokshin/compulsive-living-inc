@@ -328,6 +328,8 @@ export const renderConfig = z
         bump: z.number().min(0).max(3).default(0.78).meta({ label: 'weave relief', step: 0.05 }),
         /** How deep the shade is on the side turned from the sun and under a figure's own shadow. */
         shade: z.number().min(0).max(0.8).default(0.45).meta({ label: 'form shade', step: 0.01 }),
+        /** Skinned characters: this much more of the light around them than a wall takes (a face stays readable in its own shade). */
+        fill: z.number().min(0).max(1.5).default(0.6).meta({ label: 'face light', step: 0.05 }),
       })
       .prefault({}),
     /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */

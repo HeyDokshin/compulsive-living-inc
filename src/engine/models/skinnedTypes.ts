@@ -3,6 +3,7 @@ import type { AnimationClip, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
 import type { FootGround } from './footPlacement'
 import type { Hanging } from './softParts'
+import type { EyePose, SkinFace } from '../render/skinFace'
 
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
 export interface SkinnedAnim {
@@ -37,8 +38,20 @@ export interface SkinnedAnim {
   dispose(): void
 }
 
+/** The eyes and mouth of a skinned character in the scene. */
+export interface EyeSlot {
+  /** Its view (an entity's, or a model a plugin placed itself), facing +z. */
+  readonly root: Object3D
+  /** How high above its feet the eyes are (blocks). */
+  readonly height: number
+  /** What the face does: write here, it is drawn so from the next frame. */
+  readonly pose: EyePose
+}
+
 export interface Template {
   scene: Object3D
+  /** The part of its material that draws the eyes and the mouth. */
+  face?: SkinFace
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number

@@ -212,6 +212,42 @@ export const ModelDefSchema = z.looseObject({
           }),
         )
         .optional(),
+      /**
+       * What it is made of: colours of its picture (between heights `from` and `to`, the file's units) and the material
+       * they are — how it answers the light, and the grain it has close up.
+       */
+      surfaces: z
+        .array(
+          z.object({
+            color: z.string().regex(/^#[0-9a-f]{6}$/i),
+            is: z.enum(['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss']),
+            from: z.number().optional(),
+            to: z.number().optional(),
+          }),
+        )
+        .optional(),
+      /**
+       * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
+       * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only
+       * the lids and the light over the picture's. `front`: the face lies in front of this z.
+       */
+      eyes: z
+        .object({
+          left: z.tuple([z.number(), z.number()]),
+          right: z.tuple([z.number(), z.number()]),
+          /** Half the width and height of an eye. */
+          size: z.tuple([z.number().positive(), z.number().positive()]),
+          front: z.number().default(0.1),
+          color: z.string().default('#2b1d17'),
+          /** Colour of the lids: the skin or fur around. */
+          lid: z.string(),
+          drawn: z.boolean().default(false),
+          /** How bright the light in them is (0: the picture has its own). */
+          spark: z.number().min(0).max(1).default(1),
+        })
+        .optional(),
+      /** The middle of its mouth's line and half its width: it opens there as the character talks. */
+      mouth: z.object({ at: z.tuple([z.number(), z.number()]), wide: z.number().positive() }).optional(),
       clips: z.record(z.string(), z.string()).default({}),
       /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
       walkPace: z.number().positive().default(1),
