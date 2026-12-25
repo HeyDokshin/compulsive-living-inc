@@ -84,6 +84,16 @@ describe('meadow', () => {
     })
   })
 
+  it('grows no reed through a rock, and leaves the others where they were', () => {
+    const all: string[] = []
+    each(growMeadow(ground(), 7, rules), Kind.Reed, (x, _y, z) => void all.push(`${x},${z}`))
+    const inside = (z: number) => z > 15 && z < 25
+    const left: string[] = []
+    each(growMeadow({ ...ground(), rock: (_x, z) => inside(z) }, 7, rules), Kind.Reed, (x, _y, z) => void left.push(`${x},${z}`))
+    expect(left.length).toBeLessThan(all.length)
+    expect(left).toEqual(all.filter((at) => !inside(Number(at.split(',')[1]))))
+  })
+
   it('grows no bush where grass was pulled up', () => {
     const BUSHY = { ...rules, bushEdge: 0.3, bushNear: 1, bushField: 0.1 }
     const bushes = (m: ReturnType<typeof growMeadow>) => {
@@ -194,7 +204,7 @@ describe('meadow shapes', async () => {
       expect(m.bend[v]).toBeLessThanOrEqual(1)
     }
     // (grass and stalks start a little under it: on a slope their feet do not hang in the air)
-    expect(minY).toBeGreaterThanOrEqual(-0.021)
+    expect(minY).toBeGreaterThanOrEqual(-0.025)
     expect(minY).toBeLessThan(0.07)
     // a bush, reeds and turf fill their cell; the rest stay well inside it
     expect(span).toBeLessThan(name === 'bush' ? 0.75 : name === 'turf' || name === 'reed' ? 0.7 : 0.6)

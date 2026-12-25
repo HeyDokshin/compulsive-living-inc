@@ -81,7 +81,7 @@ export function cloverShape(fine = false): Shape {
           cup: fine ? 0.35 : 0,
           outline: 'heart',
           rows: fine ? 4 : 2,
-          cols: 2,
+          cols: fine ? 2 : 1,
         },
         { soft: 0.6, from: 0.35, to: 0.8 + rnd(s, 13) * 0.2, bendFrom: 0.7, bendTo: 0.8, rib: fine ? 0.35 : 0 },
       )
@@ -221,7 +221,7 @@ export function shellShape(fine = false): Shape {
  * A clump of reeds: long leaves folded along the middle, bowing over near their ends, and one or two round
  * stalks, each with a velvet head (which the plugin colours) and the dry spike over it.
  */
-export function reedShape(height: number): Shape {
+export function reedShape(height: number, fine = false): Shape {
   const o = new Builder()
   for (let i = 0; i < 6; i++) {
     const yaw = (i / 6) * Math.PI * 2 + rnd(i, 21) * 0.8
@@ -239,10 +239,10 @@ export function reedShape(height: number): Shape {
         width: 0.055 + rnd(i, 25) * 0.015,
         cup: 0.55,
         outline: 'blade',
-        rows: 6,
-        cols: 2,
+        rows: fine ? 6 : 4,
+        cols: fine ? 2 : 1,
       },
-      { soft: 0.55, from: 0.12, to: 1, rib: 0.12 },
+      { soft: 0.55, from: 0.12, to: 1, rib: fine ? 0.12 : 0 },
     )
   }
   for (const [x, z, top, lean] of [
@@ -254,20 +254,37 @@ export function reedShape(height: number): Shape {
     stem(
       o,
       [0, 0.4, 0.82].map((t) => [...at(t), 0.013 - 0.004 * t] as const),
-      5,
+      fine ? 5 : 3,
       [0, 0.82],
       [0.2, 0.75],
     )
     // the head: round at both ends
-    const head = [0.8, 0.815, 0.84, 0.94, 0.965, 0.98].map((t, k) => [...at(t), [0.006, 0.026, 0.034, 0.034, 0.026, 0.006][k]!] as const)
-    stem(o, head, 8, [0.8, 0.98], [HEAD - 0.12, HEAD])
-    stem(
-      o,
-      [0.975, 1.06].map((t, k) => [...at(t), k ? 0.002 : 0.006] as const),
-      3,
-      [0.97, 1],
-      [0.9, 1],
-    )
+    const head = (
+      fine
+        ? [
+            [0.8, 0.006],
+            [0.815, 0.026],
+            [0.84, 0.034],
+            [0.94, 0.034],
+            [0.965, 0.026],
+            [0.98, 0.006],
+          ]
+        : [
+            [0.8, 0.006],
+            [0.83, 0.034],
+            [0.95, 0.034],
+            [0.98, 0.006],
+          ]
+    ).map(([t, r]) => [...at(t!), r!] as const)
+    stem(o, head, fine ? 8 : 5, [0.8, 0.98], [HEAD - 0.12, HEAD])
+    if (fine)
+      stem(
+        o,
+        [0.975, 1.06].map((t, k) => [...at(t), k ? 0.002 : 0.006] as const),
+        3,
+        [0.97, 1],
+        [0.9, 1],
+      )
   }
   return o.done()
 }

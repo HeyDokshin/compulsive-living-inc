@@ -35,7 +35,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Живой луг: трава, клевер, камешки, ракушки, тростник и кувшинки',
   dependsOn: ['terrain'],
-  optionalDependsOn: ['seasons', 'trails', 'items', 'weeds', 'weather'],
+  optionalDependsOn: ['seasons', 'trails', 'items', 'weeds', 'weather', 'boulders'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -173,6 +173,7 @@ export default definePlugin({
       id: 'grow',
       outdoors: true, // the island's meadow: worked out when one is on the island
       phase: 'render',
+      after: ['boulders:rebuild'], // no reed grows through a rock
       run: ({ dt }) => {
         if (dirty) {
           if (rebuildDelay > 0) rebuildDelay -= dt

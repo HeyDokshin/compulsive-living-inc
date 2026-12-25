@@ -91,7 +91,7 @@ export function blossom(): FlowerPart {
         width: 0.1,
         cup: 0.24,
         outline: 'petal',
-        rows: 5,
+        rows: 4,
         cols: 2,
       },
       HEART.petals,
@@ -103,7 +103,7 @@ export function blossom(): FlowerPart {
   stalk(
     [0.036, 0.034, 0.024, 0.003].map((r, k) => [0, STEM + 0.006 + k * 0.009, 0, r] as const),
     HEART.light,
-    9,
+    7,
   )
   for (let k = 0; k < 7; k++) {
     const yaw = k * 0.898

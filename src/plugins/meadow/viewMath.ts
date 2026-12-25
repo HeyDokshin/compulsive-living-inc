@@ -76,7 +76,11 @@ export function isLight(
   return models.every(({ geo }) => (geo.index ? geo.index.count : (geo.attributes.position?.count ?? 0)) / 3 < most)
 }
 
-/** How far round the focus the fine grass stands (blocks) at this zoom: all of `distance` a third above `pixels` a block, drawing in to nothing at it. */
-export function closeRadius(pixelsPerBlock: number, c: { distance: number; pixels: number }): number {
-  return c.distance * Math.min(1, Math.max(0, (pixelsPerBlock / Math.max(1, c.pixels) - 1) * 3))
+/**
+ * How far round the focus the fine grass stands (blocks) at this zoom: all of `distance` a third above `pixels` a block,
+ * drawing in to nothing at it. Where fewer plants are drawn (`density` under 1: a lower quality) it is that much smaller, under `least` none.
+ */
+export function closeRadius(pixelsPerBlock: number, density: number, c: { distance: number; pixels: number; least: number }): number {
+  if (density < c.least) return 0
+  return c.distance * Math.min(1, density) * Math.min(1, Math.max(0, (pixelsPerBlock / Math.max(1, c.pixels) - 1) * 3))
 }

@@ -24,7 +24,7 @@ interface Blade {
   dry: number
 }
 
-function blade(o: Builder, b: Blade, fine: boolean, rows: number, soft: number): void {
+function blade(o: Builder, b: Blade, fine: boolean, rows: number, soft: number, cols = fine ? 2 : 1): void {
   leaf(
     o,
     {
@@ -39,10 +39,10 @@ function blade(o: Builder, b: Blade, fine: boolean, rows: number, soft: number):
       cup: 0.5,
       outline: 'blade',
       rows,
-      cols: fine ? 2 : 1,
+      cols,
     },
     // (over 1 the shade turns to straw)
-    { soft, from: 0, to: 1 + b.dry, rib: fine ? 0.1 : 0 },
+    { soft, from: 0, to: 1 + b.dry, rib: cols > 1 ? 0.1 : 0 },
   )
 }
 
@@ -90,6 +90,7 @@ export function tuftShape(blades: number, height: number, voxel = 0, fine = fals
 export function turfShape(blades: number, height: number, voxel = 0, fine = false): Shape {
   const o = new Builder()
   const side = Math.max(1, Math.ceil(Math.sqrt(blades)))
+  const more = Math.max(1, Math.min(MORE_TURF, Math.round(FULL_TURF / blades)))
   for (let i = 0; i < blades; i++) {
     // spread over a grid, off its lines
     const x = ((i % side) + rnd(i, 31)) / side - 0.5
@@ -116,10 +117,11 @@ export function turfShape(blades: number, height: number, voxel = 0, fine = fals
       fine,
       fine ? 3 : 1,
       0.8,
+      fine && blades <= RIBBED ? 2 : 1,
     )
     o.stand(x, z)
     if (!fine) continue
-    for (let k = 0; k < MORE_TURF; k++) {
+    for (let k = 0; k < more; k++) {
       const a = yaw + 1.6 + k * 2.1 + rnd(i, 41 + k)
       const r = 0.02 + rnd(i, 51 + k) * 0.09
       blade(
@@ -148,7 +150,10 @@ export function turfShape(blades: number, height: number, voxel = 0, fine = fals
   }
   return { ...o.done(), root }
 }
+/** Small blades beside each one, until a cell has about as many as it can show; and how thick turf may be for its blades to have midribs. */
 const MORE_TURF = 4
+const FULL_TURF = 96
+const RIBBED = 30
 
 /** Tall grass gone to seed: thin bowed stalks, each with a head of little spikes (which the plugin colours), over a few long blades. */
 export function plumeShape(height: number, fine = false): Shape {
@@ -165,13 +170,13 @@ export function plumeShape(height: number, fine = false): Shape {
     const on = (t: number): [number, number, number] => [x + dx * lean * t ** 2.4, h * t - SUNK, z + dz * lean * t ** 2.4]
     stem(
       o,
-      [0, 0.45, 0.8, 1].map((t) => [...on(t), 0.0055 - 0.003 * t] as const),
+      (fine ? [0, 0.45, 0.8, 1] : [0, 0.6, 1]).map((t) => [...on(t), 0.0055 - 0.003 * t] as const),
       3,
       [0, 1],
       [0, 1],
       0.7,
     )
-    blade(o, { x, z, yaw: yaw + 1.4, length: h * 0.62, width: 0.034, rise: 1.3, curl: -0.9, dry: 0.4 }, fine, fine ? 5 : 3, 0.8)
+    blade(o, { x, z, yaw: yaw + 1.4, length: h * 0.62, width: 0.034, rise: 1.3, curl: -0.9, dry: 0.4 }, fine, fine ? 5 : 2, 0.8)
     // the head: spikes in turn left and right along the last third of the stalk, shorter to its tip
     const spikes = fine ? 9 : 3
     for (let k = 0; k < spikes; k++) {

@@ -238,8 +238,10 @@ export const Config = z.object({
   /** Round where the camera looks (blocks) the grass is drawn blade by blade, with midribs and small ones between; it needs a block to be this many pixels of the picture. */
   close: z
     .object({
-      distance: z.number().min(0).max(24).default(7).meta({ label: 'fine grass within', step: 0.5 }),
+      distance: z.number().min(0).max(24).default(6).meta({ label: 'fine grass within', step: 0.5 }),
       pixels: z.number().min(0).max(400).default(90).meta({ label: 'fine grass from px a block', step: 5 }),
+      /** Where the quality draws a smaller share of the plants than this (Low), there is none. */
+      least: z.number().min(0).max(1).default(0.5).meta({ label: 'fine grass from share of plants', step: 0.05 }),
     })
     .prefault({}),
   /**

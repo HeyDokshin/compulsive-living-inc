@@ -60,11 +60,14 @@ describe('what stands near the focus', () => {
     expect(within(places, 10, 6, 4.2, new Int32Array(3))).toBe(want.length)
   })
   it('draws in to nothing as the camera pulls back, not at once', () => {
-    const c = { distance: 7, pixels: 90 }
-    expect(closeRadius(80, c)).toBe(0)
-    expect(closeRadius(90, c)).toBe(0)
-    expect(closeRadius(105, c)).toBeCloseTo(3.5)
-    expect(closeRadius(200, c)).toBe(7)
+    const c = { distance: 7, pixels: 90, least: 0.5 }
+    expect(closeRadius(80, 1, c)).toBe(0)
+    expect(closeRadius(90, 1, c)).toBe(0)
+    expect(closeRadius(105, 1, c)).toBeCloseTo(3.5)
+    expect(closeRadius(200, 2.5, c)).toBe(7)
+    // less of it where fewer plants are drawn, none on Low
+    expect(closeRadius(200, 0.6, c)).toBeCloseTo(4.2)
+    expect(closeRadius(200, 0.3, c)).toBe(0)
   })
 })
 

@@ -12,7 +12,7 @@ type Geometry = NonNullable<ConstructorParameters<Three['InstancedMesh']>[0]>
 type Material = ConstructorParameters<Three['InstancedMesh']>[1]
 
 /** Plants within the circle and this much further are kept ready (blocks): the way the focus goes before they are picked again. */
-const AHEAD = 1.5
+const AHEAD = 1
 /** Room for this many plants at first; it doubles as needed. */
 const ROOM = 128
 

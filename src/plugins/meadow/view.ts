@@ -14,7 +14,7 @@ import { Weeds } from './weeds'
 import { closeRadius, isLight, nearestWalkers, packShown, turfBladesFor, zoomGrowth } from './viewMath'
 
 /** Kinds with a fine copy near the focus. */
-const FINE: ReadonlySet<Kind> = new Set([Kind.Tuft, Kind.Turf, Kind.Clover, Kind.Pebble, Kind.Shell, Kind.Plume])
+const FINE: ReadonlySet<Kind> = new Set([Kind.Tuft, Kind.Turf, Kind.Clover, Kind.Pebble, Kind.Shell, Kind.Reed, Kind.Plume])
 /** Few and simple: clover, reeds, grass gone to seed. */
 const SPARSE: ReadonlySet<Kind> = new Set([Kind.Clover, Kind.Reed, Kind.Plume])
 
@@ -180,6 +180,7 @@ export class MeadowView {
       [Kind.Clover, cloverShape(true)],
       [Kind.Pebble, pebbleShape(true)],
       [Kind.Shell, shellShape(true)],
+      [Kind.Reed, reedShape(c.reedHeight, true)],
       [Kind.Plume, plumeShape(c.plumes.height, true)],
     ]
     for (const [k, shape] of shapes) {
@@ -455,9 +456,9 @@ export class MeadowView {
     const cam = this.api.render.camera
     this.focus.copy(cam.target)
     this.detailed.show(on, ppb, this.focus.x, this.focus.z, c.detail, this.api.render.inView)
-    const radius = closeRadius(ppb, c.close)
+    const radius = closeRadius(ppb, this.api.render.vegetationDensity, c.close)
     uClose.value.set(this.focus.x, this.focus.z, radius)
-    this.close.show(on, this.focus.x, this.focus.z, radius > 0 ? c.close.distance : 0)
+    this.close.show(on, this.focus.x, this.focus.z, radius > 0 ? c.close.distance * Math.min(1, this.api.render.vegetationDensity) : 0)
     // the nearest few to where the camera looks
     nearestWalkers(uPush.value, this.dist, this.walkers, this.focus.x, this.focus.z, c.pushRadius, c.pushStrength)
     this.walkTrace(dt)
