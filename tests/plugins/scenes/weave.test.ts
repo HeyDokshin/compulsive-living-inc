@@ -86,11 +86,11 @@ describe('several pieces of news in one speech', () => {
     expect(heard(two, 2).said).toEqual(heard(two, 0).said)
   })
 
-  it('two pieces about one thing name it once; every step knows whose it is, and the links are nobody’s', () => {
-    const { vars, steps } = heard([news('tower'), news('tower')])
-    expect(vars).toMatchObject({ n: '2', list: 'tower' })
+  it('two pieces about one thing are one piece of news; every step knows whose it is, and the links are nobody’s', () => {
+    const { said, vars, steps } = heard([news('tower'), news('tower')])
+    expect(vars).toMatchObject({ n: '1', list: 'tower' })
+    expect(said[0]).toBe('one tower!')
     expect(steps.filter((s) => s.say).map((s) => [s.part, !!s.link])).toEqual([
-      [0, true],
       [0, false],
       [0, false],
       [1, false],

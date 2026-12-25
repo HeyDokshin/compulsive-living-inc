@@ -69,7 +69,13 @@ export class Director<T extends Told> {
     const sorted = [...this.waiting].sort((a, b) => rank(a) - rank(b) || a.order - b.order)
     // whoever is here and has not finished goes on
     const first = sorted.find((n) => n.teller === this.here) ?? sorted[0]!
-    const together = sorted.filter((n) => n.woven && n.teller === first.teller)
+    // (one story goes in its order: what came after its question waits for it)
+    const asked = new Set<string>()
+    const together = sorted.filter((n) => {
+      if (n.teller !== first.teller) return false
+      if (!n.woven) asked.add(n.topic)
+      return n.woven && !asked.has(n.topic)
+    })
     return together.length ? together : [first]
   }
 }

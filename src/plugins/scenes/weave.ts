@@ -103,11 +103,12 @@ export function weave(parts: readonly Piece[], links: Links, as: string, turn: n
   }
   const greeting = at('greeting')
   if (greeting) steps.push({ ...greeting.step, part: greeting.part })
-  const opening = pick(openingsFor(links, news.length))
-  if (news.length > 1) link(0, opening)
+  // (two pieces about one thing are one piece of news)
+  const opening = pick(openingsFor(links, names.length))
+  if (names.length > 1) link(0, opening)
 
   const speaking = parts.filter((p) => !p.what || told.has(p))
-  let lead = news.length === 1 && speaking[0]?.what ? opening : undefined
+  let lead = names.length === 1 && speaking[0]?.what ? opening : undefined
   parts.forEach((p, part) => {
     const said = !p.what || told.has(p)
     const i = speaking.indexOf(p)
@@ -137,5 +138,5 @@ export function weave(parts: readonly Piece[], links: Links, as: string, turn: n
     if (bye) steps.push({ ...bye.step, part: bye.part, link: true, lead: sum })
     else link(end, pick(links.byes), sum)
   }
-  return { steps, vars: { n: String(news.length), list, List: capital(list), rest: listOf(rest, and) } }
+  return { steps, vars: { n: String(names.length), list, List: capital(list), rest: listOf(rest, and) } }
 }

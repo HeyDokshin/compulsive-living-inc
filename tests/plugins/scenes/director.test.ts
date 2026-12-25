@@ -46,6 +46,17 @@ describe('news', () => {
     expect(keys(d.tick(2, true))).toEqual(['note'])
   })
 
+  it('a story is told in its order: what came after its question waits for it', () => {
+    const d = director()
+    d.tell(told('found', 'story'))
+    d.tell(told('ask', 'story', 'kapa', { woven: false }))
+    d.tell(told('answer', 'story'))
+    d.tell(told('trail', 'projects'))
+    expect(keys(d.tick(1, true))).toEqual(['found', 'trail'])
+    expect(keys(d.tick(1, true))).toEqual(['ask'])
+    expect(keys(d.tick(1, true))).toEqual(['answer'])
+  })
+
   it('told again before its turn takes the place of the first', () => {
     const d = director()
     const first = told('trail', 'projects')
