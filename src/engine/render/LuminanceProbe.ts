@@ -63,9 +63,10 @@ export class LuminanceProbe extends Pass {
     this.fullscreenMaterial = this.material
   }
 
-  /** Look again at the very next frame (a new place: the eye should know it at once). */
+  /** Look again at the very next frame (a new place: the eye should know it at once); a measurement on its way is of the last place, and dropped. */
   soon(): void {
-    this.due = 0
+    this.readback.cancel()
+    this.due = this.waited = 0
   }
 
   /** Hand over a measurement that is ready. Called at the start of a frame, before it draws: there the GPU is not waited for. */
