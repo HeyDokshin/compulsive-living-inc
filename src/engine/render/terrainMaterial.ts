@@ -60,7 +60,9 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   uVarietySoft: { value: 0.24 },
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
   uSnow: uniforms.snow.uSnow,
-  uSnowColor: { value: [0.78, 0.9, 1.0] as [number, number, number] },
+  uSnowColor: { value: [0.9, 0.92, 0.96] as [number, number, number] },
+  /** How little of the sky's blue its shade takes (0…1). */
+  uSnowNeutral: { value: 0.6 },
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
   uSnowDepth: uniforms.snow.uSnowDepth,
   uSnowEdge: uniforms.snow.uSnowEdge,
@@ -76,8 +78,10 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   uLawnTint: { value: [1, 1, 1] as [number, number, number] },
   /** How far a bank leans out per block down (as its mesh does). */
   uBankLean: { value: 0.17 },
-  /** How far snow and bare soil hang over the edge of a bank (blocks): everywhere, and the longest tongues more. */
-  uSnowSpill: { value: [0.16, 0.46] as [number, number] },
+  /** The rounded lip the snow ends in: how wide, how high (blocks); how far it hangs over a bank: everywhere, and the longest caps more. */
+  uSnowLip: { value: [0.16, 0.12] as [number, number] },
+  uSnowCap: { value: [0.1, 0.42] as [number, number] },
+  /** How far bare soil hangs over the edge of a bank: everywhere, and the longest tongues more. */
   uSoilSpill: { value: [0.08, 0.5] as [number, number] },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
@@ -175,7 +179,7 @@ export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>)
 export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms.terrain, uniforms.waterField, uniforms.weather, uniforms.noise, {
+    Object.assign(shader.uniforms, uniforms.terrain, uniforms.waterField, uniforms.weather, uniforms.noise, uniforms.prints, {
       uTime: uniforms.style.uTime,
       uFrost: uniforms.style.uFrost,
     })

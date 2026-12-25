@@ -8,6 +8,7 @@ import { createFieldsUniforms } from './ground/fields'
 import { createNoiseUniforms } from './ground/noise'
 import { createPuddleUniforms } from './puddles'
 import { createSnowUniforms } from './snowCover'
+import { createPrintUniforms } from './SnowPrints'
 import { createStyleUniforms } from './style'
 import { createWeatherUniforms } from './surfaceWeather'
 import { createTerrainUniforms, createWaterUniforms } from './terrainMaterial'
@@ -34,6 +35,7 @@ export interface SceneUniforms {
   waveMap: ReturnType<typeof createWaveMapUniforms>
   weather: ReturnType<typeof createWeatherUniforms>
   snow: ReturnType<typeof createSnowUniforms>
+  prints: ReturnType<typeof createPrintUniforms>
   fields: ReturnType<typeof createFieldsUniforms>
   puddle: ReturnType<typeof createPuddleUniforms>
   glow: ReturnType<typeof createGlowUniforms>
@@ -69,6 +71,7 @@ export function createSceneUniforms(): SceneUniforms {
     waveMap: createWaveMapUniforms(),
     weather,
     snow,
+    prints: createPrintUniforms(),
     fields,
     puddle,
     glow: createGlowUniforms(),

@@ -200,6 +200,19 @@ float vNoise(vec2 p) {
 }
 /** Soft patches: two octaves of value noise, roughly even between 0 and 1. */
 float vPatch(vec2 p) { return smoothstep(0.15, 0.85, vNoise(p) * 0.7 + vNoise(p * 2.3 + 7.1) * 0.3); }
+/** The same noises with their slopes: value, d/dx, d/dy. */
+vec3 vNoiseD(vec2 p) {
+  vec2 i = floor(p); vec2 f = p - i;
+  vec2 u = f * f * (3.0 - 2.0 * f); vec2 du = 6.0 * f * (1.0 - f);
+  float a = vHash(i); float b = vHash(i + vec2(1.0, 0.0)); float c = vHash(i + vec2(0.0, 1.0)); float d = vHash(i + vec2(1.0, 1.0));
+  float k = a - b - c + d;
+  return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), du * (vec2(b, c) - a + k * u.yx));
+}
+vec3 vPatchD(vec2 p) {
+  vec3 n = vNoiseD(p) * 0.7 + vNoiseD(p * 2.3 + 7.1) * vec3(0.3, 0.69, 0.69);
+  float t = clamp((n.x - 0.15) / 0.7, 0.0, 1.0);
+  return vec3(t * t * (3.0 - 2.0 * t), n.yz * (6.0 * t * (1.0 - t) / 0.7));
+}
 /** The maps softened over a block: four taps around the point (mirrors goneSoft). */
 vec4 groundFieldsSoft(vec2 xz) {
   const vec2 q = vec2(${GONE_TAP}, -${GONE_TAP});
@@ -209,6 +222,12 @@ vec4 groundFieldsSoft(vec2 xz) {
 float snowGoneSoft(vec2 xz) {
   if (!fieldsAny(uFieldsClear)) return 0.0;
   return fieldsOf(groundFieldsSoft(xz), uFieldsClear);
+}
+/** The same with its slope: value, d/dx, d/dz. */
+vec3 snowGoneSoftD(vec2 xz) {
+  const vec2 q = vec2(${GONE_TAP}, -${GONE_TAP});
+  vec4 g = vec4(fieldsOf(groundFields(xz + q.xx), uFieldsClear), fieldsOf(groundFields(xz + q.xy), uFieldsClear), fieldsOf(groundFields(xz + q.yx), uFieldsClear), fieldsOf(groundFields(xz + q.yy), uFieldsClear));
+  return vec3(dot(g, vec4(0.25)), vec2(dot(g, vec4(1.0, 1.0, -1.0, -1.0)), dot(g, vec4(1.0, -1.0, 1.0, -1.0))) * ${(1 / (4 * GONE_TAP)).toFixed(3)});
 }
 /** How high over its line a drift may stand: less where a layer thins it (a trodden trail, a crown), whichever thins it more (mirrors trod). */
 float snowTrod(vec2 xz) {
@@ -220,6 +239,7 @@ float snowTrod(vec2 xz) {
   return uSnowEdge * (1.0 - thin);
 }
 float snowDrifts(vec2 xz) { return vPatch(xz * 0.17 + 3.7) * 0.72 + vPatch(xz * 0.48) * 0.28; }
+vec3 snowDriftsD(vec2 xz) { return vPatchD(xz * 0.17 + 3.7) * vec3(0.72, 0.1224, 0.1224) + vPatchD(xz * 0.48) * vec3(0.28, 0.1344, 0.1344); }
 float snowBare(float gone) { return smoothstep(${GONE_FROM}, ${GONE_FULL}, gone) * 2.0; }
 /** Snow settles in broad organic pillowy drifts: where the drift is above snowLine(), there is snow. */
 float snowLine() { return 1.0 - uSnow * 1.15; }

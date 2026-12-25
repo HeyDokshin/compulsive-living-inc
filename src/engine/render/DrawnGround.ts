@@ -2,17 +2,21 @@
  * How high the ground is drawn above the blocks' tops, for what stands on it: the island's swells, small hills, bent
  * edges and snow; on an islet (a place of its own under the open sky) the snow alone, as its land is drawn without the rest.
  */
+import type { FootLanding } from '../models/footPlacement'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { ChunkRenderer } from './ChunkRenderer'
 import type { GroundCover } from './GroundCover'
 import type { IslandHills } from './IslandHills'
+
+/** Snow thinner than this (blocks) takes no print. */
+const PRINTS_FROM = 0.01
 
 export interface DrawnGroundParts {
   island: Pick<ChunkRenderer, 'round'>
   hills: Pick<IslandHills, 'dirty' | 'version' | 'isFlat' | 'lift'>
   /** Rebuild the hills if they are out of date. */
   syncHills(): void
-  cover: Pick<GroundCover, 'snowDepth' | 'puddle'>
+  cover: Pick<GroundCover, 'snowDepth' | 'puddle' | 'prints'>
   /** A block walked on that is drawn otherwise, by a plugin (a pier's deck). */
   isDeck(blockId: string): boolean
 }
@@ -64,6 +68,19 @@ export class DrawnGround {
   snowDepth(x: number, z: number): number {
     if (this.room) return this.snowAway(this.room, x, z)
     return this.bare(x, z) ? 0 : this.o.cover.snowDepth(x, z)
+  }
+
+  /** The same for the feet: in the snow they stand a little way down in it. */
+  readonly stand = (x: number, z: number, y?: number): number => {
+    const lift = this.lift(x, z, y)
+    const snow = this.snowDepth(x, z)
+    return snow > 0 ? lift - this.o.cover.prints.sink(snow) : lift
+  }
+
+  /** A foot comes down (see `FootLanding`): it leaves a print where snow lies. */
+  readonly tread: FootLanding = (x, z, yaw, length, side) => {
+    const snow = this.snowDepth(x, z)
+    if (snow > PRINTS_FROM) this.o.cover.prints.press(x, z, yaw, length, side, snow)
   }
 
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */

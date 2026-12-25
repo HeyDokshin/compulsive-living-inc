@@ -127,6 +127,25 @@ describe('skinned foot placement', () => {
     }
   })
 
+  it('tells of each step once: where the foot came down, which way it points, which one it is', () => {
+    const { actor, ik, frame } = biped()
+    const steps: number[][] = []
+    ik.landed = (...step) => void steps.push(step)
+    frame()
+    expect(steps.map((s) => s[4])).toEqual([-1, 1])
+    actor.position.z += 0.3
+    actor.rotation.y = 0.2
+    for (let i = 0; i < 20; i++) frame(flat, { left: 0 })
+    expect(steps.length).toBe(2)
+    for (let i = 0; i < 20; i++) frame()
+    expect(steps.length).toBe(3)
+    const [x, z, yaw, , side] = steps[2]!
+    expect(side).toBe(-1)
+    expect(yaw).toBeCloseTo(0.2, 1)
+    expect(x).toBeLessThan(0)
+    expect(z).toBeCloseTo(0.3, 0)
+  })
+
   it('never turns a knee inside out, however far the foot is left behind or ahead', () => {
     const { actor, legs, frame, run } = biped()
     for (const way of [1, -1]) {

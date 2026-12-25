@@ -12,6 +12,7 @@ import {
   type Object3D,
   type Scene,
 } from 'three'
+import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
 import { setFurBudget } from './furLod'
 import { countNodes, disposeGhost, Ghosts } from './ghost'
@@ -115,7 +116,7 @@ export class EntityRenderer {
       if (!this.visibleAt(t.x, t.z)) continue
       const m = this.motion
       m.place(e, t)
-      e.view.position.set(m.x, m.y + this.lift(m.x, m.z, m.y), m.z)
+      e.view.position.set(m.x, m.y + this.stand(m.x, m.z, m.y), m.z)
       e.view.rotation.y = m.yaw
     }
   }
@@ -145,6 +146,9 @@ export class EntityRenderer {
   shownIn: ((x: number, y: number, z: number, r: number) => number) | null = null
   /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
   lift: (x: number, z: number, y?: number) => number = () => 0
+  /** …and for one who stands on their feet: a little way down in the snow; and who is told of their every step. */
+  stand: (x: number, z: number, y?: number) => number = () => 0
+  landed: FootLanding | null = null
   /** Where lamps on models tell they shine, and how brightly they do now (0…1; set by the Renderer). */
   lamps: LampList | null = null
   lampGlow = 0
@@ -230,7 +234,7 @@ export class EntityRenderer {
         }
         continue
       }
-      const y = yBase + this.lift(x, z, yBase)
+      const y = yBase + (e.biped ? this.stand : this.lift)(x, z, yBase)
       const visible = this.inView(x, y, z, r)
       const away = off.read(e, a)
       if (view) {
@@ -276,6 +280,7 @@ export class EntityRenderer {
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       if (view) furOf(view)?.at(dist)
       const far = isFarCharacter(dist, this.lodDistance)
+      if (anim && e.biped) anim.landed = this.landed
       anim?.update(ctx.dt, e.biped && !away && !far && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined, far)
       const tilt = this.tilts.get(e)
       if (batched) {
