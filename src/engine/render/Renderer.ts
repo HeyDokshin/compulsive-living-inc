@@ -494,12 +494,9 @@ export class Renderer {
     return compileScene(this, this.renderer, this.scene, this.iso.camera, this.active === this.island ? this.entityRenderer : null, maxWait)
   }
 
-  /** Island cells (x + z · sizeX) whose surface a plugin draws itself (`render.setFlat`). */
-  get flat(): ReadonlySet<number> | null {
-    return this.hills.flat
-  }
-  set flat(cells: ReadonlySet<number> | null) {
-    this.hills.flat = cells
+  /** Island cells whose surface a plugin draws itself (see `IslandHills.flatten`). */
+  flatten(id: string, cells: ReadonlySet<number> | null, over: number): void {
+    this.hills.flatten(id, cells, over)
   }
   /** Mark the smooth small-hill field for rebuilding (world regenerated, water edited); `moved`: what stands in the way did, the ground is levelled where it stands now. */
   hillsChanged(moved?: Entity): void {

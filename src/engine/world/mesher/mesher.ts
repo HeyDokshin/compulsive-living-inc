@@ -28,6 +28,8 @@ export interface BlockTable {
   soaks?: Float32Array
   /** Per block: how neatly its border keeps to its cells (see `BlockDef.laid`). */
   laid?: Float32Array
+  /** 1 = boards laid over the ground (see `BlockDef.decking`): the land is drawn as if what lies round them went on there. */
+  decking?: Uint8Array
   detailTop?: Int16Array
   detailSide?: Int16Array
 }

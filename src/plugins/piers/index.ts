@@ -51,7 +51,6 @@ export default definePlugin({
     }
     api.onDispose(() => {
       clear()
-      api.render.ground.flatten(null)
       api.services.find('terrain:water')?.setObstacles?.('piers', [])
     })
 
@@ -72,7 +71,7 @@ export default definePlugin({
           cells.push({ x, z, y })
           if (inside === null) flat.add(x + z * w.sizeX)
         }
-      if (inside === null) api.render.ground.flatten(flat.size ? flat : null)
+      if (inside === null) api.render.ground.flatten(DECK, flat)
       const places = new Map<Part, Array<{ x: number; y: number; z: number; rotY: number }>>()
       const land = (x: number, z: number, y: number) => w.surfaceY(x, z) === y && w.getBlock(x, y - 1, z) !== DECK
       const obstacles: WaterObstacle[] = []
