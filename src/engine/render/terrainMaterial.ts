@@ -193,8 +193,8 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
         // winter: snow lies in slabs on what faces up, raised by its depth, the rim's slope tilting the normal
         float snowLift = 0.0;
         if (uSnow > 0.0 && uSnowDepth > 0.0) {
-          // (thinner towards the water, none by it, none on a bank's bare earth)
-          float earth = min(bank, 1.0) * mix(step(0.6, fract(detail + 0.5)), step(0.6, fract(groundPair.x + 0.5)), groundPair.y);
+          // (thinner towards the water, none by it, none on a bank's bare earth; its lip lies as high as the ground that ends there)
+          float earth = clamp((bank - 1.0) / 0.02, 0.0, 1.0) * mix(step(0.6, fract(detail + 0.5)), step(0.6, fract(groundPair.x + 0.5)), groundPair.y);
           float up = smoothstep(0.3, 0.75, normal.y) * (1.0 - smoothstep(0.04, 0.2, wetness.y)) * (1.0 - smoothstep(0.05, 0.3, earth));
           if (up > 0.0 && wetness.x <= 0.0) {
             vec2 xz = (modelMatrix * vec4(position, 1.0)).xz;

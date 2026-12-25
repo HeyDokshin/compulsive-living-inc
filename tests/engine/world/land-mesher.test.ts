@@ -500,11 +500,18 @@ describe('terraces', () => {
       expect(openEdges(up, (x, z) => Math.max(5, height(x, z)))).toEqual([])
     })
 
-    it('are lifted by snow as one at a point, whichever pair is drawn there', () => {
-      // three materials meet: a sand terrace against a higher one of grass
-      const DIRT = 4
-      const height = (x: number, z: number) => (z < 5 || z > 8 || x < 4 || x > 12 ? 5 : x < 10 ? 9 : 7)
-      const block = (x: number, y: number, z: number) => (y >= height(x, z) ? 0 : y < 5 ? GRASS : x >= 10 ? SAND : y === 8 ? GRASS : DIRT)
+    const DIRT = 4
+    // three materials meet: a sand terrace against a higher one of grass
+    const height = (x: number, z: number) => (z < 5 || z > 8 || x < 4 || x > 12 ? 5 : x < 10 ? 9 : 7)
+    const terraces = (x: number, y: number, z: number) => (y >= height(x, z) ? 0 : y < 5 ? GRASS : x >= 10 ? SAND : y === 8 ? GRASS : DIRT)
+    // pits of one, of three and of two deep, between grass and sand
+    const depth = (x: number, z: number) => (z === 5 && x === 4 ? 1 : z === 8 && x > 5 && x < 9 ? (x === 7 ? 2 : 1) : z === 11 && x > 5 && x < 9 ? 1 : 0)
+    const pits = (x: number, y: number, z: number) => (y >= 5 - depth(x, z) ? 0 : x < 7 ? GRASS : SAND)
+
+    it.each([
+      ['three materials meeting', terraces],
+      ['pits', pits],
+    ])('are lifted by snow as one at a point, whichever pair is drawn there: %s', (_, block) => {
       const four = {
         kind: new Uint8Array([0, 1, 2, 1, 1]),
         tiles: new Float32Array(120),
@@ -519,7 +526,7 @@ describe('terraces', () => {
       for (let v = 0; v < m.bank!.length; v++) {
         // (as the vertex shader has it: none on bare earth, none on what stands steep)
         const t = m.mat2![v * 2 + 1]!
-        const bare = Math.min(1, m.bank![v]!) * (bareSlot(m.detail![v]!) * (1 - t) + bareSlot(m.mat2![v * 2]!) * t)
+        const bare = Math.min(1, Math.max(0, (m.bank![v]! - 1) / 0.02)) * (bareSlot(m.detail![v]!) * (1 - t) + bareSlot(m.mat2![v * 2]!) * t)
         const lift = m.normal[v * 3 + 1]! > 0.3 ? Math.max(0, 0.3 - Math.max(0.05, bare)) : 0
         const key = [0, 1, 2].map((c) => m.position[v * 3 + c]!.toFixed(3)).join()
         const other = lifts.get(key)
@@ -555,6 +562,10 @@ describe('terraces', () => {
     it('grow tufts out of living turf only', () => {
       const count = (tint: Uint8Array) => meshLand({ ...input, table: { ...living, tint } }).opaque.index.length
       expect(g.index.length).toBeGreaterThan(count(new Uint8Array(4)) + 300)
+      // (they hang free: their one material is there twice, all of it the second, and no worn earth lies on them)
+      let free = 0
+      for (let v = 0; v < g.bank!.length; v++) if (g.detail![v] === g.mat2![v * 2] && g.mat2![v * 2 + 1] === 1) free++
+      expect(free).toBeGreaterThan(300)
     })
   })
 
