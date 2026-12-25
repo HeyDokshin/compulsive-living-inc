@@ -10,6 +10,14 @@ export const TINY_NO_SHADOW_PARTS: ReadonlySet<string> = new Set(['glasses', 'fa
 /** Distance (in world blocks from camera focus) beyond which high-poly instanced meshes switch to their coarse LOD. */
 export const TREE_LOD_DISTANCE = 18
 
+/** Characters this near (blocks) are always close up: quick graphics draw light copies of things from the very first block. */
+const CHARACTER_CLOSE = 12
+
+/** Whether a character is small enough in the picture to move every other frame, with no feet planted. */
+export function isFarCharacter(dist: number, lodDistance: number): boolean {
+  return dist > Math.max(lodDistance, CHARACTER_CLOSE)
+}
+
 /** Minimum triangle count on an instanced mesh before building a coarse distance-LOD proxy. */
 export const LOD_MIN_TRIANGLES = 1200
 
