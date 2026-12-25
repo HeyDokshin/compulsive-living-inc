@@ -9,6 +9,7 @@
  *   own small world. Each takes the ground nearest to its location, once, and stays there (HEY-156).
  */
 import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
+import { topBlockY } from '@shared/topBlock'
 import {
   TreasureConfig,
   TreasureLocationSchema,
@@ -81,13 +82,6 @@ export default definePlugin({
       return site ? { x: site.x, z: site.z } : at
     }
 
-    const surfaceY = (x: number, zPos: number): number => {
-      for (let y = api.world.height - 1; y >= 0; y--) {
-        if (api.world.getBlock(x, y, zPos) !== api.world.AIR) return y
-      }
-      return api.world.ground
-    }
-
     /** Markers are due once the player is back on the island. */
     let markersDue = false
     const syncMarkers = () => {
@@ -108,7 +102,7 @@ export default definePlugin({
         const old = standing.get(def.id)
         if (old?.transform && Math.floor(old.transform.x) === x && Math.floor(old.transform.z) === zPos) continue
         if (old) api.entities.despawn(old)
-        const y = surfaceY(x, zPos)
+        const y = topBlockY(api.world, x, zPos)
         api.entities.spawn({
           name: def.title,
           transform: { x: x + 0.5, y: y + 1.02, z: zPos + 0.5, rotY: 0 },
@@ -132,7 +126,7 @@ export default definePlugin({
       if (!res.discovered) return res
       despawnMarker(def.id)
       const dropX = spawnAt ? spawnAt.x + 0.5 : coords.x + 0.5
-      const dropY = spawnAt ? spawnAt.y + 1 : surfaceY(coords.x, coords.z) + 1
+      const dropY = spawnAt ? spawnAt.y + 1 : topBlockY(api.world, coords.x, coords.z) + 1
       const dropZ = spawnAt ? spawnAt.z + 0.5 : coords.z + 0.5
       items().spawnDrop(res.reward.itemId, res.reward.count, dropX, dropY, dropZ)
       if (res.reward.bells > 0 && api.services.find('economy:wallet')) {

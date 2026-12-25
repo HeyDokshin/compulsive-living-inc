@@ -8,6 +8,7 @@
  *   workbench learning untouched.
  */
 import { definePlugin, signal, ui, z, type PluginApi, type ReadonlySignal, registerStrings, t } from '@sdk'
+import { topBlockY } from '@shared/topBlock'
 import {
   BottlePoolEntrySchema,
   freshBottleState,
@@ -77,19 +78,12 @@ export default definePlugin({
 
     const book = () => api.services.get('crafting:book')
 
-    const surfaceY = (x: number, zPos: number): number => {
-      for (let y = api.world.height - 1; y >= 0; y--) {
-        if (api.world.getBlock(x, y, zPos) !== api.world.AIR) return y
-      }
-      return api.world.ground
-    }
-
     const findShoreSpot = (seedOffset: number): { x: number; z: number } => {
       const blocks = api.registry('blocks')
       const candidates: Array<{ x: number; z: number }> = []
       for (let x = 3; x < api.world.sizeX - 3; x += 2) {
         for (let zPos = 3; zPos < api.world.sizeZ - 3; zPos += 2) {
-          const y = surfaceY(x, zPos)
+          const y = topBlockY(api.world, x, zPos)
           const b = api.world.getBlock(x, y, zPos)
           if (blocks.isTagged(b, '#core:beach')) candidates.push({ x, z: zPos })
         }
@@ -118,7 +112,7 @@ export default definePlugin({
       }
       for (const rec of active.values()) {
         if (present.has(rec.recipeId)) continue
-        const y = surfaceY(rec.x, rec.z)
+        const y = topBlockY(api.world, rec.x, rec.z)
         api.entities.spawn({
           name: t('Бутылка с рецептом'),
           transform: { x: rec.x + 0.5, y: y + 1.05, z: rec.z + 0.5, rotY: 0.4 },
