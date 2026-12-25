@@ -1,7 +1,7 @@
 import { Registry } from '../../../src/engine/registry/Registry'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
-import { Scene, InstancedMesh, BufferGeometry, Mesh, MeshLambertMaterial } from 'three'
+import { Scene, InstancedMesh, BufferGeometry, type Mesh, MeshLambertMaterial } from 'three'
 import { setFurBudget } from '../../../src/engine/render/furLod'
 import { describe, expect, it, vi } from 'vitest'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS, TREE_LOD_DISTANCE, lodFurShells, useLodMesh } from '../../../src/engine/render/lod'
