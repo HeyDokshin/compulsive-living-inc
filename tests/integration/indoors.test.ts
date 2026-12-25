@@ -3,7 +3,7 @@
  * comes indoors, and a save made indoors and opened later, do to the island what they would have done outdoors.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allWith, go, HOME, kept, reopen, wholeIsland, type Whole } from '../helpers/wholeIsland'
+import { allWith, go, HOME, kept, lawn, reopen, wholeIsland, type Whole } from '../helpers/wholeIsland'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -88,6 +88,60 @@ describe('a day that begins in the house', () => {
     go(g, null)
     expect(kept<Quests>(g, 'quests').projects['quests:pier']!.state).toBe('built')
     expect(spots(g, 'fountain')).toHaveLength(1)
+  }, 60_000)
+
+  /** How many flowers come up overnight in a watered bed. */
+  const bred = async (room: string | null, night: (g: Whole) => void | Promise<void>) => {
+    const g = await wholeIsland(5)
+    const at = lawn(g, 5)
+    const like = allWith(g, 'flower')[0]!.flower!
+    for (const [i, j] of [
+      [1, 1],
+      [2, 1],
+      [1, 2],
+      [2, 2],
+      [3, 3],
+      [2, 3],
+      [3, 2],
+    ] as const)
+      // prettier-ignore
+      g.entities.spawn({
+        transform: { x: at.x + i + 0.5, y: at.y, z: at.z + j + 0.5, rotY: 0 },
+        flower: { species: like.species, color: like.color, watered: g.time.now().dayIndex, planted: 0, wild: false },
+      })
+    const bed = () => allWith(g, 'flower').filter(({ transform: t }) => t.x > at.x - 1 && t.x < at.x + 6 && t.z > at.z - 1 && t.z < at.z + 6)
+    const planted = bed().length
+    if (room) go(g, room)
+    await night(g)
+    expect(g.interiors.current).toBe(room)
+    for (const e of bed()) expect(e.transform.y).toBe(at.y)
+    return bed().length - planted
+  }
+  it('watered flowers breed, played through or loaded the next morning', async () => {
+    const awake = (g: Whole) => g.days(1, 5)
+    const loaded = async (g: Whole) => {
+      await g.sessions.save()
+      onDay(2)
+      await g.sessions.load()
+    }
+    const out = await bred(null, awake)
+    expect(out).toBeGreaterThan(0)
+    expect(await bred(HOME, awake)).toBe(out)
+    expect(await bred(HOME, loaded)).toBeGreaterThan(0)
+  }, 120_000)
+
+  it('nothing is put in a hole dug on the island', async () => {
+    const g = await wholeIsland(5)
+    const at = lawn(g, 5)
+    const [x, z] = [at.x + 2, at.z + 2]
+    const holes = g.services.get('tools:holes') as { dig(x: number, y: number, z: number): boolean }
+    expect(holes.dig(x, at.y - 1, z)).toBe(true)
+    // (nobody walks into it: the rule a place is looked for by)
+    const inHole = () => g.hooks.run('movement:blocked', false, { x, y: at.y - 1, z })
+    expect(inHole()).toBe(true)
+    go(g, HOME)
+    expect(inHole()).toBe(true)
+    expect(g.placement.fits(x, z, { anywhere: true })).toBe(null)
   }, 60_000)
 })
 

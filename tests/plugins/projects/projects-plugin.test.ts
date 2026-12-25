@@ -832,6 +832,24 @@ it('credits one conversation to the selected project when several are underway',
   expect(i.state().helpers).toHaveLength(0)
 })
 
+describe('while the player is in a room', () => {
+  const GARDEN = 'projects:greenhouse'
+  const selected = () => {
+    i.read()
+    const board = i.board()
+    board.select(board.choices.find((p) => p.id === GARDEN)!)
+  }
+  it('the ground kept for a building is still kept: nothing comes up on it by itself', () => {
+    selected()
+    i.talk('neighbour')
+    const { x, y, z } = i.state(GARDEN).site!.entrance
+    const kept = () => i.hooks.run('place:blocked', false, { x, y, z })
+    expect(kept()).toBe(true)
+    i.in()
+    expect(kept()).toBe(true)
+  })
+})
+
 it('does not celebrate a trail deck when world edits are refused', () => {
   i.read()
   fill()

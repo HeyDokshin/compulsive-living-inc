@@ -198,9 +198,9 @@ export default definePlugin({
       if (site) s.site = site
       return !!site
     }
-    // Keep a paid building footprint and its approach open to pedestrians.
+    // Keep a paid building footprint and its approach open to pedestrians (also from what grows while one is in a room).
     api.hooks.tap('place:blocked', (busy, { x, z }) => {
-      if (busy || !outdoors()) return busy
+      if (busy) return busy
       return order.some((p) => {
         const site = mine(p).site
         if (!site) return false
