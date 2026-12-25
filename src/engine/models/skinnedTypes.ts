@@ -32,8 +32,12 @@ export interface SkinnedAnim {
   gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
-  /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). */
-  update(dt: number, ground?: FootGround): void
+  /** What the hands hit gives back: the move stands still for `hold` seconds and the arms shake about `degrees`, calming down. */
+  jar(degrees: number, hold: number): void
+  /** Whether something is in the right hand. */
+  readonly holding: boolean
+  /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). `far`: too small to see every frame of it. */
+  update(dt: number, ground?: FootGround, far?: boolean): void
   /** Throw it away with its view (the renderer does so for characters of entities). */
   dispose(): void
 }

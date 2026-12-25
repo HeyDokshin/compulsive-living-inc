@@ -1,6 +1,7 @@
 /** What one skinned character plays: its clips mixed, and the small moves laid over them (breath, lean, glances). */
 import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type AnimationAction, type Bone, type Object3D } from 'three'
 import { BodyLife } from './bodyLife'
+import { bounce, type Off } from './inertia'
 import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
 import { type Overlay } from './moves'
 import { cadence, loopAt } from './rootMotion'
@@ -21,6 +22,10 @@ const LEAN_TIME = 0.16
 /** Standing on one leg: the hips go over it and down (shares of how high they are). */
 const SHIFT_SIDE = 0.055
 const SHIFT_DOWN = 0.012
+
+/** A blow shakes the arms this fast and dies down so soon (see `bounce`). */
+const JAR_PACE = 46
+const JAR_DAMP = 0.26
 
 /** An overlay on one character's bone. */
 interface Laid {
@@ -70,6 +75,10 @@ export class Anim implements SkinnedAnim {
   private loops: Track[] = []
   private shots: Track[] = []
   private shot: Track | null = null
+  /** Seconds the one-shot still stands where it hit. */
+  private stopped = 0
+  /** The blow that comes back up the arms (ten degrees each). */
+  private readonly jarring: Off = { x: 0, v: 0 }
   /** The named loop; null: by the speed. */
   private named: { name: string; rate: number } | null = null
   private wantedSpeed = 0
@@ -116,7 +125,9 @@ export class Anim implements SkinnedAnim {
   private readonly idlePace = 0.9 + Math.random() * 0.2
   /** The right hand's socket: something hangs in it when something is held. */
   private socket: Object3D | undefined
-  private holding = 0
+  private held = 0
+  /** Time put by in a frame that was left out. */
+  private saved = 0
   disposed = false
   names: readonly string[] = []
 
@@ -232,10 +243,26 @@ export class Anim implements SkinnedAnim {
     if (this.shot && clip && this.shot === this.tracks.get(clip.name)) this.shot.target = 0
   }
 
-  update(dt: number, ground?: FootGround): void {
+  jar(degrees: number, hold: number): void {
+    this.jarring.v += (degrees / 10) * JAR_PACE
+    if (this.shot) this.stopped = hold
+  }
+
+  get holding(): boolean {
+    return !!this.socket?.children.length
+  }
+
+  update(passed: number, ground?: FootGround, far = false): void {
     const mixer = this.mixer
     const t = this.t
     if (!mixer || !t) return
+    // small in the picture: every other frame
+    const dt = passed + this.saved
+    if (far && this.saved === 0 && this.started) {
+      this.saved = passed
+      return
+    }
+    this.saved = 0
     // how fast it turns, as drawn (put facing another way at once is no turning)
     const yaw = this.body?.parent?.rotation.y ?? 0
     const by = this.yaw === null ? 0 : turned(this.yaw, yaw)
@@ -291,10 +318,12 @@ export class Anim implements SkinnedAnim {
     for (const tr of this.loops) put(tr.action, sum > 0 ? (smooth(tr.weight) / sum) * (1 - cover) : 0)
     for (const tr of this.shots) put(tr.action, over > 0 ? (smooth(tr.weight) / over) * cover : 0, tr.target > 0)
     // the clips go on from the bones as they left them
+    this.stopped = Math.max(0, this.stopped - dt)
+    for (const tr of this.shots) tr.action.paused = this.stopped > 0 && tr === this.shot
     this.pose(mixer, dt)
     this.started = true
-    this.holding = approach(this.holding, this.socket?.children.length ? 1 : 0, slide)
-    if (this.holding > 0) this.over('hold', smooth(this.holding) * (1 - cover))
+    this.held = approach(this.held, this.holding ? 1 : 0, slide)
+    if (this.held > 0) this.over('hold', smooth(this.held) * (1 - cover))
     this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
     if (this.grabbing > 0) this.over('grab', smooth(this.grabbing) * (1 - cover))
     const b = this.blending
@@ -313,8 +342,9 @@ export class Anim implements SkinnedAnim {
     this.over('sway', (life.weight * b.sway) / 10)
     this.over('glance', (life.look * b.glance) / 10)
     this.over('lift', (life.lift * b.glance * 0.4) / 10)
-    this.over('relax', 1 - smooth(this.holding) * 0.5)
-    if (this.holding > 0) this.over('fist', smooth(this.holding))
+    this.over('jar', bounce(this.jarring, JAR_PACE, JAR_DAMP, dt))
+    this.over('relax', 1 - smooth(this.held) * 0.5)
+    if (this.held > 0) this.over('fist', smooth(this.held))
     if (this.grabbing > 0) this.over('fists', smooth(this.grabbing))
     if (this.hips) {
       const side = life.weight * b.sway * this.hipsBare.y
