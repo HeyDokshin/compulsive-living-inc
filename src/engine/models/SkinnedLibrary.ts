@@ -98,7 +98,14 @@ export class SkinnedLibrary {
       if (!t) return
       const body = cloneSkinned(t.scene)
       const fur = new SkinFur(this.fur)
-      const eyes: EyeSlot = { root: group, height: t.scale * EYE_LEVEL, pose: restingEyes() }
+      const eyes: EyeSlot = {
+        root: group,
+        height: t.scale * EYE_LEVEL,
+        pose: restingEyes(),
+        get gaze() {
+          return anim.gazeTarget
+        },
+      }
       const worn: Hanging[] = []
       const fit = this.models.get(id)?.skinned?.attachment
       if (fit && part) {

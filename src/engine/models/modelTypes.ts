@@ -81,6 +81,6 @@ export const PLUSH_LOOK: Readonly<CharacterLook> = {
   shade: 0.45,
   fill: 0.6,
   skinShells: 0.36,
-  skinFurFrom: 12,
-  skinFurFull: 18,
+  skinFurFrom: 12.5,
+  skinFurFull: 15.5,
 }

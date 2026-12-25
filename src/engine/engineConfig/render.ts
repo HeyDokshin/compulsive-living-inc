@@ -320,8 +320,8 @@ export const renderConfig = z
         furFull: z.number().min(0.5).max(40).default(4.8).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
         /** Skinned animals' fur: this share of the shells above, from so many screen pixels per voxel, all grown at so many. */
         skinShells: z.number().min(0).max(1).default(0.36).meta({ label: 'animals: shells', step: 0.05 }),
-        skinFurFrom: z.number().min(1).max(60).default(12).meta({ label: 'animals: fur from (px/voxel)', step: 1 }),
-        skinFurFull: z.number().min(1).max(80).default(18).meta({ label: 'animals: fur full (px/voxel)', step: 1 }),
+        skinFurFrom: z.number().min(1).max(60).default(12.5).meta({ label: 'animals: fur from (px/voxel)', step: 0.5 }),
+        skinFurFull: z.number().min(1).max(80).default(15.5).meta({ label: 'animals: fur full (px/voxel)', step: 0.5 }),
         /** Soft rim light at the edges (plush, never plastic). */
         rim: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
         /** Extra rim with the sun behind: light glowing through the fuzz. */

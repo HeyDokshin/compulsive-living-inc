@@ -6,6 +6,8 @@ const NEAR = 4.5
 const FAR = 8
 /** Fewer layers than this look like stripes. */
 const LEAST = 3
+/** Shorter than this share of itself it is not drawn. */
+const STUBBLE = 0.05
 
 /** How long the fur is now, for everyone (set once a frame from the zoom). */
 export interface FurNow {
@@ -19,8 +21,8 @@ export interface FurNow {
 export function furAt(out: FurNow, pixelsPerVoxel: number, most: number, from: number, full: number): void {
   const t = Math.min(1, Math.max(0, (pixelsPerVoxel - from) / Math.max(0.01, full - from)))
   out.grown = t * t * (3 - 2 * t)
-  out.layers = out.grown > 0 ? Math.max(LEAST, Math.round(most)) : 0
-  if (most <= 0) out.layers = 0
+  // (a stubble nobody sees costs as much as fur)
+  out.layers = most > 0 && out.grown > STUBBLE ? Math.max(LEAST, Math.round(most)) : 0
 }
 
 /** The share of its fur a character this far from the focus has. */

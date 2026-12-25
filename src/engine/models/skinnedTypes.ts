@@ -45,6 +45,8 @@ export interface EyeSlot {
   readonly root: Object3D
   /** How high above its feet the eyes are (blocks). */
   readonly height: number
+  /** What its head glances toward (world), if anything. */
+  readonly gaze: Parameters<SkinnedAnim['gaze']>[0]
   /** What the face does: write here, it is drawn so from the next frame. */
   readonly pose: EyePose
 }

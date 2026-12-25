@@ -50,6 +50,8 @@ const Config = z.object({
   lookAmount: z.number().min(0).max(1).default(0.8).meta({ step: 0.05 }),
   /** How far they stray when there is nothing to look at (0…1; skinned characters). */
   wander: z.number().min(0).max(1).default(0.7).meta({ label: 'wandering eyes', step: 0.05 }),
+  /** They look at whoever comes this near in front of them (blocks; skinned characters). */
+  noticeWithin: z.number().min(0).max(20).default(5).meta({ label: 'notices within', step: 0.5 }),
   /** Seconds an emote's expression stays. */
   emoteSeconds: z.number().min(0.2).max(20).default(2.4).meta({ step: 0.1 }),
 })
@@ -182,7 +184,7 @@ export default definePlugin({
     }
     const chance = () => Math.random()
     const aim: FaceAim = { expr: 'neutral', lookX: 0, lookY: 0, blink: 0, talk: 0 }
-    const play = ({ root, height, pose: shown }: EyeSlot) => {
+    const play = ({ root, height, gaze, pose: shown }: EyeSlot) => {
       const s = stateOf(root)
       if (s.expr && time > s.until) s.expr = null
       aim.expr = s.expr ?? s.mood
@@ -191,15 +193,21 @@ export default definePlugin({
       if (s.talking) s.talkTime += frameDt
       aim.talk = mouthOpen(s.talking, s.talkTime)
       const at = s.lookAt ? rootOf(s.lookAt) : null
-      if (at) {
-        at.getWorldPosition(v)
+      wander(s.wander, frameDt, chance)
+      // whoever they talk to; else who is near and in front of them, but for a glance aside now and then
+      let seen = false
+      if (at) at.getWorldPosition(v)
+      else if (gaze) v.set(gaze.x, gaze.y, gaze.z)
+      if (at || gaze) {
         root.worldToLocal(v)
+        seen = !!at || (v.z > 0.3 && Math.hypot(v.x, v.z) < cfg.noticeWithin && Math.abs(s.wander.x) < 0.3)
+      }
+      if (seen) {
         const d = Math.max(0.4, Math.hypot(v.x, v.z))
         aim.lookX = Math.max(-1, Math.min(1, (v.x / d) * 1.6)) * cfg.lookAmount
         // (their eyes are about as high as one's own)
         aim.lookY = Math.max(-1, Math.min(1, (v.y + FACE_HEIGHT - height) / d)) * cfg.lookAmount
       } else {
-        wander(s.wander, frameDt, chance)
         aim.lookX = s.wander.x * cfg.wander
         aim.lookY = s.wander.y * cfg.wander
       }
