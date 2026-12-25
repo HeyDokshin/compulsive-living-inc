@@ -1,5 +1,5 @@
 /** What one skinned character plays: its clips mixed, and the small moves laid over them (breath, lean, glances). */
-import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type AnimationAction, type Bone, type Object3D } from 'three'
+import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type AnimationAction, type Bone, type Material, type Object3D } from 'three'
 import { BodyLife } from './bodyLife'
 import { bounce, type Off } from './inertia'
 import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
@@ -130,13 +130,16 @@ export class Anim implements SkinnedAnim {
   private hands: Hands | null = null
   /** Time put by in a frame that was left out. */
   private saved = 0
+  private own: readonly Material[] = []
   disposed = false
   names: readonly string[] = []
 
   constructor(private blending: Blending) {}
 
-  bind(body: Object3D, t: Template, worn: readonly Hanging[] = []): void {
+  /** `own`: materials made for this character alone; they go with it. */
+  bind(body: Object3D, t: Template, worn: readonly Hanging[] = [], own: readonly Material[] = []): void {
     this.body = body
+    this.own = own
     this.mixer = new AnimationMixer(body)
     this.t = t
     const hips = rootBone(body)
@@ -160,6 +163,8 @@ export class Anim implements SkinnedAnim {
       this.mixer.stopAllAction()
       if (this.body) this.mixer.uncacheRoot(this.body)
     }
+    for (const m of this.own) m.dispose()
+    this.own = []
     this.mixer = null
     this.body = null
     this.t = null

@@ -66,12 +66,24 @@ export interface EyeSlot {
 export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar'] as const
 export type Lay = (typeof LAYS)[number]
 
+/**
+ * How a body is covered. Each character gets materials of its own: three sends a material's uniforms only when it goes
+ * over to another material, so of two characters sharing one the second would be drawn with the first one's face and
+ * hair. (The program is one for all: `customProgramCacheKey`.)
+ */
+export interface Coat {
+  /** The skin with this face on it; with `fur`, one layer of the fur over it. */
+  make(face: SkinFace, fur?: FurLayers): Material
+  /** Where fur grows on it; null: nowhere. */
+  fur: InstancedBufferGeometry | null
+}
+
 export interface Template {
   scene: Object3D
-  /** The part of its material that draws the eyes and the mouth. */
-  face?: SkinFace
-  /** Fur over its bodies, by their names. */
-  fur?: Map<string, { geometry: InstancedBufferGeometry; material: Material; layers: FurLayers }>
+  /** What its bodies are covered with, by the material they have in `scene` (which is never drawn: see `Coat`). */
+  coats?: Map<Material | Material[], Coat>
+  /** A face for one character of this kind. */
+  face?: () => SkinFace
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number

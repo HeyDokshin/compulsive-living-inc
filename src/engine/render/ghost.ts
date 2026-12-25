@@ -147,15 +147,14 @@ export class Ghosts {
   }
 
   private writer(base: Material): Material {
+    // (nobody else is drawn with it: written on itself, no copy to keep and to free)
+    if (base.userData.own) return writesStencil(base)
     let m = this.writers.get(base)
     if (!m) {
       m = base.clone()
       m.onBeforeCompile = base.onBeforeCompile
       m.customProgramCacheKey = base.customProgramCacheKey
-      m.stencilWrite = true
-      m.stencilRef = 1
-      m.stencilFunc = AlwaysStencilFunc
-      m.stencilZPass = ReplaceStencilOp
+      writesStencil(m)
       this.writers.set(base, m)
       this.writerList.push(m)
     }
@@ -166,6 +165,15 @@ export class Ghosts {
     for (const m of this.writerList) m.dispose()
     this.writerList.length = 0
   }
+}
+
+/** Where this is drawn, the stencil is 1: no silhouette there. */
+function writesStencil(m: Material): Material {
+  m.stencilWrite = true
+  m.stencilRef = 1
+  m.stencilFunc = AlwaysStencilFunc
+  m.stencilZPass = ReplaceStencilOp
+  return m
 }
 
 /** Free a view's ghost with the view. */
