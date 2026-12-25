@@ -65,7 +65,7 @@ export class RoomTransit {
   }
 
   /** Names and icons of rooms (for the loading veil). */
-  readonly rooms = new Map<string, { name: string; icon: string; echo?: number; open?: boolean; backdrop?: readonly BackdropKey[] }>()
+  readonly rooms = new Map<string, { name: string; icon: string; echo?: number; open?: boolean; backdrop?: readonly BackdropKey[]; zoom?: number }>()
 
   /** Under the sky: on the island, or in an open-air place. */
   get outdoors(): boolean {
@@ -140,16 +140,19 @@ export class RoomTransit {
 
   /**
    * The camera comes as near as the room asks: one that fits the picture fills it, in a bigger one it is no farther
-   * than `minZoom` and no nearer than `hallZoom`; the zoom outside is kept for the way out. Did it move?
+   * than `minZoom` and no nearer than `hallZoom`, or as near as it says itself (`zoom`); the zoom outside is kept for the way out. Did it move?
    */
   private comeClose(): boolean {
     const { camera, interior } = this.game.engineConfig
     this.outdoorZoom ??= camera.zoom
     const fills = this.game.camera.roomZoom()
+    const own = this.rooms.get(this.interiors.current ?? '')?.zoom
     const zoom =
-      fills !== null && fills >= interior.minZoom
-        ? Math.min(fills, camera.maxZoom)
-        : Math.max(interior.minZoom, fills === null ? this.outdoorZoom : Math.min(this.outdoorZoom, interior.hallZoom))
+      own !== undefined
+        ? Math.min(Math.max(own, fills ?? own), camera.maxZoom)
+        : fills !== null && fills >= interior.minZoom
+          ? Math.min(fills, camera.maxZoom)
+          : Math.max(interior.minZoom, fills === null ? this.outdoorZoom : Math.min(this.outdoorZoom, interior.hallZoom))
     if (camera.zoom === zoom) return false
     camera.zoom = zoom
     return true
