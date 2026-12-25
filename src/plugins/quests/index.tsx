@@ -8,12 +8,16 @@ import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry,
 import { playTune } from '@shared/tune'
 import { Board } from './board'
 import { advance, pickTasks, tierOf, type DailyTask, type TaskTemplate } from './logic'
+import { boardPalette, setupNotices } from './notices'
 import english from './quests.en.json'
 
 // English under the Russian text: achievements, daily tasks and island projects
 registerStrings('en', english)
 
-export interface TaskDef extends TaskTemplate, RegistryEntry {}
+export interface TaskDef extends TaskTemplate, RegistryEntry {
+  /** Its paper on the island board (`drawings`). */
+  note: string
+}
 export interface AchievementDef extends RegistryEntry {
   name: string
   text: string
@@ -122,6 +126,7 @@ export default definePlugin({
         step: z.number().int().min(1).optional(),
         points: z.number().int().min(0),
         weight: z.number().min(0).default(1),
+        note: z.string().default('quests:note_task'),
       }),
     )
     const achievements = api.createRegistry<AchievementDef>(
@@ -296,28 +301,18 @@ export default definePlugin({
     })
 
     // --- the island board ------------------------------------------------------------------------------
-    const boards = () => [...api.entities.query('questBoard', 'transform')]
-    api.placement.mark('questBoard', 'building')
     api
       .findRegistry('minimap:marks')
       ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
-    const placeBoard = () => {
-      const spec = { building: true, ground: ['#core:ground'] }
-      const at = api.placement.find({ x: Math.floor(api.placement.sizeX / 2) + cfg.boardX, z: Math.floor(api.placement.sizeZ / 2) + cfg.boardZ }, spec)
-      if (!at) return null
-      api.placement.clear(at, spec)
-      return api.entities.spawn({
-        name: 'Доска острова',
-        transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
-        model: { shape: 'voxel', ref: 'quests:board', size: [1, 2, 1], color: '#b07a50', anchor: 'bottom' },
-        blocker: { w: 1, d: 1, h: 2 },
-        blobShadow: { radius: 0.5, opacity: 0.2 },
-        questBoard: {},
-      })
-    }
-    api.events.on('session:started', () => {
-      if (!boards().length && !placeBoard()) api.log.warn('no place for the island board')
-    })
+    const { pin } = setupNotices(api, cfg, () =>
+      boardPalette(
+        state.value.tasks,
+        (id) => tasks.get(id)?.note ?? 'quests:note_task',
+        Object.values(state.value.projects).filter((p) => p.state === 'funded').length,
+      ),
+    )
+    api.events.on('session:started', pin)
+    state.subscribe(pin)
     api.registry('interactions').register({
       id: 'quests:board',
       entity: 'questBoard',

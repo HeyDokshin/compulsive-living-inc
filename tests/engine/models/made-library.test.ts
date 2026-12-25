@@ -134,7 +134,7 @@ describe('made things of the game', () => {
   }
   /** Triangles near by: a thing that stands alone on the island may have more. */
   const MOST = 4500
-  const ALONE: Record<string, number> = { 'projects:stars': 8000 }
+  const ALONE: Record<string, number> = { 'projects:stars': 8000, 'quests:board': 5200 }
 
   it.each(all.map((d) => [d.id, d] as const))('%s has its colours and pictures, and is no heavier than it may be', (id, def) => {
     const made = def.made!
