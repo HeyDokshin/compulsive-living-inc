@@ -25,6 +25,8 @@ const Config = z.object({
   /** The deck's wood, how many boards lie side by side in a cell, and how deep the beams under them are. */
   wood: z.string().default('#d9a874').meta({ label: 'pier: wood' }),
   boards: z.number().int().min(1).max(8).default(3).meta({ step: 1 }),
+  /** The boards lie a hair over the blocks' tops, and the land is level by them: what runs on under their first ends does not come through. */
+  deckOver: z.number().min(0).max(0.1).default(0.025).meta({ step: 0.005 }),
   beamDrop: z.number().min(0).max(1).default(0.19).meta({ step: 0.01 }),
   /** How far below the deck's top the posts and the legs begin. */
   postDrop: z.number().min(0).max(2).default(0.5).meta({ step: 0.01 }),
@@ -78,7 +80,7 @@ export default definePlugin({
           cells.push({ x, z, y })
           if (inside === null) flat.add(x + z * w.sizeX)
         }
-      if (inside === null) api.render.ground.flatten(DECK, flat)
+      if (inside === null) api.render.ground.flatten(DECK, flat, cfg.deckOver)
       const carpenter = api.services.get('decking:boards')
       for (const pier of groups(cells)) {
         const mine = new Map(pier.map((c) => [`${c.x},${c.z}`, { y: c.y, look: DECK }]))
@@ -91,7 +93,7 @@ export default definePlugin({
           x1: Math.max(...xs) + 1,
           z1: Math.max(...zs) + 1,
           wood: () => ({ color: cfg.wood, boards: cfg.boards }),
-          top: 0,
+          top: cfg.deckOver,
           drop: cfg.beamDrop,
         })
         for (const m of boards.children) m.castShadow = true
