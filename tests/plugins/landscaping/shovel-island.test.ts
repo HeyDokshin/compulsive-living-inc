@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeadlessGame } from '../../../src/engine/headless/HeadlessGame'
 import { cellContext } from '../../../src/engine/interact/cellContext'
+import { orQuiet } from '../../../src/engine/headless/quiet'
 import { ISLAND_SLOT } from '../../../src/engine/session/oneIsland'
-import { action, carried, clock, headlessIsland, hold, lawnOf, reload, service, topOf } from '../../helpers/headlessIsland'
+import { action, carried, clock, headlessIsland, hold, lawnOf, playerOf, reload, service, topOf } from '../../helpers/headlessIsland'
 
 beforeEach(() => clock(2026, 5, 1))
 afterEach(() => void vi.useRealTimers())
@@ -153,6 +154,79 @@ describe('a hole with something dropped into it', () => {
       expect(g.world.surfaceY(x, z)).toBe(lawn.y)
       expect(stone.transform!.y).toBe(lawn.y)
       expect(g.interactions.find(at())?.id).toBe('items:pickup')
+    },
+    60_000,
+  )
+})
+
+describe('paths and planks under a shovel', () => {
+  /** A cell of a lawn with this block on top, and what there is to do with it for one standing by. */
+  async function onLawn(block: string, snow = 0) {
+    const g = await headlessIsland()
+    Object.assign(g, { renderer: orQuiet({ snowDepthAt: () => snow }) })
+    const lawn = lawnOf(g)
+    const [x, z] = [lawn.x + 2, lawn.z + 2]
+    g.world.setBlock(x, lawn.y - 1, z, block)
+    const cell = () => cellContext(g.world.voxels, g.entities, g.hooks, playerOf(g), x, z)
+    topOf(g, x, z) // (the player stands by)
+    return {
+      g,
+      lawn,
+      x,
+      z,
+      offered: () => g.interactions.options(cell()).map((d) => g.interactions.label(d, cell())),
+      perform: () => g.interactions.perform(cell()),
+    }
+  }
+
+  it.each(['core:shovel', 'landscaping:big_shovel'])(
+    '%s takes a path up and gives the kit back; the ground is worked by the next action',
+    async (shovel) => {
+      const { g, x, z, lawn, offered, perform } = await onLawn('landscaping:path_stone')
+      hold(g, shovel)
+      expect(offered()).toEqual(['Снять дорожку'])
+      const small = shovel === 'core:shovel'
+      if (small) perform()
+      else action(g, 'landscaping:unpave').run(topOf(g, x, z, shovel))
+      expect(carried(g, KIT)).toBe(1)
+      expect(g.world.getBlock(x, lawn.y - 1, z)).toBe('core:grass')
+      expect(offered()).toEqual([small ? 'Выкопать ямку' : 'Насыпать'])
+    },
+    60_000,
+  )
+
+  it('on a snowy path the small shovel first clears the snow, then lifts the path: one thing at a time', async () => {
+    const { g, offered, perform } = await onLawn('landscaping:path_wood', 0.4)
+    hold(g, 'core:shovel')
+    expect(offered()).toEqual(['Расчистить снег'])
+    perform()
+    expect(offered()).toEqual(['Снять дорожку'])
+    perform()
+    expect(carried(g, 'landscaping:wood')).toBe(1)
+  }, 60_000)
+
+  it('what lies on a path is picked up first, with no choice asked', async () => {
+    const { g, x, z, lawn, offered } = await onLawn('landscaping:path_stone')
+    hold(g, 'core:shovel')
+    service(g, 'items:inventory').spawnDrop('core:stone', 1, x + 0.5, lawn.y, z + 0.5)
+    expect(offered()).toEqual(['Подобрать: Камешек'])
+  }, 60_000)
+
+  it.each([
+    ['core:stone', 'Это скала: её не выкопать'],
+    ['core:cliff', 'Это скала: её не выкопать'],
+    ['core:planks', 'Это часть постройки: её не снять'],
+    ['projects:boardwalk', 'Это часть постройки: её не снять'],
+  ])(
+    '%s stays, and the shovel says why',
+    async (block, why) => {
+      const { g, x, z, lawn, offered, perform } = await onLawn(block)
+      for (const shovel of ['core:shovel', 'landscaping:big_shovel']) {
+        hold(g, shovel)
+        expect(offered()).toEqual([why])
+        perform()
+        expect(g.world.getBlock(x, lawn.y - 1, z)).toBe(block)
+      }
     },
     60_000,
   )

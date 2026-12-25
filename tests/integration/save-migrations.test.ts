@@ -20,6 +20,7 @@ import lighthouse from '../../src/plugins/lighthouse'
 import mail from '../../src/plugins/mail'
 import museum from '../../src/plugins/museum'
 import nature from '../../src/plugins/nature'
+import projects from '../../src/plugins/projects'
 import shop from '../../src/plugins/shop'
 import storage from '../../src/plugins/storage'
 import villagers from '../../src/plugins/villagers'
@@ -82,6 +83,7 @@ const TESTED: Record<string, string> = {
   meadow: 'tests/plugins/meadow/meadow.test.ts',
   museum: 'tests/integration/save-migrations.test.ts',
   nature: 'tests/integration/save-migrations.test.ts',
+  projects: 'tests/integration/save-migrations.test.ts',
   shop: 'tests/integration/save-migrations.test.ts',
   storage: 'tests/integration/save-migrations.test.ts',
   treasure: 'tests/integration/finds-plugins.test.ts',
@@ -132,6 +134,31 @@ describe('saves of older versions', () => {
     const v4 = { residents: {}, nextArrival: 3, news: [], past: { 'villagers:rue': { points: 40, met: true } }, tourists: { queue: [], here: null, next: -1 } }
     saver.load(upgrade(saver, JSON.parse(JSON.stringify(v4)), 4))
     expect(JSON.parse(JSON.stringify(saver.save())).past['villagers:rue']).toEqual({ points: 40, met: true, house: false })
+  })
+
+  it('projects: a trail stays built and all its planks lie; from now on each may be taken up', () => {
+    const { g, saver } = saverOf(projects)
+    g.registry('projects:projects').register(
+      { id: 'projects:shore_trail', order: 1, title: 't', about: 'a', place: 'shore', length: 8, reward: { bells: 0, items: [] } } as never,
+      'x',
+    )
+    g.registry('projects:stages').register(
+      {
+        id: 'projects:shore_deck',
+        project: 'projects:shore_trail',
+        order: 1,
+        title: 't',
+        build: 'deck',
+        scene: 's',
+        need: 5,
+        accepts: [{ do: 'talk', per: 1, worth: 1 }],
+      } as never,
+      'x',
+    )
+    const plank = { x: 4, y: 3, z: 7, before: 'core:sand', after: 'projects:boardwalk' }
+    const state = { started: true, stage: 1, shown: 1, given: 0, helpers: [], route: [{ x: 4, z: 7 }] }
+    saver.load(upgrade(saver, { projects: { 'projects:shore_trail': { ...state, deck: [plank] }, 'projects:gone': state } }, 1))
+    expect(JSON.parse(JSON.stringify(saver.save()))).toEqual({ projects: { 'projects:shore_trail': { ...state, deck: [{ ...plank, lifted: false }] } } })
   })
 
   it('administration: the level and what was brought stay; no orders yet, the big shovel and the home computer not yet sent', () => {

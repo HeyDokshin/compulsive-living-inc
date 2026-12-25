@@ -31,8 +31,8 @@ export interface Spot {
   original: number
   /** The level the one with the shovel stands at. */
   feet: number
-  /** What's on top: earth that can be dug, a path laid over it, water, or something too hard. */
-  ground: 'soil' | 'path' | 'water' | 'hard'
+  /** What's on top: earth that can be dug, a path laid over it, water, the island's rock, the floor of something built, or something else too hard. */
+  ground: 'soil' | 'path' | 'water' | 'rock' | 'built' | 'hard'
   /** Something (or someone else) is there; the digger is. */
   thing: boolean
   self: boolean
@@ -47,7 +47,7 @@ export interface Spot {
 
 export type Job = { op: 'fill' | 'hole' | 'raise' | 'lower'; step: number }
 /** Why nothing can be done there. */
-export type Refusal = 'path' | 'water' | 'hard' | 'thing' | 'self' | 'uneven' | 'edge' | 'reach' | 'high' | 'low' | 'hole'
+export type Refusal = 'path' | 'water' | 'rock' | 'built' | 'hard' | 'thing' | 'self' | 'uneven' | 'edge' | 'reach' | 'high' | 'low' | 'hole'
 
 export const isJob = (p: Job | Refusal): p is Job => typeof p !== 'string'
 
