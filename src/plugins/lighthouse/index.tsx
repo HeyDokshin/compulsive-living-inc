@@ -65,7 +65,7 @@ const Config = z.object({
   spacing: z.number().min(3).max(40).default(11).meta({ step: 1 }),
   /** Radius of the hint circle on the map, blocks. */
   hintRadius: z.number().min(2).max(20).default(7).meta({ label: 'hint radius', step: 0.5 }),
-  /** Evening (for the last quest) and when the light shines: from this hour… to this one. */
+  /** Evening from this hour… to this one: of the clock for the last quest, of light (the sun sets at 18) for when the light shines. */
   eveningFrom: z.number().min(12).max(23).default(18).meta({ step: 1 }),
   eveningTo: z.number().min(0).max(11).default(5).meta({ step: 1 }),
   /** The light: beam turns per second (radians), its length and brightness. */
@@ -196,10 +196,7 @@ export default definePlugin({
     const itemName = (id: string) => t(items.get(id)?.name ?? id)
     const scenes = () => api.services.find('scenes:play') ?? null
     const outdoors = () => api.interiors.current === null
-    const evening = () => {
-      const h = api.time.now().hour
-      return h >= cfg.eveningFrom || h < cfg.eveningTo
-    }
+    const evening = (h = api.time.now().hour) => h >= cfg.eveningFrom || h < cfg.eveningTo
     const chime = (notes: number[]) =>
       notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.18, gain: 0.09, at: i * 0.09, bus: 'sfx' }))
 
@@ -531,7 +528,12 @@ export default definePlugin({
     }
 
     // --- the light ---------------------------------------------------------------------------------------
-    lightBeam(api, cfg, () => (opened('light') ? state.value.sites.lighthouse : null), evening)
+    lightBeam(
+      api,
+      cfg,
+      () => (opened('light') ? state.value.sites.lighthouse : null),
+      () => evening(api.time.sunHour),
+    )
 
     // --- the atlas, the map, the morning narrator --------------------------------------------------------
     api.ui.window({
