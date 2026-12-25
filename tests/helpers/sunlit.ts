@@ -33,7 +33,7 @@ export function sunlit(hour: number, sun: Sun) {
     camera: { camera: new THREE.PerspectiveCamera(), target: new THREE.Vector3(1, 1, 1), targetYaw: 45, viewYaw: 45, shotWeight: 0 },
     ground: or({ lift: () => 0, addTreads: () => () => {} }),
     lights: { max: 4, reflect: () => () => {}, add: (_x: number, _y: number, _z: number, _c: unknown, strength: number) => void lamps.push(strength) },
-    views: or({ setModel: () => {} }),
+    views: or({ setModel: (e: { model?: unknown }, model: unknown) => void (e.model = model) }),
   })
   Object.assign(g.api, {
     time: or({ ...g.time, hour, sunHour: sunHour(hour, sun.sunrise, sun.sunset), now: () => ({ hour }) }),
