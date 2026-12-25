@@ -181,7 +181,7 @@ registerStrings('en', {
   'kitchen.tag.dishes': 'Any dishes',
   'kitchen.use': 'Cook',
   'kitchen.take': 'Take the stove',
-  'kitchen.reward.bells': '{n} Whistles',
+  'kitchen.reward.bells': '{n} whistles',
   'kitchen.reward.recipe': 'the “{name}” recipe',
   'kitchen.learned': 'New recipe: {name}! Cook it in the shared kitchen.',
   'kitchen.learned.villager': '{who} shared a recipe: {name}!',
