@@ -32,6 +32,25 @@ describe('outdoor lamp visibility', () => {
     expect(sample(h, 0, 30)).toBeLessThan(0)
     h.texture.dispose()
   })
+  it('is not shut in by the house a lantern hangs on, nor a wall by its own house, and the lawn behind still lies in shade', () => {
+    const h = new LampHorizon(),
+      w = new VoxelWorld()
+    w.reset(1, 1, 16)
+    // two houses 4 × 4: the lantern hangs inside the front edge of the first and shines on the front of the second
+    const own: Entity = { transform: { x: 2, y: 0, z: 4, rotY: 0 }, blocker: { w: 4, d: 4, h: 4 } }
+    const other: Entity = { transform: { x: 9, y: 0, z: 4, rotY: 0 }, blocker: { w: 4, d: 4, h: 4 } }
+    const light = new Float32Array([3.5, 2, 4.5, 12])
+    h.update(w, [own, other], solid, light, 1)
+    const at = (blocks: number) => Math.floor((blocks / 12) * RINGS)
+    // back along its own wall, and over the path before it
+    for (const r of [0.8, 1.5, 3]) expect(sample(h, RAYS / 2, at(r))).toBeLessThan(0)
+    for (const r of [1, 3]) expect(sample(h, 0, at(r))).toBeLessThan(0)
+    // anywhere inside the ground of the other one: its front stands somewhere there, and is lit
+    for (const r of [3.8, 5, 7]) expect(sample(h, 0, at(r))).toBeLessThan(0)
+    // behind it
+    expect(sample(h, 0, at(8))).toBeGreaterThan(0.3)
+    h.texture.dispose()
+  })
   it('updates after moving a building, moving a light and regenerating terrain', () => {
     const h = new LampHorizon(),
       w = new VoxelWorld()

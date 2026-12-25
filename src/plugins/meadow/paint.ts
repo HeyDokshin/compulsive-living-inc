@@ -135,7 +135,7 @@ export class Paint {
       patchShader(shader)
     }
     mat.customProgramCacheKey = () => (o.hideUnderSnow ? 'meadow-snow' : 'meadow')
-    return this.api.render.stylize(mat, { hideUnderSnow: o.hideUnderSnow, weather: o.weather ?? false, rooted: o.turf ?? false })
+    return this.api.render.stylize(mat, { hideUnderSnow: o.hideUnderSnow, weather: o.weather ?? false, rooted: o.turf ?? false, lamps: 'vertex' })
   }
 
   /** Colours for the season (the grass's tips change). `models`: the looks of plants drawn from models. */

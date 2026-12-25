@@ -26,7 +26,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
-import { createLightState, sampleLight, type LightState } from './dayCycle'
+import { createLightState, nightShare, sampleLight, type LightState } from './dayCycle'
 import { gloomLights, lightsOn } from './glow'
 import { puddleSky } from './puddles'
 import { RoomReflections } from './RoomReflections'
@@ -230,6 +230,7 @@ export class SceneLighting {
       this.skyColor[2] = st.background.b
       puddleSky(this.skyColor, gloom, this.cfg.render.terrain.puddleDim, this.uniforms.terrain.uPuddleSky.value)
       this.skyLight(st, ctx)
+      this.closeNight(ctx)
     } else {
       if (this.cfg.fx.haze.volume) ctx.hdr?.setSunShafts(0, 0, 0, 1, 0, 0, 0)
       const az = MathUtils.degToRad(light.sunAzimuth)
@@ -243,6 +244,26 @@ export class SceneLighting {
     this.uniforms.glow.uGlow.value =
       (!this.outdoors ? g.indoor : Math.max(lightsOn(light.time, g.on, g.off, g.fade, g.late), gloomLights(gloom, g.gloomFrom, g.gloomFull) * g.gloomy)) *
       g.intensity
+  }
+
+  private readonly moonTint = new Color()
+  private moonTintOf = ''
+
+  /** At night the lights of the sky and the moon grow as the view comes close: a face is made out, the far view stays dark (`light.closeNight`). */
+  private closeNight(ctx: LightingUpdateContext): void {
+    const c = this.cfg.light.closeNight
+    const night = this.outdoors ? nightShare(this.cfg.light.time) : 0
+    if (night <= 0) return
+    const zoom = this.cfg.camera.viewSize / 2 / Math.max(1e-3, ctx.cull.halfH)
+    const near = MathUtils.smoothstep(zoom, c.from, Math.max(c.from + 0.1, c.full))
+    const k = night * near * MathUtils.lerp(1, c.snow, Math.min(1, this.uniforms.snow.uSnow.value)) * (ctx.pipeline === 'hdr' ? 1 : c.plain)
+    // (only how strong they shine: what the water mirrors and the sky's own light are not worked out again for it)
+    const sky = 1 + (c.sky - 1) * k
+    this.probe.intensity *= sky
+    this.ambient.intensity *= sky
+    this.sun.intensity *= 1 + (c.moon - 1) * k
+    if (this.moonTintOf !== c.tint) this.moonTint.set((this.moonTintOf = c.tint))
+    this.sun.color.lerp(this.moonTint, k)
   }
 
   private updateLamps(target: Vector3): void {

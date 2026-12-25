@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { firstFrom, within, type Places } from '../../../src/plugins/meadow/close'
+import { Config } from '../../../src/plugins/meadow/config'
 import { plumeShape, SUNK, tuftShape, turfShape } from '../../../src/plugins/meadow/grass'
 import { packGrowth } from '../../../src/plugins/meadow/shader'
 import { quiver, TraceField } from '../../../src/plugins/meadow/trace'
@@ -31,6 +32,24 @@ describe('the two copies of the grass', () => {
   it('far away costs less than a tuft used to (35 triangles)', () => {
     expect(pairs.tuft[0].index.length / 3).toBeLessThanOrEqual(21)
     expect(pairs.turf[0].index.length / 3).toBe(24)
+  })
+  it('is bigger where there is no fine one, and still costs less than it used to', () => {
+    const { blades, height, close } = Config.parse({})
+    const { alone } = close
+    const tuft = tuftShape(blades + alone.blades, height * alone.height, 0, false, alone.width)
+    /** The sum of its triangles' areas: how much of the lawn a tuft covers. */
+    const area = (s: { position: Float32Array; index: ArrayLike<number> }) => {
+      const p = (i: number) => [0, 1, 2].map((k) => s.position[s.index[i]! * 3 + k]!)
+      let sum = 0
+      for (let i = 0; i < s.index.length; i += 3) {
+        const [a, b, c] = [p(i), p(i + 1), p(i + 2)] as [number[], number[], number[]]
+        const [u, v] = [b.map((x, k) => x - a[k]!), c.map((x, k) => x - a[k]!)] as [number[], number[]]
+        sum += Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2
+      }
+      return sum
+    }
+    expect(area(tuft)).toBeGreaterThan(area(pairs.tuft[0]) * 2)
+    expect(tuft.index.length / 3).toBeLessThan(35)
   })
   it('stands in the ground, not on it, and looks to the sky: no blade is lit from below', () => {
     for (const s of [...pairs.tuft, ...pairs.turf, plumeShape(0.5), plumeShape(0.5, true)]) {

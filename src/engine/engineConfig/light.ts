@@ -37,5 +37,21 @@ export const lightConfig = z
     skyColor: z.string().default('#cfe8ff').meta({ color: true }),
     groundColor: z.string().default('#7a6a52').meta({ color: true }),
     ambientIntensity: z.number().min(0).max(4).default(1.1).meta({ step: 0.05 }),
+    /**
+     * Close up at night the eye makes out more: as the view comes nearer than zoom `from` (all of it at `full`) the light
+     * of the sky is up to `sky` times stronger, and the moon's `moon` times, of the colour `tint`. The night far off and the day stay as they are.
+     * Snow is bright at night by itself, and so is the plain picture (no HDR): of all this there is the share `snow` where it lies, and `plain`.
+     */
+    closeNight: z
+      .object({
+        from: z.number().min(0).max(10).default(2.4).meta({ step: 0.1 }),
+        full: z.number().min(0).max(10).default(5.4).meta({ step: 0.1 }),
+        sky: z.number().min(1).max(4).default(2.1).meta({ step: 0.05 }),
+        moon: z.number().min(1).max(6).default(3.2).meta({ step: 0.05 }),
+        snow: z.number().min(0).max(1).default(0.25).meta({ step: 0.05 }),
+        plain: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
+        tint: z.string().default('#93b6ff').meta({ color: true }),
+      })
+      .prefault({}),
   })
   .prefault({})
