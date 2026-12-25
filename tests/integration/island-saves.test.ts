@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { GamePlugin } from '../../src/engine/Game'
 import { headless, type HeadlessGame } from '../../src/engine/headless/HeadlessGame'
+import { orQuiet } from '../../src/engine/headless/quiet'
 import type { SaveData } from '../../src/engine/save/format'
 import { BACKUP_SLOT, ISLAND_SLOT } from '../../src/engine/session/oneIsland'
 import type { PluginApi, Services } from '../../src/sdk'
@@ -264,4 +265,36 @@ it('while data of plugins cannot be read, the island is not furnished anew at ev
   await edit(g, (d) => (d.plugins = good))
   await g.sessions.load()
   expect(census(g)).toEqual(first)
+}, 60_000)
+
+it('the zoom kept while in a room is of that island: another one neither begins with the room’s nor gets it later', async () => {
+  vi.stubGlobal('requestAnimationFrame', (f: (t: number) => void) => setTimeout(() => f(performance.now()), 1))
+  const g = await island()
+  // the picture is ready at once: only the zoom is looked at here
+  Object.assign(g, { renderer: orQuiet({ chunks: orQuiet({ terrainReady: true, meshedCount: 1, pending: 0, retryFailed() {}, recoverStalled() {} }) }) })
+  g.ui.veil = () => Promise.resolve()
+  const player = () => g.entities.world.entities.find((e) => e.player)!
+  const { camera, interior } = g.engineConfig
+  const room = [...g.transit.rooms.keys()][0]!
+  camera.zoom = interior.minZoom / 2
+  await g.transit.change(player(), room)
+  expect(camera.zoom).toBe(interior.minZoom)
+
+  // the same island loaded where it was left: in the room, and out of it as before
+  await g.sessions.save()
+  await g.sessions.load()
+  expect(g.interiors.current).toBe(room)
+  expect(camera.zoom).toBe(interior.minZoom)
+  await g.transit.change(player(), null)
+  expect(camera.zoom).toBe(interior.minZoom / 2)
+
+  await g.transit.change(player(), room)
+  await g.sessions.newGame({ name: 'second' })
+  expect(g.interiors.current).toBeNull()
+  expect(camera.zoom).toBe(interior.minZoom / 2)
+  camera.zoom = interior.minZoom * 2
+  await g.transit.change(player(), room)
+  await g.transit.change(player(), null)
+  expect(camera.zoom).toBe(interior.minZoom * 2)
+  vi.unstubAllGlobals()
 }, 60_000)

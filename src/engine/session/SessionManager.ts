@@ -201,6 +201,7 @@ export class SessionManager {
       g.camera.follow = null
       this.saves.reset()
       g.interiors.reset()
+      g.transit.reset()
       g.ui.loadNotices(null) // a new island has none; a saved one brings its own
       g.transit.openSpace(null)
       g.ui.close()
@@ -249,7 +250,7 @@ export class SessionManager {
       })
       for (const id of g.plugins.loadedIds()) g.events.emit('plugin:loaded', { id })
       // a save made in a room: load straight into it (its owner builds it on session:started)
-      g.transit.openSpace(g.interiors.current)
+      g.transit.resume(g.interiors.current)
       g.panel.sync()
       g.camera.placed = false
       if (!g.camera.follow) g.camera.center()
