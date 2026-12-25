@@ -53,7 +53,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
   const regs = new Map<string, Registry<{ id: string }>>()
   const registry = (key: string, schema?: ZodType<{ id: string }>) => {
     if (!regs.has(key)) regs.set(key, new Registry(key, schema))
-    return regs.get(key)!.view('test', () => {})
+    return regs.get(key)!.view('test', (undo) => undo)
   }
   const add = vi.fn(),
     claims = new Set<string>()

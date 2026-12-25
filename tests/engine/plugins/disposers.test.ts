@@ -44,6 +44,19 @@ describe('what a plugin let go of itself', () => {
     expect(undone).toBe(2)
   })
 
+  it('an ear for changes in a registry', () => {
+    const { api, kept, unload } = plugin()
+    const registry = api.createRegistry('probe:things')
+    const before = kept()
+    const heard: string[] = []
+    for (let i = 0; i < 5; i++) registry.onChange(() => void heard.push('gone'))()
+    expect(kept()).toBe(before)
+    registry.onChange(({ id }) => void heard.push(id))
+    registry.register({ id: 'probe:one' })
+    unload()
+    expect(heard).toEqual(['probe:one'])
+  })
+
   it('a hold on the player', () => {
     const { game, api, kept, unload } = plugin()
     for (let i = 0; i < 5; i++) api.control.hold('probe:shot', { controls: true })()
