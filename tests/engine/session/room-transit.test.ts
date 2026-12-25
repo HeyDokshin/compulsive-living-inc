@@ -54,7 +54,7 @@ function game(warm: () => Promise<void>, painted: Promise<boolean> = Promise.res
       await new Promise((done) => setTimeout(done))
     }
   }
-  return { log, renderer, transit, run, actor: { transform: { x: 1, y: 1, z: 1, rotY: 0 } } as never }
+  return { g, log, renderer, transit, run, actor: { transform: { x: 1, y: 1, z: 1, rotY: 0 } } as never }
 }
 
 it('a room is drawn first when its shaders are linked and its walls painted, and shown when it has been drawn', async () => {
@@ -106,4 +106,19 @@ it('the picture comes back whatever went wrong on the way', async () => {
   expect(renderer.held).toBe(false)
   expect(log.at(-1)).toMatch(/^opens drawn|picture$/)
   expect(transit.changing).toBe(false)
+})
+
+it('comes as near into a room as the room says, but never farther out than it fills the picture', () => {
+  const { transit, g } = game(() => Promise.resolve())
+  const { camera, interior } = g.engineConfig
+  const into = (zoom: number | undefined, fills: number) => {
+    transit.rooms.set('a:room', { name: '', icon: '', ...(zoom ? { zoom } : {}) })
+    ;(g.camera as { roomZoom: () => number }).roomZoom = () => fills
+    g.interiors.enter('a:room', { x: 1, y: 1, z: 1, rotY: 0 })
+    transit.resume('a:room')
+    return camera.zoom
+  }
+  expect(into(undefined, 2)).toBeGreaterThanOrEqual(interior.minZoom)
+  expect(into(2.75, 2)).toBe(2.75)
+  expect(into(2.75, 3)).toBe(3)
 })

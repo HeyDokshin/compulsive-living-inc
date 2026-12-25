@@ -137,6 +137,7 @@ registerStrings('ru', {
 registerStrings('en', {
   'ad.title': 'Island office',
   'ad.enter': 'Go into the office',
+  Мебель: 'Furniture',
   'ad.talk': 'Talk to Kapa',
   'ad.desk': 'Look through the papers',
   'ad.browse': 'Leaf through the catalogues',

@@ -57,7 +57,6 @@ export function setupHall(
 
   // --- what moves or shows the island ----------------------------------------------------------------
   const group = api.render.add(new T.Group(), { cull: true })
-  group.name = 'administration-hall'
   group.visible = false
   const small = makeMiniature(api, cfg)
   group.add(small.map, small.model)
@@ -194,7 +193,6 @@ export function setupHall(
     run: ({ dt }) => {
       const p = plan
       if (!p || !inside()) return
-      if (furnished !== opts.level()) grow(opts.level())
       for (const { transform: at } of players) {
         keeper.update(dt, p.seat, Y, at)
         break
@@ -206,12 +204,13 @@ export function setupHall(
       tellTime()
     },
   })
-  // out through the door
+  // the room grows with the office; out through the door
   api.systems.add({
-    id: 'hallDoor',
+    id: 'hallRoom',
     phase: 'update',
     run: () => {
       if (!plan || !inside() || api.interiors.changing) return
+      if (furnished !== opts.level()) grow(opts.level())
       for (const pl of players) {
         if (!isOneOf(plan.doors, Math.floor(pl.transform.x), Math.floor(pl.transform.z))) break
         api.interiors.exit(pl)
@@ -254,6 +253,8 @@ export function setupHall(
 
   return {
     enter(actor) {
+      // (the island can be read only while one is on it: the map and the model need it known)
+      api.services.find('minimap:island')?.land()
       const a = api.interiors.area(HALL)
       const { entry } = planHall(a.x + Math.floor((a.w - W) / 2), a.z + Math.floor((a.d - D) / 2), 1)
       api.interiors.enter(HALL, actor, { x: entry.x, y: Y, z: entry.z, rotY: entry.rotY })
