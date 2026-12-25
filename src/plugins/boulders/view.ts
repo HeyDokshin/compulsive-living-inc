@@ -22,7 +22,7 @@ interface Piece {
 
 /** The water lies this far under its block's top. */
 const WATER_SINK = 0.12
-/** Rocks on dry land: well over any water. */
+/** `above` of rocks on dry land: well over any water; what is over it is how far the rock comes up with deep snow. */
 const DRY = 9
 const FOAM_NOISE = `
 float fHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -50,11 +50,16 @@ export class BouldersView {
     this.T = api.render.three
     const mat = new this.T.MeshLambertMaterial({ vertexColors: true })
     mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.uniforms)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 local;\nattribute float above;\nvarying vec3 vRockPos;\nvarying float vAbove;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nattribute vec3 local;\nattribute float above;\nuniform float uRockSnow;\nvarying vec3 vRockPos;\nvarying float vAbove;',
+        )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
+          transformed.y += max(0.0, above - ${DRY.toFixed(1)}) * min(1.0, uRockSnow * 1.5);
           vRockPos = local;
           vAbove = above;`,
         )
@@ -226,6 +231,8 @@ export class BouldersView {
       const damp = dampness(r.x, r.z, waterAt, rules.reach)
       const water = waterAt(Math.floor(r.x), Math.floor(r.z))
       const ry = r.y + (water > 0 ? 0 : this.lowest(r, ground))
+      // (no further than it is sunk: where the snow has been cleared its foot is in the ground still)
+      const dry = DRY + (water > 0 ? 0 : cfg.cliffSnow * Math.max(0, ground.land[Math.floor(r.x) + Math.floor(r.z) * ground.sizeX]! - r.y))
       q.setFromEuler(e.set(r.tiltX, r.rotY, r.tiltZ))
       m.compose(p.set(r.x, ry, r.z), q, sc.setScalar(r.size))
       const k = 1 + (r.tone - 0.5) * 2 * cfg.toneJitter
@@ -239,7 +246,7 @@ export class BouldersView {
         radiusSq = Math.max(radiusSq, (v.x - r.x) ** 2 + (v.z - r.z) ** 2)
         low = Math.min(low, v.y)
         high = Math.max(high, v.y)
-        above[at + i] = water > 0 ? v.y - water + WATER_SINK : DRY
+        above[at + i] = water > 0 ? v.y - water + WATER_SINK : dry
         v.fromBufferAttribute(gn, i).applyQuaternion(q).toArray(normal, o)
         // moss by where the face looks and how damp the rock's place is
         stone.setRGB(gc.getX(i) * k, gc.getY(i) * k, gc.getZ(i) * k).lerp(moss, mossOn(v.x, v.y, v.z, noon, damp, gm.getX(i), rules))

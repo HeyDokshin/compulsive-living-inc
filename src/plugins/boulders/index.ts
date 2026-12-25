@@ -21,8 +21,8 @@ declare module '@sdk' {
   }
 }
 
-/** A dig changes a few blocks one after another: the rocks are looked at once it is over (s; before the meadow, whose grass minds them). */
-const SETTLE = 0.15
+/** A dig changes a few blocks one after another: the rocks are looked at once it is over (s; with a frame for each piece round it still before the meadow, whose grass minds them). */
+const SETTLE = 0.08
 
 export default definePlugin({
   id: 'boulders',
@@ -40,8 +40,9 @@ export default definePlugin({
     let changed: Rect | null = null
     let dirty = true
     let wait = 0
-    /** The pieces to draw anew. */
+    /** The pieces to draw anew: all in one frame when the island is new, a piece a frame after a change. */
     const stale = new Set<number>()
+    let atOnce = true
     /** The big stones on dry land, by their cells: the height one stands at beside them, and how wide they are. */
     const inTheWay = new Map<number, { y: number; r: number }>()
     // (not by the size of the world: asked from inside a room too, when a place on the island is looked for)
@@ -76,6 +77,7 @@ export default definePlugin({
         if (field) for (const key of field.pieces.keys()) stale.add(key)
         field = new BoulderField(ground, lay(), cfg.region)
         for (const key of field.pieces.keys()) stale.add(key)
+        atOnce = true
       }
       changed = null
       inTheWay.clear()
@@ -105,8 +107,11 @@ export default definePlugin({
           const rocks = field.pieces.get(key)
           if (rocks) view.build(key, rocks, field.ground)
           else view.drop(key)
+          stale.delete(key)
+          if (!atOnce) break
         }
-        stale.clear()
+        if (stale.size) return
+        atOnce = false
         view.finish()
       },
     })

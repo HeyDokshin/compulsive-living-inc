@@ -21,6 +21,8 @@ export const Config = z.object({
   cliffSink: z.number().min(0.05).max(0.5).default(0.16).meta({ label: 'cliff stone sunk', step: 0.01 }),
   cliffOff: z.number().min(0).max(0.5).default(0.15).meta({ label: 'off the bank', step: 0.01 }),
   cliffSeen: z.number().min(0).max(1).default(0.35).meta({ label: 'seen at least', step: 0.05 }),
+  /** Deep snow would cover it: how far it comes up with that (a share of how deep it sits). */
+  cliffSnow: z.number().min(0).max(1).default(0.85).meta({ label: 'up with the snow', step: 0.05 }),
   /** How it leans at most (radians). */
   cliffTilt: z.number().min(0).max(0.3).default(0.12).meta({ label: 'cliff stone leans', step: 0.01 }),
   /** What a natural cliff is made of; paths no stone lies on, nor on ground as worn as this (0…1), nor this near (cells) to a building. */
