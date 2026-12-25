@@ -457,8 +457,10 @@ export class MeadowView {
     this.focus.copy(cam.target)
     this.detailed.show(on, ppb, this.focus.x, this.focus.z, c.detail, this.api.render.inView)
     const radius = closeRadius(ppb, this.api.render.vegetationDensity, c.close)
-    uClose.value.set(this.focus.x, this.focus.z, radius)
-    this.close.show(on, this.focus.x, this.focus.z, radius > 0 ? c.close.distance * Math.min(1, this.api.render.vegetationDensity) : 0)
+    // (in a shot, round what the shot looks at)
+    const looks = cam.viewTarget
+    uClose.value.set(looks.x, looks.z, radius)
+    this.close.show(on, looks.x, looks.z, radius > 0 ? c.close.distance * Math.min(1, this.api.render.vegetationDensity) : 0)
     // the nearest few to where the camera looks
     nearestWalkers(uPush.value, this.dist, this.walkers, this.focus.x, this.focus.z, c.pushRadius, c.pushStrength)
     this.walkTrace(dt)

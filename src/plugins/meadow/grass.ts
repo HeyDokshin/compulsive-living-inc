@@ -63,7 +63,7 @@ export function tuftShape(blades: number, height: number, voxel = 0, fine = fals
     const length = height * (upright ? 1.02 + rnd(i, 3) * 0.3 : 0.78 + rnd(i, 3) * 0.42)
     const rise = upright ? 1.5 - rnd(i, 5) * 0.12 : 1.28 - rnd(i, 5) * 0.2
     const curl = upright ? -0.25 - rnd(i, 6) * 0.35 : -0.65 - rnd(i, 6) * 0.6
-    blade(o, { x, z, yaw, length, width: 0.042 + rnd(i, 4) * 0.018, rise, curl, dry: rnd(i, 7) > 0.68 ? 0.5 + rnd(i, 8) * 0.4 : 0 }, fine, fine ? 5 : 2, 0.72)
+    blade(o, { x, z, yaw, length, width: 0.042 + rnd(i, 4) * 0.018, rise, curl, dry: rnd(i, 7) > 0.68 ? 0.5 + rnd(i, 8) * 0.4 : 0 }, fine, fine ? 4 : 2, 0.72)
   }
   o.stand(0, 0)
   if (fine && !voxel) {
@@ -79,6 +79,7 @@ export function tuftShape(blades: number, height: number, voxel = 0, fine = fals
         true,
         3,
         0.8,
+        1,
       )
     }
     o.stand(0, 0, true)
@@ -90,7 +91,7 @@ export function tuftShape(blades: number, height: number, voxel = 0, fine = fals
 export function turfShape(blades: number, height: number, voxel = 0, fine = false): Shape {
   const o = new Builder()
   const side = Math.max(1, Math.ceil(Math.sqrt(blades)))
-  const more = Math.max(1, Math.min(MORE_TURF, Math.round(FULL_TURF / blades)))
+  const more = Math.max(1, Math.min(MORE_TURF, Math.floor(FULL_TURF / blades)))
   for (let i = 0; i < blades; i++) {
     // spread over a grid, off its lines
     const x = ((i % side) + rnd(i, 31)) / side - 0.5
