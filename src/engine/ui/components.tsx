@@ -248,6 +248,15 @@ export function Dialogue(props: {
 }
 
 /**
+ * What a speaker says, and a way to say the next thing: `<ui.Dialogue speaker={…} {...line} />`. Each is a line of
+ * its own: an answer picked again is typed and voiced again, though the words are the same.
+ */
+export function useLine(first: string | (() => string)): [line: { text: string; said: number }, say: (text: string) => void] {
+  const [line, setLine] = useState(() => ({ text: typeof first === 'function' ? first() : first, said: 0 }))
+  return [line, (text) => setLine((last) => ({ text, said: last.said + 1 }))]
+}
+
+/**
  * Answer buttons docked to the right of a `Dialogue` (out of flow so the dialogue never jumps).
  * The first one stands out as the usual one; `even` — none does (a question where that would give the answer away).
  */

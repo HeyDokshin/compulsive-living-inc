@@ -1,8 +1,7 @@
 /** A line of dialogue types itself out from its first letter, whatever was said before it. */
 import { h, render } from 'preact'
-import { useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Dialogue } from '../../../src/engine/ui/components'
+import { Dialogue, useLine } from '../../../src/engine/ui/components'
 import { openPage } from '../../helpers/page'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -11,14 +10,14 @@ afterEach(() => void vi.useRealTimers())
 function talk(first: string) {
   const page = openPage()
   const heard: string[] = []
-  let say!: (line: { text: string }) => void
+  let say!: (text: string) => void
   const Talk = () => {
-    const [line, set] = useState({ text: first })
+    const [line, set] = useLine(first)
     say = set
-    return h(Dialogue, { speaker: 'S:', text: line.text, said: line, typeSpeed: 0.01, onLine: (t: string) => void heard.push(t) }, h('button', null, 'ANSWER'))
+    return h(Dialogue, { speaker: 'S:', ...line, typeSpeed: 0.01, onLine: (t: string) => void heard.push(t) }, h('button', null, 'ANSWER'))
   }
   render(h(Talk, null), page.parent)
-  return { page, heard, say: (text: string) => say({ text }), end: () => render(null, page.parent) }
+  return { page, heard, say: (text: string) => say(text), end: () => render(null, page.parent) }
 }
 
 describe('a line of dialogue', () => {
