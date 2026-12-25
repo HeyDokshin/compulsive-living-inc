@@ -326,7 +326,8 @@ export default definePlugin({
           ([id, r]) => hearts(r.points) <= cfg.leaveMaxHearts && dayIndex - r.since >= cfg.leaveAfterDays && api.hooks.run('villagers:mayLeave', true, { id }),
         )
         const pick = lonely[Math.floor(api.random() * lonely.length)]
-        if (pick) pick[1].leaving = dayIndex + cfg.leaveNoticeDays
+        // (counted from today, also for a day the player was away: there is always time to ask them to stay)
+        if (pick) pick[1].leaving = api.time.dayIndex + cfg.leaveNoticeDays
       }
       touch()
     })
