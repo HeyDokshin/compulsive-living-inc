@@ -13,9 +13,9 @@ const STRETCH = 9
 /** How high a building, a mast and what stands by a trail are (blocks). */
 const HEIGHTS = { house: 4.6, lookout: 2, dock: 2.6, trail: 1.2 } as const
 
-/** Where to look for what a stage put up (pure): the building once it is there, else the trail that leads to it. */
+/** Where to look for what a stage put up (pure): where the building stands or is pegged out, else the trail. */
 export function placeOf(p: Pick<ProjectDef, 'site'>, state: Pick<ProjectState, 'site' | 'route'>, y: (c: Cell) => number): Place | undefined {
-  const site = state.site?.built ? state.site : undefined
+  const site = state.site
   const mid = Math.floor(state.route.length / 2)
   const half = Math.floor(STRETCH / 2)
   const cells: readonly Cell[] = site ? site.cells : state.route.slice(Math.max(0, mid - half), mid + half + 1)

@@ -388,6 +388,14 @@ describe('what a filled stage brings', () => {
     expect(Math.abs(place.front!)).toBeLessThan(0.1) // (its door looks south)
     expect(new Set(heard.map((n) => `${n.facts!.place!.x},${n.facts!.place!.z}`)).size).toBe(ids.length)
   })
+  it('of a greenhouse only pegged out is where it is going to stand, not at the path to it', () => {
+    i.command(['fill', 'greenhouse'])
+    i.tick()
+    const { site } = i.state('projects:greenhouse')
+    expect(site?.built).toBeFalsy()
+    const place = i.news.at(-1)!.facts!.place!
+    expect(site!.cells.some((c) => c.x === Math.floor(place.x) && c.z === Math.floor(place.z))).toBe(true)
+  })
   it('a stage that comes up once the last was told speaks only of itself', async () => {
     fill()
     i.tick()
