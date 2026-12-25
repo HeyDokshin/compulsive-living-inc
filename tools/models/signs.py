@@ -269,9 +269,10 @@ def find_marker():
             sheet('c', turned_corners(0, 8.6, 6.6, 7.2, -4, 1.5), sag=(0, 0, .5), curl=(0, .5, 1.5, .8), thickness=.1, rows=6, face='lighthouse:page'),
             *[ball('y', (x, 11.55 - x * .07, 1.85), .36, high=.8, sides=8, edge=0) for x in (-2.5, 2.5)],
             turned('r', (0, 12.2, 0), ((.98, 0), (1.1, .1), (1.1, .9), (.98, 1)), sides=10, edge=.08),
-            ball('r', (.6, 12.7, .95), .5, high=.9, sides=8, edge=0),
-            sheet('r', ((.4, 12.9, 1.1), (.9, 12.6, 1.2), (3.6, 9.4, 1.9), (2.6, 9, 2)), folds=(1.5, .22), thickness=.12, rows=4),
-            sheet('r', ((.5, 12.8, 1.05), (.95, 12.8, 1.05), (4.1, 11.2, 1.4), (3.7, 10.2, 1.5)), folds=(1.5, .2), thickness=.12, rows=4),
+            # (its ends hang to the side, clear of the page)
+            ball('r', (1.1, 12.7, .1), .5, high=.9, sides=8, edge=0),
+            sheet('r', ((.9, 13, -.1), (1.3, 12.6, -.1), (4.9, 9.8, .2), (4, 9.2, .2)), folds=(1.5, .2), thickness=.12, rows=4),
+            sheet('r', ((1, 13, 0), (1.3, 12.8, 0), (5.4, 11.9, .3), (5.1, 10.9, .3)), folds=(1.5, .2), thickness=.12, rows=4),
         ], dye='r')
 
 
