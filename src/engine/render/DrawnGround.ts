@@ -46,10 +46,10 @@ export class DrawnGround {
     return !this.o.island.round || this.o.hills.isFlat(x, z)
   }
 
-  /** The drawn ground over the blocks' tops at world (x, z), to one who stands at height `y`; without it, on the column's own top. */
+  /** The drawn ground over the blocks' tops at world (x, z), to one who walks there at height `y`; without it, to a thing on the column's own top. */
   lift(x: number, z: number, y?: number): number {
     if (this.room) return this.snowAway(this.room, x, z)
-    const boards = this.o.hills.rise(x, z)
+    const boards = this.o.hills.rise(x, z, y !== undefined)
     if (this.bare(x, z)) return boards
     if (this.o.hills.dirty) this.o.syncHills()
     return Math.max(boards, this.o.cover.snowDepth(x, z) + this.o.hills.lift(x, z, y))

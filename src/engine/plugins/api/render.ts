@@ -191,7 +191,8 @@ export interface RenderApi {
       /**
        * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the
        * ground's soft swells, its edges bent down (a terrace's lip, a shore) and the snow's slabs in winter (on an islet
-       * the snow alone, 0 in closed rooms). `y`: the height of the blocks' top one means, where two levels meet; without it, the column's own.
+       * the snow alone, 0 in closed rooms). `y`: the height of the blocks' top one means, where two levels meet; without it, the column's own. Given, it is
+       * for one who walks: beside boards laid on the ground it is the step up onto them.
        * Entities are drawn on it already; markers and things a plugin draws itself on the ground add it.
        */
       lift(x: number, z: number, y?: number): number

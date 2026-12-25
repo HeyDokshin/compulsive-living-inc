@@ -92,9 +92,9 @@ export class IslandHills {
   isFlat(x: number, z: number): boolean {
     return this.flat.has(x, z)
   }
-  /** How far over the blocks' tops the boards laid over the ground lift one at world (x, z), beside them on the way up too (0: none there). */
-  rise(x: number, z: number): number {
-    return this.flat.rise(x, z, this.sameTop)
+  /** How far over the blocks' tops the boards laid over the ground lift what stands at world (x, z) (0: none there), and one who walks (`walks`) beside them on the way up too. */
+  rise(x: number, z: number, walks: boolean): number {
+    return this.flat.rise(x, z, walks ? this.sameTop : null)
   }
   private readonly sameTop = (ax: number, az: number, bx: number, bz: number): boolean => this.edge.topAt(ax, az) === this.edge.topAt(bx, bz)
   /** What is in the way came, went or was moved: on the island it levels the ground under it (a building the hills round it too). */

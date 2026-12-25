@@ -46,14 +46,15 @@ export class FlatCells {
     return this.over.size > 0 && this.over.has(Math.floor(x) + Math.floor(z) * this.width())
   }
 
-  /** How far over the blocks' tops one stands at (x, z): on the boards, or beside them on the way up; `level(a, b)`: do the columns of two cells end at one height? */
-  rise(x: number, z: number, level: (ax: number, az: number, bx: number, bz: number) => boolean): number {
+  /** How far over the blocks' tops one stands at (x, z): on the boards, or beside them on the way up; `level(a, b)`: do the columns of two cells end at one height (null: nobody walks up here, a plant stands on the ground)? */
+  rise(x: number, z: number, level: ((ax: number, az: number, bx: number, bz: number) => boolean) | null): number {
     if (!this.high) return 0
     const w = this.width()
     const cx = Math.floor(x)
     const cz = Math.floor(z)
     const here = this.over.get(cx + cz * w)
     if (here !== undefined) return here
+    if (!level) return 0
     let up = 0
     for (let dz = -1; dz <= 1; dz++)
       for (let dx = -1; dx <= 1; dx++) {

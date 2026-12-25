@@ -41,6 +41,9 @@ describe('flat cells', () => {
     expect(last).toBe(0)
     // from the foot of a terrace there is no way up onto them
     expect(f.rise(11.02, 10.5, () => false)).toBe(0)
+    // and a blade of grass beside them stands on the ground
+    expect(f.rise(11.02, 10.5, null)).toBe(0)
+    expect(f.rise(10.5, 10.5, null)).toBe(0.12)
   })
 
   it('the ground under boards comes in few pieces, one height each, every cell once', () => {
