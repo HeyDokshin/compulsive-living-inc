@@ -92,10 +92,10 @@ it('the veil waits till the eye knows the light of the place, but not for long',
   renderer.hdr.seen = false
   const now = performance.now()
   const back = transit.change(actor, null)
-  let gone = false
-  void back.then(() => (gone = true))
-  while (!gone && performance.now() - now < 4000) await run(1)
-  expect(gone).toBe(true)
+  const state = { gone: false }
+  void back.then(() => (state.gone = true))
+  while (!state.gone && performance.now() - now < 4000) await run(1)
+  expect(state.gone).toBe(true)
 })
 
 it('the picture comes back whatever went wrong on the way', async () => {
