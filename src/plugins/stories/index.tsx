@@ -640,7 +640,9 @@ export default definePlugin({
       delete state.value.goals[a.id]
       if (api.time.claim(`stories:${ch.id}`)) give(rewardOf(a, ch, ending ?? undefined))
       if (api.services.find('mail:box'))
-        api.services.find('mail:box')?.send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
+        api.services
+          .find('mail:box')
+          ?.send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', () => api.session.player || 'сосед') })
       api.events.emit('stories:chapter', { arc: a.id, chapter: ch.id })
       if (ending) api.events.emit('stories:finished', { arc: a.id, ending })
       nudge()

@@ -26,17 +26,59 @@ export function setLocale(lang: Locale): void {
   if (lang === 'ru' || lang === 'en') locale.value = lang
 }
 
+type Vars = Record<string, string | number>
+
+/** What the braces of a line stand for put in, as it is: a name with `$` in it is no pattern. */
+function fill(line: string, vars?: Vars): string {
+  let out = line
+  if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, () => String(v))
+  return out
+}
+
+/** The words of every phrase, by the Russian it is kept as. */
+const phrases = new Map<string, () => string>()
+/** Phrases being said right now: one whose words are its own text says that text, not itself again. */
+const saying = new Set<string>()
+/** A phrase is being made: its words are Russian whatever the language is. */
+let making = false
+const spoken = (): Locale => (making ? 'ru' : locale.value)
+
 /**
- * Translate a key in the active locale, falling back to Russian, then the key itself.
+ * A text to keep and show later (a name in a registry, a name of an entity), made of other texts or standing
+ * for a key: `phrase(() => `${t(piece)} (${t(colour)})`)`. It is kept in Russian; shown through `t`, as any
+ * text of the content is, it is made again in the language of the moment. A text translated before it is
+ * kept would stay in the language it was made in, and one glued together is in no dictionary.
+ */
+export function phrase(words: () => string): string {
+  const outer = making
+  making = true
+  try {
+    const text = words()
+    phrases.set(text, words)
+    return text
+  } finally {
+    making = outer
+  }
+}
+
+function sayPhrase(text: string): string | undefined {
+  const words = saying.has(text) ? undefined : phrases.get(text)
+  if (!words) return undefined
+  saying.add(text)
+  try {
+    return words()
+  } finally {
+    saying.delete(text)
+  }
+}
+
+/**
+ * Translate a key in the active locale (a phrase: its parts), falling back to Russian, then the key itself.
  * Supports `{name}` interpolation.
  */
-export function t(key: string, vars?: Record<string, string | number>): string {
-  const lang = locale.value
-  let out = dicts[lang].get(key) ?? dicts.ru.get(key) ?? key
-  if (vars) {
-    for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v))
-  }
-  return out
+export function t(key: string, vars?: Vars): string {
+  const lang = spoken()
+  return fill(dicts[lang].get(key) ?? (lang === 'ru' ? undefined : sayPhrase(key)) ?? dicts.ru.get(key) ?? key, vars)
 }
 
 /** How each language writes numbers and dates, and which form of a word goes with a number. */
@@ -46,12 +88,12 @@ const forms = { ru: new Intl.PluralRules(TAGS.ru), en: new Intl.PluralRules(TAGS
 
 /** The active language as `Intl` and `toLocale…String` want it: for dates and times. */
 export function localeTag(): string {
-  return TAGS[locale.value]
+  return TAGS[spoken()]
 }
 
 /** A number as the active language writes it: 12 500 or 12,500. */
 export function formatNumber(n: number): string {
-  return numbers[locale.value].format(n)
+  return numbers[spoken()].format(n)
 }
 
 /**
@@ -60,17 +102,15 @@ export function formatNumber(n: number): string {
  * number as the language writes it. A form nobody wrote is `key.other`; a line nobody wrote in the active
  * language is the Russian one.
  */
-export function tn(key: string, n: number, vars?: Record<string, string | number>): string {
-  const lang = locale.value
+export function tn(key: string, n: number, vars?: Vars): string {
+  const lang = spoken()
   const line =
     dicts[lang].get(`${key}.${forms[lang].select(n)}`) ??
     dicts[lang].get(`${key}.other`) ??
     dicts.ru.get(`${key}.${forms.ru.select(n)}`) ??
     dicts.ru.get(`${key}.other`) ??
     key
-  let out = line.replaceAll('{n}', formatNumber(n))
-  if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v))
-  return out
+  return fill(line.replaceAll('{n}', formatNumber(n)), vars)
 }
 
 // Core engine UI strings (Russian + English)
@@ -207,6 +247,13 @@ registerStrings('ru', {
   'settings.sfx': 'Звуки',
   'settings.uiSound': 'Интерфейс',
   'settings.muted': 'Без звука',
+  'pad.done': 'Готово',
+  'settings.kept': 'Настройки хранятся в этом браузере и не зависят от сохранений.',
+  'settings.keys.taken': '«{key}» была у «{action}» — там её больше нет.',
+  'settings.keys.press': 'Нажмите клавишу или кнопку… (Esc, Start — отмена)',
+  'settings.keys.none': 'нет клавиши',
+  'settings.keys.hint': 'Выберите действие, потом нажмите новую клавишу или кнопку контроллера.',
+  'settings.keys.reset': 'Сбросить',
   'photo.title': 'Фоторежим',
   'photo.snap': '📸 Снять',
   'photo.saved': 'Снимок сохранён 📸',
@@ -351,6 +398,13 @@ registerStrings('en', {
   'settings.sfx': 'Sound effects',
   'settings.uiSound': 'UI sounds',
   'settings.muted': 'Mute all',
+  'pad.done': 'Done',
+  'settings.kept': 'Settings are kept in this browser, apart from your saves.',
+  'settings.keys.taken': '“{key}” was used for “{action}”, which no longer has it.',
+  'settings.keys.press': 'Press a key or a button… (Esc or Start to cancel)',
+  'settings.keys.none': 'no key',
+  'settings.keys.hint': 'Choose an action, then press its new key or controller button.',
+  'settings.keys.reset': 'Reset',
   'photo.title': 'Photo Mode',
   'photo.snap': '📸 Capture',
   'photo.saved': 'Photo saved 📸',
@@ -360,4 +414,30 @@ registerStrings('en', {
   'photo.filter.pastel': 'Pastel',
   'photo.filter.vintage': 'Vintage',
   'photo.filter.crisp': 'Crisp',
+})
+
+// English under the Russian text: the engine's words on buttons, hints and keys
+registerStrings('en', {
+  Меню: 'Menu',
+  Закрыть: 'Close',
+  выбрать: 'select',
+  назад: 'back',
+  стереть: 'erase',
+  готово: 'done',
+  вкладки: 'tabs',
+  Клавиатура: 'Keyboard',
+  Стереть: 'Erase',
+  Пробел: 'Space',
+  ё: '`',
+  ЛКМ: 'LMB',
+  СКМ: 'MMB',
+  ПКМ: 'RMB',
+  Помещение: 'Room',
+  Остров: 'Island',
+  'Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.': 'The ground could not be made ready. Press “Continue” to try again.',
+  'Контроллер отключился': 'The controller was disconnected',
+  'Камера: повернуть влево': 'Camera: turn left',
+  'Камера: повернуть вправо': 'Camera: turn right',
+  'Камера: выше, к небу': 'Camera: up, to the sky',
+  'Камера: ниже, к земле': 'Camera: down, to the ground',
 })

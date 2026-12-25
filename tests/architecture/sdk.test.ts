@@ -51,6 +51,7 @@ const PUBLIC = [
   'matches',
   'moveCell',
   'nearDrop',
+  'phrase',
   'pickDaily',
   'plan',
   'registerStrings',

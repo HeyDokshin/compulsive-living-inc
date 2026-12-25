@@ -1,6 +1,6 @@
 /** The game's words: one language at a time, with what is missing said in Russian, then by its key. */
 import { describe, expect, it } from 'vitest'
-import { formatNumber, locale, localeTag, registerStrings, setLocale, t, tn } from '../../../src/engine/i18n/i18n'
+import { formatNumber, locale, localeTag, phrase, registerStrings, setLocale, t, tn } from '../../../src/engine/i18n/i18n'
 
 describe('the language of the game', () => {
   it('switches between Russian and English', () => {
@@ -53,5 +53,51 @@ describe('the language of the game', () => {
     expect(tn('test.fish', 3)).toBe('3 рыб')
     setLocale('en')
     expect(tn('test.fish', 1)).toBe('1 рыба')
+  })
+
+  it('puts a name in as it was typed, dollar signs and all', () => {
+    registerStrings('en', { 'test.dollar': '“{name}” is gone', 'test.owed.one': '{n} shell for {name}', 'test.owed.other': '{n} shells for {name}' })
+    setLocale('en')
+    expect(['Ca$$h', 'a$&b', "$'", '$1'].map((name) => t('test.dollar', { name }))).toEqual([
+      '“Ca$$h” is gone',
+      '“a$&b” is gone',
+      "“$'” is gone",
+      '“$1” is gone',
+    ])
+    expect(tn('test.owed', 2, { name: 'Ca$$h' })).toBe('2 shells for Ca$$h')
+  })
+})
+
+describe('a text made of parts and kept (a name in a registry, a name of an entity)', () => {
+  const bench = () => {
+    registerStrings('en', { 'Тест-лавка': 'Test bench', 'тест-мятная': 'mint' })
+    return phrase(() => `${t('Тест-лавка')} (${t('тест-мятная')})`)
+  }
+
+  it('is kept in Russian whatever the language is when it is made, and said in the language of the moment', () => {
+    for (const lang of ['ru', 'en'] as const) {
+      setLocale(lang)
+      expect(bench()).toBe('Тест-лавка (тест-мятная)')
+    }
+    setLocale('en')
+    expect(t(bench())).toBe('Test bench (mint)')
+    setLocale('ru')
+    expect(t(bench())).toBe('Тест-лавка (тест-мятная)')
+  })
+
+  it('may stand for a key, be a part of another, or put its words in another order', () => {
+    registerStrings('ru', { 'test.soup': 'Тест-уха' })
+    registerStrings('en', { 'test.soup': 'Test soup', 'Рецепт теста: {name}': '{name} recipe' })
+    const soup = phrase(() => t('test.soup'))
+    const recipe = phrase(() => t('Рецепт теста: {name}', { name: t(soup) }))
+    expect([soup, recipe]).toEqual(['Тест-уха', 'Рецепт теста: Тест-уха'])
+    setLocale('en')
+    expect([t(soup), t(recipe)]).toEqual(['Test soup', 'Test soup recipe'])
+  })
+
+  it('a phrase nobody translated stays as it is', () => {
+    const name = phrase(() => t('Тест без перевода'))
+    setLocale('en')
+    expect(t(name)).toBe('Тест без перевода')
   })
 })
