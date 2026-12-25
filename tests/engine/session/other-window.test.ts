@@ -11,11 +11,23 @@ import { mount, text, walk } from '../../helpers/component'
 
 const other = { slot: 'slot1', name: 'Дом', createdAt: 1, savedAt: new Date(2026, 5, 1, 14).getTime(), playTime: 7500, seed: 1 } as SaveMeta
 
-const files = vi.hoisted(() => [] as unknown[][])
-vi.mock('../../../src/engine/ui/files', () => ({ downloadFile: (...file: unknown[]) => void files.push(file), pickFile: () => null }))
+/** The files offered to the player: caught at the page (test files share modules, so a mocked module would not hold). */
+const files: Array<{ name: string; data: Blob }> = []
+const page = () => {
+  let data: Blob | null = null
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => ((data = blob as Blob), 'blob:copy'))
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  const link = { href: '', download: '', click: () => void files.push({ name: link.download, data: data! }) }
+  vi.stubGlobal('document', { createElement: () => link })
+}
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 afterEach(() => setLocale('ru'))
 
-it('says which island is stored and offers a copy of this one and the loading of that one', () => {
+it('says which island is stored and offers a copy of this one and the loading of that one', async () => {
+  page()
   const done: string[] = []
   const game = {
     sessions: { session: { name: 'Здесь' }, exportPlayed: () => '{"here":1}' },
@@ -29,7 +41,8 @@ it('says which island is stored and offers a copy of this one and the loading of
   }
   expect(text(window.render())).toMatch(/«Дом».*2 ч 5 мин/)
   press('Скачать копию')
-  expect(files).toEqual([[expect.stringMatching(/Здесь/), '{"here":1}', 'application/json']])
+  expect(files.map((f) => [f.name, f.data.type])).toEqual([[expect.stringMatching(/Здесь/), 'application/json']])
+  expect(await files[0]!.data.text()).toBe('{"here":1}')
   expect(text(window.render())).toContain('Копия острова скачана')
   expect(done).toEqual([])
   press('Загрузить')
