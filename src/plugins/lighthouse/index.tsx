@@ -338,7 +338,7 @@ export default definePlugin({
       const plot = plotOf(c)
       api.placement.clear(plot, plot)
       api.entities.spawn({
-        name: t('lh.name'),
+        name: 'lh.name',
         transform: { x: plot.x + plot.w / 2, y: c.y, z: plot.z + plot.d / 2, rotY: 0 },
         model: { shape: 'voxel', ref: towerModel(), size: [plot.w, cfg.site.height, plot.d], color: '#e4ddd0', anchor: 'bottom' },
         blocker: { w: plot.w, d: plot.d, h: cfg.site.height },
@@ -359,7 +359,7 @@ export default definePlugin({
         const c = s.finds[f.id]
         if (!c || have.has(f.id) || story().finds.includes(f.id)) continue
         api.entities.spawn({
-          name: t(f.title),
+          name: f.title,
           transform: { x: c.x + 0.5, y: c.y, z: c.z + 0.5, rotY: jitter(c.x, c.z, 3) * Math.PI * 2 },
           model: { shape: 'voxel', ref: 'lighthouse:marker', size: [1, 1, 1], color: '#fff4d8', anchor: 'bottom' },
           blobShadow: { radius: 0.35, opacity: 0.2 },
@@ -536,7 +536,7 @@ export default definePlugin({
     // --- the atlas, the map, the morning narrator --------------------------------------------------------
     api.ui.window({
       id: 'lighthouse:atlas',
-      title: t('lh.atlas'),
+      title: 'lh.atlas',
       pattern: 'fish',
       component: () => (
         <Atlas

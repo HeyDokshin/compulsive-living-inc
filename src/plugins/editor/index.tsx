@@ -4,8 +4,10 @@
  * effect at once and can be exported as a .zip. Names of registries and fields are data:
  * content/editor/editor.kinds.json5.
  */
-import { definePlugin, ui, z, type RegistryEntry } from '@sdk'
+import { definePlugin, registerStrings, ui, z, type RegistryEntry } from '@sdk'
 import { Editor } from './ui'
+
+registerStrings('en', { 'Редактор контента': 'Content editor' })
 
 export interface KindDef extends RegistryEntry {
   /** Registry this is about (none: names of fields common to all). */

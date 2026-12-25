@@ -29,7 +29,7 @@ export function setupView(api: PluginApi) {
     camera.view = next
     mode.value = next
   }
-  const key = api.input.action('view', ['KeyY', 'Pad7'], t('hud.view.key'))
+  const key = api.input.action('view', ['KeyY', 'Pad7'], 'hud.view.key')
   const turn = () => {
     // (the camera is the director's during a window or a shot)
     if (api.ui.modalOpen.value || camera.shotWeight > 0) return

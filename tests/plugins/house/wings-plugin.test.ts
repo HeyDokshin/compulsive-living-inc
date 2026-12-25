@@ -2,6 +2,7 @@
 import { signal } from '@preact/signals'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
+import { setLocale } from '../../../src/engine/i18n/i18n'
 import house, { ATTIC, BASEMENT, HOME } from '../../../src/plugins/house'
 import type { Entity, Services } from '../../../src/sdk'
 import { fakeGame } from '../../helpers/fakeApi'
@@ -179,5 +180,11 @@ describe('separate rooms of the house', () => {
   it('costs more than a wing', () => {
     const { works, room } = home(1)
     expect(works().sideRooms()[0]!.cost.bells).toBeGreaterThan(room(HOME)!.cost.bells)
+  })
+
+  it('has an English name in the English game, as the hall does', () => {
+    setLocale('en')
+    const { works } = home()
+    expect([...works().rooms(), ...works().sideRooms()].map((r) => r.name)).toEqual(['Hall', 'Left room', 'Right room', 'Back room'])
   })
 })

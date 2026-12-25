@@ -14,13 +14,16 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, signal, ui, z, type Cell, type Entity, type PluginApi, type InteractionButton, type WalkRules } from '@sdk'
+import { definePlugin, registerStrings, signal, ui, z, type Cell, type Entity, type PluginApi, type InteractionButton, type WalkRules } from '@sdk'
 import { inView, spawnCell } from './spawn'
 import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
 import { Taps } from './taps'
 import { Footprints } from './footprints'
 import { Crowd } from './crowd'
+import english from './player.en.json'
+
+registerStrings('en', english)
 
 declare module '@sdk' {
   interface Components {

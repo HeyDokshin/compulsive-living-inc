@@ -2,7 +2,7 @@
  * Chests: a decor piece (`decor:chest`, crafted at the workbench) that keeps things for you. Each chest
  * has its own slots, saved with it. A chest with things in it can't be picked up.
  */
-import { FinishSchema, definePlugin, moveCell, signal, ui, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { FinishSchema, definePlugin, moveCell, signal, t, ui, z, type Entity, type PluginApi, type Signal } from '@sdk'
 import { isEmpty, putInto, takeFrom, type Slot } from './slots'
 
 /** The two rows of cells in the chest's window, as drags name them. */
@@ -115,7 +115,7 @@ function Chest({
     const n = takeFrom(slots, i, count)
     const left = inv.add(actor, id, n, { quiet: true, finish: s.finish })
     if (left) putInto(slots, id, left, stack(id), s.finish)
-    if (left === n) api.ui.toast('Карманы полны.')
+    if (left === n) api.ui.toast(t('Карманы полны'))
     api.audio.play('core:pickup')
     changed()
   }
@@ -150,7 +150,7 @@ function Chest({
           icon={s ? api.ui.itemIcon(s.id) : undefined}
           finish={s?.finish}
           count={s?.count}
-          title={s ? items.get(s.id)?.name : undefined}
+          title={s ? t(items.get(s.id)?.name ?? s.id) : undefined}
           drag={cell(box, i, !!s)}
           onClick={() => s && onPick(i, s, false)}
           onContextMenu={() => s && onPick(i, s, true)}

@@ -149,7 +149,7 @@ export default definePlugin({
       if (!plot) return null
       api.placement.clear(plot, spec)
       return api.entities.spawn({
-        name: t('ad.title'),
+        name: 'ad.title',
         transform: { x: plot.x + cfg.width / 2, y: plot.y, z: plot.z + cfg.depth / 2, rotY: 0 },
         model: model(),
         blocker: { w: cfg.width, d: cfg.depth, h: cfg.height },
@@ -167,7 +167,7 @@ export default definePlugin({
       }
       grown()
     })
-    api.findRegistry('minimap:marks')?.register({ id: 'administration:office', color: '#3f6f5a', icon: '🏛', label: t('ad.title'), order: 13, of: 'office' })
+    api.findRegistry('minimap:marks')?.register({ id: 'administration:office', color: '#3f6f5a', icon: '🏛', label: 'ad.title', order: 13, of: 'office' })
     api.registry('interactions').register({
       id: 'administration:enter',
       entity: 'office',

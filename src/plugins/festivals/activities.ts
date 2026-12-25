@@ -91,7 +91,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
   const spawnLantern = (l: Lantern) => {
     if (!look) return
     l.entity = api.entities.spawn({
-      name: t(look.name),
+      name: look.name,
       transform: { x: l.x + 0.5, y: l.y, z: l.z + 0.5, rotY: 0 },
       model: {
         shape: 'voxel',
@@ -272,7 +272,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
           aim(s, me.x, me.z)
           if (!drift) continue
           s.entity = api.entities.spawn({
-            name: t(drift.name),
+            name: drift.name,
             transform: { x, y: api.world.surfaceY(Math.floor(x), Math.floor(z)) + s.h, z, rotY: 0 },
             model: {
               shape: 'voxel',

@@ -480,6 +480,6 @@ export default definePlugin({
       if (api.ui.openId.value === 'minimap:full') api.ui.close()
       else if (!api.ui.modalOpen.value) api.ui.open('minimap:full')
     })
-    api.ui.window({ id: 'minimap:full', key, title: t('map.title'), wide: true, component: () => <FullMap api={api} maps={maps} cfg={cfg} /> })
+    api.ui.window({ id: 'minimap:full', key, title: 'map.title', wide: true, component: () => <FullMap api={api} maps={maps} cfg={cfg} /> })
   },
 })
