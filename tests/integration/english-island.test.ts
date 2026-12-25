@@ -140,6 +140,18 @@ describe.each<[string, Locale]>([
     expect([...marks.map((m) => t(m.label ?? 'я')), ...rooms.map((r) => t(r.name))].filter((s) => !RU.test(s))).toEqual([])
   })
 
+  it('the map names the buildings in English, also those of an island saved with their names in Russian', () => {
+    // up to 0.89 a building kept its name as it was translated on the day it was built
+    for (const e of g.entities.world.entities as Loose[]) if (e.office) e.name = 'Администрация острова'
+    const { maps } = (windowOf(g, 'minimap:full').component() as VNode<Loose>).props
+    const { fogOf } = maps
+    maps.fogOf = (...of: unknown[]) => Object.assign(fogOf.apply(maps, of), { open: true }) // (a new island is all in fog)
+    const labels = (maps.look(true).pins as Array<{ label: string }>).map((p) => p.label)
+    expect(labels).toEqual(expect.arrayContaining(['Island office', 'Museum', 'My house']))
+    expect(labels.some((l) => /’s house$/.test(l))).toBe(true)
+    expect(russian(labels)).toEqual([])
+  })
+
   it('the actions of the keys have their English names (the settings list them)', () => {
     const labels = g.input
       .list()
