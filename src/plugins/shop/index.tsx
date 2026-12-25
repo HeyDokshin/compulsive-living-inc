@@ -113,7 +113,7 @@ export const Config = z.object({
   keeperApart: z.number().min(0.2).max(2).default(0.8).meta({ label: 'keeper apart', step: 0.05 }),
   keeperRadius: z.number().min(0.05).max(0.5).default(0.3).meta({ label: 'keeper radius', step: 0.05 }),
   followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
-  /** The room's lanterns: their color, how bright by day and at midnight, how far they light (blocks). */
+  /** The room's lanterns: their color, how bright by day and in the middle of the night, how far they light (blocks). */
   lanternColor: z.string().default('#ffc27a').meta({ label: 'lantern color', color: true }),
   lanternDay: z.number().min(0).max(4).default(1.1).meta({ label: 'lanterns by day', step: 0.05 }),
   lanternNight: z.number().min(0).max(4).default(1.3).meta({ label: 'lanterns at night', step: 0.05 }),
@@ -121,7 +121,7 @@ export const Config = z.object({
    * hour has it), how warm (0…1). */
   nightAmbient: z.number().min(0).max(4).default(1.5).meta({ label: 'room at night', step: 0.05 }),
   nightWarm: z.number().min(0).max(1).default(0.7).meta({ label: 'warm at night', step: 0.05 }),
-  /** Pools of lamplight painted on the floor and the tops: how bright, when they come on, when they are full. */
+  /** Pools of lamplight painted on the floor and the tops: how bright, when they come on, when they are full (hours of light: the sun sets at 18, see `api.time.sunHour`). */
   pools: z
     .object({
       strength: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
