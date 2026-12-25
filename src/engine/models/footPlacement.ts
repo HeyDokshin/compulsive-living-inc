@@ -36,7 +36,7 @@ const GIVE = 0.5
 const GIVE_MOST = 14
 /** Shares of a leg: how far it reaches, over how much it slows down before, how low the hips go for it. */
 const REACH = 0.995
-const SOFT = 0.03
+const SOFT = 0.05
 const LOWEST = 0.4
 const FOLDED = 0.5
 /** A foot in the air minds the ground this many seconds ahead. */
@@ -50,7 +50,9 @@ const TORN = 0.99
 const TALL = 0.8
 /** How fast a foot gets out of the ground that rose under it. */
 const OUT = 60
+/** …and turned further than this: standing, and on the way (one does not walk round on the ball of a foot for long). */
 const TWISTED = 1.1
+const PIVOT = 0.55
 /** Such a step: seconds, and how high (leg lengths). */
 const STEP_TIME = 0.24
 const STEP_LIFT = 0.2
@@ -147,6 +149,7 @@ export class FootPlacement {
   private readonly r = new Quaternion()
   private fresh = true
   private yaw = 0
+  private wasYaw = 0
   private falling = 0
   private drop = 0
   private readonly hipsOff: Off = nil()
@@ -195,8 +198,9 @@ export class FootPlacement {
     const fall = fresh ? 0 : (this.root.y - this.lastRoot.y) / h
     this.lastRoot.copy(this.root)
     if (fresh) ((this.hipsOff.x = this.hipsOff.v = 0), (this.falling = 0), (this.yaw = yaw), (this.down = 0))
-    const turning = within(turned(this.yaw, yaw) / h, MOST_TURNING)
+    this.wasYaw = this.yaw
     this.yaw = yaw
+    const turning = within(turned(this.wasYaw, yaw) / h, MOST_TURNING)
     this.fresh = false
 
     // where the legs are by the clips
@@ -282,7 +286,7 @@ export class FootPlacement {
     if (leg.planted && stands) {
       const away = Math.hypot(leg.anchor.x - leg.ball.x, leg.anchor.z - leg.ball.z)
       const astray = standing && (away > size * ASTRAY || Math.abs(by) > ASKEW) && other.stepping <= 0 && other.planted
-      const torn = away > size * FAR || Math.abs(by) > TWISTED || leg.far > size * TORN
+      const torn = away > size * FAR || Math.abs(by) > (standing ? TWISTED : PIVOT) || leg.far > size * TORN
       if (astray || torn) stands = false
       // standing (or turning where one stands) it is a step of its own; going, the clip's comes early
       if (astray || (torn && standing)) leg.stepping = STEP_TIME
@@ -294,7 +298,7 @@ export class FootPlacement {
     if (stands !== leg.planted || fresh) {
       // on from where it was drawn last frame, as fast as it went
       const { x, y, z } = leg.drawn
-      const wasTurned = leg.planted ? leg.anchorYaw + leg.yaw.x : yaw - turning * dt + leg.yaw.x
+      const wasTurned = leg.planted ? leg.anchorYaw + leg.yaw.x : this.wasYaw + leg.yaw.x
       if (stands) {
         leg.anchor.set(fresh ? leg.ball.x : x, 0, fresh ? leg.ball.z : z)
         floor = ground(leg.anchor.x, leg.anchor.z, root, reach) ?? floor
@@ -310,7 +314,7 @@ export class FootPlacement {
         set(leg.x, x - leg.was.x, leg.speed.x - (leg.ball.x - leg.was.x) / dt)
         set(leg.z, z - leg.was.z, leg.speed.z - (leg.ball.z - leg.was.z) / dt)
         set(leg.y, y - under - lift, leg.speed.y)
-        set(leg.yaw, turned(yaw - turning * dt, wasTurned), leg.yaw.v - turning)
+        set(leg.yaw, turned(this.wasYaw, wasTurned), leg.yaw.v - turning)
       }
       if (fresh) for (const o of [leg.x, leg.y, leg.z, leg.yaw]) set(o, 0, 0)
       if (fresh) ((leg.weight = stands ? 1 : 0), (leg.torn = false), (leg.stepping = 0), (leg.tilt = 0))
