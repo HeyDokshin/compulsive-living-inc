@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_LIGHT_KEYS, sampleLight } from '../../../src/engine/render/dayCycle'
 import { directLight, poolLeft, type SunLook } from '../../../src/plugins/rooms/windowSun'
 import { lightDirection, windowPatch, makeParts, VERT, type Inside, type WindowRect } from '../../../src/plugins/rooms/windowLight'
 
@@ -147,6 +148,16 @@ describe('where the light comes from by the hour', () => {
     expect(night.k).toBeCloseTo(1, 5)
     expect(night.d[1]).toBeGreaterThan(0)
     expect(night.d[0]).toBeCloseTo(at(12).d[0], 5)
+  })
+  it('the moon goes back the way the sun came: no jump at sunset or sunrise', () => {
+    for (const edge of [6, 18]) for (let i = 0; i < 3; i++) expect(at(edge - 0.001).d[i]).toBeCloseTo(at(edge + 0.001).d[i]!, 2)
+    for (let i = 0; i < 3; i++) expect(at(21).d[i]).toBeCloseTo(at(15).d[i]!, 5)
+  })
+  it('it turns the same way as the light out of doors, all day and all night', () => {
+    const azimuth = (d: readonly number[]) => Math.atan2(d[0]!, d[2]!)
+    const turn = (a: readonly number[], b: readonly number[]) => Math.sign(Math.sin(azimuth(b) - azimuth(a)))
+    const outside = (h: number) => sampleLight(DEFAULT_LIGHT_KEYS, h, 180, 38).dir
+    for (let h = 0.25; h < 24; h += 0.5) expect(turn(at(h).d, at(h + 0.1).d), `at ${h}`).toBe(turn(outside(h), outside(h + 0.1)))
   })
 })
 
