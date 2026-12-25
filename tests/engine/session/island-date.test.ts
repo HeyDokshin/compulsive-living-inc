@@ -60,3 +60,19 @@ it('a date left half typed, or out of what there is, gives way to the island’s
     expect(f.input().value).toBe('2026-06-10')
   }
 })
+
+it('a field only passed over does not move the island, however old the date it shows', () => {
+  now = new Date(2026, 5, 10, 23, 59)
+  const f = field()
+  expect(f.input().value).toBe('2026-06-10')
+  now = new Date(2026, 5, 11, 0, 1) // midnight, with the settings open
+  f.leave('2026-06-10')
+  expect(setDate).not.toHaveBeenCalled()
+  expect(f.input().value).toBe('2026-06-11')
+  // …nor once a date was taken from it
+  f.type('2026-06-15')
+  f.enter('2026-06-15')
+  now = new Date(2026, 5, 16, 0, 1)
+  f.leave('2026-06-15')
+  expect(setDate.mock.calls).toEqual([[2026, 5, 15]])
+})

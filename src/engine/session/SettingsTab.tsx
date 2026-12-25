@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
 import { LOCALES, t } from '../i18n/i18n'
@@ -195,17 +195,21 @@ const isoDate = (d: Date) => `${String(d.getFullYear()).padStart(4, '0')}-${pad2
 /**
  * The island's date (stage 29): moving it either way starts that day; the device clock stays as it is. The field tells
  * of every date on the way to the one being typed (the year 0002, the 1st before the 15th): it is taken on leaving the
- * field or with Enter.
+ * field or with Enter — if anything was typed: the date shown may be yesterday's by then.
  */
 export function IslandDate({ game }: { game: Game }) {
   const current = () => isoDate(new Date(game.time.nowMs()))
   const [value, setValue] = useState(current)
+  const edited = useRef(false)
   const go = (y: number, m: number, d: number) => {
+    edited.current = false
     game.time.setDate(y, m, d)
     setValue(current())
   }
   const take = (field: HTMLInputElement) => {
-    if (!field.value || !field.validity.valid || field.value === current()) return setValue(current())
+    const typed = edited.current
+    edited.current = false
+    if (!typed || !field.value || !field.validity.valid || field.value === current()) return setValue(current())
     const [y, m, d] = field.value.split('-').map(Number)
     go(y!, m! - 1, d!)
   }
@@ -221,7 +225,10 @@ export function IslandDate({ game }: { game: Game }) {
             max="9999-12-31"
             aria-label={t('settings.date')}
             style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid var(--ui-border, #ccc)' }}
-            onInput={(e) => setValue(e.currentTarget.value)}
+            onInput={(e) => {
+              edited.current = true
+              setValue(e.currentTarget.value)
+            }}
             onBlur={(e) => take(e.currentTarget)}
             onKeyDown={(e) => e.key === 'Enter' && take(e.currentTarget)}
           />
