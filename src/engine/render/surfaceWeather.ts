@@ -10,7 +10,8 @@ import { createSnowShed, SNOW_SHED_BARE, SNOW_SHED_SPOTS } from './snowShed'
 /**
  * The weather on things standing outdoors (houses, trees, rocks, furniture): snow on what faces up,
  * wet surfaces darker with a sheen of the sun and the sky, and the warm light of lamps near them.
- * The ground has its own snow and puddles (terrainMaterial.ts) and shares the lamps.
+ * The ground has its own snow and puddles (terrainMaterial.ts) and shares the lamps; so do people, animals
+ * and what grows in the lawn, which take nothing else of this (lampShade.ts).
  *
  * Wraps a lit material that is already `stylize`d (it reads the world position of the bounced light).
  * A material may define `SNOW_CAP_HEIGHT` (a GLSL float in its fragment shader: how high up the thing a point is,
@@ -55,8 +56,22 @@ export const createWeatherUniforms = () => ({
   uLampGridCount: { value: 0 },
 })
 
-export const LAMP_DECLS = `
+/** What the light of lamps reads, in a vertex or a fragment shader. (The mark says it is there: see `lampShade.ts`.) */
+export const LAMP_UNIFORMS = `
+#define LAMPS_DECLARED
 uniform float uWeatherDetail;
+${HORIZON_GLSL}
+uniform int uLampCount;
+uniform vec4 uLampAt[${MAX_LAMPS}];
+uniform vec3 uLampColor[${MAX_LAMPS}];
+uniform highp sampler2D uLampCells;
+uniform highp sampler2D uLampData;
+uniform vec4 uLampGrid;
+uniform int uLampGridCount;
+`
+
+export const LAMP_DECLS = `
+${LAMP_UNIFORMS}
 uniform float uWetSpecularAA;
 // Evaluate derivatives before any per-pixel wetness or lamp branches.
 // A one-pixel box has variance 1/12. Bound the widening at hard creases.
@@ -70,21 +85,13 @@ float wetHighlight(float nh, float power, float variance) {
   // Integral of cos^p over the hemisphere is 2*pi/(p+1).
   return pow(clamp(nh,0.0,1.0), filtered) * ((filtered+1.0)/(power+1.0));
 }
-${HORIZON_GLSL}
-uniform int uLampCount;
-uniform vec4 uLampAt[${MAX_LAMPS}];
-uniform vec3 uLampColor[${MAX_LAMPS}];
-uniform highp sampler2D uLampCells;
-uniform highp sampler2D uLampData;
-uniform vec4 uLampGrid;
-uniform int uLampGridCount;
 `
 
 /**
- * Light of the lamps on a spot: `world` position and normal, `wet` 0…1 (a wet spot mirrors the lamp).
- * For after `lights_fragment_end`; Lambert materials drop `directSpecular`, so all goes into `directDiffuse`.
+ * Every lamp that reaches a spot: `world` position and `normal`. `lit(color)` is what one lamp does: a statement
+ * that may read `lampFade` (how much of it comes), `lampFace` (how much the spot looks to it) and `lampL`, the way to it.
  */
-export const lampLight = (world: string, normal: string, wet: string) => {
+export const lampsOver = (world: string, normal: string, lit: (color: string) => string, setup = '') => {
   /** One lamp's light: `at` = x, y, z, reach; `visible` may read `lampD`, the way to the lamp. */
   const one = (at: string, color: string, visible: string) => `{
       vec3 lampD = ${at}.xyz - ${world};
@@ -93,9 +100,8 @@ export const lampLight = (world: string, normal: string, wet: string) => {
       if (lampFade > 0.0) {
         lampFade *= lampFade * ${visible};
         vec3 lampL = lampD / max(lampR, 1e-3);
-        reflectedLight.directDiffuse += diffuseColor.rgb * ${color} * (lampFade * (0.25 + 0.75 * max(0.0, dot(lampN, lampL))));
-        vec3 lampH = normalize(lampL + lampV);
-        reflectedLight.directDiffuse += ${color} * (lampFade * wetHighlight(dot(lampN, lampH), 60.0, wetVariance) * ${wet});
+        float lampFace = 0.25 + 0.75 * max(0.0, dot(lampN, lampL));
+        ${lit(color)}
       }
     }`
   /** A lamp out of the texture of lamps; the first few also have their shadows of houses (the horizon). */
@@ -106,7 +112,7 @@ export const lampLight = (world: string, normal: string, wet: string) => {
   return `
 if (uWeatherDetail > 0.5) {
   vec3 lampN = ${normal};
-  vec3 lampV = normalize(cameraPosition - ${world});
+  ${setup}
   if (uLampGrid.w < 0.5) {
     // the few lamps that matter most where the camera looks
     for (int i = 0; i < ${MAX_LAMPS}; i++) {
@@ -131,6 +137,20 @@ if (uWeatherDetail > 0.5) {
 }
 `
 }
+
+/**
+ * Light of the lamps on a spot: `world` position and normal, `wet` 0…1 (a wet spot mirrors the lamp).
+ * For after `lights_fragment_end`; Lambert materials drop `directSpecular`, so all goes into `directDiffuse`.
+ */
+export const lampLight = (world: string, normal: string, wet: string) =>
+  lampsOver(
+    world,
+    normal,
+    (color) => `reflectedLight.directDiffuse += diffuseColor.rgb * ${color} * (lampFade * lampFace);
+        vec3 lampH = normalize(lampL + lampV);
+        reflectedLight.directDiffuse += ${color} * (lampFade * wetHighlight(dot(lampN, lampH), 60.0, wetVariance) * ${wet});`,
+    `vec3 lampV = normalize(cameraPosition - ${world});`,
+  )
 
 /** The snow of a thing: where it begins to lie by how far up a face looks (−1…1), and what was knocked off it. */
 const SNOW_LIES = `

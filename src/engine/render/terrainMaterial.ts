@@ -525,5 +525,6 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
       .replace('#include <lights_fragment_maps>', ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', ''))
   }
   mat.customProgramCacheKey = () => 'water-round'
-  return stylize(uniforms, mat)
+  // (its pictures take up all the room a shader has for them: the lamps shine on the bed, not on the water)
+  return stylize(uniforms, mat, { lamps: false })
 }

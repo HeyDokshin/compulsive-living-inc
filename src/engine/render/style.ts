@@ -3,6 +3,7 @@ import { addMicroBevel } from './microBevel'
 import { applyWaterLight, type WaterEffect } from './waterLight'
 import { MathUtils, Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS } from './gi/giShader'
+import { withLamps, type LampShade } from './lampShade'
 import { PUDDLE_GLSL } from './puddles'
 import { SINK, SNOW_NOISE_GLSL } from './snowCover'
 import { withWeather } from './surfaceWeather'
@@ -70,6 +71,8 @@ export interface StyleOptions {
   thin?: boolean
   /** A thing standing outdoors: snow lies on it, rain wets it, lamps light it (see surfaceWeather.ts). */
   weather?: boolean
+  /** How the island's lamps light a thing that takes no weather (see lampShade.ts); each pixel by itself unless told otherwise, `false`: not at all. */
+  lamps?: LampShade | false
 }
 
 const DECLS = `
@@ -201,6 +204,8 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + GI_FRAGMENT_DECLS)
         .replace('#include <lights_fragment_begin>', () => GI_FRAGMENT)
+      // (what is in the water keeps the light of the pond)
+      if (opts.lamps !== false && !opts.weather && !opts.waterEffect) withLamps(uniforms, shader, opts.lamps ?? 'pixel')
     }
     if (opts.thin) shader.fragmentShader = thinLight(shader.fragmentShader)
     if (opts.waterEffect) {
@@ -213,7 +218,7 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
     }
   }
   material.customProgramCacheKey = () =>
-    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}${opts.thin ? ':thin' : ''}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
+    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}${opts.thin ? ':thin' : ''}${opts.lamps === undefined ? '' : `:lamps-${opts.lamps}`}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
   material.needsUpdate = true
   return opts.weather ? withWeather(uniforms, material) : material
 }
