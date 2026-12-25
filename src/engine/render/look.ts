@@ -150,6 +150,7 @@ export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrar
   entities.lodTransition = render.lodTransition
   entities.lodDistance = render.lodDistance
   entities.batches.leafShare = render.vegetation.leaves.share
+  entities.leafTime = render.vegetation.leaves.time
   uniforms.weather.uWetSpecularAA.value = render.wetSpecularAA
   microWidth.value = render.models.microBevel
   library.microBevel = microWidth.value > 0

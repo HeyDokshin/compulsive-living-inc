@@ -24,8 +24,8 @@ import { disposeWeathered, weathered } from './surfaceWeather'
 import { growBall, type Ball } from './viewBounds'
 
 const START = 32
-/** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z, height. */
-const SLOT = 9
+/** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z, height, leaves out. */
+const SLOT = 10
 /** What hangs on a crown swings this long after it (s), so far (radians a voxel). */
 const SWING_LAG = 0.35
 const SWING = 0.5
@@ -56,18 +56,19 @@ class Instances {
   /**
    * Put the next instance at (x, y, z), turned around y, scaled; `extra` = any per-instance number;
    * `tiltX`, `tiltZ` lean it (radians, around its own x and z, after the turn — a tree's crown swaying);
-   * `tall`: this share of its own height, as much wider (it lands and squashes).
+   * `tall`: this share of its own height, as much wider (it lands and squashes); `out`: how many of its leaves are out.
    */
-  push(x: number, y: number, z: number, rotY: number, scale: number, extra = 0, tiltX = 0, tiltZ = 0, tall = 1): void {
+  push(x: number, y: number, z: number, rotY: number, scale: number, extra = 0, tiltX = 0, tiltZ = 0, tall = 1, out = 0): void {
     const i = this.n++
     if (i >= this.mesh.instanceMatrix.count) this.grow()
     const s = this.slots
     const o = i * SLOT
     // Only the mask changes while a still tree fades. Never upload its matrix for that.
-    if (this.mesh.instanceColor && s[o + 5] !== Math.fround(extra)) {
-      this.mesh.instanceColor.setXY(i, Math.abs(extra), extra < 0 ? 1 : 0)
+    if (this.mesh.instanceColor && (s[o + 5] !== Math.fround(extra) || s[o + 9] !== Math.fround(out))) {
+      this.mesh.instanceColor.setXY(i, Math.abs(extra), extra < 0 ? 1 : out)
       this.maskDirty = true
       s[o + 5] = extra
+      s[o + 9] = out
     }
     if (
       s[o] === Math.fround(x) &&
@@ -300,8 +301,8 @@ export class ModelBatches {
 
   /**
    * `seen`: it is in the picture; `casts`: its shadow is wanted. `tall`: this share of its own height, `by` times its
-   * size; `thin`: how much of it goes, so one can be seen behind it (0…1); `leaves`: near enough for the single leaves
-   * of a crown.
+   * size; `thin`: how much of it goes, so one can be seen behind it (0…1); `leaves`: how many of the single leaves of a
+   * crown are out (0…1: they are for one near enough).
    */
   place(
     spec: ModelSpec,
@@ -317,14 +318,14 @@ export class ModelBatches {
     tall = 1,
     thin = 0,
     by = 1,
-    leaves = false,
+    leaves = 0,
   ): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
     const c = Math.cos(rotY)
     const s = Math.sin(rotY)
-    const wind = leaves ? this.uniforms.style : undefined
+    const wind = leaves > 0 ? this.uniforms.style : undefined
     for (const p of pieces) {
       const scale = p.scale * by
       let ox = p.x,
@@ -373,8 +374,8 @@ export class ModelBatches {
       }
       if (casts) p.shade?.push(wx, wy, wz, rotY, scale, 0, tx, tz, tall)
       if (!seen) continue
-      // (a crown opened round someone behind it is without its single leaves: they would fill the window)
-      if (leaves && thin <= 0) p.cards?.push(wx, wy, wz, rotY, scale, 0, tx, tz, tall)
+      // (its leaves know themselves which of them are in the way: the rest stay where they are)
+      if (leaves > 0) p.cards?.push(wx, wy, wz, rotY, scale, thin, tx, tz, tall, leaves)
       if (thin > 0 && !(p.batch.mesh.material as Material).transparent) {
         this.thinner(far && p.lodBatch ? p.lodBatch : p.batch).push(wx, wy, wz, rotY, scale, thin, tx, tz, tall)
       } else if (blend > 0 && blend < 1 && p.lodBatch && p.fades) {
@@ -461,8 +462,9 @@ export class ModelBatches {
     let batch = this.byKey.get(name)
     if (!batch) {
       this.baseMaterials.add(cards.material)
-      batch = new Instances(this.parent, cards.geometry, weathered(this.uniforms, cards.material), (mesh) => {
+      batch = new Instances(this.parent, cards.geometry, weathered(this.uniforms, cards.material), (mesh, capacity) => {
         mesh.receiveShadow = true
+        mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
         mesh.onBeforeRender = () => cards.geometry.setDrawRange(0, Math.round((cards.geometry.index!.count / CARD_CORNERS) * this.leafShare) * CARD_CORNERS)
       })
       this.byKey.set(name, batch)

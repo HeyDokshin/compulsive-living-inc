@@ -416,7 +416,7 @@ export class Renderer {
     this.library.updateFur(ppb / 12)
     this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
     this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)
-    this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom)
+    this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom, ctx.dt)
     this.entityRenderer.render(ctx)
     this.sighting.show(this.renderer.domElement.height, this.sun.castShadow, this.lighting.square)
     this.active.cull()

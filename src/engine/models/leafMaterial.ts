@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, MeshDepthMaterial, Vector2, type Material, type WebGLProgramParametersWithUniforms } from 'three'
 import type { SceneUniforms } from '../render/SceneUniforms'
+import { sightWindow } from '../render/lodTransition'
 import { stylize } from '../render/style'
 import type { ModelDef } from './defs'
 import { growCards, type CardRules } from './leafCards'
@@ -57,6 +58,7 @@ function leafUniforms(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, colo
     uLeafFill: { value: colors?.fill ?? 1 },
     uLeafThickness: { value: spec.leafThickness ?? 1 },
     uLeafCards: uniforms.style.uLeafCards,
+    uSight: sightWindow,
     uNoon: uniforms.style.uNoon,
     uTrunkMoss: uniforms.style.uTrunkMoss,
   }
@@ -78,7 +80,10 @@ function treeMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, own:
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + TREE_CUT + TREE_COLOR)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + TREE_NORMAL)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + TREE_THROUGH)
-    if (cards) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', CARD_NORMAL)
+    if (!cards) return
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', CARD_NORMAL)
+    // (an instance's colour is no colour here: how far its crown is open, and how many of its leaves are out)
+    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#ifdef USE_INSTANCING_COLOR\nvColor = vec4(1.0);\n#endif')
   }
   material.customProgramCacheKey = () => (cards ? 'leaf-cards' : 'leaf')
   return stylize(uniforms, material)

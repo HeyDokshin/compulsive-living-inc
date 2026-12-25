@@ -6,6 +6,8 @@ export interface LodState {
   far: boolean
   blend: number
   frame: number
+  /** How many of its crown's single leaves are out (0…1). */
+  leaves: number
 }
 
 /** Resume off-screen objects at their current LOD. In view, even a reversal continues from
@@ -14,15 +16,31 @@ export function advanceLod(state: LodState | undefined, dist: number, threshold:
   const fresh = !state || state.frame !== frame - 1
   const far = useLodMesh(dist, threshold, fresh ? undefined : state.far)
   const target = Number(far)
-  if (!state) return { far, blend: target, frame }
+  if (!state) return { far, blend: target, frame, leaves: -1 }
   if (fresh || duration <= 0 || threshold <= 0 || Math.abs(dist - threshold) > 4) state.blend = target
   else {
     const step = Math.max(0, dt) / duration
     state.blend = far ? Math.min(1, state.blend + step) : Math.max(0, state.blend - step)
   }
+  if (fresh) state.leaves = -1
   state.frame = frame
   state.far = far
   return state
+}
+
+/** A crown keeps its single leaves till it is this share farther off than where it got them, so that they don't come and go at the line. */
+const LEAVES_STAY = 1.08
+
+/**
+ * The single leaves of a crown as it comes within `reach` of the view (0: none are shown now), after `advanceLod`: they
+ * come out one after another in `duration` seconds and are all out then, wherever the camera stops. What has just
+ * come into the picture has them already.
+ */
+export function advanceLeaves(state: LodState, dist: number, reach: number, dt: number, duration: number): number {
+  const was = state.leaves
+  const target = dist < reach * (was > 0.5 ? LEAVES_STAY : 1) ? 1 : 0
+  const step = was < 0 || duration <= 0 ? 1 : Math.max(0, dt) / duration
+  return (state.leaves = target ? Math.min(1, Math.max(0, was) + step) : Math.max(0, was - step))
 }
 
 const LOD_SAMPLE = `
@@ -42,10 +60,17 @@ export const LOD_MASK = `${LOD_SAMPLE}
 /** Where in the picture who is followed is seen (x, y: −1…1), the picture's width by its height, and how many blocks are half its height. */
 export const sightWindow = { value: new Vector4(0, 0, 1, 1) }
 
-// A crown before who is followed opens round them, softly, and stands whole further out: `vLod.x` is how far it is open.
+/** How much of a crown goes at a place in the picture (0…1): it opens round who is followed, softly, and stands whole further out. */
+export const SIGHT_GLSL = `
+uniform vec4 uSight;
+float sightOpen(vec4 seen) {
+  return 1.0 - smoothstep(0.85, 1.9, length((seen.xy / seen.w - uSight.xy) * vec2(uSight.z, 1.0) * uSight.w));
+}
+`
+
+// (`vLod.x`: how far the crown is open)
 const WINDOW_MASK = `${LOD_SAMPLE}
-  vec2 sightOff = (vSight.xy / vSight.w - uSight.xy) * vec2(uSight.z, 1.0) * uSight.w;
-  if (lodSample < vLod.x * (1.0 - smoothstep(0.85, 1.9, length(sightOff)))) discard;
+  if (lodSample < vLod.x * sightOpen(vSight)) discard;
 `
 
 /** The look with holes: half-way to another copy, or (`window`) opened round who is followed. */
@@ -69,10 +94,10 @@ export function transitionMaterial(base: Material, window = false): Material {
       )
     if (window) {
       Object.assign(shader.uniforms, { uSight: sightWindow })
-      shader.vertexShader = 'varying vec4 vSight;\n' + shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvSight = gl_Position;')
+      shader.vertexShader = '#define SIGHT_WINDOW\nvarying vec4 vSight;\n' + shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvSight = gl_Position;')
     }
     shader.fragmentShader =
-      (window ? 'varying vec4 vSight;\nuniform vec4 uSight;\n' : '') +
+      (window ? 'varying vec4 vSight;\n' + SIGHT_GLSL : '') +
       'flat varying vec2 vLod;\nuniform sampler2D uFadeNoise;\nuniform float uFadeNoiseSize;\n' +
       shader.fragmentShader.replace('#include <opaque_fragment>', (window ? WINDOW_MASK : LOD_MASK) + '\n#include <opaque_fragment>')
   }

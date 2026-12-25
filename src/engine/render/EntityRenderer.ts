@@ -13,7 +13,7 @@ import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
 import { lodFurShells, TREE_LOD_DISTANCE } from './lod'
-import { advanceLod, type LodState } from './lodTransition'
+import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { LeavingViews } from './LeavingViews'
@@ -147,6 +147,8 @@ export class EntityRenderer {
   lodTransition = 0
   /** Trees this near (blocks) show the single leaves of their crowns; 0: none do. */
   leafReach = 0
+  /** Seconds they take to come out, or to go. */
+  leafTime = 0
   /** Light copies of rich things are drawn from this far off (blocks). */
   lodDistance = TREE_LOD_DISTANCE
   focusZ = 0
@@ -257,7 +259,8 @@ export class EntityRenderer {
           const tall = away ? off.tall : 1
           const by = away ? off.size : 1
           const { far, blend } = state
-          this.batches.place(spec, px, py, pz, rotY, tilt, far, blend, shown !== Shown.Shadow, shown !== Shown.Picture, tall, thin, by, dist < this.leafReach)
+          const leaves = advanceLeaves(state, dist, this.leafReach, ctx.dt, this.leafTime)
+          this.batches.place(spec, px, py, pz, rotY, tilt, far, blend, shown !== Shown.Shadow, shown !== Shown.Picture, tall, thin, by, leaves)
         }
       } else if (view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
@@ -277,7 +280,7 @@ export class EntityRenderer {
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
     }
     for (const p of this.props) {
-      const near = Math.hypot(p.x - this.focusX, p.z - this.focusZ) < this.leafReach
+      const near = Number(Math.hypot(p.x - this.focusX, p.z - this.focusZ) < this.leafReach)
       this.batches.place(p.model, p.x, p.y, p.z, p.rotY, p.lean, false, 0, true, true, p.tall, 0, p.size, near)
     }
     this.batches.end()

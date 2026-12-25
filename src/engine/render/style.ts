@@ -1,7 +1,7 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { addMicroBevel } from './microBevel'
 import { applyWaterLight, type WaterEffect } from './waterLight'
-import { MathUtils, Vector2, Vector3, type Material } from 'three'
+import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS } from './gi/giShader'
 import { PUDDLE_GLSL } from './puddles'
 import { SINK, SNOW_NOISE_GLSL } from './snowCover'
@@ -28,7 +28,7 @@ export const createStyleUniforms = () => ({
   uNoon: { value: new Vector2(0, 1) },
   /** Moss at the foot of trunks on their shaded side (0…1). */
   uTrunkMoss: { value: 0 },
-  /** The single leaves on crowns close up: how far out they are (0…1, by the zoom), and how far from the middle of the view they show (blocks). */
+  /** The single leaves on crowns close up: are they out (0…1, going from one to the other), and how far from the middle of the view they show (blocks). */
   uLeafCards: { value: new Vector2(0, 1) },
   /** Rime on the ground and the plants (0…1). */
   uFrost: { value: 0 },
@@ -41,15 +41,24 @@ export function placeMoss(style: ReturnType<typeof createStyleUniforms>, trunkMo
   style.uNoon.value.set(Math.sin(noon), Math.cos(noon))
 }
 
-/** The single leaves on crowns as the view comes near (`render.vegetation.leaves`); how far off trees show them (0: none now). */
+/** Once out, the single leaves stay till the view is this share of their zoom: a hand that rests on the line doesn't make them flicker. */
+const LEAVES_STAY = 0.94
+
+/**
+ * The single leaves on crowns as the view comes near (`render.vegetation.leaves`); how far off trees show them (0: none
+ * now). They are out or they are not, wherever the camera stops: only time brings them, crown by crown (`advanceLeaves`).
+ */
 export function showLeaves(
   style: ReturnType<typeof createStyleUniforms>,
-  leaves: { share: number; from: number; full: number; reach: number },
+  leaves: { share: number; from: number; time: number; reach: number },
   zoom: number,
+  dt: number,
 ): number {
-  const near = leaves.share > 0 ? MathUtils.smoothstep(zoom, leaves.from, Math.max(leaves.from + 0.1, leaves.full)) : 0
-  style.uLeafCards.value.set(near, Math.max(1, leaves.reach))
-  return near > 0 ? leaves.reach : 0
+  const was = style.uLeafCards.value.x
+  const out = leaves.share > 0 && zoom >= leaves.from * (was > 0.5 ? LEAVES_STAY : 1)
+  const step = leaves.time > 0 ? dt / leaves.time : 1
+  style.uLeafCards.value.set(out ? Math.min(1, was + step) : Math.max(0, was - step), Math.max(1, leaves.reach))
+  return out ? leaves.reach : 0
 }
 
 export interface StyleOptions {

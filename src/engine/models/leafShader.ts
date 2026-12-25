@@ -1,9 +1,12 @@
 /** The GLSL of a tree: its crown in the season's colours, its bark, and the single leaves on it seen close up. */
 import { CROWN_BEND, WIND_DELAY, WIND_DIR } from '../render/wind'
 import { SNOW_LIES_GLSL } from '../render/surfaceWeather'
+import { SIGHT_GLSL } from '../render/lodTransition'
 
-/** Leaves stand this share of their reach at their full size, then shrink into the crown. */
+/** The crown under the single leaves is dark this share of their reach, then less and less so. */
 const FULL_WITHIN = 0.6
+/** A leaf comes out in this share of the time all of them take, each in its turn: hardly any is ever seen half out. */
+const LEAF_OUT = 0.12
 /** How high snow lies on a crown (voxels). */
 const SNOW_HIGH = 0.75
 
@@ -13,6 +16,10 @@ attribute vec4 crown;
 attribute vec3 leafRoot;
 attribute vec4 leafUv;
 varying vec3 vLeafUv;
+#endif
+#if defined(USE_INSTANCING_COLOR) && (defined(LEAF_CARDS) || defined(SIGHT_WINDOW))
+#define CROWN_OPENS
+${SIGHT_GLSL}
 #endif
 uniform vec2 uNoon;
 uniform vec2 uLeafCards;
@@ -37,13 +44,29 @@ export const TREE_VERTEX = `
   #endif
   // (which side of the trunk it is by where it lies round it: the faces of a trunk of few would show, each its own)
   vMossSide = dot(fromFoot.xz / max(1e-4, length(fromFoot.xz)), uNoon);
-  // the single leaves come out as the camera comes near, and fold back into the crown farther off
+  // (the crown is darker under its single leaves: there are some as the camera comes near, none farther off)
   vLeafNear = uLeafCards.x * (1.0 - smoothstep(uLeafCards.y * ${FULL_WITHIN}, uLeafCards.y, distance(stands.xz, uCurveCenter.xz)));
   vec3 root = position;
   float lies = uWeatherOn > 0.5 && uSnow > 0.0 ? snowLies(crown.y * 2.0 - 1.0, stands.xz) * crown.x : 0.0;
   #ifdef LEAF_CARDS
     root = leafRoot;
     vLeafUv = vec3(leafUv.x * 2.0 - 1.0, leafUv.y, leafUv.z);
+    vLeafNear = 1.0;
+  #endif
+  #ifdef CROWN_OPENS
+    // where the crown opens round someone behind it, its leaves go whole, one after another, and only there
+    vec4 rootSeen = modelMatrix * instanceMatrix * vec4(root, 1.0);
+    float rootOff = dot(rootSeen.xz - uCurveCenter.xz, uCurveDir);
+    rootSeen.y -= uCurve * rootOff * rootOff;
+    float opens = instanceColor.x * sightOpen(projectionMatrix * viewMatrix * rootSeen);
+    #ifdef LEAF_CARDS
+      float left = (1.0 - opens) * instanceColor.y;
+      vLeafNear = smoothstep(0.0, ${LEAF_OUT}, left * (1.0 + ${LEAF_OUT}) - fract(leafUv.z * 13.7));
+    #else
+      vLeafNear *= 1.0 - opens;
+    #endif
+  #endif
+  #ifdef LEAF_CARDS
     // (where the snow is deep they lie pressed under it: it is lumpy with them)
     transformed = root + (transformed - root) * vLeafNear * (1.0 - 0.42 * lies);
   #endif
