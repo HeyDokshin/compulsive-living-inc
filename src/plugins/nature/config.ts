@@ -1,5 +1,6 @@
 /** The balance of living nature: trees, rocks, sticks, dig spots. */
 import { z } from '@sdk'
+import { TimberConfig } from './felling'
 import { DEFAULT_RULES } from './growth'
 import { Shape } from './size'
 
@@ -35,6 +36,8 @@ export const Config = z.object({
       roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
     })
     .prefault({}),
+  /** How a cut tree comes down. */
+  timber: TimberConfig,
   /** Chopped wood springs from this high on the trunk, a chip from this high on a stone; what is dug up jumps this high (blocks). */
   spring: z
     .object({

@@ -18,6 +18,7 @@ import {
   t as tr,
 } from '@sdk'
 import { Config } from './config'
+import { setupFelling } from './felling'
 import { chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
 import english from './nature.en.json'
@@ -589,6 +590,7 @@ export default definePlugin({
         }
       },
     })
+    const timber = setupFelling(api, cfg.timber)
     /** Down it comes: what hung on it lies about, a stump is left. */
     const fell = (e: Entity, by: Entity) => {
       const t = { ...e.transform! }
@@ -598,6 +600,10 @@ export default definePlugin({
       api.audio.play('nature:fell', { at: t })
       if (fruit) bringDown(e, fruit, n, by, 'nature:fruit_drop')
       wobble.delete(e)
+      timber(e, by, size(2).crown, (at) => {
+        api.fx.burst('nature:leaves', { x: at.x, y: at.y + 0.6, z: at.z }, { color: canopyColors(e)[0], amount: 2 })
+        api.fx.burst('core:dust', at, { amount: 1.5 })
+      })
       api.entities.despawn(e)
       updateStump(api.entities.spawn('nature:stump', { transform: t }))
     }
