@@ -20,17 +20,20 @@ import {
 } from 'three'
 import { setFurBudget } from './furLod'
 import { ghostOpacity } from './ghost'
-import { follow } from '../models/motion'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { isSkinned, type SkinnedAnim } from '../models/SkinnedLibrary'
-import type { Entity, ModelSpec, TickContext, Transform } from '../types'
+import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
+import { EntityMotion } from './EntityMotion'
+import { EntityOffsets, widthAt } from './EntityOffsets'
 import { lodFurShells, TREE_LOD_DISTANCE } from './lod'
 import { advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
+import { LeavingViews } from './LeavingViews'
+import { Sightline } from './Sightline'
 import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
 
@@ -42,11 +45,12 @@ import { FootSurfaces } from './FootGround'
 export class EntityRenderer {
   readonly footSurfaces = new FootSurfaces()
   private farMeshes = new WeakMap<Entity, LodState>()
-  private prev = new WeakMap<Entity, Transform>()
+  /** Where each thing is drawn between two ticks. */
+  readonly motion = new EntityMotion()
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
   private tilts = new WeakMap<Entity, PartTilt>()
   /** Things drawn away from where they are (a fruit on its way down). */
-  private offsets = new WeakMap<Entity, { x: number; y: number; z: number; roll: number; wasX: number; wasZ: number }>()
+  private offsets = new EntityOffsets()
   private boxGeometries = new Map<string, BoxGeometry>()
   private boxFinishes = new FinishMaterials()
   private boxMaterials = new Map<string, MeshLambertMaterial>()
@@ -57,6 +61,7 @@ export class EntityRenderer {
   private stencilWriterList: Material[] = []
   private models: ReturnType<typeof modelQuery>
   private placed: ReturnType<typeof placedQuery>
+  private walkers: ReturnType<typeof walkerQuery>
   private blobs: BlobBatch
   private batches: ModelBatches
   private unsubRemoved: () => void
@@ -71,11 +76,13 @@ export class EntityRenderer {
   ) {
     this.models = modelQuery(entities)
     this.placed = placedQuery(entities)
+    this.walkers = walkerQuery(entities)
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
     this.batches = new ModelBatches(uniforms, scene, library)
     // things leave softly: the view shrinks away instead of vanishing
     this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
       this.farMeshes.delete(e)
+      this.offsets.forget(e)
       const v = e.view
       if (!v) return
       if (!v.parent || !v.visible) {
@@ -83,31 +90,50 @@ export class EntityRenderer {
         disposeView(v)
         return
       }
-      this.leaving.push({ view: v, t: 0, scale: v.scale.x })
+      this.leaving.push(v, this.leavingTo.get(e))
     })
   }
 
   /** Start of each tick: remember transforms so rendering can interpolate. */
   snapshot(): void {
-    for (const e of this.placed) {
-      const p = this.prev.get(e)
-      if (p) Object.assign(p, e.transform)
-      else this.prev.set(e, { ...e.transform })
-      const off = this.offsets.get(e)
-      if (off) {
-        off.wasX = off.x
-        off.wasZ = off.z
-      }
+    this.offsets.tickBegins()
+    for (const e of this.placed) this.motion.remember(e, e.transform)
+  }
+
+  /** End of each tick. */
+  ticked(): void {
+    this.offsets.tickEnds()
+  }
+
+  /**
+   * Start of each frame: whoever walks stands where they are drawn in it, so whatever goes by them — the
+   * camera, a bubble over a head, a light in a hand — is not a frame behind.
+   */
+  pose(ctx: TickContext): void {
+    this.motion.turnTime = this.turnTime
+    this.motion.begin(ctx.alpha, ctx.tick, ctx.dt)
+    this.posing = true
+    for (const e of this.walkers) {
+      const t = e.transform
+      if (!this.visibleAt(t.x, t.z)) continue
+      const m = this.motion
+      m.place(e, t)
+      e.view.position.set(m.x, m.y + this.lift(m.x, m.z), m.z)
+      e.view.rotation.y = m.yaw
     }
   }
 
   readonly posed = new Set<(dt: number) => void>()
   private frame = 0
+  /** `pose` began this frame already. */
+  private posing = false
   /** Entities whose view appeared once (a rebuilt view of the same entity doesn't pop in again). */
   private seen = new WeakSet<Entity>()
   /** Views growing in: view → seconds since it appeared. */
   private arriving = new Map<Object3D, number>()
-  private leaving: Array<{ view: Object3D; t: number; scale: number }> = []
+  private leaving = new LeavingViews(disposeView)
+  /** Who takes a thing that goes (`leaveTo`). */
+  private leavingTo = new WeakMap<Entity, Entity>()
   private born: Object3D[] = []
   /** Is an entity at (x, z) drawn? (inside a room only that room's things are) */
   visibleAt: (x: number, z: number) => boolean = () => true
@@ -126,6 +152,8 @@ export class EntityRenderer {
   ghosts = true
   /** Is the picture blended in linear light (see `ghostOpacity`)? */
   linearGhosts = false
+  /** From the camera to who it follows: crowns thin out where they stand in it (aimed by the Renderer). */
+  readonly sight = new Sightline()
   /** Seconds a character takes to turn. */
   turnTime = 0
   /** Seconds to crossfade compatible opaque copies. */
@@ -137,7 +165,10 @@ export class EntityRenderer {
   render(ctx: TickContext): void {
     this.frame++
     const a = ctx.alpha
-    const turning = follow(this.turnTime, ctx.dt)
+    if (!this.posing) this.pose(ctx)
+    this.posing = false
+    const motion = this.motion
+    const off = this.offsets
     for (const m of this.silhouetteMaterials.values()) {
       m.visible = this.ghosts
       m.opacity = ghostOpacity(m.userData.opacity as number, this.linearGhosts)
@@ -166,10 +197,8 @@ export class EntityRenderer {
         if (view) view.visible = false
         continue
       }
-      const p = this.prev.get(e) ?? t
-      const x = lerp(p.x, t.x, a)
-      const z = lerp(p.z, t.z, a)
-      const yBase = lerp(p.y, t.y, a)
+      motion.place(e, t)
+      const { x, z, y: yBase, yaw: rotY } = motion
       const b = e.blocker
       const r = b ? Math.max(DEFAULT_RADIUS, ((b.w ?? 1) + (b.d ?? 1)) / 2 + (b.h ?? 3)) : DEFAULT_RADIUS
       // Coarse frustum check before snow-lift lookup; +8 margin safely covers raised snow height.
@@ -181,18 +210,24 @@ export class EntityRenderer {
         continue
       }
       const y = yBase + this.lift(x, z)
-      const rotY = lerpAngle(p.rotY, t.rotY, a)
       const visible = this.inView(x, y, z, r)
-      const off = this.offsets.get(e)
+      const away = off.read(e, a)
       if (view) {
-        if (off) {
-          view.position.set(x + lerp(off.wasX, off.x, a), y + off.y, z + lerp(off.wasZ, off.z, a))
+        if (away) {
+          view.position.set(x + off.x, y + off.y, z + off.z)
           view.rotation.z = off.roll
-        } else view.position.set(x, y, z)
-        const was = view.userData.yaw as number | undefined
-        // characters turn rather than snap round (not when they have just appeared or been put elsewhere)
-        const turns = was !== undefined && view.visible && (view.userData.skinned || view.userData.rig)
-        view.userData.yaw = view.rotation.y = turns ? lerpAngle(was, rotY, turning) : rotY
+          const wide = widthAt(off.tall)
+          view.scale.set(wide, off.tall, wide)
+          view.userData.away = true
+        } else {
+          view.position.set(x, y, z)
+          if (view.userData.away) {
+            view.userData.away = false
+            view.rotation.z = 0
+            view.scale.setScalar(1)
+          }
+        }
+        view.rotation.y = rotY
         view.visible = visible
         // (what is in the picture is decided here, on the rolled world; three's own check is of the flat one. Parts attach later.)
         if (visible && (view.userData.cullNodes === undefined || (this.frame + (e.uid ?? 0)) % 15 === 0)) {
@@ -213,15 +248,17 @@ export class EntityRenderer {
             this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
       const anim = view?.userData.skinned as SkinnedAnim | undefined
-      anim?.update(ctx.dt, e.biped && !off && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined)
+      anim?.update(ctx.dt, e.biped && !away && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
       if (batched) {
         const previous = this.farMeshes.get(e)
         const state = advanceLod(previous, dist, this.lodDistance, this.frame, ctx.dt, this.lodTransition)
         if (!previous) this.farMeshes.set(e, state)
-        if (off) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, state.far, state.blend)
-        else this.batches.place(spec, x, y, z, rotY, tilt, state.far, state.blend)
+        const size = this.sight.share > 0 && dist < SIGHT ? this.batches.size(spec) : null
+        const thin = size ? this.sight.thin(e, x, y, z, size.wide, size.high) : 0
+        if (away) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, state.far, state.blend, off.tall, thin)
+        else this.batches.place(spec, x, y, z, rotY, tilt, state.far, state.blend, 1, thin)
       } else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
@@ -270,17 +307,7 @@ export class EntityRenderer {
         this.arriving.delete(view)
       } else this.arriving.set(view, t + dt)
     }
-    for (let i = this.leaving.length - 1; i >= 0; i--) {
-      const l = this.leaving[i]!
-      l.t += dt
-      const k = Math.min(1, l.t / 0.22)
-      l.view.scale.setScalar(Math.max(0.001, l.scale * (1 - k * k)))
-      if (k >= 1) {
-        l.view.removeFromParent()
-        disposeView(l.view)
-        this.leaving.splice(i, 1)
-      }
-    }
+    this.leaving.advance(dt)
   }
 
   /**
@@ -303,19 +330,16 @@ export class EntityRenderer {
 
   /**
    * Draw an entity away from where it is (blocks; `roll`: turned over, radians — not for instanced
-   * models) until changed; `x` null puts it back. Its shadow stays on the ground below its place.
+   * models; `tall`: stretched to this share of its height, its bulk kept) until changed; `x` null puts
+   * it back. Its shadow stays on the ground below its place. Set from a tick it is mixed between ticks.
    */
-  offset(e: Entity, x: number | null, y = 0, z = 0, roll = 0): void {
-    const was = this.offsets.get(e)
-    if (x === null) {
-      if (was && e.view) e.view.rotation.z = 0
-      this.offsets.delete(e)
-    } else if (was) {
-      was.x = x
-      was.y = y
-      was.z = z
-      was.roll = roll
-    } else this.offsets.set(e, { x, y, z, roll, wasX: 0, wasZ: 0 })
+  offset(e: Entity, x: number | null, y = 0, z = 0, roll = 0, tall = 1): void {
+    this.offsets.set(e, x, y, z, roll, tall)
+  }
+
+  /** When this thing goes, it is drawn into someone's hands instead of shrinking where it lay. */
+  leaveTo(e: Entity, to: Entity): void {
+    this.leavingTo.set(e, to)
   }
 
   /** Recreate one entity's view (its `model` changed, e.g. new clothes). */
@@ -448,11 +472,7 @@ export class EntityRenderer {
       disposeView(e.view)
       this.entities.world.removeComponent(e, 'view')
     }
-    for (const l of this.leaving) {
-      l.view.removeFromParent()
-      disposeView(l.view)
-    }
-    this.leaving.length = 0
+    this.leaving.dispose()
     this.arriving.clear()
     this.born.length = 0
     this.batches.dispose()
@@ -504,17 +524,14 @@ function makeBlobTexture(): CanvasTexture {
   return t
 }
 
+/** Nothing further off than this (blocks) stands between the camera and who it follows. */
+const SIGHT = 16
 /** Radius (blocks) an entity without a footprint takes up for culling: a tree with its canopy fits. */
 const DEFAULT_RADIUS = 3.5
 
 const placedQuery = (entities: Entities) => entities.world.with('transform')
+const walkerQuery = (entities: Entities) => entities.world.with('biped', 'transform', 'view')
 const modelQuery = (entities: Entities) => entities.world.with('model')
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-const lerpAngle = (a: number, b: number, t: number) => {
-  const d = ((((b - a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI
-  return a + d * t
-}
 
 function neverCulled(o: Object3D): void {
   o.frustumCulled = false

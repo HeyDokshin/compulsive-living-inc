@@ -2,6 +2,7 @@ import { createSceneUniforms } from './render/SceneUniforms'
 import { NOTICES_VERSION } from './ui/notices'
 import { h } from 'preact'
 import { effect } from '@preact/signals'
+import { roofs } from './render/roofs'
 import type { Scheduler } from './loop/Scheduler'
 import { t } from './i18n/i18n'
 import { Input } from './input/Input'
@@ -113,7 +114,10 @@ export class Game extends GameCore {
 
   constructor(container: HTMLElement, opts: { testing?: boolean } = {}) {
     super(opts)
-    this.tickEnded = () => this.input.endTick()
+    this.tickEnded = () => {
+      this.input.endTick()
+      this.renderer.ticked()
+    }
     this.materials = new MaterialService(this.materialDefs)
     this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs)
     // before the renderer: the canvas is made for the level the game will start at (the rest of the settings come at boot)
@@ -128,6 +132,7 @@ export class Game extends GameCore {
     this.materialTextures = new MaterialTextures(this.materials, () => this.renderer.maxAnisotropy)
     this.renderer.detail = new AtlasDetail(this.renderer.uniforms, this.renderer.atlas, this.materials, (id) => this.textures.get(id))
     this.camera = new CameraController(this.renderer.iso, this.engineConfig.camera, this.input, this.entities, this.world)
+    this.renderer.iso.roofAt = roofs(this.blockers)
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them
     this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
@@ -473,6 +478,7 @@ export class Game extends GameCore {
       this.input.pollGamepad()
       this.ui.padScroll(this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
     })
+    add('engine:pose', 'render', -1000, (ctx) => this.renderer.pose(ctx))
     add('engine:camera', 'render', 900, (ctx) => !this.devConsole.open && this.camera.update(ctx))
     add('engine:cull', 'render', 950, () => this.viewCulled.cull(this.renderer.inView))
     let panelRefresh = 0

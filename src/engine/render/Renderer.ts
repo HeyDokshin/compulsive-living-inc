@@ -313,6 +313,16 @@ export class Renderer {
   private lightingCtx?: LightingUpdateContext
 
   /** Engine system, start of each tick: remember transforms so rendering can interpolate. */
+  /** Start of a frame: people are put where they are drawn in it. */
+  pose(ctx: TickContext): void {
+    this.entityRenderer.pose(ctx)
+  }
+
+  /** End of a tick. */
+  ticked(): void {
+    this.entityRenderer.ticked()
+  }
+
   snapshot(): void {
     this.entityRenderer.snapshot()
   }
@@ -391,6 +401,7 @@ export class Renderer {
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12)
+    this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)
     this.entityRenderer.render(ctx)
     this.active.cull()
     this.surfaces.cull(this.cull)
