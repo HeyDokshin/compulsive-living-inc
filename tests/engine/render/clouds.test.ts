@@ -120,6 +120,26 @@ describe('the sky over the island', () => {
     expect(scene.children).toHaveLength(0)
   })
 
+  it('stands in no other picture of the scene: a room entered next is mirrored without it', () => {
+    const { sky, look, quad } = setup()
+    look(30)
+    sky.rest()
+    expect(quad().visible).toBe(false)
+    expect(sky.clouded, 'what the last picture had').toBe(true)
+    look(60)
+    expect(sky.clouded).toBe(false)
+  })
+
+  it('is the lit deep under the horizon: dark by night, never the pale edge of the sky', () => {
+    const { look, quad, view } = setup()
+    const under = () => (look(30), (quad().material.uniforms.under!.value as Color).clone())
+    const day = under()
+    expect(day.b).toBeGreaterThan(day.r)
+    expect(day.b).toBeLessThan((quad().material.uniforms.horizon!.value as Color).b)
+    view.lighting.sun.intensity = view.lighting.ambient.intensity = 0.1
+    expect(under().b).toBeLessThan(day.b * 0.2)
+  })
+
   it('without the HDR picture is a gradient, with no clouds drawn', () => {
     const { look, quad, uniforms } = setup(false)
     expect(look(30)).toEqual([])

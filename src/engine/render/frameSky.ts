@@ -1,4 +1,4 @@
-/** The sky's part of a frame: the clouds' shadows drift with the wind; over the island stand the sky, the clouds, the sun, the moon and the stars. */
+/** The sky's part of a frame: the clouds' shadows drift with the wind; over the island and the islets stand the sky, the clouds, the sun, the moon and the stars. */
 import type { SceneUniforms } from './SceneUniforms'
 import { Color, Vector3, type Scene, type WebGLRenderer } from 'three'
 import type { EngineConfig } from '../engineConfig'
@@ -44,6 +44,8 @@ export class IslandSky {
   private readonly dome: SkyDome
   private readonly horizon: DrawnHorizon = { slope: 0, angle: 0, row: 0 }
   private layer?: CloudLayer
+  private readonly light = new Color()
+  private readonly tint = new Color()
 
   constructor(
     private uniforms: SceneUniforms,
@@ -52,10 +54,8 @@ export class IslandSky {
     this.dome = new SkyDome(this.shared, uniforms.style.uTime, scene)
   }
 
-  /** Are clouds in the picture now? */
-  get clouded(): boolean {
-    return this.dome.visible && !!this.layer
-  }
+  /** Are clouds in the last picture? */
+  clouded = false
 
   /** The config changed. Clouds are drawn into half-float pictures: only with the HDR picture. */
   configure(sky: EngineConfig['fx']['sky'], hdr: boolean): void {
@@ -66,8 +66,8 @@ export class IslandSky {
     }
   }
 
-  /** Move the clouds on. `dark`: how dark their shadows are; a cloud layer has them on the island alone. */
-  drift(dt: number, dark: number, onIsland: boolean): void {
+  /** Move the clouds on. `dark`: how dark their shadows are (0 in a room). */
+  drift(dt: number, dark: number): void {
     const at = this.uniforms.gi.uCloudAt.value
     const drift = dt * this.uniforms.style.uWind.value
     at.set(at.x + drift, at.y + drift * 0.35)
@@ -76,13 +76,13 @@ export class IslandSky {
       at.x %= CLOUD_PERIOD
       at.y %= CLOUD_PERIOD
     }
-    this.uniforms.gi.uClouds.value = onIsland || !this.layer ? dark : 0
+    this.uniforms.gi.uClouds.value = dark
   }
 
-  /** Before the picture: aim the sky and draw its clouds (`show`: the island, outdoors, under a plain sky colour), or hide it. */
+  /** Before the picture: aim the sky and draw its clouds (`show`: outdoors, under a plain sky colour), or hide it. */
   draw(show: boolean, view: SkyView, cfg: EngineConfig): void {
     const background = view.scene.background
-    this.dome.visible = false
+    this.dome.visible = this.clouded = false
     if (!show || !(background instanceof Color)) return this.layer?.hide()
     const { style } = this.uniforms
     const { camera } = view.iso
@@ -110,7 +110,13 @@ export class IslandSky {
     this.dome.uniforms.fog.value = view.mist
     if (row >= 1) return
     this.dome.visible = true
+    this.clouded = !!this.layer
     this.bodies(view, cfg)
+  }
+
+  /** After the picture: the sky stands in no other one of the scene (a room's mirrors take theirs before the next `draw`). */
+  rest(): void {
+    this.dome.visible = false
   }
 
   /** The sky's own colours: blue high up on a clear day, one grey under a closed sky; and what the sea turns into where it ends. */
@@ -132,6 +138,11 @@ export class IslandSky {
     u.lightTint.value.copy(sun.color).multiplyScalar(daylight)
     u.gloom.value = view.lighting.gloom
     u.horizon.value.toArray(this.uniforms.water.uSkyEdge.value)
+    // (lit as a level matte thing is)
+    const { uWaterDeep } = this.uniforms.terrain
+    this.light.copy(sun.color).multiplyScalar(sun.intensity * Math.max(0, view.lighting.sunDir.y))
+    this.light.add(this.tint.copy(ambient.color).multiplyScalar(ambient.intensity)).multiplyScalar(1 / Math.PI)
+    this.dome.uniforms.under.value.fromArray(uWaterDeep.value).multiply(this.light)
   }
 
   /** The sun plays on the water less in gloom, and by night only the moon does. */

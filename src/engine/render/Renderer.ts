@@ -440,7 +440,7 @@ export class Renderer {
     this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     this.gi.frame(ctx.dt, this.lighting.sunDir, this.giSettings, this.world, onIsland, outdoors ? this.entityRenderer.lampGlow : 1)
-    this.sky.drift(ctx.dt, outdoors ? this.clouds : 0, onIsland)
+    this.sky.drift(ctx.dt, outdoors ? this.clouds : 0)
     const strength = 1 - (outdoors ? this.overcast * this.cfg.style.overcastMute : 0)
     if (this.pipeline === 'hdr') this.hdr?.mute(strength)
     else if (this.pipeline === 'classic') this.postfx?.mute(strength, this.cfg.style)
@@ -459,11 +459,11 @@ export class Renderer {
     if (!this.held) {
       this.gpu.begin()
       if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
-      this.sky.draw(onIsland && outdoors, this, this.cfg)
+      this.sky.draw(outdoors, this, this.cfg)
       if (this.pipeline === 'hdr' && this.hdr) {
         this.hdr.setIsland(onIsland, outdoors)
         this.hdr.focus.copy(this.iso.target)
-        this.hdr.sea = this.sea?.() ?? null
+        this.hdr.sea = outdoors ? (this.sea?.() ?? null) : null
         this.hdr.setMist(this.mist, ctx.dt * this.uniforms.style.uWind.value, this.mistPools)
         this.hdr.render(ctx.dt)
       } else if (this.pipeline === 'classic' && this.postfx) {
@@ -479,6 +479,7 @@ export class Renderer {
     }
     this.cost.end()
     this.gi.rest()
+    this.sky.rest()
     this.uniforms.gi.uClouds.value = 0
     this.uniforms.weather.uWeatherOn.value = 0
     if (!this.held) this.pictures.give(this.renderer.domElement)

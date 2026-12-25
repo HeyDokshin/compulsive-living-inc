@@ -99,7 +99,7 @@ export class HdrFX {
   private tmp = new Color()
   /** The camera's focus point (set every frame): the haze is counted from it. */
   readonly focus = new Vector3()
-  /** Y of the sea's face where there is one (the island): the air lies over it too. */
+  /** Y of the sea's face where there is one (outdoors): the air lies over it too. */
   sea: number | null = null
   private cfg: FxConfig | null = null
   /** The frame's brightness, now and then, for the eye. */
@@ -388,7 +388,7 @@ export class HdrFX {
     }
     const away = -this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z
     this.haze?.setFocus(away, this.focus.y, this.camera)
-    this.haze?.setSea(this.island ? this.sea : null, this.roll)
+    this.haze?.setSea(this.sea, this.roll)
     if (this.cfg) {
       const { ao, haze } = this.cfg
       this.ao.configuration.aoRadius = ao.closeRadius + (ao.radius - ao.closeRadius) * airInFront(away, haze.clear, haze.full)

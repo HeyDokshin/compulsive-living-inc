@@ -30,8 +30,8 @@ const FRAGMENT = `
 varying vec2 vScreen;
 varying vec3 vRay;
 uniform vec2 forwardXZ;
-uniform float horizonAngle, gradient, soft;
-uniform vec3 horizon, zenith;
+uniform float horizonAngle, gradient;
+uniform vec3 horizon, zenith, under;
 uniform sampler2D clouds;
 uniform float cloudy;
 uniform vec4 sunAt, moonAt;
@@ -100,6 +100,8 @@ void main() {
   sky = sky * veil.a + veil.rgb;
   // a misty day: the mist over the sea stands into the sky
   sky = mix(sky, horizon, fog * exp(-max(up, 0.0) / 0.3));
+  // the bed rolls out of sight before the water over it does: what shows through the last of the sea is the deep
+  sky = mix(sky, under, smoothstep(0.0, 0.03, -up));
   gl_FragColor = vec4(sky, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -116,6 +118,8 @@ export class SkyDome {
       time,
       clouds: { value: null as Texture | null },
       cloudy: { value: 0 },
+      /** What is under the horizon, behind the water: the lit deep. */
+      under: { value: new Color() },
       /** Where the sun and the moon stand (direction, and how big: radians; 0 — not in the sky), and their light. */
       sunAt: { value: new Vector4() },
       moonAt: { value: new Vector4() },
