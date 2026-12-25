@@ -479,7 +479,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       ground: {
         lift: (x, z, y) => game.renderer.groundLift(x, z, y),
-        shade: (x, y, z, radius, opacity) => void game.renderer.entityRenderer.shades.push(x, y, z, radius, opacity),
+        shade: (x, y, z, radius, opacity) => game.renderer.entityRenderer.shade(x, y, z, radius, opacity),
         get version() {
           return game.renderer.ground.version
         },
