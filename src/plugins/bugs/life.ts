@@ -50,7 +50,8 @@ export interface BugLife extends Walker, Flier {
   readonly wide: number
   readonly long: number
   on: Footing
-  trunk: Trunk | null
+  /** …and where the ground is there. */
+  trunk: (Trunk & { y: number }) | null
   rock: Girth | null
   /** The middle of its rock, tree or flower, or where it came. */
   readonly around: { x: number; z: number }
@@ -98,7 +99,7 @@ export function newLife(
   env: Pick<Around, 'cfg' | 'rand'>,
 ): BugLife {
   const { cfg, rand } = env
-  const [a, h] = is.trunk ? [at.x, at.y] : [at.x, at.z]
+  const [a, h] = is.trunk ? [at.x, Math.max(at.y, is.trunk.y + is.long + OFF_GROUND)] : [at.x, at.z]
   const aloft = is.flier && is.place !== 'flowers'
   const b: BugLife = {
     ...is,
@@ -215,6 +216,8 @@ const RUN_LEAST = 0.3
 /** The most of a run on a trunk that goes round it (share of its length), and how far round its head may be there of its middle (rad): a longer one goes straighter. */
 const ASLANT = 0.7
 const OFF_SIDE = 0.6
+/** A trunk is climbed no lower than its own half length and this (blocks). */
+const OFF_GROUND = 0.12
 /** So many times half as long as the trunk is thick, it does not turn round on it but climbs down tail first. */
 const TOO_LONG = 1.3
 /** On a flower its body keeps within this share of the way to the rim. */
@@ -291,13 +294,13 @@ function aims(b: BugLife, env: Around): boolean {
   const { cfg, rand } = env
   if (b.trunk) {
     // up or down, now and then round to the side: aslant, a body across a thin trunk would stick out on both sides
-    const foot = b.home.y
     const run = cfg.trunkRun * (RUN_LEAST + rand() * (1 - RUN_LEAST))
     const side = (rand() * 2 - 1) * run * (rand() < 0.35 ? 1 : 0.5) * slant(b)
     const up = (rand() < 0.5 ? -1 : 1) * Math.sqrt(Math.max(0, run * run - side * side))
     const most = cfg.trunkRound / b.on.curve
-    const low = foot + Math.min(0, cfg.trunkLow - cfg.trunkHigh)
-    const high = foot + Math.max(0, cfg.trunkHigh - cfg.trunkLow)
+    // (its tail stays off the ground too)
+    const low = b.trunk.y + Math.max(cfg.trunkLow, b.long + OFF_GROUND)
+    const high = Math.max(low, b.trunk.y + cfg.trunkHigh)
     const a = Math.min(b.home.a + most, Math.max(b.home.a - most, b.a + side))
     const h = b.b + up > high || b.b + up < low ? b.b - up : b.b + up
     setOff(b, a, Math.min(high, Math.max(low, h)))

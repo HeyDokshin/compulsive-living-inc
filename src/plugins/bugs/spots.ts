@@ -16,7 +16,7 @@ export interface Spot {
   heading: number
   host: Entity | null
   on: Footing
-  trunk: Trunk | null
+  trunk: (Trunk & { y: number }) | null
   /** How thick its rock is. */
   rock: Girth | null
   /** The flower under it moves with the wind: it stands here, turned so. */
@@ -119,7 +119,7 @@ export function bugSpots(api: PluginApi, cfg: Config, rand: () => number) {
       // on a side that is seen, looking up it or down
       const round = rand() * (Math.PI / 2)
       const up = foot + cfg.trunkLow + rand() * Math.max(0, cfg.trunkHigh - cfg.trunkLow)
-      return spot(-round * girth.mean, up, foot, on, { host: e, trunk: { x, z }, heading: rand() < 0.7 ? 0 : Math.PI })
+      return spot(-round * girth.mean, up, foot, on, { host: e, trunk: { x, y: foot, z }, heading: rand() < 0.7 ? 0 : Math.PI })
     }
     if (place === 'rocks') {
       const e = near('rock', px, pz, side)

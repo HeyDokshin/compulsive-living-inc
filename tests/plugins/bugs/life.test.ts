@@ -78,7 +78,7 @@ describe('the life of an insect', () => {
       'beetle',
       'trees',
       'fly',
-      { on: { curve, height: () => 0 }, trunk: { x: 5, z: 9 }, around: { x: 5, z: 9 } },
+      { on: { curve, height: () => 0 }, trunk: { x: 5, y: 0, z: 9 }, around: { x: 5, z: 9 } },
       { x: 0, y: 0.7, z: 0, heading: 0 },
     )
     let [low, high, left, right] = [9, 0, 0, 0]
@@ -90,7 +90,8 @@ describe('the life of an insect', () => {
       right = Math.max(right, b.a)
     })
     expect(high - low).toBeGreaterThan(0.4)
-    expect(high).toBeLessThanOrEqual(0.7 + cfg.trunkHigh - cfg.trunkLow + 0.02)
+    expect(high).toBeLessThanOrEqual(cfg.trunkHigh + 0.02)
+    expect(low).toBeGreaterThanOrEqual(cfg.trunkLow - 0.02)
     expect(right - left).toBeGreaterThan(0.1)
     expect(Math.max(right, -left)).toBeLessThanOrEqual(cfg.trunkRound / curve + 0.03)
   })
@@ -184,7 +185,14 @@ describe('an insect in fright', () => {
   it('a long one goes nearly straight up its trunk and comes down tail first', () => {
     const { env } = world()
     const curve = 1 / 0.2
-    const b = bug(env, 'creeper', 'trees', 'run', { on: { curve, height: () => 0 }, trunk: { x: 0, z: 0 }, long: 0.34 }, { x: 0, y: 0.7, z: 0, heading: 0 })
+    const b = bug(
+      env,
+      'creeper',
+      'trees',
+      'run',
+      { on: { curve, height: () => 0 }, trunk: { x: 0, y: 0, z: 0 }, long: 0.34 },
+      { x: 0, y: 0.7, z: 0, heading: 0 },
+    )
     let [low, high] = [9, 0]
     run(b, env, 240, () => {
       low = Math.min(low, b.y)
@@ -192,6 +200,7 @@ describe('an insect in fright', () => {
       expect(Math.abs(b.heading)).toBeLessThan(0.5)
     })
     expect(high - low).toBeGreaterThan(0.3)
+    expect(low, 'its tail is off the ground').toBeGreaterThan(0.34)
   })
 
   it.each(['run', 'fly', 'hop', 'curl'] as const)('when its tree is felled it does not stay in the air (%s)', (mode) => {
@@ -202,7 +211,7 @@ describe('an insect in fright', () => {
       mode === 'hop' ? 'hopper' : 'beetle',
       'trees',
       mode,
-      { on, trunk: { x: 5, z: 9 }, cased: mode === 'fly' },
+      { on, trunk: { x: 5, y: 0, z: 9 }, cased: mode === 'fly' },
       { x: 0, y: 0.8, z: 0, heading: 0 },
     )
     run(b, env, 2)
