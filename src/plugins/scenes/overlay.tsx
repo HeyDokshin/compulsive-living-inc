@@ -1,5 +1,5 @@
 /** What a scene puts on the screen: the line being said, the card of a task, the button that skips it all. */
-import { t, ui, useEffect, voiceBlip, type PluginApi, type Services, type Signal } from '@sdk'
+import { t, ui, voiceBlip, type PluginApi, type Services, type Signal } from '@sdk'
 import type { Cast } from './script'
 
 export interface Line {
@@ -95,8 +95,6 @@ export function Overlay(props: {
 }
 
 function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scene: Services['cutscene:talk'] | undefined; onTyping: (on: boolean) => void }) {
-  // a new line: the box keeps its place, the text starts over
-  useEffect(() => () => onTyping(false), [])
   return (
     <div class="cl-scene">
       <ui.Dialogue
