@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { checkArc, checkCross, closingId, exchangeId, exchangeScenes, openingId, scenesOf, type ChapterText } from '../../../src/plugins/stories/script'
-import { advance, begin, close, freshArc, loadArc, progressOf, talkedWith, waysDone, type Circumstances, type Way } from '../../../src/plugins/stories/story'
+import {
+  advance,
+  anyWayDone,
+  begin,
+  close,
+  freshArc,
+  loadArc,
+  progressOf,
+  talkedWith,
+  waysDone,
+  type Circumstances,
+  type Way,
+} from '../../../src/plugins/stories/story'
 import { checkScript, SceneRunner } from '../../../src/plugins/scenes/script'
 
 const ways: Way[] = [
@@ -38,6 +50,14 @@ describe("a neighbour's story", () => {
     const s = freshArc()
     begin(s, 'c1', 'bad')
     expect(progressOf(s, ways[1]!, 1, now({ reachable: () => false }))).toEqual({ have: 1, need: 1 })
+  })
+  it('a visit that decides the ending is never passed for free, and the map says the same as the talk', () => {
+    const s = freshArc()
+    begin(s, 'c3', 'good')
+    const nowhere = now({ reachable: () => false })
+    const last: Way[] = [{ do: 'visit', place: 'pond', count: 1, ending: 'a' }]
+    expect([waysDone(s, last, nowhere), anyWayDone(s, last, nowhere)]).toEqual([[], false])
+    expect([waysDone(s, ways, nowhere), anyWayDone(s, ways, nowhere)]).toEqual([[1], true])
   })
   it('goes on after any answer, counts an answer once, and ends by the deed', () => {
     const s = freshArc()

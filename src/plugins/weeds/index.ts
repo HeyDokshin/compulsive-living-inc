@@ -84,7 +84,8 @@ export default definePlugin({
       grow(growToday(byCell.size, cfg.perDay, cfg.max), day)
     }
     api.events.on('session:started', () => {
-      if (!api.save.hasData && onIsland()) grow(Math.min(cfg.start, cfg.max), api.time.dayIndex)
+      // (no data also when it could not be read: the weeds are there all the same)
+      if (!api.save.hasData && !byCell.size && onIsland()) grow(Math.min(cfg.start, cfg.max), api.time.dayIndex)
     })
     api.events.on('time:day', ({ dayIndex }) => morning(dayIndex))
     api.events.on('interior:changed', ({ id }) => {

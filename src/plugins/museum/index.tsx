@@ -378,7 +378,7 @@ export default definePlugin({
     const place = () => {
       // on the ground level only: buildings never go on raised land
       const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
-      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec)
+      const plot = api.placement.find({ x: api.placement.sizeX / 2 - cfg.width / 2, z: api.placement.sizeZ / 2 - cfg.depth / 2 }, spec)
       if (!plot) {
         api.log.warn('no flat plot for the museum on this island')
         return null

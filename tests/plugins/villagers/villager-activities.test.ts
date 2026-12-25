@@ -25,6 +25,7 @@ function village(schedule: Array<[number, number, string]>) {
   const home = g.spawn({ villagerHome: { id: 'v:mila' }, transform: { x: 30.5, y: 4, z: 30.5, rotY: 0 } } as never)
   const npc = g.spawn({ villager: { id: 'v:mila' }, biped: { speed: 0 }, transform: { x: 12.5, y: 4, z: 12.5, rotY: 0 } } as never)
   const one = <T>(value: T) => ({ get: () => value }) as never
+  Object.assign(g.api, { placement: { sizeX: 64, sizeZ: 64 } })
   const routine = setupRoutine(new Proxy(g.api, { get: (o, k) => (k in o ? o[k as never] : nothing) }) as never, {
     cfg: Config.parse({}),
     defs: one({ id: 'v:mila', personality: 'p:calm', she: true }),
@@ -62,7 +63,7 @@ it("the game's own go by their short names, and an activity nobody knows is a st
   const plaza = village([[0, 24, 'plaza']])
   expect(plaza.g.registry('villagers:activities').ids().sort()).toEqual(['villagers:own', 'villagers:plaza', 'villagers:shore', 'villagers:visit'])
   plaza.brain()
-  // the plaza is south of the island's middle (64 × 64)
+  // the plaza is south of the island's middle (the island is 64 × 64)
   expect(plaza.asked).toHaveLength(1)
   expect(Math.hypot(plaza.asked[0]!.to.x - 32, plaza.asked[0]!.to.z - 38)).toBeLessThan(9)
 

@@ -650,24 +650,25 @@ export default definePlugin({
           api.ui.toast(p.goal.locked)
           return false
         }
-        const first = !progress.goals.includes(p.id)
-        if (first) {
-          progress.goals.push(p.id)
-          touched()
-        }
-        void finish(p, first)
+        const told = progress.goals.includes(p.id) ? undefined : reach(p)
+        void play(p, 'story').then(told)
         return true
       },
     })
-    const finish = async (p: PlaceDef, first: boolean) => {
-      await play(p, 'story')
-      if (first) {
-        if (p.goal.reward.bells && api.services.find('economy:wallet')) {
-          api.services.find('economy:wallet')?.add(p.goal.reward.bells)
-          api.ui.notify(t('exp.reward', { n: formatNumber(p.goal.reward.bells) }), { icon: p.icon })
-        }
-        api.events.emit('expeditions:finished', { place: p.id })
-        void api.save.saveNow()
+    /**
+     * The goal is reached for the first time: kept and paid for at once, for the game may be closed during the story.
+     * What to say of it once the story is told.
+     */
+    const reach = (p: PlaceDef): (() => void) => {
+      progress.goals.push(p.id)
+      touched()
+      const { bells } = p.goal.reward
+      const wallet = api.services.find('economy:wallet')
+      if (bells) wallet?.add(bells)
+      api.events.emit('expeditions:finished', { place: p.id })
+      void api.save.saveNow()
+      return () => {
+        if (bells && wallet) api.ui.notify(t('exp.reward', { n: formatNumber(bells) }), { icon: p.icon })
       }
     }
     const catchAt = (kind: 'fish' | 'bug') => (ctx: { actor: Entity; x: number; z: number }) => {

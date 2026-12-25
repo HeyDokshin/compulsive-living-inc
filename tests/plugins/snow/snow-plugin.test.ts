@@ -15,6 +15,7 @@ function withSnow() {
   // (the plugin's own settings, as it reads them)
   let cfg!: { bury: number }
   Object.assign(g.api, {
+    placement: { sizeX: 64, sizeZ: 64 },
     config: { define: (schema: { parse(v: unknown): typeof cfg }) => (cfg = schema.parse({})) },
     save: { hasData: false, register: (s: Saver) => void savers.push(s) },
     render: {

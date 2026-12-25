@@ -166,6 +166,8 @@ function island(seed = 7) {
         }),
     },
     placement: {
+      sizeX: W,
+      sizeZ: D,
       mark: () => {},
       clear: () => {},
       fits,
@@ -829,6 +831,38 @@ it('credits one conversation to the selected project when several are underway',
   i.talk('neighbour')
   expect(i.state(garden.id).helpers).toEqual(['neighbour'])
   expect(i.state().helpers).toHaveLength(0)
+})
+
+describe('while the player is in a room', () => {
+  const GARDEN = 'projects:greenhouse'
+  const selected = () => {
+    i.read()
+    const board = i.board()
+    board.select(board.choices.find((p) => p.id === GARDEN)!)
+  }
+  it('a talk in a neighbour’s home helps a project with a site as one outdoors does', () => {
+    selected()
+    i.in()
+    i.talk('neighbour')
+    expect(i.state(GARDEN)).toMatchObject({ helpers: ['neighbour'], given: stage(0, GARDEN).accepts.find((a) => a.do === 'talk')!.worth })
+    expect(i.state(GARDEN).blocked).toBeUndefined()
+  })
+  it('a site found blocked outdoors stays so: the talk counts and tells nothing of the ground', () => {
+    selected()
+    i.state(GARDEN).blocked = true
+    i.in()
+    i.talk('neighbour')
+    expect(i.state(GARDEN)).toMatchObject({ helpers: ['neighbour'], blocked: true })
+  })
+  it('the ground kept for a building is still kept: nothing comes up on it by itself', () => {
+    selected()
+    i.talk('neighbour')
+    const { x, y, z } = i.state(GARDEN).site!.entrance
+    const kept = () => i.hooks.run('place:blocked', false, { x, y, z })
+    expect(kept()).toBe(true)
+    i.in()
+    expect(kept()).toBe(true)
+  })
 })
 
 it('does not celebrate a trail deck when world edits are refused', () => {

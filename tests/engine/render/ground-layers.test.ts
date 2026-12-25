@@ -13,7 +13,7 @@ function cover() {
   const c = new GroundCover(uniforms, island as never, atlas as never, palette as never)
   uniforms.terrain.uSnow.value = 1
   uniforms.terrain.uSnowDepth.value = 0.3
-  return { c, u: uniforms.fields }
+  return { c, u: uniforms.fields, island }
 }
 
 describe('layers of the ground', () => {
@@ -82,6 +82,30 @@ describe('layers of the ground', () => {
     c.setLayer('d', null)
     c.setLayer('e', { map: map(), dry: true })
     expect(u.uFieldsDry.value).toEqual([0, 0, 0, 1])
+  })
+
+  it('an island of another size: the maps of the old one make way for its own, whoever brings theirs first', () => {
+    const { c, u, island } = cover()
+    const sized = (size: number) => ({ sizeX: size, sizeZ: size, data: new Uint8Array(size * size) })
+    Object.assign(island.world, { sizeX: SIZE, sizeZ: SIZE })
+    c.setLayer('a:trail', { map: sized(SIZE), bare: true })
+    c.setLayer('b:roof', { map: sized(SIZE), dry: true })
+    c.setLayer('c:shovel', { map: sized(SIZE), snowClear: true })
+    Object.assign(island.world, { sizeX: 6, sizeZ: 6 })
+    c.setLayer('b:roof', { map: sized(6), dry: true })
+    expect(u.uFieldsSize.value).toEqual([6, 6])
+    // what the others drew was the old island's
+    expect([u.uFieldsBare.value, u.uFieldsClear.value]).toEqual([
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ])
+    c.layerChanged('c:shovel')
+    c.setLayer('a:trail', { map: sized(6), bare: true })
+    c.setLayer('c:shovel', { map: sized(6), snowClear: true })
+    expect([u.uFieldsBare, u.uFieldsClear, u.uFieldsDry].map((f) => f.value.reduce((n, v) => n + v, 0))).toEqual([1, 1, 1])
+    // a map of no size of the island's is refused, and takes nobody's place
+    expect(() => c.setLayer('mod:ash', { map: sized(4) })).toThrow(/"mod:ash".*island's size/)
+    expect(u.uFieldsSize.value).toEqual([6, 6])
   })
 
   it('what stands in the snow is looked at again when a layer that moves the snow changes, not one that changes by steps', () => {
