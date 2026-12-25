@@ -2,6 +2,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Camera,
+  Color,
   DynamicDrawUsage,
   FramebufferTexture,
   GLSL3,
@@ -9,12 +10,15 @@ import {
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
   LinearFilter,
+  LinearSRGBColorSpace,
   Mesh,
   RawShaderMaterial,
   Scene,
   Uniform,
   Vector2,
+  Vector4,
   WebGLRenderTarget,
+  type Texture,
   type WebGLRenderer,
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
@@ -31,7 +35,7 @@ in vec3 position;
 out vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`
 
-/** A small blurred copy of the picture: 13 bilinear taps, each already the mean of four pixels. */
+/** A blur of 13 bilinear taps `uSpread` texels apart: once from the picture into a small copy, once more over that. */
 const FROST_FRAG = /* glsl */ `
 precision highp float;
 uniform sampler2D uScene;
@@ -50,6 +54,8 @@ void main() {
       + texture(uScene, vUv + vec2(0.0, 2.0 * s.y)).rgb + texture(uScene, vUv - vec2(0.0, 2.0 * s.y)).rgb) * 0.06;
   outColor = vec4(c, 1.0);
 }`
+
+const blurTarget = (name: string) => named(new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }), name)
 
 /** One quad per shape, turned with it (a pixel wider for the anti-aliased edge); positions in buffer pixels. */
 const GLASS_VERT = /* glsl */ `
@@ -71,21 +77,19 @@ void main() {
 }`
 
 /**
- * The lens, after Figma's Glass effect. The pane is `uDepth` px thick: within that distance of the
- * rim its surface curves down (a quarter circle), so a shape thinner than twice the depth is curved
- * all over. Where it slopes, what is behind is drawn from up to `uRefract × uDepth` px further in,
- * each colour a little differently (dispersion). The picture behind is frosted by `frost` px;
- * over a bright one the pane darkens (`uShade`: how much at white, from which brightness on);
- * light from `uLight` catches the slopes facing it (and, weaker, the ones opposite); a fine noise
- * of dark and light grains lies over it.
+ * The lens. Within `uDepth` px of the rim the surface curves down (a quarter circle), the rest is
+ * flat: there what is behind is only frosted, in the band it is drawn from up to `uRefract × uDepth`
+ * px further in and clearer, each colour a little differently (dispersion). Milk (`uTint`) lies in
+ * it, more over a dark ground: the pane is never darker than `uFloor`. Light from `uLight` draws a
+ * bright line along the rim facing it, a weaker one opposite, and a cool shade inside the far rim.
  */
 const GLASS_FRAG = /* glsl */ `
 precision highp float;
 uniform sampler2D uScene;
 uniform sampler2D uFrost;
 uniform vec2 uSize;
-uniform float uDepth, uRefract, uDisperse, uFrostAmount, uShine, uNoise, uScale;
-uniform vec2 uShade;
+uniform float uDepth, uRefract, uDisperse, uFrostAmount, uVivid, uFloor, uShine, uRim, uScale;
+uniform vec4 uTint;
 uniform vec2 uLight;
 in vec2 vPix;
 flat in vec4 vShape;
@@ -97,9 +101,7 @@ float box(vec2 p, vec2 b, float r) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 
-float grain(vec2 p) {
-  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-}
+const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
 void main() {
   // into the shape's own frame (it may be turned)
@@ -126,23 +128,26 @@ void main() {
   vec2 ub = uv + bend * (1.0 - uDisperse);
   vec3 sharp = vec3(texture(uScene, ur).r, texture(uScene, ug).g, texture(uScene, ub).b);
   vec3 soft = vec3(texture(uFrost, ur).r, texture(uFrost, ug).g, texture(uFrost, ub).b);
-  vec3 col = mix(sharp, soft, uFrostAmount);
-  // over snow or bright sand the pane is darker, so white labels on it still read
-  col *= 1.0 - uShade.x * smoothstep(uShade.y, 1.0, dot(soft, vec3(0.299, 0.587, 0.114)));
-  // light on the slopes: strong facing it, half as strong on the far side, a hairline all round
+  vec3 col = mix(sharp, soft, uFrostAmount * (1.0 - 0.85 * smoothstep(0.05, 0.6, slope)));
+  col = max(mix(vec3(dot(col, LUMA)), col, uVivid), 0.0);
+  // the milk: a little over a bright ground, as much as the floor asks for over a dark one; thinner at the rim
+  float ground = dot(soft, LUMA);
+  float need = (uFloor - ground) / max(dot(uTint.rgb, LUMA) - ground, 0.05);
+  col = mix(col, uTint.rgb, clamp(max(uTint.a, need), 0.0, 1.0) * (1.0 - 0.55 * slope));
+  // the light on the rim: a line a pixel and a half wide, a soft glow inside it, a cool shade across from it
   float facing = dot(n, uLight);
-  float lit = max(facing, 0.0) + 0.5 * max(-facing, 0.0);
-  float hair = 1.0 - smoothstep(0.0, 1.5 * uScale, -d);
-  col += uShine * (slope * slope * lit * 1.6 + hair * (0.35 + 0.65 * lit));
-  // grains of a CSS pixel: half darker, half lighter
-  float g = grain(floor(vPix / max(uScale, 1.0)));
-  col = mix(col, vec3(step(0.5, g)), uNoise * abs(g - 0.5) * 2.0);
+  float line = 1.0 - smoothstep(0.6 * uScale, 1.9 * uScale, -d);
+  float lit = max(facing, 0.0);
+  float far = max(-facing, 0.0);
+  col = mix(col, vec3(0.30, 0.42, 0.58), uRim * slope * (0.35 + 0.65 * far));
+  col += uShine * 0.35 * slope * lit * lit;
+  col = mix(col, vec3(1.0), uShine * line * (0.25 + 0.75 * max(lit * lit, 0.6 * far * far)));
   outColor = vec4(col, clamp(0.5 - d, 0.0, 1.0) * opacity);
 }`
 
 /**
  * Liquid glass over the finished picture (any pipeline): the frame on screen is copied into a
- * texture on the GPU (no read back), a small frosted copy is made of it, and every shape is drawn
+ * texture on the GPU (no read back), a small frosted copy is made of it in two blurs, and every shape is drawn
  * as a lens of that copy straight onto the screen. Costs nothing while no shape shows.
  */
 export class GlassPass {
@@ -150,6 +155,8 @@ export class GlassPass {
   readonly shapes = new Float32Array(GLASS_MAX * GLASS_STRIDE)
   private picture: FramebufferTexture | null = null
   private frost: WebGLRenderTarget | null = null
+  /** The first of the two blurs, which the frost is made from. */
+  private small: WebGLRenderTarget | null = null
   private camera = new Camera()
   private frostScene = new Scene()
   private glassScene = new Scene()
@@ -194,9 +201,11 @@ export class GlassPass {
         uRefract: new Uniform(0),
         uDisperse: new Uniform(0),
         uFrostAmount: new Uniform(0),
+        uVivid: new Uniform(1),
+        uTint: new Uniform(new Vector4()),
+        uFloor: new Uniform(0),
         uShine: new Uniform(0),
-        uNoise: new Uniform(0),
-        uShade: new Uniform(new Vector2(0, 0.5)),
+        uRim: new Uniform(0),
         uScale: new Uniform(1),
         uLight: new Uniform(new Vector2(0, 1)),
       },
@@ -214,22 +223,23 @@ export class GlassPass {
   apply(cfg: GlassConfig): void {
     this.cfg = cfg
     if (!cfg.enabled) {
-      this.picture?.dispose()
-      this.picture = null
-      this.frost?.dispose()
-      this.frost = null
+      this.free()
       this.frostMaterial.uniforms.uScene!.value = null
       this.glassMaterial.uniforms.uScene!.value = null
       this.glassMaterial.uniforms.uFrost!.value = null
     }
     const u = this.glassMaterial.uniforms
     u.uRefract!.value = cfg.refraction
-    // Figma's dispersion 1 parts the colours by about a fifth of the bend
+    // a dispersion of 1 parts the colours by about a fifth of the bend
     u.uDisperse!.value = cfg.dispersion * 0.2
     u.uFrostAmount!.value = Math.min(1, cfg.frost / 2)
     u.uShine!.value = cfg.lightIntensity
-    u.uNoise!.value = cfg.noise
-    ;(u.uShade!.value as Vector2).set(cfg.brightShade, cfg.brightFrom)
+    u.uVivid!.value = cfg.vivid
+    u.uRim!.value = cfg.rim
+    u.uFloor!.value = cfg.floor
+    // the picture is on screen already: the colour goes in as it is written
+    const tint = new Color().setStyle(cfg.tint, LinearSRGBColorSpace)
+    ;(u.uTint!.value as Vector4).set(tint.r, tint.g, tint.b, cfg.tintAmount)
     // the angle counts from the right, counter-clockwise (y up in the buffer)
     const a = (cfg.lightAngle * Math.PI) / 180
     ;(u.uLight!.value as Vector2).set(Math.cos(a), Math.sin(a))
@@ -245,24 +255,23 @@ export class GlassPass {
     const w = canvas.width
     const h = canvas.height
     if (w <= 0 || h <= 0) return
-    if (!this.frost || !this.picture || this.picture.image.width !== w || this.picture.image.height !== h) {
+    if (!this.frost || !this.small || !this.picture || this.picture.image.width !== w || this.picture.image.height !== h) {
       this.picture?.dispose()
       this.picture = new FramebufferTexture(w, h)
       this.picture.minFilter = this.picture.magFilter = LinearFilter
-      if (!this.frost) {
-        this.frost = named(new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }), 'glass.frost')
-        this.glassMaterial.uniforms.uFrost!.value = this.frost.texture
-      }
-      this.frost.setSize(Math.max(1, Math.ceil(w / FROST_DOWN)), Math.max(1, Math.ceil(h / FROST_DOWN)))
+      this.small ??= blurTarget('glass.small')
+      this.frost ??= blurTarget('glass.frost')
+      const sw = Math.max(1, Math.ceil(w / FROST_DOWN))
+      const sh = Math.max(1, Math.ceil(h / FROST_DOWN))
+      this.small.setSize(sw, sh)
+      this.frost.setSize(sw, sh)
       this.size.set(w, h)
-      this.frostMaterial.uniforms.uTexel!.value.set(1 / w, 1 / h)
-      this.frostMaterial.uniforms.uScene!.value = this.glassMaterial.uniforms.uScene!.value = this.picture
+      this.glassMaterial.uniforms.uScene!.value = this.picture
+      this.glassMaterial.uniforms.uFrost!.value = this.frost.texture
     }
     const u = this.glassMaterial.uniforms
     u.uDepth!.value = this.cfg.depth * scale
     u.uScale!.value = scale
-    // the 13 taps reach two spreads out, on a picture already four times smaller (itself a blur)
-    this.frostMaterial.uniforms.uSpread!.value = Math.max(0.5, (this.cfg.frost * scale) / 2)
     this.buffer.clearUpdateRanges()
     this.buffer.addUpdateRange(0, count * GLASS_STRIDE)
     this.buffer.needsUpdate = true
@@ -271,9 +280,10 @@ export class GlassPass {
     const target = renderer.getRenderTarget()
     const autoClear = renderer.autoClear
     renderer.setRenderTarget(null)
-    renderer.copyFramebufferToTexture(this.picture!)
-    renderer.setRenderTarget(this.frost)
-    renderer.render(this.frostScene, this.camera)
+    renderer.copyFramebufferToTexture(this.picture)
+    // small first, the taps close enough to miss no pixel (a leaf of grass would shimmer), then wide on what is already smooth
+    this.blur(renderer, this.picture, w, h, FROST_DOWN / 3, this.small)
+    this.blur(renderer, this.small.texture, this.small.width, this.small.height, Math.max(0.25, (this.cfg.frost * scale) / 2 / FROST_DOWN), this.frost)
     renderer.setRenderTarget(null)
     renderer.autoClear = false
     renderer.render(this.glassScene, this.camera)
@@ -281,9 +291,24 @@ export class GlassPass {
     renderer.setRenderTarget(target)
   }
 
-  dispose(): void {
+  private blur(renderer: WebGLRenderer, from: Texture, w: number, h: number, spread: number, to: WebGLRenderTarget): void {
+    const u = this.frostMaterial.uniforms
+    u.uScene!.value = from
+    ;(u.uTexel!.value as Vector2).set(1 / w, 1 / h)
+    u.uSpread!.value = spread
+    renderer.setRenderTarget(to)
+    renderer.render(this.frostScene, this.camera)
+  }
+
+  private free(): void {
     this.picture?.dispose()
+    this.small?.dispose()
     this.frost?.dispose()
+    this.picture = this.small = this.frost = null
+  }
+
+  dispose(): void {
+    this.free()
     this.frostGeo.dispose()
     this.geometry.dispose()
     this.frostMaterial.dispose()

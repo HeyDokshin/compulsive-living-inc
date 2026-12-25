@@ -59,7 +59,7 @@ const panel = {
   gridTemplateColumns: 'minmax(0,1fr)',
   gap: '12px',
   width: 'min(580px,88vw)',
-  maxHeight: '66vh',
+  maxHeight: 'calc(66 * var(--ui-vh))',
   overflowY: 'auto' as const,
   padding: '6px',
 }

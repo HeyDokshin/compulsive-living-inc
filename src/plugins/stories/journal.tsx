@@ -44,7 +44,7 @@ export function Journal(props: Props) {
           )
         })}
       </div>
-      <div style={{ ...column, gap: '14px', maxHeight: '58vh', overflowY: 'auto' }}>
+      <div style={{ ...column, gap: '14px', maxHeight: 'calc(58 * var(--ui-vh))', overflowY: 'auto' }}>
         <Intro {...props} arc={a} />
         {chapters.map((ch, i) => (
           <Chapter key={ch.id} {...props} arc={a} ch={ch} n={i} />

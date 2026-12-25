@@ -2,7 +2,7 @@
 import { t, type Signal } from '@sdk'
 
 const CSS = `
-.cl-intro-bars::before, .cl-intro-bars::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #120c14;
+.cl-intro-bars::before, .cl-intro-bars::after { content: ''; position: absolute; left: 0; right: 0; height: calc(9 * var(--ui-vh)); background: #120c14;
   animation: cl-intro-bar .9s ease-out both; }
 .cl-intro-bars::before { top: 0; } .cl-intro-bars::after { bottom: 0; }
 @keyframes cl-intro-bar { from { transform: scaleY(0); } }
@@ -12,7 +12,7 @@ const CSS = `
 .cl-intro-title small { display: block; font: 800 15px var(--ui-font); letter-spacing: .32em; text-transform: uppercase; opacity: .9; }
 .cl-intro-title b { display: block; font: 900 clamp(34px, 6.4vw, 64px) var(--ui-font); margin-top: 6px; }
 @keyframes cl-intro-title { from { opacity: 0; transform: translate(-50%, 10px); letter-spacing: .04em; } }
-.cl-intro-skip { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right)); bottom: calc(9vh + 14px); pointer-events: auto; border: 0;
+.cl-intro-skip { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right)); bottom: calc(9 * var(--ui-vh) + 14px); pointer-events: auto; border: 0;
   border-radius: 999px; padding: 8px 14px; background: rgba(255, 255, 255, .18); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; }
 .cl-intro-skip:hover { background: rgba(255, 255, 255, .3); }
 .cl-ui[data-touch] .cl-intro-skip { padding: 12px 18px; }

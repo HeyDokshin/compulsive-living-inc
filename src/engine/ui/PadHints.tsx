@@ -8,7 +8,7 @@ export function PadHints({ host }: { host: UiHost }) {
   if (host.device.value !== 'gamepad') return null
   const typing = !!host.keyboard.value
   return (
-    <div class="cl-padhints" aria-hidden="true">
+    <div class="cl-padhints cl-lg" aria-hidden="true">
       <b>{keyName(PAD_CONFIRM)}</b> {t('выбрать')}
       <b>{keyName(PAD_BACK)}</b> {t(typing ? 'стереть' : 'назад')}
       {typing && (

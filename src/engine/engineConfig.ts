@@ -13,6 +13,7 @@ import { titleConfig } from './engineConfig/title'
 import { placementConfig } from './engineConfig/placement'
 import { modsConfig } from './engineConfig/mods'
 import { saveConfig } from './engineConfig/save'
+import { uiConfig } from './engineConfig/ui'
 import { debugConfig } from './engineConfig/debug'
 
 export { WorldConfigSchema, type WorldConfig } from './engineConfig/world'
@@ -36,6 +37,7 @@ export const EngineConfigSchema = z.object({
   placement: placementConfig,
   mods: modsConfig,
   save: saveConfig,
+  ui: uiConfig,
   debug: debugConfig,
 })
 

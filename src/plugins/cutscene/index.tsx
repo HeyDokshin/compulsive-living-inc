@@ -384,7 +384,7 @@ export default definePlugin({
 
     // --- black bars --------------------------------------------------------------------------------
     api.ui.slot('screen', () => {
-      const h = `${(bars.value ? cfg.bars : 0) * 100}vh`
+      const h = `calc(${(bars.value ? cfg.bars : 0) * 100} * var(--ui-vh))`
       const bar = { position: 'absolute', left: 0, right: 0, height: h, background: '#120d14', transition: 'height 0.6s ease' } as const
       return (
         <>

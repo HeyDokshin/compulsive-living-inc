@@ -20,7 +20,7 @@ export function Editor({ desk }: { desk: Desk }) {
 
   return (
     <div
-      style={{ ...column, gap: '12px', width: 'min(560px, 92vw)', maxHeight: '74vh', overflowY: 'auto' }}
+      style={{ ...column, gap: '12px', width: 'min(560px, 92vw)', maxHeight: 'calc(74 * var(--ui-vh))', overflowY: 'auto' }}
       onPointerUp={() => setBrush(null)}
       onPointerLeave={() => setBrush(null)}
     >

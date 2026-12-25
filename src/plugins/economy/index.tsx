@@ -367,7 +367,7 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(520px, 86vw)' }}>
       {counts.length ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '50vh', overflowY: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: 'calc(50 * var(--ui-vh))', overflowY: 'auto' }}>
           {counts.map(({ id, count: n, index, finish }) => (
             <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <ui.ItemSlot finish={finish} icon={api.ui.itemIcon(id)} count={n} />

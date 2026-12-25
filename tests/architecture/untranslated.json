@@ -20,7 +20,6 @@
     "src/engine/time/calendar.ts": 50,
     "src/engine/ui/FinishPicker.tsx": 11,
     "src/engine/ui/PadKeyboard.tsx": 4,
-    "src/engine/ui/theme.ts": 1,
     "src/plugins/administration/index.tsx": 3,
     "src/plugins/ambience/index.ts": 1,
     "src/plugins/boulders/index.ts": 2,

@@ -3,6 +3,9 @@
  * (the engine's viewModes). A key, a pad button and a button by the clock go round the three; the
  * view is how the island is looked at — it moves nobody and is not saved with the island.
  */
+import eye from './assets/view-eye.svg'
+import level from './assets/view-level.svg'
+import top from './assets/view-top.svg'
 import { nextView, registerStrings, signal, t, ui, type PluginApi, type ViewMode } from '@sdk'
 
 registerStrings('ru', {
@@ -20,7 +23,7 @@ registerStrings('en', {
   'hud.view.eye': 'First-person view',
 })
 
-const ICONS: Record<ViewMode, string> = { top: '🗺️', level: '🌅', eye: '👀' }
+const ICONS: Record<ViewMode, string> = { top, level, eye }
 
 export function setupView(api: PluginApi) {
   const camera = api.render.camera
@@ -49,9 +52,7 @@ export function setupView(api: PluginApi) {
       !indoors.value &&
       api.input.device.value !== 'gamepad' && (
         <ui.DockButton title={t('hud.view.button', { name: t(`hud.view.${mode.value}`), key: api.input.keyLabel(key) })} place="view" onClick={turn}>
-          <span data-view={mode.value} style={{ fontSize: '18px', lineHeight: '24px' }}>
-            {ICONS[mode.value]}
-          </span>
+          <img class="cl-icon" data-view={mode.value} src={ICONS[mode.value]} width={24} height={24} alt="" />
         </ui.DockButton>
       ),
     { order: 11 },

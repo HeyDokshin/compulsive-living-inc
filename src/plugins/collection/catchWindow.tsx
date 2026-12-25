@@ -131,7 +131,7 @@ function Actions({ api, flow, s }: { api: PluginApi; flow: CatchFlow; s: Shot })
   }
 }
 const style = `
-.catch-shot{width:min(510px,90vw);max-height:88vh;overflow:auto;border-radius:32px;background:#fff9e7;color:#443925;text-align:center;box-shadow:0 18px 50px #092a3955}
+.catch-shot{width:min(510px,90vw);max-height:calc(88 * var(--ui-vh));overflow:auto;border-radius:32px;background:#fff9e7;color:#443925;text-align:center;box-shadow:0 18px 50px #092a3955}
 .catch-stage{padding:22px 18px 16px;color:#fffce6;background:radial-gradient(ellipse at 50% 60%,#389b95,#145761 85%);position:relative;overflow:hidden}
 .catch-shot:not(.discovery) .catch-stage{background:radial-gradient(ellipse at 50% 20%,#448b99,#264264)}
 .catch-shot:not(.discovery) .catch-stage:before{background:repeating-radial-gradient(ellipse at center,#d9f5ff25 0 1px,transparent 2px 30px);animation:catch-in .36s ease-out}
@@ -143,7 +143,7 @@ const style = `
 .catch-model canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 5px #092b3845)}
 .catch-note{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:18px 20px 24px;animation:catch-in .3s ease-out}
 .catch-note p{margin:0 0 6px;width:100%;font-size:17px}
-.catch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));width:100%;gap:6px;max-height:30vh;overflow:auto;padding:5px}
+.catch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));width:100%;gap:6px;max-height:calc(30 * var(--ui-vh));overflow:auto;padding:5px}
 .catch-grid button{display:flex;align-items:center;gap:8px;text-align:left;border:0;border-radius:14px;background:#eee6d0;color:inherit;cursor:pointer;padding:6px;font:inherit;font-size:14px}
 .catch-grid button:hover,.catch-grid button:focus{background:#ffdf85}
 @keyframes catch-rays{to{transform:rotate(360deg)}}

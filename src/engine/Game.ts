@@ -44,6 +44,7 @@ import { Audio } from './audio/Audio'
 import { Particles } from './fx/Particles'
 import { ViewCulled } from './render/ViewCulled'
 import { createLogger } from './util/log'
+import { fitUiScale } from './ui/scale'
 import { ClockPill, DateCard } from './time/Clock'
 import { RoomTransit } from './session/RoomTransit'
 import { GameCore } from './GameCore'
@@ -189,6 +190,9 @@ export class Game extends GameCore {
         this.ui.touch.value = this.input.device.value === 'touch'
       }),
     )
+    const fit = () => fitUiScale(this.engineConfig.ui.autoScale)
+    window.addEventListener('resize', fit)
+    this.disposers.push(() => window.removeEventListener('resize', fit))
     this.ui.onWindow = (id, open) => this.events.emit(open ? 'ui:opened' : 'ui:closed', { id })
     this.camera.onZoom = () => this.panel.refresh()
     for (const c of builtinCommands(this)) this.commands.register({ ...c, id: `debug:${c.name}` }, 'engine')
@@ -410,6 +414,7 @@ export class Game extends GameCore {
     Object.assign(this.input.repeat, c.pad.repeat)
     this.input.deadzone = c.pad.deadzone
     this.panel.visible = c.debug.showPanel
+    fitUiScale(c.ui.autoScale)
   }
 
   private wireEvents(): void {
