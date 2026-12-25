@@ -78,6 +78,8 @@ export const GROUND_CLIFF = `
             vec3 over = beside < bedEnd ? vec3(way.x, 0.0, way.y) / max(length(way), 1e-3) : vec3(0.0, up > 0.5 ? 1.0 : -1.0, 0.0);
             groundBump += (over * rounded * 0.9 + lean * seen) * stony;
             drawnRelief += smoothstep(0.0, 0.07, joint) * 0.6 * seen * stony * (1.0 - uDetailNormalsOn);
+            // (pale ground, sand, sets into a sandstone: no whiter than its loose top)
+            rock *= mix(vec3(1.0), vec3(0.5, 0.42, 0.42), smoothstep(0.22, 0.45, dot(diffuseColor.rgb, vec3(0.3333))));
             rock = mix(vec3(1.0), rock, stony);
           }
           // the soil the turf grows in, crumbling over the first stones
