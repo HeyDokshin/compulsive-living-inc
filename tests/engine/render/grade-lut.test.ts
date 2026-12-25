@@ -35,6 +35,10 @@ describe('grade LUT', () => {
     const light = gradeColor(0.9, 0.9, 0.9, split, out).slice()
     expect(dark[2]).toBeGreaterThan(dark[0]!)
     expect(light[0]).toBeGreaterThan(light[2]!)
+    // black stays black: a tint laid there turns dark hair violet
+    expect(gradeColor(0, 0, 0, split, out).slice()).toEqual([0, 0, 0])
+    const hair = gradeColor(0.14, 0.07, 0.04, split, out)
+    expect(hair[0]).toBeGreaterThan(hair[2])
   })
 
   it('stays within 0..1 and keys on every setting', () => {

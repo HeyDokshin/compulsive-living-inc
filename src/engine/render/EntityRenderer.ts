@@ -1,25 +1,8 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { FinishMaterials } from '../models/finishMaterial'
-import {
-  BoxGeometry,
-  CanvasTexture,
-  AlwaysStencilFunc,
-  GreaterDepth,
-  type InstancedMesh,
-  KeepStencilOp,
-  Mesh,
-  NotEqualStencilFunc,
-  ReplaceStencilOp,
-  type Material,
-  MeshBasicMaterial,
-  MeshLambertMaterial,
-  SRGBColorSpace,
-  type Object3D,
-  type Scene,
-  SkinnedMesh,
-} from 'three'
+import { BoxGeometry, CanvasTexture, type InstancedMesh, Mesh, type Material, MeshLambertMaterial, SRGBColorSpace, type Object3D, type Scene } from 'three'
 import { setFurBudget } from './furLod'
-import { ghostOpacity } from './ghost'
+import { countNodes, disposeGhost, Ghosts } from './ghost'
 import { follow } from '../models/motion'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
@@ -52,11 +35,8 @@ export class EntityRenderer {
   private boxGeometries = new Map<string, BoxGeometry>()
   private boxFinishes = new FinishMaterials()
   private boxMaterials = new Map<string, MeshLambertMaterial>()
-  private silhouetteMaterials = new Map<string, MeshBasicMaterial>()
-  private silhouetted = new WeakSet<Mesh>()
-  /** Stencil-writing clones of entity materials, so silhouettes ignore the entity's own parts. */
-  private stencilWriters = new WeakMap<Material, Material>()
-  private stencilWriterList: Material[] = []
+  /** Characters show through what hides them. */
+  readonly ghosts: Ghosts
   private models: ReturnType<typeof modelQuery>
   private placed: ReturnType<typeof placedQuery>
   private blobs: BlobBatch
@@ -71,6 +51,7 @@ export class EntityRenderer {
     /** The world being drawn (the ground under blob shadows). */
     public world: VoxelWorld,
   ) {
+    this.ghosts = new Ghosts(uniforms)
     this.models = modelQuery(entities)
     this.placed = placedQuery(entities)
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
@@ -129,10 +110,6 @@ export class EntityRenderer {
   lit: LitZones | null = null
   /** Camera focus XZ used for tree/bush LOD and character fur-shell distance LOD. */
   focusX = 0
-  /** Characters show through what hides them (not while the camera films a scene). */
-  ghosts = true
-  /** Is the picture blended in linear light (see `ghostOpacity`)? */
-  linearGhosts = false
   /** Seconds a character takes to turn. */
   turnTime = 0
   /** Seconds to crossfade compatible opaque copies. */
@@ -145,10 +122,6 @@ export class EntityRenderer {
     this.frame++
     const a = ctx.alpha
     const turning = follow(this.turnTime, ctx.dt)
-    for (const m of this.silhouetteMaterials.values()) {
-      m.visible = this.ghosts
-      m.opacity = ghostOpacity(m.userData.opacity as number, this.linearGhosts)
-    }
     const maxFur = this.library.currentFurShells
     this.batches.begin()
     this.blobs.begin()
@@ -251,16 +224,7 @@ export class EntityRenderer {
         const want = lodFurShells(maxFur, dist)
         for (const m of shells) setFurBudget(m, want)
       }
-      // Parts may attach later (held items, clothes); only traverse when descendant count or silhouette style changes.
-      if (view && e.silhouette && (view.userData.silNodes === undefined || (this.frame + (e.uid ?? 0)) % 15 === 0)) {
-        const nodes = countNodes(view)
-        if (view.userData.silNodes !== nodes || view.userData.silColor !== e.silhouette.color || view.userData.silOpacity !== e.silhouette.opacity) {
-          this.applySilhouette(view, e.silhouette)
-          view.userData.silNodes = countNodes(view)
-          view.userData.silColor = e.silhouette.color
-          view.userData.silOpacity = e.silhouette.opacity
-        }
-      }
+      if (view && e.silhouette) this.ghosts.frame(view, e.silhouette, y, (this.frame + (e.uid ?? 0)) % 15 === 0)
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
     }
     this.batches.end()
@@ -393,68 +357,6 @@ export class EntityRenderer {
     return mesh
   }
 
-  /** A see-through copy of each mesh drawn only where the real one is hidden (depth test inverted). */
-  private applySilhouette(view: Object3D, s: { color: string; opacity: number }): void {
-    const key = `${s.color}:${s.opacity}`
-    let mat = this.silhouetteMaterials.get(key)
-    if (!mat) {
-      mat = stylize(
-        this.uniforms,
-        new MeshBasicMaterial({
-          color: s.color,
-          transparent: true,
-          opacity: s.opacity,
-          depthFunc: GreaterDepth,
-          depthWrite: false,
-          // only where the entity itself was not drawn (stencil != 1)
-          stencilWrite: true,
-          stencilRef: 1,
-          stencilFunc: NotEqualStencilFunc,
-          stencilFail: KeepStencilOp,
-          stencilZFail: KeepStencilOp,
-          stencilZPass: KeepStencilOp,
-        }),
-      )
-      mat.userData.opacity = s.opacity
-      this.silhouetteMaterials.set(key, mat)
-    }
-    const meshes: Mesh[] = []
-    view.traverse((o) => {
-      const m = o as Mesh
-      if (m.isMesh && !m.userData.silhouette && !m.userData.fur && !this.silhouetted.has(m)) meshes.push(m)
-    })
-    for (const m of meshes) {
-      this.silhouetted.add(m)
-      m.material = this.stencilWriter(m.material as Material)
-      // a skinned mesh's ghost bends with the same skeleton
-      let ghost: Mesh
-      if (isSkinned(m)) {
-        const skinned = new SkinnedMesh(m.geometry, mat)
-        skinned.bind(m.skeleton, m.bindMatrix)
-        ghost = skinned
-      } else ghost = new Mesh(m.geometry, mat)
-      ghost.userData.silhouette = true
-      ghost.renderOrder = 10
-      m.add(ghost)
-    }
-  }
-
-  private stencilWriter(base: Material): Material {
-    let m = this.stencilWriters.get(base)
-    if (!m) {
-      m = base.clone()
-      m.onBeforeCompile = base.onBeforeCompile
-      m.customProgramCacheKey = base.customProgramCacheKey
-      m.stencilWrite = true
-      m.stencilRef = 1
-      m.stencilFunc = AlwaysStencilFunc
-      m.stencilZPass = ReplaceStencilOp
-      this.stencilWriters.set(base, m)
-      this.stencilWriterList.push(m)
-    }
-    return m
-  }
-
   /** A soft round shadow on the ground (or raised snow slab) under (x, y, z). */
   private blob(s: { radius: number; opacity: number }, x: number, y: number, z: number): void {
     // ground under the entity: the first non-air cell at or below its feet, plus any snow slab lift
@@ -492,14 +394,12 @@ export class EntityRenderer {
     for (const m of this.boxMaterials.values()) m.dispose()
     this.boxMaterials.clear()
     this.boxFinishes.clear()
-    for (const m of this.silhouetteMaterials.values()) m.dispose()
-    this.silhouetteMaterials.clear()
-    for (const m of this.stencilWriterList) m.dispose()
-    this.stencilWriterList.length = 0
+    this.ghosts.dispose()
   }
 }
 
 function disposeView(view: Object3D): void {
+  disposeGhost(view)
   ;(view.userData.skinned as (SkinnedAnim & { dispose?: () => void }) | undefined)?.dispose?.()
   ;(view.userData.dispose as (() => void) | undefined)?.()
   view.traverse((o) => {
@@ -551,11 +451,4 @@ const lerpAngle = (a: number, b: number, t: number) => {
 
 function neverCulled(o: Object3D): void {
   o.frustumCulled = false
-}
-
-function countNodes(o: Object3D): number {
-  let n = 1
-  const ch = o.children
-  for (let i = 0; i < ch.length; i++) n += countNodes(ch[i]!)
-  return n
 }

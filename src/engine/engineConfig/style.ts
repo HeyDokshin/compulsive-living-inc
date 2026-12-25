@@ -22,6 +22,8 @@ export const styleConfig = z
     eyeCurvature: z.number().min(0).max(0.04).default(0.0025).meta({ label: 'world curvature, from the eyes', step: 0.0005 }),
     shadowSoftness: z.number().min(0).max(10).default(1.6).meta({ label: 'shadow softness', step: 0.25 }),
     shadowStrength: z.number().min(0).max(1).default(0.8).meta({ label: 'shadow strength', step: 0.01 }),
+    /** The hero's see-through silhouette: what is lower than this over the feet (blocks: grass, a fern, a bush) hides nobody. */
+    ghostCover: z.number().min(0).max(4).default(1.2).meta({ label: 'silhouette: cover from', step: 0.05 }),
     waterSpeed: z.number().min(0).max(5).default(1).meta({ label: 'water speed', step: 0.05 }),
   })
   .prefault({})

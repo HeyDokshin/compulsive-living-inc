@@ -17,16 +17,12 @@ export class Crowns {
   constructor(private api: PluginApi) {
     const T = api.render.three
     this.m = new T.Matrix4()
-    // droplets thrown out in a ring, each a tiny triangle; `out` says which way it flies
+    // droplets thrown out in a ring, each a tiny leaf of water, round below and drawn out above; `out` says which way it flies
     const pos: number[] = []
     const out: number[] = []
     for (let i = 0; i < CROWN_DROPS; i++) {
       const a = (i / CROWN_DROPS) * Math.PI * 2
-      for (const [x, y] of [
-        [-0.016, 0],
-        [0.016, 0],
-        [0, 0.05],
-      ] as const) {
+      for (const [x, y] of DROPLET) {
         pos.push(-Math.sin(a) * x, y, Math.cos(a) * x)
         out.push(Math.cos(a), Math.sin(a))
       }
@@ -37,7 +33,7 @@ export class Crowns {
     this.born = new T.InstancedBufferAttribute(new Float32Array(CROWNS).fill(-9), 1)
     this.born.setUsage(T.DynamicDrawUsage)
     geo.setAttribute('born', this.born)
-    const mat = new T.MeshBasicMaterial({ color: '#dce9f2', transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide })
+    const mat = new T.MeshBasicMaterial({ color: '#dce9f2', transparent: true, opacity: 0.42, depthWrite: false, side: T.DoubleSide })
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uNow = this.now
       shader.vertexShader = shader.vertexShader
@@ -46,8 +42,9 @@ export class Crowns {
           '#include <begin_vertex>',
           `#include <begin_vertex>
         float life = (uNow - born) / ${CROWN_LIFE.toFixed(2)};
-        transformed *= life < 1.0 ? 1.0 - life * life : 0.0;
-        transformed.xz += out2 * 0.13 * life * step(life, 1.0);
+        // (grown from nothing in a ring already open: seven full drops in one spot would be a white tent)
+        transformed *= life < 1.0 ? smoothstep(0.0, 0.25, life) * (1.0 - life * life) : 0.0;
+        transformed.xz += out2 * (0.03 + 0.12 * life) * step(life, 1.0);
         transformed.y += 0.42 * life * (1.0 - life) * step(life, 1.0);`,
         )
     }
@@ -92,6 +89,15 @@ export class Crowns {
 }
 export const CROWNS = 160
 export const CROWN_DROPS = 7
+/** A droplet as two triangles (blocks: across, up). */
+const DROPLET = [
+  [-0.0085, 0.009],
+  [0, 0],
+  [0.0085, 0.009],
+  [-0.0085, 0.009],
+  [0.0085, 0.009],
+  [0, 0.034],
+] as const
 export const CROWN_LIFE = 0.34
 
 /** Soft white wisps drifting low over the ground around the camera. */

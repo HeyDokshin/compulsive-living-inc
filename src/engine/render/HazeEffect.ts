@@ -14,7 +14,7 @@ import {
   type PerspectiveCamera,
 } from 'three'
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing'
-import { SunAir, VOLUME_GLSL } from './volume'
+import { airInFront, SunAir, VOLUME_GLSL } from './volume'
 import { MIST_GLSL, type MistLook } from './mist'
 
 /**
@@ -46,6 +46,7 @@ uniform float mistScale;
 uniform vec2 mistDrift;
 uniform float focusY;
 uniform mat4 toWorld;
+uniform float volumeFront;
 ${MIST_GLSL}
 float mHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float mNoise(vec2 p) {
@@ -90,7 +91,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     // Stronger towards the sun-facing side and over mid/far depth so foreground stays crisp
     float side = smoothstep(-0.65, 0.55, along);
     float depthFade = smoothstep(-4.0, 18.0, -getViewZ(depth) - focusZ);
-    float beam = rays * side * (0.28 + 0.72 * depthFade) * shaftStrength;
+    float beam = rays * side * mix(depthFade, 1.0, 0.28 * volumeFront) * shaftStrength;
     col += sunColor * beam;
     }
   }
@@ -131,6 +132,7 @@ export class HazeEffect extends Effect {
         ['mistPoolAt', new Uniform(new Vector4(0, 0, 1, 1))],
         ['focusY', new Uniform(0)],
         ['toWorld', new Uniform(new Matrix4())],
+        ['volumeFront', new Uniform(1)],
       ]),
     })
     if (sun) {
@@ -229,9 +231,19 @@ export class HazeEffect extends Effect {
     ;(this.uniforms.get('mistDrift')!.value as Vector2).set(drift, drift * 0.35)
   }
 
+  private clear = 0
+  private full = 0
+
+  /** The camera this near the focus (blocks) shows no air before it, this far all of it (see `airInFront`). */
+  setFront(clear: number, full: number): void {
+    this.clear = clear
+    this.full = full
+  }
+
   /** The focus: its distance from the camera along its view (view-space −z), its height; and the way back from the depth to the world. */
   setFocus(z: number, y: number, camera: PerspectiveCamera): void {
     this.uniforms.get('focusZ')!.value = z
+    this.uniforms.get('volumeFront')!.value = airInFront(z, this.clear, this.full)
     this.uniforms.get('focusY')!.value = y
     this.air?.clip.set(camera.near, camera.far)
     if (this.sun) this.uniforms.get('volumeEye')!.value.setFromMatrixPosition(camera.matrixWorld)

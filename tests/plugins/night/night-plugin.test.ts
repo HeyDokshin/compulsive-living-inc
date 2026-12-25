@@ -36,7 +36,7 @@ function withNight() {
         add: <T extends THREE.Object3D>(o: T) => (added.push(o), o),
         stylize: <T>(m: T) => m,
         weather: { set: (c: { stars: number }) => void (cover.stars = c.stars) },
-        camera: { target: new THREE.Vector3(10, 5, 10) },
+        camera: { target: new THREE.Vector3(10, 5, 10), halfHeight: 3, camera: new THREE.PerspectiveCamera(22, 1.6) },
         pixelsPerBlock: 20,
       },
       { get: (o, k) => (k in o ? o[k as never] : nothing) },

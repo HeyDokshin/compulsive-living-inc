@@ -5,9 +5,10 @@
  * hundred points fill the view wherever one goes.
  *
  * After Drei's `Sparkles` (pmndrs), redone for this game: sized for the island's camera (in
- * blocks, by the zoom), bent with the world's curve, drifting with the weather's wind.
+ * blocks, see shared/airDots.ts), bent with the world's curve, drifting with the weather's wind.
  */
 import { definePlugin, z, type PluginApi } from '@sdk'
+import { aimAirDots, sizeAirDots } from '@shared/airDots'
 
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
@@ -16,8 +17,9 @@ const Config = z.object({
   /** The box around the focus they drift in (blocks across and up). */
   across: z.number().min(8).max(120).default(44).meta({ step: 1 }),
   up: z.number().min(1).max(20).default(4.5).meta({ step: 0.5 }),
-  /** Size (blocks) and brightness (above 1 the glints bloom). */
-  size: z.number().min(0.01).max(0.5).default(0.11).meta({ step: 0.005 }),
+  /** Size (blocks), at most what share of the picture's height, and brightness (above 1 the glints bloom). */
+  size: z.number().min(0.01).max(0.5).default(0.08).meta({ step: 0.005 }),
+  most: z.number().min(0.001).max(0.1).default(0.009).meta({ label: 'largest (share of the picture)', step: 0.001 }),
   glow: z.number().min(0).max(8).default(3).meta({ step: 0.1 }),
   /** Drift (blocks per second) and how much they rise and fall. */
   speed: z.number().min(0).max(2).default(0.25).meta({ step: 0.01 }),
@@ -33,14 +35,15 @@ const Config = z.object({
     .default({ spring: 1.3, summer: 1, autumn: 0.75, winter: 0.3 }),
   dayColor: color().default('#fff3cf'),
   goldenColor: color().default('#ffc777'),
-  /** Seeds on their fluff: how many at full, their box (blocks across and up), size, drift, how they rise and fall,
+  /** Seeds on their fluff: how many at full, their box (blocks across and up), size (and the largest share of the picture), drift, how they rise and fall,
    * how much they shimmer (0…1), how bright; from and to which hour (they fade an hour either side); by season. */
   seeds: z
     .object({
       count: z.number().int().min(0).max(1000).default(180).meta({ step: 10 }),
       across: z.number().min(8).max(120).default(48).meta({ step: 1 }),
       up: z.number().min(1).max(20).default(6).meta({ step: 0.5 }),
-      size: z.number().min(0.02).max(0.8).default(0.3).meta({ step: 0.01 }),
+      size: z.number().min(0.02).max(0.8).default(0.2).meta({ step: 0.01 }),
+      most: z.number().min(0.001).max(0.2).default(0.028).meta({ label: 'largest (share of the picture)', step: 0.001 }),
       speed: z.number().min(0).max(3).default(0.6).meta({ step: 0.05 }),
       wobble: z.number().min(0).max(2).default(0.55).meta({ step: 0.05 }),
       twinkle: z.number().min(0).max(1).default(0.1).meta({ step: 0.05 }),
@@ -65,7 +68,7 @@ interface Layer {
   /** Glints add light; seeds are things. */
   readonly additive: boolean
   count(): number
-  look(): { across: number; up: number; size: number; speed: number; wobble: number; twinkle: number }
+  look(): { across: number; up: number; size: number; most: number; speed: number; wobble: number; twinkle: number }
   amount(hour: number, season: 'spring' | 'summer' | 'autumn' | 'winter'): number
   /** Their colour at an hour, into `out`. */
   color(hour: number, out: InstanceType<PluginApi['render']['three']['Color']>): void
@@ -84,6 +87,7 @@ uniform float uTwinkle;
 uniform float uClock;
 uniform float uAmount;
 varying float vMoteA;
+varying float vMoteTurn;
 `
 
 /** Where a mote is: its spot in the box, carried by the wind, wrapped round the focus; how bright it is. */
@@ -97,6 +101,8 @@ const BEGIN = `
   vec3 p = uFocus + local * uBox;
   p.y = uFocus.y + 0.2 + local.y * uBox.y;
   float ph = aMote.y * 6.2831;
+  // (it hangs from its fluff and rocks)
+  vMoteTurn = 0.45 * sin(uClock * (0.5 + 0.5 * aMote.z) + ph) + (aMote.x - 0.5) * 0.8;
   p.x += sin(uClock * 0.7 + ph) * uWobble * 0.4;
   p.y += sin(uClock * 1.1 + ph * 1.7) * uWobble;
   p.z += cos(uClock * 0.6 + ph * 1.3) * uWobble * 0.4;
@@ -108,6 +114,34 @@ const BEGIN = `
   vMoteA = edge * tw * tw * step(aMote.w, uAmount);
 }
 `
+
+/** A glint: brightest in the middle, gone at the rim. */
+const GLINT = `diffuseColor.a *= vMoteA * pow(max(0.0, 1.0 - 2.0 * length(gl_PointCoord - 0.5)), 1.8);`
+
+/**
+ * A seed on its fluff: a fan of fine hairs from the top of a stalk, the seed at its foot. The hairs are as thin as the
+ * pixels allow; where it is only a few pixels across they run together into a soft tuft.
+ */
+const SEED = `{
+  float c = cos(vMoteTurn);
+  float s = sin(vMoteTurn);
+  vec2 p = mat2(c, -s, s, c) * (gl_PointCoord - 0.5) * vec2(2.0, -2.0);
+  float px = fwidth(gl_PointCoord.x) * 2.0;
+  vec2 q = p - vec2(0.0, -0.12);
+  float r = length(q);
+  float a = atan(q.x, q.y);
+  // eleven hairs over the upper side, each to its own length
+  float hair = clamp(floor(a / 0.26 + 0.5), -5.0, 5.0);
+  float reach = 0.86 - 0.05 * abs(hair) + 0.05 * sin(hair * 5.1);
+  float off = abs(sin(a - hair * 0.26)) * r;
+  float thin = max(px * 0.55, 0.018);
+  float fluff = (1.0 - smoothstep(thin * 0.4, thin * 1.5, off)) * step(0.0, cos(a - hair * 0.26)) * (1.0 - smoothstep(reach - 0.12, reach, r));
+  float haze = 0.22 * (1.0 - smoothstep(0.2, 0.85, r)) * smoothstep(-0.25, 0.15, q.y);
+  float stalk = (1.0 - smoothstep(thin * 0.4, thin * 1.4, abs(p.x))) * step(-0.72, p.y) * step(p.y, -0.1) * 0.8;
+  float grain = 1.0 - smoothstep(0.7, 1.0, length((p - vec2(0.0, -0.76)) / vec2(0.05 + px * 0.4, 0.13)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.12, 0.06), grain);
+  diffuseColor.a *= vMoteA * max(max(fluff * 0.85, haze), max(stalk, grain));
+}`
 
 export default definePlugin({
   id: 'motes',
@@ -122,7 +156,7 @@ export default definePlugin({
     const goldenColor = new T.Color()
     const seedColor = new T.Color()
     /** (one object, refilled: read every frame) */
-    const moteLook = { across: 0, up: 0, size: 0, speed: 0, wobble: 0, twinkle: MOTE_TWINKLE }
+    const moteLook = { across: 0, up: 0, size: 0, most: 0, speed: 0, wobble: 0, twinkle: MOTE_TWINKLE }
     const golden = (h: number) => Math.max(bump(h, cfg.morning, cfg.golden), bump(h, cfg.evening, cfg.golden))
     const motes: Layer = {
       key: 'motes',
@@ -132,6 +166,7 @@ export default definePlugin({
         moteLook.across = cfg.across
         moteLook.up = cfg.up
         moteLook.size = cfg.size
+        moteLook.most = cfg.most
         moteLook.speed = cfg.speed
         moteLook.wobble = cfg.wobble
         return moteLook
@@ -203,6 +238,7 @@ class Motes {
       uSpeed: { value: 0.25 },
       uWobble: { value: 0.35 },
       uTwinkle: { value: 0.45 },
+      uAirDot: { value: new T.Vector4() },
       uClock: { value: 0 },
       uAmount: { value: 0 },
     }
@@ -236,17 +272,16 @@ class Motes {
     geo.setAttribute('position', new T.BufferAttribute(pos, 3))
     geo.setAttribute('aMote', new T.BufferAttribute(mote, 4))
     const blending = this.layer.additive ? T.AdditiveBlending : T.NormalBlending
-    const mat = new T.PointsMaterial({ color: 0xffffff, size: 4, sizeAttenuation: false, transparent: true, depthWrite: false, blending })
+    const mat = new T.PointsMaterial({ color: 0xffffff, sizeAttenuation: false, transparent: true, depthWrite: false, blending })
     const u = this.uniforms
+    const shape = this.layer.additive ? GLINT : SEED
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, u)
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + DECLS).replace('#include <begin_vertex>', BEGIN)
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMoteA;').replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-          float d = length(gl_PointCoord - 0.5) * 2.0;
-          diffuseColor.a *= vMoteA * pow(max(0.0, 1.0 - d), 1.8);`,
-      )
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vMoteA;\nvarying float vMoteTurn;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + shape)
+      sizeAirDots(shader, u)
     }
     const key = this.layer.key
     mat.customProgramCacheKey = () => key
@@ -285,9 +320,7 @@ class Motes {
     u.uAmount.value = amount * Math.min(1, this.api.render.vegetationDensity)
     // none to show (seeds in winter, motes at night): not drawn at all
     p.visible = this.visible && u.uAmount.value > 0
-    // in blocks on screen, whatever the zoom
-    const m = p.material as InstanceType<typeof this.T.PointsMaterial>
-    m.size = Math.max(1.5, c.size * this.api.render.pixelsPerBlock)
-    this.layer.color(h, m.color)
+    aimAirDots(u, this.api.render, c.size, c.most)
+    this.layer.color(h, (p.material as InstanceType<typeof this.T.PointsMaterial>).color)
   }
 }

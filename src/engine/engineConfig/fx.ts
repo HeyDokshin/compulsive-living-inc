@@ -91,6 +91,9 @@ export const fxConfig = z
         amount: z.number().min(0).max(1).default(0.24).meta({ step: 0.01 }),
         start: z.number().min(0).max(100).default(8).meta({ step: 1 }),
         range: z.number().min(1).max(400).default(52).meta({ step: 1 }),
+        /** The sun's light in the air before the focus: none with the camera this close to it (blocks), all of it from this far. */
+        clear: z.number().min(0).max(100).default(11).meta({ label: 'clear air up to', step: 0.5 }),
+        full: z.number().min(0).max(200).default(22).meta({ label: 'full air from', step: 0.5 }),
         /** The sun's light in the air (the High and Ultra levels turn it on). Radius in blocks, phase is the forward asymmetry. */
         volume: z.boolean().default(false),
         volumeDensity: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
@@ -165,6 +168,8 @@ export const fxConfig = z
         intensity: z.number().min(0).max(10).default(3.6).meta({ step: 0.1 }),
         /** Reach of the occlusion, in blocks. */
         radius: z.number().min(0.1).max(8).default(1.8).meta({ step: 0.05 }),
+        /** The same up close (from `haze.full` blocks to the focus in to `haze.clear`): small things stand on the ground there, and a wide shade would only darken the picture. */
+        closeRadius: z.number().min(0.1).max(8).default(0.8).meta({ label: 'radius up close', step: 0.05 }),
         falloff: z.number().min(0.05).max(4).default(1).meta({ step: 0.05 }),
         quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('High'),
         halfRes: z.boolean().default(true).meta({ label: 'half resolution' }),
