@@ -5,13 +5,15 @@ makes (it also stands around the island to be lit), the lantern of lights, the g
 globe, Pip's photo and a snow light. «Весенний цвет»: the tub of tulips (made, and planted around
 the island), the arch of flowers, the crate of bulbs, the birdhouse, Myata's photo. «Летний
 фестиваль»: the paper boat, the flags, Plyos's guitar, the jar of fireflies, his photo. «Ярмарка
-урожая»: the harvest basket, the sheaf, the pumpkin lantern, the scarecrow (also dressed around the
-island), Koritsa's photo. Writes content/festivals/models.json5.
+урожая»: the harvest basket, the sheaf, the pumpkin lantern, the scarecrow (scarecrow.py; also dressed around
+the island), Koritsa's photo. Writes content/festivals/models.json5.
 Run: python3 tools/models/festivals.py
 """
 import json
 import os
 
+from made import put
+from scarecrow import scarecrow
 from voxgrid import refine
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -414,31 +416,6 @@ def pumpkin_lantern():
     return v
 
 
-def scarecrow():
-    """A friendly scarecrow, 11 × 17 × 3: a post and a crossbar, a sack head with a hat, a coat and a scarf."""
-    v = {}
-    box(v, 5, 5, 0, 12, 1, 1, 'd')
-    box(v, 4, 6, 0, 0, 0, 2, 'd')
-    box(v, 0, 10, 9, 9, 1, 1, 'd')
-    box(v, 3, 7, 5, 9, 1, 2, 'c')
-    box(v, 1, 2, 8, 9, 1, 2, 'c')
-    box(v, 8, 9, 8, 9, 1, 2, 'c')
-    for x in (0, 10):
-        v[(x, 8, 1)] = 's'
-        v[(x, 10, 1)] = 's'
-    box(v, 3, 7, 10, 10, 1, 2, 'r')
-    v[(7, 9, 2)] = 'r'
-    v[(7, 8, 2)] = 'r'
-    box(v, 4, 6, 11, 13, 0, 2, 's')
-    v[(4, 12, 2)] = 'n'
-    v[(6, 12, 2)] = 'n'
-    box(v, 2, 8, 14, 14, 0, 2, 'h')
-    box(v, 4, 6, 15, 16, 0, 2, 'h')
-    v[(5, 6, 2)] = 'n'
-    v[(5, 8, 2)] = 'n'
-    return v
-
-
 def model(name, v, palette):
     # drawn 16 voxels to a block, written twice as fine in plain voxel faces
     return {'id': f'festivals:{name}', 'scale': 0.03125, 'style': 'blocks', 'palette': palette, 'layers': layers(refine(v))}
@@ -467,7 +444,6 @@ models = [
     model('harvest_basket', harvest_basket(), {'w': W, 'd': D, 'a': '#d8553f', 'y': '#e8c84a', 'g': '#7cc45a'}),
     model('sheaf', sheaf(), {'s': '#e0b85a', 'y': '#f2d47a', 'r': '#c8553a'}),
     model('pumpkin_lantern', pumpkin_lantern(), {'o': '#f08a3a', 'O': '#d8702a', 'l': '#ffe08a', 'g': '#5a8a3a'}),
-    model('scarecrow', scarecrow(), {'d': D, 'c': '#5a7ab0', 's': '#e8d2a0', 'r': '#d8553f', 'h': '#8a6a3a', 'n': '#3a2a2a'}),
     model('koritsa_photo', photo(KORITSA), {'w': W, 'd': D, 'e': '#f8ecd4', 'n': '#3a2a2a', 'c': '#c9a482', 's': '#8a5a3c', 'k': '#e6d6b4', 'r': '#c8553a'}),
 ]
 
@@ -492,6 +468,7 @@ def dump(ms):
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, 'w') as f:
     f.write(dump(models))
+put(OUT, scarecrow())
 print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}')
 for m in models:
     L = m['layers']
