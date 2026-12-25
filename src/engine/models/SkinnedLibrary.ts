@@ -1,5 +1,5 @@
 import type { SceneUniforms } from '../render/SceneUniforms'
-import { Box3, Group, Vector3, type AnimationClip, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
+import { Box3, Group, Vector3, type AnimationClip, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
@@ -13,10 +13,10 @@ import { HANG, addFists, addHandSocket, armStand, palmsOf, spreadArms, trayTurn 
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
 import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone } from './skinnedTemplate'
-import { LAYS, type Blending, type EyeSlot, type Template } from './skinnedTypes'
+import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds } from './skinKinds'
-import { furGeometry, SkinFur, type FurNow } from './skinFur'
+import { furGeometry, furLayers, SkinFur, type FurNow } from './skinFur'
 import { createSkinFace, restingEyes } from '../render/skinFace'
 import { skinSurface } from '../render/skinSurface'
 
@@ -33,8 +33,8 @@ const WEAR_REACH = 0.25
 const EYE_LEVEL = 1.4
 
 /**
- * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, shared geometry,
- * materials and clips), the clips' root motion pinned (the entity moves, not the animation).
+ * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, face and materials, shared
+ * geometry, pictures and clips), the clips' root motion pinned (the entity moves, not the animation).
  * The file loads asynchronously; the view is an empty group until it is ready.
  */
 export class SkinnedLibrary {
@@ -108,6 +108,14 @@ export class SkinnedLibrary {
           return anim.gazeTarget
         },
       }
+      const face = t.face?.()
+      const own: Material[] = []
+      const mine = (m: Material): Material => {
+        m.userData.own = true
+        own.push(m)
+        return m
+      }
+      const furry: Array<[SkinnedMesh, Coat]> = []
       const worn: Hanging[] = []
       const fit = this.models.get(id)?.skinned?.attachment
       if (fit && part) {
@@ -126,20 +134,27 @@ export class SkinnedLibrary {
         if ((o as Mesh).isMesh) {
           o.castShadow = true
           if (isSkinned(o as Mesh)) castAs(o as Mesh, 'skinned')
+          const coat = face && t.coats?.get((o as Mesh).material)
+          if (coat) {
+            ;(o as Mesh).material = mine(coat.make(face))
+            o.onBeforeRender = () => face.pose(eyes.pose)
+            if (coat.fur) furry.push([o as SkinnedMesh, coat])
+          }
           o.receiveShadow = true
           // the skeleton moves the mesh past its bind-pose bounds: never culled by those
           o.frustumCulled = false
-          // (one material per character: its face is this one's while this one is drawn)
-          if (t.face) o.onBeforeRender = () => t.face!.pose(eyes.pose)
         }
       })
       // (after the walk above: the layers are no bodies)
-      for (const [name, f] of t.fur ?? []) fur.add(body.getObjectByName(name) as SkinnedMesh, f.geometry, f.material, f.layers)
+      for (const [skin, coat] of furry) {
+        const layers = furLayers()
+        fur.add(skin, coat.fur!, mine(coat.make(face!, layers)), layers)
+      }
       group.userData.skinFur = fur
-      if (t.face) this.eyes.add(eyes)
+      if (face) this.eyes.add(eyes)
       addHandSocket(body, t)
       group.add(body)
-      anim.bind(body, t, worn)
+      anim.bind(body, t, worn, own)
     })
   }
 
@@ -187,15 +202,18 @@ export class SkinnedLibrary {
         clips.set(clip.name, clip)
       }
       const k = def.skinned
-      const face = createSkinFace(k)
-      const sources = new Map<Mesh, MeshStandardMaterial>()
+      const coats: NonNullable<Template['coats']> = new Map()
+      const plain = createSkinFace(k)
       scene.traverse((o) => {
         const m = o as Mesh
         if (!m.isMesh) return
         const src = m.material as MeshStandardMaterial
         setKinds(m.geometry, src.map, this.light ? undefined : k.surfaces)
-        sources.set(m, src)
-        m.material = skinSurface(this.uniforms, src, face)
+        const coat: Coat = { make: (face, fur) => skinSurface(this.uniforms, src, face, fur), fur: null }
+        // (this one keeps the pictures for all of them, and frees them with the template)
+        m.material = coat.make(plain)
+        coats.set(m.material, coat)
+        src.dispose()
       })
       let roles = k.clips
       const loops = [roles.idle ?? 'idle', roles.walk ?? 'walk', roles.run ?? 'run']
@@ -263,17 +281,15 @@ export class SkinnedLibrary {
       const soft = addSoftBones(scene, k.soft ?? [])
       const fists = addFists(scene, scale)
       // (fur after them: it hangs on the same bones as the ears and the tail it grows on)
-      const fur: NonNullable<Template['fur']> = new Map()
-      for (const [m, src] of sources) {
-        const geometry = this.light ? null : furGeometry(m.geometry)
-        const layers = { uLayers: { value: 1 }, uGrown: { value: 0 } }
-        if (geometry) fur.set(m.name, { geometry, material: skinSurface(this.uniforms, src, face, layers), layers })
-        src.dispose()
-      }
+      if (!this.light)
+        scene.traverse((o) => {
+          const coat = coats.get((o as Mesh).material)
+          if (coat) coat.fur = furGeometry((o as Mesh).geometry)
+        })
       return {
         scene,
-        face,
-        fur,
+        face: () => createSkinFace(k),
+        coats,
         clips,
         hits,
         lays,

@@ -48,11 +48,13 @@ export function furGeometry(skin: BufferGeometry): InstancedBufferGeometry | nul
   return fur
 }
 
-/** What the fur's material reads: how many layers there are and how long the hairs. */
+/** What a character's own fur material reads: how many layers there are and how long the hairs. */
 export interface FurLayers {
   uLayers: { value: number }
   uGrown: { value: number }
 }
+
+export const furLayers = (): FurLayers => ({ uLayers: { value: 1 }, uGrown: { value: 0 } })
 
 /** The fur over one character's body, following the same skeleton. `now` is everyone's, the distance its own. */
 export class SkinFur {
@@ -68,7 +70,7 @@ export class SkinFur {
     mesh.receiveShadow = true
     mesh.userData.furLayer = true
     mesh.onBeforeRender = () => {
-      // (the geometry is the same for all who look so: its count is this one's while this one is drawn)
+      // (the geometry is the same for all who look so, and so is the count)
       geometry.instanceCount = this.now.layers
       layers.uLayers.value = Math.max(1, this.now.layers)
       layers.uGrown.value = this.now.grown * furShare(this.distance)

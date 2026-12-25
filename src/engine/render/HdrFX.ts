@@ -34,7 +34,7 @@ import { SharpenEffect } from './sharpen'
 import { smaa } from './smaa'
 import type { EngineConfig } from '../engineConfig'
 import { buildGradeLut, gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
-import { Adaptation, blendGrade, meanLogLuminance } from './exposure'
+import { Adaptation, blendGrade } from './exposure'
 import { LuminanceProbe } from './LuminanceProbe'
 import { WaterHistory } from './WaterHistory'
 import { WaterOptics } from './WaterOptics'
@@ -44,7 +44,7 @@ import { DitherEffect, setFadeNoise } from './ditherNoise'
 
 type FxConfig = EngineConfig['fx']
 
-/** The span of log2 luminance the probe can tell apart (its 8 bits): from deep night to the sun on snow. */
+/** The span of log2 luminance the probe can tell apart: from deep night to the sun on snow. */
 const LOG_LO = -12
 const LOG_HI = 6
 /** The grade's profiles are blended in steps of this (each step makes the table anew). */
@@ -129,9 +129,9 @@ export class HdrFX {
     this.composer.addPass(new RenderPass(scene, camera))
     this.composer.addPass(this.ao)
     this.composer.addPass(this.probe)
-    this.probe.onRead = (px, w, h) => {
+    this.probe.onRead = (mean) => {
       const a = this.cfg?.adapt
-      if (a?.enabled) this.eye.measured(meanLogLuminance(px, w, h, LOG_LO, LOG_HI, a.centre), a)
+      if (a?.enabled) this.eye.measured(mean, a)
     }
   }
 
@@ -144,6 +144,11 @@ export class HdrFX {
   /** Is what an opaque thing wrote in its alpha read as its share of the corners' shade (cornerShade.ts)? */
   get readsShare(): boolean {
     return this.ao.enabled
+  }
+
+  /** Is the exposure right for the place it is in (else the first measurement will set it, at once)? */
+  get seen(): boolean {
+    return !this.cfg?.adapt.enabled || this.eye.settled
   }
 
   /** Where the scene is drawn (materials are compiled for it). */
@@ -229,7 +234,7 @@ export class HdrFX {
       this.vignette.offset = fx.vignette.offset
     }
     this.probe.every = fx.adapt.every
-    this.probe.patience = fx.adapt.patience
+    this.probe.centre = fx.adapt.centre
     this.probe.enabled = fx.adapt.enabled
     if (!fx.adapt.enabled) this.eye.reset()
     this.updateLut(fx.grade)
@@ -261,13 +266,16 @@ export class HdrFX {
     return this.haze !== null
   }
 
-  /** Ground mist (0…1), drifted so far (blocks); and mist pooling by `pools.map` (`pools.amount`, 0…1; see HazeEffect.setPools). None indoors. */
-  setMist(amount: number, drift: number, pools: { map: Texture | null; amount: number; at: Vector4 }): void {
+  private drift = 0
+
+  /** Ground mist (0…1), carried by so much wind since the last frame; and mist pooling by `pools.map` (`pools.amount`, 0…1; see HazeEffect.setPools). None indoors. */
+  setMist(amount: number, wind: number, pools: { map: Texture | null; amount: number; at: Vector4 }): void {
     const look = this.cfg?.mist
     if (!this.haze || !look) return
+    this.drift += wind * look.drift
     this.haze.setMist(amount, look, this.hazeOn)
     this.haze.setPools(pools.map, pools.amount, pools.at, this.hazeOn)
-    this.haze.setMistAir(look.mute, look.light, look.layers, look.scale, drift)
+    this.haze.setMistAir(look.mute, look.light, look.layers, look.scale, this.drift)
   }
 
   /** How strong the colours are (a share of the grade's saturation): an overcast sky mutes them. */
@@ -355,11 +363,9 @@ export class HdrFX {
   }
 
   render(dt: number): void {
-    // (first of all: nothing of this frame is drawn yet, so taking the measurement waits for nothing)
     this.probe.collect()
     this.adapt(dt)
     this.draw(dt)
-    this.probe.mark()
   }
 
   private draw(dt: number): void {

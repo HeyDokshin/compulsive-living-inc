@@ -81,6 +81,11 @@ export class ProbeClock {
     this.wait = this.settle
   }
 
+  /** Its walls and things are there already (they came under a closed veil): the first picture is taken at once. */
+  settled(): void {
+    if (this.inside && !this.captures) this.wait = 0
+  }
+
   leave(): void {
     this.inside = false
     this.wait = Infinity

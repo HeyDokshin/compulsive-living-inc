@@ -22,10 +22,7 @@ import { handOf } from './hands'
 import type { Lay, Template } from './skinnedTypes'
 
 export function disposeTemplate(t: Template): void {
-  for (const f of t.fur?.values() ?? []) {
-    f.geometry.dispose()
-    f.material.dispose()
-  }
+  for (const c of t.coats?.values() ?? []) c.fur?.dispose()
   t.scene.traverse((o) => {
     const m = o as Mesh
     if (!m.isMesh) return

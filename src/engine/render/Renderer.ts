@@ -324,7 +324,6 @@ export class Renderer {
   private tmpColor = new Color()
   private lightingCtx?: LightingUpdateContext
 
-  /** Engine system, start of each tick: remember transforms so rendering can interpolate. */
   /** Start of a frame: people are put where they are drawn in it. */
   pose(ctx: TickContext): void {
     this.entityRenderer.pose(ctx)
@@ -368,7 +367,6 @@ export class Renderer {
   overcast = 0
   /** How misty it is (0…1): a layer over the ground, drawn by the haze pass. */
   mist = 0
-  private mistDrift = 0
   /** Where mist pools and how much of it lies (`render.weather.mistPools`, `set({ pools })`). */
   readonly mistPools = new MistPools(() => this.island.world)
   /** Does this picture have a pass for the mist (else whoever wants mist draws it)? */
@@ -376,11 +374,13 @@ export class Renderer {
     return this.pipeline === 'hdr' && this.hdr !== null && this.hdr.drawsMist
   }
 
+  /** A closed veil hides the picture: all is placed and lit, but nothing drawn — the first draw would link each shader in turn (see `RoomTransit`). */
+  held = false
+
   render(ctx: TickContext): void {
     const renderStart = performance.now()
-    // Dynamic resolution & pending canvas resizes MUST happen BEFORE drawing the frame:
-    // calling renderer.setSize() after rendering wipes the WebGL drawing buffer to transparent
-    // right before the browser composites it (causing blue background flashes in Safari/WebKit).
+    // Dynamic resolution and a new canvas size come BEFORE the drawing: a canvas sized after it is wiped right before
+    // the browser shows it (blue flashes in Safari).
     this.govern()
     if (this.needsResize) this.resize()
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
@@ -439,8 +439,7 @@ export class Renderer {
     lc.dt = ctx.dt
     lc.pipeline = this.pipeline
     lc.hdr = this.hdr
-    lc.waterMaterial = this.island.roundWaterMaterial
-    this.lighting.update(lc)
+    this.lighting.update(lc, this.held)
     this.weather.update(this.world, onIsland && outdoors)
     this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
@@ -462,30 +461,31 @@ export class Renderer {
     this.uniforms.style.uCurveCenter.value.copy(this.curveCenter)
     const f = this.iso.forwardXZ()
     this.uniforms.style.uCurveDir.value.set(f.x, f.z)
-    this.gpu.begin()
-    if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
-    if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
-    if (this.pipeline === 'hdr' && this.hdr) {
-      this.hdr.setIsland(onIsland, outdoors)
-      this.hdr.focus.copy(this.iso.target)
-      this.mistDrift += ctx.dt * this.uniforms.style.uWind.value * this.cfg.fx.mist.drift
-      this.hdr.setMist(this.mist, this.mistDrift, this.mistPools)
-      this.hdr.render(ctx.dt)
-    } else if (this.pipeline === 'classic' && this.postfx) {
-      this.postfx.render(ctx.dt)
-    } else this.renderer.render(this.scene, this.iso.camera)
-    // a picture asked for is of the island alone
-    if (this.cfg.fx.glass.enabled && !this.pictures.wanted) {
-      this.cost.only = 'glass'
-      this.glass.draw(this.renderer)
-      this.cost.only = null
+    if (!this.held) {
+      this.gpu.begin()
+      if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
+      if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
+      if (this.pipeline === 'hdr' && this.hdr) {
+        this.hdr.setIsland(onIsland, outdoors)
+        this.hdr.focus.copy(this.iso.target)
+        this.hdr.setMist(this.mist, ctx.dt * this.uniforms.style.uWind.value, this.mistPools)
+        this.hdr.render(ctx.dt)
+      } else if (this.pipeline === 'classic' && this.postfx) {
+        this.postfx.render(ctx.dt)
+      } else this.renderer.render(this.scene, this.iso.camera)
+      // a picture asked for is of the island alone
+      if (this.cfg.fx.glass.enabled && !this.pictures.wanted) {
+        this.cost.only = 'glass'
+        this.glass.draw(this.renderer)
+        this.cost.only = null
+      }
+      this.gpu.end()
     }
-    this.gpu.end()
     this.cost.end()
     this.gi.rest()
     this.uniforms.gi.uClouds.value = 0
     this.uniforms.weather.uWeatherOn.value = 0
-    this.pictures.give(this.renderer.domElement)
+    if (!this.held) this.pictures.give(this.renderer.domElement)
     this.lastCpuTime = (performance.now() - renderStart) / 1000
   }
 
