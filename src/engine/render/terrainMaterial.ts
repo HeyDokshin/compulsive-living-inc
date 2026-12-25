@@ -155,6 +155,8 @@ export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>)
   uWaveStrength: { value: 0.35 },
   /** Sparks of the sun in the wave crests: how bright. */
   uGlints: { value: 2 },
+  /** How bright the light's path on the waves is at most. */
+  uSheen: { value: 0.16 },
   /** How much the light plays on the water now (0…1: none under clouds or in a moonless night; set every frame). */
   uPlay: { value: 1 },
   /** Where the sea ends it turns into the sky: into this colour (linear, set every frame), how much and how softly (see `render.water.horizonSoft`); how light the rain's rings are. */
@@ -262,6 +264,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         uniform float uWaveScale;
         uniform float uWaveStrength;
         uniform float uGlints;
+        uniform float uSheen;
         uniform float uPlay;
         uniform vec3 uSkyEdge;
         uniform vec2 uSeaEnd;
@@ -487,7 +490,9 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         // the light's own path over the water; aside of it a steep wave would throw back a dull blot
         vec3 halfway = normalize(directLight.direction + geometryViewDir) * mat3(viewMatrix);
         float path = lightPath(halfway);
-        reflectedLight.directSpecular *= path * uPlay;
+        // (near its middle it would be white from edge to edge: it nears uSheen and no more)
+        vec3 sheen = reflectedLight.directSpecular;
+        reflectedLight.directSpecular *= path * uPlay / (1.0 + max(sheen.r, max(sheen.g, sheen.b)) / uSheen);
         if (uGlints * uPlay > 0.0 && vWNormal.y > 0.5) {
           vec2 leans = waveGrad(vWPos.xz * uWaveScale * vec2(1.25, 1.8), uTime) * 2.6 + localSlope;
           float spark = glints(vWPos.xz, leans, halfway, path, uTime);

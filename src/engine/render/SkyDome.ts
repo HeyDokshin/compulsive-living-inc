@@ -75,8 +75,8 @@ void main() {
     if (sunAt.w > 0.0) {
       float d = length(ray - sunAt.xyz) / sunAt.w;
       sky += sunColor * (0.34 * exp(-d * 0.42) + 0.1 * exp(-d * 0.1));
-      // (nearly white: in the light's own colour it would be darker than the sky round it)
-      sky = mix(sky, mix(sunColor, vec3(1.0, 0.91, 0.74), 0.65) * 2.6, 1.0 - smoothstep(0.9, 1.0 + pixel / sunAt.w, d));
+      // (nearly white: in the light's own colour it would be darker than the sky round it; in a thick cloud only its glow is left)
+      sky = mix(sky, mix(sunColor, vec3(1.0, 0.91, 0.74), 0.65) * 2.6, (1.0 - smoothstep(0.9, 1.0 + pixel / sunAt.w, d)) * smoothstep(0.35, 0.9, veil.a));
     }
     float hidden = 0.0;
     if (moonAt.w > 0.0) {

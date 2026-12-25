@@ -75,6 +75,8 @@ export const renderConfig = z
         glints: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
         /** …and those of a full moon by night, a share of it. */
         moonGlints: z.number().min(0).max(2).default(0.5).meta({ label: 'moon glints', step: 0.05 }),
+        /** The sheen of the light's path on the waves: how bright at most (over 1 it is a white blot). */
+        sheen: z.number().min(0.01).max(5).default(0.16).meta({ step: 0.02 }),
         /** Where the sea ends it turns into the sky: how much at most, and over how wide a strip (greater: wider). */
         horizonMix: z.number().min(0).max(1).default(0.9).meta({ label: 'sea into sky', step: 0.05 }),
         horizonSoft: z.number().min(0.001).max(1).default(0.05).meta({ label: 'sea into sky: strip', step: 0.005 }),

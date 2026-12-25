@@ -49,7 +49,7 @@ float sparkle(vec2 p, float t, float pixel) {
   return (1.0 - smoothstep(size * 0.35, size, length(off))) * flash;
 }
 /** How near a place is to the light's path over the water (0…1), by what is halfway between the light and the eye (in the world). */
-float lightPath(vec3 halfway) { return smoothstep(0.62, 0.99, halfway.y); }
+float lightPath(vec3 halfway) { return smoothstep(0.84, 1.0, halfway.y); }
 /**
  * The light playing in the waves: fine sparks where a wave leans to throw it at the eye, thicker along the light's own path over the water.
  */
@@ -59,6 +59,6 @@ float glints(vec2 q, vec2 slope, vec3 halfway, float path, float t) {
   float lean = pow(max(dot(wave, halfway), 0.0), mix(46.0, 14.0, path));
   if (lean < 0.02) return 0.0;
   float far = 1.0 - smoothstep(0.05, 0.14, pixel);
-  return lean * mix(0.5, 1.5, path) * far * (sparkle(q * 4.3, t, pixel * 4.3) + 0.7 * sparkle(q.yx * 7.1 + 2.9, t * 1.2, pixel * 7.1));
+  return lean * mix(0.12, 1.5, path) * far * (sparkle(q * 4.3, t, pixel * 4.3) + 0.7 * sparkle(q.yx * 7.1 + 2.9, t * 1.2, pixel * 7.1));
 }
 `
