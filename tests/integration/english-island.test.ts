@@ -148,7 +148,7 @@ describe.each<[string, Locale]>([
     maps.fogOf = (...of: unknown[]) => Object.assign(fogOf.apply(maps, of), { open: true }) // (a new island is all in fog)
     const labels = (maps.look(true).pins as Array<{ label: string }>).map((p) => p.label)
     expect(labels).toEqual(expect.arrayContaining(['Island office', 'Museum', 'My house']))
-    expect(labels.some((l) => /’s house$/.test(l))).toBe(true)
+    expect(labels.some((l) => l.endsWith('’s house'))).toBe(true)
     expect(russian(labels)).toEqual([])
   })
 
