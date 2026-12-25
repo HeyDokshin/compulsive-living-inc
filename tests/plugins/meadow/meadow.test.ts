@@ -390,6 +390,18 @@ describe('what grows where on the meadow', () => {
     g.planted[i] = 1
     expect(cellsOf(growMeadow(g, 7, rules), g.sizeX, g.sizeZ)[i]! & Took.Bush).toBe(Took.Bush)
   })
+
+  it('a planted bush stands on trodden ground too, where nothing grows by itself', () => {
+    const g = ground()
+    g.worn = new Uint8Array(g.sizeX * g.sizeZ).fill(255)
+    g.planted = new Uint8Array(g.sizeX * g.sizeZ)
+    const i = 5 + 30 * g.sizeX
+    g.planted[i] = 1
+    const m = growMeadow(g, 7, rules)
+    expect(cellsOf(m, g.sizeX, g.sizeZ)[i]! & Took.Bush).toBe(Took.Bush)
+    expect(m.counts[Kind.Bush]).toBe(1)
+    expect(m.counts[Kind.Bloom]).toBe(0)
+  })
 })
 
 describe('how the lawn grows', async () => {
