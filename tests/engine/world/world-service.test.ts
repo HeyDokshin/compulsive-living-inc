@@ -6,6 +6,7 @@ import { Hooks } from '../../../src/engine/events/Hooks'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
 import { WorldService } from '../../../src/engine/world/WorldService'
+import { LIQUID_INSET } from '../../../src/engine/world/mesher/mesher'
 import { Walking } from '../../../src/engine/world/land/walk'
 import type { BlockDef, GameEvents, GameHooks } from '../../../src/engine/types'
 import type { WorldGenStep } from '../../../src/engine/world/WorldGen'
@@ -88,6 +89,23 @@ describe('furniture', () => {
     const hill = { x: 5.5, y: 1, z: 4.5 }
     for (let i = 0; i < 10; i++) walk.move(hill, 0.1, 0)
     expect(walk.floorAt(hill.x, hill.z)).toBe(2)
+  })
+})
+
+describe('water', () => {
+  it('is drawn a little under the top of its block, and nowhere where something lies over it', () => {
+    const blocks = new Registry<BlockDef>('blocks')
+    blocks.register({ id: 't:sand', solid: true } as BlockDef, 'test')
+    blocks.register({ id: 't:deck', solid: true } as BlockDef, 'test')
+    blocks.register({ id: 't:water', solid: false, tags: ['core:liquid'] } as BlockDef, 'test')
+    const cfg = WorldConfigSchema.parse({ chunksX: 1, chunksZ: 1, height: 8 })
+    const w = new WorldService(cfg, blocks, new Registry<WorldGenStep>('worldgen'), new EventBus<GameEvents>(), new Hooks<GameHooks>())
+    w.voxels.reset(1, 1, 8)
+    for (let x = 0; x < 3; x++) for (let y = 0; y < 4; y++) w.voxels.setId(x, y, 0, y ? 't:water' : 't:sand')
+    w.voxels.setId(1, 4, 0, 't:deck')
+    expect(w.waterY(0.7, 0.2)).toBe(4 - LIQUID_INSET)
+    expect(w.waterY(1, 0)).toBeNull()
+    expect(w.waterY(5, 5)).toBeNull()
   })
 })
 

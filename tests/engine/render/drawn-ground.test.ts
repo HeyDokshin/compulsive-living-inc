@@ -19,10 +19,11 @@ function winter() {
   // the shovel's map of the island says nothing of an islet
   cover.setLayer('snow:cleared', { map: { sizeX: 128, sizeZ: 128, data: new Uint8Array(128 * 128).fill(255) }, snowClear: true })
   const flat = new Set([5])
+  const hills = { dirty: false, version: 0, isFlat: (x: number) => flat.has(Math.floor(x)), lift: () => 0.25 }
   const ground = new DrawnGround({
     island: { round: {} as never },
-    hills: { dirty: false, isFlat: (x) => flat.has(Math.floor(x)), lift: () => 0.25 },
-    syncHills: () => undefined,
+    hills,
+    syncHills: () => void Object.assign(hills, { dirty: false, version: hills.version + 1 }),
     cover,
     terrain: () => ({ swell: 0, swellScale: 1 }),
     isDeck: (id) => id === 'piers:deck',
@@ -31,7 +32,7 @@ function winter() {
   islet.reset(3, 3, 32)
   islet.setOrigin(OFF, OFF)
   for (let x = 0; x < 48; x++) for (let z = 0; z < 48; z++) islet.setId(OFF + x, GROUND - 1, OFF + z, z < 40 ? 'core:grass' : 'piers:deck')
-  return { ground, cover, islet }
+  return { ground, cover, islet, hills }
 }
 
 describe('in winter', () => {
@@ -64,5 +65,14 @@ describe('in winter', () => {
     ground.show(null, true)
     expect(ground.lift(20.5, 20.5)).toBe(0.25) // (shovelled: no snow)
     expect(ground.lift(5.5, 20.5)).toBe(0)
+  })
+
+  it('tells when the hills lie differently, made anew by then', () => {
+    const { ground, hills } = winter()
+    const was = ground.version
+    expect(ground.version).toBe(was)
+    hills.dirty = true
+    expect(ground.version).toBe(was + 1)
+    expect(hills.dirty).toBe(false)
   })
 })

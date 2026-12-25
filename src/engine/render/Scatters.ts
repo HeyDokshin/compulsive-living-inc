@@ -1,6 +1,6 @@
 /**
- * Things standing still by the thousand (grass, flowers, bushes): given once with their places, and every frame only
- * those in the picture are drawn (`Sight`: the lens and the hills), in one draw a model however far they are spread —
+ * Things standing still by the thousand (grass, flowers, bushes): given with their places, a part of the island at a
+ * time, so that one part can be laid anew and the others stay as they are; and every frame only those in the picture are drawn (`Sight`: the lens and the hills), in one draw a model however far they are spread —
  * two where a model has a light copy, chosen for each by how big it looks. What casts shadows casts them by the
  * light copy, those just outside the picture too.
  */
@@ -16,18 +16,28 @@ export interface ScatterOptions {
   far?: BufferGeometry
   full?: number
   material: Material
-  /** Where each stands: 16 numbers (a matrix, column by column), and 3 for the shader (the instance colour). Kept, not copied. */
-  matrices: Float32Array
-  tints: Float32Array
   /** They cast shadows. */
   casts?: boolean
+  /** When they are drawn (three's `renderOrder`): see-through ones over the water come after it. */
+  order?: number
+}
+
+/** A part of the things. */
+export interface ScatterPart {
+  readonly matrices: Float32Array
+  /** 1: left out for now (the snow lies over it). Write, then call `changed` of the whole. */
+  readonly hidden: Uint8Array
 }
 
 /** Things handed to the engine to draw. */
 export interface Scatter {
   readonly count: number
-  /** 1: left out for now (the snow lies over it). Write, then call `changed`. */
-  readonly hidden: Uint8Array
+  /**
+   * The things of part `key` (a number of your own: a square of the island) are these now; the other parts stay. Where
+   * each stands: 16 numbers (a matrix, column by column), and 3 for the shader (the instance colour). Kept, not copied.
+   */
+  put(key: number, matrices: Float32Array, tints: Float32Array): ScatterPart
+  /** What is `hidden` was written. */
   changed(): void
   visible: boolean
   /** How many are drawn now. */
@@ -121,8 +131,27 @@ class Drawn {
   }
 }
 
-/** A square of ground with things on it: `from`…`to` in the order they are looked through, and the ball round them. */
+/** What is known of a part's things: which are left out, the ball round each (x, y, z, radius), which were drawn by their light copy last time. */
+class Part implements ScatterPart {
+  readonly hidden: Uint8Array
+  readonly light: Uint8Array
+  readonly balls: Float32Array
+  readonly order: Uint32Array
+  constructor(
+    readonly matrices: Float32Array,
+    readonly tints: Float32Array,
+  ) {
+    const count = matrices.length / 16
+    this.hidden = new Uint8Array(count)
+    this.light = new Uint8Array(count)
+    this.order = new Uint32Array(count)
+    this.balls = new Float32Array(count * 4)
+  }
+}
+
+/** A square of ground with things of a part on it: `from`…`to` in the order they are looked through, and the ball round them. */
 interface Cell {
+  part: Part
   from: number
   to: number
   x: number
@@ -132,18 +161,12 @@ interface Cell {
 }
 
 class Field implements Scatter {
-  readonly count: number
-  readonly hidden: Uint8Array
   visible = true
   private readonly near: Drawn
   private readonly far: Drawn | null
   private readonly shade: Drawn | null
-  private readonly cells: Cell[] = []
-  private readonly order: Uint32Array
-  /** The ball round each: x, y, z, radius. */
-  private readonly balls: Float32Array
-  /** 1: drawn by its light copy last time. */
-  private readonly light: Uint8Array
+  private readonly parts = new Map<number, Part>()
+  private cells: Cell[] = []
   private stale = true
   private shown = -1
 
@@ -152,13 +175,9 @@ class Field implements Scatter {
     private readonly o: ScatterOptions,
     private readonly gone: (f: Field) => void,
   ) {
-    this.count = o.matrices.length / 16
-    this.hidden = new Uint8Array(this.count)
-    this.light = new Uint8Array(this.count)
-    this.order = new Uint32Array(this.count)
-    this.balls = new Float32Array(this.count * 4)
-    this.near = new Drawn(scene, o.geometry, o.material)
-    this.far = o.far ? new Drawn(scene, o.far, o.material) : null
+    const setup = (mesh: InstancedMesh) => void (mesh.renderOrder = o.order ?? 0)
+    this.near = new Drawn(scene, o.geometry, o.material, setup)
+    this.far = o.far ? new Drawn(scene, o.far, o.material, setup) : null
     this.shade = o.casts
       ? new Drawn(scene, o.far ?? o.geometry, o.material, (mesh) => {
           mesh.castShadow = true
@@ -166,20 +185,37 @@ class Field implements Scatter {
           mesh.layers.mask = Shown.Shadow
         })
       : null
-    this.sort()
   }
 
-  private sort(): void {
-    const { matrices: m, geometry } = this.o
+  get count(): number {
+    let n = 0
+    for (const p of this.parts.values()) n += p.hidden.length
+    return n
+  }
+
+  put(key: number, matrices: Float32Array, tints: Float32Array): ScatterPart {
+    const old = this.parts.get(key)
+    if (old) this.cells = this.cells.filter((c) => c.part !== old)
+    const part = new Part(matrices, tints)
+    if (matrices.length) this.parts.set(key, part)
+    else this.parts.delete(key)
+    this.sort(part)
+    if (old || matrices.length) this.stale = true
+    return part
+  }
+
+  private sort(part: Part): void {
+    const { geometry } = this.o
+    const { matrices: m, balls, order } = part
     if (!geometry.boundingSphere) geometry.computeBoundingSphere()
     const { center, radius } = geometry.boundingSphere!
     const byCell = new Map<number, number[]>()
-    for (let i = 0; i < this.count; i++) {
+    for (let i = 0; i < order.length; i++) {
       const p = i * 16
       const scale = Math.max(Math.hypot(m[p]!, m[p + 1]!, m[p + 2]!), Math.hypot(m[p + 4]!, m[p + 5]!, m[p + 6]!), Math.hypot(m[p + 8]!, m[p + 9]!, m[p + 10]!))
       const b = i * 4
-      for (let a = 0; a < 3; a++) this.balls[b + a] = m[p + a]! * center.x + m[p + 4 + a]! * center.y + m[p + 8 + a]! * center.z + m[p + 12 + a]!
-      this.balls[b + 3] = radius * scale
+      for (let a = 0; a < 3; a++) balls[b + a] = m[p + a]! * center.x + m[p + 4 + a]! * center.y + m[p + 8 + a]! * center.z + m[p + 12 + a]!
+      balls[b + 3] = radius * scale
       const key = Math.floor(m[p + 12]! / CELL) + 4096 * Math.floor(m[p + 14]! / CELL)
       const list = byCell.get(key)
       if (list) list.push(i)
@@ -187,16 +223,16 @@ class Field implements Scatter {
     }
     let at = 0
     for (const list of byCell.values()) {
-      const cell: Cell = { from: at, to: at + list.length, x: 0, y: 0, z: 0, r: 0 }
+      const cell: Cell = { part, from: at, to: at + list.length, x: 0, y: 0, z: 0, r: 0 }
       for (const i of list) {
-        this.order[at++] = i
-        cell.x += this.balls[i * 4]! / list.length
-        cell.y += this.balls[i * 4 + 1]! / list.length
-        cell.z += this.balls[i * 4 + 2]! / list.length
+        order[at++] = i
+        cell.x += balls[i * 4]! / list.length
+        cell.y += balls[i * 4 + 1]! / list.length
+        cell.z += balls[i * 4 + 2]! / list.length
       }
       for (const i of list) {
         const b = i * 4
-        cell.r = Math.max(cell.r, Math.hypot(this.balls[b]! - cell.x, this.balls[b + 1]! - cell.y, this.balls[b + 2]! - cell.z) + this.balls[b + 3]!)
+        cell.r = Math.max(cell.r, Math.hypot(balls[b]! - cell.x, balls[b + 1]! - cell.y, balls[b + 2]! - cell.z) + balls[b + 3]!)
       }
       this.cells.push(cell)
     }
@@ -227,22 +263,21 @@ class Field implements Scatter {
     this.near.n = 0
     if (this.far) this.far.n = 0
     if (this.shade) this.shade.n = 0
-    const { matrices, tints } = this.o
-    const balls = this.balls
     for (const cell of this.cells) {
       const inside = sight.seen(cell.x, cell.y, cell.z, cell.r)
       const shades = this.shade !== null && cast.casts(cell.x, cell.y, cell.z, cell.r, inside)
       if (!inside && !shades) continue
+      const { matrices, tints, balls, order, hidden, light: small } = cell.part
       for (let k = cell.from; k < cell.to; k++) {
-        const i = this.order[k]!
-        if (this.hidden[i]) continue
+        const i = order[k]!
+        if (hidden[i]) continue
         const b = i * 4
         const seen = inside && sight.seenAt(balls, b)
         if (seen) {
           let drawn = this.near
           if (this.far) {
-            const light = rows / sight.spanAt(balls, b) < (this.o.full ?? 0) * (this.light[i] ? 1 + KEEP : 1 - KEEP)
-            this.light[i] = light ? 1 : 0
+            const light = rows / sight.spanAt(balls, b) < (this.o.full ?? 0) * (small[i] ? 1 + KEEP : 1 - KEEP)
+            small[i] = light ? 1 : 0
             if (light) drawn = this.far
           }
           drawn.push(matrices, tints, i)

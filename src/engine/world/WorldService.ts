@@ -5,6 +5,7 @@ import type { Hooks } from '../events/Hooks'
 import type { WorldConfig } from '../engineConfig'
 import { createLogger } from '../util/log'
 import { AIR } from './BlockPalette'
+import { LIQUID_INSET } from './mesher/mesher'
 import { VoxelWorld } from './VoxelWorld'
 import { genContext, generateWorld, type GenerateOptions, type GenerateReport, type WorldGenContext, type WorldGenStep } from './WorldGen'
 
@@ -137,6 +138,14 @@ export class WorldService {
 
   isLiquid(x: number, y: number, z: number): boolean {
     return (this.flagsAt(x, y, z) & LIQUID) !== 0
+  }
+
+  /** How high the water of a column is drawn: a little under the top of its block. Null where no water lies on top. */
+  waterY(x: number, z: number): number | null {
+    const fx = Math.floor(x)
+    const fz = Math.floor(z)
+    const top = this.voxels.surfaceY(fx, fz)
+    return top > 0 && this.isLiquid(fx, top - 1, fz) ? top - LIQUID_INSET : null
   }
 
   private flagsAt(x: number, y: number, z: number): number {

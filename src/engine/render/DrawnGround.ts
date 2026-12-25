@@ -11,7 +11,7 @@ import type { IslandHills } from './IslandHills'
 
 export interface DrawnGroundParts {
   island: Pick<ChunkRenderer, 'round'>
-  hills: Pick<IslandHills, 'dirty' | 'isFlat' | 'lift'>
+  hills: Pick<IslandHills, 'dirty' | 'version' | 'isFlat' | 'lift'>
   /** Rebuild the hills if they are out of date. */
   syncHills(): void
   cover: Pick<GroundCover, 'snowDepth' | 'puddle'>
@@ -56,6 +56,12 @@ export class DrawnGround {
     if (this.o.hills.dirty) this.o.syncHills()
     const tr = this.o.terrain()
     return this.o.cover.snowDepth(x, z) + swellAt(x, z, tr.swell, tr.swellScale) + this.o.hills.lift(x, z)
+  }
+
+  /** Goes up when the island's hills come to lie differently. */
+  get version(): number {
+    if (this.o.hills.dirty) this.o.syncHills()
+    return this.o.hills.version
   }
 
   /** How deep the snow lies at world (x, z) (blocks). */
