@@ -4,6 +4,7 @@ import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
 import { createCameraView, type CameraView } from './camera'
+import type { GroundLayer, GroundMask } from './groundLayer'
 import type { Prop, SawnSpec } from '../../render/Batches'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
@@ -22,31 +23,6 @@ import { createWeatherLook, type WeatherLook } from './weatherLook'
 import { bareSpots, shedSnow, type BareSpot } from '../../render/snowShed'
 
 /** The picture: scene, models, the look of the ground, camera, textures. */
-export interface GroundMask {
-  sizeX: number
-  sizeZ: number
-  data: Uint8Array
-}
-/**
- * A layer of the island's ground (`api.render.ground.layer`): a map, a byte per column of the island (x + z · sizeX,
- * 0 = none of it … 255 = all), and what the ground does where it lies. Everything but the map is optional.
- */
-export interface GroundLayer {
-  map: GroundMask
-  /** Drawn as this block's top (`block`: an id) where it lies on these blocks (`on`: an id or a #tag), in this colour instead of the block's own. One layer at a time can be. */
-  paint?: { block: string; on: string; color?: string }
-  /** The snow on it: lies this much thinner (`thin`, 0…1), or is cleared off (`clear`). */
-  snow?: { thin?: number; clear?: boolean }
-  /** Rain does not reach it: the ground under it gets wet later and dries sooner. */
-  dry?: boolean
-  /** Plants do not root on it (grass and flowers leave it). */
-  bare?: boolean
-  /** Fallen leaves gather on it (in the seasons they lie): the more of the layer, the thicker. */
-  litter?: boolean
-  /** It changes a little at a time (steps on a trail): `layerChanged` does not raise `snowVersion`. */
-  gradual?: boolean
-}
-
 export interface RenderApi {
   render: {
     readonly three: typeof THREE
@@ -215,7 +191,8 @@ export interface RenderApi {
       /**
        * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the
        * ground's soft swells, its edges bent down (a terrace's lip, a shore) and the snow's slabs in winter (on an islet
-       * the snow alone, 0 in closed rooms). `y`: the height of the blocks' top one means, where two levels meet; without it, the column's own.
+       * the snow alone, 0 in closed rooms). `y`: the height of the blocks' top one means, where two levels meet; without it, the column's own. Given, it is
+       * for one who walks: beside boards laid on the ground it is the step up onto them.
        * Entities are drawn on it already; markers and things a plugin draws itself on the ground add it.
        */
       lift(x: number, z: number, y?: number): number
@@ -224,10 +201,11 @@ export interface RenderApi {
       /** Exact tops of steps drawn by a room; remove them when its shell is disposed (they also go when the plugin unloads). */
       addTreads(boards: readonly Tread[]): () => void
       /**
-       * Island cells (x + z · sizeX) whose surface you draw yourself, a pier's deck: the ground doesn't swell
-       * there and no snow lies on it, so what stands there stands on the block's top. `null` — none.
+       * Island cells (x + z · sizeX) whose surface you draw yourself, a set of them under this id (`namespace:name`;
+       * `null` — none): the ground doesn't swell there and no snow lies on it, so what stands there stands on the block's
+       * top. `over`: boards laid on the ground, so much higher; it is drawn level under them. Gone with the plugin.
        */
-      flatten(cells: ReadonlySet<number> | null): void
+      flatten(id: string, cells: ReadonlySet<number> | null, over?: number): void
       /** How deep the snow lies at world (x, z) (blocks; 0 in closed rooms). */
       snowDepth(x: number, z: number): number
       /** Is a plant at world (x, z) wholly under the snow (a `stylize` one with `hideUnderSnow`: it need not be drawn)? */
@@ -498,7 +476,11 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           // (the plugin's steps go with it, whether or not it took them away itself)
           return track(game.renderer.entityRenderer.footSurfaces.add(boards))
         },
-        flatten: (cells) => void (game.renderer.flat = cells),
+        flatten: (id, cells, over = 0) => {
+          ctx.mine('Flat ground', id)
+          once(`flat:${id}`, () => game.renderer.flatten(id, null, 0))
+          game.renderer.flatten(id, cells, over)
+        },
         snowBuries: (x, z) => game.renderer.cover.snowBuries(x, z),
         get snowVersion() {
           return game.renderer.cover.snowVersion

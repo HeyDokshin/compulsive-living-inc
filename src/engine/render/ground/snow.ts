@@ -1,5 +1,5 @@
 /** Where the snow ends round what was shovelled (of the softened map, see snowCover.ts) and over how much of it. */
-const GONE_LINE = '0.3'
+const GONE_LINE = '0.38'
 const GONE_SOFT = '0.2'
 
 /** Lying snow: sculpted slabs, a thin rim breaking up over the ground, drifts for the low sun. Leaves `snowFactor`. */

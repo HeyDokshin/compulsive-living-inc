@@ -1,9 +1,10 @@
 import type { SceneUniforms } from './SceneUniforms'
+import { FILM_END } from '../world/land/landParams'
 import { WATER_OPTICS_GLSL } from './WaterOptics'
 import { LOCAL_WAVE_GLSL } from './LocalWaterWaves'
 import { WATER_FIELD_GLSL, MENISCUS_GLSL } from './waterField'
 import { SWELL_GLSL } from './waterLight'
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector4, type DataArrayTexture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector3, Vector4, type DataArrayTexture } from 'three'
 import { SNOW_NOISE_GLSL } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
@@ -119,6 +120,8 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   uBedTint: { value: 0.6 },
   /** Wet ground at the water's edge: how much darker it gets (0…1). */
   uWetDark: { value: 0.45 },
+  /** By ponds and rivers it is wet for good: so far from it (blocks), and so much darker. */
+  uWetRim: { value: new Vector2(0.42, 0.6) },
   /** Rain on the land: how wet it is and how far puddles spread, how hard it rains into them, the sky they mirror (linear), how dark soaked ground gets. */
   uWetness: uniforms.puddle.uWetness,
   uWetOpen: uniforms.puddle.uWetOpen,
@@ -147,6 +150,8 @@ export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>)
   /** Foam at the shore (0…1), how far out it reaches (blocks of depth), its colour (linear). */
   uFoam: { value: 0.85 },
   uFoamWidth: { value: 0.35 },
+  /** The thread of foam along the edge: of a pond, of a river, how wide (blocks). */
+  uEdgeFoam: { value: new Vector3(0.75, 0.95, 0.12) },
   uFoamColor: { value: [0.95, 0.98, 1.0] as [number, number, number] },
   /** A rare night: the sea's surf glows where it breaks (0…1), in this colour (linear). Never a river's or a pond's. */
   uSeaGlow: { value: 0 },
@@ -260,6 +265,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         uniform float uDeepAlpha;
         uniform float uFoam;
         uniform float uFoamWidth;
+        uniform vec3 uEdgeFoam;
         uniform vec3 uFoamColor;
         uniform float uSeaGlow;
         uniform vec3 uSeaGlowColor;
@@ -388,9 +394,28 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           run += runUp/.22 * (1.-smoothstep(.35,.95,film)) * (1.-deep);
           run = clamp(run,0.,1.);
           float runW = max(fwidth(run), 0.02);
-          float shown = mix(1.0, smoothstep(0.16 - runW, 0.16 + runW, run), top);
+          float shown = mix(1.0, smoothstep(${FILM_END} - runW, ${FILM_END} + runW, run), top);
           float lip = shown * top * (1.0 - smoothstep(0.2, 0.3 + runW, run)) * smoothstep(0.3, 0.55, tNoise(q * 1.1 + t * 0.06));
           foam = max(foam, lip * uFoam * 0.85 * surfFactor);
+          // by ponds and rivers a thin soft thread lies along the edge, torn here and there; a river's is pulled along
+          // with the run, and a second one comes and goes further out
+          float inland = 1.0 - seaSurf(waterKind);
+          float off = vColor.g - 0.5;
+          if (inland * top > 0.0 && off < 0.49) {
+            float river = riverSurf(waterKind);
+            vec2 eq = q - flowDir * t * 0.35 * river;
+            float torn = tNoise(eq * 4.6 + vec2(t * 0.05, -t * 0.04));
+            float from = off - 0.02 + (torn - 0.5) * uEdgeFoam.z * 0.7;
+            // a fine line at the very edge, thinner here and thicker there, and single bubbles that came off it
+            float wide = uEdgeFoam.z * mix(0.22, 0.62, smoothstep(0.3, 0.7, tNoise(eq * 1.3 + 3.1)));
+            // (water that washes further up lies clear past it)
+            float thread = 1.0 - smoothstep(wide * 0.35, wide, abs(from));
+            float bubbles = smoothstep(0.6, 0.78, tNoise(eq * 17.0 + torn)) * (1.0 - smoothstep(uEdgeFoam.z * 0.3, uEdgeFoam.z * 1.6, abs(from)));
+            thread = max(thread, bubbles * 0.7);
+            float lap = 0.24 + 0.1 * sin(washPhase(phase) + torn * 3.0);
+            float second = river * (1.0 - smoothstep(0.01, 0.045, abs(from - lap))) * smoothstep(0.48, 0.66, tNoise(eq * 2.1 + 8.3)) * smoothstep(0.35, 0.6, tNoise(eq * 9.0)) * 0.6;
+            foam = max(foam, shown * max(thread, second) * mix(uEdgeFoam.x, uEdgeFoam.y, river));
+          }
           // Broken patches on water that actually moves around the obstacle.
           // In the lee and in ponds there is just a subtle capillary slope.
           float caughtFoam=contact.z*flow*surfFactor*smoothstep(.49,.72,tNoise(q*7.5-flowDir*t*.23))*top;

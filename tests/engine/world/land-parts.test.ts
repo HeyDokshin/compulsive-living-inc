@@ -5,7 +5,7 @@ import { landMaterials } from '../../../src/engine/world/land/landMaterials'
 import { DRY, LAND_PAD, SHORE_FILL, type LandInput } from '../../../src/engine/world/land/landParams'
 import { landShore } from '../../../src/engine/world/land/landShore'
 import { landSide } from '../../../src/engine/world/land/landSide'
-import { GRASS, land0, landChunk, SAND, WATER } from './landFixtures'
+import { GRASS, land0, landChunk, SAND, table as fixtures, WATER } from './landFixtures'
 
 const H = 8
 
@@ -92,6 +92,46 @@ describe('the materials of the ground at a point', () => {
     const at = asked(planked)
     expect(at(6.5, 3, 5.5, true)[PLANKS]).toBeUndefined()
     expect(at(6.5, 3, 5.5, true)[GRASS]).toBeGreaterThan(0.4)
+  })
+
+  it('boards laid over the ground say nothing of it: what lies round them runs on underneath', () => {
+    const BOARDS = 4
+    const table = {
+      ...fixtures,
+      kind: new Uint8Array([0, 1, 2, 1, 1]),
+      liquid: new Uint8Array(5),
+      laid: new Float32Array([0, 0, 0, 0, 1]),
+      decking: new Uint8Array([0, 0, 0, 0, 1]),
+    }
+    const land = (deck: boolean) => ({
+      ...chunk((x, y, z) => (y > 3 ? 0 : deck && y === 3 && z >= 6 && z < 9 ? BOARDS : x < 8 ? GRASS : SAND), { edgeWarp: 0.5 }),
+      table,
+    })
+    const a = land(false)
+    const b = land(true)
+    const bare = landMaterials(landGrid(a), a)
+    const under = landMaterials(landGrid(b), b)
+    for (let x = 1.2; x < 15; x += 0.61)
+      for (let z = 4.1; z < 11; z += 0.43) {
+        bare.mixAt(x, 3, z)
+        under.mixAt(x, 3, z)
+        expect(under.mix).toEqual(bare.mix)
+      }
+  })
+
+  it('far in under a wide floor of boards lies the block below them', () => {
+    const table = { ...fixtures, kind: new Uint8Array([0, 1, 2, 1, 1]), liquid: new Uint8Array(5), decking: new Uint8Array([0, 0, 0, 0, 1]) }
+    const input = { ...chunk((_x, y) => (y > 3 ? 0 : y === 3 ? 4 : SAND)), table }
+    const { mix, mixAt } = landMaterials(landGrid(input), input)
+    mixAt(8.5, 3, 8.5)
+    expect([mix.n, mix.ids[0]]).toEqual([1, SAND])
+  })
+
+  it('boards over water: the water is drawn on under them', () => {
+    const table = { ...fixtures, kind: new Uint8Array([0, 1, 2, 1, 1]), liquid: new Uint8Array([0, 0, 1, 0, 0]), decking: new Uint8Array([0, 0, 0, 0, 1]) }
+    const grid = landGrid({ ...chunk((x, y) => (y > 3 ? 0 : x < 4 ? SAND : y === 3 && x < 8 ? 4 : WATER)), table })
+    for (let x = 4; x < 12; x++) expect(grid.liquid(x, 3, 8), `${x}`).toBe(true)
+    expect(grid.solid(3, 3, 8)).toBe(true)
   })
 
   it('says the same every time it is asked', () => {

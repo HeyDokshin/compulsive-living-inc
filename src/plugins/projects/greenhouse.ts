@@ -57,8 +57,7 @@ function makeHouse(api: PluginApi) {
     obj.updateMatrix()
     parts.push({ matrix: obj.matrix.clone(), color })
   }
-  // Aisle and beds stay readable even in deep snow.
-  for (let i = 0; i < 15; i++) box(floor, i % 2 ? '#d59a62' : '#dfa970', 0, 0.035, -1.4 + i * 0.26, 1, 0.09, 0.25)
+  // Beds stay readable even in deep snow (the aisle is boards of the world: the `decking` plugin draws them).
   for (const side of [-1, 1]) {
     for (let row = -1; row <= 1; row++) for (const col of [1, 2]) box(floor, '#805036', side * col, -0.008, row, 0.97, 0.08, 0.97)
     for (const x of [0.54, 2.46]) box(base, wood, x * side, 0.13, 0, 0.08, 0.26, 3)
@@ -93,7 +92,7 @@ function makeHouse(api: PluginApi) {
     for (let i = 0; i < 6; i++) {
       const x = side * (1.18 + i * 0.27)
       box(base, '#55924b', x, 0.76, 2.23, 0.28, 0.2, 0.31)
-      box(floor, i % 2 ? brass : '#ef7363', x, 0.89 + (i % 3) * 0.05, 2.24, 0.16, 0.17, 0.16)
+      box(base, i % 2 ? brass : '#ef7363', x, 0.89 + (i % 3) * 0.05, 2.24, 0.16, 0.17, 0.16)
     }
     box(frame, brass, side * 0.7, 2.26, 2.14, 0.18, 0.29, 0.18)
   }
@@ -131,7 +130,7 @@ function makeHouse(api: PluginApi) {
   const paneMat = api.render.stylize(glass.clone())
   frameMat.transparent = true
   const foundation = batch(house, [...floor, ...base], timber)
-  // Soil and aisle boards sit on the same local swells as the player and crop models.
+  // Soil sits on the same local swells as the player and crop models.
   // Sample each footprint only on placement or a change of terrain settings.
   const adjusted = new T.Matrix4()
   /** The place and the lie of the land the floor was last laid for. */
@@ -150,8 +149,8 @@ function makeHouse(api: PluginApi) {
     floor.forEach(({ matrix }, i) => {
       const m = adjusted.copy(matrix).elements
       let lift = 0
-      for (const dx of [-0.5, 0, 0.5])
-        for (const dz of [-0.5, 0, 0.5]) {
+      for (const dx of [-0.3, 0, 0.3])
+        for (const dz of [-0.3, 0, 0.3]) {
           const px = x + m[12] + dx * m[0],
             pz = z + m[14] + dz * m[10]
           lift = Math.max(lift, api.render.ground.lift(px, pz) - api.render.ground.snowDepth(px, pz))

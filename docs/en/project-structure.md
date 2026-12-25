@@ -84,7 +84,7 @@ The game picks up every folder in `src/plugins/` that has an `index.ts` or `inde
 | Area | Plugins |
 |---|---|
 | Player and items | `player` `characters` `wardrobe` `emotes` `items` `tools` `energy` `storage` `ladder` `push` |
-| Land and nature | `terrain` `water` `boulders` `nature` `flora` `meadow` `garden` `farm` `weeds` `trails` `landscaping` `piers` `drifts` |
+| Land and nature | `terrain` `water` `boulders` `nature` `flora` `meadow` `garden` `farm` `weeds` `trails` `landscaping` `decking` `piers` `drifts` |
 | Sky and seasons | `weather` `sky` `night` `seasons` `snow` `puffs` `motes` `ambience` |
 | Finding things | `fishing` `bugs` `minerals` `treasure` `bottles` `balloons` `collection` `museum` |
 | Home and making | `decor` `house` `rooms` `crafting` `workshops` `kitchen` `patterns` |

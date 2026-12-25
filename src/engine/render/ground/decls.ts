@@ -79,6 +79,7 @@ uniform float uCaustics;
 uniform float uCausticScale;
 uniform float uCausticFade;
 uniform float uWetDark;
+uniform vec2 uWetRim;
 uniform float uBedTint,uWaterCapture;
 uniform vec3 uWaterShallow;
 uniform float uIce;

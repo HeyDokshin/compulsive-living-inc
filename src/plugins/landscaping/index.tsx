@@ -116,6 +116,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Дорожки и лопаты: ямки, насыпи, уступы',
   dependsOn: ['items', 'tools'],
+  optionalDependsOn: ['decking'],
 
   setup(api) {
     const cfg = api.config.define(Config)

@@ -7,7 +7,7 @@ import { buildHillField, HILL_SLICE_PAD, sliceHillField } from '../../../src/eng
 import { meshLand, type LandInput } from '../../../src/engine/world/land/landMesher'
 import { bankRun, bankRunAt, clearOfLand } from '../../../src/engine/world/land/bank'
 import { SIDE_MARK } from '../../../src/engine/world/land/landFaces'
-import { DRY, SHORE_FILL } from '../../../src/engine/world/land/landParams'
+import { DRY, FILM_END, SHORE_FILL } from '../../../src/engine/world/land/landParams'
 import { GRASS, HILL_PARAMS, land0, landChunk, SAND, table, WATER } from './landFixtures'
 
 const H = 12
@@ -216,6 +216,29 @@ describe('water depth and wet shores', () => {
     }
     expect(deep).toBeGreaterThan(shallow)
     expect(deep).toBeGreaterThanOrEqual(1.5)
+  })
+
+  it('tells the water how far off its edge it is, up to half a block out', () => {
+    const w = out.transparent
+    const off = (from: number, to: number) => {
+      const found: number[] = []
+      for (let v = 0; v < w.position.length / 3; v++) {
+        const [x, z] = [w.position[v * 3]!, w.position[v * 3 + 2]!]
+        // (the western shore, x 4)
+        if (w.normal[v * 3 + 1]! > 0.5 && z > 6 && z < 10 && x >= from && x <= to) found.push(w.color[v * 3 + 1]!)
+      }
+      return found
+    }
+    expect(Math.max(...off(3, 3.6))).toBeLessThan(0.2)
+    expect(Math.max(...off(3.7, 3.95))).toBeLessThan(0.5)
+    expect(Math.min(...off(4.1, 4.3))).toBeGreaterThan(0.5)
+    expect(Math.min(...off(5.2, 9))).toBe(1)
+    // half way is just where the shader lets the water end
+    for (let v = 0; v < w.position.length / 3; v++) {
+      const [film, green] = [w.color[v * 3]!, w.color[v * 3 + 1]!]
+      if (w.normal[v * 3 + 1]! < 0.5 || Math.abs(green - 0.5) < 1e-6) continue
+      expect(green > 0.5, `${film} ${green}`).toBe(film > FILM_END)
+    }
   })
 
   it('marks the drowned bed and the wet bank', () => {

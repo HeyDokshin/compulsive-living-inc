@@ -3,7 +3,7 @@
   entries: [
     { id: 'landscaping:path_stone', name: 'Каменная дорожка', color: '#d8d2c8', textures: { all: 'landscaping:path_stone' }, laid: 1, sounds: { step: 'core:step_gravel' }, tags: ['core:ground', 'landscaping:paved'] },
     { id: 'landscaping:path_brick', name: 'Кирпичная дорожка', color: '#e0957a', textures: { all: 'landscaping:path_brick' }, laid: 1, sounds: { step: 'core:step_stone' }, tags: ['core:ground', 'landscaping:paved'] },
-    { id: 'landscaping:path_wood', name: 'Деревянный настил', color: '#d9a56c', textures: { all: 'landscaping:path_wood' }, laid: 1, sounds: { step: 'core:step_wood' }, tags: ['core:ground', 'landscaping:paved'] },
+    { id: 'landscaping:path_wood', name: 'Деревянный настил', color: '#d9a56c', textures: { all: 'landscaping:path_wood' }, laid: 1, decking: { boards: 3 }, sounds: { step: 'core:step_wood' }, tags: ['core:ground', 'landscaping:paved'] },
     { id: 'landscaping:path_dirt', name: 'Тропинка', color: '#d6ab84', textures: { all: 'landscaping:path_dirt' }, laid: 0.4, sounds: { step: 'core:step_gravel' }, tags: ['core:ground', 'landscaping:paved'] },
     // the island office's catalogue (third level)
     { id: 'landscaping:path_slate', name: 'Сланцевая дорожка', color: '#8f9bb0', textures: { all: 'landscaping:path_slate' }, laid: 1, sounds: { step: 'core:step_stone' }, tags: ['core:ground', 'landscaping:paved'] },
@@ -14,9 +14,9 @@
     { id: 'landscaping:path_terracotta', name: 'Терракотовая дорожка', color: '#d9825c', textures: { all: 'landscaping:path_terracotta' }, laid: 1, sounds: { step: 'core:step_stone' }, tags: ['core:ground', 'landscaping:paved'] },
     { id: 'landscaping:path_rose', name: 'Розовая дорожка', color: '#f0b8c4', textures: { all: 'landscaping:path_rose' }, laid: 1, sounds: { step: 'core:step_stone' }, tags: ['core:ground', 'landscaping:paved'] },
     { id: 'landscaping:path_cobble', name: 'Булыжная мостовая', color: '#b9bcc6', textures: { all: 'landscaping:path_cobble' }, laid: 1, sounds: { step: 'core:step_stone' }, tags: ['core:ground', 'landscaping:paved'] },
-    { id: 'landscaping:path_boardwalk', name: 'Тёмный настил', color: '#9a6b48', textures: { all: 'landscaping:path_boardwalk' }, laid: 1, sounds: { step: 'core:step_wood' }, tags: ['core:ground', 'landscaping:paved'] },
-    { id: 'landscaping:path_white_boards', name: 'Белёный настил', color: '#f1e9da', textures: { all: 'landscaping:path_white_boards' }, laid: 1, sounds: { step: 'core:step_wood' }, tags: ['core:ground', 'landscaping:paved'] },
-    { id: 'landscaping:path_parquet', name: 'Дощатая дорожка', color: '#d8a060', textures: { all: 'landscaping:path_parquet' }, laid: 1, sounds: { step: 'core:step_wood' }, tags: ['core:ground', 'landscaping:paved'] },
+    { id: 'landscaping:path_boardwalk', name: 'Тёмный настил', color: '#9a6b48', textures: { all: 'landscaping:path_boardwalk' }, laid: 1, decking: { boards: 3 }, sounds: { step: 'core:step_wood' }, tags: ['core:ground', 'landscaping:paved'] },
+    { id: 'landscaping:path_white_boards', name: 'Белёный настил', color: '#f1e9da', textures: { all: 'landscaping:path_white_boards' }, laid: 1, decking: { boards: 3 }, sounds: { step: 'core:step_wood' }, tags: ['core:ground', 'landscaping:paved'] },
+    { id: 'landscaping:path_parquet', name: 'Дощатая дорожка', color: '#d8a060', textures: { all: 'landscaping:path_parquet' }, laid: 1, decking: { boards: 5 }, sounds: { step: 'core:step_wood' }, tags: ['core:ground', 'landscaping:paved'] },
     { id: 'landscaping:path_gravel', name: 'Гравийная дорожка', color: '#bdb7ad', textures: { all: 'landscaping:path_gravel' }, laid: 0.6, sounds: { step: 'core:step_gravel' }, tags: ['core:ground', 'landscaping:paved'] },
     { id: 'landscaping:path_sandy', name: 'Песчаная тропинка', color: '#f3e2b4', textures: { all: 'landscaping:path_sandy' }, laid: 0.4, sounds: { step: 'core:step_gravel' }, tags: ['core:ground', 'landscaping:paved'] },
     { id: 'landscaping:path_clay', name: 'Глиняная тропинка', color: '#c9785a', textures: { all: 'landscaping:path_clay' }, laid: 0.4, sounds: { step: 'core:step_gravel' }, tags: ['core:ground', 'landscaping:paved'] },

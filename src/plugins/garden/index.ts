@@ -1,7 +1,8 @@
 /**
  * Flowers you can pick, plant, water and breed. Species and color genetics are data
  * (content/garden/garden.species.json5). Each morning, flowers that were watered (or rained on)
- * may give a new flower next to them — sometimes in a new color. Wild patches grow on new islands.
+ * may give a new flower next to them — sometimes in a new color. Wild patches grow on new islands; under
+ * snow the wild ones are over, and in spring they come up where they stood.
  */
 import {
   FinishSchema,
@@ -17,6 +18,7 @@ import {
   type RegistryEntry,
 } from '@sdk'
 import { breedColor, type BreedRule } from './genetics'
+import { bredWild } from './wild'
 
 export interface Species extends RegistryEntry {
   name: string
@@ -52,6 +54,15 @@ declare module '@sdk' {
   }
 }
 
+/** A wild flower that is over for the winter: what comes up in its place in spring. */
+interface Over {
+  x: number
+  z: number
+  species: string
+  color: string
+  finish?: Finish
+}
+
 const COLOR_NAMES: Record<string, string> = {
   red: 'красный',
   white: 'белый',
@@ -69,6 +80,13 @@ const Config = z.object({
   wildPatches: z.number().int().min(0).max(40).default(7).meta({ label: 'wild patches', step: 1 }),
   /** Breeding stops when this many flowers are on the island. */
   maxFlowers: z.number().int().min(10).max(2000).default(400).meta({ label: 'max flowers', step: 10 }),
+  /** Wild flowers are over while more snow than this (0…1, the season's) lies on the island, and back when it is under `back`. */
+  snow: z
+    .object({
+      over: z.number().min(0).max(1).default(0.08).meta({ label: 'wild flowers over', step: 0.01 }),
+      back: z.number().min(0).max(1).default(0.03).meta({ label: 'and back', step: 0.01 }),
+    })
+    .prefault({}),
   /** Shop prices (bells): a flower in a wild color, a bred color, a bag of seeds. */
   price: z
     .object({
@@ -109,7 +127,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Цветы: сорвать, посадить, полить, вывести новые цвета',
   dependsOn: ['items'],
-  optionalDependsOn: ['weather', 'nature'],
+  optionalDependsOn: ['weather', 'nature', 'seasons'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -240,12 +258,59 @@ export default definePlugin({
         p++
       }
     }
-    api.save.register<{ seeded: boolean }>({ version: 1, save: () => ({ seeded: true }), load: () => undefined })
+    // --- and under the snow ---------------------------------------------------------------------
+    let over: Over[] = []
+    let snow = 0
+    const winter = () => {
+      if (snow > cfg.snow.over)
+        for (const e of [...api.entities.query('flower', 'transform')]) {
+          if (!e.flower.wild) continue
+          over.push({ x: Math.floor(e.transform.x), z: Math.floor(e.transform.z), species: e.flower.species, color: e.flower.color, finish: e.flower.finish })
+          api.entities.despawn(e)
+        }
+      else if (snow <= cfg.snow.back && over.length) {
+        const back = over
+        over = []
+        for (const { x, z, species, color, finish } of back) {
+          const y = wildAt(x, z)
+          if (y !== null) spawnFlower(species, color, x, y, z, finish, true)
+        }
+      }
+    }
+    api.events.on('seasons:cover', (now) => {
+      snow = now.snow
+      if (live) winter()
+    })
+    /** From an older island: what the rain bred there is not told from what was planted yet. */
+    let mixed = false
+    api.save.register<{ over: Over[]; mixed?: boolean }>({
+      version: 2,
+      save: () => ({ over }),
+      load: (d) => {
+        over = d.over
+        mixed = !!d.mixed
+      },
+      migrations: { 1: () => ({ over: [], mixed: true }) },
+    })
     let live = false
     api.events.on('session:started', () => {
       live = true
-      // New island, or an older save from before this plugin existed: plant it now.
-      if (!api.save.hasData && ![...api.entities.query('flower')].length) spawnWild()
+      if (!api.save.hasData) {
+        over = []
+        // New island, or an older save from before this plugin existed: plant it now.
+        if (![...api.entities.query('flower')].length) spawnWild()
+      }
+      if (mixed) {
+        mixed = false
+        const all = [...api.entities.query('flower', 'transform')].map((e) => ({
+          ...e.flower,
+          x: Math.floor(e.transform.x),
+          z: Math.floor(e.transform.z),
+          of: e.flower,
+        }))
+        for (const f of bredWild(all)) f.of.wild = true
+      }
+      winter()
     })
     api.events.on('plugin:loaded', ({ id }) => {
       if (id === api.id) for (const e of api.entities.query('flower')) look(e) // from a save, or colors changed
@@ -253,7 +318,9 @@ export default definePlugin({
     api.events.on('world:generated', () => {
       if (!live) return
       for (const e of [...api.entities.query('flower')]) api.entities.despawn(e)
+      over = []
       spawnWild()
+      winter()
     })
 
     // --- each morning: breeding ---------------------------------------------------------------
@@ -291,7 +358,9 @@ export default definePlugin({
           const y = wildAt(x, z)
           if (y === null) continue
           const color = breedColor(s.breeding, e.flower!.color, partner.flower!.color, api.random)
-          at.set(`${x},${z}`, spawnFlower(s.id, color, x, y, z))
+          // (of two wild ones the rain watered: nobody planted it)
+          const wild = [e, partner].every((f) => f.flower!.wild && f.flower!.watered !== yesterday)
+          at.set(`${x},${z}`, spawnFlower(s.id, color, x, y, z, undefined, wild))
           born++
           break
         }
