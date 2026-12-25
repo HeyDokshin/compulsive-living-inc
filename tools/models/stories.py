@@ -11,6 +11,7 @@ import os
 
 from cloth import hammock
 from made import put
+from surfaces import surfaces
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'stories', 'models.json5')
@@ -900,8 +901,58 @@ def lighthouse_match():
     return v
 
 
+# What their colours are made of: as a rule, and each thing's own.
+USUAL = 'wdW wood, pPrbf cloth, e paper, m metal, y metal, n plain'
+SURFACE = {
+    'post_table': 'pP cloth, m plain, r plain',
+    'tea_table': 'crt plain',
+    'tasting_table': 'cbk plain',
+    'start_arch': 'pPen painted, r cloth, y cloth',
+    'cloud_bridge': 'pW wood, c plain',
+    'work_bench': 'pP painted, c painted, r painted',
+    'reading_nook': 'nbrc cloth',
+    'night_lantern': 'p paper',
+    'letter_tray': 'pP wood, b paper, r plain',
+    'poem_jar': 'p plain',
+    'spice_rack': 'pP wood, rygbco plain',
+    'medal_stand': 'pP wood',
+    'cloud_jar': 'spP plain',
+    'tool_box': 'pP metal, r painted',
+    'ink_lamp': 'p cloth, l paper',
+    'copper_button': 'abn metal',
+    'lost_stamp': 'bgy paper',
+    'first_poem': 'n plain',
+    'grandma_spoon': 'r painted',
+    'cloud_compass': 'scr plain',
+    'pocket_clock': 'r plain',
+    'lost_shelf': 'pP wood, bre leather, y cloth, n plain',
+    'found_bell': 'pP metal, e plain',
+    'odd_mitten': 'e cloth',
+    'gazebo': 'pP wood, l paper',
+    'nail_jar': 'pP metal',
+    'first_nail': 'r cloth',
+    'press_desk': 'pP wood, g plain, c plain',
+    'leaf_frame': 'pP plain',
+    'dress_form': 'spPe cloth, w wood, y cloth',
+    'pin_cushion': 'rey plain',
+    'spare_button': 'bent plain',
+    'trail_camp': 'pP cloth, g cloth',
+    'trail_marker': 'pP painted, s stone',
+    'map_corner': 'n paper, r plain',
+    'party_table': 'cky plain, r plain',
+    'date_calendar': 'pP paper, n paper, r paper',
+    'birthday_candle': 'kcy plain',
+    'mural_wall': 'sSpP stone, g plain, y painted',
+    'paint_jars': 'cpPe plain',
+    'first_blot': 'rb plain',
+    'umbrella_bench': 'g plain, t clay, f plain',
+    'rain_gauge': 'pbe plain',
+    'lighthouse_match': 'bn paper, r plain',
+}
+
+
 def model(mid, v, palette):
-    return {'id': f'stories:{mid}', 'scale': 0.0625, 'palette': palette, 'layers': layers(v)}
+    return {'id': f'stories:{mid}', 'scale': 0.0625, 'palette': palette, 'surface': surfaces(palette, SURFACE.get(mid, ''), USUAL), 'layers': layers(v)}
 
 
 models = [
@@ -967,6 +1018,7 @@ def dump(ms):
         out.append(f"    id: '{m['id']}',")
         out.append(f"    scale: {m['scale']},")
         out.append(f"    palette: {json.dumps(m['palette'])},")
+        out.append(f"    surface: {json.dumps(m['surface'])},")
         out.append('    layers: [')
         for layer in m['layers']:
             out.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')
