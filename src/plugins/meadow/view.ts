@@ -554,7 +554,7 @@ export class MeadowView {
 
   private clearWeeds(): void {
     for (const m of this.weedMeshes) {
-      m.removeFromParent()
+      this.api.render.remove(m)
       m.dispose()
     }
     this.weedMeshes.length = 0
@@ -588,11 +588,11 @@ export class MeadowView {
 
   private clear(): void {
     for (const m of this.meshes) {
-      m.removeFromParent()
+      this.api.render.remove(m)
       m.dispose()
     }
     this.meshes = []
-    this.detailed.clear()
+    this.detailed.clear(this.api)
     this.covered.length = 0
   }
 }
