@@ -396,7 +396,10 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           // At grazing angles the water picks up the local sky color, including sunset and overcast. (The world rolls
           // away: so does the surface, down to edge-on where the sea ends.)
           vec3 rolled = vWNormal + vec3(vRoll.x, 0.0, vRoll.y) * top;
-          float ndv = clamp(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(rolled, 0.0)).xyz)), 0.0, 1.0);
+          float facing = dot(normalize(vViewPosition), normalize((viewMatrix * vec4(rolled, 0.0)).xyz));
+          // past the horizon: the near sea hides it (water writes no depth, and may be drawn in any order)
+          if (facing * top < -0.03) discard;
+          float ndv = clamp(facing, 0.0, 1.0);
           seaEnd = exp(-ndv * ndv / uSeaEnd.y) * uSeaEnd.x * top;
           float fres = pow(1.0 - ndv, 3.0) * (1.0 - foam) * top;
           col = mix(col, mix(uWaterShallow, uPuddleSky, 0.72), fres * 0.38);
