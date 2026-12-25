@@ -14,11 +14,17 @@ const SHELTER = 'weather:shelter'
 /** The hiss of rain outdoors (Hz, the band its noise is filtered to). */
 const RAIN_HISS = 1700
 
+/** Rain or snow, by who moves it: the page or the graphics card. */
+interface Fields {
+  cpu?: Field
+  gpu?: GpuField
+}
+
 /** Rain streaks, snow flakes and drifting mist around the camera, with their sounds. */
 export class Precipitation {
   /** Rain and snow, by who moves them: made when first asked for (`simulate`), the other kept hidden. */
-  private readonly rains: { cpu?: Field; gpu?: GpuField } = {}
-  private readonly snows: { cpu?: Field; gpu?: GpuField } = {}
+  private readonly rains: Fields = {}
+  private readonly snows: Fields = {}
   private mist: Mist
   private crowns: Crowns
   private rainSound: LoopHandle | null = null
@@ -59,19 +65,23 @@ export class Precipitation {
     })
   }
 
-  /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard); `wetShade` — how wet the ground under the crowns still is, `snow` — how much fresh snow lies. */
   /** The field of rain or snow moved the way asked; the one moved the other way, if there is one, is put away. */
-  private falling(of: { cpu?: Field; gpu?: GpuField }, how: 'cpu' | 'gpu', flakes: boolean): Field | GpuField {
-    const T = this.api.render.three
+  private falling(of: Fields, how: 'cpu' | 'gpu', flakes: boolean): Field | GpuField {
     const other = of[how === 'gpu' ? 'cpu' : 'gpu']
     other?.update(0, 0, this.api.render.camera.target, 1, this.rainMotion)
-    const geo = () => (flakes ? new T.IcosahedronGeometry(0.5, 0) : new T.BoxGeometry(1, 1, 1))
-    const make = <F>(Kind: new (...a: ConstructorParameters<typeof Field>) => F) =>
-      flakes ? new Kind(this.api, geo(), '#f4f8ff', 0.62, 4000, true) : new Kind(this.api, geo(), '#dbe8f4', this.cfg.rainOpacity, 4000)
-    if (how === 'gpu') return (of.gpu ??= make(GpuField))
-    return (of.cpu ??= make(Field))
+    return of[how] ?? this.make(of, how, flakes)
   }
 
+  private make(of: Fields, how: 'cpu' | 'gpu', flakes: boolean): Field | GpuField {
+    const T = this.api.render.three
+    const field = <F>(Kind: new (...a: ConstructorParameters<typeof Field>) => F) =>
+      flakes
+        ? new Kind(this.api, new T.IcosahedronGeometry(0.5, 0), '#f4f8ff', 0.62, 4000, true)
+        : new Kind(this.api, new T.BoxGeometry(1, 1, 1), '#dbe8f4', this.cfg.rainOpacity, 4000)
+    return how === 'gpu' ? (of.gpu = field(GpuField)) : (of.cpu = field(Field))
+  }
+
+  /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard); `wetShade` — how wet the ground under the crowns still is, `snow` — how much fresh snow lies. */
   update(dt: number, look: Look, out: number, wetShade: number, snow: number): void {
     this.time += dt
     const c = this.api.render.camera.target
