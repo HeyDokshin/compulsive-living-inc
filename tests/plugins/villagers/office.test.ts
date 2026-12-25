@@ -90,6 +90,16 @@ describe('moving a home', () => {
     expect(b.transform!.z).toBeGreaterThan(h.transform!.z)
   })
 
+  it('one that found no room to grow on an older island is as big as the others on its new plot', () => {
+    const { office, residents, home } = settled()
+    const who = residents()[0]!
+    const h = home(who)
+    h.blocker = { ...h.blocker!, w: 3, d: 3 }
+    expect(office().moveHome(who, 70, 20)).toBe(true)
+    expect([h.transform!.x, h.transform!.z]).toEqual([72, 22])
+    expect(h.blocker).toMatchObject({ w: 4, d: 4 })
+  })
+
   it('stays where it is when the plot doesn’t fit', () => {
     const { i, office, residents, home } = settled()
     const who = residents()[0]!

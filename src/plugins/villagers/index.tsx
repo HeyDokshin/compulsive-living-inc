@@ -9,7 +9,7 @@
  * Other plugins (the neighbours' stories) join in through `villagers:bond` and the `villagers:*` hooks.
  */
 import { knockAnswer } from './knock'
-import { definePlugin, regrow, signal, t, z, type Entity, type Signal } from '@sdk'
+import { definePlugin, signal, t, z, type Entity, type Signal } from '@sdk'
 import { firstNeighbours, nextArrival } from './arrivals'
 import { noTourists } from './tourism'
 import { setupOffice } from './office'
@@ -140,7 +140,7 @@ export default definePlugin({
       minor: true,
       of: 'villagerHome',
     })
-    const { door, placeHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
+    const { door, site, placeHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
       cfg,
       defs,
       outfits,
@@ -250,14 +250,7 @@ export default definePlugin({
         state.value.nextArrival = api.time.dayIndex + cfg.arrivalEvery
         touch()
       }
-      // homes from a save made when they were smaller: as big as now, the door in its row
-      for (const home of [...homes]) {
-        const was = home.blocker?.w
-        if (!was || was === cfg.homeSize) continue
-        Object.assign(home.transform, regrow(home.transform, was, cfg.homeSize))
-        api.entities.set(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
-        api.render.views.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
-      }
+      for (const home of [...homes]) growHome(home)
       // a house built when another building was among the houses: the one its neighbour gets now
       for (const home of homes) {
         const id = home.villagerHome.id
@@ -540,6 +533,7 @@ export default definePlugin({
       homeOf,
       npcOf,
       door,
+      site,
       houseFor: (id) => houseOf(cfg.houses, id, defs.get(id)?.building),
       outside: (npc) => {
         const b = brains.get(npc)
