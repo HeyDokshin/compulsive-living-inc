@@ -168,8 +168,11 @@ export class RoomReflections {
       if (this.target) showRoom(this.probe, this.target.texture, s.strength)
       return
     }
+    // a picture of another size is freed only when the new one is taken and given out: the shiny things in the room
+    // mirror it till then, and three.js would make blurred copies of a freed picture that nobody frees
+    let replaced: WebGLCubeRenderTarget | null = null
     if (!this.target || this.size !== s.size) {
-      this.freeTarget()
+      replaced = this.target
       this.size = s.size
       this.target = named(
         new WebGLCubeRenderTarget(s.size, { type: HalfFloatType, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter }),
@@ -196,6 +199,7 @@ export class RoomReflections {
     this.target.texture.pmremVersion = 0
     showRoom(this.probe, this.target.texture, s.strength)
     this.probe.uniforms.uProbeOn.value = 1
+    this.freeTarget(replaced)
   }
 
   private leave(): void {
@@ -204,16 +208,16 @@ export class RoomReflections {
     this.free()
   }
 
-  /** The picture and its blurred copies go: three.js frees the copies with the picture's texture, not with its target. */
-  private freeTarget(): void {
-    this.target?.texture.dispose()
-    this.target?.dispose()
+  /** A picture and its blurred copies go: three.js frees the copies with the picture's texture, not with its target. */
+  private freeTarget(target: WebGLCubeRenderTarget | null): void {
+    target?.texture.dispose()
+    target?.dispose()
   }
 
   private free(): void {
     this.probe.uniforms.uProbeOn.value = 0
     showRoom(this.probe, null, this.probe.shown.strength)
-    this.freeTarget()
+    this.freeTarget(this.target)
     this.target = null
     this.camera = null
     this.size = 0
