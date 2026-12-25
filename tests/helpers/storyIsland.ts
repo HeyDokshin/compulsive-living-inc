@@ -7,6 +7,7 @@ import JSON5 from 'json5'
 import stories from '../../src/plugins/stories'
 import villagers from '../../src/plugins/villagers'
 import type { Entity } from '../../src/sdk'
+import { orQuiet } from '../../src/engine/headless/quiet'
 import { fakeGame, STAND } from './fakeApi'
 import { type Saver } from './saves'
 
@@ -50,6 +51,7 @@ export function island(over: Record<string, unknown> = {}) {
     },
     session: { player: 'Тест' },
     engineConfig: { placement: { edge: 2 }, time: { hemisphere: 'north' } },
+    render: orQuiet({ views: orQuiet({ setModel: (e: Entity, model: Entity['model']) => void (e.model = model) }) }),
     commands: { register: (c: { name: string; run(a: string[]): string }) => void (commands[c.name] = c.run) },
     ...over,
   })
