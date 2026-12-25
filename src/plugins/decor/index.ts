@@ -14,6 +14,7 @@ import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize
 import { SettleConfig, setupSettle } from './settle'
 import { fits, topmost, type Layer, type Placed } from './layers'
 import { inRooms } from '@shared/roomList'
+import { makeHalo, type Halo } from '@shared/halo'
 import { nightfall } from '@shared/nightfall'
 import './strings'
 
@@ -231,6 +232,8 @@ const PatternSchema = z.object({
   weight: z.number().min(0).default(1),
 })
 
+/** The light round a lamp or a fire: the glass shines by itself, so there is no point of light in it. */
+const HALO = { core: 0, point: 0.2, soft: 0.9, fall: 2.1 }
 /** Furniture reaches at most this far from its middle (blocks), the cell's half included. */
 const REACH = 2.5
 /** A piece that has grown looks for room this many half cells round. */
@@ -717,16 +720,6 @@ function setupGlow(
 ) {
   const T = api.render.three
   const group = api.render.add(new T.Group())
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)')
-  grad.addColorStop(0.3, 'rgba(255,255,255,0.35)')
-  grad.addColorStop(1, 'rgba(255,255,255,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 64, 64)
-  const tex = new T.CanvasTexture(c)
   // the pools: a softer, wider falloff than the halo
   const pc = document.createElement('canvas')
   pc.width = pc.height = 64
@@ -748,7 +741,7 @@ function setupGlow(
     [0, -1],
   ] as const
   interface Lit {
-    halo: InstanceType<typeof T.Sprite>
+    halo: Halo
     pools: Mesh[]
     /** Strength of each pool by distance (0: none). */
     reach: number[]
@@ -770,7 +763,6 @@ function setupGlow(
     }
   }
   api.onDispose(() => {
-    tex.dispose()
     poolTex.dispose()
     quad.dispose()
     for (const l of lit.values()) drop(l)
@@ -848,7 +840,7 @@ function setupGlow(
   }
   let time = 0
   const decor = api.entities.query('decor', 'transform')
-  /** From the scene towards the camera (unit). */
+  /** From a lamp towards the camera. */
   const toCamera = new T.Vector3()
   api.systems.add({
     id: 'glow',
@@ -857,7 +849,6 @@ function setupGlow(
       time += dt
       const n = Math.max(nightfall(api.time.sunHour), api.interiors.current ? cfg.indoorGlow : 0) * cfg.glow
       const cam = api.render.camera
-      toCamera.copy(cam.camera.position).sub(cam.target).normalize().multiplyScalar(cfg.haloForward)
       const yaw = (cam.targetYaw * Math.PI) / 180
       const sy = Math.sin(yaw)
       const cy = Math.cos(yaw)
@@ -877,7 +868,7 @@ function setupGlow(
         let l = lit.get(e)
         if (!l) {
           const color = lightOf(e.decor.piece, e.decor.variant)
-          const halo = new T.Sprite(new T.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }))
+          const halo = makeHalo(api.render, color, HALO)
           halo.scale.setScalar(glow.size)
           group.add(halo)
           l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN], color }
@@ -889,16 +880,18 @@ function setupGlow(
         const here = api.interiors.roomAt(t.x, t.z)
         const shown = here === api.interiors.current
         const lift = shown ? api.render.ground.lift(t.x, t.z) : 0
-        l.halo.position.set(t.x, t.y + lift + glow.y, t.z).add(toCamera)
+        l.halo.position.set(t.x, t.y + lift + glow.y, t.z)
+        l.halo.position.add(toCamera.copy(cam.camera.position).sub(l.halo.position).setLength(cfg.haloForward))
         l.halo.material.opacity = Math.min(1, n * flicker)
-        l.halo.visible = l.halo.material.opacity > 0.01 && shown
+        const shines = l.halo.material.opacity > 0.01 && shown
+        l.halo.visible = shines && api.render.inView(t.x, t.y + lift + glow.y, t.z, glow.size)
         // light on the room: real where there are lamp lights, else painted pools (only in rooms:
         // outside the ground is uneven and the sky is wide)
         const lights = api.render.lights.max > 0
-        if (lights && shown && l.halo.visible) {
+        if (lights && shines) {
           api.render.lights.add(t.x, t.y + lift + glow.y, t.z, l.color, l.halo.material.opacity * cfg.lampLight, glow.size * cfg.lampLightReach)
         }
-        const pools = !lights && shown && here !== null && cfg.lampPool > 0 && l.halo.visible
+        const pools = !lights && shown && here !== null && cfg.lampPool > 0 && shines
         if (pools && (l.at[0] !== t.x || l.at[1] !== t.y || l.at[2] !== t.z)) layOut(l, t.x, t.y, t.z, glow.size, glow.y)
         for (let i = 0; i < 5; i++) {
           const m = l.pools[i]!

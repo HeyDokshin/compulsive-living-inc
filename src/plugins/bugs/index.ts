@@ -9,6 +9,7 @@
  * keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { haloSize, makeHalo, type Halo } from '@shared/halo'
 import { nightfall } from '@shared/nightfall'
 import {
   bugTakeoff,
@@ -161,6 +162,9 @@ export const Config = z.object({
   scale: z.number().min(0.2).max(2).default(0.63).meta({ label: 'bug scale', step: 0.01 }),
   /** Brightness of glowing bugs (fireflies, moths) at night. */
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+  /** …and how wide their light is (× the species' own), at most what share of the picture's height. */
+  haloScale: z.number().min(0).max(2).default(0.75).meta({ label: 'halo size', step: 0.05 }),
+  haloMost: z.number().min(0.01).max(0.5).default(0.12).meta({ label: 'largest halo (share of the picture)', step: 0.01 }),
   flySpeed: z.number().min(0.1).max(6).default(1.1).meta({ label: 'fly speed', step: 0.1 }),
   crawlSpeed: z.number().min(0.05).max(3).default(0.35).meta({ label: 'crawl speed', step: 0.05 }),
   /** Seconds a bug stays before it may leave (when the player isn't close). */
@@ -200,6 +204,12 @@ export const Config = z.object({
 })
 type Config = z.infer<typeof Config>
 
+/** The light round a bug: one with a lantern of its own is a point of light in a soft glow, a pale moth only glimmers (its wings are to be seen). */
+const LANTERN = { core: 1, point: 0.2, soft: 0.5, fall: 2.6 }
+/** How far behind its middle a bug has it, and how far before that, towards the lens (blocks). */
+const TAIL = 0.12
+const BEFORE = 0.2
+const PALE = { core: 0, point: 0.2, soft: 0.6, fall: 2.2 }
 const PLACES = ['flowers', 'trees', 'air', 'ground', 'rocks', 'water', 'beach'] as const
 type Place = (typeof PLACES)[number]
 
@@ -219,7 +229,7 @@ interface Bug {
   hop: number
   /** Wing parts of a rigged bug (flap), if any. */
   wings: [Obj, Obj] | null
-  halo: InstanceType<Three['Sprite']> | null
+  halo: Halo | null
   x: number
   y: number
   z: number
@@ -263,8 +273,6 @@ export default definePlugin({
     // indoors only the room is drawn
     group.visible = !api.interiors.current
     api.events.on('interior:changed', ({ id }) => void (group.visible = !id))
-    const haloTexture = new T.CanvasTexture(haloCanvas())
-    api.onDispose(() => haloTexture.dispose())
     const bugs: Bug[] = []
     const hosts = new Set<Entity>()
 
@@ -361,17 +369,7 @@ export default definePlugin({
         const wingR = rigged ? obj.getObjectByName('wingR') : undefined
         let halo: Bug['halo'] = null
         if (species.glow) {
-          halo = new T.Sprite(
-            new T.SpriteMaterial({
-              map: haloTexture,
-              color: species.glow.color,
-              transparent: true,
-              depthWrite: false,
-              blending: T.AdditiveBlending,
-              opacity: 0,
-            }),
-          )
-          halo.scale.setScalar(species.glow.size)
+          halo = makeHalo(api.render, species.glow.color, species.glow.pulse ? LANTERN : PALE)
           group.add(halo)
         }
         const flier = flies(species, place, !!(wingL && wingR))
@@ -687,6 +685,7 @@ export default definePlugin({
     const aloft = newPosture()
     const perched = newPosture()
     const spring: BugTakeoff = { speed: 0, size: 1, squash: 1 }
+    const toLens = new T.Vector3()
     const place = (b: Bug, size: number, flying: boolean, dt: number, squash = 1) => {
       const o = b.obj
       const g = cfg.gaits[b.gait]
@@ -717,9 +716,14 @@ export default definePlugin({
       if (b.halo) {
         const g = b.species.glow!
         const pulse = g.pulse ? 0.55 + 0.45 * Math.sin(b.t * 3.1) : 1
-        b.halo.position.set(b.x, b.y + lift + high + 0.12, b.z)
+        // (a lantern is at the tail, and before it: inside the body it would not be seen; the rest glimmer all over)
+        const back = g.pulse ? TAIL * (s / cfg.scale) : 0
+        const at = b.halo.position
+        at.set(b.x - Math.sin(b.heading) * back, b.y + lift + high + (g.pulse ? 0.03 : 0.12), b.z - Math.cos(b.heading) * back)
+        if (g.pulse) at.add(toLens.copy(api.render.camera.camera.position).sub(at).setLength(BEFORE))
         b.halo.material.opacity = Math.min(1, cfg.glow * nightfall(api.time.sunHour) * pulse * (s / cfg.scale))
-        b.halo.visible = b.halo.material.opacity > 0.01
+        b.halo.scale.setScalar(haloSize(g.size * cfg.haloScale, cfg.haloMost, api.render.camera.halfHeight))
+        b.halo.visible = b.halo.material.opacity > 0.01 && api.render.inView(b.x, b.y + lift, b.z, 1)
       }
     }
 
@@ -732,17 +736,3 @@ export default definePlugin({
     })
   },
 })
-
-/** A soft round light: white center fading out (tinted per species by the sprite color). */
-function haloCanvas(): HTMLCanvasElement {
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  grad.addColorStop(0, 'rgba(255,255,255,0.95)')
-  grad.addColorStop(0.25, 'rgba(255,255,255,0.45)')
-  grad.addColorStop(1, 'rgba(255,255,255,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 64, 64)
-  return c
-}
