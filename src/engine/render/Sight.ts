@@ -163,6 +163,14 @@ export class Sight {
     return !this.hills || !this.behindGround(x, z, flat + r + this.slack + 2 * o.k * Math.abs(along) * r, wide)
   }
 
+  /** Is all that lies round (x, z), `wide` to each side and no higher than `top` (before the roll), behind a rise of the ground? For what is wide and flat. */
+  hides(x: number, z: number, wide: number, top: number): boolean {
+    if (!this.hills) return false
+    const o = this.roll
+    const near = Math.max(0, Math.abs((x - o.x) * o.dx + (z - o.z) * o.dz) - wide)
+    return this.behindGround(x, z, top - o.k * near * near + this.slack, wide + this.slack)
+  }
+
   /** Is all of what is round (x, z), `wide` to each side and up to the height `top` (as drawn), behind the ground? */
   private behindGround(x: number, z: number, top: number, wide: number): boolean {
     const dx = x - this.ex

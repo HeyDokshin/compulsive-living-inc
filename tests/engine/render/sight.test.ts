@@ -47,6 +47,15 @@ describe('what the picture shows', () => {
     s.aim(closeUp(), rolled, null, 0, 0.3)
     expect(s.seen(32, 5.3, 16, 0.3)).toBe(true) // …and all of it while no ground hides anything
   })
+  it('says of wide and flat things (a pond) whether all of them is behind a rise', () => {
+    const s = new Sight()
+    s.aim(closeUp(), rolled, bank, 1, 0.3)
+    expect(s.hides(32, 8, 2, 5)).toBe(true)
+    expect(s.hides(32, 8, 2, 12)).toBe(false) // as high as a tower
+    expect(s.hides(32, 31, 2, 5)).toBe(false) // before the bank
+    s.aim(closeUp(), rolled, null, 0, 0.3)
+    expect(s.hides(32, 8, 2, 5)).toBe(false)
+  })
   it('sees through ground that is cut away before the lens', () => {
     const s = new Sight()
     s.aim(closeUp(20), rolled, bank, 1, 0.3)

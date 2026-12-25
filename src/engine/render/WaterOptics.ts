@@ -1,5 +1,6 @@
 import { named } from './renderStats'
 import type { SceneUniforms } from './SceneUniforms'
+import type { Sight } from './Sight'
 import {
   Box3,
   DepthTexture,
@@ -105,6 +106,8 @@ export class WaterOptics {
     private readonly camera: PerspectiveCamera,
     private readonly surface: Material,
     private readonly roll: Pick<SceneUniforms['style'], 'uCurve' | 'uCurveCenter' | 'uCurveDir'>,
+    /** The ground in the way: water behind it is not in the picture (none: nothing hides water). */
+    private readonly sight: Pick<Sight, 'hides'> | null = null,
   ) {}
 
   private readonly collect = (o: Object3D) => {
@@ -126,11 +129,18 @@ export class WaterOptics {
     if (!this.sees(boxes[0]!)) return false
     let any = false
     for (let i = 1; i < boxes.length; i++) {
-      if (!this.sees(boxes[i]!)) continue
+      const box = boxes[i]!
+      if (!this.sees(box) || this.hidden(box)) continue
       any = true
       this.cover(this.box)
     }
     return any
+  }
+
+  /** Is the water in this box behind a rise of the ground? */
+  private hidden(box: Box3): boolean {
+    const { min, max } = box
+    return this.sight !== null && this.sight.hides((min.x + max.x) / 2, (min.z + max.z) / 2, Math.hypot(max.x - min.x, max.z - min.z) / 2, max.y)
   }
 
   /** Widen the part of the picture to hold this box (as `sees` left it: lowered with the world's roll). */

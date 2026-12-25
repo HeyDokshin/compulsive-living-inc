@@ -15,6 +15,7 @@ import {
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { FrameGovernor, GovernorVerdict } from './frameGovernor'
+import type { Sighting } from './Sighting'
 import { pixelRatio } from './pixelBudget'
 
 export { canvasAntialias } from './pixelBudget'
@@ -31,6 +32,7 @@ export interface PipelineHost {
   pipeline: Pipeline
   postfx: PostFX | null
   hdr: HdrFX | null
+  sighting: Pick<Sighting, 'sight'>
 }
 
 /** The pipeline the config asks for, as far as this device can draw it. */
@@ -74,7 +76,7 @@ export function applyPipeline(
       host.postfx = null
     }
     if (!host.hdr) {
-      host.hdr = new HdrFX(renderer, scene, camera, sun, water, host.uniforms.cloud, host.uniforms.waterOptics, host.uniforms.style)
+      host.hdr = new HdrFX(renderer, scene, camera, sun, water, host.uniforms.cloud, host.uniforms.waterOptics, host.uniforms.style, host.sighting.sight)
       const w = container.clientWidth
       const h = container.clientHeight
       if (w > 0 && h > 0) host.hdr.setSize(w, h)

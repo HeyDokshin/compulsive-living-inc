@@ -1,4 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
+import type { Sight } from './Sight'
 import {
   Color,
   HalfFloatType,
@@ -114,6 +115,7 @@ export class HdrFX {
     private cloud?: SceneUniforms['cloud'],
     private opticsUniforms?: SceneUniforms['waterOptics'],
     private roll?: SceneUniforms['style'],
+    private sight?: Sight,
   ) {
     this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
@@ -162,7 +164,7 @@ export class HdrFX {
 
   apply(fx: FxConfig, reflect = this.history !== undefined, refract = this.optics !== undefined): void {
     if (refract && this.water && this.opticsUniforms && this.roll && !this.optics)
-      this.optics = new WaterOptics(this.opticsUniforms, this.scene, this.camera, this.water, this.roll)
+      this.optics = new WaterOptics(this.opticsUniforms, this.scene, this.camera, this.water, this.roll, this.sight)
     else if (!refract && this.optics) {
       this.optics.dispose()
       this.optics = undefined
