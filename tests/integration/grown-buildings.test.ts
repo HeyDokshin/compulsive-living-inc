@@ -150,6 +150,55 @@ it('a grown building that has no room where it stood goes to the nearest free pl
   expect(all(game).some((e) => e.name === 'bench')).toBe(true)
 }, 60_000)
 
+it('a shop and an office with no room to grow anywhere are drawn as small as the plots they keep, and as big as now once there is room', async () => {
+  const game = await headless({ plugins, contentFiles, configFiles: { ...configFiles, ...OLD }, island: { seed: 7 } })
+  game.tick(50)
+  // the player's things all over the island, a few steps from each other: no place for a big house among them
+  const { sizeX, sizeZ } = game.world.island
+  const put = (x: number, z: number, floor?: number) => {
+    const y = game.placement.fits(x, z, { anywhere: true }) ?? floor
+    if (y !== undefined) game.entities.spawn({ name: 'bench', transform: { x: x + 0.5, y, z: z + 0.5, rotY: 0 }, blocker: { w: 1, d: 1, h: 1 } } as Entity)
+  }
+  const free = () => game.placement.find({ x: sizeX / 2, z: sizeZ / 2 }, { w: 7, d: 5 }, 0)
+  let things = 0
+  for (let at = free(); at && things < 400; at = free(), things++) put(at.x + 3, at.z + 2, at.y)
+  expect(free()).toBeNull()
+  for (const b of [one(game, 'shopStall'), one(game, 'office')]) {
+    const p = plot(b)
+    for (let x = p.x - 1; x <= p.x1; x++) for (let z = p.z - 1; z <= p.z1; z++) if (x < p.x || x >= p.x1 || z < p.z || z >= p.z1) put(x, z)
+  }
+  const load = async () => {
+    expect(await game.sessions.save()).not.toBeNull()
+    for (const path of Object.keys(OLD)) game.config.setFileData(/config\/(\w+)\.json5$/.exec(path)![1]!, {})
+    await game.sessions.load()
+    game.tick(50)
+  }
+  /** How big the model is drawn (its longest side, in blocks: see `ModelLibrary.createVoxel`), of how big it is made. */
+  const share = (b: Built) => {
+    const def = game.registries.get('models').get(b.model!.ref!) as unknown as { scale: number }
+    return (b.model!.scale ?? def.scale) / def.scale
+  }
+  await load()
+  const small = { shop: one(game, 'shopStall'), office: one(game, 'office') }
+  expect([small.shop.blocker.w, small.shop.blocker.d, small.office.blocker.w, small.office.blocker.d]).toEqual([3, 2, 4, 4]) // (stuck, both)
+  expect(share(small.shop)).toBeCloseTo(2 / 5) // of 7 × 5 on 3 × 2
+  expect(share(small.office)).toBeCloseTo(4 / 7) // of 7 × 6 on 4 × 4
+  // still as small after another load
+  await load()
+  expect(share(one(game, 'shopStall'))).toBeCloseTo(2 / 5)
+
+  for (const e of all(game).filter((x) => x.name === 'bench')) game.entities.despawn(e)
+  await load()
+  for (const [component, size] of [
+    ['shopStall', [7, 5]],
+    ['office', [7, 6]],
+  ] as const) {
+    const b = one(game, component)
+    expect([b.blocker.w, b.blocker.d], component).toEqual(size)
+    expect(share(b), component).toBe(1)
+  }
+}, 120_000)
+
 it.each([7, 4242, 20260101, 1, 42, 12345])(
   'island %i: no building stands before the door of the shop or the office',
   async (seed) => {
