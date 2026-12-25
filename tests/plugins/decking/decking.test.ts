@@ -70,6 +70,10 @@ it('one taken up draws the pieces near it anew and no others; other blocks chang
   g.frame()
   expect(g.pieces()).toEqual(now)
   expect(g.flat).toHaveLength(times)
+  // but the ground right beside them: their shade lies on it
+  g.lay(30, 9, false)
+  g.frame()
+  expect(g.pieces().filter((p) => now.includes(p))).toHaveLength(3)
 })
 
 it('a dyed cell is a wood of its own, and only a change of the dye draws it anew', () => {

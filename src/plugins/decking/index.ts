@@ -159,6 +159,8 @@ export default definePlugin({
       if (!look || x < 0 || z < 0 || x >= width || api.interiors.current !== null) return
       look.add(x + z * width)
       dirty = true
+      // (a hole dug beside boards: their shade no longer lies there)
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, z + dz)) stale.add(pieceKey(x + dx, z + dz))
     })
     api.events.on('seasons:cover', ({ snow }) => view.cover(snow))
     api.config.onChange(() => {
