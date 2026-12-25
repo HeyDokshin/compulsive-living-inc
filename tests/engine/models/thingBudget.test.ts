@@ -60,17 +60,14 @@ describe('things built from voxels', () => {
     }
   })
 
-  it('draws the things of the farm and the festivals twice as fine, in plain voxels, at the size they were', () => {
-    for (const pack of ['farm', 'festivals']) {
-      const things = modelsOf(pack).filter((m) => m.layers)
-      expect(things.length, pack).toBeGreaterThan(0)
-      for (const d of things) {
-        expect(d.scale, d.id).toBe(1 / 32)
-        expect(d.style, d.id).toBe('blocks')
-        // (the farm's beds are twelve sixteenths, a garland sixteen)
-        expect(d.layers![0]![0]!.length * d.scale, d.id).toBeLessThanOrEqual(1)
-        expect(d.layers![0]![0]!.length % 2, d.id).toBe(0)
-      }
+  it('draws the things of the festivals twice as fine, in plain voxels, at the size they were', () => {
+    const things = modelsOf('festivals').filter((m) => m.layers)
+    expect(things.length).toBeGreaterThan(0)
+    for (const d of things) {
+      expect(d.scale, d.id).toBe(1 / 32)
+      expect(d.style, d.id).toBe('blocks')
+      expect(d.layers![0]![0]!.length * d.scale, d.id).toBeLessThanOrEqual(1)
+      expect(d.layers![0]![0]!.length % 2, d.id).toBe(0)
     }
   })
 

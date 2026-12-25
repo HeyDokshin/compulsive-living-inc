@@ -65,8 +65,8 @@ declare module '@sdk' {
 
 const Config = z.object({
   /** Soil of a crop watered today / dry. */
-  wetSoil: z.string().default('#5e412c').meta({ color: true }),
-  drySoil: z.string().default('#8a6446').meta({ color: true }),
+  wetSoil: z.string().default('#80593d').meta({ color: true }),
+  drySoil: z.string().default('#bd8d63').meta({ color: true }),
   /** Crops on the island at most (sowing stops there). */
   maxCrops: z.number().int().min(10).max(2000).default(300).meta({ label: 'max crops', step: 10 }),
 })
