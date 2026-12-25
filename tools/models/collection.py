@@ -564,19 +564,26 @@ models.append(model('collection:squid', squid(), {'b': '#f0c8c0', 'w': '#fbe8e4'
 rigs = []
 
 
-def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None, plain=False):
+# Close up an insect is smooth: its body rounded off the voxels (one sample a voxel, threads keep their middle), its
+# wings sheets with a clean picture. Where things are blocky (low graphics) the voxels show as they are.
+ROUND_BODY = {'subdiv': 1, 'smooth': 4, 'iso': 0.34, 'keep': 0.66, 'fine': True}
+
+
+def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None, plain=False, clear=None, fuzz=''):
     """wings: a set of palette chars that make the wings — then also emit body/wing parts and a rig
     so the bugs plugin can flap them (hinge along the body line z = 0).
     scale / rounding / gloss: a finer grid, its own rounding and shine per palette char (tools/models/insects.py).
-    plain: plain voxel faces, nothing rounded off."""
+    plain: plain voxel faces on the coarse levels of graphics; clear: glassy wings, how much each colour of them hides;
+    fuzz: the palette chars that are fur; the rest of an insect is smooth."""
     mid = name if ':' in name else f'collection:{name}'
     missing = set(g.v.values()) - set(pal)
     if missing:
         raise ValueError(f'{mid}: no colour for {sorted(missing)}')
-    extra = {'style': 'blocks'} if plain else {'round': rounding or {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
+    skin = {'fabric': {'keys': {k: 'core:felt' for k in fuzz}, 'tile': 7, 'strength': 0.8}}
+    extra = {'style': 'blocks', 'round': ROUND_BODY, **skin} if plain else {'round': rounding or {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
     extra['gloss'] = {k: (0.55 if k in ('g', 'c', 'e', 'y', 'G', 'V') else 0.36) for k in pal}
     extra['gloss'].update(gloss or {})
-    models.append({**model(mid, g, pal, scale), **extra})
+    models.append({**model(mid, g, pal, scale), **extra, **({'winged': True} if plain and wings else {})})
     if not wings:
         return
     xs = [k[0] for k in g.v]; ys = [k[1] for k in g.v]; zs = [k[2] for k in g.v]
@@ -599,7 +606,8 @@ def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None, p
         anchor = origin if pname == 'body' else hinge
         pivot = [round(anchor[i] - pmin[i], 3) for i in range(3)]
         at = [round(anchor[i] - origin[i], 3) for i in range(3)]
-        models.append({**model(part_id, pg, pal, scale), **extra})
+        thin = {'style': 'blocks', 'wing': {'clear': clear} if clear else {}, 'gloss': extra['gloss']} if plain and pname != 'body' else extra
+        models.append({**model(part_id, pg, pal, scale), **thin})
         rig_parts.append({'name': pname, 'model': part_id, 'pivot': pivot, 'at': at})
     rigs.append({'id': mid, 'scale': scale, 'parts': rig_parts})
 
@@ -608,10 +616,12 @@ def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None, p
 for name, grid, pal, options in insects.ROSTER:
     wings = options.pop('wings', {k for k in pal if k.isupper()})
     gloss = options.pop('gloss', None) or {}
+    glassy = options.pop('glassy', None)
     grid, pal, wings = insects.fine(grid, pal, wings or set())
+    clear = {k: glassy if k in ('G', 'V') else 0.9 for k in wings if k in pal} if glassy else None
     # (a glint shines like the eye it sits in)
     gloss = {**gloss, **{k: 0.85 for k, c in pal.items() if c == insects.GLINT}}
-    add_bug(name, grid, pal, wings=wings, scale=insects.FINE / 2, gloss=gloss, plain=True, **options)
+    add_bug(name, grid, pal, wings=wings, scale=insects.FINE / 2, gloss=gloss, plain=True, clear=clear, **options)
 
 BONE = {'a': '#ece2c8', 'd': '#c8b896', 'c': '#fff8e6', 'e': '#8a7a62'}
 STONE = {'a': '#b8b2a8', 'd': '#8f8a82', 'c': '#d8d2c8', 'e': '#5a5650'}
@@ -882,6 +892,12 @@ def dump(ms):
             lines.append(f"    style: '{m['style']}',")
         if 'round' in m:
             lines.append(f"    round: {json.dumps(m['round'])},")
+        if 'wing' in m:
+            lines.append(f"    wing: {json.dumps(m['wing'], sort_keys=True)},")
+        if 'winged' in m:
+            lines.append('    winged: true,')
+        if 'fabric' in m:
+            lines.append(f"    fabric: {json.dumps(m['fabric'])},")
         if 'gloss' in m:
             lines.append(f"    gloss: {json.dumps(m['gloss'])},")
         lines.append('    layers: [')
