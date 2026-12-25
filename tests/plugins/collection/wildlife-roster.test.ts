@@ -193,5 +193,7 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     expect(['dragonfly', 'red_dragonfly', 'damselfly'].map(gaitOf)).toEqual(Array(3).fill('dragonfly'))
     expect(gaitOf('pond_skater')).toBe('skater')
     expect(gaitOf('snail')).toBe('creeper')
+    // …and wings folded on a trunk do not open and shut as a butterfly's do
+    for (const b of winged) if (b.place.includes('trees')) expect(b.flap, b.id).toBe('buzz')
   })
 })
