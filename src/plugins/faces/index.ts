@@ -26,8 +26,6 @@ export interface Faces {
   look(target: Target, at: Target | null): void
   /** The expression a line suggests (a leading `[joy]` tag, words, punctuation) — null: none. */
   ofLine(text: string): Expression | null
-  /** A line without its face tag, for showing. */
-  clean(text: string): string
 }
 
 declare module '@sdk' {
@@ -135,7 +133,6 @@ export default definePlugin({
         }),
       look: (t, at) => withState(t, (s) => void (s.lookAt = at)),
       ofLine: moodOfLine,
-      clean: stripTag,
     }
     api.services.provide('faces:control', control)
 

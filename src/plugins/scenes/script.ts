@@ -121,10 +121,6 @@ export class SceneRunner {
     this.at = this.settle(0)
   }
 
-  get index(): number {
-    return this.at
-  }
-
   get step(): Step | null {
     return this.at >= 0 ? this.steps[this.at]! : null
   }
@@ -137,11 +133,6 @@ export class SceneRunner {
     if (this.at < 0) return null
     this.at = this.settle(nextIndex(this.steps, this.at, goto))
     return this.step
-  }
-
-  /** Straight to the end. */
-  finish(): void {
-    this.at = -1
   }
 
   /** From `i`, the first step that does something (labels pass, jumps jump; a loop of jumps ends the scene). */

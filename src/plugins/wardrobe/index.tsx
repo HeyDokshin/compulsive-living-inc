@@ -66,8 +66,6 @@ export interface Atelier {
   /** Make the character of a new island: into the studio, the atelier opens. `wardrobe:created`
    * fires when they are done, and they step out of the studio. */
   create(): void
-  /** Id of the studio room. */
-  readonly studio: string
 }
 
 declare module '@sdk' {
@@ -187,7 +185,6 @@ export default definePlugin({
 
     const creating = signal(false)
     const atelier: Atelier = {
-      studio: STUDIO,
       create() {
         const p = player(api)
         if (!p) return
