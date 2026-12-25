@@ -17,7 +17,15 @@ it('says that a line is being typed out for every line, not only the first', asy
   } as unknown as PluginApi
   const line = signal<Line | null>(null)
   let typing = false
-  const props = { api, line, hint: signal(null), current: signal('test:scene'), skippable: signal(true), skip: () => {}, onTyping: (on: boolean) => (typing = on) }
+  const props = {
+    api,
+    line,
+    hint: signal(null),
+    current: signal('test:scene'),
+    skippable: signal(true),
+    skip: () => {},
+    onTyping: (on: boolean) => (typing = on),
+  }
   render(h(Overlay, props), page.parent)
   const say = (text: string) => (line.value = { speaker: 'S', text, cast: { name: 'S', voice: 300, speed: 0.01 }, ask: [], answer: () => {} })
   for (const text of ['The first of the lines', 'The second of the lines', 'The third of the lines']) {
