@@ -193,9 +193,11 @@ describe('meadow shapes', async () => {
       expect(m.bend[v]).toBeGreaterThanOrEqual(0)
       expect(m.bend[v]).toBeLessThanOrEqual(1)
     }
-    expect(minY).toBeGreaterThanOrEqual(-1e-6)
-    // a bush and turf fill their cell; the rest stay well inside it
-    expect(span).toBeLessThan(name === 'bush' ? 0.75 : name === 'turf' ? 0.65 : 0.6)
+    // (grass and stalks start a little under it: on a slope their feet do not hang in the air)
+    expect(minY).toBeGreaterThanOrEqual(-0.021)
+    expect(minY).toBeLessThan(0.07)
+    // a bush, reeds and turf fill their cell; the rest stay well inside it
+    expect(span).toBeLessThan(name === 'bush' ? 0.75 : name === 'turf' || name === 'reed' ? 0.7 : 0.6)
   })
   it('keeps a tuft cheap and its roots still', () => {
     const t = all.tuft
