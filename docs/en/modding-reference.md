@@ -246,7 +246,7 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `interactio
 
 Slots: `screen`, `hud.top`, `hud.topLeft`, `hud.topRight`, `hud.center`, `hud.bottomLeft`, `hud.bottom`, `hud.bottomRight`, `hud.dock`, `hud.time`, and `menu` for the Esc menu.
 
-Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a round cell on glass), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`. `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
+Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a round cell on glass), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`, `Tabs` (a row of `Button tab` on one line that scrolls sideways when it does not fit). `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
 
 ### Services
 
