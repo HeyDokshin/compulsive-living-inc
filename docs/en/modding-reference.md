@@ -304,6 +304,9 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
 | `api.render.models.voxel(id, { weather, far })` | `weather: true`: snow, rain and lamplight fall on it as on an entity outdoors; `far: true`: the light copy of a `made` model, for a building seen from far away |
 | `api.render.models.dissolve(thing, share)` | draw so much of a thing in the scene (1 all, 0 none), the rest gone in fine holes: a wall or a roof before the player. Call it when the share changes, not every frame |
+| `api.render.models.eachEyes(fn)` | the eyes and mouth of characters from files: `pose` has `brow` (−1…1), `round` (a mouth like an "o", 0…1) and `curve` (−1 sad … 1 smiling) besides the lids, the look and `talk`; `height` is how high the eyes are. The model says where they are: `skinned.eyes` and `skinned.mouth: { at, wide, drawn, color, lip, cat }` — with `drawn` the game draws the shut mouth too, on bare skin |
+| `api.render.models.skinned(view).head(turn, up)` | turn a character's head (degrees); `null` lets it go |
+| `api.render.camera.shot(seconds)` | a shot of your own: `target`, `zoom`, `pitch`, `yaw`, `clip`; `indoors: true` cuts away what is near in a room too, `clear` is how far to each side of the focus (blocks) crowns open |
 | `api.render.weather.dryUnder({ x0, z0, x1, z1, top } \| null)` | under a roof of glass: neither snow nor rain on what stands there lower than `top`. One place on the island; the snow on the ground is `snow:cover`'s |
 | `api.services.find('meadow:cover')?.cleared(id, cells \| null)` | no wild grass or flowers in these cells of the island (`x + z · sizeX`), a set under your own name: a bed, boards, anything that lies there and blocks nobody. `null` brings back what grew |
 | `api.render.views.turn(entity, part, x, y, z)` | turn a part of a [made thing](#made-things) about its hinge (radians), kept until changed; `turn(entity, null)` puts all of them back |
@@ -341,7 +344,8 @@ Get one with `api.services.get(name)`, and put the plugin that provides it (the 
 | `economy:wallet` | money: `bells`, `add(n)`, `spend(n)` |
 | `economy:market` | the day's prices: `sellPrice(item)` |
 | `emotes:show` | `show(entity, 'emotes:joy')`, `say(entity, 'Hi!')` |
-| `faces:control` | faces: `show(who, 'joy', seconds)` |
+| `faces:control` | faces: `show(who, 'joy', seconds)`, `talk(who, on)`, `letter(who, i, text)` (the lips take the form of the letter; without letters they move by themselves), `listen(who, on)` (mouth shut), `look(who, at)` |
+| `cutscene:talk` | a talk as a close-up: `conversation(windowId, () => who)`; from `ui.Dialogue`, `line(text, speaker?)`, `typing(on, speaker?)` and, in `onBlip`, `letter(i, text)`. Without a speaker it is whom the player talks to |
 
 The [plugin guide](../05-plugins.md) covers the rest, in Russian.
 

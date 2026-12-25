@@ -5,7 +5,7 @@ import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 
-const packs = readdirSync('content', { recursive: true, encoding: 'utf8' }).filter((f) => /models\.json5$/.test(f))
+const packs = readdirSync('content', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('models.json5'))
 const models = packs.flatMap((f) => JSON5.parse<object[]>(readFileSync(join('content', f), 'utf8'))).map((m) => ModelDefSchema.parse(m) as ModelDef)
 const skinned = models.filter((m) => m.skinned)
 
