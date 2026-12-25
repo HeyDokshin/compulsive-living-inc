@@ -1,13 +1,14 @@
 /** The stones under the cliffs on a real island: on the ground as it is drawn, in nobody's way, and not out of what the player builds. */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { PluginApi } from '@sdk'
+import type { Entity } from '../../src/engine/types'
 import { Config } from '../../src/plugins/boulders/config'
 import { emptyGround, readGround } from '../../src/plugins/boulders/ground'
 import { placeBoulders } from '../../src/plugins/boulders/place'
 import { PER_CELL, type RockSite } from '../../src/plugins/boulders/sites'
 import { drawnLand } from '../helpers/drawnLand'
 import { service, topOf } from '../helpers/headlessIsland'
-import { allWith, lawn, player, reopen, wholeIsland, type Whole } from '../helpers/wholeIsland'
+import { allWith, go, HOME, lawn, player, reopen, wholeIsland, type Whole } from '../helpers/wholeIsland'
 import { layOf } from '../plugins/boulders/islands'
 
 beforeAll(() => {
@@ -29,6 +30,7 @@ function stones(g: Whole) {
       getBlock: (x: number, y: number, z: number) => w.getBlock(x, y, z),
       blockerAt: (x: number, z: number) => g.blockers.at(x, z),
     },
+    hooks: g.hooks,
     registry: (id: 'blocks') => g.registries.get(id),
     services: { find: (id: never) => (g.services.has(id) ? g.services.get(id) : undefined) },
     entities: { query: (...parts: never[]) => g.entities.world.with(...parts) },
@@ -105,6 +107,35 @@ describe('a stone under a cliff', () => {
     expect(Math.hypot(t.x - r.x, t.z - r.z)).toBeGreaterThan(r.bars)
     expect(Math.hypot(t.x - r.x, t.z - r.z)).toBeLessThan(3)
     expect(blocked(g, Math.floor(t.x), Math.floor(t.z))).toBe(false)
+  }, 60_000)
+
+  it('is known from inside a room too, and makes way for what has come to stand by it meanwhile', async () => {
+    const g = await wholeIsland(7)
+    run(g, 0.5)
+    const { big, ground } = stones(g)
+    const cells = big.map((r) => ({ x: Math.floor(r.x), z: Math.floor(r.z) }))
+    const at = ({ x, z }: { x: number; z: number }) => g.hooks.run('movement:blocked', false, { x, y: ground.land[x + z * ground.sizeX]!, z })
+    go(g, HOME)
+    run(g, 0.5)
+    expect(cells.map(at)).toEqual(cells.map(() => true))
+    // a tree grown beside it, say
+    const { x, z } = cells[0]!
+    const side = [-1, 1].map((d) => ({ x: x + d, z })).find((c) => ground.land[c.x + c.z * ground.sizeX] === ground.land[x + z * ground.sizeX] && !at(c))!
+    g.entities.spawn({ transform: { x: side.x + 0.5, y: ground.land[x + z * ground.sizeX]!, z: z + 0.5, rotY: 0 }, blocker: { w: 1, d: 1, h: 1 } } as Entity)
+    go(g, null)
+    run(g, 0.5)
+    expect(at(cells[0]!)).toBe(false)
+  }, 60_000)
+
+  it('stays where a balloon flies over it, and does not lie where nothing may be put', async () => {
+    const g = await wholeIsland(7)
+    run(g, 0.5)
+    const before = stones(g)
+    const { x, z } = before.big[0]!
+    g.entities.spawn({ transform: { x, y: g.world.surfaceY(x, z) + 5, z, rotY: 0 }, name: 'balloon' } as Entity)
+    expect(stones(g).rocks).toEqual(before.rocks)
+    g.hooks.tap('place:blocked', (no, c) => no || (c.x === Math.floor(x) && c.z === Math.floor(z)))
+    expect(stones(g).rocks.some((r) => Math.floor(r.x) === Math.floor(x) && Math.floor(r.z) === Math.floor(z))).toBe(false)
   }, 60_000)
 
   it('is gone once the cliff is, and never comes out of a wall of planks or of land the player put on', async () => {

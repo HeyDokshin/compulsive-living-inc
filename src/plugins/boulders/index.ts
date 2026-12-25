@@ -44,8 +44,10 @@ export default definePlugin({
     const stale = new Set<number>()
     /** The big stones on dry land, by their cells: the height one stands at beside them, and how wide they are. */
     const inTheWay = new Map<number, { y: number; r: number }>()
-    /** There is someone to walk on the island: before that it is still being laid out, and the rocks are in nobody's way. */
-    let lived = false
+    // (not by the size of the world: asked from inside a room too, when a place on the island is looked for)
+    const cellKey = (x: number, z: number) => x * 65536 + z
+    /** Before there is someone to walk on the island it is still being laid out, and the rocks are in nobody's way. */
+    const players = api.entities.query('player')
 
     const points = () => Array.from({ length: cfg.shapes }, (_, i) => rockShape(i, { ...cfg, detail: 1 }).position)
     let shapes = points()
@@ -77,11 +79,12 @@ export default definePlugin({
       }
       changed = null
       inTheWay.clear()
-      if (!lived) return
+      if (!players.size) return
       for (const r of field.rocks()) {
         if (!r.bars) continue
-        const i = Math.floor(r.x) + Math.floor(r.z) * sizeX
-        inTheWay.set(i, { y: field.ground.land[i]!, r: r.bars })
+        const x = Math.floor(r.x)
+        const z = Math.floor(r.z)
+        inTheWay.set(cellKey(x, z), { y: field.ground.land[x + z * sizeX]!, r: r.bars })
       }
     }
     const settle = (dt: number) => {
@@ -113,17 +116,14 @@ export default definePlugin({
       wait = 0
     }
     api.events.on('world:generated', () => {
-      lived = false
       inTheWay.clear()
       soon()
     })
-    api.events.on('session:started', () => {
-      lived = true
-      soon()
-    })
-    /** Something is different at these columns. */
+    api.events.on('session:started', soon)
+    /** Something is different at these columns (of the island: also while one is in a room, whose own cells lie far off). */
     const near = (x0: number, z0: number, x1: number, z1: number) => {
-      if (api.interiors.current || (dirty && !changed)) return
+      if (!field || (dirty && !changed)) return
+      if (x1 <= 0 || z1 <= 0 || x0 >= field.ground.sizeX || z0 >= field.ground.sizeZ) return
       if (!dirty) wait = SETTLE
       changed = widen(changed, x0, z0, x1, z1)
       dirty = true
@@ -144,8 +144,7 @@ export default definePlugin({
     api.events.on('seasons:cover', ({ snow }) => view.snow(snow))
 
     const stoneAt = (x: number, y: number, z: number) => {
-      if (!inTheWay.size || x < 0 || z < 0 || x >= api.world.sizeX) return null
-      const s = inTheWay.get(x + z * api.world.sizeX)
+      const s = inTheWay.size ? inTheWay.get(cellKey(x, z)) : undefined
       return s && y >= s.y - 1 && y <= s.y + 1 ? s : null
     }
     api.hooks.tap('movement:blocked', (blocked, { x, y, z }) => blocked || stoneAt(x, y, z) !== null)

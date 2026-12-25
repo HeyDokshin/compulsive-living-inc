@@ -6,6 +6,8 @@ import type { Ground } from './sites'
 
 /** What takes at least this many columns each way is a building, not a piece of furniture. */
 const BUILDING = 3
+/** What is higher than this over the ground does not lie on it (blocks). */
+const OVER = 1
 
 export function emptyGround(sizeX: number, sizeZ: number): Ground {
   const n = sizeX * sizeZ
@@ -45,6 +47,7 @@ export function readGround(api: PluginApi, cfg: Config, g: Ground, at: Rect): Re
   const holes = api.services.find('tools:holes')
   const trails = api.services.find('trails:wear')
   const land = api.services.find('landscaping:ground')
+  const cell = { x: 0, y: 0, z: 0 }
   for (let z = z0; z < z1; z++)
     for (let x = x0; x < x1; x++) {
       const i = x + z * sizeX
@@ -56,7 +59,10 @@ export function readGround(api: PluginApi, cfg: Config, g: Ground, at: Rect): Re
       while (top < w.height && liquid.has(w.getBlock(x, top, z))) top++
       g.water[i] = top > y ? top : 0
       g.blocked[i] = w.blockerAt(x, z) || holes?.at(x, z) ? 1 : 0
-      g.kept[i] = paved.has(block) || (trails?.at(x, z) ?? 0) >= cfg.keepWorn ? 1 : 0
+      cell.x = x
+      cell.y = y
+      cell.z = z
+      g.kept[i] = paved.has(block) || (trails?.at(x, z) ?? 0) >= cfg.keepWorn || api.hooks.run('place:blocked', false, cell) ? 1 : 0
       // (its topmost block may be anything: a path along the brink)
       let wall = y - 2
       while (wall > y - 1 - cfg.cliffHeight && wall >= 0 && natural.has(w.getBlock(x, wall, z))) wall--
@@ -66,9 +72,9 @@ export function readGround(api: PluginApi, cfg: Config, g: Ground, at: Rect): Re
     for (let z = Math.max(z0, az); z < Math.min(z1, bz); z++) for (let x = Math.max(x0, ax); x < Math.min(x1, bx); x++) g.kept[x + z * sizeX] = 1
   }
   for (const e of api.entities.query('transform')) {
-    // (who walks makes way)
-    if (e.biped) continue
     const t = e.transform
+    // (who walks makes way, and what flies by is not on the ground)
+    if (e.biped || (!e.blocker && t.y > w.surfaceY(t.x, t.z) + OVER)) continue
     const across = e.blocker?.w ?? 1
     const deep = e.blocker?.d ?? 1
     // what lies there, and the ground round a building: its door, its porch
