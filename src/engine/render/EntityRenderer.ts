@@ -25,7 +25,7 @@ import type { ModelLibrary } from '../models/ModelLibrary'
 import { isSkinned, type SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
-import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
+import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
 import { lodFurShells, TREE_LOD_DISTANCE } from './lod'
@@ -129,6 +129,8 @@ export class EntityRenderer {
   private posing = false
   /** Entities whose view appeared once (a rebuilt view of the same entity doesn't pop in again). */
   private seen = new WeakSet<Entity>()
+  /** Nobody's things, drawn in the batches while they last. */
+  readonly props = new Set<Prop>()
   /** Views growing in: view → seconds since it appeared. */
   private arriving = new Map<Object3D, number>()
   private leaving = new LeavingViews(disposeView)
@@ -259,7 +261,7 @@ export class EntityRenderer {
         const thin = size ? this.sight.thin(e, x, y, z, size.wide, size.high) : 0
         if (away) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, state.far, state.blend, off.tall, thin)
         else this.batches.place(spec, x, y, z, rotY, tilt, state.far, state.blend, 1, thin)
-      } else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
+      } else if (view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
         let shells = view.userData.furShells as InstancedMesh[] | undefined
@@ -285,6 +287,7 @@ export class EntityRenderer {
       }
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
     }
+    for (const p of this.props) this.batches.place(p.model, p.x, p.y, p.z, p.rotY, p.lean, false, 0, p.tall, 0, p.size)
     this.batches.end()
     this.blobs.end()
     // new things grow in — one by one; a whole island appearing at once (a session starts) is just there
@@ -318,7 +321,7 @@ export class EntityRenderer {
   tilt(e: Entity, part: string | null, x = 0, z = 0): void {
     const was = this.tilts.get(e)
     if (part === null) {
-      if (was) e.view?.getObjectByName(was.part)?.rotation.set(0, 0, 0)
+      if (was) e.view?.getObjectByName(was.part ?? '')?.rotation.set(0, 0, 0)
       this.tilts.delete(e)
       return
     }
@@ -342,9 +345,9 @@ export class EntityRenderer {
     this.leavingTo.set(e, to)
   }
 
-  /** A picture that is nobody's view goes into someone's hands. */
-  handTo(object: Object3D, to: Entity): void {
-    this.leaving.push(object, to)
+  /** A picture of a thing goes into someone's hands. */
+  handTo(prop: Prop, to: Entity): void {
+    if (this.props.has(prop)) this.leaving.take(prop, to, () => this.props.delete(prop))
   }
 
   /** Recreate one entity's view (its `model` changed, e.g. new clothes). */

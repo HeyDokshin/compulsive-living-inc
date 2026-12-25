@@ -176,9 +176,23 @@ interface Piece {
 
 /** A part of an instanced rig leaning (radians round its pivot, in the entity's own frame). */
 export interface PartTilt {
-  part: string
+  /** Null: the whole of it, round its foot. */
+  part: string | null
   x: number
   z: number
+}
+
+/** A picture of a thing that is on the island no more (or not yet): it is in no save and nobody meets it. Write its fields to move it. */
+export interface Prop {
+  readonly model: ModelSpec
+  x: number
+  y: number
+  z: number
+  rotY: number
+  /** Leaning over its foot (radians round its own x and z), its size (1: its own), and this share of its height. */
+  readonly lean: { readonly part: null; x: number; z: number }
+  size: number
+  tall: number
 }
 
 /** Entities whose model says `instanced`: one draw call per model and palette, however many there are. */
@@ -269,7 +283,7 @@ export class ModelBatches {
     return batch
   }
 
-  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false, blend = Number(far), tall = 1, thin = 0): void {
+  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false, blend = Number(far), tall = 1, thin = 0, by = 1): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
@@ -281,7 +295,8 @@ export class ModelBatches {
         oz = p.z,
         tx = 0,
         tz = 0
-      if (tilt && p.root === tilt.part) {
+      const all = tilt?.part === null
+      if (tilt && (all || p.root === tilt.part)) {
         tx = tilt.x
         tz = tilt.z
         // leaned round the part's pivot: offset = pivot + tilt · (offset − pivot)
@@ -289,24 +304,28 @@ export class ModelBatches {
         const sa = Math.sin(tilt.x)
         const cb = Math.cos(tilt.z)
         const sb = Math.sin(tilt.z)
-        const vx = p.x - p.px
-        const vy = p.y - p.py
-        const vz = p.z - p.pz
-        ox = p.px + cb * vx - sb * vy
-        oy = p.py + ca * sb * vx + ca * cb * vy - sa * vz
-        oz = p.pz + sa * sb * vx + sa * cb * vy + ca * vz
+        const qx = all ? 0 : p.px
+        const qy = all ? 0 : p.py
+        const qz = all ? 0 : p.pz
+        const vx = p.x - qx
+        const vy = p.y - qy
+        const vz = p.z - qz
+        ox = qx + cb * vx - sb * vy
+        oy = qy + ca * sb * vx + ca * cb * vy - sa * vz
+        oz = qz + sa * sb * vx + sa * cb * vy + ca * vz
       }
-      if (tall !== 1) {
-        const wide = widthAt(tall)
+      if (tall !== 1 || by !== 1) {
+        const wide = widthAt(tall) * by
         ox *= wide
-        oy *= tall
+        oy *= tall * by
         oz *= wide
       }
+      const scale = p.scale * by
       const wx = x + c * ox + s * oz,
         wy = y + oy,
         wz = z - s * ox + c * oz
       if (thin > 0 && !(p.batch.mesh.material as Material).transparent) {
-        this.thinner(far && p.lodBatch ? p.lodBatch : p.batch).push(wx, wy, wz, rotY, p.scale, thin, tx, tz, tall)
+        this.thinner(far && p.lodBatch ? p.lodBatch : p.batch).push(wx, wy, wz, rotY, scale, thin, tx, tz, tall)
       } else if (
         blend > 0 &&
         blend < 1 &&
@@ -315,11 +334,11 @@ export class ModelBatches {
         p.batch.mesh.castShadow &&
         !(p.batch.mesh.material as Material).transparent
       ) {
-        this.transition(p.batch, true).push(wx, wy, wz, rotY, p.scale, blend, tx, tz, tall)
-        this.transition(p.lodBatch, false).push(wx, wy, wz, rotY, p.scale, -blend, tx, tz, tall)
+        this.transition(p.batch, true).push(wx, wy, wz, rotY, scale, blend, tx, tz, tall)
+        this.transition(p.lodBatch, false).push(wx, wy, wz, rotY, scale, -blend, tx, tz, tall)
       } else {
         const target = far && p.lodBatch ? p.lodBatch : p.batch
-        target.push(wx, wy, wz, rotY, p.scale, 0, tx, tz, tall)
+        target.push(wx, wy, wz, rotY, scale, 0, tx, tz, tall)
       }
     }
   }

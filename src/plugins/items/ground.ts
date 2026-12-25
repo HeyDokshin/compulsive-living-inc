@@ -5,13 +5,15 @@ import { tossPose, type TossPose, type TossRules } from '@shared/toss'
 export const TossConfig = z
   .object({
     /** In the air (s), how high it is thrown (blocks), how high it hops (share of the height), how flat it lands (share of its height), how far it turns over (rad). */
-    seconds: z.number().min(0.05).max(2).default(0.42).meta({ step: 0.02 }),
-    arc: z.number().min(0).max(3).default(0.45).meta({ step: 0.05 }),
+    seconds: z.number().min(0.05).max(2).default(0.36).meta({ step: 0.02 }),
+    arc: z.number().min(0).max(3).default(0.2).meta({ step: 0.05 }),
     bounce: z.number().min(0).max(0.6).default(0.16).meta({ step: 0.01 }),
     squash: z.number().min(0).max(0.7).default(0.24).meta({ step: 0.02 }),
     roll: z.number().min(0).max(12).default(1.4).meta({ step: 0.1 }),
     /** From how high in the hands it is let go (blocks from the feet). */
-    hands: z.number().min(0).max(2).default(0.7).meta({ step: 0.05 }),
+    hands: z.number().min(0).max(2).default(0.55).meta({ step: 0.05 }),
+    /** …and how far before the body (blocks). */
+    before: z.number().min(0).max(1).default(0.4).meta({ step: 0.05 }),
   })
   .prefault({})
 
@@ -40,8 +42,6 @@ export function setupGround(api: PluginApi, cfg: GroundLook, shownModel: (id: st
   const drops = api.entities.query('item', 'view')
   const flights = new Map<Entity, Flight>()
   const pose: TossPose = { x: 0, y: 0, z: 0, roll: 0, tall: 1 }
-  const T = api.render.three
-  const passing = api.render.add(new T.Group())
 
   // Tall things (tools) lie down on the ground instead of standing like posts.
   const laid = new WeakSet<object>()
@@ -127,17 +127,19 @@ export function setupGround(api: PluginApi, cfg: GroundLook, shownModel: (id: st
     /** Out of the hands onto the ground. */
     fromHands(e: Entity, actor: Entity): void {
       const t = actor.transform
-      if (t) this.toss(e, { x: t.x + Math.sin(t.rotY) * 0.2, y: t.y + cfg.toss.hands, z: t.z + Math.cos(t.rotY) * 0.2 })
+      if (t) this.toss(e, { x: t.x + Math.sin(t.rotY) * cfg.toss.before, y: t.y + cfg.toss.hands, z: t.z + Math.cos(t.rotY) * cfg.toss.before })
     },
     /** A picked thing that did not lie there as an item (a flower, a fruit off its bed): its picture goes from `from` into the hands. */
     lift(actor: Entity, id: string, from: { x: number; y: number; z: number; rotY?: number }): void {
-      const model = shownModel(id)
-      if (!model || !actor.view) return
-      const obj = api.render.models.voxel(model, { palette: items.get(id)?.palette, shadow: true })
-      obj.position.set(from.x, from.y + api.render.ground.lift(from.x, from.z), from.z)
-      obj.rotation.y = from.rotY ?? 0
-      passing.add(obj)
-      api.render.views.handTo(obj, actor)
+      const ref = shownModel(id)
+      if (!ref || !actor.view) return
+      const look = { shape: 'voxel', ref, palette: items.get(id)?.palette, size: [1, 1, 1], color: '#ccc', anchor: 'bottom', instanced: true } as const
+      const prop = api.render.views.prop({ ...look, size: [...look.size] })
+      prop.x = from.x
+      prop.y = from.y + api.render.ground.lift(from.x, from.z)
+      prop.z = from.z
+      prop.rotY = from.rotY ?? 0
+      api.render.views.handTo(prop, actor)
     },
   }
 }

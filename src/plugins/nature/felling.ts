@@ -23,20 +23,17 @@ export function lean(age: number, cfg: z.infer<typeof TimberConfig>): number {
 }
 
 interface Falling {
-  obj: InstanceType<PluginApi['render']['three']['Object3D']>
-  axis: InstanceType<PluginApi['render']['three']['Vector3']>
-  turn: InstanceType<PluginApi['render']['three']['Quaternion']>
-  scale: number
+  tree: ReturnType<PluginApi['render']['views']['prop']>
+  /** Which way it falls, seen from the tree as it is turned. */
+  dx: number
+  dz: number
   age: number
   landed: boolean
   land: () => void
 }
 
 export function setupFelling(api: PluginApi, cfg: z.infer<typeof TimberConfig>) {
-  const T = api.render.three
-  const group = api.render.add(new T.Group())
   const list: Falling[] = []
-  const over = new T.Quaternion()
   api.systems.add({
     id: 'felling',
     phase: 'render',
@@ -44,41 +41,46 @@ export function setupFelling(api: PluginApi, cfg: z.infer<typeof TimberConfig>) 
       for (let i = list.length - 1; i >= 0; i--) {
         const f = list[i]!
         f.age += dt
-        over.setFromAxisAngle(f.axis, (lean(f.age, cfg) * Math.PI) / 180)
-        f.obj.quaternion.copy(f.turn).premultiply(over)
+        const over = (lean(f.age, cfg) * Math.PI) / 180
+        f.tree.lean.z = -Math.asin(f.dx * Math.sin(over))
+        f.tree.lean.x = Math.atan2(f.dz * Math.sin(over), Math.cos(over))
         if (!f.landed && f.age >= cfg.seconds) {
           f.landed = true
           f.land()
         }
         const left = (cfg.seconds + cfg.lies + GONE - f.age) / GONE
-        f.obj.scale.setScalar(f.scale * Math.min(1, Math.max(0.001, left)))
+        f.tree.size = Math.min(1, Math.max(0.001, left))
         if (left > 0) continue
-        f.obj.removeFromParent()
+        f.tree.drop()
         list.splice(i, 1)
       }
     },
   })
-  api.events.on('interior:changed', () => {
-    for (const f of list) f.obj.removeFromParent()
+  const clear = () => {
+    for (const f of list) f.tree.drop()
     list.length = 0
-  })
+  }
+  api.events.on('interior:changed', clear)
+  api.onDispose(clear)
   /** Show `tree` (as it stands now) coming down away from `by`; `land` when its crown touches the ground, given where that is. */
   return (tree: Entity, by: Entity, reach: number, land: (at: { x: number; y: number; z: number }) => void): void => {
     const { model, transform: t } = tree
-    if (!t || model?.shape !== 'rig' || !model.ref) return
+    if (!t || !model?.instanced) return
     const from = by.transform ?? t
     const far = Math.hypot(t.x - from.x, t.z - from.z)
     const dx = far > 0.01 ? (t.x - from.x) / far : 1
     const dz = far > 0.01 ? (t.z - from.z) / far : 0
-    const obj = api.render.models.rig(model.ref, model)
-    obj.position.set(t.x, t.y + api.render.ground.lift(t.x, t.z), t.z)
-    obj.rotation.y = t.rotY
-    group.add(obj)
+    const c = Math.cos(t.rotY)
+    const s = Math.sin(t.rotY)
+    const prop = api.render.views.prop(model)
+    prop.x = t.x
+    prop.y = t.y + api.render.ground.lift(t.x, t.z)
+    prop.z = t.z
+    prop.rotY = t.rotY
     list.push({
-      obj,
-      axis: new T.Vector3(dz, 0, -dx),
-      turn: obj.quaternion.clone(),
-      scale: obj.scale.x,
+      tree: prop,
+      dx: c * dx - s * dz,
+      dz: s * dx + c * dz,
       age: 0,
       landed: false,
       land: () => land({ x: t.x + dx * reach, y: t.y, z: t.z + dz * reach }),
