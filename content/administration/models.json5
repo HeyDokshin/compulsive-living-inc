@@ -17,6 +17,8 @@
         {is:'turned',key:'w',at:[19.4,.7,.75],along:[0,0,1],profile:[[.32,-.05],[.29,.11],[0,.19]],edge:0,sides:7},
         {is:'turned',key:'w',at:[19.4,5.6,.75],along:[0,0,1],profile:[[.32,-.05],[.29,.11],[0,.19]],edge:0,sides:7},
         {is:'panel',key:'t',at:[0,.5,.62],size:[37,5.2],round:.6,thick:.5,edge:.14,face:'administration:signboard'},
+        {is:'turned',key:'k',at:[-19.4,6.1,.1],along:[0,1,-8.1],profile:[[.3,0],[.3,8.16]],sides:7},
+        {is:'turned',key:'k',at:[19.4,6.1,.1],along:[0,1,-8.1],profile:[[.3,0],[.3,8.16]],sides:7},
       ],
     },
   },

@@ -7,12 +7,12 @@
   { id: 'lighthouse:tower', scale: 0.125, mesh: { file: 'lighthouse:beacon', node: 'house', lod: 'house_lod', size: 69.8 } },
   {
     id: 'lighthouse:marker', scale: 0.0625,
-    palette: {d:'#8a5a3a',c:'#fbf0d4',r:'#e0584c',y:'#ecbd5e',e:'#7a5a3c',s:'#a9a59a'},
+    palette: {d:'#8a5a3a',c:'#fbf0d4',r:'#e0584c',y:'#ecbd5e',e:'#6e5842',s:'#a9a59a'},
     made: {
       of: {d:'wood',c:'paper',r:'cloth',y:'enamel',e:'plain',s:'stone'}, dye: 'r',
       shapes: [
         {is:'turned',key:'d',at:[0,0,0],profile:[[1.04,-.6],[.95,3],[.91,12.38],[.28,13.88],[0,14]],edge:.22,sides:9},
-        {is:'turned',key:'e',at:[0,0,0],profile:[[1.9,-.3],[1.77,.28],[1.25,.66],[.76,.82]],edge:.2,sides:13,ribs:{count:5,depth:.07}},
+        {is:'turned',key:'e',at:[0,0,0],profile:[[2.2,-.3],[1.52,.42],[.72,1]],smooth:true,edge:0,sides:12,ribs:{count:5,depth:.1}},
         {is:'turned',key:'s',at:[1.22,.32,.61],profile:[[0,-.36],[.25,-.31],[.43,-.18],[.5,0],[.43,.18],[.25,.31],[0,.36]],edge:0,sides:6},
         {is:'turned',key:'s',at:[-1.29,.32,.3],profile:[[0,-.3],[.21,-.26],[.36,-.15],[.42,0],[.36,.15],[.21,.26],[0,.3]],edge:0,sides:6},
         {is:'board',key:'d',from:[-3.4,11.6,.95],to:[3.4,11.75,.95],size:[.7,1.2]},
