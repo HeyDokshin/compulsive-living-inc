@@ -50,7 +50,7 @@ export function hold(h: Hold, b: BugLife, flap: 'flutter' | 'buzz', size: number
   // on the wing, in a hop, or on its feet
   p.spread = steady(p.spread, b.flying ? 1 : 0, cfg.settleTime, dt)
   const hopping = b.doing === 'air' && !b.flying
-  p.air = hopping ? hopAir(b.hop) : p.spread
+  p.air = hopping ? hopAir(b.hop) : b.falls > 0 ? 1 : p.spread
   const opens = b.cased && (b.flying || (scared && b.mode === 'fly' && b.fled > cfg.crouch * 0.5))
   p.open = steady(p.open, opens ? 1 : 0, cfg.openTime, dt)
   const beats = b.cased ? Math.max(0, p.open - 0.5) * 2 : p.spread
@@ -70,7 +70,7 @@ export function hold(h: Hold, b: BugLife, flap: 'flutter' | 'buzz', size: number
     p.yaw = near(p.yaw, calm ? g.look * lookAbout(b.t) : 0, cfg.leanTime * 2, dt)
     p.look = near(p.look, 0, cfg.leanTime, dt)
   } else {
-    p.high = hopping ? b.high : 0
+    p.high = b.high
     const nose = hopping ? HOP_PITCH * Math.atan2(b.gait.hop * 4 * (1 - 2 * b.hop), Math.max(0.3, b.span)) : 0
     p.pitch = near(p.pitch, nose, hopping ? 0.05 : cfg.leanTime, dt)
     p.roll = near(p.roll, 0, cfg.leanTime, dt)

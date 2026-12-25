@@ -75,23 +75,23 @@ const STOP_OVER = 0.08
 const CREEP = 0.18
 /**
  * A step of the way to (a, b): it goes only where it looks — turns first, on the spot if it has to, and picks up and
- * loses speed over `ramp` seconds. Returns how far it still has to go.
+ * loses speed over `ramp` seconds. `backs`: tail first. Returns how far it still has to go.
  */
-export function walkTo(w: Walker, a: number, b: number, full: number, turn: number, stop: number, ramp: number, dt: number): number {
+export function walkTo(w: Walker, a: number, b: number, full: number, turn: number, stop: number, ramp: number, dt: number, backs = false): number {
   const left = Math.hypot(a - w.a, b - w.b)
-  const way = Math.atan2(a - w.a, b - w.b)
+  const way = backs ? Math.atan2(w.a - a, w.b - b) : Math.atan2(a - w.a, b - w.b)
   if (left > 1e-4) w.heading = smoothBugHeading(w.heading, way, turn, dt)
   const off = Math.abs(wrapBugAngle(way - w.heading)) / stop
   const ahead = off >= 1 ? 0 : 1 - off * off
-  coast(w, full * ahead * clamp(left / STOP_OVER, CREEP, 1), full, ramp, dt, left)
+  coast(w, full * ahead * clamp(left / STOP_OVER, CREEP, 1), full, ramp, dt, left, backs)
   return Math.hypot(a - w.a, b - w.b)
 }
 
-/** Go on at a speed that nears `to`; at 0 it stops. */
-export function coast(w: Walker, to: number, full: number, ramp: number, dt: number, most = Infinity): void {
+/** Go on (or `backs`) at a speed that nears `to`; at 0 it stops. */
+export function coast(w: Walker, to: number, full: number, ramp: number, dt: number, most = Infinity, backs = false): void {
   const by = ramp > 0 ? (full / ramp) * dt : Infinity
   w.v += clamp(to - w.v, -by, by)
-  const step = Math.min(w.v * dt, most)
+  const step = Math.min(w.v * dt, most) * (backs ? -1 : 1)
   w.a += Math.sin(w.heading) * step
   w.b += Math.cos(w.heading) * step
 }

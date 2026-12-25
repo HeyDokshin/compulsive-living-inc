@@ -130,6 +130,7 @@ export function standIn(id: string) {
       )
     },
     rest: (on: Footing, seconds: number, trunk: Trunk | null = on.curve ? { x: 0, z: 0 } : null) => go(on, seconds, () => {}, trunk),
+    go: (on: Footing, seconds: number, move: () => void) => go(on, seconds, move, null),
     turn: (on: Footing, by: number, seconds: number) => go(on, seconds, () => void (pose.heading += (by / seconds) * dt), null),
     up: (): [number, number, number] => new Vector3(0, 1, 0).applyQuaternion(root.quaternion).toArray(),
     toes: () => body.feet.plan.legs.flatMap((l, i) => (l.use === 'hold' ? [] : [toeOf(i).toArray()])),

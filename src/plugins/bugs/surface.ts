@@ -87,6 +87,8 @@ export interface Crest {
   y: Float32Array
   /** The highest place: a flier sits there. */
   top: { x: number; y: number; z: number }
+  /** The middle of its head, and how far its rim is from there. */
+  head: { x: number; z: number; r: number }
 }
 const CELLS = 25
 const WIDE = 0.5
@@ -117,6 +119,7 @@ export function crestOf({ position: p, index }: Solid): Crest | null {
   if (best < 0) return null
   // what is off its rim is as high as the rim, and nothing of the rest is much lower than the head: a bug walks on that
   const floor = y[best]! - 0.12
+  const head = headOf(y, floor)
   for (let pass = 0; pass < CELLS; pass++) {
     let left = false
     const was = y.slice()
@@ -130,8 +133,20 @@ export function crestOf({ position: p, index }: Solid): Crest | null {
     if (!left) break
   }
   for (let i = 0; i < y.length; i++) y[i] = Math.max(floor, y[i]!)
-  const place = (i: number) => (i / (CELLS - 1) - 0.5) * 2 * WIDE
-  return { y, top: { x: place(best % CELLS), y: y[best]!, z: place(Math.floor(best / CELLS)) } }
+  return { y, top: { x: place(best % CELLS), y: y[best]!, z: place(Math.floor(best / CELLS)) }, head }
+}
+const place = (i: number) => (i / (CELLS - 1) - 0.5) * 2 * WIDE
+
+/** What is higher than this is its head: as wide as a disc of so many cells (half a cell less: they reach out over the rim). */
+function headOf(y: Float32Array, floor: number): Crest['head'] {
+  let [n, x, z] = [0, 0, 0]
+  for (let i = 0; i < y.length; i++) {
+    if (y[i]! < floor) continue
+    n++
+    x += place(i % CELLS)
+    z += place(Math.floor(i / CELLS))
+  }
+  return { x: x / n, z: z / n, r: (Math.sqrt(n / Math.PI) - 0.5) * ((2 * WIDE) / (CELLS - 1)) }
 }
 
 /** How high it is at (x, z) from its middle, as it was measured. */

@@ -98,8 +98,12 @@ export function bugSpots(api: PluginApi, cfg: Config, rand: () => number) {
       const crest = head(e)!
       const [s, c] = [Math.sin(rotY), Math.cos(rotY)]
       const foot = land(x, z)
-      const on: Footing = { curve: 0, height: (wx, wz) => foot + crestAt(crest, (wx - x) * c - (wz - z) * s, (wx - x) * s + (wz - z) * c) }
-      const { top } = crest
+      const { top, head: rim } = crest
+      const on: Footing = {
+        curve: 0,
+        height: (wx, wz) => foot + crestAt(crest, (wx - x) * c - (wz - z) * s, (wx - x) * s + (wz - z) * c),
+        edge: { a: x + rim.x * c + rim.z * s, b: z - rim.x * s + rim.z * c, r: rim.r },
+      }
       const [hx, hz] = [x + top.x * c + top.z * s, z - top.x * s + top.z * c]
       const sways = api.registry('models').get(e.model!.ref!)?.plant?.still === false ? { x, y: foot, z, rotY } : null
       return spot(hx, on.height(hx, hz), hz, on, { host: e, sways })

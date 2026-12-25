@@ -13,6 +13,17 @@ import type { InsectDef } from '../engine/models/insect'
 export interface Footing {
   height(a: number, b: number): number
   curve: number
+  /** A small thing ends here (a flower's rim, round its middle): no foot is put further out. */
+  edge?: { a: number; b: number; r: number }
+}
+
+const spot = { a: 0, b: 0 }
+/** The nearest place to this one there is something to stand on (read it at once: the next call writes it over). */
+function onto({ edge }: Footing, a: number, b: number): { readonly a: number; readonly b: number } {
+  const k = edge ? Math.min(1, edge.r / Math.max(1e-6, Math.hypot(a - edge.a, b - edge.b))) : 1
+  spot.a = k < 1 ? edge!.a + (a - edge!.a) * k : a
+  spot.b = k < 1 ? edge!.b + (b - edge!.b) * k : b
+  return spot
 }
 
 /** How a leg is built, in the insect's own units. */
@@ -137,6 +148,9 @@ const narrow = (plan: InsectPlan, size: number, on: Footing) => {
 
 /** A foot this near its place (share of the reach) need not be put right when the insect stands. */
 const NEAR = 0.12
+/** No more than this of a stride at once (a step would be skipped), and in so many bits a frame at most. */
+const AT_ONCE = 0.34
+const BITS = 6
 /** On the last of its way through the air a foot aims no more. */
 const AIMED = 0.75
 
@@ -176,13 +190,16 @@ export class InsectFeet {
     const s = Math.sin(heading)
     const c = Math.cos(heading)
     const k = narrow(this.plan, size, on)
-    this.plan.legs.forEach((l, i) => {
-      this.a[i] = a + (l.toe[0] * s - l.toe[2] * k * c) * size
-      this.b[i] = b + (l.toe[0] * c + l.toe[2] * k * s) * size
+    const { legs } = this.plan
+    for (let i = 0; i < legs.length; i++) {
+      const { toe } = legs[i]!
+      const at = onto(on, a + (toe[0] * s - toe[2] * k * c) * size, b + (toe[0] * c + toe[2] * k * s) * size)
+      this.a[i] = at.a
+      this.b[i] = at.b
       this.strained[i] = 0
       this.h[i] = on.height(this.a[i]!, this.b[i]!)
       this.step[i] = -1
-    })
+    }
     this.was.a = a
     this.was.b = b
     this.was.heading = heading
@@ -191,8 +208,19 @@ export class InsectFeet {
 
   /** The body has come to (a, b), turned to `heading`: the feet that are due step. */
   go(dt: number, a: number, b: number, heading: number, size: number, on: Footing, how: Steps): void {
-    const { was, plan } = this
+    const { was } = this
     if (Number.isNaN(was.a)) this.stand(a, b, heading, size, on)
+    // on the run, or where frames are few, it makes much of a stride in one of them: then bit by bit, or feet would be left behind
+    const turned = Math.atan2(Math.sin(heading - was.heading), Math.cos(heading - was.heading))
+    const way = Math.hypot(a - was.a, b - was.b) + Math.abs(turned) * this.plan.wide * size
+    const bits = Math.min(BITS, Math.ceil((way * how.down) / (2 * this.plan.reach * how.stride * size * AT_ONCE)))
+    for (let left = bits; left > 1; left--)
+      this.pace(dt / bits, was.a + (a - was.a) / left, was.b + (b - was.b) / left, was.heading + turned / bits, size, on, how)
+    this.pace(bits > 1 ? dt / bits : dt, a, b, heading, size, on, how)
+  }
+
+  private pace(dt: number, a: number, b: number, heading: number, size: number, on: Footing, how: Steps): void {
+    const { was, plan } = this
     const da = a - was.a
     const db = b - was.b
     const turned = Math.atan2(Math.sin(heading - was.heading), Math.cos(heading - was.heading))
@@ -218,8 +246,7 @@ export class InsectFeet {
       if (this.since < 1) on1 *= 1 + QUICK * (1 - this.since)
       this.since += on1
     }
-    // (never more than a third of a stride at once: a step would be skipped)
-    on1 = Math.min(on1, 0.34)
+    on1 = Math.min(on1, AT_ONCE)
     const before = this.cycle
     this.cycle += on1
     const air = 1 - how.down
@@ -232,8 +259,9 @@ export class InsectFeet {
       if (l.use === 'hold') continue
       const f = (still ? l.toe[0] : l.mid) * size
       const r = l.toe[2] * close
-      const ha = a + f * s - r * c
-      const hb = b + f * c + r * s
+      const rests = onto(on, a + f * s - r * c, b + f * c + r * s)
+      const ha = rests.a
+      const hb = rests.b
       let k = this.step[i]!
       if (k < 0) {
         const astray = Math.hypot(this.a[i]! - ha, this.b[i]! - hb)
@@ -258,8 +286,9 @@ export class InsectFeet {
         const va = da + turned * (f * c + r * s)
         const vb = db + turned * (-f * s + r * c)
         if (this.step[i]! < AIMED) {
-          to[i * 3] = ha + va * lead
-          to[i * 3 + 1] = hb + vb * lead
+          const at = onto(on, ha + va * lead, hb + vb * lead)
+          to[i * 3] = at.a
+          to[i * 3 + 1] = at.b
           to[i * 3 + 2] = on.height(to[i * 3]!, to[i * 3 + 1]!)
         }
       }

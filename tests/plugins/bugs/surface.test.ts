@@ -43,6 +43,9 @@ describe('what an insect sits on', () => {
     const c = crestOf(solid(stalk, head))!
     expect(c.top.y).toBeCloseTo(0.75, 2)
     expect(Math.hypot(c.top.x - 0.1, c.top.z + 0.05)).toBeLessThan(0.05)
+    expect(Math.hypot(c.head.x - 0.1, c.head.z + 0.05)).toBeLessThan(0.03)
+    expect(c.head.r).toBeGreaterThan(0.11)
+    expect(c.head.r).toBeLessThan(0.17)
     expect(crestAt(c, 0.1, -0.05)).toBeCloseTo(0.75, 1)
     expect(crestAt(c, 0.2, -0.05)).toBeLessThan(0.75)
     expect(crestAt(c, 0.45, 0.4)).toBeGreaterThan(0.6)

@@ -51,6 +51,10 @@ const OAR = 0.55
 const FEEL = { rate: 2.7, wide: 0.3, up: 0.22, tip: 0.35, back: 0.7 } as const
 /** How high a caterpillar's rings arch in turn (units). */
 const ARCH = 1.5
+/** …and how soon each follows (a second). */
+const ARCHES = 26
+/** A stub stretches and draws in by no more than this (× its length). */
+const STUB = { most: 2, least: 0.4 } as const
 const BREATH = 2.2
 
 interface Limb {
@@ -99,6 +103,7 @@ export class InsectBody {
   private readonly turn: Quat = [0, 0, 0, 1]
   private readonly headQ: Quat = [0, 0, 0, 1]
   private readonly v: Vec = [0, 0, 0]
+  private readonly hip: Vec = [0, 0, 0]
   private readonly bend: LegBend = { knee: [0, 0, 0], ankle: [0, 0, 0], short: 0, strained: false }
 
   constructor(
@@ -150,6 +155,7 @@ export class InsectBody {
         list.push(l)
       }
     this.head = link('head')
+    if (this.head) for (let i = 0; i < 3; i++) this.headAt[i as 0] = this.head.at[i as 0]
     this.abdomen = link('abdomen')
     this.shell = link('shell')
     for (const side of [1, -1] as const) {
@@ -184,9 +190,11 @@ export class InsectBody {
       this.rise = NaN
       feet.stand(p.a, p.b, p.heading, unit, on)
     }
-    // in the air its feet go with it, where it will stand if it comes down
-    if (p.air > 0.6 || p.row >= 0) feet.stand(p.a, p.b, p.heading, unit, on)
+    // in the air its feet go with it, where it will stand if it comes down (leaving the ground, they stand as long as they can)
+    if (p.air > 0.6 || (p.air > 0 && p.air < this.aloft) || p.row >= 0) feet.stand(p.a, p.b, p.heading, unit, on)
     else if (p.curl < 0.02) feet.go(dt, p.a, p.b, p.heading, unit, on, steps)
+
+    this.aloft = p.air
 
     // the ground under it: the plane its feet stand on
     this.ground(p, on)
@@ -234,7 +242,8 @@ export class InsectBody {
     this.object.scale.set(big * p.stretch, big, big * (2 - p.stretch))
 
     const breath = Math.sin(p.t * BREATH)
-    this.trunkOf(p, breath, 1 - steps.down)
+    this.clasp(p, on, sin, cos)
+    this.trunkOf(p, breath, 1 - steps.down, dt)
     this.legs(p, on, sin, cos, high, ball)
     this.feelAbout(p)
     this.wingsOf(p)
@@ -242,6 +251,8 @@ export class InsectBody {
 
   private readonly drawn: Quat = [0, 0, 0, 1]
   private onTrunk = false
+  /** How much it was in the air in the last frame. */
+  private aloft = 0
   private over = 0
   /** Letting go of a trunk (or settling on one) it turns over, not at once. */
   private turnOver(q: Quat, lets: boolean, dt: number): void {
@@ -311,7 +322,14 @@ export class InsectBody {
     // (on a trunk the feet are round its sides: the body comes down to it, as far as the belly lets it)
     if (on.curve > 0) {
       let sunk = 0
-      for (let i = 0; i < legs.length; i++) if (legs[i]!.use !== 'hold') sunk += (1 - Math.cos((feet.a[i]! - p.a) * on.curve)) / on.curve / n
+      const across = Math.cos(p.heading) * p.size
+      for (let i = 0; i < legs.length; i++) {
+        const l = legs[i]!
+        if (l.use === 'hold') continue
+        // (a soft body lies round it along its length: only how far apart the feet are counts)
+        const aside = this.soft ? l.toe[2] * across : feet.a[i]! - p.a
+        sunk += (1 - Math.cos(aside * on.curve)) / on.curve / n
+      }
       this.level -= Math.min(sunk, feet.plan.belly * p.size * 0.8)
     }
     const most = (x: number) => Math.min(STEEPEST, Math.max(-STEEPEST, x))
@@ -366,12 +384,18 @@ export class InsectBody {
       const root = bones[0]
       if (!root) continue
       if (l.stub) {
-        const shown = Math.max(0.01, 1 - ball)
-        between(l.toe[0] - l.hip[0], l.toe[1] - l.hip[1], l.toe[2] - l.hip[2], v[0] - l.hip[0], v[1] - lift - l.hip[1], v[2] - l.hip[2], turn)
-        root.position.set(l.hip[0], l.hip[1] + lift, l.hip[2])
+        const { hip } = this
+        hip[0] = l.hip[0]
+        hip[1] = l.hip[1] + lift
+        hip[2] = l.hip[2]
+        this.bowed(hip)
+        const x = v[0] - hip[0]
+        const y = v[1] - hip[1]
+        const z = v[2] - hip[2]
+        between(l.toe[0] - l.hip[0], l.toe[1] - l.hip[1], l.toe[2] - l.hip[2], x, y, z, turn)
+        root.position.set(hip[0], hip[1], hip[2])
         root.quaternion.set(turn[0], turn[1], turn[2], turn[3])
-        const long = Math.hypot(v[0] - l.hip[0], v[1] - lift - l.hip[1], v[2] - l.hip[2]) / l.thigh
-        const size = shown * long
+        const size = Math.max(0.01, 1 - ball) * Math.min(STUB.most, Math.max(STUB.least, Math.hypot(x, y, z) / l.thigh))
         root.scale.set(size, size, size)
         continue
       }
@@ -472,9 +496,44 @@ export class InsectBody {
     return ((gap * 0.6) / ((2 * Math.PI) / (n + 1))) * 2 + 4.6
   }
 
+  /** Where its head is. */
+  private readonly headAt: Vec = [0, 0, 0]
+  /** A soft body lies round what it is on: how it is rounded (1 / units; 0: flat), and which way it goes there. */
+  private round = 0
+  private ahead = 1
+  private aside = 0
+  private readonly bow: Quat = [0, 0, 0, 1]
+  private clasp(p: InsectPose, on: Footing, sin: number, cos: number): void {
+    this.round = this.soft && this.onTrunk ? on.curve * p.size : 0
+    this.ahead = cos
+    this.aside = sin
+    if (this.round > 0) return
+    this.bow[0] = this.bow[2] = 0
+    this.bow[3] = 1
+  }
+
+  /** A place in a soft body, moved to where it is round the trunk; `bow` is the turn that goes with it. */
+  private bowed(v: Vec): void {
+    const { round, ahead, aside, bow } = this
+    if (round <= 0) return
+    // (along the bark and across it, seen from its middle)
+    const angle = (v[0] * aside - v[2] * ahead) * round
+    const up = v[0] * ahead + v[2] * aside
+    const far = 1 / round + v[1]
+    const across = Math.sin(angle) * far
+    v[0] = across * aside + up * ahead
+    v[1] = Math.cos(angle) * far - 1 / round
+    v[2] = up * aside - across * ahead
+    const half = Math.sin(angle / 2)
+    bow[0] = -ahead * half
+    bow[1] = 0
+    bow[2] = -aside * half
+    bow[3] = Math.cos(angle / 2)
+  }
+
   /** What is between the legs: abdomen, tail, rings, a snail's foot, the head. */
-  private trunkOf(p: InsectPose, breath: number, air: number): void {
-    const { turn, headQ } = this
+  private trunkOf(p: InsectPose, breath: number, air: number, dt: number): void {
+    const { turn, headQ, v, bow } = this
     if (this.abdomen) {
       euler(0, breath * 0.03 - p.air * 0.12, 0, turn)
       const { bone, at } = this.abdomen
@@ -494,12 +553,16 @@ export class InsectBody {
     if (this.rings.length && p.curl <= 0) {
       for (let i = 0; i < this.rings.length; i++) {
         const { bone, at } = this.rings[i]!
-        const turn = this.feet.cycle - i * WAVE
-        const k = (turn - Math.floor(turn)) / air
+        const due = this.feet.cycle - i * WAVE
+        const k = (due - Math.floor(due)) / air
         const lift = this.soft && !this.feet.settled && k < 1 ? Math.sin(Math.PI * k) * ARCH : 0
-        this.lifts[i]! += (lift - this.lifts[i]!) * 0.35
-        bone.position.set(at[0], at[1] + this.lifts[i]!, at[2])
-        bone.quaternion.set(0, 0, 0, 1)
+        this.lifts[i]! += (lift - this.lifts[i]!) * (1 - Math.exp(-ARCHES * dt))
+        v[0] = at[0]
+        v[1] = at[1] + this.lifts[i]!
+        v[2] = at[2]
+        this.bowed(v)
+        bone.position.set(v[0], v[1], v[2])
+        bone.quaternion.set(bow[0], bow[1], bow[2], bow[3])
       }
     }
     for (let i = 0; i < this.foot.length; i++) {
@@ -526,9 +589,17 @@ export class InsectBody {
     euler(-p.look, p.clean * 0.18 * Math.sin(p.t * 6.5) - p.clean * 0.15, 0, headQ)
     if (this.head && p.curl <= 0) {
       const { bone, at } = this.head
-      bone.position.set(at[0], at[1] + (this.rings.length ? this.lifts[this.rings.length - 1]! : 0), at[2])
+      v[0] = at[0]
+      v[1] = at[1] + (this.rings.length ? this.lifts[this.rings.length - 1]! : 0)
+      v[2] = at[2]
+      this.bowed(v)
+      times(bow, headQ, headQ)
+      bone.position.set(v[0], v[1], v[2])
       bone.quaternion.set(headQ[0], headQ[1], headQ[2], headQ[3])
       bone.scale.set(1, 1, 1)
+      this.headAt[0] = v[0]
+      this.headAt[1] = v[1]
+      this.headAt[2] = v[2]
     }
   }
 
@@ -543,7 +614,7 @@ export class InsectBody {
       const up = (Math.sin(t * 1.37 + 0.6) + 0.3 * Math.sin(t * 3.1)) * FEEL.up * p.feel
       // (back: both swing outwards and to the tail)
       euler(-s * (wide + p.back * FEEL.back), up + p.back * 0.25, 0, turn)
-      const head = this.head
+      const { head, headAt } = this
       v[0] = f.root.at[0] - (head?.at[0] ?? 0)
       v[1] = f.root.at[1] - (head?.at[1] ?? 0)
       v[2] = f.root.at[2] - (head?.at[2] ?? 0)
@@ -551,9 +622,9 @@ export class InsectBody {
         rotate(v, headQ)
         times(headQ, turn, turn)
       }
-      const x = v[0] + (head?.at[0] ?? 0)
-      const y = v[1] + (head?.at[1] ?? 0) + (this.rings.length ? this.lifts[this.rings.length - 1]! : 0)
-      const z = v[2] + (head?.at[2] ?? 0) + (this.foot.length ? p.look * 3 : 0)
+      const x = v[0] + headAt[0]
+      const y = v[1] + headAt[1]
+      const z = v[2] + headAt[2] + (this.foot.length ? p.look * 3 : 0)
       f.root.bone.position.set(x, y, z)
       f.root.bone.quaternion.set(turn[0], turn[1], turn[2], turn[3])
       f.root.bone.scale.set(hidden, hidden, hidden)

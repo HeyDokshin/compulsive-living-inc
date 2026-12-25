@@ -16,7 +16,7 @@ import { insectPlan, type Footing, type Steps } from '@shared/insectLegs'
 import { nightfall } from '@shared/nightfall'
 import { bugFleeMode, bugGaitFor, bugScaleForSpecies, fadeOff, shouldScareBug } from './behavior'
 import { Config } from './config'
-import { FLED, frighten, live, newLife, type Around, type BugLife } from './life'
+import { bereft, FLED, frighten, live, newLife, type Around, type BugLife } from './life'
 import { hold, type Hold } from './posture'
 import { readyBugs } from './ready'
 import { bugSpots, PLACES, type Place, type Spot } from './spots'
@@ -110,6 +110,7 @@ export default definePlugin({
           group.add(halo)
         }
         const size = bugScaleForSpecies(cfg.scale, species.size) * (rig?.scale ?? 1)
+        const long = def ? (def.size[0] / 2) * size : 0
         const life = newLife(
           {
             place,
@@ -117,6 +118,7 @@ export default definePlugin({
             flier,
             cased: !!wing?.hidden,
             wide: (def ? insectPlan(def).wide : 0) * size,
+            long,
             on: spot.on,
             trunk: spot.trunk,
             rock: spot.rock,
@@ -141,7 +143,7 @@ export default definePlugin({
           steps: gait.steps,
           halo,
           sways: spot.sways,
-          long: def ? (def.size[0] / 2) * size : 0,
+          long,
           host: spot.host,
           grown: 0,
           scareCooldown: cfg.scareCooldown,
@@ -151,6 +153,10 @@ export default definePlugin({
       }
     }
 
+    const leaveHost = (b: Bug) => {
+      if (b.host) spots.taken.delete(b.host)
+      b.host = null
+    }
     const remove = (b: Bug) => {
       b.obj.removeFromParent()
       ;(b.obj.userData as { dispose?: () => void }).dispose?.()
@@ -158,7 +164,7 @@ export default definePlugin({
         b.halo.removeFromParent()
         b.halo.material.dispose()
       }
-      if (b.host) spots.taken.delete(b.host)
+      leaveHost(b)
       const i = bugs.indexOf(b)
       if (i >= 0) bugs.splice(i, 1)
     }
@@ -168,7 +174,13 @@ export default definePlugin({
     api.events.on('session:started', clear)
     api.events.on('world:generated', clear)
     api.events.on('entity:despawned', ({ entity }) => {
-      for (const b of bugs) if (b.host === entity) flee(b)
+      for (const b of bugs) {
+        if (b.host !== entity) continue
+        const p = player()?.transform
+        leaveHost(b)
+        b.sways = null
+        bereft(b.life, spots.ground, p?.x ?? b.life.x, p?.z ?? b.life.z)
+      }
     })
     api.onDispose(clear)
 
@@ -178,8 +190,7 @@ export default definePlugin({
       const p = player()?.transform
       frighten(b.life, p?.x ?? b.life.x, p?.z ?? b.life.z)
       if (b.life.mode === 'curl') return
-      if (b.host) spots.taken.delete(b.host)
-      b.host = null
+      leaveHost(b)
     }
 
     // --- net -------------------------------------------------------------------------------------

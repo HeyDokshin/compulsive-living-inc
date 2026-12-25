@@ -46,11 +46,12 @@ export interface BugLife extends Walker, Flier {
   readonly flier: boolean
   /** It has wing cases to open first. */
   readonly cased: boolean
-  /** Half as wide as it is with its legs (blocks). */
+  /** Half as wide as it is with its legs, half as long (blocks). */
   readonly wide: number
-  readonly on: Footing
-  readonly trunk: Trunk | null
-  readonly rock: Girth | null
+  readonly long: number
+  on: Footing
+  trunk: Trunk | null
+  rock: Girth | null
   /** The middle of its rock, tree or flower, or where it came. */
   readonly around: { x: number; z: number }
   readonly home: { a: number; b: number; y: number }
@@ -76,6 +77,10 @@ export interface BugLife extends Walker, Flier {
   fromA: number
   fromB: number
   high: number
+  /** It climbs tail first: too long to turn round on so thin a trunk. */
+  backs: boolean
+  /** What it was on is gone: it falls so fast (blocks/s), from `high` over the ground. */
+  falls: number
   /** Through a stroke of the oars (0…1). */
   row: number
   /** In this rest it cleans itself, or sings. */
@@ -88,7 +93,7 @@ export interface BugLife extends Walker, Flier {
 }
 
 export function newLife(
-  is: Pick<BugLife, 'place' | 'gait' | 'flier' | 'cased' | 'wide' | 'on' | 'trunk' | 'rock' | 'around' | 'mode'>,
+  is: Pick<BugLife, 'place' | 'gait' | 'flier' | 'cased' | 'wide' | 'long' | 'on' | 'trunk' | 'rock' | 'around' | 'mode'>,
   at: { x: number; y: number; z: number; heading: number },
   env: Pick<Around, 'cfg' | 'rand'>,
 ): BugLife {
@@ -125,6 +130,8 @@ export function newLife(
     fromA: a,
     fromB: h,
     high: 0,
+    backs: false,
+    falls: 0,
     row: 0,
     cleans: false,
     sings: false,
@@ -162,18 +169,56 @@ export function frighten(b: BugLife, x: number, z: number): void {
   if (b.rock && b.mode === 'run') b.away = Math.atan2(b.around.x - b.x, b.around.z - b.z)
 }
 
+/** What it lives on is no more (the tree is felled, the flower picked, the rock broken): it is on its own over the ground. */
+export function bereft(b: BugLife, ground: Footing, x: number, z: number): void {
+  if (!b.flying) {
+    // (out from the trunk, as it held on there)
+    const out = b.trunk ? Math.atan2(b.x - b.trunk.x, b.z - b.trunk.z) : b.heading
+    b.on = ground
+    b.a = b.x
+    b.b = b.z
+    b.high = Math.max(0, b.y - ground.height(b.x, b.z))
+    b.heading = out
+    b.v = 0
+    if (b.mode === 'fly' && b.high > DROPS) {
+      // its wings catch it as it falls
+      b.flying = true
+      b.high = 0
+      b.vx = b.vz = b.vy = 0
+    } else b.y = ground.height(b.x, b.z)
+  }
+  b.trunk = null
+  b.rock = null
+  b.home.a = b.x
+  b.home.b = b.z
+  b.home.y = ground.height(b.x, b.z)
+  b.doing = 'rest'
+  b.rest = 0
+  frighten(b, x, z)
+}
+/** From lower than this it does not fall but sit (blocks). */
+const DROPS = 0.05
+/** How fast a small thing falls (blocks/s²), and at most. */
+const FALL = { by: 9, most: 3.5 } as const
+
 /** How long it is on the run till it is gone (s). */
 export const FLED = 2.2
 /** Running, it weaves (rad) and looks ahead this far (blocks). */
 const WEAVE = 0.3
 const AHEAD = 0.3
+const AWAY = 0.33
 /** Flying off, it climbs so fast (blocks/s). */
 const CLIMBS = 1.75
 /** A hop is at least and at most this long (blocks); a trunk's runs are at least this part of the longest. */
 const HOP = { least: 0.5, more: 0.9 } as const
 const RUN_LEAST = 0.3
-/** The most of a run on a trunk that goes round it (share of its length). */
+/** The most of a run on a trunk that goes round it (share of its length), and how far round its head may be there of its middle (rad): a longer one goes straighter. */
 const ASLANT = 0.7
+const OFF_SIDE = 0.6
+/** So many times half as long as the trunk is thick, it does not turn round on it but climbs down tail first. */
+const TOO_LONG = 1.3
+/** On a flower its body keeps within this share of the way to the rim. */
+const WITHIN = 0.45
 /** Runs on the ground (blocks). */
 const RUN = { least: 0.35, more: 1.3 } as const
 /** It is there (blocks); it gives up after this long (s). */
@@ -198,11 +243,25 @@ const setOff = (b: BugLife, a: number, bb: number) => {
   b.span = Math.hypot(a - b.a, bb - b.b)
 }
 
+/** How much of its way on a trunk may go round it. */
+const slant = (b: BugLife) => Math.min(ASLANT, OFF_SIDE / Math.max(0.01, b.long * b.on.curve))
+/** …and which way it climbs to be at this height: long ones keep looking where they do. */
+const climbs = (b: BugLife, h: number) => {
+  b.backs = b.long * b.on.curve > TOO_LONG && h > b.b !== Math.cos(b.heading) > 0
+}
+
 /** A step of its life. True when it is gone for good. */
 export function live(b: BugLife, dt: number, env: Around): boolean {
   b.t += dt
   b.life -= dt
   b.since += dt
+  if (b.on.curve <= 0 && !b.flying && b.doing !== 'air' && b.high > 0) {
+    b.falls = Math.min(FALL.most, b.falls + FALL.by * dt)
+    b.high = Math.max(0, b.high - b.falls * dt)
+    if (b.high === 0) b.falls = 0
+    stands(b)
+    return false
+  }
   const gone = b.fled > 0 ? flees(b, dt, env) : (calm(b, dt, env), false)
   if (!b.flying) stands(b)
   else if (!b.trunk) {
@@ -223,7 +282,7 @@ function calm(b: BugLife, dt: number, env: Around): void {
     if ((b.rest -= dt) <= 0 && !aims(b, env)) rests(b, env, 0.3 + bugPause(b.gait, env.rand()))
     return
   }
-  if (walkTo(b, b.ta, b.tb, full, cfg.walkTurn, cfg.turnStop, cfg.speedRamp, dt) < THERE || b.since > GIVES_UP) rests(b, env, bugPause(b.gait, env.rand()))
+  if (walkTo(b, b.ta, b.tb, full, cfg.walkTurn, cfg.turnStop, cfg.speedRamp, dt, b.backs) < THERE || b.since > GIVES_UP) rests(b, env, bugPause(b.gait, env.rand()))
 }
 
 /** Pick the next place to walk to, if there is one. */
@@ -233,7 +292,7 @@ function aims(b: BugLife, env: Around): boolean {
     // up or down, now and then round to the side: aslant, a body across a thin trunk would stick out on both sides
     const foot = b.home.y
     const run = cfg.trunkRun * (RUN_LEAST + rand() * (1 - RUN_LEAST))
-    const side = (rand() * 2 - 1) * run * (rand() < 0.35 ? ASLANT : ASLANT / 2)
+    const side = (rand() * 2 - 1) * run * (rand() < 0.35 ? 1 : 0.5) * slant(b)
     const up = (rand() < 0.5 ? -1 : 1) * Math.sqrt(Math.max(0, run * run - side * side))
     const most = cfg.trunkRound / b.on.curve
     const low = foot + Math.min(0, cfg.trunkLow - cfg.trunkHigh)
@@ -241,6 +300,7 @@ function aims(b: BugLife, env: Around): boolean {
     const a = Math.min(b.home.a + most, Math.max(b.home.a - most, b.a + side))
     const h = b.b + up > high || b.b + up < low ? b.b - up : b.b + up
     setOff(b, a, Math.min(high, Math.max(low, h)))
+    climbs(b, b.tb)
     return b.span > THERE * 2
   }
   if (b.rock) {
@@ -254,8 +314,9 @@ function aims(b: BugLife, env: Around): boolean {
   }
   if (b.place === 'flowers') {
     const way = rand() * Math.PI * 2
-    const r = Math.sqrt(rand()) * cfg.perchRadius
-    setOff(b, b.home.a + Math.sin(way) * r, b.home.b + Math.cos(way) * r)
+    const { edge } = b.on
+    const r = Math.sqrt(rand()) * Math.min(cfg.perchRadius, (edge?.r ?? Infinity) * WITHIN)
+    setOff(b, (edge?.a ?? b.home.a) + Math.sin(way) * r, (edge?.b ?? b.home.b) + Math.cos(way) * r)
     return true
   }
   return roams(b, env, b.gait.hop > 0 ? HOP : RUN)
@@ -498,7 +559,8 @@ function flees(b: BugLife, dt: number, env: Around): boolean {
   const full = cfg.crawlSpeed * Math.max(0.5, b.gait.speed) * cfg.fleeRun * (b.gait.speed > 1 ? 0.55 : 1)
   if (b.trunk) {
     // round to the other side of the tree and up
-    walkTo(b, b.a + Math.sign(b.away) * 0.22, b.b + 0.25, full * cfg.trunkSpeed, cfg.runTurn, cfg.turnStop, cfg.speedRamp, dt)
+    climbs(b, b.b + 1)
+    walkTo(b, b.a + Math.sign(b.away) * AWAY * slant(b), b.b + AWAY * 0.75, full * cfg.trunkSpeed, cfg.runTurn, cfg.turnStop, cfg.speedRamp, dt, b.backs)
     return b.fled > FLED
   }
   if (b.rock) {

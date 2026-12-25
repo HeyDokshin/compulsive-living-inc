@@ -1,7 +1,7 @@
 /** What insects are about, over a made-up world: nothing here is drawn. */
 import { describe, expect, it } from 'vitest'
 import { Config } from '../../../src/plugins/bugs/config'
-import { frighten, live, newLife, type Around, type BugLife } from '../../../src/plugins/bugs/life'
+import { bereft, frighten, live, newLife, type Around, type BugLife } from '../../../src/plugins/bugs/life'
 import type { BugFleeMode, BugGaitName } from '../../../src/plugins/bugs/behavior'
 import type { Place } from '../../../src/plugins/bugs/spots'
 import { seededRandom } from '../../../src/engine/util/random'
@@ -18,7 +18,7 @@ const GROUND = { curve: 0, height: () => 0 }
 
 function bug(env: Around, gait: BugGaitName, place: Place, mode: BugFleeMode, over: Partial<BugLife> = {}, at = { x: 0, y: 0, z: 0, heading: 0 }): BugLife {
   return newLife(
-    { place, gait: cfg.gaits[gait], flier: false, cased: false, wide: 0.12, on: GROUND, trunk: null, rock: null, around: { x: 0, z: 0 }, mode, ...over },
+    { place, gait: cfg.gaits[gait], flier: false, cased: false, wide: 0.12, long: 0.15, on: GROUND, trunk: null, rock: null, around: { x: 0, z: 0 }, mode, ...over },
     at,
     env,
   )
@@ -166,6 +166,39 @@ describe('an insect in fright', () => {
     expect(left).toBeGreaterThan(cfg.openTime)
     expect(b.y).toBeGreaterThan(1.5)
     expect(b.z).toBeGreaterThan(2)
+  })
+
+  it('a long one goes nearly straight up its trunk and comes down tail first', () => {
+    const { env } = world()
+    const curve = 1 / 0.2
+    const b = bug(env, 'creeper', 'trees', 'run', { on: { curve, height: () => 0 }, trunk: { x: 0, z: 0 }, long: 0.34 }, { x: 0, y: 0.7, z: 0, heading: 0 })
+    let [low, high] = [9, 0]
+    run(b, env, 240, () => {
+      low = Math.min(low, b.y)
+      high = Math.max(high, b.y)
+      expect(Math.abs(b.heading)).toBeLessThan(0.5)
+    })
+    expect(high - low).toBeGreaterThan(0.3)
+  })
+
+  it.each(['run', 'fly', 'hop', 'curl'] as const)('when its tree is felled it does not stay in the air (%s)', (mode) => {
+    const { env } = world()
+    const on = { curve: 5, height: () => 0 }
+    const b = bug(env, mode === 'hop' ? 'hopper' : 'beetle', 'trees', mode, { on, trunk: { x: 5, z: 9 }, cased: mode === 'fly' }, { x: 0, y: 0.8, z: 0, heading: 0 })
+    run(b, env, 2)
+    bereft(b, GROUND, 5, 8)
+    let was = b.y + b.high
+    let landed = false
+    const gone = run(b, env, 9, (_b, t) => {
+      const y = b.y + b.high
+      expect(Math.abs(y - was), 'no jump').toBeLessThan(0.08)
+      was = y
+      if (t > 0.6 && mode !== 'fly' && b.doing !== 'air') expect(y).toBeLessThan(0.02)
+      landed ||= y < 0.001
+    })
+    expect(gone === null).toBe(mode === 'curl')
+    expect(landed).toBe(mode !== 'fly')
+    if (mode === 'fly') expect(b.y).toBeGreaterThan(1.5)
   })
 
   it('what has no wings runs away on its feet and stays on the ground', () => {

@@ -1,5 +1,6 @@
 /** Insects walk on their feet: a foot that is down stays where it is, whatever the body does over it. */
 import { describe, expect, it } from 'vitest'
+import { Config } from '../../src/plugins/bugs/config'
 import { insectPlan } from '../../src/shared/insectLegs'
 import { GROUND, HILLS, insect, INSECTS, standIn, TRUNK, walkers } from '../helpers/insects'
 
@@ -72,6 +73,52 @@ describe('insects on their feet', () => {
     const out = Math.hypot(x - 3, z - 5)
     expect((up[0] * (x - 3) + up[2] * (z - 5)) / out).toBeGreaterThan(0.98)
     for (const toe of w.toes()) expect(Math.abs(Math.hypot(toe[0] - 3, toe[2] - 5) - 1 / TRUNK.curve)).toBeLessThan(0.012)
+  })
+
+  it('a caterpillar lies round a thin trunk: aslant and across it every foot is on the bark, none of its legs stretched', () => {
+    const w = standIn('caterpillar')
+    const r = 0.18
+    for (const heading of [0, 0.6, 1.5, 2.6]) {
+      w.pose.heading = heading
+      w.rest({ curve: 1 / r, height: () => 0 }, 2.5, { x: 0, z: 0 })
+      for (const toe of w.toes()) expect(Math.abs(Math.hypot(toe[0]!, toe[2]!) - r), `heading ${heading}`).toBeLessThan(0.015)
+      for (let i = 0; i < w.def.legs.length; i++)
+        for (const s of ['R', 'L']) {
+          const long = w.root.getObjectByName(`leg${s}${i}`)!.scale.x
+          expect(long).toBeGreaterThan(0.6)
+          expect(long).toBeLessThan(1.5)
+        }
+    }
+  })
+
+  it('on a small flower no foot stands beyond the rim, turning about too, and it comes to rest', () => {
+    const w = standIn('mantis')
+    const edge = { a: 0.02, b: 0, r: 0.1 }
+    const on = { curve: 0, height: () => 1, edge }
+    w.rest(on, 0.5)
+    w.go(on, 3, () => void (w.pose.heading += 0.02))
+    w.rest(on, 4)
+    const { a, b, plan, settled } = w.body.feet
+    plan.legs.forEach((l, i) => l.use !== 'hold' && expect(Math.hypot(a[i]! - edge.a, b[i]! - edge.b)).toBeLessThan(edge.r + 1e-3))
+    expect(settled).toBe(true)
+    expect(w.body.short).toBeLessThan(0.02)
+  })
+
+  it('frightened, and where frames are few, its feet keep up with it', () => {
+    for (const id of ['firebug', 'ant', 'garden_spider', 'golden_ground_beetle']) {
+      const { feet } = standIn(id).body
+      const cfg = Config.parse({})
+      const size = cfg.scale / 48
+      const { steps } = cfg.gaits.scurry
+      let worst = 0
+      for (let i = 0; i < 40; i++) {
+        const b = i * (2 / 20)
+        feet.go(1 / 20, 0, b, 0, size, GROUND, steps)
+        if (i < 10) continue
+        feet.plan.legs.forEach((l, k) => (worst = Math.max(worst, Math.abs(feet.b[k]! - b - l.mid * size) / (feet.plan.reach * size))))
+      }
+      expect(worst, id).toBeLessThan(1.3)
+    }
   })
 
   it('a pill bug rolls up into a ball that stands on the ground, and unrolls', () => {
