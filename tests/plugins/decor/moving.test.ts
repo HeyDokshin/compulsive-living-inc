@@ -8,12 +8,17 @@ const CLOCK: Moves = { hour: { as: 'hour', shows: 10 }, minute: { as: 'minute', 
 function island(pieces: Array<{ moves: Moves; x: number }>, cfg: Partial<MovingConfig> = {}) {
   const turned = new Map<number, Record<string, [number, number, number]>>()
   const all = pieces.map((p, id) => ({ id, decor: { piece: String(id) }, transform: { x: p.x, y: 0, z: 0, rotY: 0 } }))
-  const here = { hour: 10, target: { x: 0, z: 0 } }
+  const here = { hour: 10, target: { x: 0, z: 0 }, room: null as string | null }
   let run = (_: { dt: number }) => {}
   const api = {
     entities: { query: () => all, has: (e: object) => all.includes(e as never) },
     systems: { add: (s: { run: typeof run }) => void (run = s.run) },
-    interiors: { current: null, roomAt: () => null },
+    interiors: {
+      get current() {
+        return here.room
+      },
+      roomAt: (x: number) => (x > 100 ? 'house' : null),
+    },
     time: {
       get hour() {
         return here.hour
@@ -75,6 +80,16 @@ describe('parts that move', () => {
     wait(0.1)
     expect(turned.get(0)!.hour![2]).toBeCloseTo((-3.25 * Math.PI) / 6)
     expect(turned.get(0)!.minute![2]).toBeCloseTo(-3.25 * 2 * Math.PI)
+  })
+
+  it('show the time as soon as one comes into the room', () => {
+    const { turned, here, wait } = island([{ moves: CLOCK, x: 200 }], { every: 5 })
+    wait(0.1)
+    expect(turned.size).toBe(0)
+    here.room = 'house'
+    here.hour = 12
+    wait(0.05)
+    expect(turned.get(0)!.hour![2]).toBeCloseTo(-Math.PI / 3)
   })
 })
 

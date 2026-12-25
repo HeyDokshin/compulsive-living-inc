@@ -55,6 +55,8 @@ export function setupMoving(api: PluginApi, cfg: MovingConfig, piece: (id: strin
   const at: Turned = { x: 0, y: 0, z: 0 }
   let time = 0
   let wait = 0
+  /** The place looked round last: in another one all is found anew at once, so a clock is right as one comes in. */
+  let place: string | null = null
   const clock = (moves: Moves) => {
     for (const part in moves) if (moves[part]!.as === 'hour' || moves[part]!.as === 'minute') return true
     return false
@@ -88,8 +90,9 @@ export function setupMoving(api: PluginApi, cfg: MovingConfig, piece: (id: strin
     phase: 'render',
     run: ({ dt }) => {
       time += dt
-      if ((wait -= dt) <= 0) {
+      if ((wait -= dt) <= 0 || place !== api.interiors.current) {
         wait = cfg.every
+        place = api.interiors.current
         look()
       }
       const { weather, views } = api.render
