@@ -205,9 +205,9 @@ def roof(ridge, eave, half, courses=3, across=6):
 
 
 NOTES = [
-    # where each paper hangs: x, y, how it leans, which corners have curled, its pin
+    # where each paper hangs, clear of the frame: x, y, how it leans, which corners have curled, its pin
     (-4.7, 16.7, 4, (0, 0, .9, .35), 'r'), (.15, 16.9, -3, (0, 0, .4, 1), 'y'), (4.85, 16.6, 5, (0, .3, .9, .2), 'b'),
-    (-4.85, 11.5, -4, (0, 0, .3, .9), 'b'), (-.1, 11.35, 2, (.2, 0, 1, .4), 'r'), (4.7, 11.6, -5, (0, 0, .5, .8), 'y'),
+    (-4.75, 11.8, -4, (0, 0, .3, .9), 'b'), (-.1, 11.7, 2, (.2, 0, 1, .4), 'r'), (4.7, 11.8, -5, (0, 0, .5, .8), 'y'),
 ]
 
 
@@ -215,10 +215,11 @@ def island_board():
     """The day's tasks on papers under a roof; a leaf on each that is done."""
     papers = []
     for i, (x, y, lean, curl, pin) in enumerate(NOTES):
-        papers.append(paper('cnmcnm'[i], x, y, 1.35, 4.1, 4.75, lean, curl, f'quests:paper_{i + 1}', pin, needs=f'quests:paper_{i + 1}'))
+        papers.append(paper('cnmcnm'[i], x, y, 1.35, 4.1, 4.5, lean, curl, f'quests:paper_{i + 1}', pin, needs=f'quests:paper_{i + 1}'))
+        # (by the corner that has curled less, or the paper would come through it)
         papers.append(group(
             panel('g', (0, -1.1, 0), size=(2.2, 2.2), round=1.1, thick=.16, edge=0, face='quests:done'),
-            at=(x + 1.25, y - 1.35, 1.72), turn=(0, 0, 12 - lean * 3), needs=f'quests:done_{i + 1}'))
+            at=(x + (1.15 if curl[2] < curl[3] else -1.15), y - 1.2, 1.74), turn=(0, 0, 12 - lean * 3), needs=f'quests:done_{i + 1}'))
     shapes = [
         *[post(x, 0, 27.2, r=1.2, sides=8) for x in (-8.3, 8.3)],
         *collar(-8.3, 0, stones=((1.9, .8, .6), (-1.2, 1.7, .5))), *collar(8.3, 0, stones=((1.6, 1.3, .62),)),
