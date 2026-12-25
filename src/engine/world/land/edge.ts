@@ -5,7 +5,7 @@
 import type { BlockTable } from '../mesher/mesher'
 import type { VoxelWorld } from '../VoxelWorld'
 import { bankBend, bankRunAt, shoreSoftAt, type BankRun, type LandCells, type ShoreSoft } from './bank'
-import { edgeAt, type Edge } from './contour'
+import { cornerMask, edgeAt, type Edge } from './contour'
 import { SHORE_SAY, type LandParams } from './landParams'
 import { shelfAt, type ShelfHit } from './shelf'
 
@@ -72,11 +72,8 @@ export class LandEdge {
     const i = Math.floor(x + 0.5)
     const j = Math.floor(z + 0.5)
     const y = level - 1
-    const m =
-      (this.cells.solid(i - 1, y, j - 1) ? 1 : 0) |
-      (this.cells.solid(i, y, j - 1) ? 2 : 0) |
-      (this.cells.solid(i - 1, y, j) ? 4 : 0) |
-      (this.cells.solid(i, y, j) ? 8 : 0)
+    this.layer = y
+    const m = cornerMask(this.inLayer, i, j)
     if (m === 15) return 0
     if (m === 0) return level > own ? this.levelBend(p, shelves, x, z, own, own) : 0
     const { d } = edgeAt(m, x - i, z - j, this.edge)
@@ -126,6 +123,9 @@ export class LandEdge {
     },
     liquid: (x, y, z) => this.table!.liquid?.[this.block(x, y, z)] === 1,
   }
+
+  private layer = 0
+  private readonly inLayer = (x: number, z: number): boolean => this.cells.solid(x, this.layer, z)
 
   /** Y over the highest ground of a column of the island. */
   topAt(x: number, z: number): number {

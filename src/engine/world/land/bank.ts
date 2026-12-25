@@ -4,9 +4,12 @@
  * (`edge.ts`) and for the boulders at the foot of a bank.
  */
 import { valueNoise } from '../mesher/mesher'
+import { cornerMask, edgeAt, FAR, type Edge } from './contour'
 import { BANK_OUT, PIT_DEPTH, SHORE_FILL, SHORE_OUT, SHORE_SAY, SHORE_WIDTH, type LandParams } from './landParams'
 
+/** How the land's edges bend and its banks lean (see `LandParams`). */
 export type BankShape = Pick<LandParams, 'lip' | 'lipWidth' | 'lean' | 'foot' | 'shoreDrop' | 'shoreLean'>
+export type BankLean = Pick<BankShape, 'lean' | 'foot' | 'shoreLean'>
 
 /** The land's cells: which are ground, which water. `shut`: is an open one a dug hole, between ground on both sides (not asked: none is)? */
 export interface LandCells {
@@ -69,12 +72,32 @@ export function bankRunAt(cells: LandCells, sy: number, y: number, px: number, p
 }
 
 /** How far a bank's face is out from the outline at height h. */
-export function bankOut(p: BankShape, run: Readonly<BankRun>, h: number): number {
+export function bankOut(p: BankLean, run: Readonly<BankRun>, h: number): number {
   const down = run.top - h
   const up = h - run.bottom
   const foot = Math.max(0, 1 - up / 0.55)
   const bank = Math.min(BANK_OUT, down * p.lean + p.foot * foot * foot)
   return bank + (Math.min(SHORE_OUT, down * p.shoreLean) - bank) * run.shore
+}
+
+const edge: Edge = { d: 0, nx: 0, nz: 0 }
+const nearest: BankRun = { top: 0, bottom: 0, shore: 0, pit: 0 }
+
+/**
+ * How far a point at height y is from the land as it is drawn, its banks leaning out and all (blocks, sideways; below 0
+ * — inside it). Further than half a block off is not told apart. Heights are the blocks': without swells and hills.
+ */
+export function clearOfLand(cells: LandCells, sy: number, p: BankLean, x: number, y: number, z: number): number {
+  const layer = Math.floor(y)
+  const i = Math.floor(x + 0.5)
+  const j = Math.floor(z + 0.5)
+  const { d } = edgeAt(
+    cornerMask((cx, cz) => cells.solid(cx, layer, cz), i, j),
+    x - i,
+    z - j,
+    edge,
+  )
+  return d === -FAR ? FAR : -d - bankOut(p, bankRunAt(cells, sy, layer, x, z, nearest), y)
 }
 
 /** How far the edge of the ground bends down, `d` inside the outline; `shore`: how much of it is a shore (0…1). */

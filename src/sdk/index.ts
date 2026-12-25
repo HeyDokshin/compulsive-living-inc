@@ -129,6 +129,7 @@ export { islandMap, jitter, PLACE_KINDS, PlaceFinder, type IslandMap, type Place
 export { findPath, lineWalkable, type Cell, type PathOptions } from '../engine/world/path'
 export { formatNumber, locale, localeTag, phrase, registerStrings, t, tn, type Locale } from '../engine/i18n/i18n'
 export type { PathSpec } from '../engine/world/WalkService'
+export { bankOut, clearOfLand, type BankLean, type BankRun, type LandCells } from '../engine/world/land/bank'
 export type { People, WalkRules, Walking } from '../engine/world/land/walk'
 export { Dye, FinishSchema, qualities, sameFinish, finishBackground, type Finish } from '../engine/items/finish'
 export { UI_PATTERNS, PATTERN_GRID, encodePattern, decodePattern, isOwnPattern, patternUrl } from '../engine/ui/patterns'
