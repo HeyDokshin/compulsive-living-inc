@@ -55,9 +55,14 @@ The macOS app uses the system WebKit and keeps its own saves, separate from the 
 | `Q` | `6` | phone |
 | `T` | `10` | emotes |
 | `V` | `11` | big shovel: raise or lower ground |
-| `Z` / `X` | | turn the camera by 90° |
+| `H` | | light, curtains, walls and floor of your house (only inside it; with a gamepad it is an app of the phone) |
+| `Z` / `X` | right stick | turn the camera by 90° |
+| `PageUp` / `PageDown`, or drag with the right button | right stick | tilt the camera |
+| `Y` | `7` | change the view: from above, level, first person |
 | mouse wheel | | zoom |
 | `Esc` | `9` | close a window, or open the menu |
+
+In first person the mouse looks around; right click gives the cursor back and takes the mouse again.
 
 Gamepad numbers follow the browser's standard layout, where `0` is the bottom face button. Most actions can be rebound in Settings → Controls.
 
