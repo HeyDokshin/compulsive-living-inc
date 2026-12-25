@@ -31,3 +31,22 @@ it('keeps one material of its own for each finish of a material', () => {
   }
   cache.clear()
 })
+
+it('a dyed thing takes the snow as the plain one does, and the snow on it is not dyed', () => {
+  const materials = new FinishMaterials()
+  const base = new MeshLambertMaterial()
+  base.defines = { SNOW_STAYS: '0.5' }
+  const weathered = (fragment: string) => {
+    base.onBeforeCompile = (s) => void (s.fragmentShader = fragment)
+    const dyed = materials.get(base, { quality: 'normal', color: '#ff0000' })
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+    dyed.onBeforeCompile(shader as never, {} as never)
+    return { dyed, text: shader.fragmentShader }
+  }
+  const { dyed, text } = weathered('float thingSnow = 0.0;\n#include <opaque_fragment>')
+  expect(dyed.defines).toEqual({ SNOW_STAYS: '0.5' })
+  expect(dyed.defines).not.toBe(base.defines)
+  expect(text).toContain('1.-thingSnow')
+  // what stands indoors knows no snow
+  expect(weathered('#include <opaque_fragment>').text).not.toContain('thingSnow')
+})

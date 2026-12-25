@@ -229,6 +229,8 @@ const COVER = `
 #define SNOW_LIES_ON nonPerturbedNormal
 #endif
 float thingWet = 0.0;
+// how much of the spot is under snow
+float thingSnow = 0.0;
 vec3 thingUp = vec3(0.0, 1.0, 0.0);
 if (uWeatherOn > 0.5) {
   thingUp = inverseTransformDirection(normal, viewMatrix);
@@ -297,6 +299,7 @@ if (uWeatherOn > 0.5) {
     // bluer where it is thin
     diffuseColor.rgb = mix(diffuseColor.rgb, uThingSnowColor * mix(vec3(0.82, 0.89, 1.0), vec3(1.0), cap), cap * 0.96);
     thingWet *= 1.0 - cap;
+    thingSnow = cap;
   }
 }
 `

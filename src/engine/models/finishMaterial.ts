@@ -22,6 +22,8 @@ export class FinishMaterials {
     const existing = this.variants.get(key)
     if (existing) return existing
     const m = base.clone()
+    // (three does not copy them for every kind of material)
+    if (base.defines) m.defines = { ...base.defines }
     const color = new Color(f.color)
     let tile: Texture | undefined
     if (f.quality === 'patterned') {
@@ -40,6 +42,8 @@ export class FinishMaterials {
       s.vertexShader =
         'varying vec3 vDyePos; varying vec3 vDyeNormal;\n' +
         s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDyePos=position; vDyeNormal=normal;')
+      // the snow that lies on it (surfaceWeather.ts) keeps its own colour
+      const bare = s.fragmentShader.includes('float thingSnow') ? '(1.-thingSnow)' : '1.'
       s.fragmentShader =
         'uniform vec3 uDye; varying vec3 vDyePos; varying vec3 vDyeNormal;' +
         (tile ? 'uniform sampler2D uTileMask;' : '') +
@@ -64,8 +68,8 @@ export class FinishMaterials {
  float sheen=1.-abs(dot(normalize(vViewPosition),normal));
  ${f.quality === 'mythical' ? 'dye=mix(dye,mix(vec3(.32,.92,.89),vec3(.94,.47,.96),.5+.5*sin(vDyePos.y*.65+sheen*4.)),.46);' : ''}
  float valueDye=dot(outgoingLight,vec3(.2126,.7152,.0722));
- outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84);
- ${f.quality === 'whimsical' ? 'outgoingLight+=vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.);' : ''}
+ outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84*${bare});
+ ${f.quality === 'whimsical' ? `outgoingLight+=(vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.))*${bare};` : ''}
  }
  #include <opaque_fragment>`,
         )
