@@ -123,7 +123,7 @@ export function Counter(props: {
         onLine={(t) => scene?.line(t)}
       >
         {mode === 'buy' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '46vh', overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: 'calc(46 * var(--ui-vh))', overflowY: 'auto' }}>
             {shop.today().map(({ shelf, goods }) => (
               <div key={shelf.id}>
                 <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--ui-text-soft)', marginBottom: '4px' }}>{t(shelf.name)}</div>

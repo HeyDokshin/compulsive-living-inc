@@ -111,7 +111,7 @@ export function Board(props: Props) {
     )
   } else if (tab === 'achievements') {
     body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '50vh', overflowY: 'auto' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: 'calc(50 * var(--ui-vh))', overflowY: 'auto' }}>
         {props.achievements.all().map((a) => {
           const value = s.stats[a.stat] ?? 0
           const tier = tierOf(value, a.tiers)

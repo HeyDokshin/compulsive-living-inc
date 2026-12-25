@@ -24,7 +24,7 @@ export function Journal(props: Props) {
   const arcs = props.arcs()
   if (!arcs.length) return <div style={{ fontSize: '14px' }}>{t('fest.journal.empty')}</div>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', width: 'min(560px, 92vw)', maxHeight: '64vh', overflowY: 'auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', width: 'min(560px, 92vw)', maxHeight: 'calc(64 * var(--ui-vh))', overflowY: 'auto' }}>
       {arcs.map((def) => (
         <Arc key={def.id} {...props} def={def} s={saved.arcs[def.id]} />
       ))}

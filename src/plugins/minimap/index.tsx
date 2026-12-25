@@ -363,10 +363,13 @@ class Maps {
   }
 }
 
+/** How much the whole interface is enlarged (the theme's --ui-zoom). */
+const uiZoom = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1
+
 /** A canvas a map is drawn into every frame while it's on screen. */
 function MapCanvas({ api, maps, cfg, size, full }: { api: PluginApi; maps: Maps; cfg: z.infer<typeof Config>; size: number; full: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const ratio = Math.min(2, window.devicePixelRatio || 1)
+  const ratio = Math.min(2, (window.devicePixelRatio || 1) * uiZoom())
   useEffect(() => {
     const c = ref.current
     const g = c?.getContext('2d')
@@ -403,7 +406,10 @@ function MapCanvas({ api, maps, cfg, size, full }: { api: PluginApi; maps: Maps;
 }
 
 function FullMap({ api, maps, cfg }: { api: PluginApi; maps: Maps; cfg: z.infer<typeof Config> }) {
-  const fit = () => Math.round(Math.max(220, Math.min(cfg.full, window.innerHeight * cfg.fullShare, window.innerWidth * 0.82)))
+  const fit = () => {
+    const zoom = uiZoom()
+    return Math.round(Math.max(220, Math.min(cfg.full, (window.innerHeight / zoom) * cfg.fullShare, (window.innerWidth / zoom) * 0.82)))
+  }
   const [size, setSize] = useState(fit)
   useEffect(() => {
     const on = () => setSize(fit())

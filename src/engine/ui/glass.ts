@@ -95,7 +95,8 @@ const onEnd = (ev: TransitionEvent | AnimationEvent) => {
   if (ev.pseudoElement || !nearGlass(ev.target)) return
   motion.end(performance.now())
 }
-const touch = () => motion.touch()
+/** The shapes may be elsewhere now, though nothing in the page's own tree said so (the interface was resized). */
+export const glassMoved = () => motion.touch()
 
 /** Listens on the UI root (once): its DOM changes and the motions in it. */
 function watch(root: Element): void {
@@ -105,7 +106,7 @@ function watch(root: Element): void {
   root.addEventListener('transitionrun', onStart as EventListener, true)
   root.addEventListener('animationstart', onStart as EventListener, true)
   for (const type of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) root.addEventListener(type, onEnd as EventListener, true)
-  window.addEventListener('resize', touch)
+  window.addEventListener('resize', glassMoved)
 }
 
 /** Draws liquid glass under `el` until the returned function is called. */
@@ -123,7 +124,7 @@ export function addGlass(el: HTMLElement): () => void {
   entries.push(entry)
   el.dataset.glass = ''
   if (root) watch(root)
-  resizes ??= new ResizeObserver(touch)
+  resizes ??= new ResizeObserver(glassMoved)
   resizes.observe(el)
   motion.touch()
   return () => {

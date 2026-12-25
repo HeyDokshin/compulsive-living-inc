@@ -200,3 +200,22 @@ describe('experimental rendering profile', () => {
     expect(() => cfg.setMany('engine', on)).not.toThrow()
   })
 })
+
+describe('the size of the interface', () => {
+  it('goes by the window for whoever never chose one', () => {
+    expect(DEFAULT_SETTINGS.uiScale).toBe('auto')
+    // the old default, written down with every other setting
+    expect(readSettings({ uiScale: 1 }).uiScale).toBe('auto')
+    expect(readSettings({ uiScale: 1, revision: 1 }).uiScale).toBe('auto')
+    expect(readSettings({ master: 0.3 }).uiScale).toBe('auto')
+  })
+
+  it('stays as the player chose it', () => {
+    for (const uiScale of [0.85, 1.15, 1.3, 1.5]) {
+      expect(readSettings({ uiScale }).uiScale).toBe(uiScale)
+      expect(readSettings({ uiScale, revision: 1 }).uiScale).toBe(uiScale)
+    }
+    // 100% picked by hand since there is a choice of 'auto'
+    expect(readSettings({ uiScale: 1, revision: DEFAULT_SETTINGS.revision }).uiScale).toBe(1)
+  })
+})

@@ -111,7 +111,7 @@ export function SettingsTab({ game }: { game: Game }) {
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {UI_SCALES.map((k) => (
                 <Button key={k} option secondary={s.uiScale !== k} onClick={() => set({ uiScale: k })}>
-                  {Math.round(k * 100)}%
+                  {k === 'auto' ? t('settings.uiScale.auto') : `${Math.round(k * 100)}%`}
                 </Button>
               ))}
             </div>
@@ -152,7 +152,7 @@ export function SettingsTab({ game }: { game: Game }) {
 function Graphics({ game, s, set }: { game: Game; s: UserSettings; set(patch: Partial<UserSettings>): void }) {
   const values = effectiveValues(resolveQuality(s, deviceInfo(game)), s.graphics)
   return (
-    <div style={{ maxHeight: '62vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', paddingRight: '4px' }}>
+    <div style={{ maxHeight: 'calc(62 * var(--ui-vh))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', paddingRight: '4px' }}>
       <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('graphics.hint')}</div>
       {GRAPHICS_OPTIONS.map((o) => {
         if (o.requiresHdr && values['fx.pipeline'] !== 'hdr') return null
@@ -283,7 +283,7 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
   }, [waiting])
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      <div style={{ maxHeight: '46vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+      <div style={{ maxHeight: 'calc(46 * var(--ui-vh))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
         {actions.map((a) => {
           const keys = [...new Set(a.keys.filter((k) => !isPadCode(k)).map(keyName))]
           const pad = a.keys.filter(isPadCode)

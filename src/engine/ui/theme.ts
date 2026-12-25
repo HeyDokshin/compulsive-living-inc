@@ -24,6 +24,9 @@ ${windowPatternCss('#a9773f', 0.085)}
   --ui-shadow-window: 0 18px 40px rgba(78, 56, 44, .28);
   --ui-spring: cubic-bezier(.3, 1.4, .5, 1);
   --ui-zoom: 1;
+  /* a hundredth of the window in the interface's own pixels (plain vw and vh are zoomed with it) */
+  --ui-vw: calc(1vw / var(--ui-zoom));
+  --ui-vh: calc(1vh / var(--ui-zoom));
   --ui-font: "Nunito", ui-rounded, "SF Pro Rounded", "Varela Round", system-ui, sans-serif;
   /* liquid glass: the HUD floats over the island, frosted, with slowly drifting luminous patterns */
   --ui-glass: rgba(255, 255, 255, .26);

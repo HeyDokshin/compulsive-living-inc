@@ -282,7 +282,7 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
     ['growth', t('ad.tab.growth')],
   ]
   return (
-    <div style={{ ...column, gap: '12px', width: 'min(540px, 92vw)', maxHeight: '70vh', overflowY: 'auto' }}>
+    <div style={{ ...column, gap: '12px', width: 'min(540px, 92vw)', maxHeight: 'calc(70 * var(--ui-vh))', overflowY: 'auto' }}>
       <div role="tablist" aria-label={t('ad.title')} style={row}>
         {tabs.map(([id, label]) => (
           <ui.Button key={id} tab secondary={tab !== id} onClick={() => (setTab(id), setNote(''), setAsking(null))}>
