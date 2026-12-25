@@ -114,6 +114,20 @@ describe('a made thing', () => {
     expect(colour({ w: 'own' })).toEqual(colour())
   })
 
+  it('shows a pattern on glaze too', async () => {
+    const cup = cupboard('test:cup')
+    cup.made!.of.c = 'glaze'
+    models.register(cup, 'test')
+    await lib.preload([cup.id])
+    const drawn = (pattern?: { material: string; color: string; tile: number }) => {
+      const all = meshes(lib.createVoxel(cup.id, { pattern }))
+      return [all.length, all.filter((m) => m.geometry.hasAttribute('hardSurface')).length]
+    }
+    // (by itself its glaze is a draw of its own; patterned, it goes with the wood)
+    expect(drawn()).toEqual([5, 2])
+    expect(drawn({ material: 'core:motif_dots', color: '#ffffff', tile: 5 })).toEqual([4, 2])
+  })
+
   it('tells where the hand holds it, counted from its least corner', async () => {
     const at = (await lib.info('test:cupboard'))!
     expect(at.size[1]).toBeCloseTo(12, 1)
