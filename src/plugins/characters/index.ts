@@ -67,9 +67,9 @@ const Config = z.object({
   holdBend: z.number().min(0).max(1).default(0.32).meta({ label: 'held tool arm bend (rad)', step: 0.02 }),
   idleSway: z.number().min(0).max(0.2).default(0.025).meta({ label: 'idle hip sway (rad)', step: 0.005 }),
   /** With nothing to do one stretches, looks at the sky, shivers in the snow: seconds before the first, between them (0: never), and how many more by chance. */
-  idleAfter: z.number().min(0).max(120).default(6).meta({ label: 'first idle gesture (s)', step: 1 }),
-  idleEvery: z.number().min(0).max(120).default(9).meta({ label: 'idle gestures every (s)', step: 1 }),
-  idleMore: z.number().min(0).max(120).default(12).meta({ label: 'idle gestures: up to more (s)', step: 1 }),
+  idleAfter: z.number().min(0).max(120).default(5).meta({ label: 'first idle gesture (s)', step: 1 }),
+  idleEvery: z.number().min(0).max(120).default(7).meta({ label: 'idle gestures every (s)', step: 1 }),
+  idleMore: z.number().min(0).max(120).default(8).meta({ label: 'idle gestures: up to more (s)', step: 1 }),
   /** Night, for a yawn, by the clock (hours); cold under so many degrees. */
   yawnFrom: z.number().min(0).max(24).default(21).meta({ label: 'yawns from (h)', step: 0.5 }),
   yawnTo: z.number().min(0).max(24).default(7).meta({ label: 'yawns to (h)', step: 0.5 }),
@@ -187,7 +187,7 @@ export default definePlugin({
       around.indoors = api.interiors.current !== null
       around.night = hour >= cfg.yawnFrom || hour < cfg.yawnTo
       around.rain = falls === 'rain'
-      around.cold = falls === 'snow' || (degrees == null ? season === 'winter' : degrees < cfg.coldBelow)
+      around.cold = falls === 'snow' || (degrees === undefined || degrees === null ? season === 'winter' : degrees < cfg.coldBelow)
     }
     let lookIn = 0
     const idleAbout = (e: Entity, clips: SkinnedAnim, still: boolean, dt: number) => {

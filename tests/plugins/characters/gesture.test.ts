@@ -118,3 +118,70 @@ it('begun in the picture and ended out of it, it only settles when one looks aga
   play(0.5)
   expect(play(1.5)).toBeLessThan(0.01)
 })
+
+/** The plugin alone round one character that only notes what it is told to play. */
+function noting(settings: { season?: string; rain?: boolean; hour?: number } = {}) {
+  const played: string[] = []
+  const jars: Array<[number, number]> = []
+  const anim = {
+    ...{ holding: false, has: () => true, seconds: () => 1, once: (name: string) => played.push(name) },
+    ...{ rest: (name: string) => played.push(`-${name}`), gaze: () => undefined, gait: () => undefined, grab: () => undefined },
+    jar: (degrees: number, hold: number) => jars.push([degrees, hold]),
+  }
+  const who = { uid: 4, biped: { speed: 0 }, view: { visible: true, position: new Vector3() } }
+  const g = fakeGame()
+  let biped: (c: { dt: number }) => void = () => undefined
+  Object.assign(g.api, {
+    systems: { add: (s: { run: typeof biped }) => void (biped = s.run) },
+    render: { models: { skinned: () => anim } },
+  })
+  Object.assign(g.time, { season: settings.season ?? 'summer', hour: settings.hour ?? 12 })
+  if (settings.rain) g.services['weather:forecast'] = { current: () => ({ precipitation: 'rain' }), temperature: () => 15 }
+  ;(g.api.entities as { query: unknown }).query = () => [who]
+  g.load(characters as never)
+  const stand = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.1) biped({ dt: 0.1 })
+  }
+  return { g, who, anim, played, jars, stand }
+}
+
+it('someone left standing finds something to do, by the weather and the season', () => {
+  const summer = noting()
+  summer.stand(4)
+  expect(summer.played).toEqual([])
+  summer.stand(600)
+  expect(summer.played.length).toBeGreaterThan(30)
+  expect(summer.played).not.toContain('shiver')
+  const winter = noting({ season: 'winter' })
+  winter.stand(600)
+  expect(winter.played).toContain('shiver')
+  const wet = noting({ rain: true })
+  wet.stand(600)
+  expect(wet.played).toContain('wipe')
+})
+
+it('walking off breaks an idle gesture off, and a full hand keeps off the face', () => {
+  const { who, anim, played, stand } = noting({ season: 'winter' })
+  while (!played.length) stand(0.1)
+  const doing = played[0]!
+  who.biped.speed = 1
+  stand(0.2)
+  expect(played).toEqual([doing, `-${doing}`])
+  who.biped.speed = 0
+  anim.holding = true
+  played.length = 0
+  stand(600)
+  expect([...new Set(played)].sort()).toEqual(['peer', 'rock', 'roll'])
+})
+
+it('a tool that hits something is felt in the arms, as hard as the tool kicks back', () => {
+  const { g, who, jars } = noting()
+  g.registry('items').register({ id: 't:axe', name: 'Axe', held: { recoil: 0.2 } } as never, 't')
+  g.registry('interactions').register({ id: 't:chop', tool: '#t:axes' } as never, 't')
+  g.registry('interactions').register({ id: 't:look' } as never, 't')
+  const act = (id: string, held: string | null) => g.events.emit('interaction:performed', { id, ctx: { held, actor: who } } as never)
+  act('t:chop', 't:axe')
+  act('t:look', 't:axe')
+  act('t:chop', null)
+  expect(jars).toEqual([[9, 0.055]])
+})
