@@ -35,7 +35,7 @@ describe('a mesh sawn through', () => {
     expect(Math.max(...drawn)).toBeCloseTo(10)
     // (a hole, or an end turned inside out, would not come to this)
     expect(volume(cut)).toBeCloseTo(volume(sawn(-1)) * 0.7, 3)
-    const end = heights.flatMap((_, i) => (normal!.array[i * 3 + 1]! === -1 && heights[i] === 3 ? [i] : []))
+    const end = heights.flatMap((_, i) => (normal!.array[i * 3 + 1] === -1 && heights[i] === 3 ? [i] : []))
     expect(end).toHaveLength(2 * 12 + 1) // (two faces a side)
     for (const i of end) {
       expect(Math.hypot(uv!.array[i * 2]!, uv!.array[i * 2 + 1]!)).toBeLessThanOrEqual(2.001)
