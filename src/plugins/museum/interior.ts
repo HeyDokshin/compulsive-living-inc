@@ -150,17 +150,15 @@ export interface Hall {
   setTalking(on: boolean): void
   /** The curator's rig, while the hall is built. */
   curator(): InstanceType<PluginApi['render']['three']['Object3D']> | null
-  /** What is on display in a world cell, if it is a slot. */
-  slotAt(
-    x: number,
-    z: number,
-  ): {
-    kind: 'fish' | 'bug' | 'fossil' | 'mineral' | 'archive' | 'thematic' | 'artifact'
-    species?: SpeciesDef
-    archive?: ArchiveEntryDef
-    thematic?: ThematicExhibitDef
-    artifact?: ShownArtifact
-  } | null
+}
+
+/** What is on display in a slot. */
+interface Shown {
+  kind: SlotKind | 'archive' | 'thematic' | 'artifact'
+  species?: SpeciesDef
+  archive?: ArchiveEntryDef
+  thematic?: ThematicExhibitDef
+  artifact?: ShownArtifact
 }
 
 /** An artifact's pedestal: whose it is, and whether the research has got to it. */
@@ -542,7 +540,8 @@ export function setupHall(
     },
   })
 
-  const slotAt = (x: number, z: number): ReturnType<Hall['slotAt']> => {
+  /** What is on display in a world cell, if it is a slot. */
+  const slotAt = (x: number, z: number): Shown | null => {
     const p = getPlan()
     if (!p) return null
     const a = area()
@@ -642,6 +641,5 @@ export function setupHall(
     refresh: () => void (dirty = true),
     setTalking: (on) => void (talking = on),
     curator: () => curator,
-    slotAt,
   }
 }

@@ -72,7 +72,7 @@ describe('keys the game takes', () => {
   it('a modifier the player gave to an action makes no shortcuts: one runs with Ctrl and walks', () => {
     const input = attached()
     input.define('run', ['Space'], 'test')
-    input.rebind('run', ['ControlLeft'])
+    input.setBindings({ run: ['ControlLeft'] })
     g.window!.dispatchEvent(key('ControlLeft', 'Control', { ctrl: true }))
     const w = key('KeyW', 'w', { ctrl: true })
     g.window!.dispatchEvent(w)

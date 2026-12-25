@@ -7,6 +7,7 @@
  * route are pure (logic.ts, route.ts).
  */
 import { definePlugin, islandMap, pickDaily, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
+import { playTune } from '@shared/tune'
 import { setupDeckTrim } from './trim'
 import { setupBuild } from './build'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
@@ -126,10 +127,9 @@ export default definePlugin({
     const items = api.registry('items')
     const inventory = () => api.services.get('items:inventory')
     const wallet = () => api.services.find('economy:wallet') ?? null
-    const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
     const slots = (what: string) => {
       const p = player()
-      return (p ? (inventory().of(p)?.slots ?? []) : []).flatMap((s) => (s && isOf(what, s.id) ? [s] : []))
+      return (p ? (inventory().of(p)?.slots ?? []) : []).flatMap((s) => (s && items.matches(s.id, what) ? [s] : []))
     }
     const available = (a: Accept): number =>
       a.do === 'bells' ? (wallet()?.bells.value ?? 0) : a.do === 'item' ? slots(a.item ?? '').reduce((n, s) => n + s.count, 0) : 0
@@ -415,8 +415,7 @@ export default definePlugin({
     })
 
     // --- a filled stage appears --------------------------------------------------------------------------------
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.2, gain: 0.08, step: 0.1 })
     const reward = (p: ProjectDef) => {
       const who = player()
       for (const it of p.reward.items) {

@@ -147,11 +147,6 @@ export class RoomReflections {
     }
   }
 
-  /** Is there a picture in use? (for the debug console and tests) */
-  get active(): boolean {
-    return this.target !== null
-  }
-
   update(dt: number, s: ReflectionSettings, ambient: HemisphereLight): void {
     if (!s.enabled || !this.box) {
       if (this.target) {

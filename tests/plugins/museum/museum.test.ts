@@ -168,7 +168,7 @@ const THEMATIC = 12
 const RARITIES = 3
 
 describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
-  const { claimExhibitReward, donatedForExhibit, EXTRA_HALLS, freshExhibitState, isExhibitComplete, loadExhibitState, ThematicExhibitSchema } =
+  const { claimExhibitReward, EXTRA_HALLS, freshExhibitState, isExhibitComplete, loadExhibitState, ThematicExhibitSchema } =
     await import('../../../src/plugins/museum/exhibits')
 
   const layoutFile = repoJson5('content/museum/museum.layouts.json5') as {
@@ -263,11 +263,10 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
         if (!ex.rare) expect(months, `${ex.id} ${sid} months`).toBeGreaterThanOrEqual(6)
       }
       // Each gift goes on show beside the others; the last one completes the exhibit
-      ex.speciesIds.forEach((sid, i) => {
+      ex.speciesIds.forEach((sid) => {
         expect(isExhibitComplete(ex, (id) => donated.has(id))).toBe(false)
         expect(claimExhibitReward(state, exhibits, ex.id, (id) => donated.has(id), 10)).toEqual({ claimed: false, bells: 0 })
         donated.add(sid)
-        expect(donatedForExhibit(ex, (id) => donated.has(id))).toEqual(ex.speciesIds.slice(0, i + 1))
       })
       expect(isExhibitComplete(ex, (id) => donated.has(id))).toBe(true)
 

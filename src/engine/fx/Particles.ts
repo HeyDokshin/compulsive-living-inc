@@ -149,10 +149,6 @@ export class Particles {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
 
-  get count(): number {
-    return this.alive
-  }
-
   dispose(): void {
     this.alive = 0
     this.geometry.dispose()

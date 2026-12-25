@@ -5,6 +5,7 @@
  * task is a tracker fed by game events (catching, watering, selling, talking…).
  */
 import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry, signal, type Signal, t, ui, z, registerStrings } from '@sdk'
+import { playTune } from '@shared/tune'
 import { Board } from './board'
 import { advance, pickTasks, tierOf, type DailyTask, type TaskTemplate } from './logic'
 import english from './quests.en.json'
@@ -192,10 +193,7 @@ export default definePlugin({
     api.events.on('session:started', roll)
     api.events.on('time:day', roll)
 
-    const jingle = () =>
-      [72, 76, 79].forEach((m, i) =>
-        api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.14, gain: 0.1, at: i * 0.08, bus: 'sfx' }),
-      )
+    const jingle = () => playTune(api.audio, [72, 76, 79], { wave: 'triangle', duration: 0.14, gain: 0.1, step: 0.08 })
     const addPoints = (n: number) => {
       state.value.points += n
       touch()

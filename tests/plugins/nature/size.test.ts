@@ -37,7 +37,9 @@ describe('a tree’s sizes go with its scale', () => {
 
   it('a stump is drawn at the tree’s scale (its model has none of its own)', () => {
     const models = repoJson5<Array<{ id: string; scale?: number }>>('content/nature/models.json5')
-    for (const id of ['nature:stump', 'nature:stump_old']) expect(models.find((m) => m.id === id)?.scale).toBeUndefined()
+    const stump = models.find((m) => m.id === 'nature:stump')
+    expect(stump).toBeDefined()
+    expect(stump!.scale).toBeUndefined()
     expect(treeSize(1 / 6, shape, 2).stumpShade).toBeCloseTo(0.75, 3)
   })
 })

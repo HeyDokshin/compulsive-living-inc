@@ -48,7 +48,6 @@ registerStrings('ru', {
   'lh.atlas.closed': 'Атлас пока заперт в маяке. Расчистите вход — и стол картографа ваш.',
   'lh.story': 'История маяка',
   'lh.chapter': 'Глава {n}. {title}',
-  'lh.now': 'Сейчас',
   'lh.allDone': 'Маяк снова светит. Вся история рассказана — но атлас можно дополнять.',
   'lh.notStarted': 'Капа хотела что-то рассказать про старый маяк…',
   'lh.progress': '{have} из {need}',
@@ -68,7 +67,6 @@ registerStrings('ru', {
   'lh.deliver.done': 'Отдано: {item} ×{count}',
   'lh.daily': 'Маяк: {quest}',
   'lh.light.name': 'Огонь маяка: «{name}»',
-  'lh.mark.lighthouse': 'Маяк',
 
   // --- chapters
   'lh.c1': 'Тёмный мыс',
@@ -137,7 +135,6 @@ registerStrings('ru', {
   // --- scene: chapter 1 begins
   'lh.s.c1_start.1': '[happy] {player}, можно тебя на минутку? Видишь на мысу старую башню?',
   'lh.s.c1_start.2': 'Это наш маяк. Когда-то он светил каждую ночь, а теперь стоит тёмный.',
-  'lh.s.c1_start.ask': 'Что скажешь?',
   'lh.s.c1_start.a_go': 'Пойду посмотрю!',
   'lh.s.c1_start.a_who': 'А кто там жил?',
   'lh.s.c1_start.who': '[thinking] Смотритель Ефим. Ворчливый, добрый, рисовал карты всего острова. Потом уехал на большую землю — и маяк погас.',
@@ -243,7 +240,6 @@ registerStrings('en', {
   'lh.atlas.closed': 'The atlas is still locked in the lighthouse. Clear the way in and the map table is yours.',
   'lh.story': 'The lighthouse story',
   'lh.chapter': 'Chapter {n}. {title}',
-  'lh.now': 'Now',
   'lh.allDone': 'The lighthouse shines again. The whole story is told — but the atlas can still grow.',
   'lh.notStarted': 'Kapa wanted to tell you something about the old lighthouse…',
   'lh.progress': '{have} of {need}',
@@ -263,7 +259,6 @@ registerStrings('en', {
   'lh.deliver.done': 'Handed over: {item} ×{count}',
   'lh.daily': 'Lighthouse: {quest}',
   'lh.light.name': 'The lighthouse light: “{name}”',
-  'lh.mark.lighthouse': 'Lighthouse',
 
   'lh.c1': 'The dark cape',
   'lh.c2': "Efim's atlas",
@@ -327,7 +322,6 @@ registerStrings('en', {
 
   'lh.s.c1_start.1': '[happy] {player}, have you got a minute? See the old tower on the cape?',
   'lh.s.c1_start.2': 'That’s our lighthouse. It used to shine every night, and now it stands dark.',
-  'lh.s.c1_start.ask': 'What do you say?',
   'lh.s.c1_start.a_go': 'I’ll go and look!',
   'lh.s.c1_start.a_who': 'Who lived there?',
   'lh.s.c1_start.who': '[thinking] Keeper Efim. Grumpy, kind, drew maps of the whole island. Then he moved to the mainland — and the light went out.',

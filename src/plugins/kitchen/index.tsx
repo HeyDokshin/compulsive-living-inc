@@ -7,6 +7,7 @@
  * of a date: a season's table waits for its season next year, what was handed in stays.
  */
 import { definePlugin, phrase, t, tally, z, type Entity, type Ingredient, type RegistryEntry, type Season } from '@sdk'
+import { playTune } from '@shared/tune'
 import {
   fillOrder,
   freshKitchen,
@@ -146,7 +147,6 @@ const Config = z.object({
   /** Neighbours tell at most this many recipes a day. */
   villagerRecipesPerDay: z.number().int().min(0).max(4).default(1).meta({ label: 'neighbour recipes / day', step: 1 }),
 })
-export type KitchenConfig = z.infer<typeof Config>
 
 const TAG_KEYS: Record<string, string> = {
   '#core:fruits': 'kitchen.tag.fruits',
@@ -278,10 +278,7 @@ export default definePlugin({
     const removeAll = (actor: Entity, taken: Array<[string, number]>) => {
       for (const [id, n] of taken) inventory().remove(actor, id, n)
     }
-    const chime = () =>
-      [72, 76, 79].forEach((m, i) =>
-        api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.18, gain: 0.08, at: i * 0.09, bus: 'sfx' }),
-      )
+    const chime = () => playTune(api.audio, [72, 76, 79], { wave: 'triangle', duration: 0.18, gain: 0.08, step: 0.09 })
 
     const kitchen: Kitchen = {
       state: () => state,

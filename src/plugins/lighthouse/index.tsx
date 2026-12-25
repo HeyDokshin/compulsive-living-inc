@@ -13,6 +13,7 @@
  */
 import { lighthouseSite, Site } from './site'
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { playTune } from '@shared/tune'
 import { Atlas } from './atlas'
 import {
   hintCircles,
@@ -197,8 +198,7 @@ export default definePlugin({
     const scenes = () => api.services.find('scenes:play') ?? null
     const outdoors = () => api.interiors.current === null
     const evening = () => api.time.sunHour >= cfg.eveningFrom || api.time.sunHour < cfg.eveningTo
-    const chime = (notes: number[]) =>
-      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.18, gain: 0.09, at: i * 0.09, bus: 'sfx' }))
+    const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.18, gain: 0.09, step: 0.09 })
 
     const give = (r: Reward | undefined) => {
       if (!r) return

@@ -31,8 +31,6 @@ export interface SkinnedAnim {
   gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
-  /** What loops now. */
-  readonly looping: string | null
   /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). */
   update(dt: number, ground?: FootGround): void
   /** Throw it away with its view (the renderer does so for characters of entities). */

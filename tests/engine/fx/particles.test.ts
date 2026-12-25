@@ -42,7 +42,7 @@ it('a burst is uploaded each frame it lives, by the mesh that draws it, and no l
   expect(frames(1)).toEqual([2, 2])
   expect([lit.count, glow.count]).toEqual([10, 5])
   frames(60)
-  expect([particles.count, lit.count, glow.count]).toEqual([0, 0, 0])
+  expect([lit.count, glow.count]).toEqual([0, 0])
   expect(frames(60)).toEqual([0, 0])
   particles.dispose()
 })

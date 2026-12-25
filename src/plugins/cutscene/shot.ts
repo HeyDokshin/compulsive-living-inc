@@ -82,12 +82,15 @@ export function shotFor(i: ShotInput): Shot {
   return out
 }
 
+/** Near enough to where one should stand (blocks). */
+const STAND_SLACK = 0.03
+
 /**
  * How far to step (blocks; negative = back) to stand `want` from someone `dist` away, at most `speed · dt`:
  * the player steps up to whom they talk to, and back when they stand right on top of them.
  */
-export function standOff(dist: number, want: number, speed: number, dt: number, slack = 0.03): number {
-  if (dist > 6 || Math.abs(dist - want) <= slack) return 0
+export function standOff(dist: number, want: number, speed: number, dt: number): number {
+  if (dist > 6 || Math.abs(dist - want) <= STAND_SLACK) return 0
   const d = dist - want
   return Math.sign(d) * Math.min(Math.abs(d), speed * dt)
 }

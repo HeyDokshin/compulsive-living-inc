@@ -85,9 +85,9 @@ export function kindOf(s: Step): StepKind {
 }
 
 /** Problems with a script: unknown labels, cast members that aren't there. Empty = fine. */
-export function checkScript(script: Pick<Script, 'cast' | 'steps'>, extraCast: readonly string[] = ['player']): string[] {
+export function checkScript(script: Pick<Script, 'cast' | 'steps'>): string[] {
   const labels = new Set(script.steps.flatMap((s) => (s.label ? [s.label] : [])))
-  const cast = new Set([...Object.keys(script.cast), ...extraCast])
+  const cast = new Set([...Object.keys(script.cast), 'player'])
   const out: string[] = []
   script.steps.forEach((s, i) => {
     for (const g of [s.goto, ...(s.ask ?? []).map((c) => c.goto)]) if (g && !labels.has(g)) out.push(`step ${i}: no label "${g}"`)
@@ -121,10 +121,6 @@ export class SceneRunner {
     this.at = this.settle(0)
   }
 
-  get index(): number {
-    return this.at
-  }
-
   get step(): Step | null {
     return this.at >= 0 ? this.steps[this.at]! : null
   }
@@ -137,11 +133,6 @@ export class SceneRunner {
     if (this.at < 0) return null
     this.at = this.settle(nextIndex(this.steps, this.at, goto))
     return this.step
-  }
-
-  /** Straight to the end. */
-  finish(): void {
-    this.at = -1
   }
 
   /** From `i`, the first step that does something (labels pass, jumps jump; a loop of jumps ends the scene). */

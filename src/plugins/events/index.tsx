@@ -42,10 +42,8 @@ export interface EventDef extends RegistryEntry, When {
 
 export interface GuestDef extends RegistryEntry {
   name: string
-  she: boolean
   animal: string
   head: string
-  phrase: string
   voice: number
   speed: number
   colors: Record<string, string>
@@ -137,10 +135,8 @@ export default definePlugin({
       z.looseObject({
         id: z.string(),
         name: z.string(),
-        she: z.boolean().default(false),
         animal: z.string(),
         head: z.string(),
-        phrase: z.string().default(''),
         voice: z.number().default(320),
         speed: z.number().default(0.028),
         colors: z.record(z.string(), z.string()).default({}),

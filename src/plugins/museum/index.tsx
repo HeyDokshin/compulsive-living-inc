@@ -5,6 +5,7 @@
  * spots are identified there first. The hall itself is data (content/museum/museum.layouts.json5).
  */
 import { definePlugin, signal, z, type Entity, type ReadonlySignal, t as tr } from '@sdk'
+import { playTune } from '@shared/tune'
 import {
   ArchiveEntrySchema,
   claimArchiveReward,
@@ -420,10 +421,7 @@ export default definePlugin({
     })
 
     // --- donating ------------------------------------------------------------------------------
-    const jingle = () =>
-      [67, 72, 76, 79].forEach((m, i) =>
-        api.audio.note({ wave: 'sine', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.22, gain: 0.1, at: i * 0.11, bus: 'sfx' }),
-      )
+    const jingle = () => playTune(api.audio, [67, 72, 76, 79], { wave: 'sine', duration: 0.22, gain: 0.1, step: 0.11 })
     const celebrateAt = () => {
       const m = museumEntity()
       if (m) api.fx.burst('core:sparkle', { x: m.transform!.x, y: m.transform!.y + 3.2, z: m.transform!.z + 2.5 }, { amount: 2 })

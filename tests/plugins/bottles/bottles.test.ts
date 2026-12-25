@@ -27,7 +27,7 @@ const loadCraftingCardRecipes = (): Set<string> => {
   return new Set(raw.entries.filter((r) => r.learned === 'card').map((r) => r.id))
 }
 
-function makeBook(initialKnown: string[] = []): RecipeBookLike & { knownList(): string[]; learnCalls: string[] } {
+function makeBook(initialKnown: string[] = []): RecipeBookLike & { cardOf(id: string): string; knownList(): string[]; learnCalls: string[] } {
   const known = new Set<string>(initialKnown)
   const learnCalls: string[] = []
   return {
@@ -70,8 +70,8 @@ describe('shore recipe bottles (HEY-59)', () => {
     expect(shoreBottles(state).map((r) => r.recipeId)).toEqual([rec.recipeId])
 
     // Open after reload.
-    const opened = openBottle(state, rec.recipeId, 2, book, { count: (id) => countItems(inv, id) })
-    expect(opened.ok).toBe(true)
+    const opened = openBottle(state, rec.recipeId, 2, book)
+    expect(opened).toEqual({ ok: true })
     expect(book.knows(rec.recipeId)).toBe(true)
     expect(book.knownList()).toEqual([rec.recipeId])
     expect(countItems(inv, book.cardOf(rec.recipeId))).toBe(0)
@@ -94,14 +94,14 @@ describe('shore recipe bottles (HEY-59)', () => {
     expect(recoverableBottles(state).map((r) => r.recipeId)).toEqual([first.recipeId])
 
     // Recover and learn.
-    const res = openBottle(state, first.recipeId, 2, book, { count: (id) => countItems(inv, id) })
-    expect(res.ok).toBe(true)
+    const res = openBottle(state, first.recipeId, 2, book)
+    expect(res).toEqual({ ok: true })
     expect(book.knows(first.recipeId)).toBe(true)
     expect(recoverableBottles(state)).toHaveLength(0)
 
     // Reload after recovery and attempt repeat recovery: rejected, no duplicate recipe or card.
     state = loadBottleState(JSON.parse(JSON.stringify(state)))
-    const repeat = openBottle(state, first.recipeId, 3, book, { count: (id) => countItems(inv, id) })
+    const repeat = openBottle(state, first.recipeId, 3, book)
     expect(repeat).toEqual({ ok: false, reason: 'already_claimed' })
     expect(book.knownList()).toEqual([first.recipeId])
     expect(book.learnCalls).toEqual([first.recipeId])
@@ -122,8 +122,8 @@ describe('shore recipe bottles (HEY-59)', () => {
     expect(book.learn(rec.recipeId)).toBe(true)
 
     // Picking up the shore bottle now must NOT re-learn or add a duplicate card.
-    const pickup = openBottle(state, rec.recipeId, 1, book, { count: (id) => countItems(inv, id) })
-    expect(pickup).toEqual({ ok: false, reason: 'already_known', cardId: cardItem })
+    const pickup = openBottle(state, rec.recipeId, 1, book)
+    expect(pickup).toEqual({ ok: false, reason: 'already_known' })
     expect(book.knownList()).toEqual([rec.recipeId])
     expect(book.learnCalls).toEqual([rec.recipeId])
     expect(countItems(inv, cardItem)).toBe(1) // unchanged, no duplicate card added

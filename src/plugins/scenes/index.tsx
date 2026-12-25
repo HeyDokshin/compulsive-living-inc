@@ -80,8 +80,6 @@ export interface Scenes {
   play(id: string, opts?: PlayOptions): Promise<{ skipped: boolean }>
   /** Id of the scene playing now (null: none). */
   readonly current: Signal<string | null>
-  /** The scene playing now is being skipped: a long `run` action should wrap up at once. */
-  readonly skipping: boolean
   skip(): void
 }
 
@@ -493,9 +491,6 @@ export default definePlugin({
       play,
       current,
       skip,
-      get skipping() {
-        return skipped && current.value !== null
-      },
     }
     api.services.provide('scenes:play', service)
     api.onDispose(() => {

@@ -267,7 +267,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     disposables.push(m)
     return finishes.get(m, s.finish)
   }
-  const toMesh = (b: MeshBuilder, mat: InstanceType<Three['Material']>, parent: Obj, opts: { receive?: boolean; order?: number } = {}) => {
+  const toMesh = (b: MeshBuilder, mat: InstanceType<Three['Material']>, parent: Obj) => {
     if (b.empty) return null
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3))
@@ -278,8 +278,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     g.computeBoundingSphere()
     disposables.push(g)
     const m = new T.Mesh(g, mat)
-    m.receiveShadow = opts.receive ?? true
-    if (opts.order !== undefined) m.renderOrder = opts.order
+    m.receiveShadow = true
     parent.add(m)
     return m
   }

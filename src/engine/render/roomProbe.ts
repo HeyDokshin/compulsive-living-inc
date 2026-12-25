@@ -60,8 +60,8 @@ export type ProbeMode = 'baked' | 'updated'
 
 /**
  * When the room is pictured. On entering — once it has settled (its walls and things are in the scene), and
- * once more a little later, for models that loaded late. Then, `updated`, every `every` seconds; `baked`, only
- * when asked (`refresh`: the room changed).
+ * once more a little later, for models that loaded late. Then, `updated`, every `every` seconds; `baked`, no
+ * more until it is entered again.
  */
 export class ProbeClock {
   mode: ProbeMode = 'baked'
@@ -74,7 +74,6 @@ export class ProbeClock {
   captures = 0
   private inside = false
   private wait = Infinity
-  private asked = false
 
   enter(): void {
     this.inside = true
@@ -84,13 +83,7 @@ export class ProbeClock {
 
   leave(): void {
     this.inside = false
-    this.asked = false
     this.wait = Infinity
-  }
-
-  /** The room changed: picture it at the next frame. */
-  refresh(): void {
-    if (this.inside) this.asked = true
   }
 
   /** A frame of `dt` seconds passed: is the room to be pictured now? */
@@ -102,8 +95,7 @@ export class ProbeClock {
       else if (this.wait > this.every) this.wait = this.every
     }
     this.wait -= dt
-    if (this.wait > 1e-6 && !this.asked) return false
-    this.asked = false
+    if (this.wait > 1e-6) return false
     this.captures++
     this.wait = this.captures === 1 ? this.late : this.mode === 'updated' ? this.every : Infinity
     return true
