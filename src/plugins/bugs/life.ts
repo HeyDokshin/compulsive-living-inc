@@ -172,6 +172,8 @@ const CLIMBS = 1.75
 /** A hop is at least and at most this long (blocks); a trunk's runs are at least this part of the longest. */
 const HOP = { least: 0.5, more: 0.9 } as const
 const RUN_LEAST = 0.3
+/** The most of a run on a trunk that goes round it (share of its length). */
+const ASLANT = 0.7
 /** Runs on the ground (blocks). */
 const RUN = { least: 0.35, more: 1.3 } as const
 /** It is there (blocks); it gives up after this long (s). */
@@ -228,10 +230,10 @@ function calm(b: BugLife, dt: number, env: Around): void {
 function aims(b: BugLife, env: Around): boolean {
   const { cfg, rand } = env
   if (b.trunk) {
-    // up or down, or round to the side
+    // up or down, now and then round to the side: aslant, a body across a thin trunk would stick out on both sides
     const foot = b.home.y
     const run = cfg.trunkRun * (RUN_LEAST + rand() * (1 - RUN_LEAST))
-    const side = (rand() * 2 - 1) * (rand() < 0.35 ? run : run * 0.35)
+    const side = (rand() * 2 - 1) * run * (rand() < 0.35 ? ASLANT : ASLANT / 2)
     const up = (rand() < 0.5 ? -1 : 1) * Math.sqrt(Math.max(0, run * run - side * side))
     const most = cfg.trunkRound / b.on.curve
     const low = foot + Math.min(0, cfg.trunkLow - cfg.trunkHigh)
@@ -496,7 +498,7 @@ function flees(b: BugLife, dt: number, env: Around): boolean {
   const full = cfg.crawlSpeed * Math.max(0.5, b.gait.speed) * cfg.fleeRun * (b.gait.speed > 1 ? 0.55 : 1)
   if (b.trunk) {
     // round to the other side of the tree and up
-    walkTo(b, b.a + Math.sign(b.away) * 0.4, b.b + 0.25, full * cfg.trunkSpeed, cfg.runTurn, cfg.turnStop, cfg.speedRamp, dt)
+    walkTo(b, b.a + Math.sign(b.away) * 0.22, b.b + 0.25, full * cfg.trunkSpeed, cfg.runTurn, cfg.turnStop, cfg.speedRamp, dt)
     return b.fled > FLED
   }
   if (b.rock) {
