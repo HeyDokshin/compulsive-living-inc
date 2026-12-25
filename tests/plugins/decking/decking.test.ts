@@ -94,3 +94,15 @@ it('a dyed cell is a wood of its own, and only a change of the dye draws it anew
   g.frame()
   expect(g.pieces()).toEqual(now)
 })
+
+it('back from a room nothing is drawn or swept anew unless boards were laid meanwhile', () => {
+  const g = withDecking()
+  for (const x of [4, 5]) g.lay(x, 4)
+  g.frame()
+  const now = g.pieces()
+  const times = g.swept.length
+  g.events.emit('interior:changed', {} as never)
+  g.frame()
+  expect(g.pieces()).toEqual(now)
+  expect(g.swept).toHaveLength(times)
+})

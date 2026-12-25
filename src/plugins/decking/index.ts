@@ -90,7 +90,8 @@ export default definePlugin({
       width = sizeX
       const again = look
       look = new Set()
-      let any = again === null
+      // (after `clear` nothing is known: whoever asks what lies here hears it even if there is none)
+      let any = !cells.size
       const changed = (x: number, z: number) => {
         any = true
         for (const dx of [-DECK_REACH, 0, DECK_REACH]) for (const dz of [-DECK_REACH, 0, DECK_REACH]) stale.add(pieceKey(x + dx, z + dz))

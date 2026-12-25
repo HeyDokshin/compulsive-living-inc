@@ -35,6 +35,8 @@ const GRAIN = 2
 const PALE = 1.12
 const SIDE = 0.92
 const FOOT = 0.6
+/** The middle of a nail's head beside its rim. */
+const SHINE = 2.6
 
 interface Plank {
   way: Way
@@ -154,10 +156,10 @@ class Laying {
     side(along.map((a) => [a, w0] as const).reverse(), 0, -1, [...north].reverse())
   }
 
-  /** A forged nail's head: four low faces. */
+  /** A forged nail's head: four low faces, worn bright in the middle. */
   nail(way: Way, a: number, w: number, y: number, half: number, c: readonly number[]): void {
     const rim = [CLOSED, CLOSED, CLOSED, CLOSED]
-    const tip = this.vertex(way, a, y + half * 0.45, w, 0, 1, 0, c, 1.6, 0, 0, rim)
+    const tip = this.vertex(way, a, y + half * 0.45, w, 0, 1, 0, c, SHINE, 0, 0, rim)
     const at = (da: number, dw: number) => this.vertex(way, a + da * half, y - 0.001, w + dw * half, da * 0.6, 0.5, dw * 0.6, c, 1, 0, 0, rim)
     const corners = [at(-1, -1), at(-1, 1), at(1, 1), at(1, -1)]
     for (let i = 0; i < 4; i++) {
