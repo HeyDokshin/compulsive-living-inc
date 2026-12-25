@@ -460,8 +460,7 @@ export class Renderer {
     this.uniforms.style.uCurveDir.value.set(f.x, f.z)
     if (!this.held) {
       this.gpu.begin()
-      if (outdoors)
-        this.cover.prints.update(this.renderer, ctx.dt, this.curveCenter.x + f.x, this.curveCenter.z + f.z, this.iso.halfHeight * this.iso.camera.aspect)
+      if (outdoors) this.cover.prints.update(this.renderer, ctx.dt, this.curveCenter.x + f.x, this.curveCenter.z + f.z, this.iso.groundReach)
       if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
       this.sky.draw(outdoors, this, this.cfg)
       if (this.pipeline === 'hdr' && this.hdr) {

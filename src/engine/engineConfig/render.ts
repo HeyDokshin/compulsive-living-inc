@@ -173,7 +173,7 @@ export const renderConfig = z
         snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
         /** Its own colour, how bright it is (over 1: fresh snow glows a little), and how little of the sky's blue its shade takes (0 = all of it, 1 = grey). */
         snowColor: z.string().default('#eff6ff').meta({ label: 'snow color' }),
-        snowBright: z.number().min(0.5).max(2).default(1.3).meta({ label: 'snow brightness', step: 0.05 }),
+        snowBright: z.number().min(0.5).max(2).default(1.16).meta({ label: 'snow brightness', step: 0.05 }),
         snowNeutral: z.number().min(0).max(1).default(0.4).meta({ label: 'snow shade neutral', step: 0.05 }),
         /** The rounded lip it ends in: how wide and how high (blocks, shading only); how far its line wanders in clumps. */
         snowLip: z.number().min(0.02).max(0.6).default(0.2).meta({ label: 'snow lip width', step: 0.01 }),
@@ -187,7 +187,7 @@ export const renderConfig = z
             /** How many stay (the oldest make way). */
             most: z.number().int().min(16).max(2000).default(500).meta({ step: 1 }),
             /** Side of the map they are drawn in (texels) and of the ground it covers close up (blocks; twice and four times as much further off). */
-            map: z.number().int().min(256).max(2048).default(1024).meta({ step: 256 }),
+            map: z.number().int().min(256).max(2048).default(1536).meta({ step: 256 }),
             span: z.number().int().min(4).max(32).default(12).meta({ step: 1 }),
             /** Seen from aside they have depth, and shade falls into them (costs texture reads where there are prints). */
             deep: z.boolean().default(true),
@@ -196,7 +196,7 @@ export const renderConfig = z
             sink: z.number().min(0).max(0.3).default(0.05).meta({ step: 0.005 }),
             share: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
             /** How wide a print is (of its length), how high the rim round it (of its depth). */
-            width: z.number().min(0.2).max(1).default(0.5).meta({ step: 0.02 }),
+            width: z.number().min(0.2).max(1).default(0.54).meta({ step: 0.02 }),
             rim: z.number().min(0).max(1).default(0.2).meta({ step: 0.05 }),
             /** Hard snowfall fills them in so many seconds, the wind alone in so many; how fast snow that comes or goes levels them. */
             fill: z.number().min(5).max(7200).default(240).meta({ label: 'filled by snow, s', step: 5 }),

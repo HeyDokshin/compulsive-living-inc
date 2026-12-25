@@ -41,18 +41,20 @@ float noise(vec2 p) {
 float oval(vec2 p, vec2 r) { float k = length(p / r); return k * (k - 1.0) / max(length(p / (r * r)), 1e-3); }
 void main() {
   float wide = vPrint.x * 0.5;
-  // the sole leans in towards the other foot, the heel is narrower
-  float sole = oval(vAt - vec2(-0.03, 0.16), vec2(wide, 0.34));
-  float heel = oval(vAt - vec2(0.01, -0.3), vec2(wide * 0.84, 0.2));
-  float k = clamp(0.5 + 0.5 * (heel - sole) / 0.09, 0.0, 1.0);
-  float d = mix(heel, sole, k) - 0.09 * k * (1.0 - k);
-  float lump = noise(vWorld * 13.0) * 0.65 + noise(vWorld * 31.0 + 7.0) * 0.35;
-  d += (lump - 0.5) * 0.035;
-  float pressed = smoothstep(0.045, -0.15, d);
-  // the heel comes down hardest and the ball pushes off; the arch between them bears least
-  float bottom = 1.0 - 0.22 * smoothstep(0.17, 0.0, abs(vAt.y + 0.1)) - 0.1 * lump;
-  bottom -= uTread * smoothstep(-0.05, -0.1, d) * smoothstep(-0.2, 0.5, cos(vAt.y * 52.0)) * 0.09;
-  float rim = exp(-pow((d - 0.1) / 0.075, 2.0)) * (0.2 + 1.2 * lump);
+  // the sole leans in towards the other foot, the heel is narrower, the waist between them drawn in a little
+  float sole = oval(vAt - vec2(-0.03, 0.15), vec2(wide, 0.35));
+  float heel = oval(vAt - vec2(0.005, -0.3), vec2(wide * 0.82, 0.2));
+  float k = clamp(0.5 + 0.5 * (heel - sole) / 0.2, 0.0, 1.0);
+  float d = mix(heel, sole, k) - 0.2 * k * (1.0 - k);
+  float lump = noise(vWorld * 11.0) * 0.7 + noise(vWorld * 23.0 + 7.0) * 0.3;
+  d += (lump - 0.5) * 0.03;
+  // steep walls, a flat bottom
+  float pressed = smoothstep(0.05, -0.05, d);
+  // the heel comes down hardest, its front edge is sharp; the arch bears least, the ball pushes off
+  float arch = smoothstep(-0.17, -0.1, vAt.y) * smoothstep(0.16, -0.04, vAt.y);
+  float bottom = 1.0 - 0.24 * arch - 0.08 * lump;
+  bottom -= uTread * smoothstep(-0.04, -0.09, d) * (1.0 - arch) * smoothstep(-0.5, 0.5, cos(vAt.y * 42.0)) * 0.14;
+  float rim = exp(-pow((d - 0.1) / 0.065, 2.0)) * (0.2 + 1.2 * lump);
   vec2 ahead = (vAt - vec2(-0.03, 0.62)) / vec2(wide * 1.1, 0.15);
   float pushed = exp(-dot(ahead, ahead)) * (0.4 + 0.7 * lump) * smoothstep(-0.02, 0.08, d);
   float height = mix((rim + pushed) * uRim, -bottom, pressed) * vPrint.y;

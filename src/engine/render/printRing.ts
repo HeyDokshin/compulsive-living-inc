@@ -104,20 +104,22 @@ export interface PrintWindow {
   span: number
 }
 
-/** The spans it may have are these many times the smallest. */
-const STEPS = 3
-/** It is made smaller again only once what is seen fits it with this much to spare. */
-const SPARE = 0.85
+/** Its side goes in steps of so many blocks, up to so many times the smallest. */
+const STEP = 2
+const MOST = 4
 /** It follows the camera once that is so many blocks off its middle: each time all of it is drawn anew. */
-const SLACK = 2
+const SLACK = 1
+/** Towards its sides the prints fade over so many blocks (as `ground/snow.ts` does). */
+const FADE = 0.5
 
 /**
- * The window for a camera over (x, z) that sees `reach` blocks round it: the smallest that holds it, so close up the
- * prints are drawn finer; moved by whole blocks, so a print is drawn at the same texels in it. True if it changed.
+ * The window for a camera over (x, z) that sees `reach` blocks round it: just as big as holds it, so close up the
+ * prints are drawn finer; moved by whole blocks. True if it changed.
  */
 export function placeWindow(w: PrintWindow, x: number, z: number, reach: number, least: number): boolean {
-  let span = least
-  for (let i = 1; i < STEPS && reach * 2 > span * (span < w.span ? SPARE : 1); i++) span *= 2
+  let span = Math.min(least * MOST, Math.max(least, Math.ceil((2 * (reach + SLACK + FADE)) / STEP) * STEP))
+  // (a step too big will do: the camera breathing does not make it jump between two sizes)
+  if (w.span === span + STEP) span = w.span
   const cx = x - span / 2
   const cz = z - span / 2
   if (span === w.span && Math.abs(cx - w.x) <= SLACK && Math.abs(cz - w.z) <= SLACK) return false

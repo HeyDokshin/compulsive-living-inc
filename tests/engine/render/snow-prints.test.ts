@@ -54,19 +54,29 @@ describe('the window they are drawn in', () => {
     const w = { x: 0, z: 0, span: 0 }
     expect(placeWindow(w, 10.3, 20.7, 4, 12)).toBe(true)
     expect(w).toEqual({ x: 4, z: 15, span: 12 })
-    expect(placeWindow(w, 11.2, 19.9, 4, 12)).toBe(false)
-    expect(placeWindow(w, 13.4, 19.9, 4, 12)).toBe(true)
+    expect(placeWindow(w, 10.9, 20.1, 4, 12)).toBe(false)
+    expect(placeWindow(w, 11.4, 20.1, 4, 12)).toBe(true)
     expect(Number.isInteger(w.x) && Number.isInteger(w.z)).toBe(true)
   })
 
-  it('grows with what is seen, and does not flicker between two sizes', () => {
+  it('holds all that is seen, wherever in it the camera is, up to its largest', () => {
+    const w = { x: 0, z: 0, span: 0 }
+    for (const reach of [3, 5.4, 6.8, 11, 17.3])
+      for (let x = 0; x < 9; x += 0.37) {
+        placeWindow(w, x, -x, reach, 12)
+        // (whole but for the half a block over which they fade)
+        expect(Math.min(x - w.x, w.x + w.span - x, -x - w.z, w.z + w.span + x) - 0.5).toBeGreaterThanOrEqual(reach)
+      }
+    placeWindow(w, 0, 0, 90, 12)
+    expect(w.span).toBe(48)
+  })
+
+  it('is no bigger than it need be, and does not flicker between two sizes', () => {
     const w = { x: 0, z: 0, span: 0 }
     const span = (reach: number) => (placeWindow(w, 0, 0, reach, 12), w.span)
-    expect([5, 7, 13, 90].map(span)).toEqual([12, 24, 48, 48])
-    expect(span(5.8)).toBe(24)
-    expect(span(6.2)).toBe(24)
-    expect(span(5.7)).toBe(24)
-    expect(span(4)).toBe(12)
+    expect([4, 5, 6.8].map(span)).toEqual([12, 14, 18])
+    expect(span(6.4)).toBe(18)
+    expect(span(5.4)).toBe(14)
   })
 })
 

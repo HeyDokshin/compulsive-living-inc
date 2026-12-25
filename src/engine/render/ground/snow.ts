@@ -3,8 +3,8 @@ const GONE_LINE = '0.3'
 const GONE_SOFT = '0.2'
 /** The line of sight goes down into the prints from this high over the snow (blocks), so many steps, so far each. */
 const HIGH = '0.035'
-const STEPS = 9
-const STEP = '0.015'
+const STEPS = 13
+const STEP = '0.0105'
 
 /**
  * Lying snow, by one height per pixel: how far inside its edge a point is (blocks) says whether snow lies there and how
@@ -44,7 +44,7 @@ export const GROUND_SNOW = `
         if (clumpy > 0.0) {
           vec3 big = tNoiseGrad(xz * 2.3 + 4.0);
           vec3 small = tNoiseGrad(xz * 6.7);
-          inside += ((big.x - 0.5) * 0.34 + (small.x - 0.5) * 0.12 + (0.45 - groundRelief) * 0.05) * clumpy;
+          inside += ((big.x - 0.5) * 0.34 + (small.x - 0.5) * 0.12 + (0.45 - groundRelief) * 0.012) * clumpy;
           inward.xz += (big.yz * 0.78 + small.yz * 0.8) * clumpy;
         }
         // over the edge of a bank it hangs in thick caps, round below, no two of one length, shorter towards where it ends
@@ -72,7 +72,7 @@ export const GROUND_SNOW = `
         float swells = onBank * smoothstep(0.0, 0.3, down) * 0.45 * exp(-max(inside, 0.0) * 3.5);
         snowSlope = inward * (high / uSnowLip.x * t / sqrt(max(1.0 - t * t, 0.1)) + swells) * min(1.0, uSnowLip.x / (px * 3.0));
         // where it turns down to its edge it sees less of the sky
-        snowOpen = 1.0 - 0.3 * t * t;
+        snowOpen = 1.0 - 0.45 * t * t;
         #if NUM_DIR_LIGHTS > 0
           vec3 sunAt = directionalLights[0].direction * mat3(viewMatrix);
         #else
@@ -91,7 +91,7 @@ export const GROUND_SNOW = `
         float pit = 0.0;
         if (uPrintsAt.z > 0.0 && s > 0.0 && onBank < 0.5) {
           vec2 off = abs(xz - uPrintsAt.xy - uPrintsAt.z * 0.5);
-          float seen = smoothstep(0.0, 1.0, uPrintsAt.z * 0.5 - max(off.x, off.y));
+          float seen = smoothstep(0.0, 0.5, uPrintsAt.z * 0.5 - max(off.x, off.y));
           vec2 here = seen > 0.0 ? snowPrint(xz) : vec2(0.0);
           if (here.y > 0.004) {
             // prints: what lies under the line of sight, down in them
@@ -136,27 +136,36 @@ export const GROUND_SNOW = `
             s *= smoothstep(-0.012, 0.006, lipAt + max(inside - uSnowLip.x, 0.0) * 0.3 + here.x * seen);
           }
         }
+        // down a bank its grain and waves run on over it, not drawn out from above
+        float steep = onBank * length(wn.xz);
+        vec2 outward = wn.xz / max(length(wn.xz), 1e-3);
+        vec2 lay = xz + outward * (onBank * max(down, 0.0));
         // white, a little cooler in its thin rim, in the hollows of its drifts and where it is pressed
-        float grain = 0.96 + 0.04 * tNoise(xz * 7.5);
-        vec3 swell = tNoiseGrad(xz * 0.7) * vec3(0.6, 0.42, 0.42) + tNoiseGrad(xz * 1.9 + 3.0) * vec3(0.4, 0.76, 0.76);
+        float grain = 0.96 + 0.04 * tNoise(lay * 7.5);
+        vec3 swell = tNoiseGrad(lay * 0.7) * vec3(0.6, 0.42, 0.42) + tNoiseGrad(lay * 1.9 + 3.0) * vec3(0.4, 0.76, 0.76);
         vec3 snow = uSnowColor * grain * mix(vec3(0.9, 0.94, 1.0), vec3(1.0), thick) * mix(vec3(0.93, 0.955, 1.0), vec3(1.0), smoothstep(0.25, 0.7, swell.x));
         snow *= mix(vec3(1.0), vec3(0.7, 0.78, 0.91), max(pit * 0.9, packed * 0.2));
         // rain turns its thin rim into grey slush
         snow = mix(snow, vec3(0.46, 0.5, 0.55), uWetness * (1.0 - thick) * 0.55);
-        snowSlope.xz += swell.yz * uSnowRelief * 0.14 * thick;
+        if (uSnowRelief > 0.0) {
+          // drifts and ripples for the low sun to rake over
+          vec2 waves = (swell.yz * 0.14 * thick + snowWavesGrad(lay)) * uSnowRelief;
+          float along = dot(waves, outward) * steep;
+          snowSlope += vec3(waves - outward * along, -along).xzy;
+        }
         // fine delicate view-dependent micro-sparkles on sunlit snow (off when uSnowGlint == 0 on Low)
         float glint = 0.0;
         if (uSnowGlint > 0.0) {
-          vec2 cell = floor(xz * 78.0);
+          vec2 cell = floor(lay * 78.0);
           float g = vHash(cell + 0.37);
           // (a turn of its own: by one like its neighbours' they flash along a line of equal view, in arcs)
           float tw = fract(vHash(cell + 41.7) + dot(normalize(vViewPosition), vec3(4.3, 3.1, 3.7)));
-          glint = step(0.986, g) * smoothstep(0.5, 0.3, length(fract(xz * 78.0) - 0.5)) * smoothstep(0.88, 1.0, tw) * thick * (1.0 - packed);
+          glint = step(0.986, g) * smoothstep(0.5, 0.3, length(fract(lay * 78.0) - 0.5)) * smoothstep(0.88, 1.0, tw) * thick * (1.0 - packed);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);
         if (s > 0.0 && uCrustSlot > -0.5) {
           // its wind-packed crust: ripples and crumbs
-          Ground crust = groundOf(uCrustSlot, triP, vec3(0.0, 1.0, 0.0));
+          Ground crust = groundOf(uCrustSlot, triP, onBank > 0.5 ? triW : vec3(0.0, 1.0, 0.0));
           diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.0), crust.col, 0.5) * mix(1.0, crust.ao, 0.5), s);
           groundBump = mix(groundBump, crust.bump * 0.7, s);
         }
