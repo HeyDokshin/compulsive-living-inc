@@ -3,7 +3,7 @@ import { HARD_SURFACES } from '../render/hardSurfaces'
 import { buildSheet } from './canvas'
 import type { Making, ShapeOf, Single } from './made'
 import { leafSheet } from './sheet'
-import { add, curved, dot, filled, frameAlong, frameAt, length, rounded, Solid, unit, within, type LinePoint, type P2, type P3 } from './solid'
+import { add, curved, dot, filled, frameAlong, frameAt, length, rounded, unit, within, type LinePoint, type P2, type P3, type Solid } from './solid'
 
 const RAD = Math.PI / 180
 /** Under this fineness edges are left sharp and what is smaller than `TINY` across (voxels) is left out: a copy seen from far away. */

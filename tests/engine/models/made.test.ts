@@ -239,7 +239,8 @@ describe('what a made thing is of', () => {
   })
 
   it('knows a surface or a finish for every material', () => {
-    for (const of of Object.keys(MATERIALS) as MadeOf[]) if (finishOf(of) === 'hard') expect(HARD_SURFACES, of).toHaveProperty(MATERIALS[of])
+    const hard = (Object.keys(MATERIALS) as MadeOf[]).filter((of) => finishOf(of) === 'hard')
+    expect(hard.filter((of) => !(MATERIALS[of] in HARD_SURFACES))).toEqual([])
   })
 
   it('puts metal and glass into groups of their own, and all but glass together for quick graphics', () => {

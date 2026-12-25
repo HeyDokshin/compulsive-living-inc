@@ -117,7 +117,7 @@ export class Solid {
     d.tone.push(this.tone)
     if (c.face && !this.pictured) {
       this.pictured = true
-      d.face = new Array<number>((d.kind.length - 1) * 3).fill(0)
+      d.face = Array.from({ length: (d.kind.length - 1) * 3 }, () => 0)
     }
     if (this.pictured) d.face.push(...(c.face ?? [0, 0, 0]))
     return d.kind.length - 1

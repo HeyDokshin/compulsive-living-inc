@@ -5,6 +5,8 @@ import type { Registry } from '../registry/Registry'
 import { Shelves, type DrawingDef } from './drawings'
 import type { FaceRect } from './made'
 
+const FONT = '800 20px Nunito'
+
 export class FaceAtlas {
   readonly uniforms = { uFaces: { value: null as Texture | null }, uFacesSize: { value: new Vector3(1, 1, 1) } }
   private shelves = new Shelves()
@@ -18,6 +20,8 @@ export class FaceAtlas {
       if (!first) this.redraw()
       first = false
     })
+    // (words drawn before the font has come are drawn again with it)
+    if (typeof document !== 'undefined') void document.fonts?.load(FONT).then(() => this.redraw())
   }
 
   /** Where a picture is; drawn when it is first asked for. */
@@ -78,6 +82,7 @@ export class FaceAtlas {
         const path = new Path2D(ink.d)
         if (ink.fill) {
           g.fillStyle = ink.fill
+          // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- a canvas, not an array
           g.fill(path)
         }
         if (ink.line) {
