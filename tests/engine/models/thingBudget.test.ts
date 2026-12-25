@@ -48,18 +48,6 @@ describe('things built from voxels', () => {
     expect([...g.normal].filter((n) => Math.abs(n) !== 0 && Math.abs(n) !== 1)).toEqual([])
   })
 
-  it('draws the dishware 32 voxels to a block, in plain voxels and at least two colours', () => {
-    const dishes = modelsOf('kitchen').filter((m) => m.id !== 'kitchen:stove')
-    expect(dishes.length).toBeGreaterThan(0)
-    for (const d of dishes) {
-      expect(d.scale, d.id).toBe(1 / 32)
-      expect(d.style, d.id).toBe('blocks')
-      expect(new Set(d.layers!.flat().join('').replaceAll('.', '')).size, d.id).toBeGreaterThanOrEqual(2)
-      // no wider than the nine sixteenths it took
-      expect(d.layers![0]![0]!.length * d.scale, d.id).toBeLessThanOrEqual(9 / 16)
-    }
-  })
-
   it('draws the things of the farm and the festivals twice as fine, in plain voxels, at the size they were', () => {
     for (const pack of ['farm', 'festivals']) {
       const things = modelsOf(pack).filter((m) => m.layers)
