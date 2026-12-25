@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n'
 import type { Registry, RegistryEntry } from '../registry/Registry'
 import type { Hooks } from '../events/Hooks'
 import type { EventBus } from '../events/EventBus'
@@ -35,7 +36,7 @@ export interface InteractionContext {
  * Highest `priority` wins.
  */
 export interface InteractionDef extends RegistryEntry {
-  /** Shown in the hint: "Копать", "Подобрать". May depend on the context. */
+  /** Shown in the hint: "Копать", "Подобрать" (a text or its key, translated when shown). May depend on the context: then a function, which translates itself. */
   label: string | ((ctx: InteractionContext) => string)
   priority?: number
   /**
@@ -125,7 +126,7 @@ export class Interactions {
   }
 
   label(def: InteractionDef, ctx: InteractionContext): string {
-    if (typeof def.label !== 'function') return def.label
+    if (typeof def.label !== 'function') return t(def.label)
     if (!ctx.target && def.entity) {
       const target = ctx.entities.find((e) => (e as Record<string, unknown>)[def.entity!] !== undefined)
       if (target) return def.label({ ...ctx, target })

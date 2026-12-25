@@ -143,7 +143,7 @@ export function SettingsTab({ game }: { game: Game }) {
             )
           })}
       {page === 'keys' && <Keys game={game} bindings={s.bindings} set={(bindings) => set({ bindings })} />}
-      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>Настройки хранятся в этом браузере и не зависят от сохранений.</div>
+      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>{t('settings.kept')}</div>
     </div>
   )
 }
@@ -245,7 +245,7 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
       const loser = actions.find((a) => a.id !== me.id && a.keys.includes(code))
       if (loser) next[loser.id] = loser.keys.filter((k) => k !== code)
       set(next)
-      setNote(loser ? `«${keyName(code)}» была у «${loser.label}» — там её больше нет.` : '')
+      setNote(loser ? t('settings.keys.taken', { key: keyName(code), action: t(loser.label ?? loser.id) }) : '')
     }
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault()
@@ -271,12 +271,16 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
           const pad = a.keys.filter(isPadCode)
           return (
             <button key={a.id} class="cl-row" aria-pressed={waiting === a.id} onClick={() => (setWaiting(a.id), setNote(''))}>
-              <span style={{ flex: 1 }}>{a.label}</span>
+              <span style={{ flex: 1 }}>{t(a.label ?? a.id)}</span>
               {waiting === a.id ? (
-                <span style={{ color: 'var(--ui-accent)' }}>Нажмите клавишу или кнопку… (Esc, Start — отмена)</span>
+                <span style={{ color: 'var(--ui-accent)' }}>{t('settings.keys.press')}</span>
               ) : (
                 <>
-                  {keys.length ? keys.map((k) => <Key key={k}>{k}</Key>) : <span style={{ color: '#c96f4a', fontSize: '12px' }}>нет клавиши</span>}
+                  {keys.length ? (
+                    keys.map((k) => <Key key={k}>{k}</Key>)
+                  ) : (
+                    <span style={{ color: '#c96f4a', fontSize: '12px' }}>{t('settings.keys.none')}</span>
+                  )}
                   {pad.length > 0 && <span style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>🎮 {pad.map(keyName).join(', ')}</span>}
                 </>
               )}
@@ -285,11 +289,9 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
         })}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-          {note || 'Выберите действие, потом нажмите новую клавишу или кнопку контроллера.'}
-        </span>
+        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{note || t('settings.keys.hint')}</span>
         <Button secondary disabled={!Object.keys(bindings).length} onClick={() => (set({}), setNote(''))}>
-          Сбросить
+          {t('settings.keys.reset')}
         </Button>
       </div>
     </div>

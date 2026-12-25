@@ -1,3 +1,5 @@
+import { t } from '../i18n/i18n'
+
 /** Names of physical keys and gamepad buttons, as shown on key caps. */
 const NAMES: Record<string, string> = {
   Space: 'Пробел',
@@ -45,7 +47,7 @@ const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3'
 export function keyName(code: string): string {
   const pad = /^Pad(\d+)$/.exec(code)
   if (pad) return PAD[Number(pad[1])] ?? `Pad ${pad[1]}`
-  return NAMES[code] ?? code.replace(/^(Key|Digit|Numpad)/, '')
+  return t(NAMES[code] ?? code.replace(/^(Key|Digit|Numpad)/, ''))
 }
 
 export type Device = 'keyboard' | 'gamepad' | 'touch'
