@@ -67,6 +67,7 @@
     scale: 0.03125,
     palette: {"p": "#e2b27f", "q": "#8a5a3a", "k": "#6e4630"},
     style: 'blocks',
+    surface: {},
     layers: [
       ['...........qq...........', '..........qqqq..........', '..........qqqq..........', '...........qq...........', '........................', '........................', '........................', '........................'],
       ['...........qq...........', '..........qqqq..........', '..........qqqq..........', '...........qq...........', '........................', '........................', '........................', '........................'],
@@ -130,6 +131,7 @@
     glow: { g: 1 },
     gloss: { p: 0.6, q: 0.6, g: 0.9 },
     opticalFinish: { kind: 'metal', axis: 'y' },
+    surface: {},
     fabric: { keys: { p: 'core:metal', q: 'core:metal' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['................', '................', '......qqqq......', '....qqqqqqqq....', '...qqqqqqqqqq...', '...qqqqqqqqqq...', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '...qqqqqqqqqq...', '...qqqqqqqqqq...', '....qqqqqqqq....', '......qqqq......', '................', '................'],
@@ -195,6 +197,7 @@
     scale: 0.03125,
     palette: {"s": "#b9bcc6", "S": "#a9adb8", "w": "#8a5a3a", "W": "#6e4630", "f": "#ff9a4a", "y": "#ffe08a", "r": "#ff6a4a"},
     style: 'blocks',
+    surface: {},
     layers: [
       ['...........SSSS...........', '......sss..SSSS..sss......', '.....sssss.SSSS.sssss.....', '.....sssss.SSSS.sssss.....', '.....sssss......sssss.....', '..SSS.sss........sss.SSS..', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', '..SSS................SSS..', '..........................', 'ssss..................ssss', 'ssss..................ssss', 'ssss..................ssss', 'ssss..................ssss', '..........................', '..SSS................SSS..', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', '..SSS.sss........sss.SSS..', '.....sssss......sssss.....', '.....sssss.SSSS.sssss.....', '.....sssss.SSSS.sssss.....', '......sss..SSSS..sss......', '...........SSSS...........'],
       ['.......s..SSSSSS..s.......', '.....sssssSSSSSSsssss.....', '.....sssssSSSSSSsssss.....', '.....sssssSSSSSSsssss.....', '.....sssss.SSSS.sssss.....', '.SSSSsssss......ssssSSSSS.', '.SSSSS..............SSSSS.', 'SSSSSS..............SSSSSS', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', 'ssss..................Ssss', 'sssss................sssss', 'sssss................sssss', 'sssss................sssss', 'sssss................sssss', 'ssss..................ssss', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', 'SSSSSS..............SSSSSS', '.SSSSS..............SSSSS.', '.SSSSSssss......sssssSSSS.', '.....sssss.SSSS.sssss.....', '.....sssssSSSSSSsssss.....', '.....sssssSSSSSSsssss.....', '.....sssssSSSSSSsssss.....', '.......s..SSSSSS..s.......'],
@@ -220,6 +223,7 @@
     scale: 0.03125,
     palette: {"p": "#e8645a", "q": "#8a5a3a", "w": "#f2dcb8", "k": "#3a2a2a"},
     style: 'blocks',
+    surface: { p: 'wood' },
     layers: [
       ['....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '.........qq.........', '........qqqq........', '........qqqq........', '.........qq.........', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................'],
       ['....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '.........qq.........', '........qqqq........', '........qqqq........', '.........qq.........', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................'],
@@ -277,6 +281,7 @@
     palette: {"p": "#e08a5a", "e": "#7a5232", "l": "#7cc45e", "r": "#ff8fa8", "y": "#ffe08a"},
     style: 'blocks',
     gloss: { p: 0.45 },
+    surface: {},
     fabric: { keys: { p: 'core:ceramic', e: 'core:dirt', l: 'core:leaves' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['....................', '....................', '....................', '....................', '....................', '.......pppppp.......', '......pppppppp......', '.....pppppppppp.....', '.....pppppppppp.....', '.....pppppppppp.....', '.....pppppppppp.....', '.....pppppppppp.....', '.....pppppppppp.....', '......pppppppp......', '.......pppppp.......', '....................', '....................', '....................', '....................', '....................'],
@@ -343,6 +348,7 @@
     scale: 0.03125,
     palette: {"p": "#d9a56c", "q": "#b07a50"},
     style: 'blocks',
+    surface: {},
     layers: [
       ['.qq..............qq.', 'qqqq............qqqq', 'qqqq............qqqq', '.qq..............qq.', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '.qq..............qq.', 'qqqq............qqqq', 'qqqq............qqqq', '.qq..............qq.'],
       ['.qq..............qq.', 'qqqq............qqqq', 'qqqq............qqqq', '.qq..............qq.', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '.qq..............qq.', 'qqqq............qqqq', 'qqqq............qqqq', '.qq..............qq.'],
@@ -382,6 +388,7 @@
     palette: {"p": "#f6bccb", "P": "#e8a8b8", "q": "#8a5a3a", "w": "#fffaf0"},
     style: 'blocks',
     gloss: { p: 0.02, P: 0.02, w: 0.0 },
+    surface: { p: 'cloth', P: 'cloth', w: 'cloth' },
     layers: [
       ['............................', '.qqqq..................qqqq.', '.qqqqq................qqqqq.', '.qqqqq................qqqqq.', '.qqqq..................qqqq.', '..qq....................qq..', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '..qq....................qq..', '.qqqq..................qqqq.', '.qqqqq................qqqqq.', '.qqqqq................qqqqq.', '.qqqq..................qqqq.', '............................'],
       ['..qq....................qq..', '.qqqqq................qqqqq.', 'qqqqqq................qqqqqq', 'qqqqqq................qqqqqq', '.qqqqq................qqqqq.', '.qqqq..................qqqq.', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '.qqqq..................qqqq.', '.qqqqq................qqqqq.', 'qqqqqq................qqqqqq', 'qqqqqq................qqqqqq', '.qqqqq................qqqqq.', '..qq....................qq..'],
@@ -418,6 +425,7 @@
     scale: 0.03125,
     palette: {"p": "#c99560", "q": "#a87a50", "r": "#e8645a", "g": "#7cc45e", "b": "#6aa0d8", "y": "#f2c14e", "k": "#b58ad8"},
     style: 'blocks',
+    surface: {},
     layers: [
       ['pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp'],
       ['pppppppppppppppppppppppppppppppp', 'ppqqqqqqqqqqqqqqqqqqqqqqqqqqqqpp', 'ppqqqqqqqqqqqqqqqqqqqqqqqqqqqqpp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp'],
@@ -497,6 +505,7 @@
     palette: {"p": "#6aa0d8", "l": "#7cc45e", "r": "#ff8fa8", "y": "#ffe08a", "w": "#fffaf0"},
     style: 'blocks',
     gloss: { p: 0.42, w: 0.25 },
+    surface: {},
     fabric: { keys: { p: 'core:ceramic', w: 'core:ceramic', l: 'core:leaves' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['........', '........', '...pp...', '..pppp..', '..pppp..', '...pp...', '........', '........'],
@@ -524,6 +533,7 @@
     scale: 0.03125,
     palette: {"r": "#e8645a", "b": "#6aa0d8", "g": "#7cc45e", "w": "#fffaf0"},
     style: 'blocks',
+    surface: {},
     layers: [
       ['rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', '..................', '..................'],
       ['rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', '..................', '..................'],
@@ -546,6 +556,7 @@
     style: 'blocks',
     gloss: { p: 0.45, k: 0.5 },
     opticalFinish: { kind: 'glaze' },
+    surface: {},
     fabric: { keys: { p: 'core:ceramic', k: 'core:ceramic' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['....................', '....................', '....................', '....................', '.......pppp.........', '.......pppp.........', '.......pppp.........', '.......pppp.........', '....................', '....................', '....................', '....................'],
@@ -662,6 +673,7 @@
     scale: 0.03125,
     palette: {"p": "#c97a5a", "e": "#7a5232", "l": "#7cc45e", "r": "#ff8fa8", "y": "#ffe08a", "w": "#fffaf0"},
     style: 'blocks',
+    surface: {},
     layers: [
       ['pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp'],
       ['pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp'],
@@ -690,6 +702,7 @@
     style: 'blocks',
     glow: { f: 1 },
     gloss: { q: 0.55, p: 0.18 },
+    surface: {},
     layers: [
       ['..............', '.....qqqq.....', '...qqqqqqqq...', '..qqqqqqqqqq..', '..qqqqqqqqqq..', '.qqqqqppqqqqq.', '.qqqqppppqqqq.', '.qqqqppppqqqq.', '.qqqqqppqqqqq.', '..qqqqqqqqqq..', '..qqqqqqqqqq..', '...qqqqqqqq...', '.....qqqq.....', '..............'],
       ['..............', '.....qqqq.....', '...qqqqqqqq...', '..qqqqqqqqqq..', '..qqqqqqqqqq..', '.qqqqqppqqqqq.', '.qqqqppppqqqq.', '.qqqqppppqqqq.', '.qqqqqppqqqqq.', '..qqqqqqqqqq..', '..qqqqqqqqqq..', '...qqqqqqqq...', '.....qqqq.....', '..............'],
@@ -760,6 +773,7 @@
     palette: {"q": "#a87a50", "m": "#c8d4dc", "p": "#7fcfb0"},
     style: 'blocks',
     gloss: { m: 0.7 },
+    surface: {},
     fabric: { keys: { m: 'core:metal' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['....................', '.........qq.........', '........qqqq........', '.......qqqqqq.......', '.......qqqqqq.......', '........qqqq........', '.........qq.........', '....................'],
@@ -813,6 +827,7 @@
     style: 'blocks',
     glow: { p: 0.65 },
     gloss: { p: 0.4, P: 0.35, q: 0.2 },
+    surface: {},
     fabric: { keys: { p: 'core:ceramic', P: 'core:ceramic' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['................', '................', '......qqqq......', '....qqqqqqqq....', '...qqqqqqqqqq...', '...qqqqqqqqqq...', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '...qqqqqqqqqq...', '...qqqqqqqqqq...', '....qqqqqqqq....', '......qqqq......', '................', '................'],
@@ -875,6 +890,7 @@
     scale: 0.03125,
     palette: {"q": "#5a3a2a", "a": "#c8a882", "d": "#9a7a5a"},
     style: 'blocks',
+    surface: {},
     layers: [
       ['qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq'],
       ['qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq'],
@@ -922,6 +938,7 @@
     palette: {"p": "#7fcfb0", "r": "#fff4e0"},
     style: 'blocks',
     gloss: { r: 0.3 },
+    surface: { p: 'plain', w: 'plain' },
     layers: [
       ['.ppppprrrrppppp.', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'rpppppprrppppppr', 'rrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrr', 'rpppppprrppppppr', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', '.ppppprrrrppppp.'],
       ['pppppprrrrpppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'rpppppprrppppppr', 'rrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrr', 'rpppppprrppppppr', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'pppppprrrrpppppp'],

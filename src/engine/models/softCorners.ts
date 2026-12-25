@@ -102,8 +102,8 @@ function side(config: number, axis: 0 | 1 | 2, sign: 1 | -1): { runs: Knot[][]; 
 /** The surface with the least area that closes a loop of knots (the true one is made of flat pieces, so it is that one or next to it). */
 function closeLoop(loop: Knot[]): Array<[number, number, number]> {
   const n = loop.length
-  const cost: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0))
-  const via: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(-1))
+  const cost: number[][] = Array.from({ length: n }, () => Array.from({ length: n }, () => 0))
+  const via: number[][] = Array.from({ length: n }, () => Array.from({ length: n }, () => -1))
   const area = (i: number, j: number, k: number) => Math.hypot(...cross(sub(loop[j]!.at, loop[i]!.at), sub(loop[k]!.at, loop[i]!.at)))
   for (let span = 2; span < n; span++)
     for (let i = 0; i + span < n; i++) {
@@ -185,6 +185,10 @@ function ownerOf(config: number, a: P3, b: P3, c: P3, n: P3): number {
   return best
 }
 
-const known: Array<Corner | undefined> = new Array<Corner | undefined>(256)
+const known = new Map<number, Corner>()
 /** The surface round a lattice point whose voxels are filled as the bits say (voxel at +x: 1, +y: 2, +z: 4). */
-export const cornerOf = (config: number): Corner => (known[config] ??= work(config))
+export function cornerOf(config: number): Corner {
+  let corner = known.get(config)
+  if (!corner) known.set(config, (corner = work(config)))
+  return corner
+}

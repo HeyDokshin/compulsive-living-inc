@@ -1,4 +1,6 @@
+import { HARD_SURFACES, type HardSurface } from '../render/hardSurfaces'
 import { z } from 'zod'
+import { CanvasSchema } from './canvas'
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
@@ -94,7 +96,7 @@ export const ModelDefSchema = z.looseObject({
     })
     .optional(),
   /**
-   * How the model is built (when it isn't `round`): 'auto' — bevelled boxes for angular things
+   * How the model is built (when it isn't `round`): 'auto' — one solid with soft edges for angular things
    * (furniture, crates, buildings), plain voxel faces for small ones with many small boxes (pots, vases,
    * lamps); 'bevel' / 'blocks' force one. `render.models` in the engine config sets the defaults.
    */
@@ -104,8 +106,14 @@ export const ModelDefSchema = z.looseObject({
    * `{ seat: 'pP' }`. Without it neighbouring shades of one material merge by themselves.
    */
   parts: z.record(z.string(), z.string()).optional(),
-  /** Block models: surface and (for wood) grain axis per palette character in model space. */
-  surface: z.record(z.string(), z.enum(['wood-x', 'wood-y', 'wood-z', 'stone'])).optional(),
+  /**
+   * What each palette character is made of (`render.models.surfaceDetail`): wood by the way its grain runs in the
+   * model (`wood`: along the board it is in), roof tiles by the way their rows do. What isn't named is guessed from
+   * its colour: always on things with soft edges, on plain voxels where there is a `surface` at all (`{}` will do).
+   */
+  surface: z.record(z.string(), z.enum(['wood', ...(Object.keys(HARD_SURFACES) as HardSurface[])])).optional(),
+  /** Of cloth stretched on poles (a tent): drawn as that; its `layers` are its size, and what it looks like in plain voxels. */
+  canvas: CanvasSchema.optional(),
   /** Optical finish of a voxel prop. Glass uses its own sorted draw. */
   opticalFinish: z
     .discriminatedUnion('kind', [

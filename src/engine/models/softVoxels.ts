@@ -8,27 +8,21 @@ import type { GeometryData, VoxelModel } from './voxelModel'
 
 /** The widest rounding: past half a voxel the two edges of a thin board would meet. */
 const MOST = 0.45
+const NO_JOINTS = [false, false, false, false]
 
 /**
- * The surface of a voxel model with edges rounded by `radius` voxels, positions relative to `pivot`. `partOf` maps
- * a colour index to the one it is painted with (the stripes of one board). Flat pieces are at most `maxMerge`
- * voxels long: longer ones would show the curved world's bend.
+ * The surface of a voxel model with edges rounded by `radius` voxels, positions relative to `pivot`. Flat pieces are
+ * at most `maxMerge` voxels long: longer ones would show the curved world's bend. With `seams` it also tells where
+ * voxels of different kinds meet flush (`seam`).
  */
-export function buildSoftVoxels(
-  m: VoxelModel,
-  partOf: (color: number) => number,
-  pivot: readonly [number, number, number],
-  radius: number,
-  maxMerge = Infinity,
-): GeometryData {
+export function buildSoftVoxels(m: VoxelModel, pivot: readonly [number, number, number], radius: number, maxMerge = Infinity, seams = false): GeometryData {
   const r = Math.min(MOST, Math.max(0.01, radius))
   const size = m.size
   const stride = [1, size[0] * size[2], size[0]] as const
-  const out: GeometryData = { position: [], normal: [], colorIndex: [], index: [] }
-  const paint = new Uint8Array(m.voxels.length)
-  for (let i = 0; i < paint.length; i++) paint[i] = m.voxels[i]! && partOf(m.voxels[i]!)
+  const seam: number[] = []
+  const out: GeometryData = { position: [], normal: [], colorIndex: [], index: [], ...(seams && { seam }) }
   const color = (x: number, y: number, z: number) =>
-    x < 0 || y < 0 || z < 0 || x >= size[0] || y >= size[1] || z >= size[2] ? 0 : paint[x * stride[0] + y * stride[1] + z * stride[2]]!
+    x < 0 || y < 0 || z < 0 || x >= size[0] || y >= size[1] || z >= size[2] ? 0 : m.voxels[x * stride[0] + y * stride[1] + z * stride[2]]!
 
   // which of the eight voxels round every lattice point are filled
   const [px, py, pz] = [size[0] + 1, size[1] + 1, size[2] + 1]
@@ -44,10 +38,11 @@ export function buildSoftVoxels(
         }
       }
 
-  const vertex = (p: readonly number[], n: readonly number[], c: number) => {
+  const vertex = (p: readonly number[], n: readonly number[], c: number, joint = 0) => {
     out.position.push(p[0]! - pivot[0], p[1]! - pivot[1], p[2]! - pivot[2])
     out.normal.push(n[0]!, n[1]!, n[2]!)
     out.colorIndex.push(c)
+    if (seams) seam.push(joint)
   }
   const quad = (flip: boolean) => {
     const base = out.position.length / 3 - 4
@@ -67,7 +62,8 @@ export function buildSoftVoxels(
     const v = (d + 2) % 3
     const nu = size[u]! * 3
     const nv = size[v]! * 3
-    const mask = new Uint8Array(nu * nv)
+    // a colour, and (× 256) the sides on which another piece begins: 1 and 2 along u, 4 and 8 along v
+    const mask = new Uint16Array(nu * nv)
     for (const s of [1, -1] as const)
       for (let layer = 0; layer < size[d]; layer++) {
         mask.fill(0)
@@ -94,6 +90,18 @@ export function buildSoftVoxels(
               return !read()
             }
             const edges = [outer(u, -1), outer(u, 1), outer(v, -1), outer(v, 1)]
+            /** Does another piece run on in the same plane there? */
+            const joint = (axis: number, step: number) => {
+              at[d] = layer
+              at[u] = i
+              at[v] = j
+              at[axis]! += step
+              const f = read()
+              if (!f || f === c) return false
+              at[d] = layer + s
+              return !read()
+            }
+            const joints = seams ? [joint(u, -1), joint(u, 1), joint(v, -1), joint(v, 1)] : NO_JOINTS
             for (let b = 0; b < 3; b++)
               for (let a = 0; a < 3; a++) {
                 if ((a === 0 && edges[0]) || (a === 2 && edges[1]) || (b === 0 && edges[2]) || (b === 2 && edges[3])) continue
@@ -103,7 +111,8 @@ export function buildSoftVoxels(
                   at[v] = j + (b >> 1)
                   if (cornerOf(config()).kind === 'patch') continue
                 }
-                mask[i * 3 + a + (j * 3 + b) * nu] = c
+                const by = (a === 0 && joints[0] ? 256 : a === 2 && joints[1] ? 512 : 0) + (b === 0 && joints[2] ? 1024 : b === 2 && joints[3] ? 2048 : 0)
+                mask[i * 3 + a + (j * 3 + b) * nu] = c + by
               }
           }
         if (!any) continue
@@ -125,17 +134,18 @@ export function buildSoftVoxels(
             }
             for (let k = 0; k < h; k++) mask.fill(0, i + (j + k) * nu, i + w + (j + k) * nu)
             const [u0, u1, v0, v1] = [line(i), line(i + w), line(j), line(j + h)]
-            for (const [pu, pv] of [
-              [u0, v0],
-              [u1, v0],
-              [u1, v1],
-              [u0, v1],
+            const by = c >> 8
+            for (const [pu, pv, near] of [
+              [u0, v0, 5],
+              [u1, v0, 6],
+              [u1, v1, 10],
+              [u0, v1, 9],
             ] as const) {
               const p = [0, 0, 0]
               p[d] = plane
               p[u] = pu
               p[v] = pv
-              vertex(p, n, c)
+              vertex(p, n, c & 255, by & near ? 1 : 0)
             }
             quad(s < 0)
             i += w
@@ -178,7 +188,7 @@ export function buildSoftVoxels(
           // towards the solid
           const ia = sa < 0 ? -1 : 1
           const ib = sb < 0 ? -1 : 1
-          const strip = (from: number, to: number, c: number) => {
+          const strip = (from: number, to: number, c: number, joint0 = 0, joint1 = 0) => {
             const ring = [
               { da: ia * r, db: 0, na: 0, nb: -ib },
               { da: ia * r * BULGE, db: ib * r * BULGE, na: -ia * Math.SQRT1_2, nb: -ib * Math.SQRT1_2 },
@@ -199,7 +209,7 @@ export function buildSoftVoxels(
                 p[b] = j + db
                 n[a] = na
                 n[b] = nb
-                vertex(p, n, c)
+                vertex(p, n, c, z === from ? joint0 : joint1)
               }
               quad(ia * ib < 0)
             }
@@ -212,7 +222,12 @@ export function buildSoftVoxels(
             }
             let end = k + 1
             while (end < size[w]! && end - k < maxMerge && straight(end) && own(end) === c) end++
-            strip(straight(k) ? k : k + r, straight(end) ? end : end - r, c)
+            let from = straight(k) ? k : k + r
+            let to = straight(end) ? end : end - r
+            // (another piece's edge before and after it: a joint across)
+            if (seams && from === k && k > 0 && own(k - 1) !== c) strip(k, (from = k + r), c, 1, 0)
+            if (seams && to === end && end < size[w]! && own(end) !== c) strip((to = end - r), end, c, 0, 1)
+            strip(from, to, c)
             k = end
           }
         }

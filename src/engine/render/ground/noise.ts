@@ -41,9 +41,11 @@ export const createNoiseUniforms = () => ({ uNoise: { value: noiseTexture() } })
 
 /**
  * Noise for looks alone (ragged edges, tints, wave/snow slopes): as `vNoise` and `vPatch`, but from a texture. What the
- * CPU works out too (where snow and puddles lie) stays with those.
+ * CPU works out too (where snow and puddles lie) stays with those. (Two parts of one shader may both bring it.)
  */
 export const NOISE_TEXTURE_GLSL = `
+#ifndef NOISE_TEXTURE
+#define NOISE_TEXTURE
 uniform sampler2D uNoise;
 float tNoise(vec2 p) {
   vec2 i = floor(p);
@@ -57,4 +59,5 @@ vec3 tNoiseGrad(vec2 p) {
   return vec3(s.x, s.yz - 0.5);
 }
 float tPatch(vec2 p) { return smoothstep(0.15, 0.85, tNoise(p) * 0.7 + tNoise(p * 2.3 + 7.1) * 0.3); }
+#endif
 `

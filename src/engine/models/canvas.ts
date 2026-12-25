@@ -1,0 +1,211 @@
+/**
+ * Things of stretched cloth (pure, no three.js): sheets hung between four corners, sagging and rippling, sewn from
+ * strips, and the poles, ropes and pegs that hold them. Tents and awnings look like cloth this way, which voxels
+ * can't do. Coordinates are the model's voxels, as everywhere in models.
+ */
+import { z } from 'zod'
+import { HARD_SURFACES } from '../render/hardSurfaces'
+import type { GeometryData } from './voxelModel'
+
+const Point = z.tuple([z.number(), z.number(), z.number()])
+
+export const CanvasSchema = z.object({
+  sheets: z
+    .array(
+      z.object({
+        /** Palette characters of its strips, side by side from the first corner to the second. */
+        strips: z.string().min(1),
+        /** Top left, top right, bottom right, bottom left, seen from outside. Two alike: a triangle. */
+        corners: z.tuple([Point, Point, Point, Point]),
+        /** How far its middle hangs (voxels). */
+        sag: Point.default([0, 0, 0]),
+        /** Ripples: how many across, how deep at the hem (voxels), a shift of the first (turns). */
+        folds: z
+          .object({ count: z.number().min(0).max(40), depth: z.number().min(0).max(6), shift: z.number().default(0) })
+          .default({ count: 0, depth: 0, shift: 0 }),
+        /** How far the hem hangs down in scallops, one to a strip (voxels). */
+        scallop: z.number().min(0).max(8).default(0),
+        thickness: z.number().min(0.05).max(2).default(0.3),
+        /** Rows from top to bottom. */
+        rows: z.number().int().min(1).max(32).default(10),
+      }),
+    )
+    .default([]),
+  rods: z
+    .array(
+      z.object({
+        key: z.string().length(1),
+        from: Point,
+        to: Point,
+        /** Radius (voxels) at its start and end. */
+        radius: z.union([z.number().positive(), z.tuple([z.number().positive(), z.number().positive()])]),
+        rope: z.boolean().default(false),
+        sides: z.number().int().min(4).max(16).default(10),
+      }),
+    )
+    .default([]),
+})
+export type Canvas = z.infer<typeof CanvasSchema>
+
+type P3 = readonly [number, number, number]
+const add = (a: P3, b: P3, k = 1): P3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
+const mix = (a: P3, b: P3, t: number): P3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const length = (a: P3) => Math.hypot(a[0], a[1], a[2])
+const unit = (a: P3): P3 => {
+  const l = length(a) || 1
+  return [a[0] / l, a[1] / l, a[2] / l]
+}
+
+/** Where along a strip its columns stand: close together by its seams. */
+const COLUMNS = [0, 0.07, 0.3, 0.5, 0.7, 0.93, 1]
+
+/** Build it, positions relative to `pivot`; `chars` are the palette's characters in order. */
+export function buildCanvas(def: Canvas, chars: readonly string[], pivot: P3): GeometryData {
+  const flat: number[] = []
+  const flatNormal: number[] = []
+  const kind: number[] = []
+  const seam: number[] = []
+  const out: GeometryData = { position: [], normal: [], colorIndex: [], index: [], kind, seam, own: { at: flat, normal: flatNormal } }
+  const vertex = (p: P3, n: P3, color: number, k: number, s: number, at: P3, side: P3) => {
+    out.position.push(p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2])
+    out.normal.push(...n)
+    out.colorIndex.push(color)
+    kind.push(k)
+    seam.push(s)
+    flat.push(...at)
+    flatNormal.push(...side)
+    return out.position.length / 3 - 1
+  }
+  const colorOf = (key: string) => chars.indexOf(key) + 1
+
+  for (const s of def.sheets) {
+    const [a, b, c, d] = s.corners
+    const across = Math.max(length(add(b, a, -1)), length(add(c, d, -1)))
+    const down = Math.max(length(add(d, a, -1)), length(add(c, b, -1)))
+    const out0 = unit(cross(add(c, a, -1), add(b, d, -1)))
+    const n = s.strips.length
+    /** The sheet's middle at (u, v): v from its top to its hem. */
+    const at = (u: number, v: number): P3 => {
+      const drop = s.scallop ? 1 + ((s.scallop * Math.sin(Math.PI * ((u * n) % 1 || 0))) / down) * v : 1
+      const p = mix(mix(a, b, u), mix(d, c, u), v * drop)
+      const hang = 4 * v * (1 - v) * (0.55 + 0.45 * Math.sin(Math.PI * u))
+      const ripple = s.folds.depth * Math.sin(2 * Math.PI * (u * s.folds.count + s.folds.shift + 0.06 * Math.sin(v * 5))) * v ** 1.4
+      return add(add(p, s.sag, hang), out0, ripple)
+    }
+    const normalAt = (u: number, v: number): P3 => {
+      const e = 1e-3
+      // (just inside: a triangle's tip has no width of its own)
+      const [x, y] = [Math.min(1 - e, Math.max(e, u)), Math.min(1 - e, Math.max(0.02, v))]
+      const across2 = add(at(x + e, y), at(x - e, y), -1)
+      const down2 = add(at(x, y + e), at(x, y - e), -1)
+      const m = unit(cross(down2, across2))
+      return m[0] * out0[0] + m[1] * out0[1] + m[2] * out0[2] < 0 ? [-m[0], -m[1], -m[2]] : m
+    }
+    for (const side of [1, -1]) {
+      for (let i = 0; i < n; i++) {
+        const color = colorOf(s.strips[i]!)
+        const rows: number[][] = []
+        for (let r = 0; r <= s.rows; r++) {
+          const v = r / s.rows
+          rows.push(
+            COLUMNS.map((t) => {
+              // (never quite on the seam: a scallop starts anew there)
+              const u = (i + Math.min(1 - 1e-6, t)) / n
+              const m = normalAt(u, v)
+              const edge = (t === 0 && i > 0) || (t === 1 && i < n - 1) ? 1 : 0
+              return vertex(
+                add(at(u, v), m, (side * s.thickness) / 2),
+                [m[0] * side, m[1] * side, m[2] * side],
+                color,
+                HARD_SURFACES.cloth,
+                edge,
+                [u * across, v * down, 0],
+                [0, 0, 1],
+              )
+            }),
+          )
+        }
+        for (let r = 0; r < s.rows; r++)
+          for (let k = 0; k + 1 < COLUMNS.length; k++) {
+            const [p, q, x, y] = [rows[r]![k]!, rows[r]![k + 1]!, rows[r + 1]![k + 1]!, rows[r + 1]![k]!]
+            if (side > 0) out.index.push(p, y, x, p, x, q)
+            else out.index.push(p, x, y, p, q, x)
+          }
+      }
+    }
+    // the rim round it
+    const rim = (points: Array<readonly [number, number]>) => {
+      for (let i = 0; i + 1 < points.length; i++) {
+        const [p, q] = [points[i]!, points[i + 1]!]
+        const color = colorOf(s.strips[Math.min(n - 1, Math.floor(((p[0] + q[0]) / 2) * n))]!)
+        const [np, nq] = [normalAt(...p), normalAt(...q)]
+        const along = add(at(...q), at(...p), -1)
+        if (length(along) < 1e-6) continue
+        const m = unit(cross(along, np))
+        const e = s.thickness / 2
+        const quad = [add(at(...p), np, e), add(at(...q), nq, e), add(at(...q), nq, -e), add(at(...p), np, -e)].map((w) =>
+          vertex(w, m, color, HARD_SURFACES.cloth, 0, [p[0] * across, p[1] * down, 0], [0, 0, 1]),
+        )
+        out.index.push(quad[0]!, quad[2]!, quad[1]!, quad[0]!, quad[3]!, quad[2]!)
+      }
+    }
+    const steps = Array.from({ length: n }, (_, i) => COLUMNS.map((t) => (i + Math.min(1 - 1e-6, t)) / n)).flat()
+    const levels = Array.from({ length: s.rows + 1 }, (_, r) => r / s.rows)
+    rim(levels.map((v) => [0, v] as const))
+    rim(steps.map((u) => [u, 1] as const))
+    rim([...levels].reverse().map((v) => [1 - 1e-6, v] as const))
+    rim([...steps].reverse().map((u) => [u, 0] as const))
+  }
+
+  for (const r of def.rods) {
+    const dir = add(r.to, r.from, -1)
+    const long = length(dir)
+    const w = unit(dir)
+    const u = unit(cross(w, Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]))
+    const v = cross(w, u)
+    const [r0, r1] = typeof r.radius === 'number' ? [r.radius, r.radius] : r.radius
+    const color = colorOf(r.key)
+    const k = r.rope ? HARD_SURFACES.cloth : HARD_SURFACES['wood-x']
+    // round ends: the last two rings close in
+    const rings = [
+      [-0.35, 0.55],
+      [0, 1],
+      [1, 1],
+      [1.35, 0.55],
+    ] as const
+    const made = rings.map(([t, wide]) => {
+      const l = t <= 0 ? t * r0 : t >= 1 ? long + (t - 1) * r1 : t * long
+      const radius = (t <= 0 ? r0 : r1) * wide
+      return Array.from({ length: r.sides + 1 }, (_, i) => {
+        const a = (i / r.sides) * Math.PI * 2
+        const m = add([u[0] * Math.cos(a), u[1] * Math.cos(a), u[2] * Math.cos(a)], v, Math.sin(a))
+        const lean = t < 0 ? -0.8 : t > 1 ? 0.8 : 0
+        return vertex(
+          add(add(r.from, w, l), m, radius),
+          unit(add(m, w, lean)),
+          color,
+          k,
+          0,
+          [l, Math.cos(a) * radius, Math.sin(a) * radius],
+          unit([lean, Math.cos(a), Math.sin(a)]),
+        )
+      })
+    })
+    for (let i = 0; i + 1 < made.length; i++)
+      for (let s = 0; s < r.sides; s++) {
+        const [p, q, x, y] = [made[i]![s]!, made[i]![s + 1]!, made[i + 1]![s + 1]!, made[i + 1]![s]!]
+        out.index.push(p, q, x, p, x, y)
+      }
+    for (const [ring, face] of [
+      [made[0]!, -1],
+      [made[3]!, 1],
+    ] as const) {
+      const l = face < 0 ? -0.35 * r0 : long + 0.35 * r1
+      const m: P3 = [w[0] * face, w[1] * face, w[2] * face]
+      const middle = vertex(add(r.from, w, l), m, color, k, 0, [l, 0, 0], [face, 0, 0])
+      for (let s = 0; s < r.sides; s++) out.index.push(middle, ...(face < 0 ? [ring[s + 1]!, ring[s]!] : [ring[s]!, ring[s + 1]!]))
+    }
+  }
+  return out
+}

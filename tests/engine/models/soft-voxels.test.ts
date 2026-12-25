@@ -3,7 +3,6 @@ import { cornerOf } from '../../../src/engine/models/softCorners'
 import { buildSoftVoxels } from '../../../src/engine/models/softVoxels'
 import type { GeometryData, VoxelModel } from '../../../src/engine/models/voxelModel'
 
-const same = (c: number) => c
 const model = (size: [number, number, number], filled: (x: number, y: number, z: number) => number): VoxelModel => {
   const voxels = new Uint8Array(size[0] * size[1] * size[2])
   for (let y = 0; y < size[1]; y++)
@@ -61,12 +60,12 @@ const HEAPS = [0.2, 0.5, 0.8].map((share) => model([7, 6, 8], () => (random() < 
 
 describe('soft-edged voxels', () => {
   it('close every solid: no slit anywhere, however its voxels meet', () => {
-    for (const m of [...CUBES.slice(1), ...HEAPS]) expect(open(buildSoftVoxels(m, same, [0, 0, 0], 0.4))).toEqual([])
+    for (const m of [...CUBES.slice(1), ...HEAPS]) expect(open(buildSoftVoxels(m, [0, 0, 0], 0.4))).toEqual([])
   })
 
   it('wind every triangle along its normals, outwards, and fill the voxels but for what is rounded off', () => {
     for (const m of [...CUBES.slice(1), ...HEAPS]) {
-      const g = buildSoftVoxels(m, same, [0, 0, 0], 0.3)
+      const g = buildSoftVoxels(m, [0, 0, 0], 0.3)
       const filled = m.voxels.filter(Boolean).length
       expect(volume(g)).toBeLessThanOrEqual(filled + 1e-6)
       expect(volume(g)).toBeGreaterThan(filled * 0.7)
@@ -79,7 +78,7 @@ describe('soft-edged voxels', () => {
 
   it('draw a wall of two colours as one plane: nothing dips where the colours meet', () => {
     const wall = model([8, 8, 2], (_x, y) => 1 + (y % 2))
-    const g = buildSoftVoxels(wall, same, [0, 0, 0], 0.4)
+    const g = buildSoftVoxels(wall, [0, 0, 0], 0.4)
     const front = Array.from({ length: g.normal.length / 3 }, (_, i) => i).filter((i) => g.normal[i * 3 + 2]! > 0.999)
     expect(front.length).toBeGreaterThan(8)
     for (const i of front) expect(at(g, i)[2]).toBe(2)
@@ -93,7 +92,6 @@ describe('soft-edged voxels', () => {
   it('rounds a cube at its twelve edges and eight corners, and nothing past its bounds', () => {
     const g = buildSoftVoxels(
       model([3, 3, 3], () => 1),
-      same,
       [1.5, 0, 1.5],
       0.4,
     )
@@ -107,11 +105,32 @@ describe('soft-edged voxels', () => {
   it('takes the colour of the voxel a rounded edge belongs to', () => {
     const g = buildSoftVoxels(
       model([4, 1, 1], (x) => (x < 2 ? 1 : 2)),
-      same,
       [0, 0, 0],
       0.3,
     )
     for (let i = 0; i < g.position.length / 3; i++) expect(g.colorIndex[i] === 1 ? at(g, i)[0] <= 2 : at(g, i)[0] >= 2).toBe(true)
+  })
+
+  it('marks where two pieces meet flush, and only there', () => {
+    const g = buildSoftVoxels(
+      model([6, 1, 4], (x) => (x < 3 ? 1 : 2)),
+      [0, 0, 0],
+      0.3,
+      16,
+      true,
+    )
+    expect(g.seam).toHaveLength(g.position.length / 3)
+    g.seam!.forEach((s, i) => expect(s, at(g, i).join()).toBe(at(g, i)[0] === 3 ? 1 : 0))
+    expect(open(g)).toEqual([])
+    expect(
+      buildSoftVoxels(
+        model([6, 1, 4], () => 1),
+        [0, 0, 0],
+        0.3,
+        16,
+        true,
+      ).seam!.every((s) => s === 0),
+    ).toBe(true)
   })
 
   it('works each corner out once', () => {

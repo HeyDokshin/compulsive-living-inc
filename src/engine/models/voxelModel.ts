@@ -99,6 +99,12 @@ export interface GeometryData {
   /** Color index per vertex (resolved to RGB by the caller, so palettes can be swapped). */
   colorIndex: number[]
   index: number[]
+  /** What each vertex is made of (`HARD_SURFACES`; 0: a plain colour), where that was asked for. */
+  kind?: number[]
+  /** Soft things: 1 where two pieces meet flush, 0 a rounding's width away from it. */
+  seam?: number[]
+  /** Where each vertex is on its own surface (cloth laid out flat, a pole along its grain), voxels; else its position in the model. */
+  own?: { at: number[]; normal: number[] }
 }
 
 /**

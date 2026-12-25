@@ -50,7 +50,7 @@ describe('surfaces mapped by palette through the model library', () => {
     detail.material.onBeforeCompile(shader, {} as WebGLRenderer)
     expect(shader.vertexShader).toContain('vRimDistance=rimDistance')
     expect(shader.fragmentShader).toContain('hardSurfaceDetail(vSurfacePos')
-    expect(shader.fragmentShader).toContain('dFdx(surfaceDetail.y)')
+    expect(shader.fragmentShader).toContain('hardSurfaceDetail(vSurfacePos + surfaceDx')
     expect(shader.fragmentShader).toContain('vGlow')
   })
 
@@ -58,7 +58,8 @@ describe('surfaces mapped by palette through the model library', () => {
     const merged = mergeStill([{ geo: detail.geometry, at: { x: 10, y: 0, z: 1, rotY: Math.PI / 2 }, scale: 0.125 }])
     try {
       expect(merged.getAttribute('position').array).not.toEqual(detail.geometry.getAttribute('position').array)
-      expect(merged.getAttribute('surfacePosition').array).toEqual(detail.geometry.getAttribute('position').array)
+      // (in sixteenths of a block: two to this model's voxel)
+      expect([...merged.getAttribute('surfacePosition').array]).toEqual([...detail.geometry.getAttribute('position').array].map((v) => v * 2))
       expect(merged.getAttribute('surfaceNormal').array).toEqual(detail.geometry.getAttribute('normal').array)
     } finally {
       merged.dispose()

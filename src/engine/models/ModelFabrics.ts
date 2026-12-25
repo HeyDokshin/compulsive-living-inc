@@ -41,6 +41,8 @@ export class ModelFabrics {
     if (!f) return
     const weights = fabricWeights(colorIndex, def.palette, f)
     const surface = geo.getAttribute('hardSurface')
+    // (it already has one for every colour)
+    if (surface && !def.fabric) return
     if (surface) {
       for (let i = 0; i < colorIndex.length; i++) if (surface.getX(i)) weights.fill(0, i * 3, i * 3 + 3)
       if (!weights.some((weight) => weight > 0)) return

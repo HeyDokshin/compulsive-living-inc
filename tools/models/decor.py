@@ -679,6 +679,13 @@ EXTRA = {
     'decor:gift_box': ["gloss: { r: 0.3 }"],
 }
 
+# What the colour of a piece would not tell of its surface (the rest is guessed from it).
+SURFACE = {
+    'decor:armchair': " p: 'cloth', P: 'cloth', w: 'cloth' ",
+    'decor:gift_box': " p: 'plain', w: 'plain' ",
+    'decor:birdhouse': " p: 'wood' ",
+}
+
 # Things from tools/models/furniture.py, written as they are.
 SET = """\
   // painted by zones: a frame, planks, top · b quilt, shade, legs, fittings · c linen ('own': as in the picture)
@@ -710,6 +717,8 @@ with open(OUT, 'w') as fo:
         keys = ', '.join(f"{k}: '{v}'" for k, v in m.get('fabric', {}).items())
         fabric = f"    fabric: {{ keys: {{ {keys} }}, tile: 6, strength: 0.6, always: true }},\n" if keys else ''
         extra = ''.join(f'    {line},\n' for line in EXTRA.get(m['id'], []))
+        if 'surface:' not in extra and m.get('style') == 'blocks':
+            extra += f"    surface: {{{SURFACE.get(m['id'], '')}}},\n"
         if 'style' in m:
             extra = f"    style: '{m['style']}',\n" + extra
         fo.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n{pivot}    palette: {json.dumps(m['palette'])},\n{extra}{fabric}    layers: [\n")
