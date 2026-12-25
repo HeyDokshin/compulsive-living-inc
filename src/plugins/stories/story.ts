@@ -129,7 +129,7 @@ export function anyWayDone(s: ArcState, ways: readonly Way[], c: Circumstances):
         ? c.have(w.item ?? '') >= w.count
         : w.do === 'talk'
           ? done >= Math.min(w.count, c.neighbours)
-          : w.do === 'visit' && !c.reachable(w.place ?? '')
+          : w.do === 'visit' && !w.ending && !c.reachable(w.place ?? '')
             ? true
             : done >= w.count
     )

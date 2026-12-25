@@ -95,6 +95,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
     },
     time: { dayIndex: 7, claim: (key: string) => !claims.has(key) && !!claims.add(key) },
     world: { sizeX: 30, sizeZ: 30, seed: 24, surfaceY: () => 3, getBlock: () => 'core:grass' },
+    interiors: { current: null, roomAt: () => null, define: () => {} },
     engineConfig: { placement: { edge: 0 } },
     systems: {
       add: (s: { id: string; run: typeof visit }) => {
