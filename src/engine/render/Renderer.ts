@@ -416,7 +416,7 @@ export class Renderer {
     this.library.updateFur(ppb / 12)
     this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
     this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)
-    this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom)
+    this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom, ctx.dt)
     this.entityRenderer.render(ctx)
     this.sighting.show(this.renderer.domElement.height, this.sun.castShadow, this.lighting.square)
     this.active.cull()
@@ -495,7 +495,7 @@ export class Renderer {
 
   /** Compile what is in the scene and has not been yet, in the background where the browser can. Done when all can be drawn without a wait, or after `maxWait` seconds. */
   warmUp(maxWait: number): Promise<void> {
-    return compileScene(this, this.renderer, this.scene, this.iso.camera, this.active === this.island, maxWait)
+    return compileScene(this, this.renderer, this.scene, this.iso.camera, this.active === this.island ? this.entityRenderer : null, maxWait)
   }
 
   /** Island cells (x + z · sizeX) whose surface a plugin draws itself (`render.setFlat`). */

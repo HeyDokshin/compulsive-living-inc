@@ -366,6 +366,11 @@ export class ModelLibrary {
     )
   }
 
+  /** Done when every model asked for so far has loaded (or failed to). */
+  async settled(): Promise<void> {
+    await Promise.all(this.parsed.values())
+  }
+
   /** A still glTF thing's geometry (world units, standing on its middle) and picture, for a plugin that draws it its own way. */
   async meshParts(id: string, light = false): Promise<{ geometry: BufferGeometry; far: BufferGeometry | null; map: Texture | null } | null> {
     const got = await this.getModel(id)

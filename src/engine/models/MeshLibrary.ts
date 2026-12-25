@@ -16,9 +16,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
-import { CROWN_CHANNELS, crownField, leafHue } from './crown'
+import { CROWN_CHANNELS, leafHue } from './crown'
+import { CrownGrower } from './CrownGrower'
 import type { ModelDef } from './defs'
-import { leafMaterial } from './leafMaterial'
+import { keepLeaves, leafMaterial } from './leafMaterial'
 import { plainMaterial, type Drawn } from './plainMaterial'
 
 const ANISOTROPY = 4
@@ -44,6 +45,7 @@ export class MeshLibrary {
   private files = new Map<string, Promise<{ scene: Object3D; materials: Map<string, Material> }>>()
   private loaded: Array<{ scene: Object3D; materials: Map<string, Material> }> = []
   private epoch = 0
+  private grower = new CrownGrower()
 
   constructor(
     private uniforms: SceneUniforms,
@@ -60,10 +62,12 @@ export class MeshLibrary {
 
   dispose(): void {
     this.clear()
+    this.grower.dispose()
   }
 
   async load(spec: NonNullable<ModelDef['mesh']>): Promise<MeshModel> {
     const { scene, materials } = await this.file(spec.file)
+    const epoch = this.epoch
     const mesh = scene.getObjectByName(spec.node) as Mesh | undefined
     if (!mesh?.isMesh) throw new Error(`no mesh "${spec.node}" in "${spec.file}"`)
     const geometry = plainGeometry(mesh)
@@ -80,7 +84,8 @@ export class MeshLibrary {
     const lod = far && shaped(plainGeometry(far)).applyMatrix4(fit)
     const src = mesh.material as MeshStandardMaterial
     const tree = spec.leaf || spec.bark
-    const leafColor = tree ? this.growCrown(geometry, lod, src.map, !!spec.leaf) : undefined
+    const leafColor = tree ? await this.growCrown(geometry, lod, src.map, spec) : undefined
+    if (epoch !== this.epoch) return this.load(spec) // (the file was freed while the crown grew: from the new one)
     const mask = src.roughnessMap
     if (spec.paint && !mask) throw new Error(`no mask of zones in "${spec.file}"`)
     const [a = 0, b = 0, c = 0] = (mesh.userData.mean as number[] | undefined) ?? []
@@ -97,9 +102,15 @@ export class MeshLibrary {
     return { geometry, lod, leafColor, size: [size.x * k, size.y * k, size.z * k], material, map: src.map, normalMap: src.normalMap, mask, mean: [a, b, c] }
   }
 
-  /** Tell a tree's leaves from its bark (`crown.ts`), on it and on its light copy; the mean colour of the leaves. */
-  private growCrown(geometry: BufferGeometry, lod: BufferGeometry | undefined, map: Texture | null, leaves: boolean): [number, number, number] {
-    const of = (g: BufferGeometry, name: string) => g.getAttribute(name).array
+  /** Tell a tree's leaves from its bark (`crown.ts`), on it and on its light copy, and grow the single ones; the mean colour of the leaves. */
+  private async growCrown(
+    geometry: BufferGeometry,
+    lod: BufferGeometry | undefined,
+    map: Texture | null,
+    spec: NonNullable<ModelDef['mesh']>,
+  ): Promise<[number, number, number]> {
+    const leaves = !!spec.leaf
+    const of = (g: BufferGeometry, name: string) => g.getAttribute(name).array as Float32Array
     const count = geometry.getAttribute('position').count
     const leafy = new Float32Array(count)
     const mean: [number, number, number] = [0, 0, 0]
@@ -119,8 +130,18 @@ export class MeshLibrary {
       }
       for (let k = 0; k < 3; k++) mean[k]! /= Math.max(1e-6, sum)
     } else if (leaves) leafy.fill(1)
-    const crown = crownField({ position: of(geometry, 'position'), normal: of(geometry, 'normal'), leafy })
-    for (const g of [geometry, lod]) g?.setAttribute('crown', new BufferAttribute(crown(of(g, 'position'), of(g, 'normal')), CROWN_CHANNELS, true))
+    const grown = await this.grower.grow({
+      position: of(geometry, 'position'),
+      normal: of(geometry, 'normal'),
+      uv: geometry.hasAttribute('uv') ? of(geometry, 'uv') : undefined,
+      index: geometry.index!.array as Uint16Array | Uint32Array,
+      leafy,
+      lod: lod && { position: of(lod, 'position'), normal: of(lod, 'normal') },
+      leaves: leaves ? spec.leaves : undefined,
+    })
+    geometry.setAttribute('crown', new BufferAttribute(grown.crown, CROWN_CHANNELS, true))
+    if (lod && grown.lod) lod.setAttribute('crown', new BufferAttribute(grown.lod, CROWN_CHANNELS, true))
+    if (grown.leaves) keepLeaves(geometry, grown.leaves)
     return mean
   }
 

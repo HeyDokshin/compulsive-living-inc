@@ -5,7 +5,7 @@ import type { IsoCamera } from './IsoCamera'
 import { sightWindow } from './lodTransition'
 
 /** What is lower than this (blocks) hides nobody. */
-const LOW = 1.3
+export const HIDES_FROM = 1.3
 /** Half the width of who is looked at, and how wide the edge of a crown is where it starts to thin (blocks). */
 const BODY = 0.35
 const EDGE = 0.5
@@ -56,7 +56,7 @@ export class Sightline {
 
   /** How much something `high` and `wide` (its radius) at (x, y, z) stands in the way, 0…1. */
   hides(x: number, y: number, z: number, wide: number, high: number): number {
-    if (high < LOW) return 0
+    if (high < HIDES_FROM) return 0
     const { dx, dz } = this
     const len2 = dx * dx + dz * dz
     if (len2 < 1e-6) return 0

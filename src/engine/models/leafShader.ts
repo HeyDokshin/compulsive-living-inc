@@ -1,9 +1,12 @@
 /** The GLSL of a tree: its crown in the season's colours, its bark, and the single leaves on it seen close up. */
 import { CROWN_BEND, WIND_DELAY, WIND_DIR } from '../render/wind'
 import { SNOW_LIES_GLSL } from '../render/surfaceWeather'
+import { SIGHT_GLSL } from '../render/lodTransition'
 
-/** Leaves stand this share of their reach at their full size, then shrink into the crown. */
+/** The crown under the single leaves is dark this share of their reach, then less and less so. */
 const FULL_WITHIN = 0.6
+/** A leaf comes out in this share of the time all of them take, each in its turn: hardly any is ever seen half out. */
+const LEAF_OUT = 0.12
 /** How high snow lies on a crown (voxels). */
 const SNOW_HIGH = 0.75
 
@@ -13,6 +16,10 @@ attribute vec4 crown;
 attribute vec3 leafRoot;
 attribute vec4 leafUv;
 varying vec3 vLeafUv;
+#endif
+#if defined(USE_INSTANCING_COLOR) && (defined(LEAF_CARDS) || defined(SIGHT_WINDOW))
+#define CROWN_OPENS
+${SIGHT_GLSL}
 #endif
 uniform vec2 uNoon;
 uniform vec2 uLeafCards;
@@ -37,13 +44,29 @@ export const TREE_VERTEX = `
   #endif
   // (which side of the trunk it is by where it lies round it: the faces of a trunk of few would show, each its own)
   vMossSide = dot(fromFoot.xz / max(1e-4, length(fromFoot.xz)), uNoon);
-  // the single leaves come out as the camera comes near, and fold back into the crown farther off
+  // (the crown is darker under its single leaves: there are some as the camera comes near, none farther off)
   vLeafNear = uLeafCards.x * (1.0 - smoothstep(uLeafCards.y * ${FULL_WITHIN}, uLeafCards.y, distance(stands.xz, uCurveCenter.xz)));
   vec3 root = position;
   float lies = uWeatherOn > 0.5 && uSnow > 0.0 ? snowLies(crown.y * 2.0 - 1.0, stands.xz) * crown.x : 0.0;
   #ifdef LEAF_CARDS
     root = leafRoot;
     vLeafUv = vec3(leafUv.x * 2.0 - 1.0, leafUv.y, leafUv.z);
+    vLeafNear = 1.0;
+  #endif
+  #ifdef CROWN_OPENS
+    // where the crown opens round someone behind it, its leaves go whole, one after another, and only there
+    vec4 rootSeen = modelMatrix * instanceMatrix * vec4(root, 1.0);
+    float rootOff = dot(rootSeen.xz - uCurveCenter.xz, uCurveDir);
+    rootSeen.y -= uCurve * rootOff * rootOff;
+    float opens = instanceColor.x * sightOpen(projectionMatrix * viewMatrix * rootSeen);
+    #ifdef LEAF_CARDS
+      float left = (1.0 - opens) * instanceColor.y;
+      vLeafNear = smoothstep(0.0, ${LEAF_OUT}, left * (1.0 + ${LEAF_OUT}) - fract(leafUv.z * 13.7));
+    #else
+      vLeafNear *= 1.0 - opens;
+    #endif
+  #endif
+  #ifdef LEAF_CARDS
     // (where the snow is deep they lie pressed under it: it is lumpy with them)
     transformed = root + (transformed - root) * vLeafNear * (1.0 - 0.42 * lies);
   #endif
@@ -199,6 +222,13 @@ vec4 bark = vec4(0.5, 0.0, 0.0, 0.0);
     #endif
   }
   if (leafMask < 1.0) {
+   if (vCrown.z > 0.9 && leafMask <= 0.0) {
+    // sawn through (cutMesh.ts): fresh wood with its rings
+    #ifdef USE_MAP
+      float ring = 0.5 + 0.5 * sin(length(vMapUv) * 13.0 + leafNoise(vLeafAt * 1.3).x * 4.0);
+      own = mix(vec3(0.32, 0.17, 0.075), vec3(0.6, 0.39, 0.2), 0.35 + 0.65 * ring);
+    #endif
+   } else {
     // bark: cracks darker, ridges lighter (a pale bark is smoother)
     float pale = smoothstep(0.12, 0.4, dot(own, LUMA));
     if (treeFine > 0.0) {
@@ -207,15 +237,19 @@ vec4 bark = vec4(0.5, 0.0, 0.0, 0.0);
     }
     // the foot is dark with earth
     own *= mix(vec3(0.5, 0.46, 0.4), vec3(1.0), smoothstep(-0.2, 1.8, vLeafAt.y + bark.x * 0.8));
-    if (uTrunkMoss > 0.0) {
-      // moss low on it, in tufts, on the side the midday sun misses
-      float low = 1.0 - smoothstep(1.0, 9.0, vLeafAt.y);
-      float shade = smoothstep(-0.5, 0.6, -vMossSide);
-      float tufts = leafNoise(vLeafAt * 0.62).x * 0.55 + leafNoise(vLeafAt * 2.7 + 5.0).x * 0.3 + bark.x * 0.15;
-      float moss = smoothstep(-0.06, 0.26, low * (0.2 + 0.8 * shade) * uTrunkMoss - tufts * 0.8);
-      vec3 green = mix(vec3(0.13, 0.2, 0.05), vec3(0.3, 0.4, 0.13), leafNoise(vLeafAt * 5.5).x);
-      own = mix(own, green, moss * 0.85);
+    // moss low on it: first in the cracks, then in tufts; more of it on the side the midday sun misses, with no line
+    // where that side begins (the side says only how much, the tufts where)
+    float low = 1.0 - smoothstep(0.5, 9.5, vLeafAt.y);
+    if (uTrunkMoss * low > 0.0) {
+      vec3 at = vLeafAt + 1.6 * leafNoise(vLeafAt * 0.9 + 3.7).yzw;
+      float tufts = leafNoise(at * 0.5).x * 0.45 + leafNoise(at * 1.7 + 5.0).x * 0.33 + leafNoise(vLeafAt * 5.3 + 9.0).x * 0.22;
+      tufts = smoothstep(0.24, 0.76, tufts) * 0.7 + bark.x * 0.3;
+      float moss = smoothstep(-0.06, 0.4, low * (0.42 + 0.5 * smoothstep(-1.0, 1.0, -vMossSide)) * uTrunkMoss * 1.25 - tufts * 0.8);
+      vec3 green = mix(vec3(0.12, 0.19, 0.05), vec3(0.3, 0.4, 0.13), leafNoise(vLeafAt * 5.5).x);
+      // (the bark's light and dark go on under it)
+      own = mix(own, green * mix(0.6, 1.2, smoothstep(0.1, 0.85, bark.x)), moss * 0.85);
     }
+   }
   }
   diffuseColor.rgb = mix(own, leaves, leafMask);
 }

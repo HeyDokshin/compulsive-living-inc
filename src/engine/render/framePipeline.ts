@@ -210,28 +210,30 @@ export class Resolution {
 
 /**
  * Compile the scene's materials now (in the background where the browser can), for the target the pipeline draws the
- * scene into: of `all` in it, what is hidden too, or only of what is shown (in a room, whose lamps make every program
- * another one, the hidden island would double the work). Resolves when they are ready, or after `maxWait` seconds. The
- * programs stay (see programs.ts).
+ * scene into: on the `island` of all there is in it, once the models of what stands there have loaded, what is hidden
+ * too; or only of what is shown (in a room, whose lamps make every program another one, the hidden island would double
+ * the work). Resolves when they are ready, or after `maxWait` seconds. The programs stay (see programs.ts).
  */
 export async function compileScene(
   host: PipelineHost,
   renderer: WebGLRenderer,
   scene: Scene,
   camera: IsoCamera['camera'],
-  all: boolean,
+  island: { prepare(): Promise<void> } | null,
   maxWait: number,
 ): Promise<void> {
+  const late = new Promise<void>((done) => setTimeout(done, maxWait * 1000))
+  if (island) await Promise.race([island.prepare(), late]).catch((e: unknown) => log.warn('models of the island:', e))
   const target = renderer.getRenderTarget()
   if (host.pipeline === 'hdr' && host.hdr) renderer.setRenderTarget(host.hdr.sceneTarget)
   else if (host.pipeline === 'classic' && host.postfx) renderer.setRenderTarget(host.postfx.sceneTarget)
   try {
     // (three goes over all of what it is given, shown or not; the lights are the scene's)
     const shown = { traverse: (fn: (o: Object3D) => void) => scene.traverseVisible(fn), traverseVisible: () => {} }
-    const ready = all ? renderer.compileAsync(scene, camera) : renderer.compileAsync(shown as unknown as Object3D, camera, scene)
+    const ready = island ? renderer.compileAsync(scene, camera) : renderer.compileAsync(shown as unknown as Object3D, camera, scene)
     renderer.setRenderTarget(target)
     keepPrograms(renderer)
-    await Promise.race([ready, new Promise((done) => setTimeout(done, maxWait * 1000))])
+    await Promise.race([ready, late])
   } catch (e) {
     renderer.setRenderTarget(target)
     log.warn('shader warm-up:', e) // (they are compiled when first drawn then)

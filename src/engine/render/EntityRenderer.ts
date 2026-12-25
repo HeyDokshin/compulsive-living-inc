@@ -1,6 +1,17 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { FinishMaterials } from '../models/finishMaterial'
-import { BoxGeometry, CanvasTexture, type InstancedMesh, Mesh, type Material, MeshLambertMaterial, SRGBColorSpace, type Object3D, type Scene } from 'three'
+import {
+  BoxGeometry,
+  CanvasTexture,
+  Group,
+  type InstancedMesh,
+  Mesh,
+  type Material,
+  MeshLambertMaterial,
+  SRGBColorSpace,
+  type Object3D,
+  type Scene,
+} from 'three'
 import { furOf } from '../models/skinFur'
 import { setFurBudget } from './furLod'
 import { countNodes, disposeGhost, Ghosts } from './ghost'
@@ -13,7 +24,7 @@ import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
 import { lodFurShells, TREE_LOD_DISTANCE } from './lod'
-import { advanceLod, type LodState } from './lodTransition'
+import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { LeavingViews } from './LeavingViews'
@@ -63,6 +74,8 @@ export class EntityRenderer {
     this.walkers = walkerQuery(entities)
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
     this.batches = new ModelBatches(uniforms, scene, library)
+    this.waiting.visible = false
+    scene.add(this.waiting)
     // things leave softly: the view shrinks away instead of vanishing
     this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
       this.farMeshes.delete(e)
@@ -147,9 +160,29 @@ export class EntityRenderer {
   lodTransition = 0
   /** Trees this near (blocks) show the single leaves of their crowns; 0: none do. */
   leafReach = 0
+  /** Seconds they take to come out, or to go. */
+  leafTime = 0
   /** Light copies of rich things are drawn from this far off (blocks). */
   lodDistance = TREE_LOD_DISTANCE
   focusZ = 0
+
+  /** Everything on the island that is drawn in batches, made before it comes into view (what stands far off as well). Done when their models have loaded. */
+  prepare(): Promise<void> {
+    for (const e of this.models) if (this.batched(e.model)) this.batches.prepare(e.model)
+    for (const spec of this.expected)
+      if (this.batched(spec)) this.batches.prepare(spec)
+      else if (!this.waiting.getObjectByName(spec.ref ?? '')) this.waiting.add(this.create(spec))
+    return this.library.settled()
+  }
+
+  /** What may come onto the island at any moment (what a felled tree leaves): made ready with what stands there. */
+  readonly expected = new Set<ModelSpec>()
+  /** …and one of each that is drawn by itself, never shown: a program is compiled for what is in the scene. */
+  private readonly waiting = new Group()
+
+  private batched(spec: ModelSpec): boolean {
+    return spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
+  }
 
   render(ctx: TickContext): void {
     this.frame++
@@ -163,8 +196,7 @@ export class EntityRenderer {
     this.blobs.begin()
     for (const e of this.models) {
       const spec = e.model
-      const batched =
-        spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
+      const batched = this.batched(spec)
       if (!e.view && !batched) {
         const view = this.create(spec)
         this.scene.add(view)
@@ -257,7 +289,8 @@ export class EntityRenderer {
           const tall = away ? off.tall : 1
           const by = away ? off.size : 1
           const { far, blend } = state
-          this.batches.place(spec, px, py, pz, rotY, tilt, far, blend, shown !== Shown.Shadow, shown !== Shown.Picture, tall, thin, by, dist < this.leafReach)
+          const leaves = advanceLeaves(state, dist, this.leafReach, ctx.dt, this.leafTime)
+          this.batches.place(spec, px, py, pz, rotY, tilt, far, blend, shown !== Shown.Shadow, shown !== Shown.Picture, tall, thin, by, leaves)
         }
       } else if (view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
@@ -277,7 +310,7 @@ export class EntityRenderer {
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
     }
     for (const p of this.props) {
-      const near = Math.hypot(p.x - this.focusX, p.z - this.focusZ) < this.leafReach
+      const near = Number(Math.hypot(p.x - this.focusX, p.z - this.focusZ) < this.leafReach)
       this.batches.place(p.model, p.x, p.y, p.z, p.rotY, p.lean, false, 0, true, true, p.tall, 0, p.size, near)
     }
     this.batches.end()
@@ -376,6 +409,12 @@ export class EntityRenderer {
       this.entities.world.removeComponent(e, 'view')
     }
     this.batches.clear()
+    this.forgetWaiting()
+  }
+
+  private forgetWaiting(): void {
+    for (const view of this.waiting.children) disposeView(view)
+    this.waiting.clear()
   }
 
   create(spec: ModelSpec): Object3D {
@@ -427,6 +466,8 @@ export class EntityRenderer {
       this.entities.world.removeComponent(e, 'view')
     }
     this.leaving.dispose()
+    this.forgetWaiting()
+    this.waiting.removeFromParent()
     this.arriving.clear()
     this.born.length = 0
     this.batches.dispose()
