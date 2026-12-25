@@ -75,7 +75,7 @@ describe('stretched canvas', () => {
     const d = buildCanvas(def.canvas!, chars, [0, 0, 0])
     expect(Math.min(...d.colorIndex)).toBeGreaterThan(0)
     expect(flipped(d) / (d.index.length / 3)).toBeLessThan(0.01)
-    expect(d.index.length / 3).toBeLessThan(10000)
+    expect(d.index.length / 3).toBeLessThan(7000)
     const [w, depth] = [def.layers![0]![0]!.length, def.layers![0]!.length]
     for (let i = 0; i < d.position.length; i += 3) {
       expect(d.position[i]!).toBeGreaterThan(-2)

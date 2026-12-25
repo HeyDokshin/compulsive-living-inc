@@ -59,6 +59,8 @@ const unit = (a: P3): P3 => {
 
 /** Where along a strip its columns stand: close together by its seams. */
 const COLUMNS = [0, 0.07, 0.3, 0.5, 0.7, 0.93, 1]
+/** The same from inside, where nobody looks for stitches. */
+const INSIDE = [0, 0.3, 0.5, 0.7, 1]
 
 /** Build it, positions relative to `pivot`; `chars` are the palette's characters in order. */
 export function buildCanvas(def: Canvas, chars: readonly string[], pivot: P3): GeometryData {
@@ -103,17 +105,18 @@ export function buildCanvas(def: Canvas, chars: readonly string[], pivot: P3): G
       return m[0] * out0[0] + m[1] * out0[1] + m[2] * out0[2] < 0 ? [-m[0], -m[1], -m[2]] : m
     }
     for (const side of [1, -1]) {
+      const columns = side > 0 ? COLUMNS : INSIDE
       for (let i = 0; i < n; i++) {
         const color = colorOf(s.strips[i]!)
         const rows: number[][] = []
         for (let r = 0; r <= s.rows; r++) {
           const v = r / s.rows
           rows.push(
-            COLUMNS.map((t) => {
+            columns.map((t) => {
               // (never quite on the seam: a scallop starts anew there)
               const u = (i + Math.min(1 - 1e-6, t)) / n
               const m = normalAt(u, v)
-              const edge = (t === 0 && i > 0) || (t === 1 && i < n - 1) ? 1 : 0
+              const edge = side > 0 && ((t === 0 && i > 0) || (t === 1 && i < n - 1)) ? 1 : 0
               return vertex(
                 add(at(u, v), m, (side * s.thickness) / 2),
                 [m[0] * side, m[1] * side, m[2] * side],
@@ -127,7 +130,7 @@ export function buildCanvas(def: Canvas, chars: readonly string[], pivot: P3): G
           )
         }
         for (let r = 0; r < s.rows; r++)
-          for (let k = 0; k + 1 < COLUMNS.length; k++) {
+          for (let k = 0; k + 1 < columns.length; k++) {
             const [p, q, x, y] = [rows[r]![k]!, rows[r]![k + 1]!, rows[r + 1]![k + 1]!, rows[r + 1]![k]!]
             if (side > 0) out.index.push(p, y, x, p, x, q)
             else out.index.push(p, x, y, p, q, x)

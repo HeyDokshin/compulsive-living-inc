@@ -80,13 +80,13 @@ TENT = '''\
     // cloth on two crossed poles at either end, a ridge pole across them
     canvas: {
       sheets: [
-        { strips: 'BcBcB', corners: [[18, 22.4, 0.6], [18, 22.4, 33.2], [0.8, 0.3, 33.4], [0.8, 0.3, 0.4]], sag: [1.5, -0.9, 0], folds: { count: 6.5, depth: 0.42 }, rows: 12 },
-        { strips: 'BcBcB', corners: [[18, 22.4, 33.2], [18, 22.4, 0.6], [35.2, 0.3, 0.4], [35.2, 0.3, 33.4]], sag: [-1.5, -0.9, 0], folds: { count: 6.5, depth: 0.42, shift: 0.3 }, rows: 12 },
+        { strips: 'BcBcB', corners: [[18, 22.4, 0.6], [18, 22.4, 33.2], [0.8, 0.3, 33.4], [0.8, 0.3, 0.4]], sag: [1.5, -0.9, 0], folds: { count: 6.5, depth: 0.42 }, rows: 8 },
+        { strips: 'BcBcB', corners: [[18, 22.4, 33.2], [18, 22.4, 0.6], [35.2, 0.3, 0.4], [35.2, 0.3, 33.4]], sag: [-1.5, -0.9, 0], folds: { count: 6.5, depth: 0.42, shift: 0.3 }, rows: 8 },
         // the front, drawn open, and the back
-        { strips: 'ccc', corners: [[17.5, 20.6, 31.6], [18, 21.2, 31.6], [13.2, 0.2, 32.2], [3, 0.2, 31.4]], sag: [1.6, -0.9, -0.5], folds: { count: 3.5, depth: 0.5 }, rows: 9 },
-        { strips: 'ccc', corners: [[18, 21.2, 31.6], [18.5, 20.6, 31.6], [33, 0.2, 31.4], [22.8, 0.2, 32.2]], sag: [-1.6, -0.9, -0.5], folds: { count: 3.5, depth: 0.5, shift: 0.5 }, rows: 9 },
-        { strips: 'ccc', corners: [[18.5, 20.6, 2], [18, 21.2, 2], [18, 0.2, 2.2], [33, 0.2, 2.2]], sag: [-1.6, -0.9, 0.3], folds: { count: 3, depth: 0.4 }, rows: 9 },
-        { strips: 'ccc', corners: [[18, 21.2, 2], [17.5, 20.6, 2], [3, 0.2, 2.2], [18, 0.2, 2.2]], sag: [1.6, -0.9, 0.3], folds: { count: 3, depth: 0.4 }, rows: 9 },
+        { strips: 'ccc', corners: [[17.5, 20.6, 31.6], [18, 21.2, 31.6], [13.2, 0.2, 32.2], [3, 0.2, 31.4]], sag: [1.6, -0.9, -0.5], folds: { count: 3.5, depth: 0.5 }, rows: 6 },
+        { strips: 'ccc', corners: [[18, 21.2, 31.6], [18.5, 20.6, 31.6], [33, 0.2, 31.4], [22.8, 0.2, 32.2]], sag: [-1.6, -0.9, -0.5], folds: { count: 3.5, depth: 0.5, shift: 0.5 }, rows: 6 },
+        { strips: 'ccc', corners: [[18.5, 20.6, 2], [18, 21.2, 2], [18, 0.2, 2.2], [33, 0.2, 2.2]], sag: [-1.6, -0.9, 0.3], folds: { count: 3, depth: 0.4 }, rows: 6 },
+        { strips: 'ccc', corners: [[18, 21.2, 2], [17.5, 20.6, 2], [3, 0.2, 2.2], [18, 0.2, 2.2]], sag: [1.6, -0.9, 0.3], folds: { count: 3, depth: 0.4 }, rows: 6 },
         // dusk inside, and the ground sheet
         { strips: 'd', corners: [[17.6, 20.6, 28], [18.4, 20.6, 28], [31, 0.3, 28], [5, 0.3, 28]], rows: 2 },
         { strips: 'fff', corners: [[2.2, 0.35, 2.4], [33.8, 0.35, 2.4], [33.8, 0.35, 32], [2.2, 0.35, 32]], thickness: 0.5, rows: 2 },
