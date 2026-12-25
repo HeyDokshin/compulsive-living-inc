@@ -3,7 +3,7 @@
  * comes indoors, and a save made indoors and opened later, do to the island what they would have done outdoors.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allWith, go, HOME, kept, lawn, reopen, wholeIsland, type Whole } from '../helpers/wholeIsland'
+import { allWith, go, HOME, kept, lawn, player, reopen, wholeIsland, type Whole } from '../helpers/wholeIsland'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -160,4 +160,27 @@ describe('a save made in the house', () => {
     for (const [part, ...at] of out) expect([part, at.length]).toEqual([part, 1])
     expect(await sited(HOME)).toEqual(out)
   }, 120_000)
+
+  it('keeps the paths worn by walking', async () => {
+    const g = await wholeIsland(5)
+    g.tick(30)
+    const at = lawn(g, 5)
+    const wear = () => (g.services.get('trails:wear') as { at(x: number, z: number): number }).at(at.x + 2, at.z + 2)
+    const t = player(g).transform
+    for (let i = 0; i < 90; i++) {
+      Object.assign(t, { x: at.x + 1.5 + (i % 3), y: at.y, z: at.z + 2.5 })
+      g.tick()
+    }
+    const worn = wear()
+    expect(worn).toBeGreaterThan(0.3)
+    go(g, HOME)
+    await reopen(g)
+    // written again before anybody went out: still the island's record
+    const { sizeX, wear: runs } = kept<{ sizeX: number; wear: string }>(g, 'trails')
+    expect({ sizeX, empty: runs === '' }).toEqual({ sizeX: 128, empty: false })
+    await reopen(g)
+    go(g, null)
+    g.tick(5)
+    expect(wear()).toBeCloseTo(worn, 1)
+  }, 60_000)
 })
