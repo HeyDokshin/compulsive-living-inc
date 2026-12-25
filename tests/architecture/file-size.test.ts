@@ -34,7 +34,7 @@ const KNOWN: Record<string, number> = {
 
 /** What the list held when it was last made shorter: the files on it, and their ceilings added up. Both only go down. */
 const LISTED = 16
-const CEILINGS = 13330
+const CEILINGS = 13170
 
 describe('file size', () => {
   const sizes = new Map<string, number>()
@@ -61,7 +61,11 @@ describe('file size', () => {
   })
 
   it('adds nothing to the list, and raises no ceiling', () => {
-    expect(Object.keys(KNOWN).length).toBeLessThanOrEqual(LISTED)
-    expect(Object.values(KNOWN).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(CEILINGS)
+    // (exactly: a pin above the list would leave room to raise a ceiling by as much)
+    expect(Object.keys(KNOWN).length, 'the list only gets shorter; then lower LISTED too').toBe(LISTED)
+    expect(
+      Object.values(KNOWN).reduce((a, b) => a + b, 0),
+      'this only goes down: after lowering a ceiling, lower CEILINGS to the sum',
+    ).toBe(CEILINGS)
   })
 })
