@@ -111,7 +111,7 @@ export default definePlugin({
           moved: [to.thing],
           action: ctx.via === 'click' ? 'player:click' : 'player:use',
           pointed: ctx.via === 'click',
-          slide: { at: 0, back: false },
+          slide: { at: 0, back: false, past: 0 },
           way: 0,
           stuck: false,
           from: { x, y, z },
@@ -193,7 +193,11 @@ export default definePlugin({
             // straight on, without a stop between two steps
             if (held && !p.slide.back && wish(p, at) === way) {
               place(p, at, to, near, 0)
-              if (start(p, way, at, to)) back = -way * cfg.step
+              const { past } = p.slide
+              if (start(p, way, at, to)) {
+                p.slide.at = past
+                back = way * cfg.step * (past - 1)
+              }
             }
           }
           // (gone back, its place is behind what is shown, not ahead of it)

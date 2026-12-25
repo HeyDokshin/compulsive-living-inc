@@ -22,15 +22,22 @@ describe('pushing', () => {
   })
 
   it('comes to rest in a cell: the one ahead, or the one it left', () => {
-    const on: Slide = { at: 0, back: false }
+    const on: Slide = { at: 0, back: false, past: 0 }
     expect(slide(on, 0.5, true, 2)).toBe(false)
     expect(slide(on, 0.1, false, 2)).toBe(false)
     expect(on.at).toBeCloseTo(0.7)
     expect(slide(on, 0.2, false, 2)).toBe(true)
     expect(on.at).toBe(1)
-    const off: Slide = { at: 0.2, back: true }
+    const off: Slide = { at: 0.2, back: true, past: 0 }
     expect(slide(off, 0.05, false, 2)).toBe(false)
     expect(slide(off, 0.05, false, 2)).toBe(true)
     expect(off.at).toBe(0)
+  })
+
+  it('keeps what is left of a tick for the next step, so that it goes on evenly', () => {
+    const on: Slide = { at: 0.9, back: false, past: 0 }
+    expect(slide(on, 0.15, true, 2)).toBe(true)
+    expect(on.at).toBe(1)
+    expect(on.past).toBeCloseTo(0.05)
   })
 })
