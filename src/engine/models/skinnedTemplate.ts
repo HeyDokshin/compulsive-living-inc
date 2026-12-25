@@ -2,7 +2,6 @@
 import type { SceneUniforms } from '../render/SceneUniforms'
 import {
   AnimationMixer,
-  Group,
   MeshLambertMaterial,
   SRGBColorSpace,
   Vector3,
@@ -21,6 +20,7 @@ import { withFormShade } from '../render/characterMaterial'
 import { type Overlay } from './moves'
 import { fitRootMotion, strideOf } from './rootMotion'
 import { FEET } from './footPlacement'
+import { handOf } from './hands'
 import type { Template } from './skinnedTypes'
 
 export function disposeTemplate(t: Template): void {
@@ -110,46 +110,14 @@ export const LEAN: typeof BREATH = { spine001: [0, 0, -5], spine002: [0, 0, -5],
 export const PITCH: typeof BREATH = { spine001: [5, 0, 0], spine002: [5, 0, 0], spine005: [-8, 0, 0] }
 export const GLANCE: typeof BREATH = { spine002: [0, 1.5, 0], spine004: [0, 3, 0], spine005: [0, 7, 0] }
 export const SWAY: typeof BREATH = { spine001: [0, 0, 6], spine002: [0, 0, 4], spine005: [0, 0, -7] }
-/** From the wrist to the middle of the palm (rig voxels). */
-const PALM = 0.75
-const HAND_NAMES = ['handR', 'RightHand', 'mixamorigRightHand', 'hand_r']
-
-export const handOf = (body: Object3D): Object3D | undefined => HAND_NAMES.map((n) => body.getObjectByName(n)).find((o) => !!o)
-
 /** What undoes the right hand's turn when standing with the overlays `over` on. */
 export function handTurn(scene: Object3D, stand: ReadonlyMap<string, Quaternion>, over: readonly Overlay[]): Quaternion {
   const out = new Quaternion()
   for (let o: Object3D | null = handOf(scene) ?? null; o; o = o.parent) {
     const name = o.name
-    const turn = over.find((v) => v.bone === name)?.turn
-    if (turn) out.premultiply(turn)
+    // (laid one over the other: the last is the nearest to the hand)
+    for (let i = over.length - 1; i >= 0; i--) if (over[i]!.bone === name) out.premultiply(over[i]!.turn)
     out.premultiply(stand.get(name) ?? o.quaternion)
   }
   return out.invert()
-}
-
-/**
- * Held items hang off a part named `armR` in rig voxel units (1/12 of a block): give the right hand
- * such a part, so tools sit in the fist of a skinned character as they do on a rig.
- */
-export function addHandSocket(body: Object3D, t: Template): void {
-  // three.js drops dots and colons from node names: Blender's `hand.R` is `handR`, Mixamo's `mixamorig:RightHand` is `mixamorigRightHand`
-  const hand = handOf(body)
-  if (!hand) return
-  const unscale = new Group()
-  unscale.scale.setScalar(1 / t.scale)
-  const rigScale = new Group()
-  rigScale.scale.setScalar(1 / 12)
-  // the palm, up the bone towards the fingers; turned so that the character's axes are the thing's
-  const palm = new Group()
-  palm.position.y = PALM
-  palm.quaternion.copy(t.grip)
-  const arm = new Group()
-  arm.name = 'armR'
-  // a rig's arm has its fist at (0, -3.4, 0.4): put that on the palm
-  arm.position.set(0, 3.4, -0.4)
-  hand.add(unscale)
-  unscale.add(rigScale)
-  rigScale.add(palm)
-  palm.add(arm)
 }

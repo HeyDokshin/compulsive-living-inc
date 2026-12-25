@@ -1,6 +1,7 @@
 /** What a skinned character is loaded into, and what its view plays. */
 import type { AnimationClip, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
+import type { Fist } from './fist'
 import type { FootGround } from './footPlacement'
 import type { Hanging } from './softParts'
 
@@ -54,6 +55,8 @@ export interface Template {
   hits: Record<string, number>
   /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
   hold: Overlay[]
+  /** The arms kept off a wide body, always. */
+  arms?: Overlay[]
   grab: Overlay[]
   breath: Overlay[]
   /** Into a turn to the left, forward (speeding up), a look to the left, the weight on the left leg. */
@@ -65,6 +68,10 @@ export interface Template {
   soft: Hanging[]
   /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */
   grip: Quaternion
+  /** The hands that close (a file whose hands could be measured); the palm turned up under a small thing; the arm let down with one that hangs. */
+  fists?: { right?: Fist; left?: Fist }
+  tray?: { turn: Overlay[]; grip: Quaternion }
+  hang?: { turn: Overlay[]; grip: Quaternion }
 }
 
 /** How animations blend (`render.characters` in the engine config), seconds. */

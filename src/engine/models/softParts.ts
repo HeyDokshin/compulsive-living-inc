@@ -18,6 +18,8 @@ export interface Hanging {
   freq: number
   damp: number
   most: number
+  /** How far the body it carries reaches below its end (the file's units, at rest): so far over the ground it stays. */
+  under?: number
 }
 
 /** How much of the body at (x, y, z) (bind pose, the file's units) goes with a part: 0…1. */
@@ -72,27 +74,51 @@ export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Hangi
     const tip = new Vector3(...part.to).applyMatrix4(place).sub(bone.position)
     parent.add(bone)
     bone.updateMatrixWorld(true)
-    for (const mesh of meshes) take(mesh, parent as Bone, bone, part, inScene)
-    out.push({ object: bone, tip, freq: part.freq, damp: part.damp, most: part.most })
+    let low = part.to[1]
+    for (const mesh of meshes) low = Math.min(low, take(mesh, parent as Bone, bone, part, inScene))
+    out.push({ object: bone, tip, freq: part.freq, damp: part.damp, most: part.most, under: part.to[1] - low })
   }
   return out
 }
 
-function take(mesh: SkinnedMesh, parent: Bone, bone: Bone, part: SoftPart, inScene: Matrix4): void {
+/** Returns how low the skin that went with it reaches. */
+function take(mesh: SkinnedMesh, parent: Bone, bone: Bone, part: SoftPart, inScene: Matrix4): number {
+  let low = Infinity
+  // where the file's vertices are, in the character's axes
+  giveSkin(mesh, parent, bone, new Matrix4().multiplyMatrices(inScene, parent.matrixWorld), (x, y, z) => {
+    const share = softShare(part, x, y, z)
+    if (share > 0.5) low = Math.min(low, y)
+    return share
+  })
+  return low
+}
+
+/** Hand the skin that `parent` holds over to `bone`, a new child of it: `share` of it by the place in the parent's axes (times `scale`). */
+export function boneShare(mesh: SkinnedMesh, parent: Bone, bone: Bone, scale: number, share: (x: number, y: number, z: number) => number): void {
+  const held = mesh.skeleton.bones.indexOf(parent)
+  const { skinIndex, skinWeight } = mesh.geometry.attributes
+  giveSkin(mesh, parent, bone, new Matrix4().makeScale(scale, scale, scale), (x, y, z, i) => {
+    let own = 0
+    for (let c = 0; c < 4; c++) if (skinIndex!.getComponent(i, c) === held) own += skinWeight!.getComponent(i, c)
+    return own > 0 ? own * share(x, y, z) : 0
+  })
+}
+
+/** Give `mesh` one more bone, with the `share` of each vertex that goes with it. `to`: from the parent's axes to those of `share`. */
+function giveSkin(mesh: SkinnedMesh, parent: Bone, bone: Bone, to: Matrix4, share: (x: number, y: number, z: number, i: number) => number): void {
   const { skeleton, geometry } = mesh
   const held = skeleton.bones.indexOf(parent)
   if (held < 0) return
   const index = own(geometry.getAttribute('skinIndex') as BufferAttribute, Uint16Array)
   const weight = own(geometry.getAttribute('skinWeight') as BufferAttribute, Float32Array)
   const position = geometry.getAttribute('position')
-  // where the file's vertices are, in the character's axes
-  const toScene = new Matrix4().multiplyMatrices(inScene, parent.matrixWorld).multiply(skeleton.boneInverses[held]!).multiply(mesh.bindMatrix)
+  const place = new Matrix4().multiplyMatrices(to, skeleton.boneInverses[held]!).multiply(mesh.bindMatrix)
   const v = new Vector3()
   const slot = skeleton.bones.length
   for (let i = 0; i < position.count; i++) {
-    v.fromBufferAttribute(position, i).applyMatrix4(toScene)
-    const share = softShare(part, v.x, v.y, v.z)
-    if (share > 0) handOver(index, weight, i, slot, share)
+    v.fromBufferAttribute(position, i).applyMatrix4(place)
+    const goes = share(v.x, v.y, v.z, i)
+    if (goes > 0) handOver(index, weight, i, slot, goes)
   }
   geometry.setAttribute('skinIndex', index)
   geometry.setAttribute('skinWeight', weight)

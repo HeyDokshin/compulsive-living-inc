@@ -11,6 +11,8 @@ const PUT = 0.6
 /** Share of its own speed the air takes off a part: a tail streams a little behind a runner. */
 const AIR = 0.12
 const RAD = Math.PI / 180
+/** What drags along the ground stays so far above it (blocks). */
+const CLEAR = 0.006
 
 interface Swing extends Hanging {
   /** Its own turn on what it hangs on, and where its end points then (a unit, in that thing's axes). */
@@ -61,6 +63,7 @@ export class SoftMotion {
     const fresh = this.fresh || this.root.distanceTo(this.was) > Math.max(PUT, TOP_SPEED * time)
     this.was.copy(this.root)
     this.fresh = false
+    const scale = this.body.matrixWorld.getMaxScaleOnAxis()
     let on: Object3D | null = null
     for (const s of this.swings) {
       const parent = s.object.parent
@@ -69,6 +72,10 @@ export class SoftMotion {
       on = parent
       this.pivot.copy(s.object.position).applyMatrix4(parent.matrixWorld)
       this.now.copy(s.object.position).add(s.tip).applyMatrix4(parent.matrixWorld)
+      // a tail lies on the ground, not in it (also when one crouches)
+      const floor = this.root.y + (s.under ?? 0) * scale + CLEAR
+      const sinks = !fresh && s.under !== undefined && this.now.y < floor
+      if (sinks) this.now.y = floor
       if (fresh) {
         s.end.copy(this.now)
         s.still.copy(this.now)
@@ -77,6 +84,7 @@ export class SoftMotion {
         continue
       }
       if (time > 0) this.swing(s, time)
+      if (sinks && s.end.y < floor) s.end.y = floor
       // where the end is, in the parent's axes: turn the part to it, so far
       this.back.copy(parent.matrixWorld).invert()
       this.moved.copy(s.end).applyMatrix4(this.back).sub(s.object.position).normalize()

@@ -8,23 +8,10 @@ import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
+import { HANG, addFists, addHandSocket, trayTurn } from './hands'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
-import {
-  THIGH,
-  BREATH,
-  GLANCE,
-  LEAN,
-  PITCH,
-  SWAY,
-  addHandSocket,
-  borrowClips,
-  disposeTemplate,
-  handTurn,
-  measureStride,
-  plain,
-  rootBone,
-} from './skinnedTemplate'
+import { THIGH, BREATH, GLANCE, LEAN, PITCH, SWAY, borrowClips, disposeTemplate, handTurn, measureStride, plain, rootBone } from './skinnedTemplate'
 import type { Blending, Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 
@@ -211,6 +198,7 @@ export class SkinnedLibrary {
       }
       const pose = standing(scene, idle)
       const hold = overlays(scene, pose, holding)
+      const arms = k.arms ? overlays(scene, pose, { upper_armR: [0, 0, -k.arms[0]], upper_armL: [0, 0, k.arms[1]] }) : []
       const grab = overlays(scene, pose, grabbing)
       const breath = overlays(scene, pose, BREATH)
       const lean = overlays(scene, pose, LEAN)
@@ -218,17 +206,23 @@ export class SkinnedLibrary {
       const glance = overlays(scene, pose, GLANCE)
       const sway = overlays(scene, pose, SWAY)
       // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
-      const grip = handTurn(scene, pose.stand, hold)
+      const grip = handTurn(scene, pose.stand, [...arms, ...hold])
+      const up = trayTurn(scene)
+      const tray = { turn: up, grip: handTurn(scene, pose.stand, [...arms, ...hold, ...up]) }
+      const down = overlays(scene, pose, HANG)
+      const hang = { turn: down, grip: handTurn(scene, pose.stand, [...arms, ...down]) }
       const scale = k.height / Math.max(0.01, size.y)
       const walkStride = measureStride(scene, clips.get(roles.walk ?? 'walk')) * scale
       const runStride = measureStride(scene, clips.get(roles.run ?? 'run')) * scale
       // (last: the clips and moves above are for the bones of the file)
       const soft = addSoftBones(scene, k.soft ?? [])
+      const fists = addFists(scene, scale)
       return {
         scene,
         clips,
         hits,
         hold,
+        arms,
         grab,
         breath,
         lean,
@@ -237,6 +231,9 @@ export class SkinnedLibrary {
         sway,
         soft,
         grip,
+        tray,
+        hang,
+        fists,
         scale,
         sole: bounds.min.y,
         roles,
