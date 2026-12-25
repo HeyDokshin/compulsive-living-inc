@@ -13,8 +13,19 @@ export interface Corner {
    * through; `patch`: a piece of its own (`tris`).
    */
   kind: 'pass' | 'edge' | 'patch'
-  /** Nine numbers a triangle: its corners; then nine: their normals; and the filled voxel (0…7) it belongs to. */
-  tris: Array<{ at: number[]; normal: number[]; owner: number }>
+  tris: Tri[]
+  /** The same piece cut along the borders of the voxels, for where they have different colours: no triangle lies on two of them. */
+  cut: Tri[]
+}
+
+export interface Tri {
+  /** Nine numbers: its corners; then nine: their normals. */
+  at: number[]
+  normal: number[]
+  /** The filled voxel (0…7) it belongs to. */
+  owner: number
+  /** The axes (bits 1, 2, 4) along which the surface runs on level from its voxel to the next one. */
+  level: number
 }
 
 type P3 = readonly [number, number, number]
@@ -130,7 +141,7 @@ function closeLoop(loop: Knot[]): Array<[number, number, number]> {
 }
 
 function work(config: number): Corner {
-  if (config === 0 || config === 255) return { kind: 'pass', tris: [] }
+  if (config === 0 || config === 255) return { kind: 'pass', tris: [], cut: [] }
   const runs: Knot[][] = []
   let rounded = 0
   for (const axis of [0, 1, 2] as const)
@@ -139,14 +150,15 @@ function work(config: number): Corner {
       runs.push(...s.runs)
       if (s.filled === 1) rounded++
     }
-  if (!rounded) return { kind: 'pass', tris: [] }
+  if (!rounded) return { kind: 'pass', tris: [], cut: [] }
   let count = 0
   for (let b = config; b; b >>= 1) count += b & 1
-  if (rounded === 2 && count === 2) return { kind: 'edge', tris: [] }
+  if (rounded === 2 && count === 2) return { kind: 'edge', tris: [], cut: [] }
   // runs end where the next begins
   const key = (p: P3) => p.join()
   const from = new Map(runs.map((r) => [key(r[0]!.at), r]))
-  const tris: Corner['tris'] = []
+  const tris: Tri[] = []
+  const cut: Tri[] = []
   while (from.size) {
     const loop: Knot[] = []
     let r = from.values().next().value!
@@ -157,22 +169,73 @@ function work(config: number): Corner {
     for (const t of closeLoop(loop)) {
       const [a, b, c] = t.map((i) => loop[i]!) as [Knot, Knot, Knot]
       const n = unit(cross(sub(b.at, a.at), sub(c.at, a.at)))
-      const normal = [a, b, c].flatMap((k) => k.normals.reduce((best, m) => (dot(m, n) > dot(best, n) ? m : best)))
-      tris.push({ at: [a, b, c].flatMap((k) => k.at), normal, owner: ownerOf(config, a.at, b.at, c.at, n) })
+      const spots = [a, b, c].map((k): Spot => ({ at: k.at, normal: k.normals.reduce((best, m) => (dot(m, n) > dot(best, n) ? m : best)) }))
+      tris.push(triOf(config, spots, n))
+      for (const piece of cutUp(spots))
+        for (let i = 2; i < piece.length; i++) {
+          const part = [piece[0]!, piece[i - 1]!, piece[i]!]
+          if (Math.hypot(...cross(sub(part[1]!.at, part[0]!.at), sub(part[2]!.at, part[0]!.at))) > 1e-6) cut.push(triOf(config, part, n))
+        }
     }
   }
-  return { kind: 'patch', tris }
+  return { kind: 'patch', tris, cut }
+}
+
+interface Spot {
+  at: P3
+  normal: P3
+}
+
+/** A triangle cut along the three planes between the voxels. */
+function cutUp(tri: Spot[]): Spot[][] {
+  let pieces = [tri]
+  for (const k of [0, 1, 2] as const)
+    pieces = pieces.flatMap((piece) => {
+      const sides: [Spot[], Spot[]] = [[], []]
+      piece.forEach((p, i) => {
+        const q = piece[(i + 1) % piece.length]!
+        if (p.at[k] <= 0) sides[0].push(p)
+        if (p.at[k] >= 0) sides[1].push(p)
+        if (p.at[k] * q.at[k] >= 0) return
+        // from the same end whichever triangle asks: both sides of an edge get the very same point
+        const [lo, hi] = p.at[k] < 0 ? [p, q] : [q, p]
+        const t = lo.at[k] / (lo.at[k] - hi.at[k])
+        const mix = (a: P3, b: P3, d: number) => a[d]! + (b[d]! - a[d]!) * t
+        const at = [0, 1, 2].map((d) => (d === k ? 0 : mix(lo.at, hi.at, d))) as unknown as P3
+        const mid = { at, normal: unit([mix(lo.normal, hi.normal, 0), mix(lo.normal, hi.normal, 1), mix(lo.normal, hi.normal, 2)]) }
+        sides[0].push(mid)
+        sides[1].push(mid)
+      })
+      // (one that lies in the plane itself is no two pieces)
+      return piece.every((p) => p.at[k] === 0) ? [piece] : sides.filter((s) => s.some((p) => p.at[k] !== 0))
+    })
+  return pieces
+}
+
+function triOf(config: number, spots: Spot[], n: P3): Tri {
+  const [a, b, c] = spots as [Spot, Spot, Spot]
+  const owner = ownerOf(config, a.at, b.at, c.at, n)
+  const filled = (v: number) => (config >> v) & 1
+  let level = 0
+  for (let k = 0; k < 3; k++) {
+    const next = owner ^ (1 << k)
+    // (what the surface looks at stands on it: no neighbour of its own level) and nothing stands on the next voxel there
+    if (Math.abs(n[k]!) < 0.5 && filled(next) && [0, 1, 2].every((d) => d === k || Math.abs(n[d]!) < 1e-6 || !filled(next ^ (1 << d)))) level |= 1 << k
+  }
+  return { at: spots.flatMap((s) => s.at), normal: spots.flatMap((s) => s.normal), owner, level }
 }
 
 /** The filled voxel right under a triangle. */
 function ownerOf(config: number, a: P3, b: P3, c: P3, n: P3): number {
+  // a flat one (over a voxel's rounded-off corner there may be none under it) goes with the level round it, not with what stands on that
+  const deep = Math.max(...n) > 1 - 1e-6 || Math.min(...n) < 1e-6 - 1 ? 1 : 1e-3
   let best = 0
   let far = Infinity
   for (let v = 0; v < 8; v++) {
     if (!((config >> v) & 1)) continue
     let d = 0
     for (let k = 0; k < 3; k++) {
-      const p = (a[k]! + b[k]! + c[k]!) / 3 - n[k]! * 0.2
+      const p = (a[k]! + b[k]! + c[k]!) / 3 - n[k]! * deep
       // how far outside the voxel's octant
       const out = (v >> k) & 1 ? -p : p
       d += Math.max(0, out) ** 2 - Math.min(0, out) * -1e-3

@@ -242,15 +242,29 @@ export function buildSoftVoxels(
   }
 
   // --- where edges meet, turn or end ---
+  const around = new Uint8Array(8)
   for (let y = 0; y < py; y++)
     for (let z = 0; z < pz; z++)
       for (let x = 0; x < px; x++) {
         const corner = cornerOf(configs[point(x, y, z)]!)
         if (corner.kind !== 'patch') continue
-        for (const t of corner.tris) {
-          const c = color(x - 1 + (t.owner & 1), y - 1 + ((t.owner >> 1) & 1), z - 1 + ((t.owner >> 2) & 1))
+        let one = 0
+        let many = false
+        for (let v = 0; v < 8; v++) {
+          const c = (around[v] = color(x - 1 + (v & 1), y - 1 + ((v >> 1) & 1), z - 1 + ((v >> 2) & 1)))
+          if (c && one && c !== one) many = true
+          one ||= c
+        }
+        for (const t of many ? corner.cut : corner.tris) {
+          const c = around[t.owner]!
           const base = out.position.length / 3
-          for (let k = 0; k < 9; k += 3) vertex([x + t.at[k]! * r, y + t.at[k + 1]! * r, z + t.at[k + 2]! * r], t.normal.slice(k, k + 3), c)
+          for (let k = 0; k < 9; k += 3) {
+            // the joint between two pieces runs on up to what stands on it, as wide as on the flat
+            let joint = 0
+            if (seams && many)
+              for (let d = 0; d < 3; d++) if ((t.level >> d) & 1 && around[t.owner ^ (1 << d)] !== c) joint = Math.max(joint, 1 - Math.abs(t.at[k + d]!))
+            vertex([x + t.at[k]! * r, y + t.at[k + 1]! * r, z + t.at[k + 2]! * r], t.normal.slice(k, k + 3), c, joint)
+          }
           out.index.push(base, base + 1, base + 2)
         }
       }
