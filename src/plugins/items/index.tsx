@@ -40,6 +40,7 @@ import {
   type Inventory,
   type Stack,
 } from './inventory'
+import { AsideConfig, setupAside } from './aside'
 import { setupHeldViews } from './heldView'
 import { DockTools, HeldHud, Pockets } from './pockets'
 import grid from './assets/grid.svg'
@@ -175,6 +176,7 @@ const Config = z.object({
   /** Tilt that stands a thing upright in a raised hand: on a skinned character, on a rig. */
   shownTilt: z.number().default(1.85).meta({ step: 0.05 }),
   shownTiltRig: z.number().default(2.9).meta({ step: 0.05 }),
+  aside: AsideConfig,
   /** Seconds between glints on items lying nearby (0 = none). */
   glintEvery: z.number().min(0.2).max(30).default(1.4).meta({ label: 'glint every (s)', step: 0.1 }),
 })
@@ -533,6 +535,7 @@ export default definePlugin({
     })
 
     setupHeldViews(api, cfg, shownModel, PARCEL)
+    setupAside(api, cfg.aside)
 
     // Ground items: a gentle breathing and an occasional glint so they read as "pick me up".
     let time = 0
