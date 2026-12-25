@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { flightSeconds, flyAt, placeShot, type FlightSettings } from '../../../src/plugins/cutscene/flight'
 import type { Shot } from '../../../src/plugins/cutscene/shot'
 
-const cfg: FlightSettings = { placePitch: 24, placeRoom: 1.6, placeLift: 0.18, flySeconds: 1.3, flyPerBlock: 0.022, flyMost: 3, flyZoom: 0.7, flyPitch: 18 }
+const cfg: FlightSettings = { placePitch: 24, placeRoom: 1.35, placeWords: 130, flySeconds: 1.2, flyPerBlock: 0.016, flyMost: 2.4, flyZoom: 0.7, flyPitch: 18 }
 const shot = (more: Partial<Shot> = {}): Shot => ({ x: 0, y: 5, z: 0, yaw: 0, pitch: 15, zoom: 5.6, clip: 8.5, ...more })
 const VIEW = 24
 
@@ -44,18 +44,31 @@ describe('a flight', () => {
   it('takes longer over a longer way, up to a point', () => {
     const secs = (x: number) => flightSeconds(from, shot({ x }), cfg)
     expect(secs(5)).toBeLessThan(secs(40))
-    expect(secs(500)).toBe(3)
+    expect(secs(500)).toBe(2.4)
   })
 })
 
 describe('a place in the picture', () => {
-  it('is whole in it, on a wide screen and an upright one', () => {
-    const place = { x: 10, y: 5, z: 10, reach: 4, height: 4 }
-    for (const aspect of [1.7, 0.5]) {
-      const s = placeShot(place, 30, aspect, VIEW, cfg, shot())
-      const half = VIEW / 2 / s.zoom
-      expect(half * aspect).toBeGreaterThan(place.reach)
-      expect(half).toBeGreaterThan(place.height / 2)
+  const place = { x: 10, y: 5, z: 10, reach: 4, height: 4 }
+  const RAD = Math.PI / 180
+  /** Where the foot of the place's near edge, its far edge's foot and the top over it come (−1: the picture's foot, 1: its top), and half its width. */
+  const seen = (aspect: number, words: number) => {
+    const s = placeShot(place, 0, { aspect, words, viewSize: VIEW }, cfg, shot())
+    const half = VIEW / 2 / s.zoom
+    const at = (y: number, z: number) => ((y - s.y) * Math.cos(s.pitch * RAD) - (z - s.z) * Math.sin(s.pitch * RAD)) / half
+    return { near: at(place.y, place.z + place.reach), top: at(place.y + place.height, place.z - place.reach), wide: place.reach / (half * aspect) }
+  }
+
+  it('is whole in it above the words, on a wide screen, an upright one and a low one', () => {
+    for (const [aspect, words] of [
+      [1.7, 0.17],
+      [0.46, 0.15],
+      [2.16, 0.33],
+    ] as const) {
+      const { near, top, wide } = seen(aspect, words)
+      expect(near, `${aspect}`).toBeGreaterThan(-1 + 2 * words)
+      expect(top, `${aspect}`).toBeLessThan(1)
+      expect(wide, `${aspect}`).toBeLessThan(0.8)
     }
   })
 })

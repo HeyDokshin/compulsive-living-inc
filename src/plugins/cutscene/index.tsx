@@ -93,17 +93,17 @@ const Config = z.object({
   /** How often the player answers a line with a nod or a gesture (0…1). */
   answers: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
   /** They point at a place they speak of for so long before the camera goes there (s). */
-  pointFor: z.number().min(0).max(5).default(0.9).meta({ label: 'points for (s)', step: 0.1 }),
-  /** A place spoken of: from how high it is seen (degrees), how many times its size the picture shows, how much higher than the
-   * middle it is (share), how fast the camera turns round it (degrees/s). */
+  pointFor: z.number().min(0).max(5).default(0.7).meta({ label: 'points for (s)', step: 0.1 }),
+  /** A place spoken of: from how high it is seen (degrees), how many times its size the picture shows, how many pixels
+   * the words take at its foot, how fast the camera turns round it (degrees/s). */
   placePitch: z.number().min(5).max(70).default(24).meta({ label: 'place: pitch', step: 1 }),
-  placeRoom: z.number().min(1).max(4).default(1.6).meta({ label: 'place: room round it', step: 0.05 }),
-  placeLift: z.number().min(0).max(0.8).default(0.18).meta({ label: 'place: above the middle', step: 0.02 }),
+  placeRoom: z.number().min(1).max(4).default(1.35).meta({ label: 'place: room round it', step: 0.05 }),
+  placeWords: z.number().min(0).max(400).default(130).meta({ label: 'place: above the words (px)', step: 5 }),
   placeDrift: z.number().min(-10).max(10).default(1.4).meta({ label: 'place: turns (deg/s)', step: 0.1 }),
   /** The flight there: seconds at the least, more for each block, at the most; the zoom over a hundred blocks of way, and how much steeper it looks down. */
-  flySeconds: z.number().min(0.1).max(6).default(1.3).meta({ label: 'flight (s)', step: 0.1 }),
-  flyPerBlock: z.number().min(0).max(0.2).default(0.022).meta({ label: 'flight (s per block)', step: 0.002 }),
-  flyMost: z.number().min(0.2).max(10).default(3).meta({ label: 'flight at most (s)', step: 0.1 }),
+  flySeconds: z.number().min(0.1).max(6).default(1.2).meta({ label: 'flight (s)', step: 0.1 }),
+  flyPerBlock: z.number().min(0).max(0.2).default(0.016).meta({ label: 'flight (s per block)', step: 0.002 }),
+  flyMost: z.number().min(0.2).max(10).default(2.4).meta({ label: 'flight at most (s)', step: 0.1 }),
   flyZoom: z.number().min(0.3).max(6).default(0.7).meta({ label: 'flight: zoom', step: 0.05 }),
   flyPitch: z.number().min(0).max(60).default(18).meta({ label: 'flight: looks down', step: 1 }),
   /** Seconds back to the usual view when the scene is skipped with the camera away. */

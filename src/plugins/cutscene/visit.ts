@@ -1,7 +1,8 @@
 /** While someone speaks of a place the two look that way, and the camera goes there; then it comes back to them. */
 import type { CameraShot, PluginApi } from '@sdk'
 import type { Place } from '@shared/place'
-import { flightSeconds, flyAt, placeShot, type FlightSettings } from './flight'
+import { uiZoom } from '@shared/uiZoom'
+import { flightSeconds, flyAt, placeShot, type FlightSettings, type Picture } from './flight'
 import type { Shot } from './shot'
 
 export interface VisitSettings extends FlightSettings {
@@ -71,7 +72,12 @@ export function setupVisits(api: PluginApi, cfg: VisitSettings, standsThere: (x:
     })
     return best
   }
-  const aspect = () => (typeof window === 'undefined' ? 1.6 : window.innerWidth / Math.max(1, window.innerHeight))
+  const picture = (): Picture => {
+    const { viewSize } = api.engineConfig.camera
+    if (typeof window === 'undefined') return { aspect: 1.6, words: 0, viewSize }
+    const high = Math.max(1, window.innerHeight)
+    return { aspect: window.innerWidth / high, words: (cfg.placeWords * uiZoom()) / high, viewSize }
+  }
   const leave = (take: CameraShot) => {
     Object.assign(from, { x: take.target.x, y: take.target.y, z: take.target.z, yaw: take.yaw, pitch: take.pitch, zoom: take.zoom, clip: take.clip })
     flown = 0
@@ -88,7 +94,7 @@ export function setupVisits(api: PluginApi, cfg: VisitSettings, standsThere: (x:
     show(next: Place | null, take: CameraShot | null): void {
       place = next
       since = seconds = 0
-      if (next) placeShot(next, bestSide(next), aspect(), api.engineConfig.camera.viewSize, cfg, to)
+      if (next) placeShot(next, bestSide(next), picture(), cfg, to)
       if (away && take) leave(take)
       else linger = cfg.pointFor
     },

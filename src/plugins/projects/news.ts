@@ -27,8 +27,9 @@ export function placeOf(p: Pick<ProjectDef, 'site'>, state: Pick<ProjectState, '
   const x = Math.min(...xs) + w / 2
   const z = Math.min(...zs) + d / 2
   const kind = site ? p.site!.kind : 'trail'
-  // a building looks where one comes in from (a pier: from the shore, along it)
-  const front = site ? Math.atan2(site.entrance.x + 0.5 - x, site.entrance.z + 0.5 - z) : undefined
+  // a building looks where one comes in from (a pier: from the shore, along it), a trail is seen along its length
+  const from = site ? site.entrance : cells[0]!
+  const front = Math.atan2(from.x + 0.5 - x, from.z + 0.5 - z)
   return { x, z, y: y(cells[Math.floor(cells.length / 2)]!), reach: Math.max(w, d) / 2, height: HEIGHTS[kind], front }
 }
 

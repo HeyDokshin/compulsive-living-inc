@@ -9,8 +9,8 @@ export interface FlightSettings {
   placePitch: number
   /** Room round it: how many times its own size the picture shows. */
   placeRoom: number
-  /** It isn't in the middle but this much higher (share of half the picture): the words are below it. */
-  placeLift: number
+  /** The words take so many pixels of the picture's foot (at the interface's usual size): the place is whole above them. */
+  placeWords: number
   /** A flight takes so long and so much more for every block of the way, and `flyMost` at the most (s). */
   flySeconds: number
   flyPerBlock: number
@@ -20,16 +20,27 @@ export interface FlightSettings {
   flyPitch: number
 }
 
-/** `place` whole in the picture, seen from `yaw` (degrees). `viewSize`: blocks across the picture's height at zoom 1. */
-export function placeShot(place: Place, yaw: number, aspect: number, viewSize: number, c: FlightSettings, out: Shot): Shot {
+/** The most of the picture the words may take: on a very low screen the place goes under them rather than shrink to nothing. */
+const MOST_WORDS = 0.45
+
+/** The picture a place is to fit in: its width / height, the share of its height the words take, blocks across that height at zoom 1. */
+export interface Picture {
+  aspect: number
+  words: number
+  viewSize: number
+}
+
+/** `place` whole in the picture above the words, seen from `yaw` (degrees). */
+export function placeShot(place: Place, yaw: number, picture: Picture, c: FlightSettings, out: Shot): Shot {
+  const words = Math.min(MOST_WORDS, picture.words)
   const pitch = c.placePitch / DEG
   const deep = place.height * Math.cos(pitch) + 2 * place.reach * Math.sin(pitch)
-  const half = Math.max(deep / 2, place.reach / Math.max(0.2, aspect)) * c.placeRoom
-  out.zoom = viewSize / 2 / half
+  const half = Math.max(deep / 2 / (1 - words), place.reach / Math.max(0.2, picture.aspect)) * c.placeRoom
+  out.zoom = picture.viewSize / 2 / half
   out.yaw = yaw
   out.pitch = c.placePitch
   // looking at a point nearer the camera puts the place itself higher
-  const nearer = (half * c.placeLift) / Math.max(0.2, Math.sin(pitch))
+  const nearer = (half * words) / Math.max(0.2, Math.sin(pitch))
   out.x = place.x + Math.sin(yaw / DEG) * nearer
   out.y = place.y + place.height / 2
   out.z = place.z + Math.cos(yaw / DEG) * nearer
