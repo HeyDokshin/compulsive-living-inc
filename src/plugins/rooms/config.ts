@@ -124,6 +124,9 @@ export const Config = z.object({
       /** How far a breeze moves the cloth (blocks) and swings the lantern (radians). */
       stir: z.number().min(0).max(0.2).default(0.022).meta({ step: 0.002 }),
       swing: z.number().min(0).max(0.5).default(0.05).meta({ step: 0.01 }),
+      /** Rain on the cloth: how loud, how high it sounds (Hz). */
+      patter: z.number().min(0).max(1).default(0.1).meta({ step: 0.01 }),
+      patterPitch: z.number().min(200).max(6000).default(1500).meta({ label: 'patter pitch', step: 50 }),
       /** The lantern hangs so far under the ridge; how bright it lights and how far (blocks). */
       drop: z.number().min(0).max(2).default(0.3).meta({ step: 0.05 }),
       lantern: z.number().min(0).max(8).default(1.5).meta({ label: 'lantern light', step: 0.05 }),

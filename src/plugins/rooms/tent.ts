@@ -271,6 +271,11 @@ export function drawTent(room: DrawnRoom, form: TentForm): Drawn {
   swing.add(lantern, line, glow)
   const lampColor = new T.Color(cfg.lamp)
 
+  // rain drums on the cloth right overhead, over the duller sound of it that every room has
+  let patter: ReturnType<typeof api.audio.loop> = null
+  make.own({ dispose: () => patter?.stop() })
+  let heardIn = 0
+
   let lastYaw = NaN
   const low = new Set<Side>()
   make.own({ dispose: api.world.pickThrough((x, y, z) => low.size > 0 && cutAway(box, Y, low, x, y, z)) })
@@ -282,7 +287,12 @@ export function drawTent(room: DrawnRoom, form: TentForm): Drawn {
   }
   return {
     setCurtains: () => {},
-    update(now, _dt, on) {
+    update(now, dt, on) {
+      if ((heardIn -= dt) <= 0 && api.audio.ready) {
+        heardIn = 0.25
+        if (now.rain > 0.01) patter ??= api.audio.loop({ wave: 'noise', filter: { type: 'bandpass', freq: shape.patterPitch, q: 0.8 } })
+        patter?.setGain(shape.patter * now.rain * (0.8 + 0.2 * Math.sin(now.time * 2.7) * Math.sin(now.time * 0.9)), 0.3)
+      }
       if (now.yaw !== lastYaw) {
         lastYaw = now.yaw
         low.clear()
