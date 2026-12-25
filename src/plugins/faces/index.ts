@@ -97,7 +97,7 @@ interface FaceState extends FaceClock {
   said: number
   /** The mouth stays shut: they listen… */
   listens: boolean
-  /** …or have said what the face still shows. */
+  /** …or have said, or heard, what the face still shows. */
   done: boolean
   lookAt: Target | null
   /** How high their eyes are above the feet (blocks), and where the head is turned. */
@@ -205,7 +205,12 @@ export default definePlugin({
           s.murmur = null
           s.lips.hear(at, text)
         }),
-      listen: (t, on) => withState(t, (s) => void (s.listens = on)),
+      // (what they made of it is over with the listening: no mouth opens for it afterwards)
+      listen: (t, on) =>
+        withState(t, (s) => {
+          if (s.listens && !on) s.done = true
+          s.listens = on
+        }),
       look: (t, at) => withState(t, (s) => void (s.lookAt = at)),
       ofLine: moodOfLine,
     }

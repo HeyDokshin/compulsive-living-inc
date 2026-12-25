@@ -98,6 +98,16 @@ describe('the mouth of a skinned character', () => {
     }
   })
 
+  it('of who listened stays shut when the talk is over, and speaks when it is their turn', () => {
+    const s = someone()
+    s.control.listen(s.slot.root, true)
+    s.control.show(s.slot.root, 'surprised', 4)
+    after(s, 0.5)
+    s.control.listen(s.slot.root, false)
+    expect(after(s, 0.5)).toBeLessThan(0.05)
+    expect(Math.max(...typed(s, 'Да, правда!'))).toBeGreaterThan(0.6)
+  })
+
   it('moves by itself when nobody says what is said', () => {
     const s = someone()
     s.control.talk(s.slot.root, true)
