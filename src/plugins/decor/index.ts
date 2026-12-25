@@ -11,6 +11,7 @@ import { type Finish, registerStrings, definePlugin, phrase, t as tr, z, type En
 import { DECOR_SAVED, DecorComponent } from './component'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
+import { SettleConfig, setupSettle } from './settle'
 import { fits, topmost, type Layer, type Placed } from './layers'
 import { inRooms } from '@shared/roomList'
 import { nightfall } from '@shared/nightfall'
@@ -188,6 +189,8 @@ const FinishSchema = z.object({
 })
 
 export const Config = z.object({
+  /** Set down, a piece lands and gives a little; turned, it hops round. */
+  settle: SettleConfig,
   /** Brightness of lamp and bonfire light at night. */
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
   /** Ground blocks things can stand on (tags). */
@@ -377,6 +380,8 @@ export default definePlugin({
       e.name = api.registry('items').get(pat ? rareItemId(piece.id, v.id, pat.id) : variantItemId(piece.id, v.id))?.name ?? piece.name
     }
 
+    const settle = setupSettle(api, cfg.settle)
+
     // --- placing and taking back -------------------------------------------------------------
     const blocks = api.registry('blocks')
     const inventory = () => api.services.get('items:inventory')
@@ -510,6 +515,7 @@ export default definePlugin({
       }
       const name = api.registry('items').get(id)?.name ?? id
       void api.ui.itemIcon(id).then((icon) => api.ui.toast(tr(name), { icon }))
+      inventory().lift(actor, id, e.transform!)
       api.entities.despawn(e)
       return true
     }
@@ -615,7 +621,8 @@ export default definePlugin({
         if (!what || !at || slot === null || slot === undefined || ctx.actor.inventory?.slots[slot]?.id !== ctx.held) return false
         const unit = inventory().take(ctx.actor, slot, 1)
         if (!unit) return false
-        spawnPiece(what.piece, what.variant, at, facing(ctx), what.pattern, unit.finish)
+        const e = spawnPiece(what.piece, what.variant, at, facing(ctx), what.pattern, unit.finish)
+        if (what.piece.layer !== 'wall') settle.down(e)
         return true
       },
     })
@@ -659,6 +666,7 @@ export default definePlugin({
         }
         t.rotY = rotY
         settled(e)
+        settle.turned(e)
       },
     })
     // Views come back from saves without a model; after a reload the pieces may look different.
