@@ -503,6 +503,7 @@ export default definePlugin({
         }
       },
     })
+
     // --- the light ---------------------------------------------------------------------------------------
     lightBeam(api, cfg, () => (opened('light') ? state.value.sites.lighthouse : null), evening)
 

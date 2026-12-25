@@ -335,8 +335,5 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
       return playing
     },
     lineOf,
-    get gone() {
-      return gone
-    },
   }
 }

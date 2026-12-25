@@ -432,6 +432,22 @@ export default definePlugin({
 
     // --- scenes: told by the guest when there is a moment for it (kept over a reload) ----------------------
     const tell = savedNews((news: News) => api.services.find('scenes:play')?.tell(news), touch)
+    const talesOf = (def: ArcDef) => {
+      const list = () => arcState(def.id).scenes
+      const newsOf = (script: string): News => ({
+        script,
+        topic: 'festivals',
+        teller: def.event,
+        as: 'guest',
+        facts: { what: t('fest.what', { name: t(def.name) }) },
+        stage: () => {
+          const guest = calendar().guest()
+          return guest?.guest?.event === def.event ? { actors: { guest } } : {}
+        },
+      })
+      return () => tell(list, newsOf)
+    }
+    const tales = new Map<ArcDef, () => void>()
     api.systems.add({
       id: 'story',
       phase: 'frame',
@@ -439,20 +455,8 @@ export default definePlugin({
         for (let i = 0; i < defs.length; i++) {
           const def = defs[i]!
           if (!state.value.arcs[def.id]?.scenes.length) continue
-          tell(
-            () => arcState(def.id).scenes,
-            (script) => ({
-              script,
-              topic: 'festivals',
-              teller: def.event,
-              as: 'guest',
-              facts: { what: t('fest.what', { name: t(def.name) }) },
-              stage: () => {
-                const guest = calendar().guest()
-                return guest?.guest?.event === def.event ? { actors: { guest } } : {}
-              },
-            }),
-          )
+          if (!tales.has(def)) tales.set(def, talesOf(def))
+          tales.get(def)!()
         }
       },
     })

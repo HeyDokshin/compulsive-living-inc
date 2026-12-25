@@ -39,17 +39,15 @@ export function storyNews(api: PluginApi, d: Deps): () => void {
   }
   const tell = savedNews((news: News) => api.services.find('scenes:play')?.tell(news), d.touch)
   const list = () => d.story().scenes
-  return () => {
-    if (!list().length) return
-    tell(list, (scene) => {
-      const at = d.isRepair(scene) ? d.lamp() : null
-      return {
-        script: scene,
-        topic: 'story',
-        teller: Object.keys(steps(scene)?.cast ?? {})[0] ?? 'kapa',
-        stage: () => ({ actions: actionsFor(scene) }),
-        facts: { what: t('lh.what'), done: !!at, place: at ? { x: at.x, y: at.foot, z: at.z, reach: TOWER, height: at.y - at.foot } : undefined },
-      }
-    })
+  const newsOf = (scene: string): News => {
+    const at = d.isRepair(scene) ? d.lamp() : null
+    return {
+      script: scene,
+      topic: 'story',
+      teller: Object.keys(steps(scene)?.cast ?? {})[0] ?? 'kapa',
+      stage: () => ({ actions: actionsFor(scene) }),
+      facts: { what: t('lh.what'), done: !!at, place: at ? { x: at.x, y: at.foot, z: at.z, reach: TOWER, height: at.y - at.foot } : undefined },
+    }
   }
+  return () => tell(list, newsOf)
 }
