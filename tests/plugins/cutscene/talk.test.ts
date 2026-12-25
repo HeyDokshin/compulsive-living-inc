@@ -1,0 +1,110 @@
+/** Who speaks and who listens in a talk, and one that opens before the other one is there. */
+import * as THREE from 'three'
+import { beforeEach, describe, expect, it } from 'vitest'
+import cutscene, { type Cutscene } from '../../../src/plugins/cutscene'
+import type { Entity } from '../../../src/sdk'
+import { fakeGame } from '../../helpers/fakeApi'
+
+function stage() {
+  const g = fakeGame()
+  const player = g.player(1)
+  const other = g.spawn({ transform: { x: 11.8, y: 8, z: 10.5, rotY: 0 }, biped: { speed: 0 } })
+  const names = new Map<unknown, string>([
+    [player, 'player'],
+    [other, 'other'],
+  ])
+  /** Whose lips move, and what was said to the faces. */
+  const talks = new Map<string, boolean>()
+  const listens = new Map<string, boolean>()
+  const letters: string[] = []
+  g.services['faces:control'] = {
+    ofLine: () => null,
+    show: () => undefined,
+    look: () => undefined,
+    talk: (who: Entity, on: boolean) => void talks.set(names.get(who)!, on),
+    listen: (who: Entity, on: boolean) => void listens.set(names.get(who)!, on),
+    letter: (who: Entity, at: number, text: string) => void letters.push(names.get(who)! + ':' + text[at]),
+  }
+  let run!: (ctx: { dt: number }) => void
+  const shot = { target: new THREE.Vector3(), yaw: 45, pitch: 30, zoom: 4, clip: 0, indoors: false, clear: 0, end: () => undefined }
+  let shots = 0
+  Object.assign(g.api, {
+    render: { three: THREE, camera: { viewYaw: 45, shotWeight: 1, shot: () => (shots++, shot) }, models: { skinned: () => null } },
+    engineConfig: { camera: { viewSize: 24, fov: 22 } },
+    options: { get: () => true },
+    walk: { walker: () => ({ move: () => undefined }) },
+    systems: { add: (s: { run: typeof run }) => void (run = s.run) },
+  })
+  Object.assign(g.api.world!, { blockerAt: () => undefined })
+  g.load(cutscene)
+  return { g, other, shot, talks, listens, letters, shots: () => shots, frame: () => run({ dt: 1 / 60 }), scene: g.services['cutscene:talk'] as Cutscene }
+}
+
+describe('a talk', () => {
+  let s: ReturnType<typeof stage>
+  beforeEach(() => void (s = stage()))
+  const who = (m: Map<string, boolean>) => [...m].filter(([, on]) => on).map(([name]) => name)
+
+  it('moves the lips of the one who speaks, and the other one listens', () => {
+    s.scene.begin(s.other)
+    s.scene.line('Привет')
+    s.scene.typing(true)
+    s.scene.letter(0, 'Привет')
+    expect(who(s.talks)).toEqual(['other'])
+    expect(who(s.listens)).toEqual(['player'])
+    s.scene.typing(false)
+    expect(who(s.talks)).toEqual([])
+  })
+
+  it('moves the lips of the player when the line is the player’s', () => {
+    const player = s.g.api.entities!.player!() as Entity
+    s.scene.begin(s.other)
+    s.scene.line('Привет')
+    s.scene.typing(true)
+    s.scene.line('Ого', player)
+    s.scene.typing(true, player)
+    s.scene.letter(0, 'Ого')
+    expect(who(s.talks)).toEqual(['player'])
+    expect(who(s.listens)).toEqual(['other'])
+    expect(s.letters).toEqual(['player:О'])
+  })
+
+  it('leaves both at rest when it is over', () => {
+    s.scene.begin(s.other)
+    s.scene.typing(true)
+    s.scene.end()
+    expect(who(s.talks)).toEqual([])
+    expect(who(s.listens)).toEqual([])
+  })
+
+  it('that opens before the other one is there begins once they are', () => {
+    let there: Entity | null = null
+    s.scene.conversation('test:desk', () => there)
+    s.g.events.emit('ui:opened', { id: 'test:desk' } as never)
+    s.frame()
+    expect(s.scene.active).toBe(false)
+    there = s.other
+    s.frame()
+    expect(s.scene.active).toBe(true)
+    expect(s.shots()).toBe(1)
+    s.g.events.emit('ui:closed', { id: 'test:desk' } as never)
+    expect(s.scene.active).toBe(false)
+  })
+
+  it('that was closed before they came does not begin', () => {
+    let there: Entity | null = null
+    s.scene.conversation('test:desk', () => there)
+    s.g.events.emit('ui:opened', { id: 'test:desk' } as never)
+    s.g.events.emit('ui:closed', { id: 'test:desk' } as never)
+    there = s.other
+    s.frame()
+    expect(s.scene.active).toBe(false)
+  })
+
+  it('cuts away what is before them in a room too, and opens the crowns', () => {
+    s.scene.begin(s.other)
+    s.frame()
+    expect(s.shot.indoors).toBe(true)
+    expect(s.shot.clear).toBeGreaterThan(0.5)
+  })
+})
