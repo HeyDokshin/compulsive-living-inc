@@ -13,7 +13,7 @@
         {is:'group',turn:[0,270,0],shapes:[{is:'group',shapes:[{is:'board',key:'w',from:[-6,2.6,6],to:[6,2.6,6],size:[.8,2.75]},{is:'board',key:'v',from:[-6,5.5,6],to:[6,5.5,6],size:[.8,2.75]},{is:'board',key:'w',from:[-6,8.4,6],to:[6,8.4,6],size:[.8,2.75]},{is:'board',key:'d',from:[-6,.75,6.35],to:[6,.75,6.35],size:[.8,1.5]},{is:'board',key:'d',from:[-6,10.3,6.35],to:[6,10.3,6.35],size:[.8,1.3]}]}]},
         {is:'board',key:'d',from:[6.2,-.1,6.2],to:[6.2,11.2,6.2],size:[1.6,1.6],edge:.3,mirror:'xz'},
         {is:'turned',key:'G',at:[0,5.4,6.3],along:[0,0,1],profile:[[2.7,0],[2.8,.25],[2.6,.5],[2.3,.42],[1.4,.72],[0,.85]],edge:.1,sides:24},
-        {is:'group',at:[0,5.3,7.05],turn:[-90,0,0],shapes:[{is:'leaf',key:'h',at:[0,-1.25,0],length:2.7,width:1.7,yaw:90,rise:0,curl:-8,cup:.15}]},
+        {is:'panel',key:'h',at:[0,5.4,7.1],outline:[[-.9,-1.3],[.2,-1.1],[.85,-.35],[.95,.6],[.75,1.5],[-.2,1.2],[-.85,.5],[-1,-.4]],thick:.3,edge:.1,smooth:true},
         {is:'tube',key:'i',path:[[6.7,7.6,-1.7],[7.3,7.4,-1.6],[7.5,6.3,0],[7.3,7.4,1.6],[6.7,7.6,1.7]],r:.26,sides:6,mirror:'x'},
         {is:'board',key:'g',from:[3.6,10.95,-6.83],to:[5,10.95,-6.83],size:[.65,.9],edge:.08,mirror:'x'},
         {is:'turned',key:'i',at:[-5,.75,6.75],along:[0,0,1],profile:[[.2,-.05],[.17,.08],[0,.13]],edge:0,sides:6},

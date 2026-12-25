@@ -63,7 +63,7 @@ def bench():
         board('P', (-6.9, 8.5, back(8.5) + .85), (6.9, 8.5, back(8.5) + .85), (.7, 1.45), roll=-lean),
         board('p', (-7, 11, back(11) + .85), (7, 11, back(11) + .85), (.8, 2.3), roll=-lean, bend=(0, .55, 0), edge=.26),
         # a heart cut in the top rail
-        panel('q', (0, 11.6, back(11.5) + 1.2), outline=scaled(HEART, .8), thick=.24, turn=(-lean, 0, 0), smooth=True, edge=.05, tone=.75),
+        panel('q', (0, 11.5, back(11.5) + 1.42), outline=scaled(HEART, .8), thick=.24, turn=(-lean, 0, 0), smooth=True, edge=.05, tone=.75),
     ]
     return model(
         'decor:bench', {'p': '#d9a56c', 'P': '#c99560', 'q': '#8a5a3a', 'i': '#4a4a50'}, {'p': 'wood', 'P': 'wood', 'q': 'wood', 'i': 'iron'},
@@ -312,7 +312,7 @@ def sell_box():
     ]
     coin = [
         turned('G', (0, 5.4, 6.3), ((2.7, 0), (2.8, .25), (2.6, .5), (2.3, .42), (1.4, .72), (0, .85)), along=(0, 0, 1), edge=.1, sides=24),
-        group(leaf('h', (0, -1.25, 0), 2.7, 1.7, yaw=90, rise=0, curl=-8, cup=.15), turn=(-90, 0, 0), at=(0, 5.3, 7.05)),
+        panel('h', (0, 5.4, 7.1), outline=((-.9, -1.3), (.2, -1.1), (.85, -.35), (.95, .6), (.75, 1.5), (-.2, 1.2), (-.85, .5), (-1, -.4)), smooth=True, thick=.3, edge=.1),
     ]
     return model(
         'economy:sell_box', {'w': '#d9a56c', 'v': '#c99560', 'd': '#8f6040', 'l': '#e2b27f', 'k': '#33241c', 'g': '#ecbd5e', 'G': '#eab64a', 'h': '#7fae5a', 'i': '#5a5a60', 'c': '#f7efdc', 'r': '#e2574c'},

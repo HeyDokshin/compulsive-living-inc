@@ -48,7 +48,7 @@ def stove():
             turned('B', (1, 9.8, -3.6), ((.8, 0), (1.05, 1.5), (1.15, 1.5), (1.15, 1.95), (.85, 1.95)), edge=.1, sides=12), tuft('l', 1, 11.4, -3.6, 1.9, .8, n=6, rise=66, curl=-60, outline='leaf'),
             ball('F', (-5.3, 10.35, 3.6), .62, .95, sides=9), ball('F', (-4.3, 10.3, 4.3), .56, .95, sides=9), leaf('l', (-5.3, 10.85, 3.6), .7, .4, yaw=40, rise=40),
         ],
-        parts={'fire': part((0, 2.2, 5.4), *fire)}, dye='bB', glow={'o': 1, 'y': 1, 'K': .22}, note=NOTE)
+        parts={'fire': part((0, 2.2, 5.4), *fire)}, dye='bB', glow={'o': .55, 'y': .5, 'K': .1}, note=NOTE)
 
 
 WARE = {'w': '#fbf4ea', 'k': '#c98a5a', 'f': '#f2b05a', 'F': '#c98a4a', 'l': '#6cae4e'}
@@ -123,10 +123,10 @@ def jar():
 
 
 def bread():
-    slash = lambda x: group(turned('f', (0, 0, -1.45), ((.1, 0), (.42, .8), (.46, 1.5), (.4, 2.2), (.1, 2.95)), along=(0, 0, 1), smooth=True, oval=(1.1, .32), edge=0, sides=8), at=(x, 3 - .035 * x * x, 0), turn=(0, 28, 0))
+    slash = lambda x, y: tube('f', ((x - .5, y - .3, -1.35), (x - .1, y, -.45), (x + .25, y - .02, .5), (x + .55, y - .34, 1.4)), (.16, .4, .42, .14), sides=7)
     return ware('bread', [
         turned('F', (-4, 1.55, 0), ((.35, 0), (1.5, .55), (2.05, 1.9), (2.2, 4), (2.05, 6.1), (1.5, 7.45), (.35, 8)), along=(1, 0, 0), smooth=True, oval=(1.12, .78), edge=0, sides=18),
-        *[slash(x) for x in (-2.4, -.8, .8, 2.4)],
+        *[slash(x, y) for x, y in ((-2.4, 2.9), (-.8, 3.05), (.8, 3.05), (2.4, 2.9))],
     ], of={'F': 'clay', 'f': 'clay'})
 
 

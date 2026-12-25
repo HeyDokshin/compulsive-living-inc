@@ -25,10 +25,8 @@ def round_panel(key, at, r, thick, n=24, **kw):
 def rug_round():
     """Braids sewn round and round."""
     rows = 'wwpPppPPp'
-    # each braid a round ridge, its neighbours a shade off
-    ridge = lambda r: ((r - .43, 0), (r - .12, .54), (r + .12, .54), (r + .43, 0))
-    braid = [turned(k, (0, 0, 0), ridge(.8 + .84 * i), edge=.14, sides=min(34, 12 + 3 * i), tone=1 + .05 * (-1) ** i) for i, k in enumerate(rows)]
-    return model('decor:rug_round', {'p': '#f6bccb', 'P': '#e8879e', 'w': '#fffaf0'}, {'p': 'cloth', 'P': 'cloth', 'w': 'cloth'}, [turned('w', (0, 0, 0), ((.5, 0), (.4, .4), (0, .55)), edge=0, sides=10), *braid], note=NOTE)
+    braid = [hoop(k, (0, .06, 0), .55 + .84 * i, .46, points=8, sides=5, tone=1 + .05 * (-1) ** i) for i, k in enumerate(rows)]
+    return model('decor:rug_round', {'p': '#f6bccb', 'P': '#e8879e', 'w': '#fffaf0'}, {'p': 'cloth', 'P': 'cloth', 'w': 'cloth'}, [ball('w', (0, .06, 0), .4, .9, sides=8), *braid], dye='pP', note=NOTE)
 
 
 def rug_square():
@@ -98,7 +96,7 @@ def candle():
             # what has run down it
             *[tube('p', ((1.02 * math.cos(a), 5.1, 1.02 * math.sin(a)), (1.14 * math.cos(a), 4.6, 1.14 * math.sin(a)), (1.14 * math.cos(a), 4.6 - n, 1.14 * math.sin(a))), (.24, .3), sides=6) for a, n in ((.9, 1.5), (2.4, .7), (4.4, 2.1))],
             rod('k', (0, 5, 0), (.08, 5.9, 0), .1, sides=5), turned('f', (.05, 5.6, 0), ((.2, 0), (.52, .6), (.38, 1.2), (.12, 1.9), (0, 2.3)), smooth=True, edge=0, sides=10),
-        ], glow={'f': 1}, note=NOTE)
+        ], glow={'f': 1}, dye='p', note=NOTE)
 
 
 def shell_lamp():
@@ -245,7 +243,7 @@ def wreath():
         [
             hoop('n', (cx, cy, WALL + .7), r, .42, points=14, up=(0, 0, 1), sides=5), *sprigs, *berry, cone(-3.1, 7, 40), cone(3, 7.3, -30),
             group(loop(1), loop(-1), ball('b', (0, .1, .2), .45, sides=8), *[sheet('b', ((x * .05 - .3, 0, .15), (x * .05 + .3, 0, .15), (x * 1.3 + .35, -2.3, .3), (x * 1.3 - .35, -2.1, .3)), sag=(0, 0, .2), thickness=.1, rows=3) for x in (1, -1)], at=(0, 1.7, WALL + 1.7)),
-        ], wall=True, note=NOTE)
+        ], wall=True, dye='b', note=NOTE)
 
 
 if __name__ == '__main__':
