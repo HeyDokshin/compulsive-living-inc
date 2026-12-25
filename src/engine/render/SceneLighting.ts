@@ -119,8 +119,7 @@ export class SceneLighting {
   private static readonly SKY_W = 64
   private static readonly SKY_H = 32
   private static readonly SKY_EVERY = 0.5
-  /** What a wave sees under the horizon is the sea again, not the ground: the sky's edge, so much darker. */
-  private static readonly SEA_MIRROR = 0.5
+  /** The sky as the waves see it: under the horizon is the sea again, not the ground. */
   private readonly mirror: SkyLook = { ...this.skyLook, ground: [0, 0, 0] }
   private readonly skyPixels = new Float32Array(SceneLighting.SKY_W * SceneLighting.SKY_H * 4)
   private readonly skyHalf = new Uint16Array(SceneLighting.SKY_W * SceneLighting.SKY_H * 4)
@@ -456,7 +455,7 @@ export class SceneLighting {
     // the picture holds radiance without the ambient's intensity: the water's envMapIntensity scales it
     const m = this.mirror
     const { ground } = m
-    for (let c = 0; c < 3; c++) ground[c] = l.horizon[c]! * SceneLighting.SEA_MIRROR
+    for (let c = 0; c < 3; c++) ground[c] = l.horizon[c]! * wa.seaMirror
     Object.assign(m, l, { ground })
     const px = skyEquirect(m, SceneLighting.SKY_W, SceneLighting.SKY_H, this.skyPixels)
     const k = l.intensity

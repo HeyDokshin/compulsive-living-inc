@@ -78,6 +78,8 @@ export const renderConfig = z
         /** Where the sea ends it turns into the sky: how much at most, and over how wide a strip (greater: wider). */
         horizonMix: z.number().min(0).max(1).default(0.9).meta({ label: 'sea into sky', step: 0.05 }),
         horizonSoft: z.number().min(0.001).max(1).default(0.05).meta({ label: 'sea into sky: strip', step: 0.005 }),
+        /** What a wave mirrors under the horizon, the sea again: how bright (× the sky's edge). */
+        seaMirror: z.number().min(0).max(1).default(0.5).meta({ label: 'sea in the waves', step: 0.05 }),
         /** The corners' shade of the bed is not seen through the water: how much of it each share of opacity takes (0: all shows; 2: none from half opaque on). */
         hidesShade: z.number().min(0).max(4).default(2).meta({ label: 'water hides bed shade', step: 0.1 }),
         /** Rings of the rain: how light their crests are. */
