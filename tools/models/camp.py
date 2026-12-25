@@ -33,15 +33,15 @@ def bedroll():
     """A quilt rolled round a mat, two straps with buckles."""
     swirl = []
     for side in (-1, 1):
-        path = [(side * 4.62, 2.7 + (.35 + i * .13) * math.sin(i * .62), (.35 + i * .13) * math.cos(i * .62)) for i in range(17)]
-        swirl.append(tube('d', path, .17, sides=5))
-    strap = lambda x: [turned('l', (x - .4, 2.7, 0), ((2.72, 0), (2.8, .1), (2.8, .7), (2.72, .8)), along=(1, 0, 0), sides=18, edge=0), board('b', (x, 3.3, 2.75), (x, 4.3, 2.4), (1.15, .25), edge=.06)]
+        path = [(side * 4.62, 2.7 + (.35 + i * .21) * math.sin(i), (.35 + i * .21) * math.cos(i)) for i in range(10)]
+        swirl.append(tube('d', path, .17, sides=4, smooth=False))
+    strap = lambda x: [turned('l', (x - .4, 2.7, 0), ((2.6, 0), (2.82, .1), (2.82, .7), (2.6, .8)), along=(1, 0, 0), sides=16, edge=.08), board('b', (x, 3.3, 2.75), (x, 4.3, 2.4), (1.15, .25), edge=.06)]
     return model(
         'house:camp_bedroll', {'c': '#7fa88f', 'd': '#f1e4c6', 'l': '#8a5636', 'b': '#e2b35c'}, {'c': 'cloth', 'd': 'cloth', 'l': 'leather', 'b': 'brass'},
         [
             turned('c', (-4.6, 2.7, 0), ((0, 0), (2.3, 0), (2.62, .3), (2.5, 1.7), (2.68, 3), (2.7, 6.2), (2.5, 7.5), (2.62, 8.9), (2.3, 9.2), (0, 9.2)), along=(1, 0, 0), smooth=False, sides=18, edge=.12),
-            turned('d', (-4.3, 2.7, 0), ((2.66, 0), (2.7, .1), (2.7, .5), (2.66, .6)), along=(1, 0, 0), sides=18, edge=0),
-            turned('d', (3.7, 2.7, 0), ((2.66, 0), (2.7, .1), (2.7, .5), (2.66, .6)), along=(1, 0, 0), sides=18, edge=0),
+            turned('d', (-4.3, 2.7, 0), ((2.6, 0), (2.72, .05), (2.6, .6)), along=(1, 0, 0), sides=18, edge=0),
+            turned('d', (3.7, 2.7, 0), ((2.6, 0), (2.72, .05), (2.6, .6)), along=(1, 0, 0), sides=18, edge=0),
             *swirl, *strap(-2.4), *strap(2.4),
         ], dye='cd', note=NOTE)
 
@@ -65,7 +65,7 @@ def rucksack():
 
 
 def rope():
-    coils = [hoop('r', (.12 * math.sin(i * 2), .45 + i * .72, .1 * math.cos(i * 3)), 2.35 - .1 * (i % 2), .42, points=12, sides=6) for i in range(4)]
+    coils = [hoop('r', (.12 * math.sin(i * 2), .45 + i * .72, .1 * math.cos(i * 3)), 2.35 - .1 * (i % 2), .42, points=8, sides=6) for i in range(4)]
     return model(
         'house:camp_rope', {'r': '#d8b982', 'q': '#b98f58'}, {'r': 'wicker', 'q': 'wood'},
         [*coils, tube('r', ((2.2, 2.6, .4), (3.1, 1.6, 1.3), (3.4, .4, 2.6), (2.2, .35, 3.6)), .38, sides=6),

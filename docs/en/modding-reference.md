@@ -77,6 +77,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `quests:tasks`, `quests:achievements`, `quests:rewards`, `quests:projects` | goals and rewards |
 | `events:calendar`, `events:guests`, `festivals:arcs`, `festivals:steps` | holidays and guests |
 | `house:levels`, `house:finishes`, `landscaping:paths` | house and paths |
+| `rooms:dressing` | what dresses rooms: shelves, lanterns, things by the walls ([below](#rooms)) |
 | `wardrobe:options`, `weather:types`, `emotes:emotes`, `phone:apps` | appearance, weather, emotes, phone apps |
 
 Two registries are filled from code, because their entries contain functions: `interactions` and `worldgen`.
@@ -322,6 +323,8 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 | `api.ui.slot(slot, component)` | something always on screen |
 | `api.control.hold('mymod:reason', { hideHud, controls, freeze })` | take the player for a while: hide the HUD, take the controls, carry them; call what it returns to give them back |
 | `api.control.free` | nothing has the player (no window, no scene, no hold): the time to start something of your own |
+| `api.render.camera.room({ x0, z0, x1, z1, y0, y1 })` | the room to keep in the picture (world blocks, floor to wall top): a small one fills it and stands still, a big one is followed as far as its edges. Returns the undo. `rooms:kit` calls it for you |
+| `api.interiors.define(id, { backdrop })` | what is behind a closed room: keys `{ t, top, bottom, glow }` by the hour of light (the engine's `interior.backdrop` by default) |
 | `api.render.camera.shot(seconds, { clip })` | a shot over the usual view; write its `target`, `yaw`, `pitch`, `zoom` to move it, `end(seconds)` to give the view back. Shots stack |
 | `api.input.action(name, keys, label)` / `on(action, fn)` | keys |
 | `api.audio.play(id, { at, volume })` | a sound |
@@ -344,6 +347,31 @@ Get one with `api.services.get(name)`, and put the plugin that provides it (the 
 | `faces:control` | faces: `show(who, 'joy', seconds)` |
 
 The [plugin guide](../05-plugins.md) covers the rest, in Russian.
+
+## Rooms
+
+A room is a world of its own (`api.interiors`). Its blocks are invisible; the `rooms:kit` service draws the walls, floor, windows and lamps over them. Closed rooms are flat and stay in the picture by themselves.
+
+```ts
+const shell = api.services.get('rooms:kit').build({
+  box: { x0, z0, w: 12, d: 10 }, floorY: 9, height: 3, doors, windows, look,
+  lamps: [{ x, z }],
+  night: { ambient: 1.6, warm: 0.5 },
+  mood: { color: '#5f9fd0', tint: 0.5, ambient: 0.7, sun: 0.3 },
+  dressing: { set: 'my_mod:office', level: 1, pools: [[6, 5, 3, 1]], tops: [[4, 3, 8, 4, 1.05]] },
+})
+```
+
+| Field | What it does |
+|---|---|
+| `night` | light after dark: how bright, how far it turns to the lamps' colour. Every room has some without it |
+| `mood` | the room's own air at any hour: a dim blue aquarium, a warm glasshouse |
+| `dressing` | sets of `rooms:dressing`, up to a level (`shell.dress(level)` changes it); `light`: its lanterns; `pools`: painted lamplight `[x, z, radius, strength]`; `tops`: what it falls on besides the floor |
+| `tent` | `{ cloth: [stripe, between], ground? }`: cloth on poles instead of walls, over the same cells |
+
+An entry of `rooms.dressing.json5`: `{ id, set, model, wall?, at, lamp?, stays?, palette?, level?, flat? }`. With a `wall`, `at` is `[along it, height, out from it, degrees, size]`, counted from the room's corner; without one, `[x, height, z, …]`. A wall's things go out of sight with it, except for those that `stays`.
+
+The hook `decor:fits` (`{ piece, x, y, z, w }`) says whether a piece has room where it is being put. A piece higher than 1.15 blocks says so in `tall`.
 
 ## Saves and safety
 

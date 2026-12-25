@@ -40,22 +40,24 @@ const SETTLE = 400_000
  * so more of it is drawn; plants in near and far copies): on CI — Medium island 334 calls / 1.57M, the scene
  * 225 / 1.05M; Ultra island 569 / 4.20M, the scene 460 / 3.54M (it is drawn twice with water in view, and now
  * water is in view). The shadow maps did not grow (80 calls). Low and the rooms are as they were.
- * The Ultra house's shadows are held to 250k (222k when measured): their limit was above the whole frame's.
+ * 0.93 (a new island's home is a tent of cloth, dressed, its lantern over all of it): house on Low 68 / 47k
+ * (scene 60 / 30k), Medium 97 / 136k (62 / 90k), Ultra 152 / 413k (the lantern's six faces see everything: 63 / 323k).
+ * The Ultra house's shadows were held to 250k (222k when measured): their limit was above the whole frame's.
  * Raise on purpose, with a reason.
  */
 const pass = (calls: number, triangles: number) => ({ calls, triangles })
 const BUDGETS = {
   low: {
     island: { calls: 220, triangles: 950_000, shadows: pass(130, 650_000), scene: pass(170, 600_000) },
-    room: { calls: 80, triangles: 35_000, shadows: pass(10, 15_000), scene: pass(66, 26_000) },
+    room: { calls: 90, triangles: 65_000, shadows: pass(12, 24_000), scene: pass(80, 42_000) },
   },
   medium: {
     island: { calls: 390, triangles: 1_900_000, shadows: pass(140, 850_000), scene: pass(270, 1_300_000) },
-    room: { calls: 110, triangles: 140_000, shadows: pass(8, 48_000), scene: pass(66, 100_000) },
+    room: { calls: 125, triangles: 180_000, shadows: pass(14, 62_000), scene: pass(80, 120_000) },
   },
   ultra: {
     island: { calls: 650, triangles: 4_800_000, shadows: pass(140, 1_070_000), scene: pass(530, 4_100_000) },
-    room: { calls: 170, triangles: 320_000, shadows: pass(32, 250_000), scene: pass(66, 100_000) },
+    room: { calls: 195, triangles: 520_000, shadows: pass(80, 410_000), scene: pass(80, 120_000) },
   },
 } as const
 /** Full-screen passes (sky, effects) and the interface's glass: a few quads each, on any level. */

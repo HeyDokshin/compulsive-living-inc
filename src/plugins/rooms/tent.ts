@@ -48,7 +48,7 @@ export function drawTent(room: DrawnRoom, form: TentForm): Drawn {
   const at: Point = [X, Y, Z]
   const tube = (path: readonly Point[], r: number, mat: Material, parent: Obj, sides = 7) => {
     const curve = new T.CatmullRomCurve3(path.map(([x, y, z]) => new T.Vector3(X + x, Y + y, Z + z)))
-    const m = new T.Mesh(make.own(new T.TubeGeometry(curve, Math.max(1, (path.length - 1) * 6), r, sides)), mat)
+    const m = new T.Mesh(make.own(new T.TubeGeometry(curve, path.length > 2 ? (path.length - 1) * 3 : 1, r, sides)), mat)
     m.receiveShadow = true
     parent.add(m)
     return m
