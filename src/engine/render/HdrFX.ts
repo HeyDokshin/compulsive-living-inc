@@ -34,7 +34,7 @@ import { SharpenEffect } from './sharpen'
 import { smaa } from './smaa'
 import type { EngineConfig } from '../engineConfig'
 import { buildGradeLut, gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
-import { Adaptation, blendGrade, meanLogLuminance } from './exposure'
+import { Adaptation, blendGrade } from './exposure'
 import { LuminanceProbe } from './LuminanceProbe'
 import { WaterHistory } from './WaterHistory'
 import { WaterOptics } from './WaterOptics'
@@ -44,7 +44,7 @@ import { DitherEffect, setFadeNoise } from './ditherNoise'
 
 type FxConfig = EngineConfig['fx']
 
-/** The span of log2 luminance the probe can tell apart (its 8 bits): from deep night to the sun on snow. */
+/** The span of log2 luminance the probe can tell apart: from deep night to the sun on snow. */
 const LOG_LO = -12
 const LOG_HI = 6
 /** The grade's profiles are blended in steps of this (each step makes the table anew). */
@@ -129,9 +129,9 @@ export class HdrFX {
     this.composer.addPass(new RenderPass(scene, camera))
     this.composer.addPass(this.ao)
     this.composer.addPass(this.probe)
-    this.probe.onRead = (px, w, h) => {
+    this.probe.onRead = (mean) => {
       const a = this.cfg?.adapt
-      if (a?.enabled) this.eye.measured(meanLogLuminance(px, w, h, LOG_LO, LOG_HI, a.centre), a)
+      if (a?.enabled) this.eye.measured(mean, a)
     }
   }
 
@@ -229,7 +229,7 @@ export class HdrFX {
       this.vignette.offset = fx.vignette.offset
     }
     this.probe.every = fx.adapt.every
-    this.probe.patience = fx.adapt.patience
+    this.probe.centre = fx.adapt.centre
     this.probe.enabled = fx.adapt.enabled
     if (!fx.adapt.enabled) this.eye.reset()
     this.updateLut(fx.grade)
@@ -355,11 +355,9 @@ export class HdrFX {
   }
 
   render(dt: number): void {
-    // (first of all: nothing of this frame is drawn yet, so taking the measurement waits for nothing)
     this.probe.collect()
     this.adapt(dt)
     this.draw(dt)
-    this.probe.mark()
   }
 
   private draw(dt: number): void {

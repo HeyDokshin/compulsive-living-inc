@@ -204,8 +204,8 @@ export const fxConfig = z
       .prefault({}),
     /**
      * The eye getting used to the light (see render/exposure.ts): the frame's brightness measured every `every`
-     * seconds, and when the GPU is behind, not until it has caught up or `patience` seconds have gone; `ref` — the mean log2 luminance of a plain sunny day, left as it is; `strength` of the difference made
-     * up, at most `up` stops brighter and `down` darker, nothing below `dark` (a night stays a night); stops a second
+     * seconds, or as often as a GPU that is behind can tell it; `ref` — the mean log2 luminance of a plain sunny day,
+     * left as it is; `strength` of the difference made up, at most `up` stops brighter and `down` darker, nothing below `dark` (a night stays a night); stops a second
      * toward the light (`darken`) and the dark (`brighten`); how much the middle of the picture counts (`centre`).
      * The grade's profiles: in a room (`indoor`) and in deep shade (`shade`, as far as the eye has brightened):
      * saturation and contrast multiplied, warmth and lift added; blended at `gradeSpeed` a second.
@@ -214,7 +214,6 @@ export const fxConfig = z
       .object({
         enabled: z.boolean().default(true),
         every: z.number().min(0.05).max(2).default(0.25).meta({ label: 'every (s)', step: 0.05 }),
-        patience: z.number().min(0).max(60).default(4).meta({ label: 'patience (s)', step: 0.5 }),
         ref: z.number().min(-8).max(8).default(-2.6).meta({ step: 0.05 }),
         strength: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
         dark: z.number().min(-12).max(4).default(-3.3).meta({ step: 0.1 }),

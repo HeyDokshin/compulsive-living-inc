@@ -47,26 +47,6 @@ export function stepExposure(ev: number, target: number, dt: number, r: AdaptRul
   return Math.max(target, ev - r.darken * dt)
 }
 
-/**
- * The mean log2 luminance of the probe's pixels (`lo`…`hi` encoded in red, finer in green), weighted to the middle
- * of the picture by `centre` (0: all alike, 1: the edges count for nothing).
- */
-export function meanLogLuminance(pixels: ArrayLike<number>, w: number, h: number, lo: number, hi: number, centre: number): number {
-  let sum = 0
-  let weight = 0
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4
-      const v = (pixels[i]! + pixels[i + 1]! / 255) / 255
-      const dx = (x + 0.5) / w - 0.5
-      const dy = (y + 0.5) / h - 0.5
-      const k = 1 - centre * Math.min(1, Math.sqrt(dx * dx + dy * dy) * 2)
-      sum += (lo + v * (hi - lo)) * k
-      weight += k
-    }
-  return weight > 0 ? sum / weight : 0
-}
-
 /** `base` with the profiles laid over it: `indoor` by `inside` and `shade` by `shaded` (0…1 each), into `out`. */
 export function blendGrade(base: GradeSettings, indoor: GradeShift, inside: number, shade: GradeShift, shaded: number, out: GradeSettings): GradeSettings {
   const mix = (a: number, b: number, t: number) => a + (b - a) * t
