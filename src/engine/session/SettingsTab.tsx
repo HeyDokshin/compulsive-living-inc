@@ -58,7 +58,7 @@ export function SettingsTab({ game }: { game: Game }) {
     />
   )
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '480px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '520px', maxWidth: '100%' }}>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
         {PAGE_IDS.map((id) => (
           <Button key={id} tab secondary={page !== id} onClick={() => setPage(id)}>

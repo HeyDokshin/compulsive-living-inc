@@ -477,7 +477,7 @@ export default definePlugin({
     const HudMap = () => {
       const glass = ui.useGlass()
       return (
-        <button type="button" class="cl-minimap" title={t('map.open')} ref={glass} onClick={() => api.ui.open('minimap:full')}>
+        <button type="button" class="cl-minimap cl-lg" title={t('map.open')} ref={glass} onClick={() => api.ui.open('minimap:full')}>
           <MapCanvas api={api} maps={maps} cfg={cfg} size={cfg.size} full={false} />
         </button>
       )

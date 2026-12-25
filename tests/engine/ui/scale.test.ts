@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ConfigService } from '../../../src/engine/config/ConfigService'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { moreOf } from '../../../src/engine/ui/Tabs'
 import { uiScaleFor } from '../../../src/engine/ui/scale'
 import { SRC } from '../../architecture/sources'
 
@@ -47,6 +48,14 @@ describe('the size of the interface', () => {
   it('a window not laid out yet has the drawn size', () => {
     expect(auto(0, 0)).toBe(1)
   })
+})
+
+it('a row of tabs says at which end it goes on out of sight', () => {
+  expect(moreOf(0, 300, 300)).toBe('')
+  expect(moreOf(0, 300, 420)).toBe('right')
+  expect(moreOf(60, 300, 420)).toBe('left right')
+  // (a scroll stops a fraction of a pixel short of its end)
+  expect(moreOf(119.5, 300, 420)).toBe('left')
 })
 
 /** `vh` is the whole window's, and the interface is zoomed: a height in plain `vh` comes out taller than the screen. */

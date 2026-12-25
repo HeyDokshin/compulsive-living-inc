@@ -34,7 +34,6 @@ describe('what the quality levels switch in the picture', () => {
     expect(cfg.fx.grade.shadowAmount).toBeGreaterThanOrEqual(0.25)
     expect(cfg.fx.bloom.threshold).toBeLessThan(0.95)
     expect(cfg.fx.haze.start).toBeGreaterThanOrEqual(8)
-    expect(cfg.fx.glass.tintAmount).toBeGreaterThanOrEqual(0.22)
     expect(cfg.render.terrain.snowEdge).toBeLessThanOrEqual(0.12)
     expect(cfg.render.terrain.snowRimShadow).toBeGreaterThanOrEqual(0.3)
 

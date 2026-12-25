@@ -18,8 +18,14 @@ export function uiScaleFor(choice: UiScale, width: number, height: number, auto:
 /** What the player chose. */
 export const uiScale = signal<UiScale>('auto')
 
-/** Sizes the interface for the window as it is now (`--ui-zoom`, see theme.ts). */
+/** Narrower than this (in its own pixels) the tool bar has no room between the bottom corners: they stand over it (theme.ts). */
+const NARROW = 1240
+
+/** Sizes the interface for the window as it is now (`--ui-zoom` and `data-ui-narrow`, see theme.ts). */
 export function fitUiScale(auto: AutoScale): void {
-  document.documentElement.style.setProperty('--ui-zoom', String(uiScaleFor(uiScale.value, window.innerWidth, window.innerHeight, auto)))
+  const page = document.documentElement
+  const zoom = uiScaleFor(uiScale.value, window.innerWidth, window.innerHeight, auto)
+  page.style.setProperty('--ui-zoom', String(zoom))
+  page.toggleAttribute('data-ui-narrow', window.innerWidth / zoom < NARROW)
   glassMoved()
 }

@@ -1,11 +1,9 @@
-import calendarPattern from './assets/calendar-pattern.png'
-import glassPattern from './assets/pattern.jpg'
 import { windowPatternCss } from './windowPatterns'
 
-/** Shared look of all game UI: warm paper windows — a faint drifting motif, a soft wave round the edge — dark liquid glass over the island, espresso text. */
+/** Shared look of all game UI: warm paper windows — a faint drifting motif, a soft wave round the edge — light liquid glass over the island, espresso text on both. */
 export const UI_CSS = /* css */ `
 ${windowPatternCss('#a9773f', 0.085)}
-/* Two materials, no more: warm paper for what is read and chosen (windows, talk), dark glass for what floats over the island (the HUD, toasts). */
+/* Two materials, no more: warm paper for what is read and chosen (windows, talk), light milky glass for what floats over the island (the HUD, toasts). */
 :root {
   --ui-bg: #fffcf5;
   --ui-bg-2: #f4ebdb;
@@ -28,16 +26,25 @@ ${windowPatternCss('#a9773f', 0.085)}
   --ui-vw: calc(1vw / var(--ui-zoom));
   --ui-vh: calc(1vh / var(--ui-zoom));
   --ui-font: "Nunito", ui-rounded, "SF Pro Rounded", "Varela Round", system-ui, sans-serif;
-  /* liquid glass: the HUD floats over the island, frosted, with slowly drifting luminous patterns */
-  --ui-glass: rgba(255, 255, 255, .26);
-  --ui-glass-dim: var(--lg-film-dim, rgba(0, 0, 0, .46));
-  --ui-glass-blur: blur(calc(var(--lg-frost, 5px) * 3)) saturate(1.5);
-  --ui-glass-edge: inset 0 1.5px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(255, 255, 255, .18), 0 12px 30px rgba(30, 38, 60, .2);
-  --ui-glass-text: 0 1px 2px rgba(20, 26, 42, .46);
+  /* what is written and drawn on the glass (it is never too dark for them: \`fx.glass.floor\`), and the ring of what is chosen on it */
+  --lg-ink: #35291f;
+  --lg-ink-soft: #4c3e33;
+  --lg-accent: #259873;
+  /* a well sunk in the glass, and one filled with light: what is in hand, what is chosen */
+  --lg-well: linear-gradient(180deg, rgba(38, 56, 84, .14), rgba(38, 56, 84, .05));
+  --lg-well-edge: inset 0 1.5px 3px rgba(30, 44, 70, .2), inset 0 0 0 1px rgba(40, 58, 90, .06), 0 1px 0 rgba(255, 255, 255, .55);
+  /* a small shadow under a thing's picture: a white one is seen on snow-lit glass */
+  --lg-lift: drop-shadow(0 1px 1.5px rgba(28, 44, 74, .45));
+  --lg-lit: radial-gradient(circle at 50% 28%, #fff, rgba(255, 255, 255, .86));
+  --lg-lit-edge: 0 0 0 3px var(--lg-accent), 0 0 16px 3px rgba(255, 255, 255, .75);
   /* HUD tokens: edge inset, tool bar height, the map (its window; the rim adds 16 px) clear of the tool bar */
   --cl-hud-edge: 24px;
   --cl-dock-h: 84px;
-  --cl-map-size: clamp(120px, min(32vh, 50vw - 346px), 244px);
+  --cl-map-size: clamp(120px, 32 * var(--ui-vh), 244px);
+  /* the row of the clock along the bottom, the map over it, and how wide this corner is */
+  --cl-time-bottom: 42px;
+  --cl-map-bottom: calc(var(--cl-time-bottom) + 60px);
+  --cl-corner-w: max(var(--cl-map-size) + 16px, 268px);
 }
 .cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text); }
 /* an installed iPhone app (session/install.ts): the whole screen, whatever iOS lays fixed layers out in */
@@ -58,39 +65,33 @@ ${windowPatternCss('#a9773f', 0.085)}
 .cl-slot-hud\\.topLeft { top: 20px; left: var(--cl-hud-edge); flex-direction: column; align-items: flex-start; }
 .cl-slot-hud\\.topRight { top: var(--cl-hud-edge); right: var(--cl-hud-edge); flex-direction: column; align-items: flex-end; }
 .cl-slot-hud\\.top { top: var(--cl-hud-edge); left: 0; right: 0; margin: 0 auto; width: max-content; flex-direction: column; align-items: center; }
-.cl-slot-hud\\.bottomLeft { bottom: 54px; left: var(--cl-hud-edge); align-items: flex-end; }
-/* the clock between the camera's turn buttons, across the foot of the map */
-.cl-slot-hud\\.time { bottom: 42px; left: calc(var(--cl-hud-edge) + var(--cl-map-size) / 2 + 8px); transform: translateX(-50%); align-items: center; gap: 12px; }
+.cl-slot-hud\\.bottomLeft { bottom: var(--cl-map-bottom); left: var(--cl-hud-edge); align-items: flex-end; }
+/* the clock between the camera's turn buttons, under the map */
+.cl-slot-hud\\.time { bottom: var(--cl-time-bottom); left: var(--cl-hud-edge); align-items: center; gap: 8px; }
 .cl-slot-hud\\.time:not(:has(.cl-clock-corner)) { display: none; }
-.cl-slot-hud\\.bottomRight { bottom: var(--cl-hud-edge); right: var(--cl-hud-edge); align-items: flex-end; gap: 12px; }
+/* what is in hand and what can be done with it: one over the other, clear of the tool bar */
+.cl-slot-hud\\.bottomRight { bottom: var(--cl-hud-edge); right: var(--cl-hud-edge); flex-direction: column; align-items: flex-end; gap: 8px; }
 .cl-slot-hud\\.bottom { bottom: calc(var(--cl-hud-edge) + var(--cl-dock-h) + 12px); left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; }
 .cl-slot-hud\\.bottom > * { pointer-events: none; }
 /* the tool bar: glass drops side by side along the bottom — the camera, the pill of tools, the pockets */
-.cl-slot-hud\\.dock { bottom: var(--cl-hud-edge); --cl-dock-side: calc(var(--cl-hud-edge) * 2 + var(--cl-map-size) + 16px);
-  left: var(--cl-dock-side); right: var(--cl-dock-side); margin: 0 auto; width: max-content; max-width: calc(100vw - var(--cl-dock-side) * 2); align-items: center; gap: 24px; }
+.cl-slot-hud\\.dock { bottom: var(--cl-hud-edge); --cl-dock-side: calc(var(--cl-hud-edge) + var(--cl-corner-w) + 14px);
+  left: var(--cl-dock-side); right: var(--cl-dock-side); margin: 0 auto; width: max-content; max-width: calc(100% - var(--cl-dock-side) * 2); align-items: center; gap: 24px; }
 .cl-slot-hud\\.dock:empty { display: none; }
 
-/* liquid glass, as drawn in the design: the lens itself is the renderer's (\`ui.useGlass\`); over it a
-   faint pattern and a dark film, a fine dark line around. Without the renderer's glass, a frosted backdrop. */
-.cl-lg { position: relative; isolation: isolate; color: #fff; background: var(--lg-film, rgba(0, 0, 0, .16)); box-shadow: 0 0 0 1px var(--lg-rim, rgba(0, 0, 0, .32)), 0 10px 26px var(--lg-shadow, transparent);
-  font-family: var(--ui-font); font-weight: 800; --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .66); }
-.cl-lg::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: var(--lg-pat, url("${glassPattern}") 0 0 / 166px 166px); opacity: calc(var(--lg-pattern, .2) * var(--lg-pat-k, 1)); }
-.cl-ui:not([data-lglass]) .cl-lg { -webkit-backdrop-filter: blur(var(--lg-frost, 5px)) saturate(1.3); backdrop-filter: blur(var(--lg-frost, 5px)) saturate(1.3); }
+/* liquid glass: the lens itself — the milk, the bend, the bright rim — is the renderer's (\`ui.useGlass\`); CSS adds the soft
+   shadow under it and dark words on it. Without the renderer's glass (the lowest quality), a milky film over a blurred backdrop. */
+.cl-lg { position: relative; isolation: isolate; color: var(--lg-ink); background: var(--lg-film, rgba(251, 252, 255, .73));
+  -webkit-backdrop-filter: blur(var(--lg-frost, 12px)) saturate(1.4); backdrop-filter: blur(var(--lg-frost, 12px)) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), 0 0 0 .5px rgba(28, 44, 74, .16), 0 1px 3px var(--lg-shadow, transparent), 0 8px 22px var(--lg-shadow, transparent);
+  font-family: var(--ui-font); font-weight: 800; --ui-text: var(--lg-ink); --ui-text-soft: var(--lg-ink-soft); }
+.cl-ui[data-lglass] .cl-lg[data-glass] { background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 0 0 .5px rgba(28, 44, 74, .16), 0 1px 3px var(--lg-shadow, transparent), 0 8px 22px var(--lg-shadow, transparent); }
+/* over a window (which covers the picture, lens and all) a toast is the film, and so is a pill inside one */
+.cl-ui[data-lglass]:has(.cl-backdrop) .cl-toast.cl-lg, .cl-ui[data-lglass] .cl-window .cl-lg { --lglass: 0; background: var(--lg-film);
+  -webkit-backdrop-filter: blur(var(--lg-frost)); backdrop-filter: blur(var(--lg-frost)); }
+.cl-lg .cl-key { background: rgba(255, 255, 255, .6); border-color: rgba(53, 41, 31, .2); color: var(--lg-ink); }
 
-/* glass: a frosted layer under the content (text stays crisp), slowly drifting light pattern over it */
-.cl-glass { position: relative; isolation: isolate; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .8); }
-.cl-glass::before, .cl-slot .cl-pill::before, .cl-minimap::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: var(--glass-bg, var(--ui-glass));
-  -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); }
-/* liquid glass drawn by the renderer under elements with \`ui.useGlass\`: their CSS glass steps aside */
-.cl-ui[data-lglass] [data-glass]:not(.cl-lg)::before { display: none; }
-/* HUD pills use tinted frosted glass so labels ("Закопать", "Трава") stay crisp on white snow and bright sand */
-.cl-slot .cl-pill { --glass-bg: var(--ui-glass-dim); }
-.cl-slot .cl-pill { filter: none; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .82); }
-.cl-glass .cl-key, .cl-modes .cl-key, .cl-slot .cl-pill .cl-key { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .42); color: #fff; text-shadow: none; }
-
-.cl-dock-btn { flex: none; display: grid; place-items: center; border: 0; border-radius: 999px; color: #fff; cursor: pointer; pointer-events: auto;
+.cl-dock-btn { flex: none; display: grid; place-items: center; border: 0; border-radius: 999px; color: var(--lg-ink); cursor: pointer; pointer-events: auto;
   transition: transform .16s cubic-bezier(.3, 1.4, .5, 1); }
 .cl-dock-btn:hover { transform: scale(1.04); }
 .cl-dock-btn:active { transform: scale(.94); }
@@ -99,65 +100,60 @@ ${windowPatternCss('#a9773f', 0.085)}
 /* a round glass button: 80 px in the tool bar, 48 px by the clock */
 .cl-dock-btn.small { padding: 24px; }
 .cl-slot-hud\\.time .cl-dock-btn.small { padding: 12px; }
-/* the tools: a glass pill of 60 px wells, the one in hand ringed */
-/* many tools: the pill keeps clear of the map and scrolls */
-.cl-tools { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 999px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.cl-dock-btn.tool { width: 60px; height: 60px; padding: 7px; border-radius: 40px; border: 1px solid rgba(255, 255, 255, .12);
-  background: linear-gradient(180deg, rgba(0, 0, 0, .32), rgba(0, 0, 0, 0)); }
-.cl-dock-btn.tool[aria-pressed='true'] { padding: 4px; border: 4px solid rgba(255, 255, 255, .5);
-  background: linear-gradient(180deg, rgba(0, 0, 0, .44), rgba(102, 102, 102, .44)); box-shadow: 0 0 0 2px rgba(255, 255, 255, .24); }
-.cl-dock-btn.tool img { display: block; width: 44px; height: 44px; pointer-events: none; }
+/* the tools: a glass pill of round wells, the one in hand filled with light and ringed; on a narrow screen they shrink to fit */
+.cl-tools { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 999px; min-width: 0; }
+.cl-dock-btn.tool { flex: 0 1 60px; min-width: 0; aspect-ratio: 1; padding: 0; background: var(--lg-well); box-shadow: var(--lg-well-edge); transition: transform .16s cubic-bezier(.3, 1.4, .5, 1), box-shadow .16s; }
+.cl-dock-btn.tool[aria-pressed='true'] { background: var(--lg-lit); box-shadow: var(--lg-lit-edge); }
+.cl-dock-btn.tool img { display: block; width: 76%; height: auto; aspect-ratio: 1; pointer-events: none; filter: var(--lg-lift); }
 .cl-dock-btn.tool:empty { cursor: default; opacity: .6; }
 .cl-dock-btn.tool:empty:hover, .cl-dock-btn.tool:empty:active { transform: none; }
 /* the pockets: one glass panel of round cells — the pockets, a line, the quick bar — and glass pills under it */
-.cl-pockets-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: calc(96vw / var(--ui-zoom)); }
+.cl-pockets-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: calc(96 * var(--ui-vw)); }
 .cl-pockets { --cl-gap: 8px; --cl-pad: 18px; --cl-cell: min(48px, (96vw / var(--ui-zoom) - 2 * var(--cl-pad) - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns));
-  display: flex; flex-direction: column; align-items: center; gap: var(--cl-pad); padding: var(--cl-pad); border-radius: 32px; --lg-pat-k: 0; }
+  display: flex; flex-direction: column; align-items: center; gap: var(--cl-pad); padding: var(--cl-pad); border-radius: 32px; }
 .cl-pockets-grid { display: grid; grid-template-columns: repeat(var(--cl-columns), var(--cl-cell)); gap: var(--cl-gap); }
-.cl-pockets-line { align-self: stretch; height: 1px; margin: 0; border: 0; background: rgba(255, 255, 255, .16); }
+.cl-pockets-line { align-self: stretch; height: 1px; margin: 0; border: 0; background: rgba(53, 41, 31, .14); }
 .cl-pockets-bar, .cl-pockets-extras { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--cl-gap, 6px); }
-.cl-cell { position: relative; flex: none; display: grid; place-items: center; width: var(--cl-cell, 48px); height: var(--cl-cell, 48px); padding: 0; border-radius: 50%; color: #fff; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .13); font: inherit;
-  transition: transform .15s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, border-color .15s, box-shadow .15s; }
+.cl-cell { position: relative; flex: none; display: grid; place-items: center; width: var(--cl-cell, 48px); height: var(--cl-cell, 48px); padding: 0; border-radius: 50%; color: var(--lg-ink); cursor: pointer;
+  border: 0; background: var(--lg-well); box-shadow: var(--lg-well-edge); font: inherit;
+  transition: transform .15s cubic-bezier(.3, 1.4, .5, 1), box-shadow .15s; }
 .cl-cell:empty { cursor: default; }
-.cl-cell:not(:empty):not([aria-pressed='true']):hover { background: rgba(255, 255, 255, .22); }
-.cl-cell img { display: block; width: 84%; height: 84%; pointer-events: none; }
-.cl-cell[aria-pressed='true'] { background: rgba(8, 14, 10, .56); border-color: rgba(0, 0, 0, .34); box-shadow: 0 0 0 2px rgba(0, 0, 0, .22); }
+.cl-cell:not(:empty):not([aria-pressed='true']):hover { background: rgba(255, 255, 255, .5); }
+.cl-cell img { display: block; width: 84%; height: 84%; pointer-events: none; filter: var(--lg-lift); }
+.cl-cell[aria-pressed='true'] { background: var(--lg-lit); box-shadow: var(--lg-lit-edge); }
 .cl-cell[data-carried] { box-shadow: 0 0 0 3px var(--ui-gold); }
 .cl-cell:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
-.cl-cell-count { position: absolute; right: -3px; bottom: -3px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: rgba(8, 14, 10, .7); font-size: 11px; font-weight: 800; line-height: 18px; }
+.cl-cell-count { position: absolute; right: -3px; bottom: -3px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(28, 44, 74, .3); font-size: 12px; font-weight: 800; line-height: 18px; }
 .cl-gpill { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; font-size: 16px; line-height: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* dragging a thing between cells (ui.useSlotDrag): its picture under the pointer, the cell it left, the cell it would land on */
 [data-cl-full] { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [data-dragging] img { opacity: .22; }
 [data-drop-over] { transform: scale(1.1); }
-.cl-cell[data-drop-over], .cl-dock-btn[data-drop-over] { background: rgba(255, 255, 255, .36); border-color: rgba(255, 255, 255, .8); box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+.cl-cell[data-drop-over], .cl-dock-btn[data-drop-over] { background: rgba(255, 255, 255, .7); box-shadow: 0 0 0 2.5px var(--ui-accent); }
 .cl-slotbox[data-drop-over] { border-color: var(--ui-accent); background: var(--ui-accent-wash); box-shadow: 0 0 0 3px rgba(94, 201, 167, .3); }
 .cl-drag-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; will-change: transform; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .35)); }
 .cl-drag-ghost img { display: block; width: 100%; height: 100%; }
 :root[data-cl-drag], :root[data-cl-drag] * { cursor: grabbing !important; }
 .cl-modes { display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; pointer-events: auto; }
-.cl-modes button { border: 0; border-radius: 999px; padding: 9px 14px; background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
-.cl-modes button[aria-pressed='true'] { background: rgba(255, 255, 255, .3); box-shadow: 0 0 0 1px rgba(255, 255, 255, .35) inset; }
+.cl-modes button { border: 0; border-radius: 999px; padding: 9px 14px; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.cl-modes button[aria-pressed='true'] { background: var(--lg-lit); box-shadow: 0 0 0 2px var(--lg-accent); }
 .cl-modes .cl-key { margin: 0 8px 0 4px; }
 .cl-ui[data-touch] .cl-modes .cl-key { display: none; }
 .cl-modes button:focus-visible, .cl-dock-btn:focus-visible, .cl-clock:focus-visible, .cl-minimap:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
 
 /* the clock: a glass pill — under the map (big screens), at the top right (phones); a tap shows the calendar */
-.cl-clock { border: 0; cursor: pointer; border-radius: 999px; padding: 12px 24px; font: 800 24px/1 var(--ui-font); color: #fff; font-variant-numeric: tabular-nums; }
-.cl-clock.cl-lg { --lg-film: var(--lg-film-dim); } /* (it lies on the map's white rim) */
+.cl-clock { border: 0; cursor: pointer; border-radius: 999px; padding: 12px 18px; font: 800 24px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .cl-clock-top { display: none; }
 /* two sizes of an icon: the big one here, the small one on phones */
 .cl-icon-sm { display: none; }
 /* the calendar: the date, the sign and the moon, the week */
 .cl-date-card { width: 420px; max-width: calc(100vw - 32px); padding: 24px 32px; border-radius: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px;
-  text-align: center; --lg-pat: url("${calendarPattern}") 0 0 / 320px 320px; --lg-pat-k: .4; transition: opacity .5s ease, transform .5s ease; }
+  text-align: center; transition: opacity .5s ease, transform .5s ease; }
 .cl-date-title { font-size: 32px; line-height: 1.1; white-space: nowrap; }
-.cl-date-sub { font-size: 24px; color: rgba(255, 255, 255, .66); white-space: nowrap; }
+.cl-date-sub { font-size: 24px; color: var(--lg-ink-soft); white-space: nowrap; }
 .cl-date-week { display: flex; gap: 8px; }
-.cl-date-week span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; font-size: 12px; color: rgba(255, 255, 255, .66);
-  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.cl-date-week span.on { background: rgba(255, 255, 255, .16); border: 2px solid rgba(255, 255, 255, .44); }
+.cl-date-week span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; font-size: 13px; color: var(--lg-ink-soft); background: var(--lg-well); box-shadow: var(--lg-well-edge); }
+.cl-date-week span.on { color: var(--lg-ink); background: var(--lg-lit); box-shadow: var(--lg-lit-edge); }
 .cl-date-time { display: none; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
 /* on a big screen the calendar stays up (a phone shows it when asked) */
 /* the calendar: out only when the clock is tapped */
@@ -166,7 +162,7 @@ ${windowPatternCss('#a9773f', 0.085)}
 .cl-date-card { cursor: pointer; }
 
 /* the map: a round window in a glass rim */
-.cl-minimap { position: relative; isolation: isolate; display: block; padding: 8px; border: 0; border-radius: 50%; background: none; cursor: pointer;
+.cl-minimap { display: block; padding: 8px; border: 0; border-radius: 50%; cursor: pointer;
   transition: transform .2s cubic-bezier(.3, 1.4, .5, 1); }
 .cl-minimap:hover { transform: scale(1.02); }
 .cl-minimap canvas { border-radius: 50%; }
@@ -197,7 +193,7 @@ ${windowPatternCss('#a9773f', 0.085)}
 
 .cl-pill { position: relative; isolation: isolate; border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: 14px;
   display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cl-pill::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgba(255, 252, 245, .96); box-shadow: var(--ui-shadow); }
+.cl-pill:not(.cl-lg)::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgba(255, 252, 245, .96); box-shadow: var(--ui-shadow); }
 .cl-key { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 8px; background: var(--ui-bg-2);
   border: 1.5px solid var(--ui-line); font-size: 12px; font-weight: 800; text-align: center; color: var(--ui-text-soft); }
 
@@ -253,6 +249,21 @@ ${windowPatternCss('#a9773f', 0.085)}
 .cl-btn.cl-pick.secondary { background: transparent; color: var(--ui-text-soft); box-shadow: inset 0 0 0 1px var(--ui-line); }
 .cl-btn.cl-pick.secondary:hover { background: var(--ui-bg-2); color: var(--ui-text); box-shadow: inset 0 0 0 1px var(--ui-line); }
 .cl-btn.cl-pick[role='tab'].secondary, .cl-btn.cl-pick[role='tab'].secondary:hover { box-shadow: none; }
+/* a row of tabs: one line; what does not fit scrolls sideways, the edge it goes on past fades (\`ui.Tabs\`) */
+.cl-tabs { display: flex; align-items: center; gap: 8px; flex: none; max-width: 100%; margin: -4px; padding: 4px; overflow-x: auto; scrollbar-width: none; --cl-fade-l: 0px; --cl-fade-r: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--cl-fade-l), #000 calc(100% - var(--cl-fade-r)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--cl-fade-l), #000 calc(100% - var(--cl-fade-r)), transparent); }
+.cl-tabs::-webkit-scrollbar { display: none; }
+.cl-tabs[data-more~='left'] { --cl-fade-l: 32px; }
+.cl-tabs[data-more~='right'] { --cl-fade-r: 32px; }
+.cl-tabs > * { flex: none; white-space: nowrap; }
+/* a line of a list, what it is and what can be done with it: on a phone the buttons go under the words */
+.cl-line { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 560px) {
+  .cl-line { flex-wrap: wrap; }
+  .cl-line > :first-child { flex-basis: 100% !important; }
+  .cl-line > .cl-btn { flex: 1 1 auto; padding-left: 12px; padding-right: 12px; }
+}
 /* ticks and sliders in the game's green, the size of a finger */
 .cl-ui input[type='checkbox'] { appearance: none; -webkit-appearance: none; flex: none; width: 42px !important; height: 24px !important; margin: 0; border-radius: 999px; background: var(--ui-line); cursor: pointer; position: relative; transition: background-color .16s; }
 .cl-ui input[type='checkbox']::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(78, 56, 44, .3); transition: transform .18s var(--ui-spring); }
@@ -276,12 +287,9 @@ ${windowPatternCss('#a9773f', 0.085)}
 
 .cl-toasts { position: absolute; top: var(--cl-toast-top, max(18px, env(safe-area-inset-top))); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column;
   gap: 8px; align-items: center; width: max-content; max-width: calc(100vw - 32px); }
-/* a toast is of the HUD: dark glass over the island, like the pills */
-.cl-toast { position: relative; isolation: isolate; border-radius: 999px; padding: 9px 20px; font-weight: 700; font-size: 15px; text-align: center; max-width: 100%;
-  color: #fff; --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .78);
+/* a toast is of the HUD: a drop of the same glass */
+.cl-toast { border-radius: 999px; padding: 9px 20px; font-size: 15px; text-align: center; max-width: 100%;
   animation: cl-pop .28s var(--ui-spring); display: flex; gap: 8px; align-items: center; transition: transform .25s ease; }
-.cl-toast::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ui-glass-dim);
-  -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 8px 20px rgba(20, 26, 30, .18); }
 .cl-toast.leaving { animation: cl-pop-out .22s ease-in forwards; }
 .cl-toast img { width: 28px; height: 28px; }
 .cl-toast-icon { font-size: 20px; line-height: 1; margin-right: 6px; vertical-align: -2px; }
@@ -369,9 +377,9 @@ ${windowPatternCss('#a9773f', 0.085)}
   box-shadow: 0 0 0 2px #fff, 0 0 0 8px rgba(77, 56, 40, .8); }
 .cl-ui[data-device='gamepad'] :is(.cl-row, .cl-input, input[type='range'])[data-chosen] { scale: 1.01; }
 :root[data-device='gamepad'], :root[data-device='gamepad'] * { cursor: none !important; }
-.cl-padhints { position: absolute; z-index: 45; right: max(20px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px;
-  padding: 8px 16px; border-radius: 999px; background: rgba(40, 28, 34, .72); color: #fff; font: 700 14px var(--ui-font); pointer-events: none; white-space: nowrap; }
-.cl-padhints b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .22); font-size: 12px; }
+.cl-padhints.cl-lg { position: absolute; z-index: 45; right: max(20px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 999px; font-size: 14px; pointer-events: none; white-space: nowrap; }
+.cl-padhints b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .7); font-size: 12px; }
 .cl-padhints b:not(:first-child) { margin-left: 8px; }
 .cl-padhints b + b.more { margin-left: 0; }
 .cl-padkeys { position: absolute; z-index: 40; left: 0; right: 0; bottom: max(56px, env(safe-area-inset-bottom)); margin: 0 auto; width: max-content; max-width: 98vw; pointer-events: auto;
@@ -414,8 +422,7 @@ ${windowPatternCss('#a9773f', 0.085)}
 }
 @media (prefers-reduced-motion: reduce) {
   .cl-title-logo, .cl-title-btn, .cl-btn, .cl-window::before, .cl-dialogue::before, .cl-phone::before,
-  .cl-slot-hud\\.dock::before, .cl-slot-hud\\.dock::after, .cl-glass::before, .cl-slot .cl-pill::before, .cl-minimap::before,
-  .cl-pill::before, .cl-toast::before, .cl-toast::after { animation: none !important; }
+  .cl-toast { animation: none !important; }
 }
 /* fingers: every target at least ~44 px, no text selection or long-press menus, room for the notch */
 .cl-ui[data-touch] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -432,12 +439,13 @@ ${windowPatternCss('#a9773f', 0.085)}
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft, .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { bottom: max(18px, env(safe-area-inset-bottom)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft { left: max(18px, env(safe-area-inset-left)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { right: max(18px, env(safe-area-inset-right)); }
-/* a narrower screen: a tighter tool bar, a smaller calendar */
-@media (max-width: 1080px) {
-  /* the clock and the turn buttons are wider than the map here: they stand from the edge, the tool bar clear of them */
-  .cl-slot-hud\\.time { left: 12px; transform: none; gap: 4px; }
-  .cl-slot-hud\\.time .cl-dock-btn { padding: 8px; }
-  .cl-slot-hud\\.time .cl-clock-corner { padding: 8px 14px; font-size: 20px; }
+/* a narrower screen (\`ui/scale.ts\` says so; phones have their own places below): the tool bar takes the whole of the bottom, the corners stand over it */
+@media (min-width: 561px) and (min-height: 541px) {
+  :root[data-ui-narrow] .cl-ui { --cl-over-bar: calc(var(--cl-hud-edge) + var(--cl-dock-h) + 14px); --cl-map-size: clamp(120px, 24 * var(--ui-vh), 200px);
+    --cl-time-bottom: var(--cl-over-bar); --cl-map-bottom: calc(var(--cl-time-bottom) + 60px); }
+  :root[data-ui-narrow] .cl-slot-hud\\.dock { --cl-dock-side: 16px; }
+  :root[data-ui-narrow] .cl-slot-hud\\.bottomLeft { bottom: var(--cl-map-bottom); }
+  :root[data-ui-narrow] .cl-slot-hud\\.bottomRight { bottom: var(--cl-over-bar); }
 }
 @media (max-width: 1020px) {
   .cl-slot-hud\\.dock { gap: 12px; }
@@ -468,7 +476,7 @@ ${windowPatternCss('#a9773f', 0.085)}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topLeft { top: max(20px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); }
   /* the calendar: only when asked, over the top of the screen */
   .cl-date-wrap { position: fixed; top: var(--cl-top); left: max(12px, env(safe-area-inset-left)); right: var(--cl-right); z-index: 2; }
-  .cl-date-card { width: auto; max-width: none; padding: 24px 32px; gap: 12px; border: 1px solid rgba(255, 255, 255, .24); }
+  .cl-date-card { width: auto; max-width: none; padding: 24px 32px; gap: 12px; }
   .cl-date-title { font-size: 32px; }
   .cl-date-sub { font-size: 24px; }
   .cl-date-week { gap: 8px; }
@@ -490,7 +498,8 @@ ${windowPatternCss('#a9773f', 0.085)}
   .cl-ui[data-layout='minimal'] .cl-dock-photo { padding: 12px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: auto; left: auto; top: calc(var(--cl-top) + 40px); right: var(--cl-right); }
   .cl-ui[data-layout='minimal'] .cl-slot-hud\\.bottomLeft { top: calc(var(--cl-top) + 46px); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: var(--cl-bot); left: 0; right: 0; max-width: calc(100vw - 18px); flex-direction: column; gap: 16px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: var(--cl-bot); left: 0; right: 0; max-width: calc(100% - 18px); flex-direction: column; gap: 16px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-tools { max-width: 100%; padding: 10px; gap: 8px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { order: -1; padding: 16px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 40px + var(--cl-map-size) + 24px); right: var(--cl-right); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: var(--cl-over-dock); right: var(--cl-right); }
@@ -512,8 +521,7 @@ ${windowPatternCss('#a9773f', 0.085)}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: max(12px, env(safe-area-inset-bottom)); --cl-dock-side: calc(max(12px, env(safe-area-inset-left)) * 2 + var(--cl-map-size) + 16px); gap: 12px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-tools { padding: 8px; gap: 8px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool { width: 48px; height: 48px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool img { width: 32px; height: 32px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool { flex-basis: 48px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { padding: 12px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets .cl-icon-lg { display: none; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets .cl-icon-sm { display: block; }
