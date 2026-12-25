@@ -303,7 +303,7 @@ export default definePlugin({
       entity: 'guest',
       priority: 70,
       anim: 'none',
-      label: (ctx) => `Поговорить: ${t(guests.get(ctx.target!.guest!.id)?.name ?? '')}`,
+      label: (ctx) => `${t('Поговорить')}: ${t(guests.get(ctx.target!.guest!.id)?.name ?? '')}`,
       run: (ctx) => {
         talking.value = ctx.target!
         api.events.emit('events:talked', { guest: ctx.target!.guest!.id, event: ctx.target!.guest!.event })
@@ -379,7 +379,7 @@ function GuestTalk({
     if (!wallet || !wallet.spend(price)) return setText(line('poor'))
     if (api.services.get('items:inventory').add(actor, item, 1, { quiet: true }) > 0) {
       wallet.add(price)
-      return setText('Карманы полны!')
+      return setText(t('Карманы полны!'))
     }
     api.audio.play('economy:coins')
     setText(line('thanks'))
@@ -414,9 +414,9 @@ function GuestTalk({
         <ui.Choices
           items={[
             ...(shopping ? [] : more).map((c): [string, () => void] => [c.label, () => setText(c.run() ?? text)]),
-            shopping ? ['Назад', () => setShopping(false)] : selling && ['Купить', () => setShopping(true)],
-            !shopping && ['Поболтать', () => setText(line('chat'))],
-            ['Пока!', () => (setText(line('bye')), api.ui.close())],
+            shopping ? [t('Назад'), () => setShopping(false)] : selling && [t('Купить'), () => setShopping(true)],
+            !shopping && [t('Поболтать'), () => setText(line('chat'))],
+            [t('Пока!'), () => (setText(line('bye')), api.ui.close())],
           ]}
         />
       </ui.Dialogue>

@@ -101,7 +101,7 @@ export default definePlugin({
         void scenes.play(SCRIPT, { vars: narration(api, lines.value) })
       else api.ui.open('daily:summary')
     }
-    api.ui.window({ id: 'daily:summary', title: t('daily.title'), component: () => <Card api={api} lines={lines} /> })
+    api.ui.window({ id: 'daily:summary', title: 'daily.title', component: () => <Card api={api} lines={lines} /> })
 
     // not in automated tests: the card would stand in front of everything they look at (`daily` opens it)
     api.events.on('session:started', () => {

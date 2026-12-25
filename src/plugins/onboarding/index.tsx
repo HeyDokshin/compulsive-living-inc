@@ -10,7 +10,7 @@
  * a new island and kept here until Тоша gives it back. Капа is one of the `visitors`; Ося
  * in her boat is an entity of this plugin, tagged `introActor` and cleared away when an island is loaded.
  */
-import { definePlugin, signal, z, type Entity, type ReadonlySignal, registerStrings } from '@sdk'
+import { definePlugin, signal, z, type Entity, type ReadonlySignal, registerStrings, t } from '@sdk'
 import { setupBoat } from './boat'
 import { setupCast } from './cast'
 import { Config } from './config'
@@ -235,7 +235,7 @@ export default definePlugin({
       for (const e of [...api.entities.query('introActor')]) if (!ride.leaving()) api.entities.despawn(e)
       if (!ride.leaving()) boat.showBoat(false)
       api.audio.play('onboarding:welcome')
-      api.ui.toast(`🏝️ Остров «${api.session.name || 'Остров'}» — твой дом. Хорошего первого дня! ✿`, { ms: 5200 })
+      api.ui.toast(t('🏝️ Остров «{name}» — твой дом. Хорошего первого дня! ✿', { name: api.session.name || t('Остров') }), { ms: 5200 })
       void api.save.saveNow()
     }
 

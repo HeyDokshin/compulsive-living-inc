@@ -225,7 +225,7 @@ export default definePlugin({
       } else if (p.landmark && !landmark(p.id)) {
         const c = p.site?.kind === 'dock' ? site.cells.at(-1)! : site.cells[2]!
         api.entities.spawn({
-          name: t(p.title),
+          name: p.title,
           transform: { x: c.x + 0.5, y: c.y + 1, z: c.z + 0.5, rotY: 0 },
           model: { shape: 'voxel', ref: p.landmark, size: [1, 1, 1], color: '#e2b27f', anchor: 'bottom' },
           blocker: { w: 1, d: 1, h: 2 },
@@ -273,7 +273,7 @@ export default definePlugin({
     }
     const putSign = (p: ProjectDef, x: number, z: number, ref: string) => {
       api.entities.spawn({
-        name: t(p.title),
+        name: p.title,
         transform: { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: 0 },
         model: { shape: 'voxel', ref, size: [1, 1, 1], color: '#e2b27f', anchor: 'bottom' },
         blocker: { w: 1, d: 1, h: 2, round: 0.25 },
@@ -391,7 +391,7 @@ export default definePlugin({
       helped(p, stage, contribute(mine(p), stage, a, n))
     }
     const open: Signal<ProjectDef | null> = signal(null)
-    const nameOfNeighbour = (id: string) => api.services.find('villagers:bond')?.def(id)?.name ?? id
+    const nameOfNeighbour = (id: string) => t(api.services.find('villagers:bond')?.def(id)?.name ?? id)
     api.deeds.on(({ kind, id }) => {
       if (kind !== 'talk' || !id) return
       // One conversation helps one project. Prefer the board most recently read.
@@ -549,11 +549,11 @@ export default definePlugin({
     const rewardText = (p: ProjectDef): string =>
       [
         ...(p.reward.bells ? [`${p.reward.bells.toLocaleString(t('pr.numLocale'))} 🪙`] : []),
-        ...p.reward.items.map((it) => `${items.get(it.item)?.name ?? it.item}${it.count > 1 ? ` ×${it.count}` : ''}`),
+        ...p.reward.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)}${it.count > 1 ? ` ×${it.count}` : ''}`),
       ].join(', ')
     api.ui.window({
       id: 'projects:project',
-      title: t('pr.title'),
+      title: 'pr.title',
       pattern: 'tools',
       component: () => (
         <ProjectWindow
@@ -563,7 +563,7 @@ export default definePlugin({
           select={select}
           stagesOf={stagesOf}
           available={available}
-          nameOf={(a) => (a.label ? t(a.label) : a.do === 'item' ? (items.get(a.item ?? '')?.name ?? a.item ?? '') : t(`pr.${a.do}`))}
+          nameOf={(a) => (a.label ? t(a.label) : a.do === 'item' ? t(items.get(a.item ?? '')?.name ?? a.item ?? '') : t(`pr.${a.do}`))}
           portions={(p, a) => {
             const stage = current(p)
             return stage ? portions(mine(p), stage, a, available(a)) : 0
@@ -581,7 +581,7 @@ export default definePlugin({
       id: 'projects:sign',
       color: '#e2b27f',
       icon: '🪧',
-      label: t('pr.title'),
+      label: 'pr.title',
       order: 7,
       always: true,
       places: () => {
@@ -598,7 +598,7 @@ export default definePlugin({
         id: 'projects:' + kind,
         color: '#4785a7',
         icon: kind === 'dock' ? '⛵' : '🔭',
-        label: t(kind === 'dock' ? 'pr.pier.title' : 'pr.stars.title'),
+        label: kind === 'dock' ? 'pr.pier.title' : 'pr.stars.title',
         order: 8,
         always: true,
         places: () => order.flatMap((p) => (p.site?.kind === kind && over(p) && landmark(p.id)?.transform ? [landmark(p.id)!.transform!] : [])),
@@ -607,7 +607,7 @@ export default definePlugin({
       id: 'projects:glasshouse',
       color: '#47a78d',
       icon: '🌱',
-      label: t('pr.greenhouse.title'),
+      label: 'pr.greenhouse.title',
       order: 8,
       always: true,
       places: () => {

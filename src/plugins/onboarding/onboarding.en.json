@@ -22,5 +22,20 @@
   "Выучи рецепт — открытка должна быть в руках": "Learn the recipe: the card must be in your hands",
   "[joy] Есть, рецепт твой! Теперь открой верстак. В рецепте видно, что получится и чего сколько нужно; хватает всего — можно мастерить.": "[joy] Got it, the recipe is yours! Now open the workbench. A recipe shows what you’ll get and how much of what it takes; if you have it all, you can craft.",
   "Смастери костёр на верстаке": "Craft a campfire at the workbench",
-  "[joy] Вот это мастер! Новые открытки бывают у Тоши в лавке, у соседей — а иногда их выносит волной в бутылке.": "[joy] Now that’s a maker! New cards turn up at Tosha’s shop, with the neighbours, and sometimes a wave brings one in a bottle."
+  "[joy] Вот это мастер! Новые открытки бывают у Тоши в лавке, у соседей — а иногда их выносит волной в бутылке.": "[joy] Now that’s a maker! New cards turn up at Tosha’s shop, with the neighbours, and sometimes a wave brings one in a bottle.",
+  "Ося": "Osya",
+  "Пирс": "Pier",
+  "Табличка у причала": "Sign by the pier",
+  "Добро пожаловать на остров": "Welcome to the island of",
+  "Забери инструменты в лавке Тоши": "Pick up your tools at Tosha’s shop",
+  "Коснись земли, чтобы идти, или ракушки, чтобы подобрать её.": "Tap the ground to walk, or a shell to pick it up.",
+  "Иди левым стиком. {key} рядом с ракушкой — подобрать.": "Walk with the left stick. Press {key} next to a shell to pick it up.",
+  "Щёлкни по земле или иди клавишами ({move} — вперёд). Щёлкни по ракушке или нажми {key} рядом.": "Click the ground or walk with the keys ({move} is forward). Click a shell, or press {key} next to it.",
+  "Попробуй лопату": "Try the shovel",
+  "Возьми лопату с панели.": "Take the shovel from the bar.",
+  "Коснись отмеченной земли.": "Tap the marked ground.",
+  "Укажи на отмеченную землю или подойди и нажми {key}.": "Point at the marked ground, or walk up and press {key}.",
+  "Скрыть подсказку": "Hide the hint",
+  "🏝️ Остров «{name}» — твой дом. Хорошего первого дня! ✿": "🏝️ The island of “{name}” is your home. Have a lovely first day! ✿",
+  "«{name}»": "“{name}”"
 }

@@ -126,15 +126,15 @@ export function Counter(props: {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '46vh', overflowY: 'auto' }}>
             {shop.today().map(({ shelf, goods }) => (
               <div key={shelf.id}>
-                <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--ui-text-soft)', marginBottom: '4px' }}>{shelf.name}</div>
+                <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--ui-text-soft)', marginBottom: '4px' }}>{t(shelf.name)}</div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   {goods.map((g) => (
                     <div
                       key={g.id}
                       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', width: '76px', opacity: g.left > 0 ? 1 : 0.35 }}
                     >
-                      <ui.ItemSlot icon={api.ui.itemIcon(g.id)} title={items.get(g.id)?.name} onClick={() => g.left > 0 && ask(g.id)} />
-                      <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{items.get(g.id)?.name}</span>
+                      <ui.ItemSlot icon={api.ui.itemIcon(g.id)} title={nameOf(g.id)} onClick={() => g.left > 0 && ask(g.id)} />
+                      <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{nameOf(g.id)}</span>
                       <span style={{ fontSize: '11px', fontWeight: 800, color: g.price <= wallet.bells.value ? 'var(--ui-text)' : '#d9774a' }}>
                         {formatNumber(g.price)} 🪙{Number.isFinite(g.left) && g.left !== 1 ? ` · ${g.left}` : ''}
                       </span>

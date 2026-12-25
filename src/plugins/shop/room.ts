@@ -5,7 +5,7 @@
  * walks along with you, a step behind and to the side; the counter at the back is where to talk to
  * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
-import type { Entity, PluginApi, ReadonlySignal, RegistryView, Services } from '@sdk'
+import { t, type Entity, type PluginApi, type ReadonlySignal, type RegistryView, type Services } from '@sdk'
 import { wallColumn } from '@shared/roomWalls'
 import { dressingAt, dressingPlace, wallIsCut, type DressingDef, type WallSide } from './dressing'
 import { makeKeeper, type Keeper, type KeeperLook } from './keeper'
@@ -405,7 +405,7 @@ export function setupShopRoom(
     anim: 'none',
     label: (ctx) => {
       const id = goodAt(ctx)!
-      return `Купить: ${api.registry('items').get(id)?.name ?? id} · ${priceOf(id)?.price ?? '?'} 🪙`
+      return `${t('Купить')}: ${t(api.registry('items').get(id)?.name ?? id)} · ${priceOf(id)?.price ?? '?'} 🪙`
     },
     when: (ctx) => !!goodAt(ctx),
     // Тоша names the price and asks; it's bought only on a yes
