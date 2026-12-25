@@ -130,7 +130,8 @@ export const GROUND_SNOW = `
             vec2 slope = snowPrintSlope(at);
             snowSlope += vec3(slope.x, 0.0, slope.y) * seen;
             packed = here.y * seen;
-            pit = clamp(-here.x / 0.08, 0.0, 1.0) * seen;
+            // (without walls to see and shade in it, a dark bottom reads as a grey stone)
+            pit = clamp(-here.x / 0.08, 0.0, 1.0) * seen * mix(0.6, 1.0, uPrintsDeep);
             snowOpen *= 1.0 - 0.4 * pit;
             // through the thin snow of a rim it goes down to the ground
             s *= smoothstep(-0.012, 0.006, lipAt + max(inside - uSnowLip.x, 0.0) * 0.3 + here.x * seen);

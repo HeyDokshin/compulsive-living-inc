@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { DRAWN, placeWindow, PrintRing } from '../../../src/engine/render/printRing'
 import { DrawnGround } from '../../../src/engine/render/DrawnGround'
+import { SnowPrints } from '../../../src/engine/render/SnowPrints'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { renderConfig } from '../../../src/engine/engineConfig/render'
 
 const press = (r: PrintRing, x: number, z = 0) => r.press(x, z, 0, 0.3, 0.15, 1, 0.08)
 
@@ -77,6 +80,61 @@ describe('the window they are drawn in', () => {
     expect([4, 5, 6.8].map(span)).toEqual([12, 14, 18])
     expect(span(6.4)).toBe(18)
     expect(span(5.4)).toBe(14)
+  })
+})
+
+describe('the map of them', () => {
+  const map = () => {
+    const uniforms = createSceneUniforms()
+    uniforms.snow.uSnow.value = 1
+    const seen = { whole: 0, prints: [] as number[] }
+    const renderer = {
+      autoClear: true,
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      getClearColor: () => {},
+      getClearAlpha: () => 1,
+      setClearColor: () => {},
+      clear: () => void seen.whole++,
+      render: (m: { geometry: { instanceCount: number } }) => void seen.prints.push(m.geometry.instanceCount),
+    }
+    const prints = new SnowPrints(uniforms)
+    prints.configure(renderConfig.parse({}).terrain.prints)
+    const frame = (dt = 1 / 60, x = 0, reach = 5) => prints.update(renderer as never, dt, x, 0, reach)
+    return { prints, uniforms, seen, frame, step: (x: number) => prints.press(x, 0, 0, 0.33, 1, 0.3) }
+  }
+
+  it('is drawn when a foot comes down, one print at a time, and not in between', () => {
+    const { seen, frame, step } = map()
+    frame()
+    expect(seen).toEqual({ whole: 0, prints: [] })
+    step(0)
+    step(0.4)
+    for (let i = 0; i < 30; i++) frame()
+    expect(seen).toEqual({ whole: 1, prints: [2] })
+    step(0.8)
+    for (let i = 0; i < 30; i++) frame()
+    expect(seen).toEqual({ whole: 1, prints: [2, 1] })
+    // the camera has gone on: all of them, once
+    for (let i = 0; i < 30; i++) frame(1 / 60, 3)
+    expect(seen).toEqual({ whole: 2, prints: [2, 1, 3] })
+  })
+
+  it('fills up in a snowfall and shows none once they are level, nor where the snow has gone', () => {
+    const { prints, uniforms, frame, step } = map()
+    const at = uniforms.prints.uPrintsAt.value
+    step(0)
+    prints.snowfall = 1
+    frame()
+    expect(at[2]).toBeGreaterThan(0)
+    for (let i = 0; i < 300; i++) frame(1)
+    expect(at[2]).toBe(0)
+    step(0)
+    frame()
+    expect(at[2]).toBeGreaterThan(0)
+    uniforms.snow.uSnow.value = 0
+    frame()
+    expect(at[2]).toBe(0)
   })
 })
 

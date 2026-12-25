@@ -167,7 +167,7 @@ export const renderConfig = z
         snowEdge: z.number().min(0.01).max(0.5).default(0.11).meta({ label: 'snow rim', step: 0.01 }),
         /** How high the snow's wind-blown ripples stand (shading only). */
         snowRelief: z.number().min(0).max(3).default(1.3).meta({ label: 'snow relief', step: 0.05 }),
-        /** How far its thin rim breaks up over the ground's relief (0 = a smooth line). */
+        /** How far its edge wanders in soft clumps (0 = a smooth line). */
         snowBreak: z.number().min(0).max(2).default(1).meta({ label: 'snow breakup', step: 0.05 }),
         snowRimShadow: z.number().min(0).max(1).default(0.6).meta({ label: 'snow rim shadow', step: 0.02 }),
         snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
@@ -175,7 +175,7 @@ export const renderConfig = z
         snowColor: z.string().default('#eff6ff').meta({ label: 'snow color' }),
         snowBright: z.number().min(0.5).max(2).default(1.16).meta({ label: 'snow brightness', step: 0.05 }),
         snowNeutral: z.number().min(0).max(1).default(0.4).meta({ label: 'snow shade neutral', step: 0.05 }),
-        /** The rounded lip it ends in: how wide and how high (blocks, shading only); how far its line wanders in clumps. */
+        /** The rounded lip it ends in: how wide and how high (blocks, shading only). */
         snowLip: z.number().min(0.02).max(0.6).default(0.2).meta({ label: 'snow lip width', step: 0.01 }),
         snowLipHigh: z.number().min(0).max(0.4).default(0.15).meta({ label: 'snow lip height', step: 0.01 }),
         /** The caps hanging over a bank: how long everywhere, and how much longer the longest are (blocks). */
@@ -186,7 +186,7 @@ export const renderConfig = z
           .object({
             /** How many stay (the oldest make way). */
             most: z.number().int().min(16).max(2000).default(500).meta({ step: 1 }),
-            /** Side of the map they are drawn in (texels) and of the ground it covers close up (blocks; twice and four times as much further off). */
+            /** Side of the map they are drawn in (texels) and of the ground it covers close up (blocks; up to four times as much further off). */
             map: z.number().int().min(256).max(2048).default(1536).meta({ step: 256 }),
             span: z.number().int().min(4).max(32).default(12).meta({ step: 1 }),
             /** Seen from aside they have depth, and shade falls into them (costs texture reads where there are prints). */
