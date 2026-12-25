@@ -308,7 +308,7 @@ export default definePlugin({
     })
     const placeStall = () => {
       const spec = site()
-      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec, 2)
+      const plot = api.placement.find({ x: api.placement.sizeX / 2 - cfg.width / 2, z: api.placement.sizeZ / 2 - cfg.depth / 2 }, spec, 2)
       if (!plot) return null
       api.placement.clear(plot, spec)
       return api.entities.spawn({

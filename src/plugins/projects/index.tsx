@@ -198,9 +198,9 @@ export default definePlugin({
       if (site) s.site = site
       return !!site
     }
-    // Keep a paid building footprint and its approach open to pedestrians.
+    // Keep a paid building footprint and its approach open to pedestrians (also from what grows while one is in a room).
     api.hooks.tap('place:blocked', (busy, { x, z }) => {
-      if (busy || !outdoors()) return busy
+      if (busy) return busy
       return order.some((p) => {
         const site = mine(p).site
         if (!site) return false
@@ -266,7 +266,7 @@ export default definePlugin({
       const free = besides(widen(end ? [...route].reverse() : route), shore).find((c) => build.roomAt(c, shore))
       // no beach to speak of: by the notice board, else in the middle of the island
       const [board] = api.entities.query('questBoard', 'transform')
-      const near = board?.transform ?? { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
+      const near = board?.transform ?? { x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }
       const at = free ?? (end ? null : api.placement.find({ x: Math.floor(near.x), z: Math.floor(near.z) }, { ground: GROUND, front: 1 }))
       if (!at) return
       putSign(p, at.x, at.z, 'decor:sign')
@@ -399,11 +399,14 @@ export default definePlugin({
       for (const p of selected ? [selected, ...order.filter((p) => p !== selected)] : order) {
         const stage = current(p)
         if (!mine(p).started || !stage || !stage.accepts.some((a) => a.do === 'talk') || mine(p).helpers.includes(id)) continue
-        if (!reserveSite(p)) {
-          blocked(p)
-          continue
+        // (in a neighbour's home there is no ground to look at: that is done before anything is built)
+        if (outdoors()) {
+          if (!reserveSite(p)) {
+            blocked(p)
+            continue
+          }
+          delete mine(p).blocked
         }
-        delete mine(p).blocked
         const did = stage && helpedBy(mine(p), stage, id)
         if (!stage || !did) continue
         api.ui.toast(t('pr.helped', { name: nameOfNeighbour(id) }), { icon: '🪧' })

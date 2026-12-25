@@ -629,7 +629,7 @@ export default definePlugin({
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
       const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
-      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.size / 2, z: api.world.sizeZ / 2 - cfg.size / 2 }, spec, 4)
+      const plot = api.placement.find({ x: api.placement.sizeX / 2 - cfg.size / 2, z: api.placement.sizeZ / 2 - cfg.size / 2 }, spec, 4)
       if (!plot) return null
       api.placement.clear(plot, spec)
       const home = api.entities.spawn({
