@@ -342,6 +342,11 @@ export class EntityRenderer {
     this.leavingTo.set(e, to)
   }
 
+  /** A picture that is nobody's view goes into someone's hands. */
+  handTo(object: Object3D, to: Entity): void {
+    this.leaving.push(object, to)
+  }
+
   /** Recreate one entity's view (its `model` changed, e.g. new clothes). */
   refresh(e: Entity): void {
     if (!e.view) return

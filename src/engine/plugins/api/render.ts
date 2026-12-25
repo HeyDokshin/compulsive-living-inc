@@ -177,6 +177,8 @@ export interface RenderApi {
       offset(entity: Entity, x: number | null, y?: number, z?: number, roll?: number, tall?: number): void
       /** This thing is being taken: when it is despawned, its picture goes into that one's hands (else it shrinks where it lay). */
       leaveTo(entity: Entity, taker: Entity): void
+      /** An object of yours (put where it is seen now) goes into that one's hands, and is gone. */
+      handTo(object: THREE.Object3D, taker: Entity): void
     }
     /** The drawn ground: what lies on it and how high it stands. */
     ground: {
@@ -405,6 +407,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         refresh: (e) => game.renderer.entityRenderer.refresh(e),
         tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
         offset: (e, x, y, z, roll, tall) => game.renderer.entityRenderer.offset(e, x, y, z, roll, tall),
+        handTo: (object, taker) => game.renderer.entityRenderer.handTo(object, taker),
         leaveTo: (e, taker) => game.renderer.entityRenderer.leaveTo(e, taker),
         setModel: (e, model) => {
           // a plain assignment would not put a new component into the ECS queries (nothing would draw it)

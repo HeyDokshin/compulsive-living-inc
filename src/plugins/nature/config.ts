@@ -35,6 +35,14 @@ export const Config = z.object({
       roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
     })
     .prefault({}),
+  /** Chopped wood springs from this high on the trunk, a chip from this high on a stone; what is dug up jumps this high (blocks). */
+  spring: z
+    .object({
+      tree: z.number().min(0).max(4).default(0.7).meta({ step: 0.05 }),
+      rock: z.number().min(0).max(4).default(0.5).meta({ step: 0.05 }),
+      dug: z.number().min(0).max(4).default(0.8).meta({ step: 0.05 }),
+    })
+    .prefault({}),
   /** Snow on a crown comes down when the tree is shaken or chopped: it lies on one if it lies this deep (blocks) out from under it, and falls from up in the crown (`shape.snowReach`, `snowHeight`); the tree is found `crown` blocks around its foot (less than to the next tree), and is bare till it gathers again. */
   snow: z
     .object({

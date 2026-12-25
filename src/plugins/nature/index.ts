@@ -18,7 +18,6 @@ import {
   t as tr,
 } from '@sdk'
 import { Config } from './config'
-import { fallPose, type FallPose } from './fall'
 import { chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
 import english from './nature.en.json'
@@ -241,30 +240,11 @@ export default definePlugin({
           wobble.delete(e)
           api.render.views.tilt(e, null)
         }
-        for (const [e, f] of falling) {
-          const age = clock - f.start
-          const here = api.entities.has(e) // (picked up on its way down)
-          if (here && !f.landed && age >= cfg.fall.seconds) {
-            f.landed = true
-            api.audio.play(f.sound, { at: e.transform! })
-          }
-          if (here && fallPose(age, f.from, cfg.fall, pose)) {
-            api.render.views.offset(e, pose.x, pose.y, pose.z, pose.roll)
-            continue
-          }
-          falling.delete(e)
-          api.render.views.offset(e, null)
-        }
       },
     })
 
     // --- things coming down from a tree ---------------------------------------------------------
     // They lie where they land from the start (saved, picked up there); only their picture falls.
-    const falling = new Map<Entity, { start: number; from: FallPose; sound: string; landed: boolean }>()
-    const pose: FallPose = { x: 0, y: 0, z: 0, roll: 0 }
-    api.onDispose(() => {
-      for (const e of falling.keys()) api.render.views.offset(e, null)
-    })
     /** Where a tree's fruit hang (blocks from its foot, as it is turned). */
     const hangs = (e: Entity): Array<{ x: number; y: number; z: number }> => {
       const m = e.model
@@ -292,14 +272,17 @@ export default definePlugin({
         const e = items().spawnDrop(item, 1, at.x + 0.5, at.y, at.z + 0.5)
         const h = places[i % Math.max(1, places.length)]
         if (h) {
-          const from = { x: t.x + h.x - at.x - 0.5, y: t.y + h.y - at.y, z: t.z + h.z - at.z - 0.5, roll: cfg.fall.roll * (i % 2 ? -1 : 1) }
-          falling.set(e, { start: clock + i * cfg.fall.gap, from, sound, landed: false })
-          api.render.views.offset(e, from.x, from.y, from.z, from.roll)
+          const { seconds, bounce, roll, gap } = cfg.fall
+          const land = () => api.audio.play(sound, { at: e.transform! })
+          items().toss(e, { x: t.x + h.x, y: t.y + h.y, z: t.z + h.z }, { seconds, bounce, roll, arc: 0, delay: i * gap, land })
         }
         out.push(e)
       }
       return out
     }
+
+    /** A chip springs out of a trunk or a stone from this high on it (blocks). */
+    const outOf = (e: Entity, high: number) => ({ x: e.transform!.x, y: e.transform!.y + high, z: e.transform!.z })
 
     /** Kinds that grow by themselves and bear nothing. */
     const wildKinds = () => kinds.all().filter((k) => !k.fruitItem && k.weight > 0)
@@ -587,7 +570,8 @@ export default definePlugin({
         const gave = chop(e.tree!, today, rules())
         if (gave) {
           const cell = freeCellsAround(api, e, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
-          items().spawnDrop('core:wood', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+          const wood = items().spawnDrop('core:wood', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+          items().toss(wood, outOf(e, cfg.spring.tree))
         }
         if (e.tree!.native) {
           if (!gave) api.ui.toast(tr('Сегодня это дерево уже отдало всю древесину. Пусть растёт: оно здесь родное'))
@@ -707,7 +691,8 @@ export default definePlugin({
         rock.hits++
         const cell = freeCellsAround(api, ctx.target!, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
         api.events.emit('nature:rock_hit', { actor: ctx.actor, at: { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 } })
-        items().spawnDrop(api.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        const piece = items().spawnDrop(api.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        items().toss(piece, outOf(ctx.target!, cfg.spring.rock))
       },
     })
 
@@ -724,7 +709,7 @@ export default definePlugin({
       run: (ctx) => {
         api.entities.despawn(ctx.target!)
         const id = api.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
-        items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5)
+        items().toss(items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5), { x: ctx.x + 0.5, y: ctx.y + 0.7, z: ctx.z + 0.5 }, { arc: cfg.spring.dug })
         api.fx.burst('core:sparkle', { x: ctx.x + 0.5, y: ctx.y + 1.3, z: ctx.z + 0.5 })
       },
     })
