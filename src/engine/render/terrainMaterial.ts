@@ -3,7 +3,7 @@ import { WATER_OPTICS_GLSL } from './WaterOptics'
 import { LOCAL_WAVE_GLSL } from './LocalWaterWaves'
 import { WATER_FIELD_GLSL, MENISCUS_GLSL } from './waterField'
 import { SWELL_GLSL } from './waterLight'
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, type DataArrayTexture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector4, type DataArrayTexture } from 'three'
 import { SNOW_NOISE_GLSL } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
@@ -91,11 +91,12 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   /** How much less water stands on each detail slot (in the puddles' field: 0 as any ground, 1 none): sand drinks it up. */
   uLaid: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   uSoaks: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
-  /** Terrace edges: light on the rounded lip, shade under it, earthy layers and pebbles down the cliff (0…1 each). */
+  /** Terrace edges: light on the rounded lip, shade under the turf, how much the turf's strands and the cliff's stones show (0…1 each). */
   uLip: { value: 0.22 },
   uUnderLip: { value: 0.35 },
   uStrata: { value: 0.35 },
-  uPebbles: { value: 0.5 },
+  /** The edge of what is neatly laid: the bevel's width (blocks) and tilt, the shade beside it and its reach (blocks). */
+  uPaving: { value: new Vector4(0.055, 1.1, 0.5, 0.15) },
   /** Light and shade of the material detail as relief (bump), 0 = flat. */
   uDetailBump: { value: 1.5 },
   uIce: uniforms.waterLight.uIce,
@@ -182,7 +183,7 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nflat varying vec2 vSlots;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
+        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
           'uniform float uBankLean;\n' +
           SNOW_NOISE_GLSL,
       )
@@ -208,7 +209,7 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvSlots = vec2(detail, groundPair.x);\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
+        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + GROUND_DECLS)

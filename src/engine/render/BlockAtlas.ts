@@ -249,7 +249,8 @@ export function roundColors(table: BlockTable, blocks: BlockDef[], palette: Bloc
     const fill = (out: Float32Array, texId: string) => {
       const t = textures(texId)
       // the texture's own colors, the first counting most; the block's color without one
-      const cols = t?.colors?.length && !t.url ? t.colors : [b.color ?? '#cccccc']
+      // (a turfed side: the earth's alone, the turf over it is drawn as such)
+      const cols = t?.colors?.length && !t.url ? (t.pattern === 'grass_side' ? t.colors.slice(0, 1) : t.colors) : [b.color ?? '#cccccc']
       let r = 0
       let g = 0
       let bl = 0

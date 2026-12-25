@@ -73,7 +73,7 @@ uniform float uWearMask[MAX_SLOTS];
 uniform float uLip;
 uniform float uUnderLip;
 uniform float uStrata;
-uniform float uPebbles;
+uniform vec4 uPaving;
 uniform float uTime;
 uniform float uCaustics;
 uniform float uCausticScale;
@@ -87,8 +87,6 @@ varying float vBank;
 varying float vDetail;
 varying vec3 vColor2;
 varying vec2 vMat2;
-// one corner's materials, for a triangle whose corners have different ones: between two numbers lie those of others
-flat varying vec2 vSlots;
 varying vec3 vWPos;
 varying vec3 vWNormal;
 ${CAUSTIC_GLSL}
