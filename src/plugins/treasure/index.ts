@@ -62,6 +62,9 @@ const Config = TreasureConfig.extend({
   ground: z.array(z.string()).default(['#core:ground']),
 })
 
+/** What marks the place: a heap of dug earth with two sticks across it. */
+const MARKER: NonNullable<Entity['model']> = { shape: 'voxel', ref: 'treasure:spot', size: [0.5, 0.14, 0.5], color: '#a37a52', anchor: 'bottom' }
+
 export default definePlugin({
   id: 'treasure',
   version: '0.1.0',
@@ -106,13 +109,17 @@ export default definePlugin({
         const at = (state.placed[def.id] ??= groundFor(def))
         const { x, z: zPos } = at
         const old = standing.get(def.id)
-        if (old?.transform && Math.floor(old.transform.x) === x && Math.floor(old.transform.z) === zPos) continue
+        if (old?.transform && Math.floor(old.transform.x) === x && Math.floor(old.transform.z) === zPos) {
+          // (an island from before the marker had a model of its own)
+          if (old.model?.ref !== MARKER.ref) api.render.views.setModel(old, { ...MARKER })
+          continue
+        }
         if (old) api.entities.despawn(old)
         const y = topBlockY(api.world, x, zPos)
         api.entities.spawn({
           name: def.title,
           transform: { x: x + 0.5, y: y + 1.02, z: zPos + 0.5, rotY: 0 },
-          model: { shape: 'box', size: [0.38, 0.08, 0.38], color: '#d8a648', anchor: 'bottom' },
+          model: { ...MARKER },
           treasureSpot: { locationId: def.id },
         })
       }

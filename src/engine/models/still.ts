@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry } from 'three'
+import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three'
 
 /** A thing that stands where it is put (world units, radians: first leant back by `rotX`, then turned by `rotY`). */
 export interface StillThing {
@@ -68,4 +68,14 @@ export function mergeStill(parts: readonly StillPart[]): BufferGeometry {
   out.setIndex(new BufferAttribute(index, 1))
   out.computeBoundingSphere()
   return out
+}
+
+/** One thing drawn by itself, not merged with the rest: glass is put in order by how far it is. */
+export function sortedMesh(geometry: BufferGeometry, material: Material, at: StillPart['at'], scale: number): Mesh {
+  const mesh = new Mesh(geometry, material)
+  mesh.position.set(at.x, at.y, at.z)
+  mesh.rotation.set(at.rotX ?? 0, at.rotY ?? 0, 0, 'YXZ')
+  mesh.scale.setScalar(scale * (at.scale ?? 1))
+  mesh.receiveShadow = true
+  return mesh
 }

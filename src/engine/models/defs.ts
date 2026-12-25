@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PlantSchema } from './plantMesh'
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
@@ -83,6 +84,8 @@ export const ModelDefSchema = z.looseObject({
     .optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
   sdf: SdfDefSchema.optional(),
+  /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind; its `layers` say how big it is and draw it where things are blocky. */
+  plant: PlantSchema.optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
   softNormals: z.number().min(0).max(1).optional(),
   /** SDF models: leaves (or petals) sticking out all over (see leaves.ts): sprigs, a leaf's length in voxels, how much they stand up. */

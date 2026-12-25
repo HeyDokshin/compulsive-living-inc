@@ -20,8 +20,9 @@ import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelMod
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { leafMaterial, leafShadow, MeshLibrary, type MeshModel } from './MeshLibrary'
-import { mergeStill, type StillPart, type StillThing } from './still'
+import { mergeStill, sortedMesh, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
+import { createPlantMaterial } from './plantMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
 import { chimneysFor, lampsFor, leafFill, leafKey, placeMatrices, resolveColors } from './modelGeometry'
@@ -530,6 +531,11 @@ export class ModelLibrary {
       }
       return m
     }
+    if (def.plant?.still === false && this.look.round) {
+      const m = this.fabricMaterials.get('plant') ?? createPlantMaterial(this.uniforms)
+      this.fabricMaterials.set('plant', m)
+      return m
+    }
     if (def.opticalFinish) {
       let material = this.fabricMaterials.get(id + '|optical')
       if (!material) {
@@ -588,13 +594,4 @@ export class ModelLibrary {
     mesh.receiveShadow = true
     return mesh
   }
-}
-
-function sortedMesh(geometry: BufferGeometry, material: Material, at: StillPart['at'], scale: number): Mesh {
-  const mesh = new Mesh(geometry, material)
-  mesh.position.set(at.x, at.y, at.z)
-  mesh.rotation.set(at.rotX ?? 0, at.rotY ?? 0, 0, 'YXZ')
-  mesh.scale.setScalar(scale * (at.scale ?? 1))
-  mesh.receiveShadow = true
-  return mesh
 }

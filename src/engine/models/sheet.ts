@@ -95,15 +95,36 @@ export function leafSheet(s: SheetSpec, vertex: SheetVertex, triangle: SheetTria
   }
 }
 
-/** A round stalk through `points` ([x, y, z, radius] each), of `sides` sides; `vertex` gets how far along (`u`) and around (`v`, 0…1). */
+/** A round stalk or stick through `points` ([x, y, z, radius] each), of `sides` sides; `vertex` gets how far along (`u`) and around (`v`, 0…1). */
 export function stalk(points: ReadonlyArray<readonly [number, number, number, number]>, sides: number, vertex: SheetVertex, triangle: SheetTriangle): void {
   let before = -1
   for (let k = 0; k < points.length; k++) {
     const [x, y, z, r] = points[k]!
+    // each ring stands across the way it runs there
+    const a = points[Math.max(0, k - 1)]!
+    const b = points[Math.min(points.length - 1, k + 1)]!
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1
+    const tx = (b[0] - a[0]) / l
+    const ty = (b[1] - a[1]) / l
+    const tz = (b[2] - a[2]) / l
+    // two directions across it: q as near to z as can be (to x for one that runs along z), p = t × q
+    const flat = Math.abs(tz) > 0.9
+    const qx = flat ? 1 - tx * tx : -tx * tz
+    const qy = flat ? -tx * ty : -ty * tz
+    const qz = flat ? -tx * tz : 1 - tz * tz
+    const ql = Math.hypot(qx, qy, qz) || 1
+    const px = (ty * qz - tz * qy) / ql
+    const py = (tz * qx - tx * qz) / ql
+    const pz = (tx * qy - ty * qx) / ql
     let first = -1
     for (let c = 0; c < sides; c++) {
-      const a = (c / sides) * Math.PI * 2
-      const i = vertex(k / (points.length - 1), c / sides, x + Math.cos(a) * r, y, z + Math.sin(a) * r, Math.cos(a), 0, Math.sin(a))
+      const turn = (c / sides) * Math.PI * 2
+      const cos = Math.cos(turn)
+      const sin = Math.sin(turn) / ql
+      const nx = px * cos + qx * sin
+      const ny = py * cos + qy * sin
+      const nz = pz * cos + qz * sin
+      const i = vertex(k / (points.length - 1), c / sides, x + nx * r, y + ny * r, z + nz * r, nx, ny, nz)
       if (c === 0) first = i
     }
     if (before >= 0)
