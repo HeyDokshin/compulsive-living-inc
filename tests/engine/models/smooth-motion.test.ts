@@ -2,9 +2,10 @@
  * The game's own characters go through everything they do, bone by bone: nothing jumps, planted soles stay where they
  * are, and it is the same motion at any frame rate.
  */
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { follow, turned } from '../../../src/engine/models/motion'
-import { cast, play, type Actor, type Motion } from './cast'
+import { cast, type Actor } from '../../helpers/cast'
+import { play, type Motion } from '../../helpers/motion'
 
 const flat = () => 0
 /** A hero and three villagers of different builds. */
@@ -12,12 +13,7 @@ const WHO = ['player:boy', 'villagers:bublik', 'villagers:kolyuchka', 'villagers
 /** Paces the clips were made for (blocks/s): the hero's walk, a villager's. */
 const PACE = { hero: 2.4, villager: 3.1 }
 
-beforeEach(() => {
-  // (a constant would give everything three.js makes one and the same id)
-  let seed = 7
-  vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 16807) % 2147483647) / 2147483647)
-})
-afterEach(() => void vi.restoreAllMocks())
+afterEach(() => void vi.unstubAllGlobals())
 
 /** Someone driven as the game does it: speeds up and brakes, the view turning after the way it goes. */
 function driver(a: Actor, id: string) {
@@ -41,10 +37,11 @@ function driver(a: Actor, id: string) {
 it.each(WHO)(
   '%s goes, turns, stops and works without a jump, at 30, 60 and 144 frames a second',
   async (id) => {
-    const all = cast()
-    for (const fps of [30, 60, 144]) {
+    const rates = [30, 60, 144]
+    const actors = await cast(rates.map(() => id))
+    for (const [i, fps] of rates.entries()) {
       const dt = 1 / fps
-      const a = await all.actor(id)
+      const a = actors[i]!
       const go = driver(a, id)
       /** Radians a bone may turn in a second: a knee that flipped went at 150 and more. */
       const calm = (what: string, m: Motion, most: number, creep = 0.03) => {
@@ -58,7 +55,8 @@ it.each(WHO)(
       calm('running', play(a, 2, dt, go(3.3), flat), 66, 0.02 + dt)
       calm('stopping', play(a, 1, dt, go(0), flat), 48)
       play(a, 0.7, dt, go(2.4), flat)
-      calm('turning back', play(a, 1.2, dt, go(2.4, Math.PI), flat), 70)
+      // (how hard it is depends on where in the step it begins: over 24 such moments, everyone here and all three rates the worst was 85 and 0.033)
+      calm('turning back', play(a, 1.2, dt, go(2.4, Math.PI), flat), 95, 0.037)
       calm('turning on the spot', play(a, 1.5, dt, go(0, 1), flat), 48)
       for (const move of ['chop', 'dig', 'cheer', 'pickup', 'shiver', 'stretch']) {
         expect(a.anim.once(move)).toBe(true)
@@ -80,7 +78,7 @@ it.each(WHO)(
 )
 
 it('a blow stops the move for a moment and shakes the arms, then all is as it was', async () => {
-  const a = await cast().actor('player:boy')
+  const a = (await cast(['player:boy']))[0]!
   const dt = 1 / 60
   const arm = a.bone('upper_armR')
   const swing = (jar: number) => {
@@ -105,9 +103,7 @@ it('a blow stops the move for a moment and shakes the arms, then all is as it wa
 }, 20_000)
 
 it('far off every other frame is left out, and it keeps time', async () => {
-  const all = cast()
-  const near = await all.actor('player:boy')
-  const far = await all.actor('player:boy')
+  const [near, far] = (await cast(['player:boy', 'player:boy'])) as [Actor, Actor]
   for (const [a, off] of [
     [near, false],
     [far, true],

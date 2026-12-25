@@ -1,25 +1,19 @@
 /** Everyone in the game walks on their own legs: at their own pace one foot or the other stands, whatever clip they borrowed. */
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { Vector3, type Object3D } from 'three'
-import { cast } from './cast'
+import { cast, EVERYONE } from '../../helpers/cast'
 
 /** How fast they go (blocks/s), and what that is in walking paces (`biped.speed`): the hero's kind, everyone else. */
 const HERO = { goes: 2.4, pace: 2.4 }
 const VILLAGER = { goes: 1.7, pace: 3.1 }
 const DT = 1 / 60
 
-beforeEach(() => {
-  // (a constant would give everything three.js makes one and the same id)
-  let seed = 7
-  vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 16807) % 2147483647) / 2147483647)
-})
-afterEach(() => void vi.restoreAllMocks())
+afterEach(() => void vi.unstubAllGlobals())
 
 it('nobody skates: the slower foot hardly moves, the knees do not snap and the hips do not dive', async () => {
-  const all = cast()
   const at = new Vector3()
-  for (const id of all.ids) {
-    const a = await all.actor(id)
+  for (const a of await cast(EVERYONE)) {
+    const { id } = a
     const { goes, pace } = id.startsWith('player') ? HERO : VILLAGER
     const feet = ['toeL', 'toeR'].map((n) => ({ bone: a.bone(n), x: 0, z: 0 }))
     const knees = ['shinL', 'shinR'].map((n) => ({ bone: a.bone(n), was: a.bone(n).quaternion.clone() }))

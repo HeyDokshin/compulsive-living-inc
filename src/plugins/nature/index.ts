@@ -633,7 +633,11 @@ export default definePlugin({
       run: (ctx) => {
         api.entities.despawn(ctx.target!)
         const id = api.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
-        items().toss(items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5), { x: ctx.x + 0.5, y: ctx.y + 0.7, z: ctx.z + 0.5 }, { arc: cfg.spring.dug })
+        items().toss(
+          items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5),
+          { x: ctx.x + 0.5, y: ctx.y + cfg.spring.hole, z: ctx.z + 0.5 },
+          { arc: cfg.spring.dug },
+        )
         api.fx.burst('core:sparkle', { x: ctx.x + 0.5, y: ctx.y + 1.3, z: ctx.z + 0.5 })
       },
     })

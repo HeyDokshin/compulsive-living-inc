@@ -46,6 +46,8 @@ export const Config = z.object({
       tree: z.number().min(0).max(4).default(0.35).meta({ step: 0.05 }),
       rock: z.number().min(0).max(4).default(0.5).meta({ step: 0.05 }),
       dug: z.number().min(0).max(4).default(0.8).meta({ step: 0.05 }),
+      /** What is dug up starts from this high in the cell it lay under (blocks). */
+      hole: z.number().min(0).max(2).default(0.7).meta({ step: 0.05 }),
     })
     .prefault({}),
   /** Snow on a crown comes down when the tree is shaken or chopped: it lies on one if it lies this deep (blocks) out from under it, and falls from up in the crown (`shape.snowReach`, `snowHeight`); the tree is found `crown` blocks around its foot (less than to the next tree), and is bare till it gathers again. */
@@ -95,6 +97,9 @@ export const Config = z.object({
           seconds: z.number().min(0.2).max(4).default(1.35).meta({ step: 0.05 }),
           over: z.number().min(0.3).max(1.57).default(1.3).meta({ step: 0.02 }),
           fade: z.number().min(0.05).max(3).default(0.45).meta({ step: 0.05 }),
+          /** Leaves that fly up as it lands: so many of the crown's first colour, so many of its last (1: a burst as it is). */
+          leaves: z.number().min(0).max(5).default(1.6).meta({ step: 0.1 }),
+          leavesToo: z.number().min(0).max(5).default(0.8).meta({ step: 0.1 }),
         })
         .prefault({}),
       /** The stump comes in this share as wide as it is (the trunk's width), and gets its own in this long (s). */
@@ -102,6 +107,8 @@ export const Config = z.object({
         .object({
           seconds: z.number().min(0.01).max(2).default(0.35).meta({ step: 0.05 }),
           from: z.number().min(0.3).max(1).default(0.78).meta({ step: 0.02 }),
+          /** Chips that fly at the last blow (1: a burst as it is). */
+          chips: z.number().min(0).max(5).default(2).meta({ step: 0.1 }),
         })
         .prefault({}),
     })

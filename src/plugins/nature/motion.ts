@@ -59,8 +59,8 @@ export function treeMotion(api: PluginApi, cfg: Config) {
         if (fell.down && !f.landed) {
           f.landed = true
           api.audio.play('nature:tree_down', { at: f.crown })
-          api.fx.burst('nature:leaves', f.crown, { color: f.colors[0], amount: 1.6 })
-          api.fx.burst('nature:leaves', f.crown, { color: f.colors.at(-1), amount: 0.8 })
+          api.fx.burst('nature:leaves', f.crown, { color: f.colors[0], amount: cfg.fell.fall.leaves })
+          api.fx.burst('nature:leaves', f.crown, { color: f.colors.at(-1), amount: cfg.fell.fall.leavesToo })
           api.fx.burst('nature:tree_dust', f.crown)
         }
         if (on) continue
@@ -121,7 +121,7 @@ export function treeMotion(api: PluginApi, cfg: Config) {
       const foot = { x: t.x, y: t.y + api.render.ground.lift(t.x, t.z), z: t.z }
       Object.assign(image, foot, { rotY: t.rotY })
       felled.add({ image, start: clock, ...to, foot, cut, edge, crown, colors, landed: false })
-      api.fx.burst('nature:chips', { x: t.x + to.x * -edge, y: foot.y + cut, z: t.z + to.z * -edge }, { amount: 2 })
+      api.fx.burst('nature:chips', { x: t.x + to.x * -edge, y: foot.y + cut, z: t.z + to.z * -edge }, { amount: cfg.fell.stump.chips })
     },
     /** The stump it leaves comes in as wide as the trunk was, and spreads to its roots while the chips fly. */
     stump(e: Entity): void {

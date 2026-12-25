@@ -3,11 +3,11 @@
  * be measured on the skin itself (a hand round a handle, a foot on the ground).
  */
 import { readFileSync } from 'node:fs'
-import { SkinnedMesh, Vector3, type Object3D } from 'three'
+import { SkinnedMesh, Vector3, type Bone, type Object3D } from 'three'
 import { vi } from 'vitest'
 import { ModelDefSchema, type ModelDef } from '../../src/engine/models/defs'
 import { SkinnedLibrary } from '../../src/engine/models/SkinnedLibrary'
-import type { SkinnedAnim } from '../../src/engine/models/skinnedTypes'
+import type { Blending, SkinnedAnim } from '../../src/engine/models/skinnedTypes'
 import { createSceneUniforms } from '../../src/engine/render/SceneUniforms'
 import { mulberry32 } from '../../src/engine/util/random'
 import { repoJson5, repoPath } from './content'
@@ -36,18 +36,20 @@ export interface Actor {
   view: Object3D
   anim: SkinnedAnim
   skin: SkinnedMesh
+  bones: Bone[]
+  bone(name: string): Object3D
   /** Plays on for so many seconds, a frame at a time, and brings every matrix up to date. */
   play(seconds: number): void
   /** Where the skin's corners are now (world, blocks), those whose heaviest bone passes `which` (every so-manieth of them). */
   points(which?: (bone: string) => boolean, every?: number): Vector3[]
 }
 
-const MODELS = ['content/player/models.json5', 'content/villagers/models.json5']
-
-/** Every skinned character of the game: the heroes and the neighbours. */
-export const CAST = MODELS.flatMap((f) => repoJson5<{ id: string; skinned?: unknown }[]>(f))
-  .filter((m) => m.skinned)
-  .map((m) => m.id)
+const skinnedIn = (...packs: string[]) =>
+  packs.flatMap((p) => repoJson5<{ id: string; skinned?: unknown }[]>(`content/${p}/models.json5`)).filter((m) => m.skinned)
+/** The heroes and the neighbours. */
+export const CAST = skinnedIn('player', 'villagers').map((m) => m.id)
+/** Every skinned character of the game: with those who keep the shop and bring the hero over. */
+export const EVERYONE = [...CAST, ...skinnedIn('shop', 'onboarding').map((m) => m.id)]
 
 const SLICES = 14
 const SECTORS = 24
@@ -106,15 +108,16 @@ export const handInBody = (a: Actor, side: 'R' | 'L'): number =>
  * Brings characters on stage (stubs `fetch` and `Math.random`: call `vi.unstubAllGlobals()` when done). Everyone stands
  * in a moment of their own by chance: `seed` makes it the same chance every time.
  */
-export async function cast(ids: readonly string[] = CAST, light = false, seed = 1): Promise<Actor[]> {
+export async function cast(ids: readonly string[] = CAST, light = false, seed = 1, blending: Partial<Blending> = {}): Promise<Actor[]> {
   vi.stubGlobal('Math', Object.create(Math, { random: { value: mulberry32(seed) } }))
   const defs = new Map<string, ModelDef>()
-  for (const f of MODELS) for (const m of repoJson5<{ id: string }[]>(f)) if ('skinned' in m) defs.set(m.id, ModelDefSchema.parse(m))
+  for (const m of skinnedIn('player', 'villagers', 'shop', 'onboarding')) defs.set(m.id, ModelDefSchema.parse(m))
   const file = (id: string) => repoPath(`content/${id.split(':')[0]}/models/${id.split(':')[1]}.glb`)
   vi.stubGlobal('fetch', (url: string) => Promise.resolve({ arrayBuffer: () => Promise.resolve(bare(file(url))) }))
   const get = (id: string) => ({ ...defs.get(id), id, url: id })
   const lib = new SkinnedLibrary(createSceneUniforms(), { get } as never)
   lib.light = light
+  Object.assign(lib.blending, blending)
   const actors: Actor[] = []
   for (const id of ids) {
     const view = lib.create(id)
@@ -133,11 +136,15 @@ export async function cast(ids: readonly string[] = CAST, light = false, seed = 
       for (let k = 1; k < 4; k++) if (skinWeight!.getComponent(i, k) > skinWeight!.getComponent(i, best)) best = k
       heaviest.push(mesh.skeleton.bones[skinIndex!.getComponent(i, best)]!.name)
     }
+    const bones: Bone[] = []
+    view.traverse((o) => void ((o as Bone).isBone && bones.push(o as Bone)))
     actors.push({
       id,
       view,
       anim,
       skin: mesh,
+      bones,
+      bone: (name) => view.getObjectByName(name)!,
       play(seconds) {
         for (let i = 0; i < Math.max(1, Math.round(seconds * 60)); i++) anim.update(1 / 60)
         view.updateMatrixWorld(true)
