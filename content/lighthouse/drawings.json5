@@ -1,0 +1,15 @@
+// A page of the atlas (src/engine/models/drawings.ts).
+[
+  {
+    // the lighthouse in ink, its light, the waves, a line of writing and a cross
+    id: 'lighthouse:page', size: [106, 116],
+    ink: [
+      { d: 'M34 78L40 34H58L64 78Z', line: '#3f5f8c', width: 3.5 },
+      { d: 'M38 34H60M42 34V24H56V34M40 24L49 14L58 24ZM38 50H60M36 64H62', line: '#3f5f8c', width: 3 },
+      { d: 'M62 27L94 16M62 30L94 38', line: '#d9a441', width: 3 },
+      { d: 'M14 84Q22 78 30 84T46 84T62 84T78 84T94 84', line: '#3f5f8c', width: 3 },
+      { d: 'M16 96H72M16 105H56', line: '#a08c6c', width: 2.5 },
+      { d: 'M-5-5L5 5M5-5L-5 5', line: '#d8574a', width: 4, at: [86, 100] },
+    ],
+  },
+]

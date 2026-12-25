@@ -1,0 +1,12 @@
+// Pictures on the neighbours' things (src/engine/models/drawings.ts).
+[
+  {
+    // what the arrow most often points to: the pot over the fire
+    id: 'stories:trail_marker', size: [147, 48],
+    ink: [
+      { d: 'M-14-4H14C15 8 9 14 0 14S-15 8-14-4ZM-17-5H17', fill: '#fff3da', line: '#fff3da', width: 4, at: [44, 26] },
+      { d: 'M-6-10Q-9-13-6-16M4-10Q1-13 4-16', line: '#fff3da', width: 3, at: [44, 24] },
+      { d: 'M0 0H26M46 0H66', line: '#fff3da', width: 4.5, at: [70, 26] },
+    ],
+  },
+]

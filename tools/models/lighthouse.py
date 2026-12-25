@@ -8,6 +8,8 @@ import json
 import math
 import os
 
+from signs import put_signs
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 S = 24
 C = 11.5
@@ -141,25 +143,6 @@ plinth(restored)
 tower(restored, 45, False)
 lamp_room(restored)
 
-# the find marker: a stake with an atlas page pinned to it and a red ribbon
-mk = {}
-for y in range(0, 12):
-    for x in (7, 8):
-        mk[(x, y, 7)] = 'q'
-for y in range(6, 13):
-    for x in range(3, 12):
-        mk[(x, y, 8)] = 'c' if (x + y) % 5 else 'C'
-for x in range(4, 11, 2):
-    mk[(x, 10, 9)] = 'i'
-mk[(5, 8, 9)] = 'i'
-mk[(8, 8, 9)] = 'i'
-for y in (12, 13):
-    mk[(8, y, 7)] = 'r'
-mk[(9, 13, 7)] = 'r'
-mk[(10, 12, 7)] = 'r'
-marker = {'id': 'lighthouse:marker', 'scale': 0.0625, 'palette': {'q': '#8a5a3a', 'c': '#fff4d8', 'C': '#f3e2b8', 'i': '#7a8aa0', 'r': '#e46a5c'},
-          'layers': layers(mk, 16, 16)}
-
 # The lighthouse itself is two file models now (content/lighthouse/models/*.glb, tools/models/house_glb.mjs); the
 # voxel ruin and tower above are kept as the drawing they were made from, and are not written out.
 FILES = """  // The old lighthouse: files made by tools/models/house_glb.mjs (models/ruin.glb, models/beacon.glb). The longest
@@ -168,4 +151,5 @@ FILES = """  // The old lighthouse: files made by tools/models/house_glb.mjs (mo
   { id: 'lighthouse:ruin', scale: 0.125, mesh: { file: 'lighthouse:ruin', node: 'house', lod: 'house_lod', size: 69.8 } },
   { id: 'lighthouse:tower', scale: 0.125, mesh: { file: 'lighthouse:beacon', node: 'house', lod: 'house_lod', size: 69.8 } },
 """
-write(os.path.join(ROOT, 'content', 'lighthouse', 'models.json5'), [marker], FILES)
+write(os.path.join(ROOT, 'content', 'lighthouse', 'models.json5'), [], FILES)
+put_signs('lighthouse')

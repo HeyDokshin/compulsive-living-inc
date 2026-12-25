@@ -43,9 +43,14 @@ const strays = (id: string, m: VoxelModel) => {
 }
 
 describe('the colours of soft-edged voxels', () => {
-  it("keeps the museum's placard white inside its frame: letters raised on the border of two colours draw neither into the other", () => {
-    const placard = modelsOf('museum').find((d) => d.id === 'museum:placard')!
-    expect(strays(placard.id, parseLayers(placard.layers!, placard.palette))).toEqual([])
+  it('keeps a card white inside its frame: letters raised on the border of two colours draw neither into the other', () => {
+    const card = [
+      ['fffffff', '.......'],
+      ['fwwwwwf', '....k..'],
+      ['fwwwwwf', '..kk...'],
+      ['fffffff', '.......'],
+    ]
+    expect(strays('card', parseLayers(card, { f: '#c8956a', w: '#fff8e8', k: '#b8a890' }))).toEqual([])
   })
 
   it('lays every flat triangle of every thing over voxels of its own colour', () => {
