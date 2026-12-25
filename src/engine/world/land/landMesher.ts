@@ -353,10 +353,12 @@ export function meshLand(input: LandInput): MeshOutput {
         if (c.wall !== -1) return c.wall
         runAt(y, c.x, c.z)
         const high = run.top - run.bottom
+        const rim = c.under ? y + 1 : y + 1 - bend(0)
         // under water a bank is bare, and so is what a spade has cut
         const turf = (Math.min(high * p.turf, p.turfMax) * (1 - run.shore) + 0.12 * run.shore) * (1 - run.pit)
         for (let r = 0; r <= ROWS; r++) {
-          face(c, y, y + 1 - r / ROWS)
+          // (below the lip, however far it bends: a row as high as the lip's own rim would stand up over the lawn as a dark ridge)
+          face(c, y, r === 0 ? y + 1 : y + (rim - y) * (1 - r / ROWS))
           const h = at0.h
           // (the lip is turf whatever lies below: the same cover as the ground it ends)
           const earth = r === 0 && !c.under ? 0 : Math.max(0, Math.min(1, 0.5 + (run.top - h - turf) / 0.9)) * (1 - run.pit) + 2 * run.pit
