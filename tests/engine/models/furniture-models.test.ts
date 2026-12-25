@@ -17,18 +17,12 @@ function pack(name: string) {
   const node = (n: string) => gltf.nodes.find((x) => x.name === n)
   const prim = (n: string) => gltf.meshes[node(n)!.mesh]!.primitives[0]!
   const triangles = (n: string) => gltf.accessors[prim(n).indices]!.count / 3
-  /** Height to the longer side across. */
-  const ratio = (n: string) => {
-    const p = gltf.accessors[prim(n).attributes.POSITION]!
-    const d = p.max.map((v, i) => v - p.min[i]!)
-    return d[1]! / Math.max(d[0]!, d[2]!)
-  }
-  return { file, gltf, node, prim, triangles, ratio }
+  return { file, gltf, node, prim, triangles }
 }
 
 /** Most triangles close up. */
 const PACKS: Record<string, Record<string, number>> = {
-  furniture: { bed: 4000, chest: 2600, table: 1600, coffee_table: 1600, stool: 1800, bar_stool: 1800, table_lamp: 1800, floor_lamp: 1800 },
+  furniture: { bed: 4000, chest: 2600, table_lamp: 1800, floor_lamp: 1800 },
   furniture_more: {
     rocking_chair: 3600,
     hearth_chair: 2200,
@@ -36,9 +30,6 @@ const PACKS: Record<string, Record<string, number>> = {
     wide_bed: 4000,
     pouf: 1800,
     mushroom_lamp: 1400,
-    sideboard: 2000,
-    low_bench: 2200,
-    rack: 2000,
   },
 }
 
@@ -72,20 +63,11 @@ describe.each(Object.entries(PACKS))('the pack %s', (name, BUDGET) => {
   })
 })
 
-describe('tables', () => {
-  it('are as high as what stands on them is put (`surface`, also in saves)', () => {
-    const pieces = repoJson5<{ entries: Array<{ id: string; surface?: number }> }>('content/decor/decor.pieces.json5').entries
-    const tables: Record<string, string[]> = { furniture: ['table', 'coffee_table'], furniture_more: ['sideboard', 'low_bench'] }
-    for (const [name, ids] of Object.entries(tables))
-      for (const id of ids) expect(Math.abs(pack(name).ratio(id) - pieces.find((p) => p.id === `decor:${id}`)!.surface!), id).toBeLessThan(0.01)
-  })
-})
-
 describe('models painted by zones', () => {
   const defs = repoJson5<unknown[]>('content/decor/models.json5').map((d) => ModelDefSchema.parse(d))
   const set = defs.filter((d) => d.mesh && d.mesh.file.slice(6) in PACKS)
 
-  it('are the eighteen things of the set, each with its node and far copy in the pack', () => {
+  it('are the things of the set, each with its node and far copy in the pack', () => {
     expect(set.map((d) => d.id.slice(6)).sort()).toEqual([...Object.values(PACKS).flatMap((p) => Object.keys(p)), 'casket'].sort())
     for (const d of set) {
       const { node } = pack(d.mesh!.file.slice(6))

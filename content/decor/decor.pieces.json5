@@ -47,7 +47,7 @@
     },
     {
       id: 'decor:lamp', name: 'Фонарь', description: 'Светит по вечерам.', model: 'decor:lamp', price: 900, blocker: true, round: 0.22,
-      glow: { color: '#ffe9a8', size: 2.2, y: 1.5 },
+      glow: { color: '#ffe9a8', size: 2.2, y: 1.5 }, moves: { lantern: { as: 'sway' } },
       variants: [
         { id: 'black', name: 'чёрный', palette: { p: '#4a4a52' } },
         { id: 'white', name: 'белый', palette: { p: '#f0ece4' } },
@@ -56,7 +56,7 @@
     },
     {
       id: 'decor:bonfire', name: 'Костёр', description: 'Тёплый и уютный. Особенно ночью.', model: 'decor:bonfire', price: 600, blocker: true, round: 0.42,
-      glow: { color: '#ffb86a', size: 2.8, y: 0.5, flicker: true },
+      glow: { color: '#ffb86a', size: 2.8, y: 0.5, flicker: true }, moves: { fire: { as: 'fire' } },
       sound: { id: 'decor:crackle', every: 0.6, jitter: 0.45 },
       variants: [{ id: 'default', name: '', palette: {} }],
     },
@@ -207,7 +207,7 @@
         { id: 'gold', name: 'в золотой раме', palette: { f: '#f2c14e' } },
       ],
     },
-    { id: 'decor:wall_clock', name: 'Часы на стену', model: 'decor:wall_clock', price: 560, blocker: false, layer: 'wall', indoor: true, sound: { id: 'decor:tick', every: 1 }, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'decor:wall_clock', name: 'Часы на стену', model: 'decor:wall_clock', price: 560, blocker: false, layer: 'wall', indoor: true, sound: { id: 'decor:tick', every: 1 }, moves: { hour: { as: 'hour', shows: 10.1667 }, minute: { as: 'minute', shows: 10.1667 } }, variants: [{ id: 'default', name: '', palette: {} }] },
     { id: 'decor:wall_shelf', name: 'Полочка', model: 'decor:wall_shelf', price: 380, blocker: false, layer: 'wall', indoor: true, variants: [{ id: 'default', name: '', palette: {} }] },
     {
       id: 'decor:stool', name: 'Табурет', model: 'decor:stool', price: 300, blocker: true, push: true,
@@ -247,7 +247,7 @@
     { id: 'decor:candle', name: 'Свеча', model: 'decor:candle', price: 180, blocker: false, layer: 'top', glow: { color: '#ffc878', size: 1.1, y: 0.45, flicker: true }, variants: [{ id: 'default', name: '', palette: {} }] },
     { id: 'decor:stone_lantern', name: 'Каменный фонарь', description: 'Тихо светит в саду.', model: 'decor:stone_lantern', price: 1200, blocker: true, glow: { color: '#ffe0a0', size: 1.8, y: 0.75 }, variants: [{ id: 'default', name: '', palette: {} }] },
     {
-      id: 'decor:wind_chime', name: 'Музыка ветра', description: 'Звенит, когда дует ветер.', model: 'decor:wind_chime', price: 650, blocker: true, sound: { id: 'decor:chime', every: 3.5, jitter: 2.5 },
+      id: 'decor:wind_chime', name: 'Музыка ветра', description: 'Звенит, когда дует ветер.', model: 'decor:wind_chime', price: 650, blocker: true, sound: { id: 'decor:chime', every: 3.5, jitter: 2.5 }, moves: { chimes: { as: 'sway' } },
       variants: [
         { id: 'mint', name: 'мятная', palette: { p: '#7fcfb0' } },
         { id: 'pink', name: 'розовая', palette: { p: '#f6bccb' } },
