@@ -113,7 +113,7 @@ def bee(colours, abdomen, bands, thorax, fur=0, collar=None, waist=False, fly=Fa
         g.tube('k', [(x1 - 0.4, y - 0.1, 0), (-0.5, y + 0.05, 0), (0.4, y + 0.05, 0)], [0.42, 0.26, 0.4])
     front = 0.2 + tl
     g.hull('f', (-0.2, y + 0.1, 0), (front, y + 0.15, 0), tw / 2, th / 2, full=2.4,
-           fuzz=([('fp' if not collar else 'f', fur, 0.85, 0.05, 0.72 if collar else 0.95, 180, 0.4)] if fur else []) + ([(collar, fur // 2, 0.9, 0.66, 0.98, 180, 0.3)] if collar and fur else []),
+           fuzz=([('fp' if not collar else 'f', int(fur * 1.4), 0.7, 0.05, 0.72 if collar else 0.95, 180, 0.72)] if fur else []) + ([(collar, int(fur * 0.7), 0.7, 0.66, 0.98, 180, 0.68)] if collar and fur else []),
            bands=[(collar, 0.72, 0.88)] if collar and not fur else [])
     hx = front + 0.55
     g.bone('head', (front - 0.1, y - 0.1, 0))
@@ -350,17 +350,16 @@ def cicada():
     g.ball('n', (5.75, y - 0.55, 0), (0.6, 0.75, 1.0), part='head', rings=[(0.5, 0.1)])
     g.feeler('l', [(5.3, y + 0.35, 1.2), (5.9, y + 0.5, 1.5), (6.6, y + 0.6, 1.8)], [0.12, 0.05])
     walkers(g, (3.2, 1.9, 0.7), 1.4, 2.5, 2.8, slant=(1.8, 0.2, -2.0), y=1.3)
-    cells = w.blades((2.6, lambda i: (5, 9, 11, 9)[min(3, i)], 4, -0.2, lambda i, k: 'V' if i == 0 or k in (0, 5) else 'G'))
-    # long panes along the back: drawn as leaves pointing to the tail
+    # long panes along the back past the tail, their front edge thick
     pane = {}
-    for x in range(-11, 3):
-        for z in range(1, 6):
-            wide = 4.6 * min(1, (x + 12.2) / 3.2) * min(1, (4.2 - x) / 3.4)
+    for x in range(-23, 4):
+        wide = 9.5 * min(1, ((x + 24) / 11) ** 0.5) * min(1, ((5 - x) / 9) ** 0.7)
+        for z in range(0, 11):
             if z <= wide:
-                pane[(x, z)] = 'V' if (x + 2 * z) % 7 == 0 or z == 1 else 'G'
-    grid, pal, glassy = w.fine(pane or cells, {'G': '#e8f6ee', 'V': '#7fae90'})
+                pane[(x, z)] = 'V' if z > wide - 2.2 and x > -16 else 'G'
+    grid, pal, glassy = w.fine(pane, {'G': '#dcefe2', 'V': '#4f7a58'})
     for name in ('wingL', 'wingR'):
-        g.wing(name, grid, pal, {c: 0.4 for c in glassy}, (1.2, y + 2.15), turn=(0.82, 0))
+        g.wing(name, grid, pal, {c: 0.34 for c in glassy}, (1.2, y + 2.6), turn=(0.6, 0))
     return g
 
 
@@ -540,7 +539,7 @@ def snail(colours, gloss=0.62, moss=False):
     for sign in (1, -1):  # the middle of the coil on both sides
         g.ball('c', (cx, cy, 0.95 * sign), (0.62, 0.62, 0.75), part='shell')
     if moss:
-        g.hull('m', (cx - 3.9, cy, 0), (cx + 3.7, cy, 0), 2.05, 4.35, 1.0, part='shell', fat=0.4, shell=(-58, 58, 0.5, 'm'), fuzz=[('mn', 420, 0.6, 0.08, 0.86, 58, 0.1)])
+        g.hull('m', (cx - 3.9, cy, 0), (cx + 3.7, cy, 0), 2.05, 4.35, 1.0, part='shell', fat=0.4, shell=(-58, 58, 0.5, 'm'), fuzz=[('mn', 420, 0.42, 0.08, 0.86, 58, 0.45)])
     g.feeler('b', [(6.5, 2.7, 0.5), (7.2, 4.0, 0.9), (7.8, 5.3, 1.3)], [0.32, 0.22, 0.2])
     g.eye((7.85, 5.5, 1.33), 0.4, part='tipR0')
     g.tube('b', [(7.1, 1.7, 0.45), (8.0, 1.5, 0.75)], [0.22, 0.12], mirror=True, part='foot3', sides=6)

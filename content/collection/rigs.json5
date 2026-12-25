@@ -185,8 +185,8 @@
   ] },
   { id: 'collection:cicada', scale: 0.020833333333333332, parts: [
     { name: 'body', model: 'collection:cicada', pivot: [0, 0, 0], at: [0, 0, 0] },
-    { name: 'wingL', model: 'collection:cicada_wing_l', pivot: [11, 0, 5], at: [3.25, 9.5, 0], turn: [-0.82, 0, 0] },
-    { name: 'wingR', model: 'collection:cicada_wing_r', pivot: [11, 0, -1], at: [3.25, 9.5, 0], turn: [0.82, 0, 0] },
+    { name: 'wingL', model: 'collection:cicada_wing_l', pivot: [23, 0, 10], at: [3.25, 10.4, 0], turn: [-0.6, 0, 0] },
+    { name: 'wingR', model: 'collection:cicada_wing_r', pivot: [23, 0, 0], at: [3.25, 10.4, 0], turn: [0.6, 0, 0] },
   ] },
   { id: 'collection:springtail', scale: 0.020833333333333332, parts: [
     { name: 'body', model: 'collection:springtail', pivot: [0, 0, 0], at: [0, 0, 0] },
