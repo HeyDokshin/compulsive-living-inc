@@ -4,7 +4,7 @@
  * bars slide in, and the faces come alive — the one speaking moves their lips with the letters and shows
  * what the line says, the other listens with the mouth shut and reacts. It is one still shot with the two of
  * them in it, from the clearest side; it moves only to take in someone else who joins. Everything in front of
- * them is cut away.
+ * them is cut away, and whoever stands there fades.
  *
  * Plugins mark their dialogue windows with `cutscene:talk.conversation(windowId, () => who)` and
  * report lines, typing and letters (`line`, `typing`, `letter`); the rest happens here. The player can turn the
@@ -12,6 +12,7 @@
  */
 import { definePlugin, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
 import { clearest, clearView } from './clearView'
+import { passers } from './passers'
 import { cheatTo, shotFor, standOff, type ShotInput } from './shot'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -69,6 +70,8 @@ const Config = z.object({
   clipMargin: z.number().min(0.2).max(4).default(0.7).meta({ label: 'clip margin', step: 0.05 }),
   /** A tree standing before anything this near to the middle between them (blocks) opens. */
   clear: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
+  /** Seconds someone else who stands before them takes to fade out of the picture, and back into it. */
+  fade: z.number().min(0.01).max(2).default(0.3).meta({ label: 'others fade (s)', step: 0.05 }),
   /** Where the camera may go round them for a clearer view (degrees from square on, at either side)… */
   sides: z.array(z.number().min(-80).max(80)).default([0, 15, -15, 30, -30]),
   /** …and how much must be in the way before it goes to the far side, or this far round (45°). */
@@ -298,10 +301,27 @@ export default definePlugin({
     const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, lens, cfg }
     const hiding = clearView(api, () => cfg.eyeHeight)
     const hidden = (s: ReturnType<typeof shotFor>) => hiding(s, n0, p0)
-    /** The shot of these two is taken: it stays as it is. */
+    /** The shot of these two is taken: it stays as it is… */
     let framed = false
+    /** …unless the screen has another shape since (a phone turned round). */
+    let reshaped = false
+    if (typeof window !== 'undefined') {
+      const reshape = () => void (reshaped = true)
+      window.addEventListener('resize', reshape)
+      api.onDispose(() => window.removeEventListener('resize', reshape))
+    }
     const goal = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1, clip: 1 }
     let startYaw = 45
+    const others = passers(api, () => cfg.fade)
+    // (after the engine has placed everyone and shown them)
+    api.systems.add({
+      id: 'others',
+      phase: 'render',
+      run: ({ dt }) => {
+        const p = player()
+        if (p) others(who && take && framed ? goal : null, p, who, p.transform, n0, dt)
+      },
+    })
     /** Stepping up goes by the walking rules, as the player's own walk: else the two would pull them to and fro. */
     const walker = api.walk.walker({ radius: cfg.footprint, step: 0, drop: 0 })
     const body = { x: 0, y: 0, z: 0 }
@@ -344,9 +364,11 @@ export default definePlugin({
         if (p.biped) p.biped.speed = moving ? cfg.stepSpeed / cfg.stepPace : 0
         const k = Math.min(1, cfg.turnSpeed * dt)
         turn(pt, service.cheat(Math.atan2(dx, dz)), k)
-        if (!isObj(t) && t.transform && !t.villager) turn(t.transform, service.cheat(Math.atan2(-dx, -dz)), k)
+        // (neighbours turn by themselves, but for in a room: there the island's life stands still)
+        if (!isObj(t) && t.transform && (!t.villager || api.interiors.current)) turn(t.transform, service.cheat(Math.atan2(-dx, -dz)), k)
         if (!closeups() || !take) return
-        if (moving || !framed) {
+        if (moving || !framed || reshaped) {
+          reshaped = false
           input.py = pt.y
           input.nx = n0.x
           input.ny = n0.y

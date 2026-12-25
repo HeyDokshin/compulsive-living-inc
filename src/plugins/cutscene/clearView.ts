@@ -11,13 +11,18 @@ const FROM = 0.45
 const REACH = 7
 /** What stands beyond the cut is not in the picture, but the camera looks out of it: it counts for so little… */
 const BEYOND = 0.12
-/** …and something that thins out before the two (a tree) for so much of what stays. */
+/** …and something that goes from before the two (a tree, a passer-by) for so much of what stays. */
 const THINS = 0.5
+
+/** Someone else is about so far round their middle, and so tall (blocks). */
+const AROUND = 0.45
+const TALL = 1.6
 
 type Face = { readonly x: number; readonly y: number; readonly z: number }
 
 /** How much hides the two faces from a shot (0: nothing): `a` counts twice, it is who talks to the player. */
 export function clearView(api: PluginApi, eyes: () => number) {
+  const people = api.entities.query('biped', 'transform')
   const tall = (b: Entity | undefined, y: number, ground: number) => !!b && !b.villager && !b.player && y < ground + (b.blocker?.h ?? 3)
   /** Something standing at (x, z) reaches height y — a tree's crown spreads over the cells around it too. */
   const stands = (x: number, y: number, z: number): boolean => {
@@ -31,6 +36,14 @@ export function clearView(api: PluginApi, eyes: () => number) {
       tall(world.blockerAt(x, z + 1), y, ground) ||
       tall(world.blockerAt(x, z - 1), y, ground)
     )
+  }
+  /** Someone other than the two is there. */
+  const someone = (x: number, y: number, z: number, a: Face, b: Face): boolean => {
+    for (const { transform: t } of people) {
+      if (y < t.y || y > t.y + TALL || Math.hypot(t.x - x, t.z - z) > AROUND) continue
+      if (Math.hypot(t.x - a.x, t.z - a.z) > AROUND && Math.hypot(t.x - b.x, t.z - b.z) > AROUND) return true
+    }
+    return false
   }
   return (s: Shot, a: Face, b: Face): number => {
     const yaw = (s.yaw * Math.PI) / 180
@@ -51,7 +64,7 @@ export function clearView(api: PluginApi, eyes: () => number) {
         const y = f.y + eyes() + uy * d
         const z = Math.floor(fz + uz * d)
         const solid = api.world.isSolid(x, Math.floor(y), z) || api.world.isSolid(x, Math.floor(y - BREAST), z)
-        if (!solid && !stands(x, y, z)) continue
+        if (!solid && !stands(x, y, z) && !someone(fx + ux * d, y, fz + uz * d, a, b)) continue
         score += (solid ? 1 : THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1)
       }
     }

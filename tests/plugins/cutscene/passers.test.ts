@@ -1,0 +1,75 @@
+/** Others before the two of a talk: they fade while it is filmed, and come back. */
+import { describe, expect, it } from 'vitest'
+import { clearView } from '../../../src/plugins/cutscene/clearView'
+import { before, passers } from '../../../src/plugins/cutscene/passers'
+import type { Shot } from '../../../src/plugins/cutscene/shot'
+import type { Entity, PluginApi } from '../../../src/sdk'
+
+// filmed from +z: the two stand along x
+const shot: Shot = { x: 0, y: 1, z: 0, yaw: 0, pitch: 12, zoom: 8, clip: 2 }
+const a = { x: -0.7, z: 0 }
+const b = { x: 0.7, z: 0 }
+
+describe('who stands before the two', () => {
+  it('is in the way when they hide a face or the cut would go through them, not beside, between or behind', () => {
+    expect(before(shot, a, b, 0.7, 1)).toBe(true)
+    expect(before(shot, a, b, -0.4, 0.8)).toBe(true)
+    expect(before(shot, a, b, 4, 1.7)).toBe(true)
+    expect(before(shot, a, b, 2.2, 0.6)).toBe(false)
+    expect(before(shot, a, b, 0, 0)).toBe(false)
+    expect(before(shot, a, b, 0.7, -1)).toBe(false)
+  })
+
+  function crowd() {
+    const person = (x: number, z: number) => ({ transform: { x, y: 0, z, rotY: 0 }, view: { visible: true } }) as unknown as Entity
+    const [player, other, near, behind] = [person(a.x, a.z), person(b.x, b.z), person(0.7, 1), person(0.7, -1)] as const
+    const drawn = new Map<unknown, number>()
+    const everyone = [player, other, near, behind]
+    const api = {
+      entities: { query: () => everyone },
+      render: { models: { dissolve: (v: unknown, share: number) => void drawn.set(v, share) } },
+    } as unknown as PluginApi
+    const fade = passers(api, () => 0.25)
+    const step = (s: Shot | null, frames = 30) => {
+      for (let i = 0; i < frames; i++) fade(s, player, other, a, b, 1 / 60)
+    }
+    return { other, near, behind, drawn, step }
+  }
+
+  it('fades out bit by bit, alone, and is whole again after the talk', () => {
+    const { near, drawn, step } = crowd()
+    step(shot, 6)
+    expect(drawn.get(near.view)).toBeGreaterThan(0.3)
+    expect(drawn.get(near.view)).toBeLessThan(0.9)
+    step(shot)
+    expect([...drawn]).toEqual([[near.view, 0]])
+    near.view!.visible = true
+    step(shot, 1)
+    expect(near.view!.visible).toBe(false)
+    step(null)
+    expect(drawn.get(near.view)).toBe(1)
+  })
+
+  it('goes when they come before the two in the middle of it, and is back once they have passed', () => {
+    const { behind, drawn, step } = crowd()
+    step(shot)
+    behind.transform!.z = 1
+    step(shot)
+    expect(drawn.get(behind.view)).toBe(0)
+    behind.transform!.x = 3
+    step(shot)
+    expect(drawn.get(behind.view)).toBe(1)
+  })
+
+  it('counts when the side to film from is chosen: the two themselves do not, nor who is behind them', () => {
+    const cost = (...others: { x: number; z: number }[]) => {
+      const people = [a, b, ...others].map((t) => ({ transform: { ...t, y: 0 } }))
+      const world = { surfaceY: () => 0, blockerAt: () => undefined, isSolid: () => false }
+      const api = { world, entities: { query: () => people } } as unknown as PluginApi
+      return clearView(api, () => 1)(shot, { ...b, y: 0 }, { ...a, y: 0 })
+    }
+    expect(cost()).toBe(0)
+    expect(cost({ x: 0.7, z: -1.2 })).toBe(0)
+    expect(cost({ x: 0.7, z: 1.2 })).toBeGreaterThan(1)
+  })
+})

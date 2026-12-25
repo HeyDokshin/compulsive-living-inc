@@ -1,6 +1,6 @@
 /** Who speaks and who listens in a talk, and one that opens before the other one is there. */
 import * as THREE from 'three'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import cutscene, { type Cutscene } from '../../../src/plugins/cutscene'
 import type { Entity } from '../../../src/sdk'
 import { fakeGame } from '../../helpers/fakeApi'
@@ -43,6 +43,7 @@ function stage() {
 describe('a talk', () => {
   let s: ReturnType<typeof stage>
   beforeEach(() => void (s = stage()))
+  afterEach(() => vi.unstubAllGlobals())
   const who = (m: Map<string, boolean>) => [...m].filter(([, on]) => on).map(([name]) => name)
 
   it('moves the lips of the one who speaks, and the other one listens', () => {
@@ -106,5 +107,33 @@ describe('a talk', () => {
     s.frame()
     expect(s.shot.indoors).toBe(true)
     expect(s.shot.clear).toBeGreaterThan(0.5)
+  })
+
+  it('is taken wider when the phone is turned upright in the middle of it, from the same side', () => {
+    const screen = Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 760 })
+    vi.stubGlobal('window', screen)
+    s = stage()
+    s.scene.begin(s.other)
+    for (let i = 0; i < 300; i++) s.frame()
+    const { zoom, yaw } = s.shot
+    Object.assign(screen, { innerWidth: 430, innerHeight: 860 })
+    screen.dispatchEvent(new Event('resize'))
+    for (let i = 0; i < 300; i++) s.frame()
+    expect(s.shot.zoom).toBeLessThan(zoom * 0.5)
+    expect(s.shot.yaw).toBeCloseTo(yaw, 3)
+  })
+
+  it('turns a neighbour to the player in a room, where the life of the island stands still; outdoors they turn by themselves', () => {
+    const turned = (room: string | null) => {
+      s = stage()
+      Object.assign(s.g.api.interiors!, { current: room })
+      Object.assign(s.other, { villager: { id: 'test:host' } })
+      s.other.transform!.rotY = Math.PI / 2 // (away from the player, who is to the west)
+      s.scene.begin(s.other)
+      for (let i = 0; i < 120; i++) s.frame()
+      return Math.sin(s.other.transform!.rotY) < 0
+    }
+    expect(turned('villagers:home_test')).toBe(true)
+    expect(turned(null)).toBe(false)
   })
 })
