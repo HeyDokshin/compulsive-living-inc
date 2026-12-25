@@ -3,11 +3,11 @@
  * - Washes up recipe bottles along the island shore during live play.
  * - Unopened bottles persist across reloads; missed bottles remain recoverable via the
  *   `bottles:recovery` window (including across reloads).
- * - Uses `crafting:book`'s `knows`, `learn`, and `cardOf` so unique recipes are never
- *   duplicated in known recipes or inventory, while leaving ordinary shop cards and
+ * - Uses `crafting:book`'s `knows` and `learn` so unique recipes are never
+ *   duplicated in known recipes, while leaving ordinary shop cards and
  *   workbench learning untouched.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, registerStrings, t } from '@sdk'
+import { definePlugin, signal, ui, z, type PluginApi, type ReadonlySignal, registerStrings, t } from '@sdk'
 import {
   BottlePoolEntrySchema,
   freshBottleState,
@@ -33,7 +33,7 @@ export interface BottleService {
   recoverable(): BottleRecord[]
   washUp(): BottleRecord | null
   miss(recipeId: string): boolean
-  open(actor: Entity, recipeId: string): OpenBottleResult
+  open(recipeId: string): OpenBottleResult
   readonly version: ReadonlySignal<number>
 }
 
@@ -64,7 +64,7 @@ export default definePlugin({
   id: 'bottles',
   version: '0.1.0',
   description: 'Бутылки с рецептами на берегу и восстановление пропущенных бутылок',
-  dependsOn: ['items', 'crafting'],
+  dependsOn: ['crafting'],
   optionalDependsOn: ['daily', 'phone'],
 
   setup(api) {
@@ -76,8 +76,6 @@ export default definePlugin({
     api.components.define('recipeBottle', z.object({ recipeId: z.string() }))
 
     const book = () => api.services.get('crafting:book')
-    const inventory = () => api.services.get('items:inventory')
-    const playerEntity = () => api.entities.player()
 
     const surfaceY = (x: number, zPos: number): number => {
       for (let y = api.world.height - 1; y >= 0; y--) {
@@ -148,10 +146,8 @@ export default definePlugin({
       return true
     }
 
-    const open = (actor: Entity, recipeId: string): OpenBottleResult => {
-      const res = openBottle(state, recipeId, api.time.dayIndex, book(), {
-        count: (itemId) => inventory().count(actor, itemId),
-      })
+    const open = (recipeId: string): OpenBottleResult => {
+      const res = openBottle(state, recipeId, api.time.dayIndex, book())
       if (res.ok) {
         despawnVisual(recipeId)
         version.value++
@@ -223,10 +219,10 @@ export default definePlugin({
       priority: 65,
       label: t('Открыть бутылку'),
       anim: 'none',
-      run: ({ actor, target }) => {
+      run: ({ target }) => {
         const recipeId = target?.recipeBottle?.recipeId
         if (!recipeId) return false
-        open(actor, recipeId)
+        open(recipeId)
       },
     })
 
@@ -266,10 +262,7 @@ export default definePlugin({
           version={version}
           recoverable={() => recoverableBottles(state)}
           entryFor={(recipeId) => poolReg.all().find((e) => e.recipeId === recipeId)}
-          onOpen={(recipeId) => {
-            const pl = playerEntity()
-            if (pl) open(pl, recipeId)
-          }}
+          onOpen={open}
         />
       ),
     })
