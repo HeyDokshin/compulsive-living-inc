@@ -4,7 +4,7 @@ import { layDecking, type DeckAt, type DeckSizes } from '../../src/shared/deckin
 import { CLOSED, deckMesh, deckShade, deckSnow, UNIT } from '../../src/shared/deckingMesh'
 
 const S: DeckSizes = { top: 0.12, thick: 0.06, gap: 0.03, out: 0, uneven: 0.02, beam: 0.09, drop: 0.1, inset: 0.1 }
-const F = { chamfer: 0.015, tone: 0.1, under: 0.5, nail: 0.2, nailSize: 0.02 }
+const F = { chamfer: 0.015, tone: 0.1, under: 0.5, edge: 0.75, nail: 0.2, nailSize: 0.02 }
 const cells = new Set(['4,4', '5,4', '6,4', '7,4', '4,5', '5,5', '6,5', '7,5', '4,6', '4,7', '5,8'])
 const at: DeckAt = (x, z) => (cells.has(`${x},${z}`) ? { y: 8, look: 'wood' } : undefined)
 

@@ -90,6 +90,14 @@ it('boards lie across the way a path goes, round a bend too', () => {
   expect(boardsWay(at, 10, 14)).toBe('x')
 })
 
+it('an edge board runs along the ends of the boards where nothing lies beyond them', () => {
+  const { beams } = lay(deck(SHAPES.trail!))
+  expect(beams.filter((b) => b.edge).map((b) => [b.way, b.a0, b.a1, +b.w.toFixed(3)])).toEqual([
+    ['x', 10, 20, 10.045],
+    ['x', 10, 20, 11.955],
+  ])
+})
+
 it('sides are open only where nothing of that height lies beside them', () => {
   const cells = deck(['####', '####'])
   cells.set('14,10', { y: 8, look: 'dark' })

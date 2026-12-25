@@ -11,8 +11,9 @@ export interface DeckFinish {
   chamfer: number
   /** How much lighter or darker than its wood a board may be (share). */
   tone: number
-  /** The beams' and the nails' shade of the wood's colour. */
+  /** The beams', the edge boards' and the nails' shade of the wood's colour. */
   under: number
+  edge: number
   nail: number
   /** Half a nail's head (blocks). */
   nailSize: number
@@ -195,7 +196,7 @@ export function deckMesh(
   }
   for (const b of d.beams) {
     const wood = color(b.look)
-    for (let i = 0; i < 3; i++) c[i] = wood[i]! * f.under
+    for (let i = 0; i < 3; i++) c[i] = wood[i]! * (b.edge ? f.edge : f.under)
     const { way, y } = b
     l.plank({
       way,

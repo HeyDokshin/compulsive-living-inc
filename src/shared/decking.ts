@@ -22,7 +22,7 @@ export interface DeckSizes {
   /** How far boards reach out over an open side, and how differently (±). */
   out: number
   uneven: number
-  /** The beams: how wide, how far down they go under the boards, how far in from the boards' ends. */
+  /** The beams: how wide, how far down they go under the boards; the boards' last nails are so far in from their ends. */
   beam: number
   drop: number
   inset: number
@@ -57,6 +57,8 @@ export interface Beam {
   w: number
   /** Its top. */
   y: number
+  /** It runs along an open side, flush with it: the edge board. */
+  edge: boolean
 }
 export interface Decking {
   boards: Board[]
@@ -120,7 +122,7 @@ export function layDecking(at: DeckAt, x0: number, z0: number, x1: number, z1: n
     return way
   }
   /** Beams by the line they lie on: the cells across it, to be made one. */
-  const lines = new Map<string, { look: string; way: Way; w: number; y: number; from: number[] }>()
+  const lines = new Map<string, Omit<Beam, 'a0' | 'a1'> & { from: number[] }>()
 
   for (let z = z0; z < z1; z++)
     for (let x = x0; x < x1; x++) {
@@ -172,14 +174,15 @@ export function layDecking(at: DeckAt, x0: number, z0: number, x1: number, z1: n
         })
       }
 
-      const beam = (at: number) => {
-        const key = `${way},${at},${cell.y},${cell.look}`
-        const line = lines.get(key) ?? { look: cell.look, way: way === 'x' ? 'z' : 'x', w: at, y: cell.y + s.top - s.thick, from: [] }
+      const beam = (at: number, edge: boolean) => {
+        const key = `${way},${at},${cell.y},${cell.look},${edge}`
+        const line = lines.get(key) ?? { look: cell.look, way: way === 'x' ? 'z' : 'x', w: at, y: cell.y + s.top - s.thick, edge, from: [] }
         line.from.push(w)
         lines.set(key, line)
       }
-      if (a === from) beam(from + s.inset)
-      beam(a + 1 === to ? to - s.inset : a + 1)
+      if (a === from) beam(from + s.beam / 2, openFrom)
+      if (a + 1 === to) beam(to - s.beam / 2, openTo)
+      else beam(a + 1, false)
     }
 
   for (const { from, ...line } of lines.values()) {
