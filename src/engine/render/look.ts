@@ -115,6 +115,7 @@ export function applyWaterLook(uniforms: SceneUniforms, wa: Render['water'], mat
   uniforms.water.uDeepAlpha.value = wa.deepAlpha
   uniforms.water.uFoam.value = wa.foam
   uniforms.water.uFoamWidth.value = wa.foamWidth
+  uniforms.water.uGlints.value = wa.glints
   uniforms.water.uSeaEnd.value.set(wa.horizonMix, wa.horizonSoft)
   uniforms.water.uRainRings.value = wa.rainRings
   uniforms.water.uWaveScale.value = wa.waveScale

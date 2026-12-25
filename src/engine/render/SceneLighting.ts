@@ -448,7 +448,7 @@ export class SceneLighting {
     // the sky drifts slowly with the time of day: redraw at most every `SKY_EVERY` seconds, and only when it changed
     const now = performance.now() / 1000
     if (now - this.skyEnvAt < SceneLighting.SKY_EVERY && this.skyEnvKey !== '') return
-    const key = skyKey(l)
+    const key = `${skyKey(l)} ${wa.seaMirror}`
     if (key === this.skyEnvKey) return
     this.skyEnvKey = key
     this.skyEnvAt = now
