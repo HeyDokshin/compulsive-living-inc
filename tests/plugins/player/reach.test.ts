@@ -154,6 +154,17 @@ describe('picking up what lies near', () => {
     expect(t.rotY).toBe(0.6)
   }, 60_000)
 
+  it('F leaves alone what lies too far for the hand, over the far corner of the next cell', async () => {
+    const { stand, drop, press, game, t, player } = await onLawn()
+    stand(0)
+    Object.assign(t, { x: t.x + 0.4, z: t.z + 0.4 })
+    const e = drop(-1.4, -1.4)
+    press('player:pickUp')
+    game.tick(20)
+    expect(game.entities.world.entities).toContain(e)
+    expect(player.biped!.action ?? null).toBeNull()
+  }, 60_000)
+
   it('what lies underfoot is picked up without turning', async () => {
     const { stand, drop, press, record, t } = await onLawn()
     stand(1)

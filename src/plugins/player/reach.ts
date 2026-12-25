@@ -10,6 +10,8 @@ export const ReachConfig = z
     turnSpeed: z.number().min(1).max(100).default(14).meta({ label: 'turn to a thing (rad/s)', step: 1 }),
     /** Of several things near, one off to the side counts as so much further (blocks a radian): the nearest in front goes first. */
     aside: z.number().min(0).max(5).default(1).meta({ label: 'things aside', step: 0.1 }),
+    /** What lies beside is picked up from no further than this (blocks): the hand would never get there. */
+    far: z.number().min(1).max(4).default(2).meta({ label: 'furthest thing beside', step: 0.1 }),
   })
   .prefault({})
 
@@ -104,8 +106,10 @@ export class Reach {
         for (const dx of NEAR) {
           const at = this.lies(x + dx, z + dz)
           if (!at) continue
-          const far = Math.hypot(at.x - t.x, at.z - t.z) + Math.abs(turnTo(t, at)) * this.cfg.aside
-          if (far < least) ((least = far), (best = { x: x + dx, z: z + dz }))
+          const far = Math.hypot(at.x - t.x, at.z - t.z)
+          if (far > this.cfg.far) continue
+          const counts = far + Math.abs(turnTo(t, at)) * this.cfg.aside
+          if (counts < least) ((least = counts), (best = { x: x + dx, z: z + dz }))
         }
     if (best) this.begin({ ...best, button: 'primary', via: 'key', held: null })
   }
