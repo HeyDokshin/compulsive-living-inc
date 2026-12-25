@@ -5,7 +5,7 @@ import { bounce, type Off } from './inertia'
 import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
 import { type Overlay } from './moves'
 import { cadence, loopAt } from './rootMotion'
-import { FootPlacement, type FootGround } from './footPlacement'
+import { FootPlacement, type FootGround, type FootLanding } from './footPlacement'
 import { Hands } from './hands'
 import { rootBone } from './skinnedTemplate'
 import { SoftMotion } from './softMotion'
@@ -95,6 +95,7 @@ export class Anim implements SkinnedAnim {
   /** The ground under the feet as last told, and how much they keep to it. */
   private ground: FootGround | undefined
   private footing = 0
+  landed: FootLanding | null = null
   /** Where in the step walking and running are (0…1): one for both, so the feet agree. */
   private step = 0
   private readonly mix: GaitMix = { idle: 1, walk: 0, run: 0 }
@@ -367,6 +368,7 @@ export class Anim implements SkinnedAnim {
     if (this.ground && this.feet) {
       this.footing = fresh ? (ground ? 1 : 0) : approach(this.footing, ground ? 1 : 0, slide)
       const at = this.step
+      this.feet.landed = this.landed
       const left = idle + walk * loopAt(t.walkSteps.contact[0], at) + run * loopAt(t.runSteps.contact[0], at)
       const right = idle + walk * loopAt(t.walkSteps.contact[1], at) + run * loopAt(t.runSteps.contact[1], at)
       this.feet.update(dt, this.ground, grounded * smooth(this.footing), yaw, left + (1 - left) * cover, right + (1 - right) * cover, idle > 0.6)

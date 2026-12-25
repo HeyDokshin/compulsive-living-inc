@@ -12,6 +12,7 @@ import { CHANNELS, type CoverMap } from './ground/fields'
 import { GroundFields } from './GroundFields'
 import { puddleAt } from './puddles'
 import { tintShade } from '../world/mesher/mesher'
+import { SnowPrints } from './SnowPrints'
 import { snowBuries, snowLift, type SnowLayer, type SnowLook } from './snowCover'
 
 export type { CoverMap }
@@ -87,8 +88,11 @@ export class GroundCover {
     private palette: VoxelWorld['palette'],
   ) {
     this.fields = new GroundFields(uniforms.fields)
+    this.prints = new SnowPrints(uniforms)
   }
 
+  /** The prints of feet in the snow. */
+  readonly prints: SnowPrints
   /** The maps, in one texture. */
   private fields: GroundFields
   /** Before a frame is drawn: maps written into since the last go to the texture. */
@@ -244,5 +248,6 @@ export class GroundCover {
 
   dispose(): void {
     this.fields.dispose()
+    this.prints.dispose()
   }
 }

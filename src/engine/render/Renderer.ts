@@ -180,6 +180,8 @@ export class Renderer {
     this.entityRenderer = new EntityRenderer(uniforms, this.scene, entities, library, world)
     this.entityRenderer.inView = this.island.inView = this.inView
     this.entityRenderer.lift = this.groundLift
+    this.entityRenderer.stand = this.ground.stand
+    this.entityRenderer.landed = this.ground.tread
     this.picker = new ScenePicker(
       {
         dom: this.renderer.domElement,
@@ -275,7 +277,8 @@ export class Renderer {
       else this.island.remeshAll()
       this.refreshSurfaces()
     }
-    applyTerrainLook(this.uniforms, render)
+    applyTerrainLook(this.uniforms, render, this.tmpColor)
+    this.cover.prints.configure(render.terrain.prints)
     this.island.waterOpacity = render.waterOpacity
     applyWaterLook(this.uniforms, render.water, this.island.roundWaterMaterial, this.tmpColor)
     this.lighting.resetReflections() // redraw the reflected sky
@@ -457,6 +460,7 @@ export class Renderer {
     this.uniforms.style.uCurveDir.value.set(f.x, f.z)
     if (!this.held) {
       this.gpu.begin()
+      if (outdoors) this.cover.prints.update(this.renderer, ctx.dt, this.curveCenter.x + f.x, this.curveCenter.z + f.z, this.iso.groundReach)
       if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
       this.sky.draw(outdoors, this, this.cfg)
       if (this.pipeline === 'hdr' && this.hdr) {
@@ -511,8 +515,6 @@ export class Renderer {
   readonly groundLift = (x: number, z: number, y?: number): number => this.ground.lift(x, z, y)
   /** How deep the snow lies at world (x, z) (blocks). */
   readonly snowDepthAt = (x: number, z: number): number => this.ground.snowDepth(x, z)
-  /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
-  readonly puddleAt = (x: number, z: number): number => this.ground.puddle(x, z)
 
   /** Let picking pass through the blocks `skip` says yes to (until the returned function is called). */
   pickThrough(skip: (x: number, y: number, z: number) => boolean): () => void {

@@ -486,7 +486,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           return game.renderer.cover.snowVersion
         },
         snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
-        puddleAt: (x, z) => game.renderer.puddleAt(x, z),
+        puddleAt: (x, z) => game.renderer.ground.puddle(x, z),
         lawnShade: (x, z) => game.renderer.cover.lawnShade(x, z),
         lawnColor: (block, shade, out) => game.renderer.cover.lawnColor(block, shade, out),
         layer: (id, layer) => {

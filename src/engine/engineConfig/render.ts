@@ -185,10 +185,43 @@ export const renderConfig = z
         snowEdge: z.number().min(0.01).max(0.5).default(0.11).meta({ label: 'snow rim', step: 0.01 }),
         /** How high the snow's wind-blown ripples stand (shading only). */
         snowRelief: z.number().min(0).max(3).default(1.3).meta({ label: 'snow relief', step: 0.05 }),
-        /** How far its thin rim breaks up over the ground's relief (0 = a smooth line). */
+        /** How far its edge wanders in soft clumps (0 = a smooth line). */
         snowBreak: z.number().min(0).max(2).default(1).meta({ label: 'snow breakup', step: 0.05 }),
-        snowRimShadow: z.number().min(0).max(1).default(0.32).meta({ label: 'snow rim shadow', step: 0.02 }),
+        snowRimShadow: z.number().min(0).max(1).default(0.6).meta({ label: 'snow rim shadow', step: 0.02 }),
         snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
+        /** Its own colour, how bright it is (over 1: fresh snow glows a little), and how little of the sky's blue its shade takes (0 = all of it, 1 = grey). */
+        snowColor: z.string().default('#eff6ff').meta({ label: 'snow color' }),
+        snowBright: z.number().min(0.5).max(2).default(1.16).meta({ label: 'snow brightness', step: 0.05 }),
+        snowNeutral: z.number().min(0).max(1).default(0.4).meta({ label: 'snow shade neutral', step: 0.05 }),
+        /** The rounded lip it ends in: how wide and how high (blocks, shading only). */
+        snowLip: z.number().min(0.02).max(0.6).default(0.2).meta({ label: 'snow lip width', step: 0.01 }),
+        snowLipHigh: z.number().min(0).max(0.4).default(0.15).meta({ label: 'snow lip height', step: 0.01 }),
+        /** The caps hanging over a bank: how long everywhere, and how much longer the longest are (blocks). */
+        snowCap: z.number().min(0).max(1).default(0.2).meta({ label: 'snow cap', step: 0.02 }),
+        snowCapMore: z.number().min(0).max(2).default(0.42).meta({ label: 'snow cap longest', step: 0.02 }),
+        /** Prints of feet in the snow. */
+        prints: z
+          .object({
+            /** How many stay (the oldest make way). */
+            most: z.number().int().min(16).max(2000).default(500).meta({ step: 1 }),
+            /** Side of the map they are drawn in (texels) and of the ground it covers close up (blocks; up to four times as much further off). */
+            map: z.number().int().min(256).max(2048).default(1536).meta({ step: 256 }),
+            span: z.number().int().min(4).max(32).default(12).meta({ step: 1 }),
+            /** Seen from aside they have depth, and shade falls into them (costs texture reads where there are prints). */
+            deep: z.boolean().default(true),
+            /** How deep a foot presses, how deep the body stands in it (blocks), and at most this share of the snow there. */
+            depth: z.number().min(0).max(0.3).default(0.085).meta({ step: 0.005 }),
+            sink: z.number().min(0).max(0.3).default(0.05).meta({ step: 0.005 }),
+            share: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+            /** How wide a print is (of its length), how high the rim round it (of its depth). */
+            width: z.number().min(0.2).max(1).default(0.54).meta({ step: 0.02 }),
+            rim: z.number().min(0).max(1).default(0.2).meta({ step: 0.05 }),
+            /** Hard snowfall fills them in so many seconds, the wind alone in so many; how fast snow that comes or goes levels them. */
+            fill: z.number().min(5).max(7200).default(240).meta({ label: 'filled by snow, s', step: 5 }),
+            stay: z.number().min(5).max(36000).default(2400).meta({ label: 'stay, s', step: 60 }),
+            change: z.number().min(0).max(100).default(8).meta({ step: 0.5 }),
+          })
+          .prefault({}),
         /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */
         puddles: z.number().min(0).max(0.8).default(0.27).meta({ step: 0.01 }),
         /** On a gloomy day the sky they mirror is so much darker. */

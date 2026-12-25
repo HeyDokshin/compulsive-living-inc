@@ -1,7 +1,7 @@
 /**
- * Footprints: soft dents pressed into snow, and wet prints that shoes leave on dry ground after a
- * puddle, fainter with every step and drying up. Two pools of decals (one draw each), reused round
- * and round: nothing is made per step, the world is never changed, a long session gathers nothing.
+ * Wet prints that shoes leave on dry ground after a puddle, fainter with every step and drying up. (Prints in the snow
+ * are the engine's: everybody leaves them.) A pool of decals drawn at once, reused round and round: nothing is made
+ * per step, the world is never changed, a long session gathers nothing.
  */
 import type { PluginApi } from '@sdk'
 import { Shoes } from './shoes'
@@ -9,10 +9,7 @@ import { Shoes } from './shoes'
 type Three = PluginApi['render']['three']
 
 export interface FootprintConfig {
-  /** Seconds a print in the snow stays, and how many of them it takes to fade. */
-  snowStay: number
-  snowFade: number
-  /** The same for a wet print: it dries. */
+  /** Seconds a wet print stays, and how many of them it takes to dry. */
   wetStay: number
   wetFade: number
   /** Steps the shoes stay wet after a puddle. */
@@ -200,7 +197,6 @@ class PrintPool {
 }
 
 export class Footprints {
-  private readonly snow: PrintPool
   private readonly wet: PrintPool
   private readonly shoes = new Shoes()
   private side = 1
@@ -209,14 +205,7 @@ export class Footprints {
     private api: PluginApi,
     private cfg: FootprintConfig,
   ) {
-    // pressed snow: a deep cool hollow with a bright rim pushed up round it; water on the ground: simply darker
-    this.snow = new PrintPool(api, [
-      [0, 'rgba(56, 78, 122, 0.72)'],
-      [0.5, 'rgba(70, 95, 142, 0.6)'],
-      [0.68, 'rgba(110, 136, 182, 0.24)'],
-      [0.82, 'rgba(246, 250, 255, 0.24)'],
-      [1, 'rgba(246, 250, 255, 0)'],
-    ])
+    // water on the ground: simply darker
     this.wet = new PrintPool(api, [
       [0, 'rgba(6, 8, 12, 0.42)'],
       [0.6, 'rgba(6, 8, 12, 0.34)'],
@@ -224,13 +213,12 @@ export class Footprints {
       [1, 'rgba(6, 8, 12, 0)'],
     ])
     const clear = () => {
-      this.snow.clear()
       this.wet.clear()
       this.shoes.dry()
     }
     api.events.on('interior:changed', () => {
       clear()
-      this.snow.visible = this.wet.visible = api.interiors.outdoors
+      this.wet.visible = api.interiors.outdoors
     })
     api.events.on('session:started', clear)
     api.events.on('world:generated', clear)
@@ -248,18 +236,16 @@ export class Footprints {
     const puddle = this.api.render.ground.puddleAt(fx, fz)
     const snowy = this.api.render.ground.snowDepth(fx, fz) > 0.002
     const left = this.shoes.step(puddle, snowy, this.cfg.wetSteps)
-    if (snowy || left > 0) {
+    if (left > 0) {
       const eps = 0.15
       const gx = (liftFn(fx + eps, fz) - liftFn(fx - eps, fz)) / (2 * eps)
       const gz = (liftFn(fx, fz + eps) - liftFn(fx, fz - eps)) / (2 * eps)
-      if (snowy) this.snow.add(fx, y + lift + ABOVE, fz, rotY, 1, -gx, 1, -gz)
-      else this.wet.add(fx, y + lift + ABOVE, fz, rotY, left, -gx, 1, -gz)
+      this.wet.add(fx, y + lift + ABOVE, fz, rotY, left, -gx, 1, -gz)
     }
     return puddle
   }
 
   update(dt: number): void {
-    this.snow.update(dt, this.cfg.snowStay, this.cfg.snowFade)
     this.wet.update(dt, this.cfg.wetStay, this.cfg.wetFade)
   }
 }

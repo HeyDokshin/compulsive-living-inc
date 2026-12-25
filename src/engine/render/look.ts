@@ -58,7 +58,7 @@ export function islandMeshLook(render: Render, curvature: number, seed: number, 
 }
 
 /** The ground's and the weather's uniforms. */
-export function applyTerrainLook(uniforms: SceneUniforms, render: Render): void {
+export function applyTerrainLook(uniforms: SceneUniforms, render: Render, tmp: Color): void {
   const tr = render.terrain
   uniforms.terrain.uDetailStrength.value = tr.detail
   uniforms.terrain.uDetailScale.value = tr.detailScale
@@ -83,6 +83,10 @@ export function applyTerrainLook(uniforms: SceneUniforms, render: Render): void 
   uniforms.terrain.uSoaked.value = tr.soaked
   uniforms.terrain.uSnowBreak.value = tr.snowBreak
   uniforms.terrain.uSnowRelief.value = tr.snowRelief
+  tmp.set(tr.snowColor).multiplyScalar(tr.snowBright).toArray(uniforms.terrain.uSnowColor.value)
+  uniforms.terrain.uSnowNeutral.value = tr.snowNeutral
+  uniforms.terrain.uSnowLip.value = [tr.snowLip, tr.snowLipHigh]
+  uniforms.terrain.uSnowCap.value = [tr.snowCap, tr.snowCapMore]
   uniforms.weather.uThingWet.value = tr.thingWet
   uniforms.weather.uWetSheen.value = tr.wetSheen
   uniforms.weather.uThingSnow.value = tr.thingSnow

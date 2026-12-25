@@ -12,6 +12,8 @@ export interface WeatherLook {
   wetOpen?: number
   wetShade?: number
   rain?: number
+  /** How hard it snows now: the prints of feet fill up. */
+  snowfall?: number
   frost?: number
   clouds?: number
   /** Weather coverage before daylight and shadow strength. */
@@ -66,6 +68,14 @@ export function createWeatherLook(game: Game, track: (undo: () => void) => unkno
       cloudCover: field('cloudCover'),
       overcast: field('overcast'),
       mist: field('mist'),
+      snowfall: {
+        get value() {
+          return r.cover.prints.snowfall
+        },
+        set value(v: number) {
+          r.cover.prints.snowfall = v
+        },
+      },
       pools: {
         get value() {
           return r.mistPools.amount
