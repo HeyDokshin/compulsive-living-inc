@@ -102,6 +102,8 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
       },
     },
     placement: {
+      sizeX: 30,
+      sizeZ: 30,
       mark: vi.fn(),
       clear: vi.fn(),
       relax: realSites ? (attempt: (fits: () => number) => unknown) => attempt(() => 3) : () => ({ x: 4, z: 5, y: 3 }),

@@ -46,7 +46,7 @@ function withMuseum() {
   Object.assign(g.api, {
     save,
     interiors,
-    placement: { find: (near: { x: number; z: number }) => ({ x: near.x, z: near.z, y: 5 }), clear: () => {} },
+    placement: { sizeX: 64, sizeZ: 64, find: (near: { x: number; z: number }) => ({ x: near.x, z: near.z, y: 5 }), clear: () => {} },
     commands: { register: () => {} },
     render: new Proxy(
       { three: THREE, add: <T extends THREE.Object3D>(o: T) => (scene.add(o), o), stylize: <T>(m: T) => m, models: { info: () => Promise.resolve(null) } },

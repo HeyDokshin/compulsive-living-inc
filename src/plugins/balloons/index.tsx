@@ -134,7 +134,7 @@ export default definePlugin({
       const { startInset, laneMargin, laneSpread } = cfg.flight
       const x = dir === 1 ? startInset : Math.max(startInset, api.world.sizeX - 1 - startInset)
       const lane = ((state.seq * 7) % (laneSpread * 2 + 1)) - laneSpread
-      const zPos = Math.max(laneMargin, Math.min(api.world.sizeZ - 1 - laneMargin, Math.floor(api.world.sizeZ * 0.5) + lane))
+      const zPos = Math.max(laneMargin, Math.min(api.world.sizeZ - 1 - laneMargin, Math.floor(api.placement.sizeZ * 0.5) + lane))
       const baseY = api.world.ground + cfg.altitude
       api.entities.spawn({
         name: tr(def?.title ?? 'Воздушный подарок'),

@@ -165,6 +165,8 @@ function island(seed = 7) {
         }),
     },
     placement: {
+      sizeX: W,
+      sizeZ: D,
       mark: () => {},
       clear: () => {},
       fits,

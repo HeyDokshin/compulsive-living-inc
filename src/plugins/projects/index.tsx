@@ -266,7 +266,7 @@ export default definePlugin({
       const free = besides(widen(end ? [...route].reverse() : route), shore).find((c) => build.roomAt(c, shore))
       // no beach to speak of: by the notice board, else in the middle of the island
       const [board] = api.entities.query('questBoard', 'transform')
-      const near = board?.transform ?? { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
+      const near = board?.transform ?? { x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }
       const at = free ?? (end ? null : api.placement.find({ x: Math.floor(near.x), z: Math.floor(near.z) }, { ground: GROUND, front: 1 }))
       if (!at) return
       putSign(p, at.x, at.z, 'decor:sign')

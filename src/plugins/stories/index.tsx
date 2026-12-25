@@ -427,7 +427,7 @@ export default definePlugin({
     // the island changes under our hands: looked at anew for each search
     const look = () => ((finder = null), placeFinder())
     const apart = (x: number, z: number) => {
-      const mid = Math.hypot(api.world.sizeX / 2 - x, api.world.sizeZ / 2 - z)
+      const mid = Math.hypot(api.placement.sizeX / 2 - x, api.placement.sizeZ / 2 - z)
       return mid >= cfg.spacing && Object.values(state.value.spots).every((s) => Math.hypot(s.x - x, s.z - z) >= cfg.spacing)
     }
     // A missing landmark must not grant a finale. Keep its substitute outside the
