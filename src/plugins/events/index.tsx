@@ -324,7 +324,7 @@ export default definePlugin({
       order: 5,
       line: () => {
         const ev = today()
-        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}` } : null
+        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}`, today: true } : null
       },
     })
 

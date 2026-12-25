@@ -197,7 +197,7 @@ export default definePlugin({
     api.findRegistry('daily:sections')?.register({
       id: 'sky:tonight',
       order: 11,
-      line: () => (rateOf(api.time.dayIndex, new Date(api.time.now().ms)) > 0 ? { icon: '🌠', text: t('sky.shower') } : null),
+      line: () => (rateOf(api.time.dayIndex, new Date(api.time.now().ms)) > 0 ? { icon: '🌠', text: t('sky.shower'), today: true } : null),
     })
     api.commands.register({
       name: 'sky',

@@ -358,7 +358,7 @@ export default definePlugin({
           groups.length === 1
             ? t('Весь день {v}', { v: t(groups[0]![1].name).toLowerCase() })
             : groups.map(([w, d]) => `${w.join(t(' и '))} ${t(d.name).toLowerCase()}`).join(', ')
-        return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.' }
+        return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.', today: true }
       },
     })
     api.commands.register({

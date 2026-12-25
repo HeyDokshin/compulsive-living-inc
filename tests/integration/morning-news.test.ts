@@ -14,7 +14,10 @@ beforeEach(() => {
 })
 afterEach(() => void vi.useRealTimers())
 
-it('a letter in the box is among the eight lines of a full day', async () => {
+type Section = { line(): { icon: string; text: string; today?: boolean } | null }
+
+/** An island with a letter in its box; what a section has to say there, and the lines the narrator tells. */
+async function morning() {
   const game = await headless({ plugins, contentFiles, configFiles, island: { seed: 5 } })
   game.days(3, 20)
   const run = (name: string, ...args: string[]) =>
@@ -23,14 +26,34 @@ it('a letter in the box is among the eight lines of a full day', async () => {
       .find((c) => c.name === name)!
       .run(args, {} as never)
   run('mail', 'test')
-  const sections = game.registries.get('daily:sections')
-  const news = (id: string) => (sections.get(id) as unknown as { line(): { text: string } | null }).line()?.text
-  const play = vi.spyOn(game.services.get<Services['scenes:play']>('scenes:play'), 'play').mockResolvedValue(undefined as never)
-  run('daily')
-  const vars = (play.mock.calls[0]![1] as { vars: Record<string, string> }).vars
-  const told = Object.entries(vars)
-    .filter(([k, v]) => k.startsWith('line') && v)
-    .map(([, v]) => v)
-  expect(told).toHaveLength(8)
-  expect(told.join('\n')).toContain(news('mail:today'))
+  const section = (id: string) => game.registries.get('daily:sections').get(id) as unknown as Section
+  const told = () => {
+    const play = vi.spyOn(game.services.get<Services['scenes:play']>('scenes:play'), 'play').mockResolvedValue(undefined as never)
+    run('daily')
+    const vars = (play.mock.calls[0]![1] as { vars: Record<string, string> }).vars
+    return Object.entries(vars)
+      .filter(([k, v]) => k.startsWith('line') && v)
+      .map(([, v]) => v)
+  }
+  return { section, news: (id: string) => section(id).line()?.text, told }
+}
+
+it('a letter in the box is among the eight lines of a full day', async () => {
+  const { news, told } = await morning()
+  const lines = told()
+  expect(lines).toHaveLength(8)
+  expect(lines.join('\n')).toContain(news('mail:today'))
+}, 60_000)
+
+it('the holiday, the weather and tonight’s falling stars are told however much waits for the player', async () => {
+  // (three days on: the 2nd of January, in the Winter Lights, with a shower at night)
+  vi.setSystemTime(new Date(2026, 11, 30, 12))
+  const { section, news, told } = await morning()
+  // what is told each morning until it is dealt with
+  for (const id of ['farm:ripe', 'house:today', 'balloons:missed', 'bottles:today']) section(id).line = () => ({ icon: '·', text: id, today: true })
+  const days = ['events:today', 'festivals:story', 'weather:today', 'sky:tonight', 'mail:today'].map((id) => news(id))
+  expect(days).not.toContain(undefined)
+  const lines = told()
+  expect(lines).toHaveLength(8)
+  for (const text of days) expect(lines.join('\n')).toContain(text)
 }, 60_000)
