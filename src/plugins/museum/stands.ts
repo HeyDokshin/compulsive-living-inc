@@ -44,7 +44,7 @@ export const StandSchema = z.object({
   turn: z.number().min(0).max(180).default(12),
   /** A colour for the shapes of those not here yet. */
   missing: Hex.default('#8f8a80'),
-  /** What stands in it. `every`: again and again along it, so many blocks apart; `lamp`: it gives light. */
+  /** What stands in it. `every`: again and again along it, so many blocks apart; `lamp`: it gives light; `soft`: a fish brushes through its leaves, round the others it goes. */
   things: z
     .array(
       z.object({
@@ -53,6 +53,7 @@ export const StandSchema = z.object({
         at: z.array(Spot).min(1),
         every: z.number().min(0.5).optional(),
         lamp: z.boolean().default(false),
+        soft: z.boolean().default(false),
       }),
     )
     .default([]),

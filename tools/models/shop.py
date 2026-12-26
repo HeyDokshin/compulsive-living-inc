@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 The shop's keeper — Тоша, a red panda in an apron (rig: body + head); the shop outside is a file model. The dressing of the shop's room is in market.py. Crafting items too: recipe card, paint, bait.
-Writes content/shop/models.json5, content/shop/rigs.json5, content/crafting/models.json5.
+Writes content/shop/models.json5 and content/shop/rigs.json5.
 Run: python3 tools/models/shop.py
 """
 import json
@@ -154,32 +154,4 @@ with open(os.path.join(ROOT, 'content', 'shop', 'rigs.json5'), 'w') as f:
         extra = f", parent: '{p['parent']}'" if 'parent' in p else ''
         f.write(f"    {{ name: '{p['name']}', model: '{p['model']}', pivot: {json.dumps(p['pivot'])}, at: {json.dumps(p['at'])}{extra} }},\n")
     f.write('  ] },\n]\n')
-
-# --- crafting items -----------------------------------------------------------------------------
-card = G()
-card.box(0, 11, 0, 0, 0, 7, lambda x, y, z: 'b' if x in (0, 11) or z in (0, 7) else 'w')
-for x in range(2, 10):
-    card.set(x, 1, 2, 'k' if x % 3 else 'w')
-card.box(6, 9, 1, 1, 4, 5, 'p')
-paint = G()
-for y in range(0, 7):
-    for x in range(7):
-        for z in range(7):
-            if math.hypot(x + 0.5 - 3.5, z + 0.5 - 3.5) <= 3.2:
-                paint.set(x, y, z, 'p' if y >= 5 else ('l' if y in (2, 3) else 'm'))
-paint.set(3, 7, 3, 'm').set(2, 8, 3, 'h').set(4, 8, 3, 'h').set(3, 9, 3, 'h')
-bait = G()
-for y in range(0, 5):
-    for x in range(6):
-        for z in range(6):
-            if math.hypot(x + 0.5 - 3, z + 0.5 - 3) <= 2.8:
-                bait.set(x, y, z, 'g' if y < 4 else 'c')
-for (x, z) in [(2, 2), (3, 3), (2, 3)]:
-    bait.set(x, 4, z, 'w')
-crafting = [
-    {'id': 'crafting:card', 'scale': 0.0625, 'palette': {'w': '#fffaf0', 'b': '#7fcfb0', 'k': '#a08c7c', 'p': '#ffb3c7'}, 'surface': dict.fromkeys('wbkp', 'paper'), 'layers': card.layers()},
-    {'id': 'crafting:paint', 'scale': 0.0625, 'palette': {'m': '#c9ccd4', 'l': '#ff8fa8', 'p': '#ff8fa8', 'h': '#8a8a96'}, 'surface': {'m': 'metal', 'l': 'paper', 'p': 'plain', 'h': 'metal'}, 'layers': paint.layers()},
-    {'id': 'crafting:bait', 'scale': 0.0625, 'palette': {'g': '#cdeef7', 'c': '#c99560', 'w': '#e8a090'}, 'surface': {'g': 'plain', 'c': 'wood', 'w': 'plain'}, 'layers': bait.layers()},
-]
-write(os.path.join(ROOT, 'content', 'crafting', 'models.json5'), crafting, 'crafting items')
-print('keeper, crafting items written')
+print('keeper written')

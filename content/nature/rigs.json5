@@ -8,9 +8,9 @@
     parts: [
       { name: 'trunk', model: 'nature:trunk', pivot: [1.5, 0, 1.5], at: [0, 0, 0] },
       { name: 'canopy', model: 'nature:canopy', pivot: [7, 0, 7], at: [0, 10, 0] },
-      { name: 'fruitA', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [3.6, 14.5, 7.6], parent: 'canopy' },
-      { name: 'fruitB', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [7.8, 15.8, 2.4], parent: 'canopy' },
-      { name: 'fruitC', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [-2.6, 13.8, 7.4], parent: 'canopy' },
+      { name: 'fruitA', model: 'nature:none', pivot: [0, 1.75, 0], at: [3.6, 14.5, 7.6], parent: 'canopy' },
+      { name: 'fruitB', model: 'nature:none', pivot: [0, 1.75, 0], at: [7.8, 15.8, 2.4], parent: 'canopy' },
+      { name: 'fruitC', model: 'nature:none', pivot: [0, 1.75, 0], at: [-2.6, 13.8, 7.4], parent: 'canopy' },
     ],
   },
   {
@@ -18,24 +18,24 @@
     parts: [{ name: 'canopy', model: 'nature:young', pivot: [2.33, 0.03, 2.98], at: [0, 0, 0] }],
   },
   // Kinds of trees from models/trees.glb, whole in `canopy`; fruit hangs under the outer lobes of the crown, on three sides
-  // (places on its surface with room below them; the pivot is the top of a fruit of 1.9 voxels).
+  // (places on its surface with room below them; the pivot is the top of a fruit: tools/models/fruit.py makes them 1.75 voxels tall).
   { id: 'nature:tree_round', parts: [
       { name: 'canopy', model: 'nature:tree_round', pivot: [6.89, 0.56, 5.53], at: [0, 0, 0] },
-      { name: 'fruitA', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [2.58, 9.96, 4.27], parent: 'canopy' },
-      { name: 'fruitB', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [-5.57, 10.99, -1.48], parent: 'canopy' },
-      { name: 'fruitC', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [4.92, 10.69, -3.64], parent: 'canopy' },
+      { name: 'fruitA', model: 'nature:none', pivot: [0, 1.75, 0], at: [2.58, 9.96, 4.27], parent: 'canopy' },
+      { name: 'fruitB', model: 'nature:none', pivot: [0, 1.75, 0], at: [-5.57, 10.99, -1.48], parent: 'canopy' },
+      { name: 'fruitC', model: 'nature:none', pivot: [0, 1.75, 0], at: [4.92, 10.69, -3.64], parent: 'canopy' },
   ] },
   { id: 'nature:tree_broad', parts: [
       { name: 'canopy', model: 'nature:tree_broad', pivot: [9.62, 0.11, 7.7], at: [0, 0, 0] },
-      { name: 'fruitA', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [1.49, 15.64, -7.74], parent: 'canopy' },
-      { name: 'fruitB', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [8.65, 13.93, 4.76], parent: 'canopy' },
-      { name: 'fruitC', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [-8.94, 15.9, 1.74], parent: 'canopy' },
+      { name: 'fruitA', model: 'nature:none', pivot: [0, 1.75, 0], at: [1.49, 15.64, -7.74], parent: 'canopy' },
+      { name: 'fruitB', model: 'nature:none', pivot: [0, 1.75, 0], at: [8.65, 13.93, 4.76], parent: 'canopy' },
+      { name: 'fruitC', model: 'nature:none', pivot: [0, 1.75, 0], at: [-8.94, 15.9, 1.74], parent: 'canopy' },
   ] },
   { id: 'nature:tree_oak', parts: [
       { name: 'canopy', model: 'nature:tree_oak', pivot: [12.0, 0.68, 10.28], at: [0, 0, 0] },
-      { name: 'fruitA', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [11.36, 13.21, 6.02], parent: 'canopy' },
-      { name: 'fruitB', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [-12.07, 14.16, 0.91], parent: 'canopy' },
-      { name: 'fruitC', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [5.88, 15.83, -10.12], parent: 'canopy' },
+      { name: 'fruitA', model: 'nature:none', pivot: [0, 1.75, 0], at: [11.36, 13.21, 6.02], parent: 'canopy' },
+      { name: 'fruitB', model: 'nature:none', pivot: [0, 1.75, 0], at: [-12.07, 14.16, 0.91], parent: 'canopy' },
+      { name: 'fruitC', model: 'nature:none', pivot: [0, 1.75, 0], at: [5.88, 15.83, -10.12], parent: 'canopy' },
   ] },
   { id: 'nature:tree_birch', parts: [
       { name: 'canopy', model: 'nature:tree_birch', pivot: [4.98, 0.69, 2.59], at: [0, 0, 0] },
@@ -54,15 +54,15 @@
   ] },
   { id: 'nature:tree_sakura', parts: [
       { name: 'canopy', model: 'nature:tree_sakura', pivot: [10.92, 0.05, 5.88], at: [0, 0, 0] },
-      { name: 'fruitA', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [9.35, 13.33, 1.84], parent: 'canopy' },
-      { name: 'fruitB', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [-5.25, 12.96, 5.44], parent: 'canopy' },
-      { name: 'fruitC', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [-5.33, 11.15, -5.35], parent: 'canopy' },
+      { name: 'fruitA', model: 'nature:none', pivot: [0, 1.75, 0], at: [9.35, 13.33, 1.84], parent: 'canopy' },
+      { name: 'fruitB', model: 'nature:none', pivot: [0, 1.75, 0], at: [-5.25, 12.96, 5.44], parent: 'canopy' },
+      { name: 'fruitC', model: 'nature:none', pivot: [0, 1.75, 0], at: [-5.33, 11.15, -5.35], parent: 'canopy' },
   ] },
   { id: 'nature:tree_fruit', parts: [
       { name: 'canopy', model: 'nature:tree_fruit', pivot: [9.21, 0.32, 6.16], at: [0, 0, 0] },
-      { name: 'fruitA', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [2.77, 11.53, 4.69], parent: 'canopy' },
-      { name: 'fruitB', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [-8.91, 16.01, -3.27], parent: 'canopy' },
-      { name: 'fruitC', model: 'nature:none', pivot: [0.87, 1.75, 0.85], at: [7.09, 16, -5.45], parent: 'canopy' },
+      { name: 'fruitA', model: 'nature:none', pivot: [0, 1.75, 0], at: [2.77, 11.53, 4.69], parent: 'canopy' },
+      { name: 'fruitB', model: 'nature:none', pivot: [0, 1.75, 0], at: [-8.91, 16.01, -3.27], parent: 'canopy' },
+      { name: 'fruitC', model: 'nature:none', pivot: [0, 1.75, 0], at: [7.09, 16, -5.45], parent: 'canopy' },
   ] },
   { id: 'nature:tree_willow', parts: [
       { name: 'canopy', model: 'nature:tree_willow', pivot: [10.83, 0.63, 9.59], at: [0, 0, 0] },

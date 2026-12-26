@@ -77,6 +77,8 @@ export interface Corner {
   edge?: number
   /** Where it is on its picture (pixels of the shared picture) and how much of that shows. */
   face?: P3
+  /** Another colour in it (its number among the palette's), and how much of that (0…1). */
+  over?: readonly [color: number, share: number]
 }
 
 export interface SolidData extends GeometryData {
@@ -102,6 +104,8 @@ export class Solid {
   shift: P3 = [0, 0, 0]
   /** Pictures are kept from the first corner that has one. */
   private pictured = false
+  /** Second colours likewise. */
+  private blend: GeometryData['blend']
 
   corner(p: P3, n: P3, c: Corner): number {
     const d = this.data
@@ -120,6 +124,14 @@ export class Solid {
       d.face = Array.from({ length: (d.kind.length - 1) * 3 }, () => 0)
     }
     if (this.pictured) d.face.push(...(c.face ?? [0, 0, 0]))
+    if (c.over && !this.blend) {
+      const none = () => Array.from({ length: d.kind.length - 1 }, () => 0)
+      this.blend = d.blend = { with: none(), share: none() }
+    }
+    if (this.blend) {
+      this.blend.with.push(c.over?.[0] ?? 0)
+      this.blend.share.push(c.over?.[1] ?? 0)
+    }
     return d.kind.length - 1
   }
 

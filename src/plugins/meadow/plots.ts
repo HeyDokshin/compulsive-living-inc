@@ -4,7 +4,8 @@
  * as growing all of it. Pure; tested in tests/plugins/meadow/plots.test.ts.
  */
 import { Top, type Area, type MeadowGround } from './land'
-import { cellsOf, growMeadow, KINDS, type Meadow, type MeadowRules } from './scatter'
+import { KINDS } from './kinds'
+import { cellsOf, growMeadow, type Meadow, type MeadowRules } from './scatter'
 
 /** The least side of a plot (blocks): as the squares things are looked for in the picture by (the engine's `scatter`). */
 const SIDE = 8

@@ -76,6 +76,9 @@ export interface SawnSpec extends ModelSpec {
   above: number
 }
 
+/** What a shape that only casts a shadow is said to be made of: its depth is drawn by another (depthKinds.ts). */
+const BARE = new MeshBasicMaterial()
+
 /** What a sawn end has at its points: how far from its middle (voxels), and the mark by which its shader knows it (models/leafShader.ts). */
 const CAP: CapPoint = (name, dx, dz) => (name === 'uv' ? [dx, dz] : name === 'crown' ? [0, 0, 255, 0] : null)
 
@@ -118,6 +121,11 @@ export class ModelBatches {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     return pieces
+  }
+
+  /** The meshes a thing of this look is drawn by. */
+  meshesOf(spec: ModelSpec): Object3D[] {
+    return this.prepare(spec).map((p) => p.batch.mesh)
   }
 
   /** How wide (from its middle) and how high a thing of this look is; null while its model loads. */
@@ -288,8 +296,10 @@ export class ModelBatches {
     const getBatch = (geo: BufferGeometry, key: string, material: Material, shade = false): Instances => {
       let batch = this.byKey.get(key)
       if (!batch) {
-        this.baseMaterials.add(material)
-        batch = new Instances(this.parent, geo, weathered(this.uniforms, material), (mesh) => {
+        // (a bare shape has no way it faces: were it made ready with the thing's own material, all of that would be drawn by facets)
+        const bare = shade && !geo.hasAttribute('normal')
+        if (!bare) this.baseMaterials.add(material)
+        batch = new Instances(this.parent, geo, bare ? BARE : weathered(this.uniforms, material), (mesh) => {
           mesh.receiveShadow = true
           // (panes over what stands behind them: many copies are one draw, so they can't be sorted among other things)
           if (material.transparent) mesh.renderOrder = PANES
@@ -439,6 +449,7 @@ export class BlobBatch {
     this.geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     this.instances = new Instances(parent, this.geometry, this.material, (mesh, capacity) => {
       mesh.renderOrder = 1
+      mesh.userData.everywhere = true
       mesh.geometry.setAttribute('aAlpha', new InstancedBufferAttribute(new Float32Array(capacity), 1))
     })
   }

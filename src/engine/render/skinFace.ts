@@ -78,6 +78,9 @@ export function createSkinFace(def: Skinned) {
     /** How far the brows are up, and how much their inner ends are down. */
     uBrow: { value: new Vector2() },
     uEyeSpark: { value: new Vector2(eyes?.spark ?? 1, 0) },
+    /** The top of the neck (the bind pose), w: 1, the head over it is not drawn; and the bone the head turns on. */
+    uNeck: { value: new Vector4(0, 1e3, 0, 0) },
+    uHeadBone: { value: 0 },
   }
   return {
     uniforms,

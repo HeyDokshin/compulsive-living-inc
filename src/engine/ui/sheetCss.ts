@@ -113,7 +113,8 @@ export const SHEET_CSS = /* css */ `
 .cl-cells-name > span:first-child:not(.cl-cells-top) { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cl-cells small { display: block; font-size: 13px; font-weight: 700; color: var(--sh-soft); }
 .cl-cells-name > small { flex: none; }
-.cl-cells-end { flex: none; display: flex; align-items: stretch; gap: 6px; padding: 6px; font-variant-numeric: tabular-nums; }
+/* (a grid, not a flex row: in one Safari counts its cells by their words alone, and the coin stood outside) */
+.cl-cells-end { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: max-content; align-items: stretch; gap: 6px; padding: 6px; font-variant-numeric: tabular-nums; }
 .cl-cells-end > :not(.cl-go) { display: grid; place-items: center end; border-radius: 13px; padding: 0 12px; background: var(--sh-well); transition: border-radius var(--sh-morph); }
 .cl-cells-end > .cl-go { align-self: center; padding-left: 4px; }
 .cl-cells-end > .coin { width: 46px; padding: 0; place-items: center; }

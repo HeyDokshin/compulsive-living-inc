@@ -22,6 +22,8 @@ export const UI_CSS = /* css */ `
   /* a hundredth of the window in the interface's own pixels (plain vw and vh are zoomed with it) */
   --ui-vw: calc(1vw / var(--ui-zoom));
   --ui-vh: calc(1vh / var(--ui-zoom));
+  /* …and what cqw and cqh are to be multiplied by: Safari enlarges them twice (scale.ts) */
+  --ui-cq: 1;
   --ui-font: "Nunito", ui-rounded, "SF Pro Rounded", "Varela Round", system-ui, sans-serif;
   /* what is written and drawn on the glass (it is never too dark for them: \`fx.glass.floor\`), and the thin line round every drop of it */
   --lg-ink: #2b221b;
@@ -102,7 +104,8 @@ export const UI_CSS = /* css */ `
 .cl-slot-hud\\.time .cl-dock-btn.small { width: var(--cl-drop); height: var(--cl-drop); }
 /* the tools: a long drop of round wells, the one in hand filled with light and a little larger; on a narrow screen they shrink to fit */
 .cl-tools { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 999px; min-width: 0; }
-.cl-dock-btn.tool { flex: 0 1 58px; min-width: 0; aspect-ratio: 1; padding: 0; background: var(--lg-well); }
+/* (their width is said as well: Safari measures the pill by the pictures' own size otherwise, twice as long as its tools) */
+.cl-dock-btn.tool { flex: 0 1 auto; width: var(--cl-drop-big); min-width: 0; aspect-ratio: 1; padding: 0; background: var(--lg-well); }
 .cl-dock-btn.tool[aria-pressed='true'] { background: var(--lg-lit); box-shadow: var(--lg-lit-shadow); transform: scale(1.12); }
 .cl-dock-btn.tool img { display: block; width: 88%; height: auto; aspect-ratio: 1; pointer-events: none; filter: saturate(1.2) contrast(1.05) var(--lg-lift); transition: transform var(--sh-morph); }
 .cl-dock-btn.tool[aria-pressed='true'] img { transform: rotate(-6deg); }
@@ -306,7 +309,7 @@ export const UI_CSS = /* css */ `
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: max(12px, env(safe-area-inset-bottom)); --cl-dock-side: calc(max(12px, env(safe-area-inset-left)) * 2 + var(--cl-map-size) + 16px); gap: 12px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-tools { padding: 8px; gap: 8px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool { flex-basis: 48px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool { width: 48px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { width: 52px; height: 52px; }
   /* the answers of a talk reach up to the top: the clock, the camera and the weather step aside */
   .cl-ui:has(.cl-choices) :is(.cl-slot-hud\\.top, .cl-slot-hud\\.topRight, .cl-dock-photo) { opacity: 0; visibility: hidden; }

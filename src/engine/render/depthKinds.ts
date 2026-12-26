@@ -8,16 +8,31 @@ import { DataTexture, DoubleSide, Mesh, MeshDepthMaterial, PlaneGeometry, WebGLR
 const instanced = new MeshDepthMaterial()
 const tinted = new MeshDepthMaterial()
 const skinned = new MeshDepthMaterial()
-for (const m of [instanced, tinted, skinned]) m.userData.shared = true
+/**
+ * The land's own. A cliff with the sun behind it casts by its face, and what lies closer behind that than the shadow's
+ * bias (`SceneLighting`: 0.14 of a block along the light) stays lit: a bright strip along the foot. So the steep faces cast from
+ * this deep inside the hill; its edge moves by as much, within the shadow's own soft border.
+ */
+const INSIDE = 0.2
+const land = new MeshDepthMaterial()
+land.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>\ntransformed -= normal * ${INSIDE.toFixed(2)} * (1.0 - smoothstep(0.35, 0.8, abs(normal.y)));`,
+  )
+}
+land.customProgramCacheKey = () => 'land-depth'
+for (const m of [instanced, tinted, skinned, land]) m.userData.shared = true
+const KINDS = { instanced, tinted, skinned, land }
 
 /**
- * Give a caster the depth material of its kind: placed by matrices, those with an instance colour, bent by bones.
+ * Give a caster the depth material of its kind: placed by matrices, those with an instance colour, bent by bones, the land.
  * What its picture's alpha cuts out keeps three's own (one a material, with that picture).
  */
-export function castAs(mesh: Mesh, kind: 'instanced' | 'tinted' | 'skinned'): void {
+export function castAs(mesh: Mesh, kind: keyof typeof KINDS): void {
   const mat = mesh.material
   if (Array.isArray(mat) || mat.alphaTest > 0 || mat.alphaToCoverage) return
-  mesh.customDepthMaterial = kind === 'instanced' ? instanced : kind === 'tinted' ? tinted : skinned
+  mesh.customDepthMaterial = KINDS[kind]
 }
 
 let wing: Mesh | null = null

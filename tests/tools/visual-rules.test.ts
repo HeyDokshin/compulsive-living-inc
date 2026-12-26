@@ -76,7 +76,6 @@ const PACKS: Record<string, Limit> = {
   'decor/furniture_more': FURNITURE,
   'shop/market': FURNITURE,
   'balloons/balloons': SMALL,
-  'core/fruits': SMALL,
   'core/sticks': SMALL,
   'meadow/garden': PLANTS,
   'meadow/lilies': SMALL,

@@ -166,3 +166,12 @@ export function addStill(
     group.add(mesh)
   }
 }
+
+/** One thing as a mesh of its own, casting and taking shadows (`shadow`: what its leaves cast them with). */
+export function shadedMesh(geo: BufferGeometry, material: Material, shadow?: Material | null): Mesh {
+  const mesh = new Mesh(geo, material)
+  if (shadow) mesh.customDepthMaterial = shadow
+  mesh.castShadow = !geo.userData.map && !material.transparent
+  mesh.receiveShadow = true
+  return mesh
+}

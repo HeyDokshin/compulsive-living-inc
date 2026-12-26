@@ -156,15 +156,93 @@ it('from the eyes: looking around turns the view freely and tilts it, within its
 it('looking around is for the eyes only; the other views take the nearest quarter and look level again', () => {
   const iso = camera()
   iso.lookBy(30, 20)
-  expect([iso.eyeTurn, iso.eyePitch]).toEqual([0, 0])
+  expect([iso.turned, iso.eyePitch]).toEqual([0, 0])
   iso.setView('eye')
   const quarter = iso.quarter
   iso.lookBy(-100, 20)
   expect(iso.targetYaw).toBe(45 + quarter * 90 + 100)
   iso.setView('top')
   expect(iso.quarter).toBe(quarter + 1)
-  expect([iso.eyeTurn, iso.eyePitch]).toEqual([0, 0])
+  expect([iso.turned, iso.eyePitch]).toEqual([0, 0])
   expect(iso.targetYaw).toBe(45 + (quarter + 1) * 90)
+})
+
+it('from above the camera goes round freely and tilts both ways, within its limits; the keys take the next of the four views', () => {
+  const iso = camera()
+  settle(iso)
+  iso.orbitBy(30, 10)
+  iso.update(0.016)
+  expect(iso.viewYaw).toBeCloseTo(15, 5) // (at once: it follows the hand)
+  settle(iso)
+  expect(iso.viewPitch).toBeCloseTo(cfg.pitch - 10, 1)
+  iso.orbitBy(0, -500)
+  settle(iso)
+  expect(iso.viewPitch).toBeCloseTo(cfg.maxPitch, 1)
+  iso.orbitBy(0, 500)
+  settle(iso)
+  expect(iso.viewPitch).toBeCloseTo(cfg.minPitch, 1)
+  const { quarter } = iso
+  iso.rotate(1)
+  expect(iso.targetYaw).toBe(45)
+  iso.orbitBy(30, 0)
+  iso.rotate(-1)
+  expect([iso.targetYaw, iso.quarter]).toEqual([-45, quarter - 1])
+})
+
+it('is turned to one of the four views the short way, however it was turned by hand', () => {
+  for (let from = 0; from < 4; from++)
+    for (const turned of [-60, -30, 0, 30, 60])
+      for (let want = 0; want < 4; want++) {
+        const iso = camera()
+        iso.quarter = from
+        iso.orbitBy(-turned, 0)
+        const was = iso.targetYaw
+        iso.face(want)
+        expect((((iso.targetYaw - 45) % 360) + 360) % 360).toBe(want * 90)
+        expect(Math.abs(iso.targetYaw - was)).toBeLessThanOrEqual(180)
+      }
+  const iso = camera()
+  iso.orbitBy(-30, 0)
+  iso.rotate(0)
+  expect(iso.targetYaw).toBe(75)
+})
+
+it('a little tilt of the hand does not stop it from looking over a house; tilted to the sky it does', () => {
+  const iso = camera()
+  iso.groundAt = () => 0
+  iso.roofAt = (x, z) => (Math.hypot(x - iso.target.x, z - iso.target.z) > 2 ? iso.target.y + 5 : 0)
+  settle(iso)
+  const over = iso.viewPitch
+  expect(over).toBeGreaterThan(cfg.pitch + 20)
+  iso.orbitBy(0, cfg.seeOverTilt / 3)
+  settle(iso)
+  expect(iso.viewPitch).toBeCloseTo(over, 0)
+  iso.orbitBy(0, cfg.seeOverTilt)
+  settle(iso)
+  expect(iso.viewPitch).toBeLessThan(cfg.pitch)
+})
+
+it('a room is entered with one of the four views, turns freely too, and is left looking the way one did', () => {
+  const iso = camera()
+  iso.orbitBy(-70, 0)
+  iso.level = true
+  expect(iso.targetYaw).toBe(135)
+  iso.level = false
+  expect(iso.targetYaw).toBe(115)
+  iso.level = true
+  iso.orbitBy(20, 15)
+  expect([iso.targetYaw, iso.tilt]).toEqual([115, 0]) // (no tilting there)
+})
+
+it('during a shot nothing turns, and from the eyes the way round the player is not theirs', () => {
+  const iso = camera()
+  iso.take(0.1)
+  iso.orbitBy(30, 10)
+  expect([iso.turned, iso.tilt]).toEqual([0, 0])
+  const eyes = camera()
+  eyes.setView('eye')
+  eyes.orbitBy(30, 10)
+  expect([eyes.turned, eyes.eyePitch]).toEqual([0, 0])
 })
 
 /** So many degrees looked round with the mouse, settled; `travel` is how far the picture is then seen to turn. */

@@ -51,7 +51,13 @@ describe('surfaces mapped by palette through the model library', () => {
     expect(shader.vertexShader).toContain('vRimDistance=rimDistance')
     // (defined and asked in one place: every call more would be the whole of all the surfaces again)
     expect(shader.fragmentShader.split('hardSurfaceDetail(')).toHaveLength(3)
-    expect(shader.fragmentShader).toContain('surfaceRise.x * rx')
+    expect(shader.fragmentShader).toContain('surfaceLit * (surfaceSlope')
+    // (the light's way costs one look more, not two)
+    expect(shader.fragmentShader).toContain('surfaceLooks = 2')
+    expect(shader.fragmentShader).not.toContain('surfaceLooks = 3')
+    // a face of one point (some of a boulder's) has no pixel size: divided by it is not a number, and the glow of the
+    // picture spreads that one point over all of it
+    expect(shader.fragmentShader).not.toMatch(/\/\s*surfacePx/)
     expect(shader.fragmentShader).toContain('vGlow')
   })
 

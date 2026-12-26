@@ -32,6 +32,7 @@ export class GroundReader {
   private readonly liquid: ReadonlySet<string>
   private readonly lawn: ReadonlySet<string>
   private readonly beach: ReadonlySet<string>
+  private readonly rock: ReadonlySet<string>
 
   constructor(
     private readonly api: PluginApi,
@@ -65,6 +66,7 @@ export class GroundReader {
     this.liquid = ids('#core:liquid')
     this.lawn = ids(cfg.lawn)
     this.beach = ids(cfg.beach)
+    this.rock = ids(cfg.rock)
   }
 
   /** The whole island. */
@@ -96,7 +98,7 @@ export class GroundReader {
       return
     }
     const id = y > 0 ? w.getBlock(x, y - 1, z) : ''
-    g.top[i] = this.lawn.has(id) ? Top.Lawn : this.beach.has(id) ? Top.Sand : Top.None
+    g.top[i] = this.lawn.has(id) ? Top.Lawn : this.beach.has(id) ? Top.Sand : this.rock.has(id) ? Top.Bare : Top.None
   }
 
   private clear(i: number): boolean {

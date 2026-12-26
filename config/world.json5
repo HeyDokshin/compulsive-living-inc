@@ -1,8 +1,8 @@
 // World shape. Changing a value regenerates the island (also live from the debug panel, F2).
 {
   seed: 12345,
-  chunksX: 8,
-  chunksZ: 8,
+  chunksX: 10,
+  chunksZ: 10,
   height: 32,
   // Level 1: where one stands on the lowest land; the sea is level with it.
   ground: 8,

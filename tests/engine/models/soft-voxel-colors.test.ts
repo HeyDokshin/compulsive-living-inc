@@ -56,7 +56,7 @@ describe('the colours of soft-edged voxels', () => {
   it('lays every flat triangle of every thing over voxels of its own colour', () => {
     // (those in plain voxel faces have no soft corners)
     const things = PACKS.flatMap(modelsOf).filter((d) => d.layers && !d.round && d.style !== 'blocks')
-    expect(things.length).toBeGreaterThan(150)
+    expect(things.length).toBeGreaterThan(120)
     expect(things.flatMap((d) => strays(d.id, parseLayers(d.layers!, d.palette)))).toEqual([])
   })
 

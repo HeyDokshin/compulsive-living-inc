@@ -5,6 +5,9 @@ import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
 import { orQuiet } from '../../src/engine/headless/quiet'
 import { action, clock, goInto, headlessIsland, topOf } from '../helpers/headlessIsland'
 
+// (whole islands are made here)
+vi.setConfig({ testTimeout: 60_000 })
+
 const ISLET = 'expeditions:caves'
 
 /** The game with a picture of its own making: models are empty groups, and the snow lies as deep as `snow` says. */

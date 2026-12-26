@@ -3,6 +3,7 @@ import { setLocale, type Locale } from '../i18n/i18n'
 import { uiPrefs } from '../ui/prefs'
 import { fitUiScale, uiScale, type UiScale } from '../ui/scale'
 import { createLogger } from '../util/log'
+import { deviceOf, type DeviceInfo } from './device'
 import { GLASS_LOOKS, type GlassChoice } from './glassLooks'
 
 const log = createLogger('settings')
@@ -119,6 +120,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.vegetation.grass': 2.5,
     'render.vegetation.leaves.share': 1,
     'render.lamps.lights': 4,
+    'render.lamps.island': 4,
     'render.lamps.shadows': 1,
     'render.characters.fur': true,
     'render.characters.maxShells': 14,
@@ -173,6 +175,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.vegetation.grass': 1,
     'render.vegetation.leaves.share': 1,
     'render.lamps.lights': 4,
+    'render.lamps.island': 4,
     'render.lamps.shadows': 0,
     'render.characters.fur': true,
     'render.characters.maxShells': 14,
@@ -227,6 +230,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.vegetation.grass': 1,
     'render.vegetation.leaves.share': 0.35,
     'render.lamps.lights': 2,
+    'render.lamps.island': 2,
     'render.lamps.shadows': 0,
     'render.characters.fur': true,
     'render.characters.maxShells': 8,
@@ -284,6 +288,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.vegetation.grass': 1,
     'render.vegetation.leaves.share': 0,
     'render.lamps.lights': 0,
+    // no lamp lights in rooms (their pools are painted), but the street is lit: a few numbers the ground reads at night
+    'render.lamps.island': 3,
     'render.lamps.shadows': 0,
     'render.characters.fur': false,
     'render.characters.maxShells': 6,
@@ -409,10 +415,11 @@ export const GRAPHICS_OPTIONS: GraphicsOption[] = [
     id: 'lamps',
     label: 'graphics.lamps',
     choices: [
-      choice('lampsOff', { 'render.lamps.lights': 0 }),
-      choice('lampsFew', { 'render.lamps.lights': 2, 'render.lamps.shadows': 0 }),
-      choice('lampsAll', { 'render.lamps.lights': 4, 'render.lamps.shadows': 0 }),
-      choice('lampsShadows', { 'render.lamps.lights': 4, 'render.lamps.shadows': 1 }),
+      choice('lampsOff', { 'render.lamps.lights': 0, 'render.lamps.island': 0 }),
+      choice('lampsStreet', { 'render.lamps.lights': 0, 'render.lamps.island': 3 }),
+      choice('lampsFew', { 'render.lamps.lights': 2, 'render.lamps.island': 2, 'render.lamps.shadows': 0 }),
+      choice('lampsAll', { 'render.lamps.lights': 4, 'render.lamps.island': 4, 'render.lamps.shadows': 0 }),
+      choice('lampsShadows', { 'render.lamps.lights': 4, 'render.lamps.island': 4, 'render.lamps.shadows': 1 }),
     ],
   },
 ]
@@ -450,16 +457,6 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   return values
 }
 
-/** What the device can do, for picking a level on 'auto'. */
-export interface DeviceInfo {
-  /** Half-float render targets (the HDR picture). */
-  hdr: boolean
-  /** A coarse pointer (a phone, a tablet). */
-  touch: boolean
-  /** A software renderer (no GPU). */
-  software: boolean
-}
-
 /** The least 'auto' goes down to on this device: without a GPU or HDR anything, otherwise a picture with light and shadows. */
 export function autoFloor(device: DeviceInfo): Quality {
   return !device.hdr || device.software || device.touch ? 'low' : 'medium'
@@ -485,22 +482,6 @@ export function lowerQuality(q: Quality): Quality | null {
 /** The device as the renderer sees it. */
 export function deviceInfo(game: Game): DeviceInfo {
   return deviceOf(game.renderer.renderer.getContext())
-}
-
-/** The device as a WebGL context sees it. */
-function deviceOf(gl: WebGLRenderingContext | WebGL2RenderingContext): DeviceInfo {
-  let name = ''
-  try {
-    const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
-  } catch {
-    // no name: assume a GPU
-  }
-  return {
-    hdr: !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float')),
-    touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
-    software: /swiftshader|llvmpipe|softpipe|basic render/i.test(name),
-  }
 }
 
 /** Will the game start with post effects, at the level these settings give on this device? */

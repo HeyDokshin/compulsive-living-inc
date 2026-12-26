@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as T from 'three'
 import { splitLine, liftCrossing, fishingLine } from '../../../src/plugins/fishing/lineWater'
 import { catchSpray, stepDrop } from '../../../src/shared/catchSpray'
-import { scaleColors, scaleSheen } from '../../../src/shared/scaleSheen'
+import { scaleSheen } from '../../../src/shared/scaleSheen'
 import { portraitMaterial } from '../../../src/plugins/collection/portraitMaterial'
 import { stylize } from '../../../src/engine/render/style'
 import type { PluginApi } from '@sdk'
@@ -124,15 +124,8 @@ describe('lift and droplets', () => {
   })
 })
 describe('scale sheen', () => {
-  const palette = { b: '#f9f0df', s: '#cd3014', w: '#fffacb', A: '#fffacb', e: '#442211', B: '#171727', f: '#eda888' }
-  it('includes scale and spot colors, excludes fins, eyes, and common scaleless species', () => {
-    expect(scaleColors('collection:koi', palette)).toEqual(['#f9f0df', '#cd3014'])
-    for (const id of ['squid', 'octopus', 'ray', 'river_lamprey']) expect(scaleColors('collection:' + id, palette)).toEqual([])
-  })
-  it('uses the actual koi palette in the portrait, while squid and octopus remain matte', () => {
-    const definitions = repoJson5<{ id: string; style: string; palette: Record<string, string> }[]>('content/collection/models.json5')
-    // the koi as drawn: `s` its red spots, `B` the pupil of its eye
-    const koiPaint = definitions.find((d) => d.id === 'collection:koi')!.palette
+  it('is on every fish in the portrait of a catch, each wet by itself', () => {
+    const definitions = repoJson5<{ id: string }[]>('content/collection/models.json5')
     const api = { registry: () => ({ get: (id: string) => definitions.find((d) => d.id === id) }), render: { three: T } } as unknown as PluginApi
     const koi = portraitMaterial(api, 'collection:koi')
     const carp = portraitMaterial(api, 'collection:carp')
@@ -147,26 +140,32 @@ describe('scale sheen', () => {
       return shader
     }
     const shader = compile(koi.mat)
-    expect(shader.uniforms.scalePalette!.value).toContainEqual(new T.Color(koiPaint.s))
-    expect(shader.uniforms.scalePalette!.value).not.toContainEqual(new T.Color(koiPaint.B))
     expect(shader.uniforms.scaleWet).toBe(koi.wet)
     for (const id of ['collection:squid', 'collection:octopus']) {
       const portrait = portraitMaterial(api, id)
       made.push(portrait.mat)
       const shader = compile(portrait.mat)
-      expect(shader.uniforms.scalePalette).toBeUndefined()
       expect(shader.vertexShader).toContain(id.endsWith('squid') ? 'transformed.yz +=' : 'transformed.xz *=')
     }
   })
-  it('keeps the shared mask in linear RGB and changes only the outgoing light', () => {
+  it('tells skin from fins and eyes in every fish: skin is wet, fins are dull, the lens of an eye is bright', () => {
+    for (const d of repoJson5<
+      { id: string; gloss: Record<string, number>; fish?: { eyes?: { pupil?: string }[]; fins: { key: string }[]; body: { key: string } } }[]
+    >('content/collection/models.json5')) {
+      if (!d.fish) continue
+      expect(d.gloss[d.fish.body.key], d.id).toBeGreaterThan(0.3)
+      expect(d.gloss[d.fish.body.key], d.id).toBeLessThan(0.78)
+      for (const e of d.fish.eyes ?? []) expect(d.gloss[e.pupil ?? 'e'], d.id).toBeGreaterThan(0.88)
+    }
+  })
+  it('goes by the gloss of a colour and changes only the outgoing light', () => {
     const wet = { value: 0.8 }
     const shader = { uniforms: {}, vertexShader: T.ShaderLib.lambert.vertexShader, fragmentShader: T.ShaderLib.lambert.fragmentShader } as Parameters<
       T.Material['onBeforeCompile']
     >[0]
-    scaleSheen(T, 'collection:koi', palette, wet)!(shader)
+    scaleSheen(wet)(shader)
     expect(shader.uniforms.scaleWet).toBe(wet)
-    expect(shader.uniforms.scalePalette!.value[0]).toEqual(new T.Color(palette.b))
-    expect(shader.vertexShader).toContain('color.rgb - scalePalette[i]')
+    expect(shader.vertexShader).toContain('attribute float gloss')
     expect(shader.fragmentShader).toContain('outgoingLight += scaleLight')
     expect(shader.fragmentShader).toContain('* vScaleSkin * scaleWet')
     expect(shader.vertexShader).not.toContain('transformed +=')

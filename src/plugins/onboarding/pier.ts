@@ -34,10 +34,32 @@ export function setupPier(api: PluginApi, cfg: OnboardingConfig) {
   const buildLanding = (): Landing | null => {
     const s = stall()?.transform
     const near = s ? { x: s.x, z: s.z } : { x: api.placement.sizeX / 2, z: api.placement.sizeZ / 2 }
-    const l = findLanding(
-      { sizeX: api.world.sizeX, sizeZ: api.world.sizeZ, cell: cellOf },
-      { length: cfg.pierLength, clear: cfg.clear, near, accept: ({ x, z }) => api.walk.stand(x, z) !== null && (!s || !!routeToShop({ x, z })) },
-    )
+    const { sizeX, sizeZ } = api.world
+    /** Nothing but sea all the way the boat comes, as far to the sides as it sways. */
+    const openWay = (l: Landing) => {
+      const wide = Math.ceil(cfg.sway)
+      for (let k = l.length + 1; k <= l.length + cfg.approach + cfg.boat.length; k++) {
+        const p = pierPoint(l, k)
+        for (let o = -wide; o <= wide; o++) {
+          const x = Math.floor(p.x + l.dz * o)
+          const z = Math.floor(p.z + l.dx * o)
+          if (x >= 0 && z >= 0 && x < sizeX && z < sizeZ && cellOf(x, z) !== 'sea') return false
+        }
+      }
+      return true
+    }
+    const find = (open: boolean) =>
+      findLanding(
+        { sizeX, sizeZ, cell: cellOf },
+        {
+          length: cfg.pierLength,
+          clear: cfg.clear,
+          near,
+          accept: (l) => (!open || openWay(l)) && api.walk.stand(l.x, l.z) !== null && (!s || !!routeToShop({ x: l.x, z: l.z })),
+        },
+      )
+    // (no such beach: one the boat gets to somehow is better than none)
+    const l = find(true) ?? find(false)
     if (!l) return null
     const y = api.world.surfaceY(l.x, l.z)
     for (const c of pierCells(l)) api.services.get('piers:deck').lay(c.x, y, c.z)

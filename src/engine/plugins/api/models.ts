@@ -14,7 +14,7 @@ import type { Entity } from '../../types'
 /** Models by id, as objects for the scene (`render.models`). */
 export interface ModelsApi {
   /** A model from the `models` registry as a three.js object (appears when loaded). Not added to the scene.
-   * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one, for where it is seen from far away. */
+   * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one or a fish, for where it is seen from far away. */
   voxel(
     id: string,
     opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
@@ -31,8 +31,9 @@ export interface ModelsApi {
    * models — the things of a `mesh` pack share one. Places in world units; `rotX` leans a thing back or forth
    * before it is turned; `paint` shows a thing in one colour, as the shape of one that is not here. `material`: all of
    * them in one draw with this material of yours, by shape and colour alone, each corner with the number of its thing
-   * (attribute `thing`): to move them in the shader. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
-  still(things: readonly StillThing[], opts?: { material?: THREE.Material }): THREE.Object3D
+   * (attribute `thing`): to move them in the shader. `light`: drawn by their light copies (fewer triangles), where they
+   * have such: for a crowd of them. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
+  still(things: readonly StillThing[], opts?: { material?: THREE.Material; light?: boolean }): THREE.Object3D
   /** Many rigs or models (`rig`, `voxel`) that are moved by themselves, drawn together: a draw per material, however many
    * there are. Go on moving them and their parts as before (they must be in the scene): they are only no longer drawn one
    * by one. `paint`: one of them in this one colour. Add the returned object to the scene as it is, unmoved; call
@@ -66,6 +67,9 @@ export interface ModelsApi {
   chimneys(id: string): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>
   /** Size (voxels), origin (from its least corner) and scale of a model — to hold, lay down or attach it precisely. */
   info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
+  /** How much room a character takes as it stands (half, blocks): `side` to its sides with its arms, `front` before and
+   * behind it. Null for what is no skinned character. */
+  breadth(model: NonNullable<Entity['model']>): Readonly<{ side: number; front: number }> | null
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
    * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
   meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
@@ -87,12 +91,13 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   voxel: (id, opts) => game.modelLibrary.createVoxel(id, opts),
   skinned: (view) => (view.userData.skinned as SkinnedAnim | undefined) ?? null,
   instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
-  still: (things, opts) => game.modelLibrary.createStill(things, opts?.material),
+  still: (things, opts) => game.modelLibrary.createStill(things, opts),
   together: (things) => game.modelLibrary.createTogether(things),
   rig: (id, opts) =>
     opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
+  breadth: (model) => (model.skin ? game.modelLibrary.skinned.wide(model.skin) : null),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
   meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),

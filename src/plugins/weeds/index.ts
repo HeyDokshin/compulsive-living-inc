@@ -5,6 +5,7 @@
  * dropped thing, no seed or sapling (the `place:blocked` hook); walking through is fine.
  */
 import { definePlugin, registerStrings, z, type Entity } from '@sdk'
+import { onLand } from '@shared/onLand'
 import { chooseSpots, growToday } from './spots'
 
 registerStrings('en', {
@@ -19,11 +20,11 @@ declare module '@sdk' {
 }
 
 const Config = z.object({
-  /** New weeds each morning, and how many the island holds at most. */
-  perDay: z.number().int().min(0).max(40).default(5).meta({ step: 1 }),
-  max: z.number().int().min(0).max(300).default(36).meta({ step: 1 }),
+  /** New weeds each morning, and how many the island holds at most (per 1000 cells one can stand on). */
+  perDayPer1000: z.number().min(0).max(10).default(0.79).meta({ label: 'a day per 1000 cells', step: 0.01 }),
+  maxPer1000: z.number().min(0).max(50).default(5.7).meta({ label: 'at most per 1000 cells', step: 0.1 }),
   /** Weeds on a new island (and on one saved before weeds existed). */
-  start: z.number().int().min(0).max(300).default(14).meta({ step: 1 }),
+  startPer1000: z.number().min(0).max(50).default(2.2).meta({ label: 'at the start per 1000 cells', step: 0.1 }),
   /** Surface blocks they come up on. */
   growsOn: z.string().default('#core:flora_soil'),
   /** Cells kept free along the island's edge. */
@@ -77,6 +78,8 @@ export default definePlugin({
       }
     }
 
+    const today = () => growToday(byCell.size, onLand(api.placement.land, cfg.perDayPer1000), onLand(api.placement.land, cfg.maxPer1000))
+
     // days that went by inside a room: the island's world isn't loaded then, they grow on the way out
     let owed = 0
     api.save.register<{ owed: number }>({ version: 1, save: () => ({ owed }), load: (d) => void (owed = d.owed) })
@@ -85,16 +88,16 @@ export default definePlugin({
       // once per date: a day lived already, come back to, brings none
       if (!api.time.claim(`weeds:morning:${day}`)) return
       if (!onIsland()) return void owed++
-      grow(growToday(byCell.size, cfg.perDay, cfg.max), day)
+      grow(today(), day)
     }
     api.events.on('session:started', () => {
       // (no data also when it could not be read: the weeds are there all the same)
-      if (!api.save.hasData && !byCell.size && onIsland()) grow(Math.min(cfg.start, cfg.max), api.time.dayIndex)
+      if (!api.save.hasData && !byCell.size && onIsland()) grow(onLand(api.placement.land, Math.min(cfg.startPer1000, cfg.maxPer1000)), api.time.dayIndex)
     })
     api.events.on('time:day', ({ dayIndex }) => morning(dayIndex))
     api.events.on('interior:changed', ({ id }) => {
       if (id !== null || !owed) return
-      for (let i = owed; i > 0; i--) grow(growToday(byCell.size, cfg.perDay, cfg.max), api.time.dayIndex - i + 1)
+      for (let i = owed; i > 0; i--) grow(today(), api.time.dayIndex - i + 1)
       owed = 0
     })
     // the ground under one dug away, built over or paved: the weed goes with it
@@ -136,7 +139,7 @@ export default definePlugin({
       description: 'Сорняки: сколько их (weeds grow N — вырастить ещё N)',
       usage: '[grow N]',
       run: ([what, n]) => {
-        if (what === 'grow') grow(Number(n ?? cfg.perDay), api.time.dayIndex + byCell.size)
+        if (what === 'grow') grow(Number(n ?? onLand(api.placement.land, cfg.perDayPer1000)), api.time.dayIndex + byCell.size)
         return `сорняков: ${byCell.size}`
       },
     })

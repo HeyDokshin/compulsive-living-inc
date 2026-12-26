@@ -1,3 +1,4 @@
+import { REHEARSED } from './Rehearsal'
 import type { SceneUniforms } from './SceneUniforms'
 import {
   BasicShadowMap,
@@ -272,11 +273,8 @@ export class SceneLighting {
     this.sun.color.lerp(this.moonTint, k)
   }
 
-  private updateLamps(target: Vector3): void {
-    const c = this.cfg.render.lamps
-    // how many lights there are is part of every lit material's shader: while inside, the count stays
-    // the same (unused ones are dark), and outdoors there are none
-    const want = !this.outdoors ? Math.min(c.lights, this.lampPick.length) : 0
+  /** So many lights there are at least (dark until they are used). */
+  private hang(want: number): void {
     while (this.bulbs.length < want) {
       const b = new PointLight(0xffffff, 0, 1, 2)
       b.shadow.bias = -0.003
@@ -289,8 +287,36 @@ export class SceneLighting {
       this.scene.add(b)
       this.bulbs.push(b)
     }
+  }
+
+  /** Run `draw` as if one were in a room: its lamps are part of the scene (see `Rehearsal`). */
+  asIndoors(draw: () => void): void {
+    const c = this.cfg.render.lamps
+    const want = Math.min(c.lights, this.lampPick.length)
+    this.hang(want)
+    const was = this.bulbs.map((b) => [b.visible, b.castShadow] as const)
+    this.bulbs.forEach((b, i) => {
+      b.visible = i < want
+      b.castShadow = b.visible && i < c.shadows && this.cfg.render.shadows
+    })
+    const lights = [this.sun, this.ambient, this.probe, ...this.bulbs]
+    for (const l of lights) l.layers.enable(REHEARSED)
+    try {
+      draw()
+    } finally {
+      for (const l of lights) l.layers.disable(REHEARSED)
+      this.bulbs.forEach((b, i) => ([b.visible, b.castShadow] = was[i]!))
+    }
+  }
+
+  private updateLamps(target: Vector3): void {
+    const c = this.cfg.render.lamps
+    // how many lights there are is part of every lit material's shader: while inside, the count stays
+    // the same (unused ones are dark), and outdoors there are none
+    const want = !this.outdoors ? Math.min(c.lights, this.lampPick.length) : 0
+    this.hang(want)
     const outdoors = this.outdoors
-    const n = this.lamps.choose(target.x, target.y, target.z, outdoors ? Math.min(c.lights, MAX_LAMPS) : want, this.lampPick, this.lampScore)
+    const n = this.lamps.choose(target.x, target.y, target.z, outdoors ? Math.min(c.island, MAX_LAMPS) : want, this.lampPick, this.lampScore)
     const d = this.lamps.data
     // outdoors they are not lights of the scene but a few numbers the island's materials read (any count, no recompiling)
     const lit = outdoors ? n : 0

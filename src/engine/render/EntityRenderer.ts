@@ -15,11 +15,12 @@ import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
 import { PartTurns } from './PartTurns'
-import { isFarCharacter, lodFurShells, TREE_LOD_DISTANCE } from './lod'
+import { isFarCharacter, lodFurShells, lodReach, TREE_LOD_DISTANCE } from './lod'
 import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { LeavingViews } from './LeavingViews'
+import { HiddenHead } from './ownHead'
 import { Sightline } from './Sightline'
 import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
@@ -162,6 +163,9 @@ export class EntityRenderer {
   focusX = 0
   /** From the camera to who it follows: crowns thin out where they stand in it (aimed by the Renderer). */
   readonly sight = new Sightline()
+  /** Who is drawn without a head: the picture is seen from their eyes (null: nobody). */
+  headless: Object3D | null = null
+  private readonly heads = new HiddenHead()
   /** Seconds a character takes to turn. */
   turnTime = 0
   /** Seconds to crossfade compatible opaque copies. */
@@ -172,6 +176,9 @@ export class EntityRenderer {
   leafTime = 0
   /** Light copies of rich things are drawn from this far off (blocks). */
   lodDistance = TREE_LOD_DISTANCE
+  /** …nearer as the view draws back: by how many points of the screen a block is, however sharp the picture (`lodReach`). */
+  lodPoints = { none: 0, full: 1 }
+  pointsPerBlock = 32
   focusZ = 0
 
   /** Everything on the island that is drawn in batches, made before it comes into view (what stands far off as well). Done when their models have loaded. */
@@ -204,13 +211,14 @@ export class EntityRenderer {
     const motion = this.motion
     const off = this.offsets
     const maxFur = this.library.currentFurShells
+    const rich = lodReach(this.lodDistance, this.pointsPerBlock, this.lodPoints.none, this.lodPoints.full)
     this.batches.begin()
     this.blobs.begin()
     for (const e of this.models) {
       const spec = e.model
       const batched = this.batched(spec) && !this.turns.has(e)
       if (!e.view && !batched) {
-        const view = this.create(spec)
+        const view = this.create(spec, this.turns.of(e))
         this.scene.add(view)
         this.entities.world.addComponent(e, 'view', view)
         if (!this.seen.has(e)) {
@@ -289,7 +297,7 @@ export class EntityRenderer {
       const tilt = this.tilts.get(e)
       if (batched) {
         const previous = this.farMeshes.get(e)
-        const state = advanceLod(previous, dist, this.lodDistance, this.frame, ctx.dt, this.lodTransition)
+        const state = advanceLod(previous, dist, rich, this.frame, ctx.dt, this.lodTransition)
         if (!previous) this.farMeshes.set(e, state)
         const px = away ? x + off.x : x
         const py = away ? y + off.y : y
@@ -336,6 +344,7 @@ export class EntityRenderer {
     if (this.born.length && this.born.length <= 6) for (const v of this.born) this.arriving.set(v, 0)
     this.born.length = 0
     this.animate(ctx.dt)
+    this.heads.hide(this.headless)
     for (const fn of this.posed) fn(ctx.dt)
   }
 
@@ -396,7 +405,10 @@ export class EntityRenderer {
     if (part !== null) {
       // (drawn with its likes until now: its own view is no newcomer that grows in)
       if (!e.view && e.model && this.batched(e.model)) this.seen.add(e)
-      return this.turns.set(e, part, x, y, z)
+      const first = this.turns.set(e, part, x, y, z)
+      // (a door's leaf is cut out of its house once it moves)
+      if (first && e.view && e.model?.ref && this.library.cuts(e.model.ref, part)) this.refresh(e)
+      return
     }
     if (!this.turns.has(e)) return
     this.turns.forget(e)
@@ -449,8 +461,8 @@ export class EntityRenderer {
     this.waiting.clear()
   }
 
-  create(spec: ModelSpec): Object3D {
-    if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true })
+  create(spec: ModelSpec, turned?: readonly string[]): Object3D {
+    if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true, turned })
     if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
       return this.library.skinned.create(spec.skin, (slot) => {
         const id = spec.parts?.[slot]

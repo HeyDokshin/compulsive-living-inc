@@ -46,11 +46,15 @@ const GROW_REACH = 12
  */
 export class Placement {
   private map = { sizeX: 0, sizeZ: 0, stand: new Int16Array(0), top: new Uint16Array(0), use: new Uint8Array(0) }
+  /** How many cells of the island one can stand on. */
+  private dry = 0
   /** Where one can walk to from most of the island. */
   private reach: Uint8Array = new Uint8Array(0)
   private chunks: unknown = null
   private version = -1
   private marks = new Map<string, SiteMark>()
+  /** Cells where no building is put while there is room elsewhere, by who keeps them. */
+  private kept = new Map<string, (x: number, z: number) => boolean>()
   /** Solid per palette number (255 unknown yet). */
   private solid = new Uint8Array(0)
   /** Which palette numbers a `ground` list matches. */
@@ -83,10 +87,22 @@ export class Placement {
     return this.island.sizeZ
   }
 
+  /** How many cells of the island one can stand on: what is strewn over it is counted by this, not per island. */
+  get land(): number {
+    this.readIfChanged()
+    return this.dry
+  }
+
   /** Say what entities with a component are (see `SiteMark`). Returns the undo. */
   mark(component: string, as: SiteMark): () => void {
     this.marks.set(component, as)
     return () => void this.marks.delete(component)
+  }
+
+  /** Keep buildings the game looks a place for off these cells (`null`: no longer). The player builds there as anywhere. */
+  keep(id: string, cells: ((x: number, z: number) => boolean) | null): void {
+    if (cells) this.kept.set(id, cells)
+    else this.kept.delete(id)
   }
 
   /** The height a thing would stand at with its back left cell at (x, z), or null if it can't go there. */
@@ -116,7 +132,7 @@ export class Placement {
     const steps = relaxSteps(this.rules().relax)
     for (const anywhere of [false, true])
       for (const relaxed of steps) {
-        const got = attempt((x, z, spec = ANY) => (anywhere || this.reachable(x, z, spec) ? this.ask(x, z, spec, relaxed) : null))
+        const got = attempt((x, z, spec = ANY) => (anywhere || (this.reachable(x, z, spec) && !this.isKept(x, z, spec)) ? this.ask(x, z, spec, relaxed) : null))
         if (got !== null) return got
       }
     return null
@@ -126,6 +142,13 @@ export class Placement {
   private reachable(x: number, z: number, spec: SiteSpec): boolean {
     if (!isBuilding(spec) && !spec.anywhere) return true
     return this.reach[x + z * this.map.sizeX] === 1
+  }
+
+  private isKept(x: number, z: number, spec: SiteSpec): boolean {
+    if (!this.kept.size || !isBuilding(spec)) return false
+    const { w = 1, d = 1 } = spec
+    for (const cells of this.kept.values()) if (cells(x, z) || cells(x + w - 1, z) || cells(x, z + d - 1) || cells(x + w - 1, z + d - 1)) return true
+    return false
   }
 
   /** Take the wild things (weeds…) off a plot about to be built on, and out of its ring. */
@@ -219,14 +242,18 @@ export class Placement {
     return undefined
   }
 
-  /** Bring the map up to date with the island. */
-  private survey(): void {
+  private readIfChanged(): void {
     const v = this.island
     let version = 0
     for (const c of v.chunks) version += c.version
     if (this.chunks !== v.chunks || this.version !== version) this.readGround()
     this.chunks = v.chunks
     this.version = version
+  }
+
+  /** Bring the map up to date with the island. */
+  private survey(): void {
+    this.readIfChanged()
     this.map.use.fill(0)
     for (const e of this.entities.world.with('transform')) {
       const { x, z } = e.transform
@@ -265,6 +292,7 @@ export class Placement {
     const m = this.map
     m.sizeX = v.sizeX
     m.sizeZ = v.sizeZ
+    this.dry = 0
     for (let z = 0; z < m.sizeZ; z++)
       for (let x = 0; x < m.sizeX; x++) {
         const i = x + z * m.sizeX
@@ -273,6 +301,7 @@ export class Placement {
         // something that isn't solid on top of the ground (water, above all): not a place to stand
         m.stand[i] = y < 0 || v.get(x, y + 1, z) !== 0 ? NO_GROUND : y + 1
         m.top[i] = y < 0 ? 0 : v.get(x, y, z)
+        if (m.stand[i] !== NO_GROUND) this.dry++
       }
     this.reach = mainland(m, this.rules().step)
   }

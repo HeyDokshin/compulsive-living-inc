@@ -97,6 +97,8 @@ export interface WorldApi {
     /** The island's size in cells, also from inside a room (where `world.sizeX` is the room's): its middle is half of it. */
     readonly sizeX: number
     readonly sizeZ: number
+    /** How many cells of the island one can stand on: so many things per 1000 of them suit an island of any size. */
+    readonly land: number
     /** The height a thing would stand at with its back left cell at (x, z), or null if it can't go there. */
     fits(x: number, z: number, spec?: SiteSpec): number | null
     /** The nearest place to a cell (looking `from`…`to` cells away); if there is none — with the rules let go one by one. */
@@ -113,6 +115,11 @@ export interface WorldApi {
      * there is free, else at the nearest free place (`spec`, as for `find`). Nothing of the player's is touched.
      */
     grow(building: Entity, now: { w: number; d: number; h: number }, spec?: SiteSpec): Grown
+    /**
+     * Buildings the game looks a place for (`find`, `relax`) keep off these cells while there is room elsewhere: a place
+     * worth walking to stays open. One set of cells per id (`null`: none). The player builds there as anywhere.
+     */
+    keep(id: string, cells: ((x: number, z: number) => boolean) | null): void
     /** What entities with this component are: one-cell buildings, wild things, walking bodies. */
     mark(component: keyof Components & string, as: SiteMark): void
   }
@@ -234,11 +241,15 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       get sizeZ() {
         return game.placement.sizeZ
       },
+      get land() {
+        return game.placement.land
+      },
       fits: (x, z, spec) => game.placement.fits(x, z, spec),
       find: (near, spec, from, to) => game.placement.find(near, spec, from, to),
       relax: (attempt) => game.placement.relax(attempt),
       clear: (site, spec) => game.placement.clear(site, spec),
       grow: (e, now, spec) => game.placement.grow(e, now, spec),
+      keep: (id, cells) => game.placement.keep(id, cells),
       mark: (component, as) => void track(game.placement.mark(component, as)),
     },
     interactions: {

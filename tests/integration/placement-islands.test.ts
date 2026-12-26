@@ -10,21 +10,14 @@ import { PlaceFinder } from '../../src/engine/world/places'
 import { nearDrop, type SiteRules } from '../../src/engine/world/siteRules'
 import { VoxelWorld } from '../../src/engine/world/VoxelWorld'
 import { generateWorld, type WorldGenStep } from '../../src/engine/world/WorldGen'
-import { Config, connect, ponds, rivers, shape, surface, voxels } from '../../src/plugins/terrain/gen'
+import { Config, STEPS } from '../../src/plugins/terrain/gen'
 
 const rules: SiteRules = { clearance: 1, edge: 1, step: 1 }
 /** The level the ground of an island stands at; the sea fills the layer under it. */
 const GROUND = 8
 
 const cfg = Config.parse({})
-const steps: WorldGenStep[] = [
-  { id: 't:shape', order: 100, run: (c) => shape(c, cfg) },
-  { id: 't:rivers', order: 200, run: (c) => rivers(c, cfg) },
-  { id: 't:ponds', order: 210, run: (c) => ponds(c, cfg) },
-  { id: 't:paths', order: 250, run: (c) => connect(c, cfg) },
-  { id: 't:surface', order: 300, run: (c) => surface(c, cfg) },
-  { id: 't:voxels', order: 400, run: (c) => voxels(c, cfg) },
-]
+const steps: WorldGenStep[] = STEPS.map(({ run, ...s }) => ({ ...s, run: (c) => run(c, cfg) }))
 
 async function island(seed: number) {
   const world = new VoxelWorld()
@@ -46,6 +39,23 @@ async function island(seed: number) {
   placement.mark('player', 'body')
   return { world, entities, placement }
 }
+
+it('no building is looked a place for on kept cells while there is room elsewhere; a thing, and the player’s own building, may stand there', async () => {
+  const { placement } = await island(3)
+  const mid = { x: 64, z: 64 }
+  const spec: SiteSpec = { w: 4, d: 4, ground: ['core:grass'] }
+  const at = placement.find(mid, spec)!
+  placement.keep('t', (x, z) => Math.abs(x - at.x) < 9 && Math.abs(z - at.z) < 9)
+  const other = placement.find(mid, spec)!
+  expect(Math.max(Math.abs(other.x - at.x), Math.abs(other.z - at.z))).toBeGreaterThanOrEqual(6)
+  expect(placement.fits(at.x, at.z, spec)).toBe(at.y)
+  expect(placement.find({ x: at.x, z: at.z }, { ground: ['core:grass'] })).toMatchObject({ x: at.x, z: at.z })
+  // with no room anywhere else it goes there after all
+  placement.keep('t', () => true)
+  expect(placement.find(mid, spec)).toEqual(at)
+  placement.keep('t', null)
+  expect(placement.find(mid, spec)).toEqual(at)
+})
 
 /** Settle an island the way the game does: buildings, then a hundred things wherever they fit. */
 async function settle(seed: number) {

@@ -17,6 +17,8 @@ export interface Ground {
   kept: Uint8Array
   /** Per column: 1 where the wall it makes was built, or its land put on, by the player: no rock leans on it. */
   made: Uint8Array
+  /** Per column: what its place makes of the stones (`places.ts`); none: the island has no zones. */
+  place?: { banks: Float32Array; cliffs: Float32Array; loose: Float32Array }
 }
 
 export interface BoulderRules {
@@ -35,6 +37,8 @@ export interface BoulderRules {
   /** The main stone of a group (blocks across), and how many of the groups have none, only small ones. */
   cliffSize: number
   cliffSmall: number
+  /** The big stone of a loose group in the open (blocks across). */
+  looseSize: number
   /** How deep in the ground a stone there sits (a share of its size), how far it stands from the bank (the same), how it leans at most (radians). */
   cliffSink: number
   cliffOff: number

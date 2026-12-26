@@ -4,6 +4,7 @@
  */
 import { FinishSchema, definePlugin, signal, t, z, type Entity } from '@sdk'
 import { meantSlots } from '@shared/lostItems'
+import { setupLid } from './lid'
 import { isEmpty, type Slot } from './slots'
 import { setupChest } from './window'
 import './strings'
@@ -19,6 +20,9 @@ const Config = z.object({
   slots: z.number().int().min(1).max(80).default(30).meta({ label: 'chest slots', step: 1 }),
   /** "Put everything away" leaves these in the pockets. */
   keepTags: z.array(z.string()).default(['#core:tools']),
+  /** How the lid swings: times a second there and back, and how long it goes on shaking. */
+  lidBeats: z.number().min(0.1).max(6).default(1.3).meta({ step: 0.05 }),
+  lidRings: z.number().min(0).max(0.95).default(0.3).meta({ step: 0.01 }),
 })
 export type Config = z.infer<typeof Config>
 
@@ -37,6 +41,7 @@ export default definePlugin({
       { version: 2, migrations: { 1: (old) => meantSlots(old as { slots: Slot[] }) } },
     )
     const open = signal<Entity | null>(null)
+    setupLid(api, cfg, open)
 
     const slotsOf = (chest: Entity): Slot[] => {
       if (!chest.storage) api.entities.set(chest, 'storage', { slots: Array.from({ length: cfg.slots }, () => null) })

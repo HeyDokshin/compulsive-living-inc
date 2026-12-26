@@ -62,6 +62,7 @@ export class VoxelWorld {
         this.chunks.push({ cx, cz, data: new Uint16Array(CHUNK_SIZE * CHUNK_SIZE * height), version: 0 })
       }
     }
+    this.dirty.clear() // (of a larger world before this one: chunks that are no more)
     this.markAllDirty()
   }
 

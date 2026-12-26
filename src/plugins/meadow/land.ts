@@ -6,6 +6,8 @@ export const enum Top {
   Lawn = 1,
   Sand = 2,
   Water = 3,
+  /** Natural rock. */
+  Bare = 4,
 }
 
 /** What water a column holds. */
@@ -38,6 +40,8 @@ export interface MeadowGround {
   edges?: Uint8Array
   /** Per column: how worn the ground is (0…255, trails): the grass thins out and stops; gravel shows. */
   worn?: Uint8Array
+  /** Per column: which of the island's places it is in (`places.ts`; 0: none). */
+  place?: Uint8Array
   /** Is there a rock within `r` of a place, between two heights? Nothing grows through one. */
   rock?: (x: number, z: number, r: number, low: number, high: number) => boolean
 }

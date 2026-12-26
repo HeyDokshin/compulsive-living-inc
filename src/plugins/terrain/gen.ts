@@ -1,16 +1,34 @@
 /**
  * Pure island generation steps (no plugin wiring), so they can be unit-tested.
- * Step order: shape (100) → rivers (200) → ponds (210) → paths (250) → surface (300) → voxels (400).
+ * Step order: plan (50) → shape (100) → rivers (200) → ponds (210) → paths (250) → surface (300) → voxels (400).
  */
-import type { TerrainData } from './genConfig'
-import { WATER_POND } from './genWater'
+import type { WorldGenContext } from '@sdk'
+import { type Config, type TerrainData, WATER_POND } from './genConfig'
+import { connect } from './genPaths'
+import { plan } from './genPlan'
+import { shape } from './genShape'
+import { surface, voxels } from './genSurface'
+import { ponds, rivers } from './genWater'
 
-export { Config, ELEVATION_LAYOUTS, ISLAND_ARCHETYPES, td, type ElevationLayout, type IslandArchetype, type TerrainData } from './genConfig'
-export { MAX_LAND_RADIUS, fillEnclosedWater, groundOfTier, keepLargestComponent, quantile, seaBedY, seaRing, tileRects } from './genGrid'
-export { connect, standHeight, walkRegions } from './genPaths'
-export { shape } from './genShape'
-export { surface, voxels } from './genSurface'
-export { WATER_POND, WATER_RIVER, carve, ponds, rivers } from './genWater'
+export { Config, LANDMARKS, SILHOUETTES, td, WATER_POND, WATER_RIVER, ZONES } from './genConfig'
+export type { IslandPlan, Landmark, LandmarkKind, Silhouette, TerrainData, ZoneKind } from './genConfig'
+export { fillEnclosedWater, groundOfTier, seaBedY, seaRing, tileRects } from './genGrid'
+
+/** The steps of an island, in order: what the plugin registers, and what tests make islands with. */
+export const STEPS: ReadonlyArray<{ id: string; order: number; description: string; run: (ctx: WorldGenContext, cfg: Config) => void }> = [
+  {
+    id: 'terrain:plan',
+    order: 50,
+    description: 'The island on paper: outline, hills, water, landmarks and zones',
+    run: (ctx, cfg) => void (ctx.data.plan = plan(ctx, cfg)),
+  },
+  { id: 'terrain:shape', order: 100, description: 'Land on two levels and the bottom of the sea', run: shape },
+  { id: 'terrain:rivers', order: 200, description: 'Rivers from the hills to the sea, with waterfalls', run: rivers },
+  { id: 'terrain:ponds', order: 210, description: 'The lake and the ponds', run: ponds },
+  { id: 'terrain:paths', order: 250, description: 'Bridges over rivers and straits until the ground level is walkable', run: connect },
+  { id: 'terrain:surface', order: 300, description: 'Beaches, rocky shores and the soil of each zone', run: surface },
+  { id: 'terrain:voxels', order: 400, description: 'Write columns (surface, soil, rock) and water into the world', run: voxels },
+]
 
 export type WaterKind = 'sea' | 'river' | 'pond'
 

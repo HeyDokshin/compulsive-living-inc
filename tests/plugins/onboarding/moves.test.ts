@@ -1,24 +1,7 @@
-/** The pure moves of the introduction: turning the view by quarters, the arrow at the edge of the screen. */
+/** The pure moves of the introduction: the arrow at the edge of the screen. */
 import { describe, expect, it } from 'vitest'
-import { quarterTurn } from '../../../src/plugins/onboarding/arrival'
 import { Config } from '../../../src/plugins/onboarding/config'
 import { edgeArrow, onScreen, overDoor } from '../../../src/plugins/onboarding/edge'
-
-describe('turning the view by quarters', () => {
-  it('goes the short way round', () => {
-    expect(quarterTurn(0, 0)).toBe(0)
-    expect(quarterTurn(0, 1)).toBe(1)
-    expect(quarterTurn(0, 2)).toBe(2)
-    expect(quarterTurn(0, 3)).toBe(-1)
-    expect(quarterTurn(3, 0)).toBe(1)
-    expect(quarterTurn(1, 0)).toBe(-1)
-    expect(quarterTurn(2, 0)).toBe(2)
-  })
-
-  it('ends at the view asked for, from any view', () => {
-    for (let now = 0; now < 4; now++) for (let want = 0; want < 4; want++) expect((((now + quarterTurn(now, want)) % 4) + 4) % 4).toBe(want)
-  })
-})
 
 describe('the arrow at the edge of the screen', () => {
   it('shows only for a marker off screen (or close to its edge)', () => {

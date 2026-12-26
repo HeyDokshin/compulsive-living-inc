@@ -26,6 +26,8 @@ import {
   type Steps,
 } from './room'
 import { roomMaker } from './clearing'
+import type { Climb } from './climb'
+import { rehearseHome } from './rehearse'
 import { Config } from './config'
 import { ATTIC, BASEMENT, HOME, ROOM_NAMES, ROOMS, SIDE_ROOM, type Room } from './ids'
 import { choices, setupInterior } from './interior'
@@ -41,7 +43,8 @@ import { setupWorks, type Works } from './works'
 export { ATTIC, BASEMENT, HOME }
 
 type Shell = ReturnType<Services['rooms:kit']['build']>
-type Surface = Parameters<Services['rooms:kit']['build']>[0]['look']['wall']
+type ShellSpec = Parameters<Services['rooms:kit']['build']>[0]
+type Surface = ShellSpec['look']['wall']
 
 export interface LevelDef extends RegistryEntry {
   level: number
@@ -319,10 +322,8 @@ export default definePlugin({
       shell?.dispose()
       shell = null
     }
-    const showShell = () => {
-      dropShell()
-      const room = here()
-      if (!room) return
+    /** What the rooms kit draws a room by, as it is now. */
+    const shellSpec = (room: Room): ShellSpec => {
       const p = plan(room)
       const a = areaOf(room)
       const tint = (kind: 'wall' | 'floor', look: Surface) => {
@@ -335,7 +336,7 @@ export default definePlugin({
       const steps = stairsIn(room).map((st) => st.steps)
       const look = { body: cfg.stairs, tread: cfg.stairsTop, rail: cfg.stairsRail }
       const under = room === BASEMENT
-      shell = api.services.get('rooms:kit').build({
+      return {
         box: { x0: a.x + p.x0, z0: a.z + p.z0, w: p.w, d: p.d },
         floorY: cfg.floorY + 1,
         height: heightOf(room),
@@ -361,7 +362,13 @@ export default definePlugin({
         ...(room === HOME && tent() ? { tent: tent(), dressing: { set: 'house:tent' } } : {}),
         underground: under,
         lamps: under ? lampsOf(p).map(cell) : [],
-      })
+      }
+    }
+    const showShell = () => {
+      dropShell()
+      const room = here()
+      if (!room) return
+      shell = api.services.get('rooms:kit').build(shellSpec(room))
       shell.setLights(state.value.lights)
       shell.setCurtains(state.value.curtains)
     }
@@ -487,21 +494,7 @@ export default definePlugin({
       api.audio.play('ui:close')
     }
     // --- walking the stairs -------------------------------------------------------------------------
-    /** Somebody on the stairs: carried along the steps as they are drawn, off them in one room and onto them in the next. */
-    let climb: {
-      who: Entity
-      to: Room
-      steps: Steps
-      room: Room
-      /** Along the way (see `onSteps`), and from where one came up to it. */
-      s: number
-      from: { x: number; y: number; z: number }
-      near: number
-      /** Coming off them in the new room. */
-      arriving: boolean
-      heard: number
-      unlock: () => void
-    } | null = null
+    let climb: Climb | null = null
     const on = { x: 0, y: 0, z: 0 }
     const endClimb = () => {
       const c = climb
@@ -521,7 +514,7 @@ export default definePlugin({
       // from where one is along the way, wherever beside it one came from
       const { beside, dir } = way.steps
       const s = (t.x - a.x - beside.x - 0.5) * dir.x + (t.z - a.z - beside.z - 0.5) * dir.z
-      climb = { who, to, room, steps: way.steps, s: Math.max(0, s), from: { x: t.x, y: t.y, z: t.z }, near: 0, arriving: false, heard: 0, unlock: take() }
+      climb = { who, to, room, from: { ...t }, steps: way.steps, s: Math.max(0, s), pace: 0, near: 0, arriving: false, heard: 0, unlock: take() }
     }
     const place = (room: Room, steps: Steps, s: number) => {
       const a = areaOf(room)
@@ -551,7 +544,8 @@ export default definePlugin({
         if (c.arriving && api.interiors.changing) return
         const end = wayLength(c.steps)
         const back = c.arriving ? -1 : 1
-        c.s = Math.min(end, Math.max(0, c.s + (back * dt) / cfg.stairPace))
+        c.pace += (1 / cfg.stairPace - c.pace) * Math.min(1, dt / cfg.stairEase)
+        c.s = Math.min(end, Math.max(0, c.s + back * dt * c.pace))
         c.near = Math.min(1, c.near + dt / cfg.stairPace)
         place(c.room, c.steps, c.s)
         t.x = c.from.x + (on.x - c.from.x) * c.near
@@ -846,6 +840,7 @@ export default definePlugin({
       run: (ctx) => applyFinish(ctx.actor, ctx.actor.inventory?.equipped),
     })
 
+    rehearseHome(api, cfg, () => shellSpec(HOME))
     setupInterior(api, {
       room: () => {
         const room = here()

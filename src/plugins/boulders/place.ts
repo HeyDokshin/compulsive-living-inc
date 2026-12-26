@@ -1,7 +1,8 @@
 /**
  * Where the boulders go: along the island's banks (sea, rivers, ponds) and at the foot of cliffs
  * too high to climb, as on the concept art — big rocks under raised banks, smaller ones along
- * grassy shores, a pebble here and there on the beaches, groups of stones under the cliffs (`cliffs.ts`).
+ * grassy shores, a pebble here and there on the beaches, groups of stones under the cliffs (`cliffs.ts`);
+ * on an island with zones more here, fewer there, and loose ones on the heights (`places.ts`).
  *
  * Deterministic: each spot is decided by a hash of its cell, its side and the world's seed (no
  * random sequence), so the same world always gets the same rocks, an edit only changes the rocks
@@ -9,6 +10,7 @@
  */
 import { cliffGroup } from './cliffs'
 import { cellHash, noise, SIDES } from './hash'
+import { looseGroup } from './places'
 import { clusterAt, reaches, rock, type Ground, type Lay, type RockSite } from './sites'
 
 /** All the rocks of a piece of ground (pass `out` to reuse the list). */
@@ -23,7 +25,10 @@ export function placeCell(g: Ground, lay: Lay, x: number, z: number, out: RockSi
   const i = x + z * g.sizeX
   if (g.blocked[i] === 1) return
   if (g.water[i]! > 0) bankRocks(g, lay, x, z, out)
-  else cliffGroup(g, lay, x, z, out)
+  else {
+    cliffGroup(g, lay, x, z, out)
+    looseGroup(g, lay, x, z, out)
+  }
 }
 
 /** The rocks in the water of a cell, at the banks round it. */
@@ -53,9 +58,9 @@ function bankRocks(g: Ground, { seed, rules: r }: Lay, x: number, z: number, out
       chance = r.shore
       size = r.size * r.shoreScale
     }
-    if (cellHash(x, z, s, seed) >= chance * clusterAt(x, z, seed, r)) continue
-    // its foot in the water, its top up the bank
-    const y = surface + Math.min(rise, 1.5) * 0.4 - size * 0.18
+    if (cellHash(x, z, s, seed) >= chance * (g.place?.banks[j] ?? 1) * clusterAt(x, z, seed, r)) continue
+    // its foot in the water however high the bank is (seen from low down, one set higher hangs over the sea)
+    const y = surface - size * 0.18
     size *= 1 + (cellHash(x, z, s + 8, seed) - 0.5) * 2 * r.sizeJitter
     // on the cell's side towards the land, wandering along it, a little off the bank (over the bank's rounded lip only)
     const along = (cellHash(x, z, s + 16, seed) - 0.5) * 0.7

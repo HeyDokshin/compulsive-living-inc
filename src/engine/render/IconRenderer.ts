@@ -20,6 +20,9 @@ import type { ModelLibrary } from '../models/ModelLibrary'
 /** How a thing is looked at: from a corner above, a sprite's upright tilt, or more from in front (a house: its door is seen). */
 export type IconStyle = 'iso' | 'sprite' | 'front'
 
+/** Where a thing is looked at from: a picture on it from more in front, a fish from its flank. */
+const FROM = { iso: [1, 0.95, 1], sprite: [0, 0.15, 1], above: [0.35, 1.6, 0.45], front: [0.6, 0.6, 1.25], flank: [0.42, 0.42, 1] } as const
+
 /**
  * Item icons drawn from the things themselves: the model as the game shows it (soft edges, flat rugs,
  * materials), lit softly, seen from the iso angle — more from in front if there is a picture on it, or
@@ -83,7 +86,8 @@ export class IconRenderer {
     this.holder.rotation.set(0, 0, 0)
     // long tools lie across the picture; everything else is seen from the iso angle
     if (style === 'sprite') this.holder.rotation.set(0, 0, -Math.PI / 4.5)
-    this.frame(obj, style, !!got.def.made && facesOf(got.def.made).size > 0)
+    const { made, fish } = got.def
+    this.frame(obj, style, fish ? (fish.body.flat ? 'above' : 'flank') : made && facesOf(made).size > 0 ? 'front' : null)
     const r = this.renderer
     const before = r.getRenderTarget()
     const curve = this.uniforms.style.uCurve.value
@@ -129,22 +133,14 @@ export class IconRenderer {
   }
 
   /** Point the camera at the object so it fills the picture with a little margin. */
-  private frame(obj: Object3D, style: IconStyle, pictured: boolean): void {
+  private frame(obj: Object3D, style: IconStyle, side: keyof typeof FROM | null): void {
     this.holder.updateMatrixWorld(true)
     this.box.setFromObject(obj)
     this.box.getCenter(this.center)
     this.box.getSize(this.size)
     // flat things lying down (rugs) are seen from nearly above, the rest from the iso angle
     const lying = this.size.y < 0.15 * Math.max(this.size.x, this.size.z)
-    const dir =
-      style === 'sprite'
-        ? new Vector3(0, 0.15, 1)
-        : lying
-          ? new Vector3(0.35, 1.6, 0.45)
-          : pictured || style === 'front'
-            ? new Vector3(0.6, 0.6, 1.25)
-            : new Vector3(1, 0.95, 1)
-    dir.normalize()
+    const dir = new Vector3(...FROM[style === 'sprite' ? 'sprite' : side === 'flank' ? side : lying ? 'above' : (side ?? style)]).normalize()
     const d = this.size.length() * 2 + 1
     this.camera.position.copy(this.center).addScaledVector(dir, d)
     this.camera.lookAt(this.center)

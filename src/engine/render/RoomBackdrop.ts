@@ -68,6 +68,7 @@ void main() {
       }),
     )
     this.quad.name = 'room backdrop'
+    this.quad.userData.everywhere = true
     this.quad.frustumCulled = false
     // after all that is solid
     this.quad.renderOrder = 10000

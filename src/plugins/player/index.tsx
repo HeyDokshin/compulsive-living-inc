@@ -16,12 +16,13 @@
  */
 import { definePlugin, registerStrings, signal, z, type Cell, type Entity, type PluginApi, type InteractionButton, type WalkRules } from '@sdk'
 import { inView, spawnCell } from './spawn'
+import { Skid, SkidConfig } from './skid'
 import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
 import { Which } from './choice'
 import { Taps } from './taps'
 import { Footprints } from './footprints'
-import { Crowd } from './crowd'
+import { Crowd, roomFor } from './crowd'
 import { Cursor, RayWatch } from './cursor'
 import { bendsTo, Reach, ReachConfig } from './reach'
 import english from './player.en.json'
@@ -124,6 +125,8 @@ const Config = z.object({
   acceleration: z.number().min(1).max(60).default(6).meta({ step: 0.5 }),
   /** How quickly the character slows down when you let go. */
   deceleration: z.number().min(1).max(80).default(9).meta({ step: 0.5 }),
+  /** A little slide out of a run. */
+  skid: SkidConfig,
   /** How fast the direction of movement turns (rad/s): changes of direction are arcs. */
   steerRate: z.number().min(1).max(60).default(9).meta({ label: 'steer rate', step: 0.5 }),
   /** How quickly the body turns to face where it goes. */
@@ -274,9 +277,14 @@ export default definePlugin({
     /** Who is near enough to bump into (those one sees: at home, or hidden by a scene, they aren't here). */
     const gather = (self: Entity) => {
       const people = walker.people
+      const own = self.model ? api.render.models.breadth(self.model) : null
       for (const o of folk) {
         if (o === self || o.player || !o.view.visible || Math.abs(o.transform.y - body.y) > 1.2) continue
-        if (Math.abs(o.transform.x - body.x) < 1.5 && Math.abs(o.transform.z - body.z) < 1.5) people.add(o.transform.x, o.transform.z, cfg.people.radius)
+        const dx = o.transform.x - body.x
+        const dz = o.transform.z - body.z
+        if (Math.abs(dx) >= 1.5 || Math.abs(dz) >= 1.5) continue
+        const wide = o.model && api.render.models.breadth(o.model)
+        people.add(o.transform.x, o.transform.z, roomFor(dx, dz, o.transform.rotY, wide, self.transform!.rotY, own, cfg.radius, cfg.people.radius))
       }
       crowd.settle(people, body.x, body.z, cfg.radius)
     }
@@ -299,6 +307,7 @@ export default definePlugin({
     }
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
     const speedCtx: { entity: Entity; gait: Gait } = { entity: {}, gait: 'walk' }
+    const skid = new Skid()
     const footprints = new Footprints(api, cfg.footprints)
     let stepDist = 0
     let printDist = 0
@@ -320,6 +329,7 @@ export default definePlugin({
           // Carried (a boat): the scene moves the player.
           if (api.control.frozen) {
             p.vx = p.vz = p.vy = 0
+            if (skid.stop() && e.view) api.render.models.skinned(e.view)?.slide(false)
             continue
           }
           // Input: keys + left stick, relative to the camera (up = away from the camera).
@@ -389,6 +399,14 @@ export default definePlugin({
               }
             }
           }
+          const slides = skid.on
+          if (skid.tick(Math.hypot(p.vx, p.vz), Math.hypot(tx, tz), cfg.walkSpeed, dt, cfg.skid) && p.grounded) {
+            if (e.view) api.render.models.skinned(e.view)?.once('skid')
+            api.audio.play('player:skid', { at: t })
+            api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
+          }
+          if (skid.on !== slides && e.view) api.render.models.skinned(e.view)?.slide(skid.on)
+          steering.deceleration = skid.on ? cfg.skid.brakes : cfg.deceleration
           steer(p, tx, tz, steering, dt)
           if (!mag && !st.walk && Math.hypot(p.vx, p.vz) < 0.05) p.vx = p.vz = 0
 
@@ -441,8 +459,11 @@ export default definePlugin({
           } else ((stepDist = 0.6), (printDist = 0.3))
           footprints.update(dt)
           // Face where the body actually goes (one who has turned to a thing keeps to it).
-          if (!facing && Math.hypot(p.vx, p.vz) > 0.1) {
-            const want = Math.atan2(p.vx, p.vz)
+          // (seen from the eyes it turns with the look, or one would see it from the side)
+          const eyes = api.render.camera.eyeShown > 0.5 && !busy
+          if (eyes || (!facing && Math.hypot(p.vx, p.vz) > 0.1)) {
+            const ahead = eyes ? api.render.camera.forwardXZ() : null
+            const want = ahead ? Math.atan2(ahead.x, ahead.z) : Math.atan2(p.vx, p.vz)
             const diff = Math.atan2(Math.sin(want - t.rotY), Math.cos(want - t.rotY))
             t.rotY += diff * Math.min(1, cfg.turnSpeed * dt)
           }

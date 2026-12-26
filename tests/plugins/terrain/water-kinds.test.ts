@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { WATER_POND, WATER_RIVER, waterKindAt } from '../../../src/plugins/terrain/gen'
+import { describe, expect, it, vi } from 'vitest'
+import type { WorldGenContext } from '../../../src/sdk'
+import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
+import { genContext } from '../../../src/engine/world/WorldGen'
+import { WATER_POND, WATER_RIVER, type WaterKind, waterKindAt } from '../../../src/plugins/terrain/gen'
 import { waterDepths } from '../../../src/plugins/terrain/waterCells'
-import { generatedKinds, KINDS, kindsFromBlocks, sameIsland } from '../../../src/plugins/terrain/waterMap'
-import { cfg, island } from './terrainIsland'
+import { generatedKinds, KINDS, kindsFromBlocks } from '../../../src/plugins/terrain/waterMap'
+import * as later from './gen090/gen'
+import * as old from './oldGen'
+import { island } from './terrainIsland'
+
+vi.setConfig({ testTimeout: 60_000 })
 
 describe('water kinds', () => {
   it('tells rivers, ponds and the sea apart', () => {
@@ -23,55 +30,70 @@ function drawn(rows: string[]) {
 }
 
 describe('the water of an island of an older generator, by its blocks', () => {
-  it('deep water from the edge is the sea, shallow water that runs into it a river, shut in water a pond', () => {
+  it('deep water from the edge is the sea, shallow water that runs into it a river; shut in, wide water is a pond and a brook a river', () => {
     const rows = [
-      '33333333', //
-      '3#....33',
-      '33.11.13', // a pond, and the mouth of a river
-      '33.11.13',
-      '33....=3', // a bridge over the river
-      '33.1121.', // (two deep under a fall)
-      '33......',
-      '33333333',
+      '33333333333', //
+      '3#.......33',
+      '33.111...13', // a pond, and the mouth of a river
+      '33.111...13',
+      '33.111...=3', // a bridge over the river
+      '33.....121.', // (two deep under a fall)
+      '33.........',
+      '33.1111.113', // a brook that got lost
+      '33333333333',
     ]
-    const kinds = kindsFromBlocks(drawn(rows), 8, 8)
-    const told = Array.from({ length: 8 }, (_, z) => Array.from({ length: 8 }, (_, x) => (rows[z]![x] === '.' ? '.' : KINDS[kinds[x + z * 8]!]![0])).join(''))
+    const w = rows[0]!.length
+    const kinds = kindsFromBlocks(drawn(rows), w, rows.length)
+    const told = rows.map((row, z) => Array.from(row, (c, x) => (c === '.' ? '.' : KINDS[kinds[x + z * w]!]![0])).join(''))
     expect(told).toEqual([
-      'ssssssss', //
-      'ss....ss',
-      'ss.pp.rs',
-      'ss.pp.rs',
-      'ss....rs',
-      'ss.rrrr.',
-      'ss......',
-      'ssssssss',
+      'sssssssssss', //
+      'ss.......ss',
+      'ss.ppp...rs',
+      'ss.ppp...rs',
+      'ss.ppp...rs',
+      'ss.....rrr.',
+      'ss.........',
+      'ss.rrrr.rrs',
+      'sssssssssss',
     ])
   })
 })
 
-describe("is an island of today's generator", () => {
-  /** The columns of an island as the plugin sees them; `dry`: ponds without their water, as edits beside them left them before 0.82. */
-  async function columns(seed: number, dry = false) {
-    const { world, data } = await island(seed)
-    const block = (x: number, y: number, z: number) => {
-      const id = world.getId(x, y, z)
-      return dry && id === 'core:water' && data.river[x + z * world.sizeX] === WATER_POND ? 'air' : id
-    }
-    const surfaceY = (x: number, z: number) => {
-      let y = world.height
-      while (y > 0 && ['air', 'core:water'].includes(block(x, y - 1, z))) y--
-      return y
-    }
-    const { sizeX, sizeZ, height } = world
-    return { data, cells: waterDepths({ sizeX, sizeZ, height, AIR: 'air', getBlock: block, surfaceY }, (id) => id === 'core:water') }
+describe('the water of whole islands made before their saves kept its kinds', () => {
+  type Step = (c: WorldGenContext) => void
+  const GENERATORS: Record<string, { steps: Step[]; kindAt: (t: never, i: number) => WaterKind | null }> = {
+    '0.50…0.73': {
+      steps: [old.shape, old.rivers, old.ponds, old.connect, old.surface, old.voxels].map((run) => (c) => run(c, old.Config.parse({}))),
+      kindAt: old.waterKindAt,
+    },
+    '0.74…0.93': { steps: later.STEPS.map((run) => (c) => run(c, later.Config.parse({}))), kindAt: later.waterKindAt },
   }
+  const wet = (id: string) => id === 'core:water'
 
-  it.each([1, 7, 42])('seed %i: its own rivers and ponds are found on it, dry ones too; those of another seed are not', async (seed) => {
-    const own = await columns(seed)
-    const beds = own.cells.stand
-    expect(sameIsland(own.data, beds, own.cells, cfg.sameIsland)).toBe(true)
-    expect(sameIsland(own.data, beds, (await columns(seed, true)).cells, cfg.sameIsland)).toBe(true)
-    expect(sameIsland(own.data, beds, (await columns(seed + 1)).cells, cfg.sameIsland)).toBe(false)
-    expect(Array.from(generatedKinds(own.data), (k) => KINDS[k])).toEqual(Array.from(own.data.land, (_, i) => waterKindAt(own.data, i)))
+  // (rivers that never got to the sea are on 5, 37, 91 and 113 of the later ones)
+  it.each(Object.keys(GENERATORS))('%s: told right on sixty islands', (which) => {
+    const { steps, kindAt } = GENERATORS[which]!
+    const wrong: string[] = []
+    for (let seed = 1; seed <= 120; seed += 2) {
+      const world = new VoxelWorld()
+      const ctx = genContext(world, { seed, chunksX: 8, chunksZ: 8, height: 32, tier: 2 })
+      for (const run of steps) run(ctx)
+      const { sizeX, sizeZ, height } = world
+      const surfaceY = (x: number, z: number) => {
+        let y = height
+        while (y > 0 && ['air', 'core:water'].includes(world.getId(x, y - 1, z))) y--
+        return y
+      }
+      const cells = waterDepths({ sizeX, sizeZ, height, AIR: 'air', getBlock: (x: number, y: number, z: number) => world.getId(x, y, z), surfaceY }, wet)
+      const told = kindsFromBlocks(cells, sizeX, sizeZ)
+      const bad = told.reduce((n, k, i) => n + (cells.depth[i] && KINDS[k] !== kindAt(ctx.data.terrain as never, i) ? 1 : 0), 0)
+      if (bad) wrong.push(`seed ${seed}: ${bad} cells`)
+    }
+    expect(wrong).toEqual([])
   })
+})
+
+it('what the generator makes is what is kept', async () => {
+  const { data } = await island(7)
+  expect(Array.from(generatedKinds(data), (k) => KINDS[k])).toEqual(Array.from(data.land, (_, i) => waterKindAt(data, i)))
 })

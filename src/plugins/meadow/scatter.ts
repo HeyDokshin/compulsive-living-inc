@@ -11,11 +11,11 @@
 
 import { tallness, thickness } from './growth'
 import { Top, nearLand, type Area, type MeadowGround } from './land'
+import { Kind, KINDS, Took } from './kinds'
 import { lilyAt, type Lily, type LilyRules } from './lilies'
 import { hash, patch } from './noise'
-
-/** What can be taken out of a cell of the meadow. */
-export const Took = { Grass: 1, Stone: 2, Bush: 4, Bloom: 8, All: 15 } as const
+import { ANYWHERE, type PlaceRules, type Spot } from './places'
+import { growWild } from './wild'
 
 export interface MeadowRules {
   /** Tufts per lawn cell at the thickest (before `density`). */
@@ -67,24 +67,15 @@ export interface MeadowRules {
   plumes?: number
   /** Snow lies about: no wildflower is in bloom. Where they grew a dry stalk stands in this share of the cells (left out: they bloom). */
   withered?: number
+  /** What each of the island's places makes of all this (by `MeadowGround.place`), and what is about its landmarks; none: it is alike everywhere. */
+  byPlace?: readonly PlaceRules[]
+  spots?: readonly Spot[]
+  /** Mushrooms: how many of them there are at this time of the year (0…1). */
+  mushrooms?: number
+  /** Of how many models the places' flowers and bushes are. */
+  bloomModels?: number
+  shrubModels?: number
 }
-
-/** One thing that grows or lies there: kinds are drawn one mesh each. */
-export const enum Kind {
-  Tuft = 0,
-  Clover = 1,
-  Pebble = 2,
-  Shell = 3,
-  Reed = 4,
-  Lily = 5,
-  Bush = 6,
-  Bloom = 7,
-  /** A whole cell of short grass (`size` is its height: the mesh covers the cell). */
-  Turf = 8,
-  /** Tall grass with seed heads. */
-  Plume = 9,
-}
-export const KINDS = 10
 
 /**
  * Per kind, 6 numbers per item: x, y, z (where its base stands), turn (radians), size (1 = usual),
@@ -183,6 +174,18 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
     box[3] = z + 1 - (s ? edge : INSET)
   }
   const lily: Lily = { x: 0, z: 0, size: 1 }
+  const places = r.byPlace
+  const rulesAt = (i: number) => places?.[g.place?.[i] ?? 0] ?? ANYWHERE
+  /** What the place on the bank of a cell of water makes of it. */
+  const bankOf = (x: number, z: number): PlaceRules => {
+    if (!places) return ANYWHERE
+    for (let d = 0; d < 5; d++) {
+      const nx = x + (d === 1 ? 1 : d === 2 ? -1 : 0)
+      const nz = z + (d === 3 ? 1 : d === 4 ? -1 : 0)
+      if (inside(nx, nz) && g.place?.[at(nx, nz)]) return rulesAt(at(nx, nz))
+    }
+    return ANYWHERE
+  }
   const edges = r.borderBush || r.borderBloom ? (g.edges ?? lawnEdges(g)) : null
 
   const { x0, z0, x1, z1 } = area ?? { x0: 0, z0: 0, x1: sizeX, z1: sizeZ }
@@ -193,6 +196,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
       const top = g.top[i]
       const took = g.took ? g.took[i]! : 0
       const y = g.land[i]!
+      const here = rulesAt(i)
       if (top === Top.Lawn) {
         span(x, z)
         // thick in some places, thin in others, never bare — except where it is trodden bare
@@ -210,13 +214,13 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         const inset = (INSET + BRINK) / 2
         const bank = box[0]! - x > inset || x + 1 - box[1]! > inset || box[2]! - z > inset || z + 1 - box[3]! > inset
         const edging = borderSand || bank || (bare > 0.08 && bare < 0.5) ? (r.edging ?? 0) : 0
-        const want = r.tufts * Math.min(1.3, thick + edging) * r.density * (r.grass ?? 1) * trodden
+        const want = r.tufts * Math.min(1.3, thick + edging) * r.density * (r.grass ?? 1) * trodden * here.tufts
         // the cell's tufts gather around a spot of their own; tall grass in larger patches
         // (thicker grass spreads over the cell: more of it in one clump is not seen)
         const clump = (r.clump ?? 0) / Math.max(1, r.grass ?? 1)
         const cu = hash(x, z, 80, seed)
         const cv = hash(x, z, 81, seed)
-        const tall = 1 + (r.tall ?? 0) * (patch(x * r.patchScale * 0.6 + 41, z * r.patchScale * 0.6 - 13, seed) - 0.4) * 1.5
+        const tall = here.tall + (r.tall ?? 0) * (patch(x * r.patchScale * 0.6 + 41, z * r.patchScale * 0.6 - 13, seed) - 0.4) * 1.5
         let n = Math.floor(want)
         if (hash(x, z, 1, seed) < want - n) n++
         n = Math.min(n, MAX_PER_CELL)
@@ -245,12 +249,12 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             y,
             z + 0.5,
             Math.floor(hash(x, z, 180, seed) * 4) * (Math.PI / 2),
-            r.turf * lush * height,
+            r.turf * lush * height * here.turf,
             patch(x * r.patchScale * 2.3 + 17, z * r.patchScale * 2.3, seed),
           )
         }
         // where it is let be it goes to seed, in the taller patches first
-        if (r.plumes && grown >= 1 && bare < 0.1 && hash(x, z, 181, seed) < r.plumes * Math.max(0, tall - 0.6) * r.density) {
+        if (r.plumes && grown >= 1 && bare < 0.1 && hash(x, z, 181, seed) < r.plumes * Math.max(0, tall - 0.6) * r.density * here.plumes) {
           push(
             Kind.Plume,
             mid(box, 0, hash(x, z, 182, seed)),
@@ -262,7 +266,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           )
         }
         // clover in clumps where the patches are lush
-        if (grown >= 0.5 && hash(x, z, 2, seed) < r.clover * r.density * (p * 2 + edging) * trodden) {
+        if (grown >= 0.5 && hash(x, z, 2, seed) < r.clover * r.density * (p * 2 + edging) * trodden * here.clover) {
           push(
             Kind.Clover,
             mid(box, 0, hash(x, z, 3, seed)),
@@ -274,7 +278,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           )
         }
         // pebbles & seam details: richer along grass/sand transitions and trails
-        if (!(took & Took.Stone) && hash(x, z, 8, seed) < r.pebbles * r.density * (1 + bare * 8 + (borderSand ? 2.5 : 0))) {
+        if (!(took & Took.Stone) && hash(x, z, 8, seed) < r.pebbles * r.density * (1 + bare * 8 + (borderSand ? 2.5 : 0)) * here.pebbles) {
           push(
             Kind.Pebble,
             mid(box, 0, hash(x, z, 9, seed)),
@@ -287,7 +291,16 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         }
         // a bush the player planted stands whatever is trodden there
         const planted = !!g.planted && g.planted[i] !== 0
-        if (planted) push(Kind.Bush, x + 0.5, y, z + 0.5, hash(x, z, 93, seed) * 6.283, 0.8 + 0.4 * hash(x, z, 94, seed), hash(x, z, 95, seed))
+        if (planted)
+          push(
+            Kind.Bush,
+            x + 0.5,
+            y,
+            z + 0.5,
+            hash(x, z, 93, seed) * 6.283,
+            0.8 + 0.4 * hash(x, z, 94, seed),
+            oneOf(here.shrubs, hash(x, z, 95, seed), r.shrubModels),
+          )
         if (bare < TRAIL) {
           // bushes: at the foot of terraces, by what stands on the lawn, now and then in the open
           let wallX = 0
@@ -305,7 +318,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           const border = edges ? edges[i]! : 0
           const chance =
             border * (r.borderBush ?? 0) + (wall ? (r.bushEdge ?? 0) : 0) + (near ? (r.bushNear ?? 0) : 0) + (r.bushField ?? 0) * Math.max(0, p - 0.35) * 3
-          if (!planted && !(took & Took.Bush) && chance > 0 && hash(x, z, 90, seed) < chance * r.density) {
+          if (!planted && !(took & Took.Bush) && chance > 0 && hash(x, z, 90, seed) < chance * r.density * here.bushes) {
             push(
               Kind.Bush,
               x + 0.5 + wallX * 0.22 + (hash(x, z, 91, seed) - 0.5) * 0.3,
@@ -313,18 +326,18 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
               z + 0.5 + wallZ * 0.22 + (hash(x, z, 92, seed) - 0.5) * 0.3,
               hash(x, z, 93, seed) * 6.283,
               0.75 + 0.5 * hash(x, z, 94, seed),
-              hash(x, z, 95, seed),
+              oneOf(here.shrubs, hash(x, z, 95, seed), r.shrubModels),
             )
           }
           // wildflowers in patches, each patch mostly one or two colours
-          const share = r.bloomShare ?? 0
+          const share = here.blooms < 0 ? (r.bloomShare ?? 0) : here.blooms
           const fringe = border * (r.borderBloom ?? 0)
           if ((share > 0 || fringe > 0) && !(took & Took.Bloom)) {
             const bp = patch(x * 0.11 + 57, z * 0.11 - 31, seed)
             const inPatch = Math.max(0, (bp - (1 - share)) / Math.max(0.05, share))
             if (inPatch > 0 || fringe > 0) {
               // (thicker along trails and banks, where they get the sun)
-              const want = ((r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * (1 + edging) + fringe) * r.density
+              const want = ((r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * (1 + edging) + fringe) * r.density * here.bloomPer
               let n = Math.floor(want)
               if (hash(x, z, 100, seed) < want - n) n++
               if (n) n += Math.floor((r.bloomClump ?? 0) * r.density + hash(x, z, 101, seed))
@@ -353,7 +366,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
                   mid(box, 2, hash(x, z, 140 + k, seed)),
                   hash(x, z, 150 + k, seed) * 6.283,
                   0.8 + 0.45 * hash(x, z, 160 + k, seed),
-                  c < 1 ? c : 1.998 - c,
+                  oneOf(here.flowers, c < 1 ? c : 1.998 - c, r.bloomModels),
                 )
               }
             }
@@ -372,7 +385,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             hash(x, z, 65, seed),
           )
         }
-        if (!(took & Took.Stone) && hash(x, z, 66, seed) < r.pebbles * r.density * 1.5) {
+        if (!(took & Took.Stone) && hash(x, z, 66, seed) < r.pebbles * r.density * 1.5 * here.pebbles) {
           push(
             Kind.Pebble,
             mid(box, 0, hash(x, z, 67, seed)),
@@ -383,12 +396,13 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             hash(x, z, 71, seed),
           )
         }
-      } else if (top === Top.Water) {
+      } else if (top === Top.Bare && places) span(x, z)
+      if (top === Top.Water) {
         const s = g.surface[i]!
         const depth = Math.ceil(s) - y
         if (depth <= 0) continue
         // reeds stand in the shallows right by the bank, in clumps along it
-        if (depth <= 2 && nearLand(g, x, z, 1) && hash(x, z, 80, seed) < r.reeds * r.density * patch(x * 0.35 + 5, z * 0.35, seed) * 2) {
+        if (depth <= 2 && nearLand(g, x, z, 1) && hash(x, z, 80, seed) < r.reeds * r.density * patch(x * 0.35 + 5, z * 0.35, seed) * 2 * bankOf(x, z).reeds) {
           const n = 2 + Math.floor(hash(x, z, 81, seed) * 3)
           for (let k = 0; k < n; k++) {
             const rx = x + 0.15 + 0.7 * hash(x, z, 82 + k, seed)
@@ -399,10 +413,14 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         } else if (r.lily && lilyAt(g, x, z, seed, r.lily, lily)) {
           push(Kind.Lily, lily.x, s, lily.z, hash(x, z, 123, seed) * 6.283, lily.size, hash(x, z, 125, seed))
         }
-      }
+      } else if (places) growWild(g, x, z, seed, r, here, box, push)
     }
   return m
 }
+
+/** The tint of a plant that is one of a few looks (`list`, numbers of `of` models): as `kindOf` reads it with none left out. */
+const oneOf = (list: readonly number[], tint: number, of = 1): number =>
+  list.length ? (list[Math.min(list.length - 1, Math.floor(tint * list.length))]! + 0.5) / of : tint
 
 /** Which of `n` kinds a plant is, by its tint: of `few` neighbouring ones, picked anew for each region `at`. */
 export function kindOf(tint: number, n: number, few: number, at: number, seed: number): number {
@@ -446,6 +464,6 @@ export function cellsOf(m: Meadow, sizeX: number, sizeZ: number, cells = new Uin
   return cells
 }
 /** Per `Kind`. */
-const FLAG = [Took.Grass, Took.Grass, Took.Stone, Took.Stone, 0, 0, Took.Bush, Took.Bloom, 0, Took.Grass]
+const FLAG = [Took.Grass, Took.Grass, Took.Stone, Took.Stone, 0, 0, Took.Bush, Took.Bloom, 0, Took.Grass, Took.Grass, Took.Grass, Took.Grass, 0, 0]
 
 const mid = (box: number[], o: number, t: number) => box[o]! + (box[o + 1]! - box[o]!) * (0.15 + 0.7 * t)

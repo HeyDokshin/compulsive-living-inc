@@ -55,3 +55,28 @@ it('nobody skates: the slower foot hardly moves, the knees do not snap and the h
     a.anim.dispose()
   }
 }, 60_000)
+
+it('nor do they walking backwards: the steps go back with the body', async () => {
+  const at = new Vector3()
+  for (const a of await cast(EVERYONE.filter((id) => id.startsWith('player')))) {
+    const feet = ['toeL', 'toeR'].map((n) => ({ bone: a.bone(n), x: 0, z: 0 }))
+    let slower = 0
+    for (let i = 0; i < 330; i++) {
+      a.view.position.z -= HERO.goes * DT
+      a.anim.gait(HERO.goes / HERO.pace, HERO.goes, true)
+      a.anim.update(DT, () => 0)
+      a.view.updateMatrixWorld(true)
+      let least = Infinity
+      for (const f of feet) {
+        f.bone.getWorldPosition(at)
+        least = Math.min(least, Math.hypot(at.x - f.x, at.z - f.z) / DT / HERO.goes)
+        f.x = at.x
+        f.z = at.z
+      }
+      if (i >= 90) slower += least / 240
+    }
+    // (the professor's shuffle turned back slips a little; a step going the wrong way slips by all of the body's speed)
+    expect(slower, `${a.id}: the slower foot, of the body's speed`).toBeLessThan(a.id === 'player:professor' ? 0.35 : 0.12)
+    a.anim.dispose()
+  }
+}, 60_000)

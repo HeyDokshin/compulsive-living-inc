@@ -1,5 +1,5 @@
 /** What a skinned character is loaded into, and what its view plays. */
-import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion } from 'three'
+import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion, Vector3 } from 'three'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
@@ -29,9 +29,9 @@ export interface SkinnedAnim {
   rest(name: string): void
   /**
    * Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). `ground`: how fast it
-   * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
+   * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for. `back`: backwards.
    */
-  gait(speed: number, ground?: number): void
+  gait(speed: number, ground?: number, back?: boolean): void
   /** Something to glance toward while idle, in world space. Null resumes idle glances. */
   gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /**
@@ -43,6 +43,10 @@ export interface SkinnedAnim {
   grab(on: boolean, back?: boolean): void
   /** What the hands hit gives back: the move stands still for `hold` seconds and the arms shake about `degrees`, calming down. */
   jar(degrees: number, hold: number): void
+  /** The soles slide along with the body instead of standing where they stepped (a skid, ice). */
+  slide(on: boolean): void
+  /** How tired one is (0…1): the back bent, the head down, over whatever else plays. */
+  tire(share: number): void
   /** Whether something is in the right hand. */
   readonly holding: boolean
   /** Told of every step its feet take on the ground given to `update`. */
@@ -69,9 +73,9 @@ export interface EyeSlot {
  * Turns laid over whatever else plays, each ten degrees or so of one thing: `hold` the arm of someone with a thing in the
  * hand, `grab` both on something in front, `breath` a breath in, `lean` into a turn to the left, `pitch` forward (speeding
  * up), `glance` a look to the left, `lift` the face turned up, `sway` the weight on the left leg, `jar` a blow felt in the
- * arms.
+ * arms, `tired` the back bent and the head hanging.
  */
-export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar'] as const
+export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'tired'] as const
 export type Lay = (typeof LAYS)[number]
 
 /**
@@ -98,6 +102,8 @@ export interface Template {
   /** Height of the lowest bind-pose geometry in model units, and of the eyes. */
   sole: number
   eyeLevel: number
+  /** The bone the head turns on, and where it is in the bind pose (model units); none: a file with other names. */
+  neck?: { bone: string; at: Vector3 }
   roles: Record<string, string>
   walkPace: number
   runPace: number

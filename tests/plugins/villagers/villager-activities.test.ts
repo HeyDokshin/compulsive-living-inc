@@ -140,3 +140,42 @@ it('one on their way stops short of a player who is busy, and goes on when they 
   for (let i = 0; i < 100; i++) v.brain(0.05)
   expect(at.z).toBeGreaterThan(stopped)
 })
+
+it('goes in by a door that is open by then, and comes out by one', () => {
+  let activity = 'sleep'
+  const v = village([[0, 24, 'sleep']])
+  const passed: number[] = []
+  let seen = true
+  v.g.services['doors:way'] = { pass: () => (passed.push(1), seen ? 0.5 : 0) }
+  v.g.hooks.tap('villagers:activity', () => activity)
+  const sizes: Array<number | null> = []
+  Object.assign(v.g.api, {
+    render: { views: { setLit: () => {}, offset: (_e: unknown, x: number | null, ...o: number[]) => void sizes.push(x === null ? null : o[4]!) } },
+  })
+  const at = v.npc.transform!
+  Object.assign(at, { x: 30.5, z: 32.5 })
+  const b = v.brain(0.1)
+  // at the door: it opens first, they stand before it and look at it
+  for (let i = 0; i < 3; i++) v.brain(0.1)
+  expect([passed.length, b.asleep, at.z]).toEqual([1, false, 32.5])
+  for (let i = 0; i < 6; i++) v.brain(0.1)
+  expect([passed.length, b.asleep, at.z]).toEqual([1, true, 30.5])
+  // (in there they are not drawn: their head would stick out of the floor behind the open door; a visitor sees them)
+  expect(sizes).toEqual([0])
+  v.g.events.emit('interior:changed', { id: 'v:room' })
+  v.brain(0.1)
+  expect(sizes).toEqual([0, null, 0])
+  // morning: they are seen once it is open
+  activity = 'plaza'
+  v.brain(0.1)
+  expect([passed.length, b.asleep, at.z]).toEqual([2, true, 30.5])
+  for (let i = 0; i < 6; i++) v.brain(0.1)
+  expect([passed.length, b.asleep, sizes.at(-1)]).toEqual([2, false, null])
+  expect(at.z).toBeGreaterThan(31.5)
+  // nobody looks: in at once
+  seen = false
+  activity = 'sleep'
+  Object.assign(at, { x: 30.5, z: 32.5 })
+  for (let i = 0; i < 3; i++) v.brain(0.1)
+  expect(b.asleep).toBe(true)
+})

@@ -3,6 +3,7 @@ import type { ModelDef } from './defs'
 
 /** What a skinned character is made of, in the order its material reads them (`render/skinSurface.ts`). */
 const KINDS = ['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss'] as const
+const LAST_BARE = KINDS.indexOf('hair')
 
 export type Surfaces = NonNullable<NonNullable<ModelDef['skinned']>['surfaces']>
 
@@ -37,12 +38,17 @@ export function kindFinder(surfaces: Surfaces): (r: number, g: number, b: number
 /** Texels across the copy of the picture the kinds are read from: a mean of the threads, not a thread. */
 const SAMPLED = 256
 
-/** Tell the vertices what they are made of, by the colour of the picture there. Without a picture (or a list): plain cloth. */
-export function setKinds(geometry: BufferGeometry, picture: Texture | null, surfaces: Surfaces | undefined): void {
+/**
+ * Tell the vertices what they are made of, by the colour of the picture there. Without a picture (or a list): plain cloth.
+ * `plain`: draw all of it as plain cloth all the same (light characters). Which of them are bare, with no clothes over
+ * them, is told in any case: skin, fur and hair near the collar go with the head (`render/skinSurface.ts`).
+ */
+export function setKinds(geometry: BufferGeometry, picture: Texture | null, surfaces: Surfaces | undefined, plain = false): void {
   const at = geometry.getAttribute('position')
   const uv = geometry.getAttribute('uv')
   const n = at?.count ?? 0
   const data = [new Uint8Array(n * 4), new Uint8Array(n * 4)] as const
+  const bare = new Float32Array(n)
   const px = surfaces?.length && uv && picture ? readPicture(picture) : null
   if (px) {
     const find = kindFinder(surfaces!)
@@ -51,11 +57,13 @@ export function setKinds(geometry: BufferGeometry, picture: Texture | null, surf
       const y = Math.min(SAMPLED - 1, Math.max(0, Math.floor(uv.getY(i) * SAMPLED)))
       const o = (y * SAMPLED + x) * 4
       const kind = find(px[o]!, px[o + 1]!, px[o + 2]!, at.getY(i))
-      if (kind >= 0) data[kind >> 2]![i * 4 + (kind & 3)] = 255
+      if (kind >= 0 && kind <= LAST_BARE) bare[i] = 1
+      if (kind >= 0 && !plain) data[kind >> 2]![i * 4 + (kind & 3)] = 255
     }
   }
   geometry.setAttribute('kindA', new BufferAttribute(data[0], 4, true))
   geometry.setAttribute('kindB', new BufferAttribute(data[1], 4, true))
+  geometry.setAttribute('bare', new BufferAttribute(bare, 1))
 }
 
 function readPicture(picture: Texture): Uint8ClampedArray | null {

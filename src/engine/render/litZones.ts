@@ -6,6 +6,8 @@
  * No more than `LIT_ZONES` at a time: the rest stay lit.
  */
 export const LIT_ZONES = 12
+/** A house's own light reaches this far past its walls (blocks): the lamp by the door, the shutters. */
+export const LIT_MARGIN = 0.75
 
 /** What stands somewhere (an entity). */
 interface Stands {

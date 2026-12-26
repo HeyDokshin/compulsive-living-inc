@@ -2,6 +2,7 @@
 import type { PluginApi } from '@sdk'
 import type { Config } from './config'
 import type { Rect } from './field'
+import { stonesOf } from './places'
 import type { Ground } from './sites'
 
 /** What takes at least this many columns each way is a building, not a piece of furniture. */
@@ -21,6 +22,21 @@ export function emptyGround(sizeX: number, sizeZ: number): Ground {
     kept: new Uint8Array(n),
     made: new Uint8Array(n),
   }
+}
+
+/** What the places of the island make of its stones (nothing on an island from before there were any). */
+export function readPlaces(api: PluginApi, cfg: Config, g: Ground): void {
+  const zones = api.services.find('terrain:zones')
+  if (!zones) return
+  const w = api.world
+  const rock = new Set(
+    api
+      .registry('blocks')
+      .resolve('#core:rock')
+      .map((b) => b.id),
+  )
+  const bare = (x: number, z: number) => rock.has(w.getBlock(x, w.surfaceY(x, z) - 1, z))
+  g.place = stonesOf(g.sizeX, g.sizeZ, zones, { at: bare, more: cfg.looseOnRock }, cfg.places, cfg.about)
 }
 
 /** All there is about a column, in one number. */

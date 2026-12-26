@@ -8,6 +8,7 @@ import {
   moveBetween,
   moveSlot,
   removeItems,
+  stillHas,
   sortSlots,
   splitSlot,
   takeFromSlot,
@@ -108,6 +109,20 @@ describe('inventory', () => {
     expect(layoutSlots(inv, 1, 1, tool).map((s) => s.id)).toEqual(['shell', 'axe'])
     expect(inv.slots.map((s) => s?.id)).toEqual(['rod', 'apple'])
     expect(heldItem(inv)).toBe('rod')
+  })
+
+  it('tells what was put away from what is gone: only the first is taken behind the back', () => {
+    const inv = createInventory(3)
+    addItems(inv, 'apple', 1, 10)
+    addItems(inv, 'axe', 1, 1)
+    expect(stillHas(inv, 0, 'apple')).toBe(true)
+    // (dropped, eaten: it is on the ground already, not in the hand as well)
+    takeFromSlot(inv, 0, 1)
+    expect(stillHas(inv, 0, 'apple')).toBe(false)
+    // another put into its place (exchanged)
+    expect(stillHas(inv, 1, 'apple')).toBe(false)
+    // empty hands go for a thing as they are
+    expect(stillHas(inv, null, null)).toBe(true)
   })
 
   it('splits a stack onto an empty slot or one with the same thing, and never loses a piece', () => {

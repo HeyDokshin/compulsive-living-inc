@@ -55,6 +55,29 @@ describe('a walk the game began (to the stairs clicked on, by a scene)', () => {
   }, 60_000)
 })
 
+describe('seen from the eyes', () => {
+  it('the body turns with the look, standing and walking sideways; from above it faces where it goes', async () => {
+    const { game, iso, player, look } = await realIsland()
+    const t = player.transform!
+    const off = () => {
+      const f = iso.forwardXZ()
+      return Math.abs(Math.atan2(Math.sin(t.rotY - Math.atan2(f.x, f.z)), Math.cos(t.rotY - Math.atan2(f.x, f.z))))
+    }
+    look('eye')
+    iso.lookBy(100, 0)
+    iso.update(1 / 60)
+    game.tick(60)
+    expect(off()).toBeLessThan(0.05)
+    game.input.stick.x = 1
+    game.tick(30)
+    expect(off()).toBeLessThan(0.05)
+    look('top')
+    game.input.stick.x = 1
+    game.tick(30)
+    expect(off()).toBeGreaterThan(1)
+  }, 60_000)
+})
+
 describe('the cell pointed at', () => {
   /** The cursor's own system, a frame at a time, and what it told of. */
   async function pointing() {

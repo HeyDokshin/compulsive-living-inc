@@ -87,7 +87,7 @@ The game picks up every folder in `src/plugins/` that has an `index.ts` or `inde
 | Land and nature | `terrain` `water` `boulders` `nature` `flora` `meadow` `garden` `farm` `weeds` `trails` `landscaping` `decking` `piers` `drifts` |
 | Sky and seasons | `weather` `sky` `night` `seasons` `snow` `puffs` `motes` `ambience` |
 | Finding things | `fishing` `bugs` `minerals` `treasure` `bottles` `balloons` `collection` `museum` |
-| Home and making | `decor` `house` `rooms` `crafting` `workshops` `kitchen` `patterns` |
+| Home and making | `decor` `house` `doors` `rooms` `crafting` `workshops` `kitchen` `patterns` |
 | Trade and mail | `economy` `shop` `mail` |
 | Neighbours and stories | `villagers` `stories` `visitors` `scenes` `cutscene` `faces` `voices` `quests` `lighthouse` `onboarding` `administration` |
 | Events and trips | `calendar` `events` `festivals` `projects` `expeditions` `daily` `rating` |
@@ -140,6 +140,7 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/desktop/` | `npm run app`: the macOS app |
 | `tools/profile.mjs` | `npm run profile`: measure performance |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
+| `tools/islands.mjs` | the islands of many seeds side by side as maps, made without starting the game |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
 | `tools/size.mjs` | compares build sizes |
 | `tools/e2e-shares.mjs` | shares the browser tests out among GitHub's runners by how long each takes |

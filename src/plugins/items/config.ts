@@ -43,13 +43,15 @@ export const Config = z.object({
   ]),
   /** What the starting kit was before islands kept track of it: islands from then get what has been added since. */
   legacyKit: z.array(z.string()).default(['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']),
-  shells: z.number().int().min(0).max(100).default(12).meta({ label: 'shells on beaches', step: 1 }),
+  shellsPer1000: z.number().min(0).max(20).default(1.9).meta({ label: 'shells on beaches per 1000 cells of land', step: 0.1 }),
   pickupToasts: z.boolean().default(true).meta({ label: 'pickup toasts' }),
   heldScale: z.number().min(0.2).max(3).default(1.2).meta({ label: 'held item scale', step: 0.05 }),
   /** Things that aren't tools and don't say how big they are held, times `heldScale`. */
   smallScale: z.number().min(0.1).max(2).default(0.45).meta({ label: 'held small things', step: 0.05 }),
-  /** A parcel in the hands, times `heldScale` (it is half a block wide at 1). */
-  parcelScale: z.number().min(0.2).max(2).default(0.7).meta({ label: 'held parcel scale', step: 0.05 }),
+  /** What is set out somewhere (furniture) is carried as a small copy of itself: at most this long, wide and high (blocks). */
+  heldPiece: z.number().min(0.1).max(2).default(0.44).meta({ label: 'held furniture, at most', step: 0.02 }),
+  /** …and this far over the palm. */
+  heldPieceLift: z.number().min(0).max(0.3).default(0.04).meta({ label: 'held furniture, over the palm', step: 0.01 }),
   /** Seconds a thing in the hand takes to turn (to work with it, to be shown). */
   heldTurn: z.number().min(0.01).max(1).default(0.12).meta({ label: 'held turn (s)', step: 0.01 }),
   /** Tilt that stands a thing upright in a raised hand: on a skinned character, on a rig. */

@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry } from 'three'
-import { expect, it } from 'vitest'
+import { BufferAttribute, BufferGeometry, Texture } from 'three'
+import { afterEach, expect, it, vi } from 'vitest'
 import { kindFinder, setKinds } from '../../../src/engine/models/skinKinds'
 
 const SKIN = 0
@@ -34,4 +34,21 @@ it('without a picture every vertex still has its two sets of weights, empty', ()
   setKinds(g, null, [{ color: '#ffffff', is: 'fur' }])
   expect(g.getAttribute('kindA').count).toBe(3)
   expect(Math.max(...g.getAttribute('kindA').array, ...g.getAttribute('kindB').array)).toBe(0)
+})
+
+afterEach(() => void vi.unstubAllGlobals())
+
+it('a light character is plain cloth all over, and still knows where it is bare', () => {
+  // (a picture of hair alone)
+  const data = new Uint8ClampedArray(256 * 256 * 4)
+  for (let i = 0; i < data.length; i += 4) data.set([0x4a, 0x24, 0x14, 255], i)
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data }) }) }) })
+  for (const plain of [false, true]) {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(6), 2))
+    setKinds(g, new Texture({} as HTMLImageElement), [{ color: '#4a2414', is: 'hair' }], plain)
+    expect([...g.getAttribute('bare').array]).toEqual([1, 1, 1])
+    expect(g.getAttribute('kindA').array[HAIR]).toBe(plain ? 0 : 255)
+  }
 })

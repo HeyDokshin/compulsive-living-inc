@@ -1,3 +1,4 @@
+import { castAs } from './depthKinds'
 import type { SceneUniforms } from './SceneUniforms'
 import { Shown } from './shownIn'
 import {
@@ -364,7 +365,10 @@ export class ChunkRenderer {
     mesh.frustumCulled = false // see cull()
     mesh.castShadow = mat === this.opaqueMaterial || mat === this.roundMaterial
     // the land is drawn after everything else that is solid: what stands on it hides it, and its pixels are the dearest of the frame
-    if (mesh.castShadow) mesh.renderOrder = LAND_ORDER
+    if (mesh.castShadow) {
+      mesh.renderOrder = LAND_ORDER
+      castAs(mesh, 'land')
+    }
     mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     mesh.updateMatrix()

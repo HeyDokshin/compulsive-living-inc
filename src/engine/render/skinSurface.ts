@@ -31,6 +31,8 @@ uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uMatFade;
 uniform sampler2D uSkinDetail;
 varying vec4 vKindA, vKindB;
 varying vec3 vBindAt, vBindN, vDown;
+uniform vec4 uNeck;
+varying float vBeheaded;
 ${SHEEN_GLSL}
 ${FACE_GLSL}
 `
@@ -55,6 +57,33 @@ const SURFACE = /* glsl */ `
     skinMouth(vBindAt.xy, diffuseColor.rgb, laidFlat);
     skinEye(vBindAt.xy, uEyeR, -1.0, uEyeLids.x, diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);
     skinEye(vBindAt.xy, uEyeL, 1.0, max(uEyeLids.x, uEyeLids.z), diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);
+  }
+`
+
+/**
+ * Seen from its own eyes a figure has no head: it is pressed flat into the collar, a dark lid over what is inside. The chin and
+ * the hair come lower than the bone the head turns on: of what is so near under it, skin and hair go with the head, and clothes stay.
+ */
+const COLLAR = { under: 0.26, wide: 0.42, sunk: 0.2, lid: 0.25 } as const
+const NECK = /* glsl */ `#include <skinning_vertex>
+  #ifdef USE_SKINNING
+    if (uNeck.w > 0.5) {
+      float under = uNeck.y - position.y;
+      bool loose = bare > 0.5 && under < ${COLLAR.under.toFixed(2)} && abs(position.x - uNeck.x) < ${COLLAR.wide.toFixed(2)};
+      if (under < 0.0 || loose) {
+        vBeheaded = 1.0;
+        vec2 out_ = position.xz - uNeck.xz;
+        out_ *= min(0.85, ${COLLAR.lid.toFixed(2)} / max(1e-4, length(out_)));
+        transformed = (bindMatrixInverse * getBoneMatrix(uHeadBone) * bindMatrix * vec4(uNeck.x + out_.x, uNeck.y - ${COLLAR.sunk.toFixed(2)}, uNeck.z + out_.y, 1.0)).xyz;
+      }
+    }
+  #endif`
+const COLLAR_INSIDE = /* glsl */ `
+  if (uNeck.w > 0.5) {
+    // (half of what is stretched from the clothes to the lid goes: a lock of hair before the chest was drawn out into a bar)
+    if (vBeheaded > 0.001 && vBeheaded < 0.5) discard;
+    if (vBeheaded > 0.001) diffuseColor.rgb = vec3(0.012);
+    else if (!gl_FrontFacing && uNeck.y - vBindAt.y < 0.6 && abs(vBindAt.x - uNeck.x) < 0.3) diffuseColor.rgb *= 0.1;
   }
 `
 
@@ -211,12 +240,14 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 kindA, kindB;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\n' + BROW_GLSL,
+        '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded;\n' +
+          BROW_GLSL,
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal;\ntransformed.y += browLift(position);',
+        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0;\ntransformed.y += browLift(position);',
       )
+      .replace('#include <skinning_vertex>', NECK)
       .replace(
         '#include <skinnormal_vertex>',
         `#include <skinnormal_vertex>
@@ -234,7 +265,7 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (fur ? 'varying float vLayer;\n' : '') + DECLS)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur ? LAYER_FRAGMENT : '') + SURFACE)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur ? LAYER_FRAGMENT : '') + SURFACE + COLLAR_INSIDE)
       .replace('#include <normal_fragment_maps>', RELIEF)
       .replace('#include <lights_fragment_begin>', SUN)
       .replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>')

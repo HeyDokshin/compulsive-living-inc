@@ -10,6 +10,7 @@ import type { ModelFabrics } from './ModelFabrics'
 import { flatGeometry, pictureTexture, PLAIN_GLOSS, resolveColors, setGlow, toGeometry } from './modelGeometry'
 import type { CharacterLook } from './modelTypes'
 import { buildPlant, type PlantDef } from './plantMesh'
+import { fishGeometry } from './fishMesh'
 import { insectGeometry } from './insectMesh'
 import { buildSdfGeometry } from './sdfBody'
 import { buildSmoothGeometry, softenNormals } from './smoothMesh'
@@ -108,6 +109,7 @@ export class ModelGeometries {
       if (!geo) this.cache.set(key, (geo = insectGeometry(def.insect, def, resolveColors(model, def, palette))))
       return { geo, key }
     }
+    if (def.fish) return this.fish(id, model, palette, def, false)
     if (def.wing && this.host.look.round) {
       const key = `${id}|wing|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}`
       let geo = this.cache.get(key)
@@ -188,6 +190,14 @@ export class ModelGeometries {
     return { geo, key }
   }
 
+  /** A fish, or its light copy. */
+  fish(id: string, model: VoxelModel, palette: Record<string, string> | undefined, def: ModelDef, light: boolean): { geo: BufferGeometry; key: string } {
+    const key = `${id}|fish|${light ? 'light' : ''}|${palette ? JSON.stringify(palette) : ''}`
+    let geo = this.cache.get(key)
+    if (!geo) this.cache.set(key, (geo = fishGeometry(def.fish!, def, resolveColors(model, def, palette), light)))
+    return { geo, key }
+  }
+
   /** A rig's part standing still where it hangs, turned as it rests: a wing of an insect that lies as a thing. */
   placed({ geo, key }: { geo: BufferGeometry; key: string }, at: readonly [number, number, number], turn: readonly [number, number, number] = [0, 0, 0]) {
     const name = `${key}|at:${at.join(',')}|${turn.join(',')}`
@@ -230,6 +240,7 @@ export class ModelGeometries {
       if (!geo) this.cache.set(key, (geo = this.plant(model, pivot, palette, def, FAR)))
       return { geo, key }
     }
+    if (def.fish) return this.fish(id, model, palette, def, true)
     if (def.insect || !this.host.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
     const lodKey = `${baseKey}|lod`
     if (this.lodMisses.has(lodKey)) return undefined

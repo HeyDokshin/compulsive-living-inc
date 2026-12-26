@@ -1,7 +1,8 @@
 /** The meadow drawn: the plants and weeds handed to the engine to draw, their materials and seasons' colours, the snow over them. */
 import type { PluginApi, Season } from '@sdk'
 import type { MeadowConfig } from './config'
-import { commonKinds, Kind, kindOf, KINDS, STRIDE, type Meadow } from './scatter'
+import { Kind, KINDS } from './kinds'
+import { commonKinds, kindOf, STRIDE, type Meadow } from './scatter'
 import type { Shape } from './builder'
 import { CloseUp, type Places } from './close'
 import { plumeShape, tuftShape, turfShape } from './grass'
@@ -9,6 +10,7 @@ import { Copy, Paint, type KindLook, type Material } from './paint'
 import { withLeaves } from './lilyGroup'
 import { packGrowth, PUSHERS } from './shader'
 import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, shellShape, weedShape } from './shapes'
+import { fernShape, irisShape, marramShape, mossShape, mushroomShape } from './wildShapes'
 import { TraceField } from './trace'
 import { Weeds, type Look } from './weeds'
 import type { Plots } from './plots'
@@ -62,6 +64,8 @@ export class MeadowView {
   private visible = true
   /** Snow lies about: of the lilies only leaves are left. */
   private withered = false
+  /** Its places say which flowers and bushes grow where: their tint is one of all looks. */
+  private placed = false
   /** The side of a plot (blocks). */
   private side = 1
   private readonly scratch
@@ -176,6 +180,11 @@ export class MeadowView {
       bloomShape(c.blooms.height),
       turfShape(Math.max(1, this.turfBlades), c.turf.height, this.voxel()),
       plumeShape(c.plumes.height),
+      fernShape(c.places.fern.height),
+      mushroomShape(c.places.mushrooms.height),
+      irisShape(c.places.iris.height),
+      marramShape(c.places.marram.height),
+      mossShape(),
     ]
     this.geometries = shapes.map((s) => this.geometry(s))
     this.weedGeo?.dispose()
@@ -339,8 +348,9 @@ export class MeadowView {
   }
 
   /** Begin anew: nothing stands anywhere (`lay` puts it there, plot by plot). */
-  begin(plots: Pick<Plots, 'side' | 'cols' | 'rows'>, withered: boolean): void {
+  begin(plots: Pick<Plots, 'side' | 'cols' | 'rows'>, withered: boolean, placed: boolean): void {
     this.clear()
+    this.placed = placed
     this.withered = withered
     this.side = plots.side
     this.close.set(this.fine, plots)
@@ -424,6 +434,7 @@ export class MeadowView {
   /** Which of the kind's `nv` looks each of a plot's plants (`a`, `n` of them) has: only a few of them in a region, each place its own. */
   private kindsOf(k: Kind, a: Float32Array, n: number, nv: number): (i: number) => number {
     if (nv <= 1 || !n) return () => 0
+    if (this.placed && (k === Kind.Bloom || k === Kind.Bush)) return (i) => kindOf(a[i * STRIDE + 5]!, nv, nv, 0, 0)
     const region = k === Kind.Bush ? this.cfg.bushes.region : this.cfg.region
     const rx = Math.ceil(this.api.world.sizeX / region)
     const rz = Math.ceil(this.api.world.sizeZ / region)
@@ -450,9 +461,9 @@ export class MeadowView {
     return plants
   }
 
-  /** Does this kind vanish under the snow? Water and beach plants (reeds, lilies, shells) stay, bushes stand in it and wear it. */
+  /** Does this kind vanish under the snow? Water and beach plants (reeds, lilies, shells, beach grass) stay, bushes stand in it and wear it. */
   private sinks(k: Kind): boolean {
-    return k !== Kind.Bush && k !== Kind.Reed && k !== Kind.Lily && k !== Kind.Shell
+    return k !== Kind.Bush && k !== Kind.Reed && k !== Kind.Lily && k !== Kind.Shell && k !== Kind.Marram
   }
 
   /** Leave out the plants the snow has buried: they are drawn at no size, but at full cost. */

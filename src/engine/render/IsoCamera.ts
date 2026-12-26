@@ -1,4 +1,4 @@
-import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
+import { MathUtils, PerspectiveCamera, Vector3, type Object3D } from 'three'
 import { viewTilt, type ViewMode } from './viewModes'
 import type { EngineConfig } from '../engineConfig'
 import { spring, type Spring } from './spring'
@@ -61,8 +61,10 @@ export class IsoCamera {
   get groundReach(): number {
     if (this.eyeShown > 0.5) return EYE_REACH
     const deep = this.halfHeight / Math.max(0.35, Math.sin(MathUtils.degToRad(this.viewPitch)))
-    // (the views look along the diagonals)
-    return (this.halfWidth + deep) * Math.SQRT1_2
+    const yaw = MathUtils.degToRad(this.viewYaw)
+    const sin = Math.abs(Math.sin(yaw))
+    const cos = Math.abs(Math.cos(yaw))
+    return Math.max(this.halfWidth * cos + deep * sin, this.halfWidth * sin + deep * cos)
   }
   /** Which of the 4 views (0..3). */
   quarter = 0
@@ -89,11 +91,14 @@ export class IsoCamera {
   }
 
   get targetYaw(): number {
-    return 45 + this.quarter * 90 + (this.fromEyes ? this.eyeTurn : 0)
+    return 45 + this.quarter * 90 + this.turned
   }
 
-  /** Looking around from the eyes (degrees): turned away from the quarter's view, and up (+) or down. */
-  eyeTurn = 0
+  /** Turned by hand away from the quarter's view (degrees). */
+  turned = 0
+  /** …what of it was left at the door of the room we are in: a room is entered with one of the four views. */
+  private leftOutside = 0
+  /** Looking up (+) or down from the eyes (degrees). */
   eyePitch = 0
   /** Is the view from the eyes on now (not in a room, not during a shot)? */
   private get fromEyes(): boolean {
@@ -103,14 +108,34 @@ export class IsoCamera {
   /** Look around from the eyes: `turn` degrees to the right, `up` degrees up. Nothing in the other views. */
   lookBy(turn: number, up: number): void {
     if (!this.fromEyes) return
-    this.eyeTurn -= turn
+    this.turnBy(turn)
+    this.eyePitch = MathUtils.clamp(this.eyePitch + up, -this.cfg.eyePitchMax, this.cfg.eyePitchMax)
+  }
+
+  /** Go round what is looked at in the other views: `turn` degrees, to see more of what is on the right, `up` degrees up to the sky. */
+  orbitBy(turn: number, up: number): void {
+    if (this.fromEyes || this.shotGoal) return
+    this.turnBy(turn)
+    if (up && !this.level) this.tiltBy(up)
+  }
+
+  private turnBy(turn: number): void {
+    this.turned -= turn
     // (the look follows the hand at once: only the quarter turns ease in)
     this.yaw -= turn
     // (whole turns say nothing of where it looks, and would be unwound on the way to a shot or into a room)
-    const round = Math.round(this.eyeTurn / 360) * 360
-    this.eyeTurn -= round
+    const round = Math.round(this.turned / 360) * 360
+    this.turned -= round
     this.yaw -= round
-    this.eyePitch = MathUtils.clamp(this.eyePitch + up, -this.cfg.eyePitchMax, this.cfg.eyePitchMax)
+  }
+
+  /** Let the nearest of the four views be the one we are in; returns how far from it we had turned. */
+  straighten(): number {
+    const near = Math.round(this.turned / 90)
+    const rest = this.turned - near * 90
+    this.quarter += near
+    this.turned = 0
+    return rest
   }
 
   /**
@@ -189,7 +214,20 @@ export class IsoCamera {
   /** Tilted up from the usual pitch by this many degrees, to see the horizon and the sky. */
   tilt = 0
   /** No tilting here (a room). */
-  level = false
+  get level(): boolean {
+    return this.levelled
+  }
+  set level(on: boolean) {
+    if (on === this.levelled) return
+    this.levelled = on
+    // (out again one looks the way one did)
+    if (on) this.leftOutside = this.straighten()
+    else {
+      this.turned += this.leftOutside
+      this.leftOutside = 0
+    }
+  }
+  private levelled = false
   private tiltNow = 0
   private floor = 0
   /** Height of the ground at (x, z): looking up, the camera stays above it. */
@@ -203,18 +241,23 @@ export class IsoCamera {
   view: ViewMode = 'top'
   /** How far the view from the eyes is blended in (0…1); 0 in a room and during a shot. */
   eyeShown = 0
+  /** Where the eyes of who is followed are now (world); null: nobody knows, `eyeHeight` over the focus then. */
+  eyesAt: Readonly<Vector3> | null = null
+  /** Whose they are: the figure as it is drawn. */
+  seenBy: Object3D | null = null
   setView(mode: ViewMode): void {
-    // (the other views know only the four quarters: the nearest one to where the eyes looked)
+    // (another view starts straight: the nearest of the four to where one looked)
     if (mode !== 'eye') {
-      this.quarter += Math.round(this.eyeTurn / 90)
-      this.eyeTurn = this.eyePitch = 0
+      this.straighten()
+      this.leftOutside = this.eyePitch = 0
     }
     this.view = mode
     this.tilt = viewTilt(mode, this.cfg.pitch, this.cfg.minPitch)
   }
 
   tiltBy(degrees: number): void {
-    this.tilt = MathUtils.clamp(this.tilt + degrees, 0, Math.max(0, this.cfg.pitch - this.cfg.minPitch))
+    const { pitch, minPitch, maxPitch } = this.cfg
+    this.tilt = MathUtils.clamp(this.tilt + degrees, Math.min(0, pitch - maxPitch), Math.max(0, pitch - minPitch))
   }
 
   /** The lowest pitch (radians) at which nothing of the ground comes between the camera and `look`. */
@@ -244,7 +287,21 @@ export class IsoCamera {
     return Math.min(c.seeOver, Math.max(base, MathUtils.radToDeg(Math.atan(need))))
   }
 
+  /** To this one of the four views (0…3, and round again), the short way. */
+  face(quarter: number): void {
+    const from = this.quarter + this.turned / 90
+    this.quarter = quarter + Math.round((from - quarter) / 4) * 4
+    this.turned = this.leftOutside = 0
+  }
+
+  /** To the next of the four views that way (from the eyes: a quarter turn from where they look). */
   rotate(steps: number): void {
+    if (!steps) return
+    if (this.turned && !this.fromEyes) {
+      const at = this.turned / 90
+      this.quarter += steps > 0 ? Math.floor(at + 1e-6) : Math.ceil(at - 1e-6)
+      this.turned = 0
+    }
     this.quarter += steps
   }
 
@@ -314,7 +371,7 @@ export class IsoCamera {
     const shown = w > 0 ? this.zoomNow * Math.pow(s.zoom / this.zoomNow, w) : this.zoomNow
     this.viewYaw = this.yaw + w * (((((s.yaw - this.yaw) % 360) + 540) % 360) - 180)
     this.tiltNow += ((this.level ? 0 : this.tilt) - this.tiltNow) * (1 - Math.exp(-c.tiltSmoothing * dt))
-    const base = Math.max(c.minPitch, c.pitch - this.tiltNow)
+    const base = MathUtils.clamp(c.pitch - this.tiltNow, c.minPitch, Math.max(c.pitch, c.maxPitch))
     this.shownZoom = shown
     const half = c.viewSize / 2 / shown
     this.halfHeight = half
@@ -325,12 +382,13 @@ export class IsoCamera {
     this.viewDistance = dist
     this.viewTarget.copy(this.target)
     // tilted up: the focus sinks in the picture, the sky comes in over it; hills don't get in between
-    const up = c.pitch > c.minPitch ? this.tiltNow / (c.pitch - c.minPitch) : 0
+    const up = c.pitch > c.minPitch ? Math.max(0, this.tiltNow) / (c.pitch - c.minPitch) : 0
     this.viewTarget.y += up * up * half * c.skyLift
     const floor = this.tiltNow > 0.5 ? Math.min(c.pitch, MathUtils.radToDeg(this.clearPitch(yaw, dist))) : 0
     this.floor += (floor - this.floor) * (1 - Math.exp(-c.tiltSmoothing * dt))
-    // (looked up on purpose, one sees what one sees)
-    const over = this.tiltNow > 0.5 ? base : this.pitchOver(yaw, dist, base)
+    // (looked up on purpose, one sees what one sees; a few degrees are only the hand's)
+    const sky = MathUtils.smoothstep(this.tiltNow, c.seeOverTilt / 2, c.seeOverTilt)
+    const over = sky < 1 ? MathUtils.lerp(this.pitchOver(yaw, dist, base), base, sky) : base
     if (!this.over.x) this.over.x = base
     spring(this.over, over, c.seeOverTime, dt)
     const usual = Math.max(base, this.floor, this.over.x)
@@ -372,7 +430,11 @@ export class IsoCamera {
     if (e > 0) {
       const fx = -Math.sin(yaw)
       const fz = -Math.cos(yaw)
-      const eye = this.eyeAt.set(this.target.x + fx * c.eyeAhead, this.target.y + c.eyeHeight, this.target.z + fz * c.eyeAhead)
+      const eye = this.eyeAt
+      if (this.eyesAt) eye.copy(this.eyesAt)
+      else eye.set(this.target.x, this.target.y + c.eyeHeight, this.target.z)
+      eye.x += fx * c.eyeAhead
+      eye.z += fz * c.eyeAhead
       const up = MathUtils.degToRad(this.eyePitch)
       const reach = c.eyeReach * Math.cos(up)
       const ahead = this.eyeLook.set(eye.x + fx * reach, eye.y + c.eyeReach * Math.sin(up), eye.z + fz * reach)

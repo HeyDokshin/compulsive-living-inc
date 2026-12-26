@@ -24,6 +24,7 @@ import {
   t,
 } from '@sdk'
 import { meantSlots, meantStack } from '@shared/lostItems'
+import { onLand } from '@shared/onLand'
 import {
   refinish,
   addItems,
@@ -44,6 +45,7 @@ import { setupAside } from './aside'
 import { Config } from './config'
 import { setupGround, type TossOptions } from './ground'
 import { setupHeldViews } from './heldView'
+import { readyDrops } from './ready'
 import { DockTools, HeldHud } from './pockets'
 import { Pockets, type Carried } from './pocketsWindow'
 import { scatterShells } from './shells'
@@ -151,7 +153,7 @@ export interface InventoryService {
   readonly version: ReadonlySignal<number>
 }
 
-/** What furniture not yet set out looks like (`ItemDef.ground.parcel`). */
+/** What furniture not yet set out looks like on the ground (`ItemDef.ground.parcel`). */
 const PARCEL = 'items:parcel'
 
 export default definePlugin({
@@ -163,7 +165,7 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const items = api.registry('items')
-    /** The model seen on the ground and in the hands: the item's own, or a parcel for things set out somewhere. */
+    /** The model seen on the ground: the item's own, or a parcel for things set out somewhere. */
     const shownModel = (id: string) => {
       const def = items.get(id)
       return def?.ground?.parcel ? PARCEL : def?.model
@@ -531,7 +533,8 @@ export default definePlugin({
       run: ([tag]) => (tag ? items.tagged(tag) : items.all()).map((i) => `${i.id.padEnd(22)} ${i.name}  ×${i.stack}`).join('\n'),
     })
 
-    setupHeldViews(api, cfg, shownModel, PARCEL)
+    setupHeldViews(api, cfg)
+    readyDrops(api, cfg.startingKit, shownModel, PARCEL)
     setupAside(api, cfg.aside)
   },
 
@@ -540,7 +543,7 @@ export default definePlugin({
     const service = api.services.get('items:inventory')
     const scatter = () => {
       for (const e of [...api.entities.query('item')]) api.entities.despawn(e)
-      scatterShells(api, cfg.shells, service)
+      scatterShells(api, onLand(api.placement.land, cfg.shellsPer1000), service)
     }
     // First visit only: restored saves (and hot reloads) already have their items on the ground.
     if (!api.save.loaded && ![...api.entities.query('item')].length) scatter()

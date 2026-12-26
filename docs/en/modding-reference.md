@@ -67,8 +67,8 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `decor:pieces`, `decor:patterns`, `decor:finishes` | furniture, rare patterns, finishes |
 | `crafting:recipes` | recipes |
 | `kitchen:dishes`, `farm:crops` | cooking and growing |
-| `collection:species` | fish, bugs, fossils, minerals |
-| `garden:species`, `nature:trees` | flowers and trees |
+| `collection:species` | fish, bugs, fossils, minerals (`zones` of a bug: where it is met more often) |
+| `garden:species`, `nature:trees` | flowers and trees (`places` of a tree: how well it does in each zone of a new island) |
 | `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers |
 | `villagers:lines`, `villagers:questions`, `villagers:requests` | what they say and ask for |
 | `stories:arcs`, `stories:chapters` | neighbours' stories |
@@ -133,23 +133,25 @@ A model's front faces the last row of each layer. Files from [MagicaVoxel](https
 }
 ```
 
-Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `flame` (fire: it shines by day as well), `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
+Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `linen` (fine thread: ribbon, muslin), `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `peel` (pored rind: an orange, a lemon), `flame` (fire: it shines by day as well), `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
 
 | Shape | Fields |
 |---|---|
 | `board` (board, beam, leg) | `from`, `to` (the grain runs along it), `size: [width, thickness]` (width is level; along x for an upright one), `end` (the size at `to`), `roll` (degrees), `bend` (how far its middle is bent), `edge`, `uneven` (0: machine-made) |
-| `turned` (anything round) | `at`, `along`, `profile: [[radius, along the axis], …]` up the outside and down the inside, `smooth`, `edge`, `sides`, `flat`, `oval: [across, up]`, `ribs: { count, depth }` |
-| `tube` (handle, wire, branch) | `path`, `r` (one radius, or several along it), `smooth` (default `true`), `closed`, `sides` |
+| `turned` (anything round) | `at`, `along`, `profile: [[radius, along the axis], …]` up the outside and down the inside, `smooth`, `edge`, `sides`, `flat`, `oval: [across, up]`, `ribs: { count, depth }` (`count: 1`: one crease down its front), `over` |
+| `tube` (handle, wire, branch) | `path`, `r` (one radius, or several along it), `smooth` (default `true`), `closed`, `sides`, `over` |
 | `cushion` | `at` (middle of its underside), `size: [width, height, depth]`, `corner`, `puff`, `dent`, `piping` (a palette letter), `turn` |
 | `sheet` (cloth, paper) | `strips: 'aba'`, `corners` (top left, top right, bottom right, bottom left, from outside), `sag`, `folds: { count, depth }`, `scallop`, `curl` (per corner), `thickness`, `rows`, `face` (a picture all over its outside) |
-| `leaf` | `at`, `length`, `width`, `yaw`, `rise`, `curl`, `cup`, `outline`: `blade`, `leaf`, `petal`, `heart` |
+| `leaf` | `at`, `length`, `width`, `yaw`, `rise`, `curl`, `cup`, `outline`: `blade`, `leaf`, `petal`, `heart`; `over` |
 | `panel` (sign, door, plate) | `at` (the outline's 0, 0), `size: [width, height]` with `round` (one number, or bottom left, bottom right, top right, top left), or `outline` counterclockwise; `thick`, `edge`, `grain`, `turn`, `face` (a picture), `margin` |
 | `group` | `at`, `turn` (degrees), `shapes` |
 
 Every shape but `group` takes `tone`, and every one but `group` and `sheet` a palette letter, `key`. Any shape takes `mirror: 'x' | 'z' | 'xz'`, `repeat: { count, step, turn, about }` and `needs: 'my_mod:note'` (the picture it comes with, see below).
 
+- `over: { key, from, to, side? }` on `turned`, `tube` and `leaf`: a second colour that comes in along the shape, none before `from`, all of it by `to` (0: its start, 1: its end; both may lie beyond them). `side` (degrees, 0: the front, 90: the right) keeps it to one side, as a blush on a peach. The material stays that of `key`.
 - `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass. In the `palette` of an item or an entity `'own'` instead of a colour keeps the model's.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
+- `cut: { door: { outline, level, from, to, hinge, open, hole, hollow } }`: the same for a model from a file (`mesh`): a piece is cut out of it along a convex outline (voxels from where it stands; seen from the front, or from above when `level`). `open` is how far it turns, `hole: { deep, wall, floor, glow, sill, mouth }` is what is seen behind it. The game opens pieces named `door…` for whoever goes in, and `lid` of a storage piece. `mesh.shutters: true` says that the last boxes of the mesh are shutters: they shut at night.
 - `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
 
 A piece's light at night is `glow: { color, size, x, y, z, flicker }`; `x`, `y`, `z` say where in the thing it is (blocks from the middle of its foot, the front to `+z`; 0, 1, 0 by default).
@@ -288,6 +290,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
 | `api.render.weather.lean(x, z, rotY, y, out)` | how far the wind has a plant over at `y` blocks up it, so that what sits on it goes along |
 | `api.render.warmUp(seconds?)` | gets what you have just put on the island ready to be drawn, before the camera goes there |
+| `api.render.rehearse(root, models?)` | gets a room ready to be drawn while the player is still outside: its lamps make every shader program in it another one; `rooms:kit.rehearse(spec, furniture)` does it from a room's description |
 | `scenes:play.play(id, opts)` | a cutscene. It waits for the end of the one playing now; `interrupt: true` skips that one (up to SDK 3 it always did) |
 | `scenes:play.tell({ topic, teller, script, key, order, facts, vars, stage })` | news for the player, told once they are free. All that one teller has to say is one scene (`scenes:told`; the event `scenes:started` names its `scripts`). `facts`: `what` it is about, `done`, and the `place` the camera shows. Give rewards before, not after |
 | `cutscene:talk.show(place \| null)`, `away` | in the middle of a conversation: the speaker points, and the camera flies to `{ x, y, z, reach, height, front, bothWays }` (`bothWays`: from behind it looks as good); `null` brings it back |
@@ -300,7 +303,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 
 Common events: `session:created` (a new island), `session:started` (any island is ready), `time:hour`, `time:day`, `time:season`, `interaction:performed`, `world:blockChanged`, `interior:changed`.
 
-Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick` (which cell a point of the ground under the pointer means; `passed` lists the empty cells the ray went through), `interaction:resolve`, `world:beforeSetBlock`, `entity:beforeSpawn`, `light:adjust`.
+Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick` (which cell a point of the ground under the pointer means; `passed` lists the empty cells the ray went through), `interaction:resolve`, `world:beforeSetBlock`, `entity:beforeSpawn`, `light:adjust`, `interior:way` (somebody sets out for a room: how many seconds the way is seen before the screen is covered).
 
 ### World
 
@@ -309,6 +312,7 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.world.getBlock(x, y, z)` / `setBlock(x, y, z, id)` | read and change blocks |
 | `api.world.surfaceY(x, z)` | height of the ground |
 | `api.placement.find({ x, z }, spec)` | a free place near a point, away from buildings and edges |
+| `api.placement.keep(id, cells)` | no building the game places goes to these cells while there is room elsewhere (`null`: no longer) |
 | `api.walk.path(from, spec)` | a walkable route |
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
 | `api.render.models.voxel(id, { weather, far })` | `weather: true`: snow, rain and lamplight fall on it as on an entity outdoors; `far: true`: the light copy of a `made` model, for a building seen from far away |
@@ -316,6 +320,8 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.render.models.eachEyes(fn)` | the eyes and mouth of characters from files: `pose` has `brow` (−1…1), `round` (a mouth like an "o", 0…1) and `curve` (−1 sad … 1 smiling) besides the lids, the look and `talk`; `height` is how high the eyes are. The model says where they are: `skinned.eyes` and `skinned.mouth: { at, wide, drawn, color, lip, cat }` — with `drawn` the game draws the shut mouth too, on bare skin |
 | `api.render.models.readyToDissolve(thing)` | makes, in the background, the look with holes that `dissolve(thing, share)` uses; resolves when it can begin without a stutter |
 | `api.render.models.skinned(view).head(turn, up)` | turn a character's head (degrees); `null` lets it go |
+| `api.render.models.skinned(view).slide(on)` / `.tire(share)` | the feet slide along with the body (a skid) / a slouching, tired walk (0…1) |
+| `api.render.models.breadth(model)` | how much room a character takes as it stands (half, blocks): `side` with its arms, `front` before and behind it — `skinned.wide` in its model; the player goes round it that far off |
 | `api.render.camera.shot(seconds)` | a shot of your own: `target`, `zoom`, `pitch`, `yaw`, `clip`; `indoors: true` cuts away what is near in a room too, `clear` is how far to each side of the focus (blocks) crowns open |
 | `api.render.weather.dryUnder({ x0, z0, x1, z1, top } \| null)` | under a roof of glass: neither snow nor rain on what stands there lower than `top`. One place on the island; the snow on the ground is `snow:cover`'s |
 | `api.services.find('meadow:cover')?.cleared(id, cells \| null)` | no wild grass or flowers in these cells of the island (`x + z · sizeX`), a set under your own name: a bed, boards, anything that lies there and blocks nobody. `null` brings back what grew |
@@ -324,6 +330,8 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.render.models.together([{ object, paint?, shadow? }])` | the same for things on bones: `object` is what `rig` gave you. It stays in the scene and you move its bones as before; `obj.userData.dispose()` when you are done |
 | `api.render.models.solid(model)` | the faces of a thing (`Solid`: corners in blocks, three to a triangle), to find places on it: how thick a trunk is, where a flower ends |
 | `api.render.ground.shade(x, y, z, radius, opacity)` | a soft round shadow for this frame, under a small thing that is no entity |
+
+A fish's model has `fish` instead of `layers`: a body by the outline of its species (`back`, `belly`, `wide` along its length), gills, scales, marks, fins of rays and eyes (`src/engine/models/fish.ts`; `tools/models/fish.py` writes them). A fish of `layers` swims and is caught as well. `models.still(things, { light: true })` and `models.voxel(id, { far: true })` draw its light copy.
 
 An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feelers on bones (`src/engine/models/insect.ts`; `tools/models/insects.py` writes them). Drawn by `models.voxel` it stands still; by `models.rig` every leg has bones of its own (`legR0`, `shinR0`, `footR0`). A rig's part can be `hidden` until you show it (wings under a beetle's cases) and has `turn`, how it is turned at rest. `winged: true` gives the still model the wings of the rig with the same id.
 

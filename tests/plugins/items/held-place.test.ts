@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
 import { Group, Vector3 } from 'three'
 import { ItemDefSchema } from '../../../src/engine/items/defs'
+import { madeCorners } from '../../helpers/made'
 import { heldPlace, heldTip, toolRecoil, wristLag } from '../../../src/plugins/items/held'
 
 const GRIP = [2.5, 8.2, 1.5] as const
@@ -28,24 +29,29 @@ it('holds a thing without a grip by its foot', () => {
   expect(p.reach).toBeCloseTo(12 * 0.7)
 })
 
-it('draws the tools three times as fine, in plain voxels, as tall as they were (to a sixteenth)', () => {
+it('draws the tools of shapes, as tall as they were in voxels (to a sixteenth), with the handle in the fist', () => {
   const read = (pack: string) => ModelDefSchema.array().parse(JSON5.parse(readFileSync(`content/${pack}/models.json5`, 'utf8')))
+  const held = (pack: string) => ItemDefSchema.array().parse(JSON5.parse(readFileSync(`content/${pack}/items.json5`, 'utf8')).entries)
   const defs = [...read('items'), ...read('balloons')]
+  const items = [...held('items'), ...held('balloons')]
   const was: Record<string, number> = {
     'core:shovel': 12,
-    'landscaping:big_shovel': 14,
+    'landscaping:big_shovel': 15,
     'core:axe': 12,
     'core:net': 12,
     'core:fishing_rod': 13,
-    'core:watering_can': 6,
-    'balloons:slingshot': 10,
+    'core:watering_can': 5.5,
+    'balloons:slingshot': 9.5,
   }
   for (const [id, tall] of Object.entries(was)) {
     const d = defs.find((m) => m.id === id)!
-    expect(d.scale, id).toBeCloseTo(1 / 48)
-    expect(d.style, id).toBe('blocks')
-    expect(d.layers!.length, id).toBeGreaterThan(tall * 2)
-    expect(d.layers!.length, id).toBeLessThanOrEqual(tall * 3 + 3)
+    const { corners, min, size } = madeCorners(d)
+    const cell = d.scale * 16
+    expect(Math.abs(size[1] * cell - tall), id).toBeLessThan(0.7)
+    // a ring of the handle is round the grip: something of the thing on every side of it, near
+    const [x, y, z] = items.find((i) => i.model === id)!.held!.grip!
+    const near = corners.map((p) => p.map((v, k) => (v - min[k]!) * cell)).filter((p) => Math.abs(p[1]! - y) < 3 && Math.hypot(p[0]! - x, p[2]! - z) < 1.1)
+    for (const [axis, at] of [[0, x], [2, z]] as const) for (const side of [-1, 1]) expect(near.some((p) => (p[axis]! - at) * side > 0.05), `${id} ${axis} ${side}`).toBe(true) // prettier-ignore
   }
 })
 
@@ -58,10 +64,9 @@ it('keeps all four authored grips at the palm through tool lag and recoil and me
     const item = items.find((d) => d.id === id)!
     const model = defs.find((d) => d.id === item.model)!
     const hold = item.held!
-    const layers = model.layers!
-    const sx = layers[0]![0]!.length
-    const pivot = [sx / 2, 0, layers[0]!.length / 2] as const
-    const info = { size: [sx, layers.length, layers[0]!.length] as const, pivot, scale: model.scale }
+    const { corners, min, size } = madeCorners(model)
+    const pivot = [-min[0], -min[1], -min[2]] as const
+    const info = { size, pivot, scale: model.scale }
     const scale = 0.9
     const place = heldPlace(hold.grip, info, scale)
     const palm = new Group()
@@ -81,7 +86,10 @@ it('keeps all four authored grips at the palm through tool lag and recoil and me
         const expected = new Vector3(...hold.tip).multiplyScalar(1 / place.size).sub(new Vector3(...pivot))
         const tip = new Vector3(...heldTip(place, scale, pivot, hold.tip))
         expect(holder.localToWorld(tip).distanceTo(mesh.localToWorld(expected))).toBeLessThan(1e-6)
-        expect(hold.tip[1]).toBeCloseTo((layers.map((layer) => layer.some((row) => row.includes('p'))).lastIndexOf(true) + 1) / 3)
+        // the end of the pole itself: its topmost corners are round it
+        const end = corners.filter((c) => c[1] > min[1] + size[1] - 0.1).map((c) => c.map((v, k) => (v - min[k]!) * model.scale * 16))
+        expect(end.length).toBeGreaterThan(3)
+        for (const c of end) expect(Math.hypot(c[0]! - hold.tip[0]!, c[1]! - hold.tip[1]!, c[2]! - hold.tip[2]!)).toBeLessThan(0.2)
       }
     }
   }

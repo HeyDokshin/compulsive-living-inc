@@ -22,9 +22,12 @@ import { GroundReader, standing } from './ground'
 import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
 import { lilyReach } from './lilies'
 import { hash } from './noise'
+import { piecesOf, type PlaceRules, type Spot } from './places'
+import { placeRules, spotsOf } from './placesConfig'
 import { Plots, type Growth } from './plots'
 import { MEADOW_MIGRATIONS, type MeadowSave } from './save'
-import { lawnEdges, Kind, KINDS, STRIDE, Took } from './scatter'
+import { Kind, KINDS, Took } from './kinds'
+import { lawnEdges, STRIDE } from './scatter'
 import { MeadowView } from './view'
 
 registerStrings('en', {
@@ -79,6 +82,8 @@ export default definePlugin({
     let density = -1
     let grass = -1
     let hills = -1
+    /** The island's places and landmarks, once looked at (none: an island from before there were any). */
+    let land: { of: Uint8Array; kinds: string[] } | null | undefined
     /** Snow lies about: the wildflowers are over. */
     let withered = false
 
@@ -97,6 +102,13 @@ export default definePlugin({
       },
     })
 
+    /** What the places of the island make of the meadow. */
+    const placed = (g: GroundReader['ground']): { byPlace?: PlaceRules[]; spots?: Spot[] } => {
+      const zones = api.services.find('terrain:zones')
+      if (land === undefined) land = zones ? piecesOf(g.sizeX, g.sizeZ, zones.zoneAt) : null
+      g.place = land?.of
+      return land ? { byPlace: placeRules(cfg, land.kinds, api.world.seed), spots: spotsOf(cfg, zones!.landmarks()) } : {}
+    }
     const lay = (plot: number, meadow: Plots['meadows'][number]) => view.lay(plot, meadow, fresh)
     const rebuild = () => {
       dirty = false
@@ -114,6 +126,7 @@ export default definePlugin({
         ground.edges = lawnEdges(ground, taken, ground.edges)
       }
       const date = api.time.now()
+      const { byPlace, spots } = placed(ground)
       view.turf(density, grass)
       const growth: Growth = {
         seed: api.world.seed,
@@ -135,11 +148,16 @@ export default definePlugin({
           turf: view.turfBlades > 0 ? throughYear(cfg.turf.year, date.month, date.day) : 0,
           plumes: throughYear(cfg.plumes.year, date.month, date.day),
           withered: withered ? cfg.blooms.snow.stalks : undefined,
+          byPlace,
+          spots,
+          mushrooms: throughYear(cfg.places.mushrooms.year, date.month, date.day),
+          bloomModels: cfg.blooms.models.length,
+          shrubModels: cfg.bushes.models.length,
         },
       }
       const plots = new Plots(ground.sizeX, ground.sizeZ, cfg.region)
       plots.all()
-      view.begin(plots, withered)
+      view.begin(plots, withered, !!byPlace)
       plots.grow(ground, growth, lay)
       grown = { reader, plots, growth }
     }
@@ -246,10 +264,12 @@ export default definePlugin({
       planted.clear()
       growing.clear()
       settle = true
+      land = undefined
       soon()
     })
     api.events.on('session:started', () => {
       settle = true
+      land = undefined
       soon()
     })
     // the grass grows overnight (also the nights one was away; a date set back takes nothing)
@@ -410,7 +430,7 @@ export default definePlugin({
         if (!grown) return 'no meadow yet'
         const n = Array.from({ length: KINDS }, () => 0)
         for (const m of grown.plots.meadows) m.counts.forEach((c, k) => (n[k]! += c))
-        return `tufts ${n[Kind.Tuft]}, clover ${n[Kind.Clover]}, pebbles ${n[Kind.Pebble]}, shells ${n[Kind.Shell]}, reeds ${n[Kind.Reed]}, lilies ${n[Kind.Lily]}, bushes ${n[Kind.Bush]}, flowers ${n[Kind.Bloom]} in ${flowering()} cells, turf ${n[Kind.Turf]} × ${view.turfBlades} blades, gone to seed ${n[Kind.Plume]}, growing back ${growing.size}`
+        return `tufts ${n[Kind.Tuft]}, clover ${n[Kind.Clover]}, pebbles ${n[Kind.Pebble]}, shells ${n[Kind.Shell]}, reeds ${n[Kind.Reed]}, lilies ${n[Kind.Lily]}, bushes ${n[Kind.Bush]}, flowers ${n[Kind.Bloom]} in ${flowering()} cells, turf ${n[Kind.Turf]} × ${view.turfBlades} blades, gone to seed ${n[Kind.Plume]}, ferns ${n[Kind.Fern]}, mushrooms ${n[Kind.Mushroom]}, irises ${n[Kind.Iris]}, beach grass ${n[Kind.Marram]}, moss ${n[Kind.Moss]}, growing back ${growing.size}`
       },
     })
   },

@@ -1,5 +1,16 @@
 import type { SceneUniforms } from '../render/SceneUniforms'
-import { Box3, Group, Vector3, type AnimationClip, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
+import {
+  Box3,
+  Group,
+  Vector3,
+  type AnimationClip,
+  type Bone,
+  type Material,
+  type Mesh,
+  type MeshStandardMaterial,
+  type Object3D,
+  type SkinnedMesh,
+} from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
@@ -17,6 +28,7 @@ import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './s
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds } from './skinKinds'
 import { furGeometry, furLayers, SkinFur, type FurNow } from './skinFur'
+import type { OwnHead } from '../render/ownHead'
 import { createSkinFace, restingEyes } from '../render/skinFace'
 import { skinSurface } from '../render/skinSurface'
 
@@ -31,6 +43,8 @@ const STEADY = 0.045
 const WEAR_REACH = 0.25
 /** Where the eyes are, more or less, in a file that doesn't say (its units). */
 const EYE_LEVEL = 1.4
+/** What the bone the head turns on is called: in the game's own files, and in Mixamo's. */
+const HEADS = ['spine005', 'mixamorigHead', 'Head']
 
 /**
  * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, face and materials, shared
@@ -89,6 +103,11 @@ export class SkinnedLibrary {
     return group
   }
 
+  /** The room it takes as it stands (`skinned.wide`), without waiting for its file; null: no such character. */
+  wide(id: string): Readonly<{ side: number; front: number }> | null {
+    return this.models.get(id)?.skinned?.wide ?? null
+  }
+
   /** Put the character into its view once its file is there. */
   private fill(id: string, group: Group, anim: Anim, part?: (slot: string) => Object3D | undefined): void {
     const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
@@ -110,6 +129,7 @@ export class SkinnedLibrary {
       }
       const face = t.face?.()
       const own: Material[] = []
+      const headBone = t.neck && body.getObjectByName(t.neck.bone)
       const mine = (m: Material): Material => {
         m.userData.own = true
         own.push(m)
@@ -134,6 +154,7 @@ export class SkinnedLibrary {
         if ((o as Mesh).isMesh) {
           o.castShadow = true
           if (isSkinned(o as Mesh)) castAs(o as Mesh, 'skinned')
+          if (isSkinned(o as Mesh) && headBone && face) face.uniforms.uHeadBone.value = Math.max(0, (o as SkinnedMesh).skeleton.bones.indexOf(headBone as Bone))
           const coat = face && t.coats?.get((o as Mesh).material)
           if (coat) {
             ;(o as Mesh).material = mine(coat.make(face))
@@ -151,6 +172,11 @@ export class SkinnedLibrary {
         fur.add(skin, coat.fur!, mine(coat.make(face!, layers)), layers)
       }
       group.userData.skinFur = fur
+      if (headBone && face) {
+        const { at } = t.neck!
+        const cut = face.uniforms.uNeck.value.set(at.x, at.y, at.z, 0)
+        group.userData.head = { bone: headBone, eyes: t.scale * (t.eyeLevel - at.y), show: (on) => (cut.w = on ? 0 : 1) } satisfies OwnHead
+      }
       if (face) this.eyes.add(eyes)
       addHandSocket(body, t)
       group.add(body)
@@ -208,7 +234,7 @@ export class SkinnedLibrary {
         const m = o as Mesh
         if (!m.isMesh) return
         const src = m.material as MeshStandardMaterial
-        setKinds(m.geometry, src.map, this.light ? undefined : k.surfaces)
+        setKinds(m.geometry, src.map, k.surfaces, this.light)
         const coat: Coat = { make: (face, fur) => skinSurface(this.uniforms, src, face, fur), fur: null }
         // (this one keeps the pictures for all of them, and frees them with the template)
         m.material = coat.make(plain)
@@ -252,6 +278,7 @@ export class SkinnedLibrary {
       const idle = clips.get(roles.idle ?? 'idle')
       const scale = k.height / Math.max(0.01, size.y)
       const palms = palmsOf(scene, scale)
+      const neck = HEADS.map((name) => scene.getObjectByName(name)).find((o) => o)
       for (const [name, move] of Object.entries(moves)) {
         if (root) clips.set(name, buildMove(name, move, scene, root, idle, palms))
         hits[name] = move.hit * move.seconds
@@ -303,6 +330,7 @@ export class SkinnedLibrary {
         scale,
         sole: bounds.min.y,
         eyeLevel: k.eyes ? (k.eyes.left[1] + k.eyes.right[1]) / 2 : bounds.min.y + EYE_LEVEL,
+        neck: neck && { bone: neck.name, at: neck.getWorldPosition(new Vector3()) },
         soles,
         roles,
         walkPace: k.walkPace,

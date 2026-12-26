@@ -10,7 +10,7 @@ import { bankLean, definePlugin } from '@sdk'
 import type { RockClearance } from './clearance'
 import { Config } from './config'
 import { BoulderField, type Rect } from './field'
-import { emptyGround, readGround, widen } from './ground'
+import { emptyGround, readGround, readPlaces, widen } from './ground'
 import { REACH, type Lay } from './sites'
 import { rockShape } from './rockShape'
 import { BouldersView } from './view'
@@ -43,6 +43,8 @@ export default definePlugin({
     /** The pieces to draw anew: all in one frame when the island is new, a piece a frame after a change. */
     const stale = new Set<number>()
     let atOnce = true
+    /** Cells of worn ground, as last heard. */
+    let trodden = new Uint8Array(0)
     /** The big stones on dry land, by their cells: the height one stands at beside them, and how wide they are. */
     const inTheWay = new Map<number, { y: number; r: number }>()
     // (not by the size of the world: asked from inside a room too, when a place on the island is looked for)
@@ -71,7 +73,9 @@ export default definePlugin({
         if (now) for (const key of field.change(now)) stale.add(key)
       } else {
         const ground = emptyGround(sizeX, sizeZ)
+        readPlaces(api, cfg, ground)
         readGround(api, cfg, ground, { x0: 0, z0: 0, x1: sizeX, z1: sizeZ })
+        trodden = new Uint8Array(sizeX * sizeZ)
         if (field) for (const key of field.pieces.keys()) stale.add(key)
         field = new BoulderField(ground, lay(), cfg.region)
         for (const key of field.pieces.keys()) stale.add(key)
@@ -132,6 +136,19 @@ export default definePlugin({
       dirty = true
     }
     api.events.on('world:blockChanged', ({ x, z }) => near(x, z, x + 1, z + 1))
+    // a trail is trodden (or laid, a moment after a new island is there), or grows over: no stone lies on one
+    api.events.on('trails:changed', () => {
+      const trails = api.services.find('trails:wear')
+      if (!field || !trails) return
+      const { sizeX, sizeZ } = field.ground
+      for (let z = 0; z < sizeZ; z++)
+        for (let x = 0; x < sizeX; x++) {
+          const on = trails.at(x, z) >= cfg.keepWorn ? 1 : 0
+          if (trodden[x + z * sizeX] === on) continue
+          trodden[x + z * sizeX] = on
+          near(x, z, x + 1, z + 1)
+        }
+    })
     // what is put there or taken away, too: a stone makes way for a table, and comes back
     const standing = api.entities.query('blocker', 'transform')
     const moved = ({ blocker: b, transform: t }: { blocker: { w?: number; d?: number }; transform: { x: number; z: number } }) =>

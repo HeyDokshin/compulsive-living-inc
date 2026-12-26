@@ -11,8 +11,8 @@ export interface LampCellsSettings {
   /** Cells along a side of the grid, and the blocks it spans. */
   cells: number
   span: number
-  /** The graphics setting for lamps' light: 0 switches it off, whichever way lamps are chosen. */
-  lights: number
+  /** The graphics setting for lamps' light on the island: 0 switches it off, whichever way lamps are chosen. */
+  island: number
 }
 
 /** The island's lamps as textures its materials read: which lamps reach each cell of ground, and the lamps themselves (see lampGrid.ts). */
@@ -23,7 +23,7 @@ export class LampCells {
 
   update(lamps: LampList, focus: { x: number; y: number; z: number }, s: LampCellsSettings, brightness: number, outdoors: boolean): void {
     const u = this.uniforms
-    if (!outdoors || s.mode === 'top' || s.lights <= 0) {
+    if (!outdoors || s.mode === 'top' || s.island <= 0) {
       u.uLampGrid.value.w = 0
       return
     }

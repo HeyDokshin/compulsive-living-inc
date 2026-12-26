@@ -17,6 +17,7 @@ import {
   type InteractionContext,
   type RegistryEntry,
 } from '@sdk'
+import { onLand } from '@shared/onLand'
 import { breedColor, type BreedRule } from './genetics'
 import { bredWild } from './wild'
 
@@ -77,7 +78,11 @@ const COLOR_NAMES: Record<string, string> = {
 const Config = z.object({
   /** Chance per day that a watered flower with a watered neighbour of its species gives a new one. */
   breedChance: z.number().min(0).max(1).default(0.45).meta({ label: 'breed chance', step: 0.05 }),
-  wildPatches: z.number().int().min(0).max(40).default(7).meta({ label: 'wild patches', step: 1 }),
+  /** On an island with zones: how readily a patch comes up in each (0: never, 1: always). */
+  wildZones: z
+    .record(z.string(), z.number().min(0).max(1))
+    .default({ green: 0.25, meadow: 1, wood: 0.12, orchard: 0.5, wetland: 0.25, heights: 0.3, dunes: 0 }),
+  wildPatchesPer1000: z.number().min(0).max(20).default(1.11).meta({ label: 'wild patches per 1000 cells', step: 0.01 }),
   /** Breeding stops when this many flowers are on the island. */
   maxFlowers: z.number().int().min(10).max(2000).default(400).meta({ label: 'max flowers', step: 10 }),
   /** Wild flowers are over while more snow than this (0…1, the season's) lies on the island, and back when it is under `back`. */
@@ -121,13 +126,17 @@ const flowerName = (s: Species, color: string) =>
   })
 const flowerItem = (s: Species, color: string) => `garden:${s.short}_${color}`
 const seedsItem = (s: Species) => `garden:seeds_${s.short}`
+/** The picture on its packet of seeds: `<pack>:packet_<short>` among the `drawings`; one that nobody drew is plain paper. */
+const packetOf = (s: Species) => ({ [PACKET]: `${s.id.split(':')[0]}:packet_${s.short}` })
+/** The picture the packet's model has (content/garden/models.json5). */
+const PACKET = 'garden:packet_tulip'
 
 export default definePlugin({
   id: 'garden',
   version: '0.1.0',
   description: 'Цветы: сорвать, посадить, полить, вывести новые цвета',
   dependsOn: ['items'],
-  optionalDependsOn: ['weather', 'nature', 'seasons'],
+  optionalDependsOn: ['weather', 'nature', 'seasons', 'terrain'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -172,6 +181,7 @@ export default definePlugin({
             name: phrase(() => t('Семена: {name}', { name: t(s.name).toLowerCase() })),
             stack: 10,
             model: 'garden:seeds',
+            palette: packetOf(s),
             pictures: flowerItem(s, s.base[0]!),
             tags: ['garden:seeds'],
             price: cfg.price.seeds,
@@ -240,10 +250,14 @@ export default definePlugin({
       const rand = seededRandom(api.world.seed ^ 0xf10e)
       const all = species.all()
       if (!all.length) return
-      for (let p = 0, tries = 0; p < cfg.wildPatches && tries < 500; tries++) {
+      const patches = onLand(api.placement.land, cfg.wildPatchesPer1000)
+      const zones = api.services.find('terrain:zones')
+      for (let p = 0, tries = 0; p < patches && tries < 800; tries++) {
         const cx = 6 + Math.floor(rand() * (api.placement.sizeX - 12))
         const cz = 6 + Math.floor(rand() * (api.placement.sizeZ - 12))
         if (wildAt(cx, cz) === null) continue
+        const zone = zones?.zoneAt(cx, cz)
+        if (zone && rand() >= (cfg.wildZones[zone] ?? 1)) continue
         const s = all[p % all.length]!
         const color = s.base[Math.floor(rand() * s.base.length)]!
         let n = 0

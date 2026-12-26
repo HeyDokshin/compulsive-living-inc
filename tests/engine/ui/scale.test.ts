@@ -11,6 +11,14 @@ const cfg = new ConfigService()
 const { autoScale } = cfg.define('engine', EngineConfigSchema, 'engine').ui
 
 describe('the size of the interface', () => {
+  it('never uses a container’s units as they are: Safari enlarges them twice (`--ui-cq`)', () => {
+    const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f))
+    const bare = files.flatMap((f) =>
+      (readFileSync(resolve(SRC, f), 'utf8').match(/\d+cq(?:w|h|i|b|min|max)\b(?! \* var\(--ui-cq\))[^;]{0,30}/g) ?? []).map((m) => `${f}: ${m}`),
+    )
+    expect(bare.filter((m) => !m.startsWith('engine/ui/scale.ts'))).toEqual([])
+  })
+
   const auto = (w: number, h: number) => uiScaleFor('auto', w, h, autoScale)
 
   it('grows with a big window, and is the drawn size in a small one', () => {

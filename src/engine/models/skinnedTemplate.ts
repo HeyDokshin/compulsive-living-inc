@@ -202,9 +202,20 @@ const JAR: Turns = {
   upper_armL: [-6, 0, 0],
   forearmL: [-5, 0, 0],
 }
+/** The shoulders dropped, the back round, the arms hanging in front. */
+const TIRED: Turns = {
+  spine001: [5, 0, 0],
+  spine002: [8, 0, 0],
+  spine004: [4, 0, 0],
+  spine005: [7, 0, 0],
+  shoulderR: [0, 0, 5],
+  shoulderL: [0, 0, -5],
+  upper_armR: [-13, 0, 3],
+  upper_armL: [-13, 0, -3],
+}
 /** Everything laid over the clips, but for what a model brings itself (`hold`, `grab`). */
 export const OWN_LAYS: Record<Exclude<Lay, 'hold' | 'grab'>, Turns> = {
-  ...{ breath: BREATH, lean: LEAN, pitch: PITCH, glance: GLANCE, lift: LIFT, sway: SWAY, jar: JAR },
+  ...{ breath: BREATH, lean: LEAN, pitch: PITCH, glance: GLANCE, lift: LIFT, sway: SWAY, jar: JAR, tired: TIRED },
 }
 
 /** What undoes the right hand's turn when standing with the overlays `over` on. */

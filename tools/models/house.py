@@ -26,6 +26,13 @@ HOUSES = {
 # the top of each house's chimney (voxels from its least corner, as the game fits the mesh): smoke leaves from there.
 # Found as the highest narrow column on the roof, in a map of the mesh's heights.
 CHIMNEYS = {1: [18.4, 29.9, 10.4], 2: [5.4, 37.4, 14.6], 3: [6.5, 34.2, 13.5]}
+# the door that turns apart from the wall and the hall seen behind it (`cut`, see docs/06-modding.md): voxels from the
+# middle of the house, read off a picture of its front with its depths
+DOORS = {
+    1: "cut: { door: { outline: [[-2.9, 2.3], [2.8, 2.3], [2.85, 7.6], [2.5, 9.3], [1.95, 10.1], [1, 10.7], [0.2, 10.95], [-0.9, 10.8], [-2, 10.2], [-2.75, 9.1], [-2.9, 8]], from: 9.6, to: 10.5, hinge: [-2.9, 0, 10.16], open: [0, 1.25, 0], hole: { deep: 7, wall: '#c9a27a', floor: '#7a5236', glow: 0.5 } } },",
+    2: "cut: { door: { outline: [[-1.1, 2.4], [5, 2.4], [5, 9.6], [4.75, 10.3], [4.1, 11.1], [2.8, 11.75], [1.2, 11.8], [0.1, 11.4], [-0.75, 10.6], [-1.1, 9.6]], from: 11, to: 11.9, hinge: [5, 0, 11.36], open: [0, -1.25, 0], hole: { deep: 7, wall: '#c9a27a', floor: '#7a5236', glow: 0.5 } } },",
+    3: "cut: { door: { outline: [[-6.85, 2.35], [-3.2, 2.35], [-3.2, 10.2], [-6.85, 10.2]], from: 5.3, to: 6.15, hinge: [-6.85, 0, 5.8], open: [0, 1.25, 0], hole: { deep: 7, wall: '#d8bd98', floor: '#7a5236', glow: 0.5, sill: 2 } } },",
+}
 # the windows light up at dusk this brightly (1 = as a bare lamp): their glass is painted lit already
 WINDOW_LIGHT = 0.6
 
@@ -154,7 +161,7 @@ with open(OUT, 'w') as f:
         palette = json.dumps({'a': 'own', 'b': 'own', 'c': shutters})
         paint = f"paint: {{ pattern: 'a', glow: 'b', light: {WINDOW_LIGHT} }}"
         f.write(f"  {{\n    id: 'house:house_{level}',\n    scale: 0.125,\n    palette: {palette},\n")
-        f.write(f"    mesh: {{ file: '{file}', node: 'house', lod: 'house_lod', size: {size}, {paint} }},\n    lights: {lamp},\n")
+        f.write(f"    mesh: {{ file: '{file}', node: 'house', lod: 'house_lod', size: {size}, shutters: true, {paint} }},\n    {DOORS[level]}\n    lights: {lamp},\n")
         f.write(f"    smoke: {json.dumps([CHIMNEYS[level]])},\n  }},\n")
     f.write(mailbox() + '\n')
     for m in models:

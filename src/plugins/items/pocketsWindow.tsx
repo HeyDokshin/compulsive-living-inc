@@ -218,7 +218,7 @@ const useStyle = pageStyle(`
 .cl-bag-head .cl-heading { flex: 1; padding: 4px 14px; }
 /* the cells are as large as the frame lets all of them be */
 .cl-frame-in:has(> .cl-bag-cells) { overflow: visible; container-type: size; }
-.cl-bag-cells { --cl-gap: 10px; --cl-cell: clamp(40px, min((100cqw - 20px - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns), (100cqh - var(--cl-word, 58px) - (var(--cl-rows) - 1) * var(--cl-gap)) / var(--cl-rows)), 124px);
+.cl-bag-cells { --cl-gap: 10px; --cl-cell: clamp(40px, min((100cqw * var(--ui-cq) - 20px - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns), (100cqh * var(--ui-cq) - var(--cl-word, 58px) - (var(--cl-rows) - 1) * var(--cl-gap)) / var(--cl-rows)), 124px);
   margin: auto; padding: 10px; }
 .cl-bag-grid { display: grid; grid-template-columns: repeat(var(--cl-columns), var(--cl-cell)); gap: var(--cl-gap); justify-content: center; }
 .cl-bag-cells h3, .cl-bag-cells h3:first-child { margin: 12px 4px 6px; line-height: 20px; }
@@ -236,7 +236,7 @@ const useStyle = pageStyle(`
   .cl-bag .cl-frame { flex: none !important; }
   .cl-bag .cl-frame:has(.cl-look) { order: -1; flex: 1 !important; }
   .cl-frame-in:has(> .cl-bag-cells) { container-type: inline-size; height: auto; }
-  .cl-bag-cells { --cl-gap: 6px; --cl-cell: min((100cqw - 8px - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns), 9.2 * var(--ui-vh)); padding: 4px; }
+  .cl-bag-cells { --cl-gap: 6px; --cl-cell: min((100cqw * var(--ui-cq) - 8px - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns), 9.2 * var(--ui-vh)); padding: 4px; }
   .cl-bag-head .cl-heading { padding: 4px 10px; }
 }
 /* (a low upright phone: the cells take most of it) */

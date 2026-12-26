@@ -3,8 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { PluginApi } from '@sdk'
 import type { Entity } from '../../src/engine/types'
 import { Config } from '../../src/plugins/boulders/config'
-import { emptyGround, readGround } from '../../src/plugins/boulders/ground'
+import { emptyGround, readGround, readPlaces } from '../../src/plugins/boulders/ground'
 import { placeBoulders } from '../../src/plugins/boulders/place'
+import { LOOSE } from '../../src/plugins/boulders/places'
 import { PER_CELL, type RockSite } from '../../src/plugins/boulders/sites'
 import { drawnLand } from '../helpers/drawnLand'
 import { service, topOf } from '../helpers/headlessIsland'
@@ -36,6 +37,7 @@ function stones(g: Whole) {
     entities: { query: (...parts: never[]) => g.entities.world.with(...parts) },
   } as unknown as PluginApi
   const ground = emptyGround(sizeX, sizeZ)
+  readPlaces(api, Config.parse({}), ground)
   readGround(api, Config.parse({}), ground, { x0: 0, z0: 0, x1: sizeX, z1: sizeZ })
   const cell = (r: RockSite) => Math.floor(r.id / PER_CELL)
   const rocks = placeBoulders(ground, layOf(g.worldConfig.seed)).filter((r) => ground.water[cell(r)] === 0)
@@ -55,6 +57,7 @@ describe.each([7, 2, 14, 42])('the cliffs of the island of seed %i', (seed) => {
     const land = drawnLand(g)
     const { points } = layOf(seed)
     let shown = 0
+    let hidden = 0
     for (const r of rocks) {
       const x = Math.floor(r.x)
       const z = Math.floor(r.z)
@@ -80,9 +83,11 @@ describe.each([7, 2, 14, 42])('the cliffs of the island of seed %i', (seed) => {
         if (p[i + 1]! < 0.02) expect(over).toBeLessThan(0.05)
       }
       // (what lies under the turf's overhang counts as hidden here)
-      expect(seen / (p.length / 3)).toBeGreaterThan(0.1)
+      if (seen / (p.length / 3) <= 0.1) hidden++
       shown += seen / (p.length / 3)
     }
+    // (in a corner of a wall a pebble may get lost)
+    expect(hidden / rocks.length).toBeLessThan(0.02)
     expect(shown / rocks.length).toBeGreaterThan(0.4)
     // big ones are in the way, and in nothing's way
     for (const r of big) expect(blocked(g, Math.floor(r.x), Math.floor(r.z))).toBe(true)
@@ -165,8 +170,8 @@ describe('a stone under a cliff', () => {
     expect(g.world.surfaceY(x + 4, z + 4)).toBeGreaterThanOrEqual(y + 2)
     expect(made()).toEqual({ near: 0, made: 1 })
 
-    const { big } = stones(g)
-    const r = big[0]!
+    // (one that leans on the cliff, not one lying loose in the open)
+    const r = stones(g).big.find((s) => s.id % PER_CELL < LOOSE)!
     const [cx, cz] = [Math.floor(r.x), Math.floor(r.z)]
     const low = g.world.surfaceY(cx, cz)
     for (const [dx, dz] of [

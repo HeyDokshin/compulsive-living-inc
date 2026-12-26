@@ -24,6 +24,7 @@ import nature from '../../src/plugins/nature'
 import projects from '../../src/plugins/projects'
 import shop from '../../src/plugins/shop'
 import storage from '../../src/plugins/storage'
+import terrain from '../../src/plugins/terrain'
 import villagers from '../../src/plugins/villagers'
 import { Entities } from '../../src/engine/ecs/Entities'
 import { EventBus } from '../../src/engine/events/EventBus'
@@ -32,6 +33,7 @@ import { Registry } from '../../src/engine/registry/Registry'
 import { componentVersions, restoreEntities } from '../../src/engine/save/codec'
 import { fakeGame, nothing } from '../helpers/fakeApi'
 import { upgrade, type Saver } from '../helpers/saves'
+import { encodeRuns } from '../../src/shared/runs'
 import type { Migrations } from '../../src/engine/save/versions'
 import { ROOT } from '../architecture/sources'
 
@@ -88,6 +90,7 @@ const TESTED: Record<string, string> = {
   projects: 'tests/integration/save-migrations.test.ts',
   shop: 'tests/integration/save-migrations.test.ts',
   storage: 'tests/integration/save-migrations.test.ts',
+  terrain: 'tests/integration/save-migrations.test.ts',
   treasure: 'tests/integration/finds-plugins.test.ts',
   villagers: 'tests/integration/save-migrations.test.ts',
   workshops: 'tests/plugins/workshops/workshops.test.ts',
@@ -136,6 +139,13 @@ describe('saves of older versions', () => {
     const v4 = { residents: {}, nextArrival: 3, news: [], past: { 'villagers:rue': { points: 40, met: true } }, tourists: { queue: [], here: null, next: -1 } }
     saver.load(upgrade(saver, JSON.parse(JSON.stringify(v4)), 4))
     expect(JSON.parse(JSON.stringify(saver.save())).past['villagers:rue']).toEqual({ points: 40, met: true, house: false })
+  })
+
+  it('terrain: the water stays what it was; an island from before zones has none', () => {
+    const { fromV1 } = saverOf(terrain)
+    // (three cells of sea, two of a river, one of a pond)
+    const old = { kinds: encodeRuns(Uint8Array.of(0, 0, 0, 1, 1, 2)), cells: 6 }
+    expect(fromV1(old)).toEqual({ ...old, zones: '', landmarks: [] })
   })
 
   it('projects: a trail stays built and all its planks lie; from now on each may be taken up', () => {
@@ -451,5 +461,22 @@ describe('saves of older versions', () => {
     expect(def.opts?.version).toBe(2)
     const old = { species: 'garden:tulip', color: 'red', watered: 3, planted: 2 }
     expect(def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old))))).toEqual({ ...old, wild: false })
+  })
+
+  it('nature: a tree from before there were old ones is the tree it was', () => {
+    const g = fakeGame()
+    const defs: Record<string, { schema: { parse(v: unknown): unknown }; opts?: { version?: number; migrations?: Record<number, (d: unknown) => unknown> } }> =
+      {}
+    Object.assign(g.api, {
+      testing: false,
+      save: { hasData: true, register: () => {} },
+      config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+      components: { define: (name: string, schema: never, opts?: never) => void (defs[name] = { schema, opts }) },
+    })
+    g.load(nature as never)
+    const def = defs.tree!
+    expect(def.opts?.version).toBe(2)
+    const old = { kind: 'nature:oak', stage: 2, fruit: 1, fruitDay: 3, growDay: 12, wood: 2, woodDay: 4, native: true }
+    expect(def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old))))).toEqual(old)
   })
 })

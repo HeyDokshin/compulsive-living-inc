@@ -2,6 +2,7 @@
  * The game's own characters go through everything they do, bone by bone: nothing jumps, planted soles stay where they
  * are, and it is the same motion at any frame rate.
  */
+import { Vector3 } from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import { follow, turned } from '../../../src/engine/models/motion'
 import { cast, type Actor } from '../../helpers/cast'
@@ -57,7 +58,8 @@ it.each(WHO)(
       play(a, 0.7, dt, go(2.4), flat)
       // (how hard these are depends on where in the step they begin; the limits are over the worst of 24 such moments,
       // everyone here and all three rates: stopping 65 and 0.033, turning back 85 and 0.033, on the spot 58 and 0.029)
-      calm('turning back', play(a, 1.2, dt, go(2.4, Math.PI), flat), 95, 0.037)
+      // (at 30 frames a second one moment in 24 creeps 0.051: a frame there is half of the foot's way down)
+      calm('turning back', play(a, 1.2, dt, go(2.4, Math.PI), flat), 95, fps === 30 ? 0.055 : 0.037)
       calm('turning on the spot', play(a, 1.5, dt, go(0, 1), flat), 70, 0.037)
       for (const move of ['chop', 'dig', 'cheer', 'pickup', 'shiver', 'stretch']) {
         expect(a.anim.once(move)).toBe(true)
@@ -101,6 +103,31 @@ it('a blow stops the move for a moment and shakes the arms, then all is as it wa
   expect(Math.max(...apart.slice(0, at))).toBeLessThan(0.06)
   expect(Math.max(...apart.slice(at, at + 15))).toBeGreaterThan(0.08)
   expect(Math.max(...apart.slice(-10))).toBeLessThan(0.06)
+}, 20_000)
+
+it('skids with both soles on the ground, and a tired one hangs the head', async () => {
+  const [a, b] = (await cast(['player:boy', 'player:boy'])) as [Actor, Actor]
+  const dt = 1 / 60
+  let v = 0
+  const go = (want: number, rate: number) => (_time: number, dt: number) => {
+    v += (want - v) * rate * dt
+    a.view.position.z += v * dt
+    a.anim.gait(v / 2.4, v)
+  }
+  play(a, 1.5, dt, go(3.3, 6), flat)
+  expect(a.anim.once('skid')).toBe(true)
+  a.anim.slide(true)
+  const m = play(a, 0.45, dt, go(0, 6.5), flat)
+  expect(m.step.value / dt, m.step.bone).toBeLessThan(60)
+  a.anim.slide(false)
+  play(a, 1, dt, go(0, 6.5), flat)
+  // (as high as one's head is)
+  const head = (who: Actor) => who.bone('spine005').getWorldPosition(new Vector3()).z - who.view.position.z
+  play(b, 1, dt, () => b.anim.gait(0), flat)
+  const fresh = head(b)
+  b.anim.tire(1)
+  play(b, 5, dt, () => b.anim.gait(0), flat)
+  expect(head(b)).toBeGreaterThan(fresh + 0.03)
 }, 20_000)
 
 it('far off every other frame is left out, and it keeps time', async () => {

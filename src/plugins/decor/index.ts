@@ -863,10 +863,10 @@ function setupGlow(
         l.halo.material.opacity = Math.min(1, n * flicker)
         const shines = l.halo.material.opacity > 0.01 && shown
         l.halo.visible = shines && api.render.inView(x, y, z, glow.size)
-        // light on the room: real where there are lamp lights, else painted pools (only in rooms:
-        // outside the ground is uneven and the sky is wide)
+        // its light: on the island every level lights the ground by it; in rooms it is real where there are lamp
+        // lights, else painted pools (the floor is level there)
         const lights = api.render.lights.max > 0
-        if (lights && shines) {
+        if (shines && (lights || here === null)) {
           api.render.lights.add(x, y, z, l.color, l.halo.material.opacity * cfg.lampLight, glow.size * cfg.lampLightReach)
         }
         const pools = !lights && shown && here !== null && cfg.lampPool > 0 && shines

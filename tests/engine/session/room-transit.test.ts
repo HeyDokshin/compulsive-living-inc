@@ -37,7 +37,7 @@ function game(warm: () => Promise<void>, painted: Promise<boolean> = Promise.res
     materialTextures: { ready: () => painted },
     scheduler: {},
     camera: { snap: () => {}, roomZoom: () => null },
-    hooks: { tap: () => {} },
+    hooks: { tap: () => {}, run: (_: string, wait: number) => wait },
     sessions: { saves: { register: () => {} }, session: { name: '' } },
     world: { island, use: () => {} },
     audio: { setEcho: () => {} },

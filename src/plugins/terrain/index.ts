@@ -1,7 +1,8 @@
 /**
- * Island generator: flat island with raised land (`world.tier` blocks high) → rivers with waterfalls → ponds → beaches → voxels.
+ * Island generator: a plan of the whole island (outline, hills, water, landmarks, zones) → land on two levels → rivers with
+ * waterfalls → ponds → bridges → beaches and soils → voxels.
  * Every step is an entry in the `worldgen` registry, so other plugins can add steps between these
- * (orders 100…400), replace one (`registry.modify(id, s => ({ ...s, run }))`) or switch it off.
+ * (orders 50…400), replace one (`registry.modify(id, s => ({ ...s, run }))`) or switch it off.
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.
  */
 import { decodeRuns, encodeRuns } from '@shared/runs'
@@ -15,11 +16,11 @@ import {
   type PluginApi,
   type SurfaceRect,
 } from '@sdk'
-import { Config, connect, ponds, rivers, seaBedY, seaEdges, seaRing, shape, tileRects, surface, td, voxels, type TerrainData, type WaterKind } from './gen'
+import { Config, type Landmark, seaBedY, seaEdges, seaRing, STEPS, tileRects, type TerrainData, type WaterKind, type ZoneKind, ZONES } from './gen'
 import { visualWaterLevels, waterDepths } from './waterCells'
-import { generatedKinds, KINDS, kindsFromBlocks, sameIsland } from './waterMap'
+import { generatedKinds, KINDS, kindsFromBlocks } from './waterMap'
 
-export type { ElevationLayout, IslandArchetype, TerrainData, WaterKind } from './gen'
+export type { IslandPlan, Landmark, LandmarkKind, Silhouette, TerrainData, WaterKind, ZoneKind } from './gen'
 
 export interface TerrainWater {
   /** Kind of water in a column, or null when the column has no water on top. */
@@ -30,9 +31,28 @@ export interface TerrainWater {
   setObstacles?(source: string, obstacles: readonly WaterObstacle[]): void
 }
 
+/** What the land of the island is by its places. */
+export interface TerrainZones {
+  /** The kind of place a column is in; null: in the sea, off the island, or on an island made before there were zones. */
+  zoneAt(x: number, z: number): ZoneKind | null
+  /** What the island is remembered by, the biggest first (none on an island made before there were zones). */
+  landmarks(): readonly Landmark[]
+}
+
+/** What a save keeps of the generation: what the blocks do not tell. */
+interface Saved {
+  /** Kinds of water, a byte a column in runs; '' and no cells: not known. */
+  kinds: string
+  cells: number
+  /** Numbers of `ZONES`, the same way; '': the island has no zones. */
+  zones: string
+  landmarks: Landmark[]
+}
+
 declare module '@sdk' {
   interface Services {
     'terrain:water': TerrainWater
+    'terrain:zones': TerrainZones
   }
 }
 
@@ -46,42 +66,7 @@ export default definePlugin({
     api.config.onChange(() => api.world.regenerateSoon())
     const steps = api.registry('worldgen')
 
-    steps.register({
-      id: 'terrain:shape',
-      order: 100,
-      description: 'Island mask and terraced height levels',
-      run: (ctx) => shape(ctx, cfg),
-    })
-    steps.register({
-      id: 'terrain:rivers',
-      order: 200,
-      description: 'Rivers from the highlands to the sea, with waterfalls',
-      run: (ctx) => rivers(ctx, cfg),
-    })
-    steps.register({
-      id: 'terrain:ponds',
-      order: 210,
-      description: 'Small ponds on flat ground',
-      run: (ctx) => ponds(ctx, cfg),
-    })
-    steps.register({
-      id: 'terrain:paths',
-      order: 250,
-      description: 'Stairs between terraces and bridges over rivers until the island is walkable',
-      run: (ctx) => connect(ctx, cfg),
-    })
-    steps.register({
-      id: 'terrain:surface',
-      order: 300,
-      description: 'Grass, beaches and river beds',
-      run: (ctx) => surface(ctx, cfg),
-    })
-    steps.register({
-      id: 'terrain:voxels',
-      order: 400,
-      description: 'Write columns (surface, soil, rock) and water into the world',
-      run: (ctx) => voxels(ctx, cfg),
-    })
+    for (const { id, order, description, run } of STEPS) steps.register({ id, order, description, run: (ctx) => run(ctx, cfg) })
 
     // Backdrop only — nothing is generated out there: a flat sea and sea bed drawn around the world.
     let sea: ReturnType<PluginApi['render']['blockSurface']>[] = []
@@ -126,37 +111,52 @@ export default definePlugin({
     let last: TerrainData | undefined
     /** What water every column of the island holds (numbers of `KINDS`); null: not known yet. */
     let kinds: Uint8Array | null = null
-    api.registry('worldgen').register({
+    /** The zone of every column (numbers of `ZONES`); null: the island has none. */
+    let zones: Uint8Array | null = null
+    let landmarks: readonly Landmark[] = []
+    /** How many columns across the map of zones is. */
+    let across = 0
+    /** No house goes up in the clearing of the old tree: one walks there for the tree. */
+    const keepClear = () => {
+      const open = landmarks.filter((l) => l.kind === 'old_tree')
+      api.placement.keep(api.id, open.length ? (x, z) => open.some((l) => Math.hypot(x + 0.5 - l.x, z + 0.5 - l.z) < l.r) : null)
+    }
+    api.onDispose(() => api.placement.keep(api.id, null))
+    // (before the steps of what grows and stands there, which ask for the zones)
+    steps.register({
       id: 'terrain:stats',
-      order: 999,
-      description: 'Remember the kinds of water, and island stats for the `island` command',
+      order: 450,
+      description: 'Remember the kinds of water, the zones and the landmarks',
       run: (ctx) => {
         last = ctx.data.terrain as TerrainData | undefined
         kinds = last ? generatedKinds(last) : null
+        zones = last?.plan.zones ?? null
+        landmarks = last?.plan.landmarks ?? []
+        across = ctx.sizeX
+        keepClear()
       },
     })
     const liquids = api.registry('blocks')
     const isLiquid = (id: string) => liquids.isTagged(id, '#core:liquid')
-    /** What today's generator makes of the seed. */
-    const sketched = () =>
-      api.world.sketch((ctx) => {
-        shape(ctx, cfg)
-        rivers(ctx, cfg)
-        ponds(ctx, cfg)
-      })
     /** The kinds of water; of an island whose save has none they are worked out, once. The world has to be the island. */
     const known = (): Uint8Array => {
       const { sizeX, sizeZ } = api.world
-      if (kinds?.length === sizeX * sizeZ) return kinds
-      const cells = waterDepths(api.world, isLiquid)
-      const sketch = sketched()
-      const same = sameIsland(td(sketch), sketch.heightMap, cells, cfg.sameIsland)
-      return (kinds = same ? generatedKinds(td(sketch)) : kindsFromBlocks(cells, sizeX, sizeZ))
+      if (kinds?.length !== sizeX * sizeZ) kinds = kindsFromBlocks(waterDepths(api.world, isLiquid), sizeX, sizeZ)
+      return kinds
     }
-    api.save.register<{ kinds: string; cells: number }>({
-      version: 1,
-      save: () => (kinds ? { kinds: encodeRuns(kinds), cells: kinds.length } : { kinds: '', cells: 0 }),
-      load: (d) => void (kinds = d.cells ? decodeRuns(d.kinds, d.cells) : null),
+    api.save.register<Saved>({
+      version: 2,
+      // 2: zones and landmarks; an island from before has none
+      migrations: { 1: (old) => ({ ...(old as { kinds: string; cells: number }), zones: '', landmarks: [] }) },
+      save: () => ({ kinds: kinds ? encodeRuns(kinds) : '', cells: kinds?.length ?? 0, zones: zones ? encodeRuns(zones) : '', landmarks: [...landmarks] }),
+      load: (d) => {
+        last = undefined
+        kinds = d.cells ? decodeRuns(d.kinds, d.cells) : null
+        zones = d.zones ? decodeRuns(d.zones, d.cells) : null
+        landmarks = d.landmarks
+        across = 0
+        keepClear()
+      },
     })
     // (now the world is the island, also when the save was made in a room: later it may not be)
     api.events.on('save:loaded', () => void known())
@@ -167,6 +167,15 @@ export default definePlugin({
       if (!isLiquid(api.world.getBlock(x, y, z))) return null
       return KINDS[known()[x + z * api.world.sizeX]!]!
     }
+    api.services.provide('terrain:zones', {
+      zoneAt: (x, z) => {
+        across ||= api.placement.sizeX
+        if (!zones || x < 0 || z < 0 || x >= across || z * across >= zones.length) return null
+        const zone = ZONES[zones[Math.floor(x) + Math.floor(z) * across]!]
+        return zone && zone !== 'none' ? zone : null
+      },
+      landmarks: () => landmarks,
+    })
     let map: WaterCharacter | null = null
     const geometry = new Map<string, readonly WaterObstacle[]>()
     let dirty = true,
@@ -277,16 +286,20 @@ export default definePlugin({
 
     api.commands.register({
       name: 'island',
-      description: 'Остров: площадь, лестницы, мосты, проходимость',
+      description: 'Остров: размер, форма, мосты, достопримечательности и зоны',
       run: () => {
-        const cells = api.world.sizeX * api.world.sizeZ
-        last ??= td(sketched()) // a loaded island was not generated now
-        const f = last?.landFraction ?? 0
-        return (
-          `world ${api.world.sizeX}×${api.world.sizeZ}, land ${(f * 100).toFixed(1)}% ≈ ${Math.round(f * cells)} cells` +
-          `, shape ${last?.archetype ?? '?'}, layout ${last?.elevation ?? '?'}, falls ${last?.waterfalls ?? 0}\n` +
-          `stairs ${last?.stairsBuilt ?? 0}, bridges ${last?.bridgesBuilt ?? 0}, walkable regions ${last?.regions ?? '?'}`
-        )
+        const { sizeX, sizeZ } = api.placement
+        const cells = new Map<string, number>()
+        for (const z of zones ?? []) if (z) cells.set(ZONES[z]!, (cells.get(ZONES[z]!) ?? 0) + 1)
+        return [
+          `world ${sizeX}×${sizeZ}, ${api.placement.land} cells to stand on`,
+          // (what only generating it tells)
+          last && `outline ${last.plan.silhouette}, falls ${last.plan.waterfalls}, bridges ${last.bridgesBuilt}, walkable regions ${last.regions}`,
+          landmarks.length && `landmarks ${landmarks.map((l) => `${l.kind} ${l.x},${l.z}`).join('; ')}`,
+          zones ? `zones ${[...cells].map(([id, n]) => `${id} ${n}`).join(', ')}` : 'no zones (made before 0.94)',
+        ]
+          .filter(Boolean)
+          .join('\n')
       },
     })
 

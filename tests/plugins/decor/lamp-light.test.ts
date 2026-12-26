@@ -4,8 +4,8 @@ import decor from '../../../src/plugins/decor'
 import { EVEN, ISLAND, sunlit, WINTER, type Sun } from '../../helpers/sunlit'
 
 /** How bright a street lantern's light is at an hour. */
-function lantern(hour: number, sun: Sun): number {
-  const { g, systems, lamps } = sunlit(hour, sun)
+function lantern(hour: number, sun: Sun, lampLights?: number): number {
+  const { g, systems, lamps } = sunlit(hour, sun, lampLights)
   g.load(decor as never)
   const lamp = {
     id: 'decor:lamp',
@@ -26,6 +26,11 @@ describe('a street lantern', () => {
   it('is out at noon and shines at midnight', () => {
     expect(lantern(12, EVEN)).toBe(0)
     expect(lantern(0, EVEN)).toBeGreaterThan(0.5)
+  })
+
+  it('lights the ground at the lowest level too, where rooms have only painted pools of light', () => {
+    expect(lantern(0, EVEN, 0)).toBeGreaterThan(0.5)
+    expect(lantern(12, EVEN, 0)).toBe(0)
   })
 
   it('shines after an early winter sunset, long before 18:00 on the clock', () => {

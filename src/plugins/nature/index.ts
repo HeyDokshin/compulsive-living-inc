@@ -4,15 +4,21 @@
  * with fossils. Trees change color with the seasons. Everything advances on `time:day`, including days
  * missed while away. Trees on an expedition's islet are the same entities at the islet's coordinates.
  */
-import { definePlugin, nearDrop, z, type Entity, type InteractionContext, type RegistryEntry, type Season, phrase, registerStrings, t as tr } from '@sdk'
+import { definePlugin, z, type Entity, type InteractionContext, type Season, phrase, registerStrings, t as tr } from '@sdk'
 import { Config } from './config'
+import { SEASON_CANOPY, type TreeKind, TreeSchema } from './kinds'
 import { liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
-import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
-import { feet, freeCellsAround } from './cells'
+import { cellRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
+import { beforeDoors, feet, freeCellsAround } from './cells'
 import { setupFelling } from './felling'
+import { setupMornings } from './mornings'
 import { treeMotion } from './motion'
 import english from './nature.en.json'
+import { type Planned, scatter } from './scatter'
 import { treeSize } from './size'
+import { setupWood } from './wood'
+
+export type { TreeKind } from './kinds'
 
 // English under the Russian text: trees, saplings and what lies on the ground
 registerStrings('en', english)
@@ -21,43 +27,9 @@ registerStrings('en', english)
 export interface Trees {
   /** The item a kind bears, if any. */
   fruitOf(kind: string): string | undefined
-  /** Put a grown wild tree in a cell, with 0…3 fruit on it; it is saved like any other. `native`: can't be felled. */
-  grow(kind: string, at: { x: number; y: number; z: number }, opts?: { native?: boolean }): Entity | null
+  /** Put a grown wild tree in a cell, with 0…3 fruit on it; it is saved like any other. `native`: can't be felled; `old`: nor can this, and it is far bigger. */
+  grow(kind: string, at: { x: number; y: number; z: number }, opts?: { native?: boolean; old?: boolean }): Entity | null
 }
-
-export interface TreeKind extends RegistryEntry {
-  name: string
-  fruitItem?: string
-  /** Never the fruit an island is full of: a rare tree here and there. */
-  exotic: boolean
-  /** Grows only away from home (on an expedition's islet): at home, only where one plants it. */
-  away: boolean
-  /** Shaking it may bring a stick down: how likely, once a day. */
-  stick?: { chance: number }
-  fruitModel?: string
-  sapling?: string
-  /** Rigs it may look like (one by where it stands). */
-  looks: string[]
-  /** How often it grows wild, beside the other kinds without fruit (0 = never by itself). */
-  weight: number
-  /** Canopy palette per season (chars l, d, h). */
-  seasons?: Partial<Record<Season, Record<string, string>>>
-}
-
-const Canopy = z.record(z.string(), z.string()).optional()
-const TreeSchema = z.looseObject({
-  id: z.string(),
-  name: z.string(),
-  fruitItem: z.string().optional(),
-  exotic: z.boolean().default(false),
-  away: z.boolean().default(false),
-  stick: z.object({ chance: z.number().min(0).max(1) }).optional(),
-  fruitModel: z.string().optional(),
-  sapling: z.string().optional(),
-  looks: z.array(z.string()).default([]),
-  weight: z.number().min(0).default(0),
-  seasons: z.object({ spring: Canopy, summer: Canopy, autumn: Canopy, winter: Canopy }).optional(),
-})
 
 declare module '@sdk' {
   interface Components {
@@ -66,6 +38,8 @@ declare module '@sdk' {
     digSpot?: Record<string, never>
     /** What a felled tree leaves. */
     stump?: Record<string, never>
+    /** Wood that lies there: a fallen log, driftwood. */
+    log?: Record<string, never>
   }
   interface GameEvents {
     /** A blow of a shovel or an axe broke something off a rock (`at`: where it landed). */
@@ -77,24 +51,6 @@ declare module '@sdk' {
   interface Services {
     'nature:trees': Trees
   }
-}
-
-// l, d, h: the leaves' colours, most of them and the deeper and lighter ones among them; tint: how far a tree's own
-// colours lean to these (0…1); fill: how full the crown is
-// (0…1). Crowns stay whole all year: a tree is one closed shell with no boughs inside, so a thinned crown shows
-// torn holes and crumbs, not bare boughs; a kind may still thin its own (`seasons` in its def)
-const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  // (blossom, with young green leaves among it)
-  spring: { l: '#f6cfdb', d: '#9cc468', h: '#fff1f3', tint: '0.92', fill: '1' },
-  summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478', tint: '0.3', fill: '1' },
-  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '1' },
-  // (what is white on them in winter is the snow itself)
-  winter: { l: '#6f8f66', d: '#4c6b50', h: '#8aa67c', tint: '0.7', fill: '1' },
-}
-
-interface Planned {
-  trees: Array<{ x: number; y: number; z: number; kind: string }>
-  rocks: Array<{ x: number; y: number; z: number }>
 }
 
 export default definePlugin({
@@ -109,10 +65,13 @@ export default definePlugin({
     // a tree's sizes at each stage of growth, worked out again only when the panel changes them
     let grown = treeSize(cfg.treeScale, cfg.shape, 2)
     let young = treeSize(cfg.treeScale, cfg.shape, 1)
+    let old = treeSize(cfg.treeScale, cfg.shape, 2, cfg.planting.old)
     const size = (stage: number) => (stage === 1 ? young : grown)
+    const sizeOf = (t: TreeState | undefined) => (t?.old ? old : size(t?.stage ?? 2))
     api.config.onChange(() => {
       grown = treeSize(cfg.treeScale, cfg.shape, 2)
       young = treeSize(cfg.treeScale, cfg.shape, 1)
+      old = treeSize(cfg.treeScale, cfg.shape, 2, cfg.planting.old)
       refreshAll()
     })
     const rules = (): GrowthRules => ({ daysPerStage: cfg.daysPerStage, fruitDays: cfg.fruitDays, fruitMax: cfg.fruitMax, woodPerDay: cfg.woodPerDay })
@@ -134,11 +93,15 @@ export default definePlugin({
         cuts: z.number().int().optional(),
         stickDay: z.number().optional(),
         native: z.boolean().optional(),
+        old: z.boolean().optional(),
       }),
+      // 2: trees of old age; those from before are none
+      { version: 2, migrations: { 1: (was) => was } },
     )
     api.components.define('rock', z.object({ hits: z.number().int(), day: z.number() }))
     api.components.define('digSpot', obj)
     api.components.define('stump', obj)
+    api.components.define('log', obj)
 
     // Trees and rocks carry a `blocker` component: the engine makes characters walk around them.
     const blocked = {
@@ -150,7 +113,7 @@ export default definePlugin({
     api.hooks.tap('movement:round', (r, { x, z }) => {
       if (r) return r
       const e = api.world.blockerAt(x, z)
-      return e?.tree || e?.stump ? size(2).trunk : e?.rock ? cfg.girth.rock : r
+      return e?.tree || e?.stump ? sizeOf(e.tree).trunk : e?.rock ? cfg.girth.rock : r
     })
     const cellKey = (x: number, z: number) => `${x},${z}`
     /** On the home island (not an islet's tree). */
@@ -174,18 +137,18 @@ export default definePlugin({
           ? { shape: 'rig', ref: 'nature:sapling', size: [1, 1, 1], color: '#ccc', anchor: 'bottom', palette, instanced: true }
           : {
               shape: 'rig',
-              ref: (at && kind && lookAt(kind.looks, Math.floor(at.x), Math.floor(at.z))) || 'nature:tree',
+              ref: (t.old && kind?.aged?.look) || (at && kind && lookAt(kind.looks, Math.floor(at.x), Math.floor(at.z))) || 'nature:tree',
               size: [1, 1, 1],
               color: '#ccc',
               anchor: 'bottom',
-              scale: size(t.stage).scale,
+              scale: sizeOf(t).scale,
               palette,
               // all trees in a few draw calls (a shaken one sways in its batch: api.render.views.tilt)
               instanced: true,
               parts: { fruitA: show(1), fruitB: show(2), fruitC: show(3) },
             }
-      if (t.stage > 0 && e.blobShadow) e.blobShadow.radius = size(t.stage).shade
-      e.name = kind ? (t.stage < 2 ? phrase(() => tr('{name} (молодое)', { name: tr(kind.name) })) : kind.name) : 'Дерево'
+      if (t.stage > 0 && e.blobShadow) e.blobShadow.radius = sizeOf(t).shade
+      e.name = kind ? (t.old && kind.aged ? kind.aged.name : t.stage < 2 ? phrase(() => tr('{name} (молодое)', { name: tr(kind.name) })) : kind.name) : 'Дерево'
       api.render.views.refresh(e)
     }
     /** A stump is as big as the tree was. */
@@ -257,71 +220,24 @@ export default definePlugin({
     const wildKinds = () => kinds.all().filter((k) => !k.fruitItem && k.weight > 0)
 
     // --- world generation ---------------------------------------------------------------------
-    let planned: Planned = { trees: [], rocks: [] }
+    let planned: Planned = { trees: [], wood: [], rocks: [] }
     api.registry('worldgen').register({
       id: 'nature:scatter',
       order: 510,
       description: 'Groves of trees on grass, rocks near cliffs',
       run: (ctx) => {
-        const t = ctx.data.terrain as { land: Uint8Array; river: Uint8Array; stairs?: Uint8Array; bridge?: Int16Array } | undefined
-        const rng = ctx.rng('nature')
-        const grove = ctx.noise('groves')
-        const fruitKinds = kinds.all().filter((k) => k.fruitItem && !k.away)
-        const local = fruitKinds.filter((k) => !k.exotic)
-        const native = local.length ? local[Math.floor(rng() * local.length)]!.id : undefined
-        const wild = wildKinds()
-        const edge = api.engineConfig.placement.edge
-        const stand = (x: number, z: number) => {
-          const i = ctx.index(x, z)
-          return ctx.waterMap[i]! > ctx.heightMap[i]! ? -1 : ctx.heightMap[i]!
-        }
-        const ok = (i: number, x: number, z: number) =>
-          x > 2 &&
-          z > 2 &&
-          x < ctx.sizeX - 3 &&
-          z < ctx.sizeZ - 3 &&
-          blocks.isTagged(ctx.surface[i]!, '#core:grassland') &&
-          !t?.river[i] &&
-          !t?.stairs?.[i] &&
-          !t?.bridge?.[i] &&
-          ctx.waterMap[i]! <= ctx.heightMap[i]! &&
-          !nearDrop(stand, x, z, edge)
-        const taken = new Set<string>()
-        const free = (x: number, z: number, r: number) => {
-          for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (taken.has(`${x + dx},${z + dz}`)) return false
-          return true
-        }
-        const trees: Planned['trees'] = []
-        for (let tries = 0; tries < cfg.trees * 60 && trees.length < cfg.trees; tries++) {
-          const x = Math.floor(rng() * ctx.sizeX)
-          const z = Math.floor(rng() * ctx.sizeZ)
-          const i = ctx.index(x, z)
-          if (!ok(i, x, z) || !free(x, z, 1)) continue
-          if (grove(x * 0.06, z * 0.06) < -0.15 && rng() < 0.85) continue // trees grow in groves
-          taken.add(`${x},${z}`)
-          const r = rng()
-          let kind = pickWeighted(wild, rng())?.id ?? native
-          if (native && r > cfg.oakShare) kind = rng() < cfg.foreignShare ? fruitKinds[Math.floor(rng() * fruitKinds.length)]!.id : native
-          if (kind) trees.push({ x, y: ctx.heightMap[i]!, z, kind })
-        }
-        const rocks: Planned['rocks'] = []
-        for (let tries = 0; tries < 4000 && rocks.length < cfg.rocks; tries++) {
-          const x = Math.floor(rng() * ctx.sizeX)
-          const z = Math.floor(rng() * ctx.sizeZ)
-          const i = ctx.index(x, z)
-          if (!ok(i, x, z) || !free(x, z, 2)) continue
-          const h = ctx.heightMap[i]!
-          const nearCliff = [ctx.index(x + 1, z), ctx.index(x - 1, z), ctx.index(x, z + 1), ctx.index(x, z - 1)].some((j) => ctx.heightMap[j]! >= h + 2)
-          if (!nearCliff && rng() < 0.9) continue
-          taken.add(`${x},${z}`)
-          rocks.push({ x, y: h, z })
-        }
-        planned = { trees, rocks }
+        planned = scatter(ctx, cfg, {
+          kinds: kinds.all(),
+          grows: (block) => blocks.isTagged(block, '#core:grassland'),
+          sand: (block) => blocks.isTagged(block, '#core:beach'),
+          edge: api.engineConfig.placement.edge,
+          zones: api.services.find('terrain:zones') ?? null,
+        })
       },
     })
 
     const despawnAll = () => {
-      for (const c of ['tree', 'rock', 'digSpot', 'stump'] as const)
+      for (const c of ['tree', 'rock', 'digSpot', 'stump', 'log'] as const)
         for (const e of [...api.entities.query(c, 'transform')]) if (atHome(e)) api.entities.despawn(e)
     }
     const trees: Trees = {
@@ -332,22 +248,25 @@ export default definePlugin({
         const fruit = kind.fruitItem ? firstFruit(api.world.seed, at.x, at.z, cfg.fruitMax) : 0
         const e = api.entities.spawn('nature:tree', {
           transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: Math.floor(cellRandom(at.x, at.z, 2) * 4) * (Math.PI / 2) },
-          tree: { ...newTree(id, api.time.dayIndex, 2, fruit, rules()), ...(opts?.native ? { native: true } : {}) },
+          tree: { ...newTree(id, api.time.dayIndex, 2, fruit, rules()), ...(opts?.native ? { native: true } : {}), ...(opts?.old ? { old: true } : {}) },
         })
         updateTree(e)
         return e
       },
     }
     api.services.provide('nature:trees', trees)
+    const wood = setupWood(api, cfg, { size: () => size(2), blocked })
     const spawnPlanned = () => {
       const today = api.time.dayIndex
       // The plan knows the land; what stands on it by now (buildings, the player) it doesn't. Heights
       // come from the actual world (a loaded island may differ from a fresh generation).
-      const ground = (x: number, z: number) => api.placement.fits(x, z, { ground: ['#core:grassland'] })
+      const inTheWay = beforeDoors(api, cfg.planting.offDoors)
+      const ground = (x: number, z: number, shore = false) => (inTheWay(x, z) ? null : api.placement.fits(x, z, { ground: ['#core:grassland'], shore }))
       for (const p of planned.trees) {
-        const y = ground(p.x, p.z)
-        if (y !== null) trees.grow(p.kind, { x: p.x, y, z: p.z })
+        const y = ground(p.x, p.z, p.shore)
+        if (y !== null) trees.grow(p.kind, { x: p.x, y, z: p.z }, p)
       }
+      wood.lay(planned.wood)
       for (const p of planned.rocks) {
         const y = ground(p.x, p.z)
         if (y === null) continue
@@ -356,43 +275,7 @@ export default definePlugin({
       spawnDigSpots()
     }
 
-    // Dig spots: a few new ones every day, on grass or sand, deterministic per island and day.
-    api.placement.mark('digSpot', 'wild')
-    const spawnDigSpots = () => {
-      for (const e of [...api.entities.query('digSpot')]) api.entities.despawn(e)
-      const w = api.world
-      const rand = dayRandom(w.seed, api.time.dayIndex)
-      let placed = 0
-      for (let tries = 0; tries < 2000 && placed < cfg.digSpots; tries++) {
-        const x = 3 + Math.floor(rand() * (w.sizeX - 6))
-        const z = 3 + Math.floor(rand() * (w.sizeZ - 6))
-        const y = api.placement.fits(x, z, { ground: ['#core:grassland', '#core:beach'] })
-        if (y === null) continue
-        api.entities.spawn('nature:dig_spot', { transform: { x: x + 0.5, y: y + 0.01, z: z + 0.5, rotY: 0 } })
-        placed++
-      }
-    }
-
-    // Sticks: windfall under the trees, every morning (the same for the island and the day).
-    const sticksLying = () => {
-      let n = 0
-      for (const e of api.entities.query('item')) if (e.item.id === cfg.sticks.item) n++
-      return n
-    }
-    const stickLook = (e: Entity, r: number) => {
-      const { models } = cfg.sticks
-      if (e.model && models.length) e.model.ref = models[Math.floor(r * models.length)]!
-    }
-    const dropSticks = () => {
-      const c = cfg.sticks
-      const rand = dayRandom(api.world.seed ^ 0x571c, api.time.dayIndex)
-      const under = homeTrees().sort((a, b) => a.transform.x - b.transform.x || a.transform.z - b.transform.z)
-      for (let n = Math.min(c.perDay, c.max - sticksLying()); n > 0 && under.length; n--) {
-        const tree = under.splice(Math.floor(rand() * under.length), 1)[0]!
-        const at = freeCellsAround(api, tree, blocked, 1, undefined, rand)[0]
-        if (at) stickLook(items().spawnDrop(c.item, 1, at.x + 0.5, at.y, at.z + 0.5), rand())
-      }
-    }
+    const { spawnDigSpots, dropSticks, littered, stickLook } = setupMornings(api, cfg, { homeTrees, blocked })
     /** A new day on the island: dig spots and sticks, once per date — once you're back, if it came while you were away from it. */
     let morningDue = false
     const morning = () => {
@@ -468,7 +351,7 @@ export default definePlugin({
     }
     /** Is there snow about the tree (and so on its crown)? Looked for out from under it, on four sides. */
     const snowy = (e: Entity, x: number, z: number) => {
-      const r = size(e.tree?.stage ?? 2).snowReach
+      const r = sizeOf(e.tree).snowReach
       const d = Math.max(
         api.render.ground.snowDepth(x + r, z),
         api.render.ground.snowDepth(x - r, z),
@@ -481,11 +364,11 @@ export default definePlugin({
     const snowOff = (e: Entity) => {
       const t = e.transform!
       if (snowy(e, t.x, t.z) && api.render.weather.shedSnow(t.x, t.z, cfg.snow.crown))
-        api.fx.burst('nature:snowfall', { x: t.x, y: t.y + size(e.tree?.stage ?? 2).snowHeight, z: t.z })
+        api.fx.burst('nature:snowfall', { x: t.x, y: t.y + sizeOf(e.tree).snowHeight, z: t.z })
     }
     const leaves = (e: Entity, amount = 1) => {
       const t = e.transform!
-      const s = size(e.tree?.stage ?? 2)
+      const s = sizeOf(e.tree)
       const colors = canopyColors(e)
       api.fx.burst('nature:leaves', { x: t.x, y: t.y + s.boughs, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)], amount })
     }
@@ -518,7 +401,7 @@ export default definePlugin({
     const shakeStick = (e: Entity, chance: number, by: Entity) => {
       const x = Math.floor(e.transform!.x)
       const z = Math.floor(e.transform!.z)
-      if (sticksLying() >= cfg.sticks.max || !freeCellsAround(api, e, blocked, 1).length || !stickDue(e.tree!, api.time.dayIndex)) return
+      if (littered() || !freeCellsAround(api, e, blocked, 1).length || !stickDue(e.tree!, api.time.dayIndex)) return
       if (!stickFalls(api.world.seed, api.time.dayIndex, x, z, chance)) return
       for (const s of bringDown(e, cfg.sticks.item, 1, by, 'core:drop')) stickLook(s, cellRandom(x, z, api.time.dayIndex))
     }
