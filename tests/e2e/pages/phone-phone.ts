@@ -1,5 +1,5 @@
 /**
- * The phone (Q): the home screen with the apps, the notifications behind the bell, and the milestones. A bare
+ * The phone (Q): the home screen with the apps and the notifications behind the bell. A bare
  * window: it has no cross, the player puts it away with Q or Esc (specs use dismiss()).
  */
 import { expect, type Locator, type Page } from '@playwright/test'
@@ -28,10 +28,6 @@ export class PhonePhonePage extends WindowPage {
     await expect(this.bellButton, 'the bell should be lit while the notifications are shown').toHaveAttribute('aria-pressed', 'true')
   }
 
-  async openMilestones(): Promise<void> {
-    await this.appButton('Вехи').click()
-  }
-
   async goBack(): Promise<void> {
     await this.backButton.click()
   }
@@ -49,11 +45,6 @@ export class PhonePhonePage extends WindowPage {
   async assertNotificationsScreen(): Promise<void> {
     await expect(this.bellButton, 'the bell should be lit while the notifications are shown').toHaveAttribute('aria-pressed', 'true')
     await expect(this.backButton, 'the notifications should have a way back').toBeVisible()
-  }
-
-  async assertMilestonesScreen(): Promise<void> {
-    await expect(this.bellButton, 'the bell should not be lit on the milestones').toHaveAttribute('aria-pressed', 'false')
-    await expect(this.backButton, 'the milestones should have a way back').toBeVisible()
   }
 
   async assertAppOffered(name: string): Promise<void> {

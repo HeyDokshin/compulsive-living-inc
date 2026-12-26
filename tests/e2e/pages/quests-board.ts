@@ -1,6 +1,6 @@
 /**
- * The island board: today's tasks, the catalogue of rewards, the achievements, and the island's rating
- * with the projects to fund — one tab each.
+ * The island board: today's tasks, the catalogue of rewards, and the island's rating with the projects to fund —
+ * one tab each. What is chosen is used by a second press on it, or by the action under the sheet.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
@@ -8,24 +8,26 @@ import { WindowPage } from './window'
 export class QuestsBoardPage extends WindowPage {
   readonly tasksTab: Locator
   readonly rewardsTab: Locator
-  readonly achievementsTab: Locator
   readonly islandTab: Locator
   readonly bellsRewards: Locator
-  readonly startProjectButtons: Locator
+  readonly takeButton: Locator
+  readonly startProjectButton: Locator
+  readonly milestonesButton: Locator
 
   constructor(page: Page) {
     super(page, 'quests:board', 'Доска острова')
     this.tasksTab = this.dialog.getByRole('tab', { name: 'Задания' })
     this.rewardsTab = this.dialog.getByRole('tab', { name: 'Каталог' })
-    this.achievementsTab = this.dialog.getByRole('tab', { name: 'Достижения' })
     this.islandTab = this.dialog.getByRole('tab', { name: 'Остров' })
-    this.bellsRewards = this.dialog.getByRole('button', { name: '🪙', exact: true })
-    this.startProjectButtons = this.dialog.getByRole('button', { name: 'Начать', exact: true })
+    this.bellsRewards = this.dialog.getByRole('button', { name: /свистулек/ })
+    this.takeButton = this.dialog.getByRole('button', { name: 'Взять', exact: true })
+    this.startProjectButton = this.dialog.getByRole('button', { name: 'Начать', exact: true })
+    this.milestonesButton = this.dialog.getByRole('button', { name: 'Вехи', exact: true })
   }
 
-  /** A thing in the catalogue, by its name (a stack is named by its count, so the title is matched too). */
+  /** A thing in the catalogue, by its name. */
   reward(name: string): Locator {
-    return this.dialog.getByRole('button').and(this.dialog.getByTitle(name, { exact: true }))
+    return this.dialog.getByRole('button', { name })
   }
 
   async showTasks(): Promise<void> {
@@ -36,35 +38,37 @@ export class QuestsBoardPage extends WindowPage {
     await this.rewardsTab.click()
   }
 
-  async showAchievements(): Promise<void> {
-    await this.achievementsTab.click()
-  }
-
   async showIsland(): Promise<void> {
     await this.islandTab.click()
   }
 
+  async showMilestones(): Promise<void> {
+    await this.milestonesButton.click()
+  }
+
   async buyReward(name: string): Promise<void> {
     await this.rewardsTab.click()
-    await this.reward(name).click()
+    await this.reward(name).hover()
+    await this.takeButton.click()
   }
 
   async buyBells(): Promise<void> {
     await this.rewardsTab.click()
-    await this.bellsRewards.first().click()
+    await this.bellsRewards.first().hover()
+    await this.takeButton.click()
   }
 
-  async startProject(nth = 0): Promise<void> {
+  async startProject(name: string): Promise<void> {
     await this.islandTab.click()
-    await this.startProjectButtons.nth(nth).click()
+    await this.dialog.getByRole('button', { name }).hover()
+    await this.startProjectButton.click()
   }
 
   override async assertOpen(): Promise<void> {
     await super.assertOpen()
-    await expect(this.closeButton, 'the board should have its cross').toBeVisible()
+    await expect(this.closeButton, 'the board should say how to close it').toBeVisible()
     await expect(this.tasksTab, 'the board should have its tab of tasks').toBeVisible()
     await expect(this.rewardsTab, 'the board should have its tab of rewards').toBeVisible()
-    await expect(this.achievementsTab, 'the board should have its tab of achievements').toBeVisible()
     await expect(this.islandTab, 'the board should have its tab of the island').toBeVisible()
   }
 
@@ -74,10 +78,6 @@ export class QuestsBoardPage extends WindowPage {
 
   async assertRewardsShown(): Promise<void> {
     await expect(this.rewardsTab, 'the tab of rewards should be the open one').toHaveAttribute('aria-selected', 'true')
-  }
-
-  async assertAchievementsShown(): Promise<void> {
-    await expect(this.achievementsTab, 'the tab of achievements should be the open one').toHaveAttribute('aria-selected', 'true')
   }
 
   async assertIslandShown(): Promise<void> {
