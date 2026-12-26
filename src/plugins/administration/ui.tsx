@@ -9,6 +9,8 @@ const column = { display: 'flex', flexDirection: 'column', gap: '8px' } as const
 const row = { display: 'flex', alignItems: 'center', gap: '8px' } as const
 const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' } as const
 const fmt = formatNumber
+/** The papers, and what is said over them. */
+export const OFFICE_WIDTH = 'min(560px, 92vw)'
 
 export function OfficeWindow(props: {
   api: PluginApi
@@ -291,7 +293,7 @@ export function OfficeWindow(props: {
     ['growth', t('ad.tab.growth')],
   ]
   return (
-    <div style={{ ...column, gap: '12px', width: 'min(560px, 92vw)', maxHeight: `calc(${tall} * var(--ui-vh))`, overflowY: 'auto' }}>
+    <div style={{ ...column, gap: '12px', width: OFFICE_WIDTH, maxHeight: `calc(${tall} * var(--ui-vh))`, overflowY: 'auto' }}>
       <div style={{ ...row, flexWrap: 'wrap' }}>
         <ui.Tabs label={t('ad.title')}>
           {tabs.map(([id, label]) => (
