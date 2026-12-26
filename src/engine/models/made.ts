@@ -26,6 +26,7 @@ export const MATERIALS = {
   plaster: 'plaster',
   clay: 'clay',
   cloth: 'cloth',
+  linen: 'linen',
   leather: 'leather',
   wicker: 'wicker',
   paper: 'paper',

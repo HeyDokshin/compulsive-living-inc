@@ -35,7 +35,7 @@ const RELIEF_SKY = 0.5
 
 /** A fire is its own light, whatever falls on it. */
 const FIRE_LIGHT = `#include <emissivemap_fragment>
-        if (vHardSurface > 21.5) {
+        if (vHardSurface > 22.5) {
           totalEmissiveRadiance += diffuseColor.rgb * 1.1;
           diffuseColor.rgb *= 0.3;
         }`

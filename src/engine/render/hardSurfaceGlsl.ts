@@ -121,19 +121,21 @@ vec2 metalSurface(vec3 p, vec3 n, float px) {
   return vec2(0.12 * brush + 0.16 * broad, 0.07 * dent);
 }
 
-vec2 clothSurface(vec3 p, vec3 n, float px) {
+/** threads: how many to a sixteenth of a block; the finer they are, the less they stand out. */
+vec2 clothSurface(vec3 p, vec3 n, float px, float threads) {
   vec2 uv = faceUv(p, n);
   // threads over and under one another
-  vec2 t = uv * 3.8;
+  vec2 t = uv * threads;
   vec2 c = floor(t);
   bool over = mod(c.x + c.y, 2.0) < 0.5;
   vec2 f = t - c - 0.5;
   float thread = (over ? 1.0 - 3.0 * f.y * f.y : 1.0 - 3.0 * f.x * f.x) - 0.75;
   float slub = TONE_ONLY(tNoise(over ? vec2(uv.x * 0.7, c.y) : vec2(uv.y * 0.7, c.x + 40.0)) - 0.5);
-  float weave = seen(0.27, px);
+  float weave = seen(1.03 / threads, px) * sqrt(3.8 / threads);
+  float raised = weave * 3.8 / threads;
   float fold = noise3(vec3(uv.x * 0.42, uv.y * 0.12, 3.0)) - 0.5;
   float worn = TONE_ONLY(noise3(p * 0.21 + 9.0) - 0.5);
-  return vec2(weave * (0.12 * thread + 0.12 * slub) + 0.08 * fold + 0.08 * worn, weave * 0.055 * thread + 0.55 * fold);
+  return vec2(weave * (0.12 * thread + 0.12 * slub) + 0.08 * fold + 0.08 * worn, raised * 0.055 * thread + 0.55 * fold);
 }
 
 /** Boards under paint: x runs along the grain, which shows through as ridges; the brush went the same way. */
@@ -214,9 +216,13 @@ vec2 enamelSurface(vec3 p, float px) {
 /** Skin of a fruit: ripe unevenly, dimpled where it breathes, a pale speck in some of the dimples. */
 vec2 peelSurface(vec3 p, float px) {
   float ripe = TONE_ONLY(noise3(p * vec3(0.24, 0.6, 0.6) + 12.0) - 0.5);
-  float pore = smoothstep(0.6, 0.84, noise3(p * 3.4 + 5.0)) * seen(0.4, px);
+  // a dimple in each cell of a grid laid askew, somewhere near its middle, one deeper than the next
+  vec3 q = vec3(p.x * 0.8 - p.y * 0.6, p.x * 0.48 + p.y * 0.64 - p.z * 0.6, p.x * 0.36 + p.y * 0.48 + p.z * 0.8) * 1.75;
+  vec3 c = floor(q);
+  vec2 h = cellHash(c.xy + c.z * vec2(37.0, 17.0));
+  float pore = (1.0 - smoothstep(0.06, 0.3, length(q - c - 0.35 - 0.3 * vec3(h, fract(h.x * 7.0 + h.y * 3.0))))) * (0.35 + 0.65 * h.y) * seen(0.4, px);
   float speck = TONE_ONLY(smoothstep(0.74, 0.86, noise3(p * 2.1 + 27.0))) * seen(0.4, px);
-  return vec2(0.2 * ripe + 0.12 * speck - 0.05 * pore, -0.03 * pore + 0.05 * noise3(p * 0.5 + 2.0));
+  return vec2(0.2 * ripe + 0.12 * speck - 0.06 * pore, -0.035 * pore + 0.05 * noise3(p * 0.5 + 2.0));
 }
 
 // how much of its coat a spot has lost, and what shows there (linear): wood under paint, dark tin under enamel
@@ -229,14 +235,14 @@ float hardBare = 0.0;
  */
 vec2 hardSurfaceDetail(vec3 p, vec3 n, float kind, float edge, float seam, float px) {
   if (kind < 0.5) return vec2(0.0);
-  if (kind > 21.5) return vec2(0.3 * (noise3(p * vec3(0.35, 0.9, 0.9)) - 0.5), 0.0); // fire: brighter and darker tongues
+  if (kind > 22.5) return vec2(0.3 * (noise3(p * vec3(0.35, 0.9, 0.9)) - 0.5), 0.0); // fire: brighter and darker tongues
   vec2 d = kind < 3.5 ? woodSurface(p, n, kind, px)
          : kind < 4.5 ? stoneSurface(p, px)
          : kind < 5.5 ? paintSurface(p, n, px)
          : kind < 6.5 ? plasterSurface(p, px)
          : kind < 7.5 ? brickSurface(p, n, px)
          : kind < 8.5 ? tileSurface(p, p.x, px)
-         : kind < 9.5 ? clothSurface(p, n, px)
+         : kind < 9.5 ? clothSurface(p, n, px, 3.8)
          : kind < 10.5 ? metalSurface(p, n, px)
          : kind < 11.5 ? tileSurface(p, p.z, px)
          : kind < 12.5 ? paintedSurface(p, px)
@@ -248,8 +254,9 @@ vec2 hardSurfaceDetail(vec3 p, vec3 n, float kind, float edge, float seam, float
          : kind < 18.5 ? waxSurface(p, px)
          : kind < 19.5 ? ironSurface(p, px)
          : kind < 20.5 ? enamelSurface(p, px)
-         : peelSurface(p, px);
-  bool cloth = kind > 8.5 && kind < 9.5;
+         : kind < 21.5 ? peelSurface(p, px)
+         : clothSurface(p, n, px, 11.0);
+  bool cloth = (kind > 8.5 && kind < 9.5) || kind > 21.5;
   if (edge > 0.0) {
     // hands and weather wear the edges pale, in patches; paint and plaster chip there
     bool enamel = kind > 19.5 && kind < 20.5;
@@ -295,6 +302,6 @@ float hardGloss(float kind) {
        : kind < 19.5 ? 0.5    // iron
        : kind < 20.5 ? 0.88   // enamel
        : kind < 21.5 ? 0.34   // peel
-       : 0.0;                 // fire
+       : 0.0;                 // linen, fire
 }
 `

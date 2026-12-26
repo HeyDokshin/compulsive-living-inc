@@ -112,7 +112,7 @@ function inFrame(s: ShapeOf<'board'>, v: P3): P3 {
 }
 
 /** Surfaces drawn on what is round as if it were unrolled: their threads and strokes run round it. */
-const UNROLLED = new Set<number>((['plain', 'paint', 'painted', 'cloth', 'metal', 'leather', 'wicker', 'enamel'] as const).map((k) => HARD_SURFACES[k]))
+const UNROLLED = new Set<number>((['plain', 'paint', 'painted', 'cloth', 'linen', 'metal', 'leather', 'wicker', 'enamel'] as const).map((k) => HARD_SURFACES[k]))
 
 function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine, color }: Making): void {
   const widest = Math.max(...s.profile.map((p) => p[0]))
