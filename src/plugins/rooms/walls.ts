@@ -193,6 +193,8 @@ export function drawWalls(room: DrawnRoom): Drawn {
         if (p.y1 > Math.max(p.y0, wainH)) boxOn(paper, run, p.a, p.b, wainH > 0 ? Math.max(p.y0, wainH) : y0, p.y1, 0, cfg.thick, ['top', 'bottom'])
         if (p.y1 >= height - 1e-6) boxOn(trim, run, p.a, p.b, p.y1, p.y1 + 0.04, -0.02, cfg.thick + 0.02)
       }
+      // the cornice goes on over the door
+      if (!cutaway && cfg.cornice > 0) boxOn(trim, run, run.from, run.to, height - cfg.cornice, height, -cfg.trimDepth * 1.4, 0.001, ['top'])
       // trims along the wall, broken by the door
       const spans: Array<[number, number]> = []
       let at = run.from
@@ -206,7 +208,6 @@ export function drawWalls(room: DrawnRoom): Drawn {
         const into = run.out[0] + run.out[1] > 0 ? -1 : 1
         if (cfg.baseboard > 0) trim.moulding(alongX(run), a, b, Y, Y + Math.min(height, cfg.baseboard), run.plane, into, cfg.trimDepth)
         if (look.wainscot && wainH < height) trim.moulding(alongX(run), a, b, Y + wainH - 0.06, Y + wainH + 0.04, run.plane, into, cfg.trimDepth * 0.8)
-        if (!cutaway && cfg.cornice > 0) boxOn(trim, run, a, b, height - cfg.cornice, height, -cfg.trimDepth * 1.4, 0.001, ['top'])
       }
       for (const o of run.openings) {
         const top = o.kind === 'door' ? openingTop(height, cfg.doorTop) : cutaway ? height : cfg.windowTop
