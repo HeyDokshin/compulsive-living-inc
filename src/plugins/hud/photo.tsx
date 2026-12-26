@@ -3,6 +3,7 @@
  * controls via `IsoCamera.shot`, offers 5 live color filters (baked into the saved PNG), and
  * captures clean screenshots with a shutter flash and chime.
  */
+import { pageStyle } from '@shared/pageStyle'
 import { downloadFile, PAD_BACK, PAD_CONFIRM, signal, t, ui, type CameraShot, type PluginApi } from '@sdk'
 
 export interface PhotoFilter {
@@ -140,6 +141,9 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
       e.preventDefault()
       adjust(0, 0, 1 / 1.12)
+    } else if (e.code === 'KeyR') {
+      e.preventDefault()
+      resetShot()
     } else if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault()
       if (!e.repeat) void snap()
@@ -160,8 +164,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     else if (code === 'Pad2') resetShot()
     else if (code === 'Pad4' || code === 'Pad5') {
       const at = PHOTO_FILTERS.findIndex((f) => f.id === filterId.value)
-      filterId.value = PHOTO_FILTERS[(at + (code === 'Pad5' ? 1 : -1) + PHOTO_FILTERS.length) % PHOTO_FILTERS.length]!.id
-      syncCanvasFilter(filterId.value)
+      pick(PHOTO_FILTERS[(at + (code === 'Pad5' ? 1 : -1) + PHOTO_FILTERS.length) % PHOTO_FILTERS.length]!.id)
     } else return code !== 'Pad12' && code !== 'Pad13' // (held to zoom)
     return true
   })
@@ -185,125 +188,90 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     close()
   })
 
-  api.ui.slot(
-    'screen',
-    () => {
-      const glass = ui.useGlass()
-      if (!active.value) return null
-      return (
-        <>
-          {flash.value && (
-            <div
-              style={{
-                position: 'fixed',
-                inset: 0,
-                background: 'rgba(255,255,255,0.68)',
-                pointerEvents: 'none',
-                zIndex: 999,
-              }}
-            />
+  const pick = (id: string) => {
+    filterId.value = id
+    syncCanvasFilter(id)
+  }
+  const View = () => {
+    useStyle()
+    if (!active.value) return null
+    const pad = api.input.device.value === 'gamepad'
+    const turn = (name: ui.IconName, title: string, run: () => void) => (
+      <ui.DockButton title={title} onClick={run}>
+        <ui.Icon name={name} />
+      </ui.DockButton>
+    )
+    return (
+      <div class="cl-photo">
+        {flash.value && <i class="cl-photo-flash" />}
+        <i class="cl-photo-frame" aria-hidden="true" />
+        <div class="cl-photo-tools">
+          <ui.Modes label={t('Фильтр')} items={PHOTO_FILTERS.map((f) => ({ id: f.id, label: t(f.labelKey) }))} value={filterId.value} onPick={pick} />
+          {!pad && (
+            <div class="cl-photo-row">
+              {turn('turnLeft', t('Повернуть камеру влево'), () => adjust(-18, 0, 1))}
+              {turn('turnRight', t('Повернуть камеру вправо'), () => adjust(18, 0, 1))}
+              {turn('down', t('Ниже'), () => adjust(0, -6, 1))}
+              <button type="button" class="cl-photo-shutter" title={t('photo.snap')} aria-label={t('photo.snap')} onClick={() => void snap()}>
+                <ui.Icon name="camera" size={38} />
+              </button>
+              {turn('up', t('Выше'), () => adjust(0, 6, 1))}
+              {turn('minus', t('Дальше'), () => adjust(0, 0, 1 / 1.15))}
+              {turn('plus', t('Ближе'), () => adjust(0, 0, 1.15))}
+            </div>
           )}
-          <div
-            class="cl-lg"
-            ref={glass}
-            style={{
-              position: 'fixed',
-              left: '50%',
-              bottom: 'max(18px, env(safe-area-inset-bottom))',
-              transform: 'translateX(-50%)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              padding: '10px 14px',
-              borderRadius: '20px',
-              pointerEvents: 'auto',
-              zIndex: 60,
-              maxWidth: 'calc(100vw - 24px)',
-            }}
-          >
-            {api.input.device.value === 'gamepad' && (
-              <div style={{ textAlign: 'center', fontSize: '13px', fontWeight: 700 }}>B снять · A выйти · LB RB фильтр · X сбросить</div>
-            )}
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
-              {PHOTO_FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => {
-                    filterId.value = f.id
-                    syncCanvasFilter(f.id)
-                  }}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '999px',
-                    border: 0,
-                    background: filterId.value === f.id ? 'var(--lg-lit)' : 'var(--lg-well)',
-                    boxShadow: filterId.value === f.id ? '0 0 0 2px var(--lg-accent)' : 'var(--lg-well-edge)',
-                    color: 'inherit',
-                    font: '700 13px var(--ui-font)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {t(f.labelKey)}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => adjust(-18, 0, 1)} style={btnStyle} title="Повернуть влево">
-                ↺
-              </button>
-              <button type="button" onClick={() => adjust(18, 0, 1)} style={btnStyle} title="Повернуть вправо">
-                ↻
-              </button>
-              <button type="button" onClick={() => adjust(0, -6, 1)} style={btnStyle} title="Ниже">
-                ▼
-              </button>
-              <button type="button" onClick={() => adjust(0, 6, 1)} style={btnStyle} title="Выше">
-                ▲
-              </button>
-              <button type="button" onClick={() => adjust(0, 0, 1.15)} style={btnStyle} title="Ближе">
-                +
-              </button>
-              <button type="button" onClick={() => adjust(0, 0, 1 / 1.15)} style={btnStyle} title="Дальше">
-                −
-              </button>
-              <button type="button" onClick={resetShot} style={btnStyle} title="Сбросить камеру">
-                ⟲
-              </button>
-              <button
-                type="button"
-                onClick={() => void snap()}
-                style={{
-                  ...btnStyle,
-                  padding: '6px 14px',
-                  background: 'var(--ui-accent)',
-                  color: 'var(--lg-ink)',
-                  fontWeight: 700,
-                }}
-              >
-                {t('photo.snap')}
-              </button>
-              <button type="button" onClick={close} style={btnStyle} title="Выйти (Esc)">
-                ✕
-              </button>
-            </div>
-          </div>
-        </>
-      )
-    },
-    { order: 80 },
-  )
+          <ui.Acts
+            quiet
+            tabs={t('Фильтр')}
+            onBack={close}
+            list={[
+              { button: 'go', label: t('photo.snap'), key: 'Space', run: () => void snap() },
+              { button: 'x', label: t('Заново'), key: 'KeyR', run: resetShot },
+            ]}
+          />
+        </div>
+      </div>
+    )
+  }
+  api.ui.slot('screen', View, { order: 80 })
 
   return { open, active }
 }
 
-const btnStyle = {
-  padding: '6px 10px',
-  borderRadius: '999px',
-  border: 0,
-  background: 'var(--lg-well)',
-  boxShadow: 'var(--lg-well-edge)',
-  color: 'inherit',
-  font: '700 14px var(--ui-font)',
-  cursor: 'pointer',
-} as const
+const useStyle = pageStyle(`
+.cl-photo { position: absolute; inset: 0; }
+.cl-photo::before { content: ''; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(0deg, rgba(20, 24, 34, .58), rgba(20, 24, 34, 0)); }
+/* the frame of the picture: a thin line, as round everything of glass */
+.cl-photo-frame { position: absolute; inset: 18px; border: 1.5px solid var(--sh-line); border-radius: 46px; opacity: .8; }
+.cl-photo-flash { position: absolute; inset: 0; background: rgba(255, 255, 255, .7); }
+.cl-photo-tools { position: absolute; inset: auto 0 max(32px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.cl-photo-row { display: flex; align-items: center; gap: 18px; }
+.cl-photo-row .cl-dock-btn.small { width: 48px; height: 48px; }
+.cl-photo-shutter { display: grid; place-items: center; width: 84px; height: 84px; margin: 0 8px; border: 0; border-radius: 50%; background: var(--sh-lit); color: var(--sh-ink); cursor: pointer; pointer-events: auto;
+  outline: 2px solid var(--sh-line); outline-offset: 6px; box-shadow: 0 10px 26px rgba(20, 24, 34, .3); transition: transform var(--sh-morph); }
+.cl-photo-shutter:hover { transform: scale(1.06); }
+.cl-photo-shutter:active { transform: scale(.9); }
+@media (max-width: 560px) {
+  .cl-photo-frame { inset: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); border-radius: 34px; }
+  .cl-photo .cl-modes { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 40px); border-radius: 28px; }
+  .cl-photo-row { gap: 6px; }
+  .cl-photo-row .cl-dock-btn.small { width: 38px; height: 38px; }
+  .cl-photo-shutter { width: 72px; height: 72px; margin: 0 4px; }
+}
+@media (max-height: 540px) {
+  .cl-photo-frame { inset: 10px; border-radius: 34px; }
+  .cl-photo-tools { right: 210px; bottom: 18px; gap: 10px; }
+  /* a phone on its side: the shutter under the right thumb, the way to turn each way around it */
+  .cl-photo-row { position: fixed; right: max(24px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: repeat(3, auto); justify-items: center; gap: 10px;
+    grid-template-areas: 'l u r' 's s s' 'm d p'; }
+  .cl-photo-row > :nth-child(1) { grid-area: l; }
+  .cl-photo-row > :nth-child(2) { grid-area: r; }
+  .cl-photo-row > :nth-child(3) { grid-area: d; }
+  .cl-photo-row > :nth-child(4) { grid-area: s; }
+  .cl-photo-row > :nth-child(5) { grid-area: u; }
+  .cl-photo-row > :nth-child(6) { grid-area: m; }
+  .cl-photo-row > :nth-child(7) { grid-area: p; }
+}
+.cl-ui[data-device='touch'] .cl-photo .cl-act[data-of='go'] { display: none; }
+@media (prefers-reduced-motion: reduce) { .cl-photo-shutter { transition-duration: .01ms; } .cl-photo-flash { display: none; } }
+`)
