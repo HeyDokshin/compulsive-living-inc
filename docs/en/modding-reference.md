@@ -367,6 +367,10 @@ api.ui.window({ id: 'mymod:goods', title: 'Goods', sheet: 'full', component: Goo
 
 - Sheets: `Heading`, `Frame` (`sunk`, `flush`, `grow`), `Columns` (frames under a heading), `List` of `Row` (`note`, `mark`, `end`, `value` 0…1 with `count`), `Tiles` (`width`, `columns`) of `Tile`, `Look`, `Meter`, `Badge`, `Empty`. The pointer or the focus chooses a row or a tile (`onChoose`), a press uses it (`onUse`).
 - Forms: `Field` (`label`, `hint`, `stack`, `group`) round an input, a checkbox, a range or `Modes`; `Scroll` for the part that scrolls and `Foot` for the buttons under it. `Button`: main by default, `secondary`, `danger`, `tab`.
+- For reading and collecting: `Head` (`title`, its tabs as children: the first line of a 'full' sheet), `Reading` (`picture`, `name`, `note`, `text`, `sign`; a `Gift` as a child), `Step` (`state` 'done' | 'now' | 'later', `mark`, `name`, `note`, `value`, `count`; steps may stand in a step), `Finds` (`items` of `{ id, picture, name? }`: without a name only the outline), `Facts` (`items` of `[icon, words]`), `Strip` (a year or a day in one line), `Said` (`face`, `name`, `text`: a line spoken on the sheet), `Side` (frames one under another in a column), `Face` (a portrait).
+- `Waiting` is a whole 'narrow' window of things that wait to be taken (`title`, `things`, `action`, `onTake`, `icon`, `empty`). `useChosen(things)` gives `[chosen, choose]` and goes on to the next one when the chosen one is gone.
+- A window's `sheet`, `align` and `back` (what the way out is called when `onBack` goes a step back) may be getters that read a signal.
+- `api.ui.portrait(model, px)` draws head and shoulders of a character; a neighbour's comes from `villagers:bond.portrait(id, px)`.
 - Actions under the sheet, `ui.useActions`: `go` (B, Enter), `y`, `x` with a `key` and `run`, `pad` with `turn(dir)` (the d-pad, PageUp and PageDown).
 - Pictures: `Icon name size`, `Coins value`; an `icon` field anywhere (a registry, a toast, a phone app) takes the name of one, an address or an emoji, and `AnyIcon value` shows it. `Words` puts our pictures into a text instead of its emoji.
 

@@ -44,6 +44,7 @@ export const READING_CSS = /* css */ `
 .cl-step[data-state='later'] > * { opacity: .55; }
 .cl-step-words { flex: 1; min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .cl-step-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font: 800 17px/1.25 var(--ui-font); }
+.cl-step-top > small { flex: none; }
 .cl-step small { font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--sh-soft); font-variant-numeric: tabular-nums; }
 .cl-step .cl-step { padding: 8px 12px 8px 8px; background: rgba(255, 255, 255, .28); border-radius: 16px; gap: 10px; }
 .cl-step .cl-step .cl-step-mark { width: 28px; height: 28px; font-size: 13px; }
@@ -74,11 +75,18 @@ export const READING_CSS = /* css */ `
 @media (max-width: 760px) {
   .cl-head { padding: 2px 4px 0 8px; }
   .cl-side { order: -1; flex: none; }
+  .cl-side:has(.cl-read) { order: 0; flex: 1.5 1 0; }
+  /* things that wait: the chosen one stays large over its list */
+  [data-size='narrow'] > .cl-sheet > .cl-heading { order: -2; }
+  .cl-heading + .cl-frame > .cl-frame-in > .cl-look { display: flex; text-align: center; }
+  .cl-heading + .cl-frame > .cl-frame-in > .cl-look .cl-look-thing { flex: none; height: 180px; }
   .cl-side .cl-said { display: none; }
   .cl-read { padding: 16px 18px; gap: 12px; }
   .cl-read h2 { font-size: 20px; }
   .cl-read-text, .cl-read-sign { font-size: 16px; line-height: 1.5; }
   .cl-look .cl-facts, .cl-look .cl-finds, .cl-look .cl-strip { grid-column: 1 / -1; width: 100%; justify-content: flex-start; }
+  .cl-look .cl-facts, .cl-look .cl-finds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cl-look .cl-facts > span, .cl-look .cl-finds > span { flex: none; white-space: nowrap; }
   .cl-facts > span { min-height: 28px; padding: 2px 10px 2px 7px; font-size: 13px; }
   .cl-finds > span { width: 42px; height: 42px; border-radius: 13px; }
   .cl-look .cl-finds img { width: 34px; height: 34px; }

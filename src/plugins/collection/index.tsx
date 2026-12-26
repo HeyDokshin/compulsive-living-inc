@@ -8,15 +8,11 @@ import { definePlugin, signal, z, locale, registerStrings, t, type Entity, type 
 import { playTune } from '@shared/tune'
 import { catchFlow } from './catchFlow'
 import { installCatchWindow } from './catchWindow'
+import { alive, KINDS, type Kind } from './kinds'
 import { Book } from './book'
 import english from './species.en.json'
 import windows from './collection.en.json'
 import { habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
-
-export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
-export const KINDS: readonly Kind[] = ['fish', 'bug', 'fossil', 'mineral']
-/** Caught alive: they have their places, months and hours. */
-export const alive = (k: Kind) => k === 'fish' || k === 'bug'
 
 export interface SpeciesDef extends RegistryEntry {
   kind: Kind

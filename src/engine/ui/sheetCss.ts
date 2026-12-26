@@ -129,7 +129,8 @@ export const SHEET_CSS = /* css */ `
 .cl-tiles { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; grid-auto-rows: max-content; gap: 10px; padding: 8px 10px 14px; }
 .cl-tile { position: relative; min-width: 0; min-height: 118px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px 12px 12px; border: 0; border-radius: 22px; background: var(--sh-well); color: inherit; font: 800 16px/1.2 var(--ui-font); text-align: center; cursor: pointer; outline: none;
   transition: border-radius var(--sh-morph), background .14s ease-out, transform var(--sh-morph); }
-.cl-tile-icon { flex: none; display: grid; place-items: center; min-height: 52px; transition: transform var(--sh-morph); }
+.cl-tile-icon { flex: none; max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 52px; transition: transform var(--sh-morph); }
+.cl-tile-icon img { max-width: 100%; object-fit: contain; }
 .cl-tile-name { max-width: 100%; overflow-wrap: anywhere; }
 .cl-tile small { font-size: 13px; font-weight: 700; color: var(--sh-soft); }
 .cl-tile .cl-meter { align-self: stretch; margin: 2px 6px; }
@@ -193,7 +194,7 @@ button.cl-act:active { transform: scale(.94); }
   .cl-acts { gap: 6px 22px; padding: 0 12px; }
   .cl-act { font-size: 16px; }
   /* what is looked at lies along the top, its words beside it */
-  .cl-frame:has(> .cl-frame-in > .cl-look) { order: -1; flex: none; }
+  .cl-frame:has(> .cl-frame-in > .cl-look) { order: -1; flex: none !important; }
   .cl-look { display: grid; grid-template-columns: 112px 1fr; align-content: center; justify-items: start; gap: 2px 14px; padding: 12px 14px; text-align: left; }
   .cl-look-thing { grid-row: 1 / span 3; height: 112px; }
   .cl-look h2 { font-size: 18px; }

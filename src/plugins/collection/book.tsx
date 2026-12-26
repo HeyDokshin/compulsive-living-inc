@@ -1,7 +1,8 @@
 /** The encyclopedia: a page of big pictures for each kind of find, and the chosen one large beside it — where, when and what it is. */
 import { formatNumber, localeTag, t, ui, useMemo, useState, type PluginApi } from '@sdk'
 import { describeHours, describeMonths, hourOk, isAvailable, monthOk, MONTH_NAMES } from './availability'
-import { alive, KINDS, type Catalog, type Kind, type SpeciesDef } from './index'
+import type { Catalog, SpeciesDef } from './index'
+import { alive, KINDS, type Kind } from './kinds'
 
 const KIND_TITLE: Record<Kind, string> = { fish: 'Рыбы', bug: 'Насекомые', fossil: 'Окаменелости', mineral: 'Минералы' }
 const KIND_ICON = { fish: 'fish', bug: 'butterfly', fossil: 'fossil', mineral: 'gem' } as const
@@ -105,6 +106,7 @@ function About({ api, catalog, s, look, placeName }: Props & { s: SpeciesDef }) 
           s.weather === 'dry' && ['sun', t('без дождя')],
           s.kind === 'fish' && ['fish', t('тень {size}', { size: t(SHADOWS[s.size - 1]!) })],
           ['coin', formatNumber(s.price)],
+          day !== undefined && ['calendar', t('Первая находка — {date}', { date: dateOf(day) })],
           api.services.find('museum:donations')?.has(s.id) && ['museum', t('В музее')],
         ]}
       />
@@ -124,7 +126,6 @@ function About({ api, catalog, s, look, placeName }: Props & { s: SpeciesDef }) 
           />
         </>
       )}
-      {day !== undefined && <p>{t('Первая находка — {date}', { date: dateOf(day) })}</p>}
     </ui.Look>
   )
 }

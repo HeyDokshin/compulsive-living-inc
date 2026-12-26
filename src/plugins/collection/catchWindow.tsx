@@ -1,10 +1,9 @@
 /** The catch in the player's hands: large, on rays of light, its name under it; and with full pockets, what to do with it. */
-import { locale, t, registerStrings, ui, useState, useEffect, type PluginApi } from '@sdk'
+import { t, registerStrings, ui, useState, useEffect, type PluginApi } from '@sdk'
 import { windowId, type CatchFlow, type Shot } from './catchFlow'
 import { CatchPreview } from './catchPreview'
 import names from './fishNames.en.json'
 registerStrings('en', names)
-const l = (ru: string, en: string) => (locale.value === 'en' ? en : ru)
 
 /** Milliseconds before anything can be pressed: a button held since the rod was pulled decides nothing. */
 const WAIT = { discovery: 850, choice: 270 }
@@ -34,7 +33,7 @@ export function installCatchWindow(api: PluginApi, flow: CatchFlow) {
           <div class="catch-stage">
             <span class="catch-news">
               <ui.Icon name={isNew ? 'star' : 'bag'} size={22} />
-              {isNew ? l('Новый вид!', 'New species!') : l('Карманы полны', 'Pockets full')}
+              {isNew ? t('Новый вид!') : t('Карманы полны')}
             </span>
             <CatchPreview key={s.fish.id} api={api} fish={s.fish} />
           </div>
@@ -48,22 +47,19 @@ export function installCatchWindow(api: PluginApi, flow: CatchFlow) {
 
 /** What can be done with it on this page: written under the sheet, pressed there or by its button. */
 export function catchActions(flow: CatchFlow, s: Shot): ui.SheetAction[] {
-  const back: ui.SheetAction = { button: 'x', label: l('Назад', 'Back'), key: 'Escape', run: flow.back }
+  const back: ui.SheetAction = { button: 'x', label: t('Назад'), key: 'Escape', run: flow.back }
   const go = (label: string, run: () => void): ui.SheetAction => ({ button: 'go', label, key: 'Enter', run })
   switch (s.page) {
     case 'discovery':
-      return [go(l('Дальше', 'Continue'), () => flow.keep(s))]
+      return [go(t('Дальше'), () => flow.keep(s))]
     case 'full':
-      return [
-        go(l('Оставить себе', 'Keep it'), () => flow.keep(s)),
-        { button: 'x', label: l('Отпустить рыбу', 'Release fish'), key: 'KeyR', run: () => flow.release(s) },
-      ]
+      return [go(t('Оставить себе'), () => flow.keep(s)), { button: 'x', label: t('Отпустить рыбу'), key: 'KeyR', run: () => flow.release(s) }]
     case 'release':
-      return [go(l('Отпустить', 'Release'), () => flow.release(s)), back]
+      return [go(t('Отпустить'), () => flow.release(s)), back]
     case 'pockets':
-      return [{ button: 'go', label: l('Положить рядом', 'Put it down') }, back]
+      return [{ button: 'go', label: t('Положить рядом') }, back]
     case 'swap':
-      return [go(l('Заменить', 'Swap'), () => flow.swap(s)), back]
+      return [go(t('Заменить'), () => flow.swap(s)), back]
   }
 }
 
@@ -79,14 +75,13 @@ function Choice({ api, flow, s }: { api: PluginApi; flow: CatchFlow; s: Shot }) 
   const name = (id: string) => t(api.registry('items').get(id)?.name ?? id)
   switch (s.page) {
     case 'discovery':
-      return <p>{s.fish.description ? t(s.fish.description) : l('Такая рыба попалась впервые!', 'Your first catch of this species!')}</p>
+      return <p>{s.fish.description ? t(s.fish.description) : t('Такая рыба попалась впервые!')}</p>
     case 'full':
-      return <p>{l('Можно оставить её себе, положив что-нибудь рядом, или отпустить.', 'Keep it and put something down beside you, or let it go.')}</p>
+      return <p>{t('Можно оставить её себе, положив что-нибудь рядом, или отпустить.')}</p>
     case 'release':
       return (
         <p>
-          {l('Отпустить рыбу обратно в воду?', 'Release this fish back into the water?')}{' '}
-          {s.first && l('Запись останется в энциклопедии.', 'Your discovery will stay in the encyclopedia.')}
+          {t('Отпустить рыбу обратно в воду?')} {s.first && t('Запись останется в энциклопедии.')}
         </p>
       )
     case 'pockets': {
@@ -97,14 +92,14 @@ function Choice({ api, flow, s }: { api: PluginApi; flow: CatchFlow; s: Shot }) 
       const now = filled.some((f) => f.i === chosen) ? chosen : filled[0]?.i
       return (
         <>
-          <p>{l('Что положить рядом с собой?', 'Which item should go on the ground beside you?')}</p>
-          <ui.Tiles label={l('Карманы', 'Pockets')} width={112}>
+          <p>{t('Что положить рядом с собой?')}</p>
+          <ui.Tiles label={t('Карманы')} width={112}>
             {filled.map(({ slot, i }) => (
               <ui.Tile
                 key={i}
                 icon={<ui.AsyncIcon src={api.ui.itemIcon(slot.id)} size={56} />}
                 name={`${name(slot.id)} ×${slot.count}`}
-                note={bag!.equipped === i ? l('в руках', 'held') : undefined}
+                note={bag!.equipped === i ? t('в руках') : undefined}
                 chosen={i === now}
                 onChoose={() => choose(i)}
                 onUse={() => on && flow.select(s, i)}
@@ -119,11 +114,11 @@ function Choice({ api, flow, s }: { api: PluginApi; flow: CatchFlow; s: Shot }) 
         <div class="catch-swap">
           <ui.AsyncIcon src={api.ui.itemIcon(s.choice.stack.id, 256)} size={96} />
           <p>
-            {l('Положить рядом с собой', 'Place beside you')}{' '}
+            {t('Положить рядом с собой')}{' '}
             <strong>
               {name(s.choice.stack.id)} ×{s.choice.count}
             </strong>{' '}
-            {l('и забрать рыбу?', 'and keep the fish?')}
+            {t('и забрать рыбу?')}
           </p>
         </div>
       )
