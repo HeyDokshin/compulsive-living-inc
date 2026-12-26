@@ -49,7 +49,7 @@ const Config = z.object({
   roomMusic: z.record(z.string(), z.enum(['home', 'museum', 'shop'])).default({
     'house:*': 'home',
     'villagers:home_*': 'home',
-    'museum:hall': 'museum',
+    'museum:hall*': 'museum',
     'shop:room': 'shop',
   }),
   /** How much of the outside is heard inside rooms. */

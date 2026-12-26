@@ -23,4 +23,14 @@ describe('an insect kept in one place', () => {
     expect(slip).toBeLessThan(0.006)
     expect(Math.hypot(root.position.x - 3, root.position.z - 2)).toBeLessThan(0.05)
   })
+
+  it('sits on a trunk: on the bark, its back out of it, all its feet on it', () => {
+    const { rig, def, root, toes } = standIn('stag_beetle')
+    const sits = new SittingInsect(root as never, def, rig!, 0, rig!.scale, false)
+    const [x, z, thick] = [10, 4, 0.5]
+    for (let i = 0; i < 60 * 12; i++) sits.climb(1 / 60, { x, z }, thick, 0.6, 1.5)
+    expect(root.position.y).toBeCloseTo(1.5, 1)
+    expect(Math.atan2(root.position.x - x, root.position.z - z)).toBeCloseTo(0.6, 1)
+    for (const [tx, , tz] of toes()) expect(Math.abs(Math.hypot(tx! - x, tz! - z) - thick)).toBeLessThan(0.05)
+  })
 })

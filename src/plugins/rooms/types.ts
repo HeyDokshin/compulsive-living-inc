@@ -1,6 +1,6 @@
 /** What a room's owner asks the rooms kit for, and what the kit keeps of a room it draws. */
 import type { Finish, PluginApi } from '@sdk'
-import type { RoomBox } from './shell'
+import type { RoomBox, Side } from './shell'
 import type { StairLine, Cell } from './stairs'
 import type { SunNow } from './windowSun'
 import type { Config, Lanterns } from './config'
@@ -121,6 +121,8 @@ export interface Shell {
   setCurtains(closed: boolean): void
   /** Dress it as at this level of its set (a shop that grew). */
   dress(level: number): void
+  /** Is this wall cut low towards the camera now: what the room's owner has standing against it, tall, goes with it. */
+  low(side: Side): boolean
   dispose(): void
 }
 

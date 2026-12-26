@@ -10,6 +10,7 @@ import museum from '../../../src/plugins/museum'
 import { ArchiveEntrySchema } from '../../../src/plugins/museum/archive'
 import { ThematicExhibitSchema } from '../../../src/plugins/museum/exhibits'
 import { LayoutSchema } from '../../../src/plugins/museum/hallLook'
+import { ALL_HALL_IDS, HALL_ID } from '../../../src/plugins/museum/halls'
 import { KeepsakeSchema } from '../../../src/plugins/museum/keepsakes'
 import { ResearchChainSchema } from '../../../src/plugins/museum/research'
 import '../../../src/plugins/museum/strings'
@@ -17,6 +18,7 @@ import type { Entity } from '../../../src/sdk'
 import { button, mount, walk } from '../../helpers/component'
 import { repoJson5 } from '../../helpers/content'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
+import { hallPlan, reach } from '../../helpers/museum'
 import { upgrade, type Saver } from '../../helpers/saves'
 
 type Species = { id: string; kind: string; name: string; tags?: string[] }
@@ -35,7 +37,28 @@ function withMuseum() {
   const savers: Record<string, Saver> = {}
   const windows: Record<string, { component(): { props: { deps: Desk } } }> = {}
   const scene = new THREE.Group()
-  const interiors = { current: null as string | null, changing: false, area: () => ({ x: 0, z: 0 }), define: () => {}, enter: () => {}, exit: () => {} }
+  const systems = new Map<string, (dt: number) => void>()
+  const gone: string[] = []
+  const interiors = {
+    current: null as string | null,
+    changing: false,
+    area: () => ({ x: 0, z: 0, w: 32, d: 32 }),
+    define: () => {},
+    enter: (id: string, who: Entity, at: object) => {
+      gone.push(id)
+      interiors.current = id
+      Object.assign(who.transform!, at)
+      g.events.emit('interior:changed', { id } as never)
+    },
+    exit: () => void gone.push('out'),
+  }
+  /** What is drawn, by what: the models asked for (`still` lists). */
+  const drawn: Array<{ model: string; paint?: string }> = []
+  const drawnAs = {
+    still: (list: typeof drawn) => (drawn.push(...list), new THREE.Group()),
+    rig: () => new THREE.Group(),
+    together: () => new THREE.Group(),
+  }
   const wallet = { bells: 0, add: (n: number) => void (wallet.bells += n) }
   const expeditions = { arrived: [] as string[], notes: [] as string[], finished: [] as string[] }
   const given: string[] = []
@@ -48,11 +71,23 @@ function withMuseum() {
     interiors,
     placement: { sizeX: 64, sizeZ: 64, find: (near: { x: number; z: number }) => ({ x: near.x, z: near.z, y: 5 }), clear: () => {} },
     commands: { register: () => {} },
+    systems: { add: (d: { id: string; run(tick: { dt: number }): void }) => void systems.set(d.id, (dt) => d.run({ dt })) },
     render: new Proxy(
-      { three: THREE, add: <T extends THREE.Object3D>(o: T) => (scene.add(o), o), stylize: <T>(m: T) => m, models: { info: () => Promise.resolve(null) } },
+      {
+        three: THREE,
+        add: <T extends THREE.Object3D>(o: T) => (scene.add(o), o),
+        remove: (o: THREE.Object3D) => void o.removeFromParent(),
+        material: () => null,
+        lights: { max: 0, add: () => {} },
+        stylize: <T>(m: T) => m,
+        models: { info: () => Promise.resolve(null), ...drawnAs },
+      },
       { get: (o, k) => (k in o ? o[k as never] : nothing) },
     ),
-    ui: new Proxy({ window: (w: { id: string }) => void (windows[w.id] = w as never) }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
+    ui: new Proxy(
+      { window: (w: { id: string }) => void (windows[w.id] = w as never), toast: (said: string) => void g.toasts.push(said) },
+      { get: (o, k) => (k in o ? o[k as never] : nothing) },
+    ),
   })
   g.services['collection:catalog'] = {
     get: (id: string) => byId.get(id),
@@ -68,7 +103,7 @@ function withMuseum() {
   }
   g.services['economy:wallet'] = wallet
   g.services['expeditions:progress'] = { arrived: () => expeditions.arrived, notes: () => expeditions.notes, finished: () => expeditions.finished }
-  g.services['rooms:kit'] = { build: () => ({ dispose: () => {} }) }
+  g.services['rooms:kit'] = { build: () => ({ dispose: () => {}, low: () => false }) }
   for (const n of NOTES) g.registry('expeditions:notes').register(n as never, 'test')
 
   g.load(museum)
@@ -104,7 +139,11 @@ function withMuseum() {
     }
     return { ...view, choose }
   }
-  return { ...g, savers, save, scene, interiors, wallet, expeditions, given, player, desk, curator, reload }
+  /** So many frames of the hall. */
+  const frames = (n = 1) => {
+    for (let i = 0; i < n; i++) for (const id of ['hallDoor', 'hall']) systems.get(id)!(1 / 60)
+  }
+  return { ...g, savers, save, scene, interiors, gone, drawn, frames, wallet, expeditions, given, player, desk, curator, reload }
 }
 
 type Desk = {
@@ -216,27 +255,78 @@ describe('museum plugin (HEY-161)', () => {
     expect(g.wallet.bells).toBe(first!.reward.bells)
   })
 
-  it('shows the exhibits when a save made inside a hall loads (no interior:changed comes)', () => {
-    for (const hall of ['museum:hall', 'museum:hall_expeditions', 'museum:hall_memory']) {
+  it('shows the exhibits when a save made inside a hall loads (no interior:changed comes), and puts them away on the way out', () => {
+    for (const hall of ALL_HALL_IDS) {
       const g = withMuseum()
+      const gift = SPECIES.find((s) => s.kind === 'fossil')!
       g.save.hasData = true
       g.interiors.current = hall
-      g.savers['']!.load({})
+      g.savers['']!.load({ [gift.id]: 3 })
       g.events.emit('session:started', { loaded: true, slot: 'test' } as never)
-      const groups = g.scene.children.filter((o) => o.type === 'Group')
-      expect(groups.length, hall).toBeGreaterThan(0)
-      expect(
-        groups.every((o) => o.visible),
-        hall,
-      ).toBe(true)
-
+      const before = g.scene.children.length
+      g.frames()
+      expect(g.scene.children.length, hall).toBeGreaterThan(before)
       g.interiors.current = null
       g.events.emit('interior:changed', { id: null } as never)
-      expect(
-        groups.some((o) => o.visible),
-        `${hall}: out`,
-      ).toBe(false)
+      expect(g.scene.children.length, `${hall}: out`).toBe(before)
     }
+  })
+
+  it('wakes whoever slept in a hall as it was before (32 × 22) on free floor, everything given still there', () => {
+    const cells = { 'museum:hall': [32, 22], 'museum:hall_expeditions': [18, 16], 'museum:hall_memory': [22, 19] } as const
+    for (const [hall, [w, d]] of Object.entries(cells)) {
+      const g = withMuseum()
+      const given = Object.fromEntries(SPECIES.map((s, i) => [s.id, i % 9]))
+      g.save.hasData = true
+      g.interiors.current = hall
+      g.savers['']!.load(given)
+      const plan = hallPlan(hall)
+      const free = reach(plan)
+      for (let z = 1; z < d - 1; z++)
+        for (let x = 1; x < w - 1; x++) {
+          Object.assign(g.player.transform!, { x: x + 0.5, y: 9, z: z + 0.5 })
+          g.events.emit('session:started', { loaded: true, slot: 'test' } as never)
+          const { x: px, z: pz } = g.player.transform!
+          expect(free.has(`${Math.floor(px)},${Math.floor(pz)}`), `${hall} ${x},${z}`).toBe(true)
+        }
+      expect(g.savers['']!.save()).toEqual(given)
+    }
+  })
+
+  it('leads through its doors: to a hall and back beside the same door, out to the island by the lobby’s', () => {
+    const g = withMuseum()
+    g.events.emit('session:started', { loaded: false, slot: 'test' } as never)
+    for (const way of hallPlan(HALL_ID).ways) {
+      g.interiors.enter(HALL_ID, g.player, { x: 9, y: 9, z: 10.5 })
+      g.gone.length = 0
+      const stand = (c: { x: number; z: number }) => (Object.assign(g.player.transform!, { x: c.x + 0.5, z: c.z + 0.5 }), g.frames())
+      stand(way.cells[0]!)
+      expect(g.gone).toEqual([way.to])
+      g.frames(3) // one stands clear of the door one came by
+      expect(g.gone).toHaveLength(1)
+      stand(hallPlan(way.to).ways[0]!.cells[0]!)
+      expect(g.gone).toEqual([way.to, HALL_ID])
+      expect(g.player.transform).toMatchObject(way.spawn)
+    }
+    g.gone.length = 0
+    Object.assign(g.player.transform!, { x: 8.5, z: 11.5 })
+    g.frames()
+    expect(g.gone).toEqual(['out'])
+  })
+
+  it('looks at everyone in a cell one after another, and at the shape of one not here yet', () => {
+    const g = withMuseum()
+    g.interiors.current = 'museum:hall_fish'
+    const plan = hallPlan('museum:hall_fish')
+    const [c, def] = Object.entries(plan.cases).find(([, d]) => d.places?.includes('river'))!
+    const river = SPECIES.filter((s) => s.kind === 'fish' && !s.tags?.includes('expeditions:islet') && (s as { place?: string[] }).place?.[0] === 'river')
+    const cell = plan.slots[c]![0]!
+    const there = [river[0]!, river[plan.slots[c]!.length]!]
+    expect(def.holds).toBe('fish')
+    const look = () => (g.act('museum:look', { ...cell, y: 9 } as never), g.toasts.at(-1)!)
+    expect(look()).toContain('тень')
+    for (const s of there) g.desk().donate(g.player, s.id)
+    expect([look(), look(), look()].map((said) => there.findIndex((s) => said.startsWith(s.name)))).toEqual([0, 1, 0])
   })
 
   it('shows the newest archive entries opened in the archive showcase', async () => {

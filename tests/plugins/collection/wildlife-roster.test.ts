@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { isAvailable } from '../../../src/plugins/collection/availability'
-import { parseHall } from '../../../src/plugins/museum/layout'
 import { InsectSchema } from '../../../src/engine/models/insect'
 import { repoJson5 } from '../../helpers/content'
 
@@ -42,7 +41,6 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
   const species = loadEntries<RawSpecies>('content/collection/collection.species.json5')
   const models = loadEntries<RawModel>('content/collection/models.json5')
   const rigs = loadEntries<RawRig>('content/collection/rigs.json5')
-  const layouts = loadEntries<{ id: string; rows: string[] }>('content/museum/museum.layouts.json5')
 
   const modelMap = new Map(models.map((m) => [m.id, m]))
   const rigMap = new Map(rigs.map((r) => [r.id, r]))
@@ -99,15 +97,6 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
       expect([...cells], `${s.id}: loose voxels`).toEqual([])
     }
     expect(outlines.size).toBe(added.length)
-  })
-
-  it('verifies museum hall has adequate F and B display slots for the full fish and insect roster', () => {
-    const mainHall = layouts.find((l) => l.id === 'museum:hall')!
-    const parsed = parseHall(mainHall.rows)
-    const fishSlots = parsed.slots.fish
-    const bugSlots = parsed.slots.bug
-    expect(fishSlots.length).toBeGreaterThanOrEqual(fish.length)
-    expect(bugSlots.length).toBeGreaterThanOrEqual(bugs.length)
   })
 
   // A catch recorded, given to the museum and kept through a reload is played by the real plugins:

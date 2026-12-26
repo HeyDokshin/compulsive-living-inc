@@ -1,0 +1,73 @@
+// What hangs and stands about in the museum's halls (only looks; the fields: content/shop/rooms.dressing.json5).
+{
+  entries: [
+    // the lobby: an emblem over every door it has a wall for, a stand by the one it has not, a round rug before each
+    { id: 'museum:lobby_crest', set: 'museum:lobby', model: 'museum:crest', wall: 'north', at: [[9, 1.95, 0.02, 0, 1.15]] },
+    { id: 'museum:lobby_shelf', set: 'museum:lobby', model: 'shop:board', wall: 'north', at: [[8, 1.45, 0], [10, 1.45, 0]] },
+    { id: 'museum:lobby_books', set: 'museum:lobby', model: 'house:camp_books', wall: 'north', at: [[7.5, 1.5, 0.2], [10.5, 1.5, 0.2, 15]] },
+    { id: 'museum:lobby_shells', set: 'museum:lobby', model: 'collection:nautilus', wall: 'north', at: [[8.4, 1.5, 0.2, 10, 0.55]] },
+    { id: 'museum:lobby_ammonite', set: 'museum:lobby', model: 'collection:ammonite', wall: 'north', at: [[9.6, 1.5, 0.2, -10, 0.5]] },
+    { id: 'museum:lobby_emblem_fish', set: 'museum:lobby', model: 'museum:emblem', palette: { 'museum:emblem': 'museum:emblem' }, wall: 'north', at: [[5, 1.95, 0.02]] },
+    { id: 'museum:lobby_emblem_insects', set: 'museum:lobby', model: 'museum:emblem', palette: { 'museum:emblem': 'museum:emblem_insects' }, wall: 'north', at: [[13, 1.95, 0.02]] },
+    { id: 'museum:lobby_emblem_stones', set: 'museum:lobby', model: 'museum:emblem', palette: { 'museum:emblem': 'museum:emblem_stones' }, wall: 'west', at: [[5, 1.95, 0.02]] },
+    { id: 'museum:lobby_emblem_memory', set: 'museum:lobby', model: 'museum:emblem', palette: { 'museum:emblem': 'museum:emblem_memory' }, wall: 'west', at: [[9, 1.95, 0.02]] },
+    { id: 'museum:lobby_emblem_expeditions', set: 'museum:lobby', model: 'museum:emblem', palette: { 'museum:emblem': 'museum:emblem_expeditions' }, wall: 'east', at: [[7, 1.95, 0.02]] },
+    { id: 'museum:lobby_sign_expeditions', set: 'museum:lobby', model: 'museum:sign', palette: { 'museum:emblem': 'museum:emblem_expeditions' }, at: [[16.6, 0, 5.6, -40]] },
+    { id: 'museum:lobby_rug_fish', set: 'museum:lobby', model: 'museum:medallion', palette: { b: '#5f9fc4' }, flat: true, at: [[5, 0, 2.05]] },
+    { id: 'museum:lobby_rug_insects', set: 'museum:lobby', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_insects', b: '#8fae5c' }, flat: true, at: [[13, 0, 2.05]] },
+    { id: 'museum:lobby_rug_stones', set: 'museum:lobby', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_stones', b: '#c9a05c' }, flat: true, at: [[2.05, 0, 5]] },
+    { id: 'museum:lobby_rug_memory', set: 'museum:lobby', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_memory', b: '#b98aa8' }, flat: true, at: [[2.05, 0, 9]] },
+    { id: 'museum:lobby_rug_expeditions', set: 'museum:lobby', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_expeditions', b: '#5fa89a' }, flat: true, at: [[15.95, 0, 7]] },
+    { id: 'museum:lobby_rug', set: 'museum:lobby', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_museum', b: '#e8cf8a' }, flat: true, at: [[9, 0.005, 8.55, 0, 1.45]] },
+    { id: 'museum:lobby_clock', set: 'museum:lobby', model: 'decor:wall_clock', wall: 'west', at: [[3, 1.9, 0.06]] },
+    { id: 'museum:lobby_landscape', set: 'museum:lobby', model: 'decor:painting', wall: 'west', at: [[7, 1.6, 0.05]] },
+
+    // the way back, in every hall
+    { id: 'museum:fish_sign', set: 'museum:fish', model: 'museum:sign', palette: { 'museum:emblem': 'museum:emblem_lobby' }, at: [[6.4, 0, 11.5, 20]] },
+    { id: 'museum:fish_rug', set: 'museum:fish', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_lobby', b: '#4f8fb4' }, flat: true, at: [[8, 0, 11]] },
+    { id: 'museum:insects_sign', set: 'museum:insects', model: 'museum:sign', palette: { 'museum:emblem': 'museum:emblem_lobby' }, at: [[6.4, 0, 11.5, 20]] },
+    { id: 'museum:insects_rug', set: 'museum:insects', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_lobby', b: '#8fae5c' }, flat: true, at: [[8, 0, 11]] },
+    { id: 'museum:stones_sign', set: 'museum:stones', model: 'museum:sign', palette: { 'museum:emblem': 'museum:emblem_lobby' }, at: [[15.5, 0, 4.4, -60]] },
+    { id: 'museum:stones_rug', set: 'museum:stones', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_lobby', b: '#c9a05c' }, flat: true, at: [[14.95, 0, 6.05]] },
+    { id: 'museum:memory_sign', set: 'museum:memory', model: 'museum:sign', palette: { 'museum:emblem': 'museum:emblem_lobby' }, at: [[16.5, 0, 5.4, -60]] },
+    { id: 'museum:memory_rug', set: 'museum:memory', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_lobby', b: '#b98aa8' }, flat: true, at: [[16.1, 0, 7]] },
+    { id: 'museum:expeditions_emblem', set: 'museum:expeditions', model: 'museum:emblem', palette: { 'museum:emblem': 'museum:emblem_lobby' }, wall: 'west', at: [[7, 1.95, 0.02]] },
+    { id: 'museum:expeditions_rug', set: 'museum:expeditions', model: 'museum:medallion', palette: { 'museum:emblem': 'museum:emblem_lobby', b: '#5fa89a' }, flat: true, at: [[2.05, 0, 7]] },
+
+    // stones: the island cut like a cake, a digger's corner
+    { id: 'museum:stones_strata', set: 'museum:stones', model: 'museum:strata_board', wall: 'west', at: [[5, 1.35, 0.04]] },
+    { id: 'museum:stones_shelf', set: 'museum:stones', model: 'shop:board', wall: 'north', at: [[2.6, 1.95, 0], [14.4, 1.95, 0]] },
+    { id: 'museum:stones_shelf_books', set: 'museum:stones', model: 'house:camp_books', wall: 'north', at: [[2.2, 2, 0.2], [14.8, 2, 0.2, 15]] },
+    { id: 'museum:stones_shelf_shell', set: 'museum:stones', model: 'collection:turtle_shell', wall: 'north', at: [[3.1, 2, 0.24, 0, 0.7]] },
+    { id: 'museum:stones_shelf_tusk', set: 'museum:stones', model: 'collection:nautilus', wall: 'north', at: [[13.9, 2, 0.2, 0, 0.6]] },
+
+    // old things: a banner for each chain
+    { id: 'museum:memory_tides', set: 'museum:memory', model: 'museum:banner', palette: { 'museum:emblem': 'museum:emblem_tides', p: '#7fb4cc' }, wall: 'north', at: [[4, 1.95, 0.02, 0, 1.15]] },
+    { id: 'museum:memory_canopy', set: 'museum:memory', model: 'museum:banner', palette: { 'museum:emblem': 'museum:emblem_canopy', p: '#a3c47c' }, wall: 'north', at: [[9, 1.95, 0.02, 0, 1.15]] },
+    { id: 'museum:memory_stone', set: 'museum:memory', model: 'museum:banner', palette: { 'museum:emblem': 'museum:emblem_stone', p: '#c9a488' }, wall: 'north', at: [[14, 1.95, 0.02, 0, 1.15]] },
+    { id: 'museum:memory_painting', set: 'museum:memory', model: 'decor:painting', wall: 'west', at: [[5, 1.6, 0.05, 0, 1.2]] },
+    { id: 'museum:memory_clock', set: 'museum:memory', model: 'decor:wall_clock', wall: 'west', at: [[8.4, 1.9, 0.06]] },
+
+    // expeditions: the map, what they brought and what they went with
+    { id: 'museum:expeditions_map', set: 'museum:expeditions', model: 'museum:map', wall: 'north', at: [[8.5, 1.95, 0.02, 0, 1.25]] },
+    { id: 'museum:expeditions_crates', set: 'museum:expeditions', model: 'museum:crate', at: [[15.45, 0, 2.5, -20]] },
+    { id: 'museum:expeditions_rope', set: 'museum:expeditions', model: 'house:camp_rope', at: [[15.4, 0, 3.4, 30]] },
+    { id: 'museum:expeditions_pack', set: 'museum:expeditions', model: 'house:camp_rucksack', wall: 'west', stays: true, at: [[4.4, 0, 0.35, 20]] },
+    { id: 'museum:expeditions_lantern', set: 'museum:expeditions', model: 'house:camp_lantern', lamp: true, at: [[1.5, 0, 3.4]] },
+
+    // the walls one sees with the camera turned round
+    { id: 'museum:lobby_plan', set: 'museum:lobby', model: 'decor:painting', palette: { 'decor:landscape': 'museum:plan' }, wall: 'south', at: [[4.4, 1.6, 0.05, 0, 1.3]] },
+    { id: 'museum:lobby_chart', set: 'museum:lobby', model: 'decor:painting', palette: { 'decor:landscape': 'museum:chart' }, wall: 'south', at: [[13.6, 1.6, 0.05, 0, 1.3]] },
+    { id: 'museum:lobby_east', set: 'museum:lobby', model: 'decor:painting', wall: 'east', at: [[4.3, 1.6, 0.05, 0, 1.1], [10, 1.6, 0.05, 0, 1.1]] },
+    { id: 'museum:fish_banners', set: 'museum:fish', model: 'museum:banner', palette: { p: '#7fb4cc' }, wall: 'south', at: [[4, 1.95, 0.02, 0, 1.15], [12, 1.95, 0.02, 0, 1.15]] },
+    { id: 'museum:fish_chart', set: 'museum:fish', model: 'decor:painting', palette: { 'decor:landscape': 'museum:chart' }, wall: 'east', at: [[7.5, 1.6, 0.05, 0, 1.5]] },
+    { id: 'museum:insects_frames', set: 'museum:insects', model: 'decor:butterfly_frame', wall: 'south', at: [[3.6, 1.65, 0.05, 0, 1.3], [12.4, 1.65, 0.05, 0, 1.3]] },
+    { id: 'museum:insects_banner', set: 'museum:insects', model: 'museum:banner', palette: { 'museum:emblem': 'museum:emblem_insects', p: '#a3c47c' }, wall: 'east', at: [[6.5, 1.95, 0.02, 0, 1.15]] },
+    { id: 'museum:stones_banners', set: 'museum:stones', model: 'museum:banner', palette: { 'museum:emblem': 'museum:emblem_stones', p: '#c9a488' }, wall: 'south', at: [[5.5, 1.95, 0.02, 0, 1.15], [11.5, 1.95, 0.02, 0, 1.15]] },
+    { id: 'museum:memory_plan', set: 'museum:memory', model: 'decor:painting', palette: { 'decor:landscape': 'museum:plan' }, wall: 'south', at: [[5, 1.6, 0.05, 0, 1.3]] },
+    { id: 'museum:memory_crest', set: 'museum:memory', model: 'museum:crest', wall: 'south', at: [[9, 1.9, 0.02]] },
+    { id: 'museum:memory_chart', set: 'museum:memory', model: 'decor:painting', palette: { 'decor:landscape': 'museum:chart' }, wall: 'south', at: [[13, 1.6, 0.05, 0, 1.3]] },
+    { id: 'museum:expeditions_banners', set: 'museum:expeditions', model: 'museum:banner', palette: { 'museum:emblem': 'museum:emblem_expeditions', p: '#7fc0ae' }, wall: 'south', at: [[4, 1.95, 0.02, 0, 1.15], [13, 1.95, 0.02, 0, 1.15]] },
+    { id: 'museum:expeditions_chart', set: 'museum:expeditions', model: 'decor:painting', palette: { 'decor:landscape': 'museum:chart' }, wall: 'east', at: [[6, 1.6, 0.05, 0, 1.5]] },
+  ],
+}

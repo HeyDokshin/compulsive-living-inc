@@ -308,6 +308,8 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.render.weather.dryUnder({ x0, z0, x1, z1, top } \| null)` | under a roof of glass: neither snow nor rain on what stands there lower than `top`. One place on the island; the snow on the ground is `snow:cover`'s |
 | `api.services.find('meadow:cover')?.cleared(id, cells \| null)` | no wild grass or flowers in these cells of the island (`x + z · sizeX`), a set under your own name: a bed, boards, anything that lies there and blocks nobody. `null` brings back what grew |
 | `api.render.views.turn(entity, part, x, y, z)` | turn a part of a [made thing](#made-things) about its hinge (radians), kept until changed; `turn(entity, null)` puts all of them back |
+| `api.render.models.still(things, { material? })` | many things that never move, drawn as one. A thing's `paint` gives all of it one colour (the shape of one that is not here yet); `material` is your own for all of them, with the attribute `thing` (its number) at every corner |
+| `api.render.models.together([{ object, paint?, shadow? }])` | the same for things on bones: `object` is what `rig` gave you. It stays in the scene and you move its bones as before; `obj.userData.dispose()` when you are done |
 | `api.render.models.solid(model)` | the faces of a thing (`Solid`: corners in blocks, three to a triangle), to find places on it: how thick a trunk is, where a flower ends |
 | `api.render.ground.shade(x, y, z, radius, opacity)` | a soft round shadow for this frame, under a small thing that is no entity |
 
@@ -375,6 +377,10 @@ const shell = api.services.get('rooms:kit').build({
 | `tent` | `{ cloth: [stripe, between], ground? }`: cloth on poles instead of walls, over the same cells |
 
 An entry of `rooms.dressing.json5`: `{ id, set, model, wall?, at, lamp?, stays?, palette?, level?, flat? }`. With a `wall`, `at` is `[along it, height, out from it, degrees, size]`, counted from the room's corner; without one, `[x, height, z, …]`. A wall's things go out of sight with it, except for those that `stays`.
+
+`shell.low(side)` says whether that wall is cut low before the camera now: hide what stands tall against it.
+
+The museum's halls are data too: a plan in `museum:layouts` (`cases`, `behind`, `doors`), what a case looks like in `museum:stands` (a tank, a meadow, a dig, a cabinet; the fields are in the heads of the files in `content/museum/`). A new fish, insect or fossil finds its own place there.
 
 The hook `decor:fits` (`{ piece, x, y, z, w }`) says whether a piece has room where it is being put. A piece higher than 1.15 blocks says so in `tall`.
 

@@ -8,6 +8,10 @@ registerStrings('en', english)
 registerStrings('ru', {
   'mus.artifact_look': 'Артефакт: {name}',
   'mus.artifact_empty': 'Место для артефакта',
+  'mus.wait.fish': 'В воде пока плавает одна тень. Она очень ждёт, когда вы поймаете её хозяина, — подарите его у стойки!',
+  'mus.wait.bug': 'Местечко нагрето, а сидит на нём только тень. Чья бы? Поймайте — и подарите у стойки!',
+  'mus.wait.fossil': 'В песке остался отпечаток: кто-то лежал здесь миллион лет и вышел. Поищите его под землёй!',
+  'mus.wait.mineral': 'Полочка протёрта, пылинки сосчитаны. Не хватает только камня — вдруг он у вас в кармане?',
   'mus.artifact_hint': 'Этот артефакт ещё не найден. Он откроется в исследовании «{chain}».',
   'mus.shown': 'Собрано {n} из {of}',
   'mus.missing': 'Не хватает: {names}',
@@ -41,6 +45,10 @@ registerStrings('ru', {
 registerStrings('en', {
   'mus.artifact_look': 'Artifact: {name}',
   'mus.artifact_empty': 'A place for an artifact',
+  'mus.wait.fish': 'Only a shadow swims here so far. It can’t wait for you to catch its owner — bring them to the desk!',
+  'mus.wait.bug': 'The seat is warm, but only a shadow sits on it. Whose? Catch them and bring them to the desk!',
+  'mus.wait.fossil': 'There is a print in the sand: someone lay here for a million years and stepped out. Look for them underground!',
+  'mus.wait.mineral': 'The shelf is dusted, every speck counted. Only the stone is missing — is it in your pocket, by any chance?',
   'mus.artifact_hint': 'This artifact has not been found yet. The research “{chain}” leads to it.',
   'mus.shown': '{n} of {of} collected',
   'mus.missing': 'Still missing: {names}',

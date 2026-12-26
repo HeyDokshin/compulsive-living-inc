@@ -3,7 +3,7 @@
  * grass. The sides towards the camera are rolled up, as a wall is cut low. Its cells are those of any room of its size.
  */
 import { MeshBuilder } from './geometry'
-import { cutAway, facesCamera, surfaceBoxes, type Side } from './shell'
+import { cutAway, facesCamera, OUT, surfaceBoxes, type Side } from './shell'
 import { hangCloth, clothPicture, STRIPES, type Cloth } from './tentCloth'
 import { flapAt, gableAt, slopeAt, tentIn, type Point, type Way } from './tentShape'
 import type { Drawn, DrawnRoom, Material, Now, Obj, TentForm } from './types'
@@ -13,7 +13,6 @@ const INSET = 0.07
 const HEM = 0.16
 /** Cloth left hanging along the edge of a side that is rolled up. */
 const VALANCE = 0.24
-const OUT: Record<Side, readonly [number, number]> = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }
 
 interface SideView {
   side: Side
