@@ -67,7 +67,7 @@ describe('phone plugin', () => {
     // an app of the content keeps what the content says of it
     const milestones = APPS.find((a) => a.id === 'phone:milestones')!
     expect(milestones.color).toMatch(/^#/)
-    expect(apps.get('phone:milestones')).toMatchObject({ screen: 'milestones', color: milestones.color })
+    expect(apps.get('phone:milestones')).toMatchObject({ window: 'quests:milestones', color: milestones.color })
     expect(apps.register({ id: 'test:app', name: 'App', icon: '★', window: 'test:window' } as never, 'test')).toMatchObject({ color: '#e8e2d6', order: 100 })
     expect(() => apps.register({ id: 'test:bad', name: 'Bad', icon: '?', screen: 'nowhere' } as never, 'test')).toThrow('invalid entry "test:bad"')
   })

@@ -4,7 +4,8 @@
 [
   { id: 'phone:pockets', name: 'Карманы', icon: '🎒', color: '#ffd59e', window: 'items:pockets', order: 10 },
   { id: 'phone:map', name: 'Карта', icon: '🗺️', color: '#b9e3c6', window: 'minimap:full', order: 20 },
-  { id: 'phone:milestones', name: 'Вехи', icon: '🏅', color: '#ffe08a', screen: 'milestones', order: 30 },
+  { id: 'phone:calendar', name: 'cal.title', icon: 'calendar', color: '#ffc9c4', window: 'calendar:month', order: 25 },
+  { id: 'phone:milestones', name: 'Вехи', icon: '🏅', color: '#ffe08a', window: 'quests:milestones', order: 30 },
   { id: 'phone:tasks', name: 'Задания', icon: '📋', color: '#c9e7ff', window: 'quests:board', order: 40 },
   { id: 'phone:atlas', name: 'Атлас', icon: '🗼', color: '#f5dcc4', window: 'lighthouse:atlas', order: 45 },
   { id: 'phone:book', name: 'Энциклопедия', icon: '📖', color: '#f3c9e8', window: 'collection:book', order: 50 },
