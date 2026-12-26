@@ -34,6 +34,9 @@ declare module '@sdk' {
   }
 }
 
+/** How a piece of furniture is drawn, whichever it is. */
+const FURNITURE = { shape: 'voxel', size: [1, 1, 1] as [number, number, number], color: '#ffffff', anchor: 'bottom', instanced: true } as const
+
 /** A room drawn now. */
 interface Live {
   spec: ShellSpec
@@ -71,6 +74,16 @@ export default definePlugin({
 
     const dressing = api.createRegistry<DressingDef>('rooms:dressing', DressingSchema)
     const kit: RoomsKit = {
+      rehearse: (spec, furniture) => {
+        const root = new T.Group()
+        const make = maker(api, cfg)
+        const room: DrawnRoom = { api, cfg, T, tex, spec, root, make, add: (o) => (root.add(o), o), remove: (o) => void o.removeFromParent() }
+        const drawn = spec.tent ? drawTent(room, spec.tent) : drawWalls(room)
+        const things = drawDressing(room, dressing.all())
+        drawn.update(now, 0, true)
+        const models = furniture.map((f) => ({ ...FURNITURE, ...f }))
+        void api.render.rehearse(root, models).then(() => (things?.dispose(), make.dispose()))
+      },
       underCloth: (box, x0, x1) => {
         const { x } = tentIn(box)
         return clothHeight(cfg.tent, Math.max(Math.abs(x0 - x), Math.abs(x1 - x)))
@@ -78,7 +91,17 @@ export default definePlugin({
       build: (spec) => {
         const root = api.render.add(new T.Group(), { cull: true })
         root.name = 'room-shell'
-        const room: DrawnRoom = { api, cfg, T, tex, spec, root, make: maker(api, cfg) }
+        const room: DrawnRoom = {
+          api,
+          cfg,
+          T,
+          tex,
+          spec,
+          root,
+          make: maker(api, cfg),
+          add: (o) => api.render.add(o, { cull: true }),
+          remove: (o) => api.render.remove(o),
+        }
         const l: Live = { spec, lights: true, drawn: spec.tent ? drawTent(room, spec.tent) : drawWalls(room), dressing: drawDressing(room, dressing.all()) }
         live.add(l)
         return {

@@ -288,6 +288,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
 | `api.render.weather.lean(x, z, rotY, y, out)` | how far the wind has a plant over at `y` blocks up it, so that what sits on it goes along |
 | `api.render.warmUp(seconds?)` | gets what you have just put on the island ready to be drawn, before the camera goes there |
+| `api.render.rehearse(root, models?)` | gets a room ready to be drawn while the player is still outside: its lamps make every shader program in it another one; `rooms:kit.rehearse(spec, furniture)` does it from a room's description |
 | `scenes:play.play(id, opts)` | a cutscene. It waits for the end of the one playing now; `interrupt: true` skips that one (up to SDK 3 it always did) |
 | `scenes:play.tell({ topic, teller, script, key, order, facts, vars, stage })` | news for the player, told once they are free. All that one teller has to say is one scene (`scenes:told`; the event `scenes:started` names its `scripts`). `facts`: `what` it is about, `done`, and the `place` the camera shows. Give rewards before, not after |
 | `cutscene:talk.show(place \| null)`, `away` | in the middle of a conversation: the speaker points, and the camera flies to `{ x, y, z, reach, height, front, bothWays }` (`bothWays`: from behind it looks as good); `null` brings it back |

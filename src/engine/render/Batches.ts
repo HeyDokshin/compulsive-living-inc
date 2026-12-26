@@ -120,6 +120,11 @@ export class ModelBatches {
     return pieces
   }
 
+  /** The meshes a thing of this look is drawn by. */
+  meshesOf(spec: ModelSpec): Object3D[] {
+    return this.prepare(spec).map((p) => p.batch.mesh)
+  }
+
   /** How wide (from its middle) and how high a thing of this look is; null while its model loads. */
   size(spec: ModelSpec): { readonly wide: number; readonly high: number } | null {
     const pieces = this.prepare(spec)
@@ -439,6 +444,7 @@ export class BlobBatch {
     this.geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     this.instances = new Instances(parent, this.geometry, this.material, (mesh, capacity) => {
       mesh.renderOrder = 1
+      mesh.userData.everywhere = true
       mesh.geometry.setAttribute('aAlpha', new InstancedBufferAttribute(new Float32Array(capacity), 1))
     })
   }

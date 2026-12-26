@@ -16,7 +16,7 @@ export interface Dressing {
   dispose(): void
 }
 
-export function drawDressing({ api, cfg, T, tex, spec }: DrawnRoom, defs: readonly DressingDef[]): Dressing | null {
+export function drawDressing({ api, cfg, T, tex, spec, add, remove }: DrawnRoom, defs: readonly DressingDef[]): Dressing | null {
   const asked = spec.dressing
   if (!asked) return null
   const { box, floorY } = spec
@@ -29,7 +29,7 @@ export function drawDressing({ api, cfg, T, tex, spec }: DrawnRoom, defs: readon
   const leaving: Obj[] = []
   const clearLeaving = () => {
     for (const obj of leaving) {
-      api.render.remove(obj)
+      remove(obj)
       // (what the engine already freed with the plugin has no way of its own left)
       ;(obj.userData.dispose as (() => void) | undefined)?.()
     }
@@ -41,7 +41,7 @@ export function drawDressing({ api, cfg, T, tex, spec }: DrawnRoom, defs: readon
   let paintedFor = -1
   const wipe = () => {
     if (!painted) return
-    api.render.remove(painted.mesh)
+    remove(painted.mesh)
     painted.geo.dispose()
     painted.mat.dispose()
     painted = null
@@ -71,7 +71,7 @@ export function drawDressing({ api, cfg, T, tex, spec }: DrawnRoom, defs: readon
         blendDstAlpha: T.OneFactor,
       }),
     )
-    const mesh = api.render.add(new T.Mesh(geo, mat), { cull: true })
+    const mesh = add(new T.Mesh(geo, mat))
     mesh.position.set(box.x0, floorY, box.z0)
     mesh.renderOrder = 3
     mesh.visible = false
@@ -98,7 +98,7 @@ export function drawDressing({ api, cfg, T, tex, spec }: DrawnRoom, defs: readon
         if (def.lamp) lanterns.push({ wall, x: thing.x, y: thing.y + 0.2, z: thing.z })
       }
     }
-    for (const [wall, things] of by) dressed.push({ wall, obj: api.render.add(api.render.models.still(things), { cull: true }) })
+    for (const [wall, things] of by) dressed.push({ wall, obj: add(api.render.models.still(things)) })
     paint()
   }
   dress(asked.level ?? 1)

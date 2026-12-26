@@ -129,6 +129,8 @@ export interface Shell {
 export interface RoomsKit {
   /** Draw a room's shell (until `dispose`). */
   build(spec: ShellSpec): Shell
+  /** Such a room, and what stands in it, will be gone into some time: made ready to be drawn while the player is outside. */
+  rehearse(spec: ShellSpec, furniture: ReadonlyArray<{ ref: string; palette?: Record<string, string> }>): void
   /** In a room that is a tent: how high the cloth hangs over what reaches from x0 to x1 (world), at its lowest. */
   underCloth(box: RoomBox, x0: number, x1: number): number
 }
@@ -175,6 +177,9 @@ export interface DrawnRoom {
   spec: ShellSpec
   root: Obj
   make: Maker
+  /** Put its own things into the picture and take them out (a rehearsed room is never in it). */
+  add<X extends Obj>(obj: X): X
+  remove(obj: Obj): void
 }
 
 /** A drawn room, from frame to frame. */

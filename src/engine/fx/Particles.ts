@@ -73,6 +73,7 @@ export class Particles {
       mesh.setColorAt(0, new Color(1, 1, 1))
       mesh.count = 0
       mesh.frustumCulled = false
+      mesh.userData.everywhere = true
       scene.add(mesh)
     }
     this.lit.castShadow = true
