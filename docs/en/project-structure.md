@@ -90,7 +90,7 @@ The game picks up every folder in `src/plugins/` that has an `index.ts` or `inde
 | Home and making | `decor` `house` `rooms` `crafting` `workshops` `kitchen` `patterns` |
 | Trade and mail | `economy` `shop` `mail` |
 | Neighbours and stories | `villagers` `stories` `visitors` `scenes` `cutscene` `faces` `voices` `quests` `lighthouse` `onboarding` `administration` |
-| Events and trips | `events` `festivals` `projects` `expeditions` `daily` `rating` |
+| Events and trips | `calendar` `events` `festivals` `projects` `expeditions` `daily` `rating` |
 | Interface | `hud` `minimap` `phone` `editor` |
 
 Most plugins follow the same pattern:

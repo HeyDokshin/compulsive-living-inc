@@ -115,7 +115,7 @@ export default definePlugin({
   description: 'Дом: интерьер, мебель, обои и полы, кредит и расширение',
   dependsOn: ['items', 'decor', 'economy', 'rooms', 'player'],
   // placed after the museum, the shop and the sell box: the house takes the next free plot
-  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail', 'minimap', 'phone'],
+  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail', 'minimap', 'phone', 'calendar'],
 
   setup(api) {
     const cfg = api.config.define(Config)

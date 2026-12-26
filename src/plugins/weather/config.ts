@@ -25,6 +25,8 @@ export const TypeSchema = z.looseObject({
 export const Config = z.object({
   /** Force a weather id ('' = follow the forecast). */
   force: z.string().default(''),
+  /** Days from today whose weather the calendar tells (as many as the forecast has). */
+  known: z.number().int().min(0).max(14).default(3).meta({ label: 'days known ahead', step: 1 }),
   /** Seconds to blend between two weathers. */
   blend: z.number().min(0.5).max(60).default(8).meta({ step: 0.5 }),
   /** Who moves the rain and snow: the graphics card (each drop placed by the shader from the time) or the processor (each drop moved and sent every frame). */

@@ -11,6 +11,7 @@ import { dayWeather, rainedOn, weatherAt } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
 import { daylightAt, LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
 import { Config, TypeSchema } from './config'
+import { sayWeather, setupDays } from './days'
 import { NightMist } from './nightMist'
 import { Precipitation } from './precipitation'
 import type { Look, WeatherDef } from './types'
@@ -36,7 +37,7 @@ export default definePlugin({
   id: 'weather',
   version: '0.2.0',
   description: 'Погода: настоящая за окном или своя у острова',
-  optionalDependsOn: ['daily'],
+  optionalDependsOn: ['daily', 'calendar'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -333,33 +334,19 @@ export default definePlugin({
     )
 
     // A line for the morning note: the day's forecast, merging repeats ("утром и днём ясно").
-    const atHour = (hour: number): WeatherDef | undefined => {
+    const atHour = (hour: number, day = api.time.dayIndex): WeatherDef | undefined => {
       const now = api.time.now()
-      const m = wanted() && live.hourly && !cfg.force ? momentAt(live.hourly, now.ms + (hour - now.hour) * 3_600_000) : null
-      return (m && typeFor(all(), m.code)) || own(hour)
+      const m = wanted() && live.hourly && !cfg.force ? momentAt(live.hourly, now.ms + ((day - now.dayIndex) * 24 + hour - now.hour) * HOUR) : null
+      return (m && typeFor(all(), m.code)) || own(hour, day)
     }
+    setupDays(api, cfg, atHour)
     api.findRegistry('daily:sections')?.register({
       id: 'weather:today',
       order: 10,
       line: () => {
-        const parts: Array<[string, WeatherDef | undefined]> = [
-          [t('утром'), atHour(8)],
-          [t('днём'), atHour(13)],
-          [t('вечером'), atHour(19)],
-        ]
-        const groups: Array<[string[], WeatherDef]> = []
-        for (const [when, w] of parts) {
-          if (!w) continue
-          const last = groups[groups.length - 1]
-          if (last && last[1].id === w.id) last[0].push(when)
-          else groups.push([[when], w])
-        }
-        if (!groups.length) return null
-        const text =
-          groups.length === 1
-            ? t('Весь день {v}', { v: t(groups[0]![1].name).toLowerCase() })
-            : groups.map(([w, d]) => `${w.join(t(' и '))} ${t(d.name).toLowerCase()}`).join(', ')
-        return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.', today: true }
+        const text = sayWeather(api.time.dayIndex, atHour)
+        const icon = (current ?? atHour(13))?.icon
+        return text && icon ? { icon, text, today: true } : null
       },
     })
     api.commands.register({
