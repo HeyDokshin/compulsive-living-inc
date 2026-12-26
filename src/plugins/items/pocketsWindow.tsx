@@ -112,6 +112,7 @@ export function Pockets({
   ui.useActions(
     carry && load
       ? [
+          { button: 'back', label: t('Отмена') },
           { button: 'go', label: t('Положить сюда') },
           { button: 'y', label: t('На землю'), key: 'KeyG', run: () => drop(carry.slot, carry.half ? halfOf(load.count) : undefined) },
           load.count > 1 && {

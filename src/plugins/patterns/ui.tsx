@@ -137,7 +137,10 @@ export function Editor({ desk }: { desk: Desk }) {
                 placeholder={t('pt.name')}
                 aria-label={t('pt.name')}
                 onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)}
-                onKeyDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  e.stopPropagation()
+                  if (e.key === 'Enter' && some) save()
+                }}
               />
               <span class="cl-purse">
                 <ui.Button disabled={!some} onClick={save}>

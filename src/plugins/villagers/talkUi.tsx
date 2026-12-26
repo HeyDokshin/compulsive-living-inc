@@ -97,6 +97,7 @@ export function Talk(props: Props) {
   const [about, setAbout] = useState<string | null>(null)
   /** The question they are waiting for an answer to. */
   const [question, setQuestion] = useState<QuestionDef | null>(null)
+  ui.useActions(mode === 'gift' ? [{ button: 'back', label: t('Назад'), run: () => setMode('talk') }] : [])
   if (!npc || !v || !r || !actor) return null
   const h = hearts(r.points)
 

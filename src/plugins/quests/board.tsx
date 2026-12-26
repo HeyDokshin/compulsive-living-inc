@@ -140,7 +140,7 @@ function Catalogue({ api, state, touch, catalog }: BoardProps) {
     api.audio.play('economy:coins')
     say(t('qb.got', { name: `${nameOf(r)}${r.count > 1 ? ` ×${r.count}` : ''}` }))
   }
-  ui.useActions([!!now && short <= 0 && { button: 'go', label: t('qb.take') }, toMilestones(api)])
+  ui.useActions([!!now && { button: 'go', label: t('qb.take') }, toMilestones(api)])
   const picture = (r: RewardDef, size: number) => <ui.Picture api={api} item={r.item} icon="coin" color="#d79a1f" size={size} />
   const row = (r: RewardDef) => (
     <ui.Row

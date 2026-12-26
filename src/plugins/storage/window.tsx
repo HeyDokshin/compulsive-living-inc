@@ -39,7 +39,7 @@ function Chest({ api, cfg, chest, slotsOf }: Props) {
     const { id, count: taken } = s
     const left = putInto(slots, id, taken, stack(id), s.finish)
     if (left) inv.give(actor, id, left, { quiet: true, finish: s.finish }) // didn't fit: back to the pockets
-    if (left === taken) api.ui.toast(t('chest.full'))
+    if (left) api.ui.toast(t('chest.full'))
     api.audio.play('core:drop')
     changed()
   }
@@ -50,7 +50,7 @@ function Chest({ api, cfg, chest, slotsOf }: Props) {
     const n = takeFrom(slots, i, count)
     const left = inv.add(actor, id, n, { quiet: true, finish: s.finish })
     if (left) putInto(slots, id, left, stack(id), s.finish)
-    if (left === n) api.ui.toast(t('chest.pocketsFull'))
+    if (left) api.ui.toast(t('chest.pocketsFull'))
     api.audio.play('core:pickup')
     changed()
   }

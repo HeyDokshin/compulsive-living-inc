@@ -26,6 +26,14 @@ export function GuestTalk({
   const [said, setText] = ui.useLine(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
   const [shopping, setShopping] = useState(false)
   const [chosen, setChosen] = useState(0)
+  ui.useActions(
+    shopping
+      ? [
+          { button: 'back', label: t('Назад'), run: () => setShopping(false) },
+          { button: 'go', label: t('Купить') },
+        ]
+      : [],
+  )
   const actor = api.entities.player()
   const items = api.registry('items')
   const wallet = api.services.find('economy:wallet') ?? null
