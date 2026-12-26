@@ -7,6 +7,7 @@ import {
   OrthographicCamera,
   PlaneGeometry,
   Scene,
+  ShaderChunk,
   type Object3D,
   type WebGLRenderer,
 } from 'three'
@@ -27,11 +28,13 @@ function setup() {
   root.add(new Mesh(box, wood), new Mesh(new BoxGeometry(2, 1, 1), wood), new Mesh(new PlaneGeometry(), cloth))
   const table = new InstancedMesh(box, wood, 1)
   const asked: Array<{ what: Object3D; indoors: boolean }> = []
+  const drawn: Array<{ things: number; indoors: boolean }> = []
   const state = { idle: true, indoors: false }
   const scene = new Scene()
   const rehearsal = new Rehearsal({
     renderer: {
       info: { programs: [] },
+      properties: { get: () => ({ currentProgram: { id: 1, isReady: () => true } }) },
       compile: (o: Object3D) => o.traverse((what) => void asked.push({ what, indoors: state.indoors })),
     } as unknown as WebGLRenderer,
     scene,
@@ -41,11 +44,12 @@ function setup() {
       draw()
       state.indoors = false
     },
+    draw: (things) => void drawn.push({ things: things.length, indoors: state.indoors }),
     idle: () => state.idle,
     batched: () => [table],
     loaded: () => Promise.resolve(),
   })
-  return { root, table, asked, state, scene, rehearsal }
+  return { root, table, asked, drawn, state, scene, rehearsal }
 }
 
 describe('a room is made ready to be drawn while one is outside', () => {
@@ -96,6 +100,18 @@ describe('a room is made ready to be drawn while one is outside', () => {
     expect(asked).toHaveLength(2)
   })
 
+  it('while an island loads all is asked for at once, and drawn once as well', async () => {
+    const { root, asked, drawn, state, rehearsal } = setup()
+    state.idle = false // (no island to be seen yet)
+    void rehearsal.run([root], [{} as ModelSpec])
+    let ready = false
+    void rehearsal.finish(4).then(() => (ready = true))
+    await play(8)
+    expect(asked).toHaveLength(3)
+    expect(drawn).toEqual([{ things: 3, indoors: true }])
+    expect(ready, 'and the loading goes on').toBe(true)
+  })
+
   it('a new one ends the one before', async () => {
     const { root, asked, rehearsal } = setup()
     const first = rehearsal.run([root], [])
@@ -108,6 +124,10 @@ describe('a room is made ready to be drawn while one is outside', () => {
 })
 
 describe('the lamps of a room, for a moment', () => {
+  // SceneLighting writes soft shadows into three's own shader chunk, which every file of the worker shares
+  const shadowChunk = ShaderChunk.shadowmap_pars_fragment
+  afterEach(() => void (ShaderChunk.shadowmap_pars_fragment = shadowChunk))
+
   it('are on while it is rehearsed and as they were after', () => {
     const cfg = EngineConfigSchema.parse({})
     cfg.render.lamps.lights = 4

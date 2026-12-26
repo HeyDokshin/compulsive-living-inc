@@ -71,8 +71,8 @@ export const Config = z.object({
   boxDoorRings: z.number().min(0).max(0.95).default(0.5).meta({ label: 'mailbox door, goes on swinging', step: 0.05 }),
   flagBeats: z.number().min(0.2).max(6).default(1.8).meta({ label: 'mailbox flag, swings a second', step: 0.1 }),
   flagRings: z.number().min(0).max(0.95).default(0.65).meta({ label: 'mailbox flag, goes on swinging', step: 0.05 }),
-  /** Seconds after an island is opened before the house is made ready to be drawn, for the first visit (0: not). */
-  rehearseAfter: z.number().min(0).max(60).default(2.5).meta({ label: 'made ready after (s)', step: 0.5 }),
+  /** While an island loads its house is made ready to be drawn, for the first visit. */
+  rehearse: z.boolean().default(true).meta({ label: 'made ready while loading' }),
   /** Furniture put in the room the first time you come home. */
   starter: z.array(z.object({ piece: z.string(), variant: z.string(), dx: z.number(), dz: z.number() })).default([
     { piece: 'decor:bed', variant: 'mint', dx: -2, dz: -2 },

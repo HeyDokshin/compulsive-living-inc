@@ -4,7 +4,7 @@
  */
 import { readyWingShadow } from './depthKinds'
 import type { EntityRenderer } from './EntityRenderer'
-import { Rehearsal } from './Rehearsal'
+import { Rehearsal, REHEARSED } from './Rehearsal'
 import type { SceneLighting } from './SceneLighting'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { SceneUniforms } from './SceneUniforms'
@@ -234,7 +234,7 @@ export function intoPicture(host: PipelineHost, renderer: WebGLRenderer, draw: (
  * the work); or `only` of one thing. Resolves when they are ready, or after `maxWait` seconds. The programs stay (see programs.ts).
  */
 export async function compileScene(
-  host: PipelineHost & { readonly rehearsal: { readonly parade: { run(): Promise<void> } } },
+  host: PipelineHost,
   renderer: WebGLRenderer,
   scene: Scene,
   camera: IsoCamera['camera'],
@@ -254,7 +254,6 @@ export async function compileScene(
     })
     keepPrograms(renderer)
     await Promise.race([ready, late])
-    if (island) void host.rehearsal.parade.run()
   } catch (e) {
     log.warn('shader warm-up:', e) // (they are compiled when first drawn then)
   }
@@ -275,6 +274,22 @@ export function rehearsalOf(
     camera,
     indoors: (draw) => lighting.asIndoors(() => intoPicture(host, renderer, draw)),
     idle: () => host.chunks === host.island && !host.held && !document.hidden,
+    draw: (things) => {
+      const eye = camera()
+      const [mask, auto] = [eye.layers.mask, renderer.shadowMap.autoUpdate]
+      // (the lamps are seen on that layer too: see `asIndoors`)
+      eye.layers.set(REHEARSED)
+      renderer.shadowMap.autoUpdate = false
+      for (const o of things) o.layers.set(REHEARSED)
+      scene.add(...things)
+      try {
+        renderer.render(scene, eye)
+      } finally {
+        scene.remove(...things)
+        eye.layers.mask = mask
+        renderer.shadowMap.autoUpdate = auto
+      }
+    },
     batched: (spec) => host.entityRenderer.batches.meshesOf(spec),
     loaded: () => library.settled(),
   })

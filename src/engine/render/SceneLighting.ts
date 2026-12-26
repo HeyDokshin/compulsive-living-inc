@@ -1,3 +1,4 @@
+import { REHEARSED } from './Rehearsal'
 import type { SceneUniforms } from './SceneUniforms'
 import {
   BasicShadowMap,
@@ -298,9 +299,12 @@ export class SceneLighting {
       b.visible = i < want
       b.castShadow = b.visible && i < c.shadows && this.cfg.render.shadows
     })
+    const lights = [this.sun, this.ambient, this.probe, ...this.bulbs]
+    for (const l of lights) l.layers.enable(REHEARSED)
     try {
       draw()
     } finally {
+      for (const l of lights) l.layers.disable(REHEARSED)
       this.bulbs.forEach((b, i) => ([b.visible, b.castShadow] = was[i]!))
     }
   }

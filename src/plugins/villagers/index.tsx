@@ -22,6 +22,7 @@ import { letterText } from './language'
 import { letterGifts } from './letterGifts'
 import { setupLetters } from './letters'
 import { setupLineup } from './lineup'
+import { readyProps } from './ready'
 import { defineRegistries } from './registries'
 import { giftOf, rollsFor } from './rolls'
 import { setupRoutine } from './routine'
@@ -60,6 +61,7 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const { personalities, outfits, defs, lines, moods, questions, requests, activities } = defineRegistries(api)
+    readyProps(api, { defs, outfits })
     api.components.define('villager', z.object({ id: z.string() }))
     api.components.define('villagerHome', z.object({ id: z.string() }))
 
