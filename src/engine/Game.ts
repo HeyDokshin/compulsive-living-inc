@@ -140,7 +140,7 @@ export class Game extends GameCore {
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them
     this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
-    this.icons.render = (id, palette, style) => this.iconRenderer.draw(id, palette, style)
+    this.icons.render = (id, palette, style, px) => this.iconRenderer.draw(id, palette, style, px)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
     this.particles = new Particles(this.renderer.uniforms, this.renderer.scene, this.particleDefs)
     this.mods = new ModManager({

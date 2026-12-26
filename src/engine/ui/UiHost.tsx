@@ -14,6 +14,7 @@ import { UI_CSS } from './theme'
 import { Holds } from '../control/Holds'
 import { glassLook, liquidGlass, useGlass } from './glass'
 import { cancelSlotDrag } from './slotDrag'
+import { runAction } from './actions'
 import { LEAVE_MS, WindowLayer, type WindowDef } from './WindowLayer'
 
 export type { WindowDef }
@@ -258,6 +259,7 @@ export class UiHost {
       return pad
     }
     if (!modal) return false
+    if (!typing && runAction(code)) return true
     if (code === PAD_BACK) {
       this.back()
       return true
@@ -404,6 +406,10 @@ export class UiHost {
       effect(() => {
         if (this.cinema.value) root.dataset.cinema = ''
         else delete root.dataset.cinema
+      }),
+      effect(() => {
+        if (this.openWindow?.sheet) root.dataset.sheet = ''
+        else delete root.dataset.sheet
       }),
       effect(() => {
         if (this.peek.value) root.dataset.peek = ''

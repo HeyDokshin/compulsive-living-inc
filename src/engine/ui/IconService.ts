@@ -11,7 +11,7 @@ import { paintBlockIcon, paintDotIcon, paintSpriteIcon, paintVoxelIcon, prefersS
 export class IconService {
   private cache = new Map<string, Promise<string>>()
   /** Draws a model as the game shows it (set by the game once there is a renderer); null: paint voxels instead. */
-  render: ((modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite') => Promise<string | null>) | null = null
+  render: ((modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite', px?: number) => Promise<string | null>) | null = null
 
   constructor(
     private items: Registry<ItemDef>,
@@ -24,26 +24,29 @@ export class IconService {
     this.cache.clear()
   }
 
-  item(id: string): Promise<string> {
-    let p = this.cache.get(id)
+  /** `px`: a larger picture than a cell's (a thing being looked at). */
+  item(id: string, px?: number): Promise<string> {
+    const key = px ? `${id}@${px}` : id
+    let p = this.cache.get(key)
     if (!p) {
-      p = this.draw(id).catch((e) => {
-        if (this.cache.get(id) === p) this.cache.delete(id)
+      p = this.draw(id, px).catch((e) => {
+        if (this.cache.get(key) === p) this.cache.delete(key)
         throw e
       })
-      this.cache.set(id, p)
+      this.cache.set(key, p)
     }
     return p
   }
 
-  private async draw(id: string): Promise<string> {
+  private async draw(id: string, px?: number): Promise<string> {
     const def = this.items.get(id)
     if (!def) return paintDotIcon('#ff00ff')
     if (def.model) {
       const m = await this.library.getModel(def.model, def.palette)
       if (m) {
-        const style = def.icon?.style ?? (prefersSprite(m.model) ? 'sprite' : 'iso')
-        const drawn = this.render ? await this.render(def.model, def.palette, style).catch(() => null) : null
+        // (looked at closely a thing stands as it does in the world, unless it is a tool that lies across its picture)
+        const style = def.icon?.style ?? (!px && prefersSprite(m.model) ? 'sprite' : 'iso')
+        const drawn = this.render ? await this.render(def.model, def.palette, style, px).catch(() => null) : null
         if (drawn) return drawn
         return style === 'sprite' ? paintSpriteIcon(m.model, m.colors) : paintVoxelIcon(m.model, m.colors)
       }

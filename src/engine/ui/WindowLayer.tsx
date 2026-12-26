@@ -2,6 +2,7 @@
 import type { ComponentChildren, ComponentType } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { registerStrings, t } from '../i18n/i18n'
+import { Sheet } from './Sheet'
 import { waveEdge } from './waveEdge'
 import { windowPatternFor, type WindowPattern } from './windowPatterns'
 
@@ -25,6 +26,11 @@ export interface WindowDef {
   wide?: boolean
   /** The quiet motif drifting behind the window's text (default: one chosen from the id). */
   pattern?: WindowPattern
+  /**
+   * A sheet of thick glass instead of paper: 'full' takes the screen, 'narrow' a column in its middle. The HUD
+   * steps aside; what can be done is written under the sheet (`ui.useActions`), the way out among it.
+   */
+  sheet?: 'full' | 'narrow'
   /** No frame or title: the component draws all of itself (a phone, a card). */
   bare?: boolean
   /** Clicking outside the window closes it (default true). Set false for previews where clicking/dragging interacts with the 3D scene. */
@@ -43,11 +49,25 @@ interface Windows {
   /** A window's title in the player's language. */
   titleOf(win: WindowDef): string
   close(): void
+  /** Out of the window, or a step back in it. */
+  back(): void
 }
 
 /** A window on screen: open, or on its way out (`leaving`, not interactive). */
 function WindowView({ host, win, leaving }: { host: Windows; win: WindowDef; leaving: boolean }) {
   const canClose = win.closable === undefined ? true : typeof win.closable === 'function' ? win.closable() : win.closable
+  if (win.sheet)
+    return (
+      <Sheet
+        size={win.sheet}
+        title={host.titleOf(win)}
+        leaving={leaving}
+        onOutside={() => canClose && win.closeOnBackdrop !== false && host.close()}
+        onBack={canClose ? () => host.back() : undefined}
+      >
+        <win.component />
+      </Sheet>
+    )
   return (
     <div
       class={`cl-backdrop${win.backdrop === 'clear' ? ' clear' : ''}${win.align && win.align !== 'center' ? ' ' + win.align : ''}${leaving ? ' leaving' : ''}`}

@@ -27,7 +27,9 @@ import type { ModelLibrary } from '../models/ModelLibrary'
 export class IconRenderer {
   private scene = new Scene()
   private camera = new OrthographicCamera(-1, 1, 1, -1, 0.01, 100)
-  private target: WebGLRenderTarget | null = null
+  /** One for every size asked for. */
+  private targets = new Map<number, WebGLRenderTarget>()
+  private gone = false
   private holder = new Group()
   private box = new Box3()
   private size = new Vector3()
@@ -48,17 +50,19 @@ export class IconRenderer {
   }
 
   /** A PNG data URL of the model, or null if it cannot be drawn (unknown, empty). */
-  async draw(modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite'): Promise<string | null> {
+  async draw(modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite', px = this.px): Promise<string | null> {
     const got = await this.library.getModel(modelId, palette)
     if (!got) return null
     const obj = this.library.createVoxel(modelId, { palette })
     if (!obj.children.length) return null // empty model
-    if (!this.target) {
-      this.target = new WebGLRenderTarget(this.px, this.px, { samples: 4 })
-      this.target.texture.colorSpace = SRGBColorSpace
+    let target = this.targets.get(px)
+    if (!target) {
+      target = new WebGLRenderTarget(px, px, { samples: 4 })
+      target.texture.colorSpace = SRGBColorSpace
+      this.targets.set(px, target)
     }
-    await this.ready(obj, this.target)
-    if (!this.target) return null // (put away meanwhile)
+    await this.ready(obj, target)
+    if (this.gone) return null
     this.holder.clear()
     this.holder.add(obj)
     this.holder.rotation.set(0, 0, 0)
@@ -72,13 +76,13 @@ export class IconRenderer {
     const alpha = r.getClearAlpha()
     const info = { calls: r.info.render.calls, triangles: r.info.render.triangles }
     this.uniforms.style.uCurve.value = 0
-    r.setRenderTarget(this.target)
+    r.setRenderTarget(target)
     r.setClearColor(0x000000, 0)
     r.clear()
     r.render(this.scene, this.camera)
     // (asked for now, there a frame or two later: the next icon may be drawn into the target meanwhile)
-    const pixels = new Uint8Array(this.px * this.px * 4)
-    const read = r.readRenderTargetPixelsAsync(this.target, 0, 0, this.px, this.px, pixels)
+    const pixels = new Uint8Array(px * px * 4)
+    const read = r.readRenderTargetPixelsAsync(target, 0, 0, px, px, pixels)
     r.setRenderTarget(before)
     r.setClearColor(this.clear, alpha)
     this.uniforms.style.uCurve.value = curve
@@ -87,7 +91,7 @@ export class IconRenderer {
     r.info.render.triangles = info.triangles
     this.holder.clear()
     await read
-    return toDataUrl(pixels, this.px)
+    return toDataUrl(pixels, px)
   }
 
   /** Under these lights a thing is drawn by another program than on the island: it is linked in the background, not while the bag opens. */
@@ -138,8 +142,9 @@ export class IconRenderer {
   }
 
   dispose(): void {
-    this.target?.dispose()
-    this.target = null
+    this.gone = true
+    for (const target of this.targets.values()) target.dispose()
+    this.targets.clear()
   }
 }
 

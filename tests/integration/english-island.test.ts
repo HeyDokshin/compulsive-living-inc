@@ -199,9 +199,7 @@ describe('an English player reads', () => {
   })
 
   it("the shop's shelves and goods", () => {
-    const counter = drawn(g, 'shop:counter')
-    choose(counter.render(), 'Buy')
-    const words = said(counter.render())
+    const words = said(drawn(g, 'shop:catalogue').render())
     expect(words).toContain('Every day')
     expect(words).toContain('Shovel')
     expect(russian(words)).toEqual([])

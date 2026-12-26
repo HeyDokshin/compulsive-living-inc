@@ -334,3 +334,5 @@ export { useSlotDrag }
 export type { SlotDragOptions, SlotDragProps, SlotRef } from './slotDrag'
 export { FinishPicker } from './FinishPicker'
 export { Tabs } from './Tabs'
+export { useActions, type SheetAction } from './actions'
+export { Frame, List, Meter, Row } from './Sheet'

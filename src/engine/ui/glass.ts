@@ -17,6 +17,8 @@ import { cssRadius, GLASS_MAX, GlassMotion, packGlass, type GlassView } from '..
 
 interface GlassEntry {
   el: HTMLElement
+  /** The thick, quiet glass of a window (`fx.glass.pane`), not a drop of the HUD. */
+  pane: boolean
   /** Live computed styles of the element and its ancestors up to the UI root (read for opacity). */
   chain: CSSStyleDeclaration[]
   /** The HUD slot it stands in (what changes there may move it), else the element itself. */
@@ -48,6 +50,7 @@ export interface GlassLook {
   floor: number
   shadow: number
   frost: number
+  pane: { frost: number; floor: number }
 }
 
 /** The same look as CSS custom properties for the UI's root. */
@@ -57,6 +60,8 @@ export const glassVars = (g: GlassLook): Record<string, string> => ({
   '--lg-shadow': `rgba(28, 44, 74, ${g.shadow})`,
   // (the lens blurs wider than its number says; a backdrop blur does not)
   '--lg-frost': `${g.frost * 2}px`,
+  '--lg-pane-film': `color-mix(in srgb, ${g.tint} ${Math.round(g.pane.floor * 100)}%, transparent)`,
+  '--lg-pane-frost': `${g.pane.frost}px`,
 })
 
 export const glassLook = signal<Record<string, string>>({})
@@ -106,7 +111,7 @@ function watch(root: Element): void {
 }
 
 /** Draws liquid glass under `el` until the returned function is called. */
-export function addGlass(el: HTMLElement): () => void {
+export function addGlass(el: HTMLElement, pane = false): () => void {
   const chain: CSSStyleDeclaration[] = []
   let root: HTMLElement | null = null
   for (let n: HTMLElement | null = el; n; n = n.parentElement) {
@@ -116,7 +121,7 @@ export function addGlass(el: HTMLElement): () => void {
       break
     }
   }
-  const entry: GlassEntry = { el, chain, slot: el.closest('.cl-slot') ?? el, x: 0, y: 0, w: 0, h: 0, radius: 0, opacity: 0, turn: 0 }
+  const entry: GlassEntry = { el, pane, chain, slot: el.closest('.cl-slot') ?? el, x: 0, y: 0, w: 0, h: 0, radius: 0, opacity: 0, turn: 0 }
   entries.push(entry)
   el.dataset.glass = ''
   if (root) watch(root)
@@ -131,13 +136,13 @@ export function addGlass(el: HTMLElement): () => void {
   }
 }
 
-/** A `ref` that puts liquid glass under the element it is given (stable across renders). */
-export function useGlass(): (el: HTMLElement | null) => void {
+/** A `ref` that puts liquid glass under the element it is given (stable across renders). `pane`: a window's. */
+export function useGlass(pane = false): (el: HTMLElement | null) => void {
   return useMemo(() => {
     let off: (() => void) | null = null
     return (el: HTMLElement | null) => {
       off?.()
-      off = el ? addGlass(el) : null
+      off = el ? addGlass(el, pane) : null
     }
   }, [])
 }
@@ -185,7 +190,7 @@ export function collectGlass(out: Float32Array, view: GlassView): number {
   let n = 0
   for (let i = 0; i < entries.length && n < GLASS_MAX; i++) {
     const e = entries[i]!
-    if (packGlass(out, n, e.x, e.y, e.w, e.h, e.radius, e.opacity, e.turn, view)) n++
+    if (packGlass(out, n, e.x, e.y, e.w, e.h, e.radius, e.opacity, e.turn, view, e.pane)) n++
   }
   return n
 }

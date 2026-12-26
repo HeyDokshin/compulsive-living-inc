@@ -59,5 +59,11 @@
   "Лавка Тоши": "Tosha’s Shop",
   "Зайти в лавку": "Go into the shop",
   "Поговорить с Тошей": "Talk to Tosha",
-  "У Тоши сегодня: {v}.": "Tosha has today: {v}."
+  "У Тоши сегодня: {v}.": "Tosha has today: {v}.",
+  "Не хватает свистулек: ещё {n}": "Not enough whistles: {n} more needed",
+  "В карманах нет места": "No room in your pockets",
+  "На сегодня закончилось": "Sold out for today",
+  "Закончилось": "Sold out",
+  "Осталось: {n}": "Left: {n}",
+  "У вас уже есть: {n}": "You have: {n}"
 }

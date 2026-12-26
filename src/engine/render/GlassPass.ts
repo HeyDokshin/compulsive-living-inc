@@ -29,6 +29,8 @@ type GlassConfig = EngineConfig['fx']['glass']
 
 /** The frosted copy is this many times smaller than the picture. */
 const FROST_DOWN = 4
+/** …and the wide one, for windows, this many times smaller than the frosted one. */
+const WIDE_DOWN = 4
 
 const FULL_VERT = /* glsl */ `
 in vec3 position;
@@ -80,16 +82,19 @@ void main() {
  * The lens. Within `uDepth` px of the rim the surface curves down (a quarter circle), the rest is
  * flat: there what is behind is only frosted, in the band it is drawn from up to `uRefract × uDepth`
  * px further in and clearer, each colour a little differently (dispersion). Milk (`uTint`) lies in
- * it, more over a dark ground: the pane is never darker than `uFloor`. Light from `uLight` draws a
+ * it, more over a dark ground: it is never darker than `uFloor`. A window's (`pane`) shows only the wide blur, with milk and
+ * floor of its own (`uPane`). Light from `uLight` draws a
  * bright line along the rim facing it, a weaker one opposite, and a cool shade inside the far rim.
  */
 const GLASS_FRAG = /* glsl */ `
 precision highp float;
 uniform sampler2D uScene;
 uniform sampler2D uFrost;
+uniform sampler2D uWide;
 uniform vec2 uSize;
 uniform float uDepth, uRefract, uDisperse, uFrostAmount, uVivid, uFloor, uShine, uRim, uScale;
 uniform vec4 uTint;
+uniform vec2 uPane;
 uniform vec2 uLight;
 in vec2 vPix;
 flat in vec4 vShape;
@@ -110,6 +115,7 @@ void main() {
   vec2 b = vShape.zw;
   float r = vLook.x;
   float opacity = vLook.y;
+  bool pane = vLook.w > 0.5;
   float d = box(p, b, r);
   if (d > 0.5) discard;
   // outward normal of the shape (the distance field's slope)
@@ -127,13 +133,13 @@ void main() {
   vec2 ug = uv + bend;
   vec2 ub = uv + bend * (1.0 - uDisperse);
   vec3 sharp = vec3(texture(uScene, ur).r, texture(uScene, ug).g, texture(uScene, ub).b);
-  vec3 soft = vec3(texture(uFrost, ur).r, texture(uFrost, ug).g, texture(uFrost, ub).b);
+  vec3 soft = pane ? texture(uWide, uv).rgb : vec3(texture(uFrost, ur).r, texture(uFrost, ug).g, texture(uFrost, ub).b);
   vec3 col = mix(sharp, soft, uFrostAmount * (1.0 - 0.85 * smoothstep(0.05, 0.6, slope)));
   col = max(mix(vec3(dot(col, LUMA)), col, uVivid), 0.0);
   // the milk: a little over a bright ground, as much as the floor asks for over a dark one; thinner at the rim
   float ground = dot(soft, LUMA);
-  float need = (uFloor - ground) / max(dot(uTint.rgb, LUMA) - ground, 0.05);
-  col = mix(col, uTint.rgb, clamp(max(uTint.a, need), 0.0, 1.0) * (1.0 - 0.55 * slope));
+  float need = ((pane ? uPane.y : uFloor) - ground) / max(dot(uTint.rgb, LUMA) - ground, 0.05);
+  col = mix(col, uTint.rgb, clamp(max(pane ? uPane.x : uTint.a, need), 0.0, 1.0) * (1.0 - 0.55 * slope));
   // the light on the rim: a line a pixel and a half wide, a soft glow inside it, a cool shade across from it
   float facing = dot(n, uLight);
   float line = 1.0 - smoothstep(0.6 * uScale, 1.9 * uScale, -d);
@@ -157,6 +163,9 @@ export class GlassPass {
   private frost: WebGLRenderTarget | null = null
   /** The first of the two blurs, which the frost is made from. */
   private small: WebGLRenderTarget | null = null
+  /** The wide blur and the first of its two, there while a window's glass shows. */
+  private wide: WebGLRenderTarget | null = null
+  private wideSmall: WebGLRenderTarget | null = null
   private camera = new Camera()
   private frostScene = new Scene()
   private glassScene = new Scene()
@@ -196,6 +205,8 @@ export class GlassPass {
       uniforms: {
         uScene: new Uniform(null),
         uFrost: new Uniform(null),
+        uWide: new Uniform(null),
+        uPane: new Uniform(new Vector2()),
         uSize: new Uniform(this.size),
         uDepth: new Uniform(0),
         uRefract: new Uniform(0),
@@ -227,6 +238,7 @@ export class GlassPass {
       this.frostMaterial.uniforms.uScene!.value = null
       this.glassMaterial.uniforms.uScene!.value = null
       this.glassMaterial.uniforms.uFrost!.value = null
+      this.glassMaterial.uniforms.uWide!.value = null
     }
     const u = this.glassMaterial.uniforms
     u.uRefract!.value = cfg.refraction
@@ -237,6 +249,7 @@ export class GlassPass {
     u.uVivid!.value = cfg.vivid
     u.uRim!.value = cfg.rim
     u.uFloor!.value = cfg.floor
+    ;(u.uPane!.value as Vector2).set(cfg.pane.tintAmount, cfg.pane.floor)
     // the picture is on screen already: the colour goes in as it is written
     const tint = new Color().setStyle(cfg.tint, LinearSRGBColorSpace)
     ;(u.uTint!.value as Vector4).set(tint.r, tint.g, tint.b, cfg.tintAmount)
@@ -284,11 +297,32 @@ export class GlassPass {
     // small first, the taps close enough to miss no pixel (a leaf of grass would shimmer), then wide on what is already smooth
     this.blur(renderer, this.picture, w, h, FROST_DOWN / 3, this.small)
     this.blur(renderer, this.small.texture, this.small.width, this.small.height, Math.max(0.25, (this.cfg.frost * scale) / 2 / FROST_DOWN), this.frost)
+    if (this.hasPane(count)) this.widen(renderer, this.frost, this.cfg.pane.frost * scale)
     renderer.setRenderTarget(null)
     renderer.autoClear = false
     renderer.render(this.glassScene, this.camera)
     renderer.autoClear = autoClear
     renderer.setRenderTarget(target)
+  }
+
+  private hasPane(count: number): boolean {
+    for (let i = 0; i < count; i++) if (this.shapes[i * GLASS_STRIDE + 7]! > 0.5) return true
+    return false
+  }
+
+  /** The window's blur, `reach` buffer pixels wide, out of the frost. */
+  private widen(renderer: WebGLRenderer, frost: WebGLRenderTarget, reach: number): void {
+    const w = Math.max(1, Math.ceil(frost.width / WIDE_DOWN))
+    const h = Math.max(1, Math.ceil(frost.height / WIDE_DOWN))
+    this.wideSmall ??= blurTarget('glass.wideSmall')
+    this.wide ??= blurTarget('glass.wide')
+    this.wideSmall.setSize(w, h)
+    this.wide.setSize(w, h)
+    const spread = Math.max(0.5, reach / (FROST_DOWN * WIDE_DOWN) / 3)
+    this.blur(renderer, frost.texture, frost.width, frost.height, WIDE_DOWN / 2, this.wide)
+    this.blur(renderer, this.wide.texture, w, h, spread, this.wideSmall)
+    this.blur(renderer, this.wideSmall.texture, w, h, spread * 0.6, this.wide)
+    this.glassMaterial.uniforms.uWide!.value = this.wide.texture
   }
 
   private blur(renderer: WebGLRenderer, from: Texture, w: number, h: number, spread: number, to: WebGLRenderTarget): void {
@@ -304,7 +338,9 @@ export class GlassPass {
     this.picture?.dispose()
     this.small?.dispose()
     this.frost?.dispose()
-    this.picture = this.small = this.frost = null
+    this.wide?.dispose()
+    this.wideSmall?.dispose()
+    this.picture = this.small = this.frost = this.wide = this.wideSmall = null
   }
 
   dispose(): void {

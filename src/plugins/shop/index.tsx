@@ -9,6 +9,7 @@
 import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry, registerStrings, t } from '@sdk'
 import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
+import { Catalogue } from './catalogue'
 import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
 import { ShowSchema, type ShowDef } from './showing'
@@ -91,6 +92,8 @@ export const Config = z.object({
   /** Walls of the room inside (blocks). A hall, higher than a living room: its beams, cabinets and shelves are
    * drawn for four (content/shop/shop.dressing.json5, tools/models/market.py). */
   wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
+  /** How large the thing looked at in the catalogue is drawn (px). */
+  look: z.number().int().min(128).max(1024).default(640).meta({ label: 'catalogue picture', step: 32 }),
   /** The windows' sill: level with the counters that stand before them. */
   sill: z.number().min(0.5).max(2).default(1.05).meta({ label: 'window sill', step: 0.05 }),
   /** The plot the shop stands on (cells): its door is 120 % of the player (docs/20-visual-rules.md, «Масштаб»),
@@ -400,6 +403,14 @@ export default definePlugin({
           voicePitch={cfg.voicePitch}
         />
       ),
+    })
+
+    api.ui.window({
+      id: 'shop:catalogue',
+      title: 'Лавка Тоши',
+      sheet: 'full',
+      component: () => <Catalogue api={api} shop={shop} version={version} look={cfg.look} />,
+      onBack: () => (api.ui.open('shop:counter'), true),
     })
 
     api.findRegistry('daily:sections')?.register({

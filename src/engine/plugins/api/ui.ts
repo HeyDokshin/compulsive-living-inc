@@ -44,8 +44,8 @@ export interface UiApi {
     toggleCalendar(): void
     /** Is a window with this id registered (some plugin may be missing)? */
     hasWindow(id: string): boolean
-    /** Icon (data URL) of an item, drawn from its model. */
-    itemIcon(id: string): Promise<string>
+    /** Icon (data URL) of an item, drawn from its model. `px`: larger than a cell's, for a thing being looked at. */
+    itemIcon(id: string, px?: number): Promise<string>
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
@@ -96,7 +96,7 @@ export function createUiApi(ctx: ApiContext): UiApi {
       hush: game.ui.hush,
       toggleCalendar,
       hasWindow: (id) => game.ui.hasWindow(id),
-      itemIcon: (id) => game.icons.item(id),
+      itemIcon: (id, px) => game.icons.item(id, px),
     },
     control: {
       hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),

@@ -244,21 +244,24 @@ function chip(icon: string, color: string, size: number): HTMLCanvasElement {
 
 const at: [number, number] = [0, 0]
 
+/** Blocks from the middle of the land to the edge of a map that shows all of it. */
+export const wholeRadius = (m: MapData): number => Math.max(m.land.w, m.land.d) / 2 + MARGIN
+
 /** `unit`: canvas pixels per CSS pixel. `radius` null — the whole place. `round`: pins outside wait at the rim. */
 export function paint(
   g: CanvasRenderingContext2D,
   view: View,
-  opts: { radius: number | null; turn: number; unit: number; icon: number; round: boolean; labels: boolean },
+  opts: { radius: number | null; center: { x: number; z: number } | null; turn: number; unit: number; icon: number; round: boolean; labels: boolean },
 ): void {
   const W = g.canvas.width
   const H = g.canvas.height
   const { data: m, player } = view
   const { turn, unit } = opts
-  const whole = opts.radius === null || !player
-  const radius = opts.radius ?? Math.max(m.land.w, m.land.d) / 2 + MARGIN
+  const mid = opts.center ?? (opts.radius === null ? null : player)
+  const radius = opts.radius ?? wholeRadius(m)
   const scale = Math.min(W, H) / 2 / radius
-  const cx = whole ? m.land.x + m.land.w / 2 : player.x
-  const cz = whole ? m.land.z + m.land.d / 2 : player.z
+  const cx = mid ? mid.x : m.land.x + m.land.w / 2
+  const cz = mid ? mid.z : m.land.z + m.land.d / 2
   const cos = Math.cos(turn)
   const sin = Math.sin(turn)
   const screen = (x: number, z: number) => {
@@ -310,7 +313,7 @@ export function paint(
   const size = opts.icon * unit
   const spots: LabelSpot[] = []
   const names: string[] = []
-  if (opts.labels) g.font = `700 ${Math.round(11.5 * unit)}px Nunito, system-ui, sans-serif`
+  if (opts.labels) g.font = `700 ${Math.round(13.5 * unit)}px Nunito, system-ui, sans-serif`
   for (let i = view.pins.length - 1; i >= 0; i--) {
     // the most important last, so on top
     const p = view.pins[i]!
@@ -338,7 +341,7 @@ export function paint(
       g.stroke()
     }
     if (opts.labels && p.label) {
-      spots.unshift({ x: at[0], y: at[1], r: s / 2, w: g.measureText(p.label).width + 4 * unit, h: 14 * unit })
+      spots.unshift({ x: at[0], y: at[1], r: s / 2, w: g.measureText(p.label).width + 4 * unit, h: 16 * unit })
       names.unshift(p.label)
     }
   }

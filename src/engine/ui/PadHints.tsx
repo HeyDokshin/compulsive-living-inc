@@ -5,7 +5,8 @@ import type { UiHost } from './UiHost'
 
 /** What the gamepad's buttons do in a window, along the bottom (with a gamepad only). */
 export function PadHints({ host }: { host: UiHost }) {
-  if (host.device.value !== 'gamepad') return null
+  // (a sheet says it under itself)
+  if (host.device.value !== 'gamepad' || (host.openWindow?.sheet && !host.keyboard.value)) return null
   const typing = !!host.keyboard.value
   return (
     <div class="cl-padhints cl-lg" aria-hidden="true">

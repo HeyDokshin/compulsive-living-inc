@@ -1,3 +1,4 @@
+import { SHEET_CSS } from './sheetCss'
 import { windowPatternCss } from './windowPatterns'
 
 /** Shared look of all game UI: warm paper windows — a faint drifting motif, a soft wave round the edge — light liquid glass over the island, espresso text on both. */
@@ -171,15 +172,9 @@ ${windowPatternCss('#a9773f', 0.085)}
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), inset 0 10px 18px rgba(255, 255, 255, .2), inset 0 -10px 22px rgba(10, 40, 70, .24); }
 
 /* the full map: the sheet and its legend beside it (under it on a narrow screen) */
-.cl-map-full { display: flex; gap: 18px; align-items: flex-start; justify-content: center; }
-.cl-map-sheet { border-radius: 28px; overflow: hidden; border: 4px solid #fffaf0; box-shadow: 0 2px 10px rgba(74, 59, 48, .18); }
-.cl-map-legend { flex: 0 1 210px; min-width: 150px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.cl-map-name { font-weight: 800; font-size: 18px; }
-.cl-map-row { display: flex; align-items: center; gap: 10px; }
-.cl-map-chip { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2.5px solid; background: #fffaf0; font-size: 13px; }
-.cl-map-note { font-size: 13px; color: var(--ui-text-soft); }
-@media (max-width: 760px) { .cl-map-full { flex-direction: column; align-items: center; } .cl-map-legend { flex: none; width: 100%; } }
-
+.cl-map-chip { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 3px solid; background: #fffaf0; font-size: 18px; }
+.cl-map-chip.me { border-color: #ff8f2e; color: #ff8f2e; }
+.cl-map-canvas { display: block; flex: 1; min-height: 0; width: 100%; height: 100%; }
 /* no tools yet: no tool bar at all */
 .cl-slot-hud\\.dock:not(:has(.cl-tools)) > * { display: none; }
 /* the minimal layout: standing, all of it; while walking, nothing at all (toasts and windows stay) */
@@ -536,4 +531,4 @@ ${windowPatternCss('#a9773f', 0.085)}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 52px); right: var(--cl-right); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); right: var(--cl-right); }
 }
-`
+${SHEET_CSS}`
