@@ -34,3 +34,11 @@ export function takeFrom(slots: Slot[], index: number, count: number): number {
 }
 
 export const isEmpty = (slots: readonly Slot[]) => slots.every((s) => !s)
+
+/** Tidy: like things in one stack, then by `rank` (kinds together), then by id; empty cells at the end. */
+export function sortSlots(slots: Slot[], stack: (id: string) => number, rank: (id: string) => number): void {
+  const all = slots.filter((s) => !!s)
+  slots.fill(null)
+  all.sort((a, b) => rank(a.id) - rank(b.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : b.count - a.count))
+  for (const s of all) putInto(slots, s.id, s.count, stack(s.id), s.finish)
+}
