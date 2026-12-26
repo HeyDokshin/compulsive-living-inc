@@ -120,41 +120,53 @@ export function ItemSlot(props: {
 }
 
 /**
- * A round cell on glass (the pockets, the quick bar): a thing's picture, how many of it. `held` — the
- * one in the hands (lit and ringed); `carried` — picked to be put elsewhere without a pointer (ringed).
- * `onSecond`: a right click, a gamepad's X.
+ * A large cell of the pockets: a thing's picture, how many of it. `chosen` — looked at (filled with light); `held` — the
+ * one in the hands (marked); `carried` — picked to be put elsewhere without a pointer (ringed). A pointer over it or the
+ * focus on it chooses it, a press uses it (a finger's first press only chooses). `onSecond`: a right click.
  */
 export function Cell(props: {
   finish?: Finish
   icon?: Promise<string> | string
   count?: number
   title?: string
+  chosen?: boolean
   held?: boolean
   carried?: boolean
   drag?: SlotDragProps
+  onChoose?: () => void
   onClick?: () => void
   onSecond?: () => void
   onDouble?: () => void
 }) {
+  const was = useRef(true)
   return (
     <button
       type="button"
       class="cl-cell"
       style={props.finish ? { background: finishBackground(props.finish) } : undefined}
-      data-name={props.title}
       aria-label={props.title}
+      aria-current={props.chosen || undefined}
       aria-pressed={props.held || undefined}
       data-carried={props.carried || undefined}
       {...props.drag}
-      onClick={props.onClick}
+      onFocus={() => !props.chosen && props.onChoose?.()}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && props.onChoose?.()}
+      onPointerDown={(e) => {
+        was.current = e.pointerType === 'mouse' || !!props.chosen
+        props.drag?.onPointerDown(e)
+      }}
+      onClick={() => {
+        if (was.current) props.onClick?.()
+        was.current = true
+      }}
       onDblClick={props.onDouble}
       onContextMenu={(e) => {
         e.preventDefault()
         props.onSecond?.()
       }}
     >
-      {props.icon && <AsyncIcon src={props.icon} size={32} />}
-      {props.count !== undefined && props.count > 1 && <span class="cl-cell-count">{props.count}</span>}
+      {props.icon && <AsyncIcon src={props.icon} size={96} />}
+      {props.count !== undefined && props.count > 1 && <span class="cl-count">{props.count}</span>}
     </button>
   )
 }
@@ -316,7 +328,8 @@ export { Key } from './Key'
 export { Modes } from './Modes'
 export { Tabs } from './Tabs'
 export { useActions, type SheetAction } from './actions'
-export { Heading } from './Sheet'
+export { Acts, Heading } from './Sheet'
+export { Press } from './Press'
 export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scroll, Tile, Tiles, type RowProps } from './kit'
 /** The game's own small pictures (see engine/ui/iconSet for their names). */
 export { AnyIcon, Coins, Icon, Words } from './Icon'

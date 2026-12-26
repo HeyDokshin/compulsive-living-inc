@@ -42,7 +42,7 @@ export const CONTROLS_CSS = /* css */ `
 [data-drop] > .cl-btn.cl-pick:not(.secondary), .cl-sheet .cl-modes[data-drop] > [aria-pressed='true'] { background: transparent; box-shadow: none; color: var(--sh-ink); }
 
 /* a line of a form; an old row of a list; a line with buttons (on a phone they go under the words) */
-.cl-field { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 58px; padding: 8px 10px 8px 18px; border-radius: 20px; background: var(--sh-well); font-weight: 800; }
+.cl-field { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 58px; padding: 8px 10px 8px 18px; border-radius: 20px; background: var(--sh-well); font-weight: 800; }
 .cl-field-words { flex: 1 1 140px; min-width: 0; }
 .cl-field small { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--sh-soft); }
 .cl-field[data-stack] { flex-direction: column; align-items: stretch; flex-wrap: nowrap; padding: 12px; }
@@ -95,10 +95,23 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
 .cl-slotbox.equipped::after { content: ''; position: absolute; top: 8px; left: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--sh-accent); box-shadow: 0 0 0 2px #fff; }
 .cl-slotbox img { width: 60px; height: 60px; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(40, 30, 40, .22)); transition: transform var(--sh-morph); }
 :is(.cl-slotbox:hover, .cl-slotbox.selected) img { transform: scale(1.08) rotate(-4deg); }
-:is(.cl-slotbox, .cl-cell)[data-name]::before { content: attr(data-name); position: absolute; z-index: 3; top: calc(100% - 9px); left: 50%; width: max-content; max-width: 150px; padding: 5px 12px; border-radius: 13px; background: #fff; box-shadow: 0 5px 16px rgba(40, 32, 44, .24); color: var(--sh-ink); font: 800 13px/1.2 var(--ui-font); text-align: center; pointer-events: none;
+.cl-slotbox[data-name]::before { content: attr(data-name); position: absolute; z-index: 3; top: calc(100% - 9px); left: 50%; width: max-content; max-width: 150px; padding: 5px 12px; border-radius: 13px; background: #fff; box-shadow: 0 5px 16px rgba(40, 32, 44, .24); color: var(--sh-ink); font: 800 13px/1.2 var(--ui-font); text-align: center; pointer-events: none;
   opacity: 0; transform: translate(-50%, -5px) scale(.86); transition: opacity .12s, transform var(--sh-morph); }
-:is(.cl-slotbox, .cl-cell)[data-name]:is(:hover, :focus-visible, [data-chosen])::before { opacity: 1; transform: translate(-50%, 0); }
+.cl-slotbox[data-name]:is(:hover, :focus-visible, [data-chosen])::before { opacity: 1; transform: translate(-50%, 0); }
 .cl-count { position: absolute; right: 4px; bottom: 4px; min-width: 24px; padding: 0 6px; border-radius: 999px; background: #fff; box-shadow: 0 1px 4px rgba(40, 32, 44, .25); font-size: 13px; font-weight: 900; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+/* …the pockets' own: as large as there is room for, the chosen one filled with light and rounder, the one in the hands marked */
+.cl-cell { position: relative; display: grid; place-items: center; width: var(--cl-cell, 76px); height: var(--cl-cell, 76px); padding: 0; border: 0; border-radius: 24%; background: var(--sh-well); color: inherit; font: inherit; cursor: pointer; outline: none;
+  transition: transform var(--sh-morph), border-radius var(--sh-morph), background-color .15s, box-shadow .15s; }
+.cl-cell:not([data-cl-full]) { cursor: default; opacity: .62; }
+.cl-cell img { display: block; width: 82%; height: 82%; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(40, 30, 40, .22)); transition: transform var(--sh-morph); }
+.cl-cell[aria-current] { background-color: var(--sh-lit); border-radius: 38%; opacity: 1; box-shadow: var(--sh-lit-shadow); transform: scale(1.06); z-index: 1; }
+.cl-cell .cl-count { right: -2px; bottom: -2px; min-width: clamp(18px, var(--cl-cell, 76px) * .29, 26px); padding: 0 clamp(3px, var(--cl-cell, 76px) * .07, 7px); font-size: clamp(10.5px, var(--cl-cell, 76px) * .16, 15px); line-height: clamp(17px, var(--cl-cell, 76px) * .27, 24px); }
+.cl-cell[aria-current] .cl-count { background: #e9e5e3; box-shadow: none; }
+.cl-cell[aria-current] img { transform: scale(1.06) rotate(-4deg); }
+.cl-cell:active { transform: scale(.94); }
+.cl-cell[aria-pressed='true']::after { content: ''; position: absolute; top: 9%; left: 9%; width: 15%; height: 15%; border-radius: 50%; background: var(--sh-accent); box-shadow: 0 0 0 2.5px #fff; }
+.cl-cell[data-carried] { border-radius: 38%; box-shadow: var(--sh-ring); animation: cl-carried 1.1s ease-in-out infinite; }
+@keyframes cl-carried { 50% { transform: scale(.95) rotate(2deg); } }
 .cl-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .cl-swatch { width: 40px; height: 40px; padding: 0; border: 3px solid rgba(255, 255, 255, .75); border-radius: 13px; cursor: pointer; transition: transform var(--sh-morph), border-radius var(--sh-morph); }
 .cl-swatch:hover { transform: scale(1.08); }
@@ -146,12 +159,12 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
 .cl-padkey.done { padding: 0 20px; }
 
 /* what is chosen by the keyboard or a gamepad: a ring; rows and tiles are filled with light instead */
-:is(.cl-btn, .cl-row, .cl-slotbox, .cl-swatch, .cl-padkey, .cl-title-btn, .cl-modes button, .cl-sheet summary, .cl-sheet button:not(.cl-cells, .cl-tile), .cl-ui input:not(.cl-input)):focus-visible { outline: none; box-shadow: var(--sh-ring); }
+:is(.cl-btn, .cl-row, .cl-slotbox, .cl-swatch, .cl-padkey, .cl-modes button, .cl-sheet summary, .cl-sheet button:not(.cl-cells, .cl-tile, .cl-cell), .cl-ui input:not(.cl-input)):focus-visible { outline: none; box-shadow: var(--sh-ring); }
 .cl-ui[data-device='gamepad'] [data-chosen] { outline: none; box-shadow: var(--sh-ring); scale: 1.04; scroll-margin: 24px; }
 .cl-ui[data-device='gamepad'] :is(.cl-row, .cl-input, input[type='range'])[data-chosen] { scale: 1.01; }
-.cl-ui[data-device='gamepad'] :is(.cl-cells, .cl-tile)[data-chosen] { scale: 1; }
+.cl-ui[data-device='gamepad'] :is(.cl-cells, .cl-tile, .cl-cell)[data-chosen] { scale: 1; }
 .cl-ui[data-device='gamepad'] .cl-cells[data-chosen] { box-shadow: none; }
-.cl-ui[data-device='gamepad'] .cl-tile[data-chosen] { box-shadow: var(--sh-lit-shadow); }
+.cl-ui[data-device='gamepad'] :is(.cl-tile, .cl-cell:not([data-carried]))[data-chosen] { box-shadow: var(--sh-lit-shadow); }
 
 /* fingers: every target at least ~44 px */
 .cl-ui[data-touch] .cl-btn { min-height: 46px; padding: 12px 24px; font-size: 16px; }
@@ -169,7 +182,7 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
   .cl-dialogue { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cl-btn, .cl-choices .cl-btn, .cl-empty .cl-ic { animation: none; }
-  .cl-btn, [data-drop='moves']::before, .cl-slotbox, .cl-slotbox img { transition-duration: .01ms; }
+  .cl-btn, .cl-choices .cl-btn, .cl-empty .cl-ic, .cl-cell[data-carried] { animation: none; }
+  .cl-btn, [data-drop='moves']::before, .cl-slotbox, .cl-slotbox img, .cl-cell, .cl-cell img { transition-duration: .01ms; }
 }
 `

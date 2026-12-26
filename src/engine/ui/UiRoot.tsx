@@ -7,7 +7,8 @@ import { PadHints } from './PadHints'
 import { PadKeyboard } from './PadKeyboard'
 import { NAV } from './focus'
 import { UI_SLOTS } from './slots'
-import type { ToastEntry, UiHost } from './UiHost'
+import { toastParts, type ToastEntry } from './toasts'
+import type { UiHost } from './UiHost'
 import { WindowLayer } from './WindowLayer'
 
 function HudSlots({ host }: { host: UiHost }) {
@@ -37,10 +38,15 @@ function LoadingLayer({ host }: { host: UiHost }) {
 
 function Toast({ toast: t }: { toast: ToastEntry }) {
   const glass = useGlass()
+  const { words, icon } = toastParts(t)
   return (
-    <div class={`cl-toast cl-lg${t.leaving ? ' leaving' : ''}`} ref={glass}>
-      {t.icon && <AnyIcon value={t.icon} size={28} />}
-      <span>{withIcons(t.text)}</span>
+    <div class={`cl-toast cl-lg${t.leaving ? ' leaving' : ''}`} ref={glass} role="status">
+      {icon && (
+        <span class="cl-toast-icon">
+          <AnyIcon value={icon} size={30} />
+        </span>
+      )}
+      <span>{withIcons(words)}</span>
     </div>
   )
 }
@@ -48,9 +54,12 @@ function Toast({ toast: t }: { toast: ToastEntry }) {
 function ToastLayer({ host }: { host: UiHost }) {
   return (
     <div class="cl-toasts">
-      {host.toasts.value.map((t) => (
-        <Toast key={t.key} toast={t} />
-      ))}
+      {host.toasts.value
+        .filter((t) => t.since !== undefined)
+        .map((t) => (
+          // (said again: it comes out anew)
+          <Toast key={`${t.key}:${t.since}`} toast={t} />
+        ))}
     </div>
   )
 }
@@ -112,10 +121,10 @@ function Loading({ veil }: { veil: { title: string; icon: string; key: number; l
     <div key={veil.key} class={`cl-loading${veil.leaving ? ' leaving' : ''}`} style={{ '--cl-veil-ms': `${veil.ms}ms` }} aria-live="polite">
       <div class="cl-loading-card">
         <div class="cl-loading-icon">
-          <AnyIcon value={veil.icon} size={64} />
+          <AnyIcon value={veil.icon} size={76} />
         </div>
         <div class="cl-loading-title">{veil.title}</div>
-        <div class="cl-loading-dots" aria-hidden="true">
+        <div class="cl-dots" aria-hidden="true">
           <i />
           <i />
           <i />
