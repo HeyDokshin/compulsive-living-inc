@@ -103,6 +103,9 @@ export function Counter(props: {
   }
 
   const next = shop.next()
+  /** How many levels there are, the first included. */
+  const top = api.registry('shop:levels').all().length + 1
+  const inventory = api.services.find('items:inventory')
   const costText = next ? [`${formatNumber(next.bells)} 🪙`, ...next.items.map((it) => `${nameOf(it.item)} × ${it.count}`)].join(', ') : ''
   const upgrade = () => {
     const r = shop.upgrade(actor)
@@ -143,8 +146,27 @@ export function Counter(props: {
                   ]
           }
         />
-        <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>
-          {t('Лавка · уровень')} {shop.level()} {t('из 5 · В кошельке')} {formatNumber(wallet.bells.value)} 🪙
+        {mode === 'upgrade' && next && (
+          <ui.Needs label={t('Что нужно')}>
+            <ui.Need icon={<ui.Icon name="coin" size={40} />} name={t('Свистульки')} have={wallet.bells.value} need={next.bells} />
+            {next.items.map((it) => (
+              <ui.Need
+                key={it.item}
+                icon={<ui.AsyncIcon src={api.ui.itemIcon(it.item)} size={46} />}
+                name={nameOf(it.item)}
+                have={inventory?.count(actor, it.item) ?? 0}
+                need={it.count}
+              />
+            ))}
+          </ui.Needs>
+        )}
+        <div class="cl-talk-foot">
+          <span class="cl-stars" role="img" aria-label={t('Лавка: {n} из {all}', { n: shop.level(), all: top })}>
+            {Array.from({ length: top }, (_, i) => (
+              <ui.Icon key={i} name={i < shop.level() ? 'star' : 'starEmpty'} size={20} />
+            ))}
+          </span>
+          <ui.Coins value={wallet.bells.value} size={22} />
         </div>
       </ui.Dialogue>
     </div>
