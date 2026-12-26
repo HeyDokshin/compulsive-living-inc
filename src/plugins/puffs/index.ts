@@ -1,9 +1,11 @@
 /**
  * Puffs in the air outdoors: breath of everyone walking on the island in the cold, steam rising from wet ground
- * when the sun comes out after rain, and smoke from the houses' chimneys when it is cold and at mealtimes. One pool of soft sprites drawn in one call; the wind carries them. Indoors there
+ * when the sun comes out after rain, smoke from the houses' chimneys when it is cold and at mealtimes, and the spray at the foot of a waterfall (on islands
+ * with landmarks). One pool of soft sprites drawn in one call; the wind carries them. Indoors there
  * are none (the room's air is its own), and nothing keeps making puffs once its weather has passed.
  */
 import { definePlugin, z, type PluginApi, type Season } from '@sdk'
+import { feetOfFalls, FOOT } from './falls'
 import { breathAmount, breathed, PuffPool, scatter, steamAmount } from './pool'
 import { smokeAmount, smokeRise, turnSpot } from './smoke'
 
@@ -82,6 +84,21 @@ const Config = z.object({
       color: color().default('#848b95'),
     })
     .prefault({}),
+  /** Spray at the foot of a waterfall: from falls at least `drop` blocks high within `near` of the focus (looked for every
+   * `scan` s), puffs a second from each cell of it; how far it is thrown on and up, size, life, opacity. */
+  spray: z
+    .object({
+      near: z.number().int().min(4).max(60).default(22).meta({ step: 1 }),
+      scan: z.number().min(0.25).max(10).default(2).meta({ label: 'scan (s)', step: 0.25 }),
+      drop: z.number().min(0.5).max(8).default(0.9).meta({ step: 0.1 }),
+      rate: z.number().min(0).max(20).default(3.2).meta({ step: 0.2 }),
+      push: z.number().min(0).max(3).default(0.7).meta({ step: 0.05 }),
+      rise: z.number().min(0).max(2).default(0.2).meta({ step: 0.02 }),
+      size: z.number().min(0.05).max(4).default(1.3).meta({ step: 0.05 }),
+      life: z.number().min(0.5).max(12).default(3).meta({ label: 'life (s)', step: 0.1 }),
+      opacity: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
+    })
+    .prefault({}),
 })
 type Config = z.infer<typeof Config>
 
@@ -89,12 +106,15 @@ type Config = z.infer<typeof Config>
 const BREATH = 0
 const STEAM = 1
 const SMOKE = 2
+const SPRAY = 3
+/** Cells at the feet of falls that throw up spray at most. */
+const MOST_FEET = 32
 
-/** Three kinds in one pool: breath, steam and smoke (`aPuff.z`, 0…2) — each its opacity; smoke its colour too. */
+/** Four kinds in one pool: breath, steam, smoke and spray (`aPuff.z`, 0…3) — each its opacity; smoke its colour too. */
 const DECLS = `
 attribute vec3 aPuff;
 uniform float uPixels;
-uniform vec3 uOpacity;
+uniform vec4 uOpacity;
 varying float vPuffA;
 varying float vSmoke;
 varying float vBreath;
@@ -104,9 +124,9 @@ const BEGIN = `
 {
   // aPuff: x = age / life (0…1), y = full size (blocks), z = which kind
   float t = aPuff.x;
-  vSmoke = step(1.5, aPuff.z);
+  vSmoke = step(1.5, aPuff.z) * (1.0 - step(2.5, aPuff.z));
   vBreath = 1.0 - step(0.5, aPuff.z);
-  float opacity = aPuff.z < 0.5 ? uOpacity.x : aPuff.z < 1.5 ? uOpacity.y : uOpacity.z;
+  float opacity = aPuff.z < 0.5 ? uOpacity.x : aPuff.z < 1.5 ? uOpacity.y : aPuff.z < 2.5 ? uOpacity.z : uOpacity.w;
   // a puff swells as it goes and fades in quickly, out slowly
   float grow = mix(0.35, 1.0, sqrt(t));
   // (smoke lives long: it shows at once, out of the chimney; breath thickens only as it leaves the face)
@@ -118,8 +138,8 @@ const BEGIN = `
 export default definePlugin({
   id: 'puffs',
   version: '0.1.0',
-  description: 'Пар изо рта на морозе и пар над мокрой землёй, когда после дождя выходит солнце',
-  optionalDependsOn: ['weather'],
+  description: 'Пар изо рта на морозе, пар над мокрой землёй, дым из труб и водяная пыль у водопадов',
+  optionalDependsOn: ['weather', 'terrain'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -158,6 +178,11 @@ class Puffs {
   /** Houses near the focus with a chimney (refilled every `smoke.scan` seconds). */
   private chimneys: Array<{ model: { ref?: string }; transform: { x: number; y: number; z: number; rotY?: number } }> = []
   private spot = { x: 0, y: 0, z: 0 }
+  private feet = new Float32Array(MOST_FEET * FOOT)
+  private feetFound = 0
+  private feetDue = 0
+  private sprayDue = 0
+  private readonly waterAt = (x: number, z: number) => this.api.render.water.surfaceAt(x, z)
   private outdoors = true
 
   constructor(
@@ -167,7 +192,7 @@ class Puffs {
     this.T = api.render.three
     this.uniforms = {
       uPixels: { value: 32 },
-      uOpacity: { value: new this.T.Vector3(0.4, 0.2, 0.3) },
+      uOpacity: { value: new this.T.Vector4(0.4, 0.2, 0.3, 0.2) },
       uSmoke: { value: new this.T.Color() },
     }
     this.walkers = api.entities.query('biped', 'transform')
@@ -251,6 +276,7 @@ class Puffs {
     const sun = h >= c.steam.from && h <= c.steam.to ? (now ? now.light.sun : 1) : 0
     this.steam(dt, steamAmount(ground?.wet ?? 0, sun, now?.precipitation === 'rain'), focus)
     this.smoke(dt, smokeAmount(forecast?.temperature() ?? null, this.api.time.season as Season, h, c.smoke), strength, focus)
+    this.spray(dt, focus)
     const w = c.wind * strength
     this.pool.step(dt, dx * w, dz * w, c.drag, 0)
     this.upload(pts)
@@ -371,6 +397,38 @@ class Puffs {
     }
   }
 
+  /** Water dust hangs over the foot of a fall, drifting on the way the water came. */
+  private spray(dt: number, focus: { x: number; z: number }): void {
+    const s = this.cfg.spray
+    this.feetDue -= dt
+    if (this.feetDue <= 0) {
+      this.feetDue = s.scan
+      // (an island from before there were landmarks is left as it was)
+      const known = this.api.services.find('terrain:zones')?.landmarks().length
+      this.feetFound = known ? feetOfFalls(this.waterAt, focus.x, focus.z, s.near, s.drop, this.feet) : 0
+    }
+    if (!this.feetFound) {
+      this.sprayDue = 0
+      return
+    }
+    this.sprayDue += s.rate * this.feetFound * dt
+    const f = this.feet
+    while (this.sprayDue >= 1) {
+      this.sprayDue--
+      const o = Math.floor(jitter() * this.feetFound) * FOOT
+      const [dx, dz] = [f[o + 4]!, f[o + 5]!]
+      const across = jitter()
+      const x = f[o]! + (dx ? (dx > 0 ? 0.15 : 0.85) : across)
+      const z = f[o + 1]! + (dz ? (dz > 0 ? 0.15 : 0.85) : across)
+      const out = s.push * (0.3 + jitter())
+      // (a higher fall throws more of it up)
+      const up = 0.3 * Math.min(3, f[o + 3]! - f[o + 2]!) * jitter()
+      const size = s.size * (0.6 + 0.7 * jitter())
+      if (!this.pool.spawn(x, f[o + 2]! + 0.15, z, dx * out, up, dz * out, s.life * (0.6 + 0.7 * jitter()), size, SPRAY, s.rise * (0.6 + 0.8 * jitter())))
+        return
+    }
+  }
+
   private upload(pts: NonNullable<Puffs['points']>): void {
     const p = this.pool
     const n = p.alive
@@ -389,7 +447,7 @@ class Puffs {
       geo.getAttribute('aPuff').needsUpdate = true
     }
     this.uniforms.uPixels.value = this.api.render.pixelsPerBlock
-    this.uniforms.uOpacity.value.set(this.cfg.breath.opacity, this.cfg.steam.opacity, this.cfg.smoke.opacity)
+    this.uniforms.uOpacity.value.set(this.cfg.breath.opacity, this.cfg.steam.opacity, this.cfg.smoke.opacity, this.cfg.spray.opacity)
     this.uniforms.uSmoke.value.set(this.cfg.smoke.color)
   }
 }
