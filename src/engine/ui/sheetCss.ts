@@ -234,7 +234,9 @@ button.cl-act:active { transform: scale(.94); }
 .cl-ui[data-device='touch'] button.cl-act[data-of='start'] { background: #fff; padding: 12px 26px; }
 .cl-act:is([data-of='pad'], [data-of='tabs']) b.pad { padding: 0 8px; background: rgba(255, 255, 255, .92); color: var(--sh-ink); font-size: 14px; }
 
-@media (max-width: 760px) {
+@media (max-width: 560px), (max-width: 760px) and (min-height: 541px) {
+  /* what is told over a page of a window goes to its title: below are the things a finger is at */
+  .cl-ui:has(.cl-sheet-stand:not([data-align])) .cl-toasts { top: max(20px, env(safe-area-inset-top)); bottom: auto; flex-direction: column; }
   .cl-sheet-stand { inset: max(18px, env(safe-area-inset-top)) 14px max(8px, env(safe-area-inset-bottom)); gap: 14px; }
   .cl-sheet { flex-direction: column; gap: 14px; padding: 12px; border-radius: 34px; }
   .cl-sheet::after, .cl-dialogue::after { inset: -6px; border-radius: 40px; }
@@ -270,7 +272,13 @@ button.cl-act:active { transform: scale(.94); }
 }
 /* a phone on its side: little height, so everything is lower */
 @media (max-height: 540px) and (min-width: 561px) {
-  .cl-sheet-stand { inset: 14px 20px 6px; gap: 12px; }
+  .cl-sheet-stand { inset: 14px max(20px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); gap: 12px; }
+  .cl-sheet { padding: 12px 14px; }
+  .cl-columns { gap: 14px; }
+  .cl-heading { padding: 2px 10px 0; font-size: 22px; }
+  /* (tabs say what it is: their row is the heading) */
+  .cl-heading:has(+ .cl-sheet-body > :first-child > .cl-tabs:first-child) { display: none; }
+  .cl-heading + .cl-sheet-body:has(> :first-child > .cl-tabs:first-child) { padding-top: 14px; }
   .cl-top { flex-wrap: nowrap; }
   .cl-top > .cl-heading { flex: 1 0 auto; font-size: 22px; }
   .cl-top > .cl-tabs { flex: 0 1 auto; min-width: 0; }
@@ -290,6 +298,7 @@ button.cl-act:active { transform: scale(.94); }
   .cl-progress small { display: none; }
   .cl-aside { padding: 6px 16px; font-size: 14px; }
   .cl-acts { min-height: 36px; }
+  .cl-ui[data-device='touch'] .cl-acts { gap: 6px 12px; }
   .cl-act { font-size: 16px; }
   [data-size='card'] .cl-heading { padding-top: 14px; font-size: 22px; }
   [data-size='narrow']:is([data-align='left'], [data-align='right']) > .cl-sheet { max-width: 58%; }

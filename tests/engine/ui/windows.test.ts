@@ -158,3 +158,35 @@ describe('a button pressed with the mouse', () => {
     host.dispose()
   })
 })
+
+describe('a press beside a window', () => {
+  const beside = async () => {
+    const m = mounted()
+    m.host.open('t:a')
+    await m.page.wait(50)
+    const back = m.page.body.all('.cl-backdrop')[0]!
+    // (the listener is the backdrop's)
+    const down = (at: El, pointerType: string) => m.page.send('pointerdown', at, { pointerType, currentTarget: back })
+    const click = (at: El) => m.page.send('click', at, { currentTarget: back })
+    return { ...m, field: m.page.body.all('input')[0]!, back, down, click }
+  }
+
+  it('of a mouse closes it at once', async () => {
+    const { host, field, back, down } = await beside()
+    down(field, 'mouse')
+    expect(host.openId.value).toBe('t:a')
+    down(back, 'mouse')
+    expect(host.openId.value).toBeNull()
+    host.dispose()
+  })
+
+  it('of a finger closes it when lifted: its click is not left to what lies under the window', async () => {
+    const { host, back, down, click } = await beside()
+    click(back) // (the finger that opened it, lifted)
+    down(back, 'touch')
+    expect(host.openId.value).toBe('t:a')
+    click(back)
+    expect(host.openId.value).toBeNull()
+    host.dispose()
+  })
+})

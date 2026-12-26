@@ -6,6 +6,7 @@ import { keyName } from '../input/keyNames'
 import { PAD_OF, sheetActions, type SheetAction } from './actions'
 import { useGlass } from './glass'
 import { Icon, withIcons } from './Icon'
+import { useOutside } from './outside'
 
 registerStrings('en', { Закрыть: 'Close', Выбрать: 'Choose', Вкладки: 'Tabs' })
 
@@ -139,12 +140,9 @@ export function Heading({ end, children }: { end?: ComponentChildren; children: 
 }
 
 export function Sheet({ onOutside, ...stand }: StandProps & { onOutside: () => void }) {
+  const outside = useOutside(() => !stand.leaving && onOutside())
   return (
-    <div
-      class={`cl-backdrop sheet${stand.leaving ? ' leaving' : ''}`}
-      inert={stand.leaving}
-      onPointerDown={(e) => !stand.leaving && e.target === e.currentTarget && onOutside()}
-    >
+    <div class={`cl-backdrop sheet${stand.leaving ? ' leaving' : ''}`} inert={stand.leaving} {...outside}>
       <Stand {...stand} />
     </div>
   )

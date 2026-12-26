@@ -53,6 +53,7 @@ export const PHONE_CSS = `
 .cl-phone-button:focus-visible .cl-phonebtn-body { box-shadow: var(--sh-ring); }
 .cl-phone-button .cl-phone-badge { top: -3px; right: -3px; }
 
+:root[data-ui-slim] .cl-phone-clock { font-size: 36px; }
 @media (max-width: 760px) and (max-aspect-ratio: 11/10) {
   .cl-sheet-stand:has(.cl-phone) { align-items: center; }
   .cl-phone-app { font-size: 12.5px; letter-spacing: -.01em; }

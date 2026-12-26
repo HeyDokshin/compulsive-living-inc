@@ -49,7 +49,7 @@ export const TITLE_CSS = /* css */ `
 .cl-dots i:nth-child(2) { animation-delay: .15s; }
 .cl-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes cl-dot { 0%, 100% { transform: translateY(0); opacity: .45 } 40% { transform: translateY(-7px); opacity: 1 } }
-.cl-title .cl-sheet-stand { position: relative; inset: auto; margin: auto; flex: 0 1 auto; min-width: 0; max-height: calc(94dvh / var(--ui-zoom)); gap: 18px; }
+.cl-title .cl-sheet-stand { position: relative; inset: auto; margin: auto; flex: 0 1 auto; min-width: 0; max-height: min(100%, calc(94dvh / var(--ui-zoom))); gap: 18px; }
 .cl-title .cl-acts { min-height: 0; }
 .cl-title-version { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); font-size: 13px; font-weight: 800; color: #fff; opacity: .85; text-shadow: 0 1px 4px rgba(20, 24, 34, .6); pointer-events: none; }
 /* (another window has the island: nothing can be done under it) */
@@ -57,7 +57,7 @@ export const TITLE_CSS = /* css */ `
 @container (max-width: 1060px) {
   .cl-title:has(> .cl-sheet-stand) :is(.cl-title-side, .cl-title-version) { display: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 560px), (max-width: 760px) and (min-height: 541px) {
   .cl-title { flex-direction: column; justify-content: space-between; }
   .cl-title-side { flex: 1 0 auto; justify-content: space-between; }
   .cl-title-logo img { width: min(330px, 80cqw); }

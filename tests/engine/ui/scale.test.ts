@@ -42,7 +42,24 @@ describe('the size of the interface', () => {
   it('is the player’s own whatever the window, once chosen', () => {
     expect(uiScaleFor(1, 2560, 1440, autoScale)).toBe(1)
     expect(uiScaleFor(0.85, 2560, 1440, autoScale)).toBe(0.85)
-    expect(uiScaleFor(1.5, 390, 844, autoScale)).toBe(1.5)
+    expect(uiScaleFor(1.5, 820, 1180, autoScale)).toBe(1.5)
+    expect(uiScaleFor(1.5, 1280, 720, autoScale)).toBe(1.5)
+  })
+
+  it('leaves a phone room for its windows, whatever is chosen', () => {
+    for (const [w, h] of [
+      [390, 844],
+      [844, 390],
+      [360, 640],
+      [430, 932],
+    ] as const) {
+      const k = uiScaleFor(1.5, w, h, autoScale)
+      expect(k).toBeGreaterThan(1)
+      expect(w / k).toBeGreaterThanOrEqual(autoScale.leastWidth)
+      expect(h / k).toBeGreaterThanOrEqual(autoScale.leastHeight)
+      expect(uiScaleFor(0.85, w, h, autoScale)).toBe(0.85)
+    }
+    expect(uiScaleFor(1.5, 320, 300, autoScale)).toBe(1)
   })
 
   it('a window not laid out yet has the drawn size', () => {

@@ -54,39 +54,37 @@ function Talk(d: Desk) {
   }
   const made = b.recipes.filter((id) => a.works[id]).length
   return (
-    <div style={{ width: 'min(620px, 90vw)' }}>
-      <ui.Dialogue
-        speaker={t(b.speaker)}
-        {...said}
-        onTyping={(on) => scene?.typing(on)}
-        onBlip={(i, s) => (voiceBlip(api, b.pitch, i, s), scene?.letter(i, s))}
-        onLine={(text) => scene?.line(text)}
-      >
-        <ui.Choices
-          items={[
-            ...(lesson
-              ? [
-                  [
-                    lesson.remaining ? t('Когда следующий урок?') : t('Начать урок'),
-                    () => (lesson.remaining ? say(t('Сделай ещё разных работ: ') + lesson.remaining) : teach(d)),
-                  ] as [string, () => void],
-                ]
-              : []),
-            [t('Мастерить'), () => go('bench')],
-            [t('Заказы'), () => go('orders')],
-            [t('Отделка'), () => go('finish')],
-            [t('Выставки'), () => go('shows')],
-            [t('Пока!'), () => api.ui.close()],
-          ]}
-        />
-        <div class="cl-talk-foot">
-          <span>
-            {t('Освоено работ')}: {made}/{b.recipes.length}
-          </span>
-          <ui.Coins value={api.services.get('economy:wallet').bells.value} size={22} />
-        </div>
-      </ui.Dialogue>
-    </div>
+    <ui.Dialogue
+      speaker={t(b.speaker)}
+      {...said}
+      onTyping={(on) => scene?.typing(on)}
+      onBlip={(i, s) => (voiceBlip(api, b.pitch, i, s), scene?.letter(i, s))}
+      onLine={(text) => scene?.line(text)}
+    >
+      <ui.Choices
+        items={[
+          ...(lesson
+            ? [
+                [
+                  lesson.remaining ? t('Когда следующий урок?') : t('Начать урок'),
+                  () => (lesson.remaining ? say(t('Сделай ещё разных работ: ') + lesson.remaining) : teach(d)),
+                ] as [string, () => void],
+              ]
+            : []),
+          [t('Мастерить'), () => go('bench')],
+          [t('Заказы'), () => go('orders')],
+          [t('Отделка'), () => go('finish')],
+          [t('Выставки'), () => go('shows')],
+          [t('Пока!'), () => api.ui.close()],
+        ]}
+      />
+      <div class="cl-talk-foot">
+        <span>
+          {t('Освоено работ')}: {made}/{b.recipes.length}
+        </span>
+        <ui.Coins value={api.services.get('economy:wallet').bells.value} size={22} />
+      </div>
+    </ui.Dialogue>
   )
 }
 

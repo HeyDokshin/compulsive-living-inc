@@ -225,10 +225,10 @@ const useStyle = pageStyle(`
 .cl-bag-does { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 /* a phone, or a tablet upright: the thing with its words beside it, large; upright it lies over its cells, which are under the thumbs */
 @media (max-width: 1100px) and (max-aspect-ratio: 11/10), (max-height: 540px) and (min-aspect-ratio: 11/10), (max-width: 760px) and (min-aspect-ratio: 11/10) {
-  .cl-bag .cl-look { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: 10px 12px 10px 44%; text-align: left; }
-  .cl-bag .cl-look-thing { position: absolute; inset: 10px auto 10px 10px; width: 40%; height: auto; }
-  .cl-bag .cl-look h2 { font-size: 22px; }
-  .cl-bag .cl-look p { font-size: 14px; }
+  .cl-bag .cl-look:has(> .cl-look-thing) { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: 10px 12px 10px 44%; text-align: left; }
+  .cl-bag .cl-look > .cl-look-thing.cl-look-thing { position: absolute; inset: 10px auto 10px 10px; align-self: stretch; width: 40%; height: auto; }
+  .cl-bag .cl-look:has(> .cl-look-thing) > h2 { font-size: 22px; }
+  .cl-bag .cl-look:has(> .cl-look-thing) p { font-size: 14px; }
   .cl-bag-does { justify-content: flex-start; }
 }
 @media (max-width: 1100px) and (max-aspect-ratio: 11/10) {
@@ -239,6 +239,18 @@ const useStyle = pageStyle(`
   .cl-bag-cells { --cl-gap: 6px; --cl-cell: min((100cqw - 8px - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns), 9.2 * var(--ui-vh)); padding: 4px; }
   .cl-bag-head .cl-heading { padding: 4px 10px; }
 }
+/* (a low upright phone: the cells take most of it) */
+@media (max-width: 560px) and (max-height: 700px) and (min-height: 541px) {
+  .cl-bag { gap: 8px; }
+  .cl-bag .cl-columns { gap: 10px; }
+  .cl-bag .cl-look:has(> .cl-look-thing) { justify-content: safe center; padding: 6px 8px 6px 38%; }
+  .cl-bag .cl-look > .cl-look-thing.cl-look-thing { width: 33%; }
+  .cl-bag .cl-look:has(> .cl-look-thing) > h2 { font-size: 18px; }
+  .cl-bag .cl-look:has(> .cl-look-thing) p { font-size: 13px; line-height: 1.25; }
+  .cl-bag-does { flex-wrap: nowrap; gap: 5px; margin-top: 4px; }
+  .cl-ui[data-touch] .cl-bag-does .cl-btn { min-height: 40px; padding: 6px 8px; font-size: 12.5px; white-space: nowrap; }
+}
+@media (max-width: 560px) { .cl-ui[data-touch] .cl-bag-head > .cl-btn { padding: 9px 14px; font-size: 14.5px; white-space: nowrap; } }
 @media (max-width: 560px) { .cl-bag-head > .cl-gpill { display: none; } }
 @media (max-height: 540px) and (min-aspect-ratio: 11/10), (max-width: 760px) and (min-aspect-ratio: 11/10) {
   .cl-bag .cl-columns { flex-direction: row; }
@@ -249,9 +261,14 @@ const useStyle = pageStyle(`
   .cl-bag-head .cl-btn { min-height: 0; padding: 7px 16px; font-size: 14px; }
   .cl-bag-cells { --cl-gap: 6px; --cl-word: 26px; padding: 4px 10px; }
   .cl-bag-cells h3, .cl-bag-cells h3:first-child { margin: 2px 4px; font-size: 12px; line-height: 14px; }
-  .cl-bag .cl-look h2 { font-size: 19px; }
-  .cl-bag .cl-look p { font-size: 13px; line-height: 1.3; }
+  .cl-bag .cl-look:has(> .cl-look-thing) > h2 { font-size: 19px; }
+  .cl-bag .cl-look:has(> .cl-look-thing) p { font-size: 13px; line-height: 1.3; }
   .cl-bag-does { margin-top: 8px; gap: 6px; }
+}
+@media (max-height: 540px) and (max-width: 760px) {
+  .cl-bag .cl-frame:has(.cl-bag-cells) { flex-grow: 1.8 !important; }
+  .cl-bag-cells { --cl-gap: 3px; padding-inline: 4px; }
+  .cl-ui[data-touch] .cl-bag-does .cl-btn { padding-inline: 12px; }
 }
 @media (max-height: 540px) { .cl-bag { --cl-columns: var(--cl-across-low); --cl-rows: var(--cl-down-low); } }
 `)

@@ -85,11 +85,24 @@ export const TALK_CSS = /* css */ `
   .cl-choices > :only-child { grid-column: 2; }
   .cl-choices .cl-btn, .cl-choices[data-many] .cl-btn { font-size: 15px; min-height: 48px; padding: 7px 12px; line-height: 1.15; }
   .cl-choices .cl-btn:has(> .cl-ic) { gap: 8px; padding: 7px 5px 7px 12px; }
+  .cl-choices[data-many] { gap: 6px; }
+  .cl-choices[data-many] .cl-btn { min-height: 44px; padding-block: 5px; }
+}
+/* a low upright one (a browser with its bars): the words are smaller, so the faces keep their room */
+@media (max-width: 560px) and (max-height: 700px) and (min-height: 541px) {
+  .cl-dialogue, [data-align='bottom'] > .cl-sheet .cl-dialogue { min-height: 0; font-size: 15.5px; line-height: 1.34; }
+  [data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) > .cl-sheet-body { padding: 24px 20px 14px; }
+  [data-align='bottom'] > .cl-sheet .cl-dialogue-speaker { top: -44px; min-height: 36px; }
+  [data-align='bottom']:has(.cl-dialogue-wrap) { --sh-out: 48px; }
+  .cl-choices, .cl-choices[data-many] { gap: 5px; }
+  .cl-choices .cl-btn, .cl-choices[data-many] .cl-btn { min-height: 40px; padding-block: 3px; font-size: 14px; }
+  .cl-talk-foot { margin-top: 6px; }
 }
 /* a phone on its side: the words to the left and low, the answers in a column at the right edge, the faces over them */
-@media (max-height: 540px) and (min-width: 700px) {
+@media (max-height: 540px) and (min-width: 561px) {
+  :root { --cl-talk-w: min(560px, max(calc(100 * var(--ui-vw) - 356px), calc(52 * var(--ui-vw)))); }
   .cl-sheet-stand[data-align='bottom']:has(.cl-dialogue-wrap) { align-items: flex-start; }
-  [data-align='bottom'] > .cl-sheet .cl-dialogue-wrap { width: min(560px, calc(100 * var(--ui-vw) - 356px)); }
+  [data-align='bottom'] > .cl-sheet .cl-dialogue-wrap { width: var(--cl-talk-w); }
   [data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) > .cl-sheet-body { padding: 24px 28px 14px; }
   [data-align='bottom']:has(.cl-dialogue-wrap) { --sh-out: 48px; }
   [data-align='bottom'] > .cl-sheet .cl-dialogue { min-height: 62px; font-size: 17px; line-height: 1.35; }
@@ -98,10 +111,12 @@ export const TALK_CSS = /* css */ `
   .cl-talk-under { max-height: calc(34 * var(--ui-vh)); margin-top: 8px; }
   .cl-talk-under .cl-slotbox { width: 56px; height: 56px; }
   .cl-talk-under .cl-grid { --cl-cell: 56px; --cl-gap: 6px; }
-  .cl-sheet-stand .cl-choices { left: calc(100% + var(--sh-out)); right: auto; bottom: -10px; flex-direction: column; flex-wrap: nowrap; gap: 5px; width: max-content; max-width: 236px; }
+  .cl-sheet-stand .cl-choices { left: calc(100% + var(--sh-out)); right: auto; bottom: -10px; flex-direction: column; flex-wrap: nowrap; gap: 5px; width: max-content; max-width: min(236px, calc(100 * var(--ui-vw) - var(--cl-talk-w) - 116px)); }
   .cl-sheet-stand .cl-choices .cl-btn { min-height: 40px; padding: 5px 16px 5px 14px; font-size: 15px; line-height: 1.15; }
-  .cl-sheet-stand .cl-choices[data-many] { gap: 3px; }
-  .cl-sheet-stand .cl-choices[data-many] .cl-btn { min-height: 34px; padding-top: 2px; padding-bottom: 2px; font-size: 14px; }
+  /* (more than there is height for are scrolled by a finger) */
+  .cl-sheet-stand .cl-choices[data-many] { gap: 4px; max-height: calc(100 * var(--ui-vh) - 74px); margin: 0 -10px -10px; padding: 0 10px 10px; box-sizing: content-box; overflow: auto; scrollbar-width: none; }
+  .cl-sheet-stand .cl-choices[data-many] .cl-btn { flex: none; min-height: 40px; padding-top: 2px; padding-bottom: 2px; font-size: 14px; }
+  .cl-sheet-stand .cl-choices[data-many]:has(> :nth-child(8)) .cl-btn { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cl-choices .cl-btn, .cl-next, .cl-next > .cl-ic { animation: none; }

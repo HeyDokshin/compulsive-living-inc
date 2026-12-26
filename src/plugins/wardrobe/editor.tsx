@@ -18,6 +18,9 @@ const CSS = `
 .cl-atelier .cl-frame-in { gap: 0; }
 .cl-atelier .cl-scroll { flex: 1; margin: 0; padding: 12px 12px 16px; gap: 14px; }
 .cl-atelier .cl-modes { flex: none; margin: 10px 10px 0; }
+/* (on a small screen too the pictures alone are scrolled: the colours stay under them) */
+.cl-atelier > .cl-frame > .cl-frame-in { overflow: hidden; }
+.cl-atelier > .cl-frame > .cl-frame-in > .cl-scroll { flex: 1; overflow: auto; }
 .cl-atelier .cl-scroll .cl-modes { margin: 0; }
 .cl-atelier h3 { margin: 4px 6px -4px; }
 .cl-atelier-name { flex: none; display: flex; align-items: center; gap: 14px; font-size: 16px; }

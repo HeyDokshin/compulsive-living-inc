@@ -2,6 +2,7 @@
 import type { ComponentChildren, ComponentType } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ReadonlySignal } from '@preact/signals'
+import { useOutside } from './outside'
 import { Sheet, type SheetSize } from './Sheet'
 
 /** Milliseconds things take to leave the screen (windows, toasts): nothing just vanishes. */
@@ -53,13 +54,10 @@ interface Windows {
 function WindowView({ host, win, leaving }: { host: Windows; win: WindowDef; leaving: boolean }) {
   const canClose = win.closable === undefined ? true : typeof win.closable === 'function' ? win.closable() : win.closable
   const leave = () => !leaving && canClose && win.closeOnBackdrop !== false && host.close()
+  const outside = useOutside(leave)
   if (win.bare)
     return (
-      <div
-        class={`cl-backdrop${win.align ? ' ' + win.align : ''}${leaving ? ' leaving' : ''}`}
-        inert={leaving}
-        onPointerDown={(e) => e.target === e.currentTarget && leave()}
-      >
+      <div class={`cl-backdrop${win.align ? ' ' + win.align : ''}${leaving ? ' leaving' : ''}`} inert={leaving} {...outside}>
         <div class="cl-bare" role="dialog" aria-label={host.titleOf(win)}>
           <win.component />
         </div>

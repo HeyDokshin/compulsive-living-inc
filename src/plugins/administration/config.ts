@@ -22,7 +22,7 @@ export const HallConfig = z.object({
       apart: z.number().min(0.5).max(4).default(1.5).meta({ label: 'shot: across from one another', step: 0.05 }),
       height: z.number().min(0).max(3).default(1).meta({ label: 'shot height', step: 0.05 }),
       aside: z.number().min(0).max(20).default(11).meta({ label: 'room for the window', step: 0.25 }),
-      above: z.number().min(0).max(20).default(5).meta({ label: 'room under them', step: 0.25 }),
+      above: z.number().min(0).max(20).default(4.2).meta({ label: 'room under them', step: 0.25 }),
       aspect: z.number().min(0.5).max(3).default(1.68).meta({ label: 'shot: the screen it is set for', step: 0.02 }),
       wide: z.number().min(0.5).max(3).default(1.1).meta({ label: 'wide screen from', step: 0.05 }),
     })

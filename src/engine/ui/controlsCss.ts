@@ -79,7 +79,7 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
 .cl-sheet summary { cursor: pointer; font-weight: 800; border-radius: 12px; }
 
 .cl-key { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 9px; background: #fff; box-shadow: 0 2px 0 rgba(52, 44, 46, .25); font-size: 13px; font-weight: 900; color: var(--sh-ink); }
-.cl-badge { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 24px; height: 24px; padding: 0 9px; border-radius: 999px; background: rgba(255, 255, 255, .7); font-size: 13px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.cl-badge { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 24px; min-height: 24px; padding: 3px 9px; border-radius: 14px; background: rgba(255, 255, 255, .7); font-size: 13px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .cl-badge[data-hot] { background: #f03a3e; color: #fff; }
 .cl-empty { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 30px 26px; text-align: center; color: var(--sh-soft); font-weight: 700; }
 .cl-empty .cl-ic { animation: cl-bob 4s ease-in-out infinite; }
@@ -106,7 +106,7 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
 .cl-cell:not([data-cl-full]) { cursor: default; opacity: .62; }
 .cl-cell img { display: block; width: 82%; height: 82%; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(40, 30, 40, .22)); transition: transform var(--sh-morph); }
 .cl-cell[aria-current] { background-color: var(--sh-lit); border-radius: 38%; opacity: 1; box-shadow: var(--sh-lit-shadow); transform: scale(1.06); z-index: 1; }
-.cl-cell .cl-count { right: -2px; bottom: -2px; min-width: clamp(18px, var(--cl-cell, 76px) * .29, 26px); padding: 0 clamp(3px, var(--cl-cell, 76px) * .07, 7px); font-size: clamp(10.5px, var(--cl-cell, 76px) * .16, 15px); line-height: clamp(17px, var(--cl-cell, 76px) * .27, 24px); }
+.cl-cell .cl-count { right: -2px; bottom: -2px; min-width: clamp(18px, var(--cl-cell, 76px) * .29, 26px); padding: 0 clamp(3px, var(--cl-cell, 76px) * .07, 7px); font-size: clamp(12px, var(--cl-cell, 76px) * .16, 15px); line-height: clamp(17px, var(--cl-cell, 76px) * .27, 24px); }
 .cl-cell[aria-current] .cl-count { background: #e9e5e3; box-shadow: none; }
 .cl-cell[aria-current] img { transform: scale(1.06) rotate(-4deg); }
 .cl-cell:active { transform: scale(.94); }
@@ -143,6 +143,7 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
 /* fingers: every target at least ~44 px */
 .cl-ui[data-touch] .cl-btn { min-height: 46px; padding: 12px 24px; font-size: 16px; }
 .cl-ui[data-touch] .cl-btn.cl-pick { padding: 11px 18px; }
+.cl-ui[data-touch] .cl-modes button { min-height: 42px; }
 .cl-ui[data-touch] .cl-row { min-height: 50px; }
 .cl-ui[data-touch] .cl-swatch { width: 46px; height: 46px; }
 .cl-ui[data-touch] .cl-input { min-height: 48px; }
@@ -154,10 +155,11 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
   .cl-slotbox { width: 66px; height: 66px; }
   .cl-slotbox img { width: 52px; height: 52px; }
 }
-/* a phone on its side with many answers: two rows over the talk, scrolled to the side, so none is above the screen */
+/* a phone on its side with many answers in a scene: two rows over the talk, scrolled to the side, so none is above the screen */
 @media (max-height: 540px) and (min-width: 561px) {
-  .cl-choices:has(> :nth-child(6)) { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); justify-content: start; gap: 8px; margin: 0 -8px -12px; padding: 6px 8px 12px; overflow-x: auto; scrollbar-width: none; }
-  .cl-choices:has(> :nth-child(6)) .cl-btn { max-width: none; min-height: 42px; padding: 8px 16px; white-space: nowrap; }
+  .cl-ui[data-touch] .cl-sheet :is(.cl-modes button, .cl-tabs > .cl-btn) { min-height: 40px; }
+  .cl-scene .cl-choices:has(> :nth-child(6)) { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); justify-content: start; gap: 8px; margin: 0 -8px -12px; padding: 6px 8px 12px; overflow-x: auto; scrollbar-width: none; }
+  .cl-scene .cl-choices:has(> :nth-child(6)) .cl-btn { max-width: none; min-height: 42px; padding: 8px 16px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cl-btn, .cl-choices .cl-btn, .cl-empty .cl-ic, .cl-cell[data-carried] { animation: none; }
