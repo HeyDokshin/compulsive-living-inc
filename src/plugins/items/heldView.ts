@@ -1,5 +1,5 @@
 import type { Entity, Finish, PluginApi } from '@sdk'
-import { fitting, heldPlace, heldTip, shownTilt, toolRecoil, wristLag } from './held'
+import { heldPlace, heldTip, onPalm, shownTilt, toolRecoil, wristLag } from './held'
 import { heldItem, stillHas, type Inventory } from './inventory'
 
 interface HeldLook {
@@ -12,6 +12,8 @@ interface HeldLook {
   shownTiltRig: number
 }
 
+type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
+
 export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
   const items = api.registry('items')
   type Holder = {
@@ -19,7 +21,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
     /** The pocket it is in. */
     slot?: number | null
     finish?: Finish
-    obj?: InstanceType<PluginApi['render']['three']['Object3D']>
+    obj?: Obj
     /** The tilt it is carried or worked with, eased; a plugin's lean is added on top at once. */
     tilt: number
     /** Tip relative to the palm, in holder units. */
@@ -52,6 +54,22 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
     h.obj.parent.getWorldQuaternion(wrist).invert()
     upright.setFromAxisAngle(UP, e.transform?.rotY ?? 0).premultiply(wrist)
     h.obj.quaternion.slerp(upright, h.upright)
+  }
+  /** What is drawn of a thing, in its own axes. */
+  const drawnBox = (thing: Obj) => {
+    const all = new T.Box3()
+    const one = new T.Box3()
+    const add = (o: Obj, from: InstanceType<typeof T.Matrix4>) => {
+      const geo = (o as Partial<InstanceType<typeof T.Mesh>>).geometry
+      if (geo && !geo.boundingBox) geo.computeBoundingBox()
+      if (geo) all.union(one.copy(geo.boundingBox!).applyMatrix4(from))
+      for (const c of o.children) {
+        c.updateMatrix()
+        add(c, from.clone().multiply(c.matrix))
+      }
+    }
+    add(thing, new T.Matrix4())
+    return all
   }
   const angle = (h: Holder, lean: number) => h.tilt + lean + (h.motion?.angle ?? 0)
   const actions = api.registry('interactions')
@@ -205,12 +223,14 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
           const place = heldPlace(grip, info, scale)
           obj.scale.setScalar(place.size)
           obj.position.set(place.x, place.y, place.z)
-          if (piece) {
+          const box = piece ? drawnBox(obj) : null
+          if (box && !box.isEmpty()) {
             // (a sofa is carried as a small copy of it, a vase as it is)
-            const small = fitting(info, cfg.heldPiece)
-            holder.scale.setScalar(small)
+            const at = onPalm(box, rigScale * place.size, cfg.heldPiece)
+            holder.scale.setScalar(at.size)
             // (over the bent fingers, not through them)
-            obj.position.y += cfg.heldPieceLift / (rigScale * small)
+            const lift = cfg.heldPieceLift / (rigScale * at.size)
+            obj.position.set(at.x * place.size, at.y * place.size + lift, at.z * place.size)
           }
           // (still this thing in this hand: the model's size came a moment later)
           if (h.obj === holder) h.tip = heldTip(place, scale, info.pivot, hold?.tip)
