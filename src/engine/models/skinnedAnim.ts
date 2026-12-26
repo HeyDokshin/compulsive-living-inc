@@ -32,6 +32,8 @@ const JAR_DAMP = 0.26
 /** Moves with both hands on the handle (of a thing that has a place for the second), and those with both on something else. */
 const BOTH_HANDS: ReadonlySet<string> = new Set(['chop', 'dig'])
 const HOLDING_ON: ReadonlySet<string> = new Set(['rowing', 'climb'])
+/** Moves of one who stands about with something in the hand: the hand goes on holding it (what lies on the palm would fall). */
+const STILL_HOLDING: ReadonlySet<string> = new Set(['peer', 'roll', 'rock'])
 
 /** An overlay on one character's bone. */
 interface Laid {
@@ -350,11 +352,13 @@ export class Anim implements SkinnedAnim {
     }
     // the one-shot leaves in time to be gone as its clip ends
     let over = 0
+    let lets = 0
     for (const tr of this.shots) {
       const a = tr.action
       if (a.getClip().duration - a.time <= this.blending.blend * a.timeScale) tr.target = 0
       tr.weight = approach(tr.weight, tr.target, slide)
       over += smooth(tr.weight)
+      if (!STILL_HOLDING.has(a.getClip().name)) lets += smooth(tr.weight)
     }
     const cover = Math.min(1, over)
     for (const tr of this.loops) put(tr.action, sum > 0 ? (smooth(tr.weight) / sum) * (1 - cover) : 0)
@@ -364,7 +368,7 @@ export class Anim implements SkinnedAnim {
     for (const tr of this.shots) tr.action.paused = this.stopped > 0 && tr === this.shot
     this.pose(mixer, dt)
     this.started = true
-    this.hands?.update(slide, 1 - cover, this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
+    this.hands?.update(slide, 1 - Math.min(1, lets), this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
     this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
     if (this.grabbing > 0) this.over('grab', smooth(this.grabbing) * (1 - cover))
     const b = this.blending
