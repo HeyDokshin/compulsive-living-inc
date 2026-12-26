@@ -67,8 +67,8 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `decor:pieces`, `decor:patterns`, `decor:finishes` | furniture, rare patterns, finishes |
 | `crafting:recipes` | recipes |
 | `kitchen:dishes`, `farm:crops` | cooking and growing |
-| `collection:species` | fish, bugs, fossils, minerals |
-| `garden:species`, `nature:trees` | flowers and trees |
+| `collection:species` | fish, bugs, fossils, minerals (`zones` of a bug: where it is met more often) |
+| `garden:species`, `nature:trees` | flowers and trees (`places` of a tree: how well it does in each zone of a new island) |
 | `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers |
 | `villagers:lines`, `villagers:questions`, `villagers:requests` | what they say and ask for |
 | `stories:arcs`, `stories:chapters` | neighbours' stories |
@@ -308,6 +308,7 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.world.getBlock(x, y, z)` / `setBlock(x, y, z, id)` | read and change blocks |
 | `api.world.surfaceY(x, z)` | height of the ground |
 | `api.placement.find({ x, z }, spec)` | a free place near a point, away from buildings and edges |
+| `api.placement.keep(id, cells)` | no building the game places goes to these cells while there is room elsewhere (`null`: no longer) |
 | `api.walk.path(from, spec)` | a walkable route |
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
 | `api.render.models.voxel(id, { weather, far })` | `weather: true`: snow, rain and lamplight fall on it as on an entity outdoors; `far: true`: the light copy of a `made` model, for a building seen from far away |
