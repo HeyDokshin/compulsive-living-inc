@@ -1,12 +1,14 @@
 /** The island office over an island with the real neighbours: its building, its levels, moving a home, asking to leave. */
 import { signal } from '@preact/signals'
 import JSON5 from 'json5'
-import { describe, expect, it } from 'vitest'
+import { h, render } from 'preact'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runAction, sheetActions } from '../../../src/engine/ui/actions'
 import administration, { type Desk } from '../../../src/plugins/administration'
 import { OfficeWindow } from '../../../src/plugins/administration/ui'
 import { t, type Entity, type InteractionContext, type PluginApi } from '../../../src/sdk'
-import { mount, walk } from '../../helpers/component'
 import { nothing } from '../../helpers/fakeApi'
+import { openPage } from '../../helpers/page'
 import { island } from '../../helpers/storyIsland'
 import catalogData from '../../../content/administration/administration.catalogs.json5?raw'
 import levelData from '../../../content/administration/administration.levels.json5?raw'
@@ -145,40 +147,83 @@ describe('moving a home with the plot marker', () => {
   })
 })
 
-describe('the window', () => {
-  const opened = (o: ReturnType<typeof office>) => {
-    const api = new Proxy({ ...o.i.api } as object, { get: (o, k) => (k in o ? o[k as never] : nothing) }) as unknown as PluginApi
-    const win = mount(OfficeWindow, { api, desk: o.desk() })
-    const buttons = (text: string) => [...walk(win.render())].filter((v) => [v.props.children].flat().includes(t(text)))
-    return { win, buttons, press: (text: string, n = 0) => (buttons(text)[n]!.props.onClick as () => void)() }
-  }
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => void vi.useRealTimers())
 
-  it('asks again before a neighbour is told to move away', () => {
+/** The window on a page: its buttons by what they say (or are called), the actions under it. */
+async function opened(o: ReturnType<typeof office>) {
+  const api = new Proxy({ ...o.i.api } as object, { get: (a, k) => (k in a ? a[k as never] : nothing) }) as unknown as PluginApi
+  const page = openPage()
+  const settle = () => page.wait(50)
+  render(h(OfficeWindow, { api, desk: o.desk() }), page.parent)
+  await settle()
+  const buttons = (text: string) => page.body.all('button').filter((b) => `${b.text} ${b.getAttribute('aria-label') ?? ''}`.includes(t(text)))
+  return {
+    text: () => page.body.text,
+    all: (attr: string) => page.body.all('button').flatMap((b) => b.getAttribute(attr) ?? []),
+    can: () => sheetActions.value.map((a) => a.label),
+    /** A press of a mouse: over it first, which chooses it. */
+    press: async (text: string) => {
+      buttons(text)[0]!.focus()
+      page.send('focus', buttons(text)[0]!)
+      await settle()
+      page.send('click', buttons(text)[0]!)
+      await settle()
+    },
+    pressAt: async (attr: string, value: string) => {
+      page.send(
+        'click',
+        page.body.all('button').find((b) => b.getAttribute(attr) === value)!,
+      )
+      await settle()
+    },
+    key: async (code: string) => {
+      runAction(code)
+      await settle()
+    },
+  }
+}
+
+describe('the window', () => {
+  it('asks again before a neighbour is told to move away', async () => {
     const o = office()
-    const { win, press, buttons } = opened(o)
+    const w = await opened(o)
     const who = o.residents()[0]!
     const leaving = () => (o.i.services['villagers:office'] as { leaving(id: string): number }).leaving(who)
-    press('ad.people.ask')
+    expect(w.can()).toEqual([t('ad.people.move'), t('ad.people.ask')])
+    await w.key('KeyF')
     expect(leaving()).toBe(-1)
-    expect([...walk(win.render())].some((v) => v.props['data-confirm'] === who)).toBe(true)
-    press('ad.confirm.no')
+    await w.press('ad.confirm.no')
     expect(leaving()).toBe(-1)
-    press('ad.people.ask')
-    press('ad.confirm.yes')
+    await w.key('Pad2')
+    await w.press('ad.confirm.yes')
     expect(leaving()).toBeGreaterThan(0)
-    expect(buttons('ad.people.keep')).toHaveLength(1)
-    press('ad.people.keep')
+    expect(w.can()).toContain(t('ad.people.keep'))
+    await w.key('KeyF')
     expect(leaving()).toBe(-1)
   })
 
-  it('offers buildings from the second level only', () => {
+  it('offers buildings from the second level only', async () => {
     const o = office()
-    const { win, press } = opened(o)
-    press('ad.tab.buildings')
-    const texts = () => JSON.stringify([...walk(win.render())].map((v) => v.props.children))
-    expect(texts()).toContain(t('ad.buildings.locked'))
+    const w = await opened(o)
+    await w.press('ad.tab.buildings')
+    expect(w.text()).toContain(t('ad.buildings.locked'))
     o.i.commands.office!(['level', '2'])
-    expect(texts()).not.toContain(t('ad.buildings.locked'))
+    await w.press('ad.tab.people')
+    await w.press('ad.tab.buildings')
+    expect(w.text()).not.toContain(t('ad.buildings.locked'))
+  })
+
+  it('shows what each level opens, and takes what is brought for the next', async () => {
+    const o = office()
+    o.bells.value = 500
+    const w = await opened(o)
+    await w.press('ad.tab.growth')
+    expect(w.text()).toContain(t('ad.opens.2'))
+    expect(w.can()).toEqual([t('ad.growth.give')])
+    await w.press('ad.whistles')
+    expect(o.desk().state.value.fund.bells).toBe(500)
+    expect(w.can()).toEqual([]) // nothing more to give of it
   })
 })
 
@@ -280,22 +325,19 @@ describe('the big shovel', () => {
 })
 
 describe('the catalogue in the window', () => {
-  it('is locked until the third level, then orders with a button', () => {
+  it('is locked until the third level, then orders with a press', async () => {
     const o = office()
-    const api = new Proxy({ ...o.i.api } as object, { get: (a, k) => (k in a ? a[k as never] : nothing) }) as unknown as PluginApi
-    const win = mount(OfficeWindow, { api, desk: o.desk() })
-    const nodes = () => [...walk(win.render())]
-    const press = (text: string, n = 0) => (nodes().filter((v) => [v.props.children].flat().includes(t(text)))[n]!.props.onClick as () => void)()
-    press('ad.tab.catalog')
-    expect(JSON.stringify(nodes().map((v) => v.props.children))).toContain(t('ad.catalog.locked'))
+    const w = await opened(o)
+    await w.press('ad.tab.catalog')
+    expect(w.text()).toContain(t('ad.catalog.locked'))
     o.i.commands.office!(['level', '3'])
     o.bells.value = 99999
-    expect(
-      nodes()
-        .filter((v) => v.props['data-catalog'])
-        .map((v) => v.props['data-catalog']),
-    ).toEqual(['administration:furniture', 'administration:special'])
-    press('ad.catalog.order')
+    await w.press('ad.tab.people')
+    await w.press('ad.tab.catalog')
+    const pages = o.desk().catalog()
+    expect(pages.map((c) => c.def.id)).toEqual(['administration:furniture', 'administration:special'])
+    for (const c of pages) expect(w.text()).toContain(t(c.def.title))
+    await w.press('Вещь')
     expect(o.desk().state.value.orders).toHaveLength(1)
     expect(o.bells.value).toBeLessThan(99999)
   })
@@ -365,7 +407,7 @@ describe('a house for a neighbour', () => {
 })
 
 describe('rooms of the house in the window', () => {
-  it('lists each room with the sides a wing may go on, and orders the one pressed', () => {
+  it('lists each room with the sides a wing may go on, and orders the one pressed', async () => {
     const o = office()
     const asked: string[] = []
     const cost = { bells: 12000, items: [{ item: 'core:wood', count: 15 }] }
@@ -397,34 +439,19 @@ describe('rooms of the house in the window', () => {
       addRoom: (side: string) => (asked.push(`room ${side}`), 'ok'),
     }
     o.i.commands.office!(['level', '2'])
-    const api = new Proxy({ ...o.i.api } as object, { get: (a, k) => (k in a ? a[k as never] : nothing) }) as unknown as PluginApi
-    const win = mount(OfficeWindow, { api, desk: o.desk() })
-    const nodes = () => [...walk(win.render())]
-    const press = (text: string, n = 0) => (nodes().filter((v) => [v.props.children].flat().includes(t(text)))[n]!.props.onClick as () => void)()
-    press('ad.tab.buildings')
-    expect(
-      nodes()
-        .filter((v) => v.props['data-room'])
-        .map((v) => v.props['data-room']),
-    ).toEqual(['house:home'])
+    const w = await opened(o)
+    await w.press('ad.tab.buildings')
+    expect(w.text()).toContain('Зал')
     // the side that has its wing offers no button
-    expect(
-      nodes()
-        .filter((v) => v.props['data-side'])
-        .map((v) => v.props['data-side']),
-    ).toEqual(['left', 'back'])
-    press('ad.rooms.dig')
-    ;(nodes().find((v) => v.props['data-side'] === 'back')!.props.onClick as () => void)()
+    expect(w.all('data-side')).toEqual(['left', 'back'])
+    await w.press('Подвал')
+    await w.pressAt('data-side', 'back')
     expect(asked).toEqual(['dig', 'house:home back'])
-    expect(JSON.stringify(nodes().map((v) => v.props.children))).toContain(t('ad.rooms.ok', { name: 'Зал' }))
+    expect(w.text()).toContain(t('ad.rooms.ok', { name: 'Зал' }))
     // a separate room: only the sides that have none
-    expect(
-      nodes()
-        .filter((v) => v.props['data-add-room'])
-        .map((v) => v.props['data-add-room']),
-    ).toEqual(['right', 'back'])
-    ;(nodes().find((v) => v.props['data-add-room'] === 'back')!.props.onClick as () => void)()
+    expect(w.all('data-add-room')).toEqual(['right', 'back'])
+    await w.pressAt('data-add-room', 'back')
     expect(asked.at(-1)).toBe('room back')
-    expect(JSON.stringify(nodes().map((v) => v.props.children))).toContain(t('ad.newroom.ok'))
+    expect(w.text()).toContain(t('ad.newroom.ok'))
   })
 })

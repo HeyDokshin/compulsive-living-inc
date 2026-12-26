@@ -8,6 +8,10 @@ export interface ShotSettings {
   focus: number
   /** The screen shape (width / height) the two-shot is composed for: a narrower one sees wider. */
   aspect: number
+  /** On a narrower one the faces go up, off the words and answers under them: by this share of half of what else is seen there. */
+  raise: number
+  /** …and by this share of half the picture on a low screen (a phone on its side), where the words take more of it. */
+  raiseLow: number
   /** One stands (or sits) higher than the other: how much wider it is taken for a block of that. */
   steep: number
   /** What stands nearer to the camera than this in front of the nearer of the two (blocks) is cut away. */
@@ -37,6 +41,8 @@ export interface ShotInput {
   turn: number
   /** The screen's width / height now (a phone held upright is below 1). */
   aspect: number
+  /** It is a low screen. */
+  low: boolean
   lens: Lens
   cfg: ShotSettings
 }
@@ -82,7 +88,9 @@ export function shotFor(i: ShotInput): Shot {
   out.y = down + rise * RISE + c.focus
   out.pitch = c.pitch
   // the frame's height is what zoom sets: a screen narrower than the shot is composed for takes it wider
-  out.zoom = (c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * Math.min(1, i.aspect / Math.max(0.1, c.aspect))) / (1 + rise * c.steep)
+  const narrow = Math.min(1, i.aspect / Math.max(0.1, c.aspect))
+  out.zoom = (c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * narrow) / (1 + rise * c.steep)
+  out.y -= (i.lens.half / out.zoom) * ((1 - narrow) * c.raise + (i.low ? c.raiseLow : 0))
   // the cut-away: in front of both of them, and no nearer than where the picture's lower edge still meets the ground
   // before the feet (nearer, it would slice the ground, a floor or the water open)
   const yaw = out.yaw / DEG

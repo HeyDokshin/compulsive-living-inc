@@ -1,6 +1,7 @@
 import type { Registry } from '../registry/Registry'
+import type { PortraitOptions } from '../render/Portraits'
 import type { ItemDef } from '../items/defs'
-import type { BlockDef } from '../types'
+import type { BlockDef, ModelSpec } from '../types'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { BlockAtlas } from '../render/BlockAtlas'
 import { faceTextures } from '../render/BlockAtlas'
@@ -13,6 +14,9 @@ export class IconService {
   /** Draws a model as the game shows it (set by the game once there is a renderer); null: paint voxels instead. */
   render: ((modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite', px?: number) => Promise<string | null>) | null = null
 
+  /** Draws a character (set with `render`). */
+  figure: ((spec: ModelSpec, opts?: PortraitOptions) => Promise<string>) | null = null
+
   constructor(
     private items: Registry<ItemDef>,
     private blocks: Registry<BlockDef>,
@@ -22,6 +26,11 @@ export class IconService {
 
   clear(): void {
     this.cache.clear()
+  }
+
+  /** A portrait of a character; '' where nothing is drawn. */
+  portrait(spec: ModelSpec, opts?: PortraitOptions): Promise<string> {
+    return this.figure?.(spec, opts) ?? Promise.resolve('')
   }
 
   /** `px`: a larger picture than a cell's (a thing being looked at). */

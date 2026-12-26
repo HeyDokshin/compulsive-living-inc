@@ -47,7 +47,10 @@ function talk(game: HeadlessGame, id: string) {
     },
     /** Give the first thing in the pockets. */
     giveFirst: () => {
-      for (const v of walk(shown.render())) if ('icon' in v.props && typeof v.props.onClick === 'function') return (v.props.onClick as () => void)()
+      for (const v of walk(shown.render())) {
+        const { things, onGive } = v.props as { things?: Array<{ id: string; index: number }>; onGive?: (id: string, index: number) => void }
+        if (things?.[0] && onGive) return onGive(things[0].id, things[0].index)
+      }
       throw new Error('nothing to give')
     },
   }

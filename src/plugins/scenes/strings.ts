@@ -88,7 +88,6 @@ registerStrings('ru', {
 
 registerStrings('en', {
   Пропустить: 'Skip',
-  Дальше: 'Next',
   'Получилось!': 'You did it!',
   'scenes.and': 'and',
   // --- Kapa: always busy, laughs at herself

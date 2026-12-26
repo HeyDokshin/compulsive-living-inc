@@ -29,8 +29,6 @@ export const SHEET_CSS = /* css */ `
   --sh-accent: #7a50dd;
   --sh-ring: 0 0 0 2px #fff, 0 0 0 5px var(--sh-accent);
   --sh-morph: .26s cubic-bezier(.3, 1.5, .5, 1);
-  /* how far what floats beside a talk (its answers) stands off its words: past the sheet's own margin */
-  --sh-out: 24px;
 }
 .cl-ui[data-sheet] .cl-slot:not(.cl-slot-screen) { opacity: 0; visibility: hidden; pointer-events: none; }
 /* (a small sheet at the side that asks for it, api.ui.peek: what one has stays in sight beside it) */
@@ -43,13 +41,16 @@ export const SHEET_CSS = /* css */ `
 .cl-sheet::after, .cl-dialogue::after { content: ''; position: absolute; inset: -9px; border-radius: 55px; border: 1.5px solid var(--sh-line); opacity: .75; pointer-events: none; }
 /* the island stays as it is; only the foot of the picture is a little darker, for the words there */
 .cl-backdrop.sheet::before { content: ''; position: absolute; inset: auto 0 0; height: 82px; background: linear-gradient(0deg, rgba(20, 24, 34, .58), rgba(20, 24, 34, .34) 55%, rgba(20, 24, 34, 0)); pointer-events: none; }
-.cl-sheet-stand { position: absolute; inset: 26px 28px 14px; display: flex; flex-direction: column; align-items: center; gap: 24px; animation: cl-sheet-in .38s cubic-bezier(.2, 1.25, .4, 1); pointer-events: none; }
+.cl-sheet-stand { position: absolute; inset: max(26px, calc(var(--cl-bars, 0px) + 20px)) 28px 14px; display: flex; flex-direction: column; align-items: center; gap: 24px; animation: cl-sheet-in .38s cubic-bezier(.2, 1.25, .4, 1); pointer-events: none; }
 .cl-sheet-stand > * { pointer-events: auto; }
 @keyframes cl-sheet-in { from { opacity: 0; transform: translateY(22px) scale(.975); } }
 .cl-sheet { flex: 1; min-height: 0; width: 100%; max-width: 1320px; border-radius: 46px; display: flex; gap: 26px; padding: 18px; font-weight: 800; }
 [data-size='narrow'] > .cl-sheet { max-width: 600px; }
 .cl-sheet:has(> .cl-heading) { flex-direction: column; gap: 10px; }
 .cl-heading { flex: none; margin: 0; padding: 8px 14px 0; font: 900 28px/1.15 var(--ui-font); letter-spacing: -.01em; }
+/* parts one under another in a sheet laid out by its component (a talk over a list) */
+.cl-column { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.cl-sheet .cl-column > .cl-frame { flex: 1 1 0; }
 .cl-columns { flex: 1; min-height: 0; display: flex; gap: 26px; }
 
 /* as much as its content needs, in the middle, under its title; what can be done stays at the foot of the screen, where the picture is dark for it */
@@ -64,12 +65,6 @@ export const SHEET_CSS = /* css */ `
 [data-align='right'] { align-items: flex-end; }
 [data-align='bottom'] > .cl-sheet { margin-bottom: 0; }
 [data-align='left'] > .cl-acts, [data-align='right'] > .cl-acts { align-self: auto; padding: 0 8px; }
-/* a talk is the sheet itself: its speaker is its title */
-[data-align='bottom']:has(.cl-dialogue-wrap) { --sh-out: 60px; }
-[data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) { max-width: 100%; border-radius: 38px; }
-[data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) > .cl-heading { display: none; }
-[data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) > .cl-sheet-body { overflow: visible; padding: 26px 32px 22px; animation: none; mask: none; -webkit-mask: none; }
-
 /* what scrolls fades at the edge it goes on past, and has no bar */
 @property --cl-fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --cl-fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -178,6 +173,19 @@ button.cl-act:active { transform: scale(.94); }
 .cl-act[data-of='go'] b.pad, .cl-go b.pad { background: #f03a3e; color: #fff; }
 .cl-act[data-of='y'] b.pad { background: #ffcb1f; color: #30260a; }
 .cl-act[data-of='x'] b.pad { background: #12b5e6; color: #06303f; }
+/* where there is little room, a picture for its words */
+.cl-act > .cl-ic { display: none; }
+@media (max-width: 560px) {
+  .cl-ui[data-device='touch'] .cl-act > .cl-ic { display: block; }
+  .cl-ui[data-device='touch'] .cl-acts { gap: 6px 10px; }
+  .cl-ui[data-device='touch'] button.cl-act { padding: 10px 16px; }
+  .cl-ui[data-device='touch'] button.cl-act:has(> .cl-ic) { gap: 0; padding: 0; width: 48px; height: 48px; justify-content: center; font-size: 0; background: rgba(255, 255, 255, .88); color: var(--sh-ink); }
+}
+/* what ends it all: the one white button among them */
+.cl-act[data-of='start'] { padding: 10px 26px; border-radius: 999px; background: #fff; color: var(--sh-ink); font-weight: 900; text-shadow: none; box-shadow: 0 6px 20px rgba(16, 20, 32, .3); }
+.cl-ui .cl-act[data-of='start'] b.key { background: #ece8e6; }
+.cl-act[data-of='start'] b.pad { padding: 0 6px; background: var(--sh-ink); color: #fff; font-size: 15px; }
+.cl-ui[data-device='touch'] button.cl-act[data-of='start'] { background: #fff; padding: 12px 26px; }
 .cl-act:is([data-of='pad'], [data-of='tabs']) b.pad { padding: 0 8px; background: rgba(255, 255, 255, .92); color: var(--sh-ink); font-size: 14px; }
 
 @media (max-width: 760px) {
@@ -191,7 +199,7 @@ button.cl-act:active { transform: scale(.94); }
   [data-size='card'] .cl-heading { padding: 18px 20px 4px; }
   .cl-sheet-body { padding: 6px 20px 20px; border-radius: 0 0 30px 30px; }
   .cl-sheet-body > * { width: auto !important; }
-  .cl-acts { gap: 6px 10px; padding: 0 6px; }
+  .cl-acts { gap: 6px 10px; padding: 0 6px; min-height: max(44px, calc(var(--cl-bars, 0px) - 4px)); }
   [data-size='full'] > .cl-acts { justify-content: center; }
   .cl-act { font-size: 16px; }
   /* what is looked at lies along the top, its words beside it */
@@ -209,14 +217,15 @@ button.cl-act:active { transform: scale(.94); }
 }
 /* a phone on its side: little height, so everything is lower */
 @media (max-height: 540px) and (min-width: 561px) {
-  .cl-sheet-stand { inset: 14px 20px 6px; gap: 12px; }
+  .cl-sheet-stand { inset: max(14px, calc(var(--cl-bars, 0px) + 12px)) 20px 6px; gap: 12px; }
   .cl-acts { min-height: 36px; }
   .cl-act { font-size: 16px; }
   [data-size='card'] .cl-heading { padding-top: 14px; font-size: 22px; }
+  [data-size='narrow']:is([data-align='left'], [data-align='right']) > .cl-sheet { max-width: 58%; }
 }
 /* a tall screen: a window beside the picture (the atelier) becomes a sheet at its bottom, the picture above it */
 @media (max-aspect-ratio: 11/10) {
-  :is([data-align='left'], [data-align='right']) { align-items: center; }
+  :is([data-align='left'], [data-align='right']) { align-items: center; justify-content: flex-end; }
   :is([data-align='left'], [data-align='right']) > .cl-sheet { margin-bottom: 0; max-height: 52%; }
 }
 @media (prefers-reduced-motion: reduce) {

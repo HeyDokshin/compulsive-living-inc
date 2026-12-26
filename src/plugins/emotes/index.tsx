@@ -2,9 +2,10 @@
  * Emotes and short speech over heads. The player picks one (T); anyone can show one through the
  * `emotes:show` service. Emotes are data: content/emotes/emotes.emotes.json5.
  */
-import { definePlugin, ui, z, type Entity, type RegistryEntry, registerStrings, t } from '@sdk'
-import { glyphBubble, textBubble } from './bubble'
+import { definePlugin, z, type Entity, type RegistryEntry, registerStrings } from '@sdk'
+import { glyphBubble, hangsAt, ROW, textBubble } from './bubble'
 import english from './emotes.en.json'
+import { Wheel } from './wheel'
 
 // English under the Russian text: the names of the gestures
 registerStrings('en', english)
@@ -48,6 +49,8 @@ const Config = z.object({
   height: z.number().min(0.5).max(4).default(1.85).meta({ step: 0.05 }),
   /** Height of an emote bubble on screen (blocks at zoom 4). */
   size: z.number().min(0.1).max(2).default(0.62).meta({ step: 0.02 }),
+  /** How far from the picture's edge a bubble stays (share of half its width). */
+  edge: z.number().min(0).max(0.5).default(0.03).meta({ step: 0.01 }),
   /** Height of one row of speech. */
   textSize: z.number().min(0.05).max(1).default(0.2).meta({ label: 'text size', step: 0.01 }),
 })
@@ -125,7 +128,8 @@ export default definePlugin({
       const old = shown.get(entity)
       if (old) remove(old)
       const img = texture.image as HTMLCanvasElement
-      const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
+      // over everything, and in the depth too: else the shade of the grass behind (made from the depth) would lie on it
+      const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthFunc: T.AlwaysDepth, alphaTest: 0.02, toneMapped: false }))
       sprite.center.set(0.5, 0)
       sprite.renderOrder = 30
       group.add(sprite)
@@ -148,12 +152,14 @@ export default definePlugin({
         const text = said.replace(/\[[a-z]+\]\s*/g, '').trim()
         api.events.emit('emotes:said', { entity, text: said })
         const canvas = textBubble(text)
-        // rows of 54 px in the canvas → `textSize` blocks each
-        put(entity, toTexture(canvas), (canvas.height / 54) * cfg.textSize, seconds ?? cfg.saySeconds + text.length * cfg.sayPerLetter, cfg.height, false)
+        // a row of the canvas → `textSize` blocks
+        put(entity, toTexture(canvas), (canvas.height / ROW) * cfg.textSize, seconds ?? cfg.saySeconds + text.length * cfg.sayPerLetter, cfg.height, false)
       },
     }
     api.services.provide('emotes:show', service)
 
+    const head = new T.Vector3()
+    const side = new T.Vector3()
     api.systems.add({
       id: 'bubbles',
       phase: 'render',
@@ -161,7 +167,8 @@ export default definePlugin({
       run: ({ dt }) => {
         if (!shown.size) return
         // the same size on screen at any zoom
-        const k = 4 / api.render.camera.currentZoom
+        const { camera, currentZoom } = api.render.camera
+        const k = 4 / currentZoom
         for (const s of shown.values()) {
           s.age += dt
           if (s.age >= s.life) {
@@ -176,6 +183,14 @@ export default definePlugin({
           s.sprite.material.opacity = Math.min(1, (s.life - s.age) / 0.25)
           s.sprite.scale.set(s.w * k * grow, s.h * k * grow, 1)
           s.sprite.position.set(t.x, t.y + s.height + Math.sin(s.age * 3) * 0.03, t.z)
+          // all of it stays in the picture
+          side
+            .setFromMatrixColumn(camera.matrixWorld, 0)
+            .multiplyScalar((s.w * k) / 2)
+            .add(s.sprite.position)
+            .project(camera)
+          head.copy(s.sprite.position).project(camera)
+          s.sprite.center.x = hangsAt(head.x, side.x - head.x, cfg.edge)
         }
       },
     })
@@ -191,27 +206,16 @@ export default definePlugin({
       id: 'emotes:wheel',
       key,
       title: 'Эмоции',
-      align: 'bottom',
+      bare: true,
       component: () => (
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', width: '520px' }}>
-          {defs
-            .all()
-            .filter((d) => d.wheel !== undefined)
-            .sort((a, b) => a.wheel! - b.wheel!)
-            .map((d) => (
-              <ui.Button
-                key={d.id}
-                secondary
-                onClick={() => {
-                  api.ui.close()
-                  const p = player()
-                  if (p) service.show(p, d.id)
-                }}
-              >
-                {d.glyph} {t(d.name)}
-              </ui.Button>
-            ))}
-        </div>
+        <Wheel
+          emotes={defs.all()}
+          onPick={(d) => {
+            api.ui.close()
+            const p = player()
+            if (p) service.show(p, d.id)
+          }}
+        />
       ),
     })
     api.commands.register({

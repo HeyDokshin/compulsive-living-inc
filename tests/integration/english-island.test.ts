@@ -282,8 +282,8 @@ describe('an English player reads', () => {
     const slots = player(g).inventory!.slots
     const had = [...slots]
     for (let i = 0; i < slots.length; i++) slots[i] = { id: 'core:shovel', count: 1 }
-    const goods = [...walk(talk.render())].find((v) => v.props.title && v.props.onClick)!
-    ;(goods.props.onClick as () => void)()
+    const goods = [...walk(talk.render())].find((v) => v.props.name && v.props.onUse)!
+    ;(goods.props.onUse as () => void)()
     slots.splice(0, slots.length, ...had)
     const speech = [...walk(talk.render())].find((v) => v.props.speaker)!.props
     expect(speech.text).toBe('Your pockets are full!')

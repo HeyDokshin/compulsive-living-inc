@@ -13,6 +13,8 @@
 
 import { MORE_EMOJI, MORE_ICONS } from './iconsMore'
 
+import { FEELING_EMOJI, FEELINGS } from './iconFaces'
+
 const GOLD = '#ffc94d'
 const RED = '#f4697c'
 const LEAF = '#86cf72'
@@ -279,6 +281,7 @@ export const ICONS = {
   crane: ['- M8 20.4V6.4M8 6.4h11.4M8 6.4 4.4 8.8M8 3.4l11.4 3M17 6.4v4.2', `${GOLD} M4.8 20.4v-3h6.4v3Z`, `${WOOD} ${b(14.4, 10.6, 5.2, 4.4, 1)}`],
   medal: [`${SKY} M8.2 3h7.6l-1.6 6.6H9.8Z`, `${GOLD} ${o(12, 14.8, 5.8)}`, '- M12 12.6v4.2'],
   ...MORE_ICONS,
+  ...FEELINGS,
 } satisfies Record<string, readonly string[]>
 
 export type IconName = keyof typeof ICONS
@@ -289,6 +292,7 @@ export const isIconName = (value: string): value is IconName => Object.hasOwn(IC
 /** The pictures drawn instead of these emoji wherever a text or an entry of a registry still has them. */
 // prettier-ignore
 const EMOJI: Record<string, IconName> = {
+  ...FEELING_EMOJI,
   '🪙': 'coin', '💠': 'leaf', '✓': 'check', '✅': 'check', '✔': 'check', '✕': 'cross', '♥': 'heart', '❤': 'heart', '💛': 'heart', '💕': 'heart', '♡': 'heartEmpty', '★': 'star', '⭐': 'star', '🌠': 'star', '☆': 'starEmpty',
   '←': 'left', '→': 'right', '↑': 'up', '↓': 'down', '↺': 'turnLeft', '↻': 'turnRight', '🔁': 'turnRight', '🏛': 'museum', '📜': 'scroll', '📖': 'book', '🏝': 'island', '🎁': 'gift', '🏗': 'crane', '🏠': 'house', '🏡': 'house', '✉': 'letter', '📭': 'letter', '🗼': 'lighthouse',
   '🍾': 'bottle', '✨': 'spark', '✦': 'spark', '📌': 'pin', '📍': 'pin', '✿': 'flower', '🌷': 'flower', '🌸': 'flower', '📋': 'board', '🪧': 'board', '📸': 'camera', '📷': 'camera', '🎈': 'balloon', '🏮': 'lantern', '🍽': 'plate', '🧺': 'basket', '⚠': 'warning', '🛍': 'bag', '🎒': 'bag', '🧳': 'bag', '🛒': 'shop',

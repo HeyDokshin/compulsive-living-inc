@@ -22,6 +22,7 @@ import { FabricTextures } from './render/fabric'
 import { TerrainDetail, type DetailLook } from './render/terrainDetail'
 import { MaterialTextures } from './render/materialTextures'
 import { IconRenderer } from './render/IconRenderer'
+import { Portraits } from './render/Portraits'
 import { ModelLibrary } from './models/ModelLibrary'
 import { UiHost } from './ui/UiHost'
 import { IconService } from './ui/IconService'
@@ -87,6 +88,7 @@ export class Game extends GameCore {
   /** Close-up detail of the rounded island (from materials). */
   private terrainDetail!: TerrainDetail
   private iconRenderer!: IconRenderer
+  private portraits!: Portraits
   private readonly disposers: Array<() => void> = []
 
   // services
@@ -141,6 +143,8 @@ export class Game extends GameCore {
     // icons drawn from the things as the game shows them
     this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
     this.icons.render = (id, palette, style, px) => this.iconRenderer.draw(id, palette, style, px)
+    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, (spec) => this.renderer.entityRenderer.create(spec))
+    this.icons.figure = (spec, opts) => this.portraits.of(spec, opts)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
     this.particles = new Particles(this.renderer.uniforms, this.renderer.scene, this.particleDefs)
     this.mods = new ModManager({
@@ -389,6 +393,7 @@ export class Game extends GameCore {
     setTimeout(() => {
       this.modelsScheduled = false
       if (this.modelLibrary.refresh(this.content.filesVersion)) this.icons.clear()
+      this.portraits.forget()
       this.renderer.entityRenderer.rebuildAll()
     })
   }
@@ -549,6 +554,7 @@ export class Game extends GameCore {
     this.terrainDetail.dispose()
     this.materialTextures.dispose()
     this.iconRenderer.dispose()
+    this.portraits.dispose()
     this.modelLibrary.fabrics?.dispose()
     this.modelLibrary.dispose()
     this.renderer.dispose()

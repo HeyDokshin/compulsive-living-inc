@@ -1,6 +1,8 @@
 import { CONTROLS_CSS } from './controlsCss'
 import { SHEET_CSS } from './sheetCss'
 import { TITLE_CSS } from './titleCss'
+import { PICKS_CSS } from './picksCss'
+import { TALK_CSS } from './talkCss'
 
 /**
  * Shared look of all game UI: one material, glass, with dark words on it. Thin and clear for what floats over the island
@@ -16,7 +18,6 @@ export const UI_CSS = /* css */ `
   --ui-bad: #a3361b;
   --ui-accent: #7a50dd;
   --ui-gold: #f5c358;
-  --ui-shadow: 0 6px 18px rgba(40, 32, 44, .16), 0 1px 3px rgba(40, 32, 44, .08);
   --ui-spring: cubic-bezier(.3, 1.4, .5, 1);
   --ui-zoom: 1;
   /* a hundredth of the window in the interface's own pixels (plain vw and vh are zoomed with it) */
@@ -309,4 +310,5 @@ export const UI_CSS = /* css */ `
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 58px); right: var(--cl-right); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); right: var(--cl-right); }
 }
-${SHEET_CSS}${CONTROLS_CSS}${TITLE_CSS}`
+${SHEET_CSS}${CONTROLS_CSS}${TITLE_CSS}${TALK_CSS}
+${PICKS_CSS}`

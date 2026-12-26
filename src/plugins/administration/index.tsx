@@ -319,6 +319,7 @@ export default definePlugin({
       get title() {
         return t('ad.title')
       },
+      sheet: 'narrow',
       get align() {
         return talk ? 'right' : undefined
       },

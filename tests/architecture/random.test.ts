@@ -15,7 +15,7 @@ const LOOKS: Record<string, number> = {
   'src/plugins/bugs/index.ts': 1,
   'src/plugins/cutscene/index.tsx': 3,
   'src/plugins/decor/index.ts': 2,
-  'src/plugins/events/index.tsx': 1,
+  'src/plugins/events/guestTalk.tsx': 1,
   'src/plugins/expeditions/index.tsx': 1,
   'src/plugins/faces/index.ts': 2,
   'src/plugins/fishing/index.ts': 15,
@@ -31,7 +31,6 @@ const LOOKS: Record<string, number> = {
   'src/plugins/terrain/index.ts': 1,
   'src/plugins/villagers/commands.ts': 1,
   'src/plugins/voices/index.ts': 2,
-  'src/plugins/wardrobe/index.tsx': 2,
   'src/plugins/weather/index.tsx': 3,
   'src/plugins/weather/live.ts': 1,
   'src/plugins/weather/particles.ts': 12,
@@ -39,8 +38,8 @@ const LOOKS: Record<string, number> = {
 }
 
 /** What the list held when it was last made shorter: the files on it, and their uses added up. Both only go down. */
-const LISTED = 26
-const USES = 85
+const LISTED = 25
+const USES = 83
 
 const uses = new Map<string, number>()
 for (const dir of ['plugins', 'shared']) {

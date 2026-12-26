@@ -73,6 +73,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     return say(first ? 'greet_first' : 'greet')
   })
   const [mode, setMode] = useState<'talk' | 'donate' | 'archive' | 'halls' | 'research' | 'festivals'>('talk')
+  const [hall, setHall] = useState<string>(WINGS[0]!.id)
 
   if (!actor) return null
   const pocket = inv.of(actor)?.slots ?? []
@@ -108,33 +109,17 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     keepsakes.filter(which).map((k) => {
       const name = t(api.registry('items').get(k.item)?.name ?? k.item)
       const had = deps.hasKeepsake(k.id)
+      const take = () => {
+        const res = deps.claimKeepsake(actor, k)
+        if (res === 'given') setText(t('mus.keep_given', { name }))
+        else if (res === 'full') setText(t('mus.keep_full'))
+      }
       return (
-        <div
-          key={k.id}
-          style={{
-            padding: '6px 10px',
-            borderRadius: '8px',
-            background: 'rgba(255,236,190,0.8)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '10px',
-          }}
-        >
-          <div style={{ fontWeight: 700 }}>🎁 {t('mus.keep', { name })}</div>
-          <button
-            type="button"
-            disabled={had}
-            onClick={() => {
-              const res = deps.claimKeepsake(actor, k)
-              if (res === 'given') setText(t('mus.keep_given', { name }))
-              else if (res === 'full') setText(t('mus.keep_full'))
-            }}
-            style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', opacity: had ? 0.6 : 1 }}
-          >
+        <ui.Field key={k.id} group icon={<ui.AsyncIcon src={api.ui.itemIcon(k.item)} size={44} />} label={t('mus.keep', { name })}>
+          <ui.Button secondary={had} disabled={had} onClick={take}>
             {had ? t('mus.keep_had') : t('mus.keep_take')}
-          </button>
-        </div>
+          </ui.Button>
+        </ui.Field>
       )
     })
 
@@ -150,166 +135,95 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     const step = remembered?.arc === f.id && f.state === 'memory' ? remembered.step : null
     const need = step && stories!.wanted(f.id)
     const reads = step?.memory?.track === 'visit' && step.memory.params?.place === 'museum'
-    const act = { whiteSpace: 'nowrap', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer' }
+    const about =
+      f.state === 'finished' && def
+        ? [def.parts.prep, def.parts.evening, def.parts.after].map((p) => t(p.title)).join(' → ')
+        : step
+          ? t(step.memory?.title ?? step.title, { count: step.memory?.count ?? step.count })
+          : f.state === 'memory'
+            ? t('fest.memory.wait')
+            : undefined
+    const play = () => setText(stories!.remember(f.id) ? `${t('fest.memory.begin', { name: f.name })} ${def ? t(def.memoryNote) : ''}` : t('fest.memory.no'))
+    const give = () => {
+      const given = stories!.deliver(f.id)
+      setText(given > 0 ? t('fest.memory.given', { what: need!.what, count: given }) : t('fest.memory.short', { what: need!.what, count: need!.left }))
+    }
+    const read = () => {
+      const note = step!.memory?.note
+      stories!.track('visit', 1, (p) => p.place === 'museum')
+      setText(note ? t(note) : t('fest.memory.read.done'))
+    }
     return (
-      <div
+      <ui.Field
         key={f.id}
-        style={{
-          padding: '8px 10px',
-          borderRadius: '10px',
-          background: 'rgba(255,250,240,0.72)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '10px',
-        }}
+        group
+        icon={<ui.Icon name={f.state === 'finished' ? 'check' : 'lantern'} size={32} />}
+        label={t('fest.memory.row', { name: f.name, year: f.year, state: t(`fest.memory.state.${f.state}`) })}
+        hint={about}
       >
-        <div>
-          <div style={{ fontWeight: 700 }}>{t('fest.memory.row', { name: f.name, year: f.year, state: t(`fest.memory.state.${f.state}`) })}</div>
-          {f.state === 'finished' && def && (
-            <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{[def.parts.prep, def.parts.evening, def.parts.after].map((p) => t(p.title)).join(' → ')}</div>
-          )}
-          {step && <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{t(step.memory?.title ?? step.title, { count: step.memory?.count ?? step.count })}</div>}
-          {f.state === 'memory' && !step && <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{t('fest.memory.wait')}</div>}
-        </div>
-        {(f.state === 'missed' || f.state === 'never') && (
-          <button
-            type="button"
-            onClick={() =>
-              setText(stories!.remember(f.id) ? `${t('fest.memory.begin', { name: f.name })} ${def ? t(def.memoryNote) : ''}` : t('fest.memory.no'))
-            }
-            style={act}
-          >
-            {t('fest.memory.play')}
-          </button>
-        )}
-        {need && (
-          <button
-            type="button"
-            onClick={() => {
-              const given = stories!.deliver(f.id)
-              setText(given > 0 ? t('fest.memory.given', { what: need.what, count: given }) : t('fest.memory.short', { what: need.what, count: need.left }))
-            }}
-            style={act}
-          >
-            {t('fest.memory.give', { what: need.what, count: need.left })}
-          </button>
-        )}
-        {reads && (
-          <button
-            type="button"
-            onClick={() => {
-              const note = step.memory?.note
-              stories!.track('visit', 1, (p) => p.place === 'museum')
-              setText(note ? t(note) : t('fest.memory.read.done'))
-            }}
-            style={act}
-          >
-            {t('fest.memory.read')}
-          </button>
-        )}
-      </div>
+        {(f.state === 'missed' || f.state === 'never') && <ui.Button onClick={play}>{t('fest.memory.play')}</ui.Button>}
+        {need && <ui.Button onClick={give}>{t('fest.memory.give', { what: need.what, count: need.left })}</ui.Button>}
+        {reads && <ui.Button onClick={read}>{t('fest.memory.read')}</ui.Button>}
+      </ui.Field>
     )
   })
 
-  const choices: Array<[string, () => void]> =
-    mode === 'donate' || mode === 'archive' || mode === 'halls' || mode === 'research' || mode === 'festivals'
-      ? [[t('Назад'), () => (setMode('talk'), setText(say('greet')))]]
+  /** To a page of the desk, with her word about it. */
+  const turnTo = (page: typeof mode, words: string) => () => {
+    setMode(page)
+    setText(words)
+  }
+  const assess = () => {
+    const id = deps.identify(actor)
+    const s = id ? catalog.get(id) : undefined
+    if (s) setText(`${say('assess', { name: t(s.name), description: t(s.description ?? '') })}${deps.donated(s.id) ? ' ' + say('assess_dup') : ''}`)
+  }
+  const howIsIt = () => {
+    const count = deps.donatedCount()
+    if (count >= total) return setText(say('complete'))
+    const fresh = (['fish', 'bug'] as const).some((k) => catalog.available(k).some((s) => !deps.donated(s.id)))
+    setText(`${say('progress', { count, total })} ${say(fresh ? 'hint_new' : 'hint_none')}`)
+  }
+  const more = (n: number) => (n ? ` · +${n}` : '')
+  const choices: Array<ui.Answer | false> =
+    mode !== 'talk'
+      ? [[t('Назад'), turnTo('talk', say('greet')), 'left']]
       : [
-          [
-            t('Подарить находку'),
-            () => {
-              if (!candidates.length) return setText(say('nothing'))
-              setMode('donate')
-              setText(say('pick'))
-            },
+          [t('Подарить находку'), () => (candidates.length ? turnTo('donate', say('pick'))() : setText(say('nothing'))), 'gift'],
+          api.ui.hasWindow('workshops:gallery') && [t('Выставки мастерских'), () => api.ui.open('workshops:gallery'), 'brush'],
+          archive.length > 0 && [
+            t('Архив памяти ({unlockedCount}/{length}{v})', { unlockedCount, length: archive.length, v: more(claimableCount) }),
+            turnTo('archive', say('archive_intro')),
+            'scroll',
           ],
-          ...(api.ui.hasWindow('workshops:gallery') ? [[t('Выставки мастерских'), () => api.ui.open('workshops:gallery')] as [string, () => void]] : []),
-          ...(archive.length
-            ? ([
-                [
-                  t('Архив памяти ({unlockedCount}/{length}{v})', { unlockedCount, length: archive.length, v: claimableCount ? ` · +${claimableCount}` : '' }),
-                  () => {
-                    setMode('archive')
-                    setText(say('archive_intro'))
-                  },
-                ],
-              ] as Array<[string, () => void]>)
-            : []),
-          ...(festivals.length
-            ? ([
-                [
-                  t('fest.memory.tab'),
-                  () => {
-                    setMode('festivals')
-                    setText(t('fest.memory.intro'))
-                  },
-                ],
-              ] as Array<[string, () => void]>)
-            : []),
-          ...(exhibits.length
-            ? ([
-                [
-                  t('Залы и экспозиции ({doneExhibits}/{length}{v})', {
-                    doneExhibits,
-                    length: exhibits.length,
-                    v: claimableHalls ? ` · +${claimableHalls}` : '',
-                  }),
-                  () => {
-                    setMode('halls')
-                    setText(t('Выберите зал для прогулки или заберите награды за готовые экспозиции.'))
-                  },
-                ],
-              ] as Array<[string, () => void]>)
-            : []),
-          ...(chains.length
-            ? ([
-                [
-                  t('Исследования ({doneSteps}/{totalSteps}{v})', { doneSteps, totalSteps, v: claimableResearch ? ` · +${claimableResearch}` : '' }),
-                  () => {
-                    setMode('research')
-                    setText(t('Три независимые исследовательские цепочки раскрывают прошлое острова и открывают 12 архивных артефактов.'))
-                  },
-                ],
-              ] as Array<[string, () => void]>)
-            : []),
-          ...(unknown
-            ? ([
-                [
-                  t('Оценить окаменелость ({unknown})', { unknown }),
-                  () => {
-                    const id = deps.identify(actor)
-                    const s = id ? catalog.get(id) : undefined
-                    if (!s) return
-                    setText(`${say('assess', { name: t(s.name), description: t(s.description ?? '') })}${deps.donated(s.id) ? ' ' + say('assess_dup') : ''}`)
-                  },
-                ],
-              ] as Array<[string, () => void]>)
-            : []),
-          [
-            t('Как дела у музея?'),
-            () => {
-              const count = deps.donatedCount()
-              if (count >= total) return setText(say('complete'))
-              const fresh = (['fish', 'bug'] as const).some((k) => catalog.available(k).some((s) => !deps.donated(s.id)))
-              setText(`${say('progress', { count, total })} ${say(fresh ? 'hint_new' : 'hint_none')}`)
-            },
+          festivals.length > 0 && [t('fest.memory.tab'), turnTo('festivals', t('fest.memory.intro')), 'lantern'],
+          exhibits.length > 0 && [
+            t('Залы и экспозиции ({doneExhibits}/{length}{v})', { doneExhibits, length: exhibits.length, v: more(claimableHalls) }),
+            turnTo('halls', t('Выберите зал для прогулки или заберите награды за готовые экспозиции.')),
+            'museum',
           ],
-          [t('Пока!'), () => api.ui.close()],
+          chains.length > 0 && [
+            t('Исследования ({doneSteps}/{totalSteps}{v})', { doneSteps, totalSteps, v: more(claimableResearch) }),
+            turnTo('research', t('Три независимые исследовательские цепочки раскрывают прошлое острова и открывают 12 архивных артефактов.')),
+            'search',
+          ],
+          unknown > 0 && [t('Оценить окаменелость ({unknown})', { unknown }), assess, 'fossil'],
+          [t('Как дела у музея?'), howIsIt, 'speech'],
+          [t('Пока!'), () => api.ui.close(), 'hand'],
         ]
 
   const scene = api.services.find('cutscene:talk')
   return (
-    <div style={{ width: 'min(560px, 88vw)' }}>
-      <ui.Dialogue
-        speaker={t('Мира, смотрительница')}
-        {...line}
-        typeSpeed={deps.typeSpeed}
-        onBlip={(i, s) => (voiceBlip(api, deps.voicePitch, i, s), scene?.letter(i, s))}
-        onTyping={(on) => (deps.setTalking(on), scene?.typing(on))}
-        onLine={(t) => scene?.line(t)}
-      >
-        {mode === 'donate' && (
+    <ui.Dialogue
+      speaker={t('Мира, смотрительница')}
+      {...line}
+      typeSpeed={deps.typeSpeed}
+      onBlip={(i, s) => (voiceBlip(api, deps.voicePitch, i, s), scene?.letter(i, s))}
+      onTyping={(on) => (deps.setTalking(on), scene?.typing(on))}
+      onLine={(t) => scene?.line(t)}
+    >
+      {mode === 'donate' && (
+        <ui.Under>
           <ui.Grid columns={7}>
             {candidates.map((id) => (
               <ui.ItemSlot
@@ -328,181 +242,123 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
               />
             ))}
           </ui.Grid>
-        )}
-        {mode === 'archive' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
-            {letters > 0 && (
-              <div
-                style={{ display: 'flex', gap: '8px', alignItems: 'center', padding: '8px 10px', borderRadius: '10px', background: 'rgba(255,250,240,0.72)' }}
+        </ui.Under>
+      )}
+      {mode === 'archive' && (
+        <ui.Under>
+          {letters > 0 && (
+            <ui.Field group icon={<ui.Icon name="letter" size={32} />} label={t('museum.letters', { n: letters })}>
+              <ui.Button onClick={() => api.services.find('stories:archive')?.open()}>{t('museum.letters.open')}</ui.Button>
+            </ui.Field>
+          )}
+          {archive.map((entry) => {
+            const unlocked = deps.isArchiveUnlocked(entry.id)
+            const claimed = deps.isArchiveClaimed(entry.id)
+            const claim = () => {
+              if (deps.claimArchive(entry.id).claimed) setText(say('archive_claimed', { title: t(entry.title) }))
+            }
+            return (
+              <ui.Field
+                key={entry.id}
+                group
+                icon={unlocked ? <ui.AsyncIcon src={api.ui.itemIcon(entry.speciesId)} size={44} /> : <ui.Icon name="lock" size={28} />}
+                label={unlocked ? t(entry.title) : t('Неоткрытая страница архива')}
+                hint={unlocked ? t(entry.curatorNote) : t('Нужен экспонат: {v}', { v: t(catalog.get(entry.speciesId)?.name ?? entry.speciesId) })}
               >
-                <div style={{ flex: 1 }}>✉ {t('museum.letters', { n: letters })}</div>
-                <button
-                  type="button"
-                  onClick={() => api.services.find('stories:archive')?.open()}
-                  style={{ whiteSpace: 'nowrap', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer' }}
-                >
-                  {t('museum.letters.open')}
-                </button>
-              </div>
-            )}
-            {archive.map((entry) => {
-              const unlocked = deps.isArchiveUnlocked(entry.id)
-              const claimed = deps.isArchiveClaimed(entry.id)
-              const species = catalog.get(entry.speciesId)
-              return (
-                <div
-                  key={entry.id}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: '10px',
-                    background: unlocked ? 'rgba(255,250,240,0.72)' : 'rgba(40,32,24,0.08)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '10px',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{unlocked ? t(entry.title) : t('Неоткрытая страница архива')}</div>
-                    <div style={{ fontSize: '0.88em', opacity: 0.85 }}>
-                      {unlocked ? t(entry.curatorNote) : t('Нужен экспонат: {v}', { v: t(species?.name ?? entry.speciesId) })}
-                    </div>
-                  </div>
-                  {unlocked && entry.reward.bells > 0 && (
-                    <button
-                      type="button"
-                      disabled={claimed}
-                      onClick={() => {
-                        const res = deps.claimArchive(entry.id)
-                        if (res.claimed) setText(say('archive_claimed', { title: t(entry.title) }))
-                      }}
-                      style={{
-                        whiteSpace: 'nowrap',
-                        padding: '6px 10px',
-                        borderRadius: '8px',
-                        cursor: claimed ? 'default' : 'pointer',
-                        opacity: claimed ? 0.6 : 1,
-                      }}
-                    >
-                      {claimed ? t('Награда получена') : t('Забрать +{bells} 🪙', { bells: entry.reward.bells })}
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-        {mode === 'festivals' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>{festivalRows}</div>
-        )}
-        {mode === 'halls' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {WINGS.map((h) => (
-                <button
-                  key={h.id}
-                  type="button"
-                  disabled={api.interiors.current === h.id}
-                  onClick={() => deps.enterHall(actor, h.id)}
-                  style={{ padding: '6px 10px', borderRadius: '8px', cursor: api.interiors.current === h.id ? 'default' : 'pointer' }}
-                >
-                  {h.icon} {t(h.name)}
-                </button>
-              ))}
-            </div>
-            {keepsakeRows(isHallKeepsake)}
-            {exhibits.map((ex) => {
-              const complete = deps.isExhibitComplete(ex.id)
-              const claimed = deps.isExhibitClaimed(ex.id)
-              return (
-                <div
-                  key={ex.id}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: '8px',
-                    background: complete ? 'rgba(255,250,240,0.72)' : 'rgba(40,32,24,0.08)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '10px',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{t(ex.title)}</div>
-                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{t(ex.curatorText)}</div>
-                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{progressOf(ex)}</div>
-                  </div>
-                  {complete && ex.reward.bells > 0 && (
-                    <button
-                      type="button"
-                      disabled={claimed}
-                      onClick={() => {
-                        const res = deps.claimExhibit(ex.id)
-                        if (res.claimed) setText(t('Награда за экспозицию «{title}» выдана (+{bells} 🪙)!', { title: t(ex.title), bells: res.bells }))
-                      }}
-                      style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', opacity: claimed ? 0.6 : 1 }}
-                    >
-                      {claimed ? t('Получено') : `+${ex.reward.bells} 🪙`}
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-        {mode === 'research' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
-            {keepsakeRows((k) => !isHallKeepsake(k))}
-            {chains.map((chain) => {
-              const active = activeStepOf(rState, chain)
-              const done = chain.steps.filter((s) => s.id in rState.completedSteps).length
-              const arts = chain.artifacts.filter((a) => a.id in rState.unlockedArtifacts).length
-              const claimable = chain.steps.find((s) => s.id in rState.completedSteps && !(s.id in rState.claimedRewards) && s.reward.bells > 0)
-              return (
-                <div
-                  key={chain.id}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: '10px',
-                    background: 'rgba(255,250,240,0.72)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '10px',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700 }}>
-                      {t(chain.title)} ({done}/{chain.steps.length} {t('· артефакты')} {arts}/{chain.artifacts.length})
-                    </div>
-                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{active ? `${t(active.title)}: ${t(active.description)}` : t('Цепочка завершена!')}</div>
-                    {chain.artifacts
-                      .filter((a) => a.id in rState.unlockedArtifacts)
-                      .map((a) => (
-                        <div key={a.id} style={{ fontSize: '0.84em', marginTop: '4px' }}>
-                          <b>{t(a.title)}.</b> {t(a.lore)}
-                        </div>
-                      ))}
-                  </div>
-                  {claimable && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = deps.claimResearch(claimable.id)
-                        if (res.claimed) setText(t('Награда за этап «{title}» получена (+{bells} 🪙)!', { title: t(claimable.title), bells: res.bells }))
-                      }}
-                      style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', cursor: 'pointer' }}
-                    >
-                      +{claimable.reward.bells} 🪙
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-        <ui.Choices items={choices} />
-      </ui.Dialogue>
-    </div>
+                {unlocked && entry.reward.bells > 0 && (
+                  <ui.Button secondary={claimed} disabled={claimed} onClick={claim}>
+                    {claimed ? t('Награда получена') : t('Забрать +{bells} 🪙', { bells: entry.reward.bells })}
+                  </ui.Button>
+                )}
+              </ui.Field>
+            )
+          })}
+        </ui.Under>
+      )}
+      {mode === 'festivals' && <ui.Under>{festivalRows}</ui.Under>}
+      {mode === 'halls' && (
+        <ui.Under>
+          <ui.Tiles label={t('Залы')} width={150} columns={3}>
+            {WINGS.map((h) => (
+              <ui.Tile
+                key={h.id}
+                icon={<ui.AnyIcon value={h.icon} size={44} />}
+                name={t(h.name)}
+                chosen={hall === h.id}
+                dim={api.interiors.current === h.id}
+                onChoose={() => setHall(h.id)}
+                onUse={() => api.interiors.current !== h.id && deps.enterHall(actor, h.id)}
+              />
+            ))}
+          </ui.Tiles>
+          {keepsakeRows(isHallKeepsake)}
+          {exhibits.map((ex) => {
+            const complete = deps.isExhibitComplete(ex.id)
+            const claimed = deps.isExhibitClaimed(ex.id)
+            const claim = () => {
+              const res = deps.claimExhibit(ex.id)
+              if (res.claimed) setText(t('Награда за экспозицию «{title}» выдана (+{bells} 🪙)!', { title: t(ex.title), bells: res.bells }))
+            }
+            return (
+              <ui.Field
+                key={ex.id}
+                group
+                icon={<ui.Icon name={complete ? 'medal' : 'museum'} size={32} />}
+                label={t(ex.title)}
+                hint={
+                  <>
+                    {t(ex.curatorText)}
+                    <br />
+                    {progressOf(ex)}
+                  </>
+                }
+              >
+                {complete && ex.reward.bells > 0 && (
+                  <ui.Button secondary={claimed} disabled={claimed} onClick={claim}>
+                    {claimed ? t('Получено') : `+${ex.reward.bells} 🪙`}
+                  </ui.Button>
+                )}
+              </ui.Field>
+            )
+          })}
+        </ui.Under>
+      )}
+      {mode === 'research' && (
+        <ui.Under>
+          {keepsakeRows((k) => !isHallKeepsake(k))}
+          {chains.map((chain) => {
+            const active = activeStepOf(rState, chain)
+            const done = chain.steps.filter((s) => s.id in rState.completedSteps).length
+            const found = chain.artifacts.filter((a) => a.id in rState.unlockedArtifacts)
+            const claimable = chain.steps.find((s) => s.id in rState.completedSteps && !(s.id in rState.claimedRewards) && s.reward.bells > 0)
+            const claim = () => {
+              const res = deps.claimResearch(claimable!.id)
+              if (res.claimed) setText(t('Награда за этап «{title}» получена (+{bells} 🪙)!', { title: t(claimable!.title), bells: res.bells }))
+            }
+            return (
+              <ui.Field
+                key={chain.id}
+                group
+                icon={<ui.Icon name={active ? 'search' : 'medal'} size={32} />}
+                label={`${t(chain.title)} (${done}/${chain.steps.length} ${t('· артефакты')} ${found.length}/${chain.artifacts.length})`}
+                hint={
+                  <>
+                    {active ? `${t(active.title)}: ${t(active.description)}` : t('Цепочка завершена!')}
+                    {found.map((a) => (
+                      <span key={a.id} style={{ display: 'block', marginTop: '4px' }}>
+                        <b>{t(a.title)}.</b> {t(a.lore)}
+                      </span>
+                    ))}
+                  </>
+                }
+              >
+                {claimable && <ui.Button onClick={claim}>+{claimable.reward.bells} 🪙</ui.Button>}
+              </ui.Field>
+            )
+          })}
+        </ui.Under>
+      )}
+      <ui.Choices items={choices} />
+    </ui.Dialogue>
   )
 }

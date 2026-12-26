@@ -112,41 +112,40 @@ export function Counter(props: {
 
   const scene = api.services.find('cutscene:talk')
   return (
-    <div style={{ width: 'min(620px, 90vw)' }}>
-      <ui.Dialogue
-        speaker={t('Тоша, лавочница')}
-        {...line}
-        typeSpeed={props.typeSpeed}
-        onBlip={(i, s) => (voiceBlip(api, props.voicePitch, i, s), scene?.letter(i, s))}
-        onTyping={(on) => (props.setTalking(on), scene?.typing(on))}
-        onLine={(t) => scene?.line(t)}
-      >
-        <ui.Choices
-          items={
-            mode === 'confirm' && pending
+    <ui.Dialogue
+      speaker={t('Тоша, лавочница')}
+      {...line}
+      typeSpeed={props.typeSpeed}
+      onBlip={(i, s) => (voiceBlip(api, props.voicePitch, i, s), scene?.letter(i, s))}
+      onTyping={(on) => (props.setTalking(on), scene?.typing(on))}
+      onLine={(t) => scene?.line(t)}
+    >
+      <ui.Choices
+        items={
+          mode === 'confirm' && pending
+            ? [
+                [t('Беру!'), () => buy(pending), 'check'],
+                [t('Не надо'), () => (setPending(null), setMode('talk'), setText(say('cancel'))), 'cross'],
+              ]
+            : mode === 'upgrade' && next
               ? [
-                  [t('Беру!'), () => buy(pending)],
-                  [t('Не надо'), () => (setPending(null), setMode('talk'), setText(say('cancel')))],
+                  [t('Вложиться'), upgrade, 'coin'],
+                  [t('Потом'), () => (setMode('talk'), setText(say('greet'))), 'clock'],
                 ]
-              : mode === 'upgrade' && next
-                ? [
-                    [t('Вложиться'), upgrade],
-                    [t('Потом'), () => (setMode('talk'), setText(say('greet')))],
-                  ]
-                : [
-                    [t('Купить'), () => api.ui.open('shop:catalogue')],
-                    [t('Продать'), () => api.ui.open('economy:sell')],
-                    [t('Что на рынке?'), () => setText(`${say('market')} ${marketNews()}`)],
-                    [t('Расширить лавку'), () => (next ? (setMode('upgrade'), setText(say('upgrade', { cost: costText }))) : setText(say('max')))],
-                    [t('Цены дня'), () => api.ui.open('economy:market')],
-                    [t('Пока!'), () => api.ui.close()],
-                  ]
-          }
-        />
-        <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>
-          {t('Лавка · уровень')} {shop.level()} {t('из 5 · В кошельке')} {formatNumber(wallet.bells.value)} 🪙
-        </div>
-      </ui.Dialogue>
-    </div>
+              : [
+                  [t('Купить'), () => api.ui.open('shop:catalogue'), 'shop'],
+                  [t('Продать'), () => api.ui.open('economy:sell'), 'coin'],
+                  [t('Что на рынке?'), () => setText(`${say('market')} ${marketNews()}`), 'speech'],
+                  [t('Расширить лавку'), () => (next ? (setMode('upgrade'), setText(say('upgrade', { cost: costText }))) : setText(say('max'))), 'hammer'],
+                  [t('Цены дня'), () => api.ui.open('economy:market'), 'board'],
+                  [t('Пока!'), () => api.ui.close(), 'hand'],
+                ]
+        }
+      />
+      <div class="cl-talk-foot">
+        {t('Лавка · уровень {n} из 5', { n: shop.level() })}
+        <ui.Coins value={wallet.bells.value} />
+      </div>
+    </ui.Dialogue>
   )
 }

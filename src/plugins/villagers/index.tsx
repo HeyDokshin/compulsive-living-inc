@@ -141,7 +141,7 @@ export default definePlugin({
       of: 'villagerHome',
       named: true,
     })
-    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
+    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody } = setupBodies(api, {
       cfg,
       defs,
       outfits,
@@ -479,6 +479,10 @@ export default definePlugin({
       letterText,
       voice,
       ids: () => Object.keys(state.value.residents),
+      face: (id, px) => {
+        const v = defs.get(id)
+        return v ? api.ui.portrait(modelOf(v), { px }) : Promise.resolve('')
+      },
       body: npcOf,
       respond: (id, fit) => {
         const r = resident(id)

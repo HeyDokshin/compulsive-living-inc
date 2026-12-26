@@ -111,6 +111,8 @@ export interface DeskShotSettings {
   /** How far across, and up, the two are moved to leave room for the window: beside it, or over it on a narrow screen (blocks at `zoom` 1). */
   aside: number
   above: number
+  /** The screen (width / height) `aside` is set for: on a wider one they go farther. */
+  aspect: number
   /** Narrower than this (width / height) the window lies at the picture's foot. */
   wide: number
 }
@@ -135,7 +137,7 @@ export function deskShot(
   const beside = aspect >= c.wide
   const near = Math.min(1, c.apart / (off * Math.cos(turn) + before * Math.sin(turn)))
   const zoom = c.zoom * near * (beside ? 1 : Math.min(1, aspect + 0.25))
-  const right = beside ? c.aside / zoom : 0
+  const right = beside ? (c.aside * Math.max(1, aspect / c.aspect)) / zoom : 0
   out.x = (seat.x + player.x) / 2 + Math.cos(yaw) * right
   out.z = (seat.z + player.z) / 2 - Math.sin(yaw) * right
   out.y = floor + c.height - (beside ? 0 : c.above / zoom)

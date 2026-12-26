@@ -1,311 +1,130 @@
-/** The island office's window: residents and tourists, buildings, and the office's own next level. */
-import { formatNumber, type PluginApi, t, ui, useState } from '@sdk'
+/** The island office's window: residents and tourists, buildings, the catalogue, and the office's own next level. */
+import { type PluginApi, t, ui, useState } from '@sdk'
+import { Buildings } from './buildings'
+import { Growth } from './growth'
 import type { Desk } from './index'
-import { left } from './logic'
+import { Orders } from './orders'
+import { People } from './people'
 
 export type Tab = 'people' | 'buildings' | 'catalog' | 'growth'
 
-const column = { display: 'flex', flexDirection: 'column', gap: '8px' } as const
-const row = { display: 'flex', alignItems: 'center', gap: '8px' } as const
-const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' } as const
-const fmt = formatNumber
-/** The papers, and what is said over them. */
-export const OFFICE_WIDTH = 'min(560px, 92vw)'
+const PAGES = { people: People, buildings: Buildings, catalog: Orders, growth: Growth }
+const TABS = Object.keys(PAGES) as Tab[]
+
+const CSS = `
+.cl-ad-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cl-ad-top > .cl-tabs { min-width: 0; }
+.cl-ad-top > .cl-badge { flex: none; }
+.cl-ad .cl-cells:not([data-tall]) { height: 72px; }
+.cl-ad .cl-cells:not([data-tall]) > .cl-cells-icon { width: 72px; }
+.cl-ad .cl-cells:not([data-tall]) .cl-cells-icon img { width: 62px; height: 62px; }
+.cl-ad .cl-look-thing { grid-template-rows: minmax(0, 1fr); }
+.cl-ad .cl-look-thing img { width: auto; height: 100%; max-height: 210px; }
+.cl-ad .cl-cells[aria-current] > * { border-radius: 36px; }
+.cl-ad .cl-field { min-height: 72px; margin: 0; }
+.cl-ad-none { margin: 0; padding: 14px 18px; border-radius: 18px; background: var(--sh-well); font-size: 15px; font-weight: 700; color: var(--sh-soft); }
+.cl-ad-note { flex: none; margin: 0; padding: 12px 20px; border-radius: 20px; background: var(--sh-lit); box-shadow: var(--sh-lit-shadow); font-size: 16px; animation: cl-pop .3s var(--ui-spring); }
+.cl-ad-price { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 14px; font-weight: 800; color: var(--sh-ink); }
+.cl-ad-price > span { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.cl-ad-sides { flex: none; display: flex; gap: 6px; }
+.cl-ad-sides button { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--sh-lit); color: var(--sh-ink); cursor: pointer; transition: transform var(--sh-morph); }
+.cl-ad-sides button:hover { transform: scale(1.1); }
+.cl-ad-coming { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 8px 18px; border-radius: 22px; background: var(--sh-lit); box-shadow: var(--sh-lit-shadow); font-size: 16px; }
+.cl-ad-coming > span { display: grid; }
+.cl-ad-steps { flex: none; position: relative; display: flex; justify-content: space-between; padding: 16px 20px 6px; }
+.cl-ad-steps::before { content: ''; position: absolute; left: 44px; right: 44px; top: 41px; height: 4px; border-radius: 4px; background: var(--sh-line); }
+.cl-ad-steps button { position: relative; display: grid; place-items: center; width: 54px; height: 54px; border: 0; border-radius: 50%; background: #d9d2ce; color: var(--sh-soft); font: 900 21px var(--ui-font); cursor: pointer; transition: transform var(--sh-morph), background .15s; }
+.cl-ad-steps button[data-done] { background: #cfe8b8; color: #2d5a1b; }
+.cl-ad-steps button[aria-pressed='true'] { background: var(--sh-lit); color: var(--sh-ink); transform: scale(1.16); box-shadow: var(--sh-lit-shadow); }
+.cl-ad-opens { flex: none; padding: 14px 24px 8px; animation: cl-rise .25s ease-out; }
+.cl-ad-opens h2 { margin: 0 0 4px; font: 900 24px/1.15 var(--ui-font); }
+.cl-ad-opens p { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4; text-wrap: pretty; }
+.cl-ad .cl-look p { font-size: 16px; }
+@media (max-aspect-ratio: 11/10) {
+  [data-align='right'] > .cl-sheet:has(.cl-ad) { max-height: 63%; }
+}
+@media (max-height: 540px) {
+  .cl-column:has(> .cl-ad) { gap: 6px; }
+  .cl-sheet .cl-column:has(> .cl-ad) .cl-dialogue { min-height: 0; padding: 2px 14px 4px; font-size: 15px; line-height: 1.3; }
+  .cl-column:has(> .cl-ad) .cl-dialogue-speaker, .cl-ad-top > .cl-badge { display: none; }
+  .cl-column:has(> .cl-ad .cl-look) .cl-dialogue-wrap { display: none; }
+  .cl-ad { gap: 6px; }
+  .cl-ad .cl-tabs > .cl-btn { padding: 6px 14px; }
+  .cl-ad .cl-cells:not([data-tall]) { height: 56px; }
+  .cl-ad .cl-cells:not([data-tall]) > .cl-cells-icon { width: 56px; }
+  .cl-ad .cl-cells:not([data-tall]) .cl-cells-icon img { width: 48px; height: 48px; }
+  .cl-ad .cl-frame-in:has(> .cl-ad-steps) { overflow: auto; scrollbar-width: none; }
+  .cl-ad .cl-ad-opens + .cl-list { flex: none; overflow: visible; }
+  .cl-ad .cl-look { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 8px 14px; }
+  .cl-ad .cl-look h2, .cl-ad .cl-look-thing { display: none; }
+  .cl-ad .cl-foot { padding-top: 4px; }
+}
+@media (max-width: 560px) {
+  .cl-ad-top > .cl-badge { display: none; }
+  .cl-ad .cl-tabs > .cl-btn { padding: 9px; font-size: 14.5px; }
+  .cl-ad-steps button { width: 44px; height: 44px; font-size: 18px; }
+  .cl-ad-steps::before { top: 36px; }
+  .cl-ad-steps { padding: 14px 14px 4px; }
+  .cl-ad-opens p { font-size: 15px; }
+  .cl-ad .cl-cells:not([data-tall]) { height: 62px; }
+  .cl-ad .cl-cells:not([data-tall]) > .cl-cells-icon { width: 62px; }
+  .cl-ad .cl-cells:not([data-tall]) .cl-cells-icon img { width: 54px; height: 54px; }
+  .cl-ad .cl-hearts .cl-ic { width: 15px; height: 15px; }
+  /* one scroll for the whole page, and a question stays under its tabs */
+  .cl-ad .cl-frame-in:has(> .cl-ad-steps) { overflow: auto; scrollbar-width: none; }
+  .cl-ad .cl-ad-opens + .cl-list { flex: none; overflow: visible; }
+  .cl-sheet .cl-ad > .cl-frame { order: 0; flex: 1 1 0; }
+  .cl-ad .cl-look { display: flex; align-items: center; text-align: center; overflow: auto; padding: 10px 14px; }
+  .cl-ad .cl-look-thing { flex: none; height: 76px; }
+  .cl-ad .cl-look h2 { display: none; }
+  .cl-ad .cl-foot { justify-content: center; padding-top: 10px; }
+}
+`
 
 export function OfficeWindow(props: {
   api: PluginApi
   desk: Desk
   /** The page it opens at. */
   first?: Tab
-  /** Its height at most (shares of the screen's, %). */
-  tall?: number
   onTab?: (tab: Tab) => void
+  /** Someone at the desk says how it went (else it is written over the page). */
+  onSay?: (text: string) => void
 }) {
-  const { api, desk, first = 'people', tall = 70, onTab } = props
+  const { api, desk, first = 'people', onTab, onSay } = props
   const [tab, setTab] = useState<Tab>(first)
   const [note, setNote] = useState('')
-  const [asking, setAsking] = useState<string | null>(null)
   const [, redraw] = useState(0)
-  const again = (text = '') => (setNote(text), redraw((n) => n + 1))
-  const s = desk.state.value
-  const bond = api.services.get('villagers:bond')
-  const office = api.services.get('villagers:office')
-  const tourists = api.services.find('villagers:tourists') ?? null
-  const wallet = api.services.find('economy:wallet') ?? null
-  wallet?.bells.value
-  const actor = api.entities.player()
-  const items = api.registry('items')
-  const nameOf = (id: string) => t(bond.def(id)?.name ?? id)
-
-  let body
-  if (tab === 'people') {
-    const here = tourists?.here() ?? null
-    const queue = tourists?.queue() ?? []
-    const ids = bond.ids()
-    body = (
-      <div style={column}>
-        <div style={soft}>{t('ad.people.count', { count: ids.length, max: office.limit() })}</div>
-        {ids.map((id) => {
-          const hearts = bond.get(id)?.hearts ?? 0
-          const leaving = office.leaving(id) >= 0
-          return (
-            <div key={id} class="cl-line" data-resident={id}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 800 }}>{nameOf(id)}</div>
-                <div style={soft}>
-                  {'♥'.repeat(hearts)}
-                  {'♡'.repeat(5 - hearts)}
-                  {leaving ? ` · ${t('ad.people.leaving')}` : ''}
-                </div>
-              </div>
-              <ui.Button secondary onClick={() => (desk.marker(id), api.ui.close())}>
-                {t('ad.people.move')}
-              </ui.Button>
-              {leaving ? (
-                <ui.Button secondary onClick={() => (office.keep(id), again())}>
-                  {t('ad.people.keep')}
-                </ui.Button>
-              ) : (
-                <ui.Button secondary onClick={() => (setAsking(id), setNote(''))}>
-                  {t('ad.people.ask')}
-                </ui.Button>
-              )}
-            </div>
-          )
-        })}
-        {asking && (
-          <div style={{ ...column, padding: '10px', borderRadius: '12px', background: 'var(--ui-line)' }} data-confirm={asking}>
-            <div style={{ fontSize: '13px' }}>{t('ad.confirm', { name: nameOf(asking) })}</div>
-            <div style={row}>
-              <ui.Button onClick={() => (office.askToLeave(asking), setAsking(null), again())}>{t('ad.confirm.yes')}</ui.Button>
-              <ui.Button secondary onClick={() => setAsking(null)}>
-                {t('ad.confirm.no')}
-              </ui.Button>
-            </div>
-          </div>
-        )}
-        <div style={{ ...row, borderTop: '1px solid var(--ui-line)', paddingTop: '8px' }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 800 }}>{here ? t('ad.tourist', { name: nameOf(here) }) : t('ad.tourist.none')}</div>
-            {queue.length > 0 && <div style={soft}>{t('ad.tourist.next', { names: queue.map(nameOf).join(', ') })}</div>}
-          </div>
-          {here && tourists && (
+  api.services.find('economy:wallet')?.bells.value
+  const say = (text: string) => {
+    if (onSay && text) onSay(text)
+    else setNote(text)
+    redraw((n) => n + 1)
+  }
+  const Page = PAGES[tab]
+  return (
+    <div class="cl-ad cl-column">
+      <style>{CSS}</style>
+      <div class="cl-ad-top">
+        <ui.Tabs label={t('ad.title')}>
+          {TABS.map((id) => (
             <ui.Button
+              key={id}
+              tab
+              secondary={tab !== id}
               onClick={() => {
-                const no = tourists.invite()
-                again(t(no ? `ad.tourist.${no}` : 'ad.tourist.stays'))
+                if (id !== tab) onTab?.(id)
+                setTab(id)
+                setNote('')
               }}
             >
-              {t('ad.tourist.invite')}
-            </ui.Button>
-          )}
-        </div>
-      </div>
-    )
-  } else if (tab === 'buildings') {
-    const house = api.services.find('house:works') ?? null
-    const shop = api.services.find('shop:counter') ?? null
-    const nextHouse = house?.next() ?? null
-    const nextShop = shop?.next() ?? null
-    const cellar = house?.cellar() ?? null
-    const sideRooms = house?.sideRooms() ?? []
-    const price = (c: { bells: number; items: Array<{ item: string; count: number }> }) =>
-      [t('ad.bells', { n: fmt(c.bells) }), ...c.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)} ×${it.count}`)].join(', ')
-    body =
-      s.level < desk.buildingsLevel ? (
-        <div style={{ fontSize: '13px' }}>{t('ad.buildings.locked')}</div>
-      ) : (
-        <div style={column}>
-          {house && (
-            <div style={row}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 800 }}>{t('ad.house')}</div>
-                <div style={soft}>{nextHouse ? t('ad.house.next', { name: t(nextHouse.name), cost: fmt(nextHouse.cost) }) : t('ad.house.max')}</div>
-              </div>
-              {nextHouse && <ui.Button onClick={() => again(t(`ad.house.${house.order()}`))}>{t('ad.house.order')}</ui.Button>}
-            </div>
-          )}
-          {house && cellar && (
-            <div style={row}>
-              <div style={{ ...soft, flex: 1 }}>{t('ad.rooms.cellar', { w: cellar.w, d: cellar.d, cost: fmt(cellar.cost) })}</div>
-              <ui.Button secondary onClick={() => again(t(`ad.house.${house.dig()}`))}>
-                {t('ad.rooms.dig')}
-              </ui.Button>
-            </div>
-          )}
-          {house && sideRooms.some((r) => r.may === 'ok') && (
-            <div style={row}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13px' }}>{t('ad.newroom')}</div>
-                <div style={soft}>{t('ad.newroom.cost', { cost: price(sideRooms[0]!.cost) })}</div>
-              </div>
-              {sideRooms
-                .filter((r) => r.may === 'ok')
-                .map((r) => (
-                  <ui.Button key={r.side} secondary data-add-room={r.side} onClick={() => again(t(`ad.newroom.${house.addRoom(r.side)}`))}>
-                    {t(`ad.rooms.${r.side}`)}
-                  </ui.Button>
-                ))}
-            </div>
-          )}
-          {house && sideRooms.some((r) => r.may === 'tent') && <div style={soft}>{t('ad.rooms.tent')}</div>}
-          {house?.rooms().map((room) => (
-            <div key={room.id} class="cl-line" data-room={room.id}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '13px' }}>{t('ad.rooms.room', { name: room.name, w: room.w, d: room.d })}</div>
-                {!room.sides.some((sd) => sd.may === 'tent') && (
-                  <div style={soft}>{room.sides.some((sd) => sd.may === 'ok') ? t('ad.rooms.cost', { cost: price(room.cost) }) : t('ad.rooms.full')}</div>
-                )}
-              </div>
-              {room.sides
-                .filter((sd) => sd.may === 'ok')
-                .map((sd) => (
-                  <ui.Button
-                    key={sd.side}
-                    secondary
-                    data-side={sd.side}
-                    onClick={() => again(t(`ad.rooms.${house.extend(room.id, sd.side)}`, { name: room.name }))}
-                  >
-                    {t(`ad.rooms.${sd.side}`)}
-                  </ui.Button>
-                ))}
-            </div>
-          ))}
-          {shop && (
-            <div style={row}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 800 }}>{t('ad.shop')}</div>
-                <div style={soft}>
-                  {t('ad.shop.level', { level: shop.level() })}{' '}
-                  {nextShop
-                    ? t('ad.shop.next', {
-                        cost: [
-                          t('ad.bells', { n: fmt(nextShop.bells) }),
-                          ...nextShop.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)} ×${it.count}`),
-                        ].join(', '),
-                      })
-                    : t('ad.shop.max')}
-                </div>
-              </div>
-              {nextShop && actor && <ui.Button onClick={() => again(t(`ad.shop.${shop.upgrade(actor)}`))}>{t('ad.shop.upgrade')}</ui.Button>}
-            </div>
-          )}
-          <div style={{ ...column, borderTop: '1px solid var(--ui-line)', paddingTop: '8px' }}>
-            <div style={{ fontWeight: 800 }}>{t('ad.homes')}</div>
-            <div style={soft}>
-              {t('ad.homes.cost', {
-                cost: [
-                  t('ad.bells', { n: fmt(desk.homeCost.bells) }),
-                  ...desk.homeCost.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)} ×${it.count}`),
-                ].join(', '),
-              })}
-            </div>
-            {bond.ids().map((id) => (
-              <div key={id} style={row} data-home={id}>
-                <div style={{ flex: 1, fontSize: '13px' }}>
-                  {nameOf(id)} · {t(office.inTent(id) ? 'ad.homes.tent' : 'ad.homes.house')}
-                </div>
-                {office.inTent(id) && (
-                  <ui.Button onClick={() => again(t(`ad.homes.${desk.buildHome(id)}`, { name: nameOf(id) }))}>{t('ad.homes.build')}</ui.Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-  } else if (tab === 'catalog') {
-    const pages = desk.catalog()
-    const coming = s.orders.map((o) => t(items.get(o.item)?.name ?? o.item))
-    body = !pages.length ? (
-      <div style={{ fontSize: '13px' }}>{t('ad.catalog.locked')}</div>
-    ) : (
-      <div style={column}>
-        {coming.length > 0 && <div style={soft}>{t('ad.catalog.coming', { names: coming.join(', ') })}</div>}
-        {pages.map(({ def, goods }) => (
-          <div key={def.id} style={column} data-catalog={def.id}>
-            <div style={{ fontWeight: 800 }}>{t(def.title)}</div>
-            {goods.map((g) => {
-              const name = t(items.get(g.id)?.name ?? g.id)
-              return (
-                <div key={g.id} style={row}>
-                  <div style={{ flex: 1, fontSize: '13px' }}>{name}</div>
-                  <span style={soft}>{t('ad.bells', { n: fmt(g.price) })}</span>
-                  <ui.Button secondary disabled={!wallet || wallet.bells.value < g.price} onClick={() => again(t(`ad.catalog.${desk.order(g.id)}`, { name }))}>
-                    {t('ad.catalog.order')}
-                  </ui.Button>
-                </div>
-              )
-            })}
-          </div>
-        ))}
-      </div>
-    )
-  } else {
-    const def = desk.next()
-    const want = def && left(def, s.fund)
-    body = (
-      <div style={column}>
-        <div style={{ fontSize: '13px' }}>
-          <b>{t('ad.level', { level: s.level })}.</b> {t(`ad.opens.${s.level}`)}
-        </div>
-        {!def || !want ? (
-          <div style={soft}>{t('ad.growth.done')}</div>
-        ) : (
-          <div style={column} data-next-level={def.level}>
-            <div style={{ fontWeight: 800 }}>
-              {t('ad.growth.next', { level: def.level })} · <span style={{ fontWeight: 400 }}>{t(`ad.opens.${def.level}`)}</span>
-            </div>
-            {def.soon && <div style={soft}>{t('ad.growth.soon')}</div>}
-            <div style={row}>
-              <div style={{ flex: 1, fontSize: '13px' }}>{t('ad.growth.bells', { have: fmt(def.bells - want.bells), need: fmt(def.bells) })}</div>
-              {!def.soon && want.bells > 0 && (
-                <ui.Button disabled={!wallet || wallet.bells.value < 1} onClick={() => (desk.bring({ bells: want.bells }), again())}>
-                  {t('ad.growth.give')}
-                </ui.Button>
-              )}
-            </div>
-            {def.items.map((it) => {
-              const need = want.items.find((x) => x.item === it.item)?.count ?? 0
-              const have = actor ? api.services.get('items:inventory').count(actor, it.item) : 0
-              return (
-                <div key={it.item} style={row}>
-                  <div style={{ flex: 1, fontSize: '13px' }}>
-                    {t('ad.growth.item', { name: t(items.get(it.item)?.name ?? it.item), have: it.count - need, need: it.count })}
-                  </div>
-                  {!def.soon && need > 0 && (
-                    <ui.Button disabled={have < 1} onClick={() => (desk.bring({ item: it.item, count: need }), again())}>
-                      {t('ad.growth.give')}
-                    </ui.Button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  const tabs: Array<[Tab, string]> = [
-    ['people', t('ad.tab.people')],
-    ['buildings', t('ad.tab.buildings')],
-    ['catalog', t('ad.tab.catalog')],
-    ['growth', t('ad.tab.growth')],
-  ]
-  return (
-    <div style={{ ...column, gap: '12px', width: OFFICE_WIDTH, maxWidth: '100%', maxHeight: `calc(${tall} * var(--ui-vh))`, overflowY: 'auto' }}>
-      <div style={{ ...row, flexWrap: 'wrap' }}>
-        <ui.Tabs label={t('ad.title')}>
-          {tabs.map(([id, label]) => (
-            <ui.Button key={id} tab secondary={tab !== id} onClick={() => (id !== tab && onTab?.(id), setTab(id), setNote(''), setAsking(null))}>
-              {label}
+              {t(`ad.tab.${id}`)}
             </ui.Button>
           ))}
         </ui.Tabs>
-        <span style={{ ...soft, marginLeft: 'auto', whiteSpace: 'nowrap' }}>{t('ad.level', { level: s.level })}</span>
+        <ui.Badge>{t('ad.level.short', { level: desk.state.value.level })}</ui.Badge>
       </div>
-      {body}
-      {note && <div style={{ fontSize: '13px' }}>{note}</div>}
+      {note && <p class="cl-ad-note">{note}</p>}
+      <Page key={tab} api={api} desk={desk} say={say} />
     </div>
   )
 }

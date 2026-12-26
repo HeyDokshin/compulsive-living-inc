@@ -122,21 +122,27 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     if (face) api.services.find('faces:control')?.mood(npc, face as Parameters<Services['faces:control']['mood']>[1])
   }
 
+  /** What they are drawn by, as they are dressed today. */
+  const modelOf = (v: VillagerDef): NonNullable<Entity['model']> => {
+    const { parts, palette, skin } = dressOf(v, wornBy(v.id))
+    return { shape: 'rig', ref: 'core:chibi', scale: (v.scale ?? 1) / 12, palette, parts, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+  }
+
   const spawnBody = (v: VillagerDef, home: Entity) => {
     // on the doorstep, or as near to it as there is room to stand
     const step = door(home)
     const d = api.placement.find(step, { anywhere: true }) ?? { ...step, y: home.transform!.y }
     const s = v.scale ?? 1
-    const { parts, palette, prop, skin } = dressOf(v, wornBy(v.id))
+    const { prop } = dressOf(v, wornBy(v.id))
     return api.entities.spawn({
       name: v.name,
       transform: { x: d.x + 0.5, y: d.y, z: d.z + 0.5, rotY: 0 },
-      model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+      model: modelOf(v),
       biped: { speed: 0 },
       blobShadow: { radius: 0.38 * s, opacity: 0.34 },
       villager: { id: v.id },
       inventory: { slots: [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])], equipped: prop ? 1 : null },
     })
   }
-  return { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody }
+  return { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody }
 }
