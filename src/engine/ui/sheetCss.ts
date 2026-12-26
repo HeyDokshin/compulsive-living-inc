@@ -171,6 +171,14 @@ button.cl-act:active { transform: scale(.94); }
 .cl-act[data-of='go'] b.pad, .cl-go b.pad { background: #f03a3e; color: #fff; }
 .cl-act[data-of='y'] b.pad { background: #ffcb1f; color: #30260a; }
 .cl-act[data-of='x'] b.pad { background: #12b5e6; color: #06303f; }
+/* where there is little room, a picture for its words */
+.cl-act > .cl-ic { display: none; }
+@media (max-width: 560px) {
+  .cl-ui[data-device='touch'] .cl-act > .cl-ic { display: block; }
+  .cl-ui[data-device='touch'] .cl-acts { gap: 6px 10px; }
+  .cl-ui[data-device='touch'] button.cl-act { padding: 10px 16px; }
+  .cl-ui[data-device='touch'] button.cl-act:has(> .cl-ic) { gap: 0; padding: 0; width: 48px; height: 48px; justify-content: center; font-size: 0; background: rgba(255, 255, 255, .88); color: var(--sh-ink); }
+}
 /* what ends it all: the one white button among them */
 .cl-act[data-of='start'] { padding: 10px 26px; border-radius: 999px; background: #fff; color: var(--sh-ink); font-weight: 900; text-shadow: none; box-shadow: 0 6px 20px rgba(16, 20, 32, .3); }
 .cl-ui .cl-act[data-of='start'] b.key { background: #ece8e6; }
@@ -189,7 +197,7 @@ button.cl-act:active { transform: scale(.94); }
   [data-size='card'] .cl-heading { padding: 18px 20px 4px; }
   .cl-sheet-body { padding: 6px 20px 20px; border-radius: 0 0 30px 30px; }
   .cl-sheet-body > * { width: auto !important; }
-  .cl-acts { gap: 6px 22px; padding: 0 12px; }
+  .cl-acts { gap: 6px 22px; padding: 0 12px; min-height: max(44px, calc(var(--cl-bars, 0px) - 4px)); }
   .cl-act { font-size: 16px; }
   /* what is looked at lies along the top, its words beside it */
   .cl-frame:has(> .cl-frame-in > .cl-look) { order: -1; flex: none; }
@@ -210,10 +218,11 @@ button.cl-act:active { transform: scale(.94); }
   .cl-acts { min-height: 36px; }
   .cl-act { font-size: 16px; }
   [data-size='card'] .cl-heading { padding-top: 14px; font-size: 22px; }
+  [data-size='narrow']:is([data-align='left'], [data-align='right']) > .cl-sheet { max-width: 58%; }
 }
 /* a tall screen: a window beside the picture (the atelier) becomes a sheet at its bottom, the picture above it */
 @media (max-aspect-ratio: 11/10) {
-  :is([data-align='left'], [data-align='right']) { align-items: center; }
+  :is([data-align='left'], [data-align='right']) { align-items: center; justify-content: flex-end; }
   :is([data-align='left'], [data-align='right']) > .cl-sheet { margin-bottom: 0; max-height: 52%; }
 }
 @media (prefers-reduced-motion: reduce) {

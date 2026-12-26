@@ -61,7 +61,7 @@ export function GuestTalk({
             {ev.shop.map((s, i) => (
               <ui.Tile
                 key={s.item}
-                icon={<ui.AsyncIcon src={api.ui.itemIcon(s.item)} size={64} />}
+                icon={<ui.AsyncIcon src={api.ui.itemIcon(s.item)} size={48} />}
                 name={t(items.get(s.item)?.name ?? s.item)}
                 count={<ui.Coins value={s.price} size={17} />}
                 dim={(wallet?.bells.value ?? 0) < s.price}
@@ -75,7 +75,7 @@ export function GuestTalk({
       )}
       <ui.Choices
         items={[
-          ...(shopping ? [] : more).map((c): ui.Answer => [c.label, () => answer(c.run()), 'book']),
+          ...(shopping ? [] : more).map((c): ui.Answer => [c.label, () => answer(c.run()), 'basket']),
           shopping ? [t('Назад'), () => setShopping(false), 'left'] : selling && [t('Купить'), () => setShopping(true), 'shop'],
           !shopping && [t('Поболтать'), () => setText(line('chat')), 'speech'],
           [t('Пока!'), () => (setText(line('bye')), api.ui.close()), 'hand'],

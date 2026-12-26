@@ -18,6 +18,7 @@ export type SheetSize = 'card' | 'narrow' | 'full'
 interface ActionProps {
   of: SheetAction['button'] | 'back'
   label: string
+  icon?: SheetAction['icon']
   /** The key of the keyboard. */
   code: string
   /** Shown to a gamepad only. */
@@ -26,7 +27,7 @@ interface ActionProps {
 }
 
 /** One of the things to do: its button, as the one playing sees it, and its name. A press does it too. */
-function Action({ of, label, code, hint, onClick }: ActionProps) {
+function Action({ of, label, icon, code, hint, onClick }: ActionProps) {
   return (
     <button type="button" class="cl-act" data-of={of} data-hint={hint} tabIndex={-1} data-pad-last onPointerDown={(e) => e.preventDefault()} onClick={onClick}>
       <b class="pad" aria-hidden="true">
@@ -35,6 +36,7 @@ function Action({ of, label, code, hint, onClick }: ActionProps) {
       <b class="key" aria-hidden="true">
         {keyName(code)}
       </b>
+      {icon && <Icon name={icon} size={24} />}
       {label}
     </button>
   )
@@ -98,7 +100,7 @@ export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving
           a.turn ? (
             <Turn key={a.button} label={a.label} turn={a.turn} />
           ) : (
-            <Action key={a.button} of={a.button} label={a.label} code={a.key ?? 'Enter'} onClick={a.run ?? press} />
+            <Action key={a.button} of={a.button} label={a.label} icon={a.icon} code={a.key ?? 'Enter'} onClick={a.run ?? press} />
           ),
         )}
         {tabs && (

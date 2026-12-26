@@ -72,6 +72,7 @@ export class Portraits {
   private readonly kept = new Map<string, Promise<string>>()
   private readonly queue: Array<() => Promise<void>> = []
   private busy = 0
+  private turns: Promise<void> = Promise.resolve()
   private readonly sitting = new Set<Object3D>()
   private gone = false
   private readonly box = new Box3()
@@ -117,6 +118,7 @@ export class Portraits {
   }
 
   private async draw(spec: ModelSpec, px: number, of: PortraitOf): Promise<string> {
+    await this.turn()
     if (this.gone) return ''
     const who = this.create(spec)
     // (whoever paints faces is told how finely: this one is on no screen)
@@ -135,7 +137,7 @@ export class Portraits {
       this.renderer.setRenderTarget(before)
       await linked
       // (a painted face comes with the next frame)
-      await nextFrame()
+      await this.turn()
       if (this.gone) return ''
       this.frame(who, this.eyesOf(who), of)
       return smaller(toCanvas(await this.shoot(who, target), px * FINER), px)
@@ -144,6 +146,11 @@ export class Portraits {
       who.removeFromParent()
       disposeView(who)
     }
+  }
+
+  /** A frame of one's own: of all that takes long (building someone, drawing them) there is one thing a frame. */
+  private turn(): Promise<void> {
+    return (this.turns = this.turns.then(nextFrame).then(() => undefined))
   }
 
   /** Its parts are there: all that were on their way. */

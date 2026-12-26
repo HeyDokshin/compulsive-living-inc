@@ -40,12 +40,44 @@ const CSS = `
 .cl-ad-opens h2 { margin: 0 0 4px; font: 900 24px/1.15 var(--ui-font); }
 .cl-ad-opens p { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4; text-wrap: pretty; }
 .cl-ad .cl-look p { font-size: 16px; }
+@media (max-aspect-ratio: 11/10) {
+  [data-align='right'] > .cl-sheet:has(.cl-ad) { max-height: 63%; }
+}
+@media (max-height: 540px) {
+  .cl-column:has(> .cl-ad) { gap: 6px; }
+  .cl-sheet .cl-column:has(> .cl-ad) .cl-dialogue { min-height: 0; padding: 2px 14px 4px; font-size: 15px; line-height: 1.3; }
+  .cl-column:has(> .cl-ad) .cl-dialogue-speaker, .cl-ad-top > .cl-badge { display: none; }
+  .cl-column:has(> .cl-ad .cl-look) .cl-dialogue-wrap { display: none; }
+  .cl-ad { gap: 6px; }
+  .cl-ad .cl-tabs > .cl-btn { padding: 6px 14px; }
+  .cl-ad .cl-cells:not([data-tall]) { height: 56px; }
+  .cl-ad .cl-cells:not([data-tall]) > .cl-cells-icon { width: 56px; }
+  .cl-ad .cl-cells:not([data-tall]) .cl-cells-icon img { width: 48px; height: 48px; }
+  .cl-ad .cl-frame-in:has(> .cl-ad-steps) { overflow: auto; scrollbar-width: none; }
+  .cl-ad .cl-ad-opens + .cl-list { flex: none; overflow: visible; }
+  .cl-ad .cl-look { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 8px 14px; }
+  .cl-ad .cl-look h2, .cl-ad .cl-look-thing { display: none; }
+  .cl-ad .cl-foot { padding-top: 4px; }
+}
 @media (max-width: 560px) {
   .cl-ad-top > .cl-badge { display: none; }
+  .cl-ad .cl-tabs > .cl-btn { padding: 9px; font-size: 14.5px; }
   .cl-ad-steps button { width: 44px; height: 44px; font-size: 18px; }
   .cl-ad-steps::before { top: 36px; }
   .cl-ad-steps { padding: 14px 14px 4px; }
   .cl-ad-opens p { font-size: 15px; }
+  .cl-ad .cl-cells:not([data-tall]) { height: 62px; }
+  .cl-ad .cl-cells:not([data-tall]) > .cl-cells-icon { width: 62px; }
+  .cl-ad .cl-cells:not([data-tall]) .cl-cells-icon img { width: 54px; height: 54px; }
+  .cl-ad .cl-hearts .cl-ic { width: 15px; height: 15px; }
+  /* one scroll for the whole page, and a question stays under its tabs */
+  .cl-ad .cl-frame-in:has(> .cl-ad-steps) { overflow: auto; scrollbar-width: none; }
+  .cl-ad .cl-ad-opens + .cl-list { flex: none; overflow: visible; }
+  .cl-sheet .cl-ad > .cl-frame { order: 0; flex: 1 1 0; }
+  .cl-ad .cl-look { display: flex; align-items: center; text-align: center; overflow: auto; padding: 10px 14px; }
+  .cl-ad .cl-look-thing { flex: none; height: 76px; }
+  .cl-ad .cl-look h2 { display: none; }
+  .cl-ad .cl-foot { justify-content: center; padding-top: 10px; }
 }
 `
 

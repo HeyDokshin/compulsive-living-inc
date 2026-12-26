@@ -26,7 +26,7 @@ export const TALK_CSS = /* css */ `
 
 /* whose words they are, on a drop of light over the edge */
 .cl-dialogue-speaker { position: absolute; left: 26px; top: -21px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 52px); min-height: 42px; padding: 6px 20px; border-radius: 999px; background: #fff; box-shadow: 0 5px 16px rgba(40, 32, 44, .2); color: var(--sh-ink); font-size: 19px; font-weight: 900; line-height: 1.15; }
-.cl-dialogue-speaker small { font-size: 14px; font-weight: 800; color: var(--sh-soft); }
+.cl-dialogue-speaker small { white-space: nowrap; font-size: 14px; font-weight: 800; color: var(--sh-soft); }
 .cl-sheet .cl-dialogue-speaker { left: 14px; min-height: 34px; padding: 4px 16px; top: -18px; font-size: 16px; }
 [data-align='bottom'] > .cl-sheet .cl-dialogue-speaker { left: -8px; top: -51px; min-height: 42px; padding: 6px 20px; font-size: 19px; }
 .cl-hearts { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
@@ -43,6 +43,7 @@ export const TALK_CSS = /* css */ `
 .cl-talk-under { display: flex; flex-direction: column; gap: 8px; max-height: min(290px, calc(36 * var(--ui-vh))); margin: 12px -10px 0; padding: 4px 10px 10px; overflow: auto; font-size: 16px; line-height: 1.3; animation-name: cl-fade-top, cl-fade-bottom; }
 .cl-talk-under > * { flex: none; }
 .cl-talk-under .cl-grid { justify-content: start; width: auto; }
+.cl-talk-under .cl-tile { min-height: 96px; padding: 8px 10px 9px; font-size: 15px; }
 /* what stands quietly under the words: a purse, a level */
 .cl-talk-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 10px; font-size: 15px; font-weight: 800; color: var(--sh-soft); }
 .cl-talk-foot .cl-coins { color: var(--sh-ink); }
@@ -72,7 +73,33 @@ export const TALK_CSS = /* css */ `
   [data-align='bottom'] > .cl-sheet .cl-dialogue-wrap { width: calc(100 * var(--ui-vw) - 72px); }
   .cl-dialogue-speaker, [data-align='bottom'] > .cl-sheet .cl-dialogue-speaker { font-size: 17px; padding: 6px 16px; gap: 8px; }
   [data-align='bottom'] > .cl-sheet .cl-dialogue-speaker { left: -4px; top: -49px; }
-  .cl-choices .cl-btn { font-size: 16px; min-height: 46px; padding: 9px 16px; }
+  .cl-dialogue-speaker, [data-align='bottom'] > .cl-sheet .cl-dialogue-speaker { max-width: calc(100% + 14px); }
+  .cl-dialogue-speaker small { font-size: 13px; }
+  .cl-dialogue-speaker .cl-hearts .cl-ic { width: 15px; height: 15px; }
+  .cl-talk-under .cl-grid { --cl-cell: 56px; --cl-gap: 6px; }
+  .cl-talk-under .cl-slotbox { width: 56px; height: 56px; }
+  /* two across: they stay under the faces */
+  .cl-choices { display: grid; grid-template-columns: 1fr 1fr; left: -14px; right: -14px; }
+  .cl-choices > :only-child { grid-column: 2; }
+  .cl-choices .cl-btn, .cl-choices[data-many] .cl-btn { font-size: 15px; min-height: 48px; padding: 7px 12px; line-height: 1.15; }
+  .cl-choices .cl-btn:has(> .cl-ic) { gap: 8px; padding: 7px 5px 7px 12px; }
+}
+/* a phone on its side: the words to the left and low, the answers in a column at the right edge, the faces over them */
+@media (max-height: 540px) and (min-width: 700px) {
+  .cl-sheet-stand[data-align='bottom']:has(.cl-dialogue-wrap) { align-items: flex-start; }
+  [data-align='bottom'] > .cl-sheet .cl-dialogue-wrap { width: min(560px, calc(100 * var(--ui-vw) - 356px)); }
+  [data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) > .cl-sheet-body { padding: 24px 28px 14px; }
+  [data-align='bottom']:has(.cl-dialogue-wrap) { --sh-out: 48px; }
+  [data-align='bottom'] > .cl-sheet .cl-dialogue { min-height: 62px; font-size: 17px; line-height: 1.35; }
+  [data-align='bottom'] > .cl-sheet .cl-dialogue-speaker { top: -44px; min-height: 36px; font-size: 17px; }
+  .cl-scene .cl-dialogue { min-height: 88px; padding: 28px 30px 18px; font-size: 17px; line-height: 1.35; }
+  .cl-talk-under { max-height: calc(34 * var(--ui-vh)); margin-top: 8px; }
+  .cl-talk-under .cl-slotbox { width: 56px; height: 56px; }
+  .cl-talk-under .cl-grid { --cl-cell: 56px; --cl-gap: 6px; }
+  .cl-sheet-stand .cl-choices { left: calc(100% + var(--sh-out)); right: auto; bottom: -10px; flex-direction: column; flex-wrap: nowrap; gap: 5px; width: max-content; max-width: 236px; }
+  .cl-sheet-stand .cl-choices .cl-btn { min-height: 40px; padding: 5px 16px 5px 14px; font-size: 15px; line-height: 1.15; }
+  .cl-sheet-stand .cl-choices[data-many] { gap: 3px; }
+  .cl-sheet-stand .cl-choices[data-many] .cl-btn { min-height: 34px; padding-top: 2px; padding-bottom: 2px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cl-choices .cl-btn, .cl-next, .cl-next > .cl-ic { animation: none; }

@@ -26,7 +26,33 @@ const CSS = `
 .cl-atelier-colors > b { padding-left: 6px; font-size: 17px; }
 @media (max-width: 560px) {
   .cl-atelier { gap: 8px; }
-  .cl-atelier > .cl-heading { font-size: 19px; }
+  .cl-atelier > .cl-heading { display: none; }
+  .cl-atelier .cl-scroll { padding: 10px 8px 12px; }
+  .cl-atelier .cl-modes { margin: 6px 6px 0; }
+  .cl-atelier .cl-modes button { padding: 8px 12px; font-size: 14px; }
+  .cl-atelier .cl-modes, .cl-atelier-colors .cl-dabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cl-atelier .cl-modes button, .cl-atelier .cl-dab { flex: none; }
+  .cl-atelier-colors { padding: 0 10px 0 0; margin: 0 4px 4px; }
+  .cl-atelier-colors > .cl-dabs { padding: 8px 10px; }
+  .cl-atelier-colors > b { padding: 14px; }
+  .cl-atelier > .cl-tabs > .cl-btn { padding: 9px 12px; font-size: 15px; }
+  .cl-sheet-stand:has(.cl-atelier) .cl-act[data-of='pad'] { font-size: 0; }
+  .cl-ui[data-touch] .cl-sheet-stand:has(.cl-atelier) .cl-act-arrow { width: 48px; height: 48px; background: rgba(255, 255, 255, .88); color: var(--sh-ink); }
+  .cl-ui[data-device='touch'] .cl-sheet-stand:has(.cl-atelier) .cl-acts, .cl-sheet-stand:has(.cl-atelier) .cl-act[data-of='pad'] { gap: 6px 8px; }
+}
+@media (max-height: 540px) {
+  .cl-atelier { gap: 6px; }
+  .cl-atelier > .cl-heading { display: none; }
+  .cl-atelier > .cl-tabs > .cl-btn { padding: 6px 15px; }
+  .cl-atelier .cl-modes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 4px 4px 0; padding: 3px; }
+  .cl-atelier .cl-modes button { flex: none; }
+  .cl-atelier .cl-modes button { padding: 6px 12px; font-size: 14px; }
+  .cl-atelier .cl-scroll { padding: 8px; }
+  .cl-atelier .cl-picks { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+  .cl-atelier .cl-pic-name { font-size: 12px; }
+  .cl-atelier-colors { padding: 5px 8px; margin: 0 2px 2px; border-radius: 20px; }
+  .cl-atelier-colors > .cl-dabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px; }
+  .cl-atelier .cl-dab { flex: none; width: 36px; height: 36px; }
 }
 `
 
@@ -65,15 +91,15 @@ export function Editor({ api, creating, turn, near, finish }: EditorProps) {
   }
   ui.useActions([
     { button: 'pad', label: t('Повернуть'), turn: (dir) => (dir === 'left' || dir === 'up' ? turn(-1) : turn(1)) },
-    { button: 'y', key: 'KeyR', label: t('Случайно'), run: () => me?.model && apply(anyone(options, api.random), me.model, true) },
-    past.current.length > 0 && { button: 'x', key: 'KeyZ', label: t('Отменить'), run: () => put(past.current.pop()!, false) },
+    { button: 'y', key: 'KeyR', icon: 'dice', label: t('Случайно'), run: () => me?.model && apply(anyone(options, api.random), me.model, true) },
+    past.current.length > 0 && { button: 'x', key: 'KeyZ', icon: 'turnLeft', label: t('Отменить'), run: () => put(past.current.pop()!, false) },
     creating.value && { button: 'start', key: 'KeyC', label: t('Это я!'), run: finish },
   ])
   if (!me?.model) return <p>{t('Персонаж не найден.')}</p>
   const now = me.model
   // (choosing a piece of a ready-made body puts the character together from pieces first)
   const apart = pieces(now, options)
-  const picture = (model: Model, of: Shot) => <ui.AsyncIcon src={api.ui.portrait(model, { px: 132, of })} size={132} />
+  const picture = (model: Model, of: Shot) => <ui.AsyncIcon src={api.ui.portrait(model, { px: 180, of })} size={180} />
 
   const sections = PAGES.find((p) => p.id === page)!.sections
   const section = sections.find((s) => s.id === places[page]) ?? sections[0]

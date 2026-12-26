@@ -2,6 +2,7 @@
 import { signal } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
 import type { Dir } from './focus'
+import type { IconName } from './iconSet'
 
 /** The gamepad's four, everywhere the same: B does it, A goes back; Y and X are the sheet's own; the d-pad ('pad'); + ('start') says that all is done. */
 export type ActionButton = 'go' | 'y' | 'x' | 'pad' | 'start'
@@ -10,6 +11,8 @@ export interface SheetAction {
   /** 'go' does what a press on the chosen thing does (no `run` needed). */
   button: ActionButton
   label: string
+  /** A picture that says it without words, for a phone held upright. */
+  icon?: IconName
   /** The key of the keyboard ('go' is Enter, 'pad' the PageUp and PageDown keys). */
   key?: string
   run?: () => void

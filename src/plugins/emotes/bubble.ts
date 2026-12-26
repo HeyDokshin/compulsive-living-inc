@@ -76,3 +76,13 @@ export function textBubble(text: string): HTMLCanvasElement {
   rows.forEach((r, i) => g.fillText(r, g.canvas.width / 2, 24 + ROW / 2 + i * ROW))
   return g.canvas
 }
+
+/**
+ * Where a bubble hangs from the head under it: 0.5 — its middle over the head; near an edge of the picture it moves
+ * in, as far as its corner lets it. `at` — the head across the picture (−1…1), `half` — half the bubble's width there.
+ */
+export function hangsAt(at: number, half: number, edge: number): number {
+  const room = 1 - edge - half
+  const over = at - Math.max(-room, Math.min(room, at))
+  return room <= 0 ? 0.5 : Math.max(0.1, Math.min(0.9, 0.5 + over / (2 * half)))
+}

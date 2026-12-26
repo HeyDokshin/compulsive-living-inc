@@ -35,7 +35,13 @@ export function People({ api, desk, say }: { api: PluginApi; desk: Desk; say: (t
       : id
         ? [
             { button: 'go', label: t('ad.people.move') },
-            { button: 'x', key: 'KeyF', label: t(leaving ? 'ad.people.keep' : 'ad.people.ask'), run: leaving ? keep : () => setAsking(id) },
+            {
+              button: 'x',
+              key: 'KeyF',
+              icon: leaving ? 'heart' : 'bag',
+              label: t(leaving ? 'ad.people.keep' : 'ad.people.ask'),
+              run: leaving ? keep : () => setAsking(id),
+            },
           ]
         : [!!here && { button: 'go', label: t('ad.tourist.invite') }],
   )

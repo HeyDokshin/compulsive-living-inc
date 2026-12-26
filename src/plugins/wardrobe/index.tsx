@@ -47,8 +47,10 @@ const Config = z.object({
   pitch: z.number().min(0).max(60).default(9).meta({ step: 1 }),
   /** The character moves aside for the panel: this share of half the screen. */
   aside: z.number().min(0).max(0.8).default(0.49).meta({ step: 0.01 }),
+  /** …and on a low one (a phone on its side), of which the panel takes more. */
+  asideLow: z.number().min(0).max(0.9).default(0.62).meta({ step: 0.01 }),
   /** On a tall (portrait) screen the panel is a sheet at the bottom (theme.ts): the character is framed above this share of the height. */
-  sheet: z.number().min(0).max(0.8).default(0.56).meta({ step: 0.01 }),
+  sheet: z.number().min(0).max(0.8).default(0.59).meta({ step: 0.01 }),
   /** Seconds in the studio with nothing on screen before the atelier opens. */
   openAfter: z.number().min(0.1).max(5).default(0.4).meta({ label: 'studio opens after (s)', step: 0.1 }),
   /** Seconds to glide into the close-up and back. */
@@ -68,6 +70,9 @@ const Config = z.object({
     })
     .default({ backdropTop: '#f7cfdc', backdropBottom: '#fff4e8', floor: '#f6e6d8', podium: '#fffaf3', rim: '#e8b68a' }),
 })
+
+/** As low a screen as the styles of the interface call low (px). */
+const LOW = 540
 
 export default definePlugin({
   id: 'wardrobe',
@@ -197,7 +202,7 @@ export default definePlugin({
         const height = (cfg.shotHeight + (cfg.head.blocks - cfg.shotHeight) * close) / (1 - sheet)
         const zoom = api.engineConfig.camera.viewSize / height
         const halfW = (height / 2) * w
-        const aside = w > 1.1 ? halfW * cfg.aside : 0
+        const aside = w > 1.1 ? halfW * (window.innerHeight <= LOW ? cfg.asideLow : cfg.aside) : 0
         const below = (height * sheet) / 2 / Math.cos((cfg.pitch * Math.PI) / 180)
         s.target.set(t.x + Math.cos(rad) * aside, t.y + 0.72 + (cfg.head.at - 0.72) * close - below, t.z - Math.sin(rad) * aside)
         s.yaw = yaw

@@ -58,7 +58,7 @@ async function atelier(isNew: boolean) {
 
 it('a hairdo for a ready-made body: the rest stays as it was, and can be had back whole', async () => {
   const w = await atelier(false)
-  expect(w.taken()).toEqual(['Путешественник'])
+  expect(w.taken()).toEqual(['Путник'])
   await w.press('Причёска')
   expect(w.near.value).toBe(true)
   expect(w.taken()).toEqual(['Кудрявая шапка'])

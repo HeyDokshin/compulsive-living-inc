@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 /** Pictures side by side, as many across as fit (`width`: the least of one, px). */
 export function Picks({ label, width = 118, children }: { label: string; width?: number; children: ComponentChildren }) {
   return (
-    <div class="cl-picks" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${width}px, 1fr))` }}>
+    <div class="cl-picks" role="group" aria-label={label} style={{ '--pick': `${width}px` }}>
       {children}
     </div>
   )
