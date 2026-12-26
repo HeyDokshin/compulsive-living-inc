@@ -33,6 +33,11 @@ export function heldPlace(
   }
 }
 
+/** How small a thing is shown to be at most `most` blocks long, wide and high (1: it is no bigger). */
+export function fitting(info: { size: readonly [number, number, number]; scale: number }, most: number): number {
+  return Math.min(1, most / (Math.max(...info.size) * info.scale))
+}
+
 /** The tip in the holder's axes, before the holder rotates around the grip. */
 export function heldTip(
   place: HeldPlace,

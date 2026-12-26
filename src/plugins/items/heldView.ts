@@ -1,17 +1,18 @@
 import type { Entity, Finish, PluginApi } from '@sdk'
-import { heldPlace, heldTip, shownTilt, toolRecoil, wristLag } from './held'
+import { fitting, heldPlace, heldTip, shownTilt, toolRecoil, wristLag } from './held'
 import { heldItem } from './inventory'
 
 interface HeldLook {
   heldTurn: number
   heldScale: number
   smallScale: number
-  parcelScale: number
+  heldPiece: number
+  heldPieceLift: number
   shownTilt: number
   shownTiltRig: number
 }
 
-export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: string) => string | undefined, parcel: string): void {
+export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
   const items = api.registry('items')
   type Holder = {
     id: string | null
@@ -79,7 +80,6 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
   })
   /** How the thing in someone's hand is tilted now: to work with it, shown to everyone, or carried. */
   const tiltOf = (e: Entity, id: string): number => {
-    if (shownModel(id) === parcel) return 0
     const held = items.get(id)?.held
     const act = e.biped?.action?.name
     const skinned = api.render.models.skinned(e.view!) !== null
@@ -166,9 +166,10 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
         h.upright = 0
         h.id = id
         h.finish = finish
-        const model = id ? shownModel(id) : undefined
-        // a parcel is held upright at its own size, not by the grip or tilt of the thing inside
-        const hold = model === parcel ? undefined : items.get(id!)?.held
+        const def = id ? items.get(id) : undefined
+        const model = def?.model
+        const hold = def?.held
+        const piece = def?.ground?.parcel === true
         // what has a handle or a stem is held by it, the rest lies on the open palm (a rig has only its fist)
         const hand = e.view.getObjectByName(hold?.hang ? 'hangR' : hold?.grip ? 'armR' : 'palmR') ?? e.view.getObjectByName('armR')
         if (!hand || !model) continue
@@ -179,13 +180,13 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
         // The arm lives in rig voxel space (arm → body → scaled rig root): undo the rig scale so the
         // item keeps its own size (models are 1/16 block per voxel), times `heldScale`.
         const rigScale = hand.parent?.parent?.scale.x ?? 1 / 12
-        const own = model === parcel ? cfg.parcelScale : (hold?.scale ?? 1)
-        const size = own === 1 && !items.isTagged(id!, '#core:tools') ? cfg.smallScale : own
+        const own = hold?.scale ?? 1
+        const size = piece ? 1 / cfg.heldScale : own === 1 && !items.isTagged(id!, '#core:tools') ? cfg.smallScale : own
         const scale = ((1 / 16) * cfg.heldScale * size) / rigScale
         holder.position.set(0, -3.4, 0.4) // the fist, at the end of the arm
         h.tilt = tiltOf(e, id!)
         holder.rotation.set(h.tilt + (leans.get(e) ?? 0), hold?.turn ?? 0, 0)
-        const obj = api.render.models.voxel(model, { finish, scale, palette: items.get(id!)?.palette })
+        const obj = api.render.models.voxel(model, { finish, scale, palette: def?.palette })
         holder.add(obj)
         if (hold?.second !== undefined) {
           const second = new T.Object3D()
@@ -200,6 +201,13 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
           const place = heldPlace(grip, info, scale)
           obj.scale.setScalar(place.size)
           obj.position.set(place.x, place.y, place.z)
+          if (piece) {
+            // (a sofa is carried as a small copy of it, a vase as it is)
+            const small = fitting(info, cfg.heldPiece)
+            holder.scale.setScalar(small)
+            // (over the bent fingers, not through them)
+            obj.position.y += cfg.heldPieceLift / (rigScale * small)
+          }
           // (still this thing in this hand: the model's size came a moment later)
           if (h.obj === holder) h.tip = heldTip(place, scale, info.pivot, hold?.tip)
         })
