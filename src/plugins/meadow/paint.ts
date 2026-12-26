@@ -190,6 +190,12 @@ export class Paint {
     const b = c.bushes
     set(Kind.Bush, b.root, b.tip, s === 'autumn' ? c.grassTip.autumn : b.alt, s === 'autumn' ? 0.7 : 0.3, b.sway)
     set(Kind.Bloom, c.blooms.stem, c.blooms.leaf, c.blooms.leaf, 0, c.sway * 0.8, c.blooms.colors)
+    const { fern, mushrooms, iris, moss, marram } = c.places
+    set(Kind.Fern, fern.root, fern.tip, s === 'autumn' ? fern.autumn : fern.tip, s === 'autumn' ? 0.9 : 0, c.sway * 0.9)
+    set(Kind.Mushroom, mushrooms.stem, mushrooms.gills, mushrooms.gills, 0, 0, mushrooms.caps)
+    set(Kind.Iris, iris.root, iris.tip, iris.tip, 0, c.sway, iris.petals)
+    set(Kind.Marram, marram.root, s === 'spring' || s === 'summer' ? marram.summer : marram.tip, marram.tip, 0.8, c.sway * 1.5)
+    set(Kind.Moss, moss.root, moss.tip, moss.tip, 0, 0, moss.stars)
     for (const k of [Kind.Tuft, Kind.Turf, Kind.Plume]) this.looks[k]!.soil = c.soil.share
     this.looks[Kind.Lily]!.drift = c.sway * 0.15
     this.looks[Kind.Lily]!.bob = c.lily.bob

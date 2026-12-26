@@ -1,5 +1,6 @@
 /** The meadow's balance and look (panel F2; `config/meadow.json5` overrides). */
 import { z } from '@sdk'
+import { Places } from './placesConfig'
 
 const color = () => z.string().meta({ color: true })
 export const Config = z.object({
@@ -291,9 +292,12 @@ export const Config = z.object({
   squares: z.number().int().min(1).max(400).default(8).meta({ label: 'squares laid a frame', step: 1 }),
   /** Side of the regions (blocks) in which only a few kinds of flowers and lilies grow. */
   region: z.number().int().min(8).max(128).default(8).meta({ step: 8 }),
-  /** Top blocks that make a lawn, and a beach. */
+  /** What the places of a new island grow, and what is about its landmarks. */
+  places: Places,
+  /** Top blocks that make a lawn, and a beach, and those that are natural rock. */
   lawn: z.string().default('#core:flora_soil'),
   beach: z.string().default('#core:beach'),
+  rock: z.string().default('#core:rock'),
   /** What lies or grows there becomes: a pebble, a shell, a bush dug up, flowers dug up (one of these). */
   stoneItem: z.string().default('core:stone'),
   shellItem: z.string().default('core:shell'),
