@@ -325,6 +325,8 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.render.models.solid(model)` | the faces of a thing (`Solid`: corners in blocks, three to a triangle), to find places on it: how thick a trunk is, where a flower ends |
 | `api.render.ground.shade(x, y, z, radius, opacity)` | a soft round shadow for this frame, under a small thing that is no entity |
 
+A fish's model has `fish` instead of `layers`: a body by the outline of its species (`back`, `belly`, `wide` along its length), gills, scales, marks, fins of rays and eyes (`src/engine/models/fish.ts`; `tools/models/fish.py` writes them). A fish of `layers` swims and is caught as well. `models.still(things, { light: true })` and `models.voxel(id, { far: true })` draw its light copy.
+
 An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feelers on bones (`src/engine/models/insect.ts`; `tools/models/insects.py` writes them). Drawn by `models.voxel` it stands still; by `models.rig` every leg has bones of its own (`legR0`, `shinR0`, `footR0`). A rig's part can be `hidden` until you show it (wings under a beetle's cases) and has `turn`, how it is turned at rest. `winged: true` gives the still model the wings of the rig with the same id.
 
 ### Interface

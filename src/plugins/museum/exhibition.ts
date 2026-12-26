@@ -86,6 +86,7 @@ export function exhibition(
       model: item.model,
       long,
       water,
+      hard: p.hard,
       deep: [color.r, color.g, color.b],
       missing: !item.here,
       wish: {

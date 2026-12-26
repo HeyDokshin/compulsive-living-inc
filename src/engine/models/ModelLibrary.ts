@@ -15,6 +15,7 @@ import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { furAt } from './skinFur'
 import { leafShadow } from './leafMaterial'
+import { aFewAtATime, fishModel } from './fishMesh'
 import { insectModel, insectOnBones } from './insectMesh'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
 import { addStill, sortedMesh, type StillThing } from './still'
@@ -153,7 +154,9 @@ export class ModelLibrary {
       if (def.winged) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow, bones: false }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
-      const o = def.made ? this.made.object(id, def, pivot, opts, opts.far) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
+      const o = def.made
+        ? this.made.object(id, def, pivot, opts, opts.far)
+        : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish, opts.far)
       if (!o) return
       o.scale.setScalar(s)
       o.traverse((part) => {
@@ -208,9 +211,9 @@ export class ModelLibrary {
   /**
    * Different things standing still, drawn together: one draw per material, however many models (the things of
    * a `mesh` pack share one). Comes in when all of them are loaded. `dispose()` on the returned object's userData.
-   * `material`: all of them in one draw with this (see `addStill`).
+   * `material`: all of them in one draw with this (see `addStill`); `light`: by their light copies, where they have such.
    */
-  createStill(things: readonly StillThing[], material?: Material): Object3D {
+  createStill(things: readonly StillThing[], { material, light }: { material?: Material; light?: boolean } = {}): Object3D {
     const group = new Group()
     const merged: BufferGeometry[] = []
     let gone = false
@@ -227,10 +230,16 @@ export class ModelLibrary {
         if (!def) log.warn(`unknown model "${id}"`)
         return def && this.load(id, def)
       }),
-    ).then(() => {
+    ).then(async () => {
+      if (light)
+        await aFewAtATime(things, (t) => this.withModel(t.model, (model, def) => def.fish && this.geometries.fish(t.model, model, t.palette, def, true)))
       if (gone) return
       const of = (t: StillThing, cb: (geo: BufferGeometry, scale: number, material: Material) => void) =>
-        this.voxelGeometry(t.model, t.palette, (geo, scale, _key, own) => cb(geo, scale, own))
+        this.withModel(t.model, (model, def) => {
+          if (!light || !def.fish) return this.voxelGeometry(t.model, t.palette, (geo, scale, _key, own) => cb(geo, scale, own))
+          const { geo } = this.geometries.fish(t.model, model, t.palette, def, true)
+          cb(geo, def.scale, this.materials.of(t.model, def, geo))
+        })
       addStill(group, things, merged, of, this.material, material)
     })
     return group
@@ -454,11 +463,12 @@ export class ModelLibrary {
           }
           if (def.made) return madeModel(def)
           if (def.insect) return insectModel(def.insect, def.palette)
+          if (def.fish) return fishModel(def.fish, def.palette)
           if (def.layers) return parseLayers(def.layers, def.palette)
           if (def.plant) return plantModel(def)
           if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
           if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `made`, `insect`, `layers`, `plant`, `sdf`, `mesh` or `url`')
+          throw new Error('needs `made`, `insect`, `fish`, `layers`, `plant`, `sdf`, `mesh` or `url`')
         } catch (e) {
           log.error(`model "${id}":`, e)
           return null
@@ -569,8 +579,9 @@ export class ModelLibrary {
     def: ModelDef,
     pattern?: Pattern,
     finish?: Finish,
+    far = false,
   ): Mesh | null {
-    const { geo } = this.geometries.of(id, model, pivot, palette, def)
+    const { geo } = far && def.fish ? this.geometries.fish(id, model, palette, def, true) : this.geometries.of(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
     const material = this.materials.of(id, def, geo, pattern, palette)
     const mesh = new Mesh(geo, this.materials.finishes.get(material, finish))

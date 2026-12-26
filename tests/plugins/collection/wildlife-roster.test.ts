@@ -24,6 +24,7 @@ interface RawModel {
   palette?: Record<string, string>
   layers?: string[][]
   insect?: unknown
+  fish?: { body: unknown }
   winged?: boolean
 }
 
@@ -74,29 +75,9 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     }
   })
 
-  it('draws every stage 32 fish in one piece, each with its own outline', () => {
-    const added = fish.slice(fish.findIndex((s) => s.id === 'collection:bleak'))
-    expect(added).toHaveLength(24)
-    const outlines = new Set<string>()
-    for (const s of added) {
-      const layers = modelMap.get(s.id)!.layers!
-      const cells = new Set<string>()
-      layers.forEach((rows, y) => rows.forEach((row, z) => [...row].forEach((c, x) => c !== '.' && cells.add(`${x},${y},${z}`))))
-      outlines.add([...cells].join(' '))
-      const open = [cells.values().next().value!]
-      cells.delete(open[0]!)
-      while (open.length) {
-        const [x, y, z] = open.pop()!.split(',').map(Number) as [number, number, number]
-        for (let dx = -1; dx <= 1; dx++)
-          for (let dy = -1; dy <= 1; dy++)
-            for (let dz = -1; dz <= 1; dz++) {
-              const next = `${x + dx},${y + dy},${z + dz}`
-              if (cells.delete(next)) open.push(next)
-            }
-      }
-      expect([...cells], `${s.id}: loose voxels`).toEqual([])
-    }
-    expect(outlines.size).toBe(added.length)
+  it('gives every fish an outline of its own', () => {
+    const outlines = new Set(fish.map((s) => JSON.stringify(modelMap.get(s.model ?? s.id)!.fish!.body)))
+    expect(outlines.size).toBe(fish.length)
   })
 
   // A catch recorded, given to the museum and kept through a reload is played by the real plugins:

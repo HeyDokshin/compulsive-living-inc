@@ -26,8 +26,9 @@ export interface Place {
   deep: number
   /** How high its ground lies there. */
   ground(x: number, z: number): number
-  /** The water a fish has. */
+  /** The water a fish has, and what stands in it that a fish goes round. */
   water: Box | null
+  hard: Thing[]
 }
 
 const GLASS = 0.045
@@ -124,7 +125,7 @@ export function cases(api: PluginApi, cfg: HallConfig, origin: { x: number; z: n
       const out = Math.min(1, Math.max(0, ((x - bx) * back[0] + (z - bz) * back[1]) / deep))
       return floor + stand.high + (g ? 0.02 + g.bumps * bumps(x * 1.7, z * 1.7) + g.rise * (1 - out) ** 1.4 : 0)
     }
-    const p: Place = { stand, wall, at, rotY, long, deep, ground, water: null }
+    const p: Place = { stand, wall, at, rotY, long, deep, ground, water: null, hard: [] }
     if (stand.water) {
       const b = boxOf(p, INSET, stand.high, INSET, long - INSET, stand.high + stand.glass * stand.water.full, deep - INSET)
       // (a fish keeps over the highest of the bed's bumps; what rises to the back is out of its way at the side)
@@ -257,13 +258,13 @@ export function cases(api: PluginApi, cfg: HallConfig, origin: { x: number; z: n
     if (stand.water) flood(p)
     else if (stand.glass > 0)
       forms(wall, 'glass').shell(boxOf(p, INSET, stand.high, INSET, long - INSET, stand.high + stand.glass - 0.01, deep - INSET), CLEAR, CLEAR)
-    for (const { model, palette, at, every } of stand.things)
+    for (const { model, palette, at, every, soft } of stand.things)
       for (const [u, up, v, deg = 0, scale = 1] of at)
         for (let x = u, i = 0; x < long; x += every ?? Infinity, i++) {
           const [wx, , wz] = p.at(x, 0, v)
           // (one in a row is never quite like the next)
           const own = every ? bumps(wx * 5.3, wz * 5.3 + i) : 0.5
-          add(p, {
+          const thing: Thing = {
             model,
             palette,
             x: wx,
@@ -271,7 +272,9 @@ export function cases(api: PluginApi, cfg: HallConfig, origin: { x: number; z: n
             z: wz,
             rotY: p.rotY + (deg * Math.PI) / 180 + (own - 0.5) * (every ? 1.2 : 0),
             scale: scale * (0.85 + 0.3 * own),
-          })
+          }
+          add(p, thing)
+          if (stand.water && !soft) p.hard.push(thing)
         }
   }
   const add = (p: Place, thing: Thing) => {

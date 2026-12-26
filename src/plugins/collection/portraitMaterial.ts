@@ -7,7 +7,7 @@ export function portraitMaterial(api: PluginApi, id: string) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true })
   const def = api.registry('models').get(id)
   const wet = { value: 0.9 }
-  const sheen = def?.style === 'blocks' ? scaleSheen(T, id, def.palette, wet) : null
+  const sheen = def?.fish ? scaleSheen(wet) : null
   mat.customProgramCacheKey = () => 'catch-portrait:' + fishGait(id) + (sheen ? ':pearl' : '')
   const beat = { value: 0 }
   const sizeUniform = { value: new T.Vector3(1, 1, 1) }
