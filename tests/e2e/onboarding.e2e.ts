@@ -51,7 +51,8 @@ const talking = async (page: Page, who: string) => {
 
 // this walk measures no frames (rooms.e2e.ts does): a small window draws several times faster
 test.use({ viewport: { width: 720, height: 450 } })
-test.setTimeout(600_000)
+// (as long as the other long walks have: a runner without a GPU takes from seven minutes to more than ten)
+test.setTimeout(900_000)
 
 test('the first day: atelier, boat, welcome, the kit from the shop', async ({ page, errors }, info) => {
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
