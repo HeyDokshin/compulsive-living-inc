@@ -3,6 +3,7 @@
  * has one material is one mesh; what is tall and stands against a wall goes out of sight with it.
  */
 import type { PluginApi } from '@sdk'
+import type { Strip } from './edging'
 import { bumps, Forms, type Box, type Rgb } from './forms'
 import type { HallConfig } from './hallConfig'
 import { runFrame, type Run, type Side } from './layout'
@@ -38,6 +39,7 @@ const INSET = 0.03
 /** A plate for so many blocks of a case; its half height. */
 const PLATES = 5
 const PLATE = 0.1
+const NICHE = 0.45
 /** Light painted on the floor lies this far over it. */
 const OVER = 0.012
 
@@ -51,6 +53,8 @@ export interface Cases {
   add(p: Place, thing: Thing): void
   /** Brass plates along its plinth, with a few words about who lives there. */
   label(p: Place, model: string): void
+  /** Stripes on the floor (cells of the plan). */
+  stripes(list: readonly Strip[], look: { material: string; color: string }): void
   /** Everything is built: put it into the scene. */
   finish(): void
   update(low: (side: Side) => boolean): void
@@ -187,7 +191,8 @@ export function cases(api: PluginApi, cfg: HallConfig, origin: { x: number; z: n
     for (const y of shelves) f.bar(boxOf(p, 0.05, y0 + y - 0.06, 0.02, long - 0.05, y0 + y, deep - 0.02), color, 0.015)
     for (let i = 0; i <= long; i++) {
       const u = Math.min(long - 0.08, Math.max(0, i - 0.04))
-      f.bar(boxOf(p, u, y0, 0, u + 0.08, top - 0.12, deep), color, 0.02)
+      // (between two niches only as deep as half of them: what is in one shows from the side)
+      f.bar(boxOf(p, u, y0, 0, u + 0.08, top - 0.12, i === 0 || i === long ? deep : deep * NICHE), color, 0.02)
     }
     const b = forms(wall, `plain|${back.material}`)
     const tone = rgb(back.color)
@@ -203,15 +208,7 @@ export function cases(api: PluginApi, cfg: HallConfig, origin: { x: number; z: n
     if (w.wall) {
       const y1 = stand.high + stand.glass - RAIL
       const dark: Rgb = [far[0] * 0.55, far[1] * 0.6, far[2] * 0.7]
-      forms(wall, 'deep').quad(
-        p.at(0, stand.high, 0.02),
-        p.at(long, stand.high, 0.02),
-        p.at(long, y1, 0.02),
-        p.at(0, y1, 0.02),
-        [dark, dark, far, far],
-        undefined,
-        box,
-      )
+      forms(wall, 'deep').quad(p.at(0, stand.high, 0.02), p.at(long, stand.high, 0.02), p.at(long, y1, 0.02), p.at(0, y1, 0.02), [dark, dark, far, far], box)
     }
     if (stand.glass < cfg.lowGlass) return
     // its light on the floor before it (all round it, if it stands by itself), fading outwards
@@ -318,6 +315,14 @@ export function cases(api: PluginApi, cfg: HallConfig, origin: { x: number; z: n
       for (let i = 0; i < plates; i++) {
         const [x, y, z] = p.at((p.long * (i + 0.5)) / plates, p.stand.high / 2 - PLATE, p.deep - 0.02)
         list.push({ model, x, y, z, rotY: p.rotY })
+      }
+    },
+    stripes(list, { material, color }) {
+      const tone = rgb(color)
+      const y = F + OVER / 2
+      for (const s of list) {
+        const [x0, x1, z0, z1] = [origin.x + s.x0, origin.x + s.x1, origin.z + s.z0, origin.z + s.z1]
+        forms(null, `plain|${material}`).quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], tone)
       }
     },
     finish() {

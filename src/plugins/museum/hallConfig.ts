@@ -20,6 +20,8 @@ export const HallConfig = z
     lowGlass: z.number().min(0).max(4).default(1.2).meta({ label: 'low tank', step: 0.05 }),
     /** What stands against a wall, higher than this, goes out of sight with it when the wall is cut low. */
     lowCase: z.number().min(0).max(3).default(1.3).meta({ label: 'low case', step: 0.05 }),
+    /** The stripe woven round the carpets: so far from their edge, so wide (blocks). */
+    edging: z.object({ inset: z.number().min(0).max(0.4).default(0.1), wide: z.number().min(0).max(0.4).default(0.07) }).prefault({}),
     /** An insect that walks about: a turn of its round takes this long (s). */
     strollTime: z.number().min(2).max(120).default(26).meta({ label: 'insect stroll (s)', step: 1 }),
     /** The lamps in the cases. */

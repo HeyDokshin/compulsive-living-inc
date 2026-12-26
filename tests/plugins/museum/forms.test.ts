@@ -27,6 +27,30 @@ it('makes a bar with its edges taken off: closed, inside its box, every face loo
   }
 })
 
+it('has the grain of a bar run along it on every side, whichever way it lies', () => {
+  for (const [x1, y1, z1, long] of [
+    [3, 0.1, 0.1, 0],
+    [0.1, 3, 0.1, 1],
+    [0.1, 0.1, 3, 2],
+  ] as const) {
+    const f = new Forms()
+    f.bar({ x0: 0, y0: 0, z0: 0, x1, y1, z1 }, [1, 1, 1], 0.01)
+    const runs: number[] = []
+    for (let i = 0; i < f.index.length; i += 3) {
+      const [a, b, c] = [f.index[i]!, f.index[i + 1]!, f.index[i + 2]!]
+      for (const [p, q] of [
+        [a, b],
+        [b, c],
+      ] as const) {
+        const along = Math.abs(at(f, q).getComponent(long) - at(f, p).getComponent(long))
+        if (along > 1) runs.push(Math.abs(f.uv[q * 2]! - f.uv[p * 2]!))
+      }
+    }
+    expect(runs.length).toBeGreaterThan(6)
+    expect(Math.min(...runs)).toBeGreaterThan(1)
+  }
+})
+
 it('lays a ground as high as it is told, seen from above, and knows the box it is of', () => {
   const f = new Forms()
   f.ground(

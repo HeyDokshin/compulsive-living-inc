@@ -1,6 +1,7 @@
 import type { ResearchFacts } from '../../../src/plugins/museum/research'
 import { describe, expect, it } from 'vitest'
 import { ALL_HALL_IDS, HALL_ID } from '../../../src/plugins/museum/halls'
+import { edging } from '../../../src/plugins/museum/edging'
 import { floorBlock, parseHall, runFrame, SLOT_KINDS } from '../../../src/plugins/museum/layout'
 import { seat } from '../../../src/plugins/museum/places'
 import { Interiors, MAX_ROOM_SIZE } from '../../../src/engine/world/Interiors'
@@ -90,6 +91,16 @@ describe('museum hall plan', () => {
       expect(f.place(0, 0), `${rotY}`).toEqual({ x: back[0], z: back[1] })
       expect(f.place(0, f.deep), `${rotY}`).toEqual({ x: front[0], z: front[1] })
     }
+  })
+
+  it('runs the stripe of a carpet round its corners, on under a case and through a door', () => {
+    const plan = parseHall(['######', '#aaa.#', '#aFa.#', '#aaaa#', '##1###'], { doors: { '1': 'x' } })
+    const strips = edging(plan, new Set(['a']), 0.1, 0.1)
+    const on = (x: number, z: number) => strips.some((s) => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)
+    // at the edges, at a corner turned in, at one turned out
+    for (const [x, z] of [[1.5, 1.15], [1.15, 2.5], [3.85, 1.5], [1.15, 1.15], [3.85, 3.15], [4.5, 3.15], [4.85, 3.85]] as const) expect(on(x, z), `${x},${z}`).toBe(true) // prettier-ignore
+    // not round the case, not across the way to the door, not off the carpet
+    for (const [x, z] of [[2.5, 1.85], [1.85, 2.5], [2.5, 3.85], [4.5, 1.5], [1.05, 1.5]] as const) expect(on(x, z), `${x},${z}`).toBe(false) // prettier-ignore
   })
 
   it('rejects ragged plans and maps floors', () => {

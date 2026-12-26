@@ -48,7 +48,12 @@ compass=[C(64,64,38,'#f7efdc'),ln('M26 64A38 38 0 1 0 102 64A38 38 0 1 0 26 64Z'
 em('museum:emblem_expeditions','#dff0ea','#5fa89a',compass,'expeditions')
 house=[f('M24 58L64 28L104 58V64H24Z','#6f8fc0'),f('M32 64H96V98H32Z','#fff8e8'),f('M56 98V76Q64 66 72 76V98Z','#a8703f'),f('M38 66H46V96H38ZM82 66H90V96H82Z','#e3d6bb'),C(64,48,6,'#ffe08a'),f('M26 98H102V104H26Z','#b9a98a')]
 em('museum:emblem_lobby','#fbf3df','#c9a35c',house,'back to the lobby')
-shell=[f('M64 100C30 88 24 48 44 34Q54 26 64 32Q74 26 84 34C104 48 98 88 64 100Z','#f2b8a0'),ln('M64 98V34M62 98Q44 70 48 36M66 98Q84 70 80 36M58 98Q32 78 34 48M70 98Q96 78 94 48','#c9765a',3.5),f('M50 94H78L74 106H54Z','#e0a088')]
+ray=lambda a,r:(64+r*math.sin(math.radians(a)),92-r*math.cos(math.radians(a)))
+at='{0[0]:.1f} {0[1]:.1f}'.format
+rays=[-70,-42,-14,14,42,70]
+lobes=''.join('A11 11 0 0 1 '+at(ray(a,54 if abs(a)<60 else 44)) for a in rays[1:])
+shell=[f('M44 82H84Q88 97 75 97H53Q40 97 44 82Z','#cf8468'),f('M60 93L'+at(ray(-70,44))+lobes+'L68 93Z','#f0a98e'),
+       ln(''.join('M64 90L'+at(ray(a,47)) for a in rays[1:-1]),'#c0704f',3.5),ln('M46 74Q64 62 82 74M38 60Q64 42 90 60','#fbdccb',3),C(64,91,5,'#c0704f')]
 em('museum:emblem_museum','#fbf3df','#c9a35c',shell,"the museum's own shield")
 waves=[ln('M24 54Q34 40 44 54T64 54T84 54T104 54','#3f7fa3',8),ln('M24 74Q34 60 44 74T64 74T84 74T104 74','#5fa9c9',8),ln('M34 94Q44 82 54 94T74 94T94 94','#8fcbe0',7)]
 em('museum:emblem_tides','#fbf3df','#5f9fbd',waves,'the three chains of finds: tides, canopy, stone')

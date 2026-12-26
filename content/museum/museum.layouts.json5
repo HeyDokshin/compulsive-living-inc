@@ -10,6 +10,7 @@
 // `doors`: characters that are doors to other halls. `cases`: characters that hold those of a kind — `places`: only those that live there,
 // `stand`: what they are built as (museum.stands.json5); `behind`: characters that are the back of a case. Its places are given out in the
 // order species are listed; when there are more of them than cells, a cell has several. A new fish needs nothing here.
+// `look`: its surfaces; `edging`: the stripe woven round its carpets (the floors besides '.').
 // `room`: what the rooms kit takes for a hall as it is — `night` { ambient, warm } its light after dark, `mood` { color, tint, ambient, sun }
 // its own air at any hour, `dressing` { set } from rooms.dressing.json5, `lamps` [[x, z], …] on its walls.
 {
@@ -87,8 +88,8 @@
         '#hH..bbbbbbbbb..#',
         '#hH..bnnbbbnnb..#',
         '#hH..bbbbbbbbb..#',
-        '#hH...KKKKWWW...#',
-        '#hH...KKKKWWW...#',
+        '#hH..KKKKKWWW...#',
+        '#hH..KKKKKWWW...#',
         '#hH.............#',
         '#p.............p#',
         '#######00########',

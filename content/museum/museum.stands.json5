@@ -42,7 +42,7 @@
       id: 'museum:river', high: 0.4, glass: 1.35, bay: 3,
       body: { material: 'museum:panel', color: '#7f9fb4' }, frame: { material: 'house:painted_wood', color: '#f6f0e2' },
       ground: { material: 'landscaping:gravel', color: '#d9cfb8', bumps: 0.14 },
-      water: { near: '#74c8dc', deep: '#4aa3c4' },
+      water: { near: '#3f9fc0', deep: '#2f83a4' },
       things: [
         { model: 'museum:rocks', at: [[1.2, 0, 1, 0, 0.9], [4.6, 0, 0.8, 70, 1.1], [7.9, 0, 1.2, 150, 0.9]] },
         { model: 'museum:driftwood', at: [[2.8, 0, 1.1, 15, 0.9], [6.4, 0, 0.8, 200, 0.95]] },
@@ -127,27 +127,28 @@
       id: 'museum:clearing', high: 0.36, size: 0.62, body: { material: 'museum:panel', color: '#a9b98a' }, frame: { material: 'house:painted_wood', color: '#c9925e' }, missing: '#8a8a6c',
       ground: { material: 'core:dirt', color: '#d0a878', bumps: 0.1 },
       things: [
-        { model: 'museum:grass', at: [[0.4, 0, 0.5, 0, 0.8], [3.6, 0, 1.6, 90, 0.8], [2, 0, 0.3, 40, 0.7]] },
-        { model: 'meadow:weed', at: [[3.6, 0, 0.4, 0, 0.9], [0.4, 0, 1.6, 60, 0.8]] },
+        { model: 'museum:grass', at: [[0.3, 0, 0.35, 0, 0.8], [4.6, 0, 1.75, 90, 0.8], [2.1, 0, 0.3, 40, 0.7]] },
+        { model: 'meadow:weed', at: [[4.7, 0, 0.35, 0, 0.9], [0.35, 0, 1.75, 60, 0.8]] },
+        { model: 'expeditions:mushroom', at: [[3.95, 0, 0.35, 20, 0.4], [2.02, 0, 1.75, 100, 0.32]] },
       ],
       perches: [
-        { at: [0.6, 0, 0.7, 20, 0.95], on: 'museum:slab', top: 0.14 },
-        { at: [1.55, 0.02, 0.6, -20], roam: 0.16 },
-        { at: [2.6, 0, 0.65, 30, 0.9], on: 'museum:log', top: 0.32 },
-        { at: [3.5, 0.02, 0.8, -40], roam: 0.12 },
-        { at: [1.05, 0.02, 1.55, 0], roam: 0.08 },
-        { at: [1.8, 0, 1.45, -15, 1], on: 'museum:slab', top: 0.14 },
-        { at: [2.7, 0.02, 1.5, 25], roam: 0.16 },
-        { at: [3.35, 0, 1.45, -10, 0.8], on: 'museum:slab', top: 0.11 },
-        { at: [0.35, 0.02, 1.15, 60], roam: 0.06 },
-        { at: [2.45, 0.02, 1.12, -60], roam: 0.08 },
-        { at: [3.1, 0.02, 1.1, 10], roam: 0.1 },
+        { at: [0.75, 0, 0.6, 20, 0.95], on: 'museum:slab', top: 0.14 },
+        { at: [1.65, 0.02, 0.55, -20], roam: 0.14 },
+        { at: [2.95, 0, 0.5, 30, 0.9], on: 'museum:log', top: 0.32 },
+        { at: [4.2, 0.02, 0.75, -40], roam: 0.12 },
+        { at: [0.5, 0.02, 1.25, 30], roam: 0.06 },
+        { at: [1.45, 0, 1.4, -15, 1], on: 'museum:slab', top: 0.14 },
+        { at: [2.4, 0.02, 1.5, 25], roam: 0.14 },
+        { at: [3.35, 0, 1.45, -10, 0.85], on: 'museum:slab', top: 0.12 },
+        { at: [4.3, 0.02, 1.5, 15], roam: 0.12 },
+        { at: [2.3, 0.02, 0.98, -60], roam: 0.05 },
+        { at: [3.55, 0.02, 0.98, 10], roam: 0.05 },
       ],
     },
     {
       id: 'museum:shore', high: 0.36, glass: 0.34, size: 0.66, bay: 3, body: { material: 'museum:panel', color: '#a9b98a' }, frame: { material: 'house:painted_wood', color: '#c9925e' }, missing: '#7f9a92',
-      ground: { material: 'core:sand', color: '#a89a78', bumps: 0.05, rise: 0 },
-      water: { near: '#8fd0d0', deep: '#4f9f9c', full: 0.62 },
+      ground: { material: 'core:sand', color: '#7fb0a4', bumps: 0.05, rise: 0 },
+      water: { near: '#7ccfd0', deep: '#3f9296', full: 0.62 },
       things: [
         { model: 'museum:rushes', at: [[2.6, 0, 0.4, 0, 0.8], [0.3, 0, 0.4, 90, 0.65]] },
         { model: 'museum:rocks', at: [[1.5, 0, 1.7, 0, 0.5], [2.7, 0, 1.6, 90, 0.55]] },
@@ -176,7 +177,7 @@
 
     // --- old things, the islets' finds
     {
-      id: 'museum:plinth', high: 0.82, size: 0.86, turn: 0, body: { material: 'museum:panel', color: '#b98258' }, missing: '#a89a94',
+      id: 'museum:plinth', high: 0.82, size: 0.86, turn: 0, body: { material: 'museum:panel', color: '#b98258' }, missing: '#93849c',
       things: [{ model: 'museum:velvet', at: [[0.5, 0, 0.5]], every: 1 }],
     },
     {
@@ -195,7 +196,7 @@
       perches: [{ at: [0.52, 0, 0.55, 15, 0.72], on: 'museum:slab', top: 0.1 }],
     },
     {
-      id: 'museum:in_velvet', high: 0.02, glass: 0.93, bay: 1, size: 0.62, turn: 14, frame: { material: 'house:painted_wood', color: '#f2e6cc' }, missing: '#b0a0a8',
+      id: 'museum:in_velvet', high: 0.02, glass: 0.93, bay: 1, size: 0.62, turn: 14, frame: { material: 'house:painted_wood', color: '#f2e6cc' }, missing: '#a092aa',
       things: [{ model: 'museum:velvet', at: [[0.5, 0, 0.5, 0, 0.92]] }],
     },
   ],

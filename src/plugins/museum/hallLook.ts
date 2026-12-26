@@ -92,6 +92,8 @@ export const LayoutSchema = z.looseObject({
       door: Surface.default({ material: 'core:wood', color: '#c58e5e' }),
       curtain: Surface.default({ material: 'museum:carpet', color: '#d47a86' }),
       mat: Surface.default({ material: 'museum:carpet', color: '#d08a66' }),
+      /** The stripe round the carpets (the floors besides '.'). */
+      edging: Surface.default({ material: 'museum:carpet', color: '#f0dcae' }),
       desk: Surface.default({ material: 'museum:panel', color: '#b98258' }),
       deskTop: Surface.default({ material: 'core:wood', color: '#e2b47e' }),
       floors: z.record(z.string(), Surface).default({

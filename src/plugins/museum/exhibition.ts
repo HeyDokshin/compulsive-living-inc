@@ -6,7 +6,9 @@ import type { PluginApi } from '@sdk'
 import { SittingInsect } from '@shared/insectSits'
 import { cases, type Place, type Thing } from './cases'
 import { bumps } from './forms'
+import { edging } from './edging'
 import type { HallConfig } from './hallConfig'
+import type { LayoutDef } from './hallLook'
 import type { HallPlan, Run, Side, SlotKind } from './layout'
 import { shoal, type FishHere, type Shoal } from './shoal'
 import { PLAIN, type StandDef } from './stands'
@@ -59,6 +61,7 @@ export function exhibition(
   /** Who is at a cell of a case, one round after another. */
   who: (of: string, cell: number) => readonly Item[],
   plaque: string,
+  look: LayoutDef['look'],
 ): Exhibition {
   const T = api.render.three
   const now = { uClock: { value: 0 }, uLit: { value: cfg.tankLight.day } }
@@ -189,6 +192,7 @@ export function exhibition(
     })
   }
   for (const run of plan.runs) build(run)
+  built.stripes(edging(plan, new Set(Object.keys(look.floors).filter((c) => c !== '.')), cfg.edging.inset, cfg.edging.wide), look.edging)
 
   let gone = false
   const owned: Obj[] = []
