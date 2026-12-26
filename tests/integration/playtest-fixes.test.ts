@@ -7,6 +7,7 @@ import type { ComponentChildren, VNode } from 'preact'
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Interactions } from '../../src/engine/interact/Interactions'
+import { t } from '../../src/engine/i18n/i18n'
 import type { Entity } from '../../src/engine/types'
 import crafting from '../../src/plugins/crafting'
 import garden from '../../src/plugins/garden'
@@ -46,17 +47,22 @@ describe('the island board (HEY-152)', () => {
     fill(me, { id: 't:brick', count: 18 })
     const state = signal({ day: 100, tasks: [], talked: [], bonus: false, points: 50, stats: {}, achievements: {}, projects: {} } as QuestState)
     const bricks = { id: 'quests:bricks', item: 't:brick', count: 5, cost: 30 } as RewardDef
-    const board = mount(Board, {
+    const board = {
       api: g.given(),
       cfg: { bonus: 10 },
       state,
       touch: () => {},
       catalog: () => [bricks],
       roll: () => {},
-    } as unknown as Parameters<typeof Board>[0])
-    button(board.render(), 'Каталог')()
-    // the reward's slot: the one that shows the brick
-    button(board.render(), 't:brick')()
+    } as unknown as Parameters<typeof Board>[0]
+    const sheet = mount(Board, board)
+    // (the tabs stand at the end of the heading)
+    const heading = [...walk(sheet.render())].find((v) => v.props.end)!
+    button(heading.props.end as ComponentChildren, t('qb.catalog'))()
+    // the open tab's own component, and in it the row of the brick
+    const tab = [...walk(sheet.render())].find((v) => v.props.catalog)!
+    const rows = [...walk(mount(tab.type as unknown as typeof Board, board).render())]
+    ;(rows.find((v) => v.props.name === 't:brick')!.props.onUse as () => void)()
     expect(state.value.points).toBe(20)
     expect(g.inv.count(me, 't:brick')).toBe(20)
     expect(g.drops()).toEqual([{ id: 't:brick', count: 3 }])

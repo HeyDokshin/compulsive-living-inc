@@ -17,7 +17,6 @@ export const UI_CSS = /* css */ `
   --ui-text-soft: #5a4d43;
   --ui-bad: #a3361b;
   --ui-accent: #7a50dd;
-  --ui-gold: #f5c358;
   --ui-spring: cubic-bezier(.3, 1.4, .5, 1);
   --ui-zoom: 1;
   /* a hundredth of the window in the interface's own pixels (plain vw and vh are zoomed with it) */

@@ -1,6 +1,6 @@
 /**
- * The phone (Q): the home screen with the apps and the notifications behind the bell. The player puts it away
- * with Q or Esc (specs use dismiss()). An app (the milestones too) opens a window of its own.
+ * The phone (Q): the home screen with the apps and the notifications behind the bell. A bare
+ * window: it has no cross, the player puts it away with Q or Esc (specs use dismiss()).
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'

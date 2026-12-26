@@ -1,15 +1,16 @@
 // What the island market buys and how much the price swings over the week (amplitude: 0.3 → ±30%).
+// `item`: the thing whose picture stands for the kind.
 // An item belongs to the first category whose tag it has; items with no category sell at their price.
 {
   entries: [
-    { id: 'economy:fish', name: 'Рыба', icon: 'fish', tag: '#collection:fish', amplitude: 0.35 },
-    { id: 'economy:bugs', name: 'Насекомые', icon: 'butterfly', tag: '#collection:bugs', amplitude: 0.35 },
-    { id: 'economy:fossils', name: 'Окаменелости', icon: 'fossil', tag: '#collection:fossils', amplitude: 0.15 },
-    { id: 'economy:minerals', name: 'Минералы', icon: 'gem', tag: '#collection:minerals', amplitude: 0.2 },
-    { id: 'economy:fruit', name: 'Фрукты', icon: 'apple', tag: '#core:fruits', amplitude: 0.3 },
-    { id: 'economy:flowers', name: 'Цветы', icon: 'flower', tag: '#garden:flowers', amplitude: 0.3 },
-    { id: 'economy:materials', name: 'Материалы', icon: 'log', tag: '#core:materials', amplitude: 0.25 },
-    { id: 'economy:beach', name: 'Находки с пляжа', icon: 'shell', tag: '#core:beach_finds', amplitude: 0.3 },
-    { id: 'economy:decor', name: 'Поделки', icon: 'chair', tag: '#decor:pieces', amplitude: 0.2 },
+    { id: 'economy:fish', item: 'collection:perch', name: 'Рыба', icon: 'fish', tag: '#collection:fish', amplitude: 0.35 },
+    { id: 'economy:bugs', item: 'collection:apollo', name: 'Насекомые', icon: 'butterfly', tag: '#collection:bugs', amplitude: 0.35 },
+    { id: 'economy:fossils', item: 'collection:ammonite', name: 'Окаменелости', icon: 'fossil', tag: '#collection:fossils', amplitude: 0.15 },
+    { id: 'economy:minerals', item: 'minerals:agate', name: 'Минералы', icon: 'gem', tag: '#collection:minerals', amplitude: 0.2 },
+    { id: 'economy:fruit', item: 'core:apple', name: 'Фрукты', icon: 'apple', tag: '#core:fruits', amplitude: 0.3 },
+    { id: 'economy:flowers', item: 'garden:tulip_red', name: 'Цветы', icon: 'flower', tag: '#garden:flowers', amplitude: 0.3 },
+    { id: 'economy:materials', item: 'core:wood', name: 'Материалы', icon: 'log', tag: '#core:materials', amplitude: 0.25 },
+    { id: 'economy:beach', item: 'core:shell', name: 'Находки с пляжа', icon: 'shell', tag: '#core:beach_finds', amplitude: 0.3 },
+    { id: 'economy:decor', item: 'decor:armchair_green', name: 'Поделки', icon: 'chair', tag: '#decor:pieces', amplitude: 0.2 },
   ],
 }

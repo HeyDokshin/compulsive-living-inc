@@ -4,6 +4,7 @@
  * Showers are data (content/sky/sky.showers.json5); everything follows from the island and the date.
  */
 import { definePlugin, registerStrings, t, z, type PluginApi, type RegistryEntry } from '@sdk'
+import { dayOf } from '@shared/days'
 import { darkness, goldenAt, nightOf, pickGlow, roll, showerOn, type Shower } from './events'
 import { moonlight, seaGlowTonight } from './moon'
 
@@ -24,9 +25,13 @@ declare module '@sdk' {
 }
 
 registerStrings('ru', {
+  'sky.shower.name': 'Звездопад',
+  'sky.shower.note': 'Ясной ночью загадайте желание.',
   'sky.shower': 'Сегодня ночью звездопад — если тучи не помешают.',
 })
 registerStrings('en', {
+  'sky.shower.name': 'Shooting stars',
+  'sky.shower.note': 'Make a wish on a clear night.',
   'sky.shower': 'Shooting stars tonight, if the clouds let us see them.',
 })
 
@@ -99,7 +104,7 @@ export default definePlugin({
   id: 'sky',
   version: '0.1.0',
   description: 'Небо: рассветы и закаты, тени облаков, звездопады',
-  optionalDependsOn: ['weather', 'daily'],
+  optionalDependsOn: ['weather', 'daily', 'calendar'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -194,6 +199,27 @@ export default definePlugin({
     api.events.on('interior:changed', () => meteors.clear())
     api.config.onChange(() => (glowKey = ''))
 
+    api.findRegistry('calendar:events')?.register({
+      id: 'sky:showers',
+      order: 25,
+      events: (from, to) => {
+        const on = (day: number) => {
+          const { month, day: d } = dayOf(day)
+          return showerOn(showers.all(), month, d)
+        }
+        const out = []
+        for (let day = from; day <= to; day++) {
+          const shower = on(day)
+          if (!shower || (day > from && on(day - 1))) continue
+          let start = day
+          let end = day
+          while (on(start - 1)) start--
+          while (on(end + 1)) end++
+          out.push({ id: `sky:shower:${start}`, name: t('sky.shower.name'), note: t('sky.shower.note'), icon: 'star', color: '#1f7f98', from: start, to: end })
+        }
+        return out
+      },
+    })
     api.findRegistry('daily:sections')?.register({
       id: 'sky:tonight',
       order: 11,

@@ -42,12 +42,6 @@ export const PHONE_CSS = `
 .cl-note-words { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; overflow-wrap: anywhere; }
 .cl-note-words small { font-size: 13px; font-weight: 700; color: var(--sh-soft); }
 
-/* the milestones: how many of all by the title, a star for every step over its picture */
-.cl-heading-note { margin-left: 8px; font-size: 18px; font-weight: 800; letter-spacing: 0; color: var(--sh-soft); }
-.cl-stars { display: flex; gap: 1px; }
-.cl-tile:has(.cl-stars) { padding-top: 36px; }
-.cl-tile-mark:has(.cl-stars) { left: 0; right: 0; display: grid; justify-items: center; }
-
 /* the HUD's own: the same phone, small, leaning in the corner; its apps are dabs of colour */
 .cl-phone-button { position: relative; pointer-events: auto; border: 0; background: none; padding: 4px 6px; cursor: pointer; outline: none; }
 .cl-phonebtn-body { display: flex; flex-direction: column; gap: 5px; width: 54px; height: 88px; padding: 9px 8px; border-radius: 18px; transform: rotate(-5deg); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }

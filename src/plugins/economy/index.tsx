@@ -23,6 +23,7 @@ import {
 } from '@sdk'
 import { setupLid } from './lid'
 import { categoryOf, demand, formatDemand } from './market'
+import { MarketBoard } from './marketBoard'
 import english from './economy.en.json'
 
 // English under the Russian text: the groups of goods on the market
@@ -54,6 +55,8 @@ export interface Wallet {
 export interface MarketCategoryDef extends RegistryEntry {
   name: string
   icon: string
+  /** The thing whose picture stands for the whole kind (without one, its `icon`). */
+  item?: string
   tag: string
   amplitude: number
 }
@@ -152,7 +155,8 @@ export default definePlugin({
       z.looseObject({
         id: z.string(),
         name: z.string(),
-        icon: z.string().default('•'),
+        icon: z.string().default('coin'),
+        item: z.string().optional(),
         tag: z.string(),
         amplitude: z.number().min(0).max(0.95).default(0.3),
       }),
@@ -169,7 +173,12 @@ export default definePlugin({
       },
     }
     api.services.provide('economy:market', market)
-    api.ui.window({ id: 'economy:market', title: 'Цены дня', component: () => <MarketBoard market={market} period={cfg.marketPeriod} /> })
+    api.ui.window({
+      id: 'economy:market',
+      title: 'Цены дня',
+      sheet: 'narrow',
+      component: () => <MarketBoard api={api} market={market} period={cfg.marketPeriod} />,
+    })
 
     // quiet: shows when the bells change (and while the phone is out)
     api.ui.slot(
@@ -410,45 +419,6 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
       {cfg.keepUndonated && museum && (
         <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('«Продать всё» не трогает то, чего ещё нет в музее.')}</div>
       )}
-    </div>
-  )
-}
-
-/** Today's prices with the last days as little bars. */
-function MarketBoard({ market, period }: { market: Market; period: number }) {
-  const days = Array.from({ length: period }, (_, i) => period - 1 - i) // oldest first
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: 'min(440px, 86vw)' }}>
-      {market.categories().map((c) => {
-        const today = market.demand(c)
-        return (
-          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ width: '24px', textAlign: 'center' }}>{c.icon}</span>
-            <span style={{ flex: 1, fontWeight: 700 }}>{t(c.name)}</span>
-            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '2px', height: '22px' }}>
-              {days.map((d) => {
-                const m = market.demand(c, d)
-                return (
-                  <span
-                    key={d}
-                    title={formatDemand(m)}
-                    style={{
-                      width: '6px',
-                      height: `${Math.round(6 + (m - 0.5) * 16)}px`,
-                      borderRadius: '2px',
-                      background: d === 0 ? 'var(--ui-accent)' : 'var(--ui-line)',
-                    }}
-                  />
-                )
-              })}
-            </span>
-            <span style={{ width: '56px', textAlign: 'right', fontWeight: 800, color: today >= 1 ? 'var(--ui-accent)' : 'var(--ui-text-soft)' }}>
-              {formatDemand(today)}
-            </span>
-          </div>
-        )
-      })}
-      <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('Столбики — цены за последние дни. Цены меняются каждое утро.')}</div>
     </div>
   )
 }

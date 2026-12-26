@@ -25,6 +25,7 @@ import { setupLineup } from './lineup'
 import { defineRegistries } from './registries'
 import { giftOf, rollsFor } from './rolls'
 import { setupRoutine } from './routine'
+import { setupDays } from './days'
 import { befriend, endings, hearts } from './talk'
 import { Talk } from './talkUi'
 import type { Memory, Resident, VillagerDef, VillagerState } from './types'
@@ -54,6 +55,7 @@ export default definePlugin({
     'mail',
     'minimap',
     'rating',
+    'calendar',
   ],
 
   setup(api) {
@@ -285,6 +287,25 @@ export default definePlugin({
       brains.clear()
     })
 
+    /** Those one of whom moves in when the day for it comes. */
+    const nextOnes = () => {
+      const living = Object.keys(state.value.residents)
+      const first = firstOnes()
+      const firstIds = api.hooks.run('villagers:first', [], NO_CTX)
+      const others = newcomers().filter((v) => !firstIds.includes(v.id))
+      const firstHere = living.filter((id) => firstIds.includes(id)).length
+      const turn = nextArrival({
+        firstHere,
+        othersHere: living.length - firstHere,
+        firstWaiting: first.length,
+        // (with tourists about, the others move in when asked to)
+        othersWaiting: tourists.active() ? 0 : others.length,
+        room: living.length < cfg.maxResidents,
+        firstOverLimit: cfg.firstOverLimit && living.length < cfg.mostResidents,
+      })
+      return turn === 'first' ? first : turn === 'other' ? others : []
+    }
+
     // Days go by: newcomers, leavers.
     api.events.on('time:day', ({ dayIndex, catchUp }) => {
       const st = state.value
@@ -297,20 +318,7 @@ export default definePlugin({
       morningPost()
       const living = Object.entries(st.residents)
       if (state.value.nextArrival >= 0 && dayIndex >= state.value.nextArrival) {
-        const first = firstOnes()
-        const firstIds = api.hooks.run('villagers:first', [], NO_CTX)
-        const others = newcomers().filter((v) => !firstIds.includes(v.id))
-        const firstHere = living.filter(([id]) => firstIds.includes(id)).length
-        const turn = nextArrival({
-          firstHere,
-          othersHere: living.length - firstHere,
-          firstWaiting: first.length,
-          // (with tourists about, the others move in when asked to)
-          othersWaiting: tourists.active() ? 0 : others.length,
-          room: living.length < cfg.maxResidents,
-          firstOverLimit: cfg.firstOverLimit && living.length < cfg.mostResidents,
-        })
-        const all = turn === 'first' ? first : turn === 'other' ? others : []
+        const all = nextOnes()
         const skinned = all.filter((v) => v.skin)
         const from = skinned.length ? skinned : all
         const v = from[Math.floor(api.random() * from.length)]
@@ -570,6 +578,7 @@ export default definePlugin({
       moveIn,
       voice,
     })
+    setupDays(api, { defs, state, expected: () => nextOnes().length > 0, tourists: tourists.active, stay: cfg.tourists.stay })
   },
 })
 

@@ -9,7 +9,8 @@
  * the `events:choices` hook (plugin `festivals` tells a festival's story this way).
  */
 import { definePlugin, type Entity, type RegistryEntry, ringSearch, signal, z, registerStrings, t } from '@sdk'
-import { phaseOf, yearOf, type When } from './calendar'
+import { nextRun, phaseOf, yearOf, type Run, type When } from './calendar'
+import { aboutOf, setupDays } from './days'
 import english from './events.en.json'
 import { GuestTalk } from './guestTalk'
 
@@ -23,6 +24,9 @@ export interface EventDef extends RegistryEntry, When {
   hours: [number, number]
   decor: Array<{ piece: string; variant: string; dx: number; dz: number }>
   shop: Array<{ item: string; price: number }>
+  /** Its sign and its colour in the calendar. */
+  icon: string
+  color: string
 }
 
 export interface GuestDef extends RegistryEntry {
@@ -52,6 +56,10 @@ export interface EventsNow {
   phase(id?: string): EventPhase | null
   /** The year of the current or the latest festival `id` (a window over the new year is one year's). */
   year(id: string): number
+  /** The days of festival `id`: those going on, or the next ones (null: there is no such festival). */
+  days(id: string): Run | null
+  /** What is said of it (its `note`) beside its name: without the name it begins with. */
+  about(id: string): string
   /** The guest, while they stand on the plaza. */
   guest(): Entity | undefined
 }
@@ -96,7 +104,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Праздники по календарю: гости на площади, особые лавки, украшения',
   dependsOn: ['items', 'decor', 'characters'],
-  optionalDependsOn: ['economy', 'quests', 'villagers', 'daily', 'cutscene'],
+  optionalDependsOn: ['economy', 'quests', 'villagers', 'daily', 'cutscene', 'calendar'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -115,6 +123,8 @@ export default definePlugin({
         hours: z.tuple([z.number(), z.number()]).default([8, 20]),
         decor: z.array(z.object({ piece: z.string(), variant: z.string(), dx: z.number(), dz: z.number() })).default([]),
         shop: z.array(z.object({ item: z.string(), price: z.number().int().min(0) })).default([]),
+        icon: z.string().default('flag'),
+        color: z.string().default('#7a50dd'),
       }),
     )
     const guests = api.createRegistry<GuestDef>(
@@ -242,6 +252,14 @@ export default definePlugin({
         const day = dayNow()
         return ev ? yearOf(ev, day, api.engineConfig.time.hemisphere) : day.year
       },
+      days: (id) => {
+        const ev = calendar.get(id)
+        return ev ? nextRun(ev, api.time.dayIndex, api.engineConfig.time.hemisphere) : null
+      },
+      about: (id) => {
+        const ev = calendar.get(id)
+        return ev ? aboutOf(ev) : ''
+      },
       guest: () => {
         for (const e of guestQuery) return e
         return undefined
@@ -307,9 +325,11 @@ export default definePlugin({
       order: 5,
       line: () => {
         const ev = today()
-        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}`, today: true } : null
+        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${aboutOf(ev)}`, today: true } : null
       },
     })
+
+    setupDays(api, calendar, guests)
 
     api.commands.register({
       name: 'event',

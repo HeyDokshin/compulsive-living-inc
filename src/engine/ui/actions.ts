@@ -5,10 +5,10 @@ import type { Dir } from './focus'
 import type { IconName } from './iconSet'
 
 /** The gamepad's four, everywhere the same: B does it, A goes back; Y and X are the sheet's own; the d-pad ('pad'); + ('start') says that all is done. */
-export type ActionButton = 'go' | 'y' | 'x' | 'pad' | 'start'
+export type ActionButton = 'go' | 'y' | 'x' | 'pad' | 'start' | 'back'
 
 export interface SheetAction {
-  /** 'go' does what a press on the chosen thing does (no `run` needed). */
+  /** 'go' does what a press on the chosen thing does (no `run` needed); 'back' only says where the way back leads now (the window's `onBack` goes there). */
   button: ActionButton
   label: string
   /** A picture that says it without words, for a phone held upright. */
@@ -20,7 +20,7 @@ export interface SheetAction {
   turn?: (dir: Dir) => void
 }
 
-export const PAD_OF: Record<ActionButton | 'back', string> = { go: 'Pad1', back: 'Pad0', y: 'Pad3', x: 'Pad2', pad: '✚', start: 'Pad9' }
+export const PAD_OF: Record<ActionButton, string> = { go: 'Pad1', back: 'Pad0', y: 'Pad3', x: 'Pad2', pad: '✚', start: 'Pad9' }
 
 /** What turns a 'pad' action. */
 const TURNS: Record<string, Dir> = { Pad12: 'up', Pad13: 'down', Pad14: 'left', Pad15: 'right', PageUp: 'left', PageDown: 'right' }

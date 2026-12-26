@@ -10,6 +10,7 @@ import { catchFlow } from './catchFlow'
 import { installCatchWindow } from './catchWindow'
 import english from './species.en.json'
 import windows from './collection.en.json'
+import { setupDays } from './days'
 import { describeHours, describeMonths, habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
 
 export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
@@ -124,7 +125,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Коллекции: виды рыб, насекомых и окаменелостей, энциклопедия',
   dependsOn: ['items'],
-  optionalDependsOn: ['weather', 'daily', 'museum'],
+  optionalDependsOn: ['weather', 'daily', 'museum', 'calendar'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -234,6 +235,7 @@ export default definePlugin({
       },
     }
     api.services.provide('collection:catalog', catalog)
+    setupDays(api, all, (id) => caught.has(id))
 
     api.save.register<Record<string, number>>({
       version: 1,

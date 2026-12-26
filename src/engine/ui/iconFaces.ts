@@ -33,6 +33,7 @@ export const FEELINGS = {
 export const FEELING_EMOJI = {
   '👋': 'hand',
   '😄': 'smile',
+  '😊': 'smile',
   '🙂': 'smile',
   '👏': 'clap',
   '❗': 'wow',

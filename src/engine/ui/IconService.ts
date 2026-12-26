@@ -35,10 +35,18 @@ export class IconService {
 
   /** `px`: a larger picture than a cell's (a thing being looked at). */
   item(id: string, px?: number): Promise<string> {
-    const key = px ? `${id}@${px}` : id
+    return this.kept(px ? `${id}@${px}` : id, () => this.draw(id, px))
+  }
+
+  /** A model by itself, `px` wide: what stands on the island and is no thing one carries (a fountain, a pier). */
+  model(ref: string, px: number): Promise<string> {
+    return this.kept(`model:${ref}@${px}`, async () => (await this.render?.(ref, undefined, 'iso', px)) ?? paintDotIcon('#cccccc'))
+  }
+
+  private kept(key: string, draw: () => Promise<string>): Promise<string> {
     let p = this.cache.get(key)
     if (!p) {
-      p = this.draw(id, px).catch((e) => {
+      p = draw().catch((e) => {
         if (this.cache.get(key) === p) this.cache.delete(key)
         throw e
       })

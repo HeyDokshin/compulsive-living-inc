@@ -130,6 +130,7 @@ export { waterCharacter, waterCharacterSteps, sampleWaterFlow, type WaterCharact
 export type { WaterContact } from '../engine/render/waterField'
 export { islandMap, jitter, PLACE_KINDS, PlaceFinder, type IslandMap, type Place, type PlaceKind, type WaterKind } from '../engine/world/places'
 export { findPath, lineWalkable, type Cell, type PathOptions } from '../engine/world/path'
+export { sayDay, sayDays } from '../engine/i18n/days'
 export { formatNumber, locale, localeTag, phrase, registerStrings, t, tn, type Locale } from '../engine/i18n/i18n'
 export type { PathSpec } from '../engine/world/WalkService'
 export { bankLean, bankOut, bankRun, clearOfLand, type BankLean, type BankRun, type LandCells } from '../engine/world/land/bank'

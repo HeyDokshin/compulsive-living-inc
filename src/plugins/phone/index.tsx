@@ -1,25 +1,20 @@
 /**
  * The phone: a pocket menu (Q, or the button by the clock) with apps for everything the HUD no
  * longer shows — pockets, the map, milestones, tasks, the encyclopedia, prices, the wardrobe…
- * Apps are data (content/phone/phone.apps.json5): an app opens a window — another plugin's, or the
- * milestones, which are the phone's own. While the phone is out, the quiet parts of the HUD show (bells,
+ * Apps are data (content/phone/phone.apps.json5): an app opens another plugin's
+ * window. While the phone is out, the quiet parts of the HUD show (bells,
  * leaves, weather). News (`api.ui.notify`: achievements, tasks, letters…) waits behind the bell, on a
  * screen of its own; the button and the bell count the unread ones, and they are read once that
  * screen was looked at. An app can also show only while something waits in it (`waiting`), with the number on
  * its tile: that is how missed balloon gifts and bottles are collected without the console.
  */
 import { registerStrings, definePlugin, t, signal, z, type RegistryEntry } from '@sdk'
-import { Milestones } from './milestones'
 import { Phone, PhoneButton, type Screen } from './phone'
 
 registerStrings('en', {
   Телефон: 'Phone',
   Карта: 'Map',
   Вехи: 'Milestones',
-  '{n} из {total}': '{n} of {total}',
-  'Пока здесь пусто.': 'Nothing here yet.',
-  'Все пройдены': 'All reached',
-  'К заданиям': 'To the tasks',
   Открыть: 'Open',
   Задания: 'Tasks',
   Атлас: 'Atlas',
@@ -103,7 +98,6 @@ export default definePlugin({
       },
       component: () => <Phone api={api} apps={apps} screen={screen} />,
     })
-    api.ui.window({ id: 'phone:milestones', title: 'Вехи', sheet: 'full', component: () => <Milestones api={api} /> })
     // the HUD shows its quiet parts beside the phone while it is out
     api.events.on('ui:opened', ({ id }) => void (api.ui.peek.value = id === WINDOW))
     api.events.on('ui:closed', ({ id }) => {

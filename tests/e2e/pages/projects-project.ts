@@ -10,7 +10,10 @@ export class ProjectsProjectPage extends WindowPage {
   readonly stages: Locator
   readonly progress: Locator
   readonly blockedNotice: Locator
+  /** The action under the sheet: gives what is chosen. */
   readonly giveButtons: Locator
+  /** What may be given, a row each. */
+  readonly ways: Locator
 
   constructor(page: Page) {
     super(page, 'projects:project', 'Общий проект')
@@ -19,6 +22,7 @@ export class ProjectsProjectPage extends WindowPage {
     this.progress = this.dialog.getByRole('progressbar')
     this.blockedNotice = this.dialog.getByRole('alert')
     this.giveButtons = this.dialog.getByRole('button', { name: /^Внести / })
+    this.ways = this.dialog.getByRole('list').getByRole('button')
   }
 
   /** The tab of a project, by its title. */
@@ -31,12 +35,13 @@ export class ProjectsProjectPage extends WindowPage {
   }
 
   async give(nth = 0): Promise<void> {
-    await this.giveButtons.nth(nth).click()
+    await this.ways.nth(nth).hover()
+    await this.giveButtons.click()
   }
 
   override async assertOpen(): Promise<void> {
     await super.assertOpen()
-    await expect(this.closeButton, "the project's window should have its cross").toBeVisible()
+    await expect(this.closeButton, "the project's window should say how to close it").toBeVisible()
   }
 
   async assertProjectChosen(): Promise<void> {
@@ -53,7 +58,7 @@ export class ProjectsProjectPage extends WindowPage {
   }
 
   async assertProgress(given: number): Promise<void> {
-    await expect(this.progress, `the stage should have ${given} gathered`).toHaveAttribute('aria-valuenow', String(given))
+    await expect(this.dialog, `the stage should have ${given} gathered`).toContainText(new RegExp(`(^|\\D)${given}/\\d`))
   }
 
   async assertBlocked(): Promise<void> {

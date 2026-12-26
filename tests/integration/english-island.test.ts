@@ -205,10 +205,31 @@ describe('an English player reads', () => {
     expect(russian(words)).toEqual([])
   })
 
-  it('the milestones of the phone', () => {
-    const words = said(drawn(g, 'phone:milestones').render())
+  it('the milestones', () => {
+    const words = said(drawn(g, 'quests:milestones').render())
     expect(words).toContain('Angler')
     expect(words).toContain('Milestones')
+    expect(russian(words)).toEqual([])
+  })
+
+  it('the board, the prices, the festivals and the project', () => {
+    windowOf(g, 'projects:project')
+    const { select, choices } = (windowOf(g, 'projects:project').component() as VNode<Loose>).props
+    for (const project of choices) {
+      select(project)
+      expect(russian(said(drawn(g, 'projects:project').render()))).toEqual([])
+    }
+    for (const id of ['quests:board', 'economy:market', 'festivals:journal']) {
+      const words = said(drawn(g, id).render())
+      expect(words.length, id).toBeGreaterThan(10)
+      expect(russian(words), id).toEqual([])
+    }
+  })
+
+  it('all that the calendar tells of a year', () => {
+    const { collect, start } = (windowOf(g, 'calendar:month').component() as VNode<Loose>).props
+    const words = (collect(start, start + 365) as Array<{ name: string; note?: string }>).flatMap((e) => [e.name, e.note ?? ''])
+    expect(words.length).toBeGreaterThan(100)
     expect(russian(words)).toEqual([])
   })
 

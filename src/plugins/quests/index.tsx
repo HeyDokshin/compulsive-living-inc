@@ -7,9 +7,12 @@
 import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry, signal, type Signal, t, ui, z, registerStrings } from '@sdk'
 import { playTune } from '@shared/tune'
 import { Board } from './board'
+import { milestonesWindow } from './milestones'
+import { setupDays } from './days'
 import { advance, pickTasks, tierOf, type DailyTask, type TaskTemplate } from './logic'
 import { boardPalette, setupNotices } from './notices'
 import english from './quests.en.json'
+import './strings'
 
 // English under the Russian text: achievements, daily tasks and island projects
 registerStrings('en', english)
@@ -24,7 +27,10 @@ export interface AchievementDef extends RegistryEntry {
   stat: string
   tiers: number[]
   points: number[]
+  /** The thing whose picture it has; without one its `icon` stands on a field of its `color`. */
+  item?: string
   icon: string
+  color?: string
 }
 export interface RewardDef extends RegistryEntry {
   item: string
@@ -61,7 +67,9 @@ export interface Milestone {
   id: string
   name: string
   text: string
+  item?: string
   icon: string
+  color?: string
   /** Stat thresholds of the tiers. */
   tiers: number[]
   /** Leaf points each tier gives. */
@@ -111,7 +119,21 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Задания дня, пабблы, достижения, рейтинг острова и проекты',
   dependsOn: ['items', 'piers', 'rating'],
-  optionalDependsOn: ['collection', 'economy', 'crafting', 'villagers', 'museum', 'shop', 'house', 'decor', 'landscaping', 'terrain', 'daily', 'minimap'],
+  optionalDependsOn: [
+    'collection',
+    'economy',
+    'crafting',
+    'villagers',
+    'museum',
+    'shop',
+    'house',
+    'decor',
+    'landscaping',
+    'terrain',
+    'daily',
+    'minimap',
+    'calendar',
+  ],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -138,7 +160,9 @@ export default definePlugin({
         stat: z.string(),
         tiers: z.array(z.number()),
         points: z.array(z.number()),
-        icon: z.string().default('⭐'),
+        item: z.string().optional(),
+        icon: z.string().default('star'),
+        color: z.string().optional(),
       }),
     )
     const rewards = api.createRegistry<RewardDef>(
@@ -244,20 +268,23 @@ export default definePlugin({
     }
     const points = signal(0)
     api.systems.add({ id: 'points', phase: 'postUpdate', run: () => void (points.value = state.value.points) })
-    api.services.provide('quests:progress', {
+    const progress: QuestProgress = {
       points,
       milestones: () =>
         achievements.all().map((a) => ({
           id: a.id,
           name: a.name,
           text: a.text,
+          item: a.item,
           icon: a.icon,
+          color: a.color,
           tiers: a.tiers,
           points: a.points,
           tier: state.value.achievements[a.id] ?? 0,
           value: state.value.stats[a.stat] ?? 0,
         })),
-    })
+    }
+    api.services.provide('quests:progress', progress)
     const items = api.registry('items')
     /** What a deed adds to the lifetime numbers the achievements go by. */
     const STATS: Record<string, string> = {
@@ -440,23 +467,14 @@ export default definePlugin({
     api.ui.window({
       id: 'quests:board',
       title: 'Доска острова',
+      sheet: 'full',
       component: () => (
-        <Board
-          api={api}
-          cfg={cfg}
-          state={state}
-          touch={touch}
-          tasks={tasks}
-          achievements={achievements}
-          catalog={catalog}
-          projects={projects}
-          rating={rating}
-          fund={fund}
-          roll={roll}
-        />
+        <Board api={api} cfg={cfg} state={state} touch={touch} tasks={tasks} catalog={catalog} projects={projects} rating={rating} fund={fund} roll={roll} />
       ),
     })
 
+    api.ui.window(milestonesWindow(api, progress))
+    setupDays(api, projects, state)
     api.findRegistry('daily:sections')?.register({
       id: 'quests:today',
       order: 15,

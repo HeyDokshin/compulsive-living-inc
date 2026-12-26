@@ -55,6 +55,8 @@ const PUBLIC = [
   'formatLongDate',
   'formatNumber',
   'formatTime',
+  'sayDay',
+  'sayDays',
   'matches',
   'moveCell',
   'nearDrop',

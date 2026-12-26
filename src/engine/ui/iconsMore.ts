@@ -33,7 +33,6 @@ export const MORE_EMOJI = {
   '📈': 'chart',
   '📉': 'chartDown',
   '👕': 'shirt',
-  '😊': 'smile',
   '🪵': 'log',
   '🧊': 'ice',
   '🎉': 'party',

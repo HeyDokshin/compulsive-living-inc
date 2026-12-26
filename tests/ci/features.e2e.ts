@@ -441,10 +441,7 @@ test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift"
   await expect.poll(() => page.evaluate(() => game.ui.openId.value), { timeout: WAIT }).toBe('projects:project')
   const bar = page.locator('[role="progressbar"]')
   await expect(bar).toHaveAttribute('aria-valuenow', '0')
-  await page
-    .locator('.cl-btn:not([disabled])', { hasText: /^Внести/ })
-    .first()
-    .click({ timeout: WAIT })
+  await page.getByRole('button', { name: /^Внести/ }).click({ timeout: WAIT })
   await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0)
   expect(await owned(pr.item)).toBeLessThan(had)
   await shot('project')

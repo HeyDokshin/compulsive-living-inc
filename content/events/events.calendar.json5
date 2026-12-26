@@ -3,13 +3,14 @@
 // (decor pieces, offsets from the guest) goes up around them. No price below what the sell box pays on its
 // best day (tests/plugins/economy/economy.test.ts). The first event that is on wins.
 // `season` marks a seasonal festival: its dates are the north's, in the south it comes half a year later.
+// `icon`, `color`: its sign and its colour in the calendar.
 // `prep`: the guest comes this many days early to prepare (no decor, no shop yet).
 // The other dated events keep clear of the seasonal festivals and their weeks of preparation in both
 // hemispheres (tests/plugins/events/festival-calendar.test.ts).
 {
   entries: [
     {
-      id: 'events:harvest', season: 'autumn', prep: 7, name: 'Ярмарка урожая', from: [11, 15], to: [11, 30], guest: 'events:koritsa', hours: [8, 20],
+      id: 'events:harvest', icon: 'carrot', color: '#c8642a', season: 'autumn', prep: 7, name: 'Ярмарка урожая', from: [11, 15], to: [11, 30], guest: 'events:koritsa', hours: [8, 20],
       note: 'На площади ярмарка урожая! Лосиха Корица привезла саженцы и печёт пироги на весь остров.',
       decor: [{ piece: 'decor:crate', variant: 'natural', dx: -1, dz: 0 }, { piece: 'decor:crate', variant: 'green', dx: 1, dz: 0 }, { piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }],
       shop: [
@@ -18,7 +19,7 @@
       ],
     },
     {
-      id: 'events:winter_lights', season: 'winter', prep: 7, name: 'Зимние огни', from: [12, 15], to: [1, 7], guest: 'events:pip', hours: [10, 23],
+      id: 'events:winter_lights', icon: 'lantern', color: '#5b62d6', season: 'winter', prep: 7, name: 'Зимние огни', from: [12, 15], to: [1, 7], guest: 'events:pip', hours: [10, 23],
       note: 'Зимние огни! Пингвин Пип привёз светящиеся украшения.',
       decor: [{ piece: 'decor:lamp', variant: 'white', dx: -1, dz: 0 }, { piece: 'decor:lamp', variant: 'white', dx: 1, dz: 0 }, { piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }],
       shop: [
@@ -27,55 +28,55 @@
       ],
     },
     {
-      id: 'events:spring_bloom', season: 'spring', prep: 7, name: 'Весенний цвет', from: [4, 1], to: [4, 14], guest: 'events:myata', hours: [8, 19],
+      id: 'events:spring_bloom', icon: 'flower', color: '#d5487f', season: 'spring', prep: 7, name: 'Весенний цвет', from: [4, 1], to: [4, 14], guest: 'events:myata', hours: [8, 19],
       note: 'Весенний цвет! Коза Мята привезла семена и цветочные горшки.',
       decor: [{ piece: 'decor:flower_pot', variant: 'clay', dx: -1, dz: 0 }, { piece: 'decor:flower_pot', variant: 'blue', dx: 1, dz: 0 }],
       shop: [{ item: 'garden:seeds_tulip', price: 60 }, { item: 'garden:seeds_rose', price: 60 }, { item: 'garden:seeds_cosmos', price: 60 }, { item: 'decor:flower_pot_white', price: 360 }],
     },
     {
-      id: 'events:summer_fest', season: 'summer', prep: 7, name: 'Летний фестиваль', from: [7, 20], to: [8, 5], guest: 'events:plyos', hours: [14, 24],
+      id: 'events:summer_fest', icon: 'music', color: '#1f8f86', season: 'summer', prep: 7, name: 'Летний фестиваль', from: [7, 20], to: [8, 5], guest: 'events:plyos', hours: [14, 24],
       note: 'Летний фестиваль! Вечером на площади костёр, фонарики и песни выдра Плёса.',
       decor: [{ piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }, { piece: 'decor:lamp', variant: 'mint', dx: -1, dz: 0 }, { piece: 'decor:lamp', variant: 'mint', dx: 1, dz: 0 }],
       shop: [{ item: 'decor:rug_round_sun', price: 510 }, { item: 'decor:lamp_mint', price: 1080 }, { item: 'crafting:bait', price: 50 }],
     },
     {
-      id: 'events:snow_day', name: 'Снежный день', from: [2, 6], to: [2, 19], guest: 'events:pip', hours: [10, 18],
+      id: 'events:snow_day', icon: 'snow', color: '#3f83c4', name: 'Снежный день', from: [2, 6], to: [2, 19], guest: 'events:pip', hours: [10, 18],
       note: 'Снежный день! Пип привезла тёплые фонари и зимние венки.',
       decor: [{ piece: 'decor:stone_lantern', variant: 'default', dx: -1, dz: 0 }, { piece: 'decor:stone_lantern', variant: 'default', dx: 1, dz: 0 }, { piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }],
       shop: [{ item: 'decor:wreath_default', price: 600 }, { item: 'decor:candle_default', price: 220 }, { item: 'crafting:card_stone_lantern', price: 900 }, { item: 'decor:gift_box_red', price: 320 }],
     },
     {
-      id: 'events:thaw', name: 'Оттепель', from: [3, 8], to: [3, 14], guest: 'events:bruno', hours: [9, 18],
+      id: 'events:thaw', icon: 'sprout', color: '#4f9340', name: 'Оттепель', from: [3, 8], to: [3, 14], guest: 'events:bruno', hours: [9, 18],
       note: 'Оттепель! Бруно продаёт всё для сада: ящики для цветов и саженцы.',
       decor: [{ piece: 'decor:planter', variant: 'clay', dx: -1, dz: 0 }, { piece: 'decor:planter', variant: 'white', dx: 1, dz: 0 }],
       shop: [{ item: 'decor:planter_clay', price: 630 }, { item: 'nature:sapling_apple', price: 300 }, { item: 'crafting:card_planter', price: 450 }, { item: 'garden:seeds_tulip', price: 60 }],
     },
     {
-      id: 'events:fishing_day', name: 'День рыбака', from: [5, 1], to: [5, 7], guest: 'events:pip', hours: [5, 20],
+      id: 'events:fishing_day', icon: 'fish', color: '#2c7fb8', name: 'День рыбака', from: [5, 1], to: [5, 7], guest: 'events:pip', hours: [5, 20],
       note: 'День рыбака! Пип меняет наживку и рамки для трофеев.',
       decor: [{ piece: 'decor:barrel', variant: 'default', dx: -1, dz: 0 }, { piece: 'decor:crate', variant: 'natural', dx: 1, dz: 0 }],
       shop: [{ item: 'crafting:bait', price: 40 }, { item: 'crafting:card_fish_trophy', price: 500 }, { item: 'decor:barrel_default', price: 580 }, { item: 'decor:stool_natural', price: 360 }],
     },
     {
-      id: 'events:bug_day', name: 'День жуков', from: [6, 1], to: [6, 7], guest: 'events:bruno', hours: [8, 22],
+      id: 'events:bug_day', icon: 'butterfly', color: '#8a5cc9', name: 'День жуков', from: [6, 1], to: [6, 7], guest: 'events:bruno', hours: [8, 22],
       note: 'День жуков! Бруно привёз сачки, рамки и свечи для ночной охоты.',
       decor: [{ piece: 'decor:flower_pot', variant: 'clay', dx: -1, dz: 0 }, { piece: 'decor:lamp', variant: 'black', dx: 1, dz: 0 }],
       shop: [{ item: 'crafting:card_butterfly_frame', price: 480 }, { item: 'decor:candle_default', price: 220 }, { item: 'decor:planter_blue', price: 630 }],
     },
     {
-      id: 'events:moon_night', name: 'Ночь луны', from: [9, 12], to: [9, 18], guest: 'events:pip', hours: [17, 24],
+      id: 'events:moon_night', icon: 'moon', color: '#4b57a6', name: 'Ночь луны', from: [9, 12], to: [9, 18], guest: 'events:pip', hours: [17, 24],
       note: 'Ночь луны! Вечером на площади фонарики и музыка ветра.',
       decor: [{ piece: 'decor:stone_lantern', variant: 'default', dx: -1, dz: 0 }, { piece: 'decor:wind_chime', variant: 'mint', dx: 1, dz: 0 }],
       shop: [{ item: 'decor:wind_chime_mint', price: 780 }, { item: 'decor:shell_lamp_default', price: 720 }, { item: 'crafting:card_wind_chime', price: 560 }],
     },
     {
-      id: 'events:leaf_fest', name: 'Листопад', from: [10, 15], to: [10, 25], guest: 'events:bruno', hours: [9, 19],
+      id: 'events:leaf_fest', icon: 'leaf', color: '#b9582a', name: 'Листопад', from: [10, 15], to: [10, 25], guest: 'events:bruno', hours: [9, 19],
       note: 'Праздник листопада! Бруно продаёт бочки, табуреты и уютные мелочи.',
       decor: [{ piece: 'decor:barrel', variant: 'default', dx: -1, dz: 0 }, { piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }],
       shop: [{ item: 'decor:barrel_default', price: 580 }, { item: 'decor:stool_mint', price: 360 }, { item: 'crafting:card_teapot', price: 320 }, { item: 'decor:fossil_stand_default', price: 1080 }],
     },
     {
-      id: 'events:saturday', name: 'Субботний рынок', weekdays: [6], guest: 'events:bruno', hours: [9, 17],
+      id: 'events:saturday', icon: 'shop', color: '#c23f52', name: 'Субботний рынок', weekdays: [6], guest: 'events:bruno', hours: [9, 17],
       note: 'Суббота — на площади рынок Бруно.',
       decor: [{ piece: 'decor:crate', variant: 'natural', dx: -1, dz: 0 }],
       shop: [{ item: 'nature:sapling_oak', price: 250 }, { item: 'crafting:paint', price: 120 }, { item: 'landscaping:stone', price: 70 }, { item: 'decor:table_natural', price: 720 }],

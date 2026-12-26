@@ -1,6 +1,6 @@
 /** What the island office orders for the house: the next house, the basement, and wings on the sides of its rooms. */
 import { payable, type Cost } from '@shared/cost'
-import { t, type PluginApi } from '@sdk'
+import { registerStrings, t, type PluginApi } from '@sdk'
 import type { HouseConfig } from './config'
 import type { HouseState, LevelDef } from './index'
 import { ATTIC, BASEMENT, ROOM_NAMES, SIDE_ROOM, type Room } from './ids'
@@ -56,8 +56,29 @@ interface Deps {
   grown(change: () => void): void
 }
 
+registerStrings('ru', {
+  'house.ready': 'Дом станет больше',
+  'house.dug': 'Подвал готов',
+  'house.ready.note': 'Строители обещают закончить к утру.',
+})
+registerStrings('en', {
+  'house.ready': 'The house grows',
+  'house.dug': 'The basement is ready',
+  'house.ready.note': 'The builders promise to finish by the morning.',
+})
+
 export function setupWorks(api: PluginApi, d: Deps): void {
   const { cfg, state } = d
+  api.findRegistry('calendar:events')?.register({
+    id: 'house:works',
+    order: 30,
+    events: () => {
+      const { readyDay: day, digging } = state.value
+      return [
+        { id: 'house:ready', name: t(digging ? 'house.dug' : 'house.ready'), note: t('house.ready.note'), icon: 'house', color: '#b07a1e', from: day, to: day },
+      ]
+    },
+  })
   const tent = () => state.value.level < cfg.worksFromLevel
   const roomCost: Cost = { bells: cfg.roomBells, items: cfg.roomItems }
   const rule = { cells: cfg.wingCells, most: cfg.wingMost }

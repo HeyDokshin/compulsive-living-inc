@@ -16,7 +16,7 @@ registerStrings('en', { Закрыть: 'Close', Выбрать: 'Choose', Вк�
 export type SheetSize = 'card' | 'narrow' | 'full'
 
 interface ActionProps {
-  of: SheetAction['button'] | 'back'
+  of: SheetAction['button']
   label: string
   icon?: SheetAction['icon']
   /** The key of the keyboard. */
@@ -66,11 +66,13 @@ function Turn({ label, turn }: { label: string; turn: NonNullable<SheetAction['t
  * what 'go' does when it has no `run`; `tabs`: what LB and RB go through; `quiet`: nothing is said of choosing where there is nothing to choose.
  */
 export function Acts(props: { list: readonly SheetAction[]; onBack?: () => void; onGo?: () => void; tabs?: boolean | string; quiet?: boolean }) {
+  const back = props.list.find((a) => a.button === 'back')
+  const named = props.list.filter((a) => a !== back)
   return (
     <div class="cl-acts">
-      {props.onBack && <Action of="back" label={t('Закрыть')} code="Escape" onClick={props.onBack} />}
-      {!props.list.length && !props.quiet && <Action of="go" label={t('Выбрать')} code="Enter" hint />}
-      {props.list.map((a) =>
+      {props.onBack && <Action of="back" label={back?.label ?? t('Закрыть')} code="Escape" onClick={props.onBack} />}
+      {!named.length && !props.quiet && <Action of="go" label={t('Выбрать')} code="Enter" hint />}
+      {named.map((a) =>
         a.turn ? (
           <Turn key={a.button} label={a.label} turn={a.turn} />
         ) : (
@@ -124,9 +126,16 @@ export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving
   )
 }
 
-/** The big words a sheet begins with ('card' has them from its title). */
-export function Heading({ children }: { children: ComponentChildren }) {
-  return <h2 class="cl-heading">{children}</h2>
+/** The big words a sheet begins with ('card' has them from its title). `end`: across from them, on their line (tabs, what one has to spend). */
+export function Heading({ end, children }: { end?: ComponentChildren; children: ComponentChildren }) {
+  const words = <h2 class="cl-heading">{children}</h2>
+  if (!end) return words
+  return (
+    <div class="cl-top">
+      {words}
+      {end}
+    </div>
+  )
 }
 
 export function Sheet({ onOutside, ...stand }: StandProps & { onOutside: () => void }) {

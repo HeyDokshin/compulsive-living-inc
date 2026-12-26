@@ -75,10 +75,10 @@ export function focusFirst(root: ParentNode): void {
 /** Not a way out or something aside (`data-pad-last` on it or around it). */
 export const isContent = (e: HTMLElement): boolean => !e.closest('[data-pad-last]')
 
-/** The thing to begin with: not a way out, rather than a tab what the tab holds. */
+/** The thing to begin with: what is chosen already; not a way out, rather than a tab what the tab holds. */
 export function firstOf(list: readonly HTMLElement[]): HTMLElement | undefined {
   const real = list.filter(isContent)
-  return real.find((e) => e.getAttribute('role') !== 'tab') ?? real[0]
+  return real.find((e) => e.getAttribute('aria-current')) ?? real.find((e) => e.getAttribute('role') !== 'tab') ?? real[0]
 }
 
 /** Is the caret in a text field (arrows and Enter belong to it)? */

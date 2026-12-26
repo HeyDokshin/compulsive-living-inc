@@ -53,6 +53,8 @@ export interface UiApi {
      * 'bust', the 'legs', the 'back' or the 'whole' of them; `px` across (128). Kept by its look: ask on every render.
      */
     portrait(model: NonNullable<Entity['model']>, opts?: PortraitOptions): Promise<string>
+    /** The same of a model that is no item (a fountain, a landmark), `px` wide. */
+    modelIcon(ref: string, px: number): Promise<string>
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
@@ -105,6 +107,7 @@ export function createUiApi(ctx: ApiContext): UiApi {
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id, px) => game.icons.item(id, px),
       portrait: (model, opts) => game.icons.portrait(model, opts),
+      modelIcon: (ref, px) => game.icons.model(ref, px),
     },
     control: {
       hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),
