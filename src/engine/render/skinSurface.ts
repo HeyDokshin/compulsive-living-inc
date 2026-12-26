@@ -69,8 +69,8 @@ const NECK = /* glsl */ `#include <skinning_vertex>
   #ifdef USE_SKINNING
     if (uNeck.w > 0.5) {
       float under = uNeck.y - position.y;
-      bool bare = kindA.x + kindA.z + kindA.y > 0.5 && under < ${COLLAR.under.toFixed(2)} && abs(position.x - uNeck.x) < ${COLLAR.wide.toFixed(2)};
-      if (under < 0.0 || bare) {
+      bool loose = bare > 0.5 && under < ${COLLAR.under.toFixed(2)} && abs(position.x - uNeck.x) < ${COLLAR.wide.toFixed(2)};
+      if (under < 0.0 || loose) {
         vBeheaded = 1.0;
         vec2 out_ = position.xz - uNeck.xz;
         out_ *= min(0.85, ${COLLAR.lid.toFixed(2)} / max(1e-4, length(out_)));
@@ -240,7 +240,7 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 kindA, kindB;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded;\n' +
+        '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded;\n' +
           BROW_GLSL,
       )
       .replace(

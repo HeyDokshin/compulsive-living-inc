@@ -107,7 +107,9 @@ export class Anim implements SkinnedAnim {
   private readonly laid: Partial<Record<Lay, Laid[]>> = {}
   private grabs = false
   private grabbing = 0
-  private backwards = false
+  private pulls = false
+  /** …or it just walks backwards. */
+  private walksBack = false
   /** Every bone the clips move, and the root's place. */
   private posed: Posed[] = []
   private hips: Object3D | null = null
@@ -236,7 +238,8 @@ export class Anim implements SkinnedAnim {
     return true
   }
 
-  gait(speed: number, ground?: number): void {
+  gait(speed: number, ground?: number, back = false): void {
+    this.walksBack = back
     this.named = null
     this.wantedGround = ground
     this.wantedSpeed = speed
@@ -255,7 +258,7 @@ export class Anim implements SkinnedAnim {
 
   grab(on: boolean, back = false): void {
     this.grabs = on
-    this.backwards = on && back
+    this.pulls = on && back
   }
 
   once(name: string, rate = 1): boolean {
@@ -337,7 +340,7 @@ export class Anim implements SkinnedAnim {
         const own = this.wantedGround ?? (at * this.speed) / (m.walk * t.walkPace + m.run * t.runPace || 1)
         this.going += (own - this.going) * follow(this.blending.gait, dt)
         const by = cadence(this.going, stride, most) * dt
-        this.step = (this.step + (this.backwards ? 1 - (by % 1) : by)) % 1
+        this.step = (this.step + (this.pulls || this.walksBack ? 1 - (by % 1) : by)) % 1
       } else this.going = 0
       if (walk) walk.action.time = this.step * walk.action.getClip().duration
       if (run) run.action.time = this.step * run.action.getClip().duration

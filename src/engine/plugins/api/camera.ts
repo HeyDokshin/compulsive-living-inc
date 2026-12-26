@@ -38,6 +38,8 @@ export interface CameraView {
   readonly eyeShown: number
   /** Turn by quarter turns. */
   rotate(steps: number): void
+  /** Turn to this one of the 4 views, the short way, wherever the player has turned the camera by hand. */
+  face(quarter: number): void
   /** Horizontal direction the camera looks along (unit XZ). */
   forwardXZ(): { x: number; z: number }
   /** Screen-relative movement → world XZ ("up = away from the camera"). */
@@ -113,6 +115,7 @@ export function createCameraView(iso: IsoCamera, track: (fn: Dispose) => Dispose
       return iso.eyeShown
     },
     rotate: (steps) => iso.rotate(steps),
+    face: (quarter) => iso.face(quarter),
     forwardXZ: () => iso.forwardXZ(),
     screenToWorldDir: (right, up, out) => iso.screenToWorldDir(right, up, out),
     jumpTo: (x, y, z) => void iso.target.set(x, y, z),

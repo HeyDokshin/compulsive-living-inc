@@ -79,3 +79,19 @@ it('out of the room the zoom is the player’s own again', () => {
   step()
   expect(camera.zoom).toBe(2)
 })
+
+it('turned about by hand the room stays as near, and the next room is entered straight', () => {
+  const { cam, camera, iso, step } = inRoom(6.6, 0)
+  let straight = 0
+  Object.assign(iso, { straighten: () => straight++ })
+  step()
+  const { zoom } = camera
+  for (let yaw = 45; yaw <= 405; yaw += 15) {
+    iso.targetYaw = yaw
+    step()
+    expect(camera.zoom).toBe(zoom)
+  }
+  expect(straight).toBe(0)
+  cam.keepIn({ x0: 20, z0: 0, x1: 30, z1: 10, y0: 8, y1: 11 })
+  expect(straight).toBe(1)
+})

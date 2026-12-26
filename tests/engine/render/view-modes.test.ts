@@ -189,6 +189,39 @@ it('from above the camera goes round freely and tilts both ways, within its limi
   expect([iso.targetYaw, iso.quarter]).toEqual([-45, quarter - 1])
 })
 
+it('is turned to one of the four views the short way, however it was turned by hand', () => {
+  for (let from = 0; from < 4; from++)
+    for (const turned of [-60, -30, 0, 30, 60])
+      for (let want = 0; want < 4; want++) {
+        const iso = camera()
+        iso.quarter = from
+        iso.orbitBy(-turned, 0)
+        const was = iso.targetYaw
+        iso.face(want)
+        expect((((iso.targetYaw - 45) % 360) + 360) % 360).toBe(want * 90)
+        expect(Math.abs(iso.targetYaw - was)).toBeLessThanOrEqual(180)
+      }
+  const iso = camera()
+  iso.orbitBy(-30, 0)
+  iso.rotate(0)
+  expect(iso.targetYaw).toBe(75)
+})
+
+it('a little tilt of the hand does not stop it from looking over a house; tilted to the sky it does', () => {
+  const iso = camera()
+  iso.groundAt = () => 0
+  iso.roofAt = (x, z) => (Math.hypot(x - iso.target.x, z - iso.target.z) > 2 ? iso.target.y + 5 : 0)
+  settle(iso)
+  const over = iso.viewPitch
+  expect(over).toBeGreaterThan(cfg.pitch + 20)
+  iso.orbitBy(0, cfg.seeOverTilt / 3)
+  settle(iso)
+  expect(iso.viewPitch).toBeCloseTo(over, 0)
+  iso.orbitBy(0, cfg.seeOverTilt)
+  settle(iso)
+  expect(iso.viewPitch).toBeLessThan(cfg.pitch)
+})
+
 it('a room is entered with one of the four views, turns freely too, and is left looking the way one did', () => {
   const iso = camera()
   iso.orbitBy(-70, 0)

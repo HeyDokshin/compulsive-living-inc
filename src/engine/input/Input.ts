@@ -97,6 +97,8 @@ export class Input {
   private heldPressed = new Set<string>()
   /** Zoom factor gathered from pinches since the last `consumePinch()`. */
   private pinch = 1
+  /** The button that holds the look (`LOOK_BUTTON`) came up, told from the event itself. */
+  onLookEnd?: () => void
   /** Two fingers turned a step: the camera rotates (set by the camera). */
   onTwist?: (dir: 1 | -1) => void
   /** Two fingers slid up or down, pixels (down is positive): the camera tilts (set by the camera). */
@@ -377,10 +379,14 @@ export class Input {
       // macOS tells of no key let go while ⌘ is held: with it go all the keys of the keyboard
       if (code.startsWith('Meta')) for (const k of this.down) if (!isPadCode(k) && !k.startsWith('Mouse')) this.down.delete(k)
     }
+    /** The last button pressed anywhere was the camera's, on the picture. */
+    let lookFrom = false
+    const anyPress = () => (lookFrom = false)
     const md = (e: MouseEvent) => {
       // where it was pressed, even if the mouse hasn't moved since something under it came or went
       mm(e)
       this.mouseLook.dragFrom(e)
+      lookFrom = e.button === 2
       press(`Mouse${e.button}`, e)
     }
     // Fingers on the picture: a press of the left button where the finger is, pinch and twist.
@@ -433,7 +439,10 @@ export class Input {
     const pu = (e: PointerEvent) => {
       if (e.pointerType === 'touch') gestures.end(e.pointerId)
     }
-    const mu = (e: MouseEvent) => this.down.delete(`Mouse${e.button}`)
+    const mu = (e: MouseEvent) => {
+      const code = `Mouse${e.button}`
+      if (this.down.delete(code) && code === LOOK_BUTTON) this.onLookEnd?.()
+    }
     const wh = (e: WheelEvent) => {
       this.wheel += e.deltaY
       e.preventDefault()
@@ -462,8 +471,16 @@ export class Input {
     const ml = () => (this.pointer.inside = false)
     // the right button is the camera's: no browser menu over the picture
     const cm = (e: Event) => e.preventDefault()
+    // …nor where a drag from it ends, over the interface (Windows opens the menu as the button comes up)
+    const strayMenu = (e: Event) => {
+      if (!lookFrom || e.target === target) return
+      e.preventDefault()
+      e.stopPropagation()
+    }
     const unlook = typeof document !== 'undefined' ? this.mouseLook.attach(target, document) : () => {}
     target.addEventListener('contextmenu', cm)
+    window.addEventListener('contextmenu', strayMenu, true)
+    window.addEventListener('mousedown', anyPress, true)
     target.addEventListener('mousemove', mm)
     window.addEventListener('mousemove', drag)
     target.addEventListener('mouseleave', ml)
@@ -485,6 +502,8 @@ export class Input {
     this.detach = () => {
       unlook()
       target.removeEventListener('contextmenu', cm)
+      window.removeEventListener('contextmenu', strayMenu, true)
+      window.removeEventListener('mousedown', anyPress, true)
       window.removeEventListener('pointerdown', anyTouch, true)
       window.removeEventListener('click', strayClick, true)
       window.removeEventListener('pointermove', mouseBack, true)

@@ -151,3 +151,42 @@ describe('the click of a finger that opened a window', () => {
     expect(reaches(true, 'a row', { isTrusted: false })).toBe(true)
   })
 })
+
+describe('the right button, that holds the look', () => {
+  const mouse = (type: string, button = 2) => Object.assign(new Event(type, { cancelable: true, bubbles: true }), { button, clientX: 5, clientY: 5 })
+
+  it('is told of as it comes up, in the event itself, and once', () => {
+    g.window = new EventTarget()
+    const input = new Input()
+    const picture = new EventTarget()
+    input.attach(picture as unknown as HTMLElement)
+    let ends = 0
+    input.onLookEnd = () => ends++
+    picture.dispatchEvent(mouse('mousedown'))
+    g.window.dispatchEvent(mouse('mouseup', 0))
+    expect(ends).toBe(0)
+    g.window.dispatchEvent(mouse('mouseup'))
+    g.window.dispatchEvent(mouse('mouseup'))
+    expect(ends).toBe(1)
+    input.dispose()
+  })
+
+  it('opens no browser menu where a drag from the picture ends; pressed on the interface it is the interface’s', () => {
+    g.window = new EventTarget()
+    const input = new Input()
+    const picture = new EventTarget()
+    input.attach(picture as unknown as HTMLElement)
+    const menu = () => {
+      const e = mouse('contextmenu')
+      g.window!.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(menu()).toBe(false)
+    g.window.dispatchEvent(mouse('mousedown'))
+    picture.dispatchEvent(mouse('mousedown'))
+    expect(menu()).toBe(true)
+    g.window.dispatchEvent(mouse('mousedown')) // (the next one, elsewhere)
+    expect(menu()).toBe(false)
+    input.dispose()
+  })
+})

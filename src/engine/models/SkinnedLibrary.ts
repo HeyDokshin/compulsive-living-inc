@@ -234,7 +234,7 @@ export class SkinnedLibrary {
         const m = o as Mesh
         if (!m.isMesh) return
         const src = m.material as MeshStandardMaterial
-        setKinds(m.geometry, src.map, this.light ? undefined : k.surfaces)
+        setKinds(m.geometry, src.map, k.surfaces, this.light)
         const coat: Coat = { make: (face, fur) => skinSurface(this.uniforms, src, face, fur), fur: null }
         // (this one keeps the pictures for all of them, and frees them with the template)
         m.material = coat.make(plain)

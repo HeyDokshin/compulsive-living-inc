@@ -163,7 +163,7 @@ export function builtinCommands(game: Game): Cmd[] {
         game.config.set('engine', 'camera.zoom', zoom !== undefined ? num(zoom, 'zoom') : 1.6)
         const iso = game.renderer.iso
         const q = quarter !== undefined ? num(quarter, 'quarter') : 0
-        iso.rotate((((q - iso.quarter) % 4) + 4) % 4)
+        iso.face(q)
         shot ??= game.ui.holds.hold('engine:photo', 'engine', { hideHud: true })
         return `photo: ${h} h, ${game.renderer.pipeline}`
       },

@@ -130,7 +130,7 @@ export class IsoCamera {
   }
 
   /** Let the nearest of the four views be the one we are in; returns how far from it we had turned. */
-  private straighten(): number {
+  straighten(): number {
     const near = Math.round(this.turned / 90)
     const rest = this.turned - near * 90
     this.quarter += near
@@ -287,8 +287,16 @@ export class IsoCamera {
     return Math.min(c.seeOver, Math.max(base, MathUtils.radToDeg(Math.atan(need))))
   }
 
+  /** To this one of the four views (0…3, and round again), the short way. */
+  face(quarter: number): void {
+    const from = this.quarter + this.turned / 90
+    this.quarter = quarter + Math.round((from - quarter) / 4) * 4
+    this.turned = this.leftOutside = 0
+  }
+
   /** To the next of the four views that way (from the eyes: a quarter turn from where they look). */
   rotate(steps: number): void {
+    if (!steps) return
     if (this.turned && !this.fromEyes) {
       const at = this.turned / 90
       this.quarter += steps > 0 ? Math.floor(at + 1e-6) : Math.ceil(at - 1e-6)
@@ -378,8 +386,9 @@ export class IsoCamera {
     this.viewTarget.y += up * up * half * c.skyLift
     const floor = this.tiltNow > 0.5 ? Math.min(c.pitch, MathUtils.radToDeg(this.clearPitch(yaw, dist))) : 0
     this.floor += (floor - this.floor) * (1 - Math.exp(-c.tiltSmoothing * dt))
-    // (looked up on purpose, one sees what one sees)
-    const over = this.tiltNow > 0.5 ? base : this.pitchOver(yaw, dist, base)
+    // (looked up on purpose, one sees what one sees; a few degrees are only the hand's)
+    const sky = MathUtils.smoothstep(this.tiltNow, c.seeOverTilt / 2, c.seeOverTilt)
+    const over = sky < 1 ? MathUtils.lerp(this.pitchOver(yaw, dist, base), base, sky) : base
     if (!this.over.x) this.over.x = base
     spring(this.over, over, c.seeOverTime, dt)
     const usual = Math.max(base, this.floor, this.over.x)

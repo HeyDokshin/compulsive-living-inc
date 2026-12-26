@@ -15,6 +15,8 @@ export type BipedAction = (typeof ACTIONS)[number]
 export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'seatedWaveL' | 'writing'
 /** The same move from a seat, where a body has one: a whole body's own would stand it up. */
 const SEATED: Partial<Record<BipedAction, string>> = { wave: 'seatedWaveL', nod: 'seatedNod', cheer: 'seatedCheer', clap: 'seatedClap', sad: 'seatedSad' }
+/** One walks backwards when more than this share of the way goes there. */
+const ASLANT = 0.3
 /** Seconds an action lasts. */
 const LASTS: Record<BipedAction, number> = {
   swing: 0.42,
@@ -171,19 +173,34 @@ export default definePlugin({
     }
 
     // how fast each really goes over the ground: its steps keep to it (as drawn, so it is smooth)
-    const went = new WeakMap<object, { x: number; z: number; far: number; time: number }>()
-    const groundSpeed = (view: NonNullable<Entity['view']>, dt: number): number | undefined => {
+    interface Went {
+      x: number
+      z: number
+      far: number
+      /** …of it the way it faces: less than nothing walking backwards. */
+      ahead: number
+      back: boolean
+      time: number
+      speed: number | undefined
+    }
+    const went = new WeakMap<object, Went>()
+    const goes = (view: NonNullable<Entity['view']>, rotY: number, dt: number): Went => {
       const { x, z } = view.position
       let w = went.get(view)
-      if (!w) went.set(view, (w = { x, z, far: 0, time: 0 }))
+      if (!w) went.set(view, (w = { x, z, far: 0, ahead: 0, back: false, time: 0, speed: undefined }))
       // over a few frames: they are not all as long as each other
       w.far += (Math.hypot(x - w.x, z - w.z) - w.far) * cfg.paceSmoothing
+      w.ahead += ((x - w.x) * Math.sin(rotY) + (z - w.z) * Math.cos(rotY) - w.ahead) * cfg.paceSmoothing
       w.time += (dt - w.time) * cfg.paceSmoothing
+      // (sideways one steps ahead; between the two, the way one did)
+      if (w.ahead < -w.far * ASLANT) w.back = true
+      else if (w.ahead > (-w.far * ASLANT) / 2) w.back = false
       const speed = w.time > 0 ? w.far / w.time : 0
       w.x = x
       w.z = z
       // put somewhere else, or walking on the spot
-      return speed > cfg.topSpeed || speed < 0.02 ? undefined : speed
+      w.speed = speed > cfg.topSpeed || speed < 0.02 ? undefined : speed
+      return w
     }
 
     // what everyone does with nothing to do
@@ -253,7 +270,10 @@ export default definePlugin({
               const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
               if (d < nearest) ((nearest = d), (company = e))
             }
-            if (!pose || !clips.loop(pose)) clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)
+            if (!pose || !clips.loop(pose)) {
+              const w = b.speed > 0 ? goes(e.view, e.transform?.rotY ?? 0, dt) : null
+              clips.gait(b.speed, w?.speed, w?.back)
+            }
             clips.grab(!!b.grip, b.grip === 'pull')
             const act = b.action
             idleAbout(e, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
@@ -273,7 +293,8 @@ export default definePlugin({
           }
           const moving = Math.min(1.5, Math.max(0, b.speed))
           b.blend = (b.blend ?? 0) + ((moving > 0.05 ? 1 : 0) - (b.blend ?? 0)) * Math.min(1, cfg.blendSpeed * dt)
-          b.phase = ((b.phase ?? 0) + (b.grip === 'pull' ? -1 : 1) * dt * cfg.stride * Math.max(0.35, moving) * (moving > 0.05 ? 1 : 0)) % (Math.PI * 2)
+          const back = b.grip === 'pull' || (moving > 0.05 && goes(e.view, e.transform?.rotY ?? 0, dt).back)
+          b.phase = ((b.phase ?? 0) + (back ? -1 : 1) * dt * cfg.stride * Math.max(0.35, moving) * (moving > 0.05 ? 1 : 0)) % (Math.PI * 2)
           const k = b.blend
           const s = Math.sin(b.phase)
           const p = partsOf(e)

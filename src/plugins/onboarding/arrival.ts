@@ -163,9 +163,3 @@ export function quarterFacing(heading: number): number {
   const yaw = (heading * 180) / Math.PI + 180
   return (((Math.round((yaw - 45) / 90) % 4) + 4) % 4) as number
 }
-
-/** Quarter turns from the view `now` to the view `want` (0…3 each): −1, 0, 1 or 2, the short way round. */
-export function quarterTurn(now: number, want: number): number {
-  const d = (((want - now) % 4) + 4) % 4
-  return d === 3 ? -1 : d
-}

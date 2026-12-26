@@ -17,6 +17,8 @@ export const cameraConfig = z
     /** …and turning, to any side: degrees a pixel dragging with the right button, degrees a second with the right stick. */
     turnDrag: z.number().min(0.02).max(1).default(0.25).meta({ label: 'turn drag', step: 0.02 }),
     turnStick: z.number().min(20).max(720).default(150).meta({ label: 'turn, stick (°/s)', step: 10 }),
+    /** The stick pushed so little the other way (a share of the main one) goes straight. */
+    stickStraight: z.number().min(0).max(1).default(0.3).meta({ label: 'stick goes straight', step: 0.05 }),
     /** …and degrees a pixel with two fingers on a touch screen. */
     touchTilt: z.number().min(0.02).max(1).default(0.22).meta({ label: 'touch tilt', step: 0.02 }),
     tiltSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'tilt smoothing', step: 0.5 }),
@@ -46,6 +48,8 @@ export const cameraConfig = z
     /** Behind a house or a hill the camera rises to look over it: no higher than this (degrees; `pitch` turns it off), keeping this far above it (blocks), taking about this long (s). */
     seeOver: z.number().min(10).max(85).default(74).meta({ label: 'look over things (°)', step: 1 }),
     seeOverBy: z.number().min(0).max(3).default(0.3).meta({ label: 'look over by', step: 0.05 }),
+    /** …tilted up to the sky by hand it does so less and less, and not at all from this many degrees on. */
+    seeOverTilt: z.number().min(1).max(60).default(14).meta({ label: 'look over until tilted (°)', step: 1 }),
     seeOverTime: z.number().min(0.05).max(3).default(0.45).meta({ label: 'look over (s)', step: 0.05 }),
     /** A crown between the camera and who is followed opens round them: this far (0: not at all), in about this long (s). */
     seeThrough: z.number().min(0).max(1).default(1).meta({ label: 'open crowns', step: 0.05 }),

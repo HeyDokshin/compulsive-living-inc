@@ -41,12 +41,24 @@ function rig(grants = true) {
     on: (action: string, fn: () => void) => void fns.set(action, fn),
     isDown: (action: string) => held.has(action),
     look: { x: 0, y: 0 },
+    onLookEnd: undefined as undefined | (() => void),
     pointer: { x: 0, y: 0 },
     mouseLook,
     consumeWheel: () => 0,
     consumePinch: () => 1,
   }
-  const cfg = { eyeLook: 0.2, eyeStick: 120, eyeStickUp: 60, turnDrag: 0.25, turnStick: 90, tiltDrag: 0.2, tiltSpeed: 50, panSpeed: 10, zoom: 4 }
+  const cfg = {
+    eyeLook: 0.2,
+    eyeStick: 120,
+    eyeStickUp: 60,
+    turnDrag: 0.25,
+    turnStick: 90,
+    tiltDrag: 0.2,
+    tiltSpeed: 50,
+    stickStraight: 0.3,
+    panSpeed: 10,
+    zoom: 4,
+  }
   const world = { surfaceY: () => 5, voxels: { sizeX: 64, sizeZ: 64 } }
   const cam = new CameraController(
     iso as unknown as Args[0],
@@ -72,7 +84,12 @@ function rig(grants = true) {
     /** Down and up again between two frames. */
     rightButton: () => {
       fns.get('camera:lookDrag')!()
-      cam.update(frame)
+      input.onLookEnd!()
+    },
+    /** The button comes up. */
+    letGo: () => {
+      held.clear()
+      input.onLookEnd!()
     },
   }
 }
@@ -155,6 +172,19 @@ describe('the right stick', () => {
     expect(orbits[0]![1]).toBeCloseTo(50 / 60)
   })
 
+  it('goes straight when it is pushed almost straight', () => {
+    const { cam, iso, orbits, look } = rig()
+    iso.view = 'top'
+    Object.assign(look, { x: 1, y: 0.2 })
+    cam.update(frame)
+    Object.assign(look, { x: -0.2, y: 1 })
+    cam.update(frame)
+    expect(orbits.map(([x, y]) => [Math.sign(x), Math.sign(y)].map((n) => n + 0))).toEqual([
+      [1, 0],
+      [0, -1],
+    ])
+  })
+
   it('leaves the view alone while a window is open, a shot is taken or the title turns', () => {
     const { cam, iso, orbits, look } = rig()
     iso.view = 'top'
@@ -199,7 +229,7 @@ describe('dragging with the right button', () => {
   })
 
   it('is no click, and what the mouse went just before a click is no drag', () => {
-    const { cam, mouseLook, held, press } = rig()
+    const { cam, mouseLook, held, press, letGo } = rig()
     cam.update(frame)
     const button = (before: number, after: number) => {
       mouseLook.dx = before
@@ -207,12 +237,26 @@ describe('dragging with the right button', () => {
       held.add('camera:lookDrag')
       mouseLook.dx += after
       cam.update(frame)
-      held.clear()
-      cam.update(frame)
+      letGo()
     }
     button(0, 60)
     expect(mouseLook.locked).toBe(true)
     button(60, 0)
-    expect(mouseLook.locked).toBe(false)
+    expect(mouseLook.locked).toBe(false) // (at once, in the event: Safari gives the mouse only there)
+  })
+
+  it('is no click when the window lost the button, nor when all of it went between two frames', () => {
+    const { cam, mouseLook, held, press, letGo } = rig()
+    cam.update(frame)
+    press('camera:lookDrag')
+    held.add('camera:lookDrag')
+    held.clear() // (the window went to the back)
+    cam.update(frame)
+    letGo()
+    expect(mouseLook.locked).toBe(true)
+    press('camera:lookDrag')
+    mouseLook.dx += 60
+    letGo()
+    expect(mouseLook.locked).toBe(true)
   })
 })

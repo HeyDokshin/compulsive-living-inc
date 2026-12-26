@@ -29,9 +29,9 @@ export interface SkinnedAnim {
   rest(name: string): void
   /**
    * Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). `ground`: how fast it
-   * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
+   * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for. `back`: backwards.
    */
-  gait(speed: number, ground?: number): void
+  gait(speed: number, ground?: number, back?: boolean): void
   /** Something to glance toward while idle, in world space. Null resumes idle glances. */
   gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /**

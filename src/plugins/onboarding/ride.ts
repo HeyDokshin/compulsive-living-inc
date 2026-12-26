@@ -3,7 +3,7 @@
  * lies there until it sails away.
  */
 import { signal, t as tr, type CameraShot, type Entity, type PluginApi } from '@sdk'
-import { boatAt, departAt, quarterFacing, quarterTurn, shotAt, type Ride, type ShotPose } from './arrival'
+import { boatAt, departAt, quarterFacing, shotAt, type Ride, type ShotPose } from './arrival'
 import { disembarkAt, type Disembark, type Step } from './ashore'
 import type { setupBoat } from './boat'
 import type { OnboardingConfig } from './config'
@@ -60,10 +60,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
    * Back to the island's usual view (quarter 0: rooms face it with their door) once the ride, which
    * turned the camera towards the sea, is over — else the shop is first seen from behind its counter.
    */
-  const homeView = () => {
-    const d = quarterTurn(cam.quarter, 0)
-    if (d) cam.rotate(d)
-  }
+  const homeView = () => cam.face(0)
 
   const startArrival = () => {
     const p = player()
@@ -96,7 +93,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     }
     // the camera: the view at the end looks the way the boat comes in (the usual one comes back after the welcome)
     boatAt(r, 1, pose)
-    cam.rotate(quarterTurn(cam.quarter, quarterFacing(pose.heading)))
+    cam.face(quarterFacing(pose.heading))
     boatAt(r, 0, pose)
     d.boat.calm()
     showBoat(true)

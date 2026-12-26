@@ -73,8 +73,8 @@ export class CameraController {
     private interior: EngineConfig['interior'],
   ) {
     this.ownEyes = new OwnEyes(cfg)
-    input.define(ACTIONS.rotL, ['KeyZ', 'LookLeft'], 'engine', 'Камера: повернуть влево')
-    input.define(ACTIONS.rotR, ['KeyX', 'LookRight'], 'engine', 'Камера: повернуть вправо')
+    input.define(ACTIONS.rotL, ['KeyZ'], 'engine', 'Камера: повернуть влево')
+    input.define(ACTIONS.rotR, ['KeyX'], 'engine', 'Камера: повернуть вправо')
     input.define(ACTIONS.up, ['KeyW', 'ArrowUp'], 'engine')
     input.define(ACTIONS.down, ['KeyS', 'ArrowDown'], 'engine')
     input.define(ACTIONS.left, ['KeyA', 'ArrowLeft'], 'engine')
@@ -95,6 +95,7 @@ export class CameraController {
       const { dx, dy } = input.mouseLook
       this.dragged = -Math.abs(dx) - Math.abs(dy)
     })
+    input.onLookEnd = () => this.letGo()
     input.mouseLook.onLost = () => (this.cursor = true)
     input.onTwist = (dir) => !this.cinematic && !iso.shotWeight && iso.rotate(dir)
   }
@@ -115,6 +116,8 @@ export class CameraController {
     this.room = this.lastRoom = room
     if (!same) {
       this.arrived = true
+      // (from one room straight into another: it too is entered with one of the four views)
+      if (this.iso.level) this.iso.straighten()
       this.onRoom?.()
     }
     return () => {
@@ -122,11 +125,14 @@ export class CameraController {
     }
   }
 
-  /** The zoom at which the room we are in fills the picture (null: none is kept in it). */
+  /**
+   * The zoom at which the room we are in fills the picture (null: none is kept in it). Seen the way it is entered: the
+   * four views are alike in this, and turned by hand between them it would come closer and never go back.
+   */
   roomZoom(): number | null {
     const { room, iso, cfg, roomView } = this
     if (!room) return null
-    roomView.yaw = iso.targetYaw
+    roomView.yaw = 45
     roomView.pitch = cfg.pitch
     roomView.aspect = iso.halfWidth / iso.halfHeight
     return cfg.viewSize / 2 / roomHalf(room, roomView, this.interior.frame.high)
@@ -170,7 +176,7 @@ export class CameraController {
     return !this.cinematic && !this.iso.shotWeight && !this.still?.()
   }
 
-  /** The right stick, pushed, turns the camera itself (`turn`): it is not the button of the quarter turns then. */
+  /** The right stick, pushed, turns the camera itself (`turn`): whoever has bound it to the quarter turns gets none of them then. */
   private stickLooks(): boolean {
     const { x, y } = this.input.look
     return (x !== 0 || y !== 0) && this.inHand()
@@ -203,17 +209,24 @@ export class CameraController {
       if (eyes) iso.lookBy(dx * cfg.eyeLook, -dy * cfg.eyeLook)
       else iso.orbitBy(dx * cfg.turnDrag, -dy * cfg.tiltDrag)
     }
-    if (this.pressed) {
-      this.dragged += Math.abs(dx) + Math.abs(dy)
-      if (!held) {
-        this.pressed = false
-        if (eyes && this.dragged < CLICK) this.swapCursor()
-      }
-    }
+    // (let go without a word of it, the window having lost the keys: no click)
+    if (!held) this.pressed = false
+    else this.dragged += Math.abs(dx) + Math.abs(dy)
     const stick = input.look
     if (!free || (!stick.x && !stick.y)) return
-    if (eyes) iso.lookBy(stick.x * cfg.eyeStick * dt, -stick.y * cfg.eyeStickUp * dt)
-    else iso.orbitBy(stick.x * cfg.turnStick * dt, -stick.y * cfg.tiltSpeed * dt)
+    if (eyes) return iso.lookBy(stick.x * cfg.eyeStick * dt, -stick.y * cfg.eyeStickUp * dt)
+    // (a thumb never goes quite sideways: what little it goes the other way is not meant)
+    const x = Math.abs(stick.x) < Math.abs(stick.y) * cfg.stickStraight ? 0 : stick.x
+    const y = Math.abs(stick.y) < Math.abs(stick.x) * cfg.stickStraight ? 0 : stick.y
+    iso.orbitBy(x * cfg.turnStick * dt, -y * cfg.tiltSpeed * dt)
+  }
+
+  /** The right button came up. Told by the event itself and not seen in a frame: Safari gives the mouse only then. */
+  private letGo(): void {
+    if (!this.pressed) return
+    this.pressed = false
+    const { dx, dy } = this.input.mouseLook
+    if (this.dragged + Math.abs(dx) + Math.abs(dy) < CLICK && this.fromEyes()) this.swapCursor()
   }
 
   /** From the eyes: the cursor back, or the mouse taken again. */
