@@ -9,7 +9,6 @@ chars left → right (x), '.' = empty, palette char → color.
 class Grid:
     def __init__(self):
         self.v = {}
-        self.balls = []  # the ellipsoids drawn, for a grid that redraws them finer: (centre, radii, only_top)
 
     def set(self, x, y, z, c):
         self.v[(int(x), int(y), int(z))] = c
@@ -39,18 +38,6 @@ def h01(x, y, z, s=0):
     n = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1442695041) & 0xFFFFFFFF
     n = (n ^ (n >> 13)) * 1274126177 & 0xFFFFFFFF
     return ((n ^ (n >> 16)) & 0xFFFF) / 65536
-
-
-def ellipsoid(g, cx, cy, cz, rx, ry, rz, color, only_top=False):
-    g.balls.append(((cx, cy, cz), (rx, ry, rz), only_top))
-    for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
-        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
-            if only_top and y + 0.5 < cy:
-                continue
-            for z in range(int(cz - rz) - 1, int(cz + rz) + 2):
-                d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + ((z + 0.5 - cz) / rz) ** 2
-                if d <= 1:
-                    g.set(x, y, z, color(x, y, z) if callable(color) else color)
 
 
 def refine(v):
