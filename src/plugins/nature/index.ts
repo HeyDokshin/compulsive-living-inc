@@ -101,6 +101,7 @@ export default definePlugin({
     api.components.define('rock', z.object({ hits: z.number().int(), day: z.number() }))
     api.components.define('digSpot', obj)
     api.components.define('stump', obj)
+    api.components.define('log', obj)
 
     // Trees and rocks carry a `blocker` component: the engine makes characters walk around them.
     const blocked = {

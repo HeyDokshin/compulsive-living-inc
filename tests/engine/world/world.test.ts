@@ -38,6 +38,14 @@ describe('VoxelWorld', () => {
     expect([...w.dirty].sort()).toEqual([0, 1, 2, 3])
   })
 
+  it('made smaller, waits for no chunk it no longer has (an island from before after the larger one of the title)', () => {
+    const w = new VoxelWorld()
+    w.reset(10, 10, 8)
+    w.reset(8, 8, 8)
+    expect(w.dirty.size).toBe(64)
+    expect(Math.max(...w.dirty)).toBe(63)
+  })
+
   it('builds a padded volume including neighbour borders', () => {
     const w = new VoxelWorld()
     w.reset(2, 1, 4)
