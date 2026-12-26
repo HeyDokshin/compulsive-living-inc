@@ -92,10 +92,10 @@ export default definePlugin({
       const first = Math.floor(rand() * PLACES.length)
       for (let i = 0; i < PLACES.length; i++) {
         const place = PLACES[(first + i) % PLACES.length]!
-        const species = catalog().pick('bug', place)
-        if (!species) continue
         const spot = spots.find(place, px, pz)
         if (!spot) continue
+        const species = catalog().pick('bug', place, undefined, api.services.find('terrain:zones')?.zoneAt(spot.x, spot.z))
+        if (!species) continue
         const rig = api.registry('rigs').get(species.model)
         const def = api.registry('models').get(species.model)?.insect
         const obj = rig ? api.render.models.rig(species.model) : api.render.models.voxel(species.model)

@@ -44,13 +44,20 @@ export function isAvailable(h: Habitat, c: Conditions, place?: string): boolean 
 }
 
 /** Pick one entry by weight (`weights[rarity - 1]`); `rand` returns [0, 1). */
-export function pickByRarity<T extends { rarity: number }>(list: readonly T[], weights: readonly number[], rand: () => number): T | undefined {
+export function pickByRarity<T extends { rarity: number }>(
+  list: readonly T[],
+  weights: readonly number[],
+  rand: () => number,
+  /** How many times likelier one is here than its rarity says. */
+  liking: (s: T) => number = () => 1,
+): T | undefined {
+  const weight = (s: T) => (weights[Math.min(weights.length, Math.max(1, s.rarity)) - 1] ?? 1) * liking(s)
   let total = 0
-  for (const s of list) total += weights[Math.min(weights.length, Math.max(1, s.rarity)) - 1] ?? 1
+  for (const s of list) total += weight(s)
   if (total <= 0) return undefined
   let r = rand() * total
   for (const s of list) {
-    r -= weights[Math.min(weights.length, Math.max(1, s.rarity)) - 1] ?? 1
+    r -= weight(s)
     if (r < 0) return s
   }
   return list[list.length - 1]

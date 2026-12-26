@@ -47,7 +47,10 @@ it('a wild flower does not come back where something stands by then', async () =
 it('on an island from before, what the rain bred of wild flowers goes under the snow with them', async () => {
   const g = await wholeIsland(7)
   cover(g, 0)
-  const parent = wild(g)[0]!
+  // (with nothing in the cell beside it)
+  const parent = wild(g).find(
+    (e) => !allWith(g, 'transform').some((o) => Math.abs(o.transform.x - e.transform.x - 1) < 1 && Math.abs(o.transform.z - e.transform.z) < 1),
+  )!
   const own = { ...parent.flower!, wild: false }
   g.entities.spawn({ transform: { ...parent.transform, x: parent.transform.x + 1 }, flower: { ...own } })
   g.entities.spawn({ transform: { x: 40.5, y: 9, z: 40.5, rotY: 0 }, flower: { ...own } })

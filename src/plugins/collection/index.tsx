@@ -25,6 +25,8 @@ export interface SpeciesDef extends RegistryEntry {
   /** Voxel model id (default: the species id). */
   model: string
   place: string[]
+  /** Places of a new island it likes: it is met there more often. */
+  zones: string[]
   months: number[]
   hours?: [number, number]
   weather: 'any' | 'rain' | 'dry'
@@ -43,8 +45,8 @@ export interface Catalog {
   all(kind?: Kind): SpeciesDef[]
   /** Species of a kind that live in `place` under current conditions (time, season, weather). */
   available(kind: Kind, place?: string): SpeciesDef[]
-  /** Weighted by rarity; undefined when nothing lives there now. */
-  pick(kind: Kind, place: string | undefined, rand?: () => number): SpeciesDef | undefined
+  /** Weighted by rarity; undefined when nothing lives there now. `zone`: the kind of place of a new island (`terrain:zones`): those that like it come more often. */
+  pick(kind: Kind, place: string | undefined, rand?: () => number, zone?: string | null): SpeciesDef | undefined
   /** Weighted pick from any list of species (by rarity). */
   weighted(list: readonly SpeciesDef[], rand?: () => number): SpeciesDef | undefined
   /** Current conditions (for tools and tests). */
@@ -80,6 +82,7 @@ const SpeciesSchema = z
     price: z.number().min(0).default(100),
     model: z.string().optional(),
     place: z.array(z.string()).default([]),
+    zones: z.array(z.string()).default([]),
     months: z.array(z.number().int().min(1).max(12)).default([]),
     hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]).optional(),
     weather: z.enum(['any', 'rain', 'dry']).default('any'),
@@ -94,6 +97,8 @@ const SpeciesSchema = z
 const Config = z.object({
   /** Spawn weight for rarity 1…5. */
   rarityWeights: z.array(z.number().min(0)).length(5).default([10, 6, 3, 1.4, 0.5]),
+  /** How many times oftener a species is met in a zone it likes (`zones`). */
+  zoneLiking: z.number().min(1).max(20).default(4).meta({ label: 'likes a zone', step: 0.5 }),
   /** How many of one species a pocket slot holds. */
   stack: z.number().int().min(1).max(30).default(1).meta({ label: 'stack size', step: 1 }),
   jingle: z.boolean().default(true),
@@ -196,7 +201,8 @@ export default definePlugin({
       get: (id) => species.get(id) ?? undefined,
       all,
       available,
-      pick: (kind, place, rand = api.random) => pickByRarity(available(kind, place), cfg.rarityWeights, rand),
+      pick: (kind, place, rand = api.random, zone = null) =>
+        pickByRarity(available(kind, place), cfg.rarityWeights, rand, (s) => (zone && s.zones.includes(zone) ? cfg.zoneLiking : 1)),
       weighted: (list, rand = api.random) => pickByRarity(list, cfg.rarityWeights, rand),
       conditions,
       has: (id) => caught.has(id),
