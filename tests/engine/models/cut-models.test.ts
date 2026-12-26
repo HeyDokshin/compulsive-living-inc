@@ -1,8 +1,7 @@
 /** Pieces of a model that turn apart from it: a door of two leaves. */
-import { Box3, Mesh, MeshBasicMaterial, type Object3D } from 'three'
+import { Box3, BoxGeometry, Mesh, MeshBasicMaterial, type Object3D } from 'three'
 import { expect, it } from 'vitest'
 import { CutModels, SHUTTERS } from '../../../src/engine/models/CutModels'
-import { BoxGeometry } from 'three'
 import type { ModelDef } from '../../../src/engine/models/defs'
 
 const def = {
