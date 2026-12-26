@@ -34,6 +34,14 @@ export function lodFurShells(maxShells: number, dist: number): number {
   return mid * (1 - ramp(dist, 15, 18))
 }
 
+/**
+ * How far off (blocks) rich things stay rich as the view draws back: as far as `distance` while a block is `full` points
+ * of the screen or more, nowhere once it is `none` — a whole wood is in the picture then, and none of its leaves can be told.
+ */
+export function lodReach(distance: number, points: number, none: number, full: number): number {
+  return distance * Math.min(1, Math.max(0, (points - none) / Math.max(1, full - none)))
+}
+
 /** A fresh view picks the nearest LOD. Keep it through small camera reversals. */
 export function useLodMesh(dist: number, threshold = TREE_LOD_DISTANCE, wasFar?: boolean): boolean {
   if (threshold <= 0 || wasFar === undefined) return dist > threshold

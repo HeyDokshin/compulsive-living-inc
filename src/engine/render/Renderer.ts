@@ -412,6 +412,7 @@ export class Renderer {
     const d = this.cfg.render.detail
     const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
+    this.entityRenderer.pointsPerBlock = ppb / this.renderer.getPixelRatio()
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12)

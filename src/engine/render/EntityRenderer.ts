@@ -25,7 +25,7 @@ import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
 import { PartTurns } from './PartTurns'
-import { isFarCharacter, lodFurShells, TREE_LOD_DISTANCE } from './lod'
+import { isFarCharacter, lodFurShells, lodReach, TREE_LOD_DISTANCE } from './lod'
 import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
@@ -182,6 +182,9 @@ export class EntityRenderer {
   leafTime = 0
   /** Light copies of rich things are drawn from this far off (blocks). */
   lodDistance = TREE_LOD_DISTANCE
+  /** …nearer as the view draws back: by how many points of the screen a block is, however sharp the picture (`lodReach`). */
+  lodPoints = { none: 0, full: 1 }
+  pointsPerBlock = 32
   focusZ = 0
 
   /** Everything on the island that is drawn in batches, made before it comes into view (what stands far off as well). Done when their models have loaded. */
@@ -214,6 +217,7 @@ export class EntityRenderer {
     const motion = this.motion
     const off = this.offsets
     const maxFur = this.library.currentFurShells
+    const rich = lodReach(this.lodDistance, this.pointsPerBlock, this.lodPoints.none, this.lodPoints.full)
     this.batches.begin()
     this.blobs.begin()
     for (const e of this.models) {
@@ -299,7 +303,7 @@ export class EntityRenderer {
       const tilt = this.tilts.get(e)
       if (batched) {
         const previous = this.farMeshes.get(e)
-        const state = advanceLod(previous, dist, this.lodDistance, this.frame, ctx.dt, this.lodTransition)
+        const state = advanceLod(previous, dist, rich, this.frame, ctx.dt, this.lodTransition)
         if (!previous) this.farMeshes.set(e, state)
         const px = away ? x + off.x : x
         const py = away ? y + off.y : y

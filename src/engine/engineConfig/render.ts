@@ -277,9 +277,16 @@ export const renderConfig = z
         height: z.number().min(0.5).max(3).default(1.6).meta({ label: 'pointing at people: height', step: 0.1 }),
       })
       .prefault({}),
-    /** From this far off (blocks) trees and other rich things are drawn as their light copies; 0: always. */
     lodTransition: z.number().min(0).max(1).default(0).meta({ label: 'LOD transition (seconds)', step: 0.01 }),
+    /** From this far off (blocks) trees and other rich things are drawn as their light copies; 0: always. */
     lodDistance: z.number().min(0).max(100).default(TREE_LOD_DISTANCE).meta({ label: 'light copies from', step: 1 }),
+    /** …as far as that while a block is `full` points of the screen; the nearer it comes to `none`, the sooner. */
+    lodPoints: z
+      .object({
+        none: z.number().min(0).max(400).default(115).meta({ label: 'all light copies at points a block', step: 5 }),
+        full: z.number().min(1).max(600).default(200).meta({ label: 'rich ones at points a block', step: 5 }),
+      })
+      .prefault({}),
     /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */
     /** The gusts of the wind crossing the island (crowns, grass, fur, water, rain): blocks between two fronts, blocks a second they move, and how much calmer the lulls are (0 = a steady wind). */
     wind: z

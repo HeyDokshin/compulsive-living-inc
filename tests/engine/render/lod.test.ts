@@ -4,7 +4,7 @@ import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { Scene, InstancedMesh, BufferGeometry, type Mesh, MeshLambertMaterial } from 'three'
 import { setFurBudget } from '../../../src/engine/render/furLod'
 import { describe, expect, it, vi } from 'vitest'
-import { isFarCharacter, LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS, TREE_LOD_DISTANCE, lodFurShells, useLodMesh } from '../../../src/engine/render/lod'
+import { isFarCharacter, LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS, TREE_LOD_DISTANCE, lodFurShells, lodReach, useLodMesh } from '../../../src/engine/render/lod'
 import { ghostOpacity } from '../../../src/engine/render/ghost'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
@@ -17,6 +17,14 @@ describe('less of a thing is drawn the farther it stands', () => {
     expect(lodFurShells(6, 16.5)).toBe(1)
     expect(lodFurShells(6, 18)).toBe(0)
     expect(lodFurShells(6, 40)).toBe(0)
+  })
+
+  it('rich things stay rich nearer by as the view draws back, and none do in a view of the whole wood', () => {
+    expect(lodReach(18, 260, 85, 170)).toBe(18)
+    expect(lodReach(18, 127.5, 85, 170)).toBe(9)
+    expect(lodReach(18, 80, 85, 170)).toBe(0)
+    // light copies only, where the quality level says so
+    expect(lodReach(0, 260, 85, 170)).toBe(0)
   })
 
   it('thins monotonically without a hard step through either transition', () => {
