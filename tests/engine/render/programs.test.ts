@@ -1,6 +1,6 @@
 import { Object3D, PerspectiveCamera, Scene, type WebGLRenderer } from 'three'
 import { describe, expect, it } from 'vitest'
-import { compileScene, type PipelineHost } from '../../../src/engine/render/framePipeline'
+import { compileScene } from '../../../src/engine/render/framePipeline'
 import { keepPrograms } from '../../../src/engine/render/programs'
 
 const program = (usedTimes: number) => ({ usedTimes })
@@ -16,7 +16,9 @@ describe('shader programs', () => {
     expect([a.usedTimes, b.usedTimes]).toEqual([2, 4])
   })
 
-  const host = { pipeline: 'none', hdr: null, postfx: null } as unknown as PipelineHost
+  let parades = 0
+  const parade = { run: () => Promise.resolve(void parades++) }
+  const host = { pipeline: 'none', hdr: null, postfx: null, rehearsal: { parade } } as unknown as Parameters<typeof compileScene>[0]
   const camera = new PerspectiveCamera() as Parameters<typeof compileScene>[3]
   const renderer = (compileAsync: (root: Object3D) => Promise<unknown>) =>
     ({ info: { programs: [] }, getRenderTarget: () => null, setRenderTarget: () => {}, compile: () => {}, compileAsync }) as unknown as WebGLRenderer
@@ -47,11 +49,14 @@ describe('shader programs', () => {
     scene.add(island.add(tree), chair)
     const seen: Object3D[] = []
     const r = renderer((root) => Promise.resolve(root.traverse((o) => seen.push(o))))
+    parades = 0
     await compileScene(host, r, scene, camera, null, 1)
     expect(seen).toEqual([scene, chair])
+    expect(parades, 'only what stands on the island is drawn beforehand').toBe(0)
     seen.length = 0
     await compileScene(host, r, scene, camera, all, 1)
     expect(seen).toContain(tree)
+    expect(parades).toBe(1)
   })
   it('do not keep the game waiting for ever, nor stop it', async () => {
     const started = Date.now()

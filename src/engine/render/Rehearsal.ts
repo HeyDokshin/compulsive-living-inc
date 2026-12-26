@@ -7,6 +7,7 @@
 import { InstancedMesh, Mesh, type Camera, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three'
 import type { ModelSpec } from '../types'
 import { createLogger } from '../util/log'
+import { Parade } from './Parade'
 import { keepPrograms } from './programs'
 
 const log = createLogger('rehearsal')
@@ -47,8 +48,12 @@ export function kindsOf(roots: readonly Object3D[]): Mesh[] {
 export class Rehearsal {
   /** Which rehearsal is on: a new one ends the one before. */
   private turn = 0
+  /** What stands on the island is drawn once before it is come to. */
+  readonly parade: Parade
 
-  constructor(private stage: Stage) {}
+  constructor(private stage: Stage) {
+    this.parade = new Parade(stage.renderer, stage.scene)
+  }
 
   /** `roots`: what the room is made of, not in the scene; `specs`: what will stand in it. Done when all are asked for; false: it was broken off. */
   async run(roots: readonly Object3D[], specs: readonly ModelSpec[]): Promise<boolean> {

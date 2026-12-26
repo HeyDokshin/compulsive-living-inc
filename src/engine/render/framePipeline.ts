@@ -234,7 +234,7 @@ export function intoPicture(host: PipelineHost, renderer: WebGLRenderer, draw: (
  * the work); or `only` of one thing. Resolves when they are ready, or after `maxWait` seconds. The programs stay (see programs.ts).
  */
 export async function compileScene(
-  host: PipelineHost,
+  host: PipelineHost & { readonly rehearsal: { readonly parade: { run(): Promise<void> } } },
   renderer: WebGLRenderer,
   scene: Scene,
   camera: IsoCamera['camera'],
@@ -254,6 +254,7 @@ export async function compileScene(
     })
     keepPrograms(renderer)
     await Promise.race([ready, late])
+    if (island) void host.rehearsal.parade.run()
   } catch (e) {
     log.warn('shader warm-up:', e) // (they are compiled when first drawn then)
   }
