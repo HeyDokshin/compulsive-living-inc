@@ -41,8 +41,8 @@ export interface ShotInput {
   turn: number
   /** The screen's width / height now (a phone held upright is below 1). */
   aspect: number
-  /** On such a narrow one the faces go this share of half the picture higher still (many answers under them). */
-  lift?: number
+  /** What is left of it for the two over the words and the answers: from where to where (shares of its height, from the top). */
+  free?: { from: number; to: number }
   /** It is a low screen. */
   low: boolean
   lens: Lens
@@ -92,7 +92,9 @@ export function shotFor(i: ShotInput): Shot {
   // the frame's height is what zoom sets: a screen narrower than the shot is composed for takes it wider
   const narrow = Math.min(1, i.aspect / Math.max(0.1, c.aspect))
   out.zoom = (c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * narrow) / (1 + rise * c.steep)
-  out.y -= (i.lens.half / out.zoom) * ((1 - narrow) * (c.raise + (i.lift ?? 0)) + (i.low ? c.raiseLow : 0))
+  // upright, the faces stand no lower than the middle of what the words leave free
+  const room = narrow < 1 && i.free ? 1 - i.free.from - i.free.to : 0
+  out.y -= (i.lens.half / out.zoom) * (Math.max((1 - narrow) * c.raise, room) + (i.low ? c.raiseLow : 0))
   // the cut-away: in front of both of them, and no nearer than where the picture's lower edge still meets the ground
   // before the feet (nearer, it would slice the ground, a floor or the water open)
   const yaw = out.yaw / DEG

@@ -6,6 +6,7 @@ registerStrings('en', { '{have} из {need}': '{have} of {need}', 'Дружба:
 
 const CSS = `
 .cl-errand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; animation: cl-rise .3s ease-out both; }
+@media (max-width: 560px) and (max-height: 700px) { .cl-errand { flex-wrap: nowrap; gap: 5px; margin-top: 8px; } .cl-errand > span { min-height: 46px; gap: 6px; padding: 3px 10px 3px 6px; font-size: 14px; } .cl-errand img { width: 34px; height: 34px; } .cl-errand b { font-size: 16px; } }
 @media (max-height: 540px) { .cl-errand { margin-top: 6px; } .cl-errand > span { min-height: 48px; } .cl-errand img { width: 38px; height: 38px; } }
 .cl-errand > span { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 6px 18px 6px 10px; border-radius: 22px; background: var(--sh-well); font-size: 17px; font-weight: 800; line-height: 1.2; }
 .cl-errand > span[data-ready] { background: var(--sh-lit); box-shadow: var(--sh-lit-shadow); }

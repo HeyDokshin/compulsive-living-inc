@@ -115,8 +115,6 @@ const Config = z.object({
   /** Item that is identified into a fossil species. */
   unknownFossil: z.string().default('nature:fossil'),
   hall: HallConfig,
-  /** Talking to her on a phone held upright: how much higher the faces go, above her many answers (share of half the picture). */
-  faceLift: z.number().min(0).max(1).default(0.5).meta({ label: 'face lift', step: 0.05 }),
   /** Curator's text: seconds per character, and the pitch of her babble (Hz). */
   typeSpeed: z.number().min(0.005).max(0.2).default(0.028).meta({ label: 'type speed (s)', step: 0.002 }),
   voicePitch: z.number().min(80).max(1200).default(330).meta({ label: 'voice pitch', step: 10 }),
@@ -478,7 +476,7 @@ export default definePlugin({
     let met = false
     api.save.register<{ met: boolean }>({ version: 1, save: () => ({ met }), load: (d) => void (met = d.met) }, 'curator')
     // talking to Mira is a close-up of the two of you
-    api.services.find('cutscene:talk')?.conversation('museum:desk', () => hall.curator(), undefined, cfg.faceLift)
+    api.services.find('cutscene:talk')?.conversation('museum:desk', () => hall.curator())
     const enterHall = (actor: Entity, hallId: string) => {
       const at = hall.entrance(hallId)
       if (!at) return

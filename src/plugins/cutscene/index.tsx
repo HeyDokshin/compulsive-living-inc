@@ -26,9 +26,8 @@ export interface Cutscene {
   /**
    * While window `windowId` is open, it is a conversation with `who()` (an entity or a rig object). `frame`: whoever
    * knows the place sets the shot (over the usual one, which comes filled in; `aspect`: the screen's width / height).
-   * `lift`: with many answers, how much higher the faces go on a phone held upright (a share of half the picture).
    */
-  conversation(windowId: string, who: () => Target | null | undefined, frame?: (shot: Shot, aspect: number) => void, lift?: number): void
+  conversation(windowId: string, who: () => Target | null | undefined, frame?: (shot: Shot, aspect: number) => void): void
   /** Start a conversation by hand (it ends with `end`); during one, turn to someone else (the camera moves, no cut). */
   begin(who: Target): void
   /** A line said by `speaker` (default: whom the player talks with): their face shows what it says (a leading `[joy]` tag wins). */
@@ -62,6 +61,8 @@ declare module '@sdk' {
 }
 
 const OPTION = 'cutscene:closeups'
+/** Where the words of a talk (a window at the foot of the screen) and the answers over them begin. */
+const WORDS = '.cl-backdrop:not(.leaving) [data-align="bottom"] :is(.cl-dialogue-speaker, .cl-choices)'
 
 const Config = z.object({
   /** Seconds to glide into the close-up and back out. */
@@ -82,6 +83,8 @@ const Config = z.object({
   /** …and on a screen this low (px), a phone on its side. */
   raiseLow: z.number().min(0).max(1).default(0.24).meta({ step: 0.02 }),
   low: z.number().min(0).max(1000).default(540).meta({ step: 10 }),
+  /** How often it looks how much of an upright screen the words take (s). */
+  look: z.number().min(0.05).max(2).default(0.2).meta({ step: 0.05 }),
   /** One stands (or sits) higher than the other: the shot widens by this share for a block of that. */
   steep: z.number().min(0).max(2).default(0.45).meta({ label: 'wider on a slope', step: 0.05 }),
   /** Height of the faces above the feet (blocks). */
@@ -168,7 +171,6 @@ export default definePlugin({
     const faces = () => api.services.find('faces:control') ?? null
     const windows = new Map<string, () => Target | null | undefined>()
     const frames = new Map<string, (shot: Shot, aspect: number) => void>()
-    const lifts = new Map<string, number>()
     const bars = signal(false)
     /** The HUD is aside while the close-up lasts. */
     let shot: (() => void) | null = null
@@ -271,10 +273,9 @@ export default definePlugin({
     }
 
     const service: Cutscene = {
-      conversation(id, fn, frame, lift) {
+      conversation(id, fn, frame) {
         windows.set(id, fn)
         if (frame) frames.set(id, frame)
-        if (lift) lifts.set(id, lift)
       },
       begin,
       end,
@@ -357,9 +358,25 @@ export default definePlugin({
     /** …unless the screen has another shape since (a phone turned round). */
     let reshaped = false
     if (typeof window !== 'undefined') {
-      const reshape = () => void (reshaped = true)
+      const reshape = () => {
+        reshaped = true
+        free.to = 1
+      }
       window.addEventListener('resize', reshape)
       api.onDispose(() => window.removeEventListener('resize', reshape))
+    }
+    // …or more has been said and asked over the picture of an upright one: the faces go up, and don't come down again
+    const free = { from: 0, to: 1 }
+    let looked = 0
+    const lookAround = (dt: number) => {
+      if (typeof document === 'undefined' || (looked += dt) < cfg.look) return
+      looked = 0
+      if (!framed) free.to = 1
+      let top = 1
+      for (const e of document.querySelectorAll(WORDS)) top = Math.min(top, e.getBoundingClientRect().top / window.innerHeight)
+      if (top >= free.to) return
+      free.to = top
+      reshaped = true
     }
     const goal = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1, clip: 1 }
     let startYaw = 45
@@ -420,6 +437,7 @@ export default definePlugin({
         if (!isObj(t) && t.transform && (!t.villager || api.interiors.current))
           turn(t.transform, service.cheat(at ? Math.atan2(at.x - n0.x, at.z - n0.z) : Math.atan2(-dx, -dz)), k)
         if (!closeups() || !take) return
+        lookAround(dt)
         if (moving || !framed || reshaped) {
           reshaped = false
           input.py = pt.y
@@ -431,7 +449,8 @@ export default definePlugin({
           // sides are chosen against the view the conversation started from (the shot moves the view)
           input.viewYaw = startYaw
           const c = api.engineConfig.camera
-          input.lift = lifts.get(window_ ?? '') ?? 0
+          free.from = cfg.bars
+          input.free = free
           lens.half = c.viewSize / 2
           lens.spread = Math.tan((c.fov / 2) * RAD)
           if (!framed) {

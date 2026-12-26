@@ -86,6 +86,16 @@ export const TALK_CSS = /* css */ `
   .cl-choices[data-many] { gap: 6px; }
   .cl-choices[data-many] .cl-btn { min-height: 44px; padding-block: 5px; }
 }
+/* a low upright one (a browser with its bars): the words are smaller, so the faces keep their room */
+@media (max-width: 560px) and (max-height: 700px) and (min-height: 541px) {
+  .cl-dialogue, [data-align='bottom'] > .cl-sheet .cl-dialogue { min-height: 0; font-size: 15.5px; line-height: 1.34; }
+  [data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) > .cl-sheet-body { padding: 24px 20px 14px; }
+  [data-align='bottom'] > .cl-sheet .cl-dialogue-speaker { top: -44px; min-height: 36px; }
+  [data-align='bottom']:has(.cl-dialogue-wrap) { --sh-out: 48px; }
+  .cl-choices, .cl-choices[data-many] { gap: 5px; }
+  .cl-choices .cl-btn, .cl-choices[data-many] .cl-btn { min-height: 40px; padding-block: 3px; font-size: 14px; }
+  .cl-talk-foot { margin-top: 6px; }
+}
 /* a phone on its side: the words to the left and low, the answers in a column at the right edge, the faces over them */
 @media (max-height: 540px) and (min-width: 561px) {
   :root { --cl-talk-w: min(560px, max(calc(100 * var(--ui-vw) - 356px), calc(52 * var(--ui-vw)))); }

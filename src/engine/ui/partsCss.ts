@@ -153,6 +153,24 @@ export const PARTS_CSS = /* css */ `
   .cl-frame:has(> .cl-frame-in > .cl-look > .cl-look-more) > .cl-frame-in { height: auto; min-height: 0; flex: 1; }
   .cl-side > .cl-frame.cl-frame:has(> .cl-frame-in > .cl-look > .cl-look-more) { max-height: none; }
 }
+/* a tablet upright: a list beside a letter keeps room for its names */
+@media (min-width: 761px) and (max-width: 1000px) {
+  .cl-columns > .cl-frame:first-child:has(.cl-list) { min-width: 270px; }
+}
+/* a narrow one: a row's own words come before the size of its cells */
+@media (max-width: 380px) {
+  .cl-heading { font-size: 21px; }
+  .cl-ui .cl-head > .cl-btn { padding: 9px 11px; font-size: 13.5px; }
+  .cl-head > .cl-modes button { padding-inline: 2px; font-size: 12.5px; }
+  .cl-cells:not([data-tall]) { gap: 5px; }
+  .cl-cells:not([data-tall]) .cl-cells-icon { width: 48px; }
+  .cl-cells:not([data-tall]) .cl-cells-icon img { width: 40px; height: 40px; }
+  .cl-cells:not([data-tall]) > .cl-cells-name { gap: 4px; padding: 0 6px 0 10px; hyphens: auto; overflow-wrap: anywhere; }
+  .cl-cells-end { gap: 3px; padding: 4px; }
+  .cl-cells-end > :not(.cl-go) { padding: 0 6px; }
+  .cl-cells-end > .num { min-width: 44px; font-size: 15px; }
+  .cl-cells-end > .coin { width: 28px; }
+}
 /* a phone lying on its side: the tabs are the head, everything a size smaller */
 @media (max-height: 540px) and (min-width: 561px) {
   .cl-head { flex-wrap: nowrap; }
