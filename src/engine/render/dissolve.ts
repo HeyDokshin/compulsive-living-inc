@@ -49,19 +49,41 @@ export function dissolve(thing: Object3D, share: number): void {
   })
 }
 
+/**
+ * Make ready what a thing will go with, so that the first frame of it does not wait: `compile` is given the thing as it
+ * will look then, and says when that can be drawn.
+ */
+export function readyToDissolve(thing: Object3D, compile: (thing: Object3D) => Promise<void>): Promise<void> {
+  dissolve(thing, JUST_SHORT)
+  const ready = compile(thing)
+  dissolve(thing, 1)
+  return ready
+}
+/** All of it but for nothing one could see: the look with holes, without one. */
+const JUST_SHORT = 0.999
+
 /** Free what it was dissolved with. */
 export function endDissolve(thing: Object3D): void {
   for (const m of dissolved.get(thing)?.copies.values() ?? []) m.dispose()
   dissolved.delete(thing)
 }
 
-/** `dissolve` for one who goes some day (`track`: what to do then): the copies go too. */
-export function dissolver(track: (undo: () => void) => unknown): typeof dissolve {
+/** Both of them for one who goes some day (`track`: what to do then): the copies go too. */
+export function dissolver(track: (undo: () => void) => unknown, compile: (thing: Object3D) => Promise<void>) {
   const known = new WeakSet<Object3D>()
-  return (thing, share) => {
-    dissolve(thing, share)
+  const keep = (thing: Object3D) => {
     if (known.has(thing)) return
     known.add(thing)
     track(() => endDissolve(thing))
+  }
+  return {
+    dissolve(thing: Object3D, share: number): void {
+      dissolve(thing, share)
+      keep(thing)
+    },
+    readyToDissolve(thing: Object3D): Promise<void> {
+      keep(thing)
+      return readyToDissolve(thing, compile)
+    },
   }
 }

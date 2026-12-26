@@ -15,6 +15,8 @@ describe('who stands before the two', () => {
     expect(before(shot, a, b, 0.7, 1)).toBe(true)
     expect(before(shot, a, b, -0.4, 0.8)).toBe(true)
     expect(before(shot, a, b, 4, 1.7)).toBe(true)
+    // (all of them nearer than the cut: they are not drawn)
+    expect(before(shot, a, b, 0.7, 3)).toBe(false)
     expect(before(shot, a, b, 2.2, 0.6)).toBe(false)
     expect(before(shot, a, b, 0, 0)).toBe(false)
     expect(before(shot, a, b, 0.7, -1)).toBe(false)
@@ -24,20 +26,26 @@ describe('who stands before the two', () => {
     const person = (x: number, z: number) => ({ transform: { x, y: 0, z, rotY: 0 }, view: { visible: true } }) as unknown as Entity
     const [player, other, near, behind] = [person(a.x, a.z), person(b.x, b.z), person(0.7, 1), person(0.7, -1)] as const
     const drawn = new Map<unknown, number>()
+    let made!: () => void
+    const ready = new Promise<void>((done) => (made = done))
     const everyone = [player, other, near, behind]
     const api = {
       entities: { query: () => everyone },
-      render: { models: { dissolve: (v: unknown, share: number) => void drawn.set(v, share) } },
+      render: { models: { dissolve: (v: unknown, share: number) => void drawn.set(v, share), readyToDissolve: () => ready } },
     } as unknown as PluginApi
     const fade = passers(api, () => 0.25)
     const step = (s: Shot | null, frames = 30) => {
       for (let i = 0; i < frames; i++) fade(s, player, other, a, b, 1 / 60)
     }
-    return { other, near, behind, drawn, step }
+    return { near, behind, drawn, step, made: () => (made(), ready) }
   }
 
-  it('fades out bit by bit, alone, and is whole again after the talk', () => {
-    const { near, drawn, step } = crowd()
+  it('fades out bit by bit, alone, and is whole again after the talk', async () => {
+    const { near, drawn, step, made } = crowd()
+    // (whole until their look with holes is made: no stutter as the talk begins)
+    step(shot, 6)
+    expect(drawn.size).toBe(0)
+    await made()
     step(shot, 6)
     expect(drawn.get(near.view)).toBeGreaterThan(0.3)
     expect(drawn.get(near.view)).toBeLessThan(0.9)
@@ -50,10 +58,12 @@ describe('who stands before the two', () => {
     expect(drawn.get(near.view)).toBe(1)
   })
 
-  it('goes when they come before the two in the middle of it, and is back once they have passed', () => {
-    const { behind, drawn, step } = crowd()
+  it('goes when they come before the two in the middle of it, and is back once they have passed', async () => {
+    const { behind, drawn, step, made } = crowd()
     step(shot)
     behind.transform!.z = 1
+    step(shot, 1)
+    await made()
     step(shot)
     expect(drawn.get(behind.view)).toBe(0)
     behind.transform!.x = 3
