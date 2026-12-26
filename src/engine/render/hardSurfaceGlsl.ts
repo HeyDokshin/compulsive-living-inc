@@ -211,6 +211,14 @@ vec2 enamelSurface(vec3 p, float px) {
   return vec2(0.05 * wave, 0.05 * wave + 0.012 * peel);
 }
 
+/** Skin of a fruit: ripe unevenly, dimpled where it breathes, a pale speck in some of the dimples. */
+vec2 peelSurface(vec3 p, float px) {
+  float ripe = TONE_ONLY(noise3(p * vec3(0.24, 0.6, 0.6) + 12.0) - 0.5);
+  float pore = smoothstep(0.6, 0.84, noise3(p * 3.4 + 5.0)) * seen(0.4, px);
+  float speck = TONE_ONLY(smoothstep(0.74, 0.86, noise3(p * 2.1 + 27.0))) * seen(0.4, px);
+  return vec2(0.2 * ripe + 0.12 * speck - 0.05 * pore, -0.03 * pore + 0.05 * noise3(p * 0.5 + 2.0));
+}
+
 // how much of its coat a spot has lost, and what shows there (linear): wood under paint, dark tin under enamel
 float hardBare = 0.0;
 #define WORN_THROUGH(kind) (kind > 15.0 ? vec3(0.06, 0.055, 0.055) : vec3(0.36, 0.2, 0.095))
@@ -221,7 +229,7 @@ float hardBare = 0.0;
  */
 vec2 hardSurfaceDetail(vec3 p, vec3 n, float kind, float edge, float seam, float px) {
   if (kind < 0.5) return vec2(0.0);
-  if (kind > 20.5) return vec2(0.3 * (noise3(p * vec3(0.35, 0.9, 0.9)) - 0.5), 0.0); // fire: brighter and darker tongues
+  if (kind > 21.5) return vec2(0.3 * (noise3(p * vec3(0.35, 0.9, 0.9)) - 0.5), 0.0); // fire: brighter and darker tongues
   vec2 d = kind < 3.5 ? woodSurface(p, n, kind, px)
          : kind < 4.5 ? stoneSurface(p, px)
          : kind < 5.5 ? paintSurface(p, n, px)
@@ -239,11 +247,12 @@ vec2 hardSurfaceDetail(vec3 p, vec3 n, float kind, float edge, float seam, float
          : kind < 17.5 ? claySurface(p, px)
          : kind < 18.5 ? waxSurface(p, px)
          : kind < 19.5 ? ironSurface(p, px)
-         : enamelSurface(p, px);
+         : kind < 20.5 ? enamelSurface(p, px)
+         : peelSurface(p, px);
   bool cloth = kind > 8.5 && kind < 9.5;
   if (edge > 0.0) {
     // hands and weather wear the edges pale, in patches; paint and plaster chip there
-    bool enamel = kind > 19.5;
+    bool enamel = kind > 19.5 && kind < 20.5;
     float broken = noise3(p * (enamel ? 1.7 : kind > 3.5 ? 0.9 : 0.55) + 17.0);
     float wear = edge * smoothstep(0.42, 0.7, broken) * seen(0.7, px);
     if (enamel || (kind > 11.5 && kind < 12.5)) {
@@ -285,6 +294,7 @@ float hardGloss(float kind) {
        : kind < 18.5 ? 0.5    // wax
        : kind < 19.5 ? 0.5    // iron
        : kind < 20.5 ? 0.88   // enamel
+       : kind < 21.5 ? 0.34   // peel
        : 0.0;                 // fire
 }
 `
