@@ -4,7 +4,7 @@ import { registerStrings } from '@sdk'
 registerStrings('en', {
   Мастерить: 'Craft',
   Верстак: 'Workbench',
-  Готово: 'Made',
+  Готово: 'Done',
   Смастерить: 'Make',
   Перекрасить: 'Repaint',
   Перекрашено: 'Repainted',

@@ -20,7 +20,7 @@ registerStrings('en', {
   'Писем пока нет. Соседи пишут тем, с кем дружат.': 'No letters yet. Neighbours write to their friends.',
   'Карманы полны.': 'Your pockets are full.',
   'Забрать из письма': 'Collect',
-  Забрать: 'Collect',
+  Забрать: 'Take',
   'В конверте': 'In the envelope',
   'Уже у вас': 'You have it already',
   Остановить: 'Stop',
