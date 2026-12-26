@@ -63,7 +63,7 @@ export function Calendar({ api, start, out, collect }: Props) {
     reading ? reading.open && { button: 'go', label: t('cal.open') } : !listed && { button: 'go', label: t('cal.day') },
     !small && out.value && { button: 'back', label: t('cal.fold') },
     { button: 'y', label: t('cal.today'), key: 'KeyT', run: () => go(today) },
-    { button: 'x', label: t(listed ? 'cal.grid' : 'cal.list'), key: 'KeyL', run: () => (setListed(!listed), setReading(null)) },
+    { button: 'x', label: t(listed ? 'cal.grid' : 'cal.list'), key: 'KeyL', run: () => (setListed(!listed), setReading(null), (out.value = false)) },
     { button: 'pad', label: t('cal.turn'), turn: (dir) => go(turned(chosen, dir === 'left' ? -1 : dir === 'right' ? 1 : dir === 'up' ? -12 : 12)) },
   ])
   const first = indexOfDay(month.year, month.month, 1)
@@ -92,9 +92,10 @@ export function Calendar({ api, start, out, collect }: Props) {
               weeks={page.weeks}
               lit={!reading}
               onPick={pick}
-              onPress={(was) => {
-                if (small) body.current?.querySelector<HTMLElement>('.cl-cal-side .cl-cells')?.focus()
-                else out.value = !(out.value && was)
+              onPress={() => {
+                // (its list is there already: into it)
+                if (beside) body.current?.querySelector<HTMLElement>('.cl-cal-side .cl-cells')?.focus()
+                else out.value = true
               }}
             />
             {beside && (
@@ -125,18 +126,21 @@ interface GridProps {
   /** The choice is among the days (not in the list beside them). */
   lit: boolean
   onPick: (day: number) => void
-  /** Pressed: `was` it the chosen one already? */
-  onPress: (was: boolean) => void
+  /** The chosen one is pressed. */
+  onPress: () => void
 }
 
 function Grid({ events, month, first, weeks, chosen, today, small, lit, onPick, onPress }: GridProps) {
   const [ref, size] = useSize()
   const was = useRef(true)
   const lines = Math.max(1, Math.floor((size.h / weeks - (small ? SMALL_HEAD : HEAD) - 3) / (small ? SMALL_LINE : LINE)))
+  const begun = useRef(false)
   // another month, another day: the focus goes along, unless it is in the list beside
   useEffect(() => {
     const now = document.activeElement
-    if (now && now !== document.body && !ref.current?.contains(now)) return
+    const opening = !begun.current
+    begun.current = true
+    if (!opening && now && now !== document.body && !ref.current?.contains(now)) return
     ref.current?.querySelector<HTMLElement>(`[data-day="${chosen}"]`)?.focus({ preventScroll: true })
   }, [chosen, first])
   const marks = events.filter((e) => e.mark)
@@ -176,7 +180,7 @@ function Grid({ events, month, first, weeks, chosen, today, small, lit, onPick, 
                     onFocus={() => (day !== chosen || !lit) && onPick(day)}
                     onPointerDown={() => void (was.current = day === chosen)}
                     onClick={() => {
-                      onPress(was.current)
+                      if (was.current || !small) onPress()
                       was.current = true
                     }}
                   >

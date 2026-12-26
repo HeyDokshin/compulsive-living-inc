@@ -169,9 +169,9 @@ export const SHEET_CSS = /* css */ `
 .cl-look-thing > * { animation: cl-look-in .34s cubic-bezier(.2, 1.5, .4, 1); }
 .cl-look-thing img { width: min(100%, 460px); height: auto; max-height: 100%; object-fit: contain; filter: drop-shadow(0 16px 14px rgba(40, 30, 40, .28)); }
 /* an icon on a field of its colour, for what has no picture (Sign.tsx) */
-.cl-sign { display: grid; place-items: center; max-width: 100%; max-height: 100%; aspect-ratio: 1; border-radius: 36%; background: color-mix(in srgb, var(--sign-tone) 20%, #fff); }
+.cl-sign { display: grid; place-items: center; width: var(--sign-size); max-width: 100%; aspect-ratio: 1; border-radius: 36%; background: color-mix(in srgb, var(--sign-tone) 20%, #fff); }
 .cl-sign > .cl-ic { width: 64%; height: 64%; }
-.cl-look .cl-sign { box-shadow: var(--sh-lit-shadow); }
+.cl-look .cl-sign { width: auto; height: min(100%, var(--sign-size)); box-shadow: var(--sh-lit-shadow); }
 @keyframes cl-look-in { from { opacity: 0; transform: scale(.82) rotate(-7deg); } }
 .cl-frame:has(> .cl-frame-in > .cl-look[data-beside]) { flex: none; }
 .cl-look[data-beside] { display: grid; grid-template-columns: 150px 1fr; grid-auto-rows: max-content; align-content: center; justify-items: start; gap: 4px 20px; padding: 14px 20px; text-align: left; }
@@ -229,7 +229,6 @@ button.cl-act:active { transform: scale(.94); }
   .cl-frame:has(> .cl-frame-in > .cl-look:not([data-beside])) { order: -1; }
   .cl-look, .cl-look[data-beside] { display: grid; grid-template-columns: 112px 1fr; align-content: center; justify-items: start; gap: 2px 14px; padding: 12px 14px; text-align: left; }
   .cl-look-thing, .cl-look[data-beside] .cl-look-thing { grid-row: 1 / span 5; height: 112px; }
-  .cl-look .cl-sign { width: 96px !important; }
   .cl-look h2 { font-size: 18px; }
   .cl-look p { margin: 0; font-size: 13px; }
   .cl-list { padding: 8px; }
@@ -246,9 +245,24 @@ button.cl-act:active { transform: scale(.94); }
 /* a phone on its side: little height, so everything is lower */
 @media (max-height: 540px) and (min-width: 561px) {
   .cl-sheet-stand { inset: 14px 20px 6px; gap: 12px; }
-  .cl-look:not([data-beside]) .cl-sign { width: 88px !important; }
-  .cl-look[data-beside] { grid-template-columns: 84px 1fr; padding: 8px 14px; }
-  .cl-look[data-beside] .cl-look-thing { height: 84px; }
+  .cl-top { flex-wrap: nowrap; }
+  .cl-top > .cl-heading { flex: 1 0 auto; font-size: 22px; }
+  .cl-top > .cl-tabs { flex: 0 1 auto; min-width: 0; }
+  .cl-look { padding: 10px 16px; }
+  .cl-look h2 { font-size: 18px; }
+  .cl-look p { margin-top: 2px; font-size: 13px; line-height: 1.3; }
+  /* (with more under it, or at the top of a window, it lies: the picture beside its words) */
+  .cl-look:is([data-beside], :not(:only-child)) { flex: none; display: grid; grid-template-columns: 72px 1fr; grid-auto-rows: max-content; justify-items: start; gap: 0 14px; padding: 8px 14px; text-align: left; }
+  .cl-look:is([data-beside], :not(:only-child)) .cl-look-thing { grid-row: 1 / span 5; align-self: center; height: 72px; }
+  .cl-steps { margin-top: auto; padding: 4px 6px 8px; }
+  .cl-steps li > .cl-ic { width: 32px; height: 32px; padding: 6px; }
+  .cl-steps li + li::before { top: 14px; right: calc(50% + 19px); left: calc(-50% + 19px); height: 4px; }
+  .cl-steps b { font-size: 12px; }
+  .cl-steps small { font-size: 11.5px; }
+  .cl-progress { padding: 8px 16px 6px; }
+  .cl-progress b { font-size: 15px; }
+  .cl-progress small { display: none; }
+  .cl-aside { padding: 6px 16px; font-size: 14px; }
   .cl-acts { min-height: 36px; }
   .cl-act { font-size: 16px; }
   [data-size='card'] .cl-heading { padding-top: 14px; font-size: 22px; }

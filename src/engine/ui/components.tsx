@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { finishBackground, type Finish } from '../items/finish'
 import { useGlass } from './glass'
+import { AsyncIcon } from './AsyncIcon'
 import { withIcons } from './Icon'
 import { uiPrefs } from './prefs'
 import { useSlotDrag, type SlotDragProps } from './slotDrag'
@@ -65,20 +66,6 @@ export function Button(props: {
       {withIcons(props.children)}
     </button>
   )
-}
-
-/** An icon that may still be loading (`Promise<string>` from `api.ui.itemIcon`). */
-export function AsyncIcon({ src, size = 48, alt = '' }: { src: Promise<string> | string | undefined; size?: number; alt?: string }) {
-  const [url, setUrl] = useState(typeof src === 'string' ? src : '')
-  useEffect(() => {
-    let alive = true
-    if (typeof src === 'string') setUrl(src)
-    else src?.then((u) => alive && setUrl(u))
-    return () => {
-      alive = false
-    }
-  }, [src])
-  return url ? <img src={url} width={size} height={size} alt={alt} /> : <span style={{ width: size, height: size }} />
 }
 
 /** A cell with a thing in it. */
@@ -320,6 +307,7 @@ export { Heading } from './Sheet'
 export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scroll, Tile, Tiles, type RowProps } from './kit'
 /** The game's own small pictures (see engine/ui/iconSet for their names). */
 export { AnyIcon, Coins, Icon, Words } from './Icon'
+export { AsyncIcon } from './AsyncIcon'
 export { Drawing, Picture } from './Picture'
 export { Sign } from './Sign'
 export { Steps } from './Steps'

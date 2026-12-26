@@ -1,7 +1,7 @@
 /** Pictures of things and of what is no thing, for lists that hold both; and what is drawn on the signs of the world. */
 import { t } from '../i18n/i18n'
 import type { PluginApi } from '../plugins/PluginApi'
-import { AsyncIcon } from './components'
+import { AsyncIcon } from './AsyncIcon'
 import { Sign } from './Sign'
 
 /** Wider than this a picture is drawn anew instead of a slot's icon stretched (px). */
