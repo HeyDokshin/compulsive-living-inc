@@ -44,6 +44,8 @@ const REACH = 0.995
 const SOFT = 0.05
 const LOWEST = 0.4
 const FOLDED = 0.5
+/** Up the stairs the hips go up with the higher foot: by this share of how far the ground under it is over the body's. */
+const CLIMB = 0.7
 /** A foot in the air minds the ground this many seconds ahead. */
 const AHEAD = 0.05
 /** Standing, a foot this far from its place (leg lengths; radians) steps back to it. */
@@ -62,6 +64,10 @@ const TORN_AHEAD = 1.12
 const TALL = 0.8
 /** How fast a foot gets out of the ground that rose under it. */
 const OUT = 60
+/** The ground that changes by more than this in a frame (leg lengths) is an edge, however fast the foot goes over it. */
+const EDGE = 0.35
+/** …slower the higher it has to go (a leg length: so many times): up a step it swings, it does not shoot. */
+const OUT_TALL = 2
 /** …or turned further than this: standing, and on the way (one does not walk round on the ball of a foot for long). */
 const TWISTED = 1.1
 const PIVOT = 0.55
@@ -73,6 +79,9 @@ const MOST_TWIST = 1.35
 /** Turned faster than this (radians a second) one was set facing another way: the feet do not take up that speed. */
 const MOST_TURNING = 8
 const MAX_SLOPE = 0.65
+/** The joints of a leg turn no faster than this (radians a second): in the air, and with the weight on it (then the sole would creep). */
+const QUICK = 34
+const QUICKEST = 52
 /** The knee of a straight leg bends to the front: how much that counts against the bend it has. */
 const FRONT = 0.04
 const UP = new Vector3(0, 1, 0)
@@ -124,6 +133,9 @@ interface Leg {
   stepping: number
   target: Vector3
   rotation: Quaternion
+  /** The thigh and the shin as drawn last frame. */
+  wasThigh: Quaternion
+  wasShin: Quaternion
 }
 
 const v3 = () => new Vector3()
@@ -144,6 +156,7 @@ function legOf(body: Object3D, foot: Object3D, height: number, given: Sole | und
     ...{ qParent: new Quaternion(), qThigh: new Quaternion(), qShin: new Quaternion(), qFoot: new Quaternion() },
     ...{ planted: false, anchor: v3(), anchorYaw: 0, was: v3(), drawn: v3(), speed: v3() },
     ...{ x: nil(), y: nil(), z: nil(), yaw: nil(), far: 0, base: 0, tilt: 0, weight: 0, torn: false, stepping: 0, target: v3(), rotation: new Quaternion() },
+    ...{ wasThigh: new Quaternion(), wasShin: new Quaternion() },
   }
 }
 
@@ -168,6 +181,8 @@ export class FootPlacement {
   private drop = 0
   private readonly hipsOff: Off = nil()
   private down = 0
+  /** 0…1: is it on the way up? */
+  private climbs = 0
   /** How steeply the ground goes up ahead (rise over run). */
   slope = 0
   /** Told of every step. */
@@ -236,6 +251,8 @@ export class FootPlacement {
     }
 
     let need = 0
+    let slack = size
+    let higher = 0
     for (let i = 0; i < 2; i++) {
       const leg = this.legs[i]!
       this.tread(leg, this.legs[1 - i]!, h, ground, i ? right : left, standing, scale, size, turning, influence, fresh)
@@ -244,7 +261,13 @@ export class FootPlacement {
       const most = size * (REACH - SOFT)
       const over = leg.target.y + Math.sqrt(Math.max(0, most * most - side * side)) - leg.hip.y
       need = Math.min(need, Math.max(-size * LOWEST, over) * leg.weight)
+      // (going down, the one in the air has to come down on what is under it)
+      slack = Math.min(slack, over + size * (1 - leg.weight), over - Math.max(0, leg.drawn.y - leg.base) + size * this.climbs)
+      higher = Math.max(higher, leg.base - this.root.y)
     }
+    // …and up, as far as the one below allows
+    this.climbs = fresh ? 0 : this.climbs + ((fall > size * 0.5 ? 1 : 0) - this.climbs) * follow(1 / HIPS, h)
+    if (need >= 0) need = Math.min(Math.max(0, slack), higher * CLIMB)
     this.down = fresh ? need : this.down + (need - this.down) * follow(1 / HIPS, h)
     // dropped or lifted all at once, the body goes on as it went for a moment and the knees give
     const jolt = fresh ? 0 : within(fall - this.falling, GIVE_MOST * size)
@@ -264,7 +287,7 @@ export class FootPlacement {
         leg.rotation.slerp(leg.qFoot, 1 - influence)
       }
       leg.ankle.y += this.drop
-      this.solve(leg, scale)
+      this.solve(leg, scale, fresh || dt <= 0 ? Infinity : (leg.planted ? QUICKEST : QUICK) * h)
     }
     this.lean(ground, influence, size * 0.6, h)
   }
@@ -356,7 +379,7 @@ export class FootPlacement {
     const pace = stands ? LAND : leg.stepping > 0 ? STEP : SWING
     ease(leg.x, pace, dt)
     ease(leg.z, pace, dt)
-    ease(leg.y, leg.y.x < 0 ? OUT : stands ? LAND : SWING * 1.4, dt)
+    ease(leg.y, leg.y.x < 0 ? OUT / (1 - (OUT_TALL * leg.y.x) / size) : stands ? LAND : SWING * 1.4, dt)
     ease(leg.yaw, pace, dt)
     leg.weight = approach(leg.weight, stands ? 1 : 0, dt / 0.09)
 
@@ -380,7 +403,7 @@ export class FootPlacement {
     const base = floor ?? root
     // the ground itself jumps (a stair's edge): the foot does not
     const jump = base - leg.base
-    if (!fresh && Math.abs(jump) > Math.hypot(leg.speed.x, leg.speed.z) * dt * 1.5 + size * 0.03) leg.y.x -= jump
+    if (!fresh && Math.abs(jump) > Math.min(size * EDGE, Math.hypot(leg.speed.x, leg.speed.z) * dt * 1.5 + size * 0.03)) leg.y.x -= jump
     leg.base = base
     const front = ground(bx + sx, bz + sz, root, reach)
     const back = ground(bx - sx, bz - sz, root, reach)
@@ -422,8 +445,8 @@ export class FootPlacement {
     return Math.min(heel, tip)
   }
 
-  /** Bend one leg so that its ankle is at `target`: the knee keeps to the side it bends to. */
-  private solve(leg: Leg, scale: number): void {
+  /** Bend one leg so that its ankle is at `target`: the knee keeps to the side it bends to. No joint turns further than `most`. */
+  private solve(leg: Leg, scale: number, most: number): void {
     const a = leg.upper * scale
     const b = leg.lower * scale
     const full = a + b
@@ -451,11 +474,14 @@ export class FootPlacement {
     this.a.subVectors(leg.knee, leg.hip).normalize()
     this.q.setFromUnitVectors(this.a, to.normalize()).multiply(leg.qThigh)
     leg.thigh.quaternion.copy(this.r.copy(leg.qParent).invert()).multiply(this.q)
-    leg.qThigh.copy(this.q)
+    hurry(leg.thigh.quaternion, leg.wasThigh, most)
+    leg.qThigh.multiplyQuaternions(leg.qParent, leg.thigh.quaternion)
     leg.qShin.multiplyQuaternions(leg.qThigh, leg.shin.quaternion)
     this.a.copy(leg.foot.position).normalize().applyQuaternion(leg.qShin)
     this.q.setFromUnitVectors(this.a, ankle).multiply(leg.qShin)
     leg.shin.quaternion.copy(this.r.copy(leg.qThigh).invert()).multiply(this.q)
+    hurry(leg.shin.quaternion, leg.wasShin, most)
+    this.q.multiplyQuaternions(leg.qThigh, leg.shin.quaternion)
     leg.foot.quaternion.copy(this.r.copy(this.q).invert()).multiply(leg.rotation)
   }
 
@@ -467,6 +493,13 @@ export class FootPlacement {
     const grade = forward === undefined || back === undefined ? 0 : (forward - back) / (2 * span)
     this.slope += (within(grade, MAX_SLOPE) * smooth(influence) - this.slope) * follow(0.12, dt)
   }
+}
+
+/** Turn no further than `most` from where it `was`; that is where it was, next time. */
+function hurry(now: Quaternion, was: Quaternion, most: number): void {
+  const angle = now.angleTo(was)
+  if (angle > most) now.copy(was.slerp(now, most / angle))
+  else was.copy(now)
 }
 
 function set(off: Off, x: number, v: number): void {

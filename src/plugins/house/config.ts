@@ -46,7 +46,9 @@ export const Config = z.object({
   stairsTop: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#d8a878' }),
   stairsRail: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#b98655' }),
   /** Seconds to walk over a cell of stairs; how far up or down them one comes into a room (cells). */
-  stairPace: z.number().min(0.1).max(2).default(0.34).meta({ label: 'stairs (s/cell)', step: 0.02 }),
+  stairPace: z.number().min(0.1).max(2).default(0.44).meta({ label: 'stairs (s/cell)', step: 0.02 }),
+  /** Seconds to get going on them. */
+  stairEase: z.number().min(0.01).max(1).default(0.12).meta({ label: 'stairs: setting off (s)', step: 0.01 }),
   stairArrive: z.number().min(0.5).max(6).default(2.2).meta({ label: 'arrive on the stairs', step: 0.1 }),
   /** How briskly the legs go on them (`biped.speed`, 1 = walking). */
   stairLegs: z.number().min(0).max(2).default(0.9).meta({ step: 0.05 }),

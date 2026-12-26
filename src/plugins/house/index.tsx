@@ -492,8 +492,9 @@ export default definePlugin({
       to: Room
       steps: Steps
       room: Room
-      /** Along the way (see `onSteps`), and from where one came up to it. */
+      /** Along the way (see `onSteps`), how fast (cells a second), and from where one came up to it. */
       s: number
+      pace: number
       from: { x: number; y: number; z: number }
       near: number
       /** Coming off them in the new room. */
@@ -520,7 +521,19 @@ export default definePlugin({
       // from where one is along the way, wherever beside it one came from
       const { beside, dir } = way.steps
       const s = (t.x - a.x - beside.x - 0.5) * dir.x + (t.z - a.z - beside.z - 0.5) * dir.z
-      climb = { who, to, room, steps: way.steps, s: Math.max(0, s), from: { x: t.x, y: t.y, z: t.z }, near: 0, arriving: false, heard: 0, unlock: take() }
+      climb = {
+        who,
+        to,
+        room,
+        steps: way.steps,
+        s: Math.max(0, s),
+        from: { x: t.x, y: t.y, z: t.z },
+        near: 0,
+        pace: 0,
+        arriving: false,
+        heard: 0,
+        unlock: take(),
+      }
     }
     const place = (room: Room, steps: Steps, s: number) => {
       const a = areaOf(room)
@@ -550,7 +563,8 @@ export default definePlugin({
         if (c.arriving && api.interiors.changing) return
         const end = wayLength(c.steps)
         const back = c.arriving ? -1 : 1
-        c.s = Math.min(end, Math.max(0, c.s + (back * dt) / cfg.stairPace))
+        c.pace += (1 / cfg.stairPace - c.pace) * Math.min(1, dt / cfg.stairEase)
+        c.s = Math.min(end, Math.max(0, c.s + back * dt * c.pace))
         c.near = Math.min(1, c.near + dt / cfg.stairPace)
         place(c.room, c.steps, c.s)
         t.x = c.from.x + (on.x - c.from.x) * c.near
