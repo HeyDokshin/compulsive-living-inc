@@ -39,8 +39,9 @@ import {
   type Inventory,
   type Stack,
 } from './inventory'
-import { AsideConfig, setupAside } from './aside'
-import { setupGround, TossConfig, type TossOptions } from './ground'
+import { setupAside } from './aside'
+import { Config } from './config'
+import { setupGround, type TossOptions } from './ground'
 import { setupHeldViews } from './heldView'
 import { DockTools, HeldHud } from './pockets'
 import { Pockets, type Carried } from './pocketsWindow'
@@ -150,66 +151,6 @@ export interface InventoryService {
 
 /** What furniture not yet set out looks like (`ItemDef.ground.parcel`). */
 const PARCEL = 'items:parcel'
-
-const Kit = z.array(z.object({ id: z.string(), count: z.number().int().min(1) }))
-
-const Config = z.object({
-  pocketSize: z.number().int().min(1).max(60).default(24).meta({ label: 'pocket slots', step: 1 }),
-  /** Cells of the quick bar: the first slots, shown in the dock (keys 1…9) and under the pockets. */
-  hotbarSize: z.number().int().min(0).max(9).default(6).meta({ label: 'quick bar slots', step: 1 }),
-  /** Cells in a row of the pockets' window. */
-  columns: z.number().int().min(2).max(12).default(6).meta({ label: 'pocket columns', step: 1 }),
-  /** …on a low screen (a phone on its side). */
-  columnsLow: z.number().int().min(2).max(12).default(8),
-  /** The chosen thing's picture beside them, px. */
-  look: z.number().int().min(96).max(1024).default(460),
-  /** The order "tidy up" puts things in: by the first of these tags a thing has, the rest after them. */
-  sortTags: z
-    .array(z.string())
-    .default([
-      '#core:tools',
-      '#core:fruits',
-      '#core:materials',
-      '#core:beach_finds',
-      '#collection:fish',
-      '#collection:bugs',
-      '#collection:fossils',
-      '#collection:minerals',
-    ]),
-  /** Things with this tag go to the quick bar first when they come into the pockets. */
-  quickTag: z.string().default('#core:tools'),
-  /** Entities spawned with this component get pockets and the starting kit. */
-  giveTo: z.string().default('player'),
-  startingKit: Kit.default([
-    { id: 'core:shovel', count: 1 },
-    { id: 'core:axe', count: 1 },
-    { id: 'core:net', count: 1 },
-    { id: 'core:fishing_rod', count: 1 },
-    { id: 'core:watering_can', count: 1 },
-    { id: 'balloons:slingshot', count: 1 },
-    { id: 'core:apple', count: 3 },
-  ]),
-  /** What the starting kit was before islands kept track of it: islands from then get what has been added since. */
-  legacyKit: z.array(z.string()).default(['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']),
-  shells: z.number().int().min(0).max(100).default(12).meta({ label: 'shells on beaches', step: 1 }),
-  pickupToasts: z.boolean().default(true).meta({ label: 'pickup toasts' }),
-  heldScale: z.number().min(0.2).max(3).default(1.2).meta({ label: 'held item scale', step: 0.05 }),
-  /** Things that aren't tools and don't say how big they are held, times `heldScale`. */
-  smallScale: z.number().min(0.1).max(2).default(0.45).meta({ label: 'held small things', step: 0.05 }),
-  /** A parcel in the hands, times `heldScale` (it is half a block wide at 1). */
-  parcelScale: z.number().min(0.2).max(2).default(0.7).meta({ label: 'held parcel scale', step: 0.05 }),
-  /** Seconds a thing in the hand takes to turn (to work with it, to be shown). */
-  heldTurn: z.number().min(0.01).max(1).default(0.12).meta({ label: 'held turn (s)', step: 0.01 }),
-  /** Tilt that stands a thing upright in a raised hand: on a skinned character, on a rig. */
-  shownTilt: z.number().default(1.85).meta({ step: 0.05 }),
-  shownTiltRig: z.number().default(2.9).meta({ step: 0.05 }),
-  aside: AsideConfig,
-  /** How a thing thrown down, sprung out of a stone or let fall comes to the ground. */
-  toss: TossConfig,
-  /** Seconds between glints on items lying nearby (0 = none). */
-  glintEvery: z.number().min(0.2).max(30).default(1.4).meta({ label: 'glint every (s)', step: 0.1 }),
-})
-type Config = z.infer<typeof Config>
 
 export default definePlugin({
   id: 'items',
