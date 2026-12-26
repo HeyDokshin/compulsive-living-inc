@@ -194,16 +194,28 @@ def wall_shelf():
 
 def fish_trophy():
     z = (0, 0, 1)
-    fin = lambda x, y, n, w, yaw: group(leaf('F', (0, 0, 0), n, w, yaw=yaw, rise=8, curl=-20, cup=.1, outline='petal'), at=(x, y, WALL + 2), turn=UP)
+    # carved and painted: thin fins, ragged at the edge, with their rays cut in
+    def fin(outline, rays, at=(0, 0, WALL + 2), turn=(0, 0, 0)):
+        return group(panel('F', (0, 0, 0), outline=outline, thick=.22, edge=.06), *[tube('g', ((x0, y0, .12), (x1, y1, .12)), .05, sides=4) for x0, y0, x1, y1 in rays], at=at, turn=turn)
+
+    tail = fin(((3.1, 3.85), (4.2, 3.1), (5.5, 1.9), (5.25, 2.7), (5.1, 3.4), (4.75, 4.2), (5.1, 5), (5.25, 5.75), (5.5, 6.5), (4.2, 5.35), (3.1, 4.65)),
+               [(3.5, 4.2 + k * .3, 5, 4.2 + k * 1.75) for k in (-1, -.6, .6, 1)] + [(3.5, 4.2, 4.6, 4.2)])
+    back = fin(((-2.2, 5.7), (-2.1, 7), (-1.65, 6.85), (-1.4, 7.25), (-.95, 6.95), (-.7, 7.15), (-.3, 6.75), (0, 6.85), (.4, 6.35), (.75, 6.3), (1.2, 5.75), (1.3, 5.1)),
+               [(x, 5.7 - .15 * i, x + .12, 6.85 - .13 * i) for i, x in enumerate((-1.95, -1.3, -.65, 0, .6))])
+    under = fin(((.6, 3.3), (1, 2.35), (1.7, 2.15), (2.1, 2.6), (2.3, 3.6)), [(1.1, 3.2, 1.25, 2.45), (1.6, 3.3, 1.75, 2.4)])
+    breast = fin(((-1.7, 2.9), (-1.6, 1.95), (-1, 1.7), (-.5, 2.1), (-.7, 2.9)), [(-1.4, 2.7, -1.35, 2), (-1.05, 2.7, -.95, 1.9)])
+    side = fin(((0, .35), (1.1, .75), (1.6, .3), (1.55, -.35), (.95, -.75), (0, -.35)), [(.2, .1, 1.35, .3), (.2, -.1, 1.25, -.4)], at=(-2, 3.75, WALL + 3.05), turn=(0, -18, -14))
     return model(
-        'decor:fish_trophy', {'b': '#a87a50', 'f': '#6aa0c8', 'F': '#4d7fa8', 'w': '#e9eef0', 'e': '#2a2230', 'm': '#ecbd5e'}, {'b': 'wood', 'f': 'wax', 'F': 'wax', 'w': 'wax', 'e': 'plain', 'm': 'brass'},
+        'decor:fish_trophy', {'b': '#a87a50', 'f': '#6aa0c8', 'F': '#3f6f98', 'g': '#8fbcd8', 'w': '#e9eef0', 'e': '#2a2230', 'm': '#ecbd5e'}, {'b': 'wood', 'f': 'wax', 'F': 'wax', 'g': 'wax', 'w': 'wax', 'e': 'plain', 'm': 'brass'},
         [
             panel('b', (0, 4, WALL + .35), outline=((-7, -1.7), (-5.6, -3.7), (-1.4, -3.4), (1.4, -3.4), (5.6, -3.7), (7, -1.7), (7, 1.7), (5.6, 3.7), (1.4, 3.4), (-1.4, 3.4), (-5.6, 3.7), (-7, 1.7)), smooth=True, thick=.7, edge=.26),
             panel('b', (0, 4, WALL + .8), outline=((-6, -1.3), (-4.8, -2.8), (4.8, -2.8), (6, -1.3), (6, 1.3), (4.8, 2.8), (-4.8, 2.8), (-6, 1.3)), smooth=True, thick=.3, edge=.1, tone=1.1),
             turned('f', (-4.7, 4.3, WALL + 2), ((.35, 0), (1.25, .9), (1.95, 2.9), (1.7, 5), (.75, 7.4), (.45, 8.3)), along=(1, 0, 0), smooth=True, oval=(.62, 1), edge=0, sides=18),
             turned('w', (-4.5, 3.7, WALL + 2.02), ((.3, 0), (1.05, 1), (1.6, 2.8), (1.3, 4.9), (.35, 7)), along=(1, 0, 0), smooth=True, oval=(.72, 1), edge=0, sides=18),
-            *[fin(3.3, 4.3, 2.7, 1.7, a) for a in (-32, 32)], fin(-1.6, 6, 2.6, 1.6, -28), fin(-1, 2.6, 1.6, 1.1, 60),
-            group(leaf('F', (0, 0, 0), 1.6, 1, yaw=20, rise=-24, curl=-10, outline='petal'), at=(-2.2, 4, WALL + 3.15), turn=UP),
+            tail, back, under, breast, side,
+            # the edge of its gill, and stripes over its back
+            tube('F', ((-2.75, 5.35, WALL + 2.75), (-2.45, 4.7, WALL + 3.12), (-2.45, 4, WALL + 3.1), (-2.8, 3.3, WALL + 2.8)), .09, sides=5),
+            *[tube('F', ((x, 4.3 + r * .97, WALL + 2.25), (x + .08, 4.3 + r * .72, WALL + 2 + r * .46), (x, 4.55, WALL + 2.02 + r * .62)), (.12, .2, .06), sides=5) for x, r in ((-1.5, 1.93), (-.6, 1.86), (.3, 1.7), (1.2, 1.35), (2, 1.02))],
             turned('w', (-3.4, 4.8, WALL + 2.82), ((.46, 0), (.4, .22), (0, .3)), along=z, edge=0, sides=10), turned('e', (-3.42, 4.8, WALL + 3.02), ((.27, 0), (0, .16)), along=z, edge=0, sides=8),
             tube('e', ((-4.7, 3.95, WALL + 2.55), (-4.3, 3.75, WALL + 2.8), (-3.95, 3.85, WALL + 2.95)), .06, sides=4),
             panel('m', (0, .85, WALL + 1), size=(2.8, .85), round=.12, thick=.16, edge=.04),
