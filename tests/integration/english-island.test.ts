@@ -206,8 +206,7 @@ describe('an English player reads', () => {
   })
 
   it('the milestones of the phone', () => {
-    const v = windowOf(g, 'phone:phone').component() as VNode<Loose>
-    const words = said(mount(v.type as (p: object) => ComponentChildren, { ...v.props, screen: { value: 'milestones' } }).render())
+    const words = said(drawn(g, 'phone:milestones').render())
     expect(words).toContain('Angler')
     expect(words).toContain('Milestones')
     expect(russian(words)).toEqual([])

@@ -11,6 +11,8 @@
  * The same paths are drawn into the page as SVG (`Icon.tsx`) and on a canvas (`drawIcon`, the maps' chips).
  */
 
+import { MORE_EMOJI, MORE_ICONS } from './iconsMore'
+
 const GOLD = '#ffc94d'
 const RED = '#f4697c'
 const LEAF = '#86cf72'
@@ -276,6 +278,7 @@ export const ICONS = {
   dice: [`${CREAM} ${b(3.8, 3.8, 16.4, 16.4, 4.4)}`, '- M8.6 8.6v.1M15.4 15.4v.1M15.4 8.6v.1M8.6 15.4v.1M12 12v.1'],
   crane: ['- M8 20.4V6.4M8 6.4h11.4M8 6.4 4.4 8.8M8 3.4l11.4 3M17 6.4v4.2', `${GOLD} M4.8 20.4v-3h6.4v3Z`, `${WOOD} ${b(14.4, 10.6, 5.2, 4.4, 1)}`],
   medal: [`${SKY} M8.2 3h7.6l-1.6 6.6H9.8Z`, `${GOLD} ${o(12, 14.8, 5.8)}`, '- M12 12.6v4.2'],
+  ...MORE_ICONS,
 } satisfies Record<string, readonly string[]>
 
 export type IconName = keyof typeof ICONS
@@ -292,6 +295,8 @@ const EMOJI: Record<string, IconName> = {
   '🚪': 'door', '🔨': 'hammer', '⛏': 'pickaxe', '☀': 'sun', '☁': 'cloud', '⛅': 'sunCloud', '🌤': 'sunCloud', '🌧': 'rain', '🌦': 'rain', '⛈': 'storm', '🌩': 'storm', '🌫': 'fog', '❄': 'snow', '🌨': 'snow', '🌙': 'moon', '⛵': 'boat', '🛶': 'boat', '🛋': 'chair', '🪑': 'chair', '🍳': 'pot', '🍲': 'pot', '🧭': 'compass', '🗺': 'map',
   '🐟': 'fish', '🎣': 'fish', '🦋': 'butterfly', '🐛': 'bug', '🐞': 'bug', '🦴': 'fossil', '💎': 'gem', '🐚': 'shell', '🎮': 'gamepad', '🎨': 'brush', '📦': 'box', '✏': 'pencil', '📝': 'pencil', '🍎': 'apple', '🥕': 'carrot', '🚩': 'flag', '🌿': 'sprout', '🌱': 'sprout', '🍃': 'leaf', '🕯': 'candle', '⛺': 'tent', '📅': 'calendar',
   '⚓': 'anchor', '🔔': 'bell', '🔕': 'bellOff', '💡': 'bulb', '💬': 'speech', '🎲': 'dice', '✂': 'scissors', '🧵': 'thread', '🏅': 'medal', '🏆': 'medal', '⏰': 'clock', '🕐': 'clock', '👥': 'people', '🔒': 'lock', '⚙': 'gear', '🎵': 'music', '🎶': 'music', '🔍': 'search', '🔎': 'search',
+  ...MORE_EMOJI,
+  '💌': 'letter', '🤝': 'people', '📄': 'scroll', '🐻': 'me', '🦡': 'people',
 }
 
 /** The game's own picture for the value of an `icon` field: a name of ours, or an emoji we have drawn. */

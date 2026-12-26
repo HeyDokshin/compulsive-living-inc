@@ -12,6 +12,7 @@ import { Feel } from './feel'
 import { glassLook, liquidGlass } from './glass'
 import { cancelSlotDrag } from './slotDrag'
 import { runAction } from './actions'
+import { Toasts } from './toasts'
 import { UiRoot } from './UiRoot'
 import { LEAVE_MS, type WindowDef } from './WindowLayer'
 import { type UiSlot } from './slots'
@@ -35,15 +36,6 @@ interface SlotEntry {
 /** Gamepad buttons that get out of a window besides A: the left ones (LB, LT, the left stick). */
 const CLOSERS = new Set(['Pad4', 'Pad6', 'Pad10'])
 
-export interface ToastEntry {
-  key: number
-  text: string
-  /** One of our pictures by its name, an address of an image, or an emoji (`ui.AnyIcon`). */
-  icon?: string
-  /** On its way out (fading). */
-  leaving?: boolean
-}
-
 /**
  * Preact UI overlay. Plugins add components to slots and register windows;
  * everything they add is removed automatically when they unload.
@@ -62,7 +54,6 @@ export class UiHost {
   onPadCapture?: (code: string) => void
   /** The text field the on-screen keyboard is typing into. */
   readonly keyboard = signal<HTMLInputElement | null>(null)
-  readonly toasts = signal<ToastEntry[]>([])
   /** Notifications, newest first (the phone shows them). */
   readonly notices = signal<readonly Notice[]>([])
   /** True while a modal window is open — gameplay input should pause. */
@@ -72,6 +63,13 @@ export class UiHost {
     return !!id && (this.windows.value.get(id)?.modal ?? true)
   })
   private counter = 0
+  private said = new Toasts(
+    () => ++this.counter,
+    LEAVE_MS,
+    () => this.onSound?.('ui:pop'),
+  )
+  /** Short messages: those on the screen, then those that wait for their turn. */
+  readonly toasts = this.said.list
   /** Called when Esc is pressed with no window open (the engine opens its menu). */
   onIdleEscape?: () => void
   /** Whoever wants Esc before the menu does (photo mode), the latest first. */
@@ -419,6 +417,7 @@ export class UiHost {
 
   dispose(): void {
     for (const fn of this.teardown.splice(0).reverse()) fn()
+    this.said.clear()
     this.root = null
   }
 
@@ -477,19 +476,7 @@ export class UiHost {
   }
 
   toast(text: string, opts: { icon?: string; ms?: number } = {}): void {
-    const entry: ToastEntry = { key: ++this.counter, text, icon: opts.icon }
-    this.onSound?.('ui:pop')
-    this.toasts.value = [...this.toasts.value, entry].slice(-4)
-    const ms = opts.ms ?? 2200
-    setTimeout(
-      () => {
-        this.toasts.value = this.toasts.value.map((t) => (t === entry ? { ...t, leaving: true } : t))
-      },
-      Math.max(0, ms - LEAVE_MS),
-    )
-    setTimeout(() => {
-      this.toasts.value = this.toasts.value.filter((t) => t.key !== entry.key)
-    }, ms)
+    this.said.say(text, opts)
   }
 
   /** A notification for the phone (no toast): the phone's button shows how many are unread. */

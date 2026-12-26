@@ -8,7 +8,7 @@ const TICK_GAP = 65
 /** A window that has just opened puts the focus where it belongs without a sound, ms. */
 const SETTLES = 260
 
-const CHOICES = '.cl-cells, .cl-tile, .cl-slotbox, .cl-cell, .cl-btn, .cl-row, .cl-title-btn'
+const CHOICES = '.cl-cells, .cl-tile, .cl-slotbox, .cl-cell, .cl-btn, .cl-row'
 
 export class Feel {
   private quiet = 0
@@ -35,7 +35,7 @@ export class Feel {
     if (what.getAttribute('role') === 'tab') {
       this.settle()
       this.play('ui:tab')
-    } else if (what.matches('.cl-cells, .cl-tile')) {
+    } else if (what.matches('.cl-cells, .cl-tile') && !what.matches('.cl-press')) {
       // (a finger's first press only chooses)
       if (what.getAttribute('aria-current') === 'true') this.play('ui:use')
     } else this.play('ui:click')

@@ -652,7 +652,7 @@ export default definePlugin({
         if (!spots && !fruit) return null
         const parts = [spots && tr('мест раскопок: {spots}', { spots }), fruit && tr('деревьев с фруктами: {fruit}', { fruit })].filter(Boolean) as string[]
         const text = parts.join(', ')
-        return { icon: '⛏', text: text[0]!.toUpperCase() + text.slice(1) + '.' }
+        return { icon: 'pickaxe', text: text[0]!.toUpperCase() + text.slice(1) + '.' }
       },
     })
 

@@ -22,6 +22,9 @@ const QUALITY_IDS: QualityChoice[] = ['auto', 'low', 'medium', 'high', 'ultra']
 
 const PAGE_IDS = ['picture', 'graphics', 'sound', 'interface', 'keys', 'island'] as const
 
+/** A hint longer than this takes the whole width, its control under it. */
+const LONG_HINT = 80
+
 /** The volumes, and what they are called. */
 const SOUNDS = [
   ['master', 'settings.master'],
@@ -122,7 +125,7 @@ export function SettingsTab({ game }: { game: Game }) {
           .map((o) => {
             const hint = typeof o.hint === 'function' ? o.hint() : o.hint
             return (
-              <Field key={o.id} group stack={o.choices.length > 2} label={t(o.label)} hint={hint && t(hint)}>
+              <Field key={o.id} group stack={o.choices.length > 2 || (hint?.length ?? 0) > LONG_HINT} label={t(o.label)} hint={hint && t(hint)}>
                 <Modes
                   items={o.choices.map(([v, label]) => ({ id: String(v), label: t(label) }))}
                   value={String(s.options[o.id] ?? o.default)}
@@ -198,7 +201,7 @@ export function IslandDate({ game }: { game: Game }) {
   }
   const today = new Date()
   return (
-    <Field group label={t('settings.date')} hint={t('settings.date.hint')}>
+    <Field group stack label={t('settings.date')} hint={t('settings.date.hint')}>
       <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
         <input
           type="date"

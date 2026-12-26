@@ -419,7 +419,7 @@ function WeatherPill({ shown }: { shown: ReturnType<typeof signal<{ def: Weather
   const face = (s.night && s.def.night) || s.def
   return (
     <ui.Pill>
-      <span>{face.icon}</span>
+      <ui.AnyIcon value={face.icon} size={26} />
       <span>{t(face.name)}</span>
       {s.temp !== null && <span style={{ color: 'var(--ui-text-soft)' }}>{s.temp > 0 ? `+${s.temp}` : s.temp < 0 ? `−${-s.temp}` : '0'}°</span>}
     </ui.Pill>

@@ -59,6 +59,33 @@ function Turn({ label, turn }: { label: string; turn: NonNullable<SheetAction['t
   )
 }
 
+/**
+ * What can be done, each by its button: under a sheet, or on its own at the foot of the screen (the photo mode). `onGo`:
+ * what 'go' does when it has no `run`; `tabs`: what LB and RB go through; `quiet`: nothing is said of choosing where there is nothing to choose.
+ */
+export function Acts(props: { list: readonly SheetAction[]; onBack?: () => void; onGo?: () => void; tabs?: boolean | string; quiet?: boolean }) {
+  return (
+    <div class="cl-acts">
+      {props.onBack && <Action of="back" label={t('Закрыть')} code="Escape" onClick={props.onBack} />}
+      {!props.list.length && !props.quiet && <Action of="go" label={t('Выбрать')} code="Enter" hint />}
+      {props.list.map((a) =>
+        a.turn ? (
+          <Turn key={a.button} label={a.label} turn={a.turn} />
+        ) : (
+          <Action key={a.button} of={a.button} label={a.label} code={a.key ?? 'Enter'} onClick={a.run ?? props.onGo} />
+        ),
+      )}
+      {props.tabs && (
+        <span class="cl-act" data-of="tabs" data-hint>
+          <b class="pad">LB</b>
+          <b class="pad">RB</b>
+          {typeof props.tabs === 'string' ? props.tabs : t('Вкладки')}
+        </span>
+      )}
+    </div>
+  )
+}
+
 interface StandProps {
   size: SheetSize
   title: string
@@ -77,7 +104,6 @@ interface StandProps {
 export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving, onBack, children }: StandProps) {
   const glass = useGlass(true)
   const stand = useRef<HTMLDivElement>(null)
-  const named = leaving ? [] : sheetActions.value
   const press = () => stand.current?.querySelector<HTMLElement>('.cl-sheet [aria-current]')?.click()
   return (
     <div class="cl-sheet-stand" ref={stand} data-size={size} data-wide={wide || undefined} data-align={align} role={role} aria-label={title}>
@@ -91,24 +117,7 @@ export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving
           children
         )}
       </div>
-      <div class="cl-acts">
-        {onBack && <Action of="back" label={t('Закрыть')} code="Escape" onClick={onBack} />}
-        {!named.length && <Action of="go" label={t('Выбрать')} code="Enter" hint />}
-        {named.map((a) =>
-          a.turn ? (
-            <Turn key={a.button} label={a.label} turn={a.turn} />
-          ) : (
-            <Action key={a.button} of={a.button} label={a.label} code={a.key ?? 'Enter'} onClick={a.run ?? press} />
-          ),
-        )}
-        {tabs && (
-          <span class="cl-act" data-of="tabs" data-hint>
-            <b class="pad">LB</b>
-            <b class="pad">RB</b>
-            {t('Вкладки')}
-          </span>
-        )}
-      </div>
+      <Acts list={leaving ? [] : sheetActions.value} onBack={onBack} onGo={press} tabs={tabs} />
     </div>
   )
 }

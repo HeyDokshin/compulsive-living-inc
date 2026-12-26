@@ -71,6 +71,7 @@ export type { LoopHandle, NoteOptions } from '../engine/audio/Audio'
 export type { ParticleDef } from '../engine/fx/defs'
 export type { Fits, Site, SiteMark, SiteSpec } from '../engine/world/Placement'
 export type { VoxelHit } from '../engine/world/pick'
+export { formatLongDate, formatTime } from '../engine/time/calendar'
 export type { GameDate, Season } from '../engine/time/calendar'
 export type { LightState } from '../engine/render/dayCycle'
 

@@ -410,7 +410,7 @@ describe('the pockets window', () => {
   /** The real pockets' window over pockets of eight: a scroll on the quick bar (two cells), apples in the first pocket. */
   function pocketsWindow() {
     const g = fakeGame()
-    const windows: Record<string, { bare?: boolean; component(): VNode<Record<string, unknown>> }> = {}
+    const windows: Record<string, { sheet?: string; component(): VNode<Record<string, unknown>> }> = {}
     Object.assign(g.api, {
       ui: new Proxy(
         { window: (w: { id: string; component(): VNode<Record<string, unknown>> }) => void (windows[w.id] = w) },
@@ -433,12 +433,16 @@ describe('the pockets window', () => {
     return { inv, me, window, all, cells: () => all().filter((v) => v.type === ui.Cell) }
   }
 
-  it('is nothing but round cells: the pockets, then the quick bar', () => {
+  it('stands on a sheet: the pockets, then the quick bar, then what the chosen thing can do', () => {
     const { window, all, cells } = pocketsWindow()
-    expect(window.bare).toBe(true) // no frame, title or close button around it
+    expect(window.sheet).toBe('full')
     // the pockets first (slots 2…7), the quick bar under them (slots 0, 1)
     expect(cells().map((c) => c.props.title)).toEqual(['Яблоко', undefined, undefined, undefined, undefined, undefined, 'Свиток', undefined])
-    expect(all().filter((v) => v.type === ui.Button || v.type === 'button')).toEqual([])
+    expect(
+      all()
+        .filter((v) => v.type === ui.Button)
+        .map((v) => v.props.children),
+    ).toEqual(['Навести порядок', 'Разделить', 'На землю'])
   })
 
   it('a click holds a thing', () => {

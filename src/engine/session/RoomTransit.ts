@@ -95,7 +95,7 @@ export class RoomTransit {
       veiled = true
       await this.game.ui.veil(
         id ? t(room?.name ?? 'Помещение') : this.game.sessions.session.name || t('Остров'),
-        id ? (room?.icon ?? '🚪') : '🏝️',
+        id ? (room?.icon ?? 'door') : 'island',
         c.veilIn * 1000,
       )
       this.game.renderer.held = true

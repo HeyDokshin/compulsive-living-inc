@@ -1,7 +1,6 @@
 /**
- * The pockets (the glass panel of round cells): the pockets above, the quick bar under the line. A click takes
- * a thing into the hands or puts it away, a double click uses it, a right click picks it to be put on another
- * cell. A bare window: it has no cross, the player closes it with its key or Esc (specs use dismiss()).
+ * The pockets: large cells, under them the quick bar, beside them the chosen thing. A click takes a thing into the
+ * hands or puts it away, a double click uses it, a right click picks it to be put on another cell.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
@@ -12,7 +11,7 @@ export class ItemsPocketsPage extends WindowPage {
 
   constructor(page: Page) {
     super(page, 'items:pockets', 'Карманы')
-    this.cells = this.dialog.getByRole('button')
+    this.cells = this.dialog.locator('.cl-cell')
     this.heldCell = this.dialog.getByRole('button', { pressed: true })
   }
 

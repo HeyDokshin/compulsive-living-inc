@@ -30,7 +30,7 @@ describe('the look of the glass', () => {
     expect(contrast(token('--lg-ink-soft'), darkest)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('rings the tool in hand so that it is seen on its lit well', () => {
-    expect(contrast(token('--lg-accent'), [1, 1, 1])).toBeGreaterThanOrEqual(3)
+  it('marks what is on with a colour seen on white light', () => {
+    expect(contrast(token('--ui-accent'), [1, 1, 1])).toBeGreaterThanOrEqual(3)
   })
 })

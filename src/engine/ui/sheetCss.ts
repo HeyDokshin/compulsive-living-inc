@@ -2,7 +2,7 @@
 const LEAF =
   '<path d="M0 11C-9 5-8-6 0-13 8-6 9 5 0 11Z" fill="#33432b"/><path d="M0 14V-6M0 5-4 1M0 1 4-3" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".6"/>'
 /** Leaves blown about, five to a tile. */
-const LEAVES = `url("data:image/svg+xml,${encodeURIComponent(
+export const LEAVES = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="130" viewBox="0 0 150 130"><g opacity=".1">${[
     'translate(22 26) rotate(-28)',
     'translate(76 18) rotate(64) scale(.9)',
@@ -33,6 +33,8 @@ export const SHEET_CSS = /* css */ `
   --sh-out: 24px;
 }
 .cl-ui[data-sheet] .cl-slot:not(.cl-slot-screen) { opacity: 0; visibility: hidden; pointer-events: none; }
+/* (a small sheet at the side that asks for it, api.ui.peek: what one has stays in sight beside it) */
+@media (min-width: 761px) and (min-height: 541px) { .cl-ui[data-sheet][data-peek] .cl-slot-hud\\.topRight { opacity: 1; visibility: visible; } }
 /* the thick glass of a window: drawn by the renderer; without it, a film over a blurred backdrop. The leaves in it, the thin line round it */
 .cl-sheet, .cl-dialogue, .cl-padkeys { position: relative; isolation: isolate; color: var(--sh-ink); --ui-accent: var(--sh-accent);
   background: var(--lg-pane-film); -webkit-backdrop-filter: blur(var(--lg-pane-frost)) saturate(1.3); backdrop-filter: blur(var(--lg-pane-frost)) saturate(1.3); box-shadow: 0 20px 50px rgba(24, 28, 44, .22); }
@@ -141,7 +143,7 @@ export const SHEET_CSS = /* css */ `
 
 /* the chosen thing, large */
 .cl-look { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 18px 26px 24px; }
-.cl-look-thing { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
+.cl-look-thing { flex: 1; min-height: 0; width: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .cl-look-thing > * { animation: cl-look-in .34s cubic-bezier(.2, 1.5, .4, 1); }
 .cl-look-thing img { width: min(100%, 460px); height: auto; max-height: 100%; object-fit: contain; filter: drop-shadow(0 16px 14px rgba(40, 30, 40, .28)); }
 @keyframes cl-look-in { from { opacity: 0; transform: scale(.82) rotate(-7deg); } }
@@ -170,7 +172,7 @@ button.cl-act:active { transform: scale(.94); }
 .cl-ui[data-device='keyboard'] :is(.cl-act, .cl-go) b.key { display: grid; padding: 0 9px; border-radius: 10px; background: #fff; color: var(--sh-ink); font-size: 14px; }
 .cl-ui[data-device='keyboard'] .cl-go b.key { padding: 0 6px; border-radius: 8px; background: #ece8e6; }
 .cl-ui[data-device='gamepad'] :is(.cl-act, .cl-go) b.pad { display: grid; }
-.cl-ui[data-device='touch'] button.cl-act { padding: 10px 20px; border-radius: 999px; background: rgba(20, 24, 34, .46); }
+.cl-ui[data-device='touch'] button.cl-act { padding: 10px clamp(12px, 4vw, 20px); border-radius: 999px; background: rgba(20, 24, 34, .46); }
 .cl-ui[data-device='touch'] .cl-act-arrow { width: 44px; height: 44px; background: rgba(20, 24, 34, .46); }
 .cl-act[data-of='back'] b.pad { background: #2fb457; color: #fff; }
 .cl-act[data-of='go'] b.pad, .cl-go b.pad { background: #f03a3e; color: #fff; }
@@ -189,7 +191,8 @@ button.cl-act:active { transform: scale(.94); }
   [data-size='card'] .cl-heading { padding: 18px 20px 4px; }
   .cl-sheet-body { padding: 6px 20px 20px; border-radius: 0 0 30px 30px; }
   .cl-sheet-body > * { width: auto !important; }
-  .cl-acts { gap: 6px 22px; padding: 0 12px; }
+  .cl-acts { gap: 6px 10px; padding: 0 6px; }
+  [data-size='full'] > .cl-acts { justify-content: center; }
   .cl-act { font-size: 16px; }
   /* what is looked at lies along the top, its words beside it */
   .cl-frame:has(> .cl-frame-in > .cl-look) { order: -1; flex: none; }

@@ -51,5 +51,6 @@ it('a press, a page and a use sound each its own way; a finger’s first press o
   feel.pressed(thing('cl-btn', { role: 'tab' }))
   feel.pressed(thing('cl-cells'))
   feel.pressed(thing('cl-cells', { 'aria-current': 'true' }))
-  expect(heard).toEqual(['ui:click', 'ui:tab', 'ui:use'])
+  feel.pressed(thing('cl-press')) // (a row of a menu acts at once)
+  expect(heard).toEqual(['ui:click', 'ui:tab', 'ui:use', 'ui:click'])
 })
