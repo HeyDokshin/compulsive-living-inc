@@ -106,8 +106,7 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
   // (each about its own middle: the table puts it into the water)
   let drawn: ReturnType<PluginApi['render']['models']['still']> | null = null
   let gone = false
-  void Promise.all(fish.map((f) => api.render.models.info(f.model))).then((infos) => {
-    if (gone) return
+  void Promise.all(fish.map((f) => api.render.models.info(f.model))).then(async (infos) => {
     const known = fish.flatMap((_, i) => (infos[i] ? [i] : []))
     const scales = fish.map(() => 0)
     for (const i of known) {
@@ -130,6 +129,9 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
         const { long, high, wide } = sizes[i]!
         sizes[i] = { long: long * share, high: high * share, wide: wide * share }
       })
+      // (a tank a frame: it takes a while to find room for all)
+      await new Promise((next) => setTimeout(next))
+      if (gone) return
     }
     const things = fish.map((f, i) => {
       const o = i * EACH * 4

@@ -128,6 +128,8 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
   const scaled = (share: number) =>
     fish.map((f, i) => ({ long: f.size.long * share * kept[i]!, high: f.size.high * share * kept[i]!, wide: f.size.wide * share * kept[i]! }))
 
+  /** Ovals found already, by the room's length and the size of the biggest on it: many ways are tried. */
+  const found = new Map<string, Lane>()
   /** The oval of these in a room so long at the near end of the tank, and where each is on it. */
   const oval = (group: readonly number[], sizes: readonly FishSize[], long: number) => {
     const all = { long: 0, high: 0, wide: 0 }
@@ -140,7 +142,12 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
     const water = roomy({ u0: from, u1: from + long, y0: box.y0, y1: box.y1 })
     if (shareThatFits(all, water) < 1 - 1e-6) return null
     const lead = fish[group[0]!]!
-    const lane = laneFor({ ...lead.wish, x: (water.x0 + water.x1) / 2, z: (water.z0 + water.z1) / 2, roam: long }, all, water)
+    const key = `${long}|${all.long}|${all.wide}`
+    const known = found.get(key)
+    const lane = known
+      ? { ...known, pace: Math.abs(lead.wish.pace), glide: lead.wish.phase * 3 }
+      : laneFor({ ...lead.wish, x: (water.x0 + water.x1) / 2, z: (water.z0 + water.z1) / 2, roam: long }, all, water)
+    if (!known) found.set(key, lane)
     const line = follow(
       lane,
       group.map((i) => sizes[i]!),
