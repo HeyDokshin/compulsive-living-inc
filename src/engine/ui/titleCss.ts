@@ -57,7 +57,7 @@ export const TITLE_CSS = /* css */ `
 @container (max-width: 1060px) {
   .cl-title:has(> .cl-sheet-stand) :is(.cl-title-side, .cl-title-version) { display: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 560px), (max-width: 760px) and (min-height: 541px) {
   .cl-title { flex-direction: column; justify-content: space-between; }
   .cl-title-side { flex: 1 0 auto; justify-content: space-between; }
   .cl-title-logo img { width: min(330px, 80cqw); }

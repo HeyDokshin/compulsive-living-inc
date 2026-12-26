@@ -264,5 +264,10 @@ const useStyle = pageStyle(`
   .cl-bag .cl-look:has(> .cl-look-thing) p { font-size: 13px; line-height: 1.3; }
   .cl-bag-does { margin-top: 8px; gap: 6px; }
 }
+@media (max-height: 540px) and (max-width: 760px) {
+  .cl-bag .cl-frame:has(.cl-bag-cells) { flex-grow: 1.8 !important; }
+  .cl-bag-cells { --cl-gap: 3px; padding-inline: 4px; }
+  .cl-ui[data-touch] .cl-bag-does .cl-btn { padding-inline: 12px; }
+}
 @media (max-height: 540px) { .cl-bag { --cl-columns: var(--cl-across-low); --cl-rows: var(--cl-down-low); } }
 `)

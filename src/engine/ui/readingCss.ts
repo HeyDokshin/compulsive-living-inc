@@ -70,7 +70,7 @@ export const READING_CSS = /* css */ `
 .cl-strip-line small { font-size: 11px; line-height: 1; font-weight: 800; white-space: nowrap; }
 .cl-strip-line [data-now] small { color: var(--sh-ink); }
 
-@media (max-width: 760px) {
+@media (max-width: 560px), (max-width: 760px) and (min-height: 541px) {
   .cl-side { order: -1; flex: 0 1 auto; max-height: 50%; }
   .cl-side:not(:has(.cl-read)) > .cl-frame { flex: 0 1 auto !important; max-height: none; }
   .cl-side:has(.cl-read) { order: 0; flex: 1.5 1 0; max-height: none; }

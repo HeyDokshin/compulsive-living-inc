@@ -55,7 +55,7 @@ export const CALENDAR_CSS = `
 .cl-cal[data-small] .cl-cal-date { padding: 8px 14px 0; }
 .cl-cal[data-small] .cl-cal-date b { font-size: 30px; }
 .cl-cal[data-small] .cl-cal-date span { font-size: 16px; }
-@media (max-width: 760px) {
+@media (max-width: 560px), (max-width: 760px) and (min-height: 541px) {
   .cl-cal { flex-direction: column; }
   .cl-cal-leaf { width: 42px; }
   .cl-cal-leaf i { font-size: 19px; }

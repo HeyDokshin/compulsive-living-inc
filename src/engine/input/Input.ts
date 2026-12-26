@@ -411,9 +411,9 @@ export class Input {
       onPicture = false
       if (e.pointerType === 'touch') this.setDevice('touch')
     }
-    // …which opened a window: the click of that finger is not for what has come under it
+    // …which opened a window: the click of that finger is not for what has come under it (a key's click, `detail` 0, is its own)
     const strayClick = (e: MouseEvent) => {
-      if (onPicture && e.isTrusted && e.target !== target) {
+      if (onPicture && e.isTrusted && e.detail > 0 && e.target !== target) {
         e.stopImmediatePropagation()
         e.preventDefault()
       }

@@ -230,7 +230,7 @@ button.cl-act:active { transform: scale(.94); }
 .cl-ui[data-device='touch'] button.cl-act[data-of='start'] { background: #fff; padding: 12px 26px; }
 .cl-act:is([data-of='pad'], [data-of='tabs']) b.pad { padding: 0 8px; background: rgba(255, 255, 255, .92); color: var(--sh-ink); font-size: 14px; }
 
-@media (max-width: 760px) {
+@media (max-width: 560px), (max-width: 760px) and (min-height: 541px) {
   /* what is told over a page of a window goes to its title: below are the things a finger is at */
   .cl-ui:has(.cl-sheet-stand:not([data-align])) .cl-toasts { top: max(20px, env(safe-area-inset-top)); bottom: auto; flex-direction: column; }
   .cl-sheet-stand { inset: max(18px, env(safe-area-inset-top)) 14px max(8px, env(safe-area-inset-bottom)); gap: 14px; }
