@@ -144,6 +144,8 @@ export interface Bond {
   voice(id: string): { voice: number; speed: number }
   ids(): string[]
   body(id: string): Entity | undefined
+  /** Their portrait (data URL), in the clothes they wear today; also of one who lives elsewhere. */
+  portrait(id: string, px?: number): Promise<string>
   /** An answer of this kind was given: friendship changes as the config says. */
   respond(id: string, fit: Fit): void
   /** Keep them where they are, facing the player (a scene is on); false lets them go. */

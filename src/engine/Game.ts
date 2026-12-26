@@ -21,6 +21,7 @@ import { AtlasDetail } from './render/AtlasDetail'
 import { FabricTextures } from './render/fabric'
 import { TerrainDetail, type DetailLook } from './render/terrainDetail'
 import { MaterialTextures } from './render/materialTextures'
+import { disposeView } from './render/EntityRenderer'
 import { IconRenderer } from './render/IconRenderer'
 import { ModelLibrary } from './models/ModelLibrary'
 import { UiHost } from './ui/UiHost'
@@ -141,6 +142,10 @@ export class Game extends GameCore {
     // icons drawn from the things as the game shows them
     this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
     this.icons.render = (id, palette, style, px) => this.iconRenderer.draw(id, palette, style, px)
+    this.icons.person = (model, px) => {
+      const view = this.renderer.entityRenderer.create(model)
+      return this.iconRenderer.portrait(view, px).finally(() => disposeView(view))
+    }
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
     this.particles = new Particles(this.renderer.uniforms, this.renderer.scene, this.particleDefs)
     this.mods = new ModManager({

@@ -1,6 +1,6 @@
 import type { Registry } from '../registry/Registry'
 import type { ItemDef } from '../items/defs'
-import type { BlockDef } from '../types'
+import type { BlockDef, ModelSpec } from '../types'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { BlockAtlas } from '../render/BlockAtlas'
 import { faceTextures } from '../render/BlockAtlas'
@@ -12,6 +12,9 @@ export class IconService {
   private cache = new Map<string, Promise<string>>()
   /** Draws a model as the game shows it (set by the game once there is a renderer); null: paint voxels instead. */
   render: ((modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite', px?: number) => Promise<string | null>) | null = null
+
+  /** Draws somebody's head and shoulders (set by the game as above); null: nobody to draw. */
+  person: ((model: ModelSpec, px: number) => Promise<string | null>) | null = null
 
   constructor(
     private items: Registry<ItemDef>,
@@ -26,10 +29,19 @@ export class IconService {
 
   /** `px`: a larger picture than a cell's (a thing being looked at). */
   item(id: string, px?: number): Promise<string> {
-    const key = px ? `${id}@${px}` : id
+    return this.kept(px ? `${id}@${px}` : id, () => this.draw(id, px))
+  }
+
+  /** Somebody's portrait, as `model` has them dressed. Empty if there is none. */
+  portrait(model: ModelSpec, px = 128): Promise<string> {
+    const { ref, skin, parts, palette, face } = model
+    return this.kept(`portrait@${px} ${JSON.stringify([ref, skin, parts, palette, face])}`, async () => (await this.person?.(model, px)) ?? '')
+  }
+
+  private kept(key: string, draw: () => Promise<string>): Promise<string> {
     let p = this.cache.get(key)
     if (!p) {
-      p = this.draw(id, px).catch((e) => {
+      p = draw().catch((e) => {
         if (this.cache.get(key) === p) this.cache.delete(key)
         throw e
       })

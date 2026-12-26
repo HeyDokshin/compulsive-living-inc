@@ -1,6 +1,7 @@
 import { toggleCalendar } from '../../time/Clock'
 import type { HudLayout, UiSlot, WindowDef } from '../../ui/UiHost'
 import type { Notice } from '../../ui/notices'
+import type { ModelSpec } from '../../types'
 import type { Dispose } from '../../util/disposables'
 import type { Hold, HoldOptions } from '../../control/Holds'
 import type { ReadonlySignal, Signal } from '@preact/signals'
@@ -46,6 +47,8 @@ export interface UiApi {
     hasWindow(id: string): boolean
     /** Icon (data URL) of an item, drawn from its model. `px`: larger than a cell's, for a thing being looked at. */
     itemIcon(id: string, px?: number): Promise<string>
+    /** Somebody's head and shoulders (data URL), dressed as `model` says (an entity's own, or one put together); '' if there is nobody to draw. */
+    portrait(model: ModelSpec, px?: number): Promise<string>
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
@@ -97,6 +100,7 @@ export function createUiApi(ctx: ApiContext): UiApi {
       toggleCalendar,
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id, px) => game.icons.item(id, px),
+      portrait: (model, px) => game.icons.portrait(model, px),
     },
     control: {
       hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),

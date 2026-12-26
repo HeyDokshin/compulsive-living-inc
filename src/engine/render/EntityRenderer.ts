@@ -523,7 +523,8 @@ export class EntityRenderer {
   }
 }
 
-function disposeView(view: Object3D): void {
+/** What a view made by `create` holds of its own is freed. */
+export function disposeView(view: Object3D): void {
   disposeGhost(view)
   ;(view.userData.skinned as (SkinnedAnim & { dispose?: () => void }) | undefined)?.dispose?.()
   ;(view.userData.dispose as (() => void) | undefined)?.()

@@ -19,6 +19,12 @@ import {
 import { facesOf } from '../models/made'
 import type { ModelLibrary } from '../models/ModelLibrary'
 
+/** Seconds somebody's file is waited for, milliseconds their painted face takes. */
+const PATIENCE = 20
+const FACE_MS = 160
+/** Half of a portrait's height, of theirs. */
+const HEAD_SHARE = 0.33
+
 /**
  * Item icons drawn from the things themselves: the model as the game shows it (soft edges, flat rugs,
  * materials), lit softly, seen from the iso angle — more from in front if there is a picture on it, or
@@ -55,20 +61,50 @@ export class IconRenderer {
     if (!got) return null
     const obj = this.library.createVoxel(modelId, { palette })
     if (!obj.children.length) return null // empty model
+    const target = this.target(px)
+    await this.ready(obj, target)
+    if (this.gone) return null
+    // long tools lie across the picture; everything else is seen from the iso angle
+    return this.shoot(obj, target, style === 'sprite' ? -Math.PI / 4.5 : 0, () => this.frame(obj, style, !!got.def.made && facesOf(got.def.made).size > 0))
+  }
+
+  /**
+   * Somebody's portrait: head and shoulders from a little aside. `view`: them as they are drawn on the island (empty until
+   * their file is there; stays the caller's to free); null if there was nothing to draw in `PATIENCE` seconds.
+   */
+  async portrait(view: Object3D, px: number): Promise<string | null> {
+    const target = this.target(px)
+    const until = performance.now() + PATIENCE * 1000
+    while (!hasMesh(view)) {
+      if (this.gone || performance.now() > until) return null
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    const alive = view.userData.skinned as { update(dt: number): void } | undefined
+    alive?.update(0.02)
+    await this.ready(view, target)
+    // (a painted face is painted by whoever plays faces, in the frames after its head was made)
+    await new Promise((r) => setTimeout(r, FACE_MS))
+    if (this.gone) return null
+    return this.shoot(view, target, 0, () => this.frameHead(view))
+  }
+
+  private target(px: number): WebGLRenderTarget {
     let target = this.targets.get(px)
     if (!target) {
       target = new WebGLRenderTarget(px, px, { samples: 4 })
       target.texture.colorSpace = SRGBColorSpace
       this.targets.set(px, target)
     }
-    await this.ready(obj, target)
-    if (this.gone) return null
+    return target
+  }
+
+  /** `obj` alone in the scene, `lean` over (radians), drawn once `aim` has pointed the camera. */
+  private async shoot(obj: Object3D, target: WebGLRenderTarget, lean: number, aim: () => void): Promise<string> {
+    const px = target.width
     this.holder.clear()
     this.holder.add(obj)
-    this.holder.rotation.set(0, 0, 0)
-    // long tools lie across the picture; everything else is seen from the iso angle
-    if (style === 'sprite') this.holder.rotation.set(0, 0, -Math.PI / 4.5)
-    this.frame(obj, style, !!got.def.made && facesOf(got.def.made).size > 0)
+    this.holder.rotation.set(0, 0, lean)
+    aim()
     const r = this.renderer
     const before = r.getRenderTarget()
     const curve = this.uniforms.style.uCurve.value
@@ -141,11 +177,30 @@ export class IconRenderer {
     this.camera.updateProjectionMatrix()
   }
 
+  /** …at the upper part of somebody standing: characters are half head. */
+  private frameHead(view: Object3D): void {
+    this.holder.updateMatrixWorld(true)
+    this.box.setFromObject(view)
+    this.box.getSize(this.size)
+    const half = this.size.y * HEAD_SHARE
+    this.center.set((this.box.min.x + this.box.max.x) / 2, this.box.max.y - half * 0.94, 0)
+    this.camera.position.copy(this.center).add(this.size.set(half * 1.5, half * 0.35, half * 6))
+    this.camera.lookAt(this.center)
+    Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half, near: 0.01, far: half * 14 })
+    this.camera.updateProjectionMatrix()
+  }
+
   dispose(): void {
     this.gone = true
     for (const target of this.targets.values()) target.dispose()
     this.targets.clear()
   }
+}
+
+function hasMesh(view: Object3D): boolean {
+  let found = false
+  view.traverse((o) => void (found ||= (o as Mesh).isMesh === true))
+  return found
 }
 
 /** Pixels read back from WebGL (bottom row first) → a PNG data URL. */
