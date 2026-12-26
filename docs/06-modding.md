@@ -142,7 +142,9 @@ shell.setLights(true); shell.dress(2); shell.dispose()
 
 **Палатка** — `tent: { cloth: ['#6aa0d8', '#f3e6c8'], ground? }`: вместо стен парусина на жердях, клетки те же. Форма — `rooms.tent`; сколько места под скатом, отвечает `underCloth(box, x0, x1)`.
 
-**Своя рисованная комната без `rooms:kit`** сама говорит камере, что держать в кадре: `const undo = api.render.camera.room({ x0, z0, x1, z1, y0, y1 })` — и сама убирает. Свой фон: `api.interiors.define(id, { backdrop: [{ t: 0, top, bottom, glow }, …] })`, `t` — час света.
+**Своя рисованная комната без `rooms:kit`** сама говорит камере, что держать в кадре: `const undo = api.render.camera.room({ x0, z0, x1, z1, y0, y1 })` — и сама убирает. Свой фон: `api.interiors.define(id, { backdrop: [{ t: 0, top, bottom, glow }, …] })`, `t` — час света. Насколько близко входить: `zoom` там же (зал на весь экран — около 2,75; без него решают `interior.minZoom` и `hallZoom`).
+
+**Человек в комнате.** `visitors:people.put(id, место)` сажает героя истории, `characters:pose.set(e, 'seated' | 'writing')` — за стол, `characters:pose.gaze(e, точка)` — взгляд на гостя; `visitors:people.busy(id)` скажет, не занят ли он в другом месте. Кадр разговора через стол: `cutscene:talk.conversation(окно, () => кто, (shot, aspect) => { shot.yaw = 48; … })`.
 
 **Мебель и место.** Хук `decor:fits` (`{ piece, x, y, z, w }` → да или нет) спрашивают, когда поделку ставят или двигают: низкий потолок, стена, на которую не повесить. Вещь выше 1,15 блока говорит об этом полем `tall`.
 

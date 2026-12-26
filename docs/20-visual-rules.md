@@ -51,7 +51,7 @@
 | --- | --- | ---: | --- |
 | Дверной проём | 120 % роста игрока | 1,68 | `rooms.doorTop` |
 | Стена жилой комнаты (дом, чердак, подвал, дом соседа, мастерская) | около 2 H (1,9–2,2) | 3 | `house.wallHeight`, `atticWallHeight`, `basementWallHeight`; `villagers.homeWalls`; `workshops.wallHeight` |
-| Стена общего зала (музей, лавка) | выше жилой, до 3 H | 4 | `museum.hall.wallHeight`, `shop.wallHeight` |
+| Стена общего зала (музей, лавка, администрация) | выше жилой, до 3 H | 4 | `museum.hall.wallHeight`, `shop.wallHeight`, `administration.hall.wallHeight` |
 | Окно | подоконник не ниже стола (0,69) и ниже роста; верх — от верха двери и не больше чем на 0,3 выше | 0,85 / 1,95 | `rooms.sill`, `rooms.windowTop` |
 | Настенная лампа | выше вещей на стене (они кончаются на 1,85), под карнизом | 2,0 | `rooms.lampHeight` |
 | Вещь на стене | целиком под карнизом самой низкой стены | висит на 1,1 | `decor.wallHeight` |
