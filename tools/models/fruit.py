@@ -112,11 +112,11 @@ def grape(light):
     for i, (y, far, n, turn) in enumerate(rows):
         for k in range(n):
             a = math.radians(turn + 360 * k / n)
-            berries.append(turned('f' if (i + k) % 3 else 'l', (far * math.sin(a), y - r, far * math.cos(a)), [(0, 0), (r * .8, r * .3), (r, r), (r * .8, r * 1.7), (0, r * 2)] if light else [(r * math.sin(math.radians(b)), r - r * math.cos(math.radians(b))) for b in range(0, 181, 30)], sides=6 if light else 12, edge=0, smooth=None, tone=1 - .05 * (k % 3)))
+            berries.append(turned('f' if (i + k) % 3 else 'l', (far * math.sin(a), y - r, far * math.cos(a)), [(0, 0), (r * .8, r * .3), (r, r), (r * .8, r * 1.7), (0, r * 2)] if light else [(r * math.sin(math.radians(b)), r - r * math.cos(math.radians(b))) for b in range(0, 181, 36)], sides=6 if light else 10, edge=0, smooth=None, tone=1 - .05 * (k % 3)))
     return [
         *berries, turned('f', (0, .1, 0), ((0, 0), (.8, .5), (.6, 1.6), (0, 2)), sides=5 if light else 11, edge=0, smooth=None if light else True),
         stalk(((0, 5, 0), (0, 6.6, 0), (.5, 7.6, .1)), (.26, .34), light), blade((0, 6.4, .1), 3.4, 3, 40, light, rise=6, curl=-38, outline='heart'),
-        *([] if light else [tube('g', ((0, 6.6, 0), (-1.1, 7.2, .4), (-1.7, 6.5, .9), (-1.2, 6.1, 1.2), (-1.1, 6.6, 1.5)), (.12, .06), sides=4)]),
+        *([] if light else [tube('g', ((0, 6.6, 0), (-1.1, 7.2, .4), (-1.7, 6.5, .9), (-1.2, 6.1, 1.2), (-1.1, 6.6, 1.5)), (.1, .06), sides=4)]),
     ]
 
 
