@@ -10,8 +10,7 @@
     { id: 'administration:desk_bell', set: 'administration:hall', model: 'administration:desk_bell', at: [[8.05, 0.84, 2.75]] },
     { id: 'administration:stamps', set: 'administration:hall', model: 'administration:stamps', at: [[5.9, 0.84, 2.7, 12]] },
     { id: 'administration:desk_lamp', set: 'administration:hall', model: 'decor:table_lamp', lamp: true, at: [[5.35, 0.84, 2.45, 0, 0.8]] },
-    { id: 'administration:trays', set: 'administration:hall', level: 2, model: 'administration:trays', at: [[8.55, 0.84, 2.35, -8]] },
-    { id: 'administration:computer', set: 'administration:hall', level: 5, model: 'decor:computer', at: [[8.62, 1.2, 2.4, 196, 0.62]] },
+    { id: 'administration:computer', set: 'administration:hall', level: 5, model: 'decor:computer', at: [[8.5, 0.84, 2.4, 200, 0.7]] },
     { id: 'administration:desk_flowers', set: 'administration:hall', level: 3, model: 'house:camp_flowers', at: [[5.75, 0.84, 2.3, 0, 1]] },
     // before it: the rug
     { id: 'administration:rug', set: 'administration:hall', model: 'administration:rug', flat: true, at: [[7, 0, 5.4]] },
@@ -19,6 +18,7 @@
     { id: 'administration:cabinet', set: 'administration:hall', model: 'administration:cabinet', wall: 'north', at: [[1.5, 0, 0]] },
     { id: 'administration:cabinet_open', set: 'administration:hall', model: 'administration:cabinet_open', wall: 'north', at: [[2.5, 0, 0]] },
     { id: 'administration:boxes', set: 'administration:hall', model: 'administration:boxes', wall: 'north', at: [[1.5, 1.48, 0]] },
+    { id: 'administration:trays', set: 'administration:hall', level: 2, model: 'administration:trays', wall: 'north', at: [[2.55, 1.48, 0.4]] },
     { id: 'administration:map_frame', set: 'administration:hall', model: 'administration:map_frame', wall: 'north', at: [[7, 1.72, 0]] },
     { id: 'administration:shelf', set: 'administration:hall', model: 'administration:shelf', wall: 'north', at: [[12, 0, 0]] },
     { id: 'administration:parcels', set: 'administration:hall', model: 'administration:parcels', wall: 'north', at: [[11.52, 0.125, 0]] },
