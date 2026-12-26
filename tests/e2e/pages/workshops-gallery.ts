@@ -11,13 +11,13 @@ export class WorkshopsGalleryPage extends WindowPage {
 
   constructor(page: Page) {
     super(page, 'workshops:gallery', 'Выставки мастерских')
-    this.visitHallButton = this.dialog.getByRole('button', { name: 'Войти в выставочный зал', exact: true })
-    this.workshopsButton = this.dialog.getByRole('button', { name: 'Мастерские', exact: true })
+    this.visitHallButton = this.action('Войти в выставочный зал')
+    this.workshopsButton = this.action('Мастерские')
   }
 
   /** A work standing in one of the opened exhibitions, by its name. */
   exhibit(name: string): Locator {
-    return this.dialog.getByRole('button', { name, exact: true })
+    return this.thing(name).and(this.dialog.locator(':not([data-dim])'))
   }
 
   async visitHall(): Promise<void> {

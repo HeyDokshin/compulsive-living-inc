@@ -1,5 +1,5 @@
 /**
- * The workbench: the known recipes as a grid, the chosen one with what it takes and the button that makes it;
+ * The workbench: the known recipes as tiles, the chosen one large with what it takes, made by a second press on it;
  * and a second page where a piece from the pockets is repainted with a color swatch.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
@@ -13,15 +13,15 @@ export class CraftingBenchPage extends WindowPage {
 
   constructor(page: Page) {
     super(page, 'crafting:bench', 'Верстак')
-    this.craftTab = this.dialog.getByRole('tab', { name: '🔨 Мастерить', exact: true })
-    this.paintTab = this.dialog.getByRole('tab', { name: /^🎨 Перекрасить \(\d+\)$/ })
+    this.craftTab = this.dialog.getByRole('tab', { name: 'Мастерить', exact: true })
+    this.paintTab = this.dialog.getByRole('tab', { name: 'Перекрасить', exact: true })
     this.workshopsButton = this.dialog.getByRole('button', { name: 'Мастерские', exact: true })
-    this.craftButton = this.dialog.getByRole('button', { name: 'Смастерить', exact: true })
+    this.craftButton = this.action('Смастерить')
   }
 
   /** A known recipe in the grid, by the name of what it makes; on the repaint page — a piece in the pockets. */
   item(name: string): Locator {
-    return this.dialog.getByRole('button', { name, exact: true })
+    return this.thing(name)
   }
 
   /** A color (or a part's choice) of the chosen piece, by its name. */
@@ -78,11 +78,11 @@ export class CraftingBenchPage extends WindowPage {
   }
 
   async assertCanCraft(): Promise<void> {
-    await expect(this.craftButton, 'the pockets should hold everything the recipe takes').toBeEnabled()
+    await expect(this.craftButton, 'the pockets should hold everything the recipe takes').toBeVisible()
   }
 
   async assertCannotCraft(): Promise<void> {
-    await expect(this.craftButton, 'the recipe should lack something from the pockets').toBeDisabled()
+    await expect(this.craftButton, 'the recipe should lack something from the pockets').toBeHidden()
   }
 
   async assertColorChosen(name: string): Promise<void> {

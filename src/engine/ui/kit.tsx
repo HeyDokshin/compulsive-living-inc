@@ -198,7 +198,7 @@ export function Look(props: { picture: ComponentChildren; name: string; text?: C
       </div>
       <h2>{name}</h2>
       {text && <p>{withIcons(text)}</p>}
-      {children}
+      {children && <div class="cl-look-more">{children}</div>}
     </div>
   )
 }

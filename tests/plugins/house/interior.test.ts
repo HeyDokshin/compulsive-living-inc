@@ -30,6 +30,7 @@ describe('the interior window', () => {
       setCurtains: (on) => void done.push(`curtains ${on}`),
       carried: (kind) => (kind === 'wall' ? [{ index: 2, id: 'house:wall_rose' }] : []),
       nameOf: (id) => id,
+      picture: () => Promise.resolve(''),
       apply: (index) => (done.push(`apply ${index}`), true),
       ...over,
     }
@@ -37,34 +38,44 @@ describe('the interior window', () => {
     const nodes = () => [...walk(win.render())]
     const has = (text: string) => nodes().some((v) => [v.props.children].flat().includes(text))
     const press = (text: string) => (nodes().find((v) => [v.props.children].flat().includes(text))!.props.onClick as () => void)()
-    return { done, has, press, nodes }
+    /** The switch in the field named so. */
+    const flip = (label: string) => {
+      const field = nodes().find((v) => v.props.label === label)
+      const box = field && [...walk(field.props.children as never)].find((v) => v.props.type === 'checkbox')
+      ;(box!.props.onChange as () => void)()
+    }
+    /** The finishes to choose from, as tiles. */
+    const tiles = () => nodes().filter((v) => typeof v.props.onChoose === 'function')
+    return { done, has, press, flip, tiles, nodes }
   }
 
   it('switches the light and the curtains', () => {
-    const { done, press } = opened()
-    press(t('house.interior.lightsOff'))
-    press(t('house.interior.curtainsClose'))
+    const { done, flip } = opened()
+    flip(t('house.interior.lights'))
+    flip(t('house.interior.curtains'))
     expect(done).toEqual(['lights false', 'curtains true'])
   })
 
   it('puts up a wallpaper carried in the pockets, and says when there is no floor to lay', () => {
-    const { done, press, has, nodes } = opened()
-    expect(
-      nodes()
-        .filter((v) => v.props['data-finish'])
-        .map((v) => v.props['data-finish']),
-    ).toEqual(['house:wall_rose'])
-    press(t('house.interior.put'))
+    const { done, press, has, tiles } = opened()
+    expect(tiles().map((v) => v.props.name)).toEqual(['house:wall_logs', 'house:wall_rose'])
+    expect(tiles().map((v) => v.props.chosen)).toEqual([true, false])
+    // what is up already is not put up again
+    expect(tiles()[0]!.props.onUse).toBeUndefined()
+    ;(tiles()[1]!.props.onUse as () => void)()
     expect(done).toEqual(['apply 2'])
+    expect(has(t('house.interior.none'))).toBe(false)
+    press(t('house.interior.floor'))
+    expect(tiles().map((v) => v.props.name)).toEqual(['house:floor_planks'])
     expect(has(t('house.interior.none'))).toBe(true)
   })
 
   it('has no curtains where there are no windows, and says so outside the house', () => {
     const cellar = opened({ room: () => ({ name: 'Подвал', windows: false, canvas: false, wall: 'house:wall_stone', floor: 'house:floor_flags' }) })
-    expect(cellar.has(t('house.interior.curtainsClose'))).toBe(false)
+    expect(cellar.nodes().some((v) => v.props.label === t('house.interior.curtains'))).toBe(false)
     const outside = opened({ room: () => null })
     expect(outside.has(t('house.interior.outside'))).toBe(true)
-    expect(outside.has(t('house.interior.lightsOff'))).toBe(false)
+    expect(outside.nodes().some((v) => v.props.label === t('house.interior.lights'))).toBe(false)
   })
 })
 

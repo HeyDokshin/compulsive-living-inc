@@ -2,6 +2,7 @@
 import { BoxGeometry, type Camera, type Color, Group, Mesh, MeshLambertMaterial, type Object3D } from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import { IconRenderer } from '../../../src/engine/render/IconRenderer'
+import { TurnView } from '../../../src/engine/render/ItemView'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
 afterEach(() => void vi.unstubAllGlobals())
@@ -72,4 +73,50 @@ it('looks at a thing with a picture on it more from in front', async () => {
   for (const id of ['test:stone', 'test:sign']) await icons.draw(id, undefined, 'iso')
   expect(from[0]).toBeCloseTo(1)
   expect(from[1]).toBeLessThan(0.6)
+})
+
+it('turns a thing about: drawn from where it is seen, one picture at a time, the last asked for in the end', async () => {
+  page()
+  vi.stubGlobal(
+    'ImageData',
+    class {
+      constructor(public data: unknown) {}
+    },
+  )
+  const screen = { name: 'the game’s' }
+  let target: unknown = screen
+  const seen: number[] = []
+  let arrive = () => {}
+  const renderer = {
+    getRenderTarget: () => target,
+    setRenderTarget: (t: unknown) => void (target = t),
+    getClearColor: (c: Color) => c,
+    getClearAlpha: () => 1,
+    setClearColor: () => {},
+    clear: () => {},
+    info: { render: { calls: 7, triangles: 9 } },
+    render: (_: unknown, camera: Camera) => void seen.push(Math.round(Math.atan2(camera.position.x, camera.position.z) * 10) / 10),
+    readRenderTargetPixelsAsync: () => new Promise<void>((r) => (arrive = r)),
+  }
+  const uniforms = createSceneUniforms()
+  uniforms.style.uCurve.value = 0.4
+  const put = vi.fn()
+  const canvas = { width: 1, height: 1, getContext: () => ({ putImageData: put }) } as unknown as HTMLCanvasElement
+  const view = new TurnView(renderer as never, uniforms, new Mesh(new BoxGeometry(), new MeshLambertMaterial()), 8)
+  view.draw(canvas, 0, 0)
+  view.draw(canvas, 0.5, 0) // (never seen: another was asked for before the first came back)
+  view.draw(canvas, 1, 0)
+  expect(seen).toEqual([0])
+  expect(target).toBe(screen)
+  expect(uniforms.style.uCurve.value).toBe(0.4)
+  arrive()
+  await new Promise((r) => setTimeout(r, 0))
+  expect(seen).toEqual([0, 1])
+  expect(canvas.width).toBe(8)
+  expect(put).toHaveBeenCalledTimes(1)
+  // closed while a picture is on its way: it is not shown
+  view.dispose()
+  arrive()
+  await new Promise((r) => setTimeout(r, 0))
+  expect(put).toHaveBeenCalledTimes(1)
 })

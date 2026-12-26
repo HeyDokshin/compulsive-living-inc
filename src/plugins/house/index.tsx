@@ -31,7 +31,8 @@ import { ATTIC, BASEMENT, HOME, ROOM_NAMES, ROOMS, SIDE_ROOM, type Room } from '
 import { choices, setupInterior } from './interior'
 import { setupMoving } from './moving'
 import { setupLetterbox } from './letterbox'
-import { Mailbox } from './mailbox'
+import { setupMailbox } from './mailbox'
+import { setupRescue } from './rescue'
 import { drawHouse, growHouse, mailboxCell } from './grown'
 import { doorOn, facingIn, opposite, stepIn, type Wall } from './doors'
 import { extendRoom, noWings, SIDES, type Wings } from './wings'
@@ -864,15 +865,11 @@ export default definePlugin({
       setCurtains: (curtains) => set({ curtains }),
       carried: (kind) => choices(player()?.inventory?.slots, (id) => finishes.get(id)?.kind, kind),
       nameOf: (id) => t(finishes.get(id)?.name ?? id),
+      picture: (id, px) => api.ui.itemIcon(id, px),
       apply: (index) => !!player() && applyFinish(player()!, index),
     })
-    api.ui.window({
-      id: 'house:mailbox',
-      get title() {
-        return t('Почтовый ящик')
-      },
-      component: () => <Mailbox api={api} state={state} set={set} levelDef={levelDef} />,
-    })
+    setupMailbox(api, { state, set, levelDef })
+    setupRescue(api, { size: cfg.size, room: here, entrance, home: () => homes()[0] })
 
     api.findRegistry('daily:sections')?.register({
       id: 'house:today',

@@ -1,7 +1,6 @@
 /** More of the game's own small pictures (see iconSet.ts for how they are written): of the menus, the camera, the phone. */
 // prettier-ignore
 export const MORE_ICONS = {
-  minus: ['- M5 12h14'],
   eye: ['#ffffff M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z', '#84cbf5 M12 8.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4Z'],
   horizon: ['~#ffc94d M7 15.5a5 5 0 0 1 10 0Z', '- M7 15.5a5 5 0 0 1 10 0M3 15.5h18M8 19.5h8M12 4.5v2.5M5.2 8.2l1.7 1.7M18.8 8.2l-1.7 1.7'],
   above: ['#84cbf5 M12 12.8 21 17l-9 4.2L3 17Z', '#86cf72 M12 8.8 21 13l-9 4.2L3 13Z', '- M12 2.8v6M9.3 6.3 12 9l2.7-2.7'],

@@ -52,9 +52,9 @@ describe('the finish picker', () => {
       own: [{ id: mine, name: 'Мой узор' }],
       onChange: (f: unknown) => void picked.push(f),
     })
-    const mineButton = [...walk(win.render())].find((v) => v.props.title === 'Мой узор')
+    const mineButton = [...walk(win.render())].find((v) => v.props.name === 'Мой узор')
     expect(mineButton).toBeTruthy()
-    ;(mineButton!.props.onClick as () => void)()
+    ;(mineButton!.props.onPick as () => void)()
     expect(picked).toEqual([{ quality: 'patterned', color: '#df795e', pattern: mine }])
   })
 })

@@ -23,7 +23,7 @@ import {
   type OrderLine,
   type Want,
 } from './book'
-import { KitchenWindow } from './window'
+import { setupKitchenWindow } from './window'
 import './strings'
 
 export interface Reward {
@@ -140,6 +140,8 @@ declare module '@sdk' {
 const Config = z.object({
   /** The decor piece that works as a stove. */
   stovePiece: z.string().default('kitchen:stove'),
+  /** Portions cooked in one go at the most. */
+  most: z.number().int().min(1).max(99).default(10).meta({ label: 'cooked in one go at the most', step: 1 }),
   /** Errands open on the board at a time. */
   openErrands: z.number().int().min(1).max(6).default(2).meta({ label: 'open errands', step: 1 }),
   /** The stove stands this many cells from the island's middle at least (the workbench is nearer). */
@@ -147,6 +149,7 @@ const Config = z.object({
   /** Neighbours tell at most this many recipes a day. */
   villagerRecipesPerDay: z.number().int().min(0).max(4).default(1).meta({ label: 'neighbour recipes / day', step: 1 }),
 })
+export type Config = z.infer<typeof Config>
 
 const TAG_KEYS: Record<string, string> = {
   '#core:fruits': 'kitchen.tag.fruits',
@@ -379,7 +382,7 @@ export default definePlugin({
       when: (ctx) => ctx.target?.decor?.piece === cfg.stovePiece,
       run: (ctx) => decor().take(ctx.actor, ctx.target!),
     })
-    api.ui.window({ id: 'kitchen:stove', title: 'kitchen.window', component: () => <KitchenWindow api={api} kitchen={kitchen} /> })
+    setupKitchenWindow(api, kitchen, cfg)
 
     // one stove near the middle of every island (new ones and older saves alike)
     const stoves = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.stovePiece)

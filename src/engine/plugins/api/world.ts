@@ -162,8 +162,11 @@ export interface WorldApi {
     readonly back: { x: number; y: number; z: number; rotY: number } | null
     /** The room a point lies in (rooms are far off the island), or null on the island. */
     roomAt(x: number, z: number): string | null
-    /** Go in: the veil closes, the room loads, the actor appears at `at` (the room's coordinates). */
-    enter(id: string, actor: Entity, at: { x: number; y: number; z: number; rotY: number }): void
+    /**
+     * Go in: the veil closes, the room loads, the actor appears at `at` (the room's coordinates). `out`: where on the
+     * island they come out of it, facing the door — for one who was brought here (else where they went in).
+     */
+    enter(id: string, actor: Entity, at: { x: number; y: number; z: number; rotY: number }, out?: { x: number; y: number; z: number; rotY: number }): void
     /** Back out where the actor came in, facing away from the door. */
     exit(actor: Entity): void
   }
@@ -276,7 +279,7 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
         return game.interiors.back
       },
       roomAt: (x, z) => game.interiors.roomAt(x, z),
-      enter: (id, actor, at) => void game.transit.change(actor, id, at),
+      enter: (id, actor, at, out) => void game.transit.change(actor, id, at, out),
       exit: (actor) => void game.transit.change(actor, null),
     },
   }

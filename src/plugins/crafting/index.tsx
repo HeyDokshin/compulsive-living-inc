@@ -58,6 +58,8 @@ const Config = z.object({
   benchPiece: z.string().default('decor:workbench'),
   /** Item spent to repaint a piece. */
   paint: z.string().default('crafting:paint'),
+  /** Made in one go at the most. */
+  most: z.number().int().min(1).max(99).default(20).meta({ label: 'made in one go at the most', step: 1 }),
   /** Keep this many cells around the starting workbench free of big buildings. */
   clearance: z.number().int().min(0).max(10).default(4).meta({ step: 1 }),
   /** The lesson's recipe (a card one: learned from the card it gives). */
@@ -202,6 +204,7 @@ export default definePlugin({
       get title() {
         return t('Верстак')
       },
+      sheet: 'full',
       component: () => <Bench api={api} cfg={cfg} recipes={() => recipes.all()} fresh={fresh} book={book} resultName={resultName} />,
     })
 

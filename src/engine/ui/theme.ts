@@ -1,5 +1,6 @@
 import { CONTROLS_CSS } from './controlsCss'
 import { READING_CSS } from './readingCss'
+import { PARTS_CSS } from './partsCss'
 import { SHEET_CSS } from './sheetCss'
 import { TITLE_CSS } from './titleCss'
 import { PICKS_CSS } from './picksCss'
@@ -12,8 +13,6 @@ import { TALK_CSS } from './talkCss'
 export const UI_CSS = /* css */ `
 :root {
   /* (what plugins' own markup in a window is coloured with: its ink, a sunk cell, a line, what is missing or wrong, the one accent) */
-  --ui-bg-2: rgba(52, 44, 46, .1);
-  --ui-line: rgba(52, 44, 46, .18);
   --ui-text: #2b231c;
   --ui-text-soft: #5a4d43;
   --ui-bad: #a3361b;
@@ -310,5 +309,5 @@ export const UI_CSS = /* css */ `
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 58px); right: var(--cl-right); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); right: var(--cl-right); }
 }
-${SHEET_CSS}${CONTROLS_CSS}${TITLE_CSS}${TALK_CSS}${READING_CSS}
+${SHEET_CSS}${CONTROLS_CSS}${TITLE_CSS}${TALK_CSS}${READING_CSS}${PARTS_CSS}
 ${PICKS_CSS}`

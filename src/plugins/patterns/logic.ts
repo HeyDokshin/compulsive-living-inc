@@ -21,6 +21,43 @@ export function paint(cells: readonly boolean[], i: number, on: boolean): readon
   return next
 }
 
+/** What is done on one half is done on the other: left and right (`across`), top and bottom (`down`). */
+export interface Mirror {
+  across: boolean
+  down: boolean
+}
+
+/** One cell of a stroke, and its reflections. */
+export function stroke(cells: readonly boolean[], i: number, on: boolean, mirror: Mirror): readonly boolean[] {
+  const x = i % PATTERN_GRID
+  const y = Math.floor(i / PATTERN_GRID)
+  const last = PATTERN_GRID - 1
+  let out = paint(cells, i, on)
+  if (mirror.across) out = paint(out, y * PATTERN_GRID + last - x, on)
+  if (mirror.down) out = paint(out, (last - y) * PATTERN_GRID + x, on)
+  if (mirror.across && mirror.down) out = paint(out, (last - y) * PATTERN_GRID + last - x, on)
+  return out
+}
+
+/** The whole patch of like cells round one, side by side with it. */
+export function fill(cells: readonly boolean[], i: number, on: boolean): readonly boolean[] {
+  if (cells[i] === on) return cells
+  const out = [...cells]
+  const todo = [i]
+  while (todo.length) {
+    const at = todo.pop()!
+    if (out[at] !== !on) continue
+    out[at] = on
+    const x = at % PATTERN_GRID
+    if (x > 0) todo.push(at - 1)
+    if (x < PATTERN_GRID - 1) todo.push(at + 1)
+    todo.push(at - PATTERN_GRID, at + PATTERN_GRID)
+  }
+  return out
+}
+
+export const same = (a: readonly boolean[], b: readonly boolean[]) => a === b || a.every((on, i) => on === b[i])
+
 /** Keep a drawing under a name: a new one if there is room, or the new name for one kept already. */
 export function keep(
   list: readonly Saved[],

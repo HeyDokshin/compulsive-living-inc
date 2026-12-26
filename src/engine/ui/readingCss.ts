@@ -1,8 +1,6 @@
 /** Styles of what is read and looked through in the sheets (reading.tsx), in the terms of sheetCss.ts: sunk, lit, one accent. */
 export const READING_CSS = /* css */ `
 .cl-sheet:has(> .cl-head) { flex-direction: column; gap: 12px; }
-.cl-head { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 18px; padding: 4px 6px 0 14px; }
-.cl-head > .cl-heading { padding: 0; }
 .cl-look-thing > .cl-shade { display: contents; }
 .cl-shade img { filter: brightness(0) opacity(.2) !important; }
 
@@ -73,7 +71,6 @@ export const READING_CSS = /* css */ `
 .cl-strip-line [data-now] small { color: var(--sh-ink); }
 
 @media (max-width: 760px) {
-  .cl-head { padding: 2px 4px 0 8px; }
   .cl-side { order: -1; flex: none; }
   .cl-side:has(.cl-read) { order: 0; flex: 1.5 1 0; }
   /* things that wait: the chosen one stays large over its list */
@@ -94,9 +91,7 @@ export const READING_CSS = /* css */ `
 /* a phone on its side: the tabs stay on the heading's line, pictures are smaller, words begin at once, and what is looked at scrolls */
 @media (max-height: 540px) and (min-width: 561px) {
   .cl-sheet:has(> .cl-head) { gap: 8px; padding: 12px 14px; }
-  .cl-head { flex-wrap: nowrap; padding: 0 4px 0 10px; }
   .cl-head > .cl-heading { flex: none; font-size: 21px; }
-  .cl-head > .cl-tabs { min-width: 0; }
   .cl-head ~ .cl-columns { gap: 12px; }
   .cl-sheet:has(> .cl-heading + .cl-frame > .cl-frame-in > .cl-look) { display: grid; grid-template: auto minmax(0, 1fr) / 38% minmax(0, 1fr); gap: 8px 12px; padding: 12px 14px; }
   .cl-sheet:has(> .cl-heading + .cl-frame > .cl-frame-in > .cl-look) > .cl-heading { grid-column: 1 / -1; font-size: 21px; }

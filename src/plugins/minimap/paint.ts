@@ -4,7 +4,7 @@
  * their size on screen and stay upright however the map turns.
  */
 import { ui } from '@sdk'
-import { Cell, distanceTo, FOG_CELL, isWater, placeLabels, type Fog, type LabelSpot, type MapData } from './mapData'
+import { atEdge, Cell, distanceTo, FOG_CELL, isWater, placeLabels, type Fog, type LabelSpot, type MapData } from './mapData'
 
 type RGB = readonly [number, number, number]
 
@@ -17,8 +17,9 @@ const SEA_FAR: RGB = [111, 195, 221]
 const RIVER: RGB = [104, 178, 226]
 const POND: RGB = [122, 196, 205]
 const FOAM: RGB = [240, 251, 250]
-/** Blocks of sea left round the land on the full map. */
-const MARGIN = 7
+/** How far from the edge of the full map what lies past it waits (in its own sizes), and the arrow that points there. */
+const EDGE = 0.95
+const ARROW = 0.3
 /** Cells from the coast to open sea. */
 const SHELF = 7
 
@@ -199,7 +200,7 @@ export interface Pin {
   icon: string
   label: string
   ring: number
-  /** Kept at the map's edge when it's further out (the round map). */
+  /** Kept at the map's edge when it's further out. */
   always: boolean
 }
 
@@ -249,21 +250,32 @@ function chip(icon: string, color: string, size: number): HTMLCanvasElement {
 
 const at: [number, number] = [0, 0]
 
-/** Blocks from the middle of the land to the edge of a map that shows all of it. */
-export const wholeRadius = (m: MapData): number => Math.max(m.land.w, m.land.d) / 2 + MARGIN
+/** The arrow at the edge of the full map, just past a chip: that way. */
+function arrow(g: CanvasRenderingContext2D, x: number, y: number, turn: number, s: number, color: string): void {
+  g.save()
+  g.translate(x, y)
+  g.rotate(turn)
+  g.beginPath()
+  g.moveTo(s * (0.5 + ARROW), 0)
+  g.lineTo(s * 0.53, -s * ARROW * 0.8)
+  g.lineTo(s * 0.53, s * ARROW * 0.8)
+  g.closePath()
+  g.fillStyle = color
+  g.fill()
+  g.restore()
+}
 
-/** `unit`: canvas pixels per CSS pixel. `radius` null — the whole place. `round`: pins outside wait at the rim. */
+/** `unit`: canvas pixels per CSS pixel. `round`: the map is a disc round the player. What is further out and to be found waits at its rim (or at the full map's edge, an arrow by it). */
 export function paint(
   g: CanvasRenderingContext2D,
   view: View,
-  opts: { radius: number | null; center: { x: number; z: number } | null; turn: number; unit: number; icon: number; round: boolean; labels: boolean },
+  opts: { radius: number; center: { x: number; z: number } | null; turn: number; unit: number; icon: number; round: boolean; labels: boolean },
 ): void {
   const W = g.canvas.width
   const H = g.canvas.height
   const { data: m, player } = view
-  const { turn, unit } = opts
-  const mid = opts.center ?? (opts.radius === null ? null : player)
-  const radius = opts.radius ?? wholeRadius(m)
+  const { turn, unit, radius } = opts
+  const mid = opts.center ?? player
   const scale = Math.min(W, H) / 2 / radius
   const cx = mid ? mid.x : m.land.x + m.land.w / 2
   const cz = mid ? mid.z : m.land.z + m.land.d / 2
@@ -335,6 +347,14 @@ export function paint(
         at[0] = W / 2 + (dx / far) * edge
         at[1] = H / 2 + (dy / far) * edge
         s *= 0.8
+      }
+    } else {
+      const edge = atEdge(at[0], at[1], W, H, s * EDGE)
+      if (edge) {
+        if (!p.always) continue
+        at[0] = edge.x
+        at[1] = edge.y
+        arrow(g, edge.x, edge.y, edge.turn, s, p.color)
       }
     }
     if (p.icon) g.drawImage(chip(p.icon, p.color, s), at[0] - s / 2, at[1] - s / 2, s, s)

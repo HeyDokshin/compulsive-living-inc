@@ -104,7 +104,7 @@ for (const lang of ['ru', 'en'] as const)
           Object.assign(g.api.ui as object, {
             window: (w: { id: string; component: FunctionComponent }) => (windows[w.id] = w.component),
             hasWindow: (id: string) => !!windows[id],
-            itemIcon: () => '',
+            itemIcon: () => Promise.resolve(''),
           })
           g.api.options = { get: () => 'speech' }
           g.api.audio = {
@@ -165,27 +165,48 @@ for (const lang of ['ru', 'en'] as const)
             await act(() => el.handlers.click!.call(el, { type: 'click', currentTarget: el, target: el }))
           }
           const slots = () => root.buttons.filter((e) => e.attrs.role === 'button')
-          await act(() => render(h(windows['workshops:studio']!, {}), root))
+          const styled = (cls: string) => root.buttons.filter((e) => e.attrs.class === cls)
+          const nameOf = (id: string) => t(String((g.registry('decor:pieces').get(id) as { name?: string } | undefined)?.name))
+          /** A tile or a row pointed at: it is the chosen one now. */
+          const choose = async (cls: 'cl-tile' | 'cl-cells', name: string) => {
+            const el = () => styled(cls).find((e) => e.text.includes(name))!
+            await act(() => (el().handlers.Focus ?? el().handlers.focus)!.call(el(), { type: 'focus', currentTarget: el(), target: el() }))
+            return el()
+          }
+          const show = (id: string) => act(() => render(h(windows[id]!, {}), root))
+          await show('workshops:studio')
           await click(t(b.name))
+          // the artisan greets in a talk of their own
+          await show('workshops:talk')
           await act(() => {
             vi.advanceTimersByTime(8000)
           })
           expect(root.text).toContain(t(b.intro))
           expect(notes.some((n) => n.wave === 'sawtooth')).toBe(true)
+          await show('workshops:studio')
           uiPrefs.instantText.value = true
 
           for (const [i, id] of b.recipes.entries()) {
-            if (b.lessons.some((lesson) => lesson.after === i)) await click(/Начать урок|Start lesson/)
-            await click(slots()[saved.save().shelf.length + i]!)
+            if (b.lessons.some((lesson) => lesson.after === i)) {
+              // (the artisan tells about it in the talk, and one comes back to the bench)
+              await click(/Начать урок|Start lesson/)
+              await show('workshops:talk')
+              expect(root.text).toContain(t(b.lessons.find((lesson) => lesson.after === i)!.line).slice(0, 20))
+              await show('workshops:studio')
+            }
+            const tile = await choose('cl-tile', nameOf(id))
             if (lang === 'en') expect(root.text).not.toMatch(/[а-яё]/i)
             const count = lean ? (plan.batches.get(id) ?? 1) : ['workshops:linen', 'workshops:glass', 'workshops:clay'].includes(id) ? 4 : 1
-            for (let j = 0; j < count; j++) await click(t('Смастерить'))
+            for (let j = 0; j < count; j++) await click(tile)
             expect(saved.save().works[id]?.item).toBe(id + '_default')
           }
           const exhibit = async () => {
             await click(/^Выставки|^Exhibitions/)
             // (each show, and the study with the project)
-            for (let i = 0; i <= b.shows.length; i++) await click(/^Открыть выставку|^Open museum display/)
+            for (const name of [...b.shows.map((s) => t(s.name)), lang === 'en' ? 'Showcase' : 'Витрина']) {
+              await choose('cl-cells', name)
+              await click(/^Открыть выставку|^Open museum display/)
+            }
             expect(Object.keys(saved.save().displays)).toHaveLength(b.shows.length + 1)
           }
           if (lean) {
@@ -196,16 +217,19 @@ for (const lang of ['ru', 'en'] as const)
           for (const o of b.orders.slice(1)) {
             await click(/^Отделка|^Finish$/)
             const index = actor.inventory!.slots.filter(Boolean).findIndex((s) => s?.id === o.recipe + '_default')
-            await click(slots()[saved.save().shelf.length + index]!)
+            await click(slots()[index]!)
             if (o.quality === 'patterned') await click(/^(Узор|Patterned)$/)
             if (o.quality === 'whimsical') await click(/^(Сияние|Whimsical)$/)
             if (o.quality === 'mythical') await click(/^(Перелив|Mythical)$/)
-            if (o.pattern) await click(root.buttons.slice(-UI_PATTERNS.length - 2)[UI_PATTERNS.indexOf(o.pattern)]!)
+            if (o.pattern) await click(styled('cl-swatch').filter((e) => !e.attrs.title!.startsWith('#'))[UI_PATTERNS.indexOf(o.pattern)]!)
             if (o.color) await click(root.buttons.find((e) => e.attrs.title === o.color)!)
             await click(/^Нанести|^Apply/)
           }
           await click(/^Заказы|^Orders/)
-          for (let i = lean ? 1 : 0; i < b.orders.length; i++) await click(/^Показать работу|^Submit work/)
+          for (const o of b.orders.slice(lean ? 1 : 0)) {
+            await choose('cl-cells', nameOf(o.recipe))
+            await click(/^Показать работу|^Submit work/)
+          }
           expect(saved.save().orders).toHaveLength(b.orders.length)
           if (lean) await exhibit()
           // every reward, less what the finishes the orders ask for cost
@@ -219,14 +243,15 @@ for (const lang of ['ru', 'en'] as const)
           if (first) {
             inv.take(actor, 0, 1)
             const before = inv.count(actor, first.id)
-            await act(() => render(h(windows['workshops:studio']!, {}), root))
-            await click(slots()[0]!)
+            await show('workshops:studio')
+            await click(/^Полка|^Shelf/)
+            await click(styled('cl-tile')[0]!)
             expect(inv.count(actor, first.id)).toBe(before + first.count)
             expect(saved.save().shelf).toEqual(snapshot.shelf.slice(1))
             await act(() => render(null, root))
           }
-          await act(() => render(h(windows['workshops:gallery']!, {}), root))
-          expect(slots()).toHaveLength(b.recipes.length)
+          await show('workshops:gallery')
+          expect(styled('cl-tile').filter((e) => !e.attrs['data-dim'])).toHaveLength(b.recipes.length)
         } finally {
           render(null, root)
           locale.value = 'ru'

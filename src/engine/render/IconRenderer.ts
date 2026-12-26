@@ -1,11 +1,9 @@
 import type { SceneUniforms } from './SceneUniforms'
+import { studioLights, TurnView, type ItemView } from './ItemView'
 import {
-  AmbientLight,
   Box3,
   Color,
-  DirectionalLight,
   Group,
-  HemisphereLight,
   OrthographicCamera,
   Scene,
   SRGBColorSpace,
@@ -18,6 +16,9 @@ import {
 } from 'three'
 import { facesOf } from '../models/made'
 import type { ModelLibrary } from '../models/ModelLibrary'
+
+/** How a thing is looked at: from a corner above, a sprite's upright tilt, or more from in front (a house: its door is seen). */
+export type IconStyle = 'iso' | 'sprite' | 'front'
 
 /**
  * Item icons drawn from the things themselves: the model as the game shows it (soft edges, flat rugs,
@@ -43,24 +44,38 @@ export class IconRenderer {
     private renderer: WebGLRenderer,
     private library: ModelLibrary,
     private px = 128,
+    /** A thing turned about is drawn this large. */
+    private viewPx = 768,
   ) {
-    const sun = new DirectionalLight('#fff4e6', 2.2)
-    sun.position.set(3, 6, 4)
-    this.scene.add(new HemisphereLight('#ffffff', '#c9b8a8', 1.6), new AmbientLight('#ffffff', 0.35), sun, this.holder)
+    this.scene.add(...studioLights(), this.holder)
   }
 
-  /** A PNG data URL of the model, or null if it cannot be drawn (unknown, empty). */
-  async draw(modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite', px = this.px): Promise<string | null> {
-    const got = await this.library.getModel(modelId, palette)
-    if (!got) return null
+  /** The model to be turned about by hand, or null if it cannot be drawn. The caller disposes of it. */
+  async view(modelId: string, palette: Record<string, string> | undefined): Promise<ItemView | null> {
+    if (!(await this.library.getModel(modelId, palette))) return null
     const obj = this.library.createVoxel(modelId, { palette })
-    if (!obj.children.length) return null // empty model
+    if (!obj.children.length) return null
+    await this.ready(obj, this.targetOf(this.px))
+    return this.gone ? null : new TurnView(this.renderer, this.uniforms, obj, this.viewPx)
+  }
+
+  private targetOf(px: number): WebGLRenderTarget {
     let target = this.targets.get(px)
     if (!target) {
       target = new WebGLRenderTarget(px, px, { samples: 4 })
       target.texture.colorSpace = SRGBColorSpace
       this.targets.set(px, target)
     }
+    return target
+  }
+
+  /** A PNG data URL of the model, or null if it cannot be drawn (unknown, empty). */
+  async draw(modelId: string, palette: Record<string, string> | undefined, style: IconStyle, px = this.px): Promise<string | null> {
+    const got = await this.library.getModel(modelId, palette)
+    if (!got) return null
+    const obj = this.library.createVoxel(modelId, { palette })
+    if (!obj.children.length) return null // empty model
+    const target = this.targetOf(px)
     await this.ready(obj, target)
     if (this.gone) return null
     this.holder.clear()
@@ -114,7 +129,7 @@ export class IconRenderer {
   }
 
   /** Point the camera at the object so it fills the picture with a little margin. */
-  private frame(obj: Object3D, style: 'iso' | 'sprite', pictured: boolean): void {
+  private frame(obj: Object3D, style: IconStyle, pictured: boolean): void {
     this.holder.updateMatrixWorld(true)
     this.box.setFromObject(obj)
     this.box.getCenter(this.center)
@@ -122,7 +137,13 @@ export class IconRenderer {
     // flat things lying down (rugs) are seen from nearly above, the rest from the iso angle
     const lying = this.size.y < 0.15 * Math.max(this.size.x, this.size.z)
     const dir =
-      style === 'sprite' ? new Vector3(0, 0.15, 1) : lying ? new Vector3(0.35, 1.6, 0.45) : pictured ? new Vector3(0.6, 0.6, 1.25) : new Vector3(1, 0.95, 1)
+      style === 'sprite'
+        ? new Vector3(0, 0.15, 1)
+        : lying
+          ? new Vector3(0.35, 1.6, 0.45)
+          : pictured || style === 'front'
+            ? new Vector3(0.6, 0.6, 1.25)
+            : new Vector3(1, 0.95, 1)
     dir.normalize()
     const d = this.size.length() * 2 + 1
     this.camera.position.copy(this.center).addScaledVector(dir, d)

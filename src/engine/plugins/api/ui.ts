@@ -3,6 +3,7 @@ import type { HudLayout, UiSlot, WindowDef } from '../../ui/UiHost'
 import type { PortraitOptions } from '../../render/Portraits'
 import type { Entity } from '../../types'
 import type { Notice } from '../../ui/notices'
+import type { ItemView } from '../../render/ItemView'
 import type { Dispose } from '../../util/disposables'
 import type { Hold, HoldOptions } from '../../control/Holds'
 import type { ReadonlySignal, Signal } from '@preact/signals'
@@ -54,7 +55,9 @@ export interface UiApi {
      */
     portrait(model: NonNullable<Entity['model']>, opts?: PortraitOptions): Promise<string>
     /** The same of a model that is no item (a fountain, a landmark), `px` wide. */
-    modelIcon(ref: string, px: number): Promise<string>
+    modelIcon(ref: string, px: number, from?: 'iso' | 'front'): Promise<string>
+    /** The item to be turned about by hand, for `ui.Turntable`; null: it has no model of its own, show its icon. Dispose of it. */
+    itemView(id: string): Promise<ItemView | null>
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
@@ -107,7 +110,8 @@ export function createUiApi(ctx: ApiContext): UiApi {
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id, px) => game.icons.item(id, px),
       portrait: (model, opts) => game.icons.portrait(model, opts),
-      modelIcon: (ref, px) => game.icons.model(ref, px),
+      modelIcon: (ref, px, from) => game.icons.model(ref, px, from),
+      itemView: (id) => game.icons.itemView(id),
     },
     control: {
       hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),
