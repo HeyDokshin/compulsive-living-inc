@@ -6,7 +6,7 @@ import { pieces } from '../../../src/plugins/terrain/genGrid'
 import { faultsOf } from './islandRules'
 import { cfg, GROUND, island, SIZE } from './terrainIsland'
 
-/** Islands looked at one by one: the first sixteen and a few from far apart (hundreds of others: seeds-*.test.ts). */
+/** Islands looked at one by one: the first sixteen and a few from far apart (hundreds of others: tests/integration/islands-*.test.ts). */
 const SEEDS = [...Array.from({ length: 16 }, (_, i) => i + 1), 42, 777, 2024, 12345, 99999]
 
 describe('terrain island', () => {
@@ -98,7 +98,11 @@ describe('the plan of an island', () => {
       const [first] = t.plan.landmarks
       if (first!.kind !== 'lake') continue
       lakes++
-      const { label, sizes } = pieces(t.plan.water.map((v) => (v === 2 ? 1 : 0)), SIZE, SIZE)
+      const { label, sizes } = pieces(
+        t.plan.water.map((v) => (v === 2 ? 1 : 0)),
+        SIZE,
+        SIZE,
+      )
       const biggest = Math.max(...sizes)
       expect(biggest, `seed ${seed}`).toBeGreaterThanOrEqual(120)
       expect(biggest, `seed ${seed}`).toBeLessThanOrEqual(260)
@@ -115,7 +119,11 @@ describe('the plan of an island', () => {
     for (const seed of SEEDS) {
       const { plan } = (await island(seed)).data
       for (let z = 1; z < ZONES.length; z++) {
-        const { sizes } = pieces(plan.zones.map((v) => (v === z ? 1 : 0)), SIZE, SIZE)
+        const { sizes } = pieces(
+          plan.zones.map((v) => (v === z ? 1 : 0)),
+          SIZE,
+          SIZE,
+        )
         // (a stream or a ravine may cut a corner off one)
         const cells = sizes.reduce((a, b) => a + b, 0)
         if (cells) expect(Math.max(...sizes), `seed ${seed}: ${ZONES[z]}`).toBeGreaterThan(110)
@@ -128,7 +136,11 @@ describe('the plan of an island', () => {
     let [up, down, ups, downs] = [0, 0, 0, 0]
     for (const seed of SEEDS) {
       const { data: t } = await island(seed)
-      const { label, sizes } = pieces(t.river.map((v, i) => (v === WATER_RIVER && t.tier[i] === 0 ? 1 : 0)), SIZE, SIZE)
+      const { label, sizes } = pieces(
+        t.river.map((v, i) => (v === WATER_RIVER && t.tier[i] === 0 ? 1 : 0)),
+        SIZE,
+        SIZE,
+      )
       // how thick the water is about a cell: cells of the river three steps round it
       for (let i = SIZE * 4; i < SIZE * (SIZE - 4); i++) {
         const l = label[i]!

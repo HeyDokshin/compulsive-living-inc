@@ -1,7 +1,7 @@
 /** What every island is to be, whatever its seed: looked over cell by cell, for tests over many seeds. */
 import { WATER_POND, WATER_RIVER, ZONES } from '../../../src/plugins/terrain/gen'
 import { pieces } from '../../../src/plugins/terrain/genGrid'
-import { cfg, GROUND, island, type Island, SIZE } from './terrainIsland'
+import { cfg, GROUND, type Island, SIZE } from './terrainIsland'
 
 const N = SIZE * SIZE
 const SIDES = [1, -1, SIZE, -SIZE]
@@ -63,7 +63,11 @@ export function faultsOf({ world, data: t }: Island): string[] {
       SIZE,
       SIZE,
     )
-    if (sizes.length) zones.set(kind, sizes.reduce((a, b) => a + b, 0))
+    if (sizes.length)
+      zones.set(
+        kind,
+        sizes.reduce((a, b) => a + b, 0),
+      )
   })
   say(zones.size >= 6, `only ${[...zones.keys()].join(', ')}`)
   const none = land.reduce((n, v, i) => n + (v && !plan.stacks[i] && !plan.zones[i] ? 1 : 0), 0)
@@ -89,12 +93,5 @@ export function faultsOf({ world, data: t }: Island): string[] {
   say(mouths > 0, 'no river gets to the sea')
   say(ponds >= 14, `${ponds} cells of ponds`)
   say(plan.waterfalls > 0, 'no waterfall')
-  return out
-}
-
-/** What is wrong with the islands of these seeds, told by seed. */
-export async function faultsOfSeeds(from: number, to: number): Promise<string[]> {
-  const out: string[] = []
-  for (let seed = from; seed <= to; seed++) for (const fault of faultsOf(await island(seed))) out.push(`seed ${seed}: ${fault}`)
   return out
 }

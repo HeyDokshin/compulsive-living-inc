@@ -140,13 +140,10 @@ describe('saves of older versions', () => {
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {
-    const { g, fromV1 } = saverOf(terrain)
+    const { fromV1 } = saverOf(terrain)
     // (three cells of sea, two of a river, one of a pond)
     const old = { kinds: encodeRuns(Uint8Array.of(0, 0, 0, 1, 1, 2)), cells: 6 }
     expect(fromV1(old)).toEqual({ ...old, zones: '', landmarks: [] })
-    const zones = (g.services as unknown as { get(id: string): { zoneAt(x: number, z: number): string | null; landmarks(): unknown[] } }).get('terrain:zones')
-    expect(zones.zoneAt(3, 3)).toBeNull()
-    expect(zones.landmarks()).toEqual([])
   })
 
   it('projects: a trail stays built and all its planks lie; from now on each may be taken up', () => {

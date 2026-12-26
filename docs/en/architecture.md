@@ -46,8 +46,9 @@ A plugin is a folder, `src/plugins/<id>/index.ts`. The game finds it by itself. 
 
 ## World
 
-- The island is 128 × 128 cells and 32 blocks high, in chunks of 16 × 16. Its shape is generated from a seed.
-- Generation is a list of steps in the `worldgen` registry, run by `order`: shape, rivers, ponds, surface, voxels. Plugins can add, replace or switch off steps.
+- The island is 160 × 160 cells and 32 blocks high, in chunks of 16 × 16 (islands from before 0.94 stay 128 × 128). It is generated from a seed.
+- Generation is a list of steps in the `worldgen` registry, run by `order`: plan, shape, rivers, ponds, paths, surface, voxels. The plan decides everything first (outline, hills, water, landmarks, zones); the steps after it build it. Plugins can add, replace or switch off steps.
+- Zones (village green, meadow, wood, orchard, wetland, heights, dunes) and landmarks are saved and offered as the `terrain:zones` service.
 - Chunk meshes are built in web workers.
 - Rooms and expedition islets are separate small worlds. The island waits while the player is in one.
 

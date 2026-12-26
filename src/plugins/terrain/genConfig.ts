@@ -15,9 +15,21 @@ export type ZoneKind = Exclude<(typeof ZONES)[number], 'none'>
 
 const share = (v: number, label: string) => z.number().min(0).max(1).default(v).meta({ label, step: 0.01 })
 /** So many per 1000 cells of land. */
-const density = (v: number, label: string) => z.number().min(0).max(2).default(v).meta({ label: `${label} per 1000 cells`, step: 0.01 })
+const density = (v: number, label: string) =>
+  z
+    .number()
+    .min(0)
+    .max(2)
+    .default(v)
+    .meta({ label: `${label} per 1000 cells`, step: 0.01 })
 /** Cells on a world 160 across; a smaller one has them in proportion. */
-const cells = (v: number, label: string, max = 80) => z.number().min(0).max(max).default(v).meta({ label: `${label} (cells)`, step: 0.5 })
+const cells = (v: number, label: string, max = 80) =>
+  z
+    .number()
+    .min(0)
+    .max(max)
+    .default(v)
+    .meta({ label: `${label} (cells)`, step: 0.5 })
 
 export const Config = z.object({
   /** The composition: so many plans of an island are drawn from its seed, and the best is built. */

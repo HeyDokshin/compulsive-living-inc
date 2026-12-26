@@ -60,7 +60,10 @@ describe('the water of an island of an older generator, by its blocks', () => {
 describe('the water of whole islands made before their saves kept its kinds', () => {
   type Step = (c: WorldGenContext) => void
   const GENERATORS: Record<string, { steps: Step[]; kindAt: (t: never, i: number) => WaterKind | null }> = {
-    '0.50…0.73': { steps: [old.shape, old.rivers, old.ponds, old.connect, old.surface, old.voxels].map((run) => (c) => run(c, old.Config.parse({}))), kindAt: old.waterKindAt },
+    '0.50…0.73': {
+      steps: [old.shape, old.rivers, old.ponds, old.connect, old.surface, old.voxels].map((run) => (c) => run(c, old.Config.parse({}))),
+      kindAt: old.waterKindAt,
+    },
     '0.74…0.93': { steps: later.STEPS.map((run) => (c) => run(c, later.Config.parse({}))), kindAt: later.waterKindAt },
   }
   const wet = (id: string) => id === 'core:water'

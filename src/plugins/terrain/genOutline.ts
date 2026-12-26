@@ -92,15 +92,46 @@ const DRAWINGS: Record<Silhouette, (rng: () => number) => Drawing> = {
     return {
       land: (u, v) => oval(u, v, -11, 0, 51, 70),
       // two gulfs from either side, a neck of land between them
-      water: (u, v) => Math.min(bar(u, v, [[6 + a, at, a], [34, at - 3, a + 3], [70, at - 12, a + 6]]), bar(u, v, [[-30 - b, at, b], [-50, at - 2, b + 3], [-84, at - 8, b + 6]])),
+      water: (u, v) =>
+        Math.min(
+          bar(u, v, [
+            [6 + a, at, a],
+            [34, at - 3, a + 3],
+            [70, at - 12, a + 6],
+          ]),
+          bar(u, v, [
+            [-30 - b, at, b],
+            [-50, at - 2, b + 3],
+            [-84, at - 8, b + 6],
+          ]),
+        ),
     }
   },
   hook: (rng) => {
     const tip = 30 + rng() * 8
     const bend = rng() * 6
     return {
-      land: (u, v) => Math.min(bar(u, v, [[-20, -48, 23], [-8, -14, 38], [-14, 20, 34], [-22, 50, 19]]), bar(u, v, [[-22, 52, 17], [8, 62 - bend, 10], [36, 56 - bend, 9], [48, tip, 8.5]])),
-      water: (u, v) => bar(u, v, [[27, 36 - bend, 9], [32, 20, 11], [70, 4, 14]]),
+      land: (u, v) =>
+        Math.min(
+          bar(u, v, [
+            [-20, -48, 23],
+            [-8, -14, 38],
+            [-14, 20, 34],
+            [-22, 50, 19],
+          ]),
+          bar(u, v, [
+            [-22, 52, 17],
+            [8, 62 - bend, 10],
+            [36, 56 - bend, 9],
+            [48, tip, 8.5],
+          ]),
+        ),
+      water: (u, v) =>
+        bar(u, v, [
+          [27, 36 - bend, 9],
+          [32, 20, 11],
+          [70, 4, 14],
+        ]),
     }
   },
   lagoon: (rng) => {
@@ -109,7 +140,8 @@ const DRAWINGS: Record<Silhouette, (rng: () => number) => Drawing> = {
     const cu = -25 - rng() * 4
     const cv = 27 + rng() * 3
     const turn = Math.atan2(cv, cu + 12) + (rng() - 0.5) * 0.7
-    const lagoon = (u: number, v: number) => smin(round(u, v, cu, cv, r), round(u, v, cu + Math.cos(turn + 1.6) * 9, cv + Math.sin(turn + 1.6) * 9, r * 0.66), 5)
+    const lagoon = (u: number, v: number) =>
+      smin(round(u, v, cu, cv, r), round(u, v, cu + Math.cos(turn + 1.6) * 9, cv + Math.sin(turn + 1.6) * 9, r * 0.66), 5)
     return {
       land: (u, v) => oval(u, v, -13, 0, 58 - stretch, 58 + stretch),
       water: (u, v) => Math.min(lagoon(u, v), fromStretch(u, v, cu, cv, cu + Math.cos(turn) * 70, cv + Math.sin(turn) * 70) - 3.4),
@@ -165,8 +197,7 @@ export function outline(s: Sheet, cfg: Config, silhouette: Silhouette): Outline 
       const u = frame.u(x, z)
       const v = frame.v(x, z)
       const rough =
-        waves((x / k) * coastScale, (z / k) * coastScale) * coastWaves * bold +
-        ripples((x / k) * coastScale * 3.1, (z / k) * coastScale * 3.1) * coastRipples
+        waves((x / k) * coastScale, (z / k) * coastScale) * coastWaves * bold + ripples((x / k) * coastScale * 3.1, (z / k) * coastScale * 3.1) * coastRipples
       // a ring of sea always stays inside the world (its line wanders too: no shore runs straight along the edge)
       const edge = margin + Math.max(0, ripples((x / k) * coastScale * 1.7, (z / k) * coastScale * 1.7)) * 4 - Math.min(x, z, sizeX - 1 - x, sizeZ - 1 - z) / k
       let at = Math.max(-smin(-d.land(u, v), -edge - 1, 12) + rough, edge)
@@ -190,6 +221,8 @@ export function outline(s: Sheet, cfg: Config, silhouette: Silhouette): Outline 
   fillEnclosedWater(land, sizeX, sizeZ)
 
   const lagoon = new Uint8Array(n)
-  if (d.lagoon) for (let z = 0; z < sizeZ; z++) for (let x = 0; x < sizeX; x++) if (!land[x + z * sizeX] && d.lagoon(frame.u(x, z), frame.v(x, z)) < 3) lagoon[x + z * sizeX] = 1
+  if (d.lagoon)
+    for (let z = 0; z < sizeZ; z++)
+      for (let x = 0; x < sizeX; x++) if (!land[x + z * sizeX] && d.lagoon(frame.u(x, z), frame.v(x, z)) < 3) lagoon[x + z * sizeX] = 1
   return { silhouette, land, lagoon, at: frame.at, out: frame.out }
 }

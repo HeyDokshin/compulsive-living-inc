@@ -1,7 +1,7 @@
 /** Grids of the island's cells: how far each is from the sea, what a flood reaches, where one stands on a level. */
 import { describe, expect, it } from 'vitest'
 import type { TerrainData } from '../../../src/plugins/terrain/genConfig'
-import { computeOceanDistance, flood, groundOfTier } from '../../../src/plugins/terrain/genGrid'
+import { calm, computeOceanDistance, Counts, distanceTo, flood, groundOfTier, pieces, trimmed } from '../../../src/plugins/terrain/genGrid'
 
 /** A map drawn with `#` for land, 5 cells across. */
 const map = (rows: string[]) => Uint8Array.from(rows.join(''), (c) => (c === '#' ? 1 : 0))
@@ -40,5 +40,37 @@ describe('where one stands on a level', () => {
     expect(groundOfTier(10, 1, 2)).toBe(12)
     expect(groundOfTier(10, 3, 2)).toBe(12)
     expect(groundOfTier(10, -1, 2)).toBe(10)
+  })
+})
+
+describe('shapes of land', () => {
+  it('is told apart into pieces, joined by a side only', () => {
+    const { label, sizes } = pieces(map(['##...', '#....', '..##.', '..#..', '....#']), 5, 5)
+    expect(sizes).toEqual([3, 3, 1])
+    expect([label[0], label[12], label[24], label[4]]).toEqual([0, 1, 2, -1])
+  })
+
+  it('how far a cell is from it: nothing on it, about as the crow flies off it', () => {
+    const d = distanceTo(map(['#....', '.....', '.....', '.....', '.....']), 5, 5)
+    expect(d[0]).toBe(0)
+    expect(d[3]).toBeCloseTo(3, 5)
+    expect(Math.abs(d[18]! - Math.hypot(3, 3))).toBeLessThan(0.4)
+  })
+
+  it('counted in any square of it', () => {
+    const c = new Counts(map(['##...', '##...', '.....', '...##', '...##']), 5, 5)
+    expect(c.in(0, 0, 4, 4)).toBe(8)
+    expect(c.in(1, 1, 3, 3)).toBe(2)
+    expect(c.in(-3, -3, 0, 0)).toBe(1)
+  })
+
+  it('narrower than so many cells goes, wider stays', () => {
+    const wide = trimmed(map(['.....', '.###.', '.###.', '.#...', '.#...']), 5, 5, 2)
+    expect([...wide]).toEqual([...map(['.....', '.###.', '.###.', '.....', '.....'])])
+    const cells = Array.from({ length: 144 }, (_, i) => (i % 12 > 2 && i % 12 < 9 && i > 24 && i < 108 ? 1 : 0))
+    cells[3 * 12 + 9] = 1 // a tooth a cell wide
+    const smooth = calm(Uint8Array.from(cells), 12, 12, 3)
+    expect(smooth[3 * 12 + 9]).toBe(0)
+    expect(smooth[5 * 12 + 5]).toBe(1)
   })
 })

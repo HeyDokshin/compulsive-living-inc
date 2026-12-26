@@ -64,7 +64,9 @@ function draw(s: Sheet, cfg: Config, silhouette: Silhouette, big: LandmarkKind):
 
   // water: the lake first (it needs the most room), then a river off a hill, others where they fit
   const { ponds, rivers } = cfg
-  const water = wants('lake') ? lake(d, Math.round(ponds.lake * k * k * (big === 'lake' ? 0.9 + rng() * 0.35 : 0.65)), ponds.islet * k, 28 * k, (big === 'lake' ? 50 : 62) * k) : null
+  const water = wants('lake')
+    ? lake(d, Math.round(ponds.lake * k * k * (big === 'lake' ? 0.9 + rng() * 0.35 : 0.65)), ponds.islet * k, 28 * k, (big === 'lake' ? 50 : 62) * k)
+    : null
   if (water) mark(d, 'lake', water.x, water.z, water.r)
   const many = Math.max(1, Math.round((rivers.density * d.area) / 1000))
   const wide = big === 'falls' ? rivers.falls : wants('falls') ? Math.max(3, rivers.falls - 2) : Math.round(rivers.source)

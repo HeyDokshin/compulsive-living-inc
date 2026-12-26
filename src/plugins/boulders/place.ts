@@ -54,8 +54,8 @@ function bankRocks(g: Ground, { seed, rules: r }: Lay, x: number, z: number, out
       size = r.size * r.shoreScale
     }
     if (cellHash(x, z, s, seed) >= chance * clusterAt(x, z, seed, r)) continue
-    // its foot in the water, its top up the bank
-    const y = surface + Math.min(rise, 1.5) * 0.4 - size * 0.18
+    // its foot in the water however high the bank is (seen from low down, one set higher hangs over the sea)
+    const y = surface - size * 0.18
     size *= 1 + (cellHash(x, z, s + 8, seed) - 0.5) * 2 * r.sizeJitter
     // on the cell's side towards the land, wandering along it, a little off the bank (over the bank's rounded lip only)
     const along = (cellHash(x, z, s + 16, seed) - 0.5) * 0.7

@@ -71,8 +71,12 @@ export const fromSea = (d: Draft) =>
     d.sizeX,
     d.sizeZ,
   )
-export const fromRaised = (d: Draft) => distanceTo(Uint8Array.from(d.tier, (v) => (v > 0 ? 1 : 0)), d.sizeX, d.sizeZ)
-export const fromLow = (d: Draft) => distanceTo(Uint8Array.from(d.tier, (v) => (v > 0 ? 0 : 1)), d.sizeX, d.sizeZ)
+export const fromRaised = (d: Draft) =>
+  distanceTo(
+    Uint8Array.from(d.tier, (v) => (v > 0 ? 1 : 0)),
+    d.sizeX,
+    d.sizeZ,
+  )
 export const fromKept = (d: Draft) => distanceTo(d.keep, d.sizeX, d.sizeZ)
 export const fromWater = (d: Draft) => distanceTo(d.water, d.sizeX, d.sizeZ)
 

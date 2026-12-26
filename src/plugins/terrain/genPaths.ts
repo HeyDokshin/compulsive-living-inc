@@ -92,7 +92,8 @@ export function layBridges(
           const d = dx + dz * sizeX
           if (!wet(a + d, deck)) continue
           let len = 2
-          while (len <= maxBridge && x + dx * len > 0 && x + dx * len < sizeX - 1 && z + dz * len > 0 && z + dz * len < sizeZ - 1 && wet(a + d * len, deck)) len++
+          while (len <= maxBridge && x + dx * len > 0 && x + dx * len < sizeX - 1 && z + dz * len > 0 && z + dz * len < sizeZ - 1 && wet(a + d * len, deck))
+            len++
           const b = a + d * len
           if (len > maxBridge || height[b] !== deck || bridge[b] || !leads(a, b)) continue
           // short, near the village, and two planks wide
@@ -119,7 +120,7 @@ export function layBridges(
   }
 
   let parts = walkRegions(sizeX, sizeZ, height, step)
-  while (built < maxConnectors) {
+  for (let n = 0; n < maxConnectors; n++) {
     const { label, sizes } = parts
     const main = sizes.indexOf(Math.max(...sizes))
     const at = span(
@@ -131,7 +132,7 @@ export function layBridges(
     parts = walkRegions(sizeX, sizeZ, height, step)
   }
   // a long way round to the other bank: a bridge there too
-  while (built < maxConnectors) {
+  for (let n = 0; n < maxConnectors; n++) {
     const far = onFoot(sizeX, height, step, near.x + near.z * sizeX)
     const at = span(
       (i) => far[i]! >= 0,

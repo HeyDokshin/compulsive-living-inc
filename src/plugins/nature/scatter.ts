@@ -11,7 +11,7 @@ export interface Planned {
 
 export function scatter(
   ctx: WorldGenContext,
-  cfg: Pick<Config, 'trees' | 'rocks' | 'oakShare' | 'foreignShare'>,
+  cfg: Pick<Config, 'treesPer1000' | 'rocksPer1000' | 'oakShare' | 'foreignShare'>,
   on: {
     kinds: readonly TreeKind[]
     /** Does a tree grow on this block? */
@@ -50,7 +50,7 @@ export function scatter(
     return true
   }
   const trees: Planned['trees'] = []
-  const wanted = many(cfg.trees)
+  const wanted = many(cfg.treesPer1000)
   for (let tries = 0; tries < wanted * 60 && trees.length < wanted; tries++) {
     const x = Math.floor(rng() * sizeX)
     const z = Math.floor(rng() * sizeZ)
@@ -64,7 +64,7 @@ export function scatter(
     if (kind) trees.push({ x, y: ctx.heightMap[i]!, z, kind })
   }
   const rocks: Planned['rocks'] = []
-  const stones = many(cfg.rocks)
+  const stones = many(cfg.rocksPer1000)
   for (let tries = 0; tries < stones * 700 && rocks.length < stones; tries++) {
     const x = Math.floor(rng() * sizeX)
     const z = Math.floor(rng() * sizeZ)

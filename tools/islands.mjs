@@ -30,12 +30,24 @@ const seeds = opt.seeds.split(',').flatMap((part) => {
 })
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const server = await createServer({ root, server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } })
+const server = await createServer({
+  root,
+  server: { middlewareMode: true, hmr: false, watch: null },
+  appType: 'custom',
+  logLevel: 'error',
+  optimizeDeps: { noDiscovery: true },
+})
 const { Config, STEPS, ZONES } = await server.ssrLoadModule('/src/plugins/terrain/gen.ts')
 const { genContext } = await server.ssrLoadModule('/src/engine/world/WorldGen.ts')
 const { VoxelWorld } = await server.ssrLoadModule('/src/engine/world/VoxelWorld.ts')
 
-const GROUND = { 'core:grass': [111, 176, 74], 'core:dirt': [165, 119, 76], 'core:sand': [234, 217, 164], 'core:cliff': [158, 124, 96], 'core:stone': [160, 162, 168] }
+const GROUND = {
+  'core:grass': [111, 176, 74],
+  'core:dirt': [165, 119, 76],
+  'core:sand': [234, 217, 164],
+  'core:cliff': [158, 124, 96],
+  'core:stone': [160, 162, 168],
+}
 const ZONE = {
   none: [200, 200, 200],
   green: [196, 226, 128],
@@ -71,7 +83,8 @@ for (const [n, seed] of seeds.entries()) {
       const up = t.tier[i] > 0
       let c
       if (t.bridge[i]) c = [196, 128, 62]
-      else if (ctx.waterMap[i] > ctx.heightMap[i]) c = t.land[i] ? (t.river[i] === 2 ? [70, 150, 226] : [88, 182, 238]) : ctx.sea - ctx.heightMap[i] < 3 ? [66, 156, 208] : [43, 127, 192]
+      else if (ctx.waterMap[i] > ctx.heightMap[i])
+        c = t.land[i] ? (t.river[i] === 2 ? [70, 150, 226] : [88, 182, 238]) : ctx.sea - ctx.heightMap[i] < 3 ? [66, 156, 208] : [43, 127, 192]
       else {
         c = opt.zones ? ZONE[ZONES[t.plan.zones[i]]] : GROUND[ctx.surface[i]]
         if (up) c = c.map((v) => Math.min(255, v * 0.8 + 62))
@@ -84,16 +97,22 @@ for (const [n, seed] of seeds.entries()) {
       if (up && !(t.tier[i - 1] > 0)) for (let b = 0; b < S; b++) dot(ox + x * S, oy + z * S + b, line)
     }
   t.plan.landmarks.forEach((l, k) => {
-    for (const r of k ? [l.r] : [l.r, l.r + 1.2]) for (let a = 0; a < 360; a += 1) dot(Math.round(ox + (l.x + 0.5 + Math.cos(a / 57.3) * r) * S), Math.round(oy + (l.z + 0.5 + Math.sin(a / 57.3) * r) * S), [255, 255, 255])
+    for (const r of k ? [l.r] : [l.r, l.r + 1.2])
+      for (let a = 0; a < 360; a += 1)
+        dot(Math.round(ox + (l.x + 0.5 + Math.cos(a / 57.3) * r) * S), Math.round(oy + (l.z + 0.5 + Math.sin(a / 57.3) * r) * S), [255, 255, 255])
   })
   for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) dot(ox + t.plan.landing.x * S + a, oy + t.plan.landing.z * S + b, [230, 60, 50])
   ;[...String(seed)].forEach((ch, k) => {
     ;[...ROWS[Number(ch)]].forEach((row, y) => {
-      for (let x = 0; x < 3; x++) if (Number(row) & (4 >> x)) for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) dot(ox + 8 + (k * 4 + x) * 3 + a, oy + 8 + y * 3 + b, [255, 255, 255])
+      for (let x = 0; x < 3; x++)
+        if (Number(row) & (4 >> x))
+          for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) dot(ox + 8 + (k * 4 + x) * 3 + a, oy + 8 + y * 3 + b, [255, 255, 255])
     })
   })
   const faults = Object.entries(t.plan.faults).map(([k, v]) => `${k} ${v}`)
-  console.log(`${seed}: ${t.plan.silhouette}, ${t.plan.landmarks.map((l) => l.kind).join(' + ')}; ${ms.toFixed(0)} ms, bridges ${t.bridgesBuilt}, regions ${t.regions}${faults.length ? `; faults: ${faults.join(', ')}` : ''}`)
+  console.log(
+    `${seed}: ${t.plan.silhouette}, ${t.plan.landmarks.map((l) => l.kind).join(' + ')}; ${ms.toFixed(0)} ms, bridges ${t.bridgesBuilt}, regions ${t.regions}${faults.length ? `; faults: ${faults.join(', ')}` : ''}`,
+  )
 }
 await server.close()
 
@@ -115,5 +134,8 @@ for (let y = 0; y < H; y++) Buffer.from(px.buffer, y * W * 3, W * 3).copy(raw, y
 const head = Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 8, 2, 0, 0, 0])
 head.writeUInt32BE(W, 0)
 head.writeUInt32BE(H, 4)
-writeFileSync(opt.out, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]))
+writeFileSync(
+  opt.out,
+  Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]),
+)
 console.log(opt.out)

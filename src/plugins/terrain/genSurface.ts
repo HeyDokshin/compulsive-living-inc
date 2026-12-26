@@ -90,6 +90,8 @@ export function surface(ctx: WorldGenContext, cfg: Config): void {
     sizeZ,
   )
   const water = distanceTo(river, sizeX, sizeZ)
+  const clearing = plan.landmarks.find((l) => l.kind === 'old_tree')
+  const open = (x: number, z: number) => !clearing || Math.hypot(x - clearing.x, z - clearing.z) > clearing.r
   const [green, dunes, wetland, heights, wood] = (['green', 'dunes', 'wetland', 'heights', 'wood'] as const).map(zoneNumber)
 
   for (let i = 0; i < land.length; i++) {
@@ -111,9 +113,9 @@ export function surface(ctx: WorldGenContext, cfg: Config): void {
     if (up) {
       // bare rock: grey well inside a hill, the cliff's own where it could show in the wall
       if (zone === heights ? p > 0.42 : p > 0.86) top = edge[i]! > 3 ? b.stone : b.cliff
-      else if (water[i]! < 2.3 && p > -0.1) top = b.cliff
+      else if (water[i]! < 2.3 && p > 0.25) top = b.cliff
     } else if (zone === dunes) top = p < 0.45 ? b.sand : b.grass
-    else if (zone === wetland) top = water[i]! < 3.2 && p > -0.15 ? b.dirt : b.grass
+    else if (zone === wetland) top = water[i]! < 2.4 && p > 0.12 ? b.dirt : b.grass
     else if (zone === wood) top = p > 0.66 ? b.dirt : b.grass
     ctx.surface[i] = top
   }
@@ -126,7 +128,7 @@ export function surface(ctx: WorldGenContext, cfg: Config): void {
       for (let cz = Math.ceil(z - r); cz <= z + r; cz++)
         for (let cx = Math.ceil(x - r); cx <= x + r; cx++) {
           const j = cx + cz * sizeX
-          if (Math.hypot(cx - x, cz - z) > r || !land[j] || tier[j] !== 0 || river[j] || plan.zones[j] === green) continue
+          if (Math.hypot(cx - x, cz - z) > r || !land[j] || tier[j] !== 0 || river[j] || plan.zones[j] === green || !open(cx, cz)) continue
           ctx.surface[j] = want === SANDY ? b.sand : b.stone
         }
     }

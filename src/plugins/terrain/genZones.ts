@@ -19,6 +19,8 @@ interface Zone {
   /** How far its middle is from the green. */
   far: number
   near: Set<number>
+  /** The clearing of the old tree is in it: no sand there. */
+  lawn: boolean
 }
 
 /** Cells reached from several places at once, each by whichever comes first: `cost` per cell (0: closed). */
@@ -86,7 +88,7 @@ function shareOut(d: Draft): { of: Int16Array; count: number } {
     if (!cells.length) continue
     const want = Math.max(1, Math.round(cells.length / size))
     let sites: number[] = [cells[Math.floor(rng() * cells.length)]!]
-    const apart = (a: number, b: number) => (a % sizeX - (b % sizeX)) ** 2 + (Math.floor(a / sizeX) - Math.floor(b / sizeX)) ** 2
+    const apart = (a: number, b: number) => ((a % sizeX) - (b % sizeX)) ** 2 + (Math.floor(a / sizeX) - Math.floor(b / sizeX)) ** 2
     while (sites.length < want) {
       let best = -1
       let at = cells[0]!
@@ -111,7 +113,7 @@ function shareOut(d: Draft): { of: Int16Array; count: number } {
         const o = owner[i]!
         const s = sum[o]
         if (!s) continue
-        const far = (i % sizeX - s[0] / s[2]) ** 2 + (Math.floor(i / sizeX) - s[1] / s[2]) ** 2
+        const far = ((i % sizeX) - s[0] / s[2]) ** 2 + (Math.floor(i / sizeX) - s[1] / s[2]) ** 2
         if (far < best[o]!) ((best[o] = far), (next[o] = i))
       }
       sites = next
@@ -125,7 +127,7 @@ function shareOut(d: Draft): { of: Int16Array; count: number } {
 
 function look(d: Draft, of: Int16Array, count: number): Zone[] {
   const { sizeX } = d
-  const zones: Zone[] = Array.from({ length: count }, () => ({ cells: 0, raised: false, coast: 0, wet: 0, pond: 0, far: 0, near: new Set() }))
+  const zones: Zone[] = Array.from({ length: count }, () => ({ cells: 0, raised: false, coast: 0, wet: 0, pond: 0, far: 0, near: new Set(), lawn: false }))
   const sea = fromSea(d)
   const up = zones.map(() => 0)
   for (let i = 0; i < of.length; i++) {
@@ -143,6 +145,10 @@ function look(d: Draft, of: Int16Array, count: number): Zone[] {
       if (p >= 0 && p !== o) (z.near.add(p), zones[p]!.near.add(o))
     }
   }
+  for (const l of d.landmarks) {
+    const o = l.kind === 'old_tree' ? of[l.x + l.z * sizeX]! : -1
+    if (o >= 0) zones[o]!.lawn = true
+  }
   zones.forEach((z, o) => {
     z.raised = up[o]! > z.cells / 2
     z.coast /= z.cells || 1
@@ -159,7 +165,9 @@ function join(d: Draft, of: Int16Array, count: number): number {
     let small = -1
     zones.forEach((z, o) => void (z.cells && z.cells < least && z.near.size && (small < 0 || z.cells < zones[small]!.cells) && (small = o)))
     if (small < 0) break
-    const to = [...zones[small]!.near].sort((a, b) => Number(zones[a]!.raised !== zones[small]!.raised) - Number(zones[b]!.raised !== zones[small]!.raised) || zones[a]!.cells - zones[b]!.cells)[0]!
+    const to = [...zones[small]!.near].sort(
+      (a, b) => Number(zones[a]!.raised !== zones[small]!.raised) - Number(zones[b]!.raised !== zones[small]!.raised) || zones[a]!.cells - zones[b]!.cells,
+    )[0]!
     for (let i = 0; i < of.length; i++) if (of[i] === small) of[i] = to
   }
   // numbered anew, without gaps
@@ -175,7 +183,14 @@ function join(d: Draft, of: Int16Array, count: number): number {
 
 const KINDS = ['meadow', 'wood', 'orchard', 'wetland', 'heights', 'dunes'] as const
 /** How many zones of a kind an island has at the least and at the most, on 14 zones. */
-const MANY: Record<(typeof KINDS)[number], readonly [number, number]> = { meadow: [2, 5], wood: [2, 5], orchard: [1, 2], wetland: [1, 3], heights: [1, 4], dunes: [1, 2] }
+const MANY: Record<(typeof KINDS)[number], readonly [number, number]> = {
+  meadow: [2, 5],
+  wood: [2, 5],
+  orchard: [1, 2],
+  wetland: [1, 3],
+  heights: [1, 4],
+  dunes: [1, 2],
+}
 
 /** How ill a kind suits a zone (0: well). */
 function unfit(kind: (typeof KINDS)[number], z: Zone): number {
@@ -183,7 +198,7 @@ function unfit(kind: (typeof KINDS)[number], z: Zone): number {
     case 'heights':
       return z.raised ? 0 : 30
     case 'dunes':
-      return z.raised ? 30 : z.coast > 0.3 ? 0.6 - z.coast : 6
+      return z.raised || z.lawn ? 30 : z.coast > 0.3 ? 0.6 - z.coast : 6
     case 'wetland':
       return z.raised ? 8 : z.pond > 12 ? 0 : z.wet > 30 ? 0.5 : 2.5
     case 'orchard':
@@ -238,6 +253,7 @@ export function zonesOf(d: Draft): { zones: Uint8Array; alike: number; kinds: nu
   const left = join(d, of, count)
   const { kinds, alike } = name(d, look(d, of, left))
   const zones = new Uint8Array(of.length)
-  for (let i = 0; i < of.length; i++) zones[i] = !d.land[i] || d.stacks[i] ? 0 : d.keep[i] === 1 ? zoneNumber('green') : of[i]! >= 0 ? zoneNumber(kinds[of[i]!]!) : 0
+  for (let i = 0; i < of.length; i++)
+    zones[i] = !d.land[i] || d.stacks[i] ? 0 : d.keep[i] === 1 ? zoneNumber('green') : of[i]! >= 0 ? zoneNumber(kinds[of[i]!]!) : 0
   return { zones, alike, kinds: new Set(kinds).size }
 }

@@ -1,0 +1,19 @@
+/** On a cape as narrow as itself the lighthouse stands so that its door can still be walked to. */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { clock, having, headlessIsland } from '../../helpers/headlessIsland'
+
+beforeEach(() => clock(2026, 5, 1))
+afterEach(() => void vi.useRealTimers())
+
+it.each([13, 45, 56])(
+  'island %i',
+  async (seed) => {
+    const g = await headlessIsland(seed)
+    const [tower] = having(g, 'lighthouse')
+    const { x, z } = tower!.transform!
+    const mid = g.world.island.sizeX / 2
+    const from = g.placement.find({ x: mid, z: mid }, { anywhere: true })!
+    expect(g.walk.path(from, { to: { x: Math.floor(x), z: Math.floor(z + tower!.blocker!.d! / 2 + 0.01) }, links: true })).not.toBeNull()
+  },
+  60_000,
+)

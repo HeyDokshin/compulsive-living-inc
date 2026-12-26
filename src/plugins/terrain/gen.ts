@@ -16,7 +16,12 @@ export { fillEnclosedWater, groundOfTier, seaBedY, seaRing, tileRects } from './
 
 /** The steps of an island, in order: what the plugin registers, and what tests make islands with. */
 export const STEPS: ReadonlyArray<{ id: string; order: number; description: string; run: (ctx: WorldGenContext, cfg: Config) => void }> = [
-  { id: 'terrain:plan', order: 50, description: 'The island on paper: outline, hills, water, landmarks and zones', run: (ctx, cfg) => void (ctx.data.plan = plan(ctx, cfg)) },
+  {
+    id: 'terrain:plan',
+    order: 50,
+    description: 'The island on paper: outline, hills, water, landmarks and zones',
+    run: (ctx, cfg) => void (ctx.data.plan = plan(ctx, cfg)),
+  },
   { id: 'terrain:shape', order: 100, description: 'Land on two levels and the bottom of the sea', run: shape },
   { id: 'terrain:rivers', order: 200, description: 'Rivers from the hills to the sea, with waterfalls', run: rivers },
   { id: 'terrain:ponds', order: 210, description: 'The lake and the ponds', run: ponds },
