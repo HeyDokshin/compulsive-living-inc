@@ -34,14 +34,26 @@ it('wild flowers are over under snow, through a save, and stand where they stood
   expect(kept<{ over: unknown[] }>(g, 'garden').over).toHaveLength(0)
 }, 60_000)
 
-it('a wild flower does not come back where something stands by then', async () => {
+it('a wild flower waits under what stands in its place by spring, through a save, and comes up when it is gone', async () => {
   const g = await wholeIsland(7)
-  const { transform: at } = wild(g)[0]!
+  cover(g, 0)
+  const { transform: at, flower } = wild(g)[0]!
   const before = wild(g).length
   cover(g, 0.8)
+  const { species, color } = flower!
   g.entities.spawn({ transform: { ...at }, item: { id: 'core:stone', count: 1 } } as never)
   cover(g, 0)
   expect(wild(g)).toHaveLength(before - 1)
+  await reopen(g)
+  cover(g, 0)
+  expect(wild(g)).toHaveLength(before - 1)
+  expect(kept<{ over: unknown[] }>(g, 'garden').over).toMatchObject([{ species, color }])
+
+  const here = (e: { transform: { x: number; z: number } }) => Math.floor(e.transform.x) === Math.floor(at.x) && Math.floor(e.transform.z) === Math.floor(at.z)
+  for (const e of allWith(g, 'item').filter(here)) g.entities.despawn(e)
+  cover(g, 0)
+  expect(wild(g)).toHaveLength(before)
+  expect(kept<{ over: unknown[] }>(g, 'garden').over).toHaveLength(0)
 }, 60_000)
 
 it('on an island from before, what the rain bred of wild flowers goes under the snow with them', async () => {

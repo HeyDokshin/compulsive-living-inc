@@ -274,8 +274,10 @@ export default definePlugin({
     }
     // --- and under the snow ---------------------------------------------------------------------
     let over: Over[] = []
-    let snow = 0
+    /** Not known until the season says so: an island opened in winter is not to have a spring first. */
+    let snow: number | null = null
     const winter = () => {
+      if (snow === null) return
       if (snow > cfg.snow.over)
         for (const e of [...api.entities.query('flower', 'transform')]) {
           if (!e.flower.wild) continue
@@ -285,9 +287,10 @@ export default definePlugin({
       else if (snow <= cfg.snow.back && over.length) {
         const back = over
         over = []
-        for (const { x, z, species, color, finish } of back) {
-          const y = wildAt(x, z)
-          if (y !== null) spawnFlower(species, color, x, y, z, finish, true)
+        for (const f of back) {
+          const y = wildAt(f.x, f.z)
+          if (y !== null) spawnFlower(f.species, f.color, f.x, y, f.z, f.finish, true)
+          else over.push(f) // something stands there: it waits until that is gone
         }
       }
     }
@@ -341,6 +344,7 @@ export default definePlugin({
     api.events.on('time:day', ({ dayIndex }) => {
       // once per date: going back to a day already lived brings up nothing twice
       if (!api.time.claim(`garden:morning:${dayIndex}`)) return
+      winter() // (those that waited for their place)
       const yesterday = dayIndex - 1
       const forecast = api.services.find('weather:forecast') ?? null
       const rained = !!forecast?.rainedOn(yesterday)
