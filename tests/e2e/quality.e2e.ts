@@ -5,9 +5,9 @@
  */
 import { expect } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, run, settled, skipLesson, test, WAIT, type FrameCost, type G } from './walk'
+import { frame, gameUrl, run, settled, test, type FrameCost, type G } from './walk'
 
-declare const game: G
+declare const game: G & { time: { claim(key: string): boolean } }
 test.setTimeout(900_000)
 /** A change of place takes many frames, and on Ultra, with water in view, each draws the scene twice: in software GL that is minutes. */
 const SETTLE = 400_000
@@ -84,11 +84,12 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     await page.goto(gameUrl())
     await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
     await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
+    // the crafting lesson is had: it starts seconds of the game in, which on Ultra are minutes of a runner without a GPU
+    await page.evaluate(() => game.time.claim('crafting:lesson'))
     // neighbours stay at home: where they wander would make the cost a matter of luck
     expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
     await settled(page, null, SETTLE)
     await run(page, 'time 11:00')
-    await skipLesson(page)
     // the hour was set a moment ago and its weather eases in over seconds of the game: the morning's mist
     // (thirty wisps, a draw each) is still going, and a frame counted meanwhile is the cost of a change of
     // weather, not of the island at 11 — which has no sprite in view
@@ -101,7 +102,7 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
         return sprites === 0
       },
       null,
-      { timeout: WAIT },
+      { timeout: SETTLE },
     )
 
     const island = await frame(page, `${browserName} ${level} island`)

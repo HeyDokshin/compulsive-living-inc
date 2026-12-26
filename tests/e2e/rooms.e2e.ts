@@ -36,7 +36,12 @@ declare const game: G
 test.setTimeout(900_000)
 
 test('into the house and the museum and back, saved and loaded in a room', async ({ page, browserName }, info) => {
-  const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  // (said as it goes: on a slow runner a walk that ran out of time tells which step took it)
+  const from = Date.now()
+  const shot = async (name: string) => {
+    await info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+    console.log(`[step] ${browserName} ${name}: ${Math.round((Date.now() - from) / 1000)} s`)
+  }
 
   await offline(page)
   // measured on High (the HDR picture): 'auto' would pick Low on a software GPU
@@ -187,6 +192,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await run(page, 'museum all')
   await run(page, 'museum in')
   await settled(page, MUSEUM)
+  console.log(`[step] ${browserName} in the museum: ${Math.round((Date.now() - from) / 1000)} s`)
   expect(await page.evaluate(() => !!game.renderer.scene.getObjectByName('room-shell'))).toBe(true)
   await page.evaluate(() => (game.engineConfig.camera.zoom = 1.8))
   await lived(page, 1)
