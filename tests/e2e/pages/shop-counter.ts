@@ -1,7 +1,7 @@
 /**
  * Talking to Тоша over her counter: she speaks first (her words type themselves out), then offers the answers —
- * to look at the day's goods, to sell, to hear about the market, to grow the shop, or to say goodbye. A thing
- * picked from the goods is asked about once more before it is bought. Her speech (`ui.Dialogue`) has no role, label
+ * to look at the day's goods, to sell, to hear about the market, to grow the shop, or to say goodbye. The
+ * goods themselves are in a window of their own (`shop:catalogue`); a thing pointed at on a shelf is asked about here. Her speech (`ui.Dialogue`) has no role, label
  * or testid: it is found by its class, as a last resort, to hear a line out without waiting for it to be typed.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
@@ -10,7 +10,6 @@ import { WindowPage } from './window'
 export class ShopCounterPage extends WindowPage {
   readonly speech: Locator
   readonly buyButton: Locator
-  readonly backButton: Locator
   readonly sellButton: Locator
   readonly marketNewsButton: Locator
   readonly growShopButton: Locator
@@ -25,7 +24,6 @@ export class ShopCounterPage extends WindowPage {
     super(page, 'shop:counter', 'Лавка Тоши')
     this.speech = this.dialog.locator('.cl-dialogue')
     this.buyButton = this.dialog.getByRole('button', { name: 'Купить', exact: true })
-    this.backButton = this.dialog.getByRole('button', { name: 'Назад', exact: true })
     this.sellButton = this.dialog.getByRole('button', { name: 'Продать', exact: true })
     this.marketNewsButton = this.dialog.getByRole('button', { name: 'Что на рынке?', exact: true })
     this.growShopButton = this.dialog.getByRole('button', { name: 'Расширить лавку', exact: true })
@@ -37,37 +35,19 @@ export class ShopCounterPage extends WindowPage {
     this.laterButton = this.dialog.getByRole('button', { name: 'Потом', exact: true })
   }
 
-  /** One of the day's goods, by the item's name (shown once the goods are being browsed). */
-  good(name: string): Locator {
-    return this.dialog.getByRole('button', { name, exact: true })
+  async browseGoods(): Promise<void> {
+    await this.hearOut()
+    await this.buyButton.click()
+  }
+
+  async confirmPurchase(): Promise<void> {
+    await this.hearOut()
+    await this.confirmPurchaseButton.click()
   }
 
   async hearOut(): Promise<void> {
     await this.speech.click()
     await expect(this.speech, 'the line should be shown whole once it is clicked').not.toHaveAttribute('data-typing')
-  }
-
-  async browseGoods(): Promise<void> {
-    await this.hearOut()
-    await this.buyButton.click()
-    await this.hearOut()
-  }
-
-  async stopBrowsing(): Promise<void> {
-    await this.hearOut()
-    await this.backButton.click()
-    await this.hearOut()
-  }
-
-  async askAbout(name: string): Promise<void> {
-    await this.good(name).click()
-    await this.hearOut()
-  }
-
-  async buy(name: string): Promise<void> {
-    await this.good(name).click()
-    await this.hearOut()
-    await this.confirmPurchaseButton.click()
   }
 
   async declinePurchase(): Promise<void> {
@@ -119,15 +99,6 @@ export class ShopCounterPage extends WindowPage {
     await expect(this.buyButton, 'Тоша should offer to show her goods once she has spoken').toBeVisible()
     await expect(this.sellButton, 'Тоша should offer to buy things').toBeVisible()
     await expect(this.byeButton, 'one should be able to say goodbye').toBeVisible()
-  }
-
-  async assertBrowsing(): Promise<void> {
-    await expect(this.backButton, 'the goods should be shown with a way back to the talk').toBeVisible()
-    await expect(this.buyButton, 'the offer to browse should be gone while browsing').toBeHidden()
-  }
-
-  async assertGoodOffered(name: string): Promise<void> {
-    await expect(this.good(name), `${name} should be among the day's goods`).toBeVisible()
   }
 
   async assertPurchaseAsked(): Promise<void> {

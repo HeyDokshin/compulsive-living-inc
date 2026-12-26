@@ -166,7 +166,7 @@ for (const lang of ['ru', 'en'] as const)
           }
           const slots = () => root.buttons.filter((e) => e.attrs.role === 'button')
           const styled = (cls: string) => root.buttons.filter((e) => e.attrs.class === cls)
-          const nameOf = (id: string) => t((g.registry('decor:pieces').get(id) as { name: string }).name)
+          const nameOf = (id: string) => t(String((g.registry('decor:pieces').get(id) as { name?: string } | undefined)?.name))
           /** A tile or a row pointed at: it is the chosen one now. */
           const choose = async (cls: 'cl-tile' | 'cl-cells', name: string) => {
             const el = () => styled(cls).find((e) => e.text.includes(name))!

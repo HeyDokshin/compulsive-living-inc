@@ -1,14 +1,13 @@
 /**
- * An open chest: its cells above, the pockets below. A click moves the whole stack across, a right click one
- * thing; the buttons below move everything at once, and an empty chest can be carried away.
+ * An open chest: its cells and the pockets side by side. A click moves the whole stack across, a right click one
+ * thing; the buttons over them move everything at once, and an empty chest can be carried away.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
 
 export class StorageChestPage extends WindowPage {
   /**
-   * The two grids of cells have no role, label or test id (`ui.Grid` renders a bare `div.cl-grid`), so they
-   * are found by that class, in the order the window draws them: the chest, then the pockets.
+   * The two grids of cells have no role, label or test id, so they are found by their class (`.cl-pane-cells`), in the order the window draws them: the chest, then the pockets.
    */
   readonly chestGrid: Locator
   readonly pocketsGrid: Locator
@@ -20,8 +19,8 @@ export class StorageChestPage extends WindowPage {
 
   constructor(page: Page) {
     super(page, 'storage:chest', 'Сундук')
-    this.chestGrid = this.dialog.locator('.cl-grid').nth(0)
-    this.pocketsGrid = this.dialog.locator('.cl-grid').nth(1)
+    this.chestGrid = this.dialog.locator('.cl-pane-cells').nth(0)
+    this.pocketsGrid = this.dialog.locator('.cl-pane-cells').nth(1)
     this.chestCells = this.chestGrid.getByRole('button')
     this.pocketCells = this.pocketsGrid.getByRole('button')
     this.storeEverythingButton = this.dialog.getByRole('button', { name: 'Положить всё', exact: true })
@@ -30,16 +29,15 @@ export class StorageChestPage extends WindowPage {
   }
 
   /**
-   * A cell of the chest holding the named thing. By its `title`: a cell's accessible name is its count once
-   * it holds more than one, so the role alone does not find a stack.
+   * A cell of the chest holding the named thing. By its label.
    */
   chestItem(name: string): Locator {
-    return this.chestGrid.locator(`[role="button"][title=${JSON.stringify(name)}]`)
+    return this.chestGrid.locator(`[role="button"][aria-label=${JSON.stringify(name)}]`)
   }
 
-  /** A cell of the pockets holding the named thing (by its `title`, as `chestItem`). */
+  /** A cell of the pockets holding the named thing (as `chestItem`). */
   pocketItem(name: string): Locator {
-    return this.pocketsGrid.locator(`[role="button"][title=${JSON.stringify(name)}]`)
+    return this.pocketsGrid.locator(`[role="button"][aria-label=${JSON.stringify(name)}]`)
   }
 
   async store(name: string): Promise<void> {

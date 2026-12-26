@@ -1,5 +1,5 @@
 /**
- * The board of the day's prices: one row per category of goods with the last days as little bars. It is only
+ * The board of the day's prices: one tile per category of goods with the last days as little bars. It is only
  * read — nothing on it can be pressed but the cross.
  */
 import { expect, type Page } from '@playwright/test'
