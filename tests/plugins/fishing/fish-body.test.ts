@@ -102,6 +102,31 @@ it('shares cached geometry without sharing the beat or fade', async () => {
   b.dispose()
 })
 
+it("a mod's fish of voxels swims too, as big as it should be", async () => {
+  const id = 'mod:voxel_fish'
+  models.register(
+    {
+      id,
+      style: 'blocks',
+      palette: { a: '#7799aa', b: '#dddddd' },
+      layers: [
+        ['.bbb.', 'bbbbb', '.bbb.'],
+        ['a.aa.', 'aaaaa', 'a.aa.'],
+      ],
+    } as never,
+    'test',
+  )
+  await lib.getModel(id)
+  const v = fishBody(api, id, 1)
+  const size = new T.Box3().setFromObject(v.body, true).getSize(new T.Vector3())
+  expect(size.x).toBeCloseTo(1, 1)
+  const shader = compile(meshOf(v).material)
+  expectSwims(shader, id)
+  // (the wet sheen reads the gloss of a fish's own colours: this one has none)
+  expect(shader.vertexShader).not.toContain('attribute float gloss')
+  v.dispose()
+})
+
 it('is a fish where things are drawn as blocks, too', async () => {
   const blocks = new ModelLibrary(uniforms, models, new Registry('rigs', RigDefSchema))
   blocks.look.round = false
