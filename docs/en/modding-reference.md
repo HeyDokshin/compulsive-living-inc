@@ -327,7 +327,7 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 | `api.interiors.define(id, { backdrop })` | what is behind a closed room: keys `{ t, top, bottom, glow }` by the hour of light (the engine's `interior.backdrop` by default) |
 | `api.interiors.define(id, { zoom })` | how near one comes into the room (never farther out than it fills the picture; by default the engine's `interior.minZoom` … `hallZoom`) |
 | service `cutscene:talk.conversation(window, who, frame?)` | a window that is a talk in close-up; `frame(shot, aspect)` sets the shot yourself (`x y z yaw pitch zoom clip`), for a talk over a desk |
-| service `characters:pose` | `set(entity, 'seated' \| 'rowing' \| 'seatedWave' \| 'writing' \| null)`; `gaze(entity, point \| null)`: what the eyes follow. Gestures of someone seated are played from the seat |
+| service `characters:pose` | `set(entity, 'seated' \| 'rowing' \| 'seatedWave' \| 'seatedWaveL' \| 'writing' \| null)`; `gaze(entity, point \| null)`: what the eyes follow. Gestures of someone seated are played from the seat |
 | service `visitors:people.busy(id)` | is this person of the story wanted elsewhere now (told to stay, walking, a scene playing) |
 | service `minimap:island` | `picture()`: the island drawn; `land()`: its cells (`x z w d height kind land`), also from inside a room |
 | `api.render.camera.shot(seconds, { clip })` | a shot over the usual view; write its `target`, `yaw`, `pitch`, `zoom` to move it, `end(seconds)` to give the view back. Shots stack |

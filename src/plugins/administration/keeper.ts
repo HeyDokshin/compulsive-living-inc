@@ -38,7 +38,7 @@ export function keepSeat(api: PluginApi, cfg: HallConfig): Keeper {
   let doing = ''
   let lastX = 0
   let lastZ = 0
-  const act = (e: Entity, what: 'seated' | 'seatedWave' | 'writing') => {
+  const act = (e: Entity, what: 'seated' | 'seatedWaveL' | 'writing') => {
     if (doing !== what) pose()?.set(e, (doing = what))
   }
   const sit = (seat: Spot, floor: number): Entity | null => {
@@ -75,7 +75,7 @@ export function keepSeat(api: PluginApi, cfg: HallConfig): Keeper {
       heed = talking || (near && moved) ? cfg.attention : Math.max(0, heed - dt)
       const waving = since >= cfg.notice && since < cfg.notice + cfg.wave && !talking
       const looking = talking || waving || heed > 0
-      act(e, waving ? 'seatedWave' : looking ? 'seated' : 'writing')
+      act(e, waving ? 'seatedWaveL' : looking ? 'seated' : 'writing')
       pose()?.gaze(e, looking ? visitor : null)
       // (a talk turns people about whole: she stays in her chair, which goes so far)
       const most = (cfg.turn * Math.PI) / 180

@@ -11,10 +11,10 @@ import { angleDelta, stepSpring, type SpringState } from './spring'
 
 const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row', 'climb'] as const
 export type BipedAction = (typeof ACTIONS)[number]
-/** What one keeps doing instead of standing or walking: sitting, sitting and rowing, waving or writing. */
-export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'writing'
+/** What one keeps doing instead of standing or walking: sitting, sitting and rowing, waving (`L`: with the left hand) or writing. */
+export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'seatedWaveL' | 'writing'
 /** The same move from a seat, where a body has one: a whole body's own would stand it up. */
-const SEATED: Partial<Record<BipedAction, string>> = { wave: 'seatedWave', nod: 'seatedNod', cheer: 'seatedCheer', clap: 'seatedClap', sad: 'seatedSad' }
+const SEATED: Partial<Record<BipedAction, string>> = { wave: 'seatedWaveL', nod: 'seatedNod', cheer: 'seatedCheer', clap: 'seatedClap', sad: 'seatedSad' }
 /** Seconds an action lasts. */
 const LASTS: Record<BipedAction, number> = {
   swing: 0.42,

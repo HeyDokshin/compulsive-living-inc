@@ -108,7 +108,7 @@ describe('Капа at her desk', () => {
     expect(h.keeper.sitting).toBe(h.kapas()[0])
     expect(h.kapas()[0]!.transform!.y).toBeCloseTo(9 + cfg.seat - cfg.hips)
     h.run(cfg.notice + 0.5)
-    expect(h.poses.at(-1)).toBe('seatedWave')
+    expect(h.poses.at(-1)).toBe('seatedWaveL')
     expect(h.looks.at(-1)).toBe(h.visitor)
     h.run(cfg.wave + 1)
     expect(h.poses.at(-1)).toBe('writing')

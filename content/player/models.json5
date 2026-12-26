@@ -221,6 +221,14 @@
           { at: 0.75, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, 12], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
           { at: 1, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, -40], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
         ] },
+        // …with the left hand, wide of a big head (Капа's from her desk: the right one keeps the pen)
+        seatedWaveL: { seconds: 1.1, keys: [
+          { at: 0, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, -6], upper_armL: [-18, 0, 93], forearmL: [0, 0, 40], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 26] } },
+          { at: 0.25, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, -6], upper_armL: [-18, 0, 93], forearmL: [0, 0, 4], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 26] } },
+          { at: 0.5, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, -6], upper_armL: [-18, 0, 93], forearmL: [0, 0, 40], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 26] } },
+          { at: 0.75, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, -6], upper_armL: [-18, 0, 93], forearmL: [0, 0, 4], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 26] } },
+          { at: 1, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, -6], upper_armL: [-18, 0, 93], forearmL: [0, 0, 40], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 26] } },
+        ] },
         // at a desk: the pen goes along a line, comes back to the next; now and then a thought
         writing: { seconds: 5, keys: [
           { at: 0, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [6, 0, 0], spine002: [4, 0, 0], spine005: [12, -6, 0], upper_armR: [-40, 0, 8], forearmR: [-58, 0, 34], handR: [0, 0, 8], upper_armL: [-40, 0, -10], forearmL: [-56, 0, -30] } },
