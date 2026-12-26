@@ -145,9 +145,7 @@ export default definePlugin({
     // the tool bar's first button: a picture of the island
     const photoMode = setupPhotoMode(api)
     // …and an app on the phone (the only way there with a gamepad)
-    const apps = api.findRegistry('phone:apps')
-    apps?.register({ id: 'hud:camera', name: 'Камера', icon: 'camera', color: '#cfe0f5', order: 25, open: photoMode.open })
-    apps?.register({ id: 'hud:calendar', name: 'Календарь', icon: 'calendar', color: '#ffd9c9', order: 27, open: () => api.ui.toggleCalendar() })
+    api.findRegistry('phone:apps')?.register({ id: 'hud:camera', name: 'Камера', icon: 'camera', color: '#cfe0f5', order: 25, open: photoMode.open })
     api.ui.slot(
       'hud.dock',
       () =>

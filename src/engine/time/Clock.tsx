@@ -11,7 +11,7 @@ const calendarOpen = signal(false)
 const CALENDAR_SECONDS = 8
 let closeTimer = 0
 
-export function toggleCalendar(): void {
+function toggleCalendar(): void {
   window.clearTimeout(closeTimer)
   calendarOpen.value = !calendarOpen.value
   if (calendarOpen.value) closeTimer = window.setTimeout(() => (calendarOpen.value = false), CALENDAR_SECONDS * 1000)

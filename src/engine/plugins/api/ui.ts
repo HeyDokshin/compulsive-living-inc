@@ -1,4 +1,3 @@
-import { toggleCalendar } from '../../time/Clock'
 import type { HudLayout, UiSlot, WindowDef } from '../../ui/UiHost'
 import type { PortraitOptions } from '../../render/Portraits'
 import type { Entity } from '../../types'
@@ -43,8 +42,6 @@ export interface UiApi {
     readonly layout: Signal<HudLayout>
     /** Set true and the HUD steps aside for a while (hints, toasts and windows stay) — walking in the minimal layout. */
     readonly hush: Signal<boolean>
-    /** Bring the calendar card out (or put it away), as a tap on the clock does. */
-    toggleCalendar(): void
     /** Is a window with this id registered (some plugin may be missing)? */
     hasWindow(id: string): boolean
     /** Icon (data URL) of an item, drawn from its model. `px`: larger than a cell's, for a thing being looked at. */
@@ -106,7 +103,6 @@ export function createUiApi(ctx: ApiContext): UiApi {
       peek: game.ui.peek,
       layout: game.ui.layout,
       hush: game.ui.hush,
-      toggleCalendar,
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id, px) => game.icons.item(id, px),
       portrait: (model, opts) => game.icons.portrait(model, opts),
