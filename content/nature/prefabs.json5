@@ -32,4 +32,37 @@
       model: { shape: 'voxel', ref: 'nature:dig_spot', instanced: true },
       digSpot: {},
   } },
+  // lies across two cells, one steps round it; cut up with an axe, cleared away with a shovel
+  { id: 'nature:log', components: {
+      name: 'Поваленное дерево',
+      transform: { x: 0, y: 0, z: 0 },
+      model: { shape: 'voxel', ref: 'nature:log', instanced: true },
+      log: {},
+      blocker: { w: 2, d: 0.6, h: 1, loose: true },
+      blobShadow: { radius: 0.85, opacity: 0.22 },
+  } },
+  { id: 'nature:log_mossy', components: {
+      name: 'Замшелое бревно',
+      transform: { x: 0, y: 0, z: 0 },
+      model: { shape: 'voxel', ref: 'nature:log_mossy', instanced: true },
+      log: {},
+      blocker: { w: 2, d: 0.6, h: 1, loose: true },
+      blobShadow: { radius: 0.85, opacity: 0.22 },
+  } },
+  { id: 'nature:driftwood', components: {
+      name: 'Плавник',
+      transform: { x: 0, y: 0, z: 0 },
+      model: { shape: 'voxel', ref: 'nature:driftwood', instanced: true },
+      log: {},
+      blocker: { w: 2, d: 0.5, h: 1, loose: true },
+      blobShadow: { radius: 0.85, opacity: 0.22 },
+  } },
+  { id: 'nature:driftwood_fork', components: {
+      name: 'Плавник',
+      transform: { x: 0, y: 0, z: 0 },
+      model: { shape: 'voxel', ref: 'nature:driftwood_fork', instanced: true },
+      log: {},
+      blocker: { w: 2, d: 0.5, h: 1, loose: true },
+      blobShadow: { radius: 0.85, opacity: 0.22 },
+  } },
 ]

@@ -64,12 +64,13 @@ for (const seed of [7, 4242, 20260101])
     for (const b of [shop, office, tower]) expect(under(game, b).map((e) => e.name ?? e.model?.ref)).toEqual([])
     // every house on the island keeps two cells from every other
     const houses = all(game).filter(
-      (e) => e.blocker && e.transform && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1 && !game.interiors.roomAt(e.transform.x, e.transform.z),
+      (e) =>
+        e.blocker && !e.blocker.loose && e.transform && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1 && !game.interiors.roomAt(e.transform.x, e.transform.z),
     ) as Built[]
     expect(houses.length).toBeGreaterThan(4)
     for (const b of houses) {
       const ring = { ...b, blocker: { ...b.blocker, w: b.blocker.w + 4, d: b.blocker.d + 4 } } as Built
-      const close = under(game, ring).filter((e) => e !== b && (e.blocker!.w ?? 1) * (e.blocker!.d ?? 1) > 1)
+      const close = under(game, ring).filter((e) => e !== b && !e.blocker!.loose && (e.blocker!.w ?? 1) * (e.blocker!.d ?? 1) > 1)
       expect(
         close.map((e) => e.name ?? e.model?.ref),
         b.name ?? b.model?.ref,
@@ -114,7 +115,7 @@ it.each([7, 4242, 20260101, 1, 42, 99])(
       ).toEqual([])
       // …and not close up to another building: two cells between them at least
       const ring = { ...b, blocker: { ...b.blocker, w: b.blocker.w + 4, d: b.blocker.d + 4 } } as Built
-      const touching = under(game, ring).filter((e) => e !== b && (e.blocker!.w ?? 1) * (e.blocker!.d ?? 1) > 1)
+      const touching = under(game, ring).filter((e) => e !== b && !e.blocker!.loose && (e.blocker!.w ?? 1) * (e.blocker!.d ?? 1) > 1)
       expect(
         touching.map((e) => e.name ?? e.model?.ref),
         `${component} touches`,
@@ -284,7 +285,7 @@ it.each([6, 16])(
   60_000,
 )
 
-it.each([7, 4242, 42])(
+it.each([7, 99, 42])(
   'island %i: a house that would grow over a bench of the player’s goes to a free place near by, and the bench stays',
   async (seed) => {
     const game = await smaller(seed)

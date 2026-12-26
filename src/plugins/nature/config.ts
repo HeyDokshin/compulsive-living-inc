@@ -1,6 +1,7 @@
 /** The balance of living nature: trees, rocks, sticks, dig spots. */
 import { z } from '@sdk'
 import { DEFAULT_RULES } from './growth'
+import { Planting } from './plantingConfig'
 import { Shape } from './size'
 
 /** So many per 1000 cells of the island one can stand on (about 6300 on an island of 128×128, 10 000 on one of 160×160). */
@@ -13,7 +14,9 @@ const density = (v: number, label: string) =>
     .meta({ label: `${label} per 1000 cells`, step: 0.01 })
 
 export const Config = z.object({
+  /** On an island whose land has no zones (another mod's); one with zones is planted by them (`planting`). */
   treesPer1000: density(7.6, 'trees'),
+  planting: Planting,
   /** Share of wild trees (no fruit); the rest are mostly the island's native fruit. */
   oakShare: z.number().min(0).max(1).default(0.45).meta({ label: 'wild share', step: 0.05 }),
   /** Of the fruit trees, how many bear a non-native fruit. */
@@ -75,6 +78,8 @@ export const Config = z.object({
     .default(1 / 6)
     .meta({ label: 'tree scale', step: 0.005 }),
   shape: Shape,
+  /** A log cut up with an axe, or driftwood picked apart, gives this much wood. */
+  logWood: z.number().int().min(0).max(10).default(2).meta({ label: 'wood of a log', step: 1 }),
   /** Sticks lying under the trees: so many more every morning, and no more than `max` at a time (shaken down ones too). */
   sticks: z
     .object({
@@ -86,6 +91,8 @@ export const Config = z.object({
     })
     .prefault({}),
   digSpotsPer1000: density(0.635, 'dig spots a day'),
+  /** On an island with zones: how readily one comes up in each (0: never, 1: always). */
+  digZones: z.record(z.string(), z.number().min(0).max(1)).default({ green: 0.4, meadow: 0.5, wood: 0.5, orchard: 0.4, wetland: 0.4, heights: 1, dunes: 1 }),
   rockHitsPerDay: z.number().int().min(1).max(20).default(5).meta({ label: 'rock hits per day', step: 1 }),
   /** Chance a hit on a rock gives iron instead of stone. */
   ironChance: z.number().min(0).max(1).default(0.2).meta({ label: 'rock iron chance', step: 0.05 }),

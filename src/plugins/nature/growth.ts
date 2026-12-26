@@ -19,6 +19,8 @@ export interface TreeState {
   stickDay?: number
   /** Grew here by itself on an islet: gives wood, but isn't felled (its fruit would be gone for good). */
   native?: boolean
+  /** Of old age: bigger than any other, and never felled. */
+  old?: boolean
 }
 
 export interface GrowthRules {

@@ -64,7 +64,7 @@ export function setupFelling(api: PluginApi, cfg: Config, woods: Woods): void {
         const { x, y, z } = e.transform!
         items().toss(wood, { x, y: y + cfg.spring.tree, z })
       }
-      if (e.tree!.native) {
+      if (e.tree!.native || e.tree!.old) {
         if (!gave) api.ui.toast(tr('Сегодня это дерево уже отдало всю древесину. Пусть растёт: оно здесь родное'))
         return
       }

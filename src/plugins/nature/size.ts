@@ -46,13 +46,13 @@ export interface TreeSize {
   stumpShade: number
 }
 
-/** The sizes, in blocks, of a tree at a stage of growth (1 young, 2 grown) for a scale of grown trees. */
-export function treeSize(treeScale: number, shape: Shape, stage: number): TreeSize {
-  const k = treeScale * (stage === 1 ? shape.young : 1)
+/** The sizes, in blocks, of a tree at a stage of growth (1 young, 2 grown) for a scale of grown trees; `old`: how many times bigger one of old age is. */
+export function treeSize(treeScale: number, shape: Shape, stage: number, old = 1): TreeSize {
+  const k = treeScale * (stage === 1 ? shape.young : old)
   return {
     scale: k,
     // one walks past a young tree as past a grown one: the cell is taken either way
-    trunk: Math.min(CELL, shape.trunk * treeScale),
+    trunk: Math.min(CELL, shape.trunk * treeScale * old),
     snowReach: shape.snowReach * k,
     snowHeight: shape.snowHeight * k,
     crown: shape.crown * k,
