@@ -38,9 +38,9 @@ describe('conversation close-up', () => {
   it('widens on a screen narrower than the shot is composed for (a phone held upright)', () => {
     expect(shotFor({ ...base, aspect: 1.3 }).zoom).toBeCloseTo(7)
     expect(shotFor({ ...base, aspect: 0.65 }).zoom).toBeCloseTo(3.5)
-    // a phone on its side: the words take half of the picture, so it looks lower and the faces rise
-    const usual = shotFor(base).y
-    expect(shotFor({ ...base, low: 0.3 }).y).toBeCloseTo(usual - 0.3)
+    // a phone: the words take half of the picture, so it looks lower and the faces rise by a tenth of it
+    const { y, zoom } = { ...shotFor(base) }
+    expect(shotFor({ ...base, low: 0.1 }).y).toBeCloseTo(y - (0.1 * 2 * lens.half) / zoom)
   })
 
   it('never cuts away either of the two, however far apart they stand', () => {

@@ -112,7 +112,10 @@ function FullMap({ api, maps, cfg, asking }: { api: PluginApi; maps: Maps; cfg: 
     const n = me ? Math.round(Math.hypot(p.x - me.x, p.z - me.z)) : 0
     return n < 4 ? t('map.near') : tn('map.steps', n)
   }
-  const rescue = api.registry('minimap:rescue').all().find((r) => r.when())
+  const rescue = api
+    .registry('minimap:rescue')
+    .all()
+    .find((r) => r.when())
   const go = () => {
     api.ui.close()
     if (actor) rescue?.run(actor)
