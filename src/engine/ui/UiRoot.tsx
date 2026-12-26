@@ -2,6 +2,7 @@
 import { useEffect } from 'preact/hooks'
 import { keyCodeOf } from '../input/Input'
 import { useGlass } from './glass'
+import { followMouse } from './hover'
 import { AnyIcon, withIcons } from './Icon'
 import { PadHints } from './PadHints'
 import { PadKeyboard } from './PadKeyboard'
@@ -67,6 +68,7 @@ function ToastLayer({ host }: { host: UiHost }) {
 /** Everything there is on the screen: the title alone, or the HUD, the open window, toasts. Keys go to the host first. */
 export function UiRoot({ host }: { host: UiHost }) {
   const cover = host.cover.value
+  useEffect(followMouse, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || host.keyCapture.value) return
@@ -75,7 +77,8 @@ export function UiRoot({ host }: { host: UiHost }) {
     const onNav = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || host.keyCapture.value) return
       const code = keyCodeOf(e)
-      if (code === 'Tab' && host.cover.value) return e.stopImmediatePropagation() // the browser's own way around
+      // the browser's own way around (in the pockets it is the key that closes them)
+      if (code === 'Tab' && host.tabMoves) return e.stopImmediatePropagation()
       if (e.repeat && !(code in NAV)) return
       if (!host.navigate(code)) return
       e.preventDefault()

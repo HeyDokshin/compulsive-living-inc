@@ -8,7 +8,7 @@ import type { IconName } from './iconSet'
 export type ActionButton = 'go' | 'y' | 'x' | 'pad' | 'start' | 'back'
 
 export interface SheetAction {
-  /** 'go' does what a press on the chosen thing does (no `run` needed); 'back' only says where the way back leads now (the window's `onBack` goes there). */
+  /** 'go' does what a press on the chosen thing does (no `run` needed); 'back' says where the way back leads now: a step back in the window (`run`, or the window's `onBack` goes there). */
   button: ActionButton
   label: string
   /** A picture that says it without words, for a phone held upright. */
@@ -66,13 +66,23 @@ export function useActions(list: ReadonlyArray<SheetAction | false | null | unde
   }, [said])
 }
 
+/** Does the sheet say that Enter uses the chosen thing? */
+export const goes = (): boolean => sheetActions.value.some((a) => a.button === 'go' && !a.run)
+
+/** A step back inside the window, if its page has one: true — it was made. */
+export function stepBack(): boolean {
+  const back = sheetActions.value.find((a) => a.button === 'back')?.run
+  back?.()
+  return !!back
+}
+
 /** A key or a button pressed in the sheet: true if it was for one of its actions. */
 export function runAction(code: string): boolean {
   for (const a of sheetActions.value) {
     const dir = a.turn && (TURNS[code] ?? (a.arrows ? ARROWS[code] : undefined))
     if (dir) {
       if (a.turn!(dir) === false) continue
-    } else if (a.run && (code === PAD_OF[a.button] || code === a.key)) a.run()
+    } else if (a.run && a.button !== 'back' && (code === PAD_OF[a.button] || code === a.key)) a.run()
     else continue
     return true
   }

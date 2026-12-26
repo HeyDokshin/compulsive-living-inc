@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { PAD_OF } from './actions'
 import { keyName } from '../input/keyNames'
+import { hovering } from './hover'
 import { Icon, withIcons } from './Icon'
 import type { IconName } from './iconSet'
 
@@ -86,7 +87,7 @@ interface Choosable {
   onUse?: () => void
 }
 
-/** A pointer over a thing or the focus on it chooses it, a press uses it (a finger's first press only chooses). */
+/** A mouse that slows down over a thing or the focus on it chooses it, a press uses it (a finger's first press only chooses). */
 function useChoosing({ chosen, dim, onChoose, onUse }: Choosable) {
   const was = useRef(true)
   return {
@@ -94,8 +95,8 @@ function useChoosing({ chosen, dim, onChoose, onUse }: Choosable) {
     'aria-current': chosen || undefined,
     'data-dim': dim || undefined,
     onFocus: () => !chosen && onChoose(),
-    onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && (e.currentTarget as HTMLElement).focus({ preventScroll: true }),
-    onPointerDown: () => void (was.current = chosen),
+    ...hovering((el) => el.focus({ preventScroll: true })),
+    onPointerDown: (e: PointerEvent) => void (was.current = chosen || e.pointerType === 'mouse'),
     onClick: () => {
       if (was.current) onUse?.()
       was.current = true

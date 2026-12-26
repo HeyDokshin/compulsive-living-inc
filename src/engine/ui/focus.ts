@@ -52,12 +52,13 @@ export const boxOf = (e: Element): Box => {
   return { x: r.x, y: r.y, w: r.width, h: r.height }
 }
 
-/** Move the focus; with nothing focused, take the first thing. */
+/** Move the focus; with nothing focused, from the chosen thing, or take the first. */
 export function moveFocus(root: ParentNode, dir: Dir): void {
   const list = focusables(root)
   if (!list.length) return
-  const now = document.activeElement as HTMLElement | null
-  const at = now ? list.indexOf(now) : -1
+  let at = list.indexOf(document.activeElement as HTMLElement)
+  // (a button pressed with the mouse gave the focus up: on from the chosen thing)
+  if (at < 0) at = list.findIndex((e) => e.hasAttribute('aria-current'))
   if (at < 0) return focusFirst(root)
   const others = list.filter((_, i) => i !== at)
   const to = others[nextBox(boxOf(list[at]!), others.map(boxOf), dir)]
