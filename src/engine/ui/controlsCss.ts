@@ -48,7 +48,7 @@ export const CONTROLS_CSS = /* css */ `
 .cl-field[data-stack] { flex-direction: column; align-items: stretch; flex-wrap: nowrap; padding: 12px; }
 .cl-field[data-stack] .cl-field-words { flex: none; padding: 0 6px; }
 .cl-field > input[type='checkbox'] { margin-right: 8px; }
-.cl-field .cl-modes { background: rgba(255, 255, 255, .3); }
+.cl-field { --cl-track: rgba(255, 255, 255, .32); }
 .cl-row { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; border: 0; border-radius: 15px; padding: 8px 14px; background: var(--sh-well); color: var(--sh-ink); text-align: left; cursor: pointer;
   font: 800 15px/1.25 var(--ui-font); transition: background-color .14s, border-radius var(--sh-morph), transform var(--sh-morph); }
 .cl-row:hover { background: rgba(255, 255, 255, .55); }

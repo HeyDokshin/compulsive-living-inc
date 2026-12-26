@@ -40,7 +40,7 @@ export function List({ label, children }: { label: string; children: ComponentCh
   )
 }
 
-/** Big pictures with their names, as many across as fit (`width`: the least of one, px; `columns`: never more). Arrows and the stick go all four ways. */
+/** Big pictures with their names, as many across as fit, two at the least (`width`: the least of one, px; `columns`: never more). Arrows and the stick go all four ways. */
 export function Tiles({ label, width = 150, columns, children }: { label: string; width?: number; columns?: number; children: ComponentChildren }) {
   const least = columns ? `max(${width}px, calc((100% - ${(columns - 1) * 10}px) / ${columns}))` : `${width}px`
   return (
@@ -49,7 +49,7 @@ export function Tiles({ label, width = 150, columns, children }: { label: string
       ref={useStart()}
       role="list"
       aria-label={label}
-      style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${least}), 1fr))` }}
+      style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(calc(50% - 5px), ${least}), 1fr))` }}
     >
       {children}
     </div>

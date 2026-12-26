@@ -5,9 +5,9 @@ import type { PhoneApp } from './index'
 export type Screen = 'home' | 'notices' | 'milestones'
 
 const CSS = `
+/* (it lies over the HUD, which the renderer's glass would not cover) */
 .cl-phone { position: relative; isolation: isolate; width: min(310px, 86vw); height: min(500px, 70vh); margin: 0 0 110px 28px; display: flex; flex-direction: column;
   border-radius: 44px; padding: 14px; color: var(--sh-ink); font-family: var(--ui-font); background: var(--lg-pane-film); backdrop-filter: blur(var(--lg-pane-frost)) saturate(1.3); box-shadow: 0 20px 50px rgba(24, 28, 44, .22); }
-.cl-ui[data-lglass] .cl-phone[data-glass] { background: none; backdrop-filter: none; }
 .cl-phone::after { content: ''; position: absolute; inset: -8px; border: 1.5px solid var(--sh-line); border-radius: 52px; opacity: .75; pointer-events: none; }
 .cl-phone-screen { animation: cl-phone-in .28s cubic-bezier(.3, 1.2, .5, 1); }
 @keyframes cl-phone-in { from { transform: translateX(18px); opacity: 0 } to { transform: none; opacity: 1 } }
@@ -89,7 +89,7 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
   const bells = api.services.find('economy:wallet')?.bells.value ?? null
   const leaves = api.services.find('quests:progress')?.points.value ?? null
   return (
-    <div class="cl-phone" ref={ui.useGlass(true)}>
+    <div class="cl-phone">
       <div class="cl-phone-bar">
         <span>{time}</span>
         <span class="cl-phone-right">

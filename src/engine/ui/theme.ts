@@ -83,7 +83,7 @@ export const UI_CSS = /* css */ `
 .cl-ui[data-lglass] .cl-lg[data-glass] { background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
   box-shadow: 0 0 0 .5px rgba(28, 44, 74, .16), 0 1px 3px var(--lg-shadow, transparent), 0 8px 22px var(--lg-shadow, transparent); }
 /* over a window (which covers the picture, lens and all) a toast is the film; a pill inside one is a cell of it */
-.cl-ui .cl-sheet .cl-lg { --lglass: 0; background: var(--sh-well); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.cl-ui .cl-sheet .cl-lg.cl-lg { --lglass: 0; background: var(--cl-track, var(--sh-well)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .cl-ui[data-lglass]:has(.cl-backdrop) .cl-toast.cl-lg { --lglass: 0; background: var(--lg-film);
   -webkit-backdrop-filter: blur(var(--lg-frost)); backdrop-filter: blur(var(--lg-frost)); }
 .cl-lg .cl-key { background: rgba(255, 255, 255, .6); border-color: rgba(53, 41, 31, .2); color: var(--lg-ink); }

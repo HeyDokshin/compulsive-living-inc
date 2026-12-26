@@ -50,9 +50,8 @@ export const SHEET_CSS = /* css */ `
 .cl-heading { flex: none; margin: 0; padding: 8px 14px 0; font: 900 28px/1.15 var(--ui-font); letter-spacing: -.01em; }
 .cl-columns { flex: 1; min-height: 0; display: flex; gap: 26px; }
 
-/* as much as its content needs, in the middle, under its title */
-[data-size='card'] { justify-content: center; }
-[data-size='card'] > .cl-sheet { flex: 0 1 auto; width: max-content; min-width: min(340px, 100%); max-width: min(100%, 780px); border-radius: 40px; gap: 2px; padding: 0; }
+/* as much as its content needs, in the middle, under its title; what can be done stays at the foot of the screen, where the picture is dark for it */
+[data-size='card'] > .cl-sheet { flex: 0 1 auto; margin: auto 0; width: max-content; min-width: min(340px, 100%); max-width: min(100%, 780px); border-radius: 40px; gap: 2px; padding: 0; }
 [data-size='card'] > .cl-sheet::after { border-radius: 49px; }
 [data-size='card'][data-wide] > .cl-sheet { max-width: min(100%, 1100px); }
 [data-size='card'] .cl-heading { padding: 24px 32px 6px; }
@@ -61,7 +60,7 @@ export const SHEET_CSS = /* css */ `
 /* beside the island (the atelier), at its foot (a talk) */
 [data-align='left'] { align-items: flex-start; }
 [data-align='right'] { align-items: flex-end; }
-[data-align='bottom'] { justify-content: flex-end; }
+[data-align='bottom'] > .cl-sheet { margin-bottom: 0; }
 [data-align='left'] > .cl-acts, [data-align='right'] > .cl-acts { align-self: auto; padding: 0 8px; }
 /* a talk is the sheet itself: its speaker is its title */
 [data-align='bottom']:has(.cl-dialogue-wrap) { --sh-out: 60px; }
@@ -98,7 +97,7 @@ export const SHEET_CSS = /* css */ `
 .cl-cells-icon > * { transition: transform var(--sh-morph); }
 .cl-cells-icon img { width: 44px; height: 44px; }
 .cl-cells-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 18px; }
-.cl-cells-name > span:first-child { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cl-cells-name > span:first-child:not(.cl-cells-top) { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cl-cells small { display: block; font-size: 13px; font-weight: 700; color: var(--sh-soft); }
 .cl-cells-name > small { flex: none; }
 .cl-cells-end { flex: none; display: flex; align-items: stretch; gap: 6px; padding: 6px; font-variant-numeric: tabular-nums; }
@@ -119,15 +118,15 @@ export const SHEET_CSS = /* css */ `
 .cl-cells[data-tall] .cl-cells-name { flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; }
 .cl-cells[data-tall][aria-current] > .cl-cells-icon { border-radius: 39px; }
 .cl-cells-top, .cl-cells-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 0; }
-.cl-cells-name > .cl-cells-top { flex: none; display: flex; overflow: visible; height: 22px; }
+.cl-cells-top { flex: none; height: 24px; }
 .cl-cells-top > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-cells-foot small:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* big pictures with their names */
 .cl-tiles { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 10px; padding: 8px 10px 14px; }
-.cl-tile { position: relative; min-width: 0; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px 12px 12px; border: 0; border-radius: 22px; background: var(--sh-well); color: inherit; font: 800 16px/1.2 var(--ui-font); text-align: center; cursor: pointer; outline: none;
+.cl-tile { position: relative; min-width: 0; min-height: 118px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px 12px 12px; border: 0; border-radius: 22px; background: var(--sh-well); color: inherit; font: 800 16px/1.2 var(--ui-font); text-align: center; cursor: pointer; outline: none;
   transition: border-radius var(--sh-morph), background .14s ease-out, transform var(--sh-morph); }
-.cl-tile-icon { display: grid; place-items: center; min-height: 52px; transition: transform var(--sh-morph); }
+.cl-tile-icon { flex: none; display: grid; place-items: center; min-height: 52px; transition: transform var(--sh-morph); }
 .cl-tile-name { max-width: 100%; overflow-wrap: anywhere; }
 .cl-tile small { font-size: 13px; font-weight: 700; color: var(--sh-soft); }
 .cl-tile .cl-meter { align-self: stretch; margin: 2px 6px; }
@@ -147,7 +146,7 @@ export const SHEET_CSS = /* css */ `
 .cl-look h2 { margin: 0; font: 900 26px/1.15 var(--ui-font); }
 .cl-look p { margin: 4px 0 0; max-width: 40ch; font: 700 15px/1.45 var(--ui-font); color: var(--sh-soft); }
 
-.cl-meter { display: block; height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .75); overflow: hidden; }
+.cl-meter { flex: none; display: block; height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .75); overflow: hidden; }
 [aria-current] .cl-meter { background: #e9e5e3; }
 .cl-meter i { display: block; height: 100%; border-radius: inherit; background: var(--sh-accent); transition: width .5s cubic-bezier(.2, 1.2, .4, 1); }
 
@@ -169,8 +168,8 @@ button.cl-act:active { transform: scale(.94); }
 .cl-ui[data-device='keyboard'] :is(.cl-act, .cl-go) b.key { display: grid; padding: 0 9px; border-radius: 10px; background: #fff; color: var(--sh-ink); font-size: 14px; }
 .cl-ui[data-device='keyboard'] .cl-go b.key { padding: 0 6px; border-radius: 8px; background: #ece8e6; }
 .cl-ui[data-device='gamepad'] :is(.cl-act, .cl-go) b.pad { display: grid; }
-.cl-ui[data-device='touch'] button.cl-act { padding: 8px 18px; border-radius: 999px; background: rgba(255, 255, 255, .22); }
-.cl-ui[data-device='touch'] .cl-act-arrow { width: 44px; height: 44px; }
+.cl-ui[data-device='touch'] button.cl-act { padding: 10px 20px; border-radius: 999px; background: rgba(20, 24, 34, .46); }
+.cl-ui[data-device='touch'] .cl-act-arrow { width: 44px; height: 44px; background: rgba(20, 24, 34, .46); }
 .cl-act[data-of='back'] b.pad { background: #2fb457; color: #fff; }
 .cl-act[data-of='go'] b.pad, .cl-go b.pad { background: #f03a3e; color: #fff; }
 .cl-act[data-of='y'] b.pad { background: #ffcb1f; color: #30260a; }
@@ -212,8 +211,8 @@ button.cl-act:active { transform: scale(.94); }
 }
 /* a tall screen: a window beside the picture (the atelier) becomes a sheet at its bottom, the picture above it */
 @media (max-aspect-ratio: 11/10) {
-  :is([data-align='left'], [data-align='right']) { align-items: center; justify-content: flex-end; }
-  :is([data-align='left'], [data-align='right']) > .cl-sheet { max-height: 52%; }
+  :is([data-align='left'], [data-align='right']) { align-items: center; }
+  :is([data-align='left'], [data-align='right']) > .cl-sheet { margin-bottom: 0; max-height: 52%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cl-sheet-stand, .cl-look-thing > *, .cl-go { animation: none; }
