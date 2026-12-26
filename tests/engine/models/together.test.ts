@@ -1,4 +1,4 @@
-import { DataTexture, Group, Mesh, Object3D, SkinnedMesh, Vector3 } from 'three'
+import { Group, Mesh, Vector3, type DataTexture, type Object3D, type SkinnedMesh } from 'three'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'

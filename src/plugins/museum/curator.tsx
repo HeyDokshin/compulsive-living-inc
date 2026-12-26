@@ -6,7 +6,7 @@
 import { t, ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import type { ArchiveEntryDef } from './archive'
 import { EXTRA_HALLS, type ThematicExhibitDef } from './exhibits'
-import { HALL_ID } from './interior'
+import { WINGS } from './halls'
 import type { KeepsakeDef } from './keepsakes'
 import { activeStepOf, type ResearchChainDef, type ResearchState } from './research'
 
@@ -398,7 +398,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
         {mode === 'halls' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              {[{ id: HALL_ID, name: 'Главный зал', icon: '🏛️' }, ...EXTRA_HALLS].map((h) => (
+              {WINGS.map((h) => (
                 <button
                   key={h.id}
                   type="button"

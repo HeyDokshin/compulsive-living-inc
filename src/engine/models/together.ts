@@ -5,7 +5,7 @@
  * Tested in tests/engine/models/together.test.ts.
  */
 import {
-  Bone,
+  type Bone,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -14,7 +14,7 @@ import {
   LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
+  type MeshLambertMaterial,
   RGBAFormat,
   Skeleton,
   SkinnedMesh,

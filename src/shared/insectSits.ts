@@ -20,6 +20,7 @@ export class SittingInsect {
   /** Null until its model is there. */
   body: InsectBody | null = null
   readonly pose = newInsectPose()
+  wander = 1
   private readonly on: Footing & { y: number }
   /** What it stands on ends there (a flower's rim): no foot is put past it. */
   private readonly rim = { a: 0, b: 0, r: 0 }
@@ -29,7 +30,8 @@ export class SittingInsect {
     readonly object: InsectObject,
     private readonly def: InsectDef,
     private readonly rig: Pick<RigDef, 'parts' | 'scale'>,
-    private readonly facing: number,
+    /** The way it looks when it is at ease; whoever walks it about turns this along, and `wander` (how much it turns by itself, a share) down. */
+    public facing: number,
     size: number,
     private readonly flutters: boolean,
     t = 0,
@@ -69,9 +71,9 @@ export class SittingInsect {
     p.t += dt
     p.a = a
     p.b = b
-    const to = this.facing + TURNS.wide * Math.sin(Math.floor(p.t / TURNS.every) * 2.4)
+    const to = this.facing + this.wander * TURNS.wide * Math.sin(Math.floor(p.t / TURNS.every) * 2.4)
     // (gently at the end)
-    const left = to - p.heading
+    const left = Math.atan2(Math.sin(to - p.heading), Math.cos(to - p.heading))
     p.heading += Math.sign(left) * Math.min(Math.abs(left), TURNS.rate * Math.min(1, Math.abs(left) * 4) * dt)
     p.look = LOOKS.wide * Math.sin(p.t * LOOKS.rate)
     p.low = -BREATH.deep * Math.sin(p.t * BREATH.rate)

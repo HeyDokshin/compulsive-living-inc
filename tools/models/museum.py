@@ -8,6 +8,7 @@ import json
 import math
 import os
 
+from museum_halls import write as put_halls
 from signs import put_signs
 from surfaces import surfaces
 
@@ -227,8 +228,7 @@ print(f'museum: {SX}×{len(layers)}×{SZ}, {len(v)} voxels → {os.path.relpath(
 
 
 # ---------------------------------------------------------------------------------------------
-# Props for the interior (1/16 scale, one block wide): display tank and terrarium frames, placard,
-# lamp, potted plant, bell on the reception desk. Written to content/museum/props.json5.
+# Props for the interior (1/16 scale): the curator, her stool, the artefacts, the keepsakes.
 
 def grid_layers(cells, sx, sy, sz):
     out = []
@@ -237,34 +237,11 @@ def grid_layers(cells, sx, sy, sz):
     return out
 
 
-def frame(size=14, height=12, base='b', post='p', rim='p', floor=None, extra=None):
-    c = {}
-    for x in range(size):
-        for z in range(size):
-            c[(x, 0, z)] = base
-            if floor and 0 < x < size - 1 and 0 < z < size - 1:
-                c[(x, 1, z)] = floor(x, z)
-            edge = x in (0, size - 1) or z in (0, size - 1)
-            if edge:
-                c[(x, height - 1, z)] = rim
-    for x in (0, size - 1):
-        for z in (0, size - 1):
-            for y in range(1, height):
-                c[(x, y, z)] = post
-    if extra:
-        extra(c)
-    return grid_layers(c, size, height, size)
-
-
 props = []
 
 # What the props' colours are made of: as a rule, and each one's own (the curator is no thing: he has none).
 USUAL = 'bpdf wood, e paper, acghklnoqrstwyAHLPRS plain'
 SURFACES = {
-    'tank': 'bp wood, sg plain',
-    'placard': 'w paper, k paper',
-    'plant': 'c clay',
-    'bell': 'g metal',
     'stool': 'c cloth',
     'art_tides_1': 'ckw clay',
     'art_tides_2': 'r wicker',
@@ -290,66 +267,6 @@ def prop(pid, layers, palette):
         m['surface'] = surfaces(palette, SURFACES.get(pid.split(':')[1], ''), USUAL)
     props.append(m)
 
-
-# fish tank: wooden base, sand and pebbles, posts and rim (the water is a see-through box drawn by the plugin)
-prop('museum:tank', frame(floor=lambda x, z: 'g' if (x * 7 + z * 3) % 11 == 0 else 's'),
-     {'b': '#9a6a48', 'p': '#c8956a', 's': '#f3e2b8', 'g': '#8fbf6a'})
-
-# terrarium: base with grass, a twig
-def twig(c):
-    for i in range(7):
-        c[(4 + i // 2, 2 + i, 6)] = 't'
-    c[(7, 7, 6)] = 'l'
-    c[(8, 8, 6)] = 'l'
-    c[(6, 5, 7)] = 'l'
-prop('museum:terrarium', frame(floor=lambda x, z: 'h' if (x + z) % 3 else 'H', extra=twig),
-     {'b': '#9a6a48', 'p': '#d9c3a0', 'h': '#9bd67a', 'H': '#7cc45e', 't': '#8a5a3a', 'l': '#7cc45e'})
-
-# lamp post
-lp = {}
-for y in range(0, 22):
-    lp[(3, y, 3)] = 'd' if y > 1 else 'b'
-for x in range(1, 6):
-    for z in range(1, 6):
-        lp[(x, 0, z)] = 'b'
-        if 1 < x < 5 and 1 < z < 5:
-            lp[(x, 22, z)] = 'l'
-            lp[(x, 23, z)] = 'l'
-            lp[(x, 24, z)] = 'd'
-prop('museum:lamp', grid_layers(lp, 7, 25, 7), {'b': '#6e4630', 'd': '#8f5e3c', 'l': '#ffe9a8'})
-
-# potted plant
-pp = {}
-for x in range(3, 9):
-    for z in range(3, 9):
-        for y in range(0, 4):
-            if x in (3, 8) or z in (3, 8) or y == 0:
-                pp[(x, y, z)] = 'c'
-            else:
-                pp[(x, y, z)] = 'e'
-import random
-rnd = random.Random(7)
-for y in range(4, 13):
-    r = 3.2 - abs(y - 8) * 0.45
-    for x in range(12):
-        for z in range(12):
-            if (x - 5.5) ** 2 + (z - 5.5) ** 2 <= r * r and rnd.random() < 0.85:
-                pp[(x, y, z)] = 'l' if rnd.random() < 0.7 else 'L'
-prop('museum:plant', grid_layers(pp, 12, 13, 12), {'c': '#e08a5a', 'e': '#7a5232', 'l': '#7cc45e', 'L': '#5aa64a'})
-
-# reception bell
-bl = {}
-for x in range(3, 8):
-    for z in range(3, 8):
-        bl[(x, 0, z)] = 'b'
-for y in range(1, 4):
-    rr = 2.2 - (y - 1) * 0.6
-    for x in range(11):
-        for z in range(11):
-            if (x - 5) ** 2 + (z - 5) ** 2 <= rr * rr:
-                bl[(x, y, z)] = 'g'
-bl[(5, 4, 5)] = 'g'
-prop('museum:bell', grid_layers(bl, 11, 5, 11), {'b': '#6e4630', 'g': '#f2c14e'})
 
 # the curator's tall stool behind the desk: four legs, rungs between them, a cushion with cut corners
 SW, SD = 14, 11
@@ -706,9 +623,6 @@ with open(OUT, 'w') as f:
     f.write('  // --- interior props ---\n')
     for m in props:
         f.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n    palette: {json.dumps(m['palette'])},\n")
-        # the reading lamp's shade lights up
-        if m['id'] == 'museum:lamp':
-            f.write('    glow: { l: 1 },\n')
         for extra in ('surface', 'fur', 'fabric', 'face', 'pivot', 'glow', 'round'):
             if extra in m:
                 f.write(f"    {extra}: {json.dumps(m[extra])},\n")
@@ -719,3 +633,4 @@ with open(OUT, 'w') as f:
     f.write(']\n')
 print(f'{len(props)} props → {os.path.relpath(OUT, ROOT)}')
 put_signs('museum')
+put_halls()

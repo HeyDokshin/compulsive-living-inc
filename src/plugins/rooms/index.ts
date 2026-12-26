@@ -14,7 +14,7 @@ import { DressingSchema, type DressingDef } from './dressing'
 import { drawDressing, type Dressing } from './drawDressing'
 import { maker } from './make'
 import { canvasTextures } from './pictures'
-import { dayBlend } from './shell'
+import { dayBlend, facesCamera, OUT } from './shell'
 import { drawTent } from './tent'
 import { clothHeight, tentIn } from './tentShape'
 import type { Drawn, DrawnRoom, Now, RoomsKit, ShellSpec } from './types'
@@ -85,6 +85,7 @@ export default definePlugin({
           setLights: (on) => void (l.lights = on),
           setCurtains: (closed) => l.drawn.setCurtains(closed),
           dress: (level) => l.dressing?.dress(level),
+          low: (side) => facesCamera(OUT[side], now.yaw),
           dispose: () => {
             live.delete(l)
             l.dressing?.dispose()

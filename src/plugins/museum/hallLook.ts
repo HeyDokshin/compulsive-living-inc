@@ -1,5 +1,6 @@
 /** A museum hall as content writes it (`museum:layouts`): its plan, its surfaces, its light and dressing. */
 import { z, type RegistryEntry, type Services } from '@sdk'
+import type { CaseDef } from './layout'
 
 type Spec = Parameters<Services['rooms:kit']['build']>[0]
 
@@ -7,11 +8,15 @@ const Surface = z.object({ material: z.string(), color: z.string() })
 
 export interface LayoutDef extends RegistryEntry {
   rows: string[]
+  /** What the characters of `rows` show, besides the usual ones; those that are the back of another's case; doors to other halls. */
+  cases: Record<string, CaseDef>
+  behind: Record<string, string>
+  doors: Record<string, string>
   look: z.infer<typeof LayoutSchema>['look']
   /** Floor block per layout character ('.' = default). */
   floors: Record<string, string>
-  blocks: { wall: string; wainscot: string; glass: string; pedestal: string; desk: string }
-  props: { tank: string; terrarium: string; placard: string; plant: string; lamp: string; bell: string }
+  blocks: { wall: string; pedestal: string; desk: string }
+  props: { placard: string; plant: string; lamp: string; bench: string; desk: Array<{ model: string; at: [number, number, number] }> }
   /** What the rooms kit takes for this hall as it is: its light after dark, its own air, its dressing, more wall lamps (cells of `rows`). */
   room: { night?: Spec['night']; mood?: Spec['mood']; dressing?: Spec['dressing']; lamps?: Array<[number, number]> }
   curator: string
@@ -22,34 +27,39 @@ export const LayoutSchema = z.looseObject({
   id: z.string(),
   tags: z.array(z.string()).optional(),
   rows: z.array(z.string()).min(3),
+  cases: z
+    .record(
+      z.string().length(1),
+      z.object({ holds: z.enum(['fish', 'bug', 'fossil', 'mineral', 'archive', 'artifact']), places: z.array(z.string()).optional(), stand: z.string() }),
+    )
+    .default({}),
+  behind: z.record(z.string().length(1), z.string().length(1)).default({}),
+  doors: z.record(z.string().length(1), z.string()).default({}),
   floors: z.record(z.string(), z.string()).default({
     '.': 'museum:parquet',
     a: 'museum:carpet_fish',
     b: 'museum:carpet_bugs',
     c: 'museum:carpet_fossils',
-    O: 'museum:carpet_fossils',
-    M: 'museum:carpet_fossils',
-    E: 'museum:carpet_fossils',
-    A: 'museum:carpet_fossils',
+    d: 'museum:carpet_fossils',
+    e: 'museum:carpet_fish',
+    r: 'museum:carpet_fossils',
     D: 'museum:mat',
   }),
   blocks: z
     .object({
       wall: z.string().default('museum:wall'),
-      wainscot: z.string().default('museum:wainscot'),
-      glass: z.string().default('museum:glass'),
       pedestal: z.string().default('museum:pedestal'),
       desk: z.string().default('museum:desk'),
     })
     .prefault({}),
   props: z
     .object({
-      tank: z.string().default('museum:tank'),
-      terrarium: z.string().default('museum:terrarium'),
       placard: z.string().default('museum:placard'),
       plant: z.string().default('museum:plant'),
       lamp: z.string().default('museum:lamp'),
-      bell: z.string().default('museum:bell'),
+      bench: z.string().default('museum:bench'),
+      /** On the desk: along it from its left end, up from its top, out from its middle (blocks). */
+      desk: z.array(z.object({ model: z.string(), at: z.tuple([z.number(), z.number(), z.number()]) })).default([]),
     })
     .prefault({}),
   /** Rig of the curator standing at the C cells. */
@@ -82,20 +92,16 @@ export const LayoutSchema = z.looseObject({
       door: Surface.default({ material: 'core:wood', color: '#c58e5e' }),
       curtain: Surface.default({ material: 'museum:carpet', color: '#d47a86' }),
       mat: Surface.default({ material: 'museum:carpet', color: '#d08a66' }),
-      /** Pedestals under the exhibits and the reception desk. */
-      pedestal: Surface.default({ material: 'museum:marble', color: '#f1ece3' }),
-      pedestalTop: Surface.default({ material: 'museum:marble', color: '#fbf8f2' }),
       desk: Surface.default({ material: 'museum:panel', color: '#b98258' }),
       deskTop: Surface.default({ material: 'core:wood', color: '#e2b47e' }),
       floors: z.record(z.string(), Surface).default({
         '.': { material: 'museum:parquet', color: '#d9a46c' },
-        a: { material: 'museum:carpet', color: '#a6d3e4' },
-        b: { material: 'museum:carpet', color: '#bddc9c' },
-        c: { material: 'museum:carpet', color: '#eed8aa' },
-        O: { material: 'museum:carpet', color: '#eed8aa' },
-        M: { material: 'museum:carpet', color: '#eed8aa' },
-        E: { material: 'museum:carpet', color: '#eed8aa' },
-        A: { material: 'museum:carpet', color: '#eed8aa' },
+        a: { material: 'museum:carpet', color: '#7fb4d6' },
+        b: { material: 'museum:carpet', color: '#a3c97e' },
+        c: { material: 'museum:carpet', color: '#e3bd7c' },
+        d: { material: 'museum:carpet', color: '#c99bb8' },
+        e: { material: 'museum:carpet', color: '#6fbdb0' },
+        r: { material: 'museum:carpet', color: '#c9705f' },
       }),
     })
     .prefault({}),

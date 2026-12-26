@@ -5,7 +5,7 @@
 import type { PluginApi } from '@sdk'
 import { dressingAt, dressingPlace, type DressingDef } from './dressing'
 import { eveningAt, layPools, type Pool } from './pools'
-import { facesCamera, type Side } from './shell'
+import { facesCamera, OUT, type Side } from './shell'
 import type { DrawnRoom, Now, Obj, Three } from './types'
 
 export interface Dressing {
@@ -15,8 +15,6 @@ export interface Dressing {
   update(now: Now, on: boolean): void
   dispose(): void
 }
-
-const OUT: Record<Side, [number, number]> = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }
 
 export function drawDressing({ api, cfg, T, tex, spec }: DrawnRoom, defs: readonly DressingDef[]): Dressing | null {
   const asked = spec.dressing
