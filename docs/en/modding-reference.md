@@ -344,6 +344,8 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 | service `visitors:people.busy(id)` | is this person of the story wanted elsewhere now (told to stay, walking, a scene playing) |
 | service `minimap:island` | `picture()`: the island drawn; `land()`: its cells (`x z w d height kind land`), also from inside a room |
 | `api.render.camera.shot(seconds, { clip })` | a shot over the usual view; write its `target`, `yaw`, `pitch`, `zoom` to move it, `end(seconds)` to give the view back. Shots stack |
+| `api.ui.itemIcon(id, px)`, `modelIcon(id, px)`, `itemView(id)` | an item's picture, a model's picture (a house), and an item to be turned about (null: it has no model) |
+| `api.interiors.enter(id, actor, at, out)` | go into a room; `out`: where on the island one comes out of it (else where one went in) |
 | `api.input.action(name, keys, label)` / `on(action, fn)` | keys |
 | `api.audio.play(id, { at, volume })` | a sound |
 | `api.fx.burst(id, { x, y, z })` | particles |
@@ -366,8 +368,10 @@ api.ui.window({ id: 'mymod:goods', title: 'Goods', sheet: 'full', component: Goo
 ```
 
 - Sheets: `Heading`, `Frame` (`sunk`, `flush`, `grow`), `Columns` (frames under a heading), `List` of `Row` (`note`, `mark`, `end`, `value` 0…1 with `count`), `Tiles` (`width`, `columns`) of `Tile`, `Look`, `Meter`, `Badge`, `Empty`. The pointer or the focus chooses a row or a tile (`onChoose`), a press uses it (`onUse`).
+- More of a sheet: `Head title` (the line it begins with, tabs or a wallet at its end), `Stepper` (`value`, `min`, `max`, `label`, `onChange`), `Needs` of `Need` (`icon`, `name`, `have`, `need`), `Swatches` of `Swatch` (`paint`: any CSS background, `name`, `chosen`, `onPick`), `Thing finish` (a picture on its paint). What stands inside a `Look` keeps its height, the picture takes the rest.
+- A thing turned by hand: `const turn = ui.useTurn()`, `h(ui.Turntable, { view: () => api.ui.itemView(id), turn, label }, stillPicture)` and `{ button: 'pad', label: 'Turn', ...turn.by }` among the actions. The still picture is shown while the model comes, and for a thing without one.
 - Forms: `Field` (`label`, `hint`, `stack`, `group`) round an input, a checkbox, a range or `Modes`; `Scroll` for the part that scrolls and `Foot` for the buttons under it. `Button`: main by default, `secondary`, `danger`, `tab`.
-- Actions under the sheet, `ui.useActions`: `go` (B, Enter), `y`, `x` with a `key` and `run`, `pad` with `turn(dir)` (the d-pad, PageUp and PageDown).
+- Actions under the sheet, `ui.useActions`: `go` (B, Enter), `y`, `x` with a `key` and `run`, `pad` with `turn(dir)` (the d-pad, PageUp and PageDown; `false` leaves that way to the choice), `arrows: true` when there is nothing to choose between (the arrows and the stick turn it too), `look(x, y, dt)` for the right stick.
 - Pictures: `Icon name size`, `Coins value`; an `icon` field anywhere (a registry, a toast, a phone app) takes the name of one, an address or an emoji, and `AnyIcon value` shows it. `Words` puts our pictures into a text instead of its emoji.
 
 Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a round cell on glass), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`, `Tabs` (a row of `Button tab` on one line that scrolls sideways when it does not fit). `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
