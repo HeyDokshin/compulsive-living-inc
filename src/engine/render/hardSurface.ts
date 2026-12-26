@@ -152,7 +152,7 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
           hardTone = look == 0;
           vec2 found = hardSurfaceDetail(look == 0 ? vSurfacePos : vSurfacePos + surfaceStep, surfaceN, vHardSurface, surfaceEdge, look == 0 ? surfaceSeam : surfaceSeam + surfaceStepSeam, surfacePx);
           if (look == 0) { surfaceHere = found; surfaceBareness = hardBare; }
-          else surfaceSlope = (found.y - surfaceHere.y) / surfacePx;
+          else surfaceSlope = (found.y - surfaceHere.y) / max(surfacePx, 1e-5); // (a face of one point has no pixel size: 0 / 0 blackens the picture)
         }
         ${made ? 'diffuseColor.rgb = mix(diffuseColor.rgb, WORN_THROUGH(vHardSurface), surfaceBareness);' : ''}
         diffuseColor.rgb *= max(0.0, 1.0 + surfaceHere.x);`,
