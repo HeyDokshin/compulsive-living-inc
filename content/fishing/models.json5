@@ -7,9 +7,9 @@
     made: {
       of: {w:'enamel',r:'enamel',k:'wood'},
       shapes: [
-        {is:'turned',key:'w',at:[0,.5,0],profile:[[.25,0],[1.05,.5],[1.4,1.35],[1.42,1.6]],smooth:true,edge:0,sides:14},
-        {is:'turned',key:'r',at:[0,2.08,0],profile:[[1.42,0],[1.3,.65],[.85,1.25],[.3,1.6]],smooth:true,edge:0,sides:14},
-        {is:'turned',key:'w',at:[0,2,0],profile:[[1.42,0],[1.47,.08],[1.42,.16]],edge:0,sides:14},
+        {is:'turned',key:'w',at:[0,.5,0],profile:[[.25,0],[1.05,.5],[1.4,1.35],[1.42,1.6]],smooth:true,edge:0,sides:22},
+        {is:'turned',key:'r',at:[0,2.08,0],profile:[[1.42,0],[1.3,.65],[.85,1.25],[.3,1.6]],smooth:true,edge:0,sides:22},
+        {is:'turned',key:'w',at:[0,2,0],profile:[[1.42,0],[1.47,.08],[1.42,.16]],edge:0,sides:22},
         {is:'turned',key:'k',at:[0,0,0],along:[0,4.6,0],profile:[[.2,0],[.24,4.6]],sides:6},
         {is:'turned',key:'r',at:[0,4.7,0],profile:[[0,-.34],[.17,-.29],[.29,-.17],[.34,0],[.29,.17],[.17,.29],[0,.34]],edge:0,sides:7},
       ],

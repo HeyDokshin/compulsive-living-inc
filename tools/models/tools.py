@@ -41,7 +41,7 @@ def big_shovel():
     return model('landscaping:big_shovel', {'h': '#a06c40', 'm': '#a3aebb', 'e': '#dbe2e8', 'k': '#ee9f4c'}, {'h': 'wood', 'm': 'iron', 'e': 'iron', 'k': 'painted'}, [
         panel('m', (0, .35, 0), outline=blade, thick=.4, edge=.12), panel('e', (0, 0, 0), outline=((-2, 0), (2, 0), (2.3, .75), (-2.3, .75)), thick=.24, edge=.1),
         # its sides turned up, treads for the foot
-        both(board('m', (2.42, .9, .25), (2.42, 5, .3), (.26, .75), edge=.1)), both(block('m', .75, 5.1, -.35, 2.45, 5.42, .5, edge=.1)),
+        both(board('m', (2.27, .55, .12), (2.4, 4.95, .2), (.24, .5), end=(.3, .8), edge=.1, uneven=0)), both(block('m', .5, 4.78, -.34, 2.55, 5.2, .6, edge=.12, uneven=0)),
         turned('m', (0, 1.9, .12), ((.1, 0), (.45, 1.5), (.66, 3.2), (.68, 4.7), (.75, 4.8), (.75, 5.1), (.55, 5.15)), sides=12, edge=.06),
         *[turned('m', (0, y, .12 + s * .62), ((.17, 0), (0, .15)), along=(0, 0, s), sides=7, edge=0) for s in (1, -1) for y in (6.3,)],
         haft('h', 6.6, 13.2, .52, 10),
@@ -54,22 +54,29 @@ def axe():
     head = ((-1.05, -.85), (.2, -.8), (1.2, -1.15), (2.3, -2.1), (2.75, -2.1), (3.1, -1), (3.2, .1), (3.1, 1.15), (2.75, 2.1), (2.3, 2), (1.2, 1), (.2, .75), (-1.05, .85))
     return model('core:axe', {'h': ASH, 'm': STEEL, 'k': MINT}, {'h': 'wood', 'm': 'iron', 'k': 'painted'}, [
         # the handle bends to the hand and ends in a knob
-        tube('h', ((-.12, .6, 0), (.05, 1.4, 0), (.16, 3.5, 0), (.02, 6.4, 0), (0, 9, 0), (0, 11.7, 0)), (.6, .46, .47, .46, .46, .44), sides=9),
-        tube('k', ((-.18, .4, 0), (-.03, 1.3, 0), (.06, 1.9, 0)), (.64, .55, .51), sides=9),
+        tube('h', ((.04, 1.35, 0), (.16, 3.5, 0), (.02, 6.4, 0), (0, 9, 0), (0, 11.7, 0)), (.46, .47, .46, .46, .44), sides=12),
+        tube('k', ((-.18, .4, 0), (-.03, 1.3, 0), (.06, 1.9, 0)), (.64, .55, .51), sides=12),
         panel('m', (.05, 9.5, 0), outline=head, thick=1, edge=.42), panel('m', (-.1, 9.5, 0), outline=((-.72, -1.05), (.72, -1.05), (.72, 1.05), (-.72, 1.05)), thick=1.24, edge=.18),
-        block('k', -.36, 11.5, -.12, .4, 11.95, .12, edge=.05),
     ], note=NOTE)
 
 
 def net():
-    # threads over the bag: close up it is netting, far away the bag alone is seen
-    depth = lambda t: (2.25 * math.cos(t * math.pi / 2) ** .8, -2.7 * math.sin(t * math.pi / 2))
-    ribs = [tube('N', [(depth(t)[0] * math.cos(a) * 1.035, 9.55 + depth(t)[0] * math.sin(a) * 1.035, depth(t)[1] * 1.03) for t in (0, .3, .6, .97)], .075, sides=3) for a in [i * math.pi / 6 for i in range(12)]]
-    return model('core:net', {'h': ASH, 'r': MINT, 'n': '#f6f0df', 'N': '#d5c9ab'}, {'h': 'wood', 'r': 'painted', 'n': 'cloth', 'N': 'wicker'}, [
-        haft('h', 0, 6.9, .45), turned('r', (0, -.02, 0), ((.42, 0), (.55, .12), (.55, 1.1), (.48, 1.25)), sides=9, edge=.08), turned('r', (0, 6.1, 0), ((.5, 0), (.62, .15), (.62, .95), (.42, 1.3)), sides=10, edge=.1),
-        hoop('r', (0, 9.55, 0), 2.4, .3, points=18, up=(0, 0, 1), sides=7),
-        turned('n', (0, 9.55, .05), [(2.3, 0), *[(depth(t)[0], -depth(t)[1]) for t in (.2, .42, .66, .88)], (0, 2.75), (0, 2.6), *[(depth(t)[0] - .1, -depth(t)[1] - .1) for t in (.88, .6, .3)], (2.15, .02)], along=(0, 0, -1), smooth=None, sides=22, edge=0),
-        *ribs, *[hoop('N', (0, 9.55, depth(t)[1] * 1.03), depth(t)[0] * 1.035, .075, points=16, up=(0, 0, 1), sides=3) for t in (.24, .5, .74)],
+    # nothing but thread, crossing slantwise: what is behind it is seen, and what has been caught
+    def thread(far, way):
+        # the bag cut straight across, `far` from its middle
+        half, out = math.sqrt(2.3 ** 2 - far ** 2), []
+        for i in range(9):
+            along = half * math.sin((i / 8 - .5) * math.pi)
+            deep = -3.1 * math.sqrt(max(0, 1 - (along ** 2 + far ** 2) / 2.3 ** 2)) ** .85
+            # (it hangs: from ahead, too, a bag is seen and no racket)
+            out.append(((along - way * far) * math.sqrt(.5), 9.55 + (way * along + far) * math.sqrt(.5) + deep * .8, deep))
+        return tube('n', out, .11, smooth=False, sides=3)
+    return model('core:net', {'h': ASH, 'r': MINT, 'n': '#f6f0df'}, {'h': 'wood', 'r': 'painted', 'n': 'plain'}, [
+        haft('h', 0, 6.9, .45), turned('r', (0, -.02, 0), ((.42, 0), (.55, .12), (.55, 1.1), (.48, 1.25)), sides=12, edge=.08), turned('r', (0, 6.1, 0), ((.5, 0), (.62, .15), (.62, .95), (.42, 1.3)), sides=12, edge=.1),
+        hoop('r', (0, 9.55, 0), 2.4, .3, points=26, up=(0, 0, 1), sides=8),
+        *[thread(-1.95 + .65 * i, way) for i in range(7) for way in (1, -1)],
+        # where it is sewn to the hoop
+        hoop('n', (0, 9.55, -.12), 2.28, .15, points=22, up=(0, 0, 1), sides=4),
     ], note=NOTE)
 
 
@@ -92,8 +99,8 @@ def rod_and_reel():
 def can():
     x = -.7
     return model('core:watering_can', {'c': MINT, 'd': '#4f9f84', 's': '#e6b95e'}, {'c': 'enamel', 'd': 'enamel', 's': 'iron'}, [
-        turned('c', (x, 0, 0), ((1.55, 0), (1.9, .2), (2.05, 1.2), (1.9, 2.6), (1.55, 3.45), (1.4, 3.5), (1.38, 3), (0, 2.9)), sides=20, edge=.2),
-        *[turned('d', (x, y, 0), ((r, 0), (r + .13, .09), (r + .13, .23), (r, .32)), sides=20, edge=.04) for y, r in ((.12, 1.8), (3.25, 1.5))],
+        turned('c', (x, 0, 0), ((1.55, 0), (1.9, .2), (2.05, 1.2), (1.9, 2.6), (1.55, 3.45), (1.4, 3.5), (1.38, 3), (0, 2.9)), sides=30, edge=.2),
+        *[turned('d', (x, y, 0), ((r, 0), (r + .13, .09), (r + .13, .23), (r, .32)), sides=30, edge=.04) for y, r in ((.12, 1.8), (3.25, 1.5))],
         # half a lid, the long spout, its rose of brass
         panel('c', (x, 3.4, 0), outline=[(1.5 * math.cos(a), 1.5 * math.sin(a)) for a in [-math.pi / 2 + i * math.pi / 8 for i in range(9)]], thick=.22, edge=.06, turn=(-90, 0, 0)),
         tube('c', ((x + 1.5, 1.05, 0), (x + 2.6, 1.6, 0), (x + 3.5, 3, 0), (x + 4.35, 4.1, 0)), (.62, .5, .36, .33), sides=9), tube('d', ((x + 1.2, 2.9, 0), (x + 3.2, 2.75, 0)), .13, sides=5),
@@ -105,20 +112,20 @@ def can():
 
 
 def slingshot():
-    arm = lambda s: tube('h', ((0, 4.3, 0), (s * .55, 5.6, 0), (s * 1.75, 7, 0), (s * 2.3, 8.3, 0), (s * 2.5, 9.4, 0)), (.78, .7, .58, .55, .6), sides=9)
-    return model('balloons:slingshot', {'h': '#a87043', 'k': '#86c9ab', 'b': '#e8705c', 'p': '#8d5a3c', 's': '#b5b0a5'}, {'h': 'bark', 'p': 'leather', 'k': 'cloth', 'b': 'cloth', 's': 'stone'}, [
-        tube('h', ((0, .45, 0), (.05, 2.5, 0), (0, 4.6, 0)), (.72, .66, .8), sides=9), arm(1), arm(-1),
+    arm = lambda s: tube('h', ((s * .2, 4.2, 0), (s * .62, 5.6, 0), (s * 1.75, 7, 0), (s * 2.3, 8.3, 0), (s * 2.5, 9.4, 0)), (.68, .68, .58, .55, .6), sides=12)
+    return model('balloons:slingshot', {'h': '#a87043', 'k': '#86c9ab', 'b': '#e8705c', 'p': '#8d5a3c', 's': '#b5b0a5'}, {'h': 'bark', 'p': 'leather', 'k': 'linen', 'b': 'wax', 's': 'stone'}, [
+        tube('h', ((0, .45, 0), (.05, 2.5, 0), (0, 4.6, 0)), (.72, .68, .78), sides=14), arm(1), arm(-1),
         # wound round with cloth, its end tucked in
-        *[turned('k', (.03, .75 + .5 * i, 0), ((.74, 0), (.86, .14), (.86, .4), (.74, .54)), sides=11, edge=.05, tone=1 - .05 * (i % 2)) for i in range(6)], board('k', (.5, 3.4, .66), (.95, 2.3, .85), (.55, .14), edge=.03),
+        *[turned('k', (.03, .75 + .5 * i, 0), ((.74, 0), (.86, .14), (.86, .4), (.74, .54)), sides=16, edge=.05, tone=1 - .05 * (i % 2)) for i in range(6)], board('k', (.5, 3.4, .66), (.95, 2.3, .85), (.55, .14), edge=.03),
         *[turned('b', (s * 2.33, y, 0), ((.6, 0), (.7, .1), (.7, .3), (.6, .4)), along=(s * .16, 1, 0), sides=9, edge=.04) for s in (1, -1) for y in (8.25, 8.62)],
         # the band, slack behind it, a pebble ready in its leather
         both(tube('b', ((2.3, 8.45, -.5), (1.9, 7.7, -1.05), (1.1, 6.9, -1.45), (.6, 6.65, -1.5)), .2, sides=5)), group(panel('p', (0, 0, 0), size=(1.7, 1.15), round=.45, thick=.22, edge=.07), at=(0, 6.1, -1.62), turn=(-12, 0, 0)), ball('s', (0, 6.65, -1.25), .5, .9, sides=9, edge=0),
     ], note=NOTE)
 
 
-def ladder(id, rail, rung, extra=()):
+def ladder(id, rail, rung, extra=(), bind=('#e2cd9c', 'wicker')):
     """35 high, a rung every five: characters climb it by them (plugins/ladder)."""
-    return model(id, {'h': rail, 'r': rung, 'c': '#e2cd9c'}, {'h': 'wood', 'r': 'wood', 'c': 'wicker'}, [
+    return model(id, {'h': rail, 'r': rung, 'c': bind[0]}, {'h': 'wood', 'r': 'wood', 'c': bind[1]}, [
         *[board('h', (s * 4.15, 0, 0), (s * 3.75, 35, 0), (1.55, 1.75), end=(1.35, 1.5), edge=.3) for s in (1, -1)],
         *[rod('r', (-4.95 + .012 * y, y, 0), (4.95 - .012 * y, y, 0), .58, sides=9, edge=.14) for y in [2.5 + 5 * i for i in range(7)]],
         *extra,
@@ -138,5 +145,5 @@ if __name__ == '__main__':
     put(path('items'), shovel(), big_shovel(), axe(), net(), rod_and_reel(), can())
     put(path('balloons'), slingshot())
     put(path('ladder'), ladder('ladder:portable', '#cf9c62', '#b3804c', lashed()), ladder('ladder:standing', '#8a5c3b', '#b07e4e', [
-        # feet of iron, hooks for the ledge
-        *[block('c', s * 4.15 - 1, -.05, -1.08, s * 4.15 + 1, 1.3, 1.08, edge=.12, uneven=0) for s in (1, -1)]]))
+        # feet of iron
+        *[block('c', s * 4.15 - 1, -.05, -1.08, s * 4.15 + 1, 1.3, 1.08, edge=.12, uneven=0) for s in (1, -1)]], ('#8f98a3', 'iron')))

@@ -258,8 +258,8 @@ def net():
 def mushroom():
     """Three of a family, freckled; their caps ('c') are painted by the riddle."""
     def one(x, z, h, r, lean, turn):
-        cap = made.turned('c', (0, h, 0), ((r * .3, .1), (r * .96, -.12 * r), (r, .12 * r), (r * .72, .62 * r), (0, .86 * r)), smooth=True, sides=16, edge=0)
-        spots = [made.turned('s', (r * .62 * math.cos(a), h + .66 * r, r * .62 * math.sin(a)), ((r * .15, -.06), (0, .08)), along=(math.cos(a) * .75, 1, math.sin(a) * .75), sides=7, edge=0) for a in (.6, 2.3, 3.7, 5.1)]
+        cap = made.turned('c', (0, h, 0), ((r * .3, .1), (r * .96, -.12 * r), (r, .12 * r), (r * .72, .62 * r), (0, .86 * r)), smooth=True, sides=26, edge=0)
+        spots = [made.turned('s', (r * .62 * math.cos(a), h + .66 * r, r * .62 * math.sin(a)), ((r * .15, -.06), (0, .08)), along=(math.cos(a) * .75, 1, math.sin(a) * .75), sides=9, edge=0) for a in (.6, 2.3, 3.7, 5.1)]
         gills = made.turned('g', (0, h - .1 * r, 0), ((r * .25, 0), (r * .9, .02), (r * .3, .2 * r)), sides=14, ribs=(14, .1), edge=0)
         stem = made.turned('s', (0, -.3, 0), ((.3 * r, 0), (.34 * r, .3), (.22 * r, h * .55), (.26 * r, h + .3)), smooth=True, sides=10, edge=0)
         return made.group(stem, made.turned('g', (0, h * .68, 0), ((.24 * r, .12), (.44 * r, -.1), (.24 * r, .2)), sides=10, edge=0), gills, cap, *spots, at=(x, 0, z), turn=(lean[0], turn, lean[1]))

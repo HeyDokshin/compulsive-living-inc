@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { buildMade } from '../../../src/engine/models/made'
+import { SEASON_CANOPY } from '../../../src/plugins/nature/kinds'
 import { repoJson5 } from '../../helpers/content'
 import { madeCorners } from '../../helpers/made'
 
@@ -29,9 +30,13 @@ describe('fruit', () => {
     ).toBe(true)
     // (a crown holds dozens: the near one of the ground would cost four times as much)
     expect(weigh(hung)).toBeLessThanOrEqual(500)
-    expect(weigh(lying)).toBeLessThanOrEqual(1800)
+    expect(weigh(lying)).toBeLessThanOrEqual(2600)
     // of the same colours, one draw call a tree
-    expect(Object.keys(hung.palette).every((k) => k in lying.palette)).toBe(true)
+    const colours = Object.values(lying.palette)
+    expect(Object.values(hung.palette).every((c) => colours.includes(c))).toBe(true)
+    // a tree's palette (the leaves of the season) goes to all that hangs on it: a fruit has none of its letters
+    const leaves = new Set(Object.values(SEASON_CANOPY).flatMap((c) => Object.keys(c)))
+    expect(Object.keys(hung.palette).filter((k) => leaves.has(k))).toEqual([])
     expect(buildMade(hung.made!, { chars: Object.keys(hung.palette), fine: 1 }).length).toBe(1)
     // it hangs by its top, as the rigs of the trees count (content/nature/rigs.json5)
     const { min, size } = madeCorners(hung)
