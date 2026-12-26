@@ -129,10 +129,10 @@ export class Interiors {
     return this.inside ? { ...this.inside.back } : null
   }
 
-  /** Remember where the actor stood outside. */
-  enter(id: string, back: Place): void {
+  /** Remember where the actor stood outside. `out`: they come out elsewhere (they were brought here). */
+  enter(id: string, back: Place, out?: Place): void {
     // going from one room into another keeps the way back to the island
-    this.inside = { id, back: this.inside ? this.inside.back : { ...back } }
+    this.inside = { id, back: { ...(out ?? this.inside?.back ?? back) } }
   }
 
   /** Where to put the actor back outside (null if not inside). */

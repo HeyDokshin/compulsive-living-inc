@@ -92,6 +92,8 @@ export function ItemSlot(props: {
   equipped?: boolean
   onClick?: () => void
   onContextMenu?: () => void
+  /** It is pointed at, or has the focus. */
+  onChoose?: () => void
   /** Its thing can be dragged onto other cells: `cell(box, index, filled)` of `ui.useSlotDrag`. */
   drag?: SlotDragProps
 }) {
@@ -103,9 +105,12 @@ export function ItemSlot(props: {
       tabIndex={0}
       role="button"
       aria-label={props.title}
+      aria-current={(props.selected && !!props.onChoose) || undefined}
       data-name={props.title}
       {...props.drag}
       onClick={props.onClick}
+      onFocus={props.onChoose}
+      onPointerEnter={props.onChoose}
       onContextMenu={(e) => {
         if (props.onContextMenu) {
           e.preventDefault()
@@ -318,6 +323,8 @@ export { Tabs } from './Tabs'
 export { useActions, type SheetAction } from './actions'
 export { Heading } from './Sheet'
 export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scroll, Tile, Tiles, type RowProps } from './kit'
+export { Head, Need, Needs, Stepper, Swatch, Swatches, Thing } from './parts'
+export { Turntable, useTurn } from './Turntable'
 /** The game's own small pictures (see engine/ui/iconSet for their names). */
 export { AnyIcon, Coins, Icon, Words } from './Icon'
 export { drawIcon, iconFor, type IconName } from './iconSet'

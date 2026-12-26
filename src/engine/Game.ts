@@ -141,6 +141,7 @@ export class Game extends GameCore {
     // icons drawn from the things as the game shows them
     this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
     this.icons.render = (id, palette, style, px) => this.iconRenderer.draw(id, palette, style, px)
+    this.icons.view = (id, palette) => this.iconRenderer.view(id, palette)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
     this.particles = new Particles(this.renderer.uniforms, this.renderer.scene, this.particleDefs)
     this.mods = new ModManager({
@@ -485,7 +486,7 @@ export class Game extends GameCore {
     add('engine:snapshot', 'input', -1000, () => this.renderer.snapshot())
     add('engine:gamepad', 'input', -999, (ctx) => {
       this.input.pollGamepad()
-      this.ui.padScroll(this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
+      this.ui.padLook(this.input.look.x, this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
     })
     add('engine:pose', 'render', -1000, (ctx) => this.renderer.pose(ctx))
     add('engine:camera', 'render', 900, (ctx) => !this.devConsole.open && this.camera.update(ctx))

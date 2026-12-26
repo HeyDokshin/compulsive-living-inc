@@ -11,7 +11,7 @@ import { Holds } from '../control/Holds'
 import { Feel } from './feel'
 import { glassLook, liquidGlass } from './glass'
 import { cancelSlotDrag } from './slotDrag'
-import { runAction } from './actions'
+import { lookAction, runAction } from './actions'
 import { UiRoot } from './UiRoot'
 import { LEAVE_MS, type WindowDef } from './WindowLayer'
 import { type UiSlot } from './slots'
@@ -155,8 +155,9 @@ export class UiHost {
     to?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
-  /** The right stick scrolls what is chosen's list (-1…1 of `speed` pixels a second). */
-  padScroll(y: number, dt: number, speed: number): void {
+  /** The right stick turns what the sheet has for it, or scrolls what is chosen's list (-1…1 of `speed` pixels a second). */
+  padLook(x: number, y: number, dt: number, speed: number): void {
+    if (this.openId.value && lookAction(x, y, dt)) return
     if (!y || Math.abs(y) < 0.05 || this.device.value !== 'gamepad' || (!this.openId.value && !this.cover.value && !this.keyboard.value)) return
     const area = this.padArea()
     if (!area) return

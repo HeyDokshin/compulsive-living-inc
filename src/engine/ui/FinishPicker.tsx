@@ -1,6 +1,7 @@
 import { locale } from '../i18n/i18n'
 import { finishBackground, qualities, type Finish } from '../items/finish'
 import { Modes } from './Modes'
+import { Swatch } from './parts'
 import { UI_PATTERNS, type OwnPattern } from './patterns'
 
 const labels = { ru: ['Обычное', 'Сияние', 'Перелив', 'Узор'], en: ['Normal', 'Whimsical', 'Mythical', 'Patterned'] }
@@ -23,16 +24,7 @@ export function FinishPicker({
   onChange: (f: Finish) => void
 }) {
   const sample = (f: Finish, name: string, selected: boolean) => (
-    <button
-      key={name}
-      type="button"
-      class="cl-swatch"
-      title={name}
-      aria-label={name}
-      aria-pressed={selected}
-      style={{ background: finishBackground(f) }}
-      onClick={() => onChange(f)}
-    />
+    <Swatch key={name} paint={finishBackground(f)} name={name} chosen={selected} onPick={() => onChange(f)} />
   )
   const pick = (quality: string) =>
     onChange(

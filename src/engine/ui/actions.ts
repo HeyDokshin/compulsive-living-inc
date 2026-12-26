@@ -13,14 +13,32 @@ export interface SheetAction {
   /** The key of the keyboard ('go' is Enter, 'pad' the PageUp and PageDown keys). */
   key?: string
   run?: () => void
-  /** With 'pad': the d-pad turns this (a month left and right, a year up and down) and the stick alone moves the choice. */
-  turn?: (dir: Dir) => void
+  /**
+   * With 'pad': the d-pad turns this (a month left and right, a year up and down) and the stick alone moves the choice.
+   * `false`: not that way — it moves the choice after all.
+   */
+  turn?: (dir: Dir) => void | false
+  /** With `turn`: there is nothing to choose between on the sheet, so the arrows and the stick turn it too. */
+  arrows?: boolean
+  /** With 'pad': the right stick, as far as it is pushed (-1…1, every frame, `dt` seconds of it). */
+  look?: (x: number, y: number, dt: number) => void
 }
 
 export const PAD_OF: Record<ActionButton | 'back', string> = { go: 'Pad1', back: 'Pad0', y: 'Pad3', x: 'Pad2', pad: '✚' }
 
 /** What turns a 'pad' action. */
 const TURNS: Record<string, Dir> = { Pad12: 'up', Pad13: 'down', Pad14: 'left', Pad15: 'right', PageUp: 'left', PageDown: 'right' }
+/** What else does on a sheet with nothing to choose between. */
+const ARROWS: Record<string, Dir> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  StickUp: 'up',
+  StickDown: 'down',
+  StickLeft: 'left',
+  StickRight: 'right',
+}
 
 export const sheetActions = signal<readonly SheetAction[]>([])
 
@@ -36,6 +54,7 @@ export function useActions(list: ReadonlyArray<SheetAction | false | null | unde
       ...a,
       run: a.run && (() => live.current[i]?.run?.()),
       turn: a.turn && ((dir: Dir) => live.current[i]?.turn?.(dir)),
+      look: a.look && ((x: number, y: number, dt: number) => live.current[i]?.look?.(x, y, dt)),
     }))
     sheetActions.value = mine
     return () => {
@@ -46,12 +65,20 @@ export function useActions(list: ReadonlyArray<SheetAction | false | null | unde
 
 /** A key or a button pressed in the sheet: true if it was for one of its actions. */
 export function runAction(code: string): boolean {
-  const dir = TURNS[code]
   for (const a of sheetActions.value) {
-    if (dir && a.turn) a.turn(dir)
-    else if (a.run && (code === PAD_OF[a.button] || code === a.key)) a.run()
+    const dir = a.turn && (TURNS[code] ?? (a.arrows ? ARROWS[code] : undefined))
+    if (dir) {
+      if (a.turn!(dir) === false) continue
+    } else if (a.run && (code === PAD_OF[a.button] || code === a.key)) a.run()
     else continue
     return true
   }
   return false
+}
+
+/** The right stick pushed in the sheet: true if one of its actions takes it (else it scrolls). */
+export function lookAction(x: number, y: number, dt: number): boolean {
+  const look = sheetActions.value.find((a) => a.look)?.look
+  if (look && (x || y)) look(x, y, dt)
+  return !!look
 }

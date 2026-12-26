@@ -174,7 +174,7 @@ export function Look({ picture, name, text, children }: { picture: ComponentChil
       </div>
       <h2>{name}</h2>
       {text && <p>{withIcons(text)}</p>}
-      {children}
+      {children && <div class="cl-look-more">{children}</div>}
     </div>
   )
 }

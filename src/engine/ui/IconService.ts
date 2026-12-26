@@ -4,6 +4,8 @@ import type { BlockDef } from '../types'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { BlockAtlas } from '../render/BlockAtlas'
 import { faceTextures } from '../render/BlockAtlas'
+import type { IconStyle } from '../render/IconRenderer'
+import type { ItemView } from '../render/ItemView'
 import { TILE } from '../render/textures'
 import { paintBlockIcon, paintDotIcon, paintSpriteIcon, paintVoxelIcon, prefersSprite } from './icons'
 
@@ -11,7 +13,10 @@ import { paintBlockIcon, paintDotIcon, paintSpriteIcon, paintVoxelIcon, prefersS
 export class IconService {
   private cache = new Map<string, Promise<string>>()
   /** Draws a model as the game shows it (set by the game once there is a renderer); null: paint voxels instead. */
-  render: ((modelId: string, palette: Record<string, string> | undefined, style: 'iso' | 'sprite', px?: number) => Promise<string | null>) | null = null
+  render: ((modelId: string, palette: Record<string, string> | undefined, style: IconStyle, px?: number) => Promise<string | null>) | null = null
+
+  /** A model to be turned about by hand (set with `render`). */
+  view: ((modelId: string, palette: Record<string, string> | undefined) => Promise<ItemView | null>) | null = null
 
   constructor(
     private items: Registry<ItemDef>,
@@ -36,6 +41,23 @@ export class IconService {
       this.cache.set(key, p)
     }
     return p
+  }
+
+  /** A model's picture that is no item's (a house). */
+  model(id: string, px: number): Promise<string> {
+    const key = `model:${id}@${px}`
+    let p = this.cache.get(key)
+    if (!p) {
+      p = (this.render?.(id, undefined, 'front', px) ?? Promise.resolve(null)).catch(() => null).then((url) => url ?? paintDotIcon('#cccccc'))
+      this.cache.set(key, p)
+    }
+    return p
+  }
+
+  /** The item to be turned about; null: it has no model (a block, a dot), there is only its picture. */
+  async itemView(id: string): Promise<ItemView | null> {
+    const def = this.items.get(id)
+    return (def?.model && this.view?.(def.model, def.palette)) || null
   }
 
   private async draw(id: string, px?: number): Promise<string> {
