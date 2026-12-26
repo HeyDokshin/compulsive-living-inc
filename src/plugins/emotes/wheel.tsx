@@ -12,7 +12,7 @@ const CSS = `
 @media (max-width: 560px), (max-height: 540px) { .cl-wheel-drop { width: 86px; height: 86px; margin: -43px; font-size: 13px; } }
 @media (max-width: 560px) { .cl-wheel { --r: calc(50 * var(--ui-vw) - 66px); } }
 @media (max-height: 540px) { .cl-wheel { --r: calc(50 * var(--ui-vh) - 78px); translate: 0 -22px; } .cl-wheel-drop { width: 78px; height: 78px; margin: -39px; } .cl-wheel-drop .cl-ic { width: 34px; height: 34px; } }
-@media (prefers-reduced-motion: reduce) { .cl-wheel-drop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cl-wheel-drop { animation: none; transition: none; } }
 `
 
 function Drop({ emote, turn, onPick }: { emote: EmoteDef; turn: number; onPick: () => void }) {

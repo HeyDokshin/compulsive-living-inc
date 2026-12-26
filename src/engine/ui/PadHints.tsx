@@ -11,7 +11,12 @@ export function PadHints({ host }: { host: UiHost }) {
   return (
     <div class="cl-padhints cl-lg" data-typing={typing || undefined} aria-hidden="true">
       <b>{keyName(PAD_CONFIRM)}</b> {t('выбрать')}
-      <b>{keyName(PAD_BACK)}</b> {t(typing ? 'стереть' : 'назад')}
+      {/* (there is nowhere to go back to from the title) */}
+      {(typing || !host.cover.value) && (
+        <>
+          <b class="back">{keyName(PAD_BACK)}</b> {t(typing ? 'стереть' : 'назад')}
+        </>
+      )}
       {typing && (
         <>
           <b>Start</b> {t('готово')}

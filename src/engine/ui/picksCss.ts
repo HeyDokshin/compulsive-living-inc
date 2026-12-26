@@ -6,10 +6,10 @@ export const PICKS_CSS = /* css */ `
 .cl-pic:hover { background: rgba(255, 255, 255, .45); }
 .cl-pic:active { transform: scale(.95); }
 .cl-pic[aria-pressed='true'] { background: var(--sh-lit); border-radius: 34px; box-shadow: var(--sh-lit-shadow); }
-.cl-pic-in { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; transition: transform var(--sh-morph); }
+.cl-pic-in { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; }
 .cl-pic[data-tall] .cl-pic-in { aspect-ratio: 5 / 6; }
-.cl-pic-in > img { width: 100%; height: 100%; object-fit: contain; animation: cl-pic-in .28s ease-out; }
-.cl-pic:is(:hover, :focus-visible) .cl-pic-in { transform: scale(1.06); }
+.cl-pic-in > img { width: 100%; height: 100%; object-fit: contain; transition: transform var(--sh-morph); animation: cl-pic-in .28s ease-out; }
+.cl-pic:is(:hover, :focus-visible) .cl-pic-in > img { transform: scale(1.06); }
 .cl-pic-in:last-child, .cl-pic-in:has(+ .cl-pic-tick) { margin-bottom: -10px; }
 .cl-pic[data-tall] .cl-pic-in > img { width: 122%; height: 122%; }
 .cl-pic-name { position: relative; padding: 0 8px; overflow-wrap: anywhere; }

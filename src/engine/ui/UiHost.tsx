@@ -144,7 +144,8 @@ export class UiHost {
     this.padTabs.value = !!area.querySelector('[role="tab"]')
     const list = focusables(area)
     const now = document.activeElement as HTMLElement | null
-    const id = this.openId.value
+    // (the title's own list is a place to come back to as well, from its pages)
+    const id = this.openId.value ?? (area.classList.contains('cl-title') ? 'title' : null)
     const talk = !!area.querySelector('.cl-dialogue')
     const real = list.filter(isContent)
     const held = real.filter((e) => e.getAttribute('role') !== 'tab')
@@ -267,8 +268,7 @@ export class UiHost {
     // (the button that opened it closes it again, but for Y and X: they are the sheet's own, and it may have nothing for them now)
     const own = !this.openWindow?.bare && (code === PAD_OF.y || code === PAD_OF.x)
     if (CLOSERS.has(code) || (!own && code.startsWith('Pad') && this.openWindow?.key && this.keysOf?.(this.openWindow.key).includes(code))) {
-      if (this.cover.value) this.back()
-      else this.leave()
+      this.back()
       return true
     }
     if (code === 'Pad2' && inside) {
@@ -276,7 +276,7 @@ export class UiHost {
       return true
     }
     if (code === 'Pad9' && !this.cover.value) {
-      this.leave()
+      this.back()
       return true
     }
     return pad // nothing else of the pad gets through to the game

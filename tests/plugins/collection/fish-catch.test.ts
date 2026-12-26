@@ -13,7 +13,7 @@ function game() {
   vi.stubGlobal('document', nothing) // (put back after the test, as the language is: vite.config.ts, tests/setup.ts)
   const g = fakeGame()
   const openId = signal<string | null>(null)
-  let win!: { id: string; closable: boolean; closeOnBackdrop: boolean; onBack: () => boolean; component: () => ComponentChildren }
+  let win!: { id: string; closable: () => boolean; closeOnBackdrop: boolean; onBack: () => boolean; component: () => ComponentChildren }
   let saver!: { save(): unknown; load(data: unknown): void }
   let resume!: () => void
   const events: boolean[] = []
@@ -113,7 +113,7 @@ it('cannot skip full pockets, asks before swapping and drops the exact selected 
   f.shoot()
   f.press('Дальше')
   expect(text(f.win.component())).toContain('Карманы полны')
-  expect(f.win.closable).toBe(false)
+  expect(f.win.closable()).toBe(false)
   expect(f.win.closeOnBackdrop).toBe(false)
   expect(f.win.onBack()).toBe(true)
   expect(f.openId.value).toBe(windowId)

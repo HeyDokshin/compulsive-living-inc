@@ -1,10 +1,11 @@
 import { h, render } from 'preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GLASS_STRIDE, packGlass } from '../../../src/engine/render/glassShapes'
-import { lookAction, runAction, sheetActions, useActions } from '../../../src/engine/ui/actions'
+import { lookAction, runAction, sheetActions, useActions, yes, type SheetAction } from '../../../src/engine/ui/actions'
 import { Field, Row, Tile } from '../../../src/engine/ui/kit'
 import { Stepper } from '../../../src/engine/ui/parts'
 import { UiHost, type WindowDef } from '../../../src/engine/ui/UiHost'
+import { Acts } from '../../../src/engine/ui/Sheet'
 import { mount, walk } from '../../helpers/component'
 import { openPage } from '../../helpers/page'
 
@@ -33,6 +34,27 @@ describe('what can be done in a sheet', () => {
     await page.wait(50)
     expect(sheetActions.value).toEqual([])
     expect(runAction('KeyF')).toBe(false)
+  })
+})
+
+describe('the button that says yes', () => {
+  const words = (list: SheetAction[], at: typeof yes.value) => {
+    const page = openPage()
+    yes.value = at
+    render(h(Acts, { list }), page.parent)
+    const said = page.body.all('.cl-act').map((a) => a.attrs['data-of'] + (a.attrs['data-hint'] ? '?' : ''))
+    render(null, page.parent)
+    yes.value = 'use'
+    return said
+  }
+  const buy: SheetAction = { button: 'go', label: 'Buy' }
+
+  it('is named for what it does where the focus is, and not shown where it does nothing', () => {
+    expect(words([buy], 'use')).toEqual(['go'])
+    expect(words([buy], 'press')).toEqual(['go?'])
+    expect(words([], 'use')).toEqual([])
+    expect(words([buy], '')).toEqual([])
+    expect(words([{ ...buy, any: true }], 'press')).toEqual(['go'])
   })
 })
 

@@ -83,6 +83,7 @@ function Bell({ unread, on, onClick }: { unread: number; on: boolean; onClick: (
 
 /** All the news there is. What was new as the screen opened stays marked until it is left — then it's read. */
 function Notices({ api, back }: { api: PluginApi; back: () => void }) {
+  ui.useActions([{ button: 'back', label: t('Назад') }])
   const list = api.ui.notices.value
   useEffect(() => () => api.ui.readNotices(), [])
   const now = Date.now()
