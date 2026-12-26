@@ -2,7 +2,7 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, BufferAttribute, Color, type Material, type Object3D } from 'three'
 import { closeRim, cutPieces, hollow, reveal, thicken, type Cut, type Hollow, type Piece, type PieceMesh } from './cutPieces'
 import type { ModelDef } from './defs'
-import { findShutters, SHUTTER_CORNERS, SHUTTER_POINTS, swingShutter, type Shutter } from './shutterSwing'
+import { bothSides, findShutters, SHUTTER_CORNERS, SHUTTER_POINTS, swingShutter, type Shutter } from './shutterSwing'
 
 /** The piece that is all of a building's shutters. */
 export const SHUTTERS = 'shutters'
@@ -143,7 +143,7 @@ export class CutModels {
     const own = new BufferGeometry()
     const corners: number[] = []
     const end = geo.index!.count - all.length * SHUTTER_CORNERS
-    all.forEach((s, k) => into.uv.set(from.uv.slice(s.first * 2, (s.first + SHUTTER_POINTS) * 2), k * SHUTTER_POINTS * 2))
+    all.forEach((s, k) => bothSides(s, from, into.uv, k * SHUTTER_POINTS))
     const at = new Map(all.map((s, k) => [s.first, k * SHUTTER_POINTS]))
     for (let i = end; i < geo.index!.count; i++) {
       const point = geo.index!.getX(i)

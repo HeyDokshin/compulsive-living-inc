@@ -2,7 +2,7 @@
 import { BoxGeometry, type BufferGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { expect, it } from 'vitest'
-import { findShutters, SHUTTER_POINTS, swingShutter } from '../../../src/engine/models/shutterSwing'
+import { bothSides, findShutters, SHUTTER_POINTS, swingShutter } from '../../../src/engine/models/shutterSwing'
 
 const at = (g: BufferGeometry, x: number, y: number, z: number) => g.translate(x, y, z)
 // a wall whose front is at z = 5, its window between two shutters each narrower than half of it
@@ -40,4 +40,21 @@ it('open they are as drawn; shut they cover the window and stay out of the wall'
   // (the left one ends where the right one begins)
   expect(Math.max(...xs.slice(0, SHUTTER_POINTS))).toBeCloseTo(0)
   expect(Math.min(...zs)).toBeGreaterThan(5)
+})
+
+it('its back is boards like its front: shut, that is the side one sees', () => {
+  const uv = Float32Array.from(house.getAttribute('uv').array)
+  const [s] = findShutters(position, house.index!.array)
+  const at = (i: number, sign: number) => normal[(s!.first + i) * 3 + 2]! * sign > 0.9
+  // drawn as its tool does it: the picture on the front alone, one plain point of it all over the back
+  for (let i = 0; i < SHUTTER_POINTS; i++) if (at(i, -1)) uv.set([0.5, 0.5], (s!.first + i) * 2)
+  const drawn = new Float32Array(SHUTTER_POINTS * 2)
+  bothSides(s!, { position, normal, uv }, drawn, 0)
+  const corners = (sign: number) =>
+    Array.from({ length: SHUTTER_POINTS }, (_, i) => i)
+      .filter((i) => at(i, sign))
+      .map((i) => [position[(s!.first + i) * 3]!, position[(s!.first + i) * 3 + 1]!, drawn[i * 2]!, drawn[i * 2 + 1]!].map((v) => v.toFixed(2)).join())
+      .sort()
+  expect(new Set(corners(1)).size).toBe(4)
+  expect(corners(-1)).toEqual(corners(1))
 })

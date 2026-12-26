@@ -126,5 +126,28 @@ export function swingShutter(
   }
 }
 
+/** Its picture, into `into`: boards on both sides. As drawn they are on its front alone, and shut it shows its back. */
+export function bothSides(
+  s: Shutter,
+  from: { position: ArrayLike<number>; normal: ArrayLike<number>; uv: ArrayLike<number> },
+  into: Float32Array,
+  at: number,
+): void {
+  const facing = (k: number) => from.normal[(s.first + k) * 3 + s.out]! * s.front
+  const apart = (k: number, m: number, c: number) => Math.abs(from.position[(s.first + k) * 3 + c]! - from.position[(s.first + m) * 3 + c]!)
+  for (let k = 0; k < POINTS; k++) {
+    let like = k
+    if (facing(k) < -0.9) {
+      let least = Infinity
+      for (let m = 0; m < POINTS; m++) {
+        const far = apart(k, m, 1) + apart(k, m, s.along)
+        if (facing(m) > 0.9 && far < least) [least, like] = [far, m]
+      }
+    }
+    into[(at + k) * 2] = from.uv[(s.first + like) * 2]!
+    into[(at + k) * 2 + 1] = from.uv[(s.first + like) * 2 + 1]!
+  }
+}
+
 export const SHUTTER_POINTS = POINTS
 export const SHUTTER_CORNERS = CORNERS
