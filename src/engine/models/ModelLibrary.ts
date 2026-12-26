@@ -154,7 +154,9 @@ export class ModelLibrary {
       if (def.winged) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow, bones: false }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
-      const o = def.made ? this.made.object(id, def, pivot, opts, opts.far) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
+      const o = def.made
+        ? this.made.object(id, def, pivot, opts, opts.far)
+        : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish, opts.far)
       if (!o) return
       o.scale.setScalar(s)
       o.traverse((part) => {
@@ -577,8 +579,9 @@ export class ModelLibrary {
     def: ModelDef,
     pattern?: Pattern,
     finish?: Finish,
+    far = false,
   ): Mesh | null {
-    const { geo } = this.geometries.of(id, model, pivot, palette, def)
+    const { geo } = far && def.fish ? this.geometries.fish(id, model, palette, def, true) : this.geometries.of(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
     const material = this.materials.of(id, def, geo, pattern, palette)
     const mesh = new Mesh(geo, this.materials.finishes.get(material, finish))

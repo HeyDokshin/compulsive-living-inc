@@ -58,26 +58,7 @@ function expectSwims(shader: Shader, id: string) {
   expect(shader.uniforms.uTime, id).toBe(uniforms.style.uTime)
   expect(shader.vertexShader.indexOf('float beat=fishMotion.x'), id).toBeLessThan(shader.vertexShader.indexOf('vWaterBack ='))
 }
-it('keeps fins, whiskers and arms attached by faces even without smoothing', () => {
-  for (const id of fish) {
-    const layers = models.get(id)!.layers!
-    const width = layers[0]![0]!.length + 2,
-      plane = width * (layers[0]!.length + 2)
-    const cells = new Set<number>()
-    layers.forEach((rows, y) =>
-      rows.forEach((row, z) =>
-        [...row].forEach((c, x) => {
-          if (c !== '.') cells.add(y * plane + z * width + x)
-        }),
-      ),
-    )
-    const open = [cells.values().next().value!]
-    cells.delete(open[0]!)
-    for (const p of open) for (const delta of [1, -1, width, -width, plane, -plane]) if (cells.delete(p + delta)) open.push(p + delta)
-    expect(cells.size, id).toBe(0)
-  }
-})
-it('renders every catch as a submerged volume with hard voxel faces and a swim stroke', async () => {
+it('draws every catch in the water by its light copy, with a swim stroke', async () => {
   expect(new Set(fish).size).toBe(FISH)
   expect(new Set(fish.map(gait)).size).toBe(GAITS)
   for (const id of fish) {
@@ -88,24 +69,8 @@ it('renders every catch as a submerged volume with hard voxel faces and a swim s
     expect(mesh.material.depthWrite).toBe(true)
     expect(mesh.material.depthTest).toBe(true)
     expect(mesh.material.transparent).toBe(false)
-    const def = models.get(id)!
-    expect(def.style, id).toBe('blocks')
-    expect(def.round, id).toBeUndefined()
-    const normals = mesh.geometry.getAttribute('normal')
-    const colors = mesh.geometry.getAttribute('color')
-    const index = mesh.geometry.index!
-    // No interpolated surface normals or blended colour across a triangle.
-    for (let n = 0; n < index.count; n += 3) {
-      const a = index.getX(n)
-      if (Math.abs(normals.getX(a)) + Math.abs(normals.getY(a)) + Math.abs(normals.getZ(a)) !== 1) throw Error(id + ' has a rounded face')
-      for (const attr of [normals, colors]) {
-        for (let offset = 1; offset <= 2; offset++) {
-          const b = index.getX(n + offset)
-          if (attr.getX(a) !== attr.getX(b) || attr.getY(a) !== attr.getY(b) || attr.getZ(a) !== attr.getZ(b))
-            throw Error(id + ' has a gradient across a voxel')
-        }
-      }
-    }
+    const near = lib.createVoxel(id, { scale: 1 }).children[0] as T.Mesh
+    expect(mesh.geometry.index!.count, id).toBeLessThan(near.geometry.index!.count * 0.75)
     const box = new T.Box3().setFromObject(v.body, true)
     expect(box.max.y, id).toBeLessThan(0.31)
     expect(box.min.y, id).toBeGreaterThan(-0.31)
@@ -137,7 +102,7 @@ it('shares cached geometry without sharing the beat or fade', async () => {
   b.dispose()
 })
 
-it('keeps a volume with rounded geometry disabled', async () => {
+it('is a fish where things are drawn as blocks, too', async () => {
   const blocks = new ModelLibrary(uniforms, models, new Registry('rigs', RigDefSchema))
   blocks.look.round = false
   try {

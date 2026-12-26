@@ -14,7 +14,7 @@ import type { Entity } from '../../types'
 /** Models by id, as objects for the scene (`render.models`). */
 export interface ModelsApi {
   /** A model from the `models` registry as a three.js object (appears when loaded). Not added to the scene.
-   * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one, for where it is seen from far away. */
+   * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one or a fish, for where it is seen from far away. */
   voxel(
     id: string,
     opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
