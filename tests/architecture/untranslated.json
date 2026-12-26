@@ -40,7 +40,7 @@
     "src/plugins/fishing/index.ts": 10,
     "src/plugins/flora/index.ts": 2,
     "src/plugins/garden/index.ts": 3,
-    "src/plugins/hud/index.tsx": 7,
+    "src/plugins/hud/index.tsx": 6,
     "src/plugins/items/index.tsx": 5,
     "src/plugins/kitchen/index.tsx": 2,
     "src/plugins/ladder/index.ts": 3,
