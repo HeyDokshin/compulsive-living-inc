@@ -40,7 +40,7 @@ const LOOKS: Record<string, number> = {
 
 /** What the list held when it was last made shorter: the files on it, and their uses added up. Both only go down. */
 const LISTED = 26
-const USES = 88
+const USES = 85
 
 const uses = new Map<string, number>()
 for (const dir of ['plugins', 'shared']) {
