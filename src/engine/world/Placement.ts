@@ -53,6 +53,8 @@ export class Placement {
   private chunks: unknown = null
   private version = -1
   private marks = new Map<string, SiteMark>()
+  /** Cells where no building is put while there is room elsewhere, by who keeps them. */
+  private kept = new Map<string, (x: number, z: number) => boolean>()
   /** Solid per palette number (255 unknown yet). */
   private solid = new Uint8Array(0)
   /** Which palette numbers a `ground` list matches. */
@@ -97,6 +99,12 @@ export class Placement {
     return () => void this.marks.delete(component)
   }
 
+  /** Keep buildings the game looks a place for off these cells (`null`: no longer). The player builds there as anywhere. */
+  keep(id: string, cells: ((x: number, z: number) => boolean) | null): void {
+    if (cells) this.kept.set(id, cells)
+    else this.kept.delete(id)
+  }
+
   /** The height a thing would stand at with its back left cell at (x, z), or null if it can't go there. */
   fits(x: number, z: number, spec: SiteSpec = ANY): number | null {
     this.survey()
@@ -124,7 +132,7 @@ export class Placement {
     const steps = relaxSteps(this.rules().relax)
     for (const anywhere of [false, true])
       for (const relaxed of steps) {
-        const got = attempt((x, z, spec = ANY) => (anywhere || this.reachable(x, z, spec) ? this.ask(x, z, spec, relaxed) : null))
+        const got = attempt((x, z, spec = ANY) => (anywhere || (this.reachable(x, z, spec) && !this.isKept(x, z, spec)) ? this.ask(x, z, spec, relaxed) : null))
         if (got !== null) return got
       }
     return null
@@ -134,6 +142,13 @@ export class Placement {
   private reachable(x: number, z: number, spec: SiteSpec): boolean {
     if (!isBuilding(spec) && !spec.anywhere) return true
     return this.reach[x + z * this.map.sizeX] === 1
+  }
+
+  private isKept(x: number, z: number, spec: SiteSpec): boolean {
+    if (!this.kept.size || !isBuilding(spec)) return false
+    const { w = 1, d = 1 } = spec
+    for (const cells of this.kept.values()) if (cells(x, z) || cells(x + w - 1, z) || cells(x, z + d - 1) || cells(x + w - 1, z + d - 1)) return true
+    return false
   }
 
   /** Take the wild things (weeds…) off a plot about to be built on, and out of its ring. */

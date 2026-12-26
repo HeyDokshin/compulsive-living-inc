@@ -3,7 +3,7 @@
  * world of 160 × 160 × 32 (as `config/world.json5` says). An island of a seed is made once and kept — tests only look at it, never change it.
  */
 import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
-import { generateWorld, type WorldGenStep } from '../../../src/engine/world/WorldGen'
+import { generateWorld, type WorldGenContext, type WorldGenStep } from '../../../src/engine/world/WorldGen'
 import { Config, STEPS, type TerrainData } from '../../../src/plugins/terrain/gen'
 
 export const cfg = Config.parse({})
@@ -20,6 +20,8 @@ const steps: WorldGenStep[] = STEPS.map(({ run, ...s }) => ({ ...s, run: (c) => 
 export interface Island {
   world: VoxelWorld
   data: TerrainData
+  /** What the steps after the terrain's work with. */
+  ctx: WorldGenContext
 }
 
 const made = new Map<number, Promise<Island>>()
@@ -32,8 +34,8 @@ export function island(seed: number): Promise<Island> {
 }
 
 async function generate(seed: number): Promise<Island> {
-  let data: TerrainData | undefined
+  let ctx: WorldGenContext | undefined
   const world = new VoxelWorld()
-  await generateWorld(world, [...steps, { id: 't:grab', order: 999, run: (c) => void (data = c.data.terrain as TerrainData) }], { seed, ...WORLD })
-  return { world, data: data! }
+  await generateWorld(world, [...steps, { id: 't:grab', order: 999, run: (c) => void (ctx = c) }], { seed, ...WORLD })
+  return { world, data: ctx!.data.terrain as TerrainData, ctx: ctx! }
 }

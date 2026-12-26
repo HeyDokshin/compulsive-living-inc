@@ -114,15 +114,26 @@ export default definePlugin({
     /** The zone of every column (numbers of `ZONES`); null: the island has none. */
     let zones: Uint8Array | null = null
     let landmarks: readonly Landmark[] = []
+    /** How many columns across the map of zones is. */
+    let across = 0
+    /** No house goes up in the clearing of the old tree: one walks there for the tree. */
+    const keepClear = () => {
+      const open = landmarks.filter((l) => l.kind === 'old_tree')
+      api.placement.keep(api.id, open.length ? (x, z) => open.some((l) => Math.hypot(x + 0.5 - l.x, z + 0.5 - l.z) < l.r) : null)
+    }
+    api.onDispose(() => api.placement.keep(api.id, null))
+    // (before the steps of what grows and stands there, which ask for the zones)
     steps.register({
       id: 'terrain:stats',
-      order: 999,
+      order: 450,
       description: 'Remember the kinds of water, the zones and the landmarks',
       run: (ctx) => {
         last = ctx.data.terrain as TerrainData | undefined
         kinds = last ? generatedKinds(last) : null
         zones = last?.plan.zones ?? null
         landmarks = last?.plan.landmarks ?? []
+        across = ctx.sizeX
+        keepClear()
       },
     })
     const liquids = api.registry('blocks')
@@ -143,6 +154,8 @@ export default definePlugin({
         kinds = d.cells ? decodeRuns(d.kinds, d.cells) : null
         zones = d.zones ? decodeRuns(d.zones, d.cells) : null
         landmarks = d.landmarks
+        across = 0
+        keepClear()
       },
     })
     // (now the world is the island, also when the save was made in a room: later it may not be)
@@ -156,9 +169,9 @@ export default definePlugin({
     }
     api.services.provide('terrain:zones', {
       zoneAt: (x, z) => {
-        const { sizeX, sizeZ } = api.placement
-        if (!zones || x < 0 || z < 0 || x >= sizeX || z >= sizeZ) return null
-        const zone = ZONES[zones[Math.floor(x) + Math.floor(z) * sizeX]!]
+        across ||= api.placement.sizeX
+        if (!zones || x < 0 || z < 0 || x >= across || z * across >= zones.length) return null
+        const zone = ZONES[zones[Math.floor(x) + Math.floor(z) * across]!]
         return zone && zone !== 'none' ? zone : null
       },
       landmarks: () => landmarks,

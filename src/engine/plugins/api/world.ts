@@ -115,6 +115,11 @@ export interface WorldApi {
      * there is free, else at the nearest free place (`spec`, as for `find`). Nothing of the player's is touched.
      */
     grow(building: Entity, now: { w: number; d: number; h: number }, spec?: SiteSpec): Grown
+    /**
+     * Buildings the game looks a place for (`find`, `relax`) keep off these cells while there is room elsewhere: a place
+     * worth walking to stays open. One set of cells per id (`null`: none). The player builds there as anywhere.
+     */
+    keep(id: string, cells: ((x: number, z: number) => boolean) | null): void
     /** What entities with this component are: one-cell buildings, wild things, walking bodies. */
     mark(component: keyof Components & string, as: SiteMark): void
   }
@@ -241,6 +246,7 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       relax: (attempt) => game.placement.relax(attempt),
       clear: (site, spec) => game.placement.clear(site, spec),
       grow: (e, now, spec) => game.placement.grow(e, now, spec),
+      keep: (id, cells) => game.placement.keep(id, cells),
       mark: (component, as) => void track(game.placement.mark(component, as)),
     },
     interactions: {

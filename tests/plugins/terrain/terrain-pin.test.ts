@@ -36,7 +36,7 @@ describe('the island of a seed', () => {
     [1, { silhouette: 'bay', big: 'ravine', land: 10312, data: 645573664, blocks: 2358901963, names: 1378007824 }],
     [7, { silhouette: 'hook', big: 'lake', land: 10250, data: 1757937756, blocks: 1006249550, names: 1378007824 }],
     [42, { silhouette: 'hook', big: 'ravine', land: 10329, data: 157532104, blocks: 606912790, names: 1378007824 }],
-    [20240, { silhouette: 'lagoon', big: 'lake', land: 11094, data: 1938245440, blocks: 1937433565, names: 1378007824 }],
+    [20240, { silhouette: 'lagoon', big: 'lake', land: 11094, data: 1938245440, blocks: 2982534532, names: 1378007824 }],
   ] as const)('seed %i is the same island as ever', async (seed, pinned) => {
     expect(await fingerprint(seed)).toEqual(pinned)
   })

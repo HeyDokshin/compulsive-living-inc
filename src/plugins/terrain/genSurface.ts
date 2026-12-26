@@ -104,7 +104,9 @@ export function surface(ctx: WorldGenContext, cfg: Config): void {
     const up = tier[i]! > 0
     if (river[i] || plan.stacks[i]) {
       // (a stream on a hill has a bed of the hill's own rock: it shows in the cliff under its fall)
-      ctx.surface[i] = up || plan.stacks[i] ? b.cliff : b.sand
+      // (…and the top of a rock in the sea is grown over, its brink bare)
+      const grown = plan.stacks[i] && ![i + 1, i - 1, i + sizeX, i - sizeX].some((j) => plan.stacks[j]! < plan.stacks[i]!)
+      ctx.surface[i] = grown ? b.grass : up || plan.stacks[i] ? b.cliff : b.sand
       continue
     }
     const zone = plan.zones[i]
