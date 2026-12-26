@@ -80,7 +80,7 @@ export function firstOf(list: readonly HTMLElement[]): HTMLElement | undefined {
   const real = list.filter(isContent)
   const held = real.filter((e) => e.getAttribute('role') !== 'tab')
   // (what stands beside a heading is about the whole window: one begins with what is under it)
-  const first = held.find((e) => !e.closest('.cl-top, .cl-head')) ?? held[0]
+  const first = held.find((e) => !e.closest('.cl-top, .cl-head, .cl-pane-top')) ?? held[0]
   const on =
     first?.getAttribute('aria-pressed') === 'false' && held.find((e) => e.parentElement === first.parentElement && e.getAttribute('aria-pressed') === 'true')
   return held.find((e) => !!e.getAttribute('aria-current')) ?? (on || first) ?? real.find((e) => e.getAttribute('aria-selected') === 'true') ?? real[0]

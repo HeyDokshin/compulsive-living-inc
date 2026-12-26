@@ -29,7 +29,7 @@ function useStart() {
     if (now && ref.current?.contains(now)) {
       last.current = now
       // (the window chose another one by itself: the focus goes along)
-      const chosen = now.matches('.cl-cells, .cl-tile') && !now.hasAttribute('aria-current') && ref.current.querySelector<HTMLElement>('[aria-current]')
+      const chosen = now.matches('.cl-cells, .cl-tile') && !now.getAttribute('aria-current') && ref.current.querySelector<HTMLElement>('[aria-current]')
       if (chosen) chosen.focus()
     } else if (last.current && !last.current.isConnected && (!now || now === document.body)) {
       last.current = ref.current?.querySelector<HTMLElement>('[aria-current]') ?? null
