@@ -40,6 +40,7 @@ import {
 import { AsideConfig, setupAside } from './aside'
 import { setupGround, TossConfig, type TossOptions } from './ground'
 import { setupHeldViews } from './heldView'
+import { readyDrops } from './ready'
 import { DockTools, HeldHud, Pockets } from './pockets'
 import { scatterShells } from './shells'
 import grid from './assets/grid.svg'
@@ -553,6 +554,7 @@ export default definePlugin({
     })
 
     setupHeldViews(api, cfg)
+    readyDrops(api, cfg.startingKit, shownModel, PARCEL)
     setupAside(api, cfg.aside)
   },
 
