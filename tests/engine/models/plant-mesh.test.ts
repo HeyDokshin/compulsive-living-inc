@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { LOD_MIN_TRIANGLES } from '../../../src/engine/render/lod'
 import { buildPlant, CRUMB, PlantSchema, type PlantGeometry } from '../../../src/engine/models/plantMesh'
 import { repoJson5 } from '../../helpers/content'
 
-const plants = ['garden', 'treasure', 'farm']
+const plants = ['garden', 'treasure', 'nature', 'farm']
   .flatMap((pack) => repoJson5<unknown[]>(`content/${pack}/models.json5`).map((d) => ModelDefSchema.parse(d)))
   .filter((d) => d.plant)
 
@@ -20,16 +21,16 @@ const volume = (g: PlantGeometry) => {
 }
 
 describe('little plants', () => {
-  it('are the garden flowers, the mark of a treasure', () => {
+  it('are the garden flowers, the mark of a treasure, the crack where to dig', () => {
     const ids = plants.map((d) => d.id)
-    expect(ids.filter((id) => !id.startsWith('farm:')).sort()).toEqual(['garden:cosmos', 'garden:rose', 'garden:tulip', 'treasure:spot'])
+    expect(ids.filter((id) => !id.startsWith('farm:')).sort()).toEqual(['garden:cosmos', 'garden:rose', 'garden:tulip', 'nature:dig_spot', 'treasure:spot'])
   })
   it('are every stage of every crop and what is picked of it', () => {
     const drawn = new Set(plants.map((d) => d.id))
     const crops = repoJson5<{ entries: Array<{ short: string; stages: string[] }> }>('content/farm/farm.crops.json5').entries
     for (const c of crops) for (const id of [...c.stages, `farm:plant_${c.short}`, `farm:${c.short}`]) expect(drawn, c.short).toContain(id)
   })
-  it.each(plants.map((d) => [d.id, d] as const))('%s is sound, light, in the colours of its palette and no bigger than its voxels say', (_id, d) => {
+  it.each(plants.map((d) => [d.id, d] as const))('%s is sound, light, in the colours of its palette and no bigger than it may be', (_id, d) => {
     const g = buildPlant(d.plant!, d.palette)
     const n = g.position.length / 3
     expect(g.index.length / 3).toBeLessThan(MOST)
@@ -44,16 +45,11 @@ describe('little plants', () => {
     }
     const height = Math.max(...g.position.filter((_, i) => i % 3 === 1))
     const reach = Math.max(...g.position.map((v, i) => (i % 3 === 1 ? 0 : Math.abs(v))))
-    if (d.layers) {
-      expect(height).toBeLessThanOrEqual(d.layers.length + 1)
-      expect(height).toBeGreaterThan(d.layers.length * 0.7)
-      expect(reach).toBeLessThan(5)
-    } else {
-      // it keeps to its bed (a few leaves lean over the edge), and is no taller than who picks it
-      expect(reach).toBeLessThan(10)
-      expect(height * d.scale).toBeLessThan(1.4)
-      expect(buildPlant(d.plant!, d.palette, 0.45).index.length).toBeLessThan(g.index.length * 0.62)
-    }
+    // it keeps to its bed (a few leaves lean over the edge), and is no taller than who picks it
+    expect(reach).toBeLessThan(10)
+    expect(height * d.scale).toBeLessThan(1.4)
+    // (a light one is drawn as it is at any distance)
+    if (g.index.length / 3 >= LOD_MIN_TRIANGLES) expect(buildPlant(d.plant!, d.palette, 0.45).index.length).toBeLessThan(g.index.length * 0.62)
   })
   it('have round fruit and a heap of earth that look out, each saying how it takes the light and the wind', () => {
     const palette = { f: '#ff0000', m: '#885533' }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { madeCorners } from '../../helpers/made'
 import { buildVoxelGeometry, parseLayers, parseVox, voxelAt } from '../../../src/engine/models/voxelModel'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { repoJson5 } from '../../helpers/content'
@@ -115,14 +116,14 @@ describe('voxel models', () => {
   it('the parcel is a closed box with a ribbon in the paint of what is inside', () => {
     const items = repoJson5<unknown[]>('content/items/models.json5').map((m) => ModelDefSchema.parse(m))
     const parcel = items.find((m) => m.id === 'items:parcel')!
-    const m = parseLayers(parcel.layers!, parcel.palette)
-    expect(m.size).toEqual([8, 7, 8])
-    // the ribbon's character is the decor palette's paint, so each piece's parcel is tied in its colour
-    const ribbon = parcel.layers!.flat().join('')
-    expect(ribbon).toContain('p')
-    expect(ribbon).toContain('P')
-    // no hole in the box: every cell of the body is filled
-    for (let y = 0; y < 6; y++) for (let z = 0; z < 8; z++) for (let x = 0; x < 8; x++) expect(voxelAt(m, x, y, z)).toBeGreaterThan(0)
+    // half a block, as it was in voxels
+    const { size } = madeCorners(parcel)
+    for (const side of size) expect(side * parcel.scale).toBeGreaterThan(0.4)
+    for (const side of size) expect(side * parcel.scale).toBeLessThan(0.56)
+    // the ribbon's keys are the decor palette's paint, so each piece's parcel is tied in its colour
+    expect(parcel.made!.dye).toBe('pP')
+    const used = JSON.stringify(parcel.made!.shapes)
+    for (const key of 'pP') expect(used).toContain(`"key":"${key}"`)
   })
 
   it('the tree crown is solid: no air inside, no gaps up a column, one piece', () => {

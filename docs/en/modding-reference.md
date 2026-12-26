@@ -132,21 +132,22 @@ A model's front faces the last row of each layer. Files from [MagicaVoxel](https
 }
 ```
 
-Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `flame` (fire: it shines by day as well), `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
+Materials: `wood`, `painted`, `bark`, `stone`, `brick`, `plaster`, `clay`, `cloth`, `leather`, `wicker`, `paper`, `wax`, `iron`, `enamel`, `peel` (pored rind: an orange, a lemon), `flame` (fire: it shines by day as well), `plain`, and, each kind drawn separately, `brass` and `steel`, `glaze`, `glass`.
 
 | Shape | Fields |
 |---|---|
 | `board` (board, beam, leg) | `from`, `to` (the grain runs along it), `size: [width, thickness]` (width is level; along x for an upright one), `end` (the size at `to`), `roll` (degrees), `bend` (how far its middle is bent), `edge`, `uneven` (0: machine-made) |
-| `turned` (anything round) | `at`, `along`, `profile: [[radius, along the axis], …]` up the outside and down the inside, `smooth`, `edge`, `sides`, `flat`, `oval: [across, up]`, `ribs: { count, depth }` |
-| `tube` (handle, wire, branch) | `path`, `r` (one radius, or several along it), `smooth` (default `true`), `closed`, `sides` |
+| `turned` (anything round) | `at`, `along`, `profile: [[radius, along the axis], …]` up the outside and down the inside, `smooth`, `edge`, `sides`, `flat`, `oval: [across, up]`, `ribs: { count, depth }` (`count: 1`: one crease down its front), `over` |
+| `tube` (handle, wire, branch) | `path`, `r` (one radius, or several along it), `smooth` (default `true`), `closed`, `sides`, `over` |
 | `cushion` | `at` (middle of its underside), `size: [width, height, depth]`, `corner`, `puff`, `dent`, `piping` (a palette letter), `turn` |
 | `sheet` (cloth, paper) | `strips: 'aba'`, `corners` (top left, top right, bottom right, bottom left, from outside), `sag`, `folds: { count, depth }`, `scallop`, `curl` (per corner), `thickness`, `rows`, `face` (a picture all over its outside) |
-| `leaf` | `at`, `length`, `width`, `yaw`, `rise`, `curl`, `cup`, `outline`: `blade`, `leaf`, `petal`, `heart` |
+| `leaf` | `at`, `length`, `width`, `yaw`, `rise`, `curl`, `cup`, `outline`: `blade`, `leaf`, `petal`, `heart`; `over` |
 | `panel` (sign, door, plate) | `at` (the outline's 0, 0), `size: [width, height]` with `round` (one number, or bottom left, bottom right, top right, top left), or `outline` counterclockwise; `thick`, `edge`, `grain`, `turn`, `face` (a picture), `margin` |
 | `group` | `at`, `turn` (degrees), `shapes` |
 
 Every shape but `group` takes `tone`, and every one but `group` and `sheet` a palette letter, `key`. Any shape takes `mirror: 'x' | 'z' | 'xz'`, `repeat: { count, step, turn, about }` and `needs: 'my_mod:note'` (the picture it comes with, see below).
 
+- `over: { key, from, to, side? }` on `turned`, `tube` and `leaf`: a second colour that comes in along the shape, none before `from`, all of it by `to` (0: its start, 1: its end; both may lie beyond them). `side` (degrees, 0: the front, 90: the right) keeps it to one side, as a blush on a peach. The material stays that of `key`.
 - `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass. In the `palette` of an item or an entity `'own'` instead of a colour keeps the model's.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
 - `cut: { door: { outline, level, from, to, hinge, open, hole, hollow } }`: the same for a model from a file (`mesh`): a piece is cut out of it along a convex outline (voxels from where it stands; seen from the front, or from above when `level`). `open` is how far it turns, `hole: { deep, wall, floor, glow, sill, mouth }` is what is seen behind it. The game opens pieces named `door…` for whoever goes in, and `lid` of a storage piece. `mesh.shutters: true` says that the last boxes of the mesh are shutters: they shut at night.

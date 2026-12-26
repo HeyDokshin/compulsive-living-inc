@@ -304,6 +304,39 @@ describe('what a made thing is of', () => {
     expect(bare[0]!.data.position.slice(-30)).toEqual(all[0]!.data.position.slice(-30))
   })
 
+  it('takes a second colour along it: all of it by its end, none before it begins, and on one side when asked', () => {
+    const profile = [[1, 0], [2, 2], [2, 8], [1, 10]] // prettier-ignore
+    const plain = one({ is: 'turned', at: [0, 0, 0], profile, sides: 16 })
+    expect(plain.blend).toBeUndefined()
+    const at = (d: GeometryData, pick: (x: number, y: number, z: number) => boolean) =>
+      [...d.blend!.share].filter((_, i) => pick(d.position[i * 3]!, d.position[i * 3 + 1]!, d.position[i * 3 + 2]!))
+    const up = one({ is: 'turned', at: [0, 0, 0], profile, sides: 16, over: { key: 'c', from: 0.5, to: 1 } })
+    // the same shape, a colour more
+    expect(up.position).toEqual(plain.position)
+    expect(up.blend!.with[at(up, () => true).indexOf(1)]).toBe(CHARS.indexOf('c') + 1)
+    expect(Math.max(...at(up, (_x, y) => y < 3))).toBe(0)
+    expect(Math.min(...at(up, (x, y, z) => y > 9.9 && Math.hypot(x, z) < 0.9))).toBeGreaterThan(0.9)
+    const cheek = one({ is: 'turned', at: [0, 0, 0], profile, sides: 16, over: { key: 'c', from: -1, to: 0, side: 90 } })
+    const sum = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length
+    expect(sum(at(cheek, (x) => x > 1))).toBeGreaterThan(sum(at(cheek, (x) => x < -1)) + 0.3)
+    for (const shape of [
+      { is: 'tube', path: [[0, 0, 0], [0, 5, 0], [0, 10, 0]], r: 1 }, // prettier-ignore
+      { is: 'leaf', at: [0, 0, 0], length: 6, width: 3 },
+    ]) {
+      const d = one({ ...shape, over: { key: 'c', from: 0, to: 1 } })
+      expect(Math.min(...d.blend!.share)).toBeLessThan(0.1)
+      expect(Math.max(...d.blend!.share)).toBeGreaterThan(0.9)
+    }
+    expect([...keysOf(MadeSchema.parse({ of: OF, shapes: [{ is: 'tube', key: 'w', path: [[0, 0, 0], [0, 5, 0]], r: 1, over: { key: 'c' } }] }))].sort()).toEqual(['c', 'w']) // prettier-ignore
+  })
+
+  it('has one crease down its front when that is all its ribs', () => {
+    const d = one({ is: 'turned', at: [0, 0, 0], profile: [[2, 0], [2, 4]], sides: 24, edge: 0, ribs: { count: 1, depth: 0.2 } }) // prettier-ignore
+    const ring = Array.from({ length: d.position.length / 3 }, (_, i) => d.position.slice(i * 3, i * 3 + 3)).filter(([x, , z]) => Math.hypot(x!, z!) > 1)
+    const reach = (pick: (z: number) => boolean) => ring.filter(([x, , z]) => Math.abs(x!) < 0.3 && pick(z!)).map(([x, , z]) => Math.hypot(x!, z!))
+    expect(Math.min(...reach((z) => z > 0))).toBeLessThan(Math.min(...reach((z) => z < 0)) - 0.2)
+  })
+
   it('is lighter from far away', () => {
     const shapes = Object.values(SHAPES).map(({ shape }) => ({ key: 'w', ...shape }))
     const count = (fine: number) => build(shapes, { fine }).reduce((n, g) => n + triangles(g.data), 0)

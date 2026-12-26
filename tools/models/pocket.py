@@ -51,7 +51,7 @@ def iron():
 
 def fossil():
     """A shell coiled in a split stone."""
-    n, coil = 46, []
+    n, coil = 38, []
     for i in range(n):
         a = i / (n - 1) * 2 * math.pi * 2.15
         far = 2.02 * math.exp(-.17 * a)

@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { wristLag } from '../../../src/plugins/items/held'
 import { cast, deepIn, handInBody, handOf, headOf, type Actor } from '../../helpers/cast'
 import { repoJson5 } from '../../helpers/content'
+import { madeCorners } from '../../helpers/made'
+import { ModelDefSchema } from '../../../src/engine/models/defs'
 import { SECOND } from '../../../src/engine/models/reach'
 
 let all: Actor[] = []
@@ -71,7 +73,12 @@ describe('a thing in the hand', () => {
 const HELD = 1.2
 type Held = { grip?: number[]; tilt?: number; scale?: number; hang?: boolean }
 const models = new Map(
-  ['items', 'balloons'].flatMap((p) => repoJson5<{ id: string; scale: number; layers: string[][] }[]>(`content/${p}/models.json5`)).map((m) => [m.id, m]),
+  ['items', 'balloons']
+    .flatMap((p) => repoJson5<unknown[]>(`content/${p}/models.json5`))
+    .map((d) => {
+      const m = ModelDefSchema.parse(d)
+      return [m.id, m]
+    }),
 )
 const TOOLS = ['items', 'balloons']
   .flatMap((p) => repoJson5<{ entries: { id: string; model: string; tags?: string[]; held?: Held }[] }>(`content/${p}/items.json5`).entries)
@@ -81,8 +88,9 @@ const TOOLS = ['items', 'balloons']
     const tilt = held!.tilt ?? 0
     const size = HELD * (held!.scale ?? 1)
     const down = Math.abs(tilt) > Math.PI / 2
-    const reach = down ? held!.grip![1]! / 16 : m.layers.length * m.scale - held!.grip![1]! / 16
-    const thick = (Math.min(m.layers[0]!.length, m.layers[0]![0]!.length) * m.scale) / 2
+    const [wide, tall, deep] = madeCorners(m).size
+    const reach = down ? held!.grip![1]! / 16 : tall * m.scale - held!.grip![1]! / 16
+    const thick = (Math.min(wide, deep) * m.scale) / 2
     return { id, tilt, reach: (down ? -reach : reach) * size, thick: thick * size }
   })
 
@@ -182,7 +190,7 @@ describe('tails and the ground', () => {
 class Tool {
   readonly thing = new Group()
   readonly second = new Group()
-  /** The middles of its voxels, from its grip (the socket's units). */
+  /** Its corners, from its grip (the socket's units). */
   private readonly body: Vector3[] = []
   private tilt: number
   private lag = 0
@@ -196,12 +204,12 @@ class Tool {
     const item = repoJson5<{ entries: { id: string; model: string; held: Tool['held'] }[] }>('content/items/items.json5').entries.find((i) => i.id === id)!
     this.held = item.held
     this.tilt = item.held.tilt ?? 0
-    const { layers, scale } = models.get(item.model)!
-    const size = scale * 16
-    const put = (x: number, y: number, z: number) => new Vector3(x * size - this.held.grip[0]!, y * size - this.held.grip[1]!, z * size - this.held.grip[2]!)
-    for (const [y, layer] of layers.entries())
-      for (const [z, row] of layer.entries())
-        for (const [x, c] of [...row].entries()) if (c !== '.') this.body.push(put(x + 0.5, y + 0.5, z + 0.5).multiplyScalar((HELD * 12) / 16))
+    const model = models.get(item.model)!
+    const { corners, min } = madeCorners(model)
+    const [gx, gy, gz] = this.held.grip as [number, number, number]
+    const size = model.scale * 16
+    for (const [x, y, z] of corners)
+      this.body.push(new Vector3((x - min[0]) * size - gx, (y - min[1]) * size - gy, (z - min[2]) * size - gz).multiplyScalar((HELD * 12) / 16))
     this.thing.position.set(0, -3.4, 0.4)
     this.thing.rotation.set(this.tilt, this.held.turn ?? 0, 0)
     this.second.name = SECOND
