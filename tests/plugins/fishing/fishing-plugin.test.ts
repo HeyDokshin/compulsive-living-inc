@@ -155,6 +155,20 @@ describe('fishing', () => {
     expect(f.caught).toEqual([bit])
   })
 
+  it('has one float: that of the rod is not there while it is out on the water', () => {
+    const f = game(pond(12, 18, 8, 14))
+    const view = new THREE.Group()
+    const hangs = new THREE.Group()
+    hangs.name = 'float'
+    view.add(hangs)
+    f.player.view = view
+    f.cast(12, 11)
+    f.frame()
+    expect(hangs.visible).toBe(false)
+    f.reel()
+    expect(f.wait(() => hangs.visible, 5)).toBe(true)
+  })
+
   it.each(['room', 'world', 'load'])('clears a biting fish and its float on %s, then permits a fresh cast', (mode) => {
     const f = game(pond(12, 18, 8, 14))
     f.cast(12, 11)
