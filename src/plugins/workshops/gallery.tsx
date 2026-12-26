@@ -1,6 +1,6 @@
 /** All exhibitions of the workshops: what stands in the museum, and what is still waited for. */
 import { t, ui, useState } from '@sdk'
-import { itemOf, l, LARGE, pieceName, TILE, type Desk } from './desk'
+import { itemOf, LARGE, pieceName, TILE, type Desk } from './desk'
 import { hall, visit } from './rooms'
 
 export function setupGallery(d: Desk): void {
@@ -21,7 +21,7 @@ function Gallery({ api, album }: Desk) {
     .registry('workshops:trades')
     .all()
     .flatMap((b) =>
-      [...b.shows, { name: l('Витрина', 'Showcase'), works: [b.study, b.project] }].map((s, i) => {
+      [...b.shows, { name: t('Витрина'), works: [b.study, b.project] }].map((s, i) => {
         const key = `${b.id}/${i}`
         const shown = a.displays[key]
         return {
@@ -42,10 +42,10 @@ function Gallery({ api, album }: Desk) {
   const w = works.find((x) => x.key === at)
   const toHall = api.services.find('rooms:kit') && api.interiors.current !== hall
   ui.useActions([
-    !!toHall && { button: 'y', label: l('Войти в выставочный зал', 'Visit the exhibition hall'), key: 'KeyR', run: () => visit(api, hall) },
+    !!toHall && { button: 'y', label: t('Войти в выставочный зал'), key: 'KeyR', run: () => visit(api, hall) },
     { button: 'x', label: t('Мастерские'), key: 'KeyF', run: () => api.ui.open('workshops:studio') },
   ])
-  if (!w) return <ui.Empty icon="museum">{l('Идёт сбор работ', 'Accepting entries')}</ui.Empty>
+  if (!w) return <ui.Empty icon="museum">{t('Идёт сбор работ')}</ui.Empty>
   const nameOf = (x: (typeof works)[number]) => t(items.get(x.item)?.name ?? x.name)
   return (
     <>
@@ -56,7 +56,7 @@ function Gallery({ api, album }: Desk) {
             {shows.map((s) => [
               <h3 key={s.key}>
                 {s.name}
-                {!s.works[0]!.shown && ` · ${l('идёт сбор работ', 'accepting entries')}`}
+                {!s.works[0]!.shown && ` · ${t('идёт сбор работ')}`}
               </h3>,
               ...s.works.map((x) => (
                 <ui.Tile
@@ -83,7 +83,7 @@ function Gallery({ api, album }: Desk) {
               </ui.Thing>
             }
             name={nameOf(w)}
-            text={w.shown ? l('В музее', 'On display') : l('Идёт сбор работ', 'Accepting entries')}
+            text={w.shown ? t('В музее') : t('Идёт сбор работ')}
           />
         </ui.Frame>
       </ui.Columns>

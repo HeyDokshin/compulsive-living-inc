@@ -30,7 +30,7 @@ export const PARTS_CSS = /* css */ `
 /* colours to choose from */
 .cl-choice { display: flex; flex-direction: column; align-items: center; gap: 7px; }
 .cl-choice > small { font: 700 13px/1.2 var(--ui-font); color: var(--sh-soft); }
-.cl-look .cl-swatches { justify-content: center; }
+:is(.cl-look, .cl-desk) .cl-swatches { justify-content: center; }
 
 /* what else there is to the thing looked at: it keeps its height, the picture takes the rest */
 .cl-look-more { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 10px; }
@@ -87,7 +87,7 @@ export const PARTS_CSS = /* css */ `
 .cl-tool:disabled { opacity: .38; cursor: default; }
 .cl-desk { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 8px; }
 .cl-desk > .cl-input { width: 100%; max-width: 340px; }
-.cl-cloth { flex: none; width: 100%; height: 190px; border-radius: 24px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+.cl-cloth { flex: none; width: 100%; height: 130px; border-radius: 24px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
 
 /* a word that asks for something at once, over the rest */
 .cl-strip { flex: none; display: flex; align-items: center; gap: 14px; margin: 0 6px; padding: 8px 10px 8px 18px; border-radius: 24px; background: rgba(255, 255, 255, .58); font: 800 16px/1.25 var(--ui-font); }

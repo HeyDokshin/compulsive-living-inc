@@ -1,10 +1,8 @@
-/** What the windows of the workshops share: where one is among them, and small words. */
-import { locale, type Finish, type PluginApi, type Signal } from '@sdk'
+/** What the windows of the workshops share: where one is among them. */
+import type { Finish, PluginApi, Signal } from '@sdk'
 import type { Settings } from './index'
 import type { Album, Trade } from './progress'
 import type { installRooms } from './rooms'
-
-export const l = (ru: string, en: string) => (locale.value === 'en' ? en : ru)
 
 export type Page = 'bench' | 'supplies' | 'orders' | 'finish' | 'shows' | 'shelf'
 

@@ -1,8 +1,10 @@
 /** Making several at once: how many the pockets are enough for. */
 import { expect, it } from 'vitest'
+import { plan, type HasTag, type Ingredient } from '../../src/sdk'
 import { readyFirst, timesOver } from '../../src/shared/making'
 
 const none = () => false
+const times = (ings: Ingredient[], pocket: Map<string, number>, hasTag: HasTag, most: number) => timesOver((n) => !!plan(ings, pocket, hasTag, n), most)
 
 it('counts how many times over there is enough of everything, up to a limit', () => {
   const chair = [
@@ -10,7 +12,7 @@ it('counts how many times over there is enough of everything, up to a limit', ()
     { item: 'cloth', count: 1 },
   ]
   expect(
-    timesOver(
+    times(
       chair,
       new Map([
         ['wood', 10],
@@ -20,9 +22,9 @@ it('counts how many times over there is enough of everything, up to a limit', ()
       20,
     ),
   ).toBe(2)
-  expect(timesOver(chair, new Map([['wood', 10]]), none, 20)).toBe(0)
+  expect(times(chair, new Map([['wood', 10]]), none, 20)).toBe(0)
   expect(
-    timesOver(
+    times(
       chair,
       new Map([
         ['wood', 999],
@@ -40,9 +42,9 @@ it('does not count a thing twice when a kind of things is wanted beside it', () 
     { item: 'apple', count: 1 },
   ]
   const fruit = (id: string, tag: string) => tag === '#fruit' && ['apple', 'pear'].includes(id)
-  expect(timesOver(pie, new Map([['apple', 4]]), fruit, 20)).toBe(2)
+  expect(times(pie, new Map([['apple', 4]]), fruit, 20)).toBe(2)
   expect(
-    timesOver(
+    times(
       pie,
       new Map([
         ['apple', 4],

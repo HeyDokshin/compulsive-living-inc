@@ -1,6 +1,6 @@
 /** The workshops' window: the three trades, and the pages of each — making, orders, finishing, exhibitions, the shelf. */
 import { have, t, tally, ui, useState } from '@sdk'
-import { itemOf, l, LARGE, pieceName, TILE, tradeOf, type Desk, type Page, type PageProps } from './desk'
+import { itemOf, LARGE, pieceName, TILE, tradeOf, type Desk, type Page, type PageProps } from './desk'
 import { Finishing } from './finish'
 import { Orders, Shows } from './orders'
 import { nextLesson, putAway } from './progress'
@@ -37,10 +37,10 @@ function Studio(d: Desk) {
   const taken = b.orders.filter((o) => a.orders.includes(o.recipe)).length
   const pages: Array<[Page, string]> = [
     ['bench', `${t('Верстак')} · ${made}/${b.recipes.length}`],
-    ['orders', `${l('Заказы', 'Orders')} · ${taken}/${b.orders.length}`],
-    ['finish', l('Отделка', 'Finish')],
-    ['shows', l('Выставки', 'Exhibitions')],
-    ...(a.shelf.length ? [['shelf', `${l('Полка', 'Shelf')} · ${a.shelf.length}`] as [Page, string]] : []),
+    ['orders', `${t('Заказы')} · ${taken}/${b.orders.length}`],
+    ['finish', t('Отделка')],
+    ['shows', t('Выставки')],
+    ...(a.shelf.length ? [['shelf', `${t('Полка')} · ${a.shelf.length}`] as [Page, string]] : []),
   ]
   const props = { ...d, b }
   return (
@@ -57,17 +57,24 @@ function Studio(d: Desk) {
         />
         {api.services.find('rooms:kit') && api.interiors.current !== b.id && (
           <ui.Button secondary onClick={() => visit(api, b.id)}>
-            {l('В гости к мастеру', 'Visit the artisan')}
+            {t('В гости к мастеру')}
           </ui.Button>
         )}
       </ui.Head>
-      <ui.Tabs>
-        {pages.map(([id, name]) => (
-          <ui.Button key={id} tab secondary={id !== page && !(id === 'bench' && page === 'supplies')} onClick={() => go(id)}>
-            {name}
+      <div class="cl-head">
+        <ui.Tabs>
+          {pages.map(([id, name]) => (
+            <ui.Button key={id} tab secondary={id !== page && !(id === 'bench' && page === 'supplies')} onClick={() => go(id)}>
+              {name}
+            </ui.Button>
+          ))}
+        </ui.Tabs>
+        {page === 'bench' && made < b.recipes.length && (
+          <ui.Button secondary onClick={() => go('supplies')}>
+            {t('Что собрать')}
           </ui.Button>
-        ))}
-      </ui.Tabs>
+        )}
+      </div>
       {page === 'bench' && <Bench key={b.id} {...props} />}
       {page === 'supplies' && <Supplies {...props} />}
       {page === 'orders' && <Orders key={b.id} {...props} />}
@@ -91,25 +98,18 @@ function Bench(d: PageProps) {
             {lesson.recipes.map((id) => t(pieceName(api, id))).join(', ')}
             {lesson.remaining > 0 && (
               <small>
-                {l('Сделай ещё разных работ', 'Make more distinct pieces')}: {lesson.remaining}
+                {t('Сделай ещё разных работ')}: {lesson.remaining}
               </small>
             )}
           </span>
-          {lesson.remaining === 0 && <ui.Button onClick={() => teach(d)}>{l('Начать урок', 'Start lesson')}</ui.Button>}
+          {lesson.remaining === 0 && <ui.Button onClick={() => teach(d)}>{t('Начать урок')}</ui.Button>}
         </div>
       )}
       {b.recipes.some((id) => book.knows(id)) &&
         api.services.get('crafting:workshop')(b.recipes, (id, count) => {
           album.value = putAway(album.peek(), { id, count })
-          api.ui.toast(l('Работа на полке мастерской', 'Placed on the workshop shelf'))
+          api.ui.toast(t('Работа на полке мастерской'))
         })}
-      {b.recipes.some((id) => !album.value.works[id]) && (
-        <div class="cl-foot">
-          <ui.Button secondary onClick={() => void (d.at.value = { trade: b.id, page: 'supplies' })}>
-            {l('Что собрать для этой мастерской', 'What to gather for this workshop')}
-          </ui.Button>
-        </div>
-      )}
     </>
   )
 }
@@ -121,16 +121,13 @@ function Supplies({ api, album, b }: PageProps) {
   const actor = api.entities.player()
   const pocket = tally((actor && api.services.get('items:inventory').of(actor)?.slots) ?? [])
   const hasTag = (id: string, tag: string) => items.isTagged(id, tag)
-  const nameOf = (id: string) =>
-    id === '#garden:flowers' ? l('Любые цветы', 'Any flowers') : id === '#core:fruits' ? l('Любые фрукты', 'Any fruit') : t(items.get(id)?.name ?? id)
-  if (!missing.size && !batches.size) return <ui.Empty icon="check">{l('Все материалы собраны', 'All supplies collected')}</ui.Empty>
+  const nameOf = (id: string) => (id === '#garden:flowers' ? t('Любые цветы') : id === '#core:fruits' ? t('Любые фрукты') : t(items.get(id)?.name ?? id))
+  if (!missing.size && !batches.size) return <ui.Empty icon="check">{t('Все материалы собраны')}</ui.Empty>
   return (
     <ui.Frame>
       <ui.Scroll>
-        <p class="cl-aside">
-          {l('Учитываю вещи в карманах. С полки сначала забери материалы.', 'I count what’s in your pockets. Collect supplies from the shelf first.')}
-        </p>
-        <ui.Needs label={l('Что собрать', 'What to gather')}>
+        <p class="cl-aside">{t('Учитываю вещи в карманах. С полки сначала забери материалы.')}</p>
+        <ui.Needs label={t('Что собрать')}>
           {[...missing].map(([id, n]) => {
             const got = have(id.startsWith('#') ? { tag: id, count: n } : { item: id, count: n }, pocket, hasTag)
             const like = id.startsWith('#') ? items.all().find((i) => hasTag(i.id, id))?.id : id
@@ -139,8 +136,8 @@ function Supplies({ api, album, b }: PageProps) {
         </ui.Needs>
         {batches.size > 0 && (
           <>
-            <p class="cl-aside">{l('Сколько партий изготовить', 'Batches to craft')}</p>
-            <ui.Needs label={l('Сколько партий изготовить', 'Batches to craft')}>
+            <p class="cl-aside">{t('Сколько партий изготовить')}</p>
+            <ui.Needs label={t('Сколько партий изготовить')}>
               {[...batches].map(([id, n]) => (
                 <ui.Need key={id} icon={<ui.AsyncIcon src={api.ui.itemIcon(itemOf(api, id))} size={46} />} name={t(pieceName(api, id))} have={0} need={n} />
               ))}
@@ -163,17 +160,17 @@ function Shelf({ api, album }: PageProps) {
     const actor = api.entities.player()
     if (!actor || !s || album.peek() !== a) return
     const left = api.services.get('items:inventory').add(actor, s.id, s.count, { quiet: true, finish: s.finish })
-    if (left === s.count) return api.ui.toast(l('Карманы полны', 'Pockets full'))
+    if (left === s.count) return api.ui.toast(t('Карманы полны'))
     const shelf = a.shelf.slice()
     shelf.splice(chosen, 1, ...(left ? [{ ...s, count: left }] : []))
     album.value = { ...a, shelf }
   }
-  ui.useActions([{ button: 'go', label: l('Забрать', 'Take') }])
+  ui.useActions([{ button: 'go', label: t('Забрать') }])
   if (!s) return null
   return (
     <ui.Columns>
       <ui.Frame grow={1.45}>
-        <ui.Tiles label={l('Полка мастерской', 'Workshop shelf')} width={138}>
+        <ui.Tiles label={t('Полка мастерской')} width={138}>
           {a.shelf.map((x, i) => (
             <ui.Tile
               key={i}
@@ -199,9 +196,9 @@ function Shelf({ api, album }: PageProps) {
             </ui.Thing>
           }
           name={nameOf(s.id)}
-          text={l('Здесь лежит то, что не поместилось в карманы.', 'What did not fit in your pockets is kept here.')}
+          text={t('Здесь лежит то, что не поместилось в карманы.')}
         >
-          <ui.Button onClick={take}>{l('Забрать', 'Take')}</ui.Button>
+          <ui.Button onClick={take}>{t('Забрать')}</ui.Button>
         </ui.Look>
       </ui.Frame>
     </ui.Columns>

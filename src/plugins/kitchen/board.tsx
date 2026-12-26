@@ -2,7 +2,7 @@
 import { t, tally, ui, useState, type ComponentChildren } from '@sdk'
 import { holds, orderDone, orderLeft, orderOpen, tastingPick } from './book'
 import type { Reward } from './index'
-import { LARGE, wantPicture, type Part } from './window'
+import { LARGE, wantPicture, type Part } from './part'
 
 interface Asked {
   id: string

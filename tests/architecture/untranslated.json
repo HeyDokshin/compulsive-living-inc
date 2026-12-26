@@ -72,7 +72,7 @@
     "src/plugins/shop/index.tsx": 3,
     "src/plugins/sky/index.ts": 5,
     "src/plugins/snow/index.ts": 2,
-    "src/plugins/storage/index.tsx": 10,
+    "src/plugins/storage/index.tsx": 1,
     "src/plugins/stories/index.tsx": 1,
     "src/plugins/terrain/index.ts": 4,
     "src/plugins/tools/index.ts": 14,
@@ -90,12 +90,12 @@
     "src/plugins/wardrobe/index.tsx": 16,
     "src/plugins/water/index.ts": 1,
     "src/plugins/weeds/index.ts": 4,
-    "src/plugins/workshops/index.tsx": 30,
+    "src/plugins/workshops/index.tsx": 1,
     "src/plugins/workshops/rooms.ts": 1,
     "src/shared/babble.ts": 13
   },
   "locales": {},
   "content": {
-    "content/editor/editor.kinds.json5": 74
+    "content/editor/editor.kinds.json5": 73
   }
 }

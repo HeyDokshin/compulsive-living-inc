@@ -1,6 +1,6 @@
 /** Repainting: the pieces in one's pockets, and the chosen one large, seen in a colour before the paint is spent. */
 import { t, ui, useState, type Entity, type PluginApi } from '@sdk'
-import { Choices, LARGE } from './bench'
+import { Choices, LARGE } from './choices'
 import type { CraftingConfig } from './index'
 import { repaint } from './repaint'
 

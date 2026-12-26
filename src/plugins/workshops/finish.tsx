@@ -1,6 +1,6 @@
 /** Finishing: a thing of the pockets, seen large in the finish it is to have, before it is paid for. */
 import { t, ui, useState, type Finish } from '@sdk'
-import { l, LARGE, type PageProps } from './desk'
+import { LARGE, type PageProps } from './desk'
 import { putAway, record } from './progress'
 
 export function Finishing({ api, album, cfg }: PageProps) {
@@ -45,19 +45,19 @@ export function Finishing({ api, album, cfg }: PageProps) {
     }
     api.ui.toast(
       {
-        done: l('Готово', 'Done'),
-        unchanged: l('Без изменений', 'Unchanged'),
-        funds: l('Не хватает свистулек', 'Not enough whistles'),
-        full: l('Освободи один карман', 'Free a pocket slot'),
+        done: t('Готово'),
+        unchanged: t('Без изменений'),
+        funds: t('Не хватает свистулек'),
+        full: t('Освободи один карман'),
       }[result],
     )
   }
   const cost = cfg.cost[value.quality]
   ui.useActions([
-    !!s && { button: 'y', label: `${l('Нанести', 'Apply')}: ${cost}`, key: 'KeyR', run: () => apply(value) },
-    !!s?.finish && { button: 'x', label: l('Вернуть исходный вид', 'Restore original'), key: 'KeyF', run: () => apply() },
+    !!s && { button: 'y', label: `${t('Нанести')}: ${cost}`, key: 'KeyR', run: () => apply(value) },
+    !!s?.finish && { button: 'x', label: t('Вернуть исходный вид'), key: 'KeyF', run: () => apply() },
   ])
-  if (!s) return <ui.Empty icon="bag">{l('Выбери вещь из карманов', 'Choose an item from your pockets')}</ui.Empty>
+  if (!s) return <ui.Empty icon="bag">{t('Выбери вещь из карманов')}</ui.Empty>
   return (
     <ui.Columns>
       <ui.Frame>
@@ -90,11 +90,11 @@ export function Finishing({ api, album, cfg }: PageProps) {
           <ui.FinishPicker colors={colors} value={value} own={api.services.find('patterns:saved')?.saved.value} onChange={set} />
           <span class="cl-purse">
             <ui.Button onClick={() => apply(value)}>
-              {l('Нанести', 'Apply')} · <ui.Coins value={cost} />
+              {t('Нанести')} · <ui.Coins value={cost} />
             </ui.Button>
             {s.finish && (
               <ui.Button secondary onClick={() => apply()}>
-                {l('Вернуть исходный вид', 'Restore original')}
+                {t('Вернуть исходный вид')}
               </ui.Button>
             )}
           </span>

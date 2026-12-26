@@ -113,6 +113,22 @@ export function Editor({ desk }: { desk: Desk }) {
                   <ui.Swatch key={c} paint={c} name={c} chosen={c === color} onPick={() => setColor(c)} />
                 ))}
               </ui.Swatches>
+              {list.length > 0 && (
+                <ui.Swatches label={t('pt.mine', { n: list.length, max: desk.max })}>
+                  {list.map((p) => (
+                    <ui.Swatch
+                      key={p.id}
+                      paint={look(p.id)}
+                      name={p.name}
+                      chosen={p === kept}
+                      onPick={() => {
+                        change(decodePattern(p.id) ?? blank())
+                        setName(p.name)
+                      }}
+                    />
+                  ))}
+                </ui.Swatches>
+              )}
               <input
                 class="cl-input"
                 type="text"
@@ -140,22 +156,6 @@ export function Editor({ desk }: { desk: Desk }) {
                 </ui.Button>
               </span>
               {note && <p class="cl-aside">{note}</p>}
-              {list.length > 0 && (
-                <ui.Swatches label={t('pt.mine', { n: list.length, max: desk.max })}>
-                  {list.map((p) => (
-                    <ui.Swatch
-                      key={p.id}
-                      paint={look(p.id)}
-                      name={p.name}
-                      chosen={p === kept}
-                      onPick={() => {
-                        change(decodePattern(p.id) ?? blank())
-                        setName(p.name)
-                      }}
-                    />
-                  ))}
-                </ui.Swatches>
-              )}
               <p class="cl-aside">{t('pt.hint')}</p>
             </div>
           </ui.Scroll>

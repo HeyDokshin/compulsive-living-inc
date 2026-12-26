@@ -1,14 +1,13 @@
 /** The shared kitchen's window: what to cook with the chosen dish large beside it; the other pages are in board.tsx. */
-import { have, plan, t, tally, ui, useMemo, useState, type Entity, type PluginApi } from '@sdk'
+import { have, plan, t, tally, ui, useMemo, useState, type PluginApi } from '@sdk'
 import { readyFirst, timesOver } from '@shared/making'
 import { Errands, Orders, Tastings } from './board'
-import type { Want } from './book'
 import type { Config, DishDef, Kitchen } from './index'
+import { LARGE, wantPicture, type Part } from './part'
 
 const PAGES = ['cook', 'errands', 'tastings', 'orders'] as const
-/** The picture of a tile and of the chosen dish, px. */
+/** The picture of a tile, px. */
 const TILE = 160
-export const LARGE = 512
 
 export function setupKitchenWindow(api: PluginApi, kitchen: Kitchen, cfg: Config): void {
   api.ui.window({ id: 'kitchen:stove', title: 'kitchen.window', sheet: 'full', component: () => <KitchenWindow api={api} kitchen={kitchen} cfg={cfg} /> })
@@ -42,19 +41,6 @@ function KitchenWindow({ api, kitchen, cfg }: { api: PluginApi; kitchen: Kitchen
   )
 }
 
-export interface Part {
-  api: PluginApi
-  kitchen: Kitchen
-  actor: Entity
-  done: (ok: boolean) => void
-}
-
-/** The picture of what is wanted: the thing, or one of its kind. */
-export const wantPicture = (api: PluginApi, w: Want, px?: number) => {
-  const items = api.registry('items')
-  return api.ui.itemIcon(w.item ?? items.all().find((d) => items.isTagged(d.id, w.tag ?? ''))?.id ?? '', px)
-}
-
 function Cook({ api, kitchen, actor, most: limit }: Part & { most: number }) {
   const inv = api.services.get('items:inventory')
   const items = api.registry('items')
@@ -73,7 +59,7 @@ function Cook({ api, kitchen, actor, most: limit }: Part & { most: number }) {
   const [selected, setSelected] = useState<string | null>(null)
   const [wanted, setWanted] = useState(1)
   const d = known.find((x) => x.id === selected) ?? known[0]
-  const most = d ? timesOver(d.ingredients, pocket, hasTag, limit) : 0
+  const most = d ? timesOver((n) => !!plan(d.ingredients, pocket, hasTag, n), limit) : 0
   const count = Math.max(1, Math.min(wanted, most))
   const cook = () => {
     if (!d) return

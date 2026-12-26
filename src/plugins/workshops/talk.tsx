@@ -1,6 +1,6 @@
 /** A talk with the artisan of a workshop: they stand in full view over it, and teach, ask and show the way to their pages. */
 import { t, ui, useEffect, voiceBlip } from '@sdk'
-import { ask, l, tradeOf, type Desk, type Page } from './desk'
+import { ask, tradeOf, type Desk, type Page } from './desk'
 import { nextLesson } from './progress'
 
 export function setupTalk(d: Desk): void {
@@ -52,21 +52,21 @@ function Talk(d: Desk) {
             ...(lesson
               ? [
                   [
-                    lesson.remaining ? l('Когда следующий урок?', 'When is the next lesson?') : l('Начать урок', 'Start lesson'),
-                    () => (lesson.remaining ? say(l('Сделай ещё разных работ: ', 'Make more distinct pieces: ') + lesson.remaining) : teach(d)),
+                    lesson.remaining ? t('Когда следующий урок?') : t('Начать урок'),
+                    () => (lesson.remaining ? say(t('Сделай ещё разных работ: ') + lesson.remaining) : teach(d)),
                   ] as [string, () => void],
                 ]
               : []),
-            [l('Мастерить', 'Craft'), () => go('bench')],
-            [l('Заказы', 'Orders'), () => go('orders')],
-            [l('Отделка', 'Finish'), () => go('finish')],
-            [l('Выставки', 'Exhibitions'), () => go('shows')],
-            [l('Пока!', 'Bye!'), () => api.ui.close()],
+            [t('Мастерить'), () => go('bench')],
+            [t('Заказы'), () => go('orders')],
+            [t('Отделка'), () => go('finish')],
+            [t('Выставки'), () => go('shows')],
+            [t('Пока!'), () => api.ui.close()],
           ]}
         />
         <div class="cl-talk-foot">
           <span>
-            {l('Освоено работ', 'Pieces mastered')}: {made}/{b.recipes.length}
+            {t('Освоено работ')}: {made}/{b.recipes.length}
           </span>
           <ui.Coins value={api.services.get('economy:wallet').bells.value} size={22} />
         </div>

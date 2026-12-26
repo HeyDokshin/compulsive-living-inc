@@ -1,16 +1,13 @@
 /** The workbench window: things to make with the chosen one large beside them (its colours, what it takes, how many), or a piece to repaint. */
-import { have, plan, t, tally, ui, useMemo, useState, type PluginApi, type Services, type Signal } from '@sdk'
+import { have, plan, t, tally, ui, useMemo, useState, type PluginApi, type Signal } from '@sdk'
 import { readyFirst, timesOver } from '@shared/making'
+import { Choices, LARGE } from './choices'
 import type { Crafting, CraftingConfig, RecipeDef } from './index'
 import { Paint } from './paint'
 import './strings'
 
-type DecorPieces = Services['decor:pieces']
-type ChoiceRow = ReturnType<DecorPieces['choices']>[number]
-
-/** The picture of a tile and of the chosen thing, px. */
+/** The picture of a tile, px. */
 const TILE = 160
-export const LARGE = 512
 
 interface Props {
   /** In a workshop's window: its recipes alone, under its own heading. */
@@ -62,7 +59,7 @@ function Craft({ embedded, store, api, cfg, recipes, fresh, book, resultName }: 
   const actor = api.entities.player()
   const pocket = tally((actor && inv.of(actor)?.slots) ?? [])
   const hasTag = (id: string, tag: string) => items.isTagged(id, tag)
-  const times = (r: RecipeDef) => timesOver(r.ingredients, pocket, hasTag, cfg.most)
+  const times = (r: RecipeDef) => timesOver((n) => !!plan(r.ingredients, pocket, hasTag, n), cfg.most)
   // what can be made now first — as it was when one came: nothing jumps about while one works
   const learned = recipes().filter((r) => book.knows(r.id))
   const known = useMemo(() => readyFirst(learned, (r) => !!plan(r.ingredients, pocket, hasTag)), [learned.length])
@@ -156,21 +153,6 @@ function Craft({ embedded, store, api, cfg, recipes, fresh, book, resultName }: 
       {!embedded && (
         <p class="cl-aside">{t('Известно рецептов: {n} из {total}. Новые — на открытках в магазине.', { n: known.length, total: recipes().length })}</p>
       )}
-    </>
-  )
-}
-
-/** A row of swatches for each thing one can choose, with what is chosen now. */
-export function Choices({ rows, onPick }: { rows: ChoiceRow[]; onPick: (variant: string) => void }) {
-  return (
-    <>
-      {rows.map((row) => (
-        <ui.Swatches key={row.label} label={`${row.label ? `${t(row.label)}: ` : ''}${t(row.options.find((o) => o.active)?.name ?? '')}`}>
-          {row.options.map((o) => (
-            <ui.Swatch key={o.variant} paint={o.color} name={t(o.name)} chosen={o.active} onPick={() => onPick(o.variant)} />
-          ))}
-        </ui.Swatches>
-      ))}
     </>
   )
 }

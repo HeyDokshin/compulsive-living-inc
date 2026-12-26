@@ -1,10 +1,9 @@
-/** How many times something can be made of what is in the pockets (pure, tested in tests/shared/making.test.ts). */
-import { plan, type HasTag, type Ingredient } from '@sdk'
+/** Making things out of what is in the pockets: how many at once, and what to show first (pure, tested in tests/shared/making.test.ts). */
 
-/** As many times as the pockets allow, `most` at the most. */
-export function timesOver(ings: readonly Ingredient[], pocket: ReadonlyMap<string, number>, hasTag: HasTag, most: number): number {
+/** As many times as `can` allows, `most` at the most. */
+export function timesOver(can: (times: number) => boolean, most: number): number {
   let n = 0
-  while (n < most && plan(ings, pocket, hasTag, n + 1)) n++
+  while (n < most && can(n + 1)) n++
   return n
 }
 
