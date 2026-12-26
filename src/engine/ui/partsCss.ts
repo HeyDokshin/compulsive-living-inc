@@ -21,7 +21,7 @@ export const PARTS_CSS = /* css */ `
 .cl-need-icon { height: 46px; display: grid; place-items: center; }
 .cl-need-icon img { width: 46px; height: 46px; }
 .cl-need b { display: flex; align-items: center; gap: 3px; font: 900 16px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
-.cl-need small { width: 0; min-width: 100%; font: 700 12px/1.15 var(--ui-font); color: var(--sh-soft); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.cl-need small { width: 0; min-width: 100%; font: 700 12px/1.15 var(--ui-font); color: var(--sh-soft); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; hyphens: auto; letter-spacing: -.02em; }
 .cl-need[data-short] { background: var(--sh-well); }
 .cl-need[data-short] b { color: #a3361b; }
 .cl-need[data-short] .cl-need-icon { opacity: .6; }
@@ -105,21 +105,20 @@ export const PARTS_CSS = /* css */ `
 /* a finger's and a small screen's */
 @media (max-width: 760px), (max-height: 540px) {
   .cl-head { min-height: 0; }
-  :is(.cl-look, .cl-look:has(> .cl-look-more)) { display: grid; grid-template-columns: 96px 1fr; align-content: start; justify-items: start; gap: 2px 14px; padding: 10px 14px 12px; text-align: left; }
+  :is(.cl-look, .cl-look:has(> .cl-look-more)) { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-content: start; justify-items: start; gap: 2px 14px; padding: 10px 14px 12px; text-align: left; }
   :is(.cl-look, .cl-look:has(> .cl-look-more)) > .cl-look-thing { position: relative; align-self: start; grid-row: 1 / span 2; width: 96px; min-height: 0; height: 88px; }
   :is(.cl-look, .cl-look:has(> .cl-look-more)) > .cl-look-thing > * { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; }
   .cl-look > .cl-look-thing > .cl-painted { border-radius: 18px; }
   .cl-look > h2 { align-self: end; font-size: 18px; }
   .cl-look:not(:has(> p)) > h2 { grid-row: 1 / span 2; align-self: center; }
   .cl-look > p { margin: 0; font-size: 13px; line-height: 1.3; }
-  .cl-look-more { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; padding-top: 8px; gap: 8px 12px; }
+  .cl-look-more { grid-column: 1 / -1; justify-self: stretch; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; padding-top: 8px; gap: 8px 12px; }
   .cl-look-more > .cl-choice { width: 100%; align-items: flex-start; }
   :is(.cl-look-more, .cl-choice) > .cl-swatches { justify-content: flex-start; }
-  .cl-need { min-width: 74px; padding: 5px 4px 6px; border-radius: 15px; }
+  .cl-need { min-width: 80px; padding: 5px 4px 6px; border-radius: 15px; }
   .cl-need-icon, .cl-need-icon :is(img, svg) { height: 34px; }
   .cl-need-icon :is(img, svg) { width: 34px; }
   .cl-need b { font-size: 14px; }
-  .cl-need small { font-size: 11px; }
   .cl-stepper button { width: 42px; height: 42px; }
   .cl-stepper output { min-width: 48px; font-size: 20px; }
   .cl-sum { font-size: 21px; gap: 8px 16px; }
@@ -138,23 +137,28 @@ export const PARTS_CSS = /* css */ `
   /* the words and what is beside them on one line, the tabs under it; the quiet word about it all makes room */
   .cl-head { gap: 8px; padding: 0; }
   .cl-head > .cl-heading { flex: 1 1 0; min-width: min-content; }
-  .cl-head > .cl-btn { padding: 9px 14px; font-size: 14.5px; white-space: nowrap; }
+  .cl-ui .cl-head > .cl-btn { padding: 9px 14px; font-size: 14.5px; white-space: nowrap; }
   .cl-cells-name { padding: 0 9px 0 11px; font-size: 14px; }
   .cl-head > :is(.cl-tabs, .cl-modes) { order: 3; flex: 1 1 100%; }
   .cl-head > .cl-modes { flex-wrap: nowrap; }
   .cl-head > .cl-modes button { flex: 1 1 auto; padding: 9px 5px; font-size: 13.5px; white-space: nowrap; }
   .cl-sheet > .cl-aside { display: none; }
+  /* (its button goes under its words) */
+  .cl-slip { flex-wrap: wrap; padding: 10px 12px 10px 16px; }
+  .cl-slip > span { flex-basis: calc(100% - 60px); }
+  .cl-slip > .cl-btn { flex: 1; }
   .cl-frame:has(> .cl-frame-in > .cl-drawing) { flex: none; width: 100%; height: auto; aspect-ratio: 1; max-height: 60%; }
   /* a finger scrolls what is chosen from; what is looked at takes no more than half of the sheet */
   .cl-frame:has(> .cl-frame-in > .cl-look > .cl-look-more) { flex: 0 1 auto; max-height: 56%; overflow: hidden; display: flex; flex-direction: column; }
   .cl-frame:has(> .cl-frame-in > .cl-look > .cl-look-more) > .cl-frame-in { height: auto; min-height: 0; flex: 1; }
+  .cl-side > .cl-frame.cl-frame:has(> .cl-frame-in > .cl-look > .cl-look-more) { max-height: none; }
 }
 /* a phone lying on its side: the tabs are the head, everything a size smaller */
 @media (max-height: 540px) and (min-width: 561px) {
   .cl-head { flex-wrap: nowrap; }
   .cl-head:has(> :is(.cl-tabs, .cl-modes)) > .cl-heading { display: none; }
   .cl-sheet .cl-modes button, .cl-sheet .cl-tabs .cl-btn { padding: 6px 13px; font-size: 14px; }
-  .cl-head > .cl-btn { padding: 8px 14px; font-size: 14px; white-space: nowrap; }
+  .cl-ui .cl-head > .cl-btn { padding: 8px 14px; font-size: 14px; white-space: nowrap; }
   .cl-tool { width: 40px; height: 40px; }
   .cl-sheet:has(> .cl-head) { gap: 7px; }
   .cl-sheet > .cl-aside { display: none; }
@@ -164,20 +168,25 @@ export const PARTS_CSS = /* css */ `
   .cl-cells-name { padding: 0 9px 0 11px; font-size: 14px; }
   .cl-tile { min-height: 84px; padding: 8px; }
   .cl-tile-name { font-size: 13px; }
-  :is(.cl-look, .cl-look:has(> .cl-look-more)) { grid-template-columns: 62px 1fr; padding: 7px 10px 8px; }
+  :is(.cl-look, .cl-look:has(> .cl-look-more)) { grid-template-columns: 62px minmax(0, 1fr); padding: 7px 10px 8px; }
   :is(.cl-look, .cl-look:has(> .cl-look-more)) > .cl-look-thing { width: 62px; height: 54px; }
   .cl-look-more { padding-top: 5px; gap: 6px 8px; }
-  .cl-need { min-width: 68px; gap: 1px; padding: 3px 3px 4px; }
+  /* (with little to say of it, its picture has the height) */
+  .cl-look:only-child:not(:has(.cl-needs, .cl-choice, .cl-swatches, .cl-painted, .cl-facts, .cl-finds, .cl-strip)) { display: flex; align-items: center; gap: 2px; padding: 10px 14px 12px; text-align: center; }
+  .cl-look:only-child:not(:has(.cl-needs, .cl-choice, .cl-swatches, .cl-painted, .cl-facts, .cl-finds, .cl-strip)) > .cl-look-thing { flex: 1; align-self: stretch; width: auto; min-height: 72px; }
+  .cl-look:only-child:not(:has(.cl-needs, .cl-choice, .cl-swatches, .cl-painted, .cl-facts, .cl-finds, .cl-strip)) > h2 { align-self: auto; }
+  .cl-look:only-child:not(:has(.cl-needs, .cl-choice, .cl-swatches, .cl-painted, .cl-facts, .cl-finds, .cl-strip)) > .cl-look-more { justify-content: center; }
+  .cl-need { min-width: 74px; gap: 1px; padding: 3px 3px 4px; }
   .cl-need-icon, .cl-need-icon :is(img, svg) { height: 26px; }
   .cl-need-icon :is(img, svg) { width: 26px; }
-  .cl-look .cl-stepper button { width: 34px; height: 34px; }
+  .cl-look .cl-stepper { padding: 3px; }
+  .cl-look .cl-stepper button { width: 40px; height: 40px; }
   .cl-look .cl-stepper output { min-width: 34px; font-size: 17px; }
-  /* a talk keeps to the left and its answers to the right: the faces are between them */
-  [data-align='bottom']:has(.cl-dialogue-wrap) { --sh-out: 44px; }
-  [data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) { align-self: flex-start; max-width: calc(100% - 196px); }
-  [data-align='bottom'] > .cl-sheet .cl-dialogue { min-height: 0; font-size: 16px; line-height: 1.35; }
-  [data-align='bottom'] .cl-choices { left: calc(100% + var(--sh-out)); right: auto; bottom: 0; flex-flow: column; justify-content: flex-start; gap: 6px; min-width: 132px; }
-  [data-align='bottom'] .cl-choices .cl-btn { min-height: 36px; padding: 6px 14px; font-size: 14.5px; }
+  /* a room's switches in one line (its name is not needed inside it) */
+  .cl-heading:has(+ .cl-switches) { display: none; }
+  .cl-switches { flex-wrap: nowrap; padding: 0; }
+  .cl-switches > .cl-field { flex-wrap: nowrap; min-height: 44px; padding-block: 4px; }
+  .cl-switches .cl-field-words { flex-basis: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cl-turn canvas { animation: none; }

@@ -26,8 +26,9 @@ export interface Cutscene {
   /**
    * While window `windowId` is open, it is a conversation with `who()` (an entity or a rig object). `frame`: whoever
    * knows the place sets the shot (over the usual one, which comes filled in; `aspect`: the screen's width / height).
+   * `lift`: with many answers, how much higher the faces go on a phone held upright (a share of half the picture).
    */
-  conversation(windowId: string, who: () => Target | null | undefined, frame?: (shot: Shot, aspect: number) => void): void
+  conversation(windowId: string, who: () => Target | null | undefined, frame?: (shot: Shot, aspect: number) => void, lift?: number): void
   /** Start a conversation by hand (it ends with `end`); during one, turn to someone else (the camera moves, no cut). */
   begin(who: Target): void
   /** A line said by `speaker` (default: whom the player talks with): their face shows what it says (a leading `[joy]` tag wins). */
@@ -167,6 +168,7 @@ export default definePlugin({
     const faces = () => api.services.find('faces:control') ?? null
     const windows = new Map<string, () => Target | null | undefined>()
     const frames = new Map<string, (shot: Shot, aspect: number) => void>()
+    const lifts = new Map<string, number>()
     const bars = signal(false)
     /** The HUD is aside while the close-up lasts. */
     let shot: (() => void) | null = null
@@ -269,9 +271,10 @@ export default definePlugin({
     }
 
     const service: Cutscene = {
-      conversation(id, fn, frame) {
+      conversation(id, fn, frame, lift) {
         windows.set(id, fn)
         if (frame) frames.set(id, frame)
+        if (lift) lifts.set(id, lift)
       },
       begin,
       end,
@@ -428,6 +431,7 @@ export default definePlugin({
           // sides are chosen against the view the conversation started from (the shot moves the view)
           input.viewYaw = startYaw
           const c = api.engineConfig.camera
+          input.lift = lifts.get(window_ ?? '') ?? 0
           lens.half = c.viewSize / 2
           lens.spread = Math.tan((c.fov / 2) * RAD)
           if (!framed) {

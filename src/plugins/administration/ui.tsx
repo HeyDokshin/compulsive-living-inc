@@ -55,7 +55,7 @@ const CSS = `
   .cl-ad .cl-cells:not([data-tall]) .cl-cells-icon img { width: 48px; height: 48px; }
   .cl-ad .cl-frame-in:has(> .cl-ad-steps) { overflow: auto; scrollbar-width: none; }
   .cl-ad .cl-ad-opens + .cl-list { flex: none; overflow: visible; }
-  .cl-ad .cl-look { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 8px 14px; }
+  .cl-ad .cl-look.cl-look { display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: auto; padding: 8px 14px; text-align: center; }
   .cl-ad .cl-look h2, .cl-ad .cl-look-thing { display: none; }
   .cl-ad .cl-foot { padding-top: 4px; }
 }
@@ -74,8 +74,9 @@ const CSS = `
   .cl-ad .cl-frame-in:has(> .cl-ad-steps) { overflow: auto; scrollbar-width: none; }
   .cl-ad .cl-ad-opens + .cl-list { flex: none; overflow: visible; }
   .cl-sheet .cl-ad > .cl-frame { order: 0; flex: 1 1 0; }
-  .cl-ad .cl-look { display: flex; align-items: center; text-align: center; overflow: auto; padding: 10px 14px; }
-  .cl-ad .cl-look-thing { flex: none; height: 76px; }
+  .cl-sheet .cl-ad > .cl-frame.cl-frame:has(.cl-look) { order: 0; flex: 1 1 0 !important; max-height: none; }
+  .cl-ad .cl-look.cl-look { display: flex; align-items: center; justify-content: safe center; text-align: center; overflow: auto; padding: 10px 14px; }
+  .cl-ad .cl-look > .cl-look-thing { flex: none; align-self: center; height: 76px; }
   .cl-ad .cl-look h2 { display: none; }
   .cl-ad .cl-foot { justify-content: center; padding-top: 10px; }
 }

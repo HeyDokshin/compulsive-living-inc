@@ -71,12 +71,14 @@ export const READING_CSS = /* css */ `
 .cl-strip-line [data-now] small { color: var(--sh-ink); }
 
 @media (max-width: 760px) {
-  .cl-side { order: -1; flex: none; }
-  .cl-side:has(.cl-read) { order: 0; flex: 1.5 1 0; }
+  .cl-side { order: -1; flex: 0 1 auto; max-height: 50%; }
+  .cl-side:not(:has(.cl-read)) > .cl-frame { flex: 0 1 auto !important; max-height: none; }
+  .cl-side:has(.cl-read) { order: 0; flex: 1.5 1 0; max-height: none; }
   /* things that wait: the chosen one stays large over its list */
   [data-size='narrow'] > .cl-sheet > .cl-heading { order: -2; }
   .cl-heading + .cl-frame > .cl-frame-in > .cl-look { display: flex; text-align: center; }
-  .cl-heading + .cl-frame > .cl-frame-in > .cl-look .cl-look-thing { flex: none; height: 180px; }
+  .cl-heading + .cl-frame > .cl-frame-in > .cl-look .cl-look-thing { flex: none; align-self: stretch; width: auto; height: 180px; }
+  .cl-heading + .cl-frame > .cl-frame-in > .cl-look h2 { align-self: auto; }
   .cl-side .cl-said { display: none; }
   .cl-read { padding: 16px 18px; gap: 12px; }
   .cl-read h2 { font-size: 20px; }
@@ -101,6 +103,7 @@ export const READING_CSS = /* css */ `
   .cl-look h2 { font-size: 18px; align-self: end; }
   .cl-look p { margin: 0; font-size: 13px; line-height: 1.35; }
   .cl-heading + .cl-frame > .cl-frame-in > .cl-look { display: flex; justify-content: center; text-align: center; }
+  .cl-heading + .cl-frame > .cl-frame-in > .cl-look .cl-look-thing { flex: 1; align-self: stretch; width: auto; }
   .cl-heading + .cl-frame > .cl-frame-in > .cl-look h2 { align-self: auto; }
   .cl-look .cl-facts, .cl-look .cl-finds, .cl-look .cl-strip { grid-column: 1 / -1; width: 100%; justify-content: flex-start; }
   .cl-facts > span { min-height: 28px; padding: 2px 10px 2px 7px; font-size: 13px; }

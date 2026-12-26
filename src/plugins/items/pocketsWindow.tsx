@@ -224,10 +224,10 @@ const useStyle = pageStyle(`
 .cl-bag-does { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 /* a phone, or a tablet upright: the thing with its words beside it, large; upright it lies over its cells, which are under the thumbs */
 @media (max-width: 1100px) and (max-aspect-ratio: 11/10), (max-height: 540px) and (min-aspect-ratio: 11/10), (max-width: 760px) and (min-aspect-ratio: 11/10) {
-  .cl-bag .cl-look { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: 10px 12px 10px 44%; text-align: left; }
-  .cl-bag .cl-look-thing { position: absolute; inset: 10px auto 10px 10px; width: 40%; height: auto; }
-  .cl-bag .cl-look h2 { font-size: 22px; }
-  .cl-bag .cl-look p { font-size: 14px; }
+  .cl-bag .cl-look:has(> .cl-look-thing) { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: 10px 12px 10px 44%; text-align: left; }
+  .cl-bag .cl-look > .cl-look-thing.cl-look-thing { position: absolute; inset: 10px auto 10px 10px; align-self: stretch; width: 40%; height: auto; }
+  .cl-bag .cl-look:has(> .cl-look-thing) > h2 { font-size: 22px; }
+  .cl-bag .cl-look:has(> .cl-look-thing) p { font-size: 14px; }
   .cl-bag-does { justify-content: flex-start; }
 }
 @media (max-width: 1100px) and (max-aspect-ratio: 11/10) {
@@ -248,8 +248,8 @@ const useStyle = pageStyle(`
   .cl-bag-head .cl-btn { min-height: 0; padding: 7px 16px; font-size: 14px; }
   .cl-bag-cells { --cl-gap: 6px; --cl-word: 26px; padding: 4px 10px; }
   .cl-bag-cells h3, .cl-bag-cells h3:first-child { margin: 2px 4px; font-size: 12px; line-height: 14px; }
-  .cl-bag .cl-look h2 { font-size: 19px; }
-  .cl-bag .cl-look p { font-size: 13px; line-height: 1.3; }
+  .cl-bag .cl-look:has(> .cl-look-thing) > h2 { font-size: 19px; }
+  .cl-bag .cl-look:has(> .cl-look-thing) p { font-size: 13px; line-height: 1.3; }
   .cl-bag-does { margin-top: 8px; gap: 6px; }
 }
 @media (max-height: 540px) { .cl-bag { --cl-columns: var(--cl-across-low); --cl-rows: var(--cl-down-low); } }
