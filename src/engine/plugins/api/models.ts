@@ -66,6 +66,9 @@ export interface ModelsApi {
   chimneys(id: string): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>
   /** Size (voxels), origin (from its least corner) and scale of a model — to hold, lay down or attach it precisely. */
   info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
+  /** How much room a character takes as it stands (half, blocks): `side` to its sides with its arms, `front` before and
+   * behind it. Null for what is no skinned character. */
+  breadth(model: NonNullable<Entity['model']>): Readonly<{ side: number; front: number }> | null
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
    * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
   meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
@@ -93,6 +96,7 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
     opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
+  breadth: (model) => (model.skin ? game.modelLibrary.skinned.wide(model.skin) : null),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
   meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),

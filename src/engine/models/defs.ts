@@ -231,6 +231,8 @@ export const ModelDefSchema = z.looseObject({
   skinned: z
     .object({
       height: z.number().positive().default(1.4),
+      /** The room it takes as it stands (half, blocks): to its sides with its arms, and before and behind it. */
+      wide: z.object({ side: z.number().positive(), front: z.number().positive() }).default({ side: 0.3, front: 0.3 }),
       /** Modular part in bind-pose model coordinates, following a named bone. */
       attachment: z
         .object({

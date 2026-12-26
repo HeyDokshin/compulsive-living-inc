@@ -89,6 +89,11 @@ export class SkinnedLibrary {
     return group
   }
 
+  /** The room it takes as it stands (`skinned.wide`), without waiting for its file; null: no such character. */
+  wide(id: string): Readonly<{ side: number; front: number }> | null {
+    return this.models.get(id)?.skinned?.wide ?? null
+  }
+
   /** Put the character into its view once its file is there. */
   private fill(id: string, group: Group, anim: Anim, part?: (slot: string) => Object3D | undefined): void {
     const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined

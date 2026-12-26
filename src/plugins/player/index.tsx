@@ -21,7 +21,7 @@ import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
 import { Taps } from './taps'
 import { Footprints } from './footprints'
-import { Crowd } from './crowd'
+import { Crowd, roomFor } from './crowd'
 import { Cursor, RayWatch } from './cursor'
 import { bendsTo, Reach, ReachConfig } from './reach'
 import english from './player.en.json'
@@ -276,9 +276,14 @@ export default definePlugin({
     /** Who is near enough to bump into (those one sees: at home, or hidden by a scene, they aren't here). */
     const gather = (self: Entity) => {
       const people = walker.people
+      const own = self.model ? api.render.models.breadth(self.model) : null
       for (const o of folk) {
         if (o === self || o.player || !o.view.visible || Math.abs(o.transform.y - body.y) > 1.2) continue
-        if (Math.abs(o.transform.x - body.x) < 1.5 && Math.abs(o.transform.z - body.z) < 1.5) people.add(o.transform.x, o.transform.z, cfg.people.radius)
+        const dx = o.transform.x - body.x
+        const dz = o.transform.z - body.z
+        if (Math.abs(dx) >= 1.5 || Math.abs(dz) >= 1.5) continue
+        const wide = o.model && api.render.models.breadth(o.model)
+        people.add(o.transform.x, o.transform.z, roomFor(dx, dz, o.transform.rotY, wide, self.transform!.rotY, own, cfg.radius, cfg.people.radius))
       }
       crowd.settle(people, body.x, body.z, cfg.radius)
     }
