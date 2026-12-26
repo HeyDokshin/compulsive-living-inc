@@ -1,6 +1,6 @@
 /** What the maps show: the land read off the world and drawn, its fog, and the marks on it. */
-import { t, z, type Components, type PluginApi, type RegistryEntry } from '@sdk'
-import { FOG_CELL, Fog, inBounds, scan, type Bounds, type MapData, type SavedFog } from './mapData'
+import { signal, t, z, type Components, type PluginApi, type RegistryEntry } from '@sdk'
+import { FOG_CELL, Fog, inBounds, knownLand, scan, type Bounds, type MapData, type SavedFog } from './mapData'
 import { drawBase, drawFog, rgb, type Pin, type View } from './paint'
 
 export interface MapPlace {
@@ -58,6 +58,9 @@ export const Config = z.object({
   iconFullShare: z.number().min(0.02).max(0.2).default(0.055).meta({ step: 0.005 }),
   /** Blocks from the middle to the edge of the full map when it shows one place closer. */
   closer: z.number().min(8).max(80).default(26).meta({ step: 1 }),
+  /** Blocks left round the known land on the full map, and the least there is from its middle to its edge (a new island is not all of the picture). */
+  margin: z.number().min(0).max(24).default(4).meta({ label: 'margin of the full map', step: 1 }),
+  least: z.number().min(8).max(80).default(20).meta({ label: 'full map at the closest', step: 1 }),
   /** Seconds the full map takes to glide there. */
   glide: z.number().min(0.05).max(2).default(0.45).meta({ step: 0.05 }),
 })
@@ -66,6 +69,18 @@ const ISLAND = 'island'
 
 export interface Saved {
   fog: Record<string, SavedFog>
+  /** Places given a heart: `NamedPlace.key`. */
+  liked: string[]
+}
+
+/** A place in the full map's list. */
+export interface NamedPlace {
+  mark: MapMark
+  /** The mark and its own name before it is translated: the same when the building moves. */
+  key: string
+  name: string
+  x: number
+  z: number
 }
 
 /** A place being mapped: the island, or the islet one is on. */
@@ -79,6 +94,8 @@ interface Ground {
   job: { data: MapData; steps: Generator<void, void> } | null
   fogCanvas: HTMLCanvasElement
   fogVersion: number
+  /** The box round the land that is known, and for which land and fog it was worked out. */
+  known: { box: Bounds; data: MapData; fog: Fog; version: number } | null
 }
 
 const ground = (key: string): Ground => ({
@@ -89,6 +106,7 @@ const ground = (key: string): Ground => ({
   job: null,
   fogCanvas: document.createElement('canvas'),
   fogVersion: 0,
+  known: null,
 })
 
 /** Is a point on this map and out of the fog (or shown through it)? */
@@ -103,6 +121,8 @@ export class Maps {
   private saved: Record<string, SavedFog> = {}
   private islandOpen = false
   private square = ''
+  /** Places given a heart. */
+  readonly liked = signal<readonly string[]>([])
 
   private blockers
   private villagers
@@ -135,18 +155,20 @@ export class Maps {
     delete this.saved[ISLAND]
     this.islandOpen = false
     this.island.changed = 1
+    this.liked.value = []
   }
 
   load(d: unknown): void {
     this.fogs.clear()
-    const fog = (d as Partial<Saved> | null)?.fog
+    const { fog, liked } = (d ?? {}) as Partial<Saved>
     this.saved = fog && typeof fog === 'object' ? { ...fog } : {}
+    this.liked.value = Array.isArray(liked) ? liked : []
   }
 
   save(): Saved {
     const fog = { ...this.saved }
     for (const [key, f] of this.fogs) fog[key] = f.save()
-    return { fog }
+    return { fog, liked: [...this.liked.value] }
   }
 
   /** A save has come in (the world is the island, even when it was made in a room): read it now. */
@@ -275,6 +297,18 @@ export class Maps {
     return q
   }
 
+  /** The box round what is known of the place shown now. */
+  known(): Bounds | null {
+    const g = this.here()
+    if (!g.data) return null
+    const fog = this.fogOf(g.key, g.data)
+    const k = g.known
+    if (k && k.data === g.data && k.fog === fog && k.version === fog.version) return k.box
+    const box = knownLand(g.data, fog)
+    g.known = { box, data: g.data, fog, version: fog.version }
+    return box
+  }
+
   /** What to draw now, or null while there is no land to show. Reused: good until the next call. */
   look(full: boolean): View | null {
     const g = this.here()
@@ -330,16 +364,17 @@ export class Maps {
   }
 
   /** Every named place in sight now, the most important first. */
-  places(): { foggy: boolean; inside: boolean; places: Array<{ mark: MapMark; name: string; x: number; z: number }> } {
+  places(): { foggy: boolean; inside: boolean; places: NamedPlace[] } {
     const view = this.look(true)
     const m = view?.data
-    const places: Array<{ mark: MapMark; name: string; x: number; z: number }> = []
+    const places: NamedPlace[] = []
     if (m) {
       const fog = this.fogOf(this.here().key, m)
       for (const mark of this.sort()) {
         if (!mark.label || mark.quiet) continue
         const always = tracked(mark)
-        const add = (at: { x: number; z: number }, name: string) => shown(m, fog, at.x, at.z, always) && places.push({ mark, name: t(name), x: at.x, z: at.z })
+        const add = (at: { x: number; z: number }, name: string) =>
+          shown(m, fog, at.x, at.z, always) && places.push({ mark, key: `${mark.id}/${name}`, name: t(name), x: at.x, z: at.z })
         if (mark.of) for (const e of this.placesOf(mark)) add(e.transform, (mark.named && e.name) || mark.label)
         for (const at of mark.places?.() ?? []) add(at, at.label ?? mark.label)
       }
