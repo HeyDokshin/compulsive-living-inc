@@ -101,7 +101,7 @@ def amber():
             turned('b', (0, 3.8, 3.5), ((3, 0), (2.7, .55), (1.6, .95), (0, 1.1)), along=(0, .04, 1), smooth=True, sides=22, edge=0),
             group(ball('i', (0, 0, 0), .5, 1.5, sides=8, edge=0), ball('i', (.05, .95, .05), .36, sides=7, edge=0), both(leaf('w', (.2, .3, .1), 1.7, .8, yaw=12, rise=20)), *[both(tube('i', ((.3, y, 0), (.95, y - .25, .1), (1.25, y - .8, 0)), .07, sides=4)) for y in (.4, 0, -.4)], at=(0, 3.7, 4.65), turn=(-4, 0, 24)),
             turn=(0, -14, 6)),
-        ball('a', (5.6, .9, 1.8), 1.3, .85, sides=10, edge=0), stone('s', -4.4, 1.4, 1.9, high=.6), glow={'a': .12, 'b': .22})
+        ball('a', (5.6, .9, 1.8), 1.3, .85, sides=10, edge=0), stone('s', -4.4, 1.4, 1.9, high=.6), glow={'a': .03, 'b': .06})
 
 
 def shark_tooth():
@@ -196,7 +196,7 @@ def petrified_wood():
     return fossil(
         'petrified_wood', {'k': '#7d6552', 'a': '#c98f5c', 'b': '#a85a3e', 'c': '#e0c294', 'd': '#8c5a40', 'e': '#a08a76', 's': SLAB}, {'k': 'bark', 'a': 'glaze', 'b': 'glaze', 'c': 'glaze', 'd': 'glaze', 'e': 'glaze', 's': 'stone'},
         group(turned('k', (0, 0, -4.4), ((4.8, 0), (5.1, 1.2), (5, 4.4), (5.15, 7.8), (4.85, 8.8)), along=(0, 0, 1), smooth=True, sides=22, ribs=(11, .05), edge=0), *end(4.35, 1), *end(-4.35, -1)[:6], *cracks,
-              tube('k', ((4.2, 1.6, -1), (6, 3, -.6), (6.9, 4.4, -.6)), (1.4, 1.1, .8), sides=8), at=(0, 5.1, 0), turn=(-7, 22, 0)),
+              tube('k', ((3.8, 2, -1), (5, 3, -.8), (5.5, 3.8, -.8)), (1.4, 1.15, .95), sides=8), at=(0, 5.1, 0), turn=(-7, 22, 0)),
         stone('s', -4.6, 1.6, 1.8, high=.8), stone('s', 4.4, 2.4, 1.6, high=.7))
 
 

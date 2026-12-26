@@ -47,7 +47,7 @@ def glass_float():
     return find(
         'tides_2', {'g': '#46b8b0', 'r': '#d8bd8a', 'd': '#a88a5c'}, {'g': 'glaze', 'r': 'cloth', 'd': 'wicker'},
         ball('g', (0, 6.1, 0), 4.6, sides=22, edge=0), *cords, hoop('d', (0, .9, 0), 3.6, .95, points=14, sides=8), turned('r', (0, 10.5, 0), ((1, 0), (1.15, .5), (.6, 1.1)), sides=10, edge=.1),
-        tube('r', ((.1, 11.4, 0), (1.2, 13, .2), (0, 14.2, 0), (-1.2, 13, -.2), (-.1, 11.4, 0)), .3, sides=6), tube('r', ((.4, 11.2, .3), (2.2, 10.4, 1.4), (2.8, 8.8, 2.2)), (.24, .14), sides=5), glow={'g': .12})
+        tube('r', ((.1, 11.4, 0), (1.2, 13, .2), (0, 14.2, 0), (-1.2, 13, -.2), (-.1, 11.4, 0)), .3, sides=6), tube('r', ((.4, 11.2, .3), (2.2, 10.4, 1.4), (2.8, 8.8, 2.2)), (.24, .14), sides=5), glow={'g': .02})
 
 
 def chart(name, face):
@@ -67,7 +67,7 @@ def seal():
     return find(
         'tides_4', {'r': '#c8443c', 'p': '#e2685a', 'd': DARK, 'c': '#e8cf8a', 'b': '#3f7fa3'}, {'r': 'wax', 'p': 'wax', 'd': 'wood', 'c': 'cloth', 'b': 'cloth'},
         group(panel('r', (0, 0, -.5), outline=[(x * (1 + rough.uniform(-.03, .05)), y * (1 + rough.uniform(-.03, .05))) for x, y in disc(6.1, 22)], thick=1.4, edge=.5, smooth=True), hoop('p', (0, 0, .35), 4.9, .34, points=22, up=(0, 0, 1), sides=6),
-              *ribs, ball('p', (0, -2.7, .5), 1, .7, sides=10, edge=0), both(sheet('b', ((-2.4, 6.6, -.9), (-.3, 6.2, -.9), (-1.6, 10.6, -1.6), (-4, 10.3, -1.4)), folds=(2, .12), thickness=.16, rows=3)), at=(0, 7, .4), turn=(-12, 0, 0)),
+              *ribs, ball('p', (0, -2.7, .5), 1, .7, sides=10, edge=0), both(sheet('b', ((-4.4, -1.6, -.9), (-2.9, -3.6, -.9), (-6.9, -6.3, -.7), (-8.2, -4.6, -.7)), folds=(2, .12), thickness=.16, rows=3)), at=(0, 7, .4), turn=(-12, 0, 0)),
         block('d', -5, 0, -2.4, 5, 1, 2.8, edge=.3), both(board('d', (3.6, .6, 2), (3.9, 3.4, 1.6), (1, .9), edge=.2)), board('d', (0, .8, -1.8), (0, 9.4, -1.7), (2, .8), edge=.2))
 
 
@@ -90,7 +90,7 @@ def magnifier():
         'canopy_2', {'d': DARK, 'h': WOOD, 'k': BRASS, 'a': '#ffb440'}, {'d': 'wood', 'h': 'wood', 'k': 'brass', 'a': 'glaze'},
         group(turned('a', (0, 0, -.55), ((0, 0), (2.4, .1), (4.1, .55), (2.4, 1), (0, 1.1)), along=(0, 0, 1), smooth=True, sides=26, edge=0), hoop('k', (0, 0, 0), 4.4, .58, points=24, up=(0, 0, 1), sides=9),
               turned('k', (0, -4.7, 0), ((.7, 0), (.95, .5), (.7, 1.6), (.9, 2)), along=(0, -1, 0), sides=12, edge=.1), turned('h', (0, -6.6, 0), ((.8, 0), (1.2, 1.3), (.95, 3.4), (1.3, 5.4), (.9, 6.4), (0, 6.6)), along=(0, -1, 0), smooth=True, sides=14, edge=0), at=(1.4, 10.4, .4), turn=(-10, 0, -28)),
-        block('d', -5.4, 0, -2.8, 4.6, 1.1, 3, edge=.3), both(board('d', (1.6, .6, -.2), (2.1, 5.2, .1), (1.1, 1.1), edge=.2), 'x'), leaf('h', (3, 1.12, 1.6), 2.6, 1.4, yaw=200, rise=4, curl=-12), glow={'a': .25})
+        block('d', -5.4, 0, -2.8, 4.6, 1.1, 3, edge=.3), both(board('d', (1.6, .6, -.2), (2.1, 5.2, .1), (1.1, 1.1), edge=.2), 'x'), leaf('h', (3, 1.12, 1.6), 2.6, 1.4, yaw=200, rise=4, curl=-12), glow={'a': .05})
 
 
 def medallion():
@@ -137,7 +137,7 @@ def layer_slice():
         layers.append(panel(key, (0, y, .06 * (i % 2)), outline=[(x * wide, v) for x, v in low + top], thick=2 + (.24 if key == 'o' else 0), edge=.1))
         y += high
     return find('stone_3', {'d': WOOD, 'b': '#4f4a58', 'B': '#6b6476', 'g': '#a8a0a4', 'o': '#f0804a', 's': '#8a7a6a'}, {'d': 'wood', 'b': 'stone', 'B': 'stone', 'g': 'stone', 'o': 'glaze', 's': 'stone'},
-                *layers, both(block('d', -7.4, 0, 1.2, 7.4, 2, 2.6, edge=.26), 'z'), block('d', -7, 0, -1.4, 7, .8, 1.4, edge=0), glow={'o': .5})
+                *layers, both(block('d', -7.4, 0, 1.2, 7.4, 2, 2.6, edge=.26), 'z'), block('d', -7, 0, -1.4, 7, .8, 1.4, edge=0), glow={'o': .22})
 
 
 def memory_crystal():
@@ -146,7 +146,7 @@ def memory_crystal():
     return find(
         'stone_4', {'d': DARK, 'm': BRASS, 'g': '#6f6880', 'a': '#dff6ff', 'b': '#9fd4f4'}, {'d': 'wood', 'm': 'brass', 'g': 'stone', 'a': 'glaze', 'b': 'glaze'},
         turned('d', (0, 0, 0), ((4.6, 0), (4.8, .5), (3.6, 1), (4.6, 1.7), (5, 2.1), (4.6, 2.2)), sides=28, edge=.12), hoop('m', (0, 1.75, 0), 4.75, .22, points=22, sides=6), turned('g', (0, 1.2, 0), ((4.4, 0), (3.6, 1.3), (1.6, 2.1), (0, 2.3)), smooth=True, sides=11, ribs=(5, .1), edge=0),
-        gem('a', 0, 2.4, 0, 2.1, 12.6, lean=(-3, 5), turn=12, tip=.3), *small, glow={'a': .35, 'b': .3})
+        gem('a', 0, 2.4, 0, 2.1, 12.6, lean=(-3, 5), turn=12, tip=.3), *small, glow={'a': .05, 'b': .04})
 
 
 def write():
