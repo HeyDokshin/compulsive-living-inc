@@ -95,7 +95,7 @@ export default definePlugin({
 | `ui.Icon name="coin"` / `ui.Coins value={120}` / `ui.AnyIcon value={def.icon}` | своя картинка; цена; картинка из поля `icon` — имя, адрес или эмодзи |
 | `ui.Picture api item icon color size` / `ui.Sign icon color` / `ui.Drawing api id width` | картинка вещи, а если такой вещи нет — значок на поле своего цвета; рисунок с табличек (`drawings`) |
 | `ui.Steps of={[{ label, note, state }]}` / `ui.Progress name count value note` / `ui.Note icon` | дорожка из ступеней со звёздами (`done`, `now`); как далеко всё дело — полоска со словами; строка, которую стоит знать |
-| `<ui.Heading end={…}>` / `useActions([{ button: 'back', label }])` / `ui.Look beside` | вкладки и кошелёк на одной строке с заголовком; куда сейчас ведёт «назад» (само действие — `onBack` окна); картинка рядом со словами |
+| `<ui.Heading end={…}>` / `useActions([{ button: 'back', label, run? }])` / `ui.Look beside` | вкладки и кошелёк на одной строке с заголовком; куда сейчас ведёт «назад» (само действие — `run` или `onBack` окна); картинка рядом со словами |
 | `api.ui.modelIcon(ref, px)` | картинка модели, которая не вещь: фонтан, причал |
 | реестр `calendar:events`, сервис `calendar:show(день)` | что бывает в какой день — в календарь (ниже); открыть календарь на этом дне |
 | реестр `phone:apps` | приложение телефона (`icon` — имя картинки или эмодзи): `{ id, name, icon, color, order, window }` — открывает окно любого плагина; из кода — `open` (действие) и `waiting` (сколько ждёт: число на плитке, при нуле приложение скрыто) |

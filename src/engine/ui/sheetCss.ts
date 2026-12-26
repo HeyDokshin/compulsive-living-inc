@@ -304,6 +304,6 @@ button.cl-act:active { transform: scale(.94); }
   .cl-sheet *, .cl-act, .cl-act-arrow { transition-duration: .01ms !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .cl-ui :is(.cl-sheet, .cl-dialogue), .cl-ui[data-lglass] :is(.cl-sheet, .cl-dialogue)[data-glass] { background: #f4f1ee; }
+  .cl-ui :is(.cl-sheet, .cl-dialogue), .cl-ui[data-lglass] :is(.cl-sheet, .cl-dialogue)[data-glass] { background: #e9e4e0; }
 }
 `
