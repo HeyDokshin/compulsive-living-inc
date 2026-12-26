@@ -1,6 +1,6 @@
 // The slingshot: balloons with presents drift over the island now and then; a pebble brings one down.
 {
   entries: [
-    { id: 'balloons:slingshot', name: 'Рогатка', description: 'Сбивать воздушные шарики с подарками: возьмите в руки, когда шарик рядом, и нажмите действие.', stack: 1, model: 'balloons:slingshot', held: { grip: [3.5, 2.2, 1.5], tilt: 0.3, use: 0.5, scale: 0.74 }, tags: ['core:tools', 'balloons:slingshots'], price: 300 },
+    { id: 'balloons:slingshot', name: 'Рогатка', description: 'Сбивать воздушные шарики с подарками: возьмите в руки, когда шарик рядом, и нажмите действие.', stack: 1, model: 'balloons:slingshot', held: { grip: [3.1, 2.2, 1.95], tilt: 0.3, use: 0.5, scale: 0.74 }, tags: ['core:tools', 'balloons:slingshots'], price: 300 },
   ],
 }

@@ -28,7 +28,11 @@ export const HARD_SURFACES = {
   iron: 19,
   /** A thick glossy coat on tin. */
   enamel: 20,
+  /** The skin of a fruit: fine pores, paler specks, a soft shine. */
+  peel: 21,
+  /** Cloth of fine thread: ribbon, muslin, tape. */
+  linen: 22,
   /** Fire: it shines by itself, by day as well. */
-  flame: 21,
+  flame: 23,
 } as const
 export type HardSurface = keyof typeof HARD_SURFACES

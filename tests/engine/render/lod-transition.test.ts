@@ -112,6 +112,31 @@ describe('tree LOD transitions', () => {
     coarse.dispose()
     mat.dispose()
   })
+  it('never makes the material of a thing ready with the bare shape of its shadow: it would be drawn by facets', () => {
+    const scene = new Scene()
+    const geo = new BoxGeometry()
+    const bare = new BoxGeometry()
+    bare.deleteAttribute('normal')
+    const mat = new MeshLambertMaterial()
+    const mock: Pick<ModelLibrary, 'voxelGeometry'> = {
+      voxelGeometry(_, __, cb) {
+        cb(geo, 1, 'jug', mat, undefined, { geo: bare, key: 'jug-all' })
+      },
+    }
+    const batches = new ModelBatches(createSceneUniforms(), scene, mock as ModelLibrary)
+    batches.begin()
+    batches.place(ModelSchema.parse({ shape: 'voxel', ref: 'test:jug' }), 0, 0, 0, 0)
+    batches.end()
+    const meshes = scene.children as InstancedMesh[]
+    const shade = meshes.find((m) => m.geometry === bare)!
+    const seen = meshes.find((m) => m.geometry === geo)!
+    expect(shade.castShadow).toBe(true)
+    expect(shade.customDepthMaterial).toBeDefined()
+    // (three.js picks flat shading by the shape a material is first linked with, and keeps to it)
+    for (const m of meshes) if (m.material === seen.material) expect(m.geometry.hasAttribute('normal')).toBe(true)
+    batches.dispose()
+    for (const x of [geo, bare, mat]) x.dispose()
+  })
   it('draws what is out of the picture for its shadow alone, and what casts none into it in the picture alone', () => {
     const scene = new Scene()
     const geo = new BoxGeometry(2, 2, 2).translate(0, 1, 0)

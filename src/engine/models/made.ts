@@ -26,10 +26,12 @@ export const MATERIALS = {
   plaster: 'plaster',
   clay: 'clay',
   cloth: 'cloth',
+  linen: 'linen',
   leather: 'leather',
   wicker: 'wicker',
   paper: 'paper',
   wax: 'wax',
+  peel: 'peel',
   iron: 'iron',
   enamel: 'enamel',
   flame: 'flame',
@@ -69,6 +71,14 @@ const Common = {
   ...Again,
 }
 
+/**
+ * A second colour that comes in along a shape: none of it at `from`, nothing else at `to` (shares of the way from its one end
+ * to the other; either may be the greater, or lie beyond the ends). `side`: on this side of it alone (degrees round: 0 is
+ * the front of an upright one, 90 its right), like the cheek of a peach the sun has reddened.
+ */
+const Over = z.object({ key: Key, from: z.number().default(-1), to: z.number().default(0), side: z.number().optional() })
+export type Over = z.infer<typeof Over>
+
 /** A board, a beam, a leg: straight or bent, from one end to the other, the grain along it. */
 const Board = z.object({
   is: z.literal('board'),
@@ -106,8 +116,9 @@ const Turned = z.object({
   flat: z.boolean().default(false),
   /** Wider one way than the other: its breadth across (level) and up, times the radius. */
   oval: Flat.default([1, 1]),
-  /** Grooves along it, all round: how many, how deep (a share of the radius): a pumpkin, the staves of a barrel. */
-  ribs: z.object({ count: z.number().int().min(2).max(40), depth: z.number().min(-0.5).max(0.5) }).optional(),
+  /** Grooves along it, all round: how many (one: down its front), how deep (a share of the radius): a pumpkin, the staves of a barrel, a peach. */
+  ribs: z.object({ count: z.number().int().min(1).max(40), depth: z.number().min(-0.5).max(0.5) }).optional(),
+  over: Over.optional(),
 })
 
 /** Something thin and round bent along a path: a handle, a wire, a branch, a rim. */
@@ -121,6 +132,7 @@ const Tube = z.object({
   smooth: z.boolean().default(true),
   closed: z.boolean().default(false),
   sides: z.number().int().min(3).max(24).optional(),
+  over: Over.optional(),
 })
 
 /** A cushion, a mattress: soft on top, sewn round the edge. */
@@ -165,6 +177,7 @@ const Leaf = z.object({
   curl: z.number().default(-50),
   /** How far its edges stand over its middle (a share of its half width). */
   cup: z.number().default(0.25),
+  over: Over.optional(),
 })
 
 /** A flat piece cut to an outline: a sign, a plate, a gable, the side of a box. A picture can be on its front (+z). */
@@ -247,6 +260,7 @@ export function keysOf(made: Pick<Made, 'shapes' | 'parts'>): Set<string> {
   eachSingle(allShapes(made), (s) => {
     for (const k of s.is === 'sheet' ? s.strips : s.key) keys.add(k)
     if (s.is === 'cushion' && s.piping) keys.add(s.piping)
+    if ('over' in s && s.over) keys.add(s.over.key)
   })
   return keys
 }
@@ -290,6 +304,8 @@ export interface Making {
   face: (id: string) => FaceRect | null
   /** Take up another palette character, for a detail of the same piece (piping). */
   paint: (key: string) => Solid
+  /** A palette character as corners name it. */
+  color: (key: string) => number
 }
 
 /** Wood is moved about in all three ways (another plank of the tree), the rest only along it (threads stay on their lines). */
@@ -298,6 +314,7 @@ const WOOD = new Set<MadeOf>(['wood', 'painted', 'bark'])
 export function buildMade(made: Made, b: MadeBuild): MadeGroup[] {
   const groups = new Map<string, { part: string; finish: MadeFinish; solid: Solid }>()
   const fine = b.fine ?? 1
+  const color = (key: string) => b.chars.indexOf(key) + 1
   let seed = 0
   let gone = false
   const bare = (s: Shape) => gone || (s.needs !== undefined && !!b.without?.(s.needs))
@@ -324,7 +341,7 @@ export function buildMade(made: Made, b: MadeBuild): MadeGroup[] {
           if (!group) groups.set(name, (group = { part, finish, solid: new Solid() }))
           const { solid } = group
           solid.frame = at
-          solid.color = b.chars.indexOf(key) + 1
+          solid.color = color(key)
           solid.kind = kindOf(of)
           solid.tone = tone
           solid.shift = WOOD.has(of) ? [roll(90) * 60, (roll(91) - 0.5) * 6, (roll(92) - 0.5) * 6] : [Math.floor(roll(90) * 30) * 2, 0, 0]
@@ -332,7 +349,7 @@ export function buildMade(made: Made, b: MadeBuild): MadeGroup[] {
         }
         const build = SHAPES[s.is] as (s: Single, paint: Solid, make: Making) => void
         const key = s.is === 'sheet' ? s.strips[0]! : s.key
-        build(s, paint(key), { fine, chance: roll, face: b.face ?? (() => null), paint })
+        build(s, paint(key), { fine, chance: roll, face: b.face ?? (() => null), paint, color })
       }
   }
   put(made.shapes, '', WORLD)

@@ -1,7 +1,7 @@
 /** How each shape of a made thing is built (see made.ts, which says what their fields mean). */
 import { HARD_SURFACES } from '../render/hardSurfaces'
 import { buildSheet } from './canvas'
-import type { Making, ShapeOf, Single } from './made'
+import type { Making, Over, ShapeOf, Single } from './made'
 import { leafSheet } from './sheet'
 import { add, curved, dot, filled, frameAlong, frameAt, length, rounded, unit, within, type LinePoint, type P2, type P3, type Solid } from './solid'
 
@@ -11,6 +11,17 @@ const COARSE = 0.75
 const TINY = 0.35
 /** An edge rounded this wide (voxels) is given a corner in its middle, and wears there; a narrower one only shades round. */
 const SEEN_ROUND = 0.15
+
+const smooth = (from: number, to: number, x: number) => {
+  const t = from === to ? Number(x >= to) : Math.min(1, Math.max(0, (x - from) / (to - from)))
+  return t * t * (3 - 2 * t)
+}
+/** The second colour of a corner this share of the way along and so far round (radians). */
+function overAt(over: Over | undefined, color: Making['color'], along: number, round = 0): readonly [number, number] | undefined {
+  if (!over) return undefined
+  const cheek = over.side === undefined ? 1 : smooth(0.1, 0.95, 0.5 + 0.5 * Math.cos(round - over.side * RAD))
+  return [color(over.key), smooth(over.from, over.to, along) * cheek]
+}
 
 /** Sides a shape names itself: fewer in a copy seen from far away. */
 const named = (sides: number | undefined, fine: number) => sides && (fine < COARSE ? Math.max(Math.min(4, sides), Math.round(sides * 0.6)) : sides)
@@ -101,9 +112,11 @@ function inFrame(s: ShapeOf<'board'>, v: P3): P3 {
 }
 
 /** Surfaces drawn on what is round as if it were unrolled: their threads and strokes run round it. */
-const UNROLLED = new Set<number>((['plain', 'paint', 'painted', 'cloth', 'metal', 'leather', 'wicker', 'enamel'] as const).map((k) => HARD_SURFACES[k]))
+const UNROLLED = new Set<number>(
+  (['plain', 'paint', 'painted', 'cloth', 'linen', 'metal', 'leather', 'wicker', 'enamel'] as const).map((k) => HARD_SURFACES[k]),
+)
 
-function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
+function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine, color }: Making): void {
   const widest = Math.max(...s.profile.map((p) => p[0]))
   if (fine < COARSE && widest * 2 < TINY) return
   const line = s.smooth ? curved<P2>(s.profile, Math.max(1, Math.round(3 * fine))).map((p): P2 => [Math.max(0, p[0]), p[1]]) : [...s.profile]
@@ -121,8 +134,12 @@ function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
   const girth = Math.max(2, Math.round(2 * Math.PI * widest))
   const step = (2 * Math.PI) / sides
   const rib = (a: number) => (s.ribs ? 1 - s.ribs.depth * (1 - Math.abs(Math.sin((a * s.ribs.count) / 2)) ** 0.7) : 1)
-  const ring = ({ at: [r, x], normal: [nr, nx], edge }: LinePoint): number[] => {
+  // how far along its line each point is (a hollow at its top is further than the rim of that)
+  const way = [0]
+  for (let i = 1; i < points.length; i++) way.push(way[i - 1]! + Math.hypot(points[i]!.at[0] - points[i - 1]!.at[0], points[i]!.at[1] - points[i - 1]!.at[1]))
+  const ring = ({ at: [r, x], normal: [nr, nx], edge }: LinePoint, i: number): number[] => {
     const out: number[] = []
+    const share = way[i]! / (way.at(-1)! || 1)
     const put = (a: number, facing: number) => {
       const [c, d] = [Math.cos(a), Math.sin(a)]
       const wide = r * rib(a)
@@ -137,6 +154,7 @@ function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
           own: flatRolled ? onSheet([x, (a / (2 * Math.PI)) * girth, r]) : [x, c * wide, d * wide],
           side: flatRolled ? onSheet([nx, 0, nr]) : [nx, nr * c, nr * d],
           edge,
+          over: overAt(s.over, color, share, a),
         }),
       )
     }
@@ -149,16 +167,16 @@ function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
     }
     return out
   }
-  let before = ring(points[0]!)
+  let before = ring(points[0]!, 0)
   for (let i = 1; i < points.length; i++) {
-    const next = ring(points[i]!)
+    const next = ring(points[i]!, i)
     if (s.flat) for (let k = 0; k < sides; k++) solid.quad(before[k * 2]!, before[k * 2 + 1]!, next[k * 2 + 1]!, next[k * 2]!)
     else solid.strip(before, next)
     before = next
   }
 }
 
-function tube(s: ShapeOf<'tube'>, solid: Solid, { fine }: Making): void {
+function tube(s: ShapeOf<'tube'>, solid: Solid, { fine, color }: Making): void {
   const radii = typeof s.r === 'number' ? [s.r, s.r] : s.r
   const thickest = Math.max(...radii)
   if (fine < COARSE && thickest * 2 < TINY * 0.6) return
@@ -183,7 +201,7 @@ function tube(s: ShapeOf<'tube'>, solid: Solid, { fine }: Making): void {
   const flatRolled = UNROLLED.has(solid.kind)
   let up = frameAlong([0, 0, 0], wayAt(0)).y
   let along = 0
-  const ring = (p: P3, way: P3, r: number, lean: number): number[] => {
+  const ring = (p: P3, way: P3, r: number, lean: number, share: number): number[] => {
     // the same side up from ring to ring: nothing twists
     up = unit(add(up, way, -dot(up, way)))
     const z: P3 = [way[1] * up[2] - way[2] * up[1], way[2] * up[0] - way[0] * up[2], way[0] * up[1] - way[1] * up[0]]
@@ -195,17 +213,18 @@ function tube(s: ShapeOf<'tube'>, solid: Solid, { fine }: Making): void {
         own: flatRolled ? [along, (i / sides) * Math.max(1, Math.round(2 * Math.PI * thickest)), r] : [along, c * r, d * r],
         side: flatRolled ? [0, 0, 1] : [0, c, d],
         edge: 0,
+        over: overAt(s.over, color, share, a),
       })
     })
   }
   const rings = points.map((p, i) => {
     if (i > 0) along += length(add(at(i), at(i - 1), -1))
-    return ring(at(i), wayAt(i), p[3], 0)
+    return ring(at(i), wayAt(i), p[3], 0, i / last)
   })
   for (let i = 0; i < last; i++) solid.strip(rings[i]!, rings[i + 1]!)
   if (s.closed) {
     // (carried round, its side up need not be where it began: the last piece takes up the difference)
-    const first = ring(at(0), wayAt(0), points[0]![3], 0)
+    const first = ring(at(0), wayAt(0), points[0]![3], 0, 0)
     const p0 = solid.data.position
     const from = (i: number): P3 => [p0[i * 3]!, p0[i * 3 + 1]!, p0[i * 3 + 2]!]
     let turn = 0
@@ -224,12 +243,13 @@ function tube(s: ShapeOf<'tube'>, solid: Solid, { fine }: Making): void {
   ] as const) {
     const way = wayAt(i)
     const r = points[i]![3]
-    const near = ring(add(at(i), way, face * r * 0.42), way, r * 0.62, face * 1.1)
+    const near = ring(add(at(i), way, face * r * 0.42), way, r * 0.62, face * 1.1, i / last)
     solid.strip(rings[i]!, near)
     const tip = solid.corner(add(at(i), way, face * r * 0.6), [way[0] * face, way[1] * face, way[2] * face], {
       own: [along, 0, 0],
       side: [face, 0, 0],
       edge: 0,
+      over: overAt(s.over && { ...s.over, side: undefined }, color, i / last),
     })
     for (let k = 0; k < sides; k++) solid.tri(tip, near[k]!, near[k + 1]!)
   }
@@ -326,7 +346,7 @@ function sheet(s: ShapeOf<'sheet'>, solid: Solid, { fine, paint, face }: Making)
   )
 }
 
-function leaf(s: ShapeOf<'leaf'>, solid: Solid, { fine }: Making): void {
+function leaf(s: ShapeOf<'leaf'>, solid: Solid, { fine, color }: Making): void {
   const spec = {
     x: s.at[0],
     y: s.at[1],
@@ -349,6 +369,7 @@ function leaf(s: ShapeOf<'leaf'>, solid: Solid, { fine }: Making): void {
           own: [u * s.length, v * s.width * 0.5, 0],
           side: [0, 0, side],
           edge: 0,
+          over: overAt(s.over, color, u),
         }),
       (a, b, c) => solid.tri(a, b, c),
     )

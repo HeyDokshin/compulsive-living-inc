@@ -4,11 +4,6 @@
     id: 'treasure:spot',
     scale: 0.0625,
     palette: { e: '#9c7450', d: '#7d5c3e', w: '#d3a872', k: '#b48656' },
-    surface: { e: 'plain', d: 'plain', w: 'wood', k: 'wood' },
-    layers: [
-      ['..ddd..', '.deeed.', 'deeeeed', 'deeeeed', 'deeeeed', '.deeed.', '..ddd..'],
-      ['.......', '.w...k.', '..wek..', '..ekw..', '..kew..', '.k...w.', '.......'],
-    ],
     plant: {
       still: true,
       balls: [

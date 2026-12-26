@@ -129,6 +129,28 @@ def part(at, *shapes, turn=None, on=None):
     return {**out, 'shapes': flat(shapes)}
 
 
+def over(key, start=-1, end=0, side=None):
+    """A second colour along a turned shape, a tube or a leaf (`over=`): none of it at `start`, all at `end`; `side`: degrees round."""
+    return {k: v for k, v in {'key': key, 'from': start, 'to': end, 'side': side}.items() if v is not None}
+
+
+# what of a shape is a length
+LONG = {'from', 'to', 'at', 'size', 'end', 'bend', 'edge', 'profile', 'path', 'r', 'corner', 'sag', 'thickness', 'corners', 'length', 'width', 'outline', 'round', 'thick', 'margin', 'step', 'about'}
+
+
+def sized(shapes, k):
+    """The same shapes `k` times as big."""
+    grow = lambda v: [grow(x) for x in v] if isinstance(v, (list, tuple)) else v * k if isinstance(v, (int, float)) else v
+    def one(s):
+        out = {n: grow(v) if n in LONG else v for n, v in s.items()}
+        if 'shapes' in s:
+            out['shapes'] = sized(s['shapes'], k)
+        if 'repeat' in s:
+            out['repeat'] = one(s['repeat'])
+        return out
+    return [one(s) for s in flat(shapes)]
+
+
 def flat(shapes):
     out = []
     for s in shapes:

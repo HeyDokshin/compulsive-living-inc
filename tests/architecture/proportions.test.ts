@@ -2,6 +2,7 @@
  * Proportions (docs/20-visual-rules.md, «Масштаб»): everything is measured from the player's height. Rooms: a door
  * opening is 120 % of the player, a living room's wall about two heights, windows and lamps between table and door top.
  */
+import { madeCorners } from '../helpers/made'
 import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Config as Office } from '../../src/plugins/administration'
@@ -17,6 +18,7 @@ import { HallConfig as Museum } from '../../src/plugins/museum/hallConfig'
 import { Config as Shop } from '../../src/plugins/shop'
 import { Config as Villagers } from '../../src/plugins/villagers/config'
 import { config as Workshops } from '../../src/plugins/workshops'
+import { ModelDefSchema } from '../../src/engine/models/defs'
 import { boundsOf, buildMade } from '../../src/engine/models/made'
 import { repoJson5, repoPath } from '../helpers/content'
 import { modelsOf } from '../helpers/models'
@@ -126,10 +128,12 @@ describe('proportions: trees', () => {
     expect(models.get('nature:young')!.mesh!.size! / 12).toBeLessThan(H)
   })
 
-  /** Fruit as they hang (the longest side, voxels; the peach is drawn by shapes: its height). */
-  const fruit = [...models.values()].filter((m) => m.id.startsWith('nature:fruit_') && m.mesh).map((m): [string, number] => [m.id, m.mesh!.size!])
+  /** Fruit as they hang (the longest side, voxels). */
+  const fruit = [...models.values()]
+    .filter((m) => m.id.startsWith('nature:fruit_'))
+    .map((m): [string, number] => [m.id, Math.max(...madeCorners(ModelDefSchema.parse(m)).size)])
 
-  it('finds the fruit', () => expect(fruit.length).toBeGreaterThan(8))
+  it('finds the fruit', () => expect(fruit.length).toBeGreaterThan(12))
 
   it.each(fruit)('%s: a fruit on a branch is between a fist and half a head', (_id, size) => {
     expect((size * treeScale) / H).toBeGreaterThanOrEqual(0.15)

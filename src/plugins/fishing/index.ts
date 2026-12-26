@@ -449,8 +449,14 @@ export default definePlugin({
       lift?: { fish: Fish; offset: InstanceType<Three['Vector3']>; previous: InstanceType<Three['Vector3']>; surface: number; sprayed: boolean }
     } | null = null
     const reelFrom = { x: 0, y: 0, z: 0 }
+    /** The float that hangs on the rod (a part of its model): not there while it is out on the water. */
+    const hangFloat = (actor: Entity, there: boolean) => {
+      const float = actor.view?.getObjectByName('float')
+      if (float) float.visible = there
+    }
     const putAway = () => {
       if (!reeled) return
+      hangFloat(reeled.actor, true)
       reeled.bobber.removeFromParent()
       reeled.line.removeFromParent()
       reeled.lift?.fish.view.dispose()
@@ -592,6 +598,7 @@ export default definePlugin({
         route: null,
         approachFor: 0,
       }
+      hangFloat(actor, false)
       startCastAnim(rodAnim, cfg.rod)
       api.audio.play('fishing:cast', { at: { x: t.x, z: t.z } })
       faces()?.show(actor, 'focus')
