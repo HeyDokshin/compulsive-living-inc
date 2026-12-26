@@ -224,8 +224,8 @@ const useStyle = pageStyle(`
 .cl-bag-does { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 /* a phone, or a tablet upright: the thing with its words beside it, large; upright it lies over its cells, which are under the thumbs */
 @media (max-width: 1100px) and (max-aspect-ratio: 11/10), (max-height: 540px) and (min-aspect-ratio: 11/10), (max-width: 760px) and (min-aspect-ratio: 11/10) {
-  .cl-bag .cl-look { display: grid; grid-template-columns: 42% 1fr; align-content: center; justify-items: start; gap: 2px 14px; padding: 10px 14px; text-align: left; }
-  .cl-bag .cl-look-thing { grid-row: 1 / span 4; height: 100%; }
+  .cl-bag .cl-look { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: 10px 12px 10px 44%; text-align: left; }
+  .cl-bag .cl-look-thing { position: absolute; inset: 10px auto 10px 10px; width: 40%; height: auto; }
   .cl-bag .cl-look h2 { font-size: 22px; }
   .cl-bag .cl-look p { font-size: 14px; }
   .cl-bag-does { justify-content: flex-start; }
@@ -242,7 +242,7 @@ const useStyle = pageStyle(`
 @media (max-height: 540px) and (min-aspect-ratio: 11/10), (max-width: 760px) and (min-aspect-ratio: 11/10) {
   .cl-bag .cl-columns { flex-direction: row; }
   .cl-bag .cl-frame:has(.cl-look) { order: 0; flex: 1 1 0; }
-  .cl-bag { --cl-columns: var(--cl-across-low); --cl-rows: var(--cl-down-low); gap: 6px; }
+  .cl-bag { gap: 6px; }
   .cl-bag .cl-frame:has(.cl-bag-cells) { flex-grow: 1.5 !important; }
   .cl-bag-head .cl-heading { font-size: 20px; padding: 0 12px; }
   .cl-bag-head .cl-btn { min-height: 0; padding: 7px 16px; font-size: 14px; }
@@ -252,4 +252,5 @@ const useStyle = pageStyle(`
   .cl-bag .cl-look p { font-size: 13px; line-height: 1.3; }
   .cl-bag-does { margin-top: 8px; gap: 6px; }
 }
+@media (max-height: 540px) { .cl-bag { --cl-columns: var(--cl-across-low); --cl-rows: var(--cl-down-low); } }
 `)
