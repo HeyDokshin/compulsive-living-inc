@@ -80,8 +80,6 @@ export const READING_CSS = /* css */ `
   [data-size='narrow'] > .cl-sheet > .cl-heading { order: -2; }
   .cl-heading + .cl-frame > .cl-frame-in > .cl-look { display: flex; text-align: center; }
   .cl-heading + .cl-frame > .cl-frame-in > .cl-look .cl-look-thing { flex: none; height: 180px; }
-  .cl-sheet:has(> .cl-heading + .cl-frame > .cl-frame-in > .cl-look) { display: grid; grid-template: auto minmax(0, 1fr) / 38% minmax(0, 1fr); gap: 8px 12px; padding: 12px 14px; }
-  .cl-sheet:has(> .cl-heading + .cl-frame > .cl-frame-in > .cl-look) > .cl-heading { grid-column: 1 / -1; font-size: 21px; }
   .cl-side .cl-said { display: none; }
   .cl-read { padding: 16px 18px; gap: 12px; }
   .cl-read h2 { font-size: 20px; }
@@ -100,12 +98,15 @@ export const READING_CSS = /* css */ `
   .cl-head > .cl-heading { flex: none; font-size: 21px; }
   .cl-head > .cl-tabs { min-width: 0; }
   .cl-head ~ .cl-columns { gap: 12px; }
+  .cl-sheet:has(> .cl-heading + .cl-frame > .cl-frame-in > .cl-look) { display: grid; grid-template: auto minmax(0, 1fr) / 38% minmax(0, 1fr); gap: 8px 12px; padding: 12px 14px; }
+  .cl-sheet:has(> .cl-heading + .cl-frame > .cl-frame-in > .cl-look) > .cl-heading { grid-column: 1 / -1; font-size: 21px; }
   .cl-side .cl-said { display: none; }
   .cl-look { display: grid; grid-template-columns: 84px 1fr; align-content: start; justify-items: start; gap: 3px 14px; padding: 10px 14px; text-align: left; overflow: auto; scrollbar-width: none; }
   .cl-look-thing { grid-row: 1 / span 2; height: 84px; }
   .cl-look h2 { font-size: 18px; align-self: end; }
   .cl-look p { margin: 0; font-size: 13px; line-height: 1.35; }
   .cl-heading + .cl-frame > .cl-frame-in > .cl-look { display: flex; justify-content: center; text-align: center; }
+  .cl-heading + .cl-frame > .cl-frame-in > .cl-look h2 { align-self: auto; }
   .cl-look .cl-facts, .cl-look .cl-finds, .cl-look .cl-strip { grid-column: 1 / -1; width: 100%; justify-content: flex-start; }
   .cl-facts > span { min-height: 28px; padding: 2px 10px 2px 7px; font-size: 13px; }
   .cl-read { padding: 12px 18px; gap: 10px; }
