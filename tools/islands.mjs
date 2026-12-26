@@ -46,9 +46,8 @@ const ZONE = {
   heights: [168, 156, 148],
   dunes: [240, 224, 160],
 }
-const DIGITS = ['757', '262', '717', '713', '571', '747', '747', '711', '777', '757']
+/** The digits of a seed's number, three dots wide: a row of dots per figure. */
 const ROWS = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71122', '75757', '75717']
-void DIGITS
 
 const cfg = Config.parse({})
 const N = Number(opt.chunks) * 16

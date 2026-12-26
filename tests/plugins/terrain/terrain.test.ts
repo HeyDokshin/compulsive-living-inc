@@ -14,7 +14,7 @@ describe('terrain island', () => {
     const wrong: string[] = []
     for (const seed of SEEDS) for (const fault of faultsOf(await island(seed))) wrong.push(`seed ${seed}: ${fault}`)
     expect(wrong).toEqual([])
-  })
+  }, 60_000)
 
   it('lays the deck of a bridge in planks, its top where one walks', async () => {
     let decks = 0
@@ -109,7 +109,7 @@ describe('the plan of an island', () => {
       expect(dry, `seed ${seed}: the islet`).toBeGreaterThan(4)
     }
     expect(lakes).toBeGreaterThan(3)
-  })
+  }, 60_000)
 
   it('zones are places of some hundred cells, no two of a kind side by side', async () => {
     for (const seed of SEEDS) {

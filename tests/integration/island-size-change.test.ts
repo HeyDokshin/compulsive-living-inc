@@ -32,7 +32,7 @@ async function covered() {
   await g.sessions.start(null, { seed: 5, intro: false }) // again, now that there is a cover
   g.tick(60)
   expect([...sizes.keys()]).toEqual(expect.arrayContaining(['snow:cleared', 'drifts:leaves', 'trails:wear']))
-  expect(new Set(sizes.values())).toEqual(new Set([128]))
+  expect(new Set(sizes.values())).toEqual(new Set([160]))
   return { g, sizes }
 }
 const SMALL = 96

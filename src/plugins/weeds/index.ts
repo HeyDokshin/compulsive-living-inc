@@ -74,7 +74,7 @@ export default definePlugin({
       }
     }
 
-    const today = () => growToday(byCell.size, onLand(api, cfg.perDay), onLand(api, cfg.max))
+    const today = () => growToday(byCell.size, onLand(api.placement.land, cfg.perDay), onLand(api.placement.land, cfg.max))
 
     // days that went by inside a room: the island's world isn't loaded then, they grow on the way out
     let owed = 0
@@ -88,7 +88,7 @@ export default definePlugin({
     }
     api.events.on('session:started', () => {
       // (no data also when it could not be read: the weeds are there all the same)
-      if (!api.save.hasData && !byCell.size && onIsland()) grow(onLand(api, Math.min(cfg.start, cfg.max)), api.time.dayIndex)
+      if (!api.save.hasData && !byCell.size && onIsland()) grow(onLand(api.placement.land, Math.min(cfg.start, cfg.max)), api.time.dayIndex)
     })
     api.events.on('time:day', ({ dayIndex }) => morning(dayIndex))
     api.events.on('interior:changed', ({ id }) => {
@@ -135,7 +135,7 @@ export default definePlugin({
       description: 'Сорняки: сколько их (weeds grow N — вырастить ещё N)',
       usage: '[grow N]',
       run: ([what, n]) => {
-        if (what === 'grow') grow(Number(n ?? onLand(api, cfg.perDay)), api.time.dayIndex + byCell.size)
+        if (what === 'grow') grow(Number(n ?? onLand(api.placement.land, cfg.perDay)), api.time.dayIndex + byCell.size)
         return `сорняков: ${byCell.size}`
       },
     })

@@ -560,7 +560,7 @@ export default definePlugin({
     const service = api.services.get('items:inventory')
     const scatter = () => {
       for (const e of [...api.entities.query('item')]) api.entities.despawn(e)
-      scatterShells(api, onLand(api, cfg.shells), service)
+      scatterShells(api, onLand(api.placement.land, cfg.shells), service)
     }
     // First visit only: restored saves (and hot reloads) already have their items on the ground.
     if (!api.save.loaded && ![...api.entities.query('item')].length) scatter()

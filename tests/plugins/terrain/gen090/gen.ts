@@ -13,8 +13,9 @@ export { Config } from './genConfig'
 
 export const STEPS: ReadonlyArray<(ctx: WorldGenContext, cfg: Config) => void> = [shape, rivers, ponds, connect, surface, voxels]
 
-export function waterKindAt(t: Pick<TerrainData, 'land' | 'river'>, i: number): 'sea' | 'river' | 'pond' | null {
-  if (!t.land[i]) return 'sea'
-  if (!t.river[i]) return null
-  return t.river[i] === WATER_POND ? 'pond' : 'river'
+export function waterKindAt(t: Pick<TerrainData, 'land' | 'river'>, i: number): 'sea' | 'river' | 'pond' {
+  const r = t.river[i]
+  if (r === WATER_POND) return 'pond'
+  if (r) return 'river'
+  return t.land[i] ? 'pond' : 'sea'
 }

@@ -15,7 +15,7 @@ export function setupMornings(
     for (const e of [...api.entities.query('digSpot')]) api.entities.despawn(e)
     const w = api.world
     const rand = dayRandom(w.seed, api.time.dayIndex)
-    let left = onLand(api, cfg.digSpots)
+    let left = onLand(api.placement.land, cfg.digSpots)
     for (let tries = 0; tries < 3000 && left > 0; tries++) {
       const x = 3 + Math.floor(rand() * (w.sizeX - 6))
       const z = 3 + Math.floor(rand() * (w.sizeZ - 6))
@@ -39,7 +39,7 @@ export function setupMornings(
     const c = cfg.sticks
     const rand = dayRandom(api.world.seed ^ 0x571c, api.time.dayIndex)
     const under = on.homeTrees().sort((a, b) => a.transform.x - b.transform.x || a.transform.z - b.transform.z)
-    for (let n = Math.min(onLand(api, c.perDay), onLand(api, c.max) - sticksLying()); n > 0 && under.length; n--) {
+    for (let n = Math.min(onLand(api.placement.land, c.perDay), onLand(api.placement.land, c.max) - sticksLying()); n > 0 && under.length; n--) {
       const tree = under.splice(Math.floor(rand() * under.length), 1)[0]!
       const at = freeCellsAround(api, tree, on.blocked, 1, undefined, rand)[0]
       if (at) stickLook(api.services.get('items:inventory').spawnDrop(c.item, 1, at.x + 0.5, at.y, at.z + 0.5), rand())
@@ -50,6 +50,6 @@ export function setupMornings(
     dropSticks,
     stickLook,
     /** As many sticks lie about as there may be. */
-    littered: () => sticksLying() >= onLand(api, cfg.sticks.max),
+    littered: () => sticksLying() >= onLand(api.placement.land, cfg.sticks.max),
   }
 }

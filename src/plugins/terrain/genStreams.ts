@@ -1,6 +1,6 @@
 /** Fresh water of a plan (pure): falls off the hills, rivers winding to the sea and widening on the way, a lake, ponds. */
 import { clamp, smoothstep, smin, WATER_POND, WATER_RIVER } from './genConfig'
-import { disc, type Draft, fromKept, fromLow, fromRaised, fromSea, fromWater, inside, mark, pickCell, rounded } from './genDraft'
+import { disc, type Draft, fromKept, fromRaised, fromSea, fromWater, inside, mark, pickCell, rounded } from './genDraft'
 import { Counts } from './genGrid'
 
 interface Cell {
@@ -298,6 +298,3 @@ export function lowSpring(d: Draft): Cell | null {
     return Math.min(sea[i]!, 30) / 30 + d.rng() * 0.4
   })
 }
-
-/** How far the top of a hill is from its cliffs: is there a hill for a spring this wide at all? */
-export const widestHill = (d: Draft) => fromLow(d).reduce((a, b, i) => (d.stacks[i] ? a : Math.max(a, b)), 0)

@@ -140,6 +140,7 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/desktop/` | `npm run app`: the macOS app |
 | `tools/profile.mjs` | `npm run profile`: measure performance |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
+| `tools/islands.mjs` | the islands of many seeds side by side as maps, made without starting the game |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
 | `tools/size.mjs` | compares build sizes |
 | `tools/e2e-shares.mjs` | shares the browser tests out among GitHub's runners by how long each takes |

@@ -241,7 +241,7 @@ export default definePlugin({
       const rand = seededRandom(api.world.seed ^ 0xf10e)
       const all = species.all()
       if (!all.length) return
-      const patches = onLand(api, cfg.wildPatches)
+      const patches = onLand(api.placement.land, cfg.wildPatches)
       for (let p = 0, tries = 0; p < patches && tries < 800; tries++) {
         const cx = 6 + Math.floor(rand() * (api.placement.sizeX - 12))
         const cz = 6 + Math.floor(rand() * (api.placement.sizeZ - 12))
