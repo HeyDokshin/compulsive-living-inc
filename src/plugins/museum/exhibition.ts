@@ -58,6 +58,7 @@ export function exhibition(
   stands: (id: string) => StandDef | undefined,
   /** Who is at a cell of a case, one round after another. */
   who: (of: string, cell: number) => readonly Item[],
+  plaque: string,
 ): Exhibition {
   const T = api.render.three
   const now = { uClock: { value: 0 }, uLit: { value: cfg.tankLight.day } }
@@ -67,7 +68,8 @@ export function exhibition(
   const fish: FishHere[] = []
   const fishWall: Array<Side | null> = []
   const sitters: Sitter[] = []
-  const rigs: Array<{ object: Obj; paint?: string }> = []
+  // (their shadows would cost as much as they do, and are hardly to be seen)
+  const rigs: Array<{ object: Obj; paint?: string; shadow: false }> = []
   const finds: Array<{ wall: Side | null; item: Item; most: number; at: Omit<Thing, 'model' | 'scale'> }> = []
   const lamps: Array<{ wall: Side | null; x: number; y: number; z: number }> = []
 
@@ -111,7 +113,7 @@ export function exhibition(
     const object = api.render.models.rig(item.model)
     object.scale.setScalar(size)
     root.add(object)
-    rigs.push({ object, paint: item.here ? undefined : p.stand.missing })
+    rigs.push({ object, paint: item.here ? undefined : p.stand.missing, shadow: false })
     let trunk: Sitter['trunk'] = null
     if (perch?.trunk) {
       const [tu, tv, thick] = perch.trunk
@@ -162,6 +164,7 @@ export function exhibition(
     const stand = standOf(def.stand)
     const place = built.place(run, stand)
     if (stand.glass || stand.ground || stand.cabinet || stand.things.length) built.fill(place)
+    built.label(place, plaque)
     for (const { at, lamp } of stand.things)
       if (lamp)
         for (const [u, up, v] of at) {

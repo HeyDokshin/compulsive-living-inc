@@ -89,12 +89,12 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
           float haze = 1.0 - exp(-leaves(vAt, back, vLow, vHigh) * 0.13);
           float facing = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
           // (a tank's own light brings its colours out)
-          vec3 own = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.3);
-          vec3 lit = outgoingLight * 0.8 + max(own, 0.0) * uLit * (0.34 + 0.45 * web(vAt.xz) * smoothstep(-0.1, 0.8, vBack));
+          vec3 own = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.55);
+          vec3 lit = outgoingLight * 0.5 + max(own, 0.0) * uLit * (0.6 + 0.45 * web(vAt.xz) * smoothstep(-0.1, 0.8, vBack));
           lit += vec3(0.7, 0.9, 1.0) * uLit * pow(1.0 - facing, 3.0) * 0.06;
           lit = mix(lit, vDeep * (0.5 + 0.6 * uLit), haze * 0.8);
           // one that is not here yet: its shape, a shade darker than the water
-          vec3 shape = vDeep * (0.34 + 0.2 * uLit + 0.16 * pow(1.0 - facing, 2.0));
+          vec3 shape = vDeep * (0.12 + 0.12 * uLit + 0.14 * pow(1.0 - facing, 2.0));
           outgoingLight = mix(shape, lit, vHere);
         }
         #include <opaque_fragment>`,

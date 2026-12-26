@@ -16,7 +16,7 @@ export interface LayoutDef extends RegistryEntry {
   /** Floor block per layout character ('.' = default). */
   floors: Record<string, string>
   blocks: { wall: string; pedestal: string; desk: string }
-  props: { placard: string; plant: string; lamp: string; bench: string; desk: Array<{ model: string; at: [number, number, number] }> }
+  props: { plaque: string; plant: string; lamp: string; bench: string; desk: Array<{ model: string; at: [number, number, number] }> }
   /** What the rooms kit takes for this hall as it is: its light after dark, its own air, its dressing, more wall lamps (cells of `rows`). */
   room: { night?: Spec['night']; mood?: Spec['mood']; dressing?: Spec['dressing']; lamps?: Array<[number, number]> }
   curator: string
@@ -54,7 +54,7 @@ export const LayoutSchema = z.looseObject({
     .prefault({}),
   props: z
     .object({
-      placard: z.string().default('museum:placard'),
+      plaque: z.string().default('museum:plaque'),
       plant: z.string().default('museum:plant'),
       lamp: z.string().default('museum:lamp'),
       bench: z.string().default('museum:bench'),

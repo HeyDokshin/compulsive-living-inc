@@ -16,6 +16,8 @@ export const HallConfig = z
     tankLight: z.object({ day: z.number().min(0).max(2).default(0.8), night: z.number().min(0).max(2).default(0.7) }).prefault({}),
     /** The light they throw on the floor: how far (blocks), how strongly. */
     thrown: z.object({ reach: z.number().min(0).max(4).default(2), strength: z.number().min(0).max(2).default(0.55) }).prefault({}),
+    /** A tank with less glass than this throws none. */
+    lowGlass: z.number().min(0).max(4).default(1.2).meta({ label: 'low tank', step: 0.05 }),
     /** What stands against a wall, higher than this, goes out of sight with it when the wall is cut low. */
     lowCase: z.number().min(0).max(3).default(1.3).meta({ label: 'low case', step: 0.05 }),
     /** An insect that walks about: a turn of its round takes this long (s). */

@@ -156,7 +156,7 @@
         { at: [0.6, 0.12, 0.7, 20, 1], on: 'museum:lily', palette: { p: '#fff4f0' }, top: 0.03, wide: 0.27 },
         { at: [1.6, 0.12, 0.9, -20, 1.1], on: 'museum:lily', palette: { p: '#fff4f0' }, top: 0.03, wide: 0.27 },
         { at: [2.4, 0.12, 1.1, 30, 1], on: 'museum:lily', palette: { p: '#fff4f0' }, top: 0.03, wide: 0.27 },
-        { at: [0.65, 0, 1.45, -10, 1.15], on: 'museum:slab', palette: { s: '#ecd9a8', m: '#c9b98a' }, top: 0.16 },
+        { at: [0.65, 0, 1.45, -10, 1.15], on: 'museum:slab', palette: { s: '#a08c68', m: '#7f9a5c' }, top: 0.16 },
       ],
     },
 

@@ -260,6 +260,7 @@ export function setupHall(
       area(),
       (id) => stands.get(id),
       (of, cell) => itemsOf(show.at(of, cell)),
+      l.props.plaque,
     )
     stuff ??= furniture(api, cfg, l, p, area())
   }

@@ -33,10 +33,13 @@ export interface TogetherThing {
   object: Object3D
   /** All of it in this one colour: the shape of one that is not here. */
   paint?: string
+  /** It throws a shadow (by default as its parts do). */
+  shadow?: boolean
 }
 
 interface Part {
   mesh: Mesh
+  shadow: boolean
   paint: Color | null
   /** Its first bone, and how many it has. */
   from: number
@@ -165,13 +168,13 @@ export function mergeParts(parts: readonly Part[], sheet?: { size: readonly [num
 /** Put what draws them into `group` (which stays where the world's corner is) and stop drawing them one by one; returns how to free it. */
 export function drawTogether(uniforms: SceneUniforms, group: Group, things: readonly TogetherThing[]): () => void {
   const by = new Map<Material | string, Part[]>()
-  for (const { object, paint } of things) {
+  for (const { object, paint, shadow } of things) {
     const color = paint ? new Color(paint) : null
     object.traverse((o) => {
       if (!(o instanceof Mesh) || Array.isArray(o.material)) return
       const wing = o.geometry.userData.wing as string | undefined
       const key = wing && pictureOf(o) ? wing : o.material
-      const part = { mesh: o, paint: color, from: 0, bones: o instanceof SkinnedMesh ? o.skeleton.bones.length : 1 }
+      const part = { mesh: o, shadow: shadow ?? (o.castShadow && !color), paint: color, from: 0, bones: o instanceof SkinnedMesh ? o.skeleton.bones.length : 1 }
       const parts = by.get(key)
       if (parts) parts.push(part)
       else by.set(key, [part])
@@ -210,7 +213,7 @@ export function drawTogether(uniforms: SceneUniforms, group: Group, things: read
     mesh.bind(skeleton, new Matrix4())
     mesh.frustumCulled = false
     mesh.receiveShadow = true
-    mesh.castShadow = parts.some((p) => p.mesh.castShadow && !p.paint) && !(material.alphaTest > 0)
+    mesh.castShadow = parts.some((p) => p.shadow) && !(material.alphaTest > 0)
     castAs(mesh, 'skinned')
     group.add(mesh)
     // (out of every camera's layers, still moved with what it hangs on)

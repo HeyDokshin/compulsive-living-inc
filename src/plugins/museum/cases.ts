@@ -35,6 +35,11 @@ const RAIL = 0.05
 const CLEAR: Rgb = [0.86, 0.96, 1]
 /** Walls of a tank and the bed show no nearer to its edge than this. */
 const INSET = 0.03
+/** A plate for so many blocks of a case; its half height. */
+const PLATES = 5
+const PLATE = 0.1
+/** Light painted on the floor lies this far over it. */
+const OVER = 0.012
 
 export interface Cases {
   place(run: Run, stand: StandDef): Place
@@ -44,6 +49,8 @@ export interface Cases {
   fill(p: Place): void
   /** One more thing standing in it. */
   add(p: Place, thing: Thing): void
+  /** Brass plates along its plinth, with a few words about who lives there. */
+  label(p: Place, model: string): void
   /** Everything is built: put it into the scene. */
   finish(): void
   update(low: (side: Side) => boolean): void
@@ -206,17 +213,26 @@ export function cases(api: PluginApi, cfg: HallConfig, origin: { x: number; z: n
         box,
       )
     }
-    // its light on the floor before it (all round it, if it stands by itself)
+    if (stand.glass < cfg.lowGlass) return
+    // its light on the floor before it (all round it, if it stands by itself), fading outwards
     const { reach, strength } = cfg.thrown
     const lit: Rgb = [near[0] * strength, near[1] * strength, near[2] * strength]
     const none: Rgb = [0, 0, 0]
-    const over = 0.012 - (p.at(0, 0, 0)[1] - F)
     const t = forms(null, 'thrown')
-    t.quad(p.at(0, over, deep + reach), p.at(long, over, deep + reach), p.at(long, over, deep), p.at(0, over, deep), [none, none, lit, lit])
-    if (wall) return
-    t.quad(p.at(long, over, -reach), p.at(0, over, -reach), p.at(0, over, 0), p.at(long, over, 0), [none, none, lit, lit])
-    t.quad(p.at(long + reach, over, deep), p.at(long + reach, over, 0), p.at(long, over, 0), p.at(long, over, deep), [none, none, lit, lit])
-    t.quad(p.at(-reach, over, 0), p.at(-reach, over, deep), p.at(0, over, deep), p.at(0, over, 0), [none, none, lit, lit])
+    const us = [-reach, 0, long, long + reach]
+    const vs = [-reach, 0, deep, deep + reach]
+    for (let i = 0; i < 3; i++)
+      for (let k = wall ? 2 : 0; k < 3; k++) {
+        if (i === 1 && k === 1) continue
+        const at = (a: number, b: number) => p.at(us[a]!, OVER, vs[b]!)
+        const of = (a: number, b: number) => (a % 3 && b % 3 ? lit : none)
+        // (split so that the bright corner keeps its fade)
+        const turn = (i === 0) === (k === 0)
+        const at4 = [at(i, k + 1), at(i + 1, k + 1), at(i + 1, k), at(i, k)] as const
+        const of4 = [of(i, k + 1), of(i + 1, k + 1), of(i + 1, k), of(i, k)] as const
+        if (turn) t.quad(at4[1], at4[2], at4[3], at4[0], [of4[1], of4[2], of4[3], of4[0]])
+        else t.quad(...at4, [...of4])
+      }
   }
 
   const fill: Cases['fill'] = (p) => {
@@ -295,6 +311,15 @@ export function cases(api: PluginApi, cfg: HallConfig, origin: { x: number; z: n
       return make(stand, wallOf(stand, run.wall), run.rotY, long, deep, place, F + floor)
     },
     fill,
+    label(p, model) {
+      const plates = Math.max(1, Math.round(p.long / PLATES))
+      const list = dry.get(null) ?? []
+      dry.set(null, list)
+      for (let i = 0; i < plates; i++) {
+        const [x, y, z] = p.at((p.long * (i + 0.5)) / plates, p.stand.high / 2 - PLATE, p.deep - 0.02)
+        list.push({ model, x, y, z, rotY: p.rotY })
+      }
+    },
     finish() {
       const into = (wall: Side | null): Obj => {
         if (!wall) return root
