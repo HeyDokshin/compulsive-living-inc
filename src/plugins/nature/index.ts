@@ -259,9 +259,9 @@ export default definePlugin({
       const today = api.time.dayIndex
       // The plan knows the land; what stands on it by now (buildings, the player) it doesn't. Heights
       // come from the actual world (a loaded island may differ from a fresh generation).
-      const ground = (x: number, z: number) => api.placement.fits(x, z, { ground: ['#core:grassland'] })
+      const ground = (x: number, z: number, shore = false) => api.placement.fits(x, z, { ground: ['#core:grassland'], shore })
       for (const p of planned.trees) {
-        const y = ground(p.x, p.z)
+        const y = ground(p.x, p.z, p.shore)
         if (y !== null) trees.grow(p.kind, { x: p.x, y, z: p.z }, p)
       }
       wood.lay(planned.wood)

@@ -441,4 +441,21 @@ describe('saves of older versions', () => {
     const old = { species: 'garden:tulip', color: 'red', watered: 3, planted: 2 }
     expect(def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old))))).toEqual({ ...old, wild: false })
   })
+
+  it('nature: a tree from before there were old ones is the tree it was', () => {
+    const g = fakeGame()
+    const defs: Record<string, { schema: { parse(v: unknown): unknown }; opts?: { version?: number; migrations?: Record<number, (d: unknown) => unknown> } }> =
+      {}
+    Object.assign(g.api, {
+      testing: false,
+      save: { hasData: true, register: () => {} },
+      config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+      components: { define: (name: string, schema: never, opts?: never) => void (defs[name] = { schema, opts }) },
+    })
+    g.load(nature as never)
+    const def = defs.tree!
+    expect(def.opts?.version).toBe(2)
+    const old = { kind: 'nature:oak', stage: 2, fruit: 1, fruitDay: 3, growDay: 12, wood: 2, woodDay: 4, native: true }
+    expect(def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old))))).toEqual(old)
+  })
 })

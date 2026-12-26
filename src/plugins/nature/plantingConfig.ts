@@ -49,7 +49,7 @@ export const Planting = z
     /** (in rows: `rows`) */
     orchard: place({ per1000: 0 }),
     wetland: place({ per1000: 9, grove: 5, apart: 1.8, logs: 2 }),
-    heights: place({ per1000: 11, grove: 6, apart: 1.8, stumps: 1 }),
+    heights: place({ per1000: 14, grove: 6, apart: 1.8, stumps: 1 }),
     dunes: place({ per1000: 5, grove: 3, apart: 1.8, drift: 6 }),
     /** The green keeps its middle open: its trees stand this near its edge (cells). */
     rim: z.number().int().min(0).max(12).default(3).meta({ step: 1 }),
@@ -61,6 +61,8 @@ export const Planting = z
     /** An island has at least so many fruit trees, those its orchards lack in groves of so many in the meadows. */
     fruitPer1000: z.number().min(0).max(20).default(2.6).meta({ label: 'fruit trees per 1000 cells', step: 0.1 }),
     fruitGrove: z.number().int().min(1).max(20).default(6).meta({ label: 'fruit trees in a grove', step: 1 }),
+    /** What lies there has sunk so far into the ground (blocks). */
+    sunk: z.number().min(0).max(0.3).default(0.06).meta({ step: 0.01 }),
     /** Stumps and logs keep so many cells off any building. */
     offHouses: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
     /** An orchard: a tree every so many cells along a row (one more between rows), how often one is a step off its place, and missing. */

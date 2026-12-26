@@ -3,8 +3,8 @@
  * waterfall, fewer on the soft banks of a wetland, and loose groups on open rocky ground. An island from before there
  * were zones keeps the stones it had. Pure.
  */
-import { cellHash, SIDES } from './hash'
-import { clusterAt, reaches, rock, type Ground, type Lay, type RockSite } from './sites'
+import { cellHash, noise, SIDES } from './hash'
+import { reaches, rock, type Ground, type Lay, type RockSite } from './sites'
 import { spare } from './cliffs'
 
 /** Shares of the usual for stones at banks and under cliffs, and the chance per cell of a loose group. */
@@ -66,14 +66,17 @@ const BESIDE = 410
 /** A loose stone's own streams begin here (`rock` adds to them), and its number among those of its cell. */
 export const LOOSE = 100
 /** Groups keep this far apart (cells). */
-const APART = 3
+const APART = 1
+/** They come in outcrops: how large those are (per block), and over which of its noise there is one. */
+const OUTCROP = 0.11
+const FROM = 0.5
 
 /** How much a cell wants to have a loose group (0: it does not): open level ground, all of it walked on, round it. */
-function wants(g: Ground, { seed, rules }: Lay, x: number, z: number): number {
+function wants(g: Ground, { seed }: Lay, x: number, z: number): number {
   if (x < 2 || z < 2 || x >= g.sizeX - 2 || z >= g.sizeZ - 2) return 0
   const i = x + z * g.sizeX
   const chance = g.place!.loose[i]!
-  if (!chance || cellHash(x, z, JOINS, seed) >= chance * clusterAt(x, z, seed, rules) ** 2) return 0
+  if (!chance || cellHash(x, z, JOINS, seed) >= chance * Math.min(1, Math.max(0, noise(x * OUTCROP + 83, z * OUTCROP - 47, seed) - FROM) * 5)) return 0
   const low = g.land[i]!
   for (let dz = -1; dz <= 1; dz++)
     for (let dx = -1; dx <= 1; dx++) {
@@ -105,7 +108,7 @@ export function looseGroup(g: Ground, lay: Lay, x: number, z: number, out: RockS
     s.bars = bars
     out.push(s)
   }
-  const size = r.cliffSize * (1 - h(SIZE) * r.sizeJitter)
+  const size = r.looseSize * (1 - h(SIZE) ** 2 * r.sizeJitter)
   put(0, x + 0.5, z + 0.5, size, Math.min(0.5, size * 0.46))
   const more = 1 + Math.floor(h(COUNT) * 3)
   const from = h(TURN) * SIDES.length

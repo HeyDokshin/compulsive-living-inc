@@ -34,7 +34,7 @@ export function setupWood(api: PluginApi, cfg: Config, on: { size: () => TreeSiz
         // (its own way round, and not quite square to the cells)
         transform: {
           x: x + (wide ? 1 : 0.5),
-          y,
+          y: y - cfg.planting.sunk,
           z: z + (wide ? 0.5 : 1),
           rotY: (wide ? 0 : Math.PI / 2) + (turn < 0.5 ? Math.PI : 0) + (cellRandom(x, z, 6) - 0.5) * 0.3,
         },

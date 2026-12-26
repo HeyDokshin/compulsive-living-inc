@@ -13,16 +13,17 @@ export const Config = z.object({
     .object({
       green: place(0.8, 0.8),
       meadow: place(0.8, 1),
-      wood: place(0.9, 1.3, 0.006),
+      wood: place(0.9, 1.3, 0.03),
       orchard: place(0.7, 0.8),
       /** (soft banks, for the reeds and irises) */
       wetland: place(0.4, 0.8),
-      heights: place(1.2, 1.7, 0.05),
+      heights: place(1.2, 1.7, 0.28),
       dunes: place(1, 1),
     })
     .prefault({}),
-  looseOnRock: z.number().min(0).max(20).default(4).meta({ label: 'loose stones on bare rock', step: 0.5 }),
-  about: z.object({ falls: about(1.6, 1.8, 2, 0.05), ravine: about(1, 1.5, 1.8, 0.02), spring: about(1.2, 1.6, 1.5, 0.04) }).prefault({}),
+  looseSize: z.number().min(0.3).max(1.44).default(1.42).meta({ label: 'loose stone', step: 0.02 }),
+  looseOnRock: z.number().min(0).max(20).default(1.8).meta({ label: 'loose stones on bare rock', step: 0.5 }),
+  about: z.object({ falls: about(1.6, 1.8, 2, 0.12), ravine: about(1, 1.5, 1.8, 0.05), spring: about(1.2, 1.6, 1.5, 0.1) }).prefault({}),
   /** Chance of a rock per bank side: under a raised bank, along a level grassy shore, on a beach. */
   raisedBank: z.number().min(0).max(1).default(0.62).meta({ label: 'raised bank', step: 0.01 }),
   shore: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),

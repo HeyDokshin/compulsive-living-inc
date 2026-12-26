@@ -86,7 +86,7 @@ export function growWild(g: MeadowGround, x: number, z: number, seed: number, r:
   if (ring && r.mushrooms && lawn) ringOf(ring, x, z, y, seed, r.mushrooms, push)
   if (moss > 0) {
     // (thickest on bare stone, and in the damp under a wall)
-    const chance = moss * density * (lawn ? 0.55 : 1.9) * (wall ? 2 : 1) * (0.5 + lies)
+    const chance = moss * density * (lawn ? 0.55 : 1.2) * (wall ? 2 : 1) * (0.5 + lies)
     const n = (hash(x, z, 230, seed) < chance ? 1 : 0) + (hash(x, z, 231, seed) < chance * 0.6 ? 1 : 0)
     for (let k = 0; k < n; k++)
       push(
@@ -99,6 +99,8 @@ export function growWild(g: MeadowGround, x: number, z: number, seed: number, r:
         hash(x, z, 244 + k, seed),
       )
   }
+  // (all the rest has its roots in earth)
+  if (!lawn) return
   if (fern > 0) {
     const chance = fern * density * (wall ? 2.2 : trunk ? 1.7 : 1) * Math.max(0, lies * 2.4 - 0.45)
     const n = (hash(x, z, 250, seed) < chance ? 1 : 0) + (hash(x, z, 251, seed) < chance * 0.45 ? 1 : 0)
@@ -116,7 +118,7 @@ export function growWild(g: MeadowGround, x: number, z: number, seed: number, r:
   if (p.mushrooms && r.mushrooms && hash(x, z, 270, seed) < p.mushrooms * r.mushrooms * (trunk ? 4 : wall ? 2 : 1))
     push(Kind.Mushroom, at(0, 271), y, at(2, 272), turn(273), 0.75 + 0.6 * hash(x, z, 274, seed), patch(x * 0.09 + 11, z * 0.09, seed))
   // irises stand at the brink of the water, gone with the first snow
-  if (iris > 0 && (wetX || wetZ) && r.withered === undefined && lawn) {
+  if (iris > 0 && (wetX || wetZ) && r.withered === undefined) {
     const chance = iris * density * Math.max(0, lies * 2.2 - 0.3)
     const n = (hash(x, z, 280, seed) < chance ? 1 : 0) + (hash(x, z, 281, seed) < chance * 0.7 ? 1 : 0)
     const hue = patch(x * 0.05 + 200, z * 0.05 + 40, seed)

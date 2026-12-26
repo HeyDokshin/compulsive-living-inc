@@ -19,6 +19,8 @@ export interface Ground {
   stand(x: number, z: number): number
   /** May a tree stand there: on grass, off the brink? */
   soil(x: number, z: number): boolean
+  /** …or at the very brink, where there is no more room: is it grass at all? */
+  grass(x: number, z: number): boolean
   /** Is it dry sand? */
   sand(x: number, z: number): boolean
 }
@@ -30,6 +32,8 @@ export interface PlannedTree {
   kind: string
   /** Hundreds of years old, and as big. */
   old?: boolean
+  /** The tree of an islet: it may stand right by the water. */
+  shore?: boolean
 }
 
 /** Something wooden that lies there (a prefab), `along` the x or the z axis. */
@@ -115,7 +119,7 @@ export function plant(g: Ground, rules: PlantingRules, kinds: readonly TreeKind[
   const put = (x: number, z: number, kind: string | undefined, old = false) => {
     if (!kind) return
     stood.add(x + z * sizeX)
-    trees.push({ x, y: g.stand(x, z), z, kind, ...(old ? { old } : {}) })
+    trees.push({ x, y: g.stand(x, z), z, kind, ...(old ? { old } : {}), ...(g.soil(x, z) ? {} : { shore: true }) })
   }
 
   // what the landmarks are known by comes first: the rest makes room for it
@@ -242,9 +246,10 @@ function spotAt(g: Ground, l: { kind: string; x: number; z: number; r: number })
   for (let z = Math.floor(l.z - reach); z <= l.z + reach; z++)
     for (let x = Math.floor(l.x - reach); x <= l.x + reach; x++) {
       const far = Math.hypot(x - l.x, z - l.z)
-      if (far > reach || !g.soil(x, z)) continue
+      if (far > reach || !g.grass(x, z)) continue
       if (l.kind === 'stacks' && g.zones.zoneAt(x, z)) continue
-      const s = (l.kind === 'stacks' ? g.stand(x, z) * 100 : 0) - far
+      // (off the brink if there is any ground that is: an islet may be all brink)
+      const s = (l.kind === 'stacks' ? g.stand(x, z) * 100 : 0) + (g.soil(x, z) ? 50 : 0) - far
       if (s > score) ((score = s), (best = { x, z }))
     }
   return best

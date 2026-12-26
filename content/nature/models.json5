@@ -200,8 +200,8 @@
   { id: 'nature:stump', mesh: { file: 'nature:trees', node: 'stump', lod: 'stump_lod', size: 8, bark: true, bright: 2 } },
   // Wood that lies on the ground, 16 voxels a block: fallen logs (bark, paler ends with a ring, moss on top, shelves of
   // mushrooms) and driftwood washed smooth and grey
-  { id: 'nature:log', scale: 0.0625, palette: { b: '#7d5d43', w: '#d9b482', r: '#a97c4e', m: '#7fa552' },
-    made: { of: { b: 'bark', w: 'wood', r: 'wood', m: 'cloth' }, shapes: [
+  { id: 'nature:log', scale: 0.0625, palette: { b: '#7d5d43', w: '#d9b482', r: '#a97c4e', m: '#6f9440' },
+    made: { of: { b: 'bark', w: 'wood', r: 'wood', m: 'plain' }, shapes: [
       { is: 'turned', key: 'b', at: [-17, 4.2, 0], along: [34, 0.5, 0.8], profile: [[5.5, 0], [5.0, 5], [4.75, 14], [4.9, 24], [4.5, 34]], smooth: true, edge: 0.15, sides: 14, ribs: { count: 9, depth: 0.07 } },
       { is: 'turned', key: 'w', at: [-16.9, 4.2, 0], along: [-34, -0.5, -0.8], profile: [[4.9, 0], [4.7, 0.22], [0, 0.22]], edge: 0, sides: 14 },
       { is: 'turned', key: 'r', at: [-17.05, 4.2, 0], along: [-34, -0.5, -0.8], profile: [[2.9, 0], [2.75, 0.16], [1.7, 0.16], [1.5, 0]], edge: 0, sides: 14 },
@@ -209,18 +209,28 @@
       { is: 'turned', key: 'r', at: [17.05, 4.7, 0.8], along: [34, 0.5, 0.8], profile: [[2.4, 0], [2.25, 0.16], [1.3, 0.16], [1.1, 0]], edge: 0, sides: 14 },
       { is: 'tube', key: 'b', path: [[6, 7.5, 1], [8, 11, 2.6], [9, 13.4, 4]], r: [1.9, 1.35, 1.1], sides: 9 },
       { is: 'turned', key: 'w', at: [9, 13.3, 4], along: [1, 2.4, 1.4], profile: [[1.0, 0], [0.95, 0.2], [0, 0.2]], edge: 0, sides: 9 },
-      { is: 'turned', key: 'm', at: [-7, 8.2, -0.4], profile: [[4.6, -0.6], [3.9, 0.5], [2, 1.05], [0, 1.2]], smooth: true, edge: 0, sides: 14, oval: [1.5, 1], ribs: { count: 7, depth: 0.12 } },
+      { is: 'turned', key: 'm', at: [-8.5, 8.6, -0.6], profile: [[3.0, -1.2], [2.79, -0.22], [1.65, 0.52], [0, 0.75]], smooth: true, edge: 0, sides: 13, oval: [1.35, 1] },
+      { is: 'turned', key: 'm', at: [-5, 8.7, 0.6], profile: [[2.5, -1.12], [2.33, -0.21], [1.38, 0.49], [0, 0.7]], smooth: true, edge: 0, sides: 13, oval: [1.3, 1] },
+      { is: 'turned', key: 'm', at: [-11.8, 8.8, 0.5], profile: [[1.7, -0.88], [1.58, -0.17], [0.94, 0.39], [0, 0.55]], smooth: true, edge: 0, sides: 13, oval: [1.2, 1] },
+      { is: 'turned', key: 'm', at: [-2.2, 8.7, -0.4], profile: [[1.6, -0.8], [1.49, -0.15], [0.88, 0.35], [0, 0.5]], smooth: true, edge: 0, sides: 13, oval: [1.4, 1] },
     ] } },
-  { id: 'nature:log_mossy', scale: 0.0625, palette: { b: '#6b5140', w: '#c9a377', r: '#94694a', m: '#7da34e', n: '#94b761', c: '#e39a52', u: '#f4e2c4' },
-    made: { of: { b: 'bark', w: 'wood', r: 'wood', m: 'cloth', n: 'cloth', c: 'leather', u: 'leather' }, shapes: [
+  { id: 'nature:log_mossy', scale: 0.0625, palette: { b: '#6b5140', w: '#c9a377', r: '#94694a', m: '#66893b', n: '#7f9f48', c: '#e39a52', u: '#f4e2c4' },
+    made: { of: { b: 'bark', w: 'wood', r: 'wood', m: 'plain', n: 'plain', c: 'leather', u: 'leather' }, shapes: [
       { is: 'turned', key: 'b', at: [-16, 4.3, 0.5], along: [32, -0.2, -1], profile: [[5.0, 0], [5.3, 9], [4.9, 20], [5.4, 32]], smooth: true, edge: 0.15, sides: 14, ribs: { count: 8, depth: 0.08 } },
       { is: 'turned', key: 'w', at: [-15.9, 4.3, 0.5], along: [-32, 0.2, 1], profile: [[4.45, 0], [4.25, 0.22], [0, 0.22]], edge: 0, sides: 14 },
       { is: 'turned', key: 'r', at: [-16.05, 4.3, 0.5], along: [-32, 0.2, 1], profile: [[2.6, 0], [2.45, 0.16], [1.5, 0.16], [1.3, 0]], edge: 0, sides: 14 },
       { is: 'turned', key: 'w', at: [15.9, 4.1, -0.5], along: [32, -0.2, -1], profile: [[4.8, 0], [4.6, 0.22], [0, 0.22]], edge: 0, sides: 14 },
       { is: 'turned', key: 'r', at: [16.05, 4.1, -0.5], along: [32, -0.2, -1], profile: [[2.8, 0], [2.65, 0.16], [1.6, 0.16], [1.4, 0]], edge: 0, sides: 14 },
       // the moss lies over its back and hangs a little down the sides
-      { is: 'turned', key: 'm', at: [-5, 8.0, 0.2], profile: [[5.0, -1.4], [4.5, 0.4], [2.6, 1.3], [0, 1.5]], smooth: true, edge: 0, sides: 16, oval: [1.75, 0.95], ribs: { count: 9, depth: 0.12 } },
-      { is: 'turned', key: 'n', at: [7.5, 8.1, -0.6], profile: [[4.4, -1.3], [3.9, 0.3], [2.2, 1.1], [0, 1.25]], smooth: true, edge: 0, sides: 16, oval: [1.5, 0.95], ribs: { count: 7, depth: 0.14 } },
+      { is: 'turned', key: 'm', at: [-8, 8.9, 0.8], profile: [[3.2, -1.28], [2.98, -0.24], [1.76, 0.56], [0, 0.8]], smooth: true, edge: 0, sides: 13, oval: [1.3, 1] },
+      { is: 'turned', key: 'm', at: [-4, 8.8, -0.6], profile: [[3.4, -1.52], [3.16, -0.28], [1.87, 0.66], [0, 0.95]], smooth: true, edge: 0, sides: 13, oval: [1.35, 1] },
+      { is: 'turned', key: 'm', at: [-0.6, 8.9, 1.1], profile: [[2.3, -1.12], [2.14, -0.21], [1.26, 0.49], [0, 0.7]], smooth: true, edge: 0, sides: 13, oval: [1.2, 1] },
+      { is: 'turned', key: 'm', at: [-11.8, 8.8, -0.2], profile: [[2.0, -0.96], [1.86, -0.18], [1.1, 0.42], [0, 0.6]], smooth: true, edge: 0, sides: 13, oval: [1.25, 1] },
+      { is: 'turned', key: 'm', at: [-5.5, 7.3, 3.6], profile: [[1.9, -1.12], [1.77, -0.21], [1.04, 0.49], [0, 0.7]], smooth: true, edge: 0, sides: 13, oval: [1.2, 1] },
+      { is: 'turned', key: 'n', at: [6.6, 8.8, -0.4], profile: [[2.9, -1.28], [2.7, -0.24], [1.59, 0.56], [0, 0.8]], smooth: true, edge: 0, sides: 13, oval: [1.4, 1] },
+      { is: 'turned', key: 'n', at: [10.2, 9.0, 0.5], profile: [[2.1, -1.04], [1.95, -0.2], [1.16, 0.45], [0, 0.65]], smooth: true, edge: 0, sides: 13, oval: [1.25, 1] },
+      { is: 'turned', key: 'n', at: [3.6, 8.8, 0.4], profile: [[1.6, -0.88], [1.49, -0.17], [0.88, 0.39], [0, 0.55]], smooth: true, edge: 0, sides: 13, oval: [1.2, 1] },
+      { is: 'turned', key: 'n', at: [8, 7.4, 3.4], profile: [[1.5, -0.88], [1.4, -0.17], [0.83, 0.39], [0, 0.55]], smooth: true, edge: 0, sides: 13, oval: [1.3, 1] },
       // shelves of mushrooms on the side seen
       { is: 'turned', key: 'c', at: [1.5, 5.6, 4.6], profile: [[2.5, 0], [2.3, 0.6], [1.1, 1.25], [0, 1.4]], smooth: true, edge: 0, sides: 14 },
       { is: 'turned', key: 'u', at: [1.5, 5.6, 4.6], profile: [[0, -0.5], [1.4, -0.4], [2.4, 0]], smooth: true, edge: 0, sides: 14 },
@@ -229,14 +239,14 @@
       { is: 'turned', key: 'c', at: [-1.4, 3.9, 4.9], profile: [[1.6, 0], [1.45, 0.45], [0.7, 0.85], [0, 0.95]], smooth: true, edge: 0, sides: 12 },
       { is: 'turned', key: 'u', at: [-1.4, 3.9, 4.9], profile: [[0, -0.35], [0.9, -0.25], [1.5, 0]], smooth: true, edge: 0, sides: 12 },
     ] } },
-  { id: 'nature:driftwood', scale: 0.0625, palette: { g: '#b9aa95', d: '#9a8a76' },
+  { id: 'nature:driftwood', scale: 0.0625, palette: { g: '#dcd2c2', d: '#c3b7a4' },
     made: { of: { g: 'wood', d: 'wood' }, shapes: [
       { is: 'tube', key: 'g', path: [[-15, 1.0, 1.5], [-9, 2.4, -1], [-1, 2.7, 0.4], [7, 2.0, 2], [15, 2.6, -0.6]], r: [1.1, 2.4, 2.7, 2.1, 0.8], sides: 11 },
       { is: 'tube', key: 'g', path: [[-6, 3, -0.6], [-9.5, 6.4, 1.2], [-13, 8.2, 3.4], [-14.4, 10.4, 3.9]], r: [1.7, 1.2, 0.85, 0.35], sides: 9 },
       { is: 'tube', key: 'd', path: [[4, 2.6, 1.4], [6.6, 5.6, -1.6], [10, 7.2, -3.4]], r: [1.35, 0.85, 0.3], sides: 8 },
       { is: 'tube', key: 'd', path: [[-1, 2.2, 1.6], [0.6, 1.2, 5], [3.4, 0.7, 7.2]], r: [1.3, 0.85, 0.35], sides: 8 },
     ] } },
-  { id: 'nature:driftwood_fork', scale: 0.0625, palette: { g: '#c2b49f', d: '#a29280' },
+  { id: 'nature:driftwood_fork', scale: 0.0625, palette: { g: '#e2d9ca', d: '#c9beac' },
     made: { of: { g: 'wood', d: 'wood' }, shapes: [
       { is: 'tube', key: 'g', path: [[-14, 2.6, -1], [-7, 2.9, 1], [2, 2.3, 0], [8, 1.7, -2.6], [15, 1.0, -4]], r: [2.9, 2.7, 2.2, 1.4, 0.45], sides: 11 },
       { is: 'tube', key: 'g', path: [[0, 2.5, 0.2], [6, 3.7, 2.4], [11.6, 6.4, 3.4], [14.5, 9, 2.6]], r: [1.9, 1.4, 0.9, 0.35], sides: 9 },

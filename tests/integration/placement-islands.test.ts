@@ -40,6 +40,23 @@ async function island(seed: number) {
   return { world, entities, placement }
 }
 
+it('no building is looked a place for on kept cells while there is room elsewhere; a thing, and the player’s own building, may stand there', async () => {
+  const { placement } = await island(3)
+  const mid = { x: 64, z: 64 }
+  const spec: SiteSpec = { w: 4, d: 4, ground: ['core:grass'] }
+  const at = placement.find(mid, spec)!
+  placement.keep('t', (x, z) => Math.abs(x - at.x) < 9 && Math.abs(z - at.z) < 9)
+  const other = placement.find(mid, spec)!
+  expect(Math.max(Math.abs(other.x - at.x), Math.abs(other.z - at.z))).toBeGreaterThanOrEqual(6)
+  expect(placement.fits(at.x, at.z, spec)).toBe(at.y)
+  expect(placement.find({ x: at.x, z: at.z }, { ground: ['core:grass'] })).toMatchObject({ x: at.x, z: at.z })
+  // with no room anywhere else it goes there after all
+  placement.keep('t', () => true)
+  expect(placement.find(mid, spec)).toEqual(at)
+  placement.keep('t', null)
+  expect(placement.find(mid, spec)).toEqual(at)
+})
+
 /** Settle an island the way the game does: buildings, then a hundred things wherever they fit. */
 async function settle(seed: number) {
   const { world, entities, placement } = await island(seed)

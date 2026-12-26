@@ -34,15 +34,15 @@ export function scatter(
   for (let i = 0; i < ctx.heightMap.length; i++) if (ctx.waterMap[i]! <= ctx.heightMap[i]!) dry++
   const many = (density: number) => Math.round((dry / 1000) * density)
   const bridge = (ctx.data.terrain as { bridge?: Int16Array } | undefined)?.bridge
-  const ok = (i: number, x: number, z: number) =>
+  const grass = (i: number, x: number, z: number) =>
     x > 2 &&
     z > 2 &&
     x < sizeX - 3 &&
     z < sizeZ - 3 &&
     on.grows(ctx.surface[i]!) &&
     !bridge?.[i] &&
-    ctx.waterMap[i]! <= ctx.heightMap[i]! &&
-    !nearDrop(stand, x, z, on.edge)
+    ctx.waterMap[i]! <= ctx.heightMap[i]!
+  const ok = (i: number, x: number, z: number) => grass(i, x, z) && !nearDrop(stand, x, z, on.edge)
   const taken = new Set<number>()
   const free = (x: number, z: number, r: number) => {
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (taken.has(ctx.index(x + dx, z + dz))) return false
@@ -56,6 +56,7 @@ export function scatter(
           sizeZ,
           zones: on.zones!,
           stand,
+          grass: (x, z) => grass(ctx.index(x, z), x, z),
           soil: (x, z) => ok(ctx.index(x, z), x, z),
           sand: (x, z) => stand(x, z) >= 0 && on.sand(ctx.surface[ctx.index(x, z)]!) && !nearDrop(stand, x, z, on.edge),
         },

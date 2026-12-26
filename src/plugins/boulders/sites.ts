@@ -37,6 +37,8 @@ export interface BoulderRules {
   /** The main stone of a group (blocks across), and how many of the groups have none, only small ones. */
   cliffSize: number
   cliffSmall: number
+  /** The big stone of a loose group in the open (blocks across). */
+  looseSize: number
   /** How deep in the ground a stone there sits (a share of its size), how far it stands from the bank (the same), how it leans at most (radians). */
   cliffSink: number
   cliffOff: number

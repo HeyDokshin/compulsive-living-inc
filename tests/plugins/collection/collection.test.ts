@@ -56,6 +56,22 @@ describe('species availability', () => {
     expect(pickByRarity([], [1], rand)).toBeUndefined()
   })
 
+  it('a species is met more often in a place it likes, and still elsewhere', () => {
+    const list = [
+      { id: 'here', rarity: 1 },
+      { id: 'anywhere', rarity: 1 },
+    ]
+    let n = 0
+    const rand = () => (n++ % 1000) / 1000
+    const met = (liking?: (s: { id: string }) => number) => {
+      let here = 0
+      for (let i = 0; i < 1000; i++) if (pickByRarity(list, [10], rand, liking)!.id === 'here') here++
+      return here
+    }
+    expect(met()).toBe(500)
+    expect(met((s) => (s.id === 'here' ? 4 : 1))).toBe(800)
+  })
+
   it('rarity only makes a species come less often: it is there at every hour, month and weather its neighbour is (HEY-44)', () => {
     const where = { months: [3, 4, 5], hours: [16, 9] as [number, number], weather: 'rain' as const }
     for (const hemisphere of ['north', 'south'] as const)
