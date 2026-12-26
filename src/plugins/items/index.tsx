@@ -1,7 +1,7 @@
 /**
  * Items in the world and in pockets:
  * - `inventory` component + the `items:inventory` service other plugins use (add, remove, equip, drop…)
- * - pockets window (I / Tab: a glass panel of cells, everything in it is dragged — `pockets.tsx`), the
+ * - pockets window (I / Tab: cells, the chosen thing large, everything in it is dragged — `pocketsWindow.tsx`), the
  *   quick bar in the dock (a tap takes a thing, again puts it away), the held thing's pill (when it is
  *   not on the bar), cycling the bar (R), dropping (G)
  * - items on the ground (`item` component), picked up through the interaction matrix
@@ -33,6 +33,8 @@ import {
   moveBetween,
   moveSlot,
   removeItems,
+  sortSlots,
+  splitSlot,
   takeFromSlot,
   type Inventory,
   type Stack,
@@ -40,10 +42,9 @@ import {
 import { AsideConfig, setupAside } from './aside'
 import { setupGround, TossConfig, type TossOptions } from './ground'
 import { setupHeldViews } from './heldView'
-import { DockTools, HeldHud, Pockets } from './pockets'
+import { DockTools, HeldHud } from './pockets'
+import { Pockets, type Carried } from './pocketsWindow'
 import { scatterShells } from './shells'
-import grid from './assets/grid.svg'
-import gridSmall from './assets/grid-24.svg'
 import english from './items.en.json'
 
 // English under the Russian text: the tools and things everyone has
@@ -132,6 +133,10 @@ export interface InventoryService {
    * `into` — `cells[at]` onto the slot. The caller keeps `cells` and tells its own watchers.
    */
   exchangeWith(actor: Entity, slot: number, cells: Array<Stack | null>, at: number, into?: boolean): boolean
+  /** Part of a stack onto another slot (`to`), empty or with the same thing, or onto the first empty one. False: nowhere for it. */
+  split(actor: Entity, from: number, count: number, to?: number): boolean
+  /** The pockets in order: stacks of a thing together, things of a kind side by side; the quick bar stays as it is. */
+  sort(actor: Entity): void
   /** Drop from a slot onto the cell in front of the actor. */
   drop(actor: Entity, slot: number, count?: number): Entity | null
   /** Its picture comes flying from there to where it lies (`spawnDrop`), lands and settles. */
@@ -153,7 +158,24 @@ const Config = z.object({
   /** Cells of the quick bar: the first slots, shown in the dock (keys 1…9) and under the pockets. */
   hotbarSize: z.number().int().min(0).max(9).default(6).meta({ label: 'quick bar slots', step: 1 }),
   /** Cells in a row of the pockets' window. */
-  columns: z.number().int().min(2).max(12).default(8).meta({ label: 'pocket columns', step: 1 }),
+  columns: z.number().int().min(2).max(12).default(6).meta({ label: 'pocket columns', step: 1 }),
+  /** …on a low screen (a phone on its side). */
+  columnsLow: z.number().int().min(2).max(12).default(8),
+  /** The chosen thing's picture beside them, px. */
+  look: z.number().int().min(96).max(1024).default(460),
+  /** The order "tidy up" puts things in: by the first of these tags a thing has, the rest after them. */
+  sortTags: z
+    .array(z.string())
+    .default([
+      '#core:tools',
+      '#core:fruits',
+      '#core:materials',
+      '#core:beach_finds',
+      '#collection:fish',
+      '#collection:bugs',
+      '#collection:fossils',
+      '#collection:minerals',
+    ]),
   /** Things with this tag go to the quick bar first when they come into the pockets. */
   quickTag: z.string().default('#core:tools'),
   /** Entities spawned with this component get pockets and the starting kit. */
@@ -385,6 +407,22 @@ export default definePlugin({
         changed(actor)
         return true
       },
+      split(actor, from, count, to) {
+        if (!actor.inventory || !splitSlot(actor.inventory, from, count, maxStack, to)) return false
+        api.audio.play('core:equip')
+        changed(actor)
+        return true
+      },
+      sort(actor) {
+        if (!actor.inventory) return
+        const rank = (id: string) => {
+          const at = cfg.sortTags.findIndex((tag) => items.isTagged(id, tag))
+          return at < 0 ? cfg.sortTags.length : at
+        }
+        sortSlots(actor.inventory, rank, nameOf, maxStack)
+        api.audio.play('core:equip')
+        changed(actor)
+      },
       exchangeWith(actor, slot, cells, at, into) {
         const inv = actor.inventory
         if (!inv || !moveBetween(inv, slot, cells, at, maxStack, into)) return false
@@ -505,15 +543,17 @@ export default definePlugin({
     }
 
     // --- UI -------------------------------------------------------------------------------
-    // one glass panel over the island, nothing else: no frame, no title, no veil
+    const carried = signal<Carried | null>(null)
     api.ui.window({
       id: 'items:pockets',
       key: pocketsKey,
-      bare: true,
-      get title() {
-        return tr('Карманы')
-      },
-      component: () => <Pockets api={api} service={service} owner={owner} columns={cfg.columns} />,
+      sheet: 'full',
+      title: 'Карманы',
+      // (what was picked to be put elsewhere is let go first)
+      onBack: () => !!carried.value && !(carried.value = null),
+      component: () => (
+        <Pockets api={api} service={service} owner={owner} columns={cfg.columns} columnsLow={cfg.columnsLow} look={cfg.look} carried={carried} />
+      ),
     })
     api.ui.slot('hud.bottomRight', () => <HeldHud api={api} service={service} owner={owner} />, { order: -10 })
     api.ui.slot('hud.dock', () => <DockTools api={api} service={service} owner={owner} />, { order: 10 })
@@ -523,8 +563,7 @@ export default definePlugin({
       () =>
         api.input.device.value === 'gamepad' ? null : (
           <ui.DockButton title={`${tr('Карманы')} (${api.input.keyLabel('items:pockets')})`} extra place="pockets" onClick={togglePockets}>
-            <img class="cl-icon cl-icon-lg" src={grid} width={32} height={32} alt="" />
-            <img class="cl-icon cl-icon-sm" src={gridSmall} width={24} height={24} alt="" />
+            <ui.Icon name="bag" />
           </ui.DockButton>
         ),
       { order: 30 },

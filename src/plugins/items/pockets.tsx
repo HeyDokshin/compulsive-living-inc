@@ -1,17 +1,9 @@
-/**
- * The pockets on screen: one glass panel of round cells — the pockets, a line, the quick bar — with
- * what plugins show under it (`items:pocket-info`: the wallet); and the quick bar in the dock.
- *
- * Everything is done with the things themselves: drag one onto another cell to move it (onto the same
- * thing — to top the stack up, onto another — to swap), out of the panel — to put it on the ground;
- * a click takes it into the hands or puts it away; a double click does what the thing is for (eat it).
- * Without a pointer: a right click or a gamepad's X picks a thing, again on another cell puts it there.
- */
-import { t as tr, ui, useState, type Entity, type PluginApi } from '@sdk'
+/** What the HUD shows of the pockets: the quick bar in the dock, and the thing in hand when it is not on it. */
+import { t as tr, ui, type Entity, type PluginApi } from '@sdk'
 import type { InventoryService } from './index'
 
 /** The cells of someone's pockets, as drags name them. */
-const BOX = 'pockets'
+export const BOX = 'pockets'
 
 export type PocketsProps = { api: PluginApi; service: InventoryService; owner: () => Entity | undefined }
 
@@ -24,7 +16,7 @@ export function HeldHud({ api, service, owner }: PocketsProps) {
   const name = tr(api.registry('items').get(id)?.name ?? id)
   return (
     <ui.Pill title={name}>
-      <ui.AsyncIcon src={api.ui.itemIcon(id)} size={30} />
+      <ui.AsyncIcon src={api.ui.itemIcon(id)} size={36} />
       <span class="cl-held-name">{name}</span>
     </ui.Pill>
   )
@@ -55,84 +47,9 @@ export function DockTools({ api, service, owner }: PocketsProps) {
           drag={cell(BOX, i, !!s)}
           onClick={() => s && service.equip(a, inv.equipped === i ? null : i)}
         >
-          {s && <ui.AsyncIcon src={api.ui.itemIcon(s.id)} size={44} />}
+          {s && <ui.AsyncIcon src={api.ui.itemIcon(s.id)} size={52} />}
         </ui.DockButton>
       ))}
-    </div>
-  )
-}
-
-export function Pockets({ api, service, owner, columns }: PocketsProps & { columns: number }) {
-  service.version.value
-  const glass = ui.useGlass()
-  /** The cell picked to be put elsewhere without a pointer. */
-  const [carried, setCarried] = useState<number | null>(null)
-  const a = owner()
-  const cell = ui.useSlotDrag({
-    onMove: (from, to) => a && from.box === BOX && to.box === BOX && service.move(a, from.index, to.index),
-    onOut: (from) => a && from.box === BOX && service.drop(a, from.index),
-  })
-  const inv = a?.inventory
-  if (!a || !inv) return null
-  const items = api.registry('items')
-  const bar = inv.hotbar ?? 0
-  const pick = carried !== null && inv.slots[carried] ? carried : null
-  const click = (i: number) => {
-    if (pick !== null) {
-      service.move(a, pick, i)
-      setCarried(null)
-    } else if (inv.slots[i]) service.equip(a, inv.equipped === i ? null : i)
-  }
-  const second = (i: number) => {
-    if (pick === null) return setCarried(inv.slots[i] ? i : null)
-    service.move(a, pick, i)
-    setCarried(null)
-  }
-  /** What the thing is for (to be eaten): the first of `items:actions` that fits it. */
-  const use = (i: number) => {
-    const id = inv.slots[i]?.id
-    const action =
-      id &&
-      api
-        .registry('items:actions')
-        .all()
-        .find((x) => x.when(a, id))
-    if (action) action.run(a, id)
-  }
-  const cells = (from: number, to: number) =>
-    inv.slots.slice(from, to).map((s, n) => {
-      const i = from + n
-      return (
-        <ui.Cell
-          key={i}
-          icon={s ? api.ui.itemIcon(s.id) : undefined}
-          finish={s?.finish}
-          count={s?.count}
-          title={s ? tr(items.get(s.id)?.name ?? s.id) : undefined}
-          held={inv.equipped === i}
-          carried={pick === i}
-          drag={cell(BOX, i, !!s)}
-          onClick={() => click(i)}
-          onSecond={() => second(i)}
-          onDouble={() => use(i)}
-        />
-      )
-    })
-  const extras = api.registry('items:pocket-info').all()
-  return (
-    <div class="cl-pockets-wrap">
-      <div class="cl-pockets cl-lg" ref={glass} style={{ '--cl-columns': columns }} data-cl-droparea>
-        <div class="cl-pockets-grid">{cells(bar, inv.slots.length)}</div>
-        {bar > 0 && <hr class="cl-pockets-line" />}
-        {bar > 0 && <div class="cl-pockets-bar">{cells(0, bar)}</div>}
-      </div>
-      {extras.length > 0 && (
-        <div class="cl-pockets-extras" data-cl-droparea>
-          {extras.map((x) => (
-            <x.component key={x.id} />
-          ))}
-        </div>
-      )}
     </div>
   )
 }
