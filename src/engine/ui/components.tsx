@@ -2,6 +2,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { finishBackground, type Finish } from '../items/finish'
+import { AsyncIcon } from './asyncIcon'
 import { useGlass } from './glass'
 import { withIcons } from './Icon'
 import { uiPrefs } from './prefs'
@@ -65,20 +66,6 @@ export function Button(props: {
       {withIcons(props.children)}
     </button>
   )
-}
-
-/** An icon that may still be loading (`Promise<string>` from `api.ui.itemIcon`). */
-export function AsyncIcon({ src, size = 48, alt = '' }: { src: Promise<string> | string | undefined; size?: number; alt?: string }) {
-  const [url, setUrl] = useState(typeof src === 'string' ? src : '')
-  useEffect(() => {
-    let alive = true
-    if (typeof src === 'string') setUrl(src)
-    else src?.then((u) => alive && setUrl(u))
-    return () => {
-      alive = false
-    }
-  }, [src])
-  return url ? <img src={url} width={size} height={size} alt={alt} /> : <span style={{ width: size, height: size }} />
 }
 
 /** A cell with a thing in it. */
@@ -321,3 +308,6 @@ export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scro
 /** The game's own small pictures (see engine/ui/iconSet for their names). */
 export { AnyIcon, Coins, Icon, Words } from './Icon'
 export { drawIcon, iconFor, type IconName } from './iconSet'
+export { AsyncIcon }
+/** What is read and looked through: letters, stories, collections (see engine/ui/reading). */
+export { Face, Facts, Finds, Gift, Head, Reading, Step, Strip, type Find } from './reading'

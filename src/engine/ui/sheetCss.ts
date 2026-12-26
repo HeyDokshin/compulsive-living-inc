@@ -141,7 +141,7 @@ export const SHEET_CSS = /* css */ `
 
 /* the chosen thing, large */
 .cl-look { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 18px 26px 24px; }
-.cl-look-thing { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
+.cl-look-thing { flex: 1; min-height: 0; width: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .cl-look-thing > * { animation: cl-look-in .34s cubic-bezier(.2, 1.5, .4, 1); }
 .cl-look-thing img { width: min(100%, 460px); height: auto; max-height: 100%; object-fit: contain; filter: drop-shadow(0 16px 14px rgba(40, 30, 40, .28)); }
 @keyframes cl-look-in { from { opacity: 0; transform: scale(.82) rotate(-7deg); } }

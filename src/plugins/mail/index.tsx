@@ -4,21 +4,25 @@
  * with something tucked into the envelope. The box opens on its own window; letters are kept with
  * the island.
  */
-import { registerStrings, definePlugin, locale, t, voiceLine, signal, ui, useEffect, useState, z, type PluginApi, type ReadonlySignal } from '@sdk'
+import { registerStrings, definePlugin, t, signal, z, type ReadonlySignal } from '@sdk'
 import { meantItem } from '@shared/lostItems'
 import { pending, withLetter, type Letter } from './box'
+import { Letters } from './letters'
 
 registerStrings('en', {
   'Письмо от': 'Letter from',
   Письма: 'Letters',
   'Почтовый ящик': 'Mailbox',
   новых: 'new',
+  новое: 'new',
   'В почтовом ящике письмо.': 'You have a letter.',
   'В почтовом ящике писем': 'Letters in your mailbox',
   'Писем пока нет. Соседи пишут тем, с кем дружат.': 'No letters yet. Neighbours write to their friends.',
   'Карманы полны.': 'Your pockets are full.',
-  'В конверте было': 'Enclosed',
   'Забрать из письма': 'Collect',
+  Забрать: 'Collect',
+  'В конверте': 'In the envelope',
+  'Уже у вас': 'You have it already',
   Остановить: 'Stop',
   Прослушать: 'Listen',
 })
@@ -104,6 +108,10 @@ export default definePlugin({
       get title() {
         return t('Письма')
       },
+      // (an empty box is a line on a card; letters are read on a whole sheet)
+      get sheet() {
+        return letters.value.length ? 'full' : 'card'
+      },
       component: () => <Letters api={api} letters={letters} update={update} />,
     })
 
@@ -130,107 +138,3 @@ export default definePlugin({
     })
   },
 })
-
-function Letters(props: { api: PluginApi; letters: ReadonlySignal<readonly Letter[]>; update: (id: number, patch: Partial<Letter>) => void }) {
-  const { api } = props
-  const all = props.letters.value
-  const [openId, setOpen] = useState<number | null>(() => all.find((l) => !l.read)?.id ?? all[0]?.id ?? null)
-  const items = api.registry('items')
-  const actor = api.entities.player()
-  const open = all.find((l) => l.id === openId)
-  const bond = api.services.find('villagers:bond')
-  const sender = open?.fromId && bond?.def(open.fromId) ? bond.voice(open.fromId) : undefined
-  const body = sender && bond && open ? bond.letterText(open.text) : (open?.text ?? '')
-  const canPlay = !!sender && api.services.find('voices:say') && api.options.get('voices:mode') !== 'off'
-  const [playing, setPlaying] = useState(false)
-  const language = locale.value
-  useEffect(() => setPlaying(false), [openId, language, canPlay])
-  useEffect(() => {
-    if (!playing || !sender || !canPlay) return
-    return voiceLine(api, sender.voice, sender.speed, body, () => setPlaying(false))
-  }, [playing, openId, body, sender?.speed, sender?.voice, canPlay])
-  // opened is read
-  useEffect(() => {
-    if (open && !open.read) props.update(open.id, { read: true })
-  }, [open?.id])
-  if (!all.length) return <div style={{ width: 'min(420px, 86vw)', color: 'var(--ui-text-soft)' }}>{t('Писем пока нет. Соседи пишут тем, с кем дружат.')}</div>
-
-  const take = (l: Letter) => {
-    if (!l.gift || l.taken || !actor) return
-    const inv = api.services.get('items:inventory')
-    const left = inv.add(actor, l.gift.item, l.gift.count, { fresh: true })
-    if (left >= l.gift.count) return api.ui.toast(t('Карманы полны.'))
-    props.update(l.id, left ? { gift: { ...l.gift, count: left } } : { taken: true })
-    api.audio.play('ui:pop')
-  }
-  return (
-    <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', width: 'min(640px, 90vw)' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: '1 1 180px', maxHeight: 'calc(52 * var(--ui-vh))', overflowY: 'auto' }}>
-        {all.map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            onClick={() => setOpen(l.id)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '8px 10px',
-              border: 'none',
-              borderRadius: '12px',
-              cursor: 'pointer',
-              textAlign: 'left',
-              font: 'inherit',
-              color: 'inherit',
-              background: l.id === openId ? 'var(--ui-bg-2)' : 'transparent',
-              fontWeight: l.read ? 500 : 800,
-            }}
-          >
-            <span style={{ fontSize: '18px' }}>{l.read ? '📭' : '✉️'}</span>
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(l.from)}</span>
-            {l.gift && !l.taken && <span>🎁</span>}
-          </button>
-        ))}
-      </div>
-      {open && (
-        <div
-          style={{
-            flex: '2 1 280px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-            padding: '18px 20px',
-            borderRadius: '14px',
-            background: 'repeating-linear-gradient(transparent 0 27px, rgba(176, 124, 72, .14) 27px 28px), #fffdf6',
-            // the ruling under each line of the text
-            backgroundPosition: '0 18px',
-            boxShadow: 'inset 0 0 0 2px var(--ui-line)',
-            lineHeight: '28px',
-          }}
-        >
-          {canPlay && (
-            <ui.Button secondary onClick={() => setPlaying(!playing)}>
-              {playing ? t('Остановить') : t('Прослушать')}
-            </ui.Button>
-          )}
-          <div style={{ whiteSpace: 'pre-wrap', maxHeight: 'calc(42 * var(--ui-vh))', overflowY: 'auto' }}>{body}</div>
-          <div style={{ alignSelf: 'flex-end', fontStyle: 'italic', fontWeight: 700 }}>— {t(open.from)}</div>
-          {open.gift && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', lineHeight: 'normal' }}>
-              <ui.ItemSlot icon={api.ui.itemIcon(open.gift.item)} title={t(items.get(open.gift.item)?.name ?? open.gift.item)} count={open.gift.count} />
-              {open.taken ? (
-                <span style={{ color: 'var(--ui-text-soft)' }}>
-                  {t('В конверте было')}: {t(items.get(open.gift.item)?.name ?? open.gift.item)}
-                </span>
-              ) : (
-                <ui.Button onClick={() => take(open)}>
-                  {t('Забрать из письма')}: {t(items.get(open.gift.item)?.name ?? open.gift.item)}
-                </ui.Button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}

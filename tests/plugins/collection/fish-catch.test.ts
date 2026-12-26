@@ -3,9 +3,10 @@ import type { ComponentChildren } from 'preact'
 import { locale, signal, type Services } from '../../../src/sdk'
 import items from '../../../src/plugins/items'
 import collection from '../../../src/plugins/collection'
-import { windowId } from '../../../src/plugins/collection/catchFlow'
+import { type CatchFlow, type Shot, windowId } from '../../../src/plugins/collection/catchFlow'
+import { catchActions } from '../../../src/plugins/collection/catchWindow'
 import { type fakeControl, fakeGame, nothing } from '../../helpers/fakeApi'
-import { button, mount, text, walk } from '../../helpers/component'
+import { mount, text, walk } from '../../helpers/component'
 
 const fish = 'collection:koi'
 function game() {
@@ -51,11 +52,18 @@ function game() {
   const cat = g.services['collection:catalog'] as Services['collection:catalog']
   const bag = actor.inventory!
   const shoot = () => cat.celebrate(actor, fish)
-  const actions = () => {
+  /** What is written under the sheet, and the things of the pockets one may choose. */
+  const press = (name: string) => action(name)()
+  const action = (name: string): (() => void) => {
     const child = [...walk(win.component())].find((v) => v.props.flow)!
-    return mount(child.type as (p: Record<string, unknown>) => ComponentChildren, child.props).render()
+    const { flow, s } = child.props as unknown as { flow: CatchFlow; s: Shot }
+    const named = catchActions(flow, s).find((a) => a.run && a.label.startsWith(name))
+    if (named) return named.run!
+    const choice = mount(child.type as (p: Record<string, unknown>) => ComponentChildren, child.props).render()
+    const thing = [...walk(choice)].find((v) => String(v.props.name ?? '').startsWith(name))
+    if (!thing || s.page !== 'pockets') throw new Error(`nothing to press: ${name}`)
+    return () => flow.select(s, thing.key as number)
   }
-  const press = (name: string) => button(actions(), name)()
   const fill = () => {
     g.items({ id: 'test:shell', name: 'Ракушка' })
     bag.equipped = 0
@@ -66,7 +74,7 @@ function game() {
     cat,
     actor,
     shoot,
-    actions,
+    action,
     press,
     fill,
     win,
@@ -87,7 +95,7 @@ it('shows a named discovery before storing exactly one fish; repeats with space 
   expect(text(f.win.component())).toContain('Кои')
   expect(f.bag.slots[0]).toBeNull()
   expect(f.events).toEqual([])
-  const next = button(f.actions(), 'Дальше')
+  const next = f.action('Дальше')
   next()
   next()
   expect(f.bag.slots[0]).toEqual({ id: fish, count: 1 })
@@ -112,7 +120,7 @@ it('cannot skip full pockets, asks before swapping and drops the exact selected 
   expect(f.g.drops()).toHaveLength(0)
   f.press('Оставить')
   f.press('Ракушка')
-  const swap = button(f.actions(), 'Заменить')
+  const swap = f.action('Заменить')
   expect(f.bag.slots[0]?.count).toBe(4)
   swap()
   swap()

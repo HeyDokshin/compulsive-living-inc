@@ -1,9 +1,13 @@
+/** The catch in the player's hands: large, on rays of light, its name under it; and with full pockets, what to do with it. */
 import { locale, t, registerStrings, ui, useState, useEffect, type PluginApi } from '@sdk'
 import { windowId, type CatchFlow, type Shot } from './catchFlow'
 import { CatchPreview } from './catchPreview'
 import names from './fishNames.en.json'
 registerStrings('en', names)
 const l = (ru: string, en: string) => (locale.value === 'en' ? en : ru)
+
+/** Milliseconds before anything can be pressed: a button held since the rod was pulled decides nothing. */
+const WAIT = { discovery: 850, choice: 270 }
 
 export function installCatchWindow(api: PluginApi, flow: CatchFlow) {
   // the catch is shown alone on the screen
@@ -17,104 +21,103 @@ export function installCatchWindow(api: PluginApi, flow: CatchFlow) {
   api.ui.window({
     id: windowId,
     title: 'Улов',
-    bare: true,
     closable: false,
     closeOnBackdrop: false,
     onBack: flow.back,
     component: () => {
       const s = flow.current.value
       if (!s) return null
+      const isNew = s.page === 'discovery'
       return (
         <section class={'catch-shot ' + s.page}>
           <style>{style}</style>
           <div class="catch-stage">
-            <span>{s.page === 'discovery' ? l('Новый вид!', 'New species!') : l('Карманы полны', 'Pockets full')}</span>
+            <span class="catch-news">
+              <ui.Icon name={isNew ? 'star' : 'bag'} size={22} />
+              {isNew ? l('Новый вид!', 'New species!') : l('Карманы полны', 'Pockets full')}
+            </span>
             <CatchPreview key={s.fish.id} api={api} fish={s.fish} />
-            <h2>{t(s.fish.name)}</h2>
           </div>
-          <div class="catch-note" key={s.page}>
-            <Actions api={api} flow={flow} s={s} />
-          </div>
+          <h2>{t(s.fish.name)}</h2>
+          <Choice api={api} flow={flow} s={s} />
         </section>
       )
     },
   })
 }
-function Actions({ api, flow, s }: { api: PluginApi; flow: CatchFlow; s: Shot }) {
-  const [ready, setReady] = useState(false)
+
+/** What can be done with it on this page: written under the sheet, pressed there or by its button. */
+export function catchActions(flow: CatchFlow, s: Shot): ui.SheetAction[] {
+  const back: ui.SheetAction = { button: 'x', label: l('Назад', 'Back'), key: 'Escape', run: flow.back }
+  const go = (label: string, run: () => void): ui.SheetAction => ({ button: 'go', label, key: 'Enter', run })
+  switch (s.page) {
+    case 'discovery':
+      return [go(l('Дальше', 'Continue'), () => flow.keep(s))]
+    case 'full':
+      return [
+        go(l('Оставить себе', 'Keep it'), () => flow.keep(s)),
+        { button: 'x', label: l('Отпустить рыбу', 'Release fish'), key: 'KeyR', run: () => flow.release(s) },
+      ]
+    case 'release':
+      return [go(l('Отпустить', 'Release'), () => flow.release(s)), back]
+    case 'pockets':
+      return [{ button: 'go', label: l('Положить рядом', 'Put it down') }, back]
+    case 'swap':
+      return [go(l('Заменить', 'Swap'), () => flow.swap(s)), back]
+  }
+}
+
+function Choice({ api, flow, s }: { api: PluginApi; flow: CatchFlow; s: Shot }) {
+  const [ready, setReady] = useState<Shot | null>(null)
   useEffect(() => {
-    const timer = setTimeout(() => setReady(true), s.page === 'discovery' ? 850 : 270)
+    const timer = setTimeout(() => setReady(s), s.page === 'discovery' ? WAIT.discovery : WAIT.choice)
     return () => clearTimeout(timer)
   }, [s])
-  const back = (
-    <ui.Button secondary onClick={flow.back}>
-      {l('Назад', 'Back')}
-    </ui.Button>
-  )
+  const on = ready === s
+  const [chosen, choose] = useState(-1)
+  ui.useActions(on ? catchActions(flow, s) : [])
   const name = (id: string) => t(api.registry('items').get(id)?.name ?? id)
   switch (s.page) {
     case 'discovery':
-      return (
-        <>
-          <p>{l('Такая рыба попалась впервые!', 'Your first catch of this species!')}</p>
-          <ui.Button disabled={!ready} onClick={() => flow.keep(s)}>
-            {l('Дальше', 'Continue')}
-          </ui.Button>
-        </>
-      )
+      return <p>{s.fish.description ? t(s.fish.description) : l('Такая рыба попалась впервые!', 'Your first catch of this species!')}</p>
     case 'full':
-      return (
-        <>
-          <p>{l('Что сделать с уловом?', 'What would you like to do with your catch?')}</p>
-          <ui.Button disabled={!ready} onClick={() => flow.keep(s)}>
-            {l('Оставить и заменить предмет', 'Keep and swap an item')}
-          </ui.Button>
-          <ui.Button secondary disabled={!ready} onClick={() => flow.release(s)}>
-            {l('Отпустить рыбу', 'Release fish')}
-          </ui.Button>
-        </>
-      )
+      return <p>{l('Можно оставить её себе, положив что-нибудь рядом, или отпустить.', 'Keep it and put something down beside you, or let it go.')}</p>
     case 'release':
       return (
-        <>
-          <p>
-            {l('Отпустить рыбу обратно в воду?', 'Release this fish back into the water?')}{' '}
-            {s.first && l('Запись останется в энциклопедии.', 'Your discovery will stay in the encyclopedia.')}
-          </p>
-          {back}
-          <ui.Button disabled={!ready} onClick={() => flow.release(s)}>
-            {l('Отпустить', 'Release')}
-          </ui.Button>
-        </>
+        <p>
+          {l('Отпустить рыбу обратно в воду?', 'Release this fish back into the water?')}{' '}
+          {s.first && l('Запись останется в энциклопедии.', 'Your discovery will stay in the encyclopedia.')}
+        </p>
       )
     case 'pockets': {
       const inv = api.services.get('items:inventory')
       void inv.version.value
       const bag = inv.of(s.actor)
+      const filled = (bag?.slots ?? []).flatMap((slot, i) => (slot ? [{ slot, i }] : []))
+      const now = filled.some((f) => f.i === chosen) ? chosen : filled[0]?.i
       return (
         <>
           <p>{l('Что положить рядом с собой?', 'Which item should go on the ground beside you?')}</p>
-          <div class="catch-grid">
-            {bag?.slots.map(
-              (slot, i) =>
-                slot && (
-                  <button type="button" key={i} disabled={!ready} onClick={() => flow.select(s, i)}>
-                    <ui.AsyncIcon src={api.ui.itemIcon(slot.id)} size={34} />
-                    <span>
-                      {name(slot.id)} ×{slot.count}
-                      {bag.equipped === i && l(' (в руках)', ' (held)')}
-                    </span>
-                  </button>
-                ),
-            )}
-          </div>
-          {back}
+          <ui.Tiles label={l('Карманы', 'Pockets')} width={112}>
+            {filled.map(({ slot, i }) => (
+              <ui.Tile
+                key={i}
+                icon={<ui.AsyncIcon src={api.ui.itemIcon(slot.id)} size={56} />}
+                name={`${name(slot.id)} ×${slot.count}`}
+                note={bag!.equipped === i ? l('в руках', 'held') : undefined}
+                chosen={i === now}
+                onChoose={() => choose(i)}
+                onUse={() => on && flow.select(s, i)}
+              />
+            ))}
+          </ui.Tiles>
         </>
       )
     }
     case 'swap':
       return (
-        <>
+        <div class="catch-swap">
+          <ui.AsyncIcon src={api.ui.itemIcon(s.choice.stack.id, 256)} size={96} />
           <p>
             {l('Положить рядом с собой', 'Place beside you')}{' '}
             <strong>
@@ -122,31 +125,31 @@ function Actions({ api, flow, s }: { api: PluginApi; flow: CatchFlow; s: Shot })
             </strong>{' '}
             {l('и забрать рыбу?', 'and keep the fish?')}
           </p>
-          {back}
-          <ui.Button disabled={!ready} onClick={() => flow.swap(s)}>
-            {l('Заменить', 'Swap')}
-          </ui.Button>
-        </>
+        </div>
       )
   }
 }
+
 const style = `
-.catch-shot{width:min(510px,90vw);max-height:calc(88 * var(--ui-vh));overflow:auto;border-radius:32px;background:#fff9e7;color:#443925;text-align:center;box-shadow:0 18px 50px #092a3955}
-.catch-stage{padding:22px 18px 16px;color:#fffce6;background:radial-gradient(ellipse at 50% 60%,#389b95,#145761 85%);position:relative;overflow:hidden}
-.catch-shot:not(.discovery) .catch-stage{background:radial-gradient(ellipse at 50% 20%,#448b99,#264264)}
-.catch-shot:not(.discovery) .catch-stage:before{background:repeating-radial-gradient(ellipse at center,#d9f5ff25 0 1px,transparent 2px 30px);animation:catch-in .36s ease-out}
-.catch-stage:before{content:'';position:absolute;inset:-70%;background:repeating-conic-gradient(#ffe49518 0deg 7deg,transparent 7deg 22.5deg);animation:catch-rays 36s linear infinite}
-.catch-stage>span{display:inline-block;position:relative;background:#ffe497;color:#614329;font-size:16px;padding:6px 20px;border-radius:24px;font-weight:800}
-.catch-stage h2{position:relative;margin:4px 0;font-size:clamp(22px,4vw,32px);line-height:1.1;color:inherit}
-.catch-model{height:min(18vh,126px);display:grid;place-items:center;position:relative;transition:height .36s}
-.discovery .catch-model{height:min(34vh,230px)}
-.catch-model canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 5px #092b3845)}
-.catch-note{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:18px 20px 24px;animation:catch-in .3s ease-out}
-.catch-note p{margin:0 0 6px;width:100%;font-size:17px}
-.catch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));width:100%;gap:6px;max-height:calc(30 * var(--ui-vh));overflow:auto;padding:5px}
-.catch-grid button{display:flex;align-items:center;gap:8px;text-align:left;border:0;border-radius:14px;background:#eee6d0;color:inherit;cursor:pointer;padding:6px;font:inherit;font-size:14px}
-.catch-grid button:hover,.catch-grid button:focus{background:#ffdf85}
-@keyframes catch-rays{to{transform:rotate(360deg)}}
-@keyframes catch-in{from{opacity:0;transform:translateY(12px)}}
-@media(prefers-reduced-motion:reduce){.catch-stage:before,.catch-shot:not(.discovery) .catch-stage:before,.catch-note{animation:none}.catch-model{transition:none}}
+.cl-sheet:has(.catch-shot) > .cl-heading { display: none; }
+.cl-sheet:has(.catch-shot) > .cl-sheet-body { border-radius: inherit; padding: 0 0 30px; }
+.catch-shot { display: flex; flex-direction: column; align-items: center; width: 620px; max-width: 100%; text-align: center; }
+.catch-stage { position: relative; align-self: stretch; padding: 26px 18px 0; }
+.catch-stage::before { content: ''; position: absolute; inset: -30% 0 -20%; background: repeating-conic-gradient(rgba(255, 255, 255, .75) 0deg 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(closest-side, #000 25%, transparent); mask: radial-gradient(closest-side, #000 25%, transparent); animation: catch-rays 40s linear infinite; }
+.catch-stage::after { content: ''; position: absolute; inset: 10% 14%; background: radial-gradient(closest-side, rgba(255, 255, 255, .85), transparent); }
+.catch-news { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; padding: 8px 20px 8px 14px; border-radius: 999px; background: var(--ui-accent); color: #fff; font-size: 18px; font-weight: 900; box-shadow: 0 5px 16px rgba(40, 32, 44, .25); animation: catch-pop .5s .35s cubic-bezier(.3, 1.7, .5, 1) both; }
+.catch-shot:not(.discovery) .catch-news { background: #fff; color: var(--ui-text); }
+.catch-model { z-index: 1; height: calc(20 * var(--ui-vh)); display: grid; place-items: center; position: relative; transition: height .36s; }
+.discovery .catch-model { height: min(calc(44 * var(--ui-vh)), 340px); }
+.catch-model canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 14px 10px rgba(40, 30, 40, .3)); }
+.catch-shot h2 { position: relative; margin: 6px 24px 0; font-size: 36px; font-weight: 900; line-height: 1.1; }
+.catch-shot p { margin: 8px 28px 0; max-width: 44ch; font-size: 17px; line-height: 1.45; color: var(--ui-text-soft); }
+.catch-shot strong { color: var(--ui-text); }
+.catch-shot .cl-tiles { align-self: stretch; flex: none; max-height: calc(38 * var(--ui-vh)); margin: 12px 20px 0; }
+.catch-swap { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 12px; }
+.catch-swap p { margin: 0; text-align: left; max-width: 26ch; }
+@keyframes catch-rays { to { transform: rotate(360deg); } }
+@keyframes catch-pop { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
+@media (max-width: 760px) { .catch-shot h2 { font-size: 27px; } .catch-shot p { font-size: 15px; margin: 6px 18px 0; } .discovery .catch-model { height: calc(30 * var(--ui-vh)); } }
+@media (prefers-reduced-motion: reduce) { .catch-stage::before, .catch-news { animation: none; } .catch-model { transition: none; } }
 `

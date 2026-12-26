@@ -196,6 +196,8 @@ export default definePlugin({
     // each islet is a place under the sky, defined from its data
     const define = () => {
       for (const p of places.all()) api.interiors.define(p.id, { name: p.name, icon: p.icon, size: { w: cfg.size, d: cfg.size }, echo: p.echo, open: true })
+      const named = api.registry('collection:places')
+      for (const p of places.all()) if (!named.has(p.id)) named.register({ id: p.id, name: p.name })
     }
     define()
     api.events.on('content:loaded', define)

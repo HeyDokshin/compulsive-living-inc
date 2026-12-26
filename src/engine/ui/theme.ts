@@ -1,4 +1,5 @@
 import { CONTROLS_CSS } from './controlsCss'
+import { READING_CSS } from './readingCss'
 import { SHEET_CSS } from './sheetCss'
 
 /**
@@ -384,4 +385,4 @@ export const UI_CSS = /* css */ `
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 52px); right: var(--cl-right); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); right: var(--cl-right); }
 }
-${SHEET_CSS}${CONTROLS_CSS}`
+${SHEET_CSS}${CONTROLS_CSS}${READING_CSS}`
