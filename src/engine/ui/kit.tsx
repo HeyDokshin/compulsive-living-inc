@@ -165,10 +165,11 @@ export function Tile(props: Omit<RowProps, 'end'>) {
   )
 }
 
-/** The chosen thing, large: its picture, its name, what is said of it. `children`: whatever else there is to it. Stands in a sunk `Frame`. */
-export function Look({ picture, name, text, children }: { picture: ComponentChildren; name: string; text?: ComponentChildren; children?: ComponentChildren }) {
+/** The chosen thing, large: its picture, its name, what is said of it. `children`: whatever else there is to it. Stands in a sunk `Frame`. `beside`: low, its words beside the picture (at the top of a narrow window). */
+export function Look(props: { picture: ComponentChildren; name: string; text?: ComponentChildren; beside?: boolean; children?: ComponentChildren }) {
+  const { picture, name, text, children } = props
   return (
-    <div class="cl-look">
+    <div class="cl-look" data-beside={props.beside || undefined}>
       <div class="cl-look-thing" key={name}>
         {picture}
       </div>

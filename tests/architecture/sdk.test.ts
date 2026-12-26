@@ -53,6 +53,8 @@ const PUBLIC = [
   'locale',
   'localeTag',
   'formatNumber',
+  'sayDay',
+  'sayDays',
   'matches',
   'moveCell',
   'nearDrop',

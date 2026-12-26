@@ -4,10 +4,10 @@ import { useEffect, useRef } from 'preact/hooks'
 import type { Dir } from './focus'
 
 /** The gamepad's four, everywhere the same: B does it, A goes back; Y and X are the sheet's own; and the d-pad ('pad'). */
-export type ActionButton = 'go' | 'y' | 'x' | 'pad'
+export type ActionButton = 'go' | 'y' | 'x' | 'pad' | 'back'
 
 export interface SheetAction {
-  /** 'go' does what a press on the chosen thing does (no `run` needed). */
+  /** 'go' does what a press on the chosen thing does (no `run` needed); 'back' only says where the way back leads now (the window's `onBack` goes there). */
   button: ActionButton
   label: string
   /** The key of the keyboard ('go' is Enter, 'pad' the PageUp and PageDown keys). */
@@ -17,7 +17,7 @@ export interface SheetAction {
   turn?: (dir: Dir) => void
 }
 
-export const PAD_OF: Record<ActionButton | 'back', string> = { go: 'Pad1', back: 'Pad0', y: 'Pad3', x: 'Pad2', pad: '✚' }
+export const PAD_OF: Record<ActionButton, string> = { go: 'Pad1', back: 'Pad0', y: 'Pad3', x: 'Pad2', pad: '✚' }
 
 /** What turns a 'pad' action. */
 const TURNS: Record<string, Dir> = { Pad12: 'up', Pad13: 'down', Pad14: 'left', Pad15: 'right', PageUp: 'left', PageDown: 'right' }

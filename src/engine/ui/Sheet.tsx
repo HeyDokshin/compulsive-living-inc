@@ -16,7 +16,7 @@ registerStrings('en', { Закрыть: 'Close', Выбрать: 'Choose', Вк�
 export type SheetSize = 'card' | 'narrow' | 'full'
 
 interface ActionProps {
-  of: SheetAction['button'] | 'back'
+  of: SheetAction['button']
   label: string
   /** The key of the keyboard. */
   code: string
@@ -77,7 +77,9 @@ interface StandProps {
 export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving, onBack, children }: StandProps) {
   const glass = useGlass(true)
   const stand = useRef<HTMLDivElement>(null)
-  const named = leaving ? [] : sheetActions.value
+  const all = leaving ? [] : sheetActions.value
+  const back = all.find((a) => a.button === 'back')
+  const named = all.filter((a) => a !== back)
   const press = () => stand.current?.querySelector<HTMLElement>('.cl-sheet [aria-current]')?.click()
   return (
     <div class="cl-sheet-stand" ref={stand} data-size={size} data-wide={wide || undefined} data-align={align} role={role} aria-label={title}>
@@ -92,7 +94,7 @@ export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving
         )}
       </div>
       <div class="cl-acts">
-        {onBack && <Action of="back" label={t('Закрыть')} code="Escape" onClick={onBack} />}
+        {onBack && <Action of="back" label={back?.label ?? t('Закрыть')} code="Escape" onClick={onBack} />}
         {!named.length && <Action of="go" label={t('Выбрать')} code="Enter" hint />}
         {named.map((a) =>
           a.turn ? (
@@ -113,9 +115,16 @@ export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving
   )
 }
 
-/** The big words a sheet begins with ('card' has them from its title). */
-export function Heading({ children }: { children: ComponentChildren }) {
-  return <h2 class="cl-heading">{children}</h2>
+/** The big words a sheet begins with ('card' has them from its title). `end`: across from them, on their line (tabs, what one has to spend). */
+export function Heading({ end, children }: { end?: ComponentChildren; children: ComponentChildren }) {
+  const words = <h2 class="cl-heading">{children}</h2>
+  if (!end) return words
+  return (
+    <div class="cl-top">
+      {words}
+      {end}
+    </div>
+  )
 }
 
 export function Sheet({ onOutside, ...stand }: StandProps & { onOutside: () => void }) {

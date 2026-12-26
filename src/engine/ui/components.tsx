@@ -320,4 +320,8 @@ export { Heading } from './Sheet'
 export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scroll, Tile, Tiles, type RowProps } from './kit'
 /** The game's own small pictures (see engine/ui/iconSet for their names). */
 export { AnyIcon, Coins, Icon, Words } from './Icon'
+export { Drawing, Picture } from './Picture'
+export { Sign } from './Sign'
+export { Steps } from './Steps'
+export { Note, Progress } from './Progress'
 export { drawIcon, iconFor, type IconName } from './iconSet'

@@ -9,6 +9,7 @@ import { FinishSchema } from './items/finish'
  *   }
  */
 import { z } from 'zod'
+import type { DrawingDef } from './models/drawings'
 import type { Object3D } from 'three'
 import type { RegistryEntry } from './registry/Registry'
 import type { TextureDef } from './render/textures'
@@ -183,6 +184,8 @@ export interface Registries {
   commands: CommandDef
   options: OptionDef
   worldgen: WorldGenStep
+  /** Pictures of a few strokes: on signs and papers of the world, and in windows. */
+  drawings: DrawingDef
 }
 
 // ---------- events & hooks ----------

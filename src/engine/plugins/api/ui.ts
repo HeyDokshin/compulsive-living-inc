@@ -46,6 +46,8 @@ export interface UiApi {
     hasWindow(id: string): boolean
     /** Icon (data URL) of an item, drawn from its model. `px`: larger than a cell's, for a thing being looked at. */
     itemIcon(id: string, px?: number): Promise<string>
+    /** The same of a model that is no item (a fountain, a landmark), `px` wide. */
+    modelIcon(ref: string, px: number): Promise<string>
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
@@ -97,6 +99,7 @@ export function createUiApi(ctx: ApiContext): UiApi {
       toggleCalendar,
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id, px) => game.icons.item(id, px),
+      modelIcon: (ref, px) => game.icons.model(ref, px),
     },
     control: {
       hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),
