@@ -147,6 +147,10 @@ describe('auto quality', () => {
     expect(lowerQuality('medium')).toBe('low')
     expect(lowerQuality('low')).toBeNull()
   })
+  it('lights the street at every level, also where rooms have no lamp lights of their own', () => {
+    expect(QUALITY_PRESETS.low['render.lamps.lights']).toBe(0)
+    for (const q of QUALITY_LEVELS) expect(QUALITY_PRESETS[q]['render.lamps.island'], q).toBeGreaterThan(0)
+  })
   it('has a preset for every level, all setting the same paths', () => {
     const keys = Object.keys(QUALITY_PRESETS.high).sort()
     for (const q of QUALITY_LEVELS) expect(Object.keys(QUALITY_PRESETS[q]).sort(), q).toEqual(keys)

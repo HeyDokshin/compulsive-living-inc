@@ -94,6 +94,19 @@ describe('the lighting of a scene', () => {
     waterMaterial.dispose()
   })
 
+  it('lights the island by its lamps without a light of the scene, however few lights rooms have', () => {
+    const { cfg, lighting, frame, waterMaterial } = setup()
+    const { uLampCount } = (lighting as unknown as { uniforms: ReturnType<typeof createSceneUniforms> }).uniforms.weather
+    cfg.render.lamps.lights = 0
+    cfg.render.lamps.island = 3
+    for (let i = 0; i < 5; i++) lighting.lamps.add(i, 2, 3, 1, 0.8, 0.5, 2, 6)
+    frame()
+    expect(uLampCount.value).toBe(3)
+    expect(lighting.bulbs).toHaveLength(0)
+    lighting.dispose()
+    waterMaterial.dispose()
+  })
+
   it('gives a room its bulb, and frees the bulb’s shadow map when the camera is back in the open', () => {
     const { lighting, frame, waterMaterial } = setup()
     frame()

@@ -3,7 +3,7 @@ import { LampCells } from '../../../src/engine/render/lampCells'
 import { LampList } from '../../../src/engine/render/lamps'
 import { LAMP_DECLS, createWeatherUniforms, lampLight } from '../../../src/engine/render/surfaceWeather'
 
-const settings = { mode: 'clustered' as 'top' | 'all' | 'clustered', most: 16, cells: 48, span: 96, lights: 4 }
+const settings = { mode: 'clustered' as 'top' | 'all' | 'clustered', most: 16, cells: 48, span: 96, island: 4 }
 const lamps = () => {
   const l = new LampList()
   for (let i = 0; i < 20; i++) l.add(100 + i * 6, 12, 50, 1, 0.8, 0.5, 1, 5)
@@ -38,7 +38,7 @@ describe("the lamps as the island's materials read them", () => {
     cells.update(new LampList(), { x: 130, y: 12, z: 50 }, settings, 1, true)
     expect(u.uLampGrid.value.w).toBe(0)
     // lamps switched off in the graphics settings stay off whichever way they are chosen
-    cells.update(lamps(), { x: 130, y: 12, z: 50 }, { ...settings, lights: 0 }, 1, true)
+    cells.update(lamps(), { x: 130, y: 12, z: 50 }, { ...settings, island: 0 }, 1, true)
     expect(u.uLampGrid.value.w).toBe(0)
     // in a room the island's lamps are not these
     cells.update(lamps(), { x: 130, y: 12, z: 50 }, settings, 1, false)

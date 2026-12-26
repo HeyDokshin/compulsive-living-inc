@@ -38,7 +38,7 @@ export const renderConfig = z
     /** At most this many on dense (retina) screens: their pixels are small enough already. */
     msaaDense: z.number().int().min(0).max(8).default(2).meta({ label: 'MSAA on dense screens', step: 1 }),
     ao: z.number().min(0).max(1).default(0.4).meta({ label: 'ambient occlusion', step: 0.05 }),
-    /** Weather on things: 0 — snow and wet shade, 1 — and the sheen of wet surfaces and the light of lamps, 2 — and dry eaves. */
+    /** Weather on things: 0 — snow and wet shade, 1 — and the sheen of wet surfaces, 2 — and dry eaves. */
     wetSpecularAA: z.number().min(0).max(1).default(0).meta({ label: 'wet highlight filtering', step: 0.05 }),
     weatherDetail: z.number().int().min(0).max(2).default(2).meta({ label: 'weather detail', step: 1 }),
     waterOpacity: z.number().min(0).max(1).default(0.72).meta({ step: 0.01 }),
@@ -320,6 +320,8 @@ export const renderConfig = z
     lamps: z
       .object({
         lights: z.number().int().min(0).max(8).default(4).meta({ step: 1 }),
+        /** Lamps that light the island at once (0: none). They cost no lights of the scene, so every level has some. */
+        island: z.number().int().min(0).max(4).default(4).meta({ label: 'street lamps', step: 1 }),
         /**
          * How lamps light the island. top: the four that matter most where the camera looks (walking past a fifth
          * switches one off). clustered: the ground is cut into cells, each lists the lamps that reach it, and a

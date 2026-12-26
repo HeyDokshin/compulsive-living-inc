@@ -84,4 +84,4 @@ export const GROUND_LIGHTS = `
       }
       vec3 groundUp = inverseTransformDirection(normal, viewMatrix);
       if (damp > 0.0 && uWeatherDetail > 0.5) reflectedLight.indirectDiffuse += uPuddleSky * (pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0) * damp * uWetSheen * 0.35);
-      ${lampLight('vWPos', 'groundUp', '(max(puddle * 5.0, damp * 2.2))')}`
+      ${lampLight('vWPos', 'groundUp', 'max(puddle * 1.3, damp * 0.7)', 'mix(40.0, 190.0, puddle)')}`

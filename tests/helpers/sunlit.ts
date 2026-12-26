@@ -18,7 +18,8 @@ export const WINTER: Sun = { sunrise: 8.5, sunset: 16 }
 
 const or = <T extends object>(o: T): T => new Proxy(o, { get: (t, k) => (k in t ? t[k as never] : nothing) })
 
-export function sunlit(hour: number, sun: Sun) {
+/** `lampLights`: how many real lights the quality level gives the lamps of a room. */
+export function sunlit(hour: number, sun: Sun, lampLights = 4) {
   quietPage()
   const g = fakeGame()
   const systems: Record<string, (c: { dt: number }) => void> = {}
@@ -32,7 +33,7 @@ export function sunlit(hour: number, sun: Sun) {
     models: or({ voxel: () => new THREE.Group(), rig: () => new THREE.Group(), still: () => new THREE.Group() }),
     camera: { camera: new THREE.PerspectiveCamera(), target: new THREE.Vector3(1, 1, 1), targetYaw: 45, viewYaw: 45, shotWeight: 0, room: () => () => {} },
     ground: or({ lift: () => 0, addTreads: () => () => {} }),
-    lights: { max: 4, reflect: () => () => {}, add: (_x: number, _y: number, _z: number, _c: unknown, strength: number) => void lamps.push(strength) },
+    lights: { max: lampLights, reflect: () => () => {}, add: (_x: number, _y: number, _z: number, _c: unknown, strength: number) => void lamps.push(strength) },
     views: or({ setModel: (e: { model?: unknown }, model: unknown) => void (e.model = model) }),
   })
   Object.assign(g.api, {

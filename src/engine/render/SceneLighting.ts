@@ -290,7 +290,7 @@ export class SceneLighting {
       this.bulbs.push(b)
     }
     const outdoors = this.outdoors
-    const n = this.lamps.choose(target.x, target.y, target.z, outdoors ? Math.min(c.lights, MAX_LAMPS) : want, this.lampPick, this.lampScore)
+    const n = this.lamps.choose(target.x, target.y, target.z, outdoors ? Math.min(c.island, MAX_LAMPS) : want, this.lampPick, this.lampScore)
     const d = this.lamps.data
     // outdoors they are not lights of the scene but a few numbers the island's materials read (any count, no recompiling)
     const lit = outdoors ? n : 0

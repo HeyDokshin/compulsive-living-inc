@@ -48,7 +48,7 @@ export const createWeatherUniforms = () => ({
   uHasWaterHeight: { value: 0 },
   uWaterHeight: { value: null as DataTexture | null },
   uWeatherOn: { value: 0 },
-  /** How much is drawn: 0 snow and wet shade, 1 and the sheen and the lamps, 2 and eaves that keep things dry. */
+  /** How much is drawn: 0 snow and wet shade, 1 and the sheen, 2 and eaves that keep things dry. */
   uWeatherDetail: { value: 2 },
   /** How thick snow lies on things at full cover (0…1), and its colour (linear). */
   uThingSnow: { value: 1 },
@@ -132,7 +132,7 @@ export const lampsOver = (world: string, normal: string, lit: (color: string) =>
       vec3 lampColor = texelFetch(uLampData, ivec2(${id}, 1), 0).rgb;
       ${one('lampAt', 'lampColor', `(${id} < uLampCount ? outdoorVisibility(lampD, lampAt.w, ${id}) : 1.0)`)}`
   return `
-if (uWeatherDetail > 0.5) {
+if (uLampCount > 0 || uLampGrid.w > 0.5) {
   vec3 lampN = ${normal};
   ${setup}
   if (uLampGrid.w < 0.5) {
@@ -161,16 +161,17 @@ if (uWeatherDetail > 0.5) {
 }
 
 /**
- * Light of the lamps on a spot: `world` position and normal, `wet` 0…1 (a wet spot mirrors the lamp).
+ * Light of the lamps on a spot: `world` position and normal, `wet` 0…1 (a wet spot mirrors the lamp), and how
+ * sharply: the `power` of the highlight (standing water draws the lamp itself, soaked ground a broad sheen).
  * For after `lights_fragment_end`; Lambert materials drop `directSpecular`, so all goes into `directDiffuse`.
  */
-export const lampLight = (world: string, normal: string, wet: string) =>
+export const lampLight = (world: string, normal: string, wet: string, power = '60.0') =>
   lampsOver(
     world,
     normal,
     (color) => `reflectedLight.directDiffuse += diffuseColor.rgb * ${color} * (lampFade * lampFace);
         vec3 lampH = normalize(lampL + lampV);
-        reflectedLight.directDiffuse += ${color} * (lampFade * wetHighlight(dot(lampN, lampH), 60.0, wetVariance) * ${wet});`,
+        reflectedLight.directDiffuse += ${color} * (lampFade * wetHighlight(dot(lampN, lampH), ${power}, wetVariance) * ${wet});`,
     `vec3 lampV = normalize(cameraPosition - ${world});`,
   )
 
