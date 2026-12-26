@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { Config } from '../../../src/plugins/villagers/config'
 import { setupRoutine } from '../../../src/plugins/villagers/routine'
 import type { ActivityDef, Brain } from '../../../src/plugins/villagers/types'
+import type { PluginApi } from '../../../src/sdk'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 
 /** `way`: may a way be found when they look for one? */
@@ -41,7 +42,7 @@ function village(schedule: Array<[number, number, string]>, way: () => boolean =
     moodDefOf: () => undefined,
     wearMood: () => {},
   })
-  const brain = (): Brain => (tick({ dt: 5 }), routine.brains.get(npc)!)
+  const brain = (dt = 5): Brain => (tick({ dt }), routine.brains.get(npc)!)
   return { g, activities, brain, asked, npc }
 }
 
@@ -115,4 +116,27 @@ it('one who is there already, or has only something to look at, turns to it', ()
     v.brain() // (they turn, they don't snap round)
     expect(v.npc.transform!.rotY).toBe(0)
   }
+})
+
+it('one on their way stops short of a player who is busy, and goes on when they are free', () => {
+  const v = village([[0, 24, 'mymod:view']])
+  v.activities.register({ id: 'mymod:view', place: () => ({ to: { x: 12, z: 22 } }) } as never)
+  const me = v.g.spawn({ player: {}, transform: { x: 13.5, y: 4, z: 20.5, rotY: 0 } } as never) as unknown as { transform: { x: number; z: number } }
+  const at = v.npc.transform!
+  const apart = () => Math.hypot(at.x - me.transform.x, at.z - me.transform.z)
+  const b = v.brain()
+  b.path = Array.from({ length: 10 }, (_, i) => ({ x: 12, z: 13 + i }))
+  const talk = (v.g.api.control as PluginApi['control']).hold('test:talk')
+  for (let i = 0; i < 400; i++) v.brain(0.05)
+  expect(apart()).toBeGreaterThan(2.5)
+  expect(at.z).toBeGreaterThan(16)
+  // one who is near already goes away freely
+  me.transform.z = at.z - 1
+  for (let i = 0; i < 20; i++) v.brain(0.05)
+  expect(at.z).toBeGreaterThan(18.5)
+  me.transform.z = 21.5
+  const stopped = at.z
+  talk()
+  for (let i = 0; i < 100; i++) v.brain(0.05)
+  expect(at.z).toBeGreaterThan(stopped)
 })

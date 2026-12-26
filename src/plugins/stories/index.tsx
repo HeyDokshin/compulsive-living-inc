@@ -539,6 +539,7 @@ export default definePlugin({
       if (!isArc(a)) bond().hold(a.guest, true)
       try {
         await scenes().play(scene, {
+          interrupt: true, // (the player chose it themselves, maybe with a lesson's task still to do)
           actors,
           vars: { friend },
           actions: { 'fit:good': () => void (fit = 'good'), 'fit:neutral': () => void (fit = 'neutral'), 'fit:bad': () => void (fit = 'bad') },
@@ -676,7 +677,7 @@ export default definePlugin({
       playing = true
       bond().hold(id, true)
       try {
-        await scenes().play(scene, { actors: npc ? { who: npc } : {} })
+        await scenes().play(scene, { interrupt: true, actors: npc ? { who: npc } : {} })
       } finally {
         bond().hold(id, false)
         playing = false

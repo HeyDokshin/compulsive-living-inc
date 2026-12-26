@@ -9,7 +9,7 @@ import { definePlugin, z, type Entity, type SkinnedAnim } from '@sdk'
 import { Idler, type Around } from './idle'
 import { angleDelta, stepSpring, type SpringState } from './spring'
 
-const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row', 'climb'] as const
+const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'point', 'row', 'climb'] as const
 export type BipedAction = (typeof ACTIONS)[number]
 /** What one keeps doing instead of standing or walking: sitting, sitting and rowing, waving (`L`: with the left hand) or writing. */
 export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'seatedWaveL' | 'writing'
@@ -28,6 +28,7 @@ const LASTS: Record<BipedAction, number> = {
   sad: 1.3,
   clap: 1,
   present: 2.4,
+  point: 1.8,
   row: 4,
   climb: 0.7,
 }
@@ -389,6 +390,10 @@ export default definePlugin({
               if (p.armR) ((p.armR.obj.rotation.x = -2.9 * up), (p.armR.obj.rotation.z = 0.25 * up))
               if (p.body && f < 0.2) p.body.obj.position.y += Math.sin((f / 0.2) * Math.PI) * 1.6
               if (p.head) p.head.obj.rotation.x = -0.18 * up
+            }
+            if (act.name === 'point' && p.armR) {
+              p.armR.obj.rotation.x = -1.75 * ease
+              if (p.head) p.head.obj.rotation.x = -0.1 * ease
             }
             if (act.name === 'row') {
               // oars: both arms pull together, the body leans with them

@@ -2,19 +2,20 @@
 // mix: `worth` is what one portion counts for, `per` — units in a portion (1 unless said; bells go by the hundred).
 //   do: item (an id or a #tag, which needs a `label`: a text key) · bells · talk (a neighbour lends a hand, each once per stage)
 // Any one kind is enough by itself (tests/plugins/projects/projects.test.ts); nothing rare is ever the only way.
-//   build: what appears — markers (stakes) · deck (instead of the stakes) · furnish (lamps, benches) · open (a sign at the far end); scene: played when it does
+//   build: what appears — markers (stakes) · deck (instead of the stakes) · furnish (lamps, benches) · open (a sign at the far end); scene: tells of it
+//   did: what it left behind, named when a later stage is told of at the same time
 {
   entries: [
     {
-      id: 'projects:shore_markers', project: 'projects:shore_trail', order: 1, title: 'pr.shore.markers', build: 'markers', scene: 'projects:shore_markers', need: 30,
+      id: 'projects:shore_markers', project: 'projects:shore_trail', order: 1, title: 'pr.shore.markers', did: 'pr.shore.markers.did', build: 'markers', scene: 'projects:shore_markers', need: 30,
       accepts: [{ do: 'item', item: 'core:stick', per: 1, worth: 2 }, { do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'talk', per: 1, worth: 10 }],
     },
     {
-      id: 'projects:shore_deck', project: 'projects:shore_trail', order: 2, title: 'pr.shore.deck', build: 'deck', scene: 'projects:shore_deck', need: 60,
+      id: 'projects:shore_deck', project: 'projects:shore_trail', order: 2, title: 'pr.shore.deck', did: 'pr.shore.deck.did', build: 'deck', scene: 'projects:shore_deck', need: 60,
       accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'bells', per: 100, worth: 2 }],
     },
     {
-      id: 'projects:shore_furnish', project: 'projects:shore_trail', order: 3, title: 'pr.shore.furnish', build: 'furnish', scene: 'projects:shore_furnish', need: 60,
+      id: 'projects:shore_furnish', project: 'projects:shore_trail', order: 3, title: 'pr.shore.furnish', did: 'pr.shore.furnish.did', build: 'furnish', scene: 'projects:shore_furnish', need: 60,
       accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'nature:iron', per: 1, worth: 10 }, { do: 'bells', per: 100, worth: 2 }],
     },
     {
@@ -22,15 +23,15 @@
       accepts: [{ do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'item', item: '#garden:wild', label: 'pr.flowers', per: 1, worth: 3 }, { do: 'talk', per: 1, worth: 10 }],
     },
     {
-      id: 'projects:greenhouse_markers', project: 'projects:greenhouse', order: 1, title: 'pr.greenhouse.markers', build: 'markers', scene: 'projects:greenhouse_markers', need: 30,
+      id: 'projects:greenhouse_markers', project: 'projects:greenhouse', order: 1, title: 'pr.greenhouse.markers', did: 'pr.greenhouse.markers.did', build: 'markers', scene: 'projects:greenhouse_markers', need: 30,
       accepts: [{ do: 'item', item: 'core:stick', per: 1, worth: 3 }, { do: 'item', item: 'core:wood', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
     },
     {
-      id: 'projects:greenhouse_deck', project: 'projects:greenhouse', order: 2, title: 'pr.greenhouse.deck', build: 'deck', scene: 'projects:greenhouse_deck', need: 60,
+      id: 'projects:greenhouse_deck', project: 'projects:greenhouse', order: 2, title: 'pr.greenhouse.deck', did: 'pr.greenhouse.deck.did', build: 'deck', scene: 'projects:greenhouse_deck', need: 60,
       accepts: [{ do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'item', item: 'core:wood', per: 1, worth: 5 }, { do: 'bells', per: 100, worth: 3 }],
     },
     {
-      id: 'projects:greenhouse_furnish', project: 'projects:greenhouse', order: 3, title: 'pr.greenhouse.furnish', build: 'furnish', scene: 'projects:greenhouse_furnish', need: 60,
+      id: 'projects:greenhouse_furnish', project: 'projects:greenhouse', order: 3, title: 'pr.greenhouse.furnish', did: 'pr.greenhouse.furnish.did', build: 'furnish', scene: 'projects:greenhouse_furnish', need: 60,
       accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'nature:iron', per: 1, worth: 10 }, { do: 'bells', per: 100, worth: 3 }],
     },
     {
@@ -38,15 +39,15 @@
       accepts: [{ do: 'item', item: 'core:stick', per: 1, worth: 3 }, { do: 'item', item: '#garden:wild', label: 'pr.flowers', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
     },
     {
-      id: 'projects:stars_markers', project: 'projects:stars', order: 1, title: 'pr.stars.markers', build: 'markers', scene: 'projects:stars_markers', need: 30,
+      id: 'projects:stars_markers', project: 'projects:stars', order: 1, title: 'pr.stars.markers', did: 'pr.stars.markers.did', build: 'markers', scene: 'projects:stars_markers', need: 30,
       accepts: [{ do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'item', item: 'core:wood', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
     },
     {
-      id: 'projects:stars_deck', project: 'projects:stars', order: 2, title: 'pr.stars.deck', build: 'deck', scene: 'projects:stars_deck', need: 60,
+      id: 'projects:stars_deck', project: 'projects:stars', order: 2, title: 'pr.stars.deck', did: 'pr.stars.deck.did', build: 'deck', scene: 'projects:stars_deck', need: 60,
       accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'core:stone', per: 1, worth: 5 }, { do: 'bells', per: 100, worth: 3 }],
     },
     {
-      id: 'projects:stars_furnish', project: 'projects:stars', order: 3, title: 'pr.stars.furnish', build: 'furnish', scene: 'projects:stars_furnish', need: 60,
+      id: 'projects:stars_furnish', project: 'projects:stars', order: 3, title: 'pr.stars.furnish', did: 'pr.stars.furnish.did', build: 'furnish', scene: 'projects:stars_furnish', need: 60,
       accepts: [{ do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'item', item: 'nature:iron', per: 1, worth: 10 }, { do: 'bells', per: 100, worth: 3 }],
     },
     {
@@ -54,15 +55,15 @@
       accepts: [{ do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'item', item: '#garden:wild', label: 'pr.flowers', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
     },
     {
-      id: 'projects:pier_markers', project: 'projects:pier', order: 1, title: 'pr.pier.markers', build: 'markers', scene: 'projects:pier_markers', need: 30,
+      id: 'projects:pier_markers', project: 'projects:pier', order: 1, title: 'pr.pier.markers', did: 'pr.pier.markers.did', build: 'markers', scene: 'projects:pier_markers', need: 30,
       accepts: [{ do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'item', item: 'core:wood', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
     },
     {
-      id: 'projects:pier_deck', project: 'projects:pier', order: 2, title: 'pr.pier.deck', build: 'deck', scene: 'projects:pier_deck', need: 60,
+      id: 'projects:pier_deck', project: 'projects:pier', order: 2, title: 'pr.pier.deck', did: 'pr.pier.deck.did', build: 'deck', scene: 'projects:pier_deck', need: 60,
       accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'core:stone', per: 1, worth: 5 }, { do: 'bells', per: 100, worth: 3 }],
     },
     {
-      id: 'projects:pier_furnish', project: 'projects:pier', order: 3, title: 'pr.pier.furnish', build: 'furnish', scene: 'projects:pier_furnish', need: 60,
+      id: 'projects:pier_furnish', project: 'projects:pier', order: 3, title: 'pr.pier.furnish', did: 'pr.pier.furnish.did', build: 'furnish', scene: 'projects:pier_furnish', need: 60,
       accepts: [{ do: 'item', item: 'core:stick', per: 1, worth: 3 }, { do: 'item', item: 'nature:iron', per: 1, worth: 10 }, { do: 'bells', per: 100, worth: 3 }],
     },
     {

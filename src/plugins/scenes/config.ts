@@ -24,4 +24,12 @@ export const Config = z.object({
   gaitSeconds: z.number().min(0.1).max(5).default(0.7).meta({ label: 'task: run / sneak (s)', step: 0.1 }),
   zoomChange: z.number().min(1.01).max(3).default(1.2).meta({ label: 'task: zoom change (×)', step: 0.01 }),
   nearDistance: z.number().min(0.5).max(6).default(1.9).meta({ label: 'task: near (blocks)', step: 0.1 }),
+  /** News is told when the player has been free for so long, all of it from one teller at once; the next teller waits at least so long (s). */
+  gatherFor: z.number().min(0).max(10).default(1.2).meta({ label: 'news: gathers for (s)', step: 0.1 }),
+  between: z.number().min(0).max(60).default(2.5).meta({ label: 'news: between tellers (s)', step: 0.5 }),
+  /** What is told first. */
+  topics: z.array(z.string()).default(['story', 'projects', 'festivals', 'lesson', 'morning']),
+  /** From so many pieces on each is told in short; so many are told, the others only named. */
+  brief: z.number().int().min(2).max(20).default(4).meta({ label: 'news: in short from', step: 1 }),
+  most: z.number().int().min(1).max(20).default(4).meta({ label: 'news: told at most', step: 1 }),
 })

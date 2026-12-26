@@ -10,7 +10,9 @@
  * close-ups off in the settings; faces still play then.
  */
 import { definePlugin, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
+import type { Place } from '@shared/place'
 import { shotFor, standOff, type Shot, type ShotInput } from './shot'
+import { setupVisits } from './visit'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 /** A character: an entity, or a rig object a plugin placed itself (the shopkeeper). */
@@ -30,6 +32,13 @@ export interface Cutscene {
   /** Their line is being typed: lips move. */
   typing(on: boolean): void
   end(): void
+  /**
+   * Look at this place while it is spoken of: both turn to it, the one speaking points, and the camera goes there; from
+   * one place straight to the next, with null back to the two. Without close-ups they only look that way.
+   */
+  show(place: Place | null): void
+  /** The camera is at such a place, or on its way there or back. */
+  readonly away: boolean
   readonly active: boolean
   /** How far apart (blocks, across the ground) the player and whom they talk to stand; null outside a conversation. */
   readonly gap: number | null
@@ -86,6 +95,22 @@ const Config = z.object({
   gestures: z.number().min(0).max(1).default(0.75).meta({ step: 0.05 }),
   /** How often the player answers a line with a nod or a gesture (0…1). */
   answers: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
+  /** They point at a place they speak of for so long before the camera goes there (s). */
+  pointFor: z.number().min(0).max(5).default(0.7).meta({ label: 'points for (s)', step: 0.1 }),
+  /** A place spoken of: from how high it is seen (degrees), how many times its size the picture shows, how many pixels
+   * the words take at its foot, how fast the camera turns round it (degrees/s). */
+  placePitch: z.number().min(5).max(70).default(24).meta({ label: 'place: pitch', step: 1 }),
+  placeRoom: z.number().min(1).max(4).default(1.35).meta({ label: 'place: room round it', step: 0.05 }),
+  placeWords: z.number().min(0).max(400).default(130).meta({ label: 'place: above the words (px)', step: 5 }),
+  placeDrift: z.number().min(-10).max(10).default(1.4).meta({ label: 'place: turns (deg/s)', step: 0.1 }),
+  /** The flight there: seconds at the least, more for each block, at the most; the zoom over a hundred blocks of way, and how much steeper it looks down. */
+  flySeconds: z.number().min(0.1).max(6).default(1.2).meta({ label: 'flight (s)', step: 0.1 }),
+  flyPerBlock: z.number().min(0).max(0.2).default(0.016).meta({ label: 'flight (s per block)', step: 0.002 }),
+  flyMost: z.number().min(0.2).max(10).default(2.4).meta({ label: 'flight at most (s)', step: 0.1 }),
+  flyZoom: z.number().min(0.3).max(6).default(0.7).meta({ label: 'flight: zoom', step: 0.05 }),
+  flyPitch: z.number().min(0).max(60).default(18).meta({ label: 'flight: looks down', step: 1 }),
+  /** Seconds back to the usual view when the scene is skipped with the camera away. */
+  backOut: z.number().min(0.05).max(5).default(1.3).meta({ label: 'back from a place (s)', step: 0.05 }),
   /** Height of each black bar (share of the screen). */
   bars: z.number().min(0).max(0.25).default(0.085).meta({ step: 0.005 }),
 })
@@ -187,12 +212,14 @@ export default definePlugin({
       if (p) f?.look(p, null)
       who = null
       window_ = null
-      take?.end(cfg.blendOut)
+      take?.end(visits.away ? cfg.backOut : cfg.blendOut)
+      visits.end()
       take = null
       bars.value = false
       shot = shot?.() ?? null
     }
 
+    const visits = setupVisits(api, cfg, (x, y, z) => standsThere(x, y, z))
     const service: Cutscene = {
       conversation(id, fn, frame) {
         windows.set(id, fn)
@@ -232,6 +259,13 @@ export default definePlugin({
       },
       typing(on) {
         if (who) faces()?.talk(who, on)
+      },
+      show(place) {
+        visits.show(place, take)
+        if (place && who && !isObj(who) && who.biped) who.biped.action = { name: 'point', t: 0 }
+      },
+      get away() {
+        return visits.away
       },
       get active() {
         return who !== null
@@ -309,8 +343,9 @@ export default definePlugin({
         }
         if (p.biped) p.biped.speed = moving ? cfg.stepSpeed / cfg.stepPace : 0
         const k = Math.min(1, cfg.turnSpeed * dt)
-        turn(pt, service.cheat(Math.atan2(dx, dz)), k)
-        if (!isObj(t) && t.transform && !t.villager) turn(t.transform, service.cheat(Math.atan2(-dx, -dz)), k)
+        const at = visits.place
+        turn(pt, service.cheat(at ? Math.atan2(at.x - pt.x, at.z - pt.z) : Math.atan2(dx, dz)), k)
+        if (!isObj(t) && t.transform && !t.villager) turn(t.transform, service.cheat(at ? Math.atan2(at.x - n0.x, at.z - n0.z) : Math.atan2(-dx, -dz)), k)
         if (!closeups() || !take) return
         if (moving || !framed) {
           p0.set(pt.x, pt.y, pt.z)
@@ -337,6 +372,7 @@ export default definePlugin({
           frames.get(window_ ?? '')?.(goal, input.aspect)
           framed = true
         }
+        if (visits.run(take, goal, dt)) return
         // ease towards it, so someone else joining is a camera move, not a cut
         const f = 1 - Math.exp(-cfg.follow * dt)
         const s = take

@@ -1,26 +1,27 @@
 // Community projects: the whole island builds something, stage by stage (projects.stages.json5).
 //   title, about  text keys (src/plugins/projects/strings.ts) · place  the kind of place it is laid along
+//   what          its name among other news · before  the sentence for several stages that came up along with the newest one ({list})
 //   ground        surface to build on, a #tag or a block (a beach by default) · site  reserved building footprint · bench  finish
 //   picture       what its signs show (drawings.json5)
 //   length        cells of the trail at most · reward  given once, when the last stage is done
 {
   entries: [
     {
-      id: 'projects:shore_trail', order: 10, picture: 'projects:sign_trail', title: 'pr.shore.title', about: 'pr.shore.about', place: 'shore', length: 24,
+      id: 'projects:shore_trail', order: 10, picture: 'projects:sign_trail', title: 'pr.shore.title', about: 'pr.shore.about', what: 'pr.shore.what', before: 'pr.shore.before', place: 'shore', length: 24,
       reward: { bells: 5000, items: [{ item: 'decor:stone_lantern_default', count: 1 }] },
     },
     {
-      id: 'projects:greenhouse', order: 20, picture: 'projects:sign_greenhouse', title: 'pr.greenhouse.title', about: 'pr.greenhouse.about', place: 'far', length: 8,
+      id: 'projects:greenhouse', order: 20, picture: 'projects:sign_greenhouse', title: 'pr.greenhouse.title', about: 'pr.greenhouse.about', what: 'pr.greenhouse.what', before: 'pr.greenhouse.before', place: 'far', length: 8,
       ground: '#core:grassland', site: {kind: 'house', w: 7, d: 5}, bench: 'mint',
       reward: { bells: 2000, items: [{ item: 'decor:bench_mint', count: 1 }] },
     },
     {
-      id: 'projects:stars', order: 30, picture: 'projects:sign_stars', title: 'pr.stars.title', about: 'pr.stars.about', place: 'peak', length: 7,
+      id: 'projects:stars', order: 30, picture: 'projects:sign_stars', title: 'pr.stars.title', about: 'pr.stars.about', what: 'pr.stars.what', before: 'pr.stars.before', place: 'peak', length: 7,
       ground: '#core:grassland', landmark: 'projects:stars', site: {kind: 'lookout', w: 5, d: 3}, bench: 'white',
       reward: { bells: 3000, items: [{ item: 'decor:bench_white', count: 1 }] },
     },
     {
-      id: 'projects:pier', order: 40, picture: 'projects:sign_pier', title: 'pr.pier.title', about: 'pr.pier.about', place: 'shore', length: 12,
+      id: 'projects:pier', order: 40, picture: 'projects:sign_pier', title: 'pr.pier.title', about: 'pr.pier.about', what: 'pr.pier.what', before: 'pr.pier.before', place: 'shore', length: 12,
       ground: '#core:beach', landmark: 'projects:pier', site: {kind: 'dock', length: 5}, bench: 'blue',
       reward: { bells: 4000, items: [{ item: 'decor:bench_blue', count: 1 }] },
     },

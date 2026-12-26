@@ -225,7 +225,7 @@ export default definePlugin({
         api.ui.notify(what === 'arrive' ? t(p.arrive) : p.goal.story.map((line) => t(line)).join(' '), { icon: p.icon })
         return
       }
-      await api.services.find('scenes:play')?.play(id)
+      await api.services.find('scenes:play')?.play(id, { interrupt: true }) // (whatever was asked of them on the island is far off now)
     }
 
     // --- the islet: blocks and things ----------------------------------------------------------------

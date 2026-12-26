@@ -1,7 +1,7 @@
 import type { PluginApi } from '@sdk'
 import { HOUSE_SIZE, type StageDef } from './defs'
 import { setupGlasshouse } from './glasshouse'
-import type { ProjectsConfig } from './index'
+import type { ProjectsConfig } from './config'
 import type { Cell } from './logic'
 import type { Site } from './site'
 

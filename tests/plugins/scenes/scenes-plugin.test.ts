@@ -68,7 +68,7 @@ function stage() {
 }
 const never: PlayOptions = { tasks: { do: { check: () => false } } }
 
-describe('a scene asked for while another plays', () => {
+describe('a scene asked for by the player while another plays', () => {
   for (const [when, first, opts] of [
     ['a task of the player’s', 'test:task', never],
     ['a line', 'test:line', {}],
@@ -79,7 +79,7 @@ describe('a scene asked for while another plays', () => {
       const one = s.service.play(first, opts)
       await s.settle()
       expect(s.service.current.value).toBe(first)
-      const two = s.service.play('test:pause')
+      const two = s.service.play('test:pause', { interrupt: true })
       await s.settle()
       expect(s.log).toEqual([`start ${first}`, `end ${first} skipped`, 'start test:pause'])
       expect(await one).toEqual({ skipped: true })
@@ -105,6 +105,24 @@ describe('a scene asked for while another plays', () => {
     expect(s.holds()).toEqual([])
   })
 
+  it('without a word about it waits for the end of the one playing: nobody is cut short', async () => {
+    const s = stage()
+    const one = s.service.play('test:line')
+    await s.settle()
+    const two = s.service.play('test:pause')
+    await s.settle()
+    expect(s.log).toEqual(['start test:line'])
+    s.keys.get('player:use')!()
+    await s.settle()
+    s.keys.get('player:use')!()
+    await s.settle()
+    expect(await one).toEqual({ skipped: false })
+    expect(s.log).toEqual(['start test:line', 'end test:line', 'start test:pause'])
+    await s.frame(2)
+    expect(await two).toEqual({ skipped: false })
+    expect(s.holds()).toEqual([])
+  })
+
   it('by an action of its own, which waits for the other to end, comes after it', async () => {
     for (const late of [false, true]) {
       const s = stage()
@@ -116,7 +134,8 @@ describe('a scene asked for while another plays', () => {
       }
       void s.service.play('test:run', { actions: { act } })
       await s.settle()
-      expect(s.log).toEqual(['start test:run', 'end test:run skipped', 'start test:pause'])
+      await s.frame(2)
+      expect(s.log).toEqual(['start test:run', 'end test:run', 'start test:pause'])
       expect(after).not.toHaveBeenCalled()
       await s.frame(2)
       expect(after).toHaveBeenCalledTimes(1)
@@ -138,7 +157,7 @@ describe('a scene asked for while another plays', () => {
     const p = stage()
     void p.service.play('test:task', never)
     await p.settle()
-    const other = p.service.play('test:pause')
+    const other = p.service.play('test:pause', { interrupt: true })
     p.g.entities.clear()
     expect(await other).toEqual({ skipped: true })
     expect(p.holds()).toEqual([])

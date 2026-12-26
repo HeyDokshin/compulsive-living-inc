@@ -28,6 +28,7 @@ import {
   type Saved,
 } from './defs'
 import { setupFinale } from './finaleSetup'
+import { storyNews } from './news'
 import './strings'
 import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, questOrder, settled } from './story'
 
@@ -463,7 +464,16 @@ export default definePlugin({
     let rest = 0
     let look = 0
     let shine = 0
-    let playing = false
+    const tellStory = storyNews(api, {
+      story,
+      touch,
+      chime,
+      lamp: () => {
+        const c = state.value.sites.lighthouse
+        return c && { x: c.x + 0.5, y: c.y + cfg.lampHeight, z: c.z + 0.5, foot: c.y }
+      },
+      isRepair: (scene) => chapters.all().some((ch) => ch.end === scene && ch.opens === 'tower'),
+    })
     api.systems.add({
       id: 'story',
       phase: 'frame',
@@ -475,23 +485,7 @@ export default definePlugin({
           if ((calm += dt) >= cfg.startDelay && (rest -= dt) <= 0) begin()
         } else calm = 0
         if (sc?.current.value) rest = cfg.startAfterScene
-        // the next story scene, when nothing else is going on
-        const next = story().scenes[0]
-        if (next && !playing && !busy && outdoors()) {
-          if (!sc || !api.findRegistry('scenes:scripts')?.has(next)) story().scenes.shift()
-          else {
-            playing = true
-            void sc
-              .play(next, { actions: actionsFor(next) })
-              .catch((e) => api.log.warn(`lighthouse scene ${next}:`, e))
-              .finally(() => {
-                playing = false
-                const i = story().scenes.indexOf(next)
-                if (i >= 0) story().scenes.splice(i, 1)
-                touch()
-              })
-          }
-        }
+        tellStory()
         if ((look -= dt) > 0 || !outdoors()) return
         look = 0.5
         const p = player()
@@ -509,23 +503,6 @@ export default definePlugin({
         }
       },
     })
-    /** What a scene's `run` steps do: remember answers, light the lamp. */
-    const actionsFor = (scene: string): Record<string, () => void> => {
-      const out: Record<string, () => void> = {}
-      for (const step of api.findRegistry('scenes:scripts')?.get(scene)?.steps ?? []) {
-        const run = step.run
-        if (!run) continue
-        const [what, key, value] = run.split(':')
-        if (what === 'choose' && key && value) out[run] = () => ((story().choices[key] = value), touch())
-        if (what === 'light')
-          out[run] = () => {
-            const c = state.value.sites.lighthouse
-            if (c) api.fx.burst('core:sparkle', { x: c.x + 0.5, y: c.y + cfg.lampHeight, z: c.z + 0.5 }, { amount: 3, scale: 2 })
-            chime([60, 64, 67, 72, 76])
-          }
-      }
-      return out
-    }
 
     // --- the light ---------------------------------------------------------------------------------------
     lightBeam(api, cfg, () => (opened('light') ? state.value.sites.lighthouse : null), evening)

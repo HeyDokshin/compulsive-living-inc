@@ -32,6 +32,7 @@ registerStrings('ru', {
   'fest.deliver.thanks': 'Спасибо! Это как раз то, что нужно (×{count}).',
   'fest.deliver.short': 'Мне бы ещё {what} — {count}. Приноси, когда будет!',
   // --- «Зимние огни»
+  'fest.what': 'праздник «{name}»',
   'fest.wl.name': 'Зимние огни',
   'fest.wl.pip': 'Пип',
   'fest.wl.pip.title': 'пингвин с ящиком фонарей',
@@ -109,6 +110,7 @@ registerStrings('en', {
   'fest.deliver.label': 'Give: {what} ×{count}',
   'fest.deliver.thanks': 'Thank you! Just what I needed (×{count}).',
   'fest.deliver.short': 'I still need {what} — {count}. Bring it when you have it!',
+  'fest.what': 'the {name}',
   'fest.wl.name': 'Winter Lights',
   'fest.wl.pip': 'Pip',
   'fest.wl.pip.title': 'a penguin with a crate of lanterns',

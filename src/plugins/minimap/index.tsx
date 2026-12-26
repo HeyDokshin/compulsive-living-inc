@@ -6,6 +6,7 @@
  * is saved, for the island and for each islet. Inside a room the map shows the island and its door.
  */
 import { definePlugin, signal, t, ui, useEffect, useRef, useState, z, type Components, type PluginApi, type RegistryEntry } from '@sdk'
+import { uiZoom } from '@shared/uiZoom'
 import { FOG_CELL, Fog, inBounds, scan, type Bounds, type MapData, type SavedFog } from './mapData'
 import { drawBase, drawFog, paint, rgb, type Pin, type View } from './paint'
 import './strings'
@@ -368,9 +369,6 @@ class Maps {
     return { foggy: !!view?.fog, inside: !!this.api.interiors.current && !this.api.interiors.outdoors, people: this.people.length, marks }
   }
 }
-
-/** How much the whole interface is enlarged (the theme's --ui-zoom). */
-const uiZoom = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1
 
 /** A canvas a map is drawn into every frame while it's on screen. */
 function MapCanvas({ api, maps, cfg, size, full }: { api: PluginApi; maps: Maps; cfg: z.infer<typeof Config>; size: number; full: boolean }) {

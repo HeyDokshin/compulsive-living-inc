@@ -6,7 +6,7 @@ import type { GamePlugin } from '../../../src/engine/Game'
 import { headless } from '../../../src/engine/headless/HeadlessGame'
 import type { ProjectDef, StageDef } from '../../../src/plugins/projects/defs'
 import { setupGreenhouse } from '../../../src/plugins/projects/greenhouse'
-import type { ProjectsConfig } from '../../../src/plugins/projects/index'
+import type { ProjectsConfig } from '../../../src/plugins/projects/config'
 import type { Site } from '../../../src/plugins/projects/site'
 import { setupDeckTrim } from '../../../src/plugins/projects/trim'
 
