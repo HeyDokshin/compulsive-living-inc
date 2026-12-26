@@ -32,4 +32,12 @@ export class Skid {
     else if (speed < cfg.until) this.on = false
     return begins
   }
+
+  /** Something else moves one now (a scene, a boat): true if a slide was on. */
+  stop(): boolean {
+    const was = this.on
+    this.on = false
+    this.ran = 0
+    return was
+  }
 }

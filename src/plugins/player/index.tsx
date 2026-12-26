@@ -328,6 +328,7 @@ export default definePlugin({
           // Carried (a boat): the scene moves the player.
           if (api.control.frozen) {
             p.vx = p.vz = p.vy = 0
+            if (skid.stop() && e.view) api.render.models.skinned(e.view)?.slide(false)
             continue
           }
           // Input: keys + left stick, relative to the camera (up = away from the camera).
