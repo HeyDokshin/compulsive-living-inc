@@ -457,7 +457,7 @@ export default definePlugin({
       const h = `calc(${(bars.value ? cfg.bars : 0) * 100} * var(--ui-vh))`
       const bar = { position: 'absolute', left: 0, right: 0, height: h, background: '#120d14', transition: 'height 0.6s ease' } as const
       return (
-        // (a window as big as the screen has them out of its way: the theme's `.cl-bars`)
+        // (a window on its sheet, unless it is a talk, has them out of its way: the theme's `.cl-bars`)
         <div class="cl-bars">
           <div style={{ ...bar, top: 0 }} />
           <div style={{ ...bar, bottom: 0 }} />

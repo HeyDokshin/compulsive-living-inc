@@ -146,5 +146,18 @@ const style = `
 @keyframes catch-rays { to { transform: rotate(360deg); } }
 @keyframes catch-pop { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
 @media (max-width: 760px) { .catch-shot h2 { font-size: 27px; } .catch-shot p { font-size: 15px; margin: 6px 18px 0; } .discovery .catch-model { height: calc(30 * var(--ui-vh)); } }
+/* a phone on its side: the fish at the left, the words beside it */
+@media (max-height: 540px) and (min-width: 561px) {
+  .cl-sheet:has(.catch-shot) > .cl-sheet-body { padding: 0 0 18px; }
+  .catch-shot { display: grid; grid-template-columns: 44% minmax(0, 1fr); justify-items: start; text-align: left; }
+  .catch-stage { grid-row: 1 / span 3; padding: 18px 0 0 18px; }
+  .catch-news { font-size: 15px; }
+  .catch-model, .discovery .catch-model { height: calc(38 * var(--ui-vh)); }
+  .catch-shot h2 { align-self: end; margin: 18px 18px 0; }
+  .catch-shot p { margin: 8px 18px 0; }
+  .catch-shot .cl-tiles { justify-self: stretch; margin: 8px 14px 0 10px; }
+  .catch-swap { justify-content: start; margin: 8px 18px 0; }
+  .catch-shot .catch-swap p { margin: 0; }
+}
 @media (prefers-reduced-motion: reduce) { .catch-stage::before, .catch-news { animation: none; } .catch-model { transition: none; } }
 `

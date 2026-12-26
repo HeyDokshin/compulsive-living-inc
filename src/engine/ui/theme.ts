@@ -56,7 +56,7 @@ export const UI_CSS = /* css */ `
 .cl-quiet { transition: opacity 0.5s ease, transform 0.5s ease; }
 .cl-quiet:not([data-awake]) { opacity: 0; transform: translateY(-6px); pointer-events: none; }
 .cl-ui[data-peek] .cl-quiet { opacity: 1; transform: none; pointer-events: auto; }
-.cl-ui:has([data-size='full']) .cl-bars > * { height: 0 !important; }
+.cl-ui:has([data-size]:not([data-align='bottom'])) .cl-bars > * { height: 0 !important; }
 .cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) { opacity: 0; visibility: hidden; pointer-events: none; }
 .cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) > * { pointer-events: none; }
 .cl-slot-screen > * { pointer-events: none; }
