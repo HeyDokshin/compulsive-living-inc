@@ -3,24 +3,19 @@ import { loadNotices, NOTICES_KEPT, saveNotices, type Notice, type SavedNotice }
 import { signal, computed, effect } from '@preact/signals'
 import { t } from '../i18n/i18n'
 import type { Device } from '../input/keyNames'
-import { useEffect } from 'preact/hooks'
-import { keyCodeOf } from '../input/Input'
 import type { Dispose } from '../util/disposables'
-import { PadHints } from './PadHints'
-import { PadKeyboard } from './PadKeyboard'
 import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
 import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
 import { UI_CSS } from './theme'
 import { Holds } from '../control/Holds'
-import { glassLook, liquidGlass, useGlass } from './glass'
+import { Feel } from './feel'
+import { glassLook, liquidGlass } from './glass'
 import { cancelSlotDrag } from './slotDrag'
 import { runAction } from './actions'
-import { LEAVE_MS, WindowLayer, type WindowDef } from './WindowLayer'
+import { UiRoot } from './UiRoot'
+import { LEAVE_MS, type WindowDef } from './WindowLayer'
 
 export type { WindowDef }
-
-/** A toast's icon is a picture (an item icon: data/blob/http URL or a path) or a short text such as an emoji. */
-export const isImageUrl = (icon: string): boolean => /^(data:|blob:|https?:|\.{0,2}\/)/.test(icon) || /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(icon)
 
 /**
  * Places on screen where plugins can put UI. 'hud.top' is the middle of the top edge; 'hud.dock' the
@@ -58,7 +53,8 @@ interface SlotEntry {
   component: ComponentType
 }
 
-const NAV: Record<string, Dir> = {
+/** What moves the choice in a menu. */
+export const NAV: Record<string, Dir> = {
   ArrowUp: 'up',
   ArrowDown: 'down',
   ArrowLeft: 'left',
@@ -76,9 +72,10 @@ const NAV: Record<string, Dir> = {
 /** Gamepad buttons that get out of a window besides A: the left ones (LB, LT, the left stick). */
 const CLOSERS = new Set(['Pad4', 'Pad6', 'Pad10'])
 
-interface ToastEntry {
+export interface ToastEntry {
   key: number
   text: string
+  /** One of our pictures by its name, an address of an image, or an emoji (`ui.AnyIcon`). */
   icon?: string
   /** On its way out (fading). */
   leaving?: boolean
@@ -118,8 +115,10 @@ export class UiHost {
   private escapes: Array<() => boolean> = []
   /** The keys of an action (the engine knows them). */
   keysOf?: (action: string) => readonly string[]
-  /** UI sound hook: 'ui:click', 'ui:open', 'ui:close', 'ui:pop'. */
+  /** UI sound hook: 'ui:open', 'ui:close', 'ui:pop', and those of `feel`. */
   onSound?: (id: string) => void
+  /** What pressing and choosing sound like. */
+  readonly feel = new Feel((id) => this.onSound?.(id))
   /** Window opened / closed (the engine turns these into events). */
   onWindow?: (id: string, open: boolean) => void
 
@@ -131,7 +130,7 @@ export class UiHost {
     if (!root) return null
     if (this.keyboard.value) return root.querySelector('.cl-padkeys')
     if (this.loading.value) return null
-    if (this.cover.value) return root.querySelector('.cl-title .cl-window') ?? root.querySelector('.cl-title')
+    if (this.cover.value) return root.querySelector('.cl-title .cl-sheet-stand') ?? root.querySelector('.cl-title')
     if (this.openId.value) return this.modalOpen.value ? root.querySelector('.cl-backdrop:not(.leaving) > *') : null
     return root.querySelector('[data-pad-layer]')
   }
@@ -236,6 +235,7 @@ export class UiHost {
     const now = document.activeElement as HTMLElement | null
     const inside = !!now && area.contains(now)
     const typing = inside && typingIn(now)
+    if (modal && !typing && !this.keyboard.value && !this.cover.value && runAction(code)) return true
     const dir = NAV[code]
     if (dir) {
       if (typing && !pad) return false // the caret moves
@@ -249,8 +249,10 @@ export class UiHost {
       if (text)
         text.click() // the whole line at once
       else if (typing && now instanceof HTMLInputElement) this.keyboard.value = now
-      else if (inside && focusables(area).includes(now!)) now!.click()
-      else focusFirst(area)
+      else if (inside && focusables(area).includes(now!)) {
+        this.feel.pressed(now)
+        now!.click()
+      } else focusFirst(area)
       return true
     }
     if (this.keyboard.value) {
@@ -259,7 +261,6 @@ export class UiHost {
       return pad
     }
     if (!modal) return false
-    if (!typing && runAction(code)) return true
     if (code === PAD_BACK) {
       this.back()
       return true
@@ -294,6 +295,7 @@ export class UiHost {
         )
       ]
     if (!to) return false
+    this.feel.pressed(to)
     to.click()
     // another page: begin at its beginning
     this.chosen = null
@@ -391,7 +393,10 @@ export class UiHost {
     const root = document.createElement('div')
     root.className = 'cl-ui'
     this.root = root
-    const onFocusIn = () => this.watchFocus()
+    const onFocusIn = (e: FocusEvent) => {
+      this.feel.chose(e.target as Element | null)
+      this.watchFocus()
+    }
     // a button of the HUD pressed with the mouse keeps no focus: Space, which runs, would press it again
     const onMouseUp = () => {
       const now = document.activeElement as HTMLElement | null
@@ -408,7 +413,7 @@ export class UiHost {
         else delete root.dataset.cinema
       }),
       effect(() => {
-        if (this.openWindow?.sheet) root.dataset.sheet = ''
+        if (this.openWindow && !this.openWindow.bare) root.dataset.sheet = ''
         else delete root.dataset.sheet
       }),
       effect(() => {
@@ -446,7 +451,7 @@ export class UiHost {
       },
     )
     parent.appendChild(root)
-    render(<Root host={this} />, root)
+    render(<UiRoot host={this} />, root)
   }
 
   dispose(): void {
@@ -490,6 +495,7 @@ export class UiHost {
     const prev = this.openId.value
     this.openId.value = id
     if (prev) this.onWindow?.(prev, false)
+    this.feel.settle()
     this.onSound?.('ui:open')
     this.onWindow?.(id, true)
   }
@@ -558,115 +564,4 @@ export class UiHost {
     const id = this.openId.value
     return id ? this.windows.value.get(id) : undefined
   }
-}
-
-function HudSlots({ host }: { host: UiHost }) {
-  const entries = host.allEntries
-  return (
-    <>
-      {UI_SLOTS.map((slot) => (
-        <div key={slot} class={`cl-slot cl-slot-${slot}`}>
-          {entries
-            .filter((e) => e.slot === slot)
-            .map((e) => (
-              <e.component key={e.key} />
-            ))}
-        </div>
-      ))}
-    </>
-  )
-}
-
-function KeyboardLayer({ host }: { host: UiHost }) {
-  return host.keyboard.value ? <PadKeyboard field={host.keyboard.value} onDone={() => host.endTyping()} /> : null
-}
-
-function LoadingLayer({ host }: { host: UiHost }) {
-  return host.loading.value ? <Loading veil={host.loading.value} /> : null
-}
-
-function Toast({ toast: t }: { toast: ToastEntry }) {
-  const glass = useGlass()
-  return (
-    <div class={`cl-toast cl-lg${t.leaving ? ' leaving' : ''}`} ref={glass}>
-      {t.icon && (isImageUrl(t.icon) ? <img src={t.icon} alt="" /> : <span class="cl-toast-icon">{t.icon}</span>)}
-      {t.text}
-    </div>
-  )
-}
-
-function ToastLayer({ host }: { host: UiHost }) {
-  return (
-    <div class="cl-toasts">
-      {host.toasts.value.map((t) => (
-        <Toast key={t.key} toast={t} />
-      ))}
-    </div>
-  )
-}
-
-function Root({ host }: { host: UiHost }) {
-  const cover = host.cover.value
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.repeat || host.keyCapture.value) return
-      if (!e.isComposing && host.escape(e.target as HTMLElement | null)) e.stopImmediatePropagation()
-    }
-    const onNav = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || host.keyCapture.value) return
-      const code = keyCodeOf(e)
-      if (code === 'Tab' && host.cover.value) return e.stopImmediatePropagation() // the browser's own way around
-      if (e.repeat && !(code in NAV)) return
-      if (!host.navigate(code)) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-    }
-    const onClick = (e: PointerEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.('.cl-ui button:not(.cl-cell:empty), .cl-ui .cl-slotbox')) host.onSound?.('ui:click')
-    }
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('keydown', onNav, true)
-    window.addEventListener('pointerdown', onClick, true)
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('keydown', onNav, true)
-      window.removeEventListener('pointerdown', onClick, true)
-    }
-  }, [host])
-  if (cover)
-    return (
-      <>
-        <cover.component />
-        <PadHints host={host} />
-        <KeyboardLayer host={host} />
-      </>
-    )
-  return (
-    <>
-      <HudSlots host={host} />
-      <WindowLayer host={host}>
-        <PadHints host={host} />
-      </WindowLayer>
-      <KeyboardLayer host={host} />
-      <LoadingLayer host={host} />
-      <ToastLayer host={host} />
-    </>
-  )
-}
-
-/** The loading veil: a circle closes over the screen, the place's name bobs in the middle, dots go round. */
-function Loading({ veil }: { veil: { title: string; icon: string; key: number; leaving: boolean; ms: number } }) {
-  return (
-    <div key={veil.key} class={`cl-loading${veil.leaving ? ' leaving' : ''}`} style={{ '--cl-veil-ms': `${veil.ms}ms` }} aria-live="polite">
-      <div class="cl-loading-card">
-        <div class="cl-loading-icon">{veil.icon}</div>
-        <div class="cl-loading-title">{veil.title}</div>
-        <div class="cl-loading-dots" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-      </div>
-    </div>
-  )
 }

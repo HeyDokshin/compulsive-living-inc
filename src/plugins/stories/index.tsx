@@ -817,7 +817,6 @@ export default definePlugin({
       get title() {
         return t('st.title')
       },
-      pattern: 'leaves',
       component: () => (
         <Journal
           state={state}

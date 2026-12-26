@@ -3,6 +3,7 @@ import type { Game } from '../Game'
 import { t } from '../i18n/i18n'
 import type { SaveMeta } from '../save/format'
 import { Button } from '../ui/components'
+import { Stand } from '../ui/Sheet'
 import { downloadFile } from '../ui/files'
 import { fmtDate, fmtTime } from './SavesTab'
 import { backupName } from './oneIsland'
@@ -28,9 +29,8 @@ export function OtherWindow({ game, other }: { game: Game; other: SaveMeta }) {
   }
   return (
     <div class="cl-title" style={{ background: 'rgba(78, 56, 44, .45)' }}>
-      <div class="cl-window" style={{ margin: 'auto', maxWidth: '480px' }} role="alertdialog" aria-label={t('otherWindow.title')}>
-        <div class="cl-window-title">{t('otherWindow.title')}</div>
-        <div class="cl-window-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <Stand size="card" role="alertdialog" title={t('otherWindow.title')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '440px' }}>
           <div>{t('otherWindow.stored', { name: other.name, date: fmtDate(other.savedAt), time: fmtTime(other.playTime) })}</div>
           <div>{t('otherWindow.here')}</div>
           {note && <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{note}</div>}
@@ -41,7 +41,7 @@ export function OtherWindow({ game, other }: { game: Game; other: SaveMeta }) {
             <Button onClick={take}>{t('otherWindow.load')}</Button>
           </div>
         </div>
-      </div>
+      </Stand>
     </div>
   )
 }

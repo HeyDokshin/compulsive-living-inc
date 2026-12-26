@@ -228,7 +228,6 @@ export default definePlugin({
       get title() {
         return local('Ателье')
       },
-      backdrop: 'clear',
       align: 'right',
       closeOnBackdrop: false,
       closable: () => !creating.value,
@@ -443,8 +442,8 @@ function Editor({
   const faceOn = (o: WardrobeOption) => Object.entries(o.style ?? {}).every(([k, v]) => same(face[k] ?? FACE_DEFAULTS[k], v))
 
   return (
-    <div class="cl-window-layout" style={{ width: 'min(360px, 86vw)' }}>
-      <div class="cl-window-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div style={{ width: 'min(360px, 86vw)' }}>
+      <ui.Scroll>
         {creating.value && (
           <div style={{ fontSize: '14px', lineHeight: 1.4 }}>
             {locale.value === 'en'
@@ -587,9 +586,9 @@ function Editor({
             </div>
           )}
         </div>
-      </div>
-      <div class="cl-window-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '6px', flex: '0 0 auto' }}>
+      </ui.Scroll>
+      <ui.Foot>
+        <div style={{ display: 'flex', gap: '6px', marginRight: 'auto' }}>
           <ui.Button secondary onClick={() => (turn.value -= (cfg.turnStep * Math.PI) / 180)}>
             ↺
           </ui.Button>
@@ -601,7 +600,7 @@ function Editor({
           </ui.Button>
         </div>
         <ui.Button onClick={finish}>{local(creating.value ? 'Это я!' : 'Готово')}</ui.Button>
-      </div>
+      </ui.Foot>
     </div>
   )
 }

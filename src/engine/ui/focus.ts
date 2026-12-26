@@ -36,7 +36,9 @@ export function nextBox(from: Box, boxes: readonly Box[], dir: Dir): number {
   return best
 }
 
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), .cl-slotbox, [tabindex="0"]'
+/** (what is written under a sheet has buttons of its own on a gamepad and a keyboard) */
+const FOCUSABLE =
+  'button:not(:disabled, .cl-act, .cl-act-arrow), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), .cl-slotbox, [tabindex="0"]'
 
 /** Things that can be chosen in the open window (or title screen). */
 export function focusables(root: ParentNode): HTMLElement[] {
@@ -50,7 +52,7 @@ export const boxOf = (e: Element): Box => {
   return { x: r.x, y: r.y, w: r.width, h: r.height }
 }
 
-/** Move the focus; with nothing focused, take the first thing (not the close button). */
+/** Move the focus; with nothing focused, take the first thing. */
 export function moveFocus(root: ParentNode, dir: Dir): void {
   const list = focusables(root)
   if (!list.length) return
@@ -71,7 +73,7 @@ export function focusFirst(root: ParentNode): void {
 }
 
 /** Not a way out or something aside (`data-pad-last` on it or around it). */
-export const isContent = (e: HTMLElement): boolean => !e.classList.contains('cl-close') && !e.closest('[data-pad-last]')
+export const isContent = (e: HTMLElement): boolean => !e.closest('[data-pad-last]')
 
 /** The thing to begin with: not a way out, rather than a tab what the tab holds. */
 export function firstOf(list: readonly HTMLElement[]): HTMLElement | undefined {

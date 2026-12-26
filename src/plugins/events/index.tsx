@@ -313,7 +313,6 @@ export default definePlugin({
     api.ui.window({
       id: 'events:guest',
       title: 'Гость острова',
-      backdrop: 'clear',
       align: 'bottom',
       component: () => <GuestTalk api={api} who={talking} guests={guests} calendar={calendar} phase={() => stage ?? 'on'} />,
     })

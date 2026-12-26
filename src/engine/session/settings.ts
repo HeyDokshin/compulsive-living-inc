@@ -12,6 +12,23 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra'
 export type QualityChoice = Quality | 'auto'
 export const QUALITY_LEVELS: Quality[] = ['low', 'medium', 'high', 'ultra']
 
+/** The glass of the interface: the island seen through it, only its colours, or nothing. */
+export type GlassChoice = 'clear' | 'frosted' | 'solid'
+
+/** Engine config values per choice of the glass, over those of the quality level (which may have no renderer's glass at all). */
+export const GLASS_LOOKS: Record<GlassChoice, Record<string, number | boolean>> = {
+  clear: { 'fx.glass.floor': 0.64, 'fx.glass.frost': 3, 'fx.glass.pane.frost': 12, 'fx.glass.pane.tintAmount': 0.3, 'fx.glass.pane.floor': 0.66 },
+  frosted: { 'fx.glass.floor': 0.73, 'fx.glass.frost': 6, 'fx.glass.pane.frost': 38, 'fx.glass.pane.tintAmount': 0.5, 'fx.glass.pane.floor': 0.76 },
+  solid: {
+    'fx.glass.enabled': false,
+    'fx.glass.floor': 1,
+    'fx.glass.frost': 0,
+    'fx.glass.pane.frost': 4,
+    'fx.glass.pane.tintAmount': 1,
+    'fx.glass.pane.floor': 1,
+  },
+}
+
 /** Per-device player preferences: kept in the browser, not in save slots. */
 export interface UserSettings {
   quality: QualityChoice
@@ -28,6 +45,8 @@ export interface UserSettings {
   cameraShake: boolean
   /** Size of the whole interface: 1 — as drawn, 'auto' — by the window. */
   uiScale: UiScale
+  /** How much is seen through the interface's glass. */
+  glass: GlassChoice
   /** Dialogue text at once instead of letter by letter. */
   instantText: boolean
   /** UI & content language (Stage 17). */
@@ -57,13 +76,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   showFps: false,
   cameraShake: true,
   uiScale: 'auto',
+  glass: 'frosted',
   instantText: false,
   locale: 'ru',
   bindings: {},
   options: {},
   graphics: {},
   dynamicResolution: false,
-  revision: 2,
+  revision: 3,
 }
 
 /** Engine config values per quality level (paths in config · engine). */
@@ -533,6 +553,8 @@ export function readSettings(stored: Record<string, unknown>): UserSettings {
   }
   // …and before revision 2 the interface's size was 1 for everyone who had not chosen another
   if ((saved.revision ?? 0) < 2 && saved.uiScale === 1) delete saved.uiScale
+  // …and before revision 3 there was one glass for all: what may stand under that name was not chosen here
+  if ((saved.revision ?? 0) < 3 || !(saved.glass! in GLASS_LOOKS)) delete saved.glass
   return { ...DEFAULT_SETTINGS, ...saved, revision: DEFAULT_SETTINGS.revision }
 }
 
@@ -560,6 +582,7 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
     const level = resolveQuality(s, deviceInfo(game))
     game.config.setMany('engine', {
       ...effectiveValues(level, s.graphics ?? {}),
+      ...GLASS_LOOKS[s.glass],
       'fx.dynamic.enabled': s.dynamicResolution,
       'audio.master': s.master,
       'audio.sfx': s.sfx,

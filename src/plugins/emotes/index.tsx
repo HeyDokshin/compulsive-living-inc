@@ -191,7 +191,6 @@ export default definePlugin({
       id: 'emotes:wheel',
       key,
       title: 'Эмоции',
-      backdrop: 'clear',
       align: 'bottom',
       component: () => (
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', width: '520px' }}>

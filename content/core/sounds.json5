@@ -75,6 +75,13 @@
 
   // Interface
   { id: 'ui:click', bus: 'ui', pitchJitter: 0.03, layers: [{ wave: 'sine', freq: 1300, freqEnd: 1100, duration: 0.03, gain: 0.12 }] },
+  // the choice moves on, the chosen thing is used, another page
+  { id: 'ui:tick', bus: 'ui', pitchJitter: 0.05, layers: [{ wave: 'sine', freq: 1750, freqEnd: 1560, duration: 0.018, gain: 0.035 }] },
+  { id: 'ui:use', bus: 'ui', pitchJitter: 0.02, layers: [
+    { wave: 'triangle', freq: 740, duration: 0.05, gain: 0.1 },
+    { wave: 'sine', freq: 1110, delay: 0.04, duration: 0.09, gain: 0.08 },
+  ] },
+  { id: 'ui:tab', bus: 'ui', pitchJitter: 0.02, layers: [{ wave: 'sine', freq: 520, freqEnd: 860, duration: 0.08, gain: 0.08 }] },
   { id: 'ui:open', bus: 'ui', pitchJitter: 0.02, layers: [
     { wave: 'triangle', freq: 600, duration: 0.07, gain: 0.14 },
     { wave: 'triangle', freq: 900, delay: 0.06, duration: 0.1, gain: 0.13 },

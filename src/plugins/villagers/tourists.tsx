@@ -175,7 +175,6 @@ export function setupTourists(api: PluginApi, { cfg, defs, state, touch, dressOf
     get title() {
       return t('vt.title')
     },
-    backdrop: 'clear',
     align: 'bottom',
     component: () => <TouristTalk api={api} who={talking} defs={defs} names={name} invite={invite} voice={voice} />,
   })

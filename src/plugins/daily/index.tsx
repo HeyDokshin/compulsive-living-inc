@@ -225,14 +225,14 @@ function Card({ api, lines }: { api: PluginApi; lines: Signal<DailyLine[]> }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {lines.value.map((l, i) => (
           <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '14px', lineHeight: 1.4 }}>
-            <span style={{ fontSize: '18px', width: '24px', textAlign: 'center' }}>{l.icon}</span>
+            <ui.AnyIcon value={l.icon} size={24} />
             <span>{l.text}</span>
           </div>
         ))}
       </div>
-      <div class="cl-window-foot" style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      <ui.Foot>
         <ui.Button onClick={() => api.ui.close()}>{t('daily.bye')}</ui.Button>
-      </div>
+      </ui.Foot>
     </div>
   )
 }

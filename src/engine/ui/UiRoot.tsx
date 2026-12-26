@@ -1,0 +1,124 @@
+/** What the UI host draws (UiHost.tsx holds what there is; this puts it on the screen). */
+import { useEffect } from 'preact/hooks'
+import { keyCodeOf } from '../input/Input'
+import { useGlass } from './glass'
+import { AnyIcon, withIcons } from './Icon'
+import { PadHints } from './PadHints'
+import { PadKeyboard } from './PadKeyboard'
+import { NAV, UI_SLOTS, type ToastEntry, type UiHost } from './UiHost'
+import { WindowLayer } from './WindowLayer'
+
+function HudSlots({ host }: { host: UiHost }) {
+  const entries = host.allEntries
+  return (
+    <>
+      {UI_SLOTS.map((slot) => (
+        <div key={slot} class={`cl-slot cl-slot-${slot}`}>
+          {entries
+            .filter((e) => e.slot === slot)
+            .map((e) => (
+              <e.component key={e.key} />
+            ))}
+        </div>
+      ))}
+    </>
+  )
+}
+
+function KeyboardLayer({ host }: { host: UiHost }) {
+  return host.keyboard.value ? <PadKeyboard field={host.keyboard.value} onDone={() => host.endTyping()} /> : null
+}
+
+function LoadingLayer({ host }: { host: UiHost }) {
+  return host.loading.value ? <Loading veil={host.loading.value} /> : null
+}
+
+function Toast({ toast: t }: { toast: ToastEntry }) {
+  const glass = useGlass()
+  return (
+    <div class={`cl-toast cl-lg${t.leaving ? ' leaving' : ''}`} ref={glass}>
+      {t.icon && <AnyIcon value={t.icon} size={28} />}
+      <span>{withIcons(t.text)}</span>
+    </div>
+  )
+}
+
+function ToastLayer({ host }: { host: UiHost }) {
+  return (
+    <div class="cl-toasts">
+      {host.toasts.value.map((t) => (
+        <Toast key={t.key} toast={t} />
+      ))}
+    </div>
+  )
+}
+
+/** Everything there is on the screen: the title alone, or the HUD, the open window, toasts. Keys go to the host first. */
+export function UiRoot({ host }: { host: UiHost }) {
+  const cover = host.cover.value
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.repeat || host.keyCapture.value) return
+      if (!e.isComposing && host.escape(e.target as HTMLElement | null)) e.stopImmediatePropagation()
+    }
+    const onNav = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || host.keyCapture.value) return
+      const code = keyCodeOf(e)
+      if (code === 'Tab' && host.cover.value) return e.stopImmediatePropagation() // the browser's own way around
+      if (e.repeat && !(code in NAV)) return
+      if (!host.navigate(code)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+    const onClick = (e: PointerEvent) => {
+      const at = e.target as HTMLElement | null
+      if (at?.closest?.('.cl-ui')) host.feel.pressed(at)
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keydown', onNav, true)
+    window.addEventListener('pointerdown', onClick, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('keydown', onNav, true)
+      window.removeEventListener('pointerdown', onClick, true)
+    }
+  }, [host])
+  if (cover)
+    return (
+      <>
+        <cover.component />
+        <PadHints host={host} />
+        <KeyboardLayer host={host} />
+      </>
+    )
+  return (
+    <>
+      <HudSlots host={host} />
+      <WindowLayer host={host}>
+        <PadHints host={host} />
+      </WindowLayer>
+      <KeyboardLayer host={host} />
+      <LoadingLayer host={host} />
+      <ToastLayer host={host} />
+    </>
+  )
+}
+
+/** The loading veil: a circle closes over the screen, the place's name bobs in the middle, dots go round. */
+function Loading({ veil }: { veil: { title: string; icon: string; key: number; leaving: boolean; ms: number } }) {
+  return (
+    <div key={veil.key} class={`cl-loading${veil.leaving ? ' leaving' : ''}`} style={{ '--cl-veil-ms': `${veil.ms}ms` }} aria-live="polite">
+      <div class="cl-loading-card">
+        <div class="cl-loading-icon">
+          <AnyIcon value={veil.icon} size={64} />
+        </div>
+        <div class="cl-loading-title">{veil.title}</div>
+        <div class="cl-loading-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+      </div>
+    </div>
+  )
+}

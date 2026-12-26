@@ -487,7 +487,6 @@ export default definePlugin({
     api.ui.window({
       id: JOURNAL,
       title: 'fest.journal',
-      pattern: 'triangles',
       component: () => <Journal state={state} arcs={() => defs} order={orderOf} status={statusOf} year={yearOf} activities={activitiesNow} />,
     })
     api.events.on('ui:opened', ({ id }) => {

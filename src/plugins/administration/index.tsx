@@ -319,11 +319,8 @@ export default definePlugin({
       get title() {
         return t('ad.title')
       },
-      get backdrop() {
-        return talk ? 'clear' : 'dim'
-      },
       get align() {
-        return talk ? 'right' : 'center'
+        return talk ? 'right' : undefined
       },
       component: () => (
         <Reception

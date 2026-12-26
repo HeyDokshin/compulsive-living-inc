@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { nextBox, type Box } from '../../../src/engine/ui/focus'
-import { isImageUrl, UiHost } from '../../../src/engine/ui/UiHost'
+import { isImageUrl } from '../../../src/engine/ui/Icon'
+import { UiHost } from '../../../src/engine/ui/UiHost'
 
 describe('moving around a window', () => {
   // a 3 × 2 grid of slots with a button under it on the right

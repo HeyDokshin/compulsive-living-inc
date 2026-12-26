@@ -51,7 +51,9 @@ export function Catalogue({ api, shop, version, look }: { api: PluginApi; shop: 
                     <span class="num" data-short={g.price > bells || undefined}>
                       {formatNumber(g.price)}
                     </span>
-                    <span class="coin">🪙</span>
+                    <span class="coin">
+                      <ui.Icon name="coin" size={26} />
+                    </span>
                   </>
                 }
               />
@@ -60,14 +62,12 @@ export function Catalogue({ api, shop, version, look }: { api: PluginApi; shop: 
         </ui.List>
       </ui.Frame>
       <ui.Frame sunk>
-        <div class="cl-look">
-          <div class="cl-look-thing" key={chosen}>
-            <ui.AsyncIcon src={picture} size={460} />
-          </div>
-          <h2>{nameOf(chosen)}</h2>
-          {def?.description && <p>{t(def.description)}</p>}
-          <p>{[have > 0 && t('У вас уже есть: {n}', { n: have }), t('В кошельке {value} 🪙', { value: formatNumber(bells) })].filter(Boolean).join(' · ')}</p>
-        </div>
+        <ui.Look picture={<ui.AsyncIcon src={picture} size={460} />} name={nameOf(chosen)} text={def?.description && t(def.description)}>
+          {have > 0 && <p>{t('У вас уже есть: {n}', { n: have })}</p>}
+          <p>
+            <ui.Words>{t('В кошельке {value} 🪙', { value: formatNumber(bells) })}</ui.Words>
+          </p>
+        </ui.Look>
       </ui.Frame>
     </>
   )

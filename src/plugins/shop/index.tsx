@@ -283,7 +283,7 @@ export default definePlugin({
     api.findRegistry('minimap:marks')?.register({
       id: 'shop:stall',
       color: '#d9a23c',
-      icon: '🛒',
+      icon: 'shop',
       label: 'Лавка Тоши',
       order: 12,
       of: 'shopStall',
@@ -367,7 +367,6 @@ export default definePlugin({
     api.ui.window({
       id: 'shop:counter',
       title: 'Лавка Тоши',
-      backdrop: 'clear',
       align: 'bottom',
       component: () => (
         <Counter

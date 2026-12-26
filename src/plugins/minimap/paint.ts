@@ -3,6 +3,7 @@
  * once per newly seen square; each frame only lays them down, turned, with the marks on top. Icons keep
  * their size on screen and stay upright however the map turns.
  */
+import { ui } from '@sdk'
 import { Cell, distanceTo, FOG_CELL, isWater, placeLabels, type Fog, type LabelSpot, type MapData } from './mapData'
 
 type RGB = readonly [number, number, number]
@@ -233,11 +234,15 @@ function chip(icon: string, color: string, size: number): HTMLCanvasElement {
   g.lineWidth = Math.max(1, px * 0.1)
   g.strokeStyle = color
   g.stroke()
-  g.font = `${Math.round(px * 0.56)}px system-ui, sans-serif`
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillStyle = INK
-  g.fillText(icon, r, r * 1.08)
+  const own = ui.iconFor(icon)
+  if (own) ui.drawIcon(g, own, r, r, px * 0.66, INK)
+  else {
+    g.font = `${Math.round(px * 0.56)}px system-ui, sans-serif`
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillStyle = INK
+    g.fillText(icon, r, r * 1.08)
+  }
   chips.set(key, c)
   return c
 }

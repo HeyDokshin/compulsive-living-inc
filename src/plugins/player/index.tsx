@@ -547,7 +547,6 @@ export default definePlugin({
       id: 'player:choice',
       title: 'Что сделать?',
       bare: true,
-      backdrop: 'clear',
       align: 'bottom',
       component: () => {
         const c = choice.value

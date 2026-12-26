@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'preact/hooks'
-import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
 import { t as tr } from '../i18n/i18n'
 import type { SaveMeta } from '../save/format'
 import logo from '../ui/assets/logo.webp'
-import { Button } from '../ui/components'
-import { waveEdge } from '../ui/waveEdge'
+import { Button, Field, Foot, Icon, Scroll } from '../ui/components'
+import { Stand } from '../ui/Sheet'
 import { GAME_VERSION } from '../version'
 import { MAX_NAME, cleanName, parseSeed } from './names'
 import { ModsTab } from './ModsTab'
@@ -62,7 +61,7 @@ export function TitleScreen({ game }: { game: Game }) {
             </button>
             <button class={`cl-title-btn${view === 'mods' ? ' on' : ''}`} onClick={go('mods')}>
               {tr('menu.mods')}
-              {game.mods.list().some((m) => m.enabled && m.errors.length) ? ' ⚠️' : ''}
+              {game.mods.list().some((m) => m.enabled && m.errors.length) && <Icon name="warning" size={22} />}
             </button>
             <button class={`cl-title-btn${view === 'settings' ? ' on' : ''}`} onClick={go('settings')}>
               {tr('menu.settings')}
@@ -79,33 +78,15 @@ export function TitleScreen({ game }: { game: Game }) {
         {t.note.value && <div class="cl-pill">{t.note.value}</div>}
       </div>
       {!t.busy.value && view !== 'main' && (
-        <div class="cl-window cl-title-panel" ref={waveEdge} data-pattern="leaves" role="dialog">
-          <div class="cl-window-title">
-            <span>{TITLE_KEYS[view] ? tr(TITLE_KEYS[view]) : ''}</span>
-            <button class="cl-close" aria-label={tr('Закрыть')} onClick={() => (t.view.value = 'main')}>
-              ×
-            </button>
-          </div>
-          <div class="cl-window-body">
-            {view === 'new' && <NewIsland game={game} metas={metas ?? []} />}
-            {view === 'islands' && <SavesTab game={game} onTitle />}
-            {view === 'mods' && <ModsTab game={game} />}
-            {view === 'settings' && <SettingsTab game={game} />}
-          </div>
-        </div>
+        <Stand key={view} size="card" title={TITLE_KEYS[view] ? tr(TITLE_KEYS[view]) : ''} onBack={() => (t.view.value = 'main')}>
+          {view === 'new' && <NewIsland game={game} metas={metas ?? []} />}
+          {view === 'islands' && <SavesTab game={game} onTitle />}
+          {view === 'mods' && <ModsTab game={game} />}
+          {view === 'settings' && <SettingsTab game={game} />}
+        </Stand>
       )}
       <div class="cl-title-version">v{GAME_VERSION}</div>
     </div>
-  )
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: ComponentChildren }) {
-  return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-      <span style={{ fontWeight: 800, fontSize: '14px' }}>{label}</span>
-      {children}
-      {hint && <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{hint}</span>}
-    </label>
   )
 }
 
@@ -126,27 +107,29 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
   const value = (e: Event) => (e.target as HTMLInputElement).value
   return (
     <form
-      class="cl-window-layout cl-title-form"
+      style={{ width: '440px', maxWidth: '100%' }}
       onSubmit={(e) => {
         e.preventDefault()
         create()
       }}
     >
-      <div class="cl-window-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <Field label="Как назовём остров?">
+      <Scroll>
+        <Field stack label="Как назовём остров?">
           <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={DEFAULT_ISLAND} onInput={(e) => setIsland(value(e))} />
         </Field>
-        <Field label="Как вас зовут?" hint="Так вас будут звать соседи.">
+        <Field stack label="Как вас зовут?" hint="Так вас будут звать соседи.">
           <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder="Ваше имя" onInput={(e) => setPlayer(value(e))} />
         </Field>
         <details>
-          <summary tabIndex={0}>Дополнительные настройки</summary>
-          <Field label="Код острова" hint="Оставьте пустым для случайного острова. Тот же код создаёт остров той же формы.">
+          <summary tabIndex={0} style={{ padding: '4px 6px 10px' }}>
+            Дополнительные настройки
+          </summary>
+          <Field stack label="Код острова" hint="Оставьте пустым для случайного острова. Тот же код создаёт остров той же формы.">
             <input class="cl-input" maxLength={40} value={seed} placeholder="случайный" onInput={(e) => setSeed(value(e))} />
           </Field>
         </details>
         {old && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#c96f4a', fontWeight: 700 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#a3361b', fontWeight: 700 }}>
             <span>{sure ? tr('newIsland.sure', { name: old.name }) : tr('newIsland.replaces', { name: old.name })}</span>
             <span>
               <Button secondary onClick={() => void backup()}>
@@ -155,8 +138,8 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
             </span>
           </div>
         )}
-      </div>
-      <div class="cl-window-actions" style={{ justifyContent: 'flex-end' }}>
+      </Scroll>
+      <Foot>
         {sure && (
           <Button secondary onClick={() => setSure(false)}>
             Нет
@@ -165,7 +148,7 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
         <button type="submit" class="cl-btn">
           {sure ? tr('newIsland.yes') : tr('newIsland.go')}
         </button>
-      </div>
+      </Foot>
     </form>
   )
 }

@@ -443,7 +443,6 @@ export default definePlugin({
       get title() {
         return t('Разговор')
       },
-      backdrop: 'clear',
       align: 'bottom',
       component: () => (
         <Talk

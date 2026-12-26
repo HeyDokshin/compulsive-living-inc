@@ -511,7 +511,6 @@ export default definePlugin({
     api.ui.window({
       id: 'lighthouse:atlas',
       title: 'lh.atlas',
-      pattern: 'fish',
       component: () => (
         <Atlas
           api={api}

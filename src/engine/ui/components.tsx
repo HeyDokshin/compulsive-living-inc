@@ -1,9 +1,9 @@
-import { finishBackground, type Finish } from '../items/finish'
 /** Small UI building blocks shared by all plugins (exported from '@sdk' as `ui`). */
 import type { ComponentChildren } from 'preact'
-import { useGlass } from './glass'
-import { waveEdge } from './waveEdge'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { finishBackground, type Finish } from '../items/finish'
+import { useGlass } from './glass'
+import { withIcons } from './Icon'
 import { uiPrefs } from './prefs'
 import { useSlotDrag, type SlotDragProps } from './slotDrag'
 
@@ -40,15 +40,12 @@ export function Quiet({ watch, seconds = 4, children }: { watch: unknown; second
   )
 }
 
-/** Keyboard/gamepad key cap. */
-export function Key({ children }: { children: ComponentChildren }) {
-  return <span class="cl-key">{children}</span>
-}
-
+/** A button: filled with light — the step forward; `secondary` — anything else; `danger` — what can't be taken back. */
 export function Button(props: {
   children: ComponentChildren
   onClick?: () => void
   secondary?: boolean
+  danger?: boolean
   disabled?: boolean
   /** One of a row of tabs (`Tabs`; the one not `secondary` is open): a gamepad's LB and RB go through them. */
   tab?: boolean
@@ -61,11 +58,11 @@ export function Button(props: {
       role={props.tab ? 'tab' : undefined}
       aria-selected={props.tab ? !props.secondary : undefined}
       aria-pressed={props.option ? !props.secondary : undefined}
-      class={`cl-btn${props.secondary ? ' secondary' : ''}${props.tab || props.option ? ' cl-pick' : ''}`}
+      class={`cl-btn${props.secondary ? ' secondary' : ''}${props.danger ? ' danger' : ''}${props.tab || props.option ? ' cl-pick' : ''}`}
       disabled={props.disabled}
       onClick={props.onClick}
     >
-      {props.children}
+      {withIcons(props.children)}
     </button>
   )
 }
@@ -84,10 +81,12 @@ export function AsyncIcon({ src, size = 48, alt = '' }: { src: Promise<string> |
   return url ? <img src={url} width={size} height={size} alt={alt} /> : <span style={{ width: size, height: size }} />
 }
 
+/** A cell with a thing in it. */
 export function ItemSlot(props: {
   finish?: Finish
   icon?: Promise<string> | string
   count?: number
+  /** Its name: shown under it while it is pointed at. */
   title?: string
   selected?: boolean
   equipped?: boolean
@@ -103,7 +102,8 @@ export function ItemSlot(props: {
       style={props.finish ? { background: finishBackground(props.finish) } : undefined}
       tabIndex={0}
       role="button"
-      title={props.title}
+      aria-label={props.title}
+      data-name={props.title}
       {...props.drag}
       onClick={props.onClick}
       onContextMenu={(e) => {
@@ -113,7 +113,7 @@ export function ItemSlot(props: {
         }
       }}
     >
-      {props.icon && <AsyncIcon src={props.icon} />}
+      {props.icon && <AsyncIcon src={props.icon} size={60} />}
       {props.count !== undefined && props.count > 1 && <span class="cl-count">{props.count}</span>}
     </div>
   )
@@ -141,7 +141,7 @@ export function Cell(props: {
       type="button"
       class="cl-cell"
       style={props.finish ? { background: finishBackground(props.finish) } : undefined}
-      title={props.title}
+      data-name={props.title}
       aria-label={props.title}
       aria-pressed={props.held || undefined}
       data-carried={props.carried || undefined}
@@ -225,6 +225,7 @@ export function Dialogue(props: {
     }
   }, [text, props.said])
   const typing = !skipped && shown < text.length
+  const glass = useGlass(true)
   const skip = () => {
     window.clearInterval(timerRef.current) // the voice stops too
     setSkipped(true)
@@ -232,17 +233,10 @@ export function Dialogue(props: {
   }
   return (
     <div class="cl-dialogue-wrap">
-      <div
-        class="cl-dialogue"
-        ref={waveEdge}
-        data-pattern="dots"
-        data-typing={typing || undefined}
-        onClick={skip}
-        style={{ cursor: typing ? 'pointer' : 'default' }}
-      >
-        <div class="cl-dialogue-speaker">{props.speaker}</div>
-        {typing ? text.slice(0, shown) : text}
-        {typing && <span style={{ opacity: 0.4 }}>▍</span>}
+      <div class="cl-dialogue" ref={glass} data-typing={typing || undefined} onClick={skip} style={{ cursor: typing ? 'pointer' : 'default' }}>
+        <div class="cl-dialogue-speaker">{withIcons(props.speaker)}</div>
+        {withIcons(typing ? text.slice(0, shown) : text)}
+        {typing && <i class="cl-dialogue-caret" />}
       </div>
       {!typing && props.children}
     </div>
@@ -312,27 +306,18 @@ export function DockButton(props: {
   )
 }
 
-/** A few ways to use one thing, side by side in a glass pill: the one chosen is lit. `hint`: the key that goes round them. */
-export function Modes(props: { items: ReadonlyArray<{ id: string; label: string }>; value: string; onPick: (id: string) => void; hint?: string }) {
-  const glass = useGlass()
-  return (
-    <div class="cl-modes cl-lg" ref={glass} role="group">
-      {props.items.map((m) => (
-        <button key={m.id} type="button" aria-pressed={m.id === props.value} onClick={() => props.onPick(m.id)}>
-          {m.label}
-        </button>
-      ))}
-      {props.hint ? <Key>{props.hint}</Key> : null}
-    </div>
-  )
-}
-
 /** Put on an element as its `ref`: liquid glass, drawn by the renderer, under it (see engine/ui/glass). */
-export { useGlass, waveEdge }
+export { useGlass }
 /** Things dragged between cells with a mouse or a finger (see engine/ui/slotDrag). */
 export { useSlotDrag }
 export type { SlotDragOptions, SlotDragProps, SlotRef } from './slotDrag'
 export { FinishPicker } from './FinishPicker'
+export { Key } from './Key'
+export { Modes } from './Modes'
 export { Tabs } from './Tabs'
 export { useActions, type SheetAction } from './actions'
-export { Frame, List, Meter, Row } from './Sheet'
+export { Heading } from './Sheet'
+export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scroll, Tile, Tiles, type RowProps } from './kit'
+/** The game's own small pictures (see engine/ui/iconSet for their names). */
+export { AnyIcon, Coins, Icon, Words } from './Icon'
+export { drawIcon, iconFor, type IconName } from './iconSet'

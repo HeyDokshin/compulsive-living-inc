@@ -510,7 +510,6 @@ export default definePlugin({
       id: 'items:pockets',
       key: pocketsKey,
       bare: true,
-      backdrop: 'clear',
       get title() {
         return tr('Карманы')
       },

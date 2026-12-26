@@ -88,7 +88,11 @@ export function FullMap({ api, maps, cfg }: { api: PluginApi; maps: Maps; cfg: C
       <ui.Frame sunk>
         <ui.List label={t('map.title')}>
           <ui.Row
-            icon={<span class="cl-map-chip me">➤</span>}
+            icon={
+              <span class="cl-map-chip me">
+                <ui.Icon name="me" size={26} />
+              </span>
+            }
             name={t(now.inside ? 'map.youInside' : 'map.you')}
             chosen={chosen < 0}
             onChoose={() => setChosen(-1)}
@@ -99,7 +103,7 @@ export function FullMap({ api, maps, cfg }: { api: PluginApi; maps: Maps; cfg: C
               key={i}
               icon={
                 <span class="cl-map-chip" style={{ borderColor: p.mark.color }}>
-                  {p.mark.icon ?? '●'}
+                  {p.mark.icon ? <ui.AnyIcon value={p.mark.icon} size={28} /> : '●'}
                 </span>
               }
               name={p.name}

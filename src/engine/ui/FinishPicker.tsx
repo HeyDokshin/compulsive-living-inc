@@ -1,11 +1,15 @@
 import { locale } from '../i18n/i18n'
 import { finishBackground, qualities, type Finish } from '../items/finish'
+import { Modes } from './Modes'
 import { UI_PATTERNS, type OwnPattern } from './patterns'
+
 const labels = { ru: ['Обычное', 'Сияние', 'Перелив', 'Узор'], en: ['Normal', 'Whimsical', 'Mythical', 'Patterned'] }
 const motifs = {
   ru: ['Горошек', 'Звёзды', 'Сердца', 'Цветы', 'Волны', 'Клетка', 'Посыпка', 'Листья'],
   en: ['Dots', 'Stars', 'Hearts', 'Flowers', 'Waves', 'Checks', 'Sprinkles', 'Leaves'],
 }
+
+/** How a thing is finished: its look, its colour, its pattern. */
 export function FinishPicker({
   value,
   colors,
@@ -18,49 +22,30 @@ export function FinishPicker({
   own?: ReadonlyArray<{ id: OwnPattern; name: string }>
   onChange: (f: Finish) => void
 }) {
-  const row = { display: 'flex', flexWrap: 'wrap' as const, gap: '5px' }
   const sample = (f: Finish, name: string, selected: boolean) => (
     <button
       key={name}
       type="button"
+      class="cl-swatch"
       title={name}
       aria-label={name}
       aria-pressed={selected}
-      style={{
-        background: finishBackground(f),
-        width: '34px',
-        height: '34px',
-        borderRadius: '10px',
-        border: selected ? '3px solid var(--ui-text)' : '1px solid #0002',
-        cursor: 'pointer',
-      }}
+      style={{ background: finishBackground(f) }}
       onClick={() => onChange(f)}
     />
   )
+  const pick = (quality: string) =>
+    onChange(
+      quality === 'patterned'
+        ? { quality, color: value.color, pattern: value.quality === 'patterned' ? value.pattern : UI_PATTERNS[0] }
+        : { quality: quality as Exclude<Finish['quality'], 'patterned'>, color: value.color },
+    )
   return (
-    <div style={{ display: 'grid', gap: '8px' }}>
-      <div style={row}>
-        {qualities.map((quality, i) => (
-          <button
-            key={quality}
-            type="button"
-            class={'cl-btn' + (value.quality === quality ? '' : ' secondary')}
-            aria-pressed={value.quality === quality}
-            onClick={() =>
-              onChange(
-                quality === 'patterned'
-                  ? { quality, color: value.color, pattern: value.quality === 'patterned' ? value.pattern : UI_PATTERNS[0] }
-                  : { quality, color: value.color },
-              )
-            }
-          >
-            {labels[locale.value][i]}
-          </button>
-        ))}
-      </div>
-      <div style={row}>{colors.map((color) => sample({ ...value, color }, color, color === value.color))}</div>
+    <div style={{ display: 'grid', gap: '12px' }}>
+      <Modes items={qualities.map((id, i) => ({ id, label: labels[locale.value][i]! }))} value={value.quality} onPick={pick} />
+      <div class="cl-swatches">{colors.map((color) => sample({ ...value, color }, color, color === value.color))}</div>
       {value.quality === 'patterned' && (
-        <div style={row}>
+        <div class="cl-swatches">
           {UI_PATTERNS.map((pattern, i) => sample({ ...value, pattern }, motifs[locale.value][i]!, pattern === value.pattern))}
           {own.map((p) => sample({ ...value, pattern: p.id }, p.name, p.id === value.pattern))}
         </div>

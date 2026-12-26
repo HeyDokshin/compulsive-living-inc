@@ -1,5 +1,5 @@
 /** The introduction on the screen: the ride's bars and title, the hints, the arrow at the screen's edge. */
-import { t, type Signal } from '@sdk'
+import { t, ui, type Signal } from '@sdk'
 
 const CSS = `
 .cl-intro-bars::before, .cl-intro-bars::after { content: ''; position: absolute; left: 0; right: 0; height: calc(9 * var(--ui-vh)); background: #120c14;
@@ -20,7 +20,8 @@ const CSS = `
   background: #fff9ed; border-radius: 999px; padding: 4px 10px; white-space: nowrap; font: 800 13px var(--ui-font); }
 .cl-intro-hint small { display: block; font-weight: 500; }
 .cl-intro-hint.cl-intro-practice { pointer-events: auto; display: flex; gap: 8px; align-items: center; }
-.cl-intro-practice .cl-close { flex: none; }
+.cl-intro-close { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--sh-well); color: inherit; cursor: pointer; }
+.cl-ui[data-touch] .cl-intro-close { width: 44px; height: 44px; }
 .cl-intro-hint { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: max(18px, env(safe-area-inset-top)); max-width: min(460px, 90vw);
   background: rgba(255, 250, 240, .95); border-radius: 22px; padding: 10px 18px; box-shadow: var(--ui-shadow); font: 700 15px/1.35 var(--ui-font);
   text-align: center; animation: cl-pop .3s ease-out; pointer-events: none; }
@@ -107,8 +108,8 @@ export function Overlay(props: {
               {props.device === 'touch' ? t('Коснись отмеченной земли.') : t('Укажи на отмеченную землю или подойди и нажми {key}.', { key: props.useKey })}
             </small>
           </div>
-          <button class="cl-close" aria-label={t('Скрыть подсказку')} onClick={props.dismiss}>
-            ×
+          <button class="cl-intro-close" aria-label={t('Скрыть подсказку')} onClick={props.dismiss}>
+            <ui.Icon name="cross" size={18} />
           </button>
         </div>
       )}

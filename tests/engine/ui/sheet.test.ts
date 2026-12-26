@@ -2,7 +2,7 @@ import { h, render } from 'preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GLASS_STRIDE, packGlass } from '../../../src/engine/render/glassShapes'
 import { runAction, sheetActions, useActions } from '../../../src/engine/ui/actions'
-import { Row } from '../../../src/engine/ui/Sheet'
+import { Row } from '../../../src/engine/ui/kit'
 import { openPage } from '../../helpers/page'
 
 beforeEach(() => void vi.useFakeTimers())

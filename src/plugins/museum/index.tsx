@@ -486,7 +486,6 @@ export default definePlugin({
     api.ui.window({
       id: 'museum:desk',
       title: 'Музей острова',
-      backdrop: 'clear',
       align: 'bottom', // like a conversation: the curator stays in view
       component: () => (
         <Curator

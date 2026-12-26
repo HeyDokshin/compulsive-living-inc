@@ -15,7 +15,7 @@ export interface MapPlace {
 /** A plugin's marks on the maps. */
 export interface MapMark extends RegistryEntry {
   color: string
-  /** An emoji on a round chip (none: a dot). */
+  /** On a round chip: one of the game's own pictures by its name (`ui.Icon`), or an emoji (none: a dot). */
   icon?: string
   /** The name (or a text key): on the full map and in its legend. */
   label?: string

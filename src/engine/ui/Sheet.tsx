@@ -1,146 +1,131 @@
-/** Windows of thick glass: the sheet, what stands in it (frames, rows, meters) and what can be done, written under it. */
+/** A window of thick glass: the sheet itself, its heading, and what can be done in it, written under it. */
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
-import { t } from '../i18n/i18n'
+import { useRef } from 'preact/hooks'
+import { registerStrings, t } from '../i18n/i18n'
 import { keyName } from '../input/keyNames'
 import { PAD_OF, sheetActions, type SheetAction } from './actions'
 import { useGlass } from './glass'
+import { Icon } from './Icon'
+
+registerStrings('en', { Закрыть: 'Close', Выбрать: 'Choose', Вкладки: 'Tabs' })
+
+/**
+ * How much of the screen a sheet takes: 'card' — as much as its content needs, in the middle, under its title;
+ * 'narrow' — a column of the screen's height; 'full' — the whole screen. The last two are laid out by their component.
+ */
+export type SheetSize = 'card' | 'narrow' | 'full'
+
+interface ActionProps {
+  of: SheetAction['button'] | 'back'
+  label: string
+  /** The key of the keyboard. */
+  code: string
+  /** Shown to a gamepad only. */
+  hint?: boolean
+  onClick?: () => void
+}
 
 /** One of the things to do: its button, as the one playing sees it, and its name. A press does it too. */
-function Action({ of, label, code, onClick }: { of: SheetAction['button'] | 'back'; label: string; code: string; onClick?: () => void }) {
+function Action({ of, label, code, hint, onClick }: ActionProps) {
   return (
-    <button type="button" class="cl-act" data-of={of} tabIndex={-1} data-pad-last onPointerDown={(e) => e.preventDefault()} onClick={onClick}>
-      <b class="pad">{keyName(PAD_OF[of])}</b>
-      <b class="key">{keyName(code)}</b>
+    <button type="button" class="cl-act" data-of={of} data-hint={hint} tabIndex={-1} data-pad-last onPointerDown={(e) => e.preventDefault()} onClick={onClick}>
+      <b class="pad" aria-hidden="true">
+        {keyName(PAD_OF[of])}
+      </b>
+      <b class="key" aria-hidden="true">
+        {keyName(code)}
+      </b>
       {label}
     </button>
   )
 }
 
-export function Sheet(props: {
-  size: 'full' | 'narrow'
+/** The d-pad's: an arrow on either side of its name, for a mouse and a finger. */
+function Turn({ label, turn }: { label: string; turn: NonNullable<SheetAction['turn']> }) {
+  const arrow = (dir: 'left' | 'right') => (
+    <button type="button" class="cl-act-arrow" tabIndex={-1} data-pad-last aria-label={`${label} ${dir === 'left' ? '−' : '+'}`} onClick={() => turn(dir)}>
+      <Icon name={dir} size={18} />
+    </button>
+  )
+  return (
+    <span class="cl-act" data-of="pad">
+      <b class="pad" aria-hidden="true">
+        {PAD_OF.pad}
+      </b>
+      {arrow('left')}
+      {label}
+      {arrow('right')}
+    </span>
+  )
+}
+
+interface StandProps {
+  size: SheetSize
   title: string
-  leaving: boolean
-  onOutside: () => void
+  wide?: boolean
+  align?: string
+  role?: 'dialog' | 'alertdialog'
+  /** It has tabs: a gamepad is told how to go through them. */
+  tabs?: boolean
+  leaving?: boolean
   /** The way out (none: the sheet can't be left now). */
   onBack?: () => void
   children: ComponentChildren
-}) {
+}
+
+/** The sheet with its actions under it, wherever it stands. */
+export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving, onBack, children }: StandProps) {
   const glass = useGlass(true)
-  const sheet = useRef<HTMLDivElement>(null)
+  const stand = useRef<HTMLDivElement>(null)
+  const named = leaving ? [] : sheetActions.value
+  const press = () => stand.current?.querySelector<HTMLElement>('.cl-sheet [aria-current]')?.click()
   return (
-    <div
-      class={`cl-backdrop sheet${props.leaving ? ' leaving' : ''}`}
-      inert={props.leaving}
-      onPointerDown={(e) => !props.leaving && e.target === e.currentTarget && props.onOutside()}
-    >
-      <div class="cl-sheet-stand" data-size={props.size}>
-        <div
-          class="cl-sheet"
-          role="dialog"
-          aria-label={props.title}
-          ref={(el) => {
-            sheet.current = el
-            glass(el)
-          }}
-        >
-          {props.children}
-        </div>
-        <div class="cl-acts">
-          {props.onBack && <Action of="back" label={t('Закрыть')} code="Escape" onClick={props.onBack} />}
-          {!props.leaving &&
-            sheetActions.value.map((a) => (
-              <Action
-                key={a.button}
-                of={a.button}
-                label={a.label}
-                code={a.key ?? 'Enter'}
-                onClick={a.run ?? (() => sheet.current?.querySelector<HTMLElement>('.cl-cells[aria-current]')?.click())}
-              />
-            ))}
-        </div>
+    <div class="cl-sheet-stand" ref={stand} data-size={size} data-wide={wide || undefined} data-align={align} role={role} aria-label={title}>
+      <div class="cl-sheet" ref={glass}>
+        {size === 'card' ? (
+          <>
+            <Heading>{title}</Heading>
+            <div class="cl-sheet-body cl-fades">{children}</div>
+          </>
+        ) : (
+          children
+        )}
+      </div>
+      <div class="cl-acts">
+        {onBack && <Action of="back" label={t('Закрыть')} code="Escape" onClick={onBack} />}
+        {!named.length && <Action of="go" label={t('Выбрать')} code="Enter" hint />}
+        {named.map((a) =>
+          a.turn ? (
+            <Turn key={a.button} label={a.label} turn={a.turn} />
+          ) : (
+            <Action key={a.button} of={a.button} label={a.label} code={a.key ?? 'Enter'} onClick={a.run ?? press} />
+          ),
+        )}
+        {tabs && (
+          <span class="cl-act" data-of="tabs" data-hint>
+            <b class="pad">LB</b>
+            <b class="pad">RB</b>
+            {t('Вкладки')}
+          </span>
+        )}
       </div>
     </div>
   )
 }
 
-/** A part of a sheet with a thin line round it. `sunk`: a shade darker than the sheet; `flush`: what is in it fills it to the edge. */
-export function Frame({ sunk, flush, grow, children }: { sunk?: boolean; flush?: boolean; grow?: number; children: ComponentChildren }) {
-  return (
-    <div class="cl-frame" data-sunk={sunk || undefined} data-flush={flush || undefined} style={grow ? { flexGrow: grow } : undefined}>
-      <div class="cl-frame-in">{children}</div>
-    </div>
-  )
+/** The big words a sheet begins with ('card' has them from its title). */
+export function Heading({ children }: { children: ComponentChildren }) {
+  return <h2 class="cl-heading">{children}</h2>
 }
 
-/** Rows one under another, scrolled; the chosen one has the focus from the start and stays in sight. */
-export function List({ label, children }: { label: string; children: ComponentChildren }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const chosen = ref.current?.querySelector<HTMLElement>('.cl-cells[aria-current]')
-    chosen?.focus({ preventScroll: true })
-    chosen?.scrollIntoView({ block: 'nearest' })
-  }, [])
+export function Sheet({ onOutside, ...stand }: StandProps & { onOutside: () => void }) {
   return (
-    <div class="cl-list" ref={ref} role="list" aria-label={label}>
-      {children}
-    </div>
-  )
-}
-
-/**
- * A row of a list in cells of its own: a picture, a name, and at the end whatever is counted. The chosen one is
- * filled with light and rounder than the rest: a pointer over a row or the focus on it chooses it, a press uses it
- * (a finger's first press only chooses).
- */
-export function Row(props: {
-  icon: ComponentChildren
-  name: string
-  /** A quieter line under the name. */
-  note?: ComponentChildren
-  /** At the end of the name's cell (a heart, a tick). */
-  mark?: ComponentChildren
-  /** Cells of their own at the end (a price and its coin). */
-  end?: ComponentChildren
-  chosen: boolean
-  dim?: boolean
-  onChoose: () => void
-  onUse?: () => void
-}) {
-  const was = useRef(true)
-  return (
-    <button
-      type="button"
-      class="cl-cells"
-      aria-current={props.chosen || undefined}
-      data-dim={props.dim || undefined}
-      onFocus={() => !props.chosen && props.onChoose()}
-      onPointerEnter={(e) => e.pointerType === 'mouse' && e.currentTarget.focus({ preventScroll: true })}
-      onPointerDown={() => (was.current = props.chosen)}
-      onClick={() => {
-        if (was.current) props.onUse?.()
-        was.current = true
-      }}
+    <div
+      class={`cl-backdrop sheet${stand.leaving ? ' leaving' : ''}`}
+      inert={stand.leaving}
+      onPointerDown={(e) => !stand.leaving && e.target === e.currentTarget && onOutside()}
     >
-      <span class="cl-cells-icon">{props.icon}</span>
-      <span class="cl-cells-name">
-        <span>
-          {props.name}
-          {props.note && <small>{props.note}</small>}
-        </span>
-        {props.mark}
-      </span>
-      {props.end && <span class="cl-cells-end">{props.end}</span>}
-    </button>
-  )
-}
-
-/** How far along (0…1). */
-export function Meter({ value, label }: { value: number; label?: string }) {
-  const share = Math.max(0, Math.min(1, value))
-  return (
-    <div class="cl-meter" role="progressbar" aria-label={label} aria-valuenow={Math.round(share * 100)}>
-      <i style={{ width: `${share * 100}%` }} />
+      <Stand {...stand} />
     </div>
   )
 }

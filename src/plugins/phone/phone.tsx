@@ -6,14 +6,14 @@ export type Screen = 'home' | 'notices' | 'milestones'
 
 const CSS = `
 .cl-phone { position: relative; isolation: isolate; width: min(310px, 86vw); height: min(500px, 70vh); margin: 0 0 110px 28px; display: flex; flex-direction: column;
-  border-radius: 42px; --cl-wave-amp: 4; --cl-wave: 200; padding: 16px; filter: drop-shadow(0 18px 30px rgba(70, 50, 30, 0.3)); color: var(--ui-text); font-family: var(--ui-font); }
-.cl-phone::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ui-pat, none) 0 0 / var(--ui-pat-size, 40px), var(--ui-bg);
-  clip-path: var(--cl-wave-clip, none); animation: cl-pat-drift 48s linear infinite; }
+  border-radius: 44px; padding: 14px; color: var(--sh-ink); font-family: var(--ui-font); background: var(--lg-pane-film); backdrop-filter: blur(var(--lg-pane-frost)) saturate(1.3); box-shadow: 0 20px 50px rgba(24, 28, 44, .22); }
+.cl-ui[data-lglass] .cl-phone[data-glass] { background: none; backdrop-filter: none; }
+.cl-phone::after { content: ''; position: absolute; inset: -8px; border: 1.5px solid var(--sh-line); border-radius: 52px; opacity: .75; pointer-events: none; }
 .cl-phone-screen { animation: cl-phone-in .28s cubic-bezier(.3, 1.2, .5, 1); }
 @keyframes cl-phone-in { from { transform: translateX(18px); opacity: 0 } to { transform: none; opacity: 1 } }
 .cl-phone-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 10px; font-size: 13px; font-weight: 800; }
 .cl-phone-chips { display: flex; gap: 6px; }
-.cl-phone-chip { padding: 3px 9px; border-radius: 999px; background: #f4ead8; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cl-phone-chip { padding: 3px 9px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; background: var(--sh-well); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .cl-phone-body { flex: 1; overflow-y: auto; padding: 6px 4px 4px; border-radius: 30px; background: var(--ui-bg-2); }
 .cl-phone-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; padding: 14px 6px; }
 .cl-phone-app { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: none; cursor: pointer;
@@ -23,17 +23,17 @@ const CSS = `
   border-radius: 34%; transition: transform 0.15s ease; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.07); }
 .cl-phone-label { font-size: 12px; font-weight: 700; text-align: center; line-height: 1.15; }
 .cl-phone-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px; font-weight: 800; font-size: 16px; }
-.cl-phone-back { border: none; background: #f1e4cc; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; cursor: pointer; color: inherit; }
-.cl-ms { margin: 8px 6px; padding: 10px 12px; border-radius: 22px; background: var(--ui-bg); box-shadow: 0 0 0 1px var(--ui-line); }
+.cl-phone-back { border: none; background: var(--sh-well); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: inherit; }
+.cl-ms { margin: 8px 6px; padding: 10px 12px; border-radius: 22px; background: var(--sh-well); }
 .cl-ms-top { display: flex; gap: 10px; align-items: center; }
-.cl-ms-icon { font-size: 24px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 34%; background: #fff0c8; }
+.cl-ms-icon { font-size: 24px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 34%; background: rgba(255, 255, 255, .5); }
 .cl-ms-name { font-weight: 800; font-size: 14px; }
 .cl-ms-text { font-size: 12px; color: var(--ui-text-soft); }
 .cl-ms-track { position: relative; height: 22px; margin: 10px 8px 2px; }
-.cl-ms-line { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: #ecdfc8; }
-.cl-ms-fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: #7fcfa0; transition: width 0.4s ease; }
-.cl-ms-dot { position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #ecdfc8;
-  border: 3px solid #fffaf0; box-sizing: border-box; }
+.cl-ms-line { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .75); }
+.cl-ms-fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--sh-accent); transition: width 0.4s ease; }
+.cl-ms-dot { position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #d9d2cf;
+  border: 3px solid #fff; box-sizing: border-box; }
 .cl-ms-dot.done { background: #f2b84b; }
 .cl-ms-foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--ui-text-soft); font-weight: 700; }
 /* the HUD's button: the phone in a glass frame, leaning in the top left corner */
@@ -50,19 +50,18 @@ const CSS = `
 @keyframes cl-badge-in { from { transform: scale(0) } to { transform: none } }
 /* the bell: to the notifications */
 .cl-phone-right { display: flex; align-items: center; gap: 8px; }
-.cl-phone-bell { position: relative; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #f4ead8; font-size: 17px; line-height: 1; cursor: pointer; color: inherit; }
-.cl-phone-bell[aria-pressed='true'] { background: #ffe2a3; }
+.cl-phone-bell { position: relative; width: 34px; height: 34px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--sh-well); font-size: 17px; line-height: 1; cursor: pointer; color: inherit; }
+.cl-phone-bell[aria-pressed='true'] { background: var(--sh-lit); }
 .cl-phone-bell:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
 .cl-phone-bell .cl-phonebtn-badge { top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; }
 .cl-ui[data-touch] .cl-phone-bell { width: 44px; height: 44px; }
 .cl-notes-empty { padding: 48px 20px; text-align: center; color: var(--ui-text-soft); font-size: 13px; font-weight: 700; }
-.cl-notes-empty span { display: block; font-size: 34px; margin-bottom: 8px; opacity: .6; }
+.cl-notes-empty .cl-ic { margin: 0 auto 8px; opacity: .6; }
 /* the notifications */
 .cl-notes { margin: 10px 6px 4px; display: flex; flex-direction: column; gap: 6px; }
-.cl-note { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 18px; background: var(--ui-bg); box-shadow: 0 0 0 1px var(--ui-line); font-size: 12px; line-height: 1.3; }
-.cl-note.new { background: #fff1cf; }
-.cl-note-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 34%; background: #f4ead8; font-size: 18px; }
-.cl-note-icon img { width: 28px; height: 28px; }
+.cl-note { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 18px; background: var(--sh-well); font-size: 12px; line-height: 1.3; }
+.cl-note.new { background: var(--sh-lit); }
+.cl-note-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 34%; background: rgba(255, 255, 255, .5); }
 .cl-note-time { margin-left: auto; flex: none; font-size: 10px; color: var(--ui-text-soft); font-weight: 700; }
 .cl-phone-button:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 4px; }
 `
@@ -90,13 +89,21 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
   const bells = api.services.find('economy:wallet')?.bells.value ?? null
   const leaves = api.services.find('quests:progress')?.points.value ?? null
   return (
-    <div class="cl-phone" ref={ui.waveEdge} data-pattern="squares">
+    <div class="cl-phone" ref={ui.useGlass(true)}>
       <div class="cl-phone-bar">
         <span>{time}</span>
         <span class="cl-phone-right">
           <span class="cl-phone-chips">
-            {bells !== null && <span class="cl-phone-chip">🪙 {formatNumber(bells)}</span>}
-            {leaves !== null && <span class="cl-phone-chip">💠 {formatNumber(leaves)}</span>}
+            {bells !== null && (
+              <span class="cl-phone-chip">
+                <ui.Icon name="coin" size={16} /> {formatNumber(bells)}
+              </span>
+            )}
+            {leaves !== null && (
+              <span class="cl-phone-chip">
+                <ui.Icon name="leaf" size={16} /> {formatNumber(leaves)}
+              </span>
+            )}
           </span>
           <Bell
             unread={api.ui.notices.value.filter((n) => !n.read).length}
@@ -136,7 +143,7 @@ function Bell({ unread, on, onClick }: { unread: number; on: boolean; onClick: (
       aria-pressed={on}
       onClick={onClick}
     >
-      🔔
+      <ui.Icon name="bell" size={20} />
       {unread > 0 && <span class="cl-phonebtn-badge">{unread > 99 ? '99+' : unread}</span>}
     </button>
   )
@@ -152,7 +159,7 @@ function Notices({ api, back }: { api: PluginApi; back: () => void }) {
     <div>
       <div class="cl-phone-head">
         <button type="button" class="cl-phone-back" data-pad-last aria-label={t('Назад')} onClick={back}>
-          ←
+          <ui.Icon name="left" size={18} />
         </button>
         <span>{t('Уведомления')}</span>
         {unread > 0 && (
@@ -163,14 +170,14 @@ function Notices({ api, back }: { api: PluginApi; back: () => void }) {
       </div>
       {!list.length && (
         <div class="cl-notes-empty">
-          <span>🔕</span>
+          <ui.Icon name="bellOff" size={40} />
           {t('Пока тихо. Письма, задания и достижения будут приходить сюда.')}
         </div>
       )}
       <div class="cl-notes">
         {list.map((n) => (
           <div key={n.key} class={`cl-note${n.read ? '' : ' new'}`}>
-            <span class="cl-note-icon">{n.icon && (/^(data:|blob:|https?:|\/)/.test(n.icon) ? <img src={n.icon} alt="" /> : n.icon)}</span>
+            <span class="cl-note-icon">{n.icon && <ui.AnyIcon value={n.icon} size={26} />}</span>
             <span>{n.text}</span>
             <span class="cl-note-time">{ago(n.at, now)}</span>
           </div>
@@ -202,7 +209,7 @@ function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneA
             }}
           >
             <span class="cl-phone-tile" style={{ background: a.color }}>
-              {a.icon}
+              <ui.AnyIcon value={a.icon} size={34} />
               {a.waiting && <span class="cl-phonebtn-badge">{Math.min(99, a.waiting())}</span>}
             </span>
             <span class="cl-phone-label">{t(a.name)}</span>
@@ -224,7 +231,7 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
     <div>
       <div class="cl-phone-head">
         <button type="button" class="cl-phone-back" data-pad-last aria-label={t('Назад')} onClick={back}>
-          ←
+          <ui.Icon name="left" size={18} />
         </button>
         <span>{t('Вехи')}</span>
         <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('{n} из {total}', { n: reached, total })}</span>

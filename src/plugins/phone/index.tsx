@@ -99,7 +99,6 @@ export default definePlugin({
       },
       bare: true,
       align: 'left',
-      backdrop: 'clear',
       onBack: () => {
         if (screen.value === 'home') return false
         screen.value = 'home'

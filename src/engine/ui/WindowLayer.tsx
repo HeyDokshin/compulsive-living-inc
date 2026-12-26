@@ -1,12 +1,8 @@
 /** The windows on screen: the open one, and the one that closed a moment ago, fading out. */
 import type { ComponentChildren, ComponentType } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { registerStrings, t } from '../i18n/i18n'
-import { Sheet } from './Sheet'
-import { waveEdge } from './waveEdge'
-import { windowPatternFor, type WindowPattern } from './windowPatterns'
-
-registerStrings('en', { Закрыть: 'Close' })
+import type { ReadonlySignal } from '@preact/signals'
+import { Sheet, type SheetSize } from './Sheet'
 
 /** Milliseconds things take to leave the screen (windows, toasts): nothing just vanishes. */
 export const LEAVE_MS = 220
@@ -18,26 +14,24 @@ export interface WindowDef {
   component: ComponentType
   /** Pauses player control while open (default true). */
   modal?: boolean
-  /** 'dim' (default) blurs the game behind; 'clear' keeps it visible (e.g. a character preview). */
-  backdrop?: 'dim' | 'clear'
-  /** Where the window sits (default center). */
-  align?: 'center' | 'left' | 'right' | 'bottom'
-  /** Room for a tool with several columns. */
-  wide?: boolean
-  /** The quiet motif drifting behind the window's text (default: one chosen from the id). */
-  pattern?: WindowPattern
   /**
-   * A sheet of thick glass instead of paper: 'full' takes the screen, 'narrow' a column in its middle. The HUD
-   * steps aside; what can be done is written under the sheet (`ui.useActions`), the way out among it.
+   * The sheet of glass it stands in: 'card' (default) — its title and as much room as the content needs, in the
+   * middle; 'narrow' — a column of the screen's height; 'full' — the whole screen (the last two are laid out by the
+   * component, `ui.Heading` and all). The island round it stays as it is, the HUD steps aside; what can be done is
+   * written under it (`ui.useActions`), the way out among it.
    */
-  sheet?: 'full' | 'narrow'
-  /** No frame or title: the component draws all of itself (a phone, a card). */
+  sheet?: SheetSize
+  /** A card with room for several columns. */
+  wide?: boolean
+  /** Where it stands (default in the middle): beside the island, or at its foot, like a talk. */
+  align?: 'left' | 'right' | 'bottom'
+  /** No sheet: the component draws all of itself (a phone, a card), over the HUD. */
   bare?: boolean
   /** Clicking outside the window closes it (default true). Set false for previews where clicking/dragging interacts with the 3D scene. */
   closeOnBackdrop?: boolean
   /** The action that opens it (its id): its gamepad button closes the window again. */
   key?: string
-  /** Show the × close button and allow Esc/A to close (default true; can be a function for dynamic flows). */
+  /** May it be left (Esc, A, a press outside; default true; a function for one that changes)? If not, no way out is shown. */
   closable?: boolean | (() => boolean)
   /** A or Esc, asked first: true = went a step back inside the window, which stays open. */
   onBack?: () => boolean
@@ -46,6 +40,8 @@ export interface WindowDef {
 /** What the layer needs of the UI host. */
 interface Windows {
   readonly openWindow: WindowDef | undefined
+  /** It has tabs. */
+  readonly padTabs: ReadonlySignal<boolean>
   /** A window's title in the player's language. */
   titleOf(win: WindowDef): string
   close(): void
@@ -56,52 +52,32 @@ interface Windows {
 /** A window on screen: open, or on its way out (`leaving`, not interactive). */
 function WindowView({ host, win, leaving }: { host: Windows; win: WindowDef; leaving: boolean }) {
   const canClose = win.closable === undefined ? true : typeof win.closable === 'function' ? win.closable() : win.closable
-  if (win.sheet)
+  const leave = () => !leaving && canClose && win.closeOnBackdrop !== false && host.close()
+  if (win.bare)
     return (
-      <Sheet
-        size={win.sheet}
-        title={host.titleOf(win)}
-        leaving={leaving}
-        onOutside={() => canClose && win.closeOnBackdrop !== false && host.close()}
-        onBack={canClose ? () => host.back() : undefined}
+      <div
+        class={`cl-backdrop${win.align ? ' ' + win.align : ''}${leaving ? ' leaving' : ''}`}
+        inert={leaving}
+        onPointerDown={(e) => e.target === e.currentTarget && leave()}
       >
-        <win.component />
-      </Sheet>
-    )
-  return (
-    <div
-      class={`cl-backdrop${win.backdrop === 'clear' ? ' clear' : ''}${win.align && win.align !== 'center' ? ' ' + win.align : ''}${leaving ? ' leaving' : ''}`}
-      inert={leaving}
-      onPointerDown={(e) => !leaving && canClose && win.closeOnBackdrop !== false && e.target === e.currentTarget && host.close()}
-    >
-      {win.bare ? (
         <div class="cl-bare" role="dialog" aria-label={host.titleOf(win)}>
           <win.component />
         </div>
-      ) : (
-        <div
-          class={`cl-window${win.wide ? ' wide' : ''}`}
-          ref={waveEdge}
-          data-pattern={win.pattern ?? windowPatternFor(win.id)}
-          role="dialog"
-          aria-label={host.titleOf(win)}
-        >
-          <div class="cl-window-inner">
-            <div class="cl-window-title">
-              <span>{host.titleOf(win)}</span>
-              {canClose && (
-                <button class="cl-close" aria-label={t('Закрыть')} onClick={() => host.close()}>
-                  ×
-                </button>
-              )}
-            </div>
-            <div class="cl-window-body">
-              <win.component />
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      </div>
+    )
+  return (
+    <Sheet
+      size={win.sheet ?? 'card'}
+      title={host.titleOf(win)}
+      wide={win.wide}
+      align={win.align}
+      tabs={host.padTabs.value}
+      leaving={leaving}
+      onOutside={leave}
+      onBack={canClose ? () => host.back() : undefined}
+    >
+      <win.component />
+    </Sheet>
   )
 }
 
