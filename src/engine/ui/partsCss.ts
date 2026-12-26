@@ -59,8 +59,8 @@ export const PARTS_CSS = /* css */ `
 .cl-turn { position: absolute; inset: 0; container-type: size; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .cl-turn:active { cursor: grabbing; }
 /* (its rows come bottom first, its shadow with them) */
-.cl-turn canvas { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); scale: 1 -1; filter: drop-shadow(0 -22px 18px rgba(40, 30, 40, .3)); animation: cl-look-in .38s cubic-bezier(.2, 1.5, .4, 1); }
-.cl-turn img { width: min(72cqw, 72cqh); height: min(72cqw, 72cqh); object-fit: contain; filter: drop-shadow(0 22px 18px rgba(40, 30, 40, .3)); pointer-events: none; }
+.cl-turn canvas { width: min(100cqw * var(--ui-cq), 100cqh * var(--ui-cq)); height: min(100cqw * var(--ui-cq), 100cqh * var(--ui-cq)); scale: 1 -1; filter: drop-shadow(0 -22px 18px rgba(40, 30, 40, .3)); animation: cl-look-in .38s cubic-bezier(.2, 1.5, .4, 1); }
+.cl-turn img { width: min(72cqw * var(--ui-cq), 72cqh * var(--ui-cq)); height: min(72cqw * var(--ui-cq), 72cqh * var(--ui-cq)); object-fit: contain; filter: drop-shadow(0 22px 18px rgba(40, 30, 40, .3)); pointer-events: none; }
 
 /* what one has, under the words of a talk */
 .cl-stars { display: flex; gap: 2px; color: var(--sh-soft); }
@@ -85,7 +85,7 @@ export const PARTS_CSS = /* css */ `
 
 /* a drawing of cells, as large as its frame allows, and the round tools over it */
 .cl-drawing { position: absolute; inset: 0; container-type: size; display: grid; place-items: center; touch-action: none; }
-.cl-drawing > div { display: grid; gap: 2px; width: calc(min(100cqw, 100cqh) - 24px); aspect-ratio: 1; padding: 10px; border-radius: 26px; box-shadow: var(--sh-lit-shadow), inset 0 0 0 2px rgba(255, 255, 255, .5); transition: background .2s; }
+.cl-drawing > div { display: grid; gap: 2px; width: calc(min(100cqw * var(--ui-cq), 100cqh * var(--ui-cq)) - 24px); aspect-ratio: 1; padding: 10px; border-radius: 26px; box-shadow: var(--sh-lit-shadow), inset 0 0 0 2px rgba(255, 255, 255, .5); transition: background .2s; }
 .cl-drawing button { min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 22%; background: rgba(255, 255, 255, .13); cursor: pointer; }
 .cl-drawing button:hover { background: rgba(255, 255, 255, .34); }
 .cl-drawing button[aria-pressed='true'] { background: rgba(255, 255, 255, .92); }

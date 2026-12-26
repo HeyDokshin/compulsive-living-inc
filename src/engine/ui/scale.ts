@@ -26,11 +26,30 @@ const NARROW = 1240
 /** Narrower than this (in its own pixels) a list's names need the room of its pictures and prices (partsCss.ts). */
 const SLIM = 380
 
-/** Sizes the interface for the window as it is now (`--ui-zoom`, `data-ui-narrow` and `data-ui-slim`, see theme.ts). */
+let zoomedUnits: boolean | null = null
+
+/**
+ * Does this browser count a container's units (`cqw`, `cqh`) twice in an enlarged interface? Safari does: a hundredth of
+ * the container as it is seen is enlarged once more. Measured, not guessed by the browser's name: it may be mended.
+ */
+function countsTwice(): boolean {
+  if (zoomedUnits !== null || !document.body) return zoomedUnits ?? false
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;visibility:hidden;zoom:2'
+  probe.innerHTML = '<div style="container-type:inline-size;width:100px"><div style="width:100cqw;height:1px"></div></div>'
+  document.body.append(probe)
+  const box = probe.firstElementChild!
+  zoomedUnits = box.firstElementChild!.getBoundingClientRect().width > box.getBoundingClientRect().width * 1.5
+  probe.remove()
+  return zoomedUnits
+}
+
+/** Sizes the interface for the window as it is now (`--ui-zoom`, `--ui-cq`, `data-ui-narrow` and `data-ui-slim`, see theme.ts). */
 export function fitUiScale(auto: AutoScale): void {
   const page = document.documentElement
   const zoom = uiScaleFor(uiScale.value, window.innerWidth, window.innerHeight, auto)
   page.style.setProperty('--ui-zoom', String(zoom))
+  page.style.setProperty('--ui-cq', String(countsTwice() ? 1 / zoom : 1))
   page.toggleAttribute('data-ui-narrow', window.innerWidth / zoom < NARROW)
   page.toggleAttribute('data-ui-slim', window.innerWidth / zoom < SLIM)
   glassMoved()

@@ -30,7 +30,7 @@ export const TITLE_CSS = /* css */ `
 .cl-ask h2 small { font-size: 16px; color: var(--sh-soft); }
 .cl-mod-about { display: block; margin-top: 3px; overflow-wrap: anywhere; }
 
-.cl-title { position: absolute; inset: 0; pointer-events: auto; display: flex; align-items: center; gap: clamp(24px, 4cqw, 72px); overflow: auto; scrollbar-width: none; container-type: inline-size; animation: cl-fade .5s ease-out;
+.cl-title { position: absolute; inset: 0; pointer-events: auto; display: flex; align-items: center; gap: clamp(24px, 4cqw * var(--ui-cq), 72px); overflow: auto; scrollbar-width: none; container-type: inline-size; animation: cl-fade .5s ease-out;
   padding: max(28px, env(safe-area-inset-top)) max(4.5vw, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(4.5vw, env(safe-area-inset-left)); }
 .cl-title-side { display: flex; flex-direction: column; align-items: stretch; gap: 30px; flex: none; width: 400px; max-width: 100%; }
 .cl-title-logo { margin: 0; line-height: 0; align-self: center; filter: drop-shadow(0 8px 14px rgba(40, 30, 50, .3)); animation: cl-bob 6s ease-in-out infinite; }
@@ -60,15 +60,15 @@ export const TITLE_CSS = /* css */ `
 @media (max-width: 560px), (max-width: 760px) and (min-height: 541px) {
   .cl-title { flex-direction: column; justify-content: space-between; }
   .cl-title-side { flex: 1 0 auto; justify-content: space-between; }
-  .cl-title-logo img { width: min(330px, 80cqw); }
+  .cl-title-logo img { width: min(330px, 80cqw * var(--ui-cq)); }
   .cl-title .cl-sheet-stand { width: 100%; }
 }
 /* a phone on its side, a small window: the logo beside the menu */
 @media (max-height: 640px) and (min-aspect-ratio: 11/10) {
   .cl-title { justify-content: center; padding-top: 16px; padding-bottom: 16px; }
   .cl-title-side { flex-direction: row; align-items: center; justify-content: center; width: 100%; gap: 36px; }
-  .cl-title-logo img { width: clamp(220px, 38cqw, 340px); }
-  .cl-title-menu.cl-sheet { width: min(340px, 54cqw); gap: 6px; padding: 10px; border-radius: 32px; }
+  .cl-title-logo img { width: clamp(220px, 38cqw * var(--ui-cq), 340px); }
+  .cl-title-menu.cl-sheet { width: min(340px, 54cqw * var(--ui-cq)); gap: 6px; padding: 10px; border-radius: 32px; }
   .cl-title-menu.cl-sheet::after { border-radius: 41px; }
   .cl-title-menu .cl-cells { height: 46px; font-size: 16px; }
   .cl-title-menu .cl-cells[data-tall] { height: 58px; }

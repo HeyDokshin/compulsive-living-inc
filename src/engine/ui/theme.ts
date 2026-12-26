@@ -22,6 +22,8 @@ export const UI_CSS = /* css */ `
   /* a hundredth of the window in the interface's own pixels (plain vw and vh are zoomed with it) */
   --ui-vw: calc(1vw / var(--ui-zoom));
   --ui-vh: calc(1vh / var(--ui-zoom));
+  /* …and what cqw and cqh are to be multiplied by: Safari enlarges them twice (scale.ts) */
+  --ui-cq: 1;
   --ui-font: "Nunito", ui-rounded, "SF Pro Rounded", "Varela Round", system-ui, sans-serif;
   /* what is written and drawn on the glass (it is never too dark for them: \`fx.glass.floor\`), and the thin line round every drop of it */
   --lg-ink: #2b221b;
