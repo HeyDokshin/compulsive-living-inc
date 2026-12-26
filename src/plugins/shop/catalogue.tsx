@@ -68,6 +68,7 @@ function Catalogue({ api, shop, version, look, near }: Props) {
   }
   const heart = liked.includes(chosen)
   ui.useActions([
+    { button: 'back', label: t('Назад') },
     !!thing && thing.left > 0 && { button: 'go', label: t('Купить'), ...(near.value ? { key: 'Enter', run: buy } : {}) },
     !!chosen && { button: 'y', label: t(near.value ? 'К полкам' : 'Рассмотреть'), key: 'KeyR', run: () => (near.value = !near.value) },
     !!chosen && { button: 'x', label: t(heart ? 'Убрать из избранного' : 'В избранное'), key: 'KeyF', run: () => shop.like(chosen) },

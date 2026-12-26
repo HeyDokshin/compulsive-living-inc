@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { finishBackground, type Finish } from '../items/finish'
 import { useGlass } from './glass'
 import { AsyncIcon } from './AsyncIcon'
+import { hovering } from './hover'
 import { useSlotDrag, type SlotDragProps } from './slotDrag'
 
 /** A small pill of the HUD, of the same glass as the rest of it. */
@@ -68,7 +69,7 @@ export function ItemSlot(props: {
       {...props.drag}
       onClick={props.onClick}
       onFocus={props.onChoose}
-      onPointerEnter={props.onChoose}
+      {...hovering(() => props.onChoose?.())}
       onContextMenu={(e) => {
         if (props.onContextMenu) {
           e.preventDefault()
@@ -113,7 +114,7 @@ export function Cell(props: {
       data-carried={props.carried || undefined}
       {...props.drag}
       onFocus={() => !props.chosen && props.onChoose?.()}
-      onPointerEnter={(e) => e.pointerType === 'mouse' && props.onChoose?.()}
+      {...hovering(() => props.onChoose?.())}
       onPointerDown={(e) => {
         was.current = e.pointerType === 'mouse' || !!props.chosen
         props.drag?.onPointerDown(e)

@@ -85,6 +85,7 @@ function Bell({ unread, on, onClick }: { unread: number; on: boolean; onClick: (
 function Notices({ api, back }: { api: PluginApi; back: () => void }) {
   const list = api.ui.notices.value
   useEffect(() => () => api.ui.readNotices(), [])
+  ui.useActions([{ button: 'back', label: t('Назад') }])
   const now = Date.now()
   return (
     <>

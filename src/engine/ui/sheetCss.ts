@@ -123,6 +123,8 @@ export const SHEET_CSS = /* css */ `
 .cl-cells[aria-current] > * { background: var(--sh-lit); border-radius: 29px; box-shadow: var(--sh-lit-shadow); }
 .cl-cells[aria-current] .cl-cells-end > :not(.cl-go) { background: #ece8e6; border-radius: 23px; }
 .cl-cells[aria-current] .cl-cells-icon > * { transform: scale(1.14) rotate(-5deg); }
+.cl-cells[data-dim][aria-current] > * { opacity: 1; }
+.cl-cells[data-dim][aria-current] > * > * { opacity: .62; }
 .cl-cells:active > * { transform: scale(.975); }
 /* …with how far along it is */
 .cl-cells[data-tall] { height: auto; min-height: 78px; }
@@ -149,6 +151,8 @@ export const SHEET_CSS = /* css */ `
 .cl-tile .cl-go { position: absolute; right: 10px; top: 10px; }
 .cl-tile[data-dim] { opacity: .5; }
 .cl-tile[aria-current] { background: var(--sh-lit); border-radius: 32px; box-shadow: var(--sh-lit-shadow); transform: scale(1.03); z-index: 1; }
+.cl-tile[data-dim][aria-current] { opacity: 1; }
+.cl-tile[data-dim][aria-current] > * { opacity: .62; }
 .cl-tile[aria-current] .cl-tile-icon { transform: scale(1.14) rotate(-4deg); }
 .cl-tile:active { transform: scale(.96); }
 
@@ -193,7 +197,7 @@ export const SHEET_CSS = /* css */ `
 
 /* what can be done, under the sheet */
 .cl-acts { flex: none; min-height: 44px; align-self: stretch; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 34px; padding: 0 26px; pointer-events: none; }
-[data-size='full'] > .cl-acts { justify-content: flex-start; }
+[data-size='full'] > .cl-acts { align-self: center; box-sizing: border-box; width: 100%; max-width: 1320px; justify-content: flex-start; }
 .cl-act { display: flex; align-items: center; gap: 10px; border: 0; padding: 4px 0; background: none; color: #fff; font: 800 21px var(--ui-font); cursor: pointer; pointer-events: auto; text-shadow: 0 1px 3px rgba(16, 20, 32, .55), 0 0 14px rgba(16, 20, 32, .3); transition: transform var(--sh-morph); }
 button.cl-act:hover { transform: translateY(-2px); }
 button.cl-act:active { transform: scale(.94); }
@@ -300,6 +304,6 @@ button.cl-act:active { transform: scale(.94); }
   .cl-sheet *, .cl-act, .cl-act-arrow { transition-duration: .01ms !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .cl-ui :is(.cl-sheet, .cl-dialogue), .cl-ui[data-lglass] :is(.cl-sheet, .cl-dialogue)[data-glass] { background: #f4f1ee; }
+  .cl-ui :is(.cl-sheet, .cl-dialogue), .cl-ui[data-lglass] :is(.cl-sheet, .cl-dialogue)[data-glass] { background: #e9e4e0; }
 }
 `

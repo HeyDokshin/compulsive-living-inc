@@ -22,13 +22,19 @@ function Chest({ api, cfg, chest, slotsOf }: Props) {
   const inv = api.services.get('items:inventory')
   inv.version.value
   const [, redraw] = useState(0)
-  const [at, setAt] = useState<{ box: string; index: number } | null>(null)
   const items = api.registry('items')
   const actor = api.entities.player()
   const box = chest.value
   const cell = ui.useSlotDrag({ onMove: (from, to) => drop(from, to) })
   const slots = box ? slotsOf(box) : []
   const pocket = (actor && inv.of(actor)?.slots) ?? []
+  // (it begins at the first thing there is)
+  const [at, setAt] = useState<{ box: string; index: number } | null>(() => {
+    const index = slots.findIndex(Boolean)
+    if (index >= 0) return { box: CHEST, index }
+    const held = pocket.findIndex(Boolean)
+    return held < 0 ? null : { box: POCKETS, index: held }
+  })
   const chosen = at && (at.box === CHEST ? slots : pocket)[at.index]
   const stack = (id: string) => items.get(id)?.stack ?? 10
   const changed = () => redraw((n) => n + 1)
@@ -39,7 +45,7 @@ function Chest({ api, cfg, chest, slotsOf }: Props) {
     const { id, count: taken } = s
     const left = putInto(slots, id, taken, stack(id), s.finish)
     if (left) inv.give(actor, id, left, { quiet: true, finish: s.finish }) // didn't fit: back to the pockets
-    if (left === taken) api.ui.toast(t('chest.full'))
+    if (left) api.ui.toast(t('chest.full'))
     api.audio.play('core:drop')
     changed()
   }
@@ -50,7 +56,7 @@ function Chest({ api, cfg, chest, slotsOf }: Props) {
     const n = takeFrom(slots, i, count)
     const left = inv.add(actor, id, n, { quiet: true, finish: s.finish })
     if (left) putInto(slots, id, left, stack(id), s.finish)
-    if (left === n) api.ui.toast(t('chest.pocketsFull'))
+    if (left) api.ui.toast(t('chest.pocketsFull'))
     api.audio.play('core:pickup')
     changed()
   }

@@ -60,7 +60,9 @@ export const glassVars = (g: GlassLook): Record<string, string> => ({
   '--lg-shadow': `rgba(28, 44, 74, ${g.shadow})`,
   // (the lens blurs wider than its number says; a backdrop blur does not)
   '--lg-frost': `${g.frost * 2}px`,
-  '--lg-pane-film': `color-mix(in srgb, ${g.tint} ${Math.round(g.pane.floor * 100)}%, transparent)`,
+  // (nothing seen through it: paper a shade darker than what is chosen on it)
+  '--lg-pane-film':
+    g.pane.floor < 1 ? `color-mix(in srgb, ${g.tint} ${Math.round(g.pane.floor * 100)}%, transparent)` : `color-mix(in srgb, ${g.tint} 83%, #8d8076)`,
   '--lg-pane-frost': `${g.pane.frost}px`,
 })
 

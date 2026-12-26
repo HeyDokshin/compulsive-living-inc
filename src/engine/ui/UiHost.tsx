@@ -11,7 +11,7 @@ import { Holds } from '../control/Holds'
 import { Feel } from './feel'
 import { glassLook, liquidGlass } from './glass'
 import { cancelSlotDrag } from './slotDrag'
-import { lookAction, runAction } from './actions'
+import { goes, lookAction, runAction, stepBack } from './actions'
 import { Toasts } from './toasts'
 import { UiRoot } from './UiRoot'
 import { LEAVE_MS, type WindowDef } from './WindowLayer'
@@ -214,7 +214,8 @@ export class UiHost {
       else if (inside && focusables(area).includes(now!)) {
         this.feel.pressed(now)
         now!.click()
-      } else focusFirst(area)
+      } else if (code !== PAD_CONFIRM && goes()) area.querySelector<HTMLElement>('[aria-current]')?.click()
+      else focusFirst(area)
       return true
     }
     if (this.keyboard.value) {
@@ -242,6 +243,13 @@ export class UiHost {
       return true
     }
     return pad // nothing else of the pad gets through to the game
+  }
+
+  /** Tab goes through the open window or the title as in any page (unless it is the key that window opened with). */
+  get tabMoves(): boolean {
+    if (this.cover.value) return true
+    const key = this.openWindow?.key
+    return this.modalOpen.value && !(key && this.keysOf?.(key).includes('Tab'))
   }
 
   /** The next tab of the window (its innermost row of tabs); false: it has none. */
@@ -289,7 +297,7 @@ export class UiHost {
     if (this.keyboard.value) return this.endTyping()
     if (this.cover.value) this.cover.value.onEscape?.()
     else if (this.openId.value) {
-      if (this.openWindow?.onBack?.()) return
+      if (stepBack() || this.openWindow?.onBack?.()) return
       this.leave()
     } else if (!this.escapes.some((fn) => fn())) this.onIdleEscape?.()
   }
@@ -359,10 +367,13 @@ export class UiHost {
       this.feel.chose(e.target as Element | null)
       this.watchFocus()
     }
-    // a button of the HUD pressed with the mouse keeps no focus: Space, which runs, would press it again
+    // a button of the HUD pressed with the mouse keeps no focus: Space, which runs, would press it again. Nor does one
+    // beside the thing chosen in a window: Enter is for that thing
     const onMouseUp = () => {
       const now = document.activeElement as HTMLElement | null
-      if (now && !this.modalOpen.value && root.contains(now) && !typingIn(now)) now.blur()
+      if (!now || !root.contains(now) || typingIn(now)) return
+      const chosen = this.modalOpen.value && this.padArea()?.querySelector('[aria-current]')
+      if (!this.modalOpen.value || (now.tagName === 'BUTTON' && chosen && chosen !== now)) now.blur()
     }
     window.addEventListener('mouseup', onMouseUp, true)
     const observer = new MutationObserver(() => this.watchFocus())

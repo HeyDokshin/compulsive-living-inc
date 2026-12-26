@@ -512,7 +512,7 @@ export default definePlugin({
       enterHall,
       unknownFossil: cfg.unknownFossil,
       setTalking: hall.setTalking,
-      face: () => api.ui.portrait({ shape: 'rig', ref: hall.curatorModel(), size: [1, 1, 1], color: '#fff', anchor: 'bottom' }, { of: 'bust' }),
+      face: () => api.ui.portrait({ shape: 'rig', ref: hall.curatorModel(), size: [1, 1, 1], color: '#fff', anchor: 'bottom' }),
       typeSpeed: cfg.typeSpeed,
       voicePitch: cfg.voicePitch,
     })

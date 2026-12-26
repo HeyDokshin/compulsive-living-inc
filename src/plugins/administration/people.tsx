@@ -31,7 +31,7 @@ export function People({ api, desk, say }: { api: PluginApi; desk: Desk; say: (t
   }
   ui.useActions(
     asking
-      ? []
+      ? [{ button: 'back', label: t('ad.confirm.no'), run: () => setAsking(null) }]
       : id
         ? [
             { button: 'go', label: t('ad.people.move') },
