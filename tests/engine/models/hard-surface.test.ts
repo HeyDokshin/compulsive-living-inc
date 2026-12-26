@@ -51,7 +51,10 @@ describe('surfaces mapped by palette through the model library', () => {
     expect(shader.vertexShader).toContain('vRimDistance=rimDistance')
     // (defined and asked in one place: every call more would be the whole of all the surfaces again)
     expect(shader.fragmentShader.split('hardSurfaceDetail(')).toHaveLength(3)
-    expect(shader.fragmentShader).toContain('surfaceRise.x * rx')
+    expect(shader.fragmentShader).toContain('surfaceLit * (surfaceSlope')
+    // (the light's way costs one look more, not two)
+    expect(shader.fragmentShader).toContain('surfaceLooks = 2')
+    expect(shader.fragmentShader).not.toContain('surfaceLooks = 3')
     expect(shader.fragmentShader).toContain('vGlow')
   })
 

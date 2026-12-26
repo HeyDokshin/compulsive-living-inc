@@ -16,7 +16,7 @@ vec2 faceUv(vec3 p, vec3 n) {
   return a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy;
 }
 
-// The slope of the relief asks the surface twice more a pixel, and only for its height: what is lighter or darker without
+// The slope of the relief asks the surface once more a pixel, and only for its height: what is lighter or darker without
 // being higher is left out then, and so is whatever is too fine to be seen.
 bool hardTone = true;
 #define TONE_ONLY(value) (hardTone ? (value) : 0.0)
