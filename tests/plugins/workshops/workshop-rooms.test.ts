@@ -114,7 +114,7 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
     expect(new Set(cells.map((s) => s.x + ',' + s.z)).size).toBe(cells.length)
     expect(draw.getObjectByName(b.mentor)).toBeInstanceOf(THREE.Object3D)
     g.act('workshops:inspect', { actor, x: 107, z: 106 })
-    expect(speak).toHaveBeenLastCalledWith(b.id)
+    expect(speak).toHaveBeenLastCalledWith(b.id, true)
     tick({ dt: 0.1 })
     expect(exit).not.toHaveBeenCalled()
     const mentor = draw.getObjectByName(b.mentor)!

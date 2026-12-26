@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { nextBox, type Box } from '../../../src/engine/ui/focus'
-import { isImageUrl, UiHost } from '../../../src/engine/ui/UiHost'
+import { firstOf, nextBox, yesOf, type Box } from '../../../src/engine/ui/focus'
+import { isImageUrl } from '../../../src/engine/ui/Icon'
+import { UiHost } from '../../../src/engine/ui/UiHost'
 
 describe('moving around a window', () => {
   // a 3 × 2 grid of slots with a button under it on the right
@@ -67,5 +68,42 @@ describe('UiHost', () => {
       ['test:win', true],
       ['test:win', false],
     ])
+  })
+})
+
+describe('where the gamepad begins', () => {
+  const thing = (of: Record<string, string>, aside = false) =>
+    ({ getAttribute: (k: string) => of[k] ?? null, closest: () => (aside ? {} : null) }) as unknown as HTMLElement
+  const [tab, first, chosen, close] = [thing({ role: 'tab' }), thing({}), thing({ 'aria-current': 'true' }), thing({}, true)]
+
+  it('at the thing already chosen, else at the first, at a tab only when there is nothing under it', () => {
+    expect(firstOf([close, tab, first, chosen])).toBe(chosen)
+    expect(firstOf([close, tab, first])).toBe(first)
+    expect(firstOf([close, tab])).toBe(tab)
+    expect(firstOf([close])).toBeUndefined()
+  })
+
+  it('at the open tab when its page holds nothing', () => {
+    expect(firstOf([tab, thing({ role: 'tab', 'aria-selected': 'true' })])?.getAttribute('aria-selected')).toBe('true')
+  })
+})
+
+describe('what the button that says yes does', () => {
+  const on = (of: Record<string, string>, tagName = 'BUTTON', type = '') =>
+    ({
+      tagName,
+      type,
+      isContentEditable: false,
+      hasAttribute: (k: string) => k in of,
+      getAttribute: (k: string) => of[k] ?? null,
+      matches: () => false,
+    }) as unknown as HTMLElement
+
+  it('uses the chosen thing, presses a button, does nothing on a slider', () => {
+    expect([yesOf(null), yesOf(null, true)]).toEqual(['use', 'press'])
+    expect(yesOf(on({ 'aria-current': 'true' }))).toBe('use')
+    expect(yesOf(on({}))).toBe('press')
+    expect(yesOf(on({}, 'INPUT', 'range'))).toBe('')
+    expect(yesOf(on({}, 'INPUT', 'text'))).toBe('type')
   })
 })

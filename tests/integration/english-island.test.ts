@@ -199,19 +199,37 @@ describe('an English player reads', () => {
   })
 
   it("the shop's shelves and goods", () => {
-    const counter = drawn(g, 'shop:counter')
-    choose(counter.render(), 'Buy')
-    const words = said(counter.render())
+    const words = said(drawn(g, 'shop:catalogue').render())
     expect(words).toContain('Every day')
     expect(words).toContain('Shovel')
     expect(russian(words)).toEqual([])
   })
 
-  it('the milestones of the phone', () => {
-    const v = windowOf(g, 'phone:phone').component() as VNode<Loose>
-    const words = said(mount(v.type as (p: object) => ComponentChildren, { ...v.props, screen: { value: 'milestones' } }).render())
+  it('the milestones', () => {
+    const words = said(drawn(g, 'quests:milestones').render())
     expect(words).toContain('Angler')
     expect(words).toContain('Milestones')
+    expect(russian(words)).toEqual([])
+  })
+
+  it('the board, the prices, the festivals and the project', () => {
+    windowOf(g, 'projects:project')
+    const { select, choices } = (windowOf(g, 'projects:project').component() as VNode<Loose>).props
+    for (const project of choices) {
+      select(project)
+      expect(russian(said(drawn(g, 'projects:project').render()))).toEqual([])
+    }
+    for (const id of ['quests:board', 'economy:market', 'festivals:journal']) {
+      const words = said(drawn(g, id).render())
+      expect(words.length, id).toBeGreaterThan(10)
+      expect(russian(words), id).toEqual([])
+    }
+  })
+
+  it('all that the calendar tells of a year', () => {
+    const { collect, start } = (windowOf(g, 'calendar:month').component() as VNode<Loose>).props
+    const words = (collect(start, start + 365) as Array<{ name: string; note?: string }>).flatMap((e) => [e.name, e.note ?? ''])
+    expect(words.length).toBeGreaterThan(100)
     expect(russian(words)).toEqual([])
   })
 
@@ -229,7 +247,7 @@ describe('an English player reads', () => {
     const balloons = service(g, 'balloons:service')
     balloons.miss(balloons.spawn().id)
     const words = ['bottles:recovery', 'balloons:recovery'].flatMap((id) => said(drawn(g, id).render()))
-    expect(words.join(' ')).toMatch(/🍾.*🎈/)
+    expect(words.join(' ')).toMatch(/Bottles from the Shore.*Balloon Gifts/)
     expect(russian(words)).toEqual([])
   })
 
@@ -285,8 +303,8 @@ describe('an English player reads', () => {
     const slots = player(g).inventory!.slots
     const had = [...slots]
     for (let i = 0; i < slots.length; i++) slots[i] = { id: 'core:shovel', count: 1 }
-    const goods = [...walk(talk.render())].find((v) => v.props.title && v.props.onClick)!
-    ;(goods.props.onClick as () => void)()
+    const goods = [...walk(talk.render())].find((v) => v.props.name && v.props.onUse)!
+    ;(goods.props.onUse as () => void)()
     slots.splice(0, slots.length, ...had)
     const speech = [...walk(talk.render())].find((v) => v.props.speaker)!.props
     expect(speech.text).toBe('Your pockets are full!')

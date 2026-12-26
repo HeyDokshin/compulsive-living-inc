@@ -6,7 +6,7 @@
  * radius, opacity and turn. `GlassPass` draws one quad per shape.
  */
 
-/** Floats per shape: centre x, y, half width, half height | radius, opacity, turn (radians, counter-clockwise in the buffer), 0. */
+/** Floats per shape: centre x, y, half width, half height | radius, opacity, turn (radians, counter-clockwise in the buffer), pane (1: a window's, 0: a drop of the HUD). */
 export const GLASS_STRIDE = 8
 /** The most shapes drawn in one frame. */
 export const GLASS_MAX = 32
@@ -40,6 +40,7 @@ export function packGlass(
   opacity: number,
   turn: number,
   v: GlassView,
+  pane = false,
 ): boolean {
   if (w <= 0 || h <= 0 || !(opacity > 0.003)) return false
   const hx = (w * v.scaleX) / 2
@@ -61,7 +62,7 @@ export function packGlass(
   out[o + 5] = Math.min(1, opacity)
   // the buffer's y runs up: a turn clockwise on screen is clockwise there too, a negative angle
   out[o + 6] = -turn
-  out[o + 7] = 0
+  out[o + 7] = pane ? 1 : 0
   return true
 }
 

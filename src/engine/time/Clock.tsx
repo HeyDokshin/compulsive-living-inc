@@ -1,6 +1,7 @@
 import { effect, signal } from '@preact/signals'
 import { useEffect, useState } from 'preact/hooks'
 import type { Game } from '../Game'
+import { t } from '../i18n/i18n'
 import { useGlass } from '../ui/glass'
 import { formatLongDate, formatTime, MOON_PHASES, moonPhase, zodiacOf } from './calendar'
 
@@ -10,7 +11,7 @@ const calendarOpen = signal(false)
 const CALENDAR_SECONDS = 8
 let closeTimer = 0
 
-export function toggleCalendar(): void {
+function toggleCalendar(): void {
   window.clearTimeout(closeTimer)
   calendarOpen.value = !calendarOpen.value
   if (calendarOpen.value) closeTimer = window.setTimeout(() => (calendarOpen.value = false), CALENDAR_SECONDS * 1000)
@@ -77,12 +78,12 @@ export function DateCard({ game }: { game: Game }) {
         <div class="cl-date-time">{formatTime(g)}</div>
         <div class="cl-date-title">{formatLongDate(g)[1]}</div>
         <div class="cl-date-sub">
-          {zodiacOf(g.month, g.day)}, {MOON_PHASES[moonPhase(g.ms)]}
+          {zodiacOf(g.month, g.day)}, {t(MOON_PHASES[moonPhase(g.ms)]!)}
         </div>
         <div class="cl-date-week">
           {WEEK.map((d, i) => (
             <span key={d} class={i === today ? 'on' : undefined}>
-              {d}
+              {t(d)}
             </span>
           ))}
         </div>

@@ -1,9 +1,10 @@
-/** The community project's window: what is being built, how far it is and every way to help. */
-import { t, ui, type Signal } from '@sdk'
+/** The community project's window: what will stand there, how far it has come and every way to help. */
+import { t, ui, useState, type PluginApi, type Signal } from '@sdk'
 import type { ProjectDef, StageDef } from './defs'
 import type { Accept, ProjectState } from './logic'
 
 interface Props {
+  api: PluginApi
   /** Read to follow every change. */
   state: Signal<Record<string, ProjectState>>
   choices: ProjectDef[]
@@ -19,8 +20,8 @@ interface Props {
   rewardText: (p: ProjectDef) => string
 }
 
-const soft = { fontSize: '12px', color: 'var(--ui-text-soft)', lineHeight: 1.4 }
-const column = { display: 'flex', flexDirection: 'column', gap: '8px' } as const
+/** How wide the picture of what is being built is (px). */
+const LARGE = 360
 const num = (n: number) => n.toLocaleString(t('pr.numLocale'))
 
 export function ProjectWindow(props: Props) {
@@ -30,85 +31,89 @@ export function ProjectWindow(props: Props) {
   const stages = props.stagesOf(p)
   const now = stages[s.stage]
   return (
-    <div style={{ ...column, gap: '14px', width: 'min(460px, 88vw)', maxHeight: 'calc(68 * var(--ui-vh))', overflowY: 'auto' }}>
-      <div
-        role="tablist"
-        aria-label={t('pr.title')}
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))', gap: '6px' }}
+    <>
+      <ui.Heading
+        end={
+          <ui.Tabs label={t('pr.title')}>
+            {props.choices.map((choice) => {
+              const count = props.stagesOf(choice).length
+              const done = props.state.value[choice.id]?.shown ?? 0
+              return (
+                <ui.Button key={choice.id} tab secondary={choice.id !== p.id} onClick={() => props.select(choice)}>
+                  {t(choice.title)} {done === count && <ui.Icon name="check" size={18} />}
+                </ui.Button>
+              )
+            })}
+          </ui.Tabs>
+        }
       >
-        {props.choices.map((choice) => {
-          const count = props.stagesOf(choice).length
-          const done = props.state.value[choice.id]?.shown ?? 0
-          return (
-            <ui.Button key={choice.id} tab secondary={choice.id !== p.id} onClick={() => props.select(choice)}>
-              {t(choice.title)} {done === count ? '✓' : `${done}/${count}`}
-            </ui.Button>
-          )
-        })}
-      </div>
-      <div style={column}>
-        <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(p.about)}</div>
-      </div>
-      <ol style={{ ...column, gap: '4px', margin: 0, padding: 0, listStyle: 'none', fontSize: '14px' }}>
-        {stages.map((x, i) => (
-          <li key={x.id} style={{ fontWeight: i === s.stage ? 800 : 400, opacity: i > s.stage ? 0.55 : 1 }}>
-            {i < s.stage ? '✓' : i === s.stage ? '▸' : '•'} {t(x.title)}
-          </li>
-        ))}
-      </ol>
-      {s.blocked && <div role="alert">{t(p.site?.kind === 'house' ? 'pr.greenhouse.space' : 'pr.space')}</div>}
-      {!s.blocked && s.shown < s.stage && <div style={{ fontSize: '14px', fontWeight: 700 }}>{t('pr.soon')}</div>}
-      {now ? (
-        <Help {...props} def={p} stage={now} given={s.given} />
-      ) : (
-        !s.blocked && s.shown === s.stage && <div style={{ fontSize: '14px', fontWeight: 700 }}>{t('pr.done')}</div>
-      )}
-      {now && <div style={soft}>{t('pr.reward', { what: props.rewardText(p) })}</div>}
-    </div>
+        {t('pr.title')}
+      </ui.Heading>
+      <ui.Columns>
+        <ui.Frame sunk grow={1.15}>
+          <ui.Look key={p.id} picture={<ui.Drawing api={props.api} id={p.picture ?? ''} width={LARGE} />} name={t(p.title)} text={t(p.about)} />
+          <ui.Steps label={t(p.title)} of={stages.map((x, i) => ({ label: t(x.title), state: i < s.stage ? 'done' : i === s.stage ? 'now' : undefined }))} />
+        </ui.Frame>
+        <ui.Frame>
+          {s.blocked && (
+            <ui.Note icon="warning" alert>
+              {t(p.site?.kind === 'house' ? 'pr.greenhouse.space' : 'pr.space')}
+            </ui.Note>
+          )}
+          {!s.blocked && s.shown < s.stage && <ui.Note icon="spark">{t('pr.soon')}</ui.Note>}
+          {now ? <Help key={now.id} {...props} def={p} stage={now} given={s.given} /> : <Over {...props} def={p} ready={!s.blocked && s.shown === s.stage} />}
+        </ui.Frame>
+      </ui.Columns>
+    </>
+  )
+}
+
+/** Nothing more to give: who built it. */
+function Over({ def, ready, ...props }: Props & { def: ProjectDef; ready: boolean }) {
+  const helpers = props.helpers(def)
+  ui.useActions([])
+  if (!ready) return null
+  return (
+    <ui.Empty icon="flag">
+      {t('pr.done')} {helpers.length > 0 && t('pr.helpers', { names: helpers.join(', ') })}
+    </ui.Empty>
   )
 }
 
 function Help({ def, stage, given, ...props }: Props & { def: ProjectDef; stage: StageDef; given: number }) {
+  const { api, portions, give } = props
   const helpers = props.helpers(def)
+  const [at, setAt] = useState(() =>
+    Math.max(
+      0,
+      stage.accepts.findIndex((a) => portions(def, a) > 0),
+    ),
+  )
+  const chosen = stage.accepts[at]
+  const n = chosen && chosen.do !== 'talk' ? portions(def, chosen) : 0
+  ui.useActions([n > 0 && { button: 'go', label: t('pr.give', { n: num(n * chosen!.per) }) }])
+  /** A tag is shown by one of what has it. */
+  const thing = (a: Accept) => (a.item?.startsWith('#') ? api.registry('items').tagged(a.item)[0]?.id : a.item)
   return (
-    <div style={column}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div
-          role="progressbar"
-          aria-label={t(stage.title)}
-          aria-valuemin={0}
-          aria-valuemax={stage.need}
-          aria-valuenow={given}
-          style={{ flex: 1, height: '10px', borderRadius: '999px', background: 'var(--ui-line)', overflow: 'hidden' }}
-        >
-          <div style={{ width: `${(given / stage.need) * 100}%`, height: '100%', borderRadius: '999px', background: 'var(--ui-accent)' }} />
-        </div>
-        <span style={{ ...soft, fontVariantNumeric: 'tabular-nums' }}>
-          {given}/{stage.need}
-        </span>
-      </div>
-      <div style={soft}>{t('pr.any')}</div>
-      {stage.accepts.map((a, i) => {
-        const n = props.portions(def, a)
-        return (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '40px' }}>
-            <div style={{ flex: 1, fontSize: '14px' }}>
-              {props.nameOf(a)}
-              <div style={soft}>
-                {a.do === 'talk'
-                  ? t('pr.talk.how')
-                  : `${t(a.per > 1 ? 'pr.worth' : 'pr.worth.one', { n: a.worth, per: num(a.per) })} · ${t('pr.have', { n: num(props.available(a)) })}`}
-              </div>
-            </div>
-            {a.do !== 'talk' && (
-              <ui.Button disabled={!n} onClick={() => props.give(def.id, i)}>
-                {t('pr.give', { n: num(n * a.per) })}
-              </ui.Button>
-            )}
-          </div>
-        )
-      })}
-      {helpers.length > 0 && <div style={soft}>{t('pr.helpers', { names: helpers.join(', ') })}</div>}
-    </div>
+    <>
+      <ui.Progress name={t(stage.title)} count={`${given}/${stage.need}`} value={given / stage.need} note={t('pr.any')} />
+      <ui.List label={t(stage.title)}>
+        {stage.accepts.map((a, i) => (
+          <ui.Row
+            key={i}
+            icon={<ui.Picture api={api} item={a.do === 'item' ? thing(a) : undefined} icon={a.do === 'talk' ? 'people' : 'coin'} color="#d79a1f" size={44} />}
+            name={props.nameOf(a)}
+            note={a.do === 'talk' ? t('pr.talk.how') : t(a.per > 1 ? 'pr.worth' : 'pr.worth.one', { n: a.worth, per: num(a.per) })}
+            count={a.do === 'talk' ? undefined : t('pr.have', { n: num(props.available(a)) })}
+            dim={a.do !== 'talk' && !portions(def, a)}
+            chosen={i === at}
+            onChoose={() => setAt(i)}
+            onUse={a.do !== 'talk' && portions(def, a) ? () => give(def.id, i) : undefined}
+          />
+        ))}
+      </ui.List>
+      {helpers.length > 0 && <ui.Note icon="heart">{t('pr.helpers', { names: helpers.join(', ') })}</ui.Note>}
+      <ui.Note icon="gift">{t('pr.reward', { what: props.rewardText(def) })}</ui.Note>
+    </>
   )
 }

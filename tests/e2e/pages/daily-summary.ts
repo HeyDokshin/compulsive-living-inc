@@ -1,6 +1,6 @@
 /**
  * The day's card: a greeting, the date and the season, a line from every plugin that has something to say
- * today, and the goodbye button that closes it.
+ * today, and the action that ends it.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
@@ -10,7 +10,7 @@ export class DailySummaryPage extends WindowPage {
 
   constructor(page: Page) {
     super(page, 'daily:summary', 'Новый день')
-    this.goodbyeButton = this.dialog.getByRole('button', { name: 'Вот и всё на сегодня. Хорошего дня!', exact: true })
+    this.goodbyeButton = this.dialog.getByRole('button', { name: 'Хорошего дня!', exact: true })
   }
 
   async sayGoodbye(): Promise<void> {

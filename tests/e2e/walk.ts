@@ -162,6 +162,13 @@ export async function frame(page: Page, label: string): Promise<FrameCost> {
 }
 
 /**
+ * The crafting lesson (`skipLesson`) is had already: called as soon as the island is made, for a walk that has no use
+ * for it. It starts seconds of the game in, which on High and Ultra are minutes of a runner without a GPU.
+ */
+export const noLesson = (page: Page): Promise<unknown> =>
+  page.evaluate(() => (game as unknown as { time: { claim(key: string): boolean } }).time.claim('crafting:lesson'))
+
+/**
  * A new island's first scene (Капа brings the workbench) starts a few seconds in and takes the camera somewhere
  * else: let it start and skip it, so that a frame is measured where one plays.
  */

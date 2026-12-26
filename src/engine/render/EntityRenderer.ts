@@ -1,24 +1,14 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { FinishMaterials } from '../models/finishMaterial'
-import {
-  BoxGeometry,
-  CanvasTexture,
-  Group,
-  type InstancedMesh,
-  Mesh,
-  type Material,
-  MeshLambertMaterial,
-  SRGBColorSpace,
-  type Object3D,
-  type Scene,
-} from 'three'
+import { BoxGeometry, CanvasTexture, Group, type InstancedMesh, Mesh, MeshLambertMaterial, SRGBColorSpace, type Object3D, type Scene } from 'three'
 import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
+import { disposeView } from './disposeView'
 import { setFurBudget } from './furLod'
-import { countNodes, disposeGhost, Ghosts } from './ghost'
+import { countNodes, Ghosts } from './ghost'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
-import { isSkinned, type SkinnedAnim } from '../models/SkinnedLibrary'
+import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
@@ -521,26 +511,6 @@ export class EntityRenderer {
     this.boxFinishes.clear()
     this.ghosts.dispose()
   }
-}
-
-function disposeView(view: Object3D): void {
-  disposeGhost(view)
-  ;(view.userData.skinned as (SkinnedAnim & { dispose?: () => void }) | undefined)?.dispose?.()
-  ;(view.userData.dispose as (() => void) | undefined)?.()
-  view.traverse((o) => {
-    if (o.userData.disposed) return
-    const mesh = o as Mesh
-    if (o.userData.fur) {
-      o.userData.disposed = true
-      ;(o as InstancedMesh).dispose()
-      if (o.userData.ownMat) ((o as InstancedMesh).material as Material).dispose()
-    } else if (o.userData.face) {
-      o.userData.disposed = true
-      const m = mesh.material as Material | undefined
-      m?.dispose()
-    }
-    if (mesh.isMesh && isSkinned(mesh)) mesh.skeleton?.dispose()
-  })
 }
 
 function makeBlobTexture(): CanvasTexture {

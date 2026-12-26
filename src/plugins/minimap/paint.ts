@@ -3,7 +3,8 @@
  * once per newly seen square; each frame only lays them down, turned, with the marks on top. Icons keep
  * their size on screen and stay upright however the map turns.
  */
-import { Cell, distanceTo, FOG_CELL, isWater, placeLabels, type Fog, type LabelSpot, type MapData } from './mapData'
+import { ui } from '@sdk'
+import { atEdge, Cell, distanceTo, FOG_CELL, isWater, placeLabels, type Fog, type LabelSpot, type MapData } from './mapData'
 
 type RGB = readonly [number, number, number]
 
@@ -16,8 +17,9 @@ const SEA_FAR: RGB = [111, 195, 221]
 const RIVER: RGB = [104, 178, 226]
 const POND: RGB = [122, 196, 205]
 const FOAM: RGB = [240, 251, 250]
-/** Blocks of sea left round the land on the full map. */
-const MARGIN = 7
+/** How far from the edge of the full map what lies past it waits (in its own sizes), and the arrow that points there. */
+const EDGE = 0.95
+const ARROW = 0.3
 /** Cells from the coast to open sea. */
 const SHELF = 7
 
@@ -198,7 +200,7 @@ export interface Pin {
   icon: string
   label: string
   ring: number
-  /** Kept at the map's edge when it's further out (the round map). */
+  /** Kept at the map's edge when it's further out. */
   always: boolean
 }
 
@@ -233,32 +235,50 @@ function chip(icon: string, color: string, size: number): HTMLCanvasElement {
   g.lineWidth = Math.max(1, px * 0.1)
   g.strokeStyle = color
   g.stroke()
-  g.font = `${Math.round(px * 0.56)}px system-ui, sans-serif`
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillStyle = INK
-  g.fillText(icon, r, r * 1.08)
+  const own = ui.iconFor(icon)
+  if (own) ui.drawIcon(g, own, r, r, px * 0.66, INK)
+  else {
+    g.font = `${Math.round(px * 0.56)}px system-ui, sans-serif`
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillStyle = INK
+    g.fillText(icon, r, r * 1.08)
+  }
   chips.set(key, c)
   return c
 }
 
 const at: [number, number] = [0, 0]
 
-/** `unit`: canvas pixels per CSS pixel. `radius` null — the whole place. `round`: pins outside wait at the rim. */
+/** The arrow at the edge of the full map, just past a chip: that way. */
+function arrow(g: CanvasRenderingContext2D, x: number, y: number, turn: number, s: number, color: string): void {
+  g.save()
+  g.translate(x, y)
+  g.rotate(turn)
+  g.beginPath()
+  g.moveTo(s * (0.5 + ARROW), 0)
+  g.lineTo(s * 0.53, -s * ARROW * 0.8)
+  g.lineTo(s * 0.53, s * ARROW * 0.8)
+  g.closePath()
+  g.fillStyle = color
+  g.fill()
+  g.restore()
+}
+
+/** `unit`: canvas pixels per CSS pixel. `round`: the map is a disc round the player. What is further out and to be found waits at its rim (or at the full map's edge, an arrow by it). */
 export function paint(
   g: CanvasRenderingContext2D,
   view: View,
-  opts: { radius: number | null; turn: number; unit: number; icon: number; round: boolean; labels: boolean },
+  opts: { radius: number; center: { x: number; z: number } | null; turn: number; unit: number; icon: number; round: boolean; labels: boolean },
 ): void {
   const W = g.canvas.width
   const H = g.canvas.height
   const { data: m, player } = view
-  const { turn, unit } = opts
-  const whole = opts.radius === null || !player
-  const radius = opts.radius ?? Math.max(m.land.w, m.land.d) / 2 + MARGIN
+  const { turn, unit, radius } = opts
+  const mid = opts.center ?? player
   const scale = Math.min(W, H) / 2 / radius
-  const cx = whole ? m.land.x + m.land.w / 2 : player.x
-  const cz = whole ? m.land.z + m.land.d / 2 : player.z
+  const cx = mid ? mid.x : m.land.x + m.land.w / 2
+  const cz = mid ? mid.z : m.land.z + m.land.d / 2
   const cos = Math.cos(turn)
   const sin = Math.sin(turn)
   const screen = (x: number, z: number) => {
@@ -310,7 +330,7 @@ export function paint(
   const size = opts.icon * unit
   const spots: LabelSpot[] = []
   const names: string[] = []
-  if (opts.labels) g.font = `700 ${Math.round(11.5 * unit)}px Nunito, system-ui, sans-serif`
+  if (opts.labels) g.font = `700 ${Math.round(13.5 * unit)}px Nunito, system-ui, sans-serif`
   for (let i = view.pins.length - 1; i >= 0; i--) {
     // the most important last, so on top
     const p = view.pins[i]!
@@ -328,6 +348,14 @@ export function paint(
         at[1] = H / 2 + (dy / far) * edge
         s *= 0.8
       }
+    } else {
+      const edge = atEdge(at[0], at[1], W, H, s * EDGE)
+      if (edge) {
+        if (!p.always) continue
+        at[0] = edge.x
+        at[1] = edge.y
+        arrow(g, edge.x, edge.y, edge.turn, s, p.color)
+      }
     }
     if (p.icon) g.drawImage(chip(p.icon, p.color, s), at[0] - s / 2, at[1] - s / 2, s, s)
     else {
@@ -338,7 +366,7 @@ export function paint(
       g.stroke()
     }
     if (opts.labels && p.label) {
-      spots.unshift({ x: at[0], y: at[1], r: s / 2, w: g.measureText(p.label).width + 4 * unit, h: 14 * unit })
+      spots.unshift({ x: at[0], y: at[1], r: s / 2, w: g.measureText(p.label).width + 4 * unit, h: 16 * unit })
       names.unshift(p.label)
     }
   }

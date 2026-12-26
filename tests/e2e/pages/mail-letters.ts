@@ -40,7 +40,7 @@ export class MailLettersPage extends WindowPage {
 
   override async assertOpen(): Promise<void> {
     await super.assertOpen()
-    await expect(this.closeButton, 'the letters should have their cross').toBeVisible()
+    await expect(this.closeButton, 'the letters should have their way out').toBeVisible()
   }
 
   async assertLetterFrom(sender: string): Promise<void> {

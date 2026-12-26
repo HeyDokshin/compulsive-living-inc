@@ -8,25 +8,11 @@
  * ask what is going on through `events:now` and add their own buttons to the guest's dialogue with
  * the `events:choices` hook (plugin `festivals` tells a festival's story this way).
  */
-import {
-  definePlugin,
-  type Entity,
-  formatNumber,
-  type PluginApi,
-  type RegistryEntry,
-  type RegistryView,
-  ringSearch,
-  signal,
-  type Signal,
-  ui,
-  useState,
-  voiceBlip,
-  z,
-  registerStrings,
-  t,
-} from '@sdk'
-import { phaseOf, yearOf, type When } from './calendar'
+import { definePlugin, type Entity, type RegistryEntry, ringSearch, signal, z, registerStrings, t } from '@sdk'
+import { nextRun, phaseOf, yearOf, type Run, type When } from './calendar'
+import { aboutOf, setupDays } from './days'
 import english from './events.en.json'
+import { GuestTalk } from './guestTalk'
 
 // English under the Russian text: the guests of the fairs and the days of the calendar
 registerStrings('en', english)
@@ -38,6 +24,9 @@ export interface EventDef extends RegistryEntry, When {
   hours: [number, number]
   decor: Array<{ piece: string; variant: string; dx: number; dz: number }>
   shop: Array<{ item: string; price: number }>
+  /** Its sign and its colour in the calendar. */
+  icon: string
+  color: string
 }
 
 export interface GuestDef extends RegistryEntry {
@@ -67,6 +56,10 @@ export interface EventsNow {
   phase(id?: string): EventPhase | null
   /** The year of the current or the latest festival `id` (a window over the new year is one year's). */
   year(id: string): number
+  /** The days of festival `id`: those going on, or the next ones (null: there is no such festival). */
+  days(id: string): Run | null
+  /** What is said of it (its `note`) beside its name: without the name it begins with. */
+  about(id: string): string
   /** The guest, while they stand on the plaza. */
   guest(): Entity | undefined
 }
@@ -111,7 +104,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Праздники по календарю: гости на площади, особые лавки, украшения',
   dependsOn: ['items', 'decor', 'characters'],
-  optionalDependsOn: ['economy', 'quests', 'villagers', 'daily', 'cutscene'],
+  optionalDependsOn: ['economy', 'quests', 'villagers', 'daily', 'cutscene', 'calendar'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -130,6 +123,8 @@ export default definePlugin({
         hours: z.tuple([z.number(), z.number()]).default([8, 20]),
         decor: z.array(z.object({ piece: z.string(), variant: z.string(), dx: z.number(), dz: z.number() })).default([]),
         shop: z.array(z.object({ item: z.string(), price: z.number().int().min(0) })).default([]),
+        icon: z.string().default('flag'),
+        color: z.string().default('#7a50dd'),
       }),
     )
     const guests = api.createRegistry<GuestDef>(
@@ -257,6 +252,14 @@ export default definePlugin({
         const day = dayNow()
         return ev ? yearOf(ev, day, api.engineConfig.time.hemisphere) : day.year
       },
+      days: (id) => {
+        const ev = calendar.get(id)
+        return ev ? nextRun(ev, api.time.dayIndex, api.engineConfig.time.hemisphere) : null
+      },
+      about: (id) => {
+        const ev = calendar.get(id)
+        return ev ? aboutOf(ev) : ''
+      },
       guest: () => {
         for (const e of guestQuery) return e
         return undefined
@@ -313,7 +316,6 @@ export default definePlugin({
     api.ui.window({
       id: 'events:guest',
       title: 'Гость острова',
-      backdrop: 'clear',
       align: 'bottom',
       component: () => <GuestTalk api={api} who={talking} guests={guests} calendar={calendar} phase={() => stage ?? 'on'} />,
     })
@@ -323,9 +325,11 @@ export default definePlugin({
       order: 5,
       line: () => {
         const ev = today()
-        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}`, today: true } : null
+        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${aboutOf(ev)}`, today: true } : null
       },
     })
+
+    setupDays(api, calendar, guests)
 
     api.commands.register({
       name: 'event',
@@ -345,82 +349,3 @@ export default definePlugin({
     })
   },
 })
-
-function GuestTalk({
-  api,
-  who,
-  guests,
-  calendar,
-  phase,
-}: {
-  api: PluginApi
-  who: Signal<Entity | null>
-  guests: RegistryView<GuestDef>
-  calendar: RegistryView<EventDef>
-  phase: () => EventPhase
-}) {
-  const e = who.value
-  const g = e?.guest ? guests.get(e.guest.id) : undefined
-  const ev = e?.guest ? calendar.get(e.guest.event) : undefined
-  const line = (topic: string) => {
-    const l = g?.lines[topic] ?? ['…']
-    return t(l[Math.floor(Math.random() * l.length)]!)
-  }
-  const ctx = g && ev ? { guest: g, event: ev, phase: phase() } : null
-  const [said, setText] = ui.useLine(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
-  const [shopping, setShopping] = useState(false)
-  const actor = api.entities.player()
-  const items = api.registry('items')
-  const wallet = api.services.find('economy:wallet') ?? null
-  wallet?.bells.value
-  if (!g || !ev || !actor) return null
-  /** What a choice of another plugin says; one that says nothing leaves the line as it is. */
-  const answer = (words: string | void) => void (words && setText(words))
-  const buy = (item: string, price: number) => {
-    if (!wallet || !wallet.spend(price)) return setText(line('poor'))
-    if (api.services.get('items:inventory').add(actor, item, 1, { quiet: true }) > 0) {
-      wallet.add(price)
-      return setText(t('Карманы полны!'))
-    }
-    api.audio.play('economy:coins')
-    setText(line('thanks'))
-  }
-  // what other plugins have to do here; a guest who came to prepare sells nothing yet
-  const more = api.hooks.run('events:choices', [], ctx!)
-  const selling = ctx!.phase === 'on' && ev.shop.length > 0
-  const scene = api.services.find('cutscene:talk')
-  return (
-    <div style={{ width: 'min(600px, 90vw)' }}>
-      <ui.Dialogue
-        speaker={`${t(g.name)}, ${t(g.animal)} · ${t(ev.name)}`}
-        {...said}
-        typeSpeed={g.speed}
-        onBlip={(i, s) => (voiceBlip(api, g.voice, i, s), scene?.letter(i, s))}
-        onTyping={(on) => scene?.typing(on)}
-        onLine={(t) => scene?.line(t)}
-      >
-        {shopping && (
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {ev.shop.map((s) => (
-              <div key={s.item} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '76px', gap: '2px' }}>
-                <ui.ItemSlot icon={api.ui.itemIcon(s.item)} title={t(items.get(s.item)?.name ?? s.item)} onClick={() => buy(s.item, s.price)} />
-                <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{t(items.get(s.item)?.name ?? s.item)}</span>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: (wallet?.bells.value ?? 0) >= s.price ? 'var(--ui-text)' : '#d9774a' }}>
-                  {formatNumber(s.price)} 🪙
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-        <ui.Choices
-          items={[
-            ...(shopping ? [] : more).map((c): [string, () => void] => [c.label, () => answer(c.run())]),
-            shopping ? [t('Назад'), () => setShopping(false)] : selling && [t('Купить'), () => setShopping(true)],
-            !shopping && [t('Поболтать'), () => setText(line('chat'))],
-            [t('Пока!'), () => (setText(line('bye')), api.ui.close())],
-          ]}
-        />
-      </ui.Dialogue>
-    </div>
-  )
-}

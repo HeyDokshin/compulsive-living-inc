@@ -19,6 +19,7 @@ import landscaping from '../../src/plugins/landscaping'
 import lighthouse from '../../src/plugins/lighthouse'
 import mail from '../../src/plugins/mail'
 import museum from '../../src/plugins/museum'
+import minimap from '../../src/plugins/minimap'
 import nature from '../../src/plugins/nature'
 import projects from '../../src/plugins/projects'
 import shop from '../../src/plugins/shop'
@@ -82,6 +83,7 @@ const TESTED: Record<string, string> = {
   mail: 'tests/integration/save-migrations.test.ts',
   meadow: 'tests/plugins/meadow/meadow.test.ts',
   museum: 'tests/integration/save-migrations.test.ts',
+  minimap: 'tests/integration/save-migrations.test.ts',
   nature: 'tests/integration/save-migrations.test.ts',
   projects: 'tests/integration/save-migrations.test.ts',
   shop: 'tests/integration/save-migrations.test.ts',
@@ -222,7 +224,26 @@ describe('saves of older versions', () => {
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
     const { fromV1 } = saverOf(shop)
     const after = fromV1({ day: 41, bought: { 'core:apple': 2 }, met: true })
-    expect(after).toEqual({ day: 41, bought: { 'core:apple': 2 }, met: true, level: 1, newsDay: -1 })
+    expect(after).toEqual({ day: 41, bought: { 'core:apple': 2 }, met: true, level: 1, newsDay: -1, liked: [] })
+  })
+
+  it('shop: version 2 had no favourites; those given a heart since are kept', () => {
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
+    const { saver } = saverOf(shop)
+    const v2 = { day: 41, bought: {}, met: true, level: 3, newsDay: 41 }
+    const v3 = upgrade(saver, v2, 2) as object
+    expect(v3).toEqual({ ...v2, liked: [] })
+    saver.load({ ...v3, liked: ['core:apple'] })
+    expect(saver.save()).toEqual({ ...v2, liked: ['core:apple'] })
+  })
+
+  it('minimap: what was seen of the island stays seen; version 1 had no favourite places', () => {
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
+    const { saver, fromV1 } = saverOf(minimap)
+    const fog = { island: { w: 2, h: 1, open: false, seen: 'AQ==' } }
+    expect(fromV1({ fog })).toEqual({ fog, liked: [] })
+    saver.load({ fog, liked: ['house:mark/Мой дом'] })
+    expect(saver.save()).toEqual({ fog, liked: ['house:mark/Мой дом'] })
   })
 
   it('crafting: the known recipes stay, and the bench lesson counts as had', () => {

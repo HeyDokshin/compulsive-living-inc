@@ -22,11 +22,13 @@ import { FabricTextures } from './render/fabric'
 import { TerrainDetail, type DetailLook } from './render/terrainDetail'
 import { MaterialTextures } from './render/materialTextures'
 import { IconRenderer } from './render/IconRenderer'
+import { Portraits } from './render/Portraits'
 import { ModelLibrary } from './models/ModelLibrary'
 import { UiHost } from './ui/UiHost'
 import { IconService } from './ui/IconService'
 import { FpsMeter } from './ui/FpsMeter'
 import { ModManager } from './mods/ModManager'
+import { unask } from './session/SavesTab'
 import { Title } from './session/Title'
 import { SessionManager } from './session/SessionManager'
 import { GameMenu } from './session/GameMenu'
@@ -87,6 +89,7 @@ export class Game extends GameCore {
   /** Close-up detail of the rounded island (from materials). */
   private terrainDetail!: TerrainDetail
   private iconRenderer!: IconRenderer
+  private portraits!: Portraits
   private readonly disposers: Array<() => void> = []
 
   // services
@@ -140,7 +143,10 @@ export class Game extends GameCore {
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them
     this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
-    this.icons.render = (id, palette, style) => this.iconRenderer.draw(id, palette, style)
+    this.icons.render = (id, palette, style, px) => this.iconRenderer.draw(id, palette, style, px)
+    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, (spec) => this.renderer.entityRenderer.create(spec))
+    this.icons.figure = (spec, opts) => this.portraits.of(spec, opts)
+    this.icons.view = (id, palette) => this.iconRenderer.view(id, palette)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
     this.particles = new Particles(this.renderer.uniforms, this.renderer.scene, this.particleDefs)
     this.mods = new ModManager({
@@ -389,6 +395,7 @@ export class Game extends GameCore {
     setTimeout(() => {
       this.modelsScheduled = false
       if (this.modelLibrary.refresh(this.content.filesVersion)) this.icons.clear()
+      this.portraits.forget()
       this.renderer.entityRenderer.rebuildAll()
     })
   }
@@ -485,7 +492,7 @@ export class Game extends GameCore {
     add('engine:snapshot', 'input', -1000, () => this.renderer.snapshot())
     add('engine:gamepad', 'input', -999, (ctx) => {
       this.input.pollGamepad()
-      this.ui.padScroll(this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
+      this.ui.padLook(this.input.look.x, this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
     })
     add('engine:pose', 'render', -1000, (ctx) => this.renderer.pose(ctx))
     add('engine:camera', 'render', 900, (ctx) => !this.devConsole.open && this.camera.update(ctx))
@@ -527,7 +534,7 @@ export class Game extends GameCore {
     this.ui.onIdleEscape = toggleMenu
     this.input.define('engine:menu', ['Pad9'], 'engine', 'Меню')
     this.input.on('engine:menu', toggleMenu)
-    this.ui.window({ id: 'engine:menu', title: 'Меню', component: () => h(GameMenu, { game: this }) }, 'engine')
+    this.ui.window({ id: 'engine:menu', title: 'Меню', component: () => h(GameMenu, { game: this }), onBack: unask }, 'engine')
     this.ui.slot('hud.top', () => h(ClockPill, { game: this, place: 'top' }), 'engine', 0)
     this.ui.slot('hud.time', () => h(ClockPill, { game: this, place: 'corner' }), 'engine', 0)
     this.ui.slot('hud.topRight', () => h(DateCard, { game: this }), 'engine', -10)
@@ -549,6 +556,7 @@ export class Game extends GameCore {
     this.terrainDetail.dispose()
     this.materialTextures.dispose()
     this.iconRenderer.dispose()
+    this.portraits.dispose()
     this.modelLibrary.fabrics?.dispose()
     this.modelLibrary.dispose()
     this.renderer.dispose()

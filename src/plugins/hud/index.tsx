@@ -4,13 +4,27 @@
  * while standing, nothing while walking but the phone when news waits in it (the island to look at). Buttons by the clock turn the camera; the tool bar's first one takes a picture
  * of the island (saved as a PNG; the HUD is not in it).
  */
-import { definePlugin, effect, ui, z } from '@sdk'
-import camera from './assets/camera-plus.svg'
-import cameraSmall from './assets/camera-plus-24.svg'
-import turn from './assets/refresh.svg'
+import { definePlugin, effect, registerStrings, t, ui, z } from '@sdk'
 import { Calm } from './calm'
 import { setupPhotoMode } from './photo'
 import { setupView } from './view'
+
+registerStrings('en', {
+  'Повернуть камеру влево': 'Turn the camera left',
+  'Повернуть камеру вправо': 'Turn the camera right',
+  Фоторежим: 'Photo mode',
+  Ниже: 'Lower',
+  Выше: 'Higher',
+  Ближе: 'Closer',
+  Интерфейс: 'Interface',
+  'Полный — всё под рукой. Минимальный — на ходу экран свободен (остаётся только телефон с новыми уведомлениями), интерфейс возвращается, стоит вам на секунду остановиться.':
+    'Full: everything is at hand. Minimal: the screen is clear while you walk (only the phone stays when it has news), and all of it comes back once you stop for a second.',
+  Полный: 'Full',
+  Минимальный: 'Minimal',
+  Камера: 'Camera',
+  Заново: 'Start over',
+  Фильтр: 'Filter',
+})
 
 const OPTION = 'hud:layout'
 /** Seconds without a change of place after which the player counts as standing (longer than a tick). */
@@ -107,8 +121,12 @@ export default definePlugin({
       'hud.time',
       () =>
         api.input.device.value !== 'gamepad' && (
-          <ui.DockButton title={`Повернуть камеру влево (${api.input.keyLabel('camera:rotateLeft')})`} place="turnl" onClick={() => press('camera:rotateLeft')}>
-            <img class="cl-icon cl-flip" src={turn} width={24} height={24} alt="" />
+          <ui.DockButton
+            title={`${t('Повернуть камеру влево')} (${api.input.keyLabel('camera:rotateLeft')})`}
+            place="turnl"
+            onClick={() => press('camera:rotateLeft')}
+          >
+            <ui.Icon name="turnLeft" />
           </ui.DockButton>
         ),
       { order: -10 },
@@ -118,11 +136,11 @@ export default definePlugin({
       () =>
         api.input.device.value !== 'gamepad' && (
           <ui.DockButton
-            title={`Повернуть камеру вправо (${api.input.keyLabel('camera:rotateRight')})`}
+            title={`${t('Повернуть камеру вправо')} (${api.input.keyLabel('camera:rotateRight')})`}
             place="turnr"
             onClick={() => press('camera:rotateRight')}
           >
-            <img class="cl-icon" src={turn} width={24} height={24} alt="" />
+            <ui.Icon name="turnRight" />
           </ui.DockButton>
         ),
       { order: 10 },
@@ -132,16 +150,13 @@ export default definePlugin({
     // the tool bar's first button: a picture of the island
     const photoMode = setupPhotoMode(api)
     // …and an app on the phone (the only way there with a gamepad)
-    const apps = api.findRegistry('phone:apps')
-    apps?.register({ id: 'hud:camera', name: 'Камера', icon: '📷', color: '#cfe0f5', order: 25, open: photoMode.open })
-    apps?.register({ id: 'hud:calendar', name: 'Календарь', icon: '📅', color: '#ffd9c9', order: 27, open: () => api.ui.toggleCalendar() })
+    api.findRegistry('phone:apps')?.register({ id: 'hud:camera', name: 'Камера', icon: 'camera', color: '#cfe0f5', order: 25, open: photoMode.open })
     api.ui.slot(
       'hud.dock',
       () =>
         api.input.device.value !== 'gamepad' && (
-          <ui.DockButton title="Фоторежим" extra place="photo" onClick={() => photoMode.open()}>
-            <img class="cl-icon cl-icon-lg" src={camera} width={32} height={32} alt="" />
-            <img class="cl-icon cl-icon-sm" src={cameraSmall} width={24} height={24} alt="" />
+          <ui.DockButton title={t('Фоторежим')} extra place="photo" onClick={() => photoMode.open()}>
+            <ui.Icon name="camera" />
           </ui.DockButton>
         ),
       { order: 0 },

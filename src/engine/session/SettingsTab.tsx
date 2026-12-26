@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
-import { LOCALES, t } from '../i18n/i18n'
+import { GLASS_LOOKS, type GlassChoice } from './glassLooks'
+import { LOCALES, t, type Locale } from '../i18n/i18n'
 import { keyCodeOf } from '../input/Input'
 import { isPadCode, keyName, withKey, withPadKey } from '../input/keyNames'
-import { Button, Key } from '../ui/components'
+import { Button, Field, Icon, Key, Modes, Tabs } from '../ui/components'
 import {
   GRAPHICS_OPTIONS,
   UI_SCALES,
@@ -22,21 +22,24 @@ const QUALITY_IDS: QualityChoice[] = ['auto', 'low', 'medium', 'high', 'ultra']
 
 const PAGE_IDS = ['picture', 'graphics', 'sound', 'interface', 'keys', 'island'] as const
 
-function Row({ label, children }: { label: string; children: ComponentChildren }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', minHeight: '38px', flexWrap: 'wrap' }}>
-      <span style={{ fontWeight: 700 }}>{label}</span>
-      {children}
-    </div>
-  )
-}
+/** A hint longer than this takes the whole width, its control under it. */
+const LONG_HINT = 80
+
+/** The volumes, and what they are called. */
+const SOUNDS = [
+  ['master', 'settings.master'],
+  ['sfx', 'settings.sfx'],
+  ['music', 'settings.music'],
+  ['ambient', 'settings.ambient'],
+  ['ui', 'settings.uiSound'],
+] as const
 
 /** Menu tab «Настройки»: picture, sound, interface, keys — stored per device, not in saves. */
 export function SettingsTab({ game }: { game: Game }) {
   const [s, setS] = useState<UserSettings>(loadUserSettings)
   const [page, setPage] = useState<(typeof PAGE_IDS)[number]>('picture')
   const set = (patch: Partial<UserSettings>) => setS(updateUserSettings(game, patch))
-  const slider = (key: 'master' | 'sfx' | 'ui' | 'ambient' | 'music', label: string) => (
+  const slider = (key: (typeof SOUNDS)[number][0], label: string) => (
     <input
       type="range"
       min={0}
@@ -44,79 +47,74 @@ export function SettingsTab({ game }: { game: Game }) {
       step={0.05}
       value={s[key]}
       aria-label={label}
-      style={{ width: '220px', accentColor: 'var(--ui-accent)' }}
+      style={{ width: '260px' }}
       onInput={(e) => set({ [key]: Number((e.target as HTMLInputElement).value) })}
     />
   )
   const check = (key: 'muted' | 'showFps' | 'cameraShake' | 'instantText', label: string) => (
-    <input
-      type="checkbox"
-      checked={s[key]}
-      aria-label={label}
-      style={{ width: '20px', height: '20px', accentColor: 'var(--ui-accent)' }}
-      onChange={(e) => set({ [key]: (e.target as HTMLInputElement).checked })}
-    />
+    <input type="checkbox" checked={s[key]} aria-label={label} onChange={(e) => set({ [key]: (e.target as HTMLInputElement).checked })} />
   )
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '520px', maxWidth: '100%' }}>
-      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '640px', maxWidth: '100%' }}>
+      <Tabs label={t('menu.settings')}>
         {PAGE_IDS.map((id) => (
           <Button key={id} tab secondary={page !== id} onClick={() => setPage(id)}>
             {t(`settings.${id}`)}
           </Button>
         ))}
-      </div>
+      </Tabs>
       {page === 'picture' && (
         <>
-          <Row label={t('settings.quality')}>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {QUALITY_IDS.map((qid) => (
-                <Button key={qid} option secondary={s.quality !== qid} onClick={() => set({ quality: qid, graphics: {} })}>
-                  {t(`settings.quality.${qid}`)}
-                </Button>
-              ))}
-            </div>
-          </Row>
-          <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', textAlign: 'right', marginTop: '-4px' }}>
-            {t(`settings.quality.${s.quality}.hint`)}
-            {s.quality === 'auto' && ` · ${t('settings.quality.now', { label: t(`settings.quality.${resolveQuality(s, deviceInfo(game))}`) })}`}
-          </div>
-          <Row label={t('settings.cameraShake')}>{check('cameraShake', t('settings.cameraShake'))}</Row>
-          <Row label={t('settings.showFps')}>{check('showFps', t('settings.showFps'))}</Row>
+          <Field
+            group
+            stack
+            label={t('settings.quality')}
+            hint={
+              t(`settings.quality.${s.quality}.hint`) +
+              (s.quality === 'auto' ? ` · ${t('settings.quality.now', { label: t(`settings.quality.${resolveQuality(s, deviceInfo(game))}`) })}` : '')
+            }
+          >
+            <Modes
+              items={QUALITY_IDS.map((id) => ({ id, label: t(`settings.quality.${id}`) }))}
+              value={s.quality}
+              onPick={(id) => set({ quality: id as QualityChoice, graphics: {} })}
+            />
+          </Field>
+          <Field label={t('settings.cameraShake')}>{check('cameraShake', t('settings.cameraShake'))}</Field>
+          <Field label={t('settings.showFps')}>{check('showFps', t('settings.showFps'))}</Field>
         </>
       )}
       {page === 'graphics' && <Graphics game={game} s={s} set={set} />}
       {page === 'sound' && (
         <>
-          <Row label={t('settings.master')}>{slider('master', t('settings.master'))}</Row>
-          <Row label={t('settings.sfx')}>{slider('sfx', t('settings.sfx'))}</Row>
-          <Row label={t('settings.music')}>{slider('music', t('settings.music'))}</Row>
-          <Row label={t('settings.ambient')}>{slider('ambient', t('settings.ambient'))}</Row>
-          <Row label={t('settings.uiSound')}>{slider('ui', t('settings.uiSound'))}</Row>
-          <Row label={t('settings.muted')}>{check('muted', t('settings.muted'))}</Row>
+          {SOUNDS.map(([key, label]) => (
+            <Field key={key} label={t(label)}>
+              {slider(key, t(label))}
+            </Field>
+          ))}
+          <Field label={t('settings.muted')}>{check('muted', t('settings.muted'))}</Field>
         </>
       )}
       {page === 'interface' && (
         <>
-          <Row label={t('settings.language')}>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              {LOCALES.map((loc) => (
-                <Button key={loc.id} option secondary={s.locale !== loc.id} onClick={() => set({ locale: loc.id })}>
-                  {loc.label}
-                </Button>
-              ))}
-            </div>
-          </Row>
-          <Row label={t('settings.uiScale')}>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              {UI_SCALES.map((k) => (
-                <Button key={k} option secondary={s.uiScale !== k} onClick={() => set({ uiScale: k })}>
-                  {k === 'auto' ? t('settings.uiScale.auto') : `${Math.round(k * 100)}%`}
-                </Button>
-              ))}
-            </div>
-          </Row>
-          <Row label={t('settings.instantText')}>{check('instantText', t('settings.instantText'))}</Row>
+          <Field group label={t('settings.language')}>
+            <Modes items={LOCALES} value={s.locale} onPick={(id) => set({ locale: id as Locale })} />
+          </Field>
+          <Field group stack label={t('settings.uiScale')}>
+            <Modes
+              items={UI_SCALES.map((k) => ({ id: String(k), label: k === 'auto' ? t('settings.uiScale.auto') : `${Math.round(k * 100)}%` }))}
+              value={String(s.uiScale)}
+              onPick={(id) => set({ uiScale: UI_SCALES.find((k) => String(k) === id)! })}
+            />
+          </Field>
+          <Field group stack label={t('settings.glass')}>
+            <Modes
+              items={Object.keys(GLASS_LOOKS).map((id) => ({ id, label: t(`settings.glass.${id}`) }))}
+              value={s.glass}
+              onPick={(id) => set({ glass: id as GlassChoice })}
+            />
+          </Field>
+          <Field label={t('settings.instantText')}>{check('instantText', t('settings.instantText'))}</Field>
         </>
       )}
       {page === 'island' && !game.title.visible.value && <IslandDate game={game} />}
@@ -125,25 +123,19 @@ export function SettingsTab({ game }: { game: Game }) {
           .all()
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
           .map((o) => {
-            const value = s.options[o.id] ?? o.default
             const hint = typeof o.hint === 'function' ? o.hint() : o.hint
             return (
-              <div key={o.id}>
-                <Row label={t(o.label)}>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    {o.choices.map(([v, label]) => (
-                      <Button key={label} option secondary={v !== value} onClick={() => set({ options: { ...s.options, [o.id]: v } })}>
-                        {t(label)}
-                      </Button>
-                    ))}
-                  </div>
-                </Row>
-                {hint && <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t(hint)}</div>}
-              </div>
+              <Field key={o.id} group stack={o.choices.length > 2 || (hint?.length ?? 0) > LONG_HINT} label={t(o.label)} hint={hint && t(hint)}>
+                <Modes
+                  items={o.choices.map(([v, label]) => ({ id: String(v), label: t(label) }))}
+                  value={String(s.options[o.id] ?? o.default)}
+                  onPick={(id) => set({ options: { ...s.options, [o.id]: o.choices.find(([v]) => String(v) === id)![0] } })}
+                />
+              </Field>
             )
           })}
       {page === 'keys' && <Keys game={game} bindings={s.bindings} set={(bindings) => set({ bindings })} />}
-      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>{t('settings.kept')}</div>
+      <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', margin: '6px 6px 0' }}>{t('settings.kept')}</div>
     </div>
   )
 }
@@ -152,40 +144,34 @@ export function SettingsTab({ game }: { game: Game }) {
 function Graphics({ game, s, set }: { game: Game; s: UserSettings; set(patch: Partial<UserSettings>): void }) {
   const values = effectiveValues(resolveQuality(s, deviceInfo(game)), s.graphics)
   return (
-    <div style={{ maxHeight: 'calc(62 * var(--ui-vh))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', paddingRight: '4px' }}>
-      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('graphics.hint')}</div>
+    <>
+      <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', margin: '4px 6px' }}>{t('graphics.hint')}</div>
       {GRAPHICS_OPTIONS.map((o) => {
         if (o.requiresHdr && values['fx.pipeline'] !== 'hdr') return null
-        const now = activeChoice(o, values)
         return (
-          <div key={o.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontWeight: 700 }}>{t(o.label)}</span>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              {o.choices.map((c) => (
-                <Button key={c.id} option secondary={now !== c.id} onClick={() => set({ graphics: { ...s.graphics, [o.id]: c.id } })}>
-                  {t(c.label)}
-                </Button>
-              ))}
-            </div>
-          </div>
+          <Field key={o.id} group stack={o.choices.length > 2} label={t(o.label)}>
+            <Modes
+              items={o.choices.map((c) => ({ id: c.id, label: t(c.label) }))}
+              value={activeChoice(o, values) ?? ''}
+              onPick={(id) => set({ graphics: { ...s.graphics, [o.id]: id } })}
+            />
+          </Field>
         )
       })}
-      <Row label={t('graphics.dynamic')}>
+      <Field label={t('graphics.dynamic')} hint={t('graphics.dynamic.hint')}>
         <input
           type="checkbox"
           checked={s.dynamicResolution}
           aria-label={t('graphics.dynamic')}
-          style={{ width: '20px', height: '20px', accentColor: 'var(--ui-accent)' }}
           onChange={(e) => set({ dynamicResolution: (e.target as HTMLInputElement).checked })}
         />
-      </Row>
-      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('graphics.dynamic.hint')}</div>
+      </Field>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <Button secondary disabled={!Object.keys(s.graphics).length} onClick={() => set({ graphics: {} })}>
           {t('graphics.reset')}
         </Button>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -215,30 +201,27 @@ export function IslandDate({ game }: { game: Game }) {
   }
   const today = new Date()
   return (
-    <div>
-      <Row label={t('settings.date')}>
-        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-          <input
-            type="date"
-            value={value}
-            min="1970-01-01"
-            max="9999-12-31"
-            aria-label={t('settings.date')}
-            style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid #ccc' }}
-            onInput={(e) => {
-              edited.current = true
-              setValue(e.currentTarget.value)
-            }}
-            onBlur={(e) => take(e.currentTarget)}
-            onKeyDown={(e) => e.key === 'Enter' && take(e.currentTarget)}
-          />
-          <Button secondary onClick={() => go(today.getFullYear(), today.getMonth(), today.getDate())}>
-            {t('settings.date.today')}
-          </Button>
-        </div>
-      </Row>
-      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('settings.date.hint')}</div>
-    </div>
+    <Field group stack label={t('settings.date')} hint={t('settings.date.hint')}>
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <input
+          type="date"
+          class="cl-input"
+          value={value}
+          min="1970-01-01"
+          max="9999-12-31"
+          aria-label={t('settings.date')}
+          onInput={(e) => {
+            edited.current = true
+            setValue(e.currentTarget.value)
+          }}
+          onBlur={(e) => take(e.currentTarget)}
+          onKeyDown={(e) => e.key === 'Enter' && take(e.currentTarget)}
+        />
+        <Button secondary onClick={() => go(today.getFullYear(), today.getMonth(), today.getDate())}>
+          {t('settings.date.today')}
+        </Button>
+      </div>
+    </Field>
   )
 }
 
@@ -282,8 +265,8 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
     }
   }, [waiting])
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      <div style={{ maxHeight: 'calc(46 * var(--ui-vh))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+    <>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
         {actions.map((a) => {
           const keys = [...new Set(a.keys.filter((k) => !isPadCode(k)).map(keyName))]
           const pad = a.keys.filter(isPadCode)
@@ -297,9 +280,13 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
                   {keys.length ? (
                     keys.map((k) => <Key key={k}>{k}</Key>)
                   ) : (
-                    <span style={{ color: '#c96f4a', fontSize: '12px' }}>{t('settings.keys.none')}</span>
+                    <span style={{ color: 'var(--ui-bad)', fontSize: '13px' }}>{t('settings.keys.none')}</span>
                   )}
-                  {pad.length > 0 && <span style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>🎮 {pad.map(keyName).join(', ')}</span>}
+                  {pad.length > 0 && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--ui-text-soft)', fontSize: '13px' }}>
+                      <Icon name="gamepad" size={20} /> {pad.map(keyName).join(', ')}
+                    </span>
+                  )}
                 </>
               )}
             </button>
@@ -307,11 +294,11 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
         })}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{note || t('settings.keys.hint')}</span>
+        <span style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>{note || t('settings.keys.hint')}</span>
         <Button secondary disabled={!Object.keys(bindings).length} onClick={() => (set({}), setNote(''))}>
           {t('settings.keys.reset')}
         </Button>
       </div>
-    </div>
+    </>
   )
 }

@@ -86,7 +86,7 @@ export interface CraftPace {
   reach: number
 }
 /** The rooms, and who is at the counter of the one the player is in. */
-export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string) => void, cfg: { craft: CraftPace; wallHeight: number }) {
+export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string, artisan: boolean) => void, cfg: { craft: CraftPace; wallHeight: number }) {
   const trades = () => api.registry('workshops:trades').all()
   const defined = new Set<string>()
   const define = () => {
@@ -259,7 +259,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       const s = stand(ctx.x, ctx.z)
       if (!s) return false
       if (active !== hall) {
-        open(active)
+        open(active, !!(s.mentor || s.desk))
         return
       }
       const name = s.model ? api.registry('items').get(s.model)?.name : undefined

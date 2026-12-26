@@ -174,6 +174,14 @@ export const fxConfig = z
         /** The cool shade inside the rim away from the light, and the soft shadow under the pane: they part it from snow. */
         rim: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
         shadow: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
+        /** A window's glass is thicker: of what is behind only soft patches of colour are left, and there is more milk in it, for reading. */
+        pane: z
+          .object({
+            frost: z.number().min(4).max(80).default(38).meta({ step: 1 }),
+            tintAmount: z.number().min(0).max(1).default(0.5).meta({ label: 'tint amount', step: 0.01 }),
+            floor: z.number().min(0).max(1).default(0.76).meta({ label: 'least brightness', step: 0.01 }),
+          })
+          .prefault({}),
       })
       .prefault({}),
     ao: z

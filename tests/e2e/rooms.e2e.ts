@@ -5,7 +5,7 @@
  */
 import { expect } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, lived, run, seen, settled, skipLesson, test, type G } from './walk'
+import { frame, gameUrl, lived, noLesson, run, seen, settled, test, type G } from './walk'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
@@ -36,7 +36,12 @@ declare const game: G
 test.setTimeout(900_000)
 
 test('into the house and the museum and back, saved and loaded in a room', async ({ page, browserName }, info) => {
-  const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  // (said as it goes: on a slow runner a walk that ran out of time tells which step took it)
+  const from = Date.now()
+  const shot = async (name: string) => {
+    await info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+    console.log(`[step] ${browserName} ${name}: ${Math.round((Date.now() - from) / 1000)} s`)
+  }
 
   await offline(page)
   // measured on High (the HDR picture): 'auto' would pick Low on a software GPU
@@ -44,12 +49,12 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.goto(gameUrl())
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
+  await noLesson(page)
   // the frame is measured with the neighbours standing at their homes (stopped as soon as the island
   // is up): where they wander would make its cost a matter of luck (each in view adds its fur)
   expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
   await settled(page, null)
   await run(page, 'time 11:00')
-  await skipLesson(page)
 
   const island = await frame(page, `${browserName} island`)
   info.annotations.push({ type: 'island frame', description: JSON.stringify(island) })
@@ -187,6 +192,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await run(page, 'museum all')
   await run(page, 'museum in')
   await settled(page, MUSEUM)
+  console.log(`[step] ${browserName} in the museum: ${Math.round((Date.now() - from) / 1000)} s`)
   expect(await page.evaluate(() => !!game.renderer.scene.getObjectByName('room-shell'))).toBe(true)
   await page.evaluate(() => (game.engineConfig.camera.zoom = 1.8))
   await lived(page, 1)

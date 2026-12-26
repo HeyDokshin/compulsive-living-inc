@@ -1,6 +1,8 @@
-import { toggleCalendar } from '../../time/Clock'
 import type { HudLayout, UiSlot, WindowDef } from '../../ui/UiHost'
+import type { PortraitOptions } from '../../render/Portraits'
+import type { Entity } from '../../types'
 import type { Notice } from '../../ui/notices'
+import type { ItemView } from '../../render/ItemView'
 import type { Dispose } from '../../util/disposables'
 import type { Hold, HoldOptions } from '../../control/Holds'
 import type { ReadonlySignal, Signal } from '@preact/signals'
@@ -40,12 +42,19 @@ export interface UiApi {
     readonly layout: Signal<HudLayout>
     /** Set true and the HUD steps aside for a while (hints, toasts and windows stay) — walking in the minimal layout. */
     readonly hush: Signal<boolean>
-    /** Bring the calendar card out (or put it away), as a tap on the clock does. */
-    toggleCalendar(): void
     /** Is a window with this id registered (some plugin may be missing)? */
     hasWindow(id: string): boolean
-    /** Icon (data URL) of an item, drawn from its model. */
-    itemIcon(id: string): Promise<string>
+    /** Icon (data URL) of an item, drawn from its model. `px`: larger than a cell's, for a thing being looked at. */
+    itemIcon(id: string, px?: number): Promise<string>
+    /**
+     * A character's portrait (data URL) drawn from its `model`, as the island shows it: `of` — the face (default), the
+     * 'bust', the 'legs', the 'back' or the 'whole' of them; `px` across (128). Kept by its look: ask on every render.
+     */
+    portrait(model: NonNullable<Entity['model']>, opts?: PortraitOptions): Promise<string>
+    /** The same of a model that is no item (a fountain, a landmark), `px` wide. */
+    modelIcon(ref: string, px: number, from?: 'iso' | 'front'): Promise<string>
+    /** The item to be turned about by hand, for `ui.Turntable`; null: it has no model of its own, show its icon. Dispose of it. */
+    itemView(id: string): Promise<ItemView | null>
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
@@ -94,9 +103,11 @@ export function createUiApi(ctx: ApiContext): UiApi {
       peek: game.ui.peek,
       layout: game.ui.layout,
       hush: game.ui.hush,
-      toggleCalendar,
       hasWindow: (id) => game.ui.hasWindow(id),
-      itemIcon: (id) => game.icons.item(id),
+      itemIcon: (id, px) => game.icons.item(id, px),
+      portrait: (model, opts) => game.icons.portrait(model, opts),
+      modelIcon: (ref, px, from) => game.icons.model(ref, px, from),
+      itemView: (id) => game.icons.itemView(id),
     },
     control: {
       hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),

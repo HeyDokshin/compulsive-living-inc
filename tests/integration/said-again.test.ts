@@ -26,7 +26,7 @@ it('at the shop, in the museum, by a tourist, a festival’s guest and an artisa
     ['museum:desk', 'Подарить находку', () => game.ui.open('museum:desk')],
     ['villagers:tourist', 'Позвать жить на острове', meet('villagers:tourist', tourist)],
     ['events:guest', 'Поболтать', meet('events:talk', () => bruno)],
-    ['workshops:studio', 'Спросить мастера', () => game.ui.open('workshops:studio'), /^Заказы/],
+    ['workshops:talk', 'Когда следующий урок?', () => game.ui.open('workshops:talk'), /^Начать урок/],
   ]
   vi.useFakeTimers()
   const page = openPage()

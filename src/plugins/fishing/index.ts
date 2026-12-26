@@ -8,7 +8,7 @@
  * Walking away reels the line in. The rod in the hand bends with the cast, the nibble and the bite, and the
  * line is reeled in for all to see: the bobber swings back to the rod's tip before both are put away.
  */
-import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, registerStrings, t, z, type Entity, type PluginApi, type Services } from '@sdk'
 import { catchSpray } from '@shared/catchSpray'
 import { planBite, reelDoes, type BitePlan } from './bite'
 import { waterMarks, wakeStrength } from './waterMarks'
@@ -29,6 +29,15 @@ import {
   writeFishingLine,
 } from './rodAnim'
 import { approachRoute, swimApproach, clearSwimLine, pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim, type SwimStep, type Wet, wetAt } from './swim'
+
+registerStrings('en', {
+  'Ещё рано — подождите, пока поплавок нырнёт.': 'Too early: wait until the float goes under.',
+  'Подсечь!': 'Hook it!',
+  'Ждать поклёвки': 'Wait for a bite',
+  'Вытянуть удочку': 'Reel in',
+  'Бросить наживку': 'Throw bait',
+  'Никто не приплыл… Попробуйте в другом месте.': 'Nobody came… Try another spot.',
+})
 
 const Config = z.object({
   maxFish: z.number().int().min(0).max(40).default(10).meta({ label: 'max fish', step: 1 }),
@@ -598,7 +607,7 @@ export default definePlugin({
         // too soon: nothing lost, the fish goes on nibbling
         if (c.t >= c.hintAt) {
           c.hintAt = c.t + cfg.hintEvery
-          api.ui.toast('Ещё рано — подождите, пока поплавок нырнёт.')
+          api.ui.toast(t('Ещё рано — подождите, пока поплавок нырнёт.'))
         }
         return false
       }
@@ -644,7 +653,7 @@ export default definePlugin({
         const y = waterTop(ctx.x, ctx.z)
         fx.ripple(ctx.x + 0.5, y + 0.9, ctx.z + 0.5, 1.6)
         api.render.water.impulse?.(ctx.x + 0.5, ctx.z + 0.5, 0.45, 0.72)
-        if (!spawnNear(ctx.x + 0.5, ctx.z + 0.5, kind, cfg.baitRadius)) api.ui.toast('Никто не приплыл… Попробуйте в другом месте.')
+        if (!spawnNear(ctx.x + 0.5, ctx.z + 0.5, kind, cfg.baitRadius)) api.ui.toast(t('Никто не приплыл… Попробуйте в другом месте.'))
       },
     })
     interactions.register({

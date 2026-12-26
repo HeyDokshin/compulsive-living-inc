@@ -5,8 +5,13 @@
  *   one climbs with whatever is in hand, and click-walks lead over it (`movement:link`).
  * Both are made at the workbench.
  */
-import { definePlugin, t, z, type Entity } from '@sdk'
+import { definePlugin, registerStrings, t, z, type Entity } from '@sdk'
 import { climbAt, type Ledge, type Pose } from './climb'
+
+registerStrings('en', {
+  'Приставить лестницу': 'Put up the ladder',
+  'Забрать лестницу': 'Take the ladder',
+})
 
 declare module '@sdk' {
   interface Components {

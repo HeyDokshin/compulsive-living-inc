@@ -12,9 +12,9 @@
  * count what the player does, finds stay until found, and a skipped scene loses nothing.
  */
 import { lighthouseSite, Site } from './site'
-import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type PluginApi, type Signal, type ui } from '@sdk'
 import { playTune } from '@shared/tune'
-import { Atlas } from './atlas'
+import { atlasWindow } from './atlas'
 import {
   hintCircles,
   type Cell,
@@ -149,7 +149,14 @@ export default definePlugin({
     )
     const pages = api.createRegistry<PageDef>(
       'lighthouse:pages',
-      z.looseObject({ id: z.string(), order: z.number(), title: z.string(), text: z.string(), reward: RewardSchema.optional() }),
+      z.looseObject({
+        id: z.string(),
+        order: z.number(),
+        title: z.string(),
+        text: z.string(),
+        icon: z.custom<ui.IconName>((v) => typeof v === 'string').default('pin'),
+        reward: RewardSchema.optional(),
+      }),
     )
     api.components.define('lighthouse', z.object({}))
     api.components.define('storyFind', z.object({ id: z.string() }))
@@ -508,27 +515,7 @@ export default definePlugin({
     lightBeam(api, cfg, () => (opened('light') ? state.value.sites.lighthouse : null), evening)
 
     // --- the atlas, the map, the morning narrator --------------------------------------------------------
-    api.ui.window({
-      id: 'lighthouse:atlas',
-      title: 'lh.atlas',
-      pattern: 'fish',
-      component: () => (
-        <Atlas
-          api={api}
-          cfg={cfg}
-          state={state}
-          order={() => order}
-          chapters={chapters}
-          finds={finds}
-          pages={pages}
-          opened={opened}
-          rewardText={rewardText}
-          questTitle={questTitle}
-          finale={finale}
-          told={told}
-        />
-      ),
-    })
+    atlasWindow({ api, cfg, state, order: () => order, chapters, finds, pages, opened, rewardText, questTitle, finale, told })
     api.findRegistry('minimap:marks')?.register({
       id: 'lighthouse:tower',
       color: '#e46a5c',

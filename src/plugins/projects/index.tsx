@@ -495,9 +495,10 @@ export default definePlugin({
     api.ui.window({
       id: 'projects:project',
       title: 'pr.title',
-      pattern: 'tools',
+      sheet: 'full',
       component: () => (
         <ProjectWindow
+          api={api}
           state={state}
           project={open}
           choices={order}

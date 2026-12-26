@@ -36,7 +36,7 @@ import {
   counts,
 } from './arc'
 import { ArcSchema, StepSchema, titleKey, type ArcDef, type ArcStatus, type FestStepDef, type FestivalArcs, type Reward, type Saved } from './defs'
-import { Journal } from './journal'
+import { Journal, type Fair } from './journal'
 import './strings'
 
 type News = Parameters<Services['scenes:play']['tell']>[0]
@@ -99,7 +99,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Праздники с историей: подготовка, вечер и послевкусие; пропущенный можно пройти по памяти',
   dependsOn: ['items', 'events'],
-  optionalDependsOn: ['scenes', 'economy', 'crafting', 'kitchen', 'villagers', 'mail', 'daily', 'phone', 'decor', 'collection'],
+  optionalDependsOn: ['scenes', 'economy', 'crafting', 'kitchen', 'villagers', 'mail', 'daily', 'phone', 'decor', 'collection', 'calendar'],
 
   setup(api) {
     const cfg: Cfg = api.config.define(Config)
@@ -484,11 +484,35 @@ export default definePlugin({
     })
 
     // --- the journal, the phone, the morning card ---------------------------------------------------------
+    const opened = signal<string | null>(null)
+    /** Every festival of the year, with a story or without, the nearest first. */
+    const fairs = (): Fair[] => {
+      const now = api.services.get('events:now')
+      return api
+        .registry('events:calendar')
+        .all()
+        .flatMap((e) => {
+          const run = e.from && now.days(e.id)
+          if (!run) return []
+          const arc = defs.find((d) => d.event === e.id)
+          const { id, icon, color } = e
+          return [{ id, icon, color, name: t(arc?.name ?? e.name), note: now.about(e.id), ...run, preparing: now.phase(id) === 'prep', arc }]
+        })
+        .sort((a, b) => a.from - b.from)
+    }
     api.ui.window({
       id: JOURNAL,
       title: 'fest.journal',
-      pattern: 'triangles',
-      component: () => <Journal state={state} arcs={() => defs} order={orderOf} status={statusOf} year={yearOf} activities={activitiesNow} />,
+      sheet: 'narrow',
+      onBack: () => {
+        const was = !!opened.value
+        opened.value = null
+        return was
+      },
+      component: () => <Journal {...{ api, state, opened, fairs }} order={orderOf} status={statusOf} year={yearOf} activities={activitiesNow} />,
+    })
+    api.events.on('ui:closed', ({ id }) => {
+      if (id === JOURNAL) opened.value = null
     })
     api.events.on('ui:opened', ({ id }) => {
       if (id !== JOURNAL) return

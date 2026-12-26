@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Cell, distanceTo, Fog, inBounds, placeLabels, scan, type MapSource } from '../../../src/plugins/minimap/mapData'
+import { atEdge, Cell, distanceTo, fitRadius, Fog, inBounds, knownLand, placeLabels, scan, type MapSource } from '../../../src/plugins/minimap/mapData'
 
 /** A place drawn with letters: ~ water, . grass, ^ raised grass, = path, # deck. */
 function world(rows: string[], ox = 0, oz = 0, known = false): MapSource {
@@ -80,6 +80,34 @@ describe('fog', () => {
     const saved = new Fog(64, 64).save()
     for (const bad of [null, 'x', {}, { ...saved, seen: 'zz' }, { ...saved, seen: 5 }]) expect(Fog.load(bad, 64, 64).open).toBe(true)
     expect(Fog.load(saved, 128, 128).open).toBe(true)
+  })
+})
+
+describe('what the full map shows', () => {
+  const m = scan(world(['~'.repeat(40), ...Array.from({ length: 30 }, () => `~${'.'.repeat(38)}~`), '~'.repeat(40)], 100, 0), { x: 100, z: 0, w: 40, d: 32 })
+  it('is the box round the land that is known, all of it when there is no fog or nothing is seen yet', () => {
+    const fog = new Fog(40, 32)
+    expect(knownLand(m, fog)).toEqual(m.land)
+    fog.reveal(10, 10, 5)
+    const box = knownLand(m, fog)
+    expect(box.x).toBeGreaterThanOrEqual(100)
+    expect(box.x + box.w).toBeLessThan(m.land.x + m.land.w)
+    expect(box.x).toBeLessThanOrEqual(110)
+    expect(box.x + box.w).toBeGreaterThan(110)
+    fog.open = true
+    expect(knownLand(m, fog)).toEqual(m.land)
+  })
+  it('fits a wide island into a wide picture by its width, and never comes closer than it may', () => {
+    // 100 blocks in 1000 px: 10 px a block; the picture's shorter half is 25 blocks
+    expect(fitRadius({ x: 0, z: 0, w: 90, d: 20 }, 1000, 500, 5, 1)).toBe(25)
+    expect(fitRadius({ x: 0, z: 0, w: 4, d: 4 }, 1000, 500, 1, 20)).toBe(20)
+  })
+  it('keeps what lies past the picture at its edge, on the way to it', () => {
+    expect(atEdge(500, 250, 1000, 500, 20)).toBeNull()
+    expect(atEdge(5000, 250, 1000, 500, 20)).toEqual({ x: 980, y: 250, turn: 0 })
+    const up = atEdge(500, -900, 1000, 500, 20)!
+    expect([up.x, up.y]).toEqual([500, 20])
+    expect(up.turn).toBeCloseTo(-Math.PI / 2)
   })
 })
 

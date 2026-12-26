@@ -5,12 +5,18 @@ import type { UiHost } from './UiHost'
 
 /** What the gamepad's buttons do in a window, along the bottom (with a gamepad only). */
 export function PadHints({ host }: { host: UiHost }) {
-  if (host.device.value !== 'gamepad') return null
+  // (a sheet says it under itself)
+  if (host.device.value !== 'gamepad' || (host.openWindow && !host.openWindow.bare && !host.keyboard.value)) return null
   const typing = !!host.keyboard.value
   return (
-    <div class="cl-padhints cl-lg" aria-hidden="true">
+    <div class="cl-padhints cl-lg" data-typing={typing || undefined} aria-hidden="true">
       <b>{keyName(PAD_CONFIRM)}</b> {t('выбрать')}
-      <b>{keyName(PAD_BACK)}</b> {t(typing ? 'стереть' : 'назад')}
+      {/* (there is nowhere to go back to from the title) */}
+      {(typing || !host.cover.value) && (
+        <>
+          <b class="back">{keyName(PAD_BACK)}</b> {t(typing ? 'стереть' : 'назад')}
+        </>
+      )}
       {typing && (
         <>
           <b>Start</b> {t('готово')}

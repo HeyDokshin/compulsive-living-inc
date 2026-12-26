@@ -77,6 +77,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `shop:shelves`, `economy:market` | the shop and daily prices |
 | `quests:tasks`, `quests:achievements`, `quests:rewards`, `quests:projects` | goals and rewards |
 | `events:calendar`, `events:guests`, `festivals:arcs`, `festivals:steps` | holidays and guests |
+| `calendar:events` | what the calendar shows, from code: `{ id, order, events: (from, to) => [{ id, name, note, icon, item, color, from, to, mark, open }] }`; days are `dayIndex` numbers, `mark` puts the icon beside the number |
 | `house:levels`, `house:finishes`, `landscaping:paths` | house and paths |
 | `rooms:dressing` | what dresses rooms: shelves, lanterns, things by the walls ([below](#rooms)) |
 | `wardrobe:options`, `weather:types`, `emotes:emotes`, `phone:apps` | appearance, weather, emotes, phone apps |
@@ -241,7 +242,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 |---|---|
 | Basics | `definePlugin`, `z` (zod), `JSON5`, `SDK_VERSION`, `deepMerge`, `downloadFile` |
 | Interface | `h`, `Fragment`, `ui`, `signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`, `useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`, `UI_PATTERNS` |
-| Texts and voices | `t`, `tn`, `phrase`, `formatNumber`, `localeTag`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
+| Texts and voices | `t`, `tn`, `phrase`, `formatNumber`, `formatLongDate(date)` (the day in full, two words of a line), `formatTime(date)`,`sayDay`, `sayDays`, `localeTag`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
 | Ingredients | `matches`, `have`, `plan`, `tally` |
 | Deeds | `api.deeds.did(kind, { actor, id, of, count, facts })` tells what somebody did; `api.deeds.on(fn)` hears every plugin's deeds at once, `api.deeds.fits(deed, params)` says whether a deed is what a task asks for (`tag`, `ids`, `place`, or a fact by name), `api.deeds.byPlayer(deed)` whether the player did it. Daily tasks, stories, festivals and the lighthouse count deeds, so a mod's activity counts in all of them: tell `mymod:dance` and give a task `track: 'mymod:dance'`. The game's kinds: `catch`, `pick`, `craft`, `cook`, `sell`, `buy`, `talk`, `gift`, `help`, `donate`, `harvest`, and the engine's `interact`, `open`, `visit`. A mod's kinds carry its id |
 | Chance | `api.random()` for what happens on the island (who moves in, what drops): the plugin's own row of numbers from the island's seed, saved with it, with `pick`, `chance`, `range`, `int`. `pickDaily` (same choice all day), `hash01`, `jitter`, `seededRandom(seed)` (the same row of numbers for the same seed), `daySeed(seed, day)`. `Math.random` only for what decorates a frame |
@@ -332,7 +333,7 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 |---|---|
 | `api.ui.toast(text, { icon })` | a short message |
 | `api.ui.notify(text, { icon })` | a notification on the phone |
-| `api.ui.window({ id, title, component })` | a window; `open(id)`, `toggle(id)`, `close()` |
+| `api.ui.window({ id, title, component, sheet, wide, align, closable })` | a window on a sheet of glass; `open(id)`, `toggle(id)`, `close()`. `sheet`: `'card'` (by default: its title and what the content needs), `'narrow'` (a column), `'full'` (the whole screen); `closable: false`: no way out is shown |
 | `api.ui.slot(slot, component)` | something always on screen |
 | `api.control.hold('mymod:reason', { hideHud, controls, freeze })` | take the player for a while: hide the HUD, take the controls, carry them; call what it returns to give them back |
 | `api.control.free` | nothing has the player (no window, no scene, no hold): the time to start something of your own |
@@ -344,13 +345,41 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 | service `visitors:people.busy(id)` | is this person of the story wanted elsewhere now (told to stay, walking, a scene playing) |
 | service `minimap:island` | `picture()`: the island drawn; `land()`: its cells (`x z w d height kind land`), also from inside a room |
 | `api.render.camera.shot(seconds, { clip })` | a shot over the usual view; write its `target`, `yaw`, `pitch`, `zoom` to move it, `end(seconds)` to give the view back. Shots stack |
+| `api.ui.itemIcon(id, px)`, `modelIcon(id, px)`, `itemView(id)` | an item's picture, a model's picture (a house), and an item to be turned about (null: it has no model) |
+| `api.interiors.enter(id, actor, at, out)` | go into a room; `out`: where on the island one comes out of it (else where one went in) |
 | `api.input.action(name, keys, label)` / `on(action, fn)` | keys |
 | `api.audio.play(id, { at, volume })` | a sound |
 | `api.fx.burst(id, { x, y, z })` | particles |
 
 Slots: `screen`, `hud.top`, `hud.topLeft`, `hud.topRight`, `hud.center`, `hud.bottomLeft`, `hud.bottom`, `hud.bottomRight`, `hud.dock`, `hud.time`, and `menu` for the Esc menu.
 
-Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a round cell on glass), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`, `Tabs` (a row of `Button tab` on one line that scrolls sideways when it does not fit). `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
+A window that is a list, with what one looks at beside it:
+
+```js
+const Goods = () => {
+  const [at, setAt] = useState(0)
+  ui.useActions([{ button: 'go', label: 'Buy' }, { button: 'x', label: 'Like', key: 'KeyF', run: () => like(goods[at]) }])
+  return h(Fragment, null, [
+    h(ui.Frame, null, h(ui.List, { label: 'Goods' }, goods.map((g, i) =>
+      h(ui.Row, { icon: h(ui.Icon, { name: 'gift', size: 28 }), name: g.name, end: h(ui.Coins, { value: g.price }), chosen: i === at, onChoose: () => setAt(i), onUse: () => buy(g) })))),
+    h(ui.Frame, { sunk: true }, h(ui.Look, { picture: h(ui.Icon, { name: 'gift', size: 200 }), name: goods[at].name, text: goods[at].about })),
+  ])
+}
+api.ui.window({ id: 'mymod:goods', title: 'Goods', sheet: 'full', component: Goods })
+```
+
+- Sheets: `Heading`, `Frame` (`sunk`, `flush`, `grow`), `Columns` (frames under a heading), `List` of `Row` (`note`, `mark`, `end`, `value` 0…1 with `count`), `Tiles` (`width`, `columns`) of `Tile`, `Look` (`beside`: the picture beside its words), `Meter`, `Progress` (a meter with its name, count and note), `Steps` (`of`: `label`, `note`, `state`), `Note` (`icon`), `Badge`, `Empty`; `Press` (`icon`, `name`, `note`, `end`, `lit`, `tall`) — a row of a menu that acts at once. `Heading` takes an `end` (tabs, what one has to spend). The pointer or the focus chooses a row or a tile (`onChoose`), a press uses it (`onUse`).
+- More of a sheet: `Head title` (the line it begins with, tabs or a wallet at its end), `Stepper` (`value`, `min`, `max`, `label`, `onChange`), `Needs` of `Need` (`icon`, `name`, `have`, `need`), `Swatches` of `Swatch` (`paint`: any CSS background, `name`, `chosen`, `onPick`), `Thing finish` (a picture on its paint). What stands inside a `Look` keeps its height, the picture takes the rest.
+- A thing turned by hand: `const turn = ui.useTurn()`, `h(ui.Turntable, { view: () => api.ui.itemView(id), turn, label }, stillPicture)` and `{ button: 'pad', label: 'Turn', ...turn.by }` among the actions. The still picture is shown while the model comes, and for a thing without one.
+- Forms: `Field` (`label`, `hint`, `stack`, `group`) round an input, a checkbox, a range or `Modes`; `Scroll` for the part that scrolls and `Foot` for the buttons under it. `Button`: main by default, `secondary`, `danger`, `tab`.
+- For reading and collecting: `Head` (`title`, its tabs as children: the first line of a 'full' sheet), `Reading` (`picture`, `name`, `note`, `text`, `sign`; a `Gift` as a child), `Step` (`state` 'done' | 'now' | 'later', `mark`, `name`, `note`, `value`, `count`; steps may stand in a step), `Finds` (`items` of `{ id, picture, name? }`: without a name only the outline), `Facts` (`items` of `[icon, words]`), `Strip` (a year or a day in one line), `Said` (`face`, `name`, `text`: a line spoken on the sheet), `Side` (frames one under another in a column), `Face` (a portrait).
+- `Waiting` is a whole 'narrow' window of things that wait to be taken (`title`, `things`, `action`, `onTake`, `icon`, `empty`). `useChosen(things)` gives `[chosen, choose]` and goes on to the next one when the chosen one is gone.
+- A window's `sheet`, `align` and `back` (what the way out is called when `onBack` goes a step back) may be getters that read a signal.
+- `api.ui.portrait(model, px)` draws head and shoulders of a character; a neighbour's comes from `villagers:bond.portrait(id, px)`.
+- Actions under the sheet, `ui.useActions`: `go` (B, Enter), `y`, `x` with a `key` and `run`, `start` for what ends it all, `pad` with `turn(dir)` (the d-pad, PageUp and PageDown; `false` leaves that way to the choice), `arrows: true` when there is nothing to choose between (the arrows and the stick turn it too), `look(x, y, dt)` for the right stick; `back` names where the way back leads now: a step back inside the window, its `run` or the window's `onBack`. What stands over the island without a window (a mode of its own, like the camera) draws the same strip itself: `Acts list onBack`.
+- Pictures: `Icon name size`, `Coins value`; an `icon` field anywhere (a registry, a toast, a phone app) takes the name of one, an address or an emoji, and `AnyIcon value` shows it. `Picture api item icon color size` is a thing's own picture, or the icon on a field of its colour (`Sign`) when there is no such thing; `Drawing api id width` one of the `drawings`; `api.ui.modelIcon(ref, px)` a model that is no item. `Words` puts our pictures into a text instead of its emoji.
+
+Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a large cell of the pockets: `chosen`, `held`, `carried`, `onChoose`, `onClick`, `onSecond`), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`, `Tabs` (a row of `Button tab` on one line that scrolls sideways when it does not fit), `Hearts`, `Under` (things under someone's words), `Picks` of `Pick` and `Dabs` (choices put on as soon as pressed: pictures, colours). `Dialogue` takes `about` (beside the name) and `next` (the line goes on); an answer of `Choices` is `[words, run, icon?]`. `api.ui.portrait(model, { px, of })` gives the address of a character's portrait (`of`: `face`, `features`, `bust`, `whole`, `legs`, `back`). `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
 
 ### Services
 

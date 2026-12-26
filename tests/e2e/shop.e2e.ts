@@ -5,7 +5,7 @@
  */
 import { expect, type Page } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, run, settled, skipLesson, test, WAIT, type G } from './walk'
+import { frame, gameUrl, noLesson, run, settled, test, WAIT, type G } from './walk'
 
 /** About 1.2 × what it cost when set (HEY-134, High). */
 const BUDGET = { calls: 220, triangles: 300_000 }
@@ -80,9 +80,9 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
   await page.goto(gameUrl())
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Лавка', player: 'Тест', seed: 7, intro: false }))
+  await noLesson(page)
   await settled(page, null)
   await run(page, 'time 11:00')
-  await skipLesson(page)
   await run(page, 'shop in')
   await settled(page, SHOP)
 
@@ -90,6 +90,9 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
   expect(cost.calls).toBeLessThan(BUDGET.calls)
   expect(cost.triangles).toBeLessThan(BUDGET.triangles)
   await shot('shop')
+  // the picture is measured: from here on a small window, which draws several times faster
+  const small = { width: 720, height: 450 }
+  await page.setViewportSize(small)
 
   // --- neighbours' photos are keepsakes, patterned ones too: no shelf (and no reward) takes them
   const photos = await page.evaluate(() =>
@@ -120,8 +123,7 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
     }, first)
   const [had, bells] = await owned()
   await ask()
-  // the answers are all on the screen and off the window's title, its close button and the HUD, on phones and tablets too
-  const desk = page.viewportSize()!
+  // the answers are all on the screen and off the window's title, its way out and the HUD, on phones and tablets too
   for (const size of [
     { width: 812, height: 375 },
     { width: 390, height: 844 },
@@ -133,7 +135,9 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
     const badly = () =>
       page.evaluate(() => {
         const others = [
-          ...document.querySelectorAll('.cl-window-title, .cl-slot-hud\\.top > *, .cl-slot-hud\\.topRight > *, .cl-slot-hud\\.topLeft > *, .cl-dock-photo'),
+          ...document.querySelectorAll(
+            '.cl-heading, .cl-acts, .cl-slot-hud\\.top > *, .cl-slot-hud\\.topRight > *, .cl-slot-hud\\.topLeft > *, .cl-dock-photo',
+          ),
         ]
           .filter((e) => getComputedStyle(e).visibility === 'visible')
           .map((e) => e.getBoundingClientRect())
@@ -147,7 +151,7 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
       })
     await expect.poll(badly, { message: `${size.width}×${size.height}` }).toEqual([])
   }
-  await page.setViewportSize(desk)
+  await page.setViewportSize(small)
   await page.getByText('Не надо', { exact: true }).click({ timeout: WAIT })
   expect(await owned()).toEqual([had, bells])
   await page.evaluate(() => game.ui.close())

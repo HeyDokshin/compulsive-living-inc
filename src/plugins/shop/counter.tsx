@@ -52,7 +52,7 @@ export function Counter(props: {
     return { id: null, text: say(first ? 'greet_first' : 'greet') }
   })
   const [line, setText] = ui.useLine(opening.text)
-  const [mode, setMode] = useState<'talk' | 'buy' | 'confirm' | 'upgrade'>(opening.id ? 'confirm' : 'talk')
+  const [mode, setMode] = useState<'talk' | 'confirm' | 'upgrade'>(opening.id ? 'confirm' : 'talk')
   /** The thing a yes buys. */
   const [pending, setPending] = useState<string | null>(opening.id)
   // asked about another thing while she's already talking (a shelf from inside the shop)
@@ -84,13 +84,12 @@ export function Counter(props: {
     ].join(' ')
   }
 
-  const ask = (id: string) => void (props.asking.value = id)
   const buy = (id: string) => {
     const price = priceOf(id)
     const r = shop.buy(actor, id)
     const name = nameOf(id)
     setPending(null)
-    setMode('buy')
+    setMode('talk')
     if (r === 'ok') void api.ui.itemIcon(id).then((icon) => api.ui.toast(t('Куплено: {name}', { name }), { icon }))
     setText(
       r === 'ok'
@@ -104,6 +103,9 @@ export function Counter(props: {
   }
 
   const next = shop.next()
+  /** How many levels there are, the first included. */
+  const top = api.registry('shop:levels').all().length + 1
+  const inventory = api.services.find('items:inventory')
   const costText = next ? [`${formatNumber(next.bells)} 🪙`, ...next.items.map((it) => `${nameOf(it.item)} × ${it.count}`)].join(', ') : ''
   const upgrade = () => {
     const r = shop.upgrade(actor)
@@ -113,69 +115,58 @@ export function Counter(props: {
 
   const scene = api.services.find('cutscene:talk')
   return (
-    <div style={{ width: 'min(620px, 90vw)' }}>
-      <ui.Dialogue
-        speaker={t('Тоша, лавочница')}
-        {...line}
-        typeSpeed={props.typeSpeed}
-        onBlip={(i, s) => (voiceBlip(api, props.voicePitch, i, s), scene?.letter(i, s))}
-        onTyping={(on) => (props.setTalking(on), scene?.typing(on))}
-        onLine={(t) => scene?.line(t)}
-      >
-        {mode === 'buy' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: 'calc(46 * var(--ui-vh))', overflowY: 'auto' }}>
-            {shop.today().map(({ shelf, goods }) => (
-              <div key={shelf.id}>
-                <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--ui-text-soft)', marginBottom: '4px' }}>{t(shelf.name)}</div>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  {goods.map((g) => (
-                    <div
-                      key={g.id}
-                      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', width: '76px', opacity: g.left > 0 ? 1 : 0.35 }}
-                    >
-                      <ui.ItemSlot icon={api.ui.itemIcon(g.id)} title={nameOf(g.id)} onClick={() => g.left > 0 && ask(g.id)} />
-                      <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{nameOf(g.id)}</span>
-                      <span style={{ fontSize: '11px', fontWeight: 800, color: g.price <= wallet.bells.value ? 'var(--ui-text)' : '#d9774a' }}>
-                        {formatNumber(g.price)} 🪙{Number.isFinite(g.left) && g.left !== 1 ? ` · ${g.left}` : ''}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <ui.Choices
-          items={
-            mode === 'confirm' && pending
+    <ui.Dialogue
+      speaker={t('Тоша, лавочница')}
+      {...line}
+      typeSpeed={props.typeSpeed}
+      onBlip={(i, s) => (voiceBlip(api, props.voicePitch, i, s), scene?.letter(i, s))}
+      onTyping={(on) => (props.setTalking(on), scene?.typing(on))}
+      onLine={(t) => scene?.line(t)}
+    >
+      <ui.Choices
+        items={
+          mode === 'confirm' && pending
+            ? [
+                [t('Беру!'), () => buy(pending), 'check'],
+                [t('Не надо'), () => (setPending(null), setMode('talk'), setText(say('cancel'))), 'cross'],
+              ]
+            : mode === 'upgrade' && next
               ? [
-                  [t('Беру!'), () => buy(pending)],
-                  [t('Не надо'), () => (setPending(null), setMode('buy'), setText(say('cancel')))],
+                  [t('Вложиться'), upgrade, 'coin'],
+                  [t('Потом'), () => (setMode('talk'), setText(say('greet'))), 'clock'],
                 ]
-              : mode === 'upgrade' && next
-                ? [
-                    [t('Вложиться'), upgrade],
-                    [t('Потом'), () => (setMode('talk'), setText(say('greet')))],
-                  ]
-                : [
-                    mode === 'talk'
-                      ? [t('Купить'), () => (setMode('buy'), setText(say('browse')))]
-                      : [t('Назад'), () => (setMode('talk'), setText(say('greet')))],
-                    [t('Продать'), () => api.ui.open('economy:sell')],
-                    mode === 'talk' && [t('Что на рынке?'), () => setText(`${say('market')} ${marketNews()}`)],
-                    mode === 'talk' && [
-                      t('Расширить лавку'),
-                      () => (next ? (setMode('upgrade'), setText(say('upgrade', { cost: costText }))) : setText(say('max'))),
-                    ],
-                    [t('Цены дня'), () => api.ui.open('economy:market')],
-                    [t('Пока!'), () => api.ui.close()],
-                  ]
-          }
-        />
-        <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>
-          {t('Лавка · уровень')} {shop.level()} {t('из 5 · В кошельке')} {formatNumber(wallet.bells.value)} 🪙
-        </div>
-      </ui.Dialogue>
-    </div>
+              : [
+                  [t('Купить'), () => api.ui.open('shop:catalogue'), 'shop'],
+                  [t('Продать'), () => api.ui.open('economy:sell'), 'coin'],
+                  [t('Что на рынке?'), () => setText(`${say('market')} ${marketNews()}`), 'speech'],
+                  [t('Расширить лавку'), () => (next ? (setMode('upgrade'), setText(say('upgrade', { cost: costText }))) : setText(say('max'))), 'hammer'],
+                  [t('Цены дня'), () => api.ui.open('economy:market'), 'board'],
+                  [t('Пока!'), () => api.ui.close(), 'hand'],
+                ]
+        }
+      />
+      {mode === 'upgrade' && next && (
+        <ui.Needs label={t('Что нужно')}>
+          <ui.Need icon={<ui.Icon name="coin" size={40} />} name={t('Свистульки')} have={wallet.bells.value} need={next.bells} />
+          {next.items.map((it) => (
+            <ui.Need
+              key={it.item}
+              icon={<ui.AsyncIcon src={api.ui.itemIcon(it.item)} size={46} />}
+              name={nameOf(it.item)}
+              have={inventory?.count(actor, it.item) ?? 0}
+              need={it.count}
+            />
+          ))}
+        </ui.Needs>
+      )}
+      <div class="cl-talk-foot">
+        <span class="cl-stars" role="img" aria-label={t('Лавка: {n} из {all}', { n: shop.level(), all: top })}>
+          {Array.from({ length: top }, (_, i) => (
+            <ui.Icon key={i} name={i < shop.level() ? 'star' : 'starEmpty'} size={20} />
+          ))}
+        </span>
+        <ui.Coins value={wallet.bells.value} size={22} />
+      </div>
+    </ui.Dialogue>
   )
 }

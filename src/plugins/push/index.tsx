@@ -246,7 +246,10 @@ export default definePlugin({
     })
     api.ui.slot('hud.bottomRight', () =>
       hint.value ? (
-        <ui.Pill>{api.input.device.value === 'touch' ? t('push.hintTouch') : t('push.hint', { key: api.input.keyLabel('player:use') })}</ui.Pill>
+        <ui.Pill>
+          {api.input.device.value !== 'touch' && <ui.Key>{api.input.keyLabel('player:use')}</ui.Key>}
+          {t(api.input.device.value === 'touch' ? 'push.hintTouch' : 'push.hint')}
+        </ui.Pill>
       ) : null,
     )
   },

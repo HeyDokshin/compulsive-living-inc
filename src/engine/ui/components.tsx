@@ -1,10 +1,10 @@
-import { finishBackground, type Finish } from '../items/finish'
 /** Small UI building blocks shared by all plugins (exported from '@sdk' as `ui`). */
 import type { ComponentChildren } from 'preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { finishBackground, type Finish } from '../items/finish'
 import { useGlass } from './glass'
-import { waveEdge } from './waveEdge'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { uiPrefs } from './prefs'
+import { AsyncIcon } from './AsyncIcon'
+import { hovering } from './hover'
 import { useSlotDrag, type SlotDragProps } from './slotDrag'
 
 /** A small pill of the HUD, of the same glass as the rest of it. */
@@ -40,59 +40,19 @@ export function Quiet({ watch, seconds = 4, children }: { watch: unknown; second
   )
 }
 
-/** Keyboard/gamepad key cap. */
-export function Key({ children }: { children: ComponentChildren }) {
-  return <span class="cl-key">{children}</span>
-}
-
-export function Button(props: {
-  children: ComponentChildren
-  onClick?: () => void
-  secondary?: boolean
-  disabled?: boolean
-  /** One of a row of tabs (`Tabs`; the one not `secondary` is open): a gamepad's LB and RB go through them. */
-  tab?: boolean
-  /** One of a row of choices of a setting (the one not `secondary` is the chosen one). */
-  option?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      role={props.tab ? 'tab' : undefined}
-      aria-selected={props.tab ? !props.secondary : undefined}
-      aria-pressed={props.option ? !props.secondary : undefined}
-      class={`cl-btn${props.secondary ? ' secondary' : ''}${props.tab || props.option ? ' cl-pick' : ''}`}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      {props.children}
-    </button>
-  )
-}
-
-/** An icon that may still be loading (`Promise<string>` from `api.ui.itemIcon`). */
-export function AsyncIcon({ src, size = 48, alt = '' }: { src: Promise<string> | string | undefined; size?: number; alt?: string }) {
-  const [url, setUrl] = useState(typeof src === 'string' ? src : '')
-  useEffect(() => {
-    let alive = true
-    if (typeof src === 'string') setUrl(src)
-    else src?.then((u) => alive && setUrl(u))
-    return () => {
-      alive = false
-    }
-  }, [src])
-  return url ? <img src={url} width={size} height={size} alt={alt} /> : <span style={{ width: size, height: size }} />
-}
-
+/** A cell with a thing in it. */
 export function ItemSlot(props: {
   finish?: Finish
   icon?: Promise<string> | string
   count?: number
+  /** Its name: shown under it while it is pointed at. */
   title?: string
   selected?: boolean
   equipped?: boolean
   onClick?: () => void
   onContextMenu?: () => void
+  /** It is pointed at, or has the focus. */
+  onChoose?: () => void
   /** Its thing can be dragged onto other cells: `cell(box, index, filled)` of `ui.useSlotDrag`. */
   drag?: SlotDragProps
 }) {
@@ -103,9 +63,13 @@ export function ItemSlot(props: {
       style={props.finish ? { background: finishBackground(props.finish) } : undefined}
       tabIndex={0}
       role="button"
-      title={props.title}
+      aria-label={props.title}
+      aria-current={(props.selected && !!props.onChoose) || undefined}
+      data-name={props.title}
       {...props.drag}
       onClick={props.onClick}
+      onFocus={props.onChoose}
+      {...hovering(() => props.onChoose?.())}
       onContextMenu={(e) => {
         if (props.onContextMenu) {
           e.preventDefault()
@@ -113,48 +77,60 @@ export function ItemSlot(props: {
         }
       }}
     >
-      {props.icon && <AsyncIcon src={props.icon} />}
+      {props.icon && <AsyncIcon src={props.icon} size={60} />}
       {props.count !== undefined && props.count > 1 && <span class="cl-count">{props.count}</span>}
     </div>
   )
 }
 
 /**
- * A round cell on glass (the pockets, the quick bar): a thing's picture, how many of it. `held` — the
- * one in the hands (lit and ringed); `carried` — picked to be put elsewhere without a pointer (ringed).
- * `onSecond`: a right click, a gamepad's X.
+ * A large cell of the pockets: a thing's picture, how many of it. `chosen` — looked at (filled with light); `held` — the
+ * one in the hands (marked); `carried` — picked to be put elsewhere without a pointer (ringed). A pointer over it or the
+ * focus on it chooses it, a press uses it (a finger's first press only chooses). `onSecond`: a right click.
  */
 export function Cell(props: {
   finish?: Finish
   icon?: Promise<string> | string
   count?: number
   title?: string
+  chosen?: boolean
   held?: boolean
   carried?: boolean
   drag?: SlotDragProps
+  onChoose?: () => void
   onClick?: () => void
   onSecond?: () => void
   onDouble?: () => void
 }) {
+  const was = useRef(true)
   return (
     <button
       type="button"
       class="cl-cell"
       style={props.finish ? { background: finishBackground(props.finish) } : undefined}
-      title={props.title}
       aria-label={props.title}
+      aria-current={props.chosen || undefined}
       aria-pressed={props.held || undefined}
       data-carried={props.carried || undefined}
       {...props.drag}
-      onClick={props.onClick}
+      onFocus={() => !props.chosen && props.onChoose?.()}
+      {...hovering(() => props.onChoose?.())}
+      onPointerDown={(e) => {
+        was.current = e.pointerType === 'mouse' || !!props.chosen
+        props.drag?.onPointerDown(e)
+      }}
+      onClick={() => {
+        if (was.current) props.onClick?.()
+        was.current = true
+      }}
       onDblClick={props.onDouble}
       onContextMenu={(e) => {
         e.preventDefault()
         props.onSecond?.()
       }}
     >
-      {props.icon && <AsyncIcon src={props.icon} size={32} />}
-      {props.count !== undefined && props.count > 1 && <span class="cl-cell-count">{props.count}</span>}
+      {props.icon && <AsyncIcon src={props.icon} size={96} />}
+      {props.count !== undefined && props.count > 1 && <span class="cl-count">{props.count}</span>}
     </button>
   )
 }
@@ -174,104 +150,6 @@ export function Grid({ columns, children }: { columns: number; children: Compone
     // as many columns as fit, up to `columns`
     <div class="cl-grid" style={{ '--cl-columns': columns }}>
       {children}
-    </div>
-  )
-}
-
-/**
- * A character speaking: the text types itself out (click to show it all), `onBlip` is called for
- * every letter with its place and the whole text (pass them to `voiceBlip`), `onTyping` while it types (nod the speaker).
- * `children` — the answers — appear once the text is done.
- */
-export function Dialogue(props: {
-  speaker: string
-  text: string
-  /** Which line this is (anything of its own): another one is said even in the same words. */
-  said?: unknown
-  /** Seconds per character. */
-  typeSpeed?: number
-  onBlip?: (at: number, text: string) => void
-  onTyping?: (typing: boolean) => void
-  /** Each new line, as written (a leading `[joy]` tag included) — conversations show it on faces. */
-  onLine?: (text: string) => void
-  children?: ComponentChildren
-}) {
-  const { typeSpeed = 0.028 } = props
-  // [mood] tags are stage directions for the speaker's face, not something to show
-  const text = props.text.replace(/\[[a-z]+\]\s*/g, '').trim()
-  const [shown, setShown] = useState(0)
-  const [skipped, setSkipped] = useState(false)
-  const timerRef = useRef(0)
-  // (before the paint: what is left of the last line would show the new one whole for a frame)
-  useLayoutEffect(() => {
-    props.onLine?.(props.text)
-    setShown(0)
-    setSkipped(uiPrefs.instantText.value)
-    if (uiPrefs.instantText.value) return
-    props.onTyping?.(true)
-    let i = 0
-    const timer = (timerRef.current = window.setInterval(() => {
-      i++
-      setShown(i)
-      if (/\p{L}/u.test(text[i - 1] ?? '')) props.onBlip?.(i - 1, text)
-      if (i >= text.length) {
-        window.clearInterval(timer)
-        props.onTyping?.(false)
-      }
-    }, typeSpeed * 1000))
-    return () => {
-      window.clearInterval(timer)
-      props.onTyping?.(false)
-    }
-  }, [text, props.said])
-  const typing = !skipped && shown < text.length
-  const skip = () => {
-    window.clearInterval(timerRef.current) // the voice stops too
-    setSkipped(true)
-    props.onTyping?.(false)
-  }
-  return (
-    <div class="cl-dialogue-wrap">
-      <div
-        class="cl-dialogue"
-        ref={waveEdge}
-        data-pattern="dots"
-        data-typing={typing || undefined}
-        onClick={skip}
-        style={{ cursor: typing ? 'pointer' : 'default' }}
-      >
-        <div class="cl-dialogue-speaker">{props.speaker}</div>
-        {typing ? text.slice(0, shown) : text}
-        {typing && <span style={{ opacity: 0.4 }}>▍</span>}
-      </div>
-      {!typing && props.children}
-    </div>
-  )
-}
-
-/**
- * What a speaker says, and a way to say the next thing: `<ui.Dialogue speaker={…} {...line} />`. Each is a line of
- * its own: an answer picked again is typed and voiced again, though the words are the same.
- */
-export function useLine(first: string | (() => string)): [line: { text: string; said: number }, say: (text: string) => void] {
-  const [line, setLine] = useState(() => ({ text: typeof first === 'function' ? first() : first, said: 0 }))
-  return [line, (text) => setLine((last) => ({ text, said: last.said + 1 }))]
-}
-
-/**
- * Answer buttons docked to the right of a `Dialogue` (out of flow so the dialogue never jumps).
- * The first one stands out as the usual one; `even` — none does (a question where that would give the answer away).
- */
-export function Choices({ items, even = false }: { items: Array<[string, () => void] | false | null | undefined>; even?: boolean }) {
-  const list = items.filter(Boolean) as Array<[string, () => void]>
-  if (!list.length) return null
-  return (
-    <div class="cl-choices">
-      {list.map(([label, run], i) => (
-        <Button key={label} secondary={even || i > 0} onClick={run}>
-          {label}
-        </Button>
-      ))}
     </div>
   )
 }
@@ -312,25 +190,33 @@ export function DockButton(props: {
   )
 }
 
-/** A few ways to use one thing, side by side in a glass pill: the one chosen is lit. `hint`: the key that goes round them. */
-export function Modes(props: { items: ReadonlyArray<{ id: string; label: string }>; value: string; onPick: (id: string) => void; hint?: string }) {
-  const glass = useGlass()
-  return (
-    <div class="cl-modes cl-lg" ref={glass} role="group">
-      {props.items.map((m) => (
-        <button key={m.id} type="button" aria-pressed={m.id === props.value} onClick={() => props.onPick(m.id)}>
-          {m.label}
-        </button>
-      ))}
-      {props.hint ? <Key>{props.hint}</Key> : null}
-    </div>
-  )
-}
-
 /** Put on an element as its `ref`: liquid glass, drawn by the renderer, under it (see engine/ui/glass). */
-export { useGlass, waveEdge }
+export { useGlass }
 /** Things dragged between cells with a mouse or a finger (see engine/ui/slotDrag). */
 export { useSlotDrag }
 export type { SlotDragOptions, SlotDragProps, SlotRef } from './slotDrag'
+export { Dabs, Pick, Picks } from './picks'
+export { Choices, Dialogue, Under, useLine, type Answer } from './talk'
+export { Hearts } from './Hearts'
 export { FinishPicker } from './FinishPicker'
+export { Button } from './Button'
+export { Key } from './Key'
+export { Modes } from './Modes'
 export { Tabs } from './Tabs'
+export { useActions, type SheetAction } from './actions'
+export { Acts, Heading } from './Sheet'
+export { Press } from './Press'
+export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scroll, Tile, Tiles, useChosen, type RowProps } from './kit'
+export { Need, Needs, Stepper, Swatch, Swatches, Thing } from './parts'
+export { Turntable, useTurn } from './Turntable'
+/** The game's own small pictures (see engine/ui/iconSet for their names). */
+export { AnyIcon, Coins, Icon, Words } from './Icon'
+export { AsyncIcon } from './AsyncIcon'
+export { Drawing, Picture } from './Picture'
+export { Sign } from './Sign'
+export { Steps } from './Steps'
+export { Note, Progress } from './Progress'
+export { drawIcon, iconFor, type IconName } from './iconSet'
+/** What is read and looked through: letters, stories, collections (see engine/ui/reading). */
+export { Face, Facts, Finds, Gift, Head, Reading, Said, Side, Step, Strip, type Find } from './reading'
+export { Waiting, type WaitingThing } from './waiting'

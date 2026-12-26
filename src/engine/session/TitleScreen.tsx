@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
+import { useEffect, useState } from 'preact/hooks'
 import type { Game } from '../Game'
 import { t as tr } from '../i18n/i18n'
 import type { SaveMeta } from '../save/format'
 import logo from '../ui/assets/logo.webp'
-import { Button } from '../ui/components'
-import { waveEdge } from '../ui/waveEdge'
+import { Button, Field, Foot, Icon, Press, Scroll, useGlass, type IconName } from '../ui/components'
+import { Stand } from '../ui/Sheet'
 import { GAME_VERSION } from '../version'
+import './strings'
 import { MAX_NAME, cleanName, parseSeed } from './names'
 import { ModsTab } from './ModsTab'
 import { SavesTab, fmtTime } from './SavesTab'
@@ -18,7 +19,7 @@ import { SettingsTab } from './SettingsTab'
 
 const TITLE_KEYS = { main: '', new: 'menu.newIsland', islands: 'menu.islands', mods: 'menu.mods', settings: 'menu.settings' } as const
 
-/** The title screen: logo and menu on the left, the chosen page as a panel beside it. */
+/** The title screen: the logo and the menu on a sheet of glass, the chosen page on another beside it, the island alive behind. */
 export function TitleScreen({ game }: { game: Game }) {
   const t = game.title
   const view = t.view.value
@@ -29,83 +30,73 @@ export function TitleScreen({ game }: { game: Game }) {
   const latest = metas?.find((m) => m.slot === ISLAND_SLOT)
   const go = (v: typeof view) => () => (t.view.value = t.view.value === v ? 'main' : v)
 
+  const glass = useGlass(true)
+  const page = (of: typeof view, icon: IconName, lit = false, end?: ComponentChildren) => (
+    <Press icon={<Icon name={icon} size={30} />} name={tr(TITLE_KEYS[of])} lit={lit || view === of} end={end} onPress={go(of)} />
+  )
+  const brokenMod = game.mods.list().some((m) => m.enabled && m.errors.length)
+
   return (
-    <div class="cl-title" style={t.busy.value ? { backgroundColor: '#d9ede3' } : undefined}>
+    <div class="cl-title">
       <div class="cl-title-side">
         <h1 class="cl-title-logo">
           <img src={logo} alt="Compulsive Living" width={1200} height={570} draggable={false} />
         </h1>
-        {t.busy.value ? (
-          <div class="cl-title-busy">
-            <span class="cl-title-dots">
-              <i />
-              <i />
-              <i />
-            </span>
-            {t.busy.value}
-          </div>
-        ) : (
-          <div class="cl-title-menu">
-            {latest && (
-              <button class="cl-title-btn main" onClick={() => void t.resume()}>
-                {tr('menu.continue')}
-                <small>{[latest.name, latest.player, fmtTime(latest.playTime)].filter(Boolean).join(' · ')}</small>
-              </button>
-            )}
-            {metas && (
-              <button class={`cl-title-btn${latest ? '' : ' main'}${view === 'new' ? ' on' : ''}`} onClick={go('new')}>
-                {tr('menu.newIsland')}
-              </button>
-            )}
-            <button class={`cl-title-btn${view === 'islands' ? ' on' : ''}`} onClick={go('islands')}>
-              {tr('menu.islands')}
-            </button>
-            <button class={`cl-title-btn${view === 'mods' ? ' on' : ''}`} onClick={go('mods')}>
-              {tr('menu.mods')}
-              {game.mods.list().some((m) => m.enabled && m.errors.length) ? ' ⚠️' : ''}
-            </button>
-            <button class={`cl-title-btn${view === 'settings' ? ' on' : ''}`} onClick={go('settings')}>
-              {tr('menu.settings')}
-            </button>
-            {installOffer.value && (
-              <button class="cl-title-btn" onClick={() => void install()}>
-                Установить игру
-                <small>как приложение, играть и без сети</small>
-              </button>
-            )}
-          </div>
-        )}
-        {game.mods.safeMode && <div class="cl-pill">Прошлый запуск с модами не завершился — сейчас они выключены. Проверьте раздел «Моды».</div>}
-        {t.note.value && <div class="cl-pill">{t.note.value}</div>}
+        <div class="cl-title-menu cl-sheet" ref={glass}>
+          {game.mods.safeMode && (
+            <div class="cl-title-note">{tr('Прошлый запуск с модами не завершился — сейчас они выключены. Проверьте раздел «Моды».')}</div>
+          )}
+          {t.note.value && <div class="cl-title-note">{t.note.value}</div>}
+          {t.busy.value ? (
+            <div class="cl-title-busy" role="status">
+              {t.busy.value}
+              <span class="cl-dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+            </div>
+          ) : (
+            // (all at once: rows coming in above the first would leave the choice in their middle)
+            metas && (
+              <>
+                {latest && (
+                  <Press
+                    tall
+                    lit={view === 'main'}
+                    icon={<Icon name="island" size={46} />}
+                    name={tr('menu.continue')}
+                    note={[latest.name, latest.player, fmtTime(latest.playTime)].filter(Boolean).join(' · ')}
+                    onPress={() => void t.resume()}
+                  />
+                )}
+                {page('new', 'sprout', !latest && view === 'main')}
+                {page('islands', latest ? 'house' : 'upload')}
+                {page('mods', 'puzzle', false, brokenMod && <Icon name="warning" size={24} />)}
+                {page('settings', 'gear')}
+                {installOffer.value && (
+                  <Press
+                    icon={<Icon name="download" size={30} />}
+                    name={tr('Установить игру')}
+                    note={tr('как приложение, играть и без сети')}
+                    onPress={() => void install()}
+                  />
+                )}
+              </>
+            )
+          )}
+        </div>
       </div>
       {!t.busy.value && view !== 'main' && (
-        <div class="cl-window cl-title-panel" ref={waveEdge} data-pattern="leaves" role="dialog">
-          <div class="cl-window-title">
-            <span>{TITLE_KEYS[view] ? tr(TITLE_KEYS[view]) : ''}</span>
-            <button class="cl-close" aria-label={tr('Закрыть')} onClick={() => (t.view.value = 'main')}>
-              ×
-            </button>
-          </div>
-          <div class="cl-window-body">
-            {view === 'new' && <NewIsland game={game} metas={metas ?? []} />}
-            {view === 'islands' && <SavesTab game={game} onTitle />}
-            {view === 'mods' && <ModsTab game={game} />}
-            {view === 'settings' && <SettingsTab game={game} />}
-          </div>
-        </div>
+        <Stand key={view} size="card" title={tr(TITLE_KEYS[view])} tabs={game.ui.padTabs.value} onBack={() => (t.view.value = 'main')}>
+          {view === 'new' && <NewIsland game={game} metas={metas ?? []} />}
+          {view === 'islands' && <SavesTab game={game} onTitle />}
+          {view === 'mods' && <ModsTab game={game} />}
+          {view === 'settings' && <SettingsTab game={game} />}
+        </Stand>
       )}
       <div class="cl-title-version">v{GAME_VERSION}</div>
     </div>
-  )
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: ComponentChildren }) {
-  return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-      <span style={{ fontWeight: 800, fontSize: '14px' }}>{label}</span>
-      {children}
-      {hint && <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{hint}</span>}
-    </label>
   )
 }
 
@@ -126,46 +117,45 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
   const value = (e: Event) => (e.target as HTMLInputElement).value
   return (
     <form
-      class="cl-window-layout cl-title-form"
+      style={{ width: '440px', maxWidth: '100%' }}
       onSubmit={(e) => {
         e.preventDefault()
         create()
       }}
     >
-      <div class="cl-window-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <Field label="Как назовём остров?">
-          <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={DEFAULT_ISLAND} onInput={(e) => setIsland(value(e))} />
+      <Scroll>
+        <Field stack label={tr('Как назовём остров?')}>
+          <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={tr(DEFAULT_ISLAND)} onInput={(e) => setIsland(value(e))} />
         </Field>
-        <Field label="Как вас зовут?" hint="Так вас будут звать соседи.">
-          <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder="Ваше имя" onInput={(e) => setPlayer(value(e))} />
+        <Field stack label={tr('Как вас зовут?')} hint={tr('Так вас будут звать соседи.')}>
+          <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder={tr('Ваше имя')} onInput={(e) => setPlayer(value(e))} />
         </Field>
         <details>
-          <summary tabIndex={0}>Дополнительные настройки</summary>
-          <Field label="Код острова" hint="Оставьте пустым для случайного острова. Тот же код создаёт остров той же формы.">
-            <input class="cl-input" maxLength={40} value={seed} placeholder="случайный" onInput={(e) => setSeed(value(e))} />
+          <summary tabIndex={0} style={{ padding: '4px 6px 10px' }}>
+            {tr('Дополнительные настройки')}
+          </summary>
+          <Field stack label={tr('Код острова')} hint={tr('Оставьте пустым для случайного острова. Тот же код создаёт остров той же формы.')}>
+            <input class="cl-input" maxLength={40} value={seed} placeholder={tr('случайный')} onInput={(e) => setSeed(value(e))} />
           </Field>
         </details>
         {old && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#c96f4a', fontWeight: 700 }}>
-            <span>{sure ? tr('newIsland.sure', { name: old.name }) : tr('newIsland.replaces', { name: old.name })}</span>
-            <span>
-              <Button secondary onClick={() => void backup()}>
-                {tr('island.download')}
-              </Button>
-            </span>
-          </div>
+          <Field group label={tr(sure ? 'newIsland.sure' : 'newIsland.replaces', { name: old.name })}>
+            <Button secondary onClick={() => void backup()}>
+              {tr('island.download')}
+            </Button>
+          </Field>
         )}
-      </div>
-      <div class="cl-window-actions" style={{ justifyContent: 'flex-end' }}>
+      </Scroll>
+      <Foot>
         {sure && (
           <Button secondary onClick={() => setSure(false)}>
-            Нет
+            {tr('island.no')}
           </Button>
         )}
         <button type="submit" class="cl-btn">
           {sure ? tr('newIsland.yes') : tr('newIsland.go')}
         </button>
-      </div>
+      </Foot>
     </form>
   )
 }

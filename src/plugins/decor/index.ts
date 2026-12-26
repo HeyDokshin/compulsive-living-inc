@@ -23,7 +23,7 @@ import './strings'
 registerStrings('en', {
   Поставить: 'Place',
   Забрать: 'Take',
-  Повернуть: 'Rotate',
+  Повернуть: 'Turn',
   'Сначала заберите то, что стоит сверху.': 'Take the item on top first.',
   'Здесь не развернуть: мало места.': 'Not enough space to turn it here.',
 })

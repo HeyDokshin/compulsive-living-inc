@@ -37,15 +37,20 @@ interface Props {
   api: PluginApi
   cfg: EditorConfig
   kinds: RegistryView<KindDef>
+  /** A mod has been made. */
+  onMade?: () => void
 }
 
+/** The player's own mods, switched on: what can be edited. */
+export const ownMods = (api: PluginApi) => api.mods.list().filter((m) => m.source === 'installed' && m.active)
+
 const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' }
-const bad = { fontSize: '13px', color: '#c96f4a', overflowWrap: 'anywhere' as const }
+const bad = { fontSize: '13px', color: 'var(--ui-bad)', overflowWrap: 'anywhere' as const }
 const row = { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' as const }
 
-export function Editor({ api, cfg, kinds }: Props) {
+export function Editor({ api, cfg, kinds, onMade }: Props) {
   const [version, bump] = useState(0)
-  const mods = api.mods.list().filter((m) => m.source === 'installed' && m.active)
+  const mods = ownMods(api)
   const [picked, setPicked] = useState<string | null>(null)
   const mod = mods.find((m) => m.id === picked) ?? mods[0]
   const [registry, setRegistry] = useState('items')
@@ -73,49 +78,52 @@ export function Editor({ api, cfg, kinds }: Props) {
   const pack = (): PackFile => readPack(JSON5.parse((mod && api.mods.read(mod.id, packPath(registry))) || '{}'))
   const changed = mod ? new Set([...Object.keys(pack().patch), ...pack().entries.map((e) => e.id)]) : new Set<string>()
 
-  if (!mod) return <FirstMod api={api} onDone={(m) => (setPicked(m), bump((n) => n + 1))} />
+  const made = (m: string) => (setPicked(m), bump((n) => n + 1), onMade?.())
+
+  if (!mod) return <FirstMod api={api} onDone={made} />
 
   const write = async (next: PackFile) => {
     await api.mods.write(mod.id, packPath(registry), writePack(next))
     bump((n) => n + 1)
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(980px, 90vw)' }}>
-      <div style={{ ...row, justifyContent: 'space-between' }}>
+    <>
+      <ui.Head title="Редактор контента">
         <div style={row}>
-          <span style={{ fontWeight: 800 }}>Мод:</span>
           {mods.map((m) => (
             <ui.Button key={m.id} option secondary={m.id !== mod.id} onClick={() => setPicked(m.id)}>
               {m.name}
             </ui.Button>
           ))}
-          <NewMod api={api} onDone={(m) => (setPicked(m), bump((n) => n + 1))} />
+          <NewMod api={api} onDone={made} />
+          <ui.Button secondary onClick={() => void api.mods.exportZip(mod.id).then((zip) => downloadFile(`${mod.id}.zip`, zip, 'application/zip'))}>
+            Скачать .zip
+          </ui.Button>
         </div>
-        <ui.Button secondary onClick={() => void api.mods.exportZip(mod.id).then((zip) => downloadFile(`${mod.id}.zip`, zip, 'application/zip'))}>
-          Скачать .zip
-        </ui.Button>
-      </div>
-      <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        <div style={{ flex: '1 1 240px', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
-          <select
-            class="cl-input"
-            value={registry}
-            aria-label="Что менять"
-            onChange={(e) => {
-              setRegistry((e.target as HTMLSelectElement).value)
-              setId(null)
-              setDraftNew(null)
-              setQuery('')
-            }}
-          >
-            {list.map((r) => (
-              <option key={r.name} value={r.name}>
-                {r.kind ? `${r.kind.icon} ${r.kind.label}` : r.name} · {r.size}
-              </option>
-            ))}
-          </select>
-          <input class="cl-input" value={query} placeholder="Поиск по имени или id" onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
-          <div style={{ height: 'calc(46 * var(--ui-vh))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+      </ui.Head>
+      <ui.Columns>
+        <ui.Frame>
+          <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 10px 0' }}>
+            <select
+              class="cl-input"
+              value={registry}
+              aria-label="Что менять"
+              onChange={(e) => {
+                setRegistry((e.target as HTMLSelectElement).value)
+                setId(null)
+                setDraftNew(null)
+                setQuery('')
+              }}
+            >
+              {list.map((r) => (
+                <option key={r.name} value={r.name}>
+                  {r.kind ? `${r.kind.icon} ${r.kind.label}` : r.name} · {r.size}
+                </option>
+              ))}
+            </select>
+            <input class="cl-input" value={query} placeholder="Поиск по имени или id" onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
+          </div>
+          <div class="cl-list cl-fades" style={{ gap: '5px' }}>
             {entries.slice(0, cfg.listLimit).map((e) => (
               <button
                 key={e.id}
@@ -126,19 +134,19 @@ export function Editor({ api, cfg, kinds }: Props) {
                   setId(e.id)
                 }}
               >
-                {registry === 'items' && <ui.AsyncIcon src={api.ui.itemIcon(e.id)} size={24} />}
+                {registry === 'items' && <ui.AsyncIcon src={api.ui.itemIcon(e.id)} size={30} />}
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {typeof e.name === 'string' ? e.name : e.id.split(':')[1]}
                   <small style={{ ...soft, marginLeft: '6px' }}>{e.id}</small>
                 </span>
-                {changed.has(e.id) && <span title="Изменено в этом моде">✏️</span>}
+                {changed.has(e.id) && <ui.Icon name="pencil" size={20} label="Изменено в этом моде" />}
               </button>
             ))}
             {entries.length > cfg.listLimit && <div style={soft}>…ещё {entries.length - cfg.listLimit}, уточните поиск</div>}
             {!entries.length && <div style={soft}>Ничего не нашлось.</div>}
           </div>
-        </div>
-        <div style={{ flex: '2 1 380px', minWidth: 0 }}>
+        </ui.Frame>
+        <ui.Frame sunk grow={1.9}>
           {current ? (
             <Form
               key={`${mod.id} ${registry} ${current.id} ${draftNew ? 'new' : ''} ${version}`}
@@ -164,14 +172,14 @@ export function Editor({ api, cfg, kinds }: Props) {
               onCancel={() => setDraftNew(null)}
             />
           ) : (
-            <div style={{ ...soft, fontSize: '14px', lineHeight: 1.5 }}>
+            <ui.Empty icon="pencil">
               Выберите запись слева. Правки сохраняются в мод «{mod.name}» и сразу видны в игре, сами файлы игры не меняются. Чтобы добавить своё, откройте
               похожую запись и нажмите «Копия».
-            </div>
+            </ui.Empty>
           )}
-        </div>
-      </div>
-    </div>
+        </ui.Frame>
+      </ui.Columns>
+    </>
   )
 }
 
@@ -261,10 +269,10 @@ function Form(p: FormProps) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', opacity: busy ? 0.6 : 1 }}>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '10px', padding: '18px 22px', opacity: busy ? 0.6 : 1 }}>
       <div style={{ ...row, justifyContent: 'space-between' }}>
         <div style={{ ...row, minWidth: 0 }}>
-          {registry === 'items' && !p.isNew && <ui.AsyncIcon src={api.ui.itemIcon(p.entry.id)} size={40} />}
+          {registry === 'items' && !p.isNew && <ui.AsyncIcon src={api.ui.itemIcon(p.entry.id)} size={64} />}
           {p.isNew ? (
             <input
               class="cl-input"
@@ -287,7 +295,7 @@ function Form(p: FormProps) {
                 : (api.content.ownerOf(registry, p.entry.id) ?? '').replace('content:', 'из набора ')}
         </span>
       </div>
-      <div style={{ maxHeight: 'calc(46 * var(--ui-vh))', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '6px' }}>
+      <ui.Scroll>
         {asText !== null ? (
           <textarea class="cl-input cl-code" rows={18} spellcheck={false} value={asText} onInput={(e) => setAsText((e.target as HTMLTextAreaElement).value)} />
         ) : (
@@ -314,10 +322,10 @@ function Form(p: FormProps) {
             </FieldRow>
           ))
         )}
-      </div>
+      </ui.Scroll>
       {errors.map((e) => (
         <div key={e} style={bad}>
-          ⚠ {e}
+          <ui.Icon name="warning" size={18} /> {e}
         </div>
       ))}
       <div style={{ ...row, justifyContent: 'space-between' }}>
@@ -355,11 +363,11 @@ function Form(p: FormProps) {
 
 function FieldRow({ label, field, changed, children }: { label: string; field: Field; changed: boolean; children: ComponentChildren }) {
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-      <span style={{ fontWeight: 800, fontSize: '13px' }}>
+    <label class="cl-field" data-stack={field.kind === 'bool' ? undefined : true}>
+      <span class="cl-field-words">
         {label}
-        {label !== field.key && <small style={{ ...soft, marginLeft: '6px' }}>{field.key}</small>}
-        {field.required && <span style={{ color: '#c96f4a' }}> *</span>}
+        {label !== field.key && <span style={{ ...soft, marginLeft: '6px' }}>{field.key}</span>}
+        {field.required && <span style={{ color: 'var(--ui-bad)' }}> *</span>}
         {changed && <span style={{ color: 'var(--ui-accent)' }}> ●</span>}
       </span>
       {children}
@@ -399,14 +407,7 @@ function FieldInput({ field, value, onValue, onBroken }: { field: Field; value: 
   const input = (e: Event) => type((e.target as HTMLInputElement).value)
   switch (field.kind) {
     case 'bool':
-      return (
-        <input
-          type="checkbox"
-          checked={value === true}
-          style={{ width: '20px', height: '20px', accentColor: 'var(--ui-accent)' }}
-          onChange={(e) => onValue((e.target as HTMLInputElement).checked)}
-        />
-      )
+      return <input type="checkbox" checked={value === true} onChange={(e) => onValue((e.target as HTMLInputElement).checked)} />
     case 'choice':
       return (
         <select class="cl-input" value={typeof value === 'string' ? value : ''} onChange={(e) => onValue((e.target as HTMLSelectElement).value || undefined)}>

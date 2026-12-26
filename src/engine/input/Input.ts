@@ -396,15 +396,29 @@ export class Input {
         for (const fn of this.gestureFns) fn()
       },
     })
+    /** The last finger came down on the picture. */
+    let onPicture = false
     const pd = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return
+      onPicture = true
       e.preventDefault() // no emulated mouse events, no browser zoom or scroll
       target.setPointerCapture?.(e.pointerId)
       gestures.twistStep = this.twistStep
       gestures.start(e.pointerId, e.clientX, e.clientY)
     }
     // a finger anywhere, the buttons over the picture included
-    const anyTouch = (e: PointerEvent) => e.pointerType === 'touch' && this.setDevice('touch')
+    const anyTouch = (e: PointerEvent) => {
+      onPicture = false
+      if (e.pointerType === 'touch') this.setDevice('touch')
+    }
+    // …which opened a window: the click of that finger is not for what has come under it (a key's click, `detail` 0, is its own)
+    const strayClick = (e: MouseEvent) => {
+      if (onPicture && e.isTrusted && e.detail > 0 && e.target !== target) {
+        e.stopImmediatePropagation()
+        e.preventDefault()
+      }
+      onPicture = false
+    }
     const pm = (e: PointerEvent) => {
       if (e.pointerType === 'touch') gestures.move(e.pointerId, e.clientX, e.clientY)
     }
@@ -453,6 +467,7 @@ export class Input {
     window.addEventListener('mouseup', mu)
     target.addEventListener('wheel', wh, { passive: false })
     window.addEventListener('pointerdown', anyTouch, true)
+    window.addEventListener('click', strayClick, true)
     window.addEventListener('pointermove', mouseBack, true)
     target.addEventListener('pointerdown', pd)
     target.addEventListener('pointermove', pm)
@@ -462,6 +477,7 @@ export class Input {
       unlook()
       target.removeEventListener('contextmenu', cm)
       window.removeEventListener('pointerdown', anyTouch, true)
+      window.removeEventListener('click', strayClick, true)
       window.removeEventListener('pointermove', mouseBack, true)
       target.removeEventListener('pointerdown', pd)
       target.removeEventListener('pointermove', pm)

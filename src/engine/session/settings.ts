@@ -3,6 +3,7 @@ import { setLocale, type Locale } from '../i18n/i18n'
 import { uiPrefs } from '../ui/prefs'
 import { fitUiScale, uiScale, type UiScale } from '../ui/scale'
 import { createLogger } from '../util/log'
+import { GLASS_LOOKS, type GlassChoice } from './glassLooks'
 
 const log = createLogger('settings')
 const KEY = 'cl-settings'
@@ -28,6 +29,8 @@ export interface UserSettings {
   cameraShake: boolean
   /** Size of the whole interface: 1 — as drawn, 'auto' — by the window. */
   uiScale: UiScale
+  /** How much is seen through the interface's glass. */
+  glass: GlassChoice
   /** Dialogue text at once instead of letter by letter. */
   instantText: boolean
   /** UI & content language (Stage 17). */
@@ -57,13 +60,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   showFps: false,
   cameraShake: true,
   uiScale: 'auto',
+  glass: 'frosted',
   instantText: false,
   locale: 'ru',
   bindings: {},
   options: {},
   graphics: {},
   dynamicResolution: false,
-  revision: 2,
+  revision: 3,
 }
 
 /** Engine config values per quality level (paths in config · engine). */
@@ -533,6 +537,8 @@ export function readSettings(stored: Record<string, unknown>): UserSettings {
   }
   // …and before revision 2 the interface's size was 1 for everyone who had not chosen another
   if ((saved.revision ?? 0) < 2 && saved.uiScale === 1) delete saved.uiScale
+  // …and before revision 3 there was one glass for all: what may stand under that name was not chosen here
+  if ((saved.revision ?? 0) < 3 || !Object.hasOwn(GLASS_LOOKS, saved.glass ?? '')) delete saved.glass
   return { ...DEFAULT_SETTINGS, ...saved, revision: DEFAULT_SETTINGS.revision }
 }
 
@@ -560,6 +566,7 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
     const level = resolveQuality(s, deviceInfo(game))
     game.config.setMany('engine', {
       ...effectiveValues(level, s.graphics ?? {}),
+      ...GLASS_LOOKS[s.glass],
       'fx.dynamic.enabled': s.dynamicResolution,
       'audio.master': s.master,
       'audio.sfx': s.sfx,

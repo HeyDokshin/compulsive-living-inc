@@ -128,7 +128,7 @@ test('a controller: the stick walks, the map, the phone, the pockets and the men
   // Expected: the big map is open, the window says which buttons choose and go back; then it is closed.
   await press(page, BACK)
   await expect.poll(() => open(page)).toBe('minimap:full')
-  await expect(page.locator('.cl-padhints')).toBeVisible()
+  await expect(page.locator('.cl-acts')).toBeVisible()
   await press(page, A)
   await expect.poll(() => open(page)).toBeNull()
   // MANUAL: "увидеть в игре цели историй и подсказки маяка поверх тумана" — whether the marks read over the fog is
@@ -257,7 +257,7 @@ test.describe('a finger', () => {
     // Expected: it is out of the pockets and lies on the ground.
     const lying = () => page.evaluate(() => [...game.entities.world.with('item', 'transform')].map((e) => e.item!.id))
     const onGround = (await lying()).filter((id) => id === had.slots[full]).length
-    await drag(await middle(page, `[data-cl-cell="pockets:${empty}"]`), { x: 30, y: page.viewportSize()!.height / 2 })
+    await drag(await middle(page, `[data-cl-cell="pockets:${empty}"]`), { x: page.viewportSize()!.width / 2, y: 4 })
     await expect.poll(async () => (await pockets(page)).slots[empty]).toBeNull()
     await expect.poll(async () => (await lying()).filter((id) => id === had.slots[full]).length).toBe(onGround + 1)
     // MANUAL: on a phone — whether the thing's picture stays visible above the finger, and whether the page scrolls

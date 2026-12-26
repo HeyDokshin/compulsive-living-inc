@@ -315,7 +315,7 @@ export default definePlugin({
       // size on screen → picture size
       const e = slot.mesh.matrixWorld.elements
       const scale = Math.hypot(e[0]!, e[1]!, e[2]!)
-      const px = slot.face.size[0] * scale * api.render.pixelsPerBlock * cfg.detail
+      const px = slot.face.size[0] * scale * ((root.userData.pixelsPerBlock as number | undefined) ?? api.render.pixelsPerBlock) * cfg.detail
       if (!(px > 0)) return // not placed yet
       const res = Math.min(cfg.maxSize, Math.max(cfg.minSize, 2 ** Math.ceil(Math.log2(Math.max(1, px)))))
       // eyes towards what they look at, in the head's own space (front = +z)

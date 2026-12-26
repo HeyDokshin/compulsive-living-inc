@@ -4,18 +4,16 @@
  * `collection:catalog` service: which species live in a place right now, a weighted pick, and
  * `celebrate()` — the shared "you caught it!" moment (pockets, encyclopedia, toast, jingle, sparkles).
  */
-import { definePlugin, signal, ui, useState, z, locale, registerStrings, t, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
+import { definePlugin, signal, z, locale, registerStrings, t, type Entity, type ReadonlySignal, type RegistryEntry } from '@sdk'
 import { playTune } from '@shared/tune'
 import { catchFlow } from './catchFlow'
 import { installCatchWindow } from './catchWindow'
+import { alive, KINDS, type Kind } from './kinds'
+import { Book } from './book'
 import english from './species.en.json'
 import windows from './collection.en.json'
-import { describeHours, describeMonths, habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
-
-export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
-export const KINDS: readonly Kind[] = ['fish', 'bug', 'fossil', 'mineral']
-/** Caught alive: they have their places, months and hours. */
-const alive = (k: Kind) => k === 'fish' || k === 'bug'
+import { setupDays } from './days'
+import { habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
 
 export interface SpeciesDef extends RegistryEntry {
   kind: Kind
@@ -51,6 +49,8 @@ export interface Catalog {
   conditions(): Conditions
   /** Encyclopedia. */
   has(id: string): boolean
+  /** The day it was first found (whole days since the epoch), if it was. */
+  since(id: string): number | undefined
   record(id: string): boolean
   /** Give the catch to the actor and make a little fuss about it. Returns true if it was new. */
   celebrate(actor: Entity, id: string, at?: { x: number; y: number; z: number }): boolean
@@ -58,8 +58,14 @@ export interface Catalog {
   readonly version: ReadonlySignal<number>
 }
 
+/** What a place of `SpeciesDef.place` is called: a plugin with places of its own (`expeditions:caves`) names them here. */
+export interface PlaceName extends RegistryEntry {
+  name: string
+}
+
 declare module '@sdk' {
   interface Registries {
+    'collection:places': PlaceName
     'collection:species': SpeciesDef
   }
   interface Services {
@@ -97,6 +103,8 @@ const Config = z.object({
   /** How many of one species a pocket slot holds. */
   stack: z.number().int().min(1).max(30).default(1).meta({ label: 'stack size', step: 1 }),
   jingle: z.boolean().default(true),
+  /** How large what is looked at in the encyclopedia is drawn (px). */
+  look: z.number().int().min(128).max(1024).default(512).meta({ label: 'large picture (px)', step: 64 }),
 })
 
 const KIND_TAG: Record<Kind, string> = { fish: 'collection:fish', bug: 'collection:bugs', fossil: 'collection:fossils', mineral: 'collection:minerals' }
@@ -105,7 +113,7 @@ const KIND_VERB: Record<Kind, string> = { fish: 'Поймана рыба', bug: 
 registerStrings('en', english)
 registerStrings('en', windows)
 
-const KIND_TITLE: Record<Kind, string> = { fish: 'Рыбы', bug: 'Насекомые', fossil: 'Окаменелости', mineral: 'Минералы' }
+/** Where the island's own live. */
 const PLACE_NAMES: Record<string, string> = {
   river: 'река',
   pond: 'пруд',
@@ -124,11 +132,12 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Коллекции: виды рыб, насекомых и окаменелостей, энциклопедия',
   dependsOn: ['items'],
-  optionalDependsOn: ['weather', 'daily', 'museum'],
+  optionalDependsOn: ['weather', 'daily', 'museum', 'calendar'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const species = api.createRegistry<SpeciesDef>('collection:species', SpeciesSchema)
+    const places = api.createRegistry<PlaceName>('collection:places', z.object({ id: z.string(), name: z.string() }))
     const version = signal(0)
     const caught = new Map<string, number>() // id → day first caught
 
@@ -200,6 +209,7 @@ export default definePlugin({
       weighted: (list, rand = api.random) => pickByRarity(list, cfg.rarityWeights, rand),
       conditions,
       has: (id) => caught.has(id),
+      since: (id) => caught.get(id),
       record,
       celebrate(actor, id, at) {
         const s = species.get(id)
@@ -234,6 +244,7 @@ export default definePlugin({
       },
     }
     api.services.provide('collection:catalog', catalog)
+    setupDays(api, all, (id) => caught.has(id))
 
     api.save.register<Record<string, number>>({
       version: 1,
@@ -246,12 +257,12 @@ export default definePlugin({
     })
 
     // --- encyclopedia ----------------------------------------------------------------------------
-    // Not caught yet: only the outline of the icon shows.
-    const style = document.createElement('style')
-    style.textContent = '.cl-silhouette img { filter: brightness(0) opacity(.28); }'
-    document.head.append(style)
-    api.onDispose(() => style.remove())
-    api.ui.window({ id: 'collection:book', title: 'Энциклопедия', component: () => <Book api={api} catalog={catalog} /> })
+    api.ui.window({
+      id: 'collection:book',
+      title: 'Энциклопедия',
+      sheet: 'full',
+      component: () => <Book api={api} catalog={catalog} look={cfg.look} placeName={(id) => t(PLACE_NAMES[id] ?? places.get(id)?.name ?? id)} />,
+    })
     const key = api.input.action('book', ['KeyB'], 'Энциклопедия')
     api.input.on(key, () => {
       if (!api.control.locked || api.ui.openId.value === 'collection:book') api.ui.toggle('collection:book')
@@ -304,68 +315,3 @@ export default definePlugin({
     })
   },
 })
-
-// --- UI ----------------------------------------------------------------------------------------
-
-function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
-  catalog.version.value // re-render on changes
-  const [kind, setKind] = useState<Kind>('fish')
-  const [selected, setSelected] = useState<string | null>(null)
-  const list = catalog.all(kind)
-  const got = list.filter((s) => catalog.has(s.id)).length
-  const sel = selected ? catalog.get(selected) : undefined
-  const c = catalog.conditions()
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(568px, 86vw)' }}>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        {KINDS.map((k) => (
-          <ui.Button key={k} tab secondary={k !== kind} onClick={() => (setKind(k), setSelected(null))}>
-            {t(KIND_TITLE[k])} {catalog.all(k).filter((s) => catalog.has(s.id)).length}/{catalog.all(k).length}
-          </ui.Button>
-        ))}
-      </div>
-      <ui.Grid columns={8}>
-        {list.map((s) => {
-          const known = catalog.has(s.id)
-          return (
-            <div key={s.id} class={known ? undefined : 'cl-silhouette'}>
-              <ui.ItemSlot
-                icon={api.ui.itemIcon(s.id)}
-                title={known ? t(s.name) : '???'}
-                selected={selected === s.id}
-                onClick={() => setSelected(selected === s.id ? null : s.id)}
-              />
-            </div>
-          )
-        })}
-      </ui.Grid>
-      <div style={{ minHeight: '78px', fontSize: '13px', color: 'var(--ui-text-soft)' }}>
-        {sel && catalog.has(sel.id) ? (
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--ui-text)' }}>
-              {t(sel.name)}
-              {alive(sel.kind) && isAvailable(sel, c) ? (
-                <span style={{ color: 'var(--ui-accent)', fontSize: '12px', marginLeft: '8px' }}>{t('● сейчас можно поймать')}</span>
-              ) : null}
-            </div>
-            <div>{sel.description && t(sel.description)}</div>
-            <div style={{ marginTop: '4px' }}>
-              {alive(sel.kind) && (
-                <>
-                  {sel.place.map((p) => t(PLACE_NAMES[p] ?? p)).join(', ')} · {describeMonths(sel.months)} · {describeHours(sel.hours)}
-                  {sel.weather === 'rain' ? t(' · в дождь') : ''} ·{' '}
-                </>
-              )}
-              {t('цена')} {sel.price} 🪙
-              {api.services.find('museum:donations')?.has(sel.id) ? t(' · 🏛 в музее') : ''}
-            </div>
-          </div>
-        ) : sel ? (
-          <div>{t('Ещё не найдено. Ищите в разное время дня и года.')}</div>
-        ) : (
-          <div>{t('Найдено {got} из {total}. Нажмите на запись, чтобы прочитать о ней.', { got, total: list.length })}</div>
-        )}
-      </div>
-    </div>
-  )
-}

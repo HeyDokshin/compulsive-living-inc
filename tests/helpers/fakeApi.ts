@@ -112,6 +112,7 @@ export function fakeGame() {
     modalOpen: { value: false },
     toast: (text: string) => void toasts.push(text),
     itemIcon: () => Promise.resolve(''),
+    portrait: () => Promise.resolve(''),
   } satisfies FakeApi['ui']
   const own = {
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },

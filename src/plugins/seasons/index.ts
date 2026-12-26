@@ -4,8 +4,28 @@
  * config; the look is the engine's ground and water shaders (`api.render.weather.set`) and a handful of
  * falling leaves or petals around the camera (one instanced draw).
  */
-import { definePlugin, z, type PluginApi, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, registerStrings, t, z, type PluginApi, type RegistryEntry, type Season } from '@sdk'
 import { monthly, seasonShare } from './cover'
+
+registerStrings('ru', {
+  'season.spring': 'Первый день весны',
+  'season.summer': 'Первый день лета',
+  'season.autumn': 'Первый день осени',
+  'season.winter': 'Первый день зимы',
+})
+registerStrings('en', {
+  'season.spring': 'The first day of spring',
+  'season.summer': 'The first day of summer',
+  'season.autumn': 'The first day of autumn',
+  'season.winter': 'The first day of winter',
+})
+/** How a season's first day looks in the calendar. */
+const SIGNS: Record<Season, { icon: string; color: string }> = {
+  spring: { icon: 'flower', color: '#d5487f' },
+  summer: { icon: 'sun', color: '#c98a12' },
+  autumn: { icon: 'leaf', color: '#b9582a' },
+  winter: { icon: 'snow', color: '#3f83c4' },
+}
 
 const MONTH_SEASON: readonly Season[] = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter']
 
@@ -72,12 +92,22 @@ export default definePlugin({
   id: 'seasons',
   version: '0.1.0',
   description: 'Сезоны на земле: снег и лёд зимой, листопад осенью, лепестки весной',
-  optionalDependsOn: ['weather'],
+  optionalDependsOn: ['weather', 'calendar'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const looks = api.createRegistry<LookDef>('seasons:looks', LookSchema)
     const falling = new Falling(api, cfg)
+    api.findRegistry('calendar:events')?.register({
+      id: 'seasons:first',
+      order: 15,
+      events: (from, to) =>
+        Array.from({ length: to - from + 1 }, (_, i) => from + i).flatMap((day) => {
+          const season = api.time.seasonOn(day)
+          if (season === api.time.seasonOn(day - 1)) return []
+          return [{ ...SIGNS[season], id: `seasons:${day}`, name: t(`season.${season}`), from: day, to: day }]
+        }),
+    })
 
     // --- the season's light: today's mix of the seasons' looks, worked out with the cover -------------
     const C = api.render.three.Color

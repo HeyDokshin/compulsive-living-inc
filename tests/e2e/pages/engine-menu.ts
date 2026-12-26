@@ -46,7 +46,7 @@ export class EngineMenuPage extends WindowPage {
     this.replaceFromFileButton = this.dialog.getByRole('button', { name: 'Заменить из файла', exact: true })
     this.islandFromFileButton = this.dialog.getByRole('button', { name: 'Остров из файла', exact: true })
     this.confirmButton = this.dialog.getByRole('button', { name: 'Да', exact: true })
-    this.cancelButton = this.dialog.getByRole('button', { name: 'Нет', exact: true })
+    this.cancelButton = this.dialog.getByRole('button', { name: 'Нет', exact: true }).first() // (the way out under the sheet says it too)
     this.newIslandButton = this.dialog.getByRole('button', { name: 'Новый остров', exact: true })
     this.cameraShakeCheckbox = this.dialog.getByRole('checkbox', { name: 'Тряска камеры', exact: true })
     this.showFpsCheckbox = this.dialog.getByRole('checkbox', { name: 'Показывать FPS', exact: true })

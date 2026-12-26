@@ -7,6 +7,7 @@ import type { ComponentChildren, VNode } from 'preact'
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Interactions } from '../../src/engine/interact/Interactions'
+import { t } from '../../src/engine/i18n/i18n'
 import type { Entity } from '../../src/engine/types'
 import crafting from '../../src/plugins/crafting'
 import garden from '../../src/plugins/garden'
@@ -18,6 +19,7 @@ import scenes from '../../src/plugins/scenes'
 import type { QuestState, RewardDef } from '../../src/plugins/quests'
 import { Board } from '../../src/plugins/quests/board'
 import villagers, { type Resident } from '../../src/plugins/villagers'
+import { Gifts } from '../../src/plugins/villagers/talkParts'
 import { Talk } from '../../src/plugins/villagers/talkUi'
 import { ui, type PluginApi } from '../../src/sdk'
 import { button, mount, walk } from '../helpers/component'
@@ -45,17 +47,22 @@ describe('the island board (HEY-152)', () => {
     fill(me, { id: 't:brick', count: 18 })
     const state = signal({ day: 100, tasks: [], talked: [], bonus: false, points: 50, stats: {}, achievements: {}, projects: {} } as QuestState)
     const bricks = { id: 'quests:bricks', item: 't:brick', count: 5, cost: 30 } as RewardDef
-    const board = mount(Board, {
+    const board = {
       api: g.given(),
       cfg: { bonus: 10 },
       state,
       touch: () => {},
       catalog: () => [bricks],
       roll: () => {},
-    } as unknown as Parameters<typeof Board>[0])
-    button(board.render(), 'Каталог')()
-    // the reward's slot: the one that shows the brick
-    button(board.render(), 't:brick')()
+    } as unknown as Parameters<typeof Board>[0]
+    const sheet = mount(Board, board)
+    // (the tabs stand at the end of the heading)
+    const heading = [...walk(sheet.render())].find((v) => v.props.end)!
+    button(heading.props.end as ComponentChildren, t('qb.catalog'))()
+    // the open tab's own component, and in it the row of the brick
+    const tab = [...walk(sheet.render())].find((v) => v.props.catalog)!
+    const rows = [...walk(mount(tab.type as unknown as typeof Board, board).render())]
+    ;(rows.find((v) => v.props.name === 't:brick')!.props.onUse as () => void)()
     expect(state.value.points).toBe(20)
     expect(g.inv.count(me, 't:brick')).toBe(20)
     expect(g.drops()).toEqual([{ id: 't:brick', count: 3 }])
@@ -167,7 +174,8 @@ describe('gifts to a neighbour (HEY-152)', () => {
   const gift = (n: ReturnType<typeof neighbour>, item: string) => {
     const talk = n.talk()
     choose(talk.render(), 'Подарить')
-    button(talk.render(), item)()
+    const things = [...walk(talk.render())].find((v) => (v.type as unknown) === Gifts)!
+    button(mount(Gifts, things.props as unknown as Parameters<typeof Gifts>[0]).render(), item)()
   }
 
   it('are so many a day, also when the calendar goes back and forth', () => {
@@ -410,7 +418,7 @@ describe('the pockets window', () => {
   /** The real pockets' window over pockets of eight: a scroll on the quick bar (two cells), apples in the first pocket. */
   function pocketsWindow() {
     const g = fakeGame()
-    const windows: Record<string, { bare?: boolean; component(): VNode<Record<string, unknown>> }> = {}
+    const windows: Record<string, { sheet?: string; component(): VNode<Record<string, unknown>> }> = {}
     Object.assign(g.api, {
       ui: new Proxy(
         { window: (w: { id: string; component(): VNode<Record<string, unknown>> }) => void (windows[w.id] = w) },
@@ -433,12 +441,16 @@ describe('the pockets window', () => {
     return { inv, me, window, all, cells: () => all().filter((v) => v.type === ui.Cell) }
   }
 
-  it('is nothing but round cells: the pockets, then the quick bar', () => {
+  it('stands on a sheet: the pockets, then the quick bar, then what the chosen thing can do', () => {
     const { window, all, cells } = pocketsWindow()
-    expect(window.bare).toBe(true) // no frame, title or close button around it
+    expect(window.sheet).toBe('full')
     // the pockets first (slots 2…7), the quick bar under them (slots 0, 1)
     expect(cells().map((c) => c.props.title)).toEqual(['Яблоко', undefined, undefined, undefined, undefined, undefined, 'Свиток', undefined])
-    expect(all().filter((v) => v.type === ui.Button || v.type === 'button')).toEqual([])
+    expect(
+      all()
+        .filter((v) => v.type === ui.Button)
+        .map((v) => v.props.children),
+    ).toEqual(['Навести порядок', 'Разделить', 'На землю'])
   })
 
   it('a click holds a thing', () => {
