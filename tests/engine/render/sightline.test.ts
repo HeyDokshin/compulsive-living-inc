@@ -33,6 +33,32 @@ describe('what stands between the camera and who it follows', () => {
   })
 })
 
+describe('a filmed scene', () => {
+  const line = (clear: number) => {
+    const cfg = EngineConfigSchema.parse({}).camera
+    const iso = new IsoCamera(cfg)
+    const shot = iso.take(0)
+    shot.target.set(0, 1, 0)
+    shot.clear = clear
+    for (let i = 0; i < 4; i++) iso.update(1)
+    const l = new Sightline()
+    l.watch(iso, cfg, 1 / 60)
+    const k = 3 / Math.hypot(iso.eye.x, iso.eye.z)
+    const [x, z] = [iso.eye.x * k, iso.eye.z * k]
+    // (what stands `off` to the side of the middle between the two)
+    return (off: number) => l.share * l.hides(x + (z / 3) * off, 0, z - (x / 3) * off, 0.5, 5)
+  }
+
+  it('opens the crowns before both who are in it, not before the middle alone', () => {
+    const hides = line(1)
+    expect(hides(0)).toBeGreaterThan(0.5)
+    expect(hides(1)).toBeGreaterThan(0.5)
+    expect(hides(2.5)).toBe(0)
+  })
+
+  it('…only when it asks for it', () => expect(line(0)(0)).toBe(0))
+})
+
 describe('the camera behind a building', () => {
   const camera = (roof: (x: number, z: number) => number) => {
     const iso = new IsoCamera(EngineConfigSchema.parse({}).camera)

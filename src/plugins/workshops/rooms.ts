@@ -26,6 +26,8 @@ interface Stand {
   mentor?: boolean
   /** What the mentor works on: stands on the floor, just past the work end of the aisle. */
   tool?: boolean
+  /** Nothing is shown here yet, and the sign that says so is on another cell of the stand. */
+  bare?: boolean
   /** A cell of a big piece of the room's own; the first one carries the piece and where its middle stands. */
   prop?: { x: number; z: number; turn: number } | true
 }
@@ -36,9 +38,11 @@ export function layout(trades: Trade[], room: string, book: Album): Stand[] {
     for (const [line, b] of trades.entries()) {
       for (const [i, show] of [...b.shows, { name: b.name, works: [b.study, b.project] }].entries()) {
         const display = book.displays[b.id + '/' + i]
+        const some = show.works.some((_, j) => display?.[j])
         for (const [j] of show.works.entries()) {
           const photo = display?.[j]
-          cells.push({ x: [2, 7, 12][i]! + j, z: 3 + line * 4, label: show.name, model: photo?.item, finish: photo?.finish })
+          const bare = !photo && (some || j !== Math.floor((show.works.length - 1) / 2))
+          cells.push({ x: [2, 7, 12][i]! + j, z: 3 + line * 4, label: show.name, model: photo?.item, finish: photo?.finish, bare })
         }
       }
     }
@@ -55,6 +59,14 @@ export function layout(trades: Trade[], room: string, book: Album): Stand[] {
   }
   return cells
 }
+/** Lamplight after dark: over the stands of the exhibitions, over the counter and the tool of a workshop. */
+const SHOWN = [3, 7, 11].flatMap((z) => [3.5, 8, 12.5].map((x) => [x, z + 1, 2.6, 0.8] as const))
+const TAUGHT = [
+  [7.5, 6.5, 3.4, 1],
+  [3, 11, 2.8, 0.7],
+  [12.5, 10, 2.8, 0.7],
+] as const
+
 // The aisle behind the counter stays clear of furniture. One stop at each
 // end for materials and finishing, with teaching at the centre.
 const WORK_END = 9
@@ -73,6 +85,7 @@ export interface CraftPace {
   /** How fast the paws go to the tool and back to the sides (1/s). */
   reach: number
 }
+/** The rooms, and who is at the counter of the one the player is in. */
 export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string) => void, cfg: { craft: CraftPace; wallHeight: number }) {
   const trades = () => api.registry('workshops:trades').all()
   const defined = new Set<string>()
@@ -123,6 +136,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     for (const s of layout(trades(), active, book.peek())) {
       stands.set(cell(s.x, s.z), s)
       const id = s.model
+      if (s.bare) continue
       if (s.prop) {
         if (s.prop === true || !id) continue
         const piece = api.render.models.voxel(id)
@@ -196,6 +210,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       doors: [at(door, 15)],
       windows: [at(3, 0), at(8, 0), at(12, 0), at(0, 7), at(15, 7)],
       lamps: [at(0, 3), at(15, 11)],
+      dressing: id === hall ? { set: hall, pools: SHOWN } : { set: ['workshops:walls', id], pools: TAUGHT },
       // (a workshop keeps its blinds half down: the sun lies on the floor in stripes)
       blinds: 5,
       look: {
@@ -326,4 +341,5 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       if (Math.floor(p.transform.x) === ox + door && Math.floor(p.transform.z) === oz + 15) api.interiors.exit(p)
     },
   })
+  return () => (mentor ? { room: active, mentor } : null)
 }

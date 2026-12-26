@@ -70,6 +70,8 @@ const Config = z.object({
   enabled: z.boolean().default(true),
   /** Seconds after the island appears before the card opens. */
   delay: z.number().min(0).max(10).default(1.2).meta({ step: 0.1 }),
+  /** So many lines of the day are told when there is other news as well (the rest is left out like on a fuller day). */
+  linesWithNews: z.number().int().min(1).max(NARRATOR_LINES).default(3).meta({ label: 'lines beside other news', step: 1 }),
 })
 
 export default definePlugin({
@@ -102,13 +104,30 @@ export default definePlugin({
       return out
     }
     let openIn = -1
-    const show = () => {
+    /** The storyteller, where she can come. */
+    const teller = () => (api.interiors.current === null && api.findRegistry('scenes:scripts')?.has(SCRIPT) ? api.services.find('scenes:play') : undefined)
+    /** The day's lines are taken, and the day is told, when its turn comes. */
+    const today = () => {
       lastDay = api.time.dayIndex
-      lines.value = collect()
-      const scenes = api.services.find('scenes:play') ?? null
-      if (scenes && api.interiors.current === null && api.findRegistry('scenes:scripts')?.has(SCRIPT))
-        void scenes.play(SCRIPT, { vars: narration(api, lines.value) })
-      else api.ui.open('daily:summary')
+      return (lines.value = collect())
+    }
+    const card = () => {
+      today()
+      api.ui.open('daily:summary')
+    }
+    let telling = false
+    const tell = (scenes: NonNullable<ReturnType<typeof teller>>) => {
+      if (telling) return
+      telling = true
+      void scenes
+        .tell({
+          topic: 'morning',
+          teller: 'kapa',
+          script: SCRIPT,
+          vars: (others) => narration(api, today(), others ? cfg.linesWithNews : NARRATOR_LINES),
+          stage: () => (lastDay === api.time.dayIndex ? null : {}),
+        })
+        .finally(() => (telling = false))
     }
     api.ui.window({ id: 'daily:summary', title: 'daily.title', component: () => <Card api={api} lines={lines} /> })
 
@@ -130,12 +149,13 @@ export default definePlugin({
       phase: 'frame',
       run: ({ dt }) => {
         if (openIn < 0) return
-        // wait for other windows (menus, prompts) to close, and for scenes to end
-        if (!api.control.free) return
-        if ((openIn -= dt) <= 0) {
-          openIn = -1
-          show()
-        }
+        // outdoors she waits for a moment herself (`tell`); the card waits here for other windows and for scenes to end
+        const scenes = teller()
+        if (!scenes && !api.control.free) return
+        if ((openIn -= dt) > 0) return
+        openIn = -1
+        if (scenes) tell(scenes)
+        else card()
       },
     })
 
@@ -143,7 +163,9 @@ export default definePlugin({
       name: 'daily',
       description: 'Рассказ о дне (сводка дня)',
       run: () => {
-        show()
+        const scenes = teller()
+        if (scenes) void scenes.play(SCRIPT, { vars: narration(api, today()), interrupt: true })
+        else card()
         return 'ok'
       },
     })
@@ -169,8 +191,8 @@ function pick(lines: readonly DailyLine[], room: number): readonly DailyLine[] {
   return lines.filter((l) => l.today || others-- > 0).slice(0, room)
 }
 
-/** The narrator's variables: the greeting, up to eight lines of the day (the rest left empty: passed over), goodbye. */
-export function narration(api: PluginApi, lines: readonly DailyLine[]): Record<string, string> {
+/** The narrator's variables: the greeting, up to `room` lines of the day (the rest left empty: passed over), goodbye. */
+export function narration(api: PluginApi, lines: readonly DailyLine[], room = NARRATOR_LINES): Record<string, string> {
   const now = api.time.now()
   const vars: Record<string, string> = {
     intro: t('daily.intro', {
@@ -181,7 +203,7 @@ export function narration(api: PluginApi, lines: readonly DailyLine[]): Record<s
     }),
     bye: t('daily.bye'),
   }
-  const told = pick(lines, NARRATOR_LINES)
+  const told = pick(lines, room)
   for (let i = 0; i < NARRATOR_LINES; i++) {
     const l = told[i]
     vars[`line${i + 1}`] = l ? `${l.icon} ${l.text}` : ''

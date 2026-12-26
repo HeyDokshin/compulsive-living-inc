@@ -150,10 +150,13 @@ export const SCONCE = { below: 0.12, above: 0.08 } as const
 /** How high a wall is panelled: as asked, but no higher than the window sill (the panelling ends under the windows) nor than the wall. */
 export const wainscotTop = (asked: number, wall: number, sill: number): number => Math.min(asked, wall, sill)
 
-/** Does a wall face the camera (it would hide the room)? Yaw in degrees, as the iso camera has it. */
-export function facesCamera(run: WallRun, yawDeg: number): boolean {
+/** The way each wall faces out (x, z). */
+export const OUT: Record<Side, readonly [number, number]> = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }
+
+/** Does a wall that faces out this way stand between the camera and the room? Yaw in degrees, as the iso camera has it. */
+export function facesCamera(out: readonly [number, number], yawDeg: number): boolean {
   const y = (yawDeg * Math.PI) / 180
-  return run.out[0] * Math.sin(y) + run.out[1] * Math.cos(y) > 0.01
+  return out[0] * Math.sin(y) + out[1] * Math.cos(y) > 0.01
 }
 
 /** How dark the floor is at (x, z) from the walls around (0 open … 1 right in a corner). */
@@ -200,4 +203,10 @@ export interface SurfaceBox {
   x1: number
   y1: number
   z1: number
+}
+
+/** The room as it is seen from outside: its walls' outer faces, `y0` the floor, `y1` their tops. */
+export function shellBounds(box: RoomBox, floorY: number, height: number, thick: number): SurfaceBox {
+  const out = 1 - thick
+  return { x0: box.x0 + out, z0: box.z0 + out, x1: box.x0 + box.w - out, z1: box.z0 + box.d - out, y0: floorY, y1: floorY + height }
 }

@@ -297,8 +297,22 @@ export const ModelDefSchema = z.looseObject({
           spark: z.number().min(0).max(1).default(1),
         })
         .optional(),
-      /** The middle of its mouth's line and half its width: it opens there as the character talks. */
-      mouth: z.object({ at: z.tuple([z.number(), z.number()]), wide: z.number().positive() }).optional(),
+      /**
+       * The middle of its mouth's line and half its width: it opens there as the character talks. `drawn`: the game draws
+       * the closed one too, and it smiles or droops with the mood (the picture has bare skin there).
+       */
+      mouth: z
+        .object({
+          at: z.tuple([z.number(), z.number()]),
+          wide: z.number().positive(),
+          drawn: z.boolean().default(false),
+          /** Colour of a drawn mouth's line, and of the lips round it (none without). */
+          color: z.string().default('#5c3028'),
+          lip: z.string().optional(),
+          /** How much a drawn line goes up in the middle too, as a muzzle's does (0…1). */
+          cat: z.number().min(0).max(1).default(0),
+        })
+        .optional(),
       clips: z.record(z.string(), z.string()).default({}),
       /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
       walkPace: z.number().positive().default(1),

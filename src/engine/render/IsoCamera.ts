@@ -33,6 +33,10 @@ export interface CameraShot {
   yaw: number
   /** Everything nearer than this in front of the focus is cut away (blocks): trees and walls never hide a face. */
   clip: number
+  /** In a room too: whoever takes the shot sees to it that the cut stays clear of the floor (`clip` alone cuts only outdoors). */
+  indoors: boolean
+  /** Whom it is of: a crown standing before anything this near to the focus (blocks, across the picture) opens. 0: none does. */
+  clear: number
   /** Give the view back, blending over `seconds`. */
   end(seconds?: number): void
 }
@@ -114,7 +118,7 @@ export class IsoCamera {
    * from which side and how low. Everything closer to the camera than `clip` blocks in front of the
    * focus is cut away, so trees and walls never hide the faces. Change it any time; `cut(on)` blends.
    */
-  readonly shot = { target: new Vector3(), zoom: 4, pitch: 14, yaw: 45, clip: DEFAULT_CLIP }
+  readonly shot = { target: new Vector3(), zoom: 4, pitch: 14, yaw: 45, clip: DEFAULT_CLIP, indoors: false, clear: 0 }
   /** Is what stands in front of a shot cut away? Not in a room: its own walls step aside, and a cut would slice the floor. */
   cutsAway = true
   private shotGoal = 0
@@ -144,6 +148,8 @@ export class IsoCamera {
       pitch: this.viewPitch,
       yaw: this.viewYaw,
       clip,
+      indoors: false,
+      clear: 0,
       end: (over = 1) => {
         const i = this.takes.indexOf(take)
         if (i < 0) return
@@ -302,6 +308,8 @@ export class IsoCamera {
       s.pitch = top.pitch
       s.yaw = top.yaw
       s.clip = top.clip
+      s.indoors = top.indoors
+      s.clear = top.clear
     }
     const shown = w > 0 ? this.zoomNow * Math.pow(s.zoom / this.zoomNow, w) : this.zoomNow
     this.viewYaw = this.yaw + w * (((((s.yaw - this.yaw) % 360) + 540) % 360) - 180)
@@ -336,7 +344,7 @@ export class IsoCamera {
     const eyes = this.fromEyes ? 1 : 0
     this.eyeShown += (eyes - this.eyeShown) * (1 - Math.exp(-c.eyeSmoothing * dt))
     const e = this.eyeShown > 0.001 ? this.eyeShown : 0
-    const near = e > 0.5 ? c.eyeNear : this.cutsAway ? shotNear(dist, s.clip, this.shotGoal ? w : 0) : 0.4
+    const near = e > 0.5 ? c.eyeNear : this.cutsAway || s.indoors ? shotNear(dist, s.clip, this.shotGoal ? w : 0) : 0.4
     const far = dist + 240
     const fov = e > 0.999 ? c.eyeFov : c.fov + (c.eyeFov - c.fov) * e
     const p = this.camera

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { EyePose } from '../../../src/sdk'
+import { restingEyes } from '../../../src/engine/render/skinFace'
 import { playEyes, wander, type FaceAim } from '../../../src/plugins/faces/eyes'
 
-const open = (): EyePose => ({ shut: 0, smile: 0, wink: 0, slope: 0, wide: 0, lookX: 0, lookY: 0, talk: 0 })
-const aim = (o: Partial<FaceAim> = {}): FaceAim => ({ expr: 'neutral', lookX: 0, lookY: 0, blink: 0, talk: 0, ...o })
+const open = restingEyes
+const aim = (o: Partial<FaceAim> = {}): FaceAim => ({
+  ...{ expr: 'neutral', lookX: 0, lookY: 0, blink: 0, speaks: false, quiet: false, meets: false, talk: 0, round: 0, beat: 0 },
+  ...o,
+})
 /** Every frame of `seconds` of it. */
 function play(a: FaceAim, seconds: number, from = open()) {
   const held = { ...from }
@@ -26,6 +30,12 @@ describe('eyes of skinned characters', () => {
     expect(last.shut).toBeCloseTo(1, 1)
     expect(last.smile).toBeCloseTo(1, 1)
     expect(play(aim(), 1, held).last.shut).toBeCloseTo(0, 1)
+  })
+
+  it('stay open when glad to see someone they look at: the mouth smiles', () => {
+    const { last } = play(aim({ expr: 'happy', meets: true }), 1)
+    expect(last.shut).toBeLessThan(0.15)
+    expect(last.curve).toBeCloseTo(1, 1)
   })
 
   it('never jump between expressions', () => {

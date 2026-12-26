@@ -123,7 +123,7 @@ describe('room shell', () => {
     const runs = planWalls(box, [], [], 0.3)
     const near = (yaw: number) =>
       runs
-        .filter((r) => facesCamera(r, yaw))
+        .filter((r) => facesCamera(r.out, yaw))
         .map((r) => r.side)
         .sort()
     expect(near(45)).toEqual(['east', 'south'])

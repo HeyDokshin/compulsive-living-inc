@@ -161,6 +161,7 @@ export default definePlugin({
         const home = homeOf(id)
         if (npc?.transform && home?.transform) Object.assign(npc.transform, { x: home.transform.x, y: home.transform.y, z: home.transform.z })
       },
+      inTent: (id) => !!resident(id)?.tent,
       furnished: (id) => !!resident(id)?.furnished,
       setFurnished: (id) => {
         const r = resident(id)
@@ -255,11 +256,13 @@ export default definePlugin({
         touch()
       }
       for (const home of [...homes]) growHome(home)
-      // a house built when another building was among the houses: the one its neighbour gets now
+      // a house built when another building was among the houses: the one its neighbour gets now; a tent of its neighbour's colours
       for (const home of homes) {
         const id = home.villagerHome.id
-        const ref = houseOf(cfg.houses, id, defs.get(id)?.building)
-        if (!home.model || !state.value.residents[id] || state.value.residents[id].tent || home.model.ref === ref) continue
+        const tent = state.value.residents[id]?.tent
+        const ref = tent ? cfg.tent : houseOf(cfg.houses, id, defs.get(id)?.building)
+        // (tents were all of one cloth once)
+        if (!home.model || !state.value.residents[id] || (home.model.ref === ref && (!tent || home.model.palette))) continue
         drawHome(home, ref)
       }
       // bodies or homes lost (content changed): put them back
@@ -401,13 +404,11 @@ export default definePlugin({
         const npc = npcOf(id)
         const b = npc ? brains.get(npc) : undefined
         const answer = knockAnswer({
-          tent: !!resident(id)?.tent,
           home: !!b?.home,
           asleep: !!b?.asleep,
           // something on their mind: they come out even at night
           mayWake: !!npc?.transform && api.hooks.run('villagers:mayWake', false, { id }),
         })
-        if (answer === 'tent') return void api.ui.toast(t('В палатке тесно: в гости зовут, когда построен дом.'))
         if (answer === 'enter') {
           api.audio.play('ui:open')
           visits.enter(ctx.actor, id)
@@ -532,6 +533,10 @@ export default definePlugin({
     setupLineup(api, { defs, dressOf, wornBy, player })
     setupOffice(api, {
       cfg,
+      emptied: (id) => {
+        visits.clear(id)
+        delete resident(id)?.furnished
+      },
       resident,
       touch,
       homes,

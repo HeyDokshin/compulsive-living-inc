@@ -265,6 +265,7 @@ export function setupRoutine(
       pace.arrive = cfg.arrive
       hailIn -= dt
       const pl = player()
+      const engaged = !api.control.free
       const hour = api.time.hour
       for (const npc of npcs) {
         const v = defs.get(npc.villager.id)
@@ -328,7 +329,7 @@ export function setupRoutine(
           if (!b.hail && !busy) emotes()?.show(npc, moodOf(npc.villager.id, b), { silent: !pl || Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z) > 8 })
         }
         // a neighbour nearby who hasn't said hello today comes up
-        if (pl && !b.hail && !busy && hailIn <= 0 && emotes() && !api.interiors.current) {
+        if (pl && !b.hail && !busy && !engaged && hailIn <= 0 && emotes() && !api.interiors.current) {
           const r = resident(npc.villager.id)
           const far = Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z)
           if (r && r.hailDay !== api.time.dayIndex && far < cfg.hailRadius) {
@@ -393,9 +394,10 @@ export function setupRoutine(
           if (!b.path.length && !b.asleep) b.wait = 1 + api.random() * 3
           continue
         }
-        // on along the way; wait if the player is right there
+        // on along the way; wait if the player is right there, or doesn't want them near just now
         b.look = undefined
-        const blocked = pl && Math.hypot(pl.transform.x - next.x - 0.5, pl.transform.z - next.z - 0.5) < 0.6
+        const gap = pl ? Math.hypot(pl.transform.x - next.x - 0.5, pl.transform.z - next.z - 0.5) : Infinity
+        const blocked = gap < 0.6 || (engaged && gap < cfg.giveRoom && gap < Math.hypot(pl!.transform.x - t.x, pl!.transform.z - t.z))
         b.v = blocked ? coast(t, b.v, pace, dt) : stroll(t, b.path, b.v, pace, dt)
         const gy = api.walk.floorAt(t.x, t.z)
         t.y += (gy - t.y) * Math.min(1, dt * 12)

@@ -42,7 +42,7 @@ The counter moved a row nearer the door (the user's call): one free row between 
 
 ## 3. How it is made
 
-- `src/plugins/shop/layout.ts` — the floor plan, pure. `dressing.ts` — where dressing stands, pure.
+- `src/plugins/shop/layout.ts` — the floor plan, pure. `src/plugins/rooms/dressing.ts` — where dressing stands, pure (any room's since 0.92).
 - `content/shop/shop.dressing.json5` — every decorative thing as data (`shop:dressing`). It is drawn by `api.render.still` (new in the SDK: many different still things in one draw per material, here one per wall), has no interaction and never enters the map of goods.
 - `tools/models/market.py` — 58 smooth, vertex-coloured models (28 k triangles, 0.8 MB): counters and cabinets, loaves, jars, tins, sacks, pans, herbs, sausages, flowers, scales, register, flags, rugs, barrels, and the stands for goods. The voxel props of the first version are gone.
 - `content/shop/shop.display.json5` + `showing.ts`, `display.ts` — how goods are shown, by tag: seeds as packets with a picture of what grows (`pictures` on the item), wallpaper as a sheet on its roll, floors and paths as boards of their own material, flat things on an easel, the rest on a slice of a trunk, at their true proportions. A slate with the price by each.
@@ -77,7 +77,7 @@ Budget: 170 calls, 300 k triangles. Frame time on Apple M1: section 9.
 The cause first written here was wrong: Medium does have real lamp light, 2 sources. Both go to the lanterns on the north wall and end before the island, while the rooms kit halves the ambient light at night.
 
 - A room may say how it looks after dark (`night` in `rooms:kit`); the other rooms are as they were. The shop's numbers are `nightAmbient` and `nightWarm` in its config.
-- `src/plugins/shop/pools.ts` (pure) cuts round pools of light to the floor, the counters and both steps of the island. They are one draw call, multiply what is under them and come up between 17:30 and 20:00 (`pools` in the config).
+- `src/plugins/rooms/pools.ts` (pure) cuts round pools of light to the floor, the counters and both steps of the island. They are one draw call, multiply what is under them and come up between 17:30 and 20:00 (`pools` in the config).
 - No point light was added. On Low, which has none, the lanterns get pools of their own.
 
 ## 7. The shop grows with its level (HEY-138)

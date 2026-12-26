@@ -6,7 +6,7 @@ import { sightWindow } from './lodTransition'
 
 /** What is lower than this (blocks) hides nobody. */
 export const HIDES_FROM = 1.3
-/** Half the width of who is looked at, and how wide the edge of a crown is where it starts to thin (blocks). */
+/** Half the width of who is followed, and how wide the edge of a crown is where it starts to thin (blocks). */
 const BODY = 0.35
 const EDGE = 0.5
 /** Things nearer to who is looked at than this share of the way to the camera stand beside them, not before them. */
@@ -28,13 +28,21 @@ export class Sightline {
   private dy = 0
   private dz = 0
   private step = 0
+  /** Half the width of what is looked at. */
+  private body = BODY
 
   private readonly seen = new Vector3()
 
-  /** This frame's line, and where in the picture who is followed is. Not from their own eyes, nor in a room or a filmed scene. */
+  /**
+   * This frame's line, and where in the picture who is followed is. Not from their own eyes, nor in a room; in a filmed
+   * scene, to those it is of (`CameraShot.clear`), if it says so.
+   */
   watch(iso: IsoCamera, cfg: EngineConfig['camera'], dt: number): void {
-    const { subject, camera } = iso
-    this.share = subject && !iso.level && iso.shotWeight < 0.5 && iso.eyeShown < 0.5 ? cfg.seeThrough : 0
+    const { shot, camera } = iso
+    const filmed = iso.shotWeight >= 0.5
+    const subject = filmed ? shot.target : iso.subject
+    this.body = filmed ? shot.clear : BODY
+    this.share = subject && this.body > 0 && (filmed || !iso.level) && iso.eyeShown < 0.5 ? cfg.seeThrough : 0
     this.time = cfg.seeThroughTime
     if (!subject) return
     this.aim(subject, iso.eye, dt)
@@ -65,9 +73,9 @@ export class Sightline {
     const along = (px * dx + pz * dz) / len2
     if (along < BESIDE || along > 1.15) return 0
     const at = this.y + this.dy * Math.min(1, along)
-    if (at > y + high + BODY) return 0
+    if (at > y + high + this.body) return 0
     const off = Math.abs(px * dz - pz * dx) / Math.sqrt(len2)
-    return Math.min(1, Math.max(0, (wide + BODY - off) / EDGE))
+    return Math.min(1, Math.max(0, (wide + this.body - off) / EDGE))
   }
 
   /** How much of a thing goes in this frame, eased. */

@@ -117,7 +117,7 @@ export function Counter(props: {
         speaker={t('Тоша, лавочница')}
         {...line}
         typeSpeed={props.typeSpeed}
-        onBlip={(i, s) => voiceBlip(api, props.voicePitch, i, s)}
+        onBlip={(i, s) => (voiceBlip(api, props.voicePitch, i, s), scene?.letter(i, s))}
         onTyping={(on) => (props.setTalking(on), scene?.typing(on))}
         onLine={(t) => scene?.line(t)}
       >

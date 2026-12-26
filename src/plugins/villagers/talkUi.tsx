@@ -245,7 +245,7 @@ export function Talk(props: Props) {
         speaker={`${t(v.name)} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${t(cfg.levels[h] ?? '')}`}
         {...line}
         typeSpeed={pers?.speed ?? 0.028}
-        onBlip={(i, s) => voiceBlip(api, pers?.voice ?? 320, i, s)}
+        onBlip={(i, s) => (voiceBlip(api, pers?.voice ?? 320, i, s), scene?.letter(i, s))}
         onTyping={(on) => scene?.typing(on)}
         onLine={(t) => scene?.line(t)}
       >

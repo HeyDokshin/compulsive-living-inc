@@ -21,7 +21,6 @@ import { Curator, type DialogueDef } from './curator'
 import './strings'
 import {
   claimExhibitReward,
-  EXTRA_HALLS,
   freshExhibitState,
   isExhibitComplete,
   isHallDone,
@@ -30,7 +29,9 @@ import {
   type ExhibitRewardState,
   type ThematicExhibitDef,
 } from './exhibits'
-import { ALL_HALL_IDS, HALL_ID, HallConfig, setupHall } from './interior'
+import { HallConfig } from './hallConfig'
+import { ALL_HALL_IDS, HALL_ID, HALLS } from './halls'
+import { setupHall } from './interior'
 import { claimKeepsake, KeepsakeSchema, loadKeepsakes, type KeepsakeDef, type KeepsakeState } from './keepsakes'
 import {
   claimResearchReward,
@@ -121,7 +122,7 @@ const Config = z.object({
   echo: z.number().min(0).max(1).default(0.5).meta({ step: 0.01 }),
 })
 
-const HALLS = [
+const KINDS = [
   { kind: 'fish', title: 'Рыбы', icon: '🐟' },
   { kind: 'bug', title: 'Насекомые', icon: '🦋' },
   { kind: 'fossil', title: 'Окаменелости', icon: '🦴' },
@@ -140,18 +141,11 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     // each hall's size comes from its layout (once the layout is read)
     const hallSizes = new Map<string, { w: number; d: number }>()
-    const hallMeta = new Map<string, { name: string; icon: string }>([
-      [HALL_ID, { name: 'Музей острова', icon: '🏛️' }],
-      ...EXTRA_HALLS.map((h) => [h.id, { name: h.name, icon: h.icon }] as const),
-    ])
-    const defineHall = (id: string) => {
-      const m = hallMeta.get(id) ?? { name: 'Музей острова', icon: '🏛️' }
+    const defineHall = ({ id, name, icon }: (typeof HALLS)[number]) => {
       const size = hallSizes.get(id)
-      api.interiors.define(id, { name: m.name, icon: m.icon, echo: cfg.echo, ...(size ? { size } : {}) })
+      api.interiors.define(id, { name, icon, echo: cfg.echo, ...(size ? { size } : {}) })
     }
-    const defineAllHalls = () => {
-      for (const id of ALL_HALL_IDS) defineHall(id)
-    }
+    const defineAllHalls = () => HALLS.forEach(defineHall)
     defineAllHalls()
     api.config.onChange(defineAllHalls)
     const catalog = () => api.services.get('collection:catalog')
@@ -314,7 +308,7 @@ export default definePlugin({
       onDesk: () => void api.ui.open('museum:desk'),
       size: (hallId, w, d) => {
         hallSizes.set(hallId, { w, d })
-        defineHall(hallId)
+        defineHall(HALLS.find((h) => h.id === hallId)!)
       },
     })
     api.save.register<Record<string, number>>({
@@ -533,12 +527,12 @@ export default definePlugin({
 
     api.commands.register({
       name: 'museum',
-      description: tr('Музей: museum (что подарено) · museum place · museum in [expeditions|memory] / out · museum all'),
-      usage: '[place | in [expeditions|memory] | out | all]',
+      description: tr('Музей: museum (что подарено) · museum place · museum in [fish|insects|stones|memory|expeditions] / out · museum all'),
+      usage: '[place | in [fish|insects|stones|memory|expeditions] | out | all]',
       run: ([what, sub]) => {
         const pl = api.entities.player()
         if (what === 'in' && pl) {
-          const target = sub === 'expeditions' ? 'museum:hall_expeditions' : sub === 'memory' ? 'museum:hall_memory' : HALL_ID
+          const target = ALL_HALL_IDS.find((id) => id === `${HALL_ID}_${sub}`) ?? HALL_ID
           const at = hall.entrance(target)
           if (at) api.interiors.enter(target, pl, at)
           return tr('внутри ({target})', { target })
@@ -563,7 +557,7 @@ export default definePlugin({
           if (!e) return tr('нет места')
           return tr('музей на {x}, {z}', { x: Math.floor(e.transform!.x), z: Math.floor(e.transform!.z) })
         }
-        const counts = HALLS.map(
+        const counts = KINDS.map(
           (h) =>
             `${tr(h.title)}: ${
               catalog()

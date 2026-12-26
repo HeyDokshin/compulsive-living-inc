@@ -1,5 +1,6 @@
 import type { Camera, Vector3 } from 'three'
 import type { CameraShot, IsoCamera } from '../../render/IsoCamera'
+import type { RoomBounds } from '../../render/roomFrame'
 import type { ViewMode } from '../../render/viewModes'
 import type { Dispose } from '../../util/disposables'
 
@@ -49,9 +50,15 @@ export interface CameraView {
    * the newest is shown, and ending it shows the one before. A plugin's shots end with it.
    */
   shot(seconds?: number, opts?: { clip?: number }): CameraShot
+  /**
+   * Keep a room in the picture while the player is in it (blocks, world: the walls' outer faces, `y0` the floor, `y1`
+   * the walls' tops): one that fits stands still and fills it, a bigger one is followed no further than its walls. The
+   * rooms kit does this for every room it draws. Returns how to stop; stops with the plugin.
+   */
+  room(bounds: RoomBounds): () => void
 }
 
-export function createCameraView(iso: IsoCamera, track: (fn: Dispose) => Dispose): CameraView {
+export function createCameraView(iso: IsoCamera, track: (fn: Dispose) => Dispose, keepIn: (room: RoomBounds) => () => void): CameraView {
   return {
     get target() {
       return iso.target
@@ -119,5 +126,6 @@ export function createCameraView(iso: IsoCamera, track: (fn: Dispose) => Dispose
       }
       return shot
     },
+    room: (bounds) => track(keepIn(bounds)),
   }
 }

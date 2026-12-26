@@ -1,6 +1,7 @@
 /** The whole place on a sheet of glass: the map, and the list of what is on it. */
 import { t, tn, ui, useEffect, useRef, useState, type PluginApi, type z } from '@sdk'
-import { uiZoom, type Config, type Maps } from './maps'
+import { uiZoom } from '@shared/uiZoom'
+import type { Config, Maps } from './maps'
 import { paint, wholeRadius } from './paint'
 
 type Cfg = z.infer<typeof Config>

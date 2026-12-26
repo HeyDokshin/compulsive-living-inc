@@ -23,7 +23,7 @@ describe('the interior window', () => {
   const opened = (over: Partial<InteriorDeps> = {}) => {
     const done: string[] = []
     const deps: InteriorDeps = {
-      room: () => ({ name: 'Зал', windows: true, wall: 'house:wall_logs', floor: 'house:floor_planks' }),
+      room: () => ({ name: 'Зал', windows: true, canvas: false, wall: 'house:wall_logs', floor: 'house:floor_planks' }),
       lights: () => true,
       curtains: () => false,
       setLights: (on) => void done.push(`lights ${on}`),
@@ -60,7 +60,7 @@ describe('the interior window', () => {
   })
 
   it('has no curtains where there are no windows, and says so outside the house', () => {
-    const cellar = opened({ room: () => ({ name: 'Подвал', windows: false, wall: 'house:wall_stone', floor: 'house:floor_flags' }) })
+    const cellar = opened({ room: () => ({ name: 'Подвал', windows: false, canvas: false, wall: 'house:wall_stone', floor: 'house:floor_flags' }) })
     expect(cellar.has(t('house.interior.curtainsClose'))).toBe(false)
     const outside = opened({ room: () => null })
     expect(outside.has(t('house.interior.outside'))).toBe(true)

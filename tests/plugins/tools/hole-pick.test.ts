@@ -31,6 +31,7 @@ async function lookingAt(holes: ReadonlyArray<readonly [number, number]>) {
       entities: { visibleAt: () => true } as never,
       things: [],
       curveCenter: iso.target,
+      curvature: () => cfg.style.curvature,
       round: () => true,
       groundLift: () => snow.depth,
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blinkAmount, moodOfLine, mouthOpen, stepBlink, stripTag, BLINK_SECONDS } from '../../../src/plugins/faces/mood'
+import { blinkAmount, moodOfLine, stepBlink, stripTag, BLINK_SECONDS } from '../../../src/plugins/faces/mood'
 
 describe('faces', () => {
   it('reads the mood of a line: tag, words, punctuation', () => {
@@ -17,7 +17,7 @@ describe('faces', () => {
   })
 
   it('blinks now and then, briefly', () => {
-    const c = { blinkIn: 1, blinkLeft: 0, talkTime: 0 }
+    const c = { blinkIn: 1, blinkLeft: 0 }
     let shut = 0
     let blinks = 0
     let was = false
@@ -32,8 +32,8 @@ describe('faces', () => {
     expect(shut / blinks).toBeCloseTo(BLINK_SECONDS, 1)
   })
 
-  it('blinks and talks without jumps', () => {
-    const c = { blinkIn: 0, blinkLeft: 0, talkTime: 0 }
+  it('blinks without jumps', () => {
+    const c = { blinkIn: 0, blinkLeft: 0 }
     stepBlink(c, 0.01, () => 0.5, [2, 4])
     let prev = blinkAmount(c)
     for (let i = 0; i < 20; i++) {
@@ -42,14 +42,5 @@ describe('faces', () => {
       expect(Math.abs(now - prev)).toBeLessThan(0.3)
       prev = now
     }
-    let last = mouthOpen(true, 0)
-    for (let t = 0.01; t < 3; t += 0.01) {
-      const m = mouthOpen(true, t)
-      expect(m).toBeGreaterThanOrEqual(0)
-      expect(m).toBeLessThanOrEqual(2)
-      expect(Math.abs(m - last)).toBeLessThan(0.35)
-      last = m
-    }
-    expect(mouthOpen(false, 1)).toBe(0)
   })
 })

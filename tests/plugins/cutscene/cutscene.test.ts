@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { angleDiff, shotFor, standOff, type ShotInput } from '../../../src/plugins/cutscene/shot'
+import { clearest } from '../../../src/plugins/cutscene/clearView'
+import { angleDiff, cheatTo, shotFor, standOff, type ShotInput } from '../../../src/plugins/cutscene/shot'
 
-const cfg = { zoom: 7, fit: 2, pitch: 15, eyeHeight: 1, aspect: 1.3, clip: 2.2, clipMargin: 0.9 }
-const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45, flip: false, aspect: 16 / 9, cfg }
+const cfg = { zoom: 7, fit: 2, pitch: 15, focus: 1, aspect: 1.3, steep: 0.45, clipMargin: 0.9 }
+const lens = { half: 12, spread: Math.tan((11 * Math.PI) / 180) }
+const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 16 / 9, lens, cfg }
 /** Unit vector from the shot's focus to the camera. */
 const camDir = (yaw: number) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)] as const
 
 describe('conversation close-up', () => {
-  it('looks midway between the two, at face height', () => {
+  it('looks midway between the two, at the height it is told', () => {
     const s = shotFor(base)
     expect(s.x).toBeCloseTo(1)
     expect(s.y).toBeCloseTo(9)
@@ -18,6 +20,14 @@ describe('conversation close-up', () => {
     expect(angleDiff(shotFor(base).yaw, 0)).toBeCloseTo(0)
     expect(camDir(shotFor({ ...base, viewYaw: 225 }).yaw)[1]).toBeCloseTo(-1)
     expect(camDir(shotFor({ ...base, flip: true }).yaw)[1]).toBeCloseTo(-1)
+  })
+
+  it('keeps both faces over the words when one sits or stands higher', () => {
+    const level = { ...shotFor(base) }
+    const high = { ...shotFor({ ...base, ny: 8.8 }) }
+    // (the lower one is no lower in the picture than on level ground, and the higher one still fits)
+    expect((8 - high.y) * high.zoom).toBeGreaterThanOrEqual((8 - level.y) * level.zoom - 0.4)
+    expect((8.8 + 1.7 - high.y) * high.zoom).toBeLessThan(lens.half)
   })
 
   it('widens when they stand far apart', () => {
@@ -41,20 +51,49 @@ describe('conversation close-up', () => {
           [nx, base.nz],
         ] as const)
           expect((x - s.x) * cx + (z - s.z) * cz).toBeLessThanOrEqual(s.clip - cfg.clipMargin + 1e-9)
-        expect(s.clip).toBeGreaterThanOrEqual(cfg.clip)
       }
     }
   })
 
-  it('does not cut into the ground in front of two who stand far apart', () => {
+  it('does not cut into the ground before their feet, near or far apart, on a wide screen or an upright phone', () => {
     const p = (cfg.pitch * Math.PI) / 180
-    // half the picture's height for the close shot, when its lower edge just meets the ground at the cut
-    const half = (cfg.eyeHeight + cfg.clip * Math.sin(p)) / Math.cos(p)
-    for (const nx of [cfg.fit, 3, 4, 6]) {
-      const s = shotFor({ ...base, nx })
-      const edge = cfg.eyeHeight + s.clip * Math.sin(p) - ((half * cfg.zoom) / s.zoom) * Math.cos(p)
-      expect(edge).toBeGreaterThanOrEqual(-1e-9)
+    for (const nx of [0.8, cfg.fit, 3, 4, 6])
+      for (const aspect of [16 / 9, 0.5]) {
+        const s = shotFor({ ...base, nx, aspect })
+        const dist = lens.half / s.zoom / lens.spread
+        // the lower edge of the picture where the cut is, over the ground
+        const edge = cfg.focus + s.clip * Math.sin(p) - (dist - s.clip) * lens.spread * Math.cos(p)
+        expect(edge).toBeGreaterThan(0)
+      }
+  })
+
+  it('turns both to it until they are seen at three quarters: never a back, on whichever side it stands', () => {
+    const [facing, most] = [0.42, 1.43]
+    for (let yaw = 0; yaw < 6.3; yaw += 0.35)
+      for (const aside of [-0.52, 0, 0.52]) {
+        // the two face each other square to the camera, which has gone `aside` round them
+        for (const way of [Math.PI / 2, -Math.PI / 2]) {
+          const rot = cheatTo(yaw + way, yaw + aside, facing, most)
+          expect(Math.abs(Math.atan2(Math.sin(rot - yaw - aside), Math.cos(rot - yaw - aside)))).toBeLessThan(0.7)
+        }
+      }
+    // someone who faces it anyway stays so
+    expect(cheatTo(0.2, 0, facing, most)).toBeCloseTo(0.2)
+  })
+
+  it('goes where nothing is in the way: straight from the near side, a little round, or from the far one', () => {
+    const pick = (hidden: (yaw: number) => number) => {
+      const i = { ...base }
+      clearest(i, [0, 15, -15, 30, -30], shotFor, (s) => hidden(angleDiff(s.yaw, 0)), 0.8)
+      return { flip: i.flip, turn: i.turn }
     }
+    expect(pick(() => 0)).toEqual({ flip: false, turn: 0 })
+    // a trunk before one of them, seen only from about straight on
+    expect(pick((yaw) => (Math.abs(yaw) < 10 ? 5 : 0))).toEqual({ flip: false, turn: 15 })
+    // a wall all along the near side
+    expect(pick((yaw) => (Math.abs(yaw) < 90 ? 20 : 0))).toEqual({ flip: true, turn: 0 })
+    // a twig is no reason to go anywhere
+    expect(pick((yaw) => (yaw === 0 ? 0.1 : 0))).toEqual({ flip: false, turn: 0 })
   })
 })
 

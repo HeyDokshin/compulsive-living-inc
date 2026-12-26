@@ -29,7 +29,7 @@ const STEADY_IDLE = 0.45
 const STEADY = 0.045
 /** Something worn tilts as if its weight hung this far under it (the file's units). */
 const WEAR_REACH = 0.25
-/** Where the eyes are, more or less (the file's units above the ground). */
+/** Where the eyes are, more or less, in a file that doesn't say (its units). */
 const EYE_LEVEL = 1.4
 
 /**
@@ -102,7 +102,7 @@ export class SkinnedLibrary {
       const fur = new SkinFur(this.fur)
       const eyes: EyeSlot = {
         root: group,
-        height: t.scale * EYE_LEVEL,
+        height: t.scale * (t.eyeLevel - t.sole),
         pose: restingEyes(),
         get gaze() {
           return anim.gazeTarget
@@ -302,6 +302,7 @@ export class SkinnedLibrary {
         fists,
         scale,
         sole: bounds.min.y,
+        eyeLevel: k.eyes ? (k.eyes.left[1] + k.eyes.right[1]) / 2 : bounds.min.y + EYE_LEVEL,
         soles,
         roles,
         walkPace: k.walkPace,

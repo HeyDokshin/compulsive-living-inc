@@ -74,9 +74,11 @@ describe('the eyes', () => {
 
   it('take the pose as it is', () => {
     const face = createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.05 } }))
-    face.pose({ shut: 0.5, smile: 1, wink: 0.2, slope: -0.3, wide: 0.1, lookX: 0.4, lookY: -0.6, talk: 0.7 })
+    face.pose({ shut: 0.5, smile: 1, wink: 0.2, slope: -0.3, wide: 0.1, lookX: 0.4, lookY: -0.6, brow: 0.8, talk: 0.7, round: 1, curve: -0.4 })
     expect(face.uniforms.uEyeLids.value.toArray()).toEqual([0.5, 1, 0.2, -0.3])
     expect(face.uniforms.uEyeLook.value.toArray()).toEqual([0.4, -0.6, 0.1, 0])
     expect(face.uniforms.uMouth.value.w).toBe(0.7)
+    expect(face.uniforms.uMouthShape.value.toArray()).toEqual([-0.4, 1, 0, 0])
+    expect(face.uniforms.uBrow.value.toArray()).toEqual([0.8, -0.3])
   })
 })

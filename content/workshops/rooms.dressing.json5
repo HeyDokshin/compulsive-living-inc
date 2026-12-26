@@ -1,0 +1,53 @@
+// The walls of the workshops and of their exhibition hall: shelves with what each craft makes and needs, lanterns, dried plants (only
+// looks; the fields: content/shop/rooms.dressing.json5). A set is named after its room; `workshops:walls` hangs in every workshop.
+// The rooms are 16 × 16 with walls of 3: windows at x 3, 8 and 12 at the back, z 7 at the sides.
+{
+  entries: [
+    { id: 'workshops:walls_boards_north', set: 'workshops:walls', model: 'shop:board', wall: 'north', at: [[6.2, 1.95, 0], [10.8, 1.95, 0]] },
+    { id: 'workshops:walls_boards_west', set: 'workshops:walls', model: 'shop:board', wall: 'west', at: [[4.9, 1.95, 0], [11, 1.95, 0]] },
+    { id: 'workshops:walls_boards_east', set: 'workshops:walls', model: 'shop:board', wall: 'east', at: [[4.4, 1.95, 0]] },
+    { id: 'workshops:walls_lantern_north', set: 'workshops:walls', model: 'shop:wall_lantern', wall: 'north', lamp: true, at: [[14, 2.2, 0.16]] },
+    { id: 'workshops:walls_lantern_west', set: 'workshops:walls', model: 'shop:wall_lantern', wall: 'west', lamp: true, at: [[13, 2.2, 0.16]] },
+    { id: 'workshops:walls_lantern_east', set: 'workshops:walls', model: 'shop:wall_lantern', wall: 'east', lamp: true, at: [[2.6, 2.2, 0.16]] },
+    { id: 'workshops:walls_bulbs', set: 'workshops:walls', model: 'shop:bulbs', wall: 'north', at: [[2, 2.85, 0.3], [4, 2.85, 0.3], [6, 2.85, 0.3], [8, 2.85, 0.3], [10, 2.85, 0.3], [12, 2.85, 0.3], [14, 2.85, 0.3]] },
+
+    // the grove: withies, seedlings, herbs drying
+    { id: 'workshops:grove_baskets', set: 'workshops:grove', model: 'workshops:basket', wall: 'north', at: [[5.7, 2, 0.24, 0, 0.62], [11.3, 2, 0.24, 20, 0.62]] },
+    { id: 'workshops:grove_tray', set: 'workshops:grove', model: 'workshops:tray', wall: 'north', at: [[6.7, 2, 0.24, 0, 0.6]] },
+    { id: 'workshops:grove_jugs', set: 'workshops:grove', model: 'shop:jars_mix', wall: 'north', at: [[10.3, 2, 0.02]] },
+    { id: 'workshops:grove_herbs', set: 'workshops:grove', model: 'shop:herbs_hung', wall: 'north', at: [[6.2, 1.8, 0.01], [10.8, 1.8, 0.01]] },
+    { id: 'workshops:grove_flowers', set: 'workshops:grove', model: 'shop:flowers_hung', wall: 'west', at: [[4.9, 1.8, 0.01], [11, 1.8, 0.01]] },
+    { id: 'workshops:grove_west_baskets', set: 'workshops:grove', model: 'workshops:basket', wall: 'west', at: [[4.4, 2, 0.24, -15, 0.6], [11.4, 2, 0.24, 10, 0.6]] },
+    { id: 'workshops:grove_plants', set: 'workshops:grove', model: 'house:camp_flowers', wall: 'west', at: [[5.4, 2, 0.2], [10.5, 2, 0.2]] },
+    { id: 'workshops:grove_east', set: 'workshops:grove', model: 'shop:jars_big', wall: 'east', at: [[4.4, 2, 0.02]] },
+
+    // the loom: folded cloth, dye plants, bottles of dye
+    { id: 'workshops:loom_cloth', set: 'workshops:loom', model: 'house:camp_blankets', wall: 'north', at: [[5.75, 2, 0.24, 2], [10.4, 2, 0.24, -3]] },
+    { id: 'workshops:loom_cloth_blue', set: 'workshops:loom', model: 'house:camp_blankets', palette: { c: '#6f93b8', e: '#e8b9c0' }, wall: 'north', at: [[6.7, 2, 0.24, -2], [11.35, 2, 0.24, 4]] },
+    { id: 'workshops:loom_dyes', set: 'workshops:loom', model: 'shop:bottles_row', wall: 'west', at: [[4.9, 2, 0.02]] },
+    { id: 'workshops:loom_rolls', set: 'workshops:loom', model: 'house:camp_bedroll', palette: { c: '#c98aa0' }, wall: 'west', at: [[10.6, 2, 0.2]] },
+    { id: 'workshops:loom_rolls_green', set: 'workshops:loom', model: 'house:camp_bedroll', wall: 'west', at: [[11.4, 2, 0.2]] },
+    { id: 'workshops:loom_flowers', set: 'workshops:loom', model: 'shop:flowers_hung', wall: 'north', at: [[6.2, 1.8, 0.01], [10.8, 1.8, 0.01]] },
+    { id: 'workshops:loom_herbs', set: 'workshops:loom', model: 'shop:herbs_hung', wall: 'west', at: [[4.9, 1.8, 0.01]] },
+    { id: 'workshops:loom_east', set: 'workshops:loom', model: 'house:camp_blankets', palette: { c: '#8fb36a', e: '#efc45e' }, wall: 'east', at: [[4, 2, 0.24], [4.9, 2, 0.24, 5]] },
+
+    // the kiln: pots of every size, glazes in jars
+    { id: 'workshops:kiln_vases', set: 'workshops:kiln', model: 'workshops:vase', wall: 'north', at: [[5.5, 2, 0.22, 0, 0.6], [11.5, 2, 0.22, 0, 0.6]] },
+    { id: 'workshops:kiln_bowls', set: 'workshops:kiln', model: 'workshops:bowl', wall: 'north', at: [[6.2, 2, 0.22, 0, 0.6], [10.3, 2, 0.22, 0, 0.6]] },
+    { id: 'workshops:kiln_urns', set: 'workshops:kiln', model: 'workshops:urn', wall: 'north', at: [[6.9, 2, 0.22, 0, 0.6]] },
+    { id: 'workshops:kiln_beakers', set: 'workshops:kiln', model: 'workshops:beaker', wall: 'north', at: [[10.9, 2, 0.22, 0, 0.6]] },
+    { id: 'workshops:kiln_glazes', set: 'workshops:kiln', model: 'shop:jars_mix', wall: 'west', at: [[4.9, 2, 0.02]] },
+    { id: 'workshops:kiln_bottles', set: 'workshops:kiln', model: 'workshops:bottle', wall: 'west', at: [[10.5, 2, 0.22, 0, 0.6], [11.5, 2, 0.22, 0, 0.6]] },
+    { id: 'workshops:kiln_teapot', set: 'workshops:kiln', model: 'workshops:teapot', wall: 'west', at: [[11, 2, 0.22, 0, 0.6]] },
+    { id: 'workshops:kiln_east', set: 'workshops:kiln', model: 'workshops:bowl', wall: 'east', at: [[4, 2, 0.22, 0, 0.6], [4.8, 2, 0.22, 0, 0.6]] },
+
+    // the exhibition hall
+    { id: 'workshops:hall_bunting_north', set: 'workshops:hall', model: 'shop:bunting', wall: 'north', at: [[2, 2.75, 0.1], [4, 2.75, 0.1], [6, 2.75, 0.1], [8, 2.75, 0.1], [10, 2.75, 0.1], [12, 2.75, 0.1], [14, 2.75, 0.1]] },
+    { id: 'workshops:hall_bunting_west', set: 'workshops:hall', model: 'shop:bunting', wall: 'west', at: [[2, 2.75, 0.1], [4, 2.75, 0.1], [6, 2.75, 0.1], [8, 2.75, 0.1], [10, 2.75, 0.1], [12, 2.75, 0.1], [14, 2.75, 0.1]] },
+    { id: 'workshops:hall_lanterns_north', set: 'workshops:hall', model: 'shop:wall_lantern', wall: 'north', lamp: true, at: [[6.2, 1.9, 0.16], [14, 1.9, 0.16]] },
+    { id: 'workshops:hall_lanterns_west', set: 'workshops:hall', model: 'shop:wall_lantern', wall: 'west', lamp: true, at: [[5, 1.9, 0.16], [11.5, 1.9, 0.16]] },
+    { id: 'workshops:hall_lanterns_east', set: 'workshops:hall', model: 'shop:wall_lantern', wall: 'east', lamp: true, at: [[4.5, 1.9, 0.16]] },
+    { id: 'workshops:hall_flowers', set: 'workshops:hall', model: 'shop:flowers_hung', wall: 'north', at: [[10.6, 1.9, 0.01]] },
+    { id: 'workshops:hall_plants', set: 'workshops:hall', model: 'museum:plant', at: [[1.5, 0, 1.5], [14.5, 0, 1.5], [1.5, 0, 14.5], [14.5, 0, 14.5]] },
+  ],
+}

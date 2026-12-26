@@ -185,3 +185,25 @@ it('a tool that hits something is felt in the arms, as hard as the tool kicks ba
   act('t:chop', null)
   expect(jars).toEqual([[9, 0.055]])
 })
+
+it('gestures of someone in a seat are made in the seat, and the eyes follow what they are told to', () => {
+  const { g, who, anim, played, stand } = noting()
+  const looks: unknown[] = []
+  Object.assign(anim, { loop: () => true, gaze: (at: unknown) => void looks.push(at) })
+  const pose = g.services['characters:pose'] as { set(e: unknown, p: string | null): void; gaze(e: unknown, at: object | null): void }
+  const nod = () => {
+    played.length = 0
+    Object.assign(who.biped, { action: { name: 'nod', t: 0 } })
+    stand(1.5)
+    return [...played]
+  }
+  const guest = { x: 1, y: 2, z: 3 }
+  pose.set(who, 'writing')
+  pose.gaze(who, guest)
+  expect(nod()).toEqual(['seatedNod', '-seatedNod'])
+  expect(looks.at(-1)).toBe(guest)
+  pose.set(who, null)
+  pose.gaze(who, null)
+  expect(nod()).toEqual(['nod', '-nod'])
+  expect(looks.at(-1)).toBeNull()
+})

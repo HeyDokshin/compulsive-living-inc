@@ -9,10 +9,11 @@ import { fakeGame, nothing, STAND } from '../../helpers/fakeApi'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 
-function withVisitors() {
+function withVisitors(interiors: object = { current: null, roomAt: () => null }) {
   const g = fakeGame()
   const systems: System[] = []
   Object.assign(g.api, {
+    interiors,
     systems: { add: (s: System) => void systems.push(s) },
     walk: {
       // straight along the row to the goal
@@ -69,5 +70,21 @@ describe('visitors plugin', () => {
     g.walk(5)
     expect(kapa.x).toBe(20.5)
     expect(g.people.there('kapa')).toBe(true)
+  })
+
+  it('walks in the place that is played: on in a room, not on an island left outside', () => {
+    const g = withVisitors({ current: 'a:room', roomAt: (x: number) => (x >= 100 ? 'a:room' : null) })
+    const h = g.people
+    h.put('kapa', { x: 100.5, y: STAND, z: 10.5, rotY: 0 })
+    h.put('osya', { x: 10.5, y: STAND, z: 10.5, rotY: 0 })
+    g.player(1).transform!.x = 101
+    expect([h.busy('kapa'), h.busy('osya')]).toEqual([false, false])
+    h.lead('kapa', { x: 103, z: 10 })
+    h.lead('osya', { x: 13, z: 10 })
+    expect(h.busy('kapa')).toBe(true)
+    g.walk(3)
+    expect(h.get('kapa')!.transform!.x).toBe(103.5)
+    expect(h.get('osya')!.transform!.x).toBe(10.5)
+    expect([h.busy('kapa'), h.busy('osya')]).toEqual([false, true])
   })
 })

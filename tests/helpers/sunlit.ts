@@ -30,7 +30,7 @@ export function sunlit(hour: number, sun: Sun) {
     add: (o: THREE.Object3D) => (drawn.push(o), o),
     stylize: (m: unknown) => m,
     models: or({ voxel: () => new THREE.Group(), rig: () => new THREE.Group(), still: () => new THREE.Group() }),
-    camera: { camera: new THREE.PerspectiveCamera(), target: new THREE.Vector3(1, 1, 1), targetYaw: 45, viewYaw: 45, shotWeight: 0 },
+    camera: { camera: new THREE.PerspectiveCamera(), target: new THREE.Vector3(1, 1, 1), targetYaw: 45, viewYaw: 45, shotWeight: 0, room: () => () => {} },
     ground: or({ lift: () => 0, addTreads: () => () => {} }),
     lights: { max: 4, reflect: () => () => {}, add: (_x: number, _y: number, _z: number, _c: unknown, strength: number) => void lamps.push(strength) },
     views: or({ setModel: (e: { model?: unknown }, model: unknown) => void (e.model = model) }),

@@ -4,13 +4,20 @@ export interface ShotSettings {
   zoom: number
   fit: number
   pitch: number
-  eyeHeight: number
+  /** How high above the feet the camera looks (blocks): under the faces, so that they stand over the words. */
+  focus: number
   /** The screen shape (width / height) the two-shot is composed for: a narrower one sees wider. */
   aspect: number
-  /** Things nearer the camera than this (blocks in front of the focus) are cut away… */
-  clip: number
-  /** …but never the two: the cut stays this far in front of the nearer one (blocks). */
+  /** One stands (or sits) higher than the other: how much wider it is taken for a block of that. */
+  steep: number
+  /** What stands nearer to the camera than this in front of the nearer of the two (blocks) is cut away. */
   clipMargin: number
+}
+
+/** The lens: how many blocks are half the picture's height at zoom 1, and the tangent of half its angle. */
+export interface Lens {
+  half: number
+  spread: number
 }
 
 export interface ShotInput {
@@ -24,10 +31,13 @@ export interface ShotInput {
   nz: number
   /** Camera yaw now (degrees): of the two side views, the nearer one is taken… */
   viewYaw: number
-  /** …or the other one (when the nearer one is blocked by a wall or a tree). */
+  /** …or the other one (when the nearer one is blocked by a wall or a tree)… */
   flip: boolean
+  /** …and the camera goes so far round them from there (degrees). */
+  turn: number
   /** The screen's width / height now (a phone held upright is below 1). */
   aspect: number
+  lens: Lens
   cfg: ShotSettings
 }
 
@@ -44,12 +54,16 @@ export interface Shot {
 
 const out: Shot = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1, clip: 1 }
 const DEG = 180 / Math.PI
+/** The ground before the feet is a little uneven: the cut keeps so far off it (blocks). */
+const GROUND = 0.35
+/** One higher than the other, the camera goes up by this share of it: it stays with the lower face, which the words are nearest to. */
+const RISE = 0.1
 /** a − b in degrees, in (−180, 180]. */
 export const angleDiff = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180
 
 /**
- * A two-shot from the side: both stand whole in the picture, the camera looks at the point midway
- * between their faces and doesn't care who speaks. Yaw follows the camera convention: the camera
+ * A two-shot from the side: both are in the picture, the camera looks at the point midway between them
+ * and doesn't care who speaks. Yaw follows the camera convention: the camera
  * sits at (sin yaw, cos yaw) from what it looks at. Returns a shared object (no garbage).
  */
 export function shotFor(i: ShotInput): Shot {
@@ -60,25 +74,24 @@ export function shotFor(i: ShotInput): Shot {
   // the side views: camera perpendicular to the line between them
   const side = Math.atan2(-dz, dx) * DEG
   const near = Math.abs(angleDiff(side, i.viewYaw)) <= 90
-  out.yaw = (((near !== i.flip ? side : side + 180) % 360) + 360) % 360
+  out.yaw = ((((near !== i.flip ? side : side + 180) + i.turn) % 360) + 360) % 360
   out.x = i.px + dx / 2
   out.z = i.pz + dz / 2
-  out.y = (i.py + i.ny) / 2 + c.eyeHeight
+  const down = Math.min(i.py, i.ny)
+  const rise = Math.abs(i.py - i.ny)
+  out.y = down + rise * RISE + c.focus
   out.pitch = c.pitch
   // the frame's height is what zoom sets: a screen narrower than the shot is composed for takes it wider
-  out.zoom = c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * Math.min(1, i.aspect / Math.max(0.1, c.aspect))
-  // the cut-away: far enough in front of the focus to leave both of them whole)
+  out.zoom = (c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * Math.min(1, i.aspect / Math.max(0.1, c.aspect))) / (1 + rise * c.steep)
+  // the cut-away: in front of both of them, and no nearer than where the picture's lower edge still meets the ground
+  // before the feet (nearer, it would slice the ground, a floor or the water open)
   const yaw = out.yaw / DEG
   const cx = Math.sin(yaw)
   const cz = Math.cos(yaw)
   const toward = Math.max((i.px - out.x) * cx + (i.pz - out.z) * cz, (i.nx - out.x) * cx + (i.nz - out.z) * cz)
-  // Portrait screens show much more foreground below the speakers: keep the near clip further back so water/ground never slice in half
-  const portraitClip = i.aspect < 1 ? c.clip / Math.max(0.45, i.aspect) : c.clip
-  // The two far apart: the picture is `wide` times as high and reaches that much nearer ground. Scaling the cut alone
-  // isn't enough: the eyes stay as high over the ground as they were, so the rest comes from the camera's tilt.
-  const wide = Math.max(1, dist / c.fit)
-  const foreground = portraitClip * wide + ((wide - 1) * c.eyeHeight) / Math.sin(Math.max(1, c.pitch) / DEG)
-  out.clip = Math.max(foreground, toward + c.clipMargin)
+  const half = (i.lens.half / out.zoom) * Math.cos(c.pitch / DEG)
+  const ground = (half - (out.y - down)) / (Math.sin(c.pitch / DEG) + i.lens.spread * Math.cos(c.pitch / DEG))
+  out.clip = Math.max(ground + GROUND, toward + c.clipMargin)
   return out
 }
 
@@ -93,4 +106,14 @@ export function standOff(dist: number, want: number, speed: number, dt: number):
   if (dist > 6 || Math.abs(dist - want) <= STAND_SLACK) return 0
   const d = dist - want
   return Math.sign(d) * Math.min(Math.abs(d), speed * dt)
+}
+
+/**
+ * Someone facing `rotY` (radians) turned towards a camera looking from `yaw` (radians) until it sees them at three
+ * quarters: `facing` away from it; nobody is turned by more than `most`, nor further to it than that.
+ */
+export function cheatTo(rotY: number, yaw: number, facing: number, most: number): number {
+  const d = Math.atan2(Math.sin(yaw - rotY), Math.cos(yaw - rotY))
+  const more = Math.min(most, Math.max(0, Math.abs(d) - facing))
+  return rotY + Math.sign(d) * more
 }

@@ -6,9 +6,11 @@
  * is saved, for the island and for each islet. Inside a room the map shows the island and its door.
  */
 import { definePlugin, signal, t, ui, useEffect, useRef, type PluginApi, type z } from '@sdk'
+import { uiZoom } from '@shared/uiZoom'
 import { paint } from './paint'
+import type { MapData } from './mapData'
 import { FullMap } from './fullMap'
-import { Config, Maps, uiZoom, type MapMark, type Saved } from './maps'
+import { Config, Maps, type MapMark, type Saved } from './maps'
 import './strings'
 
 export type { MapMark, MapPlace } from './maps'
@@ -16,6 +18,8 @@ export type { MapMark, MapPlace } from './maps'
 export interface IslandMapPicture {
   /** The whole island drawn, without fog or marks (drawn now if it hasn't been). Shared: don't draw on it. */
   picture(): HTMLCanvasElement
+  /** The land it shows, cell by cell (also from inside a room); null before the first island. */
+  land(): MapData | null
 }
 
 declare module '@sdk' {
@@ -74,7 +78,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     api.createRegistry<MapMark>('minimap:marks')
     const maps = new Maps(api, cfg)
-    api.services.provide('minimap:island', { picture: () => maps.picture() })
+    api.services.provide('minimap:island', { picture: () => maps.picture(), land: () => maps.land() })
     api.save.register<Saved>({ version: 1, save: () => maps.save(), load: (d) => maps.load(d) })
 
     /** The round map is up on the island and on islets: in a room there is nothing to find. */

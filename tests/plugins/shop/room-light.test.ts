@@ -1,6 +1,7 @@
 /** The shop's lamplight comes on with the sunset outside, whenever the weather says it is. */
 import { Mesh, type MeshBasicMaterial } from 'three'
 import { expect, it, vi } from 'vitest'
+import rooms from '../../../src/plugins/rooms'
 import shop from '../../../src/plugins/shop'
 import { nothing } from '../../helpers/fakeApi'
 import { EVEN, ISLAND, sunlit, WINTER, type Sun } from '../../helpers/sunlit'
@@ -11,11 +12,16 @@ function light(hour: number, sun: Sun) {
   const interiors = { current: null as string | null, area: () => ({ x: 0, z: 0, w: 16, d: 16 }), roomAt: () => null, outdoors: true }
   Object.assign(g.api, { interiors: new Proxy(interiors, { get: (t, k) => (k in t ? t[k as never] : nothing) }) })
   Object.assign(g.api.world as object, { setBlock: () => true, blockerAt: () => undefined, pickThrough: () => () => {} })
+  g.load(rooms as never)
   g.load(shop as never)
-  g.registry('shop:dressing').register({ id: 't:lantern', wall: 'north', at: [[3, 2, 0]], model: 't:lantern', lamp: true, stays: true } as never, 'test')
+  g.registry('rooms:dressing').register(
+    { id: 't:lantern', set: 'shop:room', level: 1, wall: 'north', at: [[3, 2, 0]], model: 't:lantern', lamp: true, stays: true } as never,
+    'test',
+  )
   interiors.current = 'shop:room'
   g.events.emit('interior:changed', { id: 'shop:room' })
   systems.shopRoom!({ dt: 0.016 })
+  systems.interiors!({ dt: 0.016 })
   const pools = drawn.filter((o): o is Mesh<never, MeshBasicMaterial> => o instanceof Mesh && o.renderOrder === 3)
   expect(pools).not.toEqual([])
   const pool = pools.at(-1)!

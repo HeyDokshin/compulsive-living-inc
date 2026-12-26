@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Mesh, type Group, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, Color, Mesh, type Group, type Material } from 'three'
 import { leafShadow } from './leafMaterial'
 
 /** A thing that stands where it is put (world units, radians: first leant back by `rotX`, then turned by `rotY`). */
@@ -11,16 +11,52 @@ export interface StillThing {
   rotY?: number
   rotX?: number
   scale?: number
+  /** All of it in this one colour: the shape of a thing that is not here. Such things take one draw, whatever they are made of. */
+  paint?: string
 }
 
 export interface StillPart {
   geo: BufferGeometry
   at: Omit<StillThing, 'model' | 'palette'>
   scale: number
+  /** Which of the things it is of. */
+  thing?: number
 }
 
-/** One geometry of many, each where it stands. They draw with one material, so they have the same attributes. */
-export function mergeStill(parts: readonly StillPart[]): BufferGeometry {
+/** What a shape without its own surface keeps. */
+const BARE = ['position', 'normal', 'color']
+
+/** A crystal is drawn by its facets and keeps no normals; its bare shape gets those of the facets. */
+function faceted(geo: BufferGeometry): BufferGeometry {
+  const out = geo.toNonIndexed()
+  out.computeVertexNormals()
+  out.setIndex(Array.from({ length: out.getAttribute('position').count }, (_, i) => i))
+  return out
+}
+
+/** Only their shapes and colours, whatever they are made of; `thing`: which of the things each corner is of. */
+export function mergeBare(all: readonly StillPart[]): BufferGeometry {
+  const parts = all.map((p) => (p.geo.hasAttribute('normal') ? p : { ...p, geo: faceted(p.geo) }))
+  const out = mergeStill(parts, BARE)
+  const thing = new Float32Array(out.getAttribute('position').count)
+  const color = out.getAttribute('color')
+  const paint = new Color()
+  let from = 0
+  for (const { geo, at, thing: n = 0 } of parts) {
+    const to = from + geo.getAttribute('position').count
+    thing.fill(n, from, to)
+    if (at.paint) {
+      paint.set(at.paint)
+      for (let i = from; i < to; i++) color.setXYZ(i, paint.r, paint.g, paint.b)
+    } else if (!geo.hasAttribute('color')) for (let i = from; i < to; i++) color.setXYZ(i, 1, 1, 1)
+    from = to
+  }
+  out.setAttribute('thing', new BufferAttribute(thing, 1))
+  return out
+}
+
+/** One geometry of many, each where it stands. They draw with one material, so they have the same attributes (or these of them are kept). */
+export function mergeStill(parts: readonly StillPart[], names: readonly string[] = Object.keys(parts[0]!.geo.attributes)): BufferGeometry {
   const out = new BufferGeometry()
   let points = 0
   let corners = 0
@@ -29,12 +65,16 @@ export function mergeStill(parts: readonly StillPart[]): BufferGeometry {
     corners += p.geo.index!.count
   }
   const index = new Uint32Array(corners)
-  for (const name of Object.keys(parts[0]!.geo.attributes)) {
-    const n = parts[0]!.geo.getAttribute(name).itemSize
+  for (const name of names) {
+    const n = parts[0]!.geo.getAttribute(name)?.itemSize ?? 3
     const data = new Float32Array(points * n)
     let o = 0
     for (const { geo, at, scale } of parts) {
-      const a = geo.getAttribute(name)
+      const a = geo.getAttribute(name) as BufferAttribute | undefined
+      if (!a) {
+        o += geo.getAttribute('position').count * n
+        continue
+      }
       const moved = name === 'position'
       const turned = moved || name === 'normal'
       const k = moved ? scale : 1
@@ -81,16 +121,23 @@ export function sortedMesh(geometry: BufferGeometry, material: Material, at: Sti
   return mesh
 }
 
-/** Put them into `group`, one mesh per material (each see-through one by itself); the geometries made go to `merged`. */
+/**
+ * Put them into `group`, one mesh per material (each see-through one by itself); the geometries made go to `merged`.
+ * `plain` draws those in one colour; `own`: all of them, bare, drawn with this instead of their materials.
+ */
 export function addStill(
   group: Group,
   things: readonly StillThing[],
   merged: BufferGeometry[],
   geometryOf: (t: StillThing, cb: (geo: BufferGeometry, scale: number, material: Material) => void) => void,
+  plain: Material,
+  own?: Material,
 ): void {
   const byMaterial = new Map<Material, StillPart[]>()
-  for (const t of things)
+  const bare: StillPart[] = []
+  things.forEach((t, thing) =>
     geometryOf(t, (geo, scale, material) => {
+      if (own || t.paint) return void bare.push({ geo, at: t, scale: scale * (t.scale ?? 1), thing })
       if (material.transparent) {
         group.add(sortedMesh(geo, material, t, scale))
         return
@@ -99,7 +146,15 @@ export function addStill(
       const part = { geo, at: t, scale: scale * (t.scale ?? 1) }
       if (parts) parts.push(part)
       else byMaterial.set(material, [part])
-    })
+    }),
+  )
+  if (bare.length) {
+    const geo = mergeBare(bare)
+    merged.push(geo)
+    const mesh = new Mesh(geo, own ?? plain)
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
   for (const [material, parts] of byMaterial) {
     const geo = mergeStill(parts)
     merged.push(geo)

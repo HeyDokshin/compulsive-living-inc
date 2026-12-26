@@ -14,7 +14,8 @@
  * and en). Nothing is rolled back when the date is moved: a year's festival begins once, a
  * finished one stays finished, and a reward that found the pockets full waits until there is room.
  */
-import { definePlugin, signal, t, z, type Entity, type Signal } from '@sdk'
+import { definePlugin, signal, t, z, type Entity, type Services, type Signal } from '@sdk'
+import { savedNews } from '@shared/savedNews'
 import { playTune } from '@shared/tune'
 import { activities } from './activities'
 import {
@@ -37,6 +38,8 @@ import {
 import { ArcSchema, StepSchema, titleKey, type ArcDef, type ArcStatus, type FestStepDef, type FestivalArcs, type Reward, type Saved } from './defs'
 import { Journal } from './journal'
 import './strings'
+
+type News = Parameters<Services['scenes:play']['tell']>[0]
 
 export type { ArcDef, ArcStatus, FestStepDef, FestivalArcs, Reward, Saved } from './defs'
 
@@ -427,37 +430,33 @@ export default definePlugin({
       },
     })
 
-    // --- scenes: the next one plays when nothing else is going on (kept over a reload) ---------------------
-    let playingScene = false
+    // --- scenes: told by the guest when there is a moment for it (kept over a reload) ----------------------
+    const tell = savedNews((news: News) => api.services.find('scenes:play')?.tell(news), touch)
+    const talesOf = (def: ArcDef) => {
+      const list = () => arcState(def.id).scenes
+      const newsOf = (script: string): News => ({
+        script,
+        topic: 'festivals',
+        teller: def.event,
+        as: 'guest',
+        facts: { what: t('fest.what', { name: t(def.name) }) },
+        stage: () => {
+          const guest = calendar().guest()
+          return guest?.guest?.event === def.event ? { actors: { guest } } : {}
+        },
+      })
+      return () => tell(list, newsOf)
+    }
+    const tales = new Map<ArcDef, () => void>()
     api.systems.add({
       id: 'story',
       phase: 'frame',
       run: () => {
-        if (playingScene) return
         for (let i = 0; i < defs.length; i++) {
           const def = defs[i]!
-          const s = state.value.arcs[def.id]
-          const next = s?.scenes[0]
-          if (!s || !next) continue
-          const sc = api.services.find('scenes:play') ?? null
-          if (!sc || !api.findRegistry('scenes:scripts')?.has(next)) {
-            s.scenes.shift()
-            continue
-          }
-          const busy = !api.control.free
-          if (busy || api.interiors.current !== null) return
-          playingScene = true
-          const guest = calendar().guest()
-          void sc
-            .play(next, guest?.guest?.event === def.event ? { actors: { guest } } : {})
-            .catch((e) => api.log.warn(`festivals scene ${next}:`, e))
-            .finally(() => {
-              playingScene = false
-              const at = s.scenes.indexOf(next)
-              if (at >= 0) s.scenes.splice(at, 1)
-              touch()
-            })
-          return
+          if (!state.value.arcs[def.id]?.scenes.length) continue
+          if (!tales.has(def)) tales.set(def, talesOf(def))
+          tales.get(def)!()
         }
       },
     })

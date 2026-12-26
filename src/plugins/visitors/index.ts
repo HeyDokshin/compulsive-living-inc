@@ -21,6 +21,8 @@ export interface Visitors {
   lead(id: string, to: Cell, near?: number): boolean
   /** Got where they were going (or aren't going anywhere). */
   there(id: string): boolean
+  /** Wanted where they are: told to stay, on their way somewhere, or a scene is playing. */
+  busy(id: string): boolean
   /** They may go about their business again: gone when the player is away and doesn't see. */
   release(id: string): void
   /** Gone at once. */
@@ -56,6 +58,8 @@ const Config = z.object({
   from: z.number().int().min(2).max(30).default(6).meta({ step: 1 }),
   to: z.number().int().min(3).max(40).default(11).meta({ step: 1 }),
   stop: z.number().min(0.8).max(4).default(1.5).meta({ step: 0.05 }),
+  /** The player turns to one who comes from this near (blocks). */
+  noticed: z.number().min(0).max(20).default(5).meta({ label: 'noticed within', step: 0.5 }),
   /** Coming takes no longer than this (s): then they are simply there. */
   hurry: z.number().min(1).max(30).default(7).meta({ label: 'come within (s)', step: 0.5 }),
   /** Leading: waits when the player is this far behind (blocks), goes on when they are this near. */
@@ -63,6 +67,9 @@ const Config = z.object({
   goOnAt: z.number().min(1).max(20).default(4).meta({ label: 'go on at (blocks)', step: 0.5 }),
   /** Seconds between calls to a player who stands far behind. */
   callEvery: z.number().min(1).max(60).default(5).meta({ label: 'call every (s)', step: 0.5 }),
+  /** Told what they came for, they stand a little longer (s) and go, at this pace (blocks/s). */
+  lingers: z.number().min(0).max(60).default(3.5).meta({ label: 'lingers (s)', step: 0.5 }),
+  goSpeed: z.number().min(0.3).max(8).default(2.3).meta({ label: 'go speed', step: 0.1 }),
   /** Gone once this far from the player (blocks) and out of sight. */
   leaveDistance: z.number().min(4).max(60).default(14).meta({ label: 'leave distance', step: 1 }),
   /** How quickly they get going and stop (blocks/s²), how wide they take a corner and slow down to arrive (blocks). */
@@ -90,6 +97,9 @@ const Config = z.object({
   }),
 })
 
+/** How often it is looked who may go (s). */
+const LOOK = 0.5
+
 /** Where a visitor is going. */
 interface Walk {
   path: Cell[]
@@ -99,6 +109,8 @@ interface Walk {
   /** Waits for the player to keep up. */
   lead: boolean
   waiting: boolean
+  /** Comes up to the player, who turns to them. */
+  meets: boolean
   callIn: number
   done: () => void
 }
@@ -116,7 +128,10 @@ export default definePlugin({
     const about = new Map<string, Entity>()
     const staying = new Set<string>()
     const walks = new Map<string, Walk>()
+    /** Those who came up to the player and have not gone off yet: how long they still stand there (s). */
+    const guests = new Map<string, number>()
     const player = () => api.entities.player()
+    const inScene = () => !!api.services.find('scenes:play')?.current.value
 
     const get = (id: string): Entity | undefined => {
       const e = about.get(id)
@@ -135,6 +150,7 @@ export default definePlugin({
     const dismiss = (id: string) => {
       stopWalk(id)
       staying.delete(id)
+      guests.delete(id)
       const e = get(id)
       about.delete(id)
       if (e) api.entities.despawn(e)
@@ -175,7 +191,7 @@ export default definePlugin({
       return yb !== null && Math.abs(yb - api.world.surfaceY(a.x, a.z)) <= 1
     }
     const cellOf = (t: { x: number; z: number }): Cell => ({ x: Math.floor(t.x), z: Math.floor(t.z) })
-    const walk = (id: string, to: Cell, opts: { speed: number; lead: boolean; near: number }): Promise<void> | null => {
+    const walk = (id: string, to: Cell, opts: { speed: number; near: number; lead?: boolean; meets?: boolean }): Promise<void> | null => {
       const e = get(id)
       if (!e?.transform) return null
       stopWalk(id)
@@ -183,7 +199,7 @@ export default definePlugin({
       const path = api.walk.path(cellOf(e.transform), { to, goal, avoid: off, maxNodes: cfg.pathNodes })
       if (!path) return null
       return new Promise((done) => {
-        walks.set(id, { path, v: 0, speed: opts.speed, lead: opts.lead, waiting: false, callIn: cfg.callEvery, done })
+        walks.set(id, { path, v: 0, speed: opts.speed, lead: !!opts.lead, waiting: false, meets: !!opts.meets, callIn: cfg.callEvery, done })
       })
     }
 
@@ -228,8 +244,11 @@ export default definePlugin({
       if (!p || !cfg.people[id]) return null
       const here = get(id)
       const cell = cellOf(p)
-      if (here?.transform && Math.hypot(here.transform.x - p.x, here.transform.z - p.z) <= cfg.stop + 0.5) return here
-      const go = () => walk(id, cell, { speed: cfg.comeSpeed, lead: false, near: cfg.stop })
+      if (here?.transform && Math.hypot(here.transform.x - p.x, here.transform.z - p.z) <= cfg.stop + 0.5) {
+        guests.set(id, cfg.lingers)
+        return here
+      }
+      const go = () => walk(id, cell, { speed: cfg.comeSpeed, meets: true, near: cfg.stop })
       let coming = here && Math.hypot(here.transform!.x - p.x, here.transform!.z - p.z) < cfg.to * 2 ? go() : null
       if (!coming) {
         const from = comeFrom(cell)
@@ -252,7 +271,7 @@ export default definePlugin({
         const at = ringSearch(c.x, c.z, 1, 3, (x, zz) => standY(x, zz) === api.world.surfaceY(c.x, c.z))
         if (at) Object.assign(e.transform, { x: at.x + 0.5, y: api.world.surfaceY(at.x, at.z), z: at.z + 0.5 })
       }
-      e.transform.rotY = face(e, now)
+      guests.set(id, cfg.lingers)
       return e
     }
 
@@ -262,6 +281,7 @@ export default definePlugin({
       come,
       lead: (id, to, near = 0.5) => walk(id, to, { speed: cfg.leadSpeed, lead: true, near }) !== null,
       there: (id) => !walks.has(id),
+      busy: (id) => staying.has(id) || walks.has(id) || inScene(),
       release: (id) => void staying.delete(id),
       dismiss,
     })
@@ -271,7 +291,6 @@ export default definePlugin({
     const pace = { speed: 0, gather: 0, turn: 0, corner: 0, arrive: 0 }
     api.systems.add({
       id: 'walk',
-      outdoors: true,
       phase: 'update',
       run: ({ dt }) => {
         if (!walks.size) return
@@ -288,6 +307,8 @@ export default definePlugin({
             stopWalk(id)
             continue
           }
+          // (only the place being played has ground to walk on)
+          if (api.interiors.roomAt(t.x, t.z) !== api.interiors.current) continue
           if (w.lead && p) {
             const behind = Math.hypot(p.x - t.x, p.z - t.z)
             w.waiting = behind > (w.waiting ? cfg.goOnAt : cfg.waitAt)
@@ -308,6 +329,9 @@ export default definePlugin({
             stopWalk(id)
             continue
           }
+          if (w.meets && p && inScene() && Math.hypot(p.x - t.x, p.z - t.z) < cfg.noticed) {
+            p.rotY = turnBy(p.rotY, Math.atan2(t.x - p.x, t.z - p.z), cfg.turnSpeed * dt)
+          }
           w.v = stroll(t, w.path, w.v, pace, dt)
           t.y += (api.walk.floorAt(t.x, t.z) - t.y) * Math.min(1, dt * 12)
           if (e.biped) e.biped.speed = w.v / cfg.bipedPace
@@ -316,21 +340,32 @@ export default definePlugin({
     })
 
     // --- leaving -----------------------------------------------------------------------------------
-    const busy = () => !!api.services.find('scenes:play')?.current.value
+    /** Off by themselves, out of the picture if there is such a way. */
+    const goOff = (id: string, p: { x: number; z: number }) => {
+      const to = comeFrom(cellOf(p))
+      if (to) void walk(id, to, { speed: cfg.goSpeed, near: 0.5 })
+    }
     let look = 0
     api.systems.add({
       id: 'leave',
       phase: 'frame',
       run: ({ dt }) => {
         if ((look -= dt) > 0) return
-        look = 0.5
-        if (!about.size || busy() || api.interiors.current !== null) return
+        look = LOOK
+        if (!about.size || inScene() || api.interiors.current !== null) return
         const p = player()?.transform
         if (!p) return
         for (const id of about.keys()) {
           const t = get(id)?.transform
-          if (!t || staying.has(id) || walks.has(id)) continue
-          if (Math.hypot(t.x - p.x, t.z - p.z) >= cfg.leaveDistance && !seen(t.x, t.y, t.z)) dismiss(id)
+          if (!t || staying.has(id)) continue
+          const off = Math.hypot(t.x - p.x, t.z - p.z)
+          const left = guests.get(id)
+          if (left === undefined ? off >= cfg.leaveDistance && !walks.has(id) && !seen(t.x, t.y, t.z) : left < 0 && off >= cfg.from && !seen(t.x, t.y, t.z)) {
+            dismiss(id)
+          } else if (left !== undefined && left >= 0 && !walks.has(id)) {
+            guests.set(id, left - LOOK)
+            if (left < LOOK) goOff(id, p)
+          }
         }
       },
     })

@@ -13,7 +13,7 @@ import type { FurLayers } from '../models/skinFur'
 import type { SceneUniforms } from './SceneUniforms'
 import { SHEEN_GLSL } from './sheen'
 import { skinDetail } from './skinDetail'
-import { FACE_GLSL, type SkinFace } from './skinFace'
+import { BROW_GLSL, FACE_GLSL, type SkinFace } from './skinFace'
 import { stylize } from './style'
 
 /** How many detail tiles lie along one of the file's units (a character is about 1.9 of them tall). */
@@ -171,7 +171,7 @@ const LAYER_FRAGMENT = /* glsl */ `
     if (vLayer > vKindA.y + 0.001) discard;
     if (vBindAt.z > uEyeFront) {
       if (length((vBindAt.xy - uEyeR.xy) / uEyeR.zw) < 1.3 || length((vBindAt.xy - uEyeL.xy) / uEyeL.zw) < 1.3) discard;
-      if (uMouth.w > 0.03 && length((vBindAt.xy - uMouth.xy) / uMouth.z) < 1.0) discard;
+      if ((uMouth.w > 0.03 || uMouthShape.z > 0.5) && length((vBindAt.xy - uMouth.xy) / uMouth.z) < 1.0) discard;
     }
     // hairs lean together in tufts
     vec3 tuft = sin(vBindAt.yzx * 41.0) * cos(vBindAt.zxy * 33.0);
@@ -209,8 +209,14 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms.plush, uniforms.fabric, face.uniforms, { uSkinDetail: { value: skinDetail() } }, fur)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 kindA, kindB;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec4 kindA, kindB;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\n' + BROW_GLSL,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal;\ntransformed.y += browLift(position);',
+      )
       .replace(
         '#include <skinnormal_vertex>',
         `#include <skinnormal_vertex>
@@ -224,7 +230,7 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     if (fur)
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
-        '#include <common>\nuniform float uLayers, uGrown, uEyeFront;\nuniform vec4 uEyeR, uEyeL, uMouth;\nvarying float vLayer;',
+        '#include <common>\nuniform float uLayers, uGrown;\nuniform vec4 uMouth;\nvarying float vLayer;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (fur ? 'varying float vLayer;\n' : '') + DECLS)

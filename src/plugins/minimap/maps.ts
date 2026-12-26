@@ -258,6 +258,10 @@ export class Maps {
     return this.island.base
   }
 
+  land(): MapData | null {
+    return this.fit(this.island)
+  }
+
   private sort(): readonly MapMark[] {
     return (this.sorted ??= [...this.marks.all()].sort((a, b) => (a.order ?? 50) - (b.order ?? 50)))
   }
@@ -343,6 +347,3 @@ export class Maps {
     return { foggy: !!view?.fog, inside: !!this.api.interiors.current && !this.api.interiors.outdoors, places }
   }
 }
-
-/** How much the whole interface is enlarged (the theme's --ui-zoom). */
-export const uiZoom = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1

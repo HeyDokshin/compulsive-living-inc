@@ -25,7 +25,7 @@ export function fishGait(id: string) {
 
 // Coordinates are voxel units with the origin on the belly, nose at +X.
 // The wave travels from the shoulders to the tail. Keep the head still at the hook.
-const strokes = {
+export const FISH_STROKES = {
   tail: 'transformed.z += span * tail * tail * (power * sin(beat - 3.7 * tail) + fishBend);',
   ribbon: 'transformed.z += span * smoothstep(.04, .64, tail) * (.74 * power * sin(beat - 8.5 * tail) + fishBend * tail);',
   wings: 'transformed.y += span * power * .48 * wing * wing * sin(beat - tail * 2.4 - wing * 1.7);',
@@ -34,4 +34,4 @@ const strokes = {
   hover: 'transformed.y += span * power * .35 * wing * sin(beat * 2.);',
 }
 
-export const fishStroke = (id: string) => strokes[fishGait(id)]
+export const fishStroke = (id: string) => FISH_STROKES[fishGait(id)]

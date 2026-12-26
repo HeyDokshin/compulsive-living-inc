@@ -15,8 +15,16 @@ export interface FacePose {
   expr: Expression
   /** How shut the eyes are for a blink (0…1). */
   blink: number
-  /** Mouth while talking: 0 shut … 2 open (continuous). */
+  /** Talking, the mouth is what is said: 0 shut … 1 open (continuous), a ring for an "o". */
+  speaks: boolean
   mouth: number
+  round: boolean
+  /** The mouth stays shut whatever the expression (they listen, or have said it). */
+  quiet: boolean
+  /** They look someone in the eyes: glad, they keep them open. */
+  meets: boolean
+  /** How far the brows are up, 0…1. */
+  brow: number
   /** Where the eyes look (-1…1 across, -1…1 up). */
   lookX: number
   lookY: number
@@ -76,7 +84,7 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
     const ey = Y(eyeY) + ly
     let shape: 'open' | 'arc' | 'shut' | 'heart' = 'open'
     if (p.blink > 0.88) shape = 'shut'
-    else if (e === 'happy' || e === 'joy') shape = 'arc'
+    else if ((e === 'happy' && !p.meets) || e === 'joy') shape = 'arc'
     else if (e === 'wink' && side === 1) shape = 'arc'
     else if (e === 'love') shape = 'heart'
     g.strokeStyle = eyeColor
@@ -175,7 +183,7 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
     g.lineWidth = Math.max(1.2, (b ? 0.19 : 0.22) * u)
     for (const side of SIDES) {
       const bx = X(cx + side * (gap + (b ? 0 : 0.06))) + lx * 0.45
-      const by = Y(eyeY) - ry * (b ? b[0] : 1.38) - (e === 'thinking' && side === 1 ? ry * 0.35 : 0)
+      const by = Y(eyeY) - ry * (b ? b[0] : 1.38) - (e === 'thinking' && side === 1 ? ry * 0.35 : 0) - p.brow * ry * 0.3
       if (b) {
         const half = rx * 1.02
         g.beginPath()
@@ -194,22 +202,23 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
     g.globalAlpha = 1
   }
 
-  // mouth
-  if (s.mouth === 'none') return
+  // mouth (a beak has none, but for a small one to speak with)
+  const beak = s.mouth === 'none'
+  if (beak && !(p.speaks && p.mouth > 0.08)) return
   const animalMouth = s.mouth === 'animal'
   const my = Y(num(s.mouthY, 1.8))
   const mx = X(cx)
-  const wide = num(s.mouthWide, 1) * u
+  const wide = num(s.mouthWide, 1) * u * (beak ? 0.8 : 1)
   const dark = str(s.mouthColor, '#6b2f3a')
   const tongue = str(s.tongue, '#ff8fa3')
   g.strokeStyle = dark
   g.lineWidth = Math.max(1, 0.16 * u)
-  const open = p.mouth > 0.08 ? p.mouth : e === 'joy' ? 2 : e === 'surprised' ? 1 : 0
+  const open = p.speaks ? (p.mouth > 0.08 ? p.mouth * 2 : 0) : p.quiet ? 0 : e === 'joy' ? 2 : e === 'surprised' ? 1 : 0
   if (open > 0) {
-    if (e === 'surprised' && p.mouth <= 0.08) {
+    if (p.speaks ? p.round : e === 'surprised') {
       g.fillStyle = dark
       g.beginPath()
-      g.ellipse(mx, my, 0.24 * wide, 0.3 * wide, 0, 0, Math.PI * 2)
+      g.ellipse(mx, my, (0.16 + 0.08 * open) * wide, (0.12 + 0.18 * open) * wide, 0, 0, Math.PI * 2)
       g.fill()
       return
     }

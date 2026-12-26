@@ -8,7 +8,7 @@
   {"id": "workshops:trunk", "name": "Сундук для пряжи", "model": "workshops:trunk", "price": 160, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
   {"id": "workshops:canoe", "name": "Модель лодки", "model": "workshops:canoe", "price": 170, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
   {"id": "workshops:trellis", "name": "Решётка для роз", "model": "workshops:trellis", "price": 180, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
-  {"id": "workshops:arbor", "name": "Беседка «Ива»", "model": "workshops:arbor", "price": 190, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
+  {"id": "workshops:arbor", "name": "Беседка «Ива»", "model": "workshops:arbor", "tall": 1.4, "price": 190, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
   {"id": "workshops:linen", "name": "Рулон полотна", "model": "workshops:linen", "price": 20, "unique": true, "stack": 10, "variants": [{"id": "default"}]},
   {"id": "workshops:cushion", "name": "Подушка с кистями", "model": "workshops:cushion", "price": 110, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
   {"id": "workshops:banner", "name": "Праздничный вымпел", "model": "workshops:banner", "price": 120, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
@@ -28,5 +28,5 @@
   {"id": "workshops:beaker", "name": "Стакан морской пены", "model": "workshops:beaker", "price": 160, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
   {"id": "workshops:lantern", "name": "Фонарь бакенщика", "model": "workshops:lantern", "price": 170, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
   {"id": "workshops:teapot", "name": "Чайник с носиком", "model": "workshops:teapot", "price": 180, "unique": true, "stack": 1, "variants": [{"id": "default"}]},
-  {"id": "workshops:spire", "name": "Башня «Прилив»", "model": "workshops:spire", "price": 190, "unique": true, "stack": 1, "variants": [{"id": "default"}]}
+  {"id": "workshops:spire", "name": "Башня «Прилив»", "model": "workshops:spire", "tall": 1.2, "price": 190, "unique": true, "stack": 1, "variants": [{"id": "default"}]}
 ]

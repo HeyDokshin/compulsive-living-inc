@@ -1,7 +1,9 @@
 // What a neighbour's home looks like inside, by character (`id` = personality). Surfaces are
 // procedural materials tinted with a color; furniture stands on the 6 × 6 floor, cells counted from
 // the back left corner (x to the right, z towards the door; z = -1 hangs on the back wall). Keep
-// the door's column (x 3) free near the front.
+// the door's column (x 3) free near the front. `tent`: the same while they live in one — its cloth (the tent on the island is
+// of it too) and what stands on its 4 × 4 floor (nothing high by the sides; z = -1 at x 1 and 2 hangs on the cloth at the back; the host
+// stands at x 2, z 1). What is stowed under its slopes: rooms.dressing.json5, the set of the same name.
 {
   entries: [
     {
@@ -9,6 +11,10 @@
       wall: { material: 'house:paper_dots', color: '#ffe6c2' },
       wainscot: { material: 'house:panel', color: '#f6e2c4', height: 0.95 },
       floor: { material: 'house:carpet', color: '#e9c9a2' },
+      tent: {
+        cloth: ['#e2b257', '#f3e6c8'],
+        furniture: [{ piece: 'decor:bed', variant: 'birch_yellow', x: 0, z: 0 }, { piece: 'decor:rug_round', variant: 'sun', x: 1, z: 2 }, { piece: 'decor:cloud_chair', variant: 'cream', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:coffee_table', variant: 'natural', x: 3, z: 0 }, { piece: 'decor:teapot', variant: 'white', x: 3, z: 0 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'birch_yellow', x: 0, z: 0 },
         { piece: 'decor:rug_round', variant: 'sun', x: 2, z: 2 },
@@ -23,6 +29,10 @@
       id: 'villagers:sporty',
       wall: { material: 'house:paper_stripes', color: '#d6eee2' },
       floor: { material: 'house:tiles', color: '#eef2f4' },
+      tent: {
+        cloth: ['#4f9c8c', '#f3e6c8'],
+        furniture: [{ piece: 'decor:bed', variant: 'white_blue', x: 0, z: 0 }, { piece: 'decor:rug_square', variant: 'blue', x: 1, z: 2 }, { piece: 'decor:low_bench', variant: 'natural', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:crate', variant: 'natural', x: 3, z: 0 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'white_blue', x: 0, z: 0 },
         { piece: 'decor:rug_square', variant: 'blue', x: 2, z: 2 },
@@ -38,6 +48,10 @@
       wall: { material: 'house:paper_flowers', color: '#f8d6df' },
       wainscot: { material: 'house:panel', color: '#fbf1f2', height: 0.95 },
       floor: { material: 'house:parquet', color: '#9a6a48' },
+      tent: {
+        cloth: ['#d98aa6', '#fbf1ea'],
+        furniture: [{ piece: 'decor:bed', variant: 'white_pink', x: 0, z: 0 }, { piece: 'decor:rug_round', variant: 'pink', x: 1, z: 2 }, { piece: 'decor:cloud_chair', variant: 'pink', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:table', variant: 'white_cherry', x: 3, z: 0 }, { piece: 'decor:vase', variant: 'pink', x: 3, z: 0 }, { piece: 'decor:painting', variant: 'gold', x: 2, z: -1 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'white_pink', x: 0, z: 0 },
         { piece: 'decor:rug_round', variant: 'pink', x: 2, z: 2 },
@@ -53,6 +67,10 @@
       wall: { material: 'house:paper_stripes', color: '#d2e6f8' },
       wainscot: { material: 'house:panel', color: '#f3f7fb', height: 0.95 },
       floor: { material: 'house:carpet', color: '#cfe6f0' },
+      tent: {
+        cloth: ['#8fa9e0', '#f3f1ea'],
+        furniture: [{ piece: 'decor:bed', variant: 'blue_lilac', x: 0, z: 0 }, { piece: 'decor:rug_round', variant: 'mint', x: 1, z: 2 }, { piece: 'decor:pouf', variant: 'oak_blue', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:table', variant: 'birch_blue', x: 3, z: 0 }, { piece: 'decor:vase', variant: 'blue', x: 3, z: 0 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'blue_lilac', x: 0, z: 0 },
         { piece: 'decor:rug_round', variant: 'mint', x: 2, z: 2 },
@@ -67,6 +85,10 @@
       id: 'villagers:cheerful',
       wall: { material: 'house:paper_dots', color: '#fff0b0' },
       floor: { material: 'core:planks', color: '#ffffff' },
+      tent: {
+        cloth: ['#e8735a', '#ffe9a8'],
+        furniture: [{ piece: 'decor:bed', variant: 'yellow_red', x: 0, z: 0 }, { piece: 'decor:rug_square', variant: 'red', x: 1, z: 2 }, { piece: 'decor:pouf', variant: 'yellow', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:table', variant: 'yellow_green', x: 3, z: 0 }, { piece: 'decor:books', variant: 'default', x: 3, z: 0 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'yellow_red', x: 0, z: 0 },
         { piece: 'decor:rug_square', variant: 'red', x: 2, z: 2 },
@@ -81,6 +103,10 @@
       id: 'villagers:grumpy',
       wall: { material: 'house:logs', color: '#c99560' },
       floor: { material: 'house:parquet', color: '#6e4a32' },
+      tent: {
+        cloth: ['#8a7a5a', '#e4d7b8'],
+        furniture: [{ piece: 'decor:bed', variant: 'ebony_grey', x: 0, z: 0 }, { piece: 'decor:rug_square', variant: 'green', x: 1, z: 2 }, { piece: 'decor:hearth_chair', variant: 'ebony_red', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:chest', variant: 'ebony_iron', x: 3, z: 0 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'ebony_grey', x: 0, z: 0 },
         { piece: 'decor:rug_square', variant: 'green', x: 2, z: 2 },
@@ -96,6 +122,10 @@
       id: 'villagers:caring',
       wall: { material: 'house:paper_flowers', color: '#e6f2d8' },
       floor: { material: 'core:planks', color: '#ffffff' },
+      tent: {
+        cloth: ['#8fb36a', '#f3e6c8'],
+        furniture: [{ piece: 'decor:bed', variant: 'cherry_green', x: 0, z: 0 }, { piece: 'decor:rug_round', variant: 'sun', x: 1, z: 2 }, { piece: 'decor:flower_pot', variant: 'clay', x: 3, z: 3 }, { piece: 'decor:table', variant: 'cherry_birch', x: 3, z: 0 }, { piece: 'decor:teapot', variant: 'mint', x: 3, z: 0 }, { piece: 'decor:stool', variant: 'natural', x: 3, z: 1 }, { piece: 'decor:painting', variant: 'oak', x: 2, z: -1 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'cherry_green', x: 0, z: 0 },
         { piece: 'decor:rug_round', variant: 'sun', x: 2, z: 2 },
@@ -111,6 +141,10 @@
       id: 'villagers:bookish',
       wall: { material: 'house:brick', color: '#d88a70' },
       floor: { material: 'house:parquet', color: '#9a6a48' },
+      tent: {
+        cloth: ['#a8604e', '#efe0c4'],
+        furniture: [{ piece: 'decor:bed', variant: 'walnut_navy', x: 0, z: 0 }, { piece: 'decor:rug_square', variant: 'red', x: 1, z: 2 }, { piece: 'decor:hearth_chair', variant: 'dark', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:table', variant: 'cherry_walnut', x: 3, z: 0 }, { piece: 'decor:books', variant: 'default', x: 3, z: 0 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'walnut_navy', x: 0, z: 0 },
         { piece: 'decor:bookshelf', variant: 'natural', x: 4, z: 0 },
@@ -127,6 +161,10 @@
       wall: { material: 'house:paper_flowers', color: '#f2ead8' },
       wainscot: { material: 'house:panel', color: '#e8f0e0', height: 0.9 },
       floor: { material: 'house:carpet', color: '#d8e8c8' },
+      tent: {
+        cloth: ['#a9c9a0', '#f6f1e2'],
+        furniture: [{ piece: 'decor:bed', variant: 'mint_cream', x: 0, z: 0 }, { piece: 'decor:rug_round', variant: 'mint', x: 1, z: 2 }, { piece: 'decor:chair', variant: 'white', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:table', variant: 'white_mint', x: 3, z: 0 }, { piece: 'decor:mushroom_lamp', variant: 'cream', x: 3, z: 0 }, { piece: 'decor:flower_pot', variant: 'white', x: 3, z: 3 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'mint_cream', x: 0, z: 0 },
         { piece: 'decor:rug_round', variant: 'mint', x: 2, z: 2 },
@@ -142,6 +180,10 @@
       id: 'villagers:foodie',
       wall: { material: 'house:paper_stripes', color: '#ffe2c8' },
       floor: { material: 'house:tiles', color: '#fff4e6' },
+      tent: {
+        cloth: ['#d98f4a', '#f3e6c8'],
+        furniture: [{ piece: 'decor:bed', variant: 'cherry_yellow', x: 0, z: 0 }, { piece: 'decor:rug_square', variant: 'red', x: 1, z: 2 }, { piece: 'decor:table', variant: 'birch_cherry', x: 3, z: 1 }, { piece: 'decor:teapot', variant: 'white', x: 3, z: 1 }, { piece: 'decor:crate', variant: 'green', x: 3, z: 3 }, { piece: 'decor:stool', variant: 'natural', x: 3, z: 2 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'cherry_yellow', x: 0, z: 0 },
         { piece: 'decor:table', variant: 'birch_cherry', x: 3, z: 2 },
@@ -157,6 +199,10 @@
       id: 'villagers:adventurer',
       wall: { material: 'house:logs', color: '#e8c89a' },
       floor: { material: 'house:parquet', color: '#c99566' },
+      tent: {
+        cloth: ['#5f8f5a', '#eadfba'],
+        furniture: [{ piece: 'decor:bed', variant: 'driftwood_navy', x: 0, z: 0 }, { piece: 'decor:rug_square', variant: 'green', x: 1, z: 2 }, { piece: 'decor:chest', variant: 'walnut_copper', x: 3, z: 0 }, { piece: 'decor:stool', variant: 'natural', x: 3, z: 2 }, { piece: 'decor:wall_shelf', variant: 'default', x: 2, z: -1 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'driftwood_navy', x: 0, z: 0 },
         { piece: 'decor:chest', variant: 'walnut_copper', x: 5, z: 0 },
@@ -171,6 +217,10 @@
       wall: { material: 'house:paper_dots', color: '#efe4fa' },
       wainscot: { material: 'house:panel', color: '#fffaf4', height: 1.0 },
       floor: { material: 'house:parquet', color: '#e8cfa8' },
+      tent: {
+        cloth: ['#a98ad0', '#fbf0dc'],
+        furniture: [{ piece: 'decor:bed', variant: 'pink_lilac', x: 0, z: 0 }, { piece: 'decor:rug_round', variant: 'sun', x: 1, z: 2 }, { piece: 'decor:armchair', variant: 'blue', x: 3, z: 2, rot: -1.5708 }, { piece: 'decor:table', variant: 'white_pink', x: 3, z: 0 }, { piece: 'decor:mushroom_lamp', variant: 'red', x: 3, z: 0 }, { piece: 'decor:painting', variant: 'gold', x: 2, z: -1 }, { piece: 'decor:painting', variant: 'oak', x: 1, z: -1 }],
+      },
       furniture: [
         { piece: 'decor:bed', variant: 'pink_lilac', x: 0, z: 0 },
         { piece: 'decor:rug_round', variant: 'sun', x: 2, z: 2 },
