@@ -47,6 +47,8 @@ const between = (a: Point, b: Point, t: number): Point => ({
 })
 /** Halvings by which the edge of a mark is found between two points. */
 const HALVES = 6
+/** More than there are colours in a palette. */
+const COLOURS = 128
 
 export class FishSheets {
   readonly out: FishGeometry = { position: [], normal: [], colorIndex: [], index: [], tone: [], blend: { with: [], share: [] } }
@@ -99,9 +101,10 @@ export class FishSheets {
       if (k === undefined) keys.set(id, (k = paint(at(id)) ?? 0))
       return k
     }
-    const made = new Map<string, number>()
-    const put = (name: string | number, p: Point, key: number) => {
-      const id = `${name}|${key}`
+    const made = new Map<number, number>()
+    /** A point as a corner of this colour, once: by its number, or its edge's. */
+    const put = (name: number, p: Point, key: number) => {
+      const id = name * COLOURS + key
       let i = made.get(id)
       if (i === undefined) {
         const to = !key && p.up > p.down ? dye.up : dye.down
@@ -110,10 +113,11 @@ export class FishSheets {
       }
       return i
     }
-    const crossings = new Map<string, Point>()
-    const cut = (a: number, b: number): { name: string; at: Point } => {
+    const all = wide * (2 * rows.length - 1)
+    const crossings = new Map<number, Point>()
+    const cut = (a: number, b: number): { name: number; at: Point } => {
       const [from, to] = a < b ? [a, b] : [b, a]
-      const name = `${from}-${to}`
+      const name = (from + 1) * all + to
       let edge = crossings.get(name)
       if (!edge) {
         const [p, q, k] = [at(from), at(to), keyAt(from)]
@@ -140,7 +144,7 @@ export class FishSheets {
           [c, bc, ca],
         ] as const) {
           const k = keyAt(id)
-          const m = put(`${a},${b},${c}`, middle, k)
+          const m = this.vertex(middle.p, middle.n, k || dye.own, middle.tone)
           this.face(own(id), put(one.name, one.at, k), m)
           this.face(own(id), m, put(two.name, two.at, k))
         }

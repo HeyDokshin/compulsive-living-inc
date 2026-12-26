@@ -170,8 +170,8 @@ export function insectBones(def: InsectDef): InsectBone[] {
   return out
 }
 
-/** Build it; `chars` are the palette's characters in order. */
-export function buildInsect(def: InsectDef, chars: readonly string[]): InsectGeometry {
+/** Build it; `chars` are the palette's characters in order, `fine` how close the points of its hulls lie. */
+export function buildInsect(def: InsectDef, chars: readonly string[], fine = 1): InsectGeometry {
   const bones = insectBones(def)
   const boneOf = new Map(bones.map((b, i) => [b.name, i]))
   const out: InsectGeometry = { position: [], normal: [], colorIndex: [], index: [], tone: [], skinIndex: [], skinWeight: [], bones }
@@ -354,14 +354,14 @@ export function buildInsect(def: InsectDef, chars: readonly string[]): InsectGeo
     }
 
     const big = Math.max(h.wide, h.up, down)
-    const rows = Math.round(clamp(7 + long * 0.5, 8, 20))
+    const rows = Math.round(clamp(7 + long * 0.5, 8, 20) * fine)
     const lines = new Set<number>()
     for (let i = 0; i <= rows; i++) lines.add(((1 - Math.cos((Math.PI * i) / rows)) / 2) ** (1 / warp))
     for (const b of h.bands) lines.add(b.from).add(b.to)
     for (const [where] of h.rings) for (const k of [-1.8, -0.9, -0.35, 0, 0.35, 0.9, 1.8]) lines.add(clamp(where + k * GROOVE.wide, 0, 1))
     const across = new Set<number>()
     const [a0, a1] = shell ? [shell.from, shell.to] : [-180, 180]
-    const around = Math.round(clamp(9 + big * 2, 10, 30) * ((a1 - a0) / 360) + (shell ? 3 : 0))
+    const around = Math.round(clamp(9 + big * 2, 10, 30) * fine * ((a1 - a0) / 360) + (shell ? 3 : 0))
     for (let i = 0; i <= around; i++) across.add(a0 + ((a1 - a0) * i) / around)
     if (shell) for (const e of EDGE) across.add(a0 + e * 14).add(a1 - e * 14)
     const marks = [...h.stripes.flatMap((b) => [b.from, b.to]), ...(h.under ? [h.under.from] : [])]

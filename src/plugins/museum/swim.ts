@@ -1,7 +1,7 @@
 /**
  * How a fish goes round in its tank (pure, tested in tests/plugins/museum/swim.test.ts): along an oval about its own cells,
  * at an even pace, so it turns gently at the ends; the oval is drawn in until no part of it, nose or tail, comes near the
- * glass. It never leaves the water and never stops short; meeting another it goes over or under it.
+ * glass. It never leaves the water and never stops short. Who swims where, so that none meets another, is in `lanes.ts`.
  */
 import type { Box } from './forms'
 
@@ -24,14 +24,23 @@ export interface Lane {
   /** How low and how high its belly may go. */
   low: number
   top: number
-  /** Blocks a second, one way round or the other. */
+  /** Blocks a second (0: it hangs still); 1 or −1, round which way. */
   pace: number
+  way: number
+  /** Those on one oval glide and push on together. */
+  glide: number
+  /** Where on its oval it is at first (blocks from the oval's +x end), and how far it falls behind and catches up. */
+  start: number
+  drift: number
   phase: number
+  /** The angle on the oval at every `ROUND`th of the way round it, and how long the whole way is (blocks). */
+  turns: Float32Array
+  round: number
 }
 
 /** Where a fish is; kept by its owner and written over. */
 export interface Swimmer {
-  /** How far round its oval it has come (radians), and the beat of its tail. */
+  /** How far round its oval it is (radians), and the beat of its tail. */
   at: number
   beat: number
   x: number
@@ -40,13 +49,10 @@ export interface Swimmer {
   /** The way its nose points (radians round y, 0: +x), and how it bends to that side. */
   yaw: number
   bend: number
-  /** How far over or under its road it is, letting others by; how hard it is pushed there, how fast it goes there. */
-  lift: number
-  push: number
-  rise: number
 }
 
 const ROUND = 48
+const TWO_PI = 2 * Math.PI
 /** The gap it keeps from the glass, the bed and the surface (blocks). */
 export const GAP = 0.05
 
@@ -95,7 +101,7 @@ const TRIES = 14
 export function laneFor(wish: LaneWish, size: FishSize, box: Box): Lane {
   const alongX = box.x1 - box.x0 >= box.z1 - box.z0
   const middle = { x: (box.x0 + box.x1) / 2, z: (box.z0 + box.z1) / 2 }
-  const lane: Lane = { ...middle, a: TIGHT, b: TIGHT, y: 0, bob: 0, low: 0, top: 0, pace: wish.pace, phase: wish.phase }
+  const lane = { ...middle, a: TIGHT, b: TIGHT }
   // the biggest oval that keeps it off the glass, its ends no sharper than it can turn
   const sharp = Math.min(TIGHT, Math.abs(wish.pace) / TURN)
   const [mostA, mostB] = [(box.x1 - box.x0) / 2, (box.z1 - box.z0) / 2].map((half, i) => (alongX === !i ? Math.min(half, wish.roam) : half)) as [number, number]
@@ -112,92 +118,77 @@ export function laneFor(wish: LaneWish, size: FishSize, box: Box): Lane {
       Object.assign(lane, own)
     }
   const [low, top] = [box.y0 + GAP, box.y1 - GAP - size.high]
-  lane.low = low
-  lane.top = Math.max(low, top)
-  lane.bob = Math.min(0.05, Math.max(0, (top - low) / 4))
-  lane.y = low + lane.bob + Math.max(0, top - low - 2 * lane.bob) * wish.level
-  return lane
+  const bob = Math.min(0.05, Math.max(0, (top - low) / 4))
+  return {
+    ...lane,
+    low,
+    top: Math.max(low, top),
+    bob,
+    y: low + bob + Math.max(0, top - low - 2 * bob) * wish.level,
+    pace: Math.abs(wish.pace),
+    way: wish.pace < 0 ? -1 : 1,
+    glide: wish.phase * 3,
+    start: 0,
+    drift: 0,
+    phase: wish.phase,
+    ...paced(lane.a, lane.b),
+  }
 }
 
-const TWO_PI = 2 * Math.PI
+/** The steps the way round an oval is measured in, for each of its `ROUND`ths. */
+const FINE = 16
 
-/** Another `dt` seconds along its road. `way`: 1 or −1, round which way. */
+/** An oval by the way gone round it, not by the angle. */
+function paced(a: number, b: number): { turns: Float32Array; round: number } {
+  const steps = ROUND * FINE
+  const gone = [0]
+  for (let i = 1; i <= steps; i++) {
+    const t = ((i - 0.5) / steps) * TWO_PI
+    gone.push(gone[i - 1]! + (Math.hypot(a * Math.sin(t), b * Math.cos(t)) * TWO_PI) / steps)
+  }
+  const round = gone[steps]!
+  const turns = new Float32Array(ROUND + 1)
+  for (let n = 1, i = 0; n < ROUND; n++) {
+    const want = (round * n) / ROUND
+    while (gone[i + 1]! < want) i++
+    turns[n] = ((i + (want - gone[i]!) / (gone[i + 1]! - gone[i]!)) / steps) * TWO_PI
+  }
+  turns[ROUND] = TWO_PI
+  return { turns, round }
+}
+
+/** The angle at which one is that has gone so far round (blocks). */
+export function angleAt(lane: Pick<Lane, 'turns' | 'round'>, gone: number): number {
+  const at = (((gone / lane.round) % 1) + 1) % 1
+  const n = Math.min(ROUND - 1, Math.floor(at * ROUND))
+  return lane.turns[n]! + (lane.turns[n + 1]! - lane.turns[n]!) * (at * ROUND - n)
+}
+
+/** How it glides and pushes on again: the even part of its pace, the changing one, how fast it changes; how fast one falls behind and catches up. */
+const EVEN = 0.78
+const PUSHES = 0.22
+const PULSE = 0.7
+const LAG = 0.23
+
+/** It may fall behind by so much (blocks) and never stop. */
+export const mostDrift = (pace: number): number => ((EVEN - PUSHES) * 0.6 * pace) / LAG
+
+/** Where it is on its road at this `time`, `dt` seconds after the last one. */
 export function swim(s: Swimmer, lane: Lane, long: number, dt: number, time: number): void {
-  const way = lane.pace < 0 ? -1 : 1
-  // it glides and pushes on again
-  const pace = Math.abs(lane.pace) * (0.78 + 0.22 * Math.sin(time * 0.7 + lane.phase * 3))
+  const pulse = PULSE * time + lane.glide
+  const lag = LAG * time + lane.phase * 7
+  const pace = lane.pace * (EVEN + PUSHES * Math.sin(pulse)) + lane.drift * LAG * Math.cos(lag)
+  const gone = lane.pace * (EVEN * time - (PUSHES / PULSE) * Math.cos(pulse)) + lane.drift * Math.sin(lag)
+  s.at = angleAt(lane, lane.start + lane.way * gone)
   const [sin, cos] = [Math.sin(s.at), Math.cos(s.at)]
-  const road = Math.max(0.02, Math.hypot(lane.a * sin, lane.b * cos))
-  s.at = (s.at + (way * pace * dt) / road + TWO_PI) % TWO_PI
-  const [ds, dc] = [Math.sin(s.at), Math.cos(s.at)]
-  const dx = -lane.a * ds * way
-  const dz = lane.b * dc * way
-  s.x = lane.x + lane.a * dc
-  s.z = lane.z + lane.b * ds
-  s.y = Math.min(lane.top, Math.max(lane.low, lane.y + lane.bob * Math.sin(time * 0.5 + lane.phase * 5) + s.lift))
+  const dx = -lane.a * sin * lane.way
+  const dz = lane.b * cos * lane.way
+  s.x = lane.x + lane.a * cos
+  s.z = lane.z + lane.b * sin
+  s.y = Math.min(lane.top, Math.max(lane.low, lane.y + lane.bob * Math.sin(time * 0.5 + lane.phase * 5)))
   s.yaw = Math.atan2(-dz, dx)
   // how sharply the road turns here, for a fish this long
   const curve = (lane.a * lane.b) / Math.max(1e-4, Math.hypot(dx, dz) ** 3)
-  s.bend = -way * Math.min(0.32, curve * long * 0.35)
+  s.bend = -lane.way * Math.min(0.32, curve * long * 0.35)
   s.beat = (s.beat + dt * (2.2 + (pace / Math.max(0.2, long)) * 9)) % (TWO_PI * 64)
-}
-
-/** Fish mind each other from this far (blocks), leave this much between them, rise or sink no faster than this (blocks a second); how soon they push off, come back and change their mind (1/s). */
-const MIND = 0.25
-const BETWEEN = 0.03
-const RISE = 0.6
-const PUSH = 24
-const BACK = 0.1
-const EASE = 8
-
-const clamp = (v: number, most: number) => (v < -most ? -most : v > most ? most : v)
-
-/** How far apart two fish are as seen from above, each a line from nose to tail. */
-function apart(a: Swimmer, b: Swimmer, la: number, lb: number): number {
-  const ax = Math.cos(a.yaw)
-  const az = -Math.sin(a.yaw)
-  const bx = Math.cos(b.yaw)
-  const bz = -Math.sin(b.yaw)
-  const dx = b.x - a.x
-  const dz = b.z - a.z
-  const along = ax * bx + az * bz
-  const da = dx * ax + dz * az
-  const db = dx * bx + dz * bz
-  const cross = 1 - along * along
-  let s = cross > 1e-4 ? clamp((da - along * db) / cross, la) : 0
-  const t = clamp(along * s - db, lb)
-  s = clamp(along * t + da, la)
-  return Math.hypot(dx + bx * t - ax * s, dz + bz * t - az * s)
-}
-
-/** Those of one tank (their numbers) let each other by, over and under; call it after they swam. */
-export function giveWay(tank: readonly number[], fish: readonly Swimmer[], lanes: ReadonlyArray<Lane | null>, sizes: readonly FishSize[], dt: number): void {
-  for (const i of tank) fish[i]!.push = 0
-  for (let m = 1; m < tank.length; m++) {
-    const a = fish[tank[m]!]!
-    const sa = sizes[tank[m]!]!
-    for (let n = 0; n < m; n++) {
-      const b = fish[tank[n]!]!
-      const sb = sizes[tank[n]!]!
-      const reach = (sa.long + sb.long) / 2 + MIND
-      if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) continue
-      const over = a.y + sa.high / 2 - b.y - sb.high / 2
-      const short = (sa.high + sb.high) / 2 + BETWEEN - Math.abs(over)
-      if (short <= 0) continue
-      const near = 1 - (apart(a, b, sa.long * 0.45, sb.long * 0.45) - (sa.wide + sb.wide) * 0.4) / MIND
-      if (near <= 0) continue
-      const push = (over < 0 ? -1 : 1) * short * Math.min(1, near)
-      // (the smaller one makes more room)
-      const share = sb.long / (sa.long + sb.long)
-      a.push += push * share
-      b.push -= push * (1 - share)
-    }
-  }
-  for (const i of tank) {
-    const s = fish[i]!
-    const lane = lanes[i]
-    if (!lane) continue
-    s.rise += (clamp(s.push * PUSH - s.lift * BACK, RISE) - s.rise) * Math.min(1, dt * EASE)
-    s.lift = Math.min(lane.top - lane.y, Math.max(lane.low - lane.y, s.lift + s.rise * dt))
-  }
 }

@@ -33,8 +33,11 @@ export function buildFish(def: FishDef, chars: readonly string[], fine = 1): Fis
   body.build(sheets, colorOf, fine)
   for (const f of def.fins) buildFin(f, body, sheets, colorOf, fine)
   for (const e of def.eyes) body.eye(e, sheets, colorOf, fine)
-  if (def.hulls.length || def.tubes.length)
-    sheets.take(buildInsect({ size: [0, 0, 0], bones: [], hulls: def.hulls, tubes: def.tubes, legs: [], feelers: [] }, chars))
+  if (def.hulls.length || def.tubes.length) {
+    const less = 0.4 + 0.6 * fine
+    const tubes = def.tubes.map((t) => ({ ...t, sides: Math.max(4, Math.round(t.sides * less)), steps: Math.ceil(t.steps * fine) }))
+    sheets.take(buildInsect({ size: [0, 0, 0], bones: [], hulls: def.hulls, tubes, legs: [], feelers: [] }, chars, less))
+  }
   const { out } = sheets
   const low = [Infinity, Infinity, Infinity]
   const high = [-Infinity, -Infinity, -Infinity]
