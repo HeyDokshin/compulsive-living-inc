@@ -37,6 +37,8 @@ export interface ShotInput {
   turn: number
   /** The screen's width / height now (a phone held upright is below 1). */
   aspect: number
+  /** How much lower it looks (blocks): the faces rise over the words, which take half of a low screen. */
+  low: number
   lens: Lens
   cfg: ShotSettings
 }
@@ -79,7 +81,7 @@ export function shotFor(i: ShotInput): Shot {
   out.z = i.pz + dz / 2
   const down = Math.min(i.py, i.ny)
   const rise = Math.abs(i.py - i.ny)
-  out.y = down + rise * RISE + c.focus
+  out.y = down + rise * RISE + c.focus - i.low
   out.pitch = c.pitch
   // the frame's height is what zoom sets: a screen narrower than the shot is composed for takes it wider
   out.zoom = (c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * Math.min(1, i.aspect / Math.max(0.1, c.aspect))) / (1 + rise * c.steep)

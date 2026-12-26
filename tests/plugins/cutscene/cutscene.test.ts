@@ -4,7 +4,7 @@ import { angleDiff, cheatTo, shotFor, standOff, type ShotInput } from '../../../
 
 const cfg = { zoom: 7, fit: 2, pitch: 15, focus: 1, aspect: 1.3, steep: 0.45, clipMargin: 0.9 }
 const lens = { half: 12, spread: Math.tan((11 * Math.PI) / 180) }
-const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 16 / 9, lens, cfg }
+const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 16 / 9, low: 0, lens, cfg }
 /** Unit vector from the shot's focus to the camera. */
 const camDir = (yaw: number) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)] as const
 
@@ -38,6 +38,9 @@ describe('conversation close-up', () => {
   it('widens on a screen narrower than the shot is composed for (a phone held upright)', () => {
     expect(shotFor({ ...base, aspect: 1.3 }).zoom).toBeCloseTo(7)
     expect(shotFor({ ...base, aspect: 0.65 }).zoom).toBeCloseTo(3.5)
+    // a phone on its side: the words take half of the picture, so it looks lower and the faces rise
+    const usual = shotFor(base).y
+    expect(shotFor({ ...base, low: 0.3 }).y).toBeCloseTo(usual - 0.3)
   })
 
   it('never cuts away either of the two, however far apart they stand', () => {

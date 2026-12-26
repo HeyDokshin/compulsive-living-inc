@@ -74,6 +74,8 @@ const Config = z.object({
   pitch: z.number().min(2).max(60).default(12).meta({ step: 1 }),
   /** The camera looks at this height above the feet (blocks): the faces stand over the words. */
   focus: z.number().min(0).max(3).default(0.72).meta({ step: 0.02 }),
+  /** On a screen no higher than this (CSS pixels: a phone on its side) the words take half of it: it looks so much lower (blocks). */
+  low: z.object({ height: z.number().min(0).max(1000).default(540), by: z.number().min(0).max(1).default(0.34) }).prefault({}),
   /** The screen shape (width / height) the two-shot is composed for: on a narrower one (a phone upright) it widens. */
   aspect: z.number().min(0.3).max(3).default(1.3).meta({ step: 0.05 }),
   /** One stands (or sits) higher than the other: the shot widens by this share for a block of that. */
@@ -341,7 +343,7 @@ export default definePlugin({
     const p0 = new T.Vector3()
     const n0 = new T.Vector3()
     const lens = { half: 1, spread: 1 }
-    const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, lens, cfg }
+    const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, low: 0, lens, cfg }
     const hiding = clearView(api, () => cfg.eyeHeight)
     const hidden = (s: ReturnType<typeof shotFor>) => hiding(s, n0, p0)
     /** The shot of these two is taken: it stays as it is… */
@@ -419,6 +421,7 @@ export default definePlugin({
           input.ny = n0.y
           input.nz = n0.z
           input.aspect = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
+          input.low = typeof window !== 'undefined' && window.innerHeight <= cfg.low.height ? cfg.low.by : 0
           // sides are chosen against the view the conversation started from (the shot moves the view)
           input.viewYaw = startYaw
           const c = api.engineConfig.camera

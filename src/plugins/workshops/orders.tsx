@@ -45,7 +45,7 @@ export function Orders(d: PageProps) {
               key={x.recipe}
               icon={picture(x, 40)}
               name={t(pieceName(api, x.recipe))}
-              mark={a.orders.includes(x.recipe) ? <ui.Icon name="check" size={22} /> : submit(a, x) !== a && <ui.Badge hot>{t('Готово')}</ui.Badge>}
+              mark={a.orders.includes(x.recipe) ? <ui.Icon name="check" size={22} /> : submit(a, x) !== a && <ui.Badge hot>!</ui.Badge>}
               dim={a.orders.includes(x.recipe)}
               chosen={i === at}
               onChoose={() => setAt(i)}
