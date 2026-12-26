@@ -39,7 +39,8 @@ export function setupLooking(
       if (s?.artifact) return s.here ? t('mus.artifact_look', { name: t(s.artifact.def.title) }) : t('mus.artifact_empty')
       if (s?.thematic) return t(s.here ? 'Экспозиция: {name}' : 'Витрина: {name}', { name: t(s.thematic.title) })
       if (s?.archive && s.species) return t('Архив: {name}', { name: t(s.species.name) })
-      return s?.here && s.species ? t('Посмотреть: {name}', { name: t(s.species.name) }) : t('Пустая витрина')
+      if (!s?.species) return t('Пустая витрина')
+      return s.here ? t('Посмотреть: {name}', { name: t(s.species.name) }) : t('Тут кого-то ждут')
     },
     when: (ctx) => opts.inside() && !!opts.at(ctx.x, ctx.z),
     run: (ctx) => {

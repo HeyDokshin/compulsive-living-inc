@@ -274,7 +274,7 @@ def tools():
 
 def velvet():
     return model('museum:velvet', {'p': '#a07aa8', 'q': '#e8cf8a'}, {'p': 'cloth', 'q': 'cloth'},
-                 [cushion('p', (0, 0, 0), (12, 2, 11), corner=2.4, puff=.3, dent=.35, piping='q'), *[group(tube('q', ((0, .7, 0), (1, .4, 0), (1.5, -.2, 0)), .2, sides=5), at=(x, .3, z), turn=(0, a, 0)) for x, z, a in ((5.8, 5.2, -45), (-5.8, 5.2, -135), (5.8, -5.2, 45), (-5.8, -5.2, 135))]], note=NOTE)
+                 [cushion('p', (0, 0, 0), (12, 2, 11), corner=2.4, puff=.3, dent=.35, piping='q'), *[group(tube('q', ((0, .7, 0), (.35, .4, 0), (.45, -.2, 0)), .24, sides=5), at=(x, .3, z), turn=(0, a, 0)) for x, z, a in ((5.3, 4.8, -45), (-5.3, 4.8, -135), (5.3, -4.8, 45), (-5.3, -4.8, 135))]], note=NOTE)
 
 
 def wall_map():
