@@ -203,7 +203,7 @@ for (const lang of ['ru', 'en'] as const)
           const exhibit = async () => {
             await click(/^Выставки|^Exhibitions/)
             // (each show, and the study with the project)
-            for (const name of [...b.shows.map((s) => t(s.name)), lang === 'en' ? 'Showcase' : 'Витрина']) {
+            for (const name of [...b.shows.map((s) => t(s.name)), lang === 'en' ? 'Display case' : 'Витрина']) {
               await choose('cl-cells', name)
               await click(/^Открыть выставку|^Open museum display/)
             }
