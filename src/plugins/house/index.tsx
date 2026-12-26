@@ -521,19 +521,7 @@ export default definePlugin({
       // from where one is along the way, wherever beside it one came from
       const { beside, dir } = way.steps
       const s = (t.x - a.x - beside.x - 0.5) * dir.x + (t.z - a.z - beside.z - 0.5) * dir.z
-      climb = {
-        who,
-        to,
-        room,
-        steps: way.steps,
-        s: Math.max(0, s),
-        from: { x: t.x, y: t.y, z: t.z },
-        near: 0,
-        pace: 0,
-        arriving: false,
-        heard: 0,
-        unlock: take(),
-      }
+      climb = { who, to, room, from: { ...t }, steps: way.steps, s: Math.max(0, s), pace: 0, near: 0, arriving: false, heard: 0, unlock: take() }
     }
     const place = (room: Room, steps: Steps, s: number) => {
       const a = areaOf(room)
