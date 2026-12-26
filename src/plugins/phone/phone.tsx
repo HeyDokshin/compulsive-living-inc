@@ -1,8 +1,8 @@
-/** The phone's screens: home (apps), notifications (the bell), milestones. */
+/** The phone's screens: home (apps) and notifications (the bell). */
 import { formatNumber, type PluginApi, type RegistryView, t, ui, useEffect, useState } from '@sdk'
 import type { PhoneApp } from './index'
 
-export type Screen = 'home' | 'notices' | 'milestones'
+export type Screen = 'home' | 'notices'
 
 const CSS = `
 /* (it lies over the HUD, which the renderer's glass would not cover) */
@@ -24,18 +24,6 @@ const CSS = `
 .cl-phone-label { font-size: 12px; font-weight: 700; text-align: center; line-height: 1.15; }
 .cl-phone-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px; font-weight: 800; font-size: 16px; }
 .cl-phone-back { border: none; background: var(--sh-well); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: inherit; }
-.cl-ms { margin: 8px 6px; padding: 10px 12px; border-radius: 22px; background: var(--sh-well); }
-.cl-ms-top { display: flex; gap: 10px; align-items: center; }
-.cl-ms-icon { font-size: 24px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 34%; background: rgba(255, 255, 255, .5); }
-.cl-ms-name { font-weight: 800; font-size: 14px; }
-.cl-ms-text { font-size: 12px; color: var(--ui-text-soft); }
-.cl-ms-track { position: relative; height: 22px; margin: 10px 8px 2px; }
-.cl-ms-line { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .75); }
-.cl-ms-fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--sh-accent); transition: width 0.4s ease; }
-.cl-ms-dot { position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #d9d2cf;
-  border: 3px solid #fff; box-sizing: border-box; }
-.cl-ms-dot.done { background: #f2b84b; }
-.cl-ms-foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--ui-text-soft); font-weight: 700; }
 /* the HUD's button: the phone in a glass frame, leaning in the top left corner */
 .cl-phone-button { pointer-events: auto; border: 0; background: none; padding: 6px; cursor: pointer; }
 .cl-phonebtn-body { display: block; padding: 6px 4px 6px 3px; border-radius: 16px; transform: rotate(5deg); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
@@ -114,9 +102,8 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
       </div>
       <div class="cl-phone-body">
         <div class="cl-phone-screen" key={screen.value}>
-          {screen.value === 'home' && <Home api={api} apps={apps} screen={screen} />}
+          {screen.value === 'home' && <Home api={api} apps={apps} />}
           {screen.value === 'notices' && <Notices api={api} back={() => (screen.value = 'home')} />}
-          {screen.value === 'milestones' && <Milestones api={api} back={() => (screen.value = 'home')} />}
         </div>
       </div>
     </div>
@@ -187,10 +174,10 @@ function Notices({ api, back }: { api: PluginApi; back: () => void }) {
   )
 }
 
-function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneApp>; screen: { value: Screen } }) {
+function Home({ api, apps }: { api: PluginApi; apps: RegistryView<PhoneApp> }) {
   const list = apps
     .all()
-    .filter((a) => (a.open || a.screen || (a.window && api.ui.hasWindow(a.window))) && (!a.waiting || a.waiting() > 0))
+    .filter((a) => (a.open || (a.window && api.ui.hasWindow(a.window))) && (!a.waiting || a.waiting() > 0))
     .sort((a, b) => a.order - b.order)
   return (
     <>
@@ -204,8 +191,7 @@ function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneA
               if (a.open) {
                 api.ui.close()
                 a.open()
-              } else if (a.screen) screen.value = a.screen
-              else if (a.window) api.ui.open(a.window)
+              } else if (a.window) api.ui.open(a.window)
             }}
           >
             <span class="cl-phone-tile" style={{ background: a.color }}>
@@ -217,63 +203,5 @@ function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneA
         ))}
       </div>
     </>
-  )
-}
-
-/** Each achievement as a track of milestones: a dot per tier, filled as far as the stat goes. */
-function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
-  const progress = api.services.find('quests:progress') ?? null
-  progress?.points.value // re-render as points come in
-  const list = progress?.milestones() ?? []
-  const reached = list.reduce((n, m) => n + m.tier, 0)
-  const total = list.reduce((n, m) => n + m.tiers.length, 0)
-  return (
-    <div>
-      <div class="cl-phone-head">
-        <button type="button" class="cl-phone-back" data-pad-last aria-label={t('Назад')} onClick={back}>
-          <ui.Icon name="left" size={18} />
-        </button>
-        <span>{t('Вехи')}</span>
-        <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('{n} из {total}', { n: reached, total })}</span>
-      </div>
-      {!list.length && <div class="cl-ms">{t('Пока здесь пусто.')}</div>}
-      {list.map((m) => {
-        const top = m.tiers[m.tiers.length - 1] ?? 1
-        const next = m.tiers[m.tier]
-        // dots along the track at their thresholds; the fill follows the stat
-        return (
-          <div class="cl-ms" key={m.id}>
-            <div class="cl-ms-top">
-              <span class="cl-ms-icon">{m.icon}</span>
-              <div>
-                <div class="cl-ms-name">{t(m.name)}</div>
-                <div class="cl-ms-text">{t(m.text, { value: formatNumber(m.value) })}</div>
-              </div>
-            </div>
-            <div class="cl-ms-track">
-              <div class="cl-ms-line" />
-              <div class="cl-ms-fill" style={{ width: `${Math.min(100, (m.value / top) * 100)}%` }} />
-              {m.tiers.map((at, i) => (
-                <span
-                  key={at}
-                  class={`cl-ms-dot${i < m.tier ? ' done' : ''}`}
-                  style={{ left: `${(at / top) * 100}%` }}
-                  title={`${at}: +${m.points[i] ?? 0} 💠`}
-                />
-              ))}
-            </div>
-            <div class="cl-ms-foot">
-              <span>{formatNumber(m.value)}</span>
-              <span>{next !== undefined ? t('до следующей: {n}', { n: formatNumber(next - m.value) }) : t('все вехи пройдены ✨')}</span>
-            </div>
-          </div>
-        )
-      })}
-      <div style={{ padding: '8px', textAlign: 'center' }}>
-        <ui.Button secondary onClick={back}>
-          {t('Назад')}
-        </ui.Button>
-      </div>
-    </div>
   )
 }

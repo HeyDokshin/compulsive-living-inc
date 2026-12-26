@@ -1,5 +1,4 @@
-// Apps on the phone (Q). An app opens a window of some plugin (`window`) or a screen of the phone
-// itself (`screen`: milestones). Apps whose window no plugin provides are hidden.
+// Apps on the phone (Q). An app opens a window of some plugin (`window`). Apps whose window no plugin provides are hidden.
 // color: the tile; order: place on the home screen.
 [
   { id: 'phone:pockets', name: 'Карманы', icon: '🎒', color: '#ffd59e', window: 'items:pockets', order: 10 },

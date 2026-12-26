@@ -7,7 +7,7 @@ import phone from '../../../src/plugins/phone'
 import { repoJson5 } from '../../helpers/content'
 import { fakeGame } from '../../helpers/fakeApi'
 
-const APPS = repoJson5<Array<{ id: string; screen?: string; color?: string }>>('content/phone/phone.apps.json5')
+const APPS = repoJson5<Array<{ id: string; color?: string }>>('content/phone/phone.apps.json5')
 
 function withPhone() {
   const g = fakeGame()
@@ -59,7 +59,7 @@ describe('phone plugin', () => {
     expect(g.ui.peek.value).toBe(false)
   })
 
-  it('takes the apps of its content, with defaults, and refuses a screen it doesn’t have', () => {
+  it('takes the apps of its content, with defaults, and refuses one without a name', () => {
     const g = withPhone()
     const apps = g.registry('phone:apps')
     for (const a of APPS) apps.register(a as never, 'test')
@@ -69,6 +69,6 @@ describe('phone plugin', () => {
     expect(milestones.color).toMatch(/^#/)
     expect(apps.get('phone:milestones')).toMatchObject({ window: 'quests:milestones', color: milestones.color })
     expect(apps.register({ id: 'test:app', name: 'App', icon: '★', window: 'test:window' } as never, 'test')).toMatchObject({ color: '#e8e2d6', order: 100 })
-    expect(() => apps.register({ id: 'test:bad', name: 'Bad', icon: '?', screen: 'nowhere' } as never, 'test')).toThrow('invalid entry "test:bad"')
+    expect(() => apps.register({ id: 'test:bad', icon: '?' } as never, 'test')).toThrow('invalid entry "test:bad"')
   })
 })

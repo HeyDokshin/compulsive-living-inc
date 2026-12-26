@@ -1,8 +1,7 @@
 /**
  * The phone: a pocket menu (Q, or the button by the clock) with apps for everything the HUD no
  * longer shows — pockets, the map, milestones, tasks, the encyclopedia, prices, the wardrobe…
- * Apps are data (content/phone/phone.apps.json5): an app opens another plugin's window, or a
- * screen of the phone itself. While the phone is out, the quiet parts of the HUD show (bells,
+ * Apps are data (content/phone/phone.apps.json5): an app opens another plugin's window. While the phone is out, the quiet parts of the HUD show (bells,
  * leaves, weather). News (`api.ui.notify`: achievements, tasks, letters…) waits behind the bell, on a
  * screen of its own; the button and the bell count the unread ones, and they are read once that
  * screen was looked at. An app can also show only while something waits in it (`waiting`), with the number on
@@ -16,10 +15,6 @@ registerStrings('en', {
   Телефон: 'Phone',
   Карта: 'Map',
   Вехи: 'Milestones',
-  '{n} из {total}': '{n} of {total}',
-  'Пока здесь пусто.': 'Nothing here yet.',
-  'до следующей: {n}': 'to the next one: {n}',
-  'все вехи пройдены ✨': 'all milestones reached ✨',
   Задания: 'Tasks',
   Атлас: 'Atlas',
   Энциклопедия: 'Encyclopaedia',
@@ -43,8 +38,6 @@ export interface PhoneApp extends RegistryEntry {
   order: number
   /** Window it opens (hidden when no plugin provides it). */
   window?: string
-  /** Or a screen of the phone. */
-  screen?: Screen
   /** Or something a plugin does (apps registered from code): the phone is put away first. */
   open?: () => void
   /** How many things wait in it (apps registered from code): the number shows on its tile, and with
@@ -67,7 +60,6 @@ const AppSchema = z.object({
   color: z.string().default('#e8e2d6'),
   order: z.number().default(100),
   window: z.string().optional(),
-  screen: z.enum(['milestones']).optional(),
   open: z.custom<() => void>((f) => typeof f === 'function').optional(),
   waiting: z.custom<() => number>((f) => typeof f === 'function').optional(),
 })
