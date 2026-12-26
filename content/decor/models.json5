@@ -835,7 +835,7 @@
     },
   },
   // painted by zones: a frame, planks, top · b quilt, shade, legs, fittings · c linen ('own': as in the picture)
-  { id: 'decor:chest', scale: 0.0625, palette: { a: 'own', b: '#d9b45a', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'chest', lod: 'chest_lod', size: 14, paint: { pattern: 'a' } } },
+  { id: 'decor:chest', scale: 0.0625, palette: { a: 'own', b: '#d9b45a', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'chest', lod: 'chest_lod', size: 14, paint: { pattern: 'a' } }, cut: { lid: { level: true, outline: [[-9, -9], [9, -9], [9, 9], [-9, 9]], from: 5.5, to: 20, hinge: [0, 5.5, -4.1], open: [-1.8, 0, 0], hole: { deep: 4.7, mouth: [[-5.5, -3.4], [5.5, -3.4], [5.5, 3.3], [-5.5, 3.3]], wall: '#7a5538', floor: '#4e3422' }, hollow: 1.7 } } },
   { id: 'decor:casket', scale: 0.0625, palette: { a: 'own', b: '#d9b45a', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'chest', lod: 'chest_lod', size: 7, paint: { pattern: 'a' } } },
   { id: 'decor:bed', scale: 0.0625, palette: { a: 'own', b: '#9fd8c4', c: '#fff6ea' }, mesh: { file: 'decor:furniture', node: 'bed', lod: 'bed_lod', size: 30, longer: { from: 0.4, to: 0.85, by: 2.4 }, paint: { pattern: 'b' } } },
   { id: 'decor:table_lamp', scale: 0.0625, palette: { a: 'own', b: '#fff1c8', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'table_lamp', lod: 'table_lamp_lod', size: 10, paint: { pattern: 'b', glow: 'b' } } },

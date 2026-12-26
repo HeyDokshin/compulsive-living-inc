@@ -53,6 +53,7 @@ export default definePlugin({
     'cutscene',
     'mail',
     'minimap',
+    'doors',
     'rating',
   ],
 

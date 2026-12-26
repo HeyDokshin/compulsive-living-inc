@@ -38,7 +38,7 @@ export class ModelMaterials {
   private readonly crisp: Material
   readonly plain: Material
   /** The same, for models with parts that light up at dusk (`glow`). */
-  private readonly glow: Material
+  readonly glow: Material
   readonly finishes = new FinishMaterials()
   readonly byLook = new Map<string, Material>()
 

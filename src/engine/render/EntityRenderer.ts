@@ -220,7 +220,7 @@ export class EntityRenderer {
       const spec = e.model
       const batched = this.batched(spec) && !this.turns.has(e)
       if (!e.view && !batched) {
-        const view = this.create(spec)
+        const view = this.create(spec, this.turns.of(e))
         this.scene.add(view)
         this.entities.world.addComponent(e, 'view', view)
         if (!this.seen.has(e)) {
@@ -406,7 +406,10 @@ export class EntityRenderer {
     if (part !== null) {
       // (drawn with its likes until now: its own view is no newcomer that grows in)
       if (!e.view && e.model && this.batched(e.model)) this.seen.add(e)
-      return this.turns.set(e, part, x, y, z)
+      const first = this.turns.set(e, part, x, y, z)
+      // (a door's leaf is cut out of its house once it moves)
+      if (first && e.view && e.model?.ref && this.library.cuts(e.model.ref, part)) this.refresh(e)
+      return
     }
     if (!this.turns.has(e)) return
     this.turns.forget(e)
@@ -459,8 +462,8 @@ export class EntityRenderer {
     this.waiting.clear()
   }
 
-  create(spec: ModelSpec): Object3D {
-    if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true })
+  create(spec: ModelSpec, turned?: readonly string[]): Object3D {
+    if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true, turned })
     if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
       return this.library.skinned.create(spec.skin, (slot) => {
         const id = spec.parts?.[slot]

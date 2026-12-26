@@ -149,6 +149,7 @@ Every shape but `group` takes `tone`, and every one but `group` and `sheet` a pa
 
 - `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass. In the `palette` of an item or an entity `'own'` instead of a colour keeps the model's.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
+- `cut: { door: { outline, level, from, to, hinge, open, hole, hollow } }`: the same for a model from a file (`mesh`): a piece is cut out of it along a convex outline (voxels from where it stands; seen from the front, or from above when `level`). `open` is how far it turns, `hole: { deep, wall, floor, glow, sill, mouth }` is what is seen behind it. The game opens pieces named `door…` for whoever goes in, and `lid` of a storage piece. `mesh.shutters: true` says that the last boxes of the mesh are shutters: they shut at night.
 - `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
 
 A piece's light at night is `glow: { color, size, x, y, z, flicker }`; `x`, `y`, `z` say where in the thing it is (blocks from the middle of its foot, the front to `+z`; 0, 1, 0 by default).
@@ -299,7 +300,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 
 Common events: `session:created` (a new island), `session:started` (any island is ready), `time:hour`, `time:day`, `time:season`, `interaction:performed`, `world:blockChanged`, `interior:changed`.
 
-Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick` (which cell a point of the ground under the pointer means; `passed` lists the empty cells the ray went through), `interaction:resolve`, `world:beforeSetBlock`, `entity:beforeSpawn`, `light:adjust`.
+Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick` (which cell a point of the ground under the pointer means; `passed` lists the empty cells the ray went through), `interaction:resolve`, `world:beforeSetBlock`, `entity:beforeSpawn`, `light:adjust`, `interior:way` (somebody sets out for a room: how many seconds the way is seen before the screen is covered).
 
 ### World
 

@@ -78,7 +78,7 @@
   // The shop outside: a house with a door and a shop window under an awning (models/shopfront.glb, made by
   // tools/models/house_glb.mjs). Its longest side (the width) is 55.4 voxels at 1/8: 6.9 blocks, so its door
   // opening is 1.68 — 120 % of the player.
-  { id: 'shop:stall', scale: 0.125, mesh: { file: 'shop:shopfront', node: 'house', lod: 'house_lod', size: 55.4 }, lights: [{ at: [27.7, 16.0, 34.0], color: '#ffb469', intensity: 1.4, reach: 5 }] },
+  { id: 'shop:stall', scale: 0.125, mesh: { file: 'shop:shopfront', node: 'house', lod: 'house_lod', size: 55.4 }, cut: { door: { outline: [[11, 3.3], [16.65, 3.3], [16.65, 14.85], [11, 14.85]], from: 11.4, to: 13.2, hinge: [11, 0, 12], open: [0, 1.25, 0], hole: { deep: 7, wall: '#b98e62', floor: '#5f412b', glow: 0.5 } } }, lights: [{ at: [27.7, 16.0, 34.0], color: '#ffb469', intensity: 1.4, reach: 5 }] },
   {
     id: 'shop:keeper_body',
     scale: 0.0625,

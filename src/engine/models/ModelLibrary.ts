@@ -21,6 +21,7 @@ import { addStill, sortedMesh, type StillThing } from './still'
 import { paintKey } from './paintMaterial'
 import { drawTogether, type TogetherThing } from './together'
 import type { DrawingDef } from './drawings'
+import { CutModels } from './CutModels'
 import { FaceAtlas } from './FaceAtlas'
 import { madeModel, MadeModels, type MadePiece } from './MadeModels'
 import { ModelFabrics } from './ModelFabrics'
@@ -68,6 +69,7 @@ export class ModelLibrary {
   /** The pictures on made things (`drawings`), all in one. */
   private readonly atlas: FaceAtlas
   private readonly made: MadeModels
+  private readonly cut = new CutModels()
   /** What a plain thing is drawn with. */
   get material(): Material {
     return this.materials.plain
@@ -116,6 +118,7 @@ export class ModelLibrary {
     this.geometries.clear()
     this.round.clear()
     this.made.clear()
+    this.cut.clear()
     this.atlas.clear()
     this.materials.clear()
     for (const mm of this.meshModels.values()) {
@@ -141,10 +144,22 @@ export class ModelLibrary {
     this.fabrics = null
   }
 
-  /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
+  /** Is this piece cut out of the model only once it turns? */
+  cuts = (id: string, part: string): boolean => this.cut.has(this.defOf(id), part)
+
+  /** A single voxel model, scaled to world units. Empty group first if it is still loading. `turned`: pieces of it that turn apart. */
   createVoxel(
     id: string,
-    opts: { scale?: number; palette?: Record<string, string>; finish?: Finish; pattern?: Pattern; shadow?: boolean; weather?: boolean; far?: boolean } = {},
+    opts: {
+      scale?: number
+      palette?: Record<string, string>
+      finish?: Finish
+      pattern?: Pattern
+      shadow?: boolean
+      weather?: boolean
+      far?: boolean
+      turned?: readonly string[]
+    } = {},
   ): Object3D {
     const group = new Group()
     group.name = id
@@ -153,13 +168,15 @@ export class ModelLibrary {
       if (def.winged) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow, bones: false }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
-      const o = def.made ? this.made.object(id, def, pivot, opts, opts.far) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
-      if (!o) return
+      const whole = def.made ? this.made.object(id, def, pivot, opts, opts.far) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
+      if (!whole) return
+      const o = opts.turned ? this.cut.apart(def, whole, opts.turned, this.materials.glow) : whole
+      group.userData.dispose = o.userData.dispose
       o.scale.setScalar(s)
       o.traverse((part) => {
         if (!(part instanceof Mesh)) return
         if (opts.shadow === false) part.castShadow = false
-        if (opts.weather) part.material = weathered(this.uniforms, part.material as Material)
+        if (opts.weather && !part.userData.dry) part.material = weathered(this.uniforms, part.material as Material)
       })
       group.add(o)
     })

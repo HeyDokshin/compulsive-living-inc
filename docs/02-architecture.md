@@ -108,7 +108,7 @@ tools/             сборка мода, десктоп, профиль, сни
 docs/              постоянные документы; audits/ — разборы и итоги отдельных задач
 ```
 
-Плагины (сейчас 65) лежат плоско и по ролям делятся так:
+Плагины (сейчас 66) лежат плоско и по ролям делятся так:
 
 | Роль | Плагины |
 |---|---|
@@ -116,7 +116,7 @@ docs/              постоянные документы; audits/ — разб
 | Мир и природа | `nature`, `flora`, `meadow`, `weeds`, `boulders`, `minerals`, `water`, `trails`, `snow`, `seasons`, `weather`, `sky`, `night`, `motes`, `ambience` |
 | Занятия | `fishing`, `bugs`, `farm`, `garden`, `kitchen`, `crafting`, `landscaping`, `treasure`, `bottles`, `balloons`, `expeditions`, `ladder`, `push`, `energy`, `storage` |
 | Люди и истории | `villagers`, `visitors`, `stories`, `quests`, `rating`, `administration`, `patterns`, `events`, `festivals`, `daily`, `onboarding`, `lighthouse`, `projects`, `mail`, `emotes`, `faces`, `voices`, `wardrobe` |
-| Места | `house`, `shop`, `museum`, `workshops`, `piers` |
+| Места | `house`, `doors`, `shop`, `museum`, `workshops`, `piers` |
 | Интерфейс и инструменты | `hud`, `phone`, `minimap`, `editor` |
 
 Устройство плагина: `index.ts(x)` только связывает (регистрации, системы, UI), а правила и расчёты лежат в чистых модулях рядом (`state.ts`, `logic.ts`, `layout.ts`…) и тестируются в `tests/plugins/<id>/`.

@@ -258,6 +258,8 @@ export interface GameHooks {
   /** Which item an actor holds (the inventory plugin answers this). */
   'interaction:held': { value: string | null; ctx: { actor: Entity } }
   /** Adjust the light every frame (weather: darker skies, tints). Mutate and return the state. */
+  /** Somebody sets out for a room (`to`), or out of one (null): how long (s) the way there is seen before the screen is covered — a door that swings open. */
+  'interior:way': { value: number; ctx: { actor: Entity; to: string | null } }
   'light:adjust': { value: LightState; ctx: { hour: number } }
   /** Change or cancel a block edit made through `api.world.setBlock`. */
   'world:beforeSetBlock': { value: { id: string; cancelled: boolean }; ctx: { x: number; y: number; z: number; from: string } }

@@ -122,6 +122,7 @@ export function setupRoutine(
       case 'sleep': {
         if (Math.floor(t.x) === d.x && Math.floor(t.z) === d.z) {
           // inside the house: hidden by its walls (asleep, or in and glad of a visit)
+          api.services.find('doors:way')?.pass(home)
           if (b.activity === 'sleep') b.asleep = true
           else b.home = true
           t.x = home.transform!.x
@@ -299,6 +300,7 @@ export function setupRoutine(
             b.home = activity === 'home'
           } else if (b.asleep || b.home) {
             // wake up, or time to go out: step out of the door
+            api.services.find('doors:way')?.pass(home)
             const d = door(home)
             t.x = d.x + 0.5
             t.z = d.z + 0.5
