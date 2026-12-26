@@ -3,6 +3,9 @@ import { catchSpray } from '@shared/catchSpray'
 import type { SpeciesDef } from './index'
 import { portraitMaterial } from './portraitMaterial'
 
+/** A flounder or a ray is tipped towards us so far (radians): its back is what it is known by. */
+const TIPPED = 0.95
+
 // Use the real mesh in a small independent shot. No world curvature, fog or underwater tint.
 export function CatchPreview({ api, fish }: { api: PluginApi; fish: SpeciesDef }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -44,8 +47,13 @@ export function CatchPreview({ api, fish }: { api: PluginApi; fish: SpeciesDef }
       if (size.length() === 0) return
       sizeUniform.value.set(Math.max(0.01, size.x), Math.max(0.01, size.y), Math.max(0.01, size.z))
       model.position.sub(box.getCenter(new T.Vector3()))
-      pivot.add(model)
-      const scale = Math.min(1.69 / Math.hypot(size.x, size.z), 0.78 / (size.y + 0.21 * size.z))
+      const tip = api.registry('models').get(fish.model)?.fish?.body.flat ? TIPPED : 0
+      const lean = new T.Group()
+      lean.rotation.x = tip
+      lean.add(model)
+      pivot.add(lean)
+      const [tall, deep] = [size.y * Math.cos(tip) + size.z * Math.sin(tip), size.z * Math.cos(tip) + size.y * Math.sin(tip)]
+      const scale = Math.min(1.69 / Math.hypot(size.x, deep), 0.78 / (tall + 0.21 * deep))
       const begin = performance.now()
       let prev = 0
       let emitted = false
