@@ -35,13 +35,7 @@ export function scatter(
   const many = (density: number) => Math.round((dry / 1000) * density)
   const bridge = (ctx.data.terrain as { bridge?: Int16Array } | undefined)?.bridge
   const grass = (i: number, x: number, z: number) =>
-    x > 2 &&
-    z > 2 &&
-    x < sizeX - 3 &&
-    z < sizeZ - 3 &&
-    on.grows(ctx.surface[i]!) &&
-    !bridge?.[i] &&
-    ctx.waterMap[i]! <= ctx.heightMap[i]!
+    x > 2 && z > 2 && x < sizeX - 3 && z < sizeZ - 3 && on.grows(ctx.surface[i]!) && !bridge?.[i] && ctx.waterMap[i]! <= ctx.heightMap[i]!
   const ok = (i: number, x: number, z: number) => grass(i, x, z) && !nearDrop(stand, x, z, on.edge)
   const taken = new Set<number>()
   const free = (x: number, z: number, r: number) => {

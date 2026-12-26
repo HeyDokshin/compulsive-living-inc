@@ -1,5 +1,5 @@
 /** What the meadow saves: what was taken from it, the bushes planted, the grass growing back. */
-import { Took } from './scatter'
+import { Took } from './kinds'
 
 export interface MeadowSave {
   took: Array<[number, number]>

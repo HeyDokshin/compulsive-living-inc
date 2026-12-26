@@ -1,7 +1,7 @@
 /** What the meadow's plants are drawn with: their materials, and their colours through the seasons. */
 import type { PluginApi, Season } from '@sdk'
 import type { MeadowConfig } from './config'
-import { Kind, KINDS } from './scatter'
+import { Kind, KINDS } from './kinds'
 import { patchShader, PUSHERS } from './shader'
 
 type THREE = PluginApi['render']['three']

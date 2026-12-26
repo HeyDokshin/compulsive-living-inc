@@ -6,6 +6,8 @@ import { allWith, wholeIsland, type Whole } from '../helpers/wholeIsland'
 
 /** The ground may be drawn this far (blocks) off what stands on it. */
 const NEAR = 0.05
+/** Half the side of the square round a trunk: its roots reach 0.36 from the middle, the rest of its cell is grass (an old tree fills it). */
+const TRUNK = 0.25
 /** The ground bends down no further than this at its edges: what is drawn lower is the bank. */
 const BRINK = 0.4
 
@@ -76,7 +78,8 @@ describe.each([7, 2, 14, 42])('the island of seed %i', (seed) => {
       if (e.biped || !onIsland(g, x, z) || wet(g, Math.floor(x), Math.floor(z)) || y !== g.world.surfaceY(x, z)) continue
       stood++
       const b = e.blocker
-      const [rx, rz] = b ? (b.round ? [b.round, b.round] : [(b.w ?? 1) / 2 - 0.08, (b.d ?? 1) / 2 - 0.08]) : [0, 0]
+      const trunk = e.tree && !(e.tree as { old?: boolean }).old
+      const [rx, rz] = trunk ? [TRUNK, TRUNK] : b ? (b.round ? [b.round, b.round] : [(b.w ?? 1) / 2 - 0.08, (b.d ?? 1) / 2 - 0.08]) : [0, 0]
       const base = y + land.hills.lift(x, z)
       for (const [a, c] of AROUND) {
         const top = land.top(x + a * rx, z + c * rz)

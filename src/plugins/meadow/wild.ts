@@ -6,7 +6,7 @@
 import { Top, type MeadowGround } from './land'
 import { hash, patch } from './noise'
 import type { PlaceRules, Spot } from './places'
-import { Kind, Took } from './scatter'
+import { Kind, Took } from './kinds'
 
 export type Push = (k: Kind, x: number, y: number, z: number, turn: number, size: number, tint: number) => void
 

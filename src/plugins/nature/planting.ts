@@ -228,7 +228,8 @@ export function plant(g: Ground, rules: PlantingRules, kinds: readonly TreeKind[
   const bearing = new Set(fruits.map((k) => k.id))
   let short = Math.round((pieces.reduce((n, p) => n + p.cells.length, 0) / 1000) * rules.fruitPer1000) - trees.filter((t) => bearing.has(t.kind)).length
   const lawns = pieces.filter((p) => p.zone === 'meadow' || p.zone === 'orchard').flatMap((p) => p.cells)
-  for (let t = 0; native && short > 0 && lawns.length && t < 40; t++) {
+  const tries = native && lawns.length ? 40 : 0
+  for (let t = 0; short > 0 && t < tries; t++) {
     const { fruitGrove: many } = rules
     const free = (x: number, z: number, apart: number) => g.soil(x, z) && !inClearing(x, z) && g.zones.zoneAt(x, z) !== 'green' && roomy(x, z, apart)
     const c = some(lawns)

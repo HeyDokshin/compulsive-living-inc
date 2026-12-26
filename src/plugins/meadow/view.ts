@@ -1,7 +1,8 @@
 /** The meadow drawn: the plants and weeds handed to the engine to draw, their materials and seasons' colours, the snow over them. */
 import type { PluginApi, Season } from '@sdk'
 import type { MeadowConfig } from './config'
-import { commonKinds, Kind, kindOf, KINDS, STRIDE, type Meadow } from './scatter'
+import { Kind, KINDS } from './kinds'
+import { commonKinds, kindOf, STRIDE, type Meadow } from './scatter'
 import type { Shape } from './builder'
 import { CloseUp, type Places } from './close'
 import { plumeShape, tuftShape, turfShape } from './grass'

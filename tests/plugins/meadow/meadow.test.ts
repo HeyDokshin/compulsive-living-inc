@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, commonKinds, growMeadow, lawnEdges, Kind, kindOf, STRIDE, Took, type MeadowRules } from '../../../src/plugins/meadow/scatter'
+import { Kind, Took } from '../../../src/plugins/meadow/kinds'
+import { cellsOf, commonKinds, growMeadow, lawnEdges, kindOf, STRIDE, type MeadowRules } from '../../../src/plugins/meadow/scatter'
 import { Top, Water, type MeadowGround } from '../../../src/plugins/meadow/land'
 import { upgrade } from '../../helpers/saves'
 

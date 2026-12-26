@@ -4,7 +4,8 @@ import { Config } from '../../../src/plugins/meadow/config'
 import { Top, Water, type MeadowGround } from '../../../src/plugins/meadow/land'
 import { piecesOf } from '../../../src/plugins/meadow/places'
 import { placeRules, spotsOf } from '../../../src/plugins/meadow/placesConfig'
-import { growMeadow, Kind, kindOf, KINDS, STRIDE, type Meadow, type MeadowRules } from '../../../src/plugins/meadow/scatter'
+import { Kind, KINDS } from '../../../src/plugins/meadow/kinds'
+import { growMeadow, kindOf, STRIDE, type Meadow, type MeadowRules } from '../../../src/plugins/meadow/scatter'
 import { fernShape, irisShape, marramShape, mossShape, mushroomShape } from '../../../src/plugins/meadow/wildShapes'
 
 const cfg = Config.parse({})

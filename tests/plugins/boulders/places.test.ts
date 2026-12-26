@@ -46,6 +46,7 @@ describe('stones by places', () => {
 
   it('no two big ones side by side: one always gets through', () => {
     const big = loose(land(true)).filter((r) => r.bars)
+    expect(big.length).toBeGreaterThan(12)
     for (const a of big)
       for (const b of big)
         if (a !== b) expect(Math.max(Math.abs(Math.floor(a.x) - Math.floor(b.x)), Math.abs(Math.floor(a.z) - Math.floor(b.z)))).toBeGreaterThan(1)
