@@ -17,8 +17,10 @@ export interface Shutter {
   /** Its hinge: along the wall, and how far out it is so that it lies over the window's frame. */
   edge: number
   hinge: number
-  /** How much wider it is when shut. */
+  /** How much wider it is when shut; its middle, and how much taller. */
   wide: number
+  middle: number
+  tall: number
 }
 
 const POINTS = 24
@@ -28,6 +30,8 @@ const PROUD = 0.9
 const BEHIND = 1.5
 /** Shut, it clears the frame by this. */
 const CLEAR = 0.04
+/** …and laps over it by this, at its hinge, above and below: from the side no light is seen past it. */
+const LAP = 0.55
 
 /** The boxes at the end of a mesh, in pairs; none if there are none. */
 export function findShutters(position: ArrayLike<number>, index: ArrayLike<number>): Shutter[] {
@@ -83,7 +87,9 @@ export function findShutters(position: ArrayLike<number>, index: ArrayLike<numbe
         away: box === low ? -1 : 1,
         edge: box === low ? from : to,
         hinge: Math.max(face(box), (proud + face(box)) / 2) + CLEAR,
-        wide: (to - from) / 2 / wide,
+        wide: ((to - from) / 2 + LAP) / wide,
+        middle: (box.min[1]! + box.max[1]!) / 2,
+        tall: 1 + (2 * LAP) / (box.max[1]! - box.min[1]!),
       })
     }
   }
@@ -100,14 +106,16 @@ export function swingShutter(
 ): void {
   const c = Math.cos(angle)
   const n = Math.sin(angle)
-  const wide = 1 + (s.wide - 1) * Math.min(1, Math.max(0, angle / Math.PI))
+  const shut = Math.min(1, Math.max(0, angle / Math.PI))
+  const wide = 1 + (s.wide - 1) * shut
+  const tall = 1 + (s.tall - 1) * shut
   for (let k = 0; k < POINTS; k++) {
     const i = (s.first + k) * 3
     const o = (at + k) * 3
     // (from the hinge: away from the window, and out of the wall)
-    const u = (from.position[i + s.along]! - s.edge) * s.away * wide
+    const u = (from.position[i + s.along]! - s.edge) * s.away * wide - LAP * shut
     const v = from.position[i + s.out]! * s.front - s.hinge
-    into.position[o + 1] = from.position[i + 1]!
+    into.position[o + 1] = s.middle + (from.position[i + 1]! - s.middle) * tall
     into.position[o + s.along] = s.edge + (u * c - v * n) * s.away
     into.position[o + s.out] = (s.hinge + u * n + v * c) * s.front
     const nu = from.normal[i + s.along]! * s.away
