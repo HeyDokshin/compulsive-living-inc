@@ -1,7 +1,7 @@
 /**
  * What a line sounds like said aloud in no language at all (pure, tested in tests/plugins/voices/voices.test.ts):
  * each vowel of the text is a syllable, with the kind of consonant before it. It has the rhythm and
- * the melody of speech — and not a word of it can be made out.
+ * the melody of speech — and not a word of it can be made out. The mouth that says it takes its form from the same.
  */
 
 /** A syllable: how its vowel rings (two resonances, Hz), what starts it, and where its tone is. */
@@ -35,12 +35,37 @@ const VOWELS: Record<string, readonly [number, number]> = {
   ы: [380, 1600],
 }
 const HISS = 'сшщзжфхцчszfhcjxv'
-const TAP = 'пткбдгptkbdgq'
-const HUM = 'мнлрвйmnlrw'
+/** (Said with the lips together: the first so many.) */
+const TAP = 'пбpbткдгtkdgq'
+const TAP_LIPS = 4
+const HUM = 'мmнлрвйnlrw'
+const HUM_LIPS = 2
 const ENDS = /[.!?…]/
 
 const startOf = (ch: string | undefined): Syllable['start'] =>
   !ch ? 'none' : HISS.includes(ch) ? 'hiss' : TAP.includes(ch) ? 'tap' : HUM.includes(ch) ? 'hum' : 'none'
+
+/** The mouth at a letter: how open (0…1), and whether its lips make a ring; `vowel`: it is held, and heard. */
+export interface MouthShape {
+  open: number
+  round: number
+  vowel: boolean
+}
+export const SHUT: MouthShape = { open: 0, round: 0, vowel: false }
+/** Between the vowels: the teeth nearly together. */
+export const NEAR: MouthShape = { open: 0.16, round: 0, vowel: false }
+/** The lower the first resonance the narrower the mouth, the lower the second the rounder the lips. */
+const MOUTHS: Readonly<Record<string, MouthShape>> = Object.fromEntries(
+  Object.entries(VOWELS).map(([c, [f1, f2]]) => [c, { open: 0.3 + 0.62 * ((f1 - 330) / 520) ** 0.6, round: f2 < 1250 ? 1 : 0, vowel: true }]),
+)
+
+/** What a letter makes of the mouth; null for what is no letter. */
+export function mouthAt(letter: string | undefined): MouthShape | null {
+  if (!letter || !/\p{L}|\p{N}/u.test(letter)) return null
+  const c = letter.toLowerCase()
+  const shut = [TAP.indexOf(c) < TAP_LIPS && TAP.includes(c), HUM.indexOf(c) < HUM_LIPS && HUM.includes(c)]
+  return MOUTHS[c] ?? (shut.includes(true) ? SHUT : NEAR)
+}
 
 /** The syllable whose vowel is at `at` of the text; null if there is none there. */
 export function syllableAt(text: string, at: number): Syllable | null {

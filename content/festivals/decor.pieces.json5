@@ -43,7 +43,7 @@
       variants: [{ id: 'default' }] },
     { id: 'festivals:pumpkin_lantern', name: 'fest.item.pumpkin_lantern', description: 'fest.item.pumpkin_lantern.about', model: 'festivals:pumpkin_lantern', price: 1000, unique: true, round: 0.28, glow: { color: '#ffb84a', size: 2.4, y: 0.3 },
       variants: [{ id: 'default' }] },
-    { id: 'festivals:scarecrow', name: 'fest.item.scarecrow', description: 'fest.item.scarecrow.about', model: 'festivals:scarecrow', price: 1200, unique: true, round: 0.2,
+    { id: 'festivals:scarecrow', name: 'fest.item.scarecrow', description: 'fest.item.scarecrow.about', model: 'festivals:scarecrow', tall: 1.2, price: 1200, unique: true, round: 0.2,
       variants: [{ id: 'default' }] },
     { id: 'festivals:koritsa_photo', name: 'fest.item.koritsa_photo', description: 'fest.item.koritsa_photo.about', model: 'festivals:koritsa_photo', price: 0, unique: true, blocker: false, layer: 'top',
       variants: [{ id: 'default' }] },

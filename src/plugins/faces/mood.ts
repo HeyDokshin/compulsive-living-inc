@@ -42,8 +42,6 @@ export interface FaceClock {
   blinkIn: number
   /** Seconds left of the current blink (eyes shut). */
   blinkLeft: number
-  /** Talking: time spent, for the mouth. */
-  talkTime: number
 }
 
 export const BLINK_SECONDS = 0.17
@@ -68,12 +66,4 @@ export function stepBlink(c: FaceClock, dt: number, rand: () => number, every: [
 export function blinkAmount(c: FaceClock): number {
   if (c.blinkLeft <= 0) return 0
   return Math.sin(Math.PI * (1 - c.blinkLeft / BLINK_SECONDS))
-}
-
-/** Mouth openness while talking, continuous 0…2: an uneven, lively rhythm with no jumps. */
-export function mouthOpen(talking: boolean, t: number): number {
-  if (!talking) return 0
-  const syllable = 0.5 - 0.5 * Math.cos(t * 13 + Math.sin(t * 3.1) * 2.2)
-  const loud = 0.65 + 0.35 * Math.sin(t * 2.3 + 1)
-  return 2 * syllable * loud
 }

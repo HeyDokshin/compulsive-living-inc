@@ -45,6 +45,10 @@ export const StepSchema = z.object({
   /** A place to jump to, and a jump. */
   label: z.string().optional(),
   goto: z.string().optional(),
+  /** A line that says hello or goodbye: of several scripts told as one only the first hello and the last goodbye are said. */
+  role: z.enum(['greeting', 'farewell']).optional(),
+  /** Nice to say, and left out when there is much to tell. */
+  extra: z.boolean().optional(),
   /** Only on these devices (passed over on others): a lesson about the mouse wheel isn't for a gamepad. */
   devices: z.array(z.enum(['keyboard', 'gamepad', 'touch'])).optional(),
 })
@@ -114,14 +118,14 @@ export function nextIndex(steps: readonly Step[], at: number, goto?: string): nu
  * Steps one after another. `next()` finishes the current step (with the answer's jump, if any) and
  * moves on, passing over labels and jumps by itself; `step` is what to do now (null: the end).
  */
-export class SceneRunner {
+export class SceneRunner<S extends Step = Step> {
   private at: number
 
-  constructor(private steps: readonly Step[]) {
+  constructor(private steps: readonly S[]) {
     this.at = this.settle(0)
   }
 
-  get step(): Step | null {
+  get step(): S | null {
     return this.at >= 0 ? this.steps[this.at]! : null
   }
 
@@ -129,7 +133,7 @@ export class SceneRunner {
     return this.at < 0
   }
 
-  next(goto?: string): Step | null {
+  next(goto?: string): S | null {
     if (this.at < 0) return null
     this.at = this.settle(nextIndex(this.steps, this.at, goto))
     return this.step

@@ -5,6 +5,7 @@ import type { Input } from '../input/Input'
 import type { Entity, TickContext } from '../types'
 import type { WorldService } from '../world/WorldService'
 import type { IsoCamera } from './IsoCamera'
+import { frameRoom, roomHalf, type RoomBounds } from './roomFrame'
 import { spring, type Spring } from './spring'
 
 const ACTIONS = {
@@ -63,6 +64,7 @@ export class CameraController {
     private input: Input,
     private entities: Entities,
     private world: WorldService,
+    private interior: EngineConfig['interior'],
   ) {
     input.define(ACTIONS.rotL, ['KeyZ', 'LookLeft'], 'engine', 'Камера: повернуть влево')
     input.define(ACTIONS.rotR, ['KeyX', 'LookRight'], 'engine', 'Камера: повернуть вправо')
@@ -91,6 +93,39 @@ export class CameraController {
     input.onTwist = (dir) => !this.cinematic && !iso.shotWeight && iso.rotate(dir)
   }
 
+  /** The room kept in the picture (`keepIn`), and the last one there was. */
+  private room: RoomBounds | null = null
+  private lastRoom: RoomBounds | null = null
+  private readonly roomView = { yaw: 0, pitch: 0, aspect: 1 }
+  /** The next picture is taken from the right place at once: no sweep there. */
+  private arrived = false
+  /** Another room is to be kept in the picture (or this one has grown). */
+  onRoom?: () => void
+
+  /** Keep this room in the picture while the player is in it, until the returned function is called. */
+  keepIn(room: RoomBounds): () => void {
+    const last = this.lastRoom
+    const same = last && last.x0 === room.x0 && last.z0 === room.z0 && last.x1 === room.x1 && last.z1 === room.z1 && last.y1 === room.y1
+    this.room = this.lastRoom = room
+    if (!same) {
+      this.arrived = true
+      this.onRoom?.()
+    }
+    return () => {
+      if (this.room === room) this.room = null
+    }
+  }
+
+  /** The zoom at which the room we are in fills the picture (null: none is kept in it). */
+  roomZoom(): number | null {
+    const { room, iso, cfg, roomView } = this
+    if (!room) return null
+    roomView.yaw = iso.targetYaw
+    roomView.pitch = cfg.pitch
+    roomView.aspect = iso.halfWidth / iso.halfHeight
+    return cfg.viewSize / 2 / roomHalf(room, roomView, this.interior.frame.high)
+  }
+
   /** Point the camera at the middle of the island. */
   center(): void {
     const v = this.world.voxels
@@ -110,6 +145,7 @@ export class CameraController {
     this.last.set(fe.transform.x, fe.transform.y, fe.transform.z)
     this.vel.set(0, 0, 0)
     this.rest()
+    this.arrived = true
   }
 
   /** The focus stands still where it is. */
@@ -202,6 +238,12 @@ export class CameraController {
       iso.subject = this.subject.set(pos.x, pos.y + cfg.focusHeight, pos.z)
       if (Math.hypot(this.vel.x, this.vel.z) > 30) this.vel.set(0, 0, 0) // a teleport, not travel
       this.goal.set(pos.x + this.vel.x * cfg.lookAhead, pos.y + cfg.focusHeight, pos.z + this.vel.z * cfg.lookAhead)
+      if (indoors && this.room) frameRoom(this.room, iso, this.goal, this.interior.frame, this.goal)
+      if (this.arrived) {
+        iso.target.copy(this.goal)
+        this.rest()
+        this.arrived = false
+      }
       // critically damped: it gets going and stops as softly as it can without ever swinging past
       const late = 1 / cfg.followSmoothing
       for (const axis of AXES) {
@@ -232,5 +274,8 @@ export class CameraController {
       if (pinch !== 1) iso.zoomTimes(pinch)
       this.onZoom?.()
     }
+    // no farther out than the room fills the picture, however the window or the view has changed
+    const fills = indoors ? this.roomZoom() : null
+    if (fills !== null) cfg.zoom = Math.max(cfg.zoom, Math.min(fills, cfg.maxZoom))
   }
 }

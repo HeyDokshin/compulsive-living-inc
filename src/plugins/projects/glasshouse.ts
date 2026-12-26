@@ -5,7 +5,7 @@
 import type { PluginApi } from '@sdk'
 import { nightfall } from '@shared/nightfall'
 import type { StageDef } from './defs'
-import type { ProjectsConfig } from './index'
+import type { ProjectsConfig } from './config'
 import type { Site } from './site'
 
 type Thing = ReturnType<PluginApi['render']['models']['voxel']>

@@ -10,10 +10,9 @@ import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type R
 import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
 import { Counter } from './counter'
-import { DressingSchema, type DressingDef } from './dressing'
 import { ShowSchema, type ShowDef } from './showing'
 import { nextLevel, shelfCount, shelfPool } from './levels'
-import { SHOP_ROOM, setupShopRoom } from './room'
+import { setupShopRoom } from './room'
 import english from './shop.en.json'
 
 // English under the Russian text: the shopkeeper's lines and the shelves
@@ -71,7 +70,6 @@ declare module '@sdk' {
     'shop:shelves': ShelfDef
     'shop:dialogue': DialogueDef
     'shop:levels': LevelDef
-    'shop:dressing': DressingDef
     'shop:display': ShowDef
   }
   interface Services {
@@ -89,7 +87,7 @@ declare module '@sdk' {
 
 export const Config = z.object({
   /** Walls of the room inside (blocks). A hall, higher than a living room: its beams, cabinets and shelves are
-   * drawn for four (content/shop/shop.dressing.json5, tools/models/market.py). */
+   * drawn for four (content/shop/rooms.dressing.json5, tools/models/market.py). */
   wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
   /** The windows' sill: level with the counters that stand before them. */
   sill: z.number().min(0.5).max(2).default(1.05).meta({ label: 'window sill', step: 0.05 }),
@@ -117,31 +115,18 @@ export const Config = z.object({
   keeperApart: z.number().min(0.2).max(2).default(0.8).meta({ label: 'keeper apart', step: 0.05 }),
   keeperRadius: z.number().min(0.05).max(0.5).default(0.3).meta({ label: 'keeper radius', step: 0.05 }),
   followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
-  /** The room's lanterns: their color, how bright by day and in the middle of the night, how far they light (blocks). */
-  lanternColor: z.string().default('#ffc27a').meta({ label: 'lantern color', color: true }),
+  /** How bright the room's lanterns are by day (the rest of their light is the rooms kit's `lanterns`). */
   lanternDay: z.number().min(0).max(4).default(1.1).meta({ label: 'lanterns by day', step: 0.05 }),
-  lanternNight: z.number().min(0).max(4).default(1.3).meta({ label: 'lanterns at night', step: 0.05 }),
   /** After dark, as the lanterns by the wall don't reach across the room: how bright its ambient light is (1 = as the
    * hour has it), how warm (0…1). */
   nightAmbient: z.number().min(0).max(4).default(1.5).meta({ label: 'room at night', step: 0.05 }),
   nightWarm: z.number().min(0).max(1).default(0.7).meta({ label: 'warm at night', step: 0.05 }),
-  /** Pools of lamplight painted on the floor and the tops: how bright, when they come on, when they are full (hours of light: the sun sets at 18, see `api.time.sunHour`). */
-  pools: z
-    .object({
-      strength: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
-      from: z.number().min(12).max(24).default(17.5).meta({ step: 0.1 }),
-      full: z.number().min(12).max(24).default(20).meta({ step: 0.1 }),
-      /** Over the island and the aisles: x and z from the room's corner, radius, brightness. */
-      at: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])).default([
-        [6, 5.8, 3.2, 1],
-        [2.2, 5, 2.6, 0.7],
-        [9.8, 5, 2.6, 0.7],
-      ]),
-      /** Under each lantern too where the quality level gives lamps no light of their own: radius, brightness. */
-      lantern: z.tuple([z.number(), z.number()]).default([2.2, 0.8]),
-    })
-    .prefault({}),
-  lanternReach: z.number().min(0.5).max(12).default(4).meta({ label: 'lantern reach', step: 0.1 }),
+  /** Lamplight over the island and the aisles: x and z from the room's corner, radius, brightness. */
+  pools: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])).default([
+    [6, 5.8, 3.2, 1],
+    [2.2, 5, 2.6, 0.7],
+    [9.8, 5, 2.6, 0.7],
+  ]),
 })
 
 export default definePlugin({
@@ -179,7 +164,6 @@ export default definePlugin({
         items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]),
       }),
     )
-    const dressing = api.createRegistry<DressingDef>('shop:dressing', DressingSchema)
     const showing = api.createRegistry<ShowDef>('shop:display', ShowSchema)
     api.components.define('shopStall', z.object({}))
     const wallet = () => api.services.get('economy:wallet')
@@ -349,23 +333,22 @@ export default definePlugin({
       look,
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },
       body: { apart: cfg.keeperApart, radius: cfg.keeperRadius },
-      dressing,
       showing,
-      lamps: { color: cfg.lanternColor, day: cfg.lanternDay, night: cfg.lanternNight, reach: cfg.lanternReach },
       night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
+      light: { day: cfg.lanternDay },
       pools: cfg.pools,
       onCounter: () => void api.ui.open('shop:counter'),
+      // the first visit of a day: Тоша tells what's new
+      arrived: () => {
+        if (newsDay === api.time.dayIndex) return
+        // not over the first day's introduction (Тоша hands the kit over in a scene of her own)
+        if (api.services.find('onboarding:stage')?.value !== 'done') return
+        if (api.services.find('scenes:play')?.current.value) return
+        newsDay = api.time.dayIndex
+        news.value = true
+        api.ui.open('shop:counter')
+      },
       talking: () => talking,
-    })
-    // the first visit of a day: Тоша tells what's new
-    api.events.on('interior:changed', ({ id }) => {
-      if (id !== SHOP_ROOM || newsDay === api.time.dayIndex) return
-      // not over the first day's introduction (Тоша hands the kit over in a scene of her own)
-      if (api.services.find('onboarding:stage')?.value !== 'done') return
-      if (api.services.find('scenes:play')?.current.value) return
-      newsDay = api.time.dayIndex
-      news.value = true
-      api.ui.open('shop:counter')
     })
     api.registry('interactions').register({
       id: 'shop:talk',

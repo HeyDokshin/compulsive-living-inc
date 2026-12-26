@@ -1,5 +1,4 @@
 /** What is under a screen point: a block, the drawn ground, a thing or a person (corrected for the world's curve). */
-import { shownCurvature } from './ViewCull'
 import { Box3, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { Entity } from '../types'
@@ -30,6 +29,8 @@ export interface PickScene {
   /** What may be pointed at (`pickThing`). */
   things: Iterable<Entity>
   curveCenter: Vector3
+  /** How fast the world rolls away in the picture now (`uCurve`). */
+  curvature: () => number
   /** Is the ground drawn round (not as blocks)? */
   round: () => boolean
   groundLift: (x: number, z: number) => number
@@ -84,7 +85,7 @@ export class ScenePicker {
   }
 
   private pickCurve() {
-    return { k: shownCurvature(this.o.cfg.style, this.o.iso.eyeShown), center: this.o.curveCenter, forward: this.o.iso.forwardXZ() }
+    return { k: this.o.curvature(), center: this.o.curveCenter, forward: this.o.iso.forwardXZ() }
   }
 
   private readonly viewBox = new Box3()

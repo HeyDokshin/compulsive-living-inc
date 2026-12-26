@@ -1,41 +1,54 @@
 import type { ResearchFacts } from '../../../src/plugins/museum/research'
 import { describe, expect, it } from 'vitest'
-import { floorBlock, parseHall } from '../../../src/plugins/museum/layout'
+import { ALL_HALL_IDS, HALL_ID } from '../../../src/plugins/museum/halls'
+import { edging } from '../../../src/plugins/museum/edging'
+import { floorBlock, parseHall, runFrame, SLOT_KINDS } from '../../../src/plugins/museum/layout'
+import { seat } from '../../../src/plugins/museum/places'
 import { Interiors, MAX_ROOM_SIZE } from '../../../src/engine/world/Interiors'
 import { repoJson5 } from '../../helpers/content'
+import { cellsFor, hallPlan, LAYOUTS, reach } from '../../helpers/museum'
 
 /** The models the museum ships. */
 const museumModels = new Set((repoJson5('content/museum/models.json5') as Array<{ id: string }>).map((m) => m.id))
 
 describe('museum hall plan', () => {
-  const file = repoJson5('content/museum/museum.layouts.json5') as {
-    entries: Array<{ id: string; rows: string[] }>
-  }
-  const hall = file.entries.find((e) => e.id === 'museum:hall')!
-  const species = repoJson5('content/collection/collection.species.json5') as {
-    entries: Array<{ kind: string }>
-  }
-  const count = (kind: string) => species.entries.filter((s) => s.kind === kind).length
-
-  it('has a slot for every species, and fits in a room', () => {
-    const plan = parseHall(hall.rows)
-    expect(Math.max(plan.width, plan.depth)).toBeLessThanOrEqual(MAX_ROOM_SIZE)
-    expect(plan.slots.fish.length).toBeGreaterThanOrEqual(count('fish'))
-    expect(plan.slots.bug.length).toBeGreaterThanOrEqual(count('bug'))
-    const minerals = repoJson5('content/minerals/collection.species.json5') as { entries: unknown[] }
-    expect(plan.slots.mineral.length).toBeGreaterThanOrEqual(minerals.entries.length)
-    expect(plan.slots.fossil.length).toBeGreaterThanOrEqual(count('fossil'))
+  it('fits every hall in a room, its doors to be reached and leading somewhere, back too', () => {
+    expect(LAYOUTS.map((l) => l.id).sort()).toEqual([...ALL_HALL_IDS].sort())
+    for (const { id } of LAYOUTS) {
+      const plan = hallPlan(id)
+      expect(Math.max(plan.width, plan.depth), id).toBeLessThanOrEqual(MAX_ROOM_SIZE)
+      const seen = reach(plan)
+      for (const c of [...plan.doors, ...plan.ways.flatMap((w) => w.cells)]) expect(seen.has(`${c.x},${c.z}`), `${id} door ${c.x},${c.z}`).toBe(true)
+      for (const { to, spawn } of plan.ways) {
+        // one comes out beside the door one went in at, on free floor
+        expect(plan.blocked.has(`${Math.floor(spawn.x)},${Math.floor(spawn.z)}`), `${id} from ${to}`).toBe(false)
+        expect(
+          hallPlan(to).ways.map((w) => w.to),
+          `${id} → ${to}`,
+        ).toContain(id)
+      }
+      // out to the island only by the lobby
+      expect(plan.doors.length > 0, id).toBe(id === HALL_ID)
+    }
   })
 
-  it('every species that can be donated has a place: the island’s in the main hall, the islets’ in their showcases (HEY-160)', () => {
-    const read = (path: string) => (repoJson5(path) as { entries: Array<{ id: string; kind: string; tags?: string[] }> }).entries
+  it('every species that can be donated has a place: the island’s in the halls of its kind, the islets’ in their showcases (HEY-160)', () => {
+    const read = (path: string) => (repoJson5(path) as { entries: Array<{ id: string; kind: string; place?: string[]; tags?: string[] }> }).entries
     const all = ['collection', 'expeditions', 'minerals'].flatMap((d) => read(`content/${d}/collection.species.json5`))
-    // the islets' species are tagged: the main hall leaves them out (museum config `hall.elsewhere`)
+    // the islets' species are tagged: the island's halls leave them out (museum config `hall.elsewhere`)
     const islets = all.filter((s) => s.tags?.includes('expeditions:islet'))
     const island = all.filter((s) => !islets.includes(s))
-    const plan = parseHall(hall.rows)
-    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const)
-      expect(plan.slots[kind].length, kind).toBeGreaterThanOrEqual(island.filter((s) => s.kind === kind).length)
+    for (const kind of SLOT_KINDS) {
+      const of = island.filter((s) => s.kind === kind)
+      const shown = LAYOUTS.flatMap(({ id }) => {
+        const p = hallPlan(id)
+        const shelves = Object.entries(p.cases).map(([c, def]) => ({ def, cells: p.slots[c]!.length }))
+        return seat(kind, of, shelves).flat(2)
+      })
+      // each once, and no cell has a crowd
+      expect(shown.map((s) => s.id).sort(), kind).toEqual(of.map((s) => s.id).sort())
+      expect(of.length / cellsFor(kind), kind).toBeLessThanOrEqual(2)
+    }
     const exhibits = (
       repoJson5('content/museum/museum.exhibits.json5') as {
         entries: Array<{ hallId: string; speciesIds: string[] }>
@@ -46,18 +59,48 @@ describe('museum hall plan', () => {
     expect(islets.filter((s) => !shown.has(s.id)).map((s) => s.id)).toEqual([])
   })
 
-  it('finds the entrance, doors, desk and blocked cells', () => {
-    const plan = parseHall(hall.rows)
-    expect(plan.spawn).toEqual({ x: 16, z: 20.5 })
+  it('finds the entrance, doors, desk and blocked cells of the lobby', () => {
+    const plan = hallPlan(HALL_ID)
+    expect(plan.spawn).toEqual({ x: 9, z: 10.5, rotY: Math.PI })
     expect(plan.doors).toEqual([
-      { x: 15, z: 21 },
-      { x: 16, z: 21 },
+      { x: 8, z: 11 },
+      { x: 9, z: 11 },
     ])
     expect(plan.desks.length).toBe(4)
-    expect(plan.curator).toEqual({ x: 16, z: 1.5 }) // behind the desk
-    expect(plan.blocked.has('1,2')).toBe(true) // a fish tank
-    expect(plan.blocked.has('15,20')).toBe(false) // where you appear
-    expect(plan.slots.fish[0]).toEqual({ x: 1, z: 1 }) // reading order
+    expect(plan.curator).toEqual({ x: 9, z: 1.5 }) // behind the desk
+    expect(plan.blocked.has('8,6')).toBe(true) // the archive's case
+    expect(plan.blocked.has('8,10')).toBe(false) // where you appear
+    expect(plan.ways.map((w) => w.to)).toHaveLength(ALL_HALL_IDS.length - 1)
+  })
+
+  it('gathers the cells of a case, its back too, into one thing against its wall', () => {
+    const plan = parseHall(['######', '#xxx.#', '#XXX.#', '#...F#', '######'], { cases: { X: { holds: 'fish', stand: 's' } }, behind: { x: 'X' } })
+    expect(plan.runs).toEqual([
+      { of: 'X', x0: 1, z0: 1, x1: 4, z1: 3, wall: 'north', rotY: 0 },
+      { of: 'F', x0: 4, z0: 3, x1: 5, z1: 4, wall: 'south', rotY: Math.PI },
+    ])
+    expect(plan.slots.X).toHaveLength(3) // whoever is there is counted once
+    // its back left corner and its front, whichever way it looks
+    for (const [rotY, back, front] of [
+      [0, [1, 1], [1, 3]],
+      [Math.PI / 2, [1, 3], [4, 3]],
+      [Math.PI, [4, 3], [4, 1]],
+      [-Math.PI / 2, [4, 1], [1, 1]],
+    ] as const) {
+      const f = runFrame({ x0: 1, z0: 1, x1: 4, z1: 3, rotY })
+      expect(f.place(0, 0), `${rotY}`).toEqual({ x: back[0], z: back[1] })
+      expect(f.place(0, f.deep), `${rotY}`).toEqual({ x: front[0], z: front[1] })
+    }
+  })
+
+  it('runs the stripe of a carpet round its corners, on under a case and through a door', () => {
+    const plan = parseHall(['######', '#aaa.#', '#aFa.#', '#aaaa#', '##1###'], { doors: { '1': 'x' } })
+    const strips = edging(plan, new Set(['a']), 0.1, 0.1)
+    const on = (x: number, z: number) => strips.some((s) => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)
+    // at the edges, at a corner turned in, at one turned out
+    for (const [x, z] of [[1.5, 1.15], [1.15, 2.5], [3.85, 1.5], [1.15, 1.15], [3.85, 3.15], [4.5, 3.15], [4.85, 3.85]] as const) expect(on(x, z), `${x},${z}`).toBe(true) // prettier-ignore
+    // not round the case, not across the way to the door, not off the carpet
+    for (const [x, z] of [[2.5, 1.85], [1.85, 2.5], [2.5, 3.85], [4.5, 1.5], [1.05, 1.5]] as const) expect(on(x, z), `${x},${z}`).toBe(false) // prettier-ignore
   })
 
   it('rejects ragged plans and maps floors', () => {
@@ -71,9 +114,6 @@ describe('museum living memory archive (HEY-21, HEY-161)', async () => {
   const { ArchiveEntrySchema, claimArchiveReward, freshArchive, loadArchive, reconcileArchive, unlockForSpecies } =
     await import('../../../src/plugins/museum/archive')
 
-  const layoutFile = repoJson5('content/museum/museum.layouts.json5') as {
-    entries: Array<{ id: string; rows: string[] }>
-  }
   const archiveFile = repoJson5('content/museum/museum.archive.json5') as {
     entries: unknown[]
   }
@@ -96,8 +136,7 @@ describe('museum living memory archive (HEY-21, HEY-161)', async () => {
         e.id,
       ).toBe(true)
     // the showcase holds the newest entries opened; the whole archive is read at the desk
-    const plan = parseHall(layoutFile.entries.find((e) => e.id === 'museum:hall')!.rows)
-    expect(plan.slots.archive.length).toBeGreaterThanOrEqual(1)
+    expect(hallPlan(HALL_ID).slots.E!.length).toBeGreaterThanOrEqual(1)
   })
 
   it('unlocks an archive entry with its species once, and pays for it once, through saves and loads', () => {
@@ -143,26 +182,6 @@ describe('museum living memory archive (HEY-21, HEY-161)', async () => {
   })
 })
 
-/** Cells one can walk to from where one appears. */
-function reach(plan: ReturnType<typeof parseHall>): Set<string> {
-  const todo = [{ x: Math.floor(plan.spawn.x), z: Math.floor(plan.spawn.z) }]
-  const seen = new Set([`${todo[0]!.x},${todo[0]!.z}`])
-  for (let c = todo.pop(); c; c = todo.pop())
-    for (const [dx, dz] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      const n = { x: c.x + dx, z: c.z + dz }
-      const key = `${n.x},${n.z}`
-      if (n.x < 0 || n.z < 0 || n.x >= plan.width || n.z >= plan.depth || seen.has(key) || plan.blocked.has(key)) continue
-      seen.add(key)
-      todo.push(n)
-    }
-  return seen
-}
-
 /** The halls as they were planned (HEY-29, HEY-160): so many thematic exhibits, and the islets' showcases of rarities. */
 const THEMATIC = 12
 const RARITIES = 3
@@ -171,9 +190,6 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
   const { claimExhibitReward, EXTRA_HALLS, freshExhibitState, isExhibitComplete, loadExhibitState, ThematicExhibitSchema } =
     await import('../../../src/plugins/museum/exhibits')
 
-  const layoutFile = repoJson5('content/museum/museum.layouts.json5') as {
-    entries: Array<{ id: string; rows: string[] }>
-  }
   const exhibitsFile = repoJson5('content/museum/museum.exhibits.json5') as {
     entries: unknown[]
   }
@@ -196,13 +212,6 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
   ]
   const speciesById = new Map(allSpecies.map((s) => [s.id, s]))
 
-  /** A hall's plan, as the content has it. */
-  const planOf = (id: string) => {
-    const def = layoutFile.entries.find((e) => e.id === id)
-    expect(def, id).toBeDefined()
-    return parseHall(def!.rows)
-  }
-
   it('has two more halls, 12 thematic exhibits and 3 showcases of rarities, each with an id of its own', () => {
     expect(EXTRA_HALLS.length).toBe(2)
     const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
@@ -211,12 +220,11 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
     expect(new Set(exhibits.map((e) => e.id)).size).toBe(exhibits.length)
   })
 
-  it('fits each of the halls in a room, with a door, a desk and a free cell to come in at', () => {
+  it('fits each of the halls in a room, with a door and a free cell to come in at', () => {
     for (const hall of EXTRA_HALLS) {
-      const plan = planOf(hall.id)
+      const plan = hallPlan(hall.id)
       expect(Math.max(plan.width, plan.depth)).toBeLessThanOrEqual(MAX_ROOM_SIZE)
-      expect(plan.doors.length).toBeGreaterThanOrEqual(1)
-      expect(plan.desks.length).toBeGreaterThanOrEqual(1)
+      expect(plan.ways.map((w) => w.to)).toEqual([HALL_ID])
       expect(plan.blocked.has(`${Math.floor(plan.spawn.x)},${Math.floor(plan.spawn.z)}`)).toBe(false)
     }
   })
@@ -224,7 +232,7 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
   it('gives every exhibit of a hall a showcase of its own that can be walked up to', () => {
     const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
     for (const hall of EXTRA_HALLS) {
-      const plan = planOf(hall.id)
+      const plan = hallPlan(hall.id)
       const hallExhibits = exhibits.filter((e) => e.hallId === hall.id)
       // the thematic exhibits are shared out evenly; the expedition hall adds the rarity showcases
       expect(hallExhibits.filter((e) => !e.rare).length).toBe(THEMATIC / EXTRA_HALLS.length)
@@ -232,7 +240,7 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
       // a showcase per exhibit, a cell per species
       expect(plan.showcases.length).toBe(hallExhibits.length)
       for (const e of hallExhibits) expect(plan.showcases[e.slotIndex]?.length, e.id).toBe(e.speciesIds.length)
-      // every showcase cell, pedestal and the desk can be walked up to from the door
+      // every showcase cell and pedestal can be walked up to from the door
       const seen = reach(plan)
       const beside = (c: { x: number; z: number }) =>
         [
@@ -241,7 +249,7 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
           [0, 1],
           [0, -1],
         ].some(([dx, dz]) => seen.has(`${c.x + dx!},${c.z + dz!}`))
-      for (const c of [...plan.showcases.flat(), ...plan.slots.artifact, plan.desks[0]!]) expect(beside(c), `${hall.id} ${c.x},${c.z}`).toBe(true)
+      for (const c of [...plan.showcases.flat(), ...plan.slots.A!]) expect(beside(c), `${hall.id} ${c.x},${c.z}`).toBe(true)
       expect(new Set(hallExhibits.map((e) => e.slotIndex)).size).toBe(hallExhibits.length)
     }
   })
@@ -426,10 +434,7 @@ describe('museum three research chains (HEY-37)', async () => {
 
   it('shows every artifact: a model and a pedestal of its own', () => {
     const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
-    const layouts = repoJson5('content/museum/museum.layouts.json5') as {
-      entries: Array<{ id: string; rows: string[] }>
-    }
-    const pedestals = layouts.entries.reduce((n, l) => n + parseHall(l.rows).slots.artifact.length, 0)
+    const pedestals = cellsFor('artifact')
     const models = chains.flatMap((c) => c.artifacts.map((a) => a.model))
     expect(pedestals).toBe(models.length)
     expect(models.length).toBeGreaterThan(0)

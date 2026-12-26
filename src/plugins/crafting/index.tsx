@@ -227,20 +227,20 @@ export default definePlugin({
       book.learn(cfg.lessonRecipe)
       void api.save.saveNow()
     }
-    const lesson = async (again = false) => {
+    /** What the lesson is played with (null: it is not the time for it, or it was given); the bench is there for it. */
+    const stageLesson = (again: boolean) => {
       const p = player()
-      const s = scenes()
-      if (lessonOn || !p || (!again && api.time.claimed(LESSON)) || intro() !== 'done' || api.interiors.current !== null) return
-      // no scenes (a mod took them away): just the bench
-      if (!s) return finishLesson()
-      if (s.current.value || (!again && !api.control.free)) return void (lessonTimer = setTimeout(() => void lesson(), 1000))
+      if (lessonOn || !p || (!again && api.time.claimed(LESSON)) || intro() !== 'done' || api.interiors.current !== null) return null
       const bench = benches()[0] ?? placeBench(Math.floor(p.transform.x), Math.floor(p.transform.z), 2)
-      if (!bench) return api.log.warn('no place for the workbench')
+      if (!bench) {
+        api.log.warn('no place for the workbench')
+        return null
+      }
       lessonOn = true
       made.clear()
       const card = cardId(cfg.lessonRecipe)
       const recipe = recipes.get(cfg.lessonRecipe)
-      await s.play(LESSON, {
+      return {
         actors: { bench },
         actions: {
           lead: () => {
@@ -264,7 +264,18 @@ export default definePlugin({
           'crafting:learn': { check: () => book.knows(cfg.lessonRecipe) },
           'crafting:make': { check: () => made.has(cfg.lessonRecipe) },
         },
-      })
+      }
+    }
+    /** Told when there is a moment for it; `again`: asked for, so at once. */
+    const lesson = async (again = false) => {
+      const s = scenes()
+      if (lessonOn || !player() || (!again && api.time.claimed(LESSON)) || intro() !== 'done') return
+      // no scenes (a mod took them away): just the bench
+      if (!s) return finishLesson()
+      if (again) {
+        const stage = stageLesson(true)
+        if (stage) await s.play(LESSON, { ...stage, interrupt: true })
+      } else await s.tell({ topic: 'lesson', teller: 'kapa', script: LESSON, stage: () => stageLesson(false) })
       if (lessonOn) finishLesson()
     }
     /** Recipes made since the lesson began (its last task watches for its own). */

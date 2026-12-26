@@ -6,7 +6,7 @@ import { SRC } from '../architecture/sources'
 
 const UPRIGHT = '@media (max-width: 560px) and (max-aspect-ratio: 11/10) {'
 /** The rules for an upright phone, in the order the sheets are read. */
-const rules = ['engine/ui/theme.ts', 'plugins/scenes/index.tsx', 'plugins/onboarding/overlay.tsx'].flatMap((file) => {
+const rules = ['engine/ui/theme.ts', 'plugins/scenes/overlay.tsx', 'plugins/onboarding/overlay.tsx'].flatMap((file) => {
   const sheet = readFileSync(resolve(SRC, file), 'utf8').replace(/\/\*[^]*?\*\//g, '')
   const block = sheet.slice(sheet.indexOf(UPRIGHT) + UPRIGHT.length).split(/\n\}/)[0]!
   return [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({

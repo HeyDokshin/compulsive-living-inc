@@ -50,6 +50,7 @@ function rig(grants = true) {
     input as unknown as Args[2],
     { world: { has: () => false } } as unknown as Args[3],
     world as unknown as Args[4],
+    {} as Args[5],
   )
   const windows = { open: false }
   cam.busy = () => windows.open

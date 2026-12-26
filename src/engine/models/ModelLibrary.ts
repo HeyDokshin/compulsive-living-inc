@@ -19,6 +19,7 @@ import { insectModel, insectOnBones } from './insectMesh'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
 import { addStill, sortedMesh, type StillThing } from './still'
 import { paintKey } from './paintMaterial'
+import { drawTogether, type TogetherThing } from './together'
 import type { DrawingDef } from './drawings'
 import { FaceAtlas } from './FaceAtlas'
 import { madeModel, MadeModels, type MadePiece } from './MadeModels'
@@ -207,8 +208,9 @@ export class ModelLibrary {
   /**
    * Different things standing still, drawn together: one draw per material, however many models (the things of
    * a `mesh` pack share one). Comes in when all of them are loaded. `dispose()` on the returned object's userData.
+   * `material`: all of them in one draw with this (see `addStill`).
    */
-  createStill(things: readonly StillThing[]): Object3D {
+  createStill(things: readonly StillThing[], material?: Material): Object3D {
     const group = new Group()
     const merged: BufferGeometry[] = []
     let gone = false
@@ -227,7 +229,26 @@ export class ModelLibrary {
       }),
     ).then(() => {
       if (gone) return
-      addStill(group, things, merged, (t, cb) => this.voxelGeometry(t.model, t.palette, (geo, scale, _key, material) => cb(geo, scale, material)))
+      const of = (t: StillThing, cb: (geo: BufferGeometry, scale: number, material: Material) => void) =>
+        this.voxelGeometry(t.model, t.palette, (geo, scale, _key, own) => cb(geo, scale, own))
+      addStill(group, things, merged, of, this.material, material)
+    })
+    return group
+  }
+
+  /** Rigs and models that are moved each by its own code, drawn together (see `drawTogether`), once all of them are loaded. */
+  createTogether(things: readonly TogetherThing[]): Object3D {
+    const group = new Group()
+    let free: (() => void) | null = null
+    let gone = false
+    group.userData.dispose = () => {
+      gone = true
+      free?.()
+      free = null
+      group.clear()
+    }
+    void this.settled().then(() => {
+      if (!gone) free = drawTogether(this.uniforms, group, things)
     })
     return group
   }

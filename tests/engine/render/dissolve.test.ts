@@ -1,7 +1,7 @@
 /** A wall that goes from before the player: its own copy of the look, given back whole. */
 import { BoxGeometry, Group, Mesh, MeshLambertMaterial, type WebGLProgramParametersWithUniforms } from 'three'
 import { expect, it } from 'vitest'
-import { dissolve, endDissolve } from '../../../src/engine/render/dissolve'
+import { dissolve, endDissolve, readyToDissolve } from '../../../src/engine/render/dissolve'
 
 const wall = () => {
   const material = new MeshLambertMaterial()
@@ -44,4 +44,14 @@ it('takes what came into it later, and frees its copies', () => {
   late.material.addEventListener('dispose', () => freed++)
   endDissolve(thing)
   expect(freed).toBe(1)
+})
+
+it('is made ready as it will look, and stays whole meanwhile; the same copies are used then', () => {
+  const { thing, material, meshes } = wall()
+  let made: unknown
+  void readyToDissolve(thing, async (o) => void (made = (o.children[0] as Mesh).material))
+  expect((made as MeshLambertMaterial).customProgramCacheKey()).toBe('ours|dissolve')
+  expect(meshes[0]!.material).toBe(material)
+  dissolve(thing, 0.5)
+  expect(meshes[0]!.material).toBe(made)
 })

@@ -79,7 +79,7 @@ it('the eyes are `eyeHeight` above what the camera follows, and that is `focusHe
   type Args = ConstructorParameters<typeof CameraController>
   const world = { surfaceY: () => 5, voxels: { sizeX: 64, sizeZ: 64 } }
   const entities = { world: { has: () => true } }
-  const controller = new CameraController(iso, cfg, input as unknown as Args[2], entities as unknown as Args[3], world as unknown as Args[4])
+  const controller = new CameraController(iso, cfg, input as unknown as Args[2], entities as unknown as Args[3], world as unknown as Args[4], {} as Args[5])
   const feet = 5
   controller.follow = { transform: { x: 30, y: feet, z: 30, rotY: 0 }, view: new Object3D() } as Entity
   controller.snap()
@@ -109,7 +109,11 @@ it('in a room and during a shot the camera is the usual one, and comes back to t
 
 it('a plugin reads the view and sets it', () => {
   const iso = camera()
-  const view = createCameraView(iso, (fn) => fn)
+  const view = createCameraView(
+    iso,
+    (fn) => fn,
+    () => () => {},
+  )
   expect(view.view).toBe('top')
   view.view = 'eye'
   expect(iso.view).toBe('eye')

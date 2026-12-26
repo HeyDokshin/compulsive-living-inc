@@ -1,0 +1,90 @@
+/**
+ * What is behind a closed room, where the picture shows past its walls: a soft gradient that follows the hour of light,
+ * brighter round the middle of the picture. One quad drawn only where nothing stands in front. A room may bring its own.
+ */
+import { Color, Mesh, PlaneGeometry, ShaderMaterial, type Scene } from 'three'
+
+/** The colours at an hour of light (the sun up at 6, down at 18). */
+export interface BackdropKey {
+  t: number
+  top: string
+  bottom: string
+  /** The glow behind the room. */
+  glow: string
+}
+
+export interface BackdropColors {
+  top: Color
+  bottom: Color
+  glow: Color
+}
+
+const next = new Color()
+
+/** The colours at `hour` into `out`; the keys stand in the order of their hours and go round midnight. One key: the same all day. */
+export function sampleBackdrop(keys: readonly BackdropKey[], hour: number, out: BackdropColors): void {
+  let i = 0
+  while (i < keys.length && keys[i]!.t <= hour) i++
+  const a = keys[(i - 1 + keys.length) % keys.length]!
+  const b = keys[i % keys.length]!
+  const span = (b.t - a.t + 24) % 24 || 24
+  const k = ((hour - a.t + 24) % 24) / span
+  out.top.set(a.top).lerp(next.set(b.top), k)
+  out.bottom.set(a.bottom).lerp(next.set(b.bottom), k)
+  out.glow.set(a.glow).lerp(next.set(b.glow), k)
+}
+
+export class RoomBackdrop implements BackdropColors {
+  readonly top = new Color()
+  readonly bottom = new Color()
+  readonly glow = new Color()
+  private readonly quad: Mesh<PlaneGeometry, ShaderMaterial>
+
+  constructor(scene: Scene) {
+    this.quad = new Mesh(
+      new PlaneGeometry(2, 2),
+      new ShaderMaterial({
+        uniforms: { top: { value: this.top }, bottom: { value: this.bottom }, glow: { value: this.glow } },
+        vertexShader: `
+varying vec2 vAt;
+void main() {
+  vAt = uv;
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}`,
+        fragmentShader: `
+varying vec2 vAt;
+uniform vec3 top, bottom, glow;
+void main() {
+  vec3 c = mix(bottom, top, smoothstep(0.0, 1.0, vAt.y));
+  vec2 d = (vAt - vec2(0.5, 0.42)) * vec2(1.5, 1.8);
+  c = mix(c, glow, exp(-dot(d, d) * 1.6));
+  // (a grain finer than a step of the screen's colours: no bands)
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  gl_FragColor = vec4(c * (1.0 + grain * 0.012), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+        depthWrite: false,
+      }),
+    )
+    this.quad.name = 'room backdrop'
+    this.quad.frustumCulled = false
+    // after all that is solid
+    this.quad.renderOrder = 10000
+    this.quad.visible = false
+    scene.add(this.quad)
+  }
+
+  get visible(): boolean {
+    return this.quad.visible
+  }
+  set visible(on: boolean) {
+    this.quad.visible = on
+  }
+
+  dispose(): void {
+    this.quad.removeFromParent()
+    this.quad.geometry.dispose()
+    this.quad.material.dispose()
+  }
+}

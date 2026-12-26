@@ -56,8 +56,8 @@ export function choices(
 }
 
 export interface InteriorDeps {
-  /** The room of the house the player is in (null outside it): its name, whether it has windows, what is on its walls and floor. */
-  room(): { name: string; windows: boolean; wall: string; floor: string } | null
+  /** The room of the house the player is in (null outside it): its name, whether it has windows, whether it is a tent (nothing to paper), what is on its walls and floor. */
+  room(): { name: string; windows: boolean; canvas: boolean; wall: string; floor: string } | null
   lights(): boolean
   curtains(): boolean
   setLights(on: boolean): void
@@ -94,7 +94,8 @@ export function InteriorWindow({ deps }: { deps: InteriorDeps }) {
           </ui.Button>
         )}
       </div>
-      {kinds.map(({ kind, now, act }) => {
+      {room.canvas && <div style={soft}>{t('house.tent.noFinish')}</div>}
+      {(room.canvas ? [] : kinds).map(({ kind, now, act }) => {
         const list = deps.carried(kind)
         return (
           <div key={kind} style={{ ...column, gap: '6px', width: 'auto', borderTop: '1px solid var(--ui-line)', paddingTop: '8px' }}>

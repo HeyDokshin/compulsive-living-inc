@@ -1,7 +1,6 @@
-/** Neighbours' homes begin as tents: nobody is let in, and the island office has a house built in its place. */
+/** Neighbours' homes begin as tents: one is let in as into a house, and the island office has a house built in its place. */
 import { describe, expect, it } from 'vitest'
 import type { Office } from '../../../src/plugins/villagers/office'
-import type { InteractionContext } from '../../../src/sdk'
 import { knockAnswer } from '../../../src/plugins/villagers/knock'
 import { island } from '../../helpers/storyIsland'
 
@@ -60,37 +59,16 @@ describe('a neighbour’s tent', () => {
     expect(home(a).model!.ref).toMatch(/^villagers:house_/)
     expect(home(b).model!.ref).toBe('villagers:tent')
   })
-
-  it('there is no going into a tent: a knock only says so', () => {
-    const { i, office, residents, home } = camp()
-    const who = residents()[0]!
-    const entered: string[] = []
-    i.events.on('interior:changed' as never, () => void entered.push('in'))
-    const said: string[] = []
-    ;(i.api.ui as { toast(text: string): void }).toast = (text) => void said.push(text)
-    const knock = () => i.act('villagers:knock', { actor: i.player, target: home(who) } as Partial<InteractionContext>)
-    knock()
-    expect(said).toHaveLength(1)
-    expect(entered).toEqual([])
-    office().build(who)
-    said.length = 0
-    knock()
-    expect(said.join()).not.toContain('палатк')
-  })
 })
 
-describe('a knock at a neighbour’s door', () => {
-  const k = { tent: false, home: true, asleep: false, mayWake: false }
-  it('lets one in when they are in, but not into a tent', () => {
-    expect(knockAnswer(k)).toBe('enter')
-    expect(knockAnswer({ ...k, tent: true })).toBe('tent')
-  })
-  it('wakes one with something on their mind, in a tent as well', () => {
+describe('a knock at a neighbour’s door, of a house or a tent', () => {
+  const k = { home: true, asleep: false, mayWake: false }
+  it('lets one in when they are in', () => expect(knockAnswer(k)).toBe('enter'))
+  it('wakes one with something on their mind', () => {
     expect(knockAnswer({ ...k, home: false, asleep: true, mayWake: true })).toBe('wake')
-    expect(knockAnswer({ ...k, tent: true, home: false, asleep: true, mayWake: true })).toBe('wake')
   })
-  it('says who sleeps and who is out, whatever they live in', () => {
-    expect(knockAnswer({ ...k, tent: true, home: false, asleep: true })).toBe('asleep')
-    expect(knockAnswer({ ...k, tent: true, home: false })).toBe('away')
+  it('says who sleeps and who is out', () => {
+    expect(knockAnswer({ ...k, home: false, asleep: true })).toBe('asleep')
+    expect(knockAnswer({ ...k, home: false })).toBe('away')
   })
 })

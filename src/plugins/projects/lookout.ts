@@ -1,7 +1,7 @@
 /** The star lookout: one looks up through the telescope, which rises and seeks along the sky meanwhile. */
 import { t, type Entity, type PluginApi } from '@sdk'
 import { swing, type Swing } from '@shared/swing'
-import type { ProjectsConfig } from './index'
+import type { ProjectsConfig } from './config'
 
 const RAD = Math.PI / 180
 /** It is heavy: how briskly it follows (times a second), and it stops without a shake. */

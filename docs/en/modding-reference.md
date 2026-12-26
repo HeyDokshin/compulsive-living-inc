@@ -72,11 +72,13 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers |
 | `villagers:lines`, `villagers:questions`, `villagers:requests` | what they say and ask for |
 | `stories:arcs`, `stories:chapters` | neighbours' stories |
-| `scenes:scripts` | cutscenes |
+| `scenes:scripts` | cutscenes. A step may say `role: 'greeting'` or `'farewell'` (heard once when several pieces of news are told together) and `extra: true` (left out when there is a lot to tell) |
+| `scenes:links` | what a teller says between several pieces of news: `<pack>:<teller>`, several variants of each; `stays` instead of goodbye when a question or a task comes next |
 | `shop:shelves`, `economy:market` | the shop and daily prices |
 | `quests:tasks`, `quests:achievements`, `quests:rewards`, `quests:projects` | goals and rewards |
 | `events:calendar`, `events:guests`, `festivals:arcs`, `festivals:steps` | holidays and guests |
 | `house:levels`, `house:finishes`, `landscaping:paths` | house and paths |
+| `rooms:dressing` | what dresses rooms: shelves, lanterns, things by the walls ([below](#rooms)) |
 | `wardrobe:options`, `weather:types`, `emotes:emotes`, `phone:apps` | appearance, weather, emotes, phone apps |
 
 Two registries are filled from code, because their entries contain functions: `interactions` and `worldgen`.
@@ -284,6 +286,12 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.render.weather.set({ snowfall })` | how hard it snows (0…1): the footprints in the snow fill up sooner. Everyone with a `biped` leaves them; there is nothing to call |
 | `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
 | `api.render.weather.lean(x, z, rotY, y, out)` | how far the wind has a plant over at `y` blocks up it, so that what sits on it goes along |
+| `api.render.warmUp(seconds?)` | gets what you have just put on the island ready to be drawn, before the camera goes there |
+| `scenes:play.play(id, opts)` | a cutscene. It waits for the end of the one playing now; `interrupt: true` skips that one (up to SDK 3 it always did) |
+| `scenes:play.tell({ topic, teller, script, key, order, facts, vars, stage })` | news for the player, told once they are free. All that one teller has to say is one scene (`scenes:told`; the event `scenes:started` names its `scripts`). `facts`: `what` it is about, `done`, and the `place` the camera shows. Give rewards before, not after |
+| `cutscene:talk.show(place \| null)`, `away` | in the middle of a conversation: the speaker points, and the camera flies to `{ x, y, z, reach, height, front, bothWays }` (`bothWays`: from behind it looks as good); `null` brings it back |
+| `biped` action `point` | the arm out at something |
+| `projects:stages` `did`, `projects:projects` `what`, `before` | how a stage and a project are named when several are told of at once |
 | `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |
 | `api.config.define(schema)` | settings |
 | `api.save.register({ version, save, load, migrations, schema })` | saved data; `migrations[n]` upgrades version n to n + 1 |
@@ -304,9 +312,15 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
 | `api.render.models.voxel(id, { weather, far })` | `weather: true`: snow, rain and lamplight fall on it as on an entity outdoors; `far: true`: the light copy of a `made` model, for a building seen from far away |
 | `api.render.models.dissolve(thing, share)` | draw so much of a thing in the scene (1 all, 0 none), the rest gone in fine holes: a wall or a roof before the player. Call it when the share changes, not every frame |
+| `api.render.models.eachEyes(fn)` | the eyes and mouth of characters from files: `pose` has `brow` (−1…1), `round` (a mouth like an "o", 0…1) and `curve` (−1 sad … 1 smiling) besides the lids, the look and `talk`; `height` is how high the eyes are. The model says where they are: `skinned.eyes` and `skinned.mouth: { at, wide, drawn, color, lip, cat }` — with `drawn` the game draws the shut mouth too, on bare skin |
+| `api.render.models.readyToDissolve(thing)` | makes, in the background, the look with holes that `dissolve(thing, share)` uses; resolves when it can begin without a stutter |
+| `api.render.models.skinned(view).head(turn, up)` | turn a character's head (degrees); `null` lets it go |
+| `api.render.camera.shot(seconds)` | a shot of your own: `target`, `zoom`, `pitch`, `yaw`, `clip`; `indoors: true` cuts away what is near in a room too, `clear` is how far to each side of the focus (blocks) crowns open |
 | `api.render.weather.dryUnder({ x0, z0, x1, z1, top } \| null)` | under a roof of glass: neither snow nor rain on what stands there lower than `top`. One place on the island; the snow on the ground is `snow:cover`'s |
 | `api.services.find('meadow:cover')?.cleared(id, cells \| null)` | no wild grass or flowers in these cells of the island (`x + z · sizeX`), a set under your own name: a bed, boards, anything that lies there and blocks nobody. `null` brings back what grew |
 | `api.render.views.turn(entity, part, x, y, z)` | turn a part of a [made thing](#made-things) about its hinge (radians), kept until changed; `turn(entity, null)` puts all of them back |
+| `api.render.models.still(things, { material? })` | many things that never move, drawn as one. A thing's `paint` gives all of it one colour (the shape of one that is not here yet); `material` is your own for all of them, with the attribute `thing` (its number) at every corner |
+| `api.render.models.together([{ object, paint?, shadow? }])` | the same for things on bones: `object` is what `rig` gave you. It stays in the scene and you move its bones as before; `obj.userData.dispose()` when you are done |
 | `api.render.models.solid(model)` | the faces of a thing (`Solid`: corners in blocks, three to a triangle), to find places on it: how thick a trunk is, where a flower ends |
 | `api.render.ground.shade(x, y, z, radius, opacity)` | a soft round shadow for this frame, under a small thing that is no entity |
 
@@ -322,6 +336,13 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 | `api.ui.slot(slot, component)` | something always on screen |
 | `api.control.hold('mymod:reason', { hideHud, controls, freeze })` | take the player for a while: hide the HUD, take the controls, carry them; call what it returns to give them back |
 | `api.control.free` | nothing has the player (no window, no scene, no hold): the time to start something of your own |
+| `api.render.camera.room({ x0, z0, x1, z1, y0, y1 })` | the room to keep in the picture (world blocks, floor to wall top): a small one fills it and stands still, a big one is followed as far as its edges. Returns the undo. `rooms:kit` calls it for you |
+| `api.interiors.define(id, { backdrop })` | what is behind a closed room: keys `{ t, top, bottom, glow }` by the hour of light (the engine's `interior.backdrop` by default) |
+| `api.interiors.define(id, { zoom })` | how near one comes into the room (never farther out than it fills the picture; by default the engine's `interior.minZoom` … `hallZoom`) |
+| service `cutscene:talk.conversation(window, who, frame?)` | a window that is a talk in close-up; `frame(shot, aspect)` sets the shot yourself (`x y z yaw pitch zoom clip`), for a talk over a desk |
+| service `characters:pose` | `set(entity, 'seated' \| 'rowing' \| 'seatedWave' \| 'seatedWaveL' \| 'writing' \| null)`; `gaze(entity, point \| null)`: what the eyes follow. Gestures of someone seated are played from the seat |
+| service `visitors:people.busy(id)` | is this person of the story wanted elsewhere now (told to stay, walking, a scene playing) |
+| service `minimap:island` | `picture()`: the island drawn; `land()`: its cells (`x z w d height kind land`), also from inside a room |
 | `api.render.camera.shot(seconds, { clip })` | a shot over the usual view; write its `target`, `yaw`, `pitch`, `zoom` to move it, `end(seconds)` to give the view back. Shots stack |
 | `api.input.action(name, keys, label)` / `on(action, fn)` | keys |
 | `api.audio.play(id, { at, volume })` | a sound |
@@ -341,9 +362,39 @@ Get one with `api.services.get(name)`, and put the plugin that provides it (the 
 | `economy:wallet` | money: `bells`, `add(n)`, `spend(n)` |
 | `economy:market` | the day's prices: `sellPrice(item)` |
 | `emotes:show` | `show(entity, 'emotes:joy')`, `say(entity, 'Hi!')` |
-| `faces:control` | faces: `show(who, 'joy', seconds)` |
+| `faces:control` | faces: `show(who, 'joy', seconds)`, `talk(who, on)`, `letter(who, i, text)` (the lips take the form of the letter; without letters they move by themselves), `listen(who, on)` (mouth shut), `look(who, at)` |
+| `cutscene:talk` | a talk as a close-up: `conversation(windowId, () => who)`; from `ui.Dialogue`, `line(text, speaker?)`, `typing(on, speaker?)` and, in `onBlip`, `letter(i, text)`. Without a speaker it is whom the player talks to |
 
 The [plugin guide](../05-plugins.md) covers the rest, in Russian.
+
+## Rooms
+
+A room is a world of its own (`api.interiors`). Its blocks are invisible; the `rooms:kit` service draws the walls, floor, windows and lamps over them. Closed rooms are flat and stay in the picture by themselves. The player can't zoom out farther than the room fills the picture.
+
+```ts
+const shell = api.services.get('rooms:kit').build({
+  box: { x0, z0, w: 12, d: 10 }, floorY: 9, height: 3, doors, windows, look,
+  lamps: [{ x, z }],
+  night: { ambient: 1.6, warm: 0.5 },
+  mood: { color: '#5f9fd0', tint: 0.5, ambient: 0.7, sun: 0.3 },
+  dressing: { set: 'my_mod:office', level: 1, pools: [[6, 5, 3, 1]], tops: [[4, 3, 8, 4, 1.05]] },
+})
+```
+
+| Field | What it does |
+|---|---|
+| `night` | light after dark: how bright, how far it turns to the lamps' colour. Every room has some without it |
+| `mood` | the room's own air at any hour: a dim blue aquarium, a warm glasshouse |
+| `dressing` | sets of `rooms:dressing`, up to a level (`shell.dress(level)` changes it); `light`: its lanterns; `pools`: painted lamplight `[x, z, radius, strength]`; `tops`: what it falls on besides the floor |
+| `tent` | `{ cloth: [stripe, between], ground? }`: cloth on poles instead of walls, over the same cells |
+
+An entry of `rooms.dressing.json5`: `{ id, set, model, wall?, at, lamp?, stays?, palette?, level?, flat? }`. With a `wall`, `at` is `[along it, height, out from it, degrees, size]`, counted from the room's corner; without one, `[x, height, z, …]`. A wall's things go out of sight with it, except for those that `stays`.
+
+`shell.low(side)` says whether that wall is cut low before the camera now: hide what stands tall against it.
+
+The museum's halls are data too: a plan in `museum:layouts` (`cases`, `behind`, `doors`), what a case looks like in `museum:stands` (a tank, a meadow, a dig, a cabinet; the fields are in the heads of the files in `content/museum/`). A new fish, insect or fossil finds its own place there.
+
+The hook `decor:fits` (`{ piece, x, y, z, w }`) says whether a piece has room where it is being put. A piece higher than 1.15 blocks says so in `tall`.
 
 ## Saves and safety
 

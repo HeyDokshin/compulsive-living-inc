@@ -59,6 +59,8 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', true))
 
   // --- the house ---------------------------------------------------------------------------------
+  // (a new island's home is a tent, with neither windows nor curtains: a hut has both)
+  await run(page, 'house level 1')
   await run(page, 'house in')
   await settled(page, HOUSE)
   expect(await page.evaluate(() => game.world.onIsland)).toBe(false)
@@ -73,8 +75,8 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.evaluate(() => {
     const a = game.interiors.area('house:home')
     const p = [...game.entities.world.with('player', 'transform')][0]!.transform
-    // the room is centered in its 16 × 16 area. A new island's tent is 6 × 6 with one window in the middle of the
-    // back wall; from 8 cells wide there are two, the left one the 3rd cell of the wall (house/room.ts, windowsOf)
+    // the room is centered in its 16 × 16 area; from 8 cells wide it has two windows in the back wall, the left one
+    // in its 3rd cell (house/room.ts, windowsOf)
     const works = (game as unknown as { services: { get(id: string): { rooms(): Array<{ w: number; d: number }> } } }).services.get('house:works')
     const hall = works.rooms()[0]!
     const x0 = (16 - hall.w) / 2

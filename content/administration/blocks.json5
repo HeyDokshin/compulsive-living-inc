@@ -1,0 +1,8 @@
+// Inside the office: invisible blocks to walk on and into, under what the rooms kit draws. The floor counts as a house floor.
+{
+  entries: [
+    { id: 'administration:floor', name: 'Пол', color: '#cf9d68', invisible: true, sounds: { step: 'core:step_wood' }, tags: ['house:floors'] },
+    { id: 'administration:wall', name: 'Стена', color: '#f6e7c6', invisible: true },
+    { id: 'administration:fixture', name: 'Мебель', color: '#b07843', invisible: true, furniture: true },
+  ],
+}

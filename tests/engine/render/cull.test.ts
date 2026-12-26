@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { IsoCamera } from '../../../src/engine/render/IsoCamera'
-import { aimCull, inView, shadowHalf, shownCurvature, type CullView } from '../../../src/engine/render/ViewCull'
+import { aimCull, inView, rollOf, shadowHalf, shownCurvature, type CullView } from '../../../src/engine/render/ViewCull'
 
 const view: CullView = { x: 64, y: 10, z: 64, fx: 0, fz: -1, halfW: 6, halfH: 4, pitch: Math.PI / 4, curvature: 0, margin: 2 }
 
@@ -94,6 +94,14 @@ describe('how fast the world rolls away', () => {
   it('never more from the eyes than from above: a flat world stays flat', () => {
     expect(shownCurvature({ curvature: 0, eyeCurvature: 0.0025 }, 1)).toBe(0)
     expect(shownCurvature({ curvature: 0.001, eyeCurvature: 0.0025 }, 1)).toBeCloseTo(0.001)
+  })
+})
+
+describe('in a closed room', () => {
+  const cfg = { style: { curvature: 0.02, eyeCurvature: 0.0025 }, interior: { curvature: 0 } }
+  it('nothing rolls away; an open-air place keeps the roll of the island', () => {
+    expect(shownCurvature(rollOf(cfg, false), 0)).toBe(0)
+    expect(shownCurvature(rollOf(cfg, true), 0)).toBe(0.02)
   })
 })
 

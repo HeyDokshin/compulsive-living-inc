@@ -6,6 +6,7 @@
  * is saved, for the island and for each islet. Inside a room the map shows the island and its door.
  */
 import { definePlugin, signal, t, ui, useEffect, useRef, useState, z, type Components, type PluginApi, type RegistryEntry } from '@sdk'
+import { uiZoom } from '@shared/uiZoom'
 import { FOG_CELL, Fog, inBounds, scan, type Bounds, type MapData, type SavedFog } from './mapData'
 import { drawBase, drawFog, paint, rgb, type Pin, type View } from './paint'
 import './strings'
@@ -43,6 +44,8 @@ export interface MapMark extends RegistryEntry {
 export interface IslandMapPicture {
   /** The whole island drawn, without fog or marks (drawn now if it hasn't been). Shared: don't draw on it. */
   picture(): HTMLCanvasElement
+  /** The land it shows, cell by cell (also from inside a room); null before the first island. */
+  land(): MapData | null
 }
 
 declare module '@sdk' {
@@ -276,6 +279,10 @@ class Maps {
     return this.island.base
   }
 
+  land(): MapData | null {
+    return this.fit(this.island)
+  }
+
   private sort(): readonly MapMark[] {
     return (this.sorted ??= [...this.marks.all()].sort((a, b) => (a.order ?? 50) - (b.order ?? 50)))
   }
@@ -362,9 +369,6 @@ class Maps {
     return { foggy: !!view?.fog, inside: !!this.api.interiors.current && !this.api.interiors.outdoors, people: this.people.length, marks }
   }
 }
-
-/** How much the whole interface is enlarged (the theme's --ui-zoom). */
-const uiZoom = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1
 
 /** A canvas a map is drawn into every frame while it's on screen. */
 function MapCanvas({ api, maps, cfg, size, full }: { api: PluginApi; maps: Maps; cfg: z.infer<typeof Config>; size: number; full: boolean }) {
@@ -455,7 +459,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     api.createRegistry<MapMark>('minimap:marks')
     const maps = new Maps(api, cfg)
-    api.services.provide('minimap:island', { picture: () => maps.picture() })
+    api.services.provide('minimap:island', { picture: () => maps.picture(), land: () => maps.land() })
     api.save.register<Saved>({ version: 1, save: () => maps.save(), load: (d) => maps.load(d) })
 
     /** The round map is up on the island and on islets: in a room there is nothing to find. */

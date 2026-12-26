@@ -21,11 +21,32 @@ export interface EyePose {
   /** Where they look, −1…1: to the character's own left, up. */
   lookX: number
   lookY: number
-  /** The mouth, 0 shut … 1 wide open. */
+  /** The brows, −1 down … 1 up. */
+  brow: number
+  /** The mouth, 0 shut … 1 wide open… */
   talk: number
+  /** …its lips drawn together into a ring (1: an "o")… */
+  round: number
+  /** …and its corners: −1 down (sad) … 1 up (a broad smile). */
+  curve: number
 }
 
-export const restingEyes = (): EyePose => ({ shut: 0, smile: 0, wink: 0, slope: 0, wide: 0, lookX: 0, lookY: 0, talk: 0 })
+export const restingEyes = (): EyePose => ({
+  shut: 0,
+  smile: 0,
+  wink: 0,
+  slope: 0,
+  wide: 0,
+  lookX: 0,
+  lookY: 0,
+  brow: 0,
+  talk: 0,
+  round: 0,
+  curve: 0,
+})
+
+/** Brows are painted about so far over the middle of an eye; so much round them moves, and so far (the file's units). */
+const BROW = { over: 0.095, wide: 0.12, high: 0.052, lift: 0.02 } as const
 
 type Skinned = NonNullable<ModelDef['skinned']>
 
@@ -33,6 +54,7 @@ const color = (hex: string) => new Color().setStyle(hex, SRGBColorSpace)
 
 export function createSkinFace(def: Skinned) {
   const { eyes, mouth } = def
+  const lip = color(mouth?.lip ?? '#000000')
   const uniforms = {
     /** Middle and half sizes of the eye on the character's right (−x) and left. */
     uEyeR: { value: new Vector4(...(eyes ? [eyes.right[0], eyes.right[1], ...eyes.size] : [0, 0, 1, 1])) },
@@ -48,6 +70,13 @@ export function createSkinFace(def: Skinned) {
     uEyeLook: { value: new Vector4() },
     /** Middle of the mouth's line, half its width; w: how open. */
     uMouth: { value: new Vector4(mouth?.at[0] ?? 0, mouth?.at[1] ?? 0, mouth?.wide ?? 1, 0) },
+    /** How far its corners are up, how round it is; z: 1, the closed one is drawn too (the file has none); w: like a cat's. */
+    uMouthShape: { value: new Vector4(0, 0, mouth?.drawn ? 1 : 0, mouth?.cat ?? 0) },
+    uMouthLine: { value: color(mouth?.color ?? '#5c3028') },
+    /** The lips round it; w: how much of them there is. */
+    uMouthLip: { value: new Vector4(lip.r, lip.g, lip.b, mouth?.lip ? 1 : 0) },
+    /** How far the brows are up, and how much their inner ends are down. */
+    uBrow: { value: new Vector2() },
     uEyeSpark: { value: new Vector2(eyes?.spark ?? 1, 0) },
   }
   return {
@@ -55,15 +84,18 @@ export function createSkinFace(def: Skinned) {
     pose(p: EyePose): void {
       uniforms.uEyeLids.value.set(p.shut, p.smile, p.wink, p.slope)
       uniforms.uEyeLook.value.set(p.lookX, p.lookY, p.wide, 0)
+      uniforms.uBrow.value.set(p.brow, p.slope)
       uniforms.uMouth.value.w = mouth ? p.talk : 0
+      uniforms.uMouthShape.value.x = p.curve
+      uniforms.uMouthShape.value.y = p.round
     },
   }
 }
 export type SkinFace = ReturnType<typeof createSkinFace>
 
 export const FACE_GLSL = /* glsl */ `
-uniform vec4 uEyeR, uEyeL, uEyeLids, uEyeLook, uMouth;
-uniform vec3 uEyeColor, uEyeLid;
+uniform vec4 uEyeR, uEyeL, uEyeLids, uEyeLook, uMouth, uMouthShape, uMouthLip;
+uniform vec3 uEyeColor, uEyeLid, uMouthLine;
 uniform vec2 uEyeSpark;
 uniform float uEyeFront, uEyeDrawn;
 /** One eye over the skin: shine = how much of it is wet, spark = the light in it. */
@@ -107,17 +139,47 @@ void skinEye(vec2 at, vec4 eye, float side, float shut, inout vec3 skin, inout f
   spark = max(spark, light * (1.0 - lid) * (1.0 - lash));
   smooth_ = max(smooth_, max(near * max(some, uEyeDrawn), seen));
 }
-/** The mouth as it talks: opens under its painted line, a tongue in it. */
+/** How far inside a mouth so wide, open so far up and down about its line, a point is: every edge of it \`grow\` further out. */
+float mouthDepth(vec2 q, float wide, float up, float down, float curve, float cat, float grow) {
+  float x = q.x / (wide + grow);
+  float s = sqrt(max(0.0, 1.0 - x * x));
+  float two = 2.0 * abs(x) - 1.0;
+  float line = curve * 0.36 * (x * x - 0.4) * wide + cat * 0.2 * (two * two - 0.4);
+  float d = min(line + s * (up + grow) - q.y, q.y - line + s * (down + grow));
+  return abs(x) > 1.0 ? -1.0 : d;
+}
+/** The mouth: opens under its painted line, or is drawn whole; a tongue in it. */
 void skinMouth(vec2 at, inout vec3 skin, inout float smooth_) {
-  float open = uMouth.w;
-  if (open < 0.03) return;
-  vec2 q = (at - uMouth.xy) / (uMouth.z * vec2(0.62 + 0.16 * open, 0.12 + 0.78 * open));
-  float aa = clamp(fwidth(q.x) + fwidth(q.y), 0.01, 0.6) * 0.75;
-  // round below, nearly straight above
-  float r = q.y > 0.0 ? length(vec2(q.x, q.y * 2.6)) : length(q);
-  float in_ = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
-  vec3 inside = mix(vec3(0.16, 0.025, 0.028), vec3(0.62, 0.13, 0.13), smoothstep(1.0 + aa, 1.0 - aa, length((q - vec2(0.0, -0.95)) / vec2(0.78, 0.62))));
-  skin = mix(skin, inside, in_ * smoothstep(0.03, 0.12, open));
-  smooth_ = max(smooth_, in_);
+  float open = uMouth.w, drawn = uMouthShape.z;
+  if (open < 0.03 && drawn < 0.5) return;
+  vec2 q = (at - uMouth.xy) / uMouth.z;
+  if (max(abs(q.x), abs(q.y)) > 1.7) return;
+  float aa = clamp(fwidth(q.x) + fwidth(q.y), 0.01, 0.6) * 0.6;
+  float parted = smoothstep(0.02, 0.22, open), ring = uMouthShape.y * parted;
+  float wide = mix(mix(0.64, 0.96, drawn), 0.8, parted) * (1.0 - 0.4 * ring);
+  float down = (0.08 * parted + 0.82 * open) * (1.0 - 0.12 * ring), up = down * mix(0.34, 0.8, ring);
+  float curve = uMouthShape.x * drawn * (1.0 - 0.7 * ring), cat = uMouthShape.w * drawn * (1.0 - parted);
+  float lips = smoothstep(-aa, aa, mouthDepth(q, wide, up, down, curve, cat, 0.22)) * uMouthLip.w;
+  skin = mix(skin, uMouthLip.rgb, lips);
+  float edge = smoothstep(-aa, aa, mouthDepth(q, wide, up, down, curve, cat, 0.1)) * drawn;
+  skin = mix(skin, uMouthLine, edge);
+  float in_ = smoothstep(-aa, aa, mouthDepth(q, wide, up, down, curve, cat, 0.0)) * parted;
+  vec3 inside = mix(vec3(0.16, 0.025, 0.028), vec3(0.62, 0.13, 0.13), smoothstep(1.0 + aa, 1.0 - aa, length((q - vec2(0.0, -down)) / vec2(wide * 0.72, max(down, 0.05) * 0.62))));
+  skin = mix(skin, inside, in_);
+  smooth_ = max(smooth_, max(in_, max(edge, lips)));
+}
+`
+
+/** How far up the skin goes at a point of the front: the painted brows with it. */
+export const BROW_GLSL = /* glsl */ `
+uniform vec4 uEyeR, uEyeL;
+uniform vec2 uBrow;
+uniform float uEyeFront;
+float browLift(vec3 at) {
+  if (at.z < uEyeFront) return 0.0;
+  float side = at.x > 0.0 ? 1.0 : -1.0;
+  vec2 q = (at.xy - (side > 0.0 ? uEyeL.xy : uEyeR.xy) - vec2(0.0, ${BROW.over})) / vec2(${BROW.wide}, ${BROW.high});
+  float near = max(0.0, 1.0 - dot(q, q));
+  return near * near * ${BROW.lift} * (uBrow.x + uBrow.y * side * q.x * 1.6);
 }
 `

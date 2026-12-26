@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Parametric voxel models for the collection: fish, bugs and fossils.
+Parametric voxel models for the collection: fish and bugs; the fossils are made in fossils.py.
 Writes content/collection/models.json5. Run: python3 tools/models/collection.py
 
 Model format (see docs/05-plugins.md): layers bottom → top, rows back (-z) → front (+z),
@@ -11,6 +11,7 @@ import math
 import os
 
 import insects
+from fossils import write as put_fossils
 from fish_detail import detail, join_details, fine_grid
 from voxgrid import Grid, ellipsoid, h01
 
@@ -120,147 +121,6 @@ def octopus():
 # ---------------------------------------------------------------------------------------------
 # Bugs
 
-# ---------------------------------------------------------------------------------------------
-# Fossils (bone/stone colors)
-
-def dome(L, T, H, color_fn, legs=True):
-    g = Grid()
-    ellipsoid(g, L / 2, 0.5, T / 2, L / 2, H, T / 2, color_fn, only_top=True)
-    if legs:
-        for x in (int(L * 0.3), int(L * 0.55), int(L * 0.75)):
-            g.set(x, 0, -1, 'k')
-            g.set(x, 0, T, 'k')
-    return g
-
-
-def ammonite():
-    g = Grid()
-    for x in range(12):
-        for y in range(12):
-            dx, dy = x + 0.5 - 6, y + 0.5 - 6
-            r = math.hypot(dx, dy)
-            if r > 6:
-                continue
-            a = math.atan2(dy, dx)
-            ridge = ((a / (2 * math.pi)) + r / 2.0) % 1 < 0.28
-            for z in range(3):
-                if z != 1 and r > 5.4:
-                    continue
-                g.set(x, y, z, 'd' if ridge else 'a')
-    return g
-
-
-def trilobite():
-    g = Grid()
-    for x in range(10):
-        for z in range(8):
-            u = (x + 0.5) / 10
-            half = 3.9 * math.sqrt(max(0, 1 - ((u - 0.55) / 0.6) ** 2))
-            if abs(z + 0.5 - 4) > half:
-                continue
-            c = 'd' if x % 2 == 0 and x < 7 else 'a'
-            g.set(x, 0, z, c)
-            if abs(z + 0.5 - 4) < 1.2:
-                g.set(x, 1, z, 'a' if x < 7 else 'd')
-    g.set(8, 1, 2, 'e')
-    g.set(8, 1, 5, 'e')
-    return g
-
-
-def tooth():
-    g = Grid()
-    for y in range(11):
-        half = (10 - y) * 0.48
-        for x in range(-6, 7):
-            if abs(x) > half:
-                continue
-            c = 'd' if y < 2 else 'a'
-            if abs(abs(x) - half) < 0.6 and y % 2 == 0 and y >= 2:
-                c = 'c'
-            for z in range(2):
-                g.set(x, y, z, c)
-    return g
-
-
-def fern():
-    g = Grid()
-    for x in range(11):
-        for z in range(8):
-            g.set(x, 0, z, 'a')
-            g.set(x, 1, z, 'a')
-    for x in range(1, 10):
-        g.set(x, 1, 4, 'f')
-        if x % 2 == 1:
-            w = max(1, 3 - abs(x - 4) // 2)
-            for k in range(1, w + 1):
-                g.set(x + k // 2, 1, 4 - k, 'f')
-                g.set(x + k // 2, 1, 4 + k, 'f')
-    return g
-
-
-def amber():
-    g = Grid()
-    ellipsoid(g, 3.5, 3, 3, 3.4, 3, 2.8, lambda x, y, z: 'b' if h01(x, y, z, 4) < 0.15 else 'a')
-    g.set(3, 3, 3, 'i')
-    g.set(4, 3, 3, 'i')
-    g.set(3, 4, 2, 'i')
-    g.set(3, 4, 4, 'i')
-    return g
-
-
-def skull():
-    g = Grid()
-    # head
-    ellipsoid(g, 7, 3, 4.5, 4.2, 3, 3.2, lambda x, y, z: 'd' if h01(x, y, z, 6) < 0.12 else 'a')
-    # beak
-    for x in range(11, 14):
-        for y in range(1, 4 - (x - 11)):
-            for z in (3, 4, 5):
-                g.set(x, y, z, 'a')
-    g.set(13, 4, 4, 'a')
-    # frill (standing disc at the back)
-    for y in range(0, 11):
-        for z in range(-2, 11):
-            r = math.hypot(y + 0.5 - 4, z + 0.5 - 4.5)
-            if r <= 6.2:
-                g.set(2, y, z, 'c' if r > 5.4 and (y + z) % 2 else 'a')
-                if r < 4:
-                    g.set(3, y, z, 'a')
-    # horns
-    for i in range(5):
-        g.set(8 + i, 5 + i // 2, 2, 'c')
-        g.set(8 + i, 5 + i // 2, 6, 'c')
-    g.set(11, 4, 4, 'c')
-    g.set(12, 5, 4, 'c')
-    g.set(9, 4, 2, 'e')
-    g.set(9, 4, 6, 'e')
-    return g
-
-
-def claw():
-    g = Grid()
-    for i in range(14):
-        a = i / 13 * math.pi * 0.85
-        r = 6
-        x = 1 + r * (1 - math.cos(a))
-        y = r * math.sin(a)
-        thick = 2 if i < 9 else 1
-        for t in range(thick):
-            for z in range(2):
-                g.set(x - t * 0.5, y + t, z, 'd' if i < 2 else 'a')
-    return g
-
-
-def egg():
-    g = Grid()
-    ellipsoid(g, 3, 4, 3, 3, 4, 3, lambda x, y, z: 's' if h01(x, y, z, 8) < 0.14 else 'a')
-    return g
-
-
-# ---------------------------------------------------------------------------------------------
-
-# --- more shapes (stage 16) ---------------------------------------------------------------------
-
 def squid():
     g = Grid()
     # a tube of a body along x, fins at the back, tentacles trailing forward
@@ -278,132 +138,6 @@ def squid():
     g.set(10, 4, 1, 'e')
     g.set(10, 4, 5, 'e')
     return g
-
-
-def nautilus():
-    g = Grid()
-    for x in range(12):
-        for y in range(12):
-            dx, dy = x + 0.5 - 6, y + 0.5 - 6
-            r = math.hypot(dx, dy)
-            if r > 6:
-                continue
-            a = math.atan2(dy, dx)
-            stripe = (a / (2 * math.pi) * 9 + r * 0.15) % 1 < 0.35 and r > 2.5
-            for z in range(4):
-                if z in (0, 3) and r > 5:
-                    continue
-                g.set(x, y, z, 'd' if stripe else 'a')
-    return g
-
-
-def coral():
-    g = Grid()
-    for x in range(1, 8):
-        for z in range(1, 6):
-            g.set(x, 0, z, 'd')
-    # branches
-    for (bx, bz, h, lean) in [(3, 3, 8, 0.3), (5, 2, 6, -0.4), (2, 4, 5, -0.3), (6, 4, 7, 0.5)]:
-        for y in range(1, h):
-            x = bx + lean * y / 2
-            g.set(x, y, bz, 'a')
-            if y == h - 1 or (y > 2 and y % 3 == 0):
-                g.set(x + 1, y, bz, 'c')
-                g.set(x, y, bz + 1, 'c')
-    return g
-
-
-def log():
-    g = Grid()
-    for x in range(12):
-        for y in range(7):
-            for z in range(7):
-                r = math.hypot(y + 0.5 - 3.5, z + 0.5 - 3.5)
-                if r <= 3.4:
-                    ring = x in (0, 11) and int(r * 1.6) % 2 == 0
-                    g.set(x, y, z, 'c' if ring else ('d' if r > 2.8 or h01(x, y, z, 12) < 0.15 else 'a'))
-    return g
-
-
-def crinoid():
-    g = Grid()
-    for x in range(1, 6):
-        for z in range(1, 6):
-            g.set(x, 0, z, 'd')
-    for y in range(1, 9):
-        g.set(3, y, 3, 'a' if y % 2 else 'd')
-    for k in range(6):
-        a = k * math.pi / 3
-        for i in range(1, 4):
-            g.set(3 + math.cos(a) * i, 9 + i // 2, 3 + math.sin(a) * i, 'a' if i < 3 else 'c')
-    return g
-
-
-def tusk():
-    g = Grid()
-    for i in range(20):
-        a = i / 19 * math.pi * 0.6
-        r = 10
-        x = r * math.sin(a)
-        y = r * (1 - math.cos(a))
-        thick = 3 if i < 8 else (2 if i < 15 else 1)
-        for t in range(thick):
-            for z in range(thick):
-                g.set(x, y + t, z, 'd' if i < 2 else ('c' if t == thick - 1 and i > 4 else 'a'))
-    return g
-
-
-def shell():
-    def col(x, y, z):
-        return 'd' if (x % 3 == 0 or z % 3 == 0) else 'a'
-    g = dome(10, 9, 3.6, col, legs=False)
-    return g
-
-
-def wing():
-    g = Grid()
-    # long finger bone and a thin membrane behind it
-    for x in range(16):
-        g.set(x, 1, 0, 'a')
-        g.set(x, 0, 0, 'a')
-    for x in range(14):
-        depth = int(6 * math.sin(math.pi * (x + 1) / 15))
-        for z in range(1, depth + 1):
-            g.set(x, 0, z, 'c' if (x + z) % 4 == 0 else 'd')
-    return g
-
-
-def footprint():
-    g = Grid()
-    for x in range(12):
-        for z in range(10):
-            g.set(x, 0, z, 'a')
-            g.set(x, 1, z, 'a')
-    # three toes and a heel pressed into the stone
-    for (cx, cz) in [(3, 5)]:
-        for x in range(2, 5):
-            for z in range(3, 8):
-                g.v.pop((x, 1, z), None)
-    for (dz, n) in [(-3, 5), (0, 6), (3, 5)]:
-        for i in range(n):
-            g.v.pop((5 + i, 1, 5 + dz * i // n), None)
-    return g
-
-
-def imprint():
-    g = Grid()
-    for x in range(12):
-        for z in range(9):
-            g.set(x, 0, z, 'a')
-            g.set(x, 1, z, 'a')
-    for x in range(2, 10):
-        g.set(x, 1, 4, 'f')
-    for wx in (5, 7):
-        for z in range(1, 8):
-            if z != 4:
-                g.set(wx, 1, z, 'f')
-    return g
-
 
 
 def model(mid, g, palette, scale=0.0625):
@@ -488,28 +222,6 @@ def add_insect(mid, bug):
 for name, bug in insects.ROSTER:
     add_insect(name, bug)
 
-BONE = {'a': '#ece2c8', 'd': '#c8b896', 'c': '#fff8e6', 'e': '#8a7a62'}
-STONE = {'a': '#b8b2a8', 'd': '#8f8a82', 'c': '#d8d2c8', 'e': '#5a5650'}
-models.append(model('collection:ammonite', ammonite(), {**STONE, 'a': '#c8a882', 'd': '#9a7a5a'}))
-models.append(model('collection:trilobite', trilobite(), STONE))
-models.append(model('collection:megalodon_tooth', tooth(), {'a': '#d8d0bc', 'd': '#8a7a6a', 'c': '#f4eee0'}))
-models.append(model('collection:fern_imprint', fern(), {'a': '#c4bcae', 'f': '#7a8a5a'}))
-models.append(model('collection:amber', amber(), {'a': '#f0a83a', 'b': '#f8c86a', 'i': '#5a3a1a'}))
-models.append(model('collection:triceratops_skull', skull(), BONE))
-models.append(model('collection:raptor_claw', claw(), BONE))
-models.append(model('collection:dino_egg', egg(), {'a': '#e6dcc4', 's': '#b8a888'}))
-
-# stage 16: more fossils
-models.append(model('collection:nautilus', nautilus(), {'a': '#f4ece0', 'd': '#b8865a'}))
-models.append(model('collection:coral', coral(), {'a': '#e8d8c8', 'c': '#f8eee4', 'd': '#a89c8c'}))
-models.append(model('collection:rex_tooth', tooth(), {'a': '#c8b896', 'd': '#6a5a48', 'c': '#e8dcc0'}))
-models.append(model('collection:dragonfly_imprint', imprint(), {'a': '#c4bcae', 'f': '#6a6a5a'}))
-models.append(model('collection:petrified_wood', log(), {'a': '#b8906a', 'd': '#8a6a4a', 'c': '#d8b890'}))
-models.append(model('collection:sea_lily', crinoid(), {'a': '#d8ccb4', 'd': '#a89c84', 'c': '#efe6d4'}))
-models.append(model('collection:mammoth_tusk', tusk(), {'a': '#efe4c8', 'd': '#a8946a', 'c': '#fff8e6'}))
-models.append(model('collection:turtle_shell', shell(), {'a': '#a8a080', 'd': '#7a7258'}))
-models.append(model('collection:pterosaur_wing', wing(), BONE))
-models.append(model('collection:dino_footprint', footprint(), STONE))
 
 
 # stage 31: the expeditions' own species (ids expeditions:…, data in content/expeditions)
@@ -783,3 +495,4 @@ for m in models:
         continue
     L = m['layers']
     print(f"  {m['id']:36} {len(L[0][0])}×{len(L)}×{len(L[0])}")
+put_fossils()

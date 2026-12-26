@@ -215,7 +215,7 @@ export class Resolution {
  * Compile the scene's materials now (in the background where the browser can), for the target the pipeline draws the
  * scene into: on the `island` of all there is in it, once the models of what stands there have loaded, what is hidden
  * too; or only of what is shown (in a room, whose lamps make every program another one, the hidden island would double
- * the work). Resolves when they are ready, or after `maxWait` seconds. The programs stay (see programs.ts).
+ * the work); or `only` of one thing. Resolves when they are ready, or after `maxWait` seconds. The programs stay (see programs.ts).
  */
 export async function compileScene(
   host: PipelineHost,
@@ -224,6 +224,7 @@ export async function compileScene(
   camera: IsoCamera['camera'],
   island: { prepare(): Promise<void> } | null,
   maxWait: number,
+  only?: Object3D,
 ): Promise<void> {
   const late = new Promise<void>((done) => setTimeout(done, maxWait * 1000))
   if (island) await Promise.race([island.prepare(), late]).catch((e: unknown) => log.warn('models of the island:', e))
@@ -234,7 +235,7 @@ export async function compileScene(
     // (three goes over all of what it is given, shown or not; the lights are the scene's)
     const shown = { traverse: (fn: (o: Object3D) => void) => scene.traverseVisible(fn), traverseVisible: () => {} }
     if (island) readyWingShadow(renderer, scene, camera)
-    const ready = island ? renderer.compileAsync(scene, camera) : renderer.compileAsync(shown as unknown as Object3D, camera, scene)
+    const ready = island ? renderer.compileAsync(scene, camera) : renderer.compileAsync(only ?? (shown as unknown as Object3D), camera, scene)
     renderer.setRenderTarget(target)
     keepPrograms(renderer)
     await Promise.race([ready, late])

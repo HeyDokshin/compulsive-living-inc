@@ -25,7 +25,8 @@ const ARC = 'festivals:winter_lights'
  */
 async function pastScenes(page: Page): Promise<void> {
   for (let i = 0; i < 6; i++) {
-    await lived(page, 2)
+    // (the next one waits a little after the last: `between` and `gatherFor` of the scenes)
+    await lived(page, 5)
     if (!(await page.evaluate(() => game.services.get('scenes:play').current.value !== null))) return
     await run(page, 'scene skip')
   }

@@ -18,4 +18,147 @@
       { d: 'M31 58V46H41V58Z', fill: '#fbf0d4', line: '#8f3f34', width: 2.5 },
     ],
   },
+  {
+    // the crest: an island under a sun, two waves
+    id: 'administration:crest', size: [72, 72],
+    ink: [
+      { d: 'M1 36A35 35 0 1 0 71 36A35 35 0 1 0 1 36Z', fill: '#8fc6dc' },
+      { d: 'M26 25A10 10 0 1 0 46 25A10 10 0 1 0 26 25Z', fill: '#ffe08a' },
+      { d: 'M8 46Q20 26 36 30T64 46Z', fill: '#6da552' },
+      { d: 'M2 46H70A35 35 0 0 1 2 46Z', fill: '#4b7fb5' },
+      { d: 'M12 54q6-5 12 0t12 0t12 0t12 0', line: '#f4e8cc', width: 3 },
+    ],
+  },
+  {
+    // a label somebody wrote in a hurry
+    id: 'administration:label', size: [56, 24],
+    ink: [
+      { d: 'M6 9Q13 4 19 9T32 8T48 9M10 17H40', line: '#6b5644', width: 2.5 },
+    ],
+  },
+  {
+    // a postage stamp
+    id: 'administration:stamp', size: [28, 32],
+    ink: [
+      { d: 'M3 3H25V29H3Z', fill: '#6fa8c0' },
+      { d: 'M3 22Q12 13 25 20V29H3Z', fill: '#6da552' },
+      { d: 'M13 10A4 4 0 1 0 21 10A4 4 0 1 0 13 10Z', fill: '#ffe08a' },
+    ],
+  },
+  {
+    // the catalogue: an armchair on its cover
+    id: 'administration:catalog', size: [60, 84],
+    ink: [
+      { d: 'M0 0H60V84H0Z', fill: '#e2675a' },
+      { d: 'M6 8H54V22H6Z', fill: '#fff6dc' },
+      { d: 'M11 15H49', line: '#a8503f', width: 4 },
+      { d: 'M12 60V46Q12 40 18 42V34Q18 28 30 28T42 34V42Q48 40 48 46V60H43V66H40V60H20V66H17V60Z', fill: '#ffe2a0' },
+      { d: 'M8 74H52', line: '#ffe2a0', width: 3 },
+    ],
+  },
+  {
+    // a page of the book on her desk
+    id: 'administration:page', size: [52, 74],
+    ink: [
+      { d: 'M7 12H46M7 19H33M7 26H37M7 33H41M7 40H45M7 47H32M7 54H36M7 61H40', line: '#6b7a96', width: 2 },
+      { d: 'M9 68Q14 62 18 67T30 65', line: '#c94f45', width: 2.5 },
+    ],
+  },
+  {
+    // whose desk it is
+    id: 'administration:name', size: [106, 27],
+    ink: [
+      { text: 'ad.kapa', at: [53, 14], size: 19, color: '#5b3b28' },
+    ],
+  },
+  {
+    // the card for when she is out: a paw print and when to expect her
+    id: 'administration:away', size: [132, 84],
+    ink: [
+      { d: 'M5 5H127V79H5Z', line: '#cf5f4c', width: 3 },
+      { text: 'ad.away.card.1', at: [66, 27], size: 22, color: '#5b3b28' },
+      { text: 'ad.away.card.2', at: [66, 50], size: 22, color: '#5b3b28' },
+      { d: 'M-6 5C-7-1-3-4 0-4S7-1 6 5C5 9 2 7 0 7S-5 9-6 5ZM-8-5A2.6 3 0 1 0-8-5.1ZM-2.4-9A2.6 3 0 1 0-2.4-9.1ZM3.4-9A2.6 3 0 1 0 3.4-9.1ZM9-5A2.6 3 0 1 0 9-5.1Z', fill: '#cf5f4c', at: [66, 68], scale: 0.75 },
+    ],
+  },
+  {
+    // news of the island: a seal and lines
+    id: 'administration:notice', size: [84, 108],
+    ink: [
+      { d: 'M14 16H70', line: '#a8503f', width: 7 },
+      { d: 'M12 32H72M12 41H59M12 50H63M12 59H67M12 68H71M12 77H58', line: '#7a6a58', width: 2.5 },
+      { d: 'M53 92A9 9 0 1 0 71 92A9 9 0 1 0 53 92Z', fill: '#cf5f4c' },
+      { d: 'M14 90Q22 80 28 90T46 88', line: '#3f5f86', width: 2.5 },
+    ],
+  },
+  {
+    // a note to somebody
+    id: 'administration:scribble', size: [56, 50],
+    ink: [
+      { d: 'M9 14H46M9 22H33M9 30H37M9 38H41', line: '#6b5644', width: 2.5 },
+    ],
+  },
+  {
+    // plans, in blue ink: the greenhouse
+    id: 'administration:sketch_greenhouse', size: [132, 110],
+    ink: [
+      { d: 'M8 92H124M18 92V54L66 22L114 54V92M18 54H114M66 22V54M42 38V92M90 38V92M56 92V64H76V92M66 64V92', line: '#3f5f86', width: 3 },
+      { d: 'M24 92Q24 80 32 78M32 92Q36 82 30 76M98 92Q98 82 106 78M106 92Q100 84 104 76', line: '#6da552', width: 3 },
+      { d: 'M18 102H114M18 98V106M114 98V106', line: '#c94f45', width: 2 },
+    ],
+  },
+  {
+    // the pier and its mast
+    id: 'administration:sketch_pier', size: [132, 110],
+    ink: [
+      { d: 'M6 62H92V70H6ZM16 70V94M40 70V94M64 70V94M86 70V94M28 62V50M54 62V50M28 50H54M80 62V16', line: '#3f5f86', width: 3 },
+      { d: 'M80 18L108 26L80 36Z', fill: '#c94f45' },
+      { d: 'M4 92q8-7 16 0t16 0t16 0t16 0t16 0t16 0t16 0t12 0M12 101q8-6 16 0t16 0t16 0t16 0t16 0t16 0', line: '#7fb6cf', width: 2.5 },
+    ],
+  },
+  {
+    // the platform for looking at stars
+    id: 'administration:sketch_stars', size: [132, 110],
+    ink: [
+      { d: 'M14 92H118L104 78H28ZM48 78L62 50M78 78L66 50M63 78V50M46 58L90 28L97 38L53 66Z', line: '#3f5f86', width: 3 },
+      { d: 'M24 18l3 7l7 3l-7 3l-3 7l-3-7l-7-3l7-3ZM58 10l2 5l5 2l-5 2l-2 5l-2-5l-5-2l5-2ZM112 50l2 5l5 2l-5 2l-2 5l-2-5l-5-2l5-2Z', fill: '#e6a83a' },
+      { d: 'M108 18A9 9 0 1 0 118 30A11 11 0 0 1 108 18Z', fill: '#e6a83a' },
+    ],
+  },
+  {
+    // the trail along the shore
+    id: 'administration:sketch_shore', size: [132, 110],
+    ink: [
+      { d: 'M8 98Q40 84 48 66T84 42T124 26M22 104Q54 92 62 74T96 52T126 38M20 97L31 101M38 84L51 90M46 68L60 74M66 52L74 62M88 41L95 52M106 33L112 44', line: '#3f5f86', width: 3 },
+      { d: 'M26 74V52M20 52H32L30 44H22ZM96 78H118M100 78V88M114 78V88M96 70H118', line: '#3f5f86', width: 3 },
+      { d: 'M78 98q6-5 12 0t12 0t12 0M90 90q6-5 12 0', line: '#7fb6cf', width: 2.5 },
+      { d: 'M52 26Q48 34 42 30Q46 42 58 38Q70 40 72 28Q66 34 62 26Q57 20 52 26Z', fill: '#e9a98e' },
+    ],
+  },
+  {
+    // the rug before the desk
+    id: 'administration:rug', size: [384, 220],
+    ink: [
+      { d: 'M0 0H384V220H0Z', fill: '#a94f45' },
+      { d: 'M9 9H375V211H9Z', line: '#f1dcae', width: 5 },
+      { d: 'M22 22H362V198H22Z', fill: '#2f5f78', line: '#f1dcae', width: 3 },
+      { d: 'M40 40H344V180H40Z', fill: '#f1dfb8', line: '#d9a24c', width: 4 },
+      { d: 'M192 46L330 110L192 174L54 110Z', fill: '#c9665a', line: '#f8ecd0', width: 4 },
+      { d: 'M192 66L288 110L192 154L96 110Z', fill: '#2f5f78', line: '#f8ecd0', width: 3 },
+      { d: 'M162 110A30 30 0 1 0 222 110A30 30 0 1 0 162 110Z', fill: '#f1dfb8', line: '#d9a24c', width: 4 },
+      { d: 'M0-11C6-18 13-9 8-4C16-3 14 8 6 7C6 15-6 15-6 7C-14 8-16-3-8-4C-13-9-6-18 0-11Z', fill: '#c9665a', at: [192, 111], scale: 1.45 },
+      { d: 'M185 110A7 7 0 1 0 199 110A7 7 0 1 0 185 110Z', fill: '#f2c14e' },
+      { d: 'M0-11C6-18 13-9 8-4C16-3 14 8 6 7C6 15-6 15-6 7C-14 8-16-3-8-4C-13-9-6-18 0-11Z', fill: '#f1dfb8', at: [132, 110], scale: 0.8 },
+      { d: 'M0-11C6-18 13-9 8-4C16-3 14 8 6 7C6 15-6 15-6 7C-14 8-16-3-8-4C-13-9-6-18 0-11Z', fill: '#f1dfb8', at: [252, 110], scale: 0.8 },
+      { d: 'M0-11C6-18 13-9 8-4C16-3 14 8 6 7C6 15-6 15-6 7C-14 8-16-3-8-4C-13-9-6-18 0-11Z', fill: '#2f5f78', at: [66, 62], scale: 1 },
+      { d: 'M61 62A5 5 0 1 0 71 62A5 5 0 1 0 61 62Z', fill: '#f2c14e' },
+      { d: 'M0-11C6-18 13-9 8-4C16-3 14 8 6 7C6 15-6 15-6 7C-14 8-16-3-8-4C-13-9-6-18 0-11Z', fill: '#2f5f78', at: [318, 62], scale: 1 },
+      { d: 'M313 62A5 5 0 1 0 323 62A5 5 0 1 0 313 62Z', fill: '#f2c14e' },
+      { d: 'M0-11C6-18 13-9 8-4C16-3 14 8 6 7C6 15-6 15-6 7C-14 8-16-3-8-4C-13-9-6-18 0-11Z', fill: '#2f5f78', at: [66, 158], scale: 1 },
+      { d: 'M61 158A5 5 0 1 0 71 158A5 5 0 1 0 61 158Z', fill: '#f2c14e' },
+      { d: 'M0-11C6-18 13-9 8-4C16-3 14 8 6 7C6 15-6 15-6 7C-14 8-16-3-8-4C-13-9-6-18 0-11Z', fill: '#2f5f78', at: [318, 158], scale: 1 },
+      { d: 'M313 158A5 5 0 1 0 323 158A5 5 0 1 0 313 158Z', fill: '#f2c14e' },
+      { d: 'M31 27l6 4l-6 4l-6-4Z M31 185l6 4l-6 4l-6-4ZM48 27l6 4l-6 4l-6-4Z M48 185l6 4l-6 4l-6-4ZM65 27l6 4l-6 4l-6-4Z M65 185l6 4l-6 4l-6-4ZM83 27l6 4l-6 4l-6-4Z M83 185l6 4l-6 4l-6-4ZM100 27l6 4l-6 4l-6-4Z M100 185l6 4l-6 4l-6-4ZM117 27l6 4l-6 4l-6-4Z M117 185l6 4l-6 4l-6-4ZM134 27l6 4l-6 4l-6-4Z M134 185l6 4l-6 4l-6-4ZM151 27l6 4l-6 4l-6-4Z M151 185l6 4l-6 4l-6-4ZM169 27l6 4l-6 4l-6-4Z M169 185l6 4l-6 4l-6-4ZM186 27l6 4l-6 4l-6-4Z M186 185l6 4l-6 4l-6-4ZM203 27l6 4l-6 4l-6-4Z M203 185l6 4l-6 4l-6-4ZM220 27l6 4l-6 4l-6-4Z M220 185l6 4l-6 4l-6-4ZM237 27l6 4l-6 4l-6-4Z M237 185l6 4l-6 4l-6-4ZM255 27l6 4l-6 4l-6-4Z M255 185l6 4l-6 4l-6-4ZM272 27l6 4l-6 4l-6-4Z M272 185l6 4l-6 4l-6-4ZM289 27l6 4l-6 4l-6-4Z M289 185l6 4l-6 4l-6-4ZM306 27l6 4l-6 4l-6-4Z M306 185l6 4l-6 4l-6-4ZM323 27l6 4l-6 4l-6-4Z M323 185l6 4l-6 4l-6-4ZM341 27l6 4l-6 4l-6-4Z M341 185l6 4l-6 4l-6-4ZM358 27l6 4l-6 4l-6-4Z M358 185l6 4l-6 4l-6-4Z', fill: '#f2c14e' },
+    ],
+  },
 ]

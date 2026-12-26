@@ -1,6 +1,6 @@
 import { meterPasses, type FrameCost, type FrameCostReport } from './FrameCost'
 import type { SceneUniforms } from './SceneUniforms'
-import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type Mesh } from 'three'
+import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type Mesh, type Object3D } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import { MistPools } from './MistPools'
 import type { Entity, TickContext } from '../types'
@@ -31,7 +31,7 @@ import { HudGlass } from './HudGlass'
 import { FrameGovernor } from './frameGovernor'
 import { applyPipeline, canvasAntialias, compileScene, pipelineFor, Resolution, type Pipeline } from './framePipeline'
 import { GpuStats } from './gpuStats'
-import { aimCull, inView, type CullView } from './ViewCull'
+import { aimCull, inView, rollOf, type CullView } from './ViewCull'
 import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
@@ -191,6 +191,7 @@ export class Renderer {
         entities: this.entityRenderer,
         things: entities.world.with('model', 'transform'),
         curveCenter: this.curveCenter,
+        curvature: () => this.cull.curvature,
         round: () => !!this.active.round,
         groundLift: this.groundLift,
       },
@@ -388,7 +389,9 @@ export class Renderer {
     this.iso.update(ctx.dt)
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
-    aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style, this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
+    const roll = rollOf(this.cfg, this.lighting.outdoors)
+    const sea = this.active === this.island ? this.sea?.() : undefined
+    aimCull(this.cull, this.iso, this.curveCenter, roll, this.cfg.render, sea)
     const hides = this.active === this.island && this.cfg.render.hillsHide
     this.sighting.aim(this.iso, this.curveCenter, this.cull.curvature, hides ? this.island.world : null, this.cfg.render.hillsSunk)
     if (this.hills.dirty) this.syncHills(true)
@@ -493,9 +496,9 @@ export class Renderer {
   /** The next frame as a PNG (the 3D picture only). */
   readonly picture = (): Promise<Blob | null> => this.pictures.ask()
 
-  /** Compile what is in the scene and has not been yet, in the background where the browser can. Done when all can be drawn without a wait, or after `maxWait` seconds. */
-  warmUp(maxWait: number): Promise<void> {
-    return compileScene(this, this.renderer, this.scene, this.iso.camera, this.active === this.island ? this.entityRenderer : null, maxWait)
+  /** Compile what is in the scene and has not been yet, in the background where the browser can. Done when all can be drawn without a wait, or after `maxWait` seconds. `only`: of one thing in it. */
+  warmUp(maxWait: number, only?: Object3D): Promise<void> {
+    return compileScene(this, this.renderer, this.scene, this.iso.camera, !only && this.active === this.island ? this.entityRenderer : null, maxWait, only)
   }
 
   /** Island cells whose surface a plugin draws itself (see `IslandHills.flatten`). */

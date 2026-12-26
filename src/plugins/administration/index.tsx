@@ -3,6 +3,7 @@
  * the homes stand. Level 1: move a home with a plot marker, ask a tourist to stay, ask a resident to
  * move away (confirmed; the friendship is kept). Level 2: order the next house and the shop's next
  * level from here. Its own levels are bought in parts, one after another (content/administration).
+ * Inside, Капа sits at her desk (hall.ts): talking to her opens the office's window.
  *
  * The rules of paying are pure (logic.ts); what it asks of the neighbours it asks through
  * `villagers:office` and `villagers:tourists`, of buildings through their own services.
@@ -11,9 +12,12 @@ import { definePlugin, signal, t, z, type Signal } from '@sdk'
 import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
 import { arrivals, pageCount, pageOf, priceOf, type CatalogDef } from './catalog'
+import { CatalogSchema, Config, LevelSchema } from './config'
+import { setupHall } from './hall'
 import { funded, give, loadOffice, nextLevel, noFund, payable, type Cost, type LevelDef, type OfficeState } from './logic'
+import { Reception } from './reception'
 import './strings'
-import { OfficeWindow } from './ui'
+import type { Tab } from './ui'
 
 /** What the office's window does (and tests, without a window). */
 export interface Desk {
@@ -54,69 +58,16 @@ declare module '@sdk' {
   }
 }
 
-export const Config = z.object({
-  /** The building (a model id), and the plot it stands on (cells): the hall's door is 120 % of the player
-   * (docs/20-visual-rules.md, «Масштаб»), which makes it 6.7 × 5.4 blocks. */
-  building: z.string().default('administration:office'),
-  width: z.number().int().min(2).max(12).default(7).meta({ step: 1 }),
-  depth: z.number().int().min(2).max(12).default(6).meta({ step: 1 }),
-  /** How high it is to what flies or is thrown over it (blocks). */
-  height: z.number().int().min(2).max(12).default(9).meta({ step: 1 }),
-  /** The board with its name: where it hangs from the middle of the building (blocks: right, up, forward). No model, no board. */
-  signboard: z
-    .object({ model: z.string(), x: z.number(), y: z.number(), z: z.number() })
-    .default({ model: 'administration:signboard', x: 0.35, y: 2.8, z: 1.74 }),
-  /** A neighbour's plot (cells square, as the neighbours' `homeSize`): the marker's cell is its middle. */
-  homeSize: z.number().int().min(2).max(8).default(4).meta({ step: 1 }),
-  /** Where it stands: this far north of the island's middle (cells), or as near as there is room; free ground around it. */
-  offset: z.number().int().min(-40).max(40).default(12).meta({ step: 1 }),
-  clearance: z.number().int().min(0).max(10).default(2).meta({ step: 1 }),
-  /** Whistles for moving a home. */
-  moveCost: z.number().int().min(0).max(100000).default(3000).meta({ label: 'move a home (whistles)', step: 100 }),
-  marker: z.string().default('administration:plot_marker'),
-  /** The office's level from which buildings are improved here, and what a house over a neighbour's tent costs. */
-  buildingsLevel: z.number().int().min(1).max(5).default(2).meta({ step: 1 }),
-  homeCost: z
-    .object({ bells: z.number().int().min(0).default(8000), items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]) })
-    .default({
-      bells: 8000,
-      items: [
-        { item: 'core:wood', count: 20 },
-        { item: 'core:stone', count: 10 },
-      ],
-    }),
-  /** What the third level sends by letter, and the shop holds back until then. */
-  shovel: z.string().default('landscaping:big_shovel'),
-  shovelLevel: z.number().int().min(1).max(5).default(3).meta({ step: 1 }),
-  /** What the fifth level sends by letter: the home computer (patterns of one's own are drawn at it). */
-  computer: z.string().default('decor:computer_white'),
-  computerLevel: z.number().int().min(1).max(5).default(5).meta({ step: 1 }),
-})
+export { Config }
 
-const CatalogSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  tag: z.string(),
-  exclude: z.array(z.string()).default([]),
-  counts: z.array(z.number().int().min(-1)).length(5),
-  markup: z.number().min(0.1).max(10).default(1),
-  order: z.number().default(0),
-})
-
-const LevelSchema = z.object({
-  id: z.string(),
-  level: z.number().int().min(2).max(5),
-  bells: z.number().int().min(0),
-  items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]),
-  soon: z.boolean().default(false),
-})
+const WINDOW = 'administration:office'
 
 export default definePlugin({
   id: 'administration',
   version: '0.1.0',
   description: 'Администрация острова: жители, перестановка домов, улучшение зданий и её собственные уровни',
   dependsOn: ['items', 'villagers'],
-  optionalDependsOn: ['economy', 'house', 'shop', 'minimap', 'rating', 'mail'],
+  optionalDependsOn: ['economy', 'house', 'shop', 'minimap', 'rating', 'mail', 'rooms', 'visitors', 'characters', 'cutscene'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -184,7 +135,7 @@ export default definePlugin({
       sound: 'ui:open',
       label: () => t('ad.enter'),
       when: (ctx) => !!ctx.actor.player,
-      run: () => void api.ui.open('administration:office'),
+      run: (ctx) => hall.enter(ctx.actor),
     })
 
     // --- its own levels -------------------------------------------------------------------------------
@@ -335,24 +286,70 @@ export default definePlugin({
       buildingsLevel: cfg.buildingsLevel,
     }
     api.services.provide('administration:desk', desk)
+
+    // --- inside ---------------------------------------------------------------------------------------
+    /** The page the window opens at, and whether Капа is asked (from the shelves one only looks something up). */
+    let first: Tab = 'people'
+    let asked = true
+    /** The window open now (or closed last) is a talk with her; how many there have been. */
+    let talk = false
+    let talks = 0
+    const hall = setupHall(api, cfg.hall, {
+      level: () => state.value.level,
+      hasCatalog: () => catalog().length > 0,
+      open: (tab) => {
+        first = tab ?? 'people'
+        asked = !tab
+        api.ui.open(WINDOW)
+      },
+    })
+    api.services.find('cutscene:talk')?.conversation(WINDOW, () => (asked ? hall.kapa() : null), hall.frame)
+    api.events.on('ui:opened', ({ id }) => {
+      if (id !== WINDOW) return
+      talk = asked && !!hall.kapa()
+      if (talk) talks++
+    })
+    api.events.on('ui:closed', ({ id }) => {
+      if (id !== WINDOW) return
+      first = 'people'
+      asked = true
+    })
     api.ui.window({
-      id: 'administration:office',
+      id: WINDOW,
       get title() {
         return t('ad.title')
       },
-      component: () => <OfficeWindow api={api} desk={desk} />,
+      get backdrop() {
+        return talk ? 'clear' : 'dim'
+      },
+      get align() {
+        return talk ? 'right' : 'center'
+      },
+      component: () => (
+        <Reception
+          api={api}
+          desk={desk}
+          first={first}
+          talk={talk}
+          out={hall.inside() && !hall.kapa()}
+          turn={talks}
+          voicePitch={cfg.hall.voicePitch}
+          typeSpeed={cfg.hall.typeSpeed}
+        />
+      ),
     })
 
     api.commands.register({
       name: 'office',
-      description: 'Администрация: office (уровень и взносы) · office level N · office open',
-      usage: '[level N | open]',
+      description: 'Администрация: office (уровень и взносы) · office level N · office open · office in (зайти)',
+      usage: '[level N | open | in]',
       run: ([what, n]) => {
         if (what === 'level') {
           state.value = { ...state.value, level: Math.max(1, Math.min(5, Number(n) || 1)), fund: noFund() }
           grown()
         }
-        if (what === 'open') api.ui.open('administration:office')
+        if (what === 'open') api.ui.open(WINDOW)
+        if (what === 'in' && player()) hall.enter(player()!)
         const s = state.value
         return `уровень ${s.level} · внесено ${s.fund.bells} 🪙 ${Object.entries(s.fund.items)
           .map(([id, c]) => `${id}×${c}`)

@@ -9,6 +9,7 @@ import { aimHorizon, type DrawnHorizon } from './horizon'
 import type { IsoCamera } from './IsoCamera'
 import type { SceneLighting } from './SceneLighting'
 import { bodyHeight, towards, wayAcross } from './skyBodies'
+import { RoomBackdrop } from './RoomBackdrop'
 import { createSkyUniforms, SkyDome } from './SkyDome'
 
 /** Who draws the sky (the renderer itself). */
@@ -42,6 +43,8 @@ export class IslandSky {
   moon: () => number = () => 0.5
   private readonly shared = createSkyUniforms()
   private readonly dome: SkyDome
+  /** What stands behind a closed room instead of the sky. */
+  readonly backdrop: RoomBackdrop
   private readonly horizon: DrawnHorizon = { slope: 0, angle: 0, row: 0 }
   private layer?: CloudLayer
   private readonly light = new Color()
@@ -52,6 +55,7 @@ export class IslandSky {
     scene: Scene,
   ) {
     this.dome = new SkyDome(this.shared, uniforms.style.uTime, scene)
+    this.backdrop = new RoomBackdrop(scene)
   }
 
   /** Are clouds in the last picture? */
@@ -79,10 +83,11 @@ export class IslandSky {
     this.uniforms.gi.uClouds.value = dark
   }
 
-  /** Before the picture: aim the sky and draw its clouds (`show`: outdoors, under a plain sky colour), or hide it. */
+  /** Before the picture: aim the sky and draw its clouds (`show`: outdoors, under a plain sky colour), or hide it: a room has its backdrop. */
   draw(show: boolean, view: SkyView, cfg: EngineConfig): void {
     const background = view.scene.background
     this.dome.visible = this.clouded = false
+    this.backdrop.visible = !show
     if (!show || !(background instanceof Color)) return this.layer?.hide()
     const { style } = this.uniforms
     const { camera } = view.iso
@@ -116,7 +121,7 @@ export class IslandSky {
 
   /** After the picture: the sky stands in no other one of the scene (a room's mirrors take theirs before the next `draw`). */
   rest(): void {
-    this.dome.visible = false
+    this.dome.visible = this.backdrop.visible = false
   }
 
   /** The sky's own colours: blue high up on a clear day, one grey under a closed sky; and what the sea turns into where it ends. */
@@ -183,5 +188,6 @@ export class IslandSky {
   dispose(): void {
     this.layer?.dispose()
     this.dome.dispose()
+    this.backdrop.dispose()
   }
 }

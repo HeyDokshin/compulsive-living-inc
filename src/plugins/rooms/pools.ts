@@ -1,27 +1,16 @@
 /**
- * Pools of lamplight painted on the shop's floor and tops, where no lamp of the scene reaches (pure, tested in
- * tests/plugins/shop/shop.test.ts). Each pool is a disc seen from above, cut to the surfaces it falls on, all in one mesh.
+ * Pools of lamplight painted on a room's floor and tops, where no lamp of the scene reaches (pure, tested in
+ * tests/plugins/rooms/dressing.test.ts). Each pool is a disc seen from above, cut to the surfaces it falls on, all in one mesh.
  */
-import { COUNTER_TOP, ISLAND_STEP, ISLAND_TOP, SHOP_D, SHOP_W, TILL_TOP } from './layout'
 
 /** From the room's corner: x, z, radius (blocks), how bright (1 = the config's strength). */
 export type Pool = readonly [number, number, number, number]
 
-/** x0, z0, x1, z1, height above the floor. */
-type Surface = readonly [number, number, number, number, number]
+/** What light falls on: x0, z0, x1, z1 from the room's corner, height above the floor. */
+export type LitTop = readonly [number, number, number, number, number]
 
-/** Above its surface by this much: clear of the rugs, under the goods. */
+/** Above its surface by this much: clear of the rugs, under what stands there. */
 const LIFT = 0.03
-
-const SURFACES: readonly Surface[] = [
-  [1, 1, SHOP_W - 1, SHOP_D - 1, 0],
-  [1, 1, SHOP_W - 1, 2, COUNTER_TOP],
-  [1, 2, 2, SHOP_D - 2, COUNTER_TOP],
-  [SHOP_W - 2, 2, SHOP_W - 1, SHOP_D - 2, COUNTER_TOP],
-  [4, 3, 8, 4, TILL_TOP],
-  [4, 5, 8, 6, ISLAND_STEP],
-  [4, 6, 8, 7, ISLAND_TOP],
-]
 
 export interface PoolMesh {
   position: Float32Array
@@ -32,13 +21,13 @@ export interface PoolMesh {
   index: number[]
 }
 
-export function layPools(pools: readonly Pool[]): PoolMesh {
+export function layPools(pools: readonly Pool[], tops: readonly LitTop[]): PoolMesh {
   const position: number[] = []
   const uv: number[] = []
   const color: number[] = []
   const index: number[] = []
   for (const [x, z, r, k] of pools)
-    for (const [x0, z0, x1, z1, y] of SURFACES) {
+    for (const [x0, z0, x1, z1, y] of tops) {
       const ax = Math.max(x0, x - r)
       const bx = Math.min(x1, x + r)
       const az = Math.max(z0, z - r)
