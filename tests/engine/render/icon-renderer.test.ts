@@ -1,5 +1,5 @@
 /** Bag icons (render/IconRenderer.ts): what draws them is linked in the background first, once for each material; a picture on a thing is seen. */
-import { BoxGeometry, type Camera, type Color, Group, Mesh, MeshLambertMaterial, type Object3D } from 'three'
+import { BoxGeometry, type Camera, type Color, Group, Mesh, MeshLambertMaterial, type Object3D, type OrthographicCamera } from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import { IconRenderer } from '../../../src/engine/render/IconRenderer'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
@@ -72,4 +72,35 @@ it('looks at a thing with a picture on it more from in front', async () => {
   for (const id of ['test:stone', 'test:sign']) await icons.draw(id, undefined, 'iso')
   expect(from[0]).toBeCloseTo(1)
   expect(from[1]).toBeLessThan(0.6)
+})
+
+it('makes a portrait once somebody’s model is there, of their upper half, and gives them back', async () => {
+  page()
+  const who = new Group()
+  const looked: Array<{ y: number; half: number }> = []
+  const renderer = {
+    getRenderTarget: () => null,
+    setRenderTarget: () => {},
+    getClearColor: (c: Color) => c,
+    getClearAlpha: () => 1,
+    setClearColor: () => {},
+    clear: () => {},
+    info: { render: { calls: 0, triangles: 0 } },
+    compileAsync: () => Promise.resolve(),
+    render: (_: unknown, camera: Camera) => void looked.push({ y: camera.position.y, half: (camera as OrthographicCamera).top }),
+    readRenderTargetPixelsAsync: () => Promise.resolve(),
+  }
+  const icons = new IconRenderer(createSceneUniforms(), renderer as never, {} as never, 8)
+  const portrait = icons.portrait(who, 16)
+  await new Promise((r) => setTimeout(r, 70))
+  expect(looked).toEqual([]) // their file is not read yet
+  const body = new Mesh(new BoxGeometry(1, 2, 1), new MeshLambertMaterial())
+  body.position.y = 1
+  who.add(body)
+  expect(await portrait).toBe('data:icon')
+  expect(looked[0]!.half).toBeLessThan(1) // not the whole of them
+  expect(looked[0]!.y).toBeGreaterThan(1)
+  expect(who.parent).toBeNull()
+  icons.dispose()
+  expect(await icons.portrait(new Group(), 16)).toBeNull()
 })

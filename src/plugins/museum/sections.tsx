@@ -98,7 +98,7 @@ function donate({ deps, actor, say, tell, leave }: Desk): Section {
           </ui.Look>
         ),
         use: {
-          label: t('Подарить'),
+          label: t('Подарить музею'),
           run: () => {
             const said = give(id)
             if (said) (gifts.length > 1 ? tell : leave)(said)

@@ -46,7 +46,7 @@ export class MuseumDeskPage extends WindowPage {
     this.claimButton = this.dialog.getByRole('button', { name: /^Забрать \+\d/ })
     this.keepsakeButtons = this.dialog.getByRole('button', { name: /^Забрать(?! \+)/ })
     this.rememberFestivalButton = this.dialog.getByRole('button', { name: 'Пройти по памяти', exact: true })
-    this.giveButton = this.dialog.getByRole('button', { name: 'Подарить', exact: true })
+    this.giveButton = this.dialog.getByRole('button', { name: 'Подарить музею', exact: true })
     this.giveAllButton = this.dialog.getByRole('button', { name: 'Подарить всё', exact: true })
     this.walkButton = this.dialog.getByRole('button', { name: 'Пройти в зал', exact: true })
   }

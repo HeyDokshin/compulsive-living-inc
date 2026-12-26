@@ -137,7 +137,7 @@ it('keeps the discovery on release and still requires a decision for a repeat ca
   f.fill()
   f.shoot()
   expect(text(f.win.component())).toContain('Koi')
-  f.press('Continue')
+  f.press('Next')
   f.press('Release fish')
   f.win.onBack()
   expect(f.events).toEqual([])
