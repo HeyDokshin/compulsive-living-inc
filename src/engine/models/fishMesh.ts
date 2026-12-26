@@ -6,7 +6,7 @@ import { setGlow, toGeometry } from './modelGeometry'
 import type { VoxelModel } from './voxelModel'
 
 /** How close the points of a light copy lie. */
-const LIGHT = 0.45
+const LIGHT = 0.4
 
 /** What stands for its voxels: how big it is, and its colours. */
 export const fishModel = (def: FishDef, palette: Record<string, string>): VoxelModel => ({

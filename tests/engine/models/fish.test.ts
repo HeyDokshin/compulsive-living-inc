@@ -26,11 +26,11 @@ it('there are 61 of them', () => expect(FISH).toHaveLength(61))
 describe.each(FISH.map((d) => [d.id, d] as const))('%s', (_, def) => {
   const chars = Object.keys(def.palette)
   const near = buildFish(def.fish!, chars)
-  const light = buildFish(def.fish!, chars, 0.5)
+  const light = buildFish(def.fish!, chars, 0.4)
 
   it('is no heavier than it may be, its light copy much lighter', () => {
     expect(near.index.length / 3).toBeLessThan(23000)
-    expect(light.index.length / 3).toBeLessThan(8500)
+    expect(light.index.length / 3).toBeLessThan(10500)
     expect(light.index.length).toBeLessThan(near.index.length * 0.75)
   })
 

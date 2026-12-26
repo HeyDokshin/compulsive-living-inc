@@ -208,7 +208,8 @@ export class FishSkin {
 
   build(out: FishSheets, colorOf: (key: string) => number, quality: number): void {
     const { def, long } = this
-    const fine = quality * def.close
+    // (a light copy is cut finer along its marks instead)
+    const fine = quality < 0.8 ? quality * Math.min(1, def.close) : quality * def.close
     const g = def.gill
     const girth = this.girth()
     const step = clamp(girth / 24, long / ALONG[1], long / ALONG[0]) / fine
@@ -261,6 +262,7 @@ export class FishSkin {
           }
         : null,
       (r, i) => (r + i) % 2 === 0,
+      quality < 0.8 ? 4 : 2,
     )
     for (const m of def.marks) this.lay(m, out, colorOf, quality)
   }

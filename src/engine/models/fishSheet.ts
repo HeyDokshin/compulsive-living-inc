@@ -78,19 +78,28 @@ export class FishSheets {
 
   /**
    * Stretch a sheet over rows of points; `paint` tells what colour lies at a place (null: the sheet's own). `odd`: which way
-   * its squares are halved. A square with an edge of something painted in it is quartered first: thin lines are not lost.
+   * its squares are halved. A square with an edge of something painted in it is quartered first, and those again until they
+   * are a `fine`th of it (2 or 4): thin lines are not lost, however far apart the points lie.
    */
-  stretch(rows: readonly (readonly Point[])[], dye: Dye, paint: ((at: Spot) => number | null) | null, odd: (row: number, i: number) => boolean): void {
-    const wide = 2 * rows[0]!.length - 1
-    // the points, and those halfway between them where they are asked for
+  stretch(
+    rows: readonly (readonly Point[])[],
+    dye: Dye,
+    paint: ((at: Spot) => number | null) | null,
+    odd: (row: number, i: number) => boolean,
+    fine: 2 | 4 = 2,
+  ): void {
+    const wide = fine * (rows[0]!.length - 1) + 1
+    // the points, and those between them where they are asked for
     const points = new Map<number, Point>()
     const at = (id: number): Point => {
       const [r, i] = [Math.floor(id / wide), id % wide]
-      if (r % 2 === 0 && i % 2 === 0) return rows[r / 2]![i / 2]!
+      const [down, on] = [r % fine, i % fine]
+      if (!down && !on) return rows[r / fine]![i / fine]!
       let p = points.get(id)
       if (!p) {
-        if (i % 2) p = between(at(id - 1), at(id + 1), 0.5)
-        else p = between(at(id - wide), at(id + wide), 0.5)
+        // (halfway between the two nearest that are made before it)
+        const step = on ? on & -on : (down & -down) * wide
+        p = between(at(id - step), at(id + step), 0.5)
         points.set(id, p)
       }
       return p
@@ -114,7 +123,7 @@ export class FishSheets {
       }
       return i
     }
-    const all = wide * (2 * rows.length - 1)
+    const all = wide * (fine * (rows.length - 1) + 1)
     const crossings = new Map<number, Point>()
     const cut = (a: number, b: number): { name: number; at: Point } => {
       const [from, to] = a < b ? [a, b] : [b, a]
@@ -171,15 +180,18 @@ export class FishSheets {
         triangle(a, c, d)
       }
     }
-    for (let r = 0; r + 1 < rows.length; r++)
-      for (let i = 0; i + 1 < rows[0]!.length; i++) {
-        const a = 2 * r * wide + 2 * i
-        const k = keyAt(a)
-        let plain = true
-        if (paint) for (let y = 0; y < 3 && plain; y++) for (let x = 0; x < 3 && plain; x++) plain = keyAt(a + y * wide + x) === k
-        if (plain) square(a, 2, odd(r, i))
-        else for (const part of [a, a + 1, a + wide, a + wide + 1]) square(part, 1, odd(r, i))
-      }
+    const plain = (a: number, size: number): boolean => {
+      if (!paint) return true
+      const k = keyAt(a)
+      for (let y = 0; y <= size; y++) for (let x = 0; x <= size; x++) if (keyAt(a + y * wide + x) !== k) return false
+      return true
+    }
+    const part = (a: number, size: number, flip: boolean): void => {
+      if (size === 1 || plain(a, size)) return square(a, size, flip)
+      const half = size / 2
+      for (const from of [a, a + half, a + half * wide, a + half * wide + half]) part(from, half, flip)
+    }
+    for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i + 1 < rows[0]!.length; i++) part(fine * (r * wide + i), fine, odd(r, i))
   }
 
   /** Everything of another shape too (of the same palette). */
