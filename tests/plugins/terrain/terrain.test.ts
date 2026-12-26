@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
 import { genContext } from '../../../src/engine/world/WorldGen'
 import { fillEnclosedWater, LANDMARKS, SILHOUETTES, STEPS, type TerrainData, WATER_RIVER, ZONES } from '../../../src/plugins/terrain/gen'
 import { pieces } from '../../../src/plugins/terrain/genGrid'
 import { faultsOf } from './islandRules'
 import { cfg, GROUND, island, SIZE } from './terrainIsland'
+
+// (many islands are made here, each once)
+vi.setConfig({ testTimeout: 60_000 })
 
 /** Islands looked at one by one: the first sixteen and a few from far apart (hundreds of others: tests/integration/islands-*.test.ts). */
 const SEEDS = [...Array.from({ length: 16 }, (_, i) => i + 1), 42, 777, 2024, 12345, 99999]
@@ -14,7 +17,7 @@ describe('terrain island', () => {
     const wrong: string[] = []
     for (const seed of SEEDS) for (const fault of faultsOf(await island(seed))) wrong.push(`seed ${seed}: ${fault}`)
     expect(wrong).toEqual([])
-  }, 60_000)
+  })
 
   it('lays the deck of a bridge in planks, its top where one walks', async () => {
     let decks = 0
@@ -113,7 +116,7 @@ describe('the plan of an island', () => {
       expect(dry, `seed ${seed}: the islet`).toBeGreaterThan(4)
     }
     expect(lakes).toBeGreaterThan(3)
-  }, 60_000)
+  })
 
   it('zones are places of some hundred cells, no two of a kind side by side', async () => {
     for (const seed of SEEDS) {

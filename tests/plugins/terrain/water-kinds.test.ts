@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { WorldGenContext } from '../../../src/sdk'
 import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
 import { genContext } from '../../../src/engine/world/WorldGen'
@@ -8,6 +8,8 @@ import { generatedKinds, KINDS, kindsFromBlocks } from '../../../src/plugins/ter
 import * as later from './gen090/gen'
 import * as old from './oldGen'
 import { island } from './terrainIsland'
+
+vi.setConfig({ testTimeout: 60_000 })
 
 describe('water kinds', () => {
   it('tells rivers, ponds and the sea apart', () => {

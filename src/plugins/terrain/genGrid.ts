@@ -1,4 +1,4 @@
-/** Grids of the island's cells: the sea round it, the largest piece of land, water shut in by it, a share of its heights. */
+/** Grids of the island's cells (pure): the sea round it, its pieces, how far a cell is from something, edges made calm. */
 import type { SurfaceRect } from '@sdk'
 import type { Config, TerrainData } from './genConfig'
 

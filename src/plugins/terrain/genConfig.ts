@@ -5,7 +5,7 @@ import { z, type WorldGenContext } from '@sdk'
 export const SILHOUETTES = ['bay', 'lobes', 'hook', 'lagoon', 'islets'] as const
 export type Silhouette = (typeof SILHOUETTES)[number]
 
-/** What an island is remembered by. The first five may be its big one; the rest are always among the small ones. */
+/** What an island is remembered by: one of them big, a couple small. */
 export const LANDMARKS = ['lake', 'falls', 'fork', 'ravine', 'stacks', 'spring', 'old_tree'] as const
 export type LandmarkKind = (typeof LANDMARKS)[number]
 

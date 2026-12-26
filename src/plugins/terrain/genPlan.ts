@@ -21,7 +21,7 @@ const INSIST = 4
 export function plan(ctx: WorldGenContext, cfg: Config): IslandPlan {
   const { sizeX, sizeZ } = ctx
   const rng = ctx.rng('plan')
-  rng()
+  rng() // (its first number is much the same for seeds one after another)
   const silhouette = SILHOUETTES[Math.floor(rng() * SILHOUETTES.length)]!
   const first = Math.floor(rng() * LANDMARKS.length)
   const noises = new Map<string, (x: number, z: number) => number>()
@@ -174,10 +174,10 @@ function raiseStacks(d: Draft, big: boolean): boolean {
     if (!free) continue
     // (the first is the tallest)
     const high = put.length ? 2 + (put.length % 2) : 4
-    disc(d, x, z, r, (i, away) => {
+    disc(d, x, z, r, (i) => {
       d.land[i] = 1
       d.tier[i] = 1
-      d.stacks[i] = Math.max(2, high - (away > r - 0.9 && r > 2 ? 1 : 0))
+      d.stacks[i] = high
     })
     put.push({ x, z })
   }
