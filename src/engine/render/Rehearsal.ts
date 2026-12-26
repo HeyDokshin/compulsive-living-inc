@@ -4,7 +4,7 @@
  * needs programs of its own, and at the first visit they were linked behind the curtain. Here they are asked for one
  * at a time, some frames apart, as if the lamps were on; the driver links them by itself meanwhile, and they stay.
  */
-import { InstancedMesh, Mesh, type Camera, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three'
+import { InstancedMesh, type Camera, type Material, type Mesh, type Object3D, type Scene, type WebGLRenderer } from 'three'
 import type { ModelSpec } from '../types'
 import { createLogger } from '../util/log'
 import { Parade } from './Parade'
