@@ -244,7 +244,7 @@ function TouristTalk({
         speaker={t('vt.speaker', names(v))}
         {...line}
         typeSpeed={sound.speed}
-        onBlip={(i, s) => voiceBlip(api, sound.voice, i, s)}
+        onBlip={(i, s) => (voiceBlip(api, sound.voice, i, s), scene?.letter(i, s))}
         onTyping={(on) => scene?.typing(on)}
         onLine={(l) => scene?.line(l)}
       >

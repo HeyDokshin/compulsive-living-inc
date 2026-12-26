@@ -1,9 +1,12 @@
 /** What a scene puts on the screen: the line being said, the card of a task, the button that skips it all. */
 import { t, ui, voiceBlip, type PluginApi, type Services, type Signal } from '@sdk'
 import type { Cast } from './script'
+import type { Target } from './types'
 
 export interface Line {
   speaker: string
+  /** Who says it, if they are there. */
+  who: Target | undefined
   text: string
   cast: Cast
   ask: Array<{ label: string; goto?: string }>
@@ -102,9 +105,9 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
         text={line.text}
         said={line}
         typeSpeed={line.cast.speed}
-        onBlip={(i, s) => voiceBlip(api, line.cast.voice, i, s)}
-        onTyping={(on) => (onTyping(on), scene?.typing(on))}
-        onLine={(t) => scene?.line(t)}
+        onBlip={(i, s) => (voiceBlip(api, line.cast.voice, i, s), scene?.letter(i, s))}
+        onTyping={(on) => (onTyping(on), scene?.typing(on, line.who))}
+        onLine={(t) => scene?.line(t, line.who)}
       >
         <ui.Choices
           even={line.ask.length > 2}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { syllableAt } from '../../../src/plugins/voices/babble'
+import { syllableAt } from '../../../src/shared/babble'
 
 const all = (text: string) => [...text].map((_, i) => syllableAt(text, i)).filter((s) => s !== null)
 

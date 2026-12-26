@@ -55,7 +55,7 @@ export function Reception(props: {
           speaker={t('ad.kapa.who')}
           {...line}
           typeSpeed={props.typeSpeed}
-          onBlip={(i, s) => voiceBlip(api, props.voicePitch, i, s)}
+          onBlip={(i, s) => (voiceBlip(api, props.voicePitch, i, s), scene?.letter(i, s))}
           onTyping={(on) => scene?.typing(on)}
           onLine={(s) => scene?.line(s)}
         />

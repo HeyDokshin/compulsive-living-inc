@@ -1,6 +1,6 @@
 import { meterPasses, type FrameCost, type FrameCostReport } from './FrameCost'
 import type { SceneUniforms } from './SceneUniforms'
-import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type Mesh } from 'three'
+import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type Mesh, type Object3D } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import { MistPools } from './MistPools'
 import type { Entity, TickContext } from '../types'
@@ -496,9 +496,9 @@ export class Renderer {
   /** The next frame as a PNG (the 3D picture only). */
   readonly picture = (): Promise<Blob | null> => this.pictures.ask()
 
-  /** Compile what is in the scene and has not been yet, in the background where the browser can. Done when all can be drawn without a wait, or after `maxWait` seconds. */
-  warmUp(maxWait: number): Promise<void> {
-    return compileScene(this, this.renderer, this.scene, this.iso.camera, this.active === this.island ? this.entityRenderer : null, maxWait)
+  /** Compile what is in the scene and has not been yet, in the background where the browser can. Done when all can be drawn without a wait, or after `maxWait` seconds. `only`: of one thing in it. */
+  warmUp(maxWait: number, only?: Object3D): Promise<void> {
+    return compileScene(this, this.renderer, this.scene, this.iso.camera, !only && this.active === this.island ? this.entityRenderer : null, maxWait, only)
   }
 
   /** Island cells whose surface a plugin draws itself (see `IslandHills.flatten`). */

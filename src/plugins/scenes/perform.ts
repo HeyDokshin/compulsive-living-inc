@@ -112,7 +112,7 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
       }
       const name = s.say === 'player' && !script.cast.player ? vars.player! : fill(t(as.name), vars, keyLabel)
       const ask = (s.ask ?? []).map((c) => ({ ...c, label: fill(t(c.label), vars, keyLabel) }))
-      line.value = { speaker: as.title ? `${name}, ${t(as.title)}` : name, text, cast: as, ask, answer }
+      line.value = { who, speaker: as.title ? `${name}, ${t(as.title)}` : name, text, cast: as, ask, answer }
       // skipping the scene answers too
       void waitUntil(() => answered).then(() => answer(undefined))
     })

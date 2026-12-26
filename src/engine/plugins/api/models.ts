@@ -58,6 +58,9 @@ export interface ModelsApi {
   /** Draw so much of a thing that stands in the scene (1: all, 0: none), the rest gone in fine holes: a wall that goes from
    * before the player. Ask when the share changes, not every frame; its materials stay shared with others. */
   dissolve(thing: THREE.Object3D, share: number): void
+  /** Before a thing goes for the first time: its look with holes is made in the background, and this resolves when `dissolve`
+   * can begin without a stutter. For what goes while the player looks (someone furry takes a third of a second to make). */
+  readyToDissolve(thing: THREE.Object3D): Promise<void>
   /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands, before it is
    * turned; none for other models, and none until the model has loaded. The same array every call. */
   chimneys(id: string): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>
@@ -88,7 +91,7 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   together: (things) => game.modelLibrary.createTogether(things),
   rig: (id, opts) =>
     opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
-  dissolve: dissolver(track),
+  ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),

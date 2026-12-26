@@ -1,11 +1,11 @@
 /**
  * The voices of everyone who talks. Three ways, chosen in the settings: speech — syllables
- * synthesized as the line types out, like a language nobody knows (`babble.ts` takes the line apart,
+ * synthesized as the line types out, like a language nobody knows (`@shared/babble` takes the line apart,
  * here it is sung: a buzz through two resonances and a puff or a tap before it); plain notes; or
  * nothing. Every dialogue gets it through `voiceBlip` of the SDK. No sound files: works offline.
  */
 import { registerStrings, definePlugin, z } from '@sdk'
-import { syllableAt } from './babble'
+import { syllableAt } from '@shared/babble'
 
 registerStrings('en', {
   Голоса: 'Voices',
