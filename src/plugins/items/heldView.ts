@@ -25,6 +25,9 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
     /** It lies on the open palm; how far it is set upright over a raised hand (0…1). */
     palm?: boolean
     upright?: number
+    /** The hand is on its way behind the back for another thing: seconds till it is in it. */
+    due?: number
+    next?: string | null
   }
   const T = api.render.three
   type ToolMotion = { last: InstanceType<typeof T.Quaternion>; seen: boolean; lag: number; angle: number }
@@ -84,6 +87,25 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
     if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
     return held?.tilt ?? 0
   }
+  /** Another thing for the hand: it goes for it behind the back, and what it held is seen till then. Not in the middle of a move, nor for one just come into view. */
+  const fetching = (e: Entity, h: Holder, id: string | null, dt: number): boolean => {
+    const body = api.render.models.skinned(e.view!)
+    if (h.id === id || !body?.has('draw') || e.biped?.action || !e.view!.visible) {
+      h.next = undefined
+      return false
+    }
+    if (h.next !== id) {
+      if (h.next === undefined) {
+        body.once('draw')
+        h.due = body.hit('draw')
+      }
+      h.next = id
+    }
+    h.due = (h.due ?? 0) - dt
+    if (h.due > 0) return true
+    h.next = undefined
+    return false
+  }
   const heldViews = api.entities.query('inventory', 'view')
   api.render.views?.afterPose?.((dt) => {
     for (const e of heldViews) {
@@ -122,7 +144,9 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
     run: ({ dt }) => {
       for (const e of heldViews) {
         const id = heldItem(e.inventory)
-        const h = holders.get(e.view) ?? { id: null, tilt: 0 }
+        const known = holders.get(e.view)
+        const h = known ?? { id: null, tilt: 0 }
+        if (!known) holders.set(e.view, h)
         // both hands are on something else
         const busy = !!e.biped?.grip || stowed.has(e)
         if (h.obj) h.obj.visible = !busy
@@ -134,6 +158,7 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
           }
           continue
         }
+        if (known && fetching(e, h, id, dt)) continue
         h.obj?.removeFromParent()
         h.obj = undefined
         h.tip = undefined
@@ -141,7 +166,6 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: s
         h.upright = 0
         h.id = id
         h.finish = finish
-        holders.set(e.view, h)
         const model = id ? shownModel(id) : undefined
         // a parcel is held upright at its own size, not by the grip or tilt of the thing inside
         const hold = model === parcel ? undefined : items.get(id!)?.held

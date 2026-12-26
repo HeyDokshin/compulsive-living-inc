@@ -185,6 +185,8 @@ export class FootPlacement {
   private climbs = 0
   /** How steeply the ground goes up ahead (rise over run). */
   slope = 0
+  /** The soles go along with the body instead of standing. */
+  slides = false
   /** Told of every step. */
   landed: FootLanding | null = null
 
@@ -227,7 +229,9 @@ export class FootPlacement {
     // (a frame of no length: everything stays, but the pose is a new one)
     const h = dt > 0 ? dt : 1 / 240
     const fall = fresh ? 0 : (this.root.y - this.lastRoot.y) / h
-    this.going.subVectors(this.root, this.lastRoot).setY(0).normalize()
+    this.going.subVectors(this.root, this.lastRoot).setY(0)
+    if (this.slides && !fresh) for (const leg of this.legs) if (leg.planted) leg.anchor.add(this.going)
+    this.going.normalize()
     this.lastRoot.copy(this.root)
     if (fresh) ((this.hipsOff.x = this.hipsOff.v = 0), (this.falling = 0), (this.yaw = yaw), (this.down = 0))
     this.wasYaw = this.yaw

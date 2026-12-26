@@ -16,6 +16,7 @@
  */
 import { definePlugin, registerStrings, signal, ui, z, type Cell, type Entity, type PluginApi, type InteractionButton, type WalkRules } from '@sdk'
 import { inView, spawnCell } from './spawn'
+import { Skid, SkidConfig } from './skid'
 import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
 import { Taps } from './taps'
@@ -123,6 +124,8 @@ const Config = z.object({
   acceleration: z.number().min(1).max(60).default(6).meta({ step: 0.5 }),
   /** How quickly the character slows down when you let go. */
   deceleration: z.number().min(1).max(80).default(9).meta({ step: 0.5 }),
+  /** A little slide out of a run. */
+  skid: SkidConfig,
   /** How fast the direction of movement turns (rad/s): changes of direction are arcs. */
   steerRate: z.number().min(1).max(60).default(9).meta({ label: 'steer rate', step: 0.5 }),
   /** How quickly the body turns to face where it goes. */
@@ -298,6 +301,7 @@ export default definePlugin({
     }
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
     const speedCtx: { entity: Entity; gait: Gait } = { entity: {}, gait: 'walk' }
+    const skid = new Skid()
     const footprints = new Footprints(api, cfg.footprints)
     let stepDist = 0
     let printDist = 0
@@ -388,6 +392,14 @@ export default definePlugin({
               }
             }
           }
+          const slides = skid.on
+          if (skid.tick(Math.hypot(p.vx, p.vz), Math.hypot(tx, tz), cfg.walkSpeed, dt, cfg.skid) && p.grounded) {
+            if (e.view) api.render.models.skinned(e.view)?.once('skid')
+            api.audio.play('player:skid', { at: t })
+            api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
+          }
+          if (skid.on !== slides && e.view) api.render.models.skinned(e.view)?.slide(skid.on)
+          steering.deceleration = skid.on ? cfg.skid.brakes : cfg.deceleration
           steer(p, tx, tz, steering, dt)
           if (!mag && !st.walk && Math.hypot(p.vx, p.vz) < 0.05) p.vx = p.vz = 0
 

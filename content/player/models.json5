@@ -75,6 +75,17 @@
           { at: 0.28, ease: 'out', bones: { spine002: [-6, -12, 0], upper_armR: [-102, -24, -4], forearmR: [-26, 0, 8], handR: [43, 32, 51], upper_armL: [8, 0, 12] } },
           { at: 0.55, ease: 'in', crouch: 14, bones: { spine001: [12, 0, 0], spine002: [8, 14, 0], upper_armR: [-58, 0, 12], forearmR: [-6, 0, 0], upper_armL: [16, 0, 10] } },
         ] },
+        // stopping dead out of a run: down and back on the heels, the arms out for balance
+        skid: { seconds: 0.72, keys: [
+          { at: 0.26, ease: 'out', crouch: 26, bones: { spine: [-8, 0, 0], spine001: [-9, 0, 0], spine002: [-6, 0, 0], spine005: [15, 0, 0], upper_armR: [22, 0, -44], forearmR: [-34, 0, 0], upper_armL: [-30, 0, 48], forearmL: [-22, 0, 0] } },
+          { at: 0.52, crouch: 20, bones: { spine: [-5, 0, 0], spine001: [-6, 0, 0], spine002: [-4, 0, 0], spine005: [10, 0, 0], upper_armR: [10, 0, -34], forearmR: [-28, 0, 0], upper_armL: [-18, 0, 36], forearmL: [-20, 0, 0] } },
+          { at: 0.76, crouch: 6, bones: { spine001: [5, 0, 0], spine002: [4, 0, 0], spine005: [-5, 0, 0], upper_armR: [-6, 0, -8], upper_armL: [-6, 0, 8] } },
+        ] },
+        // a hand behind one's back for a thing, and out in front with it (`hit`: it is in the hand)
+        draw: { seconds: 0.56, hit: 0.4, keys: [
+          { at: 0.4, ease: 'out', crouch: 5, bones: { spine001: [2, -8, 0], spine002: [2, -11, 0], spine005: [6, 2, 0], upper_armR: [44, 0, -16], forearmR: [-46, 0, 34], upper_armL: [-12, 0, 4] } },
+          { at: 0.72, bones: { spine001: [2, 5, 0], spine002: [1, 6, 0], spine005: [6, -6, 0], upper_armR: [-34, 0, 2], forearmR: [-46, 0, 0], upper_armL: [6, 0, 4] } },
+        ] },
         // up a ladder, hand over hand (over and over)
         climb: { seconds: 0.7, keys: [
           { at: 0.05, bones: { spine001: [4, 0, 0], upper_armR: [-126, 0, -9], forearmR: [-20, 0, 0], upper_armL: [-95, 0, -6], forearmL: [-52, 0, 0], thighL: [-62, 0, 0], shinL: [78, 0, 0], thighR: [-8, 0, 0], shinR: [14, 0, 0] } },

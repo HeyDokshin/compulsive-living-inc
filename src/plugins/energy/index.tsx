@@ -4,7 +4,7 @@
  * `energy:meter` service.
  */
 import { definePlugin, signal, t, ui, z, type Entity, type InteractionContext } from '@sdk'
-import { eat, runBoost, spend, type Eaten } from './meter'
+import { eat, isLate, runBoost, spend, type Eaten } from './meter'
 import './strings'
 
 declare module '@sdk' {
@@ -28,6 +28,14 @@ const Config = z.object({
   max: z.number().int().min(1).max(50).default(10).meta({ step: 1 }),
   /** Share of the running speed each portion adds. */
   runPerPortion: z.number().min(0).max(0.5).default(0.05).meta({ label: 'run per portion', step: 0.01 }),
+  /** With nothing eaten one is tired late at night: between these hours the back is bent and the head hangs. */
+  tired: z
+    .object({
+      from: z.number().min(0).max(24).default(23).meta({ label: 'from (h)', step: 0.25 }),
+      to: z.number().min(0).max(24).default(5).meta({ label: 'to (h)', step: 0.25 }),
+      share: z.number().min(0).max(1.5).default(1).meta({ step: 0.05 }),
+    })
+    .prefault({}),
   /** What can be eaten. */
   food: z.array(z.string()).default(['#core:fruits', '#kitchen:dishes', '#kitchen:drinks']),
   /** Things done with food in hand that eating it is offered beside, as the other choice. */
@@ -86,6 +94,16 @@ export default definePlugin({
       version.value++
     })
     api.events.on('session:started', () => void version.value++)
+
+    const eaters = api.entities.query('player', 'view')
+    api.systems.add({
+      id: 'tired',
+      phase: 'frame',
+      run: () => {
+        const share = isLate(api.time.hour, cfg.tired) ? cfg.tired.share : 0
+        for (const e of eaters) api.render.models.skinned(e.view)?.tire(e.energy?.eaten ? 0 : share)
+      },
+    })
 
     // --- from the hands -------------------------------------------------------------------------
     const nameOf = (id: string) => t(items.get(id)?.name ?? id)

@@ -22,3 +22,8 @@ export function spend(e: Eaten, n: number): boolean {
 export function runBoost(eaten: number, perPortion: number): number {
   return 1 + eaten * perPortion
 }
+
+/** Is `hour` between these two (over midnight, too)? */
+export function isLate(hour: number, { from, to }: { from: number; to: number }): boolean {
+  return from <= to ? hour >= from && hour < to : hour >= from || hour < to
+}

@@ -20,6 +20,8 @@ const FULL_TURN = 5
 const FULL_PUSH = 6
 /** Seconds the lean takes to follow. */
 const LEAN_TIME = 0.16
+/** One gets tired, and fresh again, in about so many seconds. */
+const TIRE_TIME = 1.2
 /** Standing on one leg: the hips go over it and down (shares of how high they are). */
 const SHIFT_SIDE = 0.055
 const SHIFT_DOWN = 0.012
@@ -128,6 +130,10 @@ export class Anim implements SkinnedAnim {
   private headUp = 0
   private headHeld = false
   private heeding = 0
+  private slides = false
+  /** How tired it is to be, and is. */
+  private tires = 0
+  private tired = 0
   /** (one function for all frames) */
   private readonly gazing = (idle: number): number => {
     const to = this.gazeTarget
@@ -276,6 +282,14 @@ export class Anim implements SkinnedAnim {
     if (this.shot) this.stopped = hold
   }
 
+  slide(on: boolean): void {
+    this.slides = on
+  }
+
+  tire(share: number): void {
+    this.tires = share
+  }
+
   get holding(): boolean {
     return !!this.hands?.holding
   }
@@ -371,6 +385,8 @@ export class Anim implements SkinnedAnim {
     const heed = smooth(this.heeding)
     this.over('glance', (life.look * b.glance * (1 - heed) + this.headTurn * heed) / 10)
     this.over('lift', (life.lift * b.glance * 0.4 * (1 - heed) + this.headUp * heed) / 10)
+    this.tired += (this.tires - this.tired) * follow(TIRE_TIME, dt)
+    this.over('tired', this.tired * free)
     this.over('jar', bounce(this.jarring, JAR_PACE, JAR_DAMP, dt))
     if (this.hips) {
       const side = life.weight * b.sway * this.hipsBare.y
@@ -383,6 +399,7 @@ export class Anim implements SkinnedAnim {
       this.footing = fresh ? (ground ? 1 : 0) : approach(this.footing, ground ? 1 : 0, slide)
       const at = this.step
       this.feet.landed = this.landed
+      this.feet.slides = this.slides
       const left = idle + walk * loopAt(t.walkSteps.contact[0], at) + run * loopAt(t.runSteps.contact[0], at)
       const right = idle + walk * loopAt(t.walkSteps.contact[1], at) + run * loopAt(t.runSteps.contact[1], at)
       this.feet.update(dt, this.ground, grounded * smooth(this.footing), yaw, left + (1 - left) * cover, right + (1 - right) * cover, idle > 0.6)

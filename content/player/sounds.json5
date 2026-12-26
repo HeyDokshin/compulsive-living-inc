@@ -1,0 +1,7 @@
+// Soles sliding to a stop.
+[
+  { id: 'player:skid', bus: 'sfx', pitchJitter: 0.12, cooldown: 0.3, layers: [
+    { wave: 'noise', attack: 0.02, duration: 0.24, gain: 0.13, filter: { type: 'bandpass', freq: 1500, freqEnd: 700, q: 0.9 } },
+    { wave: 'noise', duration: 0.05, gain: 0.08, filter: { type: 'lowpass', freq: 500 } },
+  ] },
+]
