@@ -18,7 +18,7 @@ export const PARTS_CSS = /* css */ `
 
 /* what something takes */
 .cl-needs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.cl-need { min-width: 92px; max-width: 132px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 9px; border-radius: 20px; background: rgba(255, 255, 255, .58); text-align: center; }
+.cl-need { min-width: 92px; max-width: 132px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 11px 9px; border-radius: 20px; background: rgba(255, 255, 255, .58); text-align: center; }
 .cl-need-icon { height: 46px; display: grid; place-items: center; }
 .cl-need-icon img { width: 46px; height: 46px; }
 .cl-need b { display: flex; align-items: center; gap: 3px; font: 900 16px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -66,13 +66,15 @@ export const PARTS_CSS = /* css */ `
 .cl-frame-in:has(> .cl-pane-cells) { display: flex; flex-direction: column; }
 
 /* prices of the last days, as bars */
-.cl-tiles:has(.cl-bars) { grid-auto-rows: minmax(136px, 1fr); }
+.cl-tiles:has(.cl-bars) { grid-auto-rows: minmax(max-content, 1fr); }
 .cl-tile-icon:has(> .cl-bars) { width: 100%; height: 74px; }
-.cl-named { display: inline-flex; align-items: center; gap: 8px; }
-.cl-bars { display: flex; align-items: flex-end; justify-content: center; gap: 7px; width: 100%; height: 100%; }
-.cl-bars i { flex: 0 1 15px; border-radius: 6px; background: color-mix(in srgb, var(--sh-ink) 20%, transparent); }
+.cl-tile[aria-current] .cl-tile-icon:has(> .cl-bars) { transform: none; }
+.cl-tile-mark:has(> .cl-trend) { left: 16px; top: 15px; }
+.cl-named { font-size: 1.1em; display: inline-flex; align-items: center; gap: 8px; }
+.cl-bars { display: flex; align-items: flex-end; justify-content: center; gap: 3%; width: 74%; height: 100%; }
+.cl-bars i { flex: 0 1 24px; border-radius: 8px; background: color-mix(in srgb, var(--sh-ink) 20%, transparent); }
 .cl-bars i[data-now] { background: #f2a13a; }
-.cl-trend { font: 900 15px/1 var(--ui-font); color: #a3361b; }
+.cl-trend { font: 900 19px/1 var(--ui-font); color: #a3361b; }
 .cl-trend[data-up] { color: #2c7a4b; }
 
 /* a drawing of cells, as large as its frame allows, and the round tools over it */
@@ -87,6 +89,9 @@ export const PARTS_CSS = /* css */ `
 .cl-tool[aria-pressed='true'] { background: var(--sh-lit); box-shadow: var(--sh-lit-shadow); }
 .cl-tool:disabled { opacity: .38; cursor: default; }
 .cl-desk { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 8px; }
+.cl-desk .cl-swatches { max-width: 264px; }
+.cl-desk > .cl-purse { width: 100%; max-width: 340px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cl-desk > .cl-purse > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .cl-desk > .cl-input { width: 100%; max-width: 340px; }
 .cl-cloth { flex: none; width: 100%; height: 130px; border-radius: 24px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
 
@@ -110,6 +115,9 @@ export const PARTS_CSS = /* css */ `
 .cl-purse { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 
 /* a finger's and a small screen's */
+@media (min-width: 761px) and (min-height: 541px) {
+  .cl-tile-icon:has(> .cl-bars) { height: 92px; margin: 14px 0 4px; }
+}
 @media (max-width: 760px), (max-height: 540px) {
   .cl-head { min-height: 0; }
   :is(.cl-look, .cl-look:has(> .cl-look-more)) { display: grid; grid-template-columns: 96px 1fr; align-content: start; justify-items: start; gap: 2px 14px; padding: 10px 14px 12px; text-align: left; }
@@ -126,7 +134,7 @@ export const PARTS_CSS = /* css */ `
   .cl-need-icon, .cl-need-icon img { height: 34px; }
   .cl-need-icon img { width: 34px; }
   .cl-need b { font-size: 14px; }
-  .cl-need small { font-size: 11px; -webkit-line-clamp: 1; }
+  .cl-need small { font-size: 11px; }
   .cl-stepper button { width: 42px; height: 42px; }
   .cl-stepper output { min-width: 48px; font-size: 20px; }
   .cl-sum { font-size: 21px; gap: 8px 16px; }
@@ -143,13 +151,17 @@ export const PARTS_CSS = /* css */ `
 @media (max-width: 760px) {
   /* the words and what is beside them on one line, the tabs under it; the quiet word about it all makes room */
   .cl-head { gap: 8px; padding: 0; }
-  .cl-head > .cl-heading { flex: 1 1 0; min-width: 38%; }
+  .cl-head > .cl-heading { flex: 1 1 0; min-width: min-content; }
+  .cl-head > .cl-btn { padding: 9px 14px; font-size: 14.5px; white-space: nowrap; }
+  .cl-cells-name { padding: 0 9px 0 11px; font-size: 14px; }
   .cl-head > :is(.cl-tabs, .cl-modes) { order: 3; flex: 1 1 100%; }
   .cl-head > .cl-modes { flex-wrap: nowrap; }
   .cl-head > .cl-modes button { flex: 1 1 auto; padding: 9px 5px; font-size: 13.5px; white-space: nowrap; }
   .cl-sheet > .cl-aside { display: none; }
-  .cl-named { flex-direction: column; gap: 3px; }
-  .cl-tile:has(.cl-bars) { padding-top: 34px; }
+  .cl-named { flex-direction: column; gap: 3px; font-size: 1em; }
+  .cl-bars { width: 100%; }
+  .cl-trend { font-size: 16px; }
+  .cl-tile:has(.cl-bars) { padding: 34px 10px 10px; }
   .cl-frame:has(> .cl-frame-in > .cl-drawing) { flex: none; width: 100%; height: auto; aspect-ratio: 1; max-height: 60%; }
   /* a finger scrolls what is chosen from; what is looked at takes no more than half of the sheet */
   .cl-frame:has(> .cl-frame-in > .cl-look > .cl-look-more) { flex: 0 1 auto; max-height: 56%; overflow: hidden; display: flex; flex-direction: column; }
@@ -165,8 +177,11 @@ export const PARTS_CSS = /* css */ `
   .cl-sheet:has(> .cl-head) { gap: 7px; }
   .cl-sheet > .cl-aside { display: none; }
   .cl-strip { padding: 4px 8px 4px 14px; font-size: 14px; }
-  .cl-tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important; }
-  .cl-tiles:has(.cl-bars) { grid-auto-rows: auto; }
+  .cl-tiles:not(:has(.cl-bars)) { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important; }
+  .cl-tile-icon:has(> .cl-bars) { height: 44px; margin-top: 12px; }
+  .cl-bars { width: 78%; }
+  .cl-named { font-size: 1em; }
+  .cl-trend { font-size: 15px; }
   .cl-tile-icon img { width: 50px; height: 50px; }
   .cl-tile { min-height: 84px; padding: 8px; }
   .cl-tile-name { font-size: 13px; }
