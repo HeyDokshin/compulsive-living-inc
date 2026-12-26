@@ -4,6 +4,18 @@ import type { Entity, PluginApi } from '@sdk'
 /** The cell someone stands in. */
 export const feet = (e: Entity) => ({ x: Math.floor(e.transform!.x), y: e.transform!.y, z: Math.floor(e.transform!.z) })
 
+/** Is a cell in the way of who comes up to the front of a building: so `deep` before its door, or right beside that? */
+export function beforeDoors(api: PluginApi, deep: number): (x: number, z: number) => boolean {
+  const kept = new Set<string>()
+  for (const { blocker, transform: t } of api.entities.query('blocker', 'transform')) {
+    const { w = 1, d = 1 } = blocker
+    if (w < 3 || d < 3) continue
+    const [x, z] = [Math.floor(t.x), Math.floor(t.z + d / 2 + 0.01)]
+    for (let n = 0; n < deep; n++) for (let o = -1; o <= 1; o++) kept.add(`${x + o},${z + n}`)
+  }
+  return (x, z) => kept.has(`${x},${z}`)
+}
+
 function entitiesAt(api: PluginApi, x: number, z: number): Entity[] {
   const out: Entity[] = []
   for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) out.push(e)

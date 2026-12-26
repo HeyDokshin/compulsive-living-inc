@@ -9,7 +9,7 @@ import { Config } from './config'
 import { SEASON_CANOPY, type TreeKind, TreeSchema } from './kinds'
 import { liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
-import { feet, freeCellsAround } from './cells'
+import { beforeDoors, feet, freeCellsAround } from './cells'
 import { setupFelling } from './felling'
 import { setupMornings } from './mornings'
 import { treeMotion } from './motion'
@@ -259,7 +259,8 @@ export default definePlugin({
       const today = api.time.dayIndex
       // The plan knows the land; what stands on it by now (buildings, the player) it doesn't. Heights
       // come from the actual world (a loaded island may differ from a fresh generation).
-      const ground = (x: number, z: number, shore = false) => api.placement.fits(x, z, { ground: ['#core:grassland'], shore })
+      const inTheWay = beforeDoors(api, cfg.planting.offDoors)
+      const ground = (x: number, z: number, shore = false) => (inTheWay(x, z) ? null : api.placement.fits(x, z, { ground: ['#core:grassland'], shore }))
       for (const p of planned.trees) {
         const y = ground(p.x, p.z, p.shore)
         if (y !== null) trees.grow(p.kind, { x: p.x, y, z: p.z }, p)

@@ -65,6 +65,8 @@ export const Planting = z
     sunk: z.number().min(0).max(0.3).default(0.06).meta({ step: 0.01 }),
     /** Stumps and logs keep so many cells off any building. */
     offHouses: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
+    /** No tree or stone so many cells before the door of a building, nor right beside that way. */
+    offDoors: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
     /** An orchard: a tree every so many cells along a row (one more between rows), how often one is a step off its place, and missing. */
     rows: z
       .object({

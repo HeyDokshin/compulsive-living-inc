@@ -35,3 +35,12 @@ it.each([5001, 5017])(
   },
   60_000,
 )
+
+it('has no tree before its door (island 9009)', async () => {
+  const g = await headlessIsland(9009)
+  const [tower] = having(g, 'lighthouse')
+  const { x, z } = tower!.transform!
+  const front = z + tower!.blocker!.d! / 2
+  const before = having(g, 'tree').filter(({ transform: t }) => Math.abs(t!.x - x) < 1.6 && t!.z > front && t!.z < front + 3)
+  expect(before.map((e) => `${e.name} ${e.transform!.x},${e.transform!.z}`)).toEqual([])
+}, 60_000)
