@@ -1,6 +1,7 @@
 /**
  * The museum's desk as a player talks at it: the curator's line types itself out, then her answers appear
- * — give a find, the memory archive, the halls, the research, how the museum is doing, goodbye.
+ * — give a find, the memory archive, the halls, the research, how the museum is doing, goodbye. A page of the desk
+ * opens on a whole sheet: rows (or tiles of halls), the chosen one beside them, what can be done under it, and back.
  *
  * `speech` is found by a class (`.cl-dialogue` of ui.Dialogue) as a last resort: the typing line has no role
  * or label, and a click on it is how a player shows the whole text at once.
@@ -21,10 +22,12 @@ export class MuseumDeskPage extends WindowPage {
   readonly byeButton: Locator
   readonly backButton: Locator
   readonly lettersButton: Locator
-  readonly archiveClaimButtons: Locator
+  readonly claimButton: Locator
   readonly keepsakeButtons: Locator
-  readonly bellRewardButtons: Locator
-  readonly rememberFestivalButtons: Locator
+  readonly rememberFestivalButton: Locator
+  readonly giveButton: Locator
+  readonly giveAllButton: Locator
+  readonly walkButton: Locator
 
   constructor(page: Page) {
     super(page, 'museum:desk', 'Музей острова')
@@ -40,18 +43,20 @@ export class MuseumDeskPage extends WindowPage {
     this.byeButton = this.dialog.getByRole('button', { name: 'Пока!', exact: true })
     this.backButton = this.dialog.getByRole('button', { name: 'Назад', exact: true })
     this.lettersButton = this.dialog.getByRole('button', { name: 'Открыть журнал', exact: true })
-    this.archiveClaimButtons = this.dialog.getByRole('button', { name: /^Забрать \+\d/ })
-    this.keepsakeButtons = this.dialog.getByRole('button', { name: 'Забрать', exact: true })
-    this.bellRewardButtons = this.dialog.getByRole('button', { name: /^\+\d/ })
-    this.rememberFestivalButtons = this.dialog.getByRole('button', { name: 'Пройти по памяти', exact: true })
+    this.claimButton = this.dialog.getByRole('button', { name: /^Забрать \+\d/ })
+    this.keepsakeButtons = this.dialog.getByRole('button', { name: /^Забрать(?! \+)/ })
+    this.rememberFestivalButton = this.dialog.getByRole('button', { name: 'Пройти по памяти', exact: true })
+    this.giveButton = this.dialog.getByRole('button', { name: 'Подарить', exact: true })
+    this.giveAllButton = this.dialog.getByRole('button', { name: 'Подарить всё', exact: true })
+    this.walkButton = this.dialog.getByRole('button', { name: 'Пройти в зал', exact: true })
   }
 
   find(name: string): Locator {
-    return this.dialog.getByRole('button', { name, exact: true })
+    return this.dialog.getByRole('list').getByRole('button').filter({ hasText: name })
   }
 
   hall(name: string): Locator {
-    return this.dialog.getByRole('button', { name })
+    return this.dialog.getByRole('list').getByRole('button').filter({ hasText: name })
   }
 
   async hearOut(): Promise<void> {
@@ -62,32 +67,28 @@ export class MuseumDeskPage extends WindowPage {
   async donate(name: string): Promise<void> {
     await this.hearOut()
     await this.donateButton.click()
-    await this.hearOut()
-    await this.find(name).click()
+    await this.find(name).focus()
+    await this.giveButton.click()
   }
 
   async openArchive(): Promise<void> {
     await this.hearOut()
     await this.archiveButton.click()
-    await this.hearOut()
   }
 
   async openFestivals(): Promise<void> {
     await this.hearOut()
     await this.festivalsButton.click()
-    await this.hearOut()
   }
 
   async openHalls(): Promise<void> {
     await this.hearOut()
     await this.hallsButton.click()
-    await this.hearOut()
   }
 
   async openResearch(): Promise<void> {
     await this.hearOut()
     await this.researchButton.click()
-    await this.hearOut()
   }
 
   async openWorkshopShows(): Promise<void> {
@@ -97,7 +98,8 @@ export class MuseumDeskPage extends WindowPage {
 
   async walkToHall(name: string): Promise<void> {
     await this.openHalls()
-    await this.hall(name).click()
+    await this.hall(name).focus()
+    await this.walkButton.click()
   }
 
   async assessFossil(): Promise<void> {
@@ -111,7 +113,6 @@ export class MuseumDeskPage extends WindowPage {
   }
 
   async backToTalk(): Promise<void> {
-    await this.hearOut()
     await this.backButton.click()
   }
 

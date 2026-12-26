@@ -68,7 +68,12 @@ export function PageMap(props: MapProps) {
   const ref = useRef<HTMLCanvasElement>(null)
   const saved = props.state.value
   useEffect(() => {
-    if (ref.current) drawMap(ref.current, props)
+    const c = ref.current
+    if (!c) return
+    drawMap(c, props)
+    // (the sea goes on to the edges of a frame that is no square)
+    const [r, g, b] = c.getContext('2d')!.getImageData(1, 1, 1, 1).data
+    c.style.background = `rgb(${r} ${g} ${b})`
   }, [props.here[0]?.page, saved])
-  return <canvas ref={ref} width={SIZE} height={SIZE} style={{ flex: 1, minHeight: 0, width: '100%', objectFit: 'contain', background: SEA }} />
+  return <canvas ref={ref} width={SIZE} height={SIZE} style={{ flex: 1, minHeight: 0, width: '100%', objectFit: 'contain' }} />
 }

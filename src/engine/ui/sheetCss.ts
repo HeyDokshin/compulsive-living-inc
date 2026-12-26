@@ -83,6 +83,7 @@ export const SHEET_CSS = /* css */ `
 .cl-sheet-body:has(.cl-scroll) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 22px; }
 .cl-sheet :has(> .cl-scroll) { display: flex; flex-direction: column; min-height: 0; }
 .cl-scroll { flex: 0 1 auto; min-height: 0; overflow: auto; margin: 0 -8px; padding: 4px 8px 14px; display: flex; flex-direction: column; gap: 12px; }
+.cl-scroll > * { flex: none; }
 .cl-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding-top: 14px; }
 
 .cl-frame { flex: 1 1 0; min-width: 0; min-height: 0; border: 1.5px solid var(--sh-line); border-radius: 32px; padding: 6px; }

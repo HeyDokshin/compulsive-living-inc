@@ -11,6 +11,7 @@ export const READING_CSS = /* css */ `
 .cl-face img, .cl-cells-icon .cl-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cl-cells-icon > .cl-face { width: 58px; height: 58px; }
 .cl-cells[data-tall] .cl-cells-icon > .cl-face { width: 78px; height: 78px; }
+.cl-cells[data-tall] .cl-cells-icon .cl-face img { width: 100%; height: 100%; }
 .cl-cells[aria-current] .cl-cells-icon > .cl-face { transform: none; }
 
 .cl-side { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
@@ -23,6 +24,8 @@ export const READING_CSS = /* css */ `
 .cl-read h2 { margin: 0; font: 900 26px/1.15 var(--ui-font); }
 .cl-read header small { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--sh-soft); }
 .cl-read-text { flex: none; max-width: 62ch; font: 700 18px/1.6 var(--ui-font); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cl-read > small { flex: none; max-width: 62ch; font: 700 14px/1.45 var(--ui-font); color: var(--sh-soft); }
+.cl-read > .cl-facts, .cl-read > .cl-finds { flex: none; justify-content: flex-start; }
 .cl-read-sign { flex: none; max-width: 62ch; text-align: right; font: 900 18px var(--ui-font); color: var(--sh-soft); }
 
 .cl-gift { flex: none; align-self: flex-start; display: flex; align-items: center; gap: 16px; max-width: 100%; min-width: min(340px, 100%); padding: 10px 22px 10px 14px; border: 0; border-radius: 30px; background: var(--sh-lit); box-shadow: var(--sh-lit-shadow); color: inherit; font: 900 19px/1.2 var(--ui-font); text-align: left; cursor: pointer; transition: transform var(--sh-morph); }

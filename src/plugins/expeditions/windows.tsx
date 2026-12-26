@@ -23,7 +23,8 @@ export interface BoatDeps {
 
 /** An islet's picture, painted once for each season's look. */
 const painted = new Map<string, string>()
-function isletPicture(p: PlaceDef, { cfg }: BoatDeps, winter: boolean): string {
+function Islet({ place: p, deps: { api, cfg }, width }: { place: PlaceDef; deps: BoatDeps; width: number }) {
+  const winter = api.time.season === 'winter'
   const key = `${p.id} ${p.shape} ${p.seed} ${cfg.size} ${cfg.picture} ${winter}`
   let url = painted.get(key)
   if (url === undefined) {
@@ -34,7 +35,7 @@ function isletPicture(p: PlaceDef, { cfg }: BoatDeps, winter: boolean): string {
     if (g) paintIslet(g, layout(p.shape, p.seed, cfg.size, cfg.size), p.shape, p.seed, cfg.picture, winter)
     painted.set(key, (url = g ? c.toDataURL() : ''))
   }
-  return url
+  return <img src={url} width={width} height={Math.round(width * LOW)} alt="" />
 }
 
 export function expeditionWindows(deps: BoatDeps): void {
@@ -66,7 +67,6 @@ function Boat(deps: BoatDeps) {
   const catalog = api.services.get('collection:catalog')
   const inv = api.services.find('items:inventory')
   const tickets = (item: string) => (actor && inv?.count(actor, item)) || 0
-  const winter = api.time.season === 'winter'
   /** Everything there is to find, and how much of it is found. */
   const tally = (x: PlaceDef) => {
     const now = progress()
@@ -104,9 +104,17 @@ function Boat(deps: BoatDeps) {
               return (
                 <ui.Tile
                   key={x.id}
-                  icon={<ui.AsyncIcon src={isletPicture(x, deps, winter)} size={176} />}
+                  icon={<Islet place={x} deps={deps} width={176} />}
                   name={t(x.name)}
-                  mark={x === here ? <ui.Icon name="pin" size={24} /> : now.goals.includes(x.id) ? <ui.Icon name="flag" size={24} /> : may(x) === 'none' && <ui.Icon name="lock" size={24} />}
+                  mark={
+                    x === here ? (
+                      <ui.Icon name="pin" size={24} />
+                    ) : now.goals.includes(x.id) ? (
+                      <ui.Icon name="flag" size={24} />
+                    ) : (
+                      may(x) === 'none' && <ui.Icon name="lock" size={24} />
+                    )
+                  }
                   value={of ? n / of : 0}
                   count={`${n}/${of}`}
                   chosen={x === p}
@@ -118,11 +126,7 @@ function Boat(deps: BoatDeps) {
           </ui.Tiles>
         </ui.Frame>
         <ui.Frame sunk>
-          <ui.Look
-            picture={<ui.AsyncIcon src={isletPicture(p, deps, winter)} size={460} />}
-            name={t(p.name)}
-            text={about.puzzles.length > 0 ? t(route) : undefined}
-          >
+          <ui.Look picture={<Islet place={p} deps={deps} width={460} />} name={t(p.name)} text={about.puzzles.length > 0 ? t(route) : undefined}>
             <ui.Facts
               items={[
                 p.look.mist >= deps.cfg.misty ? ['fog', t('exp.misty')] : ['sun', t('exp.clear')],
@@ -149,7 +153,7 @@ function Boat(deps: BoatDeps) {
 }
 
 function Notes(deps: BoatDeps) {
-  const { api, reading, progress, version } = deps
+  const { reading, progress, version } = deps
   version.value
   const found = deps
     .places()
@@ -158,7 +162,6 @@ function Notes(deps: BoatDeps) {
   const one = found.flatMap((x) => x.list).find((n) => n.id === reading.value) ?? found[0]?.list[0]
   if (!one) return <ui.Empty icon="scroll">{t('exp.no_notes')}</ui.Empty>
   const place = found.find((x) => x.list.includes(one))!.p
-  const winter = api.time.season === 'winter'
   return (
     <>
       <ui.Head title={t('exp.journal')} />
@@ -183,7 +186,7 @@ function Notes(deps: BoatDeps) {
         </ui.Frame>
         <ui.Frame sunk grow={1.7}>
           <ui.Reading
-            picture={<ui.AsyncIcon src={isletPicture(place, deps, winter)} size={130} />}
+            picture={<Islet place={place} deps={deps} width={130} />}
             name={t(one.title)}
             note={t(place.name)}
             text={t(one.text)}

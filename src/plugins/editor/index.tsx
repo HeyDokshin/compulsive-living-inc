@@ -4,8 +4,8 @@
  * effect at once and can be exported as a .zip. Names of registries and fields are data:
  * content/editor/editor.kinds.json5.
  */
-import { definePlugin, registerStrings, t, ui, z, type RegistryEntry } from '@sdk'
-import { Editor } from './ui'
+import { definePlugin, registerStrings, signal, t, ui, z, type RegistryEntry } from '@sdk'
+import { Editor, ownMods } from './ui'
 
 registerStrings('en', { 'Редактор контента': 'Content editor', Редактор: 'Editor' })
 
@@ -51,7 +51,16 @@ export default definePlugin({
     )
     const key = api.input.action('open', ['F4'], 'Редактор контента')
     api.input.on(key, () => api.ui.toggle('editor:main'))
-    api.ui.window({ id: 'editor:main', title: 'Редактор контента', wide: true, component: () => <Editor api={api} cfg={cfg} kinds={kinds} /> })
+    /** Counts the mods made here: the first one turns the small question into the whole editor. */
+    const made = signal(0)
+    api.ui.window({
+      id: 'editor:main',
+      title: 'Редактор контента',
+      get sheet() {
+        return made.value >= 0 && ownMods(api).length ? 'full' : 'card'
+      },
+      component: () => <Editor api={api} cfg={cfg} kinds={kinds} onMade={() => void made.value++} />,
+    })
     api.ui.slot('menu', () => (
       <ui.Button secondary onClick={() => api.ui.open('editor:main')}>
         {t('Редактор')}

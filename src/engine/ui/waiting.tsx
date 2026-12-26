@@ -1,10 +1,9 @@
 /** Things that wait to be taken, one after another: the chosen one large, the rest in a list under it. Fills a 'narrow' sheet; a 'card' while there is nothing. */
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
 import { useActions } from './actions'
 import { AsyncIcon } from './asyncIcon'
 import type { IconName } from './iconSet'
-import { Empty, Frame, List, Look, Row } from './kit'
+import { Empty, Frame, List, Look, Row, useChosen } from './kit'
 import { Heading } from './Sheet'
 
 export interface WaitingThing {
@@ -26,8 +25,7 @@ export function Waiting(props: {
   empty: ComponentChildren
 }) {
   const { things, title } = props
-  const [picked, setPicked] = useState('')
-  const chosen = things.find((x) => x.id === picked) ?? things[0]
+  const [chosen, choose] = useChosen(things)
   useActions([chosen && { button: 'go', label: props.action }])
   if (!chosen) return <Empty icon={props.icon}>{props.empty}</Empty>
   return (
@@ -44,7 +42,7 @@ export function Waiting(props: {
               icon={<AsyncIcon src={x.picture(128)} size={44} />}
               name={x.name}
               chosen={x === chosen}
-              onChoose={() => setPicked(x.id)}
+              onChoose={() => choose(x.id)}
               onUse={() => props.onTake(x.id)}
             />
           ))}

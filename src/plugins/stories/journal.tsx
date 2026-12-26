@@ -175,7 +175,9 @@ function Chapter(
             />
           )
         })}
-      <small>{t('st.rewards', { what: props.rewardText(a, ch) })}</small>
+      <small>
+        <ui.Words>{t('st.rewards', { what: props.rewardText(a, ch) })}</ui.Words>
+      </small>
       {(state === 'done' || begun || props.offers.length > 0) && (
         <div class="cl-line">
           {props.offers.map((o) => (

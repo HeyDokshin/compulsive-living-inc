@@ -227,7 +227,7 @@ describe('an English player reads', () => {
     const balloons = service(g, 'balloons:service')
     balloons.miss(balloons.spawn().id)
     const words = ['bottles:recovery', 'balloons:recovery'].flatMap((id) => said(drawn(g, id).render()))
-    expect(words.join(' ')).toMatch(/🍾.*🎈/)
+    expect(words.join(' ')).toMatch(/Bottles from the Shore.*Balloon Gifts/)
     expect(russian(words)).toEqual([])
   })
 

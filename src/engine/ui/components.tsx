@@ -304,7 +304,7 @@ export { Modes } from './Modes'
 export { Tabs } from './Tabs'
 export { useActions, type SheetAction } from './actions'
 export { Heading } from './Sheet'
-export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scroll, Tile, Tiles, type RowProps } from './kit'
+export { Badge, Columns, Empty, Field, Foot, Frame, List, Look, Meter, Row, Scroll, Tile, Tiles, useChosen, type RowProps } from './kit'
 /** The game's own small pictures (see engine/ui/iconSet for their names). */
 export { AnyIcon, Coins, Icon, Words } from './Icon'
 export { drawIcon, iconFor, type IconName } from './iconSet'

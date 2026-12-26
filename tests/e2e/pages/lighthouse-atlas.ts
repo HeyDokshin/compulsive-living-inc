@@ -1,22 +1,24 @@
 /**
- * The island atlas as a player reads it: the lighthouse story on its first tab and, once the way into the
- * lighthouse is cleared, a tab for each of Efim's pages (a map, the finds, his notes).
+ * The island atlas as a player reads it: the lighthouse story on its first tab, the way to the finale
+ * on its last and, once the way into the lighthouse is cleared, Efim's pages between them (a map, the finds, his notes).
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
 
 export class LighthouseAtlasPage extends WindowPage {
-  readonly tabs: Locator
   readonly storyTab: Locator
+  readonly pagesTab: Locator
+  readonly pages: Locator
 
   constructor(page: Page) {
     super(page, 'lighthouse:atlas', 'Атлас острова')
-    this.tabs = this.dialog.getByRole('tab')
     this.storyTab = this.dialog.getByRole('tab', { name: 'История маяка' })
+    this.pagesTab = this.dialog.getByRole('tab', { name: 'Страницы Ефима' })
+    this.pages = this.dialog.getByRole('list', { name: 'Страницы Ефима' }).getByRole('button')
   }
 
-  pageTab(title: string): Locator {
-    return this.dialog.getByRole('tab', { name: title })
+  pageRow(title: string): Locator {
+    return this.pages.filter({ hasText: title })
   }
 
   async readStory(): Promise<void> {
@@ -24,7 +26,8 @@ export class LighthouseAtlasPage extends WindowPage {
   }
 
   async turnToPage(title: string): Promise<void> {
-    await this.pageTab(title).click()
+    await this.pagesTab.click()
+    await this.pageRow(title).click()
   }
 
   override async assertOpen(): Promise<void> {
@@ -37,14 +40,15 @@ export class LighthouseAtlasPage extends WindowPage {
   }
 
   async assertPageShown(title: string): Promise<void> {
-    await expect(this.pageTab(title), `the atlas page ${title} should be the open tab`).toHaveAttribute('aria-selected', 'true')
+    await expect(this.pageRow(title), `the atlas page ${title} should be the open one`).toHaveAttribute('aria-current', 'true')
   }
 
   async assertPagesLocked(): Promise<void> {
-    await expect(this.tabs, 'only the story should be offered while the atlas is locked in the lighthouse').toHaveCount(1)
+    await expect(this.pagesTab, 'the pages should not be offered while the atlas is locked in the lighthouse').toHaveCount(0)
   }
 
   async assertPagesOffered(count: number): Promise<void> {
-    await expect(this.tabs, `the atlas should offer the story and ${count} pages`).toHaveCount(count + 1)
+    await this.pagesTab.click()
+    await expect(this.pages, `the atlas should offer ${count} pages`).toHaveCount(count)
   }
 }
