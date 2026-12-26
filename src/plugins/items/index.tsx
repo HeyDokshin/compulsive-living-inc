@@ -1,7 +1,7 @@
 /**
  * Items in the world and in pockets:
  * - `inventory` component + the `items:inventory` service other plugins use (add, remove, equip, drop…)
- * - pockets window (I / Tab: a glass panel of cells, everything in it is dragged — `pockets.tsx`), the
+ * - pockets window (I / Tab: cells, the chosen thing large, everything in it is dragged — `pocketsWindow.tsx`), the
  *   quick bar in the dock (a tap takes a thing, again puts it away), the held thing's pill (when it is
  *   not on the bar), cycling the bar (R), dropping (G)
  * - items on the ground (`item` component), picked up through the interaction matrix
@@ -21,6 +21,7 @@ import {
   type ComponentType,
   type ReadonlySignal,
   type RegistryEntry,
+  t,
 } from '@sdk'
 import { meantSlots, meantStack } from '@shared/lostItems'
 import { onLand } from '@shared/onLand'
@@ -34,24 +35,27 @@ import {
   moveBetween,
   moveSlot,
   removeItems,
+  sortSlots,
+  splitSlot,
   takeFromSlot,
   type Inventory,
   type Stack,
 } from './inventory'
-import { AsideConfig, setupAside } from './aside'
-import { setupGround, TossConfig, type TossOptions } from './ground'
+import { setupAside } from './aside'
+import { Config } from './config'
+import { setupGround, type TossOptions } from './ground'
 import { setupHeldViews } from './heldView'
 import { readyDrops } from './ready'
-import { DockTools, HeldHud, Pockets } from './pockets'
+import { DockTools, HeldHud } from './pockets'
+import { Pockets, type Carried } from './pocketsWindow'
 import { scatterShells } from './shells'
-import grid from './assets/grid.svg'
-import gridSmall from './assets/grid-24.svg'
 import english from './items.en.json'
 
 // English under the Russian text: the tools and things everyone has
 registerStrings('en', english)
 
 registerStrings('en', {
+  'В руках ничего нет': 'Your hands are empty',
   'Новое в карманах': 'New in your pockets',
   Подобрать: 'Pick up',
   Карманы: 'Pockets',
@@ -134,6 +138,10 @@ export interface InventoryService {
    * `into` — `cells[at]` onto the slot. The caller keeps `cells` and tells its own watchers.
    */
   exchangeWith(actor: Entity, slot: number, cells: Array<Stack | null>, at: number, into?: boolean): boolean
+  /** Part of a stack onto another slot (`to`), empty or with the same thing, or onto the first empty one. False: nowhere for it. */
+  split(actor: Entity, from: number, count: number, to?: number): boolean
+  /** The pockets in order: stacks of a thing together, things of a kind side by side; the quick bar stays as it is. */
+  sort(actor: Entity): void
   /** Drop from a slot onto the cell in front of the actor. */
   drop(actor: Entity, slot: number, count?: number): Entity | null
   /** Its picture comes flying from there to where it lies (`spawnDrop`), lands and settles. */
@@ -147,51 +155,6 @@ export interface InventoryService {
 
 /** What furniture not yet set out looks like on the ground (`ItemDef.ground.parcel`). */
 const PARCEL = 'items:parcel'
-
-const Kit = z.array(z.object({ id: z.string(), count: z.number().int().min(1) }))
-
-const Config = z.object({
-  pocketSize: z.number().int().min(1).max(60).default(24).meta({ label: 'pocket slots', step: 1 }),
-  /** Cells of the quick bar: the first slots, shown in the dock (keys 1…9) and under the pockets. */
-  hotbarSize: z.number().int().min(0).max(9).default(6).meta({ label: 'quick bar slots', step: 1 }),
-  /** Cells in a row of the pockets' window. */
-  columns: z.number().int().min(2).max(12).default(8).meta({ label: 'pocket columns', step: 1 }),
-  /** Things with this tag go to the quick bar first when they come into the pockets. */
-  quickTag: z.string().default('#core:tools'),
-  /** Entities spawned with this component get pockets and the starting kit. */
-  giveTo: z.string().default('player'),
-  startingKit: Kit.default([
-    { id: 'core:shovel', count: 1 },
-    { id: 'core:axe', count: 1 },
-    { id: 'core:net', count: 1 },
-    { id: 'core:fishing_rod', count: 1 },
-    { id: 'core:watering_can', count: 1 },
-    { id: 'balloons:slingshot', count: 1 },
-    { id: 'core:apple', count: 3 },
-  ]),
-  /** What the starting kit was before islands kept track of it: islands from then get what has been added since. */
-  legacyKit: z.array(z.string()).default(['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']),
-  shellsPer1000: z.number().min(0).max(20).default(1.9).meta({ label: 'shells on beaches per 1000 cells of land', step: 0.1 }),
-  pickupToasts: z.boolean().default(true).meta({ label: 'pickup toasts' }),
-  heldScale: z.number().min(0.2).max(3).default(1.2).meta({ label: 'held item scale', step: 0.05 }),
-  /** Things that aren't tools and don't say how big they are held, times `heldScale`. */
-  smallScale: z.number().min(0.1).max(2).default(0.45).meta({ label: 'held small things', step: 0.05 }),
-  /** What is set out somewhere (furniture) is carried as a small copy of itself: at most this long, wide and high (blocks). */
-  heldPiece: z.number().min(0.1).max(2).default(0.44).meta({ label: 'held furniture, at most', step: 0.02 }),
-  /** …and this far over the palm. */
-  heldPieceLift: z.number().min(0).max(0.3).default(0.04).meta({ label: 'held furniture, over the palm', step: 0.01 }),
-  /** Seconds a thing in the hand takes to turn (to work with it, to be shown). */
-  heldTurn: z.number().min(0.01).max(1).default(0.12).meta({ label: 'held turn (s)', step: 0.01 }),
-  /** Tilt that stands a thing upright in a raised hand: on a skinned character, on a rig. */
-  shownTilt: z.number().default(1.85).meta({ step: 0.05 }),
-  shownTiltRig: z.number().default(2.9).meta({ step: 0.05 }),
-  aside: AsideConfig,
-  /** How a thing thrown down, sprung out of a stone or let fall comes to the ground. */
-  toss: TossConfig,
-  /** Seconds between glints on items lying nearby (0 = none). */
-  glintEvery: z.number().min(0.2).max(30).default(1.4).meta({ label: 'glint every (s)', step: 0.1 }),
-})
-type Config = z.infer<typeof Config>
 
 export default definePlugin({
   id: 'items',
@@ -389,6 +352,22 @@ export default definePlugin({
         changed(actor)
         return true
       },
+      split(actor, from, count, to) {
+        if (!actor.inventory || !splitSlot(actor.inventory, from, count, maxStack, to)) return false
+        api.audio.play('core:equip')
+        changed(actor)
+        return true
+      },
+      sort(actor) {
+        if (!actor.inventory) return
+        const rank = (id: string) => {
+          const at = cfg.sortTags.findIndex((tag) => items.isTagged(id, tag))
+          return at < 0 ? cfg.sortTags.length : at
+        }
+        sortSlots(actor.inventory, rank, nameOf, maxStack)
+        api.audio.play('core:equip')
+        changed(actor)
+      },
       exchangeWith(actor, slot, cells, at, into) {
         const inv = actor.inventory
         if (!inv || !moveBetween(inv, slot, cells, at, maxStack, into)) return false
@@ -499,7 +478,7 @@ export default definePlugin({
       if (busy()) return
       withOwner((a) => {
         const inv = a.inventory!
-        if (inv.equipped === null) return api.ui.toast('В руках ничего нет')
+        if (inv.equipped === null) return api.ui.toast(t('В руках ничего нет'))
         service.drop(a, inv.equipped, 1)
       })
     })
@@ -509,16 +488,17 @@ export default definePlugin({
     }
 
     // --- UI -------------------------------------------------------------------------------
-    // one glass panel over the island, nothing else: no frame, no title, no veil
+    const carried = signal<Carried | null>(null)
     api.ui.window({
       id: 'items:pockets',
       key: pocketsKey,
-      bare: true,
-      backdrop: 'clear',
-      get title() {
-        return tr('Карманы')
-      },
-      component: () => <Pockets api={api} service={service} owner={owner} columns={cfg.columns} />,
+      sheet: 'full',
+      title: 'Карманы',
+      // (what was picked to be put elsewhere is let go first)
+      onBack: () => !!carried.value && !(carried.value = null),
+      component: () => (
+        <Pockets api={api} service={service} owner={owner} columns={cfg.columns} columnsLow={cfg.columnsLow} look={cfg.look} carried={carried} />
+      ),
     })
     api.ui.slot('hud.bottomRight', () => <HeldHud api={api} service={service} owner={owner} />, { order: -10 })
     api.ui.slot('hud.dock', () => <DockTools api={api} service={service} owner={owner} />, { order: 10 })
@@ -528,8 +508,7 @@ export default definePlugin({
       () =>
         api.input.device.value === 'gamepad' ? null : (
           <ui.DockButton title={`${tr('Карманы')} (${api.input.keyLabel('items:pockets')})`} extra place="pockets" onClick={togglePockets}>
-            <img class="cl-icon cl-icon-lg" src={grid} width={32} height={32} alt="" />
-            <img class="cl-icon cl-icon-sm" src={gridSmall} width={24} height={24} alt="" />
+            <ui.Icon name="bag" />
           </ui.DockButton>
         ),
       { order: 30 },

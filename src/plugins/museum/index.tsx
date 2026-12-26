@@ -17,7 +17,7 @@ import {
   type ArchiveEntryDef,
   type ArchiveState,
 } from './archive'
-import { Curator, type DialogueDef } from './curator'
+import { deskWindow, type DialogueDef } from './curator'
 import './strings'
 import {
   claimExhibitReward,
@@ -135,7 +135,7 @@ export default definePlugin({
   description: 'Музей: залы рыб, насекомых и окаменелостей, пожертвования, оценка окаменелостей',
   dependsOn: ['items', 'collection', 'rooms'],
   // load after the plugins that put things on a new island, so the museum can clear its plot
-  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy', 'minimap', 'stories', 'festivals', 'expeditions'],
+  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy', 'minimap', 'stories', 'festivals', 'events', 'expeditions'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -483,46 +483,38 @@ export default definePlugin({
       api.ui.close()
       api.interiors.enter(hallId, actor, at)
     }
-    api.ui.window({
-      id: 'museum:desk',
-      title: 'Музей острова',
-      backdrop: 'clear',
-      align: 'bottom', // like a conversation: the curator stays in view
-      component: () => (
-        <Curator
-          deps={{
-            api,
-            met: () => met,
-            meet: () => void (met = true),
-            donated: (id) => donated.has(id),
-            donatedCount: () => donated.size,
-            donate,
-            identify,
-            archiveEntries,
-            isArchiveUnlocked,
-            isArchiveClaimed,
-            claimArchive,
-            archiveVersion: () => archiveVersion.value,
-            thematicExhibits: () => allExhibits(),
-            isExhibitComplete: isExhibitDone,
-            isExhibitClaimed,
-            claimExhibit,
-            exhibitVersion: () => exhibitVersion.value,
-            researchChains: allChains,
-            researchState: () => researchState,
-            claimResearch,
-            keepsakes: () => keepsakesReg.all().filter((k) => isGoalDone(k.goal) || k.id in keepsakes),
-            hasKeepsake: (id) => id in keepsakes,
-            claimKeepsake: claimKeep,
-            researchVersion: () => researchVersion.value,
-            enterHall,
-            unknownFossil: cfg.unknownFossil,
-            setTalking: hall.setTalking,
-            typeSpeed: cfg.typeSpeed,
-            voicePitch: cfg.voicePitch,
-          }}
-        />
-      ),
+    deskWindow({
+      api,
+      met: () => met,
+      meet: () => void (met = true),
+      donated: (id) => donated.has(id),
+      donatedCount: () => donated.size,
+      donate,
+      identify,
+      archiveEntries,
+      isArchiveUnlocked,
+      isArchiveClaimed,
+      claimArchive,
+      archiveVersion: () => archiveVersion.value,
+      thematicExhibits: () => allExhibits(),
+      isExhibitComplete: isExhibitDone,
+      isExhibitClaimed,
+      claimExhibit,
+      exhibitVersion: () => exhibitVersion.value,
+      researchChains: allChains,
+      researchState: () => researchState,
+      claimResearch,
+      keepsakes: () => keepsakesReg.all().filter((k) => isGoalDone(k.goal) || k.id in keepsakes),
+      prizeOf: (goal) => keepsakesReg.all().find((k) => k.goal === goal)?.item,
+      hasKeepsake: (id) => id in keepsakes,
+      claimKeepsake: claimKeep,
+      researchVersion: () => researchVersion.value,
+      enterHall,
+      unknownFossil: cfg.unknownFossil,
+      setTalking: hall.setTalking,
+      face: () => api.ui.portrait({ shape: 'rig', ref: hall.curatorModel(), size: [1, 1, 1], color: '#fff', anchor: 'bottom' }),
+      typeSpeed: cfg.typeSpeed,
+      voicePitch: cfg.voicePitch,
     })
 
     api.commands.register({

@@ -18,7 +18,8 @@ import {
 } from '@sdk'
 import type { PersonalityDef, QuestionDef, RequestDef, Resident, VillagerDef, VillagersConfig, VillagerState } from './index'
 import { askedToLeave } from './office'
-import { befriend, endings, fill, giftTaste, hearts, MAX_POINTS, pickLine, questionsFor, type Answer, type LineDef, type Situation } from './talk'
+import { Errand, Gifts } from './talkParts'
+import { befriend, endings, fill, giftTaste, hearts, MAX_POINTS, pickLine, questionsFor, type Answer as Reply, type LineDef, type Situation } from './talk'
 
 interface Props {
   api: PluginApi
@@ -92,8 +93,11 @@ export function Talk(props: Props) {
     return first
   })
   const [mode, setMode] = useState<'talk' | 'gift'>('talk')
+  /** The request they are speaking of now. */
+  const [about, setAbout] = useState<string | null>(null)
   /** The question they are waiting for an answer to. */
   const [question, setQuestion] = useState<QuestionDef | null>(null)
+  ui.useActions(mode === 'gift' ? [{ button: 'back', label: t('Назад'), run: () => setMode('talk') }] : [])
   if (!npc || !v || !r || !actor) return null
   const h = hearts(r.points)
 
@@ -192,6 +196,7 @@ export function Talk(props: Props) {
   }
   // a chat; now and then they let slip what they adore or can't stand (once they know you a little)
   const chat = () => {
+    setAbout(null)
     // once a day, when there is something they'd like to ask
     if (r.askDay !== today && hash01(api.world.seed, today, `${v.id}:ask`, 0) < cfg.questionChance) {
       const q = pickDaily(questionsFor(props.questions.all(), v, r.answers ?? {}), 1, api.world.seed, today, `${v.id}:question`)[0]
@@ -204,7 +209,7 @@ export function Talk(props: Props) {
     if (fancy && h >= 1 && api.random() < cfg.hintChance) return setText(say(fancy === v.favourite ? 'hint_favourite' : 'hint_hated', { fancy: fancy.label }))
     setText(say('chat'))
   }
-  const reply = (q: QuestionDef, a: Answer) => {
+  const reply = (q: QuestionDef, a: Reply) => {
     r.askDay = today
     r.answers = { ...r.answers, [q.id]: a.fit }
     add(cfg.answerPoints[a.fit])
@@ -212,7 +217,10 @@ export function Talk(props: Props) {
     setText(tell(a.reply))
   }
   const ask = () => {
-    if (req) return setText(say('request_waiting', { request: req.label }))
+    if (req) {
+      setAbout(req.id ?? null)
+      return setText(say('request_waiting', { request: req.label }))
+    }
     const wish = pickDaily(
       props.requests.all().filter((q) => items.has(q.item) && (!q.villager || q.villager === v.id) && (!q.personality || q.personality === v.personality)),
       1,
@@ -229,7 +237,8 @@ export function Talk(props: Props) {
     r.request = { id: wish.id, label: wish.label }
     r.requestDay = today
     props.touch()
-    setText(`${tell(wish.text)} (${t('За это')}: ${rewardText(wish)})`)
+    setAbout(wish.id)
+    setText(tell(wish.text))
   }
 
   const gifts = [
@@ -240,29 +249,23 @@ export function Talk(props: Props) {
   const leaving = r.leaving >= 0
   const scene = api.services.find('cutscene:talk')
   return (
-    <div style={{ width: 'min(580px, 90vw)' }}>
+    <div>
       <ui.Dialogue
-        speaker={`${t(v.name)} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${t(cfg.levels[h] ?? '')}`}
+        speaker={t(v.name)}
+        about={
+          <>
+            <ui.Hearts value={h} label={t('Дружба: {n} из 5', { n: h })} />
+            <small>{t(cfg.levels[h] ?? '')}</small>
+          </>
+        }
         {...line}
         typeSpeed={pers?.speed ?? 0.028}
         onBlip={(i, s) => (voiceBlip(api, pers?.voice ?? 320, i, s), scene?.letter(i, s))}
         onTyping={(on) => scene?.typing(on)}
         onLine={(t) => scene?.line(t)}
       >
-        {mode === 'gift' && (
-          <ui.Grid columns={8}>
-            {gifts.map(({ id, index, count, finish }) => (
-              <ui.ItemSlot
-                key={index}
-                finish={finish}
-                icon={api.ui.itemIcon(id)}
-                title={t(items.get(id)?.name ?? id)}
-                count={count}
-                onClick={() => give(id, index)}
-              />
-            ))}
-          </ui.Grid>
-        )}
+        {mode === 'gift' && <Gifts api={api} things={gifts} onGive={give} />}
+        {mode === 'talk' && !question && !leaving && wanted && about === wanted.id && <Errand api={api} wish={wanted} have={inv.count(actor, wanted.item)} />}
         <ui.Choices
           even={!!question || leaving}
           items={
@@ -293,12 +296,14 @@ export function Talk(props: Props) {
                     ],
                   ]
                 : [
-                    mode === 'gift' ? [t('Назад'), () => setMode('talk')] : [t('Поболтать'), chat],
-                    ...(mode === 'talk' ? api.hooks.run('villagers:choices', [], { id: v.id, npc }) : []),
-                    mode === 'talk' && !!wanted && inv.count(actor, wanted.item) >= wanted.count && [`${t('Отдать')} ${t(wanted.label)}`, bring],
-                    mode === 'talk' && gifts.length > 0 && [t('Подарить'), () => setMode('gift')],
-                    mode === 'talk' && [req ? t('Что принести?') : t('Помочь чем-нибудь?'), ask],
-                    [t('Пока!'), () => api.ui.close()],
+                    mode === 'gift' ? [t('Назад'), () => setMode('talk'), 'left'] : [t('Поболтать'), chat, 'speech'],
+                    ...(mode === 'talk'
+                      ? api.hooks.run('villagers:choices', [], { id: v.id, npc }).map(([label, run]): ui.Answer => [label, run, 'book'])
+                      : []),
+                    mode === 'talk' && !!wanted && inv.count(actor, wanted.item) >= wanted.count && [`${t('Отдать')} ${t(wanted.label)}`, bring, 'check'],
+                    mode === 'talk' && gifts.length > 0 && [t('Подарить'), () => setMode('gift'), 'gift'],
+                    mode === 'talk' && [req ? t('Что принести?') : t('Помочь чем-нибудь?'), ask, 'basket'],
+                    [t('Пока!'), () => api.ui.close(), 'hand'],
                   ]
           }
         />

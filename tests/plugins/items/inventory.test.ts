@@ -9,6 +9,8 @@ import {
   moveSlot,
   removeItems,
   stillHas,
+  sortSlots,
+  splitSlot,
   takeFromSlot,
 } from '../../../src/plugins/items/inventory'
 
@@ -121,5 +123,61 @@ describe('inventory', () => {
     expect(stillHas(inv, 1, 'apple')).toBe(false)
     // empty hands go for a thing as they are
     expect(stillHas(inv, null, null)).toBe(true)
+  })
+
+  it('splits a stack onto an empty slot or one with the same thing, and never loses a piece', () => {
+    const inv = createInventory(5)
+    inv.hotbar = 1
+    inv.slots[2] = { id: 'apple', count: 9 }
+    // without a place: the first empty pocket, not the quick bar
+    expect(splitSlot(inv, 2, 4, () => 10)).toBe(true)
+    expect(inv.slots.map((s) => s?.count)).toEqual([undefined, 4, 5, undefined, undefined])
+    expect(splitSlot(inv, 2, 2, () => 5, 1)).toBe(true) // (tops up as far as a stack goes)
+    expect(inv.slots.map((s) => s?.count)).toEqual([undefined, 5, 4, undefined, undefined])
+    expect(splitSlot(inv, 2, 2, () => 5, 1)).toBe(false) // no room there
+    inv.slots[3] = { id: 'axe', count: 1 }
+    expect(splitSlot(inv, 2, 2, () => 5, 3)).toBe(false) // another thing
+    expect(splitSlot(inv, 2, 4, () => 5)).toBe(false) // all of it is no part
+    expect(splitSlot(inv, 3, 1, () => 5)).toBe(false)
+    expect(countItems(inv, 'apple')).toBe(9)
+    // painted otherwise is another thing
+    inv.slots[4] = { id: 'apple', count: 1, finish: { dye: '#ff0000' } as never }
+    expect(splitSlot(inv, 2, 1, () => 10, 4)).toBe(false)
+  })
+
+  it('puts the pockets in order: stacks together, things by their kind, the quick bar and the hands as they were', () => {
+    const inv = createInventory(8)
+    inv.hotbar = 2
+    inv.slots.splice(
+      0,
+      8,
+      { id: 'rod', count: 1 },
+      null,
+      { id: 'shell', count: 2 },
+      null,
+      { id: 'apple', count: 6 },
+      { id: 'axe', count: 1 },
+      { id: 'apple', count: 7 },
+      null,
+    )
+    inv.equipped = 6 // the second stack of apples
+    const rank = (id: string) => ['axe', 'apple'].indexOf(id) >>> 0 // (the unknown last)
+    sortSlots(
+      inv,
+      rank,
+      (id) => id,
+      () => 10,
+    )
+    expect(inv.slots.map((s) => s && [s.id, s.count])).toEqual([['rod', 1], null, ['axe', 1], ['apple', 10], ['apple', 3], ['shell', 2], null, null])
+    expect(inv.equipped).toBe(3)
+    expect(heldItem(inv)).toBe('apple')
+    inv.equipped = 0 // on the bar: stays there
+    sortSlots(
+      inv,
+      rank,
+      (id) => id,
+      () => 10,
+    )
+    expect(heldItem(inv)).toBe('rod')
   })
 })

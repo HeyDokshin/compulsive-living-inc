@@ -36,7 +36,7 @@ describe('a line of dialogue', () => {
     await page.wait(400)
     say('Second')
     await page.wait(0)
-    expect(page.body.text).toBe('S:▍')
+    expect(page.body.text).toBe('S:')
     end()
   })
 

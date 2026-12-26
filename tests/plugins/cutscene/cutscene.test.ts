@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { clearest } from '../../../src/plugins/cutscene/clearView'
 import { angleDiff, cheatTo, shotFor, standOff, type ShotInput } from '../../../src/plugins/cutscene/shot'
 
-const cfg = { zoom: 7, fit: 2, pitch: 15, focus: 1, aspect: 1.3, steep: 0.45, clipMargin: 0.9 }
+const cfg = { zoom: 7, fit: 2, pitch: 15, focus: 1, aspect: 1.3, raise: 0.45, raiseLow: 0.24, steep: 0.45, clipMargin: 0.9 }
 const lens = { half: 12, spread: Math.tan((11 * Math.PI) / 180) }
-const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 16 / 9, lens, cfg }
+const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 16 / 9, low: false, lens, cfg }
 /** Unit vector from the shot's focus to the camera. */
 const camDir = (yaw: number) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)] as const
 
@@ -40,6 +40,22 @@ describe('conversation close-up', () => {
     expect(shotFor({ ...base, aspect: 0.65 }).zoom).toBeCloseTo(3.5)
   })
 
+  it('lifts the faces on a phone, off the answers under them', () => {
+    const high = (aspect: number, low = false) => {
+      const s = shotFor({ ...base, aspect, low })
+      return ((base.py + 1.4 - s.y) * s.zoom) / lens.half // 0 — the middle of the picture, 1 — its upper edge
+    }
+    expect(high(0.46)).toBeGreaterThan(0.3)
+    expect(high(0.46)).toBeLessThan(0.7)
+    expect(high(1.3)).toBeCloseTo(high(1.8))
+    // (higher still where many answers leave less over them: in the middle of it)
+    const crowded = shotFor({ ...base, aspect: 0.46, free: { from: 0.1, to: 0.3 } })
+    expect(((base.py + cfg.focus - crowded.y) * crowded.zoom) / lens.half).toBeCloseTo(0.6)
+    expect(shotFor({ ...base, free: { from: 0.1, to: 0.3 } }).y).toBeCloseTo(shotFor(base).y)
+    // (and on one that lies on its side)
+    expect(high(2.16, true)).toBeGreaterThan(high(2.16) + 0.2)
+  })
+
   it('never cuts away either of the two, however far apart they stand', () => {
     for (const nx of [1.4, 3, 6, 10]) {
       for (const flip of [true, false]) {
@@ -62,7 +78,7 @@ describe('conversation close-up', () => {
         const s = shotFor({ ...base, nx, aspect })
         const dist = lens.half / s.zoom / lens.spread
         // the lower edge of the picture where the cut is, over the ground
-        const edge = cfg.focus + s.clip * Math.sin(p) - (dist - s.clip) * lens.spread * Math.cos(p)
+        const edge = s.y - base.py + s.clip * Math.sin(p) - (dist - s.clip) * lens.spread * Math.cos(p)
         expect(edge).toBeGreaterThan(0)
       }
   })

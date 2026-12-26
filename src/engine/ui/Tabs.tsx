@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
+import { useDrop } from './drop'
 
 /** Which ends of a row of `inner` px, seen through `outer` px and scrolled by `at`, go on out of sight. */
 export function moreOf(at: number, outer: number, inner: number): string {
@@ -7,11 +8,12 @@ export function moreOf(at: number, outer: number, inner: number): string {
 }
 
 /**
- * A row of a window's tabs (`<ui.Button tab>`), on one line: in a narrow window it scrolls sideways,
- * the edge it goes on past fading out, and the open tab is brought into sight.
+ * A row of a window's tabs (`<ui.Button tab>`), on one line, a drop of light gliding to the open one: in a narrow
+ * window it scrolls sideways, the edge it goes on past fading out, and the open tab is brought into sight.
  */
 export function Tabs({ label, children }: { label?: string; children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null)
+  useDrop(ref, '[aria-selected="true"]')
   useEffect(() => {
     const row = ref.current!
     const look = () => void (row.dataset.more = moreOf(row.scrollLeft, row.clientWidth, row.scrollWidth))

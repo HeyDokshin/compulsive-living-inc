@@ -8,7 +8,7 @@
  *
  * What one does is in `life.ts`, how it holds itself in `posture.ts`, its legs in `@shared/insectBody`.
  */
-import { definePlugin, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, registerStrings, type Entity, type PluginApi, type Services } from '@sdk'
 import { haloSize, makeHalo, type Halo } from '@shared/halo'
 import { InsectBody, type InsectObject } from '@shared/insectBody'
 import { newInsectPose } from '@shared/insectPose'
@@ -20,6 +20,10 @@ import { bereft, FLED, frighten, live, newLife, type Around, type BugLife } from
 import { hold, type Hold } from './posture'
 import { readyBugs } from './ready'
 import { bugSpots, PLACES, type Place, type Spot } from './spots'
+
+registerStrings('en', {
+  'Поймать сачком': 'Catch with the net',
+})
 
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
 type Three = PluginApi['render']['three']

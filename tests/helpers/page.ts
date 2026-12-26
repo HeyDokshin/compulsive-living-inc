@@ -4,7 +4,7 @@
  * effects that wait for the paint come a frame after a render, as in a browser, so what is on the page after
  * `wait(0)` is what the next frame shows.
  */
-import { options } from 'preact'
+import { options, render } from 'preact'
 import { onTestFinished, vi } from 'vitest'
 
 interface Listener {
@@ -65,6 +65,15 @@ export class El extends Target {
   get nextSibling(): El | null {
     const all = this.parentNode?.childNodes ?? []
     return all[all.indexOf(this) + 1] ?? null
+  }
+  get parentElement(): El | null {
+    return this.parentNode
+  }
+  get children(): El[] {
+    return this.childNodes.filter((c) => c.nodeType === 1)
+  }
+  get classList() {
+    return { contains: (name: string) => this.className.split(' ').includes(name) }
   }
   get ownerDocument() {
     return this.page
@@ -144,6 +153,26 @@ class Page extends Target {
   clearInterval = (t: never) => clearInterval(t)
 }
 
+/** What a component asks of the layout when it is put on the page (its glass, its row's drop): nothing is laid out here. */
+export function stubLayout(): void {
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+}
+
+/** What was drawn on it leaves: the files share workers, and a component left there would be drawn again with no page around it. */
+function clear(at: El): void {
+  if ('__k' in at) render(null, at as unknown as HTMLElement)
+  for (const child of [...at.childNodes]) clear(child)
+}
+
+/** A page for one test: it closes with it. */
 export function openPage() {
   const win = new Page()
   const doc = Object.assign(new Target(), {
@@ -155,6 +184,7 @@ export function openPage() {
     createTextNode: (text: string): El => Object.assign(new El('#text', doc), { nodeType: 3, data: text }),
   })
   const body = new El('body', doc)
+  onTestFinished(() => clear(body))
   vi.stubGlobal('window', win)
   vi.stubGlobal('document', Object.assign(doc, { body, head: new El('head', doc), documentElement: new El('html', doc) }))
   vi.stubGlobal(
@@ -164,6 +194,7 @@ export function openPage() {
       disconnect() {}
     },
   )
+  stubLayout()
   const page = {
     win,
     doc,

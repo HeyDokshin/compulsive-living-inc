@@ -7,7 +7,7 @@
  *   duplicated in known recipes, while leaving ordinary shop cards and
  *   workbench learning untouched.
  */
-import { definePlugin, signal, ui, z, type PluginApi, type ReadonlySignal, registerStrings, t } from '@sdk'
+import { definePlugin, signal, ui, z, type ReadonlySignal, registerStrings, t } from '@sdk'
 import { topBlockY } from '@shared/topBlock'
 import {
   BottlePoolEntrySchema,
@@ -68,7 +68,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Бутылки с рецептами на берегу и восстановление пропущенных бутылок',
   dependsOn: ['crafting'],
-  optionalDependsOn: ['daily', 'phone'],
+  optionalDependsOn: ['daily', 'decor', 'phone'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -252,16 +252,35 @@ export default definePlugin({
       waiting: () => (version.value, recoverableBottles(state).length),
     })
 
+    /** What the recipe in a bottle makes. */
+    const madeOf = (recipeId: string) => {
+      const r = api.registry('crafting:recipes').get(recipeId)
+      const decor = api.services.find('decor:pieces')
+      return (r?.piece && decor?.itemId(r.piece, decor.get(r.piece)?.variants[0]?.id ?? '')) || (r?.item ?? '')
+    }
+    const waiting = () => (version.value, recoverableBottles(state))
     api.ui.window({
       id: 'bottles:recovery',
-      title: 'Бутылки с берега',
+      title: APP_NAME,
+      get sheet() {
+        return waiting().length ? 'narrow' : 'card'
+      },
       component: () => (
-        <RecoveryWindow
-          api={api}
-          version={version}
-          recoverable={() => recoverableBottles(state)}
-          entryFor={(recipeId) => poolReg.all().find((e) => e.recipeId === recipeId)}
-          onOpen={open}
+        <ui.Waiting
+          title={t(APP_NAME)}
+          things={waiting().map(({ recipeId }) => {
+            const entry = poolReg.all().find((e) => e.recipeId === recipeId)
+            return {
+              id: recipeId,
+              picture: (px) => api.ui.itemIcon(madeOf(recipeId), px),
+              name: t(entry?.sender ?? 'Послание с берега'),
+              note: t(entry?.note ?? recipeId),
+            }
+          })}
+          action={t('Открыть')}
+          onTake={open}
+          icon="bottle"
+          empty={t('Все бутылки с берега уже открыты.')}
         />
       ),
     })
@@ -284,50 +303,3 @@ export default definePlugin({
     })
   },
 })
-
-function RecoveryWindow({
-  version,
-  recoverable,
-  entryFor,
-  onOpen,
-}: {
-  api: PluginApi
-  version: ReadonlySignal<number>
-  recoverable: () => BottleRecord[]
-  entryFor: (recipeId: string) => BottlePoolEntry | undefined
-  onOpen: (recipeId: string) => void
-}) {
-  void version.value
-  const list = recoverable()
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(420px, 86vw)' }}>
-      {list.length === 0 ? (
-        <div style={{ fontSize: '14px', color: 'var(--ui-text-soft)' }}>{t('Все бутылки с берега уже открыты.')}</div>
-      ) : (
-        list.map((rec) => {
-          const entry = entryFor(rec.recipeId)
-          return (
-            <div
-              key={rec.recipeId}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '10px',
-                padding: '8px 10px',
-                borderRadius: '10px',
-                background: 'rgba(255,255,255,0.06)',
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '14px' }}>🍾 {t(entry?.sender ?? 'Послание с берега')}</div>
-                <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t(entry?.note ?? rec.recipeId)}</div>
-              </div>
-              <ui.Button onClick={() => onOpen(rec.recipeId)}>{t('Открыть')}</ui.Button>
-            </div>
-          )
-        })
-      )}
-    </div>
-  )
-}

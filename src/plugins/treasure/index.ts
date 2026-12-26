@@ -214,7 +214,7 @@ export default definePlugin({
       line: () => {
         const left = undiscoveredLocations(state, locationsReg.all()).length
         if (!left) return null
-        return { icon: '🗺️', text: t('На острове ещё спрятано кладов: {n}.', { n: left }) }
+        return { icon: 'map', text: t('На острове ещё спрятано кладов: {n}.', { n: left }) }
       },
     })
 

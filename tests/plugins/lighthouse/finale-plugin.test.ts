@@ -1,10 +1,12 @@
 /** The finale's chapters over a fake island: what the other plugins tell is counted, a chapter opens once and stays open. */
 import JSON5 from 'json5'
+import type { VNode } from 'preact'
 import { describe, expect, it } from 'vitest'
-import { FinalePanel, setupFinale, type LighthouseFinale } from '../../../src/plugins/lighthouse/finaleSetup'
+import { FinalePanel } from '../../../src/plugins/lighthouse/atlas'
+import { setupFinale, type LighthouseFinale } from '../../../src/plugins/lighthouse/finaleSetup'
 import '../../../src/plugins/lighthouse/strings'
-import { signal, t, type PluginApi } from '../../../src/sdk'
-import { mount, walk } from '../../helpers/component'
+import { signal, t, ui, type ComponentChildren, type PluginApi } from '../../../src/sdk'
+import { mount, said, walk } from '../../helpers/component'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 import data from '../../../content/lighthouse/lighthouse.finale.json5?raw'
 
@@ -93,24 +95,37 @@ describe('the finale’s chapters on the island', () => {
   })
 })
 
+/** The finale's part of the atlas: its rows, what the chosen chapter says, and how many steps it shows. */
+function drawn(props: Parameters<typeof FinalePanel>[0]) {
+  const part = FinalePanel(props) as VNode<object>
+  const view = mount(part.type as (p: object) => ComponentChildren, part.props)
+  const nodes = () => [...walk(view.render())]
+  return {
+    rows: nodes().filter((v) => (v.type as unknown) === ui.Row) as unknown as Array<{ props: ui.RowProps }>,
+    said: () => said(view.render()).join('\n'),
+    steps: () => nodes().filter((v) => (v.type as unknown) === ui.Step).length,
+  }
+}
+
 describe('the finale in the atlas', () => {
   it('shows each chapter’s steps with what is done, and says which are a choice', () => {
     const f = finale()
     f.first()
-    const win = mount(FinalePanel, { finale: f.service(), told: true })
-    const nodes = [...walk(win.render())]
-    const text = JSON.stringify(nodes.map((v) => v.props.children))
-    expect(nodes.filter((v) => v.props['data-finale']).map((v) => v.props['data-finale'])).toEqual(['lighthouse:f1', 'lighthouse:f2', 'lighthouse:f3'])
-    expect(text).toContain(t('lh.fs.finds', { count: 6 }))
-    expect(text).toContain(t('lh.finale.choice', { need: 1 }))
-    expect(text).toContain(t('lh.finale.ready'))
+    const page = drawn({ finale: f.service(), told: true })
+    expect(page.rows.map((r) => r.props.name)).toEqual(['f1', 'f2', 'f3'].map((id, i) => t('lh.chapter', { n: i + 1, title: t(`lh.${id}`) })))
+    page.rows[0]!.props.onChoose()
+    const words = page.said()
+    expect(words).toContain(t('lh.fs.finds', { count: 6 }))
+    expect(words).toContain(t('lh.finale.choice', { need: 1 }))
+    expect(words).toContain(t('lh.finale.ready'))
+    expect(page.steps()).toBe(6)
     // only the chapter to open next shows its steps
-    expect(nodes.filter((v) => v.props['data-step']).length).toBe(6)
+    page.rows[2]!.props.onChoose()
+    expect(page.steps()).toBe(0)
   })
 
   it('before the story is told says so', () => {
     const f = finale(false)
-    const win = mount(FinalePanel, { finale: f.service(), told: false })
-    expect(JSON.stringify([...walk(win.render())].map((v) => v.props.children))).toContain(t('lh.finale.later'))
+    expect(drawn({ finale: f.service(), told: false }).said()).toContain(t('lh.finale.later'))
   })
 })

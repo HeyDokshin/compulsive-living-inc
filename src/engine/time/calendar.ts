@@ -1,4 +1,6 @@
 /** Calendar math for the game clock (pure). Local time of the device, like cozy island games. */
+import { t } from '../i18n/i18n'
+import './strings'
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 export type Hemisphere = 'north' | 'south'
@@ -73,16 +75,16 @@ const MONTHS_OF = ['января', 'февраля', 'марта', 'апреля
 
 /** The day in full, in two lines: 'Пятница,' and '26 ноября'. */
 export function formatLongDate(g: GameDate): [string, string] {
-  return [`${WEEKDAYS_LONG[g.weekday]},`, `${g.day} ${MONTHS_OF[g.month]}`]
+  return [`${t(WEEKDAYS_LONG[g.weekday]!)},`, `${g.day} ${t(MONTHS_OF[g.month]!)}`]
 }
 
 /** Signs of the zodiac; [m] is the one a month starts in (January: Capricorn). */
-const SIGNS = ['Козерог', 'Водолей', 'Рыбы', 'Овен', 'Телец', 'Близнецы', 'Рак', 'Лев', 'Дева', 'Весы', 'Скорпион', 'Стрелец']
+const SIGNS = Array.from({ length: 12 }, (_, i) => `zodiac.${i}`)
 /** Day of each month the next sign begins. */
 const SIGN_STARTS = [20, 19, 21, 20, 21, 21, 23, 23, 23, 23, 22, 22]
 
 export function zodiacOf(month: number, day: number): string {
-  return day >= SIGN_STARTS[month]! ? SIGNS[(month + 1) % 12]! : SIGNS[month]!
+  return t(day >= SIGN_STARTS[month]! ? SIGNS[(month + 1) % 12]! : SIGNS[month]!)
 }
 
 /** Days from one new moon to the next. */

@@ -211,6 +211,38 @@ export class Fog {
   }
 }
 
+// --- what the full map shows -----------------------------------------------------------------------
+
+/** The box round what is known of the land (all of it when nothing is hidden): what lies far off behind fog doesn't count. */
+export function knownLand(m: MapData, fog: Fog): Bounds {
+  if (fog.open) return m.land
+  let [x0, z0, x1, z1] = [m.w, m.d, -1, -1]
+  for (let z = 0, i = 0; z < m.d; z++)
+    for (let x = 0; x < m.w; x++, i++) {
+      if (isWater(m.kind[i]!) || !fog.seen(x, z)) continue
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (z < z0) z0 = z
+      z1 = z
+    }
+  return x1 < 0 ? m.land : { x: m.x + x0, z: m.z + z0, w: x1 - x0 + 1, d: z1 - z0 + 1 }
+}
+
+/** Blocks from the middle to the nearer edge of a picture W × H that shows all of a box and `margin` round it, no closer than `least`. */
+export function fitRadius(box: Bounds, W: number, H: number, margin: number, least: number): number {
+  const scale = Math.min(W / (box.w + margin * 2), H / (box.d + margin * 2))
+  return Math.max(least, Math.min(W, H) / 2 / scale)
+}
+
+/** A point out of the picture brought to its edge (`inset` px in), towards where it lies; null: it is in the picture. */
+export function atEdge(x: number, y: number, W: number, H: number, inset: number): { x: number; y: number; turn: number } | null {
+  if (x >= inset && y >= inset && x <= W - inset && y <= H - inset) return null
+  const dx = x - W / 2
+  const dy = y - H / 2
+  const k = Math.min((W / 2 - inset) / Math.abs(dx || 1e-9), (H / 2 - inset) / Math.abs(dy || 1e-9))
+  return { x: W / 2 + dx * k, y: H / 2 + dy * k, turn: Math.atan2(dy, dx) }
+}
+
 // --- names ----------------------------------------------------------------------------------------
 
 export interface LabelSpot {

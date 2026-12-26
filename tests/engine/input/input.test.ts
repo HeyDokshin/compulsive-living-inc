@@ -122,3 +122,32 @@ describe('keys the game takes', () => {
     input.dispose()
   })
 })
+
+describe('the click of a finger that opened a window', () => {
+  it('is not for what came under it, any other click is', () => {
+    const heard = new Map<string, (e: unknown) => void>()
+    const page = { addEventListener: (name: string, f: (e: unknown) => void) => void heard.set(name, f), removeEventListener: () => {} }
+    const over = new Map<string, (e: unknown) => void>()
+    const picture = { addEventListener: (name: string, f: (e: unknown) => void) => void over.set(name, f), removeEventListener: () => {} }
+    const was = g.window
+    g.window = page as never
+    const input = new Input()
+    input.attach(picture as never)
+    g.window = was
+    const finger = { pointerType: 'touch', pointerId: 1, clientX: 5, clientY: 5, preventDefault: () => {} }
+    /** Presses (on the picture or beside it) and clicks on `target`: does the click get there? */
+    const reaches = (onPicture: boolean, target: unknown, more = {}) => {
+      heard.get('pointerdown')!(finger)
+      if (onPicture) over.get('pointerdown')!(finger)
+      let there = true
+      heard.get('click')!({ isTrusted: true, detail: 1, target, preventDefault: () => {}, stopImmediatePropagation: () => (there = false), ...more })
+      return there
+    }
+    expect(reaches(true, 'a row')).toBe(false)
+    expect(reaches(true, picture)).toBe(true)
+    expect(reaches(false, 'a row')).toBe(true)
+    // (Enter on a button, and a gamepad's press)
+    expect(reaches(true, 'a row', { detail: 0 })).toBe(true)
+    expect(reaches(true, 'a row', { isTrusted: false })).toBe(true)
+  })
+})

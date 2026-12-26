@@ -13,7 +13,9 @@
  *
  * A section returns null when it has nothing to say today, and `today: true` with a line that shouldn't be missed.
  */
-import { definePlugin, registerStrings, signal, t, ui, z, type PluginApi, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, registerStrings, signal, t, z, type PluginApi, type RegistryEntry, type Signal } from '@sdk'
+import { Card } from './card'
+import { dateLabel, greeting, pick } from './words'
 
 /** How many lines the narrator script has room for (`{line1}`…`{line8}` in content/daily). */
 const NARRATOR_LINES = 8
@@ -32,6 +34,11 @@ registerStrings('ru', {
   'daily.season.autumn': 'осень',
   'daily.season.winter': 'зима',
   'daily.dateLocale': 'ru-RU',
+  'daily.hello': '{greeting}, {player}!',
+  'daily.hello.nobody': '{greeting}!',
+  'daily.go': 'Хорошего дня!',
+  'daily.more': 'Всё за день',
+  'daily.less': 'Коротко',
 })
 registerStrings('en', {
   'daily.greeting.night': 'Good night',
@@ -46,6 +53,11 @@ registerStrings('en', {
   'daily.season.autumn': 'autumn',
   'daily.season.winter': 'winter',
   'daily.dateLocale': 'en-GB',
+  'daily.hello': '{greeting}, {player}!',
+  'daily.hello.nobody': '{greeting}!',
+  'daily.go': 'Have a lovely day!',
+  'daily.more': 'The whole day',
+  'daily.less': 'In short',
 })
 
 export interface DailyLine {
@@ -70,6 +82,8 @@ const Config = z.object({
   enabled: z.boolean().default(true),
   /** Seconds after the island appears before the card opens. */
   delay: z.number().min(0).max(10).default(1.2).meta({ step: 0.1 }),
+  /** So many lines stand on the card at first (what is today's before the rest); all of them on being asked. */
+  cardLines: z.number().int().min(1).max(20).default(4).meta({ label: 'lines on the card', step: 1 }),
   /** So many lines of the day are told when there is other news as well (the rest is left out like on a fuller day). */
   linesWithNews: z.number().int().min(1).max(NARRATOR_LINES).default(3).meta({ label: 'lines beside other news', step: 1 }),
 })
@@ -129,7 +143,7 @@ export default definePlugin({
         })
         .finally(() => (telling = false))
     }
-    api.ui.window({ id: 'daily:summary', title: 'daily.title', component: () => <Card api={api} lines={lines} /> })
+    api.ui.window({ id: 'daily:summary', title: 'daily.title', component: () => <Card api={api} lines={lines.value} short={cfg.cardLines} /> })
 
     // not in automated tests: the card would stand in front of everything they look at (`daily` opens it)
     api.events.on('session:started', () => {
@@ -172,25 +186,6 @@ export default definePlugin({
   },
 })
 
-function greeting(hour: number): string {
-  if (hour < 5) return t('daily.greeting.night')
-  if (hour < 12) return t('daily.greeting.morning')
-  if (hour < 18) return t('daily.greeting.day')
-  return t('daily.greeting.evening')
-}
-
-const SEASON_ICONS: Record<string, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' }
-const seasonLabel = (season: string) => `${t(`daily.season.${season}`)} ${SEASON_ICONS[season] ?? ''}`.trim()
-
-const dateLabel = (ms: number) => new Date(ms).toLocaleDateString(t('daily.dateLocale'), { weekday: 'long', day: 'numeric', month: 'long' })
-
-/** The lines there is room for, in their order: today's own first of all, then the others from the first on. */
-function pick(lines: readonly DailyLine[], room: number): readonly DailyLine[] {
-  if (lines.length <= room) return lines
-  let others = room - lines.filter((l) => l.today).length
-  return lines.filter((l) => l.today || others-- > 0).slice(0, room)
-}
-
 /** The narrator's variables: the greeting, up to `room` lines of the day (the rest left empty: passed over), goodbye. */
 export function narration(api: PluginApi, lines: readonly DailyLine[], room = NARRATOR_LINES): Record<string, string> {
   const now = api.time.now()
@@ -209,30 +204,4 @@ export function narration(api: PluginApi, lines: readonly DailyLine[], room = NA
     vars[`line${i + 1}`] = l ? `${l.icon} ${l.text}` : ''
   }
   return vars
-}
-
-function Card({ api, lines }: { api: PluginApi; lines: Signal<DailyLine[]> }) {
-  const now = api.time.now()
-  const date = dateLabel(now.ms)
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>
-      <div>
-        <div style={{ fontWeight: 800, fontSize: '18px' }}>{greeting(now.hour)}!</div>
-        <div style={{ fontSize: '14px', color: 'var(--ui-text-soft)' }}>
-          {date[0]!.toUpperCase() + date.slice(1)} · {seasonLabel(now.season)}
-        </div>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {lines.value.map((l, i) => (
-          <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '14px', lineHeight: 1.4 }}>
-            <span style={{ fontSize: '18px', width: '24px', textAlign: 'center' }}>{l.icon}</span>
-            <span>{l.text}</span>
-          </div>
-        ))}
-      </div>
-      <div class="cl-window-foot" style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <ui.Button onClick={() => api.ui.close()}>{t('daily.bye')}</ui.Button>
-      </div>
-    </div>
-  )
 }

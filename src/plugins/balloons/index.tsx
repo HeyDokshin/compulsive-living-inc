@@ -10,7 +10,7 @@
  *   down. With it in hand the action (key or tap, from where one stands) shoots a pebble at the nearest
  *   balloon in range; the pebble flies after it and pops it.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, registerStrings, t as tr } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type ReadonlySignal, registerStrings, t as tr } from '@sdk'
 import english from './balloons.en.json'
 import {
   BalloonRewardSchema,
@@ -426,20 +426,29 @@ export default definePlugin({
       waiting: () => (version.value, recoverableBalloons(state).length),
     })
 
+    const waiting = () => (version.value, recoverableBalloons(state))
     api.ui.window({
       id: 'balloons:recovery',
-      title: 'Воздушные подарки',
+      title: APP_NAME,
+      get sheet() {
+        return waiting().length ? 'narrow' : 'card'
+      },
       component: () => (
-        <RecoveryWindow
-          api={api}
-          version={version}
-          recoverable={() => recoverableBalloons(state)}
-          rewardTitle={(id) => tr(rewardsReg.get(id)?.title ?? id)}
-          itemName={itemNameOf}
-          onClaim={(recordId) => {
+        <ui.Waiting
+          title={tr(APP_NAME)}
+          things={waiting().map((rec) => ({
+            id: rec.id,
+            picture: (px) => api.ui.itemIcon(rec.itemId, px),
+            name: tr(rewardsReg.get(rec.rewardId)?.title ?? rec.rewardId),
+            note: `${itemNameOf(rec.itemId)} ×${rec.count}`,
+          }))}
+          action={tr('Забрать')}
+          onTake={(id) => {
             const pl = playerEntity()
-            if (pl) claim(pl, recordId)
+            if (pl) claim(pl, id)
           }}
+          icon="balloon"
+          empty={tr('Все подарки с воздушных шариков уже получены.')}
         />
       ),
     })
@@ -464,51 +473,3 @@ export default definePlugin({
     })
   },
 })
-
-function RecoveryWindow({
-  version,
-  recoverable,
-  rewardTitle,
-  itemName,
-  onClaim,
-}: {
-  api: PluginApi
-  version: ReadonlySignal<number>
-  recoverable: () => BalloonRewardRecord[]
-  rewardTitle: (rewardId: string) => string
-  itemName: (itemId: string) => string
-  onClaim: (recordId: string) => void
-}) {
-  void version.value
-  const list = recoverable()
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(420px, 86vw)' }}>
-      {list.length === 0 ? (
-        <div style={{ fontSize: '14px', color: 'var(--ui-text-soft)' }}>{tr('Все подарки с воздушных шариков уже получены.')}</div>
-      ) : (
-        list.map((rec) => (
-          <div
-            key={rec.id}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px',
-              padding: '8px 10px',
-              borderRadius: '10px',
-              background: 'rgba(255,255,255,0.06)',
-            }}
-          >
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '14px' }}>🎈 {rewardTitle(rec.rewardId)}</div>
-              <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-                {itemName(rec.itemId)} ×{rec.count}
-              </div>
-            </div>
-            <ui.Button onClick={() => onClaim(rec.id)}>{tr('Забрать')}</ui.Button>
-          </div>
-        ))
-      )}
-    </div>
-  )
-}

@@ -1,7 +1,8 @@
-/** The island atlas: the lighthouse story so far, and Efim's six pages — a map, the finds and his notes. */
-import { t, ui, useEffect, useRef, useState, type PluginApi, type RegistryView, type Signal } from '@sdk'
-import { hintCircles, type ChapterDef, type FindDef, type Opens, type PageDef, type QuestDef, type Reward, type Saved } from './defs'
-import { FinalePanel, type LighthouseFinale } from './finaleSetup'
+/** The island atlas: the lighthouse story so far, Efim's pages — a map, the finds and his notes — and the way to the finale. */
+import { t, ui, useState, type ComponentChildren, type PluginApi, type RegistryView, type Signal } from '@sdk'
+import { PageMap } from './atlasMap'
+import type { ChapterDef, FindDef, Opens, PageDef, QuestDef, Reward, Saved } from './defs'
+import type { FinaleChapterView, LighthouseFinale } from './finaleSetup'
 import { activeQuest, progressOf } from './story'
 
 interface Props {
@@ -18,192 +19,231 @@ interface Props {
   finale: LighthouseFinale
   told: () => boolean
 }
+type Part = 'story' | 'pages' | 'finale'
 
 const LIGHT_NAMES: Record<string, string> = { star: 'lh.s.c4_end.a_star', home: 'lh.s.c4_end.a_home', island: 'lh.s.c4_end.a_island' }
+/** A chapter's picture: what its end opens on the island. */
+const OPENS_ICON = { atlas: 'map', hints: 'search', tower: 'lighthouse', light: 'lantern' } as const
+const PATH_ICON = { exploration: 'compass', friendship: 'heart', projects: 'hammer' } as const
 
-const bar = (share: number) => (
-  <span style={{ display: 'block', height: '6px', borderRadius: '3px', background: 'var(--ui-line)', overflow: 'hidden' }}>
-    <span style={{ display: 'block', height: '100%', width: `${Math.round(Math.min(1, share) * 100)}%`, background: 'var(--ui-accent)' }} />
-  </span>
-)
-const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' }
+/** The atlas's window. */
+export function atlasWindow(props: Props): void {
+  props.api.ui.window({
+    id: 'lighthouse:atlas',
+    title: 'lh.atlas',
+    get sheet() {
+      return props.state.value.story.started ? 'full' : 'card'
+    },
+    component: () => <Atlas {...props} />,
+  })
+}
 
 export function Atlas(props: Props) {
-  const { state, opened } = props
-  const saved = state.value
-  const [tab, setTab] = useState<string>('story')
-  const pageList = props.pages.all().sort((a, b) => a.order - b.order)
-  const page = props.pages.get(tab)
-  const pageFinds = (id: string) => props.finds.all().filter((f) => f.page === id)
+  const [part, setPart] = useState<Part>('story')
+  if (!props.state.value.story.started) return <ui.Empty icon="lighthouse">{t('lh.notStarted')}</ui.Empty>
+  const tab = (id: Part, label: string) => (
+    <ui.Button tab secondary={part !== id} onClick={() => setPart(id)}>
+      {t(label)}
+    </ui.Button>
+  )
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(620px, 92vw)' }}>
-      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-        <ui.Button tab secondary={tab !== 'story'} onClick={() => setTab('story')}>
-          📜 {t('lh.story')}
-        </ui.Button>
-        {opened('atlas') &&
-          pageList.map((p) => (
-            <ui.Button key={p.id} tab secondary={tab !== p.id} onClick={() => setTab(p.id)}>
-              {saved.story.pages.includes(p.id) ? '✓ ' : `${p.order}. `}
-              {t(p.title)}
-            </ui.Button>
+    <>
+      <ui.Head title={t('lh.atlas')}>
+        <ui.Tabs>
+          {tab('story', 'lh.story')}
+          {props.opened('atlas') && tab('pages', 'lh.pages')}
+          {tab('finale', 'lh.finale')}
+        </ui.Tabs>
+      </ui.Head>
+      {part === 'story' ? <Story {...props} /> : part === 'pages' ? <Pages {...props} /> : <FinalePanel finale={props.finale} told={props.told()} />}
+    </>
+  )
+}
+
+interface Line extends Pick<ui.RowProps, 'name' | 'note' | 'mark' | 'value' | 'count' | 'dim'> {
+  id: string
+  icon: ui.IconName
+}
+
+/** The chapters (or pages) down the side, and the chosen one beside them. */
+function Chosen({ label, lines, start, children }: { label: string; lines: Line[]; start: string | undefined; children: (id: string) => ComponentChildren }) {
+  const [picked, setPicked] = useState(start ?? lines[0]?.id)
+  return (
+    <ui.Columns>
+      <ui.Frame>
+        <ui.List label={label}>
+          {lines.map(({ id, icon, ...line }) => (
+            <ui.Row key={id} {...line} icon={<ui.Icon name={icon} size={40} />} chosen={id === picked} onChoose={() => setPicked(id)} />
           ))}
-        {saved.story.started && (
-          <ui.Button tab secondary={tab !== 'finale'} onClick={() => setTab('finale')}>
-            🗼 {t('lh.finale')}
-          </ui.Button>
-        )}
-      </div>
-      {tab === 'finale' ? (
-        <FinalePanel finale={props.finale} told={props.told()} />
-      ) : page ? (
-        <Page {...props} page={page} here={pageFinds(page.id)} />
-      ) : (
-        <Story {...props} />
-      )}
-    </div>
+        </ui.List>
+      </ui.Frame>
+      {picked && children(picked)}
+    </ui.Columns>
   )
 }
 
 function Story(props: Props) {
   const s = props.state.value.story
   const order = props.order()
-  const active = activeQuest(order, s)
-  if (!s.started) return <div style={{ fontSize: '14px' }}>{t('lh.notStarted')}</div>
-  const chapters = props.chapters.all().sort((a, b) => a.order - b.order)
+  const active = activeQuest(order, s) as QuestDef | null
   const light = s.choices.light && LIGHT_NAMES[s.choices.light]
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxHeight: 'calc(60 * var(--ui-vh))', overflowY: 'auto' }}>
-      {chapters.map((ch, i) => {
-        const qs = order.filter((q) => q.chapter === ch.id)
-        const shown = qs.filter((q) => s.done.includes(q.id) || q === active)
-        if (!shown.length) return null
-        return (
-          <div key={ch.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ fontWeight: 800 }}>{t('lh.chapter', { n: i + 1, title: t(ch.title) })}</div>
-            {shown.map((q) => {
-              const done = s.done.includes(q.id)
-              const have = progressOf(q, s)
-              return (
-                <div key={q.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', opacity: done ? 0.6 : 1 }}>
-                  <span style={{ width: '20px' }}>{done ? '✅' : '▸'}</span>
-                  <div style={{ flex: 1, fontSize: '14px', fontWeight: done ? 500 : 700 }}>
-                    {props.questTitle(q)}
-                    {!done && q.count > 1 && bar(have / q.count)}
-                  </div>
-                  {!done && q.count > 1 && <span style={soft}>{t('lh.progress', { have, need: q.count })}</span>}
-                </div>
-              )
-            })}
-            {ch.reward && <div style={soft}>{t('lh.reward', { what: props.rewardText(ch.reward) })}</div>}
-          </div>
-        )
-      })}
-      {!active && <div style={{ fontSize: '14px' }}>{t('lh.allDone')}</div>}
-      {light && <div style={{ fontSize: '14px', fontWeight: 700 }}>🗼 {t('lh.light.name', { name: t(light, { island: props.api.session.name }) })}</div>}
-      {!props.opened('atlas') && <div style={soft}>{t('lh.atlas.closed')}</div>}
-    </div>
-  )
-}
-
-function Page(props: Props & { page: PageDef; here: FindDef[] }) {
-  const { page, here: finds } = props
-  const saved = props.state.value
-  const got = finds.filter((f) => saved.story.finds.includes(f.id))
-  return (
-    <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-      <PageMap {...props} />
-      <div style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ fontWeight: 800, fontSize: '18px' }}>{t(page.title)}</div>
-        <div style={soft}>{t(page.text)}</div>
-        <div style={{ fontSize: '12px', fontWeight: 700 }}>{t('lh.page.finds', { have: got.length, need: finds.length })}</div>
-        {finds.map((f) =>
-          saved.story.finds.includes(f.id) ? (
-            <div key={f.id} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <div style={{ fontWeight: 700, fontSize: '14px' }}>📍 {t(f.title)}</div>
-              <div style={{ fontSize: '13px', fontStyle: 'italic', lineHeight: 1.4 }}>{t(f.note)}</div>
-            </div>
-          ) : (
-            <div key={f.id} style={{ fontSize: '14px', opacity: 0.55 }}>
-              ❔ ???
-            </div>
-          ),
-        )}
-        {!got.length && <div style={soft}>{t('lh.page.unknown')}</div>}
-        {props.opened('hints') && got.length < finds.length && <div style={soft}>{t('lh.page.hint')}</div>}
-        {page.reward && (
-          <div style={soft}>
-            {saved.story.pages.includes(page.id) ? '✓ ' : ''}
-            {t('lh.reward', { what: props.rewardText(page.reward) })}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** The island's picture with the page's pins over it, in the canvas: the whole island, also from the phone in a room. */
-export function drawMap(c: HTMLCanvasElement, { api, cfg, state, opened, here }: Pick<Props, 'api' | 'cfg' | 'state' | 'opened'> & { here: FindDef[] }): void {
-  const saved = state.value
-  const island = api.services.find('minimap:island')
-  if (!island) return
-  const g = c.getContext('2d')!
-  const W = c.width
-  const sx = api.placement.sizeX
-  const sz = api.placement.sizeZ
-  const k = W / Math.max(sx, sz)
-  g.fillStyle = '#7fcde6'
-  g.fillRect(0, 0, W, W)
-  g.imageSmoothingEnabled = true
-  g.drawImage(island.picture(), 0, 0, sx * k, sz * k)
-  // an old map's tint
-  g.fillStyle = 'rgba(240, 222, 180, 0.16)'
-  g.fillRect(0, 0, W, W)
-  const dot = (x: number, z: number, r: number, fill: string) => {
-    g.beginPath()
-    g.arc(x * k, z * k, r, 0, Math.PI * 2)
-    g.fillStyle = fill
-    g.fill()
-    g.lineWidth = 2
-    g.strokeStyle = '#fffaf0'
-    g.stroke()
+  const chapters = props.chapters.all().sort((a, b) => a.order - b.order)
+  const of = (ch: ChapterDef) => {
+    const quests = order.filter((q) => q.chapter === ch.id)
+    const done = quests.filter((q) => s.done.includes(q.id)).length
+    return { quests, done, over: done === quests.length, shown: done > 0 || active?.chapter === ch.id }
   }
-  const lh = saved.sites.lighthouse
-  if (lh) dot(lh.x + 0.5, lh.z + 0.5, 6, '#e46a5c')
-  const ids = new Set(here.map((f) => f.id))
-  for (const f of here) {
-    const p = saved.sites.finds[f.id]
-    if (p && saved.story.finds.includes(f.id)) dot(p.x + 0.5, p.z + 0.5, 5, '#5a7a9a')
-  }
-  if (opened('hints')) {
-    g.setLineDash([5, 4])
-    g.lineWidth = 2
-    g.strokeStyle = '#5a7a9a'
-    const only: Saved = { ...saved, sites: { ...saved.sites, finds: Object.fromEntries(Object.entries(saved.sites.finds).filter(([id]) => ids.has(id))) } }
-    for (const h of hintCircles(only, cfg.hintRadius)) {
-      g.beginPath()
-      g.arc(h.x * k, h.z * k, h.ring * k, 0, Math.PI * 2)
-      g.stroke()
+  const nameOf = (ch: ChapterDef) => t('lh.chapter', { n: chapters.indexOf(ch) + 1, title: of(ch).shown ? t(ch.title) : '???' })
+  const lines = chapters.map((ch): Line => {
+    const { quests, done, over, shown } = of(ch)
+    return {
+      id: ch.id,
+      icon: OPENS_ICON[ch.opens ?? 'atlas'],
+      name: nameOf(ch),
+      note: !over && shown ? props.questTitle(active!) : undefined,
+      mark: over && <ui.Icon name="check" size={22} />,
+      value: done / quests.length,
+      count: `${done}/${quests.length}`,
+      dim: !shown,
     }
-    g.setLineDash([])
-  }
+  })
+  return (
+    <Chosen label={t('lh.story')} lines={lines} start={active?.chapter ?? chapters.at(-1)?.id}>
+      {(id) => {
+        const ch = props.chapters.get(id)!
+        const { quests, shown } = of(ch)
+        return (
+          <ui.Frame sunk grow={1.5}>
+            <ui.Reading
+              picture={<ui.Icon name={OPENS_ICON[ch.opens ?? 'atlas']} size={72} />}
+              name={nameOf(ch)}
+              note={ch.reward && t('lh.reward', { what: props.rewardText(ch.reward) })}
+            >
+              {quests.map((q, i) => {
+                const done = s.done.includes(q.id)
+                if (!done && q !== active) return <ui.Step key={q.id} state="later" mark={i + 1} name="???" />
+                const have = progressOf(q, s)
+                const long = !done && q.count > 1
+                return (
+                  <ui.Step
+                    key={q.id}
+                    state={done ? 'done' : 'now'}
+                    mark={i + 1}
+                    name={props.questTitle(q)}
+                    value={long ? have / q.count : undefined}
+                    count={long ? t('lh.progress', { have, need: q.count }) : undefined}
+                  />
+                )
+              })}
+              {shown && ch.opens === 'atlas' && !props.opened('atlas') && <ui.Facts items={[['lock', t('lh.atlas.closed')]]} />}
+              {ch.opens === 'light' && light && (
+                <ui.Facts items={[['lighthouse', t('lh.light.name', { name: t(light, { island: props.api.session.name }) })]]} />
+              )}
+              {ch === chapters.at(-1) && !active && <ui.Facts items={[['star', t('lh.allDone')]]} />}
+            </ui.Reading>
+          </ui.Frame>
+        )
+      }}
+    </Chosen>
+  )
 }
 
-/** The whole island, with the lighthouse, this page's finds (found: a pin) and hint circles for the rest. */
-function PageMap(props: Props & { page: PageDef; here: FindDef[] }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const saved = props.state.value
-  const size = Math.min(260, Math.floor(window.innerWidth * 0.8))
-  useEffect(() => {
-    if (ref.current) drawMap(ref.current, props)
-  }, [props.page.id, saved])
-  const ratio = Math.min(2, window.devicePixelRatio || 1)
+function Pages(props: Props) {
+  const saved = props.state.value.story
+  const pages = props.pages.all().sort((a, b) => a.order - b.order)
+  const findsOf = (id: string) => props.finds.all().filter((f) => f.page === id)
+  const gotOf = (id: string) => findsOf(id).filter((f) => saved.finds.includes(f.id)).length
+  const lines = pages.map((p): Line => ({
+    id: p.id,
+    icon: p.icon,
+    name: t(p.title),
+    mark: saved.pages.includes(p.id) && <ui.Icon name="check" size={22} />,
+    value: gotOf(p.id) / Math.max(1, findsOf(p.id).length),
+    count: `${gotOf(p.id)}/${findsOf(p.id).length}`,
+  }))
   return (
-    <canvas
-      ref={ref}
-      width={size * ratio}
-      height={size * ratio}
-      style={{ width: `${size}px`, height: `${size}px`, borderRadius: '18px', boxShadow: 'inset 0 0 0 3px #fffaf0', flex: '0 0 auto' }}
-    />
+    <Chosen label={t('lh.pages')} lines={lines} start={pages.find((p) => !saved.pages.includes(p.id))?.id}>
+      {(id) => {
+        const page = props.pages.get(id)!
+        const here = findsOf(id)
+        const got = gotOf(id)
+        return (
+          <>
+            <ui.Frame flush grow={1.35}>
+              <PageMap {...props} here={here} />
+            </ui.Frame>
+            <ui.Frame sunk grow={1.2}>
+              <ui.Reading picture={<ui.Icon name={page.icon} size={56} />} name={t(page.title)} note={t(page.text)}>
+                {here.map((f, i) =>
+                  saved.finds.includes(f.id) ? (
+                    <ui.Step key={f.id} state="done" name={t(f.title)} note={t(f.note)} />
+                  ) : (
+                    <ui.Step key={f.id} state="later" mark={i + 1} name="???" />
+                  ),
+                )}
+                {!got && <small>{t('lh.page.unknown')}</small>}
+                {props.opened('hints') && got < here.length && <small>{t('lh.page.hint')}</small>}
+                {page.reward && <ui.Facts items={[[saved.pages.includes(id) ? 'check' : 'gift', t('lh.reward', { what: props.rewardText(page.reward) })]]} />}
+              </ui.Reading>
+            </ui.Frame>
+          </>
+        )
+      }}
+    </Chosen>
+  )
+}
+
+/** The chapters of the finale and the steps to each. Steps of the chapters after the next one are not shown yet. */
+export function FinalePanel({ finale, told }: { finale: LighthouseFinale; told: boolean }) {
+  const chapters = finale.chapters()
+  const next = chapters.findIndex((c) => !c.open)
+  const progress = ({ state: { steps, optional } }: FinaleChapterView) => {
+    const must = steps.filter((s) => !s.optional)
+    return { have: must.filter((s) => s.done).length + Math.min(optional.done, optional.need), need: must.length + optional.need }
+  }
+  const lines = chapters.map((c, i): Line => {
+    const { have, need } = progress(c)
+    return {
+      id: c.id,
+      icon: 'lighthouse',
+      name: t('lh.chapter', { n: i + 1, title: t(c.title) }),
+      mark: c.open && <ui.Icon name="check" size={22} />,
+      value: c.open ? 1 : have / need,
+      count: c.open ? undefined : `${have}/${need}`,
+      dim: !c.open && i > next,
+    }
+  })
+  return (
+    <Chosen label={t('lh.finale')} lines={lines} start={chapters[next]?.id}>
+      {(id) => {
+        const c = chapters.find((x) => x.id === id)!
+        const step = (s: (typeof c.state.steps)[number]) => (
+          <ui.Step
+            key={`${s.metric}${s.optional ? '?' : ''}`}
+            state={s.done ? 'done' : 'now'}
+            mark={<ui.Icon name={PATH_ICON[s.path]} size={20} />}
+            name={t(s.text, { count: s.count })}
+            value={s.done || s.count < 2 ? undefined : s.have / s.count}
+            count={s.done ? undefined : t('lh.finale.have', { have: s.have })}
+          />
+        )
+        const steps = () => (
+          <>
+            {c.state.steps.filter((s) => !s.optional).map(step)}
+            {c.state.optional.need > 0 && <b>{t('lh.finale.choice', { need: c.state.optional.need })}</b>}
+            {c.state.steps.filter((s) => s.optional).map(step)}
+            {c.state.ready && <ui.Facts items={[['star', t('lh.finale.ready')]]} />}
+          </>
+        )
+        const shown = next < 0 || chapters.indexOf(c) <= next
+        return (
+          <ui.Frame sunk grow={1.5}>
+            <ui.Reading picture={<ui.Icon name="lighthouse" size={72} />} name={t(c.title)} note={t(told ? 'lh.finale.about' : 'lh.finale.later')}>
+              {c.open ? <ui.Facts items={[['check', t('lh.finale.open')]]} /> : shown ? steps() : <ui.Facts items={[['lock', t('lh.finale.after')]]} />}
+            </ui.Reading>
+          </ui.Frame>
+        )
+      }}
+    </Chosen>
   )
 }

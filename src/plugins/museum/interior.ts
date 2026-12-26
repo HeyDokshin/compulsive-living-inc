@@ -44,6 +44,8 @@ export interface Hall {
   setTalking(on: boolean): void
   /** The curator's rig, while the lobby is built. */
   curator(): Obj | null
+  /** The rig she is made of. */
+  curatorModel(): string
 }
 
 /** Where (x, z) is in a list of cells, -1 if nowhere (no closure: asked every frame). */
@@ -353,5 +355,6 @@ export function setupHall(
     },
     setTalking: (on) => void (talking = on),
     curator: () => stuff?.curator ?? null,
+    curatorModel: () => layout(HALL_ID)!.curator,
   }
 }

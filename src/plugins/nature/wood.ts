@@ -71,7 +71,7 @@ export function setupWood(api: PluginApi, cfg: Config, on: { size: () => TreeSiz
     tool: '#core:shovels',
     entity: 'log',
     priority: 40,
-    label: 'Убрать',
+    label: 'Расчистить',
     sound: 'core:dig',
     particles: 'core:clods',
     run: (ctx) => clear(ctx.target!),

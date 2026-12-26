@@ -83,9 +83,9 @@ export class RoomTransit {
   /**
    * Go into a room (id) or back out to the island (null): the veil closes, the room's own world is
    * made (its owner builds it on `interior:changed`) or thrown away, the actor moves, and the veil
-   * opens once the new place is meshed.
+   * opens once the new place is meshed. `out`: where on the island they come out of the room (else where they went in).
    */
-  async change(actor: Entity, id: string | null, at?: Place): Promise<void> {
+  async change(actor: Entity, id: string | null, at?: Place, out?: Place): Promise<void> {
     if (this.moving || !actor.transform || id === this.interiors.current) return
     this.moving = true
     const c = this.game.engineConfig.interior
@@ -96,14 +96,14 @@ export class RoomTransit {
       veiled = true
       await this.game.ui.veil(
         id ? t(room?.name ?? 'Помещение') : this.game.sessions.session.name || t('Остров'),
-        id ? (room?.icon ?? '🚪') : '🏝️',
+        id ? (room?.icon ?? 'door') : 'island',
         c.veilIn * 1000,
         wait * 1000,
       )
       this.game.renderer.held = true
       if (id) {
         const t = actor.transform
-        this.interiors.enter(id, { x: t.x, y: t.y, z: t.z, rotY: t.rotY })
+        this.interiors.enter(id, { x: t.x, y: t.y, z: t.z, rotY: t.rotY }, out)
         this.openSpace(id)
         if (at) this.moveActor(actor, at)
       } else {

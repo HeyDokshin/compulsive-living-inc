@@ -11,28 +11,29 @@ export class KitchenStovePage extends WindowPage {
   readonly tastingsTab: Locator
   readonly ordersTab: Locator
   readonly cookButton: Locator
-  /** One per open errand, in the board's order. */
-  readonly giveButtons: Locator
-  /** One per tasting not held yet, in the page's order. */
-  readonly bringButtons: Locator
-  /** One per season's table open now and not filled yet. */
-  readonly handButtons: Locator
+  /** The errands, tastings or seasons' tables of the open page, in its order; the chosen one is large beside them. */
+  readonly rows: Locator
+  readonly giveButton: Locator
+  readonly bringButton: Locator
+  readonly handButton: Locator
 
   constructor(page: Page) {
     super(page, 'kitchen:stove', 'Общая кухня')
-    this.cookTab = this.dialog.getByRole('tab', { name: '🍳 Готовить', exact: true })
-    this.errandsTab = this.dialog.getByRole('tab', { name: '📌 Поручения', exact: true })
-    this.tastingsTab = this.dialog.getByRole('tab', { name: '🍽 Дегустации', exact: true })
-    this.ordersTab = this.dialog.getByRole('tab', { name: '🧺 Сезонный стол', exact: true })
-    this.cookButton = this.dialog.getByRole('button', { name: 'Приготовить', exact: true })
-    this.giveButtons = this.dialog.getByRole('button', { name: 'Отдать', exact: true })
-    this.bringButtons = this.dialog.getByRole('button', { name: 'Принести', exact: true })
-    this.handButtons = this.dialog.getByRole('button', { name: 'Отдать, что есть', exact: true })
+    this.cookTab = this.dialog.getByRole('tab', { name: 'Готовить', exact: true })
+    this.errandsTab = this.dialog.getByRole('tab', { name: 'Поручения', exact: true })
+    this.tastingsTab = this.dialog.getByRole('tab', { name: 'Дегустации', exact: true })
+    this.ordersTab = this.dialog.getByRole('tab', { name: 'Сезонный стол', exact: true })
+    this.cookButton = this.action('Приготовить')
+    this.rows = this.dialog.locator('.cl-cells')
+    const large = this.dialog.locator('.cl-look')
+    this.giveButton = large.getByRole('button', { name: 'Отдать', exact: true })
+    this.bringButton = large.getByRole('button', { name: 'Принести', exact: true })
+    this.handButton = large.getByRole('button', { name: 'Отдать, что есть', exact: true })
   }
 
   /** A known dish in the grid of the cooking page, by its name. */
   dish(name: string): Locator {
-    return this.dialog.getByRole('button', { name, exact: true })
+    return this.thing(name)
   }
 
   async openCooking(): Promise<void> {
@@ -62,17 +63,20 @@ export class KitchenStovePage extends WindowPage {
 
   async giveForErrand(row = 0): Promise<void> {
     await this.errandsTab.click()
-    await this.giveButtons.nth(row).click()
+    await this.rows.nth(row).hover()
+    await this.giveButton.click()
   }
 
   async bringToTasting(row = 0): Promise<void> {
     await this.tastingsTab.click()
-    await this.bringButtons.nth(row).click()
+    await this.rows.nth(row).hover()
+    await this.bringButton.click()
   }
 
   async handToSeasonTable(row = 0): Promise<void> {
     await this.ordersTab.click()
-    await this.handButtons.nth(row).click()
+    await this.rows.nth(row).hover()
+    await this.handButton.click()
   }
 
   override async assertOpen(): Promise<void> {
@@ -109,14 +113,14 @@ export class KitchenStovePage extends WindowPage {
   }
 
   async assertCanCook(): Promise<void> {
-    await expect(this.cookButton, 'the pockets should hold everything the dish takes').toBeEnabled()
+    await expect(this.cookButton, 'the pockets should hold everything the dish takes').toBeVisible()
   }
 
   async assertCannotCook(): Promise<void> {
-    await expect(this.cookButton, 'the dish should lack something from the pockets').toBeDisabled()
+    await expect(this.cookButton, 'the dish should lack something from the pockets').toBeHidden()
   }
 
   async assertOpenErrands(count: number): Promise<void> {
-    await expect(this.giveButtons, `the board should hold ${count} open errands`).toHaveCount(count)
+    await expect(this.rows, `the board should hold ${count} open errands`).toHaveCount(count)
   }
 }

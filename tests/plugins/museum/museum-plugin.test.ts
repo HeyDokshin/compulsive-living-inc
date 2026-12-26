@@ -15,7 +15,8 @@ import { KeepsakeSchema } from '../../../src/plugins/museum/keepsakes'
 import { ResearchChainSchema } from '../../../src/plugins/museum/research'
 import '../../../src/plugins/museum/strings'
 import type { Entity } from '../../../src/sdk'
-import { button, mount, walk } from '../../helpers/component'
+import type { Section } from '../../../src/plugins/museum/sections'
+import { mount, walk } from '../../helpers/component'
 import { repoJson5 } from '../../helpers/content'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 import { hallPlan, reach } from '../../helpers/museum'
@@ -62,6 +63,7 @@ function withMuseum() {
   const wallet = { bells: 0, add: (n: number) => void (wallet.bells += n) }
   const expeditions = { arrived: [] as string[], notes: [] as string[], finished: [] as string[] }
   const given: string[] = []
+  const pocket: Array<{ id: string; count: number }> = []
   const save = { hasData: false, register: (s: Saver, key = '') => void (savers[key] = s) }
   const byId = new Map(SPECIES.map((s) => [s.id, s]))
   Object.assign(g.api.world as object, { height: 16, ground: 4, setBlock: () => {} })
@@ -98,7 +100,7 @@ function withMuseum() {
     remove: () => 1,
     add: (_a: Entity, id: string) => (given.push(id), 0),
     count: () => 0,
-    of: () => ({ slots: [] }),
+    of: () => ({ slots: pocket }),
     version: { value: 0 },
   }
   g.services['economy:wallet'] = wallet
@@ -137,13 +139,15 @@ function withMuseum() {
       }
       throw new Error(`no answer "${label}"`)
     }
-    return { ...view, choose }
+    /** The page of the desk that is open: what is on it, and what can be done with the first of it. */
+    const page = () => [...walk(view.render())].find((v) => v.props.section)!.props.section as Section
+    return { ...view, choose, page }
   }
   /** So many frames of the hall. */
   const frames = (n = 1) => {
     for (let i = 0; i < n; i++) for (const id of ['hallDoor', 'hall']) systems.get(id)!(1 / 60)
   }
-  return { ...g, savers, save, scene, interiors, gone, drawn, frames, wallet, expeditions, given, player, desk, curator, reload }
+  return { ...g, savers, save, scene, interiors, gone, drawn, frames, wallet, expeditions, given, pocket, player, desk, curator, reload }
 }
 
 type Desk = {
@@ -354,7 +358,8 @@ describe('past festivals in the archive (stage 34)', () => {
       active: () => (fake.state === 'memory' ? { arc: WINTER, step: fake.step, activities: [] } : null),
       remember: (id: string) => (calls.push(`remember ${id}`), (fake.state = 'memory'), true),
       progress: () => 0,
-      wanted: () => (fake.step ? { what: 'древесина', left: 6, have: 6 } : null),
+      wants: null as object | null,
+      wanted: () => fake.wants,
       deliver: (id: string) => (calls.push(`deliver ${id}`), 6),
       track: (kind: string, _by?: number, match?: (p: object) => boolean) => void calls.push(`track ${kind} ${match?.({ place: 'museum' })}`),
     }
@@ -378,14 +383,21 @@ describe('past festivals in the archive (stage 34)', () => {
     const { fake, calls } = festivals(g, 'missed')
     const view = g.curator()
     view.choose('Праздники')
-    button(view.render(), 'Пройти по памяти')()
+    const use = () => view.page().entries[0]!.use
+    expect(use()!.label).toBe('Пройти по памяти')
+    use()!.run()
     expect(calls).toEqual([`remember ${WINTER}`])
     // being remembered: no such button any more; the step that asks for things is handed over here
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
+    fake.step = null
+    fake.wants = null
+    expect(use()).toBeUndefined()
+    fake.wants = { what: 'древесина', left: 6, have: 6 }
     fake.step = { id: 'festivals:wl_materials', title: 'Принести древесину', track: 'deliver', count: 6 }
-    button(view.render(), 'Отдать')()
+    expect(use()!.label).toContain('Отдать')
+    use()!.run()
     expect(calls).toEqual([`remember ${WINTER}`, `deliver ${WINTER}`])
     // a step that needed the plaza is read about in the archive instead
+    fake.wants = null
     fake.step = {
       id: 'festivals:wl_big_lantern',
       title: 'Зажечь фонарь',
@@ -393,7 +405,8 @@ describe('past festivals in the archive (stage 34)', () => {
       count: 1,
       memory: { track: 'visit', params: { place: 'museum' }, count: 1 },
     }
-    button(view.render(), 'Прочитать')()
+    expect(use()!.label).toContain('Прочитать')
+    use()!.run()
     expect(calls[2]).toBe('track visit true')
   })
 
@@ -402,11 +415,27 @@ describe('past festivals in the archive (stage 34)', () => {
     const { fake } = festivals(g, 'finished')
     const view = g.curator()
     view.choose('Праздники')
-    const said = [...walk(view.render())].map((v) => (typeof v.props.children === 'string' ? v.props.children : '')).join(' ')
-    expect(said).toContain('Подготовка → Вечер огней → Наутро')
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
+    const parts = [...walk(view.page().entries[0]!.about)].filter((v) => v.props.state === 'done').map((v) => v.props.name)
+    expect(parts).toEqual(['Подготовка', 'Вечер огней', 'Наутро'])
+    expect(view.page().entries[0]!.use).toBeUndefined()
     fake.state = 'live'
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
+    expect(view.page().entries[0]!.use).toBeUndefined()
+  })
+})
+
+describe('giving finds at the desk', () => {
+  it('gives one, then all the rest at once, and the talk goes on', () => {
+    const g = withMuseum()
+    const three = species('fish', 3)
+    g.pocket.push(...three.map((id) => ({ id, count: 1 })))
+    const view = g.curator()
+    view.choose('Подарить находку')
+    expect(view.page().entries.map((e) => e.id)).toEqual(three)
+    view.page().entries[1]!.use!.run()
+    expect(view.page().entries.map((e) => e.id)).toEqual([three[0], three[2]])
+    view.page().also!(view.page().entries[0]!)!.run()
+    expect([...walk(view.render())].some((v) => v.props.section)).toBe(false)
+    expect(three.every((id) => (g.services['museum:donations'] as { has(id: string): boolean }).has(id))).toBe(true)
   })
 })
 

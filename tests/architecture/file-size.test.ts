@@ -14,20 +14,18 @@ const STEP = 50
  * beside it), then lower its ceiling or take it off the list. Nothing new is added here.
  */
 const KNOWN: Record<string, number> = {
-  'src/engine/ui/UiHost.tsx': 700,
   'src/plugins/decor/index.ts': 950,
-  'src/plugins/expeditions/index.tsx': 900,
+  'src/plugins/expeditions/index.tsx': 800,
   'src/plugins/fishing/index.ts': 1000,
-  'src/plugins/house/index.tsx': 940,
+  'src/plugins/house/index.tsx': 935,
   'src/plugins/lighthouse/index.tsx': 700,
   'src/plugins/player/index.tsx': 850,
   'src/plugins/stories/index.tsx': 1000,
-  'src/plugins/wardrobe/index.tsx': 650,
 }
 
 /** What the list held when it was last made shorter: the files on it, and their ceilings added up. Both only go down. */
-const LISTED = 9
-const CEILINGS = 7690
+const LISTED = 7
+const CEILINGS = 6235
 
 describe('file size', () => {
   const sizes = new Map<string, number>()

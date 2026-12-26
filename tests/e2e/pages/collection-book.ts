@@ -1,6 +1,6 @@
 /**
  * The encyclopedia as a player leafs through it: a tab for each kind of find (with how many are found), a
- * grid of entries — a found one is named, one not found yet is `???` — and a note about the chosen entry.
+ * grid of tiles — a found one is named, one not found yet is `???` and an outline — and the chosen one large.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
@@ -15,6 +15,8 @@ export class CollectionBookPage extends WindowPage {
   readonly fossilTab: Locator
   readonly mineralTab: Locator
   readonly unknownEntries: Locator
+  /** Only those that can be met now, and back to all. */
+  readonly onlyNowButton: Locator
 
   constructor(page: Page) {
     super(page, 'collection:book', 'Энциклопедия')
@@ -22,7 +24,8 @@ export class CollectionBookPage extends WindowPage {
     this.bugTab = this.kindTab('bug')
     this.fossilTab = this.kindTab('fossil')
     this.mineralTab = this.kindTab('mineral')
-    this.unknownEntries = this.dialog.getByRole('button', { name: '???', exact: true })
+    this.unknownEntries = this.dialog.getByRole('button', { name: /^\?\?\?/ })
+    this.onlyNowButton = this.dialog.getByRole('button', { name: 'Кто водится сейчас', exact: true })
   }
 
   kindTab(kind: CollectionKind): Locator {
@@ -30,7 +33,8 @@ export class CollectionBookPage extends WindowPage {
   }
 
   entry(name: string): Locator {
-    return this.dialog.getByRole('button', { name, exact: true })
+    // (its tick «В музее» is read with its name)
+    return this.dialog.getByRole('button', { name: new RegExp(`^${name}(?![а-яё ])`, 'i') })
   }
 
   async showKind(kind: CollectionKind): Promise<void> {

@@ -458,7 +458,7 @@ export default definePlugin({
       'hud.bottomRight',
       () =>
         showModes.value || why.value ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '16px' }}>
             {why.value ? <ui.Pill>{why.value}</ui.Pill> : null}
             {showModes.value ? (
               <ui.Modes items={modes} value={mode.value} onPick={(id) => isTerraform(id) && setMode(id)} hint={api.input.keyLabel(modeKey)} />

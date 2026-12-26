@@ -5,6 +5,7 @@
 import { expect, test as base, type Page } from '@playwright/test'
 import { BalloonsRecoveryPage } from './balloons-recovery'
 import { BottlesRecoveryPage } from './bottles-recovery'
+import { CalendarMonthPage } from './calendar-month'
 import { CollectionBookPage } from './collection-book'
 import { CollectionFishCatchPage } from './collection-fish-catch'
 import { CraftingBenchPage } from './crafting-bench'
@@ -29,6 +30,7 @@ import { PhonePhonePage } from './phone-phone'
 import { PlayerChoicePage } from './player-choice'
 import { ProjectsProjectPage } from './projects-project'
 import { QuestsBoardPage } from './quests-board'
+import { QuestsMilestonesPage } from './quests-milestones'
 import { ShopCounterPage } from './shop-counter'
 import { StorageChestPage } from './storage-chest'
 import { StoriesJournalPage } from './stories-journal'
@@ -41,6 +43,7 @@ import { WorkshopsStudioPage } from './workshops-studio'
 export interface Pages {
   balloonsRecoveryPage: BalloonsRecoveryPage
   bottlesRecoveryPage: BottlesRecoveryPage
+  calendarMonthPage: CalendarMonthPage
   collectionBookPage: CollectionBookPage
   collectionFishCatchPage: CollectionFishCatchPage
   craftingBenchPage: CraftingBenchPage
@@ -65,6 +68,7 @@ export interface Pages {
   playerChoicePage: PlayerChoicePage
   projectsProjectPage: ProjectsProjectPage
   questsBoardPage: QuestsBoardPage
+  questsMilestonesPage: QuestsMilestonesPage
   shopCounterPage: ShopCounterPage
   storageChestPage: StorageChestPage
   storiesJournalPage: StoriesJournalPage
@@ -84,6 +88,7 @@ const make =
 export const test = base.extend<Pages>({
   balloonsRecoveryPage: make(BalloonsRecoveryPage),
   bottlesRecoveryPage: make(BottlesRecoveryPage),
+  calendarMonthPage: make(CalendarMonthPage),
   collectionBookPage: make(CollectionBookPage),
   collectionFishCatchPage: make(CollectionFishCatchPage),
   craftingBenchPage: make(CraftingBenchPage),
@@ -108,6 +113,7 @@ export const test = base.extend<Pages>({
   playerChoicePage: make(PlayerChoicePage),
   projectsProjectPage: make(ProjectsProjectPage),
   questsBoardPage: make(QuestsBoardPage),
+  questsMilestonesPage: make(QuestsMilestonesPage),
   shopCounterPage: make(ShopCounterPage),
   storageChestPage: make(StorageChestPage),
   storiesJournalPage: make(StoriesJournalPage),

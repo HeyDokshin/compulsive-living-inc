@@ -3,6 +3,8 @@ import { setLocale, type Locale } from '../i18n/i18n'
 import { uiPrefs } from '../ui/prefs'
 import { fitUiScale, uiScale, type UiScale } from '../ui/scale'
 import { createLogger } from '../util/log'
+import { deviceOf, type DeviceInfo } from './device'
+import { GLASS_LOOKS, type GlassChoice } from './glassLooks'
 
 const log = createLogger('settings')
 const KEY = 'cl-settings'
@@ -28,6 +30,8 @@ export interface UserSettings {
   cameraShake: boolean
   /** Size of the whole interface: 1 — as drawn, 'auto' — by the window. */
   uiScale: UiScale
+  /** How much is seen through the interface's glass. */
+  glass: GlassChoice
   /** Dialogue text at once instead of letter by letter. */
   instantText: boolean
   /** UI & content language (Stage 17). */
@@ -57,13 +61,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   showFps: false,
   cameraShake: true,
   uiScale: 'auto',
+  glass: 'frosted',
   instantText: false,
   locale: 'ru',
   bindings: {},
   options: {},
   graphics: {},
   dynamicResolution: false,
-  revision: 2,
+  revision: 3,
 }
 
 /** Engine config values per quality level (paths in config · engine). */
@@ -452,16 +457,6 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   return values
 }
 
-/** What the device can do, for picking a level on 'auto'. */
-export interface DeviceInfo {
-  /** Half-float render targets (the HDR picture). */
-  hdr: boolean
-  /** A coarse pointer (a phone, a tablet). */
-  touch: boolean
-  /** A software renderer (no GPU). */
-  software: boolean
-}
-
 /** The least 'auto' goes down to on this device: without a GPU or HDR anything, otherwise a picture with light and shadows. */
 export function autoFloor(device: DeviceInfo): Quality {
   return !device.hdr || device.software || device.touch ? 'low' : 'medium'
@@ -487,22 +482,6 @@ export function lowerQuality(q: Quality): Quality | null {
 /** The device as the renderer sees it. */
 export function deviceInfo(game: Game): DeviceInfo {
   return deviceOf(game.renderer.renderer.getContext())
-}
-
-/** The device as a WebGL context sees it. */
-function deviceOf(gl: WebGLRenderingContext | WebGL2RenderingContext): DeviceInfo {
-  let name = ''
-  try {
-    const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
-  } catch {
-    // no name: assume a GPU
-  }
-  return {
-    hdr: !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float')),
-    touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
-    software: /swiftshader|llvmpipe|softpipe|basic render/i.test(name),
-  }
 }
 
 /** Will the game start with post effects, at the level these settings give on this device? */
@@ -539,6 +518,8 @@ export function readSettings(stored: Record<string, unknown>): UserSettings {
   }
   // …and before revision 2 the interface's size was 1 for everyone who had not chosen another
   if ((saved.revision ?? 0) < 2 && saved.uiScale === 1) delete saved.uiScale
+  // …and before revision 3 there was one glass for all: what may stand under that name was not chosen here
+  if ((saved.revision ?? 0) < 3 || !Object.hasOwn(GLASS_LOOKS, saved.glass ?? '')) delete saved.glass
   return { ...DEFAULT_SETTINGS, ...saved, revision: DEFAULT_SETTINGS.revision }
 }
 
@@ -566,6 +547,7 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
     const level = resolveQuality(s, deviceInfo(game))
     game.config.setMany('engine', {
       ...effectiveValues(level, s.graphics ?? {}),
+      ...GLASS_LOOKS[s.glass],
       'fx.dynamic.enabled': s.dynamicResolution,
       'audio.master': s.master,
       'audio.sfx': s.sfx,

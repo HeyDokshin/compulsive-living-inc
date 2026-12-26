@@ -9,7 +9,7 @@
  * Other plugins (the neighbours' stories) join in through `villagers:bond` and the `villagers:*` hooks.
  */
 import { knockAnswer } from './knock'
-import { definePlugin, signal, t, z, type Entity, type Signal } from '@sdk'
+import { definePlugin, phrase, signal, t, z, type Entity, type Signal } from '@sdk'
 import { firstNeighbours, nextArrival } from './arrivals'
 import { noTourists } from './tourism'
 import { setupOffice } from './office'
@@ -26,6 +26,7 @@ import { readyProps } from './ready'
 import { defineRegistries } from './registries'
 import { giftOf, rollsFor } from './rolls'
 import { setupRoutine } from './routine'
+import { setupDays } from './days'
 import { befriend, endings, hearts } from './talk'
 import { Talk } from './talkUi'
 import type { Memory, Resident, VillagerDef, VillagerState } from './types'
@@ -56,6 +57,7 @@ export default definePlugin({
     'minimap',
     'doors',
     'rating',
+    'calendar',
   ],
 
   setup(api) {
@@ -103,8 +105,8 @@ export default definePlugin({
         if (pieces.has(photoId(v))) continue
         pieces.register({
           id: photoId(v),
-          name: `Фото: ${v.name}`,
-          description: `${v.name} подарил${v.she ? 'а' : ''} на память.`,
+          name: phrase(() => t('Фото: {name}', { name: t(v.name) })),
+          description: phrase(() => t('{name} подарил{a} на память.', { name: t(v.name), ...endings(v.she) })),
           model: 'villagers:photo',
           price: 0,
           stack: 1,
@@ -144,7 +146,7 @@ export default definePlugin({
       of: 'villagerHome',
       named: true,
     })
-    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
+    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody } = setupBodies(api, {
       cfg,
       defs,
       outfits,
@@ -200,7 +202,10 @@ export default definePlugin({
       delete state.value.past[v.id]
       wakeUp(v.id)
       if (!quiet) {
-        state.value.news = [...state.value.news, `К нам переехал${v.she ? 'а' : ''} ${v.name} (${v.animal})! Загляните познакомиться.`]
+        state.value.news = [
+          ...state.value.news,
+          phrase(() => t('К нам переехал{a} {name} ({animal})! Загляните познакомиться.', { name: t(v.name), animal: t(v.animal), ...endings(v.she) })),
+        ]
         api.ui.notify(t('На остров переехал{a} {name}!', { ...endings(v.she), name: t(v.name) }), { icon: '🏡' })
       }
       touch()
@@ -235,7 +240,8 @@ export default definePlugin({
       // the place stays free for a while: time to ask a tourist to stay
       if (state.value.nextArrival >= 0) state.value.nextArrival = Math.max(state.value.nextArrival, api.time.dayIndex + cfg.vacancyDays)
       delete state.value.residents[id]
-      if (v) state.value.news = [...state.value.news, `${v.name} переехал${v.she ? 'а' : ''} на другой остров. Будем скучать!`]
+      if (v)
+        state.value.news = [...state.value.news, phrase(() => t('{name} переехал{a} на другой остров. Будем скучать!', { name: t(v.name), ...endings(v.she) }))]
       touch()
       api.events.emit('villagers:movedOut', { id })
     }
@@ -288,6 +294,25 @@ export default definePlugin({
       brains.clear()
     })
 
+    /** Those one of whom moves in when the day for it comes. */
+    const nextOnes = () => {
+      const living = Object.keys(state.value.residents)
+      const first = firstOnes()
+      const firstIds = api.hooks.run('villagers:first', [], NO_CTX)
+      const others = newcomers().filter((v) => !firstIds.includes(v.id))
+      const firstHere = living.filter((id) => firstIds.includes(id)).length
+      const turn = nextArrival({
+        firstHere,
+        othersHere: living.length - firstHere,
+        firstWaiting: first.length,
+        // (with tourists about, the others move in when asked to)
+        othersWaiting: tourists.active() ? 0 : others.length,
+        room: living.length < cfg.maxResidents,
+        firstOverLimit: cfg.firstOverLimit && living.length < cfg.mostResidents,
+      })
+      return turn === 'first' ? first : turn === 'other' ? others : []
+    }
+
     // Days go by: newcomers, leavers.
     api.events.on('time:day', ({ dayIndex, catchUp }) => {
       const st = state.value
@@ -300,20 +325,7 @@ export default definePlugin({
       morningPost()
       const living = Object.entries(st.residents)
       if (state.value.nextArrival >= 0 && dayIndex >= state.value.nextArrival) {
-        const first = firstOnes()
-        const firstIds = api.hooks.run('villagers:first', [], NO_CTX)
-        const others = newcomers().filter((v) => !firstIds.includes(v.id))
-        const firstHere = living.filter(([id]) => firstIds.includes(id)).length
-        const turn = nextArrival({
-          firstHere,
-          othersHere: living.length - firstHere,
-          firstWaiting: first.length,
-          // (with tourists about, the others move in when asked to)
-          othersWaiting: tourists.active() ? 0 : others.length,
-          room: living.length < cfg.maxResidents,
-          firstOverLimit: cfg.firstOverLimit && living.length < cfg.mostResidents,
-        })
-        const all = turn === 'first' ? first : turn === 'other' ? others : []
+        const all = nextOnes()
         const skinned = all.filter((v) => v.skin)
         const from = skinned.length ? skinned : all
         const v = from[Math.floor(api.random() * from.length)]
@@ -446,7 +458,6 @@ export default definePlugin({
       get title() {
         return t('Разговор')
       },
-      backdrop: 'clear',
       align: 'bottom',
       component: () => (
         <Talk
@@ -483,6 +494,10 @@ export default definePlugin({
       letterText,
       voice,
       ids: () => Object.keys(state.value.residents),
+      face: (id, px) => {
+        const v = defs.get(id)
+        return v ? api.ui.portrait(modelOf(v), { px }) : Promise.resolve('')
+      },
       body: npcOf,
       respond: (id, fit) => {
         const r = resident(id)
@@ -570,6 +585,7 @@ export default definePlugin({
       moveIn,
       voice,
     })
+    setupDays(api, { defs, state, expected: () => nextOnes().length > 0, tourists: tourists.active, stay: cfg.tourists.stay })
   },
 })
 

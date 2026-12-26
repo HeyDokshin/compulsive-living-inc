@@ -13,6 +13,8 @@ export function PadKeyboard({ field, onDone }: { field: HTMLInputElement; onDone
   const [text, setText] = useState(field.value)
   const [lang, setLang] = useState<keyof typeof LAYOUTS>(locale.value)
   const [big, setBig] = useState(!field.value)
+  /** A date, a number: no letters go into it. */
+  const digits = field.type === 'date' || /numeric|decimal/.test(field.inputMode)
   const put = (value: string) => {
     setText(value)
     field.value = value
@@ -34,21 +36,26 @@ export function PadKeyboard({ field, onDone }: { field: HTMLInputElement; onDone
         <i />
       </div>
       <div class="cl-padkeys-row">{[...DIGITS].map(key)}</div>
-      {LAYOUTS[lang].map((row) => (
-        <div class="cl-padkeys-row" key={row}>
-          {[...row].map(key)}
-        </div>
-      ))}
+      {!digits &&
+        LAYOUTS[lang].map((row) => (
+          <div class="cl-padkeys-row" key={row}>
+            {[...row].map(key)}
+          </div>
+        ))}
       <div class="cl-padkeys-row">
-        <button type="button" class="cl-padkey wide" aria-pressed={big} onClick={() => setBig(!big)}>
-          ⇧
-        </button>
-        <button type="button" class="cl-padkey wide" onClick={() => setLang(lang === 'ru' ? 'en' : 'ru')}>
-          {lang === 'ru' ? 'ABC' : 'АБВ'}
-        </button>
-        <button type="button" class="cl-padkey space" aria-label={t('Пробел')} onClick={() => put(typed(text, ' ', field.maxLength))}>
-          ␣
-        </button>
+        {!digits && (
+          <>
+            <button type="button" class="cl-padkey wide" aria-pressed={big} onClick={() => setBig(!big)}>
+              ⇧
+            </button>
+            <button type="button" class="cl-padkey wide" onClick={() => setLang(lang === 'ru' ? 'en' : 'ru')}>
+              {lang === 'ru' ? 'ABC' : 'АБВ'}
+            </button>
+            <button type="button" class="cl-padkey space" aria-label={t('Пробел')} onClick={() => put(typed(text, ' ', field.maxLength))}>
+              ␣
+            </button>
+          </>
+        )}
         <button type="button" class="cl-padkey wide" aria-label={t('Стереть')} data-pad-erase onClick={() => put([...text].slice(0, -1).join(''))}>
           ⌫
         </button>

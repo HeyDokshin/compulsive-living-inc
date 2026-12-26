@@ -1,14 +1,15 @@
 /**
- * The atelier: who one is on the island. Four pages — me, hair, face, clothes — of chips and color swatches,
- * and under them the buttons that turn the character, dress it at random, and say it is done. While the
- * character of a new island is being made the window has no cross and no name field, and its last button
- * reads «Это я!».
+ * The atelier: who one is on the island. Four pages — the look, hair, face, clothes — each of sections of pictures
+ * (a press puts it on) and dabs of colour; under the sheet: turn the character, somebody at random, take back.
+ * While the character of a new island is being made the window cannot be closed and has no name field, and its last
+ * action reads «Это я!».
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
 
-export type WardrobePage = 'Я' | 'Причёска' | 'Лицо' | 'Одежда'
-export type Garment = 'Верх' | 'Пальто' | 'Брюки' | 'Обувь' | 'Сумка' | 'Шарф' | 'Шапка' | 'Очки'
+export type WardrobePage = 'Облик' | 'Причёска' | 'Лицо' | 'Одежда'
+export type WardrobeSection =
+  'Стрижка' | 'Головной убор' | 'Усы и борода' | 'Глаза' | 'Черты' | 'Очки' | 'Кожа' | 'Верх' | 'Пальто' | 'Шарф' | 'Сумка' | 'Брюки' | 'Обувь'
 export type Weave = 'Гладь' | 'Рубчик' | 'Саржа' | 'Рогожка'
 
 export class WardrobeEditorPage extends WindowPage {
@@ -18,40 +19,36 @@ export class WardrobeEditorPage extends WindowPage {
   readonly faceTab: Locator
   readonly clothesTab: Locator
   readonly nameInput: Locator
-  readonly editableOutfitButton: Locator
-  readonly garmentSelect: Locator
+  readonly clothButton: Locator
   readonly originalFabricButton: Locator
   readonly turnLeftButton: Locator
   readonly turnRightButton: Locator
   readonly randomizeButton: Locator
-  readonly finishButton: Locator
+  readonly undoButton: Locator
   readonly thatsMeButton: Locator
-  readonly doneButton: Locator
 
   constructor(page: Page) {
     super(page, 'wardrobe:editor', 'Ателье')
     this.pages = this.dialog.getByRole('tablist')
-    this.meTab = this.pages.getByRole('tab', { name: 'Я', exact: true })
+    this.meTab = this.pages.getByRole('tab', { name: 'Облик', exact: true })
     this.hairTab = this.pages.getByRole('tab', { name: 'Причёска', exact: true })
     this.faceTab = this.pages.getByRole('tab', { name: 'Лицо', exact: true })
     this.clothesTab = this.pages.getByRole('tab', { name: 'Одежда', exact: true })
     this.nameInput = this.dialog.getByRole('textbox', { name: 'Как тебя зовут?' })
-    this.editableOutfitButton = this.dialog.getByRole('button', { name: 'Перейти к раздельной одежде', exact: true })
-    this.garmentSelect = this.dialog.getByLabel('Ткань и отделка')
+    this.clothButton = this.dialog.getByRole('button', { name: 'Ткань', exact: true })
     this.originalFabricButton = this.dialog.getByRole('button', { name: 'Исходная ткань', exact: true })
-    this.turnLeftButton = this.dialog.getByRole('button', { name: '↺', exact: true })
-    this.turnRightButton = this.dialog.getByRole('button', { name: '↻', exact: true })
-    this.randomizeButton = this.dialog.getByRole('button', { name: '🎲', exact: true })
-    this.finishButton = this.dialog.getByRole('button', { name: /^(Это я!|Готово)$/ })
+    this.turnLeftButton = this.dialog.getByRole('button', { name: 'Повернуть −', exact: true })
+    this.turnRightButton = this.dialog.getByRole('button', { name: 'Повернуть +', exact: true })
+    this.randomizeButton = this.dialog.getByRole('button', { name: 'Случайно', exact: true })
+    this.undoButton = this.dialog.getByRole('button', { name: 'Отменить', exact: true })
     this.thatsMeButton = this.dialog.getByRole('button', { name: 'Это я!', exact: true })
-    this.doneButton = this.dialog.getByRole('button', { name: 'Готово', exact: true })
   }
 
   tab(name: WardrobePage): Locator {
     return this.pages.getByRole('tab', { name, exact: true })
   }
 
-  /** A chip of the open page — a ready look, a hairstyle, a hat, a kind of eyes… — by its name. */
+  /** A picture of the open section — a ready look, a hairstyle, a hat, a kind of eyes… — by its name. */
   option(name: string): Locator {
     return this.dialog.getByRole('button', { name, exact: true })
   }
@@ -83,13 +80,13 @@ export class WardrobeEditorPage extends WindowPage {
     await this.swatch(channel, color).click()
   }
 
-  async switchToEditableOutfit(): Promise<void> {
-    await this.editableOutfitButton.click()
+  async openSection(name: WardrobeSection): Promise<void> {
+    await this.dialog.getByRole('button', { name, exact: true }).click()
   }
 
-  async chooseGarment(garment: Garment): Promise<void> {
-    await this.clothesTab.click()
-    await this.garmentSelect.selectOption({ label: garment })
+  /** What the garment of the open section is made of. */
+  async openCloth(): Promise<void> {
+    await this.clothButton.click()
   }
 
   async chooseWeave(weave: Weave): Promise<void> {
@@ -116,8 +113,12 @@ export class WardrobeEditorPage extends WindowPage {
     await this.randomizeButton.click()
   }
 
+  async undo(): Promise<void> {
+    await this.undoButton.click()
+  }
+
   async finish(): Promise<void> {
-    await this.finishButton.click()
+    await this.thatsMeButton.click()
   }
 
   override async assertOpen(): Promise<void> {
@@ -126,7 +127,6 @@ export class WardrobeEditorPage extends WindowPage {
     await expect(this.turnLeftButton, 'the atelier should let the character be turned left').toBeVisible()
     await expect(this.turnRightButton, 'the atelier should let the character be turned right').toBeVisible()
     await expect(this.randomizeButton, 'the atelier should offer a look at random').toBeVisible()
-    await expect(this.finishButton, 'the atelier should have the button that ends it').toBeVisible()
   }
 
   async assertCreating(): Promise<void> {
@@ -135,8 +135,8 @@ export class WardrobeEditorPage extends WindowPage {
   }
 
   async assertEditing(): Promise<void> {
-    await expect(this.doneButton, 'a character being changed should end with «Готово»').toBeVisible()
-    await expect(this.closeButton, 'the atelier should have its cross once the character is made').toBeVisible()
+    await expect(this.thatsMeButton, 'a character made is not made again').toBeHidden()
+    await expect(this.closeButton, 'the atelier should close once the character is made').toBeVisible()
   }
 
   async assertPageOpen(name: WardrobePage): Promise<void> {
@@ -144,7 +144,7 @@ export class WardrobeEditorPage extends WindowPage {
   }
 
   async assertAllPagesOffered(): Promise<void> {
-    await expect(this.pages.getByRole('tab'), 'a character with a style of its own should have all four pages').toHaveCount(4)
+    await expect(this.pages.getByRole('tab'), 'the atelier should have all four pages').toHaveCount(4)
   }
 
   async assertName(name: string): Promise<void> {

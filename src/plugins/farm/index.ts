@@ -346,7 +346,7 @@ export default definePlugin({
           const c = crops.get(e.crop.crop)
           if (c && isRipe(c, e.crop)) n++
         }
-        return n ? { icon: '🥕', text: t('farm.daily', { count: n }), today: true } : null
+        return n ? { icon: 'carrot', text: t('farm.daily', { count: n }), today: true } : null
       },
     })
 

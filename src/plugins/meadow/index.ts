@@ -15,7 +15,7 @@
  * Weeds are the weeds plugin's entities; they are drawn here, in the same grass, wind and snow.
  * How much of it is drawn is the quality level's `vegetationDensity`, and of the grass `grassDensity` times that.
  */
-import { definePlugin, t, type Entity, type InteractionContext } from '@sdk'
+import { definePlugin, registerStrings, t, type Entity, type InteractionContext } from '@sdk'
 import { bushNear } from './bushSnow'
 import { Config } from './config'
 import { GroundReader, standing } from './ground'
@@ -29,6 +29,15 @@ import { MEADOW_MIGRATIONS, type MeadowSave } from './save'
 import { Kind, KINDS, Took } from './kinds'
 import { lawnEdges, STRIDE } from './scatter'
 import { MeadowView } from './view'
+
+registerStrings('en', {
+  'Выдернуть траву': 'Pull up the grass',
+  'Поднять ракушку': 'Pick up the shell',
+  'Поднять камешек': 'Pick up the pebble',
+  'Выкопать куст': 'Dig up the bush',
+  'Выкопать цветы': 'Dig up the flowers',
+  'Посадить куст': 'Plant the bush',
+})
 
 export { MEADOW_MIGRATIONS } from './save'
 

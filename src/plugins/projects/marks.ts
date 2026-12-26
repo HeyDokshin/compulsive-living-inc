@@ -14,7 +14,7 @@ interface Deps {
 
 export function setupMarks(api: PluginApi, { order, over, started, current, props, landmark, greenhouse }: Deps): void {
   const marks = api.findRegistry('minimap:marks')
-  const signs: Array<{ x: number; z: number }> = []
+  const signs: Array<{ x: number; z: number; label: string }> = []
   marks?.register({
     id: 'projects:sign',
     color: '#e2b27f',
@@ -26,7 +26,7 @@ export function setupMarks(api: PluginApi, { order, over, started, current, prop
       signs.length = 0
       for (const e of props) {
         const p = e.projectProp.part === 'sign' ? order().find((d) => d.id === e.projectProp.project) : undefined
-        if (p && e.transform && !over(p)) signs.push(e.transform)
+        if (p && e.transform && !over(p)) signs.push({ x: e.transform.x, z: e.transform.z, label: p.title })
       }
       return signs
     },

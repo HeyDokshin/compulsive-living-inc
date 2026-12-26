@@ -14,11 +14,12 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, registerStrings, signal, ui, z, type Cell, type Entity, type PluginApi, type InteractionButton, type WalkRules } from '@sdk'
+import { definePlugin, registerStrings, signal, z, type Cell, type Entity, type PluginApi, type InteractionButton, type WalkRules } from '@sdk'
 import { inView, spawnCell } from './spawn'
 import { Skid, SkidConfig } from './skid'
 import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
+import { Which } from './choice'
 import { Taps } from './taps'
 import { Footprints } from './footprints'
 import { Crowd, roomFor } from './crowd'
@@ -565,26 +566,14 @@ export default definePlugin({
       id: 'player:choice',
       title: 'Что сделать?',
       bare: true,
-      backdrop: 'clear',
       align: 'bottom',
       component: () => {
         const c = choice.value
-        return (
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '110px' }}>
-            {c?.options.map((o, i) => (
-              <ui.Button
-                key={o.button}
-                secondary={i > 0}
-                onClick={() => {
-                  api.ui.close()
-                  reach.begin({ x: c.x, z: c.z, button: o.button, via: c.via })
-                }}
-              >
-                {o.label}
-              </ui.Button>
-            ))}
-          </div>
-        )
+        const pick = (button: InteractionButton) => {
+          api.ui.close()
+          if (c) reach.begin({ x: c.x, z: c.z, button, via: c.via })
+        }
+        return <Which options={c?.options ?? []} onPick={pick} />
       },
     })
     /** The one action: what there is to do with the cell (a choice when there are two things). */

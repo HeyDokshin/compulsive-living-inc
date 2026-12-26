@@ -63,8 +63,9 @@ export function pickByRarity<T extends { rarity: number }>(
   return list[list.length - 1]
 }
 
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
-const month = (m: number) => t(MONTHS[m - 1]!)
+/** The months as an axis or a span of them is written. */
+export const MONTH_NAMES = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+const month = (m: number) => t(MONTH_NAMES[m - 1]!)
 
 /** "круглый год", "сен–дек", "мар–июн, сен–окт" — for the encyclopedia. */
 export function describeMonths(months: number[]): string {

@@ -1,4 +1,9 @@
 {
+  "Фото: {name}": "Photo: {name}",
+  "{name} подарил{a} на память.": "A keepsake from {name}.",
+  "К нам переехал{a} {name} ({animal})! Загляните познакомиться.": "{name} the {animal} has moved in! Drop by and say hello.",
+  "{name} переехал{a} на другой остров. Будем скучать!": "{name} has moved to another island. We will miss them!",
+  "Дом: {name}": "{name}’s house",
   "Почему не спится": "Wide Awake",
   "[sleepy] Ой… Я не сплю. Я просто медленно моргаю, ням.": "[sleepy] Oh… I’m awake. Just blinking very slowly, yum.",
   "[shy] Вообще-то это я днём медленно моргаю. А ночью… ночью я слежу, чтобы фонарь не погас.": "[shy] Well, I blink slowly during the day. At night… I make sure the lantern stays lit.",

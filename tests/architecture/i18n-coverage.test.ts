@@ -155,4 +155,10 @@ describe('English coverage', () => {
     const off = now.pairs.filter(([ru, en]) => fields(ru).join() !== fields(en).join()).map(([ru, en]) => `${ru} → ${en}`)
     expect(off).toEqual([])
   })
+
+  it('gives a Russian text one English: the dictionary is one for all, and the last to come would win', () => {
+    const said = new Map<string, Set<string>>()
+    for (const [ru, en] of now.pairs) said.set(ru, (said.get(ru) ?? new Set()).add(en))
+    expect([...said].filter(([, en]) => en.size > 1).map(([ru, en]) => `${ru} → ${[...en].join(' / ')}`)).toEqual([])
+  })
 })

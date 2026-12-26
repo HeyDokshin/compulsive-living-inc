@@ -27,9 +27,9 @@ export class EventsGuestPage extends WindowPage {
     return this.dialog.getByRole('button', { name: label, exact: true })
   }
 
-  /** A thing on the guest's stall, by its name. */
+  /** A thing on the guest's stall, by its name (its price is part of it). */
   ware(name: string): Locator {
-    return this.dialog.getByRole('button', { name, exact: true })
+    return this.dialog.getByRole('button', { name })
   }
 
   async skipTyping(): Promise<void> {

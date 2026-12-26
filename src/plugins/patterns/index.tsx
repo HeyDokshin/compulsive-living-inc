@@ -17,6 +17,8 @@ export interface Desk {
   keep(cells: readonly boolean[], name: string): ReturnType<typeof keep>['result']
   drop(id: string): void
   max: number
+  /** How many steps back a drawing remembers. */
+  steps: number
 }
 
 declare module '@sdk' {
@@ -28,6 +30,8 @@ declare module '@sdk' {
 const Config = z.object({
   /** How many patterns are kept. */
   max: z.number().int().min(1).max(48).default(12).meta({ label: 'patterns kept', step: 1 }),
+  /** How many steps back a drawing remembers. */
+  steps: z.number().int().min(1).max(200).default(60).meta({ label: 'undo steps', step: 1 }),
   /** The decor piece they are drawn at. */
   piece: z.string().default('decor:computer'),
 })
@@ -57,6 +61,7 @@ export default definePlugin({
       },
       drop: (id) => void (saved.value = drop(saved.value, id)),
       max: cfg.max,
+      steps: cfg.steps,
     }
     api.services.provide('patterns:saved', desk)
 
@@ -65,6 +70,7 @@ export default definePlugin({
       get title() {
         return t('pt.title')
       },
+      sheet: 'full',
       component: () => <Editor desk={desk} />,
     })
     api.registry('interactions').register({

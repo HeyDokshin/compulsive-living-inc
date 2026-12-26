@@ -10,12 +10,19 @@
  * report lines, typing and letters (`line`, `typing`, `letter`); the rest happens here. The player can turn the
  * close-ups off in the settings; faces still play then.
  */
-import { definePlugin, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, registerStrings, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
 import type { Place } from '@shared/place'
 import { clearest, clearView, standing } from './clearView'
 import { passers } from './passers'
 import { cheatTo, shotFor, standOff, type Shot, type ShotInput } from './shot'
 import { setupVisits } from './visit'
+
+registerStrings('en', {
+  Да: 'Yes',
+  'Разговоры крупным планом': 'Talks close up',
+  'Камера опускается к собеседникам и стоит на месте, по краям — полосы как в кино.':
+    'The camera comes down to those who talk and keeps still, with bars along the edges as in a film.',
+})
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 /** A character: an entity, or a rig object a plugin placed itself (the shopkeeper). */
@@ -61,6 +68,8 @@ declare module '@sdk' {
 }
 
 const OPTION = 'cutscene:closeups'
+/** Where the words of a talk (a window at the foot of the screen) and the answers over them begin. */
+const WORDS = '.cl-backdrop:not(.leaving) [data-align="bottom"] :is(.cl-dialogue-speaker, .cl-choices)'
 
 const Config = z.object({
   /** Seconds to glide into the close-up and back out. */
@@ -76,6 +85,13 @@ const Config = z.object({
   focus: z.number().min(0).max(3).default(0.72).meta({ step: 0.02 }),
   /** The screen shape (width / height) the two-shot is composed for: on a narrower one (a phone upright) it widens. */
   aspect: z.number().min(0.3).max(3).default(1.3).meta({ step: 0.05 }),
+  /** …and the faces stand higher there, over the words and the answers. */
+  raise: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
+  /** …and on a screen this low (px), a phone on its side. */
+  raiseLow: z.number().min(0).max(1).default(0.24).meta({ step: 0.02 }),
+  low: z.number().min(0).max(1000).default(540).meta({ step: 10 }),
+  /** How often it looks how much of an upright screen the words take (s). */
+  look: z.number().min(0.05).max(2).default(0.2).meta({ step: 0.05 }),
   /** One stands (or sits) higher than the other: the shot widens by this share for a block of that. */
   steep: z.number().min(0).max(2).default(0.45).meta({ label: 'wider on a slope', step: 0.05 }),
   /** Height of the faces above the feet (blocks). */
@@ -341,7 +357,7 @@ export default definePlugin({
     const p0 = new T.Vector3()
     const n0 = new T.Vector3()
     const lens = { half: 1, spread: 1 }
-    const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, lens, cfg }
+    const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, low: false, lens, cfg }
     const hiding = clearView(api, () => cfg.eyeHeight)
     const hidden = (s: ReturnType<typeof shotFor>) => hiding(s, n0, p0)
     /** The shot of these two is taken: it stays as it is… */
@@ -349,9 +365,25 @@ export default definePlugin({
     /** …unless the screen has another shape since (a phone turned round). */
     let reshaped = false
     if (typeof window !== 'undefined') {
-      const reshape = () => void (reshaped = true)
+      const reshape = () => {
+        reshaped = true
+        free.to = 1
+      }
       window.addEventListener('resize', reshape)
       api.onDispose(() => window.removeEventListener('resize', reshape))
+    }
+    // …or more has been said and asked over the picture of an upright one: the faces go up, and don't come down again
+    const free = { from: 0, to: 1 }
+    let looked = 0
+    const lookAround = (dt: number) => {
+      if (typeof document === 'undefined' || (looked += dt) < cfg.look) return
+      looked = 0
+      if (!framed) free.to = 1
+      let top = 1
+      for (const e of document.querySelectorAll(WORDS)) top = Math.min(top, e.getBoundingClientRect().top / window.innerHeight)
+      if (top >= free.to) return
+      free.to = top
+      reshaped = true
     }
     const goal = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1, clip: 1 }
     let startYaw = 45
@@ -412,6 +444,7 @@ export default definePlugin({
         if (!isObj(t) && t.transform && (!t.villager || api.interiors.current))
           turn(t.transform, service.cheat(at ? Math.atan2(at.x - n0.x, at.z - n0.z) : Math.atan2(-dx, -dz)), k)
         if (!closeups() || !take) return
+        lookAround(dt)
         if (moving || !framed || reshaped) {
           reshaped = false
           input.py = pt.y
@@ -419,9 +452,12 @@ export default definePlugin({
           input.ny = n0.y
           input.nz = n0.z
           input.aspect = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
+          input.low = typeof window !== 'undefined' && window.innerHeight <= cfg.low
           // sides are chosen against the view the conversation started from (the shot moves the view)
           input.viewYaw = startYaw
           const c = api.engineConfig.camera
+          free.from = cfg.bars
+          input.free = free
           lens.half = c.viewSize / 2
           lens.spread = Math.tan((c.fov / 2) * RAD)
           if (!framed) {
@@ -457,10 +493,12 @@ export default definePlugin({
       const h = `calc(${(bars.value ? cfg.bars : 0) * 100} * var(--ui-vh))`
       const bar = { position: 'absolute', left: 0, right: 0, height: h, background: '#120d14', transition: 'height 0.6s ease' } as const
       return (
-        <>
+        // (a window on its sheet, unless it is a talk, or stands beside one, has them out of its way: the theme's `.cl-bars`)
+        <div class="cl-bars">
+          <style>{`:root { --cl-bars: ${h}; }`}</style>
           <div style={{ ...bar, top: 0 }} />
           <div style={{ ...bar, bottom: 0 }} />
-        </>
+        </div>
       )
     })
   },

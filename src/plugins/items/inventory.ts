@@ -124,6 +124,53 @@ export function moveBetween(inv: Inventory, a: number, cells: Array<Stack | null
   return true
 }
 
+/**
+ * Part of the stack of slot `from` onto slot `to`: an empty one, or one with the same thing. Without `to`, onto the
+ * first empty slot, of the pockets before those of the quick bar. False: there is nowhere for it.
+ */
+export function splitSlot(inv: Inventory, from: number, count: number, maxStack: (id: string) => number, to?: number): boolean {
+  const s = inv.slots[from]
+  if (!s || count < 1 || count >= s.count) return false
+  const bar = inv.hotbar ?? 0
+  let at = to ?? inv.slots.indexOf(null, bar)
+  if (at < 0) at = inv.slots.indexOf(null)
+  if (at < 0 || at === from || at >= inv.slots.length) return false
+  const there = inv.slots[at]
+  if (there && (there.id !== s.id || !sameFinish(there.finish, s.finish))) return false
+  const n = Math.min(count, there ? maxStack(s.id) - there.count : count)
+  if (n <= 0) return false
+  if (there) there.count += n
+  else inv.slots[at] = { ...s, count: n }
+  s.count -= n
+  return true
+}
+
+/**
+ * The pockets put in order: stacks of one thing together, things of a kind side by side (`rank` — the lower the
+ * earlier, then by `name`), empty cells after them. The quick bar stays as the player laid it, and what is in hand in hand.
+ */
+export function sortSlots(inv: Inventory, rank: (id: string) => number, name: (id: string) => string, maxStack: (id: string) => number): void {
+  const bar = inv.hotbar ?? 0
+  const held = inv.equipped === null ? null : (inv.slots[inv.equipped] ?? null)
+  const rest = inv.slots.slice(bar).filter((s) => s !== null)
+  // (the stack in hand first: others go into it, not it into them)
+  rest.sort((a, b) => Number(b === held) - Number(a === held))
+  const out: Stack[] = []
+  for (const s of rest) {
+    for (const o of out) {
+      if (o.id !== s.id || !sameFinish(o.finish, s.finish)) continue
+      const n = Math.max(0, Math.min(maxStack(o.id) - o.count, s.count))
+      o.count += n
+      s.count -= n
+    }
+    if (s.count > 0) out.push(s)
+  }
+  out.sort((a, b) => rank(a.id) - rank(b.id) || name(a.id).localeCompare(name(b.id)) || b.count - a.count)
+  for (let i = bar; i < inv.slots.length; i++) inv.slots[i] = out[i - bar] ?? null
+  const at = held ? inv.slots.indexOf(held) : -1
+  inv.equipped = at < 0 ? null : at
+}
+
 export function heldItem(inv: Inventory): string | null {
   return inv.equipped === null ? null : (inv.slots[inv.equipped]?.id ?? null)
 }

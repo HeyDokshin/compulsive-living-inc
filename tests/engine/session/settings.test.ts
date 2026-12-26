@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ConfigService } from '../../../src/engine/config/ConfigService'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { GLASS_LOOKS } from '../../../src/engine/session/glassLooks'
 import {
   postfxAtStart,
   activeChoice,
@@ -203,6 +204,28 @@ describe('experimental rendering profile', () => {
     const cfg = new ConfigService()
     cfg.define('engine', EngineConfigSchema, 'engine')
     expect(() => cfg.setMany('engine', on)).not.toThrow()
+  })
+})
+
+describe('the glass of the interface', () => {
+  it('is frosted for settings saved before there was a choice', () => {
+    expect(readSettings({ revision: 2, master: 0.3 })).toMatchObject({ glass: 'frosted', master: 0.3, revision: DEFAULT_SETTINGS.revision })
+    expect(readSettings({ revision: 2, glass: 'solid' }).glass).toBe('frosted')
+  })
+
+  it('stays as the player chose it, unless there is no such glass', () => {
+    for (const glass of ['clear', 'frosted', 'solid']) expect(readSettings({ revision: 3, glass }).glass).toBe(glass)
+    expect(readSettings({ revision: 3, glass: 'smoked' }).glass).toBe('frosted')
+  })
+
+  it('is set in the engine whatever was chosen before it', () => {
+    const cfg = new ConfigService()
+    cfg.define('engine', EngineConfigSchema, 'engine')
+    for (const look of Object.values(GLASS_LOOKS)) expect(() => cfg.setMany('engine', look)).not.toThrow()
+    // (each names all that another one changes; only 'solid' turns off what the quality level turns on)
+    const names = (look: object) => Object.keys(look).filter((k) => k !== 'fx.glass.enabled')
+    expect(names(GLASS_LOOKS.clear)).toEqual(names(GLASS_LOOKS.solid))
+    expect(names(GLASS_LOOKS.frosted)).toEqual(names(GLASS_LOOKS.solid))
   })
 })
 

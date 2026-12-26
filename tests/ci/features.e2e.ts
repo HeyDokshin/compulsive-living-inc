@@ -183,14 +183,10 @@ async function playScene(page: Page): Promise<string[]> {
           .catch(() => '')
       ).slice(0, 40),
     )
-    if (!n) {
-      await page.waitForTimeout(200)
-      continue
-    }
     // on to the next line with the use key, as a player does; an answer by its button. A frame takes long on a
     // software GPU, so a click waiting for the button to stand still times out: the click is sent to it instead
-    if (n === 1) {
-      await page.keyboard.press('KeyE')
+    if (!n) {
+      if (await page.locator('.cl-scene .cl-next').count()) await page.keyboard.press('KeyE')
       await page.waitForTimeout(300)
       continue
     }
@@ -445,10 +441,7 @@ test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift"
   await expect.poll(() => page.evaluate(() => game.ui.openId.value), { timeout: WAIT }).toBe('projects:project')
   const bar = page.locator('[role="progressbar"]')
   await expect(bar).toHaveAttribute('aria-valuenow', '0')
-  await page
-    .locator('.cl-btn:not([disabled])', { hasText: /^Внести/ })
-    .first()
-    .click({ timeout: WAIT })
+  await page.getByRole('button', { name: /^Внести/ }).click({ timeout: WAIT })
   await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0)
   expect(await owned(pr.item)).toBeLessThan(had)
   await shot('project')
@@ -536,7 +529,7 @@ test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift"
   await expect(page.locator('.cl-phone')).toBeVisible({ timeout: WAIT })
   await page.locator('.cl-phone-app', { hasText: 'Подарки шариков' }).click({ timeout: WAIT })
   await shot('balloon gifts in the phone')
-  await page.locator('.cl-btn', { hasText: 'Забрать' }).first().click({ timeout: WAIT })
+  await page.getByRole('button', { name: 'Забрать', exact: true }).click({ timeout: WAIT })
   await expect.poll(() => owned(bl.itemId)).toBe(gifts + bl.count)
   await toasted(page, 'Подарок:')
   expect(await page.evaluate(() => game.services.get('balloons:service').recoverable().length)).toBe(0)
@@ -556,9 +549,10 @@ test("an islet: Ося's boat there, a note read, home from the pier", async ({ 
         .find((p) => p.id === 'expeditions:caves')!.name as string,
   )
   await page.evaluate(() => game.ui.open('expeditions:boat'))
-  const card = page.locator('.cl-card', { hasText: islet })
-  await expect(card).toBeVisible({ timeout: WAIT })
-  await card.locator('.cl-btn', { hasText: 'Поплыть' }).click({ timeout: WAIT })
+  const tile = page.locator('.cl-tile', { hasText: islet })
+  await expect(tile).toBeVisible({ timeout: WAIT })
+  await tile.focus()
+  await page.getByRole('button', { name: 'Поплыть', exact: true }).click({ timeout: WAIT })
   // Ося says where we are (the first time)
   await playScene(page)
   await settled(page, CAVES)

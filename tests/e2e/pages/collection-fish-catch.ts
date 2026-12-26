@@ -1,7 +1,7 @@
 /**
  * The catch shown alone on the screen when the player lands a fish: a new species, or pockets too full for
- * it — keep it and put something else down, or let it go. A bare window: no frame and no cross, it closes
- * itself once the catch is settled.
+ * it — keep it and put something else down, or let it go. What can be done is written under its card, which
+ * closes itself once the catch is settled.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
@@ -14,15 +14,17 @@ export class CollectionFishCatchPage extends WindowPage {
   readonly confirmReleaseButton: Locator
   readonly backButton: Locator
   readonly swapButton: Locator
+  readonly putDownButton: Locator
 
   constructor(page: Page) {
     super(page, 'collection:fishCatch', 'Улов')
     this.fishName = this.dialog.getByRole('heading', { level: 2 })
     this.continueButton = this.dialog.getByRole('button', { name: 'Дальше', exact: true })
-    this.keepAndSwapButton = this.dialog.getByRole('button', { name: 'Оставить и заменить предмет', exact: true })
+    this.keepAndSwapButton = this.dialog.getByRole('button', { name: 'Оставить себе', exact: true })
     this.releaseFishButton = this.dialog.getByRole('button', { name: 'Отпустить рыбу', exact: true })
     this.confirmReleaseButton = this.dialog.getByRole('button', { name: 'Отпустить', exact: true })
     this.backButton = this.dialog.getByRole('button', { name: 'Назад', exact: true })
+    this.putDownButton = this.dialog.getByRole('button', { name: 'Положить рядом', exact: true })
     this.swapButton = this.dialog.getByRole('button', { name: 'Заменить', exact: true })
   }
 

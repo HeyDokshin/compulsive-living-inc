@@ -113,3 +113,13 @@ describe('Interiors', () => {
     expect(interiors.roomAt(originOf(3).x + 2, originOf(3).z + 2)).toBe('latecomer')
   })
 })
+
+it('one who was brought in comes out where they are told to, also from another room', () => {
+  const i = new Interiors()
+  const at = (x: number) => ({ x, y: 0, z: 0, rotY: 0 })
+  i.enter('a:cave', at(1))
+  i.enter('a:home', at(2), at(9))
+  expect(i.back?.x).toBe(9)
+  i.enter('a:cave', at(3))
+  expect(i.back?.x).toBe(9)
+})

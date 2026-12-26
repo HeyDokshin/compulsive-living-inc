@@ -19,7 +19,7 @@ const FIRST = [
 const MEANT: Record<string, string> = {
   'src/plugins/items/index.tsx': 'whoever the config says is given the kit (`giveTo`), not the player as such',
   'src/plugins/player/index.tsx': 'the player before they stand anywhere: `api.entities.player()` asks for a transform',
-  'src/plugins/wardrobe/index.tsx': 'the player once they have a model to dress',
+  'src/plugins/wardrobe/player.ts': 'the player once they have a model to dress',
 }
 
 /** One line of each way of looking the player up by hand: what the patterns are there to catch. */

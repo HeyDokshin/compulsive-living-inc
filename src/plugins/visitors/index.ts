@@ -7,8 +7,10 @@
  *
  * Entities tagged `visitor` are not kept: they are cleared away when an island is loaded.
  */
-import { definePlugin, ringSearch, z, type Cell, type Entity } from '@sdk'
+import { definePlugin, registerStrings, ringSearch, z, type Cell, type Entity } from '@sdk'
 import { coast, stroll, turnBy } from '@shared/stroll'
+
+registerStrings('en', { Мира: 'Mira' })
 
 export interface Visitors {
   /** The one who is about now, if any. */

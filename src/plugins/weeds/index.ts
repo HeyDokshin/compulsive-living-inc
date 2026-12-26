@@ -4,9 +4,13 @@
  * as weeds (sold for a little). Nothing can be put down where a weed grows: no furniture, no
  * dropped thing, no seed or sapling (the `place:blocked` hook); walking through is fine.
  */
-import { definePlugin, z, type Entity } from '@sdk'
+import { definePlugin, registerStrings, z, type Entity } from '@sdk'
 import { onLand } from '@shared/onLand'
 import { chooseSpots, growToday } from './spots'
+
+registerStrings('en', {
+  'Выдернуть сорняк': 'Pull the weed',
+})
 
 declare module '@sdk' {
   interface Components {

@@ -148,7 +148,7 @@
     id: 'wardrobe:look_hero',
     kind: 'look',
     skin: 'player:boy',
-    name: 'Путешественник',
+    name: 'Путник',
     parts: {
       head: 'core:chibi_head',
       hat: 'none',

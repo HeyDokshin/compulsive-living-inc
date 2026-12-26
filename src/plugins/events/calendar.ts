@@ -1,4 +1,5 @@
 /** Is a calendar event on today, being prepared, and which year's is it? (pure, tested in tests/plugins/quests/quests.test.ts and tests/plugins/events/festival-calendar.test.ts) */
+import { dayOf } from '@shared/days'
 
 export type Hemisphere = 'north' | 'south'
 
@@ -76,4 +77,21 @@ export function yearOf(w: When, today: Day & { year: number }, hemisphere: Hemis
   // a festival early in January is prepared in the December before
   if (opens < 1) return now >= opens + YEAR ? today.year + 1 : today.year
   return now >= opens ? today.year : today.year - 1
+}
+
+/** The days (by their numbers) an event goes on without a break. */
+export interface Run {
+  from: number
+  to: number
+}
+
+/** Its days that are on at `day`, or the next ones within a year from it (null: it has none). */
+export function nextRun(w: When, day: number, hemisphere: Hemisphere): Run | null {
+  const on = (d: number) => isOn(w, dayOf(d), hemisphere)
+  let from = day
+  while (!on(from)) if (++from > day + YEAR) return null
+  let to = from
+  while (on(from - 1) && from > day - YEAR) from--
+  while (on(to + 1) && to < from + YEAR) to++
+  return { from, to }
 }

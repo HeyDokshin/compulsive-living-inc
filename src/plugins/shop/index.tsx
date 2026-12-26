@@ -6,10 +6,12 @@
  * first — bells and the thing change hands only on a yes. The first visit of a day, Тоша tells what's
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
-import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry, registerStrings, t } from '@sdk'
+import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, registerStrings, t } from '@sdk'
 import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
+import { setupCatalogue } from './catalogue'
 import { Counter } from './counter'
+import { toggled } from './liked'
 import { ShowSchema, type ShowDef } from './showing'
 import { nextLevel, shelfCount, shelfPool } from './levels'
 import { setupShopRoom } from './room'
@@ -58,6 +60,10 @@ export interface Shop {
   next(): LevelDef | null
   /** Grow the shop a level: takes the bells and materials. */
   upgrade(actor: Entity): 'ok' | 'short' | 'max'
+  /** Things given a heart: first in the catalogue, and one hears when they are brought. */
+  readonly liked: ReadonlySignal<readonly string[]>
+  /** Give a thing a heart, or take it back. */
+  like(itemId: string): void
   /** Ask about buying a thing (Тоша names the price; it's bought only on a yes). */
   ask(itemId: string): void
 }
@@ -89,6 +95,8 @@ export const Config = z.object({
   /** Walls of the room inside (blocks). A hall, higher than a living room: its beams, cabinets and shelves are
    * drawn for four (content/shop/rooms.dressing.json5, tools/models/market.py). */
   wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
+  /** How large the thing looked at in the catalogue is drawn (px). */
+  look: z.number().int().min(128).max(1024).default(640).meta({ label: 'catalogue picture', step: 32 }),
   /** The windows' sill: level with the counters that stand before them. */
   sill: z.number().min(0.5).max(2).default(1.05).meta({ label: 'window sill', step: 0.05 }),
   /** The plot the shop stands on (cells): its door is 120 % of the player (docs/20-visual-rules.md, «Масштаб»),
@@ -181,23 +189,29 @@ export default definePlugin({
     const news = signal(false)
     const bought = new Map<string, number>()
     const version = signal(0)
+    const liked = signal<readonly string[]>([])
     const roll = () => {
       if (day === api.time.dayIndex) return
       day = api.time.dayIndex
       bought.clear()
       version.value++
+      tellLiked()
     }
-    type Saved = { day: number; bought: Record<string, number>; met: boolean; level: number; newsDay: number }
+    type Saved = { day: number; bought: Record<string, number>; met: boolean; level: number; newsDay: number; liked: readonly string[] }
     api.save.register<Saved>({
-      version: 2,
-      save: () => ({ day, bought: Object.fromEntries(bought), met, level, newsDay }),
-      // v1 had no levels: the shop as it was is the first one
-      migrations: { 1: (d) => ({ level: 1, newsDay: -1, ...(d as Omit<Saved, 'level' | 'newsDay'>) }) },
+      version: 3,
+      save: () => ({ day, bought: Object.fromEntries(bought), met, level, newsDay, liked: liked.value }),
+      migrations: {
+        // v1 had no levels: the shop as it was is the first one
+        1: (d) => ({ level: 1, newsDay: -1, ...(d as Omit<Saved, 'level' | 'newsDay' | 'liked'>) }),
+        2: (d) => ({ ...(d as Omit<Saved, 'liked'>), liked: [] }),
+      },
       load: (d) => {
         day = d.day
         met = d.met
         level = d.level
         newsDay = d.newsDay
+        liked.value = d.liked
         bought.clear()
         for (const [id, n] of Object.entries(d.bought)) bought.set(id, n)
       },
@@ -207,6 +221,7 @@ export default definePlugin({
       if (api.save.hasData) return
       level = 1
       newsDay = -1
+      liked.value = []
     })
 
     const withheld = (item: string) => api.hooks.run('shop:withheld', false, { item })
@@ -268,19 +283,29 @@ export default definePlugin({
         api.audio.play('economy:coins')
         return 'ok'
       },
+      liked,
+      like: (id) => void (liked.value = toggled(liked.value, id)),
       ask: (id) => {
         asking.value = id
         api.ui.open('shop:counter')
       },
     }
     api.services.provide('shop:counter', shop)
+    /** A quiet word on the phone when something with a heart is among what is new today (what is always there is no news). */
+    function tellLiked() {
+      const names = shop
+        .today()
+        .filter((s) => s.shelf.count > 0)
+        .flatMap((s) => s.goods.filter((g) => liked.value.includes(g.id)).map((g) => t(items.get(g.id)?.name ?? g.id)))
+      if (names.length) api.ui.notify(t('У Тоши сегодня есть то, что вам нравится: {v}.', { v: names.join(', ') }), { icon: 'heart' })
+    }
 
     // --- the stall -----------------------------------------------------------------------------
     const stalls = () => [...api.entities.query('shopStall', 'transform')]
     api.findRegistry('minimap:marks')?.register({
       id: 'shop:stall',
       color: '#d9a23c',
-      icon: '🛒',
+      icon: 'shop',
       label: 'Лавка Тоши',
       order: 12,
       of: 'shopStall',
@@ -364,7 +389,6 @@ export default definePlugin({
     api.ui.window({
       id: 'shop:counter',
       title: 'Лавка Тоши',
-      backdrop: 'clear',
       align: 'bottom',
       component: () => (
         <Counter
@@ -384,6 +408,8 @@ export default definePlugin({
         />
       ),
     })
+
+    setupCatalogue(api, shop, version, cfg.look)
 
     api.findRegistry('daily:sections')?.register({
       id: 'shop:today',

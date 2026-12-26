@@ -1,7 +1,7 @@
 /** The office's window as one opens it at the desk: Капа says a word or two over it, or, while she is out, the papers alone. */
 import { type PluginApi, t, ui, useState, voiceBlip } from '@sdk'
 import type { Desk } from './index'
-import { OFFICE_WIDTH, OfficeWindow, type Tab } from './ui'
+import { OfficeWindow, type Tab } from './ui'
 
 type Hours = 'morning' | 'day' | 'evening' | 'night'
 /** How many ways she has to say hello, by the time of day. */
@@ -42,28 +42,23 @@ export function Reception(props: {
   if (!talk)
     return (
       <>
-        {props.out && <div style={{ fontSize: '13px', marginBottom: '8px' }}>{t('ad.away')}</div>}
+        <ui.Heading>{t('ad.title')}</ui.Heading>
+        {props.out && <p class="cl-ad-none">{t('ad.away')}</p>}
         <OfficeWindow api={api} desk={desk} first={first} />
       </>
     )
   const scene = api.services.find('cutscene:talk')
   return (
-    // (as wide as the papers under it, however long the line)
-    <div style={{ width: OFFICE_WIDTH, maxWidth: '100%' }}>
-      <div style={{ marginBottom: '12px' }}>
-        <ui.Dialogue
-          speaker={t('ad.kapa.who')}
-          {...line}
-          typeSpeed={props.typeSpeed}
-          onBlip={(i, s) => (voiceBlip(api, props.voicePitch, i, s), scene?.letter(i, s))}
-          onTyping={(on) => scene?.typing(on)}
-          onLine={(s) => scene?.line(s)}
-        />
-      </div>
-      <OfficeWindow api={api} desk={desk} first={first} tall={TALL} onTab={(tab) => setLine(say(pageLine(tab, desk)))} />
+    <div class="cl-column">
+      <ui.Dialogue
+        speaker={t('ad.kapa.who')}
+        {...line}
+        typeSpeed={props.typeSpeed}
+        onBlip={(i, s) => (voiceBlip(api, props.voicePitch, i, s), scene?.letter(i, s))}
+        onTyping={(on) => scene?.typing(on)}
+        onLine={(s) => scene?.line(s)}
+      />
+      <OfficeWindow api={api} desk={desk} first={first} onTab={(tab) => setLine(say(pageLine(tab, desk)))} onSay={setLine} />
     </div>
   )
 }
-
-/** In a talk her words take some of the window's height (what the papers have: shares of the screen's, %). */
-const TALL = 50

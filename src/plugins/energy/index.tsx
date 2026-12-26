@@ -136,7 +136,7 @@ export default definePlugin({
     })
 
     // --- how full one is -------------------------------------------------------------------------
-    api.ui.slot('hud.topRight', () => <Meter />, { order: 30 })
+    api.ui.slot('hud.topRight', () => <Meter />, { order: 5 }) // (always there once one has eaten: over the quiet ones, which come and go)
     function Meter() {
       version.value
       let n = 0
@@ -144,10 +144,10 @@ export default definePlugin({
       if (!n) return null
       return (
         <ui.Pill title={t('energy.title', { n, max: cfg.max })}>
-          <span>🍎</span>
-          <span style={{ display: 'inline-flex', gap: '2px' }} role="meter" aria-valuemin={0} aria-valuemax={cfg.max} aria-valuenow={n}>
+          <ui.Icon name="apple" size={26} />
+          <span style={{ display: 'inline-flex', gap: '3px' }} role="meter" aria-valuemin={0} aria-valuemax={cfg.max} aria-valuenow={n}>
             {Array.from({ length: cfg.max }, (_, i) => (
-              <span key={i} style={{ width: '6px', height: '14px', borderRadius: '3px', background: 'currentColor', opacity: i < n ? 0.9 : 0.2 }} />
+              <span key={i} style={{ width: '7px', height: '16px', borderRadius: '4px', background: i < n ? 'var(--sh-accent)' : 'rgba(255, 255, 255, .6)' }} />
             ))}
           </span>
         </ui.Pill>

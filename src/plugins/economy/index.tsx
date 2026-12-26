@@ -8,7 +8,6 @@ import {
   definePlugin,
   type Entity,
   formatNumber,
-  type PluginApi,
   type ReadonlySignal,
   type RegistryEntry,
   signal,
@@ -23,6 +22,8 @@ import {
 } from '@sdk'
 import { setupLid } from './lid'
 import { categoryOf, demand, formatDemand } from './market'
+import { MarketBoard } from './marketBoard'
+import { setupSellBox } from './sellBox'
 import english from './economy.en.json'
 
 // English under the Russian text: the groups of goods on the market
@@ -54,6 +55,8 @@ export interface Wallet {
 export interface MarketCategoryDef extends RegistryEntry {
   name: string
   icon: string
+  /** The thing whose picture stands for the whole kind (without one, its `icon`). */
+  item?: string
   tag: string
   amplitude: number
 }
@@ -105,7 +108,7 @@ const Config = z.object({
   lidBeats: z.number().min(0.2).max(8).default(1.5).meta({ step: 0.1 }),
   lidRings: z.number().min(0).max(0.95).default(0.35).meta({ step: 0.05 }),
 })
-type Config = z.infer<typeof Config>
+export type Config = z.infer<typeof Config>
 
 export const formatBells = (n: number) => formatNumber(n)
 
@@ -152,7 +155,8 @@ export default definePlugin({
       z.looseObject({
         id: z.string(),
         name: z.string(),
-        icon: z.string().default('•'),
+        icon: z.string().default('coin'),
+        item: z.string().optional(),
         tag: z.string(),
         amplitude: z.number().min(0).max(0.95).default(0.3),
       }),
@@ -169,7 +173,12 @@ export default definePlugin({
       },
     }
     api.services.provide('economy:market', market)
-    api.ui.window({ id: 'economy:market', title: 'Цены дня', component: () => <MarketBoard market={market} period={cfg.marketPeriod} /> })
+    api.ui.window({
+      id: 'economy:market',
+      title: 'Цены дня',
+      sheet: 'narrow',
+      component: () => <MarketBoard api={api} market={market} period={cfg.marketPeriod} />,
+    })
 
     // quiet: shows when the bells change (and while the phone is out)
     api.ui.slot(
@@ -187,14 +196,14 @@ export default definePlugin({
       component: () => (
         <ui.GlassPill title={t('Свистульки')}>
           <span>{formatBells(bells.value)}</span>
-          <span>🪙</span>
+          <ui.Icon name="coin" size={22} />
         </ui.GlassPill>
       ),
     })
     api.findRegistry('daily:sections')?.register({
       id: 'economy:wallet',
       order: 50,
-      line: () => ({ icon: '🪙', text: tn('ec.wallet', bells.value) }),
+      line: () => ({ icon: 'coin', text: tn('ec.wallet', bells.value) }),
     })
     api.findRegistry('daily:sections')?.register({
       id: 'economy:market',
@@ -206,8 +215,8 @@ export default definePlugin({
           .filter(([, m]) => m > 1.05)
           .sort((a, b) => b[1] - a[1])
           .slice(0, 3)
-        if (!hot.length) return { icon: '📉', text: t('Сегодня на рынке всё дёшево — может, лучше подождать.') }
-        return { icon: '📈', text: t('Сегодня в цене: {v}.', { v: hot.map(([c, m]) => `${t(c.name).toLowerCase()} ${formatDemand(m)}`).join(', ') }) }
+        if (!hot.length) return { icon: 'chartDown', text: t('Сегодня на рынке всё дёшево — может, лучше подождать.') }
+        return { icon: 'chart', text: t('Сегодня в цене: {v}.', { v: hot.map(([c, m]) => `${t(c.name).toLowerCase()} ${formatDemand(m)}`).join(', ') }) }
       },
     })
 
@@ -216,7 +225,7 @@ export default definePlugin({
     api.placement.mark('sellBox', 'building')
     api
       .findRegistry('minimap:marks')
-      ?.register({ id: 'economy:sell_box', color: '#c98f4a', icon: '📦', label: 'Ящик для продажи', order: 22, minor: true, of: 'sellBox' })
+      ?.register({ id: 'economy:sell_box', color: '#c98f4a', icon: 'box', label: 'Ящик для продажи', order: 22, minor: true, of: 'sellBox' })
     const placeBox = (): Entity | null => {
       // a free ring around it, and not right next to a big building (its door and steps)
       const spec = { building: true, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
@@ -247,7 +256,7 @@ export default definePlugin({
       run: () => void api.ui.open('economy:sell'),
     })
     setupLid(api, cfg, 'economy:sell')
-    api.ui.window({ id: 'economy:sell', title: 'Ящик для продажи', component: () => <SellBox api={api} cfg={cfg} wallet={wallet} market={market} /> })
+    setupSellBox(api, { cfg, wallet, market })
 
     api.commands.register({
       name: 'market',
@@ -314,141 +323,15 @@ function WalletPill({
   return (
     <div style={{ position: 'relative' }}>
       <ui.Pill>
-        <span>🪙</span>
+        <ui.Icon name="coin" size={22} />
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatBells(shown)}</span>
       </ui.Pill>
       {floats.map((f) => (
-        <span key={f.key} class="cl-bells-float" style={{ color: f.amount > 0 ? '#3fa57a' : '#d9774a' }}>
+        <span key={f.key} class="cl-bells-float" style={{ color: f.amount > 0 ? '#1d6a45' : 'var(--ui-bad)' }}>
           {f.amount > 0 ? '+' : '−'}
-          {formatBells(Math.abs(f.amount))} 🪙
+          {formatBells(Math.abs(f.amount))} <ui.Icon name="coin" size={18} />
         </span>
       ))}
-    </div>
-  )
-}
-
-function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wallet: Wallet; market: Market }) {
-  const inv = api.services.get('items:inventory')
-  inv.version.value // re-render on pocket changes
-  wallet.bells.value
-  const [sold, setSold] = useState<string | null>(null)
-  const items = api.registry('items')
-  const actor = api.entities.player()
-  if (!actor) return <div>{t('Некому продавать.')}</div>
-  const museum = api.services.find('museum:donations') ?? null
-  const catalog = api.services.find('collection:catalog') ?? null
-  const missing = (id: string) => !!museum && !!catalog?.get(id) && !museum.has(id)
-  const price = (id: string) => market.sellPrice(id)
-  const trend = (id: string) => {
-    const c = market.categoryOf(id)
-    const m = c ? market.demand(c) : 1
-    return Math.abs(m - 1) < 0.01 ? '' : ` · ${m > 1 ? '📈' : '📉'} ${formatDemand(m)}`
-  }
-
-  // A sale must remove the exact finish shown in the selected row.
-  const slots = inv.of(actor)?.slots ?? []
-  const counts = slots.flatMap((s, index) => (s && price(s.id) > 0 && !cfg.keepTags.some((t) => items.isTagged(s.id, t)) ? [{ ...s, index }] : []))
-  const sell = (id: string, n: number, index: number) => {
-    if (slots[index]?.id !== id) return 0
-    const got = inv.take(actor, index, n)?.count
-    if (!got) return 0
-    const pay = price(id) * got
-    wallet.add(pay)
-    api.events.emit('economy:sold', { actor, id, count: got, bells: pay })
-    api.deeds.did('sell', { actor, id, of: 'items', count: pay })
-    return pay
-  }
-  const done = (pay: number, what: string) => {
-    if (!pay) return
-    api.audio.play('economy:coins')
-    setSold(`${what} — +${formatBells(pay)} 🪙`)
-  }
-  const sellAll = () => {
-    let pay = 0
-    for (const { id, count: n, index } of counts) if (!(cfg.keepUndonated && missing(id))) pay += sell(id, n, index)
-    done(pay, t('Продано всё'))
-  }
-  const total = counts.reduce((s, { id, count: n }) => s + (cfg.keepUndonated && missing(id) ? 0 : price(id) * n), 0)
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(520px, 86vw)' }}>
-      {counts.length ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: 'calc(50 * var(--ui-vh))', overflowY: 'auto' }}>
-          {counts.map(({ id, count: n, index, finish }) => (
-            <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <ui.ItemSlot finish={finish} icon={api.ui.itemIcon(id)} count={n} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 800 }}>{t(items.get(id)?.name ?? id)}</div>
-                <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-                  {formatBells(price(id))} {t('🪙 за штуку')}
-                  {trend(id)}
-                  {missing(id) ? t(' · 🏛 этого ещё нет в музее') : ''}
-                </div>
-              </div>
-              <ui.Button secondary onClick={() => done(sell(id, 1, index), t(items.get(id)?.name ?? id))}>
-                {t('Продать 1')}
-              </ui.Button>
-              {n > 1 && (
-                <ui.Button secondary onClick={() => done(sell(id, n, index), `${t(items.get(id)?.name ?? id)} ×${n}`)}>
-                  {t('Все')}
-                </ui.Button>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{t('В карманах нечего продать. Инструменты ящик не берёт.')}</div>
-      )}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', fontSize: '13px' }}>
-        <span style={{ color: 'var(--ui-text-soft)' }}>{sold ?? t('В кошельке {value} 🪙', { value: formatBells(wallet.bells.value) })}</span>
-        {total > 0 && (
-          <ui.Button onClick={sellAll}>
-            {t('Продать всё ·')} {formatBells(total)} 🪙
-          </ui.Button>
-        )}
-      </div>
-      {cfg.keepUndonated && museum && (
-        <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('«Продать всё» не трогает то, чего ещё нет в музее.')}</div>
-      )}
-    </div>
-  )
-}
-
-/** Today's prices with the last days as little bars. */
-function MarketBoard({ market, period }: { market: Market; period: number }) {
-  const days = Array.from({ length: period }, (_, i) => period - 1 - i) // oldest first
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: 'min(440px, 86vw)' }}>
-      {market.categories().map((c) => {
-        const today = market.demand(c)
-        return (
-          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ width: '24px', textAlign: 'center' }}>{c.icon}</span>
-            <span style={{ flex: 1, fontWeight: 700 }}>{t(c.name)}</span>
-            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '2px', height: '22px' }}>
-              {days.map((d) => {
-                const m = market.demand(c, d)
-                return (
-                  <span
-                    key={d}
-                    title={formatDemand(m)}
-                    style={{
-                      width: '6px',
-                      height: `${Math.round(6 + (m - 0.5) * 16)}px`,
-                      borderRadius: '2px',
-                      background: d === 0 ? 'var(--ui-accent)' : 'var(--ui-line)',
-                    }}
-                  />
-                )
-              })}
-            </span>
-            <span style={{ width: '56px', textAlign: 'right', fontWeight: 800, color: today >= 1 ? 'var(--ui-accent)' : 'var(--ui-text-soft)' }}>
-              {formatDemand(today)}
-            </span>
-          </div>
-        )
-      })}
-      <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('Столбики — цены за последние дни. Цены меняются каждое утро.')}</div>
     </div>
   )
 }
