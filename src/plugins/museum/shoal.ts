@@ -6,7 +6,7 @@
 import type { PluginApi } from '@sdk'
 import { FISH_STROKES, fishGait } from '@shared/fishStroke'
 import type { Box, Rgb } from './forms'
-import { laneFor, shareThatFits, swim, type FishSize, type Lane, type LaneWish, type Swimmer } from './swim'
+import { giveWay, laneFor, shareThatFits, swim, type FishSize, type Lane, type LaneWish, type Swimmer } from './swim'
 import { LEAVES_GLSL, WEB_GLSL, type WaterNow } from './waterLook'
 
 export interface FishHere {
@@ -34,8 +34,10 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
   const T = api.render.three
   const table = new Float32Array(Math.max(1, fish.length) * EACH * 4)
   const texture = new T.DataTexture(table, EACH, Math.max(1, fish.length), T.RGBAFormat, T.FloatType)
-  const swimmers: Swimmer[] = fish.map((f) => ({ at: f.wish.phase, beat: f.wish.phase * 7, x: 0, y: 0, z: 0, yaw: 0, bend: 0 }))
+  const swimmers: Swimmer[] = fish.map((f) => ({ at: f.wish.phase, beat: f.wish.phase * 7, x: 0, y: 0, z: 0, yaw: 0, bend: 0, lift: 0, push: 0, rise: 0 }))
   const lanes: Array<Lane | null> = fish.map(() => null)
+  /** Who shares a tank with whom. */
+  const tanks = [...new Set(fish.map((f) => f.water))].map((water) => fish.flatMap((f, i) => (f.water === water ? [i] : [])))
   const sizes: FishSize[] = fish.map(() => ({ long: 1, high: 1, wide: 1 }))
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   material.onBeforeCompile = (shader) => {
@@ -151,6 +153,7 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
         table[o + 5] = fish[i]!.missing ? 0.015 : 0.05
         table[o + 6] = s.bend
       }
+      for (const tank of tanks) if (tank.length > 1 && !hidden(tank[0]!)) giveWay(tank, swimmers, lanes, sizes, dt)
       texture.needsUpdate = true
       for (const mesh of drawn?.children ?? []) mesh.frustumCulled = false
     },
