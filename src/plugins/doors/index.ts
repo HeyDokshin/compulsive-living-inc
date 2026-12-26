@@ -11,8 +11,8 @@ import { farFrom, shutAt, turnOf, wayOf, type Way } from './way'
 declare module '@sdk' {
   interface Services {
     'doors:way': {
-      /** Somebody goes in or out by this building's door: it opens, and shuts behind them. */
-      pass(building: Entity): void
+      /** Somebody goes in or out by this building's door: it opens, and shuts behind them. How long (s) till it is open; 0: no door, or nobody sees it. */
+      pass(building: Entity): number
     }
   }
 }
@@ -127,8 +127,10 @@ export default definePlugin({
       pass(building) {
         const m = buildings.get(building)
         const at = building.transform
-        if (!m || !at || !buildingOf(building)?.way || !api.render.inView(at.x, at.y + 1, at.z, 3)) return
-        m.held = Math.max(m.held, cfg.before)
+        if (!m || !at || !buildingOf(building)?.way || !api.render.inView(at.x, at.y + 1, at.z, 3)) return 0
+        if (m.held <= 0) api.audio.play('doors:open', { at })
+        m.held = Math.max(m.held, cfg.before + cfg.after)
+        return cfg.before
       },
     })
 

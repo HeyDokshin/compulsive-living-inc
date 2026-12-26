@@ -274,6 +274,12 @@ export interface Brain {
   water?: { x: number; z: number }
   face?: { x: number; z: number }
   asleep: boolean
+  /** Before their door: it is opening, then they go in. */
+  enters?: boolean
+  /** Behind it: seconds till it is open and they are seen coming out. */
+  leaves?: number
+  /** Not drawn: they are in their house, and its door stands open now and then. */
+  unseen?: boolean
   /** In their house, awake: visitors welcome. */
   home?: boolean
   /** On the way to say hello to the player. */

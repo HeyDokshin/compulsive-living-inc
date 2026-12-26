@@ -21,6 +21,9 @@ const SIDES: ReadonlyArray<readonly [number, number]> = [
 /** What shows over a neighbour's head on an ordinary day (a note twice as often). */
 const IDLE_EMOTES = ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note']
 
+/** What they do inside their house. */
+const INDOORS: ReadonlySet<string> = new Set(['home', 'sleep'])
+
 /** Speed (blocks/s) their walk clip is made for. */
 const PACE = 3.1
 
@@ -112,6 +115,19 @@ export function setupRoutine(
     },
   })
 
+  /** Their door opens: how long that takes (0: nobody sees it, or a tent). */
+  const open = (home: Entity) => api.services.find('doors:way')?.pass(home) ?? 0
+  const inside = (b: Brain) => b.asleep || !!b.home
+  /** One in their house stands in the middle of it, on the ground: through its open door only their head would be seen, sunk in the floor. */
+  const show = (npc: Entity, b: Brain, on: boolean) => {
+    if (on === !b.unseen) return
+    b.unseen = !on
+    if (on) api.render.views.offset(npc, null)
+    else api.render.views.offset(npc, 0, 0, 0, 0, 1, 0)
+  }
+  // (at home with a visitor they are seen; this day outdoors waits meanwhile)
+  api.events.on('interior:changed', () => brains.forEach((b, npc) => show(npc, b, true)))
+
   const planNext = (npc: Entity, b: Brain, home: Entity) => {
     const t = npc.transform!
     b.water = undefined
@@ -121,8 +137,13 @@ export function setupRoutine(
       case 'home':
       case 'sleep': {
         if (Math.floor(t.x) === d.x && Math.floor(t.z) === d.z) {
+          const opens = b.enters ? 0 : open(home)
+          if ((b.enters = opens > 0)) {
+            b.look = Math.atan2(home.transform!.x - t.x, home.transform!.z - t.z)
+            b.wait = opens
+            return
+          }
           // inside the house: hidden by its walls (asleep, or in and glad of a visit)
-          api.services.find('doors:way')?.pass(home)
           if (b.activity === 'sleep') b.asleep = true
           else b.home = true
           t.x = home.transform!.x
@@ -283,24 +304,31 @@ export function setupRoutine(
             (b = { path: [], v: 0, wait: api.random() * 2, activity: asleep ? 'sleep' : '', asleep, emoteIn: api.random() * cfg.emoteEvery, steps: 0 }),
           )
         }
+        show(npc, b, !inside(b))
         const busy = talkingTo === npc || held.has(npc.villager.id)
         if (b.up && !busy) b.up = Math.max(0, b.up - dt)
         const lit = windowLight(b, cfg.windows)
         if (lit !== b.lit) api.render.views.setLit(home, (b.lit = lit))
         activityCtx.id = npc.villager.id
         activityCtx.hour = hour
-        const activity = b.up ? 'up' : api.hooks.run('villagers:activity', activityAt(pers?.schedule ?? [], hour), activityCtx)
+        let activity = b.up ? 'up' : api.hooks.run('villagers:activity', activityAt(pers?.schedule ?? [], hour), activityCtx)
+        // out by the door once it is open
+        if (inside(b) && !INDOORS.has(activity)) {
+          b.leaves = (b.leaves ?? open(home)) - dt
+          if (b.leaves > 0) activity = b.activity
+          else b.leaves = undefined
+        }
         if (activity !== b.activity) {
           b.activity = activity
           b.path = []
           b.wait = 0
-          if ((b.asleep || b.home) && (activity === 'sleep' || activity === 'home')) {
+          b.enters = false
+          if (inside(b) && INDOORS.has(activity)) {
             // from one indoor time to the other (home → bed, awake in the morning): they stay in
             b.asleep = activity === 'sleep'
             b.home = activity === 'home'
-          } else if (b.asleep || b.home) {
+          } else if (inside(b)) {
             // wake up, or time to go out: step out of the door
-            api.services.find('doors:way')?.pass(home)
             const d = door(home)
             t.x = d.x + 0.5
             t.z = d.z + 0.5
@@ -393,7 +421,7 @@ export function setupRoutine(
             continue
           }
           planNext(npc, b, home)
-          if (!b.path.length && !b.asleep) b.wait = 1 + api.random() * 3
+          if (!b.path.length && !b.asleep && !b.enters) b.wait = 1 + api.random() * 3
           continue
         }
         // on along the way; wait if the player is right there, or doesn't want them near just now
@@ -410,7 +438,7 @@ export function setupRoutine(
           const sound = blocks.get(api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z)))?.sounds?.step
           if (sound) api.audio.play(sound, { at: t, volume: cfg.stepVolume })
         }
-        if (!b.path.length) b.wait = 2 + api.random() * 6
+        if (!b.path.length) b.wait = INDOORS.has(b.activity) ? 0 : 2 + api.random() * 6
       }
     },
   })

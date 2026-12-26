@@ -112,3 +112,19 @@ it('shutters swing over the windows in the evening, and are shut at once on an i
   night.wait(1 / 60)
   expect(night.parts.get('shutters')).toBeCloseTo(Y)
 })
+
+it('a neighbour is told how long the door takes to open, and it stays open till they are through', () => {
+  const v = village(12)
+  v.wait(0.1)
+  const way = v.g.services['doors:way'] as { pass(e: Entity): number }
+  const opens = way.pass(v.house)
+  expect(opens).toBeGreaterThan(0.2)
+  v.wait(opens)
+  expect(v.parts.get('door')).toBeGreaterThan(0.8)
+  v.wait(0.5)
+  expect(v.parts.get('door')).toBeGreaterThan(1)
+  v.wait(4)
+  expect(v.parts.size).toBe(0)
+  // no door, nothing to wait for
+  expect(way.pass(v.player)).toBe(0)
+})

@@ -421,7 +421,7 @@ export default definePlugin({
           const d = door(ctx.target!)
           Object.assign(npc.transform, { x: d.x + 0.5, y: api.world.surfaceY(d.x, d.z), z: d.z + 0.5 })
           Object.assign(b, { asleep: false, up: cfg.upSeconds, activity: 'up', path: [] })
-          api.audio.play('ui:open')
+          if (!api.services.find('doors:way')?.pass(ctx.target!)) api.audio.play('ui:open')
           talkTo(npc)
           return
         }
