@@ -7,8 +7,9 @@ export const TITLE_CSS = /* css */ `
 .cl-press .cl-cells-name { font-size: 18px; }
 .cl-press .cl-cells-name > span:first-child { display: block; }
 .cl-press .cl-cells-name small { margin-top: 1px; letter-spacing: 0; }
-.cl-press:not(:disabled):is(:hover, :focus-visible, [data-chosen], [data-lit]) > * { background: var(--sh-lit); border-radius: 29px; box-shadow: var(--sh-lit-shadow); }
-.cl-press:not(:disabled):is(:hover, :focus-visible, [data-chosen], [data-lit]) .cl-cells-icon > * { transform: scale(1.14) rotate(-5deg); }
+/* (lit: the one that is on, until another is being chosen) */
+.cl-press:not(:disabled):is(:hover, :focus-visible, [data-chosen], [data-lit]:not(:has(~ .cl-press:is(:hover, :focus-visible, [data-chosen])), .cl-press:is(:hover, :focus-visible, [data-chosen]) ~ *)) > * { background: var(--sh-lit); border-radius: 29px; box-shadow: var(--sh-lit-shadow); }
+.cl-press:not(:disabled):is(:hover, :focus-visible, [data-chosen], [data-lit]:not(:has(~ .cl-press:is(:hover, :focus-visible, [data-chosen])), .cl-press:is(:hover, :focus-visible, [data-chosen]) ~ *)) .cl-cells-icon > * { transform: scale(1.14) rotate(-5deg); }
 .cl-press:disabled { opacity: .5; cursor: default; }
 .cl-press-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 8px; }
 

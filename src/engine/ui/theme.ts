@@ -203,7 +203,11 @@ export const UI_CSS = /* css */ `
 .cl-padhints.cl-lg { position: absolute; z-index: 45; right: max(20px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px;
   padding: 8px 16px; border-radius: 999px; font-size: 14px; pointer-events: none; white-space: nowrap; }
 .cl-padhints b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .7); font-size: 12px; }
+.cl-padhints b:first-child { background: #f03a3e; color: #fff; }
+.cl-padhints b:nth-child(2) { background: #2fb457; color: #fff; }
 .cl-padhints b:not(:first-child) { margin-left: 8px; }
+/* (a sheet beside it says the same under itself) */
+.cl-ui:has(.cl-sheet-stand) .cl-padhints:not([data-typing]) { display: none; }
 .cl-padhints b + b.more { margin-left: 0; }
 @keyframes cl-bob { 50% { transform: translateY(-6px) } }
 /* a phone, either way up: what is in hand shows by its picture alone (the name sits on its tooltip) */

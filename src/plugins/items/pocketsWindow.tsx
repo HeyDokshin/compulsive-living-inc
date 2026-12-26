@@ -6,7 +6,7 @@
  * or off the sheet, to the ground; a click takes it into the hands or puts it away; a double click does what it is for
  * (eats it). Without a pointer it is picked first (X, a right click) and then put: on a cell, half of it, or on the ground.
  */
-import { registerStrings, t, tn, ui, useEffect, useMemo, useState, type Signal } from '@sdk'
+import { registerStrings, t, tn, ui, useEffect, useMemo, useRef, useState, type Signal } from '@sdk'
 import { pageStyle } from '@shared/pageStyle'
 import { BOX, type PocketsProps } from './pockets'
 
@@ -59,15 +59,21 @@ export function Pockets({
     const first = inv ? inv.slots.findIndex((s, i) => s && i >= bar) : 0
     return inv?.equipped ?? (first < 0 ? bar : first)
   })
-  useEffect(() => () => void (carried.value = null), [])
+  const cellsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    cellsRef.current?.querySelector<HTMLElement>('[aria-current]')?.focus({ preventScroll: true })
+    return () => void (carried.value = null)
+  }, [])
   const cell = ui.useSlotDrag({
     onMove: (from, to) => a && from.box === BOX && to.box === BOX && service.move(a, from.index, to.index) && setChosen(to.index),
     onOut: (from) => a && from.box === BOX && service.drop(a, from.index),
   })
   const stack = inv?.slots[chosen] ?? null
-  const picture = useMemo(() => (stack ? api.ui.itemIcon(stack.id, look) : ''), [stack?.id])
   const carry = carried.value && inv?.slots[carried.value.slot] ? carried.value : null
   const load = carry && inv ? inv.slots[carry.slot]! : null
+  /** Shown large: what is carried, else what is chosen. */
+  const shown = load ?? stack
+  const picture = useMemo(() => (shown ? api.ui.itemIcon(shown.id, look) : ''), [shown?.id])
   const items = api.registry('items')
   const nameOf = (id: string) => t(items.get(id)?.name ?? id)
 
@@ -147,8 +153,8 @@ export function Pockets({
       )
     })
   const free = inv.slots.slice(bar).filter((s) => !s).length
-  const all = stack ? service.count(a, stack.id) : 0
-  const def = stack && items.get(stack.id)
+  const all = shown ? service.count(a, shown.id) : 0
+  const about = shown && items.get(shown.id)?.description
   const rows = (across: number) => Math.ceil((inv.slots.length - bar) / across) + Math.ceil(bar / across)
   const split = () => {
     if (stack && !service.split(a, chosen, halfOf(stack.count))) api.ui.toast(t('Некуда отложить: карманы полны'))
@@ -173,26 +179,28 @@ export function Pockets({
       </div>
       <ui.Columns>
         <ui.Frame grow={1.22}>
-          <div class="cl-bag-cells">
+          <div class="cl-bag-cells" ref={cellsRef}>
             <div class="cl-bag-grid">{cells(bar, inv.slots.length)}</div>
             {bar > 0 && <h3>{t('Под рукой')}</h3>}
             {bar > 0 && <div class="cl-bag-grid">{cells(0, bar)}</div>}
           </div>
         </ui.Frame>
         <ui.Frame sunk>
-          {stack ? (
-            <ui.Look picture={<ui.AsyncIcon src={picture} size={look} />} name={nameOf(stack.id)} text={def?.description && t(def.description)}>
-              {all > stack.count && <p>{t('Всего с собой: {n}', { n: all })}</p>}
-              <div class="cl-bag-does">
-                {stack.count > 1 && (
-                  <ui.Button secondary onClick={split}>
-                    {t('Разделить')}
+          {shown ? (
+            <ui.Look picture={<ui.AsyncIcon src={picture} size={look} />} name={nameOf(shown.id)} text={about && t(about)}>
+              {all > shown.count && <p>{t('Всего с собой: {n}', { n: all })}</p>}
+              {stack && !load && (
+                <div class="cl-bag-does">
+                  {stack.count > 1 && (
+                    <ui.Button secondary onClick={split}>
+                      {t('Разделить')}
+                    </ui.Button>
+                  )}
+                  <ui.Button secondary onClick={() => drop(chosen)}>
+                    {t('На землю')}
                   </ui.Button>
-                )}
-                <ui.Button secondary onClick={() => drop(chosen)}>
-                  {t('На землю')}
-                </ui.Button>
-              </div>
+                </div>
+              )}
             </ui.Look>
           ) : (
             <ui.Look picture={<ui.Icon name="bag" size={120} />} name={t('Пустая ячейка')} text={tn('items.free', free)} />
@@ -214,33 +222,31 @@ const useStyle = pageStyle(`
 .cl-bag-grid { display: grid; grid-template-columns: repeat(var(--cl-columns), var(--cl-cell)); gap: var(--cl-gap); justify-content: center; }
 .cl-bag-cells h3, .cl-bag-cells h3:first-child { margin: 12px 4px 6px; line-height: 20px; }
 .cl-bag-does { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
-/* a phone held upright: the thing large over its cells, which lie under the thumbs */
+/* a phone: the thing with its words beside it, large; upright it lies over its cells, which are under the thumbs */
+@media (max-width: 760px) and (max-aspect-ratio: 11/10), (max-height: 540px) {
+  .cl-bag .cl-look { display: grid; grid-template-columns: 42% 1fr; align-content: center; justify-items: start; gap: 2px 14px; padding: 10px 14px; text-align: left; }
+  .cl-bag .cl-look-thing { grid-row: 1 / span 4; height: 100%; }
+  .cl-bag .cl-look h2 { font-size: 22px; }
+  .cl-bag .cl-look p { font-size: 14px; }
+  .cl-bag-does { justify-content: flex-start; }
+}
 @media (max-width: 760px) and (max-aspect-ratio: 11/10) {
   .cl-bag .cl-frame { flex: none !important; }
   .cl-bag .cl-frame:has(.cl-look) { flex: 1 !important; }
   .cl-frame-in:has(> .cl-bag-cells) { container-type: inline-size; height: auto; }
   .cl-bag-cells { --cl-gap: 6px; --cl-cell: calc((100cqw - 8px - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns)); padding: 4px; }
-  .cl-bag .cl-look { grid-template-columns: 40% 1fr; }
-  .cl-bag .cl-look-thing { grid-row: 1 / span 4; height: 100%; }
-  .cl-bag-does { justify-content: flex-start; }
   .cl-bag-head > .cl-gpill { display: none; }
-  .cl-bag .cl-look h2 { font-size: 23px; }
-  .cl-bag .cl-look p { font-size: 15px; }
   .cl-bag-head .cl-heading { padding: 4px 10px; }
 }
-/* …or on its side: everything lower */
 @media (max-height: 540px) {
   .cl-bag { --cl-columns: var(--cl-across-low); --cl-rows: var(--cl-down-low); gap: 6px; }
-  .cl-bag .cl-frame:has(.cl-bag-cells) { flex-grow: 2 !important; }
+  .cl-bag .cl-frame:has(.cl-bag-cells) { flex-grow: 1.5 !important; }
   .cl-bag-head .cl-heading { font-size: 20px; padding: 0 12px; }
   .cl-bag-head .cl-btn { min-height: 0; padding: 7px 16px; font-size: 14px; }
   .cl-bag-cells { --cl-gap: 6px; --cl-word: 26px; padding: 4px 10px; }
   .cl-bag-cells h3, .cl-bag-cells h3:first-child { margin: 2px 4px; font-size: 12px; line-height: 14px; }
-  .cl-bag .cl-look { padding: 8px 14px 12px; }
   .cl-bag .cl-look h2 { font-size: 19px; }
   .cl-bag .cl-look p { font-size: 13px; line-height: 1.3; }
-  .cl-bag .cl-look p:not(h2 + p) { display: none; }
-  .cl-bag-does { margin-top: 6px; gap: 6px; }
-  .cl-bag-does .cl-btn { min-height: 0; padding: 8px 13px; font-size: 13.5px; }
+  .cl-bag-does { margin-top: 8px; gap: 6px; }
 }
 `)

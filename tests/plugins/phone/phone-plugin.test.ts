@@ -7,7 +7,7 @@ import phone from '../../../src/plugins/phone'
 import { repoJson5 } from '../../helpers/content'
 import { fakeGame } from '../../helpers/fakeApi'
 
-const APPS = repoJson5<Array<{ id: string; screen?: string; color?: string }>>('content/phone/phone.apps.json5')
+const APPS = repoJson5<Array<{ id: string; window?: string; color?: string }>>('content/phone/phone.apps.json5')
 
 function withPhone() {
   const g = fakeGame()
