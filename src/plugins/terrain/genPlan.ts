@@ -123,7 +123,7 @@ function joined(d: Draft): boolean {
   const { sizeX, sizeZ, land, tier, water } = d
   const up = (i: number) => (tier[i]! > 0 ? 2 : 0)
   const height = Int16Array.from(land, (v, i) => (v && !water[i] ? up(i) : -1))
-  return layBridges({ sizeX, sizeZ, height, ground: 0 }, (i, deck) => up(i) <= deck, d.green, d.cfg.paths).regions === 1
+  return layBridges({ sizeX, sizeZ, height, ground: 0 }, (i, deck) => up(i) <= deck, d, d.cfg.paths).regions === 1
 }
 
 /** Is there sea, and only sea, straight out from the landing for a boat to come in? */

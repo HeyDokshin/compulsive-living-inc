@@ -118,6 +118,29 @@ describe('the plan of an island', () => {
     expect(lakes).toBeGreaterThan(3)
   })
 
+  it('the islet of a lake, big or small, is walked to over a bridge', async () => {
+    let islets = 0
+    for (let seed = 1; seed <= 60; seed++) {
+      const { data: t } = await island(seed)
+      const lake = t.plan.landmarks.find((l) => l.kind === 'lake')
+      if (!lake) continue
+      const { label } = pieces(
+        t.land.map((v, i) => (v && t.tier[i] === 0 && (!t.river[i] || t.bridge![i]) ? 1 : 0)),
+        SIZE,
+        SIZE,
+      )
+      const home = label[t.plan.green.x + t.plan.green.z * SIZE]
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const of = label[lake.x + dx + (lake.z + dz) * SIZE]!
+          if (of < 0) continue
+          islets++
+          expect(of, `seed ${seed}`).toBe(home)
+        }
+    }
+    expect(islets).toBeGreaterThan(20)
+  })
+
   it('zones are places of some hundred cells, no two of a kind side by side', async () => {
     for (const seed of SEEDS) {
       const { plan } = (await island(seed)).data

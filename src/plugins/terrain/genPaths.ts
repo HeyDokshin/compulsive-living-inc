@@ -3,7 +3,7 @@
  * or a strait, and none by too long a way round. Raised land is for ladders.
  */
 import type { WorldGenContext } from '@sdk'
-import { type Config, td } from './genConfig'
+import { type Config, type Landmark, td } from './genConfig'
 import { NEIGHBOURS } from './genGrid'
 
 /** Height a walker stands at in a column, or -1 if it can't stand there (water, sea). */
@@ -67,12 +67,13 @@ export interface Ways {
 
 /**
  * Bridges over the ground of these heights (−1: water; it becomes the height of a deck where one is laid): `wet` — may a
- * deck of this height lie over the column; `near` — where the village is.
+ * deck of this height lie over the column; `near` — where the village is. The islet of a lake is worth a bridge however
+ * small it is: one sees its tree and wants to come up to it.
  */
 export function layBridges(
   { sizeX, sizeZ, height, ground }: { sizeX: number; sizeZ: number; height: Int16Array; ground: number },
   wetUnder: (i: number, deck: number) => boolean,
-  near: { x: number; z: number },
+  { green: near, landmarks }: { green: { x: number; z: number }; landmarks: readonly Landmark[] },
   { step, maxBridge, maxConnectors, minRegion, detour }: Config['paths'],
 ): Ways {
   const bridge = new Int16Array(height.length)
@@ -119,13 +120,18 @@ export function layBridges(
     built++
   }
 
+  // (the middle of a lake is on its islet or just off it)
+  const middles = landmarks.flatMap((l) =>
+    l.kind === 'lake' ? Array.from({ length: 25 }, (_, n) => l.x + (n % 5) - 2 + (l.z + Math.floor(n / 5) - 2) * sizeX) : [],
+  )
   let parts = walkRegions(sizeX, sizeZ, height, step)
+  const worth = (id: number) => parts.sizes[id]! >= minRegion || middles.some((i) => parts.label[i] === id)
   for (let n = 0; n < maxConnectors; n++) {
     const { label, sizes } = parts
     const main = sizes.indexOf(Math.max(...sizes))
     const at = span(
       (i) => label[i] === main,
-      (_, b) => label[b] !== main && sizes[label[b]!]! >= minRegion,
+      (_, b) => label[b] !== main && worth(label[b]!),
     )
     if (!at) break
     lay(at)
@@ -142,7 +148,7 @@ export function layBridges(
     lay(at)
   }
   // (raised land that stays apart is not counted)
-  const regions = parts.sizes.filter((s, id) => s >= minRegion && height[parts.label.indexOf(id)] === ground).length
+  const regions = parts.sizes.filter((_, id) => worth(id) && height[parts.label.indexOf(id)] === ground).length
   return { bridge, built, regions }
 }
 
@@ -151,7 +157,7 @@ export function connect(ctx: WorldGenContext, cfg: Config): void {
   const { sizeX, sizeZ, ground } = ctx
   const height = Int16Array.from(t.land, (_, i) => standHeight(ctx, i))
   // (a deck takes the place of the top block of the water)
-  const ways = layBridges({ sizeX, sizeZ, height, ground }, (i, deck) => ctx.waterMap[i]! <= deck && ctx.heightMap[i]! < deck, t.plan.green, cfg.paths)
+  const ways = layBridges({ sizeX, sizeZ, height, ground }, (i, deck) => ctx.waterMap[i]! <= deck && ctx.heightMap[i]! < deck, t.plan, cfg.paths)
   t.bridge = ways.bridge
   t.bridgesBuilt = ways.built
   t.regions = ways.regions

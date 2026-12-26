@@ -31,6 +31,11 @@ export interface Outline extends Frame {
 }
 
 const round = (u: number, v: number, cu: number, cv: number, r: number) => Math.hypot(u - cu, v - cv) - r
+/** An islet: longer one way than the other, a cove in its side; `turn` — which way it lies. */
+const islet = (u: number, v: number, [cu, cv, r, turn]: Islet) => {
+  const a = Math.atan2(v - cv, u - cu) - turn
+  return Math.hypot(u - cu, v - cv) - r * (1 + 0.17 * Math.cos(2 * a) + 0.11 * Math.cos(3 * a + turn))
+}
 /** An oval, `ru` by `rv` (about: exact along its axes). */
 const oval = (u: number, v: number, cu: number, cv: number, ru: number, rv: number) => {
   const q = Math.hypot((u - cu) / ru, (v - cv) / rv)
@@ -50,6 +55,9 @@ const bar = (u: number, v: number, way: ReadonlyArray<readonly [number, number, 
   return best
 }
 
+/** Its middle, how far its shore is from there, which way it lies. */
+type Islet = readonly [number, number, number, number]
+
 /** Distances to the land (below 0: inside), and to the water and the islets cut out of it and set by it with cleaner edges. */
 interface Drawing {
   land: (u: number, v: number) => number
@@ -57,7 +65,7 @@ interface Drawing {
   water?: (u: number, v: number) => number
   lagoon?: (u: number, v: number) => number
   /** Islets, a strait of `strait` cells round each. */
-  islets?: ReadonlyArray<readonly [number, number, number]>
+  islets?: readonly Islet[]
 }
 const STRAIT = 5
 /** An islet's middle kept this far inside the world. */
@@ -150,12 +158,12 @@ const DRAWINGS: Record<Silhouette, (rng: () => number) => Drawing> = {
   },
   islets: (rng) => {
     const count = 1 + Math.floor(rng() * 3)
-    const islets: Array<[number, number, number]> = []
+    const islets: Islet[] = []
     let a = 0.95 + rng() * 0.5
     for (let i = 0; i < count; i++) {
       const r = i ? 9.5 + rng() * 3 : 12 + rng() * 3
       // (off the main island's shore by the strait, along the side one does not land on)
-      islets.push([inside(-13 + Math.cos(a) * (45 + r + STRAIT - 2), r), inside(Math.sin(a) * (53 + r + STRAIT - 2), r), r])
+      islets.push([inside(-13 + Math.cos(a) * (45 + r + STRAIT - 2), r), inside(Math.sin(a) * (53 + r + STRAIT - 2), r), r, rng() * Math.PI * 2])
       a += i % 2 ? 0.5 + rng() * 0.2 : (count === 3 ? 3.3 : 0.62) + rng() * 0.4
     }
     return { land: (u, v) => oval(u, v, -13, 0, 46, 54), islets }
@@ -180,7 +188,7 @@ function frameOf(s: Sheet): Frame & { u(x: number, z: number): number; v(x: numb
 }
 
 /** How far the whole shore may be moved out or in for the island to have the area it should (cells). */
-const GIVE = 4
+const GIVE = 4.4
 
 export function outline(s: Sheet, cfg: Config, silhouette: Silhouette): Outline {
   const { sizeX, sizeZ, k } = s
@@ -202,9 +210,9 @@ export function outline(s: Sheet, cfg: Config, silhouette: Silhouette): Outline 
       const edge = margin + Math.max(0, ripples((x / k) * coastScale * 1.7, (z / k) * coastScale * 1.7)) * 4 - Math.min(x, z, sizeX - 1 - x, sizeZ - 1 - z) / k
       let at = Math.max(-smin(-d.land(u, v), -edge - 1, 12) + rough, edge)
       if (d.water && d.water(u, v) + rough * 0.35 < 0) at = Infinity
-      for (const [cu, cv, r] of d.islets ?? []) {
-        const islet = Math.max(round(u, v, cu, cv, r) + rough * 0.4, edge)
-        if (islet < STRAIT) at = islet < 0 ? -Infinity : Infinity
+      for (const one of d.islets ?? []) {
+        const far = Math.max(islet(u, v, one) + rough * 0.4, edge)
+        if (far < STRAIT) at = far < 0 ? -Infinity : Infinity
       }
       f[x + z * sizeX] = at
     }
