@@ -1,5 +1,7 @@
 import { toggleCalendar } from '../../time/Clock'
 import type { HudLayout, UiSlot, WindowDef } from '../../ui/UiHost'
+import type { PortraitOptions } from '../../render/Portraits'
+import type { Entity } from '../../types'
 import type { Notice } from '../../ui/notices'
 import type { Dispose } from '../../util/disposables'
 import type { Hold, HoldOptions } from '../../control/Holds'
@@ -46,6 +48,11 @@ export interface UiApi {
     hasWindow(id: string): boolean
     /** Icon (data URL) of an item, drawn from its model. `px`: larger than a cell's, for a thing being looked at. */
     itemIcon(id: string, px?: number): Promise<string>
+    /**
+     * A character's portrait (data URL) drawn from its `model`, as the island shows it: `of` — the face (default), the
+     * 'bust', the 'legs', the 'back' or the 'whole' of them; `px` across (128). Kept by its look: ask on every render.
+     */
+    portrait(model: NonNullable<Entity['model']>, opts?: PortraitOptions): Promise<string>
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
@@ -97,6 +104,7 @@ export function createUiApi(ctx: ApiContext): UiApi {
       toggleCalendar,
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id, px) => game.icons.item(id, px),
+      portrait: (model, opts) => game.icons.portrait(model, opts),
     },
     control: {
       hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),

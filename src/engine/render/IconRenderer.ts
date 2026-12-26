@@ -91,7 +91,7 @@ export class IconRenderer {
     r.info.render.triangles = info.triangles
     this.holder.clear()
     await read
-    return toDataUrl(pixels, px)
+    return toCanvas(pixels, px).toDataURL('image/png')
   }
 
   /** Under these lights a thing is drawn by another program than on the island: it is linked in the background, not while the bag opens. */
@@ -148,13 +148,13 @@ export class IconRenderer {
   }
 }
 
-/** Pixels read back from WebGL (bottom row first) → a PNG data URL. */
-function toDataUrl(pixels: Uint8Array, px: number): string {
+/** Pixels read back from WebGL (bottom row first). */
+export function toCanvas(pixels: Uint8Array, px: number): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = c.height = px
   const g = c.getContext('2d')!
   const img = g.createImageData(px, px)
   for (let y = 0; y < px; y++) img.data.set(pixels.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4)
   g.putImageData(img, 0, 0)
-  return c.toDataURL('image/png')
+  return c
 }

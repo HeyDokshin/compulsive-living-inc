@@ -143,6 +143,8 @@ export interface Bond {
   letterText(text: string): string
   voice(id: string): { voice: number; speed: number }
   ids(): string[]
+  /** Their portrait (data URL), living here or not, dressed as today; `px` across. */
+  face(id: string, px?: number): Promise<string>
   body(id: string): Entity | undefined
   /** An answer of this kind was given: friendship changes as the config says. */
   respond(id: string, fit: Fit): void
