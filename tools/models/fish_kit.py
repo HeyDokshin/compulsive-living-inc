@@ -85,7 +85,7 @@ class Fish:
         if not at:
             return {}
         a, b, low, high = at
-        return {'from': r2(a / 100), 'to': r2(b / 100), 'low': low, 'high': high}
+        return {**({'from': r2(a / 100)} if a else {}), 'to': r2(b / 100), 'low': low, 'high': high}
 
     def band(self, key, at, half, count=1, step=10, lean=0, bow=0, wave=0, waves=0.2, taper=0, where=None):
         m = {'is': 'band', 'key': key, 'at': r2(at / 100), 'half': r2(half * self.k)}
@@ -186,8 +186,8 @@ class Fish:
         f = {'is': 'tail', 'long': pts(even(high), 1, self.k), 'spread': list(spread), 'root': r2(root * self.k), 'at': r2(at / 100), **({'flat': True} if flat else {})}
         return self._fin(f, key, edge, bars, rays, notch, None, curl)
 
-    def pair(self, x, deg, long, out=42, drop=18, open=52, turn=25, root=3, key='f', edge=('g',), bars=None, rays=8, notch=0.08, curl=0.14):
-        f = {'is': 'pair', 'at': [r2(x / 100), deg], 'long': pts(even(long), 1, self.k), 'out': out, 'drop': drop, 'open': open, 'turn': turn, 'root': r2(root * self.k)}
+    def pair(self, x, deg, long, out=42, drop=18, open=52, turn=25, root=3, one=False, key='f', edge=('g',), bars=None, rays=8, notch=0.08, curl=0.14):
+        f = {'is': 'pair', 'at': [r2(x / 100), deg], 'long': pts(even(long), 1, self.k), 'out': out, 'drop': drop, 'open': open, 'turn': turn, 'root': r2(root * self.k), **({'one': True} if one else {})}
         return self._fin(f, key, edge, bars, rays, notch, None, curl)
 
     # --- round shapes besides -----------------------------------------------------------------------

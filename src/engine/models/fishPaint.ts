@@ -12,7 +12,7 @@ export type Curve = (at: number) => number
 
 /** The part of the skin a mark keeps to. */
 const Where = {
-  from: z.number().default(0),
+  from: z.number().default(-1),
   to: z.number().default(1.2),
   low: z.number().default(-1.01),
   high: z.number().default(1.01),
@@ -74,12 +74,13 @@ export type Mark = z.infer<typeof MarkSchema>
 type Cut = Exclude<Mark, { is: 'dots' | 'line' }>
 export const isCut = (m: Mark): m is Cut => m.is !== 'dots' && m.is !== 'line'
 
-/** Where a point of the skin is, as marks ask: share of the length, share of the height, voxels along and across, which side. */
+/** Where a point of the skin is, as marks ask: share of the length, share of the height, voxels along and across, voxels round it from the top (left of it below 0), which side. */
 export interface Spot {
   s: number
   v: number
   x: number
   y: number
+  round: number
   side: number
 }
 
@@ -92,11 +93,17 @@ export const hash = (x: number, y: number, seed: number) => {
   const h = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453
   return h - Math.floor(h)
 }
+/** Round blots about a unit across, none of them in line with the others: −0.7…0.7. */
 function noise(x: number, y: number, seed: number): number {
   const [i, j] = [Math.floor(x), Math.floor(y)]
-  const [u, v] = [smooth(0, 1, x - i), smooth(0, 1, y - j)]
-  const low = hash(i, j, seed) * (1 - u) + hash(i + 1, j, seed) * u
-  const high = hash(i, j + 1, seed) * (1 - u) + hash(i + 1, j + 1, seed) * u
+  const [a, b] = [x - i, y - j]
+  const [u, v] = [smooth(0, 1, a), smooth(0, 1, b)]
+  const slope = (k: number, l: number) => {
+    const turn = hash(i + k, j + l, seed) * 2 * Math.PI
+    return Math.cos(turn) * (a - k) + Math.sin(turn) * (b - l)
+  }
+  const low = slope(0, 0) * (1 - u) + slope(1, 0) * u
+  const high = slope(0, 1) * (1 - u) + slope(1, 1) * u
   return low * (1 - v) + high * v
 }
 
@@ -125,6 +132,11 @@ export function curve(points: ReadonlyArray<readonly [number, number]>): Curve {
   }
 }
 
+/** Over how much of the body a stripe rounds off at either end. */
+const ROUND_END = 0.022
+/** How near the edge of its place marbling thins out: in heights, and along. */
+const FADE = [0.35, 0.07] as const
+
 /** Whether a point is on a mark of a body so `long` (voxels). */
 function covers(mark: Cut, long: number): (at: Spot) => boolean {
   const inside = 'from' in mark ? (p: Spot) => p.s >= mark.from && p.s <= mark.to && p.v >= mark.low && p.v <= mark.high : () => true
@@ -140,8 +152,12 @@ function covers(mark: Cut, long: number): (at: Spot) => boolean {
     case 'stripe': {
       const [line, half] = [curve(mark.line), curve(mark.half)]
       const [a, b] = [mark.line[0]![0], mark.line.at(-1)![0]]
-      // (measured in heights of the body there, so it runs with it)
-      return (p) => p.s >= a && p.s <= b && inside(p) && Math.abs(p.v - line(p.s)) < half(p.s)
+      // (measured in heights of the body there, so it runs with it; its ends are round)
+      return (p) => {
+        if (p.s < a || p.s > b || !inside(p)) return false
+        const end = 1 - clamp(Math.min(p.s - a, b - p.s) / ROUND_END, 0, 1)
+        return Math.abs(p.v - line(p.s)) < half(p.s) * Math.sqrt(1 - end * end)
+      }
     }
     case 'patch':
       return (p) => {
@@ -155,8 +171,12 @@ function covers(mark: Cut, long: number): (at: Spot) => boolean {
     case 'dapple':
       return (p) => {
         if (!inside(p)) return false
-        const [x, y] = [p.x / (mark.size * mark.long), p.y / mark.size + p.side * 17 * smooth(1, 0.8, Math.abs(p.v))]
-        return noise(x, y, mark.seed) * 0.72 + noise(x * 2.1, y * 2.1, mark.seed + 5) * 0.28 > mark.over
+        const [x, y] = [p.x / (mark.size * mark.long), p.round / mark.size]
+        // (blots close before the edge of where they may be, not cut off by it)
+        const near = Math.min((p.v - mark.low) / FADE[0], (p.s - mark.from) / FADE[1], (mark.to - p.s) / FADE[1])
+        const over = mark.over + (1 - clamp(near, 0, 1)) * 0.35
+        // (evenly about a half, whatever share is asked for)
+        return 0.5 + 0.8 * (noise(x * 0.72, y * 0.72, mark.seed) + 0.3 * noise(x * 1.5 + 7, y * 1.5, mark.seed + 5)) > over
       }
   }
 }

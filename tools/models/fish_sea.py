@@ -3,6 +3,7 @@ import math
 
 from fish import ROSTER, add, carpish, soft_pairs
 from fish_kit import Fish
+from fish_kit import at as value
 
 # --- silver shoals and swift hunters -----------------------------------------------------------------
 
@@ -111,8 +112,8 @@ def flatfish(blocks, colours, wide, thick, spots):
     f.tail(21, 'round', root=0.15 * wide, flat=True, bars=[('s', 0.4, 0.5), ('s', 0.72, 0.8)])
     f.eye(87, -22, 3.1, both=False, bulge=1.0, rim='d').eye(82, 36, 3.1, both=False, bulge=1.0, rim='d')
     f.line('d', [(8, 0.02), (55, 0.04), (72, 0.2), (80, 0.12)], 0.4).line('m', [(90, -0.55), (97, -0.35), (140, -0.1)], 0.45)
-    # the upper of its side fins stands up a little
-    return f.pair(70, 22, [7, 11, 9, 6], out=50, drop=-38, open=48, turn=60, root=2.4, rays=7)
+    # the upper of its side fins lies along it, its tips up a little
+    return f.pair(71, 14, [7, 11, 9, 6], out=16, drop=-9, open=50, turn=78, root=2.4, rays=7, one=True)
 
 
 def plaice(f):
@@ -149,13 +150,13 @@ add('clownfish', f)
 f = carpish(0.76, 47, 7, {'b': '#2361ea', 'd': '#1c50d0', 'w': '#2f78f6', 'f': '#ffd21e', 'g': '#ffe772', 'y': '#8a5a2a', 'k': '#15183a', 't': '#1c50d0'}, hump=56, p=5.4, up=0.53, head=0.31, snout=0.11, scales=0.06, gill=(77, 0.04, 0.6), eye=3.7, eye_at=(88, 60), mouth=(3.5, -0.1, 0.05))
 # the painter's palette
 f.stripe('k', [(4, 0.3), (18, 0.42), (40, 0.62), (62, 0.66), (80, 0.62), (90, 0.45)], [(4, 0.36), (18, 0.36), (40, 0.24), (62, 0.2), (80, 0.18), (90, 0.12)])
-f.stripe('k', [(20, 0.1), (42, 0.0), (60, 0.12), (74, 0.42)], [(20, 0.22), (42, 0.16), (60, 0.17), (74, 0.2)]).stripe('f', [(-2, 0), (14, 0)], [(-2, 1.4), (4, 0.6), (14, 0.04)])
+f.stripe('k', [(20, 0.1), (42, 0.0), (60, 0.12), (74, 0.42)], [(20, 0.22), (42, 0.16), (60, 0.17), (74, 0.2)]).stripe('f', [(-9, 0), (14, 0)], [(-9, 1.6), (0, 1.4), (5, 0.6), (14, 0.04)])
 soft_pairs(f, 15, 10, pel_at=(68, 160), key='t', edge=('f', 0.55, 1)).dorsal(74, 9, [4, 7, 8, 8, 8, 7.5, 5], rays=24, notch=0.08, key='t', edge=('k', 0.7, 0.9)).anal(56, 9, [5, 7, 7, 7, 5], rays=20, notch=0.08, key='t', edge=('k', 0.7, 0.9)).tail(24, 'notch', root=5, spread=(-36, 36))
 f.tube('f', [(7, 0, 0.9), (10, 0, 2.6), (13.5, 0, 2.9)], [0.7, 0.6, 0.15], mirror=True, sides=5)
 add('blue_tang', f)
 
 f = carpish(0.67, 38, 10.5, {'b': '#fdeedd', 'd': '#fbe4cf', 'w': '#fff8f0', 'f': '#c2452e', 'g': '#fbe6d4', 's': '#a83222', 'q': '#d9694a', 'y': '#e85a34'}, hump=64, p=5.6, head=0.36, snout=0.16, scales=0, eye=4, mouth=(8, -0.1, 0.15), top=None, under=None, close=1.3)
-f.band('s', 6, 2.5, count=8, step=9, lean=-0.12, wave=0.5, waves=0.3).band('q', 10.5, 0.8, count=8, step=9, lean=-0.12, wave=0.5, waves=0.3).band('s', 88, 1.7, bow=-2, where=(80, 110, -0.95, 1.01)).band('q', 94.5, 1.0, bow=-2, where=(80, 110, -0.2, 1.01))
+f.band('q', 6, 3.3, count=8, step=9, lean=-0.12, wave=0.5, waves=0.3).band('s', 6, 2.3, count=8, step=9, lean=-0.12, wave=0.5, waves=0.3).band('s', 88, 1.7, bow=-2, where=(80, 110, -0.95, 1.01)).band('q', 94.5, 1.0, bow=-2, where=(80, 110, -0.2, 1.01))
 stripes = [('g', 0.2, 0.32), ('g', 0.45, 0.57), ('g', 0.7, 0.82)]
 # free spines like quills, wings of single rays
 f.dorsal(72, 36, [18, 27, 30, 29, 25, 17], rays=11, notch=0.78, lean=(4, 48), bars=stripes, edge=None, curl=0.2).dorsal(32, 14, [13, 15, 9], rays=9, bars=stripes, edge=None)
@@ -178,32 +179,34 @@ add('john_dory', f)
 # --- of their own shape ------------------------------------------------------------------------------
 
 f = Fish(0.52, {'b': '#e6c45c', 'd': '#a8813a', 'w': '#fffaf0', 'f': '#eab64a', 'g': '#ffe49a', 'y': '#58b8c0', 's': '#6b4f2a', 'q': '#fff6da', 'm': '#f6eeda'})
-f.body([(0, 6), (9, 8), (22, 22), (40, 32), (56, 34), (72, 30), (86, 20), (95, 11), (100, 6)], [(0, 6), (9, 9), (22, 28), (40, 41), (56, 44), (72, 38), (86, 24), (95, 13), (100, 7)],
-       [(0, 4), (9, 7), (22, 22), (40, 34), (56, 37), (72, 34), (86, 25), (95, 15), (100, 9)], nose=4, under=('w', 0.08, -0.22), scales=0)
-f.dapple('s', 13, over=0.6, seed=5, where=(6, 92, 0.3, 1.01)).dots('s', 14, (1.3, 2.4), seed=3, where=(8, 90, 0.12, 0.6))
+back = [(0, 6), (9, 8), (22, 22), (40, 32), (56, 34), (72, 32), (86, 25.5), (95, 17), (100, 10)]
+belly = [(0, 6), (9, 9), (22, 28), (40, 41), (56, 44), (72, 40), (86, 30), (95, 19), (100, 11)]
+wide = [(0, 4), (9, 7), (22, 22), (40, 34), (56, 37), (72, 35.5), (86, 30), (95, 21), (100, 13)]
+f.body(back, belly, wide, nose=5, under=('w', 0.08, -0.22), scales=0)
+f.dapple('s', 10, over=0.58, seed=5, where=(6, 92, 0.0, 1.01)).dots('s', 14, (1.3, 2.4), seed=3, where=(8, 90, 0.12, 0.6))
 # short soft quills all over
 for i in range(74):
     t = (i + 0.5) / 74
     s, deg = 0.14 + 0.7 * t, ((i * 137.508) % 360) - 180
     a = math.radians(deg)
-    from_, r = s * 100, math.sin(math.pi * min(1, s * 0.94)) ** 0.55
-    y, z = (34 if math.cos(a) > 0 else 44) * math.cos(a) * r, 37 * math.sin(a) * r
+    from_ = s * 100
+    y, z = value(back if math.cos(a) > 0 else belly, from_) * math.cos(a), value(wide, from_) * math.sin(a)
     f.tube('q', [(from_, y * 0.95, z * 0.95), (from_ - 1.6, y * 1.11, z * 1.11)], [1.25, 0.2], sides=4, steps=1)
 f.eye(82, 58, 8, bulge=0.6, open=0.6).pair(62, 98, [14, 21, 21, 15], out=60, drop=6, open=80, turn=15, root=8, rays=9)
 f.dorsal(20, 10, [13, 17, 12], rays=8, lean=(30, 48)).anal(20, 11, [12, 15, 10], rays=7, lean=(30, 48)).tail(28, 'round', root=6, rays=11)
-f.hull('m', (100, -1, 0), (107, -1, 0), 6, 5, full=2.6)
-f.tube('s', [(106.6, -1, -3.6), (107.2, -1, 0), (106.6, -1, 3.6)], [0.7], sides=5)
+f.hull('m', (102, -1, 0), (109, -1, 0), 6, 5, full=2.6)
+f.tube('s', [(108.6, -1, -3.6), (109.2, -1, 0), (108.6, -1, 3.6)], [0.7], sides=5)
 add('pufferfish', f)
 
 f = Fish(0.76, {'b': '#9fb0bc', 'd': '#5b6e80', 'w': '#eef2f2', 'f': '#62768a', 'g': '#90a4b4', 'y': '#d4dce0', 's': '#cfdae0', 'm': '#5a5f6c'})
-f.body([(0, 32), (6, 36), (22, 41), (42, 41), (62, 35), (78, 25), (90, 14), (96, 8.5), (100, 5)], [(0, 32), (6, 35), (22, 40), (42, 40), (62, 34), (78, 24), (90, 14), (96, 9), (100, 5.6)],
+f.body([(0, 32), (6, 36), (22, 41), (42, 41), (62, 37), (78, 29), (90, 19), (96, 12.5), (100, 8)], [(0, 32), (6, 35), (22, 40), (42, 40), (62, 36), (78, 28), (90, 19), (96, 13), (100, 8.5)],
        [(0, 2.4), (8, 5), (25, 10), (45, 13), (65, 13), (82, 10.5), (93, 7), (100, 4)], nose=3, scales=0, top=('d', 0.15, 0.95))
 f.dapple('s', 9, over=0.6, long=1.2, seed=3, where=(4, 96, -0.75, 0.75)).eye(82, 62, 3.6).pair(62, 90, [12, 17, 17, 13], out=50, drop=-14, open=80, turn=12, root=6, rays=9)
 f.patch('m', (68, -0.02), (1.2, 0.1))
 # the two tall fins, and the frill in place of a tail
 f.dorsal(32, 7, [24, 42, 36, 22], rays=13, notch=0.02, lean=(20, 32), curl=0.2).anal(32, 7, [24, 41, 35, 22], rays=13, notch=0.02, lean=(20, 32), curl=0.2)
 f.tail(13, [0.7, 1, 0.8, 1, 0.82, 1, 0.8, 1, 0.7], root=31, spread=(-24, 24), rays=17, notch=0.12)
-f.hull('w', (99, -0.2, 0), (105, -0.2, 0), 4.4, 5, full=2.4).tube('m', [(104.4, -0.4, -2.6), (105.2, -0.4, 0), (104.4, -0.4, 2.6)], [0.6], sides=5)
+f.hull('w', (100, -0.2, 0), (106, -0.2, 0), 4.6, 5, full=2.4).tube('m', [(105.4, -0.4, -2.6), (106.2, -0.4, 0), (105.4, -0.4, 2.6)], [0.6], sides=5)
 add('ocean_sunfish', f)
 
 f = Fish(0.62, {'b': '#8fb4a2', 'd': '#3f7078', 'w': '#ee4a36', 'f': '#c2ccb0', 'g': '#eef0dc', 'y': '#36cfe6', 's': '#4a7a78', 'q': '#c6d8cc', 't': '#e8ecd8'}, gloss={'b': 0.6, 'q': 0.65})

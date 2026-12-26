@@ -40,6 +40,7 @@ const between = (a: Point, b: Point, t: number): Point => ({
   v: a.v + (b.v - a.v) * t,
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,
+  round: a.round + (b.round - a.round) * t,
   side: a.side,
   tone: a.tone + (b.tone - a.tone) * t,
   up: a.up + (b.up - a.up) * t,

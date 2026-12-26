@@ -3,7 +3,7 @@
  * snout, with a gill cover standing a little proud, a net of scales, eyes with an iris and a glint.
  */
 import { z } from 'zod'
-import { clamp, curve, CurveSchema, isCut, Key, MarkSchema, painter, smooth, strew, type Mark, type Spot } from './fishPaint'
+import { clamp, curve, CurveSchema, isCut, Key, MarkSchema, painter, smooth, strew, type Curve, type Mark, type Spot } from './fishPaint'
 import { add, cross, unit, type Dye, type FishSheets, type P3, type Point } from './fishSheet'
 
 export const SkinSchema = z.object({
@@ -64,9 +64,17 @@ const SEAM = 0.5
 const BENDS = 0.24
 /** How far past the root of the tail it runs out into the fin (of its length). */
 const HEEL = 0.035
+/** How much less of that at its top and its bottom, and where the wedge of it is as steep as its flanks are lit. */
+const BOW = 0.45
+const WEDGE = -0.3
+/** The last of the body, by which it is told how steeply its lines fall at the snout (of its length). */
+const END = 0.02
 /** Steps of the skin: so many along it at least and at most, and round it. */
 const ALONG = [26, 46] as const
 const ROUND = [12, 28] as const
+
+/** How much of the colour of its back or its belly there is at a height. */
+const shareOf = (by: { from: number; full: number } | undefined, v: number) => (by ? smooth(0, 1, (v - by.from) / (by.full - by.from)) : 0)
 
 /** A place on it, whichever way it is asked for. */
 export interface OnSkin {
@@ -81,14 +89,22 @@ export class FishSkin {
   private readonly wide
   private readonly line
   private readonly square
+  /** How steeply its back, belly and flanks fall at the snout (of its rounding off): the tip goes on from there. */
+  private readonly falls: readonly [number, number, number]
 
-  constructor(readonly def: Skin) {
+  /** `tailed`: there is a fin at the root of its tail, and it runs out into that. */
+  constructor(
+    readonly def: Skin,
+    private readonly tailed: boolean,
+  ) {
     this.long = def.long
     this.back = curve(def.back)
     this.belly = curve(def.belly)
     this.wide = curve(def.wide)
     this.line = curve(def.line)
     this.square = curve(def.square)
+    const fall = (of: Curve) => clamp(((of(1 - END) - of(1)) / (END * def.long)) * (def.nose / (of(1) || 1)), 0, 0.7)
+    this.falls = [fall(this.back), fall(this.belly), fall(this.wide)]
   }
 
   /** The point at `k` along it (0…1, past them round the ends) and `deg` from the top towards the right. */
@@ -97,21 +113,29 @@ export class FishSkin {
     const s = clamp(k, 0, 1)
     const past = k > 1 ? (k - 1) * 90 * RAD : k < 0 ? k * 90 * RAD : 0
     const less = Math.cos(past)
+    const u = Math.sin(past)
+    const tip = (fall: number) => (k > 1 ? Math.max(0, less - fall * u * (1 - u)) : less)
     const [c, n] = [Math.cos(deg * RAD), Math.sin(deg * RAD)]
     const e = 2 / this.square(s)
-    const y = Math.sign(c) * Math.abs(c) ** e * (c > 0 ? this.back(s) : this.belly(s))
-    const w = Math.sign(n) * Math.abs(n) ** e * this.wide(s)
-    const r = Math.hypot(y, w) || 1
-    const out = less * (1 + lift / r)
-    const x = s * this.long + Math.sin(past) * (k > 1 ? def.nose : this.long * HEEL)
+    // (a tail's root is a wedge: as high as it was, or as broad where the tail lies flat, bowed a little)
+    const wedge = k < 0 && this.tailed
+    const up = Math.sign(c) * Math.abs(c) ** e
+    const aside = Math.sign(n) * Math.abs(n) ** e
+    const y = up * (c > 0 ? this.back(s) * tip(this.falls[0]) : this.belly(s) * tip(this.falls[1])) * (wedge && !def.flat ? 1 / less : 1)
+    const w = aside * this.wide(s) * tip(this.falls[2]) * (wedge && def.flat ? 1 / less : 1)
+    const out = 1 + lift / (Math.hypot(y, w) || 1)
+    const bow = wedge ? 1 - BOW * (def.flat ? aside : up) ** 2 : 1
+    const x = s * this.long + u * (k > 1 ? def.nose : this.long * HEEL * bow)
     return [def.at[0] + x, def.at[1] + this.line(s) + y * out, w * out]
   }
 
   on(k: number, deg: number): OnSkin {
-    if (Math.abs(k - 0.5) > 1.495) return { p: this.point(k, deg), n: [k > 0 ? 1 : -1, 0, 0] }
+    if (Math.abs(k - 0.5) > 1.495 && !(k < 0 && this.tailed)) return { p: this.point(k, deg), n: [k > 0 ? 1 : -1, 0, 0] }
     const d = 0.004
-    const along = add(this.point(k + d, deg), this.point(k - d, deg), -1)
-    const round = add(this.point(k, deg + 1.5), this.point(k, deg - 1.5), -1)
+    // (the flanks of the wedge go on as they were: no dark end before the tail)
+    const from = k < 0 && this.tailed ? Math.max(k, WEDGE) : k
+    const along = add(this.point(from + d, deg), this.point(from - d, deg), -1)
+    const round = add(this.point(from, deg + 1.5), this.point(from, deg - 1.5), -1)
     const n = cross(round, along)
     return { p: this.point(k, deg), n: n[0] * n[0] + n[1] * n[1] + n[2] * n[2] < 1e-14 ? [0, Math.cos(deg * RAD), Math.sin(deg * RAD)] : unit(n) }
   }
@@ -129,9 +153,10 @@ export class FishSkin {
     const e = 2 / this.square(clamp(k, 0, 1))
     const { flat, at } = this.def
     const u = flat ? n : c
+    const round = flat ? p[2] : (deg * RAD * (this.back(k) + this.belly(k) + 2 * this.wide(k))) / 4
     // (its underside is nowhere on a flat one)
     const v = flat && c < 0 ? 9 : Math.sign(u) * Math.abs(u) ** e
-    return { s: k > 1 ? 1 + (k - 1) * 0.02 : k, v, x: p[0] - at[0], y: flat ? p[2] : p[1] - at[1], side: flat || n >= 0 ? 1 : -1 }
+    return { s: k > 1 ? 1 + (k - 1) * 0.02 : k < 0 ? k * HEEL : k, v, x: p[0] - at[0], y: flat ? p[2] : p[1] - at[1], round, side: flat || n >= 0 ? 1 : -1 }
   }
 
   /** The most round it (voxels). */
@@ -202,7 +227,6 @@ export class FishSkin {
     for (const c of caps) rows.push({ k: 1 + c, edge: 0, scaled: false })
     for (const c of quality < 0.8 ? [0.995] : [0.55, 0.995]) rows.unshift({ k: -c, edge: 0, scaled: false })
     const paint = painter(def.marks, long)
-    const share = (by: { from: number; full: number } | undefined, v: number) => (by ? smooth(0, 1, (v - by.from) / (by.full - by.from)) : 0)
     const grid = rows.map((row, r) =>
       angles.map((deg, i): Point => {
         let { k } = row
@@ -221,7 +245,7 @@ export class FishSkin {
         const c = Math.cos(deg * RAD)
         if (def.scales && row.scaled && (!def.flat || c > 0)) tone *= (r + i) % 2 ? 1 - def.scales : 1 + def.scales * 0.45
         tone *= 1 - (1 - BELLY) * clamp(-n[1], 0, 1)
-        return { ...this.spot(k, deg, p), p: at, n, tone, up: share(def.top, c), down: share(def.under, c) }
+        return { ...this.spot(k, deg, p), p: at, n, tone, up: shareOf(def.top, c), down: shareOf(def.under, c) }
       }),
     )
     const dye: Dye = { own: colorOf(def.key), ...(def.top ? { up: colorOf(def.top.key) } : {}), ...(def.under ? { down: colorOf(def.under.key) } : {}) }
@@ -258,12 +282,15 @@ export class FishSkin {
     } else if (m.is === 'line') {
       const line = curve(m.line)
       const [a, b] = [m.line[0]![0], m.line.at(-1)![0]]
-      const n = Math.max(3, Math.round(((Math.min(b, 1.1) - a) * long * fine) / 1.6))
+      // (its steps are even over the skin, on the tip of the snout too)
+      const [trunk, tip] = [Math.max(0, Math.min(b, 1) - a) * long, Math.max(0, b - Math.max(1, a)) * def.nose * 1.4]
+      const n = Math.max(3, Math.round(((trunk + tip) * fine) / 0.8))
+      const placed = (way: number) => (way <= trunk ? a + way / long : Math.max(1, a) + (way - trunk) / (def.nose * 1.4))
       const color = colorOf(m.key)
       for (const side of def.flat ? [1] : [1, -1]) {
         let last: [number, number] | null = null
         for (let i = 0; i <= n; i++) {
-          const s = a + ((b - a) * i) / n
+          const s = placed(((trunk + tip) * i) / n)
           const deg = this.degrees(s, line(s))
           const here = this.on(s, deg)
           const next = this.on(s + 0.01, this.degrees(s + 0.01, line(s + 0.01)))
@@ -335,11 +362,23 @@ export class FishSkin {
       const outer = ring(1, lid, 0.9)
       join(ring(edge, lid, 1), outer)
       // (the skin round it goes down into the head, however round that is)
-      const skin = colorOf(e.rim ?? this.def.key)
-      const lip = ring(1, skin, 0.86)
+      const { def } = this
+      const skin = colorOf(e.rim ?? def.key)
+      // (of the colour the skin has at that height: a dark back stays dark between the eyes)
+      const [middleLine, back, belly] = [def.at[1] + this.line(e.at[0]), this.back(e.at[0]), this.belly(e.at[0])]
+      const dyed = (p: P3, m: P3, tone: number) => {
+        const up = p[1] - middleLine
+        const height = def.flat ? 0 : clamp(up / (up > 0 ? back : belly), -1, 1)
+        const by = height > 0 ? def.top : def.under
+        return e.rim || !by ? out.vertex(p, m, skin, tone) : out.vertex(p, m, skin, tone, colorOf(by.key), shareOf(by, height))
+      }
+      const lip = Array.from({ length: sides + 1 }, (_, i) => {
+        const q = at(1, (i / sides) * 2 * Math.PI)
+        return dyed(q.p, q.n, 0.86)
+      })
       const deep = Array.from({ length: sides + 1 }, (_, i) => {
         const q = at(1, (i / sides) * 2 * Math.PI)
-        return out.vertex(add(q.p, flip(n), -e.r * 0.6), q.n, skin, 0.8)
+        return dyed(add(q.p, flip(n), -e.r * 0.6), q.n, 0.8)
       })
       join(lip, deep)
       const light = at(e.open * 0.72, 55 * RAD, OVER * 1.5)

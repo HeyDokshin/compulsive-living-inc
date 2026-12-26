@@ -29,7 +29,10 @@ export function buildFish(def: FishDef, chars: readonly string[], fine = 1): Fis
     return i + 1
   }
   const sheets = new FishSheets()
-  const body = new FishSkin(def.body)
+  const body = new FishSkin(
+    def.body,
+    def.fins.some((f) => f.is === 'tail'),
+  )
   body.build(sheets, colorOf, fine)
   for (const f of def.fins) buildFin(f, body, sheets, colorOf, fine)
   for (const e of def.eyes) body.eye(e, sheets, colorOf, fine)

@@ -23,8 +23,11 @@ def outline(D, p=None, hump=60, up=0.55, snout=0.14, head=0.33):
     down = 1 - up
     k = hump / 60
     a = min(1, k)
-    back = [(0, p), (10 * a, p * 1.03), (28 * a, max(p * 1.2, 0.56 * up * D)), (46 * a, 0.87 * up * D), (hump, up * D), (max(hump + 8, 74), 0.89 * up * D), (86, head * up / 0.55 * D), (94, 0.74 * head * D), (100, snout * D)]
-    belly = [(0, p), (10 * a, p), (28 * a, max(p * 1.15, 0.58 * down * D)), (46 * a, 0.9 * down * D), (hump, down * D), (max(hump + 8, 74), 0.9 * down * D), (86, 0.7 * down * D), (94, 0.52 * down * D), (100, snout * D * 0.9)]
+    # (from the hump to the snout it only gets steeper: no dent over the eyes, no beak)
+    brow, lip = max(head * up / 0.55, 0.68 * up) * D, max(0.74 * head, 0.47 * up) * D
+    snout = max(snout, 0.3 * up)
+    back = [(0, p), (10 * a, p * 1.03), (28 * a, max(p * 1.2, 0.56 * up * D)), (46 * a, 0.87 * up * D), (hump, up * D), (max(hump + 8, 74), 0.89 * up * D), (86, brow), (94, lip), (100, snout * D)]
+    belly = [(0, p), (10 * a, p), (28 * a, max(p * 1.15, 0.58 * down * D)), (46 * a, 0.9 * down * D), (hump, down * D), (max(hump + 8, 74), 0.9 * down * D), (86, 0.72 * down * D), (94, 0.52 * down * D), (100, snout * D * 0.9)]
     return back, belly
 
 
@@ -74,8 +77,8 @@ soft_pairs(f, 14, 14).dorsal(56, 42, [13, 15, 13, 10], rays=9, notch=0.03).anal(
 f.whisker(97.5, -3, 1.4, 2.6, r=0.35, key='f')
 add('tench', f)
 
-f = carpish(0.42, 36, 6.5, {'b': '#c6cede', 'd': '#6e7f9c', 'w': '#fbeef2', 'f': '#e2768e', 'g': '#f4a8b6', 'y': '#f0c24a', 's': '#4fc3c8', 'p': '#f3b6c6'}, p=4.8, scales=0.12, eye=4.6)
-f.stripe('s', [(3, 0.05), (30, 0.08), (55, 0.1)], [(3, 0.13), (35, 0.1), (55, 0.01)]).patch('p', (56, -0.5), (12, 0.4), rough=0.15)
+f = carpish(0.42, 36, 6.5, {'b': '#c6cede', 'd': '#6e7f9c', 'w': '#f6b4c4', 'f': '#e2768e', 'g': '#f4a8b6', 'y': '#f0c24a', 's': '#4fc3c8'}, p=4.8, scales=0.12, eye=4.6, under=('w', 0.0, -0.8))
+f.stripe('s', [(3, 0.05), (30, 0.08), (55, 0.1)], [(3, 0.13), (35, 0.1), (55, 0.01)])
 soft_pairs(f, 13, 11).dorsal(55, 33, [16, 15, 11, 8], rays=11).anal(34, 18, [13, 10, 6], rays=9).tail(26, 'fork', root=4.4)
 add('bitterling', f)
 

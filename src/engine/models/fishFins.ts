@@ -60,6 +60,8 @@ export const FinSchema = z.discriminatedUnion('is', [
     turn: z.number().default(20),
     /** As wide at its root (voxels). */
     root: z.number().positive().default(1),
+    /** Only one of them, on the right (the upper side of one that lies on its flank). */
+    one: z.boolean().default(false),
     ...Membrane,
   }),
 ])
@@ -114,7 +116,7 @@ function shapes(f: Fin, body: FishSkin): Shape[] {
     ]
   }
   const long = curve(f.long)
-  return [1, -1].map((side) => {
+  return (f.one ? [1] : [1, -1]).map((side) => {
     const [out, drop, turn] = [f.out * RAD, f.drop * RAD, f.turn * RAD]
     const way: P3 = [-Math.cos(out) * Math.cos(drop), -Math.sin(drop), Math.sin(out) * Math.cos(drop)]
     const up = unit(add([0, 1, 0], way, -way[1]))
@@ -162,7 +164,7 @@ export function buildFin(f: Fin, body: FishSkin, out: FishSheets, colorOf: (key:
         const n = cross(add(place(Math.min(1, t + 0.02), q), place(Math.max(0, t - 0.02), q), -1), shape.way(t))
         const tone = (ray ? RAY + 0.12 * q : WEB) * (0.86 + 0.14 * smooth(0, 0.3, q))
         const up = f.edge ? clamp((q - f.edge.from) / (f.edge.full - f.edge.from), 0, 1) : 0
-        return { p, n: unit(n), s: t, v: q, x: t, y: q, side: 1, tone, up, down: 0 }
+        return { p, n: unit(n), s: t, v: q, x: t, y: q, round: 0, side: 1, tone, up, down: 0 }
       }),
     )
     for (const face of [1, -1]) {
