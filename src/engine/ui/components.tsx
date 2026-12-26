@@ -3,7 +3,6 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { finishBackground, type Finish } from '../items/finish'
 import { useGlass } from './glass'
-import { withIcons } from './Icon'
 import { useSlotDrag, type SlotDragProps } from './slotDrag'
 
 /** A small pill of the HUD, of the same glass as the rest of it. */
@@ -36,33 +35,6 @@ export function Quiet({ watch, seconds = 4, children }: { watch: unknown; second
     <div class="cl-quiet" data-awake={awake || undefined}>
       {children}
     </div>
-  )
-}
-
-/** A button: filled with light — the step forward; `secondary` — anything else; `danger` — what can't be taken back. */
-export function Button(props: {
-  children: ComponentChildren
-  onClick?: () => void
-  secondary?: boolean
-  danger?: boolean
-  disabled?: boolean
-  /** One of a row of tabs (`Tabs`; the one not `secondary` is open): a gamepad's LB and RB go through them. */
-  tab?: boolean
-  /** One of a row of choices of a setting (the one not `secondary` is the chosen one). */
-  option?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      role={props.tab ? 'tab' : undefined}
-      aria-selected={props.tab ? !props.secondary : undefined}
-      aria-pressed={props.option ? !props.secondary : undefined}
-      class={`cl-btn${props.secondary ? ' secondary' : ''}${props.danger ? ' danger' : ''}${props.tab || props.option ? ' cl-pick' : ''}`}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      {withIcons(props.children)}
-    </button>
   )
 }
 
@@ -222,6 +194,7 @@ export { Dabs, Pick, Picks } from './picks'
 export { Choices, Dialogue, Under, useLine, type Answer } from './talk'
 export { Hearts } from './Hearts'
 export { FinishPicker } from './FinishPicker'
+export { Button } from './Button'
 export { Key } from './Key'
 export { Modes } from './Modes'
 export { Tabs } from './Tabs'

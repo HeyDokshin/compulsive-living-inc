@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { registerStrings, t } from '../i18n/i18n'
-import { Button } from './components'
+import { Button } from './Button'
 import { useGlass } from './glass'
 import { Icon, withIcons } from './Icon'
 import { iconsIn, type IconName } from './iconSet'

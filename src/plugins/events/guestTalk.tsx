@@ -57,7 +57,7 @@ export function GuestTalk({
     >
       {shopping && (
         <ui.Under>
-          <ui.Tiles label={t('Купить')} width={118} columns={4}>
+          <ui.Tiles label={t('Купить')} width={150} columns={4}>
             {ev.shop.map((s, i) => (
               <ui.Tile
                 key={s.item}

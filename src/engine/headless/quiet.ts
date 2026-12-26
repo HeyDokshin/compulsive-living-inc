@@ -23,5 +23,6 @@ export function orQuiet<T extends object>(real: T): T {
  */
 export function quietPage(): void {
   const g = globalThis as Record<string, unknown>
-  for (const name of ['document', 'window', 'Image', 'ImageData', 'Path2D', 'OffscreenCanvas', 'requestAnimationFrame', 'cancelAnimationFrame']) g[name] ??= quiet
+  for (const name of ['document', 'window', 'Image', 'ImageData', 'Path2D', 'OffscreenCanvas', 'requestAnimationFrame', 'cancelAnimationFrame'])
+    g[name] ??= quiet
 }

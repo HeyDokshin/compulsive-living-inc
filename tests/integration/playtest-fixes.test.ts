@@ -18,6 +18,7 @@ import scenes from '../../src/plugins/scenes'
 import type { QuestState, RewardDef } from '../../src/plugins/quests'
 import { Board } from '../../src/plugins/quests/board'
 import villagers, { type Resident } from '../../src/plugins/villagers'
+import { Gifts } from '../../src/plugins/villagers/talkParts'
 import { Talk } from '../../src/plugins/villagers/talkUi'
 import { ui, type PluginApi } from '../../src/sdk'
 import { button, mount, walk } from '../helpers/component'
@@ -167,7 +168,8 @@ describe('gifts to a neighbour (HEY-152)', () => {
   const gift = (n: ReturnType<typeof neighbour>, item: string) => {
     const talk = n.talk()
     choose(talk.render(), 'Подарить')
-    button(talk.render(), item)()
+    const things = [...walk(talk.render())].find((v) => (v.type as unknown) === Gifts)!
+    button(mount(Gifts, things.props as unknown as Parameters<typeof Gifts>[0]).render(), item)()
   }
 
   it('are so many a day, also when the calendar goes back and forth', () => {
