@@ -8,20 +8,7 @@
  * walks go to, what its `run` steps do and its own tasks. Common tasks are in `scenes:tasks`.
  * While a scene plays the player's controls are taken (`player:control`) and the HUD steps aside.
  */
-import {
-  registerStrings,
-  definePlugin,
-  signal,
-  t,
-  ui,
-  useEffect,
-  voiceBlip,
-  type Entity,
-  type PluginApi,
-  type RegistryEntry,
-  type Services,
-  type Signal,
-} from '@sdk'
+import { registerStrings, definePlugin, signal, t, ui, voiceBlip, type Entity, type PluginApi, type RegistryEntry, type Services, type Signal } from '@sdk'
 import { stroll } from '@shared/stroll'
 import { Config } from './config'
 import { ScriptSchema, SceneRunner, checkScript, fill, forDevice, kindOf, textFor, type Cast, type Script, type Step } from './script'
@@ -654,8 +641,6 @@ function Overlay(props: {
 }
 
 function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scene: Services['cutscene:talk'] | undefined; onTyping: (on: boolean) => void }) {
-  // a new line: the box keeps its place, the text starts over
-  useEffect(() => () => onTyping(false), [])
   return (
     <div class="cl-scene">
       <ui.Dialogue
