@@ -25,8 +25,8 @@ const AXES = ['x', 'y', 'z'] as const
 /**
  * Where the camera looks: chases a followed entity (with look-ahead), or pans freely with keys.
  * Z/X (or the right stick) rotate in 90° steps, PageUp/PageDown, the right stick or dragging with the
- * right button tilt it up to the sky and back, the wheel zooms. From the eyes the mouse is captured and looks around;
- * the right button (or Escape) gives the cursor back, the right button takes the mouse again.
+ * right button tilt it up to the sky and back, the wheel zooms. From the eyes the right stick looks around, and so does
+ * the mouse, which is captured; the right button (or Escape) gives the cursor back, the right button takes the mouse again.
  */
 export class CameraController {
   /** Entity the camera follows (`api.render.follow`). */
@@ -77,8 +77,9 @@ export class CameraController {
     input.define(ACTIONS.tiltDrag, ['Mouse2'], 'engine')
     iso.groundAt = (x, z) => world.surfaceY(x, z)
     // the camera is the director's during a shot (dialogue close-ups)
-    input.on(ACTIONS.rotL, () => !this.cinematic && !iso.shotWeight && iso.rotate(-1))
-    input.on(ACTIONS.rotR, () => !this.cinematic && !iso.shotWeight && iso.rotate(1))
+    const quarter = (way: number) => !this.cinematic && !iso.shotWeight && !this.stickLooks() && iso.rotate(way)
+    input.on(ACTIONS.rotL, () => quarter(-1))
+    input.on(ACTIONS.rotR, () => quarter(1))
     // two fingers turned on a touch screen
     input.onTilt = (dy) => !iso.level && !iso.shotWeight && (iso.view === 'eye' ? iso.lookBy(0, -dy * cfg.touchTilt) : iso.tiltBy(-dy * cfg.touchTilt))
     // from the eyes the right button gives the cursor back, and takes the mouse again
@@ -159,12 +160,18 @@ export class CameraController {
     return iso.view === 'eye' && !iso.level && !iso.shotWeight && !this.cinematic && !this.still?.() && !this.busy?.()
   }
 
+  /** From the eyes the right stick, pushed, is the look itself (`eyes`), not the button of the quarter turns. */
+  private stickLooks(): boolean {
+    const { x, y } = this.input.look
+    return (x !== 0 || y !== 0) && this.fromEyes()
+  }
+
   /**
-   * From the eyes the mouse is the look: captured (unless the cursor was asked for), and given back whenever the
+   * From the eyes the right stick looks around, and the mouse is the look too: captured (unless the cursor was asked for), and given back whenever the
    * view is not from the eyes — whenever, not on the way out: the browser may hand the mouse over late, with a
    * window already open, and its buttons would get no clicks.
    */
-  private mouse(): void {
+  private eyes(dt: number): void {
     const { iso, cfg } = this
     const look = this.input.mouseLook
     const eyes = this.fromEyes()
@@ -179,15 +186,17 @@ export class CameraController {
     }
     if (look.locked && eyes && (look.dx || look.dy)) iso.lookBy(look.dx * cfg.eyeLook, -look.dy * cfg.eyeLook)
     look.dx = look.dy = 0
+    const stick = this.input.look
+    if (eyes && (stick.x || stick.y)) iso.lookBy(stick.x * cfg.eyeStick * dt, -stick.y * cfg.eyeStickUp * dt)
   }
 
   private tilt(dt: number): void {
     const { iso, cfg, input } = this
     if (this.still?.()) return void (this.dragY = null)
-    const stick = Math.abs(input.look.y) > Math.abs(input.look.x) ? -input.look.y : 0
-    const way = Number(input.isDown(ACTIONS.tiltUp)) - Number(input.isDown(ACTIONS.tiltDown)) + stick
-    // from the eyes the same keys and stick look up and down (the mouse looks around: `mouse`)
+    // from the eyes the same keys look up and down (the stick and the mouse look around: `eyes`)
     const eyes = iso.view === 'eye'
+    const stick = !eyes && Math.abs(input.look.y) > Math.abs(input.look.x) ? -input.look.y : 0
+    const way = Number(input.isDown(ACTIONS.tiltUp)) - Number(input.isDown(ACTIONS.tiltDown)) + stick
     if (way) eyes ? iso.lookBy(0, way * cfg.tiltSpeed * dt) : iso.tiltBy(way * cfg.tiltSpeed * dt)
     if (eyes || !input.isDown(ACTIONS.tiltDrag)) {
       this.dragY = null
@@ -207,7 +216,7 @@ export class CameraController {
     iso.level = indoors || !!this.cinematic
     if (!iso.level && !iso.shotWeight) this.tilt(ctx.dt)
     else this.dragY = null
-    this.mouse()
+    this.eyes(ctx.dt)
     const drift = indoors ? null : this.cinematic
     iso.zoomOverride = drift ? drift.zoom : null
     if (drift) {

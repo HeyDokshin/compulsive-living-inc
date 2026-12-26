@@ -56,7 +56,7 @@ The macOS app uses the system WebKit and keeps its own saves, separate from the 
 | `T` | `10` | emotes |
 | `V` | `11` | big shovel: raise or lower ground |
 | `H` | | light, curtains, walls and floor of your house (only inside it; with a gamepad it is an app of the phone) |
-| `Z` / `X` | right stick | turn the camera by 90° |
+| `Z` / `X` | right stick | turn the camera by 90° (from the eyes the stick looks around freely) |
 | `PageUp` / `PageDown`, or drag with the right button | right stick | tilt the camera |
 | `Y` | `7` | change the view: from above, level, first person |
 | mouse wheel | | zoom |

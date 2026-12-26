@@ -8,13 +8,14 @@ const frame = { dt: 1 / 60, alpha: 1 } as Parameters<CameraController['update']>
 /** A camera seen from the eyes, and a browser that hands the mouse over when `grants` (at once, or when told to). */
 function rig(grants = true) {
   const looks: Array<[number, number]> = []
+  const quarters: number[] = []
   const iso = {
     target: new Vector3(),
     view: 'eye',
     level: false,
     shotWeight: 0,
     tiltBy() {},
-    rotate() {},
+    rotate: (way: number) => quarters.push(way),
     lookBy: (turn: number, up: number) => looks.push([turn, up]),
   }
   const mouseLook = {
@@ -42,7 +43,7 @@ function rig(grants = true) {
     consumeWheel: () => 0,
     consumePinch: () => 1,
   }
-  const cfg = { eyeLook: 0.2, tiltSpeed: 50, panSpeed: 10, zoom: 4 }
+  const cfg = { eyeLook: 0.2, eyeStick: 120, eyeStickUp: 60, tiltSpeed: 50, panSpeed: 10, zoom: 4 }
   const world = { surfaceY: () => 5, voxels: { sizeX: 64, sizeZ: 64 } }
   const cam = new CameraController(
     iso as unknown as Args[0],
@@ -54,7 +55,17 @@ function rig(grants = true) {
   )
   const windows = { open: false }
   cam.busy = () => windows.open
-  return { cam, iso, mouseLook, looks, windows, rightButton: () => fns.get('camera:tiltDrag')!() }
+  return {
+    cam,
+    iso,
+    mouseLook,
+    looks,
+    quarters,
+    look: input.look,
+    press: (action: string) => fns.get(action)!(),
+    windows,
+    rightButton: () => fns.get('camera:tiltDrag')!(),
+  }
 }
 
 describe('the mouse in the view from the eyes', () => {
@@ -107,5 +118,37 @@ describe('the mouse in the view from the eyes', () => {
     iso.view = 'top'
     cam.update(frame)
     expect(mouseLook.asks).toBe(1)
+  })
+})
+
+describe('the right stick in the view from the eyes', () => {
+  it('looks around, both ways at once, and makes no quarter turns', () => {
+    const { cam, looks, quarters, look, press } = rig()
+    Object.assign(look, { x: 1, y: -0.5 })
+    press('camera:rotateRight') // (pushed sideways the stick is that button too)
+    cam.update(frame)
+    expect(quarters).toEqual([])
+    expect(looks).toHaveLength(1)
+    expect(looks[0]![0]).toBeCloseTo(120 / 60)
+    expect(looks[0]![1]).toBeCloseTo((0.5 * 60) / 60)
+  })
+
+  it('from above still turns by quarters, as the keys do from the eyes', () => {
+    const { cam, iso, looks, quarters, look, press } = rig()
+    press('camera:rotateLeft') // the key: the stick is at rest
+    iso.view = 'top'
+    look.x = 1
+    press('camera:rotateRight')
+    cam.update(frame)
+    expect(quarters).toEqual([-1, 1])
+    expect(looks).toEqual([])
+  })
+
+  it('leaves the view alone while a window is open', () => {
+    const { cam, looks, look, windows } = rig()
+    windows.open = true
+    look.x = 1
+    cam.update(frame)
+    expect(looks).toEqual([])
   })
 })

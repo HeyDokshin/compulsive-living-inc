@@ -25,6 +25,9 @@ export const cameraConfig = z
     eyeNear: z.number().min(0.02).max(1).default(0.12).meta({ label: 'eye near', step: 0.01 }),
     /** …looking around with the mouse (captured: no cursor): degrees a pixel, and how far up or down the look goes. */
     eyeLook: z.number().min(0.02).max(1).default(0.2).meta({ label: 'eye look (°/px)', step: 0.02 }),
+    /** …and with the right stick pushed all the way: degrees a second to the side, and up or down. */
+    eyeStick: z.number().min(20).max(720).default(170).meta({ label: 'eye look, stick (°/s)', step: 10 }),
+    eyeStickUp: z.number().min(20).max(720).default(100).meta({ label: 'eye look up/down, stick (°/s)', step: 10 }),
     eyePitchMax: z.number().min(0).max(89).default(70).meta({ label: 'eye look up/down (°)', step: 1 }),
     /** Looking up, the camera keeps this far (blocks) above the ground. */
     clearance: z.number().min(0).max(4).default(0.5).meta({ step: 0.1 }),
