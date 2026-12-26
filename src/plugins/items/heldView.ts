@@ -1,6 +1,6 @@
 import type { Entity, Finish, PluginApi } from '@sdk'
 import { fitting, heldPlace, heldTip, shownTilt, toolRecoil, wristLag } from './held'
-import { heldItem } from './inventory'
+import { heldItem, stillHas, type Inventory } from './inventory'
 
 interface HeldLook {
   heldTurn: number
@@ -16,6 +16,8 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
   const items = api.registry('items')
   type Holder = {
     id: string | null
+    /** The pocket it is in. */
+    slot?: number | null
     finish?: Finish
     obj?: InstanceType<PluginApi['render']['three']['Object3D']>
     /** The tilt it is carried or worked with, eased; a plugin's lean is added on top at once. */
@@ -87,10 +89,10 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
     if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
     return held?.tilt ?? 0
   }
-  /** Another thing for the hand: it goes for it behind the back, and what it held is seen till then. Not in the middle of a move, nor for one just come into view. */
-  const fetching = (e: Entity, h: Holder, id: string | null, dt: number): boolean => {
+  /** Another thing for the hand: it goes for it behind the back, and what it held is seen till then. Not in the middle of a move, nor for one just come into view, nor once it is gone (dropped, eaten): that is seen elsewhere. */
+  const fetching = (e: Entity, inv: Inventory, h: Holder, id: string | null, dt: number): boolean => {
     const body = api.render.models.skinned(e.view!)
-    if (h.id === id || !body?.has('draw') || e.biped?.action || !e.view!.visible) {
+    if (h.id === id || !stillHas(inv, h.slot, h.id) || !body?.has('draw') || e.biped?.action || !e.view!.visible) {
       h.next = undefined
       return false
     }
@@ -152,19 +154,21 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
         if (h.obj) h.obj.visible = !busy
         const finish = e.inventory.equipped === null ? undefined : e.inventory.slots[e.inventory.equipped]?.finish
         if (h.id === id && h.finish === finish && (h.obj || !id)) {
+          h.slot = e.inventory.equipped
           if (h.obj && id) {
             h.tilt += (tiltOf(e, id) - h.tilt) * (1 - Math.exp(-dt / cfg.heldTurn))
             h.obj.rotation.x = angle(h, leans.get(e) ?? 0)
           }
           continue
         }
-        if (known && fetching(e, h, id, dt)) continue
+        if (known && fetching(e, e.inventory, h, id, dt)) continue
         h.obj?.removeFromParent()
         h.obj = undefined
         h.tip = undefined
         h.motion = undefined
         h.upright = 0
         h.id = id
+        h.slot = e.inventory.equipped
         h.finish = finish
         const def = id ? items.get(id) : undefined
         const model = def?.model
