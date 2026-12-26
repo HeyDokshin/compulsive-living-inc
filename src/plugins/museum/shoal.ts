@@ -5,8 +5,10 @@
  */
 import type { PluginApi } from '@sdk'
 import { FISH_STROKES, fishGait } from '@shared/fishStroke'
+import type { Thing } from './cases'
 import type { Box, Rgb } from './forms'
-import { settle } from './lanes'
+import { settling } from './lanes'
+import { snagsOf } from './snags'
 import { swim, type FishSize, type Lane, type LaneWish, type Swimmer } from './swim'
 import { LEAVES_GLSL, WEB_GLSL, type WaterNow } from './waterLook'
 
@@ -16,6 +18,8 @@ export interface FishHere {
   long: number
   wish: LaneWish
   water: Box
+  /** What stands in that water, to go round. */
+  hard: readonly Thing[]
   /** The colour of its water. */
   deep: Rgb
   /** Not here yet. */
@@ -25,6 +29,11 @@ export interface FishHere {
 const GAITS = Object.keys(FISH_STROKES)
 /** Texels a fish has in the table. */
 const EACH = 6
+
+/** Those that keep to the bed: flat ones and the one with arms. */
+const LOW = new Set<string>(['wings', 'arms'])
+/** Lanes are looked for so long at a time (ms). */
+const SLICE = 4
 
 const pose = `
 vec4 fishRow(int i) { return texelFetch(uShoal, ivec2(i, int(thing + 0.5)), 0); }
@@ -106,6 +115,21 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
   // (each about its own middle: the table puts it into the water)
   let drawn: ReturnType<PluginApi['render']['models']['still']> | null = null
   let gone = false
+  /** What is hard among these, cut into layers. */
+  const snags = async (things: readonly Thing[]) => {
+    const solids = new Map(
+      await Promise.all(
+        [...new Set(things.map((t) => t.model))].map(
+          async (ref) => [ref, await api.render.models.solid({ shape: 'voxel', ref, size: [1, 1, 1], color: '#ffffff', anchor: 'bottom' })] as const,
+        ),
+      ),
+    )
+    return things.flatMap((t) => {
+      const solid = solids.get(t.model)
+      return solid ? snagsOf(solid, t) : []
+    })
+  }
+  const breath = () => new Promise((next) => setTimeout(next))
   void Promise.all(fish.map((f) => api.render.models.info(f.model))).then(async (infos) => {
     const known = fish.flatMap((_, i) => (infos[i] ? [i] : []))
     const scales = fish.map(() => 0)
@@ -118,10 +142,20 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
     // those of one tank share its water
     for (const water of new Set(fish.map((f) => f.water))) {
       const here = known.filter((i) => fish[i]!.water === water)
-      const own = settle(
-        here.map((i) => ({ size: sizes[i]!, wish: fish[i]!.wish, still: fish[i]!.missing })),
+      const work = settling(
+        here.map((i) => ({ size: sizes[i]!, wish: { ...fish[i]!.wish, ...(LOW.has(fishGait(fish[i]!.model)) ? { level: 0 } : {}) }, still: fish[i]!.missing })),
         water,
+        await snags(fish[here[0] ?? 0]!.hard),
       )
+      // (a little a frame: it takes a while to find room for all)
+      let step = work.next()
+      for (let from = performance.now(); !step.done; step = work.next()) {
+        if (performance.now() - from < SLICE) continue
+        await breath()
+        if (gone) return
+        from = performance.now()
+      }
+      const own = step.value
       here.forEach((i, n) => {
         const { lane, share } = own[n]!
         lanes[i] = lane
@@ -129,8 +163,7 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
         const { long, high, wide } = sizes[i]!
         sizes[i] = { long: long * share, high: high * share, wide: wide * share }
       })
-      // (a tank a frame: it takes a while to find room for all)
-      await new Promise((next) => setTimeout(next))
+      await breath()
       if (gone) return
     }
     const things = fish.map((f, i) => {

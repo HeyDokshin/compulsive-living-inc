@@ -1,11 +1,12 @@
 /**
  * Who swims where in a tank, so that no fish ever goes through another (pure, tested in tests/plugins/museum/lanes.test.ts).
  * The water is shared out into rooms as deep as the tank, none in another; in each there is one oval, and those on it follow
- * one another at one pace, a little ahead now and then a little behind. The tallest choose first; a room is as near to where
+ * one another at one pace, a little ahead now and then a little behind. An oval goes over, round or past what is hard there. The tallest choose first; a room is as near to where
  * its fish want to be as there is place. If they do not fit, more of them share an oval; if not even so, all are smaller.
  */
 import type { Box } from './forms'
-import { angleAt, GAP, laneFor, mostDrift, shareThatFits, type FishSize, type Lane, type LaneWish } from './swim'
+import { angleAt, GAP, laneFor, mostDrift, shareThatFits, type FishSize, type Lane, type LaneWish, type Spot } from './swim'
+import type { Snag } from './snags'
 
 export interface Tenant {
   size: FishSize
@@ -20,8 +21,12 @@ export interface Settled {
   share: number
 }
 
-/** A room of the water: along the tank, and up. */
+/** The whole depth of a tank, or the half of it at its low or its high end. */
+type Part = 'all' | 'low' | 'high'
+
+/** A room of the water: along the tank, up, and how much of its depth. */
 interface Room {
+  part: Part
   u0: number
   u1: number
   y0: number
@@ -50,18 +55,16 @@ const THIN = 0.035
 /** The step a place is looked for with (blocks), and at how many points of the oval it is checked that two keep apart. */
 const STEP = 0.25
 const CHECKS = 32
+/** So near they come to a rock (blocks); how bad it is to go through one beside being a block away from one's place; no fish gets smaller than this to go round them all. */
+const BRUSH = 0.03
+const MET = 6
+const DRAWN_IN = 0.79
 /** How much a wrong height counts beside a wrong place along the tank. */
 const HEIGHT = 1.5
 
+/** Do these take water from one another? */
+const shares = (a: Part, b: Part) => a === 'all' || b === 'all' || a === b
 const clamp = (v: number, most: number) => (v < -most ? -most : v > most ? most : v)
-
-interface Spot {
-  x: number
-  z: number
-  /** Which way it lies. */
-  c: number
-  s: number
-}
 
 const spotAt = (lane: Lane, gone: number): Spot => {
   const t = angleAt(lane, gone)
@@ -114,13 +117,22 @@ function follow(lane: Lane, sizes: readonly FishSize[], still: boolean): Line | 
   return null
 }
 
-/** Give each fish of one tank its lane. */
-export function settle(fish: readonly Tenant[], box: Box): Settled[] {
+/** Give each fish of one tank its lane; `snags`: what is hard in it. */
+export function settle(fish: readonly Tenant[], box: Box, snags?: readonly Snag[]): Settled[] {
+  const work = settling(fish, box, snags)
+  for (;;) {
+    const step = work.next()
+    if (step.done) return step.value
+  }
+}
+
+/** The same a step at a time: in a full tank it takes longer than a frame may. */
+export function* settling(fish: readonly Tenant[], box: Box, snags: readonly Snag[] = []): Generator<undefined, Settled[]> {
   const alongX = box.x1 - box.x0 >= box.z1 - box.z0
   const [from, to] = alongX ? [box.x0, box.x1] : [box.z0, box.z1]
   const own = (w: LaneWish) => (alongX ? w.x : w.z)
   const high = box.y1 - box.y0
-  const roomy = (r: Room): Box => {
+  const roomy = (r: Omit<Room, 'part'>): Box => {
     const ys = { y0: Math.max(box.y0, r.y0 - THIN), y1: Math.min(box.y1, r.y1 + THIN) }
     return alongX ? { ...box, ...ys, x0: r.u0, x1: r.u1 } : { ...box, ...ys, z0: r.u0, z1: r.u1 }
   }
@@ -128,10 +140,17 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
   const scaled = (share: number) =>
     fish.map((f, i) => ({ long: f.size.long * share * kept[i]!, high: f.size.high * share * kept[i]!, wide: f.size.wide * share * kept[i]! }))
 
+  /** The whole depth of the tank, or one side of it: past what stands on the other. */
+  const halved = (water: Box, part: Part): Box => {
+    if (part === 'all') return water
+    const [lo, hi] = alongX ? (['z0', 'z1'] as const) : (['x0', 'x1'] as const)
+    const middle = (water[lo] + water[hi]) / 2
+    return { ...water, [part === 'low' ? hi : lo]: middle }
+  }
   /** Ovals found already, by the room's length and the size of the biggest on it: many ways are tried. */
   const found = new Map<string, Lane>()
   /** The oval of these in a room so long at the near end of the tank, and where each is on it. */
-  const oval = (group: readonly number[], sizes: readonly FishSize[], long: number) => {
+  const oval = (group: readonly number[], sizes: readonly FishSize[], long: number, part: Part = 'all') => {
     const all = { long: 0, high: 0, wide: 0 }
     for (const i of group) {
       const s = sizes[i]!
@@ -139,10 +158,10 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
       all.high = Math.max(all.high, s.high)
       all.wide = Math.max(all.wide, s.wide + 2 * SWING * s.long)
     }
-    const water = roomy({ u0: from, u1: from + long, y0: box.y0, y1: box.y1 })
+    const water = halved(roomy({ u0: from, u1: from + long, y0: box.y0, y1: box.y1 }), part)
     if (shareThatFits(all, water) < 1 - 1e-6) return null
     const lead = fish[group[0]!]!
-    const key = `${long}|${all.long}|${all.wide}`
+    const key = `${part}|${long}|${all.long}|${all.wide}`
     const known = found.get(key)
     const lane = known
       ? { ...known, pace: Math.abs(lead.wish.pace), glide: lead.wish.phase * 3 }
@@ -153,12 +172,43 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
       group.map((i) => sizes[i]!),
       lead.still,
     )
-    return line && { lane, line }
+    if (!line) return null
+    // where they come by, each as its middle and its half (shapes hang where they are)
+    const path = lead.still ? line.starts.map((s) => spotAt(lane, lead.wish.phase * lane.round + s)) : null
+    return { part, lane, line, path, half: all.long / 2, near: all.wide / 2 + BRUSH, met: path ? new Map<number, readonly Snag[]>() : metOn(key) }
   }
+  /** What is in the way of those on an oval, by how far from the end of the tank their room begins; kept, for many ways are tried. */
+  const ways = new Map<string, Map<number, readonly Snag[]>>()
+  const metOn = (key: string) => {
+    let met = ways.get(key)
+    if (!met) ways.set(key, (met = new Map()))
+    return met
+  }
+  /** What is in their way, whatever the height, if their room begins `away` from the end of the tank. */
+  const inWay = (road: NonNullable<ReturnType<typeof oval>>, away: number): readonly Snag[] => {
+    const key = Math.round(away * 1000)
+    let met = road.met.get(key)
+    if (met) return met
+    const { lane, half, near } = road
+    const path = road.path ?? Array.from({ length: CHECKS }, (_, n) => spotAt(lane, (lane.round * n) / CHECKS))
+    const [ox, oz] = alongX ? [away, 0] : [0, away]
+    met = snags.filter((g) => {
+      const here = { x: g.x - ox, z: g.z - oz, c: g.c, s: g.s }
+      const far = half + near + g.half + g.r
+      if (Math.abs(here.x - lane.x) > lane.a + far || Math.abs(here.z - lane.z) > lane.b + far) return false
+      return path.some((p) => (p.x - here.x) ** 2 + (p.z - here.z) ** 2 < far * far && apart(p, here, half, g.half) < near + g.r)
+    })
+    road.met.set(key, met)
+    return met
+  }
+  /** Those of the bed choose their place there first. */
+  const onBed = (i: number) => fish[i]!.wish.level === 0
+  /** Heights right over what is hard. */
+  const tops = [...new Set(snags.map((g) => Math.ceil(g.y1 * 10) / 10))]
 
-  const attempt = (sizes: readonly FishSize[], most: number, roam: number): Settled[] | null => {
-    const left = fish.map((_, i) => i).sort((a, b) => sizes[b]!.high - sizes[a]!.high || a - b)
-    const rooms: Array<{ group: number[]; room: Room; lane: Lane; line: Line }> = []
+  const attempt = (sizes: readonly FishSize[], most: number, roam: number, strict: boolean): Settled[] | null => {
+    const left = fish.map((_, i) => i).sort((a, b) => Number(onBed(b)) - Number(onBed(a)) || sizes[b]!.high - sizes[a]!.high || a - b)
+    const rooms: Array<{ group: number[]; room: Room; lane: Lane; line: Line; snags: readonly Snag[] }> = []
     while (left.length) {
       const first = left.shift()!
       const want = own(fish[first]!.wish)
@@ -170,7 +220,7 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
       if (!road) return null
       // those nearly as tall, whose place is near
       const near = left
-        .filter((i) => fish[i]!.still === fish[first]!.still)
+        .filter((i) => fish[i]!.still === fish[first]!.still && onBed(i) === onBed(first))
         .sort((a, b) => {
           const far = (i: number) => (sizes[first]!.high - sizes[i]!.high) / high + (0.5 * Math.abs(own(fish[i]!.wish) - want)) / (to - from)
           return far(a) - far(b) || a - b
@@ -186,12 +236,19 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
       const [long, tall] = [wideOf(group), Math.min(high, sizes[first]!.high + 2 * (GAP - THIN) + STIR)]
       const middle = group.reduce((sum, i) => sum + own(fish[i]!.wish), 0) / group.length
       // on the bed, under the surface, on or under those already there
-      const ys = [box.y0, box.y1 - tall, ...rooms.flatMap(({ room }) => [room.y1, room.y0 - tall])].filter(
+      const ys = [box.y0, box.y1 - tall, ...rooms.flatMap(({ room }) => [room.y1, room.y0 - tall]), ...tops].filter(
         (y) => y >= box.y0 - 1e-6 && y + tall <= box.y1 + 1e-6,
       )
       const us = rooms.flatMap(({ room }) => [room.u1, room.u0 - long])
       for (let u = from; u < to - long; u += STEP) us.push(u)
       us.push(to - long)
+      // (a small one may turn in half the depth, before a rock or behind it)
+      const roads = [road]
+      if (snags.length)
+        for (const part of ['low', 'high'] as const) {
+          const half = oval(group, sizes, long, part)
+          if (half) roads.push(half)
+        }
       let best: Room | null = null
       let cost = Infinity
       for (const y of ys)
@@ -199,20 +256,34 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
           if (u < from - 1e-6 || u + long > to + 1e-6) continue
           const level = high - tall > 0.01 ? (y - box.y0) / (high - tall) : 0
           const c = Math.abs(u + long / 2 - middle) + HEIGHT * Math.abs(level - fish[first]!.wish.level)
-          if (c >= cost || rooms.some(({ room: r }) => u < r.u1 - 1e-6 && u + long > r.u0 + 1e-6 && y < r.y1 - 1e-6 && y + tall > r.y0 + 1e-6)) continue
-          cost = c
-          best = { u0: u, u1: u + long, y0: y, y1: y + tall }
+          if (c >= cost) continue
+          for (const way of roads) {
+            const taken = rooms.some(
+              ({ room: r }) => shares(r.part, way.part) && u < r.u1 - 1e-6 && u + long > r.u0 + 1e-6 && y < r.y1 - 1e-6 && y + tall > r.y0 + 1e-6,
+            )
+            if (taken) continue
+            const met = snags.length ? inWay(way, u - from).filter((g) => g.y0 < y + tall - THIN && g.y1 > y + THIN).length : 0
+            const all = c + met * MET
+            if ((met && strict) || all >= cost) continue
+            cost = all
+            road = way
+            best = { part: way.part, u0: u, u1: u + long, y0: y, y1: y + tall }
+          }
         }
       if (!best) return null
-      rooms.push({ group, room: best, ...road })
+      rooms.push({ group, room: best, lane: road.lane, line: road.line, snags: snags.length ? inWay(road, best.u0 - from) : [] })
     }
     const out: Settled[] = []
-    rooms.forEach(({ group, room, lane, line }, n) => {
+    rooms.forEach(({ group, room, lane, line, snags: under }, n) => {
       // what nobody has over and under them is theirs
-      const beside = rooms.filter(({ room: r }) => r !== room && r.u0 < room.u1 - 1e-6 && r.u1 > room.u0 + 1e-6)
+      const beside = rooms.filter(({ room: r }) => r !== room && shares(r.part, room.part) && r.u0 < room.u1 - 1e-6 && r.u1 > room.u0 + 1e-6)
       const [low, top] = [room.y0, room.y1]
       room.y0 = Math.max(box.y0, ...beside.map(({ room: r }) => (r.y1 <= low + 1e-6 ? r.y1 : -Infinity)))
       room.y1 = Math.min(box.y1, ...beside.map(({ room: r }) => (r.y0 >= top - 1e-6 ? r.y0 : Infinity)))
+      // (nor what is hard)
+      for (const g of under)
+        if (g.y1 <= low + THIN) room.y0 = Math.min(low, Math.max(room.y0, g.y1))
+        else if (g.y0 >= top - THIN) room.y1 = Math.max(top, Math.min(room.y1, g.y0))
       const water = roomy(room)
       const away = room.u0 - from
       const [x, z] = alongX ? [lane.x + away, lane.z] : [lane.x, lane.z + away]
@@ -233,10 +304,13 @@ export function settle(fish: readonly Tenant[], box: Box): Settled[] {
     return out
   }
 
-  for (const { share, roam, most } of WAYS) {
-    const done = attempt(scaled(share), most, roam)
-    if (done) return done
-  }
+  for (const strict of snags.length ? [true, false] : [false])
+    for (const { share, roam, most } of WAYS) {
+      if (strict && share < DRAWN_IN) continue
+      const done = attempt(scaled(share), most, roam, strict)
+      if (done) return done
+      yield
+    }
   // (more fish than there is water for)
   const sizes = scaled(SHARES[SHARES.length - 1]!)
   return fish.map((f, i) => ({ share: sizes[i]!.long / f.size.long, lane: { ...laneFor(f.wish, sizes[i]!, box), ...(f.still ? { pace: 0 } : {}) } }))

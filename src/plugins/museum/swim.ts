@@ -11,6 +11,14 @@ export interface FishSize {
   wide: number
 }
 
+/** A place in the water as seen from above, and which way what is there lies. */
+export interface Spot {
+  x: number
+  z: number
+  c: number
+  s: number
+}
+
 /** The road of one fish. */
 export interface Lane {
   x: number

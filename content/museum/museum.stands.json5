@@ -2,7 +2,7 @@
 // `high` its plinth, `body` and `top` of what; `glass` over it so high, held by bars of `frame`, a post every `bay` blocks; `ground` in it:
 // its colour at the front and at the `back`, `bumps`, `rise` towards the back; `water` { near, deep, full, wall: the deep behind it }.
 // `things` stand in it at [along, up from the ground, out from the back, degrees, size] (blocks from the back left corner as one stands
-// before it), `every` so many blocks again; `lamp`: gives light. `perches`: where those shown sit, the first at the first cell and so on, the
+// before it), `every` so many blocks again; `lamp`: gives light, `soft`: fish swim through its leaves (they go round the rest). `perches`: where those shown sit, the first at the first cell and so on, the
 // next round after the last: `on` a thing drawn under it (`top`: how high it carries), a `trunk` [along, out, radius] at so many degrees
 // round it, `roam` how far it walks, `wide` how small it is. `apart`: every cell a case by itself, filled as another stand is.
 {
@@ -14,15 +14,15 @@
       ground: { material: 'core:sand_shells', color: '#f4e2b4', back: '#b9c4b4', bumps: 0.1, rise: 0.22 },
       water: { near: '#4fb0d8', deep: '#2f86bc', wall: true },
       things: [
-        { model: 'museum:rocks', at: [[1.6, 0, 0.55, 20, 1.5], [6.1, 0, 0.45, -30, 1.8], [11.4, 0, 0.5, 60, 1.5], [14, 0, 0.6, 10, 1.1]] },
+        { model: 'museum:rocks', at: [[1.6, 0, 0.55, 20, 1.5], [6.1, 0, 0.45, -30, 1.6], [11.4, 0, 0.5, 60, 1.5], [14, 0, 0.6, 10, 1.1]] },
         { model: 'museum:rocks', palette: { s: '#6f7f96', t: '#8594a6', m: '#a88ac0' }, at: [[3.4, 0, 0.4, 90, 1.3], [8.7, 0, 0.45, 160, 1.4]] },
-        { model: 'museum:coral_branch', at: [[1.1, 0.1, 1.1, 0, 1.3], [6.9, 0.1, 1.0, 80, 1.6], [12.3, 0.05, 1.2, 200, 1.2]] },
-        { model: 'museum:coral_branch', palette: { p: '#f2b84a', q: '#fff0c0' }, at: [[4.5, 0, 0.9, 40, 1.25], [10.2, 0, 1.3, 10, 1.05]] },
-        { model: 'museum:coral_fan', at: [[2.6, 0, 0.7, 15, 1.4], [9.6, 0, 0.55, -20, 1.7]] },
-        { model: 'museum:coral_fan', palette: { p: '#e8708a' }, at: [[7.6, 0, 0.5, -10, 1.4], [13.2, 0, 0.8, 25, 1.3]] },
+        { model: 'museum:coral_branch', at: [[1.1, 0.1, 0.8, 0, 1.2], [7.1, 0.1, 0.8, 80, 1.35], [12.3, 0.05, 0.75, 200, 1.15]] },
+        { model: 'museum:coral_branch', palette: { p: '#f2b84a', q: '#fff0c0' }, at: [[4.5, 0, 0.75, 40, 1.15], [10.2, 0, 1.2, 10, 0.95]] },
+        { model: 'museum:coral_fan', at: [[2.6, 0, 0.55, 15, 1.25], [9.6, 0, 0.4, -12, 1.4]] },
+        { model: 'museum:coral_fan', palette: { p: '#e8708a' }, at: [[7.9, 0, 0.4, -10, 1.25], [13.2, 0, 0.5, 15, 1.2]] },
         { model: 'museum:coral_round', at: [[3.6, 0, 1.45, 30, 1.1], [8.2, 0, 1.5, 0, 1.2], [13.7, 0, 1.4, 70, 1]] },
         { model: 'museum:anemone', at: [[5.4, 0, 1.4, 0, 1], [11.1, 0, 1.55, 50, 1.1]] },
-        { model: 'museum:kelp', at: [[0.5, 0, 0.5, 0, 1], [5.2, 0, 0.35, 90, 1.05], [10.8, 0, 0.35, 200, 1], [14.5, 0, 0.45, 300, 1.05]] },
+        { model: 'museum:kelp', soft: true, at: [[0.5, 0, 0.5, 0, 1], [5.2, 0, 0.35, 90, 1.05], [10.8, 0, 0.35, 200, 1], [14.5, 0, 0.45, 300, 1.05]] },
         { model: 'museum:jar', at: [[2.2, 0, 1.55, 10, 1], [12.6, 0, 1.6, 190, 0.9]] },
       ],
     },
@@ -34,8 +34,8 @@
       things: [
         { model: 'museum:driftwood', at: [[1.7, 0.02, 0.6, 10, 1.25], [5.2, 0, 0.55, 170, 1.15]] },
         { model: 'museum:rocks', at: [[3.3, 0, 0.5, 40, 1.1], [6.4, 0, 1.4, 0, 0.7]] },
-        { model: 'museum:weed', at: [[0.5, 0, 0.5, 0, 1.6], [2.7, 0, 0.4, 80, 1.8], [4.2, 0, 0.35, 160, 1.5], [6.5, 0, 0.45, 30, 1.8], [1.1, 0, 1.5, 200, 0.9]] },
-        { model: 'museum:lily', at: [[1, 1.72, 1, 0, 0.8], [1.6, 1.72, 0.6, 60, 0.7], [5.6, 1.72, 1.1, 120, 0.8], [6.1, 1.72, 0.6, 200, 0.7], [3.6, 1.72, 0.7, 20, 0.6]] },
+        { model: 'museum:weed', soft: true, at: [[0.5, 0, 0.5, 0, 1.6], [2.7, 0, 0.4, 80, 1.8], [4.2, 0, 0.35, 160, 1.5], [6.5, 0, 0.45, 30, 1.8], [1.1, 0, 1.5, 200, 0.9]] },
+        { model: 'museum:lily', soft: true, at: [[1, 1.72, 1, 0, 0.8], [1.6, 1.72, 0.6, 60, 0.7], [5.6, 1.72, 1.1, 120, 0.8], [6.1, 1.72, 0.6, 200, 0.7], [3.6, 1.72, 0.7, 20, 0.6]] },
       ],
     },
     {
@@ -46,7 +46,7 @@
       things: [
         { model: 'museum:rocks', at: [[1.2, 0, 1, 0, 0.9], [4.6, 0, 0.8, 70, 1.1], [7.9, 0, 1.2, 150, 0.9]] },
         { model: 'museum:driftwood', at: [[2.8, 0, 1.1, 15, 0.9], [6.4, 0, 0.8, 200, 0.95]] },
-        { model: 'museum:weed', at: [[0.5, 0, 0.5, 0, 1.1], [3.7, 0, 1.6, 60, 1], [5.6, 0, 0.4, 100, 1.2], [8.5, 0, 1.5, 20, 1.1], [7.2, 0, 0.4, 220, 0.9]] },
+        { model: 'museum:weed', soft: true, at: [[0.5, 0, 0.5, 0, 1.1], [3.7, 0, 1.6, 60, 1], [5.6, 0, 0.4, 100, 1.2], [8.5, 0, 1.5, 20, 1.1], [7.2, 0, 0.4, 220, 0.9]] },
       ],
     },
 
@@ -187,7 +187,7 @@
     {
       id: 'museum:in_water', high: 0.02, glass: 0.93, bay: 1, size: 0.6, frame: { material: 'house:painted_wood', color: '#f2e6cc' },
       ground: { material: 'core:sand', color: '#f0dcae', bumps: 0.05 }, water: { near: '#79c8de', deep: '#4aa3c4', full: 0.86 },
-      things: [{ model: 'museum:weed', at: [[0.2, 0, 0.24, 0, 0.8]] }, { model: 'museum:coral_round', at: [[0.78, 0, 0.26, 0, 0.42]] }],
+      things: [{ model: 'museum:weed', soft: true, at: [[0.2, 0, 0.24, 0, 0.8]] }, { model: 'museum:coral_round', at: [[0.78, 0, 0.26, 0, 0.42]] }],
     },
     {
       id: 'museum:in_moss', high: 0.02, glass: 0.93, bay: 1, size: 0.56, frame: { material: 'house:painted_wood', color: '#f2e6cc' }, missing: '#8fa07c',
