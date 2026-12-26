@@ -129,7 +129,7 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
           </Field>
         </details>
         {old && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#a3361b', fontWeight: 700 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: 'var(--ui-bad)', fontWeight: 700 }}>
             <span>{sure ? tr('newIsland.sure', { name: old.name }) : tr('newIsland.replaces', { name: old.name })}</span>
             <span>
               <Button secondary onClick={() => void backup()}>

@@ -21,7 +21,7 @@ export function Icon({ name, size = 20, label }: { name: IconName; size?: number
     >
       {ICONS[name].map((part) => {
         const { fill, line, d } = readPart(part)
-        return <path d={d} fill={fill === 'ink' ? 'currentColor' : (fill ?? 'none')} stroke={line ? 'currentColor' : 'none'} />
+        return <path key={part} d={d} fill={fill === 'ink' ? 'currentColor' : (fill ?? 'none')} stroke={line ? 'currentColor' : 'none'} />
       })}
     </svg>
   )
@@ -55,7 +55,15 @@ export function withIcons(what: ComponentChildren): ComponentChildren {
   if (typeof what !== 'string') return what
   const parts = iconsIn(what)
   if (parts.length === 1 && typeof parts[0] === 'string') return what
-  return parts.map((p) => (typeof p === 'string' ? p : <span class="cl-ic-in">{<Icon name={p.icon} size={18} />}</span>))
+  return parts.map((p, i) =>
+    typeof p === 'string' ? (
+      p
+    ) : (
+      <span key={i} class="cl-ic-in">
+        {<Icon name={p.icon} size={18} />}
+      </span>
+    ),
+  )
 }
 
 /** So many whistles: the number and the coin after it. */

@@ -85,10 +85,11 @@ export default definePlugin({
 | `api.control.hold('мой:повод', { hideHud, controls, freeze })` | Занять игрока на время: спрятать HUD, забрать управление, везти его; возвращает функцию «отпустить». Поводы разных плагинов складываются |
 | `api.control.free` | Игрока никто не занял (нет окна, сцены, чужого повода) — можно начинать своё |
 | `ui.Quiet watch={значение}` / `api.ui.peek` | «тихая» часть HUD: видна несколько секунд после изменения и пока HUD «подглядывают» (телефон) |
-| `api.ui.window({ …, bare: true })` / `api.ui.hasWindow(id)` | окно без рамки (рисует себя само) / есть ли такое окно |
-| `api.ui.window({ …, pattern: 'fish' })` | узор, плывущий за текстом окна (`dots squares triangles zigzags leaves tools butterflies fish`; по умолчанию — по id окна) |
-| `ref={ui.waveEdge}` | живой край панели: одна мягкая волна обегает весь контур вместе со скруглёнными углами; фон панели — её `::before` с `clip-path: var(--cl-wave-clip)`; настройка из CSS: `--cl-wave` (длина волны), `--cl-wave-amp` (глубина), `--cl-wave-s` (секунд на волну) |
-| реестр `phone:apps` | приложение телефона: `{ id, name, icon, color, order, window }` — открывает окно любого плагина; из кода — `open` (действие) и `waiting` (сколько ждёт: число на плитке, при нуле приложение скрыто) |
+| `api.ui.window({ …, bare: true })` / `api.ui.hasWindow(id)` | окно без листа (рисует себя само) / есть ли такое окно |
+| `api.ui.window({ …, sheet, wide, align, closable })` | лист стекла: `sheet` — `'card'` (по умолчанию: заголовок и содержимое), `'narrow'` (колонка), `'full'` (весь экран); `wide` — карточка пошире; `closable: false` — выхода нет |
+| `ui.useActions([{ button: 'go', label }, { button: 'x', label, key: 'KeyF', run }, { button: 'pad', label, turn }])` | что можно сделать, под листом: B — применить выбранное, Y и X — свои, `pad` — крестовина (PageUp и PageDown) |
+| `ui.Icon name="coin"` / `ui.Coins value={120}` / `ui.AnyIcon value={def.icon}` | своя картинка; цена; картинка из поля `icon` — имя, адрес или эмодзи |
+| реестр `phone:apps` | приложение телефона (`icon` — имя картинки или эмодзи): `{ id, name, icon, color, order, window }` — открывает окно любого плагина; из кода — `open` (действие) и `waiting` (сколько ждёт: число на плитке, при нуле приложение скрыто) |
 | сервис `quests:progress` | `points` (листики), `milestones()` — достижения как дорожки ступеней |
 | сервис `faces:control` | `show(who, 'joy', сек)`, `mood`, `talk(who, on)` — реплика началась или кончилась, `letter(who, i, text)` — сказана буква: губы принимают её форму (без букв рот шевелится сам), `listen(who, on)` — слушает с закрытым ртом, `look(who, at)` — глаза и голова, `ofLine(text)` — мимика (`neutral happy joy sad worried angry surprised sleepy love shy thinking wink`) |
 | сервис `cutscene:talk` | `conversation(windowId, () => собеседник)` — окно-разговор крупным планом; `line(text, кто?)`, `typing(on, кто?)` (без «кто» говорит собеседник), `letter(i, text)`; `cheat(rotY)` — повернуть лицом к камере; третий аргумент `conversation` — `(shot, aspect) => …`: кто знает место, сам ставит кадр |

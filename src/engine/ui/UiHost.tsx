@@ -5,7 +5,7 @@ import { t } from '../i18n/i18n'
 import type { Device } from '../input/keyNames'
 import type { Dispose } from '../util/disposables'
 import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
-import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
+import { NAV, boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn } from './focus'
 import { UI_CSS } from './theme'
 import { Holds } from '../control/Holds'
 import { Feel } from './feel'
@@ -14,30 +14,9 @@ import { cancelSlotDrag } from './slotDrag'
 import { runAction } from './actions'
 import { UiRoot } from './UiRoot'
 import { LEAVE_MS, type WindowDef } from './WindowLayer'
+import { type UiSlot } from './slots'
 
-export type { WindowDef }
-
-/**
- * Places on screen where plugins can put UI. 'hud.top' is the middle of the top edge; 'hud.dock' the
- * tool bar at the bottom (glass buttons and pills side by side: `ui.DockButton`); 'hud.time' the row
- * under the map (the clock between the camera's turn buttons); 'hud.bottom' stands above the tool bar
- * (not clickable).
- */
-export type UiSlot =
-  'screen' | 'hud.top' | 'hud.topLeft' | 'hud.topRight' | 'hud.bottomLeft' | 'hud.bottom' | 'hud.dock' | 'hud.time' | 'hud.bottomRight' | 'hud.center' | 'menu'
-/** Slots of the HUD ('menu' is drawn by the Esc menu). 'screen' covers the whole screen under the rest (overlays, bars). */
-export const UI_SLOTS: UiSlot[] = [
-  'screen',
-  'hud.top',
-  'hud.topLeft',
-  'hud.topRight',
-  'hud.bottomLeft',
-  'hud.time',
-  'hud.bottom',
-  'hud.dock',
-  'hud.bottomRight',
-  'hud.center',
-]
+export type { UiSlot, WindowDef }
 
 /**
  * How much the HUD shows: 'comfortable' — everything (the full dock, a big map, the clock in the
@@ -51,22 +30,6 @@ interface SlotEntry {
   order: number
   owner: string
   component: ComponentType
-}
-
-/** What moves the choice in a menu. */
-export const NAV: Record<string, Dir> = {
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  Pad12: 'up',
-  Pad13: 'down',
-  Pad14: 'left',
-  Pad15: 'right',
-  StickUp: 'up',
-  StickDown: 'down',
-  StickLeft: 'left',
-  StickRight: 'right',
 }
 
 /** Gamepad buttons that get out of a window besides A: the left ones (LB, LT, the left stick). */

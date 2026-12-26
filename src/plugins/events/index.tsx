@@ -404,7 +404,7 @@ function GuestTalk({
               <div key={s.item} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '76px', gap: '2px' }}>
                 <ui.ItemSlot icon={api.ui.itemIcon(s.item)} title={t(items.get(s.item)?.name ?? s.item)} onClick={() => buy(s.item, s.price)} />
                 <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{t(items.get(s.item)?.name ?? s.item)}</span>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: (wallet?.bells.value ?? 0) >= s.price ? 'var(--ui-text)' : '#d9774a' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: (wallet?.bells.value ?? 0) >= s.price ? 'var(--ui-text)' : 'var(--ui-bad)' }}>
                   {formatNumber(s.price)} 🪙
                 </span>
               </div>

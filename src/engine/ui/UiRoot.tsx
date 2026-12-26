@@ -5,7 +5,9 @@ import { useGlass } from './glass'
 import { AnyIcon, withIcons } from './Icon'
 import { PadHints } from './PadHints'
 import { PadKeyboard } from './PadKeyboard'
-import { NAV, UI_SLOTS, type ToastEntry, type UiHost } from './UiHost'
+import { NAV } from './focus'
+import { UI_SLOTS } from './slots'
+import type { ToastEntry, UiHost } from './UiHost'
 import { WindowLayer } from './WindowLayer'
 
 function HudSlots({ host }: { host: UiHost }) {

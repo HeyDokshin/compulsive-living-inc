@@ -332,7 +332,7 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 |---|---|
 | `api.ui.toast(text, { icon })` | a short message |
 | `api.ui.notify(text, { icon })` | a notification on the phone |
-| `api.ui.window({ id, title, component })` | a window; `open(id)`, `toggle(id)`, `close()` |
+| `api.ui.window({ id, title, component, sheet, wide, align, closable })` | a window on a sheet of glass; `open(id)`, `toggle(id)`, `close()`. `sheet`: `'card'` (by default: its title and what the content needs), `'narrow'` (a column), `'full'` (the whole screen); `closable: false`: no way out is shown |
 | `api.ui.slot(slot, component)` | something always on screen |
 | `api.control.hold('mymod:reason', { hideHud, controls, freeze })` | take the player for a while: hide the HUD, take the controls, carry them; call what it returns to give them back |
 | `api.control.free` | nothing has the player (no window, no scene, no hold): the time to start something of your own |
@@ -349,6 +349,26 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 | `api.fx.burst(id, { x, y, z })` | particles |
 
 Slots: `screen`, `hud.top`, `hud.topLeft`, `hud.topRight`, `hud.center`, `hud.bottomLeft`, `hud.bottom`, `hud.bottomRight`, `hud.dock`, `hud.time`, and `menu` for the Esc menu.
+
+A window that is a list, with what one looks at beside it:
+
+```js
+const Goods = () => {
+  const [at, setAt] = useState(0)
+  ui.useActions([{ button: 'go', label: 'Buy' }, { button: 'x', label: 'Like', key: 'KeyF', run: () => like(goods[at]) }])
+  return h(Fragment, null, [
+    h(ui.Frame, null, h(ui.List, { label: 'Goods' }, goods.map((g, i) =>
+      h(ui.Row, { icon: h(ui.Icon, { name: 'gift', size: 28 }), name: g.name, end: h(ui.Coins, { value: g.price }), chosen: i === at, onChoose: () => setAt(i), onUse: () => buy(g) })))),
+    h(ui.Frame, { sunk: true }, h(ui.Look, { picture: h(ui.Icon, { name: 'gift', size: 200 }), name: goods[at].name, text: goods[at].about })),
+  ])
+}
+api.ui.window({ id: 'mymod:goods', title: 'Goods', sheet: 'full', component: Goods })
+```
+
+- Sheets: `Heading`, `Frame` (`sunk`, `flush`, `grow`), `Columns` (frames under a heading), `List` of `Row` (`note`, `mark`, `end`, `value` 0…1 with `count`), `Tiles` (`width`, `columns`) of `Tile`, `Look`, `Meter`, `Badge`, `Empty`. The pointer or the focus chooses a row or a tile (`onChoose`), a press uses it (`onUse`).
+- Forms: `Field` (`label`, `hint`, `stack`, `group`) round an input, a checkbox, a range or `Modes`; `Scroll` for the part that scrolls and `Foot` for the buttons under it. `Button`: main by default, `secondary`, `danger`, `tab`.
+- Actions under the sheet, `ui.useActions`: `go` (B, Enter), `y`, `x` with a `key` and `run`, `pad` with `turn(dir)` (the d-pad, PageUp and PageDown).
+- Pictures: `Icon name size`, `Coins value`; an `icon` field anywhere (a registry, a toast, a phone app) takes the name of one, an address or an emoji, and `AnyIcon value` shows it. `Words` puts our pictures into a text instead of its emoji.
 
 Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a round cell on glass), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`, `Tabs` (a row of `Button tab` on one line that scrolls sideways when it does not fit). `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
 

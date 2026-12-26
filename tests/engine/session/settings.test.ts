@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { ConfigService } from '../../../src/engine/config/ConfigService'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { GLASS_LOOKS } from '../../../src/engine/session/glassLooks'
 import {
   postfxAtStart,
   activeChoice,
   DEFAULT_SETTINGS,
   effectiveValues,
-  GLASS_LOOKS,
   GRAPHICS_OPTIONS,
   lowerQuality,
   QUALITY_LEVELS,

@@ -47,7 +47,7 @@ export function ModsTab({ game }: { game: Game }) {
         </div>
         {m.author && <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>Автор: {m.author}</div>}
         {m.description && <div style={{ fontSize: '14px' }}>{m.description}</div>}
-        <div style={{ fontSize: '13px', fontWeight: 700, color: m.main ? '#c96f4a' : 'var(--ui-text-soft)' }}>
+        <div style={{ fontSize: '13px', fontWeight: 700, color: m.main ? 'var(--ui-bad)' : 'var(--ui-text-soft)' }}>
           {m.main
             ? 'В моде есть код: он сможет всё, что может сама игра. Ставьте моды с кодом только от тех, кому доверяете.'
             : 'В моде только данные, кода нет.'}
@@ -57,7 +57,7 @@ export function ModsTab({ game }: { game: Game }) {
             Заменит установленный «{replaces.name}» {replaces.version}.
           </div>
         )}
-        {note && <div style={{ fontSize: '13px', color: '#c96f4a' }}>{note}</div>}
+        {note && <div style={{ fontSize: '13px', color: 'var(--ui-bad)' }}>{note}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
           <Button secondary onClick={() => setPending(null)}>
             Отмена
@@ -103,7 +103,7 @@ export function ModsTab({ game }: { game: Game }) {
             {m.description && <div style={{ fontSize: '13px' }}>{m.description}</div>}
             {m.enabled &&
               m.errors.slice(0, 4).map((e) => (
-                <div key={e} style={{ fontSize: '12px', color: '#c96f4a', overflowWrap: 'anywhere' }}>
+                <div key={e} style={{ fontSize: '12px', color: 'var(--ui-bad)', overflowWrap: 'anywhere' }}>
                   ⚠ {e}
                 </div>
               ))}
@@ -130,7 +130,7 @@ export function ModsTab({ game }: { game: Game }) {
           </div>
         </div>
       ))}
-      {note && <div style={{ fontSize: '13px', color: '#c96f4a' }}>{note}</div>}
+      {note && <div style={{ fontSize: '13px', color: 'var(--ui-bad)' }}>{note}</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
         <Button secondary onClick={() => void pickFile('.zip,application/zip').then(choose)}>
           Установить .zip

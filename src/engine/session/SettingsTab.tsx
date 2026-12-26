@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Game } from '../Game'
+import { GLASS_LOOKS, type GlassChoice } from './glassLooks'
 import { LOCALES, t, type Locale } from '../i18n/i18n'
 import { keyCodeOf } from '../input/Input'
 import { isPadCode, keyName, withKey, withPadKey } from '../input/keyNames'
 import { Button, Field, Icon, Key, Modes, Tabs } from '../ui/components'
 import {
-  GLASS_LOOKS,
   GRAPHICS_OPTIONS,
   UI_SCALES,
   activeChoice,
@@ -14,7 +14,6 @@ import {
   loadUserSettings,
   resolveQuality,
   updateUserSettings,
-  type GlassChoice,
   type QualityChoice,
   type UserSettings,
 } from './settings'
@@ -278,7 +277,7 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
                   {keys.length ? (
                     keys.map((k) => <Key key={k}>{k}</Key>)
                   ) : (
-                    <span style={{ color: '#a3361b', fontSize: '13px' }}>{t('settings.keys.none')}</span>
+                    <span style={{ color: 'var(--ui-bad)', fontSize: '13px' }}>{t('settings.keys.none')}</span>
                   )}
                   {pad.length > 0 && (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--ui-text-soft)', fontSize: '13px' }}>

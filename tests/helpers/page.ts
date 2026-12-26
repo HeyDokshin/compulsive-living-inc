@@ -66,6 +66,15 @@ export class El extends Target {
     const all = this.parentNode?.childNodes ?? []
     return all[all.indexOf(this) + 1] ?? null
   }
+  get parentElement(): El | null {
+    return this.parentNode
+  }
+  get children(): El[] {
+    return this.childNodes.filter((c) => c.nodeType === 1)
+  }
+  get classList() {
+    return { contains: (name: string) => this.className.split(' ').includes(name) }
+  }
   get ownerDocument() {
     return this.page
   }
@@ -144,6 +153,19 @@ class Page extends Target {
   clearInterval = (t: never) => clearInterval(t)
 }
 
+/** What a component asks of the layout when it is put on the page (its glass, its row's drop): nothing is laid out here. */
+export function stubLayout(): void {
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+}
+
 export function openPage() {
   const win = new Page()
   const doc = Object.assign(new Target(), {
@@ -164,6 +186,7 @@ export function openPage() {
       disconnect() {}
     },
   )
+  stubLayout()
   const page = {
     win,
     doc,

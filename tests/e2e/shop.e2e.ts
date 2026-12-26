@@ -120,7 +120,7 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
     }, first)
   const [had, bells] = await owned()
   await ask()
-  // the answers are all on the screen and off the window's title, its close button and the HUD, on phones and tablets too
+  // the answers are all on the screen and off the window's title, its way out and the HUD, on phones and tablets too
   const desk = page.viewportSize()!
   for (const size of [
     { width: 812, height: 375 },
@@ -133,7 +133,9 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
     const badly = () =>
       page.evaluate(() => {
         const others = [
-          ...document.querySelectorAll('.cl-window-title, .cl-slot-hud\\.top > *, .cl-slot-hud\\.topRight > *, .cl-slot-hud\\.topLeft > *, .cl-dock-photo'),
+          ...document.querySelectorAll(
+            '.cl-heading, .cl-acts, .cl-slot-hud\\.top > *, .cl-slot-hud\\.topRight > *, .cl-slot-hud\\.topLeft > *, .cl-dock-photo',
+          ),
         ]
           .filter((e) => getComputedStyle(e).visibility === 'visible')
           .map((e) => e.getBoundingClientRect())

@@ -108,7 +108,7 @@ function Wants({
         return (
           <span
             key={i}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: n >= w.count ? 'var(--ui-text)' : '#d9774a' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: n >= w.count ? 'var(--ui-text)' : 'var(--ui-bad)' }}
           >
             {w.item && <ui.AsyncIcon src={api.ui.itemIcon(w.item)} size={24} />}
             {kitchen.wantName(w)} {Math.min(n, w.count)}/{w.count}

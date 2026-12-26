@@ -15,10 +15,13 @@ import crafting from '../../../src/plugins/crafting'
 import decor from '../../../src/plugins/decor'
 import '../../../src/plugins/villagers/language'
 import { repoText } from '../../helpers/content'
+import { stubLayout } from '../../helpers/page'
 // Minimal Preact host: actual components, state, DOM event callbacks and typewriter timers.
 class El {
   childNodes: El[] = []
   style = { setProperty() {} }
+  dataset: Record<string, string> = {}
+  classList = { contains: () => false }
   attrs: Record<string, string> = {}
   handlers: Record<string, (e: unknown) => void> = {}
   parentNode: El | null = null
@@ -28,6 +31,18 @@ class El {
     public data = '',
     public nodeType = 1,
   ) {}
+  get parentElement(): El | null {
+    return this.parentNode
+  }
+  get children(): El[] {
+    return this.childNodes.filter((c) => c.nodeType === 1)
+  }
+  closest(): null {
+    return null
+  }
+  querySelector(): null {
+    return null
+  }
   get firstChild(): El | null {
     return this.childNodes[0] ?? null
   }
@@ -136,6 +151,7 @@ for (const lang of ['ru', 'en'] as const)
             const n = lean ? (plan.missing.get(tag ? '#' + tag : id) ?? 0) : 20
             if (n) inv.give(actor, id, n, { quiet: true })
           }
+          stubLayout()
           vi.stubGlobal('document', {
             createElementNS: (_: unknown, n: string) => new El(n),
             createElement: (n: string) => new El(n),

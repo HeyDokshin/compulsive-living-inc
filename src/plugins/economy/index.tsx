@@ -318,7 +318,7 @@ function WalletPill({
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatBells(shown)}</span>
       </ui.Pill>
       {floats.map((f) => (
-        <span key={f.key} class="cl-bells-float" style={{ color: f.amount > 0 ? '#3fa57a' : '#d9774a' }}>
+        <span key={f.key} class="cl-bells-float" style={{ color: f.amount > 0 ? '#3fa57a' : 'var(--ui-bad)' }}>
           {f.amount > 0 ? '+' : '−'}
           {formatBells(Math.abs(f.amount))} 🪙
         </span>

@@ -7,12 +7,12 @@ import { SHEET_CSS } from './sheetCss'
  */
 export const UI_CSS = /* css */ `
 :root {
-  /* (what plugins' own markup in a window is coloured with: its ink, a sunk cell, a line, the one accent) */
-  --ui-bg: #fffcf5;
+  /* (what plugins' own markup in a window is coloured with: its ink, a sunk cell, a line, what is missing or wrong, the one accent) */
   --ui-bg-2: rgba(52, 44, 46, .1);
   --ui-line: rgba(52, 44, 46, .18);
   --ui-text: #2b231c;
   --ui-text-soft: #5a4d43;
+  --ui-bad: #a3361b;
   --ui-accent: #5ec9a7;
   --ui-gold: #f5c358;
   --ui-shadow: 0 6px 18px rgba(40, 32, 44, .16), 0 1px 3px rgba(40, 32, 44, .08);

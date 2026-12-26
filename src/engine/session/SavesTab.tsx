@@ -95,7 +95,7 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
           {m.slot === BACKUP_SLOT ? t('island.copyName', { name: plainName(m.name) }) : m.name}
         </div>
         <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>
-          {sm.missingMods(m).length > 0 && <div style={{ color: '#c96f4a' }}>{t('island.missingMods', { mods: sm.missingMods(m).join(', ') })}</div>}
+          {sm.missingMods(m).length > 0 && <div style={{ color: 'var(--ui-bad)' }}>{t('island.missingMods', { mods: sm.missingMods(m).join(', ') })}</div>}
           {[m.player, fmtDate(m.savedAt), fmtTime(m.playTime), t('island.seed', { seed: m.seed })].filter(Boolean).join(' · ')}
         </div>
       </div>

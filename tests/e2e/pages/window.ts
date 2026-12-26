@@ -1,6 +1,6 @@
 /**
  * What every window of the game shares for a page object: it is a dialog named by its title, opened by the
- * game by its id, and (when it has a frame) closed by the cross in its corner.
+ * game by its id, and (when it stands on a sheet) closed by the way out written under it.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { G } from '../walk'

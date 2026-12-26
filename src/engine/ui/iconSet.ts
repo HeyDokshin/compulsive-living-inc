@@ -284,6 +284,7 @@ export type IconName = keyof typeof ICONS
 export const isIconName = (value: string): value is IconName => Object.hasOwn(ICONS, value)
 
 /** The pictures drawn instead of these emoji wherever a text or an entry of a registry still has them. */
+// prettier-ignore
 const EMOJI: Record<string, IconName> = {
   '🪙': 'coin', '💠': 'leaf', '✓': 'check', '✅': 'check', '✔': 'check', '✕': 'cross', '♥': 'heart', '❤': 'heart', '💛': 'heart', '💕': 'heart', '♡': 'heartEmpty', '★': 'star', '⭐': 'star', '🌠': 'star', '☆': 'starEmpty',
   '←': 'left', '→': 'right', '↑': 'up', '↓': 'down', '↺': 'turnLeft', '↻': 'turnRight', '🔁': 'turnRight', '🏛': 'museum', '📜': 'scroll', '📖': 'book', '🏝': 'island', '🎁': 'gift', '🏗': 'crane', '🏠': 'house', '🏡': 'house', '✉': 'letter', '📭': 'letter', '🗼': 'lighthouse',
@@ -291,10 +292,14 @@ const EMOJI: Record<string, IconName> = {
   '🚪': 'door', '🔨': 'hammer', '⛏': 'pickaxe', '☀': 'sun', '☁': 'cloud', '⛅': 'sunCloud', '🌤': 'sunCloud', '🌧': 'rain', '🌦': 'rain', '⛈': 'storm', '🌩': 'storm', '🌫': 'fog', '❄': 'snow', '🌨': 'snow', '🌙': 'moon', '⛵': 'boat', '🛶': 'boat', '🛋': 'chair', '🪑': 'chair', '🍳': 'pot', '🍲': 'pot', '🧭': 'compass', '🗺': 'map',
   '🐟': 'fish', '🎣': 'fish', '🦋': 'butterfly', '🐛': 'bug', '🐞': 'bug', '🦴': 'fossil', '💎': 'gem', '🐚': 'shell', '🎮': 'gamepad', '🎨': 'brush', '📦': 'box', '✏': 'pencil', '📝': 'pencil', '🍎': 'apple', '🥕': 'carrot', '🚩': 'flag', '🌿': 'sprout', '🌱': 'sprout', '🍃': 'leaf', '🕯': 'candle', '⛺': 'tent', '📅': 'calendar',
   '⚓': 'anchor', '🔔': 'bell', '🔕': 'bellOff', '💡': 'bulb', '💬': 'speech', '🎲': 'dice', '✂': 'scissors', '🧵': 'thread', '🏅': 'medal', '🏆': 'medal', '⏰': 'clock', '🕐': 'clock', '👥': 'people', '🔒': 'lock', '⚙': 'gear', '🎵': 'music', '🎶': 'music', '🔍': 'search', '🔎': 'search',
-} // prettier-ignore
+}
 
 /** The game's own picture for the value of an `icon` field: a name of ours, or an emoji we have drawn. */
-export const iconFor = (value: string): IconName | undefined => (isIconName(value) ? value : EMOJI[value.replace(/\ufe0f/g, '')])
+export function iconFor(value: string): IconName | undefined {
+  if (isIconName(value)) return value
+  const emoji = value.replace(/\ufe0f/g, '')
+  return Object.hasOwn(EMOJI, emoji) ? EMOJI[emoji] : undefined
+}
 
 const EMOJI_IN_TEXT = new RegExp(
   `(${Object.keys(EMOJI)
@@ -332,6 +337,7 @@ export function drawIcon(g: CanvasRenderingContext2D, name: IconName, x: number,
     const path = new Path2D(d)
     if (fill) {
       g.fillStyle = fill === 'ink' ? ink : fill
+      // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- a canvas, not an array
       g.fill(path)
     }
     if (line) g.stroke(path)

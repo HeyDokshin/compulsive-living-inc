@@ -128,7 +128,7 @@ test('a controller: the stick walks, the map, the phone, the pockets and the men
   // Expected: the big map is open, the window says which buttons choose and go back; then it is closed.
   await press(page, BACK)
   await expect.poll(() => open(page)).toBe('minimap:full')
-  await expect(page.locator('.cl-padhints')).toBeVisible()
+  await expect(page.locator('.cl-acts')).toBeVisible()
   await press(page, A)
   await expect.poll(() => open(page)).toBeNull()
   // MANUAL: "увидеть в игре цели историй и подсказки маяка поверх тумана" — whether the marks read over the fog is

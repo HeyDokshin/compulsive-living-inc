@@ -40,7 +40,7 @@ interface Props {
 }
 
 const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' }
-const bad = { fontSize: '13px', color: '#c96f4a', overflowWrap: 'anywhere' as const }
+const bad = { fontSize: '13px', color: 'var(--ui-bad)', overflowWrap: 'anywhere' as const }
 const row = { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' as const }
 
 export function Editor({ api, cfg, kinds }: Props) {
@@ -359,7 +359,7 @@ function FieldRow({ label, field, changed, children }: { label: string; field: F
       <span style={{ fontWeight: 800, fontSize: '13px' }}>
         {label}
         {label !== field.key && <small style={{ ...soft, marginLeft: '6px' }}>{field.key}</small>}
-        {field.required && <span style={{ color: '#c96f4a' }}> *</span>}
+        {field.required && <span style={{ color: 'var(--ui-bad)' }}> *</span>}
         {changed && <span style={{ color: 'var(--ui-accent)' }}> ●</span>}
       </span>
       {children}

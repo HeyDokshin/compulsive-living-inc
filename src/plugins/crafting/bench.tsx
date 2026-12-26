@@ -105,7 +105,13 @@ export function Bench({ embedded, store, api, cfg, recipes, fresh, book, resultN
                 return (
                   <span
                     key={i}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: n >= ing.count ? 'var(--ui-text)' : '#d9774a' }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '13px',
+                      color: n >= ing.count ? 'var(--ui-text)' : 'var(--ui-bad)',
+                    }}
                   >
                     {ing.item && <ui.AsyncIcon src={api.ui.itemIcon(ing.item)} size={24} />}
                     {label} {Math.min(n, ing.count)}/{ing.count}

@@ -94,3 +94,19 @@ export function nudgeSlider(e: HTMLInputElement, dir: 1 | -1): void {
   else e.stepDown()
   e.dispatchEvent(new Event('input', { bubbles: true }))
 }
+
+/** What moves the choice in a menu. */
+export const NAV: Record<string, Dir> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  Pad12: 'up',
+  Pad13: 'down',
+  Pad14: 'left',
+  Pad15: 'right',
+  StickUp: 'up',
+  StickDown: 'down',
+  StickLeft: 'left',
+  StickRight: 'right',
+}
