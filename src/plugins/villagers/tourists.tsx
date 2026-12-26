@@ -238,26 +238,24 @@ function TouristTalk({
     setText(t(no === null ? 'vt.yes' : `vt.${no}`, names(v)))
   }
   return (
-    <div style={{ width: 'min(580px, 90vw)' }}>
-      <ui.Dialogue
-        speaker={t('vt.speaker', names(v))}
-        {...line}
-        typeSpeed={sound.speed}
-        onBlip={(i, s) => (voiceBlip(api, sound.voice, i, s), scene?.letter(i, s))}
-        onTyping={(on) => scene?.typing(on)}
-        onLine={(l) => scene?.line(l)}
-      >
-        <ui.Choices
-          items={
-            staying
-              ? [[t('vt.bye'), () => api.ui.close()]]
-              : [
-                  [t('vt.ask'), ask],
-                  [t('vt.bye'), () => api.ui.close()],
-                ]
-          }
-        />
-      </ui.Dialogue>
-    </div>
+    <ui.Dialogue
+      speaker={t('vt.speaker', names(v))}
+      {...line}
+      typeSpeed={sound.speed}
+      onBlip={(i, s) => (voiceBlip(api, sound.voice, i, s), scene?.letter(i, s))}
+      onTyping={(on) => scene?.typing(on)}
+      onLine={(l) => scene?.line(l)}
+    >
+      <ui.Choices
+        items={
+          staying
+            ? [[t('vt.bye'), () => api.ui.close(), 'hand']]
+            : [
+                [t('vt.ask'), ask, 'house'],
+                [t('vt.bye'), () => api.ui.close(), 'hand'],
+              ]
+        }
+      />
+    </ui.Dialogue>
   )
 }

@@ -2,7 +2,7 @@
 const DOWN = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#241d17" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>')}")`
 
 /**
- * Buttons, tabs, fields, cells and the talk (components.tsx, kit.tsx), in the language of the sheets (sheetCss.ts):
+ * Buttons, tabs, fields and cells (components.tsx, kit.tsx), in the language of the sheets (sheetCss.ts):
  * sunk — what may be pressed or filled in, filled with light — what is chosen and the step forward. They squash under a
  * finger and grow a little when chosen; the ring (\`--sh-ring\`) is the keyboard's and the gamepad's.
  */
@@ -44,6 +44,7 @@ export const CONTROLS_CSS = /* css */ `
 /* a line of a form; an old row of a list; a line with buttons (on a phone they go under the words) */
 .cl-field { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 58px; padding: 8px 10px 8px 18px; border-radius: 20px; background: var(--sh-well); font-weight: 800; }
 .cl-field-words { flex: 1 1 140px; min-width: 0; }
+.cl-field-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 2px 0 2px -6px; }
 .cl-field small { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--sh-soft); }
 .cl-field[data-stack] { flex-direction: column; align-items: stretch; flex-wrap: nowrap; padding: 12px; }
 .cl-field[data-stack] .cl-field-words { flex: none; padding: 0 6px; }
@@ -105,33 +106,6 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
 .cl-swatch:active { transform: scale(.92); }
 .cl-swatch[aria-pressed='true'] { border-color: #fff; border-radius: 20px; transform: scale(1.12); box-shadow: 0 0 0 3px var(--sh-accent); }
 
-/* a talk: a sheet of its own over the island (a scene), the whole of a window at its foot, or a cell in a window */
-.cl-dialogue-wrap { position: relative; }
-.cl-dialogue { border-radius: 36px; min-height: 104px; padding: 30px 30px 20px; font-size: 18px; font-weight: 700; line-height: 1.45; }
-.cl-dialogue::after { border-radius: 44px; inset: -8px; }
-.cl-sheet .cl-dialogue { --lglass: 0; background: var(--sh-well); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border-radius: 24px; margin-top: 14px; min-height: 84px; padding: 24px 22px 16px; }
-.cl-sheet .cl-dialogue::before, .cl-sheet .cl-dialogue::after { display: none; }
-[data-align='bottom'] > .cl-sheet .cl-dialogue { margin: 0; padding: 4px 0 0; background: none; min-height: 82px; }
-/* whose words they are, on a drop of light over the edge */
-.cl-dialogue-speaker { position: absolute; left: 24px; top: -17px; display: flex; align-items: center; gap: 3px; max-width: calc(100% - 48px); padding: 7px 18px; border-radius: 999px; background: #fff; box-shadow: 0 4px 14px rgba(40, 32, 44, .18); color: var(--sh-ink); font-size: 16px; font-weight: 900; line-height: 1.2; white-space: nowrap; }
-.cl-sheet .cl-dialogue-speaker { left: 14px; }
-[data-align='bottom'] > .cl-sheet .cl-dialogue-speaker { left: -10px; top: -44px; }
-.cl-dialogue-caret { display: inline-block; width: 3px; height: .95em; margin-left: 3px; border-radius: 2px; vertical-align: -.12em; background: var(--sh-accent); opacity: .55; }
-/* the answers float to the right of the talk (out of flow, so it never jumps): drops of milk, the usual one filled with light */
-.cl-choices { position: absolute; left: calc(100% + var(--sh-out)); bottom: 0; z-index: 20; display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 156px;
-  max-width: clamp(156px, calc(50 * var(--ui-vw) - 370px), 300px); width: max-content; }
-/* a whole sentence for an answer takes as many lines as it needs, within the screen */
-.cl-choices .cl-btn { text-align: center; text-wrap: balance; overflow-wrap: anywhere; line-height: 1.25; border-radius: 24px; max-width: 100%; min-height: 46px; padding: 11px 20px; font-size: 16px; animation: cl-answer .3s var(--ui-spring) both; }
-.cl-choices .cl-btn.secondary { background: color-mix(in srgb, #fff 74%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 4px 14px rgba(24, 28, 44, .18); }
-.cl-choices .cl-btn.secondary:hover { background: #fff; }
-.cl-choices .cl-btn:nth-child(2) { animation-delay: .04s; }
-.cl-choices .cl-btn:nth-child(3) { animation-delay: .08s; }
-.cl-choices .cl-btn:nth-child(n + 4) { animation-delay: .12s; }
-@keyframes cl-answer { from { opacity: 0; transform: translateX(-14px) scale(.92); } }
-@media (max-width: 1080px) {
-  .cl-choices { left: 0; right: 0; bottom: calc(100% + var(--sh-out)); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; width: auto; max-width: none; }
-}
-
 /* the keyboard on the screen, for a gamepad */
 .cl-padkeys { position: absolute; z-index: 40; left: 0; right: 0; bottom: max(56px, env(safe-area-inset-bottom)); margin: 0 auto; width: max-content; max-width: 98vw; pointer-events: auto;
   display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 20px 24px; border-radius: 34px; animation: cl-rise .2s ease-out; }
@@ -166,10 +140,9 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
   .cl-grid { --cl-cell: 66px; }
   .cl-slotbox { width: 66px; height: 66px; }
   .cl-slotbox img { width: 52px; height: 52px; }
-  .cl-dialogue { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cl-btn, .cl-choices .cl-btn, .cl-empty .cl-ic { animation: none; }
+  .cl-btn, .cl-empty .cl-ic { animation: none; }
   .cl-btn, [data-drop='moves']::before, .cl-slotbox, .cl-slotbox img { transition-duration: .01ms; }
 }
 `

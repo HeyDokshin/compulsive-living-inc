@@ -21,19 +21,19 @@ export interface Hint {
 }
 
 const CSS = `
-.cl-scene { position: absolute; left: 0; right: 0; margin: 0 auto; bottom: max(18px, env(safe-area-inset-bottom)); width: min(580px, calc(90vw / var(--ui-zoom)));
+.cl-scene { position: absolute; left: 0; right: 0; margin: 0 auto; bottom: max(34px, calc(env(safe-area-inset-bottom) + 20px), calc(var(--cl-bars, 0px) + 30px)); width: min(660px, calc(100% - 44px));
   pointer-events: auto; animation: cl-rise .24s ease-out; }
 .cl-scene-hint { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: max(18px, env(safe-area-inset-top)); max-width: min(460px, 90vw);
-  background: rgba(255, 250, 240, .95); border-radius: 22px; padding: 12px 18px; box-shadow: var(--ui-shadow); display: flex; flex-direction: column;
-  gap: 8px; align-items: center; text-align: center; font-weight: 700; font-size: 16px; line-height: 1.35; animation: cl-pop .3s cubic-bezier(.3,1.4,.5,1); }
-.cl-scene-hint[data-done] { background: var(--ui-accent); color: #fff; transition: background-color .2s; }
+  border-radius: 26px; padding: 14px 24px; display: flex; flex-direction: column;
+  gap: 10px; align-items: center; text-align: center; font-weight: 800; font-size: 17px; line-height: 1.35; animation: cl-pop .3s cubic-bezier(.3,1.4,.5,1); }
+.cl-scene-hint > div:first-child { display: flex; align-items: center; gap: 10px; }
 /* toasts come in under the task's card, not over it */
 .cl-ui:has(.cl-scene-hint) .cl-toasts { top: calc(max(18px, env(safe-area-inset-top)) + 104px); }
 .cl-scene-keys { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
 .cl-scene-skip { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); pointer-events: auto;
-  border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(30, 20, 30, .45); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; z-index: 2; }
-.cl-scene-skip:hover { background: rgba(30, 20, 30, .65); }
-.cl-ui[data-touch] .cl-scene-skip { padding: 12px 18px; }
+  display: flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 9px 12px 9px 18px; background: rgba(20, 24, 34, .46); color: #fff; font: 800 15px var(--ui-font); cursor: pointer; z-index: 2; }
+.cl-scene-skip:hover { background: rgba(20, 24, 34, .66); }
+.cl-ui[data-touch] .cl-scene-skip { min-height: 44px; }
 /* a phone held upright: the clock, the map and the phone fill the top (theme.ts) — the task's card goes over the buttons at the
    bottom (what is in the hand stands over it, toasts over both), skipping under the map */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
@@ -77,22 +77,32 @@ export function Overlay(props: {
     <div style={{ position: 'absolute', inset: 0 }} data-pad-layer={l ? '' : undefined}>
       {props.skippable.value && !api.ui.modalOpen.value && (
         <button class="cl-scene-skip" data-pad-last onClick={props.skip}>
-          {t('Пропустить')} ▸▸
+          {t('Пропустить')}
+          <ui.Icon name="right" size={16} />
         </button>
       )}
-      {h && !api.ui.modalOpen.value && (
-        <div class="cl-scene-hint" data-done={h.done || undefined}>
-          <div>{h.done ? t('Получилось!') + ' ✿' : h.text}</div>
-          {keys.length > 0 && (
-            <div class="cl-scene-keys">
-              {keys.map((k, i) => (
-                <ui.Key key={i}>{k}</ui.Key>
-              ))}
-            </div>
-          )}
+      {h && !api.ui.modalOpen.value && <Task hint={h} keys={keys} />}
+      {l && !api.ui.modalOpen.value && <Talk api={api} line={l} scene={scene} onTyping={props.onTyping} />}
+    </div>
+  )
+}
+
+/** What there is to do now, on a drop of glass; done, it says so. */
+function Task({ hint, keys }: { hint: Hint; keys: readonly string[] }) {
+  const glass = ui.useGlass()
+  return (
+    <div class="cl-scene-hint cl-lg" ref={glass}>
+      <div>
+        {hint.done && <ui.Icon name="check" size={24} />}
+        <span>{hint.done ? t('Получилось!') : <ui.Words>{hint.text}</ui.Words>}</span>
+      </div>
+      {keys.length > 0 && (
+        <div class="cl-scene-keys">
+          {keys.map((k, i) => (
+            <ui.Key key={i}>{k}</ui.Key>
+          ))}
         </div>
       )}
-      {l && !api.ui.modalOpen.value && <Talk api={api} line={l} scene={scene} onTyping={props.onTyping} />}
     </div>
   )
 }
@@ -108,13 +118,9 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
         onBlip={(i, s) => (voiceBlip(api, line.cast.voice, i, s), scene?.letter(i, s))}
         onTyping={(on) => (onTyping(on), scene?.typing(on, line.who))}
         onLine={(t) => scene?.line(t, line.who)}
+        next={line.ask.length ? undefined : () => line.answer()}
       >
-        <ui.Choices
-          even={line.ask.length > 2}
-          items={
-            line.ask.length ? line.ask.map((c) => [c.label, () => line.answer(c.goto)] as [string, () => void]) : [[t('Дальше') + ' ▸', () => line.answer()]]
-          }
-        />
+        <ui.Choices even={line.ask.length > 2} items={line.ask.map((c) => [c.label, () => line.answer(c.goto)])} />
       </ui.Dialogue>
     </div>
   )

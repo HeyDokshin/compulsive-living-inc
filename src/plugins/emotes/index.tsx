@@ -2,9 +2,10 @@
  * Emotes and short speech over heads. The player picks one (T); anyone can show one through the
  * `emotes:show` service. Emotes are data: content/emotes/emotes.emotes.json5.
  */
-import { definePlugin, ui, z, type Entity, type RegistryEntry, registerStrings, t } from '@sdk'
-import { glyphBubble, textBubble } from './bubble'
+import { definePlugin, z, type Entity, type RegistryEntry, registerStrings } from '@sdk'
+import { glyphBubble, ROW, textBubble } from './bubble'
 import english from './emotes.en.json'
+import { Wheel } from './wheel'
 
 // English under the Russian text: the names of the gestures
 registerStrings('en', english)
@@ -125,7 +126,8 @@ export default definePlugin({
       const old = shown.get(entity)
       if (old) remove(old)
       const img = texture.image as HTMLCanvasElement
-      const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
+      // over everything, and in the depth too: else the shade of the grass behind (made from the depth) would lie on it
+      const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthFunc: T.AlwaysDepth, alphaTest: 0.02, toneMapped: false }))
       sprite.center.set(0.5, 0)
       sprite.renderOrder = 30
       group.add(sprite)
@@ -148,8 +150,8 @@ export default definePlugin({
         const text = said.replace(/\[[a-z]+\]\s*/g, '').trim()
         api.events.emit('emotes:said', { entity, text: said })
         const canvas = textBubble(text)
-        // rows of 54 px in the canvas → `textSize` blocks each
-        put(entity, toTexture(canvas), (canvas.height / 54) * cfg.textSize, seconds ?? cfg.saySeconds + text.length * cfg.sayPerLetter, cfg.height, false)
+        // a row of the canvas → `textSize` blocks
+        put(entity, toTexture(canvas), (canvas.height / ROW) * cfg.textSize, seconds ?? cfg.saySeconds + text.length * cfg.sayPerLetter, cfg.height, false)
       },
     }
     api.services.provide('emotes:show', service)
@@ -191,27 +193,16 @@ export default definePlugin({
       id: 'emotes:wheel',
       key,
       title: 'Эмоции',
-      align: 'bottom',
+      bare: true,
       component: () => (
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', width: '520px' }}>
-          {defs
-            .all()
-            .filter((d) => d.wheel !== undefined)
-            .sort((a, b) => a.wheel! - b.wheel!)
-            .map((d) => (
-              <ui.Button
-                key={d.id}
-                secondary
-                onClick={() => {
-                  api.ui.close()
-                  const p = player()
-                  if (p) service.show(p, d.id)
-                }}
-              >
-                {d.glyph} {t(d.name)}
-              </ui.Button>
-            ))}
-        </div>
+        <Wheel
+          emotes={defs.all()}
+          onPick={(d) => {
+            api.ui.close()
+            const p = player()
+            if (p) service.show(p, d.id)
+          }}
+        />
       ),
     })
     api.commands.register({

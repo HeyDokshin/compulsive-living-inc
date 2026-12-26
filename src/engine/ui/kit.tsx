@@ -81,7 +81,7 @@ function useChoosing({ chosen, dim, onChoose, onUse }: Choosable) {
 }
 
 /** The button that uses the chosen thing, drawn on it (a gamepad's or the keyboard's; none for fingers). */
-function Go({ on }: { on: boolean }) {
+export function Go({ on }: { on: boolean }) {
   if (!on) return null
   return (
     <span class="cl-go" aria-hidden="true">
@@ -211,13 +211,24 @@ export function Empty({ icon, children }: { icon: IconName; children: ComponentC
 /**
  * A line of a form in a sunk cell: what it is (and a quieter line about it), and its control at the end. `stack`: the
  * control under the words, as wide as the line. `group`: there are several (buttons of a choice), so its words press none.
+ * `icon`: a picture before the words (44 px).
  */
-export function Field(props: { label: string; hint?: ComponentChildren; stack?: boolean; group?: boolean; children: ComponentChildren }) {
+export function Field(props: {
+  label: string
+  icon?: ComponentChildren
+  hint?: ComponentChildren
+  stack?: boolean
+  group?: boolean
+  children: ComponentChildren
+}) {
   const words = (
-    <span class="cl-field-words">
-      {props.label}
-      {props.hint && <small>{withIcons(props.hint)}</small>}
-    </span>
+    <>
+      {props.icon && <span class="cl-field-icon">{props.icon}</span>}
+      <span class="cl-field-words">
+        {props.label}
+        {props.hint && <small>{withIcons(props.hint)}</small>}
+      </span>
+    </>
   )
   if (!props.group)
     return (

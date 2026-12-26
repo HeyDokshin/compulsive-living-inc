@@ -8,25 +8,10 @@
  * ask what is going on through `events:now` and add their own buttons to the guest's dialogue with
  * the `events:choices` hook (plugin `festivals` tells a festival's story this way).
  */
-import {
-  definePlugin,
-  type Entity,
-  formatNumber,
-  type PluginApi,
-  type RegistryEntry,
-  type RegistryView,
-  ringSearch,
-  signal,
-  type Signal,
-  ui,
-  useState,
-  voiceBlip,
-  z,
-  registerStrings,
-  t,
-} from '@sdk'
+import { definePlugin, type Entity, type RegistryEntry, ringSearch, signal, z, registerStrings, t } from '@sdk'
 import { phaseOf, yearOf, type When } from './calendar'
 import english from './events.en.json'
+import { GuestTalk } from './guestTalk'
 
 // English under the Russian text: the guests of the fairs and the days of the calendar
 registerStrings('en', english)
@@ -344,82 +329,3 @@ export default definePlugin({
     })
   },
 })
-
-function GuestTalk({
-  api,
-  who,
-  guests,
-  calendar,
-  phase,
-}: {
-  api: PluginApi
-  who: Signal<Entity | null>
-  guests: RegistryView<GuestDef>
-  calendar: RegistryView<EventDef>
-  phase: () => EventPhase
-}) {
-  const e = who.value
-  const g = e?.guest ? guests.get(e.guest.id) : undefined
-  const ev = e?.guest ? calendar.get(e.guest.event) : undefined
-  const line = (topic: string) => {
-    const l = g?.lines[topic] ?? ['…']
-    return t(l[Math.floor(Math.random() * l.length)]!)
-  }
-  const ctx = g && ev ? { guest: g, event: ev, phase: phase() } : null
-  const [said, setText] = ui.useLine(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
-  const [shopping, setShopping] = useState(false)
-  const actor = api.entities.player()
-  const items = api.registry('items')
-  const wallet = api.services.find('economy:wallet') ?? null
-  wallet?.bells.value
-  if (!g || !ev || !actor) return null
-  /** What a choice of another plugin says; one that says nothing leaves the line as it is. */
-  const answer = (words: string | void) => void (words && setText(words))
-  const buy = (item: string, price: number) => {
-    if (!wallet || !wallet.spend(price)) return setText(line('poor'))
-    if (api.services.get('items:inventory').add(actor, item, 1, { quiet: true }) > 0) {
-      wallet.add(price)
-      return setText(t('Карманы полны!'))
-    }
-    api.audio.play('economy:coins')
-    setText(line('thanks'))
-  }
-  // what other plugins have to do here; a guest who came to prepare sells nothing yet
-  const more = api.hooks.run('events:choices', [], ctx!)
-  const selling = ctx!.phase === 'on' && ev.shop.length > 0
-  const scene = api.services.find('cutscene:talk')
-  return (
-    <div style={{ width: 'min(600px, 90vw)' }}>
-      <ui.Dialogue
-        speaker={`${t(g.name)}, ${t(g.animal)} · ${t(ev.name)}`}
-        {...said}
-        typeSpeed={g.speed}
-        onBlip={(i, s) => (voiceBlip(api, g.voice, i, s), scene?.letter(i, s))}
-        onTyping={(on) => scene?.typing(on)}
-        onLine={(t) => scene?.line(t)}
-      >
-        {shopping && (
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {ev.shop.map((s) => (
-              <div key={s.item} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '76px', gap: '2px' }}>
-                <ui.ItemSlot icon={api.ui.itemIcon(s.item)} title={t(items.get(s.item)?.name ?? s.item)} onClick={() => buy(s.item, s.price)} />
-                <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{t(items.get(s.item)?.name ?? s.item)}</span>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: (wallet?.bells.value ?? 0) >= s.price ? 'var(--ui-text)' : 'var(--ui-bad)' }}>
-                  {formatNumber(s.price)} 🪙
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-        <ui.Choices
-          items={[
-            ...(shopping ? [] : more).map((c): [string, () => void] => [c.label, () => answer(c.run())]),
-            shopping ? [t('Назад'), () => setShopping(false)] : selling && [t('Купить'), () => setShopping(true)],
-            !shopping && [t('Поболтать'), () => setText(line('chat'))],
-            [t('Пока!'), () => (setText(line('bye')), api.ui.close())],
-          ]}
-        />
-      </ui.Dialogue>
-    </div>
-  )
-}

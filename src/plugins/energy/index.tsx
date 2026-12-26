@@ -126,10 +126,10 @@ export default definePlugin({
       if (!n) return null
       return (
         <ui.Pill title={t('energy.title', { n, max: cfg.max })}>
-          <span>🍎</span>
-          <span style={{ display: 'inline-flex', gap: '2px' }} role="meter" aria-valuemin={0} aria-valuemax={cfg.max} aria-valuenow={n}>
+          <ui.Icon name="apple" size={24} />
+          <span style={{ display: 'inline-flex', gap: '3px' }} role="meter" aria-valuemin={0} aria-valuemax={cfg.max} aria-valuenow={n}>
             {Array.from({ length: cfg.max }, (_, i) => (
-              <span key={i} style={{ width: '6px', height: '14px', borderRadius: '3px', background: 'currentColor', opacity: i < n ? 0.9 : 0.2 }} />
+              <span key={i} style={{ width: '7px', height: '17px', borderRadius: '4px', background: 'currentColor', opacity: i < n ? 0.9 : 0.2 }} />
             ))}
           </span>
         </ui.Pill>

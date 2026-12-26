@@ -458,6 +458,7 @@ export default definePlugin({
       const bar = { position: 'absolute', left: 0, right: 0, height: h, background: '#120d14', transition: 'height 0.6s ease' } as const
       return (
         <>
+          <style>{`:root { --cl-bars: ${h}; }`}</style>
           <div style={{ ...bar, top: 0 }} />
           <div style={{ ...bar, bottom: 0 }} />
         </>

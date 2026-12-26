@@ -1,5 +1,6 @@
 import { CONTROLS_CSS } from './controlsCss'
 import { SHEET_CSS } from './sheetCss'
+import { TALK_CSS } from './talkCss'
 
 /**
  * Shared look of all game UI: one material, glass, with dark words on it. Thin and clear for what floats over the island
@@ -384,4 +385,4 @@ export const UI_CSS = /* css */ `
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 52px); right: var(--cl-right); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); right: var(--cl-right); }
 }
-${SHEET_CSS}${CONTROLS_CSS}`
+${SHEET_CSS}${CONTROLS_CSS}${TALK_CSS}`

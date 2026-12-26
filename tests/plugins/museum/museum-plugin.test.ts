@@ -402,7 +402,7 @@ describe('past festivals in the archive (stage 34)', () => {
     const { fake } = festivals(g, 'finished')
     const view = g.curator()
     view.choose('Праздники')
-    const said = [...walk(view.render())].map((v) => (typeof v.props.children === 'string' ? v.props.children : '')).join(' ')
+    const said = [...walk(view.render())].map((v) => (typeof v.props.hint === 'string' ? v.props.hint : '')).join(' ')
     expect(said).toContain('Подготовка → Вечер огней → Наутро')
     expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
     fake.state = 'live'

@@ -29,8 +29,6 @@ export const SHEET_CSS = /* css */ `
   --sh-accent: #7a50dd;
   --sh-ring: 0 0 0 2px #fff, 0 0 0 5px var(--sh-accent);
   --sh-morph: .26s cubic-bezier(.3, 1.5, .5, 1);
-  /* how far what floats beside a talk (its answers) stands off its words: past the sheet's own margin */
-  --sh-out: 24px;
 }
 .cl-ui[data-sheet] .cl-slot:not(.cl-slot-screen) { opacity: 0; visibility: hidden; pointer-events: none; }
 /* the thick glass of a window: drawn by the renderer; without it, a film over a blurred backdrop. The leaves in it, the thin line round it */
@@ -62,12 +60,6 @@ export const SHEET_CSS = /* css */ `
 [data-align='right'] { align-items: flex-end; }
 [data-align='bottom'] > .cl-sheet { margin-bottom: 0; }
 [data-align='left'] > .cl-acts, [data-align='right'] > .cl-acts { align-self: auto; padding: 0 8px; }
-/* a talk is the sheet itself: its speaker is its title */
-[data-align='bottom']:has(.cl-dialogue-wrap) { --sh-out: 60px; }
-[data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) { max-width: 100%; border-radius: 38px; }
-[data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) > .cl-heading { display: none; }
-[data-align='bottom'] > .cl-sheet:has(.cl-dialogue-wrap) > .cl-sheet-body { overflow: visible; padding: 26px 32px 22px; animation: none; mask: none; -webkit-mask: none; }
-
 /* what scrolls fades at the edge it goes on past, and has no bar */
 @property --cl-fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --cl-fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }

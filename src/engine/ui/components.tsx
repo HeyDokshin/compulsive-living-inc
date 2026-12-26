@@ -1,10 +1,9 @@
 /** Small UI building blocks shared by all plugins (exported from '@sdk' as `ui`). */
 import type { ComponentChildren } from 'preact'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { finishBackground, type Finish } from '../items/finish'
 import { useGlass } from './glass'
 import { withIcons } from './Icon'
-import { uiPrefs } from './prefs'
 import { useSlotDrag, type SlotDragProps } from './slotDrag'
 
 /** A small pill of the HUD, of the same glass as the rest of it. */
@@ -179,98 +178,6 @@ export function Grid({ columns, children }: { columns: number; children: Compone
 }
 
 /**
- * A character speaking: the text types itself out (click to show it all), `onBlip` is called for
- * every letter with its place and the whole text (pass them to `voiceBlip`), `onTyping` while it types (nod the speaker).
- * `children` — the answers — appear once the text is done.
- */
-export function Dialogue(props: {
-  speaker: string
-  text: string
-  /** Which line this is (anything of its own): another one is said even in the same words. */
-  said?: unknown
-  /** Seconds per character. */
-  typeSpeed?: number
-  onBlip?: (at: number, text: string) => void
-  onTyping?: (typing: boolean) => void
-  /** Each new line, as written (a leading `[joy]` tag included) — conversations show it on faces. */
-  onLine?: (text: string) => void
-  children?: ComponentChildren
-}) {
-  const { typeSpeed = 0.028 } = props
-  // [mood] tags are stage directions for the speaker's face, not something to show
-  const text = props.text.replace(/\[[a-z]+\]\s*/g, '').trim()
-  const [shown, setShown] = useState(0)
-  const [skipped, setSkipped] = useState(false)
-  const timerRef = useRef(0)
-  // (before the paint: what is left of the last line would show the new one whole for a frame)
-  useLayoutEffect(() => {
-    props.onLine?.(props.text)
-    setShown(0)
-    setSkipped(uiPrefs.instantText.value)
-    if (uiPrefs.instantText.value) return
-    props.onTyping?.(true)
-    let i = 0
-    const timer = (timerRef.current = window.setInterval(() => {
-      i++
-      setShown(i)
-      if (/\p{L}/u.test(text[i - 1] ?? '')) props.onBlip?.(i - 1, text)
-      if (i >= text.length) {
-        window.clearInterval(timer)
-        props.onTyping?.(false)
-      }
-    }, typeSpeed * 1000))
-    return () => {
-      window.clearInterval(timer)
-      props.onTyping?.(false)
-    }
-  }, [text, props.said])
-  const typing = !skipped && shown < text.length
-  const glass = useGlass(true)
-  const skip = () => {
-    window.clearInterval(timerRef.current) // the voice stops too
-    setSkipped(true)
-    props.onTyping?.(false)
-  }
-  return (
-    <div class="cl-dialogue-wrap">
-      <div class="cl-dialogue" ref={glass} data-typing={typing || undefined} onClick={skip} style={{ cursor: typing ? 'pointer' : 'default' }}>
-        <div class="cl-dialogue-speaker">{withIcons(props.speaker)}</div>
-        {withIcons(typing ? text.slice(0, shown) : text)}
-        {typing && <i class="cl-dialogue-caret" />}
-      </div>
-      {!typing && props.children}
-    </div>
-  )
-}
-
-/**
- * What a speaker says, and a way to say the next thing: `<ui.Dialogue speaker={…} {...line} />`. Each is a line of
- * its own: an answer picked again is typed and voiced again, though the words are the same.
- */
-export function useLine(first: string | (() => string)): [line: { text: string; said: number }, say: (text: string) => void] {
-  const [line, setLine] = useState(() => ({ text: typeof first === 'function' ? first() : first, said: 0 }))
-  return [line, (text) => setLine((last) => ({ text, said: last.said + 1 }))]
-}
-
-/**
- * Answer buttons docked to the right of a `Dialogue` (out of flow so the dialogue never jumps).
- * The first one stands out as the usual one; `even` — none does (a question where that would give the answer away).
- */
-export function Choices({ items, even = false }: { items: Array<[string, () => void] | false | null | undefined>; even?: boolean }) {
-  const list = items.filter(Boolean) as Array<[string, () => void]>
-  if (!list.length) return null
-  return (
-    <div class="cl-choices">
-      {list.map(([label, run], i) => (
-        <Button key={label} secondary={even || i > 0} onClick={run}>
-          {label}
-        </Button>
-      ))}
-    </div>
-  )
-}
-
-/**
  * A round HUD button (the tool bar 'hud.dock', the row 'hud.time'). `tool`: a well with an item's
  * picture, for a glass pill of its own; `small`: a glass button with an icon. `extra` buttons stay
  * out of the minimal layout; `place` names it for the phone layouts (`cl-dock-<place>`).
@@ -311,6 +218,8 @@ export { useGlass }
 /** Things dragged between cells with a mouse or a finger (see engine/ui/slotDrag). */
 export { useSlotDrag }
 export type { SlotDragOptions, SlotDragProps, SlotRef } from './slotDrag'
+export { Choices, Dialogue, Under, useLine, type Answer } from './talk'
+export { Hearts } from './Hearts'
 export { FinishPicker } from './FinishPicker'
 export { Key } from './Key'
 export { Modes } from './Modes'
