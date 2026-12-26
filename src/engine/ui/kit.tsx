@@ -20,9 +20,18 @@ export function Columns({ children }: { children: ComponentChildren }) {
   return <div class="cl-columns">{children}</div>
 }
 
-/** The chosen thing has the focus from the start and stays in sight. */
+/** The chosen thing has the focus from the start and stays in sight; when it goes (sold, given away), the next one chosen has it. */
 function useStart() {
   const ref = useRef<HTMLDivElement>(null)
+  const last = useRef<Element | null>(null)
+  useEffect(() => {
+    const now = document.activeElement
+    if (now && ref.current?.contains(now)) last.current = now
+    else if (last.current && !last.current.isConnected && (!now || now === document.body)) {
+      last.current = ref.current?.querySelector<HTMLElement>('[aria-current]') ?? null
+      ;(last.current as HTMLElement | null)?.focus({ preventScroll: true })
+    }
+  })
   useEffect(() => {
     const chosen = ref.current?.querySelector<HTMLElement>('[aria-current]')
     chosen?.focus({ preventScroll: true })

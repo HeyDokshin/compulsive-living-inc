@@ -23,6 +23,7 @@
       'Ах, «{name}»! Какая находка. {description}',
       'Спасибо! Я сразу поставлю «{name}» в витрину. {description}',
     ] },
+    { id: 'museum:thanks_all', lines: ['[joy] Ох, сколько всего сразу! Сейчас расставлю по залам — приходите посмотреть.'] },
     { id: 'museum:assess', lines: ['[thinking] Так-так, посмотрим поближе… Это {name}! {description}', 'Ох, да это же {name}! {description}'] },
     { id: 'museum:assess_dup', lines: ['Такой экспонат у нас уже есть — оставьте его себе или продайте.'] },
     { id: 'museum:progress', lines: ['В музее уже {count} из {total} экспонатов. Залы потихоньку оживают!'] },

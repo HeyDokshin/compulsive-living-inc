@@ -5,7 +5,7 @@ import { registerStrings, t } from '../i18n/i18n'
 import { keyName } from '../input/keyNames'
 import { PAD_OF, sheetActions, type SheetAction } from './actions'
 import { useGlass } from './glass'
-import { Icon } from './Icon'
+import { Icon, withIcons } from './Icon'
 
 registerStrings('en', { Закрыть: 'Close', Выбрать: 'Choose', Вкладки: 'Tabs' })
 
@@ -35,7 +35,7 @@ function Action({ of, label, code, hint, onClick }: ActionProps) {
       <b class="key" aria-hidden="true">
         {keyName(code)}
       </b>
-      {label}
+      {withIcons(label)}
     </button>
   )
 }
@@ -70,11 +70,13 @@ interface StandProps {
   leaving?: boolean
   /** The way out (none: the sheet can't be left now). */
   onBack?: () => void
+  /** What it is called. */
+  back?: string
   children: ComponentChildren
 }
 
 /** The sheet with its actions under it, wherever it stands. */
-export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving, onBack, children }: StandProps) {
+export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving, onBack, back = 'Закрыть', children }: StandProps) {
   const glass = useGlass(true)
   const stand = useRef<HTMLDivElement>(null)
   const named = leaving ? [] : sheetActions.value
@@ -92,7 +94,7 @@ export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving
         )}
       </div>
       <div class="cl-acts">
-        {onBack && <Action of="back" label={t('Закрыть')} code="Escape" onClick={onBack} />}
+        {onBack && <Action of="back" label={t(back)} code="Escape" onClick={onBack} />}
         {!named.length && <Action of="go" label={t('Выбрать')} code="Enter" hint />}
         {named.map((a) =>
           a.turn ? (

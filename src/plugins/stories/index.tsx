@@ -18,7 +18,7 @@
 import { definePlugin, type Entity, formatNumber, PLACE_KINDS, type PlaceFinder, signal, type Signal, t, z } from '@sdk'
 import { playTune } from '@shared/tune'
 import { isArc, type ArcDef, type Cell, type ChapterDef, type CrossDef, type CrossTale, type ExchangeDef, type Reward, type Saved, type Tale } from './defs'
-import { Journal } from './journal'
+import { journalWindow } from './journal'
 import { GROUND, setupPlaces, type PlaceKind } from './places'
 import { closingId, exchangeId, exchangeScenes, openingId, scenesOf } from './script'
 import {
@@ -812,43 +812,36 @@ export default definePlugin({
       if (a) picked.value = a.id
       api.ui.open('stories:journal')
     }
-    api.ui.window({
-      id: 'stories:journal',
-      get title() {
-        return t('st.title')
+    journalWindow(api, {
+      state,
+      picked,
+      arcs: () => order.filter((a) => peek(a).done || peek(a).started || (isArc(a) ? bond().get(a.villager)?.met : open2(a))),
+      chaptersOf,
+      person: (a) => ({
+        def: bond().def(a.villager),
+        guest: isArc(a) ? undefined : bond().def(a.guest),
+        here: here(a),
+        hearts: bond().get(a.villager)?.hearts ?? 0,
+      }),
+      byLetter,
+      read: (a) => {
+        api.ui.close()
+        void open(a)
       },
-      component: () => (
-        <Journal
-          state={state}
-          picked={picked}
-          arcs={() => order.filter((a) => peek(a).done || peek(a).started || (isArc(a) ? bond().get(a.villager)?.met : open2(a)))}
-          chaptersOf={chaptersOf}
-          person={(a) => ({
-            def: bond().def(a.villager),
-            guest: isArc(a) ? undefined : bond().def(a.guest),
-            here: here(a),
-            hearts: bond().get(a.villager)?.hearts ?? 0,
-          })}
-          byLetter={byLetter}
-          read={(a) => {
-            api.ui.close()
-            void open(a)
-          }}
-          answer={(a, way) => {
-            api.ui.close()
-            void finish(a, way)
-          }}
-          progress={(a, i) => progressOf(peek(a) as ArcState, current(a)!.task.ways[i]!, i, circumstances(a))}
-          done={done}
-          rewardText={(a, ch) => rewardText(rewardOf(a, ch, peek(a).ending))}
-          replay={(a, ch, which) => {
-            api.ui.close()
-            const { ending } = peek(a)
-            const last = ch === chaptersOf(a)[chaptersOf(a).length - 1]
-            void talk(a, which === 'open' ? openingId(ch.id) : closingId(ch.id, last ? ending : undefined), which === 'close' ? friendLine(a, ch) : '')
-          }}
-        />
-      ),
+      answer: (a, way) => {
+        api.ui.close()
+        void finish(a, way)
+      },
+      progress: (a, i) => progressOf(peek(a) as ArcState, current(a)!.task.ways[i]!, i, circumstances(a)),
+      done,
+      rewardText: (a, ch) => rewardText(rewardOf(a, ch, peek(a).ending)),
+      replay: (a, ch, which) => {
+        api.ui.close()
+        const { ending } = peek(a)
+        const last = ch === chaptersOf(a)[chaptersOf(a).length - 1]
+        void talk(a, which === 'open' ? openingId(ch.id) : closingId(ch.id, last ? ending : undefined), which === 'close' ? friendLine(a, ch) : '')
+      },
+      portrait: (id, px) => bond().portrait(id, px),
     })
     const marks: Array<{ x: number; z: number }> = []
     const markPool: Array<{ x: number; z: number }> = []

@@ -35,6 +35,8 @@ export interface WindowDef {
   closable?: boolean | (() => boolean)
   /** A or Esc, asked first: true = went a step back inside the window, which stays open. */
   onBack?: () => boolean
+  /** What the way out is called when it leads a step back, not out (a getter, asked each time; default «Закрыть»). */
+  back?: string
 }
 
 /** What the layer needs of the UI host. */
@@ -74,6 +76,7 @@ function WindowView({ host, win, leaving }: { host: Windows; win: WindowDef; lea
       tabs={host.padTabs.value}
       leaving={leaving}
       onOutside={leave}
+      back={win.back}
       onBack={canClose ? () => host.back() : undefined}
     >
       <win.component />

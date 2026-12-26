@@ -24,17 +24,35 @@ export function Face({ src, size }: { src: Promise<string> | string | undefined;
   )
 }
 
+/** What somebody says about what is on the sheet, in a cell of its own: their face and their words (a `[mood]` before them is not shown). */
+export function Said({ face, name, text }: { face: Promise<string> | string; name: string; text: string }) {
+  return (
+    <div class="cl-said" role="status" key={text}>
+      <Face src={face} size={58} />
+      <span>
+        <b>{name}</b>
+        {withIcons(text.replace(/\[[a-z]+\]\s*/g, '').trim())}
+      </span>
+    </div>
+  )
+}
+
+/** Parts one under another in one column of `Columns`, the first as tall as there is room. */
+export function Side({ children }: { children: ComponentChildren }) {
+  return <div class="cl-side">{children}</div>
+}
+
 /** Something to read, in large type: whose it is or what it is called on top, the words, who signed them. `children`: what comes with it (a present). */
 export function Reading(props: {
   picture?: ComponentChildren
   name: string
   note?: ComponentChildren
-  text: string
+  text?: string
   sign?: string
   children?: ComponentChildren
 }) {
   return (
-    <article class="cl-read cl-fades" key={props.name + props.text}>
+    <article class="cl-read cl-fades" key={props.name}>
       <header>
         {props.picture}
         <div>
@@ -42,7 +60,7 @@ export function Reading(props: {
           {props.note && <small>{withIcons(props.note)}</small>}
         </div>
       </header>
-      <div class="cl-read-text">{props.text}</div>
+      {props.text && <div class="cl-read-text">{props.text}</div>}
       {props.sign && <div class="cl-read-sign">{props.sign}</div>}
       {props.children}
     </article>

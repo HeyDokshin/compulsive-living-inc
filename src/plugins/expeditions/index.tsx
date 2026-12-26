@@ -11,11 +11,12 @@
  * opens once they are solved, with a short story and a reward. Places, notes and puzzles are data
  * (content/expeditions/*.json5).
  */
-import { definePlugin, type Entity, formatNumber, type PluginApi, type RegistryEntry, type Season, signal, t, ui, z, registerStrings } from '@sdk'
+import { definePlugin, type Entity, formatNumber, type PluginApi, type RegistryEntry, type Season, signal, t, z, registerStrings } from '@sdk'
 import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
 import { boarding, freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
 import { leave, sit, type Spot } from './spots'
 import './strings'
+import { expeditionWindows } from './windows'
 import english from './islets.en.json'
 
 // English under the Russian text: the far islets' creatures and the ticket
@@ -93,6 +94,10 @@ const Config = z.object({
   treeGap: z.number().int().min(2).max(8).default(3).meta({ label: 'tree gap', step: 1 }),
   /** A lit order-puzzle thing grows by this much. */
   litScale: z.number().min(1).max(2).default(1.25).meta({ step: 0.05 }),
+  /** The picture of an islet at the boat (px of its canvas). */
+  picture: z.number().int().min(200).max(1400).default(920).meta({ label: 'islet picture (px)', step: 20 }),
+  /** From this much mist (0…1) an islet is said to be misty. */
+  misty: z.number().min(0).max(1).default(0.4).meta({ label: 'misty from', step: 0.05 }),
   /** What the islets are built of. */
   blocks: z
     .object({
@@ -746,107 +751,7 @@ export default definePlugin({
 
     // --- the boat window and Нора's notes -------------------------------------------------------------
     const reading = signal<string | null>(null)
-    const caught = (place: string) => {
-      const c = catalog()
-      const all = c.all().filter((s) => s.place.includes(place))
-      return { n: all.filter((s) => c.has(s.id)).length, of: all.length }
-    }
-    api.ui.window({
-      id: 'expeditions:boat',
-      title: 'exp.title',
-      component: () => {
-        version.value
-        const actor = api.entities.player()
-        if (!actor) return null
-        const inside = !!here()
-        const tickets = (item: string) => api.services.find('items:inventory')?.count(actor, item) ?? 0
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(560px, 88vw)' }}>
-            <div style={{ fontWeight: 800 }}>{inside ? t('exp.places') : t('exp.where')}</div>
-            {placeList().map((p) => {
-              const ps = puzzlesOf(p.id)
-              const ns = notesOf(p.id)
-              const sp = caught(p.id)
-              const finished = progress.goals.includes(p.id)
-              return (
-                <div key={p.id} class="cl-card" style={{ display: 'flex', gap: '12px', alignItems: 'center', padding: '10px' }}>
-                  <div style={{ fontSize: '28px' }}>{p.icon}</div>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px' }}>
-                    <b style={{ fontSize: '14px' }}>{t(p.name)}</b>
-                    {ns.length > 0 && <span>{t('exp.notes', { n: ns.filter((n) => progress.notes.includes(n.id)).length, of: ns.length })}</span>}
-                    {ps.length > 0 && <span>{t('exp.puzzles', { n: ps.filter((x) => progress.solved.includes(x.id)).length, of: ps.length })}</span>}
-                    <span>{t('exp.species', { n: sp.n, of: sp.of })}</span>
-                    {fruitsOf(p).map((id) => (
-                      <span key={id}>{t('exp.fruit', { name: progress.fruits.includes(id) ? t(api.registry('items').get(id)?.name ?? id) : '???' })}</span>
-                    ))}
-                    <span style={{ color: 'var(--ui-text-soft)' }}>
-                      {finished
-                        ? `✓ ${t('exp.route')}`
-                        : goalOpen(
-                              progress,
-                              ps.map((x) => x.id),
-                            )
-                          ? t('exp.route_open')
-                          : t('exp.route_closed')}
-                    </span>
-                  </div>
-                  {!inside && (
-                    <ui.Button disabled={boarding(p, tickets) === 'none'} onClick={() => go(actor, p.id)}>
-                      {t(p.ticket ? 'exp.go_ticket' : 'exp.go')}
-                    </ui.Button>
-                  )}
-                </div>
-              )
-            })}
-            <ui.Button secondary onClick={() => ((reading.value = null), api.ui.open('expeditions:note'))}>
-              📜 {t('exp.journal')}
-            </ui.Button>
-          </div>
-        )
-      },
-    })
-    api.ui.window({
-      id: 'expeditions:note',
-      title: 'exp.journal',
-      component: () => {
-        version.value
-        const id = reading.value
-        const one = id ? notes.get(id) : undefined
-        if (one)
-          return (
-            <div style={{ width: 'min(520px, 88vw)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <b>{t(one.title)}</b>
-              <div style={{ lineHeight: 1.5, fontStyle: 'italic' }}>{t(one.text)}</div>
-              <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>— {t('exp.nora')}</div>
-              <ui.Button secondary onClick={() => void (reading.value = null)}>
-                📜 {t('exp.journal')}
-              </ui.Button>
-            </div>
-          )
-        const read = placeList().map((p) => ({ p, list: notesOf(p.id).filter((n) => progress.notes.includes(n.id)) }))
-        return (
-          <div
-            style={{ width: 'min(520px, 88vw)', display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: 'calc(60 * var(--ui-vh))', overflowY: 'auto' }}
-          >
-            {read.every((r) => !r.list.length) && <div style={{ color: 'var(--ui-text-soft)' }}>{t('exp.no_notes')}</div>}
-            {read
-              .filter((r) => r.list.length)
-              .map(({ p, list }) => (
-                <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <b>
-                    {p.icon} {t(p.name)}
-                  </b>
-                  {list.map((n) => (
-                    <ui.Button key={n.id} secondary onClick={() => void (reading.value = n.id)}>
-                      {t(n.title)}
-                    </ui.Button>
-                  ))}
-                </div>
-              ))}
-          </div>
-        )
-      },
-    })
+    expeditionWindows({ api, cfg, progress: () => progress, version, places: placeList, puzzlesOf, notesOf, fruitsOf, here, sail: go, reading })
 
     api.commands.register({
       name: 'expedition',

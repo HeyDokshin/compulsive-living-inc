@@ -310,4 +310,5 @@ export { AnyIcon, Coins, Icon, Words } from './Icon'
 export { drawIcon, iconFor, type IconName } from './iconSet'
 export { AsyncIcon }
 /** What is read and looked through: letters, stories, collections (see engine/ui/reading). */
-export { Face, Facts, Finds, Gift, Head, Reading, Step, Strip, type Find } from './reading'
+export { Face, Facts, Finds, Gift, Head, Reading, Said, Side, Step, Strip, type Find } from './reading'
+export { Waiting, type WaitingThing } from './waiting'

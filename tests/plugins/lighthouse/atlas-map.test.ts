@@ -1,6 +1,6 @@
 /** The atlas is on the phone too: its map is of the whole island in whatever room it is opened. */
 import { expect, it } from 'vitest'
-import { drawMap } from '../../../src/plugins/lighthouse/atlas'
+import { drawMap } from '../../../src/plugins/lighthouse/atlasMap'
 
 const ISLAND = 128
 const ROOM = 32

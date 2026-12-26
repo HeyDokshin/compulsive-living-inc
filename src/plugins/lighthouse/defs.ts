@@ -1,5 +1,5 @@
 /** The lighthouse story's data shapes and the saved state (shared by the plugin and the atlas). */
-import { jitter, type PlaceKind, type RegistryEntry } from '@sdk'
+import { jitter, type PlaceKind, type RegistryEntry, type ui } from '@sdk'
 import type { StoryQuest, StoryState } from './story'
 
 export interface Reward {
@@ -31,6 +31,8 @@ export interface PageDef extends RegistryEntry {
   order: number
   title: string
   text: string
+  /** Its picture, one of `ui.Icon`. */
+  icon: ui.IconName
   reward?: Reward
 }
 

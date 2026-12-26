@@ -13,6 +13,10 @@ export const READING_CSS = /* css */ `
 .cl-cells[data-tall] .cl-cells-icon > .cl-face { width: 78px; height: 78px; }
 .cl-cells[aria-current] .cl-cells-icon > .cl-face { transform: none; }
 
+.cl-side { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.cl-said { flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 10px; border-radius: 28px; background: var(--sh-lit); box-shadow: var(--sh-lit-shadow); font: 700 15px/1.4 var(--ui-font); animation: cl-pop .3s var(--ui-spring); }
+.cl-said b { display: block; font-size: 13px; font-weight: 900; color: var(--sh-accent); }
+
 .cl-read { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 18px; padding: 24px 32px 26px; animation: cl-read-in .3s ease-out, cl-fade-top linear both, cl-fade-bottom linear both; animation-timeline: auto, scroll(self), scroll(self); animation-range: normal, 0px 34px, calc(100% - 34px) 100%; }
 @keyframes cl-read-in { from { opacity: 0; translate: 0 10px; } }
 .cl-read header { flex: none; display: flex; align-items: center; gap: 18px; }
@@ -66,6 +70,8 @@ export const READING_CSS = /* css */ `
 
 @media (max-width: 760px) {
   .cl-head { padding: 2px 4px 0 8px; }
+  .cl-side { order: -1; flex: none; }
+  .cl-side .cl-said { display: none; }
   .cl-read { padding: 16px 18px; gap: 12px; }
   .cl-read h2 { font-size: 20px; }
   .cl-read-text, .cl-read-sign { font-size: 16px; line-height: 1.5; }
