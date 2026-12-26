@@ -241,7 +241,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 |---|---|
 | Basics | `definePlugin`, `z` (zod), `JSON5`, `SDK_VERSION`, `deepMerge`, `downloadFile` |
 | Interface | `h`, `Fragment`, `ui`, `signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`, `useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`, `UI_PATTERNS` |
-| Texts and voices | `t`, `tn`, `phrase`, `formatNumber`, `localeTag`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
+| Texts and voices | `t`, `tn`, `phrase`, `formatNumber`, `formatLongDate(date)` (the day in full, two words of a line), `formatTime(date)`, `localeTag`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
 | Ingredients | `matches`, `have`, `plan`, `tally` |
 | Deeds | `api.deeds.did(kind, { actor, id, of, count, facts })` tells what somebody did; `api.deeds.on(fn)` hears every plugin's deeds at once, `api.deeds.fits(deed, params)` says whether a deed is what a task asks for (`tag`, `ids`, `place`, or a fact by name), `api.deeds.byPlayer(deed)` whether the player did it. Daily tasks, stories, festivals and the lighthouse count deeds, so a mod's activity counts in all of them: tell `mymod:dance` and give a task `track: 'mymod:dance'`. The game's kinds: `catch`, `pick`, `craft`, `cook`, `sell`, `buy`, `talk`, `gift`, `help`, `donate`, `harvest`, and the engine's `interact`, `open`, `visit`. A mod's kinds carry its id |
 | Chance | `api.random()` for what happens on the island (who moves in, what drops): the plugin's own row of numbers from the island's seed, saved with it, with `pick`, `chance`, `range`, `int`. `pickDaily` (same choice all day), `hash01`, `jitter`, `seededRandom(seed)` (the same row of numbers for the same seed), `daySeed(seed, day)`. `Math.random` only for what decorates a frame |
@@ -365,12 +365,12 @@ const Goods = () => {
 api.ui.window({ id: 'mymod:goods', title: 'Goods', sheet: 'full', component: Goods })
 ```
 
-- Sheets: `Heading`, `Frame` (`sunk`, `flush`, `grow`), `Columns` (frames under a heading), `List` of `Row` (`note`, `mark`, `end`, `value` 0…1 with `count`), `Tiles` (`width`, `columns`) of `Tile`, `Look`, `Meter`, `Badge`, `Empty`. The pointer or the focus chooses a row or a tile (`onChoose`), a press uses it (`onUse`).
+- Sheets: `Heading`, `Frame` (`sunk`, `flush`, `grow`), `Columns` (frames under a heading), `List` of `Row` (`note`, `mark`, `end`, `value` 0…1 with `count`), `Tiles` (`width`, `columns`) of `Tile`, `Look`, `Meter`, `Badge`, `Empty`; `Press` (`icon`, `name`, `note`, `end`, `lit`, `tall`) — a row of a menu that acts at once. The pointer or the focus chooses a row or a tile (`onChoose`), a press uses it (`onUse`).
 - Forms: `Field` (`label`, `hint`, `stack`, `group`) round an input, a checkbox, a range or `Modes`; `Scroll` for the part that scrolls and `Foot` for the buttons under it. `Button`: main by default, `secondary`, `danger`, `tab`.
-- Actions under the sheet, `ui.useActions`: `go` (B, Enter), `y`, `x` with a `key` and `run`, `pad` with `turn(dir)` (the d-pad, PageUp and PageDown).
+- Actions under the sheet, `ui.useActions`: `go` (B, Enter), `y`, `x` with a `key` and `run`, `pad` with `turn(dir)` (the d-pad, PageUp and PageDown). What stands over the island without a window (a mode of its own, like the camera) draws the same strip itself: `Acts list onBack`.
 - Pictures: `Icon name size`, `Coins value`; an `icon` field anywhere (a registry, a toast, a phone app) takes the name of one, an address or an emoji, and `AnyIcon value` shows it. `Words` puts our pictures into a text instead of its emoji.
 
-Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a round cell on glass), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`, `Tabs` (a row of `Button tab` on one line that scrolls sideways when it does not fit). `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
+Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `Cell` (a large cell of the pockets: `chosen`, `held`, `carried`, `onChoose`, `onClick`, `onSecond`), `GlassPill`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`, `Tabs` (a row of `Button tab` on one line that scrolls sideways when it does not fit). `ui.useSlotDrag({ onMove, onOut })` returns `cell(box, index, filled)` — props that let things be dragged between cells with a mouse or a finger (`drag` on `Cell`, `ItemSlot`, `DockButton`); `moveCell` moves, merges or swaps the stacks.
 
 ### Services
 
