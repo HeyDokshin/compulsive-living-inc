@@ -36,7 +36,8 @@ function Picture({ maps, cfg, at, closer }: { maps: Maps; cfg: Cfg; at: At | nul
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
       const view = maps.look(true)
-      if (!view) return
+      // (css of 1: it has no size yet)
+      if (!view || css <= 1) return
       const { at, closer } = want.current
       const land = maps.known() ?? view.data.land
       const near = closer && at
@@ -111,7 +112,7 @@ function FullMap({ api, maps, cfg, asking }: { api: PluginApi; maps: Maps; cfg: 
     const n = me ? Math.round(Math.hypot(p.x - me.x, p.z - me.z)) : 0
     return n < 4 ? t('map.near') : tn('map.steps', n)
   }
-  const rescue = api.registry('minimap:rescue').all()[0]
+  const rescue = api.registry('minimap:rescue').all().find((r) => r.when())
   const go = () => {
     api.ui.close()
     if (actor) rescue?.run(actor)

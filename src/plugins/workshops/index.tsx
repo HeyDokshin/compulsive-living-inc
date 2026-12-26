@@ -24,6 +24,15 @@ export const config = z.object({
   projectReward: money.default(360),
   /** Walls of a workshop and of the exhibition hall (blocks): about two player heights. */
   wallHeight: z.number().int().min(2).max(8).default(3).meta({ label: 'wall height', step: 1 }),
+  /** The close-up of a talk with a mentor. */
+  talk: z
+    .object({
+      /** The camera stands no further round from the front of the counter than this (degrees). */
+      most: z.number().min(10).max(90).default(58),
+      /** How much later what stands before the two is cut away then (blocks). */
+      room: z.number().min(0).max(4).default(0.8),
+    })
+    .prefault({}),
   /** The mentors' work at their tools. */
   craft: z
     .object({

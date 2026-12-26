@@ -24,6 +24,8 @@ export interface IslandMapPicture {
 
 /** Who brings home a player who is stuck or lost: the full map offers it. */
 export interface Rescue extends RegistryEntry {
+  /** Is there where to bring them? */
+  when(): boolean
   run(actor: Entity): void
 }
 

@@ -21,12 +21,13 @@ export const doorstep = (home: { x: number; y: number; z: number }, size: number
 export function setupRescue(api: PluginApi, d: { size: number; room(): Room | null; entrance(): Place; home(): Entity | undefined }): void {
   api.findRegistry('minimap:rescue')?.register({
     id: 'house:rescue',
+    when: () => !!d.home(),
     run: (actor) => {
       const at = d.home()?.transform
-      if (api.interiors.changing) return
+      if (!at || api.interiors.changing) return
       // stuck in their own house: out of its door
       if (d.room()) api.interiors.exit(actor)
-      else api.interiors.enter(HOME, actor, d.entrance(), at && doorstep(at, d.size))
+      else api.interiors.enter(HOME, actor, d.entrance(), doorstep(at, d.size))
     },
   })
 }

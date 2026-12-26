@@ -9,7 +9,7 @@ import { supplies } from './supplies'
 import { teach } from './talk'
 
 export function setupStudio(d: Desk): void {
-  const { api, at } = d
+  const { api } = d
   api.ui.window({
     id: 'workshops:studio',
     get title() {
@@ -17,11 +17,6 @@ export function setupStudio(d: Desk): void {
     },
     sheet: 'full',
     component: () => <Studio {...d} />,
-    onBack: () => {
-      if (at.value.page !== 'supplies') return false
-      at.value = { ...at.value, page: 'bench' }
-      return true
-    },
   })
 }
 
@@ -37,6 +32,7 @@ function Studio(d: Desk) {
   const taken = b.orders.filter((o) => a.orders.includes(o.recipe)).length
   const pages: Array<[Page, string]> = [
     ['bench', `${t('Верстак')} · ${made}/${b.recipes.length}`],
+    ...(made < b.recipes.length ? [['supplies', t('Материалы')] as [Page, string]] : []),
     ['orders', `${t('Заказы')} · ${taken}/${b.orders.length}`],
     ['finish', t('Отделка')],
     ['shows', t('Выставки')],
@@ -61,20 +57,13 @@ function Studio(d: Desk) {
           </ui.Button>
         )}
       </ui.Head>
-      <div class="cl-head">
-        <ui.Tabs>
-          {pages.map(([id, name]) => (
-            <ui.Button key={id} tab secondary={id !== page && !(id === 'bench' && page === 'supplies')} onClick={() => go(id)}>
-              {name}
-            </ui.Button>
-          ))}
-        </ui.Tabs>
-        {page === 'bench' && made < b.recipes.length && (
-          <ui.Button secondary onClick={() => go('supplies')}>
-            {t('Что собрать')}
+      <ui.Tabs>
+        {pages.map(([id, name]) => (
+          <ui.Button key={id} tab secondary={id !== page} onClick={() => go(id)}>
+            {name}
           </ui.Button>
-        )}
-      </div>
+        ))}
+      </ui.Tabs>
       {page === 'bench' && <Bench key={b.id} {...props} />}
       {page === 'supplies' && <Supplies {...props} />}
       {page === 'orders' && <Orders key={b.id} {...props} />}

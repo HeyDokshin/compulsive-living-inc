@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import { finishBackground, type Finish } from '../items/finish'
-import { registerStrings, t } from '../i18n/i18n'
+import { formatNumber, registerStrings, t } from '../i18n/i18n'
 import { Icon } from './Icon'
 
 registerStrings('ru', { 'ui.less': 'Меньше', 'ui.more': 'Больше' })
@@ -88,7 +88,7 @@ export function Need({ icon, name, have, need }: { icon: ComponentChildren; name
     <span class="cl-need" role="listitem" data-short={!enough || undefined}>
       <span class="cl-need-icon">{icon}</span>
       <b>
-        {Math.min(have, need)}/{need}
+        {formatNumber(Math.min(have, need))}/{formatNumber(need)}
         {enough && <Icon name="check" size={13} />}
       </b>
       <small>{name}</small>
