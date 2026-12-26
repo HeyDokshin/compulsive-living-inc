@@ -32,6 +32,8 @@ export const plotAt = (x: number, z: number, n: number) => ({
 
 /** So near the middle of the island (cells) one is in the village. */
 const INLAND = 14
+/** Cells of shore behind the lighthouse one may not get to. */
+const SPARE = 5
 
 export function lighthouseSite(
   api: PluginApi,
@@ -44,34 +46,55 @@ export function lighthouseSite(
     towers: Iterable<Entity & { transform: NonNullable<Entity['transform']> }>
   },
 ) {
+  type Plot = ReturnType<typeof plotAt>
+  const within = (plot: Plot) => (x: number, z: number) => x >= plot.x && x < plot.x + plot.w && z >= plot.z && z < plot.z + plot.d
+  const doorOf = (plot: Plot) => ({ x: plot.x + Math.floor(plot.w / 2), z: plot.z + plot.d })
   /** A cape can be so narrow that the walls would stand right across it: its door must still be walked to. */
-  const doorOpen = (plot: ReturnType<typeof plotAt>) => {
+  const doorOpen = (plot: Plot) => {
     const [cx, cz] = [api.placement.sizeX / 2, api.placement.sizeZ / 2]
     return (
-      api.walk.path(
-        { x: plot.x + Math.floor(plot.w / 2), z: plot.z + plot.d },
-        {
-          to: { x: Math.floor(cx), z: Math.floor(cz) },
-          goal: (x, z) => Math.hypot(x - cx, z - cz) < INLAND,
-          avoid: (x, z) => x >= plot.x && x < plot.x + plot.w && z >= plot.z && z < plot.z + plot.d,
-          links: true,
-        },
-      ) !== null
+      api.walk.path(doorOf(plot), {
+        to: { x: Math.floor(cx), z: Math.floor(cz) },
+        goal: (x, z) => Math.hypot(x - cx, z - cz) < INLAND,
+        avoid: within(plot),
+        links: true,
+      }) !== null
     )
+  }
+  /** …and so must the point of the cape behind it, all but a few cells of it: signs and shells are there. */
+  const pointOpen = (plot: Plot) => {
+    const to = doorOf(plot)
+    let before: number | null = null
+    // round the walls: every stretch of ground beside them leads to the door
+    for (let k = 0; k < 4 * (plot.w + 1); k++) {
+      const [side, n] = [Math.floor(k / (plot.w + 1)), k % (plot.w + 1)]
+      const [far, x0, z0] = [plot.w, plot.x - 1, plot.z - 1]
+      const x = [x0 + n, x0 + far + 1, x0 + far + 1 - n, x0][side]!
+      const z = [z0, z0 + n, z0 + far + 1, z0 + far + 1 - n][side]!
+      const y = api.walk.stand(x, z)
+      const starts = y !== null && (before === null || Math.abs(y - before) > 1)
+      before = y
+      if (!starts) continue
+      let seen = 0
+      const goal = (a: number, b: number) => (seen++, a === to.x && b === to.z)
+      if (!api.walk.path({ x, z }, { to, goal, avoid: within(plot), links: true }) && seen > SPARE && (x !== to.x || z !== to.z)) return false
+    }
+    return true
   }
   const siteLighthouse = (): Cell | null => {
     // the best cape with room for the whole ruin; on an island without one, the best with room for less of it
-    for (const n of plots.ruin) {
-      const cell = api.placement.relax<Cell>((fits) => {
-        for (const p of on.capes()) {
-          const plot = plotAt(p.x, p.z, n)
-          const y = fits(plot.x, plot.z, plot)
-          if (y !== null && doorOpen(plot)) return { x: p.x, y, z: p.z }
-        }
-        return null
-      })
-      if (cell) return cell
-    }
+    for (const open of [(plot: Plot) => pointOpen(plot) && doorOpen(plot), doorOpen])
+      for (const n of plots.ruin) {
+        const cell = api.placement.relax<Cell>((fits) => {
+          for (const p of on.capes()) {
+            const plot = plotAt(p.x, p.z, n)
+            const y = fits(plot.x, plot.z, plot)
+            if (y !== null && open(plot)) return { x: p.x, y, z: p.z }
+          }
+          return null
+        })
+        if (cell) return cell
+      }
     return null
   }
   /** The biggest of the plots its model wants that the ground round the site is free for (the smallest, if none is). */

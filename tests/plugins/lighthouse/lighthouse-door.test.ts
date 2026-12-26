@@ -17,3 +17,21 @@ it.each([13, 45, 56])(
   },
   60_000,
 )
+
+it.each([5001, 5017])(
+  'does not cut the point of its cape off (island %i)',
+  async (seed) => {
+    const g = await headlessIsland(seed)
+    const [tower] = having(g, 'lighthouse')
+    const { x: tx, z: tz } = tower!.transform!
+    const mid = g.world.island.sizeX / 2
+    const from = g.placement.find({ x: mid, z: mid }, { anywhere: true })!
+    // everywhere one can stand round the walls, and on past them, is walked to from the village
+    const cut: string[] = []
+    for (let z = Math.floor(tz) - 6; z <= tz + 6; z++)
+      for (let x = Math.floor(tx) - 6; x <= tx + 6; x++)
+        if (g.walk.stand(x, z) === from.y && !g.walk.path(from, { to: { x, z }, links: true })) cut.push(`${x},${z}`)
+    expect(cut.length, cut.join(' ')).toBeLessThanOrEqual(5)
+  },
+  60_000,
+)
