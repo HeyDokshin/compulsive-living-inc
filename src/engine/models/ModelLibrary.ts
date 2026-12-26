@@ -15,7 +15,7 @@ import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { furAt } from './skinFur'
 import { leafShadow } from './leafMaterial'
-import { fishModel } from './fishMesh'
+import { aFewAtATime, fishModel } from './fishMesh'
 import { insectModel, insectOnBones } from './insectMesh'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
 import { addStill, sortedMesh, type StillThing } from './still'
@@ -228,7 +228,9 @@ export class ModelLibrary {
         if (!def) log.warn(`unknown model "${id}"`)
         return def && this.load(id, def)
       }),
-    ).then(() => {
+    ).then(async () => {
+      if (light)
+        await aFewAtATime(things, (t) => this.withModel(t.model, (model, def) => def.fish && this.geometries.fish(t.model, model, t.palette, def, true)))
       if (gone) return
       const of = (t: StillThing, cb: (geo: BufferGeometry, scale: number, material: Material) => void) =>
         this.withModel(t.model, (model, def) => {

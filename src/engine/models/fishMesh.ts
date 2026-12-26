@@ -24,3 +24,17 @@ export function fishGeometry(fish: FishDef, def: ModelDef, colors: string[], lig
   setGlow(geo, data.colorIndex, def)
   return geo
 }
+
+/** Made for so long at a time (ms). */
+const SLICE = 5
+
+/** Do this for each, a few at a time: a whole crowd of fish built at once would stop a frame. */
+export async function aFewAtATime<T>(all: readonly T[], make: (one: T) => void): Promise<void> {
+  let from = performance.now()
+  for (const one of all) {
+    make(one)
+    if (performance.now() - from < SLICE) continue
+    await new Promise((next) => setTimeout(next))
+    from = performance.now()
+  }
+}
