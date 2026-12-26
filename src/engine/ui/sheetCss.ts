@@ -85,6 +85,12 @@ export const SHEET_CSS = /* css */ `
 .cl-scroll { flex: 0 1 auto; min-height: 0; overflow: auto; margin: 0 -8px; padding: 4px 8px 14px; display: flex; flex-direction: column; gap: 12px; }
 .cl-scroll > * { flex: none; }
 .cl-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding-top: 14px; }
+/* a small screen has no height to keep a form's head and foot in sight: the whole of it scrolls */
+@media (max-width: 760px), (max-height: 540px) {
+  .cl-frame :has(> .cl-scroll) { overflow: auto; scrollbar-width: none; }
+  .cl-frame :has(> .cl-scroll) > * { flex: none; }
+  .cl-frame .cl-scroll { overflow: visible; }
+}
 
 .cl-frame { flex: 1 1 0; min-width: 0; min-height: 0; border: 1.5px solid var(--sh-line); border-radius: 32px; padding: 6px; }
 .cl-frame-in { position: relative; height: 100%; border-radius: 25px; overflow: hidden; display: flex; flex-direction: column; }
