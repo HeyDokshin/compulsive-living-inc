@@ -44,3 +44,15 @@ it('keeps the shape and the colour alone of things drawn with one material, and 
     [1, 0, 0],
   ])
 })
+
+it('gives every corner of a bare shape a side it looks to, also where the thing has none of its own (a crystal)', () => {
+  const crystal = corner()
+  crystal.deleteAttribute('normal')
+  const g = mergeBare([
+    { geo: corner(), at: { x: 0, y: 0, z: 0 }, scale: 1, thing: 0 },
+    { geo: crystal, at: { x: 0, y: 0, z: 0, rotY: Math.PI / 2, paint: '#808080' }, scale: 1, thing: 1 },
+  ])
+  const normal = g.getAttribute('normal')
+  for (let i = 0; i < normal.count; i++) expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1)
+  expect(normal.getX(3)).toBeCloseTo(1)
+})

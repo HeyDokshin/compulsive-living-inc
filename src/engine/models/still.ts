@@ -26,8 +26,17 @@ export interface StillPart {
 /** What a shape without its own surface keeps. */
 const BARE = ['position', 'normal', 'color']
 
+/** A crystal is drawn by its facets and keeps no normals; its bare shape gets those of the facets. */
+function faceted(geo: BufferGeometry): BufferGeometry {
+  const out = geo.toNonIndexed()
+  out.computeVertexNormals()
+  out.setIndex(Array.from({ length: out.getAttribute('position').count }, (_, i) => i))
+  return out
+}
+
 /** Only their shapes and colours, whatever they are made of; `thing`: which of the things each corner is of. */
-export function mergeBare(parts: readonly StillPart[]): BufferGeometry {
+export function mergeBare(all: readonly StillPart[]): BufferGeometry {
+  const parts = all.map((p) => (p.geo.hasAttribute('normal') ? p : { ...p, geo: faceted(p.geo) }))
   const out = mergeStill(parts, BARE)
   const thing = new Float32Array(out.getAttribute('position').count)
   const color = out.getAttribute('color')
