@@ -1,5 +1,5 @@
-/** The mailbox window: the house loan, the next house and the basement. */
-import { formatNumber, type PluginApi, type ReadonlySignal, t, ui, registerStrings } from '@sdk'
+/** The mailbox window: the house and its loan, the next house and the basement, and the way to the letters. */
+import { formatNumber, type PluginApi, type ReadonlySignal, t, ui, registerStrings, useState } from '@sdk'
 import type { HouseState, LevelDef } from './index'
 import { payment } from './room'
 import english from './house.en.json'
@@ -7,102 +7,168 @@ import english from './house.en.json'
 // English under the Russian text: the levels of the house, its wallpaper and floors
 registerStrings('en', english)
 
-export function Mailbox(props: {
+interface Props {
   api: PluginApi
   state: ReadonlySignal<HouseState>
   set: (p: Partial<HouseState>) => void
   levelDef: (n?: number) => LevelDef | undefined
-}) {
-  const { api } = props
-  const s = props.state.value
+}
+
+export function setupMailbox(api: PluginApi, d: Omit<Props, 'api'>): void {
+  api.ui.window({ id: 'house:mailbox', title: 'Почтовый ящик', sheet: 'full', component: () => <Mailbox api={api} {...d} /> })
+}
+
+/** Pictures of the houses (px). */
+const LARGE = 640
+const SMALL = 96
+/** What is offered to be paid at once. */
+const PARTS = [1000, 10000]
+
+type Part = 'home' | 'next' | 'cellar' | 'letters'
+
+function Mailbox({ api, state, set, levelDef }: Props) {
+  const s = state.value
   const wallet = api.services.get('economy:wallet')
   const bells = wallet.bells.value
-  const cur = props.levelDef(s.level)
-  const next = props.levelDef(s.level + 1)
-  const fmt = formatNumber
+  const cur = levelDef(s.level)
+  const next = levelDef(s.level + 1)
+  const cellar = s.basement ? undefined : cur?.basement
+  const mail = api.services.find('mail:box')
+  mail?.letters.value // re-render when letters come
+  const [chosen, setChosen] = useState<Part>('home')
+  const busy = s.readyDay >= 0
   const pay = (want: number) => {
     const n = payment(want, s.debt, bells)
     if (!n || !wallet.spend(n)) return
-    props.set({ debt: s.debt - n })
+    set({ debt: s.debt - n })
     api.audio.play('economy:coins')
     if (s.debt - n === 0) api.ui.notify(t('Кредит выплачен полностью! Теперь дом можно расширить.'), { icon: '🏠' })
   }
-  const build = () => {
-    if (!next || s.debt > 0 || s.readyDay >= 0) return
-    props.set({ debt: next.cost, readyDay: api.time.dayIndex + 1 })
+  const order = (cost: number, digging: boolean) => {
+    if (s.debt > 0 || busy) return
+    set({ debt: cost, readyDay: api.time.dayIndex + 1, ...(digging ? { digging } : {}) })
     api.audio.play('ui:pop')
+    setChosen('home')
   }
-  const cellar = s.basement ? undefined : cur?.basement
-  const dig = () => {
-    if (!cellar || s.debt > 0 || s.readyDay >= 0) return
-    props.set({ debt: cellar.cost, readyDay: api.time.dayIndex + 1, digging: true })
-    api.audio.play('ui:pop')
+  const size = (r?: { w: number; d: number }) => t('Комната {w} × {d}', { w: r?.w ?? '?', d: r?.d ?? '?' })
+  const house = (l: LevelDef | undefined, px: number, size: number) => <ui.AsyncIcon src={l ? api.ui.modelIcon(l.model, px) : undefined} size={size} />
+  const letters = () => api.ui.open('mail:letters')
+  const small = Math.min(PARTS[0]!, s.debt, bells)
+  const uses: Record<Part, [string, () => void] | null> = {
+    home: small > 0 ? [t('Внести {n}', { n: formatNumber(small) }), () => pay(small)] : null,
+    next: next && !busy && !s.debt ? [t('Расширить'), () => order(next.cost, false)] : null,
+    cellar: cellar && !busy && !s.debt ? [t('Выкопать'), () => order(cellar.cost, true)] : null,
+    letters: [t('Открыть письма'), letters],
   }
-  const mail = api.services.find('mail:box')
-  mail?.letters.value // re-render when letters come
+  const use = uses[chosen]
+  ui.useActions([!!use && { button: 'go', label: use[0] }])
+  const row = (id: Part, r: Pick<Parameters<typeof ui.Row>[0], 'icon' | 'name' | 'note' | 'mark' | 'end' | 'dim'>) => (
+    <ui.Row key={id} {...r} chosen={chosen === id} onChoose={() => setChosen(id)} onUse={uses[id]?.[1]} />
+  )
+  const price = (n: number) => (
+    <span class="num">
+      <ui.Coins value={n} size={24} />
+    </span>
+  )
+  const waits = s.debt > 0 && t('Сначала выплатите текущий кредит.')
+  const terms = t('Процентов нет, сроков тоже — платите, когда удобно.')
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>
-      {mail && (
-        <ui.Button secondary onClick={() => api.ui.open('mail:letters')}>
-          ✉️ {t('Письма')}
-          {mail.waiting() ? ` · ${t('новых')}: ${mail.waiting()}` : ''}
-        </ui.Button>
-      )}
-      <div>
-        <div style={{ fontWeight: 800, fontSize: '16px' }}>{t(cur?.name ?? 'Дом')}</div>
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>
-          {t('Комната')} {cur?.room.w ?? '?'}×{cur?.room.d ?? '?'} {t('· в кошельке')} {fmt(bells)} 🪙
-        </div>
-      </div>
-      {s.debt > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div>
-            {t('Кредит за дом:')} <b>{fmt(s.debt)} 🪙</b>
-            {t('. Процентов нет, сроков тоже — платите, когда удобно.')}
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {[1000, 10000].map((n) => (
-              <ui.Button key={n} secondary disabled={bells < 1} onClick={() => pay(n)}>
-                {t('Внести')} {fmt(Math.min(n, s.debt))}
-              </ui.Button>
-            ))}
-            <ui.Button disabled={bells < 1} onClick={() => pay(s.debt)}>
-              {t('Внести')} {fmt(Math.min(s.debt, bells))}
-            </ui.Button>
-          </div>
-        </div>
-      ) : null}
-      {s.readyDay >= 0 ? (
-        <div style={{ color: 'var(--ui-accent)', fontWeight: 700 }}>
-          {t('🏗 Строители работают — к утру будет')} {s.digging ? t('подвал') : t(next?.name ?? '').toLowerCase()}.
-        </div>
-      ) : next ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div style={{ fontSize: '13px' }}>
-            {t('Следующий:')} <b>{t(next.name)}</b>
-            {t(', комната')} {next.room.w}×{next.room.d}
-            {t('. Кредит')} {fmt(next.cost)} 🪙.
-            {s.debt > 0 && <div style={{ color: 'var(--ui-text-soft)' }}>{t('Сначала выплатите текущий кредит.')}</div>}
-          </div>
-          <ui.Button disabled={s.debt > 0} onClick={build}>
-            {t('Расширить')}
-          </ui.Button>
-        </div>
-      ) : (
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('Это самый большой дом. Обставляйте!')}</div>
-      )}
-      {cellar && s.readyDay < 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div style={{ fontSize: '13px' }}>
-            <b>{t('Подвал')}</b>
-            {t(', комната')} {cellar.w}×{cellar.d}
-            {t('. Кредит')} {fmt(cellar.cost)} 🪙.
-          </div>
-          <ui.Button disabled={s.debt > 0} onClick={dig}>
-            {t('Выкопать')}
-          </ui.Button>
-        </div>
-      )}
-    </div>
+    <>
+      <ui.Heading>{t('Почтовый ящик')}</ui.Heading>
+      <ui.Columns>
+        <ui.Frame grow={1.25}>
+          <ui.List label={t('Почтовый ящик')}>
+            {row('home', {
+              icon: house(cur, SMALL, 44),
+              name: t(cur?.name ?? 'Дом'),
+              note: s.debt > 0 ? t('Кредит за дом') : size(cur?.room),
+              end: s.debt > 0 && price(s.debt),
+            })}
+            {next &&
+              row('next', {
+                icon: house(next, SMALL, 44),
+                name: t(next.name),
+                note: busy && !s.digging ? t('Строители работают, будет к утру') : t('Следующий дом'),
+                dim: s.debt > 0 && !busy,
+                end: !busy && price(next.cost),
+              })}
+            {cellar &&
+              row('cellar', {
+                icon: <ui.Icon name="lantern" size={34} />,
+                name: t('Подвал'),
+                note: busy && s.digging ? t('Строители работают, будет к утру') : size(cellar),
+                dim: s.debt > 0 && !busy,
+                end: !busy && price(cellar.cost),
+              })}
+            {mail &&
+              row('letters', {
+                icon: <ui.Icon name="letter" size={34} />,
+                name: t('Письма'),
+                mark: mail.waiting() > 0 && <ui.Badge hot>{mail.waiting()}</ui.Badge>,
+              })}
+          </ui.List>
+        </ui.Frame>
+        <ui.Frame sunk>
+          {chosen === 'letters' ? (
+            <ui.Look
+              picture={<ui.Icon name="letter" size={170} />}
+              name={t('Письма')}
+              text={mail?.waiting() ? t('Непрочитанных: {n}', { n: mail.waiting() }) : t('Всё прочитано.')}
+            >
+              <ui.Button onClick={letters}>{t('Открыть письма')}</ui.Button>
+            </ui.Look>
+          ) : chosen === 'cellar' && cellar ? (
+            <ui.Look picture={<ui.Icon name="lantern" size={170} />} name={t('Подвал')} text={`${size(cellar)}. ${waits || terms}`}>
+              {!busy && (
+                <ui.Button disabled={s.debt > 0} onClick={() => order(cellar.cost, true)}>
+                  {t('Выкопать')} · <ui.Coins value={cellar.cost} />
+                </ui.Button>
+              )}
+            </ui.Look>
+          ) : chosen === 'next' && next ? (
+            <ui.Look
+              picture={house(next, LARGE, 460)}
+              name={t(next.name)}
+              text={`${size(next.room)}. ${busy ? t('Строители работают, будет к утру') : waits || terms}`}
+            >
+              {!busy && (
+                <ui.Button disabled={s.debt > 0} onClick={() => order(next.cost, false)}>
+                  {t('Расширить')} · <ui.Coins value={next.cost} />
+                </ui.Button>
+              )}
+            </ui.Look>
+          ) : (
+            <ui.Look
+              picture={house(cur, LARGE, 460)}
+              name={t(cur?.name ?? 'Дом')}
+              text={s.debt > 0 ? terms : next ? size(cur?.room) : t('Это самый большой дом. Обставляйте!')}
+            >
+              {s.debt > 0 && (
+                <>
+                  <span class="cl-purse">
+                    <ui.Badge>
+                      {t('Осталось')} <ui.Coins value={s.debt} size={18} />
+                    </ui.Badge>
+                    <ui.Badge>
+                      {t('В кошельке')} <ui.Coins value={bells} size={18} />
+                    </ui.Badge>
+                  </span>
+                  <span class="cl-purse">
+                    {PARTS.filter((n) => n < Math.min(s.debt, bells)).map((n) => (
+                      <ui.Button key={n} secondary onClick={() => pay(n)}>
+                        {t('Внести {n}', { n: formatNumber(n) })}
+                      </ui.Button>
+                    ))}
+                    <ui.Button disabled={bells < 1} onClick={() => pay(s.debt)}>
+                      {t(bells < s.debt ? 'Внести всё, что есть' : 'Выплатить целиком')}
+                    </ui.Button>
+                  </span>
+                </>
+              )}
+            </ui.Look>
+          )}
+        </ui.Frame>
+      </ui.Columns>
+    </>
   )
 }
