@@ -23,6 +23,8 @@ const CLOCK = { z: 2.5, y: 2 }
 const CLOCK_SHOWS = 10.1667
 const TABLE_TOP = 11 * VOXEL
 const DESK_TOP = 13.45 * VOXEL
+/** Her card while she is out: between her nameplate and the bell. */
+const CARD = { x: 7.65, z: 2.8, size: 0.84 }
 /** The ink's bottom, from the middle of the desk's top. */
 const INK = { x: -8.4 * VOXEL, y: 0.4 * VOXEL, z: 0.8 * VOXEL }
 
@@ -81,7 +83,8 @@ export function setupHall(
     small.refresh()
     chair = stand('administration:armchair', p.seat.x, Y, p.seat.z - 0.1)
     clock = stand('decor:wall_clock', p.x0 + 1 + 0.55, Y + CLOCK.y, p.z0 + CLOCK.z, Math.PI / 2)
-    card = stand('administration:away', p.x0 + W / 2, Y + DESK_TOP, p.z0 + 2.75)
+    card = stand('administration:away', p.x0 + CARD.x, Y + DESK_TOP, p.z0 + CARD.z)
+    card.scale.multiplyScalar(CARD.size)
     card.visible = false
     quill = stand('administration:quill', p.x0 + W / 2 + INK.x, Y + DESK_TOP + INK.y, p.z0 + 2.5 + INK.z)
     quill.rotation.set(-0.1, -0.5, -0.3)

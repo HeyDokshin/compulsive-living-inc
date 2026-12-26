@@ -397,7 +397,7 @@
       of: {w:'paper',r:'wax'},
       shapes: [
         {is:'panel',key:'w',at:[0,0,1.5],turn:[-20,0,0],size:[11,7],round:.4,thick:.25,edge:.05,face:'administration:away'},
-        {is:'panel',key:'w',at:[0,0,-1.9],turn:[20,0,0],size:[11,6.9],round:.4,thick:.25,edge:.05,tone:.94},
+        {is:'panel',key:'w',at:[0,0,-3.5],turn:[20,0,0],size:[11,6.9],round:.4,thick:.25,edge:.05,tone:.94},
       ],
     },
   },

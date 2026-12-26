@@ -235,7 +235,7 @@ def away():
     """A card on the desk while she is out."""
     return model(
         'administration:away', {'w': '#fff6dc', 'r': '#cf5f4c'}, {'w': 'paper', 'r': 'wax'},
-        [panel('w', (0, 0, 1.5), size=(11, 7), round=.4, thick=.25, turn=(-20, 0, 0), edge=.05, face='administration:away'), panel('w', (0, 0, -1.9), size=(11, 6.9), round=.4, thick=.25, turn=(20, 0, 0), edge=.05, tone=.94)], note=NOTE)
+        [panel('w', (0, 0, 1.5), size=(11, 7), round=.4, thick=.25, turn=(-20, 0, 0), edge=.05, face='administration:away'), panel('w', (0, 0, -3.5), size=(11, 6.9), round=.4, thick=.25, turn=(20, 0, 0), edge=.05, tone=.94)], note=NOTE)
 
 
 def notice_board():

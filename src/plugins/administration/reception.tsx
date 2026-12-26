@@ -49,7 +49,7 @@ export function Reception(props: {
   const scene = api.services.find('cutscene:talk')
   return (
     // (as wide as the papers under it, however long the line)
-    <div style={{ width: OFFICE_WIDTH }}>
+    <div style={{ width: OFFICE_WIDTH, maxWidth: '100%' }}>
       <div style={{ marginBottom: '12px' }}>
         <ui.Dialogue
           speaker={t('ad.kapa.who')}

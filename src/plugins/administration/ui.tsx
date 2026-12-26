@@ -293,7 +293,7 @@ export function OfficeWindow(props: {
     ['growth', t('ad.tab.growth')],
   ]
   return (
-    <div style={{ ...column, gap: '12px', width: OFFICE_WIDTH, maxHeight: `calc(${tall} * var(--ui-vh))`, overflowY: 'auto' }}>
+    <div style={{ ...column, gap: '12px', width: OFFICE_WIDTH, maxWidth: '100%', maxHeight: `calc(${tall} * var(--ui-vh))`, overflowY: 'auto' }}>
       <div style={{ ...row, flexWrap: 'wrap' }}>
         <ui.Tabs label={t('ad.title')}>
           {tabs.map(([id, label]) => (

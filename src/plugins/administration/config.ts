@@ -34,10 +34,10 @@ export const HallConfig = z.object({
   night: z.object({ ambient: z.number().min(0).max(4), warm: z.number().min(0).max(1) }).default({ ambient: 1, warm: 0.55 }),
   lanternDay: z.number().min(0).max(4).default(0.45).meta({ label: 'lanterns by day', step: 0.05 }),
   pools: z.array(Pool).default([
-    [7, 2.6, 3, 1],
-    [7, 5.6, 3.4, 0.7],
-    [2, 6, 2.2, 0.8],
-    [12, 6, 2.2, 0.6],
+    [7, 2.6, 3, 0.6],
+    [7, 5.6, 3.4, 0.4],
+    [2, 6, 2.2, 0.55],
+    [12, 6, 2.2, 0.45],
   ]),
   /** How high the seat's top is, how high Капа's hips are over her feet as she sits, how far back the chair stands from her (blocks). */
   seat: z.number().min(0.2).max(1).default(0.56).meta({ label: 'seat height', step: 0.01 }),
