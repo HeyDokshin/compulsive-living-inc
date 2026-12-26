@@ -63,12 +63,12 @@ export const TITLE_CSS = /* css */ `
   .cl-title-logo img { width: min(330px, 80cqw); }
   .cl-title .cl-sheet-stand { width: 100%; }
 }
-/* a phone on its side: the logo beside the menu */
-@media (max-height: 540px) and (min-aspect-ratio: 11/10) {
+/* a phone on its side, a small window: the logo beside the menu */
+@media (max-height: 640px) and (min-aspect-ratio: 11/10) {
   .cl-title { justify-content: center; padding-top: 16px; padding-bottom: 16px; }
   .cl-title-side { flex-direction: row; align-items: center; justify-content: center; width: 100%; gap: 36px; }
   .cl-title-logo img { width: clamp(220px, 38cqw, 340px); }
-  .cl-title-menu.cl-sheet { width: 340px; gap: 6px; padding: 10px; border-radius: 32px; }
+  .cl-title-menu.cl-sheet { width: min(340px, 54cqw); gap: 6px; padding: 10px; border-radius: 32px; }
   .cl-title-menu.cl-sheet::after { border-radius: 41px; }
   .cl-title-menu .cl-cells { height: 46px; font-size: 16px; }
   .cl-title-menu .cl-cells[data-tall] { height: 58px; }

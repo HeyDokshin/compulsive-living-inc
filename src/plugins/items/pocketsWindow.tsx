@@ -222,23 +222,26 @@ const useStyle = pageStyle(`
 .cl-bag-grid { display: grid; grid-template-columns: repeat(var(--cl-columns), var(--cl-cell)); gap: var(--cl-gap); justify-content: center; }
 .cl-bag-cells h3, .cl-bag-cells h3:first-child { margin: 12px 4px 6px; line-height: 20px; }
 .cl-bag-does { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
-/* a phone: the thing with its words beside it, large; upright it lies over its cells, which are under the thumbs */
-@media (max-width: 760px) and (max-aspect-ratio: 11/10), (max-height: 540px) {
+/* a phone, or a tablet upright: the thing with its words beside it, large; upright it lies over its cells, which are under the thumbs */
+@media (max-width: 1100px) and (max-aspect-ratio: 11/10), (max-height: 540px) and (min-aspect-ratio: 11/10), (max-width: 760px) and (min-aspect-ratio: 11/10) {
   .cl-bag .cl-look { display: grid; grid-template-columns: 42% 1fr; align-content: center; justify-items: start; gap: 2px 14px; padding: 10px 14px; text-align: left; }
   .cl-bag .cl-look-thing { grid-row: 1 / span 4; height: 100%; }
   .cl-bag .cl-look h2 { font-size: 22px; }
   .cl-bag .cl-look p { font-size: 14px; }
   .cl-bag-does { justify-content: flex-start; }
 }
-@media (max-width: 760px) and (max-aspect-ratio: 11/10) {
+@media (max-width: 1100px) and (max-aspect-ratio: 11/10) {
+  .cl-bag .cl-columns { flex-direction: column; gap: 14px; }
   .cl-bag .cl-frame { flex: none !important; }
-  .cl-bag .cl-frame:has(.cl-look) { flex: 1 !important; }
+  .cl-bag .cl-frame:has(.cl-look) { order: -1; flex: 1 !important; }
   .cl-frame-in:has(> .cl-bag-cells) { container-type: inline-size; height: auto; }
-  .cl-bag-cells { --cl-gap: 6px; --cl-cell: calc((100cqw - 8px - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns)); padding: 4px; }
-  .cl-bag-head > .cl-gpill { display: none; }
+  .cl-bag-cells { --cl-gap: 6px; --cl-cell: min((100cqw - 8px - (var(--cl-columns) - 1) * var(--cl-gap)) / var(--cl-columns), 9.2 * var(--ui-vh)); padding: 4px; }
   .cl-bag-head .cl-heading { padding: 4px 10px; }
 }
-@media (max-height: 540px) {
+@media (max-width: 560px) { .cl-bag-head > .cl-gpill { display: none; } }
+@media (max-height: 540px) and (min-aspect-ratio: 11/10), (max-width: 760px) and (min-aspect-ratio: 11/10) {
+  .cl-bag .cl-columns { flex-direction: row; }
+  .cl-bag .cl-frame:has(.cl-look) { order: 0; flex: 1 1 0; }
   .cl-bag { --cl-columns: var(--cl-across-low); --cl-rows: var(--cl-down-low); gap: 6px; }
   .cl-bag .cl-frame:has(.cl-bag-cells) { flex-grow: 1.5 !important; }
   .cl-bag-head .cl-heading { font-size: 20px; padding: 0 12px; }
