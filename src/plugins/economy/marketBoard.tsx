@@ -6,19 +6,19 @@ import { formatDemand } from './market'
 registerStrings('ru', {
   'ec.dear': 'Сегодня в цене',
   'ec.usual': 'Сегодня подешевле',
-  'ec.best': 'Лучшая цена за эти дни',
-  'ec.better': 'Дороже, чем вчера',
-  'ec.worse': 'Дешевле, чем вчера',
-  'ec.same': 'Как и вчера',
+  'ec.best': 'Лучшая цена',
+  'ec.better': 'Дорожает',
+  'ec.worse': 'Дешевеет',
+  'ec.same': 'Как вчера',
   'ec.morning': 'Цены меняются каждое утро.',
 })
 registerStrings('en', {
   'ec.dear': 'Dear today',
   'ec.usual': 'Cheaper today',
-  'ec.best': 'The best price of these days',
-  'ec.better': 'Dearer than yesterday',
-  'ec.worse': 'Cheaper than yesterday',
-  'ec.same': 'The same as yesterday',
+  'ec.best': 'Best price',
+  'ec.better': 'Going up',
+  'ec.worse': 'Going down',
+  'ec.same': 'As yesterday',
   'ec.morning': 'Prices change every morning.',
 })
 
@@ -32,7 +32,7 @@ function Chart({ days }: { days: number[] }) {
   return (
     <svg
       preserveAspectRatio="none"
-      style={{ maxWidth: '9vw' }}
+      style={{ maxWidth: '7vw' }}
       width={width}
       height={BAR.most}
       viewBox={`0 0 ${width} ${BAR.most}`}

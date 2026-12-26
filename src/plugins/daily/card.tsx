@@ -35,13 +35,15 @@ export function Card({ api, lines, short }: { api: PluginApi; lines: readonly Da
           </div>
         </div>
       </div>
-      <div style={{ borderRadius: '26px', background: 'var(--sh-well)', padding: '6px 0' }}>
-        {(all ? lines : pick(lines, short)).map((l) => (
-          <ui.Note key={l.text} icon={l.icon}>
-            {l.text}
-          </ui.Note>
-        ))}
-      </div>
+      {lines.length > 0 && (
+        <div style={{ borderRadius: '26px', background: 'var(--sh-well)', padding: '6px 0' }}>
+          {(all ? lines : pick(lines, short)).map((l) => (
+            <ui.Note key={l.text} icon={l.icon}>
+              {l.text}
+            </ui.Note>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
