@@ -126,6 +126,10 @@ const flowerName = (s: Species, color: string) =>
   })
 const flowerItem = (s: Species, color: string) => `garden:${s.short}_${color}`
 const seedsItem = (s: Species) => `garden:seeds_${s.short}`
+/** The picture on its packet of seeds: `<pack>:packet_<short>` among the `drawings`; one that nobody drew is plain paper. */
+const packetOf = (s: Species) => ({ [PACKET]: `${s.id.split(':')[0]}:packet_${s.short}` })
+/** The picture the packet's model has (content/garden/models.json5). */
+const PACKET = 'garden:packet_tulip'
 
 export default definePlugin({
   id: 'garden',
@@ -177,6 +181,7 @@ export default definePlugin({
             name: phrase(() => t('Семена: {name}', { name: t(s.name).toLowerCase() })),
             stack: 10,
             model: 'garden:seeds',
+            palette: packetOf(s),
             pictures: flowerItem(s, s.base[0]!),
             tags: ['garden:seeds'],
             price: cfg.price.seeds,

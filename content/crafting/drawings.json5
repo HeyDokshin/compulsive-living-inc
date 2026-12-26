@@ -1,0 +1,16 @@
+// Pictures on the things of the workbench (src/engine/models/drawings.ts).
+[
+  {
+    // a page of recipes: a chair in pencil with its measures, what it takes, a tea stain
+    id: 'crafting:card_page', size: [128, 88],
+    ink: [
+      { d: 'M5 6Q64 3 123 5Q126 44 122 83Q64 86 6 83Q3 44 5 6Z', line: '#8ec9b1', width: 2.5 },
+      { d: 'M92 60A13 12 0 1 0 118 62A13 12 0 1 0 92 60Z', line: '#e6d2ac', width: 3 },
+      { d: 'M22 20L23 70M44 46L45 71M22 47L45 45L54 51L30 54ZM30 54L31 76M54 51L54 74M22 20Q32 15 42 18L44 46M23 29L43 27M23 38L43 36', line: '#7d6656', width: 2.6 },
+      { d: 'M15 21L15 70M12 25L15 20L18 25M12 66L15 71L18 66', line: '#e28a9c', width: 1.8 },
+      { d: 'M64 20L112 19M64 29L100 30', line: '#8a7564', width: 3 },
+      { d: 'M64 41L69 46L77 36M64 53L69 58L77 48M64 65L69 70L77 60', line: '#6fae8f', width: 2.6 },
+      { d: 'M82 43L106 42M82 55L101 55M82 67L96 66', line: '#a9968a', width: 2.4 },
+    ],
+  },
+]
