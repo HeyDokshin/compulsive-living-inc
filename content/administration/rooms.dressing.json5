@@ -14,18 +14,21 @@
     { id: 'administration:desk_flowers', set: 'administration:hall', level: 3, model: 'house:camp_flowers', at: [[5.75, 0.84, 2.3, 0, 1]] },
     // before it: the rug
     { id: 'administration:rug', set: 'administration:hall', model: 'administration:rug', flat: true, at: [[7, 0, 5.4]] },
-    // north: archives on the left, the map in the middle, parcels and catalogues on the right
+    // north: archives on the left, the map in the middle, parcels and catalogues on the right, over the windows what a harbour master left
     { id: 'administration:cabinet', set: 'administration:hall', model: 'administration:cabinet', wall: 'north', at: [[1.5, 0, 0]] },
     { id: 'administration:cabinet_open', set: 'administration:hall', model: 'administration:cabinet_open', wall: 'north', at: [[2.5, 0, 0]] },
     { id: 'administration:boxes', set: 'administration:hall', model: 'administration:boxes', wall: 'north', at: [[1.5, 1.48, 0]] },
     { id: 'administration:trays', set: 'administration:hall', level: 2, model: 'administration:trays', wall: 'north', at: [[2.55, 1.48, 0.4]] },
     { id: 'administration:map_frame', set: 'administration:hall', model: 'administration:map_frame', wall: 'north', at: [[7, 1.72, 0]] },
-    { id: 'administration:shelf', set: 'administration:hall', model: 'administration:shelf', wall: 'north', at: [[12, 0, 0]] },
-    { id: 'administration:parcels', set: 'administration:hall', model: 'administration:parcels', wall: 'north', at: [[11.52, 0.125, 0]] },
-    { id: 'administration:parcels_tall', set: 'administration:hall', model: 'administration:parcels_tall', wall: 'north', at: [[12.48, 0.125, 0]] },
-    { id: 'administration:parcels_more', set: 'administration:hall', level: 2, model: 'administration:parcels', wall: 'north', at: [[12.48, 0.69, 0]] },
-    { id: 'administration:catalogs', set: 'administration:hall', level: 3, model: 'administration:catalogs', wall: 'north', at: [[11.52, 0.69, 0]] },
-    { id: 'administration:catalogs_more', set: 'administration:hall', level: 4, model: 'administration:catalogs', wall: 'north', at: [[11.52, 1.25, 0], [12.48, 1.25, 0]] },
+    { id: 'administration:buoy', set: 'administration:hall', model: 'administration:buoy', wall: 'north', at: [[3.5, 2.62, 0]] },
+    { id: 'administration:wheel', set: 'administration:hall', model: 'administration:wheel', wall: 'north', at: [[10.5, 2.55, 0]] },
+    // (clear of the curtain that hangs behind it)
+    { id: 'administration:shelf', set: 'administration:hall', model: 'administration:shelf', wall: 'north', at: [[12, 0, 0.22]] },
+    { id: 'administration:parcels', set: 'administration:hall', model: 'administration:parcels', wall: 'north', at: [[11.52, 0.125, 0.22]] },
+    { id: 'administration:parcels_tall', set: 'administration:hall', model: 'administration:parcels_tall', wall: 'north', at: [[12.48, 0.125, 0.22]] },
+    { id: 'administration:parcels_more', set: 'administration:hall', level: 2, model: 'administration:parcels', wall: 'north', at: [[12.48, 0.69, 0.22]] },
+    { id: 'administration:catalogs', set: 'administration:hall', level: 3, model: 'administration:catalogs', wall: 'north', at: [[11.52, 0.69, 0.22]] },
+    { id: 'administration:catalogs_more', set: 'administration:hall', level: 4, model: 'administration:catalogs', wall: 'north', at: [[11.52, 1.25, 0.22], [12.48, 1.25, 0.22]] },
     { id: 'administration:parcel_stack', set: 'administration:hall', level: 3, model: 'administration:parcel_stack', at: [[10.45, 0, 1.5]] },
     { id: 'administration:fern', set: 'administration:hall', model: 'administration:fern', at: [[9.45, 0, 1.5]] },
     { id: 'administration:flag', set: 'administration:hall', level: 2, model: 'administration:flag', at: [[4.45, 0, 1.45, 20]] },

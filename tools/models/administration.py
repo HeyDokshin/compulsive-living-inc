@@ -182,16 +182,23 @@ def globe():
 
 
 def clerk():
-    """What lies on the desk where Капа writes: an open book, papers held by a stone, ink and a pen, the nameplate."""
+    """What lies on the desk where Капа writes: an open book, papers held by a stone, ink."""
     return model(
         'administration:papers', {'w': PAPER, 'l': '#a8503f', 'b': BRASS, 'k': '#33405a', 'q': DARK, 's': '#9aa3a0', 'y': '#efd9a4'}, {'w': 'paper', 'l': 'leather', 'b': 'brass', 'k': 'enamel', 'q': 'wood', 's': 'stone', 'y': 'paper'},
         [
             # (the book lies towards her: its foot to -z)
             group(block('l', -5.6, 0, -3.8, 5.6, .35, 3.8, edge=.1), both(cushion('w', (2.7, .3, 0), (5.2, .7, 7), corner=.3, puff=.5, dent=0)), panel('w', (2.7, .92, 3.1), size=(4.4, 6.2), thick=.1, turn=FLAT, edge=.02, face='administration:page'), panel('w', (-2.7, .92, 3.1), size=(4.4, 6.2), thick=.1, turn=FLAT, edge=.02, face='administration:page'), at=(0, 0, -2.6), turn=(0, 180, 0)),
             *[group(block('wyw'[i], -2.7, 0, -3.6, 2.7, .3, 3.6, edge=.04), at=(11.2, .3 * i, -1), turn=(0, (-6, 5, -2)[i], 0)) for i in range(3)], turned('s', (11, .85, -1.4), ((.9, 0), (1.3, .5), (.8, 1.1), (0, 1.2)), smooth=True, sides=9, edge=0, oval=(1.3, 1)),
-            turned('k', (-8.4, 0, .8), ((1.3, 0), (1.5, .4), (1.4, 1.5), (.7, 1.9), (.8, 2.3), (.5, 2.3), (.45, 1.6), (0, 1.5)), sides=13, edge=.08), tube('b', ((-8.4, 1.6, .8), (-8, 4, .5), (-7.1, 6.6, .1)), (.16, .1), sides=5),
-            sheet('w', ((-7.9, 6.9, -.6), (-6.7, 8.8, -.4), (-7.4, 4.4, .9), (-8.2, 4.2, .4)), sag=(0, 0, .2), thickness=.08, rows=4),
+            turned('k', (-8.4, 0, .8), ((1.3, 0), (1.5, .4), (1.4, 1.5), (.7, 1.9), (.8, 2.3), (.5, 2.3), (.45, 1.6), (0, 1.5)), sides=13, edge=.08),
         ], note=NOTE)
+
+
+def quill():
+    """Her pen, its nib at 0: in the ink, or in her paw while she writes (keeper.ts)."""
+    vane = ((.05, 2.7), (.75, 3.5), (1.15, 5), (1.1, 6.8), (.75, 8.4), (.1, 9.8), (-.45, 8.6), (-.8, 7), (-.85, 5.2), (-.5, 3.6))
+    return model(
+        'administration:quill', {'w': '#fffaf0', 'q': '#e2c48c', 'k': '#33405a'}, {'w': 'paper', 'q': 'plain', 'k': 'enamel'},
+        [rod('k', (0, 0, 0), (0, .9, 0), (.05, .15), sides=6), tube('q', ((0, .8, 0), (.05, 4, 0), (.1, 9, 0)), (.17, .07), sides=6), panel('w', (0, 0, 0), outline=vane, thick=.14, smooth=True, edge=.03)], note=NOTE)
 
 
 def nameplate():
@@ -254,12 +261,12 @@ def sketch():
 
 
 def flag():
-    """The island's flag on a pole, at rest."""
+    """The island's flag on a pole, at rest: sea, sand and grass."""
     return model(
-        'administration:flag', {'p': DARK, 'b': BRASS, 'c': '#4b86b8', 'd': '#fbf0d4', 'y': '#f2c14e'}, {'p': 'wood', 'b': 'brass', 'c': 'cloth', 'd': 'cloth', 'y': 'cloth'},
+        'administration:flag', {'p': DARK, 'b': BRASS, 'c': '#4b86b8', 'd': '#fbf0d4', 'g': '#7fae62'}, {'p': 'wood', 'b': 'brass', 'c': 'cloth', 'd': 'cloth', 'g': 'cloth'},
         [
             turned('b', (0, 0, 0), ((3.4, 0), (3.5, .5), (2.2, 1), (1, 1.6), (.9, 2.4), (0, 2.4)), sides=20, edge=.12), rod('p', (0, 2, 0), (0, 30, 0), (.55, .45), sides=9), ball('b', (0, 30.8, 0), 1, sides=12, edge=0),
-            sheet('cdy', ((.4, 29, .1), (6.6, 25.6, 1.4), (5.2, 11.4, 2.2), (.6, 13.6, .3)), sag=(0, -.8, 1), folds=(3, .9), thickness=.22, rows=8), hoop('b', (0, 28.6, 0), .75, .14, points=8, sides=5), hoop('b', (0, 14, 0), .75, .14, points=8, sides=5),
+            sheet('cdg', ((.4, 29, .1), (6.6, 25.6, 1.4), (5.2, 11.4, 2.2), (.6, 13.6, .3)), sag=(0, -.8, 1), folds=(3, .9), thickness=.22, rows=8), hoop('b', (0, 28.6, 0), .75, .14, points=8, sides=5), hoop('b', (0, 14, 0), .75, .14, points=8, sides=5),
         ], dye='c', note=NOTE)
 
 
@@ -321,6 +328,30 @@ def lantern():
         ], glow={'g': 1}, note=NOTE)
 
 
+def wheel():
+    """The helm of the harbour master's old boat."""
+    at = (0, 7.4, 1.5)
+    spoke = lambda a: group(*[turned('p', (math.cos(a) * r, 7.4 + math.sin(a) * r, 1.5), profile, along=(math.cos(a), math.sin(a), 0), smooth=True, sides=9, edge=0) for r, profile in ((1, ((.4, 0), (.65, 1.6), (.4, 3.4))), (5.2, ((.35, 0), (.65, .9), (.4, 1.6), (.55, 2), (0, 2.2))))])
+    return model(
+        'administration:wheel', {'p': OAK, 'q': DARK, 'b': BRASS}, {'p': 'wood', 'q': 'wood', 'b': 'brass'},
+        [
+            hoop('q', at, 4.7, .75, points=20, up=(0, 0, 1), sides=8), hoop('b', (0, 7.4, 2.2), 4.7, .2, points=20, up=(0, 0, 1), sides=5),
+            *[spoke(math.pi * i / 4) for i in range(8)], turned('q', (0, 7.4, 0), ((1.7, 0), (1.7, 2.1), (1.3, 2.4), (0, 2.4)), along=(0, 0, 1), sides=16, edge=.12), turned('b', (0, 7.4, 2.4), ((.8, 0), (.7, .35), (0, .5)), along=(0, 0, 1), smooth=True, sides=12, edge=0),
+        ], note=NOTE)
+
+
+def buoy():
+    """A life ring with a line round it, on a peg."""
+    x = lambda a, r, z=1.75: (math.cos(a) * r, 6.6 + math.sin(a) * r, z)
+    arc = lambda key, a, wide, r, wire: tube(key, [x(a + wide * (i / 4 - .5), r) for i in range(5)], wire, sides=10)
+    return model(
+        'administration:buoy', {'w': '#fbf3e0', 'r': '#cf5f4c', 's': '#e2c48c', 'q': DARK}, {'w': 'painted', 'r': 'painted', 's': 'wicker', 'q': 'wood'},
+        [
+            hoop('w', (0, 6.6, 1.75), 4.9, 1.5, points=16, up=(0, 0, 1), sides=12), *[arc('r', math.pi * (i / 2 + .25), .62, 4.9, 1.6) for i in range(4)],
+            *[tube('s', [x(math.pi * (i / 2 + .25 + t), 6.4 + d, 2) for t, d in ((0, .1), (.12, .5), (.25, .75), (.38, .5), (.5, .1))], .22, sides=5) for i in range(4)], turned('q', (0, 10, 0), ((.7, 0), (.6, 3.2), (.9, 3.4), (.7, 4), (0, 4)), along=(0, .1, 1), sides=9, edge=.05),
+        ], note=NOTE)
+
+
 def garland():
     """Leaves and little lamps on a cord, for the fifth level."""
     y = lambda x: 5 - 3.4 * (1 - (x / 15) ** 2)
@@ -336,5 +367,5 @@ if __name__ == '__main__':
         parcels('administration:parcels', ('k', 's', -4, 0, 6, 6, 5, 6.6, 4), ('y', 'r', 3.4, 0, 6.4, 7, 3.4, 6, -5), ('g', 's', 3, 3.6, 6.2, 4.6, 2.6, 4.4, 9, False)),
         parcels('administration:parcels_tall', ('y', 's', -3.6, 0, 6, 6.4, 3.6, 7, -4), ('k', 'r', -3.8, 3.8, 6.2, 5, 3, 5, 7), ('k', 's', 3.8, 0, 6, 5.6, 6.6, 6, 3)),
         parcels('administration:parcel_stack', ('k', 's', 0, 0, 0, 11, 6.4, 9.6, 5), ('y', 'r', -.6, 6.5, .2, 7.6, 4.4, 7, -11), ('g', 's', .4, 11, .2, 4.6, 3, 4.6, 14, False)),
-        catalogs(), map_frame(), model_table(), bench(), globe(), clerk(), nameplate(), bell(), stamps(), trays(), away(), notice_board(), sketch(), flag(),
-        palm('administration:palm', 21, 6, 3), palm('administration:fern', 12, 7, 8), trophies(), rug(), coat_rack(), lantern(), garland())
+        catalogs(), map_frame(), model_table(), bench(), globe(), clerk(), quill(), nameplate(), bell(), stamps(), trays(), away(), notice_board(), sketch(), flag(),
+        palm('administration:palm', 21, 6, 3), palm('administration:fern', 12, 7, 8), trophies(), rug(), coat_rack(), lantern(), wheel(), buoy(), garland())

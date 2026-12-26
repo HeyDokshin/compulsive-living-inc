@@ -19,14 +19,19 @@ export const HallConfig = z.object({
       yaw: z.number().min(0).max(90).default(48).meta({ label: 'shot yaw (°)', step: 1 }),
       pitch: z.number().min(2).max(60).default(17).meta({ label: 'shot pitch (°)', step: 1 }),
       zoom: z.number().min(1).max(20).default(6.6).meta({ label: 'shot zoom', step: 0.1 }),
+      apart: z.number().min(0.5).max(4).default(1.5).meta({ label: 'shot: across from one another', step: 0.05 }),
       height: z.number().min(0).max(3).default(1).meta({ label: 'shot height', step: 0.05 }),
       aside: z.number().min(0).max(20).default(11).meta({ label: 'room for the window', step: 0.25 }),
       above: z.number().min(0).max(20).default(5).meta({ label: 'room under them', step: 0.25 }),
       wide: z.number().min(0.5).max(3).default(1.1).meta({ label: 'wide screen from', step: 0.05 }),
     })
     .prefault({}),
+  /** Its air at any hour: warm, and lighter than a home's, for it is a big hall with small windows. */
+  mood: z
+    .object({ color: Hex, tint: z.number().min(0).max(1), ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4) })
+    .default({ color: '#fff0d4', tint: 0.4, ambient: 1.45, sun: 1.25 }),
   /** After dark (see the rooms kit), its lanterns by day, and the pools of lamplight: x, z from the corner, radius, strength. */
-  night: z.object({ ambient: z.number().min(0).max(4), warm: z.number().min(0).max(1) }).default({ ambient: 1.35, warm: 0.55 }),
+  night: z.object({ ambient: z.number().min(0).max(4), warm: z.number().min(0).max(1) }).default({ ambient: 1, warm: 0.55 }),
   lanternDay: z.number().min(0).max(4).default(0.45).meta({ label: 'lanterns by day', step: 0.05 }),
   pools: z.array(Pool).default([
     [7, 2.6, 3, 1],

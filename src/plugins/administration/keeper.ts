@@ -12,6 +12,8 @@ export const KAPA = 'kapa'
 export interface Keeper {
   /** Капа in her armchair, or null while she is wanted elsewhere. */
   readonly sitting: Entity | null
+  /** Her pen is in her paw (else it stands in the ink). */
+  readonly penOut: boolean
   /** Someone came in: she will look up and wave. */
   greet(): void
   /** Each frame while the room is shown. */
@@ -19,6 +21,10 @@ export interface Keeper {
   /** The room is left. */
   leave(): void
 }
+
+type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
+/** The pen in her paw as she writes: its nib from there, on the page, and the feather aside of her cheek (the paw's own axes and voxels, a twelfth of a block). */
+const PEN = { at: [-0.87, -1, 1.15], turn: [0.51, -0.69, 0.61], scale: 12 / 16 } as const
 
 /** The short way round (radians, −π…π). */
 const around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -41,11 +47,35 @@ export function keepSeat(api: PluginApi, cfg: HallConfig): Keeper {
   const act = (e: Entity, what: 'seated' | 'seatedWaveL' | 'writing') => {
     if (doing !== what) pose()?.set(e, (doing = what))
   }
+  let pen: Obj | null = null
+  let penOf: Entity['view']
+  /** The pen is in her paw while she writes or waves; there is none till her body has come, a moment after her. */
+  const holdPen = (e: Entity) => {
+    if (pen?.parent && penOf === e.view) return void (pen.visible = doing !== 'seated')
+    // (beside what is held in the fist, not in it: that would bend the arm the way a tool is carried)
+    const paw = e.view?.getObjectByName('armR')?.parent
+    if (!paw) return
+    if (!pen) {
+      pen = api.render.models.voxel('administration:quill', { scale: PEN.scale })
+      pen.position.set(...PEN.at)
+      pen.rotation.set(...PEN.turn)
+    }
+    penOf = e.view
+    paw.add(pen)
+    pen.visible = doing !== 'seated'
+  }
+  /** Someone calls her over: she is no longer the chair's. */
+  const letGo = (e: Entity): null => {
+    pose()?.set(e, null)
+    pose()?.gaze(e, null)
+    pen?.removeFromParent()
+    return (mine = null)
+  }
   const sit = (seat: Spot, floor: number): Entity | null => {
     const v = people()
     if (!v) return null
     const about = v.get(KAPA)
-    if (about && about === mine) return mine
+    if (about && about === mine) return v.there(KAPA) ? mine : letGo(about)
     mine = null
     if (v.busy(KAPA)) return null
     // (about on the island with nothing to do: she is here before you)
@@ -57,6 +87,9 @@ export function keepSeat(api: PluginApi, cfg: HallConfig): Keeper {
   return {
     get sitting() {
       return mine && people()?.get(KAPA) === mine ? mine : null
+    },
+    get penOut() {
+      return !!pen?.parent && pen.visible && !!this.sitting
     },
     greet() {
       since = 0
@@ -76,6 +109,7 @@ export function keepSeat(api: PluginApi, cfg: HallConfig): Keeper {
       const waving = since >= cfg.notice && since < cfg.notice + cfg.wave && !talking
       const looking = talking || waving || heed > 0
       act(e, waving ? 'seatedWaveL' : looking ? 'seated' : 'writing')
+      holdPen(e)
       pose()?.gaze(e, looking ? visitor : null)
       // (a talk turns people about whole: she stays in her chair, which goes so far)
       const most = (cfg.turn * Math.PI) / 180
@@ -89,6 +123,7 @@ export function keepSeat(api: PluginApi, cfg: HallConfig): Keeper {
     },
     leave() {
       if (mine && people()?.get(KAPA) === mine) people()!.dismiss(KAPA)
+      pen?.removeFromParent()
       mine = null
       since = Infinity
     },

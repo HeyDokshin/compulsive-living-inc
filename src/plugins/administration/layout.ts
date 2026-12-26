@@ -77,7 +77,7 @@ export function planHall(x0: number, z0: number, level: number): HallPlan {
     solid: new Set([...desk, at(6, 1), at(7, 1), ...stands].map((c) => cellKey(c.x, c.z))),
     shelves: [11, 12].map((x) => at(x, 1)),
     table: [at(1, 5), at(2, 5), at(1, 6), at(2, 6)],
-    seat: { x: x0 + 7, z: z0 + 1.62, rotY: 0 },
+    seat: { x: x0 + 7, z: z0 + 1.74, rotY: 0 },
     model: { x: x0 + 2, z: z0 + 6, rotY: 0 },
     entry: { x: x0 + 7, z: z0 + HALL_D - 1.5, rotY: Math.PI },
   }
@@ -100,10 +100,12 @@ export interface DeskShot {
 }
 
 export interface DeskShotSettings {
-  /** Round from straight before the desk, and up (degrees). */
+  /** Round from straight before the desk, at most (less, the farther aside the player stands), and up (degrees). */
   yaw: number
   pitch: number
   zoom: number
+  /** How far across from one another the two are in the picture (blocks). */
+  apart: number
   /** What it looks at over the floor: about the faces (blocks). */
   height: number
   /** How far across, and up, the two are moved to leave room for the window: beside it, or over it on a narrow screen (blocks at `zoom` 1). */
@@ -124,14 +126,20 @@ export function deskShot(
 ): void {
   // (on the side the player stands to: they do not stand before her)
   const side = player.x > seat.x + 0.5 ? -1 : 1
-  const yaw = (side * c.yaw * Math.PI) / 180
+  const off = Math.abs(player.x - seat.x)
+  const before = player.z - seat.z
+  // (as far round as sets them `apart`; someone far aside already is)
+  const round = Math.asin(Math.min(1, c.apart / Math.max(1e-3, Math.hypot(off, before)))) - Math.atan2(off, before)
+  const turn = Math.max(0, Math.min((c.yaw * Math.PI) / 180, round))
+  const yaw = side * turn
   const beside = aspect >= c.wide
-  const zoom = beside ? c.zoom : c.zoom * Math.min(1, aspect + 0.25)
+  const near = Math.min(1, c.apart / (off * Math.cos(turn) + before * Math.sin(turn)))
+  const zoom = c.zoom * near * (beside ? 1 : Math.min(1, aspect + 0.25))
   const right = beside ? c.aside / zoom : 0
   out.x = (seat.x + player.x) / 2 + Math.cos(yaw) * right
   out.z = (seat.z + player.z) / 2 - Math.sin(yaw) * right
   out.y = floor + c.height - (beside ? 0 : c.above / zoom)
-  out.yaw = (side * c.yaw + 360) % 360
+  out.yaw = ((yaw * 180) / Math.PI + 360) % 360
   out.pitch = c.pitch
   out.zoom = zoom
   out.clip = CUT

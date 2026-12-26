@@ -23,6 +23,8 @@ const CLOCK = { z: 2.5, y: 2 }
 const CLOCK_SHOWS = 10.1667
 const TABLE_TOP = 11 * VOXEL
 const DESK_TOP = 13.45 * VOXEL
+/** The ink's bottom, from the middle of the desk's top. */
+const INK = { x: -8.4 * VOXEL, y: 0.4 * VOXEL, z: 0.8 * VOXEL }
 
 export interface Hall {
   enter(actor: Entity): void
@@ -63,6 +65,7 @@ export function setupHall(
   let chair: Obj | null = null
   let clock: Obj | null = null
   let card: Obj | null = null
+  let quill: Obj | null = null
   let seat: Obj | undefined
   const hands: Array<{ obj: Obj; rest: number; per: number }> = []
   const stand = (id: string, x: number, y: number, z: number, rotY = 0): Obj => {
@@ -76,17 +79,19 @@ export function setupHall(
     small.map.position.set(p.x0 + W / 2, Y + MAP_Y, p.z0 + 1 + 0.7 * VOXEL)
     small.model.position.set(p.model.x, Y + TABLE_TOP + 0.01, p.model.z)
     small.refresh()
-    chair = stand('administration:armchair', p.seat.x, Y, p.seat.z - 0.06)
+    chair = stand('administration:armchair', p.seat.x, Y, p.seat.z - 0.1)
     clock = stand('decor:wall_clock', p.x0 + 1 + 0.55, Y + CLOCK.y, p.z0 + CLOCK.z, Math.PI / 2)
     card = stand('administration:away', p.x0 + W / 2, Y + DESK_TOP, p.z0 + 2.75)
     card.visible = false
+    quill = stand('administration:quill', p.x0 + W / 2 + INK.x, Y + DESK_TOP + INK.y, p.z0 + 2.5 + INK.z)
+    quill.rotation.set(-0.1, -0.5, -0.3)
     group.visible = true
   }
   const strip = () => {
     group.visible = false
     small.clear()
-    for (const o of [chair, clock, card]) o?.removeFromParent()
-    chair = clock = card = null
+    for (const o of [chair, clock, card, quill]) o?.removeFromParent()
+    chair = clock = card = quill = null
     seat = undefined
     hands.length = 0
   }
@@ -121,11 +126,12 @@ export function setupHall(
         floorY: Y,
         height: cfg.wallHeight,
         sill: cfg.sill,
+        mood: cfg.mood,
         night: cfg.night,
         doors: p.doors,
         windows: p.windows,
         look: {
-          wall: { material: 'core:plaster', color: c.wall },
+          wall: { material: 'house:paper_stripes', color: c.wall },
           wainscot: { material: 'house:panel', color: c.panel, height: cfg.sill },
           floor: { material: 'house:parquet', color: c.floor },
           trim: { material: 'core:wood', color: c.trim },
@@ -199,6 +205,7 @@ export function setupHall(
       }
       const kapa = keeper.sitting
       if (card) card.visible = !kapa
+      if (quill) quill.visible = !keeper.penOut
       seat ??= chair?.getObjectByName('seat')
       if (seat) seat.rotation.y = kapa?.view?.rotation.y ?? 0
       tellTime()

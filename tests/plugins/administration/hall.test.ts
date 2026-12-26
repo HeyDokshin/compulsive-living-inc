@@ -7,7 +7,7 @@ import { Config } from '../../../src/plugins/administration/config'
 import { carve, onChart, onModel, relief, type Land } from '../../../src/plugins/administration/island'
 import { keepSeat, turnTo } from '../../../src/plugins/administration/keeper'
 import { cellKey, deskShot, HALL_D, HALL_W, planHall, type DeskShot } from '../../../src/plugins/administration/layout'
-import { hello } from '../../../src/plugins/administration/reception'
+import { hello, pageLine } from '../../../src/plugins/administration/reception'
 import '../../../src/plugins/administration/strings'
 import { DressingSchema } from '../../../src/plugins/rooms/dressing'
 import visitors, { type Visitors } from '../../../src/plugins/visitors'
@@ -81,13 +81,13 @@ describe('Капа at her desk', () => {
   const seat = { x: 7, z: 1.62, rotY: 0 }
   function hall() {
     const g = fakeGame()
-    const poses: string[] = []
+    const poses: Array<string | null> = []
     const looks: unknown[] = []
-    g.services['characters:pose'] = { set: (_e: Entity, p: string) => void poses.push(p), gaze: (_e: Entity, at: unknown) => void looks.push(at) }
+    g.services['characters:pose'] = { set: (_e: Entity, p: string | null) => void poses.push(p), gaze: (_e: Entity, at: unknown) => void looks.push(at) }
     Object.assign(g.api, {
       systems: { add: () => {} },
       interiors: { current: 'administration:hall', changing: false, roomAt: () => null },
-      render: new Proxy({ three: THREE }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
+      render: new Proxy({ three: THREE, models: { voxel: () => new THREE.Group() } }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
     })
     g.load(visitors)
     const people = g.services['visitors:people'] as Visitors
@@ -139,6 +139,39 @@ describe('Капа at her desk', () => {
     expect(h.kapas()).toHaveLength(1)
   })
 
+  it('gets up when somebody calls her over: her chair does not hold her', () => {
+    const h = hall()
+    h.run(0.3)
+    const kapa = h.keeper.sitting!
+    // (on her way: a scene that began in the room walks her to the visitor)
+    h.people.there = () => false
+    h.people.busy = () => true
+    kapa.transform!.x = 9
+    h.run(0.3)
+    expect(h.keeper.sitting).toBeNull()
+    expect(kapa.transform!.x).toBe(9)
+    expect(h.poses.at(-1)).toBeNull()
+    expect(h.kapas()).toHaveLength(1)
+  })
+
+  it('has one pen: in her paw while she writes, else in the ink', () => {
+    const h = hall()
+    expect(h.keeper.penOut).toBe(false)
+    h.run(cfg.attention + 1)
+    // (no body to put it into yet)
+    expect(h.keeper.penOut).toBe(false)
+    const paw = new THREE.Group()
+    paw.add(Object.assign(new THREE.Group(), { name: 'armR' }))
+    h.kapas()[0]!.view = new THREE.Group().add(paw) as never
+    h.run(0.2)
+    expect(h.keeper.penOut).toBe(true)
+    expect(paw.children[1]!.visible).toBe(true)
+    h.visitor.z = 3.5
+    h.run(0.1)
+    expect(h.keeper.penOut).toBe(false)
+    expect(paw.children[1]!.visible).toBe(false)
+  })
+
   it('is not there while a scene plays, and is gone with the visitor', () => {
     const h = hall()
     h.g.services['scenes:play'] = { current: { value: 'some:scene' } }
@@ -159,7 +192,12 @@ describe('Капа at her desk', () => {
 
   it('has a word for every hour and page, in both languages', () => {
     const keys = [0, 6, 13, 20, 23].flatMap((hour) => [0, 1, 2, 3].map((n) => hello(hour, n)))
-    keys.push(...['people', 'buildings', 'catalog', 'growth'].map((tab) => `ad.kapa.tab.${tab}`))
+    const desk = (level: number) =>
+      ({ state: { value: { level } }, next: () => (level < 5 ? {} : null), catalog: () => (level < 3 ? [] : [{}]), buildingsLevel: 2 }) as never
+    keys.push(...([1, 5] as const).flatMap((level) => (['people', 'buildings', 'catalog', 'growth'] as const).map((tab) => pageLine(tab, desk(level)))))
+    // (of a page that is closed yet she does not say to leaf through it)
+    expect(pageLine('catalog', desk(1))).not.toBe(pageLine('catalog', desk(3)))
+    expect(pageLine('growth', desk(5))).not.toBe(pageLine('growth', desk(4)))
     for (const lang of ['ru', 'en'] as const) {
       setLocale(lang)
       expect(keys.filter((k) => t(k) === k)).toEqual([])
@@ -178,10 +216,12 @@ describe('the close-up at the desk', () => {
   }
 
   it('sees Капа’s face past the player, whichever side they stand, and leaves the right half to the window', () => {
-    for (const px of [5.5, 7, 8.5]) {
-      const { kapa, player } = shot(px, 1.7)
+    for (const px of [4.3, 5.5, 7, 8.6, 9.7]) {
+      const { out, kapa, player } = shot(px, 1.7)
       expect(Math.abs(kapa - player)).toBeGreaterThan(0.9)
       expect(Math.max(kapa, player)).toBeLessThan(0)
+      // both within the picture's left half, whole
+      expect(Math.min(kapa, player) * out.zoom).toBeGreaterThan(-17)
     }
   })
 
