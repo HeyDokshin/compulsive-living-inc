@@ -459,8 +459,11 @@ export default definePlugin({
           } else ((stepDist = 0.6), (printDist = 0.3))
           footprints.update(dt)
           // Face where the body actually goes (one who has turned to a thing keeps to it).
-          if (!facing && Math.hypot(p.vx, p.vz) > 0.1) {
-            const want = Math.atan2(p.vx, p.vz)
+          // (seen from the eyes it turns with the look, or one would see it from the side)
+          const eyes = api.render.camera.eyeShown > 0.5 && !busy
+          if (eyes || (!facing && Math.hypot(p.vx, p.vz) > 0.1)) {
+            const ahead = eyes ? api.render.camera.forwardXZ() : null
+            const want = ahead ? Math.atan2(ahead.x, ahead.z) : Math.atan2(p.vx, p.vz)
             const diff = Math.atan2(Math.sin(want - t.rotY), Math.cos(want - t.rotY))
             t.rotY += diff * Math.min(1, cfg.turnSpeed * dt)
           }

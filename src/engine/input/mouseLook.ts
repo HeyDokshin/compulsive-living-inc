@@ -18,7 +18,7 @@ const DOT = 6
 export class MouseLook {
   /** Is the mouse captured now? */
   locked = false
-  /** Movement gathered since whoever looks around last took it (pixels, right and down): they set both back to 0. */
+  /** Movement gathered, captured or dragged, since whoever looks around last took it (pixels, right and down): they set both back to 0. */
   dx = 0
   dy = 0
   /** The capture ended and nobody here asked for it (Escape, another window in front). */
@@ -77,6 +77,22 @@ export class MouseLook {
     this.aim()
     return true
   }
+
+  /** The mouse moved with the look held by its button (not captured: the cursor goes along). */
+  dragged(e: { clientX: number; clientY: number; movementX?: number; movementY?: number }): void {
+    if (this.locked) return
+    // (its own movement goes on at the edge of the screen, where the cursor stands still; Safari does not always tell it)
+    this.dx += e.movementX || e.clientX - this.wasX
+    this.dy += e.movementY || e.clientY - this.wasY
+    this.dragFrom(e)
+  }
+  /** Where a drag begins. */
+  dragFrom(e: { clientX: number; clientY: number }): void {
+    this.wasX = e.clientX
+    this.wasY = e.clientY
+  }
+  private wasX = 0
+  private wasY = 0
 
   /** Put the pointer in the middle of the picture, and the dot over it. */
   private aim(): void {

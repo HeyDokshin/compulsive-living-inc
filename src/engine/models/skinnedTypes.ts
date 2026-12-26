@@ -1,5 +1,5 @@
 /** What a skinned character is loaded into, and what its view plays. */
-import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion } from 'three'
+import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion, Vector3 } from 'three'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
@@ -102,6 +102,8 @@ export interface Template {
   /** Height of the lowest bind-pose geometry in model units, and of the eyes. */
   sole: number
   eyeLevel: number
+  /** The bone the head turns on, and where it is in the bind pose (model units); none: a file with other names. */
+  neck?: { bone: string; at: Vector3 }
   roles: Record<string, string>
   walkPace: number
   runPace: number

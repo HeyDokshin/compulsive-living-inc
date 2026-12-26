@@ -38,6 +38,17 @@ describe('the mouse captured to look around', () => {
     expect([pointer.x, pointer.y]).toEqual([500, 350])
   })
 
+  it('gathers a drag too, by the cursor where the browser tells no movement, and nothing of it once captured', () => {
+    const { look } = page()
+    look.dragFrom({ clientX: 100, clientY: 100 })
+    look.dragged({ clientX: 110, clientY: 95, movementX: 0, movementY: 0 })
+    look.dragged({ clientX: 110, clientY: 95, movementX: 3, movementY: 0 }) // (at the edge of the screen the cursor stands)
+    expect([look.dx, look.dy]).toEqual([13, -5])
+    look.capture()
+    look.dragged({ clientX: 200, clientY: 200, movementX: 5, movementY: 5 })
+    expect([look.dx, look.dy]).toEqual([0, 0])
+  })
+
   it('tells when the browser took the mouse back (Escape), not when it was given back', () => {
     const { host, look } = page()
     let lost = 0

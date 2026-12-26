@@ -21,6 +21,7 @@ export const Config = z.object({
   taskPause: z.number().min(0).max(3).default(0.6).meta({ label: 'pause after a task (s)', step: 0.05 }),
   /** Tasks: blocks walked, seconds running or sneaking, zoom change, distance that counts as "next to". */
   walkDistance: z.number().min(0.5).max(20).default(3).meta({ label: 'task: walk (blocks)', step: 0.5 }),
+  turnDegrees: z.number().min(5).max(90).default(45).meta({ label: 'task: turn the camera (°)', step: 5 }),
   gaitSeconds: z.number().min(0.1).max(5).default(0.7).meta({ label: 'task: run / sneak (s)', step: 0.1 }),
   zoomChange: z.number().min(1.01).max(3).default(1.2).meta({ label: 'task: zoom change (×)', step: 0.01 }),
   nearDistance: z.number().min(0.5).max(6).default(1.9).meta({ label: 'task: near (blocks)', step: 0.1 }),

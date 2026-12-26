@@ -3,7 +3,7 @@ import type { z } from '@sdk'
 import type { Config } from './config'
 import type { SceneTaskEntry, Target, TaskContext } from './types'
 
-type Settings = Pick<z.infer<typeof Config>, 'walkDistance' | 'nearDistance' | 'gaitSeconds' | 'zoomChange'>
+type Settings = Pick<z.infer<typeof Config>, 'walkDistance' | 'nearDistance' | 'gaitSeconds' | 'turnDegrees' | 'zoomChange'>
 
 const moved = (ctx: TaskContext) => {
   const p = ctx.player.player
@@ -33,8 +33,8 @@ export const commonTasks = (cfg: Settings, posOf: (t: Target) => { x: number; z:
   },
   {
     id: 'scenes:turn',
-    start: ({ api: a, mem }) => void (mem.q = a.render.camera.quarter),
-    check: ({ api: a, mem }) => a.render.camera.quarter !== mem.q,
+    start: ({ api: a, mem }) => void (mem.q = a.render.camera.targetYaw),
+    check: ({ api: a, mem }) => Math.abs(((((a.render.camera.targetYaw - mem.q!) % 360) + 540) % 360) - 180) >= cfg.turnDegrees,
   },
   {
     id: 'scenes:zoom',

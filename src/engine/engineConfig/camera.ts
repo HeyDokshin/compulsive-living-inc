@@ -8,16 +8,28 @@ export const cameraConfig = z
     pitch: z.number().min(10).max(89).default(30).meta({ label: 'pitch°', step: 0.5 }),
     /** Tilted up all the way, the camera looks this little down (the sky shows), and the focus sinks this far down the picture (halves of it). */
     minPitch: z.number().min(2).max(60).default(6).meta({ label: 'lowest pitch°', step: 0.5 }),
+    /** …and tilted down all the way, this much. */
+    maxPitch: z.number().min(30).max(89).default(65).meta({ label: 'highest pitch°', step: 0.5 }),
     skyLift: z.number().min(0).max(0.9).default(0.5).meta({ label: 'sky lift', step: 0.05 }),
     /** Tilting: degrees a second with keys or the stick, degrees a pixel dragging with the right button; how quickly it follows. */
     tiltSpeed: z.number().min(5).max(180).default(50).meta({ label: 'tilt speed', step: 5 }),
     tiltDrag: z.number().min(0.02).max(1).default(0.2).meta({ label: 'tilt drag', step: 0.02 }),
+    /** …and turning, to any side: degrees a pixel dragging with the right button, degrees a second with the right stick. */
+    turnDrag: z.number().min(0.02).max(1).default(0.25).meta({ label: 'turn drag', step: 0.02 }),
+    turnStick: z.number().min(20).max(720).default(150).meta({ label: 'turn, stick (°/s)', step: 10 }),
     /** …and degrees a pixel with two fingers on a touch screen. */
     touchTilt: z.number().min(0.02).max(1).default(0.22).meta({ label: 'touch tilt', step: 0.02 }),
     tiltSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'tilt smoothing', step: 0.5 }),
-    /** The view from the eyes: how high above the focus point (itself `focusHeight` above the feet: 1.6 in all), how far ahead of the middle of the head, how fast it blends in. */
-    eyeHeight: z.number().min(0.3).max(3).default(1).meta({ label: 'eye height', step: 0.05 }),
-    eyeAhead: z.number().min(0).max(1).default(0.35).meta({ label: 'eye ahead', step: 0.05 }),
+    /**
+     * The view from the eyes: how high above the figure's own eyes, how far ahead of the middle of its head, how closely it goes along with
+     * the head's own moves and with steps up and down (1/s), how fast it blends in. A figure whose eyes nobody knows has them `eyeHeight`
+     * above the focus point (itself `focusHeight` above the feet).
+     */
+    eyeUp: z.number().min(-0.5).max(1).default(0.04).meta({ label: 'above its eyes', step: 0.01 }),
+    eyeAhead: z.number().min(0).max(1).default(0.2).meta({ label: 'eye ahead', step: 0.05 }),
+    eyeNod: z.number().min(0).max(60).default(9).meta({ label: 'eye follows the head', step: 0.5 }),
+    eyeStep: z.number().min(1).max(60).default(14).meta({ label: 'eye follows steps', step: 0.5 }),
+    eyeHeight: z.number().min(0.1).max(3).default(0.4).meta({ label: 'eye height', step: 0.05 }),
     eyeSmoothing: z.number().min(1).max(40).default(6).meta({ label: 'eye smoothing', step: 0.5 }),
     /** …its lens (degrees: wide, unlike the far lens of the view from above), how far ahead it looks and how near it still draws. */
     eyeFov: z.number().min(20).max(100).default(58).meta({ label: 'eye lens (°)', step: 1 }),

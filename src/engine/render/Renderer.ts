@@ -7,6 +7,7 @@ import type { Entity, TickContext } from '../types'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { EntityRenderer } from './EntityRenderer'
+import { HEAD_GOES } from './ownHead'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
 import { BlockAtlas } from './BlockAtlas'
@@ -394,7 +395,8 @@ export class Renderer {
     this.sighting.aim(this.iso, this.curveCenter, this.cull.curvature, hides ? this.island.world : null, this.cfg.render.hillsSunk)
     if (this.hills.dirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
-    this.entityRenderer.ghosts.aim(this.iso.shotWeight < 0.5, this.pipeline === 'hdr', this.cfg.style.ghostCover)
+    this.entityRenderer.headless = this.iso.eyeShown > HEAD_GOES ? this.iso.seenBy : null
+    this.entityRenderer.ghosts.aim(this.iso.shotWeight < 0.5 && this.iso.eyeShown < 0.5, this.pipeline === 'hdr', this.cfg.style.ghostCover)
     this.entityRenderer.focusX = this.curveCenter.x
     this.entityRenderer.focusZ = this.curveCenter.z
     this.entityRenderer.lamps = this.lamps

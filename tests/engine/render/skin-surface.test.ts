@@ -16,7 +16,7 @@ describe("a skinned character's surface", () => {
     const mat = skinSurface(uniforms, src, createSkinFace(skinned({ eyes: EYES })))
     const shader = {
       uniforms: {} as Record<string, { value: unknown }>,
-      vertexShader: '#include <common>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <project_vertex>',
+      vertexShader: '#include <common>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\n#include <project_vertex>',
       fragmentShader:
         '#include <common>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>\n#include <opaque_fragment>',
     }
@@ -39,6 +39,14 @@ describe("a skinned character's surface", () => {
     expect(at('sheenForm(dot(formN')).toBeLessThan(at('#include <opaque_fragment>'))
     // no bare ints where floats are meant (`loadless` GLSL compiles only on the card)
     expect(shader.fragmentShader).toContain('skinEye(vBindAt.xy, uEyeR')
+    mat.dispose()
+  })
+
+  it('presses the head into the collar on the bone it turns on, for the one seen from its own eyes', () => {
+    const { mat, shader } = compile(new MeshStandardMaterial())
+    expect((shader.uniforms.uNeck!.value as { w: number }).w).toBe(0) // (everyone else keeps it)
+    expect(shader.vertexShader.indexOf('getBoneMatrix(uHeadBone)')).toBeGreaterThan(shader.vertexShader.indexOf('#include <skinning_vertex>'))
+    expect(shader.fragmentShader).toContain('vBeheaded')
     mat.dispose()
   })
 })

@@ -8,7 +8,9 @@ const frame = { dt: 1 / 60, alpha: 1 } as Parameters<CameraController['update']>
 /** A camera seen from the eyes, and a browser that hands the mouse over when `grants` (at once, or when told to). */
 function rig(grants = true) {
   const looks: Array<[number, number]> = []
+  const orbits: Array<[number, number]> = []
   const quarters: number[] = []
+  const held = new Set<string>()
   const iso = {
     target: new Vector3(),
     view: 'eye',
@@ -17,6 +19,7 @@ function rig(grants = true) {
     tiltBy() {},
     rotate: (way: number) => quarters.push(way),
     lookBy: (turn: number, up: number) => looks.push([turn, up]),
+    orbitBy: (turn: number, up: number) => orbits.push([turn, up]),
   }
   const mouseLook = {
     locked: false,
@@ -36,14 +39,14 @@ function rig(grants = true) {
   const input = {
     define() {},
     on: (action: string, fn: () => void) => void fns.set(action, fn),
-    isDown: () => false,
+    isDown: (action: string) => held.has(action),
     look: { x: 0, y: 0 },
     pointer: { x: 0, y: 0 },
     mouseLook,
     consumeWheel: () => 0,
     consumePinch: () => 1,
   }
-  const cfg = { eyeLook: 0.2, eyeStick: 120, eyeStickUp: 60, tiltSpeed: 50, panSpeed: 10, zoom: 4 }
+  const cfg = { eyeLook: 0.2, eyeStick: 120, eyeStickUp: 60, turnDrag: 0.25, turnStick: 90, tiltDrag: 0.2, tiltSpeed: 50, panSpeed: 10, zoom: 4 }
   const world = { surfaceY: () => 5, voxels: { sizeX: 64, sizeZ: 64 } }
   const cam = new CameraController(
     iso as unknown as Args[0],
@@ -60,11 +63,17 @@ function rig(grants = true) {
     iso,
     mouseLook,
     looks,
+    orbits,
     quarters,
+    held,
     look: input.look,
     press: (action: string) => fns.get(action)!(),
     windows,
-    rightButton: () => fns.get('camera:tiltDrag')!(),
+    /** Down and up again between two frames. */
+    rightButton: () => {
+      fns.get('camera:lookDrag')!()
+      cam.update(frame)
+    },
   }
 }
 
@@ -121,34 +130,89 @@ describe('the mouse in the view from the eyes', () => {
   })
 })
 
-describe('the right stick in the view from the eyes', () => {
-  it('looks around, both ways at once, and makes no quarter turns', () => {
-    const { cam, looks, quarters, look, press } = rig()
+describe('the right stick', () => {
+  it('looks around from the eyes, both ways at once, and makes no quarter turns', () => {
+    const { cam, looks, orbits, quarters, look, press } = rig()
     Object.assign(look, { x: 1, y: -0.5 })
     press('camera:rotateRight') // (pushed sideways the stick is that button too)
     cam.update(frame)
-    expect(quarters).toEqual([])
+    expect([quarters, orbits]).toEqual([[], []])
     expect(looks).toHaveLength(1)
     expect(looks[0]![0]).toBeCloseTo(120 / 60)
     expect(looks[0]![1]).toBeCloseTo((0.5 * 60) / 60)
   })
 
-  it('from above still turns by quarters, as the keys do from the eyes', () => {
-    const { cam, iso, looks, quarters, look, press } = rig()
-    press('camera:rotateLeft') // the key: the stick is at rest
+  it('goes round the player from above as freely; the keys still turn by quarters', () => {
+    const { cam, iso, looks, orbits, quarters, look, press } = rig()
     iso.view = 'top'
-    look.x = 1
+    press('camera:rotateLeft') // the key: the stick is at rest
+    Object.assign(look, { x: 1, y: -1 })
     press('camera:rotateRight')
     cam.update(frame)
-    expect(quarters).toEqual([-1, 1])
-    expect(looks).toEqual([])
+    expect([quarters, looks]).toEqual([[-1], []])
+    expect(orbits).toHaveLength(1)
+    expect(orbits[0]![0]).toBeCloseTo(90 / 60)
+    expect(orbits[0]![1]).toBeCloseTo(50 / 60)
   })
 
-  it('leaves the view alone while a window is open', () => {
-    const { cam, looks, look, windows } = rig()
-    windows.open = true
+  it('leaves the view alone while a window is open, a shot is taken or the title turns', () => {
+    const { cam, iso, orbits, look } = rig()
+    iso.view = 'top'
     look.x = 1
+    cam.still = () => true
     cam.update(frame)
-    expect(looks).toEqual([])
+    cam.still = () => false
+    iso.shotWeight = 0.5
+    cam.update(frame)
+    iso.shotWeight = 0
+    expect(orbits).toEqual([])
+    cam.update(frame)
+    expect(orbits).toHaveLength(1)
+  })
+})
+
+describe('dragging with the right button', () => {
+  it('goes round the player and tilts; without the button the mouse turns nothing', () => {
+    const { cam, iso, mouseLook, orbits, held, press } = rig()
+    iso.view = 'top'
+    Object.assign(mouseLook, { dx: 30, dy: 10 })
+    cam.update(frame)
+    expect(orbits).toEqual([])
+    held.add('camera:lookDrag')
+    press('camera:lookDrag')
+    Object.assign(mouseLook, { dx: 30, dy: 10 })
+    cam.update(frame)
+    expect(orbits).toEqual([[7.5, -2]])
+  })
+
+  it('looks around from the eyes where the mouse is not captured, and asks for nothing when let go', () => {
+    const { cam, mouseLook, looks, held, press } = rig(false)
+    cam.update(frame)
+    held.add('camera:lookDrag')
+    press('camera:lookDrag')
+    Object.assign(mouseLook, { dx: 100, dy: -50 })
+    cam.update(frame)
+    expect(looks).toEqual([[20, 10]])
+    held.clear()
+    cam.update(frame)
+    expect(mouseLook.asks).toBe(1)
+  })
+
+  it('is no click, and what the mouse went just before a click is no drag', () => {
+    const { cam, mouseLook, held, press } = rig()
+    cam.update(frame)
+    const button = (before: number, after: number) => {
+      mouseLook.dx = before
+      press('camera:lookDrag')
+      held.add('camera:lookDrag')
+      mouseLook.dx += after
+      cam.update(frame)
+      held.clear()
+      cam.update(frame)
+    }
+    button(0, 60)
+    expect(mouseLook.locked).toBe(true)
+    button(60, 0)
+    expect(mouseLook.locked).toBe(false)
   })
 })

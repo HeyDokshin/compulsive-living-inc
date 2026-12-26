@@ -48,6 +48,9 @@ export interface ActionDef {
   label?: string
 }
 
+/** Held, it turns the camera. */
+export const LOOK_BUTTON = 'Mouse2'
+
 /**
  * Actions instead of raw keys: systems ask `isDown('camera:rotateLeft')`,
  * bindings live in config and can be rebound without touching code.
@@ -377,6 +380,7 @@ export class Input {
     const md = (e: MouseEvent) => {
       // where it was pressed, even if the mouse hasn't moved since something under it came or went
       mm(e)
+      this.mouseLook.dragFrom(e)
       press(`Mouse${e.button}`, e)
     }
     // Fingers on the picture: a press of the left button where the finger is, pinch and twist.
@@ -451,12 +455,17 @@ export class Input {
       this.pointer.inside = true
       this.pointer.movedAt = performance.now()
     }
+    // (over the window: a drag goes on across the interface and past the picture's edge)
+    const drag = (e: MouseEvent) => {
+      if (this.down.has(LOOK_BUTTON)) this.mouseLook.dragged(e)
+    }
     const ml = () => (this.pointer.inside = false)
     // the right button is the camera's: no browser menu over the picture
     const cm = (e: Event) => e.preventDefault()
     const unlook = typeof document !== 'undefined' ? this.mouseLook.attach(target, document) : () => {}
     target.addEventListener('contextmenu', cm)
     target.addEventListener('mousemove', mm)
+    window.addEventListener('mousemove', drag)
     target.addEventListener('mouseleave', ml)
     window.addEventListener('keydown', kd)
     window.addEventListener('keyup', ku)
@@ -492,6 +501,7 @@ export class Input {
       window.removeEventListener('mouseup', mu)
       target.removeEventListener('wheel', wh)
       target.removeEventListener('mousemove', mm)
+      window.removeEventListener('mousemove', drag)
       target.removeEventListener('mouseleave', ml)
     }
   }

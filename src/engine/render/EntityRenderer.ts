@@ -20,6 +20,7 @@ import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { LeavingViews } from './LeavingViews'
+import { HiddenHead } from './ownHead'
 import { Sightline } from './Sightline'
 import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
@@ -162,6 +163,9 @@ export class EntityRenderer {
   focusX = 0
   /** From the camera to who it follows: crowns thin out where they stand in it (aimed by the Renderer). */
   readonly sight = new Sightline()
+  /** Who is drawn without a head: the picture is seen from their eyes (null: nobody). */
+  headless: Object3D | null = null
+  private readonly heads = new HiddenHead()
   /** Seconds a character takes to turn. */
   turnTime = 0
   /** Seconds to crossfade compatible opaque copies. */
@@ -340,6 +344,7 @@ export class EntityRenderer {
     if (this.born.length && this.born.length <= 6) for (const v of this.born) this.arriving.set(v, 0)
     this.born.length = 0
     this.animate(ctx.dt)
+    this.heads.hide(this.headless)
     for (const fn of this.posed) fn(ctx.dt)
   }
 

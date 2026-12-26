@@ -291,14 +291,18 @@ export function drawWalls(room: DrawnRoom): Drawn {
     update(now, dt, on) {
       if (now.yaw !== lastYaw) {
         lastYaw = now.yaw
-        low.clear()
-        lowVersion++
+        let changed = false
         for (const v of views) {
           const near = facesCamera(v.run.out, now.yaw)
           v.full.visible = !near
           v.low.visible = near
+          if (near === low.has(v.run.side)) continue
+          changed = true
           if (near) low.add(v.run.side)
+          else low.delete(v.run.side)
         }
+        // (the camera turns a little every frame: what is worked out for the low walls waits until others are)
+        if (changed) lowVersion++
         for (const v of stairViews) {
           const near = low.has(v.side.side)
           v.full.visible = !near
