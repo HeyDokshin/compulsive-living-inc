@@ -1,9 +1,11 @@
 import { h, render } from 'preact'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GLASS_STRIDE, packGlass } from '../../../src/engine/render/glassShapes'
-import { runAction, sheetActions, useActions } from '../../../src/engine/ui/actions'
+import { lookAction, runAction, sheetActions, useActions } from '../../../src/engine/ui/actions'
 import { Field, Row, Tile } from '../../../src/engine/ui/kit'
+import { Stepper } from '../../../src/engine/ui/parts'
 import { UiHost, type WindowDef } from '../../../src/engine/ui/UiHost'
+import { mount, walk } from '../../helpers/component'
 import { openPage } from '../../helpers/page'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -50,6 +52,46 @@ describe('the d-pad’s own', () => {
     await page.wait(50)
     expect(runAction('Pad14')).toBe(false)
     render(null, page.parent)
+  })
+})
+
+describe('a sheet with a number or a thing to turn', () => {
+  it('leaves the ways it does not take to the choice, takes the arrows when there is none, and the right stick', async () => {
+    const page = openPage()
+    const did: unknown[] = []
+    const Sheet = ({ alone }: { alone: boolean }) => {
+      useActions([
+        alone
+          ? { button: 'pad', label: 'Turn', arrows: true, turn: (dir) => void did.push(dir), look: (x, y, dt) => void did.push([x, y, dt]) }
+          : { button: 'pad', label: 'How many', turn: (dir) => (dir === 'up' || dir === 'down' ? false : void did.push(dir)) },
+      ])
+      return null
+    }
+    render(h(Sheet, { alone: false }), page.parent)
+    await page.wait(50)
+    expect(['Pad14', 'Pad12', 'ArrowLeft'].map(runAction)).toEqual([true, false, false])
+    expect(lookAction(1, 0, 0.1)).toBe(false) // (the right stick scrolls)
+    render(h(Sheet, { alone: true }), page.parent)
+    await page.wait(50)
+    expect(['ArrowLeft', 'StickUp'].map(runAction)).toEqual([true, true])
+    expect(lookAction(0.5, 0, 0.1)).toBe(true)
+    expect(lookAction(0, 0, 0.1)).toBe(true) // taken, though it rests: nothing scrolls under the thing
+    expect(did).toEqual(['left', 'left', 'up', [0.5, 0, 0.1]])
+    render(null, page.parent)
+  })
+
+  it('a stepper counts within its bounds', () => {
+    const seen: number[] = []
+    const vnode = (value: number) => h(Stepper, { value, max: 3, label: 'How many', onChange: (n: number) => void seen.push(n) })
+    const press = (tree: ReturnType<typeof vnode>, i: number) => {
+      const buttons = [...walk(mount(Stepper, tree.props as never).render())].filter((v) => v.type === 'button')
+      ;(buttons[i]!.props.onClick as () => void)()
+    }
+    press(vnode(2), 0)
+    press(vnode(2), 1)
+    press(vnode(3), 1)
+    press(vnode(1), 0)
+    expect(seen).toEqual([1, 3])
   })
 })
 
