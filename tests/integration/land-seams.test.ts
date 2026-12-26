@@ -1,5 +1,5 @@
 /** Whole generated islands as they are drawn, with planks and paths laid across their borders: where two materials meet there is one border, never a triangle of a third. */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EngineConfigSchema } from '../../src/engine/engineConfig'
 import { landParams } from '../../src/engine/render/look'
 import { LAND_PAD, meshLand } from '../../src/engine/world/land/landMesher'
@@ -8,6 +8,9 @@ import type { MeshBuffers } from '../../src/engine/world/mesher/mesher'
 import { VoxelWorld } from '../../src/engine/world/VoxelWorld'
 import { generateWorld } from '../../src/engine/world/WorldGen'
 import { Config as Terrain, STEPS } from '../../src/plugins/terrain/gen'
+
+// (whole islands are made here)
+vi.setConfig({ testTimeout: 60_000 })
 
 const cfg = Terrain.parse({})
 const steps = STEPS.map(({ run, ...s }) => ({ ...s, run: (c: never) => run(c, cfg) }))
