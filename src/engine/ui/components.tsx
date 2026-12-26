@@ -218,6 +218,7 @@ export { useGlass }
 /** Things dragged between cells with a mouse or a finger (see engine/ui/slotDrag). */
 export { useSlotDrag }
 export type { SlotDragOptions, SlotDragProps, SlotRef } from './slotDrag'
+export { Dabs, Pick, Picks } from './picks'
 export { Choices, Dialogue, Under, useLine, type Answer } from './talk'
 export { Hearts } from './Hearts'
 export { FinishPicker } from './FinishPicker'

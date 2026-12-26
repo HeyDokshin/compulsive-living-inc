@@ -37,7 +37,7 @@ export interface PortraitOptions {
  * camera's turn round the character and its height (degrees). A 'face' goes from the collar to the tips of the ears.
  */
 const CUTS: Record<Exclude<PortraitOf, 'whole' | 'face'>, { middle: number; half: number; yaw: number; pitch: number }> = {
-  features: { middle: 0.88, half: 0.27, yaw: 8, pitch: 2 },
+  features: { middle: 0.84, half: 0.25, yaw: 8, pitch: 2 },
   bust: { middle: 0.52, half: 0.38, yaw: 20, pitch: 6 },
   legs: { middle: 0.19, half: 0.28, yaw: 28, pitch: 14 },
   back: { middle: 0.58, half: 0.46, yaw: 148, pitch: 8 },

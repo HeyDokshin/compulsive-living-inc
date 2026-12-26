@@ -183,14 +183,10 @@ async function playScene(page: Page): Promise<string[]> {
           .catch(() => '')
       ).slice(0, 40),
     )
-    if (!n) {
-      await page.waitForTimeout(200)
-      continue
-    }
     // on to the next line with the use key, as a player does; an answer by its button. A frame takes long on a
     // software GPU, so a click waiting for the button to stand still times out: the click is sent to it instead
-    if (n === 1) {
-      await page.keyboard.press('KeyE')
+    if (!n) {
+      if (await page.locator('.cl-scene .cl-next').count()) await page.keyboard.press('KeyE')
       await page.waitForTimeout(300)
       continue
     }

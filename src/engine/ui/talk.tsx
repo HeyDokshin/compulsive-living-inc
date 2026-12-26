@@ -21,7 +21,7 @@ export function restAfter(text: string, at: number): number {
   // (inside a word, a number or a row of dots nobody stops; after the last word there is nothing to wait for)
   if (next === undefined || !/\s/.test(next)) return 0
   const said = text.slice(Math.max(0, at - 1), at + 1)
-  if (/[.!?…][»”")]?$/.test(said)) return STOP
+  if (/[.!?…][»”\u0022)]?$/.test(said)) return STOP
   return /[,;:—–]$/.test(said) ? COMMA : 0
 }
 
