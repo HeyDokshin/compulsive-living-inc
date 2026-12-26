@@ -2,7 +2,9 @@ import { waitForTerrain } from '../render/ChunkRenderer'
 import { signal } from '@preact/signals'
 import { h } from 'preact'
 import type { Game } from '../Game'
+import { t } from '../i18n/i18n'
 import { createLogger } from '../util/log'
+import './strings'
 import { TitleScreen } from './TitleScreen'
 import type { NewSessionOptions } from './SessionManager'
 
@@ -56,12 +58,12 @@ export class Title {
   /** Frame the player's home when available, falling back to the village center. */
   private findVillage(): void {
     const d = this.drift
-    const t = this.game.engineConfig.title
+    const cfg = this.game.engineConfig.title
     if (!d) return
     let x = 0
     let z = 0
     let n = 0
-    if (t.village)
+    if (cfg.village)
       for (const e of this.game.entities.world.with('blocker', 'transform')) {
         if (e.home) {
           x = e.transform.x
@@ -69,7 +71,7 @@ export class Title {
           n = 1
           break
         }
-        if ((e.blocker.w ?? 1) * (e.blocker.d ?? 1) < t.buildingCells) continue
+        if ((e.blocker.w ?? 1) * (e.blocker.d ?? 1) < cfg.buildingCells) continue
         x += e.transform.x
         z += e.transform.z
         n++
@@ -100,7 +102,7 @@ export class Title {
   private async reveal(): Promise<void> {
     const chunks = this.game.renderer.chunks
     if (!(await waitForTerrain(chunks, this.game.engineConfig.title.maxWait, () => this.pathReady())))
-      throw new Error('Не удалось подготовить поверхность острова. Попробуйте ещё раз.')
+      throw new Error(t('Не удалось подготовить поверхность острова. Попробуйте ещё раз.'))
     await this.game.renderer.warmUp(this.game.engineConfig.title.maxWait)
     this.play()
   }
@@ -110,11 +112,11 @@ export class Title {
     const { sessions } = this.game
     if (sessions.session.demo || !(await sessions.current())) await this.load()
     else if (this.game.renderer.chunks.terrainReady && this.pathReady()) this.play()
-    else await this.work('Плывём на остров…', () => this.reveal())
+    else await this.work(t('Плывём на остров…'), () => this.reveal())
   }
 
   load(): Promise<void> {
-    return this.work('Плывём на остров…', async () => {
+    return this.work(t('Плывём на остров…'), async () => {
       await this.game.sessions.load()
       if (!this.game.sessions.session.demo) await this.reveal()
     })
@@ -122,11 +124,11 @@ export class Title {
 
   /** Mods were switched: rebuild the backdrop with them. */
   applyMods(): Promise<void> {
-    return this.work('Подключаем моды…', () => this.game.applyMods())
+    return this.work(t('Подключаем моды…'), () => this.game.applyMods())
   }
 
   create(opts: NewSessionOptions): Promise<void> {
-    return this.work('Поднимаем остров из моря…', async () => {
+    return this.work(t('Поднимаем остров из моря…'), async () => {
       await this.game.sessions.newGame(opts)
       await this.reveal()
       this.game.events.emit('session:created', { slot: this.game.sessions.session.slot, intro: opts.intro !== false })
@@ -142,7 +144,7 @@ export class Title {
       this.show(view)
     } catch (e) {
       log.error('save failed, staying in the game:', e)
-      this.game.ui.toast('Не получилось сохранить остров — остаёмся в игре')
+      this.game.ui.toast(t('Не получилось сохранить остров — остаёмся в игре'))
     }
   }
 
@@ -155,7 +157,7 @@ export class Title {
       await fn()
     } catch (e) {
       log.error(e)
-      this.note.value = `Не получилось: ${e instanceof Error ? e.message : String(e)}`
+      this.note.value = t('Не получилось: {msg}', { msg: e instanceof Error ? e.message : String(e) })
     } finally {
       this.busy.value = ''
     }

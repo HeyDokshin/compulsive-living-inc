@@ -1,0 +1,43 @@
+/** The title, its pages and the Esc menu in English (the Russian text is the key). */
+import { registerStrings } from '../i18n/i18n'
+
+registerStrings('en', {
+  'Прошлый запуск с модами не завершился — сейчас они выключены. Проверьте раздел «Моды».':
+    'The last start with mods did not finish, so they are off for now. Have a look at “Mods”.',
+  'Установить игру': 'Install the game',
+  'как приложение, играть и без сети': 'as an app, playable without a network',
+  'Как назовём остров?': 'What shall we call the island?',
+  'Как вас зовут?': 'What is your name?',
+  'Так вас будут звать соседи.': 'Your neighbours will call you this.',
+  'Ваше имя': 'Your name',
+  'Дополнительные настройки': 'More settings',
+  'Код острова': 'Island code',
+  'Оставьте пустым для случайного острова. Тот же код создаёт остров той же формы.':
+    'Leave it empty for a random island. The same code makes an island of the same shape.',
+  случайный: 'random',
+  'Плывём на остров…': 'Sailing to the island…',
+  'Подключаем моды…': 'Switching mods…',
+  'Поднимаем остров из моря…': 'Raising an island from the sea…',
+  'Не получилось: {msg}': 'It did not work: {msg}',
+  'Не удалось подготовить поверхность острова. Попробуйте ещё раз.': 'The ground of the island could not be made ready. Please try again.',
+  'Не получилось сохранить остров — остаёмся в игре': 'The island could not be saved, so we are staying in the game',
+  // mods
+  'Автор: {name}': 'By {name}',
+  'В моде есть код: он сможет всё, что может сама игра. Ставьте моды с кодом только от тех, кому доверяете.':
+    'This mod has code in it: it can do anything the game itself can. Install mods with code only from people you trust.',
+  'В моде только данные, кода нет.': 'This mod is data only, with no code.',
+  'Заменит установленный «{name}» {version}.': 'Takes the place of “{name}” {version}.',
+  Отмена: 'Cancel',
+  Установить: 'Install',
+  'Модов пока нет. Установите .zip или положите папку в mods/.': 'No mods yet. Install a .zip or put a folder into mods/.',
+  'Включить {name}': 'Switch {name} on',
+  'с кодом': 'with code',
+  'только данные': 'data only',
+  'из папки mods/': 'from the mods/ folder',
+  'Скачать .zip': 'Download .zip',
+  'Точно?': 'Sure?',
+  Удалить: 'Remove',
+  'Установить .zip': 'Install a .zip',
+  Применить: 'Apply',
+  'Файл можно перетащить сюда': 'A file can be dropped here',
+})

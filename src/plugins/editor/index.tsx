@@ -52,11 +52,7 @@ export default definePlugin({
     const key = api.input.action('open', ['F4'], 'Редактор контента')
     api.input.on(key, () => api.ui.toggle('editor:main'))
     api.ui.window({ id: 'editor:main', title: 'Редактор контента', wide: true, component: () => <Editor api={api} cfg={cfg} kinds={kinds} /> })
-    api.ui.slot('menu', () => (
-      <ui.Button secondary onClick={() => api.ui.open('editor:main')}>
-        {t('Редактор')}
-      </ui.Button>
-    ))
+    api.ui.slot('menu', () => <ui.Press icon={<ui.Icon name="hammer" size={30} />} name={t('Редактор')} onPress={() => api.ui.open('editor:main')} />)
     api.commands.register({
       name: 'editor',
       description: 'Открыть редактор контента',
