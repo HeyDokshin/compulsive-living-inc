@@ -131,7 +131,7 @@
   "Аммониты, трилобиты и отпечатки папоротников напоминают, что остров когда-то поднялся со дна моря.": "Ammonites, trilobites and fern imprints are a reminder that the island once rose from the bottom of the sea.",
   "Каменная летопись": "Annals in Stone",
   "Полосатый агат, лунный камень и лазурит хранят слои геологической истории берега.": "Banded agate, moonstone and lapis lazuli keep the layers of the shore’s geological history.",
-  "Ой, здравствуйте! Я Мира — капибара и, с сегодняшнего дня, смотрительница этого музея. Приносите рыб, насекомых и окаменелости, а я найду им место в зале.": "Oh, hello! I’m Mira, a capybara and, as of today, the keeper of this museum. Bring fish, insects and fossils, and I’ll find them a place in the hall.",
+  "Ой, здравствуйте! Я Мира — капибара и, с сегодняшнего дня, смотрительница этого музея. Приносите рыб, насекомых и окаменелости, а я найду им место в зале. Дверь с рыбкой — к аквариумам, остальные угадаете по картинкам.": "Oh, hello! I’m Mira, a capybara and, as of today, the keeper of this museum. Bring fish, insects and fossils, and I’ll find them a place in the hall. The door with the little fish leads to the aquariums; the pictures will tell you the rest.",
   "Добро пожаловать в музей! Тише-тише… экспонаты любят покой.": "Welcome to the museum! Hush, hush… the exhibits like their peace.",
   "О, это вы! Рада вас видеть. Принесли что-нибудь интересное?": "Oh, it’s you! Lovely to see you. Have you brought something interesting?",
   "Здравствуйте! Я как раз протирала витрины.": "Hello! I was just wiping the display cases.",
@@ -218,5 +218,8 @@
   "Пустая витрина": "Empty showcase",
   "Подарите подходящий экспонат у стойки.": "Donate a fitting exhibit at the desk.",
   "Здесь пока пусто. Подарите музею находку у стойки.": "Nothing here yet. Donate a find to the museum at the desk.",
-  "Поговорить со смотрительницей": "Talk to the keeper"
+  "Поговорить со смотрительницей": "Talk to the keeper",
+  "Загляните к рыбам! Я там вчера присела на минутку… и просидела до закрытия.": "Do look in on the fish! I sat down there for a minute yesterday… and stayed till closing time.",
+  "В зале насекомых кто-то всю ночь стрекотал. Я сделала вид, что это экспонат.": "Someone was chirping in the insect hall all night. I pretended it was an exhibit.",
+  "[thinking] Видите в залах серые тени? Это я придержала места. Верю, что вы их кому-нибудь найдёте.": "[thinking] See the grey shapes in the halls? I’m saving those places. I believe you’ll find someone for them."
 }

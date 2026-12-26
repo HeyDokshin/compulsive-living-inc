@@ -64,7 +64,7 @@ function withMuseum() {
   const given: string[] = []
   const save = { hasData: false, register: (s: Saver, key = '') => void (savers[key] = s) }
   const byId = new Map(SPECIES.map((s) => [s.id, s]))
-  Object.assign(g.api.world as object, { height: 16, ground: 4, setBlock: () => {}, pickThrough: () => {} })
+  Object.assign(g.api.world as object, { height: 16, ground: 4, setBlock: () => {} })
   Object.assign(g.api.config as object, { onChange: () => {} })
   Object.assign(g.api, {
     save,
