@@ -15,6 +15,7 @@ import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { furAt } from './skinFur'
 import { leafShadow } from './leafMaterial'
+import { fishModel } from './fishMesh'
 import { insectModel, insectOnBones } from './insectMesh'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
 import { addStill, sortedMesh, type StillThing } from './still'
@@ -208,9 +209,9 @@ export class ModelLibrary {
   /**
    * Different things standing still, drawn together: one draw per material, however many models (the things of
    * a `mesh` pack share one). Comes in when all of them are loaded. `dispose()` on the returned object's userData.
-   * `material`: all of them in one draw with this (see `addStill`).
+   * `material`: all of them in one draw with this (see `addStill`); `light`: by their light copies, where they have such.
    */
-  createStill(things: readonly StillThing[], material?: Material): Object3D {
+  createStill(things: readonly StillThing[], { material, light }: { material?: Material; light?: boolean } = {}): Object3D {
     const group = new Group()
     const merged: BufferGeometry[] = []
     let gone = false
@@ -230,7 +231,11 @@ export class ModelLibrary {
     ).then(() => {
       if (gone) return
       const of = (t: StillThing, cb: (geo: BufferGeometry, scale: number, material: Material) => void) =>
-        this.voxelGeometry(t.model, t.palette, (geo, scale, _key, own) => cb(geo, scale, own))
+        this.withModel(t.model, (model, def) => {
+          if (!light || !def.fish) return this.voxelGeometry(t.model, t.palette, (geo, scale, _key, own) => cb(geo, scale, own))
+          const { geo } = this.geometries.fish(t.model, model, t.palette, def, true)
+          cb(geo, def.scale, this.materials.of(t.model, def, geo))
+        })
       addStill(group, things, merged, of, this.material, material)
     })
     return group
@@ -454,11 +459,12 @@ export class ModelLibrary {
           }
           if (def.made) return madeModel(def)
           if (def.insect) return insectModel(def.insect, def.palette)
+          if (def.fish) return fishModel(def.fish, def.palette)
           if (def.layers) return parseLayers(def.layers, def.palette)
           if (def.plant) return plantModel(def)
           if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
           if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `made`, `insect`, `layers`, `plant`, `sdf`, `mesh` or `url`')
+          throw new Error('needs `made`, `insect`, `fish`, `layers`, `plant`, `sdf`, `mesh` or `url`')
         } catch (e) {
           log.error(`model "${id}":`, e)
           return null

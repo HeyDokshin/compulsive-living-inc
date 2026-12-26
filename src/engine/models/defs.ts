@@ -1,6 +1,7 @@
 import { HARD_SURFACES, type HardSurface } from '../render/hardSurfaces'
 import { z } from 'zod'
 import { CanvasSchema } from './canvas'
+import { FishSchema } from './fish'
 import { InsectSchema } from './insect'
 import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
@@ -119,6 +120,8 @@ export const ModelDefSchema = z.looseObject({
     .optional(),
   /** An insect: hulls, legs, feelers and fur on bones (see insect.ts), drawn so everywhere; as a rig's part it moves by its bones. */
   insect: InsectSchema.optional(),
+  /** A fish or another swimmer: an outline of its species, fins of rays, what is painted on it (see fish.ts), drawn so everywhere. */
+  fish: FishSchema.optional(),
   /** An insect with wings: it is drawn with those of the rig of the same id, sheets (`wing`), standing still too. */
   winged: z.boolean().optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */

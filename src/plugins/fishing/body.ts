@@ -10,9 +10,9 @@ export function fishBody(api: PluginApi, id: string, length: number) {
   const T = api.render.three
   const def = api.registry('models').get(id)
   const layers = def?.layers
-  const x = layers?.[0]?.[0]?.length || 1,
-    y = layers?.length || 1,
-    z = layers?.[0]?.length || 1
+  // (a mod's fish may be one of voxels)
+  const box = def?.fish?.size ?? (layers?.length ? [layers[0]![0]!.length, layers.length, layers[0]!.length] : null)
+  const [x, y, z] = (box ?? [1, 1, 1]) as [number, number, number]
   const body = new T.Group()
   body.name = 'fishing:swimmer'
   const stroke = gait(id)
@@ -25,7 +25,7 @@ export function fishBody(api: PluginApi, id: string, length: number) {
   let disconnect: (() => void) | undefined
   let owned: Mat | undefined
   const fallback: Mesh[] = []
-  if (layers?.length) {
+  if (box) {
     const model = api.render.models.voxel(id, { scale: 1, shadow: false })
     model.scale.set(length / x, height / y, length / x)
     model.position.y = -height * 0.5
@@ -34,11 +34,11 @@ export function fishBody(api: PluginApi, id: string, length: number) {
     const bind = (mesh: Mesh) => {
       if (owned || Array.isArray(mesh.material)) return
       const source = mesh.material
-      // Stock block models use a plain Lambert shader. Keep custom mod hooks intact.
-      const stock = def?.style === 'blocks' && !def.glow && !def.gloss && !def.fabric
-      const material = source.clone()
+      // Ours, and plain voxels, are drawn with one Lambert shader. Keep custom mod hooks intact.
+      const stock = !def?.glow && !def?.fabric && (!!def?.fish || (def?.style === 'blocks' && !def.gloss))
+      const material = def?.fish ? new T.MeshLambertMaterial({ vertexColors: true }) : source.clone()
       const base = stock ? api.render.stylize(material, { waterEffect: { depth: waterDepth } }) : source
-      const sheen = stock ? scaleSheen(T, id, def.palette, wet) : null
+      const sheen = def?.fish ? scaleSheen(wet) : null
       const prepare = base.onBeforeCompile.bind(base)
       const key = base.customProgramCacheKey()
       mesh.receiveShadow = true
@@ -91,10 +91,10 @@ export function fishBody(api: PluginApi, id: string, length: number) {
     disconnect = () => model.removeEventListener('childadded', connect)
     connect()
   } else {
-    // A mod may register a catch with no voxel definition.
+    // A mod may register a catch with neither.
     const mat = api.render.stylize(new T.MeshLambertMaterial({ color: 0x74a5ab }))
     owned = mat
-    api.log?.warn?.('Missing voxel model for swimming fish', id)
+    api.log?.warn?.('Missing model for swimming fish', id)
     for (const [x, w, h, d] of [
       [0.1, 0.8, 0.42, 0.31],
       [-0.4, 0.2, 0.52, 0.08],
@@ -110,7 +110,7 @@ export function fishBody(api: PluginApi, id: string, length: number) {
   return {
     body,
     height,
-    radius: layers?.length ? (length * z) / (2 * x) : length * 0.16,
+    radius: box ? (length * z) / (2 * x) : length * 0.16,
     update(phase: number, speed: number, fade: number, power = 0.047 + Math.min(speed, 1.5) * 0.065, depth = 0, turn = 0) {
       bend.value = turn
       motion.set(phase, power, fade)

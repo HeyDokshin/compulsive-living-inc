@@ -31,8 +31,9 @@ export interface ModelsApi {
    * models — the things of a `mesh` pack share one. Places in world units; `rotX` leans a thing back or forth
    * before it is turned; `paint` shows a thing in one colour, as the shape of one that is not here. `material`: all of
    * them in one draw with this material of yours, by shape and colour alone, each corner with the number of its thing
-   * (attribute `thing`): to move them in the shader. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
-  still(things: readonly StillThing[], opts?: { material?: THREE.Material }): THREE.Object3D
+   * (attribute `thing`): to move them in the shader. `light`: drawn by their light copies (fewer triangles), where they
+   * have such: for a crowd of them. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
+  still(things: readonly StillThing[], opts?: { material?: THREE.Material; light?: boolean }): THREE.Object3D
   /** Many rigs or models (`rig`, `voxel`) that are moved by themselves, drawn together: a draw per material, however many
    * there are. Go on moving them and their parts as before (they must be in the scene): they are only no longer drawn one
    * by one. `paint`: one of them in this one colour. Add the returned object to the scene as it is, unmoved; call
@@ -87,7 +88,7 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   voxel: (id, opts) => game.modelLibrary.createVoxel(id, opts),
   skinned: (view) => (view.userData.skinned as SkinnedAnim | undefined) ?? null,
   instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
-  still: (things, opts) => game.modelLibrary.createStill(things, opts?.material),
+  still: (things, opts) => game.modelLibrary.createStill(things, opts),
   together: (things) => game.modelLibrary.createTogether(things),
   rig: (id, opts) =>
     opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),

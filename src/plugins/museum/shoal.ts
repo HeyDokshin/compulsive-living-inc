@@ -124,7 +124,7 @@ export function shoal(api: PluginApi, fish: readonly FishHere[], now: WaterNow) 
       table.set([f.water.x0, f.water.y0, f.water.z0, 0, f.water.x1, f.water.y1, f.water.z1, 0, ...f.deep, 0], o + 12)
       return { model: f.model, x: 0, y: 0, z: 0, scale: k }
     })
-    drawn = api.render.models.still(things, { material })
+    drawn = api.render.models.still(things, { material, light: true })
     object.add(drawn)
   })
   const object = new T.Group()
