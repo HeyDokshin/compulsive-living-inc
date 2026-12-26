@@ -94,7 +94,7 @@ export default definePlugin({
       const before = state.stars
       state.stars = stars
       if (before >= 0 && stars !== before) {
-        api.ui.notify(t(stars > before ? 'rt.rose' : 'rt.fell', { stars }), { icon: '⭐' })
+        api.ui.notify(t(stars > before ? 'rt.rose' : 'rt.fell', { stars }), { icon: 'star' })
         api.events.emit('rating:changed', { stars, before })
       }
       const mail = api.services.find('mail:box') ?? null

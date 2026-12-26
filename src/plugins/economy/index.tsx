@@ -194,7 +194,7 @@ export default definePlugin({
     api.findRegistry('daily:sections')?.register({
       id: 'economy:wallet',
       order: 50,
-      line: () => ({ icon: '🪙', text: tn('ec.wallet', bells.value) }),
+      line: () => ({ icon: 'coin', text: tn('ec.wallet', bells.value) }),
     })
     api.findRegistry('daily:sections')?.register({
       id: 'economy:market',
@@ -206,8 +206,8 @@ export default definePlugin({
           .filter(([, m]) => m > 1.05)
           .sort((a, b) => b[1] - a[1])
           .slice(0, 3)
-        if (!hot.length) return { icon: '📉', text: t('Сегодня на рынке всё дёшево — может, лучше подождать.') }
-        return { icon: '📈', text: t('Сегодня в цене: {v}.', { v: hot.map(([c, m]) => `${t(c.name).toLowerCase()} ${formatDemand(m)}`).join(', ') }) }
+        if (!hot.length) return { icon: 'chartDown', text: t('Сегодня на рынке всё дёшево — может, лучше подождать.') }
+        return { icon: 'chart', text: t('Сегодня в цене: {v}.', { v: hot.map(([c, m]) => `${t(c.name).toLowerCase()} ${formatDemand(m)}`).join(', ') }) }
       },
     })
 
@@ -216,7 +216,7 @@ export default definePlugin({
     api.placement.mark('sellBox', 'building')
     api
       .findRegistry('minimap:marks')
-      ?.register({ id: 'economy:sell_box', color: '#c98f4a', icon: '📦', label: 'Ящик для продажи', order: 22, minor: true, of: 'sellBox' })
+      ?.register({ id: 'economy:sell_box', color: '#c98f4a', icon: 'box', label: 'Ящик для продажи', order: 22, minor: true, of: 'sellBox' })
     const placeBox = (): Entity | null => {
       // a free ring around it, and not right next to a big building (its door and steps)
       const spec = { building: true, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
@@ -318,9 +318,9 @@ function WalletPill({
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatBells(shown)}</span>
       </ui.Pill>
       {floats.map((f) => (
-        <span key={f.key} class="cl-bells-float" style={{ color: f.amount > 0 ? '#3fa57a' : 'var(--ui-bad)' }}>
+        <span key={f.key} class="cl-bells-float" style={{ color: f.amount > 0 ? '#1d6a45' : 'var(--ui-bad)' }}>
           {f.amount > 0 ? '+' : '−'}
-          {formatBells(Math.abs(f.amount))} 🪙
+          {formatBells(Math.abs(f.amount))} <ui.Icon name="coin" size={18} />
         </span>
       ))}
     </div>

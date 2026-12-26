@@ -135,7 +135,7 @@ export function setupInterior(api: PluginApi, deps: InteriorDeps): void {
   const open = () => {
     if (api.ui.modalOpen.value || api.control.locked) return
     if (deps.room()) api.ui.open('house:interior')
-    else api.ui.toast(t('house.interior.outside'), { icon: '🏠' })
+    else api.ui.toast(t('house.interior.outside'), { icon: 'house' })
   }
   api.input.on(key, open)
   // (the button is redrawn when the player walks in or out; a save made at home loads without a change)
@@ -149,9 +149,7 @@ export function setupInterior(api: PluginApi, deps: InteriorDeps): void {
       inside.value &&
       api.input.device.value !== 'gamepad' && (
         <ui.DockButton title={`${t('house.interior.key')} (${api.input.keyLabel(key)})`} place="interior" onClick={open}>
-          <span data-interior style={{ fontSize: '18px', lineHeight: '24px' }}>
-            🛋️
-          </span>
+          <ui.Icon name="chair" />
         </ui.DockButton>
       ),
     { order: 12 },

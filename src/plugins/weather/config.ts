@@ -5,7 +5,7 @@ export const TypeSchema = z.looseObject({
   id: z.string(),
   tags: z.array(z.string()).optional(),
   name: z.string(),
-  icon: z.string().default('☀️'),
+  icon: z.string().default('sun'),
   night: z.object({ name: z.string(), icon: z.string() }).optional(),
   codes: z.array(z.number()).default([]),
   weights: z.record(z.string(), z.number()).default({}),
