@@ -1,16 +1,16 @@
 /**
  * The phone: a pocket menu (Q, or the button by the clock) with apps for everything the HUD no
  * longer shows — pockets, the map, milestones, tasks, the encyclopedia, prices, the wardrobe…
- * Apps are data (content/phone/phone.apps.json5): an app opens another plugin's window, or a
- * screen of the phone itself. While the phone is out, the quiet parts of the HUD show (bells,
+ * Apps are data (content/phone/phone.apps.json5): an app opens a window — another plugin's, or the
+ * milestones, which are the phone's own. While the phone is out, the quiet parts of the HUD show (bells,
  * leaves, weather). News (`api.ui.notify`: achievements, tasks, letters…) waits behind the bell, on a
  * screen of its own; the button and the bell count the unread ones, and they are read once that
  * screen was looked at. An app can also show only while something waits in it (`waiting`), with the number on
  * its tile: that is how missed balloon gifts and bottles are collected without the console.
  */
-import { registerStrings, definePlugin, t, signal, ui, z, type RegistryEntry } from '@sdk'
-import { Phone, useStyle, type Screen } from './phone'
-import phoneArt from './assets/phone.png'
+import { registerStrings, definePlugin, t, signal, z, type RegistryEntry } from '@sdk'
+import { Milestones } from './milestones'
+import { Phone, PhoneButton, type Screen } from './phone'
 
 registerStrings('en', {
   Телефон: 'Phone',
@@ -18,8 +18,9 @@ registerStrings('en', {
   Вехи: 'Milestones',
   '{n} из {total}': '{n} of {total}',
   'Пока здесь пусто.': 'Nothing here yet.',
-  'до следующей: {n}': 'to the next one: {n}',
-  'все вехи пройдены ✨': 'all milestones reached ✨',
+  'Все пройдены': 'All reached',
+  'К заданиям': 'To the tasks',
+  Открыть: 'Open',
   Задания: 'Tasks',
   Атлас: 'Atlas',
   Энциклопедия: 'Encyclopaedia',
@@ -43,8 +44,6 @@ export interface PhoneApp extends RegistryEntry {
   order: number
   /** Window it opens (hidden when no plugin provides it). */
   window?: string
-  /** Or a screen of the phone. */
-  screen?: Screen
   /** Or something a plugin does (apps registered from code): the phone is put away first. */
   open?: () => void
   /** How many things wait in it (apps registered from code): the number shows on its tile, and with
@@ -67,7 +66,6 @@ const AppSchema = z.object({
   color: z.string().default('#e8e2d6'),
   order: z.number().default(100),
   window: z.string().optional(),
-  screen: z.enum(['milestones']).optional(),
   open: z.custom<() => void>((f) => typeof f === 'function').optional(),
   waiting: z.custom<() => number>((f) => typeof f === 'function').optional(),
 })
@@ -79,7 +77,6 @@ export default definePlugin({
   optionalDependsOn: ['economy', 'quests'],
 
   setup(api) {
-    useStyle()
     const apps = api.createRegistry<PhoneApp>('phone:apps', AppSchema)
     const screen = signal<Screen>('home')
     const key = api.input.action('open', ['KeyQ', 'Pad6'], 'Телефон')
@@ -97,7 +94,7 @@ export default definePlugin({
       get title() {
         return t('Телефон')
       },
-      bare: true,
+      sheet: 'narrow',
       align: 'left',
       onBack: () => {
         if (screen.value === 'home') return false
@@ -106,38 +103,13 @@ export default definePlugin({
       },
       component: () => <Phone api={api} apps={apps} screen={screen} />,
     })
-    // the HUD shows its quiet parts while the phone is out
+    api.ui.window({ id: 'phone:milestones', title: 'Вехи', sheet: 'full', component: () => <Milestones api={api} /> })
+    // the HUD shows its quiet parts beside the phone while it is out
     api.events.on('ui:opened', ({ id }) => void (api.ui.peek.value = id === WINDOW))
     api.events.on('ui:closed', ({ id }) => {
       if (id !== WINDOW) return
       api.ui.peek.value = false
     })
-    // the phone itself, leaning in the top left corner in a glass frame
-    api.ui.slot(
-      'hud.topLeft',
-      () => (
-        <PhoneButton
-          title={`${t('Телефон')} (${api.input.keyLabel('phone:open')})`}
-          unread={api.ui.notices.value.filter((n) => !n.read).length}
-          onClick={open}
-        />
-      ),
-      { order: 0 },
-    )
+    api.ui.slot('hud.topLeft', () => <PhoneButton api={api} title={`${t('Телефон')} (${api.input.keyLabel('phone:open')})`} onClick={open} />, { order: 0 })
   },
 })
-
-function PhoneButton({ title, unread, onClick }: { title: string; unread: number; onClick: () => void }) {
-  const glass = ui.useGlass()
-  const label = unread ? `${title}: ${t('новых уведомлений')} — ${unread}` : title
-  return (
-    <button type="button" class="cl-phone-button" title={label} aria-label={label} data-unread={unread || undefined} onClick={onClick}>
-      <span class="cl-phonebtn-body cl-lg" ref={glass}>
-        <span class="cl-phonebtn-shot">
-          <img src={phoneArt} alt="" />
-        </span>
-      </span>
-      {unread > 0 && <span class="cl-phonebtn-badge">{unread > 99 ? '99+' : unread}</span>}
-    </button>
-  )
-}
