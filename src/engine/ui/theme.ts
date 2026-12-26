@@ -179,6 +179,10 @@ export const UI_CSS = /* css */ `
 
 .cl-toasts { position: absolute; top: var(--cl-toast-top, max(24px, env(safe-area-inset-top))); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column;
   gap: 16px; align-items: center; width: max-content; max-width: min(460px, calc(100% - 32px)); pointer-events: none; }
+/* over a window that takes the whole width: beside what can be done, off its tabs and rows */
+@media (min-width: 1200px) and (min-height: 541px) {
+  .cl-ui:has(.cl-sheet-stand:not([data-align])) .cl-toasts { top: auto; bottom: 14px; left: auto; right: 28px; transform: none; flex-direction: column-reverse; align-items: flex-end; max-width: 340px; }
+}
 /* a toast is of the HUD: a drop of the same glass, its picture on a drop of light */
 .cl-toast { border-radius: 27px; min-height: 48px; padding: 8px 22px; font-size: 17px; line-height: 1.25; max-width: 100%; display: flex; gap: 12px; align-items: center; animation: cl-toast-in .34s var(--ui-spring); }
 .cl-toast:has(.cl-toast-icon) { padding: 6px 22px 6px 6px; }

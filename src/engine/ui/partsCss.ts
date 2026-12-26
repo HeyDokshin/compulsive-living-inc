@@ -39,6 +39,22 @@ export const PARTS_CSS = /* css */ `
 .cl-look > .cl-look-thing > .cl-painted { width: auto; aspect-ratio: 1; max-width: 100%; max-height: 340px; border-radius: 34px; }
 .cl-look > .cl-look-thing > .cl-painted img { width: 84%; height: 84%; }
 
+/* a low window: what is to be pressed stays in sight, the picture and the cells are smaller */
+@media (min-width: 761px) and (min-height: 541px) and (max-height: 700px) {
+  .cl-look:has(> .cl-look-more) { gap: 2px; padding: 8px 16px 10px; }
+  .cl-look:has(> .cl-look-more) > .cl-look-thing { min-height: 76px; }
+  .cl-look:has(> .cl-look-more) > h2 { font-size: 22px; }
+  .cl-look:has(> .cl-look-more) > p { margin-top: 2px; font-size: 14px; line-height: 1.3; }
+  .cl-look-more { gap: 7px; padding-top: 6px; }
+  .cl-look .cl-choice { gap: 4px; }
+  .cl-look .cl-swatch { width: 34px; height: 34px; }
+  .cl-look .cl-need { padding: 5px 10px 6px; border-radius: 16px; }
+  .cl-look .cl-need-icon { height: 34px; }
+  .cl-look .cl-need-icon img { width: 34px; height: 34px; }
+  .cl-look .cl-stepper { padding: 4px; }
+  .cl-look .cl-stepper button { width: 36px; height: 36px; }
+}
+
 /* a thing turned about by hand */
 .cl-turn { position: absolute; inset: 0; container-type: size; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .cl-turn:active { cursor: grabbing; }
@@ -61,6 +77,8 @@ export const PARTS_CSS = /* css */ `
 .cl-pane-cells { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); align-content: start; gap: 9px; padding: 8px 14px 18px; }
 .cl-pane-cells .cl-slotbox { width: 100%; height: auto; aspect-ratio: 1; }
 .cl-pane-cells .cl-slotbox img { width: 78%; height: 78%; }
+/* (the name of the one chosen is said at the head of the sheet; under a cell at the edge it would be cut) */
+.cl-pane-cells .cl-slotbox::before { display: none; }
 .cl-frame-in:has(> .cl-pane-cells) { display: flex; flex-direction: column; }
 
 /* prices of the last days, as bars */

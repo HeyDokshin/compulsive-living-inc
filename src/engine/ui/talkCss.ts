@@ -40,7 +40,7 @@ export const TALK_CSS = /* css */ `
 
 /* what goes with the words: things, papers (they hold the sheet open: the words need no room kept for more of them) */
 [data-align='bottom'] > .cl-sheet .cl-dialogue:has(> :is(.cl-talk-under, .cl-errand)) { min-height: 0; }
-.cl-talk-under { display: flex; flex-direction: column; gap: 8px; max-height: min(290px, calc(36 * var(--ui-vh))); margin: 12px -10px 0; padding: 4px 10px 10px; overflow: auto; font-size: 16px; line-height: 1.3; animation-name: cl-fade-top, cl-fade-bottom; }
+.cl-talk-under { display: flex; flex-direction: column; gap: 8px; max-height: min(290px, calc(36 * var(--ui-vh))); margin: 12px -10px -14px; padding: 4px 10px 24px; overflow: auto; font-size: 16px; line-height: 1.3; animation-name: cl-fade-top, cl-fade-bottom; }
 .cl-talk-under > * { flex: none; }
 .cl-talk-under .cl-grid { justify-content: start; width: auto; }
 .cl-talk-under .cl-tile { min-height: 96px; padding: 8px 10px 9px; font-size: 15px; }
