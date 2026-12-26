@@ -1,7 +1,7 @@
 // The island office: a hall of its own (models/hall.glb, made by tools/models/house_glb.mjs). Its longest side
 // (the height) is 67.2 voxels at 1/8: 8.4 blocks, so its door opening is 1.68 — 120 % of the player.
 [
-  { id: 'administration:office', scale: 0.125, mesh: { file: 'administration:hall', node: 'house', lod: 'house_lod', size: 67.2 }, lights: [{ at: [26.8, 10.0, 46.0], color: '#ffb469', intensity: 1.3, reach: 5 }] },
+  { id: 'administration:office', scale: 0.125, mesh: { file: 'administration:hall', node: 'house', lod: 'house_lod', size: 67.2 }, cut: { door: { outline: [[-2.8, 4.6], [1.42, 4.6], [1.42, 16], [-2.8, 16]], from: 9.3, to: 10.75, hinge: [-2.8, 0, 10], open: [0, 1.25, 0], hole: { deep: 7, wall: '#d9bf98', floor: '#8a5f3e', glow: 0.5, mouth: [[-2.8, 4.6], [5.87, 4.6], [5.87, 16], [-2.8, 16]] } }, door2: { outline: [[1.42, 4.6], [5.87, 4.6], [5.87, 16], [1.42, 16]], from: 9.3, to: 10.75, hinge: [5.87, 0, 10], open: [0, -1.25, 0] } }, lights: [{ at: [26.8, 10.0, 46.0], color: '#ffb469', intensity: 1.3, reach: 5 }] },
   {
     id: 'administration:signboard', scale: 0.0625,
     palette: {w:'#8f5e38',k:'#3c3a40',c:'#f4e8cc',t:'#f4e8cc'},

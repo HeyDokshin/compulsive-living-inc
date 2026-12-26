@@ -46,7 +46,9 @@ export const Config = z.object({
   stairsTop: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#d8a878' }),
   stairsRail: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#b98655' }),
   /** Seconds to walk over a cell of stairs; how far up or down them one comes into a room (cells). */
-  stairPace: z.number().min(0.1).max(2).default(0.34).meta({ label: 'stairs (s/cell)', step: 0.02 }),
+  stairPace: z.number().min(0.1).max(2).default(0.44).meta({ label: 'stairs (s/cell)', step: 0.02 }),
+  /** Seconds to get going on them. */
+  stairEase: z.number().min(0.01).max(1).default(0.12).meta({ label: 'stairs: setting off (s)', step: 0.01 }),
   stairArrive: z.number().min(0.5).max(6).default(2.2).meta({ label: 'arrive on the stairs', step: 0.1 }),
   /** How briskly the legs go on them (`biped.speed`, 1 = walking). */
   stairLegs: z.number().min(0).max(2).default(0.9).meta({ step: 0.05 }),
@@ -69,6 +71,8 @@ export const Config = z.object({
   boxDoorRings: z.number().min(0).max(0.95).default(0.5).meta({ label: 'mailbox door, goes on swinging', step: 0.05 }),
   flagBeats: z.number().min(0.2).max(6).default(1.8).meta({ label: 'mailbox flag, swings a second', step: 0.1 }),
   flagRings: z.number().min(0).max(0.95).default(0.65).meta({ label: 'mailbox flag, goes on swinging', step: 0.05 }),
+  /** While an island loads its house is made ready to be drawn, for the first visit. */
+  rehearse: z.boolean().default(true).meta({ label: 'made ready while loading' }),
   /** Furniture put in the room the first time you come home. */
   starter: z.array(z.object({ piece: z.string(), variant: z.string(), dx: z.number(), dz: z.number() })).default([
     { piece: 'decor:bed', variant: 'mint', dx: -2, dz: -2 },

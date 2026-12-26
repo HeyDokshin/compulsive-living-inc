@@ -353,10 +353,11 @@ export class UiHost {
 
   /**
    * Veil the screen for a loading (a soft circle closes over it, the place's name in the middle).
-   * Resolves once the screen is covered; call `unveil` when the new place is ready.
+   * Resolves once the screen is covered; call `unveil` when the new place is ready. `after`: it starts so much later (ms).
    */
-  veil(title: string, icon: string, ms: number): Promise<void> {
+  async veil(title: string, icon: string, ms: number, after = 0): Promise<void> {
     this.close()
+    if (after > 0) await new Promise((resolve) => window.setTimeout(resolve, after))
     this.loading.value = { title, icon, key: ++this.counter, leaving: false, ms }
     return new Promise((resolve) => window.setTimeout(resolve, ms))
   }

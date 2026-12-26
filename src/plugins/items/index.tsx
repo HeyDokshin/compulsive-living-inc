@@ -41,6 +41,7 @@ import {
 import { AsideConfig, setupAside } from './aside'
 import { setupGround, TossConfig, type TossOptions } from './ground'
 import { setupHeldViews } from './heldView'
+import { readyDrops } from './ready'
 import { DockTools, HeldHud, Pockets } from './pockets'
 import { scatterShells } from './shells'
 import grid from './assets/grid.svg'
@@ -144,7 +145,7 @@ export interface InventoryService {
   readonly version: ReadonlySignal<number>
 }
 
-/** What furniture not yet set out looks like (`ItemDef.ground.parcel`). */
+/** What furniture not yet set out looks like on the ground (`ItemDef.ground.parcel`). */
 const PARCEL = 'items:parcel'
 
 const Kit = z.array(z.object({ id: z.string(), count: z.number().int().min(1) }))
@@ -175,8 +176,10 @@ const Config = z.object({
   heldScale: z.number().min(0.2).max(3).default(1.2).meta({ label: 'held item scale', step: 0.05 }),
   /** Things that aren't tools and don't say how big they are held, times `heldScale`. */
   smallScale: z.number().min(0.1).max(2).default(0.45).meta({ label: 'held small things', step: 0.05 }),
-  /** A parcel in the hands, times `heldScale` (it is half a block wide at 1). */
-  parcelScale: z.number().min(0.2).max(2).default(0.7).meta({ label: 'held parcel scale', step: 0.05 }),
+  /** What is set out somewhere (furniture) is carried as a small copy of itself: at most this long, wide and high (blocks). */
+  heldPiece: z.number().min(0.1).max(2).default(0.44).meta({ label: 'held furniture, at most', step: 0.02 }),
+  /** …and this far over the palm. */
+  heldPieceLift: z.number().min(0).max(0.3).default(0.04).meta({ label: 'held furniture, over the palm', step: 0.01 }),
   /** Seconds a thing in the hand takes to turn (to work with it, to be shown). */
   heldTurn: z.number().min(0.01).max(1).default(0.12).meta({ label: 'held turn (s)', step: 0.01 }),
   /** Tilt that stands a thing upright in a raised hand: on a skinned character, on a rig. */
@@ -199,7 +202,7 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const items = api.registry('items')
-    /** The model seen on the ground and in the hands: the item's own, or a parcel for things set out somewhere. */
+    /** The model seen on the ground: the item's own, or a parcel for things set out somewhere. */
     const shownModel = (id: string) => {
       const def = items.get(id)
       return def?.ground?.parcel ? PARCEL : def?.model
@@ -551,7 +554,8 @@ export default definePlugin({
       run: ([tag]) => (tag ? items.tagged(tag) : items.all()).map((i) => `${i.id.padEnd(22)} ${i.name}  ×${i.stack}`).join('\n'),
     })
 
-    setupHeldViews(api, cfg, shownModel, PARCEL)
+    setupHeldViews(api, cfg)
+    readyDrops(api, cfg.startingKit, shownModel, PARCEL)
     setupAside(api, cfg.aside)
   },
 

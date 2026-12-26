@@ -30,6 +30,9 @@ export function setHardSurfaceAttributes(
     )
 }
 
+/** The relief of a surface is worked out along one line, towards the light: the sun, and so much of the sky overhead. */
+const RELIEF_SKY = 0.5
+
 /** A fire is its own light, whatever falls on it. */
 const FIRE_LIGHT = `#include <emissivemap_fragment>
         if (vHardSurface > 20.5) {
@@ -95,7 +98,8 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         ${made ? SHEEN_GLSL + HARD_GLOSS_GLSL : ''}
         // the thing without the relief of what it is made of: snow lies on that (surfaceWeather.ts)
         vec3 surfaceBare;
-        #define SNOW_LIES_ON surfaceBare`,
+        #define SNOW_LIES_ON surfaceBare
+        #define RELIEF_SKY ${RELIEF_SKY.toFixed(2)}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -113,19 +117,42 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         float surfaceSeam = 0.0;
         vec2 surfaceSeamD = vec2(0.0);`
         }
-        // here, then a pixel over and a pixel up: how its height changes there (worked out, not taken from the neighbours:
-        // those come in squares of four). One call in a loop: three of them would be the whole of every surface three times
-        vec2 surfaceHere = vec2(0.0), surfaceRise = vec2(0.0);
-        float surfaceBareness = 0.0;
-        int surfaceLooks = vHardSurface < 0.5 ? 0 : surfacePx < 0.6 ? 3 : 1;
+        // here, then a pixel nearer to the light: how its height changes that way is what the light shows of it (worked
+        // out, not taken from the neighbours: those come in squares of four). One call in a loop: two of them would be the whole
+        // of every surface twice
+        vec2 surfaceHere = vec2(0.0);
+        float surfaceBareness = 0.0, surfaceSlope = 0.0;
+        vec3 surfaceLit = vec3(0.0), surfaceStep = vec3(0.0);
+        float surfaceStepSeam = 0.0;
+        int surfaceLooks = vHardSurface < 0.5 ? 0 : 1;
+        if (vHardSurface > 0.5 && surfacePx < 0.6) {
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+          #ifdef FLAT_SHADED
+            vec3 faceN = normalize(cross(sx, sy));
+          #else
+            vec3 faceN = normalize(vNormal);
+          #endif
+          vec3 rx = cross(sy, faceN), ry = cross(faceN, sx);
+          float det = dot(sx, rx);
+          vec3 toLight = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * RELIEF_SKY;
+          #if NUM_DIR_LIGHTS > 0
+            toLight += directionalLights[0].direction;
+          #endif
+          toLight -= faceN * dot(toLight, faceN);
+          float along = length(toLight);
+          if (abs(det) > 1e-10 && along > 0.01) {
+            surfaceLit = toLight / along;
+            vec2 over = vec2(dot(surfaceLit, rx), dot(surfaceLit, ry)) * (max(length(sx), length(sy)) / det);
+            surfaceStep = surfaceDx * over.x + surfaceDy * over.y;
+            surfaceStepSeam = dot(surfaceSeamD, over);
+            surfaceLooks = 2;
+          }
+        }
         for (int look = 0; look < surfaceLooks; look++) {
           hardTone = look == 0;
-          vec3 lookAt = vSurfacePos + (look == 1 ? surfaceDx : look == 2 ? surfaceDy : vec3(0.0));
-          float lookSeam = surfaceSeam + (look == 1 ? surfaceSeamD.x : look == 2 ? surfaceSeamD.y : 0.0);
-          vec2 found = hardSurfaceDetail(lookAt, surfaceN, vHardSurface, surfaceEdge, lookSeam, surfacePx);
+          vec2 found = hardSurfaceDetail(look == 0 ? vSurfacePos : vSurfacePos + surfaceStep, surfaceN, vHardSurface, surfaceEdge, look == 0 ? surfaceSeam : surfaceSeam + surfaceStepSeam, surfacePx);
           if (look == 0) { surfaceHere = found; surfaceBareness = hardBare; }
-          else if (look == 1) surfaceRise.x = found.y - surfaceHere.y;
-          else surfaceRise.y = found.y - surfaceHere.y;
+          else surfaceSlope = (found.y - surfaceHere.y) / max(surfacePx, 1e-5); // (a face of one point has no pixel size: 0 / 0 blackens the picture)
         }
         ${made ? 'diffuseColor.rgb = mix(diffuseColor.rgb, WORN_THROUGH(vHardSurface), surfaceBareness);' : ''}
         diffuseColor.rgb *= max(0.0, 1.0 + surfaceHere.x);`,
@@ -133,15 +160,8 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
       .replace(
         '#include <emissivemap_fragment>',
         `surfaceBare = normal;
-        if (vHardSurface > 0.5 && surfacePx < 0.6) {
-          // its relief in the light
-          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
-          float unit = max(length(sx), length(sy)) / max(surfacePx, 1e-5);
-          vec3 rx = cross(sy, normal), ry = cross(normal, sx);
-          float det = dot(sx, rx);
-          vec3 grad = sign(det) * unit * (surfaceRise.x * rx + surfaceRise.y * ry);
-          if (abs(det) > 1e-10) normal = normalize(abs(det) * normal - grad * (1.0 - smoothstep(0.35, 0.6, surfacePx)));
-        }
+        // its relief in the light
+        if (surfaceLooks == 2) normal = normalize(normal - surfaceLit * (surfaceSlope * (1.0 - smoothstep(0.35, 0.6, surfacePx))));
         ${made ? FIRE_LIGHT : '#include <emissivemap_fragment>'}`,
       )
       .replace('#include <lights_fragment_end>', made ? glossLight('hardGloss(vHardSurface)') : '#include <lights_fragment_end>')

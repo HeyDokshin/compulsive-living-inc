@@ -3,6 +3,10 @@
  * (`HdrFX`), at what resolution, and the switch from one to another when the config changes.
  */
 import { readyWingShadow } from './depthKinds'
+import type { EntityRenderer } from './EntityRenderer'
+import { Rehearsal, REHEARSED } from './Rehearsal'
+import type { SceneLighting } from './SceneLighting'
+import type { ModelLibrary } from '../models/ModelLibrary'
 import type { SceneUniforms } from './SceneUniforms'
 import {
   ACESFilmicToneMapping,
@@ -211,6 +215,18 @@ export class Resolution {
   }
 }
 
+/** Runs `draw` with the target set that the pipeline draws the scene into. */
+export function intoPicture(host: PipelineHost, renderer: WebGLRenderer, draw: () => void): void {
+  const target = renderer.getRenderTarget()
+  if (host.pipeline === 'hdr' && host.hdr) renderer.setRenderTarget(host.hdr.sceneTarget)
+  else if (host.pipeline === 'classic' && host.postfx) renderer.setRenderTarget(host.postfx.sceneTarget)
+  try {
+    draw()
+  } finally {
+    renderer.setRenderTarget(target)
+  }
+}
+
 /**
  * Compile the scene's materials now (in the background where the browser can), for the target the pipeline draws the
  * scene into: on the `island` of all there is in it, once the models of what stands there have loaded, what is hidden
@@ -228,19 +244,53 @@ export async function compileScene(
 ): Promise<void> {
   const late = new Promise<void>((done) => setTimeout(done, maxWait * 1000))
   if (island) await Promise.race([island.prepare(), late]).catch((e: unknown) => log.warn('models of the island:', e))
-  const target = renderer.getRenderTarget()
-  if (host.pipeline === 'hdr' && host.hdr) renderer.setRenderTarget(host.hdr.sceneTarget)
-  else if (host.pipeline === 'classic' && host.postfx) renderer.setRenderTarget(host.postfx.sceneTarget)
   try {
+    let ready: Promise<unknown> = Promise.resolve()
     // (three goes over all of what it is given, shown or not; the lights are the scene's)
     const shown = { traverse: (fn: (o: Object3D) => void) => scene.traverseVisible(fn), traverseVisible: () => {} }
-    if (island) readyWingShadow(renderer, scene, camera)
-    const ready = island ? renderer.compileAsync(scene, camera) : renderer.compileAsync(only ?? (shown as unknown as Object3D), camera, scene)
-    renderer.setRenderTarget(target)
+    intoPicture(host, renderer, () => {
+      if (island) readyWingShadow(renderer, scene, camera)
+      ready = island ? renderer.compileAsync(scene, camera) : renderer.compileAsync(only ?? (shown as unknown as Object3D), camera, scene)
+    })
     keepPrograms(renderer)
     await Promise.race([ready, late])
   } catch (e) {
-    renderer.setRenderTarget(target)
     log.warn('shader warm-up:', e) // (they are compiled when first drawn then)
   }
+}
+
+/** Rehearsals of rooms (see `Rehearsal`), for the picture as it is drawn now. */
+export function rehearsalOf(
+  host: PipelineHost & { readonly chunks: object; readonly island: object; readonly held: boolean; readonly entityRenderer: Pick<EntityRenderer, 'batches'> },
+  renderer: WebGLRenderer,
+  scene: Scene,
+  camera: () => IsoCamera['camera'],
+  lighting: Pick<SceneLighting, 'asIndoors'>,
+  library: Pick<ModelLibrary, 'settled'>,
+): Rehearsal {
+  return new Rehearsal({
+    renderer,
+    scene,
+    camera,
+    indoors: (draw) => lighting.asIndoors(() => intoPicture(host, renderer, draw)),
+    idle: () => host.chunks === host.island && !host.held && !document.hidden,
+    draw: (things) => {
+      const eye = camera()
+      const [mask, auto] = [eye.layers.mask, renderer.shadowMap.autoUpdate]
+      // (the lamps are seen on that layer too: see `asIndoors`)
+      eye.layers.set(REHEARSED)
+      renderer.shadowMap.autoUpdate = false
+      for (const o of things) o.layers.set(REHEARSED)
+      scene.add(...things)
+      try {
+        renderer.render(scene, eye)
+      } finally {
+        scene.remove(...things)
+        eye.layers.mask = mask
+        renderer.shadowMap.autoUpdate = auto
+      }
+    },
+    batched: (spec) => host.entityRenderer.batches.meshesOf(spec),
+    loaded: () => library.settled(),
+  })
 }

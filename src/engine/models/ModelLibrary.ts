@@ -18,10 +18,11 @@ import { leafShadow } from './leafMaterial'
 import { aFewAtATime, fishModel } from './fishMesh'
 import { insectModel, insectOnBones } from './insectMesh'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
-import { addStill, sortedMesh, type StillThing } from './still'
+import { addStill, shadedMesh, sortedMesh, type StillThing } from './still'
 import { paintKey } from './paintMaterial'
 import { drawTogether, type TogetherThing } from './together'
 import type { DrawingDef } from './drawings'
+import { CutModels } from './CutModels'
 import { FaceAtlas } from './FaceAtlas'
 import { madeModel, MadeModels, type MadePiece } from './MadeModels'
 import { ModelFabrics } from './ModelFabrics'
@@ -29,19 +30,13 @@ import { ModelGeometries, plantModel } from './ModelGeometries'
 import { ModelMaterials } from './ModelMaterials'
 import { ModelSpots } from './modelSpots'
 import { chimneysFor, lampsFor, leafKey, placeMatrices, resolveColors } from './modelGeometry'
-import { PLUSH_LOOK, type CharacterLook, type FaceSlot, type ModelLamp, type ModelSpot, type Pattern } from './modelTypes'
+import { PLUSH_LOOK, type CharacterLook, type Copy, type FaceSlot, type ModelLamp, type ModelSpot, type Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
 
 export type { CharacterLook, FaceSlot, ModelLamp, ModelSpot } from './modelTypes'
 export { surfaceFor } from './thingMesh'
 
 const log = createLogger('models')
-
-/** Another geometry of the same thing. */
-export interface Copy {
-  geo: BufferGeometry
-  key: string
-}
 
 /**
  * Turns `models` / `rigs` registry entries into three.js objects.
@@ -69,6 +64,7 @@ export class ModelLibrary {
   /** The pictures on made things (`drawings`), all in one. */
   private readonly atlas: FaceAtlas
   private readonly made: MadeModels
+  private readonly cut = new CutModels()
   /** What a plain thing is drawn with. */
   get material(): Material {
     return this.materials.plain
@@ -117,6 +113,7 @@ export class ModelLibrary {
     this.geometries.clear()
     this.round.clear()
     this.made.clear()
+    this.cut.clear()
     this.atlas.clear()
     this.materials.clear()
     for (const mm of this.meshModels.values()) {
@@ -142,10 +139,22 @@ export class ModelLibrary {
     this.fabrics = null
   }
 
-  /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
+  /** Is this piece cut out of the model only once it turns? */
+  cuts = (id: string, part: string): boolean => this.cut.has(this.defOf(id), part)
+
+  /** A single voxel model, scaled to world units. Empty group first if it is still loading. `turned`: pieces of it that turn apart. */
   createVoxel(
     id: string,
-    opts: { scale?: number; palette?: Record<string, string>; finish?: Finish; pattern?: Pattern; shadow?: boolean; weather?: boolean; far?: boolean } = {},
+    opts: {
+      scale?: number
+      palette?: Record<string, string>
+      finish?: Finish
+      pattern?: Pattern
+      shadow?: boolean
+      weather?: boolean
+      far?: boolean
+      turned?: readonly string[]
+    } = {},
   ): Object3D {
     const group = new Group()
     group.name = id
@@ -154,15 +163,17 @@ export class ModelLibrary {
       if (def.winged) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow, bones: false }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
-      const o = def.made
+      const whole = def.made
         ? this.made.object(id, def, pivot, opts, opts.far)
         : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish, opts.far)
-      if (!o) return
+      if (!whole) return
+      const o = opts.turned ? this.cut.apart(def, whole, opts.turned, this.materials.glow) : whole
+      group.userData.dispose = o.userData.dispose
       o.scale.setScalar(s)
       o.traverse((part) => {
         if (!(part instanceof Mesh)) return
         if (opts.shadow === false) part.castShadow = false
-        if (opts.weather) part.material = weathered(this.uniforms, part.material as Material)
+        if (opts.weather && !part.userData.dry) part.material = weathered(this.uniforms, part.material as Material)
       })
       group.add(o)
     })
@@ -584,11 +595,6 @@ export class ModelLibrary {
     const { geo } = far && def.fish ? this.geometries.fish(id, model, palette, def, true) : this.geometries.of(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
     const material = this.materials.of(id, def, geo, pattern, palette)
-    const mesh = new Mesh(geo, this.materials.finishes.get(material, finish))
-    const shadow = leafShadow(material)
-    if (shadow) mesh.customDepthMaterial = shadow
-    mesh.castShadow = !geo.userData.map && !(mesh.material as Material).transparent
-    mesh.receiveShadow = true
-    return mesh
+    return shadedMesh(geo, this.materials.finishes.get(material, finish), leafShadow(material))
   }
 }

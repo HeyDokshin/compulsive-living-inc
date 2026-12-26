@@ -87,7 +87,7 @@ The game picks up every folder in `src/plugins/` that has an `index.ts` or `inde
 | Land and nature | `terrain` `water` `boulders` `nature` `flora` `meadow` `garden` `farm` `weeds` `trails` `landscaping` `decking` `piers` `drifts` |
 | Sky and seasons | `weather` `sky` `night` `seasons` `snow` `puffs` `motes` `ambience` |
 | Finding things | `fishing` `bugs` `minerals` `treasure` `bottles` `balloons` `collection` `museum` |
-| Home and making | `decor` `house` `rooms` `crafting` `workshops` `kitchen` `patterns` |
+| Home and making | `decor` `house` `doors` `rooms` `crafting` `workshops` `kitchen` `patterns` |
 | Trade and mail | `economy` `shop` `mail` |
 | Neighbours and stories | `villagers` `stories` `visitors` `scenes` `cutscene` `faces` `voices` `quests` `lighthouse` `onboarding` `administration` |
 | Events and trips | `events` `festivals` `projects` `expeditions` `daily` `rating` |

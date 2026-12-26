@@ -92,11 +92,13 @@ export class RoomTransit {
     let veiled = false
     try {
       const room = id ? this.rooms.get(id) : null
+      const wait = this.game.hooks.run('interior:way', 0, { actor, to: id })
       veiled = true
       await this.game.ui.veil(
         id ? t(room?.name ?? 'Помещение') : this.game.sessions.session.name || t('Остров'),
         id ? (room?.icon ?? '🚪') : '🏝️',
         c.veilIn * 1000,
+        wait * 1000,
       )
       this.game.renderer.held = true
       if (id) {

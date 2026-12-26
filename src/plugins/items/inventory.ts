@@ -128,6 +128,11 @@ export function heldItem(inv: Inventory): string | null {
   return inv.equipped === null ? null : (inv.slots[inv.equipped]?.id ?? null)
 }
 
+/** Is what was in the hand, from this pocket, there still: put away, not dropped, eaten or given? */
+export function stillHas(inv: Inventory, slot: number | null | undefined, id: string | null): boolean {
+  return id === null || (typeof slot === 'number' && inv.slots[slot]?.id === id)
+}
+
 function clearSlot(inv: Inventory, i: number): void {
   inv.slots[i] = null
   if (inv.equipped === i) inv.equipped = null

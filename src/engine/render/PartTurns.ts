@@ -16,16 +16,25 @@ export class PartTurns {
     return this.byEntity.has(e)
   }
 
-  /** Radians round the thing's own x, y and z; kept until changed. */
-  set(e: Entity, part: string, x: number, y: number, z: number): void {
+  /** The parts of it that were turned. */
+  of(e: Entity): string[] | undefined {
+    const parts = this.byEntity.get(e)
+    return parts && [...parts.keys()]
+  }
+
+  /** Radians round the thing's own x, y and z; kept until changed. True: this part had not been turned before. */
+  set(e: Entity, part: string, x: number, y: number, z: number): boolean {
     let parts = this.byEntity.get(e)
     if (!parts) this.byEntity.set(e, (parts = new Map()))
     const t = parts.get(part)
-    if (t) {
-      t.x = x
-      t.y = y
-      t.z = z
-    } else parts.set(part, { x, y, z })
+    if (!t) {
+      parts.set(part, { x, y, z })
+      return true
+    }
+    t.x = x
+    t.y = y
+    t.z = z
+    return false
   }
 
   forget(e: Entity): void {
@@ -36,6 +45,13 @@ export class PartTurns {
   apply(e: Entity, view: Object3D): void {
     const parts = this.byEntity.get(e)
     if (!parts) return
-    for (const [name, t] of parts) view.getObjectByName(name)?.rotation.set(t.x, t.y, t.z)
+    for (const [name, t] of parts) {
+      const part = view.getObjectByName(name)
+      if (!part) continue
+      // (some are many that swing each about its own hinge: shutters)
+      const swing = part.userData.turned as ((angle: number) => void) | undefined
+      if (swing) swing(t.y)
+      else part.rotation.set(t.x, t.y, t.z)
+    }
   }
 }

@@ -1,7 +1,13 @@
 /** What the model library hands out besides objects: lamps, drawn faces, the look of round characters. */
-import type { Mesh, Object3D, Texture } from 'three'
+import type { BufferGeometry, Mesh, Object3D, Texture } from 'three'
 import type { ModelSpec } from '../types'
 import type { ModelDef } from './defs'
+
+/** Another geometry of the same thing. */
+export interface Copy {
+  geo: BufferGeometry
+  key: string
+}
 
 /** A rare pattern over a model (see ModelSpec.pattern). */
 export type Pattern = NonNullable<ModelSpec['pattern']>

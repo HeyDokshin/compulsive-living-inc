@@ -102,6 +102,7 @@ export default definePlugin({
 | `api.fx.burst(id, at, { color, amount, scale })` | частицы из реестра `particles` |
 | `api.time.now()` / `hour` / `sunHour` (час света: как если бы солнце вставало в 6 и садилось в 18 — для звёзд, светлячков, красок заката) / `season` / `seasonOn(dayIndex)` (сезон любого дня: для вчерашнего и пропущенных, `season` — сегодняшний) / `dayIndex` / `shift(ms)` | часы игры; события `time:hour`, `time:day` (`catchUp` для пропущенных дней), `time:season` |
 | хук `light:adjust` | поправить свет каждый кадр (погода) |
+| хук `interior:way` | кто-то входит в комнату (`to`) или выходит (`null`): сколько секунд видно дорогу до занавеса. Плагин `doors` за это время распахивает дверь; сервис `doors:way` (`pass(building)`) открывает её для соседа и отвечает, через сколько секунд она открыта (0 — двери нет или её не видно): столько сосед ждёт у порога |
 | `api.content` | контент как данные: `registries()`, `schema(name)`, `get`, `without(name, id, mod)`, `check(name, entry)` — для редакторов |
 | `api.mods` | моды игрока: `list`, `create`, `read`, `write` (сразу в игре), `exportZip` |
 | слот `menu` | кнопка в Esc-меню (`api.ui.slot('menu', …)`) |

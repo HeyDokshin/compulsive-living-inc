@@ -17,7 +17,7 @@ import { DebugHelpers } from './DebugHelpers'
 import { DrawnGround } from './DrawnGround'
 import { GroundCover } from './GroundCover'
 import { IslandHills } from './IslandHills'
-import { LitZones } from './litZones'
+import { LIT_MARGIN, LitZones } from './litZones'
 import { WaterMaps } from './WaterMaps'
 import { advanceSwell } from './waterLight'
 import { WeatherLight } from './WeatherLight'
@@ -29,7 +29,7 @@ import { IslandSky } from './frameSky'
 import type { HdrFX } from './HdrFX'
 import { HudGlass } from './HudGlass'
 import { FrameGovernor } from './frameGovernor'
-import { applyPipeline, canvasAntialias, compileScene, pipelineFor, Resolution, type Pipeline } from './framePipeline'
+import { applyPipeline, canvasAntialias, compileScene, pipelineFor, rehearsalOf, Resolution, type Pipeline } from './framePipeline'
 import { GpuStats } from './gpuStats'
 import { aimCull, inView, rollOf, type CullView } from './ViewCull'
 import { blockerBoxes } from './gi/boxes'
@@ -46,9 +46,6 @@ import type { VoxelHit } from '../world/pick'
 import { SceneLighting, type LightingUpdateContext } from './SceneLighting'
 
 export type { SurfaceRect } from './BlockSurfaces'
-
-/** A house's own light reaches this far past its walls (blocks): the lamp by the door, the shutters. */
-const LIT_MARGIN = 0.75
 
 /** three.js scene, lights + day cycle, iso camera, voxel chunks, and the `model` → `view` sync for entities. */
 export class Renderer {
@@ -112,6 +109,8 @@ export class Renderer {
   /** The island water's flow, shore and contact maps. */
   readonly water: WaterMaps
   readonly picker: ScenePicker
+  /** Makes a room ready to be drawn while one is outside. */
+  readonly rehearsal: ReturnType<typeof rehearsalOf>
   private readonly resolution: Resolution
   /** What of the island's thousands of small things is in the picture, and their drawing. */
   readonly sighting: Sighting
@@ -198,9 +197,8 @@ export class Renderer {
       world,
     )
 
-    this.resizeObserver = new ResizeObserver(() => {
-      this.needsResize = true
-    })
+    this.rehearsal = rehearsalOf(this, this.renderer, this.scene, () => this.iso.camera, this.lighting, library)
+    this.resizeObserver = new ResizeObserver(() => void (this.needsResize = true))
     this.resizeObserver.observe(container)
     this.applyConfig()
     this.resize()

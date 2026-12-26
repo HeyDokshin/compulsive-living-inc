@@ -50,6 +50,12 @@ export interface RenderApi {
      * before the camera goes there: else its first picture is a stutter. Done when it is, or after so many seconds.
      */
     warmUp(seconds?: number): Promise<void>
+    /**
+     * Get a room ready to be drawn while the player is still outside: its lamps make every program in it another one, and
+     * linked behind the curtain they keep it down. `root`: what the room is made of (not in the scene; throw it away when
+     * done), `models`: what will stand in it. A little at a time, for as long as the player stays outside; false: another came between.
+     */
+    rehearse(root: THREE.Object3D, models?: ReadonlyArray<NonNullable<Entity['model']>>): Promise<boolean>
     /** Shake the camera a little (amplitude in blocks, fading out over `seconds`). Respects the player's setting. */
     shake(amplitude: number, seconds: number): void
     /** Smoothly zoom the camera (clamped to the configured range). */
@@ -306,6 +312,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       stylize: (material, opts) => game.renderer.stylize(material, opts),
       snapshot: () => game.renderer.picture(),
       warmUp: (seconds = 4) => game.renderer.warmUp(seconds),
+      rehearse: (root, models = []) => {
+        const guest = game.entities.world.with('player', 'view').first?.view
+        return game.renderer.rehearsal.run(guest ? [root, guest] : [root], models)
+      },
       shake: (amplitude, seconds) => {
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },

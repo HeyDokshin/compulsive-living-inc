@@ -22,6 +22,7 @@ import { letterText } from './language'
 import { letterGifts } from './letterGifts'
 import { setupLetters } from './letters'
 import { setupLineup } from './lineup'
+import { readyProps } from './ready'
 import { defineRegistries } from './registries'
 import { giftOf, rollsFor } from './rolls'
 import { setupRoutine } from './routine'
@@ -53,12 +54,14 @@ export default definePlugin({
     'cutscene',
     'mail',
     'minimap',
+    'doors',
     'rating',
   ],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const { personalities, outfits, defs, lines, moods, questions, requests, activities } = defineRegistries(api)
+    readyProps(api, { defs, outfits })
     api.components.define('villager', z.object({ id: z.string() }))
     api.components.define('villagerHome', z.object({ id: z.string() }))
 
@@ -418,7 +421,7 @@ export default definePlugin({
           const d = door(ctx.target!)
           Object.assign(npc.transform, { x: d.x + 0.5, y: api.world.surfaceY(d.x, d.z), z: d.z + 0.5 })
           Object.assign(b, { asleep: false, up: cfg.upSeconds, activity: 'up', path: [] })
-          api.audio.play('ui:open')
+          if (!api.services.find('doors:way')?.pass(ctx.target!)) api.audio.play('ui:open')
           talkTo(npc)
           return
         }

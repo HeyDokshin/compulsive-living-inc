@@ -2,6 +2,7 @@ import { HARD_SURFACES, type HardSurface } from '../render/hardSurfaces'
 import { z } from 'zod'
 import { CanvasSchema } from './canvas'
 import { FishSchema } from './fish'
+import { CutSchema } from './cutPieces'
 import { InsectSchema } from './insect'
 import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
@@ -100,11 +101,15 @@ export const ModelDefSchema = z.looseObject({
         })
         .optional(),
       bright: z.number().positive().default(1),
+      /** The building has shutters beside its windows (tools/models/house_windows.py): the piece `shutters` swings them all, 0 open … π shut. */
+      shutters: z.boolean().default(false),
       paint: z
         .object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional(), light: z.number().min(0).max(2).default(0.45) })
         .optional(),
     })
     .optional(),
+  /** Pieces that turn apart from the rest (`api.render.views.turn`), by name: a door's leaf, a lid (see cutPieces.ts). Drawn whole till one turns. */
+  cut: z.record(z.string(), CutSchema).optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
   sdf: SdfDefSchema.optional(),
   /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind. It needs no `layers`; with them it is drawn of voxels where things are blocky. */
@@ -229,6 +234,8 @@ export const ModelDefSchema = z.looseObject({
   skinned: z
     .object({
       height: z.number().positive().default(1.4),
+      /** The room it takes as it stands (half, blocks): to its sides with its arms, and before and behind it. */
+      wide: z.object({ side: z.number().positive(), front: z.number().positive() }).default({ side: 0.3, front: 0.3 }),
       /** Modular part in bind-pose model coordinates, following a named bone. */
       attachment: z
         .object({

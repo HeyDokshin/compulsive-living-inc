@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { People, Walking, type WalkGround } from '../../../src/engine/world/land/walk'
-import { Crowd } from '../../../src/plugins/player/crowd'
+import { Crowd, roomFor } from '../../../src/plugins/player/crowd'
 
 const flat: WalkGround = { top: () => 1, thing: () => -1 }
 const R = 0.3
@@ -47,6 +47,21 @@ describe('people in the way', () => {
   it('walking into one who stands moves them aside', () => {
     const { b } = walk([[3.2, 5]], 0, 0.5)
     expect(Math.hypot(b.x - 3.2, b.z - 5)).toBeGreaterThan(0.53)
+  })
+  it('are given room for their shoulders: more side by side than face to face, each as wide as they are', () => {
+    const owl = { side: 0.5, front: 0.3 }
+    const boy = { side: 0.35, front: 0.3 }
+    const side = roomFor(2, 0, 0, owl, 0, boy, R, 0.3)
+    expect(side + R, 'the two halves').toBeCloseTo(0.85)
+    expect(roomFor(0, 2, 0, owl, 0, boy, R, 0.3) + R, 'face to face').toBeCloseTo(0.6)
+    expect(roomFor(2, 0, Math.PI / 2, owl, 0, boy, R, 0.3), 'one of them turned').toBeLessThan(side)
+    expect(roomFor(2, 0, 0, null, 0, null, R, 0.3), 'nothing known').toBe(0.3)
+  })
+  it('do not push one away for turning their shoulder to one', () => {
+    const owl = { side: 0.5, front: 0.3 }
+    expect(roomFor(0.65, 0, 0, owl, 0, null, R, 0.3) + R).toBeCloseTo(0.65)
+    // (but no closer than people ever are)
+    expect(roomFor(0.4, 0, 0, owl, 0, null, R, 0.3)).toBe(0.3)
   })
   it('are kept without garbage', () => {
     const p = new People()

@@ -33,6 +33,19 @@ export function heldPlace(
   }
 }
 
+type Point = Readonly<{ x: number; y: number; z: number }>
+
+/**
+ * How a piece of furniture stands on the palm: on its lowest point and by its middle, whatever point it is set out by
+ * (a clock's is on the wall behind it), and so small that it is `most` long, wide and high at most (`size` 1: it is no bigger).
+ * `box`: what is drawn of it, `blocks`: how many blocks one of its units is.
+ */
+export function onPalm(box: { min: Point; max: Point }, blocks: number, most: number): { size: number; x: number; y: number; z: number } {
+  const { min, max } = box
+  const longest = Math.max(max.x - min.x, max.y - min.y, max.z - min.z) * blocks
+  return { size: Math.min(1, most / longest), x: -(min.x + max.x) / 2, y: -min.y, z: -(min.z + max.z) / 2 }
+}
+
 /** The tip in the holder's axes, before the holder rotates around the grip. */
 export function heldTip(
   place: HeldPlace,

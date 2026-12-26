@@ -10,6 +10,8 @@ export const titleConfig = z
     orbitSpeed: z.number().min(0).max(30).default(2.5).meta({ label: 'orbit speed°', step: 0.1 }),
     /** Seconds of the slow zoom-in when the game starts. */
     maxWait: z.number().min(1).max(120).default(30),
+    /** …and this long at most (s) for the house and what stands far off to be drawn once beforehand: a thing seen for the first time stops the picture. */
+    readyWait: z.number().min(0).max(30).default(4),
     glide: z.number().min(0).max(6).default(2).meta({ label: 'glide-in (s)', step: 0.1 }),
     /** The village stands this far right of the middle (share of the picture's width): the logo and the menu have the left. Less in a narrow window, none in an upright one. */
     shift: z.number().min(-0.4).max(0.4).default(0.22).meta({ step: 0.01 }),

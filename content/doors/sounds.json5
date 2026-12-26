@@ -1,0 +1,13 @@
+// A latch and a wooden door on its hinges; the door falling to.
+[
+  { id: 'doors:open', bus: 'sfx', pitchJitter: 0.06, layers: [
+    { wave: 'noise', duration: 0.03, gain: 0.12, filter: { type: 'bandpass', freq: 2400, q: 4 } },
+    { wave: 'triangle', freq: 190, freqEnd: 260, delay: 0.06, attack: 0.05, duration: 0.24, gain: 0.05, filter: { type: 'bandpass', freq: 700, q: 3 } },
+    { wave: 'noise', delay: 0.06, attack: 0.08, duration: 0.3, gain: 0.05, filter: { type: 'lowpass', freq: 900 } },
+  ] },
+  { id: 'doors:shut', bus: 'sfx', pitchJitter: 0.06, layers: [
+    { wave: 'sine', freq: 120, freqEnd: 70, duration: 0.12, gain: 0.22 },
+    { wave: 'noise', duration: 0.07, gain: 0.12, filter: { type: 'lowpass', freq: 1100 } },
+    { wave: 'noise', delay: 0.07, duration: 0.025, gain: 0.08, filter: { type: 'bandpass', freq: 2600, q: 4 } },
+  ] },
+]

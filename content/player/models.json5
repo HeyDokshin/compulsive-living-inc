@@ -15,7 +15,7 @@
       stride: 1.55,
       // the run is in full swing at the running speed (over the walking one: 3.3 / 2.4)
       runPace: 1.375,
-      height: 1.4,
+      height: 1.4, wide: { side: 0.35, front: 0.31 },
       // low graphics: the same boy in ~7 k triangles and 512² textures
       light: 'player:boy_light',
       // more ways of walking, for whoever takes one as their `walk` (tools/models/borrow_clips.py)
@@ -74,6 +74,17 @@
         swing: { seconds: 0.5, keys: [
           { at: 0.28, ease: 'out', bones: { spine002: [-6, -12, 0], upper_armR: [-102, -24, -4], forearmR: [-26, 0, 8], handR: [43, 32, 51], upper_armL: [8, 0, 12] } },
           { at: 0.55, ease: 'in', crouch: 14, bones: { spine001: [12, 0, 0], spine002: [8, 14, 0], upper_armR: [-58, 0, 12], forearmR: [-6, 0, 0], upper_armL: [16, 0, 10] } },
+        ] },
+        // stopping dead out of a run: down and back on the heels, the arms out for balance
+        skid: { seconds: 0.72, keys: [
+          { at: 0.26, ease: 'out', crouch: 26, bones: { spine: [-8, 0, 0], spine001: [-9, 0, 0], spine002: [-6, 0, 0], spine005: [15, 0, 0], upper_armR: [22, 0, -44], forearmR: [-34, 0, 0], upper_armL: [-30, 0, 48], forearmL: [-22, 0, 0] } },
+          { at: 0.52, crouch: 20, bones: { spine: [-5, 0, 0], spine001: [-6, 0, 0], spine002: [-4, 0, 0], spine005: [10, 0, 0], upper_armR: [10, 0, -34], forearmR: [-28, 0, 0], upper_armL: [-18, 0, 36], forearmL: [-20, 0, 0] } },
+          { at: 0.76, crouch: 6, bones: { spine001: [5, 0, 0], spine002: [4, 0, 0], spine005: [-5, 0, 0], upper_armR: [-6, 0, -8], upper_armL: [-6, 0, 8] } },
+        ] },
+        // a hand behind one's back for a thing, and out in front with it (`hit`: it is in the hand)
+        draw: { seconds: 0.56, hit: 0.4, keys: [
+          { at: 0.4, ease: 'out', crouch: 5, bones: { spine001: [2, -8, 0], spine002: [2, -11, 0], spine005: [6, 2, 0], upper_armR: [44, 0, -16], forearmR: [-46, 0, 34], upper_armL: [-12, 0, 4] } },
+          { at: 0.72, bones: { spine001: [2, 5, 0], spine002: [1, 6, 0], spine005: [6, -6, 0], upper_armR: [-34, 0, 2], forearmR: [-46, 0, 0], upper_armL: [6, 0, 4] } },
         ] },
         // up a ladder, hand over hand (over and over)
         climb: { seconds: 0.7, keys: [
@@ -297,7 +308,7 @@
       { color: '#f0e0ca', is: 'wool', from: 0.4, to: 1.1 }, { color: '#b9dac5', is: 'cloth', from: 1 }, { color: '#a85f46', is: 'cloth', to: 1.05 },
       { color: '#a5b6a0', is: 'cloth', to: 0.5 }, { color: '#72462a', is: 'leather', to: 0.2 }, { color: '#54311e', is: 'leather', to: 0.2 },
     ],
-    runPace: 1.375, height: 1.45, light: 'player:maggie_light', clipsFrom: 'player:boy',
+    runPace: 1.375, height: 1.45, wide: { side: 0.39, front: 0.26 }, light: 'player:maggie_light', clipsFrom: 'player:boy',
       soft: [
         { bone: 'spine005', from: [0, 1.6, -0.13], to: [0, 1.85, -0.15], size: [0.22, 0.2, 0.22], ramp: 0.5, freq: 3, most: 10 },
         { bone: 'spine001', from: [0, 0.65, 0.2], to: [0, 0.31, 0.25], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
@@ -312,7 +323,7 @@
       { color: '#0b0f20', is: 'cloth', to: 0.6 }, { color: '#0b0f20', is: 'wool', from: 0.6, to: 1.1 }, { color: '#f4e9da', is: 'wool', from: 0.55, to: 1.15 },
       { color: '#593a23', is: 'hair', from: 1.05 }, { color: '#222c33', is: 'leather', to: 0.25 },
     ],
-    runPace: 1.375, height: 1.48, light: 'player:sailor_light', clipsFrom: 'player:boy',
+    runPace: 1.375, height: 1.48, wide: { side: 0.41, front: 0.28 }, light: 'player:sailor_light', clipsFrom: 'player:boy',
       soft: [
         { bone: 'spine003', from: [0, 1.2, -0.22], to: [0, 0.93, -0.3], size: [0.33, 0.1, 0.09], freq: 2.6, damp: 0.45, most: 8 },
         { bone: 'spine001', from: [0, 0.85, -0.2], to: [0, 0.44, -0.21], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
@@ -328,7 +339,7 @@
       { color: '#8b8662', is: 'cloth', from: 0.3, to: 1.2 }, { color: '#c1893c', is: 'wool', from: 0.4, to: 1.1 }, { color: '#8a6a30', is: 'metal', from: 1.25, to: 1.5 },
       { color: '#6d5533', is: 'cloth', to: 0.6 }, { color: '#3c2820', is: 'leather', to: 0.25 },
     ],
-    runPace: 1.375, height: 1.46, light: 'player:professor_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
+    runPace: 1.375, height: 1.46, wide: { side: 0.41, front: 0.28 }, light: 'player:professor_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
       soft: [
         { bone: 'spine001', from: [0, 0.8, -0.16], to: [0, 0.37, -0.2], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
@@ -342,7 +353,7 @@
       { color: '#f1e2c9', is: 'wool', from: 0.65, to: 1.1 }, { color: '#c56e55', is: 'wool', from: 0.75, to: 1.18 }, { color: '#afc3a9', is: 'leather', to: 0.3 },
       { color: '#ccd6c1', is: 'leather', to: 0.05 },
     ],
-    runPace: 1.375, height: 1.42, light: 'player:curly_light', clipsFrom: 'player:boy',
+    runPace: 1.375, height: 1.42, wide: { side: 0.34, front: 0.27 }, light: 'player:curly_light', clipsFrom: 'player:boy',
       soft: [
         { bone: 'spine005', from: [0.2, 1.58, -0.07], to: [0.42, 1.74, -0.07], size: [0.22, 0.22, 0.25], mirror: true, ramp: 0.5, freq: 3, most: 12 },
         { bone: 'spine003', from: [0.07, 1.0, 0.2], to: [0.07, 0.78, 0.27], size: [0.09, 0.05, 0.06], freq: 2.4, damp: 0.3, most: 22 },

@@ -20,6 +20,8 @@ const FULL_TURN = 5
 const FULL_PUSH = 6
 /** Seconds the lean takes to follow. */
 const LEAN_TIME = 0.16
+/** One gets tired, and fresh again, in about so many seconds. */
+const TIRE_TIME = 1.2
 /** Standing on one leg: the hips go over it and down (shares of how high they are). */
 const SHIFT_SIDE = 0.055
 const SHIFT_DOWN = 0.012
@@ -30,6 +32,8 @@ const JAR_DAMP = 0.26
 /** Moves with both hands on the handle (of a thing that has a place for the second), and those with both on something else. */
 const BOTH_HANDS: ReadonlySet<string> = new Set(['chop', 'dig'])
 const HOLDING_ON: ReadonlySet<string> = new Set(['rowing', 'climb'])
+/** Moves of one who stands about with something in the hand: the hand goes on holding it (what lies on the palm would fall). */
+const STILL_HOLDING: ReadonlySet<string> = new Set(['peer', 'roll', 'rock'])
 
 /** An overlay on one character's bone. */
 interface Laid {
@@ -128,6 +132,10 @@ export class Anim implements SkinnedAnim {
   private headUp = 0
   private headHeld = false
   private heeding = 0
+  private slides = false
+  /** How tired it is to be, and is. */
+  private tires = 0
+  private tired = 0
   /** (one function for all frames) */
   private readonly gazing = (idle: number): number => {
     const to = this.gazeTarget
@@ -276,6 +284,14 @@ export class Anim implements SkinnedAnim {
     if (this.shot) this.stopped = hold
   }
 
+  slide(on: boolean): void {
+    this.slides = on
+  }
+
+  tire(share: number): void {
+    this.tires = share
+  }
+
   get holding(): boolean {
     return !!this.hands?.holding
   }
@@ -336,11 +352,13 @@ export class Anim implements SkinnedAnim {
     }
     // the one-shot leaves in time to be gone as its clip ends
     let over = 0
+    let lets = 0
     for (const tr of this.shots) {
       const a = tr.action
       if (a.getClip().duration - a.time <= this.blending.blend * a.timeScale) tr.target = 0
       tr.weight = approach(tr.weight, tr.target, slide)
       over += smooth(tr.weight)
+      if (!STILL_HOLDING.has(a.getClip().name)) lets += smooth(tr.weight)
     }
     const cover = Math.min(1, over)
     for (const tr of this.loops) put(tr.action, sum > 0 ? (smooth(tr.weight) / sum) * (1 - cover) : 0)
@@ -350,7 +368,7 @@ export class Anim implements SkinnedAnim {
     for (const tr of this.shots) tr.action.paused = this.stopped > 0 && tr === this.shot
     this.pose(mixer, dt)
     this.started = true
-    this.hands?.update(slide, 1 - cover, this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
+    this.hands?.update(slide, 1 - Math.min(1, lets), this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
     this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
     if (this.grabbing > 0) this.over('grab', smooth(this.grabbing) * (1 - cover))
     const b = this.blending
@@ -371,6 +389,8 @@ export class Anim implements SkinnedAnim {
     const heed = smooth(this.heeding)
     this.over('glance', (life.look * b.glance * (1 - heed) + this.headTurn * heed) / 10)
     this.over('lift', (life.lift * b.glance * 0.4 * (1 - heed) + this.headUp * heed) / 10)
+    this.tired += (this.tires - this.tired) * follow(TIRE_TIME, dt)
+    this.over('tired', this.tired * free)
     this.over('jar', bounce(this.jarring, JAR_PACE, JAR_DAMP, dt))
     if (this.hips) {
       const side = life.weight * b.sway * this.hipsBare.y
@@ -383,6 +403,7 @@ export class Anim implements SkinnedAnim {
       this.footing = fresh ? (ground ? 1 : 0) : approach(this.footing, ground ? 1 : 0, slide)
       const at = this.step
       this.feet.landed = this.landed
+      this.feet.slides = this.slides
       const left = idle + walk * loopAt(t.walkSteps.contact[0], at) + run * loopAt(t.runSteps.contact[0], at)
       const right = idle + walk * loopAt(t.walkSteps.contact[1], at) + run * loopAt(t.runSteps.contact[1], at)
       this.feet.update(dt, this.ground, grounded * smooth(this.footing), yaw, left + (1 - left) * cover, right + (1 - right) * cover, idle > 0.6)
