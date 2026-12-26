@@ -50,7 +50,7 @@ function wants(g: Ground, lay: Lay, x: number, z: number): number {
   if (!SIDES.some(([dx, dz]) => cliffOver(g, lay, x + dx, z + dz, low))) return 0
   // (on a ledge the ground bends down at its brink)
   if (SIDES.some(([dx, dz]) => g.land[x + dx + (z + dz) * g.sizeX]! < low)) return 0
-  if (cellHash(x, z, JOINS, lay.seed) >= lay.rules.cliff * clusterAt(x, z, lay.seed, lay.rules)) return 0
+  if (cellHash(x, z, JOINS, lay.seed) >= lay.rules.cliff * (g.place?.cliffs[i] ?? 1) * clusterAt(x, z, lay.seed, lay.rules)) return 0
   return cellHash(x, z, FIRST, lay.seed) + 1e-9
 }
 

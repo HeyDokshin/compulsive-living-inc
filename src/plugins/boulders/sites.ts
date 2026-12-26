@@ -17,6 +17,8 @@ export interface Ground {
   kept: Uint8Array
   /** Per column: 1 where the wall it makes was built, or its land put on, by the player: no rock leans on it. */
   made: Uint8Array
+  /** Per column: what its place makes of the stones (`places.ts`); none: the island has no zones. */
+  place?: { banks: Float32Array; cliffs: Float32Array; loose: Float32Array }
 }
 
 export interface BoulderRules {
