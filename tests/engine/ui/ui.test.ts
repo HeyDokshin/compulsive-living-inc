@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextBox, type Box } from '../../../src/engine/ui/focus'
+import { firstOf, nextBox, type Box } from '../../../src/engine/ui/focus'
 import { isImageUrl } from '../../../src/engine/ui/Icon'
 import { UiHost } from '../../../src/engine/ui/UiHost'
 
@@ -68,5 +68,18 @@ describe('UiHost', () => {
       ['test:win', true],
       ['test:win', false],
     ])
+  })
+})
+
+describe('where the gamepad begins', () => {
+  const thing = (of: Record<string, string>, aside = false) =>
+    ({ getAttribute: (k: string) => of[k] ?? null, closest: () => (aside ? {} : null) }) as unknown as HTMLElement
+  const [tab, first, chosen, close] = [thing({ role: 'tab' }), thing({}), thing({ 'aria-current': 'true' }), thing({}, true)]
+
+  it('at the thing already chosen, else at the first, at a tab only when there is nothing under it', () => {
+    expect(firstOf([close, tab, first, chosen])).toBe(chosen)
+    expect(firstOf([close, tab, first])).toBe(first)
+    expect(firstOf([close, tab])).toBe(tab)
+    expect(firstOf([close])).toBeUndefined()
   })
 })

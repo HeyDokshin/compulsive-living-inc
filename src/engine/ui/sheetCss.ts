@@ -41,6 +41,9 @@ export const SHEET_CSS = /* css */ `
 .cl-sheet::after, .cl-dialogue::after { content: ''; position: absolute; inset: -9px; border-radius: 55px; border: 1.5px solid var(--sh-line); opacity: .75; pointer-events: none; }
 /* the island stays as it is; only the foot of the picture is a little darker, for the words there */
 .cl-backdrop.sheet::before { content: ''; position: absolute; inset: auto 0 0; height: 82px; background: linear-gradient(0deg, rgba(20, 24, 34, .58), rgba(20, 24, 34, .34) 55%, rgba(20, 24, 34, 0)); pointer-events: none; }
+/* the black bars of a talk's picture (plugins/cutscene) step aside for a page of a window */
+.cl-ui:has(.cl-sheet-stand:not([data-align])) { --cl-bars: 0px; }
+.cl-ui:has(.cl-sheet-stand:not([data-align])) .cl-bars > * { height: 0 !important; }
 .cl-sheet-stand { position: absolute; inset: max(26px, calc(var(--cl-bars, 0px) + 20px)) 28px 14px; display: flex; flex-direction: column; align-items: center; gap: 24px; animation: cl-sheet-in .38s cubic-bezier(.2, 1.25, .4, 1); pointer-events: none; }
 .cl-sheet-stand > * { pointer-events: auto; }
 @keyframes cl-sheet-in { from { opacity: 0; transform: translateY(22px) scale(.975); } }
@@ -83,7 +86,14 @@ export const SHEET_CSS = /* css */ `
 .cl-sheet-body:has(.cl-scroll) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 22px; }
 .cl-sheet :has(> .cl-scroll) { display: flex; flex-direction: column; min-height: 0; }
 .cl-scroll { flex: 0 1 auto; min-height: 0; overflow: auto; margin: 0 -8px; padding: 4px 8px 14px; display: flex; flex-direction: column; gap: 12px; }
+.cl-scroll > * { flex: none; }
 .cl-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding-top: 14px; }
+/* a small screen has no height to keep a form's head and foot in sight: the whole of it scrolls */
+@media (max-width: 760px), (max-height: 540px) {
+  .cl-frame :has(> .cl-scroll) { overflow: auto; scrollbar-width: none; }
+  .cl-frame :has(> .cl-scroll) > * { flex: none; }
+  .cl-frame .cl-scroll { overflow: visible; }
+}
 
 .cl-frame { flex: 1 1 0; min-width: 0; min-height: 0; border: 1.5px solid var(--sh-line); border-radius: 32px; padding: 6px; }
 .cl-frame-in { position: relative; height: 100%; border-radius: 25px; overflow: hidden; display: flex; flex-direction: column; }
@@ -130,7 +140,8 @@ export const SHEET_CSS = /* css */ `
 .cl-tiles { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; grid-auto-rows: max-content; gap: 10px; padding: 8px 10px 14px; }
 .cl-tile { position: relative; min-width: 0; min-height: 118px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px 12px 12px; border: 0; border-radius: 22px; background: var(--sh-well); color: inherit; font: 800 16px/1.2 var(--ui-font); text-align: center; cursor: pointer; outline: none;
   transition: border-radius var(--sh-morph), background .14s ease-out, transform var(--sh-morph); }
-.cl-tile-icon { flex: none; display: grid; place-items: center; min-height: 52px; transition: transform var(--sh-morph); }
+.cl-tile-icon { flex: none; max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 52px; transition: transform var(--sh-morph); }
+.cl-tile-icon img { max-width: 100%; object-fit: contain; }
 .cl-tile-name { max-width: 100%; overflow-wrap: anywhere; }
 .cl-tile small { font-size: 13px; font-weight: 700; color: var(--sh-soft); }
 .cl-tile .cl-meter { align-self: stretch; margin: 2px 6px; }

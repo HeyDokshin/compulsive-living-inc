@@ -4,7 +4,7 @@ import { drawOnPlot } from '@shared/smallPlot'
 import type { VillagersConfig } from './config'
 import { homeSeed } from './arrivals'
 import { dayLook } from './day'
-import { dressOf as dress } from './dress'
+import { dressOf as dressIn } from './dress'
 import { houseOf } from './homes'
 import type { VillagerRegistries } from './registries'
 import type { Home, Resident, VillagerDef } from './types'
@@ -84,7 +84,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   /** What they wear today: what they were told to (`villagers outfit`), or the day's choice. */
   const wornBy = (id: string) => resident(id)?.outfit ?? resident(id)?.today?.outfit
   const outfitOf = (id: string) => outfits.get(id)
-  const dressOf = (v: VillagerDef, outfitId?: string) => dress(v, outfitOf, outfitId)
+  const dressOf = (v: VillagerDef, outfitId?: string) => dressIn(v, outfitOf, outfitId)
 
   const applyOutfit = (npc: Entity, v: VillagerDef, outfitId?: string) => {
     const { parts, palette, prop, skin } = dressOf(v, outfitId)

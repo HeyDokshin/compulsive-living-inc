@@ -5,7 +5,7 @@ import { registerStrings, t } from '../i18n/i18n'
 import { keyName } from '../input/keyNames'
 import { PAD_OF, sheetActions, type SheetAction } from './actions'
 import { useGlass } from './glass'
-import { Icon } from './Icon'
+import { Icon, withIcons } from './Icon'
 
 registerStrings('en', { Закрыть: 'Close', Выбрать: 'Choose', Вкладки: 'Tabs' })
 
@@ -37,7 +37,7 @@ function Action({ of, label, icon, code, hint, onClick }: ActionProps) {
         {keyName(code)}
       </b>
       {icon && <Icon name={icon} size={24} />}
-      {label}
+      {withIcons(label)}
     </button>
   )
 }

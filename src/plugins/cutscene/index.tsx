@@ -463,11 +463,12 @@ export default definePlugin({
       const h = `calc(${(bars.value ? cfg.bars : 0) * 100} * var(--ui-vh))`
       const bar = { position: 'absolute', left: 0, right: 0, height: h, background: '#120d14', transition: 'height 0.6s ease' } as const
       return (
-        <>
+        // (a window on its sheet, unless it is a talk, or stands beside one, has them out of its way: the theme's `.cl-bars`)
+        <div class="cl-bars">
           <style>{`:root { --cl-bars: ${h}; }`}</style>
           <div style={{ ...bar, top: 0 }} />
           <div style={{ ...bar, bottom: 0 }} />
-        </>
+        </div>
       )
     })
   },

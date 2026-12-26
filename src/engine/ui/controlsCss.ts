@@ -154,6 +154,11 @@ textarea.cl-input { resize: vertical; min-height: 88px; }
   .cl-slotbox { width: 66px; height: 66px; }
   .cl-slotbox img { width: 52px; height: 52px; }
 }
+/* a phone on its side with many answers: two rows over the talk, scrolled to the side, so none is above the screen */
+@media (max-height: 540px) and (min-width: 561px) {
+  .cl-choices:has(> :nth-child(6)) { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); justify-content: start; gap: 8px; margin: 0 -8px -12px; padding: 6px 8px 12px; overflow-x: auto; scrollbar-width: none; }
+  .cl-choices:has(> :nth-child(6)) .cl-btn { max-width: none; min-height: 42px; padding: 8px 16px; white-space: nowrap; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cl-btn, .cl-choices .cl-btn, .cl-empty .cl-ic, .cl-cell[data-carried] { animation: none; }
   .cl-btn, [data-drop='moves']::before, .cl-slotbox, .cl-slotbox img, .cl-cell, .cl-cell img { transition-duration: .01ms; }

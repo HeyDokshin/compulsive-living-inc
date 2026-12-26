@@ -1,6 +1,6 @@
 /** What stands in a sheet of glass: frames, rows, tiles, the thing looked at, meters, and small parts of forms. */
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { PAD_OF } from './actions'
 import { keyName } from '../input/keyNames'
 import { Icon, withIcons } from './Icon'
@@ -20,9 +20,18 @@ export function Columns({ children }: { children: ComponentChildren }) {
   return <div class="cl-columns">{children}</div>
 }
 
-/** The chosen thing has the focus from the start and stays in sight. */
+/** The chosen thing has the focus from the start and stays in sight; when it goes (sold, given away), the next one chosen has it. */
 function useStart() {
   const ref = useRef<HTMLDivElement>(null)
+  const last = useRef<Element | null>(null)
+  useEffect(() => {
+    const now = document.activeElement
+    if (now && ref.current?.contains(now)) last.current = now
+    else if (last.current && !last.current.isConnected && (!now || now === document.body)) {
+      last.current = ref.current?.querySelector<HTMLElement>('[aria-current]') ?? null
+      ;(last.current as HTMLElement | null)?.focus({ preventScroll: true })
+    }
+  })
   useEffect(() => {
     const chosen = ref.current?.querySelector<HTMLElement>('[aria-current]')
     chosen?.focus({ preventScroll: true })
@@ -54,6 +63,20 @@ export function Tiles({ label, width = 150, columns, children }: { label: string
       {children}
     </div>
   )
+}
+
+/** Which of the things is chosen (the first to begin with). When it goes — given away, taken — the one that comes in its place is. */
+export function useChosen<T extends { id: string }>(things: readonly T[], start?: string): [chosen: T | undefined, choose: (id: string) => void] {
+  const [id, setId] = useState(start)
+  const at = useRef(0)
+  let i = things.findIndex((x) => x.id === id)
+  if (i < 0) i = Math.min(at.current, things.length - 1)
+  at.current = Math.max(0, i)
+  const chosen = things[i]
+  useEffect(() => {
+    if (chosen && chosen.id !== id) setId(chosen.id)
+  }, [chosen?.id])
+  return [chosen, setId]
 }
 
 interface Choosable {

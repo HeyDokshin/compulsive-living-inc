@@ -11,9 +11,17 @@ export interface FinaleDef extends FinaleChapter {
   title: string
 }
 
+/** A chapter as shown: is it open, and how far its steps are. */
+export interface FinaleChapterView {
+  id: string
+  title: string
+  open: boolean
+  state: ChapterState
+}
+
 export interface LighthouseFinale {
-  /** The chapters in their order: is each open, and how far its steps are. */
-  chapters(): Array<{ id: string; title: string; open: boolean; state: ChapterState }>
+  /** The chapters in their order. */
+  chapters(): FinaleChapterView[]
   open(id: string): boolean
   /** Look again at what is done (a chapter that is ready opens). */
   check(): void
@@ -107,53 +115,4 @@ export function setupFinale(api: PluginApi, d: Deps): LighthouseFinale {
   }
   api.services.provide('lighthouse:finale', service)
   return service
-}
-
-const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' }
-const ICONS = { exploration: '🧭', friendship: '💛', projects: '🔨' } as const
-
-/** The atlas tab: the chapters of the finale and the steps to each. Steps of the chapters after the next one are not shown yet. */
-export function FinalePanel({ finale, told }: { finale: LighthouseFinale; told: boolean }) {
-  const chapters = finale.chapters()
-  const next = chapters.findIndex((c) => !c.open)
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <div style={{ fontSize: '13px' }}>{t(told ? 'lh.finale.about' : 'lh.finale.later')}</div>
-      {chapters.map((c, i) => {
-        const shown = c.open || next < 0 || i <= next
-        const must = c.state.steps.filter((s) => !s.optional)
-        const choice = c.state.steps.filter((s) => s.optional)
-        const line = (s: (typeof must)[number]) => (
-          <div key={`${s.metric}${s.optional ? '?' : ''}`} data-step={s.metric} style={{ fontSize: '13px', opacity: s.done ? 0.7 : 1 }}>
-            {s.done ? '✓' : ICONS[s.path]} {t(s.text, { count: s.count })}
-            {!s.done && ` · ${t('lh.finale.have', { have: s.have })}`}
-          </div>
-        )
-        return (
-          <div
-            key={c.id}
-            data-finale={c.id}
-            style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid var(--ui-line)', paddingTop: '8px' }}
-          >
-            <div style={{ fontWeight: 800 }}>
-              {c.open ? '✓ ' : `${i + 1}. `}
-              {t(c.title)}
-            </div>
-            {c.open ? (
-              <div style={soft}>{t('lh.finale.open')}</div>
-            ) : shown ? (
-              <>
-                {must.map(line)}
-                <div style={soft}>{t('lh.finale.choice', { need: c.state.optional.need })}</div>
-                {choice.map(line)}
-                {c.state.ready && <div style={{ fontSize: '13px', color: 'var(--ui-accent)', fontWeight: 700 }}>{t('lh.finale.ready')}</div>}
-              </>
-            ) : (
-              <div style={soft}>{t('lh.finale.after')}</div>
-            )}
-          </div>
-        )
-      })}
-    </div>
-  )
 }
