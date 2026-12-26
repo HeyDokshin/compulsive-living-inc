@@ -7,6 +7,7 @@ import type { ComponentChildren, VNode } from 'preact'
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Interactions } from '../../src/engine/interact/Interactions'
+import { t } from '../../src/engine/i18n/i18n'
 import type { Entity } from '../../src/engine/types'
 import crafting from '../../src/plugins/crafting'
 import garden from '../../src/plugins/garden'
@@ -54,9 +55,9 @@ describe('the island board (HEY-152)', () => {
       roll: () => {},
     } as unknown as Parameters<typeof Board>[0]
     const sheet = mount(Board, board)
-    // (the tabs stand at the end of the heading; the words of the board are under keys, here the keys themselves)
+    // (the tabs stand at the end of the heading)
     const heading = [...walk(sheet.render())].find((v) => v.props.end)!
-    button(heading.props.end as ComponentChildren, 'qb.catalog')()
+    button(heading.props.end as ComponentChildren, t('qb.catalog'))()
     // the open tab's own component, and in it the row of the brick
     const tab = [...walk(sheet.render())].find((v) => v.props.catalog)!
     const rows = [...walk(mount(tab.type as unknown as typeof Board, board).render())]
