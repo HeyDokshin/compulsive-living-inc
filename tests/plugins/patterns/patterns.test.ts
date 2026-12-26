@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { encodePattern, PATTERN_GRID } from '../../../src/sdk'
-import { blank, drop, keep, loadSaved, paint } from '../../../src/plugins/patterns/logic'
+import { blank, drop, fill, keep, loadSaved, paint, same, stroke } from '../../../src/plugins/patterns/logic'
 
 const drawn = (on: number[]) => on.reduce<readonly boolean[]>((c, i) => paint(c, i, true), blank())
 
@@ -69,5 +69,25 @@ describe('the patterns kept', () => {
         1,
       ),
     ).toHaveLength(1)
+  })
+})
+
+describe('the tools', () => {
+  const at = (x: number, y: number) => y * PATTERN_GRID + x
+  const inked = (c: readonly boolean[]) => c.flatMap((on, i) => (on ? [i] : []))
+  const last = PATTERN_GRID - 1
+  it('a mirror repeats a cell on the other half, both ways at once in all four corners', () => {
+    expect(inked(stroke(blank(), at(1, 2), true, { across: true, down: false }))).toEqual([at(1, 2), at(last - 1, 2)])
+    expect(inked(stroke(blank(), at(1, 2), true, { across: false, down: true }))).toEqual([at(1, 2), at(1, last - 2)])
+    expect(inked(stroke(blank(), at(0, 0), true, { across: true, down: true }))).toEqual([at(0, 0), at(last, 0), at(0, last), at(last, last)])
+  })
+  it('a fill stops at what is drawn and at the edge', () => {
+    // a wall down the third column
+    const wall = Array.from({ length: PATTERN_GRID }, (_, y) => at(2, y))
+    const filled = fill(drawn(wall), at(0, 0), true)
+    expect(inked(filled)).toHaveLength(PATTERN_GRID * 3)
+    expect(filled[at(3, 0)]).toBe(false)
+    expect(fill(filled, at(0, 0), true)).toBe(filled)
+    expect(same(fill(filled, at(1, 5), false), blank())).toBe(true)
   })
 })
