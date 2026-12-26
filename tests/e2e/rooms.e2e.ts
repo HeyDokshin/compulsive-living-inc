@@ -5,7 +5,7 @@
  */
 import { expect } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, lived, run, seen, settled, skipLesson, test, type G } from './walk'
+import { frame, gameUrl, lived, noLesson, run, seen, settled, test, type G } from './walk'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
@@ -49,12 +49,12 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.goto(gameUrl())
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
+  await noLesson(page)
   // the frame is measured with the neighbours standing at their homes (stopped as soon as the island
   // is up): where they wander would make its cost a matter of luck (each in view adds its fur)
   expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
   await settled(page, null)
   await run(page, 'time 11:00')
-  await skipLesson(page)
 
   const island = await frame(page, `${browserName} island`)
   info.annotations.push({ type: 'island frame', description: JSON.stringify(island) })
