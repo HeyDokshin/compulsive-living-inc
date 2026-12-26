@@ -51,7 +51,7 @@ function Chart({ days }: { days: number[] }) {
             height={h}
             rx={BAR.w / 2}
             fill={today ? 'var(--sh-accent)' : 'rgba(255, 255, 255, .85)'}
-            stroke={today ? 'none' : 'rgba(60, 45, 60, .18)'}
+            stroke={today ? 'none' : 'rgba(60, 45, 60, .3)'}
           />
         )
       })}

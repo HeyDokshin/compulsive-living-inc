@@ -5,6 +5,7 @@ import type { Game } from '../Game'
 import { t } from '../i18n/i18n'
 import { createLogger } from '../util/log'
 import './strings'
+import { unask } from './SavesTab'
 import { TitleScreen } from './TitleScreen'
 import type { NewSessionOptions } from './SessionManager'
 
@@ -34,7 +35,7 @@ export class Title {
     g.ui.cover.value = {
       component: () => h(TitleScreen, { game: g }),
       onEscape: () => {
-        if (!this.busy.value) this.view.value = 'main'
+        if (!this.busy.value && !unask()) this.view.value = 'main'
       },
     }
     this.drift = { ...g.engineConfig.title }

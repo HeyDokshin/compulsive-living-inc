@@ -21,6 +21,7 @@ import {
   type ComponentType,
   type ReadonlySignal,
   type RegistryEntry,
+  t,
 } from '@sdk'
 import { meantSlots, meantStack } from '@shared/lostItems'
 import {
@@ -52,6 +53,7 @@ import english from './items.en.json'
 registerStrings('en', english)
 
 registerStrings('en', {
+  'В руках ничего нет': 'Your hands are empty',
   'Новое в карманах': 'New in your pockets',
   Подобрать: 'Pick up',
   Карманы: 'Pockets',
@@ -474,7 +476,7 @@ export default definePlugin({
       if (busy()) return
       withOwner((a) => {
         const inv = a.inventory!
-        if (inv.equipped === null) return api.ui.toast('В руках ничего нет')
+        if (inv.equipped === null) return api.ui.toast(t('В руках ничего нет'))
         service.drop(a, inv.equipped, 1)
       })
     })

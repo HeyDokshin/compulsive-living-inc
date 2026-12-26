@@ -4,7 +4,7 @@
  * effects that wait for the paint come a frame after a render, as in a browser, so what is on the page after
  * `wait(0)` is what the next frame shows.
  */
-import { options } from 'preact'
+import { options, render } from 'preact'
 import { onTestFinished, vi } from 'vitest'
 
 interface Listener {
@@ -166,6 +166,13 @@ export function stubLayout(): void {
   )
 }
 
+/** What was drawn on it leaves: the files share workers, and a component left there would be drawn again with no page around it. */
+function clear(at: El): void {
+  if ('__k' in at) render(null, at as unknown as HTMLElement)
+  for (const child of [...at.childNodes]) clear(child)
+}
+
+/** A page for one test: it closes with it. */
 export function openPage() {
   const win = new Page()
   const doc = Object.assign(new Target(), {
@@ -177,6 +184,7 @@ export function openPage() {
     createTextNode: (text: string): El => Object.assign(new El('#text', doc), { nodeType: 3, data: text }),
   })
   const body = new El('body', doc)
+  onTestFinished(() => clear(body))
   vi.stubGlobal('window', win)
   vi.stubGlobal('document', Object.assign(doc, { body, head: new El('head', doc), documentElement: new El('html', doc) }))
   vi.stubGlobal(

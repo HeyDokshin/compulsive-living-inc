@@ -75,7 +75,7 @@ export function Island({ api, state, projects, rating, fund }: BoardProps) {
               mark={s.projects[p.id]?.state === 'built' && <ui.Icon name="check" size={24} />}
               chosen={p === project}
               onChoose={() => setId(p.id)}
-              onUse={s.projects[p.id] ? undefined : () => begin(p)}
+              onUse={!s.projects[p.id] && r.stars >= p.stars ? () => begin(p) : undefined}
               end={
                 <span class="num">
                   <ui.Coins value={p.bells} />

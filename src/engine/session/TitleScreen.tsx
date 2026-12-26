@@ -57,35 +57,38 @@ export function TitleScreen({ game }: { game: Game }) {
               </span>
             </div>
           ) : (
-            <>
-              {latest && (
-                <Press
-                  tall
-                  lit={view === 'main'}
-                  icon={<Icon name="island" size={46} />}
-                  name={tr('menu.continue')}
-                  note={[latest.name, latest.player, fmtTime(latest.playTime)].filter(Boolean).join(' · ')}
-                  onPress={() => void t.resume()}
-                />
-              )}
-              {metas && page('new', 'sprout', !latest && view === 'main')}
-              {page('islands', latest ? 'house' : 'upload')}
-              {page('mods', 'puzzle', false, brokenMod && <Icon name="warning" size={24} />)}
-              {page('settings', 'gear')}
-              {installOffer.value && (
-                <Press
-                  icon={<Icon name="download" size={30} />}
-                  name={tr('Установить игру')}
-                  note={tr('как приложение, играть и без сети')}
-                  onPress={() => void install()}
-                />
-              )}
-            </>
+            // (all at once: rows coming in above the first would leave the choice in their middle)
+            metas && (
+              <>
+                {latest && (
+                  <Press
+                    tall
+                    lit={view === 'main'}
+                    icon={<Icon name="island" size={46} />}
+                    name={tr('menu.continue')}
+                    note={[latest.name, latest.player, fmtTime(latest.playTime)].filter(Boolean).join(' · ')}
+                    onPress={() => void t.resume()}
+                  />
+                )}
+                {page('new', 'sprout', !latest && view === 'main')}
+                {page('islands', latest ? 'house' : 'upload')}
+                {page('mods', 'puzzle', false, brokenMod && <Icon name="warning" size={24} />)}
+                {page('settings', 'gear')}
+                {installOffer.value && (
+                  <Press
+                    icon={<Icon name="download" size={30} />}
+                    name={tr('Установить игру')}
+                    note={tr('как приложение, играть и без сети')}
+                    onPress={() => void install()}
+                  />
+                )}
+              </>
+            )
           )}
         </div>
       </div>
       {!t.busy.value && view !== 'main' && (
-        <Stand key={view} size="card" title={tr(TITLE_KEYS[view])} onBack={() => (t.view.value = 'main')}>
+        <Stand key={view} size="card" title={tr(TITLE_KEYS[view])} tabs={game.ui.padTabs.value} onBack={() => (t.view.value = 'main')}>
           {view === 'new' && <NewIsland game={game} metas={metas ?? []} />}
           {view === 'islands' && <SavesTab game={game} onTitle />}
           {view === 'mods' && <ModsTab game={game} />}
@@ -122,7 +125,7 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
     >
       <Scroll>
         <Field stack label={tr('Как назовём остров?')}>
-          <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={DEFAULT_ISLAND} onInput={(e) => setIsland(value(e))} />
+          <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={tr(DEFAULT_ISLAND)} onInput={(e) => setIsland(value(e))} />
         </Field>
         <Field stack label={tr('Как вас зовут?')} hint={tr('Так вас будут звать соседи.')}>
           <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder={tr('Ваше имя')} onInput={(e) => setPlayer(value(e))} />

@@ -3,12 +3,12 @@ import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
 import { registerStrings, t } from '../i18n/i18n'
 import { keyName } from '../input/keyNames'
-import { PAD_OF, sheetActions, type SheetAction } from './actions'
+import { PAD_OF, sheetActions, yes, type SheetAction } from './actions'
 import { useGlass } from './glass'
 import { Icon, withIcons } from './Icon'
 import { useOutside } from './outside'
 
-registerStrings('en', { Закрыть: 'Close', Выбрать: 'Choose', Вкладки: 'Tabs' })
+registerStrings('en', { Закрыть: 'Close', Выбрать: 'Choose', Ввести: 'Type', Вкладки: 'Tabs' })
 
 /**
  * How much of the screen a sheet takes: 'card' — as much as its content needs, in the middle, under its title;
@@ -64,15 +64,17 @@ function Turn({ label, turn }: { label: string; turn: NonNullable<SheetAction['t
 
 /**
  * What can be done, each by its button: under a sheet, or on its own at the foot of the screen (the photo mode). `onGo`:
- * what 'go' does when it has no `run`; `tabs`: what LB and RB go through; `quiet`: nothing is said of choosing where there is nothing to choose.
+ * what 'go' does when it has no `run`; `tabs`: what LB and RB go through; `quiet`: only what is in the list, wherever the focus is.
  */
 export function Acts(props: { list: readonly SheetAction[]; onBack?: () => void; onGo?: () => void; tabs?: boolean | string; quiet?: boolean }) {
   const back = props.list.find((a) => a.button === 'back')
-  const named = props.list.filter((a) => a !== back)
+  // (on a button, a tab, a field B presses that very thing, whatever the sheet names for what is chosen in it)
+  const at = props.quiet || (yes.value === 'press' && props.list.some((a) => a.any)) ? 'use' : yes.value
+  const named = props.list.filter((a) => a !== back && (a.button !== 'go' || at === 'use'))
   return (
     <div class="cl-acts">
       {props.onBack && <Action of="back" label={back?.label ?? t('Закрыть')} code="Escape" onClick={props.onBack} />}
-      {!named.length && !props.quiet && <Action of="go" label={t('Выбрать')} code="Enter" hint />}
+      {(at === 'press' || at === 'type') && <Action of="go" label={t(at === 'type' ? 'Ввести' : 'Выбрать')} code="Enter" hint />}
       {named.map((a) =>
         a.turn ? (
           <Turn key={a.button} label={a.label} turn={a.turn} />
@@ -109,6 +111,9 @@ interface StandProps {
 export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving, onBack, children }: StandProps) {
   const glass = useGlass(true)
   const stand = useRef<HTMLDivElement>(null)
+  // (on its way out it says what it said: another window's actions, or none, would flash there)
+  const said = useRef<readonly SheetAction[]>([])
+  if (!leaving) said.current = sheetActions.value
   const press = () => stand.current?.querySelector<HTMLElement>('.cl-sheet [aria-current]')?.click()
   return (
     <div class="cl-sheet-stand" ref={stand} data-size={size} data-wide={wide || undefined} data-align={align} role={role} aria-label={title}>
@@ -122,7 +127,7 @@ export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving
           children
         )}
       </div>
-      <Acts list={leaving ? [] : sheetActions.value} onBack={onBack} onGo={press} tabs={tabs} />
+      <Acts list={said.current} onBack={onBack} onGo={press} tabs={tabs} />
     </div>
   )
 }

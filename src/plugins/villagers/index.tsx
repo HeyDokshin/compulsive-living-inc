@@ -9,7 +9,7 @@
  * Other plugins (the neighbours' stories) join in through `villagers:bond` and the `villagers:*` hooks.
  */
 import { knockAnswer } from './knock'
-import { definePlugin, signal, t, z, type Entity, type Signal } from '@sdk'
+import { definePlugin, phrase, signal, t, z, type Entity, type Signal } from '@sdk'
 import { firstNeighbours, nextArrival } from './arrivals'
 import { noTourists } from './tourism'
 import { setupOffice } from './office'
@@ -102,8 +102,8 @@ export default definePlugin({
         if (pieces.has(photoId(v))) continue
         pieces.register({
           id: photoId(v),
-          name: `Фото: ${v.name}`,
-          description: `${v.name} подарил${v.she ? 'а' : ''} на память.`,
+          name: phrase(() => t('Фото: {name}', { name: t(v.name) })),
+          description: phrase(() => t('{name} подарил{a} на память.', { name: t(v.name), ...endings(v.she) })),
           model: 'villagers:photo',
           price: 0,
           stack: 1,
@@ -199,7 +199,10 @@ export default definePlugin({
       delete state.value.past[v.id]
       wakeUp(v.id)
       if (!quiet) {
-        state.value.news = [...state.value.news, `К нам переехал${v.she ? 'а' : ''} ${v.name} (${v.animal})! Загляните познакомиться.`]
+        state.value.news = [
+          ...state.value.news,
+          phrase(() => t('К нам переехал{a} {name} ({animal})! Загляните познакомиться.', { name: t(v.name), animal: t(v.animal), ...endings(v.she) })),
+        ]
         api.ui.notify(t('На остров переехал{a} {name}!', { ...endings(v.she), name: t(v.name) }), { icon: '🏡' })
       }
       touch()
@@ -234,7 +237,8 @@ export default definePlugin({
       // the place stays free for a while: time to ask a tourist to stay
       if (state.value.nextArrival >= 0) state.value.nextArrival = Math.max(state.value.nextArrival, api.time.dayIndex + cfg.vacancyDays)
       delete state.value.residents[id]
-      if (v) state.value.news = [...state.value.news, `${v.name} переехал${v.she ? 'а' : ''} на другой остров. Будем скучать!`]
+      if (v)
+        state.value.news = [...state.value.news, phrase(() => t('{name} переехал{a} на другой остров. Будем скучать!', { name: t(v.name), ...endings(v.she) }))]
       touch()
       api.events.emit('villagers:movedOut', { id })
     }

@@ -27,8 +27,12 @@ function useStart() {
   const last = useRef<Element | null>(null)
   useEffect(() => {
     const now = document.activeElement
-    if (now && ref.current?.contains(now)) last.current = now
-    else if (last.current && !last.current.isConnected && (!now || now === document.body)) {
+    if (now && ref.current?.contains(now)) {
+      last.current = now
+      // (the window chose another one by itself: the focus goes along)
+      const chosen = now.matches('.cl-cells, .cl-tile') && !now.getAttribute('aria-current') && ref.current.querySelector<HTMLElement>('[aria-current]')
+      if (chosen) chosen.focus()
+    } else if (last.current && !last.current.isConnected && (!now || now === document.body)) {
       last.current = ref.current?.querySelector<HTMLElement>('[aria-current]') ?? null
       ;(last.current as HTMLElement | null)?.focus({ preventScroll: true })
     }
@@ -197,7 +201,7 @@ export function Look(props: { picture: ComponentChildren; name: string; text?: C
       <div class="cl-look-thing" key={name}>
         {picture}
       </div>
-      <h2>{name}</h2>
+      <h2>{withIcons(name)}</h2>
       {text && <p>{withIcons(text)}</p>}
       {children && <div class="cl-look-more">{children}</div>}
     </div>

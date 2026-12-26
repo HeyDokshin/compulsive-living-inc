@@ -49,10 +49,10 @@ export function ModsTab({ game }: { game: Game }) {
       <div class="cl-ask">
         <Icon name="puzzle" size={72} />
         <h2>
-          {m.name} <small>{m.version}</small>
+          {t(m.name)} <small>{m.version}</small>
         </h2>
         {m.author && <p class="cl-note-line">{t('Автор: {name}', { name: m.author })}</p>}
-        {m.description && <p>{m.description}</p>}
+        {m.description && <p>{t(m.description)}</p>}
         <p class="cl-note-line" data-bad={!!m.main || undefined}>
           {t(m.main ? WITH_CODE : 'В моде только данные, кода нет.')}
         </p>
@@ -75,7 +75,7 @@ export function ModsTab({ game }: { game: Game }) {
   const about = (m: ModInfo) => (
     <>
       {[m.version, m.author, t(m.hasCode ? 'с кодом' : 'только данные'), m.source === 'folder' && t('из папки mods/')].filter(Boolean).join(' · ')}
-      {m.description && <span class="cl-mod-about">{m.description}</span>}
+      {m.description && <span class="cl-mod-about">{t(m.description)}</span>}
       {m.enabled &&
         m.errors.slice(0, 4).map((e) => (
           <span key={e} class="cl-mod-about" data-bad>
@@ -95,7 +95,7 @@ export function ModsTab({ game }: { game: Game }) {
     >
       {!list.length && <Empty icon="puzzle">{t('Модов пока нет. Установите .zip или положите папку в mods/.')}</Empty>}
       {list.map((m) => (
-        <Field key={m.id} group label={m.name} hint={about(m)}>
+        <Field key={m.id} group label={t(m.name)} hint={about(m)}>
           <Button secondary onClick={() => void attempt(async () => downloadFile(`${m.id}.zip`, await mods.exportZip(m.id), 'application/zip'))}>
             {t('Скачать .zip')}
           </Button>
@@ -118,7 +118,7 @@ export function ModsTab({ game }: { game: Game }) {
           <input
             type="checkbox"
             checked={m.enabled}
-            aria-label={t('Включить {name}', { name: m.name })}
+            aria-label={t('Включить {name}', { name: t(m.name) })}
             onChange={(e) => {
               mods.setEnabled(m.id, (e.target as HTMLInputElement).checked)
               refresh()

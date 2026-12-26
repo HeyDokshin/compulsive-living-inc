@@ -5,13 +5,13 @@ import { t } from '../i18n/i18n'
 import type { Device } from '../input/keyNames'
 import type { Dispose } from '../util/disposables'
 import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
-import { NAV, boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn } from './focus'
+import { NAV, boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, yesOf } from './focus'
 import { UI_CSS } from './theme'
 import { Holds } from '../control/Holds'
 import { Feel } from './feel'
 import { glassLook, liquidGlass } from './glass'
 import { cancelSlotDrag } from './slotDrag'
-import { goes, lookAction, runAction, stepBack } from './actions'
+import { goes, lookAction, PAD_OF, runAction, sheetActions, stepBack, yes } from './actions'
 import { Toasts } from './toasts'
 import { UiRoot } from './UiRoot'
 import { LEAVE_MS, type WindowDef } from './WindowLayer'
@@ -32,6 +32,9 @@ interface SlotEntry {
   owner: string
   component: ComponentType
 }
+
+/** Which page of a window is open: by its tabs. */
+const pageOf = (area: HTMLElement): string => [...area.querySelectorAll('[role="tab"][aria-selected="true"]')].map((t) => t.textContent).join('|')
 
 /** Gamepad buttons that get out of a window besides A: the left ones (LB, LT, the left stick). */
 const CLOSERS = new Set(['Pad4', 'Pad6', 'Pad10'])
@@ -98,59 +101,90 @@ export class UiHost {
 
   /** What was chosen last, and where it was (it may be gone by now). */
   private chosen: { area: HTMLElement; box: Box } | null = null
-  /** Which thing was chosen in each window when it closed. */
-  private places = new Map<string, number>()
+  /** Which thing was chosen in each window when it closed, and on which of its pages (the names of the open tabs). */
+  private places = new Map<string, { at: number; page: string }>()
   private lookFor = 0
+  /** A window or a page of it was opened, and nothing was chosen in it by the player yet. */
+  private begins = false
+  /** What was chosen is gone: seen once. */
+  private lost = false
 
   /** With a gamepad something is always chosen: looked at once things have settled on screen. */
   private watchFocus(): void {
     if (this.lookFor || this.device.value !== 'gamepad') return
-    this.lookFor = requestAnimationFrame(() => {
-      this.lookFor = 0
-      if (this.device.value !== 'gamepad') return
-      this.keepFocus()
-      this.markChosen()
-    })
+    // (after the frame, as effects run: a page that says itself where to begin has said it by then)
+    this.lookFor = requestAnimationFrame(() =>
+      window.setTimeout(() => {
+        this.lookFor = 0
+        if (this.device.value !== 'gamepad') return
+        if (this.keepFocus()) this.markChosen()
+        else this.watchFocus()
+      }),
+    )
   }
 
   private marked: Element | null = null
   /** The ring (`data-chosen`) goes where the focus is — also where the page itself has no focus and `:focus` says nothing. */
   private markChosen(): void {
     const area = this.padArea()
-    const now = document.activeElement
+    const now = document.activeElement as HTMLElement | null
     const to = area && now && area.contains(now) ? now : null
     if (area && to) this.chosen = { area, box: boxOf(to) }
+    yes.value = yesOf(to, !!area?.querySelector('.cl-dialogue'))
     if (to === this.marked) return
     this.marked?.removeAttribute('data-chosen')
     to?.setAttribute('data-chosen', '')
     this.marked = to
   }
 
-  private keepFocus(): void {
+  /** Is something chosen? False: not yet — what was is gone, and the page may have its own say in a moment. */
+  private keepFocus(): boolean {
     const area = this.padArea()
-    if (!area) return
+    if (!area) return true
     this.padTabs.value = !!area.querySelector('[role="tab"]')
     const list = focusables(area)
     const now = document.activeElement as HTMLElement | null
-    const id = this.openId.value
+    // (the title's own list is a place to come back to as well, from its pages)
+    const id = this.openId.value ?? (area.classList.contains('cl-title') ? 'title' : null)
     const talk = !!area.querySelector('.cl-dialogue')
-    if (now && list.includes(now)) {
-      if (id && !talk && !this.keyboard.value) this.places.set(id, list.indexOf(now))
-      return
+    const real = list.filter(isContent)
+    const held = real.filter((e) => e.getAttribute('role') !== 'tab')
+    const place = id && !talk && !this.keyboard.value ? this.places.get(id) : undefined
+    const last = place?.page === pageOf(area) ? list[place.at] : undefined
+    const lost = !(now && list.includes(now))
+    if (!lost) {
+      this.lost = false
+      // just opened, at its very beginning: back to where one was the last time (a page that begins elsewhere knows why);
+      // or on a tab for want of anything else, and here is what the tab holds
+      const better = !this.begins ? undefined : now === firstOf(held) ? last : now!.getAttribute('role') === 'tab' ? (last ?? firstOf(held)) : undefined
+      if (held.length) this.begins = false
+      if (better && better !== now) this.choosing(better)
+      else if (id && !this.begins && !talk && !this.keyboard.value) this.places.set(id, { at: list.indexOf(now), page: pageOf(area) })
+      return true
     }
     // an overlay over the game that only wants to be asked (a "skip" button)
-    if (area.dataset.padLayer === 'quiet') return
-    const real = list.filter(isContent)
+    if (area.dataset.padLayer === 'quiet') return true
+    if (!this.lost && list.length) {
+      this.lost = true
+      return false
+    }
+    this.lost = false
     if (!real.length) {
       // a line still being said: its answers are on the way
       if (!talk) list[0]?.focus()
-      return
+    } else if (this.chosen?.area === area && !talk) {
+      const near = held.length ? held : real
+      near[closestBox(this.chosen.box, near.map(boxOf))]?.focus()
+    } else {
+      if (held.length) this.begins = false
+      this.choosing(last ?? firstOf(list))
     }
-    if (this.chosen?.area === area && !talk) return real[closestBox(this.chosen.box, real.map(boxOf))]?.focus()
-    const last = id && !talk && !this.keyboard.value ? list[this.places.get(id) ?? -1] : undefined
-    const to = last ?? firstOf(list)
-    to?.focus()
-    to?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    return true
+  }
+
+  private choosing(e: HTMLElement | undefined): void {
+    e?.focus()
+    e?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
   /** The right stick turns what the sheet has for it, or scrolls what is chosen's list (-1…1 of `speed` pixels a second). */
@@ -179,6 +213,7 @@ export class UiHost {
    * back, X is the second choice (a right click), LB and RB go through tabs. True = the key was for the menu.
    */
   navigate(code: string): boolean {
+    this.begins = false
     const taken = this.choose(code)
     if (taken) this.watchFocus()
     return taken
@@ -197,7 +232,9 @@ export class UiHost {
     const now = document.activeElement as HTMLElement | null
     const inside = !!now && area.contains(now)
     const typing = inside && typingIn(now)
-    if (modal && !typing && !this.keyboard.value && !this.cover.value && runAction(code)) return true
+    // (with the focus on a button of its own, B presses that button, not what the sheet does with the thing chosen in it)
+    const presses = inside && code === PAD_CONFIRM && yesOf(now) === 'press'
+    if (modal && !typing && !presses && !this.keyboard.value && !this.cover.value && runAction(code)) return true
     const dir = NAV[code]
     if (dir) {
       if (typing && !pad) return false // the caret moves
@@ -229,9 +266,10 @@ export class UiHost {
       return true
     }
     if ((code === 'Pad4' || code === 'Pad5') && this.turnTab(area, code === 'Pad5' ? 1 : -1)) return true
-    if (CLOSERS.has(code) || (code.startsWith('Pad') && this.openWindow?.key && this.keysOf?.(this.openWindow.key).includes(code))) {
-      if (this.cover.value) this.back()
-      else this.leave()
+    // (the button that opened it closes it again, but for Y and X: they are the sheet's own, and it may have nothing for them now)
+    const own = !this.openWindow?.bare && (code === PAD_OF.y || code === PAD_OF.x)
+    if (CLOSERS.has(code) || (!own && code.startsWith('Pad') && this.openWindow?.key && this.keysOf?.(this.openWindow.key).includes(code))) {
+      this.back()
       return true
     }
     if (code === 'Pad2' && inside) {
@@ -239,7 +277,7 @@ export class UiHost {
       return true
     }
     if (code === 'Pad9' && !this.cover.value) {
-      this.leave()
+      this.back()
       return true
     }
     return pad // nothing else of the pad gets through to the game
@@ -269,6 +307,7 @@ export class UiHost {
     to.click()
     // another page: begin at its beginning
     this.chosen = null
+    this.begins = true
     if (this.openId.value) this.places.delete(this.openId.value)
     const now = document.activeElement as HTMLElement | null
     if (now && area.contains(now)) now.blur()
@@ -400,6 +439,7 @@ export class UiHost {
       effect(() => {
         root.dataset.device = document.documentElement.dataset.device = this.device.value
         if (this.device.value === 'gamepad') this.watchFocus()
+        else yes.value = 'use'
       }),
       // the renderer draws the glass: the CSS stand-ins under registered elements step aside
       effect(() => {
@@ -467,7 +507,9 @@ export class UiHost {
     this.keyboard.value = null
     if (this.cover.value || !this.windows.value.has(id) || this.openId.value === id) return
     const prev = this.openId.value
+    sheetActions.value = [] // the last window's, still fading: this one has its own to name
     this.openId.value = id
+    this.begins = true
     if (prev) this.onWindow?.(prev, false)
     this.feel.settle()
     this.onSound?.('ui:open')

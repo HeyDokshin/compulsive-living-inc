@@ -15,7 +15,7 @@ export class CalendarMonthPage extends WindowPage {
     this.dayButton = this.dialog.getByRole('button', { name: 'Дела дня', exact: true })
     this.todayButton = this.dialog.getByRole('button', { name: 'Сегодня', exact: true })
     this.listButton = this.dialog.getByRole('button', { name: 'Списком', exact: true })
-    this.nextMonthButton = this.dialog.getByRole('button', { name: 'Месяц +', exact: true })
+    this.nextMonthButton = this.dialog.getByRole('button', { name: 'Месяц / год +', exact: true })
   }
 
   async assertMonth(title: string | RegExp): Promise<void> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstOf, nextBox, type Box } from '../../../src/engine/ui/focus'
+import { firstOf, nextBox, yesOf, type Box } from '../../../src/engine/ui/focus'
 import { isImageUrl } from '../../../src/engine/ui/Icon'
 import { UiHost } from '../../../src/engine/ui/UiHost'
 
@@ -81,5 +81,29 @@ describe('where the gamepad begins', () => {
     expect(firstOf([close, tab, first])).toBe(first)
     expect(firstOf([close, tab])).toBe(tab)
     expect(firstOf([close])).toBeUndefined()
+  })
+
+  it('at the open tab when its page holds nothing', () => {
+    expect(firstOf([tab, thing({ role: 'tab', 'aria-selected': 'true' })])?.getAttribute('aria-selected')).toBe('true')
+  })
+})
+
+describe('what the button that says yes does', () => {
+  const on = (of: Record<string, string>, tagName = 'BUTTON', type = '') =>
+    ({
+      tagName,
+      type,
+      isContentEditable: false,
+      hasAttribute: (k: string) => k in of,
+      getAttribute: (k: string) => of[k] ?? null,
+      matches: () => false,
+    }) as unknown as HTMLElement
+
+  it('uses the chosen thing, presses a button, does nothing on a slider', () => {
+    expect([yesOf(null), yesOf(null, true)]).toEqual(['use', 'press'])
+    expect(yesOf(on({ 'aria-current': 'true' }))).toBe('use')
+    expect(yesOf(on({}))).toBe('press')
+    expect(yesOf(on({}, 'INPUT', 'range'))).toBe('')
+    expect(yesOf(on({}, 'INPUT', 'text'))).toBe('type')
   })
 })

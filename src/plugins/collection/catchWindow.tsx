@@ -20,7 +20,8 @@ export function installCatchWindow(api: PluginApi, flow: CatchFlow) {
   api.ui.window({
     id: windowId,
     title: 'Улов',
-    closable: false,
+    // (what to do with it has to be said; only from a question about it one may go back)
+    closable: () => BACK.has(flow.current.value?.page ?? 'full'),
     closeOnBackdrop: false,
     onBack: flow.back,
     component: () => {
@@ -45,9 +46,12 @@ export function installCatchWindow(api: PluginApi, flow: CatchFlow) {
   })
 }
 
+/** The pages with a way back. */
+const BACK: ReadonlySet<Shot['page']> = new Set(['release', 'pockets', 'swap'])
+
 /** What can be done with it on this page: written under the sheet, pressed there or by its button. */
 export function catchActions(flow: CatchFlow, s: Shot): ui.SheetAction[] {
-  const back: ui.SheetAction = { button: 'x', label: t('Назад'), key: 'Escape', run: flow.back }
+  const back: ui.SheetAction = { button: 'back', label: t('Назад') }
   const go = (label: string, run: () => void): ui.SheetAction => ({ button: 'go', label, key: 'Enter', run })
   switch (s.page) {
     case 'discovery':

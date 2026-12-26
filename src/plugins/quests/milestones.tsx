@@ -58,7 +58,7 @@ function Milestones({ api, progress, opened }: { api: PluginApi; progress: Quest
             mark={m.tier > 0 && <Stars n={m.tier} />}
             chosen={m === now}
             onChoose={() => setId(m.id)}
-            onUse={() => (opened.value = true)}
+            onUse={opened.value ? undefined : () => (opened.value = true)}
           />
         )
       })}

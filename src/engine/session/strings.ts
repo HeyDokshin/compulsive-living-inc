@@ -2,6 +2,12 @@
 import { registerStrings } from '../i18n/i18n'
 
 registerStrings('en', {
+  'Мой остров': 'My Island',
+  'Не получилось загрузить сохранение — оно осталось нетронутым.': 'The save could not be loaded. It was left as it was.',
+  'это не файл сохранения (не JSON)': 'this is not a save file (not JSON)',
+  'файл сохранения повреждён или не от этой игры': 'the save file is damaged or comes from another game',
+  'Не получается сохранить игру: проверьте место на диске и настройки браузера':
+    'The game cannot be saved: check the free disk space and the browser’s settings',
   'Прошлый запуск с модами не завершился — сейчас они выключены. Проверьте раздел «Моды».':
     'The last start with mods did not finish, so they are off for now. Have a look at “Mods”.',
   'Установить игру': 'Install the game',
@@ -21,7 +27,10 @@ registerStrings('en', {
   'Не получилось: {msg}': 'It did not work: {msg}',
   'Не удалось подготовить поверхность острова. Попробуйте ещё раз.': 'The ground of the island could not be made ready. Please try again.',
   'Не получилось сохранить остров — остаёмся в игре': 'The island could not be saved, so we are staying in the game',
-  // mods
+  // mods, and the example that comes with the game
+  'Ульи и мёд': 'Beehives and honey',
+  'Пример мода: улей можно смастерить и поставить среди цветов — каждое утро в нём появляется мёд.':
+    'An example of a mod: a beehive to make and put among the flowers, with honey in it every morning.',
   'Автор: {name}': 'By {name}',
   'В моде есть код: он сможет всё, что может сама игра. Ставьте моды с кодом только от тех, кому доверяете.':
     'This mod has code in it: it can do anything the game itself can. Install mods with code only from people you trust.',

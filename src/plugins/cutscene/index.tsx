@@ -10,12 +10,19 @@
  * report lines, typing and letters (`line`, `typing`, `letter`); the rest happens here. The player can turn the
  * close-ups off in the settings; faces still play then.
  */
-import { definePlugin, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, registerStrings, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
 import type { Place } from '@shared/place'
 import { clearest, clearView, standing } from './clearView'
 import { passers } from './passers'
 import { cheatTo, shotFor, standOff, type Shot, type ShotInput } from './shot'
 import { setupVisits } from './visit'
+
+registerStrings('en', {
+  Да: 'Yes',
+  'Разговоры крупным планом': 'Talks close up',
+  'Камера опускается к собеседникам и стоит на месте, по краям — полосы как в кино.':
+    'The camera comes down to those who talk and keeps still, with bars along the edges as in a film.',
+})
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 /** A character: an entity, or a rig object a plugin placed itself (the shopkeeper). */

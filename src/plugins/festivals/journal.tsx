@@ -54,7 +54,7 @@ export function Journal(props: Props) {
   const open = fairs.find((f) => f.id === opened.value)
   const toCalendar = now && show && (() => show(now.from))
   ui.useActions([
-    toCalendar && { button: 'go', label: t('fest.to.calendar') },
+    toCalendar && { button: 'go', label: t('fest.to.calendar'), key: 'Enter', run: toCalendar },
     open && { button: 'back', label: t('fest.back') },
     !open && now?.arc && { button: 'y', label: t('fest.steps'), key: 'KeyR', run: () => void (opened.value = now.id) },
   ])

@@ -154,7 +154,7 @@ registerStrings('en', {
   'kitchen.t4': 'The big table',
   'kitchen.t4.about': 'Eight different dishes: a feast for the whole island.',
   'kitchen.tasting.bring': 'Bring',
-  'kitchen.tasting.kinds': 'Different in your pockets',
+  'kitchen.tasting.kinds': 'Different dishes',
   'kitchen.tasting.over': 'It went well',
   'kitchen.tasting.done': 'The “{title}” tasting went well! {reward}',
 

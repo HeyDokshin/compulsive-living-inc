@@ -21,7 +21,7 @@ export const TITLE_CSS = /* css */ `
 .cl-island p { margin: 5px 0 0; font-size: 15px; font-weight: 700; color: var(--sh-soft); }
 .cl-island .cl-island-missing, .cl-island-missing { margin: 4px 0 0; color: var(--ui-bad); }
 .cl-island-does { display: flex; flex-wrap: wrap; gap: 8px; }
-.cl-ask { width: 440px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0 0; text-align: center; font-size: 17px; font-weight: 800; line-height: 1.4; }
+.cl-ask { width: 440px; max-width: 100%; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0 0; text-align: center; font-size: 17px; font-weight: 800; line-height: 1.4; }
 .cl-ask p { margin: 0; text-wrap: balance; }
 .cl-ask .cl-foot { justify-content: center; padding-top: 12px; }
 .cl-note-line { margin: 0 4px; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--sh-soft); }
