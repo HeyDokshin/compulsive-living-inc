@@ -46,6 +46,8 @@ const GROW_REACH = 12
  */
 export class Placement {
   private map = { sizeX: 0, sizeZ: 0, stand: new Int16Array(0), top: new Uint16Array(0), use: new Uint8Array(0) }
+  /** How many cells of the island one can stand on. */
+  private dry = 0
   /** Where one can walk to from most of the island. */
   private reach: Uint8Array = new Uint8Array(0)
   private chunks: unknown = null
@@ -81,6 +83,12 @@ export class Placement {
   }
   get sizeZ(): number {
     return this.island.sizeZ
+  }
+
+  /** How many cells of the island one can stand on: what is strewn over it is counted by this, not per island. */
+  get land(): number {
+    this.readIfChanged()
+    return this.dry
   }
 
   /** Say what entities with a component are (see `SiteMark`). Returns the undo. */
@@ -219,14 +227,18 @@ export class Placement {
     return undefined
   }
 
-  /** Bring the map up to date with the island. */
-  private survey(): void {
+  private readIfChanged(): void {
     const v = this.island
     let version = 0
     for (const c of v.chunks) version += c.version
     if (this.chunks !== v.chunks || this.version !== version) this.readGround()
     this.chunks = v.chunks
     this.version = version
+  }
+
+  /** Bring the map up to date with the island. */
+  private survey(): void {
+    this.readIfChanged()
     this.map.use.fill(0)
     for (const e of this.entities.world.with('transform')) {
       const { x, z } = e.transform
@@ -265,6 +277,7 @@ export class Placement {
     const m = this.map
     m.sizeX = v.sizeX
     m.sizeZ = v.sizeZ
+    this.dry = 0
     for (let z = 0; z < m.sizeZ; z++)
       for (let x = 0; x < m.sizeX; x++) {
         const i = x + z * m.sizeX
@@ -273,6 +286,7 @@ export class Placement {
         // something that isn't solid on top of the ground (water, above all): not a place to stand
         m.stand[i] = y < 0 || v.get(x, y + 1, z) !== 0 ? NO_GROUND : y + 1
         m.top[i] = y < 0 ? 0 : v.get(x, y, z)
+        if (m.stand[i] !== NO_GROUND) this.dry++
       }
     this.reach = mainland(m, this.rules().step)
   }

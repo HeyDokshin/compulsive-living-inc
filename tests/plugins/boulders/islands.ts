@@ -7,7 +7,7 @@ import { Config } from '../../../src/plugins/boulders/config'
 import { emptyGround } from '../../../src/plugins/boulders/ground'
 import type { BoulderRules, Ground, Lay } from '../../../src/plugins/boulders/sites'
 import { rockShape } from '../../../src/plugins/boulders/rockShape'
-import { Config as Terrain, connect, ponds, rivers, shape, surface, voxels } from '../../../src/plugins/terrain/gen'
+import { Config as Terrain, STEPS } from '../../../src/plugins/terrain/gen'
 
 const settings = Config.parse({})
 const points = Array.from({ length: settings.shapes }, (_, i) => rockShape(i, { ...settings, detail: 1 }).position)
@@ -21,7 +21,7 @@ export const layOf = (seed: number, rules: Partial<BoulderRules> = {}): Lay => (
 })
 
 const cfg = Terrain.parse({})
-const steps = [shape, rivers, ponds, connect, surface, voxels].map((run, i) => ({ id: `t:${i}`, order: i, run: (c: never) => run(c, cfg) }))
+const steps = STEPS.map(({ run, ...s }) => ({ ...s, run: (c: never) => run(c, cfg) }))
 
 /** The columns of the island of a seed, nothing standing on it yet. */
 export async function islandGround(seed: number, chunks = 8): Promise<Ground> {

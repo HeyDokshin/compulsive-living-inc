@@ -23,6 +23,7 @@ import {
   type RegistryEntry,
 } from '@sdk'
 import { meantSlots, meantStack } from '@shared/lostItems'
+import { onLand } from '@shared/onLand'
 import {
   refinish,
   addItems,
@@ -169,7 +170,7 @@ const Config = z.object({
   ]),
   /** What the starting kit was before islands kept track of it: islands from then get what has been added since. */
   legacyKit: z.array(z.string()).default(['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']),
-  shells: z.number().int().min(0).max(100).default(12).meta({ label: 'shells on beaches', step: 1 }),
+  shells: z.number().min(0).max(20).default(1.9).meta({ label: 'shells on beaches per 1000 cells of land', step: 0.1 }),
   pickupToasts: z.boolean().default(true).meta({ label: 'pickup toasts' }),
   heldScale: z.number().min(0.2).max(3).default(1.2).meta({ label: 'held item scale', step: 0.05 }),
   /** Things that aren't tools and don't say how big they are held, times `heldScale`. */
@@ -559,7 +560,7 @@ export default definePlugin({
     const service = api.services.get('items:inventory')
     const scatter = () => {
       for (const e of [...api.entities.query('item')]) api.entities.despawn(e)
-      scatterShells(api, cfg.shells, service)
+      scatterShells(api, onLand(api, cfg.shells), service)
     }
     // First visit only: restored saves (and hot reloads) already have their items on the ground.
     if (!api.save.loaded && ![...api.entities.query('item')].length) scatter()

@@ -18,7 +18,7 @@ function hash(h: number, values: ArrayLike<number>): number {
 async function fingerprint(seed: number) {
   const { world, data: d } = await island(seed)
   let data = 2166136261
-  for (const a of [d.land, d.tier, d.river, d.oceanDistance, d.bridge ?? [], d.stairs ?? []]) data = hash(data, a)
+  for (const a of [d.land, d.tier, d.river, d.oceanDistance, d.bridge ?? [], d.plan.zones]) data = hash(data, a)
   // blocks by their ids (the numbers of a palette depend on the order blocks were first used in — which is pinned too)
   let blocks = 2166136261
   for (const c of world.chunks) blocks = hash(blocks, c.data)
@@ -26,7 +26,7 @@ async function fingerprint(seed: number) {
     2166136261,
     Array.from(world.palette.entries().join('|'), (ch) => ch.charCodeAt(0)),
   )
-  return { archetype: d.archetype, elevation: d.elevation, land: d.land.reduce((n, v) => n + v, 0), data, blocks, names }
+  return { silhouette: d.plan.silhouette, big: d.plan.landmarks[0]!.kind, land: d.land.reduce((n, v) => n + v, 0), data, blocks, names }
 }
 
 describe('the island of a seed', () => {

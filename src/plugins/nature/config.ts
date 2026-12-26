@@ -3,8 +3,11 @@ import { z } from '@sdk'
 import { DEFAULT_RULES } from './growth'
 import { Shape } from './size'
 
+/** So many per 1000 cells of the island one can stand on (about 6300 on an island of 128×128, 10 000 on one of 160×160). */
+const density = (v: number, label: string) => z.number().min(0).max(50).default(v).meta({ label: `${label} per 1000 cells`, step: 0.01 })
+
 export const Config = z.object({
-  trees: z.number().int().min(0).max(300).default(48).meta({ step: 1 }),
+  trees: density(7.6, 'trees'),
   /** Share of wild trees (no fruit); the rest are mostly the island's native fruit. */
   oakShare: z.number().min(0).max(1).default(0.45).meta({ label: 'wild share', step: 0.05 }),
   /** Of the fruit trees, how many bear a non-native fruit. */
@@ -15,7 +18,7 @@ export const Config = z.object({
       rock: z.number().min(0.05).max(0.49).default(0.42).meta({ step: 0.01 }),
     })
     .prefault({}),
-  rocks: z.number().int().min(0).max(40).default(6).meta({ step: 1 }),
+  rocks: density(0.95, 'rocks'),
   /** A shaken tree's crown: how long it sways (s), how fast (rad/s) and how far it leans (rad). */
   wobble: z
     .object({
@@ -69,14 +72,14 @@ export const Config = z.object({
   /** Sticks lying under the trees: so many more every morning, and no more than `max` at a time (shaken down ones too). */
   sticks: z
     .object({
-      perDay: z.number().int().min(0).max(40).default(7).meta({ step: 1 }),
-      max: z.number().int().min(0).max(80).default(14).meta({ step: 1 }),
+      perDay: density(1.11, 'sticks a day'),
+      max: density(2.22, 'sticks at most'),
       item: z.string().default('core:stick'),
       /** What each may look like. */
       models: z.array(z.string()).default(['core:stick', 'core:stick_branch', 'core:stick_log', 'core:stick_twig']),
     })
     .prefault({}),
-  digSpots: z.number().int().min(0).max(30).default(4).meta({ label: 'dig spots per day', step: 1 }),
+  digSpots: density(0.635, 'dig spots a day'),
   rockHitsPerDay: z.number().int().min(1).max(20).default(5).meta({ label: 'rock hits per day', step: 1 }),
   /** Chance a hit on a rock gives iron instead of stone. */
   ironChance: z.number().min(0).max(1).default(0.2).meta({ label: 'rock iron chance', step: 0.05 }),

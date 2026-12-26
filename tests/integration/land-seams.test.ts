@@ -7,10 +7,10 @@ import { PAVING_EDGE } from '../../src/engine/world/land/landParams'
 import type { MeshBuffers } from '../../src/engine/world/mesher/mesher'
 import { VoxelWorld } from '../../src/engine/world/VoxelWorld'
 import { generateWorld } from '../../src/engine/world/WorldGen'
-import { Config as Terrain, connect, ponds, rivers, shape, surface, voxels } from '../../src/plugins/terrain/gen'
+import { Config as Terrain, STEPS } from '../../src/plugins/terrain/gen'
 
 const cfg = Terrain.parse({})
-const steps = [shape, rivers, ponds, connect, surface, voxels].map((run, i) => ({ id: `t:${i}`, order: i, run: (c: never) => run(c, cfg) }))
+const steps = STEPS.map(({ run, ...s }) => ({ ...s, run: (c: never) => run(c, cfg) }))
 const round = landParams(EngineConfigSchema.parse({}).render.terrain)!
 /** What is laid: a plank deck, slabs, gravel (keeps to its cells, but not neatly). */
 const LAID: Record<string, number> = { 'core:planks': 1, 'landscaping:path_stone': 1, 'landscaping:path_gravel': 0.6 }

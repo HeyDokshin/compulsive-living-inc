@@ -30,6 +30,9 @@ export const plotAt = (x: number, z: number, n: number) => ({
   ground: ['#core:ground'],
 })
 
+/** So near the middle of the island (cells) one is in the village. */
+const INLAND = 14
+
 export function lighthouseSite(
   api: PluginApi,
   plots: { ruin: readonly number[]; tower: readonly number[] },
@@ -41,6 +44,21 @@ export function lighthouseSite(
     towers: Iterable<Entity & { transform: NonNullable<Entity['transform']> }>
   },
 ) {
+  /** A cape can be so narrow that the walls would stand right across it: its door must still be walked to. */
+  const doorOpen = (plot: ReturnType<typeof plotAt>) => {
+    const [cx, cz] = [api.placement.sizeX / 2, api.placement.sizeZ / 2]
+    return (
+      api.walk.path(
+        { x: plot.x + Math.floor(plot.w / 2), z: plot.z + plot.d },
+        {
+          to: { x: Math.floor(cx), z: Math.floor(cz) },
+          goal: (x, z) => Math.hypot(x - cx, z - cz) < INLAND,
+          avoid: (x, z) => x >= plot.x && x < plot.x + plot.w && z >= plot.z && z < plot.z + plot.d,
+          links: true,
+        },
+      ) !== null
+    )
+  }
   const siteLighthouse = (): Cell | null => {
     // the best cape with room for the whole ruin; on an island without one, the best with room for less of it
     for (const n of plots.ruin) {
@@ -48,7 +66,7 @@ export function lighthouseSite(
         for (const p of on.capes()) {
           const plot = plotAt(p.x, p.z, n)
           const y = fits(plot.x, plot.z, plot)
-          if (y !== null) return { x: p.x, y, z: p.z }
+          if (y !== null && doorOpen(plot)) return { x: p.x, y, z: p.z }
         }
         return null
       })

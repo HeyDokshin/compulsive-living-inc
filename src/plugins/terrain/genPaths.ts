@@ -1,172 +1,157 @@
-/** Step 250: every part of the island big enough to live on can be walked to — stairs up the banks, bridges over the water. */
-import { type WorldGenContext } from '@sdk'
+/**
+ * Step 250: every part of the ground level big enough to live on can be walked to over bridges, straight across a river
+ * or a strait, and none by too long a way round. Raised land is for ladders.
+ */
+import type { WorldGenContext } from '@sdk'
 import { type Config, td } from './genConfig'
 import { NEIGHBOURS } from './genGrid'
 
 /** Height a walker stands at in a column, or -1 if it can't stand there (water, sea). */
-export function standHeight(ctx: WorldGenContext, i: number): number {
-  const t = td(ctx)
-  const deck = t.bridge?.[i] ?? 0
-  if (deck > 0) return deck
-  if (!t.land[i] || ctx.waterMap[i]! > ctx.heightMap[i]!) return -1
-  return ctx.heightMap[i]!
+function standHeight(ctx: WorldGenContext, i: number): number {
+  return ctx.waterMap[i]! > ctx.heightMap[i]! ? -1 : ctx.heightMap[i]!
 }
 
 /** 4-connected regions where neighbours differ by at most `step` in height. */
-export function walkRegions(sizeX: number, sizeZ: number, height: (i: number) => number, step: number) {
+function walkRegions(sizeX: number, sizeZ: number, height: Int16Array, step: number) {
   const label = new Int32Array(sizeX * sizeZ).fill(-1)
+  const queue = new Int32Array(sizeX * sizeZ)
   const sizes: number[] = []
   for (let start = 0; start < label.length; start++) {
-    if (label[start] !== -1 || height(start) < 0) continue
+    if (label[start] !== -1 || height[start]! < 0) continue
     const id = sizes.length
-    let count = 0
-    const queue = [start]
     label[start] = id
-    for (let head = 0; head < queue.length; head++) {
+    queue[0] = start
+    let tail = 1
+    for (let head = 0; head < tail; head++) {
       const i = queue[head]!
-      count++
       const x = i % sizeX
-      const z = (i / sizeX) | 0
-      const h = height(i)
+      const z = Math.floor(i / sizeX)
       for (const [dx, dz] of NEIGHBOURS) {
-        const nx = x + dx
-        const nz = z + dz
-        if (nx < 0 || nz < 0 || nx >= sizeX || nz >= sizeZ) continue
-        const j = nx + nz * sizeX
-        if (label[j] !== -1) continue
-        const hj = height(j)
-        if (hj < 0 || Math.abs(hj - h) > step) continue
+        const j = i + dx + dz * sizeX
+        if (x + dx < 0 || z + dz < 0 || x + dx >= sizeX || z + dz >= sizeZ || label[j] !== -1) continue
+        if (height[j]! < 0 || Math.abs(height[j]! - height[i]!) > step) continue
         label[j] = id
-        queue.push(j)
+        queue[tail++] = j
       }
     }
-    sizes.push(count)
+    sizes.push(tail)
   }
   return { label, sizes }
 }
 
-/**
- * Make the island walkable: repeatedly join the biggest region to another one with
- * stairs (down a cliff, built on the lower side) or a bridge (straight over a river or pond).
- */
-export function connect(ctx: WorldGenContext, cfg: Config): void {
-  const t = td(ctx)
-  const { sizeX, sizeZ } = ctx
-  const n = sizeX * sizeZ
-  const step = cfg.paths.step
-  t.bridge = new Int16Array(n)
-  t.stairs = new Uint8Array(n)
-  t.stairsBuilt = 0
-  t.bridgesBuilt = 0
-  const rng = ctx.rng('connect')
-  const h = (i: number) => standHeight(ctx, i)
-  // raised land higher than a step is for ladders
-  const stairs = ctx.tier <= step
-  const inside = (x: number, z: number) => x >= 1 && z >= 1 && x < sizeX - 1 && z < sizeZ - 1
-
-  let regions = walkRegions(sizeX, sizeZ, h, step)
-  for (let iter = 0; iter < cfg.paths.maxConnectors; iter++) {
-    const { label, sizes } = regions
-    const main = sizes.indexOf(Math.max(...sizes))
-    const big = (id: number) => id >= 0 && id !== main && sizes[id]! >= cfg.paths.minRegion
-    if (main < 0 || !sizes.some((_, id) => big(id))) break
-
-    // Cells of the main region in random order.
-    const cells: number[] = []
-    for (let i = 0; i < n; i++) if (label[i] === main) cells.push(i)
-    for (let i = cells.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1))
-      ;[cells[i], cells[j]] = [cells[j]!, cells[i]!]
-    }
-
-    let done = false
-    for (const a of cells) {
-      const ax = a % sizeX
-      const az = (a / sizeX) | 0
-      for (const [dx, dz] of NEIGHBOURS) {
-        if (tryBridge(ax, az, dx, dz) || (stairs && tryStairs(ax, az, dx, dz))) {
-          done = true
-          break
-        }
-      }
-      if (done) break
-    }
-    if (!done) break
-    regions = walkRegions(sizeX, sizeZ, h, step)
-
-    function tryBridge(ax: number, az: number, dx: number, dz: number): boolean {
-      const a = ctx.index(ax, az)
-      const deck = h(a)
-      for (let len = 1; len <= cfg.paths.maxBridge; len++) {
-        const x = ax + dx * len
-        const z = az + dz * len
-        if (!inside(x, z)) return false
-        const i = ctx.index(x, z)
-        if (t.river[i]) {
-          // the deck must sit above the water surface
-          // the deck replaces the top water cell; it must not be under deeper water
-          if (ctx.waterMap[i]! > deck || ctx.heightMap[i]! > deck - 1) return false
-          continue
-        }
-        if (len === 1 || h(i) !== deck || !big(label[i]!)) return false
-        // Build: two planks wide when the parallel line is also valid.
-        const span = (ox: number, oz: number) => {
-          const out: number[] = []
-          for (let m = 1; m < len; m++) {
-            const j = ctx.index(ax + dx * m + ox, az + dz * m + oz)
-            if (!t.river[j] || ctx.waterMap[j]! > deck) return null
-            out.push(j)
-          }
-          return out
-        }
-        const main0 = span(0, 0)!
-        const side = span(dz, dx) ?? span(-dz, -dx) ?? []
-        for (const j of [...main0, ...side]) t.bridge![j] = deck
-        t.bridgesBuilt!++
-        return true
-      }
-      return false
-    }
-
-    function tryStairs(ax: number, az: number, dx: number, dz: number): boolean {
-      const a = ctx.index(ax, az)
-      const bx = ax + dx
-      const bz = az + dz
-      if (!inside(bx, bz)) return false
-      const b = ctx.index(bx, bz)
-      const ha = h(a)
-      const hb = h(b)
-      if (hb < 0 || !big(label[b]!) || Math.abs(ha - hb) <= step) return false
-      // Stairs go on the lower side, walking away from the cliff.
-      const [lowX, lowZ, high, low, sx, sz] = ha > hb ? [bx, bz, ha, hb, dx, dz] : [ax, az, hb, ha, -dx, -dz]
-      const k = Math.ceil((high - low) / step) - 1 // steps between the cliff top and the lower ground
-      const line = (ox: number, oz: number) => {
-        const out: number[] = []
-        for (let m = 0; m <= k; m++) {
-          const x = lowX + sx * m + ox
-          const z = lowZ + sz * m + oz
-          if (!inside(x, z)) return null
-          const j = ctx.index(x, z)
-          if (h(j) !== low || t.river[j] || t.stairs![j] || t.bridge![j]) return null
-          out.push(j)
-        }
-        return out
-      }
-      const first = line(0, 0)
-      if (!first) return false
-      const second = line(sz, sx) ?? line(-sz, -sx)
-      for (const cellsLine of [first, second]) {
-        if (!cellsLine) continue
-        for (let m = 0; m < k; m++) {
-          const j = cellsLine[m]!
-          ctx.heightMap[j] = high - step * (m + 1)
-          t.stairs![j] = 1
-        }
-      }
-      t.stairsBuilt!++
-      return true
+/** Steps on foot from a cell to every other (−1: not to be walked to). */
+function onFoot(sizeX: number, height: Int16Array, step: number, from: number): Int32Array {
+  const far = new Int32Array(height.length).fill(-1)
+  const queue = new Int32Array(height.length)
+  far[from] = 0
+  queue[0] = from
+  let tail = 1
+  for (let head = 0; head < tail; head++) {
+    const i = queue[head]!
+    for (const j of [i + 1, i - 1, i + sizeX, i - sizeX]) {
+      if (!(height[j]! >= 0) || far[j] !== -1 || Math.abs(height[j]! - height[i]!) > step) continue
+      far[j] = far[i]! + 1
+      queue[tail++] = j
     }
   }
-  const big = regions.sizes.filter((s) => s >= cfg.paths.minRegion)
-  t.regions = big.length
+  return far
+}
+
+export interface Ways {
+  /** Height of the deck laid over a column (0: none). */
+  bridge: Int16Array
+  built: number
+  /** Parts of the lowest land worth living on that are still apart. */
+  regions: number
+}
+
+/**
+ * Bridges over the ground of these heights (−1: water; it becomes the height of a deck where one is laid): `wet` — may a
+ * deck of this height lie over the column; `near` — where the village is.
+ */
+export function layBridges(
+  { sizeX, sizeZ, height, ground }: { sizeX: number; sizeZ: number; height: Int16Array; ground: number },
+  wetUnder: (i: number, deck: number) => boolean,
+  near: { x: number; z: number },
+  { step, maxBridge, maxConnectors, minRegion, detour }: Config['paths'],
+): Ways {
+  const bridge = new Int16Array(height.length)
+  let built = 0
+  const wet = (i: number, deck: number) => !bridge[i] && height[i] === -1 && wetUnder(i, deck)
+
+  /** The best straight way over water from a cell of `good` to one that `leads` somewhere from there. */
+  const span = (good: (i: number) => boolean, leads: (a: number, b: number) => boolean) => {
+    let best = Infinity
+    let at: { a: number; d: number; len: number } | null = null
+    for (let z = 1; z < sizeZ - 1; z++)
+      for (let x = 1; x < sizeX - 1; x++) {
+        const a = x + z * sizeX
+        const deck = height[a]!
+        if (deck < 0 || bridge[a] || !good(a)) continue
+        for (const [dx, dz] of NEIGHBOURS) {
+          const d = dx + dz * sizeX
+          if (!wet(a + d, deck)) continue
+          let len = 2
+          while (len <= maxBridge && x + dx * len > 0 && x + dx * len < sizeX - 1 && z + dz * len > 0 && z + dz * len < sizeZ - 1 && wet(a + d * len, deck)) len++
+          const b = a + d * len
+          if (len > maxBridge || height[b] !== deck || bridge[b] || !leads(a, b)) continue
+          // short, near the village, and two planks wide
+          const cost = len * 3 + Math.hypot(x - near.x, z - near.z) * 0.2 + (twin(a, d, len, deck) ? 0 : 6)
+          if (cost < best) ((best = cost), (at = { a, d, len }))
+        }
+      }
+    return at
+  }
+  /** The row beside a span that can be laid as well (0: neither). */
+  const twin = (a: number, d: number, len: number, deck: number): number => {
+    for (const o of Math.abs(d) === 1 ? [sizeX, -sizeX] : [1, -1]) {
+      let ok = height[a + o] === deck && height[a + o + d * len] === deck
+      for (let m = 1; m < len && ok; m++) ok = wet(a + o + d * m, deck)
+      if (ok) return o
+    }
+    return 0
+  }
+  const lay = ({ a, d, len }: { a: number; d: number; len: number }) => {
+    const deck = height[a]!
+    const o = twin(a, d, len, deck)
+    for (let m = 1; m < len; m++) for (const j of o ? [a + d * m, a + o + d * m] : [a + d * m]) height[j] = bridge[j] = deck
+    built++
+  }
+
+  let parts = walkRegions(sizeX, sizeZ, height, step)
+  while (built < maxConnectors) {
+    const { label, sizes } = parts
+    const main = sizes.indexOf(Math.max(...sizes))
+    const at = span(
+      (i) => label[i] === main,
+      (_, b) => label[b] !== main && sizes[label[b]!]! >= minRegion,
+    )
+    if (!at) break
+    lay(at)
+    parts = walkRegions(sizeX, sizeZ, height, step)
+  }
+  // a long way round to the other bank: a bridge there too
+  while (built < maxConnectors) {
+    const far = onFoot(sizeX, height, step, near.x + near.z * sizeX)
+    const at = span(
+      (i) => far[i]! >= 0,
+      (a, b) => far[b]! - far[a]! > detour,
+    )
+    if (!at) break
+    lay(at)
+  }
+  // (raised land that stays apart is not counted)
+  const regions = parts.sizes.filter((s, id) => s >= minRegion && height[parts.label.indexOf(id)] === ground).length
+  return { bridge, built, regions }
+}
+
+export function connect(ctx: WorldGenContext, cfg: Config): void {
+  const t = td(ctx)
+  const { sizeX, sizeZ, ground } = ctx
+  const height = Int16Array.from(t.land, (_, i) => standHeight(ctx, i))
+  // (a deck takes the place of the top block of the water)
+  const ways = layBridges({ sizeX, sizeZ, height, ground }, (i, deck) => ctx.waterMap[i]! <= deck && ctx.heightMap[i]! < deck, t.plan.green, cfg.paths)
+  t.bridge = ways.bridge
+  t.bridgesBuilt = ways.built
+  t.regions = ways.regions
 }

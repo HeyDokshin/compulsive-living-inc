@@ -4,14 +4,16 @@
  * with fossils. Trees change color with the seasons. Everything advances on `time:day`, including days
  * missed while away. Trees on an expedition's islet are the same entities at the islet's coordinates.
  */
-import { definePlugin, nearDrop, z, type Entity, type InteractionContext, type RegistryEntry, type Season, phrase, registerStrings, t as tr } from '@sdk'
+import { definePlugin, z, type Entity, type InteractionContext, type RegistryEntry, type Season, phrase, registerStrings, t as tr } from '@sdk'
 import { Config } from './config'
 import { liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
-import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
+import { cellRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
 import { feet, freeCellsAround } from './cells'
 import { setupFelling } from './felling'
+import { setupMornings } from './mornings'
 import { treeMotion } from './motion'
 import english from './nature.en.json'
+import { type Planned, scatter } from './scatter'
 import { treeSize } from './size'
 
 // English under the Russian text: trees, saplings and what lies on the ground
@@ -90,11 +92,6 @@ const SEASON_CANOPY: Record<Season, Record<string, string>> = {
   autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '1' },
   // (what is white on them in winter is the snow itself)
   winter: { l: '#6f8f66', d: '#4c6b50', h: '#8aa67c', tint: '0.7', fill: '1' },
-}
-
-interface Planned {
-  trees: Array<{ x: number; y: number; z: number; kind: string }>
-  rocks: Array<{ x: number; y: number; z: number }>
 }
 
 export default definePlugin({
@@ -263,60 +260,7 @@ export default definePlugin({
       order: 510,
       description: 'Groves of trees on grass, rocks near cliffs',
       run: (ctx) => {
-        const t = ctx.data.terrain as { land: Uint8Array; river: Uint8Array; stairs?: Uint8Array; bridge?: Int16Array } | undefined
-        const rng = ctx.rng('nature')
-        const grove = ctx.noise('groves')
-        const fruitKinds = kinds.all().filter((k) => k.fruitItem && !k.away)
-        const local = fruitKinds.filter((k) => !k.exotic)
-        const native = local.length ? local[Math.floor(rng() * local.length)]!.id : undefined
-        const wild = wildKinds()
-        const edge = api.engineConfig.placement.edge
-        const stand = (x: number, z: number) => {
-          const i = ctx.index(x, z)
-          return ctx.waterMap[i]! > ctx.heightMap[i]! ? -1 : ctx.heightMap[i]!
-        }
-        const ok = (i: number, x: number, z: number) =>
-          x > 2 &&
-          z > 2 &&
-          x < ctx.sizeX - 3 &&
-          z < ctx.sizeZ - 3 &&
-          blocks.isTagged(ctx.surface[i]!, '#core:grassland') &&
-          !t?.river[i] &&
-          !t?.stairs?.[i] &&
-          !t?.bridge?.[i] &&
-          ctx.waterMap[i]! <= ctx.heightMap[i]! &&
-          !nearDrop(stand, x, z, edge)
-        const taken = new Set<string>()
-        const free = (x: number, z: number, r: number) => {
-          for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (taken.has(`${x + dx},${z + dz}`)) return false
-          return true
-        }
-        const trees: Planned['trees'] = []
-        for (let tries = 0; tries < cfg.trees * 60 && trees.length < cfg.trees; tries++) {
-          const x = Math.floor(rng() * ctx.sizeX)
-          const z = Math.floor(rng() * ctx.sizeZ)
-          const i = ctx.index(x, z)
-          if (!ok(i, x, z) || !free(x, z, 1)) continue
-          if (grove(x * 0.06, z * 0.06) < -0.15 && rng() < 0.85) continue // trees grow in groves
-          taken.add(`${x},${z}`)
-          const r = rng()
-          let kind = pickWeighted(wild, rng())?.id ?? native
-          if (native && r > cfg.oakShare) kind = rng() < cfg.foreignShare ? fruitKinds[Math.floor(rng() * fruitKinds.length)]!.id : native
-          if (kind) trees.push({ x, y: ctx.heightMap[i]!, z, kind })
-        }
-        const rocks: Planned['rocks'] = []
-        for (let tries = 0; tries < 4000 && rocks.length < cfg.rocks; tries++) {
-          const x = Math.floor(rng() * ctx.sizeX)
-          const z = Math.floor(rng() * ctx.sizeZ)
-          const i = ctx.index(x, z)
-          if (!ok(i, x, z) || !free(x, z, 2)) continue
-          const h = ctx.heightMap[i]!
-          const nearCliff = [ctx.index(x + 1, z), ctx.index(x - 1, z), ctx.index(x, z + 1), ctx.index(x, z - 1)].some((j) => ctx.heightMap[j]! >= h + 2)
-          if (!nearCliff && rng() < 0.9) continue
-          taken.add(`${x},${z}`)
-          rocks.push({ x, y: h, z })
-        }
-        planned = { trees, rocks }
+        planned = scatter(ctx, cfg, { kinds: kinds.all(), grows: (block) => blocks.isTagged(block, '#core:grassland'), edge: api.engineConfig.placement.edge })
       },
     })
 
@@ -356,43 +300,7 @@ export default definePlugin({
       spawnDigSpots()
     }
 
-    // Dig spots: a few new ones every day, on grass or sand, deterministic per island and day.
-    api.placement.mark('digSpot', 'wild')
-    const spawnDigSpots = () => {
-      for (const e of [...api.entities.query('digSpot')]) api.entities.despawn(e)
-      const w = api.world
-      const rand = dayRandom(w.seed, api.time.dayIndex)
-      let placed = 0
-      for (let tries = 0; tries < 2000 && placed < cfg.digSpots; tries++) {
-        const x = 3 + Math.floor(rand() * (w.sizeX - 6))
-        const z = 3 + Math.floor(rand() * (w.sizeZ - 6))
-        const y = api.placement.fits(x, z, { ground: ['#core:grassland', '#core:beach'] })
-        if (y === null) continue
-        api.entities.spawn('nature:dig_spot', { transform: { x: x + 0.5, y: y + 0.01, z: z + 0.5, rotY: 0 } })
-        placed++
-      }
-    }
-
-    // Sticks: windfall under the trees, every morning (the same for the island and the day).
-    const sticksLying = () => {
-      let n = 0
-      for (const e of api.entities.query('item')) if (e.item.id === cfg.sticks.item) n++
-      return n
-    }
-    const stickLook = (e: Entity, r: number) => {
-      const { models } = cfg.sticks
-      if (e.model && models.length) e.model.ref = models[Math.floor(r * models.length)]!
-    }
-    const dropSticks = () => {
-      const c = cfg.sticks
-      const rand = dayRandom(api.world.seed ^ 0x571c, api.time.dayIndex)
-      const under = homeTrees().sort((a, b) => a.transform.x - b.transform.x || a.transform.z - b.transform.z)
-      for (let n = Math.min(c.perDay, c.max - sticksLying()); n > 0 && under.length; n--) {
-        const tree = under.splice(Math.floor(rand() * under.length), 1)[0]!
-        const at = freeCellsAround(api, tree, blocked, 1, undefined, rand)[0]
-        if (at) stickLook(items().spawnDrop(c.item, 1, at.x + 0.5, at.y, at.z + 0.5), rand())
-      }
-    }
+    const { spawnDigSpots, dropSticks, littered, stickLook } = setupMornings(api, cfg, { homeTrees, blocked })
     /** A new day on the island: dig spots and sticks, once per date — once you're back, if it came while you were away from it. */
     let morningDue = false
     const morning = () => {
@@ -518,7 +426,7 @@ export default definePlugin({
     const shakeStick = (e: Entity, chance: number, by: Entity) => {
       const x = Math.floor(e.transform!.x)
       const z = Math.floor(e.transform!.z)
-      if (sticksLying() >= cfg.sticks.max || !freeCellsAround(api, e, blocked, 1).length || !stickDue(e.tree!, api.time.dayIndex)) return
+      if (littered() || !freeCellsAround(api, e, blocked, 1).length || !stickDue(e.tree!, api.time.dayIndex)) return
       if (!stickFalls(api.world.seed, api.time.dayIndex, x, z, chance)) return
       for (const s of bringDown(e, cfg.sticks.item, 1, by, 'core:drop')) stickLook(s, cellRandom(x, z, api.time.dayIndex))
     }
