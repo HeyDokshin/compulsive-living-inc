@@ -33,7 +33,7 @@ describe('what the engine says in English', () => {
     host.padTabs.value = true
     const hints = () => said(h(PadHints, { host })).join(' ')
     expect(hints()).not.toMatch(RU)
-    expect(hints()).toContain('select')
+    expect(hints()).toContain('choose')
     host.keyboard.value = {} as HTMLInputElement
     expect(hints()).not.toMatch(RU)
     setLocale('ru')

@@ -151,7 +151,7 @@ function Catalogue({ api, state, touch, catalog }: BoardProps) {
       chosen={r === now}
       dim={s.points < r.cost}
       onChoose={() => setId(r.id)}
-      onUse={() => take(r)}
+      onUse={s.points < r.cost ? undefined : () => take(r)}
       end={
         <span class="num" data-short={s.points < r.cost || undefined}>
           <Leaves n={r.cost} size={20} />

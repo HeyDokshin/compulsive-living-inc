@@ -216,7 +216,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
                 <ui.Icon name="camera" size={38} />
               </button>
               {turn('up', t('Выше'), () => adjust(0, 6, 1))}
-              {turn('minus', t('Дальше'), () => adjust(0, 0, 1 / 1.15))}
+              {turn('minus', t('photo.further'), () => adjust(0, 0, 1 / 1.15))}
               {turn('plus', t('Ближе'), () => adjust(0, 0, 1.15))}
             </div>
           )}

@@ -122,7 +122,7 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
     >
       <Scroll>
         <Field stack label={tr('Как назовём остров?')}>
-          <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={DEFAULT_ISLAND} onInput={(e) => setIsland(value(e))} />
+          <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={tr(DEFAULT_ISLAND)} onInput={(e) => setIsland(value(e))} />
         </Field>
         <Field stack label={tr('Как вас зовут?')} hint={tr('Так вас будут звать соседи.')}>
           <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder={tr('Ваше имя')} onInput={(e) => setPlayer(value(e))} />

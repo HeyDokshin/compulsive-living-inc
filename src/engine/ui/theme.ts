@@ -209,6 +209,9 @@ export const UI_CSS = /* css */ `
 /* (a sheet beside it says the same under itself) */
 .cl-ui:has(.cl-sheet-stand) .cl-padhints:not([data-typing]) { display: none; }
 .cl-padhints b + b.more { margin-left: 0; }
+/* letters are being typed: only their buttons, right under them */
+.cl-padhints[data-typing] { left: 0; right: 0; width: max-content; margin: 0 auto; }
+.cl-ui:has(.cl-padkeys) .cl-acts { visibility: hidden; }
 @keyframes cl-bob { 50% { transform: translateY(-6px) } }
 /* a phone, either way up: what is in hand shows by its picture alone (the name sits on its tooltip) */
 @media (max-width: 560px), (max-height: 540px) { .cl-ui[data-touch] .cl-held-name { display: none; } }

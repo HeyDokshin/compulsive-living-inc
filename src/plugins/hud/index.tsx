@@ -16,7 +16,12 @@ registerStrings('en', {
   Ниже: 'Lower',
   Выше: 'Higher',
   Ближе: 'Closer',
-  Дальше: 'Further',
+  Интерфейс: 'Interface',
+  'Полный — всё под рукой. Минимальный — на ходу экран свободен (остаётся только телефон с новыми уведомлениями), интерфейс возвращается, стоит вам на секунду остановиться.':
+    'Full: everything is at hand. Minimal: the screen is clear while you walk (only the phone stays when it has news), and all of it comes back once you stop for a second.',
+  Полный: 'Full',
+  Минимальный: 'Minimal',
+  Камера: 'Camera',
   Заново: 'Start over',
   Фильтр: 'Filter',
 })

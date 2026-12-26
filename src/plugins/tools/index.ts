@@ -4,7 +4,22 @@
  * fallbacks (a swing, a note). Trees, rocks and flowers add their own actions in the nature and garden plugins,
  * fishing and bugs in theirs: adding a tool action is one `interactions.register(...)` call, from any plugin.
  */
-import { definePlugin, z } from '@sdk'
+import { definePlugin, registerStrings, t, z } from '@sdk'
+
+registerStrings('en', {
+  Закопать: 'Fill the hole',
+  'Нельзя копать': 'Can’t dig here',
+  'Мешает дерево или предмет.': 'A tree or a thing is in the way.',
+  'Здесь не покопать.': 'There is no digging here.',
+  'Забросить удочку': 'Cast the rod',
+  'Здесь рыба не водится.': 'No fish live here.',
+  'Поливайте цветы — политые цветы рядом друг с другом размножаются.': 'Water the flowers: watered ones growing side by side make new ones.',
+  'Взмахнуть сачком': 'Swing the net',
+  'Никого не поймали.': 'Nothing caught.',
+  'Взмахнуть топором': 'Swing the axe',
+  'Подойдите к дереву, чтобы нарубить древесины.': 'Come up to a tree to chop some wood.',
+  Взмахнуть: 'Swing',
+})
 
 const Config = z.object({
   /** How big round a hole is to one walking by (radius, blocks). */
@@ -111,7 +126,7 @@ export default definePlugin({
       const now = performance.now() / 1000
       if (now - lastNote < cfg.noteCooldown) return
       lastNote = now
-      api.ui.toast(text)
+      api.ui.toast(t(text))
     }
 
     // --- shovel ---------------------------------------------------------------------------

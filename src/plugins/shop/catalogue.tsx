@@ -105,7 +105,7 @@ function Catalogue({ api, shop, version, look, near }: Props) {
       chosen={id === chosen}
       dim={dim}
       onChoose={() => setChosen(id)}
-      onUse={price === undefined ? undefined : buy}
+      onUse={price === undefined || dim ? undefined : buy}
       end={
         price !== undefined && (
           <>

@@ -2,6 +2,12 @@
 import { registerStrings } from '../i18n/i18n'
 
 registerStrings('en', {
+  'Мой остров': 'My Island',
+  'Не получилось загрузить сохранение — оно осталось нетронутым.': 'The save could not be loaded. It was left as it was.',
+  'это не файл сохранения (не JSON)': 'this is not a save file (not JSON)',
+  'файл сохранения повреждён или не от этой игры': 'the save file is damaged or comes from another game',
+  'Не получается сохранить игру: проверьте место на диске и настройки браузера':
+    'The game cannot be saved: check the free disk space and the browser’s settings',
   'Прошлый запуск с модами не завершился — сейчас они выключены. Проверьте раздел «Моды».':
     'The last start with mods did not finish, so they are off for now. Have a look at “Mods”.',
   'Установить игру': 'Install the game',

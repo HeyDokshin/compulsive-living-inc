@@ -128,7 +128,7 @@ function FullMap({ api, maps, cfg, asking }: { api: PluginApi; maps: Maps; cfg: 
     asking.value
       ? [
           { button: 'go', label: t('map.rescue.yes'), key: 'Enter', run: go },
-          { button: 'y', label: t('map.rescue.no'), key: 'KeyR', run: () => (asking.value = false) },
+          { button: 'back', label: t('map.rescue.no') },
         ]
       : [
           { button: 'go', label: t(closer ? 'map.whole' : 'map.closer') },

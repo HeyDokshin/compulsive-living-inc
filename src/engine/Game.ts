@@ -28,6 +28,7 @@ import { UiHost } from './ui/UiHost'
 import { IconService } from './ui/IconService'
 import { FpsMeter } from './ui/FpsMeter'
 import { ModManager } from './mods/ModManager'
+import { unask } from './session/SavesTab'
 import { Title } from './session/Title'
 import { SessionManager } from './session/SessionManager'
 import { GameMenu } from './session/GameMenu'
@@ -533,7 +534,7 @@ export class Game extends GameCore {
     this.ui.onIdleEscape = toggleMenu
     this.input.define('engine:menu', ['Pad9'], 'engine', 'Меню')
     this.input.on('engine:menu', toggleMenu)
-    this.ui.window({ id: 'engine:menu', title: 'Меню', component: () => h(GameMenu, { game: this }) }, 'engine')
+    this.ui.window({ id: 'engine:menu', title: 'Меню', component: () => h(GameMenu, { game: this }), onBack: unask }, 'engine')
     this.ui.slot('hud.top', () => h(ClockPill, { game: this, place: 'top' }), 'engine', 0)
     this.ui.slot('hud.time', () => h(ClockPill, { game: this, place: 'corner' }), 'engine', 0)
     this.ui.slot('hud.topRight', () => h(DateCard, { game: this }), 'engine', -10)

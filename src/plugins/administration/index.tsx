@@ -17,6 +17,7 @@ import { setupHall } from './hall'
 import { funded, give, loadOffice, nextLevel, noFund, payable, type Cost, type LevelDef, type OfficeState } from './logic'
 import { Reception } from './reception'
 import './strings'
+import { unask } from './people'
 import type { Tab } from './ui'
 
 /** What the office's window does (and tests, without a window). */
@@ -320,6 +321,7 @@ export default definePlugin({
         return t('ad.title')
       },
       sheet: 'narrow',
+      onBack: unask,
       get align() {
         return talk ? 'right' : undefined
       },

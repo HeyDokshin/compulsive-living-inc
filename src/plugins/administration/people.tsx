@@ -1,8 +1,16 @@
 /** The office's page of people: everyone who lives here, with their faces, and today's visitor. */
-import { type PluginApi, t, ui, useState } from '@sdk'
+import { type PluginApi, signal, t, ui, useEffect, useState } from '@sdk'
 import type { Desk } from './index'
 
 const VISITOR = 'visitor'
+
+/** Who is about to be asked to move away. */
+const asked = signal<string | null>(null)
+/** The way back while that is being asked is a no: true = it was. */
+export const unask = (): boolean => !!asked.value && !(asked.value = null)
+
+/** The answer that changes nothing has the focus from the start. */
+const focusOn = (e: HTMLElement | null) => e?.querySelector('button')?.focus()
 
 export function People({ api, desk, say }: { api: PluginApi; desk: Desk; say: (text: string) => void }) {
   const bond = api.services.get('villagers:bond')
@@ -13,8 +21,8 @@ export function People({ api, desk, say }: { api: PluginApi; desk: Desk; say: (t
   const ids = bond.ids()
   const nameOf = (id: string) => t(bond.def(id)?.name ?? id)
   const [chosen, setChosen] = useState(ids[0] ?? VISITOR)
-  /** Who is about to be asked to move away. */
-  const [asking, setAsking] = useState<string | null>(null)
+  const asking = asked.value
+  useEffect(() => () => void unask(), [])
   const move = (id: string) => {
     desk.marker(id)
     api.ui.close()
@@ -31,7 +39,7 @@ export function People({ api, desk, say }: { api: PluginApi; desk: Desk; say: (t
   }
   ui.useActions(
     asking
-      ? []
+      ? [{ button: 'back', label: t('ad.confirm.no') }]
       : id
         ? [
             { button: 'go', label: t('ad.people.move') },
@@ -40,7 +48,7 @@ export function People({ api, desk, say }: { api: PluginApi; desk: Desk; say: (t
               key: 'KeyF',
               icon: leaving ? 'heart' : 'bag',
               label: t(leaving ? 'ad.people.keep' : 'ad.people.ask'),
-              run: leaving ? keep : () => setAsking(id),
+              run: leaving ? keep : () => void (asked.value = id),
             },
           ]
         : [!!here && { button: 'go', label: t('ad.tourist.invite') }],
@@ -50,14 +58,14 @@ export function People({ api, desk, say }: { api: PluginApi; desk: Desk; say: (t
     return (
       <ui.Frame sunk>
         <ui.Look picture={face(asking, 220)} name={nameOf(asking)} text={t('ad.confirm', { name: nameOf(asking) })}>
-          <div class="cl-foot" data-confirm={asking}>
-            <ui.Button secondary onClick={() => setAsking(null)}>
+          <div class="cl-foot" data-confirm={asking} ref={focusOn}>
+            <ui.Button secondary onClick={unask}>
               {t('ad.confirm.no')}
             </ui.Button>
             <ui.Button
               onClick={() => {
                 office.askToLeave(asking)
-                setAsking(null)
+                unask()
                 say('')
               }}
             >

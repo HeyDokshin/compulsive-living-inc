@@ -3,7 +3,11 @@
  * nothing to dig (a path, rock) the small shovel clears the snow itself. A cleared cell stays clear until more falls.
  * What is cleared is a map of the island (a byte a column) the engine draws the snow by; saved with the island.
  */
-import { definePlugin, z } from '@sdk'
+import { definePlugin, registerStrings, z } from '@sdk'
+
+registerStrings('en', {
+  'Расчистить снег': 'Clear the snow',
+})
 
 declare module '@sdk' {
   interface Services {

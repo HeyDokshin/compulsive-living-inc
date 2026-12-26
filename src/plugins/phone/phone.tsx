@@ -115,7 +115,7 @@ function Notices({ api, back }: { api: PluginApi; back: () => void }) {
 }
 
 function Home({ api, apps }: { api: PluginApi; apps: RegistryView<PhoneApp> }) {
-  ui.useActions([{ button: 'go', label: t('Открыть'), run: () => (document.activeElement as HTMLElement | null)?.click() }])
+  ui.useActions([{ button: 'go', any: true, label: t('Открыть'), run: () => (document.activeElement as HTMLElement | null)?.click() }])
   const list = apps
     .all()
     .filter((a) => (a.open || (a.window && api.ui.hasWindow(a.window))) && (!a.waiting || a.waiting() > 0))

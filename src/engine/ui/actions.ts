@@ -1,7 +1,7 @@
 /** What can be done in the open sheet: written under it, each by its button (`Sheet.tsx`). */
 import { signal } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
-import type { Dir } from './focus'
+import type { Dir, Yes } from './focus'
 import type { IconName } from './iconSet'
 
 /** The gamepad's four, everywhere the same: B does it, A goes back; Y and X are the sheet's own; the d-pad ('pad'); + ('start') says that all is done. */
@@ -16,6 +16,8 @@ export interface SheetAction {
   /** The key of the keyboard ('go' is Enter, 'pad' the PageUp and PageDown keys). */
   key?: string
   run?: () => void
+  /** With 'go': its name is true of any thing on the sheet that can be pressed, not of a chosen one alone. */
+  any?: boolean
   /**
    * With 'pad': the d-pad turns this (a month left and right, a year up and down) and the stick alone moves the choice.
    * `false`: not that way — it moves the choice after all.
@@ -44,6 +46,8 @@ const ARROWS: Record<string, Dir> = {
 }
 
 export const sheetActions = signal<readonly SheetAction[]>([])
+/** What the gamepad's B does where the focus is now ('use' with anything else in the hands: a mouse uses the chosen thing). */
+export const yes = signal<Yes>('use')
 
 /** Names what the sheet can do now; gone with the component. Anything falsy is left out. */
 export function useActions(list: ReadonlyArray<SheetAction | false | null | undefined>): void {

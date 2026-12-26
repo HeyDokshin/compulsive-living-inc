@@ -1,6 +1,7 @@
+import { signal } from '@preact/signals'
 import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
-import { Button, Empty, Field, Foot, Icon, Press, type IconName } from '../ui/components'
+import { Button, Empty, Field, Icon, Press, useActions, type IconName } from '../ui/components'
 import { downloadFile, pickFile } from '../ui/files'
 import { t } from '../i18n/i18n'
 import type { Game } from '../Game'
@@ -15,6 +16,19 @@ export const fmtTime = (s: number) => {
 export const fmtDate = (ms: number) =>
   new Date(ms).toLocaleString(t('island.dateLocale'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
+/** A question that has to be answered first. */
+const asked = signal<{ question: string; yes: () => void } | null>(null)
+
+/** A or Esc while something is asked is a no: true = it was. */
+export function unask(): boolean {
+  const was = !!asked.value
+  asked.value = null
+  return was
+}
+
+/** The answer that harms nothing has the focus from the start. */
+const focusOn = (e: HTMLElement | null) => e?.querySelector('button')?.focus()
+
 /**
  * Menu tab «Мой остров»: the one island — save, download a copy, replace it from a file, start a
  * new one; and, once, the islands left in the slots of older versions (download / play instead /
@@ -22,21 +36,22 @@ export const fmtDate = (ms: number) =>
  */
 export function SavesTab({ game, onTitle = false, children }: { game: Game; onTitle?: boolean; children?: ComponentChildren }) {
   const sm = game.sessions
-  const [island, setIsland] = useState<SaveMeta | null>(null)
+  const [island, setIsland] = useState<SaveMeta | null | undefined>(undefined)
   const [extras, setExtras] = useState<SaveMeta[]>([])
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
-  const [asked, setAsked] = useState<{ question: string; yes: () => void } | null>(null)
 
   const refresh = () => {
     void sm.island().then(setIsland)
     void sm.extras().then(setExtras)
   }
   useEffect(refresh, [])
+  useEffect(() => () => void unask(), [])
+  useActions([!!asked.value && { button: 'back', label: t('island.no') }])
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(true)
-    setAsked(null)
+    unask()
     try {
       await fn()
       setNote(label)
@@ -51,7 +66,7 @@ export function SavesTab({ game, onTitle = false, children }: { game: Game; onTi
   const download = (m: SaveMeta) => run(t('island.downloaded'), async () => downloadFile(backupName(m), await sm.exportSlot(m.slot), 'application/json'))
 
   const replaceFromFile = async () => {
-    setAsked(null)
+    unask()
     const file = await pickFile('.json,application/json')
     if (!file) return
     void run(t('island.replaced'), async () => {
@@ -62,7 +77,7 @@ export function SavesTab({ game, onTitle = false, children }: { game: Game; onTi
   }
 
   /** Asks first, the question in the place of everything else. */
-  const ask = (question: string, yes: () => void) => () => setAsked({ question, yes })
+  const ask = (question: string, yes: () => void) => () => void (asked.value = { question, yes })
   const row = (icon: IconName, name: string, onPress: () => void) => (
     <Press icon={<Icon name={icon} size={30} />} name={name} disabled={busy} onPress={onPress} />
   )
@@ -72,17 +87,19 @@ export function SavesTab({ game, onTitle = false, children }: { game: Game; onTi
 
   const playing = !onTitle && !sm.session.demo
   const now = island && playing ? { ...island, name: sm.session.name, player: sm.session.player, playTime: sm.session.playTime } : island
-  if (asked)
+  // (what can be done depends on it: rows coming in above the first would leave the choice in their middle)
+  if (now === undefined) return null
+  if (asked.value)
     return (
       <div class="cl-ask">
         <Icon name="island" size={72} />
-        <p>{asked.question}</p>
-        <Foot>
-          <Button secondary onClick={() => setAsked(null)}>
+        <p>{asked.value.question}</p>
+        <div class="cl-foot" ref={focusOn}>
+          <Button secondary onClick={unask}>
             {t('island.no')}
           </Button>
-          <Button onClick={asked.yes}>{t('island.yes')}</Button>
-        </Foot>
+          <Button onClick={asked.value.yes}>{t('island.yes')}</Button>
+        </div>
       </div>
     )
   return (

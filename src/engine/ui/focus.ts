@@ -75,11 +75,15 @@ export function focusFirst(root: ParentNode): void {
 /** Not a way out or something aside (`data-pad-last` on it or around it). */
 export const isContent = (e: HTMLElement): boolean => !e.closest('[data-pad-last]')
 
-/** The thing to begin with: not a way out, rather than a tab what the tab holds, and there the thing already chosen. */
+/** The thing to begin with: not a way out, rather than a tab what the tab holds, and there the thing already chosen (in a row of choices, the one that is on). */
 export function firstOf(list: readonly HTMLElement[]): HTMLElement | undefined {
   const real = list.filter(isContent)
   const held = real.filter((e) => e.getAttribute('role') !== 'tab')
-  return held.find((e) => !!e.getAttribute('aria-current')) ?? held[0] ?? real[0]
+  // (what stands beside a heading is about the whole window: one begins with what is under it)
+  const first = held.find((e) => !e.closest('.cl-top, .cl-head')) ?? held[0]
+  const on =
+    first?.getAttribute('aria-pressed') === 'false' && held.find((e) => e.parentElement === first.parentElement && e.getAttribute('aria-pressed') === 'true')
+  return held.find((e) => !!e.getAttribute('aria-current')) ?? (on || first) ?? real.find((e) => e.getAttribute('aria-selected') === 'true') ?? real[0]
 }
 
 /** Is the caret in a text field (arrows and Enter belong to it)? */
@@ -87,6 +91,18 @@ export function typingIn(e: Element | null): boolean {
   if (!e) return false
   if (e.tagName === 'TEXTAREA' || e.tagName === 'SELECT') return true
   return e.tagName === 'INPUT' && !['checkbox', 'range', 'color', 'button'].includes((e as HTMLInputElement).type)
+}
+
+/** What the button that says yes would do now: 'use' — what the sheet names for the thing chosen in it; 'press' — it presses the very thing; 'type' — letters; '' — nothing at all. */
+export type Yes = 'use' | 'press' | 'type' | ''
+
+/** …with the focus on `e` (`talk`: words are being said, and it hurries them). */
+export function yesOf(e: HTMLElement | null, talk = false): Yes {
+  if (!e) return talk ? 'press' : 'use'
+  // (a chosen thing that can be used has the button drawn on it: `Go`)
+  if (e.hasAttribute('aria-current')) return 'use'
+  if (typingIn(e)) return 'type'
+  return (e as HTMLInputElement).type === 'range' ? '' : 'press'
 }
 
 /** Left / right on a slider: move it like its own keys would. */
