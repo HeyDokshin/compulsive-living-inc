@@ -98,6 +98,15 @@ islets+=[{'d':'M170 118Q120 100 92 72M214 116Q260 96 294 74M216 148Q256 170 286 
 islets+=[f('M70 52L76 40L82 52ZM306 56L312 42L318 56Z','#6b5a86'),f('M182 132V118L192 110L202 118V132Z','#fff8e8'),f('M178 120L192 106L206 120Z','#cf6148'),f('M334 214L342 190L350 214L342 208Z','#5b3b28'),ln('M126 206Q132 200 138 206T150 206M240 36Q246 30 252 36T264 36','#7fb3b8',3)]
 pic('museum:map',(384,247),islets,'the islets, found one by one')
 
+chart=[f('M0 0H158V116H0Z','#f3e2bb'),f('M10 10H148V106H10Z','#d3e8e4'),f('M10 74Q38 58 60 70T104 62T148 72V106H10Z','#e6cf9c'),f('M30 80Q34 62 48 66Q60 70 56 84Q50 94 38 92Q28 90 30 80ZM86 78Q92 64 106 70Q120 76 112 90Q100 98 90 92Q82 86 86 78Z','#6f8fa8'),
+       ln('M56 80Q70 88 86 82M112 84Q126 92 138 84M42 66Q44 44 60 36','#6f8fa8',7),f('M54 26H72V44H54Z','#6f8fa8')]
+chart+=[ln(f'M{x} {y}Q{x+6} {y-5} {x+12} {y}T{x+24} {y}','#7fb3b8',2.2) for x,y in ((18,24),(88,22),(112,40),(22,48),(84,50))]+[ln('M10 58H148','#a8815a',1.6),ln('M58 40L42 78L98 82L132 86','#d8503e',2.6),ln('M127 81L137 91M137 81L127 91','#d8503e',3.2),{'d':'M10 10H148V106H10Z','line':'#a8815a','width':2.4}]
+pic('museum:chart',(158,116),chart,'what the research finds: the grottoes under water, the old avenues')
+plan=[f('M0 0H158V116H0Z','#f3e2bb'),f('M12 12H146V104H12Z','#e2e8c4'),ln('M12 58H146M79 12V104','#e8cf9c',13),C(79,58,15,'#e8cf9c'),C(79,58,8,'#8fc4d0')]
+for i,(x,y) in enumerate((x,y) for y in (26,42,74,90) for x in (24,42,60,98,116,134)): plan+=[C(x,y,7,('#7fae5c','#e8a0b8','#9cc46a')[(i*5)%3]),C(x,y,2,'#7a5a3a')]
+plan+=[ln('M136 108V98M136 98L132 103M136 98L140 103','#7a4a3a',2),{'d':'M12 12H146V104H12Z','line':'#a8815a','width':2.4}]
+pic('museum:plan',(158,116),plan)
+
 
 if __name__ == '__main__':
     with open(OUT) as file:
