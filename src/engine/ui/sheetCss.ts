@@ -78,6 +78,8 @@ export const SHEET_CSS = /* css */ `
   mask: linear-gradient(180deg, transparent, #000 var(--cl-fade-t), #000 calc(100% - var(--cl-fade-b)), transparent);
   animation: cl-fade-top linear both, cl-fade-bottom linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0px 34px, calc(100% - 34px) 100%; }
 :is(.cl-fades, .cl-sheet [style*='overflow-y: auto'], .cl-sheet [style*='overflow: auto'])::-webkit-scrollbar { display: none; }
+/* (room for the ring and the shadow of what is chosen at the edge of a window's own scrolled part) */
+.cl-sheet-body [style*='overflow-y: auto'] { box-sizing: border-box; margin: -8px; padding: 8px; max-width: calc(100% + 16px); }
 .cl-sheet-body:has(.cl-scroll) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 22px; }
 .cl-sheet :has(> .cl-scroll) { display: flex; flex-direction: column; min-height: 0; }
 .cl-scroll { flex: 0 1 auto; min-height: 0; overflow: auto; margin: 0 -8px; padding: 4px 8px 14px; display: flex; flex-direction: column; gap: 12px; }
@@ -123,7 +125,7 @@ export const SHEET_CSS = /* css */ `
 .cl-cells-foot small:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* big pictures with their names */
-.cl-tiles { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 10px; padding: 8px 10px 14px; }
+.cl-tiles { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; grid-auto-rows: max-content; gap: 10px; padding: 8px 10px 14px; }
 .cl-tile { position: relative; min-width: 0; min-height: 118px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px 12px 12px; border: 0; border-radius: 22px; background: var(--sh-well); color: inherit; font: 800 16px/1.2 var(--ui-font); text-align: center; cursor: pointer; outline: none;
   transition: border-radius var(--sh-morph), background .14s ease-out, transform var(--sh-morph); }
 .cl-tile-icon { flex: none; display: grid; place-items: center; min-height: 52px; transition: transform var(--sh-morph); }

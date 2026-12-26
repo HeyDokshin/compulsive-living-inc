@@ -329,7 +329,7 @@ export default definePlugin({
       component: () => (
         <ui.GlassPill title={t('Пабблы')}>
           <span>{formatNumber(state.value.points)}</span>
-          <span>💠</span>
+          <ui.Icon name="leaf" size={22} />
         </ui.GlassPill>
       ),
     })
@@ -498,7 +498,7 @@ function Leaves({ state }: { state: Signal<QuestState> }) {
   const done = s.tasks.filter((t) => t.done).length
   return (
     <ui.Pill title={t('Пабблы за задания дня')}>
-      <span>💠</span>
+      <ui.Icon name="leaf" size={22} />
       <span>{formatNumber(s.points)}</span>
       {s.tasks.length > 0 && (
         <span style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>

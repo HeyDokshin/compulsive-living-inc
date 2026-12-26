@@ -187,7 +187,7 @@ export default definePlugin({
       component: () => (
         <ui.GlassPill title={t('Свистульки')}>
           <span>{formatBells(bells.value)}</span>
-          <span>🪙</span>
+          <ui.Icon name="coin" size={22} />
         </ui.GlassPill>
       ),
     })
@@ -314,7 +314,7 @@ function WalletPill({
   return (
     <div style={{ position: 'relative' }}>
       <ui.Pill>
-        <span>🪙</span>
+        <ui.Icon name="coin" size={22} />
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatBells(shown)}</span>
       </ui.Pill>
       {floats.map((f) => (
