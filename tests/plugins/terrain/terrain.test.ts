@@ -141,6 +141,23 @@ describe('the plan of an island', () => {
     expect(islets).toBeGreaterThan(20)
   })
 
+  it('dunes are sand by the sea and have green hollows well behind it', async () => {
+    const near = { sand: 0, all: 0 }
+    const far = { sand: 0, all: 0 }
+    for (let seed = 1; seed <= 60; seed++) {
+      const { world, data: t } = await island(seed)
+      t.plan.zones.forEach((zone, i) => {
+        if (ZONES[zone] !== 'dunes' || t.tier[i] !== 0 || t.river[i]) return
+        const of = t.oceanDistance[i]! <= 5 ? near : t.oceanDistance[i]! >= 11 ? far : null
+        if (!of) return
+        of.all++
+        if (world.getId(i % SIZE, GROUND - 1, Math.floor(i / SIZE)) === 'core:sand') of.sand++
+      })
+    }
+    expect(near.sand / near.all).toBeGreaterThan(0.75)
+    expect(far.sand / far.all).toBeLessThan(0.5)
+  })
+
   it('zones are places of some hundred cells, no two of a kind side by side', async () => {
     for (const seed of SEEDS) {
       const { plan } = (await island(seed)).data

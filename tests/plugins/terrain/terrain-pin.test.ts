@@ -33,10 +33,10 @@ async function fingerprint(seed: number) {
 
 describe('the island of a seed', () => {
   it.each([
-    [1, { silhouette: 'bay', big: 'ravine', land: 10312, data: 645573664, blocks: 2358901963, names: 1378007824 }],
-    [7, { silhouette: 'hook', big: 'lake', land: 10250, data: 1093461516, blocks: 3339606642, names: 1378007824 }],
-    [42, { silhouette: 'hook', big: 'ravine', land: 10329, data: 157532104, blocks: 606912790, names: 1378007824 }],
-    [20240, { silhouette: 'lagoon', big: 'lake', land: 11094, data: 111117696, blocks: 1966005524, names: 1378007824 }],
+    [1, { silhouette: 'bay', big: 'ravine', land: 10312, data: 645573664, blocks: 4097014599, names: 1378007824 }],
+    [7, { silhouette: 'hook', big: 'lake', land: 10250, data: 1093461516, blocks: 3694393682, names: 1378007824 }],
+    [42, { silhouette: 'hook', big: 'ravine', land: 10329, data: 157532104, blocks: 3839410998, names: 1378007824 }],
+    [20240, { silhouette: 'lagoon', big: 'lake', land: 11094, data: 111117696, blocks: 1041431712, names: 1378007824 }],
   ] as const)('seed %i is the same island as ever', async (seed, pinned) => {
     expect(await fingerprint(seed)).toEqual(pinned)
   })

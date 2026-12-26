@@ -119,6 +119,8 @@ export const Config = z.object({
       /** How deep a beach is, at its ends and in its middle. */
       narrow: z.number().min(1).max(12).default(2.5).meta({ label: 'beach at its ends', step: 0.5 }),
       wide: z.number().min(1).max(16).default(6).meta({ label: 'beach in its middle', step: 0.5 }),
+      /** How green the hollows behind the dunes are (0: bare sand). */
+      hollows: z.number().min(0).max(2).default(0.65).meta({ label: 'green hollows of the dunes', step: 0.05 }),
     })
     .prefault({}),
   /** Walkability: bridges over rivers and straits until the whole of the ground level is reachable (raised land is for ladders). */

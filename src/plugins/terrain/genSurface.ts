@@ -78,7 +78,7 @@ function shores(ctx: WorldGenContext, cfg: Config) {
 }
 
 export function surface(ctx: WorldGenContext, cfg: Config): void {
-  const { land, tier, river, plan } = td(ctx)
+  const { land, tier, river, plan, oceanDistance } = td(ctx)
   const { sizeX, sizeZ } = ctx
   const b = cfg.blocks
   const { cells, kind, deep } = shores(ctx, cfg)
@@ -116,8 +116,10 @@ export function surface(ctx: WorldGenContext, cfg: Config): void {
       // bare rock: grey well inside a hill, the cliff's own where it could show in the wall
       if (zone === heights ? p > 0.42 : p > 0.86) top = edge[i]! > 3 ? b.stone : b.cliff
       else if (water[i]! < 2.3 && p > 0.25) top = b.cliff
-    } else if (zone === dunes) top = p < 0.45 ? b.sand : b.grass
-    else if (zone === wetland) top = water[i]! < 2.4 && p > 0.12 ? b.dirt : b.grass
+    } else if (zone === dunes) {
+      // (a hollow well behind the dunes is green, and something grows in it)
+      top = p < 0.45 - cfg.coast.hollows * smoothstep(6, 12, oceanDistance[i]!) ? b.sand : b.grass
+    } else if (zone === wetland) top = water[i]! < 2.4 && p > 0.12 ? b.dirt : b.grass
     else if (zone === wood) top = p > 0.66 ? b.dirt : b.grass
     ctx.surface[i] = top
   }
