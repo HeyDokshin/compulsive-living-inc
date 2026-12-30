@@ -11,12 +11,15 @@
 # ankle? (how high the foot's joint is: near the top of a stiff boot, so that its cuff stays round the leg when the heel
 # goes up; without it, at 0.22 of the hip), armpit? (under the arm's axis a sleeve begins this far from the middle, and what
 # is nearer is the body's side, for one wider than `shoulder`), keep? (boxes whose corners are not thinned out: where the
-# picture has a seam across a pattern; not with `thin`),
+# picture has a seam across a pattern; not with `thin`), sharp? (where the skin turns by more degrees than this, the
+# shading breaks: after `heal` it is one skin, and the hem of an apron or the edge of a belt would be shaded as if round),
 # scale? (the source is this many times bigger: the numbers in the weights below are for a character about 1.9 high; the
 # joints are measured after it, see rig_measure.py), raise? (degrees the source's arms hang below the horizontal: they are
 # turned up about the shoulders first, and the joints are those of the raised arms), heal? (join the source's sides along
 # the seams of its picture and put lids on its holes, the open ends of pieces that stick in others, before it is thinned:
-# DECIMATE then keeps the skin whole and close_seams.mjs has little to do) }
+# DECIMATE then keeps the skin whole and close_seams.mjs has little to do), rims? (with `heal`: a hole whose edge passes
+# through one of these boxes gets no lid: an apron that hangs free of the legs, where the lid would be seen from behind),
+# part? (with `skirt`: half the breadth over which its hem passes from one leg to the other, or it breaks in the middle) }
 # Afterwards run tools/models/close_seams.mjs on the full file: the importer splits the mesh along the picture's seams and
 # DECIMATE below thins each side on its own, which leaves holes between them (not with `remesh`: that skin is closed).
 # And tools/models/sleeves.mjs when sleeves are thicker than `armR`: what is past it stays on the spine.
@@ -98,6 +101,11 @@ def heal(o):
     bm.from_mesh(o.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     lids = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)['faces']
+    if C.get('rims'):
+        free = [f for f in lids if any(all(lo <= at <= hi for at, lo, hi in zip(v.co, box[0::2], box[1::2])) for v in f.verts for box in C['rims'])]
+        assert free, 'no hole at the rims'
+        lids = [f for f in lids if f not in free]
+        bmesh.ops.delete(bm, geom=free, context='FACES_ONLY')
     uv = bm.loops.layers.uv.active
     for f in lids:
         # (nobody sees it: one point of the picture beside it, so that it covers nothing there)
@@ -384,7 +392,11 @@ bands.append(ss(z, neck + 0.02, neck + 0.12))
 names = ['spine'] + [f'spine.00{i}' for i in range(1, 6)]
 # legs: below the hips; clothes and fur away from a leg follow it less and never its shin
 Lg = 1 - ss(z, hip - 0.08, hip + 0.07)
-side_l = ss(x, -0.035, 0.035)
+part = 0.035
+if 'part' in C:
+    # (what hangs over both legs passes from one to the other over a breadth, not in a step)
+    part = part + (C['part'] - part) * ss(z, C['skirt'] - 0.02, C['skirt'] + 0.02)
+side_l = ss(x, -part, part)
 for i, n in enumerate(names):
     up = bands[i + 1] if i + 1 < len(bands) else 0
     W[n] += rest * (bands[i] - np.minimum(bands[i], up)) * (1 - Lg)
@@ -437,6 +449,10 @@ bpy.context.view_layer.objects.active = body
 bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
 bpy.ops.object.vertex_group_normalize_all(lock_active=False)
 bpy.ops.object.shade_smooth()
+if 'sharp' in C:
+    # (the source's own normals are of corners that are no more)
+    bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(C['sharp']))
 body.parent = arm
 body.matrix_parent_inverse = arm.matrix_world.inverted()
 am = body.modifiers.new('arm', 'ARMATURE')
