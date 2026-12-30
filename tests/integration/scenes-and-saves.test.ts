@@ -90,9 +90,10 @@ function useGoal(g: HeadlessGame): void {
 }
 
 it('an islet’s reward is paid with its goal: closing the game during the story does not lose it, and it comes once', async () => {
+  vi.stubGlobal('requestAnimationFrame', (f: (t: number) => void) => setTimeout(() => f(performance.now()), 1))
   const g = await island()
   await g.transit.change(player(g), 'expeditions:caves')
-  await rest(700)
+  await rest()
   await finishScenes(g)
   command(g, 'expedition', 'solve')
   const bells = () => service(g, 'economy:wallet').bells.value
@@ -111,4 +112,5 @@ it('an islet’s reward is paid with its goal: closing the game during the story
   await finishScenes(g)
   await rest()
   expect(bells() - before).toBe(3000)
+  vi.unstubAllGlobals()
 }, 60_000)

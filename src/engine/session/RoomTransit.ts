@@ -142,7 +142,8 @@ export class RoomTransit {
         g.renderer.held = true
         if (way.id !== this.interiors.current) this.go(way)
         if (this.next) continue
-        const here = footing(g.world.voxels, way.id ? way.actor.transform : undefined)
+        // (sent in without being told where to stand, one stands nowhere in particular)
+        const here = footing(g.world.voxels, way.id && way.at ? way.actor.transform : undefined)
         const ready: Readiness = here
           ? await placeReady(g, { maxWait: c.maxWait, wanted: () => wanted() && !this.next })
           : { state: 'late', missing: ['place'] }
