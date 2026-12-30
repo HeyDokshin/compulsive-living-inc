@@ -39,7 +39,7 @@ describe("another character's clips", () => {
   const turns = new QuaternionKeyframeTrack('spine.quaternion', [0, 1], [0, 0, 0, 1, 0, 0, 0, 1])
   const walk = new VectorKeyframeTrack('hips.position', [0, 1], [0, 2, 0, 0, 2.2, 0])
   const scale = new VectorKeyframeTrack('spine.scale', [0, 1], [1, 1, 1, 1, 1, 1])
-  const lender = template(from.scene, { clips: new Map([['walk', new AnimationClip('walk', 1, [turns, walk, scale])]]) })
+  const lender = { root: from.hips, clips: new Map([['walk', new AnimationClip('walk', 1, [turns, walk, scale])]]) }
 
   it('keep the turns of the bones and move the root by this body\u2019s own measure', () => {
     const mine = body(1, { hips: 'pelvis', hand: 'handR' })

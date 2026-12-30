@@ -3,7 +3,6 @@ import type { Sight } from './Sight'
 import {
   Color,
   HalfFloatType,
-  LinearFilter,
   Vector3,
   type PointLight,
   type DirectionalLight,
@@ -18,7 +17,7 @@ import {
   type BloomEffect,
   EffectComposer,
   EffectPass,
-  LookupTexture,
+  type LookupTexture,
   LUT3DEffect,
   RenderPass,
   SMAAPreset,
@@ -34,7 +33,8 @@ import { hdrBloom } from './bloom'
 import { SharpenEffect } from './sharpen'
 import { smaa } from './smaa'
 import type { EngineConfig } from '../engineConfig'
-import { buildGradeLut, gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
+import { gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
+import { fillGradeTexture, gradeTexture } from './gradeTexture'
 import { Adaptation, blendGrade } from './exposure'
 import { LuminanceProbe } from './LuminanceProbe'
 import { WaterHistory } from './WaterHistory'
@@ -317,8 +317,7 @@ export class HdrFX {
       if (this.cfg) this.apply(this.cfg)
       return
     }
-    buildGradeLut(size, a ? this.graded : s, this.lut.image.data as Float32Array)
-    this.lut.needsUpdate = true
+    fillGradeTexture(this.lut, a ? this.graded : s)
   }
 
   private rebuild(fx: FxConfig): void {
@@ -343,8 +342,7 @@ export class HdrFX {
     list.push((this.tone = new ToneMappingEffect({ mode: TONE[fx.toneMapping] })))
     if (!this.lut || this.lut.image.width !== fx.grade.lutSize) {
       this.lut?.dispose()
-      this.lut = LookupTexture.createNeutral(fx.grade.lutSize)
-      this.lut.minFilter = this.lut.magFilter = LinearFilter
+      this.lut = gradeTexture(fx.grade.lutSize)
       this.lutKey = ''
     }
     // the table is in display values (sRGB in, sRGB out)

@@ -8,15 +8,15 @@ import { weathered, disposeWeathered } from '../render/surfaceWeather'
 import { TINY_NO_SHADOW_PARTS } from '../render/lod'
 import type { ModelDef, RigDef } from './defs'
 import type { ModelBuild } from './thingMesh'
-import { sdfToVoxelModel } from './sdfBody'
 import { addShutters } from './shutters'
-import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelModel'
+import { defaultPivot, type VoxelModel } from './voxelModel'
+import { voxelModelOf, withoutFiles } from './voxelModelOf'
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { furAt } from './skinFur'
 import { leafShadow } from './leafMaterial'
-import { aFewAtATime, fishModel } from './fishMesh'
-import { insectModel, insectOnBones } from './insectMesh'
+import { aFewAtATime } from './fishMesh'
+import { insectOnBones } from './insectMesh'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
 import { addStill, shadedMesh, sortedMesh, type StillThing } from './still'
 import { paintKey } from './paintMaterial'
@@ -24,9 +24,9 @@ import { drawTogether, type TogetherThing } from './together'
 import type { DrawingDef } from './drawings'
 import { CutModels } from './CutModels'
 import { FaceAtlas } from './FaceAtlas'
-import { madeModel, MadeModels, type MadePiece } from './MadeModels'
+import { MadeModels, type MadePiece } from './MadeModels'
 import { ModelFabrics } from './ModelFabrics'
-import { ModelGeometries, plantModel } from './ModelGeometries'
+import { ModelGeometries } from './ModelGeometries'
 import { ModelMaterials } from './ModelMaterials'
 import { ModelSpots } from './modelSpots'
 import { chimneysFor, lampsFor, leafKey, placeMatrices, resolveColors } from './modelGeometry'
@@ -102,7 +102,7 @@ export class ModelLibrary {
    * `files` tells a new set of files apart: one may have changed behind the same address. False: nothing changed.
    */
   refresh(files: number): boolean {
-    const now = `${files}|${JSON.stringify(this.models.all())}|${JSON.stringify(this.rigs.all())}|${JSON.stringify(this.drawn?.all() ?? [])}`
+    const now = [files, ...[this.models, this.rigs, this.drawn].map((r) => JSON.stringify(r?.all() ?? [], withoutFiles))].join('|')
     if (now === this.built) return false
     this.built = now
     this.clear()
@@ -472,14 +472,7 @@ export class ModelLibrary {
             // no voxels: only how big it is
             return { size: m.size, voxels: new Uint8Array(0), colors: [''] }
           }
-          if (def.made) return madeModel(def)
-          if (def.insect) return insectModel(def.insect, def.palette)
-          if (def.fish) return fishModel(def.fish, def.palette)
-          if (def.layers) return parseLayers(def.layers, def.palette)
-          if (def.plant) return plantModel(def)
-          if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
-          if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `made`, `insect`, `fish`, `layers`, `plant`, `sdf`, `mesh` or `url`')
+          return await voxelModelOf(def)
         } catch (e) {
           log.error(`model "${id}":`, e)
           return null

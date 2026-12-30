@@ -81,6 +81,8 @@ export const SHEET_CSS = /* css */ `
   mask: linear-gradient(180deg, transparent, #000 var(--cl-fade-t), #000 calc(100% - var(--cl-fade-b)), transparent);
   animation: cl-fade-top linear both, cl-fade-bottom linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0px 34px, calc(100% - 34px) 100%; }
 :is(.cl-fades, .cl-sheet [style*='overflow-y: auto'], .cl-sheet [style*='overflow: auto'])::-webkit-scrollbar { display: none; }
+/* (Safari never lets go of a page that is taken away with such an animation on it: a window on its way out has none) */
+.cl-backdrop.leaving :is(.cl-fades, .cl-read, [style*='overflow-y: auto'], [style*='overflow: auto']) { animation: none; }
 /* (room for the ring and the shadow of what is chosen at the edge of a window's own scrolled part) */
 .cl-sheet-body [style*='overflow-y: auto'] { box-sizing: border-box; margin: -8px; padding: 8px; max-width: calc(100% + 16px); }
 .cl-sheet-body:has(.cl-scroll) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 22px; }

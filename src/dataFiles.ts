@@ -18,7 +18,8 @@ export const configFiles = import.meta.glob<string>('/config/*.json5', {
 export const assetFiles = {
   ...import.meta.glob<string>('/content/**/textures/**/*.png', { query: '?url', import: 'default', eager: true }),
   ...import.meta.glob<string>('/content/**/models/**/*.vox', { query: '?url', import: 'default', eager: true }),
-  ...import.meta.glob<string>('/content/**/models/**/*.glb', { query: '?url', import: 'default', eager: true }),
+  // (never a part of the code: the build puts them at the end of the page, tools/modelBlocks.ts)
+  ...import.meta.glob<string>('/content/**/models/**/*.glb', { query: '?url&no-inline', import: 'default', eager: true }),
 }
 
 /** Mods of the mods/ folder: everything readable as text (code too — it runs like an installed mod's) and assets as URLs. */
