@@ -51,6 +51,18 @@ export function parseManifest(raw: string): ModManifest {
   return r.data
 }
 
+/** What is known of a mod whose manifest won't do: its name and version, if they can be read. */
+export function manifestOfBroken(id: string, raw = ''): ModManifest {
+  const known = ModManifestSchema.pick({ name: true, version: true, author: true, description: true }).partial()
+  let data: unknown
+  try {
+    data = JSON5.parse(raw)
+  } catch {
+    data = null
+  }
+  return ModManifestSchema.parse({ name: id, ...known.safeParse(data).data, id })
+}
+
 /** Zips often hold one folder with everything inside: find where `mod.json5` is and cut that prefix. */
 export function stripRoot<T>(files: Record<string, T>): Record<string, T> {
   const path = Object.keys(files)

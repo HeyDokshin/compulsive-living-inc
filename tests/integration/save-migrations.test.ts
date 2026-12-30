@@ -148,7 +148,7 @@ describe('saves of older versions', () => {
     expect(fromV1(old)).toEqual({ ...old, zones: '', landmarks: [] })
   })
 
-  it('projects: a trail stays built and all its planks lie; from now on each may be taken up', () => {
+  it('projects: a trail stays built, told of, and all its planks lie; from now on each may be taken up', () => {
     const { g, saver } = saverOf(projects)
     g.registry('projects:projects').register(
       { id: 'projects:shore_trail', order: 1, title: 't', about: 'a', place: 'shore', length: 8, reward: { bells: 0, items: [] } } as never,
@@ -170,7 +170,9 @@ describe('saves of older versions', () => {
     const plank = { x: 4, y: 3, z: 7, before: 'core:sand', after: 'projects:boardwalk' }
     const state = { started: true, stage: 1, shown: 1, given: 0, helpers: [], route: [{ x: 4, z: 7 }] }
     saver.load(upgrade(saver, { projects: { 'projects:shore_trail': { ...state, deck: [plank] }, 'projects:gone': state } }, 1))
-    expect(JSON.parse(JSON.stringify(saver.save()))).toEqual({ projects: { 'projects:shore_trail': { ...state, deck: [{ ...plank, lifted: false }] } } })
+    expect(JSON.parse(JSON.stringify(saver.save()))).toEqual({
+      projects: { 'projects:shore_trail': { ...state, told: 1, deck: [{ ...plank, lifted: false }] } },
+    })
   })
 
   it('administration: the level and what was brought stay; no orders yet, the big shovel and the home computer not yet sent', () => {

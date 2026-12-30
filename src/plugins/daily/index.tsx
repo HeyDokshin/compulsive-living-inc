@@ -200,8 +200,8 @@ export function narration(api: PluginApi, lines: readonly DailyLine[], room = NA
   }
   const told = pick(lines, room)
   for (let i = 0; i < NARRATOR_LINES; i++) {
-    const l = told[i]
-    vars[`line${i + 1}`] = l ? `${l.icon} ${l.text}` : ''
+    // (its picture is the card's: said aloud, a picture's name would be a word)
+    vars[`line${i + 1}`] = told[i]?.text ?? ''
   }
   return vars
 }

@@ -30,6 +30,8 @@ export interface Session {
   playTime: number
   /** Only a backdrop for the title screen: never saved. */
   demo: boolean
+  /** Its first day is still to begin (`Title.play` begins it). */
+  begin?: { intro: boolean }
 }
 
 export interface NewSessionOptions {
@@ -216,7 +218,16 @@ export class SessionManager {
       this.replacing = false
       if (save) {
         const m = save.meta
-        this.session = { loaded: true, slot: m.slot, name: m.name, player: m.player ?? '', createdAt: m.createdAt, playTime: m.playTime, demo: false }
+        this.session = {
+          loaded: true,
+          slot: m.slot,
+          name: m.name,
+          player: m.player ?? '',
+          createdAt: m.createdAt,
+          playTime: m.playTime,
+          demo: false,
+          begin: m.begin,
+        }
         Object.assign(g.worldConfig, save.world.config) // silently: no regenerate-on-change
       } else {
         this.session = {
@@ -325,6 +336,7 @@ export class SessionManager {
       seed: g.worldConfig.seed,
       mods: g.mods.active(),
       gameVersion: GAME_VERSION,
+      ...(this.session.begin && { begin: this.session.begin }),
     }
     return this.saves.collect(meta, g.world.island, g.worldConfig, g.entities) // the island, also when saved in a room
   }
@@ -344,6 +356,7 @@ export class SessionManager {
   /** A new island takes the place of the old one (the menus offer a downloaded copy first). */
   async newGame(opts: NewSessionOptions = {}): Promise<void> {
     await this.start(null, { ...opts, seed: opts.seed ?? Math.floor(Math.random() * 2 ** 31) })
+    this.session.begin = { intro: opts.intro !== false }
     this.guard.claim()
     await this.save()
   }

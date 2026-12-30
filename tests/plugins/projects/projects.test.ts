@@ -40,13 +40,13 @@ describe('project contributions', () => {
 describe('project saves', () => {
   it('keeps a filled stage that was not shown yet', () => {
     const s = loadProject({ started: true, stage: 2, shown: 1, given: 4, helpers: ['a', 'a'], route: [{ x: 1, z: 2 }] }, [30, 60, 60, 30])
-    expect(s).toEqual({ started: true, stage: 2, shown: 1, given: 4, helpers: ['a'], route: [{ x: 1, z: 2 }] })
+    expect(s).toEqual({ started: true, stage: 2, shown: 1, told: 0, given: 4, helpers: ['a'], route: [{ x: 1, z: 2 }] })
     expect(nextToShow(s)).toBe(1)
   })
   it('puts broken data right', () => {
     expect(loadProject(null, [30])).toEqual(freshProject())
     const s = loadProject({ started: true, stage: 9, shown: 12, given: -5, helpers: 'x', route: [{ x: 'a' }, { x: 3, z: 4 }] }, [30])
-    expect(s).toEqual({ started: true, stage: 1, shown: 1, given: 0, helpers: [], route: [{ x: 3, z: 4 }] })
+    expect(s).toEqual({ started: true, stage: 1, shown: 1, told: 0, given: 0, helpers: [], route: [{ x: 3, z: 4 }] })
   })
   it('closes a stage whose goal became smaller than what was given', () => {
     expect(loadProject({ started: true, stage: 0, shown: 0, given: 40 }, [30, 60])).toMatchObject({ stage: 1, shown: 0, given: 0 })

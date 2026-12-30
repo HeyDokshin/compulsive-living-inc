@@ -5,7 +5,18 @@ import { createLogger } from '../util/log'
 import { SDK_VERSION } from '../version'
 import { importMod, shimSource } from './code'
 import { IndexedDbModStore, type ModStore } from './ModStore'
-import { contentPaths, groupFolders, isAssetFile, isTextFile, orderMods, parseManifest, stripRoot, type ModManifest, type ModPackage } from './package'
+import {
+  contentPaths,
+  groupFolders,
+  isAssetFile,
+  isTextFile,
+  orderMods,
+  manifestOfBroken,
+  parseManifest,
+  stripRoot,
+  type ModManifest,
+  type ModPackage,
+} from './package'
 import { readZip, writeZip } from './zip'
 
 const log = createLogger('mods')
@@ -31,6 +42,8 @@ export interface ModInfo {
 }
 
 interface Mod extends ModPackage {
+  /** Why it can't be switched on at all (made for another SDK, an odd manifest): it is only listed. */
+  broken?: string
   source: 'folder' | 'installed'
   errors: string[]
   active: boolean
@@ -190,12 +203,12 @@ export class ModManager {
   async activate(): Promise<GamePlugin[]> {
     this.pending = false
     for (const m of this.mods.values()) {
-      m.errors = []
+      m.errors = m.broken ? [m.broken] : []
       m.active = false
     }
     for (const url of this.urls.splice(0)) URL.revokeObjectURL(url)
     if (this.safeMode) return []
-    const enabled = [...this.mods.values()].filter((m) => this.isEnabled(m)).map((m) => m.manifest)
+    const enabled = [...this.mods.values()].filter((m) => !m.broken && this.isEnabled(m)).map((m) => m.manifest)
     const { order, problems } = orderMods(enabled, (id) => this.host.isBuiltIn(id))
     for (const [id, reason] of problems) this.mods.get(id)!.errors.push(reason)
     const plugins: GamePlugin[] = []
@@ -279,8 +292,8 @@ export class ModManager {
 
   private addInstalled(id: string, files: Record<string, Uint8Array>): void {
     const assets: Record<string, string> = {}
+    const text: Record<string, string> = {}
     try {
-      const text: Record<string, string> = {}
       for (const [path, data] of Object.entries(files)) {
         if (isTextFile(path)) text[path] = new TextDecoder().decode(data)
         else if (isAssetFile(path)) assets[path] = URL.createObjectURL(new Blob([data as BlobPart], { type: path.endsWith('.png') ? 'image/png' : '' }))
@@ -293,6 +306,13 @@ export class ModManager {
     } catch (e) {
       for (const url of Object.values(assets)) URL.revokeObjectURL(url)
       log.error(`installed mod ${id}:`, e)
+      // still the player's: seen in the list with the reason, to be downloaded or removed
+      // (the copy of the game folder, if there is one, goes on working)
+      if (this.mods.get(id)?.source === 'folder') return
+      const broken = e instanceof Error ? e.message : String(e)
+      this.dropAssets(id)
+      this.mods.set(id, { manifest: manifestOfBroken(id, text['mod.json5']), text, assets: {}, source: 'installed', errors: [broken], active: false, broken })
+      this.installedBytes.set(id, files)
     }
   }
 

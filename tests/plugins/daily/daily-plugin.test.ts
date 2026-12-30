@@ -86,19 +86,20 @@ describe('the narrator’s eight lines', () => {
     commands.find((c) => c.name === 'daily')!.run([])
     return Array.from({ length: 8 }, (_, i) => vars[`line${i + 1}`]!)
   }
-  const line = (n: number, today = false): Line => ({ icon: '·', text: `${n}`, ...(today ? { today } : {}) })
+  const line = (n: number, today = false): Line => ({ icon: 'sunCloud', text: `${n}`, ...(today ? { today } : {}) })
 
+  // (the names of their pictures are for the card: they are not said)
   it('are all the day has, when it has no more', () => {
-    expect(told([line(1), line(2, true), line(3)])).toEqual(['· 1', '· 2', '· 3', '', '', '', '', ''])
+    expect(told([line(1), line(2, true), line(3)])).toEqual(['1', '2', '3', '', '', '', '', ''])
   })
 
   it('leave out what is so every day before what is of today only, and keep the order', () => {
     const day = [line(1), line(2), line(3), line(4), line(5), line(6), line(7), line(8), line(9, true), line(10), line(11, true), line(12)]
-    expect(told(day)).toEqual([1, 2, 3, 4, 5, 6, 9, 11].map((n) => `· ${n}`))
+    expect(told(day)).toEqual([1, 2, 3, 4, 5, 6, 9, 11].map(String))
   })
 
   it('are the first of today’s, when even those are more', () => {
     const day = Array.from({ length: 12 }, (_, i) => line(i + 1, i > 1))
-    expect(told(day)).toEqual([3, 4, 5, 6, 7, 8, 9, 10].map((n) => `· ${n}`))
+    expect(told(day)).toEqual([3, 4, 5, 6, 7, 8, 9, 10].map(String))
   })
 })

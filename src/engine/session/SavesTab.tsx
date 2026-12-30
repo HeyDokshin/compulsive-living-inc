@@ -42,8 +42,9 @@ export function SavesTab({ game, onTitle = false, children }: { game: Game; onTi
   const [note, setNote] = useState('')
 
   const refresh = () => {
-    void sm.island().then(setIsland)
-    void sm.extras().then(setExtras)
+    // (a storage that can't be read has nothing to show; the rest of the tab is still needed)
+    void sm.island().then(setIsland, () => setIsland(null))
+    void sm.extras().then(setExtras, () => setExtras([]))
   }
   useEffect(refresh, [])
   useEffect(() => () => void unask(), [])

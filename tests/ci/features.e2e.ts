@@ -382,7 +382,7 @@ test("a chapter of a neighbour's story: the talk and its question, the deed, the
   const s = story!
   const talk = () => page.evaluate(() => game.ui.openId.value === 'villagers:talk')
   await useAt(page, s.at, talk, 'a talk with the neighbour')
-  await choose(page, `📖 ${s.title}`)
+  await choose(page, s.title)
   const answered = await playScene(page)
   expect(answered, 'a question was asked and answered').toHaveLength(1)
   const storyLine = () => said(page, 'stories').then((t) => t.split('\n').find((l) => l.startsWith(s.arc))!)
@@ -400,7 +400,7 @@ test("a chapter of a neighbour's story: the talk and its question, the deed, the
   }, s.way)
   await useAt(page, s.at, talk, 'back to the neighbour')
   await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', true))
-  await choose(page, `📖 ${s.way.hand}`)
+  await choose(page, s.way.hand)
   await playScene(page)
   await expect.poll(storyLine).toMatch(/ 1\/3 /)
   expect(await owned(s.way.item!), 'what was brought was given').toBe(0)
