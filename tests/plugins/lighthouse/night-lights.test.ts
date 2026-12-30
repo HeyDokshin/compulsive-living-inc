@@ -60,6 +60,17 @@ describe('the garland', () => {
       expect(p.y).toBeGreaterThan(2)
       expect(p.y).toBeLessThan(cfg.lampHeight)
     }
+    // the swags are tied to the rim of the gallery, which is this far out on each side of the tower
+    const rim = strings(f)[0]!
+    for (const [x, z, far] of [
+      [0, 1, 1.29],
+      [1, 0, 1.5],
+      [0, -1, 1.69],
+    ] as const) {
+      const out = Math.max(...rim.map((p) => p.x * x + p.z * z))
+      expect(out, `${x}, ${z}`).toBeGreaterThan(far)
+      expect(out, `${x}, ${z}`).toBeLessThan(far + 0.12)
+    }
     const g = garland(f)
     expect(g.bulbs.length / 3).toBeGreaterThan(20)
     expect([...g.position, ...g.color].every(Number.isFinite)).toBe(true)

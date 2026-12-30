@@ -5,6 +5,8 @@ export const Efim = z
   .object({
     /** How far from the door he may stand at the most (cells). */
     from: z.number().int().min(1).max(20).default(7),
+    /** So near the middle of the island (cells) the way from the door is no longer looked after. */
+    inland: z.number().int().min(1).max(60).default(14),
     /** He looks at whoever comes this near (blocks), and turns so fast (radians a second). */
     looks: z.number().min(0).max(20).default(5).meta({ step: 0.5 }),
     turns: z.number().min(0.2).max(20).default(5).meta({ step: 0.1 }),

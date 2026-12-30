@@ -12,7 +12,9 @@ export const Festive = z
   .object({
     /** The swags: how high they are tied under the gallery, how far out, how many and how deep they hang. */
     top: z.number().min(0).max(12).default(5.12).meta({ step: 0.02 }),
-    out: z.number().min(0.5).max(4).default(1.72).meta({ step: 0.02 }),
+    out: z.number().min(0.5).max(4).default(1.55).meta({ step: 0.02 }),
+    /** The gallery is not over the middle of the foot, which has the door's steps: this much behind it. */
+    back: z.number().min(-2).max(2).default(0.18).meta({ step: 0.02 }),
     swags: z.number().int().min(1).max(24).default(8),
     sag: z.number().min(0).max(2).default(0.42).meta({ step: 0.02 }),
     /** The winding one: from where to where it goes down, how far out it is there, how many times round. */
@@ -63,7 +65,7 @@ export function strings(c: FestiveCfg): Point[][] {
     const u = i / n
     const a = u * Math.PI * 2
     const f = (u * c.swags) % 1
-    swags.push({ x: Math.sin(a) * c.out, y: c.top - c.sag * 4 * f * (1 - f), z: Math.cos(a) * c.out })
+    swags.push({ x: Math.sin(a) * c.out, y: c.top - c.sag * 4 * f * (1 - f), z: Math.cos(a) * c.out - c.back })
     const b = a * c.turns
     const r = c.fromOut + (c.toOut - c.fromOut) * u
     wound.push({ x: Math.sin(b) * r, y: c.from + (c.to - c.from) * u, z: Math.cos(b) * r })
@@ -136,7 +138,7 @@ export function hangFestive(api: PluginApi, cfg: FestiveCfg, on: { where: () => 
   const drop = () => {
     for (const o of [hung, shine]) {
       if (!o) continue
-      o.removeFromParent()
+      api.render.remove(o)
       o.geometry.dispose()
       ;(o.material as { dispose(): void }).dispose()
     }
@@ -159,7 +161,8 @@ export function hangFestive(api: PluginApi, cfg: FestiveCfg, on: { where: () => 
     const glow = new T.PointsMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: false })
     glow.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + GLOWING)
-      sizeAirDots(shader, dots)
+      // (they hang where they hang: seen from below, near the door, they are no specks before the lens)
+      sizeAirDots(shader, dots, false)
       shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', BEFORE + '\n#include <logdepthbuf_vertex>')
     }
     glow.customProgramCacheKey = () => 'lighthouse:bulbs'

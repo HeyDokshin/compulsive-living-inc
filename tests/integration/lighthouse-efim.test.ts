@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import JSON5 from 'json5'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
+import type { Entity } from '../../src/engine/types'
 import type { Saved } from '../../src/plugins/lighthouse'
 import { action, clock, goInto, having, headlessIsland, playerOf, reload, reloadWith, savedOf, service } from '../helpers/headlessIsland'
 import quests from '../../content/lighthouse/lighthouse.quests.json5?raw'
@@ -14,8 +15,9 @@ const TOLD = (JSON5.parse(quests) as { entries: Array<{ id: string; chapter: str
   .filter((q) => q.chapter.startsWith('lighthouse:c'))
   .map((q) => q.id)
 const efims = (g: HeadlessGame) => having(g, 'lightkeeper')
-async function after(seed?: number) {
+async function after(seed?: number, before?: (g: HeadlessGame) => void) {
   const g = await headlessIsland(seed)
+  before?.(g)
   const s = savedOf<Saved>(g, 'lighthouse')
   await reloadWith(g, 'lighthouse', { ...s, story: { ...s.story, started: true, done: [NIGHT], scenes: [] } })
   return g
@@ -42,14 +44,43 @@ describe('Efim', () => {
     expect(savedOf<Saved>(g, 'lighthouse').story.done).toContain(NIGHT)
     expect(efims(g)).toHaveLength(1)
   })
-  it.each([5, 11, 9009])('stands beside the door, out of its way, where one can come to him (island %d)', async (seed) => {
-    const g = await after(seed)
-    const [e] = efims(g)
+  const doorOf = (g: HeadlessGame) => {
     const tower = having(g, 'lighthouse')[0]!
-    const door = { x: Math.floor(tower.transform!.x), z: Math.floor(tower.transform!.z + (tower.blocker?.d ?? 1) / 2) }
-    const at = { x: Math.floor(e!.transform!.x), z: Math.floor(e!.transform!.z) }
+    return { x: Math.floor(tower.transform!.x), z: Math.floor(tower.transform!.z + (tower.blocker?.d ?? 1) / 2) }
+  }
+  const cellOf = (e: Entity) => ({ x: Math.floor(e.transform!.x), z: Math.floor(e.transform!.z) })
+  /** From a cell to the middle of the island, round another. */
+  const inland = (g: HeadlessGame, from: { x: number; z: number }, round?: { x: number; z: number }) => {
+    const to = { x: Math.floor(g.placement.sizeX / 2), z: Math.floor(g.placement.sizeZ / 2) }
+    return g.walk.path(from, {
+      to,
+      goal: (x, z) => Math.hypot(x - to.x, z - to.z) < 14,
+      links: true,
+      ...(round && { avoid: (x: number, z: number) => x === round.x && z === round.z }),
+    })
+  }
+  // (on 23 and 606 the cape is a cell wide at the door)
+  it.each([5, 11, 9009, 23, 606])('stands beside the door, and nobody has to squeeze past him (island %d)', async (seed) => {
+    const g = await after(seed)
+    const at = cellOf(efims(g)[0]!)
+    const door = doorOf(g)
     expect(at).not.toEqual(door)
-    expect(Math.hypot(at.x - door.x, at.z - door.z)).toBeLessThanOrEqual(7)
+    expect(Math.hypot(at.x - door.x, at.z - door.z)).toBeLessThanOrEqual(4)
+    expect(g.walk.stand(at.x, at.z)).not.toBeNull()
+    expect(inland(g, door)).not.toBeNull()
+    expect(inland(g, door, at)).not.toBeNull()
+  })
+  it.each([5, 9009])('stands in nothing that was put before the door (island %d)', async (seed) => {
+    const g = await after(seed, (g) => {
+      const { x, z } = doorOf(g)
+      g.entities.spawn({ transform: { x: x + 0.5, y: g.world.surfaceY(x, z), z: z + 0.5, rotY: 0 }, blocker: { w: 1, d: 1, h: 1 } })
+    })
+    const door = doorOf(g)
+    expect(g.walk.stand(door.x, door.z)).toBeNull()
+    const at = cellOf(efims(g)[0]!)
+    expect(at).not.toEqual(door)
+    expect(g.walk.stand(at.x, at.z)).not.toBeNull()
+    expect(inland(g, at)).not.toBeNull()
   })
   it('is one after a load, and after a room', async () => {
     const g = await after()
@@ -64,6 +95,26 @@ describe('Efim', () => {
     const s = savedOf<Saved>(g, 'lighthouse')
     await reloadWith(g, 'lighthouse', { ...s, story: { ...s.story, done: [] } })
     expect(efims(g)).toEqual([])
+  })
+  it('is gone with the story told anew', async () => {
+    const g = await after()
+    g.commands
+      .all()
+      .find((c) => c.name === 'lighthouse')!
+      .run(['reset'], g as never)
+    expect(efims(g)).toEqual([])
+  })
+  it('looks at whoever comes, a little to the camera in a talk shown close', async () => {
+    const g = await after()
+    const [e] = efims(g)
+    const p = playerOf(g).transform!
+    Object.assign(p, { x: e!.transform!.x + 1.5, z: e!.transform!.z })
+    const look = g.scheduler.list().find((s) => s.id === 'lighthouse:efim')!
+    for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
+    expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2)
+    vi.spyOn(service(g, 'cutscene:talk'), 'cheat').mockImplementation((to) => to - 0.4)
+    for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
+    expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2 - 0.4)
   })
   it('has a word for the player, and is none of the neighbours', async () => {
     const g = await after()

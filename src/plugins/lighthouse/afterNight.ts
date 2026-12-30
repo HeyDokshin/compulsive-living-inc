@@ -22,7 +22,7 @@ interface Deps {
   tower(): Entity | undefined
 }
 
-export function setupAfterNight(api: PluginApi, d: Deps): void {
+export function setupAfterNight(api: PluginApi, d: Deps) {
   const done = (quest: string) => d.state.value.story.done.includes(quest)
   const site = () => d.state.value.sites.lighthouse
   const been = () => done(NIGHT)
@@ -35,4 +35,5 @@ export function setupAfterNight(api: PluginApi, d: Deps): void {
   api.events.on('lighthouse:quest', ({ id }) => {
     if (id === NIGHT) efim.settle()
   })
+  return efim
 }

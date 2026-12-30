@@ -12,6 +12,12 @@ describe('dots in the air', () => {
     expect(shader.uniforms.uAirDot).toBe(dots.uAirDot)
   })
 
+  it('that are lamps in their place are as bright from near', () => {
+    const shader = { ...ShaderLib.points, uniforms: {} } as Parameters<typeof sizeAirDots>[0]
+    expect(sizeAirDots(shader, { uAirDot: { value: new Vector4() } }, false)).toBe(true)
+    expect(shader.fragmentShader).not.toContain('vAirClear')
+  })
+
   it('knows the picture and how far the camera stands from its focus', () => {
     const camera = new PerspectiveCamera(22, 1.6)
     const away = 10.6

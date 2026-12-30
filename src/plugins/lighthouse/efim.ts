@@ -69,16 +69,26 @@ export function setupEfim(api: PluginApi, d: Deps) {
   api.components.define('lightkeeper', z.object({}))
   const his = api.entities.query('lightkeeper', 'transform')
 
-  /** Beside the door and not in it, where one can come to him; the door cell itself on an island with no other. */
+  /**
+   * Beside the door: not in it, nor on the only way to it (a cape can be a cell wide), and a step from that way. Should
+   * the player have put something before the door, beside the nearest cell one can stand on.
+   */
   const place = (tower: Entity) => {
     const { x, y, z: tz } = tower.transform!
-    const door = { x: Math.floor(x), z: Math.floor(tz + (tower.blocker?.d ?? 1) / 2) }
-    const good = (cx: number, cz: number) => {
-      if (cx === door.x && cz === door.z) return false
+    const { from, inland } = d.cfg
+    const step = (cx: number, cz: number, by: number | null) => {
       const stand = api.walk.stand(cx, cz)
-      return stand !== null && api.walk.path({ x: cx, z: cz }, { to: door, goal: (a, b) => a === door.x && b === door.z, links: true }) !== null
+      return stand !== null && by !== null && Math.abs(stand - by) <= 1
     }
-    const c = ringSearch(door.x + 1, door.z, 0, d.cfg.from, good) ?? door
+    const front = { x: Math.floor(x), z: Math.floor(tz + (tower.blocker?.d ?? 1) / 2) }
+    const door = ringSearch(front.x, front.z, 0, from, (cx, cz) => step(cx, cz, y)) ?? front
+    const [mx, mz] = [api.placement.sizeX / 2, api.placement.sizeZ / 2]
+    const goal = (cx: number, cz: number) => Math.hypot(cx - mx, cz - mz) < inland
+    const way = [door, ...(api.walk.path(door, { to: { x: Math.floor(mx), z: Math.floor(mz) }, goal, links: true }) ?? [])]
+    const on = (cx: number, cz: number) => way.some((c) => c.x === cx && c.z === cz)
+    const beside = (cx: number, cz: number) => way.some((c) => Math.abs(c.x - cx) + Math.abs(c.z - cz) === 1 && step(cx, cz, api.walk.stand(c.x, c.z)))
+    const near = (good: (cx: number, cz: number) => boolean) => ringSearch(front.x + 1, front.z, 0, from, good)
+    const c = near((cx, cz) => !on(cx, cz) && !(cx === front.x && cz === front.z) && beside(cx, cz)) ?? way[1] ?? door
     return { x: c.x + 0.5, y: api.walk.stand(c.x, c.z) ?? y, z: c.z + 0.5, rotY: 0 }
   }
   /** He is here if he has come home, once, and nowhere otherwise. */
@@ -103,6 +113,7 @@ export function setupEfim(api: PluginApi, d: Deps) {
     priority: 70,
     anim: 'none',
     label: () => t('lh.e.talk'),
+    when: () => !!api.services.find('scenes:play'),
     run: ({ target }) => {
       const line = nextLine(
         lines.all(),
@@ -127,7 +138,10 @@ export function setupEfim(api: PluginApi, d: Deps) {
       if (!p) return
       for (const { transform: at } of his) {
         const [dx, dz] = [p.x - at.x, p.z - at.z]
-        if (Math.hypot(dx, dz) < d.cfg.looks) at.rotY = turnBy(at.rotY, Math.atan2(dx, dz), d.cfg.turns * dt)
+        if (Math.hypot(dx, dz) >= d.cfg.looks) continue
+        // (in a talk shown close he turns a little to the camera, as everybody does)
+        const face = Math.atan2(dx, dz)
+        at.rotY = turnBy(at.rotY, api.services.find('cutscene:talk')?.cheat(face) ?? face, d.cfg.turns * dt)
       }
     },
   })

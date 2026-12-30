@@ -23,6 +23,12 @@ describe.each([
 ])('%s', (_name, keep) => {
   const island = () => headless({ plugins: plugins.filter((p) => keep(p.id)), contentFiles, configFiles, island: { seed: 7 } })
 
+  it('the old keeper is only asked for a word where he can say one', async () => {
+    const game = await island()
+    const talk = game.registries.get('interactions').get('lighthouse:efim') as unknown as { when(ctx: unknown): boolean }
+    expect(talk.when({})).toBe(keep('scenes'))
+  })
+
   it('walking into the doorway of the shop leads out of it', async () => {
     const game = await island()
     expect(game.plugins.isLoaded('shop')).toBe(true)

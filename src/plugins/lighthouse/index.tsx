@@ -534,7 +534,7 @@ export default definePlugin({
     })
 
     // --- the light, and what the night of the lighthouse leaves -----------------------------------------------
-    setupAfterNight(api, { cfg, state, evening, opened, tower: () => towers()[0] })
+    const after = setupAfterNight(api, { cfg, state, evening, opened, tower: () => towers()[0] })
 
     // --- the atlas, the map, the morning narrator --------------------------------------------------------
     atlasWindow({ api, cfg, state, order: () => order, chapters, finds, pages, opened, rewardText, questTitle, finale, told })
@@ -579,7 +579,7 @@ export default definePlugin({
       finish,
       keep,
       found,
-      layOut,
+      layOut: () => (layOut(), after.settle()),
       touch,
       quietly: (run) => {
         quiet = true
