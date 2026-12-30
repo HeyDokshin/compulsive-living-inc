@@ -54,7 +54,7 @@ export class ModelLibrary {
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
 
   /** Still glTF things (`mesh` on a model). */
-  private meshes: MeshLibrary
+  readonly meshes: MeshLibrary
   private meshModels = new Map<string, MeshModel>()
   /** Skinned glTF characters (`skin` on a rig's model). */
   readonly skinned: SkinnedLibrary

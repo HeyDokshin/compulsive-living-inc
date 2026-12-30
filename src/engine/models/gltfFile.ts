@@ -1,4 +1,5 @@
 /** Reads a .glb: the whole of it, or only what is wanted, so that nothing else of it is unpacked. */
+import type { Material, Texture } from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { readFile } from '../assets/files'
@@ -20,6 +21,18 @@ export function onlyPart(json: GltfJson, part: GltfPart): void {
       delete node.mesh
       delete node.skin
     }
+}
+
+/** The pictures of a file, in its order. */
+export async function readPictures(url: string): Promise<Texture[]> {
+  const { parser } = await readGltf(url, 'motion')
+  return (await parser.getDependencies('texture')) as Texture[]
+}
+
+/** The materials of a file that has pictures and no shapes (tools/models/pictures_apart.mjs), with the file. */
+export async function readMaterials(url: string): Promise<{ gltf: GLTF; materials: Material[] }> {
+  const gltf = await readGltf(url)
+  return { gltf, materials: (await gltf.parser.getDependencies('material')) as Material[] }
 }
 
 export async function readGltf(url: string, part?: GltfPart): Promise<GLTF> {

@@ -314,6 +314,8 @@ export const renderConfig = z
             reach: z.number().min(0).max(60).default(13).meta({ label: 'leaves as far as', step: 1 }),
           })
           .prefault({}),
+        /** The trees' own pictures are twice as fine (4096 px): four times the memory, seen only close up. */
+        fine: z.boolean().default(true).meta({ label: 'fine pictures of trees' }),
         /** Moss at the foot of trunks, on the side the midday sun misses (0…1). */
         trunkMoss: z.number().min(0).max(1).default(0.75).meta({ label: 'moss on trunks', step: 0.05 }),
       })

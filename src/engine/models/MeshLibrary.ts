@@ -17,7 +17,8 @@ import { stylize } from '../render/style'
 import { CROWN_CHANNELS, leafHue } from './crown'
 import { CrownGrower } from './CrownGrower'
 import type { ModelDef } from './defs'
-import { readGltf } from './gltfFile'
+import { readGltf, readMaterials } from './gltfFile'
+import { picturesOf, readAgain, type PictureSet } from './pictures'
 import { keepLeaves, leafMaterial } from './leafMaterial'
 import { plainMaterial, type Drawn } from './plainMaterial'
 
@@ -36,13 +37,21 @@ export interface MeshModel extends Drawn {
   mean: [number, number, number]
 }
 
+/** A file of things, read. */
+interface Pack {
+  id: string
+  scene: Object3D
+  materials: Map<string, Material>
+  pictures: PictureSet
+}
+
 /**
  * Still things from glTF files (`mesh` on a model): a file holds a whole pack, a node per thing, one
  * picture for all of them (tools/models/split_pack.py). The things of a file share one material (per brightness).
  */
 export class MeshLibrary {
-  private files = new Map<string, Promise<{ scene: Object3D; materials: Map<string, Material> }>>()
-  private loaded: Array<{ scene: Object3D; materials: Map<string, Material> }> = []
+  private files = new Map<string, Promise<Pack>>()
+  private loaded: Pack[] = []
   private epoch = 0
   private grower = new CrownGrower()
 
@@ -50,6 +59,31 @@ export class MeshLibrary {
     private uniforms: SceneUniforms,
     private models: Registry<ModelDef>,
   ) {}
+
+  private finest = true
+  /** The bigger of the pictures a pack has (`pictures`). Those that are drawn are put into the same places. */
+  get fine(): boolean {
+    return this.finest
+  }
+  set fine(on: boolean) {
+    if (on === this.finest) return
+    this.finest = on
+    for (const pack of this.loaded) {
+      const url = this.picturesUrl(pack.id)
+      if (url && url !== pack.pictures.url) void readAgain(pack.pictures, url)
+    }
+  }
+
+  /** The graphics card has lost all it had. */
+  readPicturesAgain(): void {
+    for (const pack of this.loaded) void readAgain(pack.pictures)
+  }
+
+  /** Where the pictures of a pack lie that has them apart. */
+  private picturesUrl(id: string): string | undefined {
+    const apart = this.models.get(id)?.pictures
+    return apart && this.models.get(this.finest ? apart.fine : apart.small)?.url
+  }
 
   /** Files are read again next time (content changed). */
   clear(): void {
@@ -147,29 +181,39 @@ export class MeshLibrary {
   private pictures = new WeakMap<Texture, ImageData | null>()
   /** A picture made small enough to ask for the colour of a place rather than of a brush stroke. */
   private coarse(map: Texture | null): ImageData | null {
-    if (!map?.image) return null
+    if (!map) return null
     let data = this.pictures.get(map)
-    if (data === undefined) {
+    if (data === undefined && map.image) {
       const ctx = new OffscreenCanvas(COARSE, COARSE).getContext('2d')
       ctx?.drawImage(map.image as CanvasImageSource, 0, 0, COARSE, COARSE)
       data = ctx?.getImageData(0, 0, COARSE, COARSE) ?? null
       this.pictures.set(map, data)
     }
-    return data
+    return data ?? null
   }
 
-  private file(id: string): Promise<{ scene: Object3D; materials: Map<string, Material> }> {
+  private file(id: string): Promise<Pack> {
     let p = this.files.get(id)
     if (!p) {
       const epoch = this.epoch
-      p = (async (): Promise<{ scene: Object3D; materials: Map<string, Material> }> => {
+      p = (async (): Promise<Pack> => {
         const url = this.models.get(id)?.url
         if (!url) throw new Error(`no .glb file "${id}"`)
-        const { scene } = await readGltf(url)
+        const apart = this.picturesUrl(id)
+        const [gltf, painted] = await Promise.all([readGltf(url), apart ? readMaterials(apart) : null])
+        const { scene } = gltf
         scene.updateMatrixWorld(true)
-        const pack = { scene, materials: new Map<string, Material>() }
-        if (epoch === this.epoch) this.loaded.push(pack)
-        else {
+        if (painted) scene.traverse((o) => void ((o as Mesh).isMesh && ((o as Mesh).material = painted.materials[0]!)))
+        // (asked while there is something to ask: the picture is let go of once anything of the pack is drawn)
+        if (this.models.all().some((m) => m.mesh?.file === id && m.mesh.leaf))
+          scene.traverse((o) => void ((o as Mesh).isMesh && this.coarse(((o as Mesh).material as MeshStandardMaterial).map)))
+        const pack: Pack = { id, scene, materials: new Map(), pictures: picturesOf(painted?.gltf ?? gltf, apart ?? url) }
+        if (epoch === this.epoch) {
+          this.loaded.push(pack)
+          // (another size was asked for while this one was on its way)
+          const now = this.picturesUrl(id)
+          if (now && now !== apart) void readAgain(pack.pictures, now)
+        } else {
           // the content was read again while this file was on its way: what it brought is nobody's to free later,
           // so it is freed now and the file is read as the new content has it
           disposeGltfPack(pack)
@@ -192,7 +236,7 @@ function pixelAt(p: ImageData, u: number, v: number): number {
   return (y * p.width + x) * 4
 }
 
-function disposeGltfPack(pack: { scene: Object3D; materials: Map<string, Material> }): void {
+function disposeGltfPack(pack: Pack): void {
   for (const m of pack.materials.values()) m.dispose()
   pack.materials.clear()
   pack.scene.traverse((o) => {

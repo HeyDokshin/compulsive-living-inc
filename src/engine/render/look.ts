@@ -143,6 +143,7 @@ export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrar
   const lookKey = JSON.stringify([look.round, look.fur, look.faces, look.fabric, look.maxShells, look.light, render.models])
   Object.assign(library.look, look)
   library.skinned.light = look.light
+  library.meshes.fine = render.vegetation.fine
   library.skinned.blending.blend = look.blend
   library.skinned.blending.gait = look.gait
   library.skinned.blending.idleRate = look.idleRate

@@ -157,7 +157,8 @@ function addTexture(value: unknown, out: { count: number; bytes: number }): void
   const tex = value as Texture | null
   if (!tex?.isTexture || tex.isRenderTargetTexture || seenSources.has(tex.source)) return
   seenSources.add(tex.source)
-  const image = tex.image as { width?: number; height?: number; depth?: number } | null
+  // (a model's picture is on the graphics card alone once it is drawn: models/pictures.ts)
+  const image = (tex.image ?? tex.userData.size) as { width?: number; height?: number; depth?: number } | null
   if (!image?.width || !image.height) return
   out.count++
   out.bytes += surfaceBytes({ width: image.width, height: image.height, depth: image.depth, pixelBytes: pixelFormat(tex).bytes, mipmaps: usesMipmaps(tex) })

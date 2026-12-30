@@ -133,7 +133,12 @@ export class Game extends GameCore {
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.renderer.picker.meant = (hit, passed) => this.hooks.run('world:pick', hit, { passed })
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.ground.stand)
-    this.input.attach(this.renderer.renderer.domElement)
+    const canvas = this.renderer.renderer.domElement
+    this.input.attach(canvas)
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.modelLibrary.meshes.readPicturesAgain()
+      this.modelLibrary.skinned.readPicturesAgain()
+    })
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
     this.materialTextures = new MaterialTextures(this.materials, () => this.renderer.maxAnisotropy)

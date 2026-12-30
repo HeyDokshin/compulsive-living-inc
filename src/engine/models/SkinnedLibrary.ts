@@ -17,6 +17,7 @@ import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
 import { readGltf } from './gltfFile'
 import { Loads } from './loads'
+import { picturesOf, readAgain } from './pictures'
 import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
@@ -78,6 +79,11 @@ export class SkinnedLibrary {
     this.loaded.length = 0
     this.templates.clear()
     this.motions.clear()
+  }
+
+  /** The graphics card has lost all it had. */
+  readPicturesAgain(): void {
+    for (const t of this.loaded) void readAgain(t.pictures)
   }
 
   dispose(): void {
@@ -257,7 +263,8 @@ export class SkinnedLibrary {
       const url = file ? this.models.get(file)?.url : def?.url
       if (!def?.skinned || !url) throw new Error(`needs \`skinned\` and a .glb \`url\`${file ? ` (of "${file}")` : ''}`)
       // (its clips are read by themselves: whoever borrows them needs no body)
-      const { scene } = await readGltf(url, 'body')
+      const gltf = await readGltf(url, 'body')
+      const { scene } = gltf
       scene.updateMatrixWorld(true)
       const bounds = new Box3().setFromObject(scene)
       const size = bounds.getSize(new Vector3())
@@ -329,6 +336,7 @@ export class SkinnedLibrary {
         })
       return {
         scene,
+        pictures: picturesOf(gltf, url),
         face: () => createSkinFace(k),
         coats,
         clips,

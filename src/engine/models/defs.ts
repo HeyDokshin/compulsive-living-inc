@@ -108,6 +108,11 @@ export const ModelDefSchema = z.looseObject({
         .optional(),
     })
     .optional(),
+  /**
+   * A pack whose pictures lie in files of their own (model ids; tools/models/pictures_apart.mjs), so that only the one
+   * drawn is unpacked: `small` on phones and low graphics (`render.vegetation.fine`).
+   */
+  pictures: z.object({ fine: z.string(), small: z.string() }).optional(),
   /** Pieces that turn apart from the rest (`api.render.views.turn`), by name: a door's leaf, a lid (see cutPieces.ts). Drawn whole till one turns. */
   cut: z.record(z.string(), CutSchema).optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */

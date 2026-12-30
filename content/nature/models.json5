@@ -354,6 +354,7 @@
     },
   },
   // Trees (models/trees.glb): leaves in the season's colours, a coarser copy far away; `leaves`: the single ones seen close up
+  { id: 'nature:trees', pictures: { fine: 'nature:trees_fine', small: 'nature:trees_small' } },
   { id: 'nature:tree_round', mesh: { file: 'nature:trees', node: 'round', lod: 'round_lod', size: 23, leaf: 0.21, leaves: { count: 7000, size: 1.03, width: 0.62, stand: 0.42, droop: 0.6 }, bright: 1.35 } },
   { id: 'nature:tree_broad', mesh: { file: 'nature:trees', node: 'broad', lod: 'broad_lod', size: 25, leaf: 0.21, leaves: { count: 7600, size: 1.08, width: 0.6, stand: 0.42, droop: 0.6 }, bright: 1.35 } },
   { id: 'nature:tree_oak', mesh: { file: 'nature:trees', node: 'oak', lod: 'oak_lod', size: 27, leaf: 0.17, leaves: { count: 8600, size: 1.12, width: 0.68, stand: 0.42, droop: 0.55 }, leafThickness: 1.45, bright: 1.45 } },
