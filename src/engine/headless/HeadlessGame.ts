@@ -51,7 +51,6 @@ export class HeadlessGame extends GameCore {
     super({ testing: true })
     quietPage()
     this.tickEnded = () => this.input.endTick()
-    this.ui.onWindow = (id, open) => this.events.emit(open ? 'ui:opened' : 'ui:closed', { id })
     this.sessions = new SessionManager(this.whole)
     this.sessions.storage = new MemoryStorage()
     this.sessions.saves.register('engine:time', clockSaver(this.time), 'engine')

@@ -14,6 +14,11 @@ const LATE = 3.4
 const GUESTS = 4
 
 const CSS = `
+/* the window is the whole screen, and stays so while it comes and goes (its usual pop is a transform: what is fixed in it would shrink to it) */
+.cl-backdrop > .cl-bare:has(> .cl-credits) { position: absolute; inset: 0; animation: none; }
+.cl-backdrop.leaving > .cl-bare:has(> .cl-credits) { animation: cl-fade-out .22s ease-in forwards; }
+/* what a gamepad's buttons do is said in the same corner */
+.cl-ui[data-device='gamepad'] .cl-credits-foot { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 52px); }
 .cl-credits { position: fixed; inset: 0; overflow: hidden; color: #fff; font: 700 18px/1.45 var(--ui-font); text-align: center;
   background: linear-gradient(rgba(14, 12, 30, .78), rgba(14, 12, 30, .62) 45%, rgba(14, 12, 30, .82)); text-shadow: 0 1px 10px rgba(10, 8, 24, .7); animation: cl-credits-in 1.2s ease-out both; }
 @keyframes cl-credits-in { from { opacity: 0; } }

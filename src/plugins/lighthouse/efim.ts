@@ -71,9 +71,9 @@ export function setupEfim(api: PluginApi, d: Deps) {
 
   /**
    * Beside the door: not in it, nor on the only way to it (a cape can be a cell wide), and a step from that way. Should
-   * the player have put something before the door, beside the nearest cell one can stand on.
+   * the player have put something before the door, beside the nearest cell one can stand on. `door`: that cell (null: none).
    */
-  const place = (tower: Entity) => {
+  const post = (tower: Entity) => {
     const { x, y, z: tz } = tower.transform!
     const { from, inland } = d.cfg
     const step = (cx: number, cz: number, by: number | null) => {
@@ -81,15 +81,16 @@ export function setupEfim(api: PluginApi, d: Deps) {
       return stand !== null && by !== null && Math.abs(stand - by) <= 1
     }
     const front = { x: Math.floor(x), z: Math.floor(tz + (tower.blocker?.d ?? 1) / 2) }
-    const door = ringSearch(front.x, front.z, 0, from, (cx, cz) => step(cx, cz, y)) ?? front
+    const free = ringSearch(front.x, front.z, 0, from, (cx, cz) => step(cx, cz, y))
+    const door = free ?? front
     const [mx, mz] = [api.placement.sizeX / 2, api.placement.sizeZ / 2]
     const goal = (cx: number, cz: number) => Math.hypot(cx - mx, cz - mz) < inland
     const way = [door, ...(api.walk.path(door, { to: { x: Math.floor(mx), z: Math.floor(mz) }, goal, links: true }) ?? [])]
     const on = (cx: number, cz: number) => way.some((c) => c.x === cx && c.z === cz)
     const beside = (cx: number, cz: number) => way.some((c) => Math.abs(c.x - cx) + Math.abs(c.z - cz) === 1 && step(cx, cz, api.walk.stand(c.x, c.z)))
     const near = (good: (cx: number, cz: number) => boolean) => ringSearch(front.x + 1, front.z, 0, from, good)
-    const c = near((cx, cz) => !on(cx, cz) && !(cx === front.x && cz === front.z) && beside(cx, cz)) ?? way[1] ?? door
-    return { x: c.x + 0.5, y: api.walk.stand(c.x, c.z) ?? y, z: c.z + 0.5, rotY: 0 }
+    const at = near((cx, cz) => !on(cx, cz) && !(cx === front.x && cz === front.z) && beside(cx, cz)) ?? way[1] ?? door
+    return { door: free, at }
   }
   /** A scene has him now: he neither turns to whoever comes nor has a word for them. */
   let staged = false
@@ -110,7 +111,9 @@ export function setupEfim(api: PluginApi, d: Deps) {
     staged = false
     gone()
     const tower = d.tower()
-    if (d.home() && tower) spawn(place(tower))
+    if (!d.home() || !tower) return
+    const { at } = post(tower)
+    spawn({ x: at.x + 0.5, y: api.walk.stand(at.x, at.z) ?? tower.transform!.y, z: at.z + 0.5, rotY: 0 })
   }
   /** The only one of him for a scene, there; `settle` puts it right after it. */
   const stage = (at: { x: number; y: number; z: number }): Entity => {
@@ -158,5 +161,5 @@ export function setupEfim(api: PluginApi, d: Deps) {
       }
     },
   })
-  return { settle, stage }
+  return { settle, stage, post }
 }

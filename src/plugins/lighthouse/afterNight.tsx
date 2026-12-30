@@ -17,6 +17,8 @@ import { Dark } from './nightOverlay'
 /** The quests of the last chapter: the garland is hung, the night has been. */
 export const GARLAND = 'lighthouse:f3_garland'
 export const NIGHT = 'lighthouse:f3_night'
+/** Scenes that call the player to it. */
+const BEFORE = ['lighthouse:f3_start', 'lighthouse:f3_garland']
 
 interface Deps {
   cfg: Cfg
@@ -60,14 +62,23 @@ export function setupAfterNight(api: PluginApi, d: Deps) {
   })
 
   const credits = setupCredits(api, { state: d.state, author: d.cfg.night.author })
+  /** Капа still has something to say of getting ready for it: she says it before the night, or not at all. */
+  const waiting = () => !!api.services.find('scenes:play') && d.state.value.story.scenes.some((s) => BEFORE.includes(s))
   const due = () => d.now() === NIGHT && d.evening() && outdoors()
-  const gathering = setupGathering(api, { cfg: d.cfg.night, due, evening: d.evening, tower })
-  const night = setupNight(api, { ...d, tower, gathering, efim, beam, lights, been: d.held, credits: credits.open })
+  const gathering = setupGathering(api, { cfg: d.cfg.night, due, evening: d.evening, tower, post: efim.post })
+  const held = () => {
+    const { story } = d.state.value
+    story.scenes = story.scenes.filter((s) => !BEFORE.includes(s))
+    d.held()
+  }
+  const night = setupNight(api, { ...d, tower, gathering, efim, beam, lights, been: held, credits: credits.open })
   api.ui.slot('screen', () => <Dark veil={night.veil} running={night.running} begun={night.begun} lights={lights} />, { order: -1 })
 
   // at the tower: the night begins when the player says so; after it, one may see it again
   const at = { entity: 'lighthouse', priority: 56, anim: 'none' } as const
-  api.registry('interactions').register({ ...at, id: 'lighthouse:night', label: () => t('lh.night.start'), when: due, run: () => void night.start(false) })
+  api
+    .registry('interactions')
+    .register({ ...at, id: 'lighthouse:night', label: () => t('lh.night.start'), when: () => due() && !waiting(), run: () => void night.start(false) })
   api.registry('interactions').register({
     ...at,
     id: 'lighthouse:again',

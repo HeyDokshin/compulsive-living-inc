@@ -20,7 +20,7 @@ const VEIL = `
 @keyframes cl-night-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cl-night-out { from { opacity: 1; } to { opacity: 0; } }
 `
-/** `begun`: a night has been begun since the game was opened (nothing of it is on the screen before). */
+/** `begun`: there is something to show, from the dark before the night till the dark after it is gone. */
 export function Dark({
   veil,
   running,

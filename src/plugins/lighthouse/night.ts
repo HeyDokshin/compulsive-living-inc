@@ -7,10 +7,10 @@
  * the game closed, another scene, an error — it has not been, and may be begun again any evening from its first
  * picture. Whichever way it ends, `clear` puts everything back.
  */
-import { signal, type Entity, type PluginApi, type Services, type Signal } from '@sdk'
+import { signal, t, type Entity, type PluginApi, type Services, type Signal } from '@sdk'
 import { turnBy } from '@shared/stroll'
 import type { Cfg } from './config'
-import type { Saved } from './defs'
+import type { Guests, Saved } from './defs'
 import type { setupEfim } from './efim'
 import { setupFerry } from './ferry'
 import { astern, setupFilm, type Point } from './film'
@@ -21,6 +21,8 @@ import { linesFor } from './nightLines'
 const SCRIPT = 'lighthouse:f3_night'
 /** Seconds till it is dark enough to move people about (the overlay's own fade is a little shorter). */
 const VEIL = 0.55
+/** …and till nothing is left of the dark. */
+const VEIL_OUT = 1
 
 type Scenes = Services['scenes:play']
 type PlayOptions = NonNullable<Parameters<Scenes['play']>[1]>
@@ -54,7 +56,9 @@ export function setupNight(api: PluginApi, d: Deps) {
   /** The dark over the picture while everybody is put in their places: coming, or going. */
   const veil = signal<'in' | 'out'>('out')
   const running = signal(false)
+  /** There is something of it on the screen (till the dark is gone, and not a moment longer: put up anew, it would fade again). */
   const begun = signal(false)
+  let fading = 0
   /** What is waited for; let go of all at once when the scene is over. */
   const waits = new Set<{ until: (dt: number) => boolean; done: () => void }>()
   const until = (test: (dt: number) => boolean) => new Promise<void>((done) => void waits.add({ until: test, done }))
@@ -70,6 +74,7 @@ export function setupNight(api: PluginApi, d: Deps) {
     id: 'night',
     phase: 'frame',
     run: ({ dt }) => {
+      if (begun.value && !running.value && (fading -= dt) <= 0) begun.value = false
       // (behind the menu the night stands still)
       if (!running.value || api.ui.modalOpen.value) return
       for (const w of waits)
@@ -102,8 +107,10 @@ export function setupNight(api: PluginApi, d: Deps) {
   }
 
   /** Behind the dark: everybody is in their places, Efim and Ося out at sea. */
-  const prepare = (): { actors: Actors; speakers: string[]; places: Places } | null => {
-    const p = d.gathering.all()
+  const prepare = (again: boolean): { actors: Actors; speakers: string[]; places: Places } | null => {
+    // (remembered, it is as it was: who has moved in since was not there)
+    const was = d.state.value.guests
+    const p = d.gathering.all(again ? (id) => was[id] === 'comes' : undefined)
     const me = api.entities.player()
     if (!p || !me?.transform) return null
     Object.assign(me.transform, middle(p.hub))
@@ -227,12 +234,16 @@ export function setupNight(api: PluginApi, d: Deps) {
     d.efim.settle()
   }
 
-  /** Who was there, for the credits and for what they say of it: whoever lives here now; who said they would come and has moved away since is one of those who wrote. */
-  const remember = (here: Iterable<string>) => {
+  /**
+   * Who is of that night, for its words, for the credits and for what they say of it later: whoever lives here now (and
+   * whoever was `here`, should they have moved away in the middle of it); who said they would come and has moved away
+   * before it is one of those who wrote.
+   */
+  const guestsOf = (here: Iterable<string> = []): Guests => {
     const guests = { ...d.state.value.guests }
     for (const id of Object.keys(guests)) if (guests[id] === 'comes') guests[id] = 'writes'
-    for (const id of here) guests[id] = 'comes'
-    d.state.value = { ...d.state.value, guests }
+    for (const id of [...here, ...(bond()?.ids() ?? [])]) guests[id] = 'comes'
+    return guests
   }
 
   /** `again`: only remembered: nothing is counted. */
@@ -249,11 +260,12 @@ export function setupNight(api: PluginApi, d: Deps) {
       else {
         veil.value = 'in'
         await sleep(VEIL)
-        const set = prepare()
-        if (set) {
+        const set = prepare(again)
+        if (!set) api.ui.toast(t('lh.night.room'), { icon: '🗼' })
+        else {
           at = set.places
           here = [...set.places.guests.keys()]
-          const said = linesFor(api, d.state.value, set.speakers, here.length, !!at.berth)
+          const said = linesFor(api, again ? d.state.value : { ...d.state.value, guests: guestsOf() }, set.speakers, here.length, !!at.berth)
           const efim = set.actors.efim as Entity
           how = (await scenes.play(SCRIPT, { interrupt: true, actors: set.actors, actions: actionsOf(set.places, efim, set.speakers), ...said })).how
         }
@@ -265,10 +277,11 @@ export function setupNight(api: PluginApi, d: Deps) {
       running.value = false
       give()
       veil.value = 'out'
+      fading = VEIL_OUT
     }
     if (how !== 'played' && how !== 'skipped') return
     if (!again) {
-      remember(here)
+      d.state.value = { ...d.state.value, guests: guestsOf(here) }
       d.been()
       void api.save.saveNow()
     }

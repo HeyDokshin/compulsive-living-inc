@@ -5,6 +5,7 @@
  * Nobody waits for the walkers: a cape may be out of a neighbour's reach. `all` puts everybody in their places at once.
  */
 import type { Entity, PluginApi } from '@sdk'
+import type { setupEfim } from './efim'
 import type { Cfg } from './config'
 import { around, berthOf, standing, type Berth, type Spot } from './nightPlaces'
 
@@ -12,6 +13,8 @@ import { around, berthOf, standing, type Berth, type Spot } from './nightPlaces'
 const DOING = 'lighthouse:night'
 /** Later than those who send neighbours for a walk (`projects`). */
 const LAST = { priority: 20 }
+/** Cells there have to be: the door's, the player's, Efim's, Капа's and Мира's. */
+const ROOM = 5
 /** How often it is looked where the player is (s). */
 const LOOK = 1
 /** The story's own people who are there. */
@@ -37,6 +40,8 @@ interface Deps {
   due(): boolean
   evening(): boolean
   tower(): Entity | undefined
+  /** The cell at the door, and the one where Efim lives from then on: nobody is on it when he comes to stand there. */
+  post: ReturnType<typeof setupEfim>['post']
 }
 
 export function setupGathering(api: PluginApi, d: Deps) {
@@ -46,24 +51,29 @@ export function setupGathering(api: PluginApi, d: Deps) {
   let places: Places | null = null
   /** The night has been, and they are still at it. */
   let lingering = false
+  /** Who lived here when the places were given out. */
+  let given = ''
+  const living = () => bond()?.ids().sort().join() ?? ''
   /** Put there because they were late: their own legs may not bring them back. */
   const brought = new Set<string>()
 
-  const layOut = (): Places | null => {
-    const tower = d.tower()?.transform
-    if (!tower) return null
-    const deep = d.tower()!.blocker?.d ?? 1
-    const front = { x: Math.floor(tower.x), z: Math.floor(tower.z + deep / 2) }
+  /** `only`: of the neighbours, these. null: there is no room before the door (the player has built it up). */
+  const layOut = (only: (id: string) => boolean = () => true): Places | null => {
+    const tower = d.tower()
+    const { door, at: home } = tower ? d.post(tower) : { door: null, at: null }
+    if (!door) return null
     const stand = (x: number, z: number) => api.walk.stand(x, z)
-    // (something put right before the door: the nearest cell to it)
-    const door = stand(front.x, front.z) !== null ? front : { x: front.x, z: front.z + 1 }
     const cells = around(door, stand, cfg.reach)
+    if (cells.length < ROOM) return null
+    const ids = seated().filter(only)
+    // (on the narrowest of capes there is no cell to spare for it)
+    const kept = cells.length > ROOM + ids.length ? [home] : []
     const near = (to: Spot, not: Spot[]) =>
       [...cells]
         .sort((a, b) => Math.hypot(a.x - to.x, a.z - to.z) - Math.hypot(b.x - to.x, b.z - to.z))
         .find((c) => !not.some((n) => n.x === c.x && n.z === c.z)) ?? door
-    const hub = near({ x: door.x, z: door.z + 1 }, [door])
-    const efim = near({ x: hub.x + 1, z: hub.z }, [door, hub])
+    const hub = near({ x: door.x, z: door.z + 1 }, [door, ...kept])
+    const efim = near({ x: hub.x + 1, z: hub.z }, [door, hub, ...kept])
     const sea = api.services.find('terrain:water')
     const { sizeX, sizeZ } = api.world
     const wet = (x: number, z: number) => x < 0 || z < 0 || x >= sizeX || z >= sizeZ || sea?.kindAt(x, z) === 'sea'
@@ -74,10 +84,9 @@ export function setupGathering(api: PluginApi, d: Deps) {
     const berth = sea ? berthOf(cells, wet, low, cfg.boat) : null
     const from = berth?.shore ?? cells.at(-1)!
     const way = api.walk.path(from, { to: efim }) ?? []
-    const taken = [door, hub, efim]
+    const taken = [door, hub, efim, ...kept]
     const kapa = near({ x: hub.x - 1, z: hub.z }, taken)
     const mira = near({ x: hub.x - 1, z: hub.z + 1 }, [...taken, kapa])
-    const ids = seated()
     const spots = standing(cells, hub, [...taken, kapa, mira], [...way, from], ids.length)
     const guests = new Map(spots.map((c, i) => [ids[i]!, c]))
     return { door, hub, efim, hosts: { kapa, mira }, guests, berth, way }
@@ -100,9 +109,9 @@ export function setupGathering(api: PluginApi, d: Deps) {
   const host = (id: Host, at: Spot, to: { x: number; z: number }) =>
     people()?.put(id, { x: at.x + 0.5, y: api.walk.floorAt(at.x + 0.5, at.z + 0.5), z: at.z + 0.5, rotY: face(at, to) }, { stay: true })
 
-  const begin = (): Places | null => {
-    places ??= layOut()
-    return places
+  const begin = (only?: (id: string) => boolean): Places | null => {
+    given = living()
+    return (places = layOut(only))
   }
   const end = () => {
     for (const id of brought) bond()?.put(id)
@@ -147,14 +156,19 @@ export function setupGathering(api: PluginApi, d: Deps) {
       const far = p && t ? Math.hypot(p.x - t.x, p.z - t.z) : Infinity
       if (places) {
         if (far > cfg.leave || !d.evening() || !(lingering || d.due())) end()
+        // (somebody has moved in, or away)
+        else if (!lingering && living() !== given) begin()
       } else if (far < cfg.come && d.due() && begin()) for (const id of HOSTS) host(id, places!.hosts[id], places!.hub)
     },
   })
 
   return {
-    /** Everybody in their places now, wherever they were. null: there is no lighthouse to come to. */
-    all(): Places | null {
-      const at = begin()
+    /**
+     * Everybody in their places now, wherever they were (`only`: of the neighbours, these). The places are given out anew:
+     * things may have been put down on the cape since. null: there is no room for them.
+     */
+    all(only?: (id: string) => boolean): Places | null {
+      const at = begin(only)
       const b = bond()
       if (!at) return null
       for (const [id, c] of at.guests) {
