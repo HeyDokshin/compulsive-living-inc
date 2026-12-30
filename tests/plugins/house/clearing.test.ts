@@ -15,6 +15,7 @@ function room() {
   const cellOf = (e: Entity) => ({ x: Math.floor(e.transform!.x) - AREA.x, z: Math.floor(e.transform!.z) - AREA.z })
   const decor = {
     get: () => ({ layer: 'floor' }),
+    rect: ({ transform: t }: Entity) => ({ x0: t!.x - 0.5, x1: t!.x + 0.5, z0: t!.z - 0.5, z1: t!.z + 0.5 }),
     freeCell: (x: number, z: number) => (things.some((e) => Math.floor(e.transform!.x) === x && Math.floor(e.transform!.z) === z) ? null : 5),
     shift: (e: Entity, x: number, z: number) => {
       shifts.push([x, z])

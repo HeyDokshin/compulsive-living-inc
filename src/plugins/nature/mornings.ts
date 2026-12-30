@@ -1,6 +1,6 @@
 /** What a morning brings: a few dig spots on grass and sand, sticks under the trees — the same for an island and a day. */
 import type { Entity, PluginApi } from '@sdk'
-import { onLand } from '@shared/onLand'
+import { onLand, outAtSea } from '@shared/onLand'
 import { freeCellsAround } from './cells'
 import type { Config } from './config'
 import { dayRandom } from './looks'
@@ -16,12 +16,13 @@ export function setupMornings(
     const w = api.world
     const rand = dayRandom(w.seed, api.time.dayIndex)
     const zones = api.services.find('terrain:zones')
+    const lost = outAtSea(zones)
     let left = onLand(api.placement.land, cfg.digSpotsPer1000)
     for (let tries = 0; tries < 3000 && left > 0; tries++) {
       const x = 3 + Math.floor(rand() * (w.sizeX - 6))
       const z = 3 + Math.floor(rand() * (w.sizeZ - 6))
       const y = api.placement.fits(x, z, { ground: ['#core:grassland', '#core:beach'] })
-      if (y === null) continue
+      if (y === null || lost(x, z)) continue
       const zone = zones?.zoneAt(x, z)
       if (zone && rand() >= (cfg.digZones[zone] ?? 1)) continue
       api.entities.spawn('nature:dig_spot', { transform: { x: x + 0.5, y: y + 0.01, z: z + 0.5, rotY: 0 } })
@@ -41,10 +42,8 @@ export function setupMornings(
   const dropSticks = () => {
     const c = cfg.sticks
     const rand = dayRandom(api.world.seed ^ 0x571c, api.time.dayIndex)
-    // (nobody comes to a tree out on a rock in the sea)
-    const zones = api.services.find('terrain:zones')
-    const known = !!zones?.landmarks().length
-    const reached = on.homeTrees().filter((e) => !known || zones!.zoneAt(e.transform.x, e.transform.z))
+    const lost = outAtSea(api.services.find('terrain:zones'))
+    const reached = on.homeTrees().filter((e) => !lost(e.transform.x, e.transform.z))
     const under = reached.sort((a, b) => a.transform.x - b.transform.x || a.transform.z - b.transform.z)
     for (let n = Math.min(onLand(api.placement.land, c.perDayPer1000), onLand(api.placement.land, c.maxPer1000) - sticksLying()); n > 0 && under.length; n--) {
       const tree = under.splice(Math.floor(rand() * under.length), 1)[0]!

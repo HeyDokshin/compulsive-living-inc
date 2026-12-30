@@ -17,7 +17,7 @@ import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './de
 import { allTold, contribute, freshProject, helpedBy, loadProject, nextToShow, noneLifted, portions, type Accept, type ProjectState } from './logic'
 import { besides, planRoute, widen, type Shore } from './route'
 import { buildGreenhouse, GREENHOUSE, setupGreenhouse } from './greenhouse'
-import { BEACH, construct, DECK, landSite, planSite, restore, type Site } from './site'
+import { BEACH, construct, DECK, landSite, planSite, restore, stillFree, type Site } from './site'
 import './strings'
 import { setupMarks } from './marks'
 import { setupNews } from './news'
@@ -206,6 +206,8 @@ export default definePlugin({
         if (other.id !== p.id && state.site) for (const c of [...state.site.cells, state.site.entrance]) reserved.add(c.x + ',' + c.z)
       }
       const from = { x: Math.floor(actor.x), z: Math.floor(actor.z) }
+      // (what is pegged out stays where it is, whoever stands on it and whatever lies about)
+      if (s.site && stillFree(api, s.site, from, reserved)) return true
       const site = planSite(api, p, s.site?.entrance ?? near, from, reserved)
       if (site) s.site = site
       return !!site

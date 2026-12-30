@@ -167,7 +167,8 @@ export default definePlugin({
         if (npc?.transform && home?.transform) Object.assign(npc.transform, { x: home.transform.x, y: home.transform.y, z: home.transform.z })
       },
       inTent: (id) => !!resident(id)?.tent,
-      furnished: (id) => !!resident(id)?.furnished,
+      // (nobody lives there any more: nothing to set up, and nowhere to keep that it was)
+      furnished: (id) => resident(id)?.furnished ?? !resident(id),
       setFurnished: (id) => {
         const r = resident(id)
         if (r) r.furnished = true
@@ -316,7 +317,11 @@ export default definePlugin({
     // Days go by: newcomers, leavers.
     api.events.on('time:day', ({ dayIndex, catchUp }) => {
       const st = state.value
+      // (plans made while the date was set far ahead: no further off than they can be from today)
+      const today = api.time.dayIndex
+      st.nextArrival = Math.min(st.nextArrival, today + Math.max(cfg.arrivalEvery, cfg.vacancyDays))
       for (const [id, r] of Object.entries(st.residents)) {
+        r.leaving = Math.min(r.leaving, today + cfg.leaveNoticeDays)
         if (r.leaving >= 0 && dayIndex >= r.leaving) moveOut(id)
         if (!catchUp) wakeUp(id)
       }
