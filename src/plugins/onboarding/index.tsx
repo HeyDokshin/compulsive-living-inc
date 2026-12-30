@@ -274,8 +274,10 @@ export default definePlugin({
     api.events.on('interior:changed', ({ id }) => {
       if (id === null) comeIn()
       if (id === null && state.stage === 'home') escortSoon()
-      // into the shop with the kit waiting
-      if (id === 'shop:room' && state.stage === 'shop') setTimeout(() => alive && void kitScene(), 700)
+    })
+    // into the shop with the kit waiting (or loaded there)
+    api.events.on('place:opened', ({ id }) => {
+      if (id === 'shop:room' && state.stage === 'shop') void kitScene()
     })
     /** Loaded with the character still to be made, and not in the studio: the game was closed on the way there. */
     let unmade = false
@@ -297,7 +299,6 @@ export default definePlugin({
       // (once: the ride may have started, or even ended, on the way back outdoors meanwhile)
       if (state.stage === 'arrive') setTimeout(comeIn, 300)
       if (state.stage === 'home') escortSoon()
-      if (state.stage === 'shop' && api.interiors.current === 'shop:room') setTimeout(() => alive && void kitScene(), 900)
     })
 
     api.onDispose(() => {

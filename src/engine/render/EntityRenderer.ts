@@ -20,6 +20,7 @@ import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { LeavingViews } from './LeavingViews'
+import { StandIns } from './StandIns'
 import { HiddenHead } from './ownHead'
 import { Sightline } from './Sightline'
 import { stylize } from './style'
@@ -64,6 +65,7 @@ export class EntityRenderer {
     public world: VoxelWorld,
   ) {
     this.ghosts = new Ghosts(uniforms)
+    this.standIns = new StandIns(entities.world)
     this.models = modelQuery(entities)
     this.placed = placedQuery(entities)
     this.walkers = walkerQuery(entities)
@@ -137,6 +139,7 @@ export class EntityRenderer {
   /** Views growing in: view → seconds since it appeared. */
   private arriving = new Map<Object3D, number>()
   private leaving = new LeavingViews(disposeView)
+  private readonly standIns: StandIns
   /** Who takes a thing that goes (`leaveTo`). */
   private leavingTo = new WeakMap<Entity, Entity>()
   private born: Object3D[] = []
@@ -377,6 +380,7 @@ export class EntityRenderer {
       } else this.arriving.set(view, t + dt)
     }
     this.leaving.advance(dt)
+    this.standIns.advance()
   }
 
   /**
@@ -444,12 +448,16 @@ export class EntityRenderer {
     this.entities.world.removeComponent(e, 'view')
   }
 
-  /** Recreate every view (models or rigs changed). */
-  rebuildAll(): void {
+  /** Recreate every view (models or rigs changed). `seen`: only their look did, and characters are drawn as they were till the new one has come. */
+  rebuildAll(seen = false): void {
     this.farMeshes = new WeakMap()
+    if (!seen) this.standIns.clear()
     for (const e of [...this.entities.world.with('view')]) {
-      e.view.removeFromParent()
-      disposeView(e.view)
+      if (seen && e.view.userData.skinned && e.view.children.length) this.standIns.keep(e, e.view)
+      else {
+        e.view.removeFromParent()
+        disposeView(e.view)
+      }
       this.entities.world.removeComponent(e, 'view')
     }
     this.batches.clear()
@@ -510,6 +518,7 @@ export class EntityRenderer {
       this.entities.world.removeComponent(e, 'view')
     }
     this.leaving.dispose()
+    this.standIns.clear()
     this.forgetWaiting()
     this.waiting.removeFromParent()
     this.arriving.clear()

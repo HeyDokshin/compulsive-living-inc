@@ -12,6 +12,7 @@ import { addShutters } from './shutters'
 import { defaultPivot, type VoxelModel } from './voxelModel'
 import { voxelModelOf, withoutFiles } from './voxelModelOf'
 import { createLogger } from '../util/log'
+import { Loads } from './loads'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { furAt } from './skinFur'
 import { leafShadow } from './leafMaterial'
@@ -89,7 +90,7 @@ export class ModelLibrary {
     this.materials = new ModelMaterials(uniforms, this.fabric, this.meshModels, this.atlas)
     this.made = new MadeModels(this, this.geometries, this.materials, this.atlas)
     this.round = new RoundParts(uniforms, this, this.geometries, this.fabric, this.materials.byLook)
-    this.skinned = new SkinnedLibrary(uniforms, models)
+    this.skinned = new SkinnedLibrary(uniforms, models, this.loads)
     this.meshes = new MeshLibrary(uniforms, models)
   }
 
@@ -411,9 +412,12 @@ export class ModelLibrary {
     )
   }
 
-  /** Done when every model asked for so far has loaded (or failed to). */
+  /** Models and characters on their way: `pending` of them are still to come, `done` have (or failed to). */
+  readonly loads = new Loads()
+
+  /** Done when every model and character asked for so far has loaded (or failed to). */
   async settled(): Promise<void> {
-    await Promise.all(this.parsed.values())
+    await Promise.all([...this.parsed.values(), this.skinned.settled()])
   }
 
   /** Its size and where it is drawn from, counted from its least corner (voxels). */
@@ -464,7 +468,7 @@ export class ModelLibrary {
   private load(id: string, def: ModelDef): Promise<VoxelModel | null> {
     let p = this.parsed.get(id)
     if (!p) {
-      p = (async () => {
+      const come = (async () => {
         try {
           if (def.mesh) {
             const m = await this.meshes.load(def.mesh)
@@ -477,7 +481,8 @@ export class ModelLibrary {
           log.error(`model "${id}":`, e)
           return null
         }
-      })().then((m) => {
+      })()
+      p = this.loads.track(come).then((m) => {
         this.ready.set(id, m)
         return m
       })
