@@ -422,6 +422,8 @@ export default definePlugin({
       },
     })
     api.events.on('time:season', ({ season }) => view.season(season))
+    // (a save may bring a date of its own, with another season)
+    api.events.on('session:started', () => view.season(api.time.season))
 
     api.commands.register({
       name: 'meadow',

@@ -85,6 +85,8 @@ const Config = z.object({
   wildPatchesPer1000: z.number().min(0).max(20).default(1.11).meta({ label: 'wild patches per 1000 cells', step: 0.01 }),
   /** Breeding stops when this many flowers are on the island. */
   maxFlowers: z.number().int().min(10).max(2000).default(400).meta({ label: 'max flowers', step: 10 }),
+  /** Wild ones have a limit of their own: the rain waters them, and they would leave no room for the player's. */
+  maxWild: z.number().int().min(0).max(2000).default(300).meta({ label: 'max wild flowers', step: 10 }),
   /** Wild flowers are over while more snow than this (0…1, the season's) lies on the island, and back when it is under `back`. */
   snow: z
     .object({
@@ -349,7 +351,9 @@ export default definePlugin({
       const forecast = api.services.find('weather:forecast') ?? null
       const rained = !!forecast?.rainedOn(yesterday)
       const flowers = [...api.entities.query('flower', 'transform')]
-      if (flowers.length >= cfg.maxFlowers) return
+      let wilds = 0
+      for (const e of flowers) if (e.flower!.wild) wilds++
+      let own = flowers.length - wilds
       const at = new Map<string, Entity>(flowers.map((e) => [`${Math.floor(e.transform.x)},${Math.floor(e.transform.z)}`, e]))
       const watered = (e: Entity) => rained || e.flower!.watered === yesterday
       let born = 0
@@ -372,17 +376,19 @@ export default definePlugin({
         const s = species.get(e.flower!.species)
         if (!partners.length || !spots.length || !s) continue
         const partner = partners[Math.floor(api.random() * partners.length)]!
+        // (of two wild ones the rain watered: nobody planted it)
+        const wild = [e, partner].every((f) => f.flower!.wild && f.flower!.watered !== yesterday)
+        if (wild ? wilds >= cfg.maxWild : own >= cfg.maxFlowers) continue
         for (const [x, z] of spots.sort(() => api.random() - 0.5)) {
           const y = wildAt(x, z)
           if (y === null) continue
           const color = breedColor(s.breeding, e.flower!.color, partner.flower!.color, api.random)
-          // (of two wild ones the rain watered: nobody planted it)
-          const wild = [e, partner].every((f) => f.flower!.wild && f.flower!.watered !== yesterday)
           at.set(`${x},${z}`, spawnFlower(s.id, color, x, y, z, undefined, wild))
           born++
+          if (wild) wilds++
+          else own++
           break
         }
-        if (flowers.length + born >= cfg.maxFlowers) break
       }
       if (born && !rained) api.log.info(`${born} new flowers`)
     })

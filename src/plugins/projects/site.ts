@@ -99,6 +99,14 @@ export function planSite(api: PluginApi, p: ProjectDef, near: Cell, from: Cell, 
   })
 }
 
+/** Can what was planned still be built just there: the ground as it was, nothing standing on it, its entrance reached? */
+export function stillFree(api: PluginApi, site: Site, from: Cell, reserved: ReadonlySet<string>): boolean {
+  const { world } = api
+  const open = ({ x, z }: Cell) => !reserved.has(x + ',' + z) && !world.blockerAt(x, z)
+  if (!open(site.entrance) || !site.cells.every((c) => open(c) && world.getBlock(c.x, c.y, c.z) === c.before)) return false
+  return api.walk.path(from, { to: site.entrance, links: true }) !== null
+}
+
 /** Only commit the ownership record after all edits survive world hooks. */
 export function construct(api: PluginApi, site: Site): boolean {
   const { world } = api
