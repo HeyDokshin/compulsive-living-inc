@@ -64,6 +64,7 @@
 
 | Что | Правило | Число | Где задано |
 | --- | --- | ---: | --- |
+| Персонаж | вровень с остальными, вместе с ушами: подбираем по плечам, рядом с Бубликом и Пуговкой | 1,36–1,56 | `skinned.height` |
 | Дверной проём | 120 % роста игрока | 1,68 | `rooms.doorTop` |
 | Стена жилой комнаты (дом, чердак, подвал, дом соседа, мастерская) | около 2 H (1,9–2,2) | 3 | `house.wallHeight`, `atticWallHeight`, `basementWallHeight`; `villagers.homeWalls`; `workshops.wallHeight` |
 | Стена общего зала (музей, лавка, администрация) | выше жилой, до 3 H | 4 | `museum.hall.wallHeight`, `shop.wallHeight`, `administration.hall.wallHeight` |

@@ -158,6 +158,18 @@ describe('proportions: trees', () => {
   })
 })
 
+describe('proportions: characters', () => {
+  /** Everyone drawn from a file, with their ears and hats (blocks). */
+  const heights = [...models.values()].filter((m) => m.skinned?.height).map((m): [string, number] => [m.id, m.skinned!.height!])
+
+  it('finds the characters', () => expect(heights.length).toBeGreaterThan(15))
+
+  it.each(heights)('%s: stands level with the others', (_id, height) => {
+    expect(height).toBeGreaterThanOrEqual(1.36)
+    expect(height).toBeLessThanOrEqual(1.56)
+  })
+})
+
 describe('proportions: rooms', () => {
   it('the player is as tall as the rule assumes', () => expect(H).toBe(1.4))
 
