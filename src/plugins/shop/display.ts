@@ -3,12 +3,12 @@
  * seeds with a picture, rolls of wallpaper, boards with a piece of the floor, things cut to the counter's size.
  * Stands are one draw, so are all the slates and pictures (one canvas).
  */
-import type { PluginApi, RegistryView } from '@sdk'
+import type { Finish, PluginApi, RegistryView } from '@sdk'
 import { fit, ruleFor, type ShowDef } from './showing'
 
 type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
-type Good = { id: string; price: number }
+type Good = { id: string; price: number; finish?: Finish }
 /** Where it stands (world), which way it looks (radians). */
 export interface Stand {
   x: number
@@ -104,7 +104,7 @@ export class Display {
       if (rule.as === 'thing') {
         if (!def?.model || !box) return
         const { scale, lift } = fit(box.size, lean, rule.size, rule.most)
-        const thing = api.render.models.voxel(def.model, { palette: def.palette })
+        const thing = api.render.models.voxel(def.model, { palette: def.palette, finish: good.finish })
         thing.rotation.order = 'YXZ'
         thing.rotation.set(lean, (rule.turn * Math.PI) / 180, 0)
         thing.scale.setScalar(scale)

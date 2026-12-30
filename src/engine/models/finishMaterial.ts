@@ -7,6 +7,13 @@ import { disposeWeathered } from '../render/surfaceWeather'
 export class FinishMaterials {
   private variants = new Map<string, Material>()
   private tiles = new Map<Pattern, Texture>()
+  private coming = new Set<Promise<void>>()
+
+  /** The patterns asked for so far have come: what is drawn now is drawn with them. */
+  async ready(): Promise<void> {
+    await Promise.all(this.coming)
+  }
+
   clear() {
     for (const m of this.variants.values()) {
       disposeWeathered(m)
@@ -29,7 +36,12 @@ export class FinishMaterials {
     if (f.quality === 'patterned') {
       tile = this.tiles.get(f.pattern)
       if (!tile) {
-        tile = new TextureLoader().load(patternUrl(f.pattern, 'white').slice(5, -2))
+        const url = patternUrl(f.pattern, 'white').slice(5, -2)
+        let come = () => {}
+        const coming = new Promise<void>((done) => (come = done)).then(() => void this.coming.delete(coming))
+        this.coming.add(coming)
+        // (one that does not come is not waited for: the thing is drawn plain in its colour)
+        tile = new TextureLoader().load(url, come, undefined, come)
         tile.wrapS = tile.wrapT = RepeatWrapping
         this.tiles.set(f.pattern, tile)
       }
