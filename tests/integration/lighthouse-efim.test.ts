@@ -39,7 +39,8 @@ async function after(seed?: number, before?: (g: HeadlessGame) => void) {
   return g
 }
 
-describe('Efim', () => {
+// (each makes an island or more: seconds on a slow runner)
+describe('Efim', { timeout: 60_000 }, () => {
   it('is not here before that night', async () => {
     expect(efims(await headlessIsland())).toEqual([])
   })
@@ -119,7 +120,7 @@ describe('Efim', () => {
 })
 
 // (one island for both, made and loaded before the tests: each step has a time of its own)
-describe('Efim in a save', () => {
+describe('Efim in a save', { timeout: 60_000 }, () => {
   let g: HeadlessGame
   beforeAll(async () => {
     clock(2026, 5, 1)
