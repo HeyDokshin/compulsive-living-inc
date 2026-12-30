@@ -1,21 +1,35 @@
 /** The lighthouse story's data shapes and the saved state (shared by the plugin and the atlas). */
-import { jitter, type PlaceKind, type RegistryEntry, type ui } from '@sdk'
+import { jitter, z, type PlaceKind, type RegistryEntry, type ui } from '@sdk'
 import type { StoryQuest, StoryState } from './story'
 
 export interface Reward {
   items?: Array<{ item: string; count: number }>
   bells?: number
 }
+export const RewardSchema = z.object({
+  items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).optional(),
+  bells: z.number().int().min(0).optional(),
+})
+/** The fields of `Told`, for the chapters' schemas. */
+export const toldShape = {
+  start: z.string().optional(),
+  end: z.string().optional(),
+  reward: RewardSchema.optional(),
+  letter: z.object({ from: z.string(), text: z.string(), gift: z.object({ item: z.string(), count: z.number().int().min(1) }).optional() }).optional(),
+}
 export type Opens = 'atlas' | 'hints' | 'tower' | 'light'
-export interface ChapterDef extends RegistryEntry {
-  order: number
-  title: string
+/** What is played of a chapter, of the story or of the finale: its scenes, and what its end gives. */
+export interface Told {
   start?: string
   end?: string
-  opens?: Opens
   reward?: Reward
   /** A narrator writes when the chapter is done: `from` and `text` are text keys. */
   letter?: { from: string; text: string; gift?: { item: string; count: number } }
+}
+export interface ChapterDef extends RegistryEntry, Told {
+  order: number
+  title: string
+  opens?: Opens
 }
 export interface QuestDef extends RegistryEntry, StoryQuest {
   title: string
@@ -58,6 +72,8 @@ export interface Saved {
   sites: Sites
   /** Chapters of the finale that have opened (they stay open). */
   finale: string[]
+  /** Those of them whose play has begun. */
+  begun: string[]
 }
 
 /** Where the pages not yet found lie, roughly: a circle around each, not centred on it. */

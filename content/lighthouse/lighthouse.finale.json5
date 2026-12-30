@@ -6,6 +6,8 @@
 //           friends — neighbours with enough hearts (lighthouse config `finaleHearts`) · stories — neighbours'
 //           stories told to the end · projects — community projects finished · office — the office's level ·
 //           rating — the island's stars
+//   start, end, reward, letter — as in lighthouse.chapters.json5; the chapter's quests are in lighthouse.quests.json5
+//           (a chapter without quests only opens: the atlas says that it is still to come)
 //   text    a text key (src/plugins/lighthouse/strings.ts), `{count}` filled in
 {
   entries: [

@@ -343,6 +343,9 @@ describe('saves of older versions', () => {
     const after = fromV1(v1)
     expect(after).toMatchObject(v1)
     expect(after.finale).toEqual([])
+    expect(after.begun).toEqual([])
+    // a chapter that was open in v2, when there was nothing in it to play, is still to begin
+    expect(fromV1({ ...v1, finale: ['lighthouse:f1'] })).toMatchObject({ begun: [] })
   })
 
   it('expeditions: notes, riddles, routes and visits stay; islet trees and fruit start none', () => {

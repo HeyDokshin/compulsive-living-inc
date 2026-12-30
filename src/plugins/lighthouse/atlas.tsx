@@ -3,7 +3,7 @@ import { t, ui, useState, type ComponentChildren, type PluginApi, type RegistryV
 import { PageMap } from './atlasMap'
 import type { ChapterDef, FindDef, Opens, PageDef, QuestDef, Reward, Saved } from './defs'
 import type { FinaleChapterView, LighthouseFinale } from './finaleSetup'
-import { activeQuest, progressOf } from './story'
+import { activeQuest, progressOf, type StoryState } from './story'
 
 interface Props {
   api: PluginApi
@@ -55,10 +55,35 @@ export function Atlas(props: Props) {
           {tab('finale', 'lh.finale')}
         </ui.Tabs>
       </ui.Head>
-      {part === 'story' ? <Story {...props} /> : part === 'pages' ? <Pages {...props} /> : <FinalePanel finale={props.finale} told={props.told()} />}
+      {part === 'story' ? (
+        <Story {...props} />
+      ) : part === 'pages' ? (
+        <Pages {...props} />
+      ) : (
+        <FinalePanel {...props} order={props.order()} story={props.state.value.story} told={props.told()} />
+      )}
     </>
   )
 }
+
+/** The quests of a chapter: those done, the one to do now, and that there are more. */
+const questSteps = (quests: readonly QuestDef[], active: QuestDef | null, story: StoryState, titleOf: (q: QuestDef) => string) =>
+  quests.map((q, i) => {
+    const done = story.done.includes(q.id)
+    if (!done && q !== active) return <ui.Step key={q.id} state="later" mark={i + 1} name="???" />
+    const have = progressOf(q, story)
+    const long = !done && q.count > 1
+    return (
+      <ui.Step
+        key={q.id}
+        state={done ? 'done' : 'now'}
+        mark={i + 1}
+        name={titleOf(q)}
+        value={long ? have / q.count : undefined}
+        count={long ? t('lh.progress', { have, need: q.count }) : undefined}
+      />
+    )
+  })
 
 interface Line extends Pick<ui.RowProps, 'name' | 'note' | 'mark' | 'value' | 'count' | 'dim'> {
   id: string
@@ -108,7 +133,7 @@ function Story(props: Props) {
     }
   })
   return (
-    <Chosen label={t('lh.story')} lines={lines} start={active?.chapter ?? chapters.at(-1)?.id}>
+    <Chosen label={t('lh.story')} lines={lines} start={chapters.find((ch) => ch.id === active?.chapter)?.id ?? chapters.at(-1)?.id}>
       {(id) => {
         const ch = props.chapters.get(id)!
         const { quests, shown } = of(ch)
@@ -119,27 +144,12 @@ function Story(props: Props) {
               name={nameOf(ch)}
               note={ch.reward && t('lh.reward', { what: props.rewardText(ch.reward) })}
             >
-              {quests.map((q, i) => {
-                const done = s.done.includes(q.id)
-                if (!done && q !== active) return <ui.Step key={q.id} state="later" mark={i + 1} name="???" />
-                const have = progressOf(q, s)
-                const long = !done && q.count > 1
-                return (
-                  <ui.Step
-                    key={q.id}
-                    state={done ? 'done' : 'now'}
-                    mark={i + 1}
-                    name={props.questTitle(q)}
-                    value={long ? have / q.count : undefined}
-                    count={long ? t('lh.progress', { have, need: q.count }) : undefined}
-                  />
-                )
-              })}
+              {questSteps(quests, active, s, props.questTitle)}
               {shown && ch.opens === 'atlas' && !props.opened('atlas') && <ui.Facts items={[['lock', t('lh.atlas.closed')]]} />}
               {ch.opens === 'light' && light && (
                 <ui.Facts items={[['lighthouse', t('lh.light.name', { name: t(light, { island: props.api.session.name }) })]]} />
               )}
-              {ch === chapters.at(-1) && !active && <ui.Facts items={[['star', t('lh.allDone')]]} />}
+              {ch === chapters.at(-1) && of(ch).over && <ui.Facts items={[['star', t('lh.allDone')]]} />}
             </ui.Reading>
           </ui.Frame>
         )
@@ -193,28 +203,42 @@ function Pages(props: Props) {
   )
 }
 
-/** The chapters of the finale and the steps to each. Steps of the chapters after the next one are not shown yet. */
-export function FinalePanel({ finale, told }: { finale: LighthouseFinale; told: boolean }) {
+interface FinaleProps extends Pick<Props, 'finale' | 'questTitle' | 'rewardText'> {
+  order: readonly QuestDef[]
+  story: StoryState
+  told: boolean
+}
+
+/**
+ * The chapters of the finale: the steps to each, and once it is open its quests. Steps of the chapters after the next one
+ * are not shown yet, nor are the quests of one that waits for the chapter before it.
+ */
+export function FinalePanel({ finale, told, order, story, questTitle, rewardText }: FinaleProps) {
   const chapters = finale.chapters()
+  const active = activeQuest(order, story) as QuestDef | null
+  const questsOf = (id: string) => order.filter((q) => q.chapter === id)
+  const doneOf = (id: string) => questsOf(id).filter((q) => story.done.includes(q.id)).length
   const next = chapters.findIndex((c) => !c.open)
   const progress = ({ state: { steps, optional } }: FinaleChapterView) => {
     const must = steps.filter((s) => !s.optional)
     return { have: must.filter((s) => s.done).length + Math.min(optional.done, optional.need), need: must.length + optional.need }
   }
   const lines = chapters.map((c, i): Line => {
-    const { have, need } = progress(c)
+    const played = c.open && questsOf(c.id).length > 0
+    const { have, need } = played ? { have: doneOf(c.id), need: questsOf(c.id).length } : progress(c)
     return {
       id: c.id,
       icon: 'lighthouse',
       name: t('lh.chapter', { n: i + 1, title: t(c.title) }),
-      mark: c.open && <ui.Icon name="check" size={22} />,
-      value: c.open ? 1 : have / need,
-      count: c.open ? undefined : `${have}/${need}`,
+      note: active?.chapter === c.id ? questTitle(active) : undefined,
+      mark: c.open && (!played || have === need) && <ui.Icon name="check" size={22} />,
+      value: c.open && !played ? 1 : have / need,
+      count: c.open && !played ? undefined : `${have}/${need}`,
       dim: !c.open && i > next,
     }
   })
   return (
-    <Chosen label={t('lh.finale')} lines={lines} start={chapters[next]?.id}>
+    <Chosen label={t('lh.finale')} lines={lines} start={chapters.find((c) => c.id === active?.chapter)?.id ?? chapters[next]?.id}>
       {(id) => {
         const c = chapters.find((x) => x.id === id)!
         const step = (s: (typeof c.state.steps)[number]) => (
@@ -236,10 +260,21 @@ export function FinalePanel({ finale, told }: { finale: LighthouseFinale; told: 
           </>
         )
         const shown = next < 0 || chapters.indexOf(c) <= next
+        const quests = questsOf(id)
+        const opened = () => {
+          if (!quests.length) return <ui.Facts items={[['check', t('lh.finale.open')]]} />
+          if (active?.chapter !== id && !doneOf(id)) return <ui.Facts items={[['lock', t('lh.finale.after')]]} />
+          return (
+            <>
+              {questSteps(quests, active, story, questTitle)}
+              {c.reward && <ui.Facts items={[[doneOf(id) === quests.length ? 'check' : 'gift', t('lh.reward', { what: rewardText(c.reward) })]]} />}
+            </>
+          )
+        }
         return (
           <ui.Frame sunk grow={1.5}>
             <ui.Reading picture={<ui.Icon name="lighthouse" size={72} />} name={t(c.title)} note={t(told ? 'lh.finale.about' : 'lh.finale.later')}>
-              {c.open ? <ui.Facts items={[['check', t('lh.finale.open')]]} /> : shown ? steps() : <ui.Facts items={[['lock', t('lh.finale.after')]]} />}
+              {c.open ? opened() : shown ? steps() : <ui.Facts items={[['lock', t('lh.finale.after')]]} />}
             </ui.Reading>
           </ui.Frame>
         )

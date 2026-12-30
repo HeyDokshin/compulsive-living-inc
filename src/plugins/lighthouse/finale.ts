@@ -3,6 +3,8 @@
  * chapters open by what the player has done on three paths — exploration, friendship, projects — and never
  * ask for all of a collection. Some steps must be taken; of the optional ones only so many: another way will do.
  */
+import { questOrder, type StoryChapter, type StoryQuest } from './story'
+
 export const PATHS = ['exploration', 'friendship', 'projects'] as const
 export type Path = (typeof PATHS)[number]
 
@@ -33,6 +35,22 @@ export interface ChapterState {
   optional: { done: number; need: number }
   /** Every step that must be taken is, and enough of the optional ones. */
   ready: boolean
+}
+
+/** All there is to play, in its order: the lighthouse story, then the open chapters of the finale. A closed one is not there yet. */
+export function playOrder(
+  story: readonly StoryChapter[],
+  finale: readonly StoryChapter[],
+  open: readonly string[],
+  quests: readonly StoryQuest[],
+): StoryQuest[] {
+  return [
+    ...questOrder(story, quests),
+    ...questOrder(
+      finale.filter((c) => open.includes(c.id)),
+      quests,
+    ),
+  ]
 }
 
 export function chapterState(chapter: FinaleChapter, counts: Counts): ChapterState {

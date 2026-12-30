@@ -16,8 +16,11 @@ import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z
 import { capital } from '@shared/lettering'
 import { playTune } from '@shared/tune'
 import { atlasWindow } from './atlas'
+import { storyCommands } from './commands'
 import {
   hintCircles,
+  RewardSchema,
+  toldShape,
   type Cell,
   type ChapterDef,
   type FindDef,
@@ -28,11 +31,12 @@ import {
   type Reward,
   type Saved,
 } from './defs'
+import { playOrder } from './finale'
 import { setupFinale } from './finaleSetup'
 import { lightBeam } from './light'
 import { storyNews } from './news'
 import './strings'
-import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, questOrder, settled, type StoryQuest } from './story'
+import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, settled, type StoryQuest } from './story'
 
 export type { ChapterDef, FindDef, LighthouseStory, Opens, PageDef, QuestDef, Reward, Saved, Sites } from './defs'
 
@@ -86,11 +90,6 @@ const Config = z.object({
 })
 type Cfg = z.infer<typeof Config>
 
-const RewardSchema = z.object({
-  items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).optional(),
-  bells: z.number().int().min(0).optional(),
-})
-
 export default definePlugin({
   id: 'lighthouse',
   version: '0.1.0',
@@ -124,11 +123,8 @@ export default definePlugin({
         id: z.string(),
         order: z.number(),
         title: z.string(),
-        start: z.string().optional(),
-        end: z.string().optional(),
         opens: z.enum(['atlas', 'hints', 'tower', 'light']).optional(),
-        reward: RewardSchema.optional(),
-        letter: z.object({ from: z.string(), text: z.string(), gift: z.object({ item: z.string(), count: z.number().int().min(1) }).optional() }).optional(),
+        ...toldShape,
       }),
     )
     const quests = api.createRegistry<QuestDef>(
@@ -164,25 +160,24 @@ export default definePlugin({
     api.components.define('storyFind', z.object({ id: z.string() }))
 
     // --- state ------------------------------------------------------------------------------------------
-    const fresh = (): Saved => ({ story: loadStory(null), sites: { lighthouse: null, finds: {} }, finale: [] })
+    const fresh = (): Saved => ({ story: loadStory(null), sites: { lighthouse: null, finds: {} }, finale: [], begun: [] })
     const state: Signal<Saved> = signal(fresh())
     const touch = () => (state.value = { ...state.value })
+    const names = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : [])
     api.save.register<Saved>({
-      version: 2,
+      version: 3,
       save: () => state.value,
       load: (d) =>
         (state.value = {
           story: loadStory(d?.story),
           sites: { lighthouse: d?.sites?.lighthouse ?? null, finds: { ...d?.sites?.finds } },
-          finale: Array.isArray(d?.finale) ? d.finale.filter((x): x is string => typeof x === 'string') : [],
+          finale: names(d?.finale),
+          begun: names(d?.begun),
         }),
-      // v1 had no finale: none of its chapters is open
-      migrations: { 1: (d) => ({ ...(d as object), finale: [] }) },
+      // v1 had no finale: none of its chapters is open; in v2 one could be, with nothing in it to begin
+      migrations: { 1: (d) => ({ ...(d as object), finale: [] }), 2: (d) => ({ ...(d as object), begun: [] }) },
     })
     let order: QuestDef[] = []
-    const reorder = () => (order = questOrder(chapters.all(), quests.all()) as QuestDef[])
-    chapters.onChange(reorder)
-    quests.onChange(reorder)
 
     const story = () => state.value.story
     const opened = (what: Opens) => chapters.all().some((c) => c.opens === what && chapterDone(order, c.id, story().done))
@@ -193,12 +188,19 @@ export default definePlugin({
 
     /** The lighthouse story is told to its end. */
     const told = () => chapters.all().length > 0 && chapters.all().every((c) => chapterDone(order, c.id, story().done))
-    const finale = setupFinale(api, {
+    const { service: finale, defs: finaleDefs } = setupFinale(api, {
       hearts: cfg.finaleHearts,
       told,
       finds: () => story().finds.length,
       open: () => state.value.finale,
       setOpen: (ids) => void (state.value = { ...state.value, finale: ids }),
+    })
+    const reorder = () => (order = playOrder(chapters.all(), finaleDefs.all(), state.value.finale, quests.all()) as QuestDef[])
+    for (const r of [chapters, finaleDefs, quests]) r.onChange(reorder)
+    let ordered: readonly string[] | null = null
+    state.subscribe(({ finale: open }) => {
+      if (open !== ordered) reorder()
+      ordered = open
     })
 
     // --- helpers ----------------------------------------------------------------------------------------
@@ -236,6 +238,13 @@ export default definePlugin({
     const queue = (scene: string | undefined) => {
       if (scene && !story().scenes.includes(scene)) story().scenes.push(scene)
     }
+    /** A chapter of the finale that has come to be played begins: once, and also one that was open before it had quests. */
+    const beginFinale = () => {
+      const ch = finaleDefs.get(activeQuest(order, story())?.chapter ?? '')
+      if (!ch || quiet || state.value.begun.includes(ch.id)) return
+      queue(ch.start)
+      state.value = { ...state.value, begun: [...state.value.begun, ch.id] }
+    }
     /** All of it is being finished at once (a command): no word of each quest and page. */
     let quiet = false
     /** A quest is done: its scene, then — when it closed the chapter — the chapter's end and the next one's start. */
@@ -249,7 +258,8 @@ export default definePlugin({
       }
       queue(q.scene)
       if (chapterDone(order, q.chapter, s.done)) {
-        const ch = chapters.get(q.chapter)
+        const own = chapters.get(q.chapter)
+        const ch = own ?? finaleDefs.get(q.chapter)
         if (ch) {
           queue(ch.end)
           give(ch.reward)
@@ -261,12 +271,12 @@ export default definePlugin({
           }
           api.events.emit('lighthouse:chapter', { id: ch.id })
           if (!quiet) api.ui.notify(t('lh.chapter.done', { title: t(ch.title) }), { icon: '📜' })
-          if (ch.opens === 'tower' || ch.opens === 'light') spawnTower()
-          if (ch.opens === 'hints') touch()
+          if (own?.opens === 'tower' || own?.opens === 'light') spawnTower()
           const next = activeQuest(order, s)
           if (next && next.chapter !== ch.id) queue(chapters.get(next.chapter)?.start)
         }
       }
+      beginFinale()
       // the next one may be met already (pages found, gifts made earlier)
       const now = settled(order, s, had)
       if (now) finish(now as QuestDef)
@@ -527,6 +537,7 @@ export default definePlugin({
         tellStory()
         if ((look -= dt) > 0) return
         look = 0.5
+        beginFinale()
         settle()
         if (!outdoors()) return
         const p = player()
@@ -578,73 +589,30 @@ export default definePlugin({
       },
     })
 
-    /** The whole story at once, with all it gives: every page found, every quest done. Of its scenes only the last is told. */
-    const finishAll = () => {
-      const s = story()
-      const last = told() ? undefined : chapters.get(order.at(-1)?.chapter ?? '')?.end
-      quiet = true
-      try {
-        s.started = true
-        for (const e of markers()) api.entities.despawn(e)
-        for (const f of finds.all()) keep(f.id)
-        for (let q = activeQuest(order, s); q; q = activeQuest(order, s)) finish(q as QuestDef)
-      } finally {
-        quiet = false
-      }
-      s.scenes.splice(0, s.scenes.length, ...(last ? [last] : []))
-      touch()
-    }
-    const summary = () => {
-      const s = story()
-      return `${s.started ? currentChapter(order, s) : 'not started'} · done ${s.done.length}/${order.length} · finds ${s.finds.length}/${finds.all().length}`
-    }
-    api.commands.register({
-      name: 'atlas',
-      description: t('lh.command.atlas'),
-      usage: '[all]',
-      run: ([what]) => {
-        if (what === 'all') finishAll()
-        return summary()
+    storyCommands(api, {
+      state,
+      order: () => order,
+      chapters,
+      finds,
+      told,
+      markers,
+      towers,
+      questTitle,
+      begin,
+      finish,
+      keep,
+      found,
+      layOut,
+      touch,
+      quietly: (run) => {
+        quiet = true
+        try {
+          run()
+        } finally {
+          quiet = false
+        }
       },
-    })
-    api.commands.register({
-      name: 'lighthouse',
-      description: 'Маяк: lighthouse · start · next (выполнить задание) · chapter (всю главу) · find [all] · go (к маяку) · reset',
-      usage: '[start | next | chapter | find [all] | go | reset]',
-      run: ([what, arg]) => {
-        const s = story()
-        if (what === 'start') begin()
-        if (what === 'next' || what === 'chapter') {
-          const ch = activeQuest(order, s)?.chapter
-          const whole = what === 'chapter'
-          for (
-            let q = activeQuest(order, s) as QuestDef | null;
-            q;
-            q = whole && activeQuest(order, s)?.chapter === ch ? (activeQuest(order, s) as QuestDef | null) : null
-          ) {
-            if (q.track === 'find') for (const e of markers().slice(0, Math.max(0, q.count - s.finds.length))) found(e)
-            else finish(q)
-          }
-        }
-        if (what === 'find') for (const e of markers().slice(0, arg === 'all' ? undefined : 1)) found(e)
-        if (what === 'go') {
-          const c = state.value.sites.lighthouse
-          const p = player()
-          if (!c || !p?.transform) throw new Error('no lighthouse')
-          // before its door: a cell out from the front of its plot
-          const tower = towers()[0]
-          const front = Math.floor(tower ? tower.transform.z + (tower.blocker?.d ?? 1) / 2 : c.z + 1)
-          p.transform.x = c.x + 0.5
-          p.transform.z = front + 1.5
-          p.transform.y = api.world.surfaceY(c.x, front + 1)
-        }
-        if (what === 'reset') {
-          state.value = { story: loadStory(null), sites: state.value.sites, finale: [] }
-          layOut()
-        }
-        const q = activeQuest(order, story()) as QuestDef | null
-        return [summary(), q ? `now: ${questTitle(q)}` : '', `lighthouse at ${JSON.stringify(state.value.sites.lighthouse)}`].filter(Boolean).join('\n')
-      },
+      fresh,
     })
   },
 })

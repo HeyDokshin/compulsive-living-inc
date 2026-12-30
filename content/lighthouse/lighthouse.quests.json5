@@ -1,4 +1,5 @@
-// Main quests of the lighthouse story, played one at a time (chapter by chapter, by `order`).
+// Main quests of the lighthouse story, played one at a time (chapter by chapter, by `order`). Those of a chapter of the
+// finale (`chapter: 'lighthouse:f1'`) come after the story, once the way to the chapter is walked.
 // `track` says what counts (only while the quest is the active one):
 //   visit {evening?} — come up to the lighthouse (in the evening: from the sunset on, while the light shines)
 //   deliver {item} — hand `count` of the item over at the lighthouse
