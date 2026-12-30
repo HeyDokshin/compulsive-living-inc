@@ -44,6 +44,8 @@ export const Config = z.object({
   /** What the starting kit was before islands kept track of it: islands from then get what has been added since. */
   legacyKit: z.array(z.string()).default(['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']),
   shellsPer1000: z.number().min(0).max(20).default(1.9).meta({ label: 'shells on beaches per 1000 cells of land', step: 0.1 }),
+  /** …and as many of them at most come back with the tide every day, where some were gathered. */
+  tidePer1000: z.number().min(0).max(20).default(0.9).meta({ label: 'shells a day per 1000 cells of land', step: 0.1 }),
   pickupToasts: z.boolean().default(true).meta({ label: 'pickup toasts' }),
   heldScale: z.number().min(0.2).max(3).default(1.2).meta({ label: 'held item scale', step: 0.05 }),
   /** Things that aren't tools and don't say how big they are held, times `heldScale`. */

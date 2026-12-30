@@ -76,6 +76,7 @@ registerStrings('ru', {
   'lh.c4': 'Свет над морем',
 
   // --- quests (title: what to do; {count} is the goal)
+  'lh.command.atlas': 'Атлас маяка: atlas (сколько сделано) · atlas all (завершить историю маяка: все задания, страницы и награды)',
   'lh.q.visit_cape': 'Дойти до старого маяка на мысу',
   'lh.q.wood': 'Принести к маяку древесину: {count}',
   'lh.q.finds_2': 'Найти страницы атласа на острове: {count}',
@@ -267,6 +268,7 @@ registerStrings('en', {
   'lh.c3': 'The lens',
   'lh.c4': 'Light over the sea',
 
+  'lh.command.atlas': 'The lighthouse atlas: atlas (how far it is) · atlas all (finish the lighthouse story: every quest, page and reward)',
   'lh.q.visit_cape': 'Walk to the old lighthouse on the cape',
   'lh.q.wood': 'Bring wood to the lighthouse: {count}',
   'lh.q.finds_2': 'Find atlas pages around the island: {count}',

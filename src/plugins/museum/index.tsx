@@ -75,6 +75,10 @@ declare module '@sdk' {
 
 export interface Donations {
   has(id: string): boolean
+  /** How many different things it was given so far (`kind`: only fish, bugs…). */
+  count(kind?: string): number
+  /** It has everything there is: nothing more can be given. */
+  full(): boolean
   readonly version: ReadonlySignal<number>
 }
 
@@ -275,7 +279,15 @@ export default definePlugin({
     api.events.on('expeditions:note', advanceResearch)
     api.events.on('expeditions:finished', advanceResearch)
 
-    api.services.provide('museum:donations', { has: (id) => donated.has(id), version })
+    api.services.provide('museum:donations', {
+      has: (id) => donated.has(id),
+      count: (kind) => (kind ? [...donated.keys()].filter((id) => catalog().get(id)?.kind === kind).length : donated.size),
+      full: () =>
+        catalog()
+          .all()
+          .every((s) => donated.has(s.id)),
+      version,
+    })
     api.services.provide('museum:archive', {
       entries: archiveEntries,
       isUnlocked: isArchiveUnlocked,

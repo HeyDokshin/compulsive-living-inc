@@ -273,7 +273,7 @@ export function builtinCommands(game: Game): Cmd[] {
       },
     },
     {
-      name: 'atlas',
+      name: 'tiles',
       description: 'Показать/скрыть текстурный атлас блоков',
       run: () => {
         const c = game.renderer.atlas.canvas

@@ -12,7 +12,7 @@
  * count what the player does, finds stay until found, and a skipped scene loses nothing.
  */
 import { lighthouseSite, Site } from './site'
-import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type PluginApi, type Signal, type ui } from '@sdk'
+import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal, type ui } from '@sdk'
 import { capital } from '@shared/lettering'
 import { playTune } from '@shared/tune'
 import { atlasWindow } from './atlas'
@@ -29,9 +29,10 @@ import {
   type Saved,
 } from './defs'
 import { setupFinale } from './finaleSetup'
+import { lightBeam } from './light'
 import { storyNews } from './news'
 import './strings'
-import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, questOrder, settled } from './story'
+import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, questOrder, settled, type StoryQuest } from './story'
 
 export type { ChapterDef, FindDef, LighthouseStory, Opens, PageDef, QuestDef, Reward, Saved, Sites } from './defs'
 
@@ -235,13 +236,17 @@ export default definePlugin({
     const queue = (scene: string | undefined) => {
       if (scene && !story().scenes.includes(scene)) story().scenes.push(scene)
     }
+    /** All of it is being finished at once (a command): no word of each quest and page. */
+    let quiet = false
     /** A quest is done: its scene, then — when it closed the chapter — the chapter's end and the next one's start. */
     const finish = (q: QuestDef) => {
       const s = story()
       complete(s, q)
       api.events.emit('lighthouse:quest', { id: q.id })
-      api.ui.notify(t('lh.quest.done', { title: questTitle(q) }), { icon: '🗼' })
-      chime([72, 76, 79])
+      if (!quiet) {
+        api.ui.notify(t('lh.quest.done', { title: questTitle(q) }), { icon: '🗼' })
+        chime([72, 76, 79])
+      }
       queue(q.scene)
       if (chapterDone(order, q.chapter, s.done)) {
         const ch = chapters.get(q.chapter)
@@ -255,17 +260,34 @@ export default definePlugin({
               ?.send({ from: t(ch.letter.from), text: capital(t(ch.letter.text, { player: api.session.player || t('друг') })), ...(gift ? { gift } : {}) })
           }
           api.events.emit('lighthouse:chapter', { id: ch.id })
-          api.ui.notify(t('lh.chapter.done', { title: t(ch.title) }), { icon: '📜' })
-          if (ch.opens === 'tower' || ch.opens === 'light') refreshTower()
+          if (!quiet) api.ui.notify(t('lh.chapter.done', { title: t(ch.title) }), { icon: '📜' })
+          if (ch.opens === 'tower' || ch.opens === 'light') spawnTower()
           if (ch.opens === 'hints') touch()
           const next = activeQuest(order, s)
           if (next && next.chapter !== ch.id) queue(chapters.get(next.chapter)?.start)
         }
       }
-      // a find quest already met (pages found earlier) is done at once
-      const now = settled(order, s)
+      // the next one may be met already (pages found, gifts made earlier)
+      const now = settled(order, s, had)
       if (now) finish(now as QuestDef)
       touch()
+    }
+    /** What the player has or has done of a quest's kind already, however long ago. */
+    const had = ({ track, params }: StoryQuest): number => {
+      if (track === 'donate') return api.services.find('museum:donations')?.count(typeof params?.kind === 'string' ? params.kind : undefined) ?? 0
+      if (track !== 'pick' || !(params?.tag || params?.ids)) return 0
+      const slots = player()?.inventory?.slots ?? []
+      return slots.reduce((n, s) => n + (s && api.deeds.fits({ kind: 'pick', id: s.id, of: 'items', count: s.count }, params) ? s.count : 0), 0)
+    }
+    /** Look whether the active quest is met by what is there. */
+    const settle = () => {
+      const s = story()
+      const id = activeQuest(order, s)?.id
+      if (!id) return
+      const was = s.progress[id]
+      const q = settled(order, s, had)
+      if (q) finish(q as QuestDef)
+      else if (s.progress[id] !== was) touch()
     }
     const track = (kind: string, by = 1, match?: (p: Record<string, unknown>) => boolean) => {
       const q = bump(order, story(), kind, by, match)
@@ -340,9 +362,11 @@ export default definePlugin({
     const towers = () => [...towerQuery]
     const markers = () => [...api.entities.query('storyFind', 'transform')]
     const towerModel = () => (opened('tower') ? 'lighthouse:tower' : 'lighthouse:ruin')
+    /** The lighthouse as the story has it now, in the place of the one that stands. */
     const spawnTower = () => {
       const c = state.value.sites.lighthouse
-      if (!c) return
+      // (in a room the world is the room's: the tower is put right as one comes out)
+      if (!c || !outdoors()) return
       const stood = towers()[0]?.blocker?.w
       for (const e of towers()) api.entities.despawn(e)
       const plot = plotOf(c, stood)
@@ -355,9 +379,6 @@ export default definePlugin({
         blobShadow: { radius: plot.w * cfg.site.shade, opacity: 0.25 },
         lighthouse: {},
       })
-    }
-    const refreshTower = () => {
-      spawnTower()
     }
     const spawnFinds = () => {
       if (!story().started || !outdoors()) return
@@ -390,6 +411,7 @@ export default definePlugin({
     }
     api.events.on('session:started', layOut)
     api.events.on('interior:changed', ({ id }) => {
+      if (!id && towers().some((e) => e.model?.ref !== towerModel())) spawnTower()
       if (!id && (!towers().length || (story().started && !markers().length && story().finds.length < finds.all().length))) layOut()
     })
 
@@ -397,20 +419,26 @@ export default definePlugin({
       const id = e.storyFind?.id
       if (!id) return
       api.entities.despawn(e)
+      if (e.transform) api.fx.burst('core:sparkle', { x: e.transform.x, y: e.transform.y + 0.6, z: e.transform.z })
+      keep(id)
+    }
+    /** The page is in the atlas now. */
+    const keep = (id: string) => {
       const s = story()
       if (s.finds.includes(id)) return
       s.finds.push(id)
       const f = finds.get(id)
       api.events.emit('lighthouse:found', { id })
-      api.ui.notify(t('lh.find.found', { title: f ? t(f.title) : id }), { icon: '🗺️' })
-      chime([67, 72, 76, 79])
-      if (e.transform) api.fx.burst('core:sparkle', { x: e.transform.x, y: e.transform.y + 0.6, z: e.transform.z })
+      if (!quiet) {
+        api.ui.notify(t('lh.find.found', { title: f ? t(f.title) : id }), { icon: '🗺️' })
+        chime([67, 72, 76, 79])
+      }
       // a whole page: its reward
       const page = f && pages.get(f.page)
       if (page && !s.pages.includes(page.id) && finds.all().every((x) => x.page !== page.id || s.finds.includes(x.id))) {
         s.pages.push(page.id)
         give(page.reward)
-        api.ui.notify(t('lh.page.done', { title: t(page.title) }), { icon: '📖' })
+        if (!quiet) api.ui.notify(t('lh.page.done', { title: t(page.title) }), { icon: '📖' })
       }
       track('find')
       touch()
@@ -497,8 +525,10 @@ export default definePlugin({
         } else calm = 0
         if (sc?.current.value) rest = cfg.startAfterScene
         tellStory()
-        if ((look -= dt) > 0 || !outdoors()) return
+        if ((look -= dt) > 0) return
         look = 0.5
+        settle()
+        if (!outdoors()) return
         const p = player()
         if (p?.transform && fromWalls(p.transform.x, p.transform.z) <= cfg.near) {
           const q = activeQuest(order, story())
@@ -548,6 +578,35 @@ export default definePlugin({
       },
     })
 
+    /** The whole story at once, with all it gives: every page found, every quest done. Of its scenes only the last is told. */
+    const finishAll = () => {
+      const s = story()
+      const last = told() ? undefined : chapters.get(order.at(-1)?.chapter ?? '')?.end
+      quiet = true
+      try {
+        s.started = true
+        for (const e of markers()) api.entities.despawn(e)
+        for (const f of finds.all()) keep(f.id)
+        for (let q = activeQuest(order, s); q; q = activeQuest(order, s)) finish(q as QuestDef)
+      } finally {
+        quiet = false
+      }
+      s.scenes.splice(0, s.scenes.length, ...(last ? [last] : []))
+      touch()
+    }
+    const summary = () => {
+      const s = story()
+      return `${s.started ? currentChapter(order, s) : 'not started'} · done ${s.done.length}/${order.length} · finds ${s.finds.length}/${finds.all().length}`
+    }
+    api.commands.register({
+      name: 'atlas',
+      description: t('lh.command.atlas'),
+      usage: '[all]',
+      run: ([what]) => {
+        if (what === 'all') finishAll()
+        return summary()
+      },
+    })
     api.commands.register({
       name: 'lighthouse',
       description: 'Маяк: lighthouse · start · next (выполнить задание) · chapter (всю главу) · find [all] · go (к маяку) · reset',
@@ -584,80 +643,8 @@ export default definePlugin({
           layOut()
         }
         const q = activeQuest(order, story()) as QuestDef | null
-        return [
-          `${s.started ? currentChapter(order, s) : 'not started'} · done ${s.done.length}/${order.length} · finds ${s.finds.length}/${finds.all().length}`,
-          q ? `now: ${questTitle(q)}` : '',
-          `lighthouse at ${JSON.stringify(state.value.sites.lighthouse)}`,
-        ]
-          .filter(Boolean)
-          .join('\n')
+        return [summary(), q ? `now: ${questTitle(q)}` : '', `lighthouse at ${JSON.stringify(state.value.sites.lighthouse)}`].filter(Boolean).join('\n')
       },
     })
   },
 })
-
-/** Two beams turning over the sea from the lamp at night, and the lamp's glow; nothing until it's lit. */
-function lightBeam(api: PluginApi, cfg: Cfg, where: () => Cell | null, night: () => boolean): void {
-  const THREE = api.render.three
-  let group: InstanceType<typeof THREE.Group> | null = null
-  const mats: Array<InstanceType<typeof THREE.MeshBasicMaterial>> = []
-  let fade = 0
-  let angle = 0
-  const build = () => {
-    group = new THREE.Group()
-    group.name = 'lighthouse:light'
-    const beam = (rot: number) => {
-      const geo = new THREE.ConeGeometry(2.4, cfg.beamLength, 24, 1, true)
-      geo.translate(0, -cfg.beamLength / 2, 0)
-      geo.rotateZ(Math.PI / 2 + rot)
-      // brightest at the lamp, gone at the far end (additive: darker is fainter)
-      const pos = geo.getAttribute('position')
-      const col = new Float32Array(pos.count * 3)
-      for (let i = 0; i < pos.count; i++) {
-        const k = (1 - Math.min(1, Math.hypot(pos.getX(i), pos.getY(i), pos.getZ(i)) / cfg.beamLength)) ** 1.6
-        col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k
-      }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
-      const mat = api.render.stylize(
-        new THREE.MeshBasicMaterial({
-          color: '#fff2c0',
-          vertexColors: true,
-          transparent: true,
-          opacity: 0,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-      )
-      mats.push(mat)
-      group!.add(new THREE.Mesh(geo, mat))
-    }
-    beam(0)
-    beam(Math.PI)
-    const lampMat = api.render.stylize(new THREE.MeshBasicMaterial({ color: '#fff6c8', transparent: true, opacity: 0 }))
-    lampMat.toneMapped = false
-    mats.push(lampMat)
-    group.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), lampMat))
-    api.render.add(group)
-  }
-  api.systems.add({
-    id: 'light',
-    phase: 'render',
-    outdoors: true,
-    run: ({ dt }) => {
-      const c = where()
-      const want = c && night() ? 1 : 0
-      fade += (want - fade) * Math.min(1, dt * 1.5)
-      if (!c || fade < 0.005) {
-        if (group) group.visible = false
-        return
-      }
-      if (!group) build()
-      group!.visible = true
-      group!.position.set(c.x + 0.5, c.y + cfg.lampHeight, c.z + 0.5)
-      angle = (angle + dt * cfg.beamSpeed) % (Math.PI * 2)
-      group!.rotation.y = angle
-      for (let i = 0; i < mats.length; i++) mats[i]!.opacity = i === mats.length - 1 ? fade : fade * cfg.beamOpacity
-    },
-  })
-}

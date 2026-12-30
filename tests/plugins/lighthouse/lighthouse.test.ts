@@ -63,6 +63,25 @@ describe('lighthouse story', () => {
     expect(currentChapter(order, s)).toBe('b')
   })
 
+  it('what one had or did before a quest counts for it, and never takes progress back', () => {
+    const gift: StoryQuest = { id: 'g', chapter: 'a', order: 1, track: 'donate', count: 1 }
+    const shells: StoryQuest = { id: 's', chapter: 'a', order: 2, track: 'pick', params: { tag: '#x' }, count: 6 }
+    const two = questOrder(chapters, [gift, shells])
+    const s = { ...freshStory(), started: true }
+    let have = 0
+    const had = (q: StoryQuest) => (q.track === 'donate' ? 80 : have)
+    expect(settled(two, s)).toBeNull()
+    expect(settled(two, s, had)?.id).toBe('g')
+    complete(s, gift)
+    have = 4
+    expect(settled(two, s, had)).toBeNull()
+    expect(progressOf(shells, s)).toBe(4)
+    // two more are picked up, the rest was sold meanwhile
+    have = 0
+    expect(settled(two, s, had)).toBeNull()
+    expect(bump(two, s, 'pick', 2)?.id).toBe('s')
+  })
+
   it('loads old or odd saves', () => {
     const s = loadStory({ started: true, done: ['a1', 'a1', 3 as never], finds: null as never })
     expect(s.done).toEqual(['a1'])

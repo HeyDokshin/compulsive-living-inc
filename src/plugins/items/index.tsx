@@ -48,7 +48,7 @@ import { setupHeldViews } from './heldView'
 import { readyDrops } from './ready'
 import { DockTools, HeldHud } from './pockets'
 import { Pockets, type Carried } from './pocketsWindow'
-import { scatterShells } from './shells'
+import { scatterShells, setupTide } from './shells'
 import english from './items.en.json'
 
 // English under the Russian text: the tools and things everyone has
@@ -237,6 +237,9 @@ export default definePlugin({
         }
         kitGiven.add(k.id)
       }
+    })
+    setupTide(api, (land) => ({ most: onLand(land, cfg.tidePer1000), full: onLand(land, cfg.shellsPer1000) }), {
+      spawnDrop: (...drop) => service.spawnDrop(...drop),
     })
     api.hooks.tap('interaction:held', (held, { actor }) => (actor.inventory ? heldItem(actor.inventory) : held))
 

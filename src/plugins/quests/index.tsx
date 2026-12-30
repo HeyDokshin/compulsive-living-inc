@@ -211,7 +211,10 @@ export default definePlugin({
       const day = api.time.dayIndex
       if (state.value.day === day) return
       state.value.day = day
-      state.value.tasks = pickTasks(tasks.all(), cfg.daily, api.world.seed, day)
+      // (a full museum takes no more gifts: nobody is asked for one)
+      const full = api.services.find('museum:donations')?.full()
+      const able = full ? tasks.all().filter((d) => d.track !== 'donate') : tasks.all()
+      state.value.tasks = pickTasks(able, cfg.daily, api.world.seed, day)
       // back on a date already played: what was paid for then stays done (and isn't paid again)
       for (const t of state.value.tasks) if (api.time.claimed(taskKey(day, t.id))) ((t.done = true), (t.progress = t.goal))
       state.value.talked = []
