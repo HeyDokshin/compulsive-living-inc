@@ -1,0 +1,99 @@
+/**
+ * The guest of a fair on the plaza: a skinned body when the content names one (else the voxel figure), eyes on
+ * whoever comes up, and turned about by the talk while there is one. The real events plugin over a fake island.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import events from '../../../src/plugins/events'
+import type { Entity } from '../../../src/sdk'
+import { fakeGame, nothing, STAND } from '../../helpers/fakeApi'
+import { clock, having, headlessIsland, reload } from '../../helpers/headlessIsland'
+
+type System = { id: string; run(ctx: { dt: number }): void }
+
+/** How wide the one skinned character of these tests is. */
+const WIDE = { side: 0.46, front: 0.4 }
+/** What a talk adds to the way one faces. */
+const ASIDE = 0.4
+
+function fair(guest: { skin?: string } = {}, talk?: object) {
+  const g = fakeGame()
+  const systems: System[] = []
+  const gazes: Array<[Entity, unknown]> = []
+  Object.assign(g.time, { now: () => ({ month: 5, day: 1, weekday: 1, year: 2026, dayIndex: g.time.dayIndex }) })
+  Object.assign(g.api, {
+    config: { define: (s: { parse(v: unknown): unknown }) => s.parse({ force: 'events:fair' }), onChange: () => {} },
+    systems: { add: (s: System) => void systems.push(s) },
+    placement: { sizeX: 64, sizeZ: 64, relax: () => ({ x: 32, z: 40 }) },
+    render: { models: { breadth: (m: { skin?: string }) => (m.skin === 'events:bruno' ? WIDE : null) } },
+  })
+  g.services['decor:pieces'] = nothing
+  g.services['characters:pose'] = { set: () => {}, gaze: (e: Entity, at: unknown) => void gazes.push([e, at]) }
+  if (talk) g.services['cutscene:talk'] = { conversation: () => {}, ...talk }
+  g.load(events)
+  g.registry('events:calendar').register({ id: 'events:fair', name: 'Ярмарка', guest: 'events:bruno' } as never, 'test')
+  g.registry('events:guests').register(
+    { id: 'events:bruno', name: 'Бруно', animal: 'барсук', head: 'events:head_badger', colors: { s: '#5a5a64' }, ...guest } as never,
+    'test',
+  )
+  const run = (id: string) => systems.find((s) => s.id === id)!.run({ dt: 0.1 })
+  run('calendar')
+  const bruno = [...g.entities].find((e) => e.guest)!
+  /** The player stands so far from the guest (blocks), and a frame goes by. */
+  const player = g.player(1)
+  const stand = (dx: number, dz: number) => {
+    Object.assign(player.transform!, { x: bruno.transform!.x + dx, y: STAND, z: bruno.transform!.z + dz })
+    run('guest')
+  }
+  return { bruno, player, stand, gazes }
+}
+
+afterEach(() => void vi.useRealTimers())
+
+describe('a guest of the fair', () => {
+  it('comes in the skinned body, with a shadow as wide as it is', () => {
+    const { bruno } = fair({ skin: 'events:bruno' })
+    expect(bruno.model!.skin).toBe('events:bruno')
+    expect(bruno.model!.parts).toEqual({ head: 'events:head_badger' }) // what is shown should the body be missing
+    expect(bruno.blobShadow!.radius).toBe(WIDE.side)
+  })
+
+  it('comes as the voxel figure when the content has no skin', () => {
+    const { bruno } = fair()
+    expect('skin' in bruno.model!).toBe(false)
+    expect(bruno.model!.parts).toEqual({ head: 'events:head_badger' })
+    expect(bruno.blobShadow!.radius).toBe(0.34)
+  })
+
+  it('looks at the player who comes up and no longer when they leave', () => {
+    const { bruno, player, stand, gazes } = fair({ skin: 'events:bruno' })
+    stand(3, 0)
+    expect(gazes.at(-1)![0]).toBe(bruno)
+    expect(gazes.at(-1)![1]).toBe(player.transform)
+    expect(bruno.transform!.rotY).toBeCloseTo(Math.PI / 2)
+    stand(0, 20)
+    expect(gazes.at(-1)![0]).toBe(bruno)
+    expect(gazes.at(-1)![1]).toBeNull()
+    expect(bruno.transform!.rotY).toBeCloseTo(Math.PI / 2) // stays as they were
+  })
+
+  it('leaves the turning to the talk while one is open', () => {
+    const talk = { active: true, cheat: (rotY: number) => rotY + ASIDE }
+    const { bruno, stand } = fair({ skin: 'events:bruno' }, talk)
+    stand(3, 0)
+    expect(bruno.transform!.rotY).toBeCloseTo(Math.PI / 2 + ASIDE)
+  })
+
+  it('Bruno comes to a real island in his own body, and the island is saved with him on it', async () => {
+    clock(2026, 5, 1) // (a day of beetles, with him on the plaza)
+    const g = await headlessIsland()
+    g.tick(200)
+    const [bruno] = having(g, 'guest')
+    const def = g.registries.get<{ id: string; skinned?: { wide?: { side: number } } }>('models').get('events:bruno')
+    expect(bruno!.model!.skin).toBe('events:bruno')
+    expect(bruno!.blobShadow!.radius).toBe(def!.skinned!.wide!.side)
+    await reload(g)
+    expect(g.scheduler.list().filter((s) => !s.enabled)).toEqual([])
+    g.tick(200)
+    expect(having(g, 'guest')).toHaveLength(1)
+  }, 60_000)
+})

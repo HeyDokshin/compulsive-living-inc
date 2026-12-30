@@ -13,6 +13,7 @@ import { nextRun, phaseOf, yearOf, type Run, type When } from './calendar'
 import { aboutOf, setupDays } from './days'
 import english from './events.en.json'
 import { GuestTalk } from './guestTalk'
+import { guestTurn } from './standing'
 
 // English under the Russian text: the guests of the fairs and the days of the calendar
 registerStrings('en', english)
@@ -32,6 +33,8 @@ export interface EventDef extends RegistryEntry, When {
 export interface GuestDef extends RegistryEntry {
   name: string
   animal: string
+  /** A skinned body (id in `models`); the head, the parts and the colours are then what is shown without it. */
+  skin?: string
   head: string
   /** Other parts of the body that are their own (a tail, flippers): slot of the rig → model. */
   parts?: Record<string, string>
@@ -97,6 +100,8 @@ const Config = z.object({
   plazaOffset: z.number().int().min(0).max(30).default(8).meta({ label: 'plaza offset', step: 1 }),
   /** …or as near to it as there is room, at most this far. */
   plazaRange: z.number().int().min(1).max(60).default(24).meta({ label: 'plaza range', step: 1 }),
+  /** The guest looks at a player who is this near (blocks). */
+  notices: z.number().min(0).max(20).default(5).meta({ label: 'guest notices within', step: 0.5 }),
 })
 
 export default definePlugin({
@@ -133,6 +138,7 @@ export default definePlugin({
         id: z.string(),
         name: z.string(),
         animal: z.string(),
+        skin: z.string().optional(),
         head: z.string(),
         parts: z.record(z.string(), z.string()).optional(),
         voice: z.number().default(320),
@@ -207,12 +213,22 @@ export default definePlugin({
       )
       if (!at) return
       const { x, z } = at
+      const model: NonNullable<Entity['model']> = {
+        shape: 'rig',
+        ref: 'core:chibi',
+        palette: g.colors,
+        parts: { ...g.parts, head: g.head },
+        ...(g.skin ? { skin: g.skin } : {}),
+        size: [1, 1, 1],
+        color: '#fff',
+        anchor: 'bottom',
+      }
       api.entities.spawn({
         name: g.name,
         transform: { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: 0 },
-        model: { shape: 'rig', ref: 'core:chibi', palette: g.colors, parts: { ...g.parts, head: g.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        model,
         biped: { speed: 0 },
-        blobShadow: { radius: 0.34, opacity: 0.3 },
+        blobShadow: { radius: api.render.models.breadth(model)?.side ?? 0.34, opacity: 0.3 },
         blocker: { w: 1, d: 1, h: 2 },
         guest: { id: g.id, event: ev.id },
       })
@@ -284,18 +300,21 @@ export default definePlugin({
         sync()
       },
     })
-    // the guest looks at whoever comes close
+    // the guest looks at whoever comes close (in a talk shown close it is the talk that turns them)
     const guestQuery = api.entities.query('guest', 'transform')
     api.systems.add({
       id: 'guest',
       outdoors: true, // the island waits while you're in a room
       phase: 'frame',
       run: () => {
-        const pl = api.entities.player()
-        if (!pl) return
+        const at = api.entities.player()?.transform
+        if (!at) return
+        const pose = api.services.get('characters:pose')
+        const talk = api.services.find('cutscene:talk')
         for (const g of guestQuery) {
-          if (Math.hypot(pl.transform.x - g.transform.x, pl.transform.z - g.transform.z) < 5)
-            g.transform.rotY = Math.atan2(pl.transform.x - g.transform.x, pl.transform.z - g.transform.z)
+          const near = Math.hypot(at.x - g.transform.x, at.z - g.transform.z) < cfg.notices
+          pose.gaze(g, near ? at : null)
+          if (near) g.transform.rotY = guestTurn(g.transform, at, talk)
         }
       },
     })

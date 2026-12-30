@@ -1,9 +1,10 @@
-// Visitors who come for calendar events. Same look as villagers (a head on the chibi rig, colors).
+// Visitors who come for calendar events. Same look as villagers: a skinned body (`skin`), or a head on the chibi rig and
+// colors (with a `skin`: what is shown without it).
 // A line may start with a face tag ([joy], [worried], [thinking]…): the speaker's face shows it, players never see it.
 {
   entries: [
     {
-      id: 'events:bruno', name: 'Бруно', animal: 'барсук-путешественник', head: 'events:head_badger', voice: 210, speed: 0.03,
+      id: 'events:bruno', name: 'Бруно', animal: 'барсук-путешественник', skin: 'events:bruno', head: 'events:head_badger', voice: 210, speed: 0.03,
       colors: { s: '#5a5a64', S: '#fffaf0', t: '#c8705a', p: '#6e4630', o: '#3a2a2a' },
       lines: {
         greet: ['А, покупатель! Я Бруно, хожу с острова на остров, хм-хм.', 'Здравствуй-здравствуй! Посмотри, что я сегодня привёз, хм-хм.'],

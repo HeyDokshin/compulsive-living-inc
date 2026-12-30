@@ -44,6 +44,10 @@ export class HeadlessGame extends GameCore {
     configIds: () => [],
     list: () => [],
   })
+  /** No figures to draw, but how wide each is, is known from its data: things are placed and saved by it. */
+  readonly modelLibrary = orQuiet({
+    skinned: orQuiet({ wide: (id: string) => this.models.get(id)?.skinned?.wide ?? null }),
+  })
   /** This game as the engine's parts know it: what it has not got answers quietly. */
   private readonly whole = orQuiet(this) as unknown as Game
 
