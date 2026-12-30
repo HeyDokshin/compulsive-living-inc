@@ -11,7 +11,7 @@
  * in her boat is an entity of this plugin, tagged `introActor` and cleared away when an island is loaded.
  */
 import { definePlugin, signal, z, type Entity, type ReadonlySignal, registerStrings, t } from '@sdk'
-import { setupBoat } from './boat'
+import { setupBoat } from '@shared/boat'
 import { setupCast } from './cast'
 import { Config } from './config'
 import { setupKit } from './kit'
@@ -111,7 +111,7 @@ export default definePlugin({
     api.control.wait(() => stage.value !== 'done' || !!drill.at.value)
 
     const { stall, routeToShop, buildLanding, seaLevel } = setupPier(api, cfg)
-    const boat = setupBoat(api, cfg, actor)
+    const boat = setupBoat(api, cfg, () => actor('osya'), 'onboarding:boat')
     const ride = setupRide(api, cfg, { state, player, actor, spawnOsya, clearCast, seaLevel, boat, welcome: () => void welcome() })
     const { title, riding, startArrival, skipRide, sailAway, homeView } = ride
 

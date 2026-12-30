@@ -1,5 +1,6 @@
 /** The introduction's balance: the ride, the boat, the camera, the cast (panel F2; `config/onboarding.json5` overrides). */
 import { z } from '@sdk'
+import { BOAT } from '@shared/boat'
 
 const KeySchema = z.object({ at: z.number(), yaw: z.number(), pitch: z.number(), zoom: z.number().positive(), focus: z.number() })
 const CastSchema = z.object({
@@ -30,37 +31,27 @@ export const Config = z.object({
     { at: 1, yaw: 0, pitch: 0, zoom: 1, focus: 1 },
   ]),
   /** Waves under the boat: up and down (blocks), rolling (radians). */
-  bob: z.number().min(0).max(0.5).default(0.05).meta({ step: 0.005 }),
-  roll: z.number().min(0).max(0.3).default(0.035).meta({ step: 0.005 }),
+  bob: z.number().min(0).max(0.5).default(BOAT.bob).meta({ step: 0.005 }),
+  roll: z.number().min(0).max(0.3).default(BOAT.roll).meta({ step: 0.005 }),
   /**
    * The boat model (blocks; along it from the middle, the bow at +): the floor and the seats over its bottom, how deep
    * it sits, its length, where the newcomer and Ося sit, where one stands on the foredeck and how high that is.
    */
   boat: z
     .object({
-      model: z.string().default('onboarding:boat'),
-      deck: z.number().default(0.375),
-      seat: z.number().default(0.625),
-      draft: z.number().default(0.22),
-      length: z.number().default(3.75),
-      bowSeat: z.number().default(0.78),
-      rowSeat: z.number().default(-0.34),
-      foredeck: z.number().default(1.34),
-      foredeckHeight: z.number().default(0.75),
+      model: z.string().default(BOAT.boat.model),
+      deck: z.number().default(BOAT.boat.deck),
+      seat: z.number().default(BOAT.boat.seat),
+      draft: z.number().default(BOAT.boat.draft),
+      length: z.number().default(BOAT.boat.length),
+      bowSeat: z.number().default(BOAT.boat.bowSeat),
+      rowSeat: z.number().default(BOAT.boat.rowSeat),
+      foredeck: z.number().default(BOAT.boat.foredeck),
+      foredeckHeight: z.number().default(BOAT.boat.foredeckHeight),
     })
-    .default({
-      model: 'onboarding:boat',
-      deck: 0.375,
-      seat: 0.625,
-      draft: 0.22,
-      length: 3.75,
-      bowSeat: 0.78,
-      rowSeat: -0.34,
-      foredeck: 1.34,
-      foredeckHeight: 0.75,
-    }),
+    .prefault({}),
   /** How high over their feet each one's seat is when sitting (blocks): they are put that much lower than the seat. */
-  hips: z.object({ player: z.number().default(0.4), osya: z.number().default(0.36) }).default({ player: 0.4, osya: 0.36 }),
+  hips: z.object({ player: z.number().default(0.4), osya: z.number().default(BOAT.hips.osya) }).prefault({}),
   /**
    * Ося's oars: the rowlocks (how far from the middle line, how high, where along the boat), how far out the blade's
    * middle is, the grip's length and the widest swing (radians), how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
@@ -69,37 +60,22 @@ export const Config = z.object({
    */
   oars: z
     .object({
-      model: z.string().default('onboarding:oar'),
-      apart: z.number().default(0.78),
-      height: z.number().default(0.8),
-      along: z.number().default(-0.53),
-      blade: z.number().default(1.6),
-      restYaw: z.number().default(0.5),
-      restPitch: z.number().default(0.12),
-      inboard: z.number().default(0.4),
-      sweep: z.number().default(0.7),
-      take: z.number().default(5),
-      dip: z.number().default(0.5),
-      lift: z.number().default(0.1),
-      feather: z.number().default(8),
-      splash: z.number().default(0.18),
+      model: z.string().default(BOAT.oars.model),
+      apart: z.number().default(BOAT.oars.apart),
+      height: z.number().default(BOAT.oars.height),
+      along: z.number().default(BOAT.oars.along),
+      blade: z.number().default(BOAT.oars.blade),
+      restYaw: z.number().default(BOAT.oars.restYaw),
+      restPitch: z.number().default(BOAT.oars.restPitch),
+      inboard: z.number().default(BOAT.oars.inboard),
+      sweep: z.number().default(BOAT.oars.sweep),
+      take: z.number().default(BOAT.oars.take),
+      dip: z.number().default(BOAT.oars.dip),
+      lift: z.number().default(BOAT.oars.lift),
+      feather: z.number().default(BOAT.oars.feather),
+      splash: z.number().default(BOAT.oars.splash),
     })
-    .default({
-      model: 'onboarding:oar',
-      apart: 0.78,
-      height: 0.8,
-      along: -0.53,
-      blade: 1.6,
-      restYaw: 0.5,
-      restPitch: 0.12,
-      inboard: 0.4,
-      sweep: 0.7,
-      take: 5,
-      dip: 0.5,
-      lift: 0.1,
-      feather: 8,
-      splash: 0.18,
-    }),
+    .prefault({}),
   /** Getting out: seconds to get up from the seat, walking pace (blocks/s), how high the feet go over a step (blocks). */
   ashore: z
     .object({ rise: z.number().default(0.6), pace: z.number().default(1.5), lift: z.number().default(0.14) })
@@ -108,10 +84,10 @@ export const Config = z.object({
   departSeconds: z.number().min(2).max(40).default(13).meta({ label: 'boat leaves (s)', step: 0.5 }),
   departTurn: z.number().min(0).max(0.6).default(0.18).meta({ step: 0.01 }),
   /** Distance between wake impulses and the speed that gives full wake strength. */
-  wakeSpacing: z.number().min(0.15).max(2).default(0.55).meta({ step: 0.05 }),
-  wakeFullSpeed: z.number().min(0.5).max(12).default(2.5).meta({ step: 0.1 }),
+  wakeSpacing: z.number().min(0.15).max(2).default(BOAT.wakeSpacing).meta({ step: 0.05 }),
+  wakeFullSpeed: z.number().min(0.5).max(12).default(BOAT.wakeFullSpeed).meta({ step: 0.1 }),
   /** Seconds between wake splashes behind the moving boat. */
-  wakeEvery: z.number().min(0.05).max(2).default(0.22).meta({ step: 0.01 }),
+  wakeEvery: z.number().min(0.05).max(2).default(BOAT.wakeEvery).meta({ step: 0.01 }),
   /** On the way in: the newcomer looks round (radians, turns a ride), and waves to the shore from here on. */
   lookRound: z.number().min(0).max(2).default(0.7).meta({ label: 'look round (rad)', step: 0.05 }),
   lookTurns: z.number().min(0).max(10).default(2.5).meta({ label: 'look round (times)', step: 0.5 }),

@@ -1,15 +1,80 @@
 /** Ося's boat: its hull and oars in the scene, where it lies on the waves, who sits where in it. */
-import type { Entity, PluginApi } from '@sdk'
-import { boatWake, type BoatPose } from './arrival'
-import { oarPoint, oarSwing, type OarAim, type Spot } from './ashore'
-import type { OnboardingConfig } from './config'
+import type { PluginApi } from '../engine/plugins/PluginApi'
+import type { Entity } from '../engine/types'
+import { oarPoint, oarSwing, type OarAim, type Spot } from './boatAshore'
+import { boatWake, type BoatPose } from './boatRide'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 
-export function setupBoat(api: PluginApi, cfg: OnboardingConfig, actor: (role: 'kapa' | 'osya') => Entity | undefined) {
+/** What the boat goes by: a part of the config of whoever has it (their schemas say what each is; the usual ones are in `BOAT`). */
+export interface BoatSettings {
+  boat: { model: string; deck: number; seat: number; draft: number; length: number; bowSeat: number; rowSeat: number; foredeck: number; foredeckHeight: number }
+  oars: {
+    model: string
+    apart: number
+    height: number
+    along: number
+    blade: number
+    restYaw: number
+    restPitch: number
+    inboard: number
+    sweep: number
+    take: number
+    dip: number
+    lift: number
+    feather: number
+    splash: number
+  }
+  hips: { osya: number }
+  bob: number
+  roll: number
+  wakeSpacing: number
+  wakeFullSpeed: number
+  wakeEvery: number
+}
+
+/** The boat as its model is built. */
+export const BOAT: BoatSettings = {
+  boat: {
+    model: 'onboarding:boat',
+    deck: 0.375,
+    seat: 0.625,
+    draft: 0.22,
+    length: 3.75,
+    bowSeat: 0.78,
+    rowSeat: -0.34,
+    foredeck: 1.34,
+    foredeckHeight: 0.75,
+  },
+  oars: {
+    model: 'onboarding:oar',
+    apart: 0.78,
+    height: 0.8,
+    along: -0.53,
+    blade: 1.6,
+    restYaw: 0.5,
+    restPitch: 0.12,
+    inboard: 0.4,
+    sweep: 0.7,
+    take: 5,
+    dip: 0.5,
+    lift: 0.1,
+    feather: 8,
+    splash: 0.18,
+  },
+  hips: { osya: 0.36 },
+  bob: 0.05,
+  roll: 0.035,
+  wakeSpacing: 0.55,
+  wakeFullSpeed: 2.5,
+  wakeEvery: 0.22,
+}
+
+/** `osya`: who rows; `name`: what the boat is called in the scene. */
+export function setupBoat(api: PluginApi, cfg: BoatSettings, osya: () => Entity | undefined, name: string) {
   const T = api.render.three
   const boat = api.render.add(new T.Group())
-  boat.name = 'onboarding:boat'
+  boat.name = name
   boat.visible = false
   let hull: Obj | null = null
   interface Oar {
@@ -34,7 +99,7 @@ export function setupBoat(api: PluginApi, cfg: OnboardingConfig, actor: (role: '
    * go the other way — into the water as she pulls, out of it as she reaches. Let go, they trail.
    */
   const pull = (dt: number, rowing: boolean, level: number) => {
-    const view = (actor('osya')?.view as Obj | undefined) ?? null
+    const view = (osya()?.view as Obj | undefined) ?? null
     // (her body may still be loading when she is first seen: looked for until it is there)
     if (view !== handsOf || (view && !oars[0]?.hand)) {
       handsOf = view
@@ -125,7 +190,7 @@ export function setupBoat(api: PluginApi, cfg: OnboardingConfig, actor: (role: '
     t.z = spot.z
     t.rotY = back ? p.heading + Math.PI : p.heading
   }
-  const carryOsya = (osya: Entity | undefined, p: BoatPose, level: number) => carry(osya, p, cfg.boat.rowSeat, cfg.hips.osya, level, true)
+  const carryOsya = (rower: Entity | undefined, p: BoatPose, level: number) => carry(rower, p, cfg.boat.rowSeat, cfg.hips.osya, level, true)
   const trail = boatWake((x, z, heading, speed) => {
     const half = cfg.boat.length / 2
     const strength = 0.85 * Math.min(1, speed / cfg.wakeFullSpeed)
