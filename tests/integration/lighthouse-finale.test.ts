@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import JSON5 from 'json5'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
-import type { Saved } from '../../src/plugins/lighthouse'
-import { clock, headlessIsland, reload, reloadWith, savedOf } from '../helpers/headlessIsland'
+import type { Reward, Saved } from '../../src/plugins/lighthouse'
+import { action, clock, headlessIsland, hold, playerOf, reload, reloadWith, savedOf, service } from '../helpers/headlessIsland'
 import quests from '../../content/lighthouse/lighthouse.quests.json5?raw'
 
 beforeEach(() => clock(2026, 5, 1))
@@ -91,5 +91,68 @@ describe('a chapter of the finale', () => {
     expect(saved(g).story.done).toEqual(TOLD)
     look(g)
     expect(mine(g)).toEqual(['t:f1_start'])
+  }, 60_000)
+})
+
+describe('“The light calls”', () => {
+  const F1 = 'lighthouse:f1'
+  const done1 = (g: HeadlessGame) => saved(g).story.done.filter((q) => q.startsWith('lighthouse:f1_'))
+  /** What stands before the lighthouse and presses the button does. */
+  const atTower = (g: HeadlessGame) => action(g, 'lighthouse:talk').run({ actor: playerOf(g) } as never)
+
+  it('is played from the signal at night to Efim’s letter, by what every island has', async () => {
+    const g = await headlessIsland()
+    await reloadWith(g, 'lighthouse', { ...saved(g), story: { ...saved(g).story, started: true, done: TOLD, scenes: [] }, finale: [F1], begun: [] })
+    const scenes: string[] = []
+    const step = () => {
+      look(g)
+      for (const s of saved(g).story.scenes) if (!scenes.includes(s)) scenes.push(s)
+    }
+    step()
+    expect(scenes).toEqual(['lighthouse:f1_start'])
+
+    // by day nobody sees a signal
+    command(g, 'lighthouse', 'go')
+    step()
+    expect(done1(g)).toEqual([])
+    g.engineConfig.light.time = 21
+    step()
+    expect(done1(g)).toEqual(['lighthouse:f1_signal'])
+
+    hold(g, 'core:wood', 15)
+    atTower(g)
+    expect(done1(g)).toContain('lighthouse:f1_wood')
+
+    // (known at every bench from the first day)
+    g.deeds.did('craft', { actor: playerOf(g), id: 'crafting:paint', of: 'items' })
+    expect(saved(g).story.progress['lighthouse:f1_furnish'] ?? 0).toBe(0)
+    for (let i = 0; i < 2; i++) g.deeds.did('craft', { actor: playerOf(g), id: 'decor:stool_natural', of: 'items' })
+    expect(done1(g)).toContain('lighthouse:f1_furnish')
+    g.deeds.did('cook', { id: 'kitchen:fruit_juice' })
+    expect(done1(g)).toContain('lighthouse:f1_supper')
+
+    const letters = () => service(g, 'mail:box').letters.value.filter((l) => l.gift?.item.startsWith('decor:teapot')).length
+    expect(letters()).toBe(0)
+    step()
+    step()
+    expect(done1(g)).toHaveLength(5)
+    expect(scenes).toEqual(['start', 'signal', 'wood', 'furnish', 'supper', 'end'].map((x) => `lighthouse:f1_${x}`))
+    expect(letters()).toBe(1)
+    expect(scenes.filter((x) => x.endsWith('_end'))).toHaveLength(1)
+  }, 60_000)
+
+  it('names only scenes and things that there are', async () => {
+    const g = await headlessIsland()
+    const all = <T>(name: string) => (g.registries.get(name as never) as unknown as { all(): T[] }).all()
+    const has = (name: string, id: string) => (g.registries.get(name as never) as unknown as { has(id: string): boolean }).has(id)
+    const played = all<{ id: string; start?: string; end?: string; reward?: Reward; letter?: { gift?: { item: string } } }>('lighthouse:finale').filter((c) =>
+      all<{ chapter: string }>('lighthouse:quests').some((q) => q.chapter === c.id),
+    )
+    expect(played.map((c) => c.id)).toContain(F1)
+    for (const c of played) {
+      const quests = all<{ chapter: string; scene?: string }>('lighthouse:quests').filter((q) => q.chapter === c.id)
+      for (const s of [c.start, c.end, ...quests.map((q) => q.scene)]) if (s) expect(has('scenes:scripts', s), s).toBe(true)
+      for (const i of [...(c.reward?.items ?? []), ...(c.letter?.gift ? [c.letter.gift] : [])]) expect(has('items', i.item), i.item).toBe(true)
+    }
   }, 60_000)
 })

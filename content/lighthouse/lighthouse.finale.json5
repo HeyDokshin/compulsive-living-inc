@@ -13,6 +13,9 @@
   entries: [
     {
       id: 'lighthouse:f1', order: 1, title: 'lh.f1', need: 1,
+      start: 'lighthouse:f1_start', end: 'lighthouse:f1_end',
+      reward: { bells: 6000, items: [{ item: 'crafting:card_rocking_chair', count: 1 }] },
+      letter: { from: 'lh.cast.efim', text: 'lh.l.f1', gift: { item: 'decor:teapot_white', count: 1 } },
       steps: [
         { path: 'exploration', metric: 'finds', count: 6, text: 'lh.fs.finds' },
         { path: 'friendship', metric: 'friends', count: 2, text: 'lh.fs.friends' },
