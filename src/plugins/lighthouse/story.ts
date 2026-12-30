@@ -97,10 +97,18 @@ export function complete(state: StoryState, q: StoryQuest): void {
   state.talked = []
 }
 
-/** A find quest that's already met (finds made before it became active count): done at once. */
-export function settled(order: readonly StoryQuest[], state: StoryState): StoryQuest | null {
+/**
+ * What was there before the quest became active counts too: atlas pages found (`finds`), and whatever `had` tells of (gifts
+ * to the museum, shells in the pockets). Such things may be done only once, or be gone: asked for anew, the quest could
+ * never be finished. Returns the quest when it is met by that alone; its progress never goes back.
+ */
+export function settled(order: readonly StoryQuest[], state: StoryState, had: (q: StoryQuest) => number = () => 0): StoryQuest | null {
   const q = activeQuest(order, state)
-  return q && q.track === 'find' && state.finds.length >= q.count ? q : null
+  if (!q) return null
+  if (q.track === 'find') return state.finds.length >= q.count ? q : null
+  const n = Math.min(q.count, had(q))
+  if (n > (state.progress[q.id] ?? 0)) state.progress[q.id] = n
+  return n >= q.count ? q : null
 }
 
 /** A saved state brought up to date: unknown fields filled, lists de-duplicated. */

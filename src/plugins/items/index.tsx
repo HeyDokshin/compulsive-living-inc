@@ -48,7 +48,7 @@ import { setupHeldViews } from './heldView'
 import { readyDrops } from './ready'
 import { DockTools, HeldHud } from './pockets'
 import { Pockets, type Carried } from './pocketsWindow'
-import { scatterShells } from './shells'
+import { scatterShells, tide } from './shells'
 import english from './items.en.json'
 
 // English under the Russian text: the tools and things everyone has
@@ -549,5 +549,14 @@ export default definePlugin({
     if (!api.save.loaded && ![...api.entities.query('item')].length) scatter()
     // A brand-new island (dev regenerate) gets fresh shells.
     api.events.on('world:generated', scatter)
+    /** The day's tide, once per date: in a room it waits until one is out again. */
+    const shore = () => {
+      if (api.interiors.current || !api.time.claim(`items:tide:${api.time.dayIndex}`)) return
+      const land = api.placement.land
+      tide(api, onLand(land, cfg.tidePer1000), onLand(land, cfg.shellsPer1000), service)
+    }
+    api.events.on('time:day', ({ catchUp }) => void (catchUp || shore()))
+    api.events.on('session:started', shore)
+    api.events.on('interior:changed', ({ id }) => void (id === null && shore()))
   },
 })
