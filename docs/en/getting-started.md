@@ -22,7 +22,7 @@ The game starts in Russian. To switch to English, open **Настройки** (S
 | Command | What it does |
 |---|---|
 | `npm run dev` | development server with hot reload |
-| `npm run build` | type check, then build `dist/index.html` |
+| `npm run build` | type check, then build `dist/index.html` (one file) and `dist/web/` (the site) |
 | `npm run play` | build, then open the result (macOS) |
 | `npm run app` | build `dist/Compulsive Living.app` (macOS 13+, needs Xcode Command Line Tools) |
 | `npm run mod -- new <id> "Name"` | start a mod in `mods/<id>` |

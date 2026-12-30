@@ -5,7 +5,7 @@
  * for `gh` and `git`, and what holds the jobs together is read from the files.
  */
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -52,7 +52,11 @@ case "$1 $2" in
     [ "$4" != --json ] || printf '%s\\n' $ASSETS ;;
 esac
 `
-const GIT = '#!/bin/bash\necho "git $*" >> "$LOG"\n'
+/** The site as it is now is what the test put into `live`. */
+const GIT = `#!/bin/bash
+echo "git $*" >> "$LOG"
+if [ "$1" = clone ]; then [ -d "$ROOT/live" ] && cp -R "$ROOT/live" "\${@: -1}"; fi
+`
 const SHA = 'a'.repeat(40)
 const NEWER = 'b'.repeat(40)
 
@@ -69,7 +73,10 @@ beforeEach(() => {
   writeFileSync(join(dir, 'package.json'), '{ "version": "0.88.1" }')
   writeFileSync(join(dir, 'CHANGELOG.md'), '# Changes\n\n## 0.88.1\n\n### Pier\n\n- Longer.\n\n## 0.88.0\n\n- old\n')
   writeFileSync(join(dir, 'out/web/index.html'), 'game')
-  for (const file of ['index.html', 'manifest.webmanifest', 'sw.js', 'icon-1.png']) writeFileSync(join(dir, 'dist', file), 'x')
+  writeFileSync(join(dir, 'dist/index.html'), 'all in one')
+  mkdirSync(join(dir, 'dist/web/models'), { recursive: true })
+  for (const file of ['index.html', 'manifest.webmanifest', 'sw.js', 'icon-1.png', 'models/boy-2.glb']) writeFileSync(join(dir, 'dist/web', file), 'new')
+  writeFileSync(join(dir, 'dist/web/models.txt'), 'boy-2.glb\n')
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -82,6 +89,7 @@ function runStep(source: string, env: Record<string, string>) {
     env: {
       PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
       LOG: join(dir, 'log'),
+      ROOT: dir,
       GITHUB_REPOSITORY: 'Owner/game',
       GITHUB_REPOSITORY_OWNER: 'Owner',
       GITHUB_STEP_SUMMARY: join(dir, 'summary'),
@@ -125,6 +133,18 @@ describe('the page to play in the browser', () => {
     const { code, said, log } = runStep(step, env)
     expect(code, said).toBe(0)
     expect(log).toMatch(/git push .*gh-pages/)
+  })
+
+  it('has the models beside it, and those of the release before for pages that are still open, but no older ones', () => {
+    mkdirSync(join(dir, 'live/models'), { recursive: true })
+    for (const name of ['boy-0.glb', 'boy-1.glb', 'boy-2.glb']) writeFileSync(join(dir, 'live/models', name), 'before')
+    writeFileSync(join(dir, 'live/models.txt'), 'boy-1.glb\nboy-2.glb\n')
+    const { code, said } = runStep(step, { LIVE: NEWER, STATUS: 'ahead' })
+    expect(code, said).toBe(0)
+    expect(readdirSync(join(dir, 'site/models')).sort()).toEqual(['boy-1.glb', 'boy-2.glb'])
+    expect(readFileSync(join(dir, 'site/models/boy-2.glb'), 'utf8')).toBe('new')
+    expect(readFileSync(join(dir, 'site/index.html'), 'utf8')).toBe('new')
+    expect(readFileSync(join(dir, 'site/models.txt'), 'utf8')).toBe('boy-2.glb\n')
   })
 
   it('stays as it is when an old run is repeated after a newer version went out', () => {

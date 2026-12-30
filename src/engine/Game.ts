@@ -48,6 +48,7 @@ import { ViewCulled } from './render/ViewCulled'
 import { createLogger } from './util/log'
 import { fitUiScale } from './ui/scale'
 import { ClockPill, DateCard } from './time/Clock'
+import { keepAsking } from './session/readiness'
 import { RoomTransit } from './session/RoomTransit'
 import { GameCore } from './GameCore'
 import { moonShare } from './time/calendar'
@@ -89,7 +90,7 @@ export class Game extends GameCore {
   /** Close-up detail of the rounded island (from materials). */
   private terrainDetail!: TerrainDetail
   private iconRenderer!: IconRenderer
-  private portraits!: Portraits
+  portraits!: Portraits
   private readonly disposers: Array<() => void> = []
 
   // services
@@ -135,6 +136,7 @@ export class Game extends GameCore {
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.ground.stand)
     const canvas = this.renderer.renderer.domElement
     this.input.attach(canvas)
+    keepAsking(this)
     canvas.addEventListener('webglcontextrestored', () => {
       this.modelLibrary.pictures.readAgain()
       // (nobody kept what the ground was drawn from)

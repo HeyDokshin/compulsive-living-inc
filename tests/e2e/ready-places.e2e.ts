@@ -56,6 +56,9 @@ const note = (page: Page) =>
 
 const opened = (page: Page) => page.evaluate(() => slow.seen)
 
+// (its files are slowed down on purpose, and on a slow runner so is all the rest)
+test.setTimeout(900_000)
+
 test('a slow start, a new island and the way into a room and out: each cover opens on all there is', async ({ page }) => {
   await slowed(page, 1500)
   await page.goto(gameUrl())

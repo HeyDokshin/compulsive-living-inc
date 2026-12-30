@@ -153,17 +153,28 @@ it('what was asked for while the shaders were linked is waited for as well', asy
   expect(t.log).toContain('opens drawn')
 })
 
-it('a place that does not come is tried again, or left for where one was', async () => {
-  const { log, enter, till, library, answers, transit, g, actor } = game()
+it('a place that does not come is asked for again, and then opens with what there is', async () => {
+  const { log, enter, till, library, answers, transit, g } = game()
   library.pending = 1
   const going = enter('a:room')
   await till(() => answers.length === 1)
   expect(log).not.toContain('opens drawn')
   answers[0]!(0)
-  await till(() => answers.length === 2)
+  await till(() => !transit.changing)
+  await going
+  expect(answers).toHaveLength(1)
+  expect(g.interiors.current).toBe('a:room')
+  expect(log).toContain('opens drawn')
+})
+
+it('a place that does not come is left for where one was', async () => {
+  const { log, enter, till, library, answers, transit, g, actor } = game()
+  library.pending = 1
+  const going = enter('a:room')
+  await till(() => answers.length === 1)
   // no: back out
   library.pending = 0
-  answers[1]!(1)
+  answers[0]!(1)
   await till(() => !transit.changing)
   await going
   expect(g.interiors.current).toBeNull()

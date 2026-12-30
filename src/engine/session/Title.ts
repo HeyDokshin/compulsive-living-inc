@@ -105,7 +105,8 @@ export class Title {
   /** All of where the player is can be seen, and the camera can glide there across the island as the title closes. */
   private async whole(): Promise<void> {
     const { maxWait, readyWait } = this.game.engineConfig.title
-    const ready = await placeReady(this.game, { maxWait, path: () => this.pathReady() })
+    const ready = await placeReady(this.game, { maxWait, again: this.late, path: () => this.pathReady() })
+    this.late = ready.state === 'late'
     if (ready.state === 'late') {
       log.warn(`the island is not whole, without: ${ready.missing.join(', ')}`)
       throw new Error(t('Не удалось подготовить остров. Попробуйте ещё раз.'))
@@ -128,6 +129,8 @@ export class Title {
 
   /** The island that was whole once: only what has come to it since may still be on its way. */
   private known: object | null = null
+  /** The last time the island was not whole: asked for once more, it is shown as it is. */
+  private late = false
 
   /** Nothing of the island is still on its way: it can be shown at once. */
   private get there(): boolean {

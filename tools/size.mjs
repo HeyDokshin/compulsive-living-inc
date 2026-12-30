@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * How much the one-file game grew (GitHub only, the "Size" job of .github/workflows/test.yml):
+ * How much the game grew (GitHub only, the "Size" job of .github/workflows/test.yml):
  *
  *   node tools/size.mjs <base dist> <this dist> [warn %]
  *
@@ -19,14 +19,17 @@ if (!base || !head) {
 }
 const warnAt = Number(warnArg ?? 5)
 
+/** Every file of a build; the models of the site (their names change with what is in them) count as one. */
 const sizes = (dir) => {
   const out = new Map()
   if (!existsSync(dir)) return out
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name)
+  for (const path of readdirSync(dir, { recursive: true })) {
+    const p = join(dir, path)
     if (!statSync(p).isFile()) continue
     const bytes = readFileSync(p)
-    out.set(name, { raw: bytes.length, gzip: gzipSync(bytes).length })
+    const name = path.startsWith(join('web', 'models')) ? 'web/models/*' : path
+    const sum = out.get(name) ?? { raw: 0, gzip: 0 }
+    out.set(name, { raw: sum.raw + bytes.length, gzip: sum.gzip + gzipSync(bytes).length })
   }
   return out
 }

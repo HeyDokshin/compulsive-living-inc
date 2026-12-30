@@ -124,6 +124,7 @@ export class RoomTransit {
     const c = g.engineConfig.interior
     const wanted = () => turn === this.turn
     let veiled = false
+    let again = false
     try {
       const room = way.id ? this.rooms.get(way.id) : null
       const wait = g.hooks.run('interior:way', 0, { actor: way.actor, to: way.id })
@@ -145,7 +146,7 @@ export class RoomTransit {
         // (sent in without being told where to stand, one stands nowhere in particular)
         const here = footing(g.world.voxels, way.id && way.at ? way.actor.transform : undefined)
         const ready: Readiness = here
-          ? await placeReady(g, { maxWait: c.maxWait, wanted: () => wanted() && !this.next })
+          ? await placeReady(g, { maxWait: c.maxWait, again, wanted: () => wanted() && !this.next })
           : { state: 'late', missing: ['place'] }
         if (!wanted()) return
         if (this.next) continue
@@ -154,8 +155,9 @@ export class RoomTransit {
         const answer = await g.ui.askVeiled(t('Не получилось подготовить это место.'), [t('Ещё раз'), way.id ? t('Вернуться') : t('На титульный экран')])
         if (!wanted()) return
         if (answer === 0) {
-          // (built anew: what its owner could not do then it may now)
-          if (!here) this.interiorAgain(way)
+          again = true
+          // (built anew: what its owner could not do then it may now, and what lacked its file asks for it again)
+          if (way.id) this.interiorAgain(way)
           continue
         }
         if (way.id) way = from.id === way.id ? { actor: way.actor, id: null } : from
@@ -167,11 +169,9 @@ export class RoomTransit {
       // the first pictures take long (all of it goes to the GPU, shiny things picture the room): still under the veil
       g.renderer.held = false
       const till = performance.now() + EYE_WAIT * 1000
-      for (
-        let n = 0;
-        n < FIRST_PICTURES || ((g.renderer.hdr?.seen === false || (g.modelLibrary.loads.pending > 0 && !g.title.visible.value)) && performance.now() < till);
-        n++
-      )
+      // (what is on its way holds nobody who has asked twice, or who is back at the title)
+      const coming = () => !again && g.modelLibrary.loads.pending > 0 && !g.title.visible.value
+      for (let n = 0; n < FIRST_PICTURES || ((g.renderer.hdr?.seen === false || coming()) && performance.now() < till); n++)
         await new Promise((done) => requestAnimationFrame(done))
     } finally {
       if (wanted()) {

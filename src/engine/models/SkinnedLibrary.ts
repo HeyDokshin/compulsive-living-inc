@@ -400,6 +400,7 @@ export class SkinnedLibrary {
       }
     } catch (e) {
       log.error(`model "${id}":`, e)
+      this.loads.isLost(e, () => (this.templates.delete(keyOf(id, file)), this.motions.clear()))
       return null
     }
   }
