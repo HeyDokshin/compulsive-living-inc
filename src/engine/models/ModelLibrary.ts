@@ -102,7 +102,9 @@ export class ModelLibrary {
    * `files` tells a new set of files apart: one may have changed behind the same address. False: nothing changed.
    */
   refresh(files: number): boolean {
-    const now = `${files}|${JSON.stringify(this.models.all())}|${JSON.stringify(this.rigs.all())}|${JSON.stringify(this.drawn?.all() ?? [])}`
+    // (of a file only that there is one: its address may be the whole of it, and is new with `files` when it changed)
+    const shape = (key: string, value: unknown) => (key === 'url' && value ? 1 : value)
+    const now = `${files}|${JSON.stringify(this.models.all(), shape)}|${JSON.stringify(this.rigs.all())}|${JSON.stringify(this.drawn?.all() ?? [])}`
     if (now === this.built) return false
     this.built = now
     this.clear()

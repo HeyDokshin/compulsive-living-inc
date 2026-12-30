@@ -183,6 +183,13 @@ export default definePlugin({
       state.value = { ...state.value, ...patch }
       shell?.setLights(state.value.lights)
       shell?.setCurtains(state.value.curtains)
+      awaitHouse()
+    }
+    /** The house on order is read ahead: when it is ready it stands there at once. */
+    const awaitHouse = () => {
+      const { level, readyDay, digging } = state.value
+      const next = readyDay >= 0 && !digging ? levelDef(level + 1) : undefined
+      if (next) void api.render.models.preload([next.model])
     }
     let shell: Shell | null = null
     api.save.register<HouseState>({
@@ -667,8 +674,7 @@ export default definePlugin({
     api.events.on('session:started', () => {
       if (!homes().length && !placeHouse()) api.log.warn('no place for the house')
       for (const h of homes()) growHouse(api, h, { size: cfg.size, site: site(), model: houseModel() })
-      // every level's building loads now, so the house doesn't vanish for a while when it grows
-      void api.render.models.preload(levels.all().map((l) => l.model))
+      awaitHouse()
     })
     const refreshHouse = () => {
       for (const h of homes()) drawHouse(api, h, { size: cfg.size, model: houseModel() })

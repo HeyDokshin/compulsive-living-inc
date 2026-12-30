@@ -12,13 +12,12 @@ import {
   type Object3D,
   type Texture,
 } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
 import { CROWN_CHANNELS, leafHue } from './crown'
 import { CrownGrower } from './CrownGrower'
 import type { ModelDef } from './defs'
+import { readGltf } from './gltfFile'
 import { keepLeaves, leafMaterial } from './leafMaterial'
 import { plainMaterial, type Drawn } from './plainMaterial'
 
@@ -166,8 +165,7 @@ export class MeshLibrary {
       p = (async (): Promise<{ scene: Object3D; materials: Map<string, Material> }> => {
         const url = this.models.get(id)?.url
         if (!url) throw new Error(`no .glb file "${id}"`)
-        const data = await (await fetch(url)).arrayBuffer()
-        const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '')
+        const { scene } = await readGltf(url)
         scene.updateMatrixWorld(true)
         const pack = { scene, materials: new Map<string, Material>() }
         if (epoch === this.epoch) this.loaded.push(pack)
