@@ -22,7 +22,7 @@ const placeOf = ({ transform: t }: Entity): Place => ({ x: t!.x, y: t!.y, z: t!.
 
 /** Pictures of a new place drawn before the veil opens on it. */
 const FIRST_PICTURES = 2
-/** Seconds more it stays closed, at most, till the eye has got used to the light there. */
+/** Seconds more it stays closed, at most, till the eye has got used to the light there and pictures long not drawn are back. */
 const EYE_WAIT = 1
 
 /**
@@ -167,7 +167,11 @@ export class RoomTransit {
       // the first pictures take long (all of it goes to the GPU, shiny things picture the room): still under the veil
       g.renderer.held = false
       const till = performance.now() + EYE_WAIT * 1000
-      for (let n = 0; n < FIRST_PICTURES || (g.renderer.hdr?.seen === false && performance.now() < till); n++)
+      for (
+        let n = 0;
+        n < FIRST_PICTURES || ((g.renderer.hdr?.seen === false || (g.modelLibrary.loads.pending > 0 && !g.title.visible.value)) && performance.now() < till);
+        n++
+      )
         await new Promise((done) => requestAnimationFrame(done))
     } finally {
       if (wanted()) {

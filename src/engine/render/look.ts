@@ -144,6 +144,8 @@ export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrar
   Object.assign(library.look, look)
   library.skinned.light = look.light
   library.meshes.fine = render.vegetation.fine
+  library.pictures.keep = library.skinned.keep = render.picturesKept
+  entities.reach = render.modelReach
   library.skinned.blending.blend = look.blend
   library.skinned.blending.gait = look.gait
   library.skinned.blending.idleRate = look.idleRate

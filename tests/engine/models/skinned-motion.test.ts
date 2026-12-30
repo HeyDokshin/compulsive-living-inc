@@ -34,7 +34,7 @@ function figure() {
   const t: Template = {
     ...{
       scene: body,
-      pictures: { url: '', textures: new Map() },
+      pictures: null as never,
       clips: new Map(clips.map((c) => [c.name, c])),
       scale: 1,
       sole: 0,

@@ -127,6 +127,7 @@ export class Portraits {
     this.scene.add(who)
     try {
       if (!(await this.whole(who))) return ''
+      await this.library.pictures.ready(who)
       const anim = who.userData.skinned as SkinnedAnim | undefined
       for (let i = 0; i < 4; i++) anim?.update(0.1)
       who.updateMatrixWorld(true)

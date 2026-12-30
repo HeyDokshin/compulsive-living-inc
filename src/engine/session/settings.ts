@@ -554,7 +554,7 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
       ...effectiveValues(level, s.graphics ?? {}),
       ...GLASS_LOOKS[s.glass],
       // (a phone has neither the memory for them nor a screen to see them on)
-      ...(device.touch ? { 'render.vegetation.fine': false } : {}),
+      ...(device.touch ? { 'render.vegetation.fine': false, 'render.picturesKept': 60 } : {}),
       'fx.dynamic.enabled': s.dynamicResolution,
       'audio.master': s.master,
       'audio.sfx': s.sfx,

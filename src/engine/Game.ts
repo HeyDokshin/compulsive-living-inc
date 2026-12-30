@@ -136,8 +136,10 @@ export class Game extends GameCore {
     const canvas = this.renderer.renderer.domElement
     this.input.attach(canvas)
     canvas.addEventListener('webglcontextrestored', () => {
-      this.modelLibrary.meshes.readPicturesAgain()
-      this.modelLibrary.skinned.readPicturesAgain()
+      this.modelLibrary.pictures.readAgain()
+      // (nobody kept what the ground was drawn from)
+      this.renderer.island.reset()
+      if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.reset()
     })
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)

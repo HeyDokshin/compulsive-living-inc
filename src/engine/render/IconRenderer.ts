@@ -118,6 +118,7 @@ export class IconRenderer {
 
   /** Under these lights a thing is drawn by another program than on the island: it is linked in the background, not while the bag opens. */
   private async ready(obj: Object3D, target: WebGLRenderTarget): Promise<void> {
+    await this.library.pictures.ready(obj)
     let fresh = false
     obj.traverse((o) => {
       const material = (o as Mesh).material as Material | Material[] | undefined

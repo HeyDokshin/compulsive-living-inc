@@ -164,7 +164,12 @@ function addTexture(value: unknown, out: { count: number; bytes: number }): void
   out.bytes += surfaceBytes({ width: image.width, height: image.height, depth: image.depth, pixelBytes: pixelFormat(tex).bytes, mipmaps: usesMipmaps(tex) })
 }
 
-function addArray(attribute: { array?: ArrayLike<number>; data?: { array: ArrayLike<number> } } | null, out: { bytes: number }): void {
+function addArray(
+  attribute: { array?: ArrayLike<number>; count: number; itemSize: number; data?: { array: ArrayLike<number> } } | null,
+  out: { bytes: number },
+): void {
+  // (the ground is on the graphics card alone: four bytes a number)
+  if (attribute && !attribute.data && !attribute.array) return void (out.bytes += attribute.count * attribute.itemSize * 4)
   const array = (attribute?.data?.array ?? attribute?.array) as ArrayBufferView | undefined
   if (!array || seenArrays.has(array)) return
   seenArrays.add(array)
