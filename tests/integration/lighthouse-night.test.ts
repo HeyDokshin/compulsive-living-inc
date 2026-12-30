@@ -106,6 +106,66 @@ describe('the night of the lighthouse', () => {
     60_000,
   )
 
+  // (on these the cape is a cell or two wide at the door)
+  it.each([13, 23, 45, 56, 606, 5001, 5017])(
+    'finds a place for everybody on a narrow cape (island %i)',
+    async (seed) => {
+      const g = await evening(seed, 16)
+      await begin(g)
+      const places = [...bodies(g), ...having(g, 'visitor').filter((e) => e.visitor!.id !== 'osya'), playerOf(g)].map(cell)
+      expect(places).toHaveLength(16 + 2 + 1)
+      expect(new Set(places).size).toBe(places.length)
+      for (const c of places) {
+        const [x, z] = c.split(',').map(Number) as [number, number]
+        expect(g.walk.stand(x, z)).not.toBeNull()
+      }
+      service(g, 'scenes:play').skip()
+      expect(await until(g, () => credits(g), false)).toBe(true)
+    },
+    60_000,
+  )
+
+  it('stands still behind the menu', async () => {
+    const g = await evening(5, 2)
+    await begin(g)
+    const osya = having(g, 'visitor').find((e) => e.visitor!.id === 'osya')!
+    const at = { ...osya.transform! }
+    // (out at sea and unseen till the boat sets off)
+    expect(await until(g, () => osya.transform!.x !== at.x)).toBe(true)
+    const was = { ...osya.transform! }
+    g.ui.open('lighthouse:credits')
+    for (let i = 0; i < 40; i++) await step(g, false)
+    expect(osya.transform).toEqual(was)
+    g.ui.close()
+    await step(g, false)
+    expect(osya.transform).not.toEqual(was)
+  }, 60_000)
+
+  it('goes on past midnight, and without a neighbour who moves away then', async () => {
+    const g = await evening(11, 4)
+    await begin(g)
+    for (let i = 0; i < 10; i++) await step(g)
+    const gone = bond(g).ids()[0]!
+    command(g, 'villagers', 'leave', gone)
+    g.days(1)
+    expect(bond(g).ids()).not.toContain(gone)
+    expect(await until(g, () => credits(g))).toBe(true)
+    expect(been(g)).toBe(true)
+  }, 60_000)
+
+  it('does not count when it breaks, and gives everything back', async () => {
+    const g = await evening(5, 2)
+    const scenes = service(g, 'scenes:play')
+    vi.spyOn(scenes, 'play').mockRejectedValueOnce(new Error('a broken scene'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    action(g, 'lighthouse:night').run({ actor: playerOf(g), target: tower(g) } as never)
+    await until(g, () => g.ui.holds.list().length > 0, false)
+    expect(await until(g, () => g.ui.holds.list().length === 0, false)).toBe(true)
+    expect(been(g)).toBe(false)
+    expect(left(g)).toEqual({ efims: 0, osya: 0, held: [] })
+    expect(canBegin(g)).toBe(true)
+  }, 60_000)
+
   it('gives a neighbour who speaks a name and a voice of their own, and what they promised to bring', async () => {
     const g = await evening(606, 10)
     await begin(g)

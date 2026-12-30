@@ -42,7 +42,8 @@ describe('places to stand', () => {
   })
   it('have an arm’s length between them while there is room', () => {
     const got = standing(cells, hub, [WIDE.door, hub], [], 5)
-    for (const a of got) for (const b of got) if (a !== b) expect(Math.abs(a.x - b.x) + Math.abs(a.z - b.z)).toBeGreaterThan(1)
+    const apart = got.flatMap((a, i) => got.slice(i + 1).map((b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z)))
+    expect(Math.min(...apart)).toBeGreaterThan(1)
   })
   it('on a cape a cell wide are on its way, and as many as there are', () => {
     const line = around(NARROW.door, NARROW.stand, 8)

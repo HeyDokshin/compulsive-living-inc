@@ -45,6 +45,8 @@ export const Night = z
         ashore: z.object({ rise: z.number(), pace: z.number(), lift: z.number() }).default({ rise: 0.7, pace: 1.5, lift: 0.3 }),
       })
       .prefault({}),
+    /** Where no mist hides what is far (Low), all of the island behind would be drawn: nearer (times), and more from above (degrees). */
+    plain: z.object({ zoom: z.number().positive(), pitch: z.number() }).default({ zoom: 1.3, pitch: 16 }),
     /** Everybody; the same in the dark; the lamp; the boat (from behind it, round by `yaw`); Efim on the shore; the last one. */
     shots: z
       .object({

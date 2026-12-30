@@ -14,18 +14,26 @@ const VEIL = `
 .cl-night-dusk[data-on] { opacity: 1; }
 /* (the glass of what is said shows the dusk behind it: dark words want a paler one) */
 .cl-ui:has(.cl-night-dusk[data-on]) .cl-scene .cl-dialogue { background: rgba(250, 246, 255, .84); }
-.cl-night-dark { position: absolute; inset: 0; background: #0b0910; pointer-events: none; animation: cl-night-out .9s ease-in both; }
-.cl-night-dark[data-in] { animation: cl-night-in .45s ease-out both; }
+/* (as it is without the fades: with motion reduced there are none) */
+.cl-night-dark { position: absolute; inset: 0; background: #0b0910; pointer-events: none; opacity: 0; animation: cl-night-out .9s ease-in; }
+.cl-night-dark[data-in] { opacity: 1; animation: cl-night-in .45s ease-out; }
 @keyframes cl-night-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes cl-night-out { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+@keyframes cl-night-out { from { opacity: 1; } to { opacity: 0; } }
 `
-/** The first night of this page has begun: nothing of it is on the screen before. */
-let shown = false
-
-export function Dark({ veil, running, lights }: { veil: Signal<'in' | 'out'>; running: Signal<boolean>; lights: Signal<Lights | null> }) {
+/** `begun`: a night has been begun since the game was opened (nothing of it is on the screen before). */
+export function Dark({
+  veil,
+  running,
+  begun,
+  lights,
+}: {
+  veil: Signal<'in' | 'out'>
+  running: Signal<boolean>
+  begun: Signal<boolean>
+  lights: Signal<Lights | null>
+}) {
   const on = veil.value === 'in'
-  if (!running.value && !shown) return null
-  shown = true
+  if (!begun.value) return null
   return (
     <>
       <style>{VEIL}</style>

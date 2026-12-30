@@ -10,7 +10,7 @@ export interface Point {
 
 const RAD = 180 / Math.PI
 
-export function setupFilm(api: PluginApi, shots: NightCfg['shots']) {
+export function setupFilm(api: PluginApi, { shots, plain }: Pick<NightCfg, 'shots' | 'plain'>) {
   let take: CameraShot | null = null
   let name: ShotName = 'crowd'
   /** Where it looks now (false: as before), and round what way the picture is turned (degrees; 0: from the south). */
@@ -43,8 +43,9 @@ export function setupFilm(api: PluginApi, shots: NightCfg['shots']) {
       take.target.y += (at.y - take.target.y) * k
       take.target.z += (at.z - take.target.z) * k
       take.yaw += (((((s.yaw + round - take.yaw) % 360) + 540) % 360) - 180) * k
-      take.pitch += (s.pitch - take.pitch) * k
-      take.zoom *= Math.pow(s.zoom / take.zoom, k)
+      const bare = !api.render.weather.drawsMist
+      take.pitch += (s.pitch + (bare ? plain.pitch : 0) - take.pitch) * k
+      take.zoom *= Math.pow((s.zoom * (bare ? plain.zoom : 1)) / take.zoom, k)
     },
   })
   return {

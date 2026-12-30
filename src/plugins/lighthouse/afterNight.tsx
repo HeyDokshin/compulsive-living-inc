@@ -63,7 +63,7 @@ export function setupAfterNight(api: PluginApi, d: Deps) {
   const due = () => d.now() === NIGHT && d.evening() && outdoors()
   const gathering = setupGathering(api, { cfg: d.cfg.night, due, evening: d.evening, tower })
   const night = setupNight(api, { ...d, tower, gathering, efim, beam, lights, been: d.held, credits: credits.open })
-  api.ui.slot('screen', () => <Dark veil={night.veil} running={night.running} lights={lights} />, { order: -1 })
+  api.ui.slot('screen', () => <Dark veil={night.veil} running={night.running} begun={night.begun} lights={lights} />, { order: -1 })
 
   // at the tower: the night begins when the player says so; after it, one may see it again
   const at = { entity: 'lighthouse', priority: 56, anim: 'none' } as const
@@ -76,5 +76,5 @@ export function setupAfterNight(api: PluginApi, d: Deps) {
     when: () => been() && d.evening() && outdoors() && !!api.services.find('scenes:play'),
     run: () => void night.start(true),
   })
-  return { settle: efim.settle, credits: credits.open, been }
+  return { settle: efim.settle, credits: () => credits.open(), been }
 }

@@ -42,18 +42,19 @@ interface Deps {
   chime(notes: number[]): void
   /** The night has been: the quest is done, if it was still to do. */
   been(): void
-  credits(): void
+  credits(after: boolean): void
 }
 
 export function setupNight(api: PluginApi, d: Deps) {
   const cfg = d.cfg.night
   const bond = () => api.services.find('villagers:bond')
   const people = () => api.services.find('visitors:people')
-  const film = setupFilm(api, cfg.shots)
+  const film = setupFilm(api, cfg)
   const ferry = setupFerry(api, cfg)
   /** The dark over the picture while everybody is put in their places: coming, or going. */
   const veil = signal<'in' | 'out'>('out')
   const running = signal(false)
+  const begun = signal(false)
   /** What is waited for; let go of all at once when the scene is over. */
   const waits = new Set<{ until: (dt: number) => boolean; done: () => void }>()
   const until = (test: (dt: number) => boolean) => new Promise<void>((done) => void waits.add({ until: test, done }))
@@ -239,7 +240,7 @@ export function setupNight(api: PluginApi, d: Deps) {
     if (running.value) return
     const scenes = api.services.find('scenes:play')
     const give = api.control.hold('lighthouse:night', { controls: true, hideHud: true })
-    running.value = true
+    running.value = begun.value = true
     let how: string = 'failed'
     let here: string[] = []
     try {
@@ -272,8 +273,8 @@ export function setupNight(api: PluginApi, d: Deps) {
       void api.save.saveNow()
     }
     d.gathering.linger()
-    d.credits()
+    d.credits(!again)
   }
 
-  return { start, running, veil }
+  return { start, running, begun, veil }
 }

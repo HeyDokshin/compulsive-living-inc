@@ -8,6 +8,8 @@ import type { Saved } from './defs'
 import { tunePlayer } from './nightTune'
 
 const WINDOW = 'lighthouse:credits'
+/** Seconds the reward's toasts have the screen to themselves. */
+const LATE = 3.4
 /** So many guests fit a phone's screen when the pages are turned by hand. */
 const GUESTS = 4
 
@@ -15,6 +17,9 @@ const CSS = `
 .cl-credits { position: fixed; inset: 0; overflow: hidden; color: #fff; font: 700 18px/1.45 var(--ui-font); text-align: center;
   background: linear-gradient(rgba(14, 12, 30, .78), rgba(14, 12, 30, .62) 45%, rgba(14, 12, 30, .82)); text-shadow: 0 1px 10px rgba(10, 8, 24, .7); animation: cl-credits-in 1.2s ease-out both; }
 @keyframes cl-credits-in { from { opacity: 0; } }
+/* right after the night: what it has given is said first, in the toasts */
+.cl-credits[data-late] :is(.cl-credits-roll, .cl-credits-foot) { animation-delay: ${LATE}s; }
+.cl-credits[data-late] .cl-credits-page:first-child { animation: cl-credits-in 1.4s ${LATE}s both; }
 .cl-credits-roll { position: absolute; left: 0; right: 0; top: 0; animation: cl-credits-roll linear 3s both; }
 @keyframes cl-credits-roll { from { top: 0; transform: none; } to { top: 100%; transform: translateY(-100%); } }
 .cl-credits-page { box-sizing: border-box; min-height: calc(62 * var(--ui-vh)); padding: 28px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
@@ -101,8 +106,8 @@ function PageView({ api, page }: { api: PluginApi; page: Page }) {
   }
 }
 
-/** `still`: turned by hand, a page at a time. */
-export function Credits({ api, pages, still, close }: { api: PluginApi; pages: readonly Page[]; still: boolean; close: () => void }) {
+/** `still`: turned by hand, a page at a time. `late`: they begin once the night's reward has been read. */
+export function Credits({ api, pages, still, late, close }: { api: PluginApi; pages: readonly Page[]; still: boolean; late: boolean; close: () => void }) {
   const [at, setAt] = useState(0)
   const last = at >= pages.length - 1
   const seconds = pages.reduce((n, p) => n + secondsOf(p), 0)
@@ -112,7 +117,7 @@ export function Credits({ api, pages, still, close }: { api: PluginApi; pages: r
     </section>
   )
   return (
-    <div class="cl-credits">
+    <div class="cl-credits" data-late={(late && at === 0) || undefined}>
       <style>{CSS}</style>
       {still ? (
         page(pages[at]!, at)
@@ -123,9 +128,7 @@ export function Credits({ api, pages, still, close }: { api: PluginApi; pages: r
       )}
       <div class="cl-credits-foot">
         {still && !last && <ui.Button onClick={() => setAt(at + 1)}>{t('lh.credits.next')}</ui.Button>}
-        <ui.Button secondary={still && !last} onClick={close}>
-          {t('lh.credits.close')}
-        </ui.Button>
+        <ui.Button onClick={close}>{t('lh.credits.close')}</ui.Button>
       </div>
     </div>
   )
@@ -174,8 +177,9 @@ export function setupCredits(api: PluginApi, d: { state: Signal<Saved>; author: 
   function Told() {
     const still = useMemo(reduced, [])
     const all = useMemo(() => pages(still), [])
-    return <Credits api={api} pages={all} still={still} close={() => api.ui.close()} />
+    return <Credits api={api} pages={all} still={still} late={late} close={() => api.ui.close()} />
   }
+  let late = false
   let give: (() => void) | null = null
   const over = () => {
     give?.()
@@ -186,8 +190,10 @@ export function setupCredits(api: PluginApi, d: { state: Signal<Saved>; author: 
   const play = tunePlayer(api.audio)
   api.systems.add({ id: 'creditsTune', phase: 'frame', run: () => play(give !== null) })
   return {
-    open(): void {
+    /** `after`: the night has only just been. */
+    open(after = false): void {
       over()
+      late = after
       const music = api.services.find('ambience:music')?.hush()
       const hud = api.control.hold(WINDOW, { controls: true, hideHud: true })
       give = () => {
