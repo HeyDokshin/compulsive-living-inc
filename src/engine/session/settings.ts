@@ -118,6 +118,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.lodDistance': 18,
     'render.vegetation.density': 1.25,
     'render.vegetation.grass': 2.5,
+    'render.vegetation.fine': true,
     'render.vegetation.leaves.share': 1,
     'render.lamps.lights': 4,
     'render.lamps.island': 4,
@@ -173,6 +174,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.lodDistance': 18,
     'render.vegetation.density': 1,
     'render.vegetation.grass': 1,
+    'render.vegetation.fine': true,
     'render.vegetation.leaves.share': 1,
     'render.lamps.lights': 4,
     'render.lamps.island': 4,
@@ -228,6 +230,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.lodDistance': 12,
     'render.vegetation.density': 0.6,
     'render.vegetation.grass': 1,
+    'render.vegetation.fine': false,
     'render.vegetation.leaves.share': 0.35,
     'render.lamps.lights': 2,
     'render.lamps.island': 2,
@@ -286,6 +289,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     // characters stay round with drawn faces; no fur shells or weave, block close-ups up to 64 texels
     'render.vegetation.density': 0.3,
     'render.vegetation.grass': 1,
+    'render.vegetation.fine': false,
     'render.vegetation.leaves.share': 0,
     'render.lamps.lights': 0,
     // no lamp lights in rooms (their pools are painted), but the street is lit: a few numbers the ground reads at night
@@ -544,10 +548,13 @@ function store(s: UserSettings): void {
 /** Push settings into the engine config (live). */
 export function applyUserSettings(game: Game, s = loadUserSettings()): void {
   try {
-    const level = resolveQuality(s, deviceInfo(game))
+    const device = deviceInfo(game)
+    const level = resolveQuality(s, device)
     game.config.setMany('engine', {
       ...effectiveValues(level, s.graphics ?? {}),
       ...GLASS_LOOKS[s.glass],
+      // (a phone has neither the memory for them nor a screen to see them on)
+      ...(device.touch ? { 'render.vegetation.fine': false, 'render.picturesKept': 60 } : {}),
       'fx.dynamic.enabled': s.dynamicResolution,
       'audio.master': s.master,
       'audio.sfx': s.sfx,

@@ -3,6 +3,7 @@ import type { BlockDef } from '../types'
 import type { BlockPalette } from '../world/BlockPalette'
 import { KIND_AIR, KIND_OPAQUE, KIND_TRANSPARENT, type BlockTable } from '../world/mesher/mesher'
 import { mulberry32 } from '../util/random'
+import { hashText } from '../util/hashText'
 import { BUILTIN_PATTERNS, MISSING_PATTERN, TILE, shade, type PatternContext, type PatternFn, type TextureDef } from './textures'
 import { createLogger } from '../util/log'
 
@@ -134,7 +135,7 @@ export class BlockAtlas {
       let def: Pick<TextureDef, 'pattern' | 'colors' | 'seed' | 'params'> | undefined = textures(id)
       if (!def && id.startsWith('auto:')) {
         const b = blockById.get(id.slice(5))
-        def = { pattern: 'noise', colors: [b?.color ?? '#ff00ff'], seed: hash(id), params: {} }
+        def = { pattern: 'noise', colors: [b?.color ?? '#ff00ff'], seed: hashText(id), params: {} }
       }
       if (!def && id !== 'missing') log.warn(`unknown texture "${id}" (shown as missing)`)
       const fn = id === 'missing' || !def ? MISSING_PATTERN : this.patterns.get(def.pattern)
@@ -305,10 +306,4 @@ export function roundColors(table: BlockTable, blocks: BlockDef[], palette: Bloc
     if (b < MAX_DETAIL_SLOTS && count) variants.set([first, count], b * 2)
   }
   return { materials: slots, variants, looks, soaks, laid }
-}
-
-function hash(s: string): number {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
-  return h >>> 0
 }

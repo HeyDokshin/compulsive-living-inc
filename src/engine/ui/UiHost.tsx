@@ -14,6 +14,7 @@ import { cancelSlotDrag } from './slotDrag'
 import { goes, lookAction, PAD_OF, runAction, sheetActions, stepBack, yes } from './actions'
 import { Toasts } from './toasts'
 import { UiRoot } from './UiRoot'
+import type { VeilState } from './Veil'
 import { LEAVE_MS, type WindowDef } from './WindowLayer'
 import { type UiSlot } from './slots'
 
@@ -50,7 +51,7 @@ export class UiHost {
   /** Covers the whole screen (title): the HUD is hidden, windows don't open, game input is paused. */
   readonly cover = signal<{ component: ComponentType; onEscape?: () => void } | null>(null)
   /** A place is loading (a room, the island): the screen is veiled and game input waits. */
-  readonly loading = signal<{ title: string; icon: string; key: number; leaving: boolean; ms: number } | null>(null)
+  readonly loading = signal<VeilState | null>(null)
   /** The settings are waiting for a key to bind: keys do nothing else. */
   readonly keyCapture = signal(false)
   /** …or for a gamepad button: told which. */
@@ -93,7 +94,7 @@ export class UiHost {
     const root = this.root
     if (!root) return null
     if (this.keyboard.value) return root.querySelector('.cl-padkeys')
-    if (this.loading.value) return null
+    if (this.loading.value) return this.loading.value.asks ? root.querySelector('.cl-loading') : null
     if (this.cover.value) return root.querySelector('.cl-title .cl-sheet-stand') ?? root.querySelector('.cl-title')
     if (this.openId.value) return this.modalOpen.value ? root.querySelector('.cl-backdrop:not(.leaving) > *') : null
     return root.querySelector('[data-pad-layer]')
@@ -335,6 +336,8 @@ export class UiHost {
   /** Esc or A: out of the window, or the title's own way back. */
   back(): void {
     if (this.keyboard.value) return this.endTyping()
+    // (nothing opens under a closed veil)
+    if (this.loading.value && !this.cover.value) return
     if (this.cover.value) this.cover.value.onEscape?.()
     else if (this.openId.value) {
       if (stepBack() || this.openWindow?.onBack?.()) return
@@ -376,11 +379,24 @@ export class UiHost {
     return new Promise((resolve) => window.setTimeout(resolve, ms))
   }
 
+  /** The place did not come: the veil stays, says so, and offers what can be done. Which of them was chosen. */
+  askVeiled(text: string, choices: readonly string[]): Promise<number> {
+    return new Promise((resolve) => {
+      const l = this.loading.value
+      if (!l) return resolve(-1)
+      const choose = (n: number) => {
+        if (this.loading.value?.key === l.key) this.loading.value = { ...this.loading.value, asks: undefined }
+        resolve(n)
+      }
+      this.loading.value = { ...l, asks: { text, choices, choose } }
+    })
+  }
+
   /** The circle opens on the new place. */
   unveil(ms: number): void {
     const l = this.loading.value
     if (!l || l.leaving) return
-    this.loading.value = { ...l, leaving: true, ms }
+    this.loading.value = { ...l, asks: undefined, leaving: true, ms }
     window.setTimeout(() => {
       if (this.loading.value?.key === l.key) this.loading.value = null
     }, ms)

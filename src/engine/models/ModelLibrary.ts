@@ -8,15 +8,18 @@ import { weathered, disposeWeathered } from '../render/surfaceWeather'
 import { TINY_NO_SHADOW_PARTS } from '../render/lod'
 import type { ModelDef, RigDef } from './defs'
 import type { ModelBuild } from './thingMesh'
-import { sdfToVoxelModel } from './sdfBody'
 import { addShutters } from './shutters'
-import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelModel'
+import { defaultPivot, type VoxelModel } from './voxelModel'
+import { voxelModelOf, withoutFiles } from './voxelModelOf'
 import { createLogger } from '../util/log'
+import { hashText } from '../util/hashText'
+import { Loads } from './loads'
+import { Pictures } from './pictures'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { furAt } from './skinFur'
 import { leafShadow } from './leafMaterial'
-import { aFewAtATime, fishModel } from './fishMesh'
-import { insectModel, insectOnBones } from './insectMesh'
+import { aFewAtATime } from './fishMesh'
+import { insectOnBones } from './insectMesh'
 import { MeshLibrary, type MeshModel } from './MeshLibrary'
 import { addStill, shadedMesh, sortedMesh, type StillThing } from './still'
 import { paintKey } from './paintMaterial'
@@ -24,9 +27,9 @@ import { drawTogether, type TogetherThing } from './together'
 import type { DrawingDef } from './drawings'
 import { CutModels } from './CutModels'
 import { FaceAtlas } from './FaceAtlas'
-import { madeModel, MadeModels, type MadePiece } from './MadeModels'
+import { MadeModels, type MadePiece } from './MadeModels'
 import { ModelFabrics } from './ModelFabrics'
-import { ModelGeometries, plantModel } from './ModelGeometries'
+import { aboutPivot, ModelGeometries } from './ModelGeometries'
 import { ModelMaterials } from './ModelMaterials'
 import { ModelSpots } from './modelSpots'
 import { chimneysFor, lampsFor, leafKey, placeMatrices, resolveColors } from './modelGeometry'
@@ -53,7 +56,7 @@ export class ModelLibrary {
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
 
   /** Still glTF things (`mesh` on a model). */
-  private meshes: MeshLibrary
+  readonly meshes: MeshLibrary
   private meshModels = new Map<string, MeshModel>()
   /** Skinned glTF characters (`skin` on a rig's model). */
   readonly skinned: SkinnedLibrary
@@ -89,11 +92,10 @@ export class ModelLibrary {
     this.materials = new ModelMaterials(uniforms, this.fabric, this.meshModels, this.atlas)
     this.made = new MadeModels(this, this.geometries, this.materials, this.atlas)
     this.round = new RoundParts(uniforms, this, this.geometries, this.fabric, this.materials.byLook)
-    this.skinned = new SkinnedLibrary(uniforms, models)
-    this.meshes = new MeshLibrary(uniforms, models)
+    this.skinned = new SkinnedLibrary(uniforms, models, this.loads, this.pictures)
+    this.meshes = new MeshLibrary(uniforms, models, this.pictures)
   }
 
-  /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
   private built = ''
   /**
    * The models or rigs were registered again: forget what was built from them, unless they are what they were
@@ -102,13 +104,15 @@ export class ModelLibrary {
    * `files` tells a new set of files apart: one may have changed behind the same address. False: nothing changed.
    */
   refresh(files: number): boolean {
-    const now = `${files}|${JSON.stringify(this.models.all())}|${JSON.stringify(this.rigs.all())}|${JSON.stringify(this.drawn?.all() ?? [])}`
+    // (told by its number: the text itself is megabytes)
+    const now = [files, ...[this.models, this.rigs, this.drawn].map((r) => hashText(JSON.stringify(r?.all() ?? [], withoutFiles)))].join('|')
     if (now === this.built) return false
     this.built = now
     this.clear()
     return true
   }
 
+  /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
   clear(): void {
     this.geometries.clear()
     this.round.clear()
@@ -116,11 +120,8 @@ export class ModelLibrary {
     this.cut.clear()
     this.atlas.clear()
     this.materials.clear()
-    for (const mm of this.meshModels.values()) {
-      disposeWeathered(mm.material)
-      mm.geometry.dispose()
-      mm.lod?.dispose()
-    }
+    for (const mm of this.meshModels.values()) for (const own of [mm.geometry, mm.lod]) own?.dispose()
+    for (const mm of this.meshModels.values()) disposeWeathered(mm.material)
     this.parsed.clear()
     this.ready.clear()
     this.skinned.clear()
@@ -411,9 +412,13 @@ export class ModelLibrary {
     )
   }
 
-  /** Done when every model asked for so far has loaded (or failed to). */
+  /** Models and characters on their way: `pending` of them are still to come, `done` have (or failed to). */
+  readonly loads = new Loads()
+  readonly pictures = new Pictures(this.loads)
+
+  /** Done when every model and character asked for so far has loaded (or failed to). */
   async settled(): Promise<void> {
-    await Promise.all(this.parsed.values())
+    await Promise.all([...this.parsed.values(), this.skinned.settled()])
   }
 
   /** Its size and where it is drawn from, counted from its least corner (voxels). */
@@ -430,9 +435,9 @@ export class ModelLibrary {
     const got = await this.getModel(id)
     const own = this.meshModels.get(id)
     if (!got || !own) return null
-    const [x, y, z] = got.def.pivot ?? defaultPivot(got.model)
+    const pivot = got.def.pivot ?? defaultPivot(got.model)
     const s = got.def.scale
-    const placed = (g: BufferGeometry) => g.clone().translate(-x, -y, -z).scale(s, s, s)
+    const placed = (g: BufferGeometry) => aboutPivot(g, pivot, true).scale(s, s, s)
     return { geometry: placed((light && own.lod) || own.geometry), far: !light && own.lod ? placed(own.lod) : null, map: own.map }
   }
 
@@ -462,34 +467,27 @@ export class ModelLibrary {
   }
 
   private load(id: string, def: ModelDef): Promise<VoxelModel | null> {
-    let p = this.parsed.get(id)
-    if (!p) {
-      p = (async () => {
-        try {
-          if (def.mesh) {
-            const m = await this.meshes.load(def.mesh)
-            this.meshModels.set(id, m)
-            // no voxels: only how big it is
-            return { size: m.size, voxels: new Uint8Array(0), colors: [''] }
-          }
-          if (def.made) return madeModel(def)
-          if (def.insect) return insectModel(def.insect, def.palette)
-          if (def.fish) return fishModel(def.fish, def.palette)
-          if (def.layers) return parseLayers(def.layers, def.palette)
-          if (def.plant) return plantModel(def)
-          if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
-          if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `made`, `insect`, `fish`, `layers`, `plant`, `sdf`, `mesh` or `url`')
-        } catch (e) {
-          log.error(`model "${id}":`, e)
-          return null
-        }
-      })().then((m) => {
-        this.ready.set(id, m)
-        return m
-      })
-      this.parsed.set(id, p)
-    }
+    const known = this.parsed.get(id)
+    if (known) return known
+    const come: Promise<MeshModel | { voxels: VoxelModel }> = def.mesh ? this.meshes.load(def.mesh) : voxelModelOf(def).then((voxels) => ({ voxels }))
+    const p: Promise<VoxelModel | null> = this.loads.track(come).then(
+      (m) => {
+        // (the library was cleared meanwhile: this one is of the old content, and whoever asked gets the new one)
+        const now = this.parsed.get(id)
+        if (now && now !== p) return now
+        if ('geometry' in m) this.meshModels.set(id, m)
+        // (a mesh has no voxels: only how big it is)
+        const model = 'geometry' in m ? { size: m.size, voxels: new Uint8Array(0), colors: [''] } : m.voxels
+        this.ready.set(id, model)
+        return model
+      },
+      (e: unknown) => {
+        log.error(`model "${id}":`, e)
+        this.ready.set(id, null)
+        return null
+      },
+    )
+    this.parsed.set(id, p)
     return p
   }
 

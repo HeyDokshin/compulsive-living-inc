@@ -82,6 +82,7 @@ export class MeadowView {
   private packs = new Map<Kind | 'weed', Variant[]>()
   private packLooks = new Map<Kind | 'weed', KindLook>()
   private packKey = ''
+  private packTurn = 0
   private weeds: Weeds
 
   constructor(
@@ -224,8 +225,8 @@ export class MeadowView {
     }
   }
 
-  /** The models plants look like, if the config's lists changed or the content with them came (it loads after the plugins start). */
-  loadPacks(): void {
+  /** The models plants look like, if the config's lists changed or the content with them came (it loads after the plugins start); `anew`: the models themselves are others now. */
+  loadPacks(anew = false): void {
     const c = this.cfg
     const lists: Array<[Kind | 'weed', string[]]> = [
       [Kind.Bush, c.bushes.models],
@@ -238,8 +239,9 @@ export class MeadowView {
     const light = this.api.render.vegetationDensity < c.lightBelow
     const { single, mates, mate, half } = c.lily
     const key = JSON.stringify([light, lists, single, mates, mate, half])
-    if (key === this.packKey) return
+    if (key === this.packKey && !anew) return
     this.packKey = key
+    const turn = ++this.packTurn
     const load = async (k: Kind | 'weed', id: string) => {
       const parts = await this.api.render.models.meshParts(id, light)
       if (!parts || k !== Kind.Lily || !single.includes(id) || !models.has(mate)) return parts
@@ -247,7 +249,7 @@ export class MeadowView {
       return leaf ? { ...parts, geometry: withLeaves(this.T, parts.geometry, leaf.geometry, mates, half) } : parts
     }
     void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => load(k, id)))] as const)).then((all) => {
-      if (key !== this.packKey) return
+      if (turn !== this.packTurn) return
       this.clear()
       this.weeds.clear()
       this.clearPacks()

@@ -197,7 +197,9 @@ export class SessionManager {
         this.game.title.show('main', t('Не получилось загрузить сохранение — оно осталось нетронутым.'))
       }
       // (loaded from the menu of the game, or with no title at all: nothing else begins it)
-      if (!this.game.title.visible.value) this.begin()
+      if (this.game.title.visible.value) return
+      this.begin()
+      this.game.events.emit('place:opened', { id: this.game.interiors.current })
     })
   }
 

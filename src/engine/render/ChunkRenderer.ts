@@ -26,6 +26,7 @@ import { LAND_PAD, type LandParams } from '../world/land/landMesher'
 import type { BlockAtlas } from './BlockAtlas'
 import { createTerrainMaterial, createWaterMaterial } from './terrainMaterial'
 import { createVoxelMaterial } from './voxelMaterial'
+import { letGoOnceUploaded } from './letGo'
 
 interface ChunkMeshes {
   opaque?: Mesh
@@ -359,6 +360,7 @@ export class ChunkRenderer {
     geo.setAttribute('color', new BufferAttribute(buf.color, 3))
     geo.setIndex(new BufferAttribute(buf.index, 1))
     geo.computeBoundingSphere()
+    for (const a of [geo.index!, ...Object.values(geo.attributes)]) letGoOnceUploaded(a as BufferAttribute)
     const mesh = new Mesh(geo, mat)
     mesh.position.set(this.world.originX + cx * 16, 0, this.world.originZ + cz * 16)
     mesh.visible = this.isVisible(cx, cz)
@@ -440,6 +442,8 @@ export async function waitForTerrain(
   chunks: Pick<ChunkRenderer, 'terrainReady' | 'retryFailed' | 'recoverStalled' | 'meshedCount' | 'pending'>,
   maxWait: number,
   pathReady: () => boolean = () => true,
+  /** False: nobody waits for it any more, and neither does this. */
+  wanted: () => boolean = () => true,
 ): Promise<boolean> {
   const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
   chunks.retryFailed()
@@ -452,6 +456,7 @@ export async function waitForTerrain(
   let ready = false
   for (;;) {
     const now = await frame()
+    if (!wanted()) return false
     // A shader compile can occupy almost the whole interval. Worker messages
     // cannot be handled while the main thread is busy. Discount only the single
     // longest frame so sustained slow frames still trigger bounded recovery.

@@ -135,7 +135,14 @@ export class Game extends GameCore {
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.renderer.picker.meant = (hit, passed) => this.hooks.run('world:pick', hit, { passed })
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.ground.stand)
-    this.input.attach(this.renderer.renderer.domElement)
+    const canvas = this.renderer.renderer.domElement
+    this.input.attach(canvas)
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.modelLibrary.pictures.readAgain()
+      // (nobody kept what the ground was drawn from)
+      this.renderer.island.reset()
+      if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.reset()
+    })
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
     this.materialTextures = new MaterialTextures(this.materials, () => this.renderer.maxAnisotropy)
@@ -261,6 +268,7 @@ export class Game extends GameCore {
     this.mods.guard(false)
     this.events.emit('engine:started', {})
     log.info(`ready: ${this.plugins.loadedIds().length} plugins, ${this.entities.world.entities.length} entities`)
+    await this.title.backdrop() // (whoever started the game keeps it covered till then)
   }
 
   /**
@@ -399,7 +407,10 @@ export class Game extends GameCore {
     this.modelsScheduled = true
     setTimeout(() => {
       this.modelsScheduled = false
-      if (this.modelLibrary.refresh(this.content.filesVersion)) this.icons.clear()
+      if (this.modelLibrary.refresh(this.content.filesVersion)) {
+        this.icons.clear()
+        this.events.emit('models:changed', {})
+      }
       this.portraits.forget()
       this.renderer.entityRenderer.rebuildAll()
     })

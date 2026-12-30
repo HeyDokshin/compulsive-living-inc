@@ -91,8 +91,7 @@ export class ModelGeometries {
       const key = `${id}|mesh|${pivot.join(',')}`
       let geo = this.cache.get(key)
       if (!geo) {
-        geo = own.geometry.clone().translate(-pivot[0], -pivot[1], -pivot[2])
-        geo.userData.shared = true
+        geo = aboutPivot(own.geometry, pivot)
         this.cache.set(key, geo)
       }
       return { geo, key }
@@ -227,8 +226,7 @@ export class ModelGeometries {
       const key = `${baseKey}|lod`
       let geo = this.cache.get(key)
       if (!geo) {
-        geo = far.clone().translate(-pivot[0], -pivot[1], -pivot[2])
-        geo.userData.shared = true
+        geo = aboutPivot(far, pivot)
         this.cache.set(key, geo)
       }
       return { geo, key }
@@ -283,4 +281,20 @@ export class ModelGeometries {
 function setRims(geo: BufferGeometry, rims: number[]): void {
   const Attribute = rims.every((d) => d <= 255) ? Uint8BufferAttribute : Float32BufferAttribute
   geo.setAttribute('rimDistance', new Attribute(rims, 4))
+}
+
+/** Which point of a glTF thing its shape stands on now (it comes with its least corner there). */
+const standsOn = new WeakMap<BufferGeometry, readonly [number, number, number]>()
+
+/**
+ * A glTF thing about its pivot. The first who asks gets the shape itself, moved: nearly everything is drawn about one
+ * pivot, and a second copy of a wood is tens of megabytes. Whoever wants another pivot, or a shape of their `own`, gets a copy.
+ */
+export function aboutPivot(shape: BufferGeometry, pivot: readonly [number, number, number], own = false): BufferGeometry {
+  const at = standsOn.get(shape)
+  const [x, y, z] = at ?? [0, 0, 0]
+  if (!own && at && x === pivot[0] && y === pivot[1] && z === pivot[2]) return shape
+  if (own || at) return shape.clone().translate(x - pivot[0], y - pivot[1], z - pivot[2])
+  standsOn.set(shape, [...pivot])
+  return shape.translate(-pivot[0], -pivot[1], -pivot[2])
 }

@@ -20,6 +20,7 @@ import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { LeavingViews } from './LeavingViews'
+import { StandIns } from './StandIns'
 import { HiddenHead } from './ownHead'
 import { Sightline } from './Sightline'
 import { stylize } from './style'
@@ -49,6 +50,7 @@ export class EntityRenderer {
   /** Characters show through what hides them. */
   readonly ghosts: Ghosts
   private models: ReturnType<typeof modelQuery>
+  private players: ReturnType<typeof playerQuery>
   private placed: ReturnType<typeof placedQuery>
   private walkers: ReturnType<typeof walkerQuery>
   private blobs: BlobBatch
@@ -64,7 +66,9 @@ export class EntityRenderer {
     public world: VoxelWorld,
   ) {
     this.ghosts = new Ghosts(uniforms)
+    this.standIns = new StandIns(entities.world)
     this.models = modelQuery(entities)
+    this.players = playerQuery(entities)
     this.placed = placedQuery(entities)
     this.walkers = walkerQuery(entities)
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
@@ -137,6 +141,7 @@ export class EntityRenderer {
   /** Views growing in: view → seconds since it appeared. */
   private arriving = new Map<Object3D, number>()
   private leaving = new LeavingViews(disposeView)
+  private readonly standIns: StandIns
   /** Who takes a thing that goes (`leaveTo`). */
   private leavingTo = new WeakMap<Entity, Entity>()
   private born: Object3D[] = []
@@ -203,6 +208,22 @@ export class EntityRenderer {
     return spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
   }
 
+  /** How near to the player and to where the camera looks things are built before they come into the picture (blocks). */
+  reach = Infinity
+
+  /** Where the players are this frame: x, z of each in turn. */
+  private readonly stood: number[] = []
+
+  /** Is it to be built, or to stay so? What is built stays a little further than it takes to build it. */
+  private wanted(e: Entity, { x, y, z }: { x: number; y: number; z: number }): boolean {
+    if (!this.visibleAt(x, z)) return false
+    const wide = e.view ? 1.25 : 1
+    const reach = this.reach * wide
+    if (Math.hypot(x - this.focusX, z - this.focusZ) < reach) return true
+    for (let i = 0; i < this.stood.length; i += 2) if (Math.hypot(x - this.stood[i]!, z - this.stood[i + 1]!) < reach) return true
+    return this.inView(x, y, z, AHEAD * wide)
+  }
+
   render(ctx: TickContext): void {
     this.frame++
     const a = ctx.alpha
@@ -212,11 +233,20 @@ export class EntityRenderer {
     const off = this.offsets
     const maxFur = this.library.currentFurShells
     const rich = lodReach(this.lodDistance, this.pointsPerBlock, this.lodPoints.none, this.lodPoints.full)
+    this.stood.length = 0
+    for (const { transform: at } of this.players) this.stood.push(at.x, at.z)
     this.batches.begin()
     this.blobs.begin()
     for (const e of this.models) {
       const spec = e.model
       const batched = this.batched(spec) && !this.turns.has(e)
+      if (!batched && e.transform && !this.wanted(e, e.transform)) {
+        // (it was here already when it is built in the end: it does not grow)
+        this.seen.add(e)
+        // (who is far away is let go of: whole files are theirs alone)
+        if (e.view?.userData.skinned) this.refresh(e)
+        if (!e.view) continue
+      }
       if (!e.view && !batched) {
         const view = this.create(spec, this.turns.of(e))
         this.scene.add(view)
@@ -346,6 +376,8 @@ export class EntityRenderer {
     this.animate(ctx.dt)
     this.heads.hide(this.headless)
     for (const fn of this.posed) fn(ctx.dt)
+    this.library.pictures.drawn(ctx.dt)
+    this.library.skinned.drawn(ctx.dt)
   }
 
   /** Where the ball, standing at (x, y, z) turned by `rotY`, is to be drawn. */
@@ -377,6 +409,7 @@ export class EntityRenderer {
       } else this.arriving.set(view, t + dt)
     }
     this.leaving.advance(dt)
+    this.standIns.advance()
   }
 
   /**
@@ -444,12 +477,16 @@ export class EntityRenderer {
     this.entities.world.removeComponent(e, 'view')
   }
 
-  /** Recreate every view (models or rigs changed). */
-  rebuildAll(): void {
+  /** Recreate every view (models or rigs changed). `seen`: only their look did, and characters are drawn as they were till the new one has come. */
+  rebuildAll(seen = false): void {
     this.farMeshes = new WeakMap()
+    if (!seen) this.standIns.clear()
     for (const e of [...this.entities.world.with('view')]) {
-      e.view.removeFromParent()
-      disposeView(e.view)
+      if (seen && e.view.visible && e.view.userData.skinned && e.view.children.length) this.standIns.keep(e, e.view)
+      else {
+        e.view.removeFromParent()
+        disposeView(e.view)
+      }
       this.entities.world.removeComponent(e, 'view')
     }
     this.batches.clear()
@@ -510,6 +547,7 @@ export class EntityRenderer {
       this.entities.world.removeComponent(e, 'view')
     }
     this.leaving.dispose()
+    this.standIns.clear()
     this.forgetWaiting()
     this.waiting.removeFromParent()
     this.arriving.clear()
@@ -549,9 +587,13 @@ const SIGHT = 16
 /** Radius (blocks) an entity without a footprint takes up for culling: a tree with its canopy fits. */
 const DEFAULT_RADIUS = 3.5
 
+/** …and so far beyond the edge of the picture (blocks). */
+const AHEAD = 16
+
 const placedQuery = (entities: Entities) => entities.world.with('transform')
 const walkerQuery = (entities: Entities) => entities.world.with('biped', 'transform', 'view')
 const modelQuery = (entities: Entities) => entities.world.with('model')
+const playerQuery = (entities: Entities) => entities.world.with('player', 'transform')
 
 function neverCulled(o: Object3D): void {
   o.frustumCulled = false

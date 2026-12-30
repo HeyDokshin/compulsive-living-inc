@@ -10,6 +10,7 @@ import { NAV } from './focus'
 import { UI_SLOTS } from './slots'
 import { toastParts, type ToastEntry } from './toasts'
 import type { UiHost } from './UiHost'
+import { Loading } from './Veil'
 import { WindowLayer } from './WindowLayer'
 
 function HudSlots({ host }: { host: UiHost }) {
@@ -115,24 +116,5 @@ export function UiRoot({ host }: { host: UiHost }) {
       <LoadingLayer host={host} />
       <ToastLayer host={host} />
     </>
-  )
-}
-
-/** The loading veil: a circle closes over the screen, the place's name bobs in the middle, dots go round. */
-function Loading({ veil }: { veil: { title: string; icon: string; key: number; leaving: boolean; ms: number } }) {
-  return (
-    <div key={veil.key} class={`cl-loading${veil.leaving ? ' leaving' : ''}`} style={{ '--cl-veil-ms': `${veil.ms}ms` }} aria-live="polite">
-      <div class="cl-loading-card">
-        <div class="cl-loading-icon">
-          <AnyIcon value={veil.icon} size={76} />
-        </div>
-        <div class="cl-loading-title">{veil.title}</div>
-        <div class="cl-dots" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-      </div>
-    </div>
   )
 }

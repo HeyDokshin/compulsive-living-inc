@@ -1,24 +1,12 @@
 import type { SceneUniforms } from '../render/SceneUniforms'
-import {
-  Box3,
-  BufferAttribute,
-  BufferGeometry,
-  Matrix4,
-  SRGBColorSpace,
-  Vector3,
-  type Material,
-  type Mesh,
-  type MeshStandardMaterial,
-  type Object3D,
-  type Texture,
-} from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { Box3, BufferAttribute, Matrix4, SRGBColorSpace, Vector3, type BufferGeometry, type Material, type Texture } from 'three'
 import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
 import { CROWN_CHANNELS, leafHue } from './crown'
 import { CrownGrower } from './CrownGrower'
 import type { ModelDef } from './defs'
+import { GltfPack } from './GltfPack'
+import type { Pictures } from './pictures'
 import { keepLeaves, leafMaterial } from './leafMaterial'
 import { plainMaterial, type Drawn } from './plainMaterial'
 
@@ -42,20 +30,44 @@ export interface MeshModel extends Drawn {
  * picture for all of them (tools/models/split_pack.py). The things of a file share one material (per brightness).
  */
 export class MeshLibrary {
-  private files = new Map<string, Promise<{ scene: Object3D; materials: Map<string, Material> }>>()
-  private loaded: Array<{ scene: Object3D; materials: Map<string, Material> }> = []
+  private files = new Map<string, Promise<GltfPack>>()
+  private loaded: GltfPack[] = []
   private epoch = 0
   private grower = new CrownGrower()
 
   constructor(
     private uniforms: SceneUniforms,
     private models: Registry<ModelDef>,
+    private shown: Pictures,
   ) {}
+
+  private finest = true
+  /** The bigger of the pictures a pack has (`pictures`). Those that are drawn are put into the same places. */
+  get fine(): boolean {
+    return this.finest
+  }
+  set fine(on: boolean) {
+    if (on === this.finest) return
+    this.finest = on
+    for (const pack of this.loaded) {
+      const url = this.picturesUrl(pack.id)
+      if (url && url !== pack.pictures.url) void pack.pictures.again(url)
+    }
+  }
+
+  /** Where the pictures of a pack lie that has them apart. */
+  private picturesUrl(id: string): string | undefined {
+    const apart = this.models.get(id)?.pictures
+    return apart && this.models.get(this.finest ? apart.fine : apart.small)?.url
+  }
 
   /** Files are read again next time (content changed). */
   clear(): void {
     this.epoch++
-    for (const f of this.loaded) disposeGltfPack(f)
+    for (const f of this.loaded) {
+      this.shown.drop(f.pictures)
+      f.dispose()
+    }
     this.loaded.length = 0
     this.files.clear()
   }
@@ -66,11 +78,13 @@ export class MeshLibrary {
   }
 
   async load(spec: NonNullable<ModelDef['mesh']>): Promise<MeshModel> {
-    const { scene, materials } = await this.file(spec.file)
+    const pack = await this.file(spec.file)
+    const { materials } = pack
     const epoch = this.epoch
-    const mesh = scene.getObjectByName(spec.node) as Mesh | undefined
-    if (!mesh?.isMesh) throw new Error(`no mesh "${spec.node}" in "${spec.file}"`)
-    const geometry = plainGeometry(mesh)
+    const [thing, far] = await Promise.all([pack.shape(spec.node), spec.lod ? pack.shape(spec.lod) : null])
+    if (!thing) throw new Error(`no mesh "${spec.node}" in "${spec.file}"`)
+    if (spec.lod && !far) throw new Error(`no mesh "${spec.lod}" in "${spec.file}"`)
+    const { geometry, look: src, mean } = thing
     const ends = new Box3().setFromBufferAttribute(geometry.getAttribute('position') as BufferAttribute)
     const shaped = (g: BufferGeometry) => (spec.longer ? longer(g, ends.min.z, ends.max.z, spec.longer) : g)
     shaped(geometry)
@@ -79,16 +93,12 @@ export class MeshLibrary {
     const k = spec.size / Math.max(1e-6, size.x, size.y, size.z)
     const fit = new Matrix4().makeScale(k, k, k).multiply(new Matrix4().makeTranslation(-box.min.x, -box.min.y, -box.min.z))
     geometry.applyMatrix4(fit)
-    const far = spec.lod ? (scene.getObjectByName(spec.lod) as Mesh | undefined) : undefined
-    if (spec.lod && !far?.isMesh) throw new Error(`no mesh "${spec.lod}" in "${spec.file}"`)
-    const lod = far && shaped(plainGeometry(far)).applyMatrix4(fit)
-    const src = mesh.material as MeshStandardMaterial
+    const lod = far ? shaped(far.geometry).applyMatrix4(fit) : undefined
     const tree = spec.leaf || spec.bark
     const leafColor = tree ? await this.growCrown(geometry, lod, src.map, spec) : undefined
     if (epoch !== this.epoch) return this.load(spec) // (the file was freed while the crown grew: from the new one)
     const mask = src.roughnessMap
     if (spec.paint && !mask) throw new Error(`no mask of zones in "${spec.file}"`)
-    const [a = 0, b = 0, c = 0] = (mesh.userData.mean as number[] | undefined) ?? []
     const key = `${src.uuid}|${spec.bright}|${tree ? 'tree' : ''}`
     let material = materials.get(key)
     if (!material) {
@@ -99,7 +109,7 @@ export class MeshLibrary {
       material = tree ? leafMaterial(this.uniforms, plain, spec) : stylize(this.uniforms, plainMaterial(plain, spec.bright))
       materials.set(key, material)
     }
-    return { geometry, lod, leafColor, size: [size.x * k, size.y * k, size.z * k], material, map: src.map, normalMap: src.normalMap, mask, mean: [a, b, c] }
+    return { geometry, lod, leafColor, size: [size.x * k, size.y * k, size.z * k], material, map: src.map, normalMap: src.normalMap, mask, mean }
   }
 
   /** Tell a tree's leaves from its bark (`crown.ts`), on it and on its light copy, and grow the single ones; the mean colour of the leaves. */
@@ -148,33 +158,38 @@ export class MeshLibrary {
   private pictures = new WeakMap<Texture, ImageData | null>()
   /** A picture made small enough to ask for the colour of a place rather than of a brush stroke. */
   private coarse(map: Texture | null): ImageData | null {
-    if (!map?.image) return null
+    if (!map) return null
     let data = this.pictures.get(map)
-    if (data === undefined) {
+    if (data === undefined && map.image) {
       const ctx = new OffscreenCanvas(COARSE, COARSE).getContext('2d')
       ctx?.drawImage(map.image as CanvasImageSource, 0, 0, COARSE, COARSE)
       data = ctx?.getImageData(0, 0, COARSE, COARSE) ?? null
       this.pictures.set(map, data)
     }
-    return data
+    return data ?? null
   }
 
-  private file(id: string): Promise<{ scene: Object3D; materials: Map<string, Material> }> {
+  private file(id: string): Promise<GltfPack> {
     let p = this.files.get(id)
     if (!p) {
       const epoch = this.epoch
-      p = (async (): Promise<{ scene: Object3D; materials: Map<string, Material> }> => {
+      p = (async (): Promise<GltfPack> => {
         const url = this.models.get(id)?.url
         if (!url) throw new Error(`no .glb file "${id}"`)
-        const data = await (await fetch(url)).arrayBuffer()
-        const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '')
-        scene.updateMatrixWorld(true)
-        const pack = { scene, materials: new Map<string, Material>() }
-        if (epoch === this.epoch) this.loaded.push(pack)
-        else {
+        const apart = this.picturesUrl(id)
+        const pack = await GltfPack.read(id, url, apart)
+        // (asked while there is something to ask: the picture is let go of once anything of the pack is drawn)
+        if (this.models.all().some((m) => m.mesh?.file === id && m.mesh.leaf)) for (const look of pack.looks) this.coarse(look.map)
+        if (epoch === this.epoch) {
+          this.loaded.push(pack)
+          this.shown.add(pack.pictures)
+          // (another size was asked for while this one was on its way)
+          const now = this.picturesUrl(id)
+          if (now && now !== apart) void pack.pictures.again(now)
+        } else {
           // the content was read again while this file was on its way: what it brought is nobody's to free later,
           // so it is freed now and the file is read as the new content has it
-          disposeGltfPack(pack)
+          pack.dispose()
           return this.file(id)
         }
         return pack
@@ -194,25 +209,6 @@ function pixelAt(p: ImageData, u: number, v: number): number {
   return (y * p.width + x) * 4
 }
 
-function disposeGltfPack(pack: { scene: Object3D; materials: Map<string, Material> }): void {
-  for (const m of pack.materials.values()) m.dispose()
-  pack.materials.clear()
-  pack.scene.traverse((o) => {
-    const m = o as Mesh
-    if (!m.isMesh) return
-    m.geometry.dispose()
-    const mats = Array.isArray(m.material) ? m.material : [m.material]
-    for (const mat of mats) {
-      if (!mat) continue
-      const std = mat as MeshStandardMaterial
-      std.map?.dispose()
-      std.normalMap?.dispose()
-      std.roughnessMap?.dispose()
-      mat.dispose()
-    }
-  })
-}
-
 /** Where a point at `z` of a thing lying from `z0` to `z1` goes when its middle part is drawn longer. */
 export function longerAt(z: number, z0: number, z1: number, part: { from: number; to: number; by: number }): number {
   const a = z0 + (z1 - z0) * part.from
@@ -224,22 +220,4 @@ function longer(g: BufferGeometry, z0: number, z1: number, part: { from: number;
   const at = g.getAttribute('position') as BufferAttribute
   for (let i = 0; i < at.count; i++) at.setZ(i, longerAt(at.getZ(i), z0, z1, part))
   return g
-}
-
-/** A copy with plain float attributes (files pack them into small integers), where its node puts it. */
-function plainGeometry(mesh: Mesh): BufferGeometry {
-  const out = new BufferGeometry()
-  out.userData.shared = true
-  for (const name of ['position', 'normal', 'uv', 'color']) {
-    const a = mesh.geometry.getAttribute(name)
-    if (!a) continue
-    const n = name === 'uv' ? 2 : 3
-    const data = new Float32Array(a.count * n)
-    for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) data[i * n + c] = a.getComponent(i, c)
-    out.setAttribute(name, new BufferAttribute(data, n))
-  }
-  if (mesh.geometry.index) out.setIndex(Array.from(mesh.geometry.index.array))
-  else out.setIndex(Array.from({ length: out.getAttribute('position').count }, (_, i) => i))
-  out.applyMatrix4(mesh.matrixWorld)
-  return out
 }

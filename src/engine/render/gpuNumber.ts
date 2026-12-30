@@ -24,7 +24,29 @@ export type QueryGl = Pick<
   | 'QUERY_RESULT'
 >
 
-export class GpuNumber {
+/** A way to be told a number by the GPU (`GpuNumber` by queries, `GpuPixel` as a pixel). */
+export interface NumberFromGpu<Gl> {
+  /** A number is on its way: nothing new can be asked for until it is taken. */
+  readonly pending: boolean
+  /** Ask for a number `draw` tells the GPU to draw. False where that can't be done. */
+  ask(gl: Gl, draw: (bit: number) => void): boolean
+  /** The number asked for last, once it has come (else null). */
+  take(): number | null
+  /** What was asked for is no longer wanted: it is never handed over, and the next may be asked for at once. */
+  cancel(): void
+  dispose(): void
+}
+
+/**
+ * Can a query hang the page for good here? In WebKit it can: `endQuery` makes an object while it holds the lock the
+ * garbage collector needs, and when that object is the one that sets the collector off, both wait for ever (seen on
+ * iOS 27.3, at one start of the game in ten or twenty). Every browser on an iPhone is WebKit; Chrome only says it is.
+ */
+export function queriesHang(userAgent = navigator.userAgent): boolean {
+  return /AppleWebKit\//.test(userAgent) && !/Chrome\//.test(userAgent)
+}
+
+export class GpuNumber implements NumberFromGpu<QueryGl> {
   private gl: QueryGl | null = null
   /** The lowest bit first. */
   private readonly queries: WebGLQuery[] = []

@@ -19,7 +19,11 @@ const page = () =>
 it('waits for its programs before it draws, asks for them once, and gives the game its target back', async () => {
   page()
   const material = new MeshLambertMaterial()
-  const library = { getModel: () => Promise.resolve({ def: {} }), createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), material)) as Object3D }
+  const library = {
+    pictures: { ready: () => Promise.resolve() },
+    getModel: () => Promise.resolve({ def: {} }),
+    createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), material)) as Object3D,
+  }
   const did: string[] = []
   const screen = { name: 'the game’s' }
   let target: unknown = screen
@@ -53,6 +57,7 @@ it('looks at a thing with a picture on it more from in front', async () => {
   page()
   const sign = { made: { shapes: [{ is: 'panel', face: 'test:sign' }], parts: {} } }
   const library = {
+    pictures: { ready: () => Promise.resolve() },
     getModel: (id: string) => Promise.resolve({ def: id === 'test:sign' ? sign : {} }),
     createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), new MeshLambertMaterial())) as Object3D,
   }

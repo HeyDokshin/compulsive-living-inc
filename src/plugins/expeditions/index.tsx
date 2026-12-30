@@ -12,6 +12,7 @@
  * (content/expeditions/*.json5).
  */
 import { definePlugin, type Entity, formatNumber, type PluginApi, type RegistryEntry, type Season, signal, t, z, registerStrings } from '@sdk'
+import { whenOpened } from '@shared/whenOpened'
 import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
 import { boarding, freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
 import { leave, sit, type Spot } from './spots'
@@ -474,8 +475,8 @@ export default definePlugin({
     })
     api.hooks.tap('weather:mist', (m) => (built && group.visible ? Math.max(m, built.place.look.mist) : m))
 
+    const opened = whenOpened(api)
     const arrive = async (place: PlaceDef, first: boolean) => {
-      for (const s of built?.spots ?? []) fill(s, built!.things.get(`${Math.floor(s.x)},${Math.floor(s.z)}`)?.kind === 'fish' ? 'fish' : 'bug', place.id)
       api.events.emit('expeditions:arrived', { place: place.id })
       if (first) await play(place, 'arrive')
     }
@@ -494,7 +495,7 @@ export default definePlugin({
       const first = !progress.visits[place.id]
       progress.visits[place.id] = (progress.visits[place.id] ?? 0) + 1
       touched()
-      setTimeout(() => void arrive(place, first), 600)
+      opened(place.id, () => void arrive(place, first))
     })
     // loaded while on an islet: build it again — or, if it's gone (a mod removed it), go home
     api.events.on('session:started', () => {
@@ -504,7 +505,7 @@ export default definePlugin({
       if (place) {
         try {
           build(place)
-          void arrive(place, false)
+          opened(place.id, () => void arrive(place, false))
           return
         } catch (e) {
           api.log.warn(`expedition ${id}: ${String(e)}`)

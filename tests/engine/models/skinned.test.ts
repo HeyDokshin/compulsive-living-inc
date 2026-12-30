@@ -18,6 +18,7 @@ import { LAYS, type Coat, type EyeSlot, type SkinnedAnim } from '../../../src/en
 import { furGeometry, furOf } from '../../../src/engine/models/skinFur'
 import { Ghosts } from '../../../src/engine/render/ghost'
 import { createSkinFace } from '../../../src/engine/render/skinFace'
+import { noPictures } from '../../helpers/models'
 import { skinSurface } from '../../../src/engine/render/skinSurface'
 
 const uniforms = createSceneUniforms()
@@ -40,7 +41,7 @@ function library(attachment?: unknown, body?: () => object) {
     scene.add(new Mesh(), joint)
     const lays = Object.fromEntries(LAYS.map((name) => [name, []]))
     const none = { lays, soft: [], idleRise: 0 }
-    return { scene, scale: 1, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), ...none, ...body?.() }
+    return { scene, pictures: noPictures(), scale: 1, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), ...none, ...body?.() }
   }
   Object.assign(lib, { load: () => new Promise((done) => arrive.push(() => done(template()))) })
   open.push(lib)

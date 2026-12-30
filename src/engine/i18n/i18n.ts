@@ -471,7 +471,6 @@ registerStrings('en', {
   ПКМ: 'RMB',
   Помещение: 'Room',
   Остров: 'Island',
-  'Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.': 'The ground could not be made ready. Press “Continue” to try again.',
   'Контроллер отключился': 'The controller was disconnected',
   'Камера: повернуть влево': 'Camera: turn left',
   'Камера: повернуть вправо': 'Camera: turn right',

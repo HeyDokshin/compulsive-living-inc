@@ -82,6 +82,8 @@ export const TITLE_CSS = /* css */ `
 .cl-loading.leaving .cl-loading-card { animation: cl-fade-out calc(var(--cl-veil-ms) * .5) ease-in forwards; }
 .cl-loading-icon { display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; background: var(--sh-lit); box-shadow: 0 0 0 7px rgba(255, 255, 255, .4), 0 14px 34px rgba(40, 50, 60, .14); animation: cl-bob 2.4s ease-in-out infinite; }
 .cl-loading-title { font: 900 38px/1.15 var(--ui-font); letter-spacing: -.015em; text-align: center; text-wrap: balance; }
+.cl-loading-asks { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 420px; }
+.cl-loading-asks p { flex: 1 0 100%; margin: 0; font: 700 18px/1.4 var(--ui-font); text-align: center; }
 @keyframes cl-iris-in { from { clip-path: circle(0% at 50% 50%) } to { clip-path: circle(75% at 50% 50%) } }
 @keyframes cl-iris-out { from { clip-path: circle(75% at 50% 50%) } to { clip-path: circle(0% at 50% 50%) } }
 @media (max-width: 560px) { .cl-loading-title { font-size: 30px; } }

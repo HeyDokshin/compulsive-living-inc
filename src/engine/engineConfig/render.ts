@@ -270,6 +270,13 @@ export const renderConfig = z
         merge: z.number().min(0).max(255).default(70).meta({ label: 'merge shades', step: 1 }),
       })
       .prefault({}),
+    /**
+     * Things and people this near to the player and to where the camera looks (blocks) are built, and their files read;
+     * others once they come into the picture.
+     */
+    modelReach: z.number().min(16).max(400).default(48).meta({ label: 'things built as far as', step: 4 }),
+    /** Characters nobody is drawn as, and pictures of models nothing of which was drawn, for so many seconds give their memory back, and are read again when they are needed; 0: never. */
+    picturesKept: z.number().min(0).max(3600).default(180).meta({ label: 'unseen pictures kept (s)', step: 5 }),
     /** How much room a person takes under the cursor (blocks): a click on their head is a click on them. */
     pickBody: z
       .object({
@@ -314,6 +321,8 @@ export const renderConfig = z
             reach: z.number().min(0).max(60).default(13).meta({ label: 'leaves as far as', step: 1 }),
           })
           .prefault({}),
+        /** The trees' own pictures are twice as fine (4096 px): four times the memory, seen only close up. */
+        fine: z.boolean().default(true).meta({ label: 'fine pictures of trees' }),
         /** Moss at the foot of trunks, on the side the midday sun misses (0…1). */
         trunkMoss: z.number().min(0).max(1).default(0.75).meta({ label: 'moss on trunks', step: 0.05 }),
       })
