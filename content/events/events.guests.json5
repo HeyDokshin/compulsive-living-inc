@@ -26,7 +26,7 @@
       },
     },
     {
-      id: 'events:myata', name: 'Мята', animal: 'коза-цветочница', head: 'events:head_goat', parts: { tail: 'events:tail_tuft' }, voice: 430, speed: 0.027,
+      id: 'events:myata', name: 'Мята', animal: 'коза-цветочница', skin: 'events:myata', head: 'events:head_goat', parts: { tail: 'events:tail_tuft' }, voice: 430, speed: 0.027,
       colors: { s: '#f4ecdc', S: '#fffaf0', t: '#8fcf8a', p: '#e9c46a', o: '#7a5a3a' },
       lines: {
         greet: ['Здравствуй! Я Мята, вожу луковицы с острова на остров, ме-е.', 'Доброго цвета! Смотри, что уже проклюнулось.'],

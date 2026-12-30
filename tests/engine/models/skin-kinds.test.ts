@@ -7,6 +7,7 @@ const SKIN = 0
 const FUR = 1
 const HAIR = 2
 const WOOL = 3
+const CLOTH = 4
 const LEATHER = 5
 const METAL = 6
 
@@ -81,6 +82,25 @@ it("Pip's white is told apart by where it is: a face and wings of plumage, a kni
     [217, 149, 144, 0.81, -0.449, WOOL],
     [252, 245, 234, 1.221, 0.064, WOOL],
     [237, 230, 219, 0.764, -0.25, WOOL],
+  ] as const)
+    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+})
+
+it("Myata's apron, ears and flower keep their own kinds where their colours run together at the seams", () => {
+  const myata = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/events/models.json5').find((m) => m.id === 'events:myata')!
+  const find = kindFinder(myata.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, kind] of [
+    [250, 235, 215, 1.3, 0.1, FUR],
+    [249, 180, 167, 1.479, -0.402, FUR],
+    [249, 154, 166, 1.6, 0.28, CLOTH],
+    [215, 150, 142, 1.617, 0.272, CLOTH],
+    [146, 156, 116, 0.972, -0.134, CLOTH],
+    [194, 191, 152, 0.992, -0.382, CLOTH],
+    [125, 122, 128, 0.58, 0.18, CLOTH],
+    [244, 231, 215, 0.9, 0.65, FUR],
+    [120, 97, 80, 0.9, 0.75, LEATHER],
+    [245, 231, 212, 0.53, 0.03, FUR],
   ] as const)
     expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
 })

@@ -42,6 +42,28 @@
       { bone: 'spine', from: [0, 0.42, -0.26], to: [0, 0.34, -0.45], size: [0.12, 0.06, 0.06], freq: 2.6, damp: 0.4, most: 14 },
     ],
   } },
+  // Myata (content/events/models/*.glb, made by tools/models/fit_character.mjs): her horns go over the measure of height.
+  { id: 'events:myata', skinned: {
+    eyes: { left: [0.195, 1.301], right: [-0.195, 1.301], size: [0.043, 0.055], front: 0.1, color: '#1e0e0b', lid: '#f0dcc4', drawn: true },
+    mouth: { at: [0, 1.125], wide: 0.075 },
+    surfaces: [
+      { color: '#faebd7', is: 'fur', from: 1.02 }, { color: '#fbcabd', is: 'fur', from: 1.1, to: 1.47 }, { color: '#f9b4a7', is: 'fur', from: 1.1, to: 1.5 }, { color: '#8c775e', is: 'fur', from: 1.05, to: 1.4 },
+      { color: '#edaca3', is: 'gloss', from: 1.15, to: 1.21, within: 0.06 }, { color: '#cab295', is: 'leather', from: 1.6 }, { color: '#b49c80', is: 'leather', from: 1.6 },
+      { color: '#f99aa6', is: 'cloth', from: 1.47 }, { color: '#60843e', is: 'cloth', from: 1.46 }, { color: '#f9d889', is: 'cloth', from: 1.49, to: 1.65 },
+      { color: '#ead7b5', is: 'cloth', from: 0.6, to: 1.02, within: 0.61 }, { color: '#f4e7d7', is: 'fur', from: 0.8, to: 1.02 }, { color: '#ac9889', is: 'fur', from: 0.8, to: 1.02 }, { color: '#786150', is: 'leather', from: 0.8, to: 1.02 },
+      { color: '#4b6e43', is: 'cloth', from: 0.31, to: 1.03, within: 0.4 }, { color: '#71633b', is: 'leather', from: 0.5, to: 0.9, within: 0.4 }, { color: '#785439', is: 'leather', from: 0.5, to: 0.9, within: 0.4 },
+      // (at the seams of the picture the apron's green runs into the shirt, the flower's pink into its leaves)
+      { color: '#9aa27a', is: 'cloth', from: 0.31, to: 1.02, within: 0.59 }, { color: '#74805a', is: 'cloth', from: 0.31, to: 1.02, within: 0.59 }, { color: '#c2bf98', is: 'cloth', from: 0.6, to: 1.02, within: 0.59 },
+      { color: '#d7968e', is: 'cloth', from: 1.6, to: 1.72 }, { color: '#9d7c6c', is: 'cloth', from: 1.6, to: 1.72 }, { color: '#f99aa6', is: 'cloth', from: 0.5, to: 0.7, within: 0.4 },
+      { color: '#f5e7d4', is: 'fur', from: 0.42, to: 0.65, within: 0.11 }, { color: '#917e62', is: 'cloth', from: 0.12, to: 0.68, within: 0.4 },
+      { color: '#734f2d', is: 'leather', to: 0.13 }, { color: '#422d22', is: 'leather', to: 0.05 },
+    ],
+    height: 1.6, wide: { side: 0.39, front: 0.28 }, light: 'events:myata_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+    soft: [
+      { bone: 'spine005', from: [0.33, 1.47, -0.03], to: [0.68, 1.33, -0.12], size: [0.12, 0.12, 0.2], mirror: true, freq: 3.2, most: 12 },
+      { bone: 'spine', from: [0, 0.54, -0.28], to: [0, 0.55, -0.42], size: [0.12, 0.12, 0.06], freq: 3, most: 12 },
+    ],
+  } },
   // Bruno, a badger who walks from island to island: a long pale snout, two dark stripes through the eyes, white-tipped ears
   {
     id: 'events:head_badger',
