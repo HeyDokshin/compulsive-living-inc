@@ -6,11 +6,12 @@
   { id: 'events:bruno', skinned: {
     eyes: { left: [0.174, 1.436], right: [-0.174, 1.436], size: [0.041, 0.047], front: 0.1, color: '#1c1210', lid: '#332c27', drawn: true },
     mouth: { at: [0, 1.2], wide: 0.062 },
+    // (beyond the cuffs, 0.72 to the side, there is only fur: at the seams of the picture the backpack's colours run into the paws)
     surfaces: [
       { color: '#f0e9dd', is: 'fur', from: 1.08 }, { color: '#39342d', is: 'fur', from: 1.2 }, { color: '#716a60', is: 'fur', from: 1.2 }, { color: '#f3d3c5', is: 'fur', from: 1.2, to: 1.45 },
       { color: '#24211c', is: 'gloss', from: 1.24, to: 1.36 }, { color: '#3f382f', is: 'fur', from: 0.9, to: 1.1 },
-      { color: '#99503a', is: 'wool', from: 0.5, to: 1.2 }, { color: '#742b15', is: 'wool', from: 0.5, to: 1.2 }, { color: '#54311f', is: 'wool', from: 0.5, to: 1.2 },
-      { color: '#534232', is: 'leather', from: 0.55, to: 1.3 }, { color: '#7c6743', is: 'metal', from: 0.7, to: 1.05 },
+      { color: '#99503a', is: 'wool', from: 0.5, to: 1.2, within: 0.72 }, { color: '#742b15', is: 'wool', from: 0.5, to: 1.2, within: 0.72 }, { color: '#54311f', is: 'wool', from: 0.5, to: 1.2, within: 0.72 },
+      { color: '#534232', is: 'leather', from: 0.55, to: 1.3, within: 0.6 }, { color: '#7c6743', is: 'metal', from: 0.7, to: 1.05, within: 0.6 },
       { color: '#4e3a2a', is: 'cloth', from: 0.14, to: 0.56 }, { color: '#5a3924', is: 'cloth', from: 0.14, to: 0.24 }, { color: '#603a20', is: 'leather', to: 0.14 }, { color: '#3a342d', is: 'leather', to: 0.06 },
     ],
     height: 1.6, wide: { side: 0.46, front: 0.4 }, light: 'events:bruno_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },

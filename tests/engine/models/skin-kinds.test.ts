@@ -1,11 +1,13 @@
 import { BufferAttribute, BufferGeometry, Texture } from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
-import { kindFinder, setKinds } from '../../../src/engine/models/skinKinds'
+import { kindFinder, setKinds, type Surfaces } from '../../../src/engine/models/skinKinds'
+import { repoJson5 } from '../../helpers/content'
 
 const SKIN = 0
 const FUR = 1
 const HAIR = 2
 const LEATHER = 5
+const METAL = 6
 
 it('a spot is made of what its colour is nearest to, more by hue than by brightness', () => {
   const find = kindFinder([
@@ -26,6 +28,46 @@ it('the same colour can be one thing below and another above', () => {
   expect(find(0x3b, 0x28, 0x20, 0.1)).toBe(LEATHER)
   expect(find(0x3b, 0x28, 0x20, 1.4)).toBe(FUR)
   expect(find(0x3b, 0x28, 0x20, 0.6)).toBe(-1)
+})
+
+it('a material may end so far to the side, the same on both', () => {
+  const find = kindFinder([
+    { color: '#534232', is: 'leather', within: 0.6 },
+    { color: '#3f382f', is: 'fur' },
+  ])
+  expect(find(0x53, 0x42, 0x32, 1, 0.4)).toBe(LEATHER)
+  expect(find(0x53, 0x42, 0x32, 1, -0.4)).toBe(LEATHER)
+  expect(find(0x53, 0x42, 0x32, 1, 0.8)).toBe(FUR)
+  expect(find(0x53, 0x42, 0x32, 1, -0.8)).toBe(FUR)
+})
+
+it('a vertex is asked about with its place to the side', () => {
+  const data = new Uint8ClampedArray(256 * 256 * 4)
+  for (let i = 0; i < data.length; i += 4) data.set([0x53, 0x42, 0x32, 255], i)
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data }) }) }) })
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(new Float32Array([0.4, 1, 0, -0.8, 1, 0]), 3))
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(4), 2))
+  setKinds(g, new Texture({} as HTMLImageElement), [
+    { color: '#534232', is: 'leather', within: 0.6 },
+    { color: '#3f382f', is: 'fur' },
+  ])
+  expect([0, 1].map((i) => g.getAttribute('kindA').array[i * 4 + FUR])).toEqual([0, 255])
+  expect([0, 1].map((i) => g.getAttribute('kindB').array[i * 4 + LEATHER - 4])).toEqual([255, 0])
+})
+
+it("Bruno's paws are fur even where the backpack's colours run into them at a seam of the picture", () => {
+  const bruno = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/events/models.json5').find((m) => m.id === 'events:bruno')!
+  const find = kindFinder(bruno.skinned!.surfaces)
+  // (colours read from the file at the thumb, at the back of a paw and on its palm)
+  for (const [r, g, b, y, x] of [
+    [103, 89, 70, 0.966, -0.732],
+    [95, 77, 59, 0.974, -0.879],
+    [110, 70, 57, 0.983, 0.876],
+  ] as const)
+    expect(find(r, g, b, y, x)).toBe(FUR)
+  expect(find(0x53, 0x42, 0x32, 1, 0.3)).toBe(LEATHER)
+  expect(find(0x7c, 0x67, 0x43, 0.97, 0.33)).toBe(METAL)
 })
 
 it('without a picture every vertex still has its two sets of weights, empty', () => {

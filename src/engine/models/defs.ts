@@ -275,7 +275,8 @@ export const ModelDefSchema = z.looseObject({
         .optional(),
       /**
        * What it is made of: colours of its picture (between heights `from` and `to`, the file's units) and the material
-       * they are — how it answers the light, and the grain it has close up.
+       * they are — how it answers the light, and the grain it has close up. `within`: no farther than this to either side
+       * of the middle (a backpack's leather is not on the paws, though their colours are close).
        */
       surfaces: z
         .array(
@@ -284,6 +285,7 @@ export const ModelDefSchema = z.looseObject({
             is: z.enum(['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss']),
             from: z.number().optional(),
             to: z.number().optional(),
+            within: z.number().positive().optional(),
           }),
         )
         .optional(),
