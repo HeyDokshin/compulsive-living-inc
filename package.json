@@ -24,7 +24,8 @@
     "e2e:smoke": "playwright test smoke --project chromium --trace off",
     "shots": "node tools/shots.mjs",
     "profile": "node tools/profile.mjs",
-    "e2e:ci": "playwright test --config playwright.ci.config.ts --trace off"
+    "e2e:ci": "playwright test --config playwright.ci.config.ts --trace off",
+    "m1": "bash tools/m1.sh"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
