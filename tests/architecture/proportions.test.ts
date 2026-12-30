@@ -159,8 +159,10 @@ describe('proportions: trees', () => {
 })
 
 describe('proportions: characters', () => {
+  /** What stands so high over a head without making its owner any bigger (blocks): Pip's pompom. */
+  const OVER: Record<string, number> = { 'events:pip': 0.15 }
   /** Everyone drawn from a file, with their ears and hats (blocks). */
-  const heights = [...models.values()].filter((m) => m.skinned?.height).map((m): [string, number] => [m.id, m.skinned!.height!])
+  const heights = [...models.values()].filter((m) => m.skinned?.height).map((m): [string, number] => [m.id, m.skinned!.height! - (OVER[m.id] ?? 0)])
 
   it('finds the characters', () => expect(heights.length).toBeGreaterThan(15))
 

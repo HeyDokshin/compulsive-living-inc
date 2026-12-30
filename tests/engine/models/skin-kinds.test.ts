@@ -6,6 +6,7 @@ import { repoJson5 } from '../../helpers/content'
 const SKIN = 0
 const FUR = 1
 const HAIR = 2
+const WOOL = 3
 const LEATHER = 5
 const METAL = 6
 
@@ -68,6 +69,20 @@ it("Bruno's paws are fur even where the backpack's colours run into them at a se
     expect(find(r, g, b, y, x)).toBe(FUR)
   expect(find(0x53, 0x42, 0x32, 1, 0.3)).toBe(LEATHER)
   expect(find(0x7c, 0x67, 0x43, 0.97, 0.33)).toBe(METAL)
+})
+
+it("Pip's white is told apart by where it is: a face and wings of plumage, a knitted brim that hangs lower behind, a stripe", () => {
+  const pip = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/events/models.json5').find((m) => m.id === 'events:pip')!
+  const find = kindFinder(pip.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, kind] of [
+    [251, 250, 243, 1.2, 0.2, FUR],
+    [247, 246, 240, 0.75, 0.7, FUR],
+    [217, 149, 144, 0.81, -0.449, WOOL],
+    [252, 245, 234, 1.221, 0.064, WOOL],
+    [237, 230, 219, 0.764, -0.25, WOOL],
+  ] as const)
+    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
 })
 
 it('without a picture every vertex still has its two sets of weights, empty', () => {

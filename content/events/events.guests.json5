@@ -15,7 +15,7 @@
       },
     },
     {
-      id: 'events:pip', name: 'Пип', animal: 'пингвин', head: 'events:head_penguin', parts: { armL: 'events:arm_flipper', armR: 'events:arm_flipper', shoeL: 'events:feet_webbed', shoeR: 'events:feet_webbed' }, voice: 520, speed: 0.024,
+      id: 'events:pip', name: 'Пип', animal: 'пингвин', skin: 'events:pip', head: 'events:head_penguin', parts: { armL: 'events:arm_flipper', armR: 'events:arm_flipper', shoeL: 'events:feet_webbed', shoeR: 'events:feet_webbed' }, voice: 520, speed: 0.024,
       colors: { s: '#3a3a48', S: '#fffaf0', t: '#e8645a', p: '#fffaf0', o: '#ffb34a' },
       lines: {
         greet: ['Привет-привет! Я Пип, пингвин, и я обожаю праздники, пип!', 'Ура, гости! Смотри, какие огоньки!'],
