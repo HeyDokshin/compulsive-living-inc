@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import JSON5 from 'json5'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
 import type { Reward, Saved } from '../../src/plugins/lighthouse'
-import { action, clock, headlessIsland, hold, playerOf, reload, reloadWith, savedOf, service } from '../helpers/headlessIsland'
+import { action, clock, having, headlessIsland, hold, playerOf, reload, reloadWith, savedOf, service } from '../helpers/headlessIsland'
 import quests from '../../content/lighthouse/lighthouse.quests.json5?raw'
 
 beforeEach(() => clock(2026, 5, 1))
@@ -141,6 +141,30 @@ describe('“The light calls”', () => {
     expect(scenes.filter((x) => x.endsWith('_end'))).toHaveLength(1)
   }, 60_000)
 })
+
+it('an evening at the tower is not the sunset behind the title', async () => {
+  const g = await headlessIsland()
+  command(g, 'atlas', 'all')
+  await reloadWith(g, 'lighthouse', { finale: ['lighthouse:f1'], begun: ['lighthouse:f1'] })
+  const visited = () => saved(g).story.done.includes('lighthouse:f1_signal')
+  const tower = having(g, 'lighthouse')[0]!
+  Object.assign(playerOf(g).transform!, { x: tower.transform!.x, z: tower.transform!.z + tower.blocker!.d! / 2 + 0.5 })
+  const sun = (hour: number) => void (g.engineConfig.light.time = hour)
+  // the title: its own light, and the player saved by day at the door
+  sun(18.1)
+  g.ui.cover.value = { component: () => null } as never
+  for (let i = 0; i < 4; i++) look(g)
+  expect(visited()).toBe(false)
+  // it closes: the light is the island's again a frame later
+  g.ui.cover.value = null
+  look(g)
+  sun(12)
+  for (let i = 0; i < 4; i++) look(g)
+  expect(visited()).toBe(false)
+  sun(19)
+  for (let i = 0; i < 2; i++) look(g)
+  expect(visited()).toBe(true)
+}, 60_000)
 
 describe('“The island gathers”', () => {
   const F2 = 'lighthouse:f2'

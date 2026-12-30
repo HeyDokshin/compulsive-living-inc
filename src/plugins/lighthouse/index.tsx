@@ -485,6 +485,8 @@ export default definePlugin({
     let rest = 0
     let look = 0
     let shine = 0
+    /** The player had a hand in the last frame: behind the title it is always sunset, and still is as it closes. */
+    let playing = false
     const tellStory = storyNews(api, {
       story,
       touch,
@@ -501,6 +503,8 @@ export default definePlugin({
       run: ({ dt }) => {
         const sc = scenes()
         const busy = !api.control.free
+        const played = playing && !busy
+        playing = !busy
         // Капа begins the story after a little calm on the island (not in automated tests)
         if (!story().started && !api.testing && outdoors() && !busy && order.length) {
           if ((calm += dt) >= cfg.startDelay && (rest -= dt) <= 0) begin()
@@ -513,7 +517,7 @@ export default definePlugin({
         settle()
         if (!outdoors()) return
         const p = player()
-        if (p?.transform && fromWalls(p.transform.x, p.transform.z) <= cfg.near) {
+        if (played && p?.transform && fromWalls(p.transform.x, p.transform.z) <= cfg.near) {
           const q = activeQuest(order, story())
           if (q?.track === 'visit') track('visit', 1, (pp) => !pp.evening || evening())
         }

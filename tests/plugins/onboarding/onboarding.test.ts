@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { boatAt, boatWake, departAt, progress, quarterFacing, shotAt, type ShotKey } from '../../../src/plugins/onboarding/arrival'
-import { disembarkAt, disembarkSeconds, oarPoint, oarSwing, type Disembark, type Step } from '../../../src/plugins/onboarding/ashore'
+import { boatAt, boatWake, departAt, progress, quarterFacing, shotAt, type ShotKey } from '../../../src/shared/boatRide'
+import { disembarkAt, disembarkSeconds, oarPoint, oarSwing, type Disembark, type Step } from '../../../src/shared/boatAshore'
 import { findLanding, pierCells, pierPoint, type Cell } from '../../../src/plugins/onboarding/landing'
 
 /** A map from rows of text: `.` sea, `s` sand, `#` other land. */

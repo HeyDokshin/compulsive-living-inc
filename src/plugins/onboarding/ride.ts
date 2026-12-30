@@ -3,9 +3,9 @@
  * lies there until it sails away.
  */
 import { signal, t as tr, type CameraShot, type Entity, type PluginApi } from '@sdk'
-import { boatAt, departAt, quarterFacing, shotAt, type Ride, type ShotPose } from './arrival'
-import { disembarkAt, type Disembark, type Step } from './ashore'
-import type { setupBoat } from './boat'
+import type { setupBoat } from '@shared/boat'
+import { disembarkAt, type Disembark, type Step } from '@shared/boatAshore'
+import { boatAt, departAt, quarterFacing, shotAt, type Ride, type ShotPose } from '@shared/boatRide'
 import type { OnboardingConfig } from './config'
 import { pierPoint, type Landing } from './landing'
 import type { Saved } from './state'

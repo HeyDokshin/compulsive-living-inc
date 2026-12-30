@@ -139,8 +139,8 @@ export interface Bond {
   /** Who lives here (null: not on the island). */
   get(id: string): { hearts: number; met: boolean; since: number } | null
   def(id: string): VillagerDef | undefined
-  /** Their voice: pitch (Hz) and seconds per letter. */
   letterText(text: string): string
+  /** Their voice: pitch (Hz) and seconds per letter. */
   voice(id: string): { voice: number; speed: number }
   ids(): string[]
   /** Those they knew who have moved away, and how close they were. */
@@ -150,8 +150,14 @@ export interface Bond {
   body(id: string): Entity | undefined
   /** An answer of this kind was given: friendship changes as the config says. */
   respond(id: string, fit: Fit): void
-  /** Keep them where they are, facing the player (a scene is on); false lets them go. */
-  hold(id: string, on: boolean): void
+  /** Keep them where they are, facing the player or `at` (a scene is on); false lets them go. */
+  hold(id: string, on: boolean, at?: { x: number; z: number }): void
+  /**
+   * Put them on a cell at once, out of bed or off the road if need be; without one, before their own door. What they do
+   * at this hour goes on from there: `hold` keeps them. False: they aren't here, or the player is in a room (the
+   * island waits).
+   */
+  put(id: string, to?: Cell): boolean
   /** Ask them to move in now (false: they live here already, or there is no room for a house). */
   invite(id: string): boolean
 }

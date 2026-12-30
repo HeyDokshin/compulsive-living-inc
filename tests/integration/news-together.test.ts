@@ -101,7 +101,7 @@ it('a story of Kapa’s and the morning the same day are part of the speech; Mir
   void s.scenes.tell({ topic: 'story', teller: 'kapa', script: 'lighthouse:c1_end' })
   const mira = s.scenes.tell({ topic: 'story', order: 1, teller: 'mira', script: 'lighthouse:c2_end' })
   await s.until(() => s.log.length === 4)
-  expect(await mira).toEqual({ skipped: false })
+  expect(await mira).toEqual({ skipped: false, how: 'played' })
   expect(s.log).toEqual([
     'start scenes:told lighthouse:c1_end projects:stars_open projects:pier_open daily:morning',
     'end scenes:told',
