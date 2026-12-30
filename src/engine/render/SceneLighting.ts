@@ -417,6 +417,7 @@ export class SceneLighting {
     if (!on) {
       ctx.hdr?.setSunShafts(0, 0, 0, 1, 0, 0, 0)
       ctx.hdr?.setAir(st.background.r, st.background.g, st.background.b, outside)
+      this.dropMirror(ctx.waterMaterial)
       return
     }
     this.ambient.intensity = 0
@@ -462,15 +463,17 @@ export class SceneLighting {
     ctx.hdr?.setSunShafts(st.sun.r, st.sun.g, st.sun.b, sdx || 0.7, sdy || 0.7, shaftStrength, this.uniforms.style.uTime.value)
   }
 
+  /** The water mirrors no sky (it would keep the one of the moment it was last drawn). */
+  private dropMirror(wm: MeshStandardMaterial): void {
+    if (!wm.envMap) return
+    wm.envMap = null
+    wm.needsUpdate = true
+    this.skyEnvKey = ''
+  }
+
   private skyReflection(l: SkyLook, wm: MeshStandardMaterial): void {
     const wa = this.cfg.render.water
-    if (!wa.reflections) {
-      if (wm.envMap) {
-        wm.envMap = null
-        wm.needsUpdate = true
-      }
-      return
-    }
+    if (!wa.reflections) return this.dropMirror(wm)
     // the sky drifts slowly with the time of day: redraw at most every `SKY_EVERY` seconds, and only when it changed
     const now = performance.now() / 1000
     if (now - this.skyEnvAt < SceneLighting.SKY_EVERY && this.skyEnvKey !== '') return

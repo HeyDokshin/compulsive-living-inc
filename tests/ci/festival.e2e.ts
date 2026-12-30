@@ -2,8 +2,8 @@
  * The festivals with a story in the built game (GitHub only, `npm run e2e:ci -- festival`).
  * «Зимние огни» from the first day of preparation to the morning after: the story's steps follow
  * the calendar, the evening sets its lanterns and snow lights out, lit lanterns stay for the
- * evening, the morning after closes the festival. Then the other three of the year on one island,
- * each with its own guest, its activities out in its own hours and the things they put into the
+ * evening, the morning after closes the festival. Then the other three of the year, each on an
+ * island of its own, with its own guest, its activities out in its own hours and the things they put into the
  * world — and nothing is written to the console as an error on the way.
  */
 import { expect, type Page } from '@playwright/test'
@@ -16,6 +16,9 @@ declare const game: any
 // What the game puts out in the world waits on its frames: the festival's things are set out at a check
 // every game second, a frame moves the game a quarter of a second at most, and CI's software GPU takes
 // seconds a frame — so these waits are the walks' minutes (`WAIT`), not one.
+/** A festival is five minutes of a walk here, and three times that on CI. */
+const SLOW = 1_800_000
+
 const ARC = 'festivals:winter_lights'
 
 /**
@@ -34,6 +37,7 @@ async function pastScenes(page: Page): Promise<void> {
 }
 
 test('Winter Lights: preparation, the evening and the morning after', async ({ page }) => {
+  test.setTimeout(SLOW)
   await offline(page)
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' })))
   await page.goto(gameUrl())
@@ -158,46 +162,46 @@ const YEAR = [
   },
 ]
 
-test('Spring Bloom, the Summer Festival and the Harvest Fair, one after another', async ({ page }) => {
-  test.setTimeout(900_000)
-  await offline(page)
-  await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' })))
-  await page.goto(gameUrl())
-  await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 180_000 })
-  await page.evaluate(() => game.title.create({ name: 'Круглый год', player: 'Тест', seed: 11, intro: false }))
-  await settled(page, null)
-  await skipLesson(page)
+for (const f of YEAR)
+  test(`${f.arc}: preparation, the day and the morning after`, async ({ page }) => {
+    test.setTimeout(SLOW)
+    await offline(page)
+    await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' })))
+    await page.goto(gameUrl())
+    await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 180_000 })
+    await page.evaluate(() => game.title.create({ name: 'Круглый год', player: 'Тест', seed: 11, intro: false }))
+    await settled(page, null)
+    await skipLesson(page)
 
-  const look = (arc: string) =>
-    page.evaluate((id) => {
-      const story = game.services.get('festivals:arcs')
-      const active = story.active()
-      const things = [...game.entities.world.with('festLantern', 'transform')]
-      return {
-        state: story.list().find((a: { id: string }) => a.id === id)?.state,
-        arc: active?.arc ?? null,
-        step: active?.step?.id ?? null,
-        activities: (active?.activities ?? []).map((s: { id: string }) => s.id),
-        guest: game.services.get('events:now').guest()?.name ?? null,
-        setOut: things.length,
-        done: things.filter((e: { festLantern: { lit: boolean } }) => e.festLantern.lit).length,
-        adrift: [...game.entities.world.with('snowLight', 'transform')].length,
-      }
-    }, arc)
-  /** The clock set to a day and an hour of next year (months from 0), always ahead of now. */
-  const next = new Date().getFullYear() + 1
-  const date = (month: number, day: number, hour: number) =>
-    page.evaluate(
-      ([y, m, d, h]) => {
-        const to = new Date(game.time.nowMs())
-        to.setFullYear(y!, m!, d!)
-        to.setHours(h!, 0, 0, 0)
-        game.time.shift(to.getTime() - game.time.nowMs())
-      },
-      [next, month, day, hour],
-    )
+    const look = (arc: string) =>
+      page.evaluate((id) => {
+        const story = game.services.get('festivals:arcs')
+        const active = story.active()
+        const things = [...game.entities.world.with('festLantern', 'transform')]
+        return {
+          state: story.list().find((a: { id: string }) => a.id === id)?.state,
+          arc: active?.arc ?? null,
+          step: active?.step?.id ?? null,
+          activities: (active?.activities ?? []).map((s: { id: string }) => s.id),
+          guest: game.services.get('events:now').guest()?.name ?? null,
+          setOut: things.length,
+          done: things.filter((e: { festLantern: { lit: boolean } }) => e.festLantern.lit).length,
+          adrift: [...game.entities.world.with('snowLight', 'transform')].length,
+        }
+      }, arc)
+    /** The clock set to a day and an hour of next year (months from 0), always ahead of now. */
+    const next = new Date().getFullYear() + 1
+    const date = (month: number, day: number, hour: number) =>
+      page.evaluate(
+        ([y, m, d, h]) => {
+          const to = new Date(game.time.nowMs())
+          to.setFullYear(y!, m!, d!)
+          to.setHours(h!, 0, 0, 0)
+          game.time.shift(to.getTime() - game.time.nowMs())
+        },
+        [next, month, day, hour],
+      )
 
-  for (const f of YEAR) {
     // a week before, in the afternoon (the summer guest is on the plaza from 14:00): the festival's own guest has come to prepare
     await date(f.prep[0]!, f.prep[1]!, 15)
     await pastScenes(page)
@@ -237,5 +241,4 @@ test('Spring Bloom, the Summer Festival and the Harvest Fair, one after another'
     await pastScenes(page)
     await expect.poll(async () => (await look(f.arc)).state, { timeout: WAIT }).toBe('finished')
     await expect.poll(async () => (await look(f.arc)).setOut, { timeout: WAIT }).toBe(0)
-  }
-})
+  })
