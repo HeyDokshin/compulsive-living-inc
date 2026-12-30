@@ -31,7 +31,7 @@ function fromPage(url: string): Blob | undefined {
   let blob = taken.get(name)
   if (blob) return blob
   const block = document.getElementById(`file:${name}`)
-  if (!block) return undefined
+  if (block?.tagName !== 'SCRIPT') return undefined
   blob = new Blob([bytesOf(block.textContent)])
   taken.set(name, blob)
   block.remove()

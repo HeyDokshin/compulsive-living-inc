@@ -7,7 +7,7 @@ const bytes = (b: ArrayBuffer) => [...new Uint8Array(b)]
 function page(blocks: Record<string, number[]>) {
   const left = new Map(Object.entries(blocks).map(([name, data]) => [`file:${name}`, Buffer.from(data).toString('base64')]))
   vi.stubGlobal('document', {
-    getElementById: (id: string) => (left.has(id) ? { textContent: left.get(id), remove: () => left.delete(id) } : null),
+    getElementById: (id: string) => (left.has(id) ? { tagName: 'SCRIPT', textContent: left.get(id), remove: () => left.delete(id) } : null),
   })
   return left
 }
