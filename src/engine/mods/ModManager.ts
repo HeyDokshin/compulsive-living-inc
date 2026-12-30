@@ -1,3 +1,5 @@
+import { t } from '../i18n/i18n'
+import './strings'
 import JSON5 from 'json5'
 import type { GamePlugin } from '../Game'
 import { deepMerge, isPlainObject, type PlainObject } from '../util/objects'
@@ -95,7 +97,7 @@ export class ModManager {
     for (const [folder, files] of groupFolders(text)) {
       try {
         const manifest = parseManifest(files['mod.json5'] ?? '')
-        if (manifest.id !== folder) throw new Error(`папка называется ${folder}, а id мода — ${manifest.id}`)
+        if (manifest.id !== folder) throw new Error(t('папка называется {folder}, а id мода — {id}', { folder, id: manifest.id }))
         this.check(manifest)
         if (this.mods.has(manifest.id)) continue // the player's own copy wins
         this.mods.set(manifest.id, { manifest, text: files, assets: assetsOf.get(folder) ?? {}, source: 'folder', errors: [], active: false })
@@ -162,7 +164,7 @@ export class ModManager {
 
   /** A new empty mod of the player's own, switched on (its content can be edited in the game). */
   async create(m: { id: string; name: string; author?: string; description?: string }): Promise<void> {
-    if (this.mods.has(m.id)) throw new Error(`мод «${m.id}» уже есть`)
+    if (this.mods.has(m.id)) throw new Error(t('мод «{id}» уже есть', { id: m.id }))
     const text = JSON5.stringify({ version: '1.0.0', sdk: SDK_VERSION, ...m }, null, 2)
     const manifest = parseManifest(text)
     this.check(manifest)
@@ -180,7 +182,7 @@ export class ModManager {
   async write(id: string, path: string, text: string | null): Promise<void> {
     const mod = this.mods.get(id)
     const bytes = this.installedBytes.get(id)
-    if (!mod || !bytes) throw new Error(`мод «${id}» нельзя менять в игре`)
+    if (!mod || !bytes) throw new Error(t('мод «{id}» нельзя менять в игре', { id }))
     if (text === null) delete bytes[path]
     else bytes[path] = new TextEncoder().encode(text)
     await this.store.put({ id, files: bytes })
@@ -190,7 +192,7 @@ export class ModManager {
 
   async exportZip(id: string): Promise<Uint8Array> {
     const mod = this.mods.get(id)
-    if (!mod) throw new Error(`нет мода «${id}»`)
+    if (!mod) throw new Error(t('нет мода «{id}»', { id }))
     const files: Record<string, Uint8Array> = { ...this.installedBytes.get(id) }
     if (mod.source === 'folder') {
       for (const [p, t] of Object.entries(mod.text)) files[p] = new TextEncoder().encode(t)
@@ -267,7 +269,8 @@ export class ModManager {
   }
 
   reportPlugin(plugin: string, error: string): void {
-    for (const m of this.mods.values()) if (plugin === m.manifest.id || plugin.startsWith(m.manifest.id + '_')) this.report(m.manifest.id, `код: ${error}`)
+    for (const m of this.mods.values())
+      if (plugin === m.manifest.id || plugin.startsWith(m.manifest.id + '_')) this.report(m.manifest.id, t('код: {error}', { error }))
   }
 
   /** Around a start with mods: if it never finishes (a hang, a crash), the next one goes without them. */
@@ -287,7 +290,7 @@ export class ModManager {
   }
 
   private check(manifest: ModManifest): void {
-    if (this.host.isBuiltIn(manifest.id)) throw new Error(`id «${manifest.id}» занят самой игрой`)
+    if (this.host.isBuiltIn(manifest.id)) throw new Error(t('id «{id}» занят самой игрой', { id: manifest.id }))
   }
 
   private addInstalled(id: string, files: Record<string, Uint8Array>): void {
@@ -331,9 +334,9 @@ export class ModManager {
     const module = await importMod(mod.text, manifest.main!, this.sdkUrl, this.urls)
     const defs = (Array.isArray(module.default) ? module.default : [module.default]) as Array<GamePlugin | undefined>
     return defs.map((def) => {
-      if (!def || typeof def.setup !== 'function') throw new Error(`${manifest.main}: нет export default definePlugin(…)`)
+      if (!def || typeof def.setup !== 'function') throw new Error(t('{file}: нет export default definePlugin(…)', { file: manifest.main ?? '' }))
       if (def.id !== manifest.id && !def.id?.startsWith(manifest.id + '_'))
-        throw new Error(`id плагина «${def.id}» должен быть «${manifest.id}» или «${manifest.id}_…»`)
+        throw new Error(t('id плагина «{plugin}» должен быть «{id}» или «{id}_…»', { plugin: def.id, id: manifest.id }))
       // what the mod needs loads before its code
       return { ...def, version: def.version ?? manifest.version, optionalDependsOn: [...new Set([...(def.optionalDependsOn ?? []), ...manifest.dependsOn])] }
     })

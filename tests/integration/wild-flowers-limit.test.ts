@@ -16,10 +16,10 @@ async function bred(withoutWild: boolean): Promise<number> {
   for (const dx of [0, 1])
     g.entities.spawn({
       transform: { x: lawn.x + 2 + dx + 0.5, y: lawn.y, z: lawn.z + 2.5, rotY: 0 },
-      flower: { species: species.id, color: species.base[0]!, watered: -1, planted: g.time.now().dayIndex, wild: false },
+      flower: { species: species.id, color: species.base[0]!, watered: -1, tended: -1, planted: g.time.now().dayIndex, wild: false },
     })
   for (let d = 31; d <= 60; d++) {
-    for (const e of having(g, 'flower')) if (!e.flower!.wild) e.flower!.watered = g.time.now().dayIndex
+    for (const e of having(g, 'flower')) if (!e.flower!.wild) e.flower!.tended = e.flower!.watered = g.time.now().dayIndex
     day(d)
   }
   return having(g, 'flower').filter((e) => !e.flower!.wild).length - 2

@@ -108,7 +108,7 @@ describe('a day that begins in the house', () => {
       // prettier-ignore
       g.entities.spawn({
         transform: { x: at.x + i + 0.5, y: at.y, z: at.z + j + 0.5, rotY: 0 },
-        flower: { species: like.species, color: like.color, watered: g.time.now().dayIndex, planted: 0, wild: false },
+        flower: { species: like.species, color: like.color, watered: g.time.now().dayIndex, tended: g.time.now().dayIndex, planted: 0, wild: false },
       })
     const bed = () => allWith(g, 'flower').filter(({ transform: t }) => t.x > at.x - 1 && t.x < at.x + 6 && t.z > at.z - 1 && t.z < at.z + 6)
     const planted = bed().length

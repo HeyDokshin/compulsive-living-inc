@@ -233,6 +233,8 @@ export default definePlugin({
       if (v && gone?.met && hearts(gone.points) >= 1) write(v, gone, 'letter_farewell', hearts(gone.points) >= cfg.levelGiftFrom)
       const npc = npcOf(id)
       const home = homeOf(id)
+      // (midnight in the middle of a talk: there is nobody to talk to)
+      if (npc && talking.value === npc && api.ui.openId.value === 'villagers:talk') api.ui.close()
       if (npc) api.entities.despawn(npc)
       if (home) api.render.views.setLit(home, null)
       if (home) api.entities.despawn(home)

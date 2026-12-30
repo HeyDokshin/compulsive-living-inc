@@ -460,9 +460,11 @@ describe('saves of older versions', () => {
     })
     g.load(garden as never)
     const def = defs.flower!
-    expect(def.opts?.version).toBe(2)
+    expect(def.opts?.version).toBe(3)
     const old = { species: 'garden:tulip', color: 'red', watered: 3, planted: 2 }
-    expect(def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old))))).toEqual({ ...old, wild: false })
+    const v2 = def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old)))
+    // 3: whose hand watered it was not kept, so it counts as the player's
+    expect(def.schema.parse(def.opts!.migrations![2]!(v2))).toEqual({ ...old, tended: 3, wild: false })
   })
 
   it('nature: a tree from before there were old ones is the tree it was', () => {

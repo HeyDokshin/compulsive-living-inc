@@ -89,7 +89,11 @@ export function setupTourists(api: PluginApi, { cfg, defs, state, touch, dressOf
   /** The body on the island is the one the state tells of, and no other. */
   const settle = () => {
     const here = active() ? tour().here : null
-    for (const e of [...bodies]) if (e.tourist.id !== here?.id) api.entities.despawn(e)
+    for (const e of [...bodies]) {
+      if (e.tourist.id === here?.id) continue
+      if (talking.value === e && api.ui.openId.value === 'villagers:tourist') api.ui.close()
+      api.entities.despawn(e)
+    }
     const v = here && defs.get(here.id)
     if (!v || bodies.first) return
     const cx = Math.floor(api.placement.sizeX / 2)

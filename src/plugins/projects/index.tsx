@@ -423,11 +423,12 @@ export default definePlugin({
     let wait = 0
     let elapsed = 0
     const retryAt = new Map<string, number>()
+    /** The game was closed before Капа got to tell of something: told anew once outdoors (where it stands is seen there). */
+    let retell = false
     api.events.on('session:started', () => {
       retryAt.clear()
       open.value = null
-      // the game was closed before Капа got to tell of it
-      for (const p of order) if (mine(p).told < mine(p).shown) tell(p, mine(p).shown - 1)
+      retell = true
     })
     api.systems.add({
       id: 'show',
@@ -438,6 +439,10 @@ export default definePlugin({
         if ((wait -= dt) > 0) return
         wait = 0.5
         if (!outdoors()) return
+        if (retell) {
+          retell = false
+          for (const p of order) if (mine(p).told < mine(p).shown) tell(p, mine(p).shown - 1)
+        }
         for (const p of order) {
           if (mine(p).blocked) {
             if ((retryAt.get(p.id) ?? 0) > elapsed) continue

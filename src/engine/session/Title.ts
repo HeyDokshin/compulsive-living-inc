@@ -92,11 +92,7 @@ export class Title {
     g.camera.cinematic = null
     g.renderer.iso.glide(g.engineConfig.title.glide)
     // a new island's first day, also when it was left (or its ground wasn't ready) before it could begin
-    const { session } = g.sessions
-    const { begin } = session
-    if (!begin) return
-    delete session.begin
-    g.events.emit('session:created', { slot: session.slot, intro: begin.intro })
+    g.sessions.begin()
   }
 
   private pathReady(): boolean {

@@ -390,6 +390,13 @@ export default definePlugin({
         ['fish', l.water, cfg.fishSpots],
         ['bug', l.land, cfg.bugSpots],
       ] as const) {
+        // (an islet nobody of the kind lives on has no spots for them)
+        if (
+          !catalog()
+            .all()
+            .some((s) => s.kind === kind && s.place.includes(place.id))
+        )
+          continue
         for (const p of spread(list, n, 6, taken)) {
           taken.push(p)
           if (kind === 'bug') keep.push(p)
@@ -438,7 +445,10 @@ export default definePlugin({
       leave(spot)
       const s = catalog().pick(kind, place)
       spot.species = s?.id ?? null
-      if (!s) return
+      if (!s) {
+        spot.wait = cfg.respawn // (out of their hours: asked again a while later, not in every frame)
+        return
+      }
       if (kind === 'fish') {
         const m = new T.Mesh(shadowGeo, shadowMat)
         m.scale.setScalar(0.18 + s.size * 0.05)
