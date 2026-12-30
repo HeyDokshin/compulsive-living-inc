@@ -1,6 +1,7 @@
 /** Reads a .glb: the whole of it, or only what is wanted, so that nothing else of it is unpacked. */
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { readFile } from '../assets/files'
 
 /** `body`: no clips. `motion`: the clips and the bones they are for, no meshes and pictures. */
 export type GltfPart = 'body' | 'motion'
@@ -29,5 +30,5 @@ export async function readGltf(url: string, part?: GltfPart): Promise<GLTF> {
       onlyPart(parser.json as GltfJson, part)
       return { name: 'part' }
     })
-  return loader.parseAsync(await (await fetch(url)).arrayBuffer(), '')
+  return loader.parseAsync(await readFile(url), '')
 }

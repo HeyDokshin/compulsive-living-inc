@@ -1,0 +1,51 @@
+/** Files of the one-file game: blocks on its page, turned into bytes when first read, and off the page then. */
+import { afterEach, expect, it, vi } from 'vitest'
+import { readFile } from '../../../src/engine/assets/files'
+
+const bytes = (b: ArrayBuffer) => [...new Uint8Array(b)]
+
+function page(blocks: Record<string, number[]>) {
+  const left = new Map(Object.entries(blocks).map(([name, data]) => [`file:${name}`, Buffer.from(data).toString('base64')]))
+  vi.stubGlobal('document', {
+    getElementById: (id: string) => (left.has(id) ? { textContent: left.get(id), remove: () => left.delete(id) } : null),
+  })
+  return left
+}
+afterEach(() => vi.unstubAllGlobals())
+
+it('is read off the page, which keeps its text no longer; and again from what was read', async () => {
+  const left = page({ 'boy-1.glb': [0, 255, 7], 'fox-1.glb': [1] })
+  const [one, other] = await Promise.all([readFile('file:///game/models/boy-1.glb'), readFile('file:///game/models/boy-1.glb')])
+  expect([bytes(one), bytes(other)]).toEqual([
+    [0, 255, 7],
+    [0, 255, 7],
+  ])
+  expect([...left.keys()]).toEqual(['file:fox-1.glb'])
+  expect(bytes(await readFile('file:///game/models/boy-1.glb'))).toEqual([0, 255, 7])
+})
+
+it('does without the browser’s own reader of base64', async () => {
+  page({ 'old-1.glb': [200, 1, 0, 9] })
+  vi.stubGlobal(
+    'Uint8Array',
+    class extends Uint8Array {
+      static fromBase64 = undefined
+    },
+  )
+  expect(bytes(await readFile('./models/old-1.glb'))).toEqual([200, 1, 0, 9])
+})
+
+it('what is not on the page is fetched, a mod’s file and one that is an address in itself too', async () => {
+  page({})
+  const asked = vi.fn(async () => new Response(new Uint8Array([4, 5])))
+  vi.stubGlobal('fetch', asked)
+  for (const url of ['https://a.b/models/x-1.glb', 'blob:https://a.b/boy-1.glb', 'data:model/gltf-binary;base64,AAAA/boy-1.glb'])
+    expect(bytes(await readFile(url))).toEqual([4, 5])
+  expect(asked).toHaveBeenCalledTimes(3)
+})
+
+it('a file the server has not got is an error, not a page that says so', async () => {
+  page({})
+  vi.stubGlobal('fetch', async () => new Response('not found', { status: 404 }))
+  await expect(readFile('https://a.b/models/gone-1.glb')).rejects.toThrow('gone-1.glb: 404')
+})

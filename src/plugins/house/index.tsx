@@ -187,8 +187,7 @@ export default definePlugin({
     }
     /** The house on order is read ahead: when it is ready it stands there at once. */
     const awaitHouse = () => {
-      const { level, readyDay, digging } = state.value
-      const next = readyDay >= 0 && !digging ? levelDef(level + 1) : undefined
+      const next = state.value.readyDay >= 0 && !state.value.digging && levelDef(state.value.level + 1)
       if (next) void api.render.models.preload([next.model])
     }
     let shell: Shell | null = null
