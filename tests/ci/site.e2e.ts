@@ -40,9 +40,9 @@ const test = base.extend<{ site: Site }>({
       navigator.getGamepads = () => []
       localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' }))
     })
-    // (the weather's services: as in the other walks)
+    // (the weather's services: as in the other walks; what the page makes for itself, `blob:`, is its own)
     await context.route(
-      (url) => url.hostname !== '127.0.0.1',
+      (url) => url.protocol.startsWith('http') && url.hostname !== '127.0.0.1',
       (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"success":false}' }),
     )
     await use(site)
@@ -55,7 +55,12 @@ const titled = (page: Page) =>
   page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions && game.title.visible.value && !document.getElementById('splash'), null, {
     timeout: WAIT,
   })
-const start = (page: Page) => page.evaluate(() => void game.title.create({ name: 'Сайт', player: 'Тест', seed: 11, intro: false }))
+/** A new island, and the player on it: the title has gone. */
+const start = async (page: Page) => {
+  await page.evaluate(() => void game.title.create({ name: 'Сайт', player: 'Тест', seed: 11, intro: false }))
+  await page.waitForFunction(() => !game.title.visible.value, null, { timeout: WAIT })
+  await settled(page, null)
+}
 
 test('the models come as files when they are needed, and then the game plays without a network', async ({ page, context, site, browserName }) => {
   const all = readdirSync('dist/web/models')
@@ -64,7 +69,6 @@ test('the models come as files when they are needed, and then the game plays wit
   const needed = new Set(site.asked.filter((p) => p.startsWith('models/')))
   expect(needed.size).toBeGreaterThan(0)
   await start(page)
-  await settled(page, null)
   // (Playwright's WebKit has no service worker of a page it is testing)
   test.skip(browserName !== 'chromium', 'the copy is kept by a service worker')
   const kept = () => page.evaluate(async () => (await (await caches.open('compulsive-living-models')).keys()).length)
@@ -74,7 +78,6 @@ test('the models come as files when they are needed, and then the game plays wit
   await page.goto(site.url + '?test')
   await titled(page)
   await start(page)
-  await settled(page, null)
   await page.evaluate(() => void game.devConsole.execute('shop in'))
   await settled(page, 'shop:room')
 })
@@ -86,7 +89,6 @@ test.describe('with nobody to keep a copy', () => {
     await page.goto(site.url + '?test')
     await titled(page)
     await start(page)
-    await settled(page, null)
     site.broken = /models\//
     await page.evaluate(() => void game.devConsole.execute('museum in'))
     const again = page.getByRole('button', { name: 'Ещё раз' })

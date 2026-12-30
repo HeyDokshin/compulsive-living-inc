@@ -114,11 +114,8 @@ export async function placeReady(g: Game, want: Wanted): Promise<Readiness> {
   for (let round = 0; round < ROUNDS; round++) {
     const come = await waitForThings(g, want)
     if (!wanted()) return CANCELLED
-    if (!come) {
-      const missing = lacking(g)
-      if (!want.again || missing.includes('walls')) return { state: 'late', missing }
-      break
-    }
+    if (!come && !want.again) return { state: 'late', missing: lacking(g) }
+    if (!come) break
     // (nobody is kept from their island for good by one thing)
     if (loads.lost && !want.again) return { state: 'late', missing: ['models'] }
     const before = g.modelLibrary.loads.done

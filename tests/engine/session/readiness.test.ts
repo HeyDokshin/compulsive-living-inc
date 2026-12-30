@@ -59,7 +59,14 @@ it('what was lost on the way to somewhere else does not open a place that lacks 
   expect((await ready()).state).toBe('late')
 })
 
-it('a file that never answers keeps nobody out either, once the player has asked again', async () => {
+it('walls nobody paints keep nobody out either, once the player has asked again', async () => {
+  const { g, ready } = game(() => true)
+  Object.assign(g.materialTextures, { pending: 1 })
+  expect(await ready()).toEqual({ state: 'late', missing: ['walls'] })
+  expect(await ready(true)).toEqual({ state: 'ready' })
+})
+
+it('nor does a file that never answers', async () => {
   const { ready, loads } = game(() => true)
   void loads.track(new Promise(() => {}))
   expect(await ready()).toEqual({ state: 'late', missing: ['models'] })
