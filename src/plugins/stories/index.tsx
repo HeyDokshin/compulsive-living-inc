@@ -627,14 +627,14 @@ export default definePlugin({
       if (ending) api.events.emit('stories:finished', { arc: a.id, ending })
       nudge()
       layOut()
-      void api.save.saveNow()
-      chime(ending ? [67, 71, 74, 79, 83] : [72, 76, 79])
-      await talk(a, closingId(ch.id, ending ?? undefined), friend)
-      api.ui.notify(t(closed ? 'st.arc_done' : 'st.chapter_done', { title: t(closed ? a.title : ch.title) }), { icon: '📖' })
       if (ending && cfg.inviteNext) {
         const next = own.find((x) => !over(x) && !bond().get(x.villager))
         if (next) bond().invite(next.villager)
       }
+      void api.save.saveNow()
+      chime(ending ? [67, 71, 74, 79, 83] : [72, 76, 79])
+      await talk(a, closingId(ch.id, ending ?? undefined), friend)
+      api.ui.notify(t(closed ? 'st.arc_done' : 'st.chapter_done', { title: t(closed ? a.title : ch.title) }), { icon: '📖' })
       touch()
     }
 

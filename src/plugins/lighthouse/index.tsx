@@ -340,7 +340,9 @@ export default definePlugin({
     const spawnTower = () => {
       const c = state.value.sites.lighthouse
       if (!c) return
-      const plot = plotOf(c)
+      const stood = towers()[0]?.blocker?.w
+      for (const e of towers()) api.entities.despawn(e)
+      const plot = plotOf(c, stood)
       api.placement.clear(plot, plot)
       api.entities.spawn({
         name: 'lh.name',
@@ -352,7 +354,6 @@ export default definePlugin({
       })
     }
     const refreshTower = () => {
-      for (const e of towers()) api.entities.despawn(e)
       spawnTower()
     }
     const spawnFinds = () => {
@@ -379,7 +380,7 @@ export default definePlugin({
       if (!s.lighthouse) s.lighthouse = siteLighthouse()
       if (!s.lighthouse) api.log.warn('lighthouse: no cape with room for the lighthouse')
       // what the save brought is respawned from the story's state (the model follows the chapter)
-      for (const e of [...towers(), ...markers()]) api.entities.despawn(e)
+      for (const e of markers()) api.entities.despawn(e)
       spawnTower()
       spawnFinds()
       touch()

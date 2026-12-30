@@ -97,12 +97,16 @@ export function lighthouseSite(
       }
     return null
   }
-  /** The biggest of the plots its model wants that the ground round the site is free for (the smallest, if none is). */
-  const plotOf = (c: Cell) => {
+  /**
+   * The biggest of the plots its model wants that the ground round the site is free for (the smallest, if none is).
+   * `stood`: the size it has had till now, which needs no asking: whoever stands at its walls is not in its way.
+   */
+  const plotOf = (c: Cell, stood?: number) => {
     const sizes = on.restored() ? plots.tower : plots.ruin
     // size first: a big plot with a rule let go (the sea is near on a cape) before a smaller one
     for (const size of sizes) {
       const plot = plotAt(c.x, c.z, size)
+      if (size === stood) return plot
       if (api.placement.relax((fits) => fits(plot.x, plot.z, plot)) !== null) return plot
     }
     return plotAt(c.x, c.z, Math.min(...sizes))

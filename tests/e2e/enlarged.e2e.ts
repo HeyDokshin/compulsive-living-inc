@@ -58,8 +58,11 @@ test('windows and the tool bar keep to their boxes in an enlarged interface', as
     }, id)
     if (key) {
       await expect(page.locator('.cl-backdrop:not(.leaving) .cl-acts')).toBeVisible({ timeout: 60_000 })
-      await page.waitForTimeout(500)
-      await page.keyboard.press(key)
+      // (a slow browser may not have the window's keys ready with its first picture: pressed until it is heard)
+      await expect(async () => {
+        await page.keyboard.press(key)
+        await expect(page.locator('.cl-turn')).toBeVisible({ timeout: 5_000 })
+      }).toPass({ timeout: 60_000 })
     }
     const box = inner.startsWith('.cl-turn') ? '.cl-sheet' : inner.startsWith('.cl-cells-end') ? '.cl-cells-end' : '.cl-frame'
     await expect.poll(() => out(inner, box), { message: `${inner} in ${id}`, timeout: 60_000 }).not.toBeNull()
