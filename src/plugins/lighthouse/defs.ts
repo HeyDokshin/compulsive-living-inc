@@ -67,6 +67,8 @@ export interface Sites {
   lighthouse: Cell | null
   finds: Record<string, Cell>
 }
+/** What a neighbour answered to the invitation: they come, or (living elsewhere now) have written. */
+export type Guests = Record<string, 'comes' | 'writes'>
 export interface Saved {
   story: StoryState
   sites: Sites
@@ -74,6 +76,8 @@ export interface Saved {
   finale: string[]
   /** Those of them whose play has begun. */
   begun: string[]
+  /** Neighbours called to the night of the lighthouse (villager ids). */
+  guests: Guests
 }
 
 /** Where the pages not yet found lie, roughly: a circle around each, not centred on it. */

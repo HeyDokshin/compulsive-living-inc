@@ -1,0 +1,10 @@
+// What those who were called to the night of the lighthouse say now and then (`lighthouse:comes`: src/plugins/lighthouse/guests.ts).
+{
+  entries: [
+    { id: 'lighthouse:l_comes', topic: 'chat', when: { flag: 'lighthouse:comes' }, lines: [
+      '[happy] Ночь маяка всё ближе, {phrase}. Я уже выбрал{a} место, откуда видно и огонь, и море.',
+      '[thinking] Интересно, какой он, Ефим. Говорят, ворчит, но по-доброму, {phrase}.',
+      '[joy] Весь остров у маяка! Такого при мне ещё не было, {phrase}.',
+    ] },
+  ],
+}

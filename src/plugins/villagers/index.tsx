@@ -27,7 +27,7 @@ import { defineRegistries } from './registries'
 import { giftOf, rollsFor } from './rolls'
 import { setupRoutine } from './routine'
 import { setupDays } from './days'
-import { befriend, endings, hearts } from './talk'
+import { befriend, endings, hearts, remembered, voiceOf } from './talk'
 import { Talk } from './talkUi'
 import type { Memory, Resident, VillagerDef, VillagerState } from './types'
 
@@ -488,10 +488,7 @@ export default definePlugin({
     })
 
     /** How a neighbour's lines sound, by their character. */
-    const voice = (id: string) => {
-      const p = personalities.get(defs.get(id)?.personality ?? '')
-      return { voice: p?.voice ?? 320, speed: p?.speed ?? 0.028 }
-    }
+    const voice = (id: string) => voiceOf(personalities.get(defs.get(id)?.personality ?? ''))
     api.services.provide('villagers:bond', {
       get: (id) => {
         const r = resident(id)
@@ -501,6 +498,7 @@ export default definePlugin({
       letterText,
       voice,
       ids: () => Object.keys(state.value.residents),
+      away: () => remembered(state.value.past),
       face: (id, px) => {
         const v = defs.get(id)
         return v ? api.ui.portrait(modelOf(v), { px }) : Promise.resolve('')

@@ -99,6 +99,15 @@ export const endings = (she: boolean) => ({ a: she ? 'а' : '', sya: she ? 'ас
 export const MAX_POINTS = 100
 export const hearts = (points: number) => Math.max(0, Math.min(5, Math.floor(points / 20)))
 
+/** How lines sound: pitch (Hz) and seconds per letter, by a character (or as anybody's). */
+export const voiceOf = (p?: { voice?: number; speed?: number }) => ({ voice: p?.voice ?? 320, speed: p?.speed ?? 0.028 })
+
+/** Those one knew who have moved away, and how close they were. */
+export const remembered = (past: Readonly<Record<string, { points: number; met: boolean }>>): Array<{ id: string; hearts: number }> =>
+  Object.entries(past)
+    .filter(([, m]) => m.met)
+    .map(([id, m]) => ({ id, hearts: hearts(m.points) }))
+
 /** Points after a change, kept within what friendship can be. */
 export const befriend = (points: number, by: number) => Math.max(0, Math.min(MAX_POINTS, points + by))
 

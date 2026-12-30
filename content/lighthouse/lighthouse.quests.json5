@@ -6,6 +6,7 @@
 //   find — atlas pages found in all (pages found earlier count)
 //   catch {kind: fish|bug} · pick {tag} · talk (different neighbours) · gift · donate · craft
 //   open {window} — open a window · cook — make a dish or a drink at the stove
+//   invite — call neighbours to the night of the lighthouse, in a talk (all of them, where fewer than `count` live)
 // `title` is a text key ({count} — the goal); `scene` plays once the quest is done.
 {
   entries: [
@@ -35,5 +36,12 @@
     { id: 'lighthouse:f1_furnish', chapter: 'lighthouse:f1', order: 3, title: 'lh.q.f1_furnish', track: 'craft', params: { tag: '#decor:pieces' }, count: 2, scene: 'lighthouse:f1_furnish' },
     { id: 'lighthouse:f1_supper', chapter: 'lighthouse:f1', order: 4, title: 'lh.q.f1_supper', track: 'cook', count: 1, scene: 'lighthouse:f1_supper' },
     { id: 'lighthouse:f1_room', chapter: 'lighthouse:f1', order: 5, title: 'lh.q.f1_room', track: 'visit', count: 1 },
+
+    // the finale: “The island gathers”
+    { id: 'lighthouse:f2_invite', chapter: 'lighthouse:f2', order: 1, title: 'lh.q.f2_invite', track: 'invite', count: 4, scene: 'lighthouse:f2_invite' },
+    { id: 'lighthouse:f2_path', chapter: 'lighthouse:f2', order: 2, title: 'lh.q.f2_path', track: 'pick', params: { tag: '#core:beach_finds' }, count: 8, scene: 'lighthouse:f2_path' },
+    { id: 'lighthouse:f2_fish', chapter: 'lighthouse:f2', order: 3, title: 'lh.q.f2_fish', track: 'catch', params: { kind: 'fish' }, count: 3, scene: 'lighthouse:f2_fish' },
+    { id: 'lighthouse:f2_table', chapter: 'lighthouse:f2', order: 4, title: 'lh.q.f2_table', track: 'cook', count: 2, scene: 'lighthouse:f2_table' },
+    { id: 'lighthouse:f2_light', chapter: 'lighthouse:f2', order: 5, title: 'lh.q.f2_light', track: 'visit', params: { evening: true }, count: 1 },
   ],
 }

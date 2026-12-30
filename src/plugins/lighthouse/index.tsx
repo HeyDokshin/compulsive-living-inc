@@ -11,12 +11,12 @@
  * generated island (places.ts) and kept with it. Nothing waits for a date or a lucky roll: quests
  * count what the player does, finds stay until found, and a skipped scene loses nothing.
  */
-import { lighthouseSite, Site } from './site'
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal, type ui } from '@sdk'
 import { capital } from '@shared/lettering'
 import { playTune } from '@shared/tune'
 import { atlasWindow } from './atlas'
 import { storyCommands } from './commands'
+import { Config, type Cfg } from './config'
 import {
   hintCircles,
   RewardSchema,
@@ -28,13 +28,16 @@ import {
   type Opens,
   type PageDef,
   type QuestDef,
-  type Reward,
   type Saved,
 } from './defs'
 import { playOrder } from './finale'
 import { setupFinale } from './finaleSetup'
+import './finaleStrings'
+import { loadGuests, setupGuests } from './guests'
 import { lightBeam } from './light'
 import { storyNews } from './news'
+import { lighthouseSite } from './site'
+import { rewards } from './rewards'
 import './strings'
 import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, settled, type StoryQuest } from './story'
 
@@ -61,34 +64,6 @@ declare module '@sdk' {
     'lighthouse:found': { id: string }
   }
 }
-
-const Config = z.object({
-  /** Seconds of calm on the island (no scene, no window) before Капа starts the story. */
-  startDelay: z.number().min(0).max(120).default(6).meta({ label: 'start after (s)', step: 1 }),
-  /** …and this long after somebody's scene (a lesson, an arrival): time to look around on one's own. */
-  startAfterScene: z.number().min(0).max(600).default(60).meta({ label: 'start after a scene (s)', step: 5 }),
-  /** Blocks from the lighthouse's walls that count as having come to it. */
-  near: z.number().min(0.5).max(10).default(2.1).meta({ step: 0.1 }),
-  /** Finds keep at least this far apart (and from the lighthouse and the island's middle), blocks. */
-  spacing: z.number().min(3).max(40).default(11).meta({ step: 1 }),
-  /** Radius of the hint circle on the map, blocks. */
-  hintRadius: z.number().min(2).max(20).default(7).meta({ label: 'hint radius', step: 0.5 }),
-  /** Evening from this hour of light… to this one (the sun sets at 18, rises at 6): the last quest counts, the light shines. */
-  eveningFrom: z.number().min(12).max(23).default(18).meta({ step: 1 }),
-  eveningTo: z.number().min(0).max(11).default(5).meta({ step: 1 }),
-  /** The light: beam turns per second (radians), its length and brightness. */
-  beamSpeed: z.number().min(0).max(4).default(0.6).meta({ label: 'beam speed', step: 0.05 }),
-  beamLength: z.number().min(4).max(60).default(22).meta({ label: 'beam length', step: 1 }),
-  beamOpacity: z.number().min(0).max(1).default(0.22).meta({ label: 'beam opacity', step: 0.01 }),
-  /** Height of the lamp above the lighthouse's foot (blocks): the lamp room of the restored tower (8.7 high). */
-  lampHeight: z.number().min(1).max(12).default(7.3).meta({ step: 0.05 }),
-  site: Site,
-  /** Seconds between sparkles over a find near the player. */
-  sparkle: z.number().min(0.2).max(10).default(2.2).meta({ step: 0.1 }),
-  /** The finale: hearts from which a neighbour counts as a close friend. */
-  finaleHearts: z.number().int().min(1).max(5).default(3).meta({ label: 'finale: hearts of a close friend', step: 1 }),
-})
-type Cfg = z.infer<typeof Config>
 
 export default definePlugin({
   id: 'lighthouse',
@@ -160,12 +135,12 @@ export default definePlugin({
     api.components.define('storyFind', z.object({ id: z.string() }))
 
     // --- state ------------------------------------------------------------------------------------------
-    const fresh = (): Saved => ({ story: loadStory(null), sites: { lighthouse: null, finds: {} }, finale: [], begun: [] })
+    const fresh = (): Saved => ({ story: loadStory(null), sites: { lighthouse: null, finds: {} }, finale: [], begun: [], guests: {} })
     const state: Signal<Saved> = signal(fresh())
     const touch = () => (state.value = { ...state.value })
     const names = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : [])
     api.save.register<Saved>({
-      version: 3,
+      version: 4,
       save: () => state.value,
       load: (d) =>
         (state.value = {
@@ -173,9 +148,14 @@ export default definePlugin({
           sites: { lighthouse: d?.sites?.lighthouse ?? null, finds: { ...d?.sites?.finds } },
           finale: names(d?.finale),
           begun: names(d?.begun),
+          guests: loadGuests(d?.guests),
         }),
-      // v1 had no finale: none of its chapters is open; in v2 one could be, with nothing in it to begin
-      migrations: { 1: (d) => ({ ...(d as object), finale: [] }), 2: (d) => ({ ...(d as object), begun: [] }) },
+      // v1 had no finale: none of its chapters is open; in v2 one could be, with nothing in it to begin; till v4 nobody was called
+      migrations: {
+        1: (d) => ({ ...(d as object), finale: [] }),
+        2: (d) => ({ ...(d as object), begun: [] }),
+        3: (d) => ({ ...(d as object), guests: {} }),
+      },
     })
     let order: QuestDef[] = []
 
@@ -212,26 +192,7 @@ export default definePlugin({
     const evening = () => api.time.sunHour >= cfg.eveningFrom || api.time.sunHour < cfg.eveningTo
     const chime = (notes: number[]) => playTune(api.audio, notes, { wave: 'triangle', duration: 0.18, gain: 0.09, step: 0.09 })
 
-    const give = (r: Reward | undefined) => {
-      if (!r) return
-      const p = player()
-      const inv = api.services.get('items:inventory')
-      for (const it of r.items ?? []) {
-        if (!items.has(it.item)) {
-          api.log.warn(`lighthouse: no item "${it.item}" to give`)
-          continue
-        }
-        const left = p ? inv.add(p, it.item, it.count) : it.count
-        if (left > 0 && p?.transform) inv.spawnDrop(it.item, left, p.transform.x, p.transform.y, p.transform.z)
-      }
-      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
-    }
-    const rewardText = (r: Reward | undefined): string =>
-      [
-        ...(r?.items ?? []).map((it) => `${itemName(it.item)}${it.count > 1 ? ` ×${it.count}` : ''}`),
-        ...(r?.bells ? [t('lh.reward.bells', { n: r.bells.toLocaleString(t('lh.numLocale')) })] : []),
-      ].join(', ')
-
+    const { give, rewardText } = rewards(api)
     const questTitle = (q: QuestDef) => t(q.title, { count: q.count })
 
     // --- the story moving on ----------------------------------------------------------------------------
@@ -283,7 +244,8 @@ export default definePlugin({
       touch()
     }
     /** What the player has or has done of a quest's kind already, however long ago. */
-    const had = ({ track, params }: StoryQuest): number => {
+    const had = ({ track, params, count }: StoryQuest): number => {
+      if (track === 'invite') return guests.called(count)
       if (track === 'donate') return api.services.find('museum:donations')?.count(typeof params?.kind === 'string' ? params.kind : undefined) ?? 0
       if (track !== 'pick' || !(params?.tag || params?.ids)) return 0
       const slots = player()?.inventory?.slots ?? []
@@ -299,6 +261,16 @@ export default definePlugin({
       if (q) finish(q as QuestDef)
       else if (s.progress[id] !== was) touch()
     }
+    const guests = setupGuests(api, {
+      hearts: cfg.finaleHearts,
+      guests: () => state.value.guests,
+      put: (id, how) => void (state.value = { ...state.value, guests: { ...state.value.guests, [id]: how } }),
+      calling: () => {
+        const q = order.find((x) => x.track === 'invite')
+        return !!q && (story().done.includes(q.id) || activeQuest(order, story()) === q)
+      },
+      settle,
+    })
     const track = (kind: string, by = 1, match?: (p: Record<string, unknown>) => boolean) => {
       const q = bump(order, story(), kind, by, match)
       if (q) finish(q as QuestDef)
