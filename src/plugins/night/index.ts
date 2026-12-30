@@ -4,7 +4,7 @@
  * fireflies you can catch are the bugs plugin's; these are the ones that just glow.
  */
 import { definePlugin, z, type PluginApi } from '@sdk'
-import { aimAirDots, sizeAirDots } from '@shared/airDots'
+import { aimAirDots, GLOWING, sizeAirDots } from '@shared/airDots'
 
 const Config = z.object({
   /** How bright the stars in the water are on a clear night. */
@@ -59,15 +59,6 @@ export default definePlugin({
   },
 })
 
-/** A small bright lantern, nearly white in the middle, in a wide faint glow of its own colour. */
-const LANTERN = `{
-  float d = 2.0 * length(gl_PointCoord - 0.5);
-  float core = 1.0 - smoothstep(0.06, 0.22, d);
-  float halo = pow(max(0.0, 1.0 - d), 2.6);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.1) * max(diffuseColor.r, diffuseColor.g), 0.55 * core);
-  diffuseColor.a *= min(1.0, core + 0.3 * halo);
-}`
-
 /** Glowing points drifting over the grass, each blinking in its own rhythm: one draw, nothing made per frame. */
 class Fireflies {
   private points: InstanceType<PluginApi['render']['three']['Points']>
@@ -102,7 +93,7 @@ class Fireflies {
     })
     const dots = (this.dots = { uAirDot: { value: new T.Vector4() } })
     glow.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + LANTERN)
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + GLOWING)
       sizeAirDots(shader, dots)
     }
     glow.customProgramCacheKey = () => 'night:fireflies'

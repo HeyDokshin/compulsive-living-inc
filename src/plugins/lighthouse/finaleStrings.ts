@@ -114,6 +114,24 @@ registerStrings('ru', {
   'lh.g.khlyastik.brings': 'найденную фуражку',
   'lh.g.pugovka': '[happy] Ме-е, он же приедет в дорожном! Сошью праздничный жилет. Мерку сниму, пока здоровается.',
   'lh.g.pugovka.brings': 'праздничный жилет',
+
+  // --- Efim, home again: what he says at the door
+  'lh.e.talk': 'Поговорить с Ефимом',
+  'lh.e.morning.1': '[happy] Доброе утро, смотритель. Огонь погашен, чайник горячий. Порядок.',
+  'lh.e.morning.2': '[thinking] Чайки тут галдят громче, чем на большой земле. И правильно, я по ним соскучился.',
+  'lh.e.day.1': '[thinking] Перила я ещё не проверял. Проверю. Должен же хоть кто-то быть недоволен.',
+  'lh.e.day.2': '[neutral] Смотрю на море. Работа такая. Теперь, правда, твоя, а я по привычке.',
+  'lh.e.evening.1': '[happy] Вот и вечер. Зажжётся огонь, и можно ворчать в тепле.',
+  'lh.e.evening.2': '[love] Гирлянда, флажки… Маяк, а не ярмарка. Снимать не дам.',
+  'lh.e.night.1': '[thinking] Не спится? Мне тоже. Тридцать лет ночью не спал, теперь не разучусь.',
+  'lh.e.rain.1': '[neutral] Дождь. Плащ на мне, шапка на мне. Дождю сегодня не повезло.',
+  'lh.e.storm.1': '[worried] В такую погоду дверь не запирают. Мало ли кто приплывёт.',
+  'lh.e.fog.1': '[thinking] Туман. Моря не видно, а оно есть. С огнём то же самое, только наоборот.',
+  'lh.e.snow.1': '[surprised] Снег на усах. Не смахивай, так теплее.',
+  'lh.e.any.1': '[happy] {player}, дверь не заперта. Она у меня никогда не заперта.',
+  'lh.e.any.2': '[thinking] Чай без сахара. Сахар съела Капа, а говорит, что чайки.',
+  'lh.e.any.3': '[neutral] Соседей уже почти всех запомнил. По шагам. По именам пока нет.',
+  'lh.e.any.4': '[love] Один раз я уехал тихо. Глупость сделал. Хорошо, что ты громко зовёшь.',
 })
 
 registerStrings('en', {
@@ -234,4 +252,22 @@ registerStrings('en', {
   'lh.g.khlyastik.brings': 'a cap that was found',
   'lh.g.pugovka': '[happy] Meh, but he’ll arrive in his travelling clothes! I’ll sew him a festive waistcoat. I’ll measure him while he says hello.',
   'lh.g.pugovka.brings': 'a festive waistcoat',
+
+  // --- Efim, home again: what he says at the door
+  'lh.e.talk': 'Talk to Efim',
+  'lh.e.morning.1': '[happy] Good morning, keeper. The light is out, the kettle is hot. All in order.',
+  'lh.e.morning.2': '[thinking] The gulls are louder here than on the mainland. Quite right too, I missed them.',
+  'lh.e.day.1': '[thinking] I haven’t checked the railings yet. I will. Somebody has to be displeased.',
+  'lh.e.day.2': '[neutral] I’m watching the sea. That’s the job. It’s yours now, mind you, I only do it out of habit.',
+  'lh.e.evening.1': '[happy] Evening at last. The light comes on, and one can grumble in the warm.',
+  'lh.e.evening.2': '[love] A garland, little flags… It’s a lighthouse, not a fair. Nobody is taking them down.',
+  'lh.e.night.1': '[thinking] Can’t sleep? Neither can I. Thirty years of staying up at night, I won’t unlearn it now.',
+  'lh.e.rain.1': '[neutral] Rain. I’ve got my coat on and my cap on. The rain is out of luck today.',
+  'lh.e.storm.1': '[worried] You don’t lock the door in weather like this. You never know who may sail in.',
+  'lh.e.fog.1': '[thinking] Fog. You can’t see the sea, but it’s there. A light is the same, only the other way round.',
+  'lh.e.snow.1': '[surprised] Snow on my moustache. Don’t brush it off, it’s warmer that way.',
+  'lh.e.any.1': '[happy] {player}, the door isn’t locked. Mine never is.',
+  'lh.e.any.2': '[thinking] Tea without sugar. Kapa ate the sugar, and she says it was the gulls.',
+  'lh.e.any.3': '[neutral] I know nearly all the neighbours by now. By their footsteps. Not by name yet.',
+  'lh.e.any.4': '[love] I left quietly once. A foolish thing to do. It’s good that you call so loudly.',
 })

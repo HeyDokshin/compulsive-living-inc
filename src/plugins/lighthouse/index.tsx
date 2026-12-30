@@ -14,6 +14,7 @@
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal, type ui } from '@sdk'
 import { capital } from '@shared/lettering'
 import { playTune } from '@shared/tune'
+import { setupAfterNight } from './afterNight'
 import { atlasWindow } from './atlas'
 import { storyCommands } from './commands'
 import { Config, type Cfg } from './config'
@@ -34,7 +35,6 @@ import { playOrder } from './finale'
 import { setupFinale } from './finaleSetup'
 import './finaleStrings'
 import { loadGuests, setupGuests } from './guests'
-import { lightBeam } from './light'
 import { storyNews } from './news'
 import { lighthouseSite } from './site'
 import { rewards } from './rewards'
@@ -88,6 +88,7 @@ export default definePlugin({
     'projects',
     'administration',
     'rating',
+    'weather',
   ],
 
   setup(api) {
@@ -532,8 +533,8 @@ export default definePlugin({
       },
     })
 
-    // --- the light ---------------------------------------------------------------------------------------
-    lightBeam(api, cfg, () => (opened('light') ? state.value.sites.lighthouse : null), evening)
+    // --- the light, and what the night of the lighthouse leaves -----------------------------------------------
+    setupAfterNight(api, { cfg, state, evening, opened, tower: () => towers()[0] })
 
     // --- the atlas, the map, the morning narrator --------------------------------------------------------
     atlasWindow({ api, cfg, state, order: () => order, chapters, finds, pages, opened, rewardText, questTitle, finale, told })

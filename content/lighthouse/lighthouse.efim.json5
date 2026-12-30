@@ -1,0 +1,21 @@
+// What Efim says at the door of the lighthouse once he is home (texts: src/plugins/lighthouse/finaleStrings.ts). `hours` are
+// hours of light: the sun rises at 6 and sets at 18, whatever the season. Words for the hour and the weather come first.
+{
+  entries: [
+    { id: 'lighthouse:e_morning_1', text: 'lh.e.morning.1', when: { hours: [5, 11] } },
+    { id: 'lighthouse:e_morning_2', text: 'lh.e.morning.2', when: { hours: [5, 11] } },
+    { id: 'lighthouse:e_day_1', text: 'lh.e.day.1', when: { hours: [11, 17] } },
+    { id: 'lighthouse:e_day_2', text: 'lh.e.day.2', when: { hours: [11, 17] } },
+    { id: 'lighthouse:e_evening_1', text: 'lh.e.evening.1', when: { hours: [17, 22] } },
+    { id: 'lighthouse:e_evening_2', text: 'lh.e.evening.2', when: { hours: [18, 5] } },
+    { id: 'lighthouse:e_night_1', text: 'lh.e.night.1', when: { hours: [22, 5] } },
+    { id: 'lighthouse:e_rain_1', text: 'lh.e.rain.1', when: { weather: ['weather:drizzle', 'weather:rain', 'weather:downpour'] } },
+    { id: 'lighthouse:e_storm_1', text: 'lh.e.storm.1', when: { weather: ['weather:storm', 'weather:downpour'] } },
+    { id: 'lighthouse:e_fog_1', text: 'lh.e.fog.1', when: { weather: ['weather:fog', 'weather:rime'] } },
+    { id: 'lighthouse:e_snow_1', text: 'lh.e.snow.1', when: { weather: ['weather:flurry', 'weather:snow', 'weather:snowfall'] } },
+    { id: 'lighthouse:e_any_1', text: 'lh.e.any.1' },
+    { id: 'lighthouse:e_any_2', text: 'lh.e.any.2' },
+    { id: 'lighthouse:e_any_3', text: 'lh.e.any.3' },
+    { id: 'lighthouse:e_any_4', text: 'lh.e.any.4' },
+  ],
+}
