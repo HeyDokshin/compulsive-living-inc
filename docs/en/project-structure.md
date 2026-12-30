@@ -142,6 +142,7 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/m1.sh` | `npm run m1 -- check`, `-- e2e`, `-- ci`, `-- build` or any command: runs it on a second Mac over a cable, so this one stays free |
 | `tools/profile.mjs` | `npm run profile`: measure performance |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
+| `tools/castRows.mjs` | who stands in the `cast-*` rows of `npm run shots` |
 | `tools/islands.mjs` | the islands of many seeds side by side as maps, made without starting the game |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
 | `tools/size.mjs` | compares build sizes |

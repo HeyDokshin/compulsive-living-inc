@@ -14,6 +14,7 @@ import { execSync } from 'node:child_process'
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { ROWS, castRow } from './castRows.mjs'
 
 function parseArgs(argv) {
   const opts = {
@@ -613,6 +614,88 @@ try {
     if (shotOpts.view) await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
   }
 
+  /** Sets values of the plugins' configs ([plugin, path, value]); gives back what they were, in the same form. */
+  const tune = (values) =>
+    values.map(([id, path, value]) => {
+      const { config } = globalThis.game
+      const was = path.split('.').reduce((o, k) => o[k], config.get(id))
+      config.set(id, path, value)
+      return [id, path, was]
+    })
+
+  /** A row of characters across the picture, facing the camera (tools/castRows.mjs). */
+  async function snapCast(name, { cast, hour, month, yaw, weather = 'clear', lamp = false }) {
+    const known = await page.evaluate(() => ({
+      skins: [...globalThis.game.models.all()].filter((m) => m.skinned).map((m) => m.id),
+      guests: [...globalThis.game.registries.get('events:guests').all()].map(({ id, head, parts, colors }) => ({ id, head, parts, colors })),
+    }))
+    const { figures, missing } = castRow(cast, new Set(known.skins), known.guests)
+    if (missing.length) console.warn(`[shots] ${name}: no skinned body yet, left out: ${missing.join(', ')}`)
+    if (missing.length === cast.length) return
+    console.log(`[shots] capturing ${name}: ${figures.map((f) => (f.skin ? f.id : `${f.id} (voxels)`)).join(' ')}`)
+    const step = 1.15
+    // (24 blocks are as high as the picture at zoom 1; a lamp takes a place at the end of the row)
+    const zoom = Math.min(9, (24 * (opts.width / opts.height)) / ((figures.length - 1 + (lamp ? 1 : 0)) * step + 1.4))
+    // nothing in front of them: no tall wildflowers, no breath over the noses, and nothing left of the last weather
+    const before = await page.evaluate(tune, [
+      ['meadow', 'blooms.per', 0],
+      ['meadow', 'blooms.border', 0],
+      ['puffs', 'breath.opacity', 0],
+      ['weather', 'blend', 0.5],
+    ])
+    await setupScene({ pos: spots.stage, hour, month, zoom, weather, wait: 0 })
+    await page.evaluate(
+      ({ at, figures, step, yaw, zoom, lamp, half }) => {
+        const g = globalThis.game
+        const turn = (yaw * Math.PI) / 180
+        /** `along` blocks to the right in the picture, `near` blocks towards the camera. */
+        const place = (along, near = 0) => {
+          const x = at.x + Math.cos(turn) * along + Math.sin(turn) * near
+          const z = at.z - Math.sin(turn) * along + Math.cos(turn) * near
+          return { x, y: g.world.surfaceY(Math.floor(x), Math.floor(z)), z, rotY: turn }
+        }
+        const model = { size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+        const end = ((figures.length - 1) / 2) * step
+        globalThis.__row = figures.map(({ id, ...look }, i) =>
+          g.entities.spawn({
+            name: id,
+            transform: place(i * step - end),
+            model: { shape: 'rig', ref: 'core:chibi', ...look, ...model },
+            biped: { speed: 0 },
+            blobShadow: { radius: g.models.get(look.skin)?.skinned.wide?.side ?? 0.34, opacity: 0.3 },
+          }),
+        )
+        if (lamp)
+          globalThis.__row.push(
+            g.entities.spawn({
+              transform: place(end + step, 0.4),
+              decor: { piece: 'decor:lamp', variant: 'black' },
+              model: { shape: 'voxel', ref: 'decor:lamp', ...model },
+            }),
+          )
+        // the hero waits beside the picture, as far off as the row: the haze is counted from them
+        Object.assign([...g.entities.world.with('player', 'transform')][0].transform, place(-half - 1.2))
+        const cam = g.renderer.iso
+        cam.shot.target.set(at.x, at.y, at.z)
+        if (lamp) Object.assign(cam.shot.target, (({ x, z }) => ({ x, z }))(place(step / 2)))
+        // (a long row is seen from as far off as the houses: what stands more than 5 blocks before it is cut away)
+        Object.assign(cam.shot, { yaw, pitch: 13, zoom, clip: 5 })
+        cam.cut(true, 0.05)
+      },
+      { at: spots.stage, figures, step, yaw, zoom, lamp, half: ((12 / zoom) * opts.width) / opts.height },
+    )
+    // (what a weather leaves on things takes seconds to gather; how deep the snow lies is known after that)
+    await settle(weather === 'clear' ? 5000 : 12_000)
+    await page.evaluate(({ x, y, z }) => (globalThis.game.renderer.iso.shot.target.y = y + globalThis.game.renderer.groundLift(x, z) + 0.82), spots.stage)
+    await settle(300)
+    await recordShot(name, { scene: name, hour, month, weather, zoom, hud: false })
+    await page.evaluate(() => {
+      globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e))
+      globalThis.game.renderer.iso.cut(false, 0.05)
+    })
+    await page.evaluate(tune, before)
+  }
+
   if (opts.only) {
     if (skyViews.some(want)) {
       const { pos, view } = spots.coast
@@ -838,6 +921,8 @@ try {
     await snap('snow-shelter-grove', { pos: spots.tree, hour: '13:00', month: 1, zoom: 5.2, wait: 3000 })
     await snap('snow-shelter-village', { pos: spots.museum, hour: '13:00', month: 1, zoom: 5.2, wait: 3000 })
     await snap('rain-memory-snow', { pos: spots.museum, hour: '13:00', month: 1, zoom: 3.4, wait: 3000, dried: 1 })
+    // the characters with a trade between two neighbours: by day, by a lamp, against the sun, in the rain and in the snow
+    for (const [name, row] of Object.entries(ROWS)) if (want(name)) await snapCast(name, row)
     for (const [place, at] of dried) await snap(`rain-memory-${place}-1-rain`, { ...at, weather: 'rain', wait: 9000 })
     const scenes = {
       forest: { pos: forest, hour: '17:30', month: 5 },
