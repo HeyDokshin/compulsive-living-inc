@@ -196,4 +196,64 @@
       { say: 'kapa', text: 'lh.s.f1_end.3' },
     ],
   },
+  // --- the finale: “The island gathers” (the neighbours' own answers: lighthouse.guests.json5)
+  {
+    id: 'lighthouse:f2_start',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f2_start.1' },
+      { say: 'kapa', text: 'lh.s.f2_start.2' },
+      { say: 'kapa', text: 'lh.s.f2_start.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:f2_invite',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f2_invite.1' },
+      { say: 'kapa', text: 'lh.s.f2_invite.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:f2_path',
+    cast: { mira: { name: 'lh.cast.mira', title: 'lh.cast.mira.title', voice: 520, speed: 0.022 } },
+    steps: [
+      { say: 'mira', text: 'lh.s.f2_path.1' },
+      { say: 'mira', text: 'lh.s.f2_path.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:f2_fish',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f2_fish.1' },
+      { say: 'kapa', text: 'lh.s.f2_fish.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:f2_table',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f2_table.1' },
+      { say: 'kapa', text: 'lh.s.f2_table.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:f2_end',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { run: 'light' },
+      { say: 'kapa', text: 'lh.s.f2_end.1' },
+      { say: 'kapa', text: 'lh.s.f2_end.ask', ask: [{ label: 'lh.s.f2_end.a_welcome', goto: 'welcome' }, { label: 'lh.s.f2_end.a_late', goto: 'late' }] },
+      { label: 'welcome' },
+      { run: 'choose:greeting:welcome' },
+      { say: 'kapa', text: 'lh.s.f2_end.welcome' },
+      { goto: 'end' },
+      { label: 'late' },
+      { run: 'choose:greeting:late' },
+      { say: 'kapa', text: 'lh.s.f2_end.late' },
+      { label: 'end' },
+      { say: 'kapa', text: 'lh.s.f2_end.2' },
+    ],
+  },
 ]

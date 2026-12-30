@@ -143,6 +143,8 @@ export interface Bond {
   letterText(text: string): string
   voice(id: string): { voice: number; speed: number }
   ids(): string[]
+  /** Those they knew who have moved away, and how close they were. */
+  away(): Array<{ id: string; hearts: number }>
   /** Their portrait (data URL), living here or not, dressed as today; `px` across. */
   face(id: string, px?: number): Promise<string>
   body(id: string): Entity | undefined

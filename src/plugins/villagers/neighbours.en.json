@@ -2821,5 +2821,8 @@
   "[shy] Мм. Колючка читает. Я держу зонт. Нам хорошо.": "[shy] Mm. Kolyuchka reads. I hold the umbrella. We’re happy.",
   "[happy] Вчера я досказала за Колючку рифму. Сама. Мм, до сих пор удивляюсь.": "[happy] Yesterday I finished a rhyme for Kolyuchka. All by myself. Mm, I’m still surprised.",
   "[happy] На празднике шумно, но мы с Тучкой стоим рядышком, и шум выходит совсем как дождь, фыр.": "[happy] The festival is noisy, but Tuchka and I stand side by side, and the noise comes out just like rain, snff.",
-  "[shy] Мм. Праздник. Мы с Колючкой вместе. Зонт я взяла.": "[shy] Mm. A festival. Kolyuchka and I are together. I brought the umbrella."
+  "[shy] Мм. Праздник. Мы с Колючкой вместе. Зонт я взяла.": "[shy] Mm. A festival. Kolyuchka and I are together. I brought the umbrella.",
+  "[happy] Ночь маяка всё ближе, {phrase}. Я уже выбрал{a} место, откуда видно и огонь, и море.": "[happy] The night of the lighthouse is getting closer, {phrase}. I’ve already picked a spot where you can see both the light and the sea.",
+  "[thinking] Интересно, какой он, Ефим. Говорят, ворчит, но по-доброму, {phrase}.": "[thinking] I wonder what Efim is like. They say he grumbles, but kindly, {phrase}.",
+  "[joy] Весь остров у маяка! Такого при мне ещё не было, {phrase}.": "[joy] The whole island at the lighthouse! I’ve never seen that before, {phrase}."
 }

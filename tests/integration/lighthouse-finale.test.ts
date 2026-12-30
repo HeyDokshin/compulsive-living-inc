@@ -140,7 +140,128 @@ describe('“The light calls”', () => {
     expect(letters()).toBe(1)
     expect(scenes.filter((x) => x.endsWith('_end'))).toHaveLength(1)
   }, 60_000)
+})
 
+describe('“The island gathers”', () => {
+  const F2 = 'lighthouse:f2'
+  const FIRST = (JSON5.parse(quests) as { entries: Array<{ id: string; chapter: string }> }).entries
+    .filter((q) => q.chapter === 'lighthouse:f1')
+    .map((q) => q.id)
+  const done2 = (g: HeadlessGame) => saved(g).story.done.filter((q) => q.startsWith('lighthouse:f2_'))
+  const live = (g: HeadlessGame) => savedOf<{ residents: Record<string, { points: number; met: boolean }>; past: Record<string, unknown> }>(g, 'villagers')
+  const letters = (g: HeadlessGame) => service(g, 'mail:box').letters.value
+  /** What may be said to them in a talk that concerns the lighthouse. */
+  const asks = (g: HeadlessGame, id: string) =>
+    (g.hooks as unknown as { run(name: string, value: unknown[], ctx: object): Array<[string, () => void]> })
+      .run('villagers:choices', [], { id, npc: undefined })
+      .filter(([label]) => label.startsWith('🗼'))
+  /** An island at the start of the chapter where exactly these live. */
+  async function gathering(here: string[], away: string[] = []) {
+    const g = await headlessIsland()
+    for (const id of here) if (!live(g).residents[id]) command(g, 'villagers', 'add', id)
+    const residents = Object.fromEntries(here.map((id) => [id, live(g).residents[id]!]))
+    // (one they only waved to does not write)
+    const past = Object.fromEntries(away.map((id) => [id, { points: 200, met: true, photo: false, house: false }]))
+    await reloadWith(g, 'villagers', { ...live(g), residents, past: { ...past, 'villagers:zefirka': { points: 0, met: true, photo: false } } })
+    expect(Object.keys(live(g).residents).sort()).toEqual([...here].sort())
+    const story = { ...saved(g).story, started: true, done: [...TOLD, ...FIRST], scenes: [] }
+    await reloadWith(g, 'lighthouse', { ...saved(g), story, finale: ['lighthouse:f1', F2], begun: ['lighthouse:f1'] })
+    look(g)
+    return g
+  }
+  const HERE = ['villagers:murka', 'villagers:kryak', 'villagers:tuchka', 'villagers:ugu', 'villagers:bublik']
+
+  it('is played from the first invitation to Efim’s letter', async () => {
+    const g = await gathering(HERE)
+    const scenes: string[] = []
+    const step = () => {
+      look(g)
+      for (const s of saved(g).story.scenes) if (!scenes.includes(s)) scenes.push(s)
+    }
+    for (const s of saved(g).story.scenes) scenes.push(s)
+    expect(scenes).toEqual(['lighthouse:f2_start'])
+    // each is called once, in a talk
+    for (const id of HERE.slice(0, 4)) {
+      expect(asks(g, id)).toHaveLength(1)
+      asks(g, id)[0]![1]()
+      expect(asks(g, id)).toEqual([])
+      step()
+    }
+    expect(done2(g)).toEqual(['lighthouse:f2_invite'])
+    // whoever was not asked yet still may be
+    expect(asks(g, HERE[4]!)).toHaveLength(1)
+
+    for (let i = 0; i < 8; i++) g.deeds.did('pick', { actor: playerOf(g), id: 'core:shell', of: 'items' })
+    expect(done2(g)).toContain('lighthouse:f2_path')
+    for (let i = 0; i < 3; i++) g.deeds.did('catch', { actor: playerOf(g), id: 'collection:mackerel', of: 'collection:species', facts: { kind: 'fish' } })
+    expect(done2(g)).toContain('lighthouse:f2_fish')
+    for (let i = 0; i < 2; i++) g.deeds.did('cook', { id: 'kitchen:fruit_juice' })
+    expect(done2(g)).toContain('lighthouse:f2_table')
+    command(g, 'lighthouse', 'go')
+    step()
+    expect(done2(g)).toHaveLength(4)
+    g.engineConfig.light.time = 21
+    step()
+    step()
+    expect(done2(g)).toHaveLength(5)
+    expect(scenes).toEqual(['start', 'invite', 'path', 'fish', 'table', 'end'].map((x) => `lighthouse:f2_${x}`))
+    expect(letters(g).filter((l) => l.gift?.item.startsWith('decor:painting'))).toHaveLength(1)
+  }, 60_000)
+
+  it('has everyone called on an island of two, and a friend who left writes once', async () => {
+    const g = await gathering(HERE.slice(0, 2), ['villagers:pugovka', 'villagers:klever'])
+    const from = (id: string) => letters(g).filter((l) => l.fromId === id).length
+    expect([from('villagers:pugovka'), from('villagers:klever'), from('villagers:zefirka')]).toEqual([1, 1, 0])
+    // (their letters do not stand for a talk with those who live here)
+    expect(done2(g)).toEqual([])
+    asks(g, HERE[0]!)[0]![1]()
+    await reload(g)
+    look(g)
+    expect(done2(g)).toEqual([])
+    expect(asks(g, HERE[0]!)).toEqual([])
+    asks(g, HERE[1]!)[0]![1]()
+    look(g)
+    expect(done2(g)).toEqual(['lighthouse:f2_invite'])
+    expect([from('villagers:pugovka'), from('villagers:klever')]).toEqual([1, 1])
+  }, 60_000)
+
+  it('lets a friend who wrote and then came back be called too', async () => {
+    const back = 'villagers:pugovka'
+    const g = await gathering(HERE.slice(0, 2), [back])
+    expect(saved(g).guests).toEqual({ [back]: 'writes' })
+    command(g, 'villagers', 'add', back)
+    for (const id of HERE.slice(0, 2)) asks(g, id)[0]![1]()
+    look(g)
+    // they live here again, and have not been asked yet
+    expect(done2(g)).toEqual([])
+    expect(asks(g, back)).toHaveLength(1)
+    asks(g, back)[0]![1]()
+    look(g)
+    expect(done2(g)).toEqual(['lighthouse:f2_invite'])
+    expect(saved(g).guests[back]).toBe('comes')
+  }, 60_000)
+
+  it('is not spoken of before its time', async () => {
+    const g = await headlessIsland()
+    const id = Object.keys(live(g).residents)[0] ?? 'villagers:murka'
+    if (!live(g).residents[id]) command(g, 'villagers', 'add', id)
+    expect(asks(g, id)).toEqual([])
+  }, 60_000)
+
+  it('has a word and a thing of their own for every neighbour of the game', async () => {
+    const g = await headlessIsland()
+    const all = <T>(name: string) => (g.registries.get(name as never) as unknown as { all(): T[] }).all()
+    const guests = all<{ villager: string; brings: string; say: string }>('lighthouse:guests')
+    expect(guests.map((x) => x.villager).sort()).toEqual(
+      all<{ id: string }>('villagers:villagers')
+        .map((v) => v.id)
+        .sort(),
+    )
+    expect(new Set(guests.flatMap((x) => [x.brings, x.say])).size).toBe(guests.length * 2)
+  }, 60_000)
+})
+
+describe('the finale’s content', () => {
   it('names only scenes and things that there are', async () => {
     const g = await headlessIsland()
     const all = <T>(name: string) => (g.registries.get(name as never) as unknown as { all(): T[] }).all()
@@ -148,7 +269,7 @@ describe('“The light calls”', () => {
     const played = all<{ id: string; start?: string; end?: string; reward?: Reward; letter?: { gift?: { item: string } } }>('lighthouse:finale').filter((c) =>
       all<{ chapter: string }>('lighthouse:quests').some((q) => q.chapter === c.id),
     )
-    expect(played.map((c) => c.id)).toContain(F1)
+    expect(played.map((c) => c.id)).toEqual(['lighthouse:f1', 'lighthouse:f2'])
     for (const c of played) {
       const quests = all<{ chapter: string; scene?: string }>('lighthouse:quests').filter((q) => q.chapter === c.id)
       for (const s of [c.start, c.end, ...quests.map((q) => q.scene)]) if (s) expect(has('scenes:scripts', s), s).toBe(true)

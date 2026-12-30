@@ -27,6 +27,9 @@
     },
     {
       id: 'lighthouse:f2', order: 2, title: 'lh.f2', need: 2,
+      start: 'lighthouse:f2_start', end: 'lighthouse:f2_end',
+      reward: { bells: 8000, items: [{ item: 'crafting:card_bonfire', count: 1 }] },
+      letter: { from: 'lh.cast.efim', text: 'lh.l.f2', gift: { item: 'decor:painting_oak', count: 1 } },
       steps: [
         { path: 'exploration', metric: 'finds', count: 8, text: 'lh.fs.finds' },
         { path: 'friendship', metric: 'friends', count: 4, text: 'lh.fs.friends' },
