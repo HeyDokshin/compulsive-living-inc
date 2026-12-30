@@ -4,6 +4,7 @@ import { GLASS_STRIDE, packGlass } from '../../../src/engine/render/glassShapes'
 import { lookAction, runAction, sheetActions, useActions, yes, type SheetAction } from '../../../src/engine/ui/actions'
 import { Field, Row, Tile } from '../../../src/engine/ui/kit'
 import { Stepper } from '../../../src/engine/ui/parts'
+import { Steps } from '../../../src/engine/ui/Steps'
 import { UiHost, type WindowDef } from '../../../src/engine/ui/UiHost'
 import { Acts } from '../../../src/engine/ui/Sheet'
 import { mount, walk } from '../../helpers/component'
@@ -151,6 +152,23 @@ describe('a window', () => {
     expect([bare.stand, bare.page.body.all('.cl-bare').length]).toEqual([undefined, 1])
     bare.host.dispose()
   })
+})
+
+it('with steps beside the list, the button under a window uses the thing chosen in the list, not the step', async () => {
+  const page = openPage()
+  const host = new UiHost()
+  const gave = vi.fn()
+  const Stage = () => {
+    useActions([{ button: 'go', label: 'Give' }])
+    return [h(Steps, { of: [{ label: 'Boards', state: 'now' }] }), h(Row, { icon: '', name: 'Shell', chosen: true, onChoose: () => {}, onUse: gave })]
+  }
+  host.window({ id: 't:w', title: 'Pier', component: Stage as never }, 'test')
+  host.mount(page.parent)
+  host.open('t:w')
+  await page.wait(400)
+  page.send('click', page.body.all('[data-of="go"]')[0]!)
+  expect(gave).toHaveBeenCalledTimes(1)
+  host.dispose()
 })
 
 describe('a tile and a row', () => {

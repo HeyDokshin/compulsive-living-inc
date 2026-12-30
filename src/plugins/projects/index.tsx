@@ -14,10 +14,10 @@ import { Config } from './config'
 import { setupLift } from './lift'
 import { setupLookout } from './lookout'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
-import { contribute, freshProject, helpedBy, loadProject, nextToShow, noneLifted, portions, type Accept, type ProjectState } from './logic'
+import { allTold, contribute, freshProject, helpedBy, loadProject, nextToShow, noneLifted, portions, type Accept, type ProjectState } from './logic'
 import { besides, planRoute, widen, type Shore } from './route'
 import { buildGreenhouse, GREENHOUSE, setupGreenhouse } from './greenhouse'
-import { BEACH, construct, DECK, landSite, planSite, restore, type Site } from './site'
+import { BEACH, construct, DECK, landSite, planSite, restore, stillFree, type Site } from './site'
 import './strings'
 import { setupMarks } from './marks'
 import { setupNews } from './news'
@@ -95,9 +95,12 @@ export default definePlugin({
     const over = (p: ProjectDef) => !mine(p).blocked && mine(p).shown >= stagesOf(p).length
     const current = (p: ProjectDef): StageDef | undefined => stagesOf(p)[mine(p).stage]
     api.save.register<{ projects: Record<string, ProjectState> }>({
-      version: 2,
+      version: 3,
       // 2: a trail's planks may be taken up (`lifted`)
-      migrations: { 1: (old) => ({ projects: noneLifted((old as { projects?: Record<string, ProjectState> }).projects ?? {}) }) },
+      migrations: {
+        1: (old) => ({ projects: noneLifted((old as { projects?: Record<string, ProjectState> }).projects ?? {}) }),
+        2: (old) => ({ projects: allTold((old as { projects?: Record<string, ProjectState> }).projects ?? {}) }),
+      },
       save: () => ({ projects: state.value }),
       load: (d) => {
         const out: Record<string, ProjectState> = {}
@@ -203,6 +206,8 @@ export default definePlugin({
         if (other.id !== p.id && state.site) for (const c of [...state.site.cells, state.site.entrance]) reserved.add(c.x + ',' + c.z)
       }
       const from = { x: Math.floor(actor.x), z: Math.floor(actor.z) }
+      // (what is pegged out stays where it is, whoever stands on it and whatever lies about)
+      if (s.site && stillFree(api, s.site, from, reserved)) return true
       const site = planSite(api, p, s.site?.entrance ?? near, from, reserved)
       if (site) s.site = site
       return !!site
@@ -384,7 +389,10 @@ export default definePlugin({
       }
       if (p.reward.bells) wallet()?.add(p.reward.bells)
     }
-    const tell = setupNews(api, stagesOf, mine)
+    const tell = setupNews(api, stagesOf, mine, () => {
+      touch()
+      void api.save.saveNow()
+    })
     /** Built, paid for and saved first, then talked about: closing the game in the scene loses nothing. */
     const show = (p: ProjectDef, n: number) => {
       const s = mine(p)
@@ -415,9 +423,12 @@ export default definePlugin({
     let wait = 0
     let elapsed = 0
     const retryAt = new Map<string, number>()
+    /** The game was closed before Капа got to tell of something: told anew once outdoors (where it stands is seen there). */
+    let retell = false
     api.events.on('session:started', () => {
       retryAt.clear()
       open.value = null
+      retell = true
     })
     api.systems.add({
       id: 'show',
@@ -428,6 +439,10 @@ export default definePlugin({
         if ((wait -= dt) > 0) return
         wait = 0.5
         if (!outdoors()) return
+        if (retell) {
+          retell = false
+          for (const p of order) if (mine(p).told < mine(p).shown) tell(p, mine(p).shown - 1)
+        }
         for (const p of order) {
           if (mine(p).blocked) {
             if ((retryAt.get(p.id) ?? 0) > elapsed) continue

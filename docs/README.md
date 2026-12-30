@@ -54,3 +54,4 @@ Snapshots of one moment. They may no longer match the game.
 | [23-performance-baseline](audits/23-performance-baseline.md) | performance measurements, 13 December 2026 |
 | [26-localization-audit](audits/26-localization-audit.md) | localization coverage and string sources, 24 December 2026 |
 | [27-week-audit](audits/27-week-audit.md) | audit of the week of 18–25 December 2026: losses in merges, bugs, dead code |
+| [28-week-audit-2](audits/28-week-audit-2.md) | second round of the same audit: seams between systems, the live game, nightly walks |

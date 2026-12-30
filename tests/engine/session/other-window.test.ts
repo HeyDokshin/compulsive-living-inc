@@ -53,7 +53,12 @@ it('says which island is stored and offers a copy of this one and the loading of
 
 const onTitle = (sessions: object) => {
   const chunks = { terrainReady: true }
-  const game = orQuiet({ sessions, ui: { cover: { value: null as unknown }, close() {} }, camera: {}, engineConfig: { title: {} } }) as unknown as Game
+  const game = orQuiet({
+    sessions: { begin() {}, ...sessions },
+    ui: { cover: { value: null as unknown }, close() {} },
+    camera: {},
+    engineConfig: { title: {} },
+  }) as unknown as Game
   Object.assign(game, { entities: { world: { with: () => [] } }, renderer: orQuiet({ chunks }) })
   return { title: new Title(game), game }
 }

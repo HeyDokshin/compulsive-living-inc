@@ -6,11 +6,12 @@
  * first — bells and the thing change hands only on a yes. The first visit of a day, Тоша tells what's
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
-import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, registerStrings, t } from '@sdk'
+import { definePlugin, type Finish, pickDaily, signal, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, registerStrings, t } from '@sdk'
 import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
 import { setupCatalogue } from './catalogue'
 import { Counter } from './counter'
+import { finishOfDay, ShelfFinishSchema, type ShelfFinish } from './finishes'
 import { toggled } from './liked'
 import { ShowSchema, type ShowDef } from './showing'
 import { nextLevel, shelfCount, shelfPool } from './levels'
@@ -22,7 +23,8 @@ registerStrings('en', english)
 
 export interface ShelfDef extends RegistryEntry {
   name: string
-  tag?: string
+  /** Goods with this tag, or with any of these. */
+  tag?: string | string[]
   /** Tags of goods it never takes. */
   exclude?: string | string[]
   items?: string[]
@@ -31,7 +33,19 @@ export interface ShelfDef extends RegistryEntry {
   levels?: number[]
   stock: number
   markup: number
+  /** Its goods come in one of these, another every day (none: as they are). */
+  finishes?: ShelfFinish[]
   order: number
+}
+
+export interface Good {
+  id: string
+  price: number
+  /** How many are left (Infinity = no limit). */
+  left: number
+  /** The finish it is sold in, and what that is called (a text key). */
+  finish?: Finish
+  look?: string
 }
 
 export interface LevelDef extends RegistryEntry {
@@ -51,8 +65,10 @@ export interface Shop {
   keeper(): Obj | null
   /** The player is inside the shop. */
   inside(): boolean
-  /** Today's shelves: item ids with price and how many are left (Infinity = no limit). */
-  today(): Array<{ shelf: ShelfDef; goods: Array<{ id: string; price: number; left: number }> }>
+  /** Today's shelves. A thing is on one of them only. */
+  today(): Array<{ shelf: ShelfDef; goods: Good[] }>
+  /** What a thing is called in the shop today, its finish included. */
+  nameOf(itemId: string): string
   buy(actor: Entity, itemId: string): 'ok' | 'poor' | 'full' | 'sold_out' | 'unknown'
   /** The shop's level, 1–5. */
   level(): number
@@ -152,13 +168,14 @@ export default definePlugin({
       z.looseObject({
         id: z.string(),
         name: z.string(),
-        tag: z.string().optional(),
+        tag: z.union([z.string(), z.array(z.string())]).optional(),
         exclude: z.union([z.string(), z.array(z.string())]).optional(),
         items: z.array(z.string()).optional(),
         count: z.number().int().min(0).default(0),
         levels: z.array(z.number().int().min(-1)).optional(),
         stock: z.number().int().min(0).default(0),
         markup: z.number().min(0).default(1),
+        finishes: z.array(ShelfFinishSchema).optional(),
         order: z.number().default(0),
       }),
     )
@@ -225,11 +242,21 @@ export default definePlugin({
     })
 
     const withheld = (item: string) => api.hooks.run('shop:withheld', false, { item })
+    const find = (id: string) => {
+      for (const s of shop.today()) for (const g of s.goods) if (g.id === id) return g
+    }
+    const called = (g: Pick<Good, 'id' | 'look'>) => {
+      if (!g.look) return t(items.get(g.id)?.name ?? g.id)
+      // (without the colours it has by itself: the finish covers them)
+      const plain = api.services.find('decor:pieces')?.of(g.id)?.piece.name ?? items.get(g.id)?.name
+      return t('{name} · {look}', { name: t(plain ?? g.id), look: t(g.look) })
+    }
     const shop: Shop = {
       keeper: () => (room.inside() ? room.keeper() : null),
       inside: () => room.inside(),
       today: () => {
         roll()
+        const shown = new Set<string>()
         return shelves
           .all()
           .sort((a, b) => a.order - b.order)
@@ -238,28 +265,32 @@ export default definePlugin({
             return count === null ? [] : [{ shelf, count }]
           })
           .map(({ shelf, count }) => {
-            const pool = shelfPool(shelf, items, withheld)
+            // (bought by its id: what stands on a shelf as it is does not come in a finish the same day)
+            const pool = shelfPool(shelf, items, withheld).filter((id) => !shelf.finishes || !shown.has(id))
             const ids = count > 0 ? pickDaily(pool, count, api.world.seed, api.time.dayIndex, shelf.id) : pool
             return {
               shelf,
-              goods: ids.map((id) => ({
-                id,
-                price: Math.max(1, Math.round((items.get(id)?.price ?? 0) * shelf.markup)),
-                left: shelf.stock > 0 ? Math.max(0, shelf.stock - (bought.get(id) ?? 0)) : Infinity,
-              })),
+              goods: ids.map((id): Good => {
+                shown.add(id)
+                const made = finishOfDay(shelf.finishes, api.world.seed, api.time.dayIndex, id)
+                return {
+                  id,
+                  price: Math.max(1, Math.round((items.get(id)?.price ?? 0) * shelf.markup * (made?.markup ?? 1))),
+                  left: shelf.stock > 0 ? Math.max(0, shelf.stock - (bought.get(id) ?? 0)) : Infinity,
+                  ...(made && { finish: made.finish, look: made.name }),
+                }
+              }),
             }
           })
           .filter((s) => s.goods.length)
       },
+      nameOf: (id) => called(find(id) ?? { id }),
       buy: (actor, id) => {
-        const g = shop
-          .today()
-          .flatMap((s) => s.goods)
-          .find((x) => x.id === id)
+        const g = find(id)
         if (!g) return 'unknown'
         if (g.left <= 0) return 'sold_out'
         if (wallet().bells.value < g.price) return 'poor'
-        if (inventory().add(actor, id, 1, { quiet: true, fresh: true }) > 0) return 'full'
+        if (inventory().add(actor, id, 1, { quiet: true, fresh: true, finish: g.finish }) > 0) return 'full'
         wallet().spend(g.price)
         bought.set(id, (bought.get(id) ?? 0) + 1)
         version.value++
@@ -296,7 +327,7 @@ export default definePlugin({
       const names = shop
         .today()
         .filter((s) => s.shelf.count > 0)
-        .flatMap((s) => s.goods.filter((g) => liked.value.includes(g.id)).map((g) => t(items.get(g.id)?.name ?? g.id)))
+        .flatMap((s) => s.goods.filter((g) => liked.value.includes(g.id)).map(called))
       if (names.length) api.ui.notify(t('У Тоши сегодня есть то, что вам нравится: {v}.', { v: names.join(', ') }), { icon: 'heart' })
     }
 
@@ -416,7 +447,7 @@ export default definePlugin({
       order: 35,
       line: () => {
         const daily = shop.today().filter((s) => s.shelf.count > 0)
-        const names = daily.flatMap((s) => s.goods.map((g) => t(items.get(g.id)?.name ?? g.id))).slice(0, 4)
+        const names = daily.flatMap((s) => s.goods.map(called)).slice(0, 4)
         return names.length && stalls().length ? { icon: '🛍', text: t('У Тоши сегодня: {v}.', { v: names.join(', ') }) } : null
       },
     })
@@ -432,10 +463,7 @@ export default definePlugin({
         }
         return shop
           .today()
-          .map(
-            (s) =>
-              `${s.shelf.name}: ${s.goods.map((g) => `${items.get(g.id)?.name ?? g.id} ${g.price}🪙${Number.isFinite(g.left) ? ` (${g.left})` : ''}`).join(', ')}`,
-          )
+          .map((s) => `${s.shelf.name}: ${s.goods.map((g) => `${called(g)} ${g.price}🪙${Number.isFinite(g.left) ? ` (${g.left})` : ''}`).join(', ')}`)
           .join('\n')
       },
     })

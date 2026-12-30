@@ -5,7 +5,7 @@
  * dropped thing, no seed or sapling (the `place:blocked` hook); walking through is fine.
  */
 import { definePlugin, registerStrings, z, type Entity } from '@sdk'
-import { onLand } from '@shared/onLand'
+import { onLand, outAtSea } from '@shared/onLand'
 import { chooseSpots, growToday } from './spots'
 
 registerStrings('en', {
@@ -39,6 +39,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Сорняки: каждый день прорастают, их можно выдернуть; на них ничего не поставить',
   dependsOn: ['items'],
+  optionalDependsOn: ['terrain'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -66,10 +67,11 @@ export default definePlugin({
 
     // --- growing ---------------------------------------------------------------------------------
     api.placement.mark('weed', 'wild')
-    const canGrow = (x: number, z: number) => api.placement.fits(x, z, { ground: [cfg.growsOn] }) !== null
     const grow = (count: number, day: number) => {
       if (count <= 0) return
       const w = api.world
+      const lost = outAtSea(api.services.find('terrain:zones'))
+      const canGrow = (x: number, z: number) => api.placement.fits(x, z, { ground: [cfg.growsOn] }) !== null && !lost(x, z)
       for (const c of chooseSpots({ seed: w.seed, day, sizeX: w.sizeX, sizeZ: w.sizeZ, want: count, margin: cfg.margin, tries: count * 60, ok: canGrow })) {
         api.entities.spawn(WEED, {
           transform: { x: c.x + 0.5, y: w.surfaceY(c.x, c.z), z: c.z + 0.5, rotY: (((c.x * 7 + c.z * 13) % 8) * Math.PI) / 4 },

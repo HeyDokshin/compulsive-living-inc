@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
 import { registerStrings, t } from '../i18n/i18n'
 import { keyName } from '../input/keyNames'
+import { chosenIn } from './focus'
 import { PAD_OF, sheetActions, yes, type SheetAction } from './actions'
 import { useGlass } from './glass'
 import { Icon, withIcons } from './Icon'
@@ -114,7 +115,7 @@ export function Stand({ size, title, wide, align, role = 'dialog', tabs, leaving
   // (on its way out it says what it said: another window's actions, or none, would flash there)
   const said = useRef<readonly SheetAction[]>([])
   if (!leaving) said.current = sheetActions.value
-  const press = () => stand.current?.querySelector<HTMLElement>('.cl-sheet [aria-current]')?.click()
+  const press = () => chosenIn(stand.current)?.click()
   return (
     <div class="cl-sheet-stand" ref={stand} data-size={size} data-wide={wide || undefined} data-align={align} role={role} aria-label={title}>
       <div class="cl-sheet" ref={glass}>

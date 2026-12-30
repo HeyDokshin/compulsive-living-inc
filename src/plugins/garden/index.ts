@@ -48,7 +48,7 @@ const SpeciesSchema = z.looseObject({
 declare module '@sdk' {
   interface Components {
     /** `wild`: grew by itself on a new island (not the player's planting; the rating leaves it out). */
-    flower?: { finish?: Finish; species: string; color: string; watered: number; planted: number; wild: boolean }
+    flower?: { finish?: Finish; species: string; color: string; watered: number; tended: number; planted: number; wild: boolean }
   }
   interface Registries {
     'garden:species': Species
@@ -85,6 +85,8 @@ const Config = z.object({
   wildPatchesPer1000: z.number().min(0).max(20).default(1.11).meta({ label: 'wild patches per 1000 cells', step: 0.01 }),
   /** Breeding stops when this many flowers are on the island. */
   maxFlowers: z.number().int().min(10).max(2000).default(400).meta({ label: 'max flowers', step: 10 }),
+  /** Wild ones have a limit of their own: the rain waters them, and they would leave no room for the player's. */
+  maxWild: z.number().int().min(0).max(2000).default(300).meta({ label: 'max wild flowers', step: 10 }),
   /** Wild flowers are over while more snow than this (0…1, the season's) lies on the island, and back when it is under `back`. */
   snow: z
     .object({
@@ -149,11 +151,14 @@ export default definePlugin({
         species: z.string(),
         color: z.string(),
         watered: z.number().default(-1),
+        /** The day the player last watered it (`watered`: anybody); −1: never. */
+        tended: z.number().default(-1),
         planted: z.number().default(0),
         wild: z.boolean().default(false),
       }),
       // 2: `wild`. Flowers from before can't be told apart: all of them count as planted.
-      { version: 2, migrations: { 1: (old) => old } },
+      // 3: `tended`. Whose hand it was before isn't known: the player's.
+      { version: 3, migrations: { 1: (old) => old, 2: (old) => ({ ...(old as object), tended: (old as { watered?: number }).watered ?? -1 }) } },
     )
 
     // Items for every species × color, plus seed bags — generated from the species data.
@@ -212,7 +217,7 @@ export default definePlugin({
     const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number, finish?: Finish, wild = false) => {
       const e = api.entities.spawn({
         transform: { x: x + 0.5, y, z: z + 0.5, rotY: api.random() * Math.PI * 2 },
-        flower: { finish, species: speciesId, color, watered: -1, planted: api.time.dayIndex, wild },
+        flower: { finish, species: speciesId, color, watered: -1, tended: -1, planted: api.time.dayIndex, wild },
         blobShadow: { radius: 0.18, opacity: 0.2 },
       })
       look(e)
@@ -349,7 +354,9 @@ export default definePlugin({
       const forecast = api.services.find('weather:forecast') ?? null
       const rained = !!forecast?.rainedOn(yesterday)
       const flowers = [...api.entities.query('flower', 'transform')]
-      if (flowers.length >= cfg.maxFlowers) return
+      let wilds = 0
+      for (const e of flowers) if (e.flower!.wild) wilds++
+      let own = flowers.length - wilds
       const at = new Map<string, Entity>(flowers.map((e) => [`${Math.floor(e.transform.x)},${Math.floor(e.transform.z)}`, e]))
       const watered = (e: Entity) => rained || e.flower!.watered === yesterday
       let born = 0
@@ -372,17 +379,19 @@ export default definePlugin({
         const s = species.get(e.flower!.species)
         if (!partners.length || !spots.length || !s) continue
         const partner = partners[Math.floor(api.random() * partners.length)]!
+        // (of a wild one the player has not watered: nobody grew it, whatever the rain and the neighbours did)
+        const wild = [e, partner].some((f) => f.flower!.wild && f.flower!.tended !== yesterday)
+        if (wild ? wilds >= cfg.maxWild : own >= cfg.maxFlowers) continue
         for (const [x, z] of spots.sort(() => api.random() - 0.5)) {
           const y = wildAt(x, z)
           if (y === null) continue
           const color = breedColor(s.breeding, e.flower!.color, partner.flower!.color, api.random)
-          // (of two wild ones the rain watered: nobody planted it)
-          const wild = [e, partner].every((f) => f.flower!.wild && f.flower!.watered !== yesterday)
           at.set(`${x},${z}`, spawnFlower(s.id, color, x, y, z, undefined, wild))
           born++
+          if (wild) wilds++
+          else own++
           break
         }
-        if (flowers.length + born >= cfg.maxFlowers) break
       }
       if (born && !rained) api.log.info(`${born} new flowers`)
     })
@@ -402,6 +411,7 @@ export default definePlugin({
         const f = ctx.target!.flower!
         if (f.watered === api.time.dayIndex) return false
         f.watered = api.time.dayIndex
+        if (ctx.actor.player) f.tended = f.watered
         const t = ctx.target!.transform!
         api.fx.burst('core:sparkle', { x: t.x, y: t.y + 0.5, z: t.z }, { amount: 0.5 })
       },

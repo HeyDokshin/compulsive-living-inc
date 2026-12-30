@@ -60,7 +60,7 @@ export class ModelLibrary {
   private readonly fabric = new ModelFabrics(this)
   private readonly geometries = new ModelGeometries(this, this.fabric, this.meshModels)
   private readonly round: RoundParts
-  private readonly materials: ModelMaterials
+  readonly materials: ModelMaterials
   /** The pictures on made things (`drawings`), all in one. */
   private readonly atlas: FaceAtlas
   private readonly made: MadeModels

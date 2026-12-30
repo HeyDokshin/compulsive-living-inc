@@ -1,5 +1,6 @@
 import type { HudLayout, UiSlot, WindowDef } from '../../ui/UiHost'
 import type { PortraitOptions } from '../../render/Portraits'
+import type { Finish } from '../../items/finish'
 import type { Entity } from '../../types'
 import type { Notice } from '../../ui/notices'
 import type { ItemView } from '../../render/ItemView'
@@ -44,8 +45,8 @@ export interface UiApi {
     readonly hush: Signal<boolean>
     /** Is a window with this id registered (some plugin may be missing)? */
     hasWindow(id: string): boolean
-    /** Icon (data URL) of an item, drawn from its model. `px`: larger than a cell's, for a thing being looked at. */
-    itemIcon(id: string, px?: number): Promise<string>
+    /** Icon (data URL) of an item, drawn from its model. `px`: larger than a cell's, for a thing being looked at. `finish`: made in it. */
+    itemIcon(id: string, px?: number, finish?: Finish): Promise<string>
     /**
      * A character's portrait (data URL) drawn from its `model`, as the island shows it: `of` — the face (default), the
      * 'bust', the 'legs', the 'back' or the 'whole' of them; `px` across (128). Kept by its look: ask on every render.
@@ -53,8 +54,8 @@ export interface UiApi {
     portrait(model: NonNullable<Entity['model']>, opts?: PortraitOptions): Promise<string>
     /** The same of a model that is no item (a fountain, a landmark), `px` wide. */
     modelIcon(ref: string, px: number, from?: 'iso' | 'front'): Promise<string>
-    /** The item to be turned about by hand, for `ui.Turntable`; null: it has no model of its own, show its icon. Dispose of it. */
-    itemView(id: string): Promise<ItemView | null>
+    /** The item to be turned about by hand, for `ui.Turntable` (in this finish); null: it has no model of its own, show its icon. Dispose of it. */
+    itemView(id: string, finish?: Finish): Promise<ItemView | null>
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
@@ -104,10 +105,10 @@ export function createUiApi(ctx: ApiContext): UiApi {
       layout: game.ui.layout,
       hush: game.ui.hush,
       hasWindow: (id) => game.ui.hasWindow(id),
-      itemIcon: (id, px) => game.icons.item(id, px),
+      itemIcon: (id, px, finish) => game.icons.item(id, px, finish),
       portrait: (model, opts) => game.icons.portrait(model, opts),
       modelIcon: (ref, px, from) => game.icons.model(ref, px, from),
-      itemView: (id) => game.icons.itemView(id),
+      itemView: (id, finish) => game.icons.itemView(id, finish),
     },
     control: {
       hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),

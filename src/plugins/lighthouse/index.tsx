@@ -13,6 +13,7 @@
  */
 import { lighthouseSite, Site } from './site'
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal, type ui } from '@sdk'
+import { capital } from '@shared/lettering'
 import { playTune } from '@shared/tune'
 import { atlasWindow } from './atlas'
 import {
@@ -254,11 +255,13 @@ export default definePlugin({
           give(ch.reward)
           if (ch.letter && api.services.find('mail:box')) {
             const gift = ch.letter.gift && items.has(ch.letter.gift.item) ? ch.letter.gift : undefined
-            api.services.find('mail:box')?.send({ from: t(ch.letter.from), text: t(ch.letter.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
+            api.services
+              .find('mail:box')
+              ?.send({ from: t(ch.letter.from), text: capital(t(ch.letter.text, { player: api.session.player || t('друг') })), ...(gift ? { gift } : {}) })
           }
           api.events.emit('lighthouse:chapter', { id: ch.id })
           if (!quiet) api.ui.notify(t('lh.chapter.done', { title: t(ch.title) }), { icon: '📜' })
-          if (ch.opens === 'tower' || ch.opens === 'light') refreshTower()
+          if (ch.opens === 'tower' || ch.opens === 'light') spawnTower()
           if (ch.opens === 'hints') touch()
           const next = activeQuest(order, s)
           if (next && next.chapter !== ch.id) queue(chapters.get(next.chapter)?.start)
@@ -359,10 +362,14 @@ export default definePlugin({
     const towers = () => [...towerQuery]
     const markers = () => [...api.entities.query('storyFind', 'transform')]
     const towerModel = () => (opened('tower') ? 'lighthouse:tower' : 'lighthouse:ruin')
+    /** The lighthouse as the story has it now, in the place of the one that stands. */
     const spawnTower = () => {
       const c = state.value.sites.lighthouse
-      if (!c) return
-      const plot = plotOf(c)
+      // (in a room the world is the room's: the tower is put right as one comes out)
+      if (!c || !outdoors()) return
+      const stood = towers()[0]?.blocker?.w
+      for (const e of towers()) api.entities.despawn(e)
+      const plot = plotOf(c, stood)
       api.placement.clear(plot, plot)
       api.entities.spawn({
         name: 'lh.name',
@@ -372,12 +379,6 @@ export default definePlugin({
         blobShadow: { radius: plot.w * cfg.site.shade, opacity: 0.25 },
         lighthouse: {},
       })
-    }
-    const refreshTower = () => {
-      // (in a room the world is the room's: the tower is put right as one comes out)
-      if (!outdoors()) return
-      for (const e of towers()) api.entities.despawn(e)
-      spawnTower()
     }
     const spawnFinds = () => {
       if (!story().started || !outdoors()) return
@@ -403,14 +404,14 @@ export default definePlugin({
       if (!s.lighthouse) s.lighthouse = siteLighthouse()
       if (!s.lighthouse) api.log.warn('lighthouse: no cape with room for the lighthouse')
       // what the save brought is respawned from the story's state (the model follows the chapter)
-      for (const e of [...towers(), ...markers()]) api.entities.despawn(e)
+      for (const e of markers()) api.entities.despawn(e)
       spawnTower()
       spawnFinds()
       touch()
     }
     api.events.on('session:started', layOut)
     api.events.on('interior:changed', ({ id }) => {
-      if (!id && towers().some((e) => e.model?.ref !== towerModel())) refreshTower()
+      if (!id && towers().some((e) => e.model?.ref !== towerModel())) spawnTower()
       if (!id && (!towers().length || (story().started && !markers().length && story().finds.length < finds.all().length))) layOut()
     })
 

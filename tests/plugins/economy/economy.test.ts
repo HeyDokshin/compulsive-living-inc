@@ -17,7 +17,7 @@ const entries = <T>(end: string): T[] =>
 const pieces = entries<{ id: string; price?: number }>('decor.pieces.json5')
 const recipes = entries<{ id: string; learned?: string; cardPrice?: number }>('crafting.recipes.json5')
 const calendar = entries<{ id: string; shop?: Array<{ item: string; price: number }> }>('events.calendar.json5')
-const shelves = entries<{ id: string; tag?: string; markup: number }>('shop.shelves.json5')
+const shelves = entries<{ id: string; tag?: string | string[]; markup: number }>('shop.shelves.json5')
 
 /** What the two things the market is asked about cost in the shop. */
 const PRICE = 1000
@@ -45,7 +45,9 @@ beforeAll(() => {
 describe('buying to sell', () => {
   it('pays off on no shelf of the shop', () => {
     expect(piece).toBeGreaterThan(1) // a good day is worth waiting for…
-    const bad = shelves.filter((s) => (s.tag?.startsWith('#decor:') && s.markup < piece) || (s.tag === '#crafting:cards' && s.markup < card))
+    const bad = shelves.filter(
+      (s) => ([s.tag ?? []].flat().some((tag) => tag.startsWith('#decor:')) && s.markup < piece) || (s.tag === '#crafting:cards' && s.markup < card),
+    )
     expect(bad.map((s) => s.id)).toEqual([]) // …with what one made, not with what one bought
   })
 

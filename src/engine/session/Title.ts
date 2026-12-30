@@ -91,6 +91,8 @@ export class Title {
     g.ui.cover.value = null
     g.camera.cinematic = null
     g.renderer.iso.glide(g.engineConfig.title.glide)
+    // a new island's first day, also when it was left (or its ground wasn't ready) before it could begin
+    g.sessions.begin()
   }
 
   private pathReady(): boolean {
@@ -134,7 +136,6 @@ export class Title {
     return this.work(t('Поднимаем остров из моря…'), async () => {
       await this.game.sessions.newGame(opts)
       await this.reveal()
-      this.game.events.emit('session:created', { slot: this.game.sessions.session.slot, intro: opts.intro !== false })
     })
   }
 

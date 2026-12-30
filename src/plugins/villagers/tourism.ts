@@ -43,7 +43,8 @@ export interface Morning {
 
 /** One morning: the tourist whose time is up leaves, the next one comes if it is their day. */
 export function tourMorning(s: TouristState, day: number, o: Morning): { state: TouristState; left: string | null; came: string | null } {
-  let here = s.here && o.waiting.includes(s.here.id) ? s.here : null
+  // (dates from when the calendar was set far ahead: no further off than they can be from this day)
+  let here = s.here && o.waiting.includes(s.here.id) ? { ...s.here, until: Math.min(s.here.until, day + o.stay) } : null
   let left: string | null = null
   if (here && day >= here.until) {
     left = here.id
@@ -51,7 +52,7 @@ export function tourMorning(s: TouristState, day: number, o: Morning): { state: 
   }
   const others = () => o.waiting.filter((id) => id !== here?.id)
   let queue = fillQueue(s.queue, others(), o.size, o.random)
-  let next = s.next
+  let next = o.every === null ? s.next : Math.min(s.next, day + o.every)
   let came: string | null = null
   if (!here && o.every !== null && queue.length && day >= next) {
     came = queue[0]!

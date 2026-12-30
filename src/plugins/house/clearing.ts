@@ -6,6 +6,9 @@
 import type { Entity, PluginApi } from '@sdk'
 import { approach, nearest, nearestClear, windowsOf, type Cell, type RoomPlan, type Steps } from './room'
 
+/** A piece that only touches the next cell doesn't stand in it. */
+const EDGE = 0.01
+
 interface Deps<R extends string> {
   plan(room: R): RoomPlan
   /** The stairs of the room. */
@@ -52,13 +55,24 @@ export function roomMaker<R extends string>(api: PluginApi, d: Deps<R>) {
         move(e, to)
         // facing into the room from whichever wall it is now
         e.transform!.rotY = to.z === p.z0 ? 0 : to.z === p.z0 + p.d - 1 ? Math.PI : to.x === p.x0 ? Math.PI / 2 : -Math.PI / 2
-      } else if (on(kind === 'floor' ? shut : taken, c.x, c.z)) {
+      } else if (kind === 'floor') {
+        // (all the cells it stands on: a bed is longer than one)
+        const r = decor().rect(e)
+        const cells: Cell[] = []
+        for (let x = Math.floor(r.x0 + EDGE); x < r.x1 - EDGE; x++)
+          for (let z = Math.floor(r.z0 + EDGE); z < r.z1 - EDGE; z++) cells.push({ x: x - a.x, z: z - a.z })
+        if (!cells.some((o) => on(shut, o.x, o.z))) continue
+        const { x, z } = e.transform!
+        // the nearest place that takes all of it
+        const ways: Cell[] = []
+        for (let dx = p.x0 - c.x; dx < p.x0 + p.w - c.x; dx++) for (let dz = p.z0 - c.z; dz < p.z0 + p.d - c.z; dz++) ways.push({ x: dx, z: dz })
+        ways.sort((m, n) => m.x ** 2 + m.z ** 2 - n.x ** 2 - n.z ** 2 || m.z - n.z || m.x - n.x)
+        const clear = (o: Cell) => p.kindAt(o.x, o.z) === 'floor' && !on(shut, o.x, o.z)
+        ways.some((w) => cells.every((o) => clear({ x: o.x + w.x, z: o.z + w.z })) && decor().shift(e, x + w.x, z + w.z))
+      } else if (on(taken, c.x, c.z)) {
         const rug = (x: number, z: number) => things.some((o) => layer(o) === 'rug' && cellOf(o).x === x && cellOf(o).z === z)
-        // (furniture never to another place that must stay clear)
-        const to = nearestClear(c.x, c.z, p, kind === 'floor' ? shut : taken, (x, z) => free(x, z) && (kind !== 'rug' || !rug(x, z)))
-        if (!to) continue
-        if (kind === 'floor') decor().shift(e, a.x + to.x + 0.5, a.z + to.z + 0.5)
-        else move(e, to)
+        const to = nearestClear(c.x, c.z, p, taken, (x, z) => free(x, z) && (kind !== 'rug' || !rug(x, z)))
+        if (to) move(e, to)
       }
     }
   }

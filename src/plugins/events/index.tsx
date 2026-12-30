@@ -178,6 +178,7 @@ export default definePlugin({
     const present = () => [...api.entities.query('guest', 'transform')]
     const decorUp = () => [...api.entities.query('eventDecor', 'transform')]
     const packUp = () => {
+      if (present().length && api.ui.openId.value === 'events:guest') api.ui.close()
       for (const e of [...present(), ...decorUp()]) api.entities.despawn(e)
     }
     // Event decor belongs to the event: it can't be taken home.

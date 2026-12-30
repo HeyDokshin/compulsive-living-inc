@@ -148,7 +148,7 @@ describe('saves of older versions', () => {
     expect(fromV1(old)).toEqual({ ...old, zones: '', landmarks: [] })
   })
 
-  it('projects: a trail stays built and all its planks lie; from now on each may be taken up', () => {
+  it('projects: a trail stays built, told of, and all its planks lie; from now on each may be taken up', () => {
     const { g, saver } = saverOf(projects)
     g.registry('projects:projects').register(
       { id: 'projects:shore_trail', order: 1, title: 't', about: 'a', place: 'shore', length: 8, reward: { bells: 0, items: [] } } as never,
@@ -170,7 +170,9 @@ describe('saves of older versions', () => {
     const plank = { x: 4, y: 3, z: 7, before: 'core:sand', after: 'projects:boardwalk' }
     const state = { started: true, stage: 1, shown: 1, given: 0, helpers: [], route: [{ x: 4, z: 7 }] }
     saver.load(upgrade(saver, { projects: { 'projects:shore_trail': { ...state, deck: [plank] }, 'projects:gone': state } }, 1))
-    expect(JSON.parse(JSON.stringify(saver.save()))).toEqual({ projects: { 'projects:shore_trail': { ...state, deck: [{ ...plank, lifted: false }] } } })
+    expect(JSON.parse(JSON.stringify(saver.save()))).toEqual({
+      projects: { 'projects:shore_trail': { ...state, told: 1, deck: [{ ...plank, lifted: false }] } },
+    })
   })
 
   it('administration: the level and what was brought stay; no orders yet, the big shovel and the home computer not yet sent', () => {
@@ -458,9 +460,11 @@ describe('saves of older versions', () => {
     })
     g.load(garden as never)
     const def = defs.flower!
-    expect(def.opts?.version).toBe(2)
+    expect(def.opts?.version).toBe(3)
     const old = { species: 'garden:tulip', color: 'red', watered: 3, planted: 2 }
-    expect(def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old))))).toEqual({ ...old, wild: false })
+    const v2 = def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old)))
+    // 3: whose hand watered it was not kept, so it counts as the player's
+    expect(def.schema.parse(def.opts!.migrations![2]!(v2))).toEqual({ ...old, tended: 3, wild: false })
   })
 
   it('nature: a tree from before there were old ones is the tree it was', () => {

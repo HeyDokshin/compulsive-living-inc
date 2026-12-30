@@ -541,7 +541,27 @@ describe('what a filled stage brings', () => {
     i.tick()
     expect(i.bells.value).toBe(def().reward.bells)
     expect(i.props()).toHaveLength(furniture + 1)
-    expect(i.played).toEqual(['projects:shore_open'])
+    // (what stood untold is told of too; nobody listens here, so the last one is offered at each start)
+    expect(i.played).toEqual(['projects:shore_furnish', 'projects:shore_open', 'projects:shore_open'])
+  })
+  it('is told of after a load, if the game was closed before that, and only once', async () => {
+    fill()
+    i.tick()
+    expect(i.state()).toMatchObject({ shown: 1, told: 0 })
+    const [scene] = i.played
+    const d = i.saved()
+    i = island()
+    i.load(d)
+    i.start()
+    i.tick()
+    expect(i.played).toEqual([scene])
+    i.tellers[0]!()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(i.state().told).toBe(1)
+    i.start()
+    i.tick()
+    expect(i.played).toEqual([scene])
   })
   it('leaves the reward at the feet when the pockets are full', () => {
     for (let n = 0; n < 4; n++) {
@@ -705,7 +725,7 @@ describe('the four community projects', () => {
     i.start()
     i.out()
     i.tick()
-    expect(i.played).toHaveLength(STAGES.length)
+    expect(new Set(i.played).size).toBe(STAGES.length)
     expect(i.given).toHaveLength(DEFS.length)
     for (const id of ids.slice(0, 3)) expect(i.props('sign', id).map((e) => e.model?.ref)).toEqual(['projects:sign'])
   })
@@ -759,7 +779,7 @@ describe('walk-in greenhouse', () => {
     sign.model!.ref = id
     // an island saved with the greenhouse finished, as the miniature it then was
     const old = i.saved() as { projects: Record<string, ProjectState> }
-    Object.assign(old.projects[id]!, { started: true, stage: 4, shown: 4 })
+    Object.assign(old.projects[id]!, { started: true, stage: 4, shown: 4, told: 4 })
     i.load(old as never)
     i.start()
     const back = i.props('glasshouse', id)[0]!

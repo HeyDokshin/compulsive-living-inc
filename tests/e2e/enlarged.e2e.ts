@@ -52,17 +52,22 @@ test('windows and the tool bar keep to their boxes in an enlarged interface', as
     ['economy:market', '.cl-cells-end > :last-child', null],
     ['shop:catalogue', '.cl-turn :is(img, canvas)', 'KeyR'], // (looked at from all sides)
   ] as const) {
-    await page.evaluate((id) => {
-      game.ui.close()
-      game.ui.open(id)
-    }, id)
-    if (key) {
-      await expect(page.locator('.cl-backdrop:not(.leaving) .cl-acts')).toBeVisible({ timeout: 60_000 })
-      await page.waitForTimeout(500)
-      await page.keyboard.press(key)
-    }
     const box = inner.startsWith('.cl-turn') ? '.cl-sheet' : inner.startsWith('.cl-cells-end') ? '.cl-cells-end' : '.cl-frame'
-    await expect.poll(() => out(inner, box), { message: `${inner} in ${id}`, timeout: 60_000 }).not.toBeNull()
+    await page.evaluate(() => game.ui.close())
+    // On a slow runner a window has been found gone, or deaf to its key at first: opened and asked again till it shows,
+    // and if it never does, the failure says what was on the screen instead.
+    await expect(async () => {
+      await page.evaluate((id) => {
+        if (game.ui.openId.value !== id) game.ui.open(id)
+      }, id)
+      if (key && !(await page.locator('.cl-turn').count())) await page.keyboard.press(key)
+      await expect.poll(() => out(inner, box), { timeout: 15_000 }).not.toBeNull()
+    })
+      .toPass({ timeout: 90_000 })
+      .catch(async (e: Error) => {
+        const now = await page.evaluate(() => `${game.ui.openId.value}: ${document.querySelector('.cl-ui')?.textContent?.slice(0, 300)}`)
+        throw new Error(`${inner} in ${id}; on the screen: ${now}\n${e.message}`)
+      })
     // looked at once it has settled and been walked through: Safari lays a row out right at first, and wrong when it is drawn anew
     if (!key) await page.keyboard.press('ArrowDown')
     await page.waitForTimeout(900)

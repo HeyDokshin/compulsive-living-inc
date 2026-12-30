@@ -28,9 +28,10 @@ export interface StageRules {
 
 export interface ProjectState {
   started: boolean
-  /** Stages filled; stages built and celebrated (`shown` ≤ `stage`). */
+  /** Stages filled; stages built and celebrated (`shown` ≤ `stage`); stages Капа has told of (`told` ≤ `shown`). */
   stage: number
   shown: number
+  told: number
   /** Help given towards the current stage, and the neighbours who gave a hand in it. */
   given: number
   helpers: string[]
@@ -40,7 +41,7 @@ export interface ProjectState {
   blocked?: boolean
 }
 
-export const freshProject = (): ProjectState => ({ started: false, stage: 0, shown: 0, given: 0, helpers: [], route: [] })
+export const freshProject = (): ProjectState => ({ started: false, stage: 0, shown: 0, told: 0, given: 0, helpers: [], route: [] })
 
 function nextStage(s: ProjectState): void {
   s.stage++
@@ -52,6 +53,10 @@ function nextStage(s: ProjectState): void {
 export const noneLifted = (projects: Record<string, ProjectState>): Record<string, ProjectState> =>
   Object.fromEntries(Object.entries(projects).map(([id, s]) => [id, s.deck ? { ...s, deck: s.deck.map((c) => ({ ...c, lifted: false })) } : s]))
 
+/** Projects as saved before it was kept what has been told: nothing is told of what stands. */
+export const allTold = (projects: Record<string, ProjectState>): Record<string, ProjectState> =>
+  Object.fromEntries(Object.entries(projects).map(([id, s]) => [id, { ...s, told: s.shown }]))
+
 /** The state as saved, put right; `needs`: what each stage asks for now. */
 export function loadProject(raw: unknown, needs: readonly number[]): ProjectState {
   const d = (raw ?? {}) as Partial<ProjectState>
@@ -62,6 +67,7 @@ export function loadProject(raw: unknown, needs: readonly number[]): ProjectStat
   s.started = d.started === true
   s.stage = within(d.stage, needs.length)
   s.shown = within(d.shown, s.stage)
+  s.told = within(d.told, s.shown)
   if (Array.isArray(d.route)) s.route = d.route.filter((c) => Number.isInteger(c?.x) && Number.isInteger(c?.z)).map((c) => ({ x: c.x, z: c.z }))
   if (s.stage >= needs.length) return s
   if (typeof d.given === 'number' && d.given > 0) s.given = d.given

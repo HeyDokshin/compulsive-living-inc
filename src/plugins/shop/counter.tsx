@@ -33,6 +33,7 @@ export function Counter(props: {
       .flatMap((s) => s.goods)
       .find((g) => g.id === id)?.price ?? 0
   const nameOf = (id: string) => t(items.get(id)?.name ?? id)
+  const goodName = shop.nameOf
   // what she opens with: a question about a thing, the day's news, or hello
   const [opening] = useState(() => {
     const id = props.asking.value
@@ -40,12 +41,12 @@ export function Counter(props: {
     props.asking.value = null
     props.news.value = false
     const first = props.firstMeeting()
-    if (id) return { id, text: say('confirm', { name: nameOf(id), price: priceOf(id) }) }
+    if (id) return { id, text: say('confirm', { name: goodName(id), price: priceOf(id) }) }
     if (news && !first) {
       const goods = shop
         .today()
         .filter((s) => s.shelf.count > 0)
-        .flatMap((s) => s.goods.map((g) => nameOf(g.id)))
+        .flatMap((s) => s.goods.map((g) => goodName(g.id)))
         .slice(0, 4)
       if (goods.length) return { id: null, text: say('news', { goods: goods.join(', ') }) }
     }
@@ -62,7 +63,7 @@ export function Counter(props: {
     props.asking.value = null
     setPending(incoming)
     setMode('confirm')
-    setText(say('confirm', { name: nameOf(incoming), price: priceOf(incoming) }))
+    setText(say('confirm', { name: goodName(incoming), price: priceOf(incoming) }))
   }, [incoming])
   const actor = api.entities.player()
   if (!actor) return null
@@ -87,7 +88,7 @@ export function Counter(props: {
   const buy = (id: string) => {
     const price = priceOf(id)
     const r = shop.buy(actor, id)
-    const name = nameOf(id)
+    const name = goodName(id)
     setPending(null)
     setMode('talk')
     if (r === 'ok') void api.ui.itemIcon(id).then((icon) => api.ui.toast(t('Куплено: {name}', { name }), { icon }))

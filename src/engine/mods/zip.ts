@@ -1,5 +1,8 @@
 /** Reading and writing `.zip` files — just enough for mods (stored or deflated entries, no encryption, no zip64). */
 
+import { t } from '../i18n/i18n'
+import './strings'
+
 const EOCD = 0x06054b50
 const CENTRAL = 0x02014b50
 const LOCAL = 0x04034b50
@@ -13,7 +16,7 @@ export async function readZip(bytes: Uint8Array, maxBytes: number): Promise<Reco
   const out: Record<string, Uint8Array> = {}
   let total = 0
   for (let i = 0; i < count; i++) {
-    if (at + 46 > bytes.length || view.getUint32(at, true) !== CENTRAL) throw new Error('zip повреждён')
+    if (at + 46 > bytes.length || view.getUint32(at, true) !== CENTRAL) throw new Error(t('zip повреждён'))
     const flags = view.getUint16(at + 8, true)
     const method = view.getUint16(at + 10, true)
     const packed = view.getUint32(at + 20, true)
@@ -24,16 +27,16 @@ export async function readZip(bytes: Uint8Array, maxBytes: number): Promise<Reco
     const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLen)).replace(/\\/g, '/')
     at += 46 + nameLen + extraLen + commentLen
     if (name.endsWith('/')) continue
-    if (flags & 1) throw new Error('zip с паролем не поддерживается')
-    if (name.startsWith('/') || name.split('/').includes('..')) throw new Error(`недопустимый путь в zip: ${name}`)
-    if (local + 30 > bytes.length || view.getUint32(local, true) !== LOCAL) throw new Error('zip повреждён')
+    if (flags & 1) throw new Error(t('zip с паролем не поддерживается'))
+    if (name.startsWith('/') || name.split('/').includes('..')) throw new Error(t('недопустимый путь в zip: {name}', { name }))
+    if (local + 30 > bytes.length || view.getUint32(local, true) !== LOCAL) throw new Error(t('zip повреждён'))
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
     const body = bytes.subarray(start, start + packed)
-    if (body.length !== packed) throw new Error('zip обрезан')
+    if (body.length !== packed) throw new Error(t('zip обрезан'))
     const data = method === 0 ? body.slice() : method === 8 ? await inflate(body, maxBytes - total) : null
-    if (!data) throw new Error(`неизвестное сжатие в zip: ${name}`)
+    if (!data) throw new Error(t('неизвестное сжатие в zip: {name}', { name }))
     total += data.length
-    if (total > maxBytes) throw new Error('мод слишком большой')
+    if (total > maxBytes) throw new Error(t('мод слишком большой'))
     out[name] = data
   }
   return out
@@ -41,7 +44,7 @@ export async function readZip(bytes: Uint8Array, maxBytes: number): Promise<Reco
 
 function findEnd(view: DataView): number {
   for (let i = view.byteLength - 22; i >= 0 && i > view.byteLength - 22 - 65_536; i--) if (view.getUint32(i, true) === EOCD) return i
-  throw new Error('это не zip-файл')
+  throw new Error(t('это не zip-файл'))
 }
 
 async function inflate(body: Uint8Array, maxBytes: number): Promise<Uint8Array> {
@@ -54,7 +57,7 @@ async function inflate(body: Uint8Array, maxBytes: number): Promise<Uint8Array> 
     total += value.length
     if (total > maxBytes) {
       await reader.cancel()
-      throw new Error('мод слишком большой')
+      throw new Error(t('мод слишком большой'))
     }
     chunks.push(value)
   }

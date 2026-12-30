@@ -4,6 +4,7 @@
  * What each piece says stays its own; the words between come from the teller's links (`scenes:links`,
  * content/scenes/scenes.links.json5), several of each, so that no two mornings sound the same.
  */
+import { capital } from '@shared/lettering'
 import { z } from '@sdk'
 import { listOf } from '@shared/listOf'
 import { kindOf, type Script, type Step } from './script'
@@ -68,8 +69,6 @@ export interface Woven {
 /** Only talking and gestures: such scripts can be told one after another. One that asks, walks or gives a task is a scene of its own. */
 export const weavable = (script: Pick<Script, 'steps'>): boolean =>
   script.steps.every((s) => !['task', 'walk', 'goto', 'label'].includes(kindOf(s)) && !s.ask?.length)
-
-const capital = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1)
 
 /** The words to open with for `n` pieces: of the entry that asks for the most of those `n` is enough for. */
 const openingsFor = (links: Links, n: number) => links.openings.reduce((best, o) => (o.from <= n && o.from > best.from ? o : best), links.openings[0]!).say

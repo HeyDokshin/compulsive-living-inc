@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { PAD_OF } from './actions'
 import { keyName } from '../input/keyNames'
+import { chosenIn } from './focus'
 import { hovering } from './hover'
 import { Icon, withIcons } from './Icon'
 import type { IconName } from './iconSet'
@@ -30,15 +31,15 @@ function useStart() {
     if (now && ref.current?.contains(now)) {
       last.current = now
       // (the window chose another one by itself: the focus goes along)
-      const chosen = now.matches('.cl-cells, .cl-tile') && !now.getAttribute('aria-current') && ref.current.querySelector<HTMLElement>('[aria-current]')
+      const chosen = now.matches('.cl-cells, .cl-tile') && !now.getAttribute('aria-current') && chosenIn(ref.current)
       if (chosen) chosen.focus()
     } else if (last.current && !last.current.isConnected && (!now || now === document.body)) {
-      last.current = ref.current?.querySelector<HTMLElement>('[aria-current]') ?? null
+      last.current = chosenIn(ref.current)
       ;(last.current as HTMLElement | null)?.focus({ preventScroll: true })
     }
   })
   useEffect(() => {
-    const chosen = ref.current?.querySelector<HTMLElement>('[aria-current]')
+    const chosen = chosenIn(ref.current)
     chosen?.focus({ preventScroll: true })
     chosen?.scrollIntoView({ block: 'nearest' })
   }, [])

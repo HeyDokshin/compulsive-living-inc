@@ -1,5 +1,5 @@
 /** All of today's goods on one sheet of glass: the list, and the chosen thing large beside it — or the thing alone, to be turned about. */
-import { formatNumber, type PluginApi, type ReadonlySignal, signal, t, ui, useEffect, useMemo, useState } from '@sdk'
+import { type Finish, formatNumber, type PluginApi, type ReadonlySignal, signal, t, ui, useEffect, useMemo, useState } from '@sdk'
 import type { Shop } from './index'
 import { awaited, likedFirst } from './liked'
 
@@ -50,10 +50,10 @@ function Catalogue({ api, shop, version, look, near }: Props) {
   useEffect(() => () => void (near.value = false), [])
   const thing = goods.find((g) => g.id === chosen)
   const def = items.get(chosen)
-  const picture = useMemo(() => (chosen ? api.ui.itemIcon(chosen, look) : ''), [chosen])
+  const picture = useMemo(() => (chosen ? api.ui.itemIcon(chosen, look, thing?.finish) : ''), [chosen])
   const turn = ui.useTurn()
   const actor = api.entities.player()
-  const nameOf = (id: string) => t(items.get(id)?.name ?? id)
+  const nameOf = shop.nameOf
   const buy = () => {
     if (!thing || !actor) return
     const name = nameOf(thing.id)
@@ -64,7 +64,7 @@ function Catalogue({ api, shop, version, look, near }: Props) {
         : r === 'poor'
           ? t('Не хватает свистулек: ещё {n}', { n: formatNumber(thing.price - bells) })
           : t(r === 'full' ? 'В карманах нет места' : 'На сегодня закончилось')
-    void api.ui.itemIcon(thing.id).then((url) => api.ui.toast(said, { icon: url }))
+    void api.ui.itemIcon(thing.id, undefined, thing.finish).then((url) => api.ui.toast(said, { icon: url }))
   }
   const heart = liked.includes(chosen)
   ui.useActions([
@@ -79,7 +79,7 @@ function Catalogue({ api, shop, version, look, near }: Props) {
   if (near.value)
     return (
       <ui.Frame sunk>
-        <ui.Turntable key={chosen} view={() => api.ui.itemView(chosen)} turn={turn} label={nameOf(chosen)}>
+        <ui.Turntable key={chosen} view={() => api.ui.itemView(chosen, thing?.finish)} turn={turn} label={nameOf(chosen)}>
           <ui.AsyncIcon src={picture} size={look} />
         </ui.Turntable>
         <div class="cl-stage">
@@ -96,10 +96,10 @@ function Catalogue({ api, shop, version, look, near }: Props) {
         </div>
       </ui.Frame>
     )
-  const row = (id: string, dim: boolean, note?: string, price?: number) => (
+  const row = (id: string, dim: boolean, note?: string, price?: number, finish?: Finish) => (
     <ui.Row
       key={id}
-      icon={<ui.AsyncIcon src={api.ui.itemIcon(id)} size={44} />}
+      icon={<ui.AsyncIcon src={api.ui.itemIcon(id, undefined, finish)} size={44} />}
       name={nameOf(id)}
       note={note}
       mark={liked.includes(id) && <ui.Icon name="heart" size={22} label={t('Избранное')} />}
@@ -133,6 +133,7 @@ function Catalogue({ api, shop, version, look, near }: Props) {
                 g.left <= 0,
                 g.left <= 0 ? t('Закончилось') : Number.isFinite(g.left) && g.left > 1 ? t('Осталось: {n}', { n: g.left }) : undefined,
                 g.price,
+                g.finish,
               ),
             ),
           ])}
