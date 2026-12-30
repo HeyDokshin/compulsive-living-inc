@@ -52,6 +52,8 @@ export interface Cutscene {
   /** The camera is at such a place, or on its way there or back. */
   readonly away: boolean
   readonly active: boolean
+  /** How high each of the black bars is (a share of the screen), for another picture that is to keep the shape of this one. */
+  bars(): number
   /** How far apart (blocks, across the ground) the player and whom they talk to stand; null outside a conversation. */
   readonly gap: number | null
   /**
@@ -81,6 +83,8 @@ const Config = z.object({
   fit: z.number().min(0.5).max(8).default(1.8).meta({ step: 0.1 }),
   /** Camera height in degrees above the ground (the island view is higher). */
   pitch: z.number().min(2).max(60).default(12).meta({ step: 1 }),
+  /** …and so much more on the island where no mist hides what is far off (quick graphics): the whole of it would be drawn behind the two. */
+  plainPitch: z.number().min(0).max(40).default(8).meta({ label: 'pitch without mist', step: 1 }),
   /** The camera looks at this height above the feet (blocks): the faces stand over the words. */
   focus: z.number().min(0).max(3).default(0.72).meta({ step: 0.02 }),
   /** The screen shape (width / height) the two-shot is composed for: on a narrower one (a phone upright) it widens. */
@@ -320,6 +324,7 @@ export default definePlugin({
       get away() {
         return visits.away
       },
+      bars: () => cfg.bars,
       get active() {
         return who !== null
       },
@@ -453,6 +458,7 @@ export default definePlugin({
           input.nz = n0.z
           input.aspect = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
           input.low = typeof window !== 'undefined' && window.innerHeight <= cfg.low
+          input.above = api.interiors.current || api.render.weather.drawsMist ? 0 : cfg.plainPitch
           // sides are chosen against the view the conversation started from (the shot moves the view)
           input.viewYaw = startYaw
           const c = api.engineConfig.camera

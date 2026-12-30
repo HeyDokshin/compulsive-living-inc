@@ -227,8 +227,9 @@ export class UiHost {
     const pad = /^(Pad|Stick|Look)/.test(code)
     const area = this.padArea()
     if (!modal && !area) return false
-    // an overlay over the game is the gamepad's alone, and only choosing: the rest of it goes on
-    if (!modal && !pad) return false
+    // an overlay over the game is the gamepad's alone, and only choosing: the rest of it goes on (`data-pad-asks`: it waits
+    // for an answer, which the arrows and Enter of a keyboard give as well)
+    if (!modal && !pad && !area?.hasAttribute('data-pad-asks')) return false
     if (!area) return pad
     const now = document.activeElement as HTMLElement | null
     const inside = !!now && area.contains(now)

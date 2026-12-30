@@ -1,23 +1,14 @@
 /** Efim is home from the night of the lighthouse on: by the door, once, whatever a save brought. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import JSON5 from 'json5'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
 import type { Entity } from '../../src/engine/types'
 import type { Saved } from '../../src/plugins/lighthouse'
 import { action, clock, goInto, having, headlessIsland, playerOf, reload, reloadWith, savedOf, service } from '../helpers/headlessIsland'
-import quests from '../../content/lighthouse/lighthouse.quests.json5?raw'
 
 beforeEach(() => clock(2026, 5, 1))
 afterEach(() => void vi.useRealTimers())
 
 const NIGHT = 'lighthouse:f3_night'
-/** The game's own quests and that night's, the last of the story's (its own chapter is not written yet). */
-const QUESTS = 'content/lighthouse/lighthouse.quests.json5'
-const all = JSON5.parse(quests) as { entries: Array<{ id: string; chapter: string }> }
-const BEFORE = all.entries.filter((q) => q.chapter.startsWith('lighthouse:c')).length
-all.entries.push(Object.assign({ id: NIGHT, chapter: 'lighthouse:c4' }, { order: 99, title: 'lh.q.craft', track: 'craft', count: 1 }))
-const FILES = { [QUESTS]: JSON.stringify(all) }
-
 const efims = (g: HeadlessGame) => having(g, 'lightkeeper')
 const story = (g: HeadlessGame, ...args: string[]) =>
   g.commands
@@ -25,16 +16,11 @@ const story = (g: HeadlessGame, ...args: string[]) =>
     .find((c) => c.name === 'lighthouse')!
     .run(args, g as never)
 const done = (g: HeadlessGame) => savedOf<Saved>(g, 'lighthouse').story.done
-/** The story told as far as that night: it is the next quest to do. */
-function toNight(g: HeadlessGame) {
-  story(g, 'start')
-  for (let i = 0; i < BEFORE; i++) story(g, 'next')
-}
 /** An island where the night has been: made once, and nothing loaded again (an island takes GitHub's machines three seconds). */
 async function after(seed?: number, before?: (g: HeadlessGame) => void) {
-  const g = await headlessIsland(seed, FILES)
+  const g = await headlessIsland(seed)
   before?.(g)
-  toNight(g)
+  story(g, 'night')
   story(g, 'next')
   return g
 }
@@ -45,9 +31,10 @@ describe('Efim', { timeout: 60_000 }, () => {
     expect(efims(await headlessIsland())).toEqual([])
   })
   it('comes with it, there and then', async () => {
-    const g = await headlessIsland(undefined, FILES)
-    toNight(g)
-    expect(done(g)).toHaveLength(BEFORE)
+    const g = await headlessIsland()
+    story(g, 'night')
+    expect(done(g)).toContain('lighthouse:f3_garland')
+    expect(done(g)).not.toContain(NIGHT)
     expect(efims(g)).toEqual([])
     story(g, 'next')
     expect(done(g)).toContain(NIGHT)

@@ -30,6 +30,14 @@ describe('conversation close-up', () => {
     expect((8.8 + 1.7 - high.y) * high.zoom).toBeLessThan(lens.half)
   })
 
+  it('from higher up looks at the same two from as near, and cuts nothing of the ground before them', () => {
+    const usual = { ...shotFor(base) }
+    const high = { ...shotFor({ ...base, above: 8 }) }
+    expect(high.pitch - usual.pitch).toBeCloseTo(8)
+    expect([high.x, high.y, high.z, high.zoom, high.yaw]).toEqual([usual.x, usual.y, usual.z, usual.zoom, usual.yaw])
+    expect(high.clip).toBeLessThanOrEqual(usual.clip)
+  })
+
   it('widens when they stand far apart', () => {
     expect(shotFor(base).zoom).toBeCloseTo(7)
     expect(shotFor({ ...base, nx: 4 }).zoom).toBeCloseTo(3.5)

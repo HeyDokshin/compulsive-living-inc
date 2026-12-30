@@ -4,7 +4,8 @@
  */
 import { definePlugin, z, type LoopHandle, type PluginApi, type RegistryEntry, type RegistryView } from '@sdk'
 import { callRate } from './calls'
-import { Composer, DAY, MOODS, NIGHT, midiToHz, type Mood, type MusicNote } from './music'
+import { midiToHz } from '@shared/tune'
+import { Composer, DAY, MOODS, NIGHT, type Mood, type MusicNote } from './music'
 
 interface CallDef extends RegistryEntry {
   kind: 'birds' | 'crickets'
@@ -20,6 +21,10 @@ interface CallDef extends RegistryEntry {
 declare module '@sdk' {
   interface Registries {
     'ambience:calls': CallDef
+  }
+  interface Services {
+    /** The island's music makes way for a piece of somebody else's: no more of it until every such `hush` is given back. */
+    'ambience:music': { hush(): () => void }
   }
 }
 
@@ -41,6 +46,8 @@ const CallSchema = z.looseObject({
 const Config = z.object({
   music: z.boolean().default(true),
   /** Seconds of silence after each long phrase block (music that doesn't nag). */
+  /** Quiet between somebody's own piece and the island's music (s). */
+  afterHush: z.number().min(0).max(60).default(4).meta({ label: 'pause after a piece of somebody’s (s)', step: 0.5 }),
   musicPause: z.number().min(0).max(120).default(20).meta({ label: 'pause between pieces (s)', step: 1 }),
   surf: z.number().min(0).max(1).default(0.22).meta({ label: 'surf volume', step: 0.01 }),
   birds: z.boolean().default(true),
@@ -67,6 +74,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const music = new MusicPlayer(api, cfg)
     api.config.onChange(() => music.retune())
+    api.services.provide('ambience:music', { hush: () => music.hush() })
     const nature = new Nature(api, cfg, api.createRegistry<CallDef>('ambience:calls', CallSchema))
     api.systems.add({
       id: 'soundscape',
@@ -91,16 +99,29 @@ class MusicPlayer {
   /** The room the music was chosen for (undefined: not yet), and its own mood (null: the hour's). */
   private room: string | null | undefined = undefined
   private roomMood: Mood | null = null
+  private readonly hushed = new Set<object>()
 
   constructor(
     private api: PluginApi,
     private cfg: Config,
   ) {}
 
+  hush(): () => void {
+    const by = {}
+    this.hushed.add(by)
+    return () => void this.hushed.delete(by)
+  }
+
   update(): void {
     const a = this.api.audio
     if (!this.cfg.music) return
     const now = a.time
+    if (this.hushed.size) {
+      // (after it a piece begins anew, and not at once)
+      this.step = 0
+      this.restUntil = this.next = now + this.cfg.afterHush
+      return
+    }
     // a new place, a new piece: start from its first bar (and don't wait out a pause)
     const room = this.api.interiors.current
     if (room !== this.room) {

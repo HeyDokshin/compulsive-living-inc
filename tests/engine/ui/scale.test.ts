@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ConfigService } from '../../../src/engine/config/ConfigService'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { moreOf } from '../../../src/engine/ui/Tabs'
-import { uiScaleFor } from '../../../src/engine/ui/scale'
+import { fitUiScale, uiScale, uiScaleFor } from '../../../src/engine/ui/scale'
 import { SRC } from '../../architecture/sources'
 
 const cfg = new ConfigService()
@@ -96,4 +96,27 @@ it('heights in the interface are measured in --ui-vh, not in vh', () => {
       })
   }
   expect(plain).toEqual([])
+})
+
+describe('what stands where in an enlarged interface', () => {
+  afterEach(() => {
+    uiScale.value = 'auto'
+    vi.unstubAllGlobals()
+  })
+  /** The page's own marks in a window of this size, at this scale. */
+  const marks = (innerWidth: number, scale: number) => {
+    const on = new Set<string>()
+    const documentElement = { style: { setProperty: () => {} }, toggleAttribute: (name: string, is: boolean) => void (is ? on.add(name) : on.delete(name)) }
+    vi.stubGlobal('window', { innerWidth, innerHeight: 800 })
+    vi.stubGlobal('document', { documentElement, body: null })
+    uiScale.value = scale
+    fitUiScale(autoScale)
+    return on
+  }
+  it('puts the answers over the talk where there is no room beside it, counted in its own pixels', () => {
+    expect(marks(1280, 1)).not.toContain('data-ui-over')
+    expect(marks(1280, 1.3)).toContain('data-ui-over')
+    expect(marks(1280, 1.5)).toContain('data-ui-over')
+    expect(marks(1000, 1)).toContain('data-ui-over')
+  })
 })
