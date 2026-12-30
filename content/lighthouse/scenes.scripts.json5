@@ -129,4 +129,71 @@
       { say: 'kapa', text: 'lh.s.c4_end.4' },
     ],
   },
+  // --- the finale: “The light calls”
+  {
+    id: 'lighthouse:f1_start',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f1_start.1' },
+      { say: 'kapa', text: 'lh.s.f1_start.2' },
+      { say: 'kapa', text: 'lh.s.f1_start.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:f1_signal',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f1_signal.1' },
+      { run: 'light' },
+      { say: 'kapa', text: 'lh.s.f1_signal.2' },
+      { run: 'light' },
+      { say: 'kapa', text: 'lh.s.f1_signal.3' },
+      { run: 'light' },
+      { wait: 0.8 },
+      { say: 'kapa', text: 'lh.s.f1_signal.4' },
+      { say: 'kapa', text: 'lh.s.f1_signal.ask', ask: [{ label: 'lh.s.f1_signal.a_wait', goto: 'wait' }, { label: 'lh.s.f1_signal.a_door', goto: 'door' }] },
+      { label: 'wait' },
+      { run: 'light' },
+      { say: 'kapa', text: 'lh.s.f1_signal.wait' },
+      { goto: 'end' },
+      { label: 'door' },
+      { run: 'light' },
+      { say: 'kapa', text: 'lh.s.f1_signal.door' },
+      { label: 'end' },
+      { say: 'kapa', text: 'lh.s.f1_signal.5' },
+    ],
+  },
+  {
+    id: 'lighthouse:f1_wood',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f1_wood.1' },
+      { say: 'kapa', text: 'lh.s.f1_wood.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:f1_furnish',
+    cast: { mira: { name: 'lh.cast.mira', title: 'lh.cast.mira.title', voice: 520, speed: 0.022 } },
+    steps: [
+      { say: 'mira', text: 'lh.s.f1_furnish.1' },
+      { say: 'mira', text: 'lh.s.f1_furnish.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:f1_supper',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f1_supper.1' },
+      { say: 'kapa', text: 'lh.s.f1_supper.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:f1_end',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.f1_end.1' },
+      { say: 'kapa', text: 'lh.s.f1_end.2' },
+      { say: 'kapa', text: 'lh.s.f1_end.3' },
+    ],
+  },
 ]

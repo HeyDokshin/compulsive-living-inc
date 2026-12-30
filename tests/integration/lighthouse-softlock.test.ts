@@ -9,7 +9,10 @@ import JSON5 from 'json5'
 beforeEach(() => clock(2026, 5, 1))
 afterEach(() => void vi.useRealTimers())
 
-const ORDER = (JSON5.parse(quests) as { entries: Array<{ id: string }> }).entries.map((q) => q.id)
+/** The quests of the story itself: those of the finale come after it and are left to the player. */
+const ORDER = (JSON5.parse(quests) as { entries: Array<{ id: string; chapter: string }> }).entries
+  .filter((q) => q.chapter.startsWith('lighthouse:c'))
+  .map((q) => q.id)
 const command = (g: HeadlessGame, name: string, ...args: string[]) =>
   g.commands
     .all()
