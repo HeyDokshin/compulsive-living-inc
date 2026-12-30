@@ -1,7 +1,7 @@
 {
   "name": "compulsive-living",
   "private": true,
-  "version": "0.96.2",
+  "version": "0.96.4",
   "type": "module",
   "engines": {
     "node": ">=26"
