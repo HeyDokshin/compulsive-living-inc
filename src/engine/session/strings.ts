@@ -30,6 +30,8 @@ registerStrings('en', {
   'Не удалось подготовить остров. Нажмите «Продолжить», чтобы повторить попытку.': 'The island could not be made ready. Press “Continue” to try again.',
   'Не получилось подготовить это место.': 'This place could not be made ready.',
   'Ещё раз': 'Try again',
+  'Картинки моделей: сколько МБ на видеокарте у каждого файла, какие отпущены (·) и сколько секунд их не рисовали':
+    'Pictures of models: megabytes on the graphics card by file, which are let go of (·), and for how many seconds they were not drawn',
   'Игра не запустилась.': 'The game did not start.',
   Вернуться: 'Go back',
   'На титульный экран': 'To the title screen',

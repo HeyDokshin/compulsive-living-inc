@@ -157,13 +157,19 @@ function addTexture(value: unknown, out: { count: number; bytes: number }): void
   const tex = value as Texture | null
   if (!tex?.isTexture || tex.isRenderTargetTexture || seenSources.has(tex.source)) return
   seenSources.add(tex.source)
-  const image = tex.image as { width?: number; height?: number; depth?: number } | null
+  // (a model's picture is on the graphics card alone once it is drawn: models/pictures.ts)
+  const image = (tex.image ?? tex.userData.size) as { width?: number; height?: number; depth?: number } | null
   if (!image?.width || !image.height) return
   out.count++
   out.bytes += surfaceBytes({ width: image.width, height: image.height, depth: image.depth, pixelBytes: pixelFormat(tex).bytes, mipmaps: usesMipmaps(tex) })
 }
 
-function addArray(attribute: { array?: ArrayLike<number>; data?: { array: ArrayLike<number> } } | null, out: { bytes: number }): void {
+function addArray(
+  attribute: { array?: ArrayLike<number>; count: number; itemSize: number; data?: { array: ArrayLike<number> } } | null,
+  out: { bytes: number },
+): void {
+  // (the ground is on the graphics card alone: four bytes a number)
+  if (attribute && !attribute.data && !attribute.array) return void (out.bytes += attribute.count * attribute.itemSize * 4)
   const array = (attribute?.data?.array ?? attribute?.array) as ArrayBufferView | undefined
   if (!array || seenArrays.has(array)) return
   seenArrays.add(array)

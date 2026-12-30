@@ -26,6 +26,7 @@ import { LAND_PAD, type LandParams } from '../world/land/landMesher'
 import type { BlockAtlas } from './BlockAtlas'
 import { createTerrainMaterial, createWaterMaterial } from './terrainMaterial'
 import { createVoxelMaterial } from './voxelMaterial'
+import { letGoOnceUploaded } from './letGo'
 
 interface ChunkMeshes {
   opaque?: Mesh
@@ -359,6 +360,7 @@ export class ChunkRenderer {
     geo.setAttribute('color', new BufferAttribute(buf.color, 3))
     geo.setIndex(new BufferAttribute(buf.index, 1))
     geo.computeBoundingSphere()
+    for (const a of [geo.index!, ...Object.values(geo.attributes)]) letGoOnceUploaded(a as BufferAttribute)
     const mesh = new Mesh(geo, mat)
     mesh.position.set(this.world.originX + cx * 16, 0, this.world.originZ + cz * 16)
     mesh.visible = this.isVisible(cx, cz)

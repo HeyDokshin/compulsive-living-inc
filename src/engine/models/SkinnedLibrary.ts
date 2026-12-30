@@ -17,6 +17,7 @@ import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
 import { readGltf } from './gltfFile'
 import { Loads } from './loads'
+import { PictureSet, Pictures } from './pictures'
 import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
@@ -46,6 +47,9 @@ const EYE_LEVEL = 1.4
 /** What the bone the head turns on is called: in the game's own files, and in Mixamo's. */
 const HEADS = ['spine005', 'mixamorigHead', 'Head']
 
+/** One character from one of its files. */
+const keyOf = (id: string, file?: string): string => (file ? `${id}|${file}` : id)
+
 /**
  * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, face and materials, shared
  * geometry, pictures and clips), the clips' root motion pinned (the entity moves, not the animation).
@@ -55,7 +59,12 @@ export class SkinnedLibrary {
   private templates = new Map<string, Promise<Template | null>>()
   /** By file. */
   private motions = new Map<string, Promise<Motion | null>>()
-  private loaded: Template[] = []
+  /** Those that have come, and who is drawn from them now; `idle`: for how long nobody has been (seconds). */
+  private loaded = new Map<string, Template>()
+  private crowds = new Map<string, { anims: Set<Anim>; idle: number }>()
+  /** A character nobody is drawn from for so long (seconds) is let go of; 0: never. */
+  keep = 0
+  private since = 0
   private epoch = 0
   private closed = false
   private readonly eyes = new Set<EyeSlot>()
@@ -70,14 +79,38 @@ export class SkinnedLibrary {
     private uniforms: SceneUniforms,
     private models: Registry<ModelDef>,
     private loads = new Loads(),
+    private shown = new Pictures(loads),
   ) {}
 
   clear(): void {
     this.epoch++
-    for (const t of this.loaded) disposeTemplate(t)
-    this.loaded.length = 0
+    for (const key of [...this.loaded.keys()]) this.free(key)
+    this.crowds.clear()
     this.templates.clear()
     this.motions.clear()
+  }
+
+  private free(key: string): void {
+    const t = this.loaded.get(key)
+    if (!t) return
+    this.loaded.delete(key)
+    this.templates.delete(key)
+    this.shown.drop(t.pictures)
+    disposeTemplate(t)
+  }
+
+  /** A picture of the game was drawn, `dt` seconds after the last one: those nobody needs any more go, now and then. */
+  drawn(dt: number): void {
+    this.since += dt
+    if (this.since < 1) return
+    for (const [key, crowd] of this.crowds) {
+      for (const anim of crowd.anims) if (anim.disposed) crowd.anims.delete(anim)
+      crowd.idle = crowd.anims.size ? 0 : crowd.idle + this.since
+      if (!this.keep || crowd.idle < this.keep) continue
+      this.crowds.delete(key)
+      this.free(key)
+    }
+    this.since = 0
   }
 
   dispose(): void {
@@ -121,6 +154,10 @@ export class SkinnedLibrary {
   private fill(id: string, group: Group, anim: Anim, part?: (slot: string) => Object3D | undefined): void {
     const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
     const epoch = this.epoch
+    const key = keyOf(id, lighter)
+    const crowd = this.crowds.get(key) ?? { anims: new Set(), idle: 0 }
+    crowd.anims.add(anim)
+    this.crowds.set(key, crowd)
     void this.template(id, lighter).then((t) => {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
@@ -195,7 +232,7 @@ export class SkinnedLibrary {
 
   /** The character `id`, from the file of model `file` (its lighter one) or its own. */
   private template(id: string, file?: string): Promise<Template | null> {
-    const key = file ? `${id}|${file}` : id
+    const key = keyOf(id, file)
     let p = this.templates.get(key)
     if (!p) {
       const epoch = this.epoch
@@ -206,7 +243,12 @@ export class SkinnedLibrary {
           disposeTemplate(t)
           return this.templates.get(key) ?? null
         }
-        if (t) this.loaded.push(t)
+        if (t) {
+          this.loaded.set(key, t)
+          // (whoever wanted it may have gone meanwhile: it is let go of in its turn all the same)
+          if (!this.crowds.has(key)) this.crowds.set(key, { anims: new Set(), idle: 0 })
+          this.shown.add(t.pictures)
+        }
         return t
       })
       this.templates.set(key, p)
@@ -257,7 +299,9 @@ export class SkinnedLibrary {
       const url = file ? this.models.get(file)?.url : def?.url
       if (!def?.skinned || !url) throw new Error(`needs \`skinned\` and a .glb \`url\`${file ? ` (of "${file}")` : ''}`)
       // (its clips are read by themselves: whoever borrows them needs no body)
-      const { scene } = await readGltf(url, 'body')
+      const gltf = await readGltf(url, 'body')
+      const { scene } = gltf
+      const pictures = await PictureSet.of(gltf.parser, url)
       scene.updateMatrixWorld(true)
       const bounds = new Box3().setFromObject(scene)
       const size = bounds.getSize(new Vector3())
@@ -329,6 +373,7 @@ export class SkinnedLibrary {
         })
       return {
         scene,
+        pictures,
         face: () => createSkinFace(k),
         coats,
         clips,

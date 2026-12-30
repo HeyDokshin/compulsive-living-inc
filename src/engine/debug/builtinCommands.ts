@@ -1,4 +1,5 @@
 import JSON5 from 'json5'
+import { t } from '../i18n/i18n'
 import type { Game } from '../Game'
 import type { CommandDef } from '../types'
 import { getPath } from '../util/objects'
@@ -309,6 +310,15 @@ export function builtinCommands(game: Game): Cmd[] {
         const report = await runProfile(game, { seconds, top })
         return json ? JSON.stringify(report, null, 2) : formatProfileReport(report)
       },
+    },
+    {
+      name: 'pictures',
+      description: t('Картинки моделей: сколько МБ на видеокарте у каждого файла, какие отпущены (·) и сколько секунд их не рисовали'),
+      run: () =>
+        game.modelLibrary.pictures
+          .list()
+          .map((p) => `${p.megabytes.toFixed(1).padStart(6)} MB ${p.resting ? '·' : ' '} ${p.file} ${Math.round(p.unseen)} s`)
+          .join('\n'),
     },
     {
       name: 'chunks',

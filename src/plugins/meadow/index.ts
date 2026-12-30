@@ -285,6 +285,7 @@ export default definePlugin({
       view.morning()
     })
     api.events.on('content:loaded', () => view.loadPacks())
+    api.events.on('models:changed', () => view.loadPacks(true))
     // (rooms lie off the island: what changes in them is none of these cells)
     api.events.on('world:blockChanged', ({ x, z }) => editedSoon(x, z))
     api.events.on('trails:changed', () => grown?.reader.worn(editedSoon))
