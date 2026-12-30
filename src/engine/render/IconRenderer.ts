@@ -17,6 +17,7 @@ import {
 import { facesOf } from '../models/made'
 import type { Finish } from '../items/finish'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import type { ReadBack } from './ReadBack'
 
 /** How a thing is looked at: from a corner above, a sprite's upright tilt, or more from in front (a house: its door is seen). */
 export type IconStyle = 'iso' | 'sprite' | 'front'
@@ -47,6 +48,7 @@ export class IconRenderer {
     private uniforms: SceneUniforms,
     private renderer: WebGLRenderer,
     private library: ModelLibrary,
+    private back: Pick<ReadBack, 'read'>,
     private px = 128,
     /** A thing turned about is drawn this large. */
     private viewPx = 768,
@@ -61,7 +63,7 @@ export class IconRenderer {
     if (!obj.children.length) return null
     if (finish) await this.library.materials.finishes.ready()
     await this.ready(obj, this.targetOf(this.px))
-    return this.gone ? null : new TurnView(this.renderer, this.uniforms, obj, this.viewPx)
+    return this.gone ? null : new TurnView(this.renderer, this.uniforms, this.back, obj, this.viewPx)
   }
 
   private targetOf(px: number): WebGLRenderTarget {
@@ -104,7 +106,7 @@ export class IconRenderer {
     r.render(this.scene, this.camera)
     // (asked for now, there a frame or two later: the next icon may be drawn into the target meanwhile)
     const pixels = new Uint8Array(px * px * 4)
-    const read = r.readRenderTargetPixelsAsync(target, 0, 0, px, px, pixels)
+    const read = this.back.read(target, pixels)
     r.setRenderTarget(before)
     r.setClearColor(this.clear, alpha)
     this.uniforms.style.uCurve.value = curve

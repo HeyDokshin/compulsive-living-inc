@@ -13,6 +13,7 @@ import {
   type Object3D,
   type WebGLRenderer,
 } from 'three'
+import type { ReadBack } from './ReadBack'
 import type { ModelSpec } from '../types'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { SkinnedAnim } from '../models/skinnedTypes'
@@ -83,6 +84,7 @@ export class Portraits {
     private readonly uniforms: SceneUniforms,
     private readonly renderer: WebGLRenderer,
     private readonly library: ModelLibrary,
+    private readonly back: Pick<ReadBack, 'read'>,
     private readonly create: (spec: ModelSpec) => Object3D,
   ) {
     const sun = new DirectionalLight('#fff1e0', 2)
@@ -246,7 +248,7 @@ export class Portraits {
     r.render(this.scene, this.camera)
     for (const one of this.sitting) one.visible = true
     const pixels = new Uint8Array(target.width * target.height * 4)
-    const read = r.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height, pixels)
+    const read = this.back.read(target, pixels)
     r.setRenderTarget(before)
     r.setClearColor(this.clear, alpha)
     this.uniforms.style.uCurve.value = curve

@@ -23,6 +23,7 @@ import { TerrainDetail, type DetailLook } from './render/terrainDetail'
 import { MaterialTextures } from './render/materialTextures'
 import { IconRenderer } from './render/IconRenderer'
 import { Portraits } from './render/Portraits'
+import { ReadBack } from './render/ReadBack'
 import { ModelLibrary } from './models/ModelLibrary'
 import { UiHost } from './ui/UiHost'
 import { IconService } from './ui/IconService'
@@ -88,6 +89,7 @@ export class Game extends GameCore {
   readonly materialTextures: MaterialTextures
   /** Close-up detail of the rounded island (from materials). */
   private terrainDetail!: TerrainDetail
+  private readBack!: ReadBack
   private iconRenderer!: IconRenderer
   private portraits!: Portraits
   private readonly disposers: Array<() => void> = []
@@ -142,9 +144,12 @@ export class Game extends GameCore {
     this.renderer.iso.roofAt = roofs(this.blockers)
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them
-    this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
+    this.readBack = new ReadBack(this.renderer.renderer)
+    this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack)
     this.icons.render = (id, palette, style, px, finish) => this.iconRenderer.draw(id, palette, style, px, finish)
-    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, (spec) => this.renderer.entityRenderer.create(spec))
+    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack, (spec) =>
+      this.renderer.entityRenderer.create(spec),
+    )
     this.icons.figure = (spec, opts) => this.portraits.of(spec, opts)
     this.icons.view = (id, palette, finish) => this.iconRenderer.view(id, palette, finish)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
@@ -511,7 +516,9 @@ export class Game extends GameCore {
         const { sunrise, sunset } = this.daylight ?? light
         light.time = titleHour >= 0 ? titleHour : sunHour(this.time.now().hour, sunrise, sunset)
       }
+      this.readBack.settle()
       this.renderer.render(ctx)
+      this.readBack.mark()
       this.sessions.tick(ctx.dt, this.loop.paused)
       if (!this.engineConfig.debug.showPanel) return
       // Values that change by themselves (time of day) — keep the panel in sync twice a second.
