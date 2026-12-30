@@ -20,8 +20,8 @@ interface Way {
 
 const placeOf = ({ transform: t }: Entity): Place => ({ x: t!.x, y: t!.y, z: t!.z, rotY: t!.rotY })
 
-/** Pictures of a new place drawn before the veil opens on it. */
-const FIRST_PICTURES = 2
+/** Pictures of a new place drawn before the veil opens on it (with the first is seen whose pictures have to come back, with the second they are sent for). */
+const FIRST_PICTURES = 3
 /** Seconds more it stays closed, at most, till the eye has got used to the light there and pictures long not drawn are back. */
 const EYE_WAIT = 1
 
