@@ -37,7 +37,7 @@
       },
     },
     {
-      id: 'events:plyos', name: 'Плёс', animal: 'выдр-музыкант', head: 'events:head_otter', parts: { tail: 'events:tail_otter' }, voice: 260, speed: 0.03,
+      id: 'events:plyos', name: 'Плёс', animal: 'выдр-музыкант', skin: 'events:plyos', head: 'events:head_otter', parts: { tail: 'events:tail_otter' }, voice: 260, speed: 0.03,
       colors: { s: '#8a6248', S: '#f3e3c8', t: '#4aa3c8', p: '#f3e3c8', o: '#5a3e2c' },
       lines: {
         greet: ['Привет, сухопутный! Я Плёс, пою у костров по всем берегам, плюх.', 'О, слушатель! Подходи ближе к огню.'],

@@ -10,6 +10,7 @@ const WOOL = 3
 const CLOTH = 4
 const LEATHER = 5
 const METAL = 6
+const GLOSS = 7
 
 it('a spot is made of what its colour is nearest to, more by hue than by brightness', () => {
   const find = kindFinder([
@@ -101,6 +102,24 @@ it("Myata's apron, ears and flower keep their own kinds where their colours run 
     [244, 231, 215, 0.9, 0.65, FUR],
     [120, 97, 80, 0.9, 0.75, LEATHER],
     [245, 231, 212, 0.53, 0.03, FUR],
+  ] as const)
+    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+})
+
+it("Plyos's hat is straw down to its brim, his nose shines all over and his whiskers do not", () => {
+  const plyos = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/events/models.json5').find((m) => m.id === 'events:plyos')!
+  const find = kindFinder(plyos.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, kind] of [
+    [121, 91, 70, 1.42, 0.1, FUR],
+    [189, 146, 95, 1.495, 0.055, CLOTH],
+    [116, 86, 64, 1.55, 0.35, CLOTH],
+    [31, 23, 22, 1.26, 0.03, GLOSS],
+    [31, 23, 22, 1.22, 0.25, LEATHER],
+    [189, 122, 109, 1.13, 0, SKIN],
+    [107, 79, 60, 0.9, 0.75, FUR],
+    [58, 112, 128, 0.9, 0.5, CLOTH],
+    [106, 52, 20, 0.1, 0.15, LEATHER],
   ] as const)
     expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
 })

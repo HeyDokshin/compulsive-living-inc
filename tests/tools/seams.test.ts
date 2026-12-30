@@ -89,8 +89,11 @@ describe("the characters' files", () => {
   })
 
   /** What characters.json asks of a finished file: boxes [x0, x1, y0, y1, z0, z1], z up and the front at -y. */
-  const table = JSON.parse(readFileSync(repoPath('tools/models/characters.json'), 'utf8')) as Record<string, { keepLight?: number[][]; drop?: number[][] }>
-  const asked = (what: 'keepLight' | 'drop') =>
+  const table = JSON.parse(readFileSync(repoPath('tools/models/characters.json'), 'utf8')) as Record<
+    string,
+    { keepLight?: number[][]; drop?: number[][]; lining?: number[][] }
+  >
+  const asked = (what: 'keepLight' | 'drop' | 'lining') =>
     Object.entries(table).flatMap(([key, c]) => (c[what] ? [[key, c[what], characters.find((f) => f.endsWith(`/${key}.glb`))!] as const] : []))
   const isIn = ([x0, x1, y0, y1, z0, z1]: number[], [x, y, z]: number[]) => x! >= x0! && x! <= x1! && y! >= z0! && y! <= z1! && z! >= -y1! && z! <= -y0!
   const placesOf = (file: string) => {
@@ -121,6 +124,38 @@ describe("the characters' files", () => {
         [...inside].filter((r) => !outside.has(r)),
         path,
       ).toEqual([])
+    }
+  })
+
+  it.each(asked('lining'))('%s: the top of a hollow hat is whole, seen from above', (_, boxes, file) => {
+    /** Steps of the look over the middle of the crown, and how far down the next one may be: under a hole it was the head, 0.07 lower. */
+    const [STEP, DOWN] = [0.01, 0.03]
+    for (const path of [file, file.replace('.glb', '_light.glb')]) {
+      const { index } = readSkin(readFileSync(join(CONTENT, path)))
+      const places = placesOf(path)
+      for (const [x0, x1, y0, y1, z0] of boxes as [number, number, number, number, number, number][]) {
+        const near = Array.from({ length: index.length / 3 }, (_, t) => [0, 1, 2].map((k) => places[index[t * 3 + k]!]!)).filter((t) =>
+          t.some((p) => p[1]! > z0),
+        )
+        /** The highest skin that faces up over a spot. */
+        const top = (x: number, z: number) => {
+          let high = -Infinity
+          for (const [a, b, c] of near as number[][][]) {
+            const side = (p: number[], q: number[]) => (q[2]! - p[2]!) * (x - p[0]!) - (q[0]! - p[0]!) * (z - p[2]!)
+            const [u, v, w] = [side(b!, c!), side(c!, a!), side(a!, b!)]
+            const all = u + v + w
+            if (u >= 0 && v >= 0 && w >= 0 && all > 0) high = Math.max(high, (u * a![1]! + v * b![1]! + w * c![1]!) / all)
+          }
+          return high
+        }
+        const [x, z, r] = [(x0 + x1) / 2, -(y0 + y1) / 2, (x1 - x0) / 5]
+        for (let i = -r; i <= r; i += STEP)
+          for (let j = -r, was = top(x + i, z - r); j <= r; j += STEP) {
+            const now = top(x + i, z + j)
+            expect(Math.abs(now - was), `${path} at ${(x + i).toFixed(2)}, ${(z + j).toFixed(2)}`).toBeLessThan(DOWN)
+            was = now
+          }
+      }
     }
   })
 

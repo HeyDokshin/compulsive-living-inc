@@ -7,6 +7,8 @@ import { cast, type Actor } from '../../helpers/cast'
 let pips: [string, Actor][] = []
 /** Myata from hers: an apron over both legs, its hem 0.32–0.36 high. */
 let myatas: [string, Actor][] = []
+/** Plyos from his: a hood on his back, right behind sleeves that are 0.11 thick to every side of 0.9. */
+let plyoses: [string, Actor][] = []
 beforeAll(async () => {
   const both = async (id: string): Promise<[string, Actor][]> => [
     ['full', (await cast([id]))[0]!],
@@ -14,6 +16,7 @@ beforeAll(async () => {
   ]
   pips = await both('events:pip')
   myatas = await both('events:myata')
+  plyoses = await both('events:plyos')
 }, 60_000)
 afterAll(() => void vi.unstubAllGlobals())
 
@@ -118,6 +121,52 @@ describe('an apron over both legs', () => {
         }
         expect(most, `${file} at ${pace}`).toBeLessThan(HEM[file]!)
       }
+    }
+  })
+})
+
+describe('a sleeve beside a hood', () => {
+  /** How much longer an edge of the sleeve may get at the clap (0.065 and 0.091 now; with its back held by the hood's box it was 0.3). */
+  const SLEEVE = 0.12
+
+  it('goes with the arm all round: no corner of it stays behind at the elbow', () => {
+    for (const [file, a] of plyoses) {
+      const longer = pulled(a, ({ x, y }) => Math.abs(x) > 0.38 && Math.abs(x) < 0.64 && y > 0.78 && y < 1.02)
+      a.anim.gait(0)
+      a.play(0.6)
+      a.anim.once('clap')
+      let most = 0
+      for (let t = 0; t < 12; t++) {
+        a.play(0.05)
+        most = Math.max(most, longer())
+      }
+      expect(most, file).toBeLessThan(SLEEVE)
+    }
+  })
+})
+
+describe('a plectrum pinned to a pocket', () => {
+  /** How much a corner of it may shift against the pocket's middle (0.02 thick, it sank in when the body bent, 0.068 off). */
+  const SHIFT = 0.004
+
+  it('stays on it as the body bends in the walk', () => {
+    for (const [file, a] of plyoses) {
+      const rest = atRest(a)
+      const among = (x0: number, x1: number, y0: number, y1: number) =>
+        rest.flatMap(({ x, y, z }, i) => (x > x0 && x < x1 && y > y0 && y < y1 && z > 0.31 ? [i] : []))
+      const [pin, pocket] = [among(0.105, 0.18, 0.565, 0.645), among(-0.2, 0.2, 0.56, 0.7)]
+      expect(Math.min(pin.length, pocket.length), file).toBeGreaterThan(20)
+      const [p, q] = [new Vector3(), new Vector3()]
+      a.anim.gait(1, 2.4)
+      a.play(0.6)
+      let most = 0
+      for (let t = 0; t < 24; t++) {
+        a.play(0.05)
+        for (const m of pin)
+          for (const n of pocket)
+            most = Math.max(most, Math.abs(a.skin.getVertexPosition(m, p).distanceTo(a.skin.getVertexPosition(n, q)) - rest[m]!.distanceTo(rest[n]!)))
+      }
+      expect(most, file).toBeLessThan(SHIFT)
     }
   })
 })
