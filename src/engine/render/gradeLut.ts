@@ -73,25 +73,27 @@ export function gradeColor(r: number, g: number, b: number, s: GradeSettings, ou
 }
 
 /**
- * Fill an RGBA float table of `size`³ entries (red fastest, then green, then blue — the layout of
- * a 3D texture) with the graded colours. Pass `out` to reuse its memory.
+ * Fill an RGBA table of `size`³ entries (red fastest, then green, then blue — the layout of
+ * a 3D texture) with the graded colours. Pass `out` to reuse its memory, `encode` to write other than plain floats.
  */
-export function buildGradeLut(
+export function buildGradeLut<T extends Float32Array | Uint16Array = Float32Array>(
   size: number,
   s: GradeSettings,
-  out: Float32Array<ArrayBufferLike> = new Float32Array(size ** 3 * 4),
-): Float32Array<ArrayBufferLike> {
+  out: T = new Float32Array(size ** 3 * 4) as T,
+  encode: (v: number) => number = (v) => v,
+): T {
   const step = 1 / (size - 1)
   const c: [number, number, number] = [0, 0, 0]
+  const one = encode(1)
   let i = 0
   for (let b = 0; b < size; b++)
     for (let g = 0; g < size; g++)
       for (let r = 0; r < size; r++) {
         gradeColor(r * step, g * step, b * step, s, c)
-        out[i++] = c[0]
-        out[i++] = c[1]
-        out[i++] = c[2]
-        out[i++] = 1
+        out[i++] = encode(c[0])
+        out[i++] = encode(c[1])
+        out[i++] = encode(c[2])
+        out[i++] = one
       }
   return out
 }
