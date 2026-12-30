@@ -1,7 +1,7 @@
 /** The lighthouse story asks for things that can be done only once or gathered to the last: it goes on all the same. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
-import { clock, goInto, having, headlessIsland, hold, reloadWith, savedOf, service } from '../helpers/headlessIsland'
+import { clock, goInto, having, headlessIsland, hold, reload, reloadWith, savedOf, service } from '../helpers/headlessIsland'
 import type { Saved } from '../../src/plugins/lighthouse'
 import quests from '../../content/lighthouse/lighthouse.quests.json5?raw'
 import JSON5 from 'json5'
@@ -80,6 +80,17 @@ describe('shells', () => {
     expect(shells(g).length).toBe(day)
     g.days(9)
     expect(shells(g).length).toBe(first)
+  }, 60_000)
+
+  it('leave one day in the save, not a line for each: loaded again on the same day the sea brings no more', async () => {
+    const g = await headlessIsland()
+    for (const e of shells(g)) g.entities.despawn(e)
+    g.days(1)
+    const day = shells(g).length
+    for (const e of shells(g).slice(0, 3)) g.entities.despawn(e)
+    await reload(g)
+    expect(shells(g).length).toBe(day - 3)
+    expect(g.time.save().claims.filter((c) => c.includes('tide'))).toEqual([])
   }, 60_000)
 
   it('wait for one to come out, when the day begins in a room', async () => {

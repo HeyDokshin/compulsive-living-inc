@@ -30,7 +30,7 @@ function shoreCells(api: PluginApi): Array<[number, number, number]> {
   return spots
 }
 
-function strew(api: PluginApi, count: number, service: Pick<InventoryService, 'spawnDrop'>, rand: () => number): number {
+function strew(api: PluginApi, count: number, service: Pick<InventoryService, 'spawnDrop'>, rand: () => number): void {
   const lying = new Set<string>()
   for (const e of api.entities.query('item', 'transform')) lying.add(`${Math.floor(e.transform.x)},${Math.floor(e.transform.z)}`)
   const spots = count > 0 ? shoreCells(api) : []
@@ -42,7 +42,6 @@ function strew(api: PluginApi, count: number, service: Pick<InventoryService, 's
     left--
     service.spawnDrop(SHELL, 1, x + 0.5, y, z + 0.5)
   }
-  return count - left
 }
 
 /** The shells of a new island, the same for every island of its seed. */
@@ -52,11 +51,32 @@ export function scatterShells(api: PluginApi, count: number, service: Pick<Inven
 
 /**
  * What the sea brings on a new day: up to `most` more, until so many lie on the beaches as on a new island (`full`).
- * Without it they would be gone for good once gathered, and tasks that ask for them could not be done.
+ * Without it they would be gone for good once gathered, and tasks that ask for them could not be done. Kept in the save is
+ * only the day of the last tide (a claim for each date would stay there for ever). In a room it waits until one is out.
  */
-export function tide(api: PluginApi, most: number, full: number, service: Pick<InventoryService, 'spawnDrop'>): number {
-  let there = 0
-  // (thrown down by hand they are somebody's, not the sea's)
-  for (const e of api.entities.query('item')) if (e.item.id === SHELL && !e.item.dropped) there++
-  return strew(api, Math.min(most, full - there), service, () => api.random())
+export function setupTide(api: PluginApi, amounts: (land: number) => { most: number; full: number }, service: Pick<InventoryService, 'spawnDrop'>): void {
+  let last = -1
+  let saved: number | null = null
+  api.save.register<{ day: number }>({ version: 1, save: () => ({ day: last }), load: (d) => void (saved = d.day) }, 'tide')
+  const tide = () => {
+    const day = api.time.dayIndex
+    if (api.interiors.current || day === last) return
+    // (the date set back pays nothing for a day lived already; the days after it bring their tide again)
+    const back = day < last
+    last = day
+    if (back) return
+    const { most, full } = amounts(api.placement.land)
+    let there = 0
+    // (thrown down by hand they are somebody's, not the sea's)
+    for (const e of api.entities.query('item')) if (e.item.id === SHELL && !e.item.dropped) there++
+    strew(api, Math.min(most, full - there), service, () => api.random())
+  }
+  api.events.on('session:started', () => {
+    // (an island from before the tide has no day of it)
+    last = saved ?? -1
+    saved = null
+    tide()
+  })
+  api.events.on('time:day', ({ catchUp }) => void (catchUp || tide()))
+  api.events.on('interior:changed', ({ id }) => void (id === null && tide()))
 }
