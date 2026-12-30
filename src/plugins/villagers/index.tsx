@@ -15,10 +15,10 @@ import { noTourists } from './tourism'
 import { setupOffice } from './office'
 import { setupTourists } from './tourists'
 import { setupBodies } from './bodies'
+import { setupBond } from './bond'
 import { registerCommands } from './commands'
 import { Config } from './config'
 import { houseOf, setupHomes } from './homes'
-import { letterText } from './language'
 import { letterGifts } from './letterGifts'
 import { setupLetters } from './letters'
 import { setupLineup } from './lineup'
@@ -27,7 +27,7 @@ import { defineRegistries } from './registries'
 import { giftOf, rollsFor } from './rolls'
 import { setupRoutine } from './routine'
 import { setupDays } from './days'
-import { befriend, endings, hearts, remembered, voiceOf } from './talk'
+import { endings, hearts, voiceOf } from './talk'
 import { Talk } from './talkUi'
 import type { Memory, Resident, VillagerDef, VillagerState } from './types'
 
@@ -353,7 +353,7 @@ export default definePlugin({
       touch()
     })
 
-    const { brains, held, player, raining, silenceHail, talkWith } = setupRoutine(api, {
+    const { brains, held, put, player, raining, silenceHail, talkWith } = setupRoutine(api, {
       cfg,
       defs,
       personalities,
@@ -489,34 +489,7 @@ export default definePlugin({
 
     /** How a neighbour's lines sound, by their character. */
     const voice = (id: string) => voiceOf(personalities.get(defs.get(id)?.personality ?? ''))
-    api.services.provide('villagers:bond', {
-      get: (id) => {
-        const r = resident(id)
-        return r ? { hearts: hearts(r.points), met: r.met, since: r.since } : null
-      },
-      def: (id) => defs.get(id),
-      letterText,
-      voice,
-      ids: () => Object.keys(state.value.residents),
-      away: () => remembered(state.value.past),
-      face: (id, px) => {
-        const v = defs.get(id)
-        return v ? api.ui.portrait(modelOf(v), { px }) : Promise.resolve('')
-      },
-      body: npcOf,
-      respond: (id, fit) => {
-        const r = resident(id)
-        if (!r) return
-        r.points = befriend(r.points, cfg.answerPoints[fit])
-        touch()
-      },
-      hold: (id, on) => void (on ? held.add(id) : held.delete(id)),
-      invite: (id) => {
-        const v = defs.get(id)
-        return !!v && !resident(id) && Object.keys(state.value.residents).length < (cfg.firstOverLimit ? cfg.mostResidents : cfg.maxResidents) && moveIn(v)
-      },
-    })
-    api.events.on('session:started', () => held.clear())
+    setupBond(api, { cfg, defs, state, touch, resident, npcOf, modelOf, moveIn, voice, held, put })
 
     // --- notes, commands ---------------------------------------------------------------------------
     api.findRegistry('daily:sections')?.register({

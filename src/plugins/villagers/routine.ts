@@ -204,8 +204,8 @@ export function setupRoutine(
   api.onDispose(silenceHail)
   api.events.on('session:started', silenceHail)
   let talkingTo: Entity | null = null
-  /** Those in a scene: they stay where they are. */
-  const held = new Set<string>()
+  /** Those in a scene: they stay where they are, and what they look at (null: the player). */
+  const held = new Map<string, { x: number; z: number } | null>()
   const activityCtx = { id: '', hour: 0 }
   let hailIn = 4
   const emotes = () => api.services.find('emotes:show') ?? null
@@ -374,6 +374,13 @@ export function setupRoutine(
             }
           }
         }
+        // in a scene, something else to look at
+        const sight = talkingTo === npc ? null : held.get(npc.villager.id)
+        if (sight) {
+          b.look = Math.atan2(sight.x - t.x, sight.z - t.z)
+          stand(npc, b, dt)
+          continue
+        }
         // in a conversation: stand and look at the player
         if (busy && pl) {
           const face = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
@@ -443,9 +450,28 @@ export function setupRoutine(
     },
   })
   api.events.on('entity:despawned', ({ entity }) => brains.delete(entity))
+  /** Somebody on a cell at once (their doorstep without one), with nothing left of what they were at. */
+  const put = (id: string, to?: Cell): boolean => {
+    const home = homeOf(id)
+    if (!home || api.interiors.current !== null) return false
+    for (const npc of npcs) {
+      if (npc.villager.id !== id) continue
+      const { x, z: zz } = to ?? door(home)
+      const at = { x: x + 0.5, y: api.walk.floorAt(x + 0.5, zz + 0.5), z: zz + 0.5 }
+      Object.assign(npc.transform, at)
+      const b = brains.get(npc)
+      if (!b) return true
+      Object.assign(b, { path: [], v: 0, wait: 0, asleep: false, home: false, up: 0, hail: false, enters: false })
+      b.leaves = b.water = b.face = b.look = undefined
+      show(npc, b, true)
+      return true
+    }
+    return false
+  }
   return {
     brains,
     held,
+    put,
     player,
     raining,
     silenceHail,
