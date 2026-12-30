@@ -1,5 +1,7 @@
 /** What of the lighthouse story can be set (the F2 panel; config/lighthouse.json5 overrides). */
 import { z } from '@sdk'
+import { Efim } from './efimSays'
+import { Festive } from './festive'
 import { Site } from './site'
 
 export const Config = z.object({
@@ -20,8 +22,16 @@ export const Config = z.object({
   beamSpeed: z.number().min(0).max(4).default(0.6).meta({ label: 'beam speed', step: 0.05 }),
   beamLength: z.number().min(4).max(60).default(22).meta({ label: 'beam length', step: 1 }),
   beamOpacity: z.number().min(0).max(1).default(0.22).meta({ label: 'beam opacity', step: 0.01 }),
+  /** Of what light it is; warmer after the night of the lighthouse; and how far a beam held over the water dips to it (radians). */
+  beamColor: z.string().default('#fff2c0').meta({ label: 'beam colour', format: 'color' }),
+  beamWarm: z.string().default('#ffcf86').meta({ label: 'beam colour after the night', format: 'color' }),
+  beamDip: z.number().min(0).max(1).default(0.24).meta({ label: 'held beam dips', step: 0.01 }),
   /** Height of the lamp above the lighthouse's foot (blocks): the lamp room of the restored tower (8.7 high). */
   lampHeight: z.number().min(1).max(12).default(7.3).meta({ step: 0.05 }),
+  /** The garland on the tower. */
+  festive: Festive,
+  /** Efim by the door. */
+  efim: Efim,
   site: Site,
   /** Seconds between sparkles over a find near the player. */
   sparkle: z.number().min(0.2).max(10).default(2.2).meta({ step: 0.1 }),
