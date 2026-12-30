@@ -62,8 +62,8 @@ describe('things built from voxels', () => {
   it('rounds off no thing in the sets of things', () => {
     const rounded = PACKS.filter((pack) => !ROUND.includes(pack))
       .flatMap(modelsOf)
-      // (the guests of the fair are people, not things)
-      .filter((d) => (d.round || d.sdf) && !/^events:(head|arm|feet|tail)_/.test(d.id))
+      // (the guests of the fair and the old keeper are people, not things)
+      .filter((d) => (d.round || d.sdf) && !/^lighthouse:head|^events:(head|arm|feet|tail)_/.test(d.id))
     expect(rounded.map((d) => d.id)).toEqual([])
   })
 

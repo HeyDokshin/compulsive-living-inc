@@ -7,6 +7,7 @@
  */
 import { t, z, type PluginApi, type RegistryEntry } from '@sdk'
 import type { Guests } from './defs'
+import { sayOne } from './sayOne'
 
 export interface GuestDef extends RegistryEntry {
   villager: string
@@ -49,17 +50,11 @@ export function setupGuests(api: PluginApi, d: Deps) {
   /** Their answer, as a scene of one line in their own voice. */
   const answer = async (id: string) => {
     const b = bond()
-    const scenes = api.services.find('scenes:play')
-    const scripts = api.findRegistry('scenes:scripts')
     const name = b?.def(id)?.name
-    if (!b || !scenes || !scripts || !name) return
-    const script = `lighthouse:guest_${id.replace(':', '_')}`
-    if (!scripts.has(script))
-      scripts.register({ id: script, cast: { who: { name, ...b.voice(id) } }, steps: [{ say: 'who', text: guestOf(id)?.say ?? 'lh.g.any' }] })
-    const body = b.body(id)
+    if (!b || !name) return
     b.hold(id, true)
     try {
-      await scenes.play(script, { interrupt: true, actors: body ? { who: body } : {} })
+      await sayOne(api, `lighthouse:guest_${id.replace(':', '_')}`, { name, ...b.voice(id) }, guestOf(id)?.say ?? 'lh.g.any', b.body(id))
     } finally {
       b.hold(id, false)
     }
