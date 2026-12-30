@@ -1,6 +1,6 @@
 /** Files of the one-file game: blocks on its page, turned into bytes when first read, and off the page then. */
 import { afterEach, expect, it, vi } from 'vitest'
-import { readFile } from '../../../src/engine/assets/files'
+import { arrived, FileLost, readFile } from '../../../src/engine/assets/files'
 
 const bytes = (b: ArrayBuffer) => [...new Uint8Array(b)]
 
@@ -44,8 +44,35 @@ it('what is not on the page is fetched, a mod’s file and one that is an addres
   expect(asked).toHaveBeenCalledTimes(3)
 })
 
-it('a file the server has not got is an error, not a page that says so', async () => {
+it('a file the server has not got is an error at once, not a page that says so', async () => {
   page({})
-  vi.stubGlobal('fetch', async () => new Response('not found', { status: 404 }))
+  const asked = vi.fn(async () => new Response('not found', { status: 404 }))
+  vi.stubGlobal('fetch', asked)
   await expect(readFile('https://a.b/models/gone-1.glb')).rejects.toThrow('gone-1.glb: 404')
+  expect(asked).toHaveBeenCalledTimes(1)
+})
+
+it('is asked for again when the network fails, and given up after a while as lost', async () => {
+  page({})
+  vi.useFakeTimers()
+  try {
+    let fails = 2
+    const asked = vi.fn(async () => {
+      if (fails-- > 0) throw new TypeError('no network')
+      return new Response(new Uint8Array([4, 5]))
+    })
+    vi.stubGlobal('fetch', asked)
+    const before = arrived.bytes
+    const come = readFile('https://a.b/models/slow-1.glb')
+    await vi.runAllTimersAsync()
+    expect(bytes(await come)).toEqual([4, 5])
+    expect(arrived.bytes - before).toBe(2)
+    fails = Infinity
+    const lost = expect(readFile('https://a.b/models/slow-1.glb')).rejects.toBeInstanceOf(FileLost)
+    await vi.runAllTimersAsync()
+    await lost
+    expect(asked).toHaveBeenCalledTimes(3 + 4)
+  } finally {
+    vi.useRealTimers()
+  }
 })

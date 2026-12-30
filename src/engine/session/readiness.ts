@@ -3,6 +3,7 @@
  * whose things and people have come, whose walls are painted and whose shaders are linked; for a room also that somebody
  * built it. What goes on loading out of sight holds nobody up.
  */
+import { arrived } from '../assets/files'
 import type { Game } from '../Game'
 import { waitForTerrain } from '../render/ChunkRenderer'
 import type { VoxelWorld } from '../world/VoxelWorld'
@@ -18,6 +19,8 @@ export interface Wanted {
   maxWait: number
   /** The ground between here and there is there as well (the title glides over it). */
   path?: () => boolean
+  /** The player has asked for it once more: what is not to be had now either is done without. */
+  again?: boolean
   /** Still wanted? Asked after every wait. */
   wanted?: () => boolean
 }
@@ -57,7 +60,7 @@ async function waitForThings(g: Loading, { maxWait, wanted }: Wanted): Promise<b
     const left = pending + g.materialTextures.pending
     still = left ? 0 : still + 1
     // (what comes, and what is newly asked for: either way it goes on; a tab out of sight gets no pictures)
-    const goes = done * 1000 + left
+    const goes = done * 1000 + left + arrived.bytes
     if (goes !== last || document.hidden) {
       last = goes
       since = now
@@ -69,12 +72,18 @@ async function waitForThings(g: Loading, { maxWait, wanted }: Wanted): Promise<b
 /** Wait till the place the game is in now is whole. */
 export async function placeReady(g: Game, want: Wanted): Promise<Readiness> {
   const wanted = want.wanted ?? (() => true)
+  const { loads } = g.modelLibrary
+  // (what could not be had the last time: whoever stands there without a body asks for it again)
+  if (loads.lost) g.renderer.entityRenderer.rebuildAll()
+  loads.lost = 0
   const { chunks } = g.renderer
   if (!(await waitForTerrain(chunks, want.maxWait, want.path, wanted))) return wanted() ? { state: 'late', missing: ['ground'] } : CANCELLED
   for (let round = 0; round < ROUNDS; round++) {
     const come = await waitForThings(g, want)
     if (!wanted()) return CANCELLED
     if (!come) return { state: 'late', missing: lacking(g) }
+    // (nobody is kept from their island for good by one thing)
+    if (loads.lost && !want.again) return { state: 'late', missing: ['models'] }
     const before = g.modelLibrary.loads.done
     // (shaders that are late are no lack: what is drawn first is drawn under the cover, and waits for them there)
     await g.renderer.warmUp(want.maxWait)

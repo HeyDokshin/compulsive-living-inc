@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ICON_FILES, OFFLINE_FILES, manifest, serviceWorker } from '../../../tools/pwa'
+import { appFiles, ICON_FILES, manifest, serviceWorker } from '../../../tools/pwa'
 import { appHeight } from '../../../src/engine/session/install'
 
 describe('installable game', () => {
@@ -22,12 +22,97 @@ describe('installable game', () => {
     expect(m.icons.some((i: { purpose: string }) => i.purpose === 'maskable')).toBe(true)
   })
 
-  it('the service worker keeps the files under a cache named by version', () => {
-    const sw = serviceWorker('9.9.9')
-    expect(sw).toContain("'compulsive-living-9.9.9'")
-    expect(OFFLINE_FILES.length).toBeGreaterThan(0)
-    for (const f of OFFLINE_FILES) expect(sw).toContain(JSON.stringify(f))
-    expect(() => new Function(sw)).not.toThrow() // valid script
+  it('beside the page of the site lie the manifest, the worker and every icon', () => {
+    expect(appFiles('9.9.9', []).map((f) => f.name)).toEqual(['manifest.webmanifest', 'sw.js', ...ICON_FILES])
+  })
+})
+
+/** The service worker with a network and a store of its own. */
+function worker(version: string, models: string[], stores = new Map<string, Map<string, string>>()) {
+  const SITE = 'https://a.b/game/'
+  const on: Record<string, (e: object) => void> = {}
+  const net = { up: true, asked: [] as string[] }
+  const key = (r: string | { url: string }) => new URL(typeof r === 'string' ? r : r.url, SITE).href
+  const answer = (body: string) => ({ ok: true, body, clone: () => answer(body) })
+  const fetch = async (r: string | { url: string }) => {
+    net.asked.push(key(r).slice(SITE.length))
+    if (!net.up) throw new Error('no network')
+    return key(r).endsWith('gone.glb') ? { ...answer('404'), ok: false } : answer(`net:${key(r).slice(SITE.length)}`)
+  }
+  const open = async (name: string) => {
+    const store = stores.get(name) ?? new Map<string, string>()
+    stores.set(name, store)
+    return {
+      match: async (r: string | { url: string }) => (store.has(key(r)) ? answer(store.get(key(r))!) : undefined),
+      put: async (r: string | { url: string }, res: { body: string }) => void store.set(key(r), res.body),
+      addAll: async (all: string[]) => all.forEach((f) => store.set(key(f), 'kept')),
+      keys: async () => [...store.keys()].map((url) => ({ url })),
+      delete: async (r: { url: string }) => store.delete(r.url),
+    }
+  }
+  const caches = { open, keys: async () => [...stores.keys()], delete: async (name: string) => stores.delete(name) }
+  const self = {
+    addEventListener: (name: string, f: (e: object) => void) => void (on[name] = f),
+    skipWaiting: () => {},
+    clients: { claim: async () => {} },
+    registration: { scope: SITE },
+  }
+  new Function('self', 'caches', 'fetch', 'location', serviceWorker(version, models))(self, caches, fetch, { origin: 'https://a.b' })
+  const send = async (name: string, event: object = {}) => {
+    let done: unknown
+    on[name]!({ ...event, waitUntil: (p: unknown) => (done = p), respondWith: (p: unknown) => (done = p) })
+    return (await done) as { body: string } | undefined
+  }
+  const get = async (path: string, mode = 'cors') => (await send('fetch', { request: { method: 'GET', url: SITE + path, mode } }))?.body
+  return { stores, net, send, get, kept: (name: string) => [...(stores.get(name)?.keys() ?? [])].map((k) => k.slice(SITE.length)) }
+}
+
+describe('playing without a network', () => {
+  const MODELS = 'compulsive-living-models'
+
+  it('a model is fetched once, and is there without a network', async () => {
+    const w = worker('1', ['boy-1.glb'])
+    expect(await w.get('models/boy-1.glb')).toBe('net:models/boy-1.glb')
+    w.net.up = false
+    expect(await w.get('models/boy-1.glb')).toBe('net:models/boy-1.glb')
+    expect(w.net.asked).toEqual(['models/boy-1.glb'])
+  })
+
+  it('a model that is not there is an error, not the page in its place', async () => {
+    const w = worker('1', [])
+    await w.send('install')
+    expect(await w.get('models/gone.glb')).toBe('404')
+    expect(w.kept(MODELS)).toEqual([])
+    w.net.up = false
+    await expect(w.get('models/gone.glb')).rejects.toThrow('no network')
+  })
+
+  it('the page is the newest there is, and the copy without a network, whatever its address says', async () => {
+    const w = worker('1', [])
+    await w.send('install')
+    w.net.up = false
+    expect(await w.get('index.html?test', 'navigate')).toBe('kept')
+    w.net.up = true
+    expect(await w.get('', 'navigate')).toBe('net:')
+  })
+
+  it('once the page is playing, the models nobody has needed yet are fetched too', async () => {
+    const w = worker('1', ['boy-1.glb', 'fox-1.glb'])
+    await w.get('models/boy-1.glb')
+    await w.send('message', { data: 'keep' })
+    expect(w.net.asked).toEqual(['models/boy-1.glb', 'models/fox-1.glb'])
+    expect(w.kept(MODELS)).toEqual(['models/boy-1.glb', 'models/fox-1.glb'])
+  })
+
+  it('a new release keeps the models that are the same, and drops the others and the old page', async () => {
+    const old = worker('1', ['boy-1.glb', 'fox-1.glb'])
+    await old.send('install')
+    await old.send('message', { data: 'keep' })
+    const w = worker('2', ['boy-1.glb', 'fox-2.glb'], old.stores)
+    await w.send('install')
+    await w.send('activate')
+    expect([...w.stores.keys()].sort()).toEqual(['compulsive-living-2', MODELS])
+    expect(w.kept(MODELS)).toEqual(['models/boy-1.glb'])
   })
 })
 

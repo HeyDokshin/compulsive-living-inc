@@ -1,11 +1,10 @@
 /**
  * The game as an app installed from its page (GitHub Pages): a web app manifest, icons with the
  * game's logo (tools/icons) and a service worker that keeps a copy of the game
- * for playing without a network. Emitted next to dist/index.html by the build; the one-file game
- * opened from disk doesn't use them. Pure parts are tested in tests/engine/session/pwa.test.ts.
+ * for playing without a network. They lie beside the page of the site (dist/web, tools/modelBlocks.ts); the one-file
+ * game doesn't use them. Pure parts are tested in tests/engine/session/pwa.test.ts.
  */
 import { readFileSync } from 'node:fs'
-import type { Plugin } from 'vite'
 
 export const ICON_SIZES = [192, 512] as const
 
@@ -36,55 +35,76 @@ export function manifest(): string {
   )
 }
 
-/** Files the service worker keeps for playing without a network. */
-export const OFFLINE_FILES = ['./', './index.html', './manifest.webmanifest', ...ICON_FILES.map((f) => `./${f}`)]
+/** What the service worker keeps of the page itself for playing without a network (`./` is the page). */
+const OFFLINE_FILES = ['./', './manifest.webmanifest', ...ICON_FILES.map((f) => `./${f}`)]
 
 /**
- * The service worker: the game's own files come from the network when there is one (and the copy is
- * refreshed), else from the copy. Other sites (the weather) are not touched: without a network the
- * game uses its own weather.
+ * The service worker. The page comes from the network when there is one (and the copy is refreshed), else from the copy.
+ * The models (`models`: their file names) never change under one name: once here they are not asked for again, and those
+ * nobody has needed yet are fetched when the page says it is playing. Other sites (the weather) are not touched.
  */
-export function serviceWorker(version: string): string {
+export function serviceWorker(version: string, models: readonly string[]): string {
   return `// Compulsive Living ${version}: keeps a copy of the game for playing without a network.
 const CACHE = 'compulsive-living-${version}'
+const MODELS = 'compulsive-living-models'
 const FILES = ${JSON.stringify(OFFLINE_FILES)}
+const NAMES = ${JSON.stringify(models.map((name) => `./models/${name}`))}
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()))
 })
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('compulsive-living-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
-  )
-})
+async function tidy() {
+  for (const key of await caches.keys()) if (key.startsWith('compulsive-living-') && key !== CACHE && key !== MODELS) await caches.delete(key)
+  const kept = await caches.open(MODELS)
+  const now = new Set(NAMES.map((name) => new URL(name, self.registration.scope).href))
+  for (const req of await kept.keys()) if (!now.has(req.url)) await kept.delete(req)
+  await self.clients.claim()
+}
+self.addEventListener('activate', (e) => e.waitUntil(tidy()))
+async function model(req) {
+  const kept = await caches.open(MODELS)
+  const hit = await kept.match(req)
+  if (hit) return hit
+  const res = await fetch(req)
+  if (res.ok) await kept.put(req, res.clone()).catch(() => {})
+  return res
+}
+async function file(e) {
+  const kept = await caches.open(CACHE)
+  const key = e.request.mode === 'navigate' ? './' : e.request
+  try {
+    const res = await fetch(e.request)
+    if (res.ok) e.waitUntil(kept.put(key, res.clone()).catch(() => {}))
+    return res
+  } catch (error) {
+    const hit = await kept.match(key, { ignoreSearch: true })
+    if (hit) return hit
+    throw error
+  }
+}
 self.addEventListener('fetch', (e) => {
-  const req = e.request
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return
-  e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone()
-          caches.open(CACHE).then((c) => c.put(req, copy))
-        }
-        return res
-      })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html'))),
-  )
+  const url = new URL(e.request.url)
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return
+  e.respondWith(/\\/models\\/[^/]+$/.test(url.pathname) ? model(e.request) : file(e))
+})
+async function keep() {
+  const kept = await caches.open(MODELS)
+  for (const name of NAMES) {
+    if (await kept.match(name)) continue
+    const res = await fetch(name)
+    if (res.ok) await kept.put(name, res)
+  }
+}
+self.addEventListener('message', (e) => {
+  if (e.data === 'keep') e.waitUntil(keep().catch(() => {}))
 })
 `
 }
 
-/** Vite plugin (build only): writes the manifest, icons and service worker next to index.html. */
-export function pwa(version: string): Plugin {
-  return {
-    name: 'cl-pwa',
-    apply: 'build',
-    generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: manifest() })
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker(version) })
-      for (const f of ICON_FILES) this.emitFile({ type: 'asset', fileName: f, source: readFileSync(new URL(`./icons/${f}`, import.meta.url)) })
-    },
-  }
+/** What lies beside the page of the site: the manifest, the icons and the service worker. */
+export function appFiles(version: string, models: readonly string[]): Array<{ name: string; source: string | Uint8Array }> {
+  return [
+    { name: 'manifest.webmanifest', source: manifest() },
+    { name: 'sw.js', source: serviceWorker(version, models) },
+    ...ICON_FILES.map((name) => ({ name, source: readFileSync(new URL(`./icons/${name}`, import.meta.url)) })),
+  ]
 }

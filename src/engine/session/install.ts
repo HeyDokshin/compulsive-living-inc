@@ -69,6 +69,15 @@ function fitStandalone(): void {
   window.addEventListener('resize', fit)
 }
 
+/**
+ * The page is playing: the models it has not needed yet come in the background, so that the whole game is there without
+ * a network the next time (tools/pwa.ts). Not where the player saves traffic.
+ */
+export function keepForOffline(): void {
+  if (!('serviceWorker' in navigator) || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+  void navigator.serviceWorker.ready.then((r) => r.active?.postMessage('keep'))
+}
+
 /** Ask the browser to install the game (from a click). */
 export async function install(): Promise<void> {
   const offer = installOffer.value
