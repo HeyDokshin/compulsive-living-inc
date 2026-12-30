@@ -44,6 +44,10 @@ export class HeadlessGame extends GameCore {
     configIds: () => [],
     list: () => [],
   })
+  /** Nothing is drawn, so nothing of a picture is ever still on its way (`placeReady`). */
+  readonly modelLibrary = orQuiet({ loads: { pending: 0, done: 0 } })
+  readonly materialTextures = orQuiet({ pending: 0 })
+  readonly renderer = orQuiet({ chunks: orQuiet({ terrainReady: true, meshedCount: 1, pending: 0 }) })
   /** This game as the engine's parts know it: what it has not got answers quietly. */
   private readonly whole = orQuiet(this) as unknown as Game
 

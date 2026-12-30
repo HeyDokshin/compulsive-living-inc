@@ -60,8 +60,9 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await offline(page)
   await page.goto(gameUrl(false)) // the day's summary after the kit is part of the first day
   // the title is up: an island asked for before that would end up behind it
+  // (the splash stays till the island behind the title is whole: about two minutes in WebKit on a runner without a GPU)
   await page.waitForFunction(() => typeof game !== 'undefined' && !document.querySelector('#splash') && !!game.title?.visible?.value, null, {
-    timeout: 120_000,
+    timeout: 240_000,
   })
   await page.evaluate(() => game.title.create({ name: 'Первый день', player: 'Тест', seed: 4242 }))
 

@@ -440,6 +440,8 @@ export async function waitForTerrain(
   chunks: Pick<ChunkRenderer, 'terrainReady' | 'retryFailed' | 'recoverStalled' | 'meshedCount' | 'pending'>,
   maxWait: number,
   pathReady: () => boolean = () => true,
+  /** False: nobody waits for it any more, and neither does this. */
+  wanted: () => boolean = () => true,
 ): Promise<boolean> {
   const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
   chunks.retryFailed()
@@ -452,6 +454,7 @@ export async function waitForTerrain(
   let ready = false
   for (;;) {
     const now = await frame()
+    if (!wanted()) return false
     // A shader compile can occupy almost the whole interval. Worker messages
     // cannot be handled while the main thread is busy. Discount only the single
     // longest frame so sustained slow frames still trigger bounded recovery.

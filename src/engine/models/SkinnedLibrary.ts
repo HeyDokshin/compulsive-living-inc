@@ -16,6 +16,7 @@ import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
 import { readGltf } from './gltfFile'
+import { Loads } from './loads'
 import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
@@ -68,6 +69,7 @@ export class SkinnedLibrary {
   constructor(
     private uniforms: SceneUniforms,
     private models: Registry<ModelDef>,
+    private loads = new Loads(),
   ) {}
 
   clear(): void {
@@ -86,6 +88,11 @@ export class SkinnedLibrary {
   /** Does this id name a skinned model? */
   has(id: string): boolean {
     return !!this.models.get(id)?.skinned
+  }
+
+  /** Done when everyone asked for so far has come (or failed to). */
+  async settled(): Promise<void> {
+    await Promise.all(this.templates.values())
   }
 
   /** Everyone's eyes and mouth, for the plugin that plays them. */
@@ -192,7 +199,7 @@ export class SkinnedLibrary {
     let p = this.templates.get(key)
     if (!p) {
       const epoch = this.epoch
-      p = this.load(id, file).then((t) => {
+      p = this.loads.track(this.load(id, file)).then((t) => {
         if (t && epoch !== this.epoch) {
           // (the content was read again meanwhile: this one is nobody's to free later. Whoever still wants the
           // character has asked again by now, and gets that one; nothing more is read for a view that is gone)

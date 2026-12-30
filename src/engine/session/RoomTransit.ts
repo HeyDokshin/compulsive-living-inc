@@ -1,10 +1,24 @@
-import { waitForTerrain } from '../render/ChunkRenderer'
 import { sampleBackdrop, type BackdropKey } from '../render/RoomBackdrop'
 import type { Game } from '../Game'
 import { t } from '../i18n/i18n'
+import { createLogger } from '../util/log'
+import { footing, placeReady, type Readiness } from './readiness'
+import './strings'
 import type { Entity } from '../types'
 import { fromCorner, type Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from '../world/Interiors'
 import { VoxelWorld } from '../world/VoxelWorld'
+
+const log = createLogger('transit')
+
+/** Who goes where: a room (id) or the island (null); where they stand there, and where they come out of it. */
+interface Way {
+  actor: Entity
+  id: string | null
+  at?: Place
+  out?: Place
+}
+
+const placeOf = ({ transform: t }: Entity): Place => ({ x: t!.x, y: t!.y, z: t!.z, rotY: t!.rotY })
 
 /** Pictures of a new place drawn before the veil opens on it. */
 const FIRST_PICTURES = 2
@@ -29,7 +43,7 @@ export class RoomTransit {
     this.game.scheduler.indoors = () => interiors.current !== null
     // a room built or grown with the player in it (an island loaded there): under the veil `change` does it
     this.game.camera.onRoom = () => {
-      if (!this.moving && !this.outdoors) this.comeClose()
+      if (!this.going && !this.outdoors) this.comeClose()
     }
     // inside a room only its things are drawn; outside, nothing of any room
     this.game.renderer.entityRenderer.visibleAt = (x, z) => interiors.roomAt(x, z) === interiors.current
@@ -72,72 +86,128 @@ export class RoomTransit {
     const id = this.interiors.current
     return !id || !!this.rooms.get(id)?.open
   }
-  private moving = false
   private outdoorZoom: number | null = null
+
+  /** Where one is on the way to; null: nowhere. */
+  private going: Way | null = null
+  /** Sent on while on the way: there it ends. */
+  private next: Way | null = null
+  private trip: Promise<void> = Promise.resolve()
+  /** Which way this is: one that is no longer the last touches nothing more. */
+  private turn = 0
 
   /** Is the player on the way into or out of a room (the veil is up)? */
   get changing(): boolean {
-    return this.moving
+    return this.going !== null
   }
 
   /**
    * Go into a room (id) or back out to the island (null): the veil closes, the room's own world is
-   * made (its owner builds it on `interior:changed`) or thrown away, the actor moves, and the veil
-   * opens once the new place is meshed. `out`: where on the island they come out of the room (else where they went in).
+   * made (its owner builds it on `interior:changed`) or thrown away, the actor moves, and the veil opens once all of
+   * the new place can be seen (`placeReady`) — or the player says what to do instead. `out`: where on the island they
+   * come out of the room (else where they went in). Sent on while on the way, one ends up where one was sent last.
    */
-  async change(actor: Entity, id: string | null, at?: Place, out?: Place): Promise<void> {
-    if (this.moving || !actor.transform || id === this.interiors.current) return
-    this.moving = true
-    const c = this.game.engineConfig.interior
+  change(actor: Entity, id: string | null, at?: Place, out?: Place): Promise<void> {
+    if (!actor.transform) return Promise.resolve()
+    const way: Way = { actor, id, at, out }
+    if (this.going) {
+      this.next = way
+      return this.trip
+    }
+    if (id === this.interiors.current) return Promise.resolve()
+    this.going = way
+    return (this.trip = this.travel(way, ++this.turn))
+  }
+
+  private async travel(way: Way, turn: number): Promise<void> {
+    const g = this.game
+    const c = g.engineConfig.interior
+    const wanted = () => turn === this.turn
     let veiled = false
     try {
-      const room = id ? this.rooms.get(id) : null
-      const wait = this.game.hooks.run('interior:way', 0, { actor, to: id })
+      const room = way.id ? this.rooms.get(way.id) : null
+      const wait = g.hooks.run('interior:way', 0, { actor: way.actor, to: way.id })
       veiled = true
-      await this.game.ui.veil(
-        id ? t(room?.name ?? 'Помещение') : this.game.sessions.session.name || t('Остров'),
-        id ? (room?.icon ?? 'door') : 'island',
+      await g.ui.veil(
+        way.id ? t(room?.name ?? 'Помещение') : g.sessions.session.name || t('Остров'),
+        way.id ? (room?.icon ?? 'door') : 'island',
         c.veilIn * 1000,
         wait * 1000,
       )
-      this.game.renderer.held = true
-      if (id) {
-        const t = actor.transform
-        this.interiors.enter(id, { x: t.x, y: t.y, z: t.z, rotY: t.rotY }, out)
-        this.openSpace(id)
-        if (at) this.moveActor(actor, at)
-      } else {
-        const back = this.interiors.exit()
-        this.openSpace(null)
-        // out of the door, facing away from it
-        if (back) this.moveActor(actor, { ...back, rotY: back.rotY + Math.PI })
-        if (this.outdoorZoom !== null) {
-          this.game.engineConfig.camera.zoom = this.outdoorZoom
-          this.outdoorZoom = null
-          if (c.zoomGlide > 0) this.game.renderer.iso.glide(c.zoomGlide)
+      if (!wanted()) return
+      const from: Way = { actor: way.actor, id: this.interiors.current, at: placeOf(way.actor) }
+      for (;;) {
+        // (sent on meanwhile, also by the owner of the place, who could not make it)
+        while (this.next) [way, this.next] = [this.next, null]
+        g.renderer.held = true
+        if (way.id !== this.interiors.current) this.go(way)
+        if (this.next) continue
+        // (sent in without being told where to stand, one stands nowhere in particular)
+        const here = footing(g.world.voxels, way.id && way.at ? way.actor.transform : undefined)
+        const ready: Readiness = here
+          ? await placeReady(g, { maxWait: c.maxWait, wanted: () => wanted() && !this.next })
+          : { state: 'late', missing: ['place'] }
+        if (!wanted()) return
+        if (this.next) continue
+        if (ready.state !== 'late') break
+        log.warn(`"${way.id ?? 'the island'}" is not whole, without: ${ready.missing.join(', ')}`)
+        const answer = await g.ui.askVeiled(t('Не получилось подготовить это место.'), [t('Ещё раз'), way.id ? t('Вернуться') : t('На титульный экран')])
+        if (!wanted()) return
+        if (answer === 0) {
+          // (built anew: what its owner could not do then it may now)
+          if (!here) this.interiorAgain(way)
+          continue
+        }
+        if (way.id) way = from.id === way.id ? { actor: way.actor, id: null } : from
+        else {
+          g.title.show('main', t('Не удалось подготовить остров. Нажмите «Продолжить», чтобы повторить попытку.'))
+          break
         }
       }
-      this.game.events.emit('interior:changed', { id })
-      // (built: how big it is is known)
-      if (id && this.comeClose() && c.zoomGlide > 0) this.game.renderer.iso.glide(c.zoomGlide)
-      if (!(await waitForTerrain(this.game.renderer.chunks, c.maxWait))) {
-        this.game.title.show('main', t('Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.'))
-      }
-      // all the place is drawn with is linked in the background, before any of it is drawn; its floors and walls are painted
-      const painted = this.game.materialTextures.ready(c.maxWait)
-      await this.game.renderer.warmUp(c.maxWait)
-      // (and what came while they were: models load by themselves)
-      if (await painted) await this.game.renderer.warmUp(c.maxWait)
       // the first pictures take long (all of it goes to the GPU, shiny things picture the room): still under the veil
-      this.game.renderer.held = false
+      g.renderer.held = false
       const till = performance.now() + EYE_WAIT * 1000
-      for (let n = 0; n < FIRST_PICTURES || (this.game.renderer.hdr?.seen === false && performance.now() < till); n++)
+      for (let n = 0; n < FIRST_PICTURES || (g.renderer.hdr?.seen === false && performance.now() < till); n++)
         await new Promise((done) => requestAnimationFrame(done))
     } finally {
-      this.game.renderer.held = false
-      if (veiled) this.game.ui.unveil(c.veilOut * 1000)
-      this.moving = false
+      if (wanted()) {
+        g.renderer.held = false
+        if (veiled) g.ui.unveil(c.veilOut * 1000)
+        this.going = this.next = null
+      }
     }
+    // (under the title nobody has come anywhere yet: it tells of it when it closes)
+    if (wanted() && !g.title.visible.value) g.events.emit('place:opened', { id: this.interiors.current })
+  }
+
+  /** The game moves over to a place: its world, who goes there, the camera. Its owner builds it now. */
+  private go({ actor, id, at, out }: Way): void {
+    const g = this.game
+    const c = g.engineConfig.interior
+    if (id) {
+      this.interiors.enter(id, placeOf(actor), out)
+      this.openSpace(id)
+      if (at) this.moveActor(actor, at)
+    } else {
+      const back = this.interiors.exit()
+      this.openSpace(null)
+      // out of the door, facing away from it
+      if (back) this.moveActor(actor, { ...back, rotY: back.rotY + Math.PI })
+      if (this.outdoorZoom !== null) {
+        g.engineConfig.camera.zoom = this.outdoorZoom
+        this.outdoorZoom = null
+        if (c.zoomGlide > 0) g.renderer.iso.glide(c.zoomGlide)
+      }
+    }
+    g.events.emit('interior:changed', { id })
+    // (built: how big it is is known)
+    if (id && this.comeClose() && c.zoomGlide > 0) g.renderer.iso.glide(c.zoomGlide)
+  }
+
+  /** Its owner is asked to build a place once more. */
+  private interiorAgain({ id }: Way): void {
+    this.openSpace(id)
+    this.game.events.emit('interior:changed', { id })
   }
 
   /**
@@ -160,8 +230,17 @@ export class RoomTransit {
     return true
   }
 
-  /** Another island is about to be played: the zoom kept from this one's outdoors is put back, not taken along. */
+  /**
+   * Another island is about to be played: who was on the way somewhere on this one is not any more, and the zoom kept
+   * from this one's outdoors is put back, not taken along.
+   */
   reset(): void {
+    if (this.going) {
+      this.turn++
+      this.going = this.next = null
+      this.game.renderer.held = false
+      this.game.ui.unveil(0)
+    }
     if (this.outdoorZoom !== null) this.game.engineConfig.camera.zoom = this.outdoorZoom
     this.outdoorZoom = null
   }

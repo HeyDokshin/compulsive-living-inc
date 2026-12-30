@@ -256,6 +256,7 @@ export class Game extends GameCore {
     this.mods.guard(false)
     this.events.emit('engine:started', {})
     log.info(`ready: ${this.plugins.loadedIds().length} plugins, ${this.entities.world.entities.length} entities`)
+    await this.title.backdrop() // (whoever started the game keeps it covered till then)
   }
 
   /**

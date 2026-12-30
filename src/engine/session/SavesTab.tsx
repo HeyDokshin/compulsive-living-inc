@@ -66,14 +66,19 @@ export function SavesTab({ game, onTitle = false, children }: { game: Game; onTi
 
   const download = (m: SaveMeta) => run(t('island.downloaded'), async () => downloadFile(backupName(m), await sm.exportSlot(m.slot), 'application/json'))
 
+  /** The island that is in its place now is played: under the title, which says it is on its way and what went wrong if it did not come. */
+  const bring = () => {
+    if (!onTitle) game.title.show()
+    return game.title.load()
+  }
+
   const replaceFromFile = async () => {
     unask()
     const file = await pickFile('.json,application/json')
     if (!file) return
     void run(t('island.replaced'), async () => {
       await sm.replaceFromFile(await file.text())
-      if (onTitle) await game.title.load()
-      else await sm.load()
+      await bring()
     })
   }
 
@@ -159,8 +164,7 @@ export function SavesTab({ game, onTitle = false, children }: { game: Game; onTi
                   onClick={ask(t('island.swapAsk', { name: island?.name ?? '' }), () =>
                     run(t('island.swapped', { name: plainName(m.name) }), async () => {
                       await sm.swapIn(m.slot)
-                      if (onTitle) await game.title.load()
-                      else await sm.load()
+                      await bring()
                     }),
                   )}
                 >

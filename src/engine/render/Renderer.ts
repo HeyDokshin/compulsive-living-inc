@@ -258,7 +258,7 @@ export class Renderer {
 
     // Character look: rebuild every view when it changes.
     const lookKey = applyCharacterLook(this.uniforms, this.library, this.entityRenderer, render)
-    if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()
+    if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll(true)
     this.last.look = lookKey
 
     // Mesh-affecting settings: remesh only when they actually change.
