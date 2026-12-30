@@ -88,6 +88,42 @@ describe("the characters' files", () => {
     expect((open.length / total) * 100).toBeLessThanOrEqual(OPEN[file] ?? TORN)
   })
 
+  /** What characters.json asks of a finished file: boxes [x0, x1, y0, y1, z0, z1], z up and the front at -y. */
+  const table = JSON.parse(readFileSync(repoPath('tools/models/characters.json'), 'utf8')) as Record<string, { keepLight?: number[][]; drop?: number[][] }>
+  const asked = (what: 'keepLight' | 'drop') =>
+    Object.entries(table).flatMap(([key, c]) => (c[what] ? [[key, c[what], characters.find((f) => f.endsWith(`/${key}.glb`))!] as const] : []))
+  const isIn = ([x0, x1, y0, y1, z0, z1]: number[], [x, y, z]: number[]) => x! >= x0! && x! <= x1! && y! >= z0! && y! <= z1! && z! >= -y1! && z! <= -y0!
+  const placesOf = (file: string) => {
+    const { position } = readSkin(readFileSync(join(CONTENT, file)))
+    return Array.from({ length: position.length / 3 }, (_, i) => position.slice(i * 3, i * 3 + 3))
+  }
+
+  it.each(asked('keepLight'))('%s: the light copy has every corner of the full one where a strap lies on a sleeve, and at the eyes', (_, boxes, file) => {
+    const light = new Set(placesOf(file.replace('.glb', '_light.glb')).map(String))
+    for (const box of boxes) {
+      const full = placesOf(file).filter((p) => isIn(box, p))
+      expect(full.length).toBeGreaterThan(50)
+      expect(full.filter((p) => !light.has(String(p))).length, String(box)).toBe(0)
+    }
+  })
+
+  it.each(asked('drop'))('%s: no loose piece is left where the source had solid lashes', (_, boxes, file) => {
+    for (const path of [file, file.replace('.glb', '_light.glb')]) {
+      const skin = readSkin(readFileSync(join(CONTENT, path)))
+      const { place } = openEdges(skin)
+      // (a triangle joins its corners into one piece)
+      const piece = place.map((_, i) => i)
+      const root = (i: number): number => (piece[i] === i ? i : (piece[i] = root(piece[i]!)))
+      for (let t = 0; t < skin.index.length; t += 3) for (const k of [1, 2]) piece[root(place[skin.index[t + k]!]!)] = root(place[skin.index[t]!]!)
+      const [inside, outside] = [new Set<number>(), new Set<number>()]
+      placesOf(path).forEach((p, i) => (boxes.some((box) => isIn(box, p)) ? inside : outside).add(root(place[i]!)))
+      expect(
+        [...inside].filter((r) => !outside.has(r)),
+        path,
+      ).toEqual([])
+    }
+  })
+
   it('are written back with the same mesh, skeleton and pictures', () => {
     const file = readFileSync(join(CONTENT, 'onboarding/models/kapa_light.glb'))
     const again = writeSkin(file, readSkin(file))
