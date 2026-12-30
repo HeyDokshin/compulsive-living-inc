@@ -158,7 +158,8 @@ export class Portraits {
   private async whole(who: Object3D): Promise<boolean> {
     let was = 0
     let still = 0
-    for (let i = 0; i < PATIENCE && still < STILL; i++) {
+    // (nobody is hurried whose files are still on their way)
+    for (let i = 0; i < PATIENCE && still < STILL; i += this.library.loads.pending ? 0 : 1) {
       await nextFrame()
       if (this.gone) return false
       let now = 0

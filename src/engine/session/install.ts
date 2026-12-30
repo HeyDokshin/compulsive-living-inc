@@ -75,7 +75,10 @@ function fitStandalone(): void {
  */
 export function keepForOffline(): void {
   if (!('serviceWorker' in navigator) || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
-  void navigator.serviceWorker.ready.then((r) => r.active?.postMessage('keep'))
+  const worker = navigator.serviceWorker
+  void worker.ready.then((r) => r.active?.postMessage('keep'))
+  // (after a release the page is served by the old one at first: the new one knows the new models)
+  worker.addEventListener('controllerchange', () => worker.controller?.postMessage('keep'))
 }
 
 /** Ask the browser to install the game (from a click). */

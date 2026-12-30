@@ -52,6 +52,27 @@ it('a file the server has not got is an error at once, not a page that says so',
   expect(asked).toHaveBeenCalledTimes(1)
 })
 
+it('is asked for anew when nothing has come for a while', async () => {
+  page({})
+  vi.useFakeTimers()
+  try {
+    let hangs = true
+    const asked = vi.fn((_: string, { signal }: RequestInit) =>
+      hangs
+        ? new Promise<Response>((_, no) => signal!.addEventListener('abort', () => ((hangs = false), no(new Error('cut')))))
+        : Promise.resolve(new Response(new Uint8Array([7]))),
+    )
+    vi.stubGlobal('fetch', asked)
+    const come = readFile('https://a.b/models/hung-1.glb')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(asked).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(bytes(await come)).toEqual([7])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('is asked for again when the network fails, and given up after a while as lost', async () => {
   page({})
   vi.useFakeTimers()

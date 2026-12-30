@@ -45,7 +45,7 @@ function worker(version: string, models: string[], stores = new Map<string, Map<
     return {
       match: async (r: string | { url: string }) => (store.has(key(r)) ? answer(store.get(key(r))!) : undefined),
       put: async (r: string | { url: string }, res: { body: string }) => void store.set(key(r), res.body),
-      addAll: async (all: string[]) => all.forEach((f) => store.set(key(f), 'kept')),
+      addAll: async (all: Array<{ url: string }>) => all.forEach((f) => store.set(key(f), 'kept')),
       keys: async () => [...store.keys()].map((url) => ({ url })),
       delete: async (r: { url: string }) => store.delete(r.url),
     }
@@ -57,11 +57,17 @@ function worker(version: string, models: string[], stores = new Map<string, Map<
     clients: { claim: async () => {} },
     registration: { scope: SITE },
   }
-  new Function('self', 'caches', 'fetch', 'location', serviceWorker(version, models))(self, caches, fetch, { origin: 'https://a.b' })
+  class Request {
+    constructor(readonly url: string) {}
+  }
+  new Function('self', 'caches', 'fetch', 'location', 'Request', serviceWorker(version, models))(self, caches, fetch, { origin: 'https://a.b' }, Request)
   const send = async (name: string, event: object = {}) => {
-    let done: unknown
-    on[name]!({ ...event, waitUntil: (p: unknown) => (done = p), respondWith: (p: unknown) => (done = p) })
-    return (await done) as { body: string } | undefined
+    const kept: unknown[] = []
+    let answer: unknown
+    on[name]!({ ...event, waitUntil: (p: unknown) => kept.push(p), respondWith: (p: unknown) => (answer = p) })
+    const given = (await answer) as { body: string } | undefined
+    await Promise.all(kept)
+    return given
   }
   const get = async (path: string, mode = 'cors') => (await send('fetch', { request: { method: 'GET', url: SITE + path, mode } }))?.body
   return { stores, net, send, get, kept: (name: string) => [...(stores.get(name)?.keys() ?? [])].map((k) => k.slice(SITE.length)) }
@@ -102,6 +108,12 @@ describe('playing without a network', () => {
     await w.send('message', { data: 'keep' })
     expect(w.net.asked).toEqual(['models/boy-1.glb', 'models/fox-1.glb'])
     expect(w.kept(MODELS)).toEqual(['models/boy-1.glb', 'models/fox-1.glb'])
+  })
+
+  it('one that does not come does not keep the others', async () => {
+    const w = worker('1', ['gone.glb', 'fox-1.glb'])
+    await w.send('message', { data: 'keep' })
+    expect(w.kept(MODELS)).toEqual(['models/fox-1.glb'])
   })
 
   it('a new release keeps the models that are the same, and drops the others and the old page', async () => {

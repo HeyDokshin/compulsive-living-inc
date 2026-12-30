@@ -50,7 +50,7 @@ const MODELS = 'compulsive-living-models'
 const FILES = ${JSON.stringify(OFFLINE_FILES)}
 const NAMES = ${JSON.stringify(models.map((name) => `./models/${name}`))}
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()))
 })
 async function tidy() {
   for (const key of await caches.keys()) if (key.startsWith('compulsive-living-') && key !== CACHE && key !== MODELS) await caches.delete(key)
@@ -60,12 +60,14 @@ async function tidy() {
   await self.clients.claim()
 }
 self.addEventListener('activate', (e) => e.waitUntil(tidy()))
-async function model(req) {
+async function model(e) {
+  const req = e.request
   const kept = await caches.open(MODELS)
   const hit = await kept.match(req)
   if (hit) return hit
   const res = await fetch(req)
-  if (res.ok) await kept.put(req, res.clone()).catch(() => {})
+  // (the page has it as it comes, and sees that it does)
+  if (res.ok) e.waitUntil(kept.put(req, res.clone()).catch(() => {}))
   return res
 }
 async function file(e) {
@@ -84,14 +86,15 @@ async function file(e) {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin) return
-  e.respondWith(/\\/models\\/[^/]+$/.test(url.pathname) ? model(e.request) : file(e))
+  e.respondWith(/\\/models\\/[^/]+$/.test(url.pathname) ? model(e) : file(e))
 })
 async function keep() {
   const kept = await caches.open(MODELS)
   for (const name of NAMES) {
     if (await kept.match(name)) continue
-    const res = await fetch(name)
-    if (res.ok) await kept.put(name, res)
+    // (one that does not come does not keep the others)
+    const res = await fetch(name).catch(() => null)
+    if (res?.ok) await kept.put(name, res)
   }
 }
 self.addEventListener('message', (e) => {

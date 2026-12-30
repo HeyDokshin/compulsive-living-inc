@@ -46,6 +46,8 @@ export const arrived = { bytes: 0 }
 
 /** A file is asked for again after so long (ms) when the network fails, and then given up. */
 const PAUSES = [400, 1500, 4000]
+/** Nothing of any file for so long (ms): whoever still waits has been forgotten by the other side, and asks anew. */
+const STALL = 15_000
 
 async function whole(answer: Response): Promise<ArrayBuffer> {
   if (!answer.body) return answer.arrayBuffer()
@@ -64,14 +66,22 @@ export async function readFile(url: string): Promise<ArrayBuffer> {
   if (blob) return blob.arrayBuffer()
   for (let n = 0; ; n++) {
     let why: unknown
+    const cut = new AbortController()
+    let was = arrived.bytes
+    const watch = setInterval(() => {
+      if (arrived.bytes === was) cut.abort()
+      was = arrived.bytes
+    }, STALL)
     try {
-      const answer = await fetch(url)
+      const answer = await fetch(url, { signal: cut.signal })
       if (!(answer.status >= 400)) return await whole(answer)
       why = answer.status
       // (it is not there, and will not be in a moment)
       if (answer.status < 500 && answer.status !== 429) n = PAUSES.length
     } catch (e) {
       why = e
+    } finally {
+      clearInterval(watch)
     }
     const pause = PAUSES[n]
     if (pause === undefined) throw new FileLost(`${nameOf(url)}: ${String(why)}`)

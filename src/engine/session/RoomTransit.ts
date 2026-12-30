@@ -169,11 +169,9 @@ export class RoomTransit {
       // the first pictures take long (all of it goes to the GPU, shiny things picture the room): still under the veil
       g.renderer.held = false
       const till = performance.now() + EYE_WAIT * 1000
-      for (
-        let n = 0;
-        n < FIRST_PICTURES || ((g.renderer.hdr?.seen === false || (g.modelLibrary.loads.pending > 0 && !g.title.visible.value)) && performance.now() < till);
-        n++
-      )
+      // (what is on its way holds nobody who has asked twice, or who is back at the title)
+      const coming = () => !again && g.modelLibrary.loads.pending > 0 && !g.title.visible.value
+      for (let n = 0; n < FIRST_PICTURES || ((g.renderer.hdr?.seen === false || coming()) && performance.now() < till); n++)
         await new Promise((done) => requestAnimationFrame(done))
     } finally {
       if (wanted()) {

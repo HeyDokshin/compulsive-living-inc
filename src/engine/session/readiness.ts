@@ -69,19 +69,56 @@ async function waitForThings(g: Loading, { maxWait, wanted }: Wanted): Promise<b
   return true
 }
 
+/** Whoever is without what could not be had asks for it again: things and people, icons and faces, and what plugins make of models. */
+function askAgain(g: Game): void {
+  g.modelLibrary.loads.lost = 0
+  g.icons.clear()
+  g.portraits.forget()
+  g.renderer.entityRenderer.rebuildAll()
+  g.events.emit('models:changed', {})
+}
+
+/** What was lost in the middle of play is asked for after so long (seconds), then after twice as long, and so on; so many times. */
+const SOON = 20
+const TIMES = 4
+
+/** In play nobody waits for a file, so nobody is told either: it is asked for again by and by. */
+export function keepAsking(g: Game): void {
+  const { loads } = g.modelLibrary
+  let times = 0
+  let waiting = false
+  const soon = () => {
+    if (waiting || times >= TIMES) return
+    waiting = true
+    setTimeout(again, SOON * 1000 * 2 ** times)
+  }
+  const again = () => {
+    waiting = false
+    if (!loads.lost) return void (times = 0)
+    // (a loading screen does its own asking)
+    if (g.changingPlace || g.title.visible.value) return soon()
+    times++
+    askAgain(g)
+  }
+  loads.onLost = soon
+}
+
 /** Wait till the place the game is in now is whole. */
 export async function placeReady(g: Game, want: Wanted): Promise<Readiness> {
   const wanted = want.wanted ?? (() => true)
   const { loads } = g.modelLibrary
   // (what could not be had the last time: whoever stands there without a body asks for it again)
-  if (loads.lost) g.renderer.entityRenderer.rebuildAll()
-  loads.lost = 0
+  if (loads.lost) askAgain(g)
   const { chunks } = g.renderer
   if (!(await waitForTerrain(chunks, want.maxWait, want.path, wanted))) return wanted() ? { state: 'late', missing: ['ground'] } : CANCELLED
   for (let round = 0; round < ROUNDS; round++) {
     const come = await waitForThings(g, want)
     if (!wanted()) return CANCELLED
-    if (!come) return { state: 'late', missing: lacking(g) }
+    if (!come) {
+      const missing = lacking(g)
+      if (!want.again || missing.includes('walls')) return { state: 'late', missing }
+      break
+    }
     // (nobody is kept from their island for good by one thing)
     if (loads.lost && !want.again) return { state: 'late', missing: ['models'] }
     const before = g.modelLibrary.loads.done
