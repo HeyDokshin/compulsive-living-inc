@@ -29,7 +29,12 @@ function stage(plain = false) {
   const shot = { target: new THREE.Vector3(), yaw: 45, pitch: 30, zoom: 4, clip: 0, indoors: false, clear: 0, end: () => undefined }
   let shots = 0
   Object.assign(g.api, {
-    render: { three: THREE, camera: { viewYaw: 45, shotWeight: 1, shot: () => (shots++, shot) }, models: { skinned: () => null }, weather: { drawsMist: !plain } },
+    render: {
+      three: THREE,
+      camera: { viewYaw: 45, shotWeight: 1, shot: () => (shots++, shot) },
+      models: { skinned: () => null },
+      weather: { drawsMist: !plain },
+    },
     engineConfig: { camera: { viewSize: 24, fov: 22 } },
     options: { get: () => true },
     walk: { walker: () => ({ move: () => undefined }) },
