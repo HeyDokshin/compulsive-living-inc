@@ -13,7 +13,7 @@ export interface StoryQuest {
   id: string
   chapter: string
   order: number
-  /** What counts: catch · interact · pick · talk · gift · donate · craft · sell · open · find · deliver · visit · invite. */
+  /** What counts: catch · interact · pick · talk · gift · donate · craft · sell · open · find · deliver · visit · invite · night. */
   track: string
   params?: Record<string, unknown>
   /** The goal (for `deliver`: how many of `params.item`; for `find`: finds made in all). */

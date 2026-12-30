@@ -100,7 +100,8 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
     new Promise<string | undefined>((resolve) => {
       if (skipped) return resolve(undefined)
       const { script } = act
-      const as = script.cast[s.say!] ?? { name: s.say === 'player' ? vars.player! : s.say!, voice: 420, speed: 0.028 }
+      const part = script.cast[s.say!] ?? { name: s.say === 'player' ? vars.player! : s.say!, voice: 420, speed: 0.028 }
+      const as = { ...part, ...act.opts.cast?.[s.say!] }
       const who = actors[s.say!]
       // a close-up of the two: the one speaking, or (when the player speaks) whom they answer
       const partner = s.say !== 'player' ? who : (lastPartner ?? firstPartner(actors))

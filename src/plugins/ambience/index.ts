@@ -21,6 +21,10 @@ declare module '@sdk' {
   interface Registries {
     'ambience:calls': CallDef
   }
+  interface Services {
+    /** The island's music makes way for a piece of somebody else's: no more of it until every such `hush` is given back. */
+    'ambience:music': { hush(): () => void }
+  }
 }
 
 const Pair = z.tuple([z.number(), z.number()])
@@ -67,6 +71,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const music = new MusicPlayer(api, cfg)
     api.config.onChange(() => music.retune())
+    api.services.provide('ambience:music', { hush: () => music.hush() })
     const nature = new Nature(api, cfg, api.createRegistry<CallDef>('ambience:calls', CallSchema))
     api.systems.add({
       id: 'soundscape',
@@ -83,6 +88,9 @@ export default definePlugin({
 const hour = (api: PluginApi) => api.engineConfig.light.time
 const isNight = (h: number) => h >= 19.5 || h < 5.5
 
+/** Quiet between somebody's own piece and the island's music (s). */
+const AFTER_HUSH = 4
+
 class MusicPlayer {
   private composer = new Composer()
   private step = 0
@@ -91,16 +99,29 @@ class MusicPlayer {
   /** The room the music was chosen for (undefined: not yet), and its own mood (null: the hour's). */
   private room: string | null | undefined = undefined
   private roomMood: Mood | null = null
+  private readonly hushed = new Set<object>()
 
   constructor(
     private api: PluginApi,
     private cfg: Config,
   ) {}
 
+  hush(): () => void {
+    const by = {}
+    this.hushed.add(by)
+    return () => void this.hushed.delete(by)
+  }
+
   update(): void {
     const a = this.api.audio
     if (!this.cfg.music) return
     const now = a.time
+    if (this.hushed.size) {
+      // (after it a piece begins anew, and not at once)
+      this.step = 0
+      this.restUntil = this.next = now + AFTER_HUSH
+      return
+    }
     // a new place, a new piece: start from its first bar (and don't wait out a pause)
     const room = this.api.interiors.current
     if (room !== this.room) {

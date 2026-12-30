@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { setLocale, t } from '../../../src/engine/i18n/i18n'
 import '../../../src/plugins/lighthouse/finaleStrings'
+import '../../../src/plugins/lighthouse/nightStrings'
 import '../../../src/plugins/lighthouse/strings'
 import { PlaceFinder, type IslandMap, type WaterKind } from '../../../src/engine/world/places'
 import {

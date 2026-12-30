@@ -91,19 +91,32 @@ export function setupEfim(api: PluginApi, d: Deps) {
     const c = near((cx, cz) => !on(cx, cz) && !(cx === front.x && cz === front.z) && beside(cx, cz)) ?? way[1] ?? door
     return { x: c.x + 0.5, y: api.walk.stand(c.x, c.z) ?? y, z: c.z + 0.5, rotY: 0 }
   }
-  /** He is here if he has come home, once, and nowhere otherwise. */
-  const settle = () => {
-    for (const e of [...his]) api.entities.despawn(e)
-    const tower = d.tower()
-    if (!d.home() || !tower) return
+  /** A scene has him now: he neither turns to whoever comes nor has a word for them. */
+  let staged = false
+  const spawn = (at: { x: number; y: number; z: number; rotY: number }) =>
     api.entities.spawn({
       name: EFIM.name,
-      transform: place(tower),
+      transform: at,
       model: LOOK,
       biped: { speed: 0 },
       blobShadow: { radius: 0.38, opacity: 0.32 },
       lightkeeper: {},
     })
+  const gone = () => {
+    for (const e of [...his]) api.entities.despawn(e)
+  }
+  /** He is here if he has come home, once, and nowhere otherwise. */
+  const settle = () => {
+    staged = false
+    gone()
+    const tower = d.tower()
+    if (d.home() && tower) spawn(place(tower))
+  }
+  /** The only one of him for a scene, there; `settle` puts it right after it. */
+  const stage = (at: { x: number; y: number; z: number }): Entity => {
+    staged = true
+    gone()
+    return spawn({ ...at, rotY: 0 })
   }
 
   const said: string[] = []
@@ -113,7 +126,7 @@ export function setupEfim(api: PluginApi, d: Deps) {
     priority: 70,
     anim: 'none',
     label: () => t('lh.e.talk'),
-    when: () => !!api.services.find('scenes:play'),
+    when: () => !staged && !!api.services.find('scenes:play'),
     run: ({ target }) => {
       const line = nextLine(
         lines.all(),
@@ -135,7 +148,7 @@ export function setupEfim(api: PluginApi, d: Deps) {
     phase: 'frame',
     run: ({ dt }) => {
       const p = api.entities.player()?.transform
-      if (!p) return
+      if (!p || staged) return
       for (const { transform: at } of his) {
         const [dx, dz] = [p.x - at.x, p.z - at.z]
         if (Math.hypot(dx, dz) >= d.cfg.looks) continue
@@ -145,5 +158,5 @@ export function setupEfim(api: PluginApi, d: Deps) {
       }
     },
   })
-  return { settle }
+  return { settle, stage }
 }

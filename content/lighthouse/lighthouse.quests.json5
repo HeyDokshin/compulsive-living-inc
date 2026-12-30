@@ -43,5 +43,9 @@
     { id: 'lighthouse:f2_fish', chapter: 'lighthouse:f2', order: 3, title: 'lh.q.f2_fish', track: 'catch', params: { kind: 'fish' }, count: 3, scene: 'lighthouse:f2_fish' },
     { id: 'lighthouse:f2_table', chapter: 'lighthouse:f2', order: 4, title: 'lh.q.f2_table', track: 'cook', count: 2, scene: 'lighthouse:f2_table' },
     { id: 'lighthouse:f2_light', chapter: 'lighthouse:f2', order: 5, title: 'lh.q.f2_light', track: 'visit', params: { evening: true }, count: 1 },
+
+    // the finale: “The night of the lighthouse” (`night`: the scene of the night has been seen, src/plugins/lighthouse/night.ts)
+    { id: 'lighthouse:f3_garland', chapter: 'lighthouse:f3', order: 1, title: 'lh.q.f3_garland', track: 'deliver', params: { item: 'nature:iron' }, count: 3, scene: 'lighthouse:f3_garland' },
+    { id: 'lighthouse:f3_night', chapter: 'lighthouse:f3', order: 2, title: 'lh.q.f3_night', track: 'night', count: 1 },
   ],
 }

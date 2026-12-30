@@ -2,6 +2,7 @@
 import { z } from '@sdk'
 import { Efim } from './efimSays'
 import { Festive } from './festive'
+import { Night } from './nightConfig'
 import { Site } from './site'
 
 export const Config = z.object({
@@ -32,6 +33,8 @@ export const Config = z.object({
   festive: Festive,
   /** Efim by the door. */
   efim: Efim,
+  /** The night of the lighthouse. */
+  night: Night,
   site: Site,
   /** Seconds between sparkles over a find near the player. */
   sparkle: z.number().min(0.2).max(10).default(2.2).meta({ step: 0.1 }),

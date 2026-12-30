@@ -1,7 +1,7 @@
 /** What the scenes plugin offers others: playing a script, casting it, the player's tasks in it. */
 import type { Entity, PluginApi, RegistryEntry, Signal } from '@sdk'
 import type { Place } from '@shared/place'
-import type { Script } from './script'
+import type { Cast, Script } from './script'
 import type { Links } from './weave'
 
 export type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -41,6 +41,8 @@ export interface PlayOptions {
   actions?: Record<string, () => void | Promise<void>>
   /** Tasks of this scene only (besides the `scenes:tasks` registry). */
   tasks?: Record<string, SceneTask>
+  /** Of a part played by whoever is there (a neighbour): what is theirs, over what the script says of it (their voice). */
+  cast?: Record<string, Partial<Cast>>
   /** Names for lines: `{player}` and `{island}` are always there. */
   vars?: Record<string, string>
   /** The player may skip the scene (default true). */

@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest'
 import ambience from '../../../src/plugins/ambience'
 import { ROOMS } from '../../../src/plugins/house/ids'
+import type { Services } from '../../../src/sdk'
 import { nothing } from '../../helpers/fakeApi'
 import { EVEN, sunlit } from '../../helpers/sunlit'
 
@@ -28,4 +29,31 @@ it('is the home’s in every room of the house, and not the day’s', () => {
   expect(home).not.toEqual(chord(null))
   for (const room of ROOMS) expect(chord(room), room).toEqual(home)
   expect(chord('expeditions:caves')).toEqual(chord(null))
+})
+
+it('makes way for a piece of somebody else’s, and comes back a while after it', () => {
+  const { g, systems } = sunlit(12, EVEN)
+  const note = vi.fn()
+  const audio = { ready: true, time: 0, note }
+  Object.assign(g.api, { engineConfig: { light: { time: 12 } }, audio: new Proxy(audio, { get: (t, k) => (k in t ? t[k as never] : nothing) }) })
+  g.load(ambience as never)
+  const music = g.services['ambience:music'] as Services['ambience:music']
+  /** The chords of so many seconds (the wind and the birds are none of the music). */
+  const chords = (seconds: number) => {
+    note.mockClear()
+    for (let i = 0; i < seconds * 10; i++) {
+      systems.soundscape!({ dt: 0.1 })
+      audio.time += 0.1
+    }
+    return note.mock.calls.filter(([n]) => (n as { wave?: string }).wave === 'triangle').length
+  }
+  expect(chords(5)).toBeGreaterThan(0)
+  const [one, two] = [music.hush(), music.hush()]
+  expect(chords(20)).toBe(0)
+  one()
+  one()
+  expect(chords(20)).toBe(0)
+  two()
+  expect(chords(3)).toBe(0)
+  expect(chords(5)).toBeGreaterThan(0)
 })

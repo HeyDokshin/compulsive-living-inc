@@ -100,7 +100,14 @@ describe('the finale’s chapters on the island', () => {
 
 /** The finale's part of the atlas: its rows, what the chosen chapter says, and how many steps it shows. */
 function drawn(some: Partial<Parameters<typeof FinalePanel>[0]> & { finale: LighthouseFinale; told: boolean }) {
-  const props = { order: [], story: freshStory(), questTitle: (q: QuestDef) => q.title, rewardText: () => 'a lamp', ...some }
+  const props = {
+    order: [],
+    story: freshStory(),
+    questTitle: (q: QuestDef) => q.title,
+    rewardText: () => 'a lamp',
+    night: { been: () => false, credits: () => {} },
+    ...some,
+  }
   const part = FinalePanel(props) as VNode<object>
   const view = mount(part.type as (p: object) => ComponentChildren, part.props)
   const nodes = () => [...walk(view.render())]

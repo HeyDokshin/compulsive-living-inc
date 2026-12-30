@@ -14,12 +14,11 @@
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal, type ui } from '@sdk'
 import { capital } from '@shared/lettering'
 import { playTune } from '@shared/tune'
-import { setupAfterNight } from './afterNight'
+import { NIGHT, setupAfterNight } from './afterNight'
 import { atlasWindow } from './atlas'
 import { storyCommands } from './commands'
 import { Config, type Cfg } from './config'
 import {
-  hintCircles,
   RewardSchema,
   toldShape,
   type Cell,
@@ -35,7 +34,9 @@ import { playOrder } from './finale'
 import { setupFinale } from './finaleSetup'
 import './finaleStrings'
 import { loadGuests, setupGuests } from './guests'
+import { storyMarks } from './marks'
 import { storyNews } from './news'
+import './nightStrings'
 import { lighthouseSite } from './site'
 import { rewards } from './rewards'
 import './strings'
@@ -89,6 +90,10 @@ export default definePlugin({
     'administration',
     'rating',
     'weather',
+    'visitors',
+    'cutscene',
+    'characters',
+    'ambience',
   ],
 
   setup(api) {
@@ -195,6 +200,8 @@ export default definePlugin({
 
     const { give, rewardText } = rewards(api)
     const questTitle = (q: QuestDef) => t(q.title, { count: q.count })
+    /** The main quest to do now. */
+    const now = () => activeQuest(order, story()) as QuestDef | null
 
     // --- the story moving on ----------------------------------------------------------------------------
     const queue = (scene: string | undefined) => {
@@ -268,8 +275,9 @@ export default definePlugin({
       put: (id, how) => void (state.value = { ...state.value, guests: { ...state.value.guests, [id]: how } }),
       calling: () => {
         const q = order.find((x) => x.track === 'invite')
-        return !!q && (story().done.includes(q.id) || activeQuest(order, story()) === q)
+        return !!q && !story().done.includes(NIGHT) && (story().done.includes(q.id) || now() === q)
       },
+      been: () => story().done.includes(NIGHT),
       settle,
     })
     const track = (kind: string, by = 1, match?: (p: Record<string, unknown>) => boolean) => {
@@ -288,8 +296,8 @@ export default definePlugin({
 
     // --- game events ------------------------------------------------------------------------------------
     const isPlayer = (e: Entity) => !!e.player
-    /** What only the story itself counts: coming to the cape, handing things over, the finds around the island. */
-    const OWN = new Set(['visit', 'deliver', 'find'])
+    /** What only the story itself counts: coming to the cape, handing things over, the finds around the island, its night. */
+    const OWN = new Set(['visit', 'deliver', 'find', 'night'])
     // Whatever else a quest counts is a deed of the player's, whoever's plugin it was done in (a mod's too).
     api.deeds.on((deed) => {
       if (OWN.has(deed.kind) || !api.deeds.byPlayer(deed)) return
@@ -534,42 +542,17 @@ export default definePlugin({
     })
 
     // --- the light, and what the night of the lighthouse leaves -----------------------------------------------
-    const after = setupAfterNight(api, { cfg, state, evening, opened, tower: () => towers()[0] })
+    const after = setupAfterNight(api, { cfg, state, evening, opened, chime, tower: () => towers()[0], now: () => now()?.id, held: () => track('night') })
 
     // --- the atlas, the map, the morning narrator --------------------------------------------------------
-    atlasWindow({ api, cfg, state, order: () => order, chapters, finds, pages, opened, rewardText, questTitle, finale, told })
-    api.findRegistry('minimap:marks')?.register({
-      id: 'lighthouse:tower',
-      color: '#e46a5c',
-      icon: '🗼',
-      label: 'lh.map.tower',
-      order: 14,
-      places: () => {
-        const c = state.value.sites.lighthouse
-        return c ? [{ x: c.x + 0.5, z: c.z + 0.5 }] : []
-      },
-    })
-    api.findRegistry('minimap:marks')?.register({
-      id: 'lighthouse:hints',
-      color: '#5a7a9a',
-      label: 'lh.map.hints',
-      order: 40,
-      always: true,
-      places: () => (opened('hints') ? hintCircles(state.value, cfg.hintRadius) : []),
-    })
-    api.findRegistry('daily:sections')?.register({
-      id: 'lighthouse:story',
-      order: 12,
-      line: () => {
-        const q = activeQuest(order, story()) as QuestDef | null
-        return q ? { icon: '🗼', text: t('lh.daily', { quest: questTitle(q) }) } : null
-      },
-    })
+    atlasWindow({ api, cfg, state, order: () => order, chapters, finds, pages, opened, rewardText, questTitle, finale, told, night: after })
+    storyMarks(api, { state, hintRadius: cfg.hintRadius, opened, now, questTitle })
 
     storyCommands(api, {
       state,
       order: () => order,
       chapters,
+      finale: finaleDefs,
       finds,
       told,
       markers,
