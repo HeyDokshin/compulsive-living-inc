@@ -9,7 +9,8 @@
 // sides part and what is behind shows through as short light dashes. Here the full file gets its sides joined again
 // (no corner is moved, on the body or in the picture), and `<name>_light.glb` next to it is thinned from that as one
 // closed skin, to as many triangles as it had. Pictures, skeletons and clips of both stay byte for byte. Whole files are
-// left alone. (A light copy must share the full one's picture layout: those of `remesh` do not, and are whole anyway)
+// left alone, but for a light copy with boxes to keep. (A light copy must share the full one's picture layout: those of
+// `remesh` do not, and are whole anyway)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { MeshoptSimplifier } from 'meshoptimizer'
@@ -118,5 +119,6 @@ for (const path of files) {
   if (!existsSync(lightPath)) continue
   const lightFile = readFileSync(lightPath)
   const was = readSkin(lightFile)
-  if (share(was) > WHOLE) save(lightPath, lightFile, was, thin(full, was.index.length / 3, quills, boxes))
+  // (with boxes to keep it is made anew in any case: the one there knows nothing of them)
+  if (share(was) > WHOLE || boxes.length) save(lightPath, lightFile, was, thin(full, was.index.length / 3, quills, boxes))
 }

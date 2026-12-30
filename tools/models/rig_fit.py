@@ -22,6 +22,8 @@
 # the seams of its picture and put lids on its holes, the open ends of pieces that stick in others, before it is thinned:
 # DECIMATE then keeps the skin whole and close_seams.mjs has little to do), rims? (with `heal`: a hole whose edge passes
 # through one of these boxes gets no lid: an apron that hangs free of the legs, where the lid would be seen from behind),
+# lining? (with `heal`: boxes over a hollow piece, a hat's crown, whose inner skin, all that looks down there, is taken out
+# first: where the outer skin has a hole the two are joined, and no lid would close it),
 # part? (with `skirt`: half the breadth over which its hem passes from one leg to the other, or it breaks in the middle) }
 # Afterwards run tools/models/close_seams.mjs on the full file: the importer splits the mesh along the picture's seams and
 # DECIMATE below thins each side on its own, which leaves holes between them (not with `remesh`: that skin is closed).
@@ -103,6 +105,11 @@ def heal(o):
     bm = bmesh.new()
     bm.from_mesh(o.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    if C.get('lining'):
+        inside = [f for f in bm.faces if f.normal.z < 0 and any(all(lo <= at <= hi for v in f.verts for at, lo, hi in zip(v.co, box[0::2], box[1::2])) for box in C['lining'])]
+        assert inside, 'no inner skin in the lining'
+        print('lining', len(inside))
+        bmesh.ops.delete(bm, geom=inside, context='FACES')
     lids = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)['faces']
     if C.get('rims'):
         free = [f for f in lids if any(all(lo <= at <= hi for at, lo, hi in zip(v.co, box[0::2], box[1::2])) for v in f.verts for box in C['rims'])]
