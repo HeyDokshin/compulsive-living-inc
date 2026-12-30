@@ -45,11 +45,13 @@ const note = (page: Page) =>
       })
     }
     game.events.on('place:opened', ({ id }) => look(id ?? 'island'))
+    const splash = document.getElementById('splash')
+    if (!splash) return
     new MutationObserver((_, me) => {
-      if (!document.getElementById('splash')?.classList.contains('done')) return
+      if (!splash.classList.contains('done')) return
       me.disconnect()
       look('title')
-    }).observe(document.getElementById('splash')!, { attributes: true })
+    }).observe(splash, { attributes: true })
   })
 
 const opened = (page: Page) => page.evaluate(() => slow.seen)
