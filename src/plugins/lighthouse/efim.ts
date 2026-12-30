@@ -136,12 +136,14 @@ export function setupEfim(api: PluginApi, d: Deps) {
     run: ({ dt }) => {
       const p = api.entities.player()?.transform
       if (!p) return
-      for (const { transform: at } of his) {
+      const talk = api.services.find('cutscene:talk')
+      for (const e of his) {
+        const at = e.transform
         const [dx, dz] = [p.x - at.x, p.z - at.z]
         if (Math.hypot(dx, dz) >= d.cfg.looks) continue
-        // (in a talk shown close he turns a little to the camera, as everybody does)
+        // (in a talk with him shown close he turns a little to the camera, as everybody does)
         const face = Math.atan2(dx, dz)
-        at.rotY = turnBy(at.rotY, api.services.find('cutscene:talk')?.cheat(face) ?? face, d.cfg.turns * dt)
+        at.rotY = turnBy(at.rotY, talk?.with(e) ? talk.cheat(face) : face, d.cfg.turns * dt)
       }
     },
   })

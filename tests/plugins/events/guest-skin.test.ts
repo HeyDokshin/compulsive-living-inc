@@ -76,11 +76,16 @@ describe('a guest of the fair', () => {
     expect(bruno.transform!.rotY).toBeCloseTo(Math.PI / 2) // stays as they were
   })
 
-  it('leaves the turning to the talk while one is open', () => {
-    const talk = { active: true, cheat: (rotY: number) => rotY + ASIDE }
+  it('leaves the turning to the talk while theirs is open, and looks at the player while it is somebody else’s', () => {
+    let partner: unknown = null
+    const talk = { active: true, with: (who: unknown) => who === partner, cheat: (rotY: number) => rotY + ASIDE }
     const { bruno, stand } = fair({ skin: 'events:bruno' }, talk)
+    partner = bruno
     stand(3, 0)
     expect(bruno.transform!.rotY).toBeCloseTo(Math.PI / 2 + ASIDE)
+    partner = {} // a neighbour next to them
+    stand(3, 0)
+    expect(bruno.transform!.rotY).toBeCloseTo(Math.PI / 2)
   })
 
   it('Bruno comes to a real island in his own body, and the island is saved with him on it', async () => {

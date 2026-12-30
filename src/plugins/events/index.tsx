@@ -300,7 +300,7 @@ export default definePlugin({
         sync()
       },
     })
-    // the guest looks at whoever comes close (in a talk shown close it is the talk that turns them)
+    // the guest looks at whoever comes close (in a talk with them shown close it is the talk that turns them)
     const guestQuery = api.entities.query('guest', 'transform')
     api.systems.add({
       id: 'guest',
@@ -314,7 +314,7 @@ export default definePlugin({
         for (const g of guestQuery) {
           const near = Math.hypot(at.x - g.transform.x, at.z - g.transform.z) < cfg.notices
           pose.gaze(g, near ? at : null)
-          if (near) g.transform.rotY = guestTurn(g.transform, at, talk)
+          if (near) g.transform.rotY = guestTurn(g.transform, at, talk?.with(g) ? talk : undefined)
         }
       },
     })

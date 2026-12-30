@@ -96,7 +96,7 @@ describe('Efim', () => {
     story(g, 'reset')
     expect(efims(g)).toEqual([])
   })
-  it('looks at whoever comes, a little to the camera in a talk shown close', async () => {
+  it('looks at whoever comes, a little to the camera in a talk with him shown close', async () => {
     const g = await after()
     const [e] = efims(g)
     const p = playerOf(g).transform!
@@ -104,7 +104,12 @@ describe('Efim', () => {
     const look = g.scheduler.list().find((s) => s.id === 'lighthouse:efim')!
     for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
     expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2)
-    vi.spyOn(service(g, 'cutscene:talk'), 'cheat').mockImplementation((to) => to - 0.4)
+    const talk = service(g, 'cutscene:talk')
+    vi.spyOn(talk, 'cheat').mockImplementation((to) => to - 0.4)
+    talk.begin(having(g, 'villager')[0]!) // (somebody else's: it is no matter of his)
+    for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
+    expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2)
+    talk.begin(e!)
     for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
     expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2 - 0.4)
   })

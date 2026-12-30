@@ -52,11 +52,14 @@ export interface Cutscene {
   /** The camera is at such a place, or on its way there or back. */
   readonly away: boolean
   readonly active: boolean
+  /** Is it `who` the player talks to now (not somebody else near them)? */
+  with(who: Target): boolean
   /** How far apart (blocks, across the ground) the player and whom they talk to stand; null outside a conversation. */
   readonly gap: number | null
   /**
    * "Cheating to the camera": an angle someone faces in the scene (rotY) turned part of the way
-   * towards the camera, so faces read on screen while they still look at each other.
+   * towards the camera, so faces read on screen while they still look at each other. It goes by any talk there is:
+   * someone who may stand by while the player talks to another asks `with` first.
    */
   cheat(rotY: number): number
 }
@@ -323,6 +326,7 @@ export default definePlugin({
       get active() {
         return who !== null
       },
+      with: (t) => who === t,
       get gap() {
         const p = player()
         if (!who || !p || !posOf(who, gapAt)) return null
