@@ -24,7 +24,10 @@ const [key, out] = positionals
 const [triangles, light] = [Number(values.triangles), Number(values.light)]
 if (!key || !out?.endsWith('.glb') || out.endsWith('_light.glb') || positionals.length > 2 || !values.python || !(triangles > 0) || !(light > 0))
   throw new Error('usage: node tools/models/fit_character.mjs key out.glb --python <python with bpy> [--triangles 16000] [--light 5000]')
-if (!Object.hasOwn(JSON.parse(readFileSync(TABLE, 'utf8')), key)) throw new Error(`fit_character: no ${key} in ${TABLE}`)
+const table = JSON.parse(readFileSync(TABLE, 'utf8'))
+if (!Object.hasOwn(table, key)) throw new Error(`fit_character: no ${key} in ${TABLE}`)
+/** The light copy's boxes in the file's units: there y is up and the front is +z, in the table z is up and the front is -y. */
+const kept = (table[key].keepLight ?? []).map((/** @type {number[]} */ [x0, x1, y0, y1, z0, z1]) => `--keep=${[x0, x1, z0, z1, -y1, -y0]}`)
 /** A bare name is looked for among the commands, a path is taken from where this was called. */
 const python = /[\\/]/.test(values.python) ? resolve(values.python) : values.python
 
@@ -43,7 +46,7 @@ try {
     execFileSync(python, args, { cwd: ROOT, stdio: 'inherit' })
     writeFileSync(file, packSkin(readFileSync(file)))
   }
-  execFileSync(process.execPath, [join(TOOLS, 'close_seams.mjs'), full], { stdio: 'inherit' })
+  execFileSync(process.execPath, [join(TOOLS, 'close_seams.mjs'), ...kept, full], { stdio: 'inherit' })
   for (const [file, , , to] of files) copyFileSync(file, to)
   console.log(files.map(([, , , to]) => to).join('\n'))
 } finally {

@@ -7,12 +7,15 @@
 # model's own units with its feet at 0: hip, neck, armZ, armY, shoulder, wrist, leg (x), legR (radius),
 # armR (radius), owner? (the rig's own character: joints stay, clips go into the file), remesh? (a voxel size: build a clean low-poly body from a detailed `src`), thin? (thin out what is behind this y first), spread? (degrees the arms are held off the body), rigid? (boxes that follow one bone),
 # pieces? (boxes too, but of the source's loose pieces, those that lie in one whole: straps over a shoulder stay on the back
-# when the sleeve under them moves), boot? (what is lower than this is all foot; without it, than the ankle),
+# when the sleeve under them moves), drop? (boxes of loose pieces that are left out: solid lashes, where the game draws the
+# lid with its own), boot? (what is lower than this is all foot; without it, than the ankle),
 # ankle? (how high the foot's joint is: near the top of a stiff boot, so that its cuff stays round the leg when the heel
 # goes up; without it, at 0.22 of the hip), armpit? (under the arm's axis a sleeve begins this far from the middle, and what
 # is nearer is the body's side, for one wider than `shoulder`), keep? (boxes whose corners are not thinned out: where the
-# picture has a seam across a pattern; not with `thin`), sharp? (where the skin turns by more degrees than this, the
-# shading breaks: after `heal` it is one skin, and the hem of an apron or the edge of a belt would be shaded as if round),
+# picture has a seam across a pattern; not with `thin`), keepLight? (the same for the light copy when close_seams.mjs makes
+# it anew out of the full one, which knows nothing of `keep`: fit_character.mjs passes these on), sharp? (where the skin
+# turns by more degrees than this, the shading breaks: after `heal` it is one skin, and the hem of an apron or the edge of
+# a belt would be shaded as if round),
 # scale? (the source is this many times bigger: the numbers in the weights below are for a character about 1.9 high; the
 # joints are measured after it, see rig_measure.py), raise? (degrees the source's arms hang below the horizontal: they are
 # turned up about the shoulders first, and the joints are those of the raised arms), heal? (join the source's sides along
@@ -261,8 +264,9 @@ for img, kind in ((color, 'color'), (normal, 'normal')):
 body.data.materials.clear()
 body.data.materials.append(mat)
 
-# --- loose pieces that follow one bone: told apart now, while every piece is still whole ---
-if C.get('pieces'):
+# --- loose pieces: told apart now, while every piece is still whole ---
+def pieces_in(boxes):
+    """For each box the vertices of the source's loose pieces that lie in it whole: [bone, x0, x1, y0, y1, z0, z1]."""
     P = np.array([v.co for v in body.data.vertices])
     # (the importer splits a piece along the picture's seams: the same place is the same vertex)
     place = np.unique(P.round(5), axis=0, return_inverse=True)[1].ravel()
@@ -277,13 +281,27 @@ if C.get('pieces'):
         if (piece == was).all():
             break
     of = piece[place]
-    for i, (bone, *box) in enumerate(C['pieces']):
+    found = []
+    for what, *box in boxes:
         lo, hi = np.array(box[0::2]), np.array(box[1::2])
         out_of = np.unique(of[((P < lo) | (P > hi)).any(axis=1)])
         mine = np.nonzero(~np.isin(of, out_of))[0]
         assert len(mine), f'no loose piece in {box}'
-        print('pieces', bone, len(np.unique(of[mine])))
-        body.vertex_groups.new(name=f'piece{i}').add(mine.tolist(), 1.0, 'REPLACE')
+        print('pieces', what, len(np.unique(of[mine])))
+        found.append(mine.tolist())
+    return found
+
+
+if C.get('drop'):
+    gone = {i for mine in pieces_in([['dropped', *box] for box in C['drop']]) for i in mine}
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index in gone], context='VERTS')
+    bm.to_mesh(body.data)
+    bm.free()
+if C.get('pieces'):
+    for i, mine in enumerate(pieces_in(C['pieces'])):
+        body.vertex_groups.new(name=f'piece{i}').add(mine, 1.0, 'REPLACE')
 
 # --- triangles ---
 tris = sum(len(p.vertices) - 2 for p in body.data.polygons)

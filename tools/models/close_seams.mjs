@@ -2,6 +2,9 @@
 // node tools/models/close_seams.mjs content/onboarding/models/kapa.glb [more.glb …]
 // Kolyuchka: --quills=0.02,1.25 (behind this z and above this y, in the file's units, are quills: their pieces of the
 // picture may merge, those of the face and the clothes may not)
+// --keep=x0,x1,y0,y1,z0,z1 (any number of them, in the file's units): the light copy keeps every corner of the full one in
+// this box (`keepLight` in characters.json, passed on by fit_character.mjs). A strap that lies on a sleeve needs it: the
+// sleeve is painted like the strap where that covers it, and thinned out, it shows the paint beside the strap
 // Run after rig_fit.py. Blender splits a mesh along the seams of its picture and thins each side on its own, so the
 // sides part and what is behind shows through as short light dashes. Here the full file gets its sides joined again
 // (no corner is moved, on the body or in the picture), and `<name>_light.glb` next to it is thinned from that as one
@@ -13,11 +16,22 @@ import { MeshoptSimplifier } from 'meshoptimizer'
 import { closeSeams, openEdges } from './seams.mjs'
 import { readSkin, writeSkin } from './skin_glb.mjs'
 
-const { values, positionals: files } = parseArgs({ allowPositionals: true, options: { quills: { type: 'string' } } })
+const { values, positionals: files } = parseArgs({
+  allowPositionals: true,
+  options: { quills: { type: 'string' }, keep: { type: 'string', multiple: true, default: [] } },
+})
 const [front, top] = values.quills?.split(',').map(Number) ?? []
 const quills = values.quills ? { front, top } : undefined
-if (!files.length || (quills && !(Number.isFinite(front) && Number.isFinite(top))) || files.some((f) => !f.endsWith('.glb') || f.endsWith('_light.glb')))
-  throw new Error('usage: node tools/models/close_seams.mjs [--quills=front,top] name.glb [more.glb …] (the full files, not the light ones)')
+const boxes = values.keep.map((box) => box.split(',').map(Number))
+if (
+  !files.length ||
+  boxes.some((box) => box.length !== 6 || !box.every(Number.isFinite)) ||
+  (quills && !(Number.isFinite(front) && Number.isFinite(top))) ||
+  files.some((f) => !f.endsWith('.glb') || f.endsWith('_light.glb'))
+)
+  throw new Error(
+    'usage: node tools/models/close_seams.mjs [--quills=front,top] [--keep=x0,x1,y0,y1,z0,z1 …] name.glb [more.glb …] (the full files, not the light ones)',
+  )
 await MeshoptSimplifier.ready
 
 /** Files with a smaller share of torn sides than this are whole enough to be left alone. */
@@ -57,12 +71,16 @@ function kept(skin, quills) {
   return Uint8Array.from({ length: count }, (_, i) => (area[root(i)] > PIECE * all ? 2 : 0))
 }
 
-/** Fewer triangles out of the same corners: both sides of a seam go together, so it stays closed. */
-function thin(skin, triangles, quills) {
+/** Fewer triangles out of the same corners: both sides of a seam go together, so it stays closed. None goes from the `boxes`. */
+function thin(skin, triangles, quills, boxes = []) {
   if (skin.index.length <= triangles * 3) return skin
   const { position, normal, uv } = skin
   const look = new Float32Array((position.length / 3) * 5)
   for (let i = 0; i < position.length / 3; i++) look.set([...normal.slice(i * 3, i * 3 + 3), uv[i * 2], uv[i * 2 + 1]], i * 5)
+  const marks = kept(skin, quills)
+  // (1: a corner that stays)
+  for (let i = 0; i < marks.length; i++)
+    if (boxes.some((box) => [0, 1, 2].every((a) => position[i * 3 + a] >= box[a * 2] && position[i * 3 + a] <= box[a * 2 + 1]))) marks[i] |= 1
   const [index] = MeshoptSimplifier.simplifyWithAttributes(
     Uint32Array.from(skin.index),
     Float32Array.from(position),
@@ -70,7 +88,7 @@ function thin(skin, triangles, quills) {
     look,
     5,
     [NORMAL, NORMAL, NORMAL, PICTURE, PICTURE],
-    kept(skin, quills),
+    marks,
     triangles * 3,
     1,
     ['Permissive'],
@@ -100,5 +118,5 @@ for (const path of files) {
   if (!existsSync(lightPath)) continue
   const lightFile = readFileSync(lightPath)
   const was = readSkin(lightFile)
-  if (share(was) > WHOLE) save(lightPath, lightFile, was, thin(full, was.index.length / 3, quills))
+  if (share(was) > WHOLE) save(lightPath, lightFile, was, thin(full, was.index.length / 3, quills, boxes))
 }
