@@ -18,6 +18,8 @@ export const StepSchema = z.object({
   text: z.string().optional(),
   touch: z.string().optional(),
   pad: z.string().optional(),
+  /** Said over the picture as it is (a crowd, a view a `run` step shows): no close-up of the two. */
+  wide: z.boolean().optional(),
   /** Answers to the line (without them the player just goes on). */
   ask: z.array(ChoiceSchema).optional(),
   /** Something for the player to do (a task id), with a hint card: `text`, `keys` (input actions or plain text). */

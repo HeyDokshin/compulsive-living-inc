@@ -24,7 +24,7 @@ import { setupTelling } from './tell'
 import type { PlayOptions, SceneActorEntry, Scenes, SceneTaskEntry } from './types'
 import { LinksSchema, type Links } from './weave'
 
-export type { News, PlayOptions, SceneActorEntry, Scenes, SceneTask, SceneTaskEntry, Target, TaskContext } from './types'
+export type { News, PlayOptions, SceneActorEntry, SceneEnd, Scenes, SceneTask, SceneTaskEntry, Target, TaskContext } from './types'
 
 export default definePlugin({
   id: 'scenes',
@@ -50,12 +50,12 @@ export default definePlugin({
       const script = scripts.get(id)
       if (!script) {
         api.log.warn(`no scene "${id}"`)
-        return { skipped: true }
+        return { skipped: true, how: 'failed' as const }
       }
-      if (opts.interrupt) skip()
+      if (opts.interrupt) skip('interrupted')
       return performer.play(alone(script, opts))
     }
-    const service: Scenes = { play, tell: setupTelling(api, cfg, performer), current, skip }
+    const service: Scenes = { play, tell: setupTelling(api, cfg, performer), current, skip: () => skip() }
     api.services.provide('scenes:play', service)
 
     // the use key goes on to the next line (or shows the whole line while it types)
@@ -67,7 +67,7 @@ export default definePlugin({
       else if (!l.ask.length) l.answer()
     })
     api.ui.slot('screen', () => (
-      <Overlay api={api} line={line} hint={hint} current={current} skippable={skippable} skip={skip} onTyping={(on) => (typing = on)} />
+      <Overlay api={api} line={line} hint={hint} current={current} skippable={skippable} skip={() => skip()} onTyping={(on) => (typing = on)} />
     ))
 
     api.commands.register({

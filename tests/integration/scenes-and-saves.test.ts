@@ -65,7 +65,7 @@ it('whoever waits for the end of a scene does not go on on another island', asyn
   await rest()
   service(g, 'scenes:play').skip()
   await rest()
-  expect(went).toHaveBeenCalledWith({ skipped: true })
+  expect(went).toHaveBeenCalledWith({ skipped: true, how: 'skipped' })
 }, 60_000)
 
 /** Skip scenes until none plays. */

@@ -5,7 +5,7 @@ import { posOf, type SceneCast } from './cast'
 import type { Config } from './config'
 import type { Hint, Line } from './overlay'
 import { SceneRunner, fill, forDevice, kindOf, textFor, type Script, type Step } from './script'
-import type { PlayOptions, SceneTask, Target } from './types'
+import type { PlayOptions, SceneEnd, SceneTask, Target } from './types'
 import { led, type WovenStep } from './weave'
 
 /** A script and all it is played with. */
@@ -41,6 +41,7 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
   const hint = signal<Hint | null>(null)
   const skippable = signal(true)
   let skipped = false
+  let by: 'skipped' | 'interrupted' = 'skipped'
   /** Skipped meanwhile (set from the button, while the scene awaits). */
   const wasSkipped = () => skipped
   let gone = false
@@ -104,7 +105,7 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
       // a close-up of the two: the one speaking, or (when the player speaks) whom they answer
       const partner = s.say !== 'player' ? who : (lastPartner ?? firstPartner(actors))
       // (one of them in a room and the other on the island, after a task done elsewhere: no picture has both)
-      if (partner && together(partner)) {
+      if (!s.wide && partner && together(partner)) {
         cutscene()?.begin(partner)
         lastPartner = partner
       } else if (lastPartner) {
@@ -199,17 +200,18 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
     }
   }
 
-  const perform = async (p: Performance): Promise<{ skipped: boolean }> => {
+  const perform = async (p: Performance): Promise<SceneEnd> => {
     const pl = api.entities.player()
     if (gone) return new Promise(() => {}) // (it waited its turn on an island that is left: see the end)
     const { id } = p
     if (!pl) {
       api.log.warn(`no player for scene "${id}"`)
-      return { skipped: true }
+      return { skipped: true, how: 'failed' }
     }
     current.value = id
     skippable.value = p.acts.every((a) => a.opts.skippable !== false)
     skipped = false
+    let failed = false
     api.events.emit('scenes:started', p.acts.length > 1 ? { id, scripts: p.acts.map((a) => a.script.id) } : { id })
     const actors: Actors = Object.assign({}, ...p.acts.map((a) => a.opts.actors), { player: pl })
     lastPartner = null
@@ -297,6 +299,7 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
         await waitUntil(() => !cutscene()?.away)
       }
     } catch (e) {
+      failed = true
       api.log.error(`scene ${id} failed:`, e)
     } finally {
       unlock()
@@ -313,16 +316,18 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
     }
     // the island it was played on is gone, and its plugins with it: whoever waits here must not go on on the next one
     if (gone) return new Promise(() => {})
-    return { skipped }
+    return { skipped, how: skipped ? by : failed ? 'failed' : 'played' }
   }
 
-  const skip = () => {
-    if (!current.value) return
+  const skip = (how: typeof by = 'skipped') => {
+    if (!current.value || skipped) return
     skipped = true
+    by = how
     line.value = null
     hint.value = null
     for (const w of waits) w.done()
     waits.clear()
+    letGo()
   }
   api.onDispose(() => {
     gone = true
@@ -338,7 +343,7 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
     skippable,
     skip,
     /** One scene at a time: this one begins once the one playing has given everything back. */
-    play(p: Performance): Promise<{ skipped: boolean }> {
+    play(p: Performance): Promise<SceneEnd> {
       // (asked for by an action of the scene's own, it would wait for the action, and the action for the new scene)
       letGo()
       const playing = last.then(() => perform(p))

@@ -4,13 +4,13 @@ import type { Config } from './config'
 import { Director, type Told } from './director'
 import { alone, namesOf, type Act, type Performance, type setupPerformer } from './perform'
 import { fill, kindOf } from './script'
-import type { News, PlayOptions } from './types'
+import type { News, PlayOptions, SceneEnd } from './types'
 import { weavable, weave, type Links, type Piece } from './weave'
 
 interface Waiting extends Told {
   news: News
   /** Whoever told it, and whoever told it before and was not heard. */
-  heard: Array<(end: { skipped: boolean } | Promise<{ skipped: boolean }>) => void>
+  heard: Array<(end: SceneEnd | Promise<SceneEnd>) => void>
 }
 
 const ANYONE = 'scenes:anyone'
@@ -65,7 +65,7 @@ export function setupTelling(api: PluginApi, cfg: z.infer<typeof Config>, perfor
       const script = scripts.get(news.script)
       const opts = stageOf(news, group.length - 1)
       if (!script || !opts) {
-        for (const done of w.heard) done({ skipped: true })
+        for (const done of w.heard) done({ skipped: true, how: 'failed' })
         continue
       }
       here.push(w)
@@ -90,11 +90,11 @@ export function setupTelling(api: PluginApi, cfg: z.infer<typeof Config>, perfor
   })
 
   return (news: News) =>
-    new Promise<{ skipped: boolean }>((heard) => {
+    new Promise<SceneEnd>((heard) => {
       const script = scripts.get(news.script)
       if (!script) {
         api.log.warn(`no scene "${news.script}" to tell`)
-        return heard({ skipped: true })
+        return heard({ skipped: true, how: 'failed' })
       }
       const { topic, teller, order = 0, key = news.script } = news
       const told: Waiting = { key, topic, teller, order, woven: weavable(script), news, heard: [heard] }
