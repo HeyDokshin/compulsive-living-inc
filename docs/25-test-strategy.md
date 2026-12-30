@@ -90,7 +90,7 @@ The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 bro
 
 - All required jobs green; no test skipped or quarantined. An everyday walk (`playwright.config.ts`) that fails on GitHub gets one more try by itself; one that passes only then is named in the run's summary and is looked into. The GitHub-only suites (`playwright.ci.config.ts`) and the unit tests get no second try.
 - No loosened assertion or raised budget without owner sign-off in the pull request.
-- Size growth above 5% is acknowledged in the description (the job warns, it does not block).
+- Size growth above 5% is acknowledged in the description (the job warns, it does not block). A game file over 100 MB does block, there and before publishing (`tools/size_limit.mjs`).
 - Roadmap items touched are ticked in `docs/04-roadmap.md`.
 
 **Exit for a roadmap stage:** the above, plus one owner playthrough of the stage's checklist on the published build in Safari and Chrome on real hardware, and a nightly run green on the commit.

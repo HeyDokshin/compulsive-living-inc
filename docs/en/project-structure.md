@@ -146,6 +146,7 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/islands.mjs` | the islands of many seeds side by side as maps, made without starting the game |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
 | `tools/size.mjs` | compares build sizes |
+| `tools/size_limit.mjs` | stops a build larger than 100 MB, in a pull request and before publishing |
 | `tools/e2e-shares.mjs` | shares the browser tests out among GitHub's runners by how long each takes |
 | `tools/untranslated.mjs` | lists Russian text that has no English; `--write` records that there is less of it |
 | `tools/modelBlocks.ts` | puts the 3D models at the end of the one-file game's page, outside its code |
