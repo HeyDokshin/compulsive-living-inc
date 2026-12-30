@@ -211,13 +211,16 @@ export class EntityRenderer {
   /** How near to the player and to where the camera looks things are built before they come into the picture (blocks). */
   reach = Infinity
 
+  /** Where the players are this frame: x, z of each in turn. */
+  private readonly stood: number[] = []
+
   /** Is it to be built, or to stay so? What is built stays a little further than it takes to build it. */
   private wanted(e: Entity, { x, y, z }: { x: number; y: number; z: number }): boolean {
     if (!this.visibleAt(x, z)) return false
     const wide = e.view ? 1.25 : 1
     const reach = this.reach * wide
     if (Math.hypot(x - this.focusX, z - this.focusZ) < reach) return true
-    for (const p of this.players) if (Math.hypot(x - p.transform.x, z - p.transform.z) < reach) return true
+    for (let i = 0; i < this.stood.length; i += 2) if (Math.hypot(x - this.stood[i]!, z - this.stood[i + 1]!) < reach) return true
     return this.inView(x, y, z, AHEAD * wide)
   }
 
@@ -230,6 +233,8 @@ export class EntityRenderer {
     const off = this.offsets
     const maxFur = this.library.currentFurShells
     const rich = lodReach(this.lodDistance, this.pointsPerBlock, this.lodPoints.none, this.lodPoints.full)
+    this.stood.length = 0
+    for (const { transform: at } of this.players) this.stood.push(at.x, at.z)
     this.batches.begin()
     this.blobs.begin()
     for (const e of this.models) {

@@ -402,7 +402,10 @@ export class Game extends GameCore {
     this.modelsScheduled = true
     setTimeout(() => {
       this.modelsScheduled = false
-      if (this.modelLibrary.refresh(this.content.filesVersion)) this.icons.clear()
+      if (this.modelLibrary.refresh(this.content.filesVersion)) {
+        this.icons.clear()
+        this.events.emit('models:changed', {})
+      }
       this.portraits.forget()
       this.renderer.entityRenderer.rebuildAll()
     })

@@ -49,6 +49,14 @@ describe('models of the meadow', () => {
     expect(asked).toEqual(wanted)
   })
 
+  it('are made anew when the models are others', () => {
+    const { models, events, asked, wanted } = start()
+    for (const d of defs) models.register(d, 'content')
+    events.emit('content:loaded', { packs: ['meadow'] })
+    events.emit('models:changed', {})
+    expect(asked).toEqual([...wanted, ...wanted])
+  })
+
   it('are all there, each with its node in its pack', () => {
     const ids = new Set(defs.map((d) => d.id))
     expect(start().wanted.filter((id) => !ids.has(id))).toEqual([])

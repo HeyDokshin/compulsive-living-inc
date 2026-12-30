@@ -245,6 +245,8 @@ export class SkinnedLibrary {
         }
         if (t) {
           this.loaded.set(key, t)
+          // (whoever wanted it may have gone meanwhile: it is let go of in its turn all the same)
+          if (!this.crowds.has(key)) this.crowds.set(key, { anims: new Set(), idle: 0 })
           this.shown.add(t.pictures)
         }
         return t

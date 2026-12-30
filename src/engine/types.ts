@@ -224,6 +224,8 @@ export interface GameEvents {
    */
   'place:opened': { id: string | null }
   'ui:closed': { id: string }
+  /** Models are not what they were: what was made of them by hand (`render.models.meshParts`, `solid`) is to be made anew. */
+  'models:changed': object
   'save:loaded': { slot: string }
 }
 
