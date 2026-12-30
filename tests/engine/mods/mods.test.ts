@@ -217,3 +217,17 @@ describe('content patches', () => {
     expect(items.check({ id: 'x', price: -1 } as never).map((said) => said.split(':')[0])).toEqual(['id', 'name', 'price'])
   })
 })
+
+it('an installed mod made for an SDK that is gone stays in the list with the reason, and can be removed', async () => {
+  const mods = new ModManager({ isBuiltIn: () => false, sdk: {}, maxBytes: () => 1e6 })
+  mods.store = new MemoryModStore()
+  await mods.store.put({
+    id: 'old_mod',
+    files: { 'mod.json5': bytes("{ id: 'old_mod', name: 'Old', sdk: 1, main: 'main.js' }"), 'main.js': bytes('export default {}') },
+  })
+  await mods.init({}, {})
+  await mods.activate()
+  expect(mods.list().map((m) => [m.id, m.errors.length > 0])).toEqual([['old_mod', true]])
+  await mods.remove('old_mod')
+  expect(await mods.store.all()).toEqual([])
+})

@@ -88,6 +88,13 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
   /** A line as the player sees it: for this device, translated (a text key or the text itself), names filled in. */
   const lineOf = (s: Step, vars: Readonly<Vars>) => fill(t(textFor(s, api.input.device.value)), vars, keyLabel)
 
+  /** Is the player in the same place as `who`? */
+  const together = (who: Target): boolean => {
+    const me = api.entities.player()?.transform
+    const it = posOf(who)
+    return !me || !it || api.interiors.roomAt(me.x, me.z) === api.interiors.roomAt(it.x, it.z)
+  }
+
   const say = (act: Act, s: WovenStep, text: string, actors: Actors, vars: Vars) =>
     new Promise<string | undefined>((resolve) => {
       if (skipped) return resolve(undefined)
@@ -96,9 +103,13 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
       const who = actors[s.say!]
       // a close-up of the two: the one speaking, or (when the player speaks) whom they answer
       const partner = s.say !== 'player' ? who : (lastPartner ?? firstPartner(actors))
-      if (partner) {
+      // (one of them in a room and the other on the island, after a task done elsewhere: no picture has both)
+      if (partner && together(partner)) {
         cutscene()?.begin(partner)
         lastPartner = partner
+      } else if (lastPartner) {
+        cutscene()?.end()
+        lastPartner = null
       }
       const place = s.link ? null : (act.place ?? null)
       if (place !== shown) cutscene()?.show((shown = place))

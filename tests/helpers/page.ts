@@ -46,7 +46,7 @@ export class El extends Target {
   namespaceURI = 'http://www.w3.org/1999/xhtml'
   constructor(
     public localName: string,
-    private page: { activeElement: El | null },
+    private page: { activeElement: El | null; press?(target: El): void },
   ) {
     super()
   }
@@ -122,15 +122,20 @@ export class El extends Target {
   closest(selector: string): El | null {
     return this.matches(selector) ? this : (this.parentNode?.closest(selector) ?? null)
   }
-  // (what the gamepad chooses among is looked for in a browser)
-  querySelector(): null {
-    return null
+  /** The first inside that matches, by a selector `matches` knows; any other finds nothing (it is looked for in a browser). */
+  querySelector(selector: string): El | null {
+    return this.children.flatMap((c) => c.all(selector))[0] ?? null
   }
+  // (what the gamepad chooses among, too)
   querySelectorAll(): El[] {
     return []
   }
   focus(): void {
     this.page.activeElement = this
+  }
+  scrollIntoView(): void {}
+  click(): void {
+    this.page.press?.(this)
   }
   blur(): void {
     if (this.page.activeElement === this) this.page.activeElement = null
@@ -177,6 +182,7 @@ export function openPage() {
   const win = new Page()
   const doc = Object.assign(new Target(), {
     activeElement: null as El | null,
+    press: (target: El): void => void page.send('click', target),
     hidden: false,
     getElementById: () => null,
     createElement: (name: string): El => new El(name, doc),

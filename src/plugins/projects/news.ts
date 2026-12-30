@@ -33,16 +33,15 @@ export function placeOf(p: Pick<ProjectDef, 'site'>, state: Pick<ProjectState, '
   return { x, z, y: y(cells[Math.floor(cells.length / 2)]!), reach: Math.max(w, d) / 2, height: HEIGHTS[kind], front, bothWays: !site }
 }
 
-export function setupNews(api: PluginApi, stagesOf: (p: ProjectDef) => readonly StageDef[], stateOf: (p: ProjectDef) => ProjectState) {
-  /** From which stage on a project's news has not been told yet. */
-  const untold = new Map<string, number>()
+/** `heard`: something was told, which is to be saved. */
+export function setupNews(api: PluginApi, stagesOf: (p: ProjectDef) => readonly StageDef[], stateOf: (p: ProjectDef) => ProjectState, heard: () => void) {
   /** Stage `n` stands (its rewards are given, and it is saved): it is told when there is a moment for it. */
   return (p: ProjectDef, n: number): void => {
     const stages = stagesOf(p)
     const stage = stages[n]!
-    const from = untold.get(p.id) ?? n
-    untold.set(p.id, from)
-    const passed = stages.slice(from, n)
+    // (of this island: another may have been loaded by the time it is told)
+    const state = stateOf(p)
+    const passed = stages.slice(state.told, n)
     // (stakes alone are not worth a sentence: what is told of stands in their place)
     const before = passed.length === 1 && passed[0]!.build === 'markers' ? [] : passed.flatMap((s) => (s.did ? [t(s.did)] : []))
     void api.services
@@ -56,11 +55,15 @@ export function setupNews(api: PluginApi, stagesOf: (p: ProjectDef) => readonly 
         facts: {
           what: p.what && t(p.what),
           done: n === stages.length - 1,
-          place: placeOf(p, stateOf(p), (c) => api.world.surfaceY(c.x, c.z)),
+          place: placeOf(p, state, (c) => api.world.surfaceY(c.x, c.z)),
         },
         vars: { before: before.length ? t((before.length > 1 && p.before) || 'pr.before', { list: listOf(before, t('pr.and')) }) : '' },
       })
-      .then(() => untold.delete(p.id))
+      .then(() => {
+        if (stateOf(p) !== state || state.told > n) return
+        state.told = n + 1
+        heard()
+      })
       .catch((e: unknown) => api.log.warn(`projects: scene ${stage.scene}`, e))
   }
 }

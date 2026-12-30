@@ -5,7 +5,7 @@ import { t } from '../i18n/i18n'
 import type { Device } from '../input/keyNames'
 import type { Dispose } from '../util/disposables'
 import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
-import { NAV, boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, yesOf } from './focus'
+import { NAV, boxOf, chosenIn, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, yesOf } from './focus'
 import { UI_CSS } from './theme'
 import { Holds } from '../control/Holds'
 import { Feel } from './feel'
@@ -251,7 +251,7 @@ export class UiHost {
       else if (inside && focusables(area).includes(now!)) {
         this.feel.pressed(now)
         now!.click()
-      } else if (code !== PAD_CONFIRM && goes()) area.querySelector<HTMLElement>('[aria-current]')?.click()
+      } else if (code !== PAD_CONFIRM && goes()) chosenIn(area)?.click()
       else focusFirst(area)
       return true
     }
@@ -412,7 +412,7 @@ export class UiHost {
     const onMouseUp = () => {
       const now = document.activeElement as HTMLElement | null
       if (!now || !root.contains(now) || typingIn(now)) return
-      const chosen = this.modalOpen.value && this.padArea()?.querySelector('[aria-current]')
+      const chosen = this.modalOpen.value && chosenIn(this.padArea())
       if (!this.modalOpen.value || (now.tagName === 'BUTTON' && chosen && chosen !== now)) now.blur()
     }
     window.addEventListener('mouseup', onMouseUp, true)

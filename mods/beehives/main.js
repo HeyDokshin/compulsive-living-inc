@@ -4,13 +4,25 @@
  * a config with sliders (F2), a saved component, a daily event, an interaction, a daily note and a command.
  * The hive, its recipe, models, sounds and villagers' lines are data in content/.
  */
-import { definePlugin, z } from '@sdk'
+import { definePlugin, registerStrings, t, z } from '@sdk'
 import { afterNight } from './lib/honey.js'
 
 const HIVE = 'beehives:hive'
 const HONEY = 'beehives:honey'
 /** The mod's component: named after the mod, as everything a mod creates. */
 const HIVE_STATE = 'beehives:state'
+
+// Everything a player reads, for those who play in English: the texts of content/ as well.
+registerStrings('en', {
+  Улей: 'Beehive',
+  'Поставьте среди цветов — пчёлы прилетят сами.': 'Put it among flowers, and the bees will come by themselves.',
+  'Баночка мёда': 'Jar of honey',
+  'Пахнет всем лугом сразу.': 'It smells of the whole meadow at once.',
+  'Собрать мёд': 'Collect the honey',
+  'В ульях готов мёд: {n}.': 'Honey is ready in the hives: {n}.',
+  'Пчёлы гудят так уютно, {phrase}. Ты их не боишься?': 'The bees hum so cosily, {phrase}. You aren’t afraid of them, are you?',
+  'Мёд с чаем — вот что я называю утром, {phrase}!': 'Honey with tea: that is what I call a morning, {phrase}!',
+})
 
 export default definePlugin({
   id: 'beehives',
@@ -71,7 +83,7 @@ export default definePlugin({
         order: 50,
         line: () => {
           const jars = hives().reduce((n, h) => n + jarsIn(h), 0)
-          return jars ? { icon: '🍯', text: `В ульях готов мёд: ${jars}.` } : null
+          return jars ? { icon: '🍯', text: t('В ульях готов мёд: {n}.', { n: jars }) } : null
         },
       })
     } catch {

@@ -52,6 +52,9 @@ export const boxOf = (e: Element): Box => {
   return { x: r.x, y: r.y, w: r.width, h: r.height }
 }
 
+/** The thing chosen among several (the step one is at is `aria-current` as well, but "step": it is told, not chosen). */
+export const chosenIn = (root: ParentNode | null | undefined): HTMLElement | null => root?.querySelector<HTMLElement>('[aria-current="true"]') ?? null
+
 /** Move the focus; with nothing focused, from the chosen thing, or take the first. */
 export function moveFocus(root: ParentNode, dir: Dir): void {
   const list = focusables(root)

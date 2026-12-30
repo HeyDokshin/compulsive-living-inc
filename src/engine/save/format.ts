@@ -13,6 +13,8 @@ export interface SaveMeta {
   seed: number
   /** Mods that were on (saves before 0.12 have none). */
   mods?: Array<{ id: string; name: string; version: string }>
+  /** A new island whose first day has not begun: it was left before its title closed (`session:created` is still to come). */
+  begin?: { intro: boolean }
   /** Game build that wrote it (package version). */
   gameVersion: string
 }

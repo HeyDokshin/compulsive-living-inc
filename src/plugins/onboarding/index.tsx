@@ -203,7 +203,8 @@ export default definePlugin({
       try {
         const door = doorstep()
         const kapa = door && (await visitors().come('kapa'))
-        if (!alive || state.stage !== 'home') return
+        // (gone indoors while she was coming: once out again, she comes anew)
+        if (!alive || state.stage !== 'home' || api.interiors.current !== null) return
         if (!door || !kapa) return finish() // no house (a mod took it away), or nowhere to walk
         await scenes().play('onboarding:home', {
           actors: { kapa },
@@ -276,7 +277,19 @@ export default definePlugin({
       // into the shop with the kit waiting
       if (id === 'shop:room' && state.stage === 'shop') setTimeout(() => alive && void kitScene(), 700)
     })
+    /** Loaded with the character still to be made, and not in the studio: the game was closed on the way there. */
+    let unmade = false
+    api.systems.add({
+      id: 'unmade',
+      phase: 'update',
+      run: () => {
+        if (!unmade || api.ui.modalOpen.value) return
+        unmade = false
+        if (state.stage === 'create' && api.interiors.current === null) api.services.find('wardrobe:atelier')?.create()
+      },
+    })
     api.events.on('session:started', ({ loaded }) => {
+      unmade = loaded && state.stage === 'create' && api.interiors.current === null
       if (!loaded) return
       clearCast()
       if (state.landing) ride.lieAt(seaLevel(state.landing))
