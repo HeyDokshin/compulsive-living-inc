@@ -1,6 +1,6 @@
 /** Characters' pictures made whole: no black ground to bleed in, painted eyes taken off. */
 import { describe, expect, it } from 'vitest'
-import { fillGaps, layFlat, lift, paintOver, placesOf } from '../../tools/models/texels.mjs'
+import { fillGaps, layFlat, lift, paintOver, placesOf, unmix } from '../../tools/models/texels.mjs'
 
 /** Two triangles over the left half of the picture: a square from x −1…0, y 0…1 of the front. */
 const half = {
@@ -61,6 +61,25 @@ describe("characters' pictures", () => {
     }
     expect(spot(-1)).toBeGreaterThan(195)
     expect(spot(-0.5)).toBe(0)
+  })
+
+  it('two paints run into each other are told apart: a smear goes to the first, the second and the shading of both stay', () => {
+    const places = placesOf(half, SIZE)
+    const picture = red(places)
+    const texel = (x: number, y: number) => (y * SIZE + x) * 4
+    const [smear, shaded, cream, outside] = [texel(8, 16), texel(9, 16), texel(8, 17), texel(8, 2)]
+    const paint = (at: number, ...rgb: number[]) => picture.data.set(rgb, at)
+    paint(smear, 215, 120, 115)
+    paint(shaded, 150, 20, 20)
+    paint(cream, 220, 216, 206)
+    paint(outside, 215, 120, 115)
+    unmix(picture, places, { first: [190, 30, 35], second: [240, 236, 226], x: -0.47, y: 0.48, z: 1, rx: 0.2, ry: 0.2, rz: 0.2 })
+    const rgb = (at: number) => [...picture.data.slice(at, at + 3)]
+    // (red again, as bright as it was against the mix)
+    expect(rgb(smear)[0]! - rgb(smear)[1]!).toBeGreaterThan(140)
+    expect(rgb(shaded)).toEqual([150, 20, 20])
+    expect(rgb(cream)).toEqual([220, 216, 206])
+    expect(rgb(outside)).toEqual([215, 120, 115])
   })
 
   it('what is nearly black is lifted to the floor, in its own order and hue, and the bright is left', () => {

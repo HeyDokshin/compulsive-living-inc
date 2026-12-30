@@ -162,6 +162,39 @@ export function paintOver({ data }, places, marks, flat) {
   }
 }
 
+/** Shares of the second paint (0…1): up to the first it is the first one's own play of colour, from the last on all the second. */
+const [OWN_PLAY, SMEAR, SECOND] = [0.08, 0.79, 0.94]
+
+/** A colour without its brightness: a paint in the shade is the same paint. @param {number} r @param {number} g @param {number} b */
+const hue = (r, g, b) => {
+  const mean = (r + g + b) / 3
+  const most = Math.max(r, g, b, 1)
+  return [(r - mean) / most, (g - mean) / most, (b - mean) / most]
+}
+
+/**
+ * Two paints that ran into each other (the stripes of a hat), told apart inside a mark: what lies between them goes to
+ * the first, but for what is nearly the second. The shading of both (threads, folds) stays.
+ * @param {Picture} picture
+ * @param {any} places from `placesOf`
+ * @param {Mark & { first: any, second: any }} mix
+ */
+export function unmix({ data }, places, mix) {
+  const { first, second } = mix
+  const from = /** @type {any} */ (hue(first[0], first[1], first[2]))
+  const way = hue(second[0], second[1], second[2]).map((v, k) => v - from[k])
+  const long = way.reduce((sum, v) => sum + v * v, 0)
+  for (let i = 0; i * 3 < places.length; i++) {
+    if (!(offMark(mix, places[i * 3], places[i * 3 + 1], places[i * 3 + 2]) < 1)) continue
+    const here = /** @type {any} */ (hue(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]))
+    const share = way.reduce((sum, v, k) => sum + (here[k] - from[k]) * v, 0) / long
+    if (share <= OWN_PLAY || share >= SECOND) continue
+    const t = Math.max(0, (share - SMEAR) / (SECOND - SMEAR))
+    const shift = OWN_PLAY + (SECOND - OWN_PLAY) * t * t * (3 - 2 * t) - share
+    for (let k = 0; k < 3; k++) data[i * 4 + k] += (second[k] - first[k]) * shift
+  }
+}
+
 /**
  * Slopes of a relief that face into the body: nothing really does, so they are laid flat.
  * @param {Picture} relief

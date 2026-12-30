@@ -10,7 +10,9 @@
 # when the sleeve under them moves), boot? (what is lower than this is all foot; without it, than the ankle),
 # scale? (the source is this many times bigger: the numbers in the weights below are for a character about 1.9 high; the
 # joints are measured after it, see rig_measure.py), raise? (degrees the source's arms hang below the horizontal: they are
-# turned up about the shoulders first, and the joints are those of the raised arms) }
+# turned up about the shoulders first, and the joints are those of the raised arms), heal? (join the source's sides along
+# the seams of its picture and put lids on its holes, the open ends of pieces that stick in others, before it is thinned:
+# DECIMATE then keeps the skin whole and close_seams.mjs has little to do) }
 # Afterwards run tools/models/close_seams.mjs on the full file: the importer splits the mesh along the picture's seams and
 # DECIMATE below thins each side on its own, which leaves holes between them (not with `remesh`: that skin is closed).
 # And tools/models/sleeves.mjs when sleeves are thicker than `armR`: what is past it stays on the spine.
@@ -19,6 +21,7 @@ import math
 import sys
 
 import bpy
+import bmesh  # (after bpy: the package brings it)
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -81,6 +84,24 @@ def raise_arms(o, degrees):
     o.data.update()
 
 
+def heal(o):
+    """The same places are one vertex, and no piece has an open end (a wrist in its sleeve, the back of a beak)."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    lids = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)['faces']
+    uv = bm.loops.layers.uv.active
+    for f in lids:
+        # (nobody sees it: one point of the picture beside it, so that it covers nothing there)
+        beside = next(l for l in f.loops[0].link_loops)
+        at = next(l for l in beside.face.loops if l.vert == f.loops[0].vert)[uv].uv.copy()
+        for l in f.loops:
+            l[uv].uv = at
+    print('lids', len(lids), 'still open', sum(e.is_boundary for e in bm.edges))
+    bm.to_mesh(o.data)
+    bm.free()
+
+
 def import_mesh(path):
     """The file's mesh in world space, no parents, as big as asked, feet at 0, arms held out."""
     objs = import_glb(path)
@@ -100,6 +121,8 @@ def import_mesh(path):
     bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
     if C.get('raise'):
         raise_arms(o, C['raise'])
+    if C.get('heal'):
+        heal(o)
     return o
 
 

@@ -1,18 +1,20 @@
 // The pictures of characters' files (color and relief) made whole, in place:
-// node tools/models/skin_pictures.mjs [--spot=x,y,z,rx,ry,rz …] [--lift=0.03 [--keep=x,y,rx,ry …]] file.glb[,x,y,rx,ry[,x,y,rx,ry…]] …
+// node tools/models/skin_pictures.mjs [--spot=x,y,z,rx,ry,rz …] [--unmix=#first,#second,x,y,z,rx,ry,rz …] [--lift=0.03 [--keep=x,y,rx,ry …]] file.glb[,x,y,rx,ry[,x,y,rx,ry…]] …
 // - the ground between the pieces of a picture was black: from afar (mipmaps) and at every seam it bled into the
 //   character as dark specks and lines. It takes the colors of the pieces next to it instead;
 // - slopes that face into the body (left by whatever baked them) are laid flat: they shone as slivers;
 // - what is painted inside an ellipse on the front (the file's units) is painted over with what lies around it, and
 //   its relief laid flat: eyes the game draws itself (`skinned.eyes`);
 // - the same anywhere on the body, inside an ellipsoid (`--spot`, for all the files named): a painted highlight, a stray mark;
+// - where two paints ran into each other, such an ellipsoid with their colours (`--unmix`) tells them apart: a smear goes
+//   to the first;
 // - with `--lift`, what is nearly black becomes at least so bright (linear), but for what is inside a `--keep` on the
 //   front (a nose): the game's light shapes it then.
 // The pictures are packed again by Chrome (WebP), the rest of the file is carried over byte for byte.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { readSkin } from './skin_glb.mjs'
-import { fillGaps, layFlat, lift, paintOver, placesOf } from './texels.mjs'
+import { fillGaps, layFlat, lift, paintOver, placesOf, unmix } from './texels.mjs'
 
 /** @param {Buffer} file */
 function open(file) {
@@ -60,6 +62,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     spot: { type: 'string', multiple: true, default: [] },
+    unmix: { type: 'string', multiple: true, default: [] },
     lift: { type: 'string', default: '0' },
     keep: { type: 'string', multiple: true, default: [] },
   },
@@ -73,6 +76,12 @@ function numbersOf(name, text, count) {
 const spots = values.spot.map((s) => {
   const [x, y, z, rx, ry, rz] = numbersOf('spot', s, 6)
   return { x, y, z, rx, ry, rz }
+})
+const mixes = values.unmix.map((s) => {
+  const [, first, second, place] = /^#([0-9a-f]{6}),#([0-9a-f]{6}),(.+)$/i.exec(s) ?? []
+  if (!first || !second || !place) throw new Error(`skin_pictures: --unmix takes two colours and a place, got "${s}"`)
+  const [x, y, z, rx, ry, rz] = numbersOf('unmix', place, 6)
+  return { first: [...Buffer.from(first, 'hex')], second: [...Buffer.from(second, 'hex')], x, y, z, rx, ry, rz }
 })
 const keep = values.keep.map((s) => {
   const [x, y, rx, ry] = numbersOf('keep', s, 4)
@@ -116,7 +125,10 @@ async function main() {
       const places = placesOf(skin, size)
       paintOver(picture, places, marks, image === relief ? [128, 128, 255] : null)
       if (image === relief) layFlat(picture)
-      else if (floor > 0) lift(picture, places, floor, keep)
+      else {
+        for (const mix of mixes) unmix(picture, places, mix)
+        if (floor > 0) lift(picture, places, floor, keep)
+      }
       fillGaps(picture, (i) => !Number.isNaN(places[i * 3]))
       const webp = await page.evaluate(
         async ({ data, size, quality }) => {
