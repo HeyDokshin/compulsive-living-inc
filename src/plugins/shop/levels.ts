@@ -11,13 +11,14 @@ export function shelfCount(shelf: { count: number; levels?: number[] }, level: n
 
 /** Everything a shelf may show: its list or its tag, without what it never takes. */
 export function shelfPool(
-  shelf: { tag?: string; exclude?: string | string[]; items?: string[] },
+  shelf: { tag?: string | string[]; exclude?: string | string[]; items?: string[] },
   items: { has(id: string): boolean; tagged(tag: string): Array<{ id: string }>; isTagged(id: string, tag: string): boolean },
   /** Not sold for now (the `shop:withheld` hook). */
   withheld: (id: string) => boolean = () => false,
 ): string[] {
   const never = typeof shelf.exclude === 'string' ? [shelf.exclude] : (shelf.exclude ?? [])
-  return (shelf.items ?? (shelf.tag ? items.tagged(shelf.tag).map((i) => i.id) : []))
+  const tags = typeof shelf.tag === 'string' ? [shelf.tag] : (shelf.tag ?? [])
+  return [...new Set(shelf.items ?? tags.flatMap((tag) => items.tagged(tag).map((i) => i.id)))]
     .filter((id) => items.has(id) && !never.some((t) => items.isTagged(id, t)) && !withheld(id))
     .sort()
 }

@@ -1,6 +1,6 @@
 // The stall's shelves. Each shelf takes goods by tag (or a list of items); `count` of them are picked
 // for the day (0 = all, every day), `stock` = how many of each can be bought per day (0 = no limit).
-// exclude: goods the shelf never takes (a tag or several).
+// exclude: goods the shelf never takes (a tag or several). finishes: its goods come in one of them, `markup` times dearer.
 // Buy price = item price × markup (furniture: not below 1.2, the sell box's best day). levels: how many a shelf shows at each of the shop's five levels
 // (0 = all, −1 = not there yet); without it the shelf is the same at every level (the permanent ones).
 {
@@ -9,8 +9,28 @@
     { id: 'shop:special', name: 'Особый товар', tag: '#decor:rare', count: 1, levels: [-1, -1, 1, 1, 1], stock: 1, markup: 1.2, order: 11 },
     // furniture in finishes of one's own choosing (the combinations of decor.finishes.json5), a new one every day
     { id: 'shop:custom', name: 'На заказ', tag: '#decor:combo', count: 1, levels: [-1, 1, 1, 1, 1], stock: 1, markup: 1.2, order: 12 },
-    // things with a quality (whimsical, mythical, patterned): empty — and not shown — until there are some
-    { id: 'shop:quality', name: 'Вещи с качеством', tag: '#items:quality', count: 1, levels: [-1, -1, -1, 1, 4], stock: 1, markup: 1.2, order: 12 },
+    // things with a quality: soft and wooden furniture that takes a dye well, each in one of the `finishes` — its colour and
+    // look (whimsical — glints, mythical — plays between two colours, patterned — a print), a new one every day
+    {
+      id: 'shop:quality', name: 'Вещи с качеством', count: 1, levels: [-1, -1, -1, 1, 4], stock: 1, markup: 1.2, order: 12,
+      tag: [
+        '#decor:bed', '#decor:wide_bed', '#decor:table', '#decor:coffee_table', '#decor:sideboard', '#decor:rack', '#decor:bench', '#decor:low_bench',
+        '#decor:chair', '#decor:armchair', '#decor:rocking_chair', '#decor:hearth_chair', '#decor:cloud_chair', '#decor:stool', '#decor:bar_stool', '#decor:pouf',
+        '#decor:rug_round', '#decor:rug_square', '#decor:vase', '#decor:teapot', '#decor:casket',
+      ],
+      exclude: ['#decor:unique', '#decor:rare', '#decor:combo', '#decor:combo_rare'],
+      finishes: [
+        { finish: { quality: 'whimsical', color: '#e8b74c' }, name: 'золотое сияние', markup: 1.5 },
+        { finish: { quality: 'whimsical', color: '#c881ac' }, name: 'розовое сияние', markup: 1.5 },
+        { finish: { quality: 'whimsical', color: '#4388bd' }, name: 'голубое сияние', markup: 1.5 },
+        { finish: { quality: 'patterned', color: '#4388bd', pattern: 'stars' }, name: 'голубые звёзды', markup: 1.5 },
+        { finish: { quality: 'patterned', color: '#df795e', pattern: 'hearts' }, name: 'коралловые сердечки', markup: 1.5 },
+        { finish: { quality: 'patterned', color: '#759959', pattern: 'leaves' }, name: 'зелёные листья', markup: 1.5 },
+        { finish: { quality: 'patterned', color: '#c881ac', pattern: 'flowers' }, name: 'розовые цветы', markup: 1.5 },
+        { finish: { quality: 'mythical', color: '#805caa' }, name: 'сиреневый перелив', markup: 2 },
+        { finish: { quality: 'mythical', color: '#5cb6a1' }, name: 'морской перелив', markup: 2 },
+      ],
+    },
     { id: 'shop:finishes', name: 'Обои и полы', tag: '#house:finishes', count: 2, levels: [2, 2, 2, 2, -1], stock: 1, markup: 1, order: 15 },
     { id: 'shop:wallpapers', name: 'Каталог обоев', tag: '#house:wallpapers', count: 0, levels: [-1, -1, -1, -1, 0], stock: 0, markup: 1, order: 16 },
     { id: 'shop:floors', name: 'Каталог полов', tag: '#house:floorings', count: 0, levels: [-1, -1, -1, -1, 0], stock: 0, markup: 1, order: 17 },

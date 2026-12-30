@@ -18,6 +18,7 @@ type Shop = {
   next(): { bells: number; items: Array<{ item: string; count: number }> } | null
   upgrade(actor: unknown): string
   level(): number
+  nameOf(id: string): string
 }
 type Game = G & {
   services: {
@@ -44,7 +45,6 @@ const places = (page: Page) =>
       .get('interactions')
       .all()
       .find((d) => d.id === 'shop:buy') as unknown as { when(c: object): boolean; label(c: object): string }
-    const items = game.registries.get('items').all() as Array<{ id: string; name: string }>
     const goods = game.services
       .get('shop:counter')
       .today()
@@ -55,7 +55,7 @@ const places = (page: Page) =>
         ...c,
         id: g?.id ?? null,
         price: g?.price ?? 0,
-        want: g && g.left > 0 ? `Купить: ${items.find((it) => it.id === g.id)?.name} · ${g.price} 🪙` : null,
+        want: g && g.left > 0 ? `Купить: ${game.services.get('shop:counter').nameOf(g.id)} · ${g.price} 🪙` : null,
         got: buy.when(c) ? buy.label(c) : null,
       }
     })

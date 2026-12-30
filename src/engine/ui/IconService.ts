@@ -1,6 +1,7 @@
 import type { Registry } from '../registry/Registry'
 import type { PortraitOptions } from '../render/Portraits'
 import type { ItemDef } from '../items/defs'
+import type { Finish } from '../items/finish'
 import type { BlockDef, ModelSpec } from '../types'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { BlockAtlas } from '../render/BlockAtlas'
@@ -14,10 +15,11 @@ import { paintBlockIcon, paintDotIcon, paintSpriteIcon, paintVoxelIcon, prefersS
 export class IconService {
   private cache = new Map<string, Promise<string>>()
   /** Draws a model as the game shows it (set by the game once there is a renderer); null: paint voxels instead. */
-  render: ((modelId: string, palette: Record<string, string> | undefined, style: IconStyle, px?: number) => Promise<string | null>) | null = null
+  render: ((modelId: string, palette: Record<string, string> | undefined, style: IconStyle, px?: number, finish?: Finish) => Promise<string | null>) | null =
+    null
 
   /** A model to be turned about by hand (set with `render`). */
-  view: ((modelId: string, palette: Record<string, string> | undefined) => Promise<ItemView | null>) | null = null
+  view: ((modelId: string, palette: Record<string, string> | undefined, finish?: Finish) => Promise<ItemView | null>) | null = null
 
   /** Draws a character (set with `render`). */
   figure: ((spec: ModelSpec, opts?: PortraitOptions) => Promise<string>) | null = null
@@ -38,9 +40,9 @@ export class IconService {
     return this.figure?.(spec, opts) ?? Promise.resolve('')
   }
 
-  /** `px`: a larger picture than a cell's (a thing being looked at). */
-  item(id: string, px?: number): Promise<string> {
-    return this.kept(px ? `${id}@${px}` : id, () => this.draw(id, px))
+  /** `px`: a larger picture than a cell's (a thing being looked at). `finish`: the thing made in it. */
+  item(id: string, px?: number, finish?: Finish): Promise<string> {
+    return this.kept((px ? `${id}@${px}` : id) + (finish ? JSON.stringify(finish) : ''), () => this.draw(id, px, finish))
   }
 
   /** A model by itself, `px` wide: what stands on the island and is no thing one carries (a fountain, a pier; a house from the 'front'). */
@@ -61,12 +63,12 @@ export class IconService {
   }
 
   /** The item to be turned about; null: it has no model (a block, a dot), there is only its picture. */
-  async itemView(id: string): Promise<ItemView | null> {
+  async itemView(id: string, finish?: Finish): Promise<ItemView | null> {
     const def = this.items.get(id)
-    return (def?.model && this.view?.(def.model, def.palette)) || null
+    return (def?.model && this.view?.(def.model, def.palette, finish)) || null
   }
 
-  private async draw(id: string, px?: number): Promise<string> {
+  private async draw(id: string, px?: number, finish?: Finish): Promise<string> {
     const def = this.items.get(id)
     if (!def) return paintDotIcon('#ff00ff')
     if (def.model) {
@@ -74,7 +76,7 @@ export class IconService {
       if (m) {
         // (looked at closely a thing stands as it does in the world, unless it is a tool that lies across its picture)
         const style = def.icon?.style ?? (!px && prefersSprite(m.model) ? 'sprite' : 'iso')
-        const drawn = this.render ? await this.render(def.model, def.palette, style, px).catch(() => null) : null
+        const drawn = this.render ? await this.render(def.model, def.palette, style, px, finish).catch(() => null) : null
         if (drawn) return drawn
         return style === 'sprite' ? paintSpriteIcon(m.model, m.colors) : paintVoxelIcon(m.model, m.colors)
       }

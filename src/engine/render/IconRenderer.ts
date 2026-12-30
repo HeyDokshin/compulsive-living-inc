@@ -15,6 +15,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { facesOf } from '../models/made'
+import type { Finish } from '../items/finish'
 import type { ModelLibrary } from '../models/ModelLibrary'
 
 /** How a thing is looked at: from a corner above, a sprite's upright tilt, or more from in front (a house: its door is seen). */
@@ -54,10 +55,11 @@ export class IconRenderer {
   }
 
   /** The model to be turned about by hand, or null if it cannot be drawn. The caller disposes of it. */
-  async view(modelId: string, palette: Record<string, string> | undefined): Promise<ItemView | null> {
+  async view(modelId: string, palette: Record<string, string> | undefined, finish?: Finish): Promise<ItemView | null> {
     if (!(await this.library.getModel(modelId, palette))) return null
-    const obj = this.library.createVoxel(modelId, { palette })
+    const obj = this.library.createVoxel(modelId, { palette, finish })
     if (!obj.children.length) return null
+    if (finish) await this.library.materials.finishes.ready()
     await this.ready(obj, this.targetOf(this.px))
     return this.gone ? null : new TurnView(this.renderer, this.uniforms, obj, this.viewPx)
   }
@@ -73,11 +75,12 @@ export class IconRenderer {
   }
 
   /** A PNG data URL of the model, or null if it cannot be drawn (unknown, empty). */
-  async draw(modelId: string, palette: Record<string, string> | undefined, style: IconStyle, px = this.px): Promise<string | null> {
+  async draw(modelId: string, palette: Record<string, string> | undefined, style: IconStyle, px = this.px, finish?: Finish): Promise<string | null> {
     const got = await this.library.getModel(modelId, palette)
     if (!got) return null
-    const obj = this.library.createVoxel(modelId, { palette })
+    const obj = this.library.createVoxel(modelId, { palette, finish })
     if (!obj.children.length) return null // empty model
+    if (finish) await this.library.materials.finishes.ready()
     const target = this.targetOf(px)
     await this.ready(obj, target)
     if (this.gone) return null

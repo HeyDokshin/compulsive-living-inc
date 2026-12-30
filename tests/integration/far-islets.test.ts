@@ -11,12 +11,13 @@ const frame = (g: HeadlessGame) => {
   g.scheduler.run('render', { dt: 1 / 60 } as never)
 }
 
-it.each(['caves', 'cape', 'spring', 'far_grove', 'far_reef'])('%s: the net and the rod are offered where somebody of the kind lives', async (name) => {
+it.each(['caves', 'cape', 'spring', 'far_grove', 'far_reef'])('%s: fish and insects live there, and the net and the rod are offered', async (name) => {
   const g = await headlessIsland()
   const id = `expeditions:${name}`
   const all = service(g, 'collection:catalog')
     .all()
     .filter((s) => s.place.includes(id))
+  expect(new Set(all.map((s) => s.kind))).toEqual(new Set(['fish', 'bug']))
   goInto(g, id)
   const a = g.interiors.area(id)
   for (const kind of ['fish', 'bug'] as const) {

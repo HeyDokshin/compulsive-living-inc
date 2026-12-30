@@ -304,7 +304,7 @@ export function setupShopRoom(
     anim: 'none',
     label: (ctx) => {
       const id = goodAt(ctx)!
-      return `${t('Купить')}: ${t(api.registry('items').get(id)?.name ?? id)} · ${priceOf(id)?.price ?? '?'} 🪙`
+      return `${t('Купить')}: ${opts.shop.nameOf(id)} · ${priceOf(id)?.price ?? '?'} 🪙`
     },
     when: (ctx) => !!goodAt(ctx),
     // Тоша names the price and asks; it's bought only on a yes
