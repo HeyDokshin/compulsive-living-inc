@@ -95,7 +95,7 @@ export function setupNight(api: PluginApi, d: Deps) {
   }
   const middle = (c: { x: number; z: number }): Point => ({ x: c.x + 0.5, y: api.walk.floorAt(c.x + 0.5, c.z + 0.5), z: c.z + 0.5 })
   /** Out at sea, where the boat comes from (without one: somewhere beyond the lighthouse). */
-  const sea = (p: Places) => p.berth?.ride.from ?? { x: lampAt().x, z: lampAt().z - 30 }
+  const sea = (p: Places) => p.berth?.ride.from ?? { x: lampAt().x, z: lampAt().z - cfg.boat.length }
   /** Everybody looks there (`to` may move). */
   const allLook = (p: Places, to: { x: number; z: number }, not?: Entity) => {
     for (const id of p.guests.keys()) bond()?.hold(id, true, to)
@@ -168,9 +168,9 @@ export function setupNight(api: PluginApi, d: Deps) {
         d.chime([60, 64, 67, 72, 76, 79, 84])
         allLook(p, lamp)
         film.show('lamp', lamp)
-        await sleep(cfg.lit * 0.35)
+        await sleep(cfg.lit * cfg.cheer)
         all(p, 'cheer')
-        await sleep(cfg.lit * 0.65)
+        await sleep(cfg.lit * (1 - cfg.cheer))
       },
       sea: async () => {
         Object.assign(boat, sea(p))
@@ -205,12 +205,13 @@ export function setupNight(api: PluginApi, d: Deps) {
         looks.set(efim, out)
         allLook(p, out)
         film.show('crowd', middle(p.hub))
-        await sleep(0.8)
+        const [first, again] = cfg.waves
+        await sleep(cfg.wave * first)
         all(p, 'wave')
         if (efim.biped) efim.biped.action = { name: 'wave', t: 0 }
-        await sleep(cfg.wave * 0.4)
+        await sleep(cfg.wave * (again - first))
         all(p, 'wave')
-        await sleep(cfg.wave * 0.6 - 0.8)
+        await sleep(cfg.wave * (1 - again))
       },
       rise: async () => {
         film.show('last', lampAt())
@@ -261,7 +262,7 @@ export function setupNight(api: PluginApi, d: Deps) {
         veil.value = 'in'
         await sleep(VEIL)
         const set = prepare(again)
-        if (!set) api.ui.toast(t('lh.night.room'), { icon: '🗼' })
+        if (!set) api.ui.toast(t('lh.night.room'), { icon: '🗼', ms: cfg.tell * 1000 })
         else {
           at = set.places
           here = [...set.places.guests.keys()]

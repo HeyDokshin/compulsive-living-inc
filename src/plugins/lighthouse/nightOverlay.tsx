@@ -2,11 +2,10 @@
 import type { Signal } from '@sdk'
 import type { Lights } from './night'
 
-/** As high as those of a close-up (`cutscene`): the picture keeps its shape from one to the other. */
-const BARS = 'calc(8.5 * var(--ui-vh))'
-const CSS = `
-:root:root { --cl-bars: ${BARS}; }
-.cl-night-bars > * { position: absolute; left: 0; right: 0; height: ${BARS}; background: #120d14; }
+/** `share` of the screen each: as high as those of a close-up, so that the picture keeps its shape from one to the other. */
+const bars = (share: number) => `
+:root:root { --cl-bars: calc(${share * 100} * var(--ui-vh)); }
+.cl-night-bars > * { position: absolute; left: 0; right: 0; height: var(--cl-bars); background: #120d14; }
 .cl-night-bars > :first-child { top: 0; } .cl-night-bars > :last-child { bottom: 0; }
 `
 const VEIL = `
@@ -26,11 +25,14 @@ export function Dark({
   running,
   begun,
   lights,
+  share,
 }: {
   veil: Signal<'in' | 'out'>
   running: Signal<boolean>
   begun: Signal<boolean>
   lights: Signal<Lights | null>
+  /** How high the bars of a close-up are (a share of the screen). */
+  share: () => number
 }) {
   const on = veil.value === 'in'
   if (!begun.value) return null
@@ -40,7 +42,7 @@ export function Dark({
       <div class="cl-night-dusk" data-on={lights.value?.lit === false || undefined} />
       {running.value && !on && (
         <div class="cl-night-bars">
-          <style>{CSS}</style>
+          <style>{bars(share())}</style>
           <i />
           <i />
         </div>

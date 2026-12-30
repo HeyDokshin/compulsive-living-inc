@@ -13,6 +13,7 @@ import {
   currentChapter,
   freshStory,
   loadStory,
+  openings,
   progressOf,
   questOrder,
   settled,
@@ -40,6 +41,34 @@ describe('lighthouse story', () => {
     s.started = true
     expect(activeQuest(order, s)?.id).toBe('a1')
     expect(currentChapter(order, s)).toBe('a')
+  })
+
+  it('has open what the chapters done have opened, and looks it up anew when another quest is done', () => {
+    const done: string[] = []
+    let asked = 0
+    const all = () => (
+      asked++,
+      [
+        { id: 'a', opens: 'atlas' },
+        { id: 'b', opens: 'light' },
+      ]
+    )
+    let now = order
+    const opened = openings(
+      all,
+      () => now,
+      () => done,
+    )
+    expect([opened('atlas'), opened('light')]).toEqual([false, false])
+    expect(asked).toBe(1)
+    done.push('a1', 'a2')
+    expect([opened('atlas'), opened('light')]).toEqual([true, false])
+    done.push('b1')
+    expect(opened('light')).toBe(true)
+    expect(asked).toBe(3)
+    // (a mod has added a quest to it)
+    now = questOrder(chapters, [...quests, { id: 'a3', chapter: 'a', order: 3, track: 'visit', count: 1 }])
+    expect(opened('atlas')).toBe(false)
   })
 
   it('counts only what the active quest tracks', () => {

@@ -8,8 +8,11 @@
  *
  * Content is data (content/lighthouse): chapters, quests, finds, atlas pages and scenes; every text
  * is a key (strings.ts, ru and en). Places for the lighthouse and the finds are looked for on the
- * generated island (places.ts) and kept with it. Nothing waits for a date or a lucky roll: quests
+ * generated island (`PlaceFinder` of the engine) and kept with it. Nothing waits for a date or a lucky roll: quests
  * count what the player does, finds stay until found, and a skipped scene loses nothing.
+ *
+ * After it comes the finale (finaleSetup.ts): three chapters that open as the island grows, the last of them the night of the
+ * lighthouse (afterNight.tsx, night.ts), after which Efim lives on the cape.
  */
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal, type ui } from '@sdk'
 import { capital } from '@shared/lettering'
@@ -18,18 +21,7 @@ import { NIGHT, setupAfterNight } from './afterNight'
 import { atlasWindow } from './atlas'
 import { storyCommands } from './commands'
 import { Config, type Cfg } from './config'
-import {
-  RewardSchema,
-  toldShape,
-  type Cell,
-  type ChapterDef,
-  type FindDef,
-  type LighthouseStory,
-  type Opens,
-  type PageDef,
-  type QuestDef,
-  type Saved,
-} from './defs'
+import { RewardSchema, toldShape, type Cell, type ChapterDef, type FindDef, type LighthouseStory, type PageDef, type QuestDef, type Saved } from './defs'
 import { playOrder } from './finale'
 import { setupFinale } from './finaleSetup'
 import './finaleStrings'
@@ -40,7 +32,7 @@ import './nightStrings'
 import { lighthouseSite } from './site'
 import { rewards } from './rewards'
 import './strings'
-import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, settled, type StoryQuest } from './story'
+import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, openings, settled, type StoryQuest } from './story'
 
 export type { ChapterDef, FindDef, LighthouseStory, Opens, PageDef, QuestDef, Reward, Saved, Sites } from './defs'
 
@@ -166,7 +158,11 @@ export default definePlugin({
     let order: QuestDef[] = []
 
     const story = () => state.value.story
-    const opened = (what: Opens) => chapters.all().some((c) => c.opens === what && chapterDone(order, c.id, story().done))
+    const opened = openings(
+      chapters.all.bind(chapters),
+      () => order,
+      () => story().done,
+    )
     api.services.provide('lighthouse:story', {
       has: (what) => opened(what === 'ferry' ? 'tower' : what),
       chapter: () => currentChapter(order, story()),
@@ -175,7 +171,7 @@ export default definePlugin({
     /** The lighthouse story is told to its end. */
     const told = () => chapters.all().length > 0 && chapters.all().every((c) => chapterDone(order, c.id, story().done))
     const { service: finale, defs: finaleDefs } = setupFinale(api, {
-      hearts: cfg.finaleHearts,
+      hearts: () => cfg.finaleHearts,
       told,
       finds: () => story().finds.length,
       open: () => state.value.finale,
@@ -270,7 +266,7 @@ export default definePlugin({
       else if (s.progress[id] !== was) touch()
     }
     const guests = setupGuests(api, {
-      hearts: cfg.finaleHearts,
+      hearts: () => cfg.finaleHearts,
       guests: () => state.value.guests,
       put: (id, how) => void (state.value = { ...state.value, guests: { ...state.value.guests, [id]: how } }),
       calling: () => {
@@ -546,7 +542,7 @@ export default definePlugin({
 
     // --- the atlas, the map, the morning narrator --------------------------------------------------------
     atlasWindow({ api, cfg, state, order: () => order, chapters, finds, pages, opened, rewardText, questTitle, finale, told, night: after })
-    storyMarks(api, { state, hintRadius: cfg.hintRadius, opened, now, questTitle })
+    storyMarks(api, { state, cfg, opened, now, questTitle })
 
     storyCommands(api, {
       state,

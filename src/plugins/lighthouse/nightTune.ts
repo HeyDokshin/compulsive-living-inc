@@ -2,6 +2,7 @@
  * The tune of the credits: written, not made up as the island's music is. It grows out of the lamp's own chime
  * (C E G C E) and comes round again for as long as the credits are open.
  */
+import { midiToHz } from '@shared/tune'
 import type { PluginApi } from '@sdk'
 
 const BPM = 72
@@ -116,8 +117,6 @@ export const NOTES: readonly TuneNote[] = CHORDS.flatMap((chord, bar): TuneNote[
   ...MELODY[bar]!.map(([at, midi, length]) => ({ at: bar * BAR + at, midi, length, voice: 'bell' as const })),
 ]).sort((a, b) => a.at - b.at)
 
-const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
-
 /** Notes are given to the sound this long before their time (s): frames come unevenly. */
 const AHEAD = 0.4
 
@@ -140,7 +139,7 @@ export function tunePlayer(audio: Pick<PluginApi['audio'], 'note' | 'time' | 're
       // (a tab that was away: what should have sounded meanwhile does not all sound at once)
       if (at < -0.1) continue
       const duration = n.length * beat
-      const freq = hz(n.midi)
+      const freq = midiToHz(n.midi)
       if (n.voice === 'pad') audio.note({ at, wave: 'triangle', freq, attack: 0.5, duration, gain: 0.026, filter: { type: 'lowpass', freq: 1100, q: 0.7 } })
       else if (n.voice === 'bass') audio.note({ at, wave: 'sine', freq, attack: 0.02, duration, gain: 0.07 })
       else {

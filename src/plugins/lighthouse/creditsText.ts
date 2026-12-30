@@ -3,6 +3,7 @@
  * the night of the lighthouse and what they brought, who wrote from afar, what was done together, who made the game.
  */
 import type { Guests } from './defs'
+import type { NightCfg } from './nightConfig'
 
 export interface Guest {
   id: string
@@ -55,5 +56,5 @@ export function creditsOf(d: Told): Page[] {
 }
 
 /** Seconds a page is on its way over the screen: more for more to read. */
-export const secondsOf = (p: Page): number =>
-  p.kind === 'guests' || p.kind === 'afar' ? 3 + p.guests.length * 1.3 : p.kind === 'deeds' ? 3 + p.deeds.length : 5
+export const secondsOf = (p: Page, c: NightCfg['credits']): number =>
+  p.kind === 'guests' || p.kind === 'afar' ? c.page + p.guests.length * c.guest : p.kind === 'deeds' ? c.page + p.deeds.length * c.deed : c.short

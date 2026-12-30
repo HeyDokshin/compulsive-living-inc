@@ -107,5 +107,3 @@ export class Composer {
     return out
   }
 }
-
-export const midiToHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12)

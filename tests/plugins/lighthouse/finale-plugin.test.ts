@@ -1,7 +1,7 @@
 /** The finale's chapters over a fake island: what the other plugins tell is counted, a chapter opens once and stays open. */
 import JSON5 from 'json5'
 import type { VNode } from 'preact'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FinalePanel } from '../../../src/plugins/lighthouse/atlas'
 import { setupFinale, type LighthouseFinale } from '../../../src/plugins/lighthouse/finaleSetup'
 import type { QuestDef } from '../../../src/plugins/lighthouse/defs'
@@ -9,7 +9,7 @@ import { freshStory } from '../../../src/plugins/lighthouse/story'
 import '../../../src/plugins/lighthouse/finaleStrings'
 import '../../../src/plugins/lighthouse/strings'
 import { signal, t, ui, type ComponentChildren, type PluginApi } from '../../../src/sdk'
-import { mount, said, walk } from '../../helpers/component'
+import { button, mount, said, walk } from '../../helpers/component'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 import data from '../../../content/lighthouse/lighthouse.finale.json5?raw'
 
@@ -29,7 +29,7 @@ function finale(told = true) {
   g.events.on('lighthouse:finale', ({ chapter }) => void opened.push(chapter))
   const api = new Proxy({ ...g.api, id: 'lighthouse' } as object, { get: (o, k) => (k in o ? o[k as never] : nothing) }) as unknown as PluginApi
   setupFinale(api, {
-    hearts: 3,
+    hearts: () => 3,
     told: () => done,
     finds: () => saved.value.finds.length,
     open: () => saved.value.finale,
@@ -114,6 +114,7 @@ function drawn(some: Partial<Parameters<typeof FinalePanel>[0]> & { finale: Ligh
   return {
     rows: nodes().filter((v) => (v.type as unknown) === ui.Row) as unknown as Array<{ props: ui.RowProps }>,
     said: () => said(view.render()).join('\n'),
+    press: (label: string) => button(view.render(), label)(),
     steps: () => nodes().filter((v) => (v.type as unknown) === ui.Step).length,
   }
 }
@@ -138,6 +139,22 @@ describe('the finale in the atlas', () => {
   it('before the story is told says so', () => {
     const f = finale(false)
     expect(drawn({ finale: f.service(), told: false }).said()).toContain(t('lh.finale.later'))
+  })
+
+  it('after the night says that it is over, and its last chapter has the credits to see again', () => {
+    const f = finale()
+    f.saved.value = { ...f.saved.value, finale: ['lighthouse:f1', 'lighthouse:f2', 'lighthouse:f3'] }
+    const credits = vi.fn()
+    const page = drawn({ finale: f.service(), told: true, night: { been: () => true, credits } })
+    page.rows[0]!.props.onChoose()
+    expect(page.said()).toContain(t('lh.finale.over'))
+    expect(() => page.press(t('lh.credits'))).toThrow()
+    page.rows[2]!.props.onChoose()
+    page.press(t('lh.credits'))
+    expect(credits).toHaveBeenCalledOnce()
+    const before = drawn({ finale: f.service(), told: true })
+    before.rows[2]!.props.onChoose()
+    expect(() => before.press(t('lh.credits'))).toThrow()
   })
 
   it('an open chapter shows its quests; without any it says that they are still to come', () => {

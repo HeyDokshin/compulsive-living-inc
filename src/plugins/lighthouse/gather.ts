@@ -98,9 +98,15 @@ export function setupGathering(api: PluginApi, d: Deps) {
   const seated = (): string[] => {
     const b = bond()
     if (!b) return []
+    const firsts = new Set(
+      api
+        .findRegistry('lighthouse:guests')
+        ?.all()
+        .filter((g) => g.first)
+        .map((g) => g.villager),
+    )
     const rank = (id: string) => {
-      const first = cfg.first.indexOf(id)
-      return first >= 0 ? first - 100 : -(b.get(id)?.hearts ?? 0) - (b.def(id)?.skin ? 10 : 0)
+      return firsts.has(id) ? -100 : -(b.get(id)?.hearts ?? 0) - (b.def(id)?.skin ? 10 : 0)
     }
     return b.ids().sort((x, y) => rank(x) - rank(y) || (x < y ? -1 : 1))
   }
@@ -109,16 +115,26 @@ export function setupGathering(api: PluginApi, d: Deps) {
   const host = (id: Host, at: Spot, to: { x: number; z: number }) =>
     people()?.put(id, { x: at.x + 0.5, y: api.walk.floorAt(at.x + 0.5, at.z + 0.5), z: at.z + 0.5, rotY: face(at, to) }, { stay: true })
 
-  const begin = (only?: (id: string) => boolean): Places | null => {
-    given = living()
-    return (places = layOut(only))
-  }
-  const end = () => {
-    for (const id of brought) bond()?.put(id)
-    brought.clear()
-    if (places) for (const id of HOSTS) people()?.dismiss(id)
+  /** `seen`: the player is there and sees it: nobody is gone from one moment to the next, they go by themselves. */
+  const end = (seen = false) => {
+    if (!seen) home()
+    if (places)
+      for (const id of HOSTS)
+        if (seen) people()?.release(id)
+        else people()?.dismiss(id)
     places = null
     lingering = false
+  }
+  const home = () => {
+    for (const id of brought) bond()?.put(id)
+    brought.clear()
+  }
+  const begin = (only?: (id: string) => boolean): Places | null => {
+    given = living()
+    const next = layOut(only)
+    // (no room before the door any more: whoever is there goes home)
+    if (!next) end(true)
+    return (places = next)
   }
 
   api.findRegistry('villagers:activities')?.register({
@@ -155,10 +171,11 @@ export function setupGathering(api: PluginApi, d: Deps) {
       const t = d.tower()?.transform
       const far = p && t ? Math.hypot(p.x - t.x, p.z - t.z) : Infinity
       if (places) {
-        if (far > cfg.leave || !d.evening() || !(lingering || d.due())) end()
+        if (far > cfg.leave || !d.evening() || !(lingering || d.due())) end(far <= cfg.leave)
         // (somebody has moved in, or away)
         else if (!lingering && living() !== given) begin()
-      } else if (far < cfg.come && d.due() && begin()) for (const id of HOSTS) host(id, places!.hosts[id], places!.hub)
+      } else if (brought.size && far > cfg.leave) home()
+      else if (far < cfg.come && d.due() && begin()) for (const id of HOSTS) host(id, places!.hosts[id], places!.hub)
     },
   })
 

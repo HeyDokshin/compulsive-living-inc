@@ -1,5 +1,10 @@
 /** The credits: what they tell of the island, and the tune under them. */
-import { describe, expect, it, vi } from 'vitest'
+import { h, render } from 'preact'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PluginApi } from '../../../src/sdk'
+import { Credits } from '../../../src/plugins/lighthouse/credits'
+import { Night } from '../../../src/plugins/lighthouse/nightConfig'
+import { openPage, type El } from '../../helpers/page'
 import { creditsOf, secondsOf, type Told } from '../../../src/plugins/lighthouse/creditsText'
 import { LENGTH, NOTES, tunePlayer } from '../../../src/plugins/lighthouse/nightTune'
 
@@ -51,7 +56,35 @@ describe('the credits', () => {
   })
   it('stay longer where there is more to read', () => {
     const [few, many] = [1, 8].map((n) => ({ kind: 'guests' as const, guests: Array.from({ length: n }, () => ({ id: '', name: '', brings: '' })) }))
-    expect(secondsOf(many!)).toBeGreaterThan(secondsOf(few!))
+    const pace = Night.parse({}).credits
+    expect(secondsOf(many!, pace)).toBeGreaterThan(secondsOf(few!, pace))
+  })
+})
+
+describe('the credits on the screen', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+  const shown = (late: boolean) => {
+    const page = openPage()
+    const close = vi.fn()
+    const pages = creditsOf(told())
+    render(h(Credits, { api: {} as PluginApi, pace: Night.parse({}).credits, pages, still: false, late, close }), page.parent)
+    const buttons = () => (page.parent as unknown as El).all('button').length
+    return { page, buttons, over: () => render(null, page.parent) }
+  }
+  it('right after the night cannot be closed by whoever still hurries its last words along', async () => {
+    const { page, buttons, over } = shown(true)
+    await page.wait(1500)
+    expect(buttons()).toBe(0)
+    await page.wait(2500)
+    expect(buttons()).toBe(1)
+    over()
+  })
+  it('opened from the atlas can be left at once', async () => {
+    const { page, buttons, over } = shown(false)
+    await page.wait(0)
+    expect(buttons()).toBe(1)
+    over()
   })
 })
 

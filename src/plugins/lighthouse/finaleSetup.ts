@@ -44,7 +44,7 @@ declare module '@sdk' {
 
 interface Deps {
   /** Hearts from which a neighbour counts as a close friend. */
-  hearts: number
+  hearts(): number
   /** The lighthouse story is told to its end. */
   told(): boolean
   /** Atlas finds made. */
@@ -73,7 +73,7 @@ export function setupFinale(api: PluginApi, d: Deps): { service: LighthouseFinal
       finds: d.finds(),
       islets: trips?.arrived().length ?? 0,
       routes: trips?.finished().length ?? 0,
-      friends: bond?.ids().filter((id) => (bond.get(id)?.hearts ?? 0) >= d.hearts).length ?? 0,
+      friends: bond?.ids().filter((id) => (bond.get(id)?.hearts ?? 0) >= d.hearts()).length ?? 0,
       stories: api.services.find('stories:archive')?.ended().length ?? 0,
       projects:
         api.services

@@ -4,7 +4,8 @@
  */
 import { definePlugin, z, type LoopHandle, type PluginApi, type RegistryEntry, type RegistryView } from '@sdk'
 import { callRate } from './calls'
-import { Composer, DAY, MOODS, NIGHT, midiToHz, type Mood, type MusicNote } from './music'
+import { midiToHz } from '@shared/tune'
+import { Composer, DAY, MOODS, NIGHT, type Mood, type MusicNote } from './music'
 
 interface CallDef extends RegistryEntry {
   kind: 'birds' | 'crickets'
@@ -45,6 +46,8 @@ const CallSchema = z.looseObject({
 const Config = z.object({
   music: z.boolean().default(true),
   /** Seconds of silence after each long phrase block (music that doesn't nag). */
+  /** Quiet between somebody's own piece and the island's music (s). */
+  afterHush: z.number().min(0).max(60).default(4).meta({ label: 'pause after a piece of somebody’s (s)', step: 0.5 }),
   musicPause: z.number().min(0).max(120).default(20).meta({ label: 'pause between pieces (s)', step: 1 }),
   surf: z.number().min(0).max(1).default(0.22).meta({ label: 'surf volume', step: 0.01 }),
   birds: z.boolean().default(true),
@@ -88,9 +91,6 @@ export default definePlugin({
 const hour = (api: PluginApi) => api.engineConfig.light.time
 const isNight = (h: number) => h >= 19.5 || h < 5.5
 
-/** Quiet between somebody's own piece and the island's music (s). */
-const AFTER_HUSH = 4
-
 class MusicPlayer {
   private composer = new Composer()
   private step = 0
@@ -119,7 +119,7 @@ class MusicPlayer {
     if (this.hushed.size) {
       // (after it a piece begins anew, and not at once)
       this.step = 0
-      this.restUntil = this.next = now + AFTER_HUSH
+      this.restUntil = this.next = now + this.cfg.afterHush
       return
     }
     // a new place, a new piece: start from its first bar (and don't wait out a pause)

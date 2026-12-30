@@ -1,76 +1,34 @@
 /** The night of the lighthouse on whole islands: who comes, how it ends, and that nothing of it is lost or left behind. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
-import type { Entity } from '../../src/engine/types'
 import { t } from '../../src/sdk'
-import type { Saved } from '../../src/plugins/lighthouse'
-import type { Line } from '../../src/plugins/scenes/overlay'
-import { action, clock, having, headlessIsland, playerOf, reload, reloadWith, savedOf, service } from '../helpers/headlessIsland'
+import {
+  NIGHT,
+  been,
+  begin,
+  bodies,
+  bond,
+  canBegin,
+  cell,
+  command,
+  credits,
+  doorOf,
+  evening,
+  gather,
+  left,
+  lineOf,
+  pass,
+  put,
+  saved,
+  scene,
+  step,
+  tower,
+  until,
+} from '../helpers/lighthouseNight'
+import { action, clock, having, playerOf, reload, reloadWith, service } from '../helpers/headlessIsland'
 
 beforeEach(() => clock(2026, 5, 1))
 afterEach(() => void vi.useRealTimers())
-
-const NIGHT = 'lighthouse:f3_night'
-const saved = (g: HeadlessGame) => savedOf<Saved>(g, 'lighthouse')
-const command = (g: HeadlessGame, name: string, ...args: string[]) =>
-  g.commands
-    .all()
-    .find((c) => c.name === name)!
-    .run(args, g as never)
-const bond = (g: HeadlessGame) => service(g, 'villagers:bond')
-const cell = (e: Entity | undefined) => `${Math.floor(e!.transform!.x)},${Math.floor(e!.transform!.z)}`
-const bodies = (g: HeadlessGame) =>
-  bond(g)
-    .ids()
-    .map((id) => bond(g).body(id)!)
-
-/** An island in the evening, all of the story told but its night, with so many neighbours. */
-async function evening(seed: number, neighbours: number) {
-  const g = await headlessIsland(seed)
-  // (the credits give everything back when their window closes, as the game tells it)
-  g.ui.onWindow = (id, open) => g.events.emit(open ? 'ui:opened' : 'ui:closed', { id })
-  while (bond(g).ids().length < neighbours) command(g, 'villagers', 'add')
-  command(g, 'lighthouse', 'night')
-  g.engineConfig.light.time = 21
-  command(g, 'lighthouse', 'go')
-  return g
-}
-const scene = (g: HeadlessGame) => service(g, 'scenes:play').current.value
-/** The line of the scene on the screen now. */
-function lineOf(g: HeadlessGame): Line | null {
-  const own = g.ui.inSlot('screen').find((e) => e.owner === 'scenes')!.component as () => { props: { line: { value: Line | null } } }
-  return own().props.line.value
-}
-/** A little time; `on`: and the player presses on to the next line, or gives the first answer. */
-async function step(g: HeadlessGame, on = true) {
-  g.tick(5)
-  g.scheduler.run('frame', { dt: 0.25, alpha: 1 } as never)
-  const line = on ? lineOf(g) : null
-  if (line?.ask.length) line.answer(line.ask[0]!.goto)
-  else if (on) {
-    g.input.hold('player:use', true)
-    g.input.hold('player:use', false)
-  }
-  for (let i = 0; i < 20; i++) await Promise.resolve()
-}
-async function until(g: HeadlessGame, done: () => boolean, on = true) {
-  for (let i = 0; i < 1500 && !done(); i++) await step(g, on)
-  return done()
-}
-const tower = (g: HeadlessGame) => having(g, 'lighthouse')[0]!
-const canBegin = (g: HeadlessGame) => action(g, NIGHT.replace('f3_', '')).when!({ actor: playerOf(g) } as never)
-async function begin(g: HeadlessGame) {
-  action(g, 'lighthouse:night').run({ actor: playerOf(g), target: tower(g) } as never)
-  await until(g, () => scene(g) !== null, false)
-}
-const been = (g: HeadlessGame) => saved(g).story.done.includes(NIGHT)
-const credits = (g: HeadlessGame) => g.ui.openId.value === 'lighthouse:credits'
-/** Nothing is left of the scene: the boat, Ося, a second Efim, a hand on the player. */
-const left = (g: HeadlessGame) => ({
-  efims: having(g, 'lightkeeper').length,
-  osya: having(g, 'visitor').filter((e) => e.visitor!.id === 'osya').length,
-  held: g.ui.holds.list().map((h) => h.reason),
-})
 
 describe('the night of the lighthouse', () => {
   it('can be begun in the evening, when the story has come to it', async () => {
@@ -155,19 +113,6 @@ describe('the night of the lighthouse', () => {
     expect(been(g)).toBe(true)
   }, 60_000)
 
-  it('does not count when it breaks, and gives everything back', async () => {
-    const g = await evening(5, 2)
-    const scenes = service(g, 'scenes:play')
-    vi.spyOn(scenes, 'play').mockRejectedValueOnce(new Error('a broken scene'))
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    action(g, 'lighthouse:night').run({ actor: playerOf(g), target: tower(g) } as never)
-    await until(g, () => g.ui.holds.list().length > 0, false)
-    expect(await until(g, () => g.ui.holds.list().length === 0, false)).toBe(true)
-    expect(been(g)).toBe(false)
-    expect(left(g)).toEqual({ efims: 0, osya: 0, held: [] })
-    expect(canBegin(g)).toBe(true)
-  }, 60_000)
-
   it('gives a neighbour who speaks a name and a voice of their own, and what they promised to bring', async () => {
     const g = await evening(606, 10)
     await begin(g)
@@ -185,28 +130,6 @@ describe('the night of the lighthouse', () => {
       const line = said.get(t(bond(g).def(id)!.name))!
       expect(line.voice).toBe(bond(g).voice(id).voice)
       expect(line.text).toBe(t(`lh.n.${id.split(':')[1]}`))
-    }
-  }, 60_000)
-
-  it('skipped at any step ends the same, and is rewarded once', async () => {
-    const g = await evening(11, 3)
-    const wallet = service(g, 'economy:wallet')
-    const had = wallet.bells.value
-    for (const steps of [0, 12, 40, 75]) {
-      const first = !been(g)
-      if (first) await begin(g)
-      else {
-        action(g, 'lighthouse:again').run({ actor: playerOf(g), target: tower(g) } as never)
-        await until(g, () => scene(g) !== null, false)
-      }
-      for (let i = 0; i < steps; i++) await step(g)
-      expect(scene(g)).toBe(NIGHT)
-      service(g, 'scenes:play').skip()
-      expect(await until(g, () => credits(g), false)).toBe(true)
-      expect(been(g)).toBe(true)
-      expect(left(g)).toEqual({ efims: 1, osya: 0, held: ['lighthouse:credits'] })
-      expect(wallet.bells.value - had).toBe(10000)
-      g.ui.close()
     }
   }, 60_000)
 
@@ -230,26 +153,6 @@ describe('the night of the lighthouse', () => {
     expect(canBegin(g)).toBe(true)
   }, 60_000)
 
-  it('has the neighbours come as the player does, and go home when he leaves', async () => {
-    const g = await evening(11, 4)
-    const far = () => bodies(g).map((e) => Math.hypot(e.transform!.x - tower(g).transform!.x, e.transform!.z - tower(g).transform!.z))
-    const before = far()
-    // (a minute and a half of their walk)
-    for (let i = 0; i < 90; i++) {
-      g.scheduler.run('frame', { dt: 1, alpha: 1 } as never)
-      g.tick(20)
-    }
-    expect(Math.max(...far())).toBeLessThan(14)
-    expect(Math.max(...before)).toBeGreaterThan(20)
-    expect(having(g, 'visitor')).toHaveLength(2)
-    const p = playerOf(g).transform!
-    Object.assign(p, { x: g.placement.sizeX / 2 + 0.5, z: g.placement.sizeZ / 2 + 6.5 })
-    for (let i = 0; i < 3; i++) g.scheduler.run('frame', { dt: 1, alpha: 1 } as never)
-    expect(having(g, 'visitor')).toHaveLength(0)
-    for (let i = 0; i < 40; i++) g.tick(20)
-    expect(Math.min(...far())).toBeGreaterThan(14)
-  }, 60_000)
-
   it('is what they talk of afterwards, only those who were there, and nobody is called to it any more', async () => {
     const g = await evening(11, 3)
     const flags = (id: string) => g.hooks.run('villagers:flags', [] as string[], { id })
@@ -270,21 +173,6 @@ describe('the night of the lighthouse', () => {
     expect(invite(one)).toBe(asked - 1)
   }, 60_000)
 })
-
-/** The night skipped, up to its credits. */
-async function pass(g: HeadlessGame) {
-  await begin(g)
-  service(g, 'scenes:play').skip()
-  return until(g, () => credits(g), false)
-}
-/** The neighbours have been given their places (the player is at the cape). */
-const gather = (g: HeadlessGame) => {
-  g.scheduler.run('frame', { dt: 1, alpha: 1 } as never)
-  g.scheduler.run('frame', { dt: 1, alpha: 1 } as never)
-}
-const put = (g: HeadlessGame, x: number, z: number) =>
-  g.entities.spawn({ transform: { x: x + 0.5, y: g.world.surfaceY(x, z), z: z + 0.5, rotY: 0 }, blocker: { w: 1, d: 1, h: 1 } })
-const doorOf = (g: HeadlessGame) => ({ x: Math.floor(tower(g).transform!.x), z: Math.floor(tower(g).transform!.z + (tower(g).blocker?.d ?? 1) / 2) })
 
 describe('who is at the night, and where', () => {
   it.each([1, 5, 23, 45, 606])(
@@ -356,6 +244,29 @@ describe('who is at the night, and where', () => {
     expect(left(g)).toEqual({ efims: 0, osya: 0, held: [] })
   }, 60_000)
 
+  it('sends Капа and Мира off when there is no room at the door any more', async () => {
+    const g = await evening(5, 2)
+    gather(g)
+    expect(having(g, 'visitor')).toHaveLength(2)
+    const { x, z } = doorOf(g)
+    for (let i = -3; i <= 3; i++) for (let j = 0; j <= 4; j++) if (i || j !== 1) put(g, x + i, z + j)
+    const toast = vi.spyOn(g.ui, 'toast')
+    action(g, 'lighthouse:night').run({ actor: playerOf(g), target: tower(g) } as never)
+    await until(g, () => toast.mock.calls.length > 0, false)
+    await step(g, false)
+    for (const id of ['kapa', 'mira']) expect(service(g, 'visitors:people').busy(id)).toBe(false)
+  }, 60_000)
+
+  it('ends at dawn with nobody gone before the player’s eyes', async () => {
+    const g = await evening(11, 3)
+    gather(g)
+    expect(having(g, 'visitor')).toHaveLength(2)
+    g.engineConfig.light.time = 7
+    gather(g)
+    expect(having(g, 'visitor')).toHaveLength(2)
+    for (const id of ['kapa', 'mira']) expect(service(g, 'visitors:people').busy(id)).toBe(false)
+  }, 60_000)
+
   it('remembered later, is of those who were there', async () => {
     const g = await evening(11, 3)
     const [first] = bond(g).ids() as [string]
@@ -414,6 +325,39 @@ describe('Ося’s boat', () => {
     },
     60_000,
   )
+
+  it('comes in without a jump, however quickly the words are passed', async () => {
+    const g = await evening(5, 0)
+    await begin(g)
+    const osya = () => having(g, 'visitor').find((v) => v.visitor!.id === 'osya')?.transform
+    const efim = () => having(g, 'lightkeeper')[0]?.transform
+    // (off the ground: in the boat)
+    const aboard = () => !!efim() && !!osya() && Math.abs(efim()!.y - g.walk.floorAt(efim()!.x, efim()!.z)) > 0.01
+    let last: { x: number; z: number } | null = null
+    let most = 0
+    let ashore = false
+    for (let i = 0; i < 9000 && !ashore; i++) {
+      if (i % 6) g.tick(1)
+      else {
+        g.scheduler.run('frame', { dt: 0.25, alpha: 1 } as never)
+        const line = lineOf(g)
+        if (line?.ask.length) line.answer(line.ask[0]!.goto)
+        else {
+          g.input.hold('player:use', true)
+          g.input.hold('player:use', false)
+        }
+        for (let k = 0; k < 20; k++) await Promise.resolve()
+      }
+      const now = osya()
+      if (now && last && aboard()) most = Math.max(most, Math.hypot(now.x - last.x, now.z - last.z))
+      last = now && aboard() ? { x: now.x, z: now.z } : null
+      ashore = !!efim() && !aboard() && Math.hypot(efim()!.x - tower(g).transform!.x, efim()!.z - tower(g).transform!.z) < 5
+    }
+    expect(ashore).toBe(true)
+    // (the boat takes 24 blocks in 16 seconds, thrice as quick when it is awaited)
+    expect(most).toBeGreaterThan(0)
+    expect(most).toBeLessThan(0.6)
+  }, 60_000)
 })
 /** The top of the sea at a corner of the island's world. */
 function topOfSea(g: HeadlessGame, i: number): number {

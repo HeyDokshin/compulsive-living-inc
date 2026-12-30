@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Composer, DAY, MOODS, NIGHT, midiToHz } from '../../../src/plugins/ambience/music'
+import { Composer, DAY, MOODS, NIGHT } from '../../../src/plugins/ambience/music'
+import { midiToHz } from '../../../src/shared/tune'
 
 describe('generative music', () => {
   it('plays pads on chord changes, bass on beats 1 and 3, melody inside the scale', () => {

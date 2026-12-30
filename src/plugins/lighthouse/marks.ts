@@ -4,7 +4,7 @@ import { hintCircles, type Opens, type QuestDef, type Saved } from './defs'
 
 interface Deps {
   state: Signal<Saved>
-  hintRadius: number
+  cfg: { hintRadius: number }
   opened(what: Opens): boolean
   now(): QuestDef | null
   questTitle(q: QuestDef): string
@@ -29,7 +29,7 @@ export function storyMarks(api: PluginApi, d: Deps): void {
     label: 'lh.map.hints',
     order: 40,
     always: true,
-    places: () => (d.opened('hints') ? hintCircles(d.state.value, d.hintRadius) : []),
+    places: () => (d.opened('hints') ? hintCircles(d.state.value, d.cfg.hintRadius) : []),
   })
   api.findRegistry('daily:sections')?.register({
     id: 'lighthouse:story',

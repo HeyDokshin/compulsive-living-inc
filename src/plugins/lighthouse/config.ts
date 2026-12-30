@@ -1,5 +1,6 @@
 /** What of the lighthouse story can be set (the F2 panel; config/lighthouse.json5 overrides). */
 import { z } from '@sdk'
+import { Cape } from './cape'
 import { Efim } from './efimSays'
 import { Festive } from './festive'
 import { Night } from './nightConfig'
@@ -27,10 +28,17 @@ export const Config = z.object({
   beamColor: z.string().default('#fff2c0').meta({ label: 'beam colour', format: 'color' }),
   beamWarm: z.string().default('#ffcf86').meta({ label: 'beam colour after the night', format: 'color' }),
   beamDip: z.number().min(0).max(1).default(0.24).meta({ label: 'held beam dips', step: 0.01 }),
+  /** How fast the light comes and goes, and how fast a beam that is to be held comes round (shares a second). */
+  beamFade: z.number().min(0.1).max(10).default(1.5).meta({ step: 0.1 }),
+  beamTurn: z.number().min(0.1).max(10).default(1.6).meta({ step: 0.1 }),
+  /** A beam goes pale over the camera: gone where the camera is in it, whole this far from it (blocks). */
+  beamClear: z.number().min(0).max(30).default(6).meta({ label: 'beam clear of the camera', step: 0.5 }),
   /** Height of the lamp above the lighthouse's foot (blocks): the lamp room of the restored tower (8.7 high). */
   lampHeight: z.number().min(1).max(12).default(7.3).meta({ step: 0.05 }),
   /** The garland on the tower. */
   festive: Festive,
+  /** The shells along the way to it, and the shared table. */
+  cape: Cape,
   /** Efim by the door. */
   efim: Efim,
   /** The night of the lighthouse. */

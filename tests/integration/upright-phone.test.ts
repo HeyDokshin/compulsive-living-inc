@@ -51,6 +51,11 @@ it('a hint of the first day, what is in the hand, toasts', () => {
   expect(bottom(TOASTS, card)).toBeGreaterThanOrEqual(top)
 })
 
+it('while somebody speaks in a scene, toasts leave the bottom to the words', () => {
+  const said = rules.filter((r) => r.selector === '.cl-ui:has(.cl-scene) .cl-toasts')
+  expect(said.map((r) => [r.values.get('top'), r.values.get('bottom')])).toEqual([['var(--cl-top)', 'auto']])
+})
+
 it('with no card, both stand right over the tool bar', () => {
   expect([bottom(PILL, HELD), bottom(TOASTS, HELD)]).toEqual([196, 196])
 })

@@ -65,7 +65,16 @@ export default definePlugin({
       if (!l || api.ui.modalOpen.value) return
       if (typing) document.querySelector<HTMLElement>('.cl-scene .cl-dialogue')?.click()
       else if (!l.ask.length) l.answer()
+      else pressAnswer()
     })
+    /** The use key gives the answer chosen; none yet: it chooses the first (whoever hurries the words along has not answered). */
+    const pressAnswer = () => {
+      if (typeof document === 'undefined') return
+      const answers = [...document.querySelectorAll<HTMLElement>('.cl-scene .cl-choices button')]
+      const now = answers.find((b) => b === document.activeElement)
+      if (now) now.click()
+      else answers[0]?.focus()
+    }
     api.ui.slot('screen', () => (
       <Overlay api={api} line={line} hint={hint} current={current} skippable={skippable} skip={() => skip()} onTyping={(on) => (typing = on)} />
     ))

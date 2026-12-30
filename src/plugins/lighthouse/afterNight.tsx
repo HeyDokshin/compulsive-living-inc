@@ -1,10 +1,11 @@
 /**
- * The last chapter of the finale on the cape: the garland on the tower, the night of the lighthouse and what it leaves —
- * a warmer light, Efim by the door. All that stays follows from the quests done, so a quest a later version adds puts
+ * The finale on the cape: the shells along the way and the shared table (cape.ts), the garland on the tower, the night
+ * of the lighthouse and what it leaves — a warmer light, Efim by the door. All that stays follows from the quests done, so a quest a later version adds puts
  * none of it out.
  */
 import { signal, t, type Entity, type PluginApi, type Signal } from '@sdk'
 import type { Cfg } from './config'
+import { setupCape } from './cape'
 import { setupCredits } from './credits'
 import type { Opens, Saved } from './defs'
 import { setupEfim } from './efim'
@@ -17,6 +18,9 @@ import { Dark } from './nightOverlay'
 /** The quests of the last chapter: the garland is hung, the night has been. */
 export const GARLAND = 'lighthouse:f3_garland'
 export const NIGHT = 'lighthouse:f3_night'
+/** Of the chapter before it: the shells are gathered, the treats are cooked. */
+const PATH = 'lighthouse:f2_path'
+const TABLE = 'lighthouse:f2_table'
 /** Scenes that call the player to it. */
 const BEFORE = ['lighthouse:f3_start', 'lighthouse:f3_garland']
 
@@ -55,13 +59,19 @@ export function setupAfterNight(api: PluginApi, d: Deps) {
   const tower = () => (outdoors() ? d.tower() : undefined)
   const efim = setupEfim(api, { cfg: d.cfg.efim, home: been, tower })
   // (the island is laid out by then: the lighthouse listens to these first)
-  api.events.on('session:started', efim.settle)
-  api.events.on('interior:changed', ({ id }) => void (id ?? efim.settle()))
+  const cape = setupCape(api, { cfg: d.cfg.cape, reach: () => d.cfg.night.reach, tower, post: efim.post, path: () => done(PATH), table: () => done(TABLE) })
+  const settle = () => {
+    cape.lay()
+    efim.settle()
+  }
+  api.events.on('session:started', settle)
+  api.events.on('interior:changed', ({ id }) => void (id ?? settle()))
   api.events.on('lighthouse:quest', ({ id }) => {
+    if (id === PATH || id === TABLE) cape.lay()
     if (id === NIGHT) efim.settle()
   })
 
-  const credits = setupCredits(api, { state: d.state, author: d.cfg.night.author })
+  const credits = setupCredits(api, { state: d.state, cfg: d.cfg.night })
   /** Капа still has something to say of getting ready for it: she says it before the night, or not at all. */
   const waiting = () => !!api.services.find('scenes:play') && d.state.value.story.scenes.some((s) => BEFORE.includes(s))
   const due = () => d.now() === NIGHT && d.evening() && outdoors()
@@ -71,21 +81,29 @@ export function setupAfterNight(api: PluginApi, d: Deps) {
     story.scenes = story.scenes.filter((s) => !BEFORE.includes(s))
     d.held()
   }
-  const night = setupNight(api, { ...d, tower, gathering, efim, beam, lights, been: held, credits: credits.open })
-  api.ui.slot('screen', () => <Dark veil={night.veil} running={night.running} begun={night.begun} lights={lights} />, { order: -1 })
+  const night = setupNight(api, { ...d, tower, gathering, efim, beam, lights, been: held, credits: (after) => credits.open(after) })
+  api.ui.slot(
+    'screen',
+    () => <Dark veil={night.veil} running={night.running} begun={night.begun} lights={lights} share={() => api.services.find('cutscene:talk')?.bars() ?? 0} />,
+    { order: -1 },
+  )
 
   // at the tower: the night begins when the player says so; after it, one may see it again
-  const at = { entity: 'lighthouse', priority: 56, anim: 'none' } as const
-  api
-    .registry('interactions')
-    .register({ ...at, id: 'lighthouse:night', label: () => t('lh.night.start'), when: () => due() && !waiting(), run: () => void night.start(false) })
+  // (the other button's: beside the atlas, so that nobody is in it before they have read what it is)
+  const at = { entity: 'lighthouse', button: 'secondary', priority: 56, anim: 'none' } as const
+  api.registry('interactions').register({
+    ...at,
+    id: 'lighthouse:night',
+    label: () => t('lh.night.start'),
+    when: () => due() && !waiting(),
+    run: () => void night.start(false),
+  })
   api.registry('interactions').register({
     ...at,
     id: 'lighthouse:again',
-    button: 'secondary',
     label: () => t('lh.night.again'),
     when: () => been() && d.evening() && outdoors() && !!api.services.find('scenes:play'),
     run: () => void night.start(true),
   })
-  return { settle: efim.settle, credits: () => credits.open(), been }
+  return { settle, credits: (back: () => void) => credits.open(false, back), been }
 }

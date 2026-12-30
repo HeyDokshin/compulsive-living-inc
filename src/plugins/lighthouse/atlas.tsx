@@ -1,5 +1,5 @@
 /** The island atlas: the lighthouse story so far, Efim's pages — a map, the finds and his notes — and the way to the finale. */
-import { t, ui, useState, type ComponentChildren, type PluginApi, type RegistryView, type Signal } from '@sdk'
+import { t, ui, useEffect, useState, type ComponentChildren, type PluginApi, type RegistryView, type Signal } from '@sdk'
 import { PageMap } from './atlasMap'
 import type { ChapterDef, FindDef, Opens, PageDef, QuestDef, Reward, Saved } from './defs'
 import type { FinaleChapterView, LighthouseFinale } from './finaleSetup'
@@ -32,20 +32,30 @@ const LIGHT_NAMES: Record<string, string> = { star: 'lh.s.c4_end.a_star', home: 
 const OPENS_ICON = { atlas: 'map', hints: 'search', tower: 'lighthouse', light: 'lantern' } as const
 const PATH_ICON = { exploration: 'compass', friendship: 'heart', projects: 'hammer' } as const
 
-/** The atlas's window. */
-export function atlasWindow(props: Props): void {
+/** The atlas's window. The credits are told where to go `back` to: the page they were opened from. */
+export function atlasWindow(props: Omit<Props, 'night'> & { night: { been(): boolean; credits(back: () => void): void } }): void {
+  /** The page to begin with, this once. */
+  let first: Part = 'story'
+  const credits = () =>
+    props.night.credits(() => {
+      first = 'finale'
+      props.api.ui.open('lighthouse:atlas')
+    })
+  const night = { been: () => props.night.been(), credits }
   props.api.ui.window({
     id: 'lighthouse:atlas',
     title: 'lh.atlas',
     get sheet() {
       return props.state.value.story.started ? 'full' : 'card'
     },
-    component: () => <Atlas {...props} />,
+    component: () => <Atlas {...props} night={night} start={first} begun={() => (first = 'story')} />,
   })
 }
 
-export function Atlas(props: Props) {
-  const [part, setPart] = useState<Part>('story')
+/** `start`: the page it opens at; `begun`: it has. */
+export function Atlas(props: Props & { start?: Part; begun?: () => void }) {
+  const [part, setPart] = useState<Part>(props.start ?? 'story')
+  useEffect(() => props.begun?.(), [])
   if (!props.state.value.story.started) return <ui.Empty icon="lighthouse">{t('lh.notStarted')}</ui.Empty>
   const tab = (id: Part, label: string) => (
     <ui.Button tab secondary={part !== id} onClick={() => setPart(id)}>
@@ -284,8 +294,8 @@ export function FinalePanel({ finale, told, order, story, questTitle, rewardText
               name={t(c.title)}
               note={t(night.been() ? 'lh.finale.over' : told ? 'lh.finale.about' : 'lh.finale.later')}
             >
-              {c.open ? opened() : shown ? steps() : <ui.Facts items={[['lock', t('lh.finale.after')]]} />}
               {night.been() && c === chapters.at(-1) && <ui.Button onClick={night.credits}>{t('lh.credits')}</ui.Button>}
+              {c.open ? opened() : shown ? steps() : <ui.Facts items={[['lock', t('lh.finale.after')]]} />}
             </ui.Reading>
           </ui.Frame>
         )

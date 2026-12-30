@@ -1,6 +1,7 @@
 // What the neighbours answer when they are called to the night of the lighthouse, and what they bring.
 //   say — their answer · brings — the thing, as in “I send …” (a friend who has moved away writes of it in a letter)
 //   gives — what they say to Efim that night, giving it to him · thanks — his answer, if it is something of his own
+//   first — they have a word with him before the others: what they keep is his
 // All are text keys (src/plugins/lighthouse/finaleStrings.ts, nightStrings.ts). A neighbour who isn't here says `lh.g.any`, `lh.n.any`.
 {
   entries: [
@@ -18,14 +19,14 @@
     { id: 'lighthouse:g_shishka', villager: 'villagers:shishka', say: 'lh.g.shishka', brings: 'lh.g.shishka.brings', gives: 'lh.n.shishka' },
     { id: 'lighthouse:g_pyatnyshko', villager: 'villagers:pyatnyshko', say: 'lh.g.pyatnyshko', brings: 'lh.g.pyatnyshko.brings', gives: 'lh.n.pyatnyshko', thanks: 'lh.s.f3_night.thanks.pyatnyshko' },
     { id: 'lighthouse:g_pirozhok', villager: 'villagers:pirozhok', say: 'lh.g.pirozhok', brings: 'lh.g.pirozhok.brings', gives: 'lh.n.pirozhok' },
-    { id: 'lighthouse:g_ugu', villager: 'villagers:ugu', say: 'lh.g.ugu', brings: 'lh.g.ugu.brings', gives: 'lh.n.ugu', thanks: 'lh.s.f3_night.thanks.log' },
+    { id: 'lighthouse:g_ugu', villager: 'villagers:ugu', say: 'lh.g.ugu', brings: 'lh.g.ugu.brings', gives: 'lh.n.ugu', thanks: 'lh.s.f3_night.thanks.log', first: true },
     { id: 'lighthouse:g_tuchka', villager: 'villagers:tuchka', say: 'lh.g.tuchka', brings: 'lh.g.tuchka.brings', gives: 'lh.n.tuchka' },
     { id: 'lighthouse:g_gvozdik', villager: 'villagers:gvozdik', say: 'lh.g.gvozdik', brings: 'lh.g.gvozdik.brings', gives: 'lh.n.gvozdik' },
     { id: 'lighthouse:g_klyaksa', villager: 'villagers:klyaksa', say: 'lh.g.klyaksa', brings: 'lh.g.klyaksa.brings', gives: 'lh.n.klyaksa' },
     { id: 'lighthouse:g_zefirka', villager: 'villagers:zefirka', say: 'lh.g.zefirka', brings: 'lh.g.zefirka.brings', gives: 'lh.n.zefirka' },
     { id: 'lighthouse:g_klever', villager: 'villagers:klever', say: 'lh.g.klever', brings: 'lh.g.klever.brings', gives: 'lh.n.klever' },
     { id: 'lighthouse:g_ryabinka', villager: 'villagers:ryabinka', say: 'lh.g.ryabinka', brings: 'lh.g.ryabinka.brings', gives: 'lh.n.ryabinka' },
-    { id: 'lighthouse:g_khlyastik', villager: 'villagers:khlyastik', say: 'lh.g.khlyastik', brings: 'lh.g.khlyastik.brings', gives: 'lh.n.khlyastik', thanks: 'lh.s.f3_night.thanks.cap' },
+    { id: 'lighthouse:g_khlyastik', villager: 'villagers:khlyastik', say: 'lh.g.khlyastik', brings: 'lh.g.khlyastik.brings', gives: 'lh.n.khlyastik', thanks: 'lh.s.f3_night.thanks.cap', first: true },
     { id: 'lighthouse:g_pugovka', villager: 'villagers:pugovka', say: 'lh.g.pugovka', brings: 'lh.g.pugovka.brings', gives: 'lh.n.pugovka', thanks: 'lh.s.f3_night.thanks.pugovka' },
   ],
 }

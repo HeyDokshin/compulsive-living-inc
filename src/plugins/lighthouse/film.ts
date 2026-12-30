@@ -10,7 +10,7 @@ export interface Point {
 
 const RAD = 180 / Math.PI
 
-export function setupFilm(api: PluginApi, { shots, plain, aspect }: Pick<NightCfg, 'shots' | 'plain' | 'aspect'>) {
+export function setupFilm(api: PluginApi, cfg: Pick<NightCfg, 'shots' | 'plain' | 'low' | 'aspect'>) {
   let take: CameraShot | null = null
   let name: ShotName = 'crowd'
   /** Where it looks now (false: as before), and round what way the picture is turned (degrees; 0: from the south). */
@@ -34,8 +34,13 @@ export function setupFilm(api: PluginApi, { shots, plain, aspect }: Pick<NightCf
     phase: 'frame',
     run: ({ dt }) => {
       if (!take) return
+      const { shots, plain, low, aspect } = cfg
       const s = shots[name]
-      if (subject(at)) at.y += s.up
+      const bare = !api.render.weather.drawsMist
+      const wide = typeof window === 'undefined' ? aspect : window.innerWidth / Math.max(1, window.innerHeight)
+      const zoom = s.zoom * (bare ? plain.zoom : 1) * Math.min(1, wide / aspect)
+      const flat = typeof window !== 'undefined' && window.innerHeight <= low.under
+      if (subject(at)) at.y += s.up - (flat ? (api.engineConfig.camera.viewSize / 2 / zoom) * low.raise : 0)
       else if (cut) return
       const k = cut ? 1 : 1 - Math.exp(-s.ease * dt)
       cut = false
@@ -43,10 +48,8 @@ export function setupFilm(api: PluginApi, { shots, plain, aspect }: Pick<NightCf
       take.target.y += (at.y - take.target.y) * k
       take.target.z += (at.z - take.target.z) * k
       take.yaw += (((((s.yaw + round - take.yaw) % 360) + 540) % 360) - 180) * k
-      const bare = !api.render.weather.drawsMist
-      const wide = typeof window === 'undefined' ? aspect : window.innerWidth / Math.max(1, window.innerHeight)
       take.pitch += (s.pitch + (bare ? plain.pitch : 0) - take.pitch) * k
-      take.zoom *= Math.pow((s.zoom * (bare ? plain.zoom : 1) * Math.min(1, wide / aspect)) / take.zoom, k)
+      take.zoom *= Math.pow(zoom / take.zoom, k)
     },
   })
   return {
