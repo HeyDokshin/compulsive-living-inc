@@ -483,7 +483,7 @@ export class ModelLibrary {
       },
       (e: unknown) => {
         log.error(`model "${id}":`, e)
-        this.ready.set(id, null)
+        if (!this.loads.isLost(e, () => this.parsed.delete(id))) this.ready.set(id, null)
         return null
       },
     )

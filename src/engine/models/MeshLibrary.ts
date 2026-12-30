@@ -195,6 +195,8 @@ export class MeshLibrary {
         return pack
       })()
       this.files.set(id, p)
+      // (one that could not be read is asked for anew by whoever wants it next)
+      p.catch(() => this.files.delete(id))
     }
     return p
   }

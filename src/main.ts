@@ -4,7 +4,7 @@ import { config } from 'zod'
 import { ru } from 'zod/locales'
 import * as sdk from './sdk'
 import { t } from './engine/i18n/i18n'
-import { setupInstall } from './engine/session/install'
+import { keepForOffline, setupInstall } from './engine/session/install'
 import { assetFiles, contentFiles, configFiles, modAssets, modFiles } from './dataFiles'
 
 // Every folder in src/plugins/ with an index.ts (or index.tsx) is a plugin. Add a folder — get a plugin.
@@ -41,6 +41,7 @@ void game
     () => {
       splash?.classList.add('done')
       setTimeout(() => splash?.remove(), 700)
+      keepForOffline()
     },
     (e: unknown) => {
       console.error('the game did not start:', e)

@@ -52,7 +52,10 @@ export class GltfPack {
     const node = this.scene.getObjectByName(name)
     const shape = node?.userData.shape as number | undefined
     if (!node || shape === undefined) return null
-    this.open ??= readGltf(this.url, 'frame').then((gltf) => gltf.parser)
+    if (!this.open) {
+      this.open = readGltf(this.url, 'frame').then((gltf) => gltf.parser)
+      this.open.catch(() => (this.open = null))
+    }
     this.closeLater()
     const parser = await this.open
     const { primitives } = (parser.json as { meshes: Array<{ primitives: Primitives & Array<{ material?: number }> }> }).meshes[shape]!
