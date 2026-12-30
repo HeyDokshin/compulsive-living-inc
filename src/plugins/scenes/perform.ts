@@ -105,15 +105,23 @@ export function setupPerformer(api: PluginApi, cfg: z.infer<typeof Config>, cast
       // a close-up of the two: the one speaking, or (when the player speaks) whom they answer
       const partner = s.say !== 'player' ? who : (lastPartner ?? firstPartner(actors))
       // (one of them in a room and the other on the island, after a task done elsewhere: no picture has both)
-      if (!s.wide && partner && together(partner)) {
-        cutscene()?.begin(partner)
-        lastPartner = partner
-      } else if (lastPartner) {
-        cutscene()?.end()
-        lastPartner = null
+      if (s.wide) {
+        // (the close-up goes, and with it what the camera was shown; whom the player talks with stays)
+        if (lastPartner) {
+          cutscene()?.end()
+          shown = null
+        }
+      } else {
+        if (partner && together(partner)) {
+          cutscene()?.begin(partner)
+          lastPartner = partner
+        } else if (lastPartner) {
+          cutscene()?.end()
+          lastPartner = null
+        }
+        const place = s.link ? null : (act.place ?? null)
+        if (place !== shown) cutscene()?.show((shown = place))
       }
-      const place = s.link ? null : (act.place ?? null)
-      if (place !== shown) cutscene()?.show((shown = place))
       let answered = false
       const answer = (goto?: string) => {
         if (answered) return

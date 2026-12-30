@@ -63,8 +63,10 @@ function stage() {
     systems.find((s) => s.id === 'scene')!.run({ dt: seconds, time: 0 })
     await settle()
   }
+  /** Free for long enough: what there is to tell is told. */
+  const tell = () => systems.find((s) => s.id === 'tell')!.run({ dt: 60, time: 0 })
   const holds = () => control.holds.list().map((h) => h.reason)
-  return { g, keys, service, log, settle, frame, holds, dispose: () => disposers.forEach((f) => f()) }
+  return { g, keys, service, log, settle, frame, tell, holds, dispose: () => disposers.forEach((f) => f()) }
 }
 const never: PlayOptions = { tasks: { do: { check: () => false } } }
 
@@ -257,5 +259,44 @@ it('a line said over the wide picture: no close-up, and the one that was on is o
   expect(cut.begin).toHaveBeenCalledTimes(1)
   expect(cut.end).toHaveBeenCalledTimes(1)
   await next()
+  expect(await done).toEqual({ skipped: false, how: 'played' })
+})
+
+it('after a wide line the player answers whom they talked with, and the camera goes back to what is told of', async () => {
+  const s = stage()
+  const cut = { begin: vi.fn(), end: vi.fn(), show: vi.fn(), away: false }
+  s.g.services['cutscene:talk'] = cut
+  s.g.registry('scenes:scripts').register(
+    {
+      id: 'test:answer',
+      cast: { ...CAST, other: CAST.who },
+      steps: [
+        { say: 'other', text: 'Раз' },
+        { say: 'who', text: 'Все сюда', wide: true },
+        { say: 'player', text: 'Два' },
+      ],
+    } as never,
+    'test',
+  )
+  const at = (x: number) => ({ transform: { x, y: 0, z: 5, rotY: 0 } }) as Entity
+  const [who, other] = [at(5), at(6)]
+  for (const e of [who, other]) s.g.entities.add(e as never)
+  const place = { x: 1, y: 0, z: 1, reach: 2, height: 5 }
+  const done = s.service.tell({ topic: 'test', teller: 'who', script: 'test:answer', facts: { place }, stage: () => ({ actors: { who, other } }) })
+  const next = async () => {
+    s.keys.get('player:use')!()
+    await s.settle()
+  }
+  s.tell()
+  await s.settle()
+  expect(cut.show.mock.calls).toEqual([[place]])
+  await next()
+  expect(cut.end).toHaveBeenCalledTimes(1)
+  expect(cut.show.mock.calls).toEqual([[place]])
+  await next()
+  expect(cut.begin.mock.calls).toEqual([[other], [other]])
+  expect(cut.show.mock.calls).toEqual([[place], [place]])
+  await next()
+  await s.frame(1) // (the camera is back)
   expect(await done).toEqual({ skipped: false, how: 'played' })
 })
