@@ -225,6 +225,22 @@ describe('“The island gathers”', () => {
     expect([from('villagers:pugovka'), from('villagers:klever')]).toEqual([1, 1])
   }, 60_000)
 
+  it('lets a friend who wrote and then came back be called too', async () => {
+    const back = 'villagers:pugovka'
+    const g = await gathering(HERE.slice(0, 2), [back])
+    expect(saved(g).guests).toEqual({ [back]: 'writes' })
+    command(g, 'villagers', 'add', back)
+    for (const id of HERE.slice(0, 2)) asks(g, id)[0]![1]()
+    look(g)
+    // they live here again, and have not been asked yet
+    expect(done2(g)).toEqual([])
+    expect(asks(g, back)).toHaveLength(1)
+    asks(g, back)[0]![1]()
+    look(g)
+    expect(done2(g)).toEqual(['lighthouse:f2_invite'])
+    expect(saved(g).guests[back]).toBe('comes')
+  }, 60_000)
+
   it('is not spoken of before its time', async () => {
     const g = await headlessIsland()
     const id = Object.keys(live(g).residents)[0] ?? 'villagers:murka'

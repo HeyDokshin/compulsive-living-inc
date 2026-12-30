@@ -65,13 +65,16 @@ export function setupGuests(api: PluginApi, d: Deps) {
     }
   }
   const invite = (id: string) => {
-    if (d.guests()[id]) return
+    if (d.guests()[id] === 'comes') return
     api.ui.close()
     void answer(id)
     d.put(id, 'comes')
     d.settle()
   }
-  api.hooks.tap('villagers:choices', (list, { id }) => (d.calling() && !d.guests()[id] ? [...list, [`🗼 ${t('lh.invite')}`, () => invite(id)]] : list))
+  // (one who wrote from afar and has come back since is called like the rest)
+  api.hooks.tap('villagers:choices', (list, { id }) =>
+    d.calling() && d.guests()[id] !== 'comes' ? [...list, [`🗼 ${t('lh.invite')}`, () => invite(id)]] : list,
+  )
   // those who come speak of it now and then (content/lighthouse/villagers.lines.json5)
   api.hooks.tap('villagers:flags', (flags, { id }) => (d.guests()[id] === 'comes' ? [...flags, 'lighthouse:comes'] : flags))
 
