@@ -64,6 +64,7 @@ Folders in `src/engine/`, by what they do.
 | `models` | voxel, smooth and skinned models |
 | `materials` | generated surface textures |
 | `fx` | particles |
+| `assets` | reads the game's binary files when they are first needed |
 | `audio` | sounds and music |
 
 **Interface**
@@ -146,6 +147,7 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/size.mjs` | compares build sizes |
 | `tools/e2e-shares.mjs` | shares the browser tests out among GitHub's runners by how long each takes |
 | `tools/untranslated.mjs` | lists Russian text that has no English; `--write` records that there is less of it |
+| `tools/modelBlocks.ts` | puts the 3D models at the end of the one-file game's page, outside its code |
 | `tools/pwa.ts` | icons and offline copy for the installable web app |
 | `tools/icons/` | the logo and the script that makes the app's icons from it |
 | `tools/glbInfo.mjs` | what a 3D model file costs once loaded |

@@ -11,19 +11,18 @@ import {
   type Object3D,
   type SkinnedMesh,
 } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
+import { readGltf } from './gltfFile'
 import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
 import { HANG, addFists, addHandSocket, armStand, palmsOf, spreadArms, trayTurn } from './hands'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
-import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone } from './skinnedTemplate'
+import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone, type Motion } from './skinnedTemplate'
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds } from './skinKinds'
@@ -53,6 +52,8 @@ const HEADS = ['spine005', 'mixamorigHead', 'Head']
  */
 export class SkinnedLibrary {
   private templates = new Map<string, Promise<Template | null>>()
+  /** By file. */
+  private motions = new Map<string, Promise<Motion | null>>()
   private loaded: Template[] = []
   private epoch = 0
   private closed = false
@@ -74,6 +75,7 @@ export class SkinnedLibrary {
     for (const t of this.loaded) disposeTemplate(t)
     this.loaded.length = 0
     this.templates.clear()
+    this.motions.clear()
   }
 
   dispose(): void {
@@ -205,28 +207,54 @@ export class SkinnedLibrary {
     return p
   }
 
+  /** The clips in the file of `id` (its lighter one: `file`) and in its file of walks, steadied and with the root pinned. */
+  private motion(id: string, file?: string): Promise<Motion | null> {
+    const key = file ?? id
+    let p = this.motions.get(key)
+    if (!p) this.motions.set(key, (p = this.loadMotion(id, key)))
+    return p
+  }
+
+  private async loadMotion(id: string, file: string): Promise<Motion | null> {
+    const k = this.models.get(id)?.skinned
+    const url = this.models.get(file)?.url
+    if (!k || !url) return null
+    const { scene, animations } = await readGltf(url, 'motion')
+    const root = rootBone(scene)
+    const clips = new Map<string, AnimationClip>()
+    const loops = [k.clips.idle ?? 'idle', k.clips.walk ?? 'walk', k.clips.run ?? 'run']
+    const take = (clip: AnimationClip, spread: number, loops: boolean) => {
+      for (const track of clip.tracks) {
+        if (root && track.name === `${root.name}.position`) pinRootMotion(track.values)
+        if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, spread, loops)
+      }
+      clips.set(clip.name, clip)
+    }
+    for (const clip of animations) take(clip, clip.name === loops[0] ? STEADY_IDLE : STEADY, loops.includes(clip.name))
+    if (k.walks) {
+      const more = this.models.get(k.walks)?.url
+      if (!more) throw new Error(`no walks "${k.walks}"`)
+      for (const clip of (await readGltf(more, 'motion')).animations) {
+        take(clip, STEADY, true)
+        loops.push(clip.name)
+      }
+    }
+    for (const name of loops.slice(1))
+      for (const track of clips.get(name)?.tracks ?? []) if (THIGH.test(track.name)) track.values = stretchTurns(track.values, k.stride)
+    return { root, clips }
+  }
+
   private async load(id: string, file?: string): Promise<Template | null> {
     const def = this.models.get(id)
     try {
       const url = file ? this.models.get(file)?.url : def?.url
       if (!def?.skinned || !url) throw new Error(`needs \`skinned\` and a .glb \`url\`${file ? ` (of "${file}")` : ''}`)
-      const data = await (await fetch(url)).arrayBuffer()
-      // files come compressed (EXT_meshopt_compression: the decoder's wasm is inline, fine over file://)
-      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '')
-      const scene = gltf.scene
+      // (its clips are read by themselves: whoever borrows them needs no body)
+      const { scene } = await readGltf(url, 'body')
       scene.updateMatrixWorld(true)
       const bounds = new Box3().setFromObject(scene)
       const size = bounds.getSize(new Vector3())
       const root = rootBone(scene)
-      let clips = new Map<string, AnimationClip>()
-      for (const clip of gltf.animations) {
-        if (root) {
-          for (const track of clip.tracks) {
-            if (track.name === `${root.name}.position`) pinRootMotion(track.values)
-          }
-        }
-        clips.set(clip.name, clip)
-      }
       const k = def.skinned
       const coats: NonNullable<Template['coats']> = new Map()
       const plain = createSkinFace(k)
@@ -241,40 +269,19 @@ export class SkinnedLibrary {
         coats.set(m.material, coat)
         src.dispose()
       })
+      const lender = k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned : undefined
+      const from = await this.motion(k.clipsFrom ?? id, k.clipsFrom && file ? lender?.light : file)
+      if (!from) throw new Error(`no clips of "${k.clipsFrom ?? id}"`)
+      const clips = k.clipsFrom ? borrowClips(from, root) : new Map(from.clips)
       let roles = k.clips
-      const loops = [roles.idle ?? 'idle', roles.walk ?? 'walk', roles.run ?? 'run']
-      for (const clip of clips.values()) {
-        const spread = clip.name === loops[0] ? STEADY_IDLE : STEADY
-        for (const track of clip.tracks)
-          if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, spread, loops.includes(clip.name))
-      }
-      if (k.walks) {
-        const more = this.models.get(k.walks)?.url
-        if (!more) throw new Error(`no walks "${k.walks}"`)
-        const file = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await (await fetch(more)).arrayBuffer(), '')
-        for (const clip of file.animations) {
-          for (const track of clip.tracks) {
-            if (root && track.name === `${root.name}.position`) pinRootMotion(track.values)
-            if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, STEADY, true)
-          }
-          clips.set(clip.name, clip)
-          loops.push(clip.name)
-        }
-      }
-      for (const name of loops.slice(1))
-        for (const track of clips.get(name)?.tracks ?? []) if (THIGH.test(track.name)) track.values = stretchTurns(track.values, k.stride)
       if (k.clipsFrom) {
-        const lender = this.models.get(k.clipsFrom)?.skinned
-        const from = await this.template(k.clipsFrom, file ? lender?.light : undefined)
-        if (!from) throw new Error(`no clips of "${k.clipsFrom}"`)
-        clips = borrowClips(from, root)
         const own = Object.entries(roles).filter(([role, clip]) => clips.has(clip) || void log.warn(`model "${id}": no clip "${clip}" for "${role}"`))
-        roles = { ...from.roles, ...Object.fromEntries(own) }
+        roles = { ...lender?.clips, ...Object.fromEntries(own) }
       }
-      const moves = k.moves ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.moves : undefined) ?? {}
+      const moves = k.moves ?? lender?.moves ?? {}
       const hits: Record<string, number> = {}
-      const holding = k.hold ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.hold : undefined) ?? {}
-      const grabbing = k.grab ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.grab : undefined) ?? {}
+      const holding = k.hold ?? lender?.hold ?? {}
+      const grabbing = k.grab ?? lender?.grab ?? {}
       const idle = clips.get(roles.idle ?? 'idle')
       const scale = k.height / Math.max(0.01, size.y)
       const palms = palmsOf(scene, scale)

@@ -38,9 +38,15 @@ export function disposeTemplate(t: Template): void {
   })
 }
 
+/** The clips of a character's file, ready to play, and the bone that carries them about. */
+export interface Motion {
+  root: Bone | null
+  clips: ReadonlyMap<string, AnimationClip>
+}
+
 /** Another character's clips for this one's skeleton: the same turns of the bones, its own proportions. */
-export function borrowClips(from: Template, root: Bone | null): Map<string, AnimationClip> {
-  const hips = rootBone(from.scene)
+export function borrowClips(from: Motion, root: Bone | null): Map<string, AnimationClip> {
+  const hips = from.root
   const out = new Map<string, AnimationClip>()
   for (const [name, clip] of from.clips) {
     const tracks = []

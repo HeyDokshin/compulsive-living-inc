@@ -31,6 +31,27 @@ it('stays as it is when the same models are registered again, and clears when on
   }
 })
 
+it('remembers what the models were without the files themselves: in the game an address is the whole file, tens of megabytes', () => {
+  const models = new Registry('models', ModelDefSchema)
+  const library = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
+  const stringify = vi.spyOn(JSON, 'stringify')
+  try {
+    models.register({ id: 't:file', url: `data:model/gltf-binary;base64,${'A'.repeat(1 << 20)}` } as never, 'content:t')
+    expect(library.refresh(1)).toBe(true)
+    expect(library.refresh(1)).toBe(false)
+    const longest = Math.max(...stringify.mock.results.map((r) => String(r.value).length))
+    expect(longest).toBeGreaterThan(10)
+    expect(longest).toBeLessThan(10_000)
+    // a model that has a file now and had none is another model
+    models.removeOwner('content:t')
+    models.register({ id: 't:file' } as never, 'content:t')
+    expect(library.refresh(1)).toBe(true)
+  } finally {
+    stringify.mockRestore()
+    library.dispose()
+  }
+})
+
 it('the lamps and chimneys of a model are where it has them now', async () => {
   const models = new Registry('models', ModelDefSchema)
   const library = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
