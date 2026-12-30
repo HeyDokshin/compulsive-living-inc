@@ -332,5 +332,23 @@
     "midY": 0.02,
     "skirt": 0.36,
     "loose": 0.4
+  },
+  "bruno": {
+    "src": "incoming/badger-traveller.glb",
+    "scale": 1.9,
+    "hip": 0.44,
+    "neck": 1.12,
+    "armZ": 1.0,
+    "armY": -0.03,
+    "shoulder": 0.3,
+    "wrist": 0.74,
+    "leg": 0.16,
+    "legR": 0.25,
+    "armR": 0.135,
+    "bodyX": 0.41,
+    "spread": 12,
+    "boot": 0.145,
+    "midY": -0.05,
+    "pieces": [["spine.003", -0.45, 0.45, -0.3, 0.7, 0.55, 1.32]]
   }
 }

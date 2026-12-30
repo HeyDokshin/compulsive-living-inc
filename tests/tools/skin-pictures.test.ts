@@ -1,6 +1,6 @@
 /** Characters' pictures made whole: no black ground to bleed in, painted eyes taken off. */
 import { describe, expect, it } from 'vitest'
-import { fillGaps, layFlat, paintOver, placesOf } from '../../tools/models/texels.mjs'
+import { fillGaps, layFlat, lift, paintOver, placesOf } from '../../tools/models/texels.mjs'
 
 /** Two triangles over the left half of the picture: a square from x −1…0, y 0…1 of the front. */
 const half = {
@@ -47,5 +47,42 @@ describe("characters' pictures", () => {
     paintOver(picture, places, [{ x: -0.47, y: 0.48, rx: 0.15, ry: 0.15 }], null)
     expect(picture.data[eye]).toBeGreaterThan(195)
     expect(picture.data[2 * SIZE * 4]).toBe(200)
+  })
+
+  it('a spot with a depth is painted over there only, also behind', () => {
+    const behind = { ...half, position: half.position.map((v, i) => (i % 3 === 2 ? -v : v)) }
+    const places = placesOf(behind, SIZE)
+    const spot = (z: number) => {
+      const picture = red(places)
+      const at = (16 * SIZE + 8) * 4
+      picture.data[at] = 0
+      paintOver(picture, places, [{ x: -0.47, y: 0.48, z, rx: 0.15, ry: 0.15, rz: 0.15 }], null)
+      return picture.data[at]
+    }
+    expect(spot(-1)).toBeGreaterThan(195)
+    expect(spot(-0.5)).toBe(0)
+  })
+
+  it('what is nearly black is lifted to the floor, in its own order and hue, and the bright is left', () => {
+    const places = placesOf(half, SIZE)
+    const picture = red(places)
+    const texel = (x: number, y: number) => (y * SIZE + x) * 4
+    const [black, dark, brown, white, kept] = [texel(8, 6), texel(8, 8), texel(8, 10), texel(8, 12), texel(8, 24)]
+    const paint = (at: number, ...rgb: number[]) => picture.data.set(rgb, at)
+    paint(black, 0, 0, 0)
+    paint(dark, 24, 22, 20)
+    paint(brown, 40, 28, 20)
+    paint(white, 240, 238, 230)
+    paint(kept, 10, 10, 10)
+    lift(picture, places, 0.03, [{ x: places[(kept / 4) * 3]!, y: places[(kept / 4) * 3 + 1]!, rx: 0.02, ry: 0.02 }])
+    const linear = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+    const light = (at: number) => 0.2126 * linear(picture.data[at]!) + 0.7152 * linear(picture.data[at + 1]!) + 0.0722 * linear(picture.data[at + 2]!)
+    expect(light(black)).toBeGreaterThan(0.029)
+    expect(light(dark)).toBeGreaterThan(light(black))
+    expect(light(brown)).toBeGreaterThan(light(dark))
+    expect(light(brown)).toBeLessThan(0.045)
+    expect(picture.data[brown]!).toBeGreaterThan(picture.data[brown + 2]! * 1.4)
+    expect([...picture.data.slice(white, white + 3)]).toEqual([240, 238, 230])
+    expect([...picture.data.slice(kept, kept + 3)]).toEqual([10, 10, 10])
   })
 })

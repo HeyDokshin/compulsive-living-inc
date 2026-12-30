@@ -46,8 +46,8 @@ export interface Actor {
 
 const skinnedIn = (...packs: string[]) =>
   packs.flatMap((p) => repoJson5<{ id: string; skinned?: unknown }[]>(`content/${p}/models.json5`)).filter((m) => m.skinned)
-/** The heroes and the neighbours. */
-export const CAST = skinnedIn('player', 'villagers').map((m) => m.id)
+/** The heroes, the neighbours and the guests of the fairs. */
+export const CAST = skinnedIn('player', 'villagers', 'events').map((m) => m.id)
 /** Every skinned character of the game: with those who keep the shop and bring the hero over. */
 export const EVERYONE = [...CAST, ...skinnedIn('shop', 'onboarding').map((m) => m.id)]
 
@@ -111,7 +111,7 @@ export const handInBody = (a: Actor, side: 'R' | 'L'): number =>
 export async function cast(ids: readonly string[] = CAST, light = false, seed = 1, blending: Partial<Blending> = {}): Promise<Actor[]> {
   vi.stubGlobal('Math', Object.create(Math, { random: { value: mulberry32(seed) } }))
   const defs = new Map<string, ModelDef>()
-  for (const m of skinnedIn('player', 'villagers', 'shop', 'onboarding')) defs.set(m.id, ModelDefSchema.parse(m))
+  for (const m of skinnedIn('player', 'villagers', 'events', 'shop', 'onboarding')) defs.set(m.id, ModelDefSchema.parse(m))
   const file = (id: string) => repoPath(`content/${id.split(':')[0]}/models/${id.split(':')[1]}.glb`)
   vi.stubGlobal('fetch', (url: string) => Promise.resolve({ arrayBuffer: () => Promise.resolve(bare(file(url))) }))
   const get = (id: string) => ({ ...defs.get(id), id, url: id })

@@ -6,6 +6,8 @@
 # characters.json: name → { src, color? (a detailed model to bake the color from), and the joints, in the
 # model's own units with its feet at 0: hip, neck, armZ, armY, shoulder, wrist, leg (x), legR (radius),
 # armR (radius), owner? (the rig's own character: joints stay, clips go into the file), remesh? (a voxel size: build a clean low-poly body from a detailed `src`), thin? (thin out what is behind this y first), spread? (degrees the arms are held off the body), rigid? (boxes that follow one bone),
+# pieces? (boxes too, but of the source's loose pieces, those that lie in one whole: straps over a shoulder stay on the back
+# when the sleeve under them moves), boot? (what is lower than this is all foot; without it, than the ankle),
 # scale? (the source is this many times bigger: the numbers in the weights below are for a character about 1.9 high; the
 # joints are measured after it, see rig_measure.py), raise? (degrees the source's arms hang below the horizontal: they are
 # turned up about the shoulders first, and the joints are those of the raised arms) }
@@ -220,6 +222,30 @@ for img, kind in ((color, 'color'), (normal, 'normal')):
 body.data.materials.clear()
 body.data.materials.append(mat)
 
+# --- loose pieces that follow one bone: told apart now, while every piece is still whole ---
+if C.get('pieces'):
+    P = np.array([v.co for v in body.data.vertices])
+    # (the importer splits a piece along the picture's seams: the same place is the same vertex)
+    place = np.unique(P.round(5), axis=0, return_inverse=True)[1].ravel()
+    ends = place[np.array([tuple(e.vertices) for e in body.data.edges])]
+    piece = np.arange(place.max() + 1)
+    while True:
+        low = np.minimum(piece[ends[:, 0]], piece[ends[:, 1]])
+        was = piece.copy()
+        np.minimum.at(piece, ends[:, 0], low)
+        np.minimum.at(piece, ends[:, 1], low)
+        piece = piece[piece]
+        if (piece == was).all():
+            break
+    of = piece[place]
+    for i, (bone, *box) in enumerate(C['pieces']):
+        lo, hi = np.array(box[0::2]), np.array(box[1::2])
+        out_of = np.unique(of[((P < lo) | (P > hi)).any(axis=1)])
+        mine = np.nonzero(~np.isin(of, out_of))[0]
+        assert len(mine), f'no loose piece in {box}'
+        print('pieces', bone, len(np.unique(of[mine])))
+        body.vertex_groups.new(name=f'piece{i}').add(mine.tolist(), 1.0, 'REPLACE')
+
 # --- triangles ---
 tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
 if tris > target * 1.05:
@@ -236,7 +262,7 @@ if tris > target * 1.05:
         d.vertex_group = 'thin'
     bpy.ops.object.modifier_apply(modifier=d.name)
     if thin:
-        body.vertex_groups.clear()
+        body.vertex_groups.remove(back)
 print('tris', tris, '->', sum(len(p.vertices) - 2 for p in body.data.polygons))
 
 # --- joints ---
@@ -327,7 +353,7 @@ for side, s, share in (('L', 1, side_l), ('R', -1, 1 - side_l)):
     k = rest * Lg * share
     hold = loose + (1 - loose) * near
     shin = 1 - ss(z, knee - 0.05, knee + 0.05)
-    foot = 1 - ss(z, ankle - 0.04, ankle + 0.04)
+    foot = 1 - (ss(z, C['boot'] - 0.02, C['boot'] + 0.02) if 'boot' in C else ss(z, ankle - 0.04, ankle + 0.04))
     W[f'thigh.{side}'] += k * hold * (1 - shin * near)
     W[f'shin.{side}'] += k * hold * shin * near * (1 - foot)
     W[f'foot.{side}'] += k * hold * shin * near * foot
@@ -342,6 +368,13 @@ for side, s, share in (('L', 1, side_l), ('R', -1, 1 - side_l)):
 for bone, x0, x1, y0, y1, z0, z1 in C.get('rigid', []):
     e = 0.03
     q = ss(x, x0 - e, x0 + e) * (1 - ss(x, x1 - e, x1 + e)) * ss(y, y0 - e, y0 + e) * (1 - ss(y, y1 - e, y1 + e)) * ss(z, z0 - e, z0 + e) * (1 - ss(z, z1 - e, z1 + e))
+    for n in W:
+        W[n] *= 1 - q
+    W[bone] += q
+for i, (bone, *_) in enumerate(C.get('pieces', [])):
+    group = body.vertex_groups[f'piece{i}']
+    q = np.array([any(g.group == group.index and g.weight > 0.5 for g in v.groups) for v in body.data.vertices], float)
+    body.vertex_groups.remove(group)
     for n in W:
         W[n] *= 1 - q
     W[bone] += q

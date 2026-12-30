@@ -1,6 +1,6 @@
 // Characters' pictures texel by texel (for skin_pictures.mjs): where each lies on the body, gaps filled, marks painted over.
 /** @typedef {{ size: number, data: any }} Picture RGBA, a byte each */
-/** @typedef {{ x: number, y: number, rx: number, ry: number }} Mark */
+/** On the front of the character, or, with a depth, so deep at that place only. @typedef {{ x: number, y: number, rx: number, ry: number, z?: number, rz?: number }} Mark */
 
 /** How far past a piece's edge (texels) its own color is kept before the pieces around are mixed. */
 const RIM = 2
@@ -118,7 +118,16 @@ export function fillGaps({ size, data }, covered) {
 }
 
 /**
- * Paint over what is inside `marks` on the front: with the colors around it (`flat` null) or with one (a relief laid flat).
+ * How far off the middle of a mark a place is, in its sizes (1: its edge); a mark without a depth is only on the front.
+ * @param {Mark} mark @param {number} x @param {number} y @param {number} z
+ */
+function offMark({ x: mx, y: my, rx, ry, z: mz, rz = 1 }, x, y, z) {
+  if (mz === undefined) return z > 0 ? Math.hypot((x - mx) / rx, (y - my) / ry) : Infinity
+  return Math.hypot((x - mx) / rx, (y - my) / ry, (z - mz) / rz)
+}
+
+/**
+ * Paint over what is inside `marks`: with the colors around it (`flat` null) or with one (a relief laid flat).
  * @param {Picture} picture
  * @param {any} places from `placesOf`
  * @param {readonly Mark[]} marks
@@ -128,24 +137,23 @@ export function paintOver({ data }, places, marks, flat) {
   for (const mark of marks) {
     /** @type {number[]} */
     const inside = []
-    /** @type {{ x: number, y: number, c: any }[]} */
+    /** @type {{ x: number, y: number, z: number, c: any }[]} */
     const around = []
     for (let i = 0; i * 3 < places.length; i++) {
       const [x, y, z] = [places[i * 3], places[i * 3 + 1], places[i * 3 + 2]]
-      if (!(z > 0)) continue
-      const r = Math.hypot((x - mark.x) / mark.rx, (y - mark.y) / mark.ry)
+      const r = offMark(mark, x, y, z)
       if (r < 1) inside.push(i)
-      else if (r < 1.25) around.push({ x, y, c: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] })
+      else if (r < 1.25) around.push({ x, y, z: mark.z === undefined ? 0 : z, c: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] })
     }
     const step = Math.max(1, Math.floor(around.length / 400))
     const ring = around.filter((_, k) => k % step === 0)
     for (const i of inside) {
-      const [x, y] = [places[i * 3], places[i * 3 + 1]]
+      const [x, y, z] = [places[i * 3], places[i * 3 + 1], mark.z === undefined ? 0 : places[i * 3 + 2]]
       /** @type {any} */
       const sum = [0, 0, 0]
       let all = 0
       for (const p of ring) {
-        const w = 1 / ((p.x - x) ** 2 + (p.y - y) ** 2 + 1e-6) ** 1.5
+        const w = 1 / ((p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 + 1e-6) ** 1.5
         for (let k = 0; k < 3; k++) sum[k] += p.c[k] * w
         all += w
       }
@@ -160,4 +168,34 @@ export function paintOver({ data }, places, marks, flat) {
  */
 export function layFlat({ data }) {
   for (let i = 0; i < data.length; i += 4) if (data[i + 2] < 128) data.set([128, 128, 255], i)
+}
+
+/** Light of a byte of a picture, and back. @param {number} v */
+const linear = (v) => (v <= 10.31475 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+/** @param {number} v */
+const byte = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)
+/** So many times brighter at most by its own colour (nearly black has none, only noise): the rest is grey. */
+const OWN = 1.5
+
+/**
+ * Nearly black takes no light, so no form shows on it: it is raised to `floor` (linear brightness), the darker the more,
+ * and what is brighter hardly changes. Not inside `keep`.
+ * @param {Picture} picture
+ * @param {any} places from `placesOf`
+ * @param {number} floor
+ * @param {readonly Mark[]} keep
+ */
+export function lift({ data }, places, floor, keep) {
+  for (let i = 0; i * 3 < places.length; i++) {
+    const [x, y, z] = [places[i * 3], places[i * 3 + 1], places[i * 3 + 2]]
+    if (Number.isNaN(x) || keep.some((mark) => offMark(mark, x, y, z) < 1)) continue
+    const [r, g, b] = [linear(data[i * 4]), linear(data[i * 4 + 1]), linear(data[i * 4 + 2])]
+    const light = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    const lit = Math.hypot(light, floor)
+    const times = Math.min(OWN, lit / Math.max(light, 1e-6))
+    const grey = lit - light * times
+    data[i * 4] = byte(r * times + grey)
+    data[i * 4 + 1] = byte(g * times + grey)
+    data[i * 4 + 2] = byte(b * times + grey)
+  }
 }
