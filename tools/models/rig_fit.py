@@ -8,6 +8,10 @@
 # armR (radius), owner? (the rig's own character: joints stay, clips go into the file), remesh? (a voxel size: build a clean low-poly body from a detailed `src`), thin? (thin out what is behind this y first), spread? (degrees the arms are held off the body), rigid? (boxes that follow one bone),
 # pieces? (boxes too, but of the source's loose pieces, those that lie in one whole: straps over a shoulder stay on the back
 # when the sleeve under them moves), boot? (what is lower than this is all foot; without it, than the ankle),
+# ankle? (how high the foot's joint is: near the top of a stiff boot, so that its cuff stays round the leg when the heel
+# goes up; without it, at 0.22 of the hip), armpit? (under the arm's axis a sleeve begins this far from the middle, and what
+# is nearer is the body's side, for one wider than `shoulder`), keep? (boxes whose corners are not thinned out: where the
+# picture has a seam across a pattern; not with `thin`),
 # scale? (the source is this many times bigger: the numbers in the weights below are for a character about 1.9 high; the
 # joints are measured after it, see rig_measure.py), raise? (degrees the source's arms hang below the horizontal: they are
 # turned up about the shoulders first, and the joints are those of the raised arms), heal? (join the source's sides along
@@ -60,7 +64,11 @@ def head_share(ax, z):
 def arm_share(ax, y, z):
     """How much of a vertex is arm: past the shoulder and close to the arm's axis."""
     off = np.hypot(z - arm_z, (y - arm_y) * C.get('armFlat', 0.8))
-    A = ss(ax, sx - 0.07, sx + 0.07) * (1 - ss(off, ar, ar * 1.35))
+    root = sx
+    if 'armpit' in C:
+        # under the arm the body is wider than the shoulder joint is out: its side stays on the spine
+        root = sx + (C['armpit'] - sx) * ss(arm_z - z, ar * -0.5, ar * 0.3)
+    A = ss(ax, root - 0.07, root + 0.07) * (1 - ss(off, ar, ar * 1.35))
     # past the body's edge everything at arm height is arm (hands may drift off the axis)
     A = np.maximum(A, ss(ax, C['bodyX'], C['bodyX'] + 0.04) * (1 - ss(np.abs(z - arm_z), ar, ar * 1.2)) * (1 - ss(y, arm_y + ar, arm_y + ar * 1.3)))
     return A * (1 - head_share(ax, z))
@@ -277,6 +285,16 @@ if tris > target * 1.05:
     bpy.context.view_layer.objects.active = body
     d = body.modifiers.new('dec', 'DECIMATE')
     d.ratio = target / tris
+    keep = C.get('keep')
+    if keep:
+        # the corners in these boxes stay as they are: across a seam the picture would jump where one is taken away
+        P = np.array([v.co for v in body.data.vertices])
+        others = body.vertex_groups.new(name='others')
+        kept = np.zeros(len(P), bool)
+        for x0, x1, y0, y1, z0, z1 in keep:
+            kept |= ((P >= (x0, y0, z0)) & (P <= (x1, y1, z1))).all(axis=1)
+        others.add(np.nonzero(~kept)[0].tolist(), 1.0, 'REPLACE')
+        d.vertex_group = 'others'
     thin = 'thin' in C and target > 20000
     if thin:
         # thin out the back (quills) and leave the face as it is: y past this, the whole budget's worth
@@ -284,6 +302,8 @@ if tris > target * 1.05:
         back.add([v.index for v in body.data.vertices if v.co.y > C['thin']], 1.0, 'REPLACE')
         d.vertex_group = 'thin'
     bpy.ops.object.modifier_apply(modifier=d.name)
+    if keep:
+        body.vertex_groups.remove(body.vertex_groups['others'])
     if thin:
         body.vertex_groups.remove(back)
 print('tris', tris, '->', sum(len(p.vertices) - 2 for p in body.data.polygons))
@@ -291,6 +311,10 @@ print('tris', tris, '->', sum(len(p.vertices) - 2 for p in body.data.polygons))
 # --- joints ---
 elbow = sx + (wx - sx) * 0.48
 knee, ankle = hip * 0.55, hip * 0.22
+if 'ankle' in C:
+    # (the knee keeps its place between the hip and the ankle)
+    ankle = C['ankle']
+    knee = ankle + (hip - ankle) * 0.42
 chest = arm_z - 0.04
 mid = C.get('midY', 0.0)
 J = {
