@@ -415,7 +415,7 @@ export class Renderer {
     this.entityRenderer.pointsPerBlock = ppb / this.renderer.getPixelRatio()
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
-    this.library.updateFur(ppb / 12)
+    this.library.updateFur(ppb / 12, ctx.dt)
     this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
     this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)
     this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom, ctx.dt)

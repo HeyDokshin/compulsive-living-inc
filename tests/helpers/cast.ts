@@ -33,6 +33,8 @@ function bare(path: string): ArrayBuffer {
 
 export interface Actor {
   id: string
+  /** Where it came from (shared by the whole cast). */
+  lib: SkinnedLibrary
   view: Object3D
   anim: SkinnedAnim
   skin: SkinnedMesh
@@ -140,6 +142,7 @@ export async function cast(ids: readonly string[] = CAST, light = false, seed = 
     view.traverse((o) => void ((o as Bone).isBone && bones.push(o as Bone)))
     actors.push({
       id,
+      lib,
       view,
       anim,
       skin: mesh,

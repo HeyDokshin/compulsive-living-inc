@@ -152,6 +152,8 @@ export class Anim implements SkinnedAnim {
   private saved = 0
   private own: readonly Material[] = []
   disposed = false
+  /** Gives back the file its body is of: once, when it goes. */
+  letGo: (() => void) | null = null
   names: readonly string[] = []
 
   constructor(private blending: Blending) {}
@@ -178,6 +180,8 @@ export class Anim implements SkinnedAnim {
 
   dispose(): void {
     this.disposed = true
+    this.letGo?.()
+    this.letGo = null
     this.feet = null
     if (this.mixer) {
       this.mixer.stopAllAction()

@@ -1,0 +1,67 @@
+/** What is loaded once for everyone who shows it and is heavy to keep: freed some time after the last of them. */
+
+interface Kept<T> {
+  readonly key: string
+  readonly coming: Promise<T | null>
+  /** Null: still on its way, or there is no such thing. */
+  thing: T | null
+  users: number
+  /** Seconds nobody has used it. */
+  idle: number
+}
+
+/**
+ * Who takes a thing is its user from that moment on, whether it is there already or not, until they give it back:
+ * once for each time it was taken.
+ */
+export class Shelf<T> {
+  private readonly kept: Kept<T>[] = []
+
+  constructor(private readonly free: (thing: T) => void) {}
+
+  /** The thing of this name, loaded if it isn't here. One that can't be had is not asked for again until `clear`. */
+  take(key: string, load: () => Promise<T | null>): Promise<T | null> {
+    let k = this.find(key)
+    if (!k) this.kept.push((k = this.bring(key, load)))
+    k.users++
+    return k.coming
+  }
+
+  giveBack(key: string): void {
+    const k = this.find(key)
+    if (!k || k.users === 0) return
+    k.users--
+    k.idle = 0
+  }
+
+  /** Every so often, `dt` seconds after the last time: frees what nobody has used for `keep` seconds (0: nothing ever). */
+  tidy(dt: number, keep: number): void {
+    if (keep <= 0) return
+    for (let i = this.kept.length - 1; i >= 0; i--) {
+      const k = this.kept[i]!
+      if (k.users > 0 || !k.thing || (k.idle += dt) < keep) continue
+      this.kept.splice(i, 1)
+      this.free(k.thing)
+    }
+  }
+
+  /** Frees everything, used or not; what is still on its way, as soon as it comes. */
+  clear(): void {
+    for (const { thing } of this.kept.splice(0)) if (thing) this.free(thing)
+  }
+
+  private find(key: string): Kept<T> | undefined {
+    return this.kept.find((k) => k.key === key)
+  }
+
+  private bring(key: string, load: () => Promise<T | null>): Kept<T> {
+    const coming = load().then((thing) => {
+      if (this.kept.includes(k)) return (k.thing = thing)
+      // (cleared meanwhile: this one is nobody's to free later)
+      if (thing) this.free(thing)
+      return null
+    })
+    const k: Kept<T> = { key, coming, thing: null, users: 0, idle: 0 }
+    return k
+  }
+}

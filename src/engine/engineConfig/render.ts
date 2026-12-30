@@ -384,6 +384,8 @@ export const renderConfig = z
         fabric: z.boolean().default(true),
         /** Skinned characters drawn from their lighter files (`skinned.light`), where they have one. */
         light: z.boolean().default(false),
+        /** Seconds a skinned character's file stays in memory with nobody showing it (it is read again for whoever comes back); 0: for ever. */
+        keep: z.number().min(0).max(3600).default(180).meta({ label: 'unused files kept (s)', step: 10 }),
         /** Skinned characters: seconds one animation takes to blend into another… */
         blend: z.number().min(0).max(1).default(0.26).meta({ label: 'animation blend (s)', step: 0.02 }),
         /** …and their gait to catch up with a change of speed. */

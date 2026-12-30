@@ -367,8 +367,12 @@ export class ModelLibrary {
     return this.round.currentFurShells
   }
 
-  /** Once a frame: how many fur shells to draw for this many screen pixels per voxel (see `RoundParts.updateFur`). */
-  updateFur(pixelsPerVoxel: number): void {
+  /**
+   * Once a frame: how many fur shells to draw for this many screen pixels per voxel (see `RoundParts.updateFur`).
+   * `dt`: seconds since the last one; characters nobody shows leave memory by them.
+   */
+  updateFur(pixelsPerVoxel: number, dt = 0): void {
+    this.skinned.tidy(dt)
     this.round.updateFur(pixelsPerVoxel)
     const l = this.look
     furAt(this.skinned.fur, pixelsPerVoxel, l.fur ? l.maxShells * l.skinShells : 0, l.skinFurFrom, l.skinFurFull)

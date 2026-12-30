@@ -1,0 +1,308 @@
+/** A character's file leaves memory some time after the last one who wears it, and comes back with the next. */
+import { BufferGeometry, Mesh, MeshStandardMaterial, Quaternion, Scene, Texture, type Object3D } from 'three'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
+import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
+import { Shelf } from '../../../src/engine/models/skinnedShelf'
+import { LAYS, type SkinnedAnim } from '../../../src/engine/models/skinnedTypes'
+import { Registry } from '../../../src/engine/registry/Registry'
+import { disposeView } from '../../../src/engine/render/disposeView'
+import { applyCharacterLook } from '../../../src/engine/render/look'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { cast } from '../../helpers/cast'
+
+/** Lets what was promised so far come true. */
+const settle = () => new Promise((done) => setTimeout(done))
+
+describe('a shelf', () => {
+  /** A shelf of names, each file with a number of its own; it comes when the test says so, or at once. */
+  function shelf() {
+    const freed: string[] = []
+    const arrive: Array<(thing: string | null) => void> = []
+    let files = 0
+    const at = new Shelf<string>((thing) => void freed.push(thing))
+    const load = vi.fn(() => Promise.resolve(`file ${++files}` as string | null))
+    const slow = vi.fn(() => new Promise<string | null>((done) => arrive.push(done)))
+    return { at, freed, arrive, load, slow }
+  }
+
+  it('frees what nobody has used for so long', async () => {
+    const { at, freed, load } = shelf()
+    await at.take('a', load)
+    at.giveBack('a')
+    at.tidy(100, 180)
+    expect(freed).toEqual([])
+    at.tidy(81, 180)
+    at.tidy(999, 180)
+    expect(freed).toEqual(['file 1'])
+  })
+
+  it('keeps what is on stage, however long', async () => {
+    const { at, freed, load } = shelf()
+    await at.take('a', load)
+    await at.take('a', load)
+    at.giveBack('a')
+    at.tidy(999, 180)
+    expect(freed).toEqual([])
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts who asked before the file came', async () => {
+    const { at, freed, arrive, slow } = shelf()
+    const here = at.take('a', slow)
+    at.tidy(999, 180)
+    arrive[0]!('file')
+    expect(await here).toBe('file')
+    at.tidy(999, 180)
+    expect(freed).toEqual([])
+  })
+
+  it('counts the time from when it was last put back', async () => {
+    const { at, freed, load } = shelf()
+    for (let i = 0; i < 3; i++) {
+      await at.take('a', load)
+      at.giveBack('a')
+      at.tidy(100, 180)
+    }
+    expect(freed).toEqual([])
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('a file whose only one left before it came is there, and goes in its time', async () => {
+    const { at, freed, arrive, slow } = shelf()
+    void at.take('a', slow)
+    at.giveBack('a')
+    at.tidy(999, 180)
+    arrive[0]!('file')
+    await settle()
+    at.tidy(100, 180)
+    expect(freed).toEqual([])
+    at.tidy(100, 180)
+    expect(freed).toEqual(['file'])
+  })
+
+  it('reads the file again for whoever comes back', async () => {
+    const { at, load } = shelf()
+    await at.take('a', load)
+    at.giveBack('a')
+    at.tidy(181, 180)
+    expect(await at.take('a', load)).toBe('file 2')
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps everything for ever when told to', async () => {
+    const { at, freed, load } = shelf()
+    await at.take('a', load)
+    at.giveBack('a')
+    at.tidy(1e9, 0)
+    expect(freed).toEqual([])
+  })
+
+  it('does not read a broken file over and over, and has nothing to free of it', async () => {
+    const { at, freed } = shelf()
+    const broken = vi.fn(() => Promise.resolve(null))
+    expect(await at.take('a', broken)).toBeNull()
+    at.giveBack('a')
+    at.tidy(999, 180)
+    expect(await at.take('a', broken)).toBeNull()
+    expect(broken).toHaveBeenCalledTimes(1)
+    expect(freed).toEqual([])
+    // (until all is read anew)
+    at.clear()
+    await at.take('a', broken)
+    expect(broken).toHaveBeenCalledTimes(2)
+  })
+
+  it('cleared, it frees everything once, and what was on its way as it comes', async () => {
+    const { at, freed, arrive, load, slow } = shelf()
+    await at.take('a', load)
+    const late = at.take('b', slow)
+    at.clear()
+    expect(freed).toEqual(['file 1'])
+    arrive[0]!('late')
+    expect(await late).toBeNull()
+    at.giveBack('a')
+    at.tidy(999, 180)
+    expect(freed).toEqual(['file 1', 'late'])
+  })
+})
+
+describe('characters and their files', () => {
+  const open: ModelLibrary[] = []
+  afterEach(() => {
+    for (const lib of open.splice(0)) lib.dispose()
+    vi.unstubAllGlobals()
+  })
+
+  /** A library whose files are made here: `files` are those read so far, `freed` those whose picture is freed. */
+  function library(slow = false) {
+    const models = new Registry('models', ModelDefSchema)
+    for (const id of ['t:cat', 't:dog']) {
+      models.register({ id, url: id, skinned: { height: 1, clips: {}, light: `${id}_light` } } as never, 't')
+      models.register({ id: `${id}_light`, url: `${id}_light` } as never, 't')
+    }
+    const lib = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
+    const files: string[] = []
+    const freed: string[] = []
+    const arrive: Array<() => void> = []
+    const load = async (id: string, file?: string) => {
+      const name = `${file ?? id} ${files.length + 1}`
+      files.push(name)
+      if (slow) await new Promise<void>((done) => arrive.push(done))
+      const map = new Texture()
+      map.addEventListener('dispose', () => void freed.push(name))
+      const scene = new Scene()
+      scene.add(new Mesh(new BufferGeometry(), new MeshStandardMaterial({ map })))
+      const lays = Object.fromEntries(LAYS.map((lay) => [lay, []]))
+      return { scene, scale: 1, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }
+    }
+    Object.assign(lib.skinned, { load })
+    open.push(lib)
+    /** So many seconds of pictures. */
+    const wait = (seconds: number) => lib.updateFur(1, seconds)
+    return { lib, files, freed, arrive, wait }
+  }
+  const shown = (view: Object3D) => expect.poll(() => view.children.length).toBe(1)
+
+  it('the file goes three minutes after the last of them, and one who comes back has a body', async () => {
+    const { lib, files, freed, wait } = library()
+    const [one, other] = [lib.skinned.create('t:cat'), lib.skinned.create('t:cat')]
+    await Promise.all([one, other].map(shown))
+    disposeView(one)
+    wait(999)
+    expect(freed).toEqual([])
+    disposeView(other)
+    wait(179)
+    expect(freed).toEqual([])
+    wait(2)
+    expect(freed).toEqual(['t:cat 1'])
+    await shown(lib.skinned.create('t:cat'))
+    expect(files).toEqual(['t:cat 1', 't:cat 2'])
+  })
+
+  it('one let go twice is still one: the other keeps the file', async () => {
+    const { lib, freed, wait } = library()
+    const [one, other] = [lib.skinned.create('t:cat'), lib.skinned.create('t:cat')]
+    await shown(other)
+    ;(one.userData.skinned as SkinnedAnim).dispose()
+    disposeView(one)
+    wait(999)
+    expect(freed).toEqual([])
+    disposeView(other)
+    wait(999)
+    expect(freed).toEqual(['t:cat 1'])
+  })
+
+  it('one let go before the file came gives it back once', async () => {
+    const { lib, freed, arrive, wait } = library(true)
+    const [gone, stays] = [lib.skinned.create('t:cat'), lib.skinned.create('t:cat')]
+    disposeView(gone)
+    arrive[0]!()
+    await shown(stays)
+    disposeView(gone)
+    wait(999)
+    expect(freed).toEqual([])
+    expect(gone.children).toHaveLength(0)
+  })
+
+  it('the light file and the full one are counted apart', async () => {
+    const { lib, freed, wait } = library()
+    const full = lib.skinned.create('t:cat')
+    await shown(full)
+    lib.skinned.light = true
+    const light = lib.skinned.create('t:cat')
+    await shown(light)
+    disposeView(full)
+    wait(999)
+    expect(freed).toEqual(['t:cat 1'])
+    disposeView(light)
+    wait(999)
+    expect(freed).toEqual(['t:cat 1', 't:cat_light 2'])
+  })
+
+  it('views of before the content was read again give nothing back of the new file', async () => {
+    const { lib, freed, wait } = library()
+    const old = lib.skinned.create('t:cat')
+    await shown(old)
+    lib.clear()
+    expect(freed).toEqual(['t:cat 1'])
+    // (a portrait asks before the old views are taken down)
+    const portrait = lib.skinned.create('t:cat')
+    await shown(portrait)
+    disposeView(old)
+    wait(999)
+    expect(freed).toEqual(['t:cat 1'])
+    disposeView(portrait)
+    wait(999)
+    expect(freed).toEqual(['t:cat 1', 't:cat 2'])
+  })
+
+  it('one who waited through the content being read again uses the new file, once', async () => {
+    const { lib, files, freed, arrive, wait } = library(true)
+    const view = lib.skinned.create('t:cat')
+    lib.clear()
+    arrive[0]!()
+    await expect.poll(() => files.length).toBe(2)
+    arrive[1]!()
+    await shown(view)
+    wait(999)
+    expect(freed).toEqual(['t:cat 1'])
+    disposeView(view)
+    wait(999)
+    expect(freed).toEqual(['t:cat 1', 't:cat 2'])
+  })
+
+  it('how long is a setting', async () => {
+    const { lib, freed, wait } = library()
+    const render = (keep?: number) => EngineConfigSchema.parse({ render: { characters: { keep } } }).render
+    expect(render().characters.keep).toBe(180)
+    const look = (keep: number) => applyCharacterLook(lib.uniforms, lib, { batches: {} } as never, render(keep))
+    const view = lib.skinned.create('t:cat')
+    await shown(view)
+    disposeView(view)
+    const was = look(0)
+    wait(1e6)
+    expect(freed).toEqual([])
+    // (and changing it builds nobody anew)
+    expect(look(10)).toBe(was)
+    wait(11)
+    expect(freed).toEqual(['t:cat 1'])
+  })
+})
+
+it('a real character whose file was read again stands and walks as before: its clips, kept meanwhile, are not worked over twice', async () => {
+  try {
+    const [first] = await cast(['events:bruno'])
+    const { lib } = first!
+    // (everyone stands in a moment of their own by chance: here in the same one. While a file loads chance is
+    // chance: the clips get their ids by it)
+    const chance = Math.random
+    let same = false
+    vi.stubGlobal('Math', Object.create(Math, { random: { value: () => (same ? 0.5 : chance()) } }))
+    const walk = async () => {
+      same = true
+      const view = lib.create('events:bruno')
+      same = false
+      await vi.waitFor(() => expect(view.children.length).toBe(1), 20_000)
+      same = true
+      const anim = view.userData.skinned as SkinnedAnim
+      anim.gait(1, 1)
+      for (let i = 0; i < 90; i++) anim.update(1 / 60)
+      view.updateMatrixWorld(true)
+      const pose = ['footL', 'footR', 'handR'].flatMap((bone) => view.getObjectByName(bone)!.matrixWorld.toArray())
+      disposeView(view)
+      same = false
+      return { names: [...anim.names], pose: pose.map((x) => +x.toFixed(4)) }
+    }
+    const before = await walk()
+    const freed = vi.fn()
+    first!.skin.geometry.addEventListener('dispose', freed)
+    disposeView(first!.view)
+    lib.tidy(181)
+    expect(freed).toHaveBeenCalledTimes(1)
+    expect(await walk()).toEqual(before)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

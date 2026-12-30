@@ -22,6 +22,7 @@ import { buildMove, overlays, standing } from './moves'
 import { HANG, addFists, addHandSocket, armStand, palmsOf, spreadArms, trayTurn } from './hands'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
+import { Shelf } from './skinnedShelf'
 import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone, type Motion } from './skinnedTemplate'
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
@@ -51,10 +52,10 @@ const HEADS = ['spine005', 'mixamorigHead', 'Head']
  * The file loads asynchronously; the view is an empty group until it is ready.
  */
 export class SkinnedLibrary {
-  private templates = new Map<string, Promise<Template | null>>()
-  /** By file. */
+  /** By character, and `character|file` for its lighter one. */
+  private readonly templates = new Shelf<Template>(disposeTemplate)
+  /** By file. They stay: they are small beside the bodies, and others borrow them. */
   private motions = new Map<string, Promise<Motion | null>>()
-  private loaded: Template[] = []
   private epoch = 0
   private closed = false
   private readonly eyes = new Set<EyeSlot>()
@@ -62,6 +63,8 @@ export class SkinnedLibrary {
   readonly fur: FurNow = { layers: 0, grown: 0 }
   /** Draw characters from their lighter files (low graphics). */
   light = false
+  /** Seconds a character's file stays in memory with nobody showing it (0: for ever). */
+  keep = 180
   /** Shared by every character. */
   readonly blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 0.6, breath: 1.4, breathEvery: 4, lean: 5, glance: 12, sway: 1.6, soft: 1 }
 
@@ -72,8 +75,6 @@ export class SkinnedLibrary {
 
   clear(): void {
     this.epoch++
-    for (const t of this.loaded) disposeTemplate(t)
-    this.loaded.length = 0
     this.templates.clear()
     this.motions.clear()
   }
@@ -81,6 +82,11 @@ export class SkinnedLibrary {
   dispose(): void {
     this.closed = true
     this.clear()
+  }
+
+  /** Once a frame: the files nobody has shown for long leave memory (whoever comes back has theirs read again). */
+  tidy(dt: number): void {
+    this.templates.tidy(dt, this.keep)
   }
 
   /** Does this id name a skinned model? */
@@ -113,8 +119,12 @@ export class SkinnedLibrary {
   /** Put the character into its view once its file is there. */
   private fill(id: string, group: Group, anim: Anim, part?: (slot: string) => Object3D | undefined): void {
     const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
+    const key = lighter ? `${id}|${lighter}` : id
     const epoch = this.epoch
-    void this.template(id, lighter).then((t) => {
+    // (what was taken before the models were dropped went with them: the new file of that name has users of its own)
+    anim.letGo = () => void (epoch === this.epoch && this.templates.giveBack(key))
+    const coming = this.templates.take(key, () => this.load(id, lighter))
+    void coming.then((t) => {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
       if (epoch !== this.epoch) return this.fill(id, group, anim, part)
@@ -186,27 +196,6 @@ export class SkinnedLibrary {
     })
   }
 
-  /** The character `id`, from the file of model `file` (its lighter one) or its own. */
-  private template(id: string, file?: string): Promise<Template | null> {
-    const key = file ? `${id}|${file}` : id
-    let p = this.templates.get(key)
-    if (!p) {
-      const epoch = this.epoch
-      p = this.load(id, file).then((t) => {
-        if (t && epoch !== this.epoch) {
-          // (the content was read again meanwhile: this one is nobody's to free later. Whoever still wants the
-          // character has asked again by now, and gets that one; nothing more is read for a view that is gone)
-          disposeTemplate(t)
-          return this.templates.get(key) ?? null
-        }
-        if (t) this.loaded.push(t)
-        return t
-      })
-      this.templates.set(key, p)
-    }
-    return p
-  }
-
   /** The clips in the file of `id` (its lighter one: `file`) and in its file of walks, steadied and with the root pinned. */
   private motion(id: string, file?: string): Promise<Motion | null> {
     const key = file ?? id
@@ -244,6 +233,7 @@ export class SkinnedLibrary {
     return { root, clips }
   }
 
+  /** The character `id`, from the file of model `file` (its lighter one) or its own. */
   private async load(id: string, file?: string): Promise<Template | null> {
     const def = this.models.get(id)
     try {
