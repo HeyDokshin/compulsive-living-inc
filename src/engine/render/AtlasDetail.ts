@@ -63,7 +63,7 @@ export class AtlasDetail {
     const u = this.uniforms.detail
     u.uDetail.value = u.uDetailPrev.value = null
     u.uDetailW.value = u.uDetailPrevW.value = 0
-    this.shown = TILE
+    this.shown = this.target = TILE
   }
 
   dispose(): void {

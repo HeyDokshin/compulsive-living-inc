@@ -198,8 +198,14 @@ export class Registry<T extends RegistryEntry> {
   }
 
   unregister(id: string): void {
-    if (!this.base.delete(id)) return
-    for (const ids of this.tags.values()) ids.delete(id)
+    const owner = this.base.get(id)?.owner
+    if (owner === undefined) return
+    this.base.delete(id)
+    // (what others have put into their tags stays: the entry comes back with its plugin)
+    for (const ids of this.tags.values()) {
+      const owners = ids.get(id)
+      if (owners?.delete(owner) && !owners.size) ids.delete(id)
+    }
     this.invalidate(id, 'unregister')
   }
 

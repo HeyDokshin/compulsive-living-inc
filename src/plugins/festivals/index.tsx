@@ -15,6 +15,7 @@
  * finished one stays finished, and a reward that found the pockets full waits until there is room.
  */
 import { definePlugin, signal, t, z, type Entity, type Services, type Signal } from '@sdk'
+import { capital } from '@shared/lettering'
 import { savedNews } from '@shared/savedNews'
 import { playTune } from '@shared/tune'
 import { activities } from './activities'
@@ -244,7 +245,9 @@ export default definePlugin({
           const l = def.parts[part].letter
           if (!l || !partDone(orderOf(def.id), part, s.done) || !api.time.claim(claimKey(def, s.year, `${part}:letter`))) continue
           const gift = l.gift && items.has(l.gift.item) ? l.gift : undefined
-          api.services.find('mail:box')?.send({ from: t(l.from), text: t(l.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
+          api.services
+            .find('mail:box')
+            ?.send({ from: t(l.from), text: capital(t(l.text, { player: api.session.player || t('друг') })), ...(gift ? { gift } : {}) })
         }
       }
     }

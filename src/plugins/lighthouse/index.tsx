@@ -13,6 +13,7 @@
  */
 import { lighthouseSite, Site } from './site'
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type PluginApi, type Signal, type ui } from '@sdk'
+import { capital } from '@shared/lettering'
 import { playTune } from '@shared/tune'
 import { atlasWindow } from './atlas'
 import {
@@ -249,7 +250,9 @@ export default definePlugin({
           give(ch.reward)
           if (ch.letter && api.services.find('mail:box')) {
             const gift = ch.letter.gift && items.has(ch.letter.gift.item) ? ch.letter.gift : undefined
-            api.services.find('mail:box')?.send({ from: t(ch.letter.from), text: t(ch.letter.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
+            api.services
+              .find('mail:box')
+              ?.send({ from: t(ch.letter.from), text: capital(t(ch.letter.text, { player: api.session.player || t('друг') })), ...(gift ? { gift } : {}) })
           }
           api.events.emit('lighthouse:chapter', { id: ch.id })
           api.ui.notify(t('lh.chapter.done', { title: t(ch.title) }), { icon: '📜' })

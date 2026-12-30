@@ -1,3 +1,5 @@
+import { t } from '../i18n/i18n'
+import './strings'
 import JSON5 from 'json5'
 import { z } from 'zod'
 import { SDK_VERSION, MIN_SDK_VERSION } from '../version'
@@ -43,11 +45,11 @@ export function parseManifest(raw: string): ModManifest {
     throw new Error(`mod.json5: ${e instanceof Error ? e.message : String(e)}`, { cause: e })
   }
   const r = ModManifestSchema.safeParse(data)
-  if (!r.success) throw new Error(`mod.json5: ${r.error.issues.map((i) => `${i.path.join('.') || 'файл'} — ${i.message}`).join('; ')}`)
-  if (r.data.sdk > SDK_VERSION) throw new Error(`мод сделан для SDK ${r.data.sdk}, а в игре SDK ${SDK_VERSION} — обновите игру`)
+  if (!r.success) throw new Error(`mod.json5: ${r.error.issues.map((i) => `${i.path.join('.') || t('файл')} — ${t(i.message)}`).join('; ')}`)
+  if (r.data.sdk > SDK_VERSION) throw new Error(t('мод сделан для SDK {mod}, а в игре SDK {game} — обновите игру', { mod: r.data.sdk, game: SDK_VERSION }))
   // (a mod of data alone calls nothing: it goes on working)
   if (r.data.main && r.data.sdk < MIN_SDK_VERSION)
-    throw new Error(`мод сделан для SDK ${r.data.sdk}, а игра работает с SDK ${MIN_SDK_VERSION} и новее — обновите мод`)
+    throw new Error(t('мод сделан для SDK {mod}, а игра работает с SDK {game} и новее — обновите мод', { mod: r.data.sdk, game: MIN_SDK_VERSION }))
   return r.data
 }
 
@@ -68,7 +70,7 @@ export function stripRoot<T>(files: Record<string, T>): Record<string, T> {
   const path = Object.keys(files)
     .filter((p) => p === 'mod.json5' || p.endsWith('/mod.json5'))
     .sort((a, b) => a.split('/').length - b.split('/').length)[0]
-  if (!path) throw new Error('в моде нет файла mod.json5')
+  if (!path) throw new Error(t('в моде нет файла mod.json5'))
   const root = path.slice(0, -'mod.json5'.length)
   const out: Record<string, T> = {}
   for (const [p, data] of Object.entries(files)) if (p.startsWith(root) && !p.includes('__MACOSX/')) out[p.slice(root.length)] = data
@@ -107,14 +109,15 @@ export function orderMods(mods: readonly ModManifest[], known: (id: string) => b
   const visit = (m: ModManifest): boolean => {
     const s = state.get(m.id)
     if (s) {
-      if (s === 'visiting') problems.set(m.id, 'зависимости идут по кругу')
+      if (s === 'visiting') problems.set(m.id, t('зависимости идут по кругу'))
       return s === 'ok'
     }
     state.set(m.id, 'visiting')
     for (const dep of m.dependsOn) {
       const other = byId.get(dep)
       if (other ? !visit(other) : !known(dep)) {
-        if (!problems.has(m.id)) problems.set(m.id, other ? `не загружен мод «${other.name}»` : `нужен «${dep}» — его нет или он выключен`)
+        if (!problems.has(m.id))
+          problems.set(m.id, other ? t('не загружен мод «{name}»', { name: t(other.name) }) : t('нужен «{name}» — его нет или он выключен', { name: dep }))
       }
     }
     const ok = !problems.has(m.id)

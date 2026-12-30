@@ -1,6 +1,7 @@
 /** A new island's first day begins when its title closes, also if the game was closed (or its ground wasn't ready) before that. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ISLAND_SLOT } from '../../../src/engine/session/oneIsland'
+import { SessionManager } from '../../../src/engine/session/SessionManager'
 import { Title } from '../../../src/engine/session/Title'
 import { orQuiet } from '../../../src/engine/headless/quiet'
 import type { Game } from '../../../src/engine/Game'
@@ -15,7 +16,9 @@ afterEach(() => {
 it('closing the title begins the day of an island that has not had it, once', () => {
   const emit = vi.fn()
   const session = { slot: 'slot1', begin: { intro: true } }
-  const game = orQuiet({ sessions: { session }, ui: { cover: { value: null }, close() {} }, camera: {}, engineConfig: { title: {} }, events: { emit } })
+  const events = { emit }
+  const sessions = { session, game: { events }, begin: SessionManager.prototype.begin }
+  const game = orQuiet({ sessions, ui: { cover: { value: null }, close() {} }, camera: {}, engineConfig: { title: {} }, events })
   Object.assign(game, { entities: { world: { with: () => [] } }, renderer: orQuiet({}) })
   const title = new Title(game as unknown as Game)
   for (let n = 0; n < 2; n++) {

@@ -4,7 +4,7 @@ import type { Game } from '../Game'
 import { SaveService, type LoadFailure } from '../save/SaveService'
 import { IndexedDbStorage, type SaveStorage } from '../save/storage'
 import { decodeWorld, restoreEntities, saveFromJson, saveToJson } from '../save/codec'
-import type { SaveData, SaveMeta } from '../save/format'
+import { SAVE_FORMAT, type SaveData, type SaveMeta } from '../save/format'
 import { GAME_VERSION } from '../version'
 import { createLogger } from '../util/log'
 import { t } from '../i18n/i18n'
@@ -30,7 +30,7 @@ export interface Session {
   playTime: number
   /** Only a backdrop for the title screen: never saved. */
   demo: boolean
-  /** Its first day is still to begin (`Title.play` begins it). */
+  /** Its first day is still to begin (`SessionManager.begin`). */
   begin?: { intro: boolean }
 }
 
@@ -196,7 +196,17 @@ export class SessionManager {
         await this.build(null, { demo: true })
         this.game.title.show('main', t('Не получилось загрузить сохранение — оно осталось нетронутым.'))
       }
+      // (loaded from the menu of the game, or with no title at all: nothing else begins it)
+      if (!this.game.title.visible.value) this.begin()
     })
+  }
+
+  /** The first day of a new island, once: when the title closes over it, or right after a load without one. */
+  begin(): void {
+    const { begin, slot } = this.session
+    if (!begin) return
+    delete this.session.begin
+    this.game.events.emit('session:created', { slot, intro: begin.intro })
   }
 
   private async build(save: SaveData | null, opts: NewSessionOptions): Promise<void> {
@@ -381,6 +391,7 @@ export class SessionManager {
     }
     const check = SaveShape.safeParse(parsed)
     if (!check.success) throw new Error(t('файл сохранения повреждён или не от этой игры'))
+    if (check.data.format > SAVE_FORMAT) throw new Error(t('файл из более новой версии игры — обновите игру'))
     const data = this.saves.upgrade(parsed as SaveData)
     data.meta = { ...data.meta, slot: ISLAND_SLOT }
     await this.replace(() => this.storage.write(data))
