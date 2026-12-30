@@ -1,9 +1,14 @@
 # Blender: put an unrigged T-pose character on the player's skeleton (joints moved to the character's own
 # proportions, bone directions kept — so the player's clips play on it, see `skinned.clipsFrom`).
-# blender -b --factory-startup -P rig_fit.py -- rig.glb characters.json name out.glb target_tris tex_size [preview.png]
+# blender -b --factory-startup -P rig_fit.py -- rig.glb characters.json name out.glb target_tris tex_size [preview.png] [--plain]
+# Without an installed Blender: tools/models/fit_character.mjs, the whole way with Blender's Python package (--plain: that
+# one has no library to pack meshes with; and no graphics card there means no preview).
 # characters.json: name → { src, color? (a detailed model to bake the color from), and the joints, in the
 # model's own units with its feet at 0: hip, neck, armZ, armY, shoulder, wrist, leg (x), legR (radius),
-# armR (radius), owner? (the rig's own character: joints stay, clips go into the file), remesh? (a voxel size: build a clean low-poly body from a detailed `src`), thin? (thin out what is behind this y first), spread? (degrees the arms are held off the body), rigid? (boxes that follow one bone) }
+# armR (radius), owner? (the rig's own character: joints stay, clips go into the file), remesh? (a voxel size: build a clean low-poly body from a detailed `src`), thin? (thin out what is behind this y first), spread? (degrees the arms are held off the body), rigid? (boxes that follow one bone),
+# scale? (the source is this many times bigger: the numbers in the weights below are for a character about 1.9 high; the
+# joints are measured after it, see rig_measure.py), raise? (degrees the source's arms hang below the horizontal: they are
+# turned up about the shoulders first, and the joints are those of the raised arms) }
 # Afterwards run tools/models/close_seams.mjs on the full file: the importer splits the mesh along the picture's seams and
 # DECIMATE below thins each side on its own, which leaves holes between them (not with `remesh`: that skin is closed).
 # And tools/models/sleeves.mjs when sleeves are thicker than `armR`: what is past it stays on the spine.
@@ -16,10 +21,15 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index('--') + 1:]
+plain = '--plain' in argv
+argv = [a for a in argv if a != '--plain']
 rig_path, table, name, out_path = argv[:4]
 target, tex = int(argv[4]), int(argv[5])
 preview = argv[6] if len(argv) > 6 else None
 C = json.load(open(table))[name]
+hip, neck, arm_z, arm_y = C['hip'], C['neck'], C['armZ'], C['armY']
+sx, wx, leg = C['shoulder'], C['wrist'], C['leg']
+ar = C['armR']
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -30,8 +40,47 @@ def import_glb(path):
     return [o for o in bpy.data.objects if o not in before]
 
 
+def ss(v, a, b):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def head_share(ax, z):
+    """How much of a vertex is head, `ax` from the middle."""
+    H = ss(z, neck - 0.04, neck + 0.06)
+    # a thick sleeve reaches above the neck line: past the body's edge it is still arm, not head
+    return H * (1 - ss(ax, C['bodyX'] - 0.04, C['bodyX'] + 0.04) * (1 - ss(z, arm_z + ar * 1.2, arm_z + ar * 1.5)))
+
+
+def arm_share(ax, y, z):
+    """How much of a vertex is arm: past the shoulder and close to the arm's axis."""
+    off = np.hypot(z - arm_z, (y - arm_y) * C.get('armFlat', 0.8))
+    A = ss(ax, sx - 0.07, sx + 0.07) * (1 - ss(off, ar, ar * 1.35))
+    # past the body's edge everything at arm height is arm (hands may drift off the axis)
+    A = np.maximum(A, ss(ax, C['bodyX'], C['bodyX'] + 0.04) * (1 - ss(np.abs(z - arm_z), ar, ar * 1.2)) * (1 - ss(y, arm_y + ar, arm_y + ar * 1.3)))
+    return A * (1 - head_share(ax, z))
+
+
+def raise_arms(o, degrees):
+    """Hanging arms turned up to the horizontal about the shoulders."""
+    P = np.array([v.co for v in o.data.vertices])
+    out, up = np.abs(P[:, 0]) - sx, P[:, 2] - arm_z
+
+    def turned(angle):
+        return sx + out * np.cos(angle) - up * np.sin(angle), arm_z + out * np.sin(angle) + up * np.cos(angle)
+
+    # what is arm is told where the arm will be: there it lies along the axis the weights know
+    full = math.radians(degrees)
+    ax, z = turned(full)
+    ax, z = turned(full * arm_share(ax, P[:, 1], z))
+    P[:, 0] = np.where(P[:, 0] < 0, -ax, ax)
+    P[:, 2] = z
+    o.data.vertices.foreach_set('co', P.ravel())
+    o.data.update()
+
+
 def import_mesh(path):
-    """The file's mesh in world space, no parents, feet at 0."""
+    """The file's mesh in world space, no parents, as big as asked, feet at 0, arms held out."""
     objs = import_glb(path)
     o = max((o for o in objs if o.type == 'MESH'), key=lambda o: len(o.data.vertices))
     bpy.ops.object.select_all(action='DESELECT')
@@ -42,8 +91,13 @@ def import_mesh(path):
     for x in objs:
         if x is not o:
             bpy.data.objects.remove(x, do_unlink=True)
+    if C.get('scale'):
+        o.scale = (C['scale'],) * 3
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     o.location.z = -min(v.co.z for v in o.data.vertices)
     bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+    if C.get('raise'):
+        raise_arms(o, C['raise'])
     return o
 
 
@@ -186,8 +240,6 @@ if tris > target * 1.05:
 print('tris', tris, '->', sum(len(p.vertices) - 2 for p in body.data.polygons))
 
 # --- joints ---
-hip, neck, arm_z, arm_y = C['hip'], C['neck'], C['armZ'], C['armY']
-sx, wx, leg = C['shoulder'], C['wrist'], C['leg']
 elbow = sx + (wx - sx) * 0.48
 knee, ankle = hip * 0.55, hip * 0.22
 chest = arm_z - 0.04
@@ -245,23 +297,9 @@ P = np.array([v.co for v in body.data.vertices])
 x, y, z = P[:, 0], P[:, 1], P[:, 2]
 ax = np.abs(x)
 
-
-def ss(v, a, b):
-    t = np.clip((v - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
 W = {b.name: np.zeros(len(P)) for b in arm.data.bones}
-ar = C['armR']
-# how much of a vertex is arm: past the shoulder and close to the arm's axis
-off = np.hypot(z - arm_z, (y - arm_y) * C.get('armFlat', 0.8))
-A = ss(ax, sx - 0.07, sx + 0.07) * (1 - ss(off, ar, ar * 1.35))
-# past the body's edge everything at arm height is arm (hands may drift off the axis)
-A = np.maximum(A, ss(ax, C['bodyX'], C['bodyX'] + 0.04) * (1 - ss(np.abs(z - arm_z), ar, ar * 1.2)) * (1 - ss(y, arm_y + ar, arm_y + ar * 1.3)))
-H = ss(z, neck - 0.04, neck + 0.06)
-# a thick sleeve reaches above the neck line: past the body's edge it is still arm, not head
-H = H * (1 - ss(ax, C['bodyX'] - 0.04, C['bodyX'] + 0.04) * (1 - ss(z, arm_z + ar * 1.2, arm_z + ar * 1.5)))
-A = A * (1 - H)
+H = head_share(ax, z)
+A = arm_share(ax, y, z)
 rest = 1 - A
 # the torso up the spine
 hs = [J[f'spine.00{i}'][2] if i else J['spine'][2] for i in range(6)]
@@ -336,7 +374,7 @@ if out_path != '-':
     bpy.ops.export_scene.gltf(
         filepath=out_path, export_format='GLB', use_selection=True, export_animations=bool(C.get('owner')), export_animation_mode='ACTIONS',
         export_force_sampling=True, export_optimize_animation_size=True, export_skins=True,
-        export_image_format='WEBP', export_image_quality=86, export_meshopt_compression_enable=True, export_yup=True,
+        export_image_format='WEBP', export_image_quality=86, export_meshopt_compression_enable=not plain, export_yup=True,
         export_def_bones=False, export_rest_position_armature=True,
     )
     print('exported', out_path)

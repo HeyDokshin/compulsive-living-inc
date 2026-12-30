@@ -8,20 +8,28 @@ await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready])
 /** @typedef {import('./seams.mjs').Skin} Skin */
 
 /** @type {Record<string, string>} */
-const NAMES = { position: 'POSITION', normal: 'NORMAL', uv: 'TEXCOORD_0', joints: 'JOINTS_0', weights: 'WEIGHTS_0' }
+export const NAMES = { position: 'POSITION', normal: 'NORMAL', uv: 'TEXCOORD_0', joints: 'JOINTS_0', weights: 'WEIGHTS_0' }
 /** @type {Record<number, Uint8ArrayConstructor | Uint16ArrayConstructor | Uint32ArrayConstructor | Float32ArrayConstructor>} */
-const KINDS = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
+export const KINDS = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
 /** @type {Record<string, number>} */
-const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }
-const EXT = 'EXT_meshopt_compression'
+export const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }
+export const EXT = 'EXT_meshopt_compression'
 
-/** @param {Uint8Array} bytes */
-function open(bytes) {
+/**
+ * A binary glTF: what it says and the data it speaks of.
+ * @param {Uint8Array} bytes
+ */
+export function openGlb(bytes) {
   const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const length = file.readUInt32LE(12)
-  const json = JSON.parse(file.toString('utf8', 20, 20 + length))
+  return { json: JSON.parse(file.toString('utf8', 20, 20 + length)), bin: file.subarray(28 + length) }
+}
+
+/** The same of a character's file, with its only mesh. @param {Uint8Array} bytes */
+export function openSkin(bytes) {
+  const { json, bin } = openGlb(bytes)
   if (json.meshes?.length !== 1 || json.meshes[0].primitives.length !== 1) throw new Error('skin_glb: one mesh of one material expected')
-  return { json, bin: file.subarray(28 + length), prim: json.meshes[0].primitives[0] }
+  return { json, bin, prim: json.meshes[0].primitives[0] }
 }
 
 /**
@@ -30,7 +38,7 @@ function open(bytes) {
  * @returns {Skin}
  */
 export function readSkin(bytes) {
-  const { json, bin, prim } = open(bytes)
+  const { json, bin, prim } = openSkin(bytes)
   /** @param {number} i */
   const read = (i) => {
     const a = json.accessors[i]
@@ -55,7 +63,7 @@ export function readSkin(bytes) {
  * @returns {string[]}
  */
 export function boneNames(bytes) {
-  const { json } = open(bytes)
+  const { json } = openSkin(bytes)
   return json.skins[0].joints.map((/** @type {number} */ i) => json.nodes[i].name)
 }
 
@@ -65,7 +73,7 @@ export function boneNames(bytes) {
  * @param {Skin} skin
  */
 export function writeSkin(bytes, skin) {
-  const { json, bin, prim } = open(bytes)
+  const { json, bin, prim } = openSkin(bytes)
   const mesh = arrange(skin)
   const count = mesh.position.length / 3
   /** The packed data of the views that change. @type {Map<number, { data: Uint8Array, count: number, stride: number, filter?: string }>} */
@@ -124,6 +132,16 @@ export function writeSkin(bytes, skin) {
   })
   for (const b of json.buffers) b.byteLength = b.extensions?.[EXT]?.fallback ? unpacked : size
 
+  return joinGlb(json, chunks)
+}
+
+/**
+ * A binary glTF put together.
+ * @param {object} json
+ * @param {Uint8Array[]} chunks its data, already padded to four bytes
+ */
+export function joinGlb(json, chunks) {
+  const size = chunks.reduce((sum, c) => sum + c.length, 0)
   let text = Buffer.from(JSON.stringify(json))
   text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 0x20)])
   const head = Buffer.alloc(20)
@@ -159,7 +177,7 @@ function arrange(skin) {
 }
 
 /** @param {ArrayBufferView} plain @param {number} count @param {number} stride @param {string} mode */
-const pack = (plain, count, stride, mode) =>
+export const pack = (plain, count, stride, mode) =>
   MeshoptEncoder.encodeGltfBuffer(new Uint8Array(plain.buffer, plain.byteOffset, plain.byteLength), count, stride, mode)
 
 /**
