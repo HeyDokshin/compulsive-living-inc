@@ -19,6 +19,10 @@ test('windows and the tool bar keep to their boxes in an enlarged interface', as
   await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
   await noLesson(page)
   await settled(page, null)
+  // The island stands still behind the windows: only their boxes are looked at. Drawn by a runner without a GPU, one frame
+  // follows another with no gap, and whatever is not a frame — a timer, this walk's own questions — waits its turn for
+  // longer than the walk does: a window long open was never seen.
+  expect(await page.evaluate(() => game.scheduler.setEnabled('engine:render', false))).toBe(true)
   expect(await page.evaluate(() => Number(document.documentElement.style.getPropertyValue('--ui-zoom')))).toBeGreaterThan(1.2)
 
   /** How far the first `inner` reaches out of the nearest `outer` round it, to any side (pixels; under 0: it is inside). */
