@@ -15,6 +15,8 @@ const log = createLogger('pictures')
 
 /** A side of the tiny ones (pixels). */
 const TINY = 64
+/** What could not be read is asked for again after so long (seconds). */
+const RETRY = 10
 
 type Image = CanvasImageSource & { width: number; height: number; close?(): void }
 
@@ -39,6 +41,8 @@ export class PictureSet {
   unseen = 0
   /** The tiny ones are in their places. */
   resting = false
+  /** They could not be read: nobody asks for them for so long (seconds). */
+  wait = 0
   private reading: Promise<void> | null = null
   private closed = false
 
@@ -84,8 +88,12 @@ export class PictureSet {
   rest(): void {
     if (this.resting || this.reading || !this.pictures.size) return
     for (const { tiny } of this.pictures.values()) if (!tiny) return
+    this.shrink()
+  }
+
+  private shrink(): void {
     this.resting = true
-    for (const { texture, tiny } of this.pictures.values()) this.put(texture, tiny!)
+    for (const { texture, tiny } of this.pictures.values()) if (tiny) this.put(texture, tiny)
   }
 
   /** Read them again from their file, or from another that has the same ones in another size. */
@@ -102,7 +110,11 @@ export class PictureSet {
       try {
         fresh = await this.read(from)
       } catch (e) {
-        return log.warn('pictures could not be read again:', e)
+        log.warn('pictures could not be read again:', e)
+        // (the card may have lost what it had: better tiny ones than none)
+        if (!this.closed) this.shrink()
+        this.wait = RETRY
+        return
       }
       // (another size was asked for meanwhile)
     } while (from !== this.url && !this.closed)
@@ -132,12 +144,10 @@ export class PictureSet {
     return bytes / 1048576
   }
 
+  /** Whoever still draws with them (a plugin's own thing, till it makes it anew) has the tiny ones, not nothing. */
   dispose(): void {
     this.closed = true
-    for (const { texture, tiny } of this.pictures.values()) {
-      texture.dispose()
-      tiny?.close?.()
-    }
+    this.shrink()
   }
 }
 
@@ -163,7 +173,8 @@ export class Pictures {
     this.since += dt
     const look = this.since >= 1
     for (const set of this.sets) {
-      if (set.resting && set.seen) this.bring(set)
+      if (set.wait > 0) set.wait -= dt
+      else if (set.resting && set.seen) this.bring(set)
       if (!look) continue
       set.unseen = set.seen ? 0 : set.unseen + this.since
       set.seen = false

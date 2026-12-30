@@ -95,3 +95,27 @@ it('a file that cannot be read leaves what there is', async () => {
   await expect.poll(() => loads.pending).toBe(0)
   expect(side(color)).toBe(64)
 })
+
+it('a card that has lost everything and a file that cannot be read now: tiny ones, and the whole ones a little later', async () => {
+  const { color, loads, pictures, read, wait } = await file()
+  draw(color)
+  read.mockRejectedValueOnce(new Error('no network'))
+  pictures.readAgain()
+  await expect.poll(() => loads.pending).toBe(0)
+  expect(side(color)).toBe(64)
+  draw(color)
+  wait(5)
+  draw(color)
+  expect(read).toHaveBeenCalledTimes(1) // (not with every picture of the game)
+  for (let i = 0; i < 8; i++) (draw(color), wait(1))
+  await expect.poll(() => side(color)).toBe(1024)
+})
+
+it('whoever still draws with the pictures of a file that is gone has tiny ones, not nothing', async () => {
+  const { color, pictures, set } = await file()
+  draw(color)
+  pictures.drop(set)
+  expect(side(color)).toBe(64)
+  draw(color)
+  expect((color.image as Bitmap).close).not.toHaveBeenCalled()
+})
