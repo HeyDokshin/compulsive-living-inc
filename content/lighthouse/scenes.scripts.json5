@@ -102,16 +102,12 @@
     cast: {
       kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 },
       mira: { name: 'lh.cast.mira', title: 'lh.cast.mira.title', voice: 520, speed: 0.022 },
-      efim: { name: 'lh.cast.efim', title: 'lh.cast.efim.title', voice: 170, speed: 0.032 },
     },
     steps: [
       { say: 'kapa', text: 'lh.s.c4_end.1' },
       { run: 'light' },
       { say: 'mira', text: 'lh.s.c4_end.2' },
-      {
-        say: 'efim',
-        text: 'lh.s.c4_end.3',
-      },
+      { say: 'mira', text: 'lh.s.c4_end.3' },
       {
         say: 'kapa',
         text: 'lh.s.c4_end.ask',

@@ -4,6 +4,8 @@ import type { VNode } from 'preact'
 import { describe, expect, it } from 'vitest'
 import { FinalePanel } from '../../../src/plugins/lighthouse/atlas'
 import { setupFinale, type LighthouseFinale } from '../../../src/plugins/lighthouse/finaleSetup'
+import type { QuestDef } from '../../../src/plugins/lighthouse/defs'
+import { freshStory } from '../../../src/plugins/lighthouse/story'
 import '../../../src/plugins/lighthouse/strings'
 import { signal, t, ui, type ComponentChildren, type PluginApi } from '../../../src/sdk'
 import { mount, said, walk } from '../../helpers/component'
@@ -96,7 +98,8 @@ describe('the finale’s chapters on the island', () => {
 })
 
 /** The finale's part of the atlas: its rows, what the chosen chapter says, and how many steps it shows. */
-function drawn(props: Parameters<typeof FinalePanel>[0]) {
+function drawn(some: Partial<Parameters<typeof FinalePanel>[0]> & { finale: LighthouseFinale; told: boolean }) {
+  const props = { order: [], story: freshStory(), questTitle: (q: QuestDef) => q.title, rewardText: () => 'a lamp', ...some }
   const part = FinalePanel(props) as VNode<object>
   const view = mount(part.type as (p: object) => ComponentChildren, part.props)
   const nodes = () => [...walk(view.render())]
@@ -127,5 +130,24 @@ describe('the finale in the atlas', () => {
   it('before the story is told says so', () => {
     const f = finale(false)
     expect(drawn({ finale: f.service(), told: false }).said()).toContain(t('lh.finale.later'))
+  })
+
+  it('an open chapter shows its quests; without any it says that they are still to come', () => {
+    const f = finale()
+    f.saved.value = { ...f.saved.value, finale: ['lighthouse:f1', 'lighthouse:f2'] }
+    const quest = (id: string, chapter: string) => ({ id, chapter, order: 1, title: `do ${id}`, track: 'craft', count: 1 }) as QuestDef
+    const order = [quest('a', 'lighthouse:f1'), quest('b', 'lighthouse:f1'), quest('c', 'lighthouse:f2')]
+    const page = drawn({ finale: f.service(), told: true, order, story: { ...freshStory(), started: true, done: ['a'] } })
+    expect(page.rows.map((r) => r.props.count)).toEqual(['1/2', '0/1', expect.anything()])
+    expect(page.rows[0]!.props.note).toBe('do b')
+    page.rows[0]!.props.onChoose()
+    expect(page.steps()).toBe(2)
+    // the second waits for the first
+    page.rows[1]!.props.onChoose()
+    expect(page.steps()).toBe(0)
+    expect(page.said()).toContain(t('lh.finale.after'))
+    const bare = drawn({ finale: f.service(), told: true })
+    bare.rows[0]!.props.onChoose()
+    expect(bare.said()).toContain(t('lh.finale.open'))
   })
 })

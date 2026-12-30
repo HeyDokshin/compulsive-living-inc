@@ -1,13 +1,14 @@
 /**
  * The finale's chapters on the island: what the other plugins tell is counted (the rules are finale.ts, the
  * chapters content/lighthouse/lighthouse.finale.json5), a chapter that is ready opens with the new day or as
- * soon as something on its paths is finished, and stays open. What happens in an open chapter hangs on the
- * `lighthouse:finale` event.
+ * soon as something on its paths is finished, and stays open. An open chapter is played after the lighthouse story
+ * by the same rules (index.tsx): its quests are those of content/lighthouse/lighthouse.quests.json5 that name it.
  */
-import { t, z, type PluginApi } from '@sdk'
+import { t, z, type PluginApi, type RegistryView } from '@sdk'
+import { toldShape, type Reward, type Told } from './defs'
 import { chapterState, openChapters, PATHS, type ChapterState, type Counts, type FinaleChapter } from './finale'
 
-export interface FinaleDef extends FinaleChapter {
+export interface FinaleDef extends FinaleChapter, Told {
   title: string
 }
 
@@ -16,6 +17,7 @@ export interface FinaleChapterView {
   id: string
   title: string
   open: boolean
+  reward?: Reward
   state: ChapterState
 }
 
@@ -52,7 +54,7 @@ interface Deps {
   setOpen(ids: string[]): void
 }
 
-export function setupFinale(api: PluginApi, d: Deps): LighthouseFinale {
+export function setupFinale(api: PluginApi, d: Deps): { service: LighthouseFinale; defs: RegistryView<FinaleDef> } {
   const defs = api.createRegistry<FinaleDef>(
     'lighthouse:finale',
     z.looseObject({
@@ -60,6 +62,7 @@ export function setupFinale(api: PluginApi, d: Deps): LighthouseFinale {
       order: z.number(),
       title: z.string(),
       need: z.number().int().min(0),
+      ...toldShape,
       steps: z.array(z.object({ path: z.enum(PATHS), metric: z.string(), count: z.number().int().min(1), text: z.string(), optional: z.boolean().optional() })),
     }),
   )
@@ -108,11 +111,11 @@ export function setupFinale(api: PluginApi, d: Deps): LighthouseFinale {
   const service: LighthouseFinale = {
     chapters: () => {
       const c = counts()
-      return sorted().map((def) => ({ id: def.id, title: def.title, open: d.open().includes(def.id), state: chapterState(def, c) }))
+      return sorted().map((def) => ({ id: def.id, title: def.title, open: d.open().includes(def.id), reward: def.reward, state: chapterState(def, c) }))
     },
     open: (id) => d.open().includes(id),
     check,
   }
   api.services.provide('lighthouse:finale', service)
-  return service
+  return { service, defs }
 }
