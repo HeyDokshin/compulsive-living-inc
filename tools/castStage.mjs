@@ -100,8 +100,7 @@ export function installStage() {
     camera(/** @type {any} */ { at, yaw, pitch, zoom, up, follows }) {
       const cam = g.renderer.iso
       const first = follows && here.find((e) => e.__does)
-      const from = first && { ...first.transform }
-      const aim = () => cam.shot.target.set(at.x + (first ? first.transform.x - from.x : 0), at.y + up, at.z + (first ? first.transform.z - from.z : 0))
+      const aim = () => cam.shot.target.set(first ? first.transform.x : at.x, at.y + up, first ? first.transform.z : at.z)
       aim()
       if (first) going.push(aim)
       Object.assign(cam.shot, { yaw, pitch: pitch ?? g.engineConfig.camera.pitch, zoom, clip: 5 })

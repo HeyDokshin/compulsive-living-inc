@@ -92,6 +92,9 @@ it("Mira's tail and paws are fur, her cuffs wool to their edge, the points of th
     [[116, 74, 46, 0.95, 0.72, 0], 's'],
     [[126, 85, 59, 0.95, 0.8, 0], 's'],
     [[65, 101, 98, 0.89, 0.2, -0.3], 't'],
+    // (under the jaw, as high as the cuffs of arms held out)
+    [[128, 85, 58, 1.03, 0.1, 0.25], 's'],
+    [[128, 85, 58, 1.03, -0.3, 0.1], 's'],
   ] as const)
     expect(dyeAt('museum:mira', spot), String(spot)).toBe(dye)
 })

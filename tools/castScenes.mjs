@@ -102,7 +102,7 @@ export const SCENES = {
   'act-neighbours': { who: rows([NEW.slice(0, 6), NEW.slice(6)], 1.3, 2.2), zoom: 5.4 },
   'act-neighbours-back': { who: rows([NEW.slice(0, 6), NEW.slice(6)], 1.3, 2.2, { turn: 180 }), zoom: 5.4 },
   // everybody claps: the hands meet before the coat, and come apart
-  'act-claps': { who: rows(EVERYBODY, 1.25, 2.2, { does: 'clap' }), zoom: 4.2, moments: [0.3, 0.6, 0.9] },
+  'act-claps': { who: rows(EVERYBODY, 1.25, 2.2, { does: 'clap' }), zoom: 3.4, moments: [0.3, 0.6, 0.9] },
   // a gesture made on the way: the legs go on
   'act-on-the-way': {
     who: [

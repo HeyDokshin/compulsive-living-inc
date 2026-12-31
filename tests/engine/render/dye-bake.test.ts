@@ -23,12 +23,14 @@ const DEF = ModelDefSchema.parse({
 /** A graphics card that only writes down what it is told to draw, and into what. */
 function card() {
   const canvas = new EventTarget()
+  const card = { lost: false }
   let target: WebGLRenderTarget | null = null
   const drawn: Array<{ into: WebGLRenderTarget | null; geometry: BufferGeometry; uniforms: Record<string, unknown>; corners: boolean; source: string }> = []
   const gl = {
     domElement: canvas,
     autoClear: false,
     info: { render: { calls: 7, triangles: 70 } },
+    getContext: () => ({ isContextLost: () => card.lost }),
     getRenderTarget: () => target,
     setRenderTarget: (t: WebGLRenderTarget | null) => void (target = t),
     getClearColor: (c: Color) => c.set('#123456'),
@@ -41,7 +43,7 @@ function card() {
       gl.info.render.calls++
     },
   }
-  return { gl, canvas, drawn, target: () => target, bake: new DyeBake(gl as never) }
+  return { gl, canvas, card, drawn, target: () => target, bake: new DyeBake(gl as never) }
 }
 const SIZE = { width: 1024, height: 512 }
 const picture = () => Object.assign(new Texture(SIZE as never), { anisotropy: 4 })
@@ -139,6 +141,17 @@ it('a graphics card that lost its memory gets every picture there still is again
   bake.dispose()
   canvas.dispatchEvent(new Event('webglcontextrestored'))
   expect(drawn).toHaveLength(2)
+})
+
+it('one dyed while the card is lost is drawn when it is back, and not before', () => {
+  const { bake, canvas, card: graphics, drawn } = card()
+  graphics.lost = true
+  const { texture, draw } = bake.dye(new BufferGeometry(), picture(), SIZE, DEF, RULES)
+  draw()
+  expect(drawn).toHaveLength(0)
+  graphics.lost = false
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  expect(drawn[1]!.into!.texture).toBe(texture)
 })
 
 it('what the lost card had is let go of with it, not from the new one', () => {

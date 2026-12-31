@@ -760,7 +760,10 @@ try {
     const names = picturesOf(name, scene)
     if (![name, ...names].some(want)) return
     console.log(`[shots] capturing ${name}`)
-    const { who, zoom, yaw = 45, pitch = 16, up = 0.7, hour = '10:00', month = 6, weather = 'clear', before = BEFORE, moments = [0], follows } = scene
+    const { who, yaw = 45, pitch = 16, up = 0.7, hour = '10:00', month = 6, weather = 'clear', before = BEFORE, moments = [0], follows } = scene
+    // (all of them in the picture, on a phone's too)
+    const wide = 2 * Math.max(...who.map((f) => Math.abs(f.at[0]))) + 1.5
+    const zoom = follows ? scene.zoom : Math.min(scene.zoom, (24 * (opts.width / opts.height)) / wide)
     const bugs = await sendBugsOff(spots.lawn)
     const was = await page.evaluate(tune, [
       ['events', 'force', 'none'],
@@ -1526,7 +1529,7 @@ try {
   }
   writeFileSync(resolve(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2))
   console.log(`Saved ${manifestShots.length} shots and manifest.json to ${outDir}`)
-  const passed = [...(opts.only ?? [])].filter((name) => !manifestShots.some((s) => s.name === name))
+  const passed = [...(opts.only ?? [])].filter((name) => !manifestShots.some((s) => s.name === name || s.scene === name))
   if (passed.length) {
     console.error(`[shots] asked for, but not taken: ${passed.join(', ')}`)
     process.exitCode = 1

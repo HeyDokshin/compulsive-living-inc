@@ -331,6 +331,8 @@ export class DyeBake implements Dyer {
 
   private draw({ geometry, map, def, rules, marks, target, tiles, drawings }: Dyed): void {
     const { renderer: r, body, edges } = this
+    // (a card that is lost has nothing to draw into; `again` draws it once it is back)
+    if (r.getContext().isContextLost()) return
     const spread = new WebGLRenderTarget(target.width, target.height, {
       depthBuffer: false,
       minFilter: NearestFilter,

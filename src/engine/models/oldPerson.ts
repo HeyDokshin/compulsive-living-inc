@@ -13,6 +13,6 @@ export function tellOldPerson(model: unknown): void {
   if (told.has(who)) return
   told.add(who)
   log.warn(
-    `"${who}" is still written as a person put together of voxels (\`skin\`, \`parts\`): there are none since SDK 5. Write model: { shape: 'skinned', ref: '<a model with skinned>', palette, clothing, wear } — see "SDK version" in docs/06-modding.md`,
+    `"${who}" is still written as a person put together of voxels (\`skin\`, \`parts\`): there are none since SDK 5. Write model: { shape: 'skinned', ref: '<a model with skinned>', palette, clothing, wear } — see "SDK version" in docs/en/modding-reference.md`,
   )
 }

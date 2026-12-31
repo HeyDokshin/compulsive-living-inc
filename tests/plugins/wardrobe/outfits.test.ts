@@ -15,9 +15,8 @@ const FULL: Outfit = {
   skin: 'player:boy',
   palette: { h: '#8fd3c0', e: '#3f6fa8', o: '#123456', H: '#b8322c' },
   clothing: { t: { quality: 'patterned', color: '#112233', weave: 'rib', pattern: OWN }, hat: { quality: 'mythical', color: '#b8322c' } },
-  wear: { hat: 'worn:beret', wrap: 'wardrobe:neck_scarf_cozy', bag: 'workshops:none' },
+  wear: { hat: 'worn:beret', wrap: 'wardrobe:neck_scarf_cozy', bag: 'worn:satchel' },
 }
-FULL.wear.bag = 'worn:satchel'
 /** The same, as a game of version 1 wrote it. */
 const OLD =
   'LOOK1-WyJwbGF5ZXI6Ym95IiwiSGI4MzIyY2UzZjZmYThoOGZkM2MwbzEyMzQ1NiIseyJoYXQiOlsyLCJiODMyMmMiLDBdLCJ0IjpbMywiMTEyMjMzIiwicmliIiwib3duOjkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNCJdfSx7ImJhZyI6Indvcm46c2F0Y2hlbCIsImhhdCI6Indvcm46YmVyZXQiLCJ3cmFwIjoid2FyZHJvYmU6bmVja19zY2FyZl9jb3p5In1dys'

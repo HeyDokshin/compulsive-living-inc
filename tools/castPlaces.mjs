@@ -149,7 +149,7 @@ export const PLACES = {
         return { x: mira.transform.x, z: mira.transform.z }
       })
       await stand(at, { x: seat.x + 0.6, z: seat.z + 3 })
-      await page.evaluate((/** @type {any} */ y) => /** @type {any} */ ((globalThis).__stage.player().transform.y = y), 8)
+      await page.evaluate((/** @type {any} */ y) => /** @type {any} */ (globalThis.__stage.player().transform.y = y), 8)
       const view = (/** @type {object} */ more) =>
         page.evaluate(
           (/** @type {any} */ { x, z, up, yaw, pitch, zoom }) => {
