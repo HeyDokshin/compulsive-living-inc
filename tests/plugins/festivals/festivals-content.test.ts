@@ -233,5 +233,6 @@ describe('the festivals’ words', () => {
       setLocale(locale)
       for (const k of ['fest.wl.letter', 'fest.item.pip_photo', 'fest.item.pip_photo.about']) expect(t(k), k).toMatch(hat)
     }
+    expect(t('fest.item.pip_photo')).toBe('Photo of Pip in her bobble hat')
   })
 })

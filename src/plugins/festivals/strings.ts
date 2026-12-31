@@ -168,7 +168,7 @@ registerStrings('en', {
   'fest.item.garland.about': 'The first thing in the crate to dry. Four colours and not one dead bulb.',
   'fest.item.snow_globe': 'Snow globe',
   'fest.item.snow_globe.about': 'A little fir with a star inside. It snows in there even when it is summer on the island.',
-  'fest.item.pip_photo': 'Pip in a bobble hat',
+  'fest.item.pip_photo': 'Photo of Pip in her bobble hat',
   'fest.item.pip_photo.about': 'Pip in her striped bobble hat, waving from the ferry. On the back: “Until next winter!”',
   'fest.item.spiced_tea': 'Spiced tea',
 })
