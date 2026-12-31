@@ -94,9 +94,10 @@ export class ScenePicker {
   private readonly thingBox = (e: Entity, out: Box3D): boolean => {
     const t = e.transform!
     if (!this.o.entities.visibleAt(t.x, t.z)) return false
-    const { skinned, rig, ball } = (e.view?.userData ?? {}) as { skinned?: object; rig?: string; ball?: Ball | null }
+    const data = e.view?.userData as { skinned?: object; rig?: string; ball?: Ball | null } | undefined
+    const skinned = data?.skinned
     const b = e.blocker
-    const parts = rig && !b ? ball : null
+    const parts = data?.rig && !b ? data.ball : null
     if (!skinned && !b && !parts) return false
     const body = this.o.cfg.render.pickBody
     const round = skinned ? body.radius : parts ? Math.hypot(parts.x, parts.z) + parts.r : b?.round
