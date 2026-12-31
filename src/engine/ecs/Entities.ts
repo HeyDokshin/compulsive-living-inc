@@ -3,6 +3,7 @@ import type { ZodType } from 'zod'
 import {
   BlobShadowSchema,
   BlockerSchema,
+  MODEL_MIGRATIONS,
   ModelSchema,
   SilhouetteSchema,
   TransformSchema,
@@ -34,12 +35,12 @@ export interface ComponentDef {
 }
 
 /** Components every entity may have, known to the engine. */
-const ENGINE_COMPONENTS: Omit<ComponentDef, 'owner' | 'version'>[] = [
+const ENGINE_COMPONENTS: Array<Omit<ComponentDef, 'owner' | 'version'> & { version?: number }> = [
   { name: 'uid', persistent: true },
   { name: 'prefab', persistent: true },
   { name: 'name', persistent: true },
   { name: 'transform', schema: TransformSchema, persistent: true },
-  { name: 'model', schema: ModelSchema, persistent: true },
+  { name: 'model', schema: ModelSchema, persistent: true, version: 2, migrations: MODEL_MIGRATIONS },
   { name: 'view', persistent: false },
   { name: 'silhouette', schema: SilhouetteSchema, persistent: true },
   { name: 'blobShadow', schema: BlobShadowSchema, persistent: true },
@@ -64,7 +65,7 @@ export class Entities {
     private events: EventBus<GameEvents>,
     private hooks: Hooks<GameHooks>,
   ) {
-    for (const c of ENGINE_COMPONENTS) this.components.set(c.name, { ...c, owner: 'engine', version: 1 })
+    for (const c of ENGINE_COMPONENTS) this.components.set(c.name, { ...c, owner: 'engine', version: c.version ?? 1 })
   }
 
   define(

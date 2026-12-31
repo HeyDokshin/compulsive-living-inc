@@ -141,6 +141,23 @@ describe('saves of older versions', () => {
     expect(JSON.parse(JSON.stringify(saver.save())).past['villagers:rue']).toEqual({ points: 40, met: true, house: false })
   })
 
+  it('model: the scarf of a skinned neighbour moves out of the rig’s parts to what they wear; everybody else stays', () => {
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    const rig = { shape: 'rig', ref: 'core:chibi', size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+    const saved = [
+      { ...rig, skin: 'villagers:rue', palette: { k: '#b63750' }, parts: { wrap: 'wardrobe:neck_scarf_cozy' } },
+      // the hero: what the atelier left on the rig underneath does not come out on the body
+      { ...rig, skin: 'player:boy', parts: { hat: 'wardrobe:hat_chef', wrap: 'none' } },
+      { ...rig, parts: { hat: 'wardrobe:hat_chef' } },
+    ]
+    expect(restoreEntities(saved.map((model, i) => ({ components: { uid: i + 1, model } })) as never, defs)).toEqual([])
+    const now = defs.world.entities.map((e) => e.model!)
+    expect(now[0]).toEqual({ ...rig, skin: 'villagers:rue', palette: { k: '#b63750' }, parts: {}, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
+    expect(now[1]).toEqual({ ...rig, skin: 'player:boy', parts: { hat: 'wardrobe:hat_chef' } })
+    expect(now[2]).toEqual(saved[2])
+    expect(componentVersions(defs).model).toBe(2)
+  })
+
   it('terrain: the water stays what it was; an island from before zones has none', () => {
     const { fromV1 } = saverOf(terrain)
     // (three cells of sea, two of a river, one of a pond)

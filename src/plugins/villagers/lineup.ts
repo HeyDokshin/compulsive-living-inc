@@ -52,7 +52,7 @@ export function setupLineup(api: PluginApi, { defs, dressOf, wornBy, player }: D
         const x = px + slot * step
         const y = api.world.surfaceY(x, pz)
         const s = v.scale ?? 1
-        const { parts, palette, prop, skin } = dressOf(v, wornBy(v.id))
+        const { parts, wear, palette, prop, skin } = dressOf(v, wornBy(v.id))
         lineupProps.push(
           api.entities.spawn({
             name: v.name,
@@ -63,6 +63,7 @@ export function setupLineup(api: PluginApi, { defs, dressOf, wornBy, player }: D
               scale: s / 12,
               palette,
               parts,
+              wear,
               skin,
               size: [1, 1, 1],
               color: '#fff',
