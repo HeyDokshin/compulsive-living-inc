@@ -5,8 +5,8 @@
  * Gameplay code only sets `biped.speed` (0 = idle, 1 = walking pace, >1 = running) and starts
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
-import { definePlugin, z, type Entity, type SkinnedAnim } from '@sdk'
-import { Idler, type Around } from './idle'
+import { definePlugin, seededRandom, z, type Entity, type SkinnedAnim } from '@sdk'
+import { Idler, type Around, type Habits } from '@shared/idle'
 import { angleDelta, stepSpring, type SpringState } from './spring'
 
 const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'point', 'row', 'climb'] as const
@@ -15,6 +15,8 @@ export type BipedAction = (typeof ACTIONS)[number]
 export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'seatedWaveL' | 'writing'
 /** The same move from a seat, where a body has one: a whole body's own would stand it up. */
 const SEATED: Partial<Record<BipedAction, string>> = { wave: 'seatedWaveL', nod: 'seatedNod', cheer: 'seatedCheer', clap: 'seatedClap', sad: 'seatedSad' }
+/** What one does for joy: a tail wags with it. */
+const GLADLY: ReadonlySet<BipedAction> = new Set(['cheer', 'wave', 'clap'])
 /** One walks backwards when more than this share of the way goes there. */
 const ASLANT = 0.3
 /** Seconds an action lasts. */
@@ -35,6 +37,9 @@ const LASTS: Record<BipedAction, number> = {
   climb: 0.7,
 }
 
+/** What a room puts there by itself (an object of the scene). */
+type Thing = Readonly<{ id: number }>
+
 declare module '@sdk' {
   interface Services {
     /** Not saved. */
@@ -43,6 +48,10 @@ declare module '@sdk' {
       set(e: Entity, pose: BipedPose | null): void
       /** Whom or what their eyes follow (world; read every frame); null: nobody. */
       gaze(e: Entity, at: Readonly<{ x: number; y: number; z: number }> | null): void
+      /** What they do more or less than others with nothing to do; null: as everyone. */
+      habits(e: Entity | Thing, habits: Habits | null): void
+      /** Every frame of a character that is a thing of a room and no entity: `still` when it has nothing to do. */
+      idle(thing: Thing, clips: SkinnedAnim, still: boolean, dt: number): void
     }
   }
   interface Components {
@@ -84,6 +93,9 @@ const Config = z.object({
   yawnFrom: z.number().min(0).max(24).default(21).meta({ label: 'yawns from (h)', step: 0.5 }),
   yawnTo: z.number().min(0).max(24).default(7).meta({ label: 'yawns to (h)', step: 0.5 }),
   coldBelow: z.number().min(-40).max(40).default(3).meta({ label: 'cold below (°C)', step: 1 }),
+  /** Someone is glad to see the player come this near (blocks; 0: never), the first time in so many seconds. */
+  greetNear: z.number().min(0).max(12).default(2.5).meta({ label: 'glad to see one from (blocks)', step: 0.1 }),
+  greetEvery: z.number().min(0).max(600).default(60).meta({ label: 'glad again after (s)', step: 5 }),
   /** A tool that hits something: the move stands still so long (seconds) and the arms shake (degrees per unit of the tool's `recoil`). */
   hitStop: z.number().min(0).max(0.3).default(0.055).meta({ label: 'hit stop (s)', step: 0.005 }),
   hitShake: z.number().min(0).max(120).default(45).meta({ label: 'hit shake (°)', step: 1 }),
@@ -147,9 +159,12 @@ export default definePlugin({
     const cache = new WeakMap<object, Parts>()
     const poses = new WeakMap<object, BipedPose>()
     const gazes = new WeakMap<object, NonNullable<Parameters<SkinnedAnim['gaze']>[0]>>()
+    const habits = new WeakMap<object, Habits>()
     api.services.provide('characters:pose', {
       set: (e, pose) => void (pose ? poses.set(e, pose) : poses.delete(e)),
       gaze: (e, at) => void (at ? gazes.set(e, at) : gazes.delete(e)),
+      habits: (e, own) => void (own ? habits.set(e, own) : habits.delete(e)),
+      idle: (thing, clips, still, dt) => idleAbout(thing, thing.id, clips, still && !api.control.locked && !api.ui.modalOpen.value, dt),
     })
 
     const partsOf = (e: Entity): Parts => {
@@ -217,17 +232,29 @@ export default definePlugin({
       around.cold = falls === 'snow' || (degrees === undefined || degrees === null ? season === 'winter' : degrees < cfg.coldBelow)
     }
     let lookIn = 0
-    const idleAbout = (e: Entity, clips: SkinnedAnim, still: boolean, dt: number) => {
+    const idleAbout = (e: object, seed: number, clips: SkinnedAnim, still: boolean, dt: number) => {
       let one = idlers.get(e)
-      if (!one) idlers.set(e, (one = new Idler((e.uid ?? 0) * 7919 + 17)))
+      if (!one) idlers.set(e, (one = new Idler(seededRandom(seed * 7919 + 17))))
       if (!still) {
         const was = one.busy()
         if (was) clips.rest(was)
         return
       }
       around.busy = clips.holding
-      const move = one.stand(dt, cfg, around, (name) => clips.has(name))
+      const move = one.stand(dt, cfg, around, (name) => clips.has(name), habits.get(e))
       if (move) clips.once(move)
+    }
+
+    // whom the player came up to, and when that last gladdened them
+    const greeted = new WeakMap<object, { near: boolean; at: number }>()
+    const greet = (e: Entity, clips: SkinnedAnim, near: boolean) => {
+      let g = greeted.get(e)
+      if (!g) greeted.set(e, (g = { near: false, at: -Infinity }))
+      if (near && !g.near && time - g.at >= cfg.greetEvery) {
+        g.at = time
+        clips.glad(1)
+      }
+      g.near = near
     }
 
     // what a tool hits is felt in the arms (the item itself kicks back in the hand by the same `recoil`)
@@ -266,9 +293,10 @@ export default definePlugin({
           const pose = poses.get(e)
           if (clips) {
             clips.gaze(gazes.get(e) ?? (e.villager ? focus : e === player ? met : null))
-            if (e.villager && focus && e.view.visible) {
+            if (e !== player && focus && e.view.visible) {
               const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
-              if (d < nearest) ((nearest = d), (company = e))
+              if (e.villager && d < nearest) ((nearest = d), (company = e))
+              greet(e, clips, d < cfg.greetNear ** 2)
             }
             if (!pose || !clips.loop(pose)) {
               const w = b.speed > 0 ? goes(e.view, e.transform?.rotY ?? 0, dt) : null
@@ -276,13 +304,17 @@ export default definePlugin({
             }
             clips.grab(!!b.grip, b.grip === 'pull')
             const act = b.action
-            idleAbout(e, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
+            idleAbout(e, e.uid ?? 0, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
             if (act) {
               const seated = pose && SEATED[act.name]
               const move = seated && clips.has(seated) ? seated : act.name
               const own = clips.seconds(move)
               const lasts = act.duration ?? own ?? LASTS[act.name]
-              if (act.t === 0) clips.once(move, own ? own / lasts : 1)
+              if (act.t === 0) {
+                clips.once(move, own ? own / lasts : 1)
+                // (out of the picture it would be glad when one next looks)
+                if (GLADLY.has(act.name) && e.view.visible) clips.glad(1)
+              }
               act.t += dt
               if (act.t >= lasts) {
                 b.action = null

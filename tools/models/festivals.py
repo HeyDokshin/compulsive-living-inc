@@ -127,12 +127,12 @@ def snow_globe():
     return v
 
 
-PIP = [  # a penguin in a red hat with ear flaps, waving
-    '.......',  # y = 9
+PIP = [  # a penguin in a striped hat with a pompom, waving
+    '...c...',  # y = 9
     '..rrr..',
+    '.ccccc.',
     '.rrrrr.',
-    '.rnnnr.',
-    '.rcncr.',
+    '.ncncn.',
     '..non..',
     '.ncccn.',
     'nncccnn',
@@ -149,7 +149,7 @@ MYATA = [  # a white goat with little horns, in a green dress
     '.ggggg.',
     '..c.c..',
 ]
-PLYOS = [  # an otter in a straw hat and a blue shirt
+PLYOS = [  # an otter in a straw hat and a teal hoodie
     '..yyy..',
     'yyyyyyy',
     '.sssss.',
@@ -459,7 +459,7 @@ models = [
     model('bunting', bunting(), {'d': D, 'n': '#4a4a58', 'a': '#e8645a', 'l': '#ffd27a', 'b': '#6aa8e8', 'c': '#7ac87a'}),
     model('guitar', guitar(), {'w': '#c9853a', 'W': '#e8b060', 'd': D, 'n': '#3a2a2a'}),
     model('firefly_jar', firefly_jar(), {'s': '#bfe4f4', 'l': '#e8ff8a', 'n': '#8f5e3c', 'r': '#e8645a'}),
-    model('plyos_photo', photo(PLYOS), {'w': W, 'd': D, 'e': '#d8ecf8', 'n': '#3a2a2a', 'c': '#f3e3c8', 's': '#8a6248', 'y': '#e8c66a', 'b': '#4aa3c8'}),
+    model('plyos_photo', photo(PLYOS), {'w': W, 'd': D, 'e': '#d8ecf8', 'n': '#3a2a2a', 'c': '#f3e3c8', 's': '#8a6248', 'y': '#e8c66a', 'b': '#3f9c9a'}),
     # «Ярмарка урожая»
     model('harvest_basket', harvest_basket(), {'w': W, 'd': D, 'a': '#d8553f', 'y': '#e8c84a', 'g': '#7cc45a'}),
     model('sheaf', sheaf(), {'s': '#e0b85a', 'y': '#f2d47a', 'r': '#c8553a'}),

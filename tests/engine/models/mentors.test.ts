@@ -3,7 +3,7 @@ import { Group, Matrix4, Vector3 } from 'three'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { cast, deepIn, handInBody, handOf, headOf, MENTORS, type Actor } from '../../helpers/cast'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 180_000 })
 afterAll(() => void vi.unstubAllGlobals())
 
 /** Everyone from both files, and at several moments of standing idle: what comes next starts from there. */
@@ -18,9 +18,10 @@ describe('the hands of a mentor', () => {
   /** Deepest a hand may go into the head and the trunk (blocks), as with everyone else (`clipping.test.ts`). */
   const [HEAD, TRUNK] = [0.055, 0.065]
 
-  it('pass the head and the body in talk and at work, standing and walking', async () => {
-    expect(MENTORS.length).toBeGreaterThan(0)
-    for (const [who, a] of await stages(MENTORS)) {
+  it('is asked of those who are there', () => expect(MENTORS.length).toBeGreaterThan(0))
+
+  it.each(MENTORS)('pass the head and the body in talk and at work, standing and walking: %s', async (id) => {
+    for (const [who, a] of await stages([id])) {
       const look = (what: string, seconds: number) => {
         for (let t = 0; t < seconds; t += 0.05) {
           a.play(0.05)

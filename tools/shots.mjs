@@ -14,7 +14,7 @@ import { execSync } from 'node:child_process'
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ROWS, castRow } from './castRows.mjs'
+import { ROWS, ROW_REACH, STEP, castRow } from './castRows.mjs'
 
 function parseArgs(argv) {
   const opts = {
@@ -184,7 +184,7 @@ try {
   const skyViews = ['sky-clear', 'sky-fair', 'sky-cloudy', 'sky-dawn', 'sky-sunset', 'sky-wind']
   const needCoast = !!opts.only && (want('coast') || want('night-sea-glow') || skyViews.some(want))
   const spots = await page.evaluate(
-    (findCoast) => {
+    ({ findCoast, rowReach }) => {
       const g = globalThis.game
       const w = g.world
       const p = [...g.entities.world.with('player', 'transform')][0].transform
@@ -382,6 +382,12 @@ try {
           far(x, z, house) * 0.1
         )
       })
+      // for the rows of characters: grass on one level, with nothing on it, as far as the longest row reaches to any side
+      const lawn = best((x, z) => {
+        const y = w.surfaceY(x, z)
+        return around(x, z, rowReach, (a, b) => w.surfaceY(a, b) === y && free(a, b)) - far(x, z, stage) * 0.05
+      })
+      lawn.y = w.surfaceY(Math.floor(lawn.x), Math.floor(lawn.z))
       const river = best((x, z) => {
         const d = far(x, z, museum)
         return d > 60
@@ -393,10 +399,10 @@ try {
               d * 0.1
       })
       const village = best((x, z) => -Math.abs(far(x, z, house) - 11) - far(x, z, museum) * -0.05)
-      return { coast, player, shore, oceanBeach, tree, house, stage, seaShore, museum, forest, terrace, river, village, stall }
+      return { coast, player, shore, oceanBeach, tree, house, stage, seaShore, museum, forest, terrace, river, village, stall, lawn }
     },
     // Skip the beach search for the standard gallery.
-    needCoast,
+    { findCoast: needCoast, rowReach: ROW_REACH },
   )
   if (needCoast && !spots.coast) throw new Error('No open coastline on seed 7')
 
@@ -633,17 +639,18 @@ try {
     if (missing.length) console.warn(`[shots] ${name}: no skinned body yet, left out: ${missing.join(', ')}`)
     if (missing.length === cast.length) return
     console.log(`[shots] capturing ${name}: ${figures.map((f) => (f.skin ? f.id : `${f.id} (voxels)`)).join(' ')}`)
-    const step = 1.15
     // (24 blocks are as high as the picture at zoom 1; a lamp takes a place at the end of the row)
-    const zoom = Math.min(9, (24 * (opts.width / opts.height)) / ((figures.length - 1 + (lamp ? 1 : 0)) * step + 1.4))
-    // nothing in front of them: no tall wildflowers, no breath over the noses, and nothing left of the last weather
+    const zoom = Math.min(9, (24 * (opts.width / opts.height)) / ((figures.length - 1 + (lamp ? 1 : 0)) * STEP + 1.4))
+    // nothing in front of them: no fair on the plaza beside them (its guest would stand in the row, its lamps light it: the
+    // calendar goes by today's date), no tall wildflowers, no breath over the noses, and nothing left of the last weather
     const before = await page.evaluate(tune, [
+      ['events', 'force', 'none'],
       ['meadow', 'blooms.per', 0],
       ['meadow', 'blooms.border', 0],
       ['puffs', 'breath.opacity', 0],
       ['weather', 'blend', 0.5],
     ])
-    await setupScene({ pos: spots.stage, hour, month, zoom, weather, wait: 0 })
+    await setupScene({ pos: spots.lawn, hour, month, zoom, weather, wait: 0 })
     await page.evaluate(
       ({ at, figures, step, yaw, zoom, lamp, half }) => {
         const g = globalThis.game
@@ -682,11 +689,11 @@ try {
         Object.assign(cam.shot, { yaw, pitch: 13, zoom, clip: 5 })
         cam.cut(true, 0.05)
       },
-      { at: spots.stage, figures, step, yaw, zoom, lamp, half: ((12 / zoom) * opts.width) / opts.height },
+      { at: spots.lawn, figures, step: STEP, yaw, zoom, lamp, half: ((12 / zoom) * opts.width) / opts.height },
     )
     // (what a weather leaves on things takes seconds to gather; how deep the snow lies is known after that)
     await settle(weather === 'clear' ? 5000 : 12_000)
-    await page.evaluate(({ x, y, z }) => (globalThis.game.renderer.iso.shot.target.y = y + globalThis.game.renderer.groundLift(x, z) + 0.82), spots.stage)
+    await page.evaluate(({ x, y, z }) => (globalThis.game.renderer.iso.shot.target.y = y + globalThis.game.renderer.groundLift(x, z) + 0.82), spots.lawn)
     await settle(300)
     await recordShot(name, { scene: name, hour, month, weather, zoom, hud: false })
     await page.evaluate(() => {
@@ -1240,7 +1247,7 @@ try {
   }
 
   // Тоша's shop: the whole room, then as it is played (default zoom, HUD), then grown to its last level
-  // the mentors at their tools: mid-cycle, and stopped for a talk with the head turned to the hero
+  // the mentors at their tools: mid-cycle, with the hero near, and in a talk (the tool let go)
   for (const trade of ['kiln', 'loom', 'grove']) {
     if (!want(`craft-${trade}`)) continue
     console.log(`[shots] capturing craft-${trade}`)
@@ -1270,7 +1277,7 @@ try {
     await page.evaluate((room) => {
       const g = globalThis.game
       const a = g.interiors.area(room)
-      void g.changePlace([...g.entities.world.with('player', 'transform')][0], room, { x: a.x + 8.5, y: 8, z: a.z + 13.5, rotY: Math.PI })
+      void g.transit.change([...g.entities.world.with('player', 'transform')][0], room, { x: a.x + 8.5, y: 8, z: a.z + 13.5, rotY: Math.PI })
     }, room)
     await settle(1200, room)
     await page.evaluate(() => globalThis.game.ui.close())
@@ -1302,10 +1309,20 @@ try {
     await recordShot(`craft-${trade}-side`, { scene: room, hour: '16:00', zoom: 11, hud: false })
     await stand(true, 45)
     await settle(2600, room)
-    await recordShot(`craft-${trade}-talk`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    await recordShot(`craft-${trade}-near`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    await page.evaluate((room) => {
+      const g = globalThis.game
+      const a = g.interiors.area(room)
+      const actor = [...g.entities.world.with('player', 'transform')][0]
+      g.ui.cinema.value = false
+      g.interactions.perform({ actor, held: null, block: 'air', entities: [], x: a.x + 9, y: 8, z: a.z + 5 })
+    }, room)
+    await settle(3500, room)
+    await recordShot(`craft-${trade}-talk`, { scene: room, hour: '16:00', hud: true })
     await page.evaluate(() => {
       const g = globalThis.game
-      void g.changePlace([...g.entities.world.with('player', 'transform')][0], null)
+      g.ui.close()
+      void g.transit.change([...g.entities.world.with('player', 'transform')][0], null)
     })
     await settle(1200)
   }

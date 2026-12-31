@@ -1,5 +1,6 @@
 /** What the villagers plugin keeps and shows to others: the content's shapes, a resident, the hooks and events. */
 import type { Cell, Entity, RegistryEntry } from '@sdk'
+import type { Habits } from '@shared/idle'
 import type { TouristState } from './tourism'
 import type { DayLook } from './day'
 import type { Answer, Fit, LineDef } from './talk'
@@ -17,6 +18,8 @@ export interface PersonalityDef extends RegistryEntry {
   moods: Record<string, number>
   /** Outfits they put on now and then besides their own. */
   wardrobe: string[]
+  /** What they do more or less than others with nothing to do. */
+  habits?: Habits
 }
 
 /** A mood of the day: the face they rest in and what shows over their head. It never opens or closes anything. */
@@ -282,6 +285,8 @@ export interface Brain {
   activity: string
   /** What to do on arrival: water a flower at, face a point. */
   water?: { x: number; z: number }
+  /** Watering now, the can in hand: the slot of what they held before (null: nothing). */
+  pouring?: { before: number | null }
   face?: { x: number; z: number }
   asleep: boolean
   /** Before their door: it is opening, then they go in. */

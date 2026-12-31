@@ -159,8 +159,8 @@ describe('proportions: trees', () => {
 })
 
 describe('proportions: characters', () => {
-  /** What stands so high over a head without making its owner any bigger (blocks): Pip's pompom, Myata's horns, Lukyan's tuft. */
-  const OVER: Record<string, number> = { 'events:pip': 0.15, 'events:myata': 0.13, 'workshops:lukyan': 0.09 }
+  /** What stands so high over a head without making its owner any bigger (blocks): Pip's pompom, Myata's horns, Koritsa's antlers, Lukyan's tuft. */
+  const OVER: Record<string, number> = { 'events:pip': 0.15, 'events:myata': 0.13, 'events:koritsa': 0.34, 'workshops:lukyan': 0.09 }
   /** Everyone drawn from a file, with their ears and hats (blocks). */
   const heights = [...models.values()].filter((m) => m.skinned?.height).map((m): [string, number] => [m.id, m.skinned!.height! - (OVER[m.id] ?? 0)])
 

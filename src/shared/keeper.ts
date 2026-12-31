@@ -1,12 +1,18 @@
 /** Who keeps a room, a thing of the room itself: a skinned character (or the voxel rig, if its model is gone) that the room places. */
 import type { PluginApi } from '../engine/plugins/PluginApi'
+import type { Habits } from './idle'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 
 export interface Keeper {
   obj: Obj
-  /** Breathes, walks as far as it was moved since last time, nods now and then while talking. */
-  update(dt: number, talking: boolean): void
+  /** What it plays, for what else its room asks of it; null: it is the voxel rig. */
+  moves: ReturnType<PluginApi['render']['models']['skinned']>
+  /**
+   * Breathes, walks as far as it was moved since last time, nods now and then while talking and finds something to do while
+   * not, unless it is `busy` with something of its own. Glad when a talk begins: whoever has a tail wags it.
+   */
+  update(dt: number, talking: boolean, busy?: boolean): void
   remove(): void
 }
 
@@ -20,6 +26,8 @@ export interface KeeperLook {
   pace: number
   /** Seconds between nods while talking. */
   nodEvery: number
+  /** What they do more or less than others with nothing to do. */
+  habits?: Habits
 }
 
 /** Moved further than this in a frame (blocks), the keeper was put there. */
@@ -29,14 +37,19 @@ export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
   const obj = api.render.models.rig(look.ref, { skin: look.skin })
   const moves = api.render.models.skinned(obj)
   if (!moves) obj.scale.setScalar(look.rigScale)
+  const pose = api.services.find('characters:pose')
+  pose?.habits(obj, look.habits ?? null)
   let x = NaN
   let z = NaN
   let pace = 0
   let nodIn = 0
   let time = 0
+  /** The player was in a talk with it last time. */
+  let met = false
   return {
     obj,
-    update(dt, talking) {
+    moves,
+    update(dt, talking, busy = false) {
       time += dt
       const far = Math.hypot(obj.position.x - x, obj.position.z - z)
       x = obj.position.x
@@ -46,6 +59,11 @@ export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
       if (moves) {
         const going = pace > 0.05
         moves.gait(going ? pace / look.pace : 0, going ? pace : undefined)
+        pose?.idle(obj, moves, !going && !talking && !busy, dt)
+        // (`talking` may stop with every line; the talk goes on)
+        const meets = api.services.find('cutscene:talk')?.with(obj) ?? talking
+        if (meets && !met) moves.glad(1)
+        met = meets
         if (!talking) nodIn = 0
         else if ((nodIn -= dt) <= 0) {
           nodIn = look.nodEvery * (0.7 + Math.random() * 0.6)

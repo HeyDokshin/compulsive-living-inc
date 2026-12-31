@@ -9,6 +9,7 @@
  * the `events:choices` hook (plugin `festivals` tells a festival's story this way).
  */
 import { definePlugin, type Entity, type RegistryEntry, ringSearch, signal, z, registerStrings, t } from '@sdk'
+import type { Habits } from '@shared/idle'
 import { nextRun, phaseOf, yearOf, type Run, type When } from './calendar'
 import { aboutOf, setupDays } from './days'
 import english from './events.en.json'
@@ -42,6 +43,8 @@ export interface GuestDef extends RegistryEntry {
   speed: number
   colors: Record<string, string>
   lines: Record<string, string[]>
+  /** What they do more or less than others with nothing to do. */
+  habits?: Habits
 }
 
 export type EventPhase = 'prep' | 'on'
@@ -145,6 +148,7 @@ export default definePlugin({
         speed: z.number().default(0.028),
         colors: z.record(z.string(), z.string()).default({}),
         lines: z.record(z.string(), z.array(z.string())).default({}),
+        habits: z.object({ tempo: z.number().min(0).max(2).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
       }),
     )
     api.components.define('guest', z.object({ id: z.string(), event: z.string() }))
@@ -223,7 +227,7 @@ export default definePlugin({
         color: '#fff',
         anchor: 'bottom',
       }
-      api.entities.spawn({
+      const e = api.entities.spawn({
         name: g.name,
         transform: { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: 0 },
         model,
@@ -232,6 +236,7 @@ export default definePlugin({
         blocker: { w: 1, d: 1, h: 2 },
         guest: { id: g.id, event: ev.id },
       })
+      api.services.get('characters:pose').habits(e, g.habits ?? null)
       for (const d of pieces) {
         const e = decor.place(d.piece, d.variant, x + d.dx, z + d.dz, 0)
         if (e) api.entities.set(e, 'eventDecor', { event: ev.id })

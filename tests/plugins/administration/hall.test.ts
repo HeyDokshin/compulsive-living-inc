@@ -83,7 +83,11 @@ describe('Капа at her desk', () => {
     const g = fakeGame()
     const poses: Array<string | null> = []
     const looks: unknown[] = []
-    g.services['characters:pose'] = { set: (_e: Entity, p: string | null) => void poses.push(p), gaze: (_e: Entity, at: unknown) => void looks.push(at) }
+    g.services['characters:pose'] = {
+      set: (_e: Entity, p: string | null) => void poses.push(p),
+      gaze: (_e: Entity, at: unknown) => void looks.push(at),
+      habits: () => {},
+    }
     Object.assign(g.api, {
       systems: { add: () => {} },
       interiors: { current: 'administration:hall', changing: false, roomAt: () => null },

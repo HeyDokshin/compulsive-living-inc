@@ -15,10 +15,11 @@ const WIDE = { side: 0.46, front: 0.4 }
 /** What a talk adds to the way one faces. */
 const ASIDE = 0.4
 
-function fair(guest: { skin?: string } = {}, talk?: object) {
+function fair(guest: { skin?: string; habits?: object } = {}, talk?: object) {
   const g = fakeGame()
   const systems: System[] = []
   const gazes: Array<[Entity, unknown]> = []
+  const habits: Array<[Entity, unknown]> = []
   Object.assign(g.time, { now: () => ({ month: 5, day: 1, weekday: 1, year: 2026, dayIndex: g.time.dayIndex }) })
   Object.assign(g.api, {
     config: { define: (s: { parse(v: unknown): unknown }) => s.parse({ force: 'events:fair' }), onChange: () => {} },
@@ -27,7 +28,11 @@ function fair(guest: { skin?: string } = {}, talk?: object) {
     render: { models: { breadth: (m: { skin?: string }) => (m.skin === 'events:bruno' ? WIDE : null) } },
   })
   g.services['decor:pieces'] = nothing
-  g.services['characters:pose'] = { set: () => {}, gaze: (e: Entity, at: unknown) => void gazes.push([e, at]) }
+  g.services['characters:pose'] = {
+    set: () => {},
+    gaze: (e: Entity, at: unknown) => void gazes.push([e, at]),
+    habits: (e: Entity, h: unknown) => void habits.push([e, h]),
+  }
   if (talk) g.services['cutscene:talk'] = { conversation: () => {}, ...talk }
   g.load(events)
   g.registry('events:calendar').register({ id: 'events:fair', name: 'Ярмарка', guest: 'events:bruno' } as never, 'test')
@@ -44,7 +49,7 @@ function fair(guest: { skin?: string } = {}, talk?: object) {
     Object.assign(player.transform!, { x: bruno.transform!.x + dx, y: STAND, z: bruno.transform!.z + dz })
     run('guest')
   }
-  return { bruno, player, stand, gazes }
+  return { bruno, player, stand, gazes, habits }
 }
 
 afterEach(() => void vi.useRealTimers())
@@ -62,6 +67,13 @@ describe('a guest of the fair', () => {
     expect('skin' in bruno.model!).toBe(false)
     expect(bruno.model!.parts).toEqual({ head: 'events:head_badger' })
     expect(bruno.blobShadow!.radius).toBe(0.34)
+  })
+
+  it('has the habits the content gives, or those of everyone', () => {
+    const own = { tempo: 1.2, moves: { scratch: 0 } }
+    const { bruno, habits } = fair({ habits: own })
+    expect(habits).toEqual([[bruno, own]])
+    expect(fair().habits.map(([, h]) => h)).toEqual([null])
   })
 
   it('looks at the player who comes up and no longer when they leave', () => {

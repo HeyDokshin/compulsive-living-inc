@@ -92,31 +92,32 @@
           { at: 0.5, bones: { spine001: [4, 0, 0], upper_armL: [-126, 0, 9], forearmL: [-20, 0, 0], upper_armR: [-95, 0, 6], forearmR: [-52, 0, 0], thighR: [-62, 0, 0], shinR: [78, 0, 0], thighL: [-8, 0, 0], shinL: [14, 0, 0] } },
           { at: 0.95, bones: { spine001: [4, 0, 0], upper_armR: [-126, 0, -9], forearmR: [-20, 0, 0], upper_armL: [-95, 0, -6], forearmL: [-52, 0, 0], thighL: [-62, 0, 0], shinL: [78, 0, 0], thighR: [-8, 0, 0], shinR: [14, 0, 0] } },
         ] },
+        // (`upper`: on the move the upper body makes it, the legs walk on)
         // the elbow out and the forearm up beside the head, however big that is
-        wave: { seconds: 1.1, keys: [
+        wave: { seconds: 1.1, upper: true, keys: [
           { at: 0.2, bones: { spine005: [0, 0, 5], upper_armR: [-14, 0, -93], forearmR: [0, 0, -40] } },
           { at: 0.36, bones: { spine005: [0, 0, 6], upper_armR: [-14, 0, -93], forearmR: [0, 0, -4] } },
           { at: 0.52, bones: { spine005: [0, 0, 6], upper_armR: [-14, 0, -93], forearmR: [0, 0, -40] } },
           { at: 0.68, bones: { spine005: [0, 0, 6], upper_armR: [-14, 0, -93], forearmR: [0, 0, -4] } },
           { at: 0.8, bones: { spine005: [0, 0, 5], upper_armR: [-14, 0, -90], forearmR: [0, 0, -32] } },
         ] },
-        cheer: { seconds: 1, keys: [
+        cheer: { seconds: 1, upper: true, keys: [
           { at: 0.16, crouch: 26, bones: { upper_armR: [20, 0, -8], upper_armL: [20, 0, 8] } },
           { at: 0.36, ease: 'out', bones: { spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -104], forearmR: [0, 0, -4], upper_armL: [-20, 0, 104], forearmL: [0, 0, 12] } },
           { at: 0.54, crouch: 18, bones: { spine002: [-4, 0, 0], spine005: [-6, 0, 0], upper_armR: [-20, 0, -80], forearmR: [0, 0, -4], upper_armL: [-20, 0, 80], forearmL: [0, 0, 12] } },
           { at: 0.72, ease: 'out', bones: { spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -104], forearmR: [0, 0, -4], upper_armL: [-20, 0, 104], forearmL: [0, 0, 12] } },
         ] },
-        nod: { seconds: 0.8, keys: [
+        nod: { seconds: 0.8, upper: true, keys: [
           { at: 0.2, bones: { spine004: [8, 0, 0], spine005: [12, 0, 0] } },
           { at: 0.42, bones: { spine005: [-4, 0, 0] } },
           { at: 0.64, bones: { spine004: [7, 0, 0], spine005: [10, 0, 0] } },
         ] },
-        sad: { seconds: 1.5, keys: [
+        sad: { seconds: 1.5, upper: true, keys: [
           { at: 0.3, crouch: 8, bones: { spine001: [8, 0, 0], spine002: [8, 0, 0], spine004: [10, 0, 0], spine005: [16, 0, 0], upper_armR: [-14, 0, 8], upper_armL: [-14, 0, -8] } },
           { at: 0.75, crouch: 8, bones: { spine001: [9, 0, 0], spine002: [8, 0, 0], spine004: [10, 6, 0], spine005: [18, 6, 0], upper_armR: [-14, 0, 8], upper_armL: [-14, 0, -8] } },
         ] },
         // (`meet`: the arms are turned on until the palms are together, on shoulders of any width)
-        clap: { seconds: 1.1, keys: [
+        clap: { seconds: 1.1, upper: true, keys: [
           { at: 0.18, bones: { upper_armR: [-58, 0, 16], forearmR: [-34, 0, 4], upper_armL: [-58, 0, -16], forearmL: [-34, 0, -4] } },
           { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-60, 0, 36], forearmR: [-34, 0, 14], upper_armL: [-60, 0, -36], forearmL: [-34, 0, -14] } },
           { at: 0.42, bones: { upper_armR: [-58, 0, 16], forearmR: [-34, 0, 4], upper_armL: [-58, 0, -16], forearmL: [-34, 0, -4] } },
@@ -130,7 +131,7 @@
           { at: 0.86, bones: { spine002: [-6, 0, 0], spine005: [-12, 0, 0], upper_armR: [-160, 0, -12], upper_armL: [-160, 0, 12] } },
         ] },
         // over there: the arm out ahead, a little up, the eyes along it
-        point: { seconds: 1.8, keys: [
+        point: { seconds: 1.8, upper: true, keys: [
           { at: 0.14, crouch: 4, bones: { spine001: [2, 0, 0], upper_armR: [-30, 0, -14], forearmR: [-58, 0, 0] } },
           { at: 0.3, ease: 'out', bones: { spine001: [3, 8, 0], spine002: [2, 8, 0], spine005: [-9, -8, 0], upper_armR: [-98, 0, -8], forearmR: [-6, 0, 0], upper_armL: [8, 0, 6] } },
           { at: 0.42, bones: { spine001: [2, 7, 0], spine002: [2, 7, 0], spine005: [-6, -7, 0], upper_armR: [-92, 0, -8], forearmR: [-14, 0, 0], upper_armL: [6, 0, 6] } },

@@ -20,7 +20,7 @@
     },
     {
       id: 'events:winter_lights', icon: 'lantern', color: '#5b62d6', season: 'winter', prep: 7, name: 'Зимние огни', from: [12, 15], to: [1, 7], guest: 'events:pip', hours: [10, 23],
-      note: 'Зимние огни! Пингвин Пип привёз светящиеся украшения.',
+      note: 'Зимние огни! Пингвин Пип привезла светящиеся украшения.',
       decor: [{ piece: 'decor:lamp', variant: 'white', dx: -1, dz: 0 }, { piece: 'decor:lamp', variant: 'white', dx: 1, dz: 0 }, { piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }],
       shop: [
         { item: 'decor:lamp_white', price: 1080 }, { item: 'decor:bench_white', price: 450 }, { item: 'decor:fence_white', price: 150 },
