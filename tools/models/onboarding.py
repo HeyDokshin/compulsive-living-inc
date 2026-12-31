@@ -213,7 +213,7 @@ models.append({
 # the skinned models of the pack, kept as they are (made by rig_fit.py, not here)
 SKINNED = """  // Капа (content/onboarding/models/*.glb, made by tools/models/rig_fit.py): she plays the player's clips.
   { id: 'onboarding:kapa', skinned: { height: 1.5, wide: { side: 0.41, front: 0.37 }, light: 'onboarding:kapa_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' }, gait: { roll: 3, shift: 0.03 },
-      eyes: { left: [0.162, 1.383], right: [-0.158, 1.383], size: [0.037, 0.046], front: 0.1, color: '#2a1512', lid: '#a2714a', drawn: true },
+      eyes: { left: [0.162, 1.383], right: [-0.158, 1.383], size: [0.037, 0.046], front: 0.1, color: '#2a1512', lid: '#a2714a', lashes: 2, drawn: true },
       mouth: { at: [0, 1.172], wide: 0.066, drawn: true, color: '#4a2817', cat: 0.8 },
       surfaces: [
         { color: '#efae35', is: 'skin', from: 1.55 }, { color: '#9c6a41', is: 'fur', from: 0.75 }, { color: '#91623b', is: 'fur', from: 0.75 }, { color: '#805534', is: 'fur', from: 0.75 },
@@ -246,8 +246,8 @@ SKINNED = """  // Капа (content/onboarding/models/*.glb, made by tools/model
   },
   // Ося, the same way: a seal in a sailor's jersey.
   { id: 'onboarding:osya', skinned: { height: 1.36, wide: { side: 0.55, front: 0.40 }, light: 'onboarding:osya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 5, shift: 0.04 },
-      eyes: { left: [0.155, 1.355], right: [-0.158, 1.355], size: [0.046, 0.046], front: 0.1, color: '#1d1a20', lid: '#aeb0b0', drawn: true },
-      mouth: { at: [0, 1.192], wide: 0.056 },
+      eyes: { left: [0.155, 1.355], right: [-0.158, 1.355], size: [0.046, 0.046], front: 0.1, color: '#1d1a20', drawn: true },
+      mouth: { at: [0, 1.192], wide: 0.066, color: '#33271f', bends: { wide: 0.17, by: 0.03 } },
       surfaces: [
         { color: '#cec6b8', is: 'fur', from: 1.02 }, { color: '#bdb7ae', is: 'fur', from: 1.02 }, { color: '#969da3', is: 'fur', from: 1 }, { color: '#787e84', is: 'fur', from: 1 },
         { color: '#a3a8ac', is: 'fur', from: 1 }, { color: '#787e84', is: 'fur', from: 0.65, to: 1 }, { color: '#969da3', is: 'fur', to: 0.5 }, { color: '#787e84', is: 'fur', to: 0.5 },

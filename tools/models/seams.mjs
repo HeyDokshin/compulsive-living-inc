@@ -83,7 +83,7 @@ export function closeSeams(skin) {
 export function closeWide(skin, inside) {
   const { position: p, index } = skin
   const place = places(p)
-  /** Sides that no triangle runs back along. Each place is left as often as it is come to, so they always make rings. @type {Map<string, number[]>} */
+  /** Sides that no triangle runs back along: rings, and chains where a hole goes on outside (`inside` cuts it). @type {Map<string, number[]>} */
   const sides = new Map()
   for (let t = 0; t < index.length; t++) {
     const [a, b] = /** @type {[number, number]} */ ([index[t], index[t - (t % 3) + ((t + 1) % 3)]])
@@ -99,8 +99,18 @@ export function closeWide(skin, inside) {
     const [a, b] = /** @type {[number, number]} */ (key.split(' ').map(Number))
     for (const corner of corners) ways.set(b, [...(ways.get(b) ?? []), { to: a, corner }])
   }
+  // The chains first, each from its loose end: what is left are rings, whole. Begun elsewhere, a walk leaves a ring for a
+  // chain that touches it, and neither is closed.
+  /** @type {Map<number, number>} */
+  const loose = new Map()
+  for (const [from, steps] of ways)
+    for (const { to } of steps) {
+      loose.set(from, (loose.get(from) ?? 0) + 1)
+      loose.set(to, (loose.get(to) ?? 0) - 1)
+    }
+  const ends = [...loose].flatMap(([where, times]) => Array.from({ length: Math.max(0, times) }, () => where))
   let holes = 0
-  for (const start of ways.keys()) {
+  for (const start of [...ends, ...ways.keys()]) {
     /** @type {{ from: number, corner: number }[]} */
     const walk = []
     for (let here = start, step = ways.get(here)?.pop(); step; step = ways.get(here)?.pop()) {
@@ -387,8 +397,8 @@ function fill(at) {
 /** @param {number[]} a @param {number[]} b */
 const dot = (a, b) => a.reduce((s, x, k) => s + x * /** @type {number} */ (b[k]), 0)
 
-/** @param {number[]} a @param {number[]} b */
-function cross(a, b) {
+/** @param {any} a @param {any} b */
+export function cross(a, b) {
   const [ax = 0, ay = 0, az = 0] = a
   const [bx = 0, by = 0, bz = 0] = b
   return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]

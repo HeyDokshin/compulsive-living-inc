@@ -51,6 +51,19 @@ describe('parts of a finished file', () => {
     expect((b[0]! - a[0]!) * (c[1]! - a[1]!) - (c[0]! - a[0]!) * (b[1]! - a[1]!)).toBeGreaterThan(0)
   })
 
+  it.each([
+    [5, 5],
+    [2, 5],
+    [5, 2],
+    [2, 2],
+  ])('a hole is closed also where it touches one that goes on outside the place named (%d, %d)', (x, y) => {
+    const skin = sheet(10)
+    const gone = new Set([[4, 4], ...[0, 1, 2, 3].map((k) => [x + (k & 1), y + (k >> 1)])].map(([cx, cy]) => cy! * 10 + cx!))
+    skin.index = skin.index.filter((_, i) => !gone.has(Math.floor(i / 6)))
+    const near = (v: number) => v > 0.25 && v < 0.65
+    expect(closeWide(skin, (px, py) => near(px) && near(py))).toBe(1)
+  })
+
   it('corners that meet at a seam turn one way, those of a sharp edge do not', () => {
     const skin = skinOf(
       [
