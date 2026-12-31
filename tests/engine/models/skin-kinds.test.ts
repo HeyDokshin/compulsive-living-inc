@@ -133,6 +133,28 @@ it('a thing worn in front is told by how far in front it is: the same colour beh
   expect(find(155, 117, 69, 0.9, 0.2, -0.3)).toBe(WOOL)
 })
 
+it("Mira's badge, glasses and magnifier are gold, her cardigan is wool to the same shade on its back and at the clip", () => {
+  const mira = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/museum/models.json5').find((m) => m.id === 'museum:mira')!
+  const find = kindFinder(mira.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, z, kind] of [
+    [155, 117, 69, 0.88, 0.18, 0.26, METAL],
+    [167, 119, 71, 0.846, 0.046, -0.319, WOOL],
+    [195, 158, 97, 0.768, -0.06, 0.375, METAL],
+    [165, 108, 67, 0.818, -0.01, 0.349, WOOL],
+    [183, 145, 87, 1.37, 0.1, 0.47, METAL],
+    [185, 146, 108, 1.362, -0.014, 0.385, FUR],
+    [38, 22, 19, 1.29, 0, 0.49, GLOSS],
+    [125, 84, 58, 0.93, 0.85, 0, FUR],
+    [195, 130, 73, 0.93, 0.5, 0, WOOL],
+    [65, 101, 98, 0.7, 0.2, 0.33, WOOL],
+    [84, 57, 41, 0.3, 0.2, 0.1, CLOTH],
+    [106, 70, 46, 0.14, 0.2, 0.1, CLOTH],
+    [107, 62, 33, 0.07, 0.2, 0.1, LEATHER],
+  ] as const)
+    expect(find(r, g, b, y, x, z), `${r}, ${g}, ${b} at ${y}, ${x}, ${z}`).toBe(kind)
+})
+
 it('without a picture every vertex still has its two sets of weights, empty', () => {
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))

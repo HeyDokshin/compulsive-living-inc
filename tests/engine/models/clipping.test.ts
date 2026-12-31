@@ -290,6 +290,31 @@ describe('the head', () => {
   })
 })
 
+describe("the museum's keeper", () => {
+  /** (as `BRUSH`: her cheeks are broad) */
+  const BRUSH = 0.055
+
+  it('waves, cheers and claps past her cheeks, on her feet and in her chair', async () => {
+    const found: [string, number][] = []
+    for (const a of await cast(['museum:mira'], true))
+      for (const seated of [false, true])
+        for (const move of seated ? ['seatedWaveL', 'seatedCheer', 'seatedClap', 'seatedNod', 'seatedSad'] : ['wave', 'cheer', 'clap']) {
+          const still = () => (seated ? a.anim.loop('seated') : a.anim.gait(0))
+          still()
+          a.play(0.6)
+          a.anim.once(move)
+          for (let i = 0; i < Math.round((a.anim.seconds(move)! + 0.2) * 60); i += 2) {
+            still()
+            a.play(2 / 60)
+            const head = headOf(a)
+            for (const side of ['R', 'L'] as const) found.push([`${move}, hand ${side} at ${(i / 60).toFixed(2)}`, deepIn(head, handOf(a, side))])
+          }
+        }
+    const [who, deep] = worst(found)
+    expect(deep, who).toBeLessThan(BRUSH)
+  })
+})
+
 describe('both hands', () => {
   it('are on the handle in the blow and in the dig, and the second one comes to it without a jerk', () => {
     for (const a of light.filter((x) => x.id.startsWith('player:')))
