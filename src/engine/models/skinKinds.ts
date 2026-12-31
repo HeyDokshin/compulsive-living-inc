@@ -2,7 +2,7 @@ import { BufferAttribute, type BufferGeometry, type Texture } from 'three'
 import type { ModelDef } from './defs'
 
 /** What a skinned character is made of, in the order its material reads them (`render/skinSurface.ts`). */
-const KINDS = ['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss'] as const
+export const KINDS = ['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss'] as const
 const LAST_BARE = KINDS.indexOf('hair')
 
 export type Surfaces = NonNullable<NonNullable<ModelDef['skinned']>['surfaces']>
