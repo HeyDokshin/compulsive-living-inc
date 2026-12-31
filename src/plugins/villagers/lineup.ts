@@ -1,6 +1,6 @@
 /** `lineup`: the characters side by side in front of the camera, to compare with the concepts. */
 import type { CameraShot, Entity, PluginApi, RegistryView } from '@sdk'
-import type { dressOf as dress } from './dress'
+import { modelIn, shadowOf, type dressOf as dress } from './dress'
 import type { Player, VillagerDef } from './types'
 
 interface Deps {
@@ -51,26 +51,15 @@ export function setupLineup(api: PluginApi, { defs, dressOf, wornBy, player }: D
         const slot = i < half ? i - half : i - half + 1
         const x = px + slot * step
         const y = api.world.surfaceY(x, pz)
-        const s = v.scale ?? 1
-        const { parts, wear, palette, prop, skin } = dressOf(v, wornBy(v.id))
+        const look = dressOf(v, wornBy(v.id))
+        const { prop } = look
         lineupProps.push(
           api.entities.spawn({
             name: v.name,
             transform: { x, y, z: pz, rotY: 0 },
-            model: {
-              shape: 'rig',
-              ref: 'core:chibi',
-              scale: s / 12,
-              palette,
-              parts,
-              wear,
-              skin,
-              size: [1, 1, 1],
-              color: '#fff',
-              anchor: 'bottom',
-            },
+            model: modelIn(v, look),
             biped: { speed: 0 },
-            blobShadow: { radius: 0.38 * s, opacity: 0.34 },
+            blobShadow: shadowOf(v),
             ...(prop ? { inventory: { slots: [{ id: prop, count: 1 }], equipped: 0 } } : {}),
           }),
         )

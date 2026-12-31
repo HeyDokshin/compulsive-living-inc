@@ -3,8 +3,11 @@
  * whoever comes up, and turned about by the talk while there is one. The real events plugin over a fake island.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import events from '../../../src/plugins/events'
+import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { dyeRules } from '../../../src/engine/models/skinDye'
+import events, { type GuestDef } from '../../../src/plugins/events'
 import type { Entity } from '../../../src/sdk'
+import { repoJson5 } from '../../helpers/content'
 import { fakeGame, nothing, STAND } from '../../helpers/fakeApi'
 import { clock, having, headlessIsland, reload } from '../../helpers/headlessIsland'
 
@@ -14,8 +17,10 @@ type System = { id: string; run(ctx: { dt: number }): void }
 const WIDE = { side: 0.46, front: 0.4 }
 /** What a talk adds to the way one faces. */
 const ASIDE = 0.4
+const { entries: guests } = repoJson5<{ entries: GuestDef[] }>('content/events/events.guests.json5')
+const models = repoJson5<{ id: string; skinned?: object }[]>('content/events/models.json5')
 
-function fair(guest: { skin?: string; habits?: object } = {}, talk?: object) {
+function fair(guest: Partial<GuestDef> = {}, talk?: object) {
   const g = fakeGame()
   const systems: System[] = []
   const gazes: Array<[Entity, unknown]> = []
@@ -66,7 +71,15 @@ describe('a guest of the fair', () => {
     const { bruno } = fair()
     expect('skin' in bruno.model!).toBe(false)
     expect(bruno.model!.parts).toEqual({ head: 'events:head_badger' })
+    expect(bruno.model!.palette).toEqual({ s: '#5a5a64' })
     expect(bruno.blobShadow!.radius).toBe(0.34)
+  })
+
+  it.each(guests.filter((x) => x.skin).map((x) => [x.name, x] as const))('%s in the skinned body keeps the colours it was made in', (_, def) => {
+    const { model } = fair({ ...def, id: 'events:bruno' }).bruno
+    const { skinned } = ModelDefSchema.parse({ id: def.skin, skinned: models.find((m) => m.id === def.skin)!.skinned })
+    expect(model!.skin).toBe(def.skin)
+    expect(dyeRules(skinned!, model!.palette, model!.clothing)).toEqual([])
   })
 
   it('has the habits the content gives, or those of everyone', () => {
@@ -114,6 +127,7 @@ describe('a guest of the fair', () => {
     const [bruno] = having(g, 'guest')
     const def = g.registries.get<{ id: string; skinned?: { wide?: { side: number } } }>('models').get('events:bruno')
     expect(bruno!.model!.skin).toBe('events:bruno')
+    expect(bruno!.model!.palette).toBeUndefined()
     expect(bruno!.blobShadow!.radius).toBe(def!.skinned!.wide!.side)
     await reload(g)
     expect(g.scheduler.list().filter((s) => !s.enabled)).toEqual([])

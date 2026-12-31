@@ -8,7 +8,7 @@ import { setFurBudget } from './furLod'
 import { countNodes, Ghosts } from './ghost'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
-import type { SkinnedAnim } from '../models/SkinnedLibrary'
+import { ownBuild, type SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
@@ -517,6 +517,7 @@ export class EntityRenderer {
     if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
       return this.library.skinned.create(spec.skin, {
         dye: spec,
+        ...ownBuild(spec),
         part: (slot) => {
           const id = spec.wear?.[slot]
           if (id) return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })

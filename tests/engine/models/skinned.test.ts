@@ -29,9 +29,9 @@ afterEach(() => {
 })
 
 /** A library whose files arrive when the test says so. */
-function library(attachment?: unknown, body?: () => object) {
+function library(attachment?: unknown, body?: () => object, def?: object) {
   const arrive: Array<() => void> = []
-  const lib = new SkinnedLibrary(uniforms, { get: () => ({ skinned: { attachment } }) } as never)
+  const lib = new SkinnedLibrary(uniforms, { get: () => ({ skinned: { attachment, ...def } }) } as never)
   const template = () => {
     const scene = new Group()
     const joint = new Group()
@@ -124,6 +124,19 @@ it('puts each thing where its slot is, turned as the fit says, and nothing on a 
     anim.update(1 / 60)
   }
   expect(things.hat!.quaternion.angleTo(rest)).toBeLessThan(1e-6)
+})
+
+it('two of one kind may be of different height, and have lashes of their own', async () => {
+  const faces: Array<number | undefined> = []
+  const steps = { stride: 0.8 }
+  const face = (as?: { eyes?: { lashes: number } }) => void faces.push(as?.eyes?.lashes)
+  const { lib, arrive } = library(undefined, () => ({ scale: 2, eyeLevel: 1.5, sole: 0, walkSteps: steps, runSteps: steps, face }), { eyes: { lashes: 0 } })
+  const views = [lib.create('a:b'), lib.create('a:b', { size: 0.9, lashes: 3 })]
+  arrive[0]!()
+  await expect.poll(() => views.map(meshes)).toEqual([1, 1])
+  expect(views.map((v) => v.children[0]!.scale.y)).toEqual([2, 1.8])
+  expect(faces).toEqual([0, 3])
+  expect(steps.stride).toBe(0.8)
 })
 
 it('what one wears tilts as one moves, and in other clothes one starts at rest', async () => {

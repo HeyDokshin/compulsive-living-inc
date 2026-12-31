@@ -4,10 +4,10 @@ import { drawOnPlot } from '@shared/smallPlot'
 import type { VillagersConfig } from './config'
 import { homeSeed } from './arrivals'
 import { dayLook } from './day'
-import { dressOf as dressIn } from './dress'
+import { dressOf as dressIn, modelIn, shadowOf } from './dress'
 import { houseOf } from './homes'
 import type { VillagerRegistries } from './registries'
-import type { Home, Resident, VillagerDef } from './types'
+import type { Home, OutfitDef, Resident, VillagerDef } from './types'
 
 interface Deps extends Pick<VillagerRegistries, 'defs' | 'outfits' | 'personalities' | 'moods'> {
   cfg: VillagersConfig
@@ -87,13 +87,22 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   const dressOf = (v: VillagerDef, outfitId?: string) => dressIn(v, outfitOf, outfitId)
 
   const applyOutfit = (npc: Entity, v: VillagerDef, outfitId?: string) => {
-    const { parts, wear, palette, prop, skin } = dressOf(v, outfitId)
-    if (npc.model) npc.model = { ...npc.model, parts, wear, palette, skin }
+    const look = dressOf(v, outfitId)
+    const { prop } = look
+    npc.model = modelIn(v, look)
     if (npc.inventory) {
       npc.inventory.slots = [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])]
       npc.inventory.equipped = prop ? 1 : null
     }
     api.render.views.refresh(npc)
+  }
+
+  /** Can they wear it over what they have on: is there a place for the scarf, or a model of theirs for the outfit? */
+  const canWear = (v: VillagerDef, outfit: OutfitDef) => {
+    if (!v.skin) return !outfit.parts.wrap
+    if (!outfit.parts.wrap) return !!v.skins?.[outfit.id]
+    const places = api.registry('models').get(v.skin)?.skinned?.attachment
+    return !!v.scarf || !!places?.some((a) => a.slot === 'wrap' && !a.own)
   }
 
   /** The day's mood and clothes: worked out once a day and kept (a reload changes nothing). */
@@ -106,10 +115,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     const was = wornBy(id)
     const wardrobe = (p?.wardrobe ?? []).filter((o) => {
       const outfit = outfits.get(o)
-      if (!outfit) return false
-      const fits = v.skin ? api.registry('models').get(v.skin)?.skinned?.attachment : undefined
-      if (outfit.parts.wrap) return fits?.some((a) => a.slot === 'wrap' && !a.own)
-      return !v.skin || !!v.skins?.[o]
+      return !!outfit && canWear(v, outfit)
     })
     r.today = dayLook(v, { moods: p?.moods ?? {}, wardrobe, changeChance: cfg.changeChance, seed: api.world.seed, day })
     const npc = npcOf(id)
@@ -123,26 +129,22 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   }
 
   /** What they are drawn by, as they are dressed today. */
-  const modelOf = (v: VillagerDef): NonNullable<Entity['model']> => {
-    const { parts, wear, palette, skin } = dressOf(v, wornBy(v.id))
-    return { shape: 'rig', ref: 'core:chibi', scale: (v.scale ?? 1) / 12, palette, parts, wear, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
-  }
+  const modelOf = (v: VillagerDef): NonNullable<Entity['model']> => modelIn(v, dressOf(v, wornBy(v.id)))
 
   const spawnBody = (v: VillagerDef, home: Entity) => {
     // on the doorstep, or as near to it as there is room to stand
     const step = door(home)
     const d = api.placement.find(step, { anywhere: true }) ?? { ...step, y: home.transform!.y }
-    const s = v.scale ?? 1
     const { prop } = dressOf(v, wornBy(v.id))
     return api.entities.spawn({
       name: v.name,
       transform: { x: d.x + 0.5, y: d.y, z: d.z + 0.5, rotY: 0 },
       model: modelOf(v),
       biped: { speed: 0 },
-      blobShadow: { radius: 0.38 * s, opacity: 0.34 },
+      blobShadow: shadowOf(v),
       villager: { id: v.id },
       inventory: { slots: [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])], equipped: prop ? 1 : null },
     })
   }
-  return { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody }
+  return { door, site, placeHome, drawHome, growHome, wornBy, dressOf, canWear, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody }
 }

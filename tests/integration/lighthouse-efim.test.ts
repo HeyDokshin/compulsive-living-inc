@@ -113,6 +113,16 @@ describe('Efim', () => {
     for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
     expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2 - 0.4)
   })
+  it('is drawn by a character model, and fidgets in his own way', async () => {
+    let habits: unknown
+    const g = await after(undefined, (made) => {
+      const pose = service(made, 'characters:pose')
+      vi.spyOn(pose, 'habits').mockImplementation((e, h) => void ('lightkeeper' in e && (habits = h)))
+    })
+    const [e] = efims(g)
+    expect(e!.model).toMatchObject({ skin: 'workshops:lukyan', scale: 0.95 / 12 })
+    expect(habits).toMatchObject({ tempo: 0.8 })
+  })
   it('has a word for the player, and is none of the neighbours', async () => {
     const g = await after()
     const [e] = efims(g)

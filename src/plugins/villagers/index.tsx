@@ -15,6 +15,7 @@ import { noTourists } from './tourism'
 import { setupOffice } from './office'
 import { setupTourists } from './tourists'
 import { setupBodies } from './bodies'
+import { bringUpToDate } from './dress'
 import { setupBond } from './bond'
 import { registerCommands } from './commands'
 import { Config } from './config'
@@ -117,7 +118,7 @@ export default definePlugin({
           layer: 'top',
           surface: 0,
           indoor: false,
-          variants: [{ id: 'default', name: '', palette: { s: v.colors.s ?? '#c99a70', b: v.house.q ?? '#a6d8f0' } }],
+          variants: [{ id: 'default', name: '', palette: { s: v.colors.s ?? v.fur ?? '#c99a70', b: v.house.q ?? '#a6d8f0' } }],
         })
       }
     }
@@ -147,16 +148,19 @@ export default definePlugin({
       of: 'villagerHome',
       named: true,
     })
-    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody } = setupBodies(api, {
-      cfg,
-      defs,
-      outfits,
-      personalities,
-      moods,
-      homes,
-      resident,
-      npcOf,
-    })
+    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, canWear, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody } = setupBodies(
+      api,
+      {
+        cfg,
+        defs,
+        outfits,
+        personalities,
+        moods,
+        homes,
+        resident,
+        npcOf,
+      },
+    )
     // each fidgets as their character does, whoever they are here: a neighbour or a tourist
     api.events.on('entity:spawned', ({ entity: e }) => {
       const who = e.villager ?? e.tourist
@@ -291,14 +295,7 @@ export default definePlugin({
         const home = homeOf(id) ?? placeHome(v, !!state.value.residents[id]!.tent)
         const npc = npcOf(id)
         if (home && !npc) spawnBody(v, home)
-        // a body from a save made before they had their skinned model or these colours
-        else if (npc?.model) {
-          const { skin, palette } = dressOf(v, wornBy(id))
-          if (npc.model.skin !== skin || JSON.stringify(npc.model.palette) !== JSON.stringify(palette)) {
-            npc.model = { ...npc.model, skin, palette }
-            api.render.views.refresh(npc)
-          }
-        }
+        else if (npc && bringUpToDate(npc, v, dressOf(v, wornBy(id)))) api.render.views.refresh(npc)
       }
       brains.clear()
     })
@@ -529,6 +526,7 @@ export default definePlugin({
       newcomers,
       moodDefOf,
       wornBy,
+      canWear,
       applyOutfit,
       morningPost,
     })

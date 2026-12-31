@@ -86,6 +86,8 @@ export function dyeSpot(def: Skinned, rules: readonly DyeRule[], rgb: Rgb, x: nu
     .map((s) => ({ spot: spotOf(s), rule: rules.find((d) => d.channel === s.dye) }))
     .map((s) => ({ ...s, gap: Math.sqrt(gapTo(s.spot, r, g, b, y, x, z)) }))
     .filter((s) => s.gap < Infinity)
+    // (two of one colour in one place: the first has it, as at the nearest one, or the other's dye would come through at the edges)
+    .filter((s, i, all) => all.findIndex((o) => o.spot.rgb.every((c, k) => c === s.spot.rgb[k])) === i)
   if (!near.length) return rgb
   const nearest = near.reduce((best, s) => (s.gap < best.gap ? s : best))
   const parts = near
@@ -99,15 +101,25 @@ export function dyeSpot(def: Skinned, rules: readonly DyeRule[], rgb: Rgb, x: nu
   return sum.map(toByte) as unknown as Rgb
 }
 
-/** The model's face with the same dye on what the game draws there: lids and lips with the fur round them, and the eyes. */
+/** The model's face with the same dye on what the game draws there: lids, brows and lips with the fur round them, and the eyes. */
 export function dyedFace(def: Skinned, rules: readonly DyeRule[], palette: Dye['palette']): Skinned {
   const { eyes, mouth } = def
+  const brow = eyes?.brow
   const at = (hex: string, x: number, y: number) => hexOf(dyeSpot(def, rules, rgbOf(hex), x, y, eyes?.front ?? 0))
   const iris = eyes?.drawn && DyeColor.safeParse(palette?.e).success ? palette!.e : undefined
   return {
     ...def,
     // (lids with no colour of their own are of the dyed picture under them)
-    ...(eyes ? { eyes: { ...eyes, ...(eyes.lid ? { lid: at(eyes.lid, ...eyes.left) } : {}), ...(iris ? { [eyes.iris ? 'iris' : 'color']: iris } : {}) } } : {}),
+    ...(eyes
+      ? {
+          eyes: {
+            ...eyes,
+            ...(brow?.color ? { brow: { ...brow, color: at(brow.color, eyes.left[0], eyes.left[1] + brow.over) } } : {}),
+            ...(eyes.lid ? { lid: at(eyes.lid, ...eyes.left) } : {}),
+            ...(iris ? { [eyes.iris ? 'iris' : 'color']: iris } : {}),
+          },
+        }
+      : {}),
     ...(mouth?.lip ? { mouth: { ...mouth, lip: at(mouth.lip, ...mouth.at) } } : {}),
   }
 }
@@ -177,4 +189,33 @@ function fromLab([L, a, b]: Rgb): Rgb {
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ]
   return light.map((c) => toByte(Math.min(1, Math.max(0, c)))) as unknown as Rgb
+}
+
+/** A triangle whose piece of the picture is so many times larger than others of its size have is stretched. */
+const STRETCHED = 6
+
+/**
+ * Lighter files have a few triangles that reach from one piece of the picture to another, over the pieces between: they go
+ * to the front of the list, so that spread out flat they lie under those whose place it is. A body looks the same.
+ */
+export function stretchedFirst(geometry: BufferGeometry): void {
+  const { index } = geometry
+  const { position, uv } = geometry.attributes
+  if (!index || !position || !uv) return
+  const n = Math.floor(index.count / 3)
+  const spread = new Float32Array(n)
+  for (let t = 0; t < n; t++) {
+    const [a, b, c] = [0, 1, 2].map((k) => index.getX(t * 3 + k)) as [number, number, number]
+    const [u, v] = [(i: number) => uv.getX(i) - uv.getX(a), (i: number) => uv.getY(i) - uv.getY(a)]
+    const side = (i: number) => [position.getX(i) - position.getX(a), position.getY(i) - position.getY(a), position.getZ(i) - position.getZ(a)] as const
+    const [p, q] = [side(b), side(c)]
+    const size = Math.hypot(p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0])
+    spread[t] = Math.abs(u(b) * v(c) - u(c) * v(b)) / Math.max(1e-9, size)
+  }
+  const most = STRETCHED * (spread.slice().sort()[n >> 1] ?? 0)
+  const order = [...spread.keys()].sort((a, b) => Number(spread[b]! > most) - Number(spread[a]! > most))
+  if (order.every((from, to) => from === to)) return
+  const was = index.array.slice()
+  order.forEach((from, to) => index.set(was.subarray(from * 3, from * 3 + 3), to * 3))
+  index.needsUpdate = true
 }

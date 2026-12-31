@@ -37,7 +37,7 @@ import { named } from './renderStats'
 const log = createLogger('dyes')
 
 /** Surfaces a model can have, for the shader's sake. */
-export const MOST_SURFACES = 32
+export const MOST_SURFACES = 48
 /** How far (texels) the dyed pieces of the picture run out over their edges, for its smaller copies. */
 export const PADDING = 8
 /** Pixels of a pattern's tile. */
@@ -157,6 +157,10 @@ void main() {
   for (int i = 0; i < uCount; i++) {
     float share = i == nearest ? 1.0 : gaps[i] >= ${f(FAR)} ? 0.0 : shareOf(least, gaps[i], gapOf(uSurface[i].rgb - uSurface[nearest].rgb));
     if (share <= 0.0) continue;
+    // (two of one colour in one place: the first has it)
+    bool second = false;
+    for (int j = 0; j < i; j++) second = second || (gaps[j] < ${f(FAR)} && uSurface[j].rgb == uSurface[i].rgb);
+    if (second) continue;
     int channel = int(uPlace[i].w);
     vec3 as = own.rgb;
     if (channel >= 0) {
