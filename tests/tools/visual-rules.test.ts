@@ -61,7 +61,7 @@ interface Limit {
   /** Graphics memory (MB). */
   memory: number
 }
-const CHARACTER: Limit = { triangles: 48_000, picture: 1024, memory: 15 }
+const CHARACTER: Limit = { triangles: 30_000, picture: 1024, memory: 15 }
 const LIGHT: Limit = { triangles: 12_000, picture: 512, memory: 4 }
 const FURNITURE: Limit = { triangles: 29_000, picture: 1024, memory: 14 }
 const SMALL: Limit = { triangles: 9_000, picture: 1024, memory: 6 }

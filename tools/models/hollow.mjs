@@ -75,6 +75,42 @@ export function dropBacks(skin, mark) {
   return gone
 }
 
+/** A triangle so far behind another (the file's units) is hidden by it. */
+const BEHIND = 0.002
+
+/**
+ * Take away what others hide in the front of `mark`: where a lip hangs over the chin, both laid on one form would show
+ * through each other in shreds.
+ * @param {import('./seams.mjs').Skin} skin its triangles are changed
+ * @param {import('./texels.mjs').Mark & { deep?: number }} mark
+ * @returns {number} how many triangles went
+ */
+export function dropHidden(skin, mark) {
+  const { position, index } = skin
+  const { deep = DEEP } = mark
+  const near = []
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = /** @type {[number[], number[], number[]]} */ (index.slice(t, t + 3).map((i) => position.slice(i * 3, i * 3 + 3)))
+    const [x = 0, y = 0, z = 0] = [0, 1, 2].map((k) => (Number(a[k]) + Number(b[k]) + Number(c[k])) / 3)
+    if (z > 0 && Math.hypot((x - mark.x) / mark.rx, (y - mark.y) / mark.ry) < /** @type {number} */ (RIM[1])) near.push({ t, x, y, z, corners: [a, b, c] })
+  }
+  /** How far in front of a place a triangle is; nothing, if it is not over it. @param {number[][]} corners @param {number} x @param {number} y @param {number} z */
+  const before = ([a = [], b = [], c = []], x, y, z) => {
+    const side = (/** @type {number[]} */ p, /** @type {number[]} */ q) =>
+      (Number(q[0]) - Number(p[0])) * (y - Number(p[1])) - (Number(q[1]) - Number(p[1])) * (x - Number(p[0]))
+    const [u, v, w] = [side(b, c), side(c, a), side(a, b)]
+    return u > 0 && v > 0 && w > 0 ? (u * Number(a[2]) + v * Number(b[2]) + w * Number(c[2])) / (u + v + w) - z : 0
+  }
+  const gone = new Set()
+  for (const { t, x, y, z } of near) {
+    if (Math.hypot((x - mark.x) / mark.rx, (y - mark.y) / mark.ry) >= 1) continue
+    const most = Math.max(...near.map(({ corners }) => before(corners, x, y, z)))
+    if (most > BEHIND && most < deep) gone.add(t)
+  }
+  skin.index = index.filter((_, i) => !gone.has(i - (i % 3)))
+  return gone.size
+}
+
 /** Holes with more corners than this are no tears. */
 const TEAR = 6
 

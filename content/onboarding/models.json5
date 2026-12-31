@@ -2,7 +2,7 @@
 [
   // Капа (content/onboarding/models/*.glb, made by tools/models/rig_fit.py): she plays the player's clips.
   { id: 'onboarding:kapa', skinned: { height: 1.5, wide: { side: 0.41, front: 0.37 }, light: 'onboarding:kapa_light', clipsFrom: 'player:boy',
-      eyes: { left: [0.162, 1.383], right: [-0.158, 1.383], size: [0.037, 0.046], front: 0.1, color: '#2a1512', lid: '#a2714a', drawn: true },
+      eyes: { left: [0.162, 1.383], right: [-0.158, 1.383], size: [0.037, 0.046], front: 0.1, color: '#2a1512', lid: '#a2714a', lashes: 2, drawn: true },
       mouth: { at: [0, 1.172], wide: 0.066, drawn: true, color: '#4a2817', cat: 0.8 },
       surfaces: [
         { color: '#9c6a41', is: 'fur' }, { color: '#91623b', is: 'fur' }, { color: '#b08056', is: 'fur' }, { color: '#a3724b', is: 'fur' },
