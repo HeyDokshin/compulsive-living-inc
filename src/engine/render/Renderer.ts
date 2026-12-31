@@ -377,8 +377,7 @@ export class Renderer {
 
   render(ctx: TickContext): void {
     const renderStart = performance.now()
-    // Dynamic resolution and a new canvas size come BEFORE the drawing: a canvas sized after it is wiped right before
-    // the browser shows it (blue flashes in Safari).
+    // Dynamic resolution and a new canvas size come BEFORE the drawing: sized after it, the canvas is wiped before it shows (blue flashes in Safari).
     this.govern()
     if (this.needsResize) this.resize()
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
@@ -409,6 +408,7 @@ export class Renderer {
     this.uniforms.water.uWaterMapOn.value = this.water.on && onIsland ? 1 : 0
     this.entityRenderer.lampGlow = outdoors ? this.uniforms.glow.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
     this.entityRenderer.worn.under(outdoors, this.cover.prints.snowfall, this.uniforms.waterLight.uRain.value)
+    this.entityRenderer.feet.sun = this.lighting.sunlit
 
     const d = this.cfg.render.detail
     const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
