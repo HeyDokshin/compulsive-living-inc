@@ -59,6 +59,7 @@
     {
       id: 'events:koritsa', name: 'Корица', animal: 'лосиха-пекарь', skin: 'events:koritsa', head: 'events:head_moose', parts: { tail: 'events:tail_tuft' }, voice: 190, speed: 0.034,
       colors: { s: '#8a5a3c', S: '#e8d2b0', t: '#c8553a', p: '#f1e3c8', o: '#4a3020' },
+      habits: { tempo: 0.8, moves: { brush: 2.4, peer: 1.3, rock: 0.5, yawn: 0.5, scratch: 0, skyward: 0.4 } },
       lines: {
         greet: ['Добро пожаловать к столу! Я Корица, пеку для ярмарок, фыр.', 'Заходи, не стой на ветру. Пахнет пирогами, правда?'],
         chat: ['[happy] Пирог нельзя торопить: он обижается и оседает, фыр.', 'Осень — это когда остров сам приносит тебе угощение.'],
