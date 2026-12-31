@@ -83,7 +83,7 @@ describe('on a character', () => {
     return seen.map((s) => Math.max(...s) - Math.min(...s))
   }
 
-  it('Pip waddles: his hips and his chest go further to the sides', async () => {
+  it('Pip waddles: her hips and her chest go further to the sides', async () => {
     const [own, plain] = (await pair('events:pip')).map(swings)
     expect(own![0]! - plain![0]!).toBeGreaterThan(0.03)
     expect(own![2]! - plain![2]!).toBeGreaterThan(0.06)
@@ -113,6 +113,20 @@ describe('on a character', () => {
     const [own, plain] = (await pair('events:myata')).map(swings)
     expect(own![1]! - plain![1]!).toBeGreaterThan(0.012)
     expect(Math.abs(own![0]! - plain![0]!)).toBeLessThan(0.005)
+  }, 60_000)
+
+  it('a run has none of it', async () => {
+    const [own, plain] = await pair('events:pip')
+    const at = (a: Actor) => a.bones.flatMap((b) => [...b.quaternion.toArray(), ...b.position.toArray()])
+    // (at 5.6 blocks/s there is nothing of the walk left in it)
+    for (const a of [own, plain]) go(a, 6, 120)
+    let most = 0
+    for (let i = 0; i < 90; i++) {
+      for (const a of [own, plain]) go(a, 6, 1)
+      const without = at(plain)
+      most = Math.max(most, ...at(own).map((v, k) => Math.abs(v - without[k]!)))
+    }
+    expect(most).toBeLessThan(1e-6)
   }, 60_000)
 
   it('standing there is none of it, and it comes and goes without a jerk', async () => {

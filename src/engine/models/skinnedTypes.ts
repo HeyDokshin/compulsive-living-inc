@@ -54,6 +54,8 @@ export interface SkinnedAnim {
   grab(on: boolean, back?: boolean): void
   /**
    * The hands on something in the world, whatever else plays: they come to it, stay on it and leave it (null) smoothly.
+   * A hand on its spot follows it at once, and goes over to another given in its place in one frame: to put it
+   * elsewhere, pass null and wait out the blend (`Blending.blend`) first.
    * A move that needs the hands takes them off for as long as it lasts; a nod or a look about does not.
    */
   hands(left: HandSpot | null, right: HandSpot | null): void

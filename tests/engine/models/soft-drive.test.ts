@@ -95,7 +95,7 @@ describe('a tail', () => {
     expect(side.x[1]).toBeGreaterThan(8)
     expect(Math.max(-side.y[0]!, side.y[1]!)).toBeLessThan(2)
     const up = seen(paddle)
-    expect(up.y[0]).toBeLessThan(-3)
+    expect(up.y[0]).toBeLessThan(-8)
     expect(up.y[1]).toBeGreaterThan(8)
     expect(Math.max(-up.x[0]!, up.x[1]!)).toBeLessThan(0.1)
   })

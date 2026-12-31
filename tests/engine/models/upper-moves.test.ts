@@ -125,11 +125,10 @@ describe('a neighbour on the move', () => {
         const each = watch(a, standing)
         a.anim.once(move)
         go(a, 0, framesOf(a, move) + 20, each, ground)
-        // (the feet looking for the ground turn a knee as far as they have to: no further than in the walk's worst frame)
-        const knees = Math.max(...['shinL', 'shinR', 'footL', 'footR'].map((n) => alone.get(n)!))
         for (const [bone, by] of own) {
+          // (the feet looking for the ground turn a leg as far as they have to: hardly further than without the move)
           const leg = ground && /^(thigh|shin|foot)[LR]$/.test(bone)
-          expect(by, `${move}: ${bone}`).toBeLessThan(leg ? knees * 1.1 : Math.max(MOST, alone.get(bone)! + 1, standing.get(bone)! + 1))
+          expect(by, `${move}: ${bone}`).toBeLessThan(leg ? alone.get(bone)! * 1.2 : Math.max(MOST, alone.get(bone)! + 1, standing.get(bone)! + 1))
         }
       }
   })

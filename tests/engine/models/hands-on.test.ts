@@ -154,20 +154,25 @@ describe('hands on something in the world', () => {
     a.play(1)
     expect(a.anim.once('cheer')).toBe(true)
     const most = [0, 0]
-    longestStep(a, a.anim.seconds('cheer')!, () => a.anim.handGap.forEach((g, i) => void (most[i] = Math.max(most[i]!, g))))
+    const step = longestStep(a, a.anim.seconds('cheer')!, () => a.anim.handGap.forEach((g, i) => void (most[i] = Math.max(most[i]!, g))))
+    // (the cheer throws the arms up by itself: from a hold it goes hardly faster)
+    const free = await tosha()
+    free.play(1)
+    free.anim.once('cheer')
+    expect(step).toBeLessThan(longestStep(free, free.anim.seconds('cheer')!) * 1.5)
     expect(Math.min(...most)).toBeGreaterThan(0.2)
     a.play(0.6)
     expect(Math.max(...a.anim.handGap)).toBeLessThan(0.03)
   })
 
   it.each([
-    ['ahead', [-0.2, -0.45, 0.85]],
-    ['up', [0.1, 0.9, 0.4]],
-    ['across', [-0.9, -0.1, 0.4]],
-  ] as const)('are held out to what is too far, the elbow the right way round: %s', async (_where, way) => {
+    ['ahead', [-0.2, -0.45, 0.85], 0.06],
+    ['up', [0.1, 0.9, 0.4], 0.07],
+    ['across', [-0.9, -0.1, 0.4], 0.06],
+  ] as const)('are held out to what is too far, the elbow the right way round: %s', async (_where, way, most) => {
     const a = await tosha()
     a.anim.hands(spotFor(a, 'L', 1.8, [...way]), spotFor(a, 'R', 1.8, [...way]))
-    expect(longestStep(a, 1)).toBeLessThan(0.1)
+    expect(longestStep(a, 1)).toBeLessThan(most)
     for (const side of SIDES) {
       const { bent, out, up } = elbowOf(a, side)
       expect(bent, `${side} is all but straight`).toBeLessThan(25)
