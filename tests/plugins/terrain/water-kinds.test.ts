@@ -71,10 +71,12 @@ describe('the water of whole islands made before their saves kept its kinds', ()
   const wet = (id: string) => id === 'core:water'
 
   // (rivers that never got to the sea are on 5, 37, 91 and 113 of the later ones)
-  it.each(Object.keys(GENERATORS))('%s: told right on sixty islands', (which) => {
+  // (sixty islands of each, twenty at a time)
+  const some = Object.keys(GENERATORS).flatMap((which) => [1, 41, 81].map((from) => [which, from, from + 38] as const))
+  it.each(some)('%s: told right on every second island from %d to %d', (which, from, to) => {
     const { steps, kindAt } = GENERATORS[which]!
     const wrong: string[] = []
-    for (let seed = 1; seed <= 120; seed += 2) {
+    for (let seed = from; seed <= to; seed += 2) {
       const world = new VoxelWorld()
       const ctx = genContext(world, { seed, chunksX: 8, chunksZ: 8, height: 32, tier: 2 })
       for (const run of steps) run(ctx)

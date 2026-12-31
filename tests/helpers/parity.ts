@@ -4,6 +4,7 @@
  */
 
 export type MoveAspect = 'ears' | 'tail' | 'gait' | 'walk'
+export type LookAspect = 'scarf' | 'dyes'
 export type LightAspect = 'thinEars' | 'glossyNose' | 'boots'
 
 const NO_TAIL = 'the model has no tail'
@@ -55,6 +56,13 @@ export const LIGHT_APART: Record<string, Partial<Record<LightAspect, string>>> =
   'onboarding:kapa': { glossyNose: 'nostrils in a muzzle of short hair, no bare nose' },
   'onboarding:osya': { thinEars: NO_EARS, boots: BAREFOOT },
   'shop:tosha': { boots: BAREFOOT },
+}
+
+/** What the game puts on somebody or changes the colours of: who cannot have it. */
+export const LOOK_APART: Record<string, Partial<Record<LookAspect, string>>> = {
+  'player:curly': { scarf: 'wears a scarf of her own' },
+  'events:plyos': { scarf: 'the hood of the hoodie lies round the neck and its strings hang where a scarf would' },
+  'onboarding:osya': { scarf: "a sailor's collar with a kerchief tied under the chin" },
 }
 
 /** What a spot is made of: stuff, colour in the picture, and its place (up, to the side, in front). */

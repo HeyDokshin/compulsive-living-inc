@@ -48,6 +48,8 @@ export interface SkinnedAnim {
    * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for. `back`: backwards.
    */
   gait(speed: number, ground?: number, back?: boolean): void
+  /** From now on goes, sits, holds on and looks as `other` was last told to (its own file is still on its way). */
+  mimic(other: SkinnedAnim): void
   /** Something to glance toward while idle, in world space. Null resumes idle glances. */
   gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /**

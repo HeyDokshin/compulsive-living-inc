@@ -31,7 +31,12 @@ if (!files.length) throw new Error('usage: node tools/models/mend_parts.mjs [--m
 for (const path of files) {
   const file = readFileSync(path)
   const skin = readSkin(file)
-  const [pieces, holes, turned, drawn] = [mirrorPieces(skin, mirror, boneNames(file)), closeWide(skin, close), smoothSeams(skin, smooth), tuckIn(skin, tuck)]
+  const [pieces, { holes, cut }, turned, drawn] = [
+    mirrorPieces(skin, mirror, boneNames(file)),
+    closeWide(skin, close),
+    smoothSeams(skin, smooth),
+    tuckIn(skin, tuck),
+  ]
   writeFileSync(path, writeSkin(file, skin))
   console.log(
     path,
@@ -46,4 +51,5 @@ for (const path of files) {
     openEdges(skin).open.length,
     'open sides left',
   )
+  if (cut) console.log(path, cut, 'holes go on outside the box of --close and stay open: it is too tight')
 }

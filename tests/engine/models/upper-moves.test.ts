@@ -128,7 +128,9 @@ describe('a neighbour on the move', () => {
         for (const [bone, by] of own) {
           // (the feet looking for the ground turn a leg as far as they have to: hardly further than without the move)
           const leg = ground && /^(thigh|shin|foot)[LR]$/.test(bone)
-          expect(by, `${move}: ${bone}`).toBeLessThan(leg ? alone.get(bone)! * 1.2 : Math.max(MOST, alone.get(bone)! + 1, standing.get(bone)! + 1))
+          expect(by, `${move}: ${bone}`).toBeLessThan(
+            leg ? alone.get(bone)! * (bone.startsWith('thigh') ? 1.2 : 1.1) : Math.max(MOST, alone.get(bone)! + 1, standing.get(bone)! + 1),
+          )
         }
       }
   })

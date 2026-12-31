@@ -115,6 +115,29 @@ describe('on a character', () => {
     expect(Math.abs(own![0]! - plain![0]!)).toBeLessThan(0.005)
   }, 60_000)
 
+  it('at work with the whole body there is none of it, and a wave leaves it to the legs', async () => {
+    const [own, plain] = await pair('events:pip')
+    const hips = [own, plain].map((a) => a.bone('spine'))
+    const off = () => hips[0]!.quaternion.angleTo(hips[1]!.quaternion)
+    /** The most the hips are off the plain ones over the middle of a move as they go. */
+    const during = (move: string) => {
+      for (const a of [own, plain]) {
+        go(a, 1.7, 90)
+        a.anim.once(move)
+      }
+      const frames = Math.round(own.anim.seconds(move)! / DT)
+      let most = 0
+      for (let i = 0; i < frames * 0.6; i++) {
+        for (const a of [own, plain]) go(a, 1.7, 1)
+        if (i > frames * 0.4) most = Math.max(most, off())
+      }
+      for (const a of [own, plain]) go(a, 1.7, frames)
+      return most
+    }
+    expect(during('chop')).toBeLessThan(1e-3)
+    expect(during('wave')).toBeGreaterThan(0.05)
+  }, 60_000)
+
   it('a run has none of it', async () => {
     const [own, plain] = await pair('events:pip')
     const at = (a: Actor) => a.bones.flatMap((b) => [...b.quaternion.toArray(), ...b.position.toArray()])

@@ -127,10 +127,10 @@ def snow_globe():
     return v
 
 
-PIP = [  # a penguin in a striped hat with a pompom, waving
-    '...c...',  # y = 9
+PIP = [  # a penguin in a red hat with a pompom, waving
+    '.......',  # y = 9, free: a pompom right under the frame is taken for a part of it
+    '..ccc..',
     '..rrr..',
-    '.ccccc.',
     '.rrrrr.',
     '.ncncn.',
     '..non..',

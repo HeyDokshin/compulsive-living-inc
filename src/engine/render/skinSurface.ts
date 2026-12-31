@@ -47,7 +47,7 @@ ${WORN_GLSL}
 const SURFACE = /* glsl */ `
   float eyeShine = 0.0, eyeSpark = 0.0, laidFlat = 0.0;
   // (between two materials a vertex is half of each)
-  vec4 kindA = vKindA, kindB = vKindB;
+  vec4 kindA = vKindA, kindB = max(vKindB, 0.0);
   float grainH = 0.5;
   if (uMatFade > 0.01) {
     float worn = kindA.y + kindA.z + kindA.w + kindB.x + kindB.y;
@@ -60,8 +60,8 @@ const SURFACE = /* glsl */ `
       diffuseColor.rgb *= 1.0 + (grainH - 0.5) * mix(0.52, 0.32, clamp(kindA.y + kindA.z * 0.6, 0.0, 1.0));
     }
   }
-  // (glasses before the eyes are not the face: a lid does not close over their rim)
-  if (vBindAt.z > uEyeFront && kindB.z < 0.5) {
+  // (glasses before the eyes are not the face: a lid does not close over their rim. Below 0: metal of a light character, which only this asks of)
+  if (vBindAt.z > uEyeFront && abs(vKindB.z) < 0.5) {
     if (kindA.z < 0.5) skinBrow(vBindAt.xy, diffuseColor.rgb); // (a lock of hair hangs over a brow)
     skinMouth(vBindAt.xy, diffuseColor.rgb, laidFlat);
     skinEye(vBindAt.xy, uEyeR, -1.0, uEyeLids.x, diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);
@@ -186,15 +186,23 @@ const LIGHT = /* glsl */ `
     ${WET_GLOSS}
     float metal = kindB.z * (1.0 - eyeShine);
     if (gloss > 0.03) {
+      vec3 tint = mix(vec3(1.0), diffuseColor.rgb * 1.6, metal);
+      float sheen = mix(0.55, 1.0, metal);
       vec3 hv = normalize(sunDir + eye);
       float ndh = max(0.0, dot(normal, hv));
       vec3 mirror = reflect(-eye, normal);
       float up = dot(mirror, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
       // (no room to mirror here: the sky above, the ground below)
       vec3 around = irradiance * RECIPROCAL_PI * mix(0.35, 1.25, smoothstep(-0.35, 0.5, up));
-      vec3 tint = mix(vec3(1.0), diffuseColor.rgb * 1.6, metal);
       outgoingLight = mix(outgoingLight, outgoingLight * 0.55, metal);
-      outgoingLight += tint * sunCol * sheenHighlight(gloss, ndh, ndl) * mix(0.55, 1.0, metal);
+      outgoingLight += tint * sunCol * (sheenHighlight(gloss, ndh, ndl) * sheen);
+      if (uRimLamp > 0.0 && lampsFull.g > 0.001) {
+        // (one highlight for all the lamps, from where most of their light comes: the nearest; between two as bright there is less of it)
+        vec3 way = lampsWay + (viewMatrix * vec4(lampsOutdoors, 0.0)).xyz;
+        vec3 lampDir = normalize(way + vec3(0.0, 1e-5, 0.0));
+        float one = min(1.0, length(way) / lampsFull.g);
+        outgoingLight += tint * lampsFull * (PI * uRimLamp * one * sheenHighlight(gloss, max(0.0, dot(normal, normalize(lampDir + eye))), dot(normal, lampDir)) * sheen);
+      }
       outgoingLight += tint * around * (metal * 0.75 + gloss * pow(1.0 - ndv, 4.0) * 0.5);
     }
     // the light in the eyes: of the sky, so they are alive in shade and calm at night
@@ -278,7 +286,7 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0; vThin = thin;\ntransformed.y += faceLift(position);',
+        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; if (bare < 0.0) vKindB.z = -1.0; vBindAt = position; vBindN = normal; vBeheaded = 0.0; vThin = thin;\ntransformed.y += faceLift(position);',
       )
       .replace('#include <skinning_vertex>', NECK)
       .replace(

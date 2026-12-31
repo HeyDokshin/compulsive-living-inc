@@ -1,6 +1,7 @@
 /** What is under a screen point: a block, the drawn ground, a thing or a person (corrected for the world's curve). */
 import { Box3, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
+import type { Entities } from '../ecs/Entities'
 import type { Entity } from '../types'
 import { castLand } from '../world/land/cast'
 import { castCurved, CellsPassed, cellUnderSurface, nearestPick, pickCurved, rolledBy, type Vec3, type VoxelHit } from '../world/pick'
@@ -27,7 +28,7 @@ export interface PickScene {
   cfg: EngineConfig
   atlas: BlockAtlas
   entities: EntityRenderer
-  /** What may be pointed at (`pickThing`). */
+  /** What may be pointed at (`pickThing`): `pointable`. */
   things: Iterable<Entity>
   curveCenter: Vector3
   /** How fast the world rolls away in the picture now (`uCurve`). */
@@ -36,6 +37,9 @@ export interface PickScene {
   round: () => boolean
   groundLift: (x: number, z: number) => number
 }
+
+/** What is drawn, by itself or as an object of a room. */
+export const pointable = (entities: Entities): Iterable<Entity> => entities.world.with('transform').where((e) => !!e.model || !!e.placed)
 
 export class ScenePicker {
   private pickOrigin = new Vector3()
@@ -95,7 +99,7 @@ export class ScenePicker {
     const t = e.transform!
     if (!this.o.entities.visibleAt(t.x, t.z)) return false
     const data = e.view?.userData as { skinned?: object; rig?: string; ball?: Ball | null } | undefined
-    const skinned = data?.skinned
+    const skinned = !!data?.skinned || !!e.placed
     const b = e.blocker
     const parts = data?.rig && !b ? data.ball : null
     if (!skinned && !b && !parts) return false

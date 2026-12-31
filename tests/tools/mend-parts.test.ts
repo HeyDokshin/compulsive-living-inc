@@ -42,9 +42,9 @@ describe('parts of a finished file', () => {
     const torn = openEdges(skin).open.length
     expect(torn).toBeGreaterThan(rim)
     const inner = (x: number, y: number) => x > 0.1 && x < 0.9 && y > 0.1 && y < 0.9
-    expect(closeWide(skin, (x) => x > 2)).toBe(0)
+    expect(closeWide(skin, (x) => x > 2)).toEqual({ holes: 0, cut: 0 })
     expect(openEdges(skin).open).toHaveLength(torn)
-    expect(closeWide(skin, inner)).toBe(1)
+    expect(closeWide(skin, inner)).toEqual({ holes: 1, cut: 0 })
     expect(openEdges(skin).open).toHaveLength(rim)
     // it faces the way the skin round it does
     const [a, b, c] = skin.index.slice(-3).map((i) => skin.position.slice(i * 3, i * 3 + 3)) as [number[], number[], number[]]
@@ -61,7 +61,8 @@ describe('parts of a finished file', () => {
     const gone = new Set([[4, 4], ...[0, 1, 2, 3].map((k) => [x + (k & 1), y + (k >> 1)])].map(([cx, cy]) => cy! * 10 + cx!))
     skin.index = skin.index.filter((_, i) => !gone.has(Math.floor(i / 6)))
     const near = (v: number) => v > 0.25 && v < 0.65
-    expect(closeWide(skin, (px, py) => near(px) && near(py))).toBe(1)
+    // (that one is told of: the place named is too tight for it)
+    expect(closeWide(skin, (px, py) => near(px) && near(py))).toEqual({ holes: 1, cut: 1 })
   })
 
   it("corners at the edge of a piece take their paint from further in, so that the next piece's does not run in", () => {
@@ -165,7 +166,12 @@ describe('the files of the cast', () => {
   const CAST = PACKS.flatMap((pack) => modelsOf(pack).map((m) => ({ ...m, pack }))).filter((m) => m.skinned?.height)
   const files = CAST.flatMap(({ id, pack, skinned }) =>
     ['', '_light'].map((light) => ({ file: repoPath(`content/${pack}/models/${id.split(':')[1]}${light}.glb`), name: id + light, skinned: skinned! })),
-  ).filter(({ file }) => existsSync(file))
+  )
+
+  it('are all there, both of everyone', () => {
+    expect(files.length).toBeGreaterThanOrEqual(58)
+    expect(files.filter(({ file }) => !existsSync(file))).toEqual([])
+  })
 
   it.each(files.map((f) => [f.name, f] as const))('%s: no open side on the front of the face', (_, { file, skinned }) => {
     const { position, index } = readSkin(readFileSync(file))

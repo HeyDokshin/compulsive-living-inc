@@ -271,8 +271,9 @@ describe("Runa's apron", () => {
       const behind = front.filter((t) => pieceAt(t[0]) === sole || (pieceAt(t[0]) === hem && !outer(t)))
       expect(Math.min(behind.length, apron.length)).toBeGreaterThan(20)
       const at = new Vector3()
+      const corners = [...new Set([...apron, ...behind].flat())]
       const out = () => {
-        rest.forEach((_, i) => a.skin.getVertexPosition(i, now[i]!))
+        for (const i of corners) a.skin.getVertexPosition(i, now[i]!)
         let most = 0
         for (const [i, j, k] of apron) {
           for (const [f, g] of SPOTS) {

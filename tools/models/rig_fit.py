@@ -1,8 +1,8 @@
 # Blender: put an unrigged T-pose character on the player's skeleton (joints moved to the character's own
 # proportions, bone directions kept — so the player's clips play on it, see `skinned.clipsFrom`).
-# blender -b --factory-startup -P rig_fit.py -- rig.glb characters.json name out.glb target_tris tex_size [preview.png] [--plain]
-# Without an installed Blender: tools/models/fit_character.mjs, the whole way with Blender's Python package (--plain: that
-# one has no library to pack meshes with; and no graphics card there means no preview).
+# It is run by tools/models/fit_character.mjs with Blender's Python package, which has no library to pack meshes with: the
+# rig comes unpacked, and so does the file it writes:
+# <python with bpy> -I rig_fit.py -- rig.glb characters.json name out.glb target_tris tex_size
 # characters.json: name → { src, color? (a detailed model to bake the color from), and the joints, in the
 # model's own units with its feet at 0: hip, neck, armZ, armY, shoulder, wrist, leg (x), legR (radius),
 # armR (radius), owner? (the rig's own character: joints stay, clips go into the file), remesh? (a voxel size: build a clean low-poly body from a detailed `src`), thin? (thin out what is behind this y first), spread? (degrees the arms are held off the body), rigid? (boxes that follow one bone),
@@ -40,11 +40,8 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index('--') + 1:]
-plain = '--plain' in argv
-argv = [a for a in argv if a != '--plain']
 rig_path, table, name, out_path = argv[:4]
 target, tex = int(argv[4]), int(argv[5])
-preview = argv[6] if len(argv) > 6 else None
 C = json.load(open(table))[name]
 hip, neck, arm_z, arm_y = C['hip'], C['neck'], C['armZ'], C['armY']
 sx, wx, leg = C['shoulder'], C['wrist'], C['leg']
@@ -535,69 +532,7 @@ if out_path != '-':
     bpy.ops.export_scene.gltf(
         filepath=out_path, export_format='GLB', use_selection=True, export_animations=bool(C.get('owner')), export_animation_mode='ACTIONS',
         export_force_sampling=True, export_optimize_animation_size=True, export_skins=True,
-        export_image_format='WEBP', export_image_quality=86, export_meshopt_compression_enable=not plain, export_yup=True,
+        export_image_format='WEBP', export_image_quality=86, export_meshopt_compression_enable=False, export_yup=True,
         export_def_bones=False, export_rest_position_armature=True,
     )
     print('exported', out_path)
-
-# --- preview: the clips as the game plays them (the player's local bone rotations) ---
-if preview:
-    arm.animation_data_clear()
-    ghost = import_glb(rig_path)
-    g_arm = next(o for o in ghost if o.type == 'ARMATURE')
-    for o in ghost:
-        if o.type == 'MESH':
-            o.hide_render = True
-    sc = bpy.context.scene
-    sc.render.engine = 'BLENDER_WORKBENCH'
-    sc.display.shading.light = 'STUDIO'
-    sc.display.shading.color_type = 'TEXTURE'
-    sc.render.resolution_x = sc.render.resolution_y = 300
-    sc.view_settings.view_transform = 'Standard'
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c'))
-    sc.collection.objects.link(cam)
-    sc.camera = cam
-    cam.data.type = 'ORTHO'
-    cam.data.ortho_scale = 2.3
-    k = J['spine'][2] / boy_hip
-    g_arm.animation_data_create()
-    acts = {a.name.split('.')[0]: a for a in bpy.data.actions}
-    EV = np.array([tuple(e.vertices) for e in body.data.edges])
-    R0 = np.array([v.co for v in body.data.vertices])
-    L0 = np.linalg.norm(R0[EV[:, 0]] - R0[EV[:, 1]], axis=1)
-    # every clip, a few frames of each, for spikes (edges pulled far out); then the pictures
-    sweep = [(None, n, int(a.frame_range[0] + (a.frame_range[1] - a.frame_range[0]) * q / 8), 0) for n, a in acts.items() for q in range(9)]
-    worst = [0.0]
-    for tag, act, frame, deg in sweep + list((('0idle', 'Idle_12', 20, 25), ('1idleb', 'Idle_12', 20, 205), ('2walk', 'Walking', 4, 25), ('3walk', 'Walking', 14, 90), ('4run', 'Running', 4, 40), ('5sit', 'Stand_to_Sit_Transition_M', 112, 40))):
-        g_arm.animation_data.action = acts[act]
-        if hasattr(g_arm.animation_data, 'action_slot') and acts[act].slots:
-            g_arm.animation_data.action_slot = acts[act].slots[0]
-        sc.frame_set(frame)
-        bpy.context.view_layer.update()
-        dg = g_arm.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        for pb in arm.pose.bones:
-            gp = dg.pose.bones[pb.name]
-            local = (gp.parent.matrix.inverted() @ gp.matrix) if gp.parent else gp.matrix
-            own = pb.bone.matrix_local
-            ol = (pb.parent.bone.matrix_local.inverted() @ own) if pb.parent else own
-            m = local.to_quaternion().to_matrix().to_4x4()
-            t = ol.translation.copy()
-            if not pb.parent:
-                t.z += (gp.matrix.translation.z - boy_rest['spine'].translation.z) * k
-            m.translation = t
-            pb.matrix_basis = ol.inverted() @ m
-        if tag is None:
-            bpy.context.view_layer.update()
-            ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices
-            Q = np.array([v.co for v in ev])
-            grew = np.linalg.norm(Q[EV[:, 0]] - Q[EV[:, 1]], axis=1) - L0
-            spikes = int((grew > 0.12).sum())
-            if grew.max() > worst[0]:
-                worst = [float(grew.max()), act, frame, spikes, R0[EV[int(grew.argmax()), 0]].round(2).tolist()]
-            continue
-        r = math.radians(deg)
-        cam.location = (5 * math.sin(r), -5 * math.cos(r), 0.95)
-        cam.rotation_euler = (math.pi / 2, 0, r)
-        sc.render.filepath = preview.replace('.png', f'_{tag}.png')
-        bpy.ops.render.render(write_still=True)
-    print('most pulled edge', worst)

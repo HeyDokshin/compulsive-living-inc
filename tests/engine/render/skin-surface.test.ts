@@ -43,11 +43,15 @@ describe("a skinned character's surface", () => {
     mat.dispose()
   })
 
-  it('draws the eyes, the lids and the mouth by how much of the place is not metal: a lid does not close over glasses', () => {
+  it('draws the eyes, the lids and the mouth by how much of the place is not metal: a lid does not close over glasses, those of a light character neither', () => {
     const { mat, shader } = compile(new MeshStandardMaterial())
-    // (`kindB.z` is the weight of metal; all of the face is drawn inside the one condition)
-    const [, when = '', drawn = ''] = shader.fragmentShader.match(/if \(([^)]*)\) \{([^}]*skinMouth\(vBindAt[^}]*)\}/) ?? []
-    expect(when).toMatch(/kindB\.z < 0\.\d/)
+    // (`kindB.z` is the weight of metal, below 0 where it does not shine; all of the face is drawn inside the one condition)
+    const [, when = '', drawn = ''] = shader.fragmentShader.match(/if \((.*)\) \{([^}]*skinMouth\(vBindAt[^}]*)\}/) ?? []
+    expect(when).toMatch(/abs\(vKindB\.z\) < 0\.\d/)
+    expect(shader.vertexShader).toContain('if (bare < 0.0) vKindB.z = -1.0;')
+    // …and nothing but that sees it
+    expect(shader.fragmentShader).toContain('kindB = max(vKindB, 0.0);')
+    expect(shader.fragmentShader.match(/vKindB\b/g)).toHaveLength(3)
     expect(drawn.match(/skinEye\(/g)).toHaveLength(2)
     const calls = (s: string) => s.match(/(?<!void )skin(Eye|Mouth)\(vBindAt/g)?.length
     expect(calls(shader.fragmentShader)).toBe(calls(drawn))
@@ -67,8 +71,11 @@ describe("a skinned character's surface", () => {
     mat.dispose()
   })
 
-  it('lets the sun through its thin places, in its fur as in its skin, before the edge is held down to what is there', () => {
-    const { mat, shader, uniforms } = compile(new MeshStandardMaterial())
+  it.each([
+    ['skin', undefined],
+    ['fur', furLayers()],
+  ])('lets the sun through its thin places, in its %s, before the edge is held down to what is there', (_, fur) => {
+    const { mat, shader, uniforms } = compile(new MeshStandardMaterial(), fur)
     expect(shader.uniforms.uEarGlow).toBe(uniforms.plush.uEarGlow)
     expect(shader.vertexShader).toContain('vThin = thin;')
     const glow = shader.fragmentShader.indexOf('skinEarGlow(vThin, ndl, reached) * uEarGlow')
@@ -104,6 +111,20 @@ describe("a skinned character's surface", () => {
     expect(shader.fragmentShader).not.toContain('lampNdv')
     const adds = shader.fragmentShader.match(/lampsEdge \+=/g)!.length
     expect(shader.fragmentShader.match(/if \(uRimLamp > 0\.0\) lampsEdge \+=/g)).toHaveLength(adds)
+    mat.dispose()
+  })
+
+  it('has a highlight from the lamps on what is glossy, by the same knob, from where most of their light comes', () => {
+    const { mat, shader } = compile(new MeshStandardMaterial())
+    const { fragmentShader } = shader
+    const at = (s: string) => fragmentShader.indexOf(s)
+    // (the ways to a room's lamps are as seen, those to the island's in the world: turned into the picture once, not lamp by lamp)
+    expect(at('if (uRimLamp > 0.0) lampsWay += lampHere.direction')).toBeGreaterThan(at('lampsWay = vec3(0.0)'))
+    expect(at('if (uRimLamp > 0.0) lampsOutdoors += lampL')).toBeGreaterThan(at('lampsOutdoors = vec3(0.0)'))
+    const glossy = fragmentShader.slice(at('if (gloss > 0.03)'))
+    expect(glossy).toContain('if (uRimLamp > 0.0 && lampsFull.g > 0.001)')
+    expect(glossy).toContain('lampsWay + (viewMatrix * vec4(lampsOutdoors, 0.0)).xyz')
+    expect(glossy).toMatch(/lampsFull \* \(PI \* uRimLamp .*sheenHighlight\(gloss, .*lampDir/)
     mat.dispose()
   })
 

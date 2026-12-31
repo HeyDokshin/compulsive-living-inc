@@ -2,6 +2,8 @@
 # characters.json (rig_fit.py). Units are those of the table: the source times `scale`, feet at 0, front to -y.
 # <python with bpy> -I tools/models/rig_measure.py incoming/name.glb 1.9
 # blender -b --factory-startup -P tools/models/rig_measure.py -- incoming/name.glb 1.9
+# The rows of an arm begin at ARM_FROM, still inside the body: the first of them are trunk, a backpack too. The arm's axis
+# (`armZ`, `armY`) is read only from the rows past the body's edge, whose half breadth the first table tells (`bodyX`).
 import sys
 
 import bpy
@@ -11,7 +13,7 @@ path, scale = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.a
 
 LAYER = 0.1
 STEP = 0.08
-# where arms are looked for: from this far out, between these heights
+# where arms are looked for: from this far out, between these heights, however deep
 ARM_FROM = 0.2
 ARM_LOW, ARM_HIGH = 0.6, 1.25
 

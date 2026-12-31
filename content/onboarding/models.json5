@@ -5,9 +5,12 @@
       eyes: { left: [0.162, 1.383], right: [-0.158, 1.383], size: [0.037, 0.046], front: 0.1, color: '#2a1512', lid: '#a2714a', lashes: 2, drawn: true },
       mouth: { at: [0, 1.172], wide: 0.066, drawn: true, color: '#4a2817', cat: 0.8 },
       surfaces: [
-        { color: '#efae35', is: 'skin', from: 1.55 }, { color: '#9c6a41', is: 'fur', from: 0.75 }, { color: '#91623b', is: 'fur', from: 0.75 }, { color: '#805534', is: 'fur', from: 0.75 },
-        { color: '#a2b597', is: 'wool', from: 0.4, to: 1.16 }, { color: '#92a485', is: 'wool', from: 0.4, to: 1.16 }, { color: '#c4aa8d', is: 'wool', from: 0.12, to: 0.22 },
-        { color: '#5f7a2c', is: 'cloth', from: 1.7 }, { color: '#805534', is: 'cloth', from: 0.2, to: 0.52 }, { color: '#4d2c1b', is: 'leather', to: 0.13 },
+        { color: '#efae35', is: 'skin', from: 1.55 }, { color: '#9c6a41', is: 'fur', from: 0.75, dye: 's' }, { color: '#91623b', is: 'fur', from: 0.75, dye: 's' }, { color: '#805534', is: 'fur', from: 0.75, dye: 's' },
+        { color: '#a2b597', is: 'wool', from: 0.4, to: 1.16, dye: 't' }, { color: '#92a485', is: 'wool', from: 0.4, to: 1.16, dye: 't' }, { color: '#c4aa8d', is: 'wool', from: 0.12, to: 0.22 },
+        { color: '#5f7a2c', is: 'cloth', from: 1.7 }, { color: '#805534', is: 'cloth', from: 0.2, to: 0.52, dye: 'p' }, { color: '#4d2c1b', is: 'leather', to: 0.13, dye: 'o' },
+      ],
+      attachment: [
+        { slot: 'wrap', bone: 'spine003', at: [0, 0.98, -0.03], scale: [0.142, 0.118, 0.137], turn: [8, 0, 0] },
       ],
       soft: [
         { bone: 'spine005', from: [-0.23, 1.68, 0], to: [-0.25, 1.81, 0], size: [0.09, 0.1, 0.09], freq: 5, most: 10, thin: true, twitch: { deg: 7, every: 9 } },
@@ -20,19 +23,19 @@
       eyes: { left: [0.155, 1.355], right: [-0.158, 1.355], size: [0.046, 0.046], front: 0.1, color: '#1d1a20', drawn: true, pale: true, brow: { own: true } },
       mouth: { at: [0, 1.192], wide: 0.066, color: '#33271f', bends: { wide: 0.17, by: 0.03 } },
       surfaces: [
-        { color: '#cec6b8', is: 'fur', from: 1.02 }, { color: '#bdb7ae', is: 'fur', from: 1.02 }, { color: '#969da3', is: 'fur', from: 1 }, { color: '#787e84', is: 'fur', from: 1 },
-        { color: '#a3a8ac', is: 'fur', from: 1 }, { color: '#787e84', is: 'fur', from: 0.65, to: 1 }, { color: '#969da3', is: 'fur', to: 0.5 }, { color: '#787e84', is: 'fur', to: 0.5 },
-        { color: '#cec6b8', is: 'fur', to: 0.5 }, { color: '#616b78', is: 'wool', from: 0.95, to: 1.18, within: 0.5 }, { color: '#a0a09e', is: 'wool', from: 0.65, to: 1.15, within: 0.67 },
-        { color: '#676e78', is: 'wool', from: 0.65, to: 1.15, within: 0.67 }, { color: '#85878b', is: 'wool', from: 0.65, to: 1.15, within: 0.67 },
-        { color: '#e6dfd0', is: 'wool', from: 0.5, to: 1.12, within: 0.67 }, { color: '#2b3c54', is: 'wool', from: 0.5, to: 1.18, within: 0.67 },
-        { color: '#99332b', is: 'cloth', from: 0.65, to: 1.02, front: 0.1 }, { color: '#2b2b30', is: 'gloss', from: 1.27, to: 1.34 },
+        { color: '#cec6b8', is: 'fur', from: 1.02, dye: 'S' }, { color: '#bdb7ae', is: 'fur', from: 1.02, dye: 'S' }, { color: '#969da3', is: 'fur', from: 1, dye: 's' }, { color: '#787e84', is: 'fur', from: 1, dye: 's' },
+        { color: '#a3a8ac', is: 'fur', from: 1, dye: 's' }, { color: '#787e84', is: 'fur', from: 0.65, to: 1, dye: 's' }, { color: '#969da3', is: 'fur', to: 0.5, dye: 's' }, { color: '#787e84', is: 'fur', to: 0.5, dye: 's' },
+        { color: '#cec6b8', is: 'fur', to: 0.5, dye: 'S' }, { color: '#616b78', is: 'wool', from: 0.95, to: 1.18, within: 0.5, dye: 'u' }, { color: '#a0a09e', is: 'wool', from: 0.65, to: 1.15, within: 0.67, dye: 't' },
+        { color: '#676e78', is: 'wool', from: 0.65, to: 1.15, within: 0.67, dye: 'u' }, { color: '#85878b', is: 'wool', from: 0.65, to: 1.15, within: 0.67, dye: 't' },
+        { color: '#e6dfd0', is: 'wool', from: 0.5, to: 1.12, within: 0.67, dye: 't' }, { color: '#2b3c54', is: 'wool', from: 0.5, to: 1.18, within: 0.67, dye: 'u' },
+        { color: '#99332b', is: 'cloth', from: 0.65, to: 1.02, front: 0.1, dye: 'a' }, { color: '#2b2b30', is: 'gloss', from: 1.27, to: 1.34 },
       ],
       soft: [
         { bone: 'spine003', from: [0, 0.9, 0.39], to: [0, 0.69, 0.45], size: [0.15, 0.05, 0.04], freq: 2.4, most: 10 },
       ],
       // (flippers too short to meet in front of so wide a chest: they pat it)
       moves: {
-        clap: { seconds: 1.1, upper: true, keys: [
+        clap: { seconds: 1.1, upper: true, pair: true, keys: [
           { at: 0.18, bones: { upper_armR: [-70, 0, 0], forearmR: [-20, 0, 0], upper_armL: [-70, 0, 0], forearmL: [-20, 0, 0] } },
           { at: 0.3, ease: 'in', bones: { upper_armR: [-70, 0, 36], forearmR: [-20, 0, 36], upper_armL: [-70, 0, -36], forearmL: [-20, 0, -36] } },
           { at: 0.42, bones: { upper_armR: [-70, 0, 0], forearmR: [-20, 0, 0], upper_armL: [-70, 0, 0], forearmL: [-20, 0, 0] } },

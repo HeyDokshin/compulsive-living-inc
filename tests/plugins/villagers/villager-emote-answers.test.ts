@@ -1,5 +1,5 @@
 /** Who answers the player's emote: a neighbour who can see it — out of doors, or the host in their own room. */
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import type { GamePlugin } from '../../../src/engine/Game'
 import { headless } from '../../../src/engine/headless/HeadlessGame'
 import type { Entity } from '../../../src/engine/types'
@@ -10,11 +10,14 @@ const configFiles = import.meta.glob<string>('../../../config/*.json5', { eager:
 
 type Someone = Entity & { transform: NonNullable<Entity['transform']>; villager?: { id: string }; villagerHome?: { id: string } }
 
-beforeEach(() => {
+// (one island and one evening for all of them: out of doors, in the room, and the island opened in it)
+let at: Awaited<ReturnType<typeof atHome>>
+beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 5, 1, 12))
-})
-afterEach(() => void vi.useRealTimers())
+  at = await atHome()
+}, 60_000)
+afterAll(() => void vi.useRealTimers())
 
 /** One who is in and awake, the player before their door, and what is shown over their head from now on. */
 async function atHome() {
@@ -61,15 +64,15 @@ async function atHome() {
   return { game, wave, shown, enter, leave }
 }
 
-it('nobody answers through the walls of their house', async () => {
-  const { game, wave, shown } = await atHome()
+it('nobody answers through the walls of their house', () => {
+  const { game, wave, shown } = at
   wave()
   game.tick(100)
   expect(shown).toEqual([])
 }, 60_000)
 
-it('the host answers in the room, not after the player has gone out', async () => {
-  const { game, wave, shown, enter, leave } = await atHome()
+it('the host answers in the room, not after the player has gone out', () => {
+  const { game, wave, shown, enter, leave } = at
   enter()
   wave()
   game.tick(100)
@@ -82,7 +85,7 @@ it('the host answers in the room, not after the player has gone out', async () =
 }, 60_000)
 
 it('the host answers also on an island opened in their room', async () => {
-  const { game, wave, shown, enter } = await atHome()
+  const { game, shown, enter } = at
   enter()
   expect(await game.sessions.save()).not.toBeNull()
   await game.sessions.load()
@@ -92,6 +95,5 @@ it('the host answers also on an island opened in their room', async () => {
   shown.length = 0
   game.services.get<{ show(e: Entity, id: string): void }>('emotes:show').show(me, 'emotes:hello')
   game.tick(100)
-  void wave
   expect(shown).toHaveLength(1)
 }, 60_000)

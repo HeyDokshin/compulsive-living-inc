@@ -88,6 +88,8 @@ export interface Shop {
 declare module '@sdk' {
   interface Components {
     shopStall?: Record<string, never>
+    /** Тоша inside her shop, for the pointer: she is an object of the room. A save made in the shop holds it, so it is a component that is kept: it is taken away as the save is loaded, and put there anew. */
+    shopKeeper?: Record<string, never>
   }
   interface Registries {
     'shop:shelves': ShelfDef
@@ -195,6 +197,7 @@ export default definePlugin({
     )
     const showing = api.createRegistry<ShowDef>('shop:display', ShowSchema)
     api.components.define('shopStall', z.object({}))
+    api.components.define('shopKeeper', z.object({}))
     const wallet = () => api.services.get('economy:wallet')
     const inventory = () => api.services.get('items:inventory')
     const items = api.registry('items')

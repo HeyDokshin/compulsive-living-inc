@@ -3,14 +3,16 @@
   // Bruno (content/events/models/*.glb, made by tools/models/fit_character.mjs): he plays the player's clips.
   { id: 'events:bruno', skinned: {
     eyes: { left: [0.174, 1.436], right: [-0.174, 1.436], size: [0.041, 0.047], front: 0.1, color: '#1c1210', drawn: true, brow: { color: '#8d7f72' } },
-    mouth: { at: [0, 1.2], wide: 0.062, color: '#2f2622', bends: { wide: 0.13, by: 0.037 } },
+    mouth: { at: [0, 1.2], wide: 0.062, color: '#2f2622', bends: { wide: 0.13, by: 0.037, glad: 2.5 } },
     // (beyond the cuffs, 0.72 to the side, there is only fur: at the seams of the picture the backpack's colours run into the paws)
     surfaces: [
       // (behind, the blaze goes lower than in front, where the muzzle is. From its white to the black there are four dyes, a step apart: where they are of one colour, no edge of it is left)
       { color: '#f0e9dd', is: 'fur', from: 1.08, to: 1.32, front: 0, dye: 'S' }, { color: '#d6cfc5', is: 'fur', from: 1.08, to: 1.32, front: 0, dye: 'S' }, { color: '#f3d3c5', is: 'fur', from: 1.08, to: 1.32, front: 0 },
       { color: '#f0e9dd', is: 'fur', from: 1.29, within: 0.17, dye: 'h' }, { color: '#f3d3c5', is: 'fur', from: 1.29, to: 1.45, within: 0.17, dye: 'h' }, { color: '#f0e9dd', is: 'fur', from: 1.5, within: 0.24, dye: 'h' }, { color: '#d6cfc5', is: 'fur', from: 1.29, within: 0.24, dye: 'h' },
       { color: '#a09990', is: 'fur', from: 1.2, dye: 'd' }, { color: '#716a60', is: 'fur', from: 1.2, dye: 'u' }, { color: '#39342d', is: 'fur', from: 1.2, dye: 's' }, { color: '#f0e9dd', is: 'fur', from: 1.08, dye: 'S' }, { color: '#f3d3c5', is: 'fur', from: 1.32, to: 1.45 },
-      { color: '#24211c', is: 'gloss', from: 1.24, to: 1.36 }, { color: '#3f382f', is: 'fur', from: 0.9, to: 1.1, dye: 's' },
+      { color: '#24211c', is: 'gloss', from: 1.24, to: 1.36 },
+      // (the paws are lighter in the picture than the black of the head: by the dye of that black they would come out pale)
+      { color: '#54504a', is: 'fur', from: 0.9, to: 1.1, dye: 'u' },
       { color: '#99503a', is: 'wool', from: 0.5, to: 1.2, within: 0.72, dye: 't' }, { color: '#742b15', is: 'wool', from: 0.5, to: 1.2, within: 0.72, dye: 't' }, { color: '#54311f', is: 'wool', from: 0.5, to: 1.2, within: 0.72, dye: 't' },
       { color: '#534232', is: 'leather', from: 0.55, to: 1.3, within: 0.6, dye: 'a' }, { color: '#7c6743', is: 'metal', from: 0.7, to: 1.05, within: 0.6 },
       { color: '#4e3a2a', is: 'cloth', from: 0.14, to: 0.56, dye: 'p' }, { color: '#5a3924', is: 'cloth', from: 0.14, to: 0.24, dye: 'p' }, { color: '#603a20', is: 'leather', to: 0.14, dye: 'o' }, { color: '#3a342d', is: 'leather', to: 0.06 },
@@ -39,9 +41,9 @@
       { color: '#fbfaf3', is: 'fur', from: 0.82, to: 1.3, dye: 'S' }, { color: '#eec4bc', is: 'fur', from: 0.95, to: 1.2 }, { color: '#2f3138', is: 'fur', from: 0.82, to: 1.34, dye: 's' },
       { color: '#fbab2f', is: 'gloss', from: 1, to: 1.16 }, { color: '#e6c175', is: 'gloss', from: 1, to: 1.16 },
       { color: '#c02a2c', is: 'wool', from: 1.3, dye: 'a' }, { color: '#f5efe2', is: 'wool', from: 1.215 }, { color: '#e6dfd0', is: 'wool', from: 1.215 }, { color: '#cfc8ba', is: 'wool', from: 1.215 }, { color: '#433434', is: 'wool', from: 1.25 },
-      // (the cuffs end 0.58 to the side: beyond are the wings, and their white is not the stripe's)
-      { color: '#c42f2e', is: 'wool', from: 0.42, to: 0.94, within: 0.58, dye: 't' }, { color: '#8e1d20', is: 'wool', from: 0.42, to: 0.94, within: 0.58, dye: 't' },
-      { color: '#d99590', is: 'wool', from: 0.42, to: 0.94, within: 0.58, dye: 't' }, { color: '#ede3d7', is: 'wool', from: 0.6, to: 0.8, within: 0.4 }, { color: '#f7f0e5', is: 'wool', from: 0.6, to: 0.8, within: 0.4 },
+      // (the cuffs end 0.59 to the side: beyond are the wings, and their white is not the stripe's)
+      { color: '#c42f2e', is: 'wool', from: 0.42, to: 0.94, within: 0.59, dye: 't' }, { color: '#8e1d20', is: 'wool', from: 0.42, to: 0.94, within: 0.59, dye: 't' },
+      { color: '#d99590', is: 'wool', from: 0.42, to: 0.94, within: 0.59, dye: 't' }, { color: '#ede3d7', is: 'wool', from: 0.6, to: 0.8, within: 0.4 }, { color: '#f7f0e5', is: 'wool', from: 0.6, to: 0.8, within: 0.4 },
       { color: '#2f3138', is: 'fur', from: 0.68, to: 0.88, dye: 's' }, { color: '#f7f6f1', is: 'fur', from: 0.68, to: 0.88, dye: 'S' },
       { color: '#2f4156', is: 'cloth', from: 0.17, to: 0.54, dye: 'p' }, { color: '#2f3138', is: 'fur', from: 0.3, to: 0.5, within: 0.12, dye: 's' },
       { color: '#f6b337', is: 'leather', to: 0.19, dye: 'o' }, { color: '#90683a', is: 'leather', to: 0.06 },
@@ -64,18 +66,22 @@
     eyes: { left: [0.195, 1.301], right: [-0.195, 1.301], size: [0.043, 0.055], front: 0.1, color: '#1e0e0b', drawn: true, brow: { color: '#c9a888' } },
     mouth: { at: [0, 1.113], wide: 0.08, drawn: true, color: '#4a3830', cat: 0.8 },
     surfaces: [
-      { color: '#faebd7', is: 'fur', from: 1.02 }, { color: '#fbcabd', is: 'fur', from: 1.1, to: 1.47 }, { color: '#f9b4a7', is: 'fur', from: 1.1, to: 1.5 }, { color: '#8c775e', is: 'fur', from: 1.05, to: 1.4 },
-      { color: '#edaca3', is: 'gloss', from: 1.15, to: 1.21, within: 0.06 }, { color: '#cab295', is: 'leather', from: 1.6 }, { color: '#b49c80', is: 'leather', from: 1.6 },
-      { color: '#f99aa6', is: 'cloth', from: 1.47 }, { color: '#60843e', is: 'cloth', from: 1.46 }, { color: '#f9d889', is: 'cloth', from: 1.49, to: 1.65 },
-      { color: '#ead7b5', is: 'cloth', from: 0.6, to: 1.02, within: 0.61 }, { color: '#f4e7d7', is: 'fur', from: 0.8, to: 1.02 }, { color: '#ac9889', is: 'fur', from: 0.8, to: 1.02 }, { color: '#786150', is: 'leather', from: 0.8, to: 1.02 },
-      { color: '#4b6e43', is: 'cloth', from: 0.31, to: 1.03, within: 0.4 }, { color: '#71633b', is: 'leather', from: 0.5, to: 0.9, within: 0.4 }, { color: '#785439', is: 'leather', from: 0.5, to: 0.9, within: 0.4 },
+      { color: '#faebd7', is: 'fur', from: 1.02, dye: 's' }, { color: '#fbcabd', is: 'fur', from: 1.1, to: 1.47, dye: 's' }, { color: '#f9b4a7', is: 'fur', from: 1.1, to: 1.5, dye: 's' }, { color: '#8c775e', is: 'fur', from: 1.05, to: 1.4 },
+      { color: '#edaca3', is: 'gloss', from: 1.15, to: 1.21, within: 0.06 }, { color: '#cab295', is: 'leather', from: 1.6, dye: 'd' }, { color: '#b49c80', is: 'leather', from: 1.6, dye: 'd' },
+      { color: '#f99aa6', is: 'cloth', from: 1.47 }, { color: '#fcacb2', is: 'cloth', from: 1.48, to: 1.66, front: 0.16 }, { color: '#f9c5c1', is: 'cloth', from: 1.48, to: 1.66, front: 0.16 }, { color: '#e0a198', is: 'cloth', from: 1.48, to: 1.66, front: 0.16 }, { color: '#60843e', is: 'cloth', from: 1.46 }, { color: '#f9d889', is: 'cloth', from: 1.49, to: 1.65 },
+      { color: '#ead7b5', is: 'cloth', from: 0.6, to: 1.02, within: 0.61, dye: 't' }, { color: '#f4e7d7', is: 'fur', from: 0.8, to: 1.02, dye: 's' }, { color: '#ac9889', is: 'fur', from: 0.8, to: 1.02, dye: 's' }, { color: '#786150', is: 'leather', from: 0.8, to: 1.02 },
+      { color: '#4b6e43', is: 'cloth', from: 0.31, to: 1.03, within: 0.4, dye: 'u' }, { color: '#71633b', is: 'leather', from: 0.5, to: 0.9, within: 0.4 }, { color: '#785439', is: 'leather', from: 0.5, to: 0.9, within: 0.4 },
       // (at the seams of the picture the apron's green runs into the shirt, the flower's pink into its leaves)
-      { color: '#9aa27a', is: 'cloth', from: 0.31, to: 1.02, within: 0.59 }, { color: '#74805a', is: 'cloth', from: 0.31, to: 1.02, within: 0.59 }, { color: '#c2bf98', is: 'cloth', from: 0.6, to: 1.02, within: 0.59 },
+      { color: '#9aa27a', is: 'cloth', from: 0.31, to: 1.02, within: 0.59, dye: 'u' }, { color: '#74805a', is: 'cloth', from: 0.31, to: 1.02, within: 0.59, dye: 'u' }, { color: '#c2bf98', is: 'cloth', from: 0.6, to: 1.02, within: 0.59, dye: 't' },
       { color: '#d7968e', is: 'cloth', from: 1.6, to: 1.72 }, { color: '#9d7c6c', is: 'cloth', from: 1.6, to: 1.72 }, { color: '#f99aa6', is: 'cloth', from: 0.5, to: 0.7, within: 0.4 },
-      { color: '#f5e7d4', is: 'fur', from: 0.42, to: 0.65, within: 0.11 }, { color: '#917e62', is: 'cloth', from: 0.12, to: 0.68, within: 0.4 },
-      { color: '#734f2d', is: 'leather', to: 0.13 }, { color: '#422d22', is: 'leather', to: 0.05 },
+      { color: '#f5e7d4', is: 'fur', from: 0.42, to: 0.65, within: 0.11, dye: 's' }, { color: '#917e62', is: 'cloth', from: 0.12, to: 0.68, within: 0.4, dye: 'p' },
+      { color: '#734f2d', is: 'leather', to: 0.13, dye: 'o' }, { color: '#422d22', is: 'leather', to: 0.05, dye: 'o' },
     ],
-    height: 1.6, wide: { side: 0.39, front: 0.28 }, light: 'events:myata_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { bounce: 0.035 },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 0.985, -0.005], scale: [0.1, 0.1, 0.095], turn: [8, 0, 0] },
+    ],
+    // (claps further out: nearer, the straps come out through the sleeves)
+    height: 1.6, wide: { side: 0.39, front: 0.28 }, light: 'events:myata_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman', clap: 'clapOut' }, gait: { bounce: 0.035 },
     soft: [
       { bone: 'spine005', from: [0.33, 1.47, -0.03], to: [0.68, 1.33, -0.12], size: [0.12, 0.12, 0.2], mirror: true, freq: 3.2, most: 12, twitch: { deg: 9, every: 7 } },
       { bone: 'spine', from: [0, 0.54, -0.28], to: [0, 0.55, -0.42], size: [0.12, 0.12, 0.06], freq: 3, most: 12, wag: { deg: 9, freq: 5 } },
@@ -85,16 +91,16 @@
   // Plyos (content/events/models/*.glb, made by tools/models/fit_character.mjs): an otter in a straw hat; the source has no tail.
   { id: 'events:plyos', skinned: {
     eyes: { left: [0.189, 1.34], right: [-0.189, 1.34], size: [0.046, 0.051], front: 0.1, color: '#1c100f', drawn: true, brow: { over: 0.122, high: 0.05 } },
-    mouth: { at: [0, 1.135], wide: 0.085, color: '#4a3022', bends: { wide: 0.17, by: 0.03 } },
+    mouth: { at: [0, 1.135], wide: 0.085, color: '#4a3022', bends: { wide: 0.17, by: 0.03, glad: 4 } },
     // (from 1.5 up it is the hat, its brim is painted as brown below as the fur is)
     surfaces: [
-      { color: '#795b46', is: 'fur', from: 1.08, to: 1.5 }, { color: '#ecd6b5', is: 'fur', from: 0.99, to: 1.5 }, { color: '#efb693', is: 'fur', from: 1.15, to: 1.32 }, { color: '#b29a7e', is: 'fur', from: 0.99, to: 1.48 },
+      { color: '#795b46', is: 'fur', from: 1.08, to: 1.5, dye: 's' }, { color: '#ecd6b5', is: 'fur', from: 0.99, to: 1.5, dye: 'S' }, { color: '#efb693', is: 'fur', from: 1.15, to: 1.32 }, { color: '#b29a7e', is: 'fur', from: 0.99, to: 1.48, dye: 'S' },
       { color: '#c07e6e', is: 'skin', from: 1.1, to: 1.21, within: 0.1 }, { color: '#2e231d', is: 'gloss', from: 1.2, to: 1.32, within: 0.09 }, { color: '#1f1716', is: 'gloss', from: 1.2, to: 1.32, within: 0.09 }, { color: '#1f1716', is: 'leather', from: 1.07, to: 1.24 },
-      { color: '#daaf79', is: 'cloth', from: 1.47 }, { color: '#2e5174', is: 'cloth', from: 1.5 }, { color: '#676a6b', is: 'cloth', from: 1.5 }, { color: '#745640', is: 'cloth', from: 1.5 },
-      { color: '#3a7080', is: 'cloth', from: 0.47, to: 1.16, within: 0.69 }, { color: '#ebd2b1', is: 'cloth', from: 0.55, to: 1, within: 0.18 }, { color: '#7c7d77', is: 'cloth', from: 0.55, to: 1, within: 0.28 },
-      { color: '#6b4f3c', is: 'fur', from: 0.8, to: 1 },
-      { color: '#25384d', is: 'cloth', from: 0.13, to: 0.52 }, { color: '#4d5870', is: 'cloth', from: 0.13, to: 0.24 },
-      { color: '#6a3414', is: 'leather', to: 0.19 }, { color: '#5a4a39', is: 'leather', to: 0.04 },
+      { color: '#daaf79', is: 'cloth', from: 1.47, dye: 'a' }, { color: '#2e5174', is: 'cloth', from: 1.5 }, { color: '#676a6b', is: 'cloth', from: 1.5 }, { color: '#745640', is: 'cloth', from: 1.5 },
+      { color: '#3a7080', is: 'cloth', from: 0.47, to: 1.16, within: 0.69, dye: 'u' }, { color: '#ebd2b1', is: 'cloth', from: 0.55, to: 1, within: 0.18 }, { color: '#7c7d77', is: 'cloth', from: 0.55, to: 1, within: 0.28, dye: 'u' },
+      { color: '#6b4f3c', is: 'fur', from: 0.8, to: 1, dye: 's' },
+      { color: '#25384d', is: 'cloth', from: 0.13, to: 0.52, dye: 'p' }, { color: '#4d5870', is: 'cloth', from: 0.13, to: 0.24, dye: 'p' },
+      { color: '#6a3414', is: 'leather', to: 0.19, dye: 'o' }, { color: '#5a4a39', is: 'leather', to: 0.04, dye: 'o' },
     ],
     height: 1.55, wide: { side: 0.43, front: 0.35 }, light: 'events:plyos_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3, shift: 0.03 },
     soft: [
@@ -105,20 +111,23 @@
   // Koritsa (content/events/models/*.glb, made by tools/models/fit_character.mjs): her antlers go over the measure of height.
   { id: 'events:koritsa', skinned: {
     eyes: { left: [0.16, 1.266], right: [-0.16, 1.266], size: [0.038, 0.05], front: 0.1, color: '#140c0b', drawn: true, brow: { over: 0.1, color: '#6e4128' } },
-    mouth: { at: [0, 1.036], wide: 0.075, color: '#4a2a1c', bends: { wide: 0.14, by: 0.037 } },
+    mouth: { at: [0, 1.036], wide: 0.075, color: '#4a2a1c', bends: { wide: 0.14, by: 0.037, glad: 2.5 } },
     surfaces: [
-      { color: '#9d6944', is: 'fur', from: 0.98 }, { color: '#875531', is: 'fur', from: 0.98 }, { color: '#c1916d', is: 'fur', from: 0.98, to: 1.45 }, { color: '#b47e5a', is: 'fur', from: 0.98, to: 1.5 }, { color: '#d3745e', is: 'fur', from: 1.1, to: 1.25 },
-      { color: '#593425', is: 'fur', from: 1, to: 1.2 },
-      { color: '#e5cc96', is: 'leather', from: 1.42 }, { color: '#da534b', is: 'gloss', from: 1.41, within: 0.26 }, { color: '#5d7835', is: 'cloth', from: 1.37, within: 0.3 },
-      { color: '#e3d9c9', is: 'cloth', from: 0.41, to: 1, within: 0.46 }, { color: '#aa4e3b', is: 'cloth', from: 0.31, to: 1, within: 0.34 }, { color: '#c98f7c', is: 'cloth', from: 0.31, to: 1, within: 0.44 },
+      { color: '#9d6944', is: 'fur', from: 0.98, dye: 's' }, { color: '#875531', is: 'fur', from: 0.98, dye: 's' }, { color: '#c1916d', is: 'fur', from: 0.98, to: 1.45, dye: 's' }, { color: '#b47e5a', is: 'fur', from: 0.98, to: 1.5, dye: 's' }, { color: '#d3745e', is: 'fur', from: 1.1, to: 1.25 },
+      { color: '#593425', is: 'fur', from: 1, to: 1.2, dye: 's' },
+      { color: '#e5cc96', is: 'leather', from: 1.42, dye: 'd' }, { color: '#da534b', is: 'gloss', from: 1.41, within: 0.26 }, { color: '#5d7835', is: 'cloth', from: 1.37, within: 0.3 },
+      { color: '#e3d9c9', is: 'cloth', from: 0.41, to: 1, within: 0.46, dye: 't' }, { color: '#aa4e3b', is: 'cloth', from: 0.31, to: 1, within: 0.34, dye: 'u' }, { color: '#c98f7c', is: 'cloth', from: 0.31, to: 1, within: 0.44, dye: 'u' },
       // (where the red runs into the shirt at the seams of the picture, and where the shirt runs into the fur in its sleeve)
-      { color: '#b06a58', is: 'cloth', from: 0.31, to: 0.99, within: 0.44 }, { color: '#a48c76', is: 'cloth', from: 0.74, to: 0.99, within: 0.47 },
-      { color: '#7c532e', is: 'leather', from: 0.83, to: 0.885, within: 0.17 }, { color: '#875531', is: 'fur', from: 0.86, to: 1, within: 0.17 }, { color: '#a97350', is: 'fur', from: 0.93, to: 1.05, within: 0.22 },
+      { color: '#b06a58', is: 'cloth', from: 0.31, to: 0.99, within: 0.44, dye: 'u' }, { color: '#a48c76', is: 'cloth', from: 0.74, to: 0.99, within: 0.47, dye: 't' },
+      { color: '#7c532e', is: 'leather', from: 0.83, to: 0.885, within: 0.17 }, { color: '#875531', is: 'fur', from: 0.86, to: 1, within: 0.17, dye: 's' }, { color: '#a97350', is: 'fur', from: 0.93, to: 1.05, within: 0.22, dye: 's' },
       // (the palms are furry up to the fingers, which are bare as hooves are)
-      { color: '#955f3c', is: 'fur', from: 0.76, to: 1 }, { color: '#543421', is: 'fur', from: 0.76, to: 0.97, within: 0.68 }, { color: '#543421', is: 'leather', from: 0.76, to: 0.97 },
-      { color: '#9f6b48', is: 'fur', from: 0.44, to: 0.65, within: 0.14 }, { color: '#b07a56', is: 'fur', from: 0.44, to: 0.65, within: 0.07 }, { color: '#c39779', is: 'cloth', from: 0.41, to: 0.49, within: 0.25 },
-      { color: '#4e3425', is: 'cloth', from: 0.13, to: 0.6 }, { color: '#7b5d4a', is: 'cloth', from: 0.125, to: 0.21 },
-      { color: '#532f19', is: 'leather', to: 0.135 }, { color: '#403127', is: 'leather', to: 0.04 },
+      { color: '#955f3c', is: 'fur', from: 0.76, to: 1, dye: 's' }, { color: '#543421', is: 'fur', from: 0.76, to: 0.97, within: 0.68, dye: 's' }, { color: '#543421', is: 'leather', from: 0.76, to: 0.97 },
+      { color: '#9f6b48', is: 'fur', from: 0.44, to: 0.65, within: 0.14, dye: 's' }, { color: '#b07a56', is: 'fur', from: 0.44, to: 0.65, within: 0.07, dye: 's' }, { color: '#c39779', is: 'cloth', from: 0.41, to: 0.49, within: 0.25, dye: 't' },
+      { color: '#4e3425', is: 'cloth', from: 0.13, to: 0.6, dye: 'p' }, { color: '#7b5d4a', is: 'cloth', from: 0.125, to: 0.21, dye: 'p' },
+      { color: '#532f19', is: 'leather', to: 0.135, dye: 'o' }, { color: '#403127', is: 'leather', to: 0.04, dye: 'o' },
+    ],
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 0.955, -0.025], scale: [0.098, 0.1, 0.095], turn: [8, 0, 0] },
     ],
     height: 1.8, wide: { side: 0.39, front: 0.37 }, light: 'events:koritsa_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { roll: 3, shift: 0.03 },
     soft: [

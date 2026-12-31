@@ -147,6 +147,8 @@ export interface Components {
   model?: ModelSpec
   /** Runtime-only three.js object created by the renderer. Never saved. */
   view?: Object3D
+  /** Somebody who is drawn as an object of a room (`render.views.place`) stands here: pointed at as a character is, with no `view` or `model` of its own. Never saved. */
+  placed?: true
   /** Show a soft silhouette where the entity is hidden behind terrain. */
   silhouette?: { color: string; opacity: number }
   /** Soft round shadow on the ground under the entity. */
