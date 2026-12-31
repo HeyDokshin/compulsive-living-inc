@@ -199,3 +199,35 @@ describe('a plectrum pinned to a pocket', () => {
     }
   })
 })
+
+describe("Runa's pockets with the tools in them", () => {
+  /** How far a corner of the apron there may get from where the hips carry it (0.005 or less now; 0.12 when the cloth bent behind them). */
+  const OFF = 0.01
+
+  it('are one with the apron when she bends and walks', async () => {
+    for (const light of [false, true]) {
+      const a = (await cast(['workshops:runa'], light))[0]!
+      const rest = atRest(a)
+      const pockets = rest.flatMap(({ x, y, z }, n) => (Math.abs(x) > 0.15 && Math.abs(x) < 0.34 && y > 0.53 && y < 0.69 && z > 0.14 ? [n] : []))
+      expect(pockets.length).toBeGreaterThan(50)
+      const { skeleton } = a.skin
+      const hips = skeleton.bones.findIndex((b) => b.name === 'spine')
+      const [onHips, p] = [new Matrix4(), new Vector3()]
+      const off = (seconds: number) => {
+        let most = 0
+        for (let t = 0; t < seconds; t += 0.05) {
+          a.play(0.05)
+          onHips.multiplyMatrices(skeleton.bones[hips]!.matrixWorld, skeleton.boneInverses[hips]!).invert()
+          for (const n of pockets) most = Math.max(most, a.skin.localToWorld(a.skin.getVertexPosition(n, p)).applyMatrix4(onHips).distanceTo(rest[n]!))
+        }
+        return most
+      }
+      a.anim.gait(0)
+      a.play(0.6)
+      a.anim.once('pickup')
+      expect.soft(off(0.8), `${light ? 'light' : 'full'}: bent`).toBeLessThan(OFF)
+      a.anim.gait(1, 2.4)
+      expect.soft(off(1.1), `${light ? 'light' : 'full'}: walking`).toBeLessThan(OFF)
+    }
+  })
+})
