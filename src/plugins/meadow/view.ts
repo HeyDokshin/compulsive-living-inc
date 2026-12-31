@@ -19,6 +19,9 @@ import { closeRadius, nearestWalkers, turfBladesFor, zoomGrowth } from './viewMa
 /** Kinds with a fine copy near the focus. */
 const FINE: ReadonlySet<Kind> = new Set([Kind.Tuft, Kind.Turf, Kind.Clover, Kind.Pebble, Kind.Shell, Kind.Reed, Kind.Plume])
 
+/** Kinds that are broad and smooth: the soft shadows on them keep every sample. */
+const BROAD: ReadonlySet<Kind> = new Set([Kind.Lily, Kind.Pebble, Kind.Shell, Kind.Mushroom, Kind.Moss])
+
 type THREE = PluginApi['render']['three']
 /** Plants of one look, drawn by the engine: those in the picture. */
 type Plants = ReturnType<PluginApi['render']['scatter']>
@@ -108,6 +111,7 @@ export class MeadowView {
           hideUnderSnow: this.sinks(k),
           weather: k === Kind.Bush,
           turf: k === Kind.Turf,
+          broad: BROAD.has(k),
           own: true,
           copy: FINE.has(k) ? Copy.Coarse : Copy.Only,
         }),
@@ -220,7 +224,8 @@ export class MeadowView {
       const was = this.fine.get(k)
       was?.geometry.dispose()
       const look = this.paint.looks[k]!
-      const material = was?.material ?? this.paint.material(look, { hideUnderSnow: this.sinks(k), turf: k === Kind.Turf, own: true, copy: Copy.Fine })
+      const material =
+        was?.material ?? this.paint.material(look, { hideUnderSnow: this.sinks(k), turf: k === Kind.Turf, broad: BROAD.has(k), own: true, copy: Copy.Fine })
       this.fine.set(k, { geometry: this.geometry(shape), material })
     }
   }
@@ -262,7 +267,16 @@ export class MeadowView {
         for (const [i, p] of parts.entries()) {
           if (!p) continue
           let mat = mats.get(p.map)
-          if (!mat) mats.set(p.map, (mat = this.paint.material(look, { hideUnderSnow: k === 'weed' || this.sinks(k), map: p.map, weather: k === Kind.Bush })))
+          if (!mat)
+            mats.set(
+              p.map,
+              (mat = this.paint.material(look, {
+                hideUnderSnow: k === 'weed' || this.sinks(k),
+                map: p.map,
+                weather: k === Kind.Bush,
+                broad: k !== 'weed' && BROAD.has(k),
+              })),
+            )
           variants.push({ id: lists.find((l) => l[0] === k)![1][i], geo: this.plant(p.geometry), far: p.far ? this.plant(p.far) : undefined, mat })
         }
         if (variants.length) this.packs.set(k, variants)

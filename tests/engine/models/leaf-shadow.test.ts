@@ -39,6 +39,25 @@ describe('the shadow of a crown', () => {
   })
 })
 
+describe('soft shadows on a tree', () => {
+  const fragment = (s: typeof spec) => {
+    const shader = {
+      uniforms: {},
+      vertexShader: ShaderLib.lambert.vertexShader,
+      fragmentShader: ShaderLib.lambert.fragmentShader,
+    } as unknown as WebGLProgramParametersWithUniforms
+    const m = leafMaterial(createSceneUniforms(), model, s, { l: '#88aa44', tint: 0.3, fill: 1 })
+    m.onBeforeCompile(shader, undefined as never)
+    return { code: shader.fragmentShader, key: m.customProgramCacheKey() }
+  }
+  it('are rough on a crown, whose leaves hide the grain, and whole on bare bark (a stump, a dead tree)', () => {
+    const [crowned, bare] = [fragment({ ...spec, leaf: 1 }), fragment({ ...spec, leaf: undefined })]
+    expect(crowned.code).toContain('#define PCSS_ROUGH')
+    expect(bare.code).not.toContain('#define PCSS_ROUGH')
+    expect(crowned.key).not.toBe(bare.key)
+  })
+})
+
 describe('moss on a trunk', () => {
   it('grows low on the side the midday sun misses, by the scene-wide noon and amount', () => {
     const uniforms = createSceneUniforms()

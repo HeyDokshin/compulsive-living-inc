@@ -87,7 +87,7 @@ function treeMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, own:
     shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#ifdef USE_INSTANCING_COLOR\nvColor = vec4(1.0);\n#endif')
   }
   material.customProgramCacheKey = () => (cards ? 'leaf-cards' : 'leaf')
-  return stylize(uniforms, material)
+  return stylize(uniforms, material, { roughShade: !!spec.leaf })
 }
 
 function withTreeVertex(shader: WebGLProgramParametersWithUniforms, own: Uniforms, defines: string): void {

@@ -44,6 +44,8 @@ interface MaterialOptions {
   /** One of the shapes of this plugin (they say where each blade stands), not a model. */
   own?: boolean
   copy?: Copy
+  /** Broad and smooth, not many small blades: grain in a soft shadow on it would show. */
+  broad?: boolean
 }
 
 export class Paint {
@@ -144,7 +146,13 @@ export class Paint {
       patchShader(shader)
     }
     mat.customProgramCacheKey = () => (o.hideUnderSnow ? 'meadow-snow' : 'meadow')
-    return this.api.render.stylize(mat, { hideUnderSnow: o.hideUnderSnow, weather: o.weather ?? false, rooted: o.turf ?? false, lamps: 'vertex' })
+    return this.api.render.stylize(mat, {
+      hideUnderSnow: o.hideUnderSnow,
+      weather: o.weather ?? false,
+      rooted: o.turf ?? false,
+      lamps: 'vertex',
+      roughShade: !o.broad,
+    })
   }
 
   /** The soft shade a lily lays on the water round it: darkest under it, gone at the rim of its square. */
