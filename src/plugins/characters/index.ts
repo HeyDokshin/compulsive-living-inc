@@ -4,7 +4,7 @@
  * Gameplay code only sets `biped.speed` (0 = idle, 1 = walking pace, >1 = running) and starts
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
-import { definePlugin, seededRandom, z, type Entity, type SkinnedAnim } from '@sdk'
+import { definePlugin, GLANCE_REACH, seededRandom, z, type Entity, type SkinnedAnim } from '@sdk'
 import { GLADLY } from '@shared/gladly'
 import { Idler, type Around, type Habits } from '@shared/idle'
 
@@ -85,6 +85,8 @@ const Config = z.object({
   /** Someone is glad to see the player come this near (blocks; 0: never), the first time in so many seconds. */
   greetNear: z.number().min(0).max(12).default(2.5).meta({ label: 'glad to see one from (blocks)', step: 0.1 }),
   greetEvery: z.number().min(0).max(600).default(60).meta({ label: 'glad again after (s)', step: 5 }),
+  /** A gesture asked for while the file of whoever makes it is still on its way waits for it so long (s): later it would answer nothing. */
+  waitForBody: z.number().min(0).max(10).default(2.5).meta({ label: 'gesture waits for a body (s)', step: 0.1 }),
   /** How often it is looked whether a wall is between the player and whoever they glance at (s). */
   wallEvery: z.number().min(0).max(5).default(0.3).meta({ label: 'looks for a wall every (s)', step: 0.1 }),
   /** A tool that hits something: the move stands still so long (seconds) and the arms shake (degrees per unit of the tool's `recoil`). */
@@ -94,8 +96,7 @@ const Config = z.object({
 
 /** One is seen by the top of the face, so high over the feet (blocks): over a counter, not over a wall… */
 const FACE = 1.15
-/** …and looked at no further off than this (`glanceToward`); the way there is felt in such steps. */
-const SEEN = 5
+/** …and the way there is felt in such steps. */
 const FEEL = 0.4
 /** What says it is higher than this is a house: furniture says so much whatever its height, and a trunk hides nobody. */
 const THING = 2
@@ -255,6 +256,9 @@ export default definePlugin({
       if (recoil && def?.tool && !def.idle && ctx.actor.view) api.render.models.skinned(ctx.actor.view)?.jar(recoil * cfg.hitShake, cfg.hitStop)
     })
 
+    /** The gestures of those who have no body to make them with yet, and the seconds each has waited for it. */
+    const waiting = new WeakMap<object, number>()
+
     let time = 0
     const bipeds = api.entities.query('biped', 'view')
     api.systems.add({
@@ -288,11 +292,18 @@ export default definePlugin({
             idleAbout(e, e.uid ?? 0, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
           }
           if (!act) continue
+          // (a body has moves, one whose file is on its way has none)
+          const bodiless = !!clips && !clips.names.length
+          if (bodiless && act.t === 0) {
+            const waited = (waiting.get(act) ?? 0) + dt
+            waiting.set(act, waited)
+            if (waited < cfg.waitForBody) continue
+          }
           const seated = pose && SEATED[act.name]
           const move = seated && clips?.has(seated) ? seated : act.name
           const own = clips?.seconds(move)
           const lasts = act.duration ?? own ?? LASTS[act.name]
-          if (act.t === 0 && clips) {
+          if (act.t === 0 && clips && !bodiless) {
             clips.once(move, own ? own / lasts : 1)
             // (out of the picture it would be glad when one next looks)
             if (GLADLY.has(act.name) && e.view.visible) clips.glad(1)
@@ -305,7 +316,7 @@ export default definePlugin({
         // (the things of a room were met before this frame's entities; whoever is met no more is held no more)
         if (nearer !== company || (wallIn -= dt) <= 0) {
           wallIn = cfg.wallEvery
-          hidden = !!nearer && !!focus && nearest < SEEN * SEEN && wallBetween(focus, nearer.position)
+          hidden = !!nearer && !!focus && nearest < GLANCE_REACH ** 2 && wallBetween(focus, nearer.position)
         }
         company = nearer
         nearer = null

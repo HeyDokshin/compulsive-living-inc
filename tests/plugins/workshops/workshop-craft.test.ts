@@ -1,5 +1,6 @@
 import { afterAll, it, expect, vi } from 'vitest'
 import JSON5 from 'json5'
+import { Vector3 } from 'three'
 import {
   CRAFTS,
   LOOM,
@@ -71,6 +72,34 @@ it('keeps both hands on the tool through the whole cycle of every craft', async 
     }
     expect(most[0], `${who}, left`).toBeLessThan(0.05)
     expect(most[1], `${who}, right`).toBeLessThan(0.05)
+  }
+})
+
+it('takes hold of the tool and lets go of it without a jerk', async () => {
+  /** The furthest a hand goes in a frame (blocks): a quick hand's five blocks a second. */
+  const STEP = 0.08
+  for (const [who, kind, a] of await atWork()) {
+    const pose = craftPose(kind, freshCraft(), freshPose())
+    const spots = [contact(kind, pose, 1, freshSpot()), contact(kind, pose, -1, freshSpot())] as const
+    const hands = (['L', 'R'] as const).map((side) => a.bone(`hand${side}`))
+    const at = () => hands.map((h) => h.getWorldPosition(new Vector3()))
+    /** The longest step over a second. */
+    const longest = () => {
+      let [was, most] = [at(), 0]
+      for (let i = 0; i < 60; i++) {
+        a.play(dt)
+        const now = at()
+        most = Math.max(most, ...now.map((p, k) => p.distanceTo(was[k]!)))
+        was = now
+      }
+      return most
+    }
+    a.anim.gait(0)
+    a.play(1)
+    a.anim.hands(...spots)
+    expect(longest(), `${who}, taking hold`).toBeLessThan(STEP)
+    a.anim.hands(null, null)
+    expect(longest(), `${who}, letting go`).toBeLessThan(STEP)
   }
 })
 

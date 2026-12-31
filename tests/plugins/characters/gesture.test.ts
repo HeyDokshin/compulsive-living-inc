@@ -25,14 +25,15 @@ const turns = (bone: string, ...angles: number[]) =>
   )
 
 /** The real plugin, renderer and mixer round one character; its file is a two-bone skeleton that raises an arm to water. */
-async function stage() {
+async function stage(late?: Promise<unknown>) {
   const ctx2d = { createRadialGradient: () => ({ addColorStop: () => undefined }), fillRect: () => undefined }
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx2d }) })
   const models = new Registry('models', ModelDefSchema)
   const library = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
   models.register({ id: 't:boy', url: 'x.glb', skinned: {} } as never, 't')
   Object.assign(library.skinned, {
-    load: () => {
+    load: async () => {
+      await late
       const scene = new Group()
       const [hips, arm] = [new Bone(), new Bone()]
       hips.name = 'spine'
@@ -43,7 +44,7 @@ async function stage() {
       const none = { lays: Object.fromEntries(LAYS.map((name) => [name, []])), soft: [], idleRise: 0 }
       const steps = { stride: 1, contact: [[1], [1]], rise: 0 }
       const paces = { walkPace: 1, runPace: 1.8, walkSteps: steps, runSteps: steps }
-      return Promise.resolve({ ...none, ...paces, scene, clips, scale: 1, sole: 0, roles: {}, hits: {}, grip: new Quaternion() })
+      return { ...none, ...paces, scene, clips, scale: 1, sole: 0, roles: {}, hits: {}, grip: new Quaternion() }
     },
   })
   const entities = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
@@ -70,13 +71,14 @@ async function stage() {
     let most = 0
     for (let i = 0; i < seconds * 60; i++) {
       frame()
-      most = Math.max(most, who.view.getObjectByName('arm')!.quaternion.angleTo(new Quaternion()))
+      most = Math.max(most, who.view.getObjectByName('arm')?.quaternion.angleTo(new Quaternion()) ?? 0)
     }
     return most
   }
+  const there = () => expect.poll(() => who.view.getObjectByName('arm')).toBeTruthy()
   frame()
-  await expect.poll(() => who.view.getObjectByName('arm')).toBeTruthy()
-  return { play, water: () => void (who.biped.action = { name: 'water', t: 0 }), who, see: (on: boolean) => void (renderer.inView = () => on) }
+  if (!late) await there()
+  return { there, play, water: () => void (who.biped.action = { name: 'water', t: 0 }), who, see: (on: boolean) => void (renderer.inView = () => on) }
 }
 
 it('in the picture it plays whole, once', async () => {
@@ -119,12 +121,44 @@ it('begun in the picture and ended out of it, it only settles when one looks aga
   expect(play(1.5)).toBeLessThan(0.01)
 })
 
+it('asked for while the file is on its way, it is made whole and at its own pace once that is there', async () => {
+  let come = () => undefined as void
+  const { there, play, water, who } = await stage(new Promise<void>((ok) => (come = ok)))
+  water()
+  // (longer than the gesture itself takes)
+  play(2)
+  expect(who.biped.action).toMatchObject({ name: 'water', t: 0 })
+  come()
+  await there()
+  // from its beginning: the arm is on its way up, up in the middle, and down at the end of the second it takes
+  expect(play(0.1)).toBeLessThan(1)
+  expect(play(0.4)).toBeGreaterThan(1.9)
+  expect(who.biped.action).not.toBeNull()
+  play(0.6)
+  expect(who.biped.action).toBeNull()
+  play(0.5)
+  expect(play(1)).toBeLessThan(0.01)
+})
+
+it('…and not at all when that takes long: nobody answers minutes late, and the gesture is over in its time', async () => {
+  let come = () => undefined as void
+  const { there, play, water, who } = await stage(new Promise<void>((ok) => (come = ok)))
+  water()
+  play(2.6)
+  expect(who.biped.action!.t).toBeGreaterThan(0)
+  play(0.6)
+  expect(who.biped.action).toBeNull()
+  come()
+  await there()
+  expect(play(1.5)).toBeLessThan(0.01)
+})
+
 /** The plugin alone round one character that only notes what it is told to play. */
 function noting(settings: { season?: string; rain?: boolean; hour?: number } = {}) {
   const played: string[] = []
   const jars: Array<[number, number]> = []
   const anim = {
-    ...{ holding: false, has: () => true, seconds: () => 1, once: (name: string) => played.push(name) },
+    ...{ names: ['idle'], holding: false, has: () => true, seconds: () => 1, once: (name: string) => played.push(name) },
     ...{ rest: (name: string) => played.push(`-${name}`), gaze: () => undefined, gait: () => undefined, grab: () => undefined },
     jar: (degrees: number, hold: number) => jars.push([degrees, hold]),
   }

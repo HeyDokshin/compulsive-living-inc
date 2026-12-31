@@ -113,8 +113,11 @@ vec3 skinEdge(vec3 ambient, vec3 sun, vec3 full, vec3 lamps, float reached, floa
 float skinEdgeKept(float now, float edge, float lit) { return clamp((${f(BRIGHTEST)} * lit - now) / max(0.00001, edge), 0.0, 1.0); }
 `
 
-/** After the lights' loops: a room's lamps for the edge (the island's add to them in `lampShade.ts`, `skin`). */
-export const SKIN_LAMPS = /* glsl */ `vec3 lampsFull = vec3(0.0), lampsEdge = vec3(0.0);
+/**
+ * After the lights' loops: a room's lamps for the edge (the island's add to them in `lampShade.ts`, `skin`), and for the highlight
+ * the ways to them, the more the brighter: `lampsWay` as seen, `lampsOutdoors` in the world.
+ */
+export const SKIN_LAMPS = /* glsl */ `vec3 lampsFull = vec3(0.0), lampsEdge = vec3(0.0), lampsWay = vec3(0.0), lampsOutdoors = vec3(0.0);
   #if NUM_POINT_LIGHTS > 0
     {
       IncidentLight lampHere;
@@ -123,6 +126,7 @@ export const SKIN_LAMPS = /* glsl */ `vec3 lampsFull = vec3(0.0), lampsEdge = ve
         getPointLightInfo( pointLights[ i ], geometryPosition, lampHere );
         lampsFull += lampHere.color * RECIPROCAL_PI;
         if (uRimLamp > 0.0) lampsEdge += lampHere.color * (RECIPROCAL_PI * skinLampSide(dot(normal, lampHere.direction)));
+        if (uRimLamp > 0.0) lampsWay += lampHere.direction * (RECIPROCAL_PI * lampHere.color.g);
       }
       #pragma unroll_loop_end
     }

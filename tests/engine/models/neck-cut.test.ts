@@ -16,8 +16,14 @@ import { linings, seat, skinsOf, tears, triangles, worst } from '../../helpers/n
 const LIFT = 0.13
 /** So much of a skin may look up over the collar: a tuft of hair, no more. */
 const TUFT = 0.005
-/** So much more than the dearest whole character may one of two cost: a cut has its inside, and a light head may have a light hood's worth of hair. */
+/**
+ * So much more than the dearest whole character may one of two cost: a cut has its inside, and a light head may have a light hood's
+ * worth of hair. (The fur of two furry halves is a draw and a shell for each: two draws more than one whole one, counted by nobody here.)
+ */
 const DEARER = { full: 1.05, light: 1.3 }
+
+/** So many edges of a cut may lie skin on skin over those of the whole file: where its own tufts meet the edge. */
+const CROWD = 4
 
 type Skinned = NonNullable<ModelDef['skinned']>
 const defs = new Map<string, Skinned & { neck: Neck }>()
@@ -71,7 +77,7 @@ describe('a cut', () => {
       const holes = head.open.filter((y) => y > end + 1e-3).length
       if (holes > whole.open.length || body.open.length > whole.open.length)
         torn.push(`${id}: ${holes} and ${body.open.length} holes, ${whole.open.length} in the file`)
-      if (Math.max(head.crowded, body.crowded) > whole.crowded * 2) torn.push(`${id}: skin twice, ${head.crowded} and ${body.crowded}`)
+      if (Math.max(head.crowded, body.crowded) > whole.crowded + CROWD) torn.push(`${id}: skin twice, ${head.crowded} and ${body.crowded}`)
     }
     expect(torn).toEqual([])
   })

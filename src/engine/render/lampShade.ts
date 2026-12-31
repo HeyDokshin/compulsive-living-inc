@@ -11,7 +11,7 @@ import { LAMP_UNIFORMS, lampsOver } from './surfaceWeather'
  * `pixel`: by the surface's own normal. `vertex`: for thin things in great numbers, once a vertex and as the ground
  * under them is lit (looking up), so that a blade is as bright as the lawn it stands in; costs the picture nothing.
  * `skin`: by the pixel, and adds up for the material what falls on its edge (`lampsEdge`, by `skinLampSide`) and all the
- * light of the lamps here (`lampsFull`): only for one that declares them (`skinSurface.ts`).
+ * light of the lamps here (`lampsFull`) and the way to them (`lampsOutdoors`): only for one that declares them (`skinSurface.ts`).
  */
 export type LampShade = 'pixel' | 'vertex' | 'skin'
 
@@ -37,7 +37,8 @@ const PIXEL = pixel(lit)
 const SKIN = pixel(
   (color) => `${lit(color)}
         lampsFull += ${color} * lampFade;
-        if (uRimLamp > 0.0) lampsEdge += ${color} * (lampFade * skinLampSide(dot(lampN, lampL)));`,
+        if (uRimLamp > 0.0) lampsEdge += ${color} * (lampFade * skinLampSide(dot(lampN, lampL)));
+        if (uRimLamp > 0.0) lampsOutdoors += lampL * (${color}.g * lampFade);`,
 )
 
 const VERTEX = `

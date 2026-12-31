@@ -202,10 +202,10 @@ describe('Mira at the desk of the museum', () => {
   })
 
   it.each([
-    ['Mira', HALL_ID, 'museum:curator'],
-    ['Kapa', 'administration:hall', 'administration:hall'],
-    ['Tosha', 'shop:room', 'shop:shopRoom'],
-  ])('%s does not turn to the camera in a talk with somebody else', (_, room, system) => {
+    ['Mira', HALL_ID, 'museum:curator', () => miras(g)[0]!],
+    ['Kapa', 'administration:hall', 'administration:hall', () => having(g, 'visitor').find((e) => e.visitor!.id === 'kapa')!],
+    ['Tosha', 'shop:room', 'shop:shopRoom', () => service(g, 'shop:counter').keeper()!],
+  ] as const)('%s turns to the camera in a talk with her, and not in one with somebody else', (_, room, system, keeper) => {
     goInto(g, room)
     frames(g, 0.2, system)
     const talk = service(g, 'cutscene:talk')
@@ -216,6 +216,10 @@ describe('Mira at the desk of the museum', () => {
     talk.end()
     g.entities.despawn(other)
     expect(cheat).not.toHaveBeenCalled()
+    talk.begin(keeper())
+    frames(g, 0.2, system)
+    talk.end()
+    expect(cheat).toHaveBeenCalled()
     cheat.mockRestore()
   })
 

@@ -1,5 +1,5 @@
 /** The scenes plugin failed to start: no scene is playing then, so the shop's door still leads out and visitors still leave. */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GamePlugin } from '../../src/engine/Game'
 import { headless, type HeadlessGame } from '../../src/engine/headless/HeadlessGame'
 import type { Visitors } from '../../src/plugins/visitors'
@@ -21,16 +21,27 @@ describe.each([
   ['with the scenes plugin', (_id: string) => true],
   ['without the scenes plugin', (id: string) => id !== 'scenes'],
 ])('%s', (_name, keep) => {
-  const island = () => headless({ plugins: plugins.filter((p) => keep(p.id)), contentFiles, configFiles, island: { seed: 7 } })
+  // (one island for all three: each leaves the next what it needs)
+  let game: HeadlessGame
+  beforeAll(async () => {
+    game = await headless({ plugins: plugins.filter((p) => keep(p.id)), contentFiles, configFiles, island: { seed: 7 } })
+  }, 30_000)
 
-  it('the old keeper is only asked for a word where he can say one', async () => {
-    const game = await island()
+  it('the old keeper is only asked for a word where he can say one', () => {
     const talk = game.registries.get('interactions').get('lighthouse:efim') as unknown as { when(ctx: unknown): boolean }
     expect(talk.when({})).toBe(keep('scenes'))
   })
 
-  it('walking into the doorway of the shop leads out of it', async () => {
-    const game = await island()
+  it('a visitor with nothing more to do is gone once far away', () => {
+    const me = game.entities.world.entities.find((e) => e.player)!.transform!
+    const people = game.services.get<Visitors>('visitors:people')
+    people.put('kapa', { x: me.x + 40, y: me.y, z: me.z, rotY: 0 })
+    expect(people.get('kapa')).toBeTruthy()
+    run(game, 'visitors:leave', 1)
+    expect(people.get('kapa')).toBeUndefined()
+  })
+
+  it('walking into the doorway of the shop leads out of it', () => {
     expect(game.plugins.isLoaded('shop')).toBe(true)
     const me = game.entities.world.entities.find((e) => e.player)!.transform!
     // in, as the game does it, less the veil and the wait for the picture
@@ -49,15 +60,5 @@ describe.each([
       run(game, 'shop:shopRoom', 0.1)
     }
     expect(game.transit.changing).toBe(true)
-  }, 30_000)
-
-  it('a visitor with nothing more to do is gone once far away', async () => {
-    const game = await island()
-    const me = game.entities.world.entities.find((e) => e.player)!.transform!
-    const people = game.services.get<Visitors>('visitors:people')
-    people.put('kapa', { x: me.x + 40, y: me.y, z: me.z, rotY: 0 })
-    expect(people.get('kapa')).toBeTruthy()
-    run(game, 'visitors:leave', 1)
-    expect(people.get('kapa')).toBeUndefined()
-  }, 30_000)
+  })
 })

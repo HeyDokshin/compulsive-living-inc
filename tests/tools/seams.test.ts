@@ -79,6 +79,10 @@ const characters = readdirSync(CONTENT, { recursive: true, encoding: 'utf8' })
   .flatMap((f) => [f, f.replace('_light', '')])
   .filter((f) => existsSync(join(CONTENT, f)))
 
+/** A file as it is read: once, however many ask. */
+const read = new Map<string, Skin>()
+const skinOf = (file: string): Skin => read.get(file) ?? read.set(file, readSkin(readFileSync(join(CONTENT, file)))).get(file)!
+
 /** Most of a character's sides that may be torn (percent). */
 const TORN = 0.6
 
@@ -88,20 +92,20 @@ describe("the characters' files", () => {
   })
 
   it.each(characters)('%s has no holes along the seams (tools/models/close_seams.mjs)', (file) => {
-    const { open, total } = openEdges(readSkin(readFileSync(join(CONTENT, file))))
+    const { open, total } = openEdges(skinOf(file))
     expect((open.length / total) * 100).toBeLessThanOrEqual(TORN)
   })
 
   /** What characters.json asks of a finished file: boxes [x0, x1, y0, y1, z0, z1], z up and the front at -y. */
   const table = JSON.parse(readFileSync(repoPath('tools/models/characters.json'), 'utf8')) as Record<
     string,
-    { keepLight?: number[][]; drop?: number[][]; lining?: number[][] }
+    { keepLight?: number[][]; drop?: number[][]; lining?: number[][]; rims?: number[][]; sharp?: number }
   >
-  const asked = (what: 'keepLight' | 'drop' | 'lining') =>
+  const asked = (what: 'keepLight' | 'drop' | 'lining' | 'rims') =>
     Object.entries(table).flatMap(([key, c]) => (c[what] ? [[key, c[what], characters.find((f) => f.endsWith(`/${key}.glb`))!] as const] : []))
   const isIn = ([x0, x1, y0, y1, z0, z1]: number[], [x, y, z]: number[]) => x! >= x0! && x! <= x1! && y! >= z0! && y! <= z1! && z! >= -y1! && z! <= -y0!
   const placesOf = (file: string) => {
-    const { position } = readSkin(readFileSync(join(CONTENT, file)))
+    const { position } = skinOf(file)
     return Array.from({ length: position.length / 3 }, (_, i) => position.slice(i * 3, i * 3 + 3))
   }
 
@@ -116,7 +120,7 @@ describe("the characters' files", () => {
 
   it.each(asked('drop'))('%s: no loose piece is left where the source had solid lashes', (_, boxes, file) => {
     for (const path of [file, file.replace('.glb', '_light.glb')]) {
-      const skin = readSkin(readFileSync(join(CONTENT, path)))
+      const skin = skinOf(path)
       const { place } = openEdges(skin)
       // (a triangle joins its corners into one piece)
       const piece = place.map((_, i) => i)
@@ -135,7 +139,7 @@ describe("the characters' files", () => {
     /** Steps of the look over the middle of the crown, and how far down the next one may be: under a hole it was the head, 0.07 lower. */
     const [STEP, DOWN] = [0.01, 0.03]
     for (const path of [file, file.replace('.glb', '_light.glb')]) {
-      const { index } = readSkin(readFileSync(join(CONTENT, path)))
+      const { index } = skinOf(path)
       const places = placesOf(path)
       for (const [x0, x1, y0, y1, z0] of boxes as [number, number, number, number, number, number][]) {
         const near = Array.from({ length: index.length / 3 }, (_, t) => [0, 1, 2].map((k) => places[index[t * 3 + k]!]!)).filter((t) =>
@@ -160,6 +164,30 @@ describe("the characters' files", () => {
             was = now
           }
       }
+    }
+  })
+
+  it.each(asked('rims'))('%s: the rim that is a real opening has not been closed with the holes', (_, boxes, file) => {
+    for (const path of [file, file.replace('.glb', '_light.glb')]) {
+      const skin = skinOf(path)
+      const rim = openEdges(skin).open.map(({ corner }) => skin.position.slice(skin.index[corner]! * 3, skin.index[corner]! * 3 + 3))
+      for (const box of boxes) expect(rim.filter((p) => isIn(box, p)).length, `${path}: ${box}`).toBeGreaterThan(2)
+    }
+  })
+
+  const edged = Object.entries(table).flatMap(([key, { sharp }]) => (sharp ? [[key, sharp, characters.find((f) => f.endsWith(`/${key}.glb`))!] as const] : []))
+  it.each(edged)('%s: a fold sharper than %d° has an edge, no smooth shade over it', (_, sharp, file) => {
+    for (const path of [file, file.replace('.glb', '_light.glb')]) {
+      const { normal } = skinOf(path)
+      const { place } = openEdges(skinOf(path))
+      const at = new Map<number, number[]>()
+      place.forEach((p, i) => (at.get(p) ?? at.set(p, []).get(p)!).push(i))
+      const n = (i: number) => normal.slice(i * 3, i * 3 + 3)
+      const angle = (a: number[], b: number[]) =>
+        (Math.acos(Math.min(1, Math.max(-1, a.reduce((sum, v, k) => sum + v * b[k]!, 0) / (Math.hypot(...a) * Math.hypot(...b))))) * 180) / Math.PI
+      const edges = [...at.values()].filter((same) => same.some((i) => angle(n(i), n(same[0]!)) > sharp))
+      // (hems, collars, straps: a tenth of the places; one packed with a smooth shade has next to none)
+      expect(edges.length / at.size, path).toBeGreaterThan(0.05)
     }
   })
 

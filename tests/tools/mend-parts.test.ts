@@ -166,7 +166,12 @@ describe('the files of the cast', () => {
   const CAST = PACKS.flatMap((pack) => modelsOf(pack).map((m) => ({ ...m, pack }))).filter((m) => m.skinned?.height)
   const files = CAST.flatMap(({ id, pack, skinned }) =>
     ['', '_light'].map((light) => ({ file: repoPath(`content/${pack}/models/${id.split(':')[1]}${light}.glb`), name: id + light, skinned: skinned! })),
-  ).filter(({ file }) => existsSync(file))
+  )
+
+  it('are all there, both of everyone', () => {
+    expect(files.length).toBeGreaterThanOrEqual(58)
+    expect(files.filter(({ file }) => !existsSync(file))).toEqual([])
+  })
 
   it.each(files.map((f) => [f.name, f] as const))('%s: no open side on the front of the face', (_, { file, skinned }) => {
     const { position, index } = readSkin(readFileSync(file))

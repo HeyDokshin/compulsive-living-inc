@@ -101,6 +101,7 @@ for (const lang of ['ru', 'en'] as const)
           vi.useFakeTimers()
           vi.stubGlobal('document', nothing)
           vi.stubGlobal('window', globalThis)
+          for (const name of ['addEventListener', 'removeEventListener']) vi.stubGlobal(name, () => {})
           Object.assign(g.api.ui as object, {
             window: (w: { id: string; component: FunctionComponent }) => (windows[w.id] = w.component),
             hasWindow: (id: string) => !!windows[id],
@@ -253,7 +254,8 @@ for (const lang of ['ru', 'en'] as const)
           await show('workshops:gallery')
           expect(styled('cl-tile').filter((e) => !e.attrs['data-dim'])).toHaveLength(b.recipes.length)
         } finally {
-          render(null, root)
+          // (what an effect took hold of the window for is let go of while that is still there)
+          await act(() => render(null, root))
           locale.value = 'ru'
           uiPrefs.instantText.value = old
           vi.unstubAllGlobals()

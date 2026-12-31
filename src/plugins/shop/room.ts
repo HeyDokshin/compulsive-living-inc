@@ -163,6 +163,12 @@ export function setupShopRoom(
 
   // --- Тоша behind the counter ------------------------------------------------------------------------
   let tosha: Keeper | null = null
+  /** What is pointed at when it is at her. */
+  let self: Entity | null = null
+  const gone = () => {
+    for (const e of [...api.entities.query('shopKeeper')]) api.entities.despawn(e)
+    self = null
+  }
   /** This visit's player was told in (`arrived`). */
   let met = false
   const players = api.entities.query('player', 'transform')
@@ -205,6 +211,7 @@ export function setupShopRoom(
         goal.x = keeper.position.x
         goal.z = keeper.position.z
         group.add(keeper)
+        self = api.entities.spawn({ transform: { x: k.x + 1.5, y: FLOOR + 1, z: k.z - 1, rotY: 0 }, placed: true, shopKeeper: {} })
       }
       if (!met && !api.interiors.changing) {
         met = true
@@ -243,8 +250,10 @@ export function setupShopRoom(
         }
         break
       }
-      const visitor = api.entities.player()
-      api.render.models.skinned(keeper)?.gaze(visitor?.view?.position ?? null)
+      if (self?.transform) {
+        self.transform.x = keeper.position.x
+        self.transform.z = keeper.position.z
+      }
       tosha.update(dt, opts.talking())
     },
   })
@@ -278,6 +287,7 @@ export function setupShopRoom(
     clearDisplay()
     tosha?.remove()
     tosha = null
+    gone()
     met = false
   }
   api.events.on('interior:changed', ({ id }) => {
@@ -285,6 +295,8 @@ export function setupShopRoom(
     show()
   })
   api.events.on('session:started', () => {
+    // (one of a save made in here; she is put there anew)
+    gone()
     if (!inside()) return
     show()
     met = true // (they were here already)
@@ -320,6 +332,19 @@ export function setupShopRoom(
     sound: 'ui:open',
     label: 'Поговорить с Тошей',
     when: (ctx) => inside() && plan().counter.some((c) => c.x === ctx.x && c.z === ctx.z),
+    run: () => opts.onCounter(),
+  })
+
+  // …and wherever she stands: she hears it from any place in her shop (walked up to, she would walk on)
+  interactions.register({
+    id: 'shop:tosha_talk',
+    entity: 'shopKeeper',
+    priority: 64,
+    anim: 'none',
+    sound: 'ui:open',
+    label: 'Поговорить с Тошей',
+    reach: W + D,
+    when: () => inside(),
     run: () => opts.onCounter(),
   })
 

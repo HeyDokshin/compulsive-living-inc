@@ -209,13 +209,19 @@ describe('in the wind', () => {
     const actors = await cast(EVERYONE, true, 1, { ...blowing(1), idleRate: 0, breath: 0, glance: 0, sway: 0, lively: 0 })
     const models = new Map(PACKS.flatMap((pack) => modelsOf(pack).map((m) => [m.id, m] as const)))
     let ears = 0
-    for (const { id, play, lib, bones } of actors) {
+    for (const { id, play, lib, bones, points } of actors) {
       const soft = bones.filter((b) => b.name.startsWith('soft') && b.parent?.name === 'spine005')
       const { windX, windZ } = lib.blending
       const turns = () => soft.map((b) => b.quaternion.clone())
+      /** The middle of the skin an ear carries. */
+      const middles = () =>
+        soft.map((b) => {
+          const own = points((name) => name === b.name)
+          return own.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(Math.max(1, own.length))
+        })
       Object.assign(lib.blending, { windX: 0, windZ: 0 })
       play(4)
-      const calm = turns()
+      const [calm, stood] = [turns(), middles()]
       Object.assign(lib.blending, { windX, windZ })
       play(4)
       const bends = turns().map((q, i) => (q.angleTo(calm[i]!) * 180) / Math.PI)
@@ -224,6 +230,11 @@ describe('in the wind', () => {
       // (of a pair the one that points where the wind blows anyway hardly bends)
       expect(Math.max(...bends), id).toBeGreaterThan(2)
       expect(Math.max(...bends), id).toBeLessThan(8)
+      // …and whichever does, does it with the wind
+      middles().forEach((now, i) => {
+        const went = now.sub(stood[i]!)
+        if (bends[i]! > 1) expect(went.x * WIND_DIR[0] + went.z * WIND_DIR[1], `${id}, ear ${i}`).toBeGreaterThan(0)
+      })
       ears += bends.length
     }
     expect(ears).toBeGreaterThan(20)

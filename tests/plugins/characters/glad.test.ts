@@ -27,7 +27,19 @@ function meeting(apart: number) {
     },
   })
   const none = () => undefined
-  const clips = { holding: false, has: () => false, seconds: () => 1, loop: () => false, once: none, rest: none, gait: none, gaze: none, grab: none, jar: none }
+  const clips = {
+    names: ['idle'],
+    holding: false,
+    has: () => false,
+    seconds: () => 1,
+    loop: () => false,
+    once: none,
+    rest: none,
+    gait: none,
+    gaze: none,
+    grab: none,
+    jar: none,
+  }
   Object.assign(g.api.entities as object, { query: () => [hero, fox], player: () => hero })
   g.api.placement = { mark: none } as never
   g.api.components = { define: none } as never

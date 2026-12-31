@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { createModelsApi } from '../../../src/engine/plugins/api/models'
 import { cast, EVERYONE } from '../../helpers/cast'
 import { repoJson5 } from '../../helpers/content'
 
@@ -22,4 +23,18 @@ describe('the room a character takes', () => {
       expect(said.front, `${a.id}: to the front`).toBeLessThan(said.side)
     }
   }, 60_000)
+
+  it('is as much more for one of a larger scale, and the same record every time it is asked', () => {
+    const wide = { side: 0.4, front: 0.3 }
+    const models = createModelsApi({ modelLibrary: { skinned: { wide: () => wide } } } as never, (undo) => undo)
+    const of = (scale?: number) => models.breadth({ shape: 'skinned', ref: 'a:b', scale })
+    expect(of()).toBe(wide)
+    expect(of(1)).toBe(wide)
+    const large = of(1.5)!
+    expect(large.side).toBeCloseTo(0.6)
+    expect(large.front).toBeCloseTo(0.45)
+    expect(of(1.5)).toBe(large)
+    expect(of(0.5)!.side).toBeCloseTo(0.2)
+    expect(models.breadth({ shape: 'voxel', ref: 'a:b' })).toBeNull()
+  })
 })

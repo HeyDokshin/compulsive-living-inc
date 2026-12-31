@@ -41,6 +41,14 @@ interface Prefab {
   components: { model?: { shape?: string; ref?: string }; biped?: object }
 }
 
+/** The object of the source that has what stands at `index` in it, from brace to brace. */
+function around(text: string, index: number): string {
+  let [from, to] = [index, index]
+  for (let deep = 0; from > 0 && (text[from] !== '{' || deep-- > 0); from--) if (text[from] === '}') deep++
+  for (let deep = 0; to < text.length && (text[to] !== '}' || deep-- > 0); to++) if (text[to] === '{') deep++
+  return text.slice(from, to + 1)
+}
+
 describe('nobody is made of voxels', () => {
   const people: Array<[string, string | undefined]> = [
     ...['villagers.villagers', 'events.guests'].flatMap((name) => entries<Drawn>(name).map((e): [string, string | undefined] => [e.id, e.skin])),
@@ -66,8 +74,12 @@ describe('nobody is made of voxels', () => {
   })
   it.each(makers.map(({ path, text }) => [path, text]))('%s brings nobody but characters', (_, text) => {
     // (neighbours and tourists are all made by one function, asked below)
-    if (/\bmodelIn\(/.test(text))
+    if (/\bmodelIn\(/.test(text)) {
+      // (…and whoever is put together beside them, in one piece with two feet)
+      const own = [...text.matchAll(/\bbiped: \{/g)].flatMap(({ index }) => [...around(text, index).matchAll(/\bshape: '(\w+)'/g)].map((m) => m[1]))
+      expect(own.filter((shape) => shape !== 'skinned')).toEqual([])
       return expect([...text.matchAll(/\bmodel: (\w+)\([^\n]*\n\s*biped:/g)].map((m) => m[1])).toEqual([expect.stringMatching(/^model(In|Of)$/)])
+    }
     expect(new Set([...text.matchAll(/\bshape: '(\w+)'/g)].map((m) => m[1]))).toEqual(new Set(['skinned']))
   })
   it('every neighbour is one, whatever they wear, and Efim', () => {
@@ -98,7 +110,8 @@ describe('nobody is made of voxels', () => {
   })
 
   it('nor one by another name: soft shapes in the colour of skin or fur (`s`, `S`), a face in layers with its eyes and nose', () => {
-    // (what is not a character has no skin: things that are put on, held or lived in are coloured by other letters)
+    // (what is not a character has no skin: things that are put on, held or lived in are coloured by other letters;
+    //  a head in layers whose letters are others too is told by its name alone, in the test above)
     const flesh = ({ palette = {}, sdf, layers }: Model) =>
       sdf ? 's' in palette || 'S' in palette : !!layers && ['s', 'S', 'e', 'n'].every((k) => k in palette)
     expect(models.filter((m) => m.sdf).length).toBeGreaterThan(20)

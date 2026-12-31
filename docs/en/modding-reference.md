@@ -257,6 +257,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Drawn patterns | A pattern of the player's own is a grid of `PATTERN_GRID` × `PATTERN_GRID` cells kept in its id (`own:…`): `encodePattern(cells)`, `decodePattern(id)`, `isOwnPattern(id)`; `patternUrl(pattern, color)` is the tile of any pattern as a CSS `url(…)` |
 | Camera | `VIEW_MODES` (`top`, `level`, `eye`), `nextView(mode)`; `api.render.camera.view` reads the view and sets it |
 | Gamepad | `PAD_CONFIRM`, `PAD_BACK` |
+| Glances | `GLANCE_REACH`: nobody glances at anyone further off than so many blocks |
 
 ## API
 
