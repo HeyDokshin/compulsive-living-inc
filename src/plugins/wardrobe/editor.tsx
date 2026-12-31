@@ -35,7 +35,7 @@ export function Editor(props: EditorProps) {
   const open = PAGES.find((p) => p.id === page)!
   const sections = desk ? sectionsOf(page, desk.body) : []
   // (the body may have changed under the page: then its first section is shown)
-  const section = sections.find((s) => s.id === places[page]) ?? sections[0]
+  const section = sections.find((s) => s.id === places[page]) ?? sections.find((s) => s.kind === 'looks' && s.of === desk?.body.kind) ?? sections[0]
   const at = `${page}.${section?.id}`
   useEffect(() => void (near.value = !!section?.near), [at])
 
@@ -111,7 +111,7 @@ export function Editor(props: EditorProps) {
 function Chosen({ section, desk, near }: { section: Section; desk: Desk; near: Signal<boolean> }): ComponentChildren {
   switch (section.kind) {
     case 'looks':
-      return <Looks desk={desk} />
+      return <Looks desk={desk} section={section} />
     case 'heads':
       return <Parts desk={desk} section={section} of="head" />
     case 'cuts':

@@ -69,6 +69,8 @@ p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
   /* (the outfits kept: no room for all of it at once, so the whole page is scrolled; a thing being dyed: its sliders come before what else there is) */
   .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) { overflow: auto; }
   .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) > .cl-scroll { flex: none; overflow: visible; }
+  /* (what to do with an outfit is under them: over them it would leave of each no more than down to the knees) */
+  .cl-atelier .cl-scroll > .cl-modes:has(+ .cl-picks) { order: 1; }
   .cl-atelier .cl-frame-in:has(> .cl-scroll > .cl-own:only-child) > .cl-modes { display: none; }
   .cl-atelier-tabs > .cl-tool { width: 36px; height: 36px; }
   .cl-own { gap: 5px; padding: 8px 12px; }

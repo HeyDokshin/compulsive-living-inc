@@ -11,6 +11,8 @@ import { WindowPage } from './window'
 /** The lock (somebody at random keeps the page as it is) is on the face, the clothes and the things. */
 export type WardrobePage = 'Облик' | 'Лицо' | 'Одежда' | 'Вещи' | 'Образы' | 'Примерка'
 export type WardrobeSection =
+  | 'Люди'
+  | 'Звери'
   | 'Голова'
   | 'Цвет'
   | 'Наряд'

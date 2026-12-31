@@ -4,7 +4,7 @@
  */
 import type { WearSlot } from '@sdk'
 import { ofFace } from './dress'
-import { placeOf, type Body } from './options'
+import { placeOf, type Body, type Kind } from './options'
 
 /** What of a character the dice can be told to leave alone: each is a page of its own. */
 export const PARTS = ['face', 'clothes', 'things'] as const
@@ -20,9 +20,11 @@ export type Section = {
   /** The camera looks at the head. */
   near?: boolean
 } &
-  /** The ready-made characters, whose head is on, whose clothes; the colours of the face; the outfits kept, the code of one; trying on. */
+  /** Whose head is on, whose clothes; the colours of the face; the outfits kept, the code of one; trying on. */
+  /** The ready-made characters. */
   (
-    | { kind: 'looks' | 'heads' | 'cuts' | 'colors' | 'kept' | 'code' | 'try' }
+    | { kind: 'looks'; of: Kind }
+    | { kind: 'heads' | 'cuts' | 'colors' | 'kept' | 'code' | 'try' }
     /** A channel of the clothes in another colour or cloth. */
     | { kind: 'cloth'; channel: string }
     /** What is put on in these slots; `hard`: it is not of cloth and has no weave. */
@@ -31,7 +33,14 @@ export type Section = {
 export type SectionOf<K extends Section['kind']> = Extract<Section, { kind: K }>
 
 export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: readonly Section[] }> = [
-  { id: 'me', name: 'Облик', sections: [{ id: 'looks', name: 'Готовые образы', kind: 'looks' }] },
+  {
+    id: 'me',
+    name: 'Облик',
+    sections: [
+      { id: 'people', name: 'Люди', kind: 'looks', of: 'people' },
+      { id: 'animals', name: 'Звери', kind: 'looks', of: 'animals' },
+    ],
+  },
   {
     id: 'face',
     name: 'Лицо',

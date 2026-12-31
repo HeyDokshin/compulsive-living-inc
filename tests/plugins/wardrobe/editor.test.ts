@@ -156,6 +156,8 @@ it('a head and clothes are chosen apart, by pictures of the result; the lock of 
 
 it('an animal comes in colours of its own and gets others; only animals share heads with it', async () => {
   const w = await atelier(false)
+  expect([w.sees('Путник'), w.sees('Лис')]).toEqual([true, false])
+  await w.press('Звери')
   await w.press('Лис')
   expect(w.me.model).toMatchObject({ ref: 'villagers:iriska', palette: { s: '#f3e6d6' } })
   await w.press('Лицо')
