@@ -1,4 +1,4 @@
-/** Moves with the hands at the head, fitted to it (`headroom.ts`): kept out of it (`clipping.test.ts`), they still do what the move is for. */
+/** Moves with the hands at the head, fitted to it (`headroom.ts`): kept out of it (`hands-off-head.test.ts`), they still do what the move is for. */
 import { Vector3 } from 'three'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { cast, EVERYONE, handOf, headOf, type Actor } from '../../helpers/cast'
