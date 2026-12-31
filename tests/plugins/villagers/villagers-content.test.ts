@@ -89,8 +89,7 @@ it('fits daily wraps to a bone present in both versions of every skinned neighbo
   const outfits = all<{ id: string; parts: Record<string, string> }>('villagers.outfits')
   for (const v of skinnedOnes) {
     const skin = ModelDefSchema.parse(models.get(v.skin!)).skinned!
-    const socket = skin.attachment!
-    expect(socket.slot).toBe('wrap')
+    const socket = skin.attachment!.find((a) => a.slot === 'wrap')!
     const options = wardrobe.find((p) => p.id === v.personality)!.wardrobe
     const wraps = outfits.filter((o) => options.includes(o.id) && o.parts.wrap)
     expect(wraps.length, v.id).toBeGreaterThanOrEqual(2)

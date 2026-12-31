@@ -490,8 +490,8 @@ export class EntityRenderer {
       return this.library.skinned.create(spec.skin, {
         dye: this.library.skinned.dyeOf(spec.skin, spec),
         part: (slot) => {
-          const id = spec.parts?.[slot]
-          if (id && id !== 'none') return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })
+          const id = spec.wear?.[slot]
+          if (id) return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })
         },
       })
     }

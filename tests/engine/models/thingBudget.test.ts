@@ -8,7 +8,7 @@ import { repoPath } from '../../helpers/content'
 import { modelsOf, PACKS } from '../../helpers/models'
 
 /** The packs whose models may be round: creatures, what they wear (the workshops sew clothes too), trees. Every other pack is a set of things. */
-const ROUND = ['collection', 'core', 'nature', 'villagers', 'wardrobe', 'workshops']
+const ROUND = ['collection', 'core', 'nature', 'villagers', 'wardrobe', 'workshops', 'worn']
 
 /** Triangles a thing may cost: small things are drawn many times over, big ones (stalls, houses) once. */
 const BUDGET = (small: boolean) => (small ? 8000 : 48000)

@@ -23,6 +23,7 @@ import type { OptionDef } from './session/options'
 import type { GameDate, Season } from './time/calendar'
 import type { LightState } from './render/dayCycle'
 import type { VoxelHit } from './world/pick'
+import type { Migrations } from './save/versions'
 import type { InteractionContext, InteractionDef } from './interact/Interactions'
 
 // ---------- components ----------
@@ -55,6 +56,8 @@ export const ModelSchema = z.object({
   parts: z.record(z.string(), z.string()).optional(),
   /** Rig only: draw this skinned glTF character (a `models` entry with `skinned`) instead of the rig's parts. */
   skin: z.string().optional(),
+  /** What a skinned character wears over its body: a model by slot (`wrap`, `hat`, `glasses`, `neck`, `bag`), where its model has a place for it; coloured by `palette` (`k`, `H`, `G`, `N`, `B`). */
+  wear: z.record(z.string(), z.string()).optional(),
   /** Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…). */
   face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** Voxel models that just stand there (flowers, furniture): drawn together, with no `view` of their own. */
@@ -70,6 +73,16 @@ export const ModelSchema = z.object({
     .optional(),
 })
 export type ModelSpec = z.infer<typeof ModelSchema>
+/** Steps of a saved `model` from its older versions. */
+export const MODEL_MIGRATIONS: Migrations = {
+  // the scarf of a skinned character was among the parts of the rig underneath
+  1: (old) => {
+    const model = old as ModelSpec
+    if (!model.skin || !model.parts?.wrap) return model
+    const { wrap, ...parts } = model.parts
+    return { ...model, parts, ...(wrap === 'none' ? {} : { wear: { wrap } }) }
+  },
+}
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })
 export const BlockerSchema = z.object({

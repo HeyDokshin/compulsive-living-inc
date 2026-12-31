@@ -87,8 +87,8 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   const dressOf = (v: VillagerDef, outfitId?: string) => dressIn(v, outfitOf, outfitId)
 
   const applyOutfit = (npc: Entity, v: VillagerDef, outfitId?: string) => {
-    const { parts, palette, prop, skin } = dressOf(v, outfitId)
-    if (npc.model) npc.model = { ...npc.model, parts, palette, skin }
+    const { parts, wear, palette, prop, skin } = dressOf(v, outfitId)
+    if (npc.model) npc.model = { ...npc.model, parts, wear, palette, skin }
     if (npc.inventory) {
       npc.inventory.slots = [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])]
       npc.inventory.equipped = prop ? 1 : null
@@ -107,8 +107,8 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     const wardrobe = (p?.wardrobe ?? []).filter((o) => {
       const outfit = outfits.get(o)
       if (!outfit) return false
-      const place = v.skin ? api.registry('models').get(v.skin)?.skinned?.attachment : undefined
-      if (outfit.parts.wrap) return place?.slot === 'wrap' && !place.own
+      const fits = v.skin ? api.registry('models').get(v.skin)?.skinned?.attachment : undefined
+      if (outfit.parts.wrap) return fits?.some((a) => a.slot === 'wrap' && !a.own)
       return !v.skin || !!v.skins?.[o]
     })
     r.today = dayLook(v, { moods: p?.moods ?? {}, wardrobe, changeChance: cfg.changeChance, seed: api.world.seed, day })
@@ -124,8 +124,8 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
 
   /** What they are drawn by, as they are dressed today. */
   const modelOf = (v: VillagerDef): NonNullable<Entity['model']> => {
-    const { parts, palette, skin } = dressOf(v, wornBy(v.id))
-    return { shape: 'rig', ref: 'core:chibi', scale: (v.scale ?? 1) / 12, palette, parts, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+    const { parts, wear, palette, skin } = dressOf(v, wornBy(v.id))
+    return { shape: 'rig', ref: 'core:chibi', scale: (v.scale ?? 1) / 12, palette, parts, wear, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
   }
 
   const spawnBody = (v: VillagerDef, home: Entity) => {

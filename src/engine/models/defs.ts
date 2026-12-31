@@ -9,6 +9,19 @@ import { PlantSchema } from './plantMesh'
 
 /** The channels a skinned character can be dyed by, in the order pictures are named by them. */
 export const DYE_CHANNELS = ['h', 's', 'S', 'd', 't', 'u', 'a', 'p', 'o'] as const
+/**
+ * What one wears over a skinned body, by slot: a scarf, a hat, glasses, a thing round the neck, a bag. `key`: the letter of
+ * a palette that colours it (never a dye channel; the rest of the thing is of digits, which no palette has). `tilt`: the
+ * degrees it tilts at most where its fit does not say: what sits on a head sits still.
+ */
+export const WEAR = {
+  wrap: { key: 'k', tilt: 7 },
+  hat: { key: 'H', tilt: 0 },
+  glasses: { key: 'G', tilt: 0 },
+  neck: { key: 'N', tilt: 0 },
+  bag: { key: 'B', tilt: 2 },
+} as const
+export type WearSlot = keyof typeof WEAR
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
@@ -239,18 +252,26 @@ export const ModelDefSchema = z.looseObject({
       height: z.number().positive().default(1.4),
       /** The room it takes as it stands (half, blocks): to its sides with its arms, and before and behind it. */
       wide: z.object({ side: z.number().positive(), front: z.number().positive() }).default({ side: 0.3, front: 0.3 }),
-      /** Modular part in bind-pose model coordinates, following a named bone. */
+      /**
+       * Where what it wears sits, a fit per slot, in bind-pose model coordinates, following a named bone: the middle of the
+       * thing, units of the file a voxel of it takes, degrees it is turned. No fit: nothing is worn there (a model whose own hat or
+       * glasses are in the file has none for them). How things are drawn to one measure: content/worn/models.json5.
+       */
       attachment: z
-        .object({
-          slot: z.string().min(1),
-          bone: z.string().min(1),
-          at: Vec3,
-          scale: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
-          /** The model wears one of its own there already: it is not put on for a day's look. */
-          own: z.boolean().default(false),
-          /** Degrees it tilts at most as the body moves under it. */
-          tilt: z.number().min(0).max(45).default(7),
-        })
+        .array(
+          z.object({
+            slot: z.enum(Object.keys(WEAR) as [WearSlot, ...WearSlot[]]),
+            bone: z.string().min(1),
+            at: Vec3,
+            scale: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
+            turn: Vec3.default([0, 0, 0]),
+            /** The model wears one of its own there already: it is not put on for a day's look. */
+            own: z.boolean().default(false),
+            /** Degrees it tilts at most as the body moves under it (`WEAR` says how much by itself). */
+            tilt: z.number().min(0).max(45).optional(),
+          }),
+        )
+        .refine((fits) => new Set(fits.map((f) => f.slot)).size === fits.length, 'one fit for a slot')
         .optional(),
       /**
        * What trails behind the body (ears, a tail, a bag, a hem) in the file's bind pose: it bends about
