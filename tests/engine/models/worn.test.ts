@@ -91,6 +91,7 @@ describe('what one wears', () => {
   it.each(modelsOf('worn').map((m) => [m.id, m] as const))('is smooth, and light enough for one of a crowd: %s', (_, { sdf, palette }) => {
     const triangles = buildSdfGeometry(sdf!, palette, [0, 0, 0]).index.length / 3
     expect(triangles).toBeGreaterThan(1200)
+    // (what a crowd of them may cost: the cape, the biggest of them, and the straw hat are close to it)
     expect(triangles).toBeLessThan(5000)
   })
 
