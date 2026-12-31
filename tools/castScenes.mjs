@@ -91,6 +91,20 @@ const MIXED = [
 /** @param {readonly Partial<Figure>[]} who @param {number} step @param {Partial<Figure>} [more] @returns {Figure[]} */
 const line = (who, step, more = {}) => who.map((f, i) => ({ id: '', at: [(i - (who.length - 1) / 2) * step, 0], ...f, ...more }))
 
+/** On benches: a backpack, a satchel and capes. */
+const SEATED = line(
+  [
+    with_('player:boy', BACKPACK),
+    with_('player:curly', SATCHEL),
+    with_('player:maggie', CAPE),
+    { id: 'villager:tuchka' },
+    { id: 'villager:shishka' },
+    { id: 'villager:pryg' },
+  ],
+  1.4,
+  { seat: 'decor:bench', pose: 'seated' },
+)
+
 /** @type {Record<string, Scene>} */
 export const SCENES = {
   // who was not in a picture of the game yet, from both sides
@@ -162,21 +176,8 @@ export const SCENES = {
     before: 6,
   },
   // seated: what is on the back, how long the legs are
-  'act-seated': {
-    who: line(
-      [
-        with_('player:boy', BACKPACK),
-        with_('player:curly', SATCHEL),
-        with_('player:maggie', CAPE),
-        { id: 'villager:tuchka' },
-        { id: 'villager:shishka' },
-        { id: 'villager:pryg' },
-      ],
-      1.4,
-      { seat: 'decor:bench', pose: 'seated' },
-    ),
-    zoom: 6,
-  },
+  'act-seated': { who: SEATED, zoom: 6 },
+  'act-seated-back': { who: SEATED.map((f) => ({ ...f, turn: 155 })), zoom: 6 },
   'act-seated-build': {
     who: line([{ id: 'player:sailor', model: TALL }, { id: 'player:curly', model: SHORT }, ...MIXED.slice(0, 2), { id: 'events:pip' }], 1.4, {
       seat: 'decor:chair',

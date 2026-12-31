@@ -531,4 +531,114 @@ export const PLACES = {
       await settle(500)
     },
   },
+  // the shade under the feet where the ground ends: on the stairs of the house and at the edge of a terrace
+  edges: {
+    ends: ['stairs', 'stairs-side', 'ledge', 'ledge-side'],
+    async take(at) {
+      const { page, cmd, settle, setupScene, shoot, spots } = at
+      const level = (/** @type {number} */ up, /** @type {number} */ yaw) =>
+        page.evaluate(
+          (/** @type {any} */ { up, yaw }) => {
+            const { game, __stage } = /** @type {any} */ (globalThis)
+            const t = __stage.player().transform
+            const cam = game.renderer.iso
+            game.ui.cinema.value = true
+            cam.shot.target.set(t.x, t.y + up, t.z)
+            Object.assign(cam.shot, { yaw: (t.rotY * 180) / Math.PI + yaw, pitch: 28, zoom: 11, clip: 200 })
+            cam.cut(true, 0.05)
+          },
+          { up, yaw },
+        )
+      await cmd('house level 3')
+      await cmd('house in')
+      await settle(800, 'house:home')
+      await cmd('house up')
+      await settle(800, 'house:attic')
+      await cmd('house down')
+      await settle(1500, 'house:home')
+      for (const [end, yaw] of /** @type {const} */ ([
+        ['stairs', 20],
+        ['stairs-side', 70],
+      ])) {
+        await level(0.5, yaw)
+        await settle(800, 'house:home')
+        await shoot(end)
+      }
+      await lookAway(at)
+      await cmd('house out')
+      await settle(800)
+      await setupScene({ pos: spots.terrace, hour: '12:00', month: 6, zoom: 3, wait: 0 })
+      // (the nearest grass a block over the next, its edge under the toes)
+      await page.evaluate((/** @type {any} */ from) => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        const high = (/** @type {number} */ x, /** @type {number} */ z) => game.world.surfaceY(Math.floor(x), Math.floor(z))
+        for (let r = 0; r < 14; r++)
+          for (let dx = -r; dx <= r; dx++)
+            for (const dz of [-r, r]) {
+              const [x, z] = [Math.floor(from.x) + dx, Math.floor(from.z) + dz]
+              const y = high(x, z)
+              if (high(x, z + 1) !== y - 1 || high(x, z + 2) !== y - 1 || high(x, z - 1) !== y) continue
+              return void Object.assign(__stage.player().transform, { x: x + 0.5, y, z: z + 0.86, rotY: 0 })
+            }
+      }, spots.terrace)
+      for (const [end, yaw] of /** @type {const} */ ([
+        ['ledge', 25],
+        ['ledge-side', 80],
+      ])) {
+        await level(0.3, yaw)
+        await settle(800)
+        await shoot(end)
+      }
+      await lookAway(at)
+    },
+  },
+  // cloth with a pattern on furniture, and a firefly in its jar: they are drawn by what draws the characters too
+  furniture: {
+    ends: ['patterned', 'near'],
+    async take(at) {
+      const { page, setupScene, settle, shoot, spots } = at
+      await setupScene({ pos: { ...spots.lawn, z: spots.lawn.z + 6 }, hour: '12:00', month: 6, zoom: 3, wait: 0 })
+      await page.evaluate((/** @type {any} */ lawn) => {
+        const { game } = /** @type {any} */ (globalThis)
+        const finishes = [
+          { quality: 'patterned', color: '#c8622e', pattern: 'dots' },
+          { quality: 'patterned', color: '#2f7f86', weave: 'twill', pattern: 'own:0000000000600f01f81f80f0060000000000' },
+          { quality: 'mythical', color: '#8a62c0' },
+          undefined,
+        ]
+        /** @type {any[]} */
+        const put = []
+        finishes.forEach((finish, i) => {
+          for (const [ref, dz] of [
+            ['decor:armchair', 0],
+            ['decor:rug_square', 1.7],
+          ])
+            put.push(
+              game.entities.spawn({
+                transform: { x: lawn.x + (i - 1.5) * 1.7, y: lawn.y, z: lawn.z + Number(dz), rotY: 0.3 },
+                model: { shape: 'voxel', ref, size: [1, 1, 1], color: '#fff', anchor: 'bottom', finish },
+              }),
+            )
+        })
+        put.push(
+          game.entities.spawn({
+            transform: { x: lawn.x, y: lawn.y, z: lawn.z + 1.2, rotY: 0 },
+            model: { shape: 'voxel', ref: 'festivals:firefly_jar_default', size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+          }),
+        )
+        Object.assign(globalThis, { __furniture: put })
+      }, spots.lawn)
+      await look(at, { x: spots.lawn.x, z: spots.lawn.z + 0.8, up: 0.3, pitch: 35, zoom: 6 })
+      await settle(2000)
+      await shoot('patterned')
+      await look(at, { x: spots.lawn.x - 0.6, z: spots.lawn.z + 0.8, up: 0.3, pitch: 30, zoom: 13 })
+      await settle(1500)
+      await shoot('near')
+      await lookAway(at)
+      await page.evaluate(() => {
+        const { game, __furniture } = /** @type {any} */ (globalThis)
+        for (const e of __furniture) game.entities.despawn(e)
+      })
+    },
+  },
 }
