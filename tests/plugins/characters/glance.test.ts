@@ -1,7 +1,7 @@
 /** Whom the hero glances at: whoever is nearest, but nobody through a wall. */
 import { expect, it, vi } from 'vitest'
 import characters from '../../../src/plugins/characters/index'
-import type { Entity } from '../../../src/sdk'
+import { GLANCE_REACH, type Entity } from '../../../src/sdk'
 import { fakeGame } from '../../helpers/fakeApi'
 
 /** The hero at x = 0 with a fox `apart` blocks to the right, on the ground at y = 5; `wall`: what is solid. */
@@ -32,7 +32,8 @@ function pair(apart: number) {
     for (let t = 0; t < seconds - 1e-9; t += 1 / 60) biped({ dt: 1 / 60 })
     return looks
   }
-  return { state, isSolid, fox, run }
+  const pose = g.services['characters:pose'] as { gaze(e: object, at: object | null): void; placed(e: object, clips: object, still: boolean, dt: number): void }
+  return { state, isSolid, fox, run, pose }
 }
 
 it('looks at who is near, over a counter too, and not through a wall; when there is no wall any more, again', () => {
@@ -57,6 +58,20 @@ it('not through a house, but over furniture and past a tree', () => {
   expect(run(1)).toBe(fox.view!.position)
 })
 
+it('someone placed by hand, no entity, looks where they are told to', () => {
+  const { pose } = pair(3)
+  const gaze = vi.fn()
+  const clips = { gait: vi.fn(), gaze, loop: () => true, names: ['idle'] }
+  const at = { x: 1, y: 6, z: 2 }
+  const keeper = { transform: { x: 0, y: 5, z: 0, rotY: 0 } }
+  pose.gaze(keeper, at)
+  pose.placed(keeper, clips, true, 1 / 60)
+  expect(gaze).toHaveBeenLastCalledWith(at)
+  pose.gaze(keeper, null)
+  pose.placed(keeper, clips, true, 1 / 60)
+  expect(gaze).toHaveBeenLastCalledWith(null)
+})
+
 it('asks now and then, and never about someone too far off to be looked at', () => {
   const near = pair(3)
   near.run(1)
@@ -64,7 +79,10 @@ it('asks now and then, and never about someone too far off to be looked at', () 
   near.run(1)
   expect(near.isSolid.mock.calls.length).toBeGreaterThan(0)
   expect(near.isSolid.mock.calls.length).toBeLessThan(60)
-  const far = pair(9)
+  // (just within the reach of a glance, and just out of it)
+  const [seen, far] = [pair(GLANCE_REACH - 0.05), pair(GLANCE_REACH + 0.05)]
+  seen.run(1)
+  expect(seen.isSolid).toHaveBeenCalled()
   far.run(1)
   expect(far.isSolid).not.toHaveBeenCalled()
 })

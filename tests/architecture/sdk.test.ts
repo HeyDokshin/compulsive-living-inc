@@ -12,6 +12,7 @@ const PUBLIC = [
   'Dye',
   'FinishMaterials',
   'FinishSchema',
+  'GLANCE_REACH',
   'UI_PATTERNS',
   'WEAR',
   'VIEW_MODES',

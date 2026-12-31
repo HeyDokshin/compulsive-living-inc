@@ -4,7 +4,7 @@
  * Gameplay code only sets `biped.speed` (0 = idle, 1 = walking pace, >1 = running) and starts
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
-import { definePlugin, seededRandom, z, type Entity, type SkinnedAnim } from '@sdk'
+import { definePlugin, GLANCE_REACH, seededRandom, z, type Entity, type SkinnedAnim } from '@sdk'
 import { GLADLY } from '@shared/gladly'
 import { Idler, type Around, type Habits } from '@shared/idle'
 
@@ -96,8 +96,7 @@ const Config = z.object({
 
 /** One is seen by the top of the face, so high over the feet (blocks): over a counter, not over a wall… */
 const FACE = 1.15
-/** …and looked at no further off than this (`glanceToward`); the way there is felt in such steps. */
-const SEEN = 5
+/** …and the way there is felt in such steps. */
 const FEEL = 0.4
 /** What says it is higher than this is a house: furniture says so much whatever its height, and a trunk hides nobody. */
 const THING = 2
@@ -317,7 +316,7 @@ export default definePlugin({
         // (the things of a room were met before this frame's entities; whoever is met no more is held no more)
         if (nearer !== company || (wallIn -= dt) <= 0) {
           wallIn = cfg.wallEvery
-          hidden = !!nearer && !!focus && nearest < SEEN * SEEN && wallBetween(focus, nearer.position)
+          hidden = !!nearer && !!focus && nearest < GLANCE_REACH ** 2 && wallBetween(focus, nearer.position)
         }
         company = nearer
         nearer = null
