@@ -43,6 +43,7 @@ const ENGINE_COMPONENTS: Array<Omit<ComponentDef, 'owner' | 'version'> & { versi
   { name: 'transform', schema: TransformSchema, persistent: true },
   { name: 'model', schema: ModelSchema, persistent: true, version: 5, migrations: MODEL_MIGRATIONS },
   { name: 'view', persistent: false },
+  { name: 'placed', persistent: false },
   { name: 'silhouette', schema: SilhouetteSchema, persistent: true },
   { name: 'blobShadow', schema: BlobShadowSchema, persistent: true },
   { name: 'blocker', schema: BlockerSchema, persistent: true },

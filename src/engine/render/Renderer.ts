@@ -37,7 +37,7 @@ import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
 import { Pictures } from './Pictures'
-import { ScenePicker } from './ScenePicker'
+import { pointable, ScenePicker } from './ScenePicker'
 import { drawsPicture } from './shownIn'
 import { Sighting } from './Sighting'
 import { placeMoss, showLeaves, stylize, type StyleOptions } from './style'
@@ -189,7 +189,7 @@ export class Renderer {
         cfg,
         atlas: this.atlas,
         entities: this.entityRenderer,
-        things: entities.world.with('model', 'transform'),
+        things: pointable(entities),
         curveCenter: this.curveCenter,
         curvature: () => this.cull.curvature,
         round: () => !!this.active.round,
