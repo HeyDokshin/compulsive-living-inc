@@ -8,11 +8,13 @@
  *   npm run frame -- --compare <a> <b>       two results against each other
  *   npm run frame -- --fewer                 with as many pixels as the game draws on a GPU that does not keep up
  *   npm run frame -- --pixels 1              with so many megapixels at most, whatever the level says
+ *   npm run frame -- --when night,rain       at another time (`noon`, `night`, `rain`, `winter`); `--spots shore` has the sea in view
+ *   npm run frame -- --apart 60 --visits 11  the game plays for a minute between visits: does the machine slow down as it warms?
  *   … --quality medium,high --spots village,forest --visits 3 --rounds 3 --out <file> --dist <index.html>
  *
  * `npm run profile` counts the frames the browser shows: a screen of 60 Hz gives 16.6 ms whatever the frame costs. Here the
  * game's own loop is held, its last frame is drawn again and again, and the GPU is waited for after each. The scene stands
- * still: summer, noon, a clear sky, 1920 × 1080 at DPR 2, dynamic resolution and the eye's adaptation off, the interface (and
+ * still: summer, noon, a clear sky (unless `--when` says otherwise), 1920 × 1080 at DPR 2, dynamic resolution and the eye's adaptation off, the interface (and
  * the blur of its glass) hidden.
  *
  * It is the drawing of one frame alone, the script first and then the GPU: for telling builds apart. In play the two overlap,
@@ -34,7 +36,14 @@ import { compare, median, NOISE, summary, unlike } from './frameReport.mjs'
 const BASELINE = 'docs/audits/30-m1-frame-baseline.json'
 const TIMEOUT = 240_000
 const QUALITIES = ['low', 'medium', 'high', 'ultra']
-const SPOTS = ['village', 'forest']
+const SPOTS = ['village', 'forest', 'shore']
+/** When it is: the month the island is made in, and what the console is told. At night the lamps of the village are lit. */
+const WHEN = {
+  noon: { month: 7, lines: ['weather clear', 'time 12:00'] },
+  night: { month: 7, lines: ['weather clear', 'time 22:00'] },
+  rain: { month: 7, lines: ['weather rain', 'time 12:00'] },
+  winter: { month: 1, lines: ['weather clear', 'time 12:00'] },
+}
 
 const opts = {
   dist: 'dist/index.html',
@@ -42,8 +51,10 @@ const opts = {
   commit: '',
   quality: 'medium,high',
   spots: 'village,forest',
+  when: 'noon',
   visits: 3,
   rounds: 3,
+  apart: 0,
   frames: 12,
   pixels: 0,
   fewer: false,
@@ -69,7 +80,7 @@ function tell(before, after) {
   for (const row of compare(before, after)) {
     const change = `${row.ms > 0 ? '+' : ''}${row.ms.toFixed(1)} (${(row.share * 100).toFixed(1)} %)`
     const [was, is] = [row.before, row.after].map((ms) => ms.toFixed(1).padStart(6))
-    console.log(`  ${row.scene.padEnd(16)} ${was} → ${is}   ${row.told ? change : `${change}, within the noise`}`)
+    console.log(`  ${row.scene.padEnd(22)} ${was} → ${is}   ${row.told ? change : `${change}, within the noise`}`)
   }
   for (const line of unlike(before, after)) console.log(`  ! ${line}`)
 }
@@ -98,8 +109,10 @@ const names = (key, known) => {
 }
 const qualities = names('quality', QUALITIES)
 const places = names('spots', SPOTS)
+const times = names('when', Object.keys(WHEN))
 for (const key of ['visits', 'rounds', 'frames']) if (!Number.isInteger(opts[key]) || opts[key] < 1) stop(`--${key}: a whole number, one at least`)
 if (opts.pixels !== 0 && !(opts.pixels >= 0.5 && opts.pixels <= 40)) stop('--pixels: megapixels, from 0.5 to 40')
+if (!(opts.apart >= 0 && opts.apart <= 600)) stop('--apart: seconds, 600 at most')
 if (opts.visits * opts.rounds < 2) stop('one round alone tells nothing of how far they lie apart')
 if (!existsSync(opts.dist)) stop(`no ${opts.dist}: \`npm run build\` first`)
 
@@ -168,28 +181,31 @@ async function settle(page, ms) {
   if (lost) throw new Error(`${lost} models did not load: the frame would be too cheap`)
 }
 
-async function island(quality) {
+async function island(quality, when) {
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 })
   const page = await context.newPage()
   page.on('pageerror', (e) => console.error('frame: the game says:', e.message))
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('ERR_FAILED') && console.error('frame: the game says:', m.text()))
   await page.route('**/*', (route) => (/^(file|data|blob):/.test(route.request().url()) ? route.continue() : route.abort()))
-  await page.addInitScript((q) => {
-    // one and the same day whenever it is run: a date changed in the game is lived through, with newcomers and weeds, and who
-    // is out of doors goes by the hour the island is made at
-    const Real = Date
-    const shift = new Real(2026, 6, 15, 11).getTime() - Real.now()
-    globalThis.Date = class extends Real {
-      constructor(...when) {
-        super(...(when.length ? when : [Real.now() + shift]))
+  await page.addInitScript(
+    ({ q, month }) => {
+      // one and the same day whenever it is run: a date changed in the game is lived through, with newcomers and weeds, and who
+      // is out of doors goes by the hour the island is made at
+      const Real = Date
+      const shift = new Real(2026, month - 1, 15, 11).getTime() - Real.now()
+      globalThis.Date = class extends Real {
+        constructor(...when) {
+          super(...(when.length ? when : [Real.now() + shift]))
+        }
+        static now() {
+          return Real.now() + shift
+        }
       }
-      static now() {
-        return Real.now() + shift
-      }
-    }
-    navigator.getGamepads = () => []
-    localStorage.setItem('cl-settings', JSON.stringify({ quality: q, showFps: false, dynamicResolution: false }))
-  }, quality)
+      navigator.getGamepads = () => []
+      localStorage.setItem('cl-settings', JSON.stringify({ quality: q, showFps: false, dynamicResolution: false }))
+    },
+    { q: quality, month: WHEN[when].month },
+  )
   await page.goto(pathToFileURL(resolve(opts.dist)).href + '?test')
   await page.waitForFunction(() => !!globalThis.game?.sessions, null, { timeout: TIMEOUT })
   await page.evaluate(() => globalThis.game.title.create({ name: 'Замер', player: 'Тест', seed: 7, intro: false }))
@@ -202,11 +218,14 @@ async function island(quality) {
   await settle(page, 700)
   await page.evaluate(() => globalThis.game.ui.close())
   // (the weather first: with a leap of the clock after it, it is there at once and does not clear up for seconds)
-  await page.evaluate(() => ['weather clear', 'time 12:00'].forEach((line) => globalThis.game.devConsole.execute(line)))
+  await page.evaluate((lines) => lines.forEach((line) => globalThis.game.devConsole.execute(line)), WHEN[when].lines)
   return page
 }
 
-/** Where the player stands: at the village's start, or on the grass with the most trees around, seen from farther (more crowns in the picture). */
+/**
+ * Where the player stands: at the village's start; on the grass with the most trees around, seen from farther (more crowns in
+ * the picture); or on the nearest land with the sea over half of what is before them.
+ */
 const spotsOf = (page) =>
   page.evaluate(() => {
     const g = globalThis.game
@@ -225,7 +244,22 @@ const spotsOf = (page) =>
         forest = { x: x + 0.5, z: z + 0.5, zoom: 2.6 }
       }
     }
-    return { village: { x: start.x, z: start.z, zoom: g.engineConfig.camera.zoom }, forest }
+    const { zoom } = g.engineConfig.camera
+    const wet = (x, z) => w.getBlock(x, w.surfaceY(x, z), z) === 'core:water'
+    const { sizeX, sizeZ } = g.renderer.world
+    let shore = null
+    let far = Infinity
+    for (let x = 12; x < sizeX - 12; x++)
+      for (let z = 16; z < sizeZ - 8; z++) {
+        const away = Math.hypot(x - start.x, z - start.z)
+        if (away >= far || wet(x, z) || g.blockers.at(x, z)) continue
+        let cells = 0
+        for (let dx = -8; dx <= 8; dx++) for (let dz = -12; dz <= 3; dz++) if (wet(x + dx, z + dz)) cells++
+        if (cells < 0.5 * 17 * 16) continue
+        far = away
+        shore = { x: x + 0.5, z: z + 0.5, zoom }
+      }
+    return { village: { x: start.x, z: start.z, zoom }, forest, shore }
   })
 
 async function stand(page, spot) {
@@ -419,7 +453,7 @@ function sceneOf(quality, spot, visits) {
 }
 
 function say(s) {
-  const name = `${s.quality} ${s.spot}`.padEnd(16)
+  const name = `${s.quality} ${s.spot}`.padEnd(22)
   const wide = s.spread > 2 * NOISE ? `  ! rounds ${(s.spread * 100).toFixed(0)} % apart` : ''
   console.log(
     `${name} ${s.ms.toFixed(1).padStart(6)} ms (${s.cpu.toFixed(1)} the script)   ${s.buffer.join('×')}${String(s.canvas) === String(s.buffer) ? '' : ` onto ${s.canvas.join('×')}`}, ${s.calls} calls, ${s.triangles} triangles${wide}`,
@@ -430,11 +464,12 @@ function say(s) {
 
 mkdirSync(dirname(out), { recursive: true })
 try {
-  for (const quality of qualities) {
-    const page = await island(quality)
+  for (const [quality, when] of qualities.flatMap((q) => times.map((t) => [q, t]))) {
+    const page = await island(quality, when)
     const spots = await spotsOf(page)
     const seen = Object.fromEntries(places.map((spot) => [spot, []]))
     for (let visit = 0; visit < opts.visits; visit++) {
+      if (visit > 0 && opts.apart) await page.waitForTimeout(opts.apart * 1000)
       for (const spot of places) {
         if (!spots[spot]) throw new Error(`this island has no ${spot}`)
         await stand(page, spots[spot])
@@ -445,7 +480,7 @@ try {
       }
     }
     for (const spot of places) {
-      result.scenes.push(sceneOf(quality, spot, seen[spot]))
+      result.scenes.push(sceneOf(quality, when === 'noon' ? spot : `${spot}, ${when}`, seen[spot]))
       result.gpu = seen[spot][0].gpu
       say(result.scenes.at(-1))
       writeFileSync(out, JSON.stringify(result, null, 2) + '\n')

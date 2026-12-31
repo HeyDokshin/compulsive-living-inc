@@ -2,12 +2,13 @@
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { SlowGpu } from '../../../src/engine/render/slowGpu'
+import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
 
 const s = EngineConfigSchema.parse({}).render.slow
 
 /** Plays `seconds` of frames `ms` apart, a weighed one keeping the GPU busy for `gpu` ms: after how many seconds it is told, if at all. */
-function play(slow: SlowGpu, seconds: number, ms: number, gpu: number): number | null {
-  for (let t = 0; t < seconds; t += ms / 1000) if (slow.frame(ms / 1000, s) && slow.weighed(gpu, s)) return t
+function play(slow: SlowGpu, seconds: number, ms: number, gpu: number, of = s): number | null {
+  for (let t = 0; t < seconds; t += ms / 1000) if (slow.frame(ms / 1000, of) && slow.weighed(gpu, of)) return t
   return null
 }
 
@@ -23,6 +24,13 @@ describe('a GPU that does not keep up', () => {
     expect(play(slow, 60, 33, 28)).not.toBeNull()
   })
 
+  it('is found out on Medium when it only just misses 60 frames a second, as an M1 does with all its pixels; not above it', () => {
+    const on = (level: 'medium' | 'high' | 'ultra') => ({ ...s, lateMs: QUALITY_PRESETS[level]['render.slow.lateMs'] as number })
+    expect(play(new SlowGpu(), 60, 23, 18, on('medium'))).not.toBeNull()
+    // a much faster GPU takes as long on a winter's day in the forest: its picture is not halved for good
+    for (const level of ['high', 'ultra'] as const) expect(play(new SlowGpu(), 60, 20, 18, on(level)), level).toBeNull()
+  })
+
   it('is found out however slow it is', () => {
     expect(play(new SlowGpu(), 60, 400, 380)).not.toBeNull()
   })
@@ -31,7 +39,8 @@ describe('a GPU that does not keep up', () => {
     expect(play(new SlowGpu(), 60, 16.7, 28)).toBeNull()
   })
 
-  it('is not taken for one when a frame is light: energy saving, a screen of 30 frames, a busy page', () => {
+  it('is not taken for one when a frame is light: energy saving, a screen of 30 or 50 frames, a busy page', () => {
+    expect(play(new SlowGpu(), 60, 20, 9)).toBeNull()
     expect(play(new SlowGpu(), 60, 33.3, 9)).toBeNull()
   })
 

@@ -55,3 +55,5 @@ Snapshots of one moment. They may no longer match the game.
 | [26-localization-audit](audits/26-localization-audit.md) | localization coverage and string sources, 24 December 2026 |
 | [27-week-audit](audits/27-week-audit.md) | audit of the week of 18–25 December 2026: losses in merges, bugs, dead code |
 | [28-week-audit-2](audits/28-week-audit-2.md) | second round of the same audit: seams between systems, the live game, nightly walks |
+| [29-webgpu-local-probe](audits/29-webgpu-local-probe.md) | WebGPU against WebGL on an M1 and an M5 Pro, before the speed epic |
+| [31-m1-checkpoint](audits/31-m1-checkpoint.md) | what the speed epic reached on the M1, and whether WebGPU is still wanted |
