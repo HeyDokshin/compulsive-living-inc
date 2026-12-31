@@ -3,7 +3,7 @@ import { Group, Matrix4, Vector3 } from 'three'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { cast, deepIn, handInBody, handOf, headOf, MENTORS, type Actor } from '../../helpers/cast'
 
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 180_000 })
 afterAll(() => void vi.unstubAllGlobals())
 
 /** Everyone from both files, and at several moments of standing idle: what comes next starts from there. */

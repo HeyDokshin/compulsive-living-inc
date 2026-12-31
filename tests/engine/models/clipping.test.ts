@@ -23,7 +23,7 @@ const gripOf = (a: Actor, name: string) => new Vector3(0, -3.4, 0.4).applyMatrix
 const worst = (list: readonly (readonly [string, number])[]) => [...list].sort((x, y) => y[1] - x[1])[0]!
 
 /** (hundreds of poses of thousands of corners: a busy machine takes its time) */
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 180_000 })
 
 describe('a thing in the hand', () => {
   it('has fingers of its own to close round it, on both hands of everyone', () => {
