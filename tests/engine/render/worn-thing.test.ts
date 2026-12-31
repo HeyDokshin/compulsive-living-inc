@@ -48,6 +48,17 @@ describe('the material of a scarf put on', () => {
       expect(shader.fragmentShader.split(s), s).toHaveLength(2)
   })
 
+  it('names no knob it does not declare: else the thing is not drawn at all', () => {
+    const { fragmentShader } = shader
+    const declared = new Set(
+      [...fragmentShader.matchAll(/^\s*uniform (?:(?:low|medium|high)p )?\w+ ([^;]+);/gm)].flatMap((m) =>
+        m[1]!.split(',').map((name) => name.trim().replace(/\[.*/, '')),
+      ),
+    )
+    const used = new Set([...fragmentShader.replace(/\/\/.*/g, '').matchAll(/\bu[A-Z]\w*/g)].map((m) => m[0]))
+    expect([...used].filter((name) => !declared.has(name))).toEqual([])
+  })
+
   it('leaves the scarf of whoever has none on as it was, and is one program for all who wear one', () => {
     expect(compile(base).fragmentShader).not.toContain('uWorn')
     const [a, b] = [wornThing(uniforms, base, worn), wornThing(uniforms, base, { value: new Vector2() })]
