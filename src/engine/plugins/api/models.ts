@@ -1,7 +1,6 @@
 import type * as THREE from 'three'
 import type { Game } from '../../Game'
 import type { Finish } from '../../items/finish'
-import type { FaceSlot } from '../../models/ModelLibrary'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
@@ -49,9 +48,7 @@ export interface ModelsApi {
     opts?: {
       scale?: number
       palette?: Record<string, string>
-      clothing?: Record<string, Finish>
       parts?: Record<string, string>
-      face?: Record<string, string | number | boolean>
     },
   ): THREE.Object3D
   /** A character from the `models` registry (an entry with `skinned`) as a three.js object, empty until its file is there;
@@ -83,8 +80,6 @@ export interface ModelsApi {
    * after its file loads. Unknown ids are skipped.
    */
   preload(ids: readonly string[]): Promise<void>
-  /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
-  eachFace(fn: (slot: FaceSlot) => void): void
   /** The eyes and mouth of every skinned character in the scene — to blink, look and talk with (`slot.pose`). */
   eachEyes(fn: (slot: EyeSlot) => void): void
 }
@@ -104,6 +99,5 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
   meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
   solid: (model) => solidOf(game.modelLibrary, model),
-  eachFace: (fn) => game.modelLibrary.eachFace(fn),
   eachEyes: (fn) => game.modelLibrary.skinned.eachEyes(fn),
 })

@@ -192,14 +192,14 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
         const model = def?.model
         const hold = def?.held
         const piece = def?.ground?.parcel === true
-        // what has a handle or a stem is held by it, the rest lies on the open palm (a rig has only its fist)
+        // what has a handle or a stem is held by it, the rest lies on the open palm (one with no palm of its own: in the fist)
         const hand = e.view.getObjectByName(hold?.hang ? 'hangR' : hold?.grip ? 'armR' : 'palmR') ?? e.view.getObjectByName('armR')
         if (!hand || !model) continue
         h.palm = hand.name === 'palmR'
         const holder = new T.Group()
         if (hold?.lag || hold?.recoil) h.motion = { last: new T.Quaternion(), seen: false, lag: 0, angle: 0 }
         holder.name = 'held'
-        // The arm lives in rig voxel space (arm → body → scaled rig root): undo the rig scale so the
+        // The hand is in the skeleton's own measure: undo it so the
         // item keeps its own size (models are 1/16 block per voxel), times `heldScale`.
         const rigScale = hand.parent?.parent?.scale.x ?? 1 / 12
         const own = hold?.scale ?? 1

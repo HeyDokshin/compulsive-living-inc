@@ -1,9 +1,8 @@
 /** Seen from its own eyes: where they are, and the head that is not drawn. */
-import { Group, Mesh, Object3D } from 'three'
+import { Group, Object3D } from 'three'
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { HiddenHead, OwnEyes, type OwnHead } from '../../../src/engine/render/ownHead'
-import { Shown } from '../../../src/engine/render/shownIn'
 
 const cfg = EngineConfigSchema.parse({}).camera
 const FRAME = 1 / 60
@@ -71,21 +70,5 @@ describe('the head not drawn', () => {
     expect([a.shown.at(-1), b.shown.at(-1)]).toEqual([true, false])
     heads.hide(null)
     expect(b.shown.at(-1)).toBe(true)
-  })
-
-  it('of a figure made of parts still casts its shadow', () => {
-    const view = new Group()
-    view.userData = { rig: 'a:b', shown: Shown.Both }
-    const head = new Group()
-    head.name = 'head'
-    const hat = new Mesh()
-    const body = new Mesh()
-    view.add(head.add(hat), body)
-    const heads = new HiddenHead()
-    heads.hide(view)
-    expect([hat.layers.mask, body.layers.mask]).toEqual([Shown.Shadow, Shown.Both])
-    // (`EntityRenderer.showIn` puts the view into its drawings anew when that is not known)
-    heads.hide(null)
-    expect(view.userData.shown).toBeUndefined()
   })
 })

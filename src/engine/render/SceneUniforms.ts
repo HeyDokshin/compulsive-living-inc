@@ -1,5 +1,5 @@
 import { createDetailUniforms } from './AtlasDetail'
-import { createFurUniforms, createPlushUniforms } from './characterMaterial'
+import { createPlushUniforms } from './characterMaterial'
 import { createCloudUniforms } from './cloudField'
 import { createFabricUniforms } from './fabric'
 import { createGiUniforms } from './gi/giShader'
@@ -43,7 +43,6 @@ export interface SceneUniforms {
   gi: ReturnType<typeof createGiUniforms>
   detail: ReturnType<typeof createDetailUniforms>
   noise: ReturnType<typeof createNoiseUniforms>
-  fur: ReturnType<typeof createFurUniforms>
   plush: ReturnType<typeof createPlushUniforms>
   fabric: ReturnType<typeof createFabricUniforms>
   /** What shiny things mirror of the room they are in. */
@@ -79,7 +78,6 @@ export function createSceneUniforms(): SceneUniforms {
     gi: createGiUniforms(cloud),
     detail: createDetailUniforms(),
     noise: createNoiseUniforms(),
-    fur: createFurUniforms(),
     plush: createPlushUniforms(),
     fabric: createFabricUniforms(),
     probe: createProbeUniforms(),

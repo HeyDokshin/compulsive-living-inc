@@ -40,7 +40,7 @@ export class ModelMaterials {
   /** The same, for models with parts that light up at dusk (`glow`). */
   readonly glow: Material
   readonly finishes = new FinishMaterials()
-  readonly byLook = new Map<string, Material>()
+  private readonly byLook = new Map<string, Material>()
 
   constructor(
     private readonly uniforms: SceneUniforms,
@@ -77,9 +77,7 @@ export class ModelMaterials {
     const pat = pattern && this.fabric.textures ? this.fabric.pattern(pattern) : undefined
     if (!hard && !faces && !pat && !dyed) return glows ? this.glow : this.plain
     return this.own(`made|${hard}|${faces}|${glows}|${dyed}${pat ? JSON.stringify(pattern) : ''}`, () => {
-      const m = pat
-        ? createCharacterMaterial(this.uniforms, undefined, undefined, pat)
-        : stylize(this.uniforms, new MeshLambertMaterial({ vertexColors: true }))
+      const m = pat ? createCharacterMaterial(this.uniforms, undefined, pat) : stylize(this.uniforms, new MeshLambertMaterial({ vertexColors: true }))
       m.userData.shared = true
       if (dyed) withDyed(m)
       if (hard) withHardSurface(this.uniforms, m, 'made')
@@ -93,7 +91,7 @@ export class ModelMaterials {
     return this.own('insect', () => createCharacterMaterial(this.uniforms))
   }
 
-  /** Plain voxel color, or the weave / leaves of the model's `fabric` (shown at every distance unless it is clothing). */
+  /** Plain voxel color, or the weave / leaves of the model's `fabric` (shown at every distance unless it is something worn). */
   of(id: string, def: ModelDef, geo: BufferGeometry, pattern?: Pattern, palette?: Record<string, string>): Material {
     const pat = pattern && this.fabric.textures ? this.fabric.pattern(pattern) : undefined
     if (def.mesh) {
@@ -130,7 +128,7 @@ export class ModelMaterials {
     return this.own(key, () => {
       const mat =
         fabric || pat || map || gloss
-          ? createCharacterMaterial(this.uniforms, undefined, fabric, pat)
+          ? createCharacterMaterial(this.uniforms, fabric, pat)
           : stylize(this.uniforms, new MeshLambertMaterial({ vertexColors: true }))
       if (hard) {
         mat.userData.microBevel = !soft

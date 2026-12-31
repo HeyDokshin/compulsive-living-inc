@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import administration from '../../src/plugins/administration'
 import balloons from '../../src/plugins/balloons'
 import bottles from '../../src/plugins/bottles'
+import characters from '../../src/plugins/characters'
 import crafting from '../../src/plugins/crafting'
 import decor from '../../src/plugins/decor'
 import expeditions from '../../src/plugins/expeditions'
@@ -74,6 +75,7 @@ const TESTED: Record<string, string> = {
   administration: 'tests/integration/save-migrations.test.ts',
   balloons: 'tests/integration/save-migrations.test.ts',
   bottles: 'tests/integration/save-migrations.test.ts',
+  characters: 'tests/integration/save-migrations.test.ts',
   crafting: 'tests/integration/save-migrations.test.ts',
   decor: 'tests/integration/save-migrations.test.ts',
   expeditions: 'tests/integration/save-migrations.test.ts',
@@ -372,6 +374,18 @@ describe('saves of older versions', () => {
     expect(defs.world.entities.map((e) => (e as unknown as Record<string, unknown>)[name])).toEqual([old, painted])
     // …and a game from before paint is told it does not know this one
     expect(componentVersions(defs)[name]).toBe(2)
+  })
+
+  it('characters: how one walks and what they were doing stay; where the steps of the rig were is gone', () => {
+    const g = fakeGame()
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    Object.assign(g.api, { components: { define: (n: string, schema: never, opts?: never) => void defs.define(n, 'test', schema, opts) } })
+    g.load(characters as never)
+    const now = { speed: 0.7, grip: 'pull', action: { name: 'wave', t: 0.2 } }
+    const saved = [{ ...now, phase: 2.1, blend: 0.5 }, { speed: 0 }].map((biped, i) => ({ components: { uid: i + 1, biped } }))
+    expect(restoreEntities(saved, defs)).toEqual([])
+    expect(defs.world.entities.map((e) => e.biped)).toEqual([now, { speed: 0 }])
+    expect(componentVersions(defs).biped).toBe(2)
   })
 
   it('shop: the day’s purchases stay, and the shop as it was is the first level', () => {

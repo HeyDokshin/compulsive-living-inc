@@ -50,7 +50,7 @@ export const ModelSchema = z.object({
   /** World units per voxel; overrides the model/rig default. Of a skinned character: so many times as tall as its model says (1). */
   scale: z.number().positive().optional(),
   finish: FinishSchema.optional(),
-  /** Cloth of rigs' parts (`outer`), and of a skinned character's dye channels (`t`). */
+  /** Cloth of a skinned character's dye channels (`t`) and of what it wears (`hat`). */
   clothing: z.record(z.string(), FinishSchema).optional(),
   /** Recolor palette characters of layer-drawn models, e.g. `{ t: '#ffb3c7' }` for a pink shirt, and what a skinned character's surfaces name as `dye`. */
   palette: z.record(z.string(), z.string()).optional(),
@@ -58,7 +58,7 @@ export const ModelSchema = z.object({
   parts: z.record(z.string(), z.string()).optional(),
   /** What a skinned character wears over its body: a model by slot (`wrap`, `hat`, `glasses`, `neck`, `bag`), where its model has a place for it; coloured by `palette` (`k`, `H`, `G`, `N`, `B`). */
   wear: z.record(z.string(), z.string()).optional(),
-  /** Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…); of a skinned character's face, `lashes`: so many to an eye. */
+  /** A skinned character's own face over its model's: `lashes`, so many to an eye. */
   face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** Voxel models that just stand there (flowers, furniture): drawn together, with no `view` of their own. */
   instanced: z.boolean().optional(),
