@@ -22,9 +22,14 @@ export interface Visitors {
   come(id: string): Promise<Entity | null>
   /** Walk to a cell (or within `near` of it) with the player following; true when the way is found. */
   lead(id: string, to: Cell, near?: number): boolean
+  /** How one looks, whether about or not (for a portrait). */
+  look(id: string): Entity['model']
   /** Got where they were going (or aren't going anywhere). */
   there(id: string): boolean
-  /** Wanted where they are: told to stay, on their way somewhere, or a scene is playing. */
+  /**
+   * Wanted where they are: told to stay, on their way somewhere, or a scene is playing. Not one who only walks off in
+   * a place nobody plays now: that walk stands still, and would keep them from everyone till the player is back.
+   */
   busy(id: string): boolean
   /** They may go about their business again: gone when the player is away and doesn't see. */
   release(id: string): void
@@ -124,6 +129,8 @@ interface Walk {
   waiting: boolean
   /** Comes up to the player, who turns to them. */
   meets: boolean
+  /** Only goes off: nobody needs them any more. */
+  off: boolean
   callIn: number
   done: () => void
 }
@@ -168,6 +175,20 @@ export default definePlugin({
       about.delete(id)
       if (e) api.entities.despawn(e)
     }
+    const lookOf: Visitors['look'] = (id) => {
+      const p = cfg.people[id]
+      if (!p) return undefined
+      return {
+        shape: 'rig',
+        ref: p.ref,
+        palette: p.colors,
+        ...(p.head ? { parts: { head: p.head } } : {}),
+        ...(p.skin ? { skin: p.skin } : {}),
+        size: [1, 1, 1],
+        color: '#fff',
+        anchor: 'bottom',
+      }
+    }
     const put: Visitors['put'] = (id, at, opts) => {
       const p = cfg.people[id]
       if (!p) return undefined
@@ -175,16 +196,7 @@ export default definePlugin({
       const e = api.entities.spawn({
         name: p.name,
         transform: { ...at },
-        model: {
-          shape: 'rig',
-          ref: p.ref,
-          palette: p.colors,
-          ...(p.head ? { parts: { head: p.head } } : {}),
-          ...(p.skin ? { skin: p.skin } : {}),
-          size: [1, 1, 1],
-          color: '#fff',
-          anchor: 'bottom',
-        },
+        model: lookOf(id)!,
         biped: { speed: 0 },
         blobShadow: { radius: 0.34, opacity: 0.3 },
         visitor: { id },
@@ -205,7 +217,7 @@ export default definePlugin({
       return yb !== null && Math.abs(yb - api.world.surfaceY(a.x, a.z)) <= 1
     }
     const cellOf = (t: { x: number; z: number }): Cell => ({ x: Math.floor(t.x), z: Math.floor(t.z) })
-    const walk = (id: string, to: Cell, opts: { speed: number; near: number; lead?: boolean; meets?: boolean }): Promise<void> | null => {
+    const walk = (id: string, to: Cell, opts: { speed: number; near: number; lead?: boolean; meets?: boolean; off?: boolean }): Promise<void> | null => {
       const e = get(id)
       if (!e?.transform) return null
       stopWalk(id)
@@ -213,7 +225,7 @@ export default definePlugin({
       const path = api.walk.path(cellOf(e.transform), { to, goal, avoid: off, maxNodes: cfg.pathNodes })
       if (!path) return null
       return new Promise((done) => {
-        walks.set(id, { path, v: 0, speed: opts.speed, lead: !!opts.lead, waiting: false, meets: !!opts.meets, callIn: cfg.callEvery, done })
+        walks.set(id, { path, v: 0, speed: opts.speed, lead: !!opts.lead, waiting: false, meets: !!opts.meets, off: !!opts.off, callIn: cfg.callEvery, done })
       })
     }
 
@@ -289,13 +301,20 @@ export default definePlugin({
       return e
     }
 
+    /** The place they are in is the one being played: only there one walks. */
+    const played = (t: { x: number; z: number }) => api.interiors.roomAt(t.x, t.z) === api.interiors.current
+    const walksOffUnseen = (id: string) => {
+      const t = get(id)?.transform
+      return !!walks.get(id)?.off && !!t && !played(t)
+    }
     api.services.provide('visitors:people', {
       get,
+      look: lookOf,
       put,
       come,
       lead: (id, to, near = 0.5) => walk(id, to, { speed: cfg.leadSpeed, lead: true, near }) !== null,
       there: (id) => !walks.has(id),
-      busy: (id) => staying.has(id) || walks.has(id) || inScene(),
+      busy: (id) => staying.has(id) || inScene() || (walks.has(id) && !walksOffUnseen(id)),
       release: (id) => void staying.delete(id),
       dismiss,
     })
@@ -321,8 +340,7 @@ export default definePlugin({
             stopWalk(id)
             continue
           }
-          // (only the place being played has ground to walk on)
-          if (api.interiors.roomAt(t.x, t.z) !== api.interiors.current) continue
+          if (!played(t)) continue
           if (w.lead && p) {
             const behind = Math.hypot(p.x - t.x, p.z - t.z)
             w.waiting = behind > (w.waiting ? cfg.goOnAt : cfg.waitAt)
@@ -357,7 +375,7 @@ export default definePlugin({
     /** Off by themselves, out of the picture if there is such a way. */
     const goOff = (id: string, p: { x: number; z: number }) => {
       const to = comeFrom(cellOf(p))
-      if (to) void walk(id, to, { speed: cfg.goSpeed, near: 0.5 })
+      if (to) void walk(id, to, { speed: cfg.goSpeed, near: 0.5, off: true })
     }
     let look = 0
     api.systems.add({

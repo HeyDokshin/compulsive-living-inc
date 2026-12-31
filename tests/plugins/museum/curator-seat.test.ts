@@ -8,7 +8,7 @@ import type { InteractionContext } from '../../../src/engine/interact/Interactio
 import { HALL_ID } from '../../../src/plugins/museum/halls'
 import type { Entity } from '../../../src/sdk'
 import { cast } from '../../helpers/cast'
-import { action, carried, clock, goInto, having, headlessIsland, hold, playerOf, service } from '../../helpers/headlessIsland'
+import { action, carried, clock, goInto, having, headlessIsland, hold, lawnOf, playerOf, service } from '../../helpers/headlessIsland'
 import { hallPlan } from '../../helpers/museum'
 
 const FISH_HALL = 'museum:hall_fish'
@@ -62,6 +62,33 @@ describe('Mira at the desk of the museum', () => {
     goInto(g, null)
     wait(g, 0.2)
     expect(miras(g)).toHaveLength(0)
+  })
+
+  it.each([
+    ['mira', HALL_ID, 'museum:curator'],
+    ['kapa', 'administration:hall', 'administration:hall'],
+  ])('%s, still walking off after a scene as you come in, is at her desk, and nowhere else', async (id, room, seats) => {
+    const people = service(g, 'visitors:people')
+    const lawn = lawnOf(g)
+    Object.assign(playerOf(g).transform!, { x: lawn.x + 2.5, y: lawn.y, z: lawn.z + 2.5 })
+    const came = vi.fn()
+    void people.come(id).then(came)
+    for (let i = 0; i < 600 && !came.mock.calls.length; i++) {
+      frames(g, FRAME, 'visitors:walk')
+      await Promise.resolve()
+    }
+    expect(came).toHaveBeenCalled()
+    // (she stands a little, and goes)
+    frames(g, 5, 'visitors:leave')
+    expect(people.there(id)).toBe(false)
+    expect(people.busy(id)).toBe(true)
+    goInto(g, room)
+    frames(g, 0.2, seats)
+    const about = having(g, 'visitor').filter((e) => e.visitor!.id === id)
+    expect(about).toHaveLength(1)
+    expect(g.interiors.roomAt(about[0]!.transform!.x, about[0]!.transform!.z)).toBe(room)
+    goInto(g, null)
+    people.dismiss(id)
   })
 
   it('stays in her chair through a nod, a wave and a cheer', async () => {
