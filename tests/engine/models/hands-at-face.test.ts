@@ -18,7 +18,11 @@ beforeAll(async () => {
   fit.on = false
   made = await cast(EVERYONE, true)
 }, 60_000)
-afterAll(() => void vi.unstubAllGlobals())
+afterAll(() => {
+  // (the files of tests share their modules: whoever is next gets this one)
+  fit.on = true
+  vi.unstubAllGlobals()
+})
 vi.setConfig({ testTimeout: 120_000 })
 
 const STEP = 0.1

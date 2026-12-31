@@ -1,14 +1,8 @@
 /** Gestures made for one body do not sink the hands of another into its trunk (`trunkroom.ts`): measured by the skin itself. */
+import { Vector3 } from 'three'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import type * as Trunkroom from '../../../src/engine/models/trunkroom'
 import { cast, EVERYONE, type Actor } from '../../helpers/cast'
 import { handsInTrunk } from '../../helpers/trunk'
-
-const fit = vi.hoisted(() => ({ on: true }))
-vi.mock('../../../src/engine/models/trunkroom', async (original) => {
-  const real = await original<typeof Trunkroom>()
-  return { ...real, trunkroomOf: (...of: Parameters<typeof real.trunkroomOf>) => (fit.on ? real.trunkroomOf(...of) : null) }
-})
 
 /** Those whose hands sank deepest as the clap is made (.07 to .1). */
 const DEEPEST = ['events:pip', 'shop:tosha', 'villagers:khlyastik', 'villagers:kolyuchka'] as const
@@ -17,12 +11,9 @@ const DEEP = 0.05
 const GESTURES = ['clap', 'sad', 'shiver', 'warm', 'wave', 'cheer', 'nod', 'yawn', 'scratch', 'wipe'] as const
 const STEP = 0.1
 
-let fitted: Actor[] = []
-let made: Actor[] = []
+let actors: Actor[] = []
 beforeAll(async () => {
-  fitted = [...(await cast(EVERYONE, true)), ...(await cast(DEEPEST, false))]
-  fit.on = false
-  made = await cast(DEEPEST, false)
+  actors = [...(await cast(EVERYONE, true)), ...(await cast(DEEPEST, false))]
 }, 120_000)
 afterAll(() => void vi.unstubAllGlobals())
 vi.setConfig({ testTimeout: 240_000 })
@@ -41,9 +32,25 @@ function deepest(a: Actor, move: string, step = STEP): number {
 }
 
 it.each(GESTURES)('keep the hands off the body, whoever makes them: %s', (move) => {
-  for (const a of fitted) expect(deepest(a, move, move === 'clap' ? STEP / 2 : STEP), `${a.id}: ${move}`).toBeLessThan(DEEP)
+  for (const a of actors) expect(deepest(a, move, move === 'clap' ? STEP / 2 : STEP), `${a.id}: ${move}`).toBeLessThan(DEEP)
 })
 
-it('is asked of a measure that sees them in it as the clap is made', () => {
-  for (const a of made) expect(deepest(a, 'clap', STEP / 2), a.id).toBeGreaterThan(DEEP)
+// (no stand-in for `trunkroom.ts`: the files of tests share their modules, and it would be there for some orders of them only)
+it('is asked of a measure that sees a hand in anyone', () => {
+  for (const a of actors) {
+    a.anim.gait(0)
+    a.play(0.6)
+    const hand = a.bone('handR')
+    const was = hand.position.clone()
+    const trunk = a.points((b) => /^spine(00[123])?$/.test(b))
+    const middle = trunk.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(trunk.length)
+    const out = handsInTrunk(a)
+    hand.position.copy(hand.parent!.worldToLocal(middle))
+    a.view.updateMatrixWorld(true)
+    const sunk = handsInTrunk(a)
+    hand.position.copy(was)
+    a.view.updateMatrixWorld(true)
+    expect(out, a.id).toBeLessThan(DEEP)
+    expect(sunk, a.id).toBeGreaterThan(DEEP)
+  }
 })
