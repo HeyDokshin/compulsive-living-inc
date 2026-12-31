@@ -75,6 +75,27 @@ describe("a skinned character's surface", () => {
     mat.dispose()
   })
 
+  it('lays snow on what looks up in the world, in the colour of the snow on things, and leaves the eyes and the mouth clean', () => {
+    const { mat, shader, uniforms } = compile(new MeshStandardMaterial())
+    expect(shader.uniforms.uThingSnowColor).toBe(uniforms.weather.uThingSnowColor)
+    const { fragmentShader } = shader
+    const snow = fragmentShader.slice(fragmentShader.indexOf('if (uWorn.x > 0.0'), fragmentShader.indexOf('#include <lights_fragment_begin>'))
+    expect(snow).toContain('smoothstep(0.45, 0.8, inverseTransformDirection(formN, viewMatrix).y)')
+    for (const place of ['uEyeR', 'uEyeL', 'uMouth']) expect(snow).toContain(`vBindAt.xy - ${place}.xy`)
+    // thinner on a slope by tearing, not by showing what is under it
+    expect(snow).toMatch(/snowed = smoothstep\(late - 0\.1, late \+ 0\.1, snowed \* uWorn\.x\)/)
+    // before the light, so that it is lit like everything else
+    expect(snow).toContain('uThingSnowColor')
+    mat.dispose()
+  })
+
+  it('wet, its fur and clothes are darker, its skin and leather shine', () => {
+    const { mat, shader } = compile(new MeshStandardMaterial())
+    expect(shader.fragmentShader).toContain('1.0 - 0.25 * uWorn.y * clamp(kindA.y + kindA.z + kindA.w + kindB.x, 0.0, 1.0)')
+    expect(shader.fragmentShader).toContain('gloss += 0.35 * uWorn.y * clamp(kindA.x + kindB.y, 0.0, 1.0)')
+    mat.dispose()
+  })
+
   it('presses the head into the collar on the bone it turns on, for the one seen from its own eyes', () => {
     const { mat, shader } = compile(new MeshStandardMaterial())
     expect((shader.uniforms.uNeck!.value as { w: number }).w).toBe(0) // (everyone else keeps it)

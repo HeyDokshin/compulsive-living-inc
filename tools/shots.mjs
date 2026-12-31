@@ -656,6 +656,9 @@ try {
         }
         const model = { size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
         const end = ((figures.length - 1) / 2) * step
+        // (snow is as thick on them as it gets, without the wait; an older build has none)
+        const { worn } = g.renderer.entityRenderer
+        if (worn) worn.pace = { ...worn.pace, snowOn: 5 }
         globalThis.__row = figures.map(({ id, ...look }, i) =>
           g.entities.spawn({
             name: id,

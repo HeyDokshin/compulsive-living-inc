@@ -16,6 +16,7 @@ import { skinDetail } from './skinDetail'
 import { BROW_GLSL, FACE_GLSL, type SkinFace } from './skinFace'
 import { SKIN_LIGHT_GLSL } from './skinLight'
 import { stylize } from './style'
+import { WET_GLOSS, WORN_COVER, WORN_GLSL } from './wornShader'
 
 /** How many detail tiles lie along one of the file's units (a character is about 1.9 of them tall). */
 const TILES = 5
@@ -27,6 +28,7 @@ const TILES = 5
  * - skin lets it a little way in: the terminator is wide and warm, never grey;
  * - fur and wool are soft at the edges, hair has a band of light across its strands;
  * - leather, metal, eyes and noses have highlights, cloth has none.
+ * Snow lies on it and rain wets it by itself (`wornShader.ts`), not as on the things around (`surfaceWeather.ts`).
  */
 const DECLS = /* glsl */ `
 uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uFillFeet, uFillDark, uRimSun, uRimLamp, uEarGlow, uMatFade;
@@ -38,6 +40,7 @@ varying float vBeheaded, vThin;
 ${SHEEN_GLSL}
 ${SKIN_LIGHT_GLSL}
 ${FACE_GLSL}
+${WORN_GLSL}
 `
 
 const SURFACE = /* glsl */ `
@@ -163,7 +166,7 @@ const LIGHT = /* glsl */ `
     float shade = (1.0 - sheenForm(dot(formN, sunDir), mix(1.0, reached, 0.8), sun, uShade));
     outgoingLight *= 1.0 - shade * mix(mix(vec3(0.6, 0.7, 0.7), vec3(0.3, 0.46, 0.46), fur), vec3(0.05, 0.4, 0.42), skin);
     // the sun behind an ear comes through it (before the edge: there is less room left for that)
-    outgoingLight += diffuseColor.rgb * sunFull * skinEarGlow(vThin, ndl, reached) * uEarGlow;
+    outgoingLight += diffuseColor.rgb * sunFull * skinEarGlow(vThin, ndl, reached) * uEarGlow * (1.0 - snowed);
     // the edge: the sky behind, the sun through the fuzz and on its side, the lamps (its own colour, hardly brighter than
     // it is where the light falls full on it: a white halo it is not). The inside of a sleeve has no edge in the light
     float outside = gl_FrontFacing ? 1.0 : 0.0;
@@ -189,6 +192,7 @@ const LIGHT = /* glsl */ `
     }
     // leather, metal, noses and eyes
     float gloss = clamp(kindB.y * 0.3 + kindB.z * 0.86 + kindB.w * 0.7 + skin * 0.07, 0.0, 1.0) * (1.0 - eyeShine) + eyeShine * 0.6;
+    ${WET_GLOSS}
     float metal = kindB.z * (1.0 - eyeShine);
     if (gloss > 0.03) {
       vec3 hv = normalize(sunDir + eye);
@@ -290,7 +294,7 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (fur ? 'varying float vLayer;\n' : '') + DECLS)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur ? LAYER_FRAGMENT : '') + SURFACE + COLLAR_INSIDE)
-      .replace('#include <normal_fragment_maps>', RELIEF)
+      .replace('#include <normal_fragment_maps>', RELIEF + WORN_COVER)
       .replace('#include <lights_fragment_begin>', SUN)
       .replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>')
   }

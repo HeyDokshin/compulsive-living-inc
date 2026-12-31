@@ -184,6 +184,7 @@ export class SkinnedLibrary {
         fur.add(skin, coat.fur!, mine(coat.make(face!, layers)), layers)
       }
       group.userData.skinFur = fur
+      group.userData.worn = face?.uniforms.uWorn.value
       if (headBone && face) {
         const { at } = t.neck!
         const cut = face.uniforms.uNeck.value.set(at.x, at.y, at.z, 0)

@@ -81,6 +81,8 @@ export function createSkinFace(def: Skinned) {
     /** The top of the neck (the bind pose), w: 1, the head over it is not drawn; and the bone the head turns on. */
     uNeck: { value: new Vector4(0, 1e3, 0, 0) },
     uHeadBone: { value: 0 },
+    /** Snow and water on the whole of it, 0…1 (`wornWeather.ts`): none but on whom the EntityRenderer draws. */
+    uWorn: { value: new Vector2() },
   }
   return {
     uniforms,

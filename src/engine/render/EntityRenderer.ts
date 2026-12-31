@@ -26,6 +26,7 @@ import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
 import { Shown } from './shownIn'
 import { ballOf, type Ball } from './viewBounds'
+import { WornWeather } from './wornWeather'
 
 /**
  * `model` component → three.js `view`, interpolated between simulation ticks.
@@ -34,6 +35,8 @@ import { ballOf, type Ball } from './viewBounds'
  */
 export class EntityRenderer {
   readonly footSurfaces = new FootSurfaces()
+  /** Snow and water on characters. */
+  readonly worn: WornWeather
   private farMeshes = new WeakMap<Entity, LodState>()
   /** Where each thing is drawn between two ticks. */
   readonly motion = new EntityMotion()
@@ -64,6 +67,7 @@ export class EntityRenderer {
     public world: VoxelWorld,
   ) {
     this.ghosts = new Ghosts(uniforms)
+    this.worn = new WornWeather(uniforms.weather)
     this.models = modelQuery(entities)
     this.placed = placedQuery(entities)
     this.walkers = walkerQuery(entities)
@@ -236,6 +240,8 @@ export class EntityRenderer {
       }
       motion.place(e, t)
       const { x, z, y: yBase, yaw: rotY } = motion
+      // (out of the picture as well: whoever comes back into it was in the same snow)
+      if (view) this.worn.step(e, view, x, yBase, z, ctx.dt, this.world, (this.frame + (e.uid ?? 0)) % 15 === 0)
       const b = e.blocker
       const r = b ? Math.max(DEFAULT_RADIUS, ((b.w ?? 1) + (b.d ?? 1)) / 2 + (b.h ?? 3)) : DEFAULT_RADIUS
       // Coarse frustum check before snow-lift lookup; +8 margin safely covers raised snow height.
