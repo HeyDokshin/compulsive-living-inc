@@ -1026,16 +1026,29 @@ try {
     for (const [name, place] of Object.entries(PLACES))
       if ([name, ...picturesOf(name, place)].some(want)) {
         console.log(`[shots] capturing ${name}`)
-        await place.take({
-          page,
-          cmd,
-          settle,
-          everybody,
-          setupScene,
-          shoot: (end, meta = {}) => recordShot(end ? `${name}-${end}` : name, { scene: name, ...meta }),
-          tune,
-          spots,
-        })
+        // (one that fails does not take the others with it)
+        try {
+          await place.take({
+            page,
+            cmd,
+            settle,
+            everybody,
+            setupScene,
+            shoot: (end, meta = {}) => recordShot(end ? `${name}-${end}` : name, { scene: name, ...meta }),
+            tune,
+            spots,
+          })
+        } catch (e) {
+          console.error(`[shots] ${name} FAILED:`, e)
+          process.exitCode = 1
+          await page.evaluate(() => {
+            const { game, __stage } = globalThis
+            game.ui.close()
+            game.renderer.iso.cut(false, 0.05)
+            __stage.run()
+            if (game.interiors.current) return game.transit.change(__stage.player(), null)
+          })
+        }
       }
     for (const [place, at] of dried) await snap(`rain-memory-${place}-1-rain`, { ...at, weather: 'rain', wait: 9000 })
     const scenes = {

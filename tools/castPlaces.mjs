@@ -185,6 +185,12 @@ export const PLACES = {
       await cmd('time 13:00')
       await cmd('museum in')
       await settle(1500, room)
+      // (she may still be on her way to the chair)
+      await page.waitForFunction(() =>
+        [.../** @type {any} */ (globalThis).game.entities.world.with('visitor', 'transform')].some(
+          (e) => e.model?.ref === 'museum:mira' && e.view?.children.length,
+        ),
+      )
       const seat = await page.evaluate(() => {
         const { game } = /** @type {any} */ (globalThis)
         const mira = [...game.entities.world.with('visitor', 'transform')].find((e) => e.model?.ref === 'museum:mira')
