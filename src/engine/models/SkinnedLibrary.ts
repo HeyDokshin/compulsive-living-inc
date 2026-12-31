@@ -30,19 +30,7 @@ import { Anim } from './skinnedAnim'
 import { Shelf } from './skinnedShelf'
 import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone, type Motion } from './skinnedTemplate'
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
-import {
-  channelsOf,
-  dyedFace,
-  dyeKey,
-  dyeRules,
-  dyeUnder,
-  stretchedFirst,
-  type Dye,
-  type DyeChannel,
-  type DyedPicture,
-  type Dyer,
-  type DyeRule,
-} from './skinDye'
+import { channelsOf, dyedFace, dyedOf, dyeKey, dyeRules, dyeUnder, stretchedFirst, type Dye, type DyedPicture, type Dyer, type DyeRule } from './skinDye'
 import { addSoftBones } from './softParts'
 import { fitsUnder, putOn } from './wearing'
 import { setKinds, setThin } from './skinKinds'
@@ -88,7 +76,7 @@ export interface SkinnedLook {
 /** A character's file and what it is dyed with, taken for one view. */
 interface Taken {
   def: Skinned
-  channels: readonly DyeChannel[]
+  channels: ReturnType<typeof dyedOf>
   rules: readonly DyeRule[]
   palette: Dye['palette']
   coming: Promise<Template | null>
@@ -241,7 +229,7 @@ export class SkinnedLibrary {
     const key = nameOf(id, light)
     const def = this.models.get(id)!.skinned!
     // (one without channels is never dyed, whatever palette comes with it)
-    const channels = dye ? channelsOf(def) : []
+    const channels = dye ? dyedOf(def) : []
     const rules = channels.length ? dyeRules(def, dye!.palette, dye!.clothing) : []
     const picture = rules.length ? `${key}|${dyeKey(dye!.palette, dye!.clothing, channels)}` : ''
     const coming = this.templates.take(key, () => this.load(id, light), this.brief)

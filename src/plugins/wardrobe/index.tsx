@@ -126,7 +126,7 @@ export default definePlugin({
     api.save.register({
       version: 2,
       schema: ClosetSchema,
-      // (an outfit had the head of its body, and the patterns were of one size)
+      // (an outfit had the head of its body and no patches, and the patterns were of one size)
       migrations: { 1: (old) => old },
       save: () => ({ outfits: [...outfits.value], colors: [...colors.value] }),
       load: (d) => {
@@ -198,6 +198,7 @@ export default definePlugin({
           things={cfg.things}
           creating={creating}
           near={near}
+          behind={behind}
           turn={(by) => (turn += (by * cfg.turnStep * Math.PI) / 180)}
           finish={finish}
         />
@@ -215,6 +216,8 @@ export default definePlugin({
     /** The camera is at the head (something of it is being chosen), and how far it has come there (0…1). */
     const near = signal(false)
     let close = 0
+    /** The character shows their back: it is being chosen for. */
+    const behind = signal(false)
     let yaw = STUDIO_YAW
     api.events.on('ui:opened', ({ id }) => {
       if (id !== 'wardrobe:editor') return
@@ -224,7 +227,7 @@ export default definePlugin({
       yaw = studio.inside ? STUDIO_YAW : cam.viewYaw
       turn = 0
       shown = close = 0
-      near.value = false
+      near.value = behind.value = false
       p.transform.rotY = (yaw * Math.PI) / 180
       take = cam.shot(cfg.blend)
       aside = api.control.hold('wardrobe:editor', { hideHud: true }) // the clock and hints step aside
@@ -258,7 +261,7 @@ export default definePlugin({
         const t = p?.transform
         if (!t) return
         turn -= api.input.look.x * cfg.stickTurn * (Math.PI / 180) * dt
-        shown += (turn - shown) * Math.min(1, dt * 7)
+        shown += (turn + (behind.value ? Math.PI : 0) - shown) * Math.min(1, dt * 7)
         close += ((near.value ? 1 : 0) - close) * Math.min(1, dt * 5)
         t.rotY = (yaw * Math.PI) / 180 + shown
         const s = take

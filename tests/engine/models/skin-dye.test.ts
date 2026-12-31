@@ -7,6 +7,7 @@ import {
   channelsOf,
   dyed,
   dyedFace,
+  dyedOf,
   dyeKey,
   dyeRules,
   dyeSpot,
@@ -202,6 +203,27 @@ describe('the name of a look', () => {
     expect(new Set(names).size).toBe(names.length)
     // (plain cloth of a colour is that colour)
     expect(dyeKey({}, { t: { quality: 'normal', color: '#112233' } }, ['t'])).toBe(names[0])
+  })
+})
+
+describe('a patch', () => {
+  const HEART = { quality: 'patterned', pattern: 'hearts', color: '#A8323C' } as const
+  const SEWN: Skinned = { ...CAT, patches: { chestPatch: [0.1, 0.8, 0.08] } }
+
+  it('is of the look where the model has a place for it, and only there', () => {
+    expect([dyedOf(CAT), dyedOf(SEWN)]).toEqual([channelsOf(CAT), [...channelsOf(CAT), 'chestPatch']])
+    const clothing = { chestPatch: HEART, backPatch: HEART }
+    expect(dyeRules(SEWN, {}, clothing)).toEqual([{ channel: 'chestPatch', ref: rgbOf('#a8323c'), to: rgbOf('#a8323c'), finish: HEART }])
+    expect(dyeRules(CAT, {}, clothing)).toEqual([])
+    expect(dyeKey({}, clothing, dyedOf(CAT))).toBe('')
+    const other = { chestPatch: { ...HEART, pattern: 'stars' as const } }
+    expect(new Set(['', dyeKey({}, clothing, dyedOf(SEWN)), dyeKey({}, other, dyedOf(SEWN)), dyeKey({ t: '#112233' }, clothing, dyedOf(SEWN))]).size).toBe(4)
+  })
+
+  it('leaves the dyes, the lids and the lips as they were', () => {
+    const rules = dyeRules(SEWN, {}, { chestPatch: HEART })
+    expect(dyeSpot(SEWN, rules, rgbOf('#4060a0'), 0.1, 0.8, 0.1)).toEqual(rgbOf('#4060a0'))
+    expect(dyedFace(SEWN, rules, {})).toEqual(SEWN)
   })
 })
 

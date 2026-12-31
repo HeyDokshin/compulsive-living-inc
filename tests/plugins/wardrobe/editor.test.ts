@@ -31,6 +31,7 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
   const finish = vi.fn()
   const turned: number[] = []
   const near = signal(false)
+  const behind = signal(false)
   const outfits = signal(kept)
   const colors = signal<readonly string[]>([])
   const trying = { mood: signal<Mood>('neutral'), walking: signal(false), evening: signal(false), light }
@@ -57,7 +58,7 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
     ui: { portrait, toast: (text: string) => void toasts.push(text) },
   } as unknown as PluginApi
   const locks = signal<ReadonlySet<Part>>(new Set())
-  const props = { api, closet, trying, locks, creating: signal(isNew), near, things: 0.5, finish, turn: (by: number) => void turned.push(by) }
+  const props = { api, closet, trying, locks, creating: signal(isNew), near, behind, things: 0.5, finish, turn: (by: number) => void turned.push(by) }
   render(h(Editor, props), page.parent)
   await page.wait(50)
   const field = (name: string) => page.body.all('input').find((b) => b.getAttribute('aria-label') === name || b.getAttribute('placeholder') === name)!
@@ -65,6 +66,7 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
   return {
     me,
     near,
+    behind,
     finish,
     turned,
     outfits,
@@ -89,6 +91,11 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
     leave: () => render(null, page.parent),
     sees: (name: string) => !!button(name),
     can: () => sheetActions.value.map((a) => a.label),
+    chosen: () =>
+      page.body
+        .all('button')
+        .filter((b) => b.getAttribute('class') === 'cl-swatch' && b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.getAttribute('aria-label')),
     taken: () =>
       page.body
         .all('button')
@@ -255,6 +262,40 @@ it('a garment of another colour, woven another way, with a pattern of one’s ow
   expect(w.me.model!.clothing).toEqual({ o: { quality: 'patterned', color: '#c8504a', weave: 'rib', pattern: OWN } })
   await w.press('Как было')
   expect(w.me.model).toMatchObject({ palette: {}, clothing: {} })
+})
+
+it('a patch of one’s own pattern is sewn on the chest, another on the back; the character turns round for that one', async () => {
+  const w = await atelier(false)
+  await w.press('Одежда')
+  await w.press('Нашивка')
+  expect([w.chosen(), w.sees('Сияние'), w.behind.value]).toEqual([[], false, false])
+  // (a colour alone sews one on, with a pattern of one's own)
+  await w.press('#a8323c')
+  const chestPatch = { quality: 'patterned', color: '#a8323c', pattern: OWN }
+  expect(w.me.model!.clothing).toEqual({ chestPatch })
+  expect(w.chosen()).toEqual(['#a8323c', 'Мой узор'])
+  await w.press('На спине')
+  expect([w.chosen(), w.behind.value]).toEqual([[], true])
+  await w.press('Сердца')
+  expect(w.me.model!.clothing).toEqual({ chestPatch, backPatch: { quality: 'patterned', color: '#2d3f6e', pattern: 'hearts' } })
+  await w.press('Свой цвет')
+  await w.set('Тон', '0', 200)
+  expect(w.me.model!.clothing!.backPatch!.color).not.toBe('#2d3f6e')
+  await w.key('KeyZ')
+  expect(w.me.model!.clothing!.backPatch!.color).toBe('#2d3f6e')
+  await w.press('Без нашивки')
+  expect(w.me.model!.clothing).toEqual({ chestPatch })
+  await w.press('Наряд')
+  expect(w.behind.value).toBe(false)
+})
+
+it('where the back is bare there is a patch on the chest alone', async () => {
+  const w = await atelier(false, { ref: 'villagers:iriska' })
+  await w.press('Одежда')
+  await w.press('Нашивка')
+  expect([w.sees('На груди'), w.sees('На спине')]).toEqual([false, false])
+  await w.press('Звёзды')
+  expect(Object.keys(w.me.model!.clothing!)).toEqual(['chestPatch'])
 })
 
 it('things are put on by pictures, then coloured; only where the body has a place', async () => {

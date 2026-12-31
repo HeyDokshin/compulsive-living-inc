@@ -27,6 +27,8 @@ export type Section = {
     | { kind: 'heads' | 'cuts' | 'colors' | 'kept' | 'code' | 'try' }
     /** A channel of the clothes in another colour or cloth. */
     | { kind: 'cloth'; channel: string }
+    /** A patch sewn on them. */
+    | { kind: 'patch' }
     /** What is put on in these slots; `hard`: it is not of cloth and has no weave. */
     | { kind: 'things'; slots: readonly WearSlot[]; of: Shot; hard?: boolean }
   )
@@ -59,6 +61,7 @@ export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: readonly S
       { id: 'legs', name: 'Брюки', kind: 'cloth', channel: 'p' },
       { id: 'shoes', name: 'Обувь', kind: 'cloth', channel: 'o' },
       { id: 'own', name: 'Аксессуар', kind: 'cloth', channel: 'a' },
+      { id: 'patch', name: 'Нашивка', kind: 'patch' },
     ],
   },
   {
@@ -84,8 +87,11 @@ export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: readonly S
 ]
 
 /** Is there anything on this body for the section to change? (Fur is no cloth.) */
-const fits = (s: Section, body: Body): boolean =>
-  s.kind === 'cloth' ? s.channel in body.colors && !ofFace(s.channel, body) : s.kind === 'things' ? s.slots.some((slot) => body.slots.includes(slot)) : true
+function fits(s: Section, body: Body): boolean {
+  if (s.kind === 'cloth') return s.channel in body.colors && !ofFace(s.channel, body)
+  if (s.kind === 'things') return s.slots.some((slot) => body.slots.includes(slot))
+  return s.kind !== 'patch' || body.patches.length > 0
+}
 
 /** What of a page this body has, by the names it has there. */
 export const sectionsOf = (page: Page, body: Body): Section[] =>

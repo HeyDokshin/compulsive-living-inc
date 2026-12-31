@@ -14,6 +14,7 @@ const PUBLIC = [
   'ClothSchema',
   'FinishSchema',
   'UI_PATTERNS',
+  'PATCHES',
   'WEAR',
   'VIEW_MODES',
   'nextView',

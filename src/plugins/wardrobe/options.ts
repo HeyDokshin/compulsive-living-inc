@@ -1,5 +1,5 @@
 /** What there is to choose from in the atelier: the entries of `wardrobe:options`, and what of it there is here (the pages: `pages.ts`). */
-import { Dye, WEAR, z, type ModelDef, type RegistryEntry, type WearSlot } from '@sdk'
+import { Dye, PATCHES, WEAR, z, type ModelDef, type Patch, type RegistryEntry, type WearSlot } from '@sdk'
 
 const Entry = { id: z.string(), tags: z.array(z.string()).optional() }
 const Kind = z.enum(['people', 'animals'])
@@ -18,7 +18,7 @@ export const OptionSchema = z.discriminatedUnion('kind', [
     /** What its channels are called, where that is not what the page calls them. */
     names: z.record(z.string(), z.string()).default({}),
   }),
-  /** A colour for a channel (`h` hair, `s` skin, `e` eyes, `t` `u` `p` `o` clothes, `a` a hat or a scarf of the body's own, and all that is put on); `fur`: for fur of that channel, and nothing else. */
+  /** A colour for a channel (`h` hair, `s` skin, `e` eyes, `t` `u` `p` `o` clothes, `a` a hat or a scarf of the body's own, and all that is put on; `patch`: a patch); `fur`: for fur of that channel, and nothing else. */
   z.looseObject({ ...Entry, kind: z.literal('color'), channel: z.string(), color: z.string(), fur: z.boolean().default(false) }),
   /** A thing put on, in its slot; without a model: nothing there. `for`: only they can wear it. */
   z.looseObject({
@@ -52,6 +52,8 @@ export interface Body {
   readonly names: Readonly<Record<string, string>>
   /** Where things can be put on it (none where one of its own is in the file). */
   readonly slots: readonly WearSlot[]
+  /** Where a patch can be sewn on its clothes. */
+  readonly patches: readonly Patch[]
 }
 
 /** The channels of a trunk: whatever of them comes up to a head (a hood, a collar) stays when that goes. */
@@ -133,7 +135,16 @@ export function stockOf(all: readonly WardrobeOption[], models: Models): Stock {
       addAll(trunk, 'body', skin)
       const slotsOf = (def: Skinned | undefined, onHead: boolean) =>
         (def?.attachment ?? []).flatMap((fit) => (!fit.own && ON_HEAD.includes(fit.slot) === onHead ? [fit.slot] : []))
-      return { kind: lookOf(head)?.of ?? 'people', colors, ready, from, fur, names, slots: [...slotsOf(top, true), ...slotsOf(trunk, false)] }
+      return {
+        kind: lookOf(head)?.of ?? 'people',
+        colors,
+        ready,
+        from,
+        fur,
+        names,
+        slots: [...slotsOf(top, true), ...slotsOf(trunk, false)],
+        patches: PATCHES.filter((p) => trunk?.patches?.[p]),
+      }
     },
   }
 }

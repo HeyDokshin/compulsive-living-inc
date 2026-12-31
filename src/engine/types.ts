@@ -50,7 +50,7 @@ export const ModelSchema = z.object({
   /** World units per voxel; overrides the model/rig default. Of a skinned character: so many times as tall as its model says (1). */
   scale: z.number().positive().optional(),
   finish: FinishSchema.optional(),
-  /** Cloth of a skinned character's dye channels (`t`) and of what it wears (`hat`). */
+  /** Cloth of a skinned character's dye channels (`t`), of what it wears (`hat`) and of its patches (`chestPatch`). */
   clothing: z.record(z.string(), ClothSchema).optional(),
   /** Recolor palette characters of layer-drawn models, e.g. `{ t: '#ffb3c7' }` for a pink shirt, and what a skinned character's surfaces name as `dye`. */
   palette: z.record(z.string(), z.string()).optional(),
@@ -90,7 +90,7 @@ export const MODEL_MIGRATIONS: Migrations = {
   3: skinnedBody,
   // everyone had a head of their own (`head`)
   4: (old) => old,
-  // the patterns of clothes were of one size (`size`)
+  // the patterns of clothes were of one size (`size`), and there were no patches (`chestPatch`, `backPatch`)
   5: (old) => old,
 }
 

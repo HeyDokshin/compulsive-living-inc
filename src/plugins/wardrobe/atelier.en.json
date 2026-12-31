@@ -137,5 +137,9 @@
   "Мелкий": "Small",
   "Средний": "Medium",
   "Крупный": "Large",
-  "Размер узора": "Pattern size"
+  "Размер узора": "Pattern size",
+  "Нашивка": "Patch",
+  "На груди": "On the chest",
+  "На спине": "On the back",
+  "Без нашивки": "No patch"
 }

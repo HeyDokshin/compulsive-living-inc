@@ -92,18 +92,18 @@ describe('bodies', () => {
       LOOKS.map(({ skin }) => [skin, PARTS.flatMap((p) => sectionsOf(p, bodyIn(skin)).map((s) => ('channel' in s ? s.channel : s.id))).join(' ')]),
     )
     expect(offered).toEqual({
-      'player:boy': 'head colors cut t p o hat glasses ears neck bag',
-      'player:professor': 'head colors cut t u p o hat ears neck bag',
-      'player:maggie': 'head colors cut t u p o a glasses ears neck bag',
-      'player:sailor': 'head colors cut t u p o a glasses ears neck bag',
-      'player:curly': 'head colors cut t u o a hat glasses ears bag',
-      'villagers:iriska': 'head colors cut t u a glasses ears bag',
-      'villagers:bublik': 'head colors cut t u p o hat ears neck bag',
-      'villagers:gvozdik': 'head colors cut t u p o hat glasses ears neck bag',
-      'villagers:klever': 'head colors cut t u p o glasses ears neck bag',
-      'villagers:klyaksa': 'head colors cut t u o a glasses neck bag',
-      'villagers:ponchik': 'head colors cut t a glasses ears neck bag',
-      'villagers:zefirka': 'head colors cut t u o hat glasses ears neck bag',
+      'player:boy': 'head colors cut t p o patch hat glasses ears neck bag',
+      'player:professor': 'head colors cut t u p o patch hat ears neck bag',
+      'player:maggie': 'head colors cut t u p o a patch glasses ears neck bag',
+      'player:sailor': 'head colors cut t u p o a patch glasses ears neck bag',
+      'player:curly': 'head colors cut t u o a patch hat glasses ears bag',
+      'villagers:iriska': 'head colors cut t u a patch glasses ears bag',
+      'villagers:bublik': 'head colors cut t u p o patch hat ears neck bag',
+      'villagers:gvozdik': 'head colors cut t u p o patch hat glasses ears neck bag',
+      'villagers:klever': 'head colors cut t u p o patch glasses ears neck bag',
+      'villagers:klyaksa': 'head colors cut t u o a patch glasses neck bag',
+      'villagers:ponchik': 'head colors cut t a patch glasses ears neck bag',
+      'villagers:zefirka': 'head colors cut t u o patch hat glasses ears neck bag',
     })
   })
 
@@ -132,7 +132,7 @@ describe('bodies', () => {
 
   it('every thing has a model with the letter of its slot; every colour is offered somewhere', () => {
     for (const o of THINGS) if (o.model) expect(MODELS.get(o.model)?.palette?.[slotDyed(o.slot, '').color], o.id).toMatch(/^#/)
-    const channels = new Set(LOOKS.flatMap(({ skin }) => Object.keys(bodyIn(skin).colors)))
+    const channels = new Set([...LOOKS.flatMap(({ skin }) => Object.keys(bodyIn(skin).colors)), 'patch'])
     expect(OPTIONS.filter((o) => o.kind === 'color' && !channels.has(o.channel))).toEqual([])
   })
 })
@@ -210,6 +210,34 @@ describe('a head and clothes chosen apart', () => {
   })
 })
 
+describe('a patch', () => {
+  const chest = { quality: 'patterned', color: '#112233', pattern: 'hearts' } as const
+  const back = { ...chest, color: '#445566' }
+  const sewn = wear(hero, { clothing: { chestPatch: chest, backPatch: back } })
+  const after = (what: { skin?: string; head?: string }) => {
+    const next = wear(sewn, remade(sewn, what, STOCK))
+    return fitted(next, bodyIn(next.ref!, next.head))
+  }
+
+  it('has a place on the clothes of everybody, behind too but for the fox, whose back is bare', () => {
+    for (const { skin } of LOOKS) expect(bodyIn(skin).patches, skin).toEqual(skin === 'villagers:iriska' ? ['chestPatch'] : ['chestPatch', 'backPatch'])
+    // (it is sewn on the clothes, whoever's head is over them)
+    expect(bodyIn('villagers:iriska', 'villagers:zefirka').patches).toEqual(['chestPatch'])
+  })
+
+  it('stays under another head and on other clothes, where they have a place; a whole other look comes without', () => {
+    expect(after({ head: 'player:curly' }).clothing).toEqual(sewn.clothing)
+    expect(after({ skin: 'player:sailor' }).clothing).toEqual(sewn.clothing)
+    expect(after({ skin: 'villagers:iriska' }).clothing).toEqual({ chestPatch: chest })
+    expect(wear(sewn, puts(look('look_sunny'))).clothing).toEqual({})
+  })
+
+  it('is in the pictures it is seen in', () => {
+    const seen = (of: Parameters<typeof pictured>[1]) => Object.keys(pictured(sewn, of).clothing!)
+    expect([seen('face'), seen('bust'), seen('whole'), seen('back')]).toEqual([[], ['chestPatch'], ['chestPatch'], ['backPatch']])
+  })
+})
+
 describe('somebody at random', () => {
   /** A row of chances, the same each time. */
   const chances = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -241,7 +269,11 @@ describe('somebody at random', () => {
   /** Dressed in something of every part. */
   const DRESSED = wear(hero, {
     palette: { h: '#010101', t: '#020202', H: '#030303' },
-    clothing: { p: { quality: 'mythical', color: '#040404' }, hat: { quality: 'whimsical', color: '#030303' } },
+    clothing: {
+      p: { quality: 'mythical', color: '#040404' },
+      hat: { quality: 'whimsical', color: '#030303' },
+      backPatch: { quality: 'patterned', color: '#050505', pattern: 'stars' },
+    },
     wear: { hat: 'worn:beret', glasses: 'worn:loupe' },
   })
   const rolls = (locked: Part[], now = DRESSED) =>
@@ -268,7 +300,7 @@ describe('somebody at random', () => {
     expect(new Set(got.map(headOf)).size).toBeGreaterThan(2)
     for (const m of got) {
       expect([m.ref, m.palette!.t]).toEqual(['player:boy', '#020202'])
-      expect(m.clothing).toEqual({ p: DRESSED.clothing!.p })
+      expect(m.clothing).toEqual({ p: DRESSED.clothing!.p, backPatch: DRESSED.clothing!.backPatch })
     }
   })
 

@@ -54,7 +54,7 @@ export interface Desk extends Rules {
   /** Change the outfits kept; it can be taken back like all else. */
   file(outfits: readonly Kept[], go?: string): void
   /** The colours to choose from for something dyed: its own, those of the content (`fur`: for fur), those mixed, and the one it has now. */
-  colorsOf(d: Dyed, channel: string, now?: string, fur?: boolean): string[]
+  colorsOf(d: Pick<Dyed, 'own'>, channel: string, now?: string, fur?: boolean): string[]
   /** Take back, make again (none: there is nothing to), somebody at random. */
   undo?(): void
   redo?(): void

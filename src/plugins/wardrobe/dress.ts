@@ -1,5 +1,5 @@
 /** Dressing the character, without a screen: what a choice changes, whether it is on (somebody at random: `dice.ts`). */
-import { WEAR, type Cloth, type Entity, type WearSlot } from '@sdk'
+import { WEAR, type Cloth, type Entity, type Patch, type WearSlot } from '@sdk'
 import { placeOf, type Body, type Look, type Stock, type Thing } from './options'
 import type { Shot } from './pages'
 
@@ -38,7 +38,7 @@ export const changeOf = (o: Look | Thing, stock: Stock): Change =>
 /**
  * The same character with another head, or in the clothes of another body. A head the body does not take gives way to the
  * body's own. What the old and the new one have of the same body stays as it is; the hair, the skin and the eyes keep the
- * colours chosen for them; all else comes as it was made. Things stay where there is a place for them.
+ * colours chosen for them; all else comes as it was made. Things and patches stay where there is a place for them.
  */
 export function remade(now: Model, to: { skin?: string; head?: string }, stock: Stock): Change {
   const skin = to.skin ?? now.ref ?? ''
@@ -62,6 +62,7 @@ export function remade(now: Model, to: { skin?: string; head?: string }, stock: 
     if (now.palette?.[letter]) palette[letter] = now.palette[letter]
     if (now.clothing?.[slot]) clothing[slot] = now.clothing[slot]
   }
+  for (const patch of after.patches) if (now.clothing?.[patch]) clothing[patch] = now.clothing[patch]
   return { skin, head, palette, clothing, wear: now.wear }
 }
 
@@ -117,11 +118,15 @@ export function finish(d: Dyed, f?: Cloth): Change {
   return { palette: { [d.color]: same(color, d.file ?? d.own) ? null : color }, clothing: { [d.cloth]: plain ? null : f } }
 }
 
+/** A patch sewn on, another in its place; none: it comes off. */
+export const sew = (patch: Patch, cloth?: Cloth): Change => ({ clothing: { [patch]: cloth ?? null } })
+
 /** …without what this body has no place for (it was put on when it had: nobody sees it, and nothing takes it off). */
 export function fitted(model: Model, body: Body): Model {
   const gone = SLOTS.filter((slot) => !body.slots.includes(slot))
   const none = (keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, null]))
-  const has = (key: string) => key in body.colors || SLOTS.some((slot) => slot === key || WEAR[slot].key === key)
+  const has = (key: string) =>
+    key in body.colors || (body.patches as readonly string[]).includes(key) || SLOTS.some((slot) => slot === key || WEAR[slot].key === key)
   const strange = Object.keys({ ...model.palette, ...model.clothing }).filter((key) => !has(key))
   return wear(model, {
     palette: none([...strange, ...gone.map((slot) => WEAR[slot].key)]),
@@ -138,5 +143,7 @@ export function pictured(model: Model, of: Shot): Model {
   // (the shoes are in the whole picture alone, the trousers not in that of a face)
   if (of !== 'whole') palette.o = out.o = null
   if (of === 'face') palette.p = out.p = null
+  if (of === 'face' || of === 'back') out.chestPatch = null
+  if (of !== 'back') out.backPatch = null
   return wear(model, { palette, clothing: out })
 }

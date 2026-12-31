@@ -13,6 +13,7 @@ export const OutfitSchema = z.object({
   /** Whose head is on it, if not its own. */
   head: Id.optional(),
   palette: z.record(z.string().regex(/^[a-zA-Z]$/), Dye),
+  /** By the channel, the slot or the patch it is. */
   clothing: z.record(z.string().max(16), ClothSchema),
   wear: z.record(z.string().max(16), Id),
 })
@@ -38,7 +39,7 @@ export function mend(raw: { [K in keyof Outfit]?: unknown }, { options, looks, b
   if (!skin) return null
   const head = headsOf(skin).find((id) => id === raw.head && id !== skin)
   const body = bodyOf(skin, head)
-  const { colors, fur, slots } = body
+  const { colors, fur, slots, patches } = body
   const letters = slots.map((slot) => WEAR[slot].key as string)
   const isSlot = (name: string): name is WearSlot => (slots as readonly string[]).includes(name)
   let whole = skin === raw.skin && (raw.head === undefined || raw.head === (head ?? skin))
@@ -56,7 +57,9 @@ export function mend(raw: { [K in keyof Outfit]?: unknown }, { options, looks, b
     ...(head ? { head } : {}),
     palette: kept(raw.palette, (key, value) => (Object.hasOwn(colors, key) || letters.includes(key) ? Dye.safeParse(value).data : undefined)),
     clothing: kept(raw.clothing, (key, value) =>
-      (Object.hasOwn(colors, key) && !fur.has(key)) || isSlot(key) ? ClothSchema.safeParse(value).data : undefined,
+      (Object.hasOwn(colors, key) && !fur.has(key)) || isSlot(key) || (patches as readonly string[]).includes(key)
+        ? ClothSchema.safeParse(value).data
+        : undefined,
     ),
     wear: kept(raw.wear, (slot, model) => {
       if (!isSlot(slot) || taken.has(placeOf(slot))) return undefined

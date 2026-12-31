@@ -129,6 +129,30 @@ it('no character has more surfaces than are looked at', () => {
       expect(m.skinned?.surfaces?.length ?? 0, m.id).toBeLessThanOrEqual(MOST_SURFACES)
 })
 
+it('a patch lies where the model says, before or behind, in its colour and with its own pattern', () => {
+  const sewn = { ...DEF, patches: { chestPatch: [0.1, 0.8, 0.08], backPatch: [0, 0.7, 0.12] } } as typeof DEF
+  const hearts = { quality: 'patterned', color: '#ff0000', pattern: 'hearts' } as const
+  const told = (clothing: Parameters<typeof dyeRules>[2]) => {
+    const { bake, drawn } = card()
+    Object.assign(bake, { sheet: () => null })
+    bake.dye(new BufferGeometry(), picture(), sewn, dyeRules(sewn, {}, clothing))
+    const { uPatchAt, uPatchOf } = drawn[0]!.uniforms as Record<string, Vector4[]>
+    return { at: uPatchAt!.map((v) => v.toArray()), of: uPatchOf!.map((v) => v.toArray()) }
+  }
+  const both = told({ t: { ...hearts, pattern: 'dots' }, chestPatch: hearts, backPatch: { quality: 'normal', color: '#0000ff' } })
+  expect(both.at).toEqual([
+    [0.1, 0.8, 0.08, 1],
+    [0, 0.7, 0.12, -1],
+  ])
+  expect(both.of).toEqual([
+    [1, 0, 0, 1],
+    [0, 0, 1, -1],
+  ])
+  // (there is none where nothing is sewn on)
+  expect(told({ backPatch: hearts }).at.map((v) => v[3])).toEqual([0, -1])
+  expect(told({ t: hearts }).at.map((v) => v[3])).toEqual([0, 0])
+})
+
 it('a pattern lies on it as large as is said, and by itself as it always did', () => {
   const tileOf = (size?: 'small' | 'large') => {
     const { bake, drawn } = card()

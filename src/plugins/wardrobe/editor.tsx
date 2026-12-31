@@ -12,6 +12,7 @@ import { Code } from './pages/code'
 import { Colors } from './pages/colors'
 import { Kept } from './pages/kept'
 import { Looks, Parts } from './pages/looks'
+import { SewnOn } from './pages/patch'
 import { Things } from './pages/things'
 import { Try } from './pages/try'
 
@@ -21,13 +22,15 @@ export interface EditorProps extends Rules {
   turn: (by: -1 | 1) => void
   /** Whether the camera looks at the head. */
   near: Signal<boolean>
+  /** Whether the character has turned their back to it (something behind is being chosen). */
+  behind: Signal<boolean>
   finish: () => void
 }
 
 const isPart = (page: Page): page is Part => (PARTS as readonly string[]).includes(page)
 
 export function Editor(props: EditorProps) {
-  const { api, creating, near, turn, locks, finish } = props
+  const { api, creating, near, behind, turn, locks, finish } = props
   const [page, setPage] = useState<Page>('me')
   const [places, setPlaces] = useState<Partial<Record<Page, string>>>({})
   const desk = useDesk(props)
@@ -101,14 +104,14 @@ export function Editor(props: EditorProps) {
             onPick={(id) => setPlaces({ ...places, [page]: id })}
           />
         )}
-        {section && <Chosen key={at} section={section} desk={desk} near={near} />}
+        {section && <Chosen key={at} section={section} desk={desk} near={near} behind={behind} />}
       </ui.Frame>
     </div>
   )
 }
 
 /** What is chosen in a section. */
-function Chosen({ section, desk, near }: { section: Section; desk: Desk; near: Signal<boolean> }): ComponentChildren {
+function Chosen({ section, desk, near, behind }: { section: Section; desk: Desk; near: Signal<boolean>; behind: Signal<boolean> }): ComponentChildren {
   switch (section.kind) {
     case 'looks':
       return <Looks desk={desk} section={section} />
@@ -126,6 +129,8 @@ function Chosen({ section, desk, near }: { section: Section; desk: Desk; near: S
         </ui.Scroll>
       )
     }
+    case 'patch':
+      return <SewnOn desk={desk} onBehind={(on) => void (behind.value = on)} />
     case 'things':
       return <Things desk={desk} section={section} />
     case 'kept':

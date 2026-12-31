@@ -32,6 +32,7 @@ import { APART, ASIDE, BLUSH, OUTLINED, toLab, type Dyer, type DyedPicture, type
 import { LIGHTNESS, spotOf } from '../models/skinKinds'
 import { patternUrl, type Pattern } from '../ui/patterns'
 import { createLogger } from '../util/log'
+import { PATCH_GLSL, patchUniforms, tellPatches } from './patchBake'
 import { named } from './renderStats'
 
 const log = createLogger('dyes')
@@ -135,10 +136,9 @@ float gapOf(vec3 off) {
 float inEye(vec4 eye) {
   return 1.0 - smoothstep(0.92, 1.05, length((vAt.xy - eye.xy) / eye.zw));
 }
-void main() {
-  vec4 own = texelFetch(uMap, ivec2(gl_FragCoord.xy), 0);
-  // (0.5: on the body, but as it was)
-  gl_FragColor = vec4(own.rgb, 0.5);
+${PATCH_GLSL}
+/** A spot of the picture dyed; w: 1, or 0.5: it is on the body, but as it was. */
+vec4 dyedSpot(vec4 own) {
   vec3 bytes = toBytes(own.rgb);
   float gaps[${MOST_SURFACES}];
   float least = ${f(FAR)};
@@ -152,7 +152,7 @@ void main() {
     least = gaps[i];
     nearest = i;
   }
-  if (nearest < 0) return;
+  if (nearest < 0) return vec4(own.rgb, 0.5);
   float all = 0.0, some = 0.0;
   vec3 lab = toLab(own.rgb), sum = vec3(0.0);
   for (int i = 0; i < uCount; i++) {
@@ -172,7 +172,10 @@ void main() {
     all += share;
   }
   float eye = vAt.z > uEyeFront ? max(inEye(uEyeR), inEye(uEyeL)) : 0.0;
-  if (some > 0.0 && eye < 1.0) gl_FragColor = vec4(mix(sum / all, own.rgb, eye), 1.0);
+  return some > 0.0 && eye < 1.0 ? vec4(mix(sum / all, own.rgb, eye), 1.0) : vec4(own.rgb, 0.5);
+}
+void main() {
+  gl_FragColor = patched(dyedSpot(texelFetch(uMap, ivec2(gl_FragCoord.xy), 0)));
 }`
 
 const FLAT = /* glsl */ `void main() { gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }`
@@ -224,6 +227,7 @@ export class DyeBake implements Dyer {
     uEyeR: { value: new Vector4(0, 0, 1, 1) },
     uEyeL: { value: new Vector4(0, 0, 1, 1) },
     uEyeFront: { value: FAR },
+    ...patchUniforms(),
   })
   private readonly edges = drawnBy(FLAT, EDGES, { uMap: { value: null }, uDyed: { value: null } })
   private readonly page = new PlaneGeometry(1, 1)
@@ -389,8 +393,10 @@ function tell(u: ShaderMaterial['uniforms'], def: NonNullable<ModelDef['skinned'
     ;(u.uPlace!.value as Vector4[])[i]!.set(far(spot.to), far(spot.within), far(spot.front), channel)
   })
   const patterns = patternsOf(rules)
+  tellPatches(u, def, rules, patterns)
   for (const { channel, ref, to, finish } of rules) {
-    const i = DYE_CHANNELS.indexOf(channel)
+    const i = (DYE_CHANNELS as readonly string[]).indexOf(channel)
+    if (i < 0) continue
     ;(u.uRef!.value as Vector3[])[i]!.set(...(toLab(ref) as [number, number, number]))
     ;(u.uTo!.value as Vector3[])[i]!.set(...(toLab(to) as [number, number, number]))
     const tile = finish?.quality === 'patterned' ? patterns.indexOf(finish.pattern) : -1

@@ -6,7 +6,7 @@
 import { qualities } from '@sdk'
 import type { Outfit } from './outfit'
 
-/** Goes up when an outfit has more to it than this reads. */
+/** Goes up when an outfit has more to it than this reads (2: a head, the size of a pattern, patches). */
 const VERSION = 2
 /** No outfit is longer than this (letters). */
 const LONGEST = 4000

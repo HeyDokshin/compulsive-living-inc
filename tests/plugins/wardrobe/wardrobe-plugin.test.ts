@@ -149,11 +149,11 @@ describe('wardrobe plugin', () => {
     expect([mine.outfits.value, mine.colors.value]).toEqual([[], []])
   })
 
-  it('outfits from before heads were chosen are as they were; a head and the size of a pattern go through a save', () => {
+  it('outfits from before heads were chosen are as they were; a head, the size of a pattern and a patch go through a save', () => {
     const outfit = { skin: 'player:curly', palette: { h: '#8fd3c0' }, clothing: {}, wear: { hat: 'worn:beret' } }
     const old = { outfits: [{ id: 2, name: 'Морской', outfit }], colors: ['#123456'] }
     const cloth = { quality: 'patterned', color: '#112233', pattern: 'dots', size: 'large' }
-    const now = { ...old, outfits: [{ id: 1, name: '', outfit: { ...outfit, head: 'player:professor', clothing: { t: cloth } } }] }
+    const now = { ...old, outfits: [{ id: 1, name: '', outfit: { ...outfit, head: 'player:professor', clothing: { t: cloth, backPatch: cloth } } }] }
     for (const [data, version] of [
       [old, 1],
       [now, 2],

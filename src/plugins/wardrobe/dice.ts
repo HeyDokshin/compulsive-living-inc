@@ -60,6 +60,8 @@ export function anyone({ stock, random, things, now, locked = new Set() }: Dice)
     const color = o ? (o.color as string) : body.ready[channel]!
     if (color !== own) palette[channel] = color
   }
+  // (a patch is sewn on the clothes)
+  if (locked.has('clothes')) for (const patch of body.patches) if (now.clothing?.[patch]) clothing[patch] = now.clothing[patch]
   if (locked.has('things')) {
     for (const slot of worn) {
       wear[slot] = now.wear![slot]!

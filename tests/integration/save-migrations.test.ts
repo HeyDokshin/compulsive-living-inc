@@ -324,17 +324,17 @@ describe('saves of older versions', () => {
     expect(mixed!.head).toBe('player:sailor')
   })
 
-  it('model: the patterns of clothes from before they had a size are as they were; a size stays', () => {
+  it('model: the patterns of clothes from before they had a size are as they were; a size and a patch stay', () => {
     const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
     const dots = { quality: 'patterned', color: '#112233', pattern: 'dots' }
     const who = (uid: number, cloth: object, model: number) => ({
-      components: { uid, model: { shape: 'skinned', ref: 'player:boy', clothing: { t: cloth } } },
+      components: { uid, model: { shape: 'skinned', ref: 'player:boy', clothing: cloth } },
       versions: { model },
     })
     const { model: version } = componentVersions(defs)
     expect(version).toBe(6)
-    expect(restoreEntities([who(1, dots, 5), who(2, { ...dots, size: 'large' }, version!)] as never, defs)).toEqual([])
-    expect(defs.world.entities.map((e) => e.model!.clothing!.t)).toEqual([dots, { ...dots, size: 'large' }])
+    expect(restoreEntities([who(1, { t: dots }, 5), who(2, { t: { ...dots, size: 'large' }, backPatch: dots }, version!)] as never, defs)).toEqual([])
+    expect(defs.world.entities.map((e) => e.model!.clothing)).toEqual([{ t: dots }, { t: { ...dots, size: 'large' }, backPatch: dots }])
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {

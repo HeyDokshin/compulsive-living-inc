@@ -22,6 +22,16 @@ FULL.wear.bag = 'worn:satchel'
 const OLD =
   'LOOK1-WyJwbGF5ZXI6Ym95IiwiSGI4MzIyY2UzZjZmYThoOGZkM2MwbzEyMzQ1NiIseyJoYXQiOlsyLCJiODMyMmMiLDBdLCJ0IjpbMywiMTEyMjMzIiwicmliIiwib3duOjkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNDkyNCJdfSx7ImJhZyI6Indvcm46c2F0Y2hlbCIsImhhdCI6Indvcm46YmVyZXQiLCJ3cmFwIjoid2FyZHJvYmU6bmVja19zY2FyZl9jb3p5In1dys'
 
+/** …and with patches, one of a pattern of one's own. */
+const SEWN: Outfit = {
+  ...FULL,
+  clothing: {
+    ...FULL.clothing,
+    chestPatch: { quality: 'patterned', color: '#a8323c', pattern: OWN },
+    backPatch: { quality: 'patterned', color: '#2d3f6e', pattern: 'hearts' },
+  },
+}
+
 describe('an outfit', () => {
   it('is what one looks like and nothing else, and every choice of it is put on again', () => {
     const now = wear({ ...hero, scale: 0.5 } as Model, FULL)
@@ -31,6 +41,18 @@ describe('an outfit', () => {
     expect(wear(hero, mend(FULL, STOCK)!.outfit)).toEqual({ ...hero, ref, ...on })
     // (and the hero himself goes through a save with it)
     expect(ModelSchema.parse(JSON.parse(JSON.stringify(now)))).toMatchObject({ ref, ...on })
+  })
+
+  it('has its patches where the clothes have a place for them; what is no patch is none', () => {
+    const now = wear(hero, SEWN)
+    expect(mend(JSON.parse(JSON.stringify(outfitOf(now))) as Outfit, STOCK)).toEqual({ outfit: SEWN, whole: true })
+    expect(ModelSchema.parse(JSON.parse(JSON.stringify(now)))).toMatchObject({ clothing: SEWN.clothing })
+    const { chestPatch, backPatch } = SEWN.clothing
+    expect(mend({ skin: 'villagers:iriska', clothing: { chestPatch, backPatch } }, STOCK)).toMatchObject({ outfit: { clothing: { chestPatch } }, whole: false })
+    expect(mend({ skin: 'player:boy', clothing: { chestPatch: { ...chestPatch, pattern: 'own:0' } } }, STOCK)).toMatchObject({
+      outfit: { clothing: {} },
+      whole: false,
+    })
   })
 
   it('has the head of another if the body takes it; one it does not take gives way to its own, and it is said', () => {
@@ -133,6 +155,10 @@ describe('the code of an outfit', () => {
       wear: {},
     }
     expect(read(encode(mix))).toEqual({ outfit: mix, whole: true })
+  })
+
+  it('has the patches with their patterns in it', () => {
+    expect(read(encode(SEWN))).toEqual({ outfit: SEWN, whole: true })
   })
 
   it('of a game from before heads were chosen is read as it was', () => {
