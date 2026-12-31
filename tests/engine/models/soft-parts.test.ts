@@ -208,6 +208,8 @@ describe('in the wind', () => {
     const actors = await cast(EVERYONE, true, 1, { ...blowing(1), idleRate: 0, breath: 0, glance: 0, sway: 0, lively: 0 })
     let ears = 0
     for (const { id, play, lib, bones } of actors) {
+      // (a person's ears are there for the sun alone; Curly has her bunches)
+      if (id.startsWith('player:') && id !== 'player:curly') continue
       const soft = bones.filter((b) => b.name.startsWith('soft') && b.parent?.name === 'spine005')
       const { windX, windZ } = lib.blending
       const turns = () => soft.map((b) => b.quaternion.clone())

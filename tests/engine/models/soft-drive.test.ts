@@ -242,6 +242,7 @@ describe('on the characters', () => {
       'events:koritsa',
       'events:myata',
       'events:pip',
+      'museum:mira',
       'shop:tosha',
       'villagers:iriska',
       'villagers:khlyastik',
@@ -249,6 +250,7 @@ describe('on the characters', () => {
       'villagers:ryabinka',
       'workshops:iya',
       'workshops:lukyan',
+      'workshops:runa',
     ])
   }, 60_000)
 })

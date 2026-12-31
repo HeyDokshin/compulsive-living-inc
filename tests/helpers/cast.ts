@@ -52,8 +52,10 @@ const skinnedIn = (...packs: string[]) =>
 export const CAST = skinnedIn('player', 'villagers', 'events').map((m) => m.id)
 /** Those who teach a trade in the workshops. */
 export const MENTORS = skinnedIn('workshops').map((m) => m.id)
-/** Every skinned character of the game: with those who teach a trade, keep the shop and the museum and bring the hero over. */
-export const EVERYONE = [...CAST, ...MENTORS, ...skinnedIn('shop', 'onboarding', 'museum').map((m) => m.id)]
+/** Those who keep the shop and bring the hero over. */
+export const HOSTS = skinnedIn('shop', 'onboarding').map((m) => m.id)
+/** Every skinned character of the game: with Mira of the museum, too. */
+export const EVERYONE = [...CAST, ...MENTORS, ...HOSTS, ...skinnedIn('museum').map((m) => m.id)]
 
 const SLICES = 14
 const SECTORS = 24

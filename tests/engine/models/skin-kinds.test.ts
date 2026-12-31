@@ -198,13 +198,13 @@ it("Koritsa's apron and shirt are cloth where their colours run together at the 
     expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
 })
 
-it("Runa's curls and sweater are wool, her apron and its splashes are cloth, and only her face, ears and hands grow fur", () => {
+it("Runa's sweater is wool, her apron and its splashes are cloth, and her curls, tail, face, ears and hands grow fur", () => {
   const runa = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/workshops/models.json5').find((m) => m.id === 'workshops:runa')!
   const find = kindFinder(runa.skinned!.surfaces)
   // (colours read from the file)
   for (const [r, g, b, y, x, kind] of [
-    [228, 215, 184, 1.7, 0.1, WOOL],
-    [227, 214, 184, 0.6, 0.02, WOOL],
+    [228, 215, 184, 1.7, 0.1, FUR],
+    [227, 214, 184, 0.6, 0.02, FUR],
     [223, 187, 155, 1.35, 0.05, FUR],
     [218, 182, 151, 1.42, 0.55, FUR],
     [212, 177, 147, 0.95, 0.75, FUR],

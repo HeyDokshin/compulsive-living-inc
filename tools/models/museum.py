@@ -246,6 +246,7 @@ SKINNED = """  // Mira (content/museum/models/*.glb, made by tools/models/fit_ch
     height: 1.55, wide: { side: 0.45, front: 0.4 }, light: 'museum:mira_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 4, shift: 0.035 },
     soft: [
       { bone: 'spine005', from: [0.3, 1.7, 0], to: [0.4, 1.86, -0.02], size: [0.13, 0.14, 0.12], mirror: true, freq: 5, most: 6, twitch: { deg: 4.5, every: 14 } },
+      { bone: 'spine', from: [0, 0.48, -0.36], to: [0, 0.48, -0.48], size: [0.1, 0.1, 0.05], freq: 3, most: 10, wag: { deg: 7, freq: 4 } },
     ],
   } },
 """
