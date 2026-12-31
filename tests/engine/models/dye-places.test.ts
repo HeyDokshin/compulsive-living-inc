@@ -80,3 +80,35 @@ it("the edge of Pip's cuffs is the sweater's, the wing beyond it is not", () => 
   ] as const)
     expect(dyeAt('events:pip', spot), String(spot)).toBe(dye)
 })
+
+it("Mira's tail and paws are fur, her cuffs wool to their edge, the points of the pattern are the pattern's", () => {
+  // (colours read from the file)
+  for (const [spot, dye] of [
+    [[118, 77, 47, 0.5, 0.04, -0.42], 's'],
+    [[112, 75, 49, 0.47, 0, -0.49], 's'],
+    [[155, 82, 53, 0.44, 0.3, -0.33], 'a'],
+    [[134, 84, 57, 0.95, 0.69, 0], 'a'],
+    [[143, 86, 58, 1.04, 0.67, -0.04], 'a'],
+    [[116, 74, 46, 0.95, 0.72, 0], 's'],
+    [[126, 85, 59, 0.95, 0.8, 0], 's'],
+    [[65, 101, 98, 0.89, 0.2, -0.3], 't'],
+  ] as const)
+    expect(dyeAt('museum:mira', spot), String(spot)).toBe(dye)
+})
+
+it("the straps, the side band and the edges of Kolyuchka's apron are the apron's, the chin and the legs beside them fur", () => {
+  // (colours read from the file)
+  for (const [spot, dye] of [
+    [[203, 186, 158, 0.98, 0.28, 0.24], 'u'],
+    [[197, 178, 153, 1.07, 0.32, 0.07], 'u'],
+    [[205, 182, 156, 1.07, 0.32, 0.12], 'u'],
+    [[203, 180, 155, 0.65, 0.38, 0.12], 'u'],
+    [[202, 181, 155, 0.45, 0.37, 0.23], 'u'],
+    [[196, 174, 147, 0.25, 0.1, 0.38], 'u'],
+    [[216, 195, 173, 1.09, 0.25, 0.26], 'S'],
+    [[196, 174, 147, 0.25, 0.25, 0.15], 'S'],
+    [[135, 108, 89, 0.88, 0.77, 0.1], 'S'],
+    [[171, 156, 140, 0.65, 0.2, -0.35], 'h'],
+  ] as const)
+    expect(dyeAt('villagers:kolyuchka', spot), String(spot)).toBe(dye)
+})

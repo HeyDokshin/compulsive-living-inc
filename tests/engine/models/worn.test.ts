@@ -132,7 +132,7 @@ describe('what one wears', () => {
     for (const { id, skinned } of cast) {
       const fit = skinned!.attachment?.find((a) => a.slot === 'wrap')
       if (!fit) continue
-      const { position } = readSkin(readFileSync(repoPath(`content/${id.replace(':', '/models/')}.glb`))) as { position: Float32Array }
+      const { position } = readSkin(readFileSync(repoPath(`content/${id.replace(':', '/models/')}.glb`)))
       const tilt = ((fit.turn?.[0] ?? 0) * Math.PI) / 180
       let least = Infinity
       // (from one shoulder blade to the other)
