@@ -1,6 +1,6 @@
 /** What a villager wears for an outfit: parts, colours, prop and the skinned model. */
 import { describe, expect, it } from 'vitest'
-import { dressOf } from '../../../src/plugins/villagers/dress'
+import { dressOf, modelIn, shadowOf } from '../../../src/plugins/villagers/dress'
 import type { OutfitDef, VillagerDef } from '../../../src/plugins/villagers'
 
 const villager = (id: string, more: Partial<VillagerDef> = {}): VillagerDef => ({
@@ -39,30 +39,16 @@ describe('what a villager wears', () => {
     anatomy: { tail: 'anatomy:fox_tail' },
     colors: { s: '#c96a3a', t: '#4477aa' },
     prop: 'core:letter',
-    skin: 'villagers:fox_skin',
-    skins: { 'villagers:outfit_rain': 'villagers:fox_rain_skin' },
   })
 
-  it('in their own outfit: their colours and their own prop win, the body is their skinned model', () => {
+  it('in their own outfit: their colours and their own prop win', () => {
     const own = dressOf(fox, outfitOf)
     expect(own.parts).toMatchObject({ head: 'heads:fox', tail: 'anatomy:fox_tail', top: 'wardrobe:top_shirt', outer: 'none', hat: 'none' })
     expect(own.palette).toEqual({ s: '#c96a3a', t: '#4477aa' })
     expect(own.prop).toBe('core:letter')
-    expect(own.skin).toBe('villagers:fox_skin')
-    // naming their own outfit is the same as naming none
+    // naming their own outfit is the same as naming none, and so is one the game no longer has
     expect(dressOf(fox, outfitOf, 'villagers:outfit_own')).toEqual(own)
-  })
-
-  it('a skinned body is dyed by their colours alone: those of an outfit are of clothes it does not wear, but for a scarf', () => {
-    const all: Record<string, OutfitDef> = {
-      'villagers:outfit_own': { id: 'villagers:outfit_own', name: 'own', parts: { top: 'wardrobe:top_shirt' }, colors: { t: '#111111', p: '#222222' } },
-      'villagers:outfit_scarf': { id: 'villagers:outfit_scarf', name: 'scarf', parts: { wrap: 'wardrobe:scarf' }, colors: { k: '#b63750' } },
-    }
-    const hare = villager('hare', { outfit: 'villagers:outfit_own', skin: 'villagers:hare', colors: { s: '#f2efe9' } })
-    expect(dressOf(hare, (id) => all[id]).palette).toEqual({ s: '#f2efe9' })
-    expect(dressOf(hare, (id) => all[id], 'villagers:outfit_scarf').palette).toEqual({ s: '#f2efe9', k: '#b63750' })
-    // (drawn from pieces, they wear the outfit)
-    expect(dressOf({ ...hare, skin: undefined }, (id) => all[id]).palette).toEqual({ s: '#f2efe9', t: '#111111', p: '#222222' })
+    expect(dressOf(fox, outfitOf, 'villagers:outfit_gone')).toEqual(own)
   })
 
   it('in another outfit: its clothes, colours and prop, but the fur stays theirs', () => {
@@ -70,14 +56,46 @@ describe('what a villager wears', () => {
     expect(rain.parts).toMatchObject({ head: 'heads:fox', outer: 'wardrobe:coat', tail: 'none', top: 'wardrobe:top_knit' })
     expect(rain.palette).toEqual({ s: '#c96a3a', t: '#333333' })
     expect(rain.prop).toBe('core:umbrella')
-    expect(rain.skin).toBe('villagers:fox_rain_skin')
   })
 
-  it('does without an outfit, and has no skinned model for an outfit nobody made one for', () => {
+  describe('with a model of their own', () => {
+    const scarf: OutfitDef = { id: 'villagers:outfit_scarf', name: 'scarf', parts: { wrap: 'wardrobe:scarf' }, colors: { k: '#b63750' } }
+    const all = (id: string) => (id === scarf.id ? scarf : outfits[id])
+    const hare = villager('hare', { outfit: 'villagers:outfit_own', skin: 'villagers:hare', colors: { s: '#f2efe9', t: '#7a3a62' } })
+
+    it('is dyed by their colours alone, holds what their outfit gives them, and has no part of a rig', () => {
+      expect(dressOf(hare, all)).toEqual({ parts: {}, palette: hare.colors, prop: 'core:book', skin: 'villagers:hare' })
+    })
+
+    it('a scarf goes over it; one they have on already is dyed instead', () => {
+      expect(dressOf(hare, all, scarf.id)).toMatchObject({
+        parts: { wrap: 'wardrobe:scarf' },
+        palette: { ...hare.colors, k: '#b63750' },
+        skin: 'villagers:hare',
+      })
+      expect(dressOf({ ...hare, scarf: 't' }, all, scarf.id)).toMatchObject({ parts: {}, palette: { s: '#f2efe9', t: '#b63750' }, skin: 'villagers:hare' })
+    })
+
+    it('another outfit is a model of theirs, or nothing to them: nobody is put together of parts again', () => {
+      const rain = { ...hare, skins: { 'villagers:outfit_rain': 'villagers:hare_rain' } }
+      expect(dressOf(rain, all, 'villagers:outfit_rain')).toMatchObject({ skin: 'villagers:hare_rain', prop: 'core:umbrella' })
+      expect(dressOf(hare, all, 'villagers:outfit_rain')).toEqual(dressOf(hare, all))
+      expect(dressOf(hare, all, 'villagers:outfit_gone')).toEqual(dressOf(hare, all))
+    })
+
+    it('is drawn as tall as they are, with a face and a shadow of their own', () => {
+      const small = { ...hare, scale: 0.9, face: { lashes: 3 } }
+      const model = modelIn(small, dressOf(small, all))
+      expect(model.scale * 12).toBeCloseTo(0.9)
+      expect(model.face).toEqual({ lashes: 3 })
+      expect(shadowOf(small).radius).toBeLessThan(shadowOf(hare).radius)
+    })
+  })
+
+  it('does without an outfit', () => {
     const plain = dressOf(villager('mouse'), outfitOf)
     expect(plain.parts.top).toBe('wardrobe:top_knit')
     expect(plain.prop).toBeUndefined()
     expect(plain.skin).toBeUndefined()
-    expect(dressOf(villager('owl', { skin: 'villagers:owl_skin' }), outfitOf, 'villagers:outfit_rain').skin).toBeUndefined()
   })
 })

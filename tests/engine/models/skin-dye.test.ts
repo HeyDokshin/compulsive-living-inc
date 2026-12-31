@@ -1,9 +1,22 @@
 /** Skinned characters in other colours: what a dye makes of a colour, whom it reaches, and how long its picture lives. */
-import { BufferGeometry, Mesh, MeshLambertMaterial, Quaternion, Scene, Texture, type MeshStandardMaterial, type Object3D } from 'three'
+import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, Quaternion, Scene, Texture, type MeshStandardMaterial, type Object3D } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ModelDefSchema, RigDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
-import { channelsOf, dyed, dyedFace, dyeKey, dyeRules, dyeSpot, rgbOf, toLab, type Dyer, type DyeRule, type Rgb } from '../../../src/engine/models/skinDye'
+import {
+  channelsOf,
+  dyed,
+  dyedFace,
+  dyeKey,
+  dyeRules,
+  dyeSpot,
+  rgbOf,
+  stretchedFirst,
+  toLab,
+  type Dyer,
+  type DyeRule,
+  type Rgb,
+} from '../../../src/engine/models/skinDye'
 import { kindFinder } from '../../../src/engine/models/skinKinds'
 import { LAYS, type Coat } from '../../../src/engine/models/skinnedTypes'
 import { Registry } from '../../../src/engine/registry/Registry'
@@ -92,6 +105,14 @@ describe('whom a dye reaches', () => {
     expect(dyedFace(CAT, [], undefined)).toEqual(CAT)
   })
 
+  it('so do the brows drawn over the eyes, and those with no colour stay so', () => {
+    const brows = (color?: string) => skinnedOf({ ...CAT, eyes: { ...CAT.eyes, brow: { over: 0.08, ...(color ? { color } : {}) } } })
+    const brow = dyedFace(brows('#b58a5c'), white, { s: '#f2efe9' }).eyes!.brow!
+    expect(lightness(rgbOf(brow.color!))).toBeGreaterThan(lightness(rgbOf('#b58a5c')) + 0.1)
+    expect(brow.over).toBe(0.08)
+    expect(dyedFace(brows(), white, { s: '#f2efe9' }).eyes!.brow).toEqual(brows().eyes!.brow)
+  })
+
   it('lids without a colour of their own stay so: they are of the dyed picture under them; an iris takes the colour of the eyes', () => {
     const { lid, ...eyes } = CAT.eyes!
     expect(lid).toBeDefined()
@@ -117,6 +138,20 @@ describe('whom a dye reaches', () => {
         expect(find(r, g, b, y)).toBe(plain(r, g, b, y))
       }
   })
+})
+
+it('a triangle stretched over the picture goes under the others: they have their own places on top of it', () => {
+  const geometry = new BufferGeometry()
+  // four of one size on the body; the second takes a hundred times as much of the picture as the others
+  const place = [0, 1, 2, 3].flatMap((x) => [x, 0, 0, x + 1, 0, 0, x, 1, 0])
+  const picture = [0.1, 1, 0.1, 0.1].flatMap((d) => [0, 0, d, 0, 0, d])
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(place), 3))
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(picture), 2))
+  geometry.setIndex([...Array(12).keys()])
+  stretchedFirst(geometry)
+  expect([...geometry.index!.array]).toEqual([3, 4, 5, 0, 1, 2, 6, 7, 8, 9, 10, 11])
+  stretchedFirst(geometry)
+  expect([...geometry.index!.array].slice(0, 3)).toEqual([3, 4, 5])
 })
 
 describe('the name of a look', () => {

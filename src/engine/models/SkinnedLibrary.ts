@@ -26,7 +26,7 @@ import { Anim } from './skinnedAnim'
 import { Shelf } from './skinnedShelf'
 import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone, type Motion } from './skinnedTemplate'
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
-import { channelsOf, dyedFace, dyeKey, dyeRules, type Dye, type DyedPicture, type Dyer, type DyeRule } from './skinDye'
+import { channelsOf, dyedFace, dyeKey, dyeRules, stretchedFirst, type Dye, type DyedPicture, type Dyer, type DyeRule } from './skinDye'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds, setThin } from './skinKinds'
 import { WAIST } from './upperMoves'
@@ -58,6 +58,10 @@ type Dyed = ReadonlyMap<Texture, DyedPicture>
 /** What a view is made with: its dyes, and the things it wears by the slot of the model's `attachment`. */
 export interface SkinnedLook {
   dye?: Dye
+  /** So many times as tall as the model's own height (1). */
+  size?: number
+  /** So many lashes to an eye, for the model's own. */
+  lashes?: number
   part?: (slot: string) => Object3D | undefined
 }
 
@@ -173,6 +177,7 @@ export class SkinnedLibrary {
     // (settled here for the whole of the load: the graphics may be turned while the file is on its way)
     const light = this.light
     const key = light ? `${id}|light` : id
+    const size = look.size ?? 1
     const epoch = this.epoch
     const def = this.models.get(id)?.skinned
     // (one without channels is never dyed, whatever palette comes with it)
@@ -196,13 +201,14 @@ export class SkinnedLibrary {
       const fur = new SkinFur(this.fur)
       const eyes: EyeSlot = {
         root: group,
-        height: t.scale * (t.eyeLevel - t.sole),
+        height: size * t.scale * (t.eyeLevel - t.sole),
         pose: restingEyes(),
         get gaze() {
           return anim.gazeTarget
         },
       }
-      const face = t.face?.(channels.length ? dyedFace(def!, dyed ? rules : [], look.dye!.palette) : undefined)
+      const as = channels.length ? dyedFace(def!, dyed ? rules : [], look.dye!.palette) : def
+      const face = t.face?.(as?.eyes && look.lashes !== undefined ? { ...as, eyes: { ...as.eyes, lashes: look.lashes } } : as)
       const own: Material[] = []
       const headBone = t.neck && body.getObjectByName(t.neck.bone)
       const mine = (m: Material): Material => {
@@ -226,7 +232,7 @@ export class SkinnedLibrary {
           worn.push(hangingWear(accessory, WEAR_REACH, fit.tilt))
         }
       }
-      body.scale.setScalar(t.scale)
+      body.scale.setScalar(t.scale * size)
       body.traverse((o) => {
         if ((o as Mesh).isMesh) {
           o.castShadow = true
@@ -253,12 +259,12 @@ export class SkinnedLibrary {
       if (headBone && face) {
         const { at } = t.neck!
         const cut = face.uniforms.uNeck.value.set(at.x, at.y, at.z, 0)
-        group.userData.head = { bone: headBone, eyes: t.scale * (t.eyeLevel - at.y), show: (on) => (cut.w = on ? 0 : 1) } satisfies OwnHead
+        group.userData.head = { bone: headBone, eyes: size * t.scale * (t.eyeLevel - at.y), show: (on) => (cut.w = on ? 0 : 1) } satisfies OwnHead
       }
       if (face) this.eyes.add(eyes)
       addHandSocket(body, t)
       group.add(body)
-      anim.bind(body, t, worn, own)
+      anim.bind(body, sized(t, size), worn, own)
     })
   }
 
@@ -349,6 +355,7 @@ export class SkinnedLibrary {
         const src = m.material as MeshStandardMaterial
         setKinds(m.geometry, src.map, k.surfaces, light)
         setThin(m.geometry, k.soft ?? [])
+        if (channelsOf(k).length) stretchedFirst(m.geometry)
         const coat: Coat = { make: (face, fur) => skinSurface(this.uniforms, src, face, fur), fur: null }
         // (this one keeps the pictures for all of them, and frees them with the template)
         m.material = coat.make(plain)
@@ -442,6 +449,10 @@ export class SkinnedLibrary {
     }
   }
 }
+
+/** The same character so many times as tall: its steps are as much longer. */
+const sized = (t: Template, size: number): Template =>
+  size === 1 ? t : { ...t, walkSteps: { ...t.walkSteps, stride: t.walkSteps.stride * size }, runSteps: { ...t.runSteps, stride: t.runSteps.stride * size } }
 
 /** A skinned mesh among a view's meshes? (silhouettes must follow its skeleton) */
 export const isSkinned = (m: Mesh): m is SkinnedMesh => (m as SkinnedMesh).isSkinnedMesh === true

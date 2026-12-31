@@ -6,7 +6,7 @@
  */
 import { registerStrings, signal, t, ui, useState, voiceBlip, z, type Entity, type PluginApi, type RegistryView, type Signal } from '@sdk'
 import type { VillagersConfig } from './config'
-import type { dressOf as dress } from './dress'
+import { bringUpToDate, modelIn, shadowOf, type dressOf as dress } from './dress'
 import { mayInvite, noTourists, touristEvery, tourMorning, type Refusal } from './tourism'
 import type { VillagerDef, VillagerState } from './types'
 
@@ -95,19 +95,22 @@ export function setupTourists(api: PluginApi, { cfg, defs, state, touch, dressOf
       api.entities.despawn(e)
     }
     const v = here && defs.get(here.id)
-    if (!v || bodies.first) return
+    if (!v) return
+    const stays = bodies.first
+    if (stays) {
+      if (bringUpToDate(stays, v, dressOf(v))) api.render.views.refresh(stays)
+      return
+    }
     const cx = Math.floor(api.placement.sizeX / 2)
     const cz = Math.floor(api.placement.sizeZ / 2) + cfg.tourists.offset
     const at = api.placement.find({ x: cx, z: cz }, { front: 1, anywhere: true }, 0, cfg.tourists.range)
     if (!at) return
-    const s = v.scale ?? 1
-    const { parts, palette, skin } = dressOf(v)
     api.entities.spawn({
       name: v.name,
       transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
-      model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+      model: modelIn(v, dressOf(v)),
       biped: { speed: 0 },
-      blobShadow: { radius: 0.38 * s, opacity: 0.34 },
+      blobShadow: shadowOf(v),
       blocker: { w: 1, d: 1, h: 2 },
       tourist: { id: v.id },
     })

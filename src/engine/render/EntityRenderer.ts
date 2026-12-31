@@ -30,6 +30,9 @@ import { Shown } from './shownIn'
 import { ballOf, type Ball } from './viewBounds'
 import { WornWeather } from './wornWeather'
 
+/** The `scale` at which a skinned character is as tall as its model says. */
+const OWN_SCALE = 1 / 12
+
 /**
  * `model` component → three.js `view`, interpolated between simulation ticks.
  * Things outside the picture are hidden; `instanced` models and soft blob shadows are drawn in batches.
@@ -489,6 +492,8 @@ export class EntityRenderer {
     if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
       return this.library.skinned.create(spec.skin, {
         dye: this.library.skinned.dyeOf(spec.skin, spec),
+        size: spec.scale === undefined ? undefined : spec.scale / OWN_SCALE,
+        lashes: typeof spec.face?.lashes === 'number' ? spec.face.lashes : undefined,
         part: (slot) => {
           const id = spec.parts?.[slot]
           if (id && id !== 'none') return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })

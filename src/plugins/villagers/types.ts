@@ -74,15 +74,19 @@ export interface VillagerDef extends RegistryEntry {
   she: boolean
   animal: string
   head: string
-  /** Relative body scale (1 = player size; bears/deer slightly taller, mice/hedgehogs smaller). */
+  /** How tall they are beside their model's own height (1). */
   scale?: number
   /** Default modular outfit id (`villagers:outfits`). */
   outfit?: string
   /** Innate species body parts (tail, quills, paws, talons, wings, chest fur). */
   anatomy?: Record<string, string>
-  /** Skinned model drawn instead of the rig while they wear their own outfit. */
+  /** The character model they are drawn by. */
   skin?: string
-  /** Skinned models for other outfits (outfit id → model id); wraps layer over the original model. */
+  /** The dye channel of the scarf their model has on: on a day with a scarf it is dyed, and nothing is put over it. */
+  scarf?: string
+  /** Their face over the model's own (`lashes`: so many to an eye). */
+  face?: Record<string, string | number | boolean>
+  /** Models of theirs for other outfits (outfit id → model id); wraps go over their own. */
   skins?: Record<string, string>
   /** Where they come from and what they're like, in a few sentences (shown in their story). */
   bio?: string
@@ -90,7 +94,10 @@ export interface VillagerDef extends RegistryEntry {
   prop?: string
   personality: string
   phrase: string
+  /** Dyes of their model by channel (none: as in its file). */
   colors: Record<string, string>
+  /** Their colour on a photograph, for those who have no dye `s`. */
+  fur?: string
   house: Record<string, string>
   /** The building they live in (a model id); one of the config's `houses` when not given. */
   building?: string

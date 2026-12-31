@@ -19,6 +19,7 @@ interface Villager {
   id: string
   name: string
   skin?: string
+  scarf?: string
   head: string
   outfit: string
   anatomy?: Record<string, string>
@@ -84,13 +85,21 @@ describe('neighbours', () => {
   })
 })
 
-it('fits daily wraps to a bone present in both versions of every skinned neighbour', () => {
+it('fits daily wraps to a bone present in both versions of every skinned neighbour, or to the scarf they have on', () => {
   const wardrobe = all<{ id: string; wardrobe: string[] }>('villagers.personalities')
   const outfits = all<{ id: string; parts: Record<string, string> }>('villagers.outfits')
   for (const v of skinnedOnes) {
     const skin = ModelDefSchema.parse(models.get(v.skin!)).skinned!
-    const socket = skin.attachment!
+    if (v.scarf)
+      expect(
+        skin.surfaces!.map((s) => s.dye),
+        v.id,
+      ).toContain(v.scarf)
+    const socket = skin.attachment
+    // (a scarf can be put on nobody whose model has no place for one)
+    if (!socket) continue
     expect(socket.slot).toBe('wrap')
+    expect(!!v.scarf, v.id).toBe(!!socket.own)
     const options = wardrobe.find((p) => p.id === v.personality)!.wardrobe
     const wraps = outfits.filter((o) => options.includes(o.id) && o.parts.wrap)
     expect(wraps.length, v.id).toBeGreaterThanOrEqual(2)

@@ -3,7 +3,7 @@ import type { Entity, PluginApi } from '@sdk'
 import type { VillagersConfig } from './config'
 import type { VillagerRegistries } from './registries'
 import { hearts, MAX_POINTS } from './talk'
-import type { Brain, Home, MoodDef, Npc, Player, Resident, VillagerDef, VillagerState } from './types'
+import type { Brain, Home, MoodDef, Npc, OutfitDef, Player, Resident, VillagerDef, VillagerState } from './types'
 
 interface Deps extends Pick<VillagerRegistries, 'defs' | 'outfits'> {
   cfg: VillagersConfig
@@ -19,13 +19,32 @@ interface Deps extends Pick<VillagerRegistries, 'defs' | 'outfits'> {
   newcomers: () => VillagerDef[]
   moodDefOf: (id: string) => MoodDef | undefined
   wornBy: (id: string) => string | undefined
+  canWear: (v: VillagerDef, outfit: OutfitDef) => boolean
   applyOutfit: (npc: Entity, v: VillagerDef, outfitId?: string) => void
   morningPost: () => void
 }
 
 export function registerCommands(api: PluginApi, deps: Deps) {
-  const { cfg, defs, outfits, state, touch, resident, npcOf, homeOf, player, brains, visits, moveIn, newcomers, moodDefOf, wornBy, applyOutfit, morningPost } =
-    deps
+  const {
+    cfg,
+    defs,
+    outfits,
+    state,
+    touch,
+    resident,
+    npcOf,
+    homeOf,
+    player,
+    brains,
+    visits,
+    moveIn,
+    newcomers,
+    moodDefOf,
+    wornBy,
+    canWear,
+    applyOutfit,
+    morningPost,
+  } = deps
   api.commands.register({
     name: 'villagers',
     description:
@@ -54,7 +73,7 @@ export function registerCommands(api: PluginApi, deps: Deps) {
         const r = resident(full)
         const npc = npcOf(full)
         if (!v || !r || !npc) throw new Error('такой сосед здесь не живёт')
-        const allOutfits = outfits.all().filter((o) => !o.parts.wrap || !!v.skin)
+        const allOutfits = outfits.all().filter((o) => o.id === v.outfit || canWear(v, o))
         const pick =
           !n || n === 'random'
             ? allOutfits[Math.floor(Math.random() * allOutfits.length)]

@@ -37,7 +37,7 @@ import { named } from './renderStats'
 const log = createLogger('dyes')
 
 /** Surfaces a model can have, for the shader's sake. */
-export const MOST_SURFACES = 32
+export const MOST_SURFACES = 48
 /** How far (texels) the dyed pieces of the picture run out over their edges, for its smaller copies. */
 export const PADDING = 8
 /** Pixels of a pattern's tile. */
