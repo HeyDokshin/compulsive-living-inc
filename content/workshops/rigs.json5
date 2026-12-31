@@ -18,11 +18,11 @@
   ] },
   { id: "workshops:frame", scale: 0.0625, parts: [
     {"name": "base", "model": "workshops:frame_base", "pivot": [4, 0, 3], "at": [0, 0, 0]},
-    {"name": "work", "model": "workshops:frame_work", "pivot": [2, 0, 0], "at": [0, 9, 1]},
-    {"name": "beam", "model": "workshops:frame_beam", "pivot": [4, 0, 0], "at": [0, 9, 0]},
+    {"name": "work", "model": "workshops:frame_work", "pivot": [2, 0, 0], "at": [0, 10, 0]},
+    {"name": "beam", "model": "workshops:frame_beam", "pivot": [4, 0, 0], "at": [0, 10, -1]},
   ] },
   { id: "workshops:plait", scale: 0.0625, parts: [
     {"name": "base", "model": "workshops:plait_base", "pivot": [3, 0, 3], "at": [0, 0, 0]},
-    {"name": "work", "model": "workshops:plait_work", "pivot": [0, 0, 0], "at": [-2, 9, 0]},
+    {"name": "work", "model": "workshops:plait_work", "pivot": [0, 0, 0], "at": [-2, 10, -2]},
   ] },
 ]

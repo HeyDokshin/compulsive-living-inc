@@ -20,15 +20,15 @@ interface Craft {
 }
 export const CRAFTS: Record<CraftKind, Craft> = {
   throw: { at: 0.44, workAt: 0.5, turns: 3 },
-  weave: { at: 0.47, workAt: 0.5625, turns: 0 },
-  plait: { at: 0.47, workAt: 0.5625, turns: 0 },
+  weave: { at: 0.45, workAt: 0.625, turns: 0 },
+  plait: { at: 0.68, workAt: 0.625, turns: 0 },
 }
 /** The pot: the wall's height at rest and pulled up, its radius, the height it is drawn at, and how far round to their own side the hands are on it (radians from its sides). */
 export const POT = { low: 0.12, high: 0.25, radius: 0.125, drawn: 0.125, round: 0.8 } as const
 /** The loom: how far the shuttle goes each way, how far ahead of the loom's middle the beater hangs and how far it comes, and half the thickness of its bar. */
-export const LOOM = { reach: 0.13, beam: 0, beat: 0.02, bar: 0.03 } as const
+export const LOOM = { reach: 0.13, beam: -0.0625, beat: 0.02, bar: 0.03 } as const
 /** The basket: where the withy is held down, its length, its angle standing and laid (radians from level), how far ahead of the basket's middle it is. */
-export const WITHY = { x: -0.125, length: 0.25, up: 0.74, down: 0.2, ahead: 0.03 } as const
+export const WITHY = { x: -0.125, length: 0.25, up: 0.74, down: 0.2, ahead: -0.094 } as const
 
 export interface CraftState {
   /** Place in the cycle, 0…1. */
@@ -104,8 +104,8 @@ export function contact(kind: CraftKind, pose: CraftPose, side: 1 | -1, out: Han
     out.x = WITHY.x + along * Math.cos(a)
     out.y = c.workAt + along * Math.sin(a) + 0.02
     out.z = c.at + WITHY.ahead
-    out.dx = -side * Math.cos(a)
-    out.dy = -side * Math.sin(a)
+    out.dx = Math.cos(a)
+    out.dy = Math.sin(a)
   }
   return out
 }
