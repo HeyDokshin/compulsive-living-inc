@@ -12,7 +12,7 @@
   entries: [
     { id: 'villagers:sleepy', name: 'Соня', voice: 240, speed: 0.034, likes: ['#core:fruits', '#decor:pieces'], dislikes: ['#collection:bugs'], gives: ['#core:fruits', '#decor:pieces'],
       moods: { 'villagers:drowsy': 4, 'villagers:calm': 3, 'villagers:tender': 2, 'villagers:merry': 1 },
-      habits: { tempo: 0.8, moves: { yawn: 3, stretch: 1.5, skyward: 0.5 } },
+      habits: { tempo: 0.8, moves: { yawn: 4.4, stretch: 1.5, skyward: 0.5 } },
       wardrobe: ['villagers:outfit_amber', 'villagers:outfit_moss', 'villagers:outfit_lantern', 'villagers:outfit_baker', 'villagers:outfit_overalls', 'villagers:outfit_bookworm'],
       schedule: [[0, 9, 'sleep'], [9, 12, 'wander'], [12, 15, 'plaza'], [15, 19, 'garden'], [19, 22, 'home'], [22, 24, 'sleep']] },
     { id: 'villagers:sporty', name: 'Спортсмен', voice: 300, speed: 0.022, likes: ['#collection:fish', '#core:fruits'], dislikes: ['#decor:pieces'], gives: ['#core:fruits', '#decor:pieces'],

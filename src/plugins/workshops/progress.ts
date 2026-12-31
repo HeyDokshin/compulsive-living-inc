@@ -1,4 +1,5 @@
 import { z, UI_PATTERNS, Dye, FinishSchema, qualities, type Finish } from '@sdk'
+import { MOST_TEMPO } from '@shared/idle'
 const id = z.string().min(1)
 export const tradeSchema = z
   .object({
@@ -11,7 +12,7 @@ export const tradeSchema = z
     craft: z.enum(['throw', 'weave', 'plait']),
     tool: id,
     /** What the mentor does more or less than others with nothing to do. */
-    habits: z.object({ tempo: z.number().min(0).max(2).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
+    habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
     /** What gives the room its own outline: big pieces on the floor by the back wall. `x`, `z` — where the
      * middle stands (cells of the room), `turn` — degrees, `cells` — the cells nobody walks through. */
     scene: z

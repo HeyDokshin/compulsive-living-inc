@@ -1,5 +1,6 @@
 /** The villagers' content registries: who they are, what they wear, say, ask and ask for. */
 import { z, type PluginApi, type RegistryEntry } from '@sdk'
+import { MOST_TEMPO } from '@shared/idle'
 import { checkAnswers, FITS, type LineDef } from './talk'
 import type { ActivityDef, MoodDef, OutfitDef, PersonalityDef, QuestionDef, RequestDef, VillagerDef } from './types'
 
@@ -17,7 +18,7 @@ export function defineRegistries(api: PluginApi) {
       schedule: z.array(z.tuple([z.number(), z.number(), z.string()])).default([]),
       moods: z.record(z.string(), z.number().min(0)).default({}),
       wardrobe: z.array(z.string()).default([]),
-      habits: z.object({ tempo: z.number().min(0).max(2).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
+      habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
     }),
   )
   const outfits = api.createRegistry<OutfitDef>(

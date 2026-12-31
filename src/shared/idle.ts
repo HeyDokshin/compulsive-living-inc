@@ -40,6 +40,12 @@ export interface Habits {
   moves?: Readonly<Record<string, number>>
 }
 
+/**
+ * The most a `tempo` may be: at twice as often the shortest wait, half of `characters.idleEvery` (7 s), still has room for
+ * the longest gesture (`skyward`, 3.4 s); any oftener and one would break off another.
+ */
+export const MOST_TEMPO = 2
+
 export interface IdleRules {
   /** Seconds one stands before the first, then between them: at least so many, and up to so many more. */
   idleAfter: number
@@ -72,6 +78,8 @@ export class Idler {
       this.last = this.doing = name
       return name
     }
+    // nothing but the one just made is left to make: it may come again, a wait later
+    this.last = ''
     return null
   }
 

@@ -215,6 +215,8 @@ it('everyone has habits of their own, till they are told otherwise', () => {
   pose.habits(who, { moves: Object.fromEntries(others.map((m) => [m, 0])) })
   stand(600)
   expect(new Set(played)).toEqual(new Set(['rock']))
+  // (the only one left to make: made again)
+  expect(played.length).toBeGreaterThan(1)
   played.length = 0
   pose.habits(who, null)
   stand(600)

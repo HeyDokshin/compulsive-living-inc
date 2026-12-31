@@ -9,7 +9,7 @@
  * the `events:choices` hook (plugin `festivals` tells a festival's story this way).
  */
 import { definePlugin, type Entity, type RegistryEntry, ringSearch, signal, z, registerStrings, t } from '@sdk'
-import type { Habits } from '@shared/idle'
+import { MOST_TEMPO, type Habits } from '@shared/idle'
 import { nextRun, phaseOf, yearOf, type Run, type When } from './calendar'
 import { aboutOf, setupDays } from './days'
 import english from './events.en.json'
@@ -148,7 +148,7 @@ export default definePlugin({
         speed: z.number().default(0.028),
         colors: z.record(z.string(), z.string()).default({}),
         lines: z.record(z.string(), z.array(z.string())).default({}),
-        habits: z.object({ tempo: z.number().min(0).max(2).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
+        habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
       }),
     )
     api.components.define('guest', z.object({ id: z.string(), event: z.string() }))

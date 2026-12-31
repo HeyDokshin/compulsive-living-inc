@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Config as VisitorsConfig } from '../../../src/plugins/visitors'
 import { seededRandom } from '../../../src/sdk'
-import { GESTURES, Idler, type Around, type Habits } from '../../../src/shared/idle'
+import { GESTURES, Idler, MOST_TEMPO, type Around, type Habits } from '../../../src/shared/idle'
 import { repoJson5 } from '../../helpers/content'
 
 const RULES = { idleAfter: 6, idleEvery: 9, idleMore: 10 }
@@ -112,6 +112,13 @@ describe('habits of one’s own', () => {
     expect(own({ tempo: 0 }, FINE, HOUR)).toEqual([])
   })
 
+  it('the only move left comes again and again, a wait passed over in between', () => {
+    const did = own({ moves: Object.fromEntries(GESTURES.map((g) => [g, g === 'rock' ? 1 : 0])) }, FINE, HOUR)
+    expect(new Set(did.map((d) => d.move))).toEqual(new Set(['rock']))
+    expect(did.length).toBeGreaterThan(HOUR / (2 * (RULES.idleEvery + RULES.idleMore)))
+    for (let i = 1; i < did.length; i++) expect(did[i]!.at - did[i - 1]!.at).toBeGreaterThanOrEqual(2 * RULES.idleEvery - 0.2)
+  })
+
   it('with every move at nothing one just stands', () => {
     expect(own({ moves: Object.fromEntries(GESTURES.map((g) => [g, 0])) }, FINE, HOUR)).toEqual([])
   })
@@ -133,7 +140,7 @@ describe('the habits in the content', () => {
     for (const { id, habits } of [...characters, ...mentors, ...guests, ...people]) {
       for (const [move, weight] of Object.entries(habits?.moves ?? {})) if (!GESTURES.includes(move) || !(weight >= 0)) wrong.push(`${id}: ${move} ${weight}`)
       const tempo = habits?.tempo ?? 1
-      if (!(tempo > 0 && tempo <= 2)) wrong.push(`${id}: tempo ${tempo}`)
+      if (!(tempo > 0 && tempo <= MOST_TEMPO)) wrong.push(`${id}: tempo ${tempo}`)
     }
     expect(wrong).toEqual([])
   })
@@ -144,9 +151,22 @@ describe('the habits in the content', () => {
     expect(all.filter((w) => !w.habits).map((w) => w.id)).toEqual([])
     expect(new Set(all.map((w) => JSON.stringify(w.habits))).size).toBe(all.length)
     const of = (id: string) => characters.find((c) => c.id === id)!.habits!
-    expect(of('villagers:sleepy').moves!.yawn).toBe(3)
+    expect(of('villagers:sleepy').moves!.yawn).toBeGreaterThan(1)
     expect(of('villagers:sporty').moves!.stretch).toBeGreaterThan(1)
     expect(of('villagers:shy').tempo).toBeLessThan(1)
     expect(of('villagers:bookish').moves!.brush).toBeGreaterThan(1) // (the one gesture with the eyes down)
+  })
+
+  it('the sleepy one yawns three times as often as others by day', () => {
+    const yawns = (habits?: Habits) => {
+      const one = new Idler(seededRandom(5))
+      let n = 0
+      // (a thousand hours: by day a yawn is rare)
+      for (let i = 0; i < 1000 * 3600 * 2; i++) if (one.stand(0.5, RULES, FINE, all, habits) === 'yawn') n++
+      return n
+    }
+    const ratio = yawns(characters.find((c) => c.id === 'villagers:sleepy')!.habits) / yawns()
+    expect(ratio).toBeGreaterThan(2.8)
+    expect(ratio).toBeLessThan(3.2)
   })
 })

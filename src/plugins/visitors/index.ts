@@ -8,6 +8,7 @@
  * Entities tagged `visitor` are not kept: they are cleared away when an island is loaded.
  */
 import { definePlugin, registerStrings, ringSearch, z, type Cell, type Entity } from '@sdk'
+import { MOST_TEMPO } from '@shared/idle'
 import { coast, stroll, turnBy } from '@shared/stroll'
 
 registerStrings('en', { Мира: 'Mira' })
@@ -49,7 +50,7 @@ const PersonSchema = z.object({
   head: z.string().optional(),
   colors: z.record(z.string(), z.string()).default({}),
   /** What they do more or less than others with nothing to do. */
-  habits: z.object({ tempo: z.number().min(0).max(2).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
+  habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
 })
 
 export const Config = z.object({
