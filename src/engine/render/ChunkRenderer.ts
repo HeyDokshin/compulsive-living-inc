@@ -360,7 +360,9 @@ export class ChunkRenderer {
     geo.setAttribute('color', new BufferAttribute(buf.color, 3))
     geo.setIndex(new BufferAttribute(buf.index, 1))
     geo.computeBoundingSphere()
-    for (const a of [geo.index!, ...Object.values(geo.attributes)]) letGoOnceUploaded(a as BufferAttribute)
+    // where the water lies is read later, whenever Ultra looks whether any is in view (see WaterOptics)
+    const read = mat === this.water ? [geo.index!, geo.getAttribute('position')] : []
+    for (const a of [geo.index!, ...Object.values(geo.attributes)]) if (!read.includes(a)) letGoOnceUploaded(a as BufferAttribute)
     const mesh = new Mesh(geo, mat)
     mesh.position.set(this.world.originX + cx * 16, 0, this.world.originZ + cz * 16)
     mesh.visible = this.isVisible(cx, cz)
