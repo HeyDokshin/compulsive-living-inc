@@ -82,6 +82,18 @@ describe("characters' pictures", () => {
     expect(rgb(outside)).toEqual([215, 120, 115])
   })
 
+  it.each([
+    ['a red and the same in the shade', [200, 20, 20], [100, 10, 10]],
+    ['a red and nearly the same', [200, 20, 20], [202, 21, 22]],
+    ['white and grey', [240, 240, 240], [90, 90, 90]],
+  ])('two paints of one hue cannot be told apart, and it says so: %s', (_, first, second) => {
+    const places = placesOf(half, SIZE)
+    const picture = red(places)
+    const was = [...picture.data]
+    expect(() => unmix(picture, places, { first, second, x: -0.47, y: 0.48, z: 1, rx: 0.2, ry: 0.2, rz: 0.2 })).toThrow(/one hue/)
+    expect([...picture.data]).toEqual(was)
+  })
+
   it('what is nearly black is lifted to the floor, in its own order and hue, and the bright is left', () => {
     const places = placesOf(half, SIZE)
     const picture = red(places)
