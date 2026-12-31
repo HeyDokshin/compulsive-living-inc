@@ -47,6 +47,14 @@ export class Shelf<T> {
     }
   }
 
+  /** What could not be had and nobody holds on to any more is asked for again by the next who takes it. */
+  forgetMissing(): void {
+    for (let i = this.kept.length - 1; i >= 0; i--) {
+      const k = this.kept[i]!
+      if (k.came && !k.thing && k.users === 0) this.kept.splice(i, 1)
+    }
+  }
+
   /** Frees everything, used or not; what is still on its way, as soon as it comes. */
   clear(): void {
     for (const { thing } of this.kept.splice(0)) if (thing) this.free(thing)

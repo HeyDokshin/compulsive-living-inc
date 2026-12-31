@@ -227,8 +227,9 @@ export function setupShopRoom(
           if (room(nx, keeper.position.z)) keeper.position.x = nx
           if (room(keeper.position.x, nz)) keeper.position.z = nz
         }
+        const talk = api.services.find('cutscene:talk')
         const to = Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
-        const face = walking ? Math.atan2(gx, gz) : (api.services.find('cutscene:talk')?.cheat(to) ?? to)
+        const face = walking ? Math.atan2(gx, gz) : talk?.with(keeper) ? talk.cheat(to) : to
         const d = Math.atan2(Math.sin(face - keeper.rotation.y), Math.cos(face - keeper.rotation.y))
         keeper.rotation.y += d * Math.min(1, dt * 6)
         // out through the door
@@ -242,6 +243,8 @@ export function setupShopRoom(
         }
         break
       }
+      const visitor = api.entities.player()
+      api.render.models.skinned(keeper)?.gaze(visitor?.view?.position ?? null)
       tosha.update(dt, opts.talking())
     },
   })

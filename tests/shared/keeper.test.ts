@@ -11,11 +11,11 @@ function room(look: Partial<KeeperLook> = {}, busy = false) {
   const played: string[] = []
   const anim = {
     ...{ holding: false, has: () => true, once: (name: string) => played.push(name), rest: (name: string) => played.push(`-${name}`) },
-    ...{ gait: () => undefined, update: () => undefined, dispose: () => undefined, glad: () => played.push('glad') },
+    ...{ gait: () => undefined, gaze: () => undefined, glad: () => played.push('glad') },
   }
   const g = fakeGame()
   Object.assign(g.api, {
-    render: { models: { rig: () => new Object3D(), skinned: () => anim } },
+    render: { models: { rig: () => new Object3D(), skinned: () => anim, breadth: () => null }, views: { place: () => () => undefined } },
     interiors: { current: 't:room' },
     ui: { modalOpen: { value: busy } },
   })

@@ -36,6 +36,7 @@ import type { OwnHead } from '../render/ownHead'
 import { createSkinFace, restingEyes } from '../render/skinFace'
 import { skinSurface } from '../render/skinSurface'
 import { gustWave, WIND_DIR } from '../render/wind'
+import { wornThing } from '../render/wornThing'
 
 export type { Blending, SkinnedAnim } from './skinnedTypes'
 
@@ -51,6 +52,8 @@ const { DEG2RAD } = MathUtils
 const EYE_LEVEL = 1.4
 /** Seconds a dyed picture stays with nobody wearing it: long enough to be put on again at once, not for all that was tried on. */
 const DYED_KEEP = 2
+/** Seconds until a file that could not be read is asked for again (each time it is said that it could not). */
+const RETRY = 180
 /** What the bone the head turns on is called: in the game's own files, and in Mixamo's. */
 const HEADS = ['spine005', 'mixamorigHead', 'Head']
 
@@ -77,9 +80,13 @@ export class SkinnedLibrary {
   dyer: Dyer | null = null
   /** By file. They stay: they are small beside the bodies, and others borrow them. */
   private motions = new Map<string, Promise<Motion | null>>()
+  /** Views left empty by a file that could not be read, how each asks for it again, and the files of clips that could not be. */
+  private readonly empty: Array<{ anim: Anim; again: () => void }> = []
+  private readonly mute = new Set<string>()
+  private retryIn = RETRY
   private epoch = 0
   private closed = false
-  private readonly eyes = new Set<EyeSlot>()
+  private readonly eyes = new Set<{ root: Object3D } & EyeSlot>()
   /** Everyone's fur at this zoom. */
   readonly fur: FurNow = { layers: 0, grown: 0 }
   /** Draw characters from their lighter files (low graphics). */
@@ -115,6 +122,7 @@ export class SkinnedLibrary {
     this.templates.clear()
     this.pictures.clear()
     this.motions.clear()
+    this.mute.clear()
   }
 
   dispose(): void {
@@ -126,6 +134,19 @@ export class SkinnedLibrary {
   tidy(dt: number): void {
     this.templates.tidy(dt, this.keep)
     this.pictures.tidy(dt, DYED_KEEP)
+    if (!this.empty.length && !this.mute.size) this.retryIn = RETRY
+    else if ((this.retryIn -= dt) <= 0) this.retry()
+  }
+
+  /** What could not be read (a phone short of memory) is asked for once more, by all who still wait for it. */
+  private retry(): void {
+    this.retryIn = RETRY
+    const waiting = this.empty.splice(0).filter(({ anim }) => !anim.disposed)
+    for (const { anim } of waiting) anim.letGo?.()
+    for (const shelf of [this.templates, this.pictures]) shelf.forgetMissing()
+    for (const key of this.mute) this.motions.delete(key)
+    this.mute.clear()
+    for (const { again } of waiting) again()
   }
 
   /** Once a frame: the island's wind where characters are now, times `much` (0: they are in a room). */
@@ -156,8 +177,19 @@ export class SkinnedLibrary {
     group.name = id
     const anim = new Anim(this.blending)
     group.userData.skinned = anim
+    group.userData.again = () => this.create(id, look)
     this.fill(id, group, anim, look)
     return group
+  }
+
+  /** The body that has come into the view `from` is `to`'s from now on, face and all: `to`, bared of its own, goes on where it stands. */
+  adopt(from: Object3D, to: Object3D): void {
+    to.add(...from.children)
+    Object.assign(to.userData, from.userData)
+    for (const s of this.eyes) {
+      if (s.root === to) this.eyes.delete(s)
+      else if (s.root === from) s.root = to
+    }
   }
 
   /** The room it takes as it stands (`skinned.wide`), without waiting for its file; null: no such character. */
@@ -188,10 +220,10 @@ export class SkinnedLibrary {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
       if (epoch !== this.epoch) return this.fill(id, group, anim, look)
-      if (!t) return
+      if (!t) return void this.empty.push({ anim, again: () => this.fill(id, group, anim, look) })
       const body = cloneSkinned(t.scene)
       const fur = new SkinFur(this.fur)
-      const eyes: EyeSlot = {
+      const eyes: { root: Object3D } & EyeSlot = {
         root: group,
         height: t.scale * (t.eyeLevel - t.sole),
         pose: restingEyes(),
@@ -222,6 +254,7 @@ export class SkinnedLibrary {
         bone.attach(accessory)
         const tilt = fit.tilt ?? WEAR[fit.slot].tilt
         if (tilt) worn.push(hangingWear(accessory, WEAR_REACH, tilt))
+        if (face) this.dress(accessory, anim, (m) => mine(wornThing(this.uniforms, m, face.uniforms.uWorn)))
       }
       body.scale.setScalar(t.scale)
       body.traverse((o) => {
@@ -281,6 +314,17 @@ export class SkinnedLibrary {
     }
   }
 
+  /** What is put on is in the weather with its wearer; its own model may come later than the body. */
+  private dress(thing: Object3D, anim: Anim, own: (m: Material) => Material): void {
+    const put = (o: Object3D) =>
+      o.traverse((part) => {
+        const mesh = part as Mesh
+        if (mesh.isMesh && !anim.disposed) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material)
+      })
+    for (const o of thing.children) put(o)
+    thing.addEventListener('childadded', ({ child }) => put(child))
+  }
+
   /** The clips in the file of `id` (its lighter one: `file`) and in its file of walks, steadied and with the root pinned. */
   private motion(id: string, file?: string): Promise<Motion | null> {
     const key = file ?? id
@@ -288,9 +332,9 @@ export class SkinnedLibrary {
     if (!p) {
       const coming = (p = this.loadMotion(id, key))
       this.motions.set(key, coming)
-      // (one that could not be read is read again with the next body that wants it)
-      const forget = () => void (this.motions.get(key) === coming && this.motions.delete(key))
-      coming.then((motion) => motion ?? forget(), forget)
+      // (one that could not be read is read again in a while, not by everyone who borrows from it)
+      const missed = () => void (this.motions.get(key) === coming && this.mute.add(key))
+      coming.then((motion) => motion ?? missed(), missed)
     }
     return p
   }
@@ -361,7 +405,7 @@ export class SkinnedLibrary {
         const own = Object.entries(roles).filter(([role, clip]) => clips.has(clip) || void log.warn(`model "${id}": no clip "${clip}" for "${role}"`))
         roles = { ...lender?.clips, ...Object.fromEntries(own) }
       }
-      const moves = k.moves ?? lender?.moves ?? {}
+      const moves = { ...lender?.moves, ...k.moves }
       const hits: Record<string, number> = {}
       const uppers = new Set<string>()
       const holding = k.hold ?? lender?.hold ?? {}

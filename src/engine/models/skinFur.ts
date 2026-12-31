@@ -77,7 +77,7 @@ export class SkinFur {
     }
     body.add(mesh)
     this.meshes.push(mesh)
-    this.at(0)
+    this.at(this.distance)
   }
 
   /** Once a frame: how far (blocks) it is from where the camera looks. */

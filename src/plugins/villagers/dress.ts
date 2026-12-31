@@ -8,7 +8,9 @@ export function dressOf(v: VillagerDef, outfitOf: (id: string) => OutfitDef | un
   const chosenId = outfitId ?? v.outfit
   const out = chosenId ? outfitOf(chosenId) : undefined
   if (v.skin && out?.parts.wrap) {
-    return { parts: {} as Record<string, string>, wear: { wrap: out.parts.wrap }, palette: { ...v.colors, ...out.colors }, prop: v.prop, skin: v.skin }
+    // (what is wrapped round one is no other outfit: what they carry in their own stays in the hand)
+    const prop = v.prop ?? (v.outfit ? outfitOf(v.outfit)?.prop : undefined)
+    return { parts: {} as Record<string, string>, wear: { wrap: out.parts.wrap }, palette: { ...v.colors, ...out.colors }, prop, skin: v.skin }
   }
   const swapped = !!outfitId && outfitId !== v.outfit
   // Start with neutral rig slots, apply species anatomy (tail, paws, talons, fur chest), then layer modular clothing items!

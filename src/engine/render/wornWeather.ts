@@ -1,6 +1,5 @@
 import type { Object3D, Vector2 } from 'three'
 import type { EngineConfig } from '../engineConfig'
-import type { Entity } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { SceneUniforms } from './SceneUniforms'
 
@@ -56,8 +55,8 @@ export class WornWeather {
   share = 1
   pace: WornPace = { snowOn: 40, snowOff: 15, wetOn: 10, dry: 45, indoors: 6 }
   private readonly sky: WornSky = { snowing: 0, raining: 0, covered: false, indoors: false }
-  /** By the entity, not by its view: that is made anew with other clothes. */
-  private readonly each = new WeakMap<Entity, Worn & { covered: boolean }>()
+  /** By whose it is, an entity and not its view: that is made anew with other clothes. */
+  private readonly each = new WeakMap<object, Worn & { covered: boolean }>()
 
   constructor(private readonly weather: Pick<SceneUniforms['weather'], 'uDryPlace' | 'uDryTop'>) {}
 
@@ -68,8 +67,8 @@ export class WornWeather {
     this.sky.raining = raining
   }
 
-  /** A character standing at (x, y, z). `look`: this frame it is seen what is above them (not every one: it takes a column of blocks). */
-  step(e: Entity, view: Object3D, x: number, y: number, z: number, dt: number, world: Pick<VoxelWorld, 'get' | 'height'>, look: boolean): void {
+  /** The character of `e` (an entity, or an object of a room) standing at (x, y, z). `look`: this frame it is seen what is above them (not every one: it takes a column of blocks). */
+  step(e: object, view: Object3D, x: number, y: number, z: number, dt: number, world: Pick<VoxelWorld, 'get' | 'height'>, look: boolean): void {
     const shown = view.userData.worn as Vector2 | undefined
     if (!shown) return
     const { sky } = this

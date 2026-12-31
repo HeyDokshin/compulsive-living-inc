@@ -11,10 +11,11 @@
  */
 import { chromium } from '@playwright/test'
 import { execSync } from 'node:child_process'
-import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ROWS, ROW_REACH, STEP, castRow } from './castRows.mjs'
+import { unknownNames } from './shotNames.mjs'
 
 function parseArgs(argv) {
   const opts = {
@@ -61,7 +62,14 @@ if (opts.layers && (!opts.living || opts.without === 'clouds')) throw new Error(
 if (opts.cloudOffset !== undefined && (!opts.living || !Number.isFinite(opts.cloudOffset))) throw new Error('--cloud-offset requires --living and a number')
 if (opts.dpr !== undefined && !(opts.dpr > 0 && opts.dpr <= 3)) throw new Error('Expected --dpr in (0, 3]')
 if ((opts.volume || opts.living) && opts.quality !== 'ultra') throw new Error('--volume and --living require --quality ultra')
+const strangers = unknownNames(opts.only ?? [], readFileSync(new URL(import.meta.url), 'utf8') + Object.keys(ROWS).map((name) => `'${name}'`))
+if (strangers.length) {
+  console.error(`[shots] no such pictures: ${strangers.join(', ')} (their names are in tools/shots.mjs and tools/castRows.mjs)`)
+  process.exit(1)
+}
 const want = (name) => !opts.only || opts.only.has(name)
+/** A scene of which several pictures are taken, one after another: any of their names brings them all. */
+const wantAny = (name, more) => [name, ...more.map((end) => `${name}-${end}`)].some(want)
 const outDir = resolve(opts.out)
 mkdirSync(outDir, { recursive: true })
 
@@ -78,9 +86,10 @@ const url =
   (opts.without ? '&' + opts.without + '=0' : '') +
   (opts.layers ? '&clouds=layers' : '')
 
+// (of the build in the repository: another one was made of who knows what)
 let commit = 'unknown'
 try {
-  commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+  if (opts.dist === 'dist/index.html') commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
 } catch {
   // ignore
 }
@@ -383,11 +392,14 @@ try {
         )
       })
       // for the rows of characters: grass on one level, with nothing on it, as far as the longest row reaches to any side
+      const clearAt = (x, z, y) => around(x, z, rowReach, (a, b) => w.surfaceY(a, b) === y && free(a, b))
       const lawn = best((x, z) => {
         const y = w.surfaceY(x, z)
-        return around(x, z, rowReach, (a, b) => w.surfaceY(a, b) === y && free(a, b)) - far(x, z, stage) * 0.05
+        return clearAt(x, z, y) - far(x, z, stage) * 0.05
       })
       lawn.y = w.surfaceY(Math.floor(lawn.x), Math.floor(lawn.z))
+      // (the best there is may still have something on it)
+      lawn.taken = (2 * rowReach + 1) ** 2 - clearAt(Math.floor(lawn.x), Math.floor(lawn.z), lawn.y)
       const river = best((x, z) => {
         const d = far(x, z, museum)
         return d > 60
@@ -629,6 +641,19 @@ try {
       return [id, path, was]
     })
 
+  /** No ants underfoot and no butterfly over a face: those about go when the hero is far off, and none come. Gives back what `tune` does. */
+  async function sendBugsOff(from) {
+    const way = (p) => Math.hypot(p.x - from.x, p.z - from.z)
+    const aside = [spots.house, spots.museum, spots.forest, spots.shore].reduce((a, b) => (way(b) > way(a) ? b : a))
+    const before = await page.evaluate(tune, [['bugs', 'maxBugs', 0]])
+    await page.evaluate(async ({ x, z }) => {
+      const g = globalThis.game
+      Object.assign([...g.entities.world.with('player', 'transform')][0].transform, { x, y: g.world.surfaceY(Math.floor(x), Math.floor(z)), z })
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    }, aside)
+    return before
+  }
+
   /** A row of characters across the picture, facing the camera (tools/castRows.mjs). */
   async function snapCast(name, { cast, hour, month, yaw, weather = 'clear', lamp = false }) {
     const known = await page.evaluate(() => ({
@@ -638,11 +663,13 @@ try {
     const { figures, missing } = castRow(cast, new Set(known.skins), known.guests)
     if (missing.length) console.warn(`[shots] ${name}: no skinned body yet, left out: ${missing.join(', ')}`)
     if (missing.length === cast.length) return
+    if (spots.lawn.taken) console.warn(`[shots] ${name}: no clear lawn on this island: ${spots.lawn.taken} cells round the row are not level grass`)
     console.log(`[shots] capturing ${name}: ${figures.map((f) => (f.skin ? f.id : `${f.id} (voxels)`)).join(' ')}`)
     // (24 blocks are as high as the picture at zoom 1; a lamp takes a place at the end of the row)
     const zoom = Math.min(9, (24 * (opts.width / opts.height)) / ((figures.length - 1 + (lamp ? 1 : 0)) * STEP + 1.4))
     // nothing in front of them: no fair on the plaza beside them (its guest would stand in the row, its lamps light it: the
     // calendar goes by today's date), no tall wildflowers, no breath over the noses, and nothing left of the last weather
+    const bugs = await sendBugsOff(spots.lawn)
     const before = await page.evaluate(tune, [
       ['events', 'force', 'none'],
       ['meadow', 'blooms.per', 0],
@@ -703,7 +730,7 @@ try {
       globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e))
       globalThis.game.renderer.iso.cut(false, 0.05)
     })
-    await page.evaluate(tune, before)
+    await page.evaluate(tune, [...before, ...bugs])
   }
 
   if (opts.only) {
@@ -856,6 +883,7 @@ try {
       await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
     }
     // a figure close up under a low and a high sun: morning, noon, evening and night: how the sun shades it and what it shadows on itself
+    const bugs = [...opts.only].some((name) => name.startsWith('figure-')) ? await sendBugsOff(spots.stage) : []
     for (const [name, hour] of [
       ['figure-morning', '08:30'],
       ['figure-noon', '12:30'],
@@ -870,6 +898,7 @@ try {
       ['figure-noon-side', 60, '12:30'],
     ])
       if (want(name)) await snap(name, { pos: spots.stage, hour, month: 6, zoom: 15, view: [yaw, 18, 0, 0.8, 0], wait: 3000 })
+    await page.evaluate(tune, bugs)
     // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
     if (['memory-work-0', 'memory-work-1'].some(want)) {
       const at = { pos: spots.tree, hour: '13:00', month: 6, zoom: 4.6, wait: 2500 }
@@ -1243,7 +1272,7 @@ try {
   // Тоша's shop: the whole room, then as it is played (default zoom, HUD), then grown to its last level
   // the mentors at their tools: mid-cycle, with the hero near, and in a talk (the tool let go)
   for (const trade of ['kiln', 'loom', 'grove']) {
-    if (!want(`craft-${trade}`)) continue
+    if (!wantAny(`craft-${trade}`, ['room', 'later', 'side', 'near', 'talk'])) continue
     console.log(`[shots] capturing craft-${trade}`)
     const room = `workshops:${trade}`
     await cmd('weather clear')
@@ -1321,7 +1350,7 @@ try {
     })
     await settle(1200)
   }
-  if (want('11-interior-shop')) {
+  if (wantAny('11-interior-shop', ['hud', 'night', 'night-hud', 'l3', 'l5', 'l5-night'])) {
     console.log('[shots] capturing 11-interior-shop')
     const meta = { scene: 'shop:room', hour: '15:30', month: 5, weather: 'clear' }
     await cmd('weather clear')
@@ -1413,6 +1442,7 @@ try {
   }
 
   const manifest = {
+    dist: opts.dist,
     commit,
     generatedAt: new Date().toISOString(),
     quality: opts.quality,
@@ -1424,6 +1454,11 @@ try {
   }
   writeFileSync(resolve(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2))
   console.log(`Saved ${manifestShots.length} shots and manifest.json to ${outDir}`)
+  const passed = [...(opts.only ?? [])].filter((name) => !manifestShots.some((s) => s.name === name))
+  if (passed.length) {
+    console.error(`[shots] asked for, but not taken: ${passed.join(', ')}`)
+    process.exitCode = 1
+  }
 } finally {
   await browser.close()
 }

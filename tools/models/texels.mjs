@@ -127,7 +127,8 @@ function offMark({ x: mx, y: my, rx, ry, z: mz, rz = 1 }, x, y, z) {
 }
 
 /**
- * Paint over what is inside `marks`: with the colors around it (`flat` null) or with one (a relief laid flat).
+ * Paint over what is inside `marks`: with the colors around it (`flat` null) or with one (a relief laid flat). Marks side
+ * by side are one: none takes the colors of what another paints over.
  * @param {Picture} picture
  * @param {any} places from `placesOf`
  * @param {readonly Mark[]} marks
@@ -143,7 +144,8 @@ export function paintOver({ data }, places, marks, flat) {
       const [x, y, z] = [places[i * 3], places[i * 3 + 1], places[i * 3 + 2]]
       const r = offMark(mark, x, y, z)
       if (r < 1) inside.push(i)
-      else if (r < 1.25) around.push({ x, y, z: mark.z === undefined ? 0 : z, c: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] })
+      else if (r < 1.25 && !marks.some((other) => offMark(other, x, y, z) < 1))
+        around.push({ x, y, z: mark.z === undefined ? 0 : z, c: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] })
     }
     const step = Math.max(1, Math.floor(around.length / 400))
     const ring = around.filter((_, k) => k % step === 0)

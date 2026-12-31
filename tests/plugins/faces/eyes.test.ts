@@ -25,6 +25,12 @@ describe('eyes of skinned characters', () => {
     expect(play(aim(), 1).last.shut).toBeCloseTo(0)
   })
 
+  it('are calm as a portrait is: the same small smile', () => {
+    const { last } = play(aim(), 1)
+    expect(restingEyes().curve).toBeGreaterThan(0.3)
+    expect(last).toEqual(restingEyes())
+  })
+
   it('close into arcs when happy, and open again after', () => {
     const { last, held } = play(aim({ expr: 'happy' }), 1)
     expect(last.shut).toBeCloseTo(1, 1)

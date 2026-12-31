@@ -501,8 +501,6 @@ export default definePlugin({
     api.createRegistry<DialogueDef>('museum:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }))
     let met = false
     api.save.register<{ met: boolean }>({ version: 1, save: () => ({ met }), load: (d) => void (met = d.met) }, 'curator')
-    // talking to Mira is a close-up of the two of you
-    api.services.find('cutscene:talk')?.conversation('museum:desk', () => hall.curator())
     const enterHall = (actor: Entity, hallId: string) => {
       const at = hall.entrance(hallId)
       if (!at) return

@@ -198,13 +198,13 @@ it("Koritsa's apron and shirt are cloth where their colours run together at the 
     expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
 })
 
-it("Runa's curls and sweater are wool, her apron and its splashes are cloth, and only her face, ears and hands grow fur", () => {
+it("Runa's sweater is wool, her apron and its splashes are cloth, and her curls, tail, face, ears and hands grow fur", () => {
   const runa = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/workshops/models.json5').find((m) => m.id === 'workshops:runa')!
   const find = kindFinder(runa.skinned!.surfaces)
   // (colours read from the file)
   for (const [r, g, b, y, x, kind] of [
-    [228, 215, 184, 1.7, 0.1, WOOL],
-    [227, 214, 184, 0.6, 0.02, WOOL],
+    [228, 215, 184, 1.7, 0.1, FUR],
+    [227, 214, 184, 0.6, 0.02, FUR],
     [223, 187, 155, 1.35, 0.05, FUR],
     [218, 182, 151, 1.42, 0.55, FUR],
     [212, 177, 147, 0.95, 0.75, FUR],
@@ -278,6 +278,23 @@ describe('thin places, which the sun shines through', () => {
     const [ear, tangerine] = thinAt(softOf('onboarding', 'onboarding:kapa'), [-0.25, 1.81, 0], [0.33, 1.9, -0.002])
     expect(ear).toBeGreaterThan(0.7)
     expect(tangerine).toBe(0)
+  })
+
+  it('are not what is over an ear: cloth, wool, leather, metal; the fur and the skin of it are', () => {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(Array.from({ length: 7 }, () => [0.317, 1.899, 0.12]).flat()), 3))
+    const [a, b] = [new Uint8Array(28), new Uint8Array(28)]
+    ;[WOOL, CLOTH, LEATHER, METAL, SKIN, FUR].forEach((kind, i) => ((kind < 4 ? a : b)[i * 4 + (kind & 3)] = 255))
+    // (half a hood, half an ear)
+    a[24] = b[24] = 128
+    g.setAttribute('kindA', new BufferAttribute(a, 4, true))
+    g.setAttribute('kindB', new BufferAttribute(b, 4, true))
+    setThin(g, softOf('events', 'events:bruno'))
+    const thin = [...g.getAttribute('thin').array]
+    expect(thin.slice(0, 4)).toEqual([0, 0, 0, 0])
+    expect(thin[4]).toBeGreaterThan(0.7)
+    expect(thin[5]).toBe(thin[4])
+    expect(thin[6]).toBeCloseTo(thin[4]! / 2, 1)
   })
 
   it('are none in a character without soft parts, and the attribute is there all the same', () => {

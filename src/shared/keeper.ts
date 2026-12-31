@@ -6,11 +6,12 @@ type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 
 export interface Keeper {
   obj: Obj
-  /** What it plays, for what else its room asks of it; null: it is the voxel rig. */
-  moves: ReturnType<PluginApi['render']['models']['skinned']>
+  /** What it plays now (another when the graphics change: ask every frame), for what else its room asks of it; null: it is the voxel rig. */
+  readonly moves: ReturnType<PluginApi['render']['models']['skinned']>
   /**
-   * Breathes, walks as far as it was moved since last time, nods now and then while talking and finds something to do while
-   * not, unless it is `busy` with something of its own. Glad when a talk begins: whoever has a tail wags it.
+   * Walks as far as it was moved since last time, nods now and then while talking and finds something to do while not,
+   * unless it is `busy` with something of its own. Glad when a talk begins: whoever has a tail wags it. What everyone does
+   * is everyone's (`characters:pose`), and the engine draws it as it draws who is no thing of a room (`views.place`).
    */
   update(dt: number, talking: boolean, busy?: boolean): void
   remove(): void
@@ -32,11 +33,15 @@ export interface KeeperLook {
 
 /** Moved further than this in a frame (blocks), the keeper was put there. */
 const PUT = 0.6
+/** The round shadow under it, as under everybody: how dark, and how wide with no skinned character to measure (blocks). */
+const SHADE = 0.3
+const WIDE = 0.34
 
 export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
   const obj = api.render.models.rig(look.ref, { skin: look.skin })
-  const moves = api.render.models.skinned(obj)
-  if (!moves) obj.scale.setScalar(look.rigScale)
+  const now = () => api.render.models.skinned(obj)
+  if (!now()) obj.scale.setScalar(look.rigScale)
+  const leave = api.render.views.place(obj, { radius: api.render.models.breadth({ skin: look.skin })?.side ?? WIDE, opacity: SHADE })
   const pose = api.services.find('characters:pose')
   pose?.habits(obj, look.habits ?? null)
   let x = NaN
@@ -48,18 +53,21 @@ export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
   let met = false
   return {
     obj,
-    moves,
+    get moves() {
+      return now()
+    },
     update(dt, talking, busy = false) {
       time += dt
       const far = Math.hypot(obj.position.x - x, obj.position.z - z)
       x = obj.position.x
       z = obj.position.z
-      const now = dt > 0 && far < PUT ? far / dt : 0
-      pace += (now - pace) * Math.min(1, dt * 12)
+      const speed = dt > 0 && far < PUT ? far / dt : 0
+      pace += (speed - pace) * Math.min(1, dt * 12)
+      const moves = now()
       if (moves) {
         const going = pace > 0.05
         moves.gait(going ? pace / look.pace : 0, going ? pace : undefined)
-        pose?.idle(obj, moves, !going && !talking && !busy, dt)
+        pose?.placed(obj, moves, !going && !talking && !busy, dt)
         // (`talking` may stop with every line; the talk goes on)
         const meets = api.services.find('cutscene:talk')?.with(obj) ?? talking
         if (meets && !met) moves.glad(1)
@@ -69,7 +77,6 @@ export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
           nodIn = look.nodEvery * (0.7 + Math.random() * 0.6)
           moves.once('nod')
         }
-        moves.update(dt)
         return
       }
       const body = obj.getObjectByName('body')
@@ -80,9 +87,6 @@ export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
         head.rotation.z = talking ? 0 : Math.sin(time * 0.6) * 0.1
       }
     },
-    remove() {
-      obj.removeFromParent()
-      moves?.dispose()
-    },
+    remove: leave,
   }
 }

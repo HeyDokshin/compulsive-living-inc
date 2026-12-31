@@ -74,9 +74,12 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
         draw.add(obj)
         return obj
       },
+      camera: { shotWeight: 0 },
+      views: { place: (obj: THREE.Object3D) => () => obj.removeFromParent() },
       models: {
         voxel: (name: string, opts: object) => Object.assign(new THREE.Group(), { name, userData: opts }),
         skinned: () => null,
+        breadth: () => null,
         rig: (name: string) => {
           const rig = Object.assign(new THREE.Group(), { name })
           const inner = new THREE.Group()

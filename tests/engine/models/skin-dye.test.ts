@@ -11,12 +11,9 @@ import { disposeView } from '../../../src/engine/render/disposeView'
 import { EntityRenderer } from '../../../src/engine/render/EntityRenderer'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { createSkinFace } from '../../../src/engine/render/skinFace'
-import { repoJson5 } from '../../helpers/content'
 
 type Skinned = NonNullable<ModelDef['skinned']>
 const skinnedOf = (skinned: object): Skinned => ModelDefSchema.parse({ id: 'a:b', skinned }).skinned!
-const real = (pack: string, id: string) =>
-  skinnedOf(repoJson5<{ id: string; skinned?: object }[]>(`content/${pack}/models.json5`).find((m) => m.id === id)!.skinned!)
 /** How far apart two colours look (OKLab, in hundredths: about what one step is to the eye). */
 const apart = (a: Rgb, b: Rgb) => Math.hypot(...toLab(a).map((v, i) => v - toLab(b)[i]!)) * 100
 const lightness = (c: Rgb) => toLab(c)[0]
@@ -75,6 +72,23 @@ describe('whom a dye reaches', () => {
     expect(dyeSpot(CAT, white, light, 0, 1.2, 0)).toBe(light)
   })
 
+  it('a cloth nobody dyes, near the colour of the fur and as high up, stays: it is a surface of its own', () => {
+    const scarf = skinnedOf({
+      surfaces: [
+        { color: '#cda171', is: 'fur', dye: 's' },
+        { color: '#c08a5c', is: 'wool' },
+      ],
+    })
+    const cloth = rgbOf('#c08a5c')
+    const rules = dyeRules(scarf, { s: '#30303a' })
+    expect(apart(cloth, rgbOf('#cda171'))).toBeLessThan(12)
+    expect(dyeSpot(scarf, rules, cloth, 0, 1.2, 0)).toBe(cloth)
+    // (the lighter and the darker of its threads too, not the one colour alone)
+    for (const k of [0.94, 1.03]) expect(apart(dyeSpot(scarf, rules, cloth.map((v) => v * k) as unknown as Rgb, 0, 1.2, 0), cloth)).toBeLessThan(6)
+    // …and were it not one, it would go with the fur
+    expect(apart(dyeSpot({ ...scarf, surfaces: scarf.surfaces!.slice(0, 1) }, rules, cloth, 0, 1.2, 0), cloth)).toBeGreaterThan(20)
+  })
+
   it('half of the way from one colour of the fur to another is half of the dye: no edge comes into a soft passage', () => {
     const dark = dyeRules(CAT, { s: '#30303a' })
     const [a, b] = [rgbOf('#cda171'), rgbOf('#e9e2d6')]
@@ -86,24 +100,19 @@ describe('whom a dye reaches', () => {
   it('the lids and the lips go with the fur, the drawn eyes have a colour of their own', () => {
     const face = dyedFace(CAT, white, { s: '#f2efe9', e: '#3a7a4a' })
     const round = dyeSpot(CAT, white, rgbOf('#cda171'), 0.1, 1.36, 0.1)
-    expect(apart(rgbOf(face.eyes!.lid), round)).toBeLessThan(5)
+    expect(apart(rgbOf(face.eyes!.lid!), round)).toBeLessThan(5)
     expect(apart(rgbOf(face.mouth!.lip!), round)).toBeLessThan(5)
     expect(face.eyes!.color).toBe('#3a7a4a')
     expect(dyedFace(CAT, [], undefined)).toEqual(CAT)
   })
 
-  it('Zefirka: her dyed lids are no less like the fur round her eyes than they were', () => {
-    const def = real('villagers', 'villagers:zefirka')
-    const [x, y] = def.eyes!.left
-    // (the mean of her picture round the eyes)
-    const round = rgbOf('#ede8dc')
-    const was = apart(rgbOf(def.eyes!.lid), round)
-    for (const palette of [{ s: '#f4f2ee', S: '#c9cdd4' }, { s: '#4a4d58', S: '#8d909a' }, { s: '#4a4d58' }] as Record<string, string>[]) {
-      const rules = dyeRules(def, palette)
-      expect(apart(rgbOf(dyedFace(def, rules, palette).eyes!.lid), dyeSpot(def, rules, round, x, y, 0.2)), JSON.stringify(palette)).toBeLessThan(
-        Math.max(5, was + 0.5),
-      )
-    }
+  it('lids without a colour of their own stay so: they are of the dyed picture under them; an iris takes the colour of the eyes', () => {
+    const { lid, ...eyes } = CAT.eyes!
+    expect(lid).toBeDefined()
+    const face = dyedFace({ ...CAT, eyes: { ...eyes, iris: '#8a2a2a' } }, white, { s: '#f2efe9', e: '#3a7a4a' })
+    expect(face.eyes!.lid).toBeUndefined()
+    expect(face.eyes!.iris).toBe('#3a7a4a')
+    expect(face.eyes!.color).toBe(eyes.color)
   })
 
   it('a blush stays a blush on skin of another colour, and cloth is all of one hue', () => {

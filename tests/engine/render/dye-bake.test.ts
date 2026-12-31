@@ -88,6 +88,30 @@ it('a graphics card that lost its memory gets every picture there still is again
   expect(drawn).toHaveLength(2)
 })
 
+it('what the lost card had is let go of with it, not from the new one, and the file’s picture others are drawn with stays there', () => {
+  const [shown, unused] = [picture(), picture()]
+  const onCard = [shown]
+  const { bake, canvas, drawn } = card(onCard)
+  const freed: unknown[] = []
+  const dyed = [shown, unused].map((map) => {
+    map.addEventListener('dispose', () => void freed.push(map))
+    const { texture, dispose } = bake.dye(new BufferGeometry(), map, DEF, RULES)
+    texture.renderTarget!.addEventListener('dispose', () => void freed.push(texture))
+    return { texture, dispose }
+  })
+  freed.length = drawn.length = 0
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  expect(freed).toEqual(dyed.map((d) => d.texture))
+  // (three begins anew: it knows of nothing that is on the card, `shown` too)
+  freed.length = onCard.length = 0
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  expect(drawn.filter((_, i) => i % 2).map((d) => d.into!.texture)).toEqual(dyed.map((d) => d.texture))
+  expect(freed).toEqual([unused])
+  bake.dispose()
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  expect(freed).toEqual([unused])
+})
+
 it('the file’s own picture leaves the card again if nobody was drawn with it', () => {
   const [shown, unused] = [picture(), picture()]
   const { bake } = card([shown])

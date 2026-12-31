@@ -6,7 +6,7 @@ import { clock, having, headlessIsland, reload, service } from '../helpers/headl
 
 afterEach(() => void vi.useRealTimers())
 
-it('neighbours, a guest of the fair and Mira', async () => {
+it('neighbours, a guest of the fair, Mira, Kapa and Osya', async () => {
   clock(2026, 5, 1) // (a day of beetles, with Bruno on the plaza)
   const g = await headlessIsland()
   const told = new Map<Entity, Habits | null>()
@@ -34,7 +34,7 @@ it('neighbours, a guest of the fair and Mira', async () => {
 
   const people = service(g, 'visitors:people')
   expect(told.get(people.put('mira', { x: 5, y: 5, z: 5, rotY: 0 })!)!.tempo).toBeLessThan(1)
-  expect(told.get(people.put('kapa', { x: 6, y: 5, z: 5, rotY: 0 })!)).toBeNull()
+  for (const [i, id] of ['kapa', 'osya'].entries()) expect(told.get(people.put(id, { x: 6 + i, y: 5, z: 5, rotY: 0 })!)?.moves, id).toBeTruthy()
 
   // a tourist is a neighbour who may yet be one: of a character too
   const tourist = g.entities.spawn({ transform: { x: 5, y: 5, z: 5, rotY: 0 }, tourist: { id: 'villagers:bublik' } } as never)

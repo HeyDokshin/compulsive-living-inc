@@ -1,9 +1,9 @@
 import { BufferAttribute, type BufferGeometry, type Texture } from 'three'
 import type { ModelDef } from './defs'
-import { sides, softShare, type SoftPart } from './softParts'
+import { sides, softShare, type SoftPart } from './softParts.ts'
 
 /** What a skinned character is made of, in the order its material reads them (`render/skinSurface.ts`). */
-const KINDS = ['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss'] as const
+export const KINDS = ['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss'] as const
 const LAST_BARE = KINDS.indexOf('hair')
 
 export type Surfaces = NonNullable<NonNullable<ModelDef['skinned']>['surfaces']>
@@ -92,12 +92,15 @@ export function setKinds(geometry: BufferGeometry, picture: Texture | null, surf
 /** The bone of the head, on which a pair of soft parts is a pair of ears. */
 const HEAD = 'spine005'
 
-/** Tell the vertices how thin it is there (`thin`, 0…1): the sun behind shines through ears (`earGlow` in `render/skinLight.ts`). */
+/** Tell the vertices how thin it is there (`thin`, 0…1): the sun behind shines through ears (`earGlow` in `render/skinLight.ts`), and not through a hood or an earring on them (by the kinds, so after `setKinds`). */
 export function setThin(geometry: BufferGeometry, soft: readonly SoftPart[]): void {
   const at = geometry.getAttribute('position')
   const thin = new Float32Array(at?.count ?? 0)
   for (const part of soft.filter((p) => p.thin ?? (p.mirror && p.bone === HEAD)).flatMap(sides))
     for (let i = 0; i < thin.length; i++) thin[i] = Math.max(thin[i]!, softShare(part, at!.getX(i), at!.getY(i), at!.getZ(i)))
+  const [a, b] = [geometry.getAttribute('kindA'), geometry.getAttribute('kindB')]
+  // (wool; cloth, leather, metal)
+  if (a && b) for (let i = 0; i < thin.length; i++) thin[i]! *= Math.max(0, 1 - a.getW(i) - b.getX(i) - b.getY(i) - b.getZ(i))
   geometry.setAttribute('thin', new BufferAttribute(thin, 1))
 }
 

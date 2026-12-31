@@ -2,6 +2,7 @@ import { t, locale, type Finish, type PluginApi, type Services, type Signal } fr
 import { wallColumn } from '@shared/roomWalls'
 import type { Album, Trade } from './progress'
 import { CRAFTS } from './craft'
+import { clearForeground, showAll, type Bench, type Cut } from './foreground'
 import type { Settings } from './index'
 import { setMentor, type Doing, type Mentor } from './mentor'
 export const hall = 'workshops:hall'
@@ -97,6 +98,8 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
   const stands = new Map<number, Stand>()
   let shell: ReturnType<Services['rooms:kit']['build']> | undefined
   let mentor: Mentor | undefined
+  /** The benches of the workshop, with what stands on them. */
+  const benches: Bench[] = []
   let elapsed = 0
   let artisan: Stand | undefined
   const doing: Doing = { talking: false, near: null, working: false, facing: 0 }
@@ -107,6 +110,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     artisan = undefined
     group.clear()
     stands.clear()
+    benches.length = 0
   }
   const clear = () => {
     shell?.dispose()
@@ -165,6 +169,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       obj.position.set(ox + s.x + 0.5, floor + 1, oz + s.z + 0.5)
       if (active === hall || s.desk) obj.scale.setScalar(0.62)
       group.add(obj)
+      if (active !== hall) benches.push({ x: obj.position.x, z: obj.position.z, thing: obj })
     }
   }
   const build = () => {
@@ -286,6 +291,8 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     doing.working = !talking && !delta && position.x === workX()
     doing.facing = dir ? (dir * Math.PI) / 2 : near ? Math.atan2(dx, dz) : at.x === 5 ? -Math.PI / 2 : at.x === WORK_END ? Math.PI / 2 : 0
     m.update(dt, doing)
+    // (not before the camera has let go of them: till then it still cuts through what is nearest to it)
+    if (!talking && api.render.camera.shotWeight === 0) showAll(benches)
   }
   api.systems.add({
     id: 'workshopDoor',
@@ -300,5 +307,6 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       if (Math.floor(p.transform.x) === ox + door && Math.floor(p.transform.z) === oz + 15) api.interiors.exit(p)
     },
   })
-  return () => (mentor ? { room: active, mentor: mentor.obj } : null)
+  const before = (shot: Cut) => clearForeground(shot, benches, floor)
+  return () => (mentor ? { room: active, mentor: mentor.obj, before } : null)
 }

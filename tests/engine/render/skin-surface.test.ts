@@ -59,7 +59,7 @@ describe("a skinned character's surface", () => {
     for (const knob of ['uRimSun', 'uRimLamp', 'uFillFeet', 'uFillDark'] as const) expect(shader.uniforms[knob]).toBe(uniforms.plush[knob])
     const light = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#include <lights_fragment_end>'))
     expect(light).toContain('outgoingLight += rim * skinEdgeKept(')
-    expect(light).toContain('skinFillAt(vBindAt.y, uFillFeet)')
+    expect(light).toContain('skinFillAt(vBindAt.y, uFillFeet, uMouth.y)')
     // (nearly black things' own share of it, worked out once: for the light and for the most an edge may be)
     expect(light.match(/skinFillDark\(/g)).toHaveLength(1)
     expect(light).toContain('LUMA), full, uFillDark)')
@@ -112,18 +112,20 @@ describe("a skinned character's surface", () => {
     expect(shader.uniforms.uThingSnowColor).toBe(uniforms.weather.uThingSnowColor)
     const { fragmentShader } = shader
     const snow = fragmentShader.slice(fragmentShader.indexOf('if (uWorn.x > 0.0'), fragmentShader.indexOf('#include <lights_fragment_begin>'))
-    expect(snow).toContain('smoothstep(0.45, 0.8, inverseTransformDirection(formN, viewMatrix).y)')
+    expect(snow).toContain('snowed = wornLies(formN)')
+    expect(fragmentShader).toContain('smoothstep(0.45, 0.8, inverseTransformDirection(form, viewMatrix).y)')
     for (const place of ['uEyeR', 'uEyeL', 'uMouth']) expect(snow).toContain(`vBindAt.xy - ${place}.xy`)
     // thinner on a slope by tearing, not by showing what is under it
-    expect(snow).toMatch(/snowed = smoothstep\(late - 0\.1, late \+ 0\.1, snowed \* uWorn\.x\)/)
+    expect(snow).toContain('snowed = wornTorn(vBindAt, snowed)')
+    expect(fragmentShader).toMatch(/smoothstep\(late - 0\.1, late \+ 0\.1, lies \* uWorn\.x\)/)
     // before the light, so that it is lit like everything else
-    expect(snow).toContain('uThingSnowColor')
+    expect(snow).toContain('wornWhite(diffuseColor.rgb, snowed)')
     mat.dispose()
   })
 
-  it('wet, its fur and clothes are darker, its skin and leather shine', () => {
+  it('wet, its fur and clothes are darker, its skin and leather shine; the eyes and the mouth the game draws stay as they are', () => {
     const { mat, shader } = compile(new MeshStandardMaterial())
-    expect(shader.fragmentShader).toContain('1.0 - 0.25 * uWorn.y * clamp(kindA.y + kindA.z + kindA.w + kindB.x, 0.0, 1.0)')
+    expect(shader.fragmentShader).toContain('1.0 - 0.25 * uWorn.y * clamp(kindA.y + kindA.z + kindA.w + kindB.x, 0.0, 1.0) * (1.0 - laidFlat)')
     expect(shader.fragmentShader).toContain('gloss += 0.35 * uWorn.y * clamp(kindA.x + kindB.y, 0.0, 1.0)')
     mat.dispose()
   })
@@ -174,5 +176,44 @@ describe('the eyes', () => {
     expect(face.uniforms.uMouth.value.w).toBe(0.7)
     expect(face.uniforms.uMouthShape.value.toArray()).toEqual([-0.4, 1, 0, 0])
     expect(face.uniforms.uBrow.value.toArray()).toEqual([0.8, -0.3])
+  })
+
+  it('are plain beads with lids of a colour, or have an iris, lashes, and lids of what the picture has there', () => {
+    const plain = createSkinFace(skinned({ eyes: EYES })).uniforms
+    expect([plain.uEyeIris.value.w, plain.uEyeBare.value, plain.uEyeLashes.value]).toEqual([0, 0, 0])
+    const { lid: _, ...bare } = EYES
+    const own = createSkinFace(skinned({ eyes: { ...bare, drawn: true, iris: '#ff0000', pupil: 0.5, lashes: 3 } })).uniforms
+    expect(own.uEyeIris.value.toArray()).toEqual([1, 0, 0, 0.5])
+    expect([own.uEyeBare.value, own.uEyeLashes.value]).toEqual([1, 3])
+  })
+
+  it('have brows where the model says, and drawn ones where the picture has none', () => {
+    const usual = createSkinFace(skinned({ eyes: EYES })).uniforms
+    expect(usual.uBrowAt.value.toArray()).toEqual([0.095, 0.052])
+    expect(usual.uBrowColor.value.w).toBe(0)
+    const own = createSkinFace(skinned({ eyes: { ...EYES, brow: { over: 0.16, color: '#ffffff' } } })).uniforms
+    expect(own.uBrowAt.value.toArray()).toEqual([0.16, 0.052])
+    expect(own.uBrowColor.value.toArray()).toEqual([1, 1, 1, 1])
+  })
+})
+
+describe('a mouth in the shape of the head (a beak)', () => {
+  const face = createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.05, bends: { wide: 0.2, by: 0.04 } } }))
+  const up = (curve?: number) => {
+    face.pose({ ...restingEyes(), ...(curve === undefined ? {} : { curve }) })
+    return face.uniforms.uMouthBend.value.y
+  }
+
+  it('is as the file has it while calm, goes up at its ends in a smile and down in sadness', () => {
+    expect(up()).toBe(0)
+    expect(up(1)).toBeGreaterThan(0.01)
+    expect(up(-0.85)).toBeLessThan(-0.04)
+    expect(face.uniforms.uMouthBend.value.x).toBe(0.2)
+  })
+
+  it('no other mouth is bent', () => {
+    const plain = createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.05 } }))
+    plain.pose({ ...restingEyes(), curve: -1 })
+    expect(plain.uniforms.uMouthBend.value.y).toBeCloseTo(0)
   })
 })

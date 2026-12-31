@@ -7,11 +7,11 @@ import type { BlobBatch } from './Batches'
 /** A sole this high over the ground (blocks) shades it no more. */
 const GONE = 0.25
 /** The full sun takes this share of it: there the real shadow lies. */
-const SUN_TAKES = 0.6
-/** The sun of the day cycle (`light.keys`) that casts no shadow to speak of (the moon, an overcast sky), and that of a clear day. */
+const SUN_TAKES = 0.3
+/** The light of the day cycle (`light.keys`) whose shadows are faint (the moon and the dusk have theirs too), and that of a clear day. */
 const DIM = 0.6
 const CLEAR = 1.7
-/** What is left of the wide round shade under one whose feet have their own. */
+/** What is left of the wide round shade under one who stands on both feet: they have their own. */
 const WIDE = 0.4
 /** Too faint to be drawn. */
 const FAINT = 0.004
@@ -29,13 +29,13 @@ export class FootShades {
   /** How sunny it is (0…1; set by the Renderer). */
   sun = 0
 
-  /** Shades the ground under the feet, which they have `sunk` into (snow; blocks); returns the share of the wide round shade that is left. */
+  /** Shades the ground under the feet, which they have `sunk` into (snow; blocks); returns the share of the wide round shade that is left: the more, the less they press. */
   draw(blobs: BlobBatch, anim: SkinnedAnim | undefined, sunk: number): number {
     const soles = anim?.soles
     if (!soles || this.strength <= 0) return 1
     this.one(blobs, soles[0], sunk)
     this.one(blobs, soles[1], sunk)
-    return 1 - (1 - WIDE) * anim.footed
+    return 1 - ((1 - WIDE) * (soles[0].press + soles[1].press)) / 2
   }
 
   private one(blobs: BlobBatch, spot: FootSpot, sunk: number): void {

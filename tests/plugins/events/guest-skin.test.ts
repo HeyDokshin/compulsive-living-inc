@@ -43,11 +43,11 @@ function fair(guest: { skin?: string; habits?: object } = {}, talk?: object) {
   const run = (id: string) => systems.find((s) => s.id === id)!.run({ dt: 0.1 })
   run('calendar')
   const bruno = [...g.entities].find((e) => e.guest)!
-  /** The player stands so far from the guest (blocks), and a frame goes by. */
+  /** The player stands so far from the guest (blocks), and a second goes by. */
   const player = g.player(1)
-  const stand = (dx: number, dz: number) => {
+  const stand = (dx: number, dz: number, frames = 10) => {
     Object.assign(player.transform!, { x: bruno.transform!.x + dx, y: STAND, z: bruno.transform!.z + dz })
-    run('guest')
+    for (let i = 0; i < frames; i++) run('guest')
   }
   return { bruno, player, stand, gazes, habits }
 }
@@ -86,6 +86,13 @@ describe('a guest of the fair', () => {
     expect(gazes.at(-1)![0]).toBe(bruno)
     expect(gazes.at(-1)![1]).toBeNull()
     expect(bruno.transform!.rotY).toBeCloseTo(Math.PI / 2) // stays as they were
+  })
+
+  it('turns to them, not in one frame', () => {
+    const { bruno, stand } = fair({ skin: 'events:bruno' })
+    stand(3, 0, 1)
+    expect(bruno.transform!.rotY).toBeGreaterThan(0.1)
+    expect(bruno.transform!.rotY).toBeLessThan(Math.PI / 4)
   })
 
   it('leaves the turning to the talk while theirs is open, and looks at the player while it is somebody else’s', () => {

@@ -330,6 +330,7 @@ export const ModelDefSchema = z.looseObject({
        * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
        * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only
        * the lids and the light over the picture's. `front`: the face lies in front of this z.
+       * A drawn eye is a dark bead of `color`, or, with an `iris`, that round a `pupil` (its share of the eye).
        */
       eyes: z
         .object({
@@ -339,8 +340,17 @@ export const ModelDefSchema = z.looseObject({
           size: z.tuple([z.number().positive(), z.number().positive()]),
           front: z.number().default(0.1),
           color: z.string().default('#2b1d17'),
-          /** Colour of the lids: the skin or fur around. */
-          lid: z.string(),
+          iris: z.string().optional(),
+          pupil: z.number().min(0.1).max(0.95).default(0.6),
+          /** Colour of the lids; without it they are of what the picture has under the drawn eyes, spots and borders too. */
+          lid: z.string().optional(),
+          /** So many lashes at the outer end of each eye (they go down with the lid; the picture has none there). */
+          lashes: z.number().int().min(0).max(4).default(0),
+          /**
+           * The brows: how far their middle is over that of the eye, half the height of what moves with them; with a
+           * `color` the game draws them (for a picture without any).
+           */
+          brow: z.object({ over: z.number().default(0.095), high: z.number().positive().default(0.052), color: z.string().optional() }).prefault({}),
           drawn: z.boolean().default(false),
           /** How bright the light in them is (0: the picture has its own). */
           spark: z.number().min(0).max(1).default(1),
@@ -360,6 +370,11 @@ export const ModelDefSchema = z.looseObject({
           lip: z.string().optional(),
           /** How much a drawn line goes up in the middle too, as a muzzle's does (0…1). */
           cat: z.number().min(0).max(1).default(0),
+          /**
+           * For a mouth that is in the shape of the head and not a line on it (a beak, a frog's), in place of `drawn`: half
+           * its width, and how far its ends go up and down with the mood. As it is in the file it is calm.
+           */
+          bends: z.object({ wide: z.number().positive(), by: z.number().positive() }).optional(),
         })
         .optional(),
       clips: z.record(z.string(), z.string()).default({}),

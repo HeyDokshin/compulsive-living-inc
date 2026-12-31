@@ -1,12 +1,11 @@
 /** The eyes and mouth of skinned characters: what each expression makes of them, and how they get there — pure, testable. */
-import type { EyePose } from '@sdk'
+import { restingEyes, type EyePose } from '@sdk'
 import type { Expression } from './mood'
 
 /** How a face rests in an expression (the look is added by whoever plays it). */
 type Rest = Omit<EyePose, 'lookX' | 'lookY' | 'talk'> & { readonly mouth: number; readonly up: number; readonly aside: number }
 
-/** Calm, one smiles a little with the lips shut. */
-const CALM: Rest = { shut: 0, smile: 0, wink: 0, slope: 0, wide: 0, brow: 0, mouth: 0, round: 0, curve: 0.55, up: 0, aside: 0 }
+const CALM: Rest = { ...restingEyes(), mouth: 0, up: 0, aside: 0 }
 const rest = (o: Partial<Rest>): Rest => ({ ...CALM, ...o })
 const RESTS: Record<Expression, Rest> = {
   neutral: CALM,

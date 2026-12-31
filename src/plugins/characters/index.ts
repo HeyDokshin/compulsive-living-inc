@@ -36,8 +36,11 @@ const LASTS: Record<BipedAction, number> = {
   climb: 0.7,
 }
 
+/** Someone's body in the picture. */
+type Seen = Readonly<{ visible: boolean; position: Point }>
 /** What a room puts there by itself (an object of the scene). */
-type Thing = Readonly<{ id: number }>
+type Thing = Readonly<{ id: number; visible: boolean; position: Point }>
+type Point = Readonly<{ x: number; y: number; z: number }>
 
 declare module '@sdk' {
   interface Services {
@@ -45,12 +48,16 @@ declare module '@sdk' {
     'characters:pose': {
       /** Someone sits (rows, writes, waves from the seat) until told otherwise: `null` stands them up. */
       set(e: Entity, pose: BipedPose | null): void
-      /** Whom or what their eyes follow (world; read every frame); null: nobody. */
-      gaze(e: Entity, at: Readonly<{ x: number; y: number; z: number }> | null): void
+      /** Whom or what their eyes follow (world; read every frame); null: nobody; without: as everyone's do, the player who is near. */
+      gaze(e: Entity | Thing, at?: Point | null): void
       /** What they do more or less than others with nothing to do; null: as everyone. */
       habits(e: Entity | Thing, habits: Habits | null): void
-      /** Every frame of a character that is a thing of a room and no entity: `still` when it has nothing to do. */
-      idle(thing: Thing, clips: SkinnedAnim, still: boolean, dt: number): void
+      /**
+       * Every frame of a character that is a thing of a room and no entity (`render.views.place`): it does what an entity
+       * does by itself. It looks at the player near by and is glad when they come up, the player looks at it, and `still`
+       * (with nothing to do) it finds something to do.
+       */
+      placed(thing: Thing, clips: SkinnedAnim, still: boolean, dt: number): void
     }
   }
   interface Components {
@@ -95,6 +102,8 @@ const Config = z.object({
   /** Someone is glad to see the player come this near (blocks; 0: never), the first time in so many seconds. */
   greetNear: z.number().min(0).max(12).default(2.5).meta({ label: 'glad to see one from (blocks)', step: 0.1 }),
   greetEvery: z.number().min(0).max(600).default(60).meta({ label: 'glad again after (s)', step: 5 }),
+  /** How often it is looked whether a wall is between the player and whoever they glance at (s). */
+  wallEvery: z.number().min(0).max(5).default(0.3).meta({ label: 'looks for a wall every (s)', step: 0.1 }),
   /** A tool that hits something: the move stands still so long (seconds) and the arms shake (degrees per unit of the tool's `recoil`). */
   hitStop: z.number().min(0).max(0.3).default(0.055).meta({ label: 'hit stop (s)', step: 0.005 }),
   hitShake: z.number().min(0).max(120).default(45).meta({ label: 'hit shake (°)', step: 1 }),
@@ -109,6 +118,14 @@ const Config = z.object({
     })
     .default({ legs: 1.45, reach: 1.1, pull: 0.6, strokes: 0.5, waveArm: 2.7 }),
 })
+
+/** One is seen by the top of the face, so high over the feet (blocks): over a counter, not over a wall… */
+const FACE = 1.15
+/** …and looked at no further off than this (`glanceToward`); the way there is felt in such steps. */
+const SEEN = 5
+const FEEL = 0.4
+/** What says it is higher than this is a house: furniture says so much whatever its height, and a trunk hides nobody. */
+const THING = 2
 
 interface Parts {
   legL?: PartRef
@@ -157,13 +174,18 @@ export default definePlugin({
     )
     const cache = new WeakMap<object, Parts>()
     const poses = new WeakMap<object, BipedPose>()
-    const gazes = new WeakMap<object, NonNullable<Parameters<SkinnedAnim['gaze']>[0]>>()
+    const gazes = new WeakMap<object, Point | null>()
     const habits = new WeakMap<object, Habits>()
     api.services.provide('characters:pose', {
       set: (e, pose) => void (pose ? poses.set(e, pose) : poses.delete(e)),
-      gaze: (e, at) => void (at ? gazes.set(e, at) : gazes.delete(e)),
+      gaze: (e, at) => void (at === undefined ? gazes.delete(e) : gazes.set(e, at)),
       habits: (e, own) => void (own ? habits.set(e, own) : habits.delete(e)),
-      idle: (thing, clips, still, dt) => idleAbout(thing, thing.id, clips, still && !api.control.locked && !api.ui.modalOpen.value, dt),
+      placed(thing, clips, still, dt) {
+        const focus = playerAt()
+        lookFrom(thing, clips, focus)
+        if (focus && thing.visible) meet(thing, thing, clips, focus)
+        idleAbout(thing, thing.id, clips, still && !api.control.locked && !api.ui.modalOpen.value, dt)
+      },
     })
 
     const partsOf = (e: Entity): Parts => {
@@ -250,7 +272,7 @@ export default definePlugin({
 
     // whom the player came up to, and when that last gladdened them
     const greeted = new WeakMap<object, { near: boolean; at: number }>()
-    const greet = (e: Entity, clips: SkinnedAnim, near: boolean) => {
+    const greet = (e: object, clips: SkinnedAnim, near: boolean) => {
       let g = greeted.get(e)
       if (!g) greeted.set(e, (g = { near: false, at: -Infinity }))
       if (near && !g.near && time - g.at >= cfg.greetEvery) {
@@ -258,6 +280,41 @@ export default definePlugin({
         clips.glad(1)
       }
       g.near = near
+    }
+
+    const playerAt = (): Point | null => {
+      const player = api.entities.player()
+      return player?.view?.position ?? player?.transform ?? null
+    }
+    /** Eyes on what they were told to follow, or else on `other`: glances go no further than one can see (`glanceToward`). */
+    const lookFrom = (e: object, clips: SkinnedAnim, other: Point | null) => {
+      const told = gazes.get(e)
+      clips.gaze(told === undefined ? other : told)
+    }
+    /** Whoever is nearest to the player: as of the last frame (the player glances at them as they do at the player), and so far in this one. */
+    let company: Seen | null = null
+    let nearer: Seen | null = null
+    let nearest = Infinity
+    /** A wall or a house stands between those two (as of the last look). */
+    let hidden = false
+    let wallIn = 0
+    const wallBetween = (a: Point, b: Point): boolean => {
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / FEEL)
+      for (let i = 1; i < n; i++) {
+        const x = Math.floor(a.x + ((b.x - a.x) * i) / n)
+        const y = a.y + ((b.y - a.y) * i) / n + FACE
+        const z = Math.floor(a.z + ((b.z - a.z) * i) / n)
+        if (api.world.isSolid(x, Math.floor(y), z)) return true
+        const high = api.world.blockerAt(x, z)?.blocker?.h ?? 0
+        if (high > THING && y < api.world.surfaceY(x, z) + high) return true
+      }
+      return false
+    }
+    /** `e`, seen as `body`, is in the picture with the player. */
+    const meet = (e: object, body: Seen, clips: SkinnedAnim, focus: Point) => {
+      const d = (body.position.x - focus.x) ** 2 + (body.position.z - focus.z) ** 2
+      if (d < nearest) ((nearest = d), (nearer = body))
+      greet(e, clips, d < cfg.greetNear ** 2)
     }
 
     // what a tool hits is felt in the arms (the item itself kicks back in the hand by the same `recoil`)
@@ -271,8 +328,6 @@ export default definePlugin({
 
     let time = 0
     const bipeds = api.entities.query('biped', 'view')
-    /** The neighbour nearest to the player as of the last frame: the player glances at them as they do at the player. */
-    let company: Entity | null = null
     api.systems.add({
       id: 'biped',
       phase: 'render',
@@ -285,22 +340,16 @@ export default definePlugin({
         }
         const held = api.control.locked || api.ui.modalOpen.value
         const player = api.entities.player()
-        const focus = player?.view?.position ?? player?.transform ?? null
-        const met = company?.view?.visible ? company.view.position : null
-        let nearest = Infinity
-        company = null
+        const focus = playerAt()
+        const met = company?.visible && !hidden ? company.position : null
         for (const e of bipeds) {
           const b = e.biped
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
           const clips = api.render.models.skinned(e.view)
           const pose = poses.get(e)
           if (clips) {
-            clips.gaze(gazes.get(e) ?? (e.villager ? focus : e === player ? met : null))
-            if (e !== player && focus && e.view.visible) {
-              const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
-              if (e.villager && d < nearest) ((nearest = d), (company = e))
-              greet(e, clips, d < cfg.greetNear ** 2)
-            }
+            lookFrom(e, clips, e === player ? met : focus)
+            if (e !== player && focus && e.view.visible) meet(e, e.view, clips, focus)
             if (!pose || !clips.loop(pose)) {
               const w = b.speed > 0 ? goes(e.view, e.transform?.rotY ?? 0, dt) : null
               clips.gait(b.speed, w?.speed, w?.back)
@@ -466,6 +515,14 @@ export default definePlugin({
             if (f >= 1) b.action = null
           }
         }
+        // (the things of a room were met before this frame's entities; whoever is met no more is held no more)
+        if (nearer !== company || (wallIn -= dt) <= 0) {
+          wallIn = cfg.wallEvery
+          hidden = !!nearer && !!focus && nearest < SEEN * SEEN && wallBetween(focus, nearer.position)
+        }
+        company = nearer
+        nearer = null
+        nearest = Infinity
       },
     })
   },

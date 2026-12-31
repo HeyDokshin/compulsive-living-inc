@@ -162,6 +162,16 @@ describe('skinned foot placement', () => {
     }
   })
 
+  it('presses on nothing where no ground is found, however the clip stands', () => {
+    const { ik, frame, run } = biped()
+    run(30)
+    expect(ik.spots!.map((s) => s.press)).toEqual([1, 1])
+    frame(() => undefined)
+    expect(ik.spots!.map((s) => s.press)).toEqual([0, 0])
+    run(30, (x) => (x < 0 ? 0 : undefined))
+    expect(ik.spots!.map((s) => s.press)).toEqual([1, 0])
+  })
+
   it('gives at the knees when the body lands, and comes up again', () => {
     const { actor, hips, frame, run } = biped()
     const ground: FootGround = (_x, _z, base, reach) => (base <= reach ? 0 : undefined)

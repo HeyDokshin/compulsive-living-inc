@@ -95,6 +95,8 @@ export const Config = z.object({
       ref: 'core:chibi',
       head: 'onboarding:head_capybara',
       colors: { s: '#a8784e', S: '#bf8f63', t: '#9fd18a', p: '#c8875a', o: '#6e4630' },
+      // nothing hurries her: she looks at the sky and yawns, and does not reach up to where the tangerine sits
+      habits: { tempo: 0.7, moves: { skyward: 1.8, yawn: 2, rock: 0.5, brush: 0.6, scratch: 0 } },
     },
     osya: {
       name: 'Ося',
@@ -102,6 +104,8 @@ export const Config = z.object({
       ref: 'core:chibi',
       head: 'onboarding:head_otter',
       colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' },
+      // one who rows: reads the weather, eases the shoulders and stands as on a boat
+      habits: { moves: { skyward: 2, roll: 2, rock: 1.8, yawn: 0.5, brush: 0.4, scratch: 0.4 } },
     },
     mira: {
       name: 'Мира',
@@ -193,12 +197,13 @@ export default definePlugin({
       const p = cfg.people[id]
       if (!p) return undefined
       dismiss(id)
+      const model = lookOf(id)!
       const e = api.entities.spawn({
         name: p.name,
         transform: { ...at },
-        model: lookOf(id)!,
+        model,
         biped: { speed: 0 },
-        blobShadow: { radius: 0.34, opacity: 0.3 },
+        blobShadow: { radius: api.render.models.breadth(model)?.side ?? 0.34, opacity: 0.3 },
         visitor: { id },
       })
       api.services.find('characters:pose')?.habits(e, p.habits ?? null)
