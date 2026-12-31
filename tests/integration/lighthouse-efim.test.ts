@@ -30,7 +30,7 @@ function toNight(g: HeadlessGame) {
   story(g, 'start')
   for (let i = 0; i < BEFORE; i++) story(g, 'next')
 }
-/** (Without the map of the island: painting it takes a third of the time.) */
+/** (Without the map of the island: painting it takes about a second.) */
 const island = (seed?: number) => headlessIsland(seed, FILES, ['minimap'])
 /** The night has been: he is here. */
 function after(g: HeadlessGame) {

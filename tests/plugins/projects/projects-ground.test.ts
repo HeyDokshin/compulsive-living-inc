@@ -21,7 +21,7 @@ it.each([
 ])(
   '%s has room for every project, trails and buildings',
   async (_name, files, beach, lawn) => {
-    // (without the map of the island: it is painted anew for each one made, a fifth of the time all this takes)
+    // (without the map of the island: it is painted anew for each one made, about a second)
     const g = await headlessIsland(7, files, ['minimap'])
     const state = () => savedOf<{ projects: Record<string, ProjectState> }>(g, 'projects').projects
     const ground = (id: string) => new Set(state()[id]!.route.map(({ x, z }) => g.world.getBlock(x, g.world.surfaceY(x, z) - 1, z)))
