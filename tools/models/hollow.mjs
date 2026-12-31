@@ -4,7 +4,7 @@ import { PARTS, places } from './seams.mjs'
 
 /** How far out of the ellipse (its radii) the skin that tells the form begins and ends. */
 const RIM = [1.05, 1.7]
-/** Corners this far under the skin round the ellipse (the file's units) belong to its hollow; further ones are the back of the head. */
+/** Corners this far under the skin round the ellipse (the file's units) belong to its hollow, if `deep` does not say; further ones are the back of the head. */
 const DEEP = 0.12
 /** The skin goes over into the filling between here and the edge of the ellipse. */
 const EDGE = 0.8
@@ -12,29 +12,32 @@ const EDGE = 0.8
 /**
  * Lay the corners inside `mark` on the form that goes on from the skin round it: a curved sheet, z over x and y.
  * @param {import('./seams.mjs').Skin} skin changed in place
- * @param {import('./texels.mjs').Mark} mark
+ * @param {import('./texels.mjs').Mark & { deep?: number }} mark
+ * @param {import('./seams.mjs').Skin} by whose skin tells the form: a light copy lies as the full one does
  * @returns {number} how many corners were laid
  */
-export function smoothOver({ position, normal }, mark) {
-  const count = position.length / 3
-  const at = (/** @type {number} */ i) => {
+export function smoothOver(skin, mark, by = skin) {
+  const { position, normal } = skin
+  const { deep = DEEP } = mark
+  const at = (/** @type {number} */ i, { position } = by) => {
     const [x, y, z] = [position[i * 3] ?? 0, position[i * 3 + 1] ?? 0, position[i * 3 + 2] ?? 0]
     const [u, v] = [(x - mark.x) / mark.rx, (y - mark.y) / mark.ry]
     return { u, v, z, r: Math.hypot(u, v) }
   }
   /** @type {{ row: number[], z: number }[]} */
   const rim = []
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < by.position.length / 3; i++) {
     const { u, v, z, r } = at(i)
-    if (z > 0 && (normal[i * 3 + 2] ?? 0) > 0.3 && r > /** @type {number} */ (RIM[0]) && r < /** @type {number} */ (RIM[1])) rim.push({ row: terms(u, v), z })
+    if (z > 0 && (by.normal[i * 3 + 2] ?? 0) > 0.3 && r > /** @type {number} */ (RIM[0]) && r < /** @type {number} */ (RIM[1]))
+      rim.push({ row: terms(u, v), z })
   }
   if (rim.length < 12) throw new Error('hollow: too little skin round it')
   const c = /** @type {[number, number, number, number, number, number]} */ (fit(rim))
   let laid = 0
-  for (let i = 0; i < count; i++) {
-    const { u, v, z, r } = at(i)
+  for (let i = 0; i < position.length / 3; i++) {
+    const { u, v, z, r } = at(i, skin)
     const level = terms(u, v).reduce((s, t, k) => s + t * /** @type {number} */ (c[k]), 0)
-    if (r >= 1 || z < level - DEEP) continue
+    if (r >= 1 || z < level - deep) continue
     const share = Math.min(1, (1 - r) / (1 - EDGE))
     position[i * 3 + 2] = z + (level - z) * share
     const slope = [-(c[1] + 2 * c[3] * u + c[4] * v) / mark.rx, -(c[2] + c[4] * u + 2 * c[5] * v) / mark.ry, 1]

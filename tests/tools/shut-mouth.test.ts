@@ -30,6 +30,28 @@ describe('an open mouth of a model shut', () => {
     expect(skin.position[middle * 3 + 2]).toBeCloseTo(0.5, 2)
   })
 
+  it('as another file has it: a light copy is laid on the form of the full one; what lies deeper than the groove stays', () => {
+    const mark = { x: 0, y: 0, rx: 0.1, ry: 0.06, deep: 0.04 }
+    const sheet = (form: (x: number, y: number) => number) => {
+      const skin = { position: [] as number[], normal: [] as number[] }
+      for (let i = -12; i <= 12; i++)
+        for (let j = -12; j <= 12; j++) {
+          skin.position.push(i / 50, j / 50, form(i / 50, j / 50))
+          skin.normal.push(0, 0, 1)
+        }
+      return skin
+    }
+    const full = sheet((x, y) => 0.5 - 0.6 * (x * x + y * y))
+    // the copy is a little off, with a groove along the mouth and a wall inside the head behind it
+    const light = sheet((x, y) => 0.501 - 0.6 * (x * x + y * y) - (y === 0 ? 0.02 : 0))
+    light.position.push(0, 0, 0.44)
+    light.normal.push(0, 0, -1)
+    smoothOver(light as never, mark as never, full as never)
+    const middle = light.position.findIndex((v, i) => i % 3 === 0 && v === 0 && light.position[i + 1] === 0)
+    expect(light.position[middle + 2]).toBeCloseTo(0.5, 6)
+    expect(light.position.at(-1)).toBe(0.44)
+  })
+
   it('has nothing left of its inside: what faces back goes, what faces front and what is elsewhere stays', () => {
     const position = [0, 0, 1, 0.02, 0, 1, 0, 0.02, 1, 0, 0, -1, 0.02, 0, -1, 0, 0.02, -1, 0.5, 0, 1, 0.52, 0, 1, 0.5, 0.02, 1]
     // (facing front, back; the back of the head; back again, beside the mouth)
