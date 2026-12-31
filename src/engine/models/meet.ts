@@ -3,7 +3,7 @@
  * each other and on broad ones stop short. A moment marked `meet` is worked out for each body as its file is read: the
  * arms are turned on until the palms are together in front of the chest.
  */
-import { Euler, Matrix3, Quaternion, Vector3, type Object3D } from 'three'
+import { Euler, Matrix3, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import { within, type MoveKey, type Turn } from './motion'
 import type { Standing } from './moves'
 
@@ -14,6 +14,7 @@ export interface Palms {
 }
 
 const RAD = Math.PI / 180
+const ONE = new Vector3(1, 1, 1)
 const ROUNDS = 24
 /** Degrees: a nudge to see where it takes the palm, and the most an arm is turned on at a time. */
 const NUDGE = 0.5
@@ -44,11 +45,11 @@ export function meetPalms(scene: Object3D, pose: Standing, key: MoveKey, palms: 
   }
   const palm = (side: 'R' | 'L', arm: Arm): Vector3 | null => {
     const hand = scene.getObjectByName(`hand${side}`)
-    return hand ? placed(hand, sides[side].clone(), pose, { ...key.bones, ...bonesOf(side, arm) }) : null
+    return hand ? sides[side].clone().applyMatrix4(axesOf(hand, pose, { ...key.bones, ...bonesOf(side, arm) })) : null
   }
   const shoulders = (['R', 'L'] as const).map((side) => {
     const o = scene.getObjectByName(`upper_arm${side}`)
-    return o ? placed(o, new Vector3(), pose, key.bones) : null
+    return o ? new Vector3().setFromMatrixPosition(axesOf(o, pose, key.bones)) : null
   })
   const start = [palm('R', started('R')), palm('L', started('L'))]
   if (!start[0] || !start[1] || !shoulders[0] || !shoulders[1]) return key
@@ -81,9 +82,10 @@ function nearer(arm: Arm, off: (arm: Arm) => Vector3, damp: number): Arm {
   return [arm[0] + within(by.x, STRIDE), arm[1] + within(by.y, STRIDE), arm[2] + within(by.z, STRIDE)]
 }
 
-/** Where a point of a bone is (the character's axes) with these bones turned from how they stand. */
-function placed(o: Object3D, point: Vector3, pose: Standing, bones: Record<string, Turn>): Vector3 {
-  for (let b: Object3D | null = o; b; b = b.parent) {
+/** A bone's own axes in the character's with these bones turned from how they stand. */
+export function axesOf(bone: Object3D, pose: Standing, bones: Record<string, Turn>): Matrix4 {
+  const out = new Matrix4()
+  for (let b: Object3D | null = bone; b; b = b.parent) {
     const turn = bones[b.name]
     let own = pose.stand.get(b.name) ?? b.quaternion
     if (turn) {
@@ -93,7 +95,7 @@ function placed(o: Object3D, point: Vector3, pose: Standing, bones: Record<strin
         .multiply(new Quaternion().setFromEuler(new Euler(turn[0] * RAD, turn[1] * RAD, turn[2] * RAD)))
         .multiply(pose.worldOf(b))
     }
-    point.applyQuaternion(own).add(b.position)
+    out.premultiply(new Matrix4().compose(b.position, own, ONE))
   }
-  return point
+  return out
 }

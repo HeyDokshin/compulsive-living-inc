@@ -207,7 +207,7 @@ const REPAINTED = 0.5
 
 /**
  * One paint turned into another inside a mark, its smears into its neighbours too (a shirt's colour that ran onto the
- * trousers). The shading stays, and so do paints of another hue.
+ * trousers). The shading stays, and so do paints of another hue. Two paints of one hue are refused, as by `unmix`.
  * @param {Picture} picture
  * @param {any} places from `placesOf`
  * @param {Mark & { first: any, second: any }} change the paint there is, and the one it becomes
@@ -217,6 +217,7 @@ export function repaint({ data }, places, change) {
   const to = /** @type {any} */ (hue(second[0], second[1], second[2]))
   const way = hue(first[0], first[1], first[2]).map((v, k) => v - to[k])
   const long = way.reduce((sum, v) => sum + v * v, 0)
+  if (long < ONE_HUE ** 2) throw new Error(`repaint: the paints ${[...first]} and ${[...second]} are of one hue and cannot be told apart`)
   const [was, is] = [first, second].map((c) => c[0] + c[1] + c[2])
   for (let i = 0; i * 3 < places.length; i++) {
     if (!(offMark(change, places[i * 3], places[i * 3 + 1], places[i * 3 + 2]) < 1)) continue

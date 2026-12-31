@@ -104,7 +104,7 @@
         ] },
         // (`upper`: on the move the upper body makes it, the legs walk on)
         // the elbow out and the forearm up beside the head, however big that is
-        wave: { seconds: 1.1, upper: true, keys: [
+        wave: { seconds: 1.1, upper: true, whole: true, keys: [
           { at: 0.2, bones: { spine005: [0, 0, 5], upper_armR: [-14, 0, -93], forearmR: [0, 0, -40] } },
           { at: 0.36, bones: { spine005: [0, 0, 6], upper_armR: [-14, 0, -93], forearmR: [0, 0, -4] } },
           { at: 0.52, bones: { spine005: [0, 0, 6], upper_armR: [-14, 0, -93], forearmR: [0, 0, -40] } },
@@ -172,7 +172,7 @@
           { at: 0.8, bones: { spine001: [4, 0, 0], spine005: [12, 6, 0], upper_armL: [-34, 0, -16], forearmL: [-44, 0, -28] } },
         ] },
         // the back of the head
-        scratch: { seconds: 2.2, keys: [
+        scratch: { seconds: 2.2, whole: true, keys: [
           { at: 0.2, bones: { spine002: [0, 0, 3], spine005: [6, 8, 7], upper_armR: [-128, 0, -46], forearmR: [-64, 0, 42] } },
           { at: 0.32, bones: { spine002: [0, 0, 3], spine005: [7, 8, 8], upper_armR: [-134, 0, -46], forearmR: [-70, 0, 34] } },
           { at: 0.44, bones: { spine002: [0, 0, 3], spine005: [6, 8, 7], upper_armR: [-127, 0, -46], forearmR: [-62, 0, 43] } },
@@ -207,7 +207,7 @@
           { at: 0.84, crouch: 5, bones: { spine002: [5, 0, 0], spine005: [9, 0, 0], upper_armR: [-24, 0, 8], forearmR: [-34, 0, 10] } },
         ] },
         // cold: the arms round oneself, a shake that comes and goes
-        shiver: { seconds: 2.4, keys: [
+        shiver: { seconds: 2.4, pair: true, keys: [
           { at: 0.16, crouch: 10, bones: { spine001: [6, 0, 0], spine002: [6, 0, 0], spine005: [4, 0, 0], shoulderR: [0, 0, 8], shoulderL: [0, 0, -8], upper_armR: [-46, 0, 26], forearmR: [-72, 0, 38], upper_armL: [-46, 0, -26], forearmL: [-72, 0, -38] } },
           { at: 0.24, crouch: 12, bones: { spine001: [6, 3, 0], spine002: [7, 3, 0], spine005: [5, -4, 0], shoulderR: [0, 0, 9], shoulderL: [0, 0, -9], upper_armR: [-47, 0, 28], forearmR: [-73, 0, 40], upper_armL: [-47, 0, -28], forearmL: [-73, 0, -40] } },
           { at: 0.31, crouch: 12, bones: { spine001: [6, -3, 0], spine002: [7, -3, 0], spine005: [5, 4, 0], shoulderR: [0, 0, 9], shoulderL: [0, 0, -9], upper_armR: [-47, 0, 28], forearmR: [-73, 0, 40], upper_armL: [-47, 0, -28], forearmL: [-73, 0, -40] } },
@@ -217,7 +217,7 @@
           { at: 0.78, crouch: 8, bones: { spine001: [5, 0, 0], spine002: [5, 0, 0], spine005: [2, 0, 0], shoulderR: [0, 0, 6], shoulderL: [0, 0, -6], upper_armR: [-42, 0, 24], forearmR: [-66, 0, 34], upper_armL: [-42, 0, -24], forearmL: [-66, 0, -34] } },
         ] },
         // warm breath into the hands
-        warm: { seconds: 2.8, keys: [
+        warm: { seconds: 2.8, pair: true, keys: [
           { at: 0.18, crouch: 4, bones: { spine002: [4, 0, 0], spine005: [8, 0, 0], upper_armR: [-60, 0, 27], forearmR: [-78, 0, 36], upper_armL: [-60, 0, -27], forearmL: [-78, 0, -36] } },
           { at: 0.34, crouch: 6, bones: { spine002: [6, 0, 0], spine005: [12, 0, 0], upper_armR: [-62, 0, 27], forearmR: [-80, 0, 38], upper_armL: [-62, 0, -27], forearmL: [-80, 0, -38] } },
           { at: 0.5, crouch: 4, bones: { spine002: [3, 0, 0], spine005: [6, 0, 0], upper_armR: [-58, 0, 27], forearmR: [-74, 0, 34], upper_armL: [-62, 0, -27], forearmL: [-82, 0, -38] } },
@@ -245,7 +245,7 @@
           { at: 0.7, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine: [2, 0, 0], spine001: [2, 0, 0], upper_armR: [-4, 0, 4], forearmR: [-62, 0, 0], upper_armL: [-4, 0, -4], forearmL: [-62, 0, 0] } },
           { at: 1, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine: [10, 0, 0], spine001: [16, 0, 0], upper_armR: [-36, 0, 0], forearmR: [-44, 0, 0], upper_armL: [-36, 0, 0], forearmL: [-44, 0, 0] } },
         ] },
-        seatedWave: { seconds: 1.1, keys: [
+        seatedWave: { seconds: 1.1, whole: true, keys: [
           { at: 0, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, -40], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
           { at: 0.25, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, 12], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
           { at: 0.5, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, -40], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
@@ -253,7 +253,7 @@
           { at: 1, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, -40], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
         ] },
         // …with the left hand, wide of a big head (Капа's from her desk: the right one keeps the pen)
-        seatedWaveL: { seconds: 1.1, keys: [
+        seatedWaveL: { seconds: 1.1, whole: true, keys: [
           { at: 0, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, -6], upper_armL: [-18, 0, 93], forearmL: [0, 0, 40], upper_armR: [-80, 0, 20], forearmR: [-16, 0, 26] } },
           { at: 0.25, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, -6], upper_armL: [-18, 0, 93], forearmL: [0, 0, 4], upper_armR: [-80, 0, 20], forearmR: [-16, 0, 26] } },
           { at: 0.5, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [0, 0, -6], upper_armL: [-18, 0, 93], forearmL: [0, 0, 40], upper_armR: [-80, 0, 20], forearmR: [-16, 0, 26] } },

@@ -2,21 +2,21 @@
 import { Group, Line3, Quaternion, Vector3 } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { wristLag } from '../../../src/plugins/items/held'
-import { cast, deepIn, handInBody, handOf, headOf, HOSTS, type Actor } from '../../helpers/cast'
+import { CAST, cast, deepInHead, EVERYONE, handInBody, handOf, type Actor } from '../../helpers/cast'
+import { GESTURES } from '../../../src/shared/idle'
 import { repoJson5 } from '../../helpers/content'
 import { madeCorners } from '../../helpers/made'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
 import { SECOND } from '../../../src/engine/models/reach'
 
-let all: Actor[] = []
-/** The same from their lighter files: enough to measure a whole body by. */
+/** Everyone, from the full files and from the lighter ones. */
+let full: Actor[] = []
 let light: Actor[] = []
-/** With Tosha, Kapa and Osya: they hold no tools, but talk with their hands as everyone does. */
-let hands: Actor[] = []
+/** Those who hold tools: not who keeps a room or a boat. */
+const holds = (a: Actor) => CAST.includes(a.id)
 beforeAll(async () => {
-  all = await cast()
-  light = await cast(undefined, true)
-  hands = [...light, ...(await cast(HOSTS, true))]
+  full = await cast(EVERYONE)
+  light = await cast(EVERYONE, true)
 }, 60_000)
 afterAll(() => void vi.unstubAllGlobals())
 
@@ -30,12 +30,12 @@ vi.setConfig({ testTimeout: 180_000 })
 
 describe('a thing in the hand', () => {
   it('has fingers of its own to close round it, on both hands of everyone', () => {
-    for (const a of all)
+    for (const a of full)
       for (const bone of ['fingersR', 'tipsR', 'thumbR', 'fingersL', 'tipsL', 'thumbL']) expect(socket(a, bone), `${a.id} ${bone}`).toBeTruthy()
   })
 
   it('is held: the closed fingers lie on the far side of the handle, the open hand keeps them on the near one', () => {
-    for (const a of all) {
+    for (const a of full.filter(holds)) {
       const hand = socket(a, 'handR')
       // how far the fingertips have come over the palm, past the middle of the handle (blocks)
       const over = () => {
@@ -60,7 +60,7 @@ describe('a thing in the hand', () => {
   })
 
   it('stands as the character does: upright in the fist, level on the palm, plumb from the hanging arm', () => {
-    for (const a of all)
+    for (const a of full.filter(holds))
       for (const name of ['armR', 'palmR', 'hangR']) {
         const thing = new Group()
         socket(a, name).add(thing)
@@ -107,7 +107,7 @@ describe('a tool and the face', () => {
     const to = new Vector3()
     const near = new Vector3()
     const line = new Line3(from, to)
-    for (const a of light) {
+    for (const a of light.filter(holds)) {
       const things = TOOLS.map((tool) => {
         const thing = new Group()
         thing.position.set(0, -3.4, 0.4)
@@ -151,7 +151,7 @@ describe('the hands and the body', () => {
 
   it('do not go through each other, standing, walking or running', () => {
     const found: [string, number][] = []
-    for (const a of hands) {
+    for (const a of [...full, ...light]) {
       let deep = 0
       const watch = (seconds: number) => {
         for (let t = 0; t < seconds; t += 0.1) {
@@ -244,85 +244,77 @@ class Tool {
 }
 
 describe('the head', () => {
-  /** What the slices of a head with cheeks, hair and ears may be off by (blocks). */
-  const BRUSH = 0.055
-  /**
-   * Bruno's slices are a star, not a ring: a long snout and cheeks that end in tufts. A paw between them counts as inside
-   * though it is not: rays cast from its corners in the clap and the blow (the only two moves above `BRUSH`) found none in his skin.
-   */
-  const STAR = 0.15
-  /**
-   * Plyos's straw brim is as wide as his slice is high: a hand raised beside his cheek, under it, counts as inside. How much
-   * depends on how he sways just then: up to 0.09 over six seeds, and in the pictures it passes clear of hat and head.
-   */
-  const BRIM = 0.1
-  const wide = (id: string, move: string) => {
-    if (id === 'events:bruno' && (move === 'clap' || move === 'chop')) return STAR
-    return id === 'events:plyos' && (move === 'wave' || move === 'clap' || move === 'swing' || move === 'chop') ? BRIM : null
-  }
+  /** What a hand may be in it by (blocks): it is laid on the skin itself, and the head nods and looks about meanwhile. */
+  const BRUSH = 0.03
+  /** Of what one does with nothing to do, what is done with the hands. */
+  const IDLE = GESTURES.filter((name) => !['peer', 'roll', 'rock'].includes(name))
 
-  it('is passed by the hands and what is in them in every move that raises them', () => {
+  it('is not entered by the hands, nor by what is in them, in any move: made on purpose, of the weather or of nothing to do', () => {
     const found: [string, number][] = []
-    for (const a of hands)
-      for (const [move, id] of [
-        ['wave'],
-        ['cheer'],
-        ['clap'],
-        ['climb'],
-        ['chop', 'core:axe'],
-        ['dig', 'core:shovel'],
-        ['swing', 'core:fishing_rod'],
-        ['swing', 'core:net'],
-      ] as const) {
-        // (only the player goes up ladders)
-        if (move === 'climb' && !a.id.startsWith('player:')) continue
-        if (id && HOSTS.includes(a.id)) continue
-        const tool = id && new Tool(a, id)
-        const own = wide(a.id, move)
-        const say = (who: string, deep: number, most: number | null) => (most === null ? void found.push([who, deep]) : expect(deep, who).toBeLessThan(most))
-        a.anim.gait(0)
-        a.play(0.6)
-        a.anim.once(move)
-        // (and on, while it leaves the move)
-        const frames = Math.round((a.anim.seconds(move)! + 0.2) * 60)
-        for (let i = 0; i < frames; i++) {
-          if (tool) tool.step(move)
-          else a.play(1 / 60)
-          if (i % 2) continue
-          const head = headOf(a)
-          for (const side of ['R', 'L'] as const) say(`${a.id}: ${move}, hand ${side} at ${(i / 60).toFixed(2)}`, deepIn(head, handOf(a, side)), own)
-          if (tool) say(`${a.id}: ${move}, ${id} at ${(i / 60).toFixed(2)}`, deepIn(head, tool.points()), own === BRIM ? own : null)
+    for (const [file, actors] of Object.entries({ full, light }))
+      for (const a of actors)
+        for (const [move, id] of [
+          ...['wave', 'cheer', 'clap', 'present', ...IDLE].map((name) => [name] as const),
+          ...(a.id.startsWith('player:') ? [['climb'] as const] : []),
+          ...(holds(a)
+            ? ([
+                ['chop', 'core:axe'],
+                ['dig', 'core:shovel'],
+                ['swing', 'core:fishing_rod'],
+                ['swing', 'core:net'],
+              ] as const)
+            : []),
+        ]) {
+          const tool = id && new Tool(a, id)
+          a.anim.gait(0)
+          a.play(0.4)
+          a.anim.once(move)
+          // (and on, while it leaves the move; a blow is quick, a scratch goes slowly)
+          const every = tool ? 1 / 30 : IDLE.includes(move) ? 0.15 : 0.1
+          for (let t = 0; t < a.anim.seconds(move)! + 0.2; t += every) {
+            if (tool) for (let i = 0; i < 2; i++) tool.step(move)
+            else a.play(every)
+            const said = `${a.id}, ${file}: ${move}, ${id ?? 'hands'} at ${t.toFixed(2)}`
+            found.push([said, deepInHead(a, [...handOf(a, 'R'), ...handOf(a, 'L')])])
+            if (tool) found.push([said, deepInHead(a, tool.points())])
+          }
+          tool?.thing.removeFromParent()
         }
-        tool?.thing.removeFromParent()
-        a.play(0.4)
-      }
     const [who, deep] = worst(found)
     expect(deep, who).toBeLessThan(BRUSH)
   })
-})
 
-describe("the museum's keeper", () => {
-  /** (as `BRUSH`: her cheeks are broad) */
-  const BRUSH = 0.055
-
-  it('waves, cheers and claps past her cheeks, on her feet and in her chair', async () => {
+  it("is not entered by the hands of the museum's keeper in her chair", () => {
     const found: [string, number][] = []
-    for (const a of await cast(['museum:mira'], true))
-      for (const seated of [false, true])
-        for (const move of seated ? ['seatedWaveL', 'seatedCheer', 'seatedClap', 'seatedNod', 'seatedSad'] : ['wave', 'cheer', 'clap']) {
-          const still = () => (seated ? a.anim.loop('seated') : a.anim.gait(0))
-          still()
-          a.play(0.6)
-          a.anim.once(move)
-          for (let i = 0; i < Math.round((a.anim.seconds(move)! + 0.2) * 60); i += 2) {
-            still()
-            a.play(2 / 60)
-            const head = headOf(a)
-            for (const side of ['R', 'L'] as const) found.push([`${move}, hand ${side} at ${(i / 60).toFixed(2)}`, deepIn(head, handOf(a, side))])
-          }
+    for (const a of [full, light].map((actors) => actors.find((o) => o.id === 'museum:mira')!)) {
+      for (const move of ['seatedWaveL', 'seatedCheer', 'seatedClap', 'seatedNod', 'seatedSad']) {
+        a.anim.loop('seated')
+        a.play(0.6)
+        a.anim.once(move)
+        for (let t = 0; t < a.anim.seconds(move)! + 0.2; t += 1 / 30) {
+          a.play(1 / 30)
+          found.push([`${move} at ${t.toFixed(2)}`, deepInHead(a, [...handOf(a, 'R'), ...handOf(a, 'L')])])
         }
+      }
+      a.anim.gait(0)
+      a.play(0.6)
+    }
     const [who, deep] = worst(found)
     expect(deep, who).toBeLessThan(BRUSH)
+  })
+
+  it('leaves a wave a wave: the hand goes to and fro beside the widest too', () => {
+    for (const a of full) {
+      a.anim.gait(0)
+      a.play(0.6)
+      a.anim.once('wave')
+      const at: number[] = []
+      for (let t = 0; t < 0.85; t += 1 / 30) {
+        a.play(1 / 30)
+        if (t > 0.2) at.push(socket(a, 'handR').getWorldPosition(new Vector3()).sub(socket(a, 'forearmR').getWorldPosition(new Vector3())).normalize().y)
+      }
+      expect(Math.max(...at) - Math.min(...at), a.id).toBeGreaterThan(0.3)
+    }
   })
 })
 
@@ -363,7 +355,7 @@ describe('both hands', () => {
 
   /** Osya's flippers are too short to meet in front of so wide a chest: they pat it, and do not sink into it (0.43 deep as everyone claps). */
   it('pat the chest where they cannot meet', () => {
-    const osya = hands.find((a) => a.id === 'onboarding:osya')!
+    const osya = light.find((a) => a.id === 'onboarding:osya')!
     osya.anim.gait(0)
     osya.play(0.6)
     osya.anim.once('clap')
@@ -376,7 +368,7 @@ describe('both hands', () => {
   })
 
   it('meet when they clap, on shoulders of any width', () => {
-    for (const a of hands) {
+    for (const a of [...full, ...light]) {
       if (a.id === 'onboarding:osya') continue
       a.anim.gait(0)
       a.play(0.6)
@@ -394,7 +386,7 @@ describe('both hands', () => {
   })
 
   it('take hold of furniture alike, also with a tool put away for it', () => {
-    for (const a of light) {
+    for (const a of light.filter(holds)) {
       const height = () => {
         a.anim.gait(0)
         a.anim.grab(true)
@@ -438,7 +430,7 @@ describe('tools at work', () => {
   }
 
   it('a shovel goes into the ground by its blade, in front of the digger', () => {
-    for (const a of light)
+    for (const a of light.filter(holds))
       for (const id of ['core:shovel', 'landscaping:big_shovel']) {
         const [blade, top] = atHit(a, 'dig', 'armR', id, [0, -heldOf(id).grip[1]!, 0], [0, 3.4, 0])
         expect(blade!.y, `${a.id} ${id}`).toBeLessThan(0.12)
@@ -448,7 +440,7 @@ describe('tools at work', () => {
   })
 
   it('a can pours: its spout is lower than its back, and in front', () => {
-    for (const a of light) {
+    for (const a of light.filter(holds)) {
       const [spout, back] = atHit(a, 'water', 'hangR', 'core:watering_can', [4, -0.5, 0], [-3, -1.5, 0])
       expect(spout!.y, a.id).toBeLessThan(back!.y - 0.05)
       expect(spout!.z, a.id).toBeGreaterThan(back!.z + 0.2)

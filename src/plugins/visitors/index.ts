@@ -95,8 +95,8 @@ export const Config = z.object({
       ref: 'core:chibi',
       head: 'onboarding:head_capybara',
       colors: { s: '#a8784e', S: '#bf8f63', t: '#9fd18a', p: '#c8875a', o: '#6e4630' },
-      // nothing hurries her: she looks at the sky and yawns, and does not reach up to where the tangerine sits
-      habits: { tempo: 0.7, moves: { skyward: 1.8, yawn: 2, rock: 0.5, brush: 0.6, scratch: 0 } },
+      // nothing hurries her: she looks at the sky and yawns
+      habits: { tempo: 0.7, moves: { skyward: 1.8, yawn: 2, rock: 0.5, brush: 0.6 } },
     },
     osya: {
       name: 'Ося',
@@ -114,7 +114,7 @@ export const Config = z.object({
       head: 'villagers:head_bear',
       colors: { s: '#8a5a3a', S: '#d9b48c', t: '#3f6b57', p: '#4a3a30', o: '#3a2a22' },
       // big and unhurried: she looks about her hall, and dusts herself off as she does her finds
-      habits: { tempo: 0.8, moves: { peer: 1.6, brush: 1.8, rock: 0.5, scratch: 0 } },
+      habits: { tempo: 0.8, moves: { peer: 1.6, brush: 1.8, rock: 0.5 } },
     },
   }),
 })

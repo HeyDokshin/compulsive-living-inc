@@ -6,6 +6,7 @@ import { SoftMotion } from '../../../src/engine/models/softMotion'
 import type { Blending } from '../../../src/engine/models/skinnedTypes'
 import { gustWave, WIND_DIR } from '../../../src/engine/render/wind'
 import { cast, EVERYONE } from '../../helpers/cast'
+import { modelsOf, PACKS } from '../../helpers/models'
 
 const ear: SoftPart = { bone: 'head', from: [0, 1, 0], to: [0, 2, 0], size: [0.2, 0.2, 0.1], mirror: false, ramp: 0.5, edge: 0.3, freq: 3, damp: 0.3, most: 25 }
 
@@ -206,10 +207,9 @@ describe('in the wind', () => {
 
   it("everyone's ears lean by two to eight degrees, whatever they are made of", async () => {
     const actors = await cast(EVERYONE, true, 1, { ...blowing(1), idleRate: 0, breath: 0, glance: 0, sway: 0, lively: 0 })
+    const models = new Map(PACKS.flatMap((pack) => modelsOf(pack).map((m) => [m.id, m] as const)))
     let ears = 0
     for (const { id, play, lib, bones } of actors) {
-      // (a person's ears are there for the sun alone; Curly has her bunches)
-      if (id.startsWith('player:') && id !== 'player:curly') continue
       const soft = bones.filter((b) => b.name.startsWith('soft') && b.parent?.name === 'spine005')
       const { windX, windZ } = lib.blending
       const turns = () => soft.map((b) => b.quaternion.clone())
@@ -219,7 +219,8 @@ describe('in the wind', () => {
       Object.assign(lib.blending, { windX, windZ })
       play(4)
       const bends = turns().map((q, i) => (q.angleTo(calm[i]!) * 180) / Math.PI)
-      if (!bends.length) continue
+      // (a person's ears are there for the sun alone, and are made not to move)
+      if (!models.get(id)!.skinned!.soft?.some((p) => p.bone === 'spine005' && p.most > 0)) continue
       // (of a pair the one that points where the wind blows anyway hardly bends)
       expect(Math.max(...bends), id).toBeGreaterThan(2)
       expect(Math.max(...bends), id).toBeLessThan(8)

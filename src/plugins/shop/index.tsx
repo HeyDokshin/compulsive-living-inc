@@ -135,7 +135,7 @@ export const Config = z.object({
   /** What she does more or less than others with nothing to do: a brisk one, with an apron to dust and shelves to look over. */
   keeperHabits: z
     .object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() })
-    .default({ tempo: 1.1, moves: { brush: 2, peer: 1.6, rock: 1.3, yawn: 0.3, scratch: 0 } }),
+    .default({ tempo: 1.1, moves: { brush: 2, peer: 1.6, rock: 1.3, yawn: 0.3 } }),
   typeSpeed: z.number().min(0.005).max(0.2).default(0.026).meta({ label: 'type speed (s)', step: 0.002 }),
   voicePitch: z.number().min(80).max(1200).default(520).meta({ label: 'voice pitch', step: 10 }),
   /** Inside, Тоша keeps this far from you (cells), behind and to the side. */

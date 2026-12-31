@@ -1,7 +1,7 @@
 /** Those who teach a trade, posed as the game poses them: both hands work in front of the body, what they wear stays in its place. */
 import { Group, Matrix4, Vector3 } from 'three'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { cast, deepIn, handInBody, handOf, headOf, MENTORS, type Actor } from '../../helpers/cast'
+import { cast, deepInHead, handInBody, handOf, MENTORS, type Actor } from '../../helpers/cast'
 
 vi.setConfig({ testTimeout: 180_000 })
 afterAll(() => void vi.unstubAllGlobals())
@@ -15,8 +15,8 @@ async function stages(ids: readonly string[]): Promise<[string, Actor][]> {
 }
 
 describe('the hands of a mentor', () => {
-  /** Deepest a hand may go into the head and the trunk (blocks), as with everyone else (`clipping.test.ts`). */
-  const [HEAD, TRUNK] = [0.055, 0.065]
+  /** Deepest a hand may go into the head (as with everyone else, `clipping.test.ts`) and into the trunk with its skirts, which it brushes on the way down from a clap (blocks). */
+  const [HEAD, TRUNK] = [0.03, 0.09]
 
   it('is asked of those who are there', () => expect(MENTORS.length).toBeGreaterThan(0))
 
@@ -27,7 +27,7 @@ describe('the hands of a mentor', () => {
           a.play(0.05)
           for (const side of ['R', 'L'] as const) {
             const said = `${who}: ${what}, hand ${side} at ${t.toFixed(2)}`
-            expect(deepIn(headOf(a), handOf(a, side)), said).toBeLessThan(HEAD)
+            expect(deepInHead(a, handOf(a, side)), said).toBeLessThan(HEAD)
             expect(handInBody(a, side), said).toBeLessThan(TRUNK)
           }
         }
@@ -128,9 +128,9 @@ describe("Lukyan's chest pocket", () => {
 describe("Lukyan's tail", () => {
   /**
    * How far under the ground it may be (blocks), and how near the legs and the boots come to it. A part held over the
-   * ground is shortened on the way (softMotion.ts), so the flat end still dips by 0.076 in a step; not held it is 0.14 deep.
+   * ground is shortened on the way (softMotion.ts), so the flat end still dips a little in a step.
    */
-  const [UNDER, NEAR] = [0.085, 0.01]
+  const [UNDER, NEAR] = [0.01, 0.01]
 
   it('reaches the ground and does not go into it, nor do the legs go through it', async () => {
     for (const [who, a] of await stages(['workshops:lukyan'])) {

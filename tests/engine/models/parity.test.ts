@@ -70,8 +70,8 @@ describe('fur, clothes and boots keep apart where their colours run together', (
 
 it('a move of its own does not take the borrowed ones away', async () => {
   vi.stubGlobal('document', undefined)
-  const [boy, tosha] = await cast(['player:boy', 'shop:tosha'], true)
-  expect(skinned.get('shop:tosha')!.moves).toHaveProperty('wave')
-  for (const move of Object.keys(skinned.get('player:boy')!.moves!)) expect(tosha!.anim.seconds(move), move).toBeCloseTo(boy!.anim.seconds(move)!, 5)
+  const [boy, osya] = await cast(['player:boy', 'onboarding:osya'], true)
+  expect(skinned.get('onboarding:osya')!.moves).toHaveProperty('clap')
+  for (const move of Object.keys(skinned.get('player:boy')!.moves!)) expect(osya!.anim.seconds(move), move).toBeCloseTo(boy!.anim.seconds(move)!, 5)
   vi.unstubAllGlobals()
 })

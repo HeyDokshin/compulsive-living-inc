@@ -22,6 +22,7 @@ import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
 import { HANG, addFists, addHandSocket, armStand, palmsOf, spreadArms, trayTurn } from './hands'
+import { headroomOf } from './headroom'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
 import { Shelf } from './skinnedShelf'
@@ -414,8 +415,9 @@ export class SkinnedLibrary {
       const scale = k.height / Math.max(0.01, size.y)
       const palms = palmsOf(scene, scale)
       const neck = HEADS.map((name) => scene.getObjectByName(name)).find((o) => o)
+      const room = neck ? headroomOf(scene, neck, k.soft ?? [], scale) : null
       for (const [name, move] of Object.entries(moves)) {
-        if (root) clips.set(name, buildMove(name, move, scene, root, idle, palms))
+        if (root) clips.set(name, buildMove(name, move, scene, root, idle, { palms, room }))
         hits[name] = move.hit * move.seconds
         if (move.upper && scene.getObjectByName(WAIST)) uppers.add(name)
       }

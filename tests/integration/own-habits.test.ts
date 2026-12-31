@@ -30,7 +30,8 @@ it('neighbours, a guest of the fair, Mira, Kapa and Osya', async () => {
     expect(told.get(e), e.name).toEqual(own)
   }
   const [bruno] = having(g, 'guest')
-  expect(told.get(bruno!)!.moves!.scratch).toBe(0)
+  expect(told.get(bruno!)).toEqual(get<{ habits?: Habits }>('events:guests', 'events:bruno')!.habits)
+  expect(told.get(bruno!)!.moves!.peer).toBeGreaterThan(1)
 
   const people = service(g, 'visitors:people')
   expect(told.get(people.put('mira', { x: 5, y: 5, z: 5, rotY: 0 })!)!.tempo).toBeLessThan(1)

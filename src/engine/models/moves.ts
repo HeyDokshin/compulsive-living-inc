@@ -1,9 +1,12 @@
 import { AnimationClip, Euler, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type Bone, type Object3D } from 'three'
+import { offHead, wholeOff, type Headroom } from './headroom'
 import { meetPalms, type Palms } from './meet'
 import { crouchAt, turnAt, type MoveKey } from './motion'
 
 export interface MoveDef {
   seconds: number
+  whole?: boolean
+  pair?: boolean
   keys: MoveKey[]
 }
 
@@ -69,15 +72,25 @@ export function overlays(scene: Object3D, pose: Standing, bones: Record<string, 
   return out
 }
 
+/** What of a body a move is fitted to. */
+export interface Fits {
+  /** Where the palms are: hands that clap meet. */
+  palms?: Palms | null
+  /** How far the head reaches: no hand goes into it. */
+  room?: Headroom | null
+}
+
 /**
  * A clip of a hand-made move (`skinned.moves`) for one skeleton. Its bones turn from how they are in the
  * idle clip, about the character's own axes (x to its left, y up, z forward), so one description fits
- * every character whatever its bones' rest pose.
+ * every character whatever its bones' rest pose. `body`: what it has the move fitted to, so far as it could be measured.
  */
-export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined, palms?: Palms | null): AnimationClip {
+export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined, body: Fits = {}): AnimationClip {
   const pose = standing(scene, idle)
   const { bones, stand, worldOf } = pose
-  const def = palms && made.keys.some((k) => k.meet) ? { ...made, keys: made.keys.map((k) => (k.meet ? meetPalms(scene, pose, k, palms) : k)) } : made
+  const { palms, room } = body
+  const keys = made.whole && room ? wholeOff(pose, made.keys, room) : made.keys
+  const def = { ...made, keys: keys.map((k) => (k.meet && palms ? meetPalms(scene, pose, k, palms) : room ? offHead(pose, k, room, made.pair) : k)) }
   let hips = root.position.clone()
   const hipTrack = idle?.tracks.find((t) => t.name === `${root.name}.position`)
   if (hipTrack) hips = new Vector3().fromArray(hipTrack.values)
