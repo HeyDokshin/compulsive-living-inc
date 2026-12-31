@@ -491,7 +491,9 @@ export class SkinnedLibrary {
       const moves = { ...lender?.moves, ...k.moves }
       let roles = k.clips
       if (k.clipsFrom) {
-        const own = Object.entries(roles).filter(([role, clip]) => clips.has(clip) || clip in moves || void log.warn(`model "${id}": no clip "${clip}" for "${role}"`))
+        const own = Object.entries(roles).filter(
+          ([role, clip]) => clips.has(clip) || clip in moves || void log.warn(`model "${id}": no clip "${clip}" for "${role}"`),
+        )
         roles = { ...lender?.clips, ...Object.fromEntries(own) }
       }
       const hits: Record<string, number> = {}

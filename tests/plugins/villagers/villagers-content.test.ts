@@ -48,7 +48,7 @@ describe('neighbours', () => {
     }
   })
 
-  it('walk a walk that is really in the files they take clips from', () => {
+  it('walk a walk, and clap a clap, that is really with whom they take clips from', () => {
     /** Names of the animations in a glb (its JSON is the first chunk). */
     const clipsOf = (id: string): string[] => {
       const [pack, name] = id.split(':')
@@ -60,8 +60,10 @@ describe('neighbours', () => {
     for (const [id, { skinned }] of models) {
       if (!skinned?.clipsFrom || !skinned.clips) continue
       checked++
-      const walks = models.get(skinned.clipsFrom)?.skinned?.walks
-      const there = [...clipsOf(skinned.clipsFrom), ...(walks ? clipsOf(walks) : [])]
+      const lender = models.get(skinned.clipsFrom)?.skinned
+      const walks = lender?.walks
+      // (or a move the game makes itself: a clap further out)
+      const there = [...clipsOf(skinned.clipsFrom), ...(walks ? clipsOf(walks) : []), ...Object.keys(lender?.moves ?? {})]
       for (const clip of Object.values(skinned.clips)) expect(there, id).toContain(clip)
     }
     expect(checked).toBeGreaterThan(0)

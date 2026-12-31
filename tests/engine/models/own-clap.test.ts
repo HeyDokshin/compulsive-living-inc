@@ -47,6 +47,12 @@ describe('a clap in front of what one wears', () => {
     }
   })
 
+  it('is made for those alone who ask for it', async () => {
+    const [bruno] = await cast(['events:bruno'])
+    expect([bruno!.anim.has('clap'), bruno!.anim.has('clapOut'), bruno!.anim.has('seatedClapOut')]).toEqual([true, false, false])
+    expect(all.every(([, a]) => a.anim.has('clap'))).toBe(true)
+  })
+
   it('the beads on the cords of a hood hang out from under the sleeves, whole', async () => {
     for (const light of [false, true]) {
       const [a] = await cast(['events:plyos'], light)
