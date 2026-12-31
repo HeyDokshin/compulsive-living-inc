@@ -76,7 +76,7 @@ describe('models and materials', () => {
   for (const [, id] of all.matchAll(/['"`](#?[\w-]+:[\w./-]+)['"`]/g)) named.set(id!, (named.get(id!) ?? 0) + 1)
   const beginnings = [...new Set([...all.matchAll(/`([\w-]+:[\w./-]*)\$\{/g)].map((m) => m[1]!))]
   /** Made, and not yet in the game: the mentors' rooms still show the voxel ones. Taken off the list as soon as something names it. */
-  const WAITING: Record<string, string[]> = { models: ['workshops:iya'] }
+  const WAITING: Record<string, string[]> = { models: ['workshops:iya', 'workshops:lukyan'] }
 
   it.each(['models', 'materials'])('each of the %s is used', (registry) => {
     const entries = content

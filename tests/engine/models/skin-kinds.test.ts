@@ -147,6 +147,29 @@ it("Iya's goggles are glass, metal and leather, her pocket is no part of the tai
     expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
 })
 
+it("Lukyan's fur, knitted sleeves, apron and scaly tail are told apart, all of them brown", () => {
+  const lukyan = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/workshops/models.json5').find((m) => m.id === 'workshops:lukyan')!
+  const find = kindFinder(lukyan.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, kind] of [
+    [203, 165, 130, 1.332, -0.121, FUR],
+    [123, 84, 54, 1.775, 0.241, FUR],
+    [96, 63, 42, 0.928, 0.824, FUR],
+    [67, 47, 34, 1.349, -0.037, GLOSS],
+    [174, 85, 56, 1.034, -0.45, WOOL],
+    [190, 109, 66, 0.944, 0.537, WOOL],
+    [80, 101, 94, 0.813, -0.043, CLOTH],
+    [155, 139, 106, 0.525, 0.117, CLOTH],
+    [194, 159, 121, 0.687, 0.317, CLOTH],
+    [131, 90, 60, 0.569, 0.291, CLOTH],
+    [125, 84, 55, 0.317, 0.265, CLOTH],
+    [86, 54, 34, 0.427, 0.325, LEATHER],
+    [90, 55, 35, 0.185, 0.599, LEATHER],
+    [66, 50, 36, 0.034, -0.155, LEATHER],
+  ] as const)
+    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+})
+
 it('without a picture every vertex still has its two sets of weights, empty', () => {
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
