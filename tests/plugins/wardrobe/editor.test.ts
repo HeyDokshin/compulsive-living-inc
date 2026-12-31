@@ -208,9 +208,10 @@ it('the body that is on stays as it is when pressed; as it was made it is by a b
   expect(w.me.model).toMatchObject(dressed)
 })
 
-it('the cloth of a thing is closed when the thing is gone: taken back, or somebody at random', async () => {
+it('the cloth of a thing is closed when another comes at once: taken back, or somebody at random', async () => {
   for (const key of ['KeyZ', 'KeyR']) {
-    const w = await atelier(false)
+    // (there is a hat before it to go back to)
+    const w = await atelier(false, { skin: 'player:boy', wear: { hat: 'worn:knit_cap' } })
     await w.press('Вещи')
     await w.press('Берет')
     await w.press('Ткань')
