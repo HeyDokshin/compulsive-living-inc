@@ -27,6 +27,7 @@ import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, me
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds } from './skinKinds'
+import { WAIST } from './upperMoves'
 import { furGeometry, furLayers, SkinFur, type FurNow } from './skinFur'
 import type { OwnHead } from '../render/ownHead'
 import { createSkinFace, restingEyes } from '../render/skinFace'
@@ -270,6 +271,7 @@ export class SkinnedLibrary {
       }
       const moves = k.moves ?? lender?.moves ?? {}
       const hits: Record<string, number> = {}
+      const uppers = new Set<string>()
       const holding = k.hold ?? lender?.hold ?? {}
       const grabbing = k.grab ?? lender?.grab ?? {}
       const idle = clips.get(roles.idle ?? 'idle')
@@ -279,6 +281,7 @@ export class SkinnedLibrary {
       for (const [name, move] of Object.entries(moves)) {
         if (root) clips.set(name, buildMove(name, move, scene, root, idle, palms))
         hits[name] = move.hit * move.seconds
+        if (move.upper && scene.getObjectByName(WAIST)) uppers.add(name)
       }
       const pose = standing(scene, idle)
       const turns = { hold: holding, grab: grabbing, ...OWN_LAYS }
@@ -316,6 +319,7 @@ export class SkinnedLibrary {
         coats,
         clips,
         hits,
+        uppers,
         lays,
         arms,
         still: armStand(scene, pose.stand),

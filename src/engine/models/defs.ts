@@ -371,6 +371,8 @@ export const ModelDefSchema = z.looseObject({
             seconds: z.number().positive(),
             /** The moment it takes effect, 0…1 (the axe lands): what it does waits for this. */
             hit: z.number().min(0).max(1).default(0),
+            /** On the move only the upper body makes it, the legs walk on (without it they come to a stand for it). Standing: no difference. */
+            upper: z.boolean().default(false),
             keys: z.array(
               z.object({
                 at: z.number().min(0).max(1),

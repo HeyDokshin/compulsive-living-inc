@@ -136,6 +136,8 @@ export interface Template {
   gait?: GaitOwn
   /** Moves' moments of effect (seconds). */
   hits: Record<string, number>
+  /** Moves (their clips' names) the upper body makes by itself while the legs walk. */
+  uppers?: ReadonlySet<string>
   /** What is laid over the clips. */
   lays: Record<Lay, Overlay[]>
   /** The right arm standing: a loaded one swings about that, not all the way. */
