@@ -1,4 +1,4 @@
-/** Trying an outfit on in the atelier: a mood on the face, a walk on the spot, the light of an evening in the studio. */
+/** Trying an outfit on in the atelier: a mood on the face, a walk on the spot, the light of an evening. */
 import { signal, type PluginApi, type Signal } from '@sdk'
 import { dressed } from './player'
 
@@ -13,11 +13,11 @@ export interface Trying {
   readonly mood: Signal<Mood>
   readonly walking: Signal<boolean>
   readonly evening: Signal<boolean>
-  /** The light can be changed: one stands in the studio. */
-  readonly lit: boolean
+  /** Whose light can be changed for an evening's: the studio's, or that of where one stands (null: it is night there). */
+  readonly light: 'studio' | 'here' | null
 }
 
-export function setupTrying(api: PluginApi, inStudio: () => boolean): Trying & { stop(): void } {
+export function setupTrying(api: PluginApi, studio: () => { readonly inside: boolean; readonly dark: boolean }): Trying & { stop(): void } {
   const mood = signal<Mood>('neutral')
   const walking = signal(false)
   const evening = signal(false)
@@ -47,8 +47,9 @@ export function setupTrying(api: PluginApi, inStudio: () => boolean): Trying & {
     mood,
     walking,
     evening,
-    get lit() {
-      return inStudio()
+    get light() {
+      const { inside, dark } = studio()
+      return inside ? 'studio' : dark ? null : 'here'
     },
     stop: () => {
       mood.value = 'neutral'

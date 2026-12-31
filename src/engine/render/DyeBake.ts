@@ -29,22 +29,26 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { DYE_CHANNELS, type ModelDef } from '../models/defs'
+import { MARK_TILE } from '../models/markDefs'
+import type { LaidMark } from '../models/marks'
 import { APART, ASIDE, BLUSH, OUTLINED, toLab, type Dyer, type DyedPicture, type DyeRule } from '../models/skinDye'
 import { LIGHTNESS, spotOf } from '../models/skinKinds'
 import { patternUrl, type Pattern } from '../ui/patterns'
 import { createLogger } from '../util/log'
+import { markGlsl, markUniforms, tellMarks } from './markBake'
+import { PATCH_GLSL, patchUniforms, tellPatches } from './patchBake'
 import { named } from './renderStats'
 
 const log = createLogger('dyes')
 
-/** Surfaces a model can have, for the shader's sake. */
+/** Surfaces a model can have, for the shader's sake. Two vectors each and a quarter of one with the marks (`markBake.ts`): 181 of the 224 every card has are taken with the patches (dye-bake.test.ts counts them). */
 export const MOST_SURFACES = 48
 /** How far (texels) the dyed pieces of the picture run out over their edges, for its smaller copies. */
 export const PADDING = 8
-/** Pixels of a pattern's tile. */
-const TILE = 128
-/** What the finishes look like on a body (its file's units, about 1.9 tall): a pattern's tile, threads to a unit, how much they show. */
-const CLOTH = { tile: 0.3, threads: 20, weave: 0.1, pattern: 0.67 } as const
+/** Pixels of a pattern's tile (and of a mark's). */
+const TILE = MARK_TILE
+/** What the finishes look like on a body (its file's units, about 1.9 tall): a pattern's tile and how many times that a small and a large one is, threads to a unit, how much they show. */
+const CLOTH = { tile: 0.3, sizes: { small: 0.6, large: 1.8 }, threads: 20, weave: 0.1, pattern: 0.67 } as const
 const WEAVES = ['', 'rib', 'twill', 'basket']
 const FAR = 1e6
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
@@ -69,8 +73,9 @@ uniform sampler2DArray uTiles;
 uniform int uCount;
 /** Of every surface: its colour (0…255) and from what height; to what height, how far to the sides, from where to the front; its channel (−1: not dyed). */
 uniform vec4 uSurface[${MOST_SURFACES}], uPlace[${MOST_SURFACES}];
-/** Of every channel, in OKLab: its mean colour and what it becomes; x: its pattern's tile (−1: none), y: its weave, z: how it shimmers. */
-uniform vec3 uRef[${DYE_CHANNELS.length}], uTo[${DYE_CHANNELS.length}], uFinish[${DYE_CHANNELS.length}];
+/** Of every channel, in OKLab: its mean colour and what it becomes; x: its pattern's tile (−1: none), y: its weave, z: how it shimmers, w: how large the tile is. */
+uniform vec3 uRef[${DYE_CHANNELS.length}], uTo[${DYE_CHANNELS.length}];
+uniform vec4 uFinish[${DYE_CHANNELS.length}];
 /** The eyes that are in the picture, before \`uEyeFront\`. */
 uniform vec4 uEyeR, uEyeL;
 uniform float uEyeFront;
@@ -117,7 +122,7 @@ vec3 dyed(vec3 own, vec3 ref, vec3 to, float blushes) {
   return vec3(now, hue.x + blushes * max(0.0, own.y - ref.y * l / max(1e-3, ref.x) - ${f(BLUSH.from)}) * ${f(BLUSH.kept)}, hue.y);
 }
 /** What a finish lays over its colour, on the side of the body it faces. */
-vec3 finished(vec3 color, vec3 finish) {
+vec3 finished(vec3 color, vec4 finish) {
   vec3 side = abs(vTurned);
   vec2 cloth = side.y > max(side.x, side.z) ? vAt.xz : side.x > side.z ? vAt.zy : vAt.xy;
   if (finish.y > 0.5) {
@@ -125,7 +130,7 @@ vec3 finished(vec3 color, vec3 finish) {
     vec2 phase = finish.y < 1.5 ? vec2(yarn.x, 0.0) : finish.y < 2.5 ? vec2(yarn.x - yarn.y, 0.0) : 0.75 * yarn;
     color *= 1.0 + ${f(CLOTH.weave)} * cos(phase.x) * cos(phase.y);
   }
-  if (finish.x > -0.5) color = mix(color, vec3(1.0), texture(uTiles, vec3(cloth / ${f(CLOTH.tile)}, finish.x)).r * ${f(CLOTH.pattern)});
+  if (finish.x > -0.5) color = mix(color, vec3(1.0), texture(uTiles, vec3(cloth / finish.w, finish.x)).r * ${f(CLOTH.pattern)});
   float light = dot(color, vec3(0.2126, 0.7152, 0.0722));
   if (finish.z > 1.5) color = mix(color, mix(vec3(0.32, 0.92, 0.89), vec3(0.94, 0.47, 0.96), 0.5 + 0.5 * sin(vAt.y * 8.0 + cloth.x * 3.0)) * (0.3 + light), 0.4);
   else if (finish.z > 0.5) color += vec3(0.2) * pow(max(0.0, sin((cloth.x * 0.8 + cloth.y * 0.6) * 9.0)), 12.0);
@@ -139,14 +144,14 @@ float gapOf(vec3 off) {
 float inEye(vec4 eye) {
   return 1.0 - smoothstep(0.92, 1.05, length((vAt.xy - eye.xy) / eye.zw));
 }
-void main() {
-  vec4 own = ${IN_PLACE};
-  // (0.5: on the body, but as it was)
-  gl_FragColor = vec4(own.rgb, 0.5);
+${markGlsl(MOST_SURFACES)}
+${PATCH_GLSL}
+/** A spot of the picture dyed; w: 1, or 0.5: it is on the body, but as it was. \`nearest\`: the surface it is of. */
+vec4 dyedSpot(vec4 own, out int nearest) {
+  nearest = -1;
   vec3 bytes = toBytes(own.rgb);
   float gaps[${MOST_SURFACES}];
   float least = ${f(FAR)};
-  int nearest = -1;
   for (int i = 0; i < uCount; i++) {
     vec4 s = uSurface[i], p = uPlace[i];
     gaps[i] = ${f(FAR)};
@@ -156,7 +161,7 @@ void main() {
     least = gaps[i];
     nearest = i;
   }
-  if (nearest < 0) return;
+  if (nearest < 0) return vec4(own.rgb, 0.5);
   float all = 0.0, some = 0.0;
   vec3 lab = toLab(own.rgb), sum = vec3(0.0);
   for (int i = 0; i < uCount; i++) {
@@ -176,7 +181,18 @@ void main() {
     all += share;
   }
   float eye = vAt.z > uEyeFront ? max(inEye(uEyeR), inEye(uEyeL)) : 0.0;
-  if (some > 0.0 && eye < 1.0) gl_FragColor = vec4(mix(sum / all, own.rgb, eye), 1.0);
+  return some > 0.0 && eye < 1.0 ? vec4(mix(sum / all, own.rgb, eye), 1.0) : vec4(own.rgb, 0.5);
+}
+void main() {
+  int nearest;
+  vec2 fine = fwidth(vAt.xy);
+  vec4 spot = dyedSpot(${IN_PLACE}, nearest);
+  if (uMarkCount > 0 && nearest >= 0 && uMarkBare[nearest >> 2][nearest & 3] >= 0.0) {
+    bool touched = false;
+    vec3 color = marked(spot.rgb, bareOf(nearest), vAt, vTurned, clamp(0.5 * length(fine), 1e-4, 0.02), touched);
+    if (touched) spot = vec4(color, 1.0);
+  }
+  gl_FragColor = patched(spot);
 }`
 
 const FLAT = /* glsl */ `void main() { gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }`
@@ -208,8 +224,11 @@ interface Dyed {
   readonly map: Texture
   readonly def: NonNullable<ModelDef['skinned']>
   readonly rules: readonly DyeRule[]
+  readonly marks: readonly LaidMark[]
   readonly target: WebGLRenderTarget
   readonly tiles: Texture | null
+  /** The marks' tiles. */
+  readonly drawings: Texture | null
 }
 
 const many = <T>(n: number, one: () => T): T[] => Array.from({ length: n }, one)
@@ -224,10 +243,12 @@ export class DyeBake implements Dyer {
     uPlace: { value: many(MOST_SURFACES, () => new Vector4()) },
     uRef: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
     uTo: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
-    uFinish: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
+    uFinish: { value: many(DYE_CHANNELS.length, () => new Vector4()) },
     uEyeR: { value: new Vector4(0, 0, 1, 1) },
     uEyeL: { value: new Vector4(0, 0, 1, 1) },
     uEyeFront: { value: FAR },
+    ...markUniforms(MOST_SURFACES),
+    ...patchUniforms(),
   })
   private readonly edges = drawnBy(FLAT, EDGES, { uMap: { value: null }, uDyed: { value: null }, uSize: { value: new Vector2() } })
   private readonly page = new PlaneGeometry(1, 1)
@@ -245,6 +266,7 @@ export class DyeBake implements Dyer {
     for (const p of this.pictures) {
       p.target.dispose()
       p.tiles?.dispose()
+      p.drawings?.dispose()
     }
   }
   private readonly again = () => {
@@ -274,6 +296,7 @@ export class DyeBake implements Dyer {
     { width, height }: Readonly<{ width: number; height: number }>,
     def: NonNullable<ModelDef['skinned']>,
     rules: readonly DyeRule[],
+    marks: readonly LaidMark[] = [],
   ): DyedPicture {
     const target = named(
       new WebGLRenderTarget(width, height, { depthBuffer: false, generateMipmaps: true, minFilter: map.minFilter, magFilter: map.magFilter }),
@@ -282,8 +305,9 @@ export class DyeBake implements Dyer {
     const { texture } = target
     Object.assign(texture, { colorSpace: SRGBColorSpace, wrapS: map.wrapS, wrapT: map.wrapT, anisotropy: map.anisotropy })
     const patterns = patternsOf(rules)
-    const tiles = patterns.length ? this.sheet(patterns) : null
-    const picture: Dyed = { geometry, map, def, rules, target, tiles }
+    const tiles = patterns.length ? sheetOf(patterns.map((p) => this.pixels.get(p)!)) : null
+    const drawings = marks.length ? sheetOf(marks.map((m) => m.tile)) : null
+    const picture: Dyed = { geometry, map, def, rules, marks, target, tiles, drawings }
     this.draw(picture)
     this.pictures.add(picture)
     return {
@@ -292,6 +316,7 @@ export class DyeBake implements Dyer {
       dispose: () => {
         this.pictures.delete(picture)
         tiles?.dispose()
+        drawings?.dispose()
         target.dispose()
       },
     }
@@ -304,7 +329,7 @@ export class DyeBake implements Dyer {
     for (const thing of [this.body, this.edges, this.page]) thing.dispose()
   }
 
-  private draw({ geometry, map, def, rules, target, tiles }: Dyed): void {
+  private draw({ geometry, map, def, rules, marks, target, tiles, drawings }: Dyed): void {
     const { renderer: r, body, edges } = this
     const spread = new WebGLRenderTarget(target.width, target.height, {
       depthBuffer: false,
@@ -313,6 +338,7 @@ export class DyeBake implements Dyer {
       colorSpace: SRGBColorSpace,
     })
     tell(body.uniforms, def, rules)
+    tellMarks(body.uniforms, def, rules, marks, drawings)
     body.uniforms.uMap!.value = edges.uniforms.uMap!.value = map
     for (const { uniforms } of [body, edges]) (uniforms.uSize!.value as Vector2).set(target.width, target.height)
     body.uniforms.uTiles!.value = tiles
@@ -339,7 +365,7 @@ export class DyeBake implements Dyer {
     r.autoClear = autoClear
     Object.assign(r.info.render, info)
     this.mesh.geometry = this.corners.geometry = this.page
-    for (const u of [body.uniforms.uMap!, body.uniforms.uTiles!, edges.uniforms.uMap!, edges.uniforms.uDyed!]) u.value = null
+    for (const u of [body.uniforms.uMap!, body.uniforms.uTiles!, body.uniforms.uMarks!, edges.uniforms.uMap!, edges.uniforms.uDyed!]) u.value = null
     spread.dispose()
   }
 
@@ -357,28 +383,29 @@ export class DyeBake implements Dyer {
     target.dispose()
   }
 
-  private sheet(patterns: readonly Pattern[]): DataArrayTexture {
-    const data = new Uint8Array(TILE * TILE * patterns.length)
-    patterns.forEach((p, i) => data.set(this.pixels.get(p)!, i * TILE * TILE))
-    const sheet = new DataArrayTexture(data, TILE, TILE, patterns.length)
-    Object.assign(sheet, {
-      format: RedFormat,
-      wrapS: RepeatWrapping,
-      wrapT: RepeatWrapping,
-      wrapR: ClampToEdgeWrapping,
-      minFilter: LinearFilter,
-      magFilter: LinearFilter,
-      unpackAlignment: 1,
-      needsUpdate: true,
-    })
-    return sheet
-  }
-
   private tile(p: Pattern): Promise<Uint8Array | null> {
     let coming = this.tiles.get(p)
     if (!coming) this.tiles.set(p, (coming = drawTile(p)))
     return coming
   }
+}
+
+/** Tiles of `TILE`² bytes, one after another. */
+function sheetOf(tiles: readonly Uint8Array[]): DataArrayTexture {
+  const data = new Uint8Array(TILE * TILE * tiles.length)
+  tiles.forEach((tile, i) => data.set(tile, i * TILE * TILE))
+  const sheet = new DataArrayTexture(data, TILE, TILE, tiles.length)
+  Object.assign(sheet, {
+    format: RedFormat,
+    wrapS: RepeatWrapping,
+    wrapT: RepeatWrapping,
+    wrapR: ClampToEdgeWrapping,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    unpackAlignment: 1,
+    needsUpdate: true,
+  })
+  return sheet
 }
 
 const patternsOf = (rules: readonly DyeRule[]): Pattern[] => [
@@ -397,12 +424,15 @@ function tell(u: ShaderMaterial['uniforms'], def: NonNullable<ModelDef['skinned'
     ;(u.uPlace!.value as Vector4[])[i]!.set(far(spot.to), far(spot.within), far(spot.front), channel)
   })
   const patterns = patternsOf(rules)
+  tellPatches(u, def, rules, patterns)
   for (const { channel, ref, to, finish } of rules) {
-    const i = DYE_CHANNELS.indexOf(channel)
+    const i = (DYE_CHANNELS as readonly string[]).indexOf(channel)
+    if (i < 0) continue
     ;(u.uRef!.value as Vector3[])[i]!.set(...(toLab(ref) as [number, number, number]))
     ;(u.uTo!.value as Vector3[])[i]!.set(...(toLab(to) as [number, number, number]))
     const tile = finish?.quality === 'patterned' ? patterns.indexOf(finish.pattern) : -1
-    ;(u.uFinish!.value as Vector3[])[i]!.set(tile, WEAVES.indexOf(finish?.weave ?? ''), ['whimsical', 'mythical'].indexOf(finish?.quality ?? '') + 1)
+    const size = CLOTH.tile * ((finish?.quality === 'patterned' && finish.size && CLOTH.sizes[finish.size]) || 1)
+    ;(u.uFinish!.value as Vector4[])[i]!.set(tile, WEAVES.indexOf(finish?.weave ?? ''), ['whimsical', 'mythical'].indexOf(finish?.quality ?? '') + 1, size)
   }
   // (eyes the game draws leave bare skin in the picture)
   const painted = def.eyes && !def.eyes.drawn ? def.eyes : null

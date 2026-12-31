@@ -102,6 +102,7 @@ const TESTED: Record<string, string> = {
   terrain: 'tests/integration/save-migrations.test.ts',
   treasure: 'tests/integration/finds-plugins.test.ts',
   villagers: 'tests/integration/save-migrations.test.ts',
+  wardrobe: 'tests/plugins/wardrobe/wardrobe-plugin.test.ts',
   workshops: 'tests/plugins/workshops/workshops.test.ts',
 }
 
@@ -164,7 +165,7 @@ describe('saves of older versions', () => {
     expect(now[0]).toEqual({ ...body, ref: 'villagers:rue', palette: { k: '#b63750' }, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
     expect(now[1]).toEqual({ ...body, ref: 'villagers:zefirka' })
     expect(now[2]).toEqual({ ...body, ref: 'player:boy' })
-    expect(componentVersions(defs).model).toBe(5)
+    expect(componentVersions(defs).model).toBe(7)
   })
 
   describe('model: a character is its skinned model and nothing else', () => {
@@ -327,7 +328,6 @@ describe('saves of older versions', () => {
     const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
     const rig = { shape: 'skinned', ref: 'player:boy', size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
     const { model: version } = componentVersions(defs)
-    expect(version).toBe(5)
     const saved = [
       { components: { uid: 1, model: { ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } } }, versions: { model: 4 } },
       { components: { uid: 2, model: { ...rig, head: 'player:sailor' } }, versions: { model: version } },
@@ -336,6 +336,59 @@ describe('saves of older versions', () => {
     const [old, mixed] = defs.world.entities.map((e) => e.model!)
     expect(old).toEqual({ ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
     expect(mixed!.head).toBe('player:sailor')
+  })
+
+  it('model: whoever is from before builds and marks is as their model is made; those of another stay, but for what is spoilt', () => {
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    const rig = { shape: 'skinned', ref: 'player:boy', size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+    const own = { build: { height: 1.05, girth: 0.9 }, marks: [{ id: 'core:heart', color: '#2080ff' }], face: { eyes: 1.1, browTilt: 0.5 } }
+    const saved = [
+      { components: { uid: 1, model: { ...rig, head: 'player:sailor' } }, versions: { model: 6 } },
+      { components: { uid: 2, model: { ...rig, ...own } }, versions: { model: 7 } },
+      { components: { uid: 3, model: { ...rig, build: { height: null, head: 1.05 }, marks: 'core:heart' } }, versions: { model: 7 } },
+      { components: { uid: 4, model: { ...rig, face: { eyes: null, browTilt: 0.5 } } }, versions: { model: 7 } },
+      { components: { uid: 5, model: { ...rig, scale: null, palette: null, wear: null, clothing: null, head: null } }, versions: { model: 7 } },
+      {
+        components: {
+          uid: 6,
+          model: {
+            ...rig,
+            palette: { t: null, p: '#203040' },
+            wear: { hat: null, wrap: 'worn:scarf' },
+            clothing: { t: null, p: { quality: 'normal', color: '#203040' }, u: { quality: 'none' } },
+            marks: [{ id: null }, { id: 'core:heart' }],
+          },
+        },
+        versions: { model: 7 },
+      },
+    ]
+    expect(restoreEntities(saved as never, defs)).toEqual([])
+    const [old, built, spoilt, blind, bare, half] = JSON.parse(JSON.stringify(defs.world.entities.map((e) => e.model!))) as object[]
+    expect(old).toEqual({ ...rig, head: 'player:sailor' })
+    expect(built).toEqual({ ...rig, ...own })
+    expect(spoilt).toEqual({ ...rig, build: { head: 1.05 } })
+    expect(blind).toEqual({ ...rig, face: { browTilt: 0.5 } })
+    expect(bare).toEqual(rig)
+    expect(half).toEqual({
+      ...rig,
+      palette: { p: '#203040' },
+      wear: { wrap: 'worn:scarf' },
+      clothing: { p: { quality: 'normal', color: '#203040' } },
+      marks: [{ id: 'core:heart' }],
+    })
+  })
+
+  it('model: the patterns of clothes from before they had a size are as they were; a size and a patch stay', () => {
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    const dots = { quality: 'patterned', color: '#112233', pattern: 'dots' }
+    const who = (uid: number, cloth: object, model: number) => ({
+      components: { uid, model: { shape: 'skinned', ref: 'player:boy', clothing: cloth } },
+      versions: { model },
+    })
+    const { model: version } = componentVersions(defs)
+    expect(version).toBe(7)
+    expect(restoreEntities([who(1, { t: dots }, 5), who(2, { t: { ...dots, size: 'large' }, backPatch: dots }, version!)] as never, defs)).toEqual([])
+    expect(defs.world.entities.map((e) => e.model!.clothing)).toEqual([{ t: dots }, { t: { ...dots, size: 'large' }, backPatch: dots }])
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {

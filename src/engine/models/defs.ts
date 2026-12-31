@@ -8,7 +8,7 @@ import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
 
 /** The channels a skinned character can be dyed by, in the order pictures are named by them. */
-export const DYE_CHANNELS = ['h', 's', 'S', 'd', 't', 'u', 'a', 'p', 'o'] as const
+export const DYE_CHANNELS = ['h', 's', 'S', 'd', 't', 'u', 'a', 'p', 'o', 'b'] as const
 /**
  * What one wears over a skinned body, by slot: a scarf, a hat, glasses, a thing round the neck, a bag, earrings or a flower
  * by the ears, a cape on the back. `key`: the letter of a palette that colours it (never a dye channel); the trim of a thing
@@ -25,6 +25,9 @@ export const WEAR = {
   back: { key: 'C', tilt: 3 },
 } as const
 export type WearSlot = keyof typeof WEAR
+/** Where a patch can be sewn on a skinned body, by the name its cloth has in an entity's `clothing` (`render/patchBake.ts`). */
+export const PATCHES = ['chestPatch', 'backPatch'] as const
+export type Patch = (typeof PATCHES)[number]
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
@@ -312,12 +315,19 @@ export const ModelDefSchema = z.looseObject({
             front: z.number().optional(),
             /**
              * What of an entity's `palette` and `clothing` dyes it (`skinDye.ts`): `h` hair, `s` skin or most of the fur, `S` its
-             * light part, `d` dark marks, `t` shirt, `u` outer clothes, `a` hat and bag, `p` trousers, `o` shoes. None: always as in the file.
+             * light part, `d` dark marks, `t` shirt, `u` outer clothes, `a` hat and bag, `p` trousers, `o` shoes, `b` brows of the picture (as the hair, if nobody dyes them). None: always as in the file.
              */
             dye: z.enum(DYE_CHANNELS).optional(),
           }),
         )
         .optional(),
+      /**
+       * Where a patch lies on its clothes, before or behind, in the file's bind pose: the middle (x to its own left, y) and
+       * half its width. None: there is no patch there (a bare chest, fur).
+       */
+      patches: z.partialRecord(z.enum(PATCHES), z.tuple([z.number(), z.number(), z.number().positive()])).optional(),
+      /** How slim and how stout an entity's own `build` may make it, where hands or a bag would go into it sooner than into others (`render.characters.build`). */
+      girth: z.object({ least: z.number().nonnegative().default(0), most: z.number().positive() }).optional(),
       /**
        * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
        * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only
@@ -340,10 +350,28 @@ export const ModelDefSchema = z.looseObject({
           lashes: z.number().int().min(0).max(4).default(0),
           /**
            * The brows: how far their middle is over that of the eye, half the height of what moves with them; with a
-           * `color` the game draws them (for a picture without any).
+           * `color` the game draws them (for a picture without any): so many times as `thick` and as round (`arch`) as
+           * others, their inner ends down by `tilt` (−1…1, up: less than 0). For one with brows of its own (`model.face`)
+           * those of a picture are covered with what is round them there (`under`, dyed with it; only flat ones: a brow modelled
+           * on the face would be a bump); who has neither has no others, unless `own` says so (there is nothing in the picture).
            */
-          brow: z.object({ over: z.number().default(0.095), high: z.number().positive().default(0.052), color: z.string().optional() }).prefault({}),
+          brow: z
+            .object({
+              over: z.number().default(0.095),
+              high: z.number().positive().default(0.052),
+              color: z.string().optional(),
+              under: z.string().optional(),
+              own: z.boolean().optional(),
+              thick: z.number().positive().default(1),
+              arch: z.number().min(0).default(1),
+              tilt: z.number().min(-2).max(2).default(0),
+            })
+            .prefault({}),
           drawn: z.boolean().default(false),
+          /** The cheek on its own left, for `marks`: only where it is not where eyes and mouth have it on others (`marks.ts`). */
+          cheek: z.tuple([z.number(), z.number()]).optional(),
+          /** Whether a mark of the colour `skin` takes the blush out of its picture (`core:pale`); otherwise there is none, or a patch would be seen, and such marks are not drawn. If it does not say: on skin, not in fur. */
+          pale: z.boolean().optional(),
           /** How bright the light in them is (0: the picture has its own). */
           spark: z.number().min(0).max(1).default(1),
         })

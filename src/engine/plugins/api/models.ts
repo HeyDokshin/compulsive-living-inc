@@ -1,9 +1,10 @@
 import type * as THREE from 'three'
 import type { Game } from '../../Game'
-import type { Finish } from '../../items/finish'
+import type { Cloth } from '../../items/finish'
+import type { BuildLimits, FaceAllows } from '../../models/build'
 import { tellOldPerson } from '../../models/oldPerson'
 import type { EyeSlot } from '../../models/skinnedTypes'
-import type { SkinnedAnim } from '../../models/SkinnedLibrary'
+import { lookOf, type SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
 import type { TogetherThing } from '../../models/together'
 import { solidOf, type Solid } from '../../models/thingFaces'
@@ -17,7 +18,7 @@ export interface ModelsApi {
    * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one or a fish, for where it is seen from far away. */
   voxel(
     id: string,
-    opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
+    opts?: { finish?: Cloth; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
   ): THREE.Object3D
   /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
    * tanks, pedestals, signs). Places in world units. Not added to the scene; call
@@ -55,8 +56,8 @@ export interface ModelsApi {
   /** A character from the `models` registry (an entry with `skinned`) as a three.js object, empty until its file is there;
    * `skinned(obj)` animates it. One that stands in a room: `views.place`; else call its `update(dt)` every frame and
    * `dispose()` when you throw it away. `palette` and `clothing` dye it, by the channels its model has; `head`: another's
-   * head on it (one of `headsFor`). */
-  character(id: string, opts?: { head?: string; palette?: Record<string, string>; clothing?: Record<string, Finish> }): THREE.Object3D
+   * head on it (one of `headsFor`); `build`, `marks` and `face`: as in an entity's `model`. */
+  character(id: string, opts?: Partial<Pick<NonNullable<Entity['model']>, 'head' | 'palette' | 'clothing' | 'build' | 'marks' | 'face'>>): THREE.Object3D
   /** Draw so much of a thing that stands in the scene (1: all, 0: none), the rest gone in fine holes: a wall that goes from
    * before the player. Ask when the share changes, not every frame; its materials stay shared with others. */
   dissolve(thing: THREE.Object3D, share: number): void
@@ -73,6 +74,12 @@ export interface ModelsApi {
   breadth(model: Pick<NonNullable<Entity['model']>, 'shape' | 'ref'>): Readonly<{ side: number; front: number }> | null
   /** Skinned characters whose heads the body of this one takes (`model.head`) with no seam to be seen, its own not among them. */
   headsFor(id: string): string[]
+  /** What of the face on this skinned character's head can be another than its model's: the size of its `eyes`, its `lashes` and
+   * `brows` (`model.face`), what is drawn on its cheeks (`marks`), and `pale`, a mark of the colour `skin` that takes its blush
+   * away. What it does not allow is not drawn. Null for what is no skinned character. */
+  faceAllows(id: string): FaceAllows | null
+  /** How far an entity's own `build` and `face` go from what this skinned character's model has; what is further is held at the end. Null for what is none. */
+  buildLimits(id: string): BuildLimits | null
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
    * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
   meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
@@ -98,11 +105,13 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
     tellOldPerson({ ref: id, ...opts })
     return game.modelLibrary.createRig(id, opts)
   },
-  character: (id, opts) => game.modelLibrary.skinned.create(id, { dye: opts, head: opts?.head }),
+  character: (id, opts) => game.modelLibrary.skinned.create(id, lookOf(opts)),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
   breadth: (model) => (model.shape === 'skinned' && model.ref ? game.modelLibrary.skinned.wide(model.ref) : null),
   headsFor: (id) => game.modelLibrary.skinned.headsFor(id),
+  faceAllows: (id) => game.modelLibrary.skinned.faceAllows(id),
+  buildLimits: (id) => game.modelLibrary.skinned.buildLimits(id),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
   meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),

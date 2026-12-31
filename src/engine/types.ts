@@ -1,4 +1,4 @@
-import { FinishSchema } from './items/finish'
+import { ClothSchema, FinishSchema } from './items/finish'
 /**
  * Extensible type maps. Plugins extend them through module augmentation:
  *
@@ -10,6 +10,7 @@ import { FinishSchema } from './items/finish'
  */
 import { z } from 'zod'
 import type { DrawingDef } from './models/drawings'
+import type { MarkDef } from './models/markDefs'
 import type { Object3D } from 'three'
 import type { RegistryEntry } from './registry/Registry'
 import type { TextureDef } from './render/textures'
@@ -38,6 +39,22 @@ export const TransformSchema = z.object({
 })
 export type Transform = z.infer<typeof TransformSchema>
 
+/** A number that need not be there; one spoilt in a save is not. */
+const Own = z.number().optional().catch(undefined)
+/** What a character says of itself by name, without what of it is spoilt in a save: that is not to cost the island the character. */
+const OwnRecord = <T>(one: z.ZodType<T>) =>
+  z
+    .record(z.string(), one.optional().catch(undefined))
+    .transform((all) => Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined)) as Record<string, T>)
+    .optional()
+    .catch(undefined)
+const OwnMark = z.object({
+  id: z.string(),
+  color: z.string().optional().catch(undefined),
+  strength: Own,
+  side: z.enum(['left', 'right', 'both']).optional().catch(undefined),
+})
+
 export const ModelSchema = z.object({
   /** box: colored cuboid · voxel: a model from the `models` registry · rig: an animatable `rigs` entry · skinned: a character, a `models` entry with `skinned`. */
   shape: z.enum(['box', 'voxel', 'rig', 'skinned']).default('box'),
@@ -48,20 +65,34 @@ export const ModelSchema = z.object({
   /** Vertical offset so a model can stand on the ground (y = bottom). Box only. */
   anchor: z.enum(['bottom', 'center']).default('bottom'),
   /** World units per voxel; overrides the model/rig default. Of a skinned character: so many times as tall as its model says (1). */
-  scale: z.number().positive().optional(),
+  scale: z.number().positive().optional().catch(undefined),
   finish: FinishSchema.optional(),
-  /** Cloth of a skinned character's dye channels (`t`) and of what it wears (`hat`). */
-  clothing: z.record(z.string(), FinishSchema).optional(),
+  /** Cloth of a skinned character's dye channels (`t`), of what it wears (`hat`) and of its patches (`chestPatch`). */
+  clothing: OwnRecord(ClothSchema),
   /** Recolor palette characters of layer-drawn models, e.g. `{ t: '#ffb3c7' }` for a pink shirt, and what a skinned character's surfaces name as `dye`. */
-  palette: z.record(z.string(), z.string()).optional(),
+  palette: OwnRecord(z.string()),
   /** Rig only: swap the model of named parts, e.g. `{ wingL: 'collection:wing' }`. */
   parts: z.record(z.string(), z.string()).optional(),
   /** The skinned character whose head (face, hair, what is on it) it has on that body, one the body takes (`headsFor`); without: its own. */
-  head: z.string().optional(),
+  head: z.string().optional().catch(undefined),
   /** What a skinned character wears over its body: a model by slot (the slots and the letters of `palette` that colour them: `WEAR` in models/defs.ts), where its model has a place for it. */
-  wear: z.record(z.string(), z.string()).optional(),
-  /** A skinned character's own face over its model's: `lashes`, so many to an eye. */
-  face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  wear: OwnRecord(z.string()),
+  /**
+   * A skinned character's own build, 1 as its model is made: how tall, how large its head, how stout (within
+   * `render.characters.build` of the engine's config). How fast it goes and where it fits through do not change.
+   */
+  build: z.object({ height: Own, head: Own, girth: Own }).optional().catch(undefined),
+  /** What is drawn on a skinned character's face, by the ids of `marks`; one there is not is left out. */
+  marks: z
+    .array(OwnMark.optional().catch(undefined))
+    .transform((all) => all.filter((mark) => mark !== undefined))
+    .optional()
+    .catch(undefined),
+  /**
+   * A skinned character's own face over its model's: `eyes` (times their size), `lashes` (so many to an eye), `browThick`,
+   * `browArch` (times), `browTilt` (−1…1), `browColor`.
+   */
+  face: OwnRecord(z.union([z.string(), z.number(), z.boolean()])),
   /** Voxel models that just stand there (flowers, furniture): drawn together, with no `view` of their own. */
   instanced: z.boolean().optional(),
   /** A rare pattern over the model: a motif material (light = motif) in one color. */
@@ -90,6 +121,10 @@ export const MODEL_MIGRATIONS: Migrations = {
   3: skinnedBody,
   // everyone had a head of their own (`head`)
   4: (old) => old,
+  // the patterns of clothes were of one size (`size`), and there were no patches (`chestPatch`, `backPatch`)
+  5: (old) => old,
+  // everyone was as their model is made, with nothing on the face (`build`, `marks`)
+  6: (old) => old,
 }
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })
@@ -208,6 +243,8 @@ export interface Registries {
   worldgen: WorldGenStep
   /** Pictures of a few strokes: on signs and papers of the world, and in windows. */
   drawings: DrawingDef
+  /** What is drawn on characters' faces: a blush, freckles, a heart. */
+  marks: MarkDef
 }
 
 // ---------- events & hooks ----------

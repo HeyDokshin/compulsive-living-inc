@@ -38,7 +38,7 @@ export interface PortraitOptions {
  * camera's turn round the character and its height (degrees). A 'face' goes from the collar to the tips of the ears.
  */
 const CUTS: Record<Exclude<PortraitOf, 'whole' | 'face'>, { middle: number; half: number; yaw: number; pitch: number }> = {
-  features: { middle: 0.84, half: 0.25, yaw: 8, pitch: 2 },
+  features: { middle: 0.98, half: 0.27, yaw: 8, pitch: 2 },
   bust: { middle: 0.52, half: 0.38, yaw: 20, pitch: 6 },
   legs: { middle: 0.19, half: 0.28, yaw: 28, pitch: 14 },
   back: { middle: 0.58, half: 0.46, yaw: 148, pitch: 8 },
@@ -99,12 +99,36 @@ export class Portraits {
 
   /** A data URL ('' if there is nothing to draw). */
   of(spec: ModelSpec, { px = 128, of = 'face' }: PortraitOptions = {}): Promise<string> {
-    const key = JSON.stringify([px, of, spec.shape, spec.ref, spec.head, spec.palette, spec.parts, spec.wear, spec.clothing, spec.face])
+    const key = JSON.stringify([
+      px,
+      of,
+      spec.shape,
+      spec.ref,
+      spec.head,
+      spec.scale,
+      spec.build,
+      spec.marks,
+      spec.palette,
+      spec.parts,
+      spec.wear,
+      spec.clothing,
+      spec.face,
+    ])
     let p = this.kept.get(key)
     if (p) this.kept.delete(key)
     else {
       const as = structuredClone(spec)
-      p = new Promise<string>((resolve) => this.queue.push(() => this.draw(as, px, of).then(resolve, () => resolve(''))))
+      // (without a file that could not be read it is no picture of them: whoever asks again gets another)
+      const asked = (p = new Promise<string>((resolve) =>
+        this.queue.push(() =>
+          this.draw(as, px, of)
+            .catch(() => ({ src: '', whole: false }))
+            .then(({ src, whole }) => {
+              if (!whole && this.kept.get(key) === asked) this.kept.delete(key)
+              resolve(src)
+            }),
+        ),
+      ))
       this.next()
     }
     this.kept.set(key, p)
@@ -119,14 +143,16 @@ export class Portraits {
     }
   }
 
-  private async draw(spec: ModelSpec, px: number, of: PortraitOf): Promise<string> {
+  /** `whole`: all of them is in it. */
+  private async draw(spec: ModelSpec, px: number, of: PortraitOf): Promise<{ src: string; whole: boolean }> {
+    const none = { src: '', whole: false }
     await this.turn()
-    if (this.gone) return ''
-    const who = this.create(spec)
+    if (this.gone) return none
+    const who = this.brief(spec)
     this.sitting.add(who)
     this.scene.add(who)
     try {
-      if (!(await this.whole(who))) return ''
+      if (!(await this.whole(who))) return none
       await this.library.pictures.ready(who)
       const anim = who.userData.skinned as SkinnedAnim | undefined
       this.library.skinned.blow(0) // (the wind, like the fur below, is set anew every frame)
@@ -139,13 +165,24 @@ export class Portraits {
       this.renderer.setRenderTarget(before)
       await linked
       await this.turn()
-      if (this.gone) return ''
+      if (this.gone) return none
       this.frame(who, this.eyesOf(who), of)
-      return smaller(toCanvas(await this.shoot(who, target), px * FINER), px)
+      return { src: smaller(toCanvas(await this.shoot(who, target), px * FINER), px), whole: !who.userData.lacksHead }
     } finally {
       this.sitting.delete(who)
       who.removeFromParent()
       disposeView(who)
+    }
+  }
+
+  /** Someone made for a picture alone: their files leave memory soon. */
+  private brief(spec: ModelSpec): Object3D {
+    const { skinned } = this.library
+    skinned.brief = true
+    try {
+      return this.create(spec)
+    } finally {
+      skinned.brief = false
     }
   }
 

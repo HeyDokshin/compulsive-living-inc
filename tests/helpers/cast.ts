@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { SkinnedMesh, Vector3, type Bone, type Object3D } from 'three'
 import { vi } from 'vitest'
 import type { ModelDef } from '../../src/engine/models/defs'
-import { SkinnedLibrary } from '../../src/engine/models/SkinnedLibrary'
+import { SkinnedLibrary, type SkinnedLook } from '../../src/engine/models/SkinnedLibrary'
 import type { Blending, SkinnedAnim } from '../../src/engine/models/skinnedTypes'
 import { createSceneUniforms } from '../../src/engine/render/SceneUniforms'
 import { hash01 } from '../../src/engine/util/daily'
@@ -40,12 +40,14 @@ export interface Actor {
   view: Object3D
   anim: SkinnedAnim
   skin: SkinnedMesh
+  /** The skin of its head: that of the body, or another's (`mixed`). */
+  top: SkinnedMesh
   bones: Bone[]
   bone(name: string): Object3D
   /** Plays on for so many seconds, a frame at a time, and brings every matrix up to date. */
   play(seconds: number): void
-  /** The skin's corners whose heaviest bone passes `which`. */
-  corners(which: (bone: string) => boolean): number[]
+  /** The corners of the skin (or of its `top`) whose heaviest bone passes `which`. */
+  corners(which: (bone: string) => boolean, of?: SkinnedMesh): number[]
   /** Where the skin's corners are now (world, blocks), those whose heaviest bone passes `which` (every so-manieth of them). */
   points(which?: (bone: string) => boolean, every?: number): Vector3[]
 }
@@ -122,9 +124,9 @@ const directionOf = (v: Vector3, far: number) =>
 /** The head as its bone has it, face, hair and hat: ears, which give way, and the neck are no part of it. */
 function shapeOf(a: Actor): Shape {
   const bone = a.bone('spine005')
-  const { skeleton, geometry, bindMatrix } = a.skin
+  const { skeleton, geometry, bindMatrix } = a.top
   const inBone = skeleton.boneInverses[skeleton.bones.indexOf(bone as Bone)]!.clone().multiply(bindMatrix)
-  const own = new Set(a.corners((b) => b === 'spine005'))
+  const own = new Set(a.corners((b) => b === 'spine005', a.top))
   const at = new Map([...own].map((i) => [i, new Vector3().fromBufferAttribute(geometry.attributes.position!, i).applyMatrix4(inBone)]))
   const middle = [...at.values()].reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(at.size)
   const reach = new Float32Array(ROWS * ROUND)
@@ -182,11 +184,14 @@ export const handInBody = (a: Actor, side: 'R' | 'L'): number =>
     handOf(a, side),
   )
 
+/** The name of `body` with the head of `head` on it, for `cast`. */
+export const mixed = (body: string, head: string) => `${body} + ${head}`
+
 /**
  * Brings characters on stage (stubs `fetch` and `Math.random`: call `vi.unstubAllGlobals()` when done). Everyone stands
- * in a moment of their own by chance: `seed` makes it the same chance every time.
+ * in a moment of their own by chance: `seed` makes it the same chance every time. `look`: how all of them are built.
  */
-export async function cast(ids: readonly string[] = CAST, light = false, seed = 1, blending: Partial<Blending> = {}): Promise<Actor[]> {
+export async function cast(ids: readonly string[] = CAST, light = false, seed = 1, blending: Partial<Blending> = {}, look: SkinnedLook = {}): Promise<Actor[]> {
   const chance = (from: number) => vi.stubGlobal('Math', Object.create(Math, { random: { value: mulberry32(from) } }))
   const defs = new Map<string, ModelDef>(skinnedIn(...SKINNED.keys()).map((m) => [m.id, m]))
   const file = (id: string) => repoPath(`content/${id.split(':')[0]}/models/${id.split(':')[1]}.glb`)
@@ -199,27 +204,21 @@ export async function cast(ids: readonly string[] = CAST, light = false, seed = 
   for (const id of ids) {
     // (its own row of chances, which nothing else draws from: another bone in somebody's file moves nobody else to another moment)
     chance(hash01(seed, 0, id, 0) * 2 ** 32)
-    const view = lib.create(id)
+    const [body, head] = id.split(' + ')
+    const view = lib.create(body!, { ...look, ...(head ? { head } : {}) })
     chance(seed)
     await vi.waitFor(() => {
       if (!view.children.length) throw new Error(`${id} did not come`)
     }, 20_000)
     const anim = view.userData.skinned as SkinnedAnim
-    let skin: SkinnedMesh | undefined
-    view.traverse((o) => void (o instanceof SkinnedMesh && (skin = o)))
-    if (!skin) throw new Error(`${id} has no skin`)
-    const mesh = skin
-    const { skinIndex, skinWeight, position } = mesh.geometry.attributes
+    const skins: SkinnedMesh[] = []
+    view.traverse((o) => void (o instanceof SkinnedMesh && skins.push(o)))
+    const top = skins.find((s) => s.name === 'head') ?? skins[0]
+    const mesh = skins.find((s) => s !== top) ?? top
+    if (!mesh || !top) throw new Error(`${id} has no skin`)
+    if (head && mesh === top) throw new Error(`${body} does not take the head of ${head}`)
     /** The corners by the bone that is heaviest at them. */
-    const heaviest = new Map<string, number[]>()
-    for (let i = 0; i < position!.count; i++) {
-      let best = 0
-      for (let k = 1; k < 4; k++) if (skinWeight!.getComponent(i, k) > skinWeight!.getComponent(i, best)) best = k
-      const { name } = mesh.skeleton.bones[skinIndex!.getComponent(i, best)]!
-      const at = heaviest.get(name)
-      if (at) at.push(i)
-      else heaviest.set(name, [i])
-    }
+    const heaviest = new Map(skins.map((s) => [s, byBone(s)] as const))
     const bones: Bone[] = []
     view.traverse((o) => void ((o as Bone).isBone && bones.push(o as Bone)))
     actors.push({
@@ -228,18 +227,36 @@ export async function cast(ids: readonly string[] = CAST, light = false, seed = 
       view,
       anim,
       skin: mesh,
+      top,
       bones,
       bone: (name) => view.getObjectByName(name)!,
       play(seconds) {
         for (let i = 0; i < Math.max(1, Math.round(seconds * 60)); i++) anim.update(1 / 60)
         view.updateMatrixWorld(true)
       },
-      corners: (which) => [...heaviest].flatMap(([bone, at]) => (which(bone) ? at : [])),
+      corners: (which, of = mesh) => [...heaviest.get(of)!].flatMap(([bone, at]) => (which(bone) ? at : [])),
       points: (which = () => true, every = 1) =>
-        [...heaviest].flatMap(([bone, at]) =>
-          which(bone) ? at.filter((i) => i % every === 0).map((i) => mesh.localToWorld(mesh.getVertexPosition(i, new Vector3()))) : [],
+        skins.flatMap((skin) =>
+          [...heaviest.get(skin)!].flatMap(([bone, at]) =>
+            which(bone) ? at.filter((i) => i % every === 0).map((i) => skin.localToWorld(skin.getVertexPosition(i, new Vector3()))) : [],
+          ),
         ),
     })
   }
   return actors
+}
+
+/** The corners of a skin by the bone that is heaviest at them. */
+function byBone({ geometry, skeleton }: SkinnedMesh): Map<string, number[]> {
+  const { skinIndex, skinWeight, position } = geometry.attributes
+  const out = new Map<string, number[]>()
+  for (let i = 0; i < position!.count; i++) {
+    let best = 0
+    for (let k = 1; k < 4; k++) if (skinWeight!.getComponent(i, k) > skinWeight!.getComponent(i, best)) best = k
+    const { name } = skeleton.bones[skinIndex!.getComponent(i, best)]!
+    const at = out.get(name)
+    if (at) at.push(i)
+    else out.set(name, [i])
+  }
+  return out
 }

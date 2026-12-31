@@ -1,5 +1,5 @@
 /** Components given to and taken from a living entity: checked like a spawn's, and seen by queries. */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { EventBus } from '../../../src/engine/events/EventBus'
@@ -9,6 +9,37 @@ import type { Entity } from '../../../src/engine/types'
 
 const entities = () => new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
 const jars = (e: Entity) => (e as { hive?: { jars: number } }).hive
+
+describe('a model spawned with a value it cannot have', () => {
+  const model = {
+    shape: 'skinned',
+    ref: 'a:b',
+    build: { height: 'tall', head: 1.05 },
+    face: { eyes: null, browTilt: 0.5 },
+    marks: [{ id: 'core:heart' }, null],
+  }
+
+  it('goes without it, and says so once of each field', () => {
+    const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const ents = entities()
+    for (let i = 0; i < 2; i++) expect(ents.spawn({ model } as never).model).toMatchObject({ build: { head: 1.05 }, marks: [{ id: 'core:heart' }] })
+    const fields = said.mock.calls.map((all) => /"([\w.]+)"/.exec(all.join(' '))![1])
+    said.mockRestore()
+    expect(fields).toEqual(['build.height', 'face.eyes', 'marks'])
+  })
+
+  it('out of a save, or with nothing wrong in it, says nothing', () => {
+    const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const ents = entities()
+    ents.spawn({ model } as never, {}, { saved: true })
+    ents.spawn({
+      model: { shape: 'skinned', ref: 'a:b', build: { head: 1.05 }, face: { browTilt: 0.5 }, marks: [{ id: 'core:heart' }], palette: { h: '#123456' } },
+    } as never)
+    const calls = said.mock.calls.length
+    said.mockRestore()
+    expect(calls).toBe(0)
+  })
+})
 
 describe('a component set on an entity', () => {
   it('is checked against its schema, defaults filled in', () => {

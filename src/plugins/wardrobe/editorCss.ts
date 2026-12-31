@@ -11,6 +11,9 @@ export const EDITOR_CSS = /* css */ `
 .cl-atelier > .cl-frame > .cl-frame-in > .cl-scroll { flex: 1; overflow: auto; }
 .cl-atelier .cl-scroll .cl-modes { margin: 0; }
 .cl-atelier h3 { margin: 4px 6px -4px; }
+/* a colour of the face with its name; the place of a picture nobody has seen yet */
+.cl-atelier-row { display: grid; gap: 8px; }
+.cl-atelier-unseen { width: 100%; height: 100%; }
 /* the pages, and the lock of the one that is open */
 .cl-atelier-tabs { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .cl-atelier-tabs > .cl-tabs { flex: 0 1 auto; min-width: 0; }
@@ -21,7 +24,10 @@ export const EDITOR_CSS = /* css */ `
 .cl-atelier-line > .cl-input { flex: 1 1 110px; width: auto; min-width: 0; }
 .cl-atelier-foot > .cl-input { flex: 1; min-width: 0; }
 p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
-/* a colour of one's own: the dab of all colours, and the three sliders */
+/* (its place stays while an outfit is chosen to be written over or thrown away) */
+.cl-kept-new { display: grid; }
+.cl-kept-new[data-away] { visibility: hidden; }
+/* a colour of one's own: the dab of all colours, and the three sliders; other sliders are like them */
 .cl-own-dab { display: grid; place-items: center; flex: none; background: conic-gradient(from 90deg, #f59aa5, #f5d58a, #a6dc9c, #8fd5e6, #a9a4ee, #eda0d4, #f59aa5); color: #241d17; }
 .cl-own-dab[aria-expanded='true'] { border-color: #fff; box-shadow: 0 0 0 3px var(--sh-accent); }
 .cl-own { flex: none; display: grid; gap: 8px; padding: 12px 14px; border-radius: 24px; background: var(--sh-well); }
@@ -33,6 +39,10 @@ p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
 .cl-atelier-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--sh-well); border-radius: 24px; margin: 0 6px 6px; }
 .cl-atelier-foot > .cl-btn { flex: none; padding: 9px 16px 9px 12px; }
 .cl-atelier-foot > b { padding-left: 6px; font-size: 17px; }
+/* (one drawing is being changed on a phone: all the room is its own, a button under it leads back to the sections) */
+@media (max-width: 560px), (max-height: 540px) {
+  .cl-atelier .cl-frame-in:has(> .cl-mark-open) > .cl-modes { display: none; }
+}
 @media (max-width: 560px) {
   .cl-atelier { gap: 8px; }
   .cl-atelier > .cl-heading { display: none; }
@@ -66,6 +76,9 @@ p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
   /* (the outfits kept: no room for all of it at once, so the whole page is scrolled; a thing being dyed: its sliders come before what else there is) */
   .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) { overflow: auto; }
   .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) > .cl-scroll { flex: none; overflow: visible; }
+  /* (what to do with an outfit is under them: over them it would leave of each no more than down to the knees) */
+  .cl-atelier .cl-scroll > .cl-modes:has(+ .cl-aside) { order: 1; }
+  .cl-atelier .cl-scroll > .cl-modes + .cl-aside { order: 2; min-height: 2.7em; }
   .cl-atelier .cl-frame-in:has(> .cl-scroll > .cl-own:only-child) > .cl-modes { display: none; }
   .cl-atelier-tabs > .cl-tool { width: 36px; height: 36px; }
   .cl-own { gap: 5px; padding: 8px 12px; }

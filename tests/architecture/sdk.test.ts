@@ -11,8 +11,13 @@ import { SRC } from './sources'
 const PUBLIC = [
   'Dye',
   'FinishMaterials',
+  'ClothSchema',
   'FinishSchema',
   'UI_PATTERNS',
+  'PATCHES',
+  'MOST_LASHES',
+  'MOST_MARKS',
+  'colorGap',
   'WEAR',
   'VIEW_MODES',
   'nextView',

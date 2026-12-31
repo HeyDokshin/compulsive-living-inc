@@ -8,7 +8,7 @@ import { countNodes, Ghosts } from './ghost'
 import type { Entities } from '../ecs/Entities'
 import { ArrivingViews } from './ArrivingViews'
 import type { ModelLibrary } from '../models/ModelLibrary'
-import { ownBuild, type SkinnedAnim } from '../models/SkinnedLibrary'
+import { lookOf, type SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
@@ -84,6 +84,10 @@ export class EntityRenderer {
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
     this.batches = new ModelBatches(uniforms, scene, library)
     this.rooms = new PlacedCharacters(scene, library)
+    // (someone's other head can be read at last)
+    library.skinned.renew = (view) => {
+      for (const e of this.placed) if (e.view === view) return this.refresh(e)
+    }
     this.waiting.visible = false
     scene.add(this.waiting)
     // things leave softly: the view shrinks away instead of vanishing
@@ -514,9 +518,7 @@ export class EntityRenderer {
     // (till its file is there, or for good if there is none, a character is an empty view over its soft shadow)
     if (spec.shape === 'skinned') {
       return this.library.skinned.create(spec.ref ?? '', {
-        dye: spec,
-        head: spec.head,
-        ...ownBuild(spec),
+        ...lookOf(spec),
         part: (slot) => {
           const id = spec.wear?.[slot]
           if (id) return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })

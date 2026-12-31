@@ -1,8 +1,8 @@
 /** Moves with the hands at the head, fitted to it (`headroom.ts`): kept out of it (`clipping.test.ts`), they still do what the move is for. */
 import { Vector3 } from 'three'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type * as Headroom from '../../../src/engine/models/headroom'
-import { cast, EVERYONE, handOf, headOf, type Actor } from '../../helpers/cast'
+import { cast, deepInHead, EVERYONE, handOf, headOf, mixed, type Actor } from '../../helpers/cast'
 
 const fit = vi.hoisted(() => ({ on: true }))
 vi.mock('../../../src/engine/models/headroom', async (original) => {
@@ -60,4 +60,45 @@ it('a hand that scratches, wipes or shades the eyes does it at the head, not in 
       })
       expect(Math.min(...gaps), `${a.id}: ${move}`).toBeLessThan(0.1)
     }
+})
+
+describe('under the head of another', () => {
+  /** Heads much wider or much narrower than the body's own, people's and animals'. */
+  const PAIRS = [
+    ['player:boy', 'player:curly'],
+    ['player:curly', 'player:sailor'],
+    ['player:professor', 'player:maggie'],
+    ['villagers:klyaksa', 'villagers:bublik'],
+    ['villagers:klever', 'villagers:gvozdik'],
+    ['villagers:iriska', 'villagers:ponchik'],
+    ['villagers:gvozdik', 'villagers:klever'],
+    ['villagers:ponchik', 'villagers:zefirka'],
+  ] as const
+  const MOVES = ['wave', 'cheer', 'clap', 'scratch', 'wipe', 'skyward', 'warm', 'shiver']
+
+  it.each([true, false])('hands go to that head and not into it (light file: %s)', async (light) => {
+    fit.on = true
+    const found: [string, number][] = []
+    for (const a of await cast(
+      PAIRS.map(([body, head]) => mixed(body, head)),
+      light,
+    )) {
+      for (const move of MOVES) {
+        a.anim.gait(0)
+        a.play(0.5)
+        expect(a.anim.once(move), move).toBe(true)
+        for (let t = 0; t < a.anim.seconds(move)!; t += STEP) {
+          a.play(STEP)
+          found.push([`${a.id}: ${move} at ${t.toFixed(1)}`, deepInHead(a, [...handOf(a, 'R'), ...handOf(a, 'L')])])
+        }
+      }
+      const gaps = during(a, 'scratch', () => {
+        const head = headOf(a)
+        return Math.min(...handOf(a, 'R').map((p) => Math.min(...head.map((q) => p.distanceTo(q)))))
+      })
+      expect(Math.min(...gaps), `${a.id}: scratch`).toBeLessThan(0.1)
+    }
+    const [who, deep] = found.sort((x, y) => y[1] - x[1])[0]!
+    expect(deep, who).toBeLessThan(0.03)
+  })
 })

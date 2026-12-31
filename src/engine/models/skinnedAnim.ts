@@ -3,8 +3,8 @@ import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type
 import { BodyLife } from './bodyLife'
 import { gaitAt, type GaitShift } from './gaitLayer'
 import { bounce, type Off } from './inertia'
+import { lay, layOver, type Laid } from './laid'
 import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
-import { type Overlay } from './moves'
 import { cadence, loopAt } from './rootMotion'
 import { FootPlacement, type FootGround, type FootLanding } from './footPlacement'
 import { Hands } from './hands'
@@ -39,11 +39,6 @@ const STILL_HOLDING: ReadonlySet<string> = new Set(['peer', 'roll', 'rock'])
 /** …and those that leave the hands on what they are on in the world. */
 const HANDS_STAY: ReadonlySet<string> = new Set([...STILL_HOLDING, 'nod'])
 
-/** An overlay on one character's bone. */
-interface Laid {
-  bone: Object3D
-  turn: Quaternion
-}
 /** A bone as the clips left it (put back before they play on), the same with what the upper body does by itself (`raise`), and how far off that it still is after a jump of theirs. */
 interface Posed {
   bone: Object3D
@@ -51,25 +46,13 @@ interface Posed {
   made: Quaternion
   off: Quaternion
 }
-const lay = (body: Object3D, list: readonly Overlay[]): Laid[] =>
-  list.flatMap(({ bone, turn }) => {
-    const o = body.getObjectByName(bone)
-    return o ? [{ bone: o, turn }] : []
-  })
-const NONE = new Quaternion()
-const part = new Quaternion()
-/** Lay a `share` of each overlay over its bone (a small turn may go either way: −1…1). */
-function layOver(list: readonly Laid[], share: number): void {
-  for (const l of list) {
-    part.slerpQuaternions(NONE, l.turn, Math.abs(share))
-    if (share < 0) part.invert()
-    l.bone.quaternion.multiply(part)
-  }
-}
-
 /** A move asked for while the file is on its way is made if that comes within so many seconds: later it would answer nothing. */
 const LATE = 2.5
+/** Loops of one who sits: the hips stay on the seat, however long the legs. */
+const SITS: ReadonlySet<string> = new Set(['seated', 'seatedWave', 'seatedWaveL', 'writing', 'rowing'])
 
+const NONE = new Quaternion()
+const part = new Quaternion()
 /** Before the name of a clip played once, among the tracks. */
 const ONCE = 'once:'
 
@@ -137,6 +120,9 @@ export class Anim implements SkinnedAnim {
   private hips: Object3D | null = null
   private readonly hipsBare = new Vector3()
   private readonly hipsOff = new Vector3()
+  /** One of another `build.height`: so much higher its hips are, against how high they are in the file's units. */
+  private taller = 0
+  seat = 0
   /** A clip was wound back while it showed: what is left (1…0) of the way from the pose it was in. */
   private jumped = false
   private jump = 0
@@ -191,6 +177,13 @@ export class Anim implements SkinnedAnim {
     for (const name of LAYS) this.laid[name] = lay(body, t.lays[name])
     this.hips = hips
     if (hips) this.hipsBare.copy(hips.position)
+    const { height = 1 } = t
+    if (hips) {
+      body.updateWorldMatrix(true, true)
+      const high = hips.getWorldPosition(new Vector3()).y - body.getWorldPosition(new Vector3()).y
+      this.seat = high / height
+      if (height !== 1 && hips.position.y > 0) this.taller = (high - this.seat) / hips.position.y
+    }
     const hanging = [...hangingOf(body, t.soft), ...worn]
     body.traverse((o) => {
       if ((o as Bone).isBone && !hanging.some((h) => h.object === o))
@@ -468,6 +461,11 @@ export class Anim implements SkinnedAnim {
       this.hips.position.y += (idle * t.idleRise + walk * t.walkSteps.rise + run * t.runSteps.rise) * grounded
       this.hips.position.x += manner.side * own * high
       this.hips.position.y += manner.up * own * high
+    }
+    if (this.taller && this.hips && this.body) {
+      let sits = 0
+      for (const tr of this.loops) if (SITS.has(tr.action.getClip().name)) sits += smooth(tr.weight)
+      this.body.position.y = sum > 0 ? (-this.taller * this.hips.position.y * sits) / sum : 0
     }
     if (ground) this.ground = ground
     if (this.ground && this.feet) {
