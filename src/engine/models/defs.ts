@@ -332,6 +332,17 @@ export const ModelDefSchema = z.looseObject({
       runPace: z.number().positive().default(1.8),
       /** How far the legs swing in the walk and the run, against the file's (1): longer steps for a brisk game. */
       stride: z.number().min(0.5).max(3).default(1),
+      /**
+       * A gait of its own over the walk, in time with its steps: degrees it leans to the foot it stands on; how far its
+       * hips go over that foot, and up and down with every step (shares of how high they are).
+       */
+      gait: z
+        .object({
+          roll: z.number().min(0).max(20).default(0),
+          shift: z.number().min(0).max(0.15).default(0),
+          bounce: z.number().min(0).max(0.1).default(0),
+        })
+        .optional(),
       /** A lighter file of the same character (fewer triangles, smaller textures) for low graphics (`render.characters.light`). */
       light: z.string().optional(),
       /**

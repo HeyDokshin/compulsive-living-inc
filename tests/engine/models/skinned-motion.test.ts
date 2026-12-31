@@ -13,7 +13,7 @@ const turns = (bone: string, ...angles: number[]) =>
     angles.map((_, i) => i / Math.max(1, angles.length - 1)),
     angles.flatMap((a) => q(a).toArray()),
   )
-const blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 1, breath: 0, breathEvery: 4, lean: 20, glance: 0, sway: 0, soft: 1 }
+const blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 1, breath: 0, breathEvery: 4, lean: 20, glance: 0, sway: 0, manner: 1, soft: 1 }
 
 /** Hips and an arm, a walk swinging the arm, a seat and a blow that starts high up. */
 function figure() {

@@ -1,5 +1,6 @@
 /** What a skinned character is loaded into, and what its view plays. */
 import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion, Vector3 } from 'three'
+import type { GaitOwn } from './gaitLayer'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
@@ -90,9 +91,9 @@ export interface EyeSlot {
  * Turns laid over whatever else plays, each ten degrees or so of one thing: `hold` the arm of someone with a thing in the
  * hand, `grab` both on something in front, `breath` a breath in, `lean` into a turn to the left, `pitch` forward (speeding
  * up), `glance` a look to the left, `lift` the face turned up, `sway` the weight on the left leg, `jar` a blow felt in the
- * arms, `tired` the back bent and the head hanging.
+ * arms, `tired` the back bent and the head hanging, `waddle` all of the body over to the left with a step.
  */
-export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'tired'] as const
+export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'tired', 'waddle'] as const
 export type Lay = (typeof LAYS)[number]
 
 /**
@@ -131,6 +132,8 @@ export interface Template {
   /** The walk and the run over the ground (their strides in blocks). */
   walkSteps: Steps
   runSteps: Steps
+  /** How its kind goes, over the clip of its walk. */
+  gait?: GaitOwn
   /** Moves' moments of effect (seconds). */
   hits: Record<string, number>
   /** What is laid over the clips. */
@@ -163,6 +166,8 @@ export interface Blending {
   lean: number
   glance: number
   sway: number
+  /** How much of its kind's own gait (`Template.gait`) there is (1: as made, 0: none). */
+  manner: number
   /** How far ears, tails, bags and hems trail behind (1: as made, 0: not at all). */
   soft: number
 }

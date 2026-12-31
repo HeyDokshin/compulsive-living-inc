@@ -1,6 +1,7 @@
 /** What one skinned character plays: its clips mixed, and the small moves laid over them (breath, lean, glances). */
 import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type AnimationAction, type Bone, type Material, type Object3D } from 'three'
 import { BodyLife } from './bodyLife'
+import { gaitAt, type GaitShift } from './gaitLayer'
 import { bounce, type Off } from './inertia'
 import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
 import { type Overlay } from './moves'
@@ -105,6 +106,8 @@ export class Anim implements SkinnedAnim {
   /** Where in the step walking and running are (0…1): one for both, so the feet agree. */
   private step = 0
   private readonly mix: GaitMix = { idle: 1, walk: 0, run: 0 }
+  /** What its kind's own gait adds to the walk now. */
+  private readonly manner: GaitShift = { roll: 0, side: 0, up: 0 }
   private started = false
   private readonly laid: Partial<Record<Lay, Laid[]>> = {}
   private grabs = false
@@ -422,12 +425,20 @@ export class Anim implements SkinnedAnim {
     this.over('lift', (life.lift * b.glance * 0.4 * (1 - heed) + this.headUp * heed) / 10)
     this.tired += (this.tires - this.tired) * follow(TIRE_TIME, dt)
     this.over('tired', this.tired * free)
+    const { manner } = this
+    const own = walk * free * b.manner
+    if (t.gait && own > 0) gaitAt(this.step, t.walkSteps.contact, t.gait, manner)
+    else manner.roll = manner.side = manner.up = 0
+    this.over('waddle', (manner.roll * own) / 10)
     this.over('jar', bounce(this.jarring, JAR_PACE, JAR_DAMP, dt))
     if (this.hips) {
-      const side = life.weight * b.sway * this.hipsBare.y
+      const high = this.hipsBare.y
+      const side = life.weight * b.sway * high
       this.hips.position.x += side * SHIFT_SIDE
       this.hips.position.y -= Math.abs(side) * SHIFT_DOWN
       this.hips.position.y += (idle * t.idleRise + walk * t.walkSteps.rise + run * t.runSteps.rise) * grounded
+      this.hips.position.x += manner.side * own * high
+      this.hips.position.y += manner.up * own * high
     }
     if (ground) this.ground = ground
     if (this.ground && this.feet) {

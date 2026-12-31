@@ -36,7 +36,7 @@
       { color: '#2f4156', is: 'cloth', from: 0.17, to: 0.54 }, { color: '#2f3138', is: 'fur', from: 0.3, to: 0.5, within: 0.12 },
       { color: '#f6b337', is: 'leather', to: 0.19 }, { color: '#90683a', is: 'leather', to: 0.06 },
     ],
-    height: 1.6, wide: { side: 0.45, front: 0.32 }, light: 'events:pip_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' },
+    height: 1.6, wide: { side: 0.45, front: 0.32 }, light: 'events:pip_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' }, gait: { roll: 6, shift: 0.05 },
     soft: [
       { bone: 'spine005', from: [0, 1.7, 0.05], to: [0, 1.88, 0.05], size: [0.14, 0.03, 0.14], freq: 4, most: 10 },
       { bone: 'spine', from: [0, 0.42, -0.26], to: [0, 0.34, -0.45], size: [0.12, 0.06, 0.06], freq: 2.6, damp: 0.4, most: 14 },
@@ -58,7 +58,7 @@
       { color: '#f5e7d4', is: 'fur', from: 0.42, to: 0.65, within: 0.11 }, { color: '#917e62', is: 'cloth', from: 0.12, to: 0.68, within: 0.4 },
       { color: '#734f2d', is: 'leather', to: 0.13 }, { color: '#422d22', is: 'leather', to: 0.05 },
     ],
-    height: 1.6, wide: { side: 0.39, front: 0.28 }, light: 'events:myata_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+    height: 1.6, wide: { side: 0.39, front: 0.28 }, light: 'events:myata_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { bounce: 0.035 },
     soft: [
       { bone: 'spine005', from: [0.33, 1.47, -0.03], to: [0.68, 1.33, -0.12], size: [0.12, 0.12, 0.2], mirror: true, freq: 3.2, most: 12 },
       { bone: 'spine', from: [0, 0.54, -0.28], to: [0, 0.55, -0.42], size: [0.12, 0.12, 0.06], freq: 3, most: 12 },
