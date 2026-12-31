@@ -5,10 +5,9 @@
  */
 import { expect, test } from '@playwright/test'
 import { measure } from '../../tools/models/relief.mjs'
+import { MADE_RELIEF } from '../helpers/madeRelief'
 
 const VILLAGERS = ['bublik', 'gvozdik', 'iriska', 'khlyastik', 'klever', 'klyaksa', 'kolyuchka', 'kuvshinka', 'ponchik', 'pugovka', 'ryabinka', 'zefirka']
-/** Those whose relief is made by the tool. */
-const MADE = ['workshops/models/iya', 'workshops/models/runa', 'workshops/models/lukyan']
 
 function median(list: readonly number[]): number {
   const sorted = list.filter((v) => !Number.isNaN(v)).sort((a, b) => a - b)
@@ -20,7 +19,7 @@ for (const light of ['', '_light'])
   test(`the relief is as strong as the neighbours'${light}`, async ({ page }) => {
     const neighbours = []
     for (const key of VILLAGERS) neighbours.push(await measure(page, `content/villagers/models/${key}${light}.glb`))
-    for (const file of MADE) {
+    for (const file of MADE_RELIEF) {
       const own = await measure(page, `content/${file}${light}.glb`)
       for (const what of ['clothes', 'fur'] as const)
         expect.soft(own[what], `${file}${light}: ${what}`).toBeGreaterThanOrEqual(median(neighbours.map((n) => n[what])))

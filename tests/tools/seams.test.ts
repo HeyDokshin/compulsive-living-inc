@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -64,6 +65,11 @@ describe('closing torn seams', () => {
     expect(closeSeams(skin)).toMatchObject({ before: 10, after: 10 })
     expect(skin.position).toHaveLength(corners)
   })
+})
+
+it('close_seams.mjs says how it is used when told where there are no quills, and not where they are', () => {
+  const run = spawnSync(process.execPath, [repoPath('tools/models/close_seams.mjs'), '--skin=0,1,0,1,0,1', 'none.glb'], { encoding: 'utf8' })
+  expect(run.stderr).toContain('usage: node tools/models/close_seams.mjs')
 })
 
 const CONTENT = repoPath('content')

@@ -18,6 +18,18 @@ describe('faces', () => {
     expect(CAST.filter((m) => !m.skinned!.mouth?.drawn && !m.skinned!.mouth?.bends).map((m) => m.id)).toEqual([])
   })
 
+  it('teeth hang inside the open mouth, not over it: it is wider than they are and starts above their foot', () => {
+    const toothed = CAST.filter((m) => m.skinned!.mouth?.teeth)
+    expect(toothed.map((m) => m.id)).toContain('workshops:lukyan')
+    for (const { skinned } of toothed) {
+      const { at, wide, teeth } = skinned!.mouth!
+      expect(teeth!.wide).toBeLessThan(wide * 0.6)
+      expect(teeth!.to).toBeLessThan(at[1])
+      // (a word opens it about a third of its half width deep)
+      expect(at[1] - teeth!.to).toBeLessThan(wide * 0.35)
+    }
+  })
+
   it.each(CAST.map((m) => [m.id, m.skinned!] as const))('%s: the eyes stand apart, the brows over them and the mouth under', (_, s) => {
     const { eyes, mouth } = s
     expect(eyes!.left[0] - eyes!.size[0]).toBeGreaterThan(0)

@@ -211,6 +211,31 @@ describe('a mouth in the shape of the head (a beak)', () => {
     expect(face.uniforms.uMouthBend.value.x).toBe(0.2)
   })
 
+  it('is as glad as it is sad: calm it smiles a little already, so the way up is made longer', () => {
+    expect(up(-0.85)).toBeCloseTo(-0.056)
+    expect(up(1)).toBeGreaterThan(0.05)
+  })
+
+  it('goes up less where the model says so, and down as far as ever', () => {
+    const beak = createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.05, bends: { wide: 0.2, by: 0.04, glad: 1.5 } } }))
+    const bent = (curve: number) => {
+      beak.pose({ ...restingEyes(), curve })
+      return beak.uniforms.uMouthBend.value.y
+    }
+    expect(bent(1)).toBeCloseTo(0.027)
+    expect(bent(1)).toBeCloseTo(up(1) / 2)
+    expect(bent(-0.85)).toBe(up(-0.85))
+  })
+
+  it('opens behind the teeth the file has', () => {
+    const teeth = (more: object) => createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.09, ...more } })).uniforms.uMouthTeeth.value.toArray()
+    const [wide, down] = teeth({ teeth: { wide: 0.04, to: 1.17 } })
+    expect(wide).toBe(0.04)
+    expect(down).toBeCloseTo(0.03)
+    // (none: smaller than any pixel)
+    expect(Math.max(...teeth({}))).toBeLessThan(1e-4)
+  })
+
   it('no other mouth is bent', () => {
     const plain = createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.05 } }))
     plain.pose({ ...restingEyes(), curve: -1 })

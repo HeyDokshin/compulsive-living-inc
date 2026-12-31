@@ -83,7 +83,7 @@ export function closeSeams(skin) {
 export function closeWide(skin, inside) {
   const { position: p, index } = skin
   const place = places(p)
-  /** Sides that no triangle runs back along. Each place is left as often as it is come to, so they always make rings. @type {Map<string, number[]>} */
+  /** Sides that no triangle runs back along: rings, and chains where a hole goes on outside (`inside` cuts it). @type {Map<string, number[]>} */
   const sides = new Map()
   for (let t = 0; t < index.length; t++) {
     const [a, b] = /** @type {[number, number]} */ ([index[t], index[t - (t % 3) + ((t + 1) % 3)]])
@@ -99,8 +99,18 @@ export function closeWide(skin, inside) {
     const [a, b] = /** @type {[number, number]} */ (key.split(' ').map(Number))
     for (const corner of corners) ways.set(b, [...(ways.get(b) ?? []), { to: a, corner }])
   }
+  // The chains first, each from its loose end: what is left are rings, whole. Begun elsewhere, a walk leaves a ring for a
+  // chain that touches it, and neither is closed.
+  /** @type {Map<number, number>} */
+  const loose = new Map()
+  for (const [from, steps] of ways)
+    for (const { to } of steps) {
+      loose.set(from, (loose.get(from) ?? 0) + 1)
+      loose.set(to, (loose.get(to) ?? 0) - 1)
+    }
+  const ends = [...loose].flatMap(([where, times]) => Array.from({ length: Math.max(0, times) }, () => where))
   let holes = 0
-  for (const start of ways.keys()) {
+  for (const start of [...ends, ...ways.keys()]) {
     /** @type {{ from: number, corner: number }[]} */
     const walk = []
     for (let here = start, step = ways.get(here)?.pop(); step; step = ways.get(here)?.pop()) {
@@ -193,6 +203,34 @@ export function smoothSeams(skin, inside) {
     }
   }
   return turned
+}
+
+/** Corners are drawn so far into their piece of the picture (a share of it: a little over a texel of a light copy's). */
+const TUCK = 1.25 / 512
+
+/**
+ * Corners at the edge of a piece take their paint from further in: where the next piece of the picture lies closer than a
+ * texel, its paint shows along the edge as a line.
+ * @param {Skin} skin changed in place
+ * @param {(x: number, y: number, z: number) => boolean} inside where
+ * @returns {number} how many corners were drawn in
+ */
+export function tuckIn(skin, inside) {
+  const { position: p, uv, index } = skin
+  /** The picture's places of the triangles a corner is of. @type {Map<number, number[][]>} */
+  const round = new Map()
+  for (let t = 0; t < index.length; t += 3) {
+    const corners = index.slice(t, t + 3)
+    for (const i of corners)
+      if (inside(Number(p[i * 3]), Number(p[i * 3 + 1]), Number(p[i * 3 + 2])))
+        round.set(i, [...(round.get(i) ?? []), ...corners.map((j) => [Number(uv[j * 2]), Number(uv[j * 2 + 1])])])
+  }
+  for (const [i, around] of round) {
+    const way = [0, 1].map((k) => around.reduce((sum, at) => sum + Number(at[k]), 0) / around.length - Number(uv[i * 2 + k]))
+    const share = Math.min(1, TUCK / (Math.hypot(...way) || 1))
+    way.forEach((v, k) => (uv[i * 2 + k] = Number(uv[i * 2 + k]) + v * share))
+  }
+  return round.size
 }
 
 /**
@@ -387,8 +425,8 @@ function fill(at) {
 /** @param {number[]} a @param {number[]} b */
 const dot = (a, b) => a.reduce((s, x, k) => s + x * /** @type {number} */ (b[k]), 0)
 
-/** @param {number[]} a @param {number[]} b */
-function cross(a, b) {
+/** @param {any} a @param {any} b */
+export function cross(a, b) {
   const [ax = 0, ay = 0, az = 0] = a
   const [bx = 0, by = 0, bz = 0] = b
   return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]

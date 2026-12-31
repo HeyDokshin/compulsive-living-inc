@@ -57,10 +57,17 @@ function frame({ x, y }, i, n) {
     return /** @type {[number, number, number]} */ ([v[i * 3] - n[0] * up, v[i * 3 + 1] - n[1] * up, v[i * 3 + 2] - n[2] * up])
   }
   const [px, py] = [flat(x), flat(y)]
+  const long = longer(px, py)
+  return long ? { px, py, long } : null
+}
+/**
+ * How fast the picture runs along the skin (texels a unit) on the axis where it runs faster: the renderer shortens both by
+ * this one. 0 where the picture has no width on the body. @param {any} px a texel's step to the right @param {any} py and down
+ */
+function longer(px, py) {
   const [xx, yy, xy] = [dot(px, px), dot(py, py), dot(px, py)]
   const area = xx * yy - xy * xy
-  if (area <= xx * yy * 0.02 || area <= 0) return null
-  return { px, py, long: Math.sqrt(Math.max(xx, yy) / area) }
+  return area <= xx * yy * 0.02 || area <= 0 ? 0 : Math.sqrt(Math.max(xx, yy) / area)
 }
 /** @param {any} a @param {any} b */
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -69,7 +76,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
  * The shape the thinning took away: how the source's skin leans against the thinned one's at the same place of the picture.
  * With `turned` (arms raised for the skeleton) a wide patch around tells how the whole of it was turned, and that is no relief.
  * @param {Ground} ground
- * @param {any} normals of the thinned mesh, a texel each (`placesOf` with normals for places)
+ * @param {any} normals of the thinned mesh, a texel each (`placesOf` with the normals)
  * @param {Ground} before of the source
  * @param {any} sourceNormals
  * @param {boolean} turned
@@ -85,13 +92,18 @@ export function shapeLost(ground, normals, before, sourceNormals, turned) {
     if (!own) continue
     const now = turned ? turnedAs(i, was, ground, normals, before, sourceNormals) : was
     const up = now ? dot(now, n) : 0
-    // (leaning that far, it is not this skin: a lid over a hole, a wall's other side)
-    if (up < 0.6) continue
-    at[i * 2] = (dot(now, own.px) / up) * own.long
-    at[i * 2 + 1] = (-dot(now, own.py) / up) * own.long
+    // (leaning further, it is less and less likely this skin and not a lid over a fold or a wall's other side: cut off at
+    // a line, a fold thinned away stands there as dark blots)
+    const share = Math.min(1, Math.max(0, (up - OTHER) / (OWN - OTHER)))
+    if (!share) continue
+    at[i * 2] = (dot(now, own.px) / up) * own.long * share
+    at[i * 2 + 1] = (-dot(now, own.py) / up) * own.long * share
   }
   return { size, at }
 }
+
+/** The source leans against the thinned skin so much (the cosine) where it is certainly another skin, and the same one. */
+const [OTHER, OWN] = [0.7, 0.92]
 
 /**
  * A direction of the source turned as the patch round a texel was turned. Null: nothing to tell it by.
@@ -275,21 +287,23 @@ const ONE_PAINT = 0.025
 
 /**
  * A height (in steps of a texel) as slopes: with the light from the left, the left side of a bump is the bright one.
+ * Both ways by one scale, the renderer's own (`longer`): on a stretched piece it is not each way's own.
  * @param {any} height @param {Ground} ground @returns {Slopes}
  */
 function slopesOfHeight(height, { size, places, joined, x, y, step }) {
   const at = floats(size * size * 2)
   for (let i = 0; i < size * size; i++) {
     if (Number.isNaN(places[i * 3])) continue
-    for (const [k, way, there, along] of /** @type {const} */ ([
-      [0, 1, i % size, x],
-      [1, size, Math.floor(i / size), y],
+    const long = longer(x.subarray(i * 3, i * 3 + 3), y.subarray(i * 3, i * 3 + 3))
+    if (!long) continue
+    for (const [k, way, there] of /** @type {const} */ ([
+      [0, 1, i % size],
+      [1, size, Math.floor(i / size)],
     ])) {
       const before = there > 0 && joined(i, i - way) ? i - way : i
       const after = there < size - 1 && joined(i, i + way) ? i + way : i
-      const long = Math.hypot(along[i * 3], along[i * 3 + 1], along[i * 3 + 2])
-      if (before === after || !long) continue
-      const rise = ((height[after] - height[before]) * way * step) / ((after - before) * long)
+      if (before === after) continue
+      const rise = ((height[after] - height[before]) * way * step * long) / (after - before)
       at[i * 2 + k] = k === 0 ? -rise : rise
     }
   }
@@ -345,13 +359,25 @@ function noise(x, y, z) {
  * @returns {Slopes}
  */
 export function grainOf(ground, normals, stuff) {
-  const { size, places, step } = ground
+  const count = ground.size ** 2
+  const of = Array.from({ length: count }, (_, i) => (Number.isNaN(ground.places[i * 3]) ? null : stuff(i)))
+  const at = floats(count * 2)
+  // (each lies on the whole of the skin, and shows where it is: side by side their heights would make a step at every border)
+  for (const is of new Set(of)) {
+    if (!is) continue
+    const own = /** @type {any} */ (slopesOfHeight(heightOf(is, ground, normals), ground).at)
+    of.forEach((other, i) => other === is && at.set(own.subarray(i * 2, i * 2 + 2), i * 2))
+  }
+  return { size: ground.size, at }
+}
+
+/** The grain of one stuff as a height, a texel each. @param {'strands' | 'threads' | 'pores'} is @param {Ground} ground @param {any} normals */
+function heightOf(is, { size, places, step }, normals) {
   const height = floats(size * size)
   const fine = 1 / (step * GRAIN)
   const threads = size >= THREADS_FROM ? 1 : 0
   for (let i = 0; i < size * size; i++) {
-    const is = Number.isNaN(places[i * 3]) ? null : stuff(i)
-    if (!is) continue
+    if (Number.isNaN(places[i * 3])) continue
     const [x, y, z] = [places[i * 3], places[i * 3 + 1], places[i * 3 + 2]]
     if (is === 'strands') {
       // (they lean this way and that in tufts; on top of a head they run forward)
@@ -373,7 +399,7 @@ export function grainOf(ground, normals, stuff) {
       height[i] += slant * 0.25 * noise(x * 25, y * 25, z * 25)
     }
   }
-  return slopesOfHeight(height, ground)
+  return height
 }
 /** A grain of the finest stuff (texels), how much a strand is drawn out, a thread's width in grains, and dents along a unit of the file. */
 const [GRAIN, STRAND, THREAD, DENTS] = [2.6, 0.25, 1.7, 15]

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { dropHidden } from '../../tools/models/hollow.mjs'
 import { halved } from '../../tools/models/halve.mjs'
 import { level } from '../../tools/models/level.mjs'
-import { closeWide, mirrorPieces, openEdges, smoothSeams, type Skin } from '../../tools/models/seams.mjs'
+import { closeWide, mirrorPieces, openEdges, smoothSeams, tuckIn, type Skin } from '../../tools/models/seams.mjs'
 import { readSkin } from '../../tools/models/skin_glb.mjs'
 import { mapOf, smears, unsmear } from '../../tools/models/smears.mjs'
 import { modelsOf, PACKS } from '../helpers/models'
@@ -49,6 +49,30 @@ describe('parts of a finished file', () => {
     // it faces the way the skin round it does
     const [a, b, c] = skin.index.slice(-3).map((i) => skin.position.slice(i * 3, i * 3 + 3)) as [number[], number[], number[]]
     expect((b[0]! - a[0]!) * (c[1]! - a[1]!) - (c[0]! - a[0]!) * (b[1]! - a[1]!)).toBeGreaterThan(0)
+  })
+
+  it.each([
+    [5, 5],
+    [2, 5],
+    [5, 2],
+    [2, 2],
+  ])('a hole is closed also where it touches one that goes on outside the place named (%d, %d)', (x, y) => {
+    const skin = sheet(10)
+    const gone = new Set([[4, 4], ...[0, 1, 2, 3].map((k) => [x + (k & 1), y + (k >> 1)])].map(([cx, cy]) => cy! * 10 + cx!))
+    skin.index = skin.index.filter((_, i) => !gone.has(Math.floor(i / 6)))
+    const near = (v: number) => v > 0.25 && v < 0.65
+    expect(closeWide(skin, (px, py) => near(px) && near(py))).toBe(1)
+  })
+
+  it("corners at the edge of a piece take their paint from further in, so that the next piece's does not run in", () => {
+    const skin = sheet(10)
+    const was = skin.uv.slice()
+    expect(tuckIn(skin, (x, y) => x > 0.95 && y > 0.45 && y < 0.55)).toBe(1)
+    const at = 5 * 11 + 10
+    expect(Math.hypot(skin.uv[at * 2]! - was[at * 2]!, skin.uv[at * 2 + 1]! - was[at * 2 + 1]!)).toBeCloseTo(1.25 / 512)
+    expect(skin.uv[at * 2]!).toBeLessThan(was[at * 2]!)
+    expect(skin.uv.filter((v, i) => v !== was[i]).length).toBeLessThanOrEqual(2)
+    expect(skin.position).toEqual(sheet(10).position)
   })
 
   it('corners that meet at a seam turn one way, those of a sharp edge do not', () => {

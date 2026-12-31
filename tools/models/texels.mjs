@@ -1,20 +1,29 @@
 // Characters' pictures texel by texel (for skin_pictures.mjs): where each lies on the body, gaps filled, marks painted over.
+import { cross } from './seams.mjs'
+
 /** @typedef {{ size: number, data: any }} Picture RGBA, a byte each */
 /** On the front of the character, or, with a depth, so deep at that place only. @typedef {{ x: number, y: number, rx: number, ry: number, z?: number, rz?: number }} Mark */
 
 /** How far past a piece's edge (texels) its own color is kept before the pieces around are mixed. */
 const RIM = 2
+/** A triangle with so many times less of the body on a texel than another one there is a crumb smeared across the picture. */
+const CRUMB = 8
 
 /**
  * For every texel the triangles cover: where it is on the character (x, y, z in the file's units); NaN elsewhere.
+ * A crumb of a triangle whose corners lie far apart in the picture (thinning leaves some) takes no texels from the skin that
+ * is truly there.
  * @param {import('./seams.mjs').Skin} skin
  * @param {number} size
+ * @param {any} [what] three numbers a corner to have in place of where it is (its normal)
  */
-export function placesOf(skin, size) {
+export function placesOf(skin, size, what = skin.position) {
   /** @type {Record<string, any>} */
   const { position, uv, index } = skin
   /** @type {any} */
   const at = new Float32Array(size * size * 3).fill(NaN)
+  /** How much of the body lies on a texel, by the triangle that has it. @type {any} */
+  const dense = new Float32Array(size * size)
   /** @param {number} v @param {number} k */
   const u = (v, k) => (uv[v * 2 + k] ?? 0) * size - 0.5
   /** @type {number[]} */
@@ -25,6 +34,8 @@ export function placesOf(skin, size) {
     const [ax, ay, bx, by, cx, cy] = [u(a, 0), u(a, 1), u(b, 0), u(b, 1), u(c, 0), u(c, 1)]
     const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
     if (Math.abs(area) < 1e-9) continue
+    const [ab, ac] = [b, c].map((v) => [0, 1, 2].map((k) => position[v * 3 + k] - position[a * 3 + k]))
+    const own = Math.hypot(...cross(ab, ac)) / Math.abs(area)
     const [x0, x1] = [Math.max(0, Math.ceil(Math.min(ax, bx, cx))), Math.min(size - 1, Math.floor(Math.max(ax, bx, cx)))]
     const [y0, y1] = [Math.max(0, Math.ceil(Math.min(ay, by, cy))), Math.min(size - 1, Math.floor(Math.max(ay, by, cy)))]
     for (let y = y0; y <= y1; y++)
@@ -33,8 +44,11 @@ export function placesOf(skin, size) {
         const m = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / area
         const n = 1 - l - m
         if (l < -1e-6 || m < -1e-6 || n < -1e-6) continue
-        for (let k = 0; k < 3; k++) at[(y * size + x) * 3 + k] = position[a * 3 + k] * l + position[b * 3 + k] * m + position[c * 3 + k] * n
         met = true
+        const o = y * size + x
+        if (own * CRUMB < dense[o]) continue
+        dense[o] = own
+        for (let k = 0; k < 3; k++) at[o * 3 + k] = what[a * 3 + k] * l + what[b * 3 + k] * m + what[c * 3 + k] * n
       }
     if (!met) slivers.push(t)
   }
@@ -48,7 +62,7 @@ export function placesOf(skin, size) {
         const [x, y] = [Math.round(u(a, 0) * (1 - f) + u(b, 0) * f), Math.round(u(a, 1) * (1 - f) + u(b, 1) * f)]
         const o = (y * size + x) * 3
         if (x < 0 || y < 0 || x >= size || y >= size || !Number.isNaN(at[o])) continue
-        for (let k = 0; k < 3; k++) at[o + k] = position[a * 3 + k] * (1 - f) + position[b * 3 + k] * f
+        for (let k = 0; k < 3; k++) at[o + k] = what[a * 3 + k] * (1 - f) + what[b * 3 + k] * f
       }
     }
   return at

@@ -59,7 +59,7 @@ export function kindFinder(surfaces: Surfaces): (r: number, g: number, b: number
 }
 
 /** Texels across the copy of the picture the kinds are read from: a mean of the threads, not a thread. */
-const SAMPLED = 256
+export const SAMPLED = 256
 
 /**
  * Tell the vertices what they are made of, by the colour of the picture there. Without a picture (or a list): plain cloth.

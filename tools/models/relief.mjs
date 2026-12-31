@@ -17,7 +17,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import JSON5 from 'json5'
-import { KINDS, kindFinder } from '../../src/engine/models/skinKinds.ts'
+import { KINDS, kindFinder, SAMPLED } from '../../src/engine/models/skinKinds.ts'
 import { open, packedPicture, packWebp, unpack, withPictures } from './pictures.mjs'
 import { openGlb, readSkin } from './skin_glb.mjs'
 import { compose, detailOf, grainOf, groundOf, insideOf, linesOf, reliefOf, shapeLost, slopesOf, tilt } from './slopes.mjs'
@@ -32,12 +32,11 @@ const GOAL = { full: { clothes: 12.2, fur: 8.5 }, light: { clothes: 11.1, fur: 8
 const CLOTHES = ['wool', 'cloth', 'leather']
 const FUR = ['fur', 'hair']
 /** Packing flattens what is fine: the relief is packed, measured and laid stronger, so many times at most. */
-const TRIES = 4
+const TRIES = 8
 /** @type {Record<string, 'strands' | 'threads' | 'pores'>} */
 const STUFF = { wool: 'strands', cloth: 'threads', leather: 'pores', fur: 'strands', hair: 'strands' }
-const QUALITY = 0.9
-/** Kinds are read from a copy of the picture this large, as the game does (`skinKinds.ts`). */
-const SAMPLED = 256
+/** At 0.9 the packed relief is almost twice as large, and no eye tells them apart at a talk's distance. */
+const QUALITY = 0.8
 
 /** The character a file is of: its entry in the pack's models. @param {string} path */
 function entryOf(path) {
@@ -52,7 +51,18 @@ function entryOf(path) {
 }
 
 /**
- * What every texel is made of, by the numbers of `KINDS`; what no surface names is cloth, free ground is -1.
+ * How far a relief is from what it was to lean, in words (none: it is there). What a character has none of is NaN.
+ * @param {{ clothes: number, fur: number }} goal @param {Record<string, number>} got from `tiltsOf`
+ */
+export const missed = (goal, got) =>
+  /** @type {const} */ (['clothes', 'fur']).flatMap((what) => {
+    const lean = Number(got[what])
+    return Math.abs(goal[what] - lean) > GOAL.within ? [`${what} ${lean.toFixed(1)} instead of ${goal[what]}`] : []
+  })
+
+/**
+ * What every texel is made of, by the numbers of `KINDS`, read from a copy as small as the game's; what no surface names is
+ * cloth, free ground is -1.
  * @param {import('./texels.mjs').Picture} color @param {any} places @param {any} surfaces
  */
 export function kindsOf({ size, data }, places, surfaces) {
@@ -214,9 +224,9 @@ async function main(paths, onlyMeasure) {
       const source = sourceSkin(sourceFile)
       const sourcePictures = open(sourceFile)
       const ground = groundOf(places, size)
-      const normals = placesOf({ ...skin, position: skin.normal }, size)
+      const normals = placesOf(skin, size, skin.normal)
       const before = groundOf(placesOf(source, size), size)
-      const shape = shapeLost(ground, normals, before, placesOf({ ...source, position: source.normal }, size), Boolean(table[key].raise))
+      const shape = shapeLost(ground, normals, before, placesOf(source, size, source.normal), Boolean(table[key].raise))
       const own = slopesOf(await unpack(page, packedPicture(sourcePictures, sourcePictures.relief)), size)
       const laidAs = hardFirst(kinds, ground)
       const { lines, edges } = linesOf(color, ground)
@@ -233,6 +243,8 @@ async function main(paths, onlyMeasure) {
       let now = packed
       /** @type {ReturnType<typeof compose>['strength']} */
       let strength = new Map()
+      /** @type {string[]} */
+      let off = []
       for (let k = 0; k < TRIES; k++) {
         const goals = new Map(
           [...CLOTHES.map((name) => [name, clothes]), ...FUR.map((name) => [name, fur])].map(([name, v]) => [
@@ -246,16 +258,21 @@ async function main(paths, onlyMeasure) {
         fillGaps(relief, (i) => !Number.isNaN(places[i * 3]))
         now = await packWebp(page, relief, QUALITY)
         const got = await tilts(now)
-        // (NaN: there is none of it)
-        const [c, f] = [goal.clothes - got.clothes || 0, goal.fur - got.fur || 0]
-        if (Math.max(Math.abs(c), Math.abs(f)) < GOAL.within) break
-        clothes += c
-        fur += f
+        off = missed(goal, got)
+        if (!off.length) break
+        // (near the goal by shorter steps: packing answers unevenly, and by whole ones it goes to and fro. NaN: there is none of it)
+        const step = k < 2 ? 1 : 0.5
+        clothes += (goal.clothes - got.clothes) * step || 0
+        fur += (goal.fur - got.fur) * step || 0
       }
       const done = withPictures(file, new Map([[pictures.relief, now]]))
       writeFileSync(path, done)
       console.log(path, file.length, '->', done.length, 'relief', packed.length, '->', now.length)
       console.log('  was', said(await tilts(packed)), '\n  now', said(await tilts(now)))
+      if (off.length) {
+        console.error(`relief: ${path} MISSED its goal: ${off.join(', ')}`)
+        process.exitCode = 1
+      }
       console.log('  strength', [...strength].map(([kind, of]) => `${KINDS[kind]} ${of.detail.toFixed(1)}+${of.grain.toFixed(2)}`).join(' '))
     }
   } finally {

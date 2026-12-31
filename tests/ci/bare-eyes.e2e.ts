@@ -5,17 +5,10 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import JSON5 from 'json5'
 import { readSkin } from '../../tools/models/skin_glb.mjs'
 import { placesOf } from '../../tools/models/texels.mjs'
+import { modelsOf, PACKS } from '../helpers/models'
 
-interface Eyes {
-  left: [number, number]
-  right: [number, number]
-  size: [number, number]
-  drawn?: boolean
-}
-const PACKS = ['player', 'villagers', 'events', 'shop', 'onboarding', 'museum', 'workshops']
 /** A texel this much darker than the skin round the eye (their brightness, 0…1) is paint. */
 const DARK = 0.6
 /** The skin that says how dark it is there, in sizes of the eye (its darker part: an eye may lie on the edge of a dark stripe). */
@@ -24,14 +17,14 @@ const ROUND = [1.15, 1.6] as const
 const DEEP = 0.03
 /** Most of an eye that may be dark: the shade of a seam or of a frame. */
 const LEFT = 0.01
+/** Fewer texels than this in an eye or round it say nothing: it is looked for in the wrong place. */
+const ENOUGH = 40
+/** So many characters there are at least, each with a light copy. */
+const CAST = 29
 
 const files = PACKS.flatMap((pack) =>
-  (JSON5.parse(readFileSync(`content/${pack}/models.json5`, 'utf8')) as { id: string; skinned?: { eyes?: Eyes } }[]).flatMap(({ id, skinned }) =>
-    skinned?.eyes?.drawn
-      ? ['', '_light']
-          .map((light) => ({ file: `content/${pack}/models/${id.split(':')[1]}${light}.glb`, eyes: skinned.eyes! }))
-          .filter(({ file }) => existsSync(file))
-      : [],
+  modelsOf(pack).flatMap(({ id, skinned }) =>
+    skinned?.eyes?.drawn ? ['', '_light'].map((light) => ({ file: `content/${pack}/models/${id.split(':')[1]}${light}.glb`, eyes: skinned.eyes! })) : [],
   ),
 )
 
@@ -58,8 +51,13 @@ async function pictureOf(page: Page, file: Buffer): Promise<{ size: number; data
   return { size, data: Buffer.from(text, 'base64') }
 }
 
-/** How much of an eye (0…1) is darker than the skin round it. */
-function darkShare({ size, data }: { size: number; data: Buffer }, places: Float32Array, [x, y]: [number, number], [rx, ry]: [number, number]): number {
+/** How much of an eye (0…1) is darker than the skin round it, and how many texels say so (the fewer of the two places). */
+function darkShare(
+  { size, data }: { size: number; data: Buffer },
+  places: Float32Array,
+  [x, y]: [number, number],
+  [rx, ry]: [number, number],
+): { share: number; texels: number } {
   const near: { off: number; z: number; light: number }[] = []
   for (let i = 0; i < size * size; i++) {
     const z = places[i * 3 + 2]!
@@ -75,17 +73,20 @@ function darkShare({ size, data }: { size: number; data: Buffer }, places: Float
     .map((t) => t.light)
     .sort((a, b) => a - b)
   const inside = skin.filter((t) => t.off < 1)
-  return inside.filter((t) => t.light < round[round.length >> 2]! * DARK).length / inside.length
+  const dark = inside.filter((t) => t.light < round[round.length >> 2]! * DARK)
+  return { share: dark.length / inside.length, texels: Math.min(inside.length, round.length) }
 }
 
 test('no dark remains of a painted eye are left under the drawn ones', async ({ page }) => {
-  expect(files.length).toBeGreaterThan(50)
+  expect(files.length).toBeGreaterThanOrEqual(CAST * 2)
+  expect(files.filter(({ file }) => !existsSync(file)).map(({ file }) => file)).toEqual([])
   for (const { file, eyes } of files) {
     const bytes = readFileSync(file)
     const picture = await pictureOf(page, bytes)
     const places = placesOf(readSkin(bytes), picture.size) as Float32Array
     for (const side of ['left', 'right'] as const) {
-      const share = darkShare(picture, places, eyes[side], eyes.size)
+      const { share, texels } = darkShare(picture, places, eyes[side], eyes.size)
+      expect.soft(texels, `${file}: texels at the ${side} eye`).toBeGreaterThan(ENOUGH)
       expect.soft(share, `${file}: the ${side} eye`).toBeLessThanOrEqual(LEFT)
     }
   }

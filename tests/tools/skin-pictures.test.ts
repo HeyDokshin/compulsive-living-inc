@@ -26,6 +26,22 @@ describe("characters' pictures", () => {
     expect(places[(16 * SIZE + 24) * 3]).toBeNaN()
   })
 
+  it('a crumb of a triangle laid across the picture takes nothing from the skin that lies there, whichever comes first', () => {
+    const crumb = [0.9, 0.9, -1, 0.901, 0.9, -1, 0.9, 0.901, -1]
+    const both = { ...half, position: [...half.position, ...crumb], uv: [...half.uv, 0, 0, 1, 0, 0, 1], index: [...half.index, 4, 5, 6] }
+    const [there, own] = [(16 * SIZE + 8) * 3, (4 * SIZE + 20) * 3]
+    for (const index of [both.index, [4, 5, 6, ...half.index]]) {
+      const places = placesOf({ ...both, index }, SIZE)
+      expect(places[there]).toBeCloseTo(-1 + 8.5 / 16)
+      expect(places[own]).toBeCloseTo(0.9, 2)
+    }
+  })
+
+  it('and which way it faces there, or whatever else its corners have', () => {
+    const facing = placesOf(half, SIZE, [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1])
+    expect([...facing.slice((16 * SIZE + 8) * 3, (16 * SIZE + 8) * 3 + 3)]).toEqual([0, 0, 1])
+  })
+
   it('the free ground takes the colours around it', () => {
     const places = placesOf(half, SIZE)
     const picture = red(places)

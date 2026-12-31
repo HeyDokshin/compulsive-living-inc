@@ -3,11 +3,12 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { open, packedPicture, withPictures } from '../../tools/models/pictures.mjs'
-import { calmOf } from '../../tools/models/relief.mjs'
+import { calmOf, missed } from '../../tools/models/relief.mjs'
 import type { Skin } from '../../tools/models/seams.mjs'
 import { compose, detailOf, grainOf, groundOf, insideOf, linesOf, reliefOf, shapeLost, slopesOf, tilt, type Slopes } from '../../tools/models/slopes.mjs'
 import { placesOf } from '../../tools/models/texels.mjs'
 import { repoPath } from '../helpers/content'
+import { MADE_RELIEF } from '../helpers/madeRelief'
 
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -32,7 +33,7 @@ const square = (cells: number, normal: (x: number, y: number) => number[] = () =
   return skin
 }
 const groundFor = (skin: Skin) => groundOf(placesOf(skin, SIZE), SIZE)
-const normalsOf = (skin: Skin) => placesOf({ ...skin, position: skin.normal }, SIZE)
+const normalsOf = (skin: Skin) => placesOf(skin, SIZE, skin.normal)
 const flat = square(1)
 const ground = groundFor(flat)
 const paint = (at: (x: number, y: number) => number[]) => {
@@ -52,6 +53,12 @@ it('the tool starts in plain node, with what it takes from the game', () => {
   expect(spawnSync(process.execPath, [repoPath('tools/models/relief.mjs')], { encoding: 'utf8' }).stderr).toContain('usage: node tools/models/relief.mjs')
 })
 
+it('says so when a file does not lean as it should, and nothing of what a character has none of', () => {
+  const goal = { clothes: 12.2, fur: 8.5 }
+  expect(missed(goal, { clothes: 12.1, fur: 8.6 })).toEqual([])
+  expect(missed(goal, { clothes: 9.04, fur: NaN })).toEqual(['clothes 9.0 instead of 12.2'])
+})
+
 describe('fine lines of the colour picture', () => {
   it('a painted crease is a groove: its left side leans to the right, its upper side down', () => {
     const down = linesOf(
@@ -67,6 +74,23 @@ describe('fine lines of the colour picture', () => {
     ).lines
     expect(at(across, 200, 254)[1]).toBeLessThan(-0.05)
     expect(at(across, 200, 258)[1]).toBeGreaterThan(0.05)
+  })
+
+  it('on a piece twice as wide on the body as in the picture both ways are scaled alike, as the renderer does it', () => {
+    const wide = groundFor({ ...flat, position: flat.position.map((v, i) => (i % 3 === 0 ? v * 2 : v)) })
+    const dark = (off: number) => RED.map((v) => (Math.abs(off) <= 1 ? v * 0.7 : v))
+    const [down, across] = [
+      linesOf(
+        paint((x) => dark(x - 256)),
+        wide,
+      ).lines,
+      linesOf(
+        paint((_, y) => dark(y - 256)),
+        wide,
+      ).lines,
+    ]
+    expect(at(down, 254, 200)[0]).toBeGreaterThan(0.05)
+    expect(at(down, 254, 200)[0] / -at(across, 200, 254)[1]).toBeCloseTo(1, 1)
   })
 
   it.each([
@@ -115,6 +139,17 @@ describe("the source's relief", () => {
     }
     expect(kept(paint((x) => (x < 256 ? [220, 190, 60] : RED)))).toBeLessThan(0.1)
     expect(kept(paint((x) => (Math.abs(x - 256) <= 1 ? [230, 220, 190] : RED)))).toBeGreaterThan(0.9)
+  })
+
+  it('of a fold thinned away nothing is taken: the nearer to another skin it leans, the less counts', () => {
+    const lean = (degrees: number) => {
+      const a = (degrees * Math.PI) / 180
+      const source = square(1, () => [Math.sin(a), 0, Math.cos(a)])
+      return at(shapeLost(ground, normalsOf(flat), groundFor(source), normalsOf(source), false), 200, 200)[0]
+    }
+    expect(lean(15)).toBeCloseTo(Math.tan((15 * Math.PI) / 180), 2)
+    expect(lean(40)).toBeLessThan(lean(30))
+    expect(lean(48)).toBe(0)
   })
 
   it('gives back the shape the thinning took: a bump leans outwards', () => {
@@ -169,6 +204,17 @@ describe('the relief put together', () => {
     expect(strength.get(CLOTH)!.grain).toBeGreaterThan(0)
   })
 
+  it('the grain has no step where one stuff meets another, or something without a grain', () => {
+    const only = { strands: grainOf(ground, normalsOf(flat), () => 'strands'), threads: grainOf(ground, normalsOf(flat), () => 'threads') }
+    const half = grainOf(ground, normalsOf(flat), (i) => (i % SIZE < 200 ? 'strands' : i % SIZE < 300 ? 'threads' : null))
+    for (let y = 3; y < SIZE; y += 7) {
+      expect(at(half, 199, y)).toEqual(at(only.strands, 199, y))
+      expect(at(half, 200, y)).toEqual(at(only.threads, 200, y))
+      expect(at(half, 299, y)).toEqual(at(only.threads, 299, y))
+      expect(at(half, 300, y)).toEqual([0, 0])
+    }
+  })
+
   it('is read back from the picture as it was laid', () => {
     const back = slopesOf(reliefOf(slopes), SIZE)
     for (const x of [60, 133, 350]) for (const k of [0, 1] as const) expect(at(back, x, 9)[k]).toBeCloseTo(at(slopes, x, 9)[k], 1)
@@ -208,7 +254,8 @@ describe("characters' files", () => {
     })
   })
 
-  // (what it leans is measured in a browser, tests/ci/relief.e2e.ts; here only that it is there: a flat one packs to nothing)
+  // (what it leans is measured in a browser, tests/ci/relief.e2e.ts; here only that it is there: a flat one packs to
+  // nothing, and these are packed a little harder than the villagers')
   it.each(['', '_light'])('have a relief that is not blank%s', (light) => {
     const packed = (path: string) => {
       const pictures = open(readFileSync(path))
@@ -217,6 +264,6 @@ describe("characters' files", () => {
     const folder = repoPath('content/villagers/models')
     const names = readdirSync(repoPath('content/villagers/models')).filter((n) => n.endsWith('_light.glb'))
     const least = Math.min(...names.map((n) => packed(`${folder}/${light ? n : n.replace('_light', '')}`)))
-    for (const key of ['iya', 'runa', 'lukyan']) expect(packed(repoPath(`content/workshops/models/${key}${light}.glb`)), key).toBeGreaterThan(least)
+    for (const file of MADE_RELIEF) expect(packed(repoPath(`content/${file}${light}.glb`)), file).toBeGreaterThan(least * 0.8)
   })
 })

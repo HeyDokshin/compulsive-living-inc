@@ -38,6 +38,7 @@ const coat = values.coat?.split(',').map(Number)
 if (
   !files.length ||
   [...boxes, ...bare].some((box) => box.length !== 6 || !box.every(Number.isFinite)) ||
+  (bare.length && !quills) ||
   (coat && !(quills && coat.length === 2 && coat.every(Number.isFinite))) ||
   (quills && !(Number.isFinite(front) && Number.isFinite(top))) ||
   files.some((f) => !f.endsWith('.glb') || f.endsWith('_light.glb'))
