@@ -6,8 +6,8 @@
  * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
 import { t, type Entity, type PluginApi, type ReadonlySignal, type RegistryView, type Services } from '@sdk'
+import { makeKeeper, type Keeper, type KeeperLook } from '@shared/keeper'
 import { wallColumn } from '@shared/roomWalls'
-import { makeKeeper, type Keeper, type KeeperLook } from './keeper'
 import { Display } from './display'
 import { goodSpot, ISLAND_TOP, planShop, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
 import { followSpot, giveWay } from './levels'

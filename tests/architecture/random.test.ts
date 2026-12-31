@@ -26,7 +26,6 @@ const LOOKS: Record<string, number> = {
   'src/plugins/night/index.ts': 5,
   'src/plugins/seasons/index.ts': 8,
   'src/plugins/shop/counter.tsx': 1,
-  'src/plugins/shop/keeper.ts': 1,
   'src/plugins/sky/index.ts': 6,
   'src/plugins/terrain/index.ts': 1,
   'src/plugins/villagers/commands.ts': 1,
@@ -35,6 +34,7 @@ const LOOKS: Record<string, number> = {
   'src/plugins/weather/live.ts': 1,
   'src/plugins/weather/particles.ts': 12,
   'src/plugins/weather/precipitation.ts': 6,
+  'src/shared/keeper.ts': 1,
 }
 
 /** What the list held when it was last made shorter: the files on it, and their uses added up. Both only go down. */
