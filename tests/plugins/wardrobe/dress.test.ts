@@ -5,6 +5,7 @@ import { dyeRules } from '../../../src/engine/models/skinDye'
 import { anyone } from '../../../src/plugins/wardrobe/dice'
 import { bodyDyed, changeOf, finish, finishOf, fitted, pictured, remade, slotDyed, wear, worn, type Model } from '../../../src/plugins/wardrobe/dress'
 import { PLACES } from '../../../src/plugins/wardrobe/options'
+import { mend, outfitOf } from '../../../src/plugins/wardrobe/outfit'
 import { PAGES, PARTS, partOf, sectionsOf, type Part } from '../../../src/plugins/wardrobe/pages'
 import { bodyIn, LOOKS, MODELS, OPTIONS, STOCK, THINGS } from './choices'
 
@@ -278,6 +279,17 @@ describe('somebody at random', () => {
       expect([m.palette!.H, m.clothing!.hat]).toEqual(['#030303', DRESSED.clothing!.hat])
     }
     expect(new Set(got.map((m) => m.ref)).size).toBeGreaterThan(3)
+  })
+
+  it('gives a locked thing to nobody it is not for: no animal has a second pair of ears', () => {
+    const eared = wear(DRESSED, puts(thing('wardrobe:headwear_ears')))
+    const got = rolls(['things'], eared)
+    for (const m of got) {
+      expect(m.wear).toEqual(eared.wear)
+      expect(bodyIn(m.ref!, m.head).kind).toBe('people')
+      expect(mend(outfitOf(m), STOCK)).toEqual({ outfit: outfitOf(m), whole: true })
+    }
+    expect(new Set(got.map((m) => m.ref)).size).toBeGreaterThan(1)
   })
 
   it('with everything locked changes nothing, of a mixed one neither', () => {

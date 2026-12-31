@@ -26,8 +26,12 @@ export function anyone({ stock, random, things, now, locked = new Set() }: Dice)
   const held = Object.keys(before.colors).filter((c) => locked.has(partOf(c, before)))
   const dyed = held.filter((c) => now.palette?.[c] || now.clothing?.[c])
   const stays = (c: string, body: Body) => c in body.colors && partOf(c, body) === partOf(c, before)
-  /** Is there a place on it for what is locked? */
-  const holds = (body: Body) => dyed.every((c) => stays(c, body)) && (!locked.has('things') || worn.every((slot) => body.slots.includes(slot)))
+  const kept = (locked.has('things') ? worn : []).map((slot) => ({
+    slot,
+    thing: options.find((o): o is Thing => o.kind === 'thing' && o.slot === slot && o.model === now.wear![slot]),
+  }))
+  /** Is there a place on it for what is locked, and is it for them? */
+  const holds = (body: Body) => dyed.every((c) => stays(c, body)) && kept.every(({ slot, thing }) => (thing ? wears(body, thing) : body.slots.includes(slot)))
   const [ref = '', top = ref] = [now.ref, now.head]
   // (who first, then whose head: each of them comes as often as the others)
   const bodies = locked.has('clothes') ? [ref] : looks.map((o) => o.skin)
