@@ -61,12 +61,6 @@ export function Brows({ desk }: { desk: Desk }) {
   const { face, palette } = now
   /** The game draws them, or they are of the picture and only their colour can be another. */
   const drawn = !!allows?.brows && !!limits
-  if (!drawn && !('b' in colors))
-    return (
-      <ui.Scroll>
-        <p class="cl-aside">{t('У этой головы брови в шёрстке: их не изменить.')}</p>
-      </ui.Scroll>
-    )
   const color = browOf(now)
   /** Those nobody gave a colour are of the hair. */
   const hair = palette?.h ?? colors.h ?? colors.b ?? colors.s ?? ''

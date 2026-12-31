@@ -92,12 +92,13 @@ export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: readonly S
   { id: 'try', name: 'Примерка', sections: [{ id: 'try', name: 'Примерка', kind: 'try' }] },
 ]
 
-/** Is there anything on this body for the section to change? (Fur is no cloth.) */
+/** Is there anything on this body for the section to change? (Fur is no cloth, and brows in it are part of it.) */
 function fits(s: Section, body: Body): boolean {
   if (s.kind === 'cloth') return s.channel in body.colors && !ofFace(s.channel, body)
   if (s.kind === 'things') return s.slots.some((slot) => body.slots.includes(slot))
   if (s.kind === 'build') return !!body.limits
   if (s.kind === 'eyes') return !!(body.allows?.eyes || body.allows?.lashes)
+  if (s.kind === 'brows') return !!body.allows?.brows || 'b' in body.colors
   if (s.kind === 'marks') return body.marks.length > 0
   return s.kind !== 'patch' || body.patches.length > 0
 }
