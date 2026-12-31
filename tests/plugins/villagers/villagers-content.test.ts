@@ -26,7 +26,9 @@ interface Villager {
 
 const villagers = all<Villager>('villagers.villagers')
 const models = new Map(
-  all<{ id: string; skinned?: { light?: string; clipsFrom?: string; walks?: string; clips?: Record<string, string> } }>('models').map((m) => [m.id, m]),
+  all<{ id: string; skinned?: { light?: string; clipsFrom?: string; walks?: string; clips?: Record<string, string>; moves?: Record<string, unknown> } }>(
+    'models',
+  ).map((m) => [m.id, m]),
 )
 
 describe('neighbours', () => {
