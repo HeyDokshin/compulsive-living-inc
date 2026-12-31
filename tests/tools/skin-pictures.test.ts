@@ -49,6 +49,16 @@ describe("characters' pictures", () => {
     expect(picture.data[2 * SIZE * 4]).toBe(200)
   })
 
+  it('marks side by side are one: neither takes the colours of what the other paints over', () => {
+    const places = placesOf(half, SIZE)
+    const picture = red(places)
+    const line = [6, 7, 8, 9, 10, 11].map((x) => (16 * SIZE + x) * 4)
+    for (const at of line) picture.data[at] = 0
+    const marks = [-0.58, -0.36].map((x) => ({ x, y: 0.48, rx: 0.14, ry: 0.1 }))
+    paintOver(picture, places, marks, null)
+    expect(Math.min(...line.map((at) => picture.data[at]!))).toBeGreaterThan(195)
+  })
+
   it('a spot with a depth is painted over there only, also behind', () => {
     const behind = { ...half, position: half.position.map((v, i) => (i % 3 === 2 ? -v : v)) }
     const places = placesOf(behind, SIZE)

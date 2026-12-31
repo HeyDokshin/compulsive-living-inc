@@ -22,6 +22,7 @@ const PUBLIC = [
   'patternUrl',
   'dyePalette',
   'qualities',
+  'restingEyes',
   'sameFinish',
   'finishBackground',
   'Fragment',

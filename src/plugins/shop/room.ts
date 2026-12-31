@@ -242,6 +242,8 @@ export function setupShopRoom(
         }
         break
       }
+      const visitor = api.entities.player()
+      api.render.models.skinned(keeper)?.gaze(visitor?.view?.position ?? null)
       tosha.update(dt, opts.talking())
     },
   })

@@ -13,7 +13,7 @@ import type { FurLayers } from '../models/skinFur'
 import type { SceneUniforms } from './SceneUniforms'
 import { SHEEN_GLSL } from './sheen'
 import { skinDetail } from './skinDetail'
-import { BROW_GLSL, FACE_GLSL, type SkinFace } from './skinFace'
+import { FACE_GLSL, LIFT_GLSL, type SkinFace } from './skinFace'
 import { SKIN_LIGHT_GLSL } from './skinLight'
 import { stylize } from './style'
 import { WIND_DELAY, WIND_DIR } from './wind'
@@ -62,6 +62,7 @@ const SURFACE = /* glsl */ `
   }
   // (glasses before the eyes are not the face: a lid does not close over their rim)
   if (vBindAt.z > uEyeFront && kindB.z < 0.5) {
+    if (kindA.z < 0.5) skinBrow(vBindAt.xy, diffuseColor.rgb); // (a lock of hair hangs over a brow)
     skinMouth(vBindAt.xy, diffuseColor.rgb, laidFlat);
     skinEye(vBindAt.xy, uEyeR, -1.0, uEyeLids.x, diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);
     skinEye(vBindAt.xy, uEyeL, 1.0, max(uEyeLids.x, uEyeLids.z), diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);
@@ -192,8 +193,8 @@ const LIGHT = /* glsl */ `
       band *= smoothstep(0.1, 0.6, runs) * (0.55 + 0.9 * grainH);
       outgoingLight += (diffuseColor.rgb * 1.7 + vec3(0.035, 0.03, 0.026)) * (sunCol * lit + ambient * 0.0) * (band * uSheen * 1.7 * strands);
     }
-    // leather, metal, noses and eyes
-    float gloss = clamp(kindB.y * 0.3 + kindB.z * 0.86 + kindB.w * 0.7 + skin * 0.07, 0.0, 1.0) * (1.0 - eyeShine) + eyeShine * 0.6;
+    // leather, metal, noses and eyes (the hollow of a mouth in a beak does not shine as the beak does)
+    float gloss = clamp(kindB.y * 0.3 + kindB.z * 0.86 + kindB.w * 0.7 + skin * 0.07, 0.0, 1.0) * (1.0 - max(eyeShine, 0.8 * laidFlat)) + eyeShine * 0.6;
     ${WET_GLOSS}
     float metal = kindB.z * (1.0 - eyeShine);
     if (gloss > 0.03) {
@@ -285,11 +286,11 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
       .replace(
         '#include <common>',
         '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare, thin;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded, vThin;\n' +
-          BROW_GLSL,
+          LIFT_GLSL,
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0; vThin = thin;\ntransformed.y += browLift(position);',
+        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0; vThin = thin;\ntransformed.y += faceLift(position);',
       )
       .replace('#include <skinning_vertex>', NECK)
       .replace(
@@ -305,7 +306,7 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     if (fur)
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
-        '#include <common>\nuniform float uLayers, uGrown, uFurWind;\nuniform vec4 uMouth;\nvarying float vLayer;',
+        '#include <common>\nuniform float uLayers, uGrown, uFurWind;\nvarying float vLayer;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (fur ? 'varying float vLayer;\n' : '') + DECLS)

@@ -4,7 +4,7 @@
   {
     id: 'player:boy',
     skinned: {
-      eyes: { left: [0.155, 1.3], right: [-0.141, 1.3], size: [0.034, 0.04], front: 0.1, color: '#35190f', lid: '#f4bca0', drawn: true },
+      eyes: { left: [0.155, 1.3], right: [-0.141, 1.3], size: [0.034, 0.04], front: 0.1, color: '#35190f', lid: '#f4bca0', drawn: true, brow: { over: 0.08, color: '#5a3220' } },
       mouth: { at: [0.004, 1.19], wide: 0.05, drawn: true, color: '#8c4436' },
       surfaces: [
         { color: '#f4bca0', is: 'skin', dye: 's' }, { color: '#eea389', is: 'skin', dye: 's' }, { color: '#8ab3dc', is: 'wool', to: 1.2, dye: 't' },

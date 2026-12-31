@@ -31,6 +31,7 @@ export type { EntityQuery, EntityOf } from '../engine/plugins/api/entityQuery'
 export type { FaceSlot } from '../engine/models/ModelLibrary'
 export type { Solid } from '../engine/models/thingFaces'
 export type { EyeSlot, HandSpot } from '../engine/models/skinnedTypes'
+export { restingEyes } from '../engine/render/skinFace'
 export type { EyePose } from '../engine/render/skinFace'
 export type {
   Components,

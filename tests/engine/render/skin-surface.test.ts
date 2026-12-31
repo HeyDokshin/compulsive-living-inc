@@ -175,4 +175,43 @@ describe('the eyes', () => {
     expect(face.uniforms.uMouthShape.value.toArray()).toEqual([-0.4, 1, 0, 0])
     expect(face.uniforms.uBrow.value.toArray()).toEqual([0.8, -0.3])
   })
+
+  it('are plain beads with lids of a colour, or have an iris, lashes, and lids of what the picture has there', () => {
+    const plain = createSkinFace(skinned({ eyes: EYES })).uniforms
+    expect([plain.uEyeIris.value.w, plain.uEyeBare.value, plain.uEyeLashes.value]).toEqual([0, 0, 0])
+    const { lid: _, ...bare } = EYES
+    const own = createSkinFace(skinned({ eyes: { ...bare, drawn: true, iris: '#ff0000', pupil: 0.5, lashes: 3 } })).uniforms
+    expect(own.uEyeIris.value.toArray()).toEqual([1, 0, 0, 0.5])
+    expect([own.uEyeBare.value, own.uEyeLashes.value]).toEqual([1, 3])
+  })
+
+  it('have brows where the model says, and drawn ones where the picture has none', () => {
+    const usual = createSkinFace(skinned({ eyes: EYES })).uniforms
+    expect(usual.uBrowAt.value.toArray()).toEqual([0.095, 0.052])
+    expect(usual.uBrowColor.value.w).toBe(0)
+    const own = createSkinFace(skinned({ eyes: { ...EYES, brow: { over: 0.16, color: '#ffffff' } } })).uniforms
+    expect(own.uBrowAt.value.toArray()).toEqual([0.16, 0.052])
+    expect(own.uBrowColor.value.toArray()).toEqual([1, 1, 1, 1])
+  })
+})
+
+describe('a mouth in the shape of the head (a beak)', () => {
+  const face = createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.05, bends: { wide: 0.2, by: 0.04 } } }))
+  const up = (curve?: number) => {
+    face.pose({ ...restingEyes(), ...(curve === undefined ? {} : { curve }) })
+    return face.uniforms.uMouthBend.value.y
+  }
+
+  it('is as the file has it while calm, goes up at its ends in a smile and down in sadness', () => {
+    expect(up()).toBe(0)
+    expect(up(1)).toBeGreaterThan(0.01)
+    expect(up(-0.85)).toBeLessThan(-0.04)
+    expect(face.uniforms.uMouthBend.value.x).toBe(0.2)
+  })
+
+  it('no other mouth is bent', () => {
+    const plain = createSkinFace(skinned({ eyes: EYES, mouth: { at: [0, 1.2], wide: 0.05 } }))
+    plain.pose({ ...restingEyes(), curve: -1 })
+    expect(plain.uniforms.uMouthBend.value.y).toBeCloseTo(0)
+  })
 })

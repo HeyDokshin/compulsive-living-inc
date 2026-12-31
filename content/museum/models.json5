@@ -2,8 +2,8 @@
 [
   // Mira (content/museum/models/*.glb, made by tools/models/fit_character.mjs): a she-bear in a patterned cardigan, thin round glasses on her muzzle.
   { id: 'museum:mira', skinned: {
-    eyes: { left: [0.183, 1.384], right: [-0.183, 1.384], size: [0.046, 0.052], front: 0.1, color: '#1d100e', lid: '#7a5035', drawn: true },
-    mouth: { at: [0, 1.232], wide: 0.075 },
+    eyes: { left: [0.183, 1.384], right: [-0.183, 1.384], size: [0.046, 0.052], front: 0.1, color: '#1d100e', drawn: true, brow: { over: 0.15, high: 0.07 } },
+    mouth: { at: [0, 1.225], wide: 0.078, drawn: true, color: '#33170f', cat: 0.8 },
     // (gold is what the glasses, the magnifier and the badge are: only there)
     surfaces: [
       { color: '#80553a', is: 'fur', from: 1.02 }, { color: '#e3c099', is: 'fur', from: 1.12 }, { color: '#c76f5e', is: 'fur', from: 1.2, to: 1.36 }, { color: '#583725', is: 'fur', from: 1.02 },

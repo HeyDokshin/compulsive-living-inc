@@ -106,7 +106,8 @@ export function dyedFace(def: Skinned, rules: readonly DyeRule[], palette: Dye['
   const iris = eyes?.drawn && DyeColor.safeParse(palette?.e).success ? palette!.e : undefined
   return {
     ...def,
-    ...(eyes ? { eyes: { ...eyes, lid: at(eyes.lid, ...eyes.left), ...(iris ? { color: iris } : {}) } } : {}),
+    // (lids with no colour of their own are of the dyed picture under them)
+    ...(eyes ? { eyes: { ...eyes, ...(eyes.lid ? { lid: at(eyes.lid, ...eyes.left) } : {}), ...(iris ? { [eyes.iris ? 'iris' : 'color']: iris } : {}) } } : {}),
     ...(mouth?.lip ? { mouth: { ...mouth, lip: at(mouth.lip, ...mouth.at) } } : {}),
   }
 }
