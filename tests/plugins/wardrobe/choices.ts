@@ -1,7 +1,7 @@
 /** All that the atelier offers, and the models it is about: as the content has them. */
 import JSON5 from 'json5'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
-import { bodyOf, OptionSchema, type WardrobeOption } from '../../../src/plugins/wardrobe/options'
+import { OptionSchema, stockOf, type WardrobeOption } from '../../../src/plugins/wardrobe/options'
 import { repoText } from '../../helpers/content'
 
 const entries = (path: string) => JSON5.parse(repoText(`content/${path}.json5`)) as Array<{ id: string }>
@@ -12,4 +12,5 @@ export const MODELS = new Map<string, ModelDef>(
 )
 export const LOOKS = OPTIONS.filter((o) => o.kind === 'look')
 export const THINGS = OPTIONS.filter((o) => o.kind === 'thing')
-export const bodyIn = (skin: string) => bodyOf(MODELS.get(skin))
+export const STOCK = stockOf(OPTIONS, MODELS)
+export const bodyIn = STOCK.bodyOf

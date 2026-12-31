@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import { DYE_CHANNELS } from '../../../src/engine/models/defs'
 import { dyeRules } from '../../../src/engine/models/skinDye'
-import { anyone, changeOf, finish, finishOf, slotDyed, wear, worn, type Model } from '../../../src/plugins/wardrobe/dress'
-import { PAGES, sectionsOf } from '../../../src/plugins/wardrobe/options'
-import { bodyIn, LOOKS, MODELS, OPTIONS, THINGS } from './choices'
+import { anyone } from '../../../src/plugins/wardrobe/dice'
+import { changeOf, finish, finishOf, fitted, pictured, slotDyed, wear, worn, type Model } from '../../../src/plugins/wardrobe/dress'
+import { PAGES, PARTS, sectionsOf, type Part } from '../../../src/plugins/wardrobe/pages'
+import { bodyIn, LOOKS, MODELS, OPTIONS, STOCK, THINGS } from './choices'
 
 const hero = { shape: 'rig', ref: 'core:chibi', skin: 'player:boy' } as unknown as Model
 const look = (id: string) => LOOKS.find((o) => o.id === `wardrobe:${id}`)!
@@ -55,10 +56,41 @@ describe('dressing', () => {
   })
 })
 
+describe('what is not seen', () => {
+  const HATTED: Model = {
+    ...hero,
+    skin: 'player:maggie',
+    palette: { h: '#112233', H: '#112233' },
+    clothing: { hat: { quality: 'mythical', color: '#112233' } },
+    wear: { hat: 'worn:beret', bag: 'worn:backpack' },
+  }
+
+  it('a thing the body has no place for goes, with its colour and cloth', () => {
+    expect(fitted(HATTED, bodyIn('player:maggie'))).toEqual({ ...HATTED, palette: { h: '#112233' }, clothing: {}, wear: { bag: 'worn:backpack' } })
+    expect(fitted({ ...HATTED, skin: 'player:boy' }, bodyIn('player:boy'))).toEqual({ ...HATTED, skin: 'player:boy' })
+  })
+
+  it('a picture is the same whatever changes outside it', () => {
+    const shoes = wear(HATTED, { palette: { o: '#445566', N: '#445566' } })
+    expect(pictured(shoes, 'face')).toEqual(pictured(HATTED, 'face'))
+    expect(pictured(shoes, 'whole').palette).toEqual({ h: '#112233', H: '#112233', o: '#445566' })
+    expect(pictured(HATTED, 'face')).toEqual({ ...HATTED })
+  })
+})
+
 describe('bodies', () => {
+  it('no page is without a section on some body', () => {
+    for (const { id } of PAGES) for (const { skin } of LOOKS) expect(sectionsOf(id, bodyIn(skin)).length, `${id} ${skin}`).toBeGreaterThan(0)
+  })
+
   it('each offers the channels it has and the places it has for things, no others', () => {
     const offered = Object.fromEntries(
-      LOOKS.map(({ skin }) => [skin, PAGES.flatMap((p) => sectionsOf(p.id, bodyIn(skin)).map((s) => s.channel ?? s.id)).join(' ')]),
+      LOOKS.map(({ skin }) => [
+        skin,
+        PARTS.slice(1)
+          .flatMap((p) => sectionsOf(p, bodyIn(skin)).map((s) => ('channel' in s ? s.channel : s.id)))
+          .join(' '),
+      ]),
     )
     expect(offered).toEqual({
       'player:boy': 'h s e t p o hat glasses neck bag',
@@ -98,7 +130,7 @@ describe('somebody at random', () => {
   it('is always a ready-made body, in colours it has, with things there is a place for', () => {
     const seen = new Set<string>()
     for (let seed = 1; seed <= 300; seed++) {
-      const now = wear({ ...hero, wear: { hat: 'worn:beret' } }, anyone(OPTIONS, bodyIn, chances(seed * 7919), 0.5))
+      const now = wear({ ...hero, wear: { hat: 'worn:beret' } }, anyone({ stock: STOCK, now: hero, random: chances(seed * 7919), things: 0.5 }))
       const body = bodyIn(now.skin!)
       expect(MODELS.get(now.skin!)?.skinned, now.skin).toBeDefined()
       expect(Object.keys(now.palette!).sort()).toEqual(Object.keys(body.colors).sort())
@@ -110,7 +142,50 @@ describe('somebody at random', () => {
   })
 
   it('has as many things on as asked for', () => {
-    expect(anyone(OPTIONS, bodyIn, () => 0, 0).wear).toEqual({})
-    expect(Object.keys(anyone(OPTIONS, bodyIn, () => 0, 1).wear!)).toEqual(['hat', 'glasses', 'wrap', 'bag'])
+    expect(anyone({ stock: STOCK, now: hero, random: () => 0, things: 0 }).wear).toEqual({})
+    expect(Object.keys(anyone({ stock: STOCK, now: hero, random: () => 0, things: 1 }).wear!)).toEqual(['hat', 'glasses', 'wrap', 'bag'])
+  })
+
+  /** Dressed in something of every part. */
+  const DRESSED = wear(hero, {
+    palette: { h: '#010101', t: '#020202', H: '#030303' },
+    clothing: { p: { quality: 'mythical', color: '#040404' }, hat: { quality: 'whimsical', color: '#030303' } },
+    wear: { hat: 'worn:beret', glasses: 'worn:loupe' },
+  })
+  const rolls = (locked: Part[], now = DRESSED) =>
+    Array.from({ length: 80 }, (_, i) =>
+      fitted(wear(now, anyone({ stock: STOCK, now, random: chances((i + 1) * 7919), things: 0.5, locked: new Set(locked) })), bodyIn('player:boy')),
+    )
+
+  it('leaves the body alone when that is locked, and the rest is another', () => {
+    const got = rolls(['me'])
+    expect(new Set(got.map((m) => m.skin))).toEqual(new Set(['player:boy']))
+    expect(new Set(got.map((m) => m.palette!.h)).size).toBeGreaterThan(3)
+  })
+
+  it('leaves a locked face as it is seen, on another body too', () => {
+    const own = bodyIn('player:boy').colors
+    const got = rolls(['face'])
+    expect(new Set(got.map((m) => m.skin)).size).toBeGreaterThan(2)
+    for (const m of got) {
+      const { colors } = bodyIn(m.skin!)
+      expect({ h: m.palette!.h, s: m.palette!.s ?? colors.s, e: m.palette!.e ?? colors.e }).toEqual({ h: '#010101', s: own.s, e: own.e })
+    }
+  })
+
+  it('leaves locked clothes and things, and takes only a body with a place for them', () => {
+    for (const m of rolls(['clothes'])) {
+      expect(m.palette!.t).toBe('#020202')
+      expect(m.clothing).toEqual({ p: DRESSED.clothing!.p })
+    }
+    for (const m of rolls(['things'])) {
+      expect(m.wear).toEqual(DRESSED.wear)
+      expect([m.palette!.H, m.clothing!.hat]).toEqual(['#030303', DRESSED.clothing!.hat])
+      expect(['player:boy', 'player:curly']).toContain(m.skin)
+    }
+  })
+
+  it('with everything locked changes nothing', () => {
+    for (const m of rolls([...PARTS])) expect(m).toEqual(DRESSED)
   })
 })

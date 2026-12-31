@@ -6,14 +6,19 @@
  *
  * Choices come from the `wardrobe:options` registry (content/wardrobe/wardrobe.options.json5), so
  * packs can add bodies, colours and things to wear. The look lives in the player's `model` component
- * (`skin`, `palette`, `clothing`, `wear`), so it is saved with the island automatically.
+ * (`skin`, `palette`, `clothing`, `wear`), so it is saved with the island automatically; the outfits kept and the
+ * colours mixed are this plugin's own save (`closet.ts`).
  */
 import { definePlugin, registerStrings, signal, t, z, type CameraShot } from '@sdk'
 import english from './atelier.en.json'
+import { ClosetSchema, mixed } from './closet'
+import type { Closet } from './desk'
 import { Editor } from './editor'
 import { OptionSchema, type WardrobeOption } from './options'
+import type { Part } from './pages'
 import { dressed } from './player'
 import { STUDIO, STUDIO_YAW, setupStudio } from './studio'
+import { setupTrying } from './trying'
 
 registerStrings('en', english)
 
@@ -61,6 +66,9 @@ const Config = z.object({
   stickTurn: z.number().min(10).max(720).default(200).meta({ label: 'stick turn (°/s)', step: 10 }),
   /** Somebody at random has a thing on in this share of the places for one (0…1). */
   things: z.number().min(0).max(1).default(0.35).meta({ label: 'things at random', step: 0.05 }),
+  /** So many outfits are kept, and so many of the colours mixed last. */
+  outfits: z.number().int().min(1).max(24).default(8).meta({ label: 'outfits kept', step: 1 }),
+  colors: z.number().int().min(0).max(24).default(6).meta({ label: 'mixed colours remembered', step: 1 }),
   dragTurn: z.number().min(0.05).max(2).default(0.5).meta({ label: 'drag turn (°/px)', step: 0.05 }),
   studio: z
     .object({
@@ -69,8 +77,24 @@ const Config = z.object({
       floor: z.string().default('#f6e6d8').meta({ color: true }),
       podium: z.string().default('#fffaf3').meta({ color: true }),
       rim: z.string().default('#e8b68a').meta({ color: true }),
+      /** An outfit tried on in the evening: the colour all is seen in, how much light is left of the day's (0…1), the lanterns. */
+      evening: z.string().default('#8b7fb8').meta({ color: true }),
+      eveningLight: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
+      lantern: z.string().default('#ffb95e').meta({ color: true }),
+      /** Seconds from day to evening. */
+      dusk: z.number().min(0.05).max(5).default(0.6).meta({ step: 0.05 }),
     })
-    .default({ backdropTop: '#f7cfdc', backdropBottom: '#fff4e8', floor: '#f6e6d8', podium: '#fffaf3', rim: '#e8b68a' }),
+    .default({
+      backdropTop: '#f7cfdc',
+      backdropBottom: '#fff4e8',
+      floor: '#f6e6d8',
+      podium: '#fffaf3',
+      rim: '#e8b68a',
+      evening: '#8b7fb8',
+      eveningLight: 0.5,
+      lantern: '#ffb95e',
+      dusk: 0.6,
+    }),
 })
 
 /** As low a screen as the styles of the interface call low (px). */
@@ -86,7 +110,27 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     api.createRegistry<WardrobeOption>('wardrobe:options', OptionSchema)
-    const studio = setupStudio(api, cfg.studio)
+    const trying = setupTrying(api, () => studio.inside)
+    const studio = setupStudio(api, cfg.studio, () => trying.evening.value)
+
+    const outfits: Closet['outfits'] = signal([])
+    const colors: Closet['colors'] = signal([])
+    const closet: Closet = { outfits, colors, max: cfg.outfits, mix: (color) => void (colors.value = mixed(colors.value, color, cfg.colors)) }
+    api.save.register({
+      version: 1,
+      schema: ClosetSchema,
+      save: () => ({ outfits: [...outfits.value], colors: [...colors.value] }),
+      load: (d) => {
+        outfits.value = d.outfits
+        colors.value = d.colors
+      },
+    })
+    api.events.on('session:started', () => {
+      if (!api.save.hasData) outfits.value = colors.value = []
+    })
+    /** What the dice leave alone, until the game is closed. */
+    const locks = signal<ReadonlySet<Part>>(new Set())
+
     const key = api.input.action('open', ['KeyC'], 'Внешность')
     api.input.on(key, () => !api.ui.modalOpen.value && !api.control.locked && api.ui.open('wardrobe:editor'))
 
@@ -137,7 +181,17 @@ export default definePlugin({
       closeOnBackdrop: false,
       closable: () => !creating.value,
       component: () => (
-        <Editor api={api} creating={creating} near={near} things={cfg.things} turn={(by) => (turn += (by * cfg.turnStep * Math.PI) / 180)} finish={finish} />
+        <Editor
+          api={api}
+          closet={closet}
+          trying={trying}
+          locks={locks}
+          things={cfg.things}
+          creating={creating}
+          near={near}
+          turn={(by) => (turn += (by * cfg.turnStep * Math.PI) / 180)}
+          finish={finish}
+        />
       ),
     })
 
@@ -169,6 +223,7 @@ export default definePlugin({
     api.events.on('ui:closed', ({ id }) => {
       if (id !== 'wardrobe:editor' || !open.value) return
       open.value = false
+      trying.stop()
       take?.end(cfg.blend)
       take = null
       aside = aside?.() ?? null

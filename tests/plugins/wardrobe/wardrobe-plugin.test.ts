@@ -1,17 +1,20 @@
 /**
  * The atelier as a plugin: a new island's character is made in the studio — in through the door, the editor
  * opens there by itself and can't be closed until "that's me", which saves, says the character is made and
- * steps out of the studio. The choices of content/wardrobe pass the plugin's own schema.
+ * steps out of the studio. The choices of content/wardrobe pass the plugin's own schema. The outfits kept go through a
+ * save; what is tried on is over when the window closes.
  */
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import wardrobe from '../../../src/plugins/wardrobe'
+import type { EditorProps } from '../../../src/plugins/wardrobe/editor'
 import type { Entity } from '../../../src/sdk'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 import { OPTIONS } from './choices'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
-type Window = { id: string; closable(): boolean; component(): { props: { finish(): void } } }
+type Window = { id: string; closable(): boolean; component(): { props: EditorProps } }
+type Saver = { version: number; schema: { parse(d: unknown): never }; save(): unknown; load(d: never): void }
 
 const STUDIO = 'wardrobe:studio'
 
@@ -22,6 +25,8 @@ function withWardrobe() {
   const systems: System[] = []
   const windows: Record<string, Window> = {}
   const moves: Array<{ to: string | null; who: Entity }> = []
+  const savers: Saver[] = []
+  const data = { has: true }
   let saved = 0
   const interiors = {
     current: null as string | null,
@@ -42,7 +47,13 @@ function withWardrobe() {
   Object.assign(g.api, {
     interiors,
     ui,
-    save: { register: () => {}, saveNow: () => Promise.resolve(void saved++) },
+    save: {
+      register: (s: Saver) => void savers.push(s),
+      get hasData() {
+        return data.has
+      },
+      saveNow: () => Promise.resolve(void saved++),
+    },
     systems: { add: (s: System) => void systems.push(s) },
     input: { action: () => 'wardrobe:open', on: () => {} },
     render: new Proxy({ three: THREE, add: <T>(o: T) => o, stylize: <T>(m: T) => m }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
@@ -53,11 +64,12 @@ function withWardrobe() {
   const play = (seconds: number) => {
     for (const s of systems) if (s.id === 'studioDoor') s.run({ dt: seconds, time: 0 })
   }
+  const frame = () => systems.find((s) => s.id === 'trying')!.run({ dt: 0.1, time: 0 })
   const walkIn = (room: string | null) => {
     interiors.current = room
     g.events.emit('interior:changed', { id: room } as never)
   }
-  return { ...g, me, ui, windows, moves, play, walkIn, saved: () => saved }
+  return { ...g, me, ui, windows, moves, play, frame, walkIn, saver: savers[0]!, data, saved: () => saved }
 }
 
 describe('wardrobe plugin', () => {
@@ -109,5 +121,52 @@ describe('wardrobe plugin', () => {
     expect(() => options.register({ id: 'test:bad', kind: 'hat' } as never, 'test')).toThrow(/invalid entry "test:bad": kind/)
     // no body, no look: nobody is put together from pieces any more
     expect(() => options.register({ id: 'test:own', kind: 'look', name: 'Свой стиль' } as never, 'test')).toThrow(/invalid entry "test:own": skin/)
+  })
+
+  it('keeps the outfits and the colours mixed with the island; a new island has none', () => {
+    const g = withWardrobe()
+    const { closet } = g.windows['wardrobe:editor']!.component().props
+    const outfit = {
+      skin: 'player:boy',
+      palette: { h: '#8fd3c0' },
+      clothing: { t: { quality: 'patterned' as const, color: '#112233', weave: 'rib' as const, pattern: 'stars' as const } },
+      wear: { hat: 'worn:beret' },
+    }
+    closet.outfits.value = [{ id: 1, name: 'Морской', outfit }]
+    for (let i = 0; i < 9; i++) closet.mix(`#00000${i}`)
+    closet.mix('#000007')
+    expect(closet.colors.value).toEqual(['#000007', '#000008', '#000006', '#000005', '#000004', '#000003'])
+    const saved = JSON.parse(JSON.stringify(g.saver.save()))
+    expect([g.saver.version, saved]).toEqual([1, { outfits: closet.outfits.value, colors: closet.colors.value }])
+
+    const next = withWardrobe()
+    next.saver.load(next.saver.schema.parse(saved))
+    next.events.emit('session:started', {} as never)
+    const mine = next.windows['wardrobe:editor']!.component().props.closet
+    expect([mine.outfits.value, mine.colors.value]).toEqual([saved.outfits, saved.colors])
+    next.data.has = false
+    next.events.emit('session:started', {} as never)
+    expect([mine.outfits.value, mine.colors.value]).toEqual([[], []])
+  })
+
+  it('a mood and a walk on the spot last while the window is open', () => {
+    const g = withWardrobe()
+    const moods: string[] = []
+    Object.assign(g.services, { 'faces:control': { mood: (_: Entity, mood: string) => void moods.push(mood) } })
+    Object.assign(g.me, { biped: { speed: 0 }, view: {} })
+    const { trying } = g.windows['wardrobe:editor']!.component().props
+    g.events.emit('ui:opened', { id: 'wardrobe:editor' } as never)
+    trying.mood.value = 'joy'
+    trying.walking.value = true
+    g.frame()
+    g.frame()
+    expect([g.me.biped!.speed, moods]).toEqual([1, ['joy']])
+    Object.assign(g.me, { view: {} }) // (another body: another face to tell)
+    g.frame()
+    expect(moods).toEqual(['joy', 'joy'])
+    g.events.emit('ui:closed', { id: 'wardrobe:editor' } as never)
+    g.me.biped!.speed = 0
+    g.frame()
+    expect([g.me.biped!.speed, moods.at(-1)]).toEqual([0, 'neutral'])
   })
 })
