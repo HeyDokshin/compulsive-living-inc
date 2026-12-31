@@ -13,7 +13,7 @@ import { repoJson5 } from '../../helpers/content'
 import { linings, seat, skinsOf, tears, triangles, worst } from '../../helpers/necks'
 
 /** Lifted by more over the collar (the file's units), a jaw shows its flat underside and the neck in it (looked at from behind, in `sad` and in walking). */
-const LIFT = 0.16
+const LIFT = 0.13
 /** So much of a skin may look up over the collar: a tuft of hair, no more. */
 const TUFT = 0.005
 /** So much more than the dearest whole character may one of two cost: a cut has its inside, and a light head may have a light hood's worth of hair. */
@@ -384,7 +384,9 @@ describe('the neck', () => {
     const low: Neck = { z: -0.1, lining: 0, ring: neck.ring.map(([r, , s]) => [r, 0.8, s]) }
     const at = new Vector3(0, 1.5, 0.1).applyMatrix4(placeHead(neck, low, 2))
     expect(at.z).toBeCloseTo(-0.1)
-    expect(at.y).toBeCloseTo(0.8 + 0.5 * 2, 1)
+    // (and let into it, no deeper than a jaw is high)
+    expect(at.y).toBeLessThan(0.8 + 0.5 * 2)
+    expect(at.y).toBeGreaterThan(0.8 + 0.5 * 2 - 0.1)
   })
 })
 

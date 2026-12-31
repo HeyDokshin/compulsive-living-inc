@@ -32,7 +32,7 @@ const INSIDE = { narrow: 0.92, wall: 0.05, deep: 0.11 } as const
  */
 const STAINS = { head: { from: 0.035, to: 0.045 }, lined: { from: CLEAR, to: 0.035 }, body: { from: 0.024, to: 0.07 } } as const
 /** How far (the file's units) a head is let into a collar: no gap is seen while it stands, and little of the neck when it is bent. */
-const SUNK = 0.04
+const SUNK = 0.08
 /** Beside the neck the skin is parted by the slope of the collar no farther than this. */
 const BESIDE = 0.3
 /** The bones of the head, and of the chest: the lower end of a neck stays in that when the head is bent, and the neck bends. */
