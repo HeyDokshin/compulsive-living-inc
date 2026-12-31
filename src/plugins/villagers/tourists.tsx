@@ -105,12 +105,14 @@ export function setupTourists(api: PluginApi, { cfg, defs, state, touch, dressOf
     const cz = Math.floor(api.placement.sizeZ / 2) + cfg.tourists.offset
     const at = api.placement.find({ x: cx, z: cz }, { front: 1, anywhere: true }, 0, cfg.tourists.range)
     if (!at) return
+    const look = dressOf(v)
     api.entities.spawn({
       name: v.name,
       transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
-      model: modelIn(v, dressOf(v)),
+      model: modelIn(v, look),
       biped: { speed: 0 },
       blobShadow: shadowOf(v),
+      ...(look.prop ? { inventory: { slots: [{ id: look.prop, count: 1 }], equipped: 0 } } : {}),
       blocker: { w: 1, d: 1, h: 2 },
       tourist: { id: v.id },
     })
