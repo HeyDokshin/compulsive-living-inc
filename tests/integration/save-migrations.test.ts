@@ -161,7 +161,7 @@ describe('saves of older versions', () => {
     const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
     const rig = { shape: 'rig', ref: 'core:chibi', size: [1, 1, 1], color: '#fff', anchor: 'bottom', skin: 'player:boy' }
     const { model: version } = componentVersions(defs)
-    expect(version).toBe(3)
+    expect(version).toBe(4)
     const saved = [
       { components: { uid: 1, model: { ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } } }, versions: { model: 2 } },
       { components: { uid: 2, model: { ...rig, head: 'player:sailor' } }, versions: { model: version } },
@@ -170,6 +170,22 @@ describe('saves of older versions', () => {
     const [old, mixed] = defs.world.entities.map((e) => e.model!)
     expect(old).toEqual({ ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
     expect(mixed!.head).toBe('player:sailor')
+  })
+
+  it('model: whoever is from before builds and marks is as their model is made; those of another stay, but for what is spoilt', () => {
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    const rig = { shape: 'rig', ref: 'core:chibi', size: [1, 1, 1], color: '#fff', anchor: 'bottom', skin: 'player:boy' }
+    const own = { build: { height: 1.05, girth: 0.9 }, marks: [{ id: 'core:heart', color: '#2080ff' }], face: { eyes: 1.1, browTilt: 0.5 } }
+    const saved = [
+      { components: { uid: 1, model: { ...rig, head: 'player:sailor' } }, versions: { model: 3 } },
+      { components: { uid: 2, model: { ...rig, ...own } }, versions: { model: 4 } },
+      { components: { uid: 3, model: { ...rig, build: { height: null, head: 1.05 }, marks: 'core:heart' } }, versions: { model: 4 } },
+    ]
+    expect(restoreEntities(saved as never, defs)).toEqual([])
+    const [old, built, spoilt] = JSON.parse(JSON.stringify(defs.world.entities.map((e) => e.model!))) as object[]
+    expect(old).toEqual({ ...rig, head: 'player:sailor' })
+    expect(built).toEqual({ ...rig, ...own })
+    expect(spoilt).toEqual({ ...rig, build: { head: 1.05 } })
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {

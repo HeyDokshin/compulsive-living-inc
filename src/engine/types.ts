@@ -10,6 +10,7 @@ import { FinishSchema } from './items/finish'
  */
 import { z } from 'zod'
 import type { DrawingDef } from './models/drawings'
+import type { MarkDef } from './models/markDefs'
 import type { Object3D } from 'three'
 import type { RegistryEntry } from './registry/Registry'
 import type { TextureDef } from './render/textures'
@@ -36,6 +37,9 @@ export const TransformSchema = z.object({
 })
 export type Transform = z.infer<typeof TransformSchema>
 
+/** A number that need not be there; one spoilt in a save is not. */
+const Own = z.number().optional().catch(undefined)
+
 export const ModelSchema = z.object({
   /** box: colored cuboid · voxel: a model from the `models` registry · rig: an animatable `rigs` entry. */
   shape: z.enum(['box', 'voxel', 'rig']).default('box'),
@@ -45,7 +49,7 @@ export const ModelSchema = z.object({
   color: z.string().default('#cccccc'),
   /** Vertical offset so a model can stand on the ground (y = bottom). Box only. */
   anchor: z.enum(['bottom', 'center']).default('bottom'),
-  /** World units per voxel; overrides the model/rig default. */
+  /** World units per voxel; overrides the model/rig default. A skinned character is as tall as its model says at 1/12, and by so much more or less otherwise. */
   scale: z.number().positive().optional(),
   finish: FinishSchema.optional(),
   /** Cloth of rigs' parts (`outer`), and of a skinned character's dye channels (`t`). */
@@ -60,7 +64,21 @@ export const ModelSchema = z.object({
   head: z.string().optional(),
   /** What a skinned character wears over its body: a model by slot (`wrap`, `hat`, `glasses`, `neck`, `bag`), where its model has a place for it; coloured by `palette` (`k`, `H`, `G`, `N`, `B`). */
   wear: z.record(z.string(), z.string()).optional(),
-  /** Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…). */
+  /**
+   * A skinned character's own build, 1 as its model is made: how tall, how large its head, how stout (within
+   * `render.characters.build` of the engine's config). How fast it goes and where it fits through do not change.
+   */
+  build: z.object({ height: Own, head: Own, girth: Own }).optional().catch(undefined),
+  /** What is drawn on a skinned character's face, by the ids of `marks`; one there is not is left out. */
+  marks: z
+    .array(z.object({ id: z.string(), color: z.string().optional().catch(undefined), strength: Own }))
+    .optional()
+    .catch(undefined),
+  /**
+   * Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…);
+   * of a skinned character's face: `eyes` (times their size), `lashes` (so many to an eye), `browThick`, `browArch` (times),
+   * `browTilt` (−1…1), `browColor`.
+   */
   face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** Voxel models that just stand there (flowers, furniture): drawn together, with no `view` of their own. */
   instanced: z.boolean().optional(),
@@ -86,6 +104,8 @@ export const MODEL_MIGRATIONS: Migrations = {
   },
   // everyone had a head of their own (`head`)
   2: (old) => old,
+  // everyone was as their model is made, with nothing on the face (`build`, `marks`)
+  3: (old) => old,
 }
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })
@@ -204,6 +224,8 @@ export interface Registries {
   worldgen: WorldGenStep
   /** Pictures of a few strokes: on signs and papers of the world, and in windows. */
   drawings: DrawingDef
+  /** What is drawn on characters' faces: a blush, freckles, a heart. */
+  marks: MarkDef
 }
 
 // ---------- events & hooks ----------

@@ -2,13 +2,11 @@ import type { SceneUniforms } from '../render/SceneUniforms'
 import {
   Box3,
   Group,
-  MathUtils,
   Vector3,
   type AnimationClip,
   type Bone,
   type InstancedBufferGeometry,
   type Material,
-  type Matrix4,
   type Mesh,
   type MeshStandardMaterial,
   type Object3D,
@@ -18,8 +16,12 @@ import {
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
-import { WEAR, type ModelDef } from './defs'
+import { BuildLimitsSchema, buildOf, ownFace, sized, type BuildLimits, type BuildSpec } from './build'
+import type { ModelDef } from './defs'
+import { freeStout, stout, type Stout } from './girth'
 import { readGltf } from './gltfFile'
+import type { MarkDef } from './markDefs'
+import { hairOf, markKey, marksOn, type LaidMark, type MarkSpec } from './marks'
 import { putHead } from './otherHead'
 import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
@@ -31,9 +33,10 @@ import { Shelf } from './skinnedShelf'
 import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone, type Motion } from './skinnedTemplate'
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { channelsOf, dyedFace, dyeKey, dyeRules, dyeUnder, type Dye, type DyeChannel, type DyedPicture, type Dyer, type DyeRule } from './skinDye'
-import { addSoftBones, hangingWear, type Hanging } from './softParts'
+import { addSoftBones } from './softParts'
 import { setKinds, setThin } from './skinKinds'
 import { WAIST } from './upperMoves'
+import { dress, putOn, type PlacedFit } from './wearing'
 import { furGeometry, furLayers, SkinFur, type FurNow } from './skinFur'
 import type { OwnHead } from '../render/ownHead'
 import { createSkinFace, restingEyes, type SkinFace } from '../render/skinFace'
@@ -48,12 +51,9 @@ const log = createLogger('skinned')
 /** Seconds of averaging that take the tremor out of a file's clips: standing still (slow), and the rest. */
 const STEADY_IDLE = 0.45
 const STEADY = 0.045
-/** Something worn tilts as if its weight hung this far under it (the file's units). */
-const WEAR_REACH = 0.25
-const { DEG2RAD } = MathUtils
 /** Where the eyes are, more or less, in a file that doesn't say (its units). */
 const EYE_LEVEL = 1.4
-/** Seconds a dyed picture stays with nobody wearing it: long enough to be put on again at once, not for all that was tried on. */
+/** Seconds a dyed picture or a stouter shape stays with nobody wearing it: long enough to be put on again at once, not for all that was tried on. */
 const DYED_KEEP = 2
 /** What the bone the head turns on is called: in the game's own files, and in Mixamo's. */
 const HEADS = ['spine005', 'mixamorigHead', 'Head']
@@ -62,8 +62,10 @@ const HEADS = ['spine005', 'mixamorigHead', 'Head']
 type Dyed = ReadonlyMap<Texture, DyedPicture>
 
 /** What a view is made with: its dyes, and the things it wears by the slot of the model's `attachment`. */
-export interface SkinnedLook {
+export interface SkinnedLook extends BuildSpec {
   dye?: Dye
+  /** What is drawn on its face, of the `marks` there are. */
+  marks?: readonly MarkSpec[]
   part?: (slot: string) => Object3D | undefined
   /** The character whose head it has, if this body takes that one (`headsFor`); its own without, or when it takes no such head. */
   head?: string
@@ -77,7 +79,17 @@ interface Taken {
   palette: Dye['palette']
   coming: Promise<Template | null>
   dyeing: Promise<Dyed | null> | null
+  /** Its shape, if it is as stout as nobody made it. */
+  widening: Promise<Stout | null> | null
   giveBack(): void
+}
+/** What of a look changes the file it is taken of: `face`: the marks and the brows are on this one. */
+interface Taking {
+  dye?: Dye
+  face?: SkinnedLook
+  girth?: number
+  /** Another's head comes on it. */
+  cut?: boolean
 }
 type Skinned = NonNullable<ModelDef['skinned']>
 
@@ -91,6 +103,10 @@ export class SkinnedLibrary {
   private readonly templates = new Shelf<Template>(disposeTemplate)
   /** By character (and its lighter look) and what it is dyed with. */
   private readonly pictures = new Shelf<Dyed>((dyed) => dyed.forEach((p) => p.dispose()))
+  /** By character (and its lighter look) and how stout it is. */
+  private readonly shapes = new Shelf<Stout>(freeStout)
+  /** How far one's own build and face go from the model's (`render.characters.build`). */
+  limits: BuildLimits = BuildLimitsSchema.parse({})
   /** Dyes the pictures; without one everybody is as in the file. */
   dyer: Dyer | null = null
   /** By file. They stay: they are small beside the bodies, and others borrow them. */
@@ -126,12 +142,14 @@ export class SkinnedLibrary {
   constructor(
     private uniforms: SceneUniforms,
     private models: Registry<ModelDef>,
+    private marks?: Pick<Registry<MarkDef>, 'get'>,
   ) {}
 
   clear(): void {
     this.epoch++
     this.templates.clear()
     this.pictures.clear()
+    this.shapes.clear()
     this.motions.clear()
   }
 
@@ -144,6 +162,7 @@ export class SkinnedLibrary {
   tidy(dt: number): void {
     this.templates.tidy(dt, this.keep)
     this.pictures.tidy(dt, DYED_KEEP)
+    this.shapes.tidy(dt, DYED_KEEP)
   }
 
   /** Once a frame: the island's wind where characters are now, times `much` (0: they are in a room). */
@@ -204,14 +223,17 @@ export class SkinnedLibrary {
     return this.models.get(id)?.skinned?.wide ?? null
   }
 
-  /** The file of a character, and its pictures as they are dyed: this view's until it gives them back. */
-  private take(id: string, light: boolean, dye: Dye | undefined): Taken {
+  /** The file of a character, its pictures as they are dyed and its shape: this view's until it gives them back. */
+  private take(id: string, light: boolean, { dye, face, girth = 1, cut = false }: Taking): Taken {
     const key = light ? `${id}|light` : id
     const def = this.models.get(id)!.skinned!
     // (one without channels is never dyed, whatever palette comes with it)
     const channels = dye ? channelsOf(def) : []
     const rules = channels.length ? dyeRules(def, dye!.palette, dye!.clothing) : []
-    const picture = rules.length ? `${key}|${dyeKey(dye!.palette, dye!.clothing, channels)}` : ''
+    const marks = face ? marksOn(def, face, (mark) => this.marks?.get(mark)) : []
+    const dyes = rules.length ? dyeKey(dye!.palette, dye!.clothing, channels) : ''
+    const picture = rules.length || marks.length ? `${key}|${dyes}|${markKey(marks)}` : ''
+    const shape = girth === 1 ? '' : `${key}|${cut}|${girth}`
     const coming = this.templates.take(key, () => this.load(id, light))
     return {
       def,
@@ -219,9 +241,11 @@ export class SkinnedLibrary {
       rules,
       palette: dye?.palette,
       coming,
-      dyeing: picture ? this.pictures.take(picture, () => this.dyed(id, coming, def, rules)) : null,
+      dyeing: picture ? this.pictures.take(picture, () => this.dyed(id, coming, def, rules, marks)) : null,
+      widening: shape ? this.shapes.take(shape, () => coming.then((t) => t && stout(t, girth, cut))) : null,
       giveBack: () => {
         this.templates.giveBack(key)
+        if (shape) this.shapes.giveBack(shape)
         if (picture) this.pictures.giveBack(picture)
       },
     }
@@ -233,15 +257,20 @@ export class SkinnedLibrary {
     // (settled here for the whole of the load: the graphics may be turned while the file is on its way)
     const { light, epoch } = this
     const head = look.head && look.head !== id && this.headsFor(id).includes(look.head) ? look.head : undefined
-    const mine = this.take(id, light, head ? dyeUnder(this.models.get(head)!.skinned!, look.dye) : look.dye)
-    const others = head ? this.take(head, light, look.dye) : null
+    const { size, head: large, girth } = buildOf(look, this.limits)
+    const mine = this.take(
+      id,
+      light,
+      head ? { dye: dyeUnder(this.models.get(head)!.skinned!, look.dye), girth, cut: true } : { dye: look.dye, face: look, girth },
+    )
+    const others = head ? this.take(head, light, { dye: look.dye, face: look }) : null
     // (what was taken before the models were dropped went with them: the new file of that name has users of its own)
     anim.letGo = () => {
       if (epoch !== this.epoch) return
       mine.giveBack()
       others?.giveBack()
     }
-    void Promise.all([mine.coming, mine.dyeing, others?.coming, others?.dyeing]).then(([t, dyed, from, dyedToo]) => {
+    void Promise.all([mine.coming, mine.dyeing, others?.coming, others?.dyeing, mine.widening]).then(([t, dyed, from, dyedToo, wide]) => {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
       if (epoch !== this.epoch) return this.fill(id, group, anim, look)
@@ -253,18 +282,21 @@ export class SkinnedLibrary {
       const pictures = [dyed, dyedToo]
       const fur = new SkinFur(this.fur)
       const over = (y: number) => (other ? new Vector3(0, y, 0).applyMatrix4(other.place).y : y)
-      const eyeLevel = over(top.t.eyeLevel)
+      // (a larger head has its eyes further over the bone it turns on)
+      const turnsAt = t.neck?.at.y ?? 0
+      const eyeLevel = t.neck ? turnsAt + (over(top.t.eyeLevel) - turnsAt) * large : over(top.t.eyeLevel)
       const eyes: { root: Object3D } & EyeSlot = {
         root: group,
-        height: t.scale * (eyeLevel - t.sole),
+        height: size * t.scale * (eyeLevel - t.sole),
         pose: restingEyes(),
         get gaze() {
           return anim.gazeTarget
         },
       }
-      const faceOf = (whose: Template, { def, channels, rules, palette }: Taken, pics: Dyed | null | undefined) =>
-        whose.face?.(channels.length ? dyedFace(def, pics ? rules : [], palette) : undefined)
-      const face = faceOf(top.t, top.of, top.dyed)
+      const dyedAs = ({ def, channels, rules, palette }: Taken, pics: Dyed | null | undefined) =>
+        channels.length ? dyedFace(def, pics ? rules : [], palette) : def
+      const faceOf = (whose: Template, of: Taken, pics: Dyed | null | undefined) => whose.face?.(dyedAs(of, pics))
+      const face = top.t.face?.(ownFace(dyedAs(top.of, top.dyed), look.face, this.limits, hairOf(top.of.def, top.of.rules)))
       // (the body under another's head keeps its own: its light goes by it, and there is nothing on it to be drawn)
       const under = other ? faceOf(t, mine, dyed) : face
       if (face && under) under.uniforms.uWorn = face.uniforms.uWorn
@@ -278,32 +310,28 @@ export class SkinnedLibrary {
         return m
       }
       const furry: Array<[SkinnedMesh, Coat, SkinFace, InstancedBufferGeometry]> = []
-      const worn: Hanging[] = []
-      const fits: Array<NonNullable<Skinned['attachment']>[number] & { place?: Matrix4 }> = other
+      const fits: readonly PlacedFit[] = other
         ? [
             ...(mine.def.attachment ?? []).filter((fit) => fit.bone !== t.neck?.bone),
             ...(others!.def.attachment ?? []).filter((fit) => fit.bone === from!.neck?.bone).map((fit) => ({ ...fit, place: other.place })),
           ]
         : (mine.def.attachment ?? [])
-      for (const fit of fits) {
-        const bone = body.getObjectByName(fit.bone)
-        const accessory = bone && look.part?.(fit.slot)
-        if (!bone || !accessory) continue
-        accessory.position.set(...fit.at)
-        accessory.rotation.set(fit.turn[0] * DEG2RAD, fit.turn[1] * DEG2RAD, fit.turn[2] * DEG2RAD)
-        accessory.scale.set(...fit.scale)
-        if (fit.place) accessory.applyMatrix4(fit.place)
-        // Preserve model-space placement while converting to the bone's local axes.
-        bone.attach(accessory)
-        const tilt = fit.tilt ?? WEAR[fit.slot].tilt
-        if (tilt) worn.push(hangingWear(accessory, WEAR_REACH, tilt))
-        if (face) this.dress(accessory, anim, (m) => kept(wornThing(this.uniforms, m, face.uniforms.uWorn)))
-      }
-      body.scale.setScalar(t.scale)
+      const worn = putOn(body, fits, (slot) => look.part?.(slot), wide, t.neck?.bone)
+      if (face)
+        for (const thing of worn.things)
+          dress(
+            thing,
+            () => anim.disposed,
+            (m) => kept(wornThing(this.uniforms, m, face.uniforms.uWorn)),
+          )
+      body.scale.setScalar(t.scale * size)
+      if (headBone) headBone.scale.setScalar(large)
       body.traverse((o) => {
         if ((o as Mesh).isMesh) {
           const mesh = o as SkinnedMesh
           const on = other && mesh !== other.skin ? under : face
+          const wider = wide?.shapes.get(mesh.geometry)
+          if (wider) mesh.geometry = wider.geometry
           o.castShadow = true
           if (isSkinned(mesh)) castAs(mesh, 'skinned')
           if (isSkinned(mesh) && headBone && on) on.uniforms.uHeadBone.value = Math.max(0, mesh.skeleton.bones.indexOf(headBone as Bone))
@@ -311,7 +339,7 @@ export class SkinnedLibrary {
           if (coat) {
             mesh.material = kept(coat.make(on))
             if (on === face) o.onBeforeRender = () => face.pose(eyes.pose)
-            const grows = other ? other.fur.get(mesh) : coat.fur
+            const grows = wider ? wider.fur : other ? other.fur.get(mesh) : coat.fur
             if (grows) furry.push([mesh, coat, on, grows])
           }
           o.receiveShadow = true
@@ -335,17 +363,17 @@ export class SkinnedLibrary {
         const show = (on: boolean) => {
           for (const cut of cuts) cut.w = on ? 0 : 1
         }
-        group.userData.head = { bone: headBone, eyes: t.scale * (eyeLevel - t.neck!.at.y), show } satisfies OwnHead
+        group.userData.head = { bone: headBone, eyes: size * t.scale * (eyeLevel - turnsAt), show } satisfies OwnHead
       }
       if (face) this.eyes.add(eyes)
       addHandSocket(body, t)
       group.add(body)
-      anim.bind(body, other ? { ...t, soft: other.soft } : t, worn, own)
+      anim.bind(body, sized(other ? { ...t, soft: other.soft } : t, size), worn.swing, own)
     })
   }
 
   /** The pictures of a character that is on its way, dyed; null: they stay as they are. */
-  private async dyed(id: string, coming: Promise<Template | null>, def: Skinned, rules: readonly DyeRule[]): Promise<Dyed | null> {
+  private async dyed(id: string, coming: Promise<Template | null>, def: Skinned, rules: readonly DyeRule[], marks: readonly LaidMark[]): Promise<Dyed | null> {
     const { dyer, epoch } = this
     if (!dyer) return null
     const out = new Map<Texture, DyedPicture>()
@@ -356,7 +384,7 @@ export class SkinnedLibrary {
       t.scene.traverse((o) => {
         const { geometry, material } = o as Mesh
         const map = t.coats?.has(material) && (material as MeshStandardMaterial).map
-        if (map && !out.has(map)) out.set(map, dyer.dye(geometry, map, def, rules))
+        if (map && !out.has(map)) out.set(map, dyer.dye(geometry, map, def, rules, marks))
       })
       return out
     } catch (e) {
@@ -364,17 +392,6 @@ export class SkinnedLibrary {
       log.error(`dyes of "${id}":`, e)
       return null
     }
-  }
-
-  /** What is put on is in the weather with its wearer; its own model may come later than the body. */
-  private dress(thing: Object3D, anim: Anim, own: (m: Material) => Material): void {
-    const put = (o: Object3D) =>
-      o.traverse((part) => {
-        const mesh = part as Mesh
-        if (mesh.isMesh && !anim.disposed) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material)
-      })
-    for (const o of thing.children) put(o)
-    thing.addEventListener('childadded', ({ child }) => put(child))
   }
 
   /** The clips in the file of `id` (its lighter one: `file`) and in its file of walks, steadied and with the root pinned. */
@@ -400,6 +417,8 @@ export class SkinnedLibrary {
     const clips = new Map<string, AnimationClip>()
     const loops = [k.clips.idle ?? 'idle', k.clips.walk ?? 'walk', k.clips.run ?? 'run']
     const take = (clip: AnimationClip, spread: number, loops: boolean) => {
+      // (sizes that are 1 all along: a bone keeps the size it is given, a head of one's own)
+      clip.tracks = clip.tracks.filter((track) => !track.name.endsWith('.scale') || track.values.some((v) => Math.abs(v - 1) > 1e-3))
       for (const track of clip.tracks) {
         if (root && track.name === `${root.name}.position`) pinRootMotion(track.values)
         if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, spread, loops)

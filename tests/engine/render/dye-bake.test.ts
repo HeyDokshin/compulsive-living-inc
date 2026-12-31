@@ -2,6 +2,8 @@
 import { BufferGeometry, SRGBColorSpace, Texture, type Color, type Mesh, type ShaderMaterial, type Vector4, type WebGLRenderTarget } from 'three'
 import { expect, it, vi } from 'vitest'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { MARK_TILE, MarkDefSchema } from '../../../src/engine/models/markDefs'
+import { marksOn } from '../../../src/engine/models/marks'
 import { dyeRules } from '../../../src/engine/models/skinDye'
 import { DyeBake, MOST_SURFACES, PADDING } from '../../../src/engine/render/DyeBake'
 import { repoJson5 } from '../../helpers/content'
@@ -73,6 +75,42 @@ it('only the surfaces of a dyed channel are dyed', () => {
   expect(uPlace.slice(0, 3).map((p) => p.w)).toEqual([1, -1, -1])
   // (eyes painted in the picture stay)
   expect(uEyeFront).toBe(0.05)
+})
+
+it('marks go into the picture with the dyes, only where there are any, and their sheet goes with the picture', () => {
+  const { bake, drawn, canvas } = card()
+  const dot = { color: '#ff0000', shape: [{ dot: [0, 0], r: [0.2, 0.2] }] }
+  const defs = new Map(['blush', 'heart'].map((id) => [id, MarkDefSchema.parse({ id, on: id === 'heart' ? 'cheek' : 'cheeks', ...dot })]))
+  const laid = (...ids: string[]) => marksOn(DEF, { marks: ids.map((id) => ({ id })) }, (id) => defs.get(id))
+  const told = () => {
+    const { uMarkCount, uMarks, uMarkBare, uMarkEdge } = drawn[0]!.uniforms as {
+      uMarkCount: number
+      uMarks: Texture | null
+      uMarkBare: Vector4[]
+      uMarkEdge: Vector4[]
+    }
+    return { count: uMarkCount, sheet: uMarks, on: uMarkBare.slice(0, 3).map((s) => s.w), about: uMarkEdge.slice(0, 2).map((e) => e.x) }
+  }
+  const marked = bake.dye(new BufferGeometry(), picture(), DEF, [], laid('blush', 'heart'))
+  const { count, sheet, on, about } = told()
+  expect(count).toBe(2)
+  expect(sheet!.image).toMatchObject({ width: MARK_TILE, height: MARK_TILE, depth: 2 })
+  // (fur, and neither the coat nor the leather)
+  expect(on).toEqual([1, 0, 0])
+  // (the blush on both cheeks, the heart on one)
+  expect(about[0]).toBe(0)
+  expect(about[1]).toBeGreaterThan(1e3)
+  drawn.length = 0
+  bake.dye(new BufferGeometry(), picture(), DEF, RULES)
+  expect(told()).toMatchObject({ count: 0, sheet: null })
+  // (a card that lost its memory draws them again)
+  drawn.length = 0
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  expect(told()).toMatchObject({ count: 2, sheet })
+  let gone = 0
+  sheet!.addEventListener('dispose', () => void gone++)
+  marked.dispose()
+  expect(gone).toBe(1)
 })
 
 it('a graphics card that lost its memory gets every picture there still is again', () => {

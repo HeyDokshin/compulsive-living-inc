@@ -350,10 +350,22 @@ export const ModelDefSchema = z.looseObject({
           lashes: z.number().int().min(0).max(4).default(0),
           /**
            * The brows: how far their middle is over that of the eye, half the height of what moves with them; with a
-           * `color` the game draws them (for a picture without any).
+           * `color` the game draws them (for a picture without any): so many times as `thick` and as round (`arch`) as
+           * others, their inner ends down by `tilt` (−1…1, up: less than 0).
            */
-          brow: z.object({ over: z.number().default(0.095), high: z.number().positive().default(0.052), color: z.string().optional() }).prefault({}),
+          brow: z
+            .object({
+              over: z.number().default(0.095),
+              high: z.number().positive().default(0.052),
+              color: z.string().optional(),
+              thick: z.number().positive().default(1),
+              arch: z.number().min(0).default(1),
+              tilt: z.number().min(-2).max(2).default(0),
+            })
+            .prefault({}),
           drawn: z.boolean().default(false),
+          /** The cheek on its own left, for `marks`: only where it is not where eyes and mouth have it on others (`marks.ts`). */
+          cheek: z.tuple([z.number(), z.number()]).optional(),
           /** How bright the light in them is (0: the picture has its own). */
           spark: z.number().min(0).max(1).default(1),
         })

@@ -67,6 +67,9 @@ function layOver(list: readonly Laid[], share: number): void {
   }
 }
 
+/** Loops of one who sits: the hips stay on the seat, however long the legs. */
+const SITS: ReadonlySet<string> = new Set(['seated', 'seatedWave', 'seatedWaveL', 'writing', 'rowing'])
+
 /** Before the name of a clip played once, among the tracks. */
 const ONCE = 'once:'
 
@@ -132,6 +135,8 @@ export class Anim implements SkinnedAnim {
   private hips: Object3D | null = null
   private readonly hipsBare = new Vector3()
   private readonly hipsOff = new Vector3()
+  /** One taller than its model: so much higher its hips are, against how high they are in the file's units. */
+  private taller = 0
   /** A clip was wound back while it showed: what is left (1…0) of the way from the pose it was in. */
   private jumped = false
   private jump = 0
@@ -186,6 +191,12 @@ export class Anim implements SkinnedAnim {
     for (const name of LAYS) this.laid[name] = lay(body, t.lays[name])
     this.hips = hips
     if (hips) this.hipsBare.copy(hips.position)
+    const { size = 1 } = t
+    if (hips && size !== 1 && hips.position.y > 0) {
+      body.updateWorldMatrix(true, true)
+      const high = hips.getWorldPosition(new Vector3()).y - body.getWorldPosition(new Vector3()).y
+      this.taller = (high * (1 - 1 / size)) / hips.position.y
+    }
     const hanging = [...hangingOf(body, t.soft), ...worn]
     body.traverse((o) => {
       if ((o as Bone).isBone && !hanging.some((h) => h.object === o))
@@ -455,6 +466,11 @@ export class Anim implements SkinnedAnim {
       this.hips.position.y += (idle * t.idleRise + walk * t.walkSteps.rise + run * t.runSteps.rise) * grounded
       this.hips.position.x += manner.side * own * high
       this.hips.position.y += manner.up * own * high
+    }
+    if (this.taller && this.hips && this.body) {
+      let sits = 0
+      for (const tr of this.loops) if (SITS.has(tr.action.getClip().name)) sits += smooth(tr.weight)
+      this.body.position.y = sum > 0 ? (-this.taller * this.hips.position.y * sits) / sum : 0
     }
     if (ground) this.ground = ground
     if (this.ground && this.feet) {

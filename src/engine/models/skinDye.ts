@@ -6,6 +6,7 @@
 import type { BufferGeometry, Texture } from 'three'
 import { Dye as DyeColor, type Finish } from '../items/finish'
 import { DYE_CHANNELS, type ModelDef } from './defs'
+import type { LaidMark } from './marks'
 import { gapTo, spotOf, type SurfaceSpot } from './skinKinds'
 
 type Skinned = NonNullable<ModelDef['skinned']>
@@ -36,8 +37,8 @@ export interface DyedPicture {
 export interface Dyer {
   /** Gets what it needs for these dyes, so that `dye` holds nobody up. */
   ready(rules: readonly DyeRule[]): Promise<void>
-  /** The picture `map` of this geometry of the model, dyed. */
-  dye(geometry: BufferGeometry, map: Texture, def: Skinned, rules: readonly DyeRule[]): DyedPicture
+  /** The picture `map` of this geometry of the model, dyed, with marks on its face. */
+  dye(geometry: BufferGeometry, map: Texture, def: Skinned, rules: readonly DyeRule[], marks?: readonly LaidMark[]): DyedPicture
 }
 
 export const channelsOf = (def: Skinned): DyeChannel[] => DYE_CHANNELS.filter((c) => def.surfaces?.some((s) => s.dye === c))
@@ -160,7 +161,7 @@ const toLight = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055)
 const toByte = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)
 
 export const rgbOf = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as Rgb
-const hexOf = (rgb: Rgb) =>
+export const hexOf = (rgb: Rgb) =>
   `#${rgb
     .map((c) =>
       Math.round(c * 255)

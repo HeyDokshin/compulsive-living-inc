@@ -46,12 +46,15 @@ export interface ModelsApi {
    * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene.
    * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it). One that stands
    * in a room: `views.place`; else call its `update(dt)` every frame and `dispose()` when you throw it away.
-   * `palette` and `clothing` dye it, by the channels its model has; `head`: another's head on it (one of `headsFor`). */
+   * `palette` and `clothing` dye it, by the channels its model has; `head`: another's head on it (one of `headsFor`);
+   * `build`, `marks` and `face`: as in an entity's `model`. */
   rig(
     id: string,
     opts?: {
       skin?: string
       head?: string
+      build?: NonNullable<Entity['model']>['build']
+      marks?: NonNullable<Entity['model']>['marks']
       scale?: number
       palette?: Record<string, string>
       clothing?: Record<string, Finish>
@@ -100,7 +103,7 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   together: (things) => game.modelLibrary.createTogether(things),
   rig: (id, opts) =>
     opts?.skin && game.modelLibrary.skinned.has(opts.skin)
-      ? game.modelLibrary.skinned.create(opts.skin, { dye: opts, head: opts.head })
+      ? game.modelLibrary.skinned.create(opts.skin, { dye: opts, head: opts.head, build: opts.build, marks: opts.marks, face: opts.face })
       : game.modelLibrary.createRig(id, opts),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
