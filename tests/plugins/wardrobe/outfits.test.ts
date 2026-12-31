@@ -6,6 +6,7 @@ import { decode, encode } from '../../../src/plugins/wardrobe/code'
 import { wear, type Model } from '../../../src/plugins/wardrobe/dress'
 import { mend, OutfitSchema, outfitOf, type Outfit } from '../../../src/plugins/wardrobe/outfit'
 import { encodePattern, PATTERN_GRID } from '../../../src/sdk'
+import released from '../../fixtures/heroes-0.99.0.json'
 import { STOCK } from './choices'
 
 const hero = { shape: 'skinned', ref: 'player:boy' } as unknown as Model
@@ -163,6 +164,13 @@ describe('the code of an outfit', () => {
 
   it('of a game from before heads were chosen is read as it was', () => {
     expect(read(OLD)).toEqual({ outfit: FULL, whole: true })
+  })
+
+  it('made by 0.99.0 is read, and says what that game kept of the same hero', () => {
+    const { code, closet, hero: sent } = released
+    // (a scarf had no place on that body, and was not kept)
+    expect((decode(code) as Outfit).wear).toEqual(sent.wear)
+    expect(mend(decode(code) as Outfit, STOCK)).toEqual({ outfit: closet.data.outfits[0]!.outfit, whole: false })
   })
 
   it('is the same whatever order things were put on in', () => {
