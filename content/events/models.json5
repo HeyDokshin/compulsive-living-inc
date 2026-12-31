@@ -39,9 +39,9 @@
       { color: '#fbfaf3', is: 'fur', from: 0.82, to: 1.3, dye: 'S' }, { color: '#eec4bc', is: 'fur', from: 0.95, to: 1.2 }, { color: '#2f3138', is: 'fur', from: 0.82, to: 1.34, dye: 's' },
       { color: '#fbab2f', is: 'gloss', from: 1, to: 1.16 }, { color: '#e6c175', is: 'gloss', from: 1, to: 1.16 },
       { color: '#c02a2c', is: 'wool', from: 1.3, dye: 'a' }, { color: '#f5efe2', is: 'wool', from: 1.215 }, { color: '#e6dfd0', is: 'wool', from: 1.215 }, { color: '#cfc8ba', is: 'wool', from: 1.215 }, { color: '#433434', is: 'wool', from: 1.25 },
-      // (the cuffs end 0.58 to the side: beyond are the wings, and their white is not the stripe's)
-      { color: '#c42f2e', is: 'wool', from: 0.42, to: 0.94, within: 0.58, dye: 't' }, { color: '#8e1d20', is: 'wool', from: 0.42, to: 0.94, within: 0.58, dye: 't' },
-      { color: '#d99590', is: 'wool', from: 0.42, to: 0.94, within: 0.58, dye: 't' }, { color: '#ede3d7', is: 'wool', from: 0.6, to: 0.8, within: 0.4 }, { color: '#f7f0e5', is: 'wool', from: 0.6, to: 0.8, within: 0.4 },
+      // (the cuffs end 0.59 to the side: beyond are the wings, and their white is not the stripe's)
+      { color: '#c42f2e', is: 'wool', from: 0.42, to: 0.94, within: 0.59, dye: 't' }, { color: '#8e1d20', is: 'wool', from: 0.42, to: 0.94, within: 0.59, dye: 't' },
+      { color: '#d99590', is: 'wool', from: 0.42, to: 0.94, within: 0.59, dye: 't' }, { color: '#ede3d7', is: 'wool', from: 0.6, to: 0.8, within: 0.4 }, { color: '#f7f0e5', is: 'wool', from: 0.6, to: 0.8, within: 0.4 },
       { color: '#2f3138', is: 'fur', from: 0.68, to: 0.88, dye: 's' }, { color: '#f7f6f1', is: 'fur', from: 0.68, to: 0.88, dye: 'S' },
       { color: '#2f4156', is: 'cloth', from: 0.17, to: 0.54, dye: 'p' }, { color: '#2f3138', is: 'fur', from: 0.3, to: 0.5, within: 0.12, dye: 's' },
       { color: '#f6b337', is: 'leather', to: 0.19, dye: 'o' }, { color: '#90683a', is: 'leather', to: 0.06 },

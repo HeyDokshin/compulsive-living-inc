@@ -68,3 +68,15 @@ it("Shishka's paws are of the fur on her head, though the paws of the model are 
   ] as const)
     expect(off(dyeSpot(bruno, rules, [r / 255, g / 255, b / 255], x, y, z)), String([r, g, b])).toBeLessThan(0.11)
 })
+
+it("the edge of Pip's cuffs is the sweater's, the wing beyond it is not", () => {
+  // (colours read from the file)
+  for (const [spot, dye] of [
+    [[206, 53, 55, 0.837, 0.581, 0.02], 't'],
+    [[196, 46, 44, 0.849, 0.581, 0.003], 't'],
+    [[238, 91, 94, 0.83, 0.586, 0.01], 't'],
+    [[255, 238, 230, 0.745, -0.6, -0.113], 'S'],
+    [[48, 49, 58, 0.843, 0.62, -0.05], 's'],
+  ] as const)
+    expect(dyeAt('events:pip', spot), String(spot)).toBe(dye)
+})
