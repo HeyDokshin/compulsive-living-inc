@@ -3,20 +3,22 @@
  * on a weak GPU (HEY-343). So there are cheaper kinds of the same shader, with what cannot be there taken out. The picture
  * is the same: a uniform that is 0 becomes a constant 0, and the compiler drops what hangs on it.
  *
- * By the weather: each level draws all that the ones before it do. By the land: `plain` is level, dry and off the banks.
+ * By the weather: a level draws all that needs no more than it has (`draws`); of those that do, the first is the cheapest. By the land: `plain` is level, dry and off the banks.
  * Pure text and numbers: no three.js, tested in Vitest.
  */
 
-/** Clear: neither snow nor ice, no wet ground, no lamp lit. Mild: these may be, but no snow. Full: everything. */
-export const Level = { Clear: 0, Mild: 1, Full: 2 } as const
+/** Clear: neither snow nor ice, no wet ground, no lamp lit. Mild: water and lamps, but no snow. Snow: snow and ice, but dry and no lamp (a winter's day). Full: everything. */
+export const Level = { Clear: 0, Mild: 1, Snow: 2, Full: 3 } as const
 export type Level = (typeof Level)[keyof typeof Level]
-export const LEVELS: readonly Level[] = [Level.Clear, Level.Mild, Level.Full]
+export const LEVELS: readonly Level[] = [Level.Clear, Level.Mild, Level.Snow, Level.Full]
 
 const SNOW = ['uSnow', 'uIce']
 const WET = ['uWetness', 'uWetOpen', 'uWetShade', 'uRain']
 const LAMPS = ['uLampCount', 'uLampGrid']
 /** Which uniforms are 0 at each level. */
-export const ZERO: readonly (readonly string[])[] = [[...SNOW, ...WET, ...LAMPS], SNOW, []]
+export const ZERO: readonly (readonly string[])[] = [[...SNOW, ...WET, ...LAMPS], SNOW, [...WET, ...LAMPS], []]
+/** Does what is drawn at `level` have all that `need` has? */
+export const draws = (level: Level, need: Level): boolean => level === need || level === Level.Full || need === Level.Clear
 
 interface Weather {
   uSnow: { value: number }
@@ -33,10 +35,12 @@ interface Lamps {
 
 /** The least that draws the ground as it is now. */
 export function levelNow(w: Weather, lamps: Lamps): Level {
-  if (w.uSnow.value > 0 || w.uIce.value > 0) return Level.Full
-  if (w.uWetness.value > 0 || w.uWetOpen.value > 0 || w.uWetShade.value > 0 || w.uRain.value > 0) return Level.Mild
+  const snow = w.uSnow.value > 0 || w.uIce.value > 0
   // (all of `uLampGrid` matters only where its `w` is not 0)
-  return lamps.uLampCount.value > 0 || lamps.uLampGrid.value.w > 0 ? Level.Mild : Level.Clear
+  const lit = lamps.uLampCount.value > 0 || lamps.uLampGrid.value.w > 0
+  const mild = lit || w.uWetness.value > 0 || w.uWetOpen.value > 0 || w.uWetShade.value > 0 || w.uRain.value > 0
+  if (snow) return mild ? Level.Full : Level.Snow
+  return mild ? Level.Mild : Level.Clear
 }
 
 /** The shader with these uniforms known to be 0. */

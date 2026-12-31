@@ -5,7 +5,7 @@ import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { BlockSurfaces } from '../../../src/engine/render/BlockSurfaces'
 import { ChunkRenderer } from '../../../src/engine/render/ChunkRenderer'
 import { castWhole } from '../../../src/engine/render/depthKinds'
-import { forPlain, Level, LEVELS, levelNow, plainFirst, withZeros, ZERO } from '../../../src/engine/render/ground/kinds'
+import { draws, forPlain, Level, LEVELS, levelNow, plainFirst, withZeros, ZERO } from '../../../src/engine/render/ground/kinds'
 import { LandMaterials, type LandStage } from '../../../src/engine/render/LandMaterials'
 import { roomLand } from '../../../src/engine/render/look'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
@@ -31,13 +31,18 @@ describe('the level the weather needs', () => {
     change(u)
     return levelNow(u.terrain, u.weather)
   }
-  it('is the clear one on a dry day, the full one with any snow or ice, the mild one with water or lamps', () => {
+  it('is the clear one on a dry day, the one of snow with snow or ice, the mild one with water or lamps, the full one with both', () => {
     expect(now(() => {})).toBe(Level.Clear)
-    for (const key of ['uSnow', 'uIce'] as const) expect(now((u) => (u.terrain[key].value = 0.001))).toBe(Level.Full)
+    for (const key of ['uSnow', 'uIce'] as const) expect(now((u) => (u.terrain[key].value = 0.001))).toBe(Level.Snow)
     for (const key of ['uWetness', 'uWetOpen', 'uWetShade', 'uRain'] as const) expect(now((u) => (u.terrain[key].value = 0.001))).toBe(Level.Mild)
     expect(now((u) => (u.weather.uLampCount.value = 1))).toBe(Level.Mild)
     expect(now((u) => (u.weather.uLampGrid.value.w = 2))).toBe(Level.Mild)
     expect(now((u) => ((u.terrain.uRain.value = 1), (u.terrain.uSnow.value = 0.2)))).toBe(Level.Full)
+    expect(now((u) => ((u.weather.uLampCount.value = 1), (u.terrain.uIce.value = 0.2)))).toBe(Level.Full)
+  })
+  it('is drawn by every level that has no 0 where it needs none', () => {
+    for (const level of LEVELS)
+      for (const need of LEVELS) expect([level, need, draws(level, need)]).toEqual([level, need, ZERO[level]!.every((name) => ZERO[need]!.includes(name))])
   })
 })
 
@@ -64,7 +69,7 @@ describe('the shaders', () => {
   })
   it('are programs of their own', () => {
     const keys = LEVELS.flatMap((level) => new LandMaterialsOf(u).pair(level).map((m) => m.customProgramCacheKey()))
-    expect(new Set(keys).size).toBe(6)
+    expect(new Set(keys).size).toBe(8)
   })
   it('leave alone what only begins alike', () => {
     expect(withZeros('uniform float uSnow;\nuniform float uSnowDepth;\nuniform vec4 uLampGrid;', ['uSnow', 'uLampGrid'])).toBe(
@@ -183,32 +188,36 @@ describe('the materials in use', () => {
   it('go up with the rain and the snow in the same frame, by what is ready', () => {
     const { u, land, frame, draw, programs, asked } = setUp()
     land.now.forEach(draw)
-    for (let i = 0; i < 12 && asked.length < 3; i++) (linkAll(programs), frame())
-    // (the clear one is worn, the mild one has only been asked for)
-    expect(asked).toHaveLength(3)
+    for (let i = 0; i < 16 && asked.length < 4; i++) (linkAll(programs), frame())
+    // (the clear one is worn, those of rain and of snow have only been asked for)
+    expect(asked).toHaveLength(4)
     expect(land.now[1]).toBe(land.pair(Level.Clear)[1])
     u.terrain.uRain.value = 0.1
     frame()
     expect(land.now[1]).toBe(land.pair(Level.Full)[1])
-    for (let i = 0; i < 4; i++) (linkAll(programs), frame())
+    for (let i = 0; i < 8; i++) (linkAll(programs), frame())
     expect(land.now[1]).toBe(land.pair(Level.Mild)[1])
     u.terrain.uSnow.value = 0.1
     frame()
     expect(land.now[1]).toBe(land.pair(Level.Full)[1])
+    // it stops: a dry day with snow
+    u.terrain.uRain.value = 0
+    frame()
+    expect(land.now[1]).toBe(land.pair(Level.Snow)[1])
     u.terrain.uSnow.value = u.terrain.uRain.value = 0
     frame()
     expect(land.now[1]).toBe(land.pair(Level.Clear)[1])
-    expect(asked).toHaveLength(3)
+    expect(asked).toHaveLength(4)
   })
   it('are made ready anew when the picture is another one', () => {
     const { land, frame, draw, programs, asked } = setUp()
     land.now.forEach(draw)
     for (let i = 0; i < 12; i++) (frame(), linkAll(programs))
-    expect(asked).toHaveLength(3)
+    expect(asked).toHaveLength(4)
     // (soft shadows switched off: three has linked what it draws with again)
     land.now.forEach(draw)
     for (let i = 0; i < 12; i++) (frame(), linkAll(programs))
-    expect(asked).toHaveLength(6)
+    expect(asked).toHaveLength(8)
     expect(land.now[1]).toBe(land.pair(Level.Clear)[1])
   })
   it('wait while the island is not shown: nothing is drawn with there', () => {

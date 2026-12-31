@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, type MeshLambertMaterial, type Object3D, type WebGLRenderer } from 'three'
-import { forPlain, Level, LEVELS, levelNow, withZeros, ZERO } from './ground/kinds'
+import { draws, forPlain, Level, LEVELS, levelNow, withZeros, ZERO } from './ground/kinds'
 import type { SceneUniforms } from './SceneUniforms'
 import { createTerrainMaterial } from './terrainMaterial'
 
@@ -92,7 +92,7 @@ export class LandMaterials {
       if (this.ready[need] && this.ready[Level.Full]) for (const level of LEVELS) this.ask(stage, level)
     }
     if (shown) this.rehearse(stage)
-    this.use(this.best(need) ?? (this.level >= need ? this.level : Level.Full))
+    this.use(this.best(need) ?? (draws(this.level, need) ? this.level : Level.Full))
   }
 
   private ask(stage: LandStage, level: Level): void {
@@ -105,7 +105,7 @@ export class LandMaterials {
 
   /** The cheapest that will do, of those that are ready. */
   private best(need: Level): Level | null {
-    for (const level of LEVELS) if (level >= need && this.ready[level]) return level
+    for (const level of LEVELS) if (draws(level, need) && this.ready[level]) return level
     return null
   }
 

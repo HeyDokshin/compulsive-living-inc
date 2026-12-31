@@ -189,8 +189,10 @@ float snowLeft(vec2 stands) {
   float left = 1.0;
   for (int i = 0; i < ${SNOW_SHED_SPOTS}; i++) {
     vec4 shed = uSnowShed[i];
+    // (they are taken in turn: behind one never used there is none)
+    if (shed.z <= 0.0) break;
     float age = (uTime - shed.w) / uSnowBack;
-    if (shed.z > 0.0 && age >= 0.0 && age < 1.0)
+    if (age >= 0.0 && age < 1.0)
       left *= 1.0 - step(distance(stands, shed.xy), shed.z) * (1.0 - smoothstep(${SNOW_SHED_BARE.toFixed(2)}, 1.0, age)) * smoothstep(0.0, 1.0, (uTime - shed.w) / SNOW_SHED_FALL);
   }
   return left;
@@ -235,6 +237,8 @@ uniform vec3 uPuddleSky;
 #define SNOW_LUMPS 0.05
 #define SNOW_BULGE 0.9
 #define SNOW_GRAIN 0.06
+// how far its torn edge may reach out (its most, as "within" takes it)
+#define TORN_MOST 0.39
 float twHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 // the noise less a half, and its slope
 vec3 twNoise(vec2 p) {
@@ -264,22 +268,15 @@ if (uWeatherOn > 0.5) {
     if (vGIWorld.y < uDryTop && all(greaterThan(vGIWorld.xz, uDryPlace.xy)) && all(lessThan(vGIWorld.xz, uDryPlace.zw))) open = 0.0;
     thingWet = uWetness * open;
     diffuseColor.rgb *= 1.0 - uThingWet * thingWet * (0.6 + 0.4 * max(thingUp.y, 0.0));
-    // how its edge is torn, and which way that rises (worked out: taken from the neighbouring pixels, which come in
-    // squares of four, a rim is a row of dots)
-    vec3 torn = twNoise(vGIWorld.xz * 2.3 + vGIWorld.y * 1.7) * vec3(0.3, vec2(0.3 * 2.3));
-    vec3 torn2 = twNoise(vGIWorld.xz * 8.1 + vGIWorld.y * 5.0) * vec3(0.22, vec2(0.22 * 8.1));
-    float ragged = torn.x + torn2.x;
-    vec3 rises = vec3(torn.y + torn2.y, dot(torn.yz, vec2(1.7 / 2.3)) + dot(torn2.yz, vec2(5.0 / 8.1)), torn.z + torn2.z);
     float from = snowFrom();
     // by the shape of the thing, not by the threads, grain and joints drawn on it: those tear the snow to dots
     vec3 lies = inverseTransformDirection(SNOW_LIES_ON, viewMatrix);
-    float snowUp = lies.y, edge = 0.1;
+    float snowUp = lies.y, edge = 0.1, tear = 1.0;
     #ifdef SNOW_FACES_UP
       // (in one sheet, its rim hardly torn, and reaching down the shoulders; softer, for how high a crown is there
       // is told by its corners, and a sharper edge would show the triangles between them)
       snowUp = mix(lies.y, SNOW_FACES_UP, 0.8) + SNOW_SHOULDERS;
-      ragged *= 0.45;
-      rises *= 0.45;
+      tear = 0.45;
       edge = 0.17;
     #endif
     #ifdef SNOW_CAP_HEIGHT
@@ -287,43 +284,54 @@ if (uWeatherOn > 0.5) {
       // a point is (the define: 0 at its foot … 1 at its top), not on each leaf by itself
       snowUp = mix(lies.y, (SNOW_CAP_HEIGHT) * 2.0 - 0.45, 0.75);
     #endif
-    // how far within its edge a spot is (below 0: outside it). The edge is not sharp: on a thing of many small faces (a
-    // bush, a crown) each face is dusted by how far it looks up, and the noise carries the snow's edge across them; a
-    // sharp one whitens whole faces — a heap of white shards
-    float within = snowUp + ragged * 1.5 - from - 0.04;
     float there = smoothstep(0.0, 0.12, uSnow) * open * snowLeft(vThingAt);
     #ifdef SNOW_STAYS
       there *= SNOW_STAYS;
     #endif
-    float cap = smoothstep(-edge, edge, within) * there;
-    // what it lies on is not seen in the light on it
-    vec3 snowN = lies;
-    if (uWeatherDetail > 0.5) {
-      // it has a thickness: its rim is rounded, catching the light on one side and shading on the other. Where it ends
-      // for the thing bends away under it, it hangs over that way; where its edge is torn, it slopes to the tear.
-      float rim = 1.0 - smoothstep(-0.05, 0.34, within);
-      vec3 slope = rises * (SNOW_LUMPS + SNOW_THICK * rim);
-      // close up it is grainy
-      vec2 grainAt = vGIWorld.xz * 38.0 + vGIWorld.y * 30.0;
-      float grainSeen = cap * (1.0 - smoothstep(0.25, 0.8, max(length(dFdx(grainAt)), length(dFdy(grainAt)))));
-      if (grainSeen > 0.0) {
-        vec3 grain = twNoise(grainAt);
-        slope += vec3(grain.y, (grain.y + grain.z) * 0.8, grain.z) * (SNOW_GRAIN * grainSeen);
+    vec2 grainAt = vGIWorld.xz * 38.0 + vGIWorld.y * 30.0;
+    float grainPx = max(length(dFdx(grainAt)), length(dFdy(grainAt)));
+    // No snow here, nor its shade, however its edge is torn: a wall, the underside of a leaf, anything in the rain. In a
+    // wood most of what is drawn is that, leaf over leaf.
+    if (there > 0.0 && snowUp + TORN_MOST * tear - from - 0.04 > -0.22) {
+      // how its edge is torn, and which way that rises (worked out: taken from the neighbouring pixels, which come in
+      // squares of four, a rim is a row of dots)
+      vec3 torn = twNoise(vGIWorld.xz * 2.3 + vGIWorld.y * 1.7) * vec3(0.3, vec2(0.3 * 2.3));
+      vec3 torn2 = twNoise(vGIWorld.xz * 8.1 + vGIWorld.y * 5.0) * vec3(0.22, vec2(0.22 * 8.1));
+      float ragged = (torn.x + torn2.x) * tear;
+      vec3 rises = tear * vec3(torn.y + torn2.y, dot(torn.yz, vec2(1.7 / 2.3)) + dot(torn2.yz, vec2(5.0 / 8.1)), torn.z + torn2.z);
+      // how far within its edge a spot is (below 0: outside it). The edge is not sharp: on a thing of many small faces (a
+      // bush, a crown) each face is dusted by how far it looks up, and the noise carries the snow's edge across them; a
+      // sharp one whitens whole faces — a heap of white shards
+      float within = snowUp + ragged * 1.5 - from - 0.04;
+      float cap = smoothstep(-edge, edge, within) * there;
+      // what it lies on is not seen in the light on it
+      vec3 snowN = lies;
+      if (uWeatherDetail > 0.5) {
+        // it has a thickness: its rim is rounded, catching the light on one side and shading on the other. Where it ends
+        // for the thing bends away under it, it hangs over that way; where its edge is torn, it slopes to the tear.
+        float rim = 1.0 - smoothstep(-0.05, 0.34, within);
+        vec3 slope = rises * (SNOW_LUMPS + SNOW_THICK * rim);
+        // close up it is grainy
+        float grainSeen = cap * (1.0 - smoothstep(0.25, 0.8, grainPx));
+        if (grainSeen > 0.0) {
+          vec3 grain = twNoise(grainAt);
+          slope += vec3(grain.y, (grain.y + grain.z) * 0.8, grain.z) * (SNOW_GRAIN * grainSeen);
+        }
+        snowN = normalize(lies - (slope - lies * dot(slope, lies)) + vec3(lies.x, 0.0, lies.z) * (SNOW_BULGE * rim));
+        // and it shades what is right under its edge
+        diffuseColor.rgb *= 1.0 - 0.25 * there * smoothstep(-0.22, -0.06, within) * (1.0 - cap);
       }
-      snowN = normalize(lies - (slope - lies * dot(slope, lies)) + vec3(lies.x, 0.0, lies.z) * (SNOW_BULGE * rim));
-      // and it shades what is right under its edge
-      diffuseColor.rgb *= 1.0 - 0.25 * there * smoothstep(-0.22, -0.06, within) * (1.0 - cap);
+      normal = normalize(mix(normal, (viewMatrix * vec4(snowN, 0.0)).xyz, smoothstep(0.0, 0.6, cap)));
+      #ifdef SNOW_CAP_HEIGHT
+        // and the cap is one soft heap: lit as snow lying level, not as the leaves under it
+        normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), cap * 0.8));
+      #endif
+      thingUp = inverseTransformDirection(normal, viewMatrix);
+      // bluer where it is thin
+      diffuseColor.rgb = mix(diffuseColor.rgb, uThingSnowColor * mix(vec3(0.82, 0.89, 1.0), vec3(1.0), cap), cap * 0.96);
+      thingWet *= 1.0 - cap;
+      thingSnow = cap;
     }
-    normal = normalize(mix(normal, (viewMatrix * vec4(snowN, 0.0)).xyz, smoothstep(0.0, 0.6, cap)));
-    #ifdef SNOW_CAP_HEIGHT
-      // and the cap is one soft heap: lit as snow lying level, not as the leaves under it
-      normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), cap * 0.8));
-    #endif
-    thingUp = inverseTransformDirection(normal, viewMatrix);
-    // bluer where it is thin
-    diffuseColor.rgb = mix(diffuseColor.rgb, uThingSnowColor * mix(vec3(0.82, 0.89, 1.0), vec3(1.0), cap), cap * 0.96);
-    thingWet *= 1.0 - cap;
-    thingSnow = cap;
   }
 }
 `

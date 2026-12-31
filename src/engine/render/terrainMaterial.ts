@@ -11,7 +11,7 @@ import { GROUND_CLIFF } from './ground/cliff'
 import { GROUND_DECLS, MAX_SLOTS } from './ground/decls'
 import { GROUND_LIGHTS, GROUND_NORMALS } from './ground/lights'
 import { NOISE_TEXTURE_GLSL } from './ground/noise'
-import { GROUND_SNOW } from './ground/snow'
+import { GROUND_SNOW, GROUND_SNOW_LIE } from './ground/snow'
 import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from './ground/wet'
 import { stylize } from './style'
 import { GLINTS_GLSL, RAIN_RINGS_GLSL } from './waterSparks'
@@ -223,7 +223,10 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + GROUND_DECLS)
-      .replace('#include <color_fragment>', `${GROUND_BLEND}${GROUND_CLIFF}${GROUND_LITTER}${GROUND_SHORE}${GROUND_PUDDLES}${GROUND_FROST}${GROUND_SNOW}`)
+      .replace(
+        '#include <color_fragment>',
+        `${GROUND_SNOW_LIE}${GROUND_BLEND}${GROUND_CLIFF}${GROUND_LITTER}${GROUND_SHORE}${GROUND_PUDDLES}${GROUND_FROST}${GROUND_SNOW}`,
+      )
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${GROUND_LIGHTS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${GROUND_NORMALS}`)
   }
