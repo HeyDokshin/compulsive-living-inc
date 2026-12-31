@@ -5,12 +5,14 @@
 import { t, ui, useEffect, useState, type ComponentChildren, type Signal } from '@sdk'
 import { useDesk, type Desk, type Rules } from './desk'
 import { EDITOR_CSS } from './editorCss'
+import { bodyDyed } from './dress'
 import { Fabric } from './fabric'
 import { PAGES, PARTS, sectionsOf, type Page, type Part, type Section } from './pages'
-import { Bodies } from './pages/bodies'
 import { Code } from './pages/code'
-import { Color } from './pages/color'
+import { Colors } from './pages/colors'
 import { Kept } from './pages/kept'
+import { Looks, Parts } from './pages/looks'
+import { SewnOn } from './pages/patch'
 import { Things } from './pages/things'
 import { Try } from './pages/try'
 
@@ -20,21 +22,23 @@ export interface EditorProps extends Rules {
   turn: (by: -1 | 1) => void
   /** Whether the camera looks at the head. */
   near: Signal<boolean>
+  /** Whether the character has turned their back to it (something behind is being chosen). */
+  behind: Signal<boolean>
   finish: () => void
 }
 
 const isPart = (page: Page): page is Part => (PARTS as readonly string[]).includes(page)
 
 export function Editor(props: EditorProps) {
-  const { api, creating, near, turn, locks, finish } = props
+  const { api, creating, near, behind, turn, locks, finish } = props
   const [page, setPage] = useState<Page>('me')
   const [places, setPlaces] = useState<Partial<Record<Page, string>>>({})
   const desk = useDesk(props)
 
-  const { together } = PAGES.find((p) => p.id === page)!
+  const open = PAGES.find((p) => p.id === page)!
   const sections = desk ? sectionsOf(page, desk.body) : []
   // (the body may have changed under the page: then its first section is shown)
-  const section = sections.find((s) => s.id === places[page]) ?? sections[0]
+  const section = sections.find((s) => s.id === places[page]) ?? sections.find((s) => s.kind === 'looks' && s.of === desk?.body.kind) ?? sections[0]
   const at = `${page}.${section?.id}`
   useEffect(() => void (near.value = !!section?.near), [at])
 
@@ -52,7 +56,6 @@ export function Editor(props: EditorProps) {
     locks.value = new Set(on ? [...locks.value, part] : [...locks.value].filter((p) => p !== part))
     if (on) api.ui.toast(t('«{part}» под замком: «Случайно» это не тронет.', { part: t(name) }))
   }
-  const open = PAGES.find((p) => p.id === page)!
   const locked = isPart(page) && locks.value.has(page)
   return (
     <div class="cl-atelier cl-column">
@@ -93,7 +96,7 @@ export function Editor(props: EditorProps) {
         </label>
       )}
       <ui.Frame>
-        {section && !together && sections.length > 1 && (
+        {section && sections.length > 1 && (
           <ui.Modes
             label={t('Что менять')}
             items={sections.map((s) => ({ id: s.id, label: t(s.name) }))}
@@ -101,35 +104,33 @@ export function Editor(props: EditorProps) {
             onPick={(id) => setPlaces({ ...places, [page]: id })}
           />
         )}
-        {together ? (
-          <ui.Scroll key={page}>
-            {sections.map((s) => (
-              <Chosen key={s.id} section={s} desk={desk} near={near} />
-            ))}
-          </ui.Scroll>
-        ) : (
-          section && <Chosen key={at} section={section} desk={desk} near={near} />
-        )}
+        {section && <Chosen key={at} section={section} desk={desk} near={near} behind={behind} />}
       </ui.Frame>
     </div>
   )
 }
 
 /** What is chosen in a section. */
-function Chosen({ section, desk, near }: { section: Section; desk: Desk; near: Signal<boolean> }): ComponentChildren {
+function Chosen({ section, desk, near, behind }: { section: Section; desk: Desk; near: Signal<boolean>; behind: Signal<boolean> }): ComponentChildren {
   switch (section.kind) {
-    case 'bodies':
-      return <Bodies desk={desk} section={section} />
-    case 'color':
-      return <Color desk={desk} section={section} />
+    case 'looks':
+      return <Looks desk={desk} section={section} />
+    case 'heads':
+      return <Parts desk={desk} section={section} of="head" />
+    case 'cuts':
+      return <Parts desk={desk} section={section} of="clothes" />
+    case 'colors':
+      return <Colors desk={desk} />
     case 'cloth': {
       const { channel } = section
       return (
         <ui.Scroll>
-          <Fabric desk={desk} of={{ color: channel, cloth: channel, own: desk.body.colors[channel]! }} channel={channel} />
+          <Fabric desk={desk} of={bodyDyed(channel, desk.body)} channel={channel} />
         </ui.Scroll>
       )
     }
+    case 'patch':
+      return <SewnOn desk={desk} onBehind={(on) => void (behind.value = on)} />
     case 'things':
       return <Things desk={desk} section={section} />
     case 'kept':

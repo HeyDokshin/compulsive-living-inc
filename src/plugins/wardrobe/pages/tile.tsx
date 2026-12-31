@@ -1,25 +1,38 @@
 /** A choice as a picture of the character with it on. */
-import { t, ui } from '@sdk'
+import { t, ui, useEffect, useMemo, useRef, useState } from '@sdk'
 import type { Desk } from '../desk'
-import { changeOf, pictured, wear, worn } from '../dress'
-import type { Look, Thing } from '../options'
+import { bodyIn, fitted, pictured, wear, type Change, type Model } from '../dress'
 import type { Shot } from '../pages'
 
 /** Pixels across. */
-export const PX = 180
+const PX = 180
 
-export function Tile({ desk, choice, of }: { desk: Desk; choice: Look | Thing; of: Shot }) {
-  const { api, now } = desk
-  const taken = worn(now, choice)
+/** The character as they look so: drawn once it is in sight, and kept. */
+export function Portrait({ desk, model, of }: { desk: Desk; model: Model; of: Shot }) {
+  const place = useRef<HTMLSpanElement>(null)
+  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (seen || !place.current) return
+    const watch = new IntersectionObserver((all) => all.some((one) => one.isIntersecting) && setSeen(true))
+    watch.observe(place.current)
+    return () => watch.disconnect()
+  }, [seen])
+  const look = pictured(fitted(model, bodyIn(desk.stock, model)), of)
+  const src = useMemo(() => (seen ? desk.api.ui.portrait(look, { px: PX, of }) : undefined), [seen, JSON.stringify(look)])
+  return seen ? <ui.AsyncIcon src={src} size={PX} /> : <span class="cl-atelier-unseen" ref={place} />
+}
+
+export function Tile(props: { desk: Desk; name: string; change: () => Change; taken: boolean; of: Shot; big?: boolean }) {
+  const { desk, taken, of, big } = props
   // (what is on already is not put on again: it would take the dyes and things off a body)
-  const then = taken ? now : wear(now, changeOf(choice))
+  const change = taken ? null : props.change()
   return (
     <ui.Pick
-      picture={<ui.AsyncIcon src={api.ui.portrait(pictured(then, of), { px: PX, of })} size={PX} />}
-      name={t(choice.name)}
+      picture={<Portrait desk={desk} model={change ? wear(desk.now, change) : desk.now} of={of} />}
+      name={t(props.name)}
       tall={of === 'whole'}
       taken={taken}
-      onTake={() => !taken && desk.apply(changeOf(choice), { big: choice.kind === 'look' })}
+      onTake={() => change && desk.apply(change, { big })}
     />
   )
 }

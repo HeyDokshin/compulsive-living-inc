@@ -4,6 +4,7 @@ import type { ModelDef } from './defs'
 import type { GaitOwn } from './gaitLayer'
 import type { Neck } from './neckCut'
 import type { Halves } from './otherHead'
+import type { Headroom } from './headroom'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
@@ -136,6 +137,16 @@ export interface Template {
   /** Where its head comes off, and the two sides once somebody has asked for one (null: it cannot be cut). */
   collar?: Neck
   halves?: Halves | null
+  /**
+   * What its moves with a hand in them are fitted to, how one is made for another's head (`room`), and what was made so, by whose
+   * head it is; null: hands or a head that could not be measured.
+   */
+  fitted?: {
+    room: Headroom
+    moves: readonly string[]
+    make(name: string, room: Headroom): AnimationClip
+    under: Map<string, Map<string, AnimationClip>>
+  } | null
   roles: Record<string, string>
   walkPace: number
   runPace: number

@@ -1,4 +1,4 @@
-import { FinishSchema } from './items/finish'
+import { ClothSchema, FinishSchema } from './items/finish'
 /**
  * Extensible type maps. Plugins extend them through module augmentation:
  *
@@ -62,8 +62,8 @@ export const ModelSchema = z.object({
   /** World units per voxel; overrides the model/rig default. Of a skinned character: so many times as tall as its model says (1). */
   scale: z.number().positive().optional().catch(undefined),
   finish: FinishSchema.optional(),
-  /** Cloth of a skinned character's dye channels (`t`) and of what it wears (`hat`). */
-  clothing: OwnRecord(FinishSchema),
+  /** Cloth of a skinned character's dye channels (`t`), of what it wears (`hat`) and of its patches (`chestPatch`). */
+  clothing: OwnRecord(ClothSchema),
   /** Recolor palette characters of layer-drawn models, e.g. `{ t: '#ffb3c7' }` for a pink shirt, and what a skinned character's surfaces name as `dye`. */
   palette: OwnRecord(z.string()),
   /** Rig only: swap the model of named parts, e.g. `{ wingL: 'collection:wing' }`. */
@@ -116,8 +116,10 @@ export const MODEL_MIGRATIONS: Migrations = {
   3: skinnedBody,
   // everyone had a head of their own (`head`)
   4: (old) => old,
-  // everyone was as their model is made, with nothing on the face (`build`, `marks`)
+  // the patterns of clothes were of one size (`size`), and there were no patches (`chestPatch`, `backPatch`)
   5: (old) => old,
+  // everyone was as their model is made, with nothing on the face (`build`, `marks`)
+  6: (old) => old,
 }
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })

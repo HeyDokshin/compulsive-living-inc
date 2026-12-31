@@ -8,9 +8,10 @@ const entries = (path: string) => JSON5.parse(repoText(`content/${path}.json5`))
 
 export const OPTIONS: WardrobeOption[] = ['wardrobe', 'workshops'].flatMap((pack) => entries(`${pack}/wardrobe.options`)).map((o) => OptionSchema.parse(o))
 export const MODELS = new Map<string, ModelDef>(
-  ['player', 'worn', 'wardrobe'].flatMap((pack) => entries(`${pack}/models`)).map((m) => [m.id, ModelDefSchema.parse(m) as ModelDef]),
+  ['player', 'villagers', 'worn', 'wardrobe'].flatMap((pack) => entries(`${pack}/models`)).map((m) => [m.id, ModelDefSchema.parse(m) as ModelDef]),
 )
 export const LOOKS = OPTIONS.filter((o) => o.kind === 'look')
 export const THINGS = OPTIONS.filter((o) => o.kind === 'thing')
-export const STOCK = stockOf(OPTIONS, MODELS)
+export const headsFor = (id: string) => (MODELS.get(id)?.skinned?.heads ?? []).filter((head) => MODELS.has(head))
+export const STOCK = stockOf(OPTIONS, { get: (id) => MODELS.get(id), headsFor })
 export const bodyIn = STOCK.bodyOf

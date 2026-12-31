@@ -72,12 +72,17 @@ export function overlays(scene: Object3D, pose: Standing, bones: Record<string, 
   return out
 }
 
+/** Whether a move has an arm in it, and so a hand that may come to the head. */
+export const movesArm = ({ keys }: MoveDef): boolean => keys.some((k) => k.bones.upper_armR || k.bones.upper_armL)
+
 /** What of a body a move is fitted to. */
 export interface Fits {
   /** Where the palms are: hands that clap meet. */
   palms?: Palms | null
   /** How far the head reaches: no hand goes into it. */
   room?: Headroom | null
+  /** How it stands, if that was asked before. */
+  pose?: Standing
 }
 
 /**
@@ -86,9 +91,8 @@ export interface Fits {
  * every character whatever its bones' rest pose. `body`: what it has the move fitted to, so far as it could be measured.
  */
 export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined, body: Fits = {}): AnimationClip {
-  const pose = standing(scene, idle)
+  const { palms, room, pose = standing(scene, idle) } = body
   const { bones, stand, worldOf } = pose
-  const { palms, room } = body
   const keys = made.whole && room ? wholeOff(pose, made.keys, room) : made.keys
   const def = { ...made, keys: keys.map((k) => (k.meet && palms ? meetPalms(scene, pose, k, palms) : room ? offHead(pose, k, room, made.pair) : k)) }
   let hips = root.position.clone()

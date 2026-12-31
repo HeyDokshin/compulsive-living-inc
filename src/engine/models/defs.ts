@@ -25,6 +25,9 @@ export const WEAR = {
   back: { key: 'C', tilt: 3 },
 } as const
 export type WearSlot = keyof typeof WEAR
+/** Where a patch can be sewn on a skinned body, by the name its cloth has in an entity's `clothing` (`render/patchBake.ts`). */
+export const PATCHES = ['chestPatch', 'backPatch'] as const
+export type Patch = (typeof PATCHES)[number]
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
@@ -313,6 +316,11 @@ export const ModelDefSchema = z.looseObject({
           }),
         )
         .optional(),
+      /**
+       * Where a patch lies on its clothes, before or behind, in the file's bind pose: the middle (x to its own left, y) and
+       * half its width. None: there is no patch there (a bare chest, fur).
+       */
+      patches: z.partialRecord(z.enum(PATCHES), z.tuple([z.number(), z.number(), z.number().positive()])).optional(),
       /**
        * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
        * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only

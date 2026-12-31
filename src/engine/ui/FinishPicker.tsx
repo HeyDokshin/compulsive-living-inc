@@ -17,6 +17,8 @@ export function FinishPicker({
   colors,
   own = [],
   lead,
+  only,
+  none = false,
   onChange,
 }: {
   value: Finish
@@ -25,10 +27,14 @@ export function FinishPicker({
   own?: ReadonlyArray<{ id: OwnPattern; name: string }>
   /** What stands before the colours. */
   lead?: ComponentChildren
+  /** It is always so (a patch is its pattern): nothing else is offered. */
+  only?: 'patterned'
+  /** Nothing of it is taken yet: `value` is what the first press begins with. */
+  none?: boolean
   onChange: (f: Finish) => void
 }) {
   const sample = (f: Finish, name: string, selected: boolean) => (
-    <Swatch key={name} paint={finishBackground(f)} name={name} chosen={selected} onPick={() => onChange(f)} />
+    <Swatch key={name} paint={finishBackground(f)} name={name} chosen={selected && !none} onPick={() => onChange(f)} />
   )
   const pick = (quality: string) =>
     onChange(
@@ -38,7 +44,7 @@ export function FinishPicker({
     )
   return (
     <div style={{ display: 'grid', gap: '12px' }}>
-      <Modes items={qualities.map((id, i) => ({ id, label: labels[locale.value][i]! }))} value={value.quality} onPick={pick} />
+      {!only && <Modes items={qualities.map((id, i) => ({ id, label: labels[locale.value][i]! }))} value={value.quality} onPick={pick} />}
       <div class="cl-swatches">
         {lead}
         {colors.map((color) => sample({ ...value, color }, color, color === value.color))}

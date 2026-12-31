@@ -134,7 +134,9 @@ export class Portraits {
   private async draw(spec: ModelSpec, px: number, of: PortraitOf): Promise<string> {
     await this.turn()
     if (this.gone) return ''
+    this.library.skinned.brief = true
     const who = this.create(spec)
+    this.library.skinned.brief = false
     this.sitting.add(who)
     this.scene.add(who)
     try {

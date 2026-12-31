@@ -76,9 +76,6 @@ describe('models and materials', () => {
   for (const [, id] of all.matchAll(/['"`](#?[\w-]+:[\w./-]+)['"`]/g)) named.set(id!, (named.get(id!) ?? 0) + 1)
   const beginnings = [...new Set([...all.matchAll(/`([\w-]+:[\w./-]*)\$\{/g)].map((m) => m[1]!))]
 
-  /** Things to wear the atelier does not offer yet: its next window takes them, and this list goes. */
-  const waiting = ['straw_hat', 'wreath', 'headphones', 'ears_headband', 'star_glasses', 'dark_glasses', 'earrings'].map((name) => `worn:${name}`)
-
   it.each(['models', 'materials'])('each of the %s is used', (registry) => {
     const entries = content
       .filter(({ path }) => path.endsWith(`/${registry}.json5`))
@@ -91,6 +88,6 @@ describe('models and materials', () => {
     const unused = entries.filter(
       ({ id, tags = [] }) => (named.get(id) ?? 0) < 2 && !tags.some((tag) => named.has(`#${tag}`)) && !beginnings.some((b) => id.startsWith(b)),
     )
-    expect(unused.map((e) => e.id)).toEqual(registry === 'models' ? waiting : [])
+    expect(unused.map((e) => e.id)).toEqual([])
   })
 })

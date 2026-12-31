@@ -35,7 +35,10 @@ export function wornThing(uniforms: SceneUniforms, base: Material, worn: { value
       'varying vec3 vWornAt;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWornAt = position * length(modelMatrix[0].xyz);')
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `varying vec3 vWornAt;\n${WORN_GLSL}${edged ? `uniform float uRimSun, uRimLamp;\n${SKIN_LIGHT_GLSL}` : ''}\nvoid main() {`)
+      .replace(
+        'void main() {',
+        `varying vec3 vWornAt;\n${WORN_GLSL}${edged ? `uniform float uFill, uRimSun, uRimLamp;\n${SKIN_LIGHT_GLSL}` : ''}\nvoid main() {`,
+      )
       // (after its own relief, before the lights)
       .replace('#include <emissivemap_fragment>', THING_WORN + '#include <emissivemap_fragment>')
     if (!edged) return

@@ -11,6 +11,9 @@ export const EDITOR_CSS = /* css */ `
 .cl-atelier > .cl-frame > .cl-frame-in > .cl-scroll { flex: 1; overflow: auto; }
 .cl-atelier .cl-scroll .cl-modes { margin: 0; }
 .cl-atelier h3 { margin: 4px 6px -4px; }
+/* a colour of the face with its name; the place of a picture nobody has seen yet */
+.cl-atelier-row { display: grid; gap: 8px; }
+.cl-atelier-unseen { width: 100%; height: 100%; }
 /* the pages, and the lock of the one that is open */
 .cl-atelier-tabs { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .cl-atelier-tabs > .cl-tabs { flex: 0 1 auto; min-width: 0; }
@@ -66,6 +69,8 @@ p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
   /* (the outfits kept: no room for all of it at once, so the whole page is scrolled; a thing being dyed: its sliders come before what else there is) */
   .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) { overflow: auto; }
   .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) > .cl-scroll { flex: none; overflow: visible; }
+  /* (what to do with an outfit is under them: over them it would leave of each no more than down to the knees) */
+  .cl-atelier .cl-scroll > .cl-modes:has(+ .cl-picks) { order: 1; }
   .cl-atelier .cl-frame-in:has(> .cl-scroll > .cl-own:only-child) > .cl-modes { display: none; }
   .cl-atelier-tabs > .cl-tool { width: 36px; height: 36px; }
   .cl-own { gap: 5px; padding: 8px 12px; }

@@ -4,27 +4,36 @@ import { WEAR, type ModelDef } from './defs'
 import type { Stout } from './girth'
 import { hangingWear, type Hanging } from './softParts'
 
-type Fit = NonNullable<NonNullable<ModelDef['skinned']>['attachment']>[number]
-/** `place`: from the body the fit is of to this one (a hat goes with another's head). */
-export type PlacedFit = Fit & { place?: Matrix4 }
-
-/** Something worn tilts as if its weight hung this far under it (the file's units). */
-const WEAR_REACH = 0.25
 const { DEG2RAD } = MathUtils
+/** Something worn tilts as if its weight hung this far under it (the file's units). */
+const REACH = 0.25
 
-/** The things of `part` on their fits; `wide`: what stands on the trunk of a body so stout, all but on the head's bone. Returns them with those that swing. */
+type Fit = NonNullable<NonNullable<ModelDef['skinned']>['attachment']>[number]
+/** `place`: from where things are on the body the fit is of to where they are on this one. */
+export type Placed = Fit & { place?: Matrix4 }
+
+/** Where things go on one with another's head: what is on the `head` (a bone) as on that one's own body, `place`d with it, the rest as on this one. */
+export const fitsUnder = (own: readonly Fit[], other: readonly Fit[], head: string | undefined, place: Matrix4): Placed[] => [
+  ...own.filter((fit) => fit.bone !== head),
+  ...other.filter((fit) => fit.bone === head).map((fit) => ({ ...fit, place })),
+]
+
+/**
+ * Puts on `body` what there is for each slot (`part`), tells of each, and says which of them tilt. `wide`: what stands on
+ * the trunk of a body so stout, all but on the `head`'s bone.
+ */
 export function putOn(
   body: Object3D,
-  fits: readonly PlacedFit[],
-  part: (slot: string) => Object3D | undefined,
-  wide: Stout | null | undefined,
-  head: string | undefined,
-) {
-  const things: Object3D[] = []
-  const swing: Hanging[] = []
+  fits: readonly Placed[],
+  part: ((slot: string) => Object3D | undefined) | undefined,
+  each: (thing: Object3D) => void,
+  wide?: Stout | null,
+  head?: string,
+): Hanging[] {
+  const tilting: Hanging[] = []
   for (const fit of fits) {
     const bone = body.getObjectByName(fit.bone)
-    const thing = bone && part(fit.slot)
+    const thing = bone && part?.(fit.slot)
     if (!bone || !thing) continue
     thing.position.set(...fit.at)
     thing.rotation.set(fit.turn[0] * DEG2RAD, fit.turn[1] * DEG2RAD, fit.turn[2] * DEG2RAD)
@@ -34,10 +43,10 @@ export function putOn(
     // Preserve model-space placement while converting to the bone's local axes.
     bone.attach(thing)
     const tilt = fit.tilt ?? WEAR[fit.slot].tilt
-    if (tilt) swing.push(hangingWear(thing, WEAR_REACH, tilt))
-    things.push(thing)
+    if (tilt) tilting.push(hangingWear(thing, REACH, tilt))
+    each(thing)
   }
-  return { things, swing }
+  return tilting
 }
 
 /** Gives a thing materials of its wearer's own (`own`); its model may come later than the body. */

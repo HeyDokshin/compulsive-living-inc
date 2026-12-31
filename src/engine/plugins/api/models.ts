@@ -1,6 +1,6 @@
 import type * as THREE from 'three'
 import type { Game } from '../../Game'
-import type { Finish } from '../../items/finish'
+import type { Cloth } from '../../items/finish'
 import type { FaceAllows } from '../../models/build'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
@@ -17,7 +17,7 @@ export interface ModelsApi {
    * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one or a fish, for where it is seen from far away. */
   voxel(
     id: string,
-    opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
+    opts?: { finish?: Cloth; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
   ): THREE.Object3D
   /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
    * tanks, pedestals, signs). Places in world units. Not added to the scene; call

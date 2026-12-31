@@ -4,8 +4,8 @@
  * the same on the graphics card for the whole of it at once (`render/DyeBake.ts`).
  */
 import type { BufferGeometry, Texture } from 'three'
-import { Dye as DyeColor, type Finish } from '../items/finish'
-import { DYE_CHANNELS, type ModelDef } from './defs'
+import { Dye as DyeColor, type Cloth } from '../items/finish'
+import { DYE_CHANNELS, PATCHES, type ModelDef, type Patch } from './defs'
 import type { LaidMark } from './marks'
 import { gapTo, spotOf, type SurfaceSpot } from './skinKinds'
 
@@ -14,18 +14,18 @@ export type DyeChannel = (typeof DYE_CHANNELS)[number]
 /** Red, green, blue as they are written in a colour (sRGB), 0…1. */
 export type Rgb = readonly [number, number, number]
 
-/** What someone is dyed with: colours by channel (`e`: the eyes the game draws), and cloth laid on a channel, in its own colour. */
+/** What someone is dyed with: colours by channel (`e`: the eyes the game draws), and cloth laid on a channel or sewn on as a patch, in its own colour. */
 export interface Dye {
   palette?: Record<string, string>
-  clothing?: Record<string, Finish>
+  clothing?: Record<string, Cloth>
 }
 
 export interface DyeRule {
-  channel: DyeChannel
-  /** The mean colour of the channel's surfaces, and what it becomes. */
+  channel: DyeChannel | Patch
+  /** The mean colour of the channel's surfaces (a patch covers them: of what it is itself), and what it becomes. */
   ref: Rgb
   to: Rgb
-  finish?: Finish
+  finish?: Cloth
 }
 
 /** A dyed copy of one picture, till it is thrown away. */
@@ -42,18 +42,26 @@ export interface Dyer {
 }
 
 export const channelsOf = (def: Skinned): DyeChannel[] => DYE_CHANNELS.filter((c) => def.surfaces?.some((s) => s.dye === c))
+/** All of it that somebody's dye can change. */
+export const dyedOf = (def: Skinned): Array<DyeRule['channel']> => [...channelsOf(def), ...PATCHES.filter((p) => def.patches?.[p])]
 
-const colorOf = (c: DyeChannel, palette: Dye['palette'], clothing: Dye['clothing']): string | undefined =>
+const colorOf = (c: DyeRule['channel'], palette: Dye['palette'], clothing: Dye['clothing']): string | undefined =>
   [clothing?.[c]?.color, palette?.[c]].find((color) => DyeColor.safeParse(color).success)?.toLowerCase()
 
 /** The name of a look: the same for those whose pictures are the same. '': nothing of it dyes a model with these channels. */
-export function dyeKey(palette: Dye['palette'], clothing: Dye['clothing'], channels: readonly DyeChannel[]): string {
-  return DYE_CHANNELS.flatMap((c) => {
-    const color = channels.includes(c) && colorOf(c, palette, clothing)
-    if (!color) return []
-    const f = clothing?.[c]
-    return [[c + color, f && f.quality !== 'normal' && f.quality, f?.weave, f?.quality === 'patterned' && f.pattern].filter(Boolean).join('/')]
-  }).join(' ')
+export function dyeKey(palette: Dye['palette'], clothing: Dye['clothing'], channels: ReadonlyArray<DyeRule['channel']>): string {
+  return [...DYE_CHANNELS, ...PATCHES]
+    .flatMap((c) => {
+      const color = channels.includes(c) && colorOf(c, palette, clothing)
+      if (!color) return []
+      const f = clothing?.[c]
+      return [
+        [c + color, f && f.quality !== 'normal' && f.quality, f?.weave, f?.quality === 'patterned' && f.pattern, f?.quality === 'patterned' && f.size]
+          .filter(Boolean)
+          .join('/'),
+      ]
+    })
+    .join(' ')
 }
 
 /** The mean colour of some surfaces. */
@@ -73,11 +81,12 @@ export function dyeUnder(head: Skinned, dye: Dye | undefined): Dye {
 
 /** What becomes of each channel that is dyed. */
 export function dyeRules(def: Skinned, palette: Dye['palette'], clothing?: Dye['clothing']): DyeRule[] {
-  return channelsOf(def).flatMap((channel) => {
+  return dyedOf(def).flatMap((channel) => {
     const color = colorOf(channel, palette, clothing)
     if (!color) return []
+    const surfaces = def.surfaces?.filter((s) => s.dye === channel) ?? []
     return [
-      { channel, ref: meanOf(def.surfaces!.filter((s) => s.dye === channel)), to: rgbOf(color), ...(clothing?.[channel] ? { finish: clothing[channel] } : {}) },
+      { channel, ref: surfaces.length ? meanOf(surfaces) : rgbOf(color), to: rgbOf(color), ...(clothing?.[channel] ? { finish: clothing[channel] } : {}) },
     ]
   })
 }
@@ -113,7 +122,9 @@ export function dyeSpot(def: Skinned, rules: readonly DyeRule[], rgb: Rgb, x: nu
   const all = parts.reduce((sum, s) => sum + s.share, 0)
   const sum = [0, 0, 0]
   for (const { rule, share } of parts)
-    (rule ? dyed(rgb, rule.ref, rule.to, BLUSH.on.includes(rule.channel)) : rgb).forEach((c, i) => (sum[i]! += (toLight(c) * share) / all))
+    (rule ? dyed(rgb, rule.ref, rule.to, (BLUSH.on as readonly string[]).includes(rule.channel)) : rgb).forEach(
+      (c, i) => (sum[i]! += (toLight(c) * share) / all),
+    )
   return sum.map(toByte) as unknown as Rgb
 }
 

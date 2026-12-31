@@ -19,7 +19,8 @@ export function Code({ desk }: { desk: Desk }) {
   const [said, setSaid] = useState<keyof typeof SAID | null>(null)
   const mine = useRef<HTMLInputElement>(null)
   const theirs = useRef<HTMLInputElement>(null)
-  const code = encode(outfitOf(desk.now))
+  // (as it is put on by whoever gets it: nothing broken or strange goes along)
+  const code = encode(mend(outfitOf(desk.now), desk.stock)?.outfit ?? outfitOf(desk.now))
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code)
@@ -67,7 +68,7 @@ export function Code({ desk }: { desk: Desk }) {
               class="cl-input cl-code"
               ref={theirs}
               value={text}
-              placeholder="LOOK1-…"
+              placeholder="LOOK2-…"
               aria-label={t('Код образа')}
               onInput={(e) => setText(e.currentTarget.value)}
             />

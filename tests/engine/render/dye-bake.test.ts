@@ -1,7 +1,7 @@
 /** Pictures dyed on the graphics card: what is drawn into what, what is left as it was, and what a lost card costs. */
 import { BufferGeometry, SRGBColorSpace, Texture, type Color, type Mesh, type ShaderMaterial, type Vector4, type WebGLRenderTarget } from 'three'
 import { expect, it, vi } from 'vitest'
-import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { DYE_CHANNELS, ModelDefSchema } from '../../../src/engine/models/defs'
 import { MARK_TILE, MarkDefSchema } from '../../../src/engine/models/markDefs'
 import { marksOn } from '../../../src/engine/models/marks'
 import { dyeRules } from '../../../src/engine/models/skinDye'
@@ -45,6 +45,8 @@ function card(onCard: readonly Texture[] = []) {
   return { gl, canvas, drawn, target: () => target, bake: new DyeBake(gl as never) }
 }
 const picture = () => Object.assign(new Texture({ width: 1024, height: 512 } as never), { anisotropy: 4 })
+/** Its patterns have come (there is nothing here to draw them with). */
+const tilesOf = (bake: DyeBake, ...patterns: string[]) => Object.assign(bake, { pixels: new Map(patterns.map((p) => [p, new Uint8Array(MARK_TILE ** 2)])) })
 const RULES = dyeRules(DEF, { s: '#ffffff' })
 
 it('the body is drawn flat over its picture, then its edges run out into a picture of the same size with smaller copies', () => {
@@ -178,4 +180,45 @@ it('no character has more surfaces than are looked at', () => {
   for (const pack of ['player', 'villagers', 'events', 'shop', 'onboarding', 'museum'])
     for (const m of repoJson5<{ id: string; skinned?: { surfaces?: unknown[] } }[]>(`content/${pack}/models.json5`))
       expect(m.skinned?.surfaces?.length ?? 0, m.id).toBeLessThanOrEqual(MOST_SURFACES)
+})
+
+it('a patch lies where the model says, before or behind, in its colour and with its own pattern', () => {
+  const sewn = { ...DEF, patches: { chestPatch: [0.1, 0.8, 0.08], backPatch: [0, 0.7, 0.12] } } as typeof DEF
+  const hearts = { quality: 'patterned', color: '#ff0000', pattern: 'hearts' } as const
+  const told = (clothing: Parameters<typeof dyeRules>[2]) => {
+    const { bake, drawn } = card()
+    tilesOf(bake, 'dots', 'hearts')
+    bake.dye(new BufferGeometry(), picture(), sewn, dyeRules(sewn, {}, clothing))
+    const { uPatchAt, uPatchOf } = drawn[0]!.uniforms as Record<string, Vector4[]>
+    return { at: uPatchAt!.map((v) => v.toArray()), of: uPatchOf!.map((v) => v.toArray()) }
+  }
+  const both = told({ t: { ...hearts, pattern: 'dots' }, chestPatch: hearts, backPatch: { quality: 'normal', color: '#0000ff' } })
+  expect(both.at).toEqual([
+    [0.1, 0.8, 0.08, 1],
+    [0, 0.7, 0.12, -1],
+  ])
+  expect(both.of).toEqual([
+    [1, 0, 0, 1],
+    [0, 0, 1, -1],
+  ])
+  // (there is none where nothing is sewn on)
+  expect(told({ backPatch: hearts }).at.map((v) => v[3])).toEqual([0, -1])
+  expect(told({ t: hearts }).at.map((v) => v[3])).toEqual([0, 0])
+})
+
+it('a pattern lies on it as large as is said, and by itself as it always did', () => {
+  const tileOf = (size?: 'small' | 'large') => {
+    const { bake, drawn } = card()
+    tilesOf(bake, 'dots', 'hearts')
+    bake.dye(
+      new BufferGeometry(),
+      picture(),
+      DEF,
+      dyeRules(DEF, {}, { t: { quality: 'patterned', color: '#ffffff', pattern: 'dots', ...(size ? { size } : {}) } }),
+    )
+    return (drawn[0]!.uniforms.uFinish as Vector4[])[DYE_CHANNELS.indexOf('t')]!.w
+  }
+  expect(tileOf()).toBe(0.3)
+  expect(tileOf('small')).toBeLessThan(0.2)
+  expect(tileOf('large')).toBeGreaterThan(0.5)
 })

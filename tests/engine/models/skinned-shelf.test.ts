@@ -48,6 +48,22 @@ describe('a shelf', () => {
     expect(load).toHaveBeenCalledTimes(1)
   })
 
+  it('frees what was taken for a picture alone sooner, unless somebody had it to wear', async () => {
+    const { at, freed, load } = shelf()
+    for (const key of ['picture', 'worn']) {
+      await at.take(key, load, true)
+      at.giveBack(key)
+    }
+    await at.take('worn', load)
+    at.giveBack('worn')
+    at.tidy(5, 180)
+    expect(freed).toEqual([])
+    at.tidy(16, 180)
+    expect(freed).toEqual(['file 1'])
+    at.tidy(180, 180)
+    expect(freed).toHaveLength(2)
+  })
+
   it('counts who asked before the file came', async () => {
     const { at, freed, arrive, slow } = shelf()
     const here = at.take('a', slow)
