@@ -102,6 +102,8 @@ const Config = z.object({
   /** Someone is glad to see the player come this near (blocks; 0: never), the first time in so many seconds. */
   greetNear: z.number().min(0).max(12).default(2.5).meta({ label: 'glad to see one from (blocks)', step: 0.1 }),
   greetEvery: z.number().min(0).max(600).default(60).meta({ label: 'glad again after (s)', step: 5 }),
+  /** How often it is looked whether a wall is between the player and whoever they glance at (s). */
+  wallEvery: z.number().min(0).max(5).default(0.3).meta({ label: 'looks for a wall every (s)', step: 0.1 }),
   /** A tool that hits something: the move stands still so long (seconds) and the arms shake (degrees per unit of the tool's `recoil`). */
   hitStop: z.number().min(0).max(0.3).default(0.055).meta({ label: 'hit stop (s)', step: 0.005 }),
   hitShake: z.number().min(0).max(120).default(45).meta({ label: 'hit shake (°)', step: 1 }),
@@ -116,6 +118,14 @@ const Config = z.object({
     })
     .default({ legs: 1.45, reach: 1.1, pull: 0.6, strokes: 0.5, waveArm: 2.7 }),
 })
+
+/** One is seen by the top of the face, so high over the feet (blocks): over a counter, not over a wall… */
+const FACE = 1.15
+/** …and looked at no further off than this (`glanceToward`); the way there is felt in such steps. */
+const SEEN = 5
+const FEEL = 0.4
+/** What says it is higher than this is a house: furniture says so much whatever its height, and a trunk hides nobody. */
+const THING = 2
 
 interface Parts {
   legL?: PartRef
@@ -285,6 +295,21 @@ export default definePlugin({
     let company: Seen | null = null
     let nearer: Seen | null = null
     let nearest = Infinity
+    /** A wall or a house stands between those two (as of the last look). */
+    let hidden = false
+    let wallIn = 0
+    const wallBetween = (a: Point, b: Point): boolean => {
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / FEEL)
+      for (let i = 1; i < n; i++) {
+        const x = Math.floor(a.x + ((b.x - a.x) * i) / n)
+        const y = a.y + ((b.y - a.y) * i) / n + FACE
+        const z = Math.floor(a.z + ((b.z - a.z) * i) / n)
+        if (api.world.isSolid(x, Math.floor(y), z)) return true
+        const high = api.world.blockerAt(x, z)?.blocker?.h ?? 0
+        if (high > THING && y < api.world.surfaceY(x, z) + high) return true
+      }
+      return false
+    }
     /** `e`, seen as `body`, is in the picture with the player. */
     const meet = (e: object, body: Seen, clips: SkinnedAnim, focus: Point) => {
       const d = (body.position.x - focus.x) ** 2 + (body.position.z - focus.z) ** 2
@@ -316,7 +341,7 @@ export default definePlugin({
         const held = api.control.locked || api.ui.modalOpen.value
         const player = api.entities.player()
         const focus = playerAt()
-        const met = company?.visible ? company.position : null
+        const met = company?.visible && !hidden ? company.position : null
         for (const e of bipeds) {
           const b = e.biped
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
@@ -491,6 +516,10 @@ export default definePlugin({
           }
         }
         // (the things of a room were met before this frame's entities; whoever is met no more is held no more)
+        if (nearer !== company || (wallIn -= dt) <= 0) {
+          wallIn = cfg.wallEvery
+          hidden = !!nearer && !!focus && nearest < SEEN * SEEN && wallBetween(focus, nearer.position)
+        }
         company = nearer
         nearer = null
         nearest = Infinity

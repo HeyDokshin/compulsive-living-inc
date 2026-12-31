@@ -50,6 +50,8 @@ const WEAR_REACH = 0.25
 const EYE_LEVEL = 1.4
 /** Seconds a dyed picture stays with nobody wearing it: long enough to be put on again at once, not for all that was tried on. */
 const DYED_KEEP = 2
+/** Seconds until a file that could not be read is asked for again (each time it is said that it could not). */
+const RETRY = 180
 /** What the bone the head turns on is called: in the game's own files, and in Mixamo's. */
 const HEADS = ['spine005', 'mixamorigHead', 'Head']
 
@@ -76,6 +78,10 @@ export class SkinnedLibrary {
   dyer: Dyer | null = null
   /** By file. They stay: they are small beside the bodies, and others borrow them. */
   private motions = new Map<string, Promise<Motion | null>>()
+  /** Views left empty by a file that could not be read, how each asks for it again, and the files of clips that could not be. */
+  private readonly empty: Array<{ anim: Anim; again: () => void }> = []
+  private readonly mute = new Set<string>()
+  private retryIn = RETRY
   private epoch = 0
   private closed = false
   private readonly eyes = new Set<{ root: Object3D } & EyeSlot>()
@@ -114,6 +120,7 @@ export class SkinnedLibrary {
     this.templates.clear()
     this.pictures.clear()
     this.motions.clear()
+    this.mute.clear()
   }
 
   dispose(): void {
@@ -125,6 +132,19 @@ export class SkinnedLibrary {
   tidy(dt: number): void {
     this.templates.tidy(dt, this.keep)
     this.pictures.tidy(dt, DYED_KEEP)
+    if (!this.empty.length && !this.mute.size) this.retryIn = RETRY
+    else if ((this.retryIn -= dt) <= 0) this.retry()
+  }
+
+  /** What could not be read (a phone short of memory) is asked for once more, by all who still wait for it. */
+  private retry(): void {
+    this.retryIn = RETRY
+    const waiting = this.empty.splice(0).filter(({ anim }) => !anim.disposed)
+    for (const { anim } of waiting) anim.letGo?.()
+    for (const shelf of [this.templates, this.pictures]) shelf.forgetMissing()
+    for (const key of this.mute) this.motions.delete(key)
+    this.mute.clear()
+    for (const { again } of waiting) again()
   }
 
   /** Once a frame: the island's wind where characters are now, times `much` (0: they are in a room). */
@@ -203,7 +223,7 @@ export class SkinnedLibrary {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
       if (epoch !== this.epoch) return this.fill(id, group, anim, look)
-      if (!t) return
+      if (!t) return void this.empty.push({ anim, again: () => this.fill(id, group, anim, look) })
       const body = cloneSkinned(t.scene)
       const fur = new SkinFur(this.fur)
       const eyes: { root: Object3D } & EyeSlot = {
@@ -315,9 +335,9 @@ export class SkinnedLibrary {
     if (!p) {
       const coming = (p = this.loadMotion(id, key))
       this.motions.set(key, coming)
-      // (one that could not be read is read again with the next body that wants it)
-      const forget = () => void (this.motions.get(key) === coming && this.motions.delete(key))
-      coming.then((motion) => motion ?? forget(), forget)
+      // (one that could not be read is read again in a while, not by everyone who borrows from it)
+      const missed = () => void (this.motions.get(key) === coming && this.mute.add(key))
+      coming.then((motion) => motion ?? missed(), missed)
     }
     return p
   }

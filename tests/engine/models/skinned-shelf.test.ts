@@ -286,6 +286,52 @@ describe('characters and their files', () => {
     expect(freed).toEqual(['t:cat 1', 't:cat 2'])
   })
 
+  it('one whose file could not be read stands there once it can be, three minutes later', async () => {
+    const { lib, wait } = library()
+    const skinned = lib.skinned as unknown as { load(id: string, light: boolean): Promise<unknown> }
+    const { load } = skinned
+    const broken = vi.fn(() => Promise.resolve(null))
+    skinned.load = broken
+    const [one, other, gone] = [1, 2, 3].map(() => lib.skinned.create('t:cat')) as [Object3D, Object3D, Object3D]
+    await settle()
+    disposeView(gone)
+    wait(179)
+    await settle()
+    expect(broken).toHaveBeenCalledTimes(1)
+    wait(2)
+    await settle()
+    expect(broken).toHaveBeenCalledTimes(2)
+    expect(one.children).toHaveLength(0)
+    const again = vi.fn(load)
+    skinned.load = again
+    wait(181)
+    await Promise.all([one, other].map(shown))
+    // (one file for both, and nobody asks any more)
+    wait(999)
+    await settle()
+    expect(again).toHaveBeenCalledTimes(1)
+    expect(gone.children).toHaveLength(0)
+  })
+
+  it('a file of clips that could not be read is not read again by everyone who borrows them, but three minutes later', async () => {
+    const { lib, wait } = library()
+    const skinned = lib.skinned as unknown as { motion(id: string): Promise<unknown>; loadMotion: unknown }
+    const read = vi.fn((): Promise<unknown> => Promise.resolve(null))
+    skinned.loadMotion = read
+    for (let i = 0; i < 3; i++) expect(await skinned.motion('t:cat')).toBeNull()
+    expect(read).toHaveBeenCalledTimes(1)
+    wait(181)
+    read.mockImplementation(() => Promise.reject(new Error('no')))
+    for (let i = 0; i < 2; i++) await expect(skinned.motion('t:cat')).rejects.toThrow('no')
+    expect(read).toHaveBeenCalledTimes(2)
+    wait(181)
+    read.mockImplementation(() => Promise.resolve({}))
+    for (let i = 0; i < 2; i++) expect(await skinned.motion('t:cat')).toEqual({})
+    wait(181)
+    await skinned.motion('t:cat')
+    expect(read).toHaveBeenCalledTimes(3)
+  })
+
   it('how long is a setting', async () => {
     const { lib, freed, wait } = library()
     const render = (keep?: number) => EngineConfigSchema.parse({ render: { characters: { keep } } }).render

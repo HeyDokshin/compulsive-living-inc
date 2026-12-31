@@ -155,6 +155,7 @@ export function fakeGame() {
       surfaceY: () => STAND,
       getBlock: (_x: number, y: number) => (y < STAND ? 'core:grass' : 'air'),
       isSolid: () => false,
+      blockerAt: () => undefined,
       pickThrough: () => () => {},
     },
     interiors: { current: null, roomAt: () => null },

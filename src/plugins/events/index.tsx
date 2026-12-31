@@ -10,6 +10,7 @@
  */
 import { definePlugin, type Entity, type RegistryEntry, ringSearch, signal, z, registerStrings, t } from '@sdk'
 import { MOST_TEMPO, type Habits } from '@shared/idle'
+import { turnBy } from '@shared/stroll'
 import { nextRun, phaseOf, yearOf, type Run, type When } from './calendar'
 import { aboutOf, setupDays } from './days'
 import english from './events.en.json'
@@ -105,6 +106,8 @@ const Config = z.object({
   plazaRange: z.number().int().min(1).max(60).default(24).meta({ label: 'plaza range', step: 1 }),
   /** The guest looks at a player who is this near (blocks). */
   notices: z.number().min(0).max(20).default(5).meta({ label: 'guest notices within', step: 0.5 }),
+  /** …and turns to them so fast (radians a second). */
+  turns: z.number().min(0.2).max(20).default(5).meta({ label: 'guest turns (rad/s)', step: 0.1 }),
 })
 
 export default definePlugin({
@@ -311,7 +314,7 @@ export default definePlugin({
       id: 'guest',
       outdoors: true, // the island waits while you're in a room
       phase: 'frame',
-      run: () => {
+      run: ({ dt }) => {
         const at = api.entities.player()?.transform
         if (!at) return
         const pose = api.services.get('characters:pose')
@@ -319,7 +322,7 @@ export default definePlugin({
         for (const g of guestQuery) {
           const near = Math.hypot(at.x - g.transform.x, at.z - g.transform.z) < cfg.notices
           pose.gaze(g, near ? at : null)
-          if (near) g.transform.rotY = guestTurn(g.transform, at, talk?.with(g) ? talk : undefined)
+          if (near) g.transform.rotY = turnBy(g.transform.rotY, guestTurn(g.transform, at, talk?.with(g) ? talk : undefined), cfg.turns * dt)
         }
       },
     })
