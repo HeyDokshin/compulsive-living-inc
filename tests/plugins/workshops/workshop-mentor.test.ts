@@ -23,11 +23,9 @@ function workshop(file = true) {
   g.time.hour = 16
   const said = { hands: [undefined, undefined] as (Spot | undefined)[], gaze: undefined as Spot | undefined, glad: 0, gone: 0, played: [] as string[] }
   const anim = {
-    ...{ gait: vi.fn(), update: vi.fn(), once: (name: string) => said.played.push(name) },
+    ...{ gait: vi.fn(), once: (name: string) => said.played.push(name) },
     hands: (l: Spot, r: Spot) => (said.hands = [l && { ...l }, r && { ...r }]),
-    gaze: (at: Spot) => (said.gaze = at),
     glad: () => said.glad++,
-    dispose: () => said.gone++,
   }
   const scene = new THREE.Group()
   const interiors = { current: null as string | null, area: () => ({ x: 100, z: 100, w: 16, d: 16 }), define: vi.fn(), exit: vi.fn() }
@@ -47,12 +45,14 @@ function workshop(file = true) {
     render: {
       three: THREE,
       add: (o: THREE.Object3D) => (scene.add(o), o),
-      models: { voxel: () => new THREE.Group(), rig, skinned: (o: THREE.Object3D) => (file && o.userData.who ? anim : null) },
+      models: { voxel: () => new THREE.Group(), rig, skinned: (o: THREE.Object3D) => (file && o.userData.who ? anim : null), breadth: () => null },
+      views: { place: (o: THREE.Object3D) => () => (o.removeFromParent(), said.gone++) },
     },
   })
   /** Whom the face is turned to: by the mentor's own doing, and by the scene of a talk. */
   const face = { at: null as unknown, scene: false }
   g.services['faces:control'] = { look: (_: unknown, at: unknown) => (face.at = at) }
+  g.services['characters:pose'] = { habits: vi.fn(), placed: vi.fn(), gaze: (_: unknown, at?: Spot) => (said.gaze = at) }
   g.services['rooms:kit'] = { build: () => ({ dispose: vi.fn() }) }
   let page: string | null = null
   installRooms(g.api as unknown as PluginApi, signal(albumSchema.parse({})), vi.fn(), () => page, config.parse({}))
@@ -93,6 +93,8 @@ it('at the tool both hands are on it, as far before the mentor as the arms are l
 })
 
 it('someone near is looked at, and the work goes on', () => {
+  // (alone at it the eyes are on it)
+  expect(w.said.gaze).toMatchObject({ x: w.obj(kiln.tool).position.x, z: w.obj(kiln.tool).position.z })
   comeNear()
   w.pass(1)
   const [spin, yaw] = [w.spin(), w.yaw()]

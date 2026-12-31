@@ -72,11 +72,12 @@ const ASKEW = 0.3
 const FAR = 1.5
 /**
  * Stretched further than this (leg lengths) a foot that trails the hip so far on its way is torn off the ground, whatever the clip says.
- * One that lands ahead may be out of reach for a moment: the leg lands straight and the hips are still on their way down.
+ * One that lands ahead may be out of reach for a moment: the leg lands straight and the hips are still on their way down
+ * (Osya's left one is 1.16 legs away then; torn off at 1.12 it stood on nothing all through her slow walk).
  */
 const TORN = 1
 const TRAILS = 0.3
-const TORN_AHEAD = 1.12
+const TORN_AHEAD = 1.2
 /** The ground it finds is no higher or lower than this. */
 const TALL = 0.8
 /** How fast a foot gets out of the ground that rose under it. */
@@ -214,7 +215,7 @@ export class FootPlacement {
   /** Told of every step. */
   landed: FootLanding | null = null
   /** How much the feet keep to the ground (0…1). */
-  held = 0
+  private held = 0
   private readonly both: readonly [FootSpot, FootSpot]
   /** Where the feet are, left and right; null while they do not keep to the ground. */
   get spots(): readonly [FootSpot, FootSpot] | null {
@@ -473,7 +474,8 @@ export class FootPlacement {
     leg.speed.set((bx - leg.drawn.x) / dt, (base + up - leg.drawn.y) / dt, (bz - leg.drawn.z) / dt)
     if (fresh) leg.speed.set(0, 0, 0)
     leg.drawn.set(bx, base + up, bz)
-    this.mark(leg, way, scale, influence)
+    // (with no ground found there is nothing it could press on, or shade)
+    this.mark(leg, way, scale, floor === undefined ? 0 : influence)
   }
 
   /** Notes where the foot is, from its ends as `lowest` left them (one that stands on its toes points as the body does). */

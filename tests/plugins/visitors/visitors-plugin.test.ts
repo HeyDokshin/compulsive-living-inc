@@ -9,6 +9,8 @@ import { fakeGame, nothing, STAND } from '../../helpers/fakeApi'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 
+const models = { breadth: ({ skin }: { skin?: string }) => (skin ? { side: 0.47, front: 0.3 } : null) }
+
 function withVisitors(interiors: object = { current: null, roomAt: () => null }) {
   const g = fakeGame()
   const systems: System[] = []
@@ -21,7 +23,7 @@ function withVisitors(interiors: object = { current: null, roomAt: () => null })
         Array.from({ length: opts.to.x - from.x }, (_, i) => ({ x: from.x + i + 1, z: from.z })),
       floorAt: () => STAND,
     },
-    render: new Proxy({ three: THREE }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
+    render: new Proxy({ three: THREE, models }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
   })
   g.load(visitors)
   const people = g.services['visitors:people'] as Visitors
@@ -46,6 +48,13 @@ describe('visitors plugin', () => {
     g.events.emit('session:started', { loaded: true, slot: 'test' } as never)
     expect(g.about()).toEqual([])
     expect(g.people.get('kapa')).toBeUndefined()
+  })
+
+  it('has a round shade as wide as the one it is under', () => {
+    const g = withVisitors()
+    const kapa = g.people.put('kapa', { x: 10.5, y: STAND, z: 10.5, rotY: 0 })!
+    expect(kapa.model!.skin).toBeTruthy()
+    expect(kapa.blobShadow!.radius).toBe(0.47)
   })
 
   it('leads the player and waits when they fall behind', () => {

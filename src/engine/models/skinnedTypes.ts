@@ -76,11 +76,9 @@ export interface SkinnedAnim {
   landed: FootLanding | null
   /** Where its feet are on that ground, left and right (the same objects every frame); null: nowhere (far off, in the air, in a seat). */
   readonly soles: readonly [FootSpot, FootSpot] | null
-  /** How much the feet keep to it (0…1: on the way to a seat they let go of it). */
-  readonly footed: number
-  /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). `far`: too small to see every frame of it. */
+  /** Advance the animation (called by the renderer for the characters of entities and for those `views.place` was told of; for a view of your own, by you). `far`: too small to see every frame of it. */
   update(dt: number, ground?: FootGround, far?: boolean): void
-  /** Throw it away with its view (the renderer does so for characters of entities). */
+  /** Throw it away with its view (whoever calls `update` does so). */
   dispose(): void
 }
 

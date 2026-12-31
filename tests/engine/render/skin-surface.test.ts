@@ -59,7 +59,7 @@ describe("a skinned character's surface", () => {
     for (const knob of ['uRimSun', 'uRimLamp', 'uFillFeet', 'uFillDark'] as const) expect(shader.uniforms[knob]).toBe(uniforms.plush[knob])
     const light = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#include <lights_fragment_end>'))
     expect(light).toContain('outgoingLight += rim * skinEdgeKept(')
-    expect(light).toContain('skinFillAt(vBindAt.y, uFillFeet)')
+    expect(light).toContain('skinFillAt(vBindAt.y, uFillFeet, uMouth.y)')
     // (nearly black things' own share of it, worked out once: for the light and for the most an edge may be)
     expect(light.match(/skinFillDark\(/g)).toHaveLength(1)
     expect(light).toContain('LUMA), full, uFillDark)')
@@ -112,18 +112,20 @@ describe("a skinned character's surface", () => {
     expect(shader.uniforms.uThingSnowColor).toBe(uniforms.weather.uThingSnowColor)
     const { fragmentShader } = shader
     const snow = fragmentShader.slice(fragmentShader.indexOf('if (uWorn.x > 0.0'), fragmentShader.indexOf('#include <lights_fragment_begin>'))
-    expect(snow).toContain('smoothstep(0.45, 0.8, inverseTransformDirection(formN, viewMatrix).y)')
+    expect(snow).toContain('snowed = wornLies(formN)')
+    expect(fragmentShader).toContain('smoothstep(0.45, 0.8, inverseTransformDirection(form, viewMatrix).y)')
     for (const place of ['uEyeR', 'uEyeL', 'uMouth']) expect(snow).toContain(`vBindAt.xy - ${place}.xy`)
     // thinner on a slope by tearing, not by showing what is under it
-    expect(snow).toMatch(/snowed = smoothstep\(late - 0\.1, late \+ 0\.1, snowed \* uWorn\.x\)/)
+    expect(snow).toContain('snowed = wornTorn(vBindAt, snowed)')
+    expect(fragmentShader).toMatch(/smoothstep\(late - 0\.1, late \+ 0\.1, lies \* uWorn\.x\)/)
     // before the light, so that it is lit like everything else
-    expect(snow).toContain('uThingSnowColor')
+    expect(snow).toContain('wornWhite(diffuseColor.rgb, snowed)')
     mat.dispose()
   })
 
-  it('wet, its fur and clothes are darker, its skin and leather shine', () => {
+  it('wet, its fur and clothes are darker, its skin and leather shine; the eyes and the mouth the game draws stay as they are', () => {
     const { mat, shader } = compile(new MeshStandardMaterial())
-    expect(shader.fragmentShader).toContain('1.0 - 0.25 * uWorn.y * clamp(kindA.y + kindA.z + kindA.w + kindB.x, 0.0, 1.0)')
+    expect(shader.fragmentShader).toContain('1.0 - 0.25 * uWorn.y * clamp(kindA.y + kindA.z + kindA.w + kindB.x, 0.0, 1.0) * (1.0 - laidFlat)')
     expect(shader.fragmentShader).toContain('gloss += 0.35 * uWorn.y * clamp(kindA.x + kindB.y, 0.0, 1.0)')
     mat.dispose()
   })

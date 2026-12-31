@@ -280,6 +280,23 @@ describe('thin places, which the sun shines through', () => {
     expect(tangerine).toBe(0)
   })
 
+  it('are not what is over an ear: cloth, wool, leather, metal; the fur and the skin of it are', () => {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(Array.from({ length: 7 }, () => [0.317, 1.899, 0.12]).flat()), 3))
+    const [a, b] = [new Uint8Array(28), new Uint8Array(28)]
+    ;[WOOL, CLOTH, LEATHER, METAL, SKIN, FUR].forEach((kind, i) => ((kind < 4 ? a : b)[i * 4 + (kind & 3)] = 255))
+    // (half a hood, half an ear)
+    a[24] = b[24] = 128
+    g.setAttribute('kindA', new BufferAttribute(a, 4, true))
+    g.setAttribute('kindB', new BufferAttribute(b, 4, true))
+    setThin(g, softOf('events', 'events:bruno'))
+    const thin = [...g.getAttribute('thin').array]
+    expect(thin.slice(0, 4)).toEqual([0, 0, 0, 0])
+    expect(thin[4]).toBeGreaterThan(0.7)
+    expect(thin[5]).toBe(thin[4])
+    expect(thin[6]).toBeCloseTo(thin[4]! / 2, 1)
+  })
+
   it('are none in a character without soft parts, and the attribute is there all the same', () => {
     expect(thinAt([], [0, 1, 0], [0, 2, 0])).toEqual([0, 0])
   })

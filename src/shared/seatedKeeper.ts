@@ -108,7 +108,7 @@ export function keepSeat(api: PluginApi, who: string, look: SeatLook, prop?: Pro
   /** Someone calls them over: they are no longer the chair's, and their eyes are their own. */
   const letGo = (e: Entity): null => {
     pose()?.set(e, null)
-    pose()?.gaze(e, undefined)
+    pose()?.gaze(e)
     pen?.removeFromParent()
     return (mine = null)
   }

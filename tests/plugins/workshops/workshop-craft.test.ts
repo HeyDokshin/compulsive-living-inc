@@ -13,6 +13,7 @@ import {
   type CraftKind,
   type CraftPose,
 } from '../../../src/plugins/workshops/craft'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { config } from '../../../src/plugins/workshops'
 import { aisleOffset } from '../../../src/plugins/workshops/rooms'
 import { tradeSchema } from '../../../src/plugins/workshops/progress'
@@ -42,9 +43,14 @@ const atWork = async (): Promise<[string, CraftKind, Actor][]> => {
   return list
 }
 
+it('lets go of the tool no sooner than the engine has taken the hands off it', () => {
+  expect(pace.letGo).toBeGreaterThanOrEqual(EngineConfigSchema.parse({}).render.characters.blend)
+})
+
 it('keeps both hands on the tool through the whole cycle of every craft', async () => {
   const everyone = await atWork()
-  expect(everyone.length).toBeGreaterThan(0)
+  // (the three of them, each from both files)
+  expect(everyone).toHaveLength(6)
   for (const [who, kind, a] of everyone) {
     const pose = freshPose()
     const [left, right] = [freshSpot(), freshSpot()]

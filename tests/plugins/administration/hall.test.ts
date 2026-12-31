@@ -92,7 +92,10 @@ describe('Капа at her desk', () => {
     Object.assign(g.api, {
       systems: { add: () => {} },
       interiors: { current: 'administration:hall', changing: false, roomAt: () => null },
-      render: new Proxy({ three: THREE, models: { voxel: () => new THREE.Group() } }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
+      render: new Proxy(
+        { three: THREE, models: { voxel: () => new THREE.Group(), breadth: () => null } },
+        { get: (o, k) => (k in o ? o[k as never] : nothing) },
+      ),
     })
     g.load(visitors)
     const people = g.services['visitors:people'] as Visitors
@@ -157,7 +160,7 @@ describe('Капа at her desk', () => {
     expect(h.keeper.sitting).toBeNull()
     expect(kapa.transform!.x).toBe(9)
     expect(h.poses.at(-1)).toBeNull()
-    // her eyes are her own again: she sees who comes near, as everyone out there does
+    // (and her eyes are her own again, as everyone's: not told to look at nobody)
     expect(h.looks.at(-1)).toBeUndefined()
     expect(h.kapas()).toHaveLength(1)
   })

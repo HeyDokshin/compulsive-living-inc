@@ -197,12 +197,13 @@ export default definePlugin({
       const p = cfg.people[id]
       if (!p) return undefined
       dismiss(id)
+      const model = lookOf(id)!
       const e = api.entities.spawn({
         name: p.name,
         transform: { ...at },
-        model: lookOf(id)!,
+        model,
         biped: { speed: 0 },
-        blobShadow: { radius: 0.34, opacity: 0.3 },
+        blobShadow: { radius: api.render.models.breadth(model)?.side ?? 0.34, opacity: 0.3 },
         visitor: { id },
       })
       api.services.find('characters:pose')?.habits(e, p.habits ?? null)

@@ -45,6 +45,9 @@ vLampShade = vec3(0.0);
 if (uWeatherOn > 0.5) ${lampsOver('vGIWorld', 'vec3(0.0, 1.0, 0.0)', (color) => `vLampShade += ${color} * (lampFade * lampFace);`)}
 `
 
+/** The lamps of a `pixel` material, once they are in its shader, as those of a `skin` one. */
+export const skinLamps = (fragment: string): string => fragment.replace(PIXEL, () => SKIN)
+
 /** Add the lamps to a lit shader that has the place in the world (`vGIWorld`). One that reads the lamps by itself (the ground) stays as it is. */
 export function withLamps(uniforms: SceneUniforms, shader: WebGLProgramParametersWithUniforms, shade: LampShade): void {
   if (shader.fragmentShader.includes('uLampCount')) return

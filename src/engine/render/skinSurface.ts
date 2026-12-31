@@ -14,7 +14,7 @@ import type { SceneUniforms } from './SceneUniforms'
 import { SHEEN_GLSL } from './sheen'
 import { skinDetail } from './skinDetail'
 import { FACE_GLSL, LIFT_GLSL, type SkinFace } from './skinFace'
-import { SKIN_LIGHT_GLSL } from './skinLight'
+import { SKIN_LAMPS, SKIN_LIGHT_GLSL } from './skinLight'
 import { stylize } from './style'
 import { WIND_DELAY, WIND_DIR } from './wind'
 import { WET_GLOSS, WORN_COVER, WORN_GLSL } from './wornShader'
@@ -129,19 +129,7 @@ const SUN = /* glsl */ `#include <lights_fragment_begin>
     sunCol = directLight.color;
     sunFull = directionalLights[0].color;
   #endif
-  vec3 lampsFull = vec3(0.0), lampsEdge = vec3(0.0);
-  #if NUM_POINT_LIGHTS > 0
-    {
-      IncidentLight lampHere;
-      #pragma unroll_loop_start
-      for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
-        getPointLightInfo( pointLights[ i ], geometryPosition, lampHere );
-        lampsFull += lampHere.color * RECIPROCAL_PI;
-        if (uRimLamp > 0.0) lampsEdge += lampHere.color * (RECIPROCAL_PI * skinLampSide(dot(normal, lampHere.direction)));
-      }
-      #pragma unroll_loop_end
-    }
-  #endif
+  ${SKIN_LAMPS}
 `
 
 const LIGHT = /* glsl */ `
@@ -158,7 +146,7 @@ const LIGHT = /* glsl */ `
     vec3 ambient = reflectedLight.indirectDiffuse;
     // what the ground, the grass and the air around give back: a figure never sinks into its own shade, its face least of
     // all; and nearly black paws and boots take more of it, or they were holes in the picture
-    float fillShare = skinFillAt(vBindAt.y, uFillFeet) + skinFillDark(dot(diffuseColor.rgb, LUMA), full, uFillDark);
+    float fillShare = skinFillAt(vBindAt.y, uFillFeet, uMouth.y) + skinFillDark(dot(diffuseColor.rgb, LUMA), full, uFillDark);
     outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv) * fillShare;
     // the light goes a little round the form, and through skin: warm where it comes out
     float into = 0.22 + 0.26 * skin + 0.14 * soft;

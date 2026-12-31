@@ -1,7 +1,7 @@
 /** Tourists on an island with the real neighbours and stories: who comes, who stays, what is kept. */
 import { describe, expect, it } from 'vitest'
 import type { Tourists } from '../../../src/plugins/villagers/tourists'
-import { island } from '../../helpers/storyIsland'
+import { file, island } from '../../helpers/storyIsland'
 
 function visited(stars: number | null) {
   const i = island()
@@ -48,6 +48,24 @@ describe('tourists', () => {
     morning()
     expect(tourists().here()).toBeNull()
     expect(bodies()).toEqual([])
+  })
+
+  it('carries what they carry at home', () => {
+    const { i, tourists, morning } = visited(3)
+    for (const o of file('villagers/villagers.outfits')) i.registry('villagers:outfits').register(o as never, 'test')
+    const get = <T>(of: string, id: string) => i.registry(`villagers:${of}`).get(id) as T | undefined
+    const seen = new Set<string>()
+    for (let d = 0; d < 60; d++) {
+      morning()
+      const id = tourists().here()
+      if (!id) continue
+      const v = get<{ prop?: string; outfit?: string }>('villagers', id)!
+      const prop = v.prop ?? get<{ prop?: string }>('outfits', v.outfit ?? '')?.prop
+      const body = [...i.entities].find((e) => e.tourist)!
+      expect(body.inventory?.slots[body.inventory.equipped ?? 0]?.id, id).toBe(prop)
+      if (prop) seen.add(prop)
+    }
+    expect(seen.size).toBeGreaterThan(0)
   })
 
   it('asked to stay, the tourist moves in and is a tourist no more', () => {
