@@ -1,8 +1,8 @@
 /** The head of one character on the body of another: nothing torn, no seam in any move, and no more to draw or to keep than there must be. */
-import { Object3D, Texture, Vector3, type MeshStandardMaterial } from 'three'
+import { BufferGeometry, Float32BufferAttribute, Object3D, Texture, Uint16BufferAttribute, Vector3, type MeshStandardMaterial } from 'three'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
-import { overCollar, placeHead, type Neck } from '../../../src/engine/models/neckCut'
+import { cutNeck, overCollar, placeHead, type Neck } from '../../../src/engine/models/neckCut'
 import { dyeUnder, rgbOf, toLab, type Dyer } from '../../../src/engine/models/skinDye'
 import type { SkinnedLibrary, SkinnedLook } from '../../../src/engine/models/SkinnedLibrary'
 import type { SkinnedAnim, Template } from '../../../src/engine/models/skinnedTypes'
@@ -25,6 +25,13 @@ for (const pack of ['player', 'villagers'])
 const ids = [...defs.keys()]
 const packOf = (id: string) => id.split(':')[0]
 const neckOf = (id: string) => defs.get(id)!.neck
+/** The others of its kind: people for people, animals for animals. */
+const kinOf = (id: string) => ids.filter((other) => other !== id && packOf(other) === packOf(id))
+/** What a library is made of, for a test to put something of its own there. */
+interface Inside {
+  models: { get(id: string): ModelDef }
+  load(...of: unknown[]): Promise<Template>
+}
 
 const libs = {} as Record<'full' | 'light', SkinnedLibrary>
 let files: typeof fetch
@@ -68,14 +75,99 @@ describe('a cut', () => {
   })
 })
 
+describe('a small piece at the edge', () => {
+  // two triangles a file may have there: the one held at the height 1 is the neck, its stained corner near the edge
+  const neck: Neck = { z: 0, ring: Array.from({ length: 8 }, () => [0.2, 1, 0] as [number, number, number]) }
+  const skin = (corners: Array<[number, number, number]>, bare: number[]) => {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(corners.flat(), 3))
+    g.setAttribute(
+      'normal',
+      new Float32BufferAttribute(
+        corners.flatMap(() => [0, 0, 1]),
+        3,
+      ),
+    )
+    g.setAttribute(
+      'uv',
+      new Float32BufferAttribute(
+        corners.flatMap((_, i) => [i / 100, 0]),
+        2,
+      ),
+    )
+    g.setAttribute('bare', new Float32BufferAttribute(bare, 1))
+    g.setAttribute(
+      'skinIndex',
+      new Uint16BufferAttribute(
+        corners.flatMap(() => [0, 0, 0, 0]),
+        4,
+      ),
+    )
+    g.setAttribute(
+      'skinWeight',
+      new Float32BufferAttribute(
+        corners.flatMap(() => [1, 0, 0, 0]),
+        4,
+      ),
+    )
+    g.setIndex(corners.map((_, i) => i))
+    return g
+  }
+  const sheet: Array<[number, number, number]> = [
+    [-0.1, 0.5, 0.2],
+    [0.1, 0.5, 0.2],
+    [0, 1.5, 0.2],
+  ]
+
+  it('that hangs loose, a whisker, goes whole with what most of it is on', () => {
+    const whisker: Array<[number, number, number]> = [
+      [0.3, 0.9, 0.3],
+      [0.31, 1.1, 0.3],
+      [0.3, 1.1, 0.3],
+    ]
+    const { head, body } = cutNeck(skin([...sheet, ...whisker], [1, 1, 1, 1, 1, 1]), neck, ['spine005'])
+    const has = (g: BufferGeometry) =>
+      Array.from({ length: g.attributes.position!.count }, (_, i) => g.attributes.position!.getX(i)).filter((x) => x > 0.25).length
+    expect([has(head.geometry), has(body.geometry)]).toEqual([3, 0])
+  })
+
+  it('at the very edge does not colour what is made under the jaw: there the picture is half the scarf’s', () => {
+    // (its lower corner is hardly over the edge, at the picture's 0.05)
+    const jaw: Array<[number, number, number]> = [
+      [0.1, 0.9, 0.2],
+      [-0.1, 0.9, 0.2],
+      [0, 1.02, 0.2],
+    ]
+    const cheek: Array<[number, number, number]> = [
+      [-0.1, 1.05, 0.2],
+      [0.1, 1.05, 0.2],
+      [0, 1.02, 0.2],
+    ]
+    const { head } = cutNeck(skin([...cheek, ...jaw], [1, 1, 1, 1, 1, 1]), neck, ['spine005'])
+    const { uv, normal } = head.geometry.attributes
+    const under = Array.from({ length: uv!.count }, (_, i) => i).filter((i) => normal!.getZ(i) !== 1)
+    expect(under.length).toBeGreaterThan(0)
+    for (const i of under) expect(uv!.getX(i)).toBeLessThan(0.025)
+  })
+})
+
 describe('whose head goes on whose body', () => {
   it('is told by content just as it is measured, people with people and animals with animals', { timeout: 120_000 }, async () => {
     expect(ids.length).toBeGreaterThanOrEqual(12)
+    // (here every body takes every head, or one that content does not let it have could not be measured)
+    const { lib } = (await cast(['player:boy'], true))[0]!
+    const inside = lib as unknown as Inside
+    const get = inside.models.get.bind(inside.models)
+    inside.models = {
+      get: (id) => {
+        const m = get(id)
+        return defs.has(id) ? { ...m, skinned: { ...m.skinned!, heads: kinOf(id) } } : m
+      },
+    }
     for (const id of ids) {
       const clean: string[] = []
-      for (const head of ids) {
-        if (head === id || packOf(head) !== packOf(id)) continue
-        const view = await shown(id, { head })
+      for (const head of kinOf(id)) {
+        const view = await shown(id, { head }, lib)
         expect(parts(view).head, `${head} on ${id}`).toBeDefined()
         const { lift, cover } = worst(view, neckOf(head), neckOf(id))
         if (lift < LIFT && cover > 0) clean.push(head)
@@ -179,10 +271,6 @@ describe('one of two', () => {
   it('is one with all who look alike, and gives back what it took of both', async () => {
     const { lib } = (await cast(['player:boy'], true))[0]!
     // (its files have no pictures here: each skin gets one, and channels to be dyed by)
-    interface Inside {
-      models: { get(id: string): ModelDef }
-      load(...of: unknown[]): Promise<Template>
-    }
     const inside = lib as unknown as Inside
     const [load, get] = [inside.load.bind(lib), inside.models.get.bind(inside.models)]
     inside.models = {
@@ -258,6 +346,12 @@ describe('the hands under another’s head', () => {
     const skin = head.surfaces!.filter((s) => s.is === 'skin').map((s) => s.color)
     const { s } = dyeUnder(head, undefined).palette!
     expect(Math.min(...skin.map((c) => apart(c, s!)))).toBeLessThan(0.12)
+  })
+
+  it('of its fur, if it has any: the pink inside its ears is no colour for paws', () => {
+    const [ear, fur] = [{ color: '#ff9a9a', is: 'skin' } as const, { color: '#d07020', is: 'fur' } as const]
+    expect(dyeUnder({ ...head, surfaces: [ear, fur] }, undefined).palette).toBeUndefined()
+    expect(apart(dyeUnder({ ...head, surfaces: [ear, { ...fur, dye: 's' }] }, undefined).palette!.s!, fur.color)).toBeLessThan(0.01)
   })
 
   it('unless they are dyed themselves; the rest of the dyes stays', () => {

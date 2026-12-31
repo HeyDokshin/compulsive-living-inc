@@ -63,7 +63,10 @@ function meanOf(surfaces: ReadonlyArray<{ color: string }>): Rgb {
 
 /** The dye of a body under the head of another: its hands are of the head's skin, if nothing else is said of them. */
 export function dyeUnder(head: Skinned, dye: Dye | undefined): Dye {
-  const skin = (head.surfaces ?? []).filter((s) => s.dye === 's' || (!s.dye && s.is === 'skin'))
+  const all = head.surfaces ?? []
+  // (what is skin on one with fur is the inside of its ears)
+  const furry = all.some((s) => s.is === 'fur')
+  const skin = all.filter((s) => s.dye === 's' || (!furry && !s.dye && s.is === 'skin'))
   return skin.length ? { ...dye, palette: { s: hexOf(meanOf(skin)), ...dye?.palette } } : { ...dye }
 }
 

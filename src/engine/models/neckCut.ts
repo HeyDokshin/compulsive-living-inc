@@ -26,6 +26,8 @@ const STUMP = { most: 0.09, narrow: 0.6, step: 0.02, taper: 0.9, deep: 0.13 } as
 const INSIDE = { narrow: 0.92, wall: 0.05, deep: 0.11 } as const
 /** Along the edge, so far from it, a spot of what is on its other side (a stain of the hood on the nape) is made like the rest. */
 const STAIN = 0.07
+/** Farther from the edge than this a spot is only of its own side's colour (a kerchief is narrow: soon there is a brace under it). */
+const UNMIXED = { head: 0.035, body: 0.024 } as const
 /** How far (the file's units) a head is let into a collar. */
 const SUNK = 0.015
 /** Beside the neck the skin is parted by the slope of the collar no farther than this. */
@@ -135,12 +137,13 @@ function bonesOf(geometry: BufferGeometry, names: readonly string[], anew: boole
 export function cutNeck(skin: BufferGeometry, neck: Neck, names: readonly string[]): NeckCut {
   const index = skin.getIndex()!
   const over = heights(skin, neck, names)
+  keepLoose(skin, over)
   const [head, body] = [new Side(), new Side()]
-  const [cleanHead, cleanBody] = [stains(skin, over, 1), stains(skin, over, -1)]
+  const [onHead, onBody] = [looksOf(skin, over, 1), looksOf(skin, over, -1)]
   for (let i = 0; i < index.count; i += 3) {
     const v = [index.getX(i), index.getX(i + 1), index.getX(i + 2)] as const
-    clip(skin, over, v, 1, head, cleanHead(v))
-    clip(skin, over, v, -1, body, cleanBody(v))
+    clip(skin, over, v, 1, head, onHead)
+    clip(skin, over, v, -1, body, onBody)
   }
   const level = levelOf(neck)
   const { narrow, most, step, taper, deep } = STUMP
@@ -173,30 +176,73 @@ function heights(skin: BufferGeometry, neck: Neck, names: readonly string[]): Fl
   })
 }
 
-/**
- * Along one side of the edge the picture has stains of the other side: skin on a collar, a hood's yellow on the hair. Tells of a
- * triangle there with such a corner (`bare` unlike most) whose looks it should have: the nearest spot's that is as most are.
- */
-function stains(skin: BufferGeometry, over: Float32Array, way: 1 | -1): (v: Vec) => number | undefined {
-  const { position, bare } = skin.attributes
-  const along: number[] = []
-  over.forEach((f, i) => f * way > 0 && f * way < STAIN && along.push(i))
-  if (!bare || !along.length) return () => undefined
-  const most = along.reduce((sum, i) => sum + bare.getX(i), 0) * 2 > along.length ? 1 : 0
-  const good = along.filter((i) => bare.getX(i) === most && over[i]! * way > CLEAR * 2)
-  return (v) => {
-    if (!good.length || v.every((i) => bare.getX(i) === most) || !v.some((i) => over[i]! * way > 0) || !v.every((i) => over[i]! * way < STAIN)) return undefined
-    const off = (i: number) =>
-      (position!.getX(i) - position!.getX(v[0])) ** 2 + (position!.getY(i) - position!.getY(v[0])) ** 2 + (position!.getZ(i) - position!.getZ(v[0])) ** 2
-    return good.reduce((best, i) => (off(i) < off(best) ? i : best))
+/** What hangs loose (a whisker by a scarf) is not cut: all of it is far on the side where most of it is. */
+function keepLoose(skin: BufferGeometry, over: Float32Array): void {
+  const { position } = skin.attributes
+  const index = skin.getIndex()!
+  // every corner points on to another of its piece, the last to itself; corners in one place are one
+  const spots = new Map<string, number>()
+  const on = Array.from(over, (_, i) => {
+    const key = [position!.getX(i), position!.getY(i), position!.getZ(i)].map((v) => Math.round(v * 1e4)).join()
+    return spots.get(key) ?? (spots.set(key, i), i)
+  })
+  const last = (i: number) => {
+    while (on[i] !== i) i = on[i] = on[on[i]!]!
+    return i
+  }
+  for (let i = 0; i < index.count; i += 3) for (const k of [1, 2]) on[last(index.getX(i + k))] = last(index.getX(i))
+  const pieces = new Map<number, number[]>()
+  over.forEach((_, i) => {
+    const piece = last(i)
+    if (!pieces.get(piece)?.push(i)) pieces.set(piece, [i])
+  })
+  const main = [...pieces.values()].reduce((most, piece) => (piece.length > most.length ? piece : most), [])
+  for (const piece of pieces.values()) {
+    const up = piece.filter((i) => over[i]! > 0).length
+    if (piece === main || !up || up === piece.length) continue
+    for (const i of piece) over[i] = up * 2 > piece.length ? 1 : -1
   }
 }
 
-/** Gives `side` what of the triangle `v` is more than `CLEAR` over the edge of the collar (`way` 1), or under it (-1). `look`: all of it looks as that vertex does. */
-function clip(skin: BufferGeometry, over: Float32Array, v: Vec, way: 1 | -1, side: Side, look?: number): void {
+/** What one side of the cut looks like near the edge, where its picture has spots of the other. */
+interface Looks {
+  /** The nearest vertex to this one that looks as its side does. */
+  clean(vertex: number): number
+  /** Whose looks a triangle there with such a spot in a corner (`bare` unlike most) should have all over. */
+  mend(v: Vec): number | undefined
+}
+
+/** Along the edge the picture has stains of the other side: skin on a collar, a hood's yellow on the hair. */
+function looksOf(skin: BufferGeometry, over: Float32Array, way: 1 | -1): Looks {
+  const { position, bare } = skin.attributes
+  const along: number[] = []
+  over.forEach((f, i) => f * way > 0 && f * way < STAIN && along.push(i))
+  if (!bare || !along.length) return { clean: (i) => i, mend: () => undefined }
+  const most = along.reduce((sum, i) => sum + bare.getX(i), 0) * 2 > along.length ? 1 : 0
+  const good = along.filter((i) => bare.getX(i) === most && over[i]! * way > (way > 0 ? UNMIXED.head : UNMIXED.body))
+  const known = new Map<number, number>()
+  const clean = (vertex: number) => {
+    const off = (i: number) =>
+      (position!.getX(i) - position!.getX(vertex)) ** 2 + (position!.getY(i) - position!.getY(vertex)) ** 2 + (position!.getZ(i) - position!.getZ(vertex)) ** 2
+    let found = known.get(vertex)
+    if (found === undefined) known.set(vertex, (found = good.length ? good.reduce((best, i) => (off(i) < off(best) ? i : best)) : vertex))
+    return found
+  }
+  return {
+    clean,
+    mend: (v) => {
+      const here = good.length && v.some((i) => bare.getX(i) !== most) && v.some((i) => over[i]! * way > 0) && v.every((i) => over[i]! * way < STAIN)
+      return here ? clean(v[0]) : undefined
+    },
+  }
+}
+
+/** Gives `side` what of the triangle `v` is more than `CLEAR` over the edge of the collar (`way` 1), or under it (-1). */
+function clip(skin: BufferGeometry, over: Float32Array, v: Vec, way: 1 | -1, side: Side, looks: Looks): void {
   const { position, normal, uv } = skin.attributes
   const far = v.map((i) => over[i]! * way - CLEAR)
   if (far.every((f) => f <= 0)) return
+  const look = looks.mend(v)
   const out: number[] = []
   /** Which of `out` lie on the cut. */
   const cut: number[] = []
@@ -220,7 +266,7 @@ function clip(skin: BufferGeometry, over: Float32Array, v: Vec, way: 1 | -1, sid
   // (the cut goes from the corner where the triangle is left to the one where it is come into again)
   const [i, j] = cut as [number, number]
   const [a, b] = (i + 1) % out.length === j ? [i, j] : [j, i]
-  side.seam.push({ a: out[a]!, b: out[b]!, near: look ?? v[far.indexOf(Math.max(...far))]! })
+  side.seam.push({ a: out[a]!, b: out[b]!, near: look ?? looks.clean(v[far.indexOf(Math.max(...far))]!) })
 }
 
 /** Where a side goes on inwards: from the cut to there, and on from there; how far from the middle, how high, and which way it faces (out, up). */
