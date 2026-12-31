@@ -356,6 +356,8 @@ export const ModelDefSchema = z.looseObject({
            * its width, and how far its ends go up and down with the mood. As it is in the file it is calm.
            */
           bends: z.object({ wide: z.number().positive(), by: z.number().positive() }).optional(),
+          /** Upper teeth the file has there: half their width, and the height they reach down to. An open mouth is behind them. */
+          teeth: z.object({ wide: z.number().positive(), to: z.number() }).optional(),
         })
         .optional(),
       clips: z.record(z.string(), z.string()).default({}),

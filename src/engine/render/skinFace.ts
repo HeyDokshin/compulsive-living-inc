@@ -33,6 +33,8 @@ export interface EyePose {
 
 /** Calm, one smiles a little with the lips shut: so are the faces in the files that have a mouth of their own. */
 const CALM = 0.55
+/** The ends of a mouth in the shape of the head go up so many times further than down: from calm to a smile is a short way. */
+const GLAD = 3
 
 export const restingEyes = (): EyePose => ({
   shut: 0,
@@ -85,6 +87,8 @@ export function createSkinFace(def: Skinned) {
     uMouthShape: { value: new Vector4(0, 0, mouth?.drawn ? 1 : 0, mouth?.cat ?? 0) },
     /** Of a mouth in the shape of the head: half its width, and how far its ends are up now. */
     uMouthBend: { value: new Vector2(mouth?.bends?.wide ?? 1, 0) },
+    /** Teeth of the file in front of an open mouth: half their width, and how far under its line they reach (next to nothing: none). */
+    uMouthTeeth: { value: new Vector2(mouth?.teeth?.wide ?? 1e-6, mouth?.teeth ? mouth.at[1] - mouth.teeth.to : 1e-6) },
     uMouthLine: { value: color(mouth?.color ?? '#5c3028') },
     /** The lips round it; w: how much of them there is. */
     uMouthLip: { value: new Vector4(lip.r, lip.g, lip.b, mouth?.lip ? 1 : 0) },
@@ -110,7 +114,8 @@ export function createSkinFace(def: Skinned) {
       uniforms.uMouth.value.w = mouth ? p.talk : 0
       uniforms.uMouthShape.value.x = p.curve
       uniforms.uMouthShape.value.y = p.round
-      uniforms.uMouthBend.value.y = (mouth?.bends?.by ?? 0) * (p.curve - CALM)
+      const off = p.curve - CALM
+      uniforms.uMouthBend.value.y = (mouth?.bends?.by ?? 0) * off * (off > 0 ? GLAD : 1)
     },
   }
 }
@@ -119,7 +124,7 @@ export type SkinFace = ReturnType<typeof createSkinFace>
 export const FACE_GLSL = /* glsl */ `
 uniform vec4 uEyeR, uEyeL, uEyeIris, uEyeLids, uEyeLook, uBrowColor, uMouth, uMouthShape, uMouthLip;
 uniform vec3 uEyeColor, uEyeLid, uMouthLine;
-uniform vec2 uEyeSpark, uBrowAt;
+uniform vec2 uEyeSpark, uBrowAt, uMouthTeeth;
 uniform float uEyeFront, uEyeDrawn, uEyeBare, uEyeLashes;
 /** Brows for a face that has none: arcs over the eyes, thin at both ends (the skin under them moves, and they with it). */
 void skinBrow(vec2 at, inout vec3 skin) {
@@ -208,6 +213,7 @@ void skinMouth(vec2 at, inout vec3 skin, inout float smooth_) {
   vec2 q = (at - uMouth.xy) / uMouth.z;
   if (max(abs(q.x), abs(q.y)) > 1.7) return;
   float aa = clamp(fwidth(q.x) + fwidth(q.y), 0.01, 0.6) * 0.6;
+  vec3 bare = skin;
   float parted = smoothstep(0.02, 0.22, open), ring = uMouthShape.y * parted;
   float wide = mix(mix(0.64, 0.96, drawn), 0.8, parted) * (1.0 - 0.4 * ring);
   float down = (0.08 * parted + 0.82 * open) * (1.0 - 0.12 * ring), up = down * mix(0.34, 0.8, ring);
@@ -219,7 +225,11 @@ void skinMouth(vec2 at, inout vec3 skin, inout float smooth_) {
   float in_ = smoothstep(-aa, aa, mouthDepth(q, wide, up, down, curve, cat, 0.0)) * parted;
   vec3 inside = mix(vec3(0.16, 0.025, 0.028), vec3(0.62, 0.13, 0.13), smoothstep(1.0 + aa, 1.0 - aa, length((q - vec2(0.0, -down)) / vec2(wide * 0.72, max(down, 0.05) * 0.62))));
   skin = mix(skin, inside, in_);
-  smooth_ = max(smooth_, max(in_, max(edge, lips)));
+  // the file's own teeth hang in front of it, round at their lower corners
+  vec2 t = vec2(abs(at.x - uMouth.x), max(0.0, uMouth.y - at.y)) / uMouthTeeth;
+  float teeth = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, pow(t.x, 2.5) + pow(t.y, 2.5));
+  skin = mix(skin, bare, teeth);
+  smooth_ = max(smooth_, max(in_, max(edge, lips)) * (1.0 - teeth));
 }
 `
 
