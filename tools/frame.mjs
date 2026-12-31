@@ -6,6 +6,7 @@
  *   npm run build && npm run frame           the same here
  *   npm run frame -- --parts                 also: how much shorter the frame is without each part (`--parts ao,trees` for some)
  *   npm run frame -- --compare <a> <b>       two results against each other
+ *   npm run frame -- --fewer                 with as many pixels as the game draws on a GPU that does not keep up
  *   npm run frame -- --pixels 1              with so many megapixels at most, whatever the level says
  *   … --quality medium,high --spots village,forest --visits 3 --rounds 3 --out <file> --dist <index.html>
  *
@@ -45,6 +46,7 @@ const opts = {
   rounds: 3,
   frames: 12,
   pixels: 0,
+  fewer: false,
   parts: '',
 }
 const DIST = opts.dist
@@ -84,6 +86,7 @@ for (let i = 0; i < args.length; i++) {
   if (!args[i].startsWith('--') || !(key in opts)) stop(`what is ${args[i]}? There are --${Object.keys(opts).join(', --')}, --compare`)
   const value = args[i + 1]?.startsWith('--') ? undefined : args[++i]
   if (key === 'parts') opts.parts = value ?? 'all'
+  else if (typeof opts[key] === 'boolean') value === undefined ? (opts[key] = true) : stop(`--${key} takes no value`)
   else if (value === undefined) stop(`--${key} needs a value`)
   else opts[key] = typeof opts[key] === 'number' ? Number(value) : value
 }
@@ -190,12 +193,12 @@ async function island(quality) {
   await page.goto(pathToFileURL(resolve(opts.dist)).href + '?test')
   await page.waitForFunction(() => !!globalThis.game?.sessions, null, { timeout: TIMEOUT })
   await page.evaluate(() => globalThis.game.title.create({ name: 'Замер', player: 'Тест', seed: 7, intro: false }))
-  await page.evaluate((pixels) => {
+  await page.evaluate(({ pixels, fewer }) => {
     const g = globalThis.game
     g.time.claim('crafting:lesson')
     g.scheduler.setEnabled('villagers:brains', false)
-    g.config.setMany('engine', { 'fx.adapt.enabled': false, 'fx.dynamic.enabled': false, ...(pixels && { 'render.maxPixels': pixels }) })
-  }, opts.pixels)
+    g.config.setMany('engine', { 'fx.adapt.enabled': false, 'fx.dynamic.enabled': false, 'render.fewer': fewer, ...(pixels && { 'render.maxPixels': pixels }) })
+  }, opts)
   await settle(page, 700)
   await page.evaluate(() => globalThis.game.ui.close())
   // (the weather first: with a leap of the clock after it, it is there at once and does not clear up for seconds)
@@ -297,13 +300,15 @@ async function draw({ rounds, frames, parts, first }) {
     return () => g.config.setMany('engine', was)
   }
   const all = {
-    pixels: set({ 'render.maxPixels': g.engineConfig.render.maxPixels / 2 }),
+    pixels: set({ 'render.maxPixels': Math.min(g.engineConfig.render.maxPixels, g.engineConfig.render.fewer ? g.engineConfig.render.fewerPixels : 40) / 2 }),
     trees: wear(trees, plain),
     things: wear(things, plain),
     ground: wear(ground, plain),
     plants: wear(plants, none),
     softness: set({ 'render.softShadows': false }),
     shadows: set({ 'render.shadows': false }),
+    // (the canvas no bigger than the picture: nothing to stretch)
+    stretch: set({ 'render.screen.pixels': 0.5 }),
     ao: set({ 'fx.ao.enabled': false }),
     effects: set({ 'fx.ao.enabled': false, 'fx.bloom.enabled': false, 'fx.haze.enabled': false, 'fx.smaa': false }),
   }
@@ -361,13 +366,16 @@ async function draw({ rounds, frames, parts, first }) {
       }
     }
     const about = gl.getExtension('WEBGL_debug_renderer_info')
-    const { width, height } = r.renderer.domElement
+    // (what the scene is drawn with, and the canvas it is stretched over)
+    const { width, height } = r.resolution?.drawn ?? r.renderer.domElement
+    const canvas = [r.renderer.domElement.width, r.renderer.domElement.height]
     const residents = [...g.entities.world.with('villager')].length
     return {
       residents,
       zoom: g.engineConfig.camera.zoom,
       gpu: String(gl.getParameter(about ? about.UNMASKED_RENDERER_WEBGL : gl.RENDERER)),
       buffer: [width, height],
+      canvas,
       glError: gl.getError(),
       got,
     }
@@ -385,7 +393,7 @@ function sceneOf(quality, spot, visits) {
   const middle = (part, what) => Math.round(median(visits.map((v) => v.got[part][what])))
   const without = Object.keys(visits[0].got).filter((part) => part !== 'base')
   const sum = summary(all('base', 'ms'), Object.fromEntries(without.map((part) => [part, all(part, 'ms')])))
-  const { buffer, residents, zoom } = visits[0]
+  const { buffer, canvas, residents, zoom } = visits[0]
   return {
     quality,
     spot,
@@ -393,6 +401,7 @@ function sceneOf(quality, spot, visits) {
     spread: Number(sum.spread.toFixed(3)),
     cpu: short(median(all('base', 'cpu'))),
     buffer,
+    canvas,
     calls: middle('base', 'calls'),
     triangles: middle('base', 'triangles'),
     residents,
@@ -413,7 +422,7 @@ function say(s) {
   const name = `${s.quality} ${s.spot}`.padEnd(16)
   const wide = s.spread > 2 * NOISE ? `  ! rounds ${(s.spread * 100).toFixed(0)} % apart` : ''
   console.log(
-    `${name} ${s.ms.toFixed(1).padStart(6)} ms (${s.cpu.toFixed(1)} the script)   ${s.buffer.join('×')}, ${s.calls} calls, ${s.triangles} triangles${wide}`,
+    `${name} ${s.ms.toFixed(1).padStart(6)} ms (${s.cpu.toFixed(1)} the script)   ${s.buffer.join('×')}${String(s.canvas) === String(s.buffer) ? '' : ` onto ${s.canvas.join('×')}`}, ${s.calls} calls, ${s.triangles} triangles${wide}`,
   )
   for (const [part, p] of Object.entries(s.parts ?? {}).sort((a, b) => b[1].saves - a[1].saves))
     console.log(`  without ${part.padEnd(9)} ${p.ms.toFixed(1).padStart(6)} ms, shorter by ${p.saves.toFixed(1)}`)

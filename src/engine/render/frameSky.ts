@@ -15,6 +15,8 @@ import { createSkyUniforms, SkyDome } from './SkyDome'
 /** Who draws the sky (the renderer itself). */
 export interface SkyView {
   renderer: WebGLRenderer
+  /** With how many pixels the scene is drawn. */
+  resolution: { readonly drawn: { readonly width: number; readonly height: number } }
   iso: IsoCamera
   scene: Scene
   lighting: SceneLighting
@@ -108,7 +110,17 @@ export class IslandSky {
     this.shine(view, cfg)
     if (this.layer) {
       const steps = sky.cloudMode === 'layers' ? LAYERS : sky.cloudSteps
-      this.layer.draw(view.renderer, view.lighting.sunDir, view.cloudGround + sky.cloudAltitude, view.cloudCover, steps, row, crest, curve)
+      this.layer.draw(
+        view.renderer,
+        view.resolution.drawn,
+        view.lighting.sunDir,
+        view.cloudGround + sky.cloudAltitude,
+        view.cloudCover,
+        steps,
+        row,
+        crest,
+        curve,
+      )
       this.dome.uniforms.clouds.value = this.layer.picture
     }
     this.dome.uniforms.cloudy.value = this.layer ? 1 : 0
@@ -172,7 +184,7 @@ export class IslandSky {
     u.stars.value = this.uniforms.terrain.uStars.value * sky.stars * clear
     u.starSize.value = sky.starSize * RAD
     const camera = view.iso.camera
-    u.pixel.value = (2 * Math.tan((camera.fov * RAD) / 2)) / Math.max(1, view.renderer.domElement.height)
+    u.pixel.value = (2 * Math.tan((camera.fov * RAD) / 2)) / Math.max(1, view.resolution.drawn.height)
   }
 
   private readonly to = new Vector3()

@@ -245,11 +245,16 @@ export class Game extends GameCore {
     await this.loadMods()
     this.setConfigFiles()
     applyUserSettings(this) // per-device preferences (quality, volume) over the config files
-    // 'auto' quality: frames late even at the smallest render scale — a level lower, remembered on this device
-    this.renderer.onTooSlow = () => {
+    // a GPU that does not keep up draws fewer pixels; 'auto' quality with frames late even at the smallest render scale
+    // goes a level lower. Both are remembered on this device
+    this.renderer.onTooSlow = (verdict) => {
       const s = loadUserSettings()
-      if (s.quality !== 'auto') return
       const device = deviceInfo(this)
+      if (verdict === 'slow') {
+        log.info(`the GPU does not keep up: fewer pixels (${device.name})`)
+        return void updateUserSettings(this, { slowGpu: device.name })
+      }
+      if (s.quality !== 'auto') return
       const now = resolveQuality(s, device)
       const lower = lowerQuality(now)
       if (!lower || now === autoFloor(device)) return

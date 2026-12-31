@@ -1,3 +1,4 @@
+import { signal } from '@preact/signals'
 import type { Game } from '../Game'
 import { setLocale, type Locale } from '../i18n/i18n'
 import { uiPrefs } from '../ui/prefs'
@@ -5,6 +6,9 @@ import { fitUiScale, uiScale, type UiScale } from '../ui/scale'
 import { createLogger } from '../util/log'
 import { deviceOf, type DeviceInfo } from './device'
 import { GLASS_LOOKS, type GlassChoice } from './glassLooks'
+import { GRAPHICS_OPTIONS, type PresetValues } from './graphicsOptions'
+
+export { activeChoice, GRAPHICS_OPTIONS, type GraphicsChoice, type GraphicsOption } from './graphicsOptions'
 
 const log = createLogger('settings')
 const KEY = 'cl-settings'
@@ -44,6 +48,8 @@ export interface UserSettings {
   graphics: Record<string, string>
   /** The picture's size follows the frame time (lowered when frames run late, raised back when calm). */
   dynamicResolution: boolean
+  /** The GPU that did not keep up on this device (its name), so the picture is drawn with fewer pixels (see `drawsFewer`). */
+  slowGpu?: string
   /** Which defaults these were saved over (see `readSettings`). */
   revision: number
 }
@@ -82,6 +88,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.maxPixelRatio': 2,
     // as High: the frame costs what its pixels cost, and at 4 megapixels it took 17 ms on an Apple M5 Pro (3 ms less at 3)
     'render.maxPixels': 3,
+    'render.fewer': false,
+    'render.fewerPixels': 2,
     'render.supersample': 1,
     'render.shadows': true,
     'render.softShadows': true,
@@ -138,6 +146,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.models.surfaceDetail': true,
     'render.maxPixelRatio': 2,
     'render.maxPixels': 3,
+    'render.fewer': false,
+    'render.fewerPixels': 1.5,
     'render.supersample': 1,
     'render.shadows': true,
     'render.softShadows': true,
@@ -194,6 +204,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.models.surfaceDetail': false,
     'render.maxPixelRatio': 1.5,
     'render.maxPixels': 2.5,
+    'render.fewer': false,
+    'render.fewerPixels': 1,
     'render.supersample': 1,
     'render.shadows': true,
     'render.softShadows': false,
@@ -250,6 +262,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.models.surfaceDetail': false,
     'render.maxPixelRatio': 1,
     'render.maxPixels': 1.5,
+    'render.fewer': false,
+    'render.fewerPixels': 1.5,
     'render.supersample': 1,
     'render.shadows': true,
     'render.softShadows': false,
@@ -304,137 +318,20 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   },
 }
 
-type PresetValues = Record<string, number | boolean | string>
+/** Has the player said how many pixels the picture is to have? Then the game does not decide it. */
+const pixelsPicked = (graphics: Record<string, string> = {}): boolean => ['pixels', 'resolution', 'supersample'].some((id) => graphics[id])
 
-export interface GraphicsChoice {
-  id: string
-  /** i18n key of the name. */
-  label: string
-  /** What it sets, in the same paths as the presets. */
-  values: PresetValues
+/** Is the picture drawn with fewer pixels because this very GPU was found not to keep up (`slowGpu.ts`)? */
+export function drawsFewer(s: Pick<UserSettings, 'graphics' | 'slowGpu' | 'dynamicResolution'>, device: DeviceInfo): boolean {
+  return !!device.name && s.slowGpu === device.name && !s.dynamicResolution && !pixelsPicked(s.graphics)
 }
 
-export interface GraphicsOption {
-  id: string
-  /** i18n key of the title. */
-  label: string
-  choices: GraphicsChoice[]
-  requiresHdr?: boolean
-}
+/** What the settings come to on this device: the level's preset, fewer pixels for a slow GPU, the player's own choices. */
+export const valuesOn = (device: DeviceInfo, s: UserSettings): PresetValues =>
+  effectiveValues(resolveQuality(s, device), s.graphics ?? {}, undefined, drawsFewer(s, device))
 
-const choice = (id: string, values: PresetValues): GraphicsChoice => ({ id, label: `graphics.${id}`, values })
-
-/**
- * The effects a player can set one by one over the quality level, cheapest choice first. A choice's
- * `values` hold only what tells it from the others, so a preset "is" a choice when it agrees on those.
- */
-export const GRAPHICS_OPTIONS: GraphicsOption[] = [
-  {
-    id: 'resolution',
-    label: 'graphics.resolution',
-    choices: [choice('res1', { 'render.maxPixelRatio': 1 }), choice('res15', { 'render.maxPixelRatio': 1.5 }), choice('res2', { 'render.maxPixelRatio': 2 })],
-  },
-  {
-    id: 'supersample',
-    label: 'graphics.supersample',
-    choices: [choice('ss100', { 'render.supersample': 1 }), choice('ss125', { 'render.supersample': 1.25 }), choice('ss150', { 'render.supersample': 1.5 })],
-  },
-  {
-    id: 'aa',
-    label: 'graphics.aa',
-    choices: [choice('aaSmaa', { 'fx.msaa': 0 }), choice('aaMsaa2', { 'fx.msaa': 2 }), choice('aaMsaa4', { 'fx.msaa': 4 })],
-  },
-  {
-    id: 'shadows',
-    label: 'graphics.shadows',
-    choices: [
-      choice('shOff', { 'render.shadows': false }),
-      choice('shSimple', { 'render.shadows': true, 'render.softShadows': false, 'render.shadowMapSize': 1024 }),
-      choice('shSoft', { 'render.shadows': true, 'render.softShadows': true, 'render.shadowMapSize': 2048 }),
-      choice('shFine', { 'render.shadows': true, 'render.softShadows': true, 'render.shadowMapSize': 4096 }),
-    ],
-  },
-  {
-    id: 'ao',
-    label: 'graphics.ao',
-    choices: [
-      choice('aoOff', { 'fx.ao.enabled': false }),
-      choice('aoFast', { 'fx.ao.enabled': true, 'fx.ao.halfRes': true, 'fx.ao.quality': 'Performance' }),
-      choice('aoHalf', { 'fx.ao.enabled': true, 'fx.ao.halfRes': true, 'fx.ao.quality': 'Medium' }),
-      choice('aoFine', { 'fx.ao.enabled': true, 'fx.ao.halfRes': true, 'fx.ao.quality': 'High' }),
-      choice('aoFull', { 'fx.ao.enabled': true, 'fx.ao.halfRes': false, 'fx.ao.quality': 'Medium' }),
-      choice('aoMax', { 'fx.ao.enabled': true, 'fx.ao.halfRes': false, 'fx.ao.quality': 'High' }),
-    ],
-  },
-  {
-    id: 'bloom',
-    label: 'graphics.bloom',
-    choices: [choice('bloomOff', { 'fx.bloom.enabled': false }), choice('bloomOn', { 'fx.bloom.enabled': true })],
-  },
-  {
-    id: 'haze',
-    label: 'graphics.haze',
-    choices: [choice('hazeOff', { 'fx.haze.enabled': false }), choice('hazeOn', { 'fx.haze.enabled': true })],
-  },
-  {
-    id: 'clouds',
-    label: 'graphics.clouds',
-    requiresHdr: true,
-    choices: [choice('cloudsOff', { 'fx.sky.cloudMode': 'off' }), choice('cloudsOn', { 'fx.sky.cloudMode': 'volume' })],
-  },
-  {
-    id: 'water',
-    label: 'graphics.water',
-    choices: [choice('waterOff', { 'render.water.reflections': false }), choice('waterOn', { 'render.water.reflections': true })],
-  },
-  {
-    id: 'weather',
-    label: 'graphics.weather',
-    choices: [
-      choice('weatherPlain', { 'render.weatherDetail': 0 }),
-      choice('weatherSheen', { 'render.weatherDetail': 1 }),
-      choice('weatherFull', { 'render.weatherDetail': 2 }),
-    ],
-  },
-  {
-    id: 'vegetation',
-    label: 'graphics.vegetation',
-    choices: [
-      choice('vegSparse', { 'render.vegetation.density': 0.3, 'render.vegetation.grass': 1, 'render.vegetation.leaves.share': 0 }),
-      choice('vegMedium', { 'render.vegetation.density': 0.6, 'render.vegetation.grass': 1, 'render.vegetation.leaves.share': 0.35 }),
-      choice('vegFull', { 'render.vegetation.density': 1, 'render.vegetation.grass': 1, 'render.vegetation.leaves.share': 1 }),
-      choice('vegLush', { 'render.vegetation.density': 1.25, 'render.vegetation.grass': 2.5, 'render.vegetation.leaves.share': 1 }),
-    ],
-  },
-  {
-    id: 'fur',
-    label: 'graphics.fur',
-    choices: [
-      choice('furOff', { 'render.characters.fur': false }),
-      choice('furLight', { 'render.characters.fur': true, 'render.characters.maxShells': 8 }),
-      choice('furFull', { 'render.characters.fur': true, 'render.characters.maxShells': 14 }),
-    ],
-  },
-  {
-    id: 'lamps',
-    label: 'graphics.lamps',
-    choices: [
-      choice('lampsOff', { 'render.lamps.lights': 0, 'render.lamps.island': 0 }),
-      choice('lampsStreet', { 'render.lamps.lights': 0, 'render.lamps.island': 3 }),
-      choice('lampsFew', { 'render.lamps.lights': 2, 'render.lamps.island': 2, 'render.lamps.shadows': 0 }),
-      choice('lampsAll', { 'render.lamps.lights': 4, 'render.lamps.island': 4, 'render.lamps.shadows': 0 }),
-      choice('lampsShadows', { 'render.lamps.lights': 4, 'render.lamps.island': 4, 'render.lamps.shadows': 1 }),
-    ],
-  },
-]
-
-/** The choice of an option that a preset (or the values with overrides on it) agrees with, if any. */
-export function activeChoice(option: GraphicsOption, values: PresetValues): string | undefined {
-  return option.choices.find((c) => Object.entries(c.values).every(([path, v]) => values[path] === v))?.id
-}
-
-/** What the level's preset says, with the player's own choices over it (unknown ids are ignored). */
-export function effectiveValues(level: Quality, graphics: Record<string, string>, search = globalThis.location?.search): PresetValues {
+/** What the level's preset says, with the player's own choices over it (unknown ids are ignored); `fewer`: for a slow GPU. */
+export function effectiveValues(level: Quality, graphics: Record<string, string>, search = globalThis.location?.search, fewer = false): PresetValues {
   const values: PresetValues = { ...QUALITY_PRESETS[level] }
   const query = new URLSearchParams(search)
   const living = level === 'ultra' && query.get('living') === '1'
@@ -453,6 +350,7 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
     values['render.maxPixels'] = 1.3
     values['fx.msaa'] = 0
   }
+  if (fewer) values['render.fewer'] = true
   for (const option of GRAPHICS_OPTIONS) {
     if (option.requiresHdr && values['fx.pipeline'] !== 'hdr') continue
     const picked = option.choices.find((c) => c.id === graphics[option.id])
@@ -533,11 +431,15 @@ export function loadUserSettings(): UserSettings {
     if (!raw) return { ...DEFAULT_SETTINGS }
     return readSettings(JSON.parse(raw) as Record<string, unknown>)
   } catch {
-    return { ...DEFAULT_SETTINGS } // private mode, blocked storage…
+    return { ...(userSettings.peek() ?? DEFAULT_SETTINGS) } // private mode, blocked storage…
   }
 }
 
+/** The settings as they stand now, for who shows them: they also change by themselves (`onTooSlow`). Null until first changed. */
+export const userSettings = signal<UserSettings | null>(null)
+
 function store(s: UserSettings): void {
+  userSettings.value = s
   try {
     localStorage.setItem(KEY, JSON.stringify(s))
   } catch {
@@ -549,9 +451,9 @@ function store(s: UserSettings): void {
 export function applyUserSettings(game: Game, s = loadUserSettings()): void {
   try {
     const device = deviceInfo(game)
-    const level = resolveQuality(s, device)
     game.config.setMany('engine', {
-      ...effectiveValues(level, s.graphics ?? {}),
+      ...valuesOn(device, s),
+      'render.slow.watch': !game.testing && !device.software && !drawsFewer(s, device) && !pixelsPicked(s.graphics),
       ...GLASS_LOOKS[s.glass],
       // (a phone has neither the memory for them nor a screen to see them on)
       ...(device.touch ? { 'render.vegetation.fine': false, 'render.picturesKept': 60 } : {}),

@@ -8,6 +8,8 @@ export interface DeviceInfo {
   touch: boolean
   /** A software renderer (no GPU). */
   software: boolean
+  /** What the GPU calls itself; empty when the browser does not say. */
+  name?: string
 }
 
 /** The device as a WebGL context sees it. */
@@ -20,6 +22,7 @@ export function deviceOf(gl: WebGLRenderingContext | WebGL2RenderingContext): De
     // no name: assume a GPU
   }
   return {
+    name,
     hdr: !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float')),
     touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
     software: /swiftshader|llvmpipe|softpipe|basic render/i.test(name),

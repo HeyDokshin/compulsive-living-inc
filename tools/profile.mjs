@@ -262,7 +262,7 @@ try {
           dynamicResolution: g.engineConfig.fx.dynamic.enabled,
           renderScale: g.renderer.governor.scale,
           viewport: { width: el.clientWidth, height: el.clientHeight },
-          bufferSize: { width: el.width, height: el.height, pixelRatio: g.renderer.renderer.getPixelRatio() },
+          bufferSize: { width: g.renderer.resolution.drawn.width, height: g.renderer.resolution.drawn.height, pixelRatio: g.renderer.resolution.drawn.ratio },
           gpuRenderer,
           space: g.interiors.current,
           entities: g.entities.world.entities.length,

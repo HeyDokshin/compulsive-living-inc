@@ -22,7 +22,8 @@ import {
 import type { EngineConfig } from '../engineConfig'
 import type { FrameGovernor, GovernorVerdict } from './frameGovernor'
 import type { Sighting } from './Sighting'
-import { pixelRatio } from './pixelBudget'
+import { canvasRatio, pixelRatio } from './pixelBudget'
+import { SlowGpu } from './slowGpu'
 import { keepPrograms } from './programs'
 import { createLogger } from '../util/log'
 
@@ -88,9 +89,6 @@ export function applyPipeline(
     }
     if (!host.hdr) {
       host.hdr = new HdrFX(renderer, scene, camera, sun, water, host.uniforms.cloud, host.uniforms.waterOptics, host.uniforms.style, host.sighting.sight)
-      const w = container.clientWidth
-      const h = container.clientHeight
-      if (w > 0 && h > 0) host.hdr.setSize(w, h)
       resize = true
     }
     host.hdr.apply(fx, reflect, !!defines.WATER_REFRACTION)
@@ -133,8 +131,12 @@ export function applyPipeline(
   return resize
 }
 
-/** Dynamic resolution: the pixel ratio follows the frame time. */
+/** With how many pixels the scene is drawn and the canvas made: the budget, dynamic resolution, and whether the GPU keeps up. */
 export class Resolution {
+  /** What the scene is drawn with: less than the canvas has where the picture is stretched onto it (`StretchPass`). */
+  readonly drawn = { width: 1, height: 1, ratio: 1 }
+  private readonly slow = new SlowGpu()
+  private isSlow = false
   private lastFrameAt = 0
   private unwatchGpu?: () => void
   private readonly frameTiming = { cpuTime: 0, gpuTime: 0 }
@@ -150,14 +152,23 @@ export class Resolution {
     private gpu: GpuStats,
   ) {}
 
-  /** The base pixel ratio times the dynamic render scale. True when it changed (render targets are sized again). */
-  update(): boolean {
+  /** The base pixel ratio times the dynamic render scale, and the canvas's. True when one changed (render targets are sized again). */
+  update(pipeline: Pipeline): boolean {
     this.density = window.devicePixelRatio
-    const ratio = basePixelRatio(this.container, this.cfg.render) * this.governor.scale
-    // Resizing reallocates render targets: only when the pixel ratio really changed.
-    if (ratio === this.ratio) return false
-    this.ratio = ratio
-    this.renderer.setPixelRatio(ratio)
+    const { clientWidth: w, clientHeight: h } = this.container
+    const { render } = this.cfg
+    const ratio = basePixelRatio(this.container, render) * this.governor.scale
+    // (stretched by us only where pixels are saved: drawn with all it may have, the picture gains less than the pass costs)
+    const ours = pipeline === 'hdr' && (render.fewer || this.cfg.fx.dynamic.enabled)
+    const canvas = ours ? canvasRatio(this.density, w, h, ratio, render.screen) : ratio
+    // Resizing reallocates render targets: only when a pixel ratio really changed.
+    if (ratio === this.drawn.ratio && canvas === this.ratio) return false
+    if (ratio !== this.drawn.ratio) {
+      this.slow.reset()
+      this.isSlow = false
+    }
+    this.drawn.ratio = ratio
+    if (canvas !== this.ratio) this.renderer.setPixelRatio((this.ratio = canvas))
     return true
   }
 
@@ -166,8 +177,11 @@ export class Resolution {
     return window.devicePixelRatio !== this.density
   }
 
-  /** Feed the frame time (with separate CPU & GPU measurements) to dynamic resolution BEFORE rendering. */
-  govern(drawn: boolean, lastCpuTime: number): GovernorVerdict {
+  /**
+   * Feed the frame time (with separate CPU & GPU measurements) to dynamic resolution BEFORE rendering; without it,
+   * to what finds out that the GPU does not keep up ('slow', once).
+   */
+  govern(drawn: boolean, lastCpuTime: number): GovernorVerdict | 'slow' {
     const now = performance.now()
     const dt = this.lastFrameAt ? (now - this.lastFrameAt) / 1000 : 0
     this.lastFrameAt = now
@@ -176,33 +190,58 @@ export class Resolution {
     // the timer tells a slow GPU from frames the browser holds back (energy saving, a busy page)
     if (on) this.unwatchGpu ??= this.gpu.watch()
     else if (this.unwatchGpu) (this.unwatchGpu(), (this.unwatchGpu = undefined))
-    if (!on) return 'none'
+    const { slow } = this.cfg.render
+    if (!on && !(slow.watch && drawn)) return 'none'
     // a hidden tab and a window behind another get frames rarely: that says nothing about the drawing
     if (document.hidden || !document.hasFocus()) return ((this.lastFrameAt = 0), 'none')
+    if (!on) {
+      if (this.isSlow) return ((this.isSlow = false), 'slow')
+      if (this.slow.frame(dt, slow)) this.gpu.weigh(this.wait, this.weighed)
+      return 'none'
+    }
     this.frameTiming.cpuTime = lastCpuTime
     this.frameTiming.gpuTime = this.gpu.supported ? this.gpu.gpuMs / 1000 : 0
     if (this.gpu.supported && !this.frameTiming.gpuTime) return 'none' // not measured yet
     return this.governor.update(dt, d, this.frameTiming)
   }
 
-  private readonly sized = { w: 0, h: 0, ratio: 0, pipe: '' }
+  private readonly weighed = (gpuMs: number): void => {
+    if (this.slow.weighed(gpuMs, this.cfg.render.slow)) this.isSlow = true
+  }
+
+  private readonly pixel = new Uint8Array(4)
+  /** Wait until the GPU has drawn all it was given (a pixel of the canvas is asked for). */
+  private readonly wait = (): void => {
+    const gl = this.renderer.getContext()
+    const target = this.renderer.getRenderTarget()
+    this.renderer.setRenderTarget(null)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.pixel)
+    this.renderer.setRenderTarget(target)
+  }
+
+  private readonly sized = { w: 0, h: 0, ratio: 0, canvas: 0, pipe: '', hdr: null as HdrFX | null }
 
   /** Size the canvas and what the pipeline in use draws into to the container. False when nothing changed. */
   resize(host: PipelineHost, style: EngineConfig['style']): boolean {
     const w = this.container.clientWidth
     const h = this.container.clientHeight
     if (w <= 0 || h <= 0) return false
-    this.update() // the pixel budget depends on the window's size
-    const ratio = this.renderer.getPixelRatio()
+    this.update(host.pipeline) // the pixel budget depends on the window's size
+    const { drawn, ratio: canvas } = this
+    const { ratio } = drawn
     const s = this.sized
-    if (w === s.w && h === s.h && ratio === s.ratio && host.pipeline === s.pipe) return false
+    if (w === s.w && h === s.h && ratio === s.ratio && canvas === s.canvas && host.pipeline === s.pipe && host.hdr === s.hdr) return false
     s.w = w
     s.h = h
     s.ratio = ratio
+    s.canvas = canvas
+    drawn.width = Math.max(1, Math.floor(w * ratio))
+    drawn.height = Math.max(1, Math.floor(h * ratio))
     s.pipe = host.pipeline
+    s.hdr = host.hdr
     this.renderer.setSize(w, h, false)
     // Only resize the active post-processing pipeline so unused MSAA half-float FBOs don't waste VRAM
-    if (host.pipeline === 'hdr') host.hdr?.setSize(w, h)
+    if (host.pipeline === 'hdr') host.hdr?.setSize(drawn, canvas > ratio)
     else if (host.pipeline === 'classic') {
       host.postfx?.setSize(w, h, ratio)
       host.postfx?.apply(style)

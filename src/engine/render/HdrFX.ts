@@ -15,7 +15,6 @@ import {
 } from 'three'
 import {
   type BloomEffect,
-  EffectComposer,
   EffectPass,
   type LookupTexture,
   LUT3DEffect,
@@ -31,12 +30,14 @@ import { readShare } from './cornerShade'
 import { upscaleSharpen } from './pixelBudget'
 import { hdrBloom } from './bloom'
 import { SharpenEffect } from './sharpen'
+import { asShown, StretchPass } from './StretchPass'
 import { smaa } from './smaa'
 import type { EngineConfig } from '../engineConfig'
 import { gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
 import { fillGradeTexture, gradeTexture } from './gradeTexture'
 import { Adaptation, blendGrade } from './exposure'
 import { LuminanceProbe } from './LuminanceProbe'
+import { PictureComposer } from './PictureComposer'
 import { WaterHistory } from './WaterHistory'
 import { WaterOptics } from './WaterOptics'
 import { HazeEffect } from './HazeEffect'
@@ -73,11 +74,11 @@ const rgb = (c: Color, hex: string): [number, number, number] => {
 /**
  * The HDR picture on `postprocessing`: scene (half-float) → ambient occlusion (n8ao) → one merged
  * effect pass: SMAA, the air, bloom, tone mapping, the grade's lookup table,
- * vignette. The set of effects is rebuilt only when it changes (an effect turned on or off); their
+ * vignette; and, drawn with fewer pixels than the canvas has, the pass that stretches it (`StretchPass.ts`). The set of effects is rebuilt only when it changes (an effect turned on or off); their
  * settings are uniforms, cheap to change every frame.
  */
 export class HdrFX {
-  readonly composer: EffectComposer
+  readonly composer: PictureComposer
   private ao: N8AOPostPass
   private effects: EffectPass | null = null
   private bloom: BloomEffect | null = null
@@ -85,10 +86,15 @@ export class HdrFX {
   private vignette: VignetteEffect | null = null
   private haze: HazeEffect | null = null
   private dither: DitherEffect | null = null
-  /** The last pass when the picture is drawn smaller than the screen: sharpened, then the grain (see sharpen.ts). */
+  /** The last pass when the browser is to stretch the picture: sharpened, then the grain (see sharpen.ts). */
   private finish: EffectPass | null = null
   private sharpen: SharpenEffect | null = null
+  private sharp = false
+  /** …and when the canvas has more pixels than the picture: stretched over it by us, then the grain. */
+  private stretch: StretchPass | null = null
   private stretched = false
+  /** The pixel ratio the scene is drawn at. */
+  private ratio = 1
   private hazeOn = true
   private near = 0
   private far = 0
@@ -122,7 +128,7 @@ export class HdrFX {
     private roll?: SceneUniforms['style'],
     private sight?: Sight,
   ) {
-    this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
+    this.composer = new PictureComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
     // our buffers are linear: no gamma here, the output pass encodes
     this.ao.configuration.gammaCorrection = false
@@ -159,8 +165,13 @@ export class HdrFX {
     return this.composer.inputBuffer
   }
 
-  setSize(width: number, height: number): void {
-    this.composer.setSize(width, height, false)
+  /** The scene is drawn with so many pixels; `stretched`: the canvas has more, and the picture is stretched over it. */
+  setSize(drawn: { width: number; height: number; ratio: number }, stretched: boolean): void {
+    this.composer.draw(drawn.width, drawn.height)
+    this.ratio = drawn.ratio
+    if (stretched === this.stretched) return
+    this.stretched = stretched
+    if (this.cfg) this.apply(this.cfg)
   }
 
   private history?: WaterHistory
@@ -214,7 +225,8 @@ export class HdrFX {
       fx.haze.enabled,
       fx.haze.volume,
       fx.dither.enabled && fx.dither.size,
-      this.stretched && fx.sharpen > 0,
+      this.stretched,
+      this.sharp,
     ])
     if (key !== this.structure) {
       this.structure = key
@@ -325,11 +337,15 @@ export class HdrFX {
       this.composer.removePass(this.effects)
       this.effects.dispose()
     }
+    if (this.stretch) {
+      this.composer.removePass(this.stretch)
+      this.stretch.dispose()
+    }
     if (this.finish) {
       this.composer.removePass(this.finish)
       this.finish.dispose()
     }
-    this.finish = null
+    this.stretch = this.finish = null
     this.bloom = this.vignette = this.haze = this.dither = this.sharpen = null
     const list: Effect[] = []
     // SMAA first: it reads the scene itself
@@ -349,14 +365,15 @@ export class HdrFX {
     list.push(new LUT3DEffect(this.lut))
     if (fx.vignette.darkness > 0) list.push((this.vignette = new VignetteEffect({ darkness: fx.vignette.darkness, offset: fx.vignette.offset })))
     // last: the grain goes over the finished picture, in display values
-    const grain = fx.dither.enabled ? (this.dither = new DitherEffect(fx.dither.size, fx.dither.amount)) : null
-    // a stretched picture is sharpened in a pass of its own (it reads its neighbours, as SMAA does: one such a pass)
-    const sharp = this.stretched && fx.sharpen > 0
-    if (grain && !sharp) list.push(grain)
+    const grain = fx.dither.enabled && !this.stretched ? (this.dither = new DitherEffect(fx.dither.size, fx.dither.amount)) : null
+    // a picture is sharpened in a pass of its own (it reads its neighbours, as SMAA does: one such a pass)
+    if (this.stretched) list.push(asShown())
+    else if (grain && !this.sharp) list.push(grain)
     this.effects = new EffectPass(this.camera, ...list)
     this.near = this.far = 0
     this.composer.addPass(this.effects)
-    if (sharp) {
+    if (this.stretched) this.composer.addPass((this.stretch = new StretchPass(fx.dither.size)))
+    else if (this.sharp) {
       this.sharpen = new SharpenEffect(0)
       this.finish = new EffectPass(this.camera, ...(grain ? [this.sharpen, grain] : [this.sharpen]))
       this.composer.addPass(this.finish)
@@ -371,12 +388,14 @@ export class HdrFX {
 
   private draw(dt: number): void {
     if (this.cfg) {
-      const sharp = upscaleSharpen(window.devicePixelRatio, this.renderer.getPixelRatio(), this.cfg.sharpen)
-      if (sharp > 0 !== this.stretched) {
-        this.stretched = sharp > 0
+      const { dither, sharpen, stretchSharpen } = this.cfg
+      const sharp = this.stretched ? 0 : upscaleSharpen(window.devicePixelRatio, this.ratio, sharpen)
+      if (sharp > 0 !== this.sharp) {
+        this.sharp = sharp > 0
         this.apply(this.cfg)
       }
       if (this.sharpen) this.sharpen.amount = sharp
+      this.stretch?.set(stretchSharpen, dither.enabled ? dither.amount : 0)
     }
     // the pass keeps a copy of the camera's near and far, and the zoom moves them: a stale copy makes every depth wrong
     const { near, far } = this.camera
@@ -431,6 +450,7 @@ export class HdrFX {
     this.probe.dispose()
     this.optics?.dispose()
     this.effects?.dispose()
+    this.stretch?.dispose()
     this.finish?.dispose()
     this.lut?.dispose()
     disposeN8AO(this.ao)
