@@ -74,6 +74,8 @@ export function deskWindow(deps: CuratorDeps): void {
   api.events.on('ui:closed', ({ id }) => {
     if (id === 'museum:desk') talk.value = QUIET
   })
+  // talking to Mira is a close-up of the two of you (come back to a desk that was found empty, she lets one finish)
+  api.services.find('cutscene:talk')?.conversation('museum:desk', () => (talk.peek().out ? null : deps.curator()))
   api.ui.window({
     id: 'museum:desk',
     title: 'Музей острова',
@@ -206,8 +208,8 @@ export function Curator({ deps, talk }: { deps: CuratorDeps; talk: Signal<Talk> 
       {...line}
       typeSpeed={deps.typeSpeed}
       onBlip={out ? undefined : (i, s) => (voiceBlip(api, deps.voicePitch, i, s), scene?.letter(i, s))}
-      onTyping={(on) => scene?.typing(on)}
-      onLine={(t) => scene?.line(t)}
+      onTyping={out ? undefined : (on) => scene?.typing(on)}
+      onLine={out ? undefined : (t) => scene?.line(t)}
     >
       <ui.Choices items={choices} />
     </ui.Dialogue>

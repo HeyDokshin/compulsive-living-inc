@@ -47,7 +47,7 @@ export function clearForeground(shot: Cut, benches: readonly Bench[], floor: num
   }
 }
 
-/** The talk is over. */
+/** The talk is over, and the camera is back. */
 export function showAll(benches: readonly Bench[]): void {
   for (const b of benches) b.thing.visible = true
 }

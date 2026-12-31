@@ -3,7 +3,7 @@
  * chair whatever she does with her hands, and the desk takes finds without her.
  */
 import type { ComponentChildren, VNode } from 'preact'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeadlessGame } from '../../../src/engine/headless/HeadlessGame'
 import type { InteractionContext } from '../../../src/engine/interact/Interactions'
 import { HallConfig } from '../../../src/plugins/museum/hallConfig'
@@ -45,6 +45,7 @@ const deskAsDrawn = (g: HeadlessGame) => {
   return {
     said: () => String(find('speaker').text),
     speaker: () => find('speaker').speaker,
+    dialogue: () => find('speaker'),
     answers: () => answers().map(([label]) => label),
     choose: (label: string) => answers().find(([l]) => l === label)![1](),
     page: () => find('section') as unknown as { section: Section; face?: unknown; name: string; said: string },
@@ -56,6 +57,8 @@ beforeAll(async () => {
   clock(2026, 6, 15)
   g = await headlessIsland()
 }, 60_000)
+// (the shop writes its prices)
+beforeEach(() => void vi.stubGlobal('getComputedStyle', () => ({ fontFamily: '' })))
 afterEach(() => {
   closeDesk(g)
   if (g.interiors.current) goInto(g, null)
@@ -171,6 +174,49 @@ describe('Mira at the desk of the museum', () => {
     expect(deskAsDrawn(g).speaker()).toBe('Мира, смотрительница')
     expect(deskAsDrawn(g).answers()).toContain('Как дела у музея?')
     expect(savedOf(g, 'museum:curator')).toEqual({ met: true })
+  })
+
+  it('lets one finish at the desk that was found empty, should she come back meanwhile: no lips move, no close-up', () => {
+    const people = service(g, 'visitors:people')
+    const talk = service(g, 'cutscene:talk')
+    people.put('mira', { x: 20, y: 5, z: 20, rotY: 0 }, { stay: true })
+    goInto(g, HALL_ID)
+    wait(g, 0.2)
+    askAtDesk(g)
+    // (as the window tells of itself in the game)
+    g.events.emit('ui:opened', { id: 'museum:desk' })
+    const desk = deskAsDrawn(g)
+    expect(desk.speaker()).toBe('Стойка музея')
+    people.release('mira')
+    frames(g, 0.5, 'museum:curator', 'cutscene:shot')
+    expect(miras(g)[0]!.transform!.x).not.toBe(20)
+    expect(talk.active).toBe(false)
+    expect(desk.speaker()).toBe('Стойка музея')
+    expect(desk.dialogue()).toMatchObject({ onTyping: undefined, onLine: undefined, onBlip: undefined })
+    closeDesk(g)
+    // …and the next time she is talked to
+    askAtDesk(g)
+    g.events.emit('ui:opened', { id: 'museum:desk' })
+    expect(talk.with(miras(g)[0]!)).toBe(true)
+    expect(deskAsDrawn(g).dialogue().onLine).toBeTypeOf('function')
+  })
+
+  it.each([
+    ['Mira', HALL_ID, 'museum:curator'],
+    ['Kapa', 'administration:hall', 'administration:hall'],
+    ['Tosha', 'shop:room', 'shop:shopRoom'],
+  ])('%s does not turn to the camera in a talk with somebody else', (_, room, system) => {
+    goInto(g, room)
+    frames(g, 0.2, system)
+    const talk = service(g, 'cutscene:talk')
+    const cheat = vi.spyOn(talk, 'cheat')
+    const other = g.entities.spawn({ transform: { ...playerOf(g).transform! } })
+    talk.begin(other)
+    frames(g, 0.2, system)
+    talk.end()
+    g.entities.despawn(other)
+    expect(cheat).not.toHaveBeenCalled()
+    cheat.mockRestore()
   })
 
   it('has one look, at the desk and in the portrait on its pages', () => {

@@ -155,7 +155,7 @@ export function keepSeat(api: PluginApi, who: string, look: SeatLook, prop?: Pro
       // (a talk turns people about whole: one stays in the chair, which goes so far)
       const most = (look.turn * Math.PI) / 180
       let want = looking ? turnTo(seat, visitor, most) : seat.rotY
-      if (talking && talk) want = seat.rotY + Math.max(-most, Math.min(most, around(talk.cheat(want) - seat.rotY)))
+      if (talk?.with(e)) want = seat.rotY + Math.max(-most, Math.min(most, around(talk.cheat(want) - seat.rotY)))
       yaw += around(want - yaw) * (1 - Math.exp(-look.turnSpeed * dt))
       e.transform.rotY = yaw
       e.transform.x = seat.x

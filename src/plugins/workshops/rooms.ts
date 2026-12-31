@@ -291,7 +291,8 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     doing.working = !talking && !delta && position.x === workX()
     doing.facing = dir ? (dir * Math.PI) / 2 : near ? Math.atan2(dx, dz) : at.x === 5 ? -Math.PI / 2 : at.x === WORK_END ? Math.PI / 2 : 0
     m.update(dt, doing)
-    if (!talking) showAll(benches)
+    // (not before the camera has let go of them: till then it still cuts through what is nearest to it)
+    if (!talking && api.render.camera.shotWeight === 0) showAll(benches)
   }
   api.systems.add({
     id: 'workshopDoor',
