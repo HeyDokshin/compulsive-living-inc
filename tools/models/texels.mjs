@@ -195,6 +195,33 @@ export function unmix({ data }, places, mix) {
   }
 }
 
+/** From this share on (0…1) a smear of the paint is all repainted. */
+const REPAINTED = 0.5
+
+/**
+ * One paint turned into another inside a mark, its smears into its neighbours too (a shirt's colour that ran onto the
+ * trousers). The shading stays, and so do paints of another hue.
+ * @param {Picture} picture
+ * @param {any} places from `placesOf`
+ * @param {Mark & { first: any, second: any }} change the paint there is, and the one it becomes
+ */
+export function repaint({ data }, places, change) {
+  const { first, second } = change
+  const to = /** @type {any} */ (hue(second[0], second[1], second[2]))
+  const way = hue(first[0], first[1], first[2]).map((v, k) => v - to[k])
+  const long = way.reduce((sum, v) => sum + v * v, 0)
+  const [was, is] = [first, second].map((c) => c[0] + c[1] + c[2])
+  for (let i = 0; i * 3 < places.length; i++) {
+    if (!(offMark(change, places[i * 3], places[i * 3 + 1], places[i * 3 + 2]) < 1)) continue
+    const [r, g, b] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]]
+    const share = Math.min(1, hue(r, g, b).reduce((sum, v, k) => sum + (v - to[k]) * /** @type {any} */ (way)[k], 0) / long)
+    if (share <= OWN_PLAY) continue
+    const much = Math.min(1, (share - OWN_PLAY) / (REPAINTED - OWN_PLAY))
+    const light = (r + g + b) / (is + (was - is) * share)
+    for (let k = 0; k < 3; k++) data[i * 4 + k] += (second[k] * light - data[i * 4 + k]) * much
+  }
+}
+
 /**
  * Slopes of a relief that face into the body: nothing really does, so they are laid flat.
  * @param {Picture} relief
