@@ -94,6 +94,12 @@ describe('what one wears', () => {
     expect(triangles).toBeLessThan(5000)
   })
 
+  // (the chest is 2 voxels before the middle, `content/worn`: what reaches farther stands in the air before it)
+  it.each([...WORN.bag, ...WORN.back])('lies on the chest: %s', (id) => {
+    const { sdf, palette } = modelsOf('worn').find((m) => m.id === id)!
+    expect(buildSdfGeometry(sdf!, palette, [0, 0, 0]).max[2]).toBeLessThan(2.4)
+  })
+
   it('fits all one can be, but where a thing of their own is in the file or their shape is not made for it', () => {
     expect(
       cast

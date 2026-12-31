@@ -16,7 +16,7 @@
     ],
     attachment: [
       { slot: 'wrap', bone: 'spine003', at: [0, 1.1, 0.04], scale: [0.135, 0.112, 0.135], turn: [8, 0, 0] },
-      { slot: 'hat', bone: 'spine005', at: [0, 1.71, 0.11], scale: [0.088, 0.085, 0.092], turn: [-6, 0, 0] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.69, 0.11], scale: [0.109, 0.108, 0.1], turn: [-6, 0, 0] },
       { slot: 'glasses', bone: 'spine005', at: [0, 1.436, 0.436], scale: [0.087, 0.087, 0.087] },
       { slot: 'neck', bone: 'spine003', at: [0, 1.1, 0.04], scale: [0.135, 0.112, 0.135], turn: [8, 0, 0] },
       { slot: 'ears', bone: 'spine005', at: [0, 1.64, 0.12], scale: [0.085, 0.085, 0.085] },
