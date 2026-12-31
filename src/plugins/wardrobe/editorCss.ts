@@ -62,6 +62,11 @@ p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
   .cl-atelier .cl-pic-name { font-size: 12px; }
   .cl-atelier-foot { padding: 5px 8px; margin: 0 2px 2px; border-radius: 20px; }
   .cl-atelier-foot > .cl-input { padding: 7px 14px; }
+  p.cl-atelier-foot { font-size: 13px; }
+  /* (the outfits kept: no room for all of it at once, so the whole page is scrolled; a thing being dyed: its sliders come before what else there is) */
+  .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) { overflow: auto; }
+  .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) > .cl-scroll { flex: none; overflow: visible; }
+  .cl-atelier .cl-frame-in:has(> .cl-scroll > .cl-own:only-child) > .cl-modes { display: none; }
   .cl-atelier-tabs > .cl-tool { width: 36px; height: 36px; }
   .cl-own { gap: 5px; padding: 8px 12px; }
   .cl-atelier-foot > .cl-dabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px; }

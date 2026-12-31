@@ -82,7 +82,7 @@ export function Kept({ desk }: { desk: Desk }) {
         </p>
       </ui.Scroll>
       {chosen && mode === 'wear' && (
-        <label class="cl-atelier-foot">
+        <label class="cl-atelier-foot cl-kept-name">
           <b>{t('Имя образа')}</b>
           <input
             class="cl-input"
