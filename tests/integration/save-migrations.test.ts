@@ -180,12 +180,14 @@ describe('saves of older versions', () => {
       { components: { uid: 1, model: { ...rig, head: 'player:sailor' } }, versions: { model: 3 } },
       { components: { uid: 2, model: { ...rig, ...own } }, versions: { model: 4 } },
       { components: { uid: 3, model: { ...rig, build: { height: null, head: 1.05 }, marks: 'core:heart' } }, versions: { model: 4 } },
+      { components: { uid: 4, model: { ...rig, face: { eyes: null, browTilt: 0.5 } } }, versions: { model: 4 } },
     ]
     expect(restoreEntities(saved as never, defs)).toEqual([])
-    const [old, built, spoilt] = JSON.parse(JSON.stringify(defs.world.entities.map((e) => e.model!))) as object[]
+    const [old, built, spoilt, blind] = JSON.parse(JSON.stringify(defs.world.entities.map((e) => e.model!))) as object[]
     expect(old).toEqual({ ...rig, head: 'player:sailor' })
     expect(built).toEqual({ ...rig, ...own })
     expect(spoilt).toEqual({ ...rig, build: { head: 1.05 } })
+    expect(blind).toEqual({ ...rig, face: { browTilt: 0.5 } })
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {

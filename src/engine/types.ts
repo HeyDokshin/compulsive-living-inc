@@ -39,6 +39,10 @@ export type Transform = z.infer<typeof TransformSchema>
 
 /** A number that need not be there; one spoilt in a save is not. */
 const Own = z.number().optional().catch(undefined)
+/** What a face says of itself, without what is spoilt in a save. */
+const OwnFace = z
+  .record(z.string(), z.union([z.string(), z.number(), z.boolean()]).optional().catch(undefined))
+  .transform((face) => Object.fromEntries(Object.entries(face).filter(([, value]) => value !== undefined)) as Record<string, string | number | boolean>)
 
 export const ModelSchema = z.object({
   /** box: colored cuboid · voxel: a model from the `models` registry · rig: an animatable `rigs` entry. */
@@ -79,7 +83,7 @@ export const ModelSchema = z.object({
    * of a skinned character's face: `eyes` (times their size), `lashes` (so many to an eye), `browThick`, `browArch` (times),
    * `browTilt` (−1…1), `browColor`.
    */
-  face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  face: OwnFace.optional().catch(undefined),
   /** Voxel models that just stand there (flowers, furniture): drawn together, with no `view` of their own. */
   instanced: z.boolean().optional(),
   /** A rare pattern over the model: a motif material (light = motif) in one color. */

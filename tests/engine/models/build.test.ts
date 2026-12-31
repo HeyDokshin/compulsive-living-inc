@@ -30,6 +30,9 @@ describe('what an entity says of its build', () => {
     const model = ModelSchema.parse({ skin: 'player:boy', build: { height: 'tall', head: 1.05 }, marks: [{ id: 'core:heart', strength: 'much' }] })
     expect(model).toMatchObject({ skin: 'player:boy', build: { head: 1.05 }, marks: [{ id: 'core:heart' }] })
     expect(ModelSchema.parse({ skin: 'player:boy', build: 3, marks: 'all' })).toMatchObject({ skin: 'player:boy', build: undefined, marks: undefined })
+    // (a NaN is written to a save as null)
+    expect(ModelSchema.parse({ skin: 'player:boy', face: { eyes: null, browColor: null, browTilt: 0.5 } }).face).toStrictEqual({ browTilt: 0.5 })
+    expect(ModelSchema.parse({ skin: 'player:boy', face: 'x' })).toMatchObject({ skin: 'player:boy', face: undefined })
   })
 })
 
