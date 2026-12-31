@@ -1,5 +1,5 @@
-/** What a garment is made of: its weave, its finish, the pattern on it. */
-import { dyePalette, t, ui, type Finish } from '@sdk'
+/** What a garment is made of: its weave, its finish, its colour, the pattern on it. */
+import { t, ui, type Finish } from '@sdk'
 
 const WEAVES = [
   { id: 'plain', name: 'Гладь' },
@@ -10,21 +10,25 @@ const WEAVES = [
 
 export function Fabric(props: {
   value: Finish | undefined
-  /** The colour it has now. */
-  color: string
+  /** The colours it can have: its own is the first. */
+  colors: readonly string[]
+  /** It is of no cloth: no weaves. */
+  hard?: boolean
   own: Parameters<typeof ui.FinishPicker>[0]['own']
-  /** Nothing: the cloth it came in. */
+  /** Nothing: as it was made. */
   onChange: (f?: Finish) => void
 }) {
-  const now: Finish = props.value ?? { quality: 'normal', color: props.color }
+  const now: Finish = props.value ?? { quality: 'normal', color: props.colors[0]! }
   const weave = (id: string) => props.onChange({ ...now, weave: id === 'plain' ? undefined : (id as Finish['weave']) })
   return (
     <>
-      <ui.Modes label={t('Плетение')} items={WEAVES.map((w) => ({ id: w.id, label: t(w.name) }))} value={now.weave ?? 'plain'} onPick={weave} />
-      <ui.FinishPicker colors={dyePalette} value={now} own={props.own} onChange={(next) => props.onChange({ ...next, weave: now.weave })} />
+      {!props.hard && (
+        <ui.Modes label={t('Плетение')} items={WEAVES.map((w) => ({ id: w.id, label: t(w.name) }))} value={now.weave ?? 'plain'} onPick={weave} />
+      )}
+      <ui.FinishPicker colors={props.colors} value={now} own={props.own} onChange={(next) => props.onChange({ ...next, weave: now.weave })} />
       <div>
         <ui.Button secondary disabled={!props.value} onClick={() => props.onChange()}>
-          {t('Исходная ткань')}
+          {t('Как было')}
         </ui.Button>
       </div>
     </>

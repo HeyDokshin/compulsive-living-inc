@@ -20,6 +20,7 @@ import { setupVisits } from './visit'
 
 registerStrings('en', {
   Да: 'Yes',
+  Нет: 'No',
   'Разговоры крупным планом': 'Talks close up',
   'Камера опускается к собеседникам и стоит на месте, по краям — полосы как в кино.':
     'The camera comes down to those who talk and keeps still, with bars along the edges as in a film.',

@@ -1111,16 +1111,7 @@ try {
           g.entities.spawn({
             name: opt.name,
             transform: { x, y, z: pz, rotY: 0 },
-            model: {
-              shape: 'rig',
-              ref: 'core:chibi',
-              palette: opt.palette,
-              parts: opt.parts,
-              face: opt.face,
-              size: [1, 1, 1],
-              color: '#fff',
-              anchor: 'bottom',
-            },
+            model: { shape: 'rig', ref: 'core:chibi', skin: opt.skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
             biped: { speed: 0 },
             blobShadow: { radius: 0.38, opacity: 0.34 },
           }),

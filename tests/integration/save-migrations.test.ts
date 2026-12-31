@@ -146,16 +146,90 @@ describe('saves of older versions', () => {
     const rig = { shape: 'rig', ref: 'core:chibi', size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
     const saved = [
       { ...rig, skin: 'villagers:rue', palette: { k: '#b63750' }, parts: { wrap: 'wardrobe:neck_scarf_cozy' } },
-      // the hero: what the atelier left on the rig underneath does not come out on the body
-      { ...rig, skin: 'player:boy', parts: { hat: 'wardrobe:hat_chef', wrap: 'none' } },
+      { ...rig, skin: 'villagers:zefirka', parts: { hat: 'wardrobe:hat_chef', wrap: 'none' } },
       { ...rig, parts: { hat: 'wardrobe:hat_chef' } },
     ]
     expect(restoreEntities(saved.map((model, i) => ({ components: { uid: i + 1, model } })) as never, defs)).toEqual([])
     const now = defs.world.entities.map((e) => e.model!)
     expect(now[0]).toEqual({ ...rig, skin: 'villagers:rue', palette: { k: '#b63750' }, parts: {}, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
-    expect(now[1]).toEqual({ ...rig, skin: 'player:boy', parts: { hat: 'wardrobe:hat_chef' } })
+    expect(now[1]).toEqual({ ...rig, skin: 'villagers:zefirka', parts: { hat: 'wardrobe:hat_chef' } })
     expect(now[2]).toEqual(saved[2])
-    expect(componentVersions(defs).model).toBe(2)
+    expect(componentVersions(defs).model).toBe(3)
+  })
+
+  describe('model: the hero', () => {
+    const rig = { shape: 'rig', ref: 'core:chibi', size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+    const cloth = (color: string, more = {}) => ({ quality: 'normal', color, ...more })
+    /** The hero of a save of that version, as he comes back. */
+    const back = (model: object, version = 2) => {
+      const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+      const saved = [{ components: { uid: 1, player: {}, model: { ...rig, ...model } } }]
+      expect(restoreEntities(saved as never, defs, { model: version })).toEqual([])
+      return defs.world.entities[0]!.model!
+    }
+
+    it('with a ready-made body looks as he did: no palette, cloth or part of the rig underneath comes out', () => {
+      const palette = { h: '#523426', s: '#fad6be', t: '#ff0000', p: '#7f5435', a: '#c8ab86', c: '#f6efe4' }
+      const old = { skin: 'player:professor', palette, clothing: { top: cloth('#00ff00') }, parts: { hat: 'wardrobe:hat_chef' }, face: { eyeColor: '#0000ff' } }
+      for (const version of [1, 2]) expect(back(old, version)).toEqual({ ...rig, skin: 'player:professor' })
+    })
+
+    it('put together from pieces gets the nearest body, with his colours, his cloths and what he wore', () => {
+      const old = {
+        skin: '',
+        palette: { h: '#f2cf7e', s: '#c48c6a', e: '#3f6fa8', t: '#d4653b', u: '#6b7e52', p: '#5c606b', o: '#c8504a', a: '#b8322c', c: '#f6efe4' },
+        parts: {
+          head: 'core:chibi_head_spiky',
+          hat: 'wardrobe:hat_postman',
+          glasses: 'wardrobe:glasses_round',
+          neck: 'wardrobe:neck_scarf_striped',
+          bag: 'none',
+          outer: 'none',
+        },
+        clothing: { top: cloth('#d4653b', { weave: 'rib' }), legL: cloth('#5c606b'), legR: cloth('#5c606b'), hat: cloth('#b8322c', { quality: 'mythical' }) },
+        face: { eyeSize: 0.6 },
+      }
+      expect(back(old)).toEqual({
+        ...rig,
+        skin: 'player:boy',
+        // (the coat he had not on stays off)
+        palette: { h: '#f2cf7e', s: '#c48c6a', e: '#3f6fa8', t: '#d4653b', p: '#5c606b', o: '#c8504a', H: '#b8322c' },
+        clothing: { t: cloth('#d4653b', { weave: 'rib' }), p: cloth('#5c606b'), hat: cloth('#b8322c', { quality: 'mythical' }) },
+        wear: { hat: 'worn:captain_cap', glasses: 'worn:round_glasses', wrap: 'wardrobe:neck_scarf_striped' },
+      })
+    })
+
+    it.each([
+      [{ head: 'core:chibi_head' }, 'player:boy'],
+      [{ head: 'core:chibi_head_beret' }, 'player:boy'],
+      [{ head: 'core:chibi_head_buns' }, 'player:curly'],
+      [{ head: 'core:chibi_head_curly' }, 'player:curly'],
+      [{ head: 'wardrobe:head_topbun' }, 'player:maggie'],
+      [{ head: 'core:chibi_head_long' }, 'player:maggie'],
+      [{ head: 'wardrobe:head_grandpa' }, 'player:professor'],
+      [{ head: 'core:chibi_head_curly', facial: 'wardrobe:facial_beard' }, 'player:sailor'],
+      [{ head: 'core:chibi_head', facial: 'wardrobe:facial_mustache' }, 'player:professor'],
+      [{}, 'player:boy'],
+    ])('%o has the hair of %s', (parts, skin) => expect(back({ skin: '', parts }).skin).toBe(skin))
+
+    it('from before there were ready-made bodies is one put together from pieces, the backpack of the rig on', () => {
+      const now = back({ palette: { h: '#2a2228', a: '#e58872' } }, 1)
+      expect(now).toMatchObject({ skin: 'player:boy', palette: { h: '#2a2228', B: '#e58872' }, wear: { bag: 'worn:backpack' } })
+    })
+
+    it('in what the workshops gave: a kerchief of its colour, for a scarf there is no room under', () => {
+      const parts = { top: 'workshops:cape', bag: 'none' }
+      expect(back({ skin: '', palette: { t: '#629895' }, parts })).toMatchObject({ palette: { t: '#629895', N: '#629895' }, wear: { neck: 'worn:kerchief' } })
+      expect(back({ skin: '', parts: { ...parts, neck: 'wardrobe:neck_scarf_cozy' } }).wear).toEqual({ wrap: 'wardrobe:neck_scarf_cozy' })
+    })
+
+    it('with buns: the overalls take the colour of the trousers, unless he had overalls on', () => {
+      const palette = { u: '#111111', p: '#222222', a: '#333333' }
+      const head = 'core:chibi_head_buns'
+      expect(back({ skin: '', palette, parts: { head, bag: 'none' } }).palette).toEqual({ u: '#222222', p: '#222222' })
+      const all = { head, bag: 'none', outer: 'wardrobe:outer_overalls', neck: 'wardrobe:neck_scarf_cozy' }
+      expect(back({ skin: '', palette, parts: all }).palette).toMatchObject({ u: '#111111', a: '#333333' })
+    })
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {

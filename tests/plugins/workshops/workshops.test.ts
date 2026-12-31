@@ -65,7 +65,6 @@ it('registers 30 distinct giftable pieces, models, translated lessons and recipe
     expect(parts?.length, b.tool).toBeGreaterThan(1)
     for (const part of parts!) expect(models.find((m) => m.id === part.model)?.layers, part.model).toBeDefined()
   }
-  for (const o of data('wardrobe.options')) expect(models.find((m) => m.id === o.parts.top)?.sdf).toBeDefined()
   for (const m of models) if (m.layers) expect(parseLayers(m.layers!, m.palette).voxels.some(Boolean)).toBe(true)
   expect(trades).toHaveLength(3)
   const base = content('items/items').entries as { id: string; tags?: string[] }[]

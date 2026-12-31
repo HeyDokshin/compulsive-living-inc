@@ -124,7 +124,7 @@ export function restoreEntities(saved: SavedEntity[], entities: Entities, versio
         const def = defs.get(name)
         if (!def) continue
         const from = written[name]!
-        if (from !== def.version) components[name] = migrateData(`Component "${name}"`, components[name], from, def.version, def.migrations)
+        if (from !== def.version) components[name] = migrateData(`Component "${name}"`, components[name], from, def.version, def.migrations, components)
       }
       entities.spawn(components as Entity)
     } catch (e) {

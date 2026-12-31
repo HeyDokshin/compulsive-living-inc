@@ -326,8 +326,6 @@ export const ModelDefSchema = z.looseObject({
           }),
         )
         .optional(),
-      /** The palettes of entities drawn with it are of the rig underneath, not dyes for it (old saves are full of them): it keeps its own colours. */
-      rigPalette: z.boolean().default(false),
       /**
        * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
        * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only

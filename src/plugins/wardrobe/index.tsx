@@ -1,12 +1,12 @@
 /**
  * The atelier: who you are on the island. A new island starts here, in a studio of its own (a
  * podium before a soft backdrop, `studio.ts`); later the same editor opens wherever you stand (C).
- * The camera comes in close (closer still for hair and face), the character turns on the podium
+ * The camera comes in close (closer still for what is on the head), the character turns on the podium
  * (dragging, the arrows, a stick) and answers every choice with a smile. The window: `editor.tsx`.
  *
  * Choices come from the `wardrobe:options` registry (content/wardrobe/wardrobe.options.json5), so
- * packs can add styles, swatches, faces and looks. The look lives in the player's `model` component
- * (`palette`, `parts`, `face`), so it is saved with the island automatically.
+ * packs can add bodies, colours and things to wear. The look lives in the player's `model` component
+ * (`skin`, `palette`, `clothing`, `wear`), so it is saved with the island automatically.
  */
 import { definePlugin, registerStrings, signal, t, z, type CameraShot } from '@sdk'
 import english from './atelier.en.json'
@@ -39,7 +39,7 @@ declare module '@sdk' {
 const Config = z.object({
   /** Blocks of height the close-up shows (the character is about 1.4 tall). */
   shotHeight: z.number().min(1).max(12).default(2.6).meta({ label: 'close-up height (blocks)', step: 0.1 }),
-  /** …and while hair or the face is chosen: so many blocks, around this height over the ground. */
+  /** …and while something of the head is chosen: so many blocks, around this height over the ground. */
   head: z
     .object({ blocks: z.number().min(0.5).max(12).default(1.7).meta({ step: 0.1 }), at: z.number().min(0).max(3).default(1).meta({ step: 0.05 }) })
     .default({ blocks: 1.7, at: 1 }),
@@ -59,6 +59,8 @@ const Config = z.object({
   turnStep: z.number().min(5).max(180).default(45).meta({ label: 'turn step (°)', step: 5 }),
   /** The right stick pushed all the way: degrees a second. */
   stickTurn: z.number().min(10).max(720).default(200).meta({ label: 'stick turn (°/s)', step: 10 }),
+  /** Somebody at random has a thing on in this share of the places for one (0…1). */
+  things: z.number().min(0).max(1).default(0.35).meta({ label: 'things at random', step: 0.05 }),
   dragTurn: z.number().min(0.05).max(2).default(0.5).meta({ label: 'drag turn (°/px)', step: 0.05 }),
   studio: z
     .object({
@@ -76,7 +78,7 @@ const LOW = 540
 
 export default definePlugin({
   id: 'wardrobe',
-  version: '0.2.0',
+  version: '0.3.0',
   description: 'Ателье: детальный редактор персонажа (новый остров — в студии, потом на C)',
   dependsOn: ['player'],
   optionalDependsOn: ['faces', 'patterns'],
@@ -134,7 +136,9 @@ export default definePlugin({
       align: 'right',
       closeOnBackdrop: false,
       closable: () => !creating.value,
-      component: () => <Editor api={api} creating={creating} near={near} turn={(by) => (turn += (by * cfg.turnStep * Math.PI) / 180)} finish={finish} />,
+      component: () => (
+        <Editor api={api} creating={creating} near={near} things={cfg.things} turn={(by) => (turn += (by * cfg.turnStep * Math.PI) / 180)} finish={finish} />
+      ),
     })
 
     // --- the close-up: the camera comes in, the character turns to it ---------------------------------
@@ -145,7 +149,7 @@ export default definePlugin({
     /** How far the character is turned from facing the camera (radians): wanted, and shown. */
     let turn = 0
     let shown = 0
-    /** The camera is at the head (hair and face are being chosen), and how far it has come there (0…1). */
+    /** The camera is at the head (something of it is being chosen), and how far it has come there (0…1). */
     const near = signal(false)
     let close = 0
     let yaw = STUDIO_YAW

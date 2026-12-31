@@ -13,6 +13,7 @@ const PUBLIC = [
   'FinishMaterials',
   'FinishSchema',
   'UI_PATTERNS',
+  'WEAR',
   'VIEW_MODES',
   'nextView',
   'PATTERN_GRID',

@@ -1,5 +1,5 @@
-// The player character: a chibi rig with walk animation (biped), a soft silhouette when hidden
-// behind terrain, and a round shadow. Recolor clothes with model.palette (keys = model palette chars).
+// The player character: a skinned body that walks (biped), a soft silhouette when hidden behind terrain, and a round
+// shadow. Its hair, skin and clothes are dyed by model.palette (the letters its model's surfaces name as `dye`).
 [
   {
     id: 'player:player',
@@ -9,9 +9,8 @@
       model: {
         shape: 'rig',
         ref: 'core:chibi',
-        // drawn as this skinned character; the rig's parts (the wardrobe's look) wait underneath
+        // drawn as this skinned character, in the colours of its file (the atelier gives others)
         skin: 'player:boy',
-        palette: { h: '#523426', s: '#fad6be', t: '#88bce8', p: '#7f5435', o: '#4e382e', a: '#c8ab86', c: '#f6efe4' },
       },
       silhouette: { color: '#fff6fb', opacity: 0.5 },
       blobShadow: { radius: 0.38, opacity: 0.34 },

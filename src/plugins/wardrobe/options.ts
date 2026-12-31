@@ -1,161 +1,96 @@
 /** What there is to choose from in the atelier: the entries of `wardrobe:options`, and how its pages lay them out. */
-import { z, type RegistryEntry } from '@sdk'
+import { WEAR, z, type ModelDef, type RegistryEntry, type WearSlot } from '@sdk'
 
-export type FaceStyle = Record<string, string | number | boolean>
+const Entry = { id: z.string(), tags: z.array(z.string()).optional() }
+export const OptionSchema = z.discriminatedUnion('kind', [
+  /** A ready-made body: a skinned model. */
+  z.looseObject({ ...Entry, kind: z.literal('look'), name: z.string(), skin: z.string() }),
+  /** A colour for a channel (`h` hair, `s` skin, `e` eyes, `t` `u` `p` `o` clothes, `a` a hat or a scarf of the body's own, and all that is put on). */
+  z.looseObject({ ...Entry, kind: z.literal('color'), channel: z.string(), color: z.string() }),
+  /** A thing put on, in its slot; without a model: nothing there. */
+  z.looseObject({
+    ...Entry,
+    kind: z.literal('thing'),
+    name: z.string(),
+    slot: z.enum(Object.keys(WEAR) as [WearSlot, ...WearSlot[]]),
+    model: z.string().optional(),
+  }),
+])
+export type WardrobeOption = RegistryEntry & z.infer<typeof OptionSchema>
+export type Look = Extract<WardrobeOption, { kind: 'look' }>
+export type Thing = Extract<WardrobeOption, { kind: 'thing' }>
 
-export interface WardrobeOption extends RegistryEntry {
-  kind: 'style' | 'color' | 'face' | 'look'
-  name?: string
-  /** style: rig part to swap and the model to put there (or `slot` + `parts` for multi-part garments) */
-  part?: string
-  model?: string
-  slot?: string
-  /** color: palette channel and value */
-  channel?: string
-  color?: string
-  /** face: which group (eyes, gap, brows, blush, mouth) and the face style it sets */
-  group?: string
-  style?: FaceStyle
-  /** look / multi-part style: parts to apply at once */
-  parts?: Record<string, string>
-  palette?: Record<string, string>
-  face?: FaceStyle
-  /** look: a skinned model worn instead of the rig; '' = the rig, dressed by its parts */
-  skin?: string
+/** Slots that are one place on the body: what is put on there takes the place of what was. */
+export const PLACES: ReadonlyArray<readonly WearSlot[]> = [['hat'], ['glasses'], ['wrap', 'neck'], ['bag']]
+export const placeOf = (slot: WearSlot) => PLACES.find((slots) => slots.includes(slot))!
+
+/** What a ready-made body lets one change. */
+export interface Body {
+  /** The colours of its file, by the channels that dye it. */
+  colors: Readonly<Record<string, string>>
+  /** Where things can be put on it (none where one of its own is in the file). */
+  slots: readonly string[]
 }
-
-const Face = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
-export const OptionSchema = z.looseObject({
-  id: z.string(),
-  tags: z.array(z.string()).optional(),
-  kind: z.enum(['style', 'color', 'face', 'look']),
-  name: z.string().optional(),
-  part: z.string().optional(),
-  model: z.string().optional(),
-  slot: z.string().optional(),
-  channel: z.string().optional(),
-  color: z.string().optional(),
-  group: z.string().optional(),
-  style: Face.optional(),
-  parts: z.record(z.string(), z.string()).optional(),
-  palette: z.record(z.string(), z.string()).optional(),
-  face: Face.optional(),
-  skin: z.string().optional(),
-})
-
-/** Palette channels, and what each colours. */
-export const CHANNELS: Record<string, string> = {
-  h: 'Цвет волос и бороды',
-  s: 'Кожа',
-  e: 'Цвет глаз',
-  t: 'Свитер / рубашка',
-  u: 'Пальто / фартук / комбинезон',
-  a: 'Шапка / шарф / сумка',
-  p: 'Брюки',
-  o: 'Обувь',
+export function bodyOf(def: ModelDef | undefined): Body {
+  const { surfaces = [], eyes, attachment = [] } = def?.skinned ?? {}
+  const colors: Record<string, string> = eyes?.drawn ? { e: eyes.color } : {}
+  for (const s of surfaces) if (s.dye) colors[s.dye] ??= s.color
+  return { colors, slots: attachment.map((fit) => fit.slot) }
 }
-export const SLOTS = ['hat', 'glasses', 'facial', 'top', 'outer', 'neck', 'bag', 'shoes']
-/** The rig's own parts, where nothing was chosen. */
-export const SLOT_DEFAULTS: Record<string, string> = {
-  head: 'core:chibi_head',
-  hat: 'none',
-  glasses: 'none',
-  facial: 'none',
-  top: 'core:chibi_top',
-  outer: 'none',
-  neck: 'none',
-  bag: 'core:chibi_backpack',
-  armL: 'core:chibi_arm',
-  armR: 'core:chibi_arm',
-  shoeL: 'core:chibi_shoes',
-  shoeR: 'core:chibi_shoes',
-}
-export const FACE_GROUPS = ['eyes', 'gap', 'brows', 'blush', 'mouth']
-/** What a face looks like when the character hasn't chosen (the head's own style). */
-export const FACE_DEFAULTS: FaceStyle = { eyeSize: 0.8, lids: 0, eyeGap: 1.5, brows: true, blush: '#ff98ad', mouthWide: 1 }
-
-/** Which garment of `clothing` a dyed channel colours too. */
-export const GARMENTS: ReadonlyArray<{ channel: string; parts: readonly string[] }> = [
-  { channel: 't', parts: ['top'] },
-  { channel: 'u', parts: ['outer'] },
-  { channel: 'p', parts: ['legL', 'legR'] },
-  { channel: 'o', parts: ['shoeL', 'shoeR'] },
-  { channel: 'a', parts: ['bag'] },
-  { channel: 'a', parts: ['neck'] },
-  { channel: 'a', parts: ['hat'] },
-  { channel: 'a', parts: ['glasses'] },
-]
 
 /** What a picture of a choice shows of the character. */
-export type Shot = 'face' | 'features' | 'bust' | 'whole' | 'legs' | 'back'
+export type Shot = 'face' | 'bust' | 'whole' | 'back'
 
-/** A list on a page: a slot of the rig, a group of the face, or a colour shown on the character. */
-interface Rack {
-  slot?: string
-  group?: string
-  tint?: string
-  of: Shot
-  /** Its own name, when there are several on the page. */
-  name?: string
-}
 export interface Section {
   id: string
   name: string
-  racks: Rack[]
-  /** The colour chosen under it. */
-  color?: string
-  /** What of the clothes can be woven and finished another way. */
-  fabric?: readonly string[]
+  /** What it dyes: a channel of the body… */
+  channel?: string
+  /** …or what is put on in these slots, chosen by pictures. */
+  slots?: readonly WearSlot[]
+  of?: Shot
+  /** Not of cloth: only coloured. */
+  hard?: boolean
+  /** The camera looks at the head. */
+  near?: boolean
 }
 
-export type Page = 'me' | 'hair' | 'face' | 'clothes'
-export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: Section[] }> = [
+export type Page = 'me' | 'face' | 'clothes' | 'things'
+/** `together`: its sections stand under one another, not one at a time. */
+export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: readonly Section[]; together?: boolean }> = [
   { id: 'me', name: 'Облик', sections: [] },
-  {
-    id: 'hair',
-    name: 'Причёска',
-    sections: [
-      { id: 'head', name: 'Стрижка', racks: [{ slot: 'head', of: 'face' }], color: 'h' },
-      { id: 'hat', name: 'Головной убор', racks: [{ slot: 'hat', of: 'face' }], color: 'a', fabric: ['hat'] },
-      { id: 'facial', name: 'Усы и борода', racks: [{ slot: 'facial', of: 'face' }], color: 'h' },
-    ],
-  },
   {
     id: 'face',
     name: 'Лицо',
+    together: true,
     sections: [
-      {
-        id: 'eyes',
-        name: 'Глаза',
-        racks: [
-          { group: 'eyes', of: 'features' },
-          { group: 'gap', of: 'features', name: 'Посадка глаз' },
-        ],
-        color: 'e',
-      },
-      {
-        id: 'features',
-        name: 'Черты',
-        racks: [
-          { group: 'mouth', of: 'features', name: 'Улыбка' },
-          { group: 'brows', of: 'features', name: 'Брови' },
-          { group: 'blush', of: 'features', name: 'Румянец' },
-        ],
-      },
-      { id: 'glasses', name: 'Очки', racks: [{ slot: 'glasses', of: 'face' }], color: 'a', fabric: ['glasses'] },
-      { id: 'skin', name: 'Кожа', racks: [{ tint: 's', of: 'face' }] },
+      { id: 'hair', name: 'Волосы', channel: 'h', hard: true, near: true },
+      { id: 'skin', name: 'Кожа', channel: 's', hard: true, near: true },
+      { id: 'eyes', name: 'Глаза', channel: 'e', hard: true, near: true },
     ],
   },
   {
     id: 'clothes',
     name: 'Одежда',
     sections: [
-      { id: 'top', name: 'Верх', racks: [{ slot: 'top', of: 'bust' }], color: 't', fabric: ['top'] },
-      { id: 'outer', name: 'Пальто', racks: [{ slot: 'outer', of: 'bust' }], color: 'u', fabric: ['outer'] },
-      { id: 'neck', name: 'Шарф', racks: [{ slot: 'neck', of: 'bust' }], color: 'a', fabric: ['neck'] },
-      { id: 'bag', name: 'Сумка', racks: [{ slot: 'bag', of: 'back' }], color: 'a', fabric: ['bag'] },
-      { id: 'legs', name: 'Брюки', racks: [{ tint: 'p', of: 'legs' }], fabric: ['legL', 'legR'] },
-      { id: 'shoes', name: 'Обувь', racks: [{ slot: 'shoes', of: 'legs' }], color: 'o', fabric: ['shoeL', 'shoeR'] },
+      { id: 'top', name: 'Рубашка', channel: 't' },
+      { id: 'outer', name: 'Верх', channel: 'u' },
+      { id: 'legs', name: 'Брюки', channel: 'p' },
+      { id: 'shoes', name: 'Обувь', channel: 'o' },
+      { id: 'own', name: 'Аксессуар', channel: 'a' },
+    ],
+  },
+  {
+    id: 'things',
+    name: 'Вещи',
+    sections: [
+      { id: 'hat', name: 'Головной убор', slots: placeOf('hat'), of: 'face', near: true },
+      { id: 'glasses', name: 'Очки', slots: placeOf('glasses'), of: 'face', hard: true, near: true },
+      { id: 'neck', name: 'На шее', slots: placeOf('neck'), of: 'bust' },
+      { id: 'bag', name: 'Сумка', slots: placeOf('bag'), of: 'back' },
     ],
   },
 ]
+/** What of a page this body has. */
+export const sectionsOf = (page: Page, body: Body): Section[] =>
+  PAGES.find((p) => p.id === page)!.sections.filter((s) => (s.channel ? s.channel in body.colors : s.slots!.some((slot) => body.slots.includes(slot))))

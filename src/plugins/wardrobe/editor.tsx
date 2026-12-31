@@ -3,9 +3,9 @@
  * at once; what was changed can be taken back.
  */
 import { t, ui, useRef, useState, type PluginApi, type Signal } from '@sdk'
-import { anyone, changeOf, pieces, wear, worn, type Change, type Model } from './dress'
+import { anyone, changeOf, finish as finished, finishOf, slotDyed, wear, worn, type Change, type Dyed, type Model } from './dress'
 import { Fabric } from './fabric'
-import { CHANNELS, PAGES, type Page, type Section, type Shot, type WardrobeOption } from './options'
+import { bodyOf, PAGES, sectionsOf, type Look, type Page, type Section, type Shot, type Thing } from './options'
 import { dressed } from './player'
 
 /** So many changes can be taken back. */
@@ -18,7 +18,7 @@ const CSS = `
 .cl-atelier .cl-frame-in { gap: 0; }
 .cl-atelier .cl-scroll { flex: 1; margin: 0; padding: 12px 12px 16px; gap: 14px; }
 .cl-atelier .cl-modes { flex: none; margin: 10px 10px 0; }
-/* (on a small screen too the pictures alone are scrolled: the colours stay under them) */
+/* (on a small screen too the choices alone are scrolled: what to change stays over them, the colours of a thing under them) */
 .cl-atelier > .cl-frame > .cl-frame-in { overflow: hidden; }
 .cl-atelier > .cl-frame > .cl-frame-in > .cl-scroll { flex: 1; overflow: auto; }
 .cl-atelier .cl-scroll .cl-modes { margin: 0; }
@@ -34,7 +34,7 @@ const CSS = `
   .cl-atelier .cl-modes { margin: 6px 6px 0; }
   .cl-atelier .cl-modes button { padding: 8px 12px; font-size: 14px; }
   .cl-atelier .cl-modes, .cl-atelier-colors .cl-dabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .cl-atelier .cl-modes button, .cl-atelier .cl-dab { flex: none; }
+  .cl-atelier .cl-modes button, .cl-atelier-colors .cl-dab { flex: none; }
   .cl-atelier-colors { padding: 0 10px 0 0; margin: 0 4px 4px; }
   .cl-atelier-colors > .cl-dabs { padding: 8px 10px; }
   .cl-atelier-colors > b { padding: 14px; }
@@ -55,7 +55,7 @@ const CSS = `
   .cl-atelier .cl-pic-name { font-size: 12px; }
   .cl-atelier-colors { padding: 5px 8px; margin: 0 2px 2px; border-radius: 20px; }
   .cl-atelier-colors > .cl-dabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px; }
-  .cl-atelier .cl-dab { flex: none; width: 36px; height: 36px; }
+  .cl-atelier-colors .cl-dab { flex: none; width: 36px; height: 36px; }
 }
 `
 
@@ -66,17 +66,21 @@ export interface EditorProps {
   turn: (by: -1 | 1) => void
   /** Whether the camera looks at the head. */
   near: Signal<boolean>
+  /** How often somebody at random has a thing on, for each place (0…1). */
+  things: number
   finish: () => void
 }
 
-export function Editor({ api, creating, turn, near, finish }: EditorProps) {
+export function Editor({ api, creating, turn, near, things, finish }: EditorProps) {
   const [, redraw] = useState(0)
   const [page, setPage] = useState<Page>('me')
   const [places, setPlaces] = useState<Partial<Record<Page, string>>>({})
+  /** The cloth of the thing that is on is being chosen, not the thing. */
   const [weaving, setWeaving] = useState(false)
   const past = useRef<Model[]>([])
   const me = dressed(api)
   const options = api.registry('wardrobe:options').all()
+  const models = api.registry('models')
 
   const put = (model: Model, big: boolean) => {
     if (!me) return
@@ -87,41 +91,92 @@ export function Editor({ api, creating, turn, near, finish }: EditorProps) {
     if (big && me.biped && !me.biped.action) me.biped.action = { name: 'cheer', t: 0 }
     redraw((n) => n + 1)
   }
-  const apply = (change: Change, from: Model, big = false) => {
+  const apply = (change: Change, big = false) => {
     past.current.push(me!.model!)
     if (past.current.length > BACK) past.current.shift()
-    put(wear(from, change), big)
+    put(wear(me!.model!, change), big)
   }
   ui.useActions([
     { button: 'pad', label: t('Повернуть'), turn: (dir) => (dir === 'left' || dir === 'up' ? turn(-1) : turn(1)) },
-    { button: 'y', key: 'KeyR', icon: 'dice', label: t('Случайно'), run: () => me?.model && apply(anyone(options, api.random), me.model, true) },
+    {
+      button: 'y',
+      key: 'KeyR',
+      icon: 'dice',
+      label: t('Случайно'),
+      run: () =>
+        me?.model &&
+        apply(
+          anyone(options, (skin) => bodyOf(models.get(skin)), api.random, things),
+          true,
+        ),
+    },
     past.current.length > 0 && { button: 'x', key: 'KeyZ', icon: 'turnLeft', label: t('Отменить'), run: () => put(past.current.pop()!, false) },
     creating.value && { button: 'start', key: 'KeyC', label: t('Это я!'), run: finish },
   ])
   if (!me?.model) return <p>{t('Персонаж не найден.')}</p>
   const now = me.model
-  // (choosing a piece of a ready-made body puts the character together from pieces first)
-  const apart = pieces(now, options)
-  const picture = (model: Model, of: Shot) => <ui.AsyncIcon src={api.ui.portrait(model, { px: 180, of })} size={180} />
+  const body = bodyOf(models.get(now.skin ?? ''))
 
-  const sections = PAGES.find((p) => p.id === page)!.sections
+  const { together } = PAGES.find((p) => p.id === page)!
+  const sections = sectionsOf(page, body)
   const section = sections.find((s) => s.id === places[page]) ?? sections[0]
-  const open = (id: Page) => {
+  const open = (id: Page, at = places[id]) => {
     setPage(id)
     setWeaving(false)
-    near.value = id === 'hair' || id === 'face'
+    setPlaces({ ...places, [id]: at })
+    const shown = sectionsOf(id, body)
+    near.value = !!(shown.find((s) => s.id === at) ?? shown[0])?.near
   }
-  const tile = (o: WardrobeOption, from: Model, of: Shot) => (
+  const tile = (o: Look | Thing, of: Shot) => (
     <ui.Pick
       key={o.id}
-      picture={picture(wear(from, changeOf(o)), of)}
-      name={o.name ? t(o.name) : `${t(CHANNELS[o.channel!]!)}: ${o.color}`}
-      quiet={!o.name}
+      picture={<ui.AsyncIcon src={api.ui.portrait(wear(now, changeOf(o)), { px: 180, of })} size={180} />}
+      name={t(o.name)}
       tall={of === 'whole'}
-      taken={worn(from, o)}
-      onTake={() => apply(changeOf(o), from, of === 'whole')}
+      taken={worn(now, o)}
+      onTake={() => apply(changeOf(o), of === 'whole')}
     />
   )
+  /** The colours a section offers: its own, then those of the content. */
+  const colorsOf = (d: Dyed, channel: string) => [
+    d.own,
+    ...options.flatMap((o) => (o.kind === 'color' && o.channel === channel && o.color.toLowerCase() !== d.own.toLowerCase() ? [o.color] : [])),
+  ]
+  const cloth = (s: Section, d: Dyed, channel: string) => (
+    <Fabric
+      value={finishOf(now, d)}
+      colors={colorsOf(d, channel)}
+      hard={s.hard}
+      own={api.services.find('patterns:saved')?.saved.value}
+      onChange={(f) => apply(finished(d, f))}
+    />
+  )
+  const dyeing = (s: Section) => {
+    const d = { color: s.channel!, cloth: s.channel!, own: body.colors[s.channel!]! }
+    if (!together) return cloth(s, d, s.channel!)
+    return [
+      <h3 key={s.name}>{t(s.name)}</h3>,
+      <ui.Dabs
+        key={s.id}
+        label={t(s.name)}
+        colors={colorsOf(d, s.channel!).map((color) => ({ color, name: color }))}
+        value={now.palette?.[d.color] ?? d.own}
+        onTake={(color) => apply(finished(d, { quality: 'normal', color }))}
+      />,
+    ]
+  }
+  // the thing that is on in this section
+  const slot = section?.slots?.find((one) => now.wear?.[one])
+  const own = slot && models.get(now.wear![slot]!)?.palette?.[slotDyed(slot, '').color]
+  const thing = slot && own ? slotDyed(slot, own) : null
+  const putOn = (s: Section) =>
+    weaving && thing ? (
+      cloth(s, thing, 'a')
+    ) : (
+      <ui.Picks label={t(s.name)}>
+        {options.flatMap((o) => (o.kind === 'thing' && s.slots!.includes(o.slot) && (!o.model || body.slots.includes(o.slot)) ? [tile(o, s.of!)] : []))}
+      </ui.Picks>
+    )
   return (
     <div class="cl-atelier cl-column">
       <style>{CSS}</style>
@@ -146,92 +201,43 @@ export function Editor({ api, creating, turn, near, finish }: EditorProps) {
         </label>
       )}
       <ui.Frame>
-        {section ? (
-          <>
-            <ui.Modes
-              label={t('Что менять')}
-              items={sections.map((s) => ({ id: s.id, label: t(s.name) }))}
-              value={section.id}
-              onPick={(id) => {
-                setPlaces({ ...places, [page]: id })
-                setWeaving(false)
-              }}
-            />
-            <ui.Scroll key={section.id + weaving}>
-              {weaving && section.fabric ? (
-                <Fabric
-                  value={now.clothing?.[section.fabric[0]!]}
-                  color={apart.palette?.[section.color ?? 'p'] ?? '#ffffff'}
-                  own={api.services.find('patterns:saved')?.saved.value}
-                  onChange={(f) => {
-                    const clothing = { ...apart.clothing }
-                    for (const part of section.fabric!) {
-                      if (f) clothing[part] = f
-                      else delete clothing[part]
-                    }
-                    apply({ clothing }, apart)
-                  }}
-                />
-              ) : (
-                section.racks.map((r) => [
-                  r.name && <h3 key={r.name}>{t(r.name)}</h3>,
-                  <ui.Picks key={r.slot ?? r.group ?? r.tint} label={t(r.name ?? section.name)} width={r.of === 'features' ? 104 : 118}>
-                    {options.filter((o) => on(o, r)).map((o) => tile(o, apart, r.of))}
-                  </ui.Picks>,
-                ])
-              )}
-            </ui.Scroll>
-            <Colors
-              api={api}
-              section={section}
-              model={apart}
-              weaving={weaving}
-              onWeave={() => setWeaving(!weaving)}
-              onColor={(change) => apply(change, apart)}
-            />
-          </>
-        ) : (
-          <ui.Scroll>
+        {section && !together && (
+          <ui.Modes label={t('Что менять')} items={sections.map((s) => ({ id: s.id, label: t(s.name) }))} value={section.id} onPick={(id) => open(page, id)} />
+        )}
+        <ui.Scroll key={page + (together ? '' : section?.id) + weaving}>
+          {together ? (
+            sections.map(dyeing)
+          ) : section ? (
+            section.slots ? (
+              putOn(section)
+            ) : (
+              dyeing(section)
+            )
+          ) : (
             <ui.Picks label={t('Готовые образы')} width={150}>
-              {options.filter((o) => o.kind === 'look').map((o) => tile(o, now, 'whole'))}
+              {options.flatMap((o) => (o.kind === 'look' ? [tile(o, 'whole')] : []))}
             </ui.Picks>
-          </ui.Scroll>
+          )}
+        </ui.Scroll>
+        {thing && (
+          <div class="cl-atelier-colors">
+            {weaving ? (
+              <b>{t(section!.name)}</b>
+            ) : (
+              <ui.Dabs
+                label={t(section!.name)}
+                colors={colorsOf(thing, 'a').map((color) => ({ color, name: color }))}
+                value={finishOf(now, thing)?.color ?? thing.own}
+                onTake={(color) => apply(finished(thing, { ...(finishOf(now, thing) ?? { quality: 'normal' }), color }))}
+              />
+            )}
+            <ui.Button secondary={!weaving} onClick={() => setWeaving(!weaving)}>
+              <ui.Icon name="thread" size={20} />
+              {t('Ткань')}
+            </ui.Button>
+          </div>
         )}
       </ui.Frame>
-    </div>
-  )
-}
-
-const on = (o: WardrobeOption, r: Section['racks'][number]) =>
-  r.slot ? o.kind === 'style' && (o.slot ?? o.part) === r.slot : r.group ? o.kind === 'face' && o.group === r.group : o.kind === 'color' && o.channel === r.tint
-
-/** Under the pictures: the colours of what is chosen, and the way to its cloth. */
-function Colors(props: { api: PluginApi; section: Section; model: Model; weaving: boolean; onWeave: () => void; onColor: (change: Change) => void }) {
-  const { api, section, model, weaving } = props
-  const { color: channel, fabric } = section
-  if (!channel && !fabric) return null
-  const colors = api
-    .registry('wardrobe:options')
-    .all()
-    .filter((o) => channel && o.kind === 'color' && o.channel === channel)
-  return (
-    <div class="cl-atelier-colors">
-      {channel && !weaving ? (
-        <ui.Dabs
-          label={t(CHANNELS[channel]!)}
-          colors={colors.map((o) => ({ color: o.color!, name: t(o.name ?? o.color!) }))}
-          value={model.palette?.[channel]}
-          onTake={(color) => props.onColor({ palette: { [channel]: color } })}
-        />
-      ) : (
-        <b>{t(section.name)}</b>
-      )}
-      {fabric && (
-        <ui.Button secondary={!weaving} onClick={props.onWeave}>
-          <ui.Icon name="thread" size={20} />
-          {t('Ткань')}
-        </ui.Button>
-      )}
     </div>
   )
 }

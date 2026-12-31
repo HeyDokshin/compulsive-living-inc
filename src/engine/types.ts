@@ -23,6 +23,7 @@ import type { OptionDef } from './session/options'
 import type { GameDate, Season } from './time/calendar'
 import type { LightState } from './render/dayCycle'
 import type { VoxelHit } from './world/pick'
+import { heroBody } from './save/heroBody'
 import type { Migrations } from './save/versions'
 import type { InteractionContext, InteractionDef } from './interact/Interactions'
 
@@ -82,6 +83,8 @@ export const MODEL_MIGRATIONS: Migrations = {
     const { wrap, ...parts } = model.parts
     return { ...model, parts, ...(wrap === 'none' ? {} : { wear: { wrap } }) }
   },
+  // the hero put together from pieces gets a ready-made body, and the ready-made ones can be dyed
+  2: (old, beside) => (beside?.player ? heroBody(old as ModelSpec) : old),
 }
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })

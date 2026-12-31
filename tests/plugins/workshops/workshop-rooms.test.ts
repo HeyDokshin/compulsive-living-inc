@@ -11,7 +11,6 @@ import { config } from '../../../src/plugins/workshops'
 import { hall, installRooms, layout, visit } from '../../../src/plugins/workshops/rooms'
 import { albumSchema, display, record, tradeSchema, nextLesson } from '../../../src/plugins/workshops/progress'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
-import { sdfToVoxelModel } from '../../../src/engine/models/sdfBody'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
 const uniforms = createSceneUniforms()
@@ -33,16 +32,6 @@ it('unlocks every class without orders and counts distinct works only', () => {
     expect(known.size).toBeGreaterThan(0)
     expect([...known].sort()).toEqual([...b.recipes].sort())
     expect(a.orders).toEqual([])
-  }
-})
-it('builds all three new garment meshes from their SDF definitions', () => {
-  const defs = ModelDefSchema.array().parse(file('models'))
-  const options = file('wardrobe.options')
-  expect(options).toHaveLength(3)
-  for (const o of options) {
-    const d = defs.find((x) => x.id === o.parts.top)!
-    const model = sdfToVoxelModel(d.sdf!, d.palette)
-    expect(model.voxels.some(Boolean)).toBe(true)
   }
 })
 it('builds walkable workshops with the right speaker, a reachable exit and 30 museum exhibits after reload', () => {

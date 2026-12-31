@@ -76,20 +76,8 @@ describe('models and materials', () => {
   for (const [, id] of all.matchAll(/['"`](#?[\w-]+:[\w./-]+)['"`]/g)) named.set(id!, (named.get(id!) ?? 0) + 1)
   const beginnings = [...new Set([...all.matchAll(/`([\w-]+:[\w./-]*)\$\{/g)].map((m) => m[1]!))]
 
-  /** Things to wear nobody wears yet: whoever is given one (a villager, the atelier) takes it off this list, and it goes with the last. */
-  const waiting = [
-    'worn:knit_cap',
-    'worn:captain_cap',
-    'worn:chef_hat',
-    'worn:headband',
-    'worn:beret',
-    'worn:round_glasses',
-    'worn:loupe',
-    'worn:bow',
-    'worn:kerchief',
-    'worn:backpack',
-    'worn:satchel',
-  ]
+  /** Pieces of the hero put together on the rig, which nobody is any more: they go with the rest of the voxel cast. */
+  const leaving = ['core:chibi_head_spiky', 'core:chibi_head_fringe', 'workshops:gilet']
 
   it.each(['models', 'materials'])('each of the %s is used', (registry) => {
     const entries = content
@@ -103,6 +91,6 @@ describe('models and materials', () => {
     const unused = entries.filter(
       ({ id, tags = [] }) => (named.get(id) ?? 0) < 2 && !tags.some((tag) => named.has(`#${tag}`)) && !beginnings.some((b) => id.startsWith(b)),
     )
-    expect(unused.map((e) => e.id)).toEqual(registry === 'models' ? waiting : [])
+    expect(unused.map((e) => e.id)).toEqual(registry === 'models' ? leaving : [])
   })
 })

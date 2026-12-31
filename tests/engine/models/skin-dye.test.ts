@@ -263,7 +263,7 @@ describe('the picture of a dyed one', () => {
     expect(pictureOf(view)).toBe(made[0]!.texture)
   })
 
-  it('comes with an entity’s palette and cloths, but not with one that is of the rig underneath', () => {
+  it('comes with an entity’s palette and cloths', () => {
     const asked = (skinned: Skinned) => {
       const { lib } = library(skinned)
       const create = vi.spyOn(lib.skinned, 'create')
@@ -280,7 +280,5 @@ describe('the picture of a dyed one', () => {
       return create.mock.calls[0]![1]!.dye
     }
     expect(asked(CAT)).toMatchObject({ palette: { s: '#ffffff' }, clothing: { t: { color: '#112233' } } })
-    expect(asked({ ...CAT, rigPalette: true })).toBeUndefined()
-    expect(real('player', 'player:boy').rigPalette).toBe(true)
   })
 })

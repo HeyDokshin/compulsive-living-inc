@@ -1,25 +1,23 @@
 /**
- * The atelier: who one is on the island. Four pages — the look, hair, face, clothes — each of sections of pictures
- * (a press puts it on) and dabs of colour; under the sheet: turn the character, somebody at random, take back.
+ * The atelier: who one is on the island. Four pages — the bodies and the things to wear in pictures (a press puts
+ * it on), the face and the clothes in colours and cloths; under the sheet: turn the character, somebody at random, take back.
  * While the character of a new island is being made the window cannot be closed and has no name field, and its last
  * action reads «Это я!».
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
 
-export type WardrobePage = 'Облик' | 'Причёска' | 'Лицо' | 'Одежда'
-export type WardrobeSection =
-  'Стрижка' | 'Головной убор' | 'Усы и борода' | 'Глаза' | 'Черты' | 'Очки' | 'Кожа' | 'Верх' | 'Пальто' | 'Шарф' | 'Сумка' | 'Брюки' | 'Обувь'
+export type WardrobePage = 'Облик' | 'Лицо' | 'Одежда' | 'Вещи'
+export type WardrobeSection = 'Рубашка' | 'Верх' | 'Брюки' | 'Обувь' | 'Аксессуар' | 'Головной убор' | 'Очки' | 'На шее' | 'Сумка'
 export type Weave = 'Гладь' | 'Рубчик' | 'Саржа' | 'Рогожка'
 
 export class WardrobeEditorPage extends WindowPage {
   readonly pages: Locator
   readonly meTab: Locator
-  readonly hairTab: Locator
   readonly faceTab: Locator
   readonly clothesTab: Locator
+  readonly thingsTab: Locator
   readonly nameInput: Locator
-  readonly clothButton: Locator
   readonly originalFabricButton: Locator
   readonly turnLeftButton: Locator
   readonly turnRightButton: Locator
@@ -31,12 +29,11 @@ export class WardrobeEditorPage extends WindowPage {
     super(page, 'wardrobe:editor', 'Ателье')
     this.pages = this.dialog.getByRole('tablist')
     this.meTab = this.pages.getByRole('tab', { name: 'Облик', exact: true })
-    this.hairTab = this.pages.getByRole('tab', { name: 'Причёска', exact: true })
     this.faceTab = this.pages.getByRole('tab', { name: 'Лицо', exact: true })
     this.clothesTab = this.pages.getByRole('tab', { name: 'Одежда', exact: true })
+    this.thingsTab = this.pages.getByRole('tab', { name: 'Вещи', exact: true })
     this.nameInput = this.dialog.getByRole('textbox', { name: 'Как тебя зовут?' })
-    this.clothButton = this.dialog.getByRole('button', { name: 'Ткань', exact: true })
-    this.originalFabricButton = this.dialog.getByRole('button', { name: 'Исходная ткань', exact: true })
+    this.originalFabricButton = this.dialog.getByRole('button', { name: 'Как было', exact: true })
     this.turnLeftButton = this.dialog.getByRole('button', { name: 'Повернуть −', exact: true })
     this.turnRightButton = this.dialog.getByRole('button', { name: 'Повернуть +', exact: true })
     this.randomizeButton = this.dialog.getByRole('button', { name: 'Случайно', exact: true })
@@ -48,12 +45,12 @@ export class WardrobeEditorPage extends WindowPage {
     return this.pages.getByRole('tab', { name, exact: true })
   }
 
-  /** A picture of the open section — a ready look, a hairstyle, a hat, a kind of eyes… — by its name. */
+  /** A picture of the open section — a body, a hat, a scarf… — by its name. */
   option(name: string): Locator {
     return this.dialog.getByRole('button', { name, exact: true })
   }
 
-  /** A color swatch, by what it colors and the color's name, e.g. `swatch('Кожа', …)`. */
+  /** A color of the face or of a thing put on, by what it colors and the color's name, e.g. `swatch('Кожа', …)`. */
   swatch(channel: string, color: string): Locator {
     return this.dialog.getByRole('button', { name: `${channel}: ${color}`, exact: true })
   }
@@ -84,9 +81,9 @@ export class WardrobeEditorPage extends WindowPage {
     await this.dialog.getByRole('button', { name, exact: true }).click()
   }
 
-  /** What the garment of the open section is made of. */
+  /** The cloth of the thing put on. */
   async openCloth(): Promise<void> {
-    await this.clothButton.click()
+    await this.dialog.getByRole('button', { name: 'Ткань', exact: true }).click()
   }
 
   async chooseWeave(weave: Weave): Promise<void> {

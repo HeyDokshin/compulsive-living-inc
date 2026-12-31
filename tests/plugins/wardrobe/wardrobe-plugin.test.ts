@@ -3,18 +3,16 @@
  * opens there by itself and can't be closed until "that's me", which saves, says the character is made and
  * steps out of the studio. The choices of content/wardrobe pass the plugin's own schema.
  */
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import wardrobe from '../../../src/plugins/wardrobe'
 import type { Entity } from '../../../src/sdk'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
+import { OPTIONS } from './choices'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Window = { id: string; closable(): boolean; component(): { props: { finish(): void } } }
 
-const OPTIONS = JSON5.parse(readFileSync(new URL('../../../content/wardrobe/wardrobe.options.json5', import.meta.url), 'utf8')) as Array<{ id: string }>
 const STUDIO = 'wardrobe:studio'
 
 afterEach(() => void vi.useRealTimers())
@@ -109,5 +107,7 @@ describe('wardrobe plugin', () => {
     for (const o of OPTIONS) options.register(o as never, 'test')
     expect(options.all()).toHaveLength(OPTIONS.length)
     expect(() => options.register({ id: 'test:bad', kind: 'hat' } as never, 'test')).toThrow(/invalid entry "test:bad": kind/)
+    // no body, no look: nobody is put together from pieces any more
+    expect(() => options.register({ id: 'test:own', kind: 'look', name: 'Свой стиль' } as never, 'test')).toThrow(/invalid entry "test:own": skin/)
   })
 })

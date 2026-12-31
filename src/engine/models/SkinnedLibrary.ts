@@ -151,11 +151,6 @@ export class SkinnedLibrary {
     }
   }
 
-  /** What of an entity's palette and cloths dyes this character: nothing, where they are the rig's underneath (`rigPalette`). */
-  dyeOf(id: string, { palette, clothing }: Dye): Dye | undefined {
-    return this.models.get(id)?.skinned?.rigPalette ? undefined : { palette, clothing }
-  }
-
   create(id: string, look: SkinnedLook = {}): Object3D {
     const group = new Group()
     group.name = id
