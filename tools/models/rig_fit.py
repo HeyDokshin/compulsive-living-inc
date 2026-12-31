@@ -24,6 +24,8 @@
 # through one of these boxes gets no lid: an apron that hangs free of the legs, where the lid would be seen from behind),
 # lining? (with `heal`: boxes over a hollow piece, a hat's crown, whose inner skin, all that looks down there, is taken out
 # first: where the outer skin has a hole the two are joined, and no lid would close it),
+# overArm? (with `heal`: boxes over what lies on the shoulders and is one skin with the sleeves, a hood: no arm moves it. No
+# box can tell the two apart where they touch, so it is the skin that lies in one whole, up to the fold where the sleeve begins),
 # part? (with `skirt`: half the breadth over which its hem passes from one leg to the other, or it breaks in the middle) }
 # Afterwards run tools/models/close_seams.mjs on the full file: the importer splits the mesh along the picture's seams and
 # DECIMATE below thins each side on its own, which leaves holes between them (not with `remesh`: that skin is closed).
@@ -47,6 +49,8 @@ C = json.load(open(table))[name]
 hip, neck, arm_z, arm_y = C['hip'], C['neck'], C['armZ'], C['armY']
 sx, wx, leg = C['shoulder'], C['wrist'], C['leg']
 ar = C['armR']
+# where the skin turns in by more than this there is a fold (`overArm`)
+FOLD = math.radians(40)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -299,6 +303,31 @@ def pieces_in(boxes):
     return found
 
 
+def over_arms(boxes):
+    """The vertices of all skin that lies whole in one of the boxes, where a skin also ends at a fold (a hood's edge on a sleeve)."""
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    left, found = set(bm.faces), set()
+    while left:
+        skin, near = [], [left.pop()]
+        while near:
+            f = near.pop()
+            skin.append(f)
+            for e in f.edges:
+                # (below zero: folded in)
+                if e.is_manifold and e.calc_face_angle_signed() > -FOLD:
+                    beyond = [g for g in e.link_faces if g in left]
+                    left.difference_update(beyond)
+                    near += beyond
+        mine = {v for f in skin for v in f.verts}
+        if any(all(lo <= at <= hi for v in mine for at, lo, hi in zip(v.co, box[0::2], box[1::2])) for box in boxes):
+            print('over the arms', len(mine))
+            found |= {v.index for v in mine}
+    bm.free()
+    assert found, 'nothing lies over the arms'
+    return sorted(found)
+
+
 if C.get('drop'):
     gone = {i for mine in pieces_in([['dropped', *box] for box in C['drop']]) for i in mine}
     bm = bmesh.new()
@@ -309,6 +338,9 @@ if C.get('drop'):
 if C.get('pieces'):
     for i, mine in enumerate(pieces_in(C['pieces'])):
         body.vertex_groups.new(name=f'piece{i}').add(mine, 1.0, 'REPLACE')
+
+if C.get('overArm'):
+    body.vertex_groups.new(name='overArm').add(over_arms(C['overArm']), 1.0, 'REPLACE')
 
 # --- triangles ---
 tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
@@ -399,6 +431,14 @@ for eb in arm.data.edit_bones:
 bpy.ops.object.mode_set(mode='OBJECT')
 
 # --- weights, by where a vertex is ---
+def taken(name):
+    """Which vertices are in a group made before the thinning (1 or 0 of each); the group goes."""
+    group = body.vertex_groups[name]
+    q = np.array([any(g.group == group.index and g.weight > 0.5 for g in v.groups) for v in body.data.vertices], float)
+    body.vertex_groups.remove(group)
+    return q
+
+
 P = np.array([v.co for v in body.data.vertices])
 x, y, z = P[:, 0], P[:, 1], P[:, 2]
 ax = np.abs(x)
@@ -406,6 +446,8 @@ ax = np.abs(x)
 W = {b.name: np.zeros(len(P)) for b in arm.data.bones}
 H = head_share(ax, z)
 A = arm_share(ax, y, z)
+if C.get('overArm'):
+    A *= 1 - taken('overArm')
 rest = 1 - A
 # the torso up the spine
 hs = [J[f'spine.00{i}'][2] if i else J['spine'][2] for i in range(6)]
@@ -456,9 +498,7 @@ for bone, x0, x1, y0, y1, z0, z1 in C.get('rigid', []):
         W[n] *= 1 - q
     W[bone] += q
 for i, (bone, *_) in enumerate(C.get('pieces', [])):
-    group = body.vertex_groups[f'piece{i}']
-    q = np.array([any(g.group == group.index and g.weight > 0.5 for g in v.groups) for v in body.data.vertices], float)
-    body.vertex_groups.remove(group)
+    q = taken(f'piece{i}')
     for n in W:
         W[n] *= 1 - q
     W[bone] += q
