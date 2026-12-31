@@ -63,34 +63,63 @@ describe('the hands of a mentor', () => {
   })
 })
 
+/** The corners of the model that lie, as it was made, in a place on it. */
+function cornersIn(a: Actor, inside: (at: Vector3) => boolean): [number, Vector3][] {
+  const { position } = a.skin.geometry.attributes
+  const all = Array.from({ length: position!.count }, (_, i): [number, Vector3] => [i, new Vector3().fromBufferAttribute(position!, i)])
+  return all.filter(([, at]) => inside(at))
+}
+
+/** How far these corners get from where one bone alone would carry them (blocks), over so many seconds. */
+function strays(a: Actor, name: string, corners: [number, Vector3][], seconds: number): number {
+  const { skeleton } = a.skin
+  const bone = skeleton.bones.findIndex((b) => b.name === name)
+  const [onBone, p] = [new Matrix4(), new Vector3()]
+  let most = 0
+  for (let t = 0; t < seconds; t += 0.05) {
+    a.play(0.05)
+    onBone.multiplyMatrices(skeleton.bones[bone]!.matrixWorld, skeleton.boneInverses[bone]!).invert()
+    for (const [n, rest] of corners) most = Math.max(most, a.skin.localToWorld(a.skin.getVertexPosition(n, p)).applyMatrix4(onBone).distanceTo(rest))
+  }
+  return most
+}
+
 describe("Iya's belt", () => {
   /** How far the trousers under it may be from where it carries them (blocks): the tail behind swings them by 0.005, the legs moved them by 0.12. */
   const OFF = 0.01
 
   it('is not cut through by the trousers as she works and walks', async () => {
     for (const [who, a] of await stages(['workshops:iya'])) {
-      const { position } = a.skin.geometry.attributes
-      const rest = Array.from({ length: position!.count }, (_, i) => new Vector3().fromBufferAttribute(position!, i))
-      const belt = rest.flatMap(({ x, y, z }, n) => (Math.abs(x) < 0.34 && y > 0.61 && y < 0.73 && z > -0.29 && z < 0.32 ? [n] : []))
+      const belt = cornersIn(a, ({ x, y, z }) => Math.abs(x) < 0.34 && y > 0.61 && y < 0.73 && z > -0.29 && z < 0.32)
       expect(belt.length, who).toBeGreaterThan(50)
-      const { skeleton } = a.skin
-      const hips = skeleton.bones.findIndex((b) => b.name === 'spine')
-      const [onHips, p] = [new Matrix4(), new Vector3()]
-      const off = (seconds: number) => {
-        let most = 0
-        for (let t = 0; t < seconds; t += 0.05) {
-          a.play(0.05)
-          onHips.multiplyMatrices(skeleton.bones[hips]!.matrixWorld, skeleton.boneInverses[hips]!).invert()
-          for (const n of belt) most = Math.max(most, a.skin.localToWorld(a.skin.getVertexPosition(n, p)).applyMatrix4(onHips).distanceTo(rest[n]!))
-        }
-        return most
-      }
       a.anim.gait(0)
       a.play(0.6)
       a.anim.once('pickup')
-      expect.soft(off(0.8), `${who}: bent`).toBeLessThan(OFF)
+      expect.soft(strays(a, 'spine', belt, 0.8), `${who}: bent`).toBeLessThan(OFF)
       a.anim.gait(1, 2.4)
-      expect.soft(off(1.1), `${who}: walking`).toBeLessThan(OFF)
+      expect.soft(strays(a, 'spine', belt, 1.1), `${who}: walking`).toBeLessThan(OFF)
+    }
+  })
+})
+
+describe("Lukyan's chest pocket", () => {
+  /** How far it may be from where the chest carries it (blocks). */
+  const OFF = 0.01
+
+  it('is not folded in the middle as he weaves, walks and runs', async () => {
+    for (const [who, a] of await stages(['workshops:lukyan'])) {
+      // (it stands out of the bib, whose cloth is behind 0.5)
+      const pocket = cornersIn(a, ({ x, y, z }) => Math.abs(x) < 0.17 && y > 0.72 && y < 0.93 && z > 0.5)
+      expect(pocket.length, who).toBeGreaterThan(20)
+      a.anim.gait(0)
+      a.play(0.6)
+      a.anim.grab(true)
+      expect.soft(strays(a, 'spine003', pocket, 0.8), `${who}: both hands forward`).toBeLessThan(OFF)
+      a.anim.grab(false)
+      a.anim.gait(1, 2.4)
+      expect.soft(strays(a, 'spine003', pocket, 1.1), `${who}: walking`).toBeLessThan(OFF)
+      a.anim.gait(1.8, 5)
+      expect.soft(strays(a, 'spine003', pocket, 1.1), `${who}: running`).toBeLessThan(OFF)
     }
   })
 })
