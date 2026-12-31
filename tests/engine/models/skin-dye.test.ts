@@ -75,6 +75,23 @@ describe('whom a dye reaches', () => {
     expect(dyeSpot(CAT, white, light, 0, 1.2, 0)).toBe(light)
   })
 
+  it('a cloth nobody dyes, near the colour of the fur and as high up, stays: it is a surface of its own', () => {
+    const scarf = skinnedOf({
+      surfaces: [
+        { color: '#cda171', is: 'fur', dye: 's' },
+        { color: '#c08a5c', is: 'wool' },
+      ],
+    })
+    const cloth = rgbOf('#c08a5c')
+    const rules = dyeRules(scarf, { s: '#30303a' })
+    expect(apart(cloth, rgbOf('#cda171'))).toBeLessThan(12)
+    expect(dyeSpot(scarf, rules, cloth, 0, 1.2, 0)).toBe(cloth)
+    // (the lighter and the darker of its threads too, not the one colour alone)
+    for (const k of [0.94, 1.03]) expect(apart(dyeSpot(scarf, rules, cloth.map((v) => v * k) as unknown as Rgb, 0, 1.2, 0), cloth)).toBeLessThan(6)
+    // …and were it not one, it would go with the fur
+    expect(apart(dyeSpot({ ...scarf, surfaces: scarf.surfaces!.slice(0, 1) }, rules, cloth, 0, 1.2, 0), cloth)).toBeGreaterThan(20)
+  })
+
   it('half of the way from one colour of the fur to another is half of the dye: no edge comes into a soft passage', () => {
     const dark = dyeRules(CAT, { s: '#30303a' })
     const [a, b] = [rgbOf('#cda171'), rgbOf('#e9e2d6')]

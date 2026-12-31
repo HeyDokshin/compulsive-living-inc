@@ -192,6 +192,18 @@ void main() {
 const drawnBy = (vertexShader: string, fragmentShader: string, uniforms: ShaderMaterial['uniforms']) =>
   new ShaderMaterial({ vertexShader, fragmentShader, uniforms, side: DoubleSide, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false })
 
+/** A dyed picture there is, and what it takes to draw it again. */
+interface Dyed {
+  readonly geometry: BufferGeometry
+  readonly map: Texture
+  readonly def: NonNullable<ModelDef['skinned']>
+  readonly rules: readonly DyeRule[]
+  readonly target: WebGLRenderTarget
+  readonly tiles: Texture | null
+  /** Others are drawn with the file's own picture: it stays on the graphics card. */
+  shown: boolean
+}
+
 const many = <T>(n: number, one: () => T): T[] => Array.from({ length: n }, one)
 
 export class DyeBake implements Dyer {
@@ -217,10 +229,18 @@ export class DyeBake implements Dyer {
   private readonly camera = new OrthographicCamera()
   private readonly tiles = new Map<Pattern, Promise<Uint8Array | null>>()
   private linked: Promise<unknown> | null = null
-  /** How every picture there is was drawn: they are lost with the graphics card's memory, and drawn again. */
-  private readonly drawn = new Set<() => void>()
+  /** Every picture there is: they are lost with the graphics card's memory, and drawn again. */
+  private readonly pictures = new Set<Dyed>()
+  /** What was in the memory that is lost is let go of now: the card that comes back knows nothing of it. Nor of who is drawn with what, so that is asked now too. */
+  private readonly lost = () => {
+    for (const p of this.pictures) {
+      p.shown = this.renderer.properties.has(p.map)
+      p.target.dispose()
+      p.tiles?.dispose()
+    }
+  }
   private readonly again = () => {
-    for (const draw of this.drawn) draw()
+    for (const p of this.pictures) this.draw(p)
   }
 
   constructor(private readonly renderer: WebGLRenderer) {
@@ -228,6 +248,7 @@ export class DyeBake implements Dyer {
     this.corners.renderOrder = -1
     this.scene.add(this.mesh, this.corners)
     // (after three's own, which is there since the renderer was made)
+    renderer.domElement.addEventListener('webglcontextlost', this.lost)
     renderer.domElement.addEventListener('webglcontextrestored', this.again)
   }
 
@@ -249,13 +270,13 @@ export class DyeBake implements Dyer {
     Object.assign(texture, { colorSpace: SRGBColorSpace, wrapS: map.wrapS, wrapT: map.wrapT, anisotropy: map.anisotropy })
     const patterns = patternsOf(rules)
     const tiles = patterns.length ? this.sheet(patterns) : null
-    const draw = () => this.draw(geometry, map, def, rules, target, tiles)
-    draw()
-    this.drawn.add(draw)
+    const picture: Dyed = { geometry, map, def, rules, target, tiles, shown: this.renderer.properties.has(map) }
+    this.draw(picture)
+    this.pictures.add(picture)
     return {
       texture,
       dispose: () => {
-        this.drawn.delete(draw)
+        this.pictures.delete(picture)
         tiles?.dispose()
         target.dispose()
       },
@@ -263,22 +284,14 @@ export class DyeBake implements Dyer {
   }
 
   dispose(): void {
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.lost)
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.again)
-    this.drawn.clear()
+    this.pictures.clear()
     for (const thing of [this.body, this.edges, this.page]) thing.dispose()
   }
 
-  private draw(
-    geometry: BufferGeometry,
-    map: Texture,
-    def: NonNullable<ModelDef['skinned']>,
-    rules: readonly DyeRule[],
-    target: WebGLRenderTarget,
-    tiles: Texture | null,
-  ): void {
+  private draw({ geometry, map, def, rules, target, tiles, shown }: Dyed): void {
     const { renderer: r, body, edges } = this
-    // (nobody shows the file's own picture: then it need not stay on the graphics card)
-    const shown = r.properties.has(map)
     const spread = new WebGLRenderTarget(target.width, target.height, {
       depthBuffer: false,
       minFilter: NearestFilter,
@@ -313,6 +326,7 @@ export class DyeBake implements Dyer {
     this.mesh.geometry = this.corners.geometry = this.page
     for (const u of [body.uniforms.uMap!, body.uniforms.uTiles!, edges.uniforms.uMap!, edges.uniforms.uDyed!]) u.value = null
     spread.dispose()
+    // (nobody shows the file's own picture: then it need not stay on the graphics card)
     if (!shown) map.dispose()
   }
 
