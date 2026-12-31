@@ -9,6 +9,7 @@
  *   npm run frame -- --fewer                 with as many pixels as the game draws on a GPU that does not keep up
  *   npm run frame -- --pixels 1              with so many megapixels at most, whatever the level says
  *   npm run frame -- --when night,rain       at another time (`noon`, `night`, `rain`, `winter`); `--spots shore` has the sea in view
+ *   npm run frame -- --nodes                 every place also with the trees made of nodes (`render.nodes.leaves`), by turns
  *   npm run frame -- --apart 60 --visits 11  the game plays for a minute between visits: does the machine slow down as it warms?
  *   … --quality medium,high --spots village,forest --visits 3 --rounds 3 --out <file> --dist <index.html>
  *
@@ -58,6 +59,7 @@ const opts = {
   frames: 12,
   pixels: 0,
   fewer: false,
+  nodes: false,
   parts: '',
 }
 const DIST = opts.dist
@@ -113,6 +115,8 @@ const times = names('when', Object.keys(WHEN))
 for (const key of ['visits', 'rounds', 'frames']) if (!Number.isInteger(opts[key]) || opts[key] < 1) stop(`--${key}: a whole number, one at least`)
 if (opts.pixels !== 0 && !(opts.pixels >= 0.5 && opts.pixels <= 40)) stop('--pixels: megapixels, from 0.5 to 40')
 if (!(opts.apart >= 0 && opts.apart <= 600)) stop('--apart: seconds, 600 at most')
+// (that part puts three's own shader in place of ours, and nodes have no such text to put it in)
+if (opts.nodes && ['all', 'trees'].some((part) => opts.parts.split(',').includes(part))) stop('--nodes: without the part `trees`, name the others')
 if (opts.visits * opts.rounds < 2) stop('one round alone tells nothing of how far they lie apart')
 if (!existsSync(opts.dist)) stop(`no ${opts.dist}: \`npm run build\` first`)
 
@@ -272,6 +276,19 @@ async function stand(page, spot) {
     g.ui.cinema.value = true
   }, spot)
   await settle(page, 1500)
+}
+
+/** The trees drawn with nodes from here on, or with GLSL again; the batches are made anew for it. */
+async function drawWith(page, nodes) {
+  await page.evaluate((on) => globalThis.game.config.setMany('engine', { 'render.nodes.leaves': on }), nodes)
+  await page.waitForFunction(
+    (on) => {
+      const kinds = [...globalThis.game.renderer.entityRenderer.batches.byKey.values()].map((b) => !!b.mesh.material.isNodeMaterial)
+      return kinds.length > 0 && kinds.includes(true) === on
+    },
+    nodes,
+    { timeout: TIMEOUT },
+  )
 }
 
 /** In the page: the rounds of one scene. Each switch takes a part away and returns what puts it back. */
@@ -467,24 +484,32 @@ try {
   for (const [quality, when] of qualities.flatMap((q) => times.map((t) => [q, t]))) {
     const page = await island(quality, when)
     const spots = await spotsOf(page)
-    const seen = Object.fromEntries(places.map((spot) => [spot, []]))
+    const ways = opts.nodes ? [false, true] : [false]
+    const seen = Object.fromEntries(places.map((spot) => [spot, ways.map(() => [])]))
     for (let visit = 0; visit < opts.visits; visit++) {
       if (visit > 0 && opts.apart) await page.waitForTimeout(opts.apart * 1000)
       for (const spot of places) {
         if (!spots[spot]) throw new Error(`this island has no ${spot}`)
-        await stand(page, spots[spot])
-        for (const { name, cpu: share } of others()) result.others[name] = Math.max(result.others[name] ?? 0, share)
-        const drawn = await page.evaluate(draw, { rounds: opts.rounds, frames: opts.frames, parts: opts.parts, first: visit === 0 })
-        if (drawn.glError) throw new Error(`WebGL error ${drawn.glError} while drawing ${quality} ${spot}`)
-        seen[spot].push(drawn)
+        // (there and back: what changes evenly with time falls on both)
+        for (const nodes of visit % 2 ? [...ways].reverse() : ways) {
+          if (opts.nodes) await drawWith(page, nodes)
+          await stand(page, spots[spot])
+          for (const { name, cpu: share } of others()) result.others[name] = Math.max(result.others[name] ?? 0, share)
+          const drawn = await page.evaluate(draw, { rounds: opts.rounds, frames: opts.frames, parts: opts.parts, first: visit === 0 })
+          if (drawn.glError) throw new Error(`WebGL error ${drawn.glError} while drawing ${quality} ${spot}`)
+          seen[spot][Number(nodes)].push(drawn)
+        }
       }
     }
     for (const spot of places) {
-      result.scenes.push(sceneOf(quality, when === 'noon' ? spot : `${spot}, ${when}`, seen[spot]))
-      result.gpu = seen[spot][0].gpu
-      say(result.scenes.at(-1))
+      for (const nodes of ways) {
+        result.scenes.push(sceneOf(quality, `${spot}${when === 'noon' ? '' : `, ${when}`}${nodes ? ', nodes' : ''}`, seen[spot][Number(nodes)]))
+        say(result.scenes.at(-1))
+      }
+      result.gpu = seen[spot][0][0].gpu
       writeFileSync(out, JSON.stringify(result, null, 2) + '\n')
     }
+    if (opts.nodes) console.log('  (the trees of nodes have no snow and no wet in their shader yet: a little less to work out)')
     await page.context().close()
   }
 } finally {

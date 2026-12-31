@@ -1,6 +1,7 @@
 import type { WebGLRenderer } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { NodeKit } from './nodes/kit'
+import { treeLooks } from '../models/treeLooks'
 import type { SceneUniforms } from './SceneUniforms'
 
 /**
@@ -9,6 +10,7 @@ import type { SceneUniforms } from './SceneUniforms'
  */
 export class NodeMaterials {
   private kit: Promise<NodeKit> | null = null
+  private leaves = false
 
   constructor(
     private renderer: WebGLRenderer,
@@ -22,6 +24,11 @@ export class NodeMaterials {
   }
 
   applyConfig(families: EngineConfig['render']['nodes']): void {
-    if (Object.values(families).some(Boolean)) void this.want()
+    this.leaves = families.leaves
+    if (!families.leaves) treeLooks.now = null
+    else if (!treeLooks.now)
+      void Promise.all([this.want(), import('../models/leafNodes')]).then(([, { treeNodes }]) => {
+        if (this.leaves) treeLooks.now = treeNodes(this.uniforms)
+      })
   }
 }

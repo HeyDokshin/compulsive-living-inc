@@ -42,6 +42,9 @@ class ShadowDepth extends TextureBase {
   }
 }
 
+/** The pixel, counted from the lowest row as in GLSL (`gl_FragCoord`). */
+export const pixelAt = (): Node<'vec2'> => vec2(screenCoordinate.x, screenSize.y.sub(screenCoordinate.y))
+
 type FilterInputs = {
   depthTexture: DepthTexture
   /** As three hands it over: its y goes down. */
@@ -58,7 +61,7 @@ export const lampFilter = Fn(({ depthTexture, bd3D, dp }: { depthTexture: CubeDe
 )
 
 /**
- * The soft shadows of pcss.ts as a light's `shadow.filterNode`, for the plain shadow map (`BasicShadowMap`): what is worked
+ * The soft shadows of pcss.ts for a light with a plain shadow map (`BasicShadowMap`): what is worked
  * out and why is said there; the steps are the same, so are the numbers. A material with `roughShade` takes fewer samples.
  */
 export const pcssFilter = Fn(({ depthTexture, shadowCoord, shadow }: FilterInputs, builder: NodeBuilder) => {
@@ -72,7 +75,7 @@ export const pcssFilter = Fn(({ depthTexture, shadowCoord, shadow }: FilterInput
 
   const at = vec3(shadowCoord.x, shadowCoord.y.oneMinus(), shadowCoord.z).toVar()
   const texel = vec2(1).div(size).toVar()
-  const spot = vec2(screenCoordinate.x, screenSize.y.sub(screenCoordinate.y))
+  const spot = pixelAt()
   const phi = fract(fract(spot.dot(vec2(0.06711056, 0.00583715))).mul(52.9829189))
     .mul(Math.PI * 2)
     .toVar()

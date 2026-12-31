@@ -7,7 +7,7 @@ import { floatOf, numbersOf } from './uniforms'
 type Style = SceneUniforms['style']
 
 /** 0…1: how hard it gusts at world (x, z), for what answers `delay` seconds late (`gustAt` in wind.ts, line for line). */
-export function windGust(style: Style, xz: Node<'vec2'>, delay: number): Node<'float'> {
+export function windGust(style: Style, xz: Node<'vec2'>, delay: number | Node<'float'>): Node<'float'> {
   const wave = numbersOf(style.uGust)
   const along = dot(xz, wave.xy).sub(floatOf(style.uTime).sub(delay).mul(wave.z)).toVar()
   const across = xz.y.mul(wave.x).sub(xz.x.mul(wave.y)).mul(0.31)

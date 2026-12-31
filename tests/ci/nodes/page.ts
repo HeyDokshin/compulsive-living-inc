@@ -30,11 +30,12 @@ import { NodeKit } from '../../../src/engine/render/nodes/kit'
 import { penumbraScale, withPcss } from '../../../src/engine/render/pcss'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { stylize } from '../../../src/engine/render/style'
+import { plant, type Trees } from './trees'
 
 /**
  * `kind`: of the materials; `soft`: the soft shadows, `rough`: fewer samples of them on the plants; `many`: instances in each
  * of the two meshes; `curve`: how the world bends; `colours`: each instance its own; `into`: a picture of its own instead of the
- * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows; `rooms`: made ready for the light of a room too before the first picture; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back.
+ * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows; `rooms`: made ready for the light of a room too before the first picture; `trees`: trees instead of all else but the ground; `unshaded`: no shadows on anything; `flat`: drawn by facets, by the material's wish or for want of normals; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back.
  */
 export interface Look {
   kind?: 'basic' | 'lambert' | 'standard'
@@ -47,6 +48,9 @@ export interface Look {
   cold?: boolean
   lamp?: boolean
   rooms?: boolean
+  trees?: Trees
+  unshaded?: boolean
+  flat?: 'shading' | 'normals'
   later?: 'size' | 'softness'
 }
 const [W, H, MAP, HALF] = [480, 300, 1024, 12]
@@ -65,6 +69,9 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     cold = false,
     lamp = false,
     rooms = false,
+    trees,
+    unshaded = false,
+    flat,
     later,
   } = look
   const renderer = new WebGLRenderer({ antialias: false })
@@ -102,10 +109,10 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
   ball.position.set(0, 2.2, 5)
   // (the ball sways harder than the ground, which does not: materials alike but for that)
   // two meshes with one material and one geometry between them
-  const [plant, cone] = [material(0x4f8a3c, 0.1, rough), new ConeGeometry(0.35, 1.6, 7, 5).translate(0, 0.8, 0)]
+  const [leaf, cone] = [material(0x4f8a3c, 0.1, rough), new ConeGeometry(0.35, 1.6, 7, 5).translate(0, 0.8, 0)]
   const up = new Vector3(0, 1, 0)
   const rows = [-1, 1].map((side) => {
-    const mesh = new InstancedMesh(cone, plant, many)
+    const mesh = new InstancedMesh(cone, leaf, many)
     for (let i = 0; i < many; i++) {
       const at = new Vector3(side * (0.6 + (i % 7) * 1.05), 0, Math.floor(i / 7) * (54 / many) - 4)
       mesh.setMatrixAt(i, new Matrix4().compose(at, new Quaternion().setFromAxisAngle(up, i), new Vector3(1, 0.7 + (i % 5) * 0.2, 1)))
@@ -113,11 +120,14 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     }
     return mesh
   })
-  for (const o of [ground, ball, ...rows]) {
-    o.receiveShadow = true
+  const things: (Mesh | InstancedMesh)[] = trees ? [ground, ...plant(uniforms, nodes, trees)] : [ground, ball, ...rows]
+  for (const o of things) {
+    o.receiveShadow = !unshaded
     o.castShadow = o !== ground
     scene.add(o)
   }
+  if (flat === 'shading') for (const o of things) (o.material as MeshLambertMaterial).flatShading = true
+  if (flat === 'normals') for (const o of things) o.geometry.deleteAttribute('normal')
   const camera = new PerspectiveCamera(32, W / H, 1, 200)
   camera.position.set(3, 14, 20)
   camera.lookAt(0, 0.5, 1)
@@ -139,7 +149,7 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     sun.shadow.mapSize.set(size, size)
     sun.shadow.map?.dispose()
     sun.shadow.map = null
-    if (on !== soft || size === MAP) for (const o of [ground, ball, ...rows]) (o.material as MeshLambertMaterial).needsUpdate = true
+    if (on !== soft || size === MAP) for (const o of things) (o.material as MeshLambertMaterial).needsUpdate = true
   }
   if (!cold) await renderer.compileAsync(scene, camera)
   if (rooms) {
@@ -167,8 +177,18 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
   return out
 }
 
+/** What was drawn, to be looked at. */
+function show(pixels: Uint8Array): string {
+  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
+  const [to, data] = [canvas.getContext('2d')!, new ImageData(W, H)]
+  for (let y = 0; y < H; y++) data.data.set(pixels.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4)
+  for (let i = 3; i < data.data.length; i += 4) data.data[i] = 255
+  to.putImageData(data, 0, 0)
+  return canvas.toDataURL()
+}
+
 /** The mean difference (of 255), the share of numbers further than 8 apart, and how many colours there are in the picture at all. */
-async function compare(look: Look): Promise<{ mean: number; far: number; colours: number }> {
+async function compare(look: Look): Promise<{ mean: number; far: number; colours: number; pictures: string[] }> {
   const [a, b] = [await draw(false, look), await draw(true, look)]
   let [sum, far] = [0, 0]
   const colours = new Set<number>()
@@ -178,7 +198,7 @@ async function compare(look: Look): Promise<{ mean: number; far: number; colours
     if (apart > 8) far++
     if (i % 4 === 0) colours.add((a[i]! << 16) | (a[i + 1]! << 8) | a[i + 2]!)
   }
-  return { mean: sum / a.length, far: far / a.length, colours: colours.size }
+  return { mean: sum / a.length, far: far / a.length, colours: colours.size, pictures: [show(a), show(b)] }
 }
 
 ShaderChunk.shadowmap_pars_fragment = withPcss(ShaderChunk.shadowmap_pars_fragment)!

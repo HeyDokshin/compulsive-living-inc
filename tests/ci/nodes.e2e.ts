@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { build, type Rollup } from 'vite'
 import type { Look } from './nodes/page'
 
-declare const compare: (look: Look) => Promise<{ mean: number; far: number; colours: number }>
+declare const compare: (look: Look) => Promise<{ mean: number; far: number; colours: number; pictures: string[] }>
 
 const LOOKS: Record<string, Look> = {
   'plain shadows': {},
@@ -25,7 +25,24 @@ const LOOKS: Record<string, Look> = {
   'unlit, and made ready for a room as well': { kind: 'basic', rooms: true },
   'a shadow map of another size': { soft: true, later: 'size' },
   'soft shadows put off and on again': { soft: true, later: 'softness' },
+  'things drawn by facets': { soft: true, flat: 'shading' },
+  'things without normals': { soft: true, flat: 'normals' },
+  'trees in summer': { soft: true, trees: {} },
+  'trees close up, with their single leaves': { soft: true, trees: { near: true } },
+  'thinned trees in autumn': { soft: true, trees: { season: 'autumn', near: true } },
+  'trees on their way to another copy': { trees: { holes: 'fade' } },
+  'trees opened round someone behind them': { soft: true, curve: 0.01, trees: { holes: 'window', near: true } },
+  'trees in the light of the island': { soft: true, trees: { evening: true, near: true } },
+  'trees in the light of lamps listed by cells': { soft: true, trees: { evening: 'cells', near: true } },
 }
+
+for (const [name, look] of Object.entries(LOOKS)) if (look.trees) LOOKS[`${name} (no shadows on them)`] = { ...look, unshaded: true }
+
+/**
+ * How far apart the two may be (of 255) and what share of the numbers further than 8 apart. Shadows are worked out with other
+ * roundings, so at their edges a pixel here and there falls on the other side; the edges of single leaves are many. All else is the same.
+ */
+const APART = { shaded: [0.1, 0.002], leaves: [0.11, 0.004], unshaded: [0.002, 0.0001] } as const
 
 let code = ''
 test.beforeAll(async () => {
@@ -43,11 +60,13 @@ for (const [name, look] of Object.entries(LOOKS))
     page.on('pageerror', (e) => said.push(e.message))
     page.on('console', (m) => m.type() === 'error' && said.push(m.text()))
     await page.addScriptTag({ content: code })
-    const { mean, far, colours } = await page.evaluate((l) => compare(l), look)
+    const { mean, far, colours, pictures } = await page.evaluate((l) => compare(l), look)
     test.info().annotations.push({ type: 'apart', description: `${mean.toFixed(4)} ${far.toFixed(5)}` })
+    for (const [i, picture] of pictures.entries())
+      await test.info().attach(['glsl', 'nodes'][i]!, { body: Buffer.from(picture.split(',')[1]!, 'base64'), contentType: 'image/png' })
     expect(said).toEqual([])
     expect(colours).toBeGreaterThan(look.kind === 'basic' ? 2 : 100)
-    // (a tenth of a unit of 255; at the edges of shadows, worked out for each pixel and not at the corners, a little more)
-    expect(mean).toBeLessThan(0.1)
-    expect(far).toBeLessThan(0.002)
+    const [mostMean, mostFar] = APART[look.unshaded ? 'unshaded' : look.trees?.near ? 'leaves' : 'shaded']
+    expect(mean).toBeLessThan(mostMean)
+    expect(far).toBeLessThan(mostFar)
   })

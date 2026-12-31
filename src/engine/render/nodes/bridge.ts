@@ -1,9 +1,9 @@
 import { WebGLNodesHandler } from 'three/examples/jsm/tsl/WebGLNodesHandler.js'
 import {
-  BasicShadowMap,
   Material,
   type BufferGeometry,
   type DepthTexture,
+  type DirectionalLight,
   type Light,
   type LightShadow,
   type Mesh,
@@ -14,7 +14,7 @@ import {
 } from 'three'
 import type { Node } from 'three/webgpu'
 import { withKinds } from '../letGo'
-import { lampFilter, pcssFilter } from './pcss'
+import { ownShadow } from './shadow'
 
 /** What the handler of three has beside what its typings tell. */
 interface Inside {
@@ -89,9 +89,7 @@ export class NodesBridge extends WebGLNodesHandler {
       const { shadow } = light
       if (!shadow?.map) continue
       this.shadowOf.set(depthOf(shadow)!, shadow)
-      // (a plain map none of three's own filters can read)
-      const ours = (light as unknown as PointLight).isPointLight ? lampFilter : pcssFilter
-      ;(shadow as { filterNode?: unknown }).filterNode = this.gl.shadowMap.type === BasicShadowMap ? ours : null
+      ownShadow(light as DirectionalLight | PointLight)
     }
     withKinds((object as Mesh).geometry, () => super.build(material, object, parameters))
     // (the maps are made anew when their size or kind changes, and the shaders are not)
