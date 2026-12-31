@@ -1,7 +1,7 @@
 /** Somebody at random, but for what is locked. Pure. */
-import { WEAR, type Finish } from '@sdk'
-import type { Change, Model } from './dress'
-import { PLACES, type Stock, type Thing } from './options'
+import { WEAR, type Cloth } from '@sdk'
+import { bodyIn, type Change, type Model } from './dress'
+import { PLACES, type Body, type Stock, type Thing } from './options'
 import { partOf, type Part } from './pages'
 
 interface Dice {
@@ -10,28 +10,41 @@ interface Dice {
   /** How often a thing is on in a place for one (0…1). */
   things: number
   now: Model
-  /** What stays as it is; for the face and the clothes that is their colours and cloths. */
+  /** What stays as it is: the face with its head, the clothes with their body, each in its colours. */
   locked?: ReadonlySet<Part>
 }
 
-/** A body, a colour for each of its channels, now and then a thing. What is locked stays, so only a body with a place for all of it comes. */
-export function anyone({ stock: { options, bodyOf }, random, things, now, locked = new Set() }: Dice): Change {
+/**
+ * A body, a head it takes, a colour for each of their channels, now and then a thing. What is locked stays, so only what
+ * goes with it and has a place for all of it comes.
+ */
+export function anyone({ stock, random, things, now, locked = new Set() }: Dice): Change {
+  const { options, looks, headsOf, bodyOf, wears } = stock
   const pick = <T>(list: readonly T[]): T | undefined => list[Math.floor(random() * list.length)]
-  const before = bodyOf(now.ref ?? '')
+  const before = bodyIn(stock, now)
   const worn = before.slots.filter((slot) => now.wear?.[slot])
-  const dyed = Object.keys(before.colors).filter((c) => locked.has(partOf(c)) && (now.palette?.[c] || now.clothing?.[c]))
-  const holds = (skin: string) => {
-    const { colors, slots } = bodyOf(skin)
-    return dyed.every((c) => c in colors) && (!locked.has('things') || worn.every((slot) => slots.includes(slot)))
-  }
-  const skin = locked.has('me') ? now.ref : (pick(options.flatMap((o) => (o.kind === 'look' && holds(o.skin) ? [o.skin] : []))) ?? now.ref)
+  const held = Object.keys(before.colors).filter((c) => locked.has(partOf(c, before)))
+  const dyed = held.filter((c) => now.palette?.[c] || now.clothing?.[c])
+  const stays = (c: string, body: Body) => c in body.colors && partOf(c, body) === partOf(c, before)
+  /** Is there a place on it for what is locked? */
+  const holds = (body: Body) => dyed.every((c) => stays(c, body)) && (!locked.has('things') || worn.every((slot) => body.slots.includes(slot)))
+  const [ref = '', top = ref] = [now.ref, now.head]
+  // (who first, then whose head: each of them comes as often as the others)
+  const bodies = locked.has('clothes') ? [ref] : looks.map((o) => o.skin)
+  const sets = bodies.flatMap((skin) => {
+    const heads = headsOf(skin).filter((head) => (!locked.has('face') || head === top) && holds(bodyOf(skin, head)))
+    return heads.length ? [{ skin, heads }] : []
+  })
+  const set = pick(sets) ?? { skin: ref, heads: [top] }
+  const skin = set.skin
   if (!skin) return {}
-  const { colors, slots } = bodyOf(skin)
+  const head = pick(set.heads)!
+  const body = bodyOf(skin, head)
   const palette: Record<string, string> = {}
-  const clothing: Record<string, Finish> = {}
+  const clothing: Record<string, Cloth> = {}
   const wear: Record<string, string> = {}
-  for (const [channel, own] of Object.entries(colors)) {
-    if (locked.has(partOf(channel))) {
+  for (const [channel, own] of Object.entries(body.colors)) {
+    if (held.includes(channel) && stays(channel, body)) {
       // (undyed it has the colour of its file: on another body that is a dye)
       const color = now.palette?.[channel] ?? before.colors[channel]
       if (color && color !== own) palette[channel] = color
@@ -39,8 +52,9 @@ export function anyone({ stock: { options, bodyOf }, random, things, now, locked
       if (cloth) clothing[channel] = cloth
       continue
     }
-    const o = pick(options.filter((c) => c.kind === 'color' && c.channel === channel))
-    if (o) palette[channel] = o.color as string
+    const o = pick(options.filter((c) => c.kind === 'color' && c.channel === channel && c.fur === body.fur.has(channel)))
+    const color = o ? (o.color as string) : body.ready[channel]!
+    if (color !== own) palette[channel] = color
   }
   if (locked.has('things')) {
     for (const slot of worn) {
@@ -52,8 +66,8 @@ export function anyone({ stock: { options, bodyOf }, random, things, now, locked
   } else
     for (const place of PLACES) {
       if (random() >= things) continue
-      const o = pick(options.filter((t): t is Thing => t.kind === 'thing' && !!t.model && place.includes(t.slot) && slots.includes(t.slot)))
+      const o = pick(options.filter((t): t is Thing => t.kind === 'thing' && !!t.model && place.includes(t.slot) && wears(body, t)))
       if (o) wear[o.slot] = o.model!
     }
-  return { skin, palette, clothing, wear }
+  return { skin, ...(head === skin ? {} : { head }), palette, clothing, wear }
 }

@@ -1,6 +1,6 @@
 import type * as THREE from 'three'
 import type { Game } from '../../Game'
-import type { Finish } from '../../items/finish'
+import type { Cloth } from '../../items/finish'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
@@ -16,7 +16,7 @@ export interface ModelsApi {
    * `weather`: snow lies on it, rain wets it and lamps light it, as they do an entity standing outdoors. `far`: the light copy of a `made` one or a fish, for where it is seen from far away. */
   voxel(
     id: string,
-    opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
+    opts?: { finish?: Cloth; scale?: number; palette?: Record<string, string>; shadow?: boolean; weather?: boolean; far?: boolean },
   ): THREE.Object3D
   /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
    * tanks, pedestals, signs). Places in world units. Not added to the scene; call
@@ -55,7 +55,7 @@ export interface ModelsApi {
    * `skinned(obj)` animates it. One that stands in a room: `views.place`; else call its `update(dt)` every frame and
    * `dispose()` when you throw it away. `palette` and `clothing` dye it, by the channels its model has; `head`: another's
    * head on it (one of `headsFor`). */
-  character(id: string, opts?: { head?: string; palette?: Record<string, string>; clothing?: Record<string, Finish> }): THREE.Object3D
+  character(id: string, opts?: { head?: string; palette?: Record<string, string>; clothing?: Record<string, Cloth> }): THREE.Object3D
   /** Draw so much of a thing that stands in the scene (1: all, 0: none), the rest gone in fine holes: a wall that goes from
    * before the player. Ask when the share changes, not every frame; its materials stay shared with others. */
   dissolve(thing: THREE.Object3D, share: number): void

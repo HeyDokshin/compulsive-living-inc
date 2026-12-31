@@ -1,8 +1,12 @@
 // What the atelier offers.
-// kind 'look': a ready-made body (`skin`, a skinned model); its hair and the cut of its clothes are its own.
+// kind 'look': a ready-made character (`skin`, a skinned model), `of: 'animals'` for one: its head goes on the bodies of its own kind
+//   that take it (`skinned.heads`), its clothes under their heads. `palette`: the colours it comes in, by channel, for a body that a
+//   neighbour has too; `names`: what its channels are called, where the page calls them something else.
 // kind 'color': a colour for a channel the bodies are dyed by (h hair, s skin, e eyes, t shirt, u outer, p trousers, o shoes, a a hat or a
 //   scarf of the body's own); `a` is offered for the things put on, too. The first in the row is always the body's own colour.
-// kind 'thing': a thing to put on (`slot`, `model`: content/worn); without a model, nothing is there. More of them: content/workshops.
+//   `fur: true`: for animals, whose channels are fur (s most of it, S its light part, d marks, h a stripe, a the back of a badger's head).
+// kind 'thing': a thing to put on (`slot`, `model`: content/worn; `for: 'people'`: not for animals); without a model, nothing is there.
+//   More of them: content/workshops.
 [
   // --- Bodies ---
   { id: 'wardrobe:look_hero', kind: 'look', skin: 'player:boy', name: 'Путник' },
@@ -11,21 +15,47 @@
   { id: 'wardrobe:look_sailor', kind: 'look', skin: 'player:sailor', name: 'Моряк в дождевике' },
   { id: 'wardrobe:look_sunny', kind: 'look', skin: 'player:curly', name: 'Садовница' },
 
+  // --- Animals: the bodies of neighbours that can be dyed, in colours no neighbour has (tests/plugins/wardrobe/animals.test.ts) ---
+  { id: 'wardrobe:look_fox', kind: 'look', of: 'animals', skin: 'villagers:iriska', name: 'Лис', names: { t: 'Шарф', u: 'Сумка' },
+    palette: { s: '#f3e6d6', S: '#ffffff', d: '#8a6a5a', t: '#3f9a8a', a: '#d9a438', u: '#b9704a' } },
+  { id: 'wardrobe:look_badger', kind: 'look', of: 'animals', skin: 'villagers:bublik', name: 'Барсук',
+    palette: { h: '#fff4e2', a: '#b5633a', d: '#6a2f1a', S: '#fbe9d2', s: '#cb9060', t: '#2f7f86', u: '#c9b089', p: '#a98f68', o: '#5a3a2c' } },
+  { id: 'wardrobe:look_bear', kind: 'look', of: 'animals', skin: 'villagers:gvozdik', name: 'Медведь',
+    palette: { s: '#4d4650', S: '#cbb9a8', t: '#f4ece0', u: '#d9a441', p: '#d9a441', o: '#8c4a38' } },
+  { id: 'wardrobe:look_deer', kind: 'look', of: 'animals', skin: 'villagers:klever', name: 'Олень',
+    palette: { s: '#7f3b22', S: '#f6dcc0', t: '#b57b1c', u: '#3f6fa8', p: '#e6d3ae', o: '#3c4a5c' } },
+  { id: 'wardrobe:look_duck', kind: 'look', of: 'animals', skin: 'villagers:klyaksa', name: 'Утка', names: { o: 'Лапки' },
+    palette: { s: '#9c7350', a: '#4f9a6a', t: '#f6d9c4', u: '#c8504a', o: '#f0904a' } },
+  { id: 'wardrobe:look_otter', kind: 'look', of: 'animals', skin: 'villagers:ponchik', name: 'Выдра', names: { t: 'Свитер' },
+    palette: { s: '#ecca92', S: '#fff6e6', t: '#c65a45', a: '#fdfaf4' } },
+  { id: 'wardrobe:look_rabbit', kind: 'look', of: 'animals', skin: 'villagers:zefirka', name: 'Кролик',
+    palette: { s: '#5f6675', S: '#e8e6ec', t: '#f2cf7e', u: '#8a62c0', o: '#221f29' } },
+
   // --- Things ---
   { id: 'wardrobe:headwear_none', kind: 'thing', slot: 'hat', name: 'Без убора' },
   { id: 'wardrobe:headwear_knit', kind: 'thing', slot: 'hat', name: 'Вязаная шапка', model: 'worn:knit_cap' },
   { id: 'wardrobe:headwear_captain', kind: 'thing', slot: 'hat', name: 'Фуражка', model: 'worn:captain_cap' },
   { id: 'wardrobe:headwear_chef', kind: 'thing', slot: 'hat', name: 'Колпак пекаря', model: 'worn:chef_hat' },
   { id: 'wardrobe:headwear_beret', kind: 'thing', slot: 'hat', name: 'Берет', model: 'worn:beret' },
+  { id: 'wardrobe:headwear_straw', kind: 'thing', slot: 'hat', name: 'Соломенная шляпа', model: 'worn:straw_hat' },
+  { id: 'wardrobe:headwear_wreath', kind: 'thing', slot: 'hat', name: 'Венок', model: 'worn:wreath' },
+  { id: 'wardrobe:headwear_headphones', kind: 'thing', slot: 'hat', name: 'Наушники', model: 'worn:headphones' },
+  { id: 'wardrobe:headwear_ears', kind: 'thing', slot: 'hat', name: 'Ободок с ушками', model: 'worn:ears_headband', for: 'people' },
   { id: 'wardrobe:eyewear_none', kind: 'thing', slot: 'glasses', name: 'Без очков' },
   { id: 'wardrobe:eyewear_round', kind: 'thing', slot: 'glasses', name: 'Круглые очки', model: 'worn:round_glasses' },
   { id: 'wardrobe:eyewear_loupe', kind: 'thing', slot: 'glasses', name: 'Часовая лупа', model: 'worn:loupe' },
+  { id: 'wardrobe:eyewear_stars', kind: 'thing', slot: 'glasses', name: 'Очки-звёзды', model: 'worn:star_glasses' },
+  { id: 'wardrobe:eyewear_dark', kind: 'thing', slot: 'glasses', name: 'Тёмные очки', model: 'worn:dark_glasses' },
+  { id: 'wardrobe:ears_none', kind: 'thing', slot: 'ears', name: 'Без украшений' },
+  { id: 'wardrobe:ears_earrings', kind: 'thing', slot: 'ears', name: 'Серьги', model: 'worn:earrings' },
+  { id: 'wardrobe:ears_flower', kind: 'thing', slot: 'ears', name: 'Цветок у уха', model: 'worn:hair_flower' },
   { id: 'wardrobe:scarf_none', kind: 'thing', slot: 'neck', name: 'Ничего' },
   { id: 'wardrobe:scarf_cozy', kind: 'thing', slot: 'wrap', name: 'Тёплый шарф', model: 'wardrobe:neck_scarf_cozy' },
   { id: 'wardrobe:scarf_striped', kind: 'thing', slot: 'wrap', name: 'Шарф в полоску', model: 'wardrobe:neck_scarf_striped' },
   { id: 'wardrobe:scarf_bow', kind: 'thing', slot: 'neck', name: 'Бантик', model: 'worn:bow' },
-  { id: 'wardrobe:pack_none', kind: 'thing', slot: 'bag', name: 'Без сумки' },
+  { id: 'wardrobe:pack_none', kind: 'thing', slot: 'bag', name: 'Ничего за спиной' },
   { id: 'wardrobe:pack_backpack', kind: 'thing', slot: 'bag', name: 'Рюкзачок', model: 'worn:backpack' },
+  { id: 'wardrobe:pack_cape', kind: 'thing', slot: 'back', name: 'Плащ', model: 'worn:cape' },
 
   // --- Colours ---
   { id: 'wardrobe:hair_chocolate', kind: 'color', channel: 'h', color: '#523426' },
@@ -84,4 +114,39 @@
   { id: 'wardrobe:shoes_slate', kind: 'color', channel: 'o', color: '#3c4a5c' },
   { id: 'wardrobe:shoes_yellow', kind: 'color', channel: 'o', color: '#e8b844' },
   { id: 'wardrobe:shoes_red', kind: 'color', channel: 'o', color: '#c8504a' },
+
+  // --- Fur ---
+  { id: 'wardrobe:fur_ginger', kind: 'color', fur: true, channel: 's', color: '#d98a4a' },
+  { id: 'wardrobe:fur_cream', kind: 'color', fur: true, channel: 's', color: '#f3e6d6' },
+  { id: 'wardrobe:fur_honey', kind: 'color', fur: true, channel: 's', color: '#dcae68' },
+  { id: 'wardrobe:fur_cocoa', kind: 'color', fur: true, channel: 's', color: '#6b4a38' },
+  { id: 'wardrobe:fur_coal', kind: 'color', fur: true, channel: 's', color: '#4d4650' },
+  { id: 'wardrobe:fur_smoke', kind: 'color', fur: true, channel: 's', color: '#9aa3b0' },
+  { id: 'wardrobe:fur_snow', kind: 'color', fur: true, channel: 's', color: '#fbf7f0' },
+  { id: 'wardrobe:fur_pink', kind: 'color', fur: true, channel: 's', color: '#f0b6c8' },
+  { id: 'wardrobe:fur_mint', kind: 'color', fur: true, channel: 's', color: '#a9d8c2' },
+  { id: 'wardrobe:fur_lilac', kind: 'color', fur: true, channel: 's', color: '#c3b1e6' },
+  { id: 'wardrobe:light_snow', kind: 'color', fur: true, channel: 'S', color: '#fffaf2' },
+  { id: 'wardrobe:light_cream', kind: 'color', fur: true, channel: 'S', color: '#f6dcc0' },
+  { id: 'wardrobe:light_honey', kind: 'color', fur: true, channel: 'S', color: '#e6bd84' },
+  { id: 'wardrobe:light_silver', kind: 'color', fur: true, channel: 'S', color: '#dfe1e8' },
+  { id: 'wardrobe:light_pink', kind: 'color', fur: true, channel: 'S', color: '#f8d8e0' },
+  { id: 'wardrobe:light_coal', kind: 'color', fur: true, channel: 'S', color: '#5a525c' },
+  { id: 'wardrobe:marks_dark', kind: 'color', fur: true, channel: 'd', color: '#3a2a26' },
+  { id: 'wardrobe:marks_coal', kind: 'color', fur: true, channel: 'd', color: '#26242e' },
+  { id: 'wardrobe:marks_cocoa', kind: 'color', fur: true, channel: 'd', color: '#8a6a5a' },
+  { id: 'wardrobe:marks_ginger', kind: 'color', fur: true, channel: 'd', color: '#c98a52' },
+  { id: 'wardrobe:marks_smoke', kind: 'color', fur: true, channel: 'd', color: '#5f6675' },
+  { id: 'wardrobe:marks_snow', kind: 'color', fur: true, channel: 'd', color: '#fbf7f0' },
+  { id: 'wardrobe:marks_lilac', kind: 'color', fur: true, channel: 'd', color: '#9a86cc' },
+  { id: 'wardrobe:stripe_snow', kind: 'color', fur: true, channel: 'h', color: '#ffffff' },
+  { id: 'wardrobe:stripe_honey', kind: 'color', fur: true, channel: 'h', color: '#f2cf7e' },
+  { id: 'wardrobe:stripe_dark', kind: 'color', fur: true, channel: 'h', color: '#3b2824' },
+  { id: 'wardrobe:stripe_ginger', kind: 'color', fur: true, channel: 'h', color: '#d98a4a' },
+  { id: 'wardrobe:stripe_pink', kind: 'color', fur: true, channel: 'h', color: '#f4a5c0' },
+  { id: 'wardrobe:nape_dark', kind: 'color', fur: true, channel: 'a', color: '#3a2a26' },
+  { id: 'wardrobe:nape_cocoa', kind: 'color', fur: true, channel: 'a', color: '#8a6a5a' },
+  { id: 'wardrobe:nape_ginger', kind: 'color', fur: true, channel: 'a', color: '#c98a52' },
+  { id: 'wardrobe:nape_smoke', kind: 'color', fur: true, channel: 'a', color: '#7f8796' },
+  { id: 'wardrobe:nape_snow', kind: 'color', fur: true, channel: 'a', color: '#fbf7f0' },
 ]

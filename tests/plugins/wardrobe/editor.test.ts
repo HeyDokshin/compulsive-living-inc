@@ -11,11 +11,10 @@ import { encode } from '../../../src/plugins/wardrobe/code'
 import { Editor } from '../../../src/plugins/wardrobe/editor'
 import { outfitOf } from '../../../src/plugins/wardrobe/outfit'
 import type { Part } from '../../../src/plugins/wardrobe/pages'
-import type { Mood } from '../../../src/plugins/wardrobe/trying'
+import type { Mood, Trying } from '../../../src/plugins/wardrobe/trying'
 import { encodePattern, PATTERN_GRID, type Entity, type PluginApi } from '../../../src/sdk'
-import { nothing } from '../../helpers/fakeApi'
 import { openPage } from '../../helpers/page'
-import { MODELS, OPTIONS } from './choices'
+import { headsFor, MODELS, OPTIONS } from './choices'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
@@ -26,7 +25,7 @@ afterEach(() => {
 /** A pattern the player drew. */
 const OWN = encodePattern(Array.from({ length: PATTERN_GRID ** 2 }, (_, i) => i % 3 === 0))
 
-async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, kept: readonly Kept[] = [], studio = true) {
+async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, kept: readonly Kept[] = [], light: Trying['light'] = 'studio') {
   const me = { player: {}, biped: {}, model: { shape: 'skinned', ...model } } as unknown as Entity
   const page = openPage()
   const finish = vi.fn()
@@ -34,8 +33,10 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
   const near = signal(false)
   const outfits = signal(kept)
   const colors = signal<readonly string[]>([])
-  const trying = { mood: signal<Mood>('neutral'), walking: signal(false), evening: signal(false), lit: studio }
+  const trying = { mood: signal<Mood>('neutral'), walking: signal(false), evening: signal(false), light }
   const toasts: string[] = []
+  /** Who comes first at random: Curly with her own head, in the last of all colours. */
+  const luck = [0.34, 0]
   /** Pictures asked for that were not there yet. */
   const drawn = new Set<string>()
   let news = 0
@@ -51,8 +52,8 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
     registry: (name: string) => (name === 'models' ? MODELS : { all: () => OPTIONS }),
     services: { find: (id: string) => (id === 'patterns:saved' ? { saved: { value: [{ id: OWN, name: 'Мой узор' }] } } : undefined) },
     session: { name: 'Проба', player: 'Аня', rename: () => {} },
-    random: () => 0.999,
-    render: nothing,
+    random: () => luck.shift() ?? 0.999,
+    render: { models: { headsFor }, views: { refresh: () => {} } },
     ui: { portrait, toast: (text: string) => void toasts.push(text) },
   } as unknown as PluginApi
   const locks = signal<ReadonlySet<Part>>(new Set())
@@ -84,6 +85,7 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
       page.send('input', el, { currentTarget: el })
       await page.wait(ms)
     },
+    wait: (ms: number) => page.wait(ms),
     leave: () => render(null, page.parent),
     sees: (name: string) => !!button(name),
     can: () => sheetActions.value.map((a) => a.label),
@@ -118,12 +120,123 @@ it('the bodies are the first page; another one can be had, and the one before ag
 it('hair, skin and eyes in one page of colours, the camera near; the first colour is one’s own', async () => {
   const w = await atelier(false)
   await w.press('Лицо')
+  await w.press('Цвет')
   expect(w.near.value).toBe(true)
   await w.press('Волосы: #8fd3c0')
   await w.press('Глаза: #3f6fa8')
   expect(w.me.model!.palette).toEqual({ h: '#8fd3c0', e: '#3f6fa8' })
   await w.press(`Волосы: ${MODELS.get('player:boy')!.skinned!.surfaces!.find((s) => s.dye === 'h')!.color}`)
   expect(w.me.model!.palette).toEqual({ e: '#3f6fa8' })
+})
+
+it('a head and clothes are chosen apart, by pictures of the result; the lock of each keeps it', async () => {
+  const w = await atelier(false, { ref: 'player:boy', palette: { h: '#8fd3c0', t: '#112233' } })
+  await w.press('Лицо')
+  expect(w.taken()).toEqual(['Путник'])
+  expect(w.sees('Лис')).toBe(false) // (people have the heads of people)
+  await w.press('Профессор')
+  expect(w.me.model).toMatchObject({ ref: 'player:boy', head: 'player:professor', palette: { h: '#8fd3c0', t: '#112233' } })
+  expect(w.taken()).toEqual(['Профессор'])
+  await w.press('Одежда')
+  expect(w.taken()).toEqual(['Путник'])
+  await w.press('Садовница')
+  expect(w.me.model).toMatchObject({ ref: 'player:curly', head: 'player:professor', palette: { h: '#8fd3c0' } })
+  expect(w.me.model!.palette!.t).toBeUndefined()
+  await w.press('Не менять случайно')
+  await w.key('KeyR')
+  expect(w.me.model!.ref).toBe('player:curly')
+  await w.key('KeyZ')
+  await w.key('KeyZ')
+  expect(w.me.model).toMatchObject({ ref: 'player:boy', head: 'player:professor' })
+  await w.press('Облик')
+  expect(w.taken()).toEqual([])
+  await w.press('Снять всё, вернуть свои цвета')
+  expect(w.me.model).toMatchObject({ ref: 'player:boy', head: 'player:professor', palette: {} })
+})
+
+it('an animal comes in colours of its own and gets others; only animals share heads with it', async () => {
+  const w = await atelier(false)
+  await w.press('Лис')
+  expect(w.me.model).toMatchObject({ ref: 'villagers:iriska', palette: { s: '#f3e6d6' } })
+  await w.press('Лицо')
+  expect([w.sees('Барсук'), w.sees('Путник')]).toEqual([true, false])
+  await w.press('Цвет')
+  expect([w.sees('Окрас: #4d4650'), w.sees('Волосы: #8fd3c0'), w.sees('Окрас: #ffe6d6')]).toEqual([true, false, false])
+  await w.press('Окрас: #4d4650')
+  await w.press('Голова')
+  await w.press('Медведь')
+  // (the coat chosen stays, the paws are still the fox's)
+  expect(w.me.model).toMatchObject({ ref: 'villagers:iriska', head: 'villagers:gvozdik', palette: { s: '#4d4650', S: '#cbb9a8', d: '#8a6a5a' } })
+  await w.press('Одежда')
+  expect([w.sees('Шарф'), w.sees('Рубашка')]).toEqual([true, false])
+  await w.press('Вещи')
+  await w.press('Головной убор')
+  expect([w.sees('Соломенная шляпа'), w.sees('Ободок с ушками')]).toEqual([true, false])
+})
+
+it('a pattern is small or large where it is one, and of its own size nothing is said of it', async () => {
+  const w = await atelier(false)
+  await w.press('Одежда')
+  await w.press('Рубашка')
+  expect(w.sees('Крупный')).toBe(false)
+  await w.press('Узор')
+  await w.press('Крупный')
+  await w.press('Рубчик')
+  expect(w.me.model!.clothing!.t).toMatchObject({ quality: 'patterned', size: 'large', weave: 'rib' })
+  await w.press('Средний')
+  expect(Object.values(w.me.model!.clothing!.t!)).not.toContain('large')
+  await w.press('Мелкий')
+  await w.press('Сияние')
+  expect(w.me.model!.clothing!.t).not.toHaveProperty('size')
+})
+
+it('a step taken back right after a slider was moved stays taken back', async () => {
+  const w = await atelier(false)
+  await w.press('Лицо')
+  await w.press('Цвет')
+  await w.press('Волосы: #8fd3c0')
+  await w.press('Свой цвет')
+  // (the second colour is on its way for what is left of a tenth of a second, whenever that ends)
+  for (const ms of [10, 50, 89]) {
+    await w.set('Насыщенность', '100', 10)
+    await w.set('Тон', '300', ms)
+    await w.key('KeyZ')
+    await w.wait(300)
+    expect(w.me.model!.palette, `${ms} ms`).toEqual({ h: '#8fd3c0' })
+  }
+  expect(w.can()).toContain('Вернуть')
+})
+
+it('each opening of the sliders is a step of its own', async () => {
+  const w = await atelier(false)
+  await w.press('Лицо')
+  await w.press('Цвет')
+  await w.press('Свой цвет')
+  await w.set('Насыщенность', '100', 200)
+  const first = w.me.model!.palette!.h
+  await w.press('Свой цвет')
+  await w.press('Свой цвет')
+  await w.set('Светлота', '80', 200)
+  expect(w.me.model!.palette!.h).not.toBe(first)
+  await w.key('KeyZ')
+  expect(w.me.model!.palette!.h).toBe(first)
+  await w.key('KeyZ')
+  expect(w.me.model!.palette ?? {}).toEqual({})
+})
+
+it('a colour just mixed is remembered when somebody comes at random', async () => {
+  const w = await atelier(false)
+  await w.press('Лицо')
+  await w.press('Цвет')
+  await w.press('Свой цвет')
+  await w.set('Насыщенность', '100', 10)
+  await w.set('Тон', '300', 10)
+  await w.key('KeyR')
+  const mixed = w.colors.value[0]!
+  expect(mixed).toBeDefined()
+  expect(w.sees(`Волосы: ${mixed}`)).toBe(true)
+  await w.key('KeyZ')
+  expect(w.me.model!.palette!.h).toBe(mixed)
 })
 
 it('a garment of another colour, woven another way, with a pattern of one’s own, and as it was again', async () => {
@@ -233,6 +346,7 @@ it('the camera is near for what is shown, whatever changed it', async () => {
 it('a thing the body has no place for goes with the first change, and comes back with it', async () => {
   const w = await atelier(false, { ref: 'player:maggie', wear: { hat: 'worn:beret', bag: 'worn:backpack' } })
   await w.press('Лицо')
+  await w.press('Цвет')
   await w.press('Волосы: #8fd3c0')
   expect(w.me.model!.wear).toEqual({ bag: 'worn:backpack' })
   await w.key('KeyZ')
@@ -241,12 +355,12 @@ it('a thing the body has no place for goes with the first change, and comes back
 
 it('what is locked stays when somebody comes at random; with all of it locked nobody does', async () => {
   const w = await atelier(false, { ref: 'player:boy', palette: { h: '#010101' } })
-  await w.press('Не менять случайно')
+  expect(w.sees('Не менять случайно')).toBe(false) // (a ready-made look is a face and clothes at once)
   await w.press('Лицо')
   await w.press('Не менять случайно')
-  expect(w.toasts).toHaveLength(2)
+  expect(w.toasts).toHaveLength(1)
   await w.key('KeyR')
-  expect(w.me.model).toMatchObject({ ref: 'player:boy', palette: { h: '#010101' } })
+  expect(w.me.model).toMatchObject({ ref: 'player:professor', head: 'player:boy', palette: { h: '#010101' } })
   expect(w.me.model!.palette!.t).toBeDefined()
   await w.press('Одежда')
   await w.press('Не менять случайно')
@@ -263,6 +377,7 @@ it('what is locked stays when somebody comes at random; with all of it locked no
 it('a colour of one’s own by three sliders: one step to take back, and remembered', async () => {
   const w = await atelier(false)
   await w.press('Одежда')
+  await w.press('Рубашка')
   await w.press('Свой цвет')
   await w.set('Насыщенность', '100')
   await w.set('Светлота', '48')
@@ -271,6 +386,7 @@ it('a colour of one’s own by three sliders: one step to take back, and remembe
   expect(w.me.model!.palette).toEqual({ t: '#00f500' })
   expect(w.colors.value).toEqual([]) // (still being mixed)
   await w.press('Лицо')
+  await w.press('Цвет')
   expect(w.colors.value).toEqual(['#00f500'])
   expect(w.sees('Волосы: #00f500')).toBe(true)
   await w.key('KeyZ')
@@ -285,6 +401,7 @@ it('a colour of one’s own by three sliders: one step to take back, and remembe
 it('a mixed colour is still offered after a sample is pressed or a step taken back beside the open sliders', async () => {
   const w = await atelier(false)
   await w.press('Лицо')
+  await w.press('Цвет')
   await w.press('Свой цвет')
   await w.set('Насыщенность', '100')
   await w.set('Светлота', '48')
@@ -376,7 +493,7 @@ it('the code of an outfit is copied; one that was sent is put on, a broken one c
   expect(w.shown('Твой образ одной строкой')).toBe(board.text)
   const theirs = encode({ skin: 'player:maggie', palette: { t: '#112233' }, clothing: {}, wear: { hat: 'worn:beret' } })
   const before = w.me.model
-  for (const bad of ['привет', theirs.slice(0, -4), theirs.replace('LOOK1', 'LOOK9')]) {
+  for (const bad of ['привет', theirs.slice(0, -4), theirs.replace('LOOK2', 'LOOK9')]) {
     await w.set('Код образа', bad)
     await w.press('Надеть')
     expect(w.me.model).toBe(before)
@@ -396,7 +513,7 @@ it('the code of an outfit is copied; one that was sent is put on, a broken one c
   expect(w.says()).toContain('Сначала вставь код')
 })
 
-it('is tried on in a mood, on the move and in the evening; the light only in the studio', async () => {
+it('is tried on in a mood, on the move and in the evening; at night there is no evening to try', async () => {
   const w = await atelier(true)
   await w.press('Примерка')
   await w.press('Удивление')
@@ -406,9 +523,12 @@ it('is tried on in a mood, on the move and in the evening; the light only in the
   expect([w.trying.walking.value, w.trying.evening.value, w.near.value]).toEqual([true, true, false])
   await w.press('Помахать')
   expect(w.me.biped!.action).toEqual({ name: 'wave', t: 0 })
-  const home = await atelier(false, undefined, [], false)
+  const home = await atelier(false, undefined, [], 'here')
   await home.press('Примерка')
-  expect(home.sees('Вечером')).toBe(false)
+  expect([home.sees('Как сейчас'), home.sees('Днём'), home.sees('Вечером')]).toEqual([true, false, true])
+  const night = await atelier(false, undefined, [], null)
+  await night.press('Примерка')
+  expect(night.sees('Вечером')).toBe(false)
 })
 
 it('pictures are not drawn again for what is not in them', async () => {
@@ -419,11 +539,13 @@ it('pictures are not drawn again for what is not in them', async () => {
   await w.press('#c8504a')
   expect(await w.pictures(() => w.press('Вещи'))).toBe(0)
   await w.press('Лицо')
+  await w.press('Цвет')
   await w.press('Волосы: #8fd3c0')
   expect(await w.pictures(() => w.press('Вещи'))).toBeGreaterThan(3)
   // (the bodies one does not have on are always the same)
   await w.press('Облик')
   await w.press('Лицо')
+  await w.press('Цвет')
   await w.press('Волосы: #f4a5c0')
   expect(await w.pictures(() => w.press('Облик'))).toBe(1)
 })

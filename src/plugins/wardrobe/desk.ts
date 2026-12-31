@@ -1,7 +1,7 @@
 /** What the pages of the atelier's window work with: the character as they are now, what there is to choose, and the ways to change them. */
 import { t, useRef, useState, type Entity, type PluginApi, type Signal } from '@sdk'
 import type { Kept } from './closet'
-import { fitted, wear, type Change, type Dyed, type Model } from './dress'
+import { bodyIn, fitted, wear, type Change, type Dyed, type Model } from './dress'
 import { anyone } from './dice'
 import { stockOf, type Body, type Stock } from './options'
 import { PARTS, type Part } from './pages'
@@ -33,6 +33,11 @@ export interface Rules {
   things: number
 }
 
+/** What was done and is not told yet (a slider on its way), to be told at once; null: nothing. */
+export interface Pending {
+  current: (() => void) | null
+}
+
 export interface Desk extends Rules {
   me: Entity
   now: Model
@@ -40,6 +45,7 @@ export interface Desk extends Rules {
   stock: Stock
   /** Another number whenever the character became another at once (taken back, at random, an outfit): what was being done to a part of the one before is over. */
   whole: number
+  pending: Pending
   /**
    * Change the character. `big`: into another whole (they jump for joy). `go`: changes of one go (a slider dragged) are
    * taken back as one.
@@ -47,8 +53,8 @@ export interface Desk extends Rules {
   apply(change: Change, how?: { big?: boolean; go?: string }): void
   /** Change the outfits kept; it can be taken back like all else. */
   file(outfits: readonly Kept[], go?: string): void
-  /** The colours to choose from for something dyed: its own, those of the content, those mixed, and the one it has now. */
-  colorsOf(d: Dyed, channel: string, now?: string): string[]
+  /** The colours to choose from for something dyed: its own, those of the content (`fur`: for fur), those mixed, and the one it has now. */
+  colorsOf(d: Dyed, channel: string, now?: string, fur?: boolean): string[]
   /** Take back, make again (none: there is nothing to), somebody at random. */
   undo?(): void
   redo?(): void
@@ -67,11 +73,15 @@ export function useDesk(rules: Rules): Desk | null {
   const [whole, setWhole] = useState(0)
   const kept = useRef<Steps<Stand> | null>(null)
   const steps = (kept.current ??= new Steps(BACK))
+  const pending: Pending = useRef(null)
   const { api, closet, trying, locks, things } = rules
   const me = dressed(api)
   if (!me?.model) return null
   const now = me.model
-  const stock = stockOf(api.registry('wardrobe:options').all(), api.registry('models'))
+  const stock = stockOf(api.registry('wardrobe:options').all(), {
+    get: (id) => api.registry('models').get(id),
+    headsFor: (id) => api.render.models.headsFor(id),
+  })
 
   const stand = (): Stand => ({ model: me.model!, outfits: closet.outfits.value })
   const show = (model: Model) => {
@@ -90,7 +100,7 @@ export function useDesk(rules: Rules): Desk | null {
   const apply: Desk['apply'] = (change, { big = false, go } = {}) => {
     const before = stand()
     const worn = wear(before.model, change)
-    const model = fitted(worn, stock.bodyOf(worn.ref ?? ''))
+    const model = fitted(worn, bodyIn(stock, worn))
     if (JSON.stringify(model) === JSON.stringify(before.model)) return
     const first = steps.did(before, go)
     show(model)
@@ -103,23 +113,25 @@ export function useDesk(rules: Rules): Desk | null {
     ...rules,
     me,
     now,
-    body: stock.bodyOf(now.ref ?? ''),
+    body: bodyIn(stock, now),
     stock,
     whole,
+    pending,
     apply,
     file: (outfits, go) => {
       steps.did(stand(), go)
       closet.outfits.value = outfits
       redraw((n) => n + 1)
     },
-    colorsOf: (d, channel, color) => {
-      const samples = stock.options.flatMap((o) => (o.kind === 'color' && o.channel === channel ? [o.color as string] : []))
+    colorsOf: (d, channel, color, fur = false) => {
+      const samples = stock.options.flatMap((o) => (o.kind === 'color' && o.channel === channel && o.fur === fur ? [o.color] : []))
       const all = [d.own, ...samples, ...closet.colors.value, ...(color ? [color] : [])]
       return all.filter((c, i) => all.findIndex((other) => other.toLowerCase() === c.toLowerCase()) === i)
     },
-    undo: steps.canBack ? () => go(steps.back(stand())) : undefined,
-    redo: steps.canForth ? () => go(steps.forth(stand())) : undefined,
+    undo: steps.canBack ? () => (pending.current?.(), go(steps.back(stand()))) : undefined,
+    redo: steps.canForth ? () => (pending.current?.(), go(steps.forth(stand()))) : undefined,
     roll: () => {
+      pending.current?.()
       if (PARTS.every((part) => locks.value.has(part))) return api.ui.toast(t('Всё под замком: открой хотя бы один.'))
       apply(anyone({ stock, random: api.random, things, now: me.model!, locked: locks.value }), { big: true })
     },

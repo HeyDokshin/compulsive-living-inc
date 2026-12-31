@@ -136,7 +136,7 @@ export { formatNumber, locale, localeTag, phrase, registerStrings, t, tn, type L
 export type { PathSpec } from '../engine/world/WalkService'
 export { bankLean, bankOut, bankRun, clearOfLand, type BankLean, type BankRun, type LandCells } from '../engine/world/land/bank'
 export type { People, WalkRules, Walking } from '../engine/world/land/walk'
-export { Dye, FinishSchema, qualities, sameFinish, finishBackground, type Finish } from '../engine/items/finish'
+export { ClothSchema, Dye, FinishSchema, qualities, sameFinish, finishBackground, type Cloth, type Finish } from '../engine/items/finish'
 export { UI_PATTERNS, PATTERN_GRID, encodePattern, decodePattern, isOwnPattern, patternUrl } from '../engine/ui/patterns'
 export { FinishMaterials } from '../engine/models/finishMaterial'
 export { dyePalette } from '../engine/items/finish'

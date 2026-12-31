@@ -1,5 +1,6 @@
 /** A colour of one's own: the dab that opens it, and three sliders. */
 import { t, ui, useEffect, useRef, useState } from '@sdk'
+import type { Pending } from './desk'
 import { hexOf, hslOf, type Hsl } from './hsl'
 
 /** The character is dyed anew this often at most while a slider is dragged (ms). */
@@ -10,6 +11,9 @@ const BARS = [
   { id: 's', name: 'Насыщенность', min: 0, max: 100, step: 4 },
   { id: 'l', name: 'Светлота', min: 8, max: 96, step: 4 },
 ] as const
+
+/** Every opening of the sliders is one go: it is taken back as one. */
+let opened = 0
 
 /** What a slider goes through, with the others where they are. */
 const rangeOf = (id: keyof Hsl, { h, s, l }: Hsl): string => {
@@ -33,7 +37,15 @@ export function OwnDab({ of, open, onPress }: { of: 'dab' | 'swatch'; open: bool
   )
 }
 
-export function OwnColor({ value, onChange, onMixed }: { value: string; onChange: (color: string) => void; onMixed: (color: string) => void }) {
+export function OwnColor(props: {
+  value: string
+  /** `go`: changes with the same one are of one go. */
+  onChange: (color: string, go: string) => void
+  onMixed: (color: string) => void
+  pending: Pending
+}) {
+  const { value, onChange, onMixed, pending } = props
+  const [go] = useState(() => `mix:${++opened}`)
   const [hsl, setHsl] = useState(() => hslOf(value))
   const box = useRef<HTMLDivElement>(null)
   // (under many colours it opens out of sight on a small screen)
@@ -52,7 +64,7 @@ export function OwnColor({ value, onChange, onMixed }: { value: string; onChange
     next.current = null
     mixed.current = true
     timer.current = window.setTimeout(tell, PACE)
-    live.current.onChange(told.current)
+    live.current.onChange(told.current, go)
   }
   const stop = () => {
     window.clearTimeout(timer.current)
@@ -68,14 +80,20 @@ export function OwnColor({ value, onChange, onMixed }: { value: string; onChange
     told.current = value.toLowerCase()
     setHsl(hslOf(value))
   }, [value])
-  useEffect(
-    () => () => {
+  // (whatever is done next to all of the character comes after the colour that was on its way)
+  useEffect(() => {
+    const now = () => {
       stop()
-      if (next.current !== null) live.current.onChange((told.current = next.current))
-      if (mixed.current || next.current !== null) live.current.onMixed(told.current)
-    },
-    [],
-  )
+      if (next.current !== null) tell()
+      stop()
+    }
+    pending.current = now
+    return () => {
+      now()
+      if (pending.current === now) pending.current = null
+      if (mixed.current) live.current.onMixed(told.current)
+    }
+  }, [])
   const move = (id: keyof Hsl, n: number) => {
     const now = { ...hsl, [id]: n }
     setHsl(now)

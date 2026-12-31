@@ -11,6 +11,9 @@ export const EDITOR_CSS = /* css */ `
 .cl-atelier > .cl-frame > .cl-frame-in > .cl-scroll { flex: 1; overflow: auto; }
 .cl-atelier .cl-scroll .cl-modes { margin: 0; }
 .cl-atelier h3 { margin: 4px 6px -4px; }
+/* a colour of the face with its name; the place of a picture nobody has seen yet */
+.cl-atelier-row { display: grid; gap: 8px; }
+.cl-atelier-unseen { width: 100%; height: 100%; }
 /* the pages, and the lock of the one that is open */
 .cl-atelier-tabs { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .cl-atelier-tabs > .cl-tabs { flex: 0 1 auto; min-width: 0; }

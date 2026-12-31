@@ -3,9 +3,9 @@ import { t, ui, useState } from '@sdk'
 import { drop, NAME_LENGTH, put, rename, type Kept as Outfit } from '../closet'
 import { encode } from '../code'
 import type { Desk } from '../desk'
-import { pictured, wear } from '../dress'
+import { wear } from '../dress'
 import { mend, outfitOf } from '../outfit'
-import { PX } from './tile'
+import { Portrait } from './tile'
 
 const MODES = [
   { id: 'wear', name: 'Надеть' },
@@ -63,7 +63,7 @@ export function Kept({ desk }: { desk: Desk }) {
             return (
               <ui.Pick
                 key={k.id}
-                picture={seen && <ui.AsyncIcon src={api.ui.portrait(pictured(wear(now, seen.outfit), 'whole'), { px: PX, of: 'whole' })} size={PX} />}
+                picture={seen && <Portrait desk={desk} model={wear(now, seen.outfit)} of="whole" />}
                 name={nameOf(k)}
                 tall
                 taken={encode(k.outfit) === mine}

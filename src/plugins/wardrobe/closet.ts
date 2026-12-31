@@ -12,7 +12,7 @@ const KeptSchema = z.object({
 })
 export type Kept = z.infer<typeof KeptSchema>
 
-/** What the plugin saves (version 1). */
+/** What the plugin saves. */
 export const ClosetSchema = z.object({ outfits: z.array(KeptSchema), colors: z.array(Dye) })
 
 /** Keep an outfit: written over number `over`, or beside the others while there are fewer than `max`. */

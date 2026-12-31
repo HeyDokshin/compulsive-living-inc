@@ -110,15 +110,24 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     api.createRegistry<WardrobeOption>('wardrobe:options', OptionSchema)
-    const trying = setupTrying(api, () => studio.inside)
+    const trying = setupTrying(api, () => studio)
     const studio = setupStudio(api, cfg.studio, () => trying.evening.value)
 
     const outfits: Closet['outfits'] = signal([])
     const colors: Closet['colors'] = signal([])
-    const closet: Closet = { outfits, colors, max: cfg.outfits, mix: (color) => void (colors.value = mixed(colors.value, color, cfg.colors)) }
+    const closet: Closet = {
+      outfits,
+      colors,
+      get max() {
+        return cfg.outfits
+      },
+      mix: (color) => void (colors.value = mixed(colors.value, color, cfg.colors)),
+    }
     api.save.register({
-      version: 1,
+      version: 2,
       schema: ClosetSchema,
+      // (an outfit had the head of its body, and the patterns were of one size)
+      migrations: { 1: (old) => old },
       save: () => ({ outfits: [...outfits.value], colors: [...colors.value] }),
       load: (d) => {
         outfits.value = d.outfits

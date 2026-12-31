@@ -1,5 +1,5 @@
 /**
- * An outfit as a short line to send to a friend: `LOOK1-…`. It holds what one looks like and nothing else, and ends with
+ * An outfit as a short line to send to a friend: `LOOK2-…` (the `LOOK1-…` of a game before this one is read as well). It holds what one looks like and nothing else, and ends with
  * a sum of what is before it, so that a line cut short or mistyped is known for that. What is in it is the reader's to
  * check (`mend`). Pure.
  */
@@ -7,7 +7,7 @@ import { qualities } from '@sdk'
 import type { Outfit } from './outfit'
 
 /** Goes up when an outfit has more to it than this reads. */
-const VERSION = 1
+const VERSION = 2
 /** No outfit is longer than this (letters). */
 const LONGEST = 4000
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
@@ -21,17 +21,22 @@ const sumOf = (text: string): string => {
   return LETTERS[n & 63]! + LETTERS[(n >>> 6) & 63]!
 }
 
-export function encode({ skin, palette, clothing, wear }: Outfit): string {
+export function encode({ skin, head, palette, clothing, wear }: Outfit): string {
   const colors = sorted(palette)
     .map(([key, color]) => key + color.slice(1).toLowerCase())
     .join('')
   const cloths = Object.fromEntries(
     sorted(clothing).map(([key, f]) => [
       key,
-      [qualities.indexOf(f.quality), f.color.slice(1).toLowerCase(), f.weave ?? 0, ...(f.quality === 'patterned' ? [f.pattern] : [])],
+      [
+        qualities.indexOf(f.quality),
+        f.color.slice(1).toLowerCase(),
+        f.weave ?? 0,
+        ...(f.quality === 'patterned' ? [f.pattern, ...(f.size ? [f.size] : [])] : []),
+      ],
     ]),
   )
-  const bytes = new TextEncoder().encode(JSON.stringify([skin, colors, cloths, Object.fromEntries(sorted(wear))]))
+  const bytes = new TextEncoder().encode(JSON.stringify([skin, colors, cloths, Object.fromEntries(sorted(wear)), ...(head ? [head] : [])]))
   const data = btoa(String.fromCharCode(...bytes))
     .replace(/=+$/, '')
     .replaceAll('+', '-')
@@ -52,18 +57,24 @@ function read(text: string): ReturnType<typeof decode> {
   if (!line) return 'broken'
   if (Number(version) > VERSION) return 'newer'
   const data = line.slice(0, -2)
-  if (Number(version) !== VERSION || sumOf(data) !== line.slice(-2)) return 'broken'
+  if (sumOf(data) !== line.slice(-2)) return 'broken'
   try {
     const bytes = Uint8Array.from(atob(data.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
-    const [skin, colors, cloths, wear] = JSON.parse(new TextDecoder().decode(bytes)) as unknown[]
+    const [skin, colors, cloths, wear, head] = JSON.parse(new TextDecoder().decode(bytes)) as unknown[]
     const palette = Object.fromEntries([...String(colors).matchAll(/([a-zA-Z])([0-9a-f]{6})/g)].map((m) => [m[1]!, `#${m[2]}`]))
     const clothing = Object.fromEntries(
-      Object.entries(cloths as Record<string, unknown[]>).map(([key, [quality, color, weave, pattern]]) => [
+      Object.entries(cloths as Record<string, unknown[]>).map(([key, [quality, color, weave, pattern, size]]) => [
         key,
-        { quality: qualities[Number(quality)], color: `#${String(color)}`, ...(weave ? { weave } : {}), ...(pattern ? { pattern } : {}) },
+        {
+          quality: qualities[Number(quality)],
+          color: `#${String(color)}`,
+          ...(weave ? { weave } : {}),
+          ...(pattern ? { pattern } : {}),
+          ...(size ? { size } : {}),
+        },
       ]),
     )
-    return { skin, palette, clothing, wear }
+    return { skin, ...(head ? { head } : {}), palette, clothing, wear }
   } catch {
     return 'broken'
   }

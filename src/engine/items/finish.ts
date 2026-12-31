@@ -4,16 +4,18 @@ import { isOwnPattern, patternUrl, UI_PATTERNS, type OwnPattern } from '../ui/pa
 export const Dye = z.string().regex(/^#[a-fA-F0-9]{6}$/)
 export const qualities = ['normal', 'whimsical', 'mythical', 'patterned'] as const
 const weave = z.enum(['rib', 'twill', 'basket']).optional()
-export const FinishSchema = z.discriminatedUnion('quality', [
-  z.object({ quality: z.enum(['normal', 'whimsical', 'mythical']), weave, color: Dye }),
-  z.object({
-    quality: z.literal('patterned'),
-    weave,
-    color: Dye,
-    pattern: z.union([z.enum(UI_PATTERNS), z.custom<OwnPattern>((v) => typeof v === 'string' && isOwnPattern(v))]),
-  }),
-])
+const plain = z.object({ quality: z.enum(['normal', 'whimsical', 'mythical']), weave, color: Dye })
+const patterned = z.object({
+  quality: z.literal('patterned'),
+  weave,
+  color: Dye,
+  pattern: z.union([z.enum(UI_PATTERNS), z.custom<OwnPattern>((v) => typeof v === 'string' && isOwnPattern(v))]),
+})
+export const FinishSchema = z.discriminatedUnion('quality', [plain, patterned])
 export type Finish = z.infer<typeof FinishSchema>
+/** The finish of what a character has on: its pattern can be smaller or larger than it is by itself. */
+export const ClothSchema = z.discriminatedUnion('quality', [plain, patterned.extend({ size: z.enum(['small', 'large']).optional() })])
+export type Cloth = z.infer<typeof ClothSchema>
 // An omitted finish means ordinary quality in the model's own palette, including legacy saves.
 export function sameFinish(a?: Finish, b?: Finish) {
   return (

@@ -14,6 +14,8 @@ let full: Actor[] = []
 let light: Actor[] = []
 /** Those who hold tools: not who keeps a room or a boat. */
 const holds = (a: Actor) => CAST.includes(a.id)
+/** Whom the player can be: they climb, and dig with both hands. */
+const PLAYED = repoJson5<Array<{ kind: string; skin: string }>>('content/wardrobe/wardrobe.options.json5').flatMap((o) => (o.kind === 'look' ? [o.skin] : []))
 beforeAll(async () => {
   full = await cast(EVERYONE)
   light = await cast(EVERYONE, true)
@@ -255,7 +257,7 @@ describe('the head', () => {
       for (const a of actors)
         for (const [move, id] of [
           ...['wave', 'cheer', 'clap', 'present', ...IDLE].map((name) => [name] as const),
-          ...(a.id.startsWith('player:') ? [['climb'] as const] : []),
+          ...(PLAYED.includes(a.id) ? [['climb'] as const] : []),
           ...(holds(a)
             ? ([
                 ['chop', 'core:axe'],
@@ -320,7 +322,7 @@ describe('the head', () => {
 
 describe('both hands', () => {
   it('are on the handle in the blow and in the dig, and the second one comes to it without a jerk', () => {
-    for (const a of light.filter((x) => x.id.startsWith('player:')))
+    for (const a of light.filter((x) => PLAYED.includes(x.id)))
       for (const [move, id] of [
         ['chop', 'core:axe'],
         ['dig', 'core:shovel'],

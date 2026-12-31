@@ -195,10 +195,11 @@ describe('the name of a look', () => {
       dyeKey({ t: '#112233' }, undefined, ['t']),
       dyeKey({}, { t: { quality: 'patterned', pattern: 'dots', color: '#112233' } }, ['t']),
       dyeKey({}, { t: { quality: 'patterned', pattern: 'stars', color: '#112233' } }, ['t']),
+      dyeKey({}, { t: { quality: 'patterned', pattern: 'stars', color: '#112233', size: 'small' } }, ['t']),
       dyeKey({}, { t: { quality: 'normal', weave: 'rib', color: '#112233' } }, ['t']),
       dyeKey({}, { t: { quality: 'mythical', color: '#112233' } }, ['t']),
     ]
-    expect(new Set(names).size).toBe(5)
+    expect(new Set(names).size).toBe(names.length)
     // (plain cloth of a colour is that colour)
     expect(dyeKey({}, { t: { quality: 'normal', color: '#112233' } }, ['t'])).toBe(names[0])
   })

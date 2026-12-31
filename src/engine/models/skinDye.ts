@@ -4,7 +4,7 @@
  * the same on the graphics card for the whole of it at once (`render/DyeBake.ts`).
  */
 import type { BufferGeometry, Texture } from 'three'
-import { Dye as DyeColor, type Finish } from '../items/finish'
+import { Dye as DyeColor, type Cloth } from '../items/finish'
 import { DYE_CHANNELS, type ModelDef } from './defs'
 import { gapTo, spotOf, type SurfaceSpot } from './skinKinds'
 
@@ -16,7 +16,7 @@ export type Rgb = readonly [number, number, number]
 /** What someone is dyed with: colours by channel (`e`: the eyes the game draws), and cloth laid on a channel, in its own colour. */
 export interface Dye {
   palette?: Record<string, string>
-  clothing?: Record<string, Finish>
+  clothing?: Record<string, Cloth>
 }
 
 export interface DyeRule {
@@ -24,7 +24,7 @@ export interface DyeRule {
   /** The mean colour of the channel's surfaces, and what it becomes. */
   ref: Rgb
   to: Rgb
-  finish?: Finish
+  finish?: Cloth
 }
 
 /** A dyed copy of one picture, till it is thrown away. */
@@ -51,7 +51,11 @@ export function dyeKey(palette: Dye['palette'], clothing: Dye['clothing'], chann
     const color = channels.includes(c) && colorOf(c, palette, clothing)
     if (!color) return []
     const f = clothing?.[c]
-    return [[c + color, f && f.quality !== 'normal' && f.quality, f?.weave, f?.quality === 'patterned' && f.pattern].filter(Boolean).join('/')]
+    return [
+      [c + color, f && f.quality !== 'normal' && f.quality, f?.weave, f?.quality === 'patterned' && f.pattern, f?.quality === 'patterned' && f.size]
+        .filter(Boolean)
+        .join('/'),
+    ]
   }).join(' ')
 }
 

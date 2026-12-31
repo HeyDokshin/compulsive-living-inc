@@ -122,6 +122,8 @@ export class SkinnedLibrary {
   readonly fur: FurNow = { layers: 0, grown: 0 }
   /** Makes a view anew where it stands: the head it should have can be read now (whoever draws the entities says how). */
   renew: ((view: Object3D) => void) | null = null
+  /** Whoever is made now is made for a picture alone: their files need not stay. */
+  brief = false
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Seconds a character's file stays in memory with nobody showing it (0: for ever). */
@@ -242,7 +244,7 @@ export class SkinnedLibrary {
     const channels = dye ? channelsOf(def) : []
     const rules = channels.length ? dyeRules(def, dye!.palette, dye!.clothing) : []
     const picture = rules.length ? `${key}|${dyeKey(dye!.palette, dye!.clothing, channels)}` : ''
-    const coming = this.templates.take(key, () => this.load(id, light))
+    const coming = this.templates.take(key, () => this.load(id, light), this.brief)
     return {
       def,
       channels,

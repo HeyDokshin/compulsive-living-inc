@@ -42,8 +42,8 @@ export const MOST_SURFACES = 48
 export const PADDING = 8
 /** Pixels of a pattern's tile. */
 const TILE = 128
-/** What the finishes look like on a body (its file's units, about 1.9 tall): a pattern's tile, threads to a unit, how much they show. */
-const CLOTH = { tile: 0.3, threads: 20, weave: 0.1, pattern: 0.67 } as const
+/** What the finishes look like on a body (its file's units, about 1.9 tall): a pattern's tile and how many times that a small and a large one is, threads to a unit, how much they show. */
+const CLOTH = { tile: 0.3, sizes: { small: 0.6, large: 1.8 }, threads: 20, weave: 0.1, pattern: 0.67 } as const
 const WEAVES = ['', 'rib', 'twill', 'basket']
 const FAR = 1e6
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
@@ -64,8 +64,9 @@ uniform sampler2DArray uTiles;
 uniform int uCount;
 /** Of every surface: its colour (0…255) and from what height; to what height, how far to the sides, from where to the front; its channel (−1: not dyed). */
 uniform vec4 uSurface[${MOST_SURFACES}], uPlace[${MOST_SURFACES}];
-/** Of every channel, in OKLab: its mean colour and what it becomes; x: its pattern's tile (−1: none), y: its weave, z: how it shimmers. */
-uniform vec3 uRef[${DYE_CHANNELS.length}], uTo[${DYE_CHANNELS.length}], uFinish[${DYE_CHANNELS.length}];
+/** Of every channel, in OKLab: its mean colour and what it becomes; x: its pattern's tile (−1: none), y: its weave, z: how it shimmers, w: how large the tile is. */
+uniform vec3 uRef[${DYE_CHANNELS.length}], uTo[${DYE_CHANNELS.length}];
+uniform vec4 uFinish[${DYE_CHANNELS.length}];
 /** The eyes that are in the picture, before \`uEyeFront\`. */
 uniform vec4 uEyeR, uEyeL;
 uniform float uEyeFront;
@@ -112,7 +113,7 @@ vec3 dyed(vec3 own, vec3 ref, vec3 to, float blushes) {
   return vec3(now, hue.x + blushes * max(0.0, own.y - ref.y * l / max(1e-3, ref.x) - ${f(BLUSH.from)}) * ${f(BLUSH.kept)}, hue.y);
 }
 /** What a finish lays over its colour, on the side of the body it faces. */
-vec3 finished(vec3 color, vec3 finish) {
+vec3 finished(vec3 color, vec4 finish) {
   vec3 side = abs(vTurned);
   vec2 cloth = side.y > max(side.x, side.z) ? vAt.xz : side.x > side.z ? vAt.zy : vAt.xy;
   if (finish.y > 0.5) {
@@ -120,7 +121,7 @@ vec3 finished(vec3 color, vec3 finish) {
     vec2 phase = finish.y < 1.5 ? vec2(yarn.x, 0.0) : finish.y < 2.5 ? vec2(yarn.x - yarn.y, 0.0) : 0.75 * yarn;
     color *= 1.0 + ${f(CLOTH.weave)} * cos(phase.x) * cos(phase.y);
   }
-  if (finish.x > -0.5) color = mix(color, vec3(1.0), texture(uTiles, vec3(cloth / ${f(CLOTH.tile)}, finish.x)).r * ${f(CLOTH.pattern)});
+  if (finish.x > -0.5) color = mix(color, vec3(1.0), texture(uTiles, vec3(cloth / finish.w, finish.x)).r * ${f(CLOTH.pattern)});
   float light = dot(color, vec3(0.2126, 0.7152, 0.0722));
   if (finish.z > 1.5) color = mix(color, mix(vec3(0.32, 0.92, 0.89), vec3(0.94, 0.47, 0.96), 0.5 + 0.5 * sin(vAt.y * 8.0 + cloth.x * 3.0)) * (0.3 + light), 0.4);
   else if (finish.z > 0.5) color += vec3(0.2) * pow(max(0.0, sin((cloth.x * 0.8 + cloth.y * 0.6) * 9.0)), 12.0);
@@ -219,7 +220,7 @@ export class DyeBake implements Dyer {
     uPlace: { value: many(MOST_SURFACES, () => new Vector4()) },
     uRef: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
     uTo: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
-    uFinish: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
+    uFinish: { value: many(DYE_CHANNELS.length, () => new Vector4()) },
     uEyeR: { value: new Vector4(0, 0, 1, 1) },
     uEyeL: { value: new Vector4(0, 0, 1, 1) },
     uEyeFront: { value: FAR },
@@ -393,7 +394,8 @@ function tell(u: ShaderMaterial['uniforms'], def: NonNullable<ModelDef['skinned'
     ;(u.uRef!.value as Vector3[])[i]!.set(...(toLab(ref) as [number, number, number]))
     ;(u.uTo!.value as Vector3[])[i]!.set(...(toLab(to) as [number, number, number]))
     const tile = finish?.quality === 'patterned' ? patterns.indexOf(finish.pattern) : -1
-    ;(u.uFinish!.value as Vector3[])[i]!.set(tile, WEAVES.indexOf(finish?.weave ?? ''), ['whimsical', 'mythical'].indexOf(finish?.quality ?? '') + 1)
+    const size = CLOTH.tile * ((finish?.quality === 'patterned' && finish.size && CLOTH.sizes[finish.size]) || 1)
+    ;(u.uFinish!.value as Vector4[])[i]!.set(tile, WEAVES.indexOf(finish?.weave ?? ''), ['whimsical', 'mythical'].indexOf(finish?.quality ?? '') + 1, size)
   }
   // (eyes the game draws leave bare skin in the picture)
   const painted = def.eyes && !def.eyes.drawn ? def.eyes : null

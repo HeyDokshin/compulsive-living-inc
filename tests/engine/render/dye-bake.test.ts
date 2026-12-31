@@ -1,7 +1,7 @@
 /** Pictures dyed on the graphics card: what is drawn into what, what is left as it was, and what a lost card costs. */
 import { BufferGeometry, SRGBColorSpace, Texture, type Color, type Mesh, type ShaderMaterial, type Vector4, type WebGLRenderTarget } from 'three'
 import { expect, it, vi } from 'vitest'
-import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { DYE_CHANNELS, ModelDefSchema } from '../../../src/engine/models/defs'
 import { dyeRules } from '../../../src/engine/models/skinDye'
 import { DyeBake, MOST_SURFACES, PADDING } from '../../../src/engine/render/DyeBake'
 import { repoJson5 } from '../../helpers/content'
@@ -127,4 +127,21 @@ it('no character has more surfaces than are looked at', () => {
   for (const pack of ['player', 'villagers', 'events', 'shop', 'onboarding', 'museum'])
     for (const m of repoJson5<{ id: string; skinned?: { surfaces?: unknown[] } }[]>(`content/${pack}/models.json5`))
       expect(m.skinned?.surfaces?.length ?? 0, m.id).toBeLessThanOrEqual(MOST_SURFACES)
+})
+
+it('a pattern lies on it as large as is said, and by itself as it always did', () => {
+  const tileOf = (size?: 'small' | 'large') => {
+    const { bake, drawn } = card()
+    Object.assign(bake, { sheet: () => null })
+    bake.dye(
+      new BufferGeometry(),
+      picture(),
+      DEF,
+      dyeRules(DEF, {}, { t: { quality: 'patterned', color: '#ffffff', pattern: 'dots', ...(size ? { size } : {}) } }),
+    )
+    return (drawn[0]!.uniforms.uFinish as Vector4[])[DYE_CHANNELS.indexOf('t')]!.w
+  }
+  expect(tileOf()).toBe(0.3)
+  expect(tileOf('small')).toBeLessThan(0.2)
+  expect(tileOf('large')).toBeGreaterThan(0.5)
 })
