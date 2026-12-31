@@ -1,16 +1,18 @@
-/** Тоша herself: a skinned character (or her voxel rig, if its model is gone) that a room or the stall places. */
-import type { PluginApi } from '@sdk'
+/** Who keeps a room, a thing of the room itself: a skinned character (or the voxel rig, if its model is gone) that the room places. */
+import type { PluginApi } from '../engine/plugins/PluginApi'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 
 export interface Keeper {
   obj: Obj
-  /** Breathes, walks as far as she was moved since last time, nods now and then while talking. */
+  /** Breathes, walks as far as it was moved since last time, nods now and then while talking. */
   update(dt: number, talking: boolean): void
   remove(): void
 }
 
 export interface KeeperLook {
+  /** The voxel rig in case the skinned character is gone. */
+  ref: string
   skin: string
   /** Size of the voxel rig (the skinned one has its own height). */
   rigScale: number
@@ -20,11 +22,11 @@ export interface KeeperLook {
   nodEvery: number
 }
 
-/** Moved further than this in a frame (blocks), she was put there. */
+/** Moved further than this in a frame (blocks), the keeper was put there. */
 const PUT = 0.6
 
 export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
-  const obj = api.render.models.rig('shop:keeper', { skin: look.skin })
+  const obj = api.render.models.rig(look.ref, { skin: look.skin })
   const moves = api.render.models.skinned(obj)
   if (!moves) obj.scale.setScalar(look.rigScale)
   let x = NaN

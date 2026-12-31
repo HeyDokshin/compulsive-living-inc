@@ -376,7 +376,7 @@ export default definePlugin({
       hang()
     })
 
-    const look = { skin: cfg.keeperSkin, rigScale: cfg.keeperScale, pace: cfg.keeperPace, nodEvery: cfg.keeperNods }
+    const look = { ref: 'shop:keeper', skin: cfg.keeperSkin, rigScale: cfg.keeperScale, pace: cfg.keeperPace, nodEvery: cfg.keeperNods }
     let talking = false
     const players = api.entities.query('player', 'transform')
 
