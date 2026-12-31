@@ -64,11 +64,24 @@ describe('nobody is made of voxels', () => {
     const plugins = makers.map(({ path }) => path.split('/')[2])
     expect(plugins).toEqual(expect.arrayContaining(['events', 'lighthouse', 'onboarding', 'villagers', 'visitors']))
   })
+  /** The shape of each body in there: the model nearest before it, written out or a constant of the same file. */
+  const bodies = (text: string) =>
+    [...text.matchAll(/\bbiped: \{ speed/g)].map(({ index }) => {
+      const model = text
+        .slice(0, index)
+        .split(/\bmodel: /)
+        .at(-1)!
+      const name = /^[A-Z_]+\b/.exec(model)?.[0]
+      const made = name ? text.split(`const ${name} =`)[1] : model
+      return /\bshape: '(\w+)'/.exec(made ?? '')?.[1]
+    })
   it.each(makers.map(({ path, text }) => [path, text]))('%s brings nobody but characters', (_, text) => {
     // (neighbours and tourists are all made by one function, asked below)
     if (/\bmodelIn\(/.test(text))
       return expect([...text.matchAll(/\bmodel: (\w+)\([^\n]*\n\s*biped:/g)].map((m) => m[1])).toEqual([expect.stringMatching(/^model(In|Of)$/)])
-    expect(new Set([...text.matchAll(/\bshape: '(\w+)'/g)].map((m) => m[1]))).toEqual(new Set(['skinned']))
+    // (what else they put on the island may be a thing, as Efim's suitcase is: asked is what stands on two feet)
+    expect(bodies(text)).toEqual(bodies(text).map(() => 'skinned'))
+    expect(text).not.toContain("shape: 'rig'")
   })
   it('every neighbour is one, whatever they wear, and Efim', () => {
     const wrap = { id: 'any', name: '', wrap: 'wardrobe:neck_scarf_cozy', colors: {} }
