@@ -1,6 +1,8 @@
 /** What `dyes.e2e.ts` runs in the browser: the game's own dyer and formula, on a sheet of colours of its own. */
 import { BufferAttribute, CanvasTexture, PlaneGeometry, SRGBColorSpace, WebGLRenderer, type Texture } from 'three'
 import type { ModelDef } from '../../src/engine/models/defs'
+import { MarkDefSchema } from '../../src/engine/models/markDefs'
+import { marksOn } from '../../src/engine/models/marks'
 import { dyeRules, dyeSpot, type Dye, type Rgb } from '../../src/engine/models/skinDye'
 import { gapTo, spotOf } from '../../src/engine/models/skinKinds'
 import { DyeBake } from '../../src/engine/render/DyeBake'
@@ -106,6 +108,39 @@ async function lostAndBack(def: Skinned, dye: Dye) {
   return { off, dark: after.filter((_, i) => i % 4 < 3).every((v) => v === 0), error: renderer.getContext().getError() }
 }
 
-export const page = { formula, lostAndBack }
+/** Half as wide as the flat face, and from where to where it is high. */
+const FACE = { half: 0.4, low: 1, high: 1.5 }
+
+/** A face all of one colour with a dot in `ink` on each cheek: its colours at the dots and between them, and how many other colours than those two there are far from an edge. */
+async function marked(def: Skinned, face: string, ink: string) {
+  const { half, low, high } = FACE
+  const z = def.eyes!.front + 0.05
+  const geometry = new PlaneGeometry(1, 1)
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array([-half, high, z, half, high, z, -half, low, z, half, low, z]), 3))
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array([0, 1, 1, 1, 0, 0, 1, 0]), 2))
+  const canvas = Object.assign(document.createElement('canvas'), SHEET)
+  const g = canvas.getContext('2d')!
+  g.fillStyle = face
+  g.fillRect(0, 0, SIDE, SIDE)
+  const map = Object.assign(new CanvasTexture(canvas), { flipY: false, colorSpace: SRGBColorSpace })
+  const dot = MarkDefSchema.parse({ id: 'ci:dot', on: 'cheeks', color: ink, strength: 1, shape: [{ dot: [0, 0], r: [0.3, 0.3] }] })
+  const marks = marksOn(def, { marks: [{ id: dot.id, color: ink, strength: 1 }] }, () => dot)
+  await dyer.ready([])
+  const picture = dyer.dye(geometry, map, SHEET, def, [], marks)
+  const got = bytes(picture.texture)
+  picture.dispose()
+  const at = (x: number, y: number) => {
+    const [i, j] = [((x + half) / (2 * half)) * SIDE, ((y - low) / (high - low)) * SIDE].map(Math.floor) as [number, number]
+    return [...got.slice((j * SIDE + i) * 4, (j * SIDE + i) * 4 + 3)]
+  }
+  const { at: middle, about } = marks[0]!
+  return {
+    dots: [at(middle[0], middle[1]), at(2 * about! - middle[0], middle[1])],
+    between: at(about!, middle[1]),
+    black: got.filter((v, i) => i % 4 === 0 && v + got[i + 1]! + got[i + 2]! === 0).length,
+  }
+}
+
+export const page = { formula, lostAndBack, marked }
 export type DyesPage = typeof page
 Object.assign(globalThis, { dyes: page })
