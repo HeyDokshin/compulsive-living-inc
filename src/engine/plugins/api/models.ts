@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import type { Game } from '../../Game'
 import type { Finish } from '../../items/finish'
 import { tellOldPerson } from '../../models/oldPerson'
+import { breadthOf, type Breadth } from '../../models/breadth'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
@@ -69,8 +70,8 @@ export interface ModelsApi {
   /** Size (voxels), origin (from its least corner) and scale of a model — to hold, lay down or attach it precisely. */
   info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
   /** How much room a character takes as it stands (half, blocks): `side` to its sides with its arms, `front` before and
-   * behind it. Null for what is no skinned character. */
-  breadth(model: Pick<NonNullable<Entity['model']>, 'shape' | 'ref'>): Readonly<{ side: number; front: number }> | null
+   * behind it; more for one of a larger `scale`. Null for what is no skinned character. */
+  breadth(model: Pick<NonNullable<Entity['model']>, 'shape' | 'ref' | 'scale'>): Breadth | null
   /** Skinned characters whose heads the body of this one takes (`model.head`) with no seam to be seen, its own not among them. */
   headsFor(id: string): string[]
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
@@ -101,7 +102,10 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   character: (id, opts) => game.modelLibrary.skinned.create(id, { dye: opts, head: opts?.head }),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
-  breadth: (model) => (model.shape === 'skinned' && model.ref ? game.modelLibrary.skinned.wide(model.ref) : null),
+  breadth: (model) => {
+    const wide = model.shape === 'skinned' && model.ref ? game.modelLibrary.skinned.wide(model.ref) : null
+    return wide && breadthOf(wide, model.scale ?? 1)
+  },
   headsFor: (id) => game.modelLibrary.skinned.headsFor(id),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
