@@ -32,8 +32,10 @@ describe('no bench is cut through in the close-up, and no scraps of a pot hang o
     const [yaw, pitch] = [(s.yaw * Math.PI) / 180, (s.pitch * Math.PI) / 180]
     return (x - s.x) * Math.sin(yaw) * Math.cos(pitch) + (z - s.z) * Math.cos(yaw) * Math.cos(pitch) + (y - s.y) * Math.sin(pitch)
   }
+  /** As drawn: the top slab stands out past its cell (`rooms/walls.ts`). */
+  const side = 0.5 + 0.01
   const corners = (x: number, z: number, from: number, to: number) =>
-    [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].flatMap((b) => [from, to].map((y) => [x + a, y, z + b] as const)))
+    [-side, side].flatMap((a) => [-side, side].flatMap((b) => [from, to].map((y) => [x + a, y, z + b] as const)))
 
   it.each(trades.map((b) => [b.id, b] as const))('%s', (_, trade) => {
     const benches = layout(trades, trade.id, albumSchema.parse({}))

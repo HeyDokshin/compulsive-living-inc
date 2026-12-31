@@ -23,6 +23,9 @@ export interface Bench {
 /** A bench is a block high, and nothing on one is taller than this (blocks). */
 const HIGH = 1
 const THING = 1.5
+/** Its top slab is drawn this far past its cell (`rooms/walls.ts`), and the cut keeps this far from what is drawn. */
+const OVERHANG = 0.01
+const SLACK = 0.02
 const RAD = Math.PI / 180
 
 /** The shot begins behind nothing it would cut through. `floor`: how high the benches stand. */
@@ -30,7 +33,7 @@ export function clearForeground(shot: Cut, benches: readonly Bench[], floor: num
   const up = Math.sin(shot.pitch * RAD)
   const ux = Math.sin(shot.yaw * RAD) * Math.cos(shot.pitch * RAD)
   const uz = Math.cos(shot.yaw * RAD) * Math.cos(shot.pitch * RAD)
-  const half = (Math.abs(ux) + Math.abs(uz)) / 2
+  const half = (Math.abs(ux) + Math.abs(uz)) * (0.5 + OVERHANG) + SLACK
   const low = (floor - shot.y) * up
   for (const b of benches) b.thing.visible = (b.x - shot.x) * ux + (b.z - shot.z) * uz + half + low + (HIGH + THING) * up < shot.clip
   // (one left whole may bring the cut into the next)
