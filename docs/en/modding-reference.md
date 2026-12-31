@@ -253,10 +253,11 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place), `regrowPlot` (the same for a plot that is not square) |
 | Water | `waterCharacter` (where water is still and where it flows), `waterCharacterSteps` (the same in small steps, to spread over frames), `sampleWaterFlow` (the current's direction and strength at a point) |
 | Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette`; `WEAR`: the slots of what a skinned character wears, each with the letter of the palette that colours it |
-| Faces | `restingEyes()` (a calm face as `api.render.models.eachEyes` takes it), `GLANCE_REACH` (nobody glances at anyone further off than so many blocks) |
+| Faces | `restingEyes()` (a calm face as `api.render.models.eachEyes` takes it) |
 | Drawn patterns | A pattern of the player's own is a grid of `PATTERN_GRID` × `PATTERN_GRID` cells kept in its id (`own:…`): `encodePattern(cells)`, `decodePattern(id)`, `isOwnPattern(id)`; `patternUrl(pattern, color)` is the tile of any pattern as a CSS `url(…)` |
 | Camera | `VIEW_MODES` (`top`, `level`, `eye`), `nextView(mode)`; `api.render.camera.view` reads the view and sets it |
 | Gamepad | `PAD_CONFIRM`, `PAD_BACK` |
+| Glances | `GLANCE_REACH`: nobody glances at anyone further off than so many blocks |
 
 ## API
 
