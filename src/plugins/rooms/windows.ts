@@ -1,5 +1,6 @@
 /** A room's windows: the sky behind them, rain on the glass, curtains, light falling in and dust in the light. */
 import { hash01 } from '@sdk'
+import { aimAirDots, sizeAirDots } from '@shared/airDots'
 import { beamSheets } from './beam'
 import { MeshBuilder } from './geometry'
 import { across, alongX } from './onWall'
@@ -9,6 +10,8 @@ import { buildWindowSun, directLight, poolLeft } from './windowSun'
 
 /** The curtains hang this far out from the wall: clear of the sill. */
 const HANG = 0.2
+/** A speck of dust in the light: so much of half the picture's height, a block from the lens. */
+const SPECK = 0.07
 
 export interface Opening {
   run: WallRun
@@ -167,20 +170,23 @@ export function drawWindows(room: DrawnRoom, windows: readonly Opening[], trimMa
   }
   let dust: InstanceType<Three['Points']> | null = null
   const motePos = new Float32Array(motes)
+  const dots = { uAirDot: { value: new T.Vector4() } }
   if (motes.length) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.BufferAttribute(motePos, 3))
-    const mat = api.render.stylize(
-      new T.PointsMaterial({
-        map: tex.mote,
-        size: 0.07,
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        opacity: 0,
-        color: '#fff6dc',
-      }),
-    )
+    const speck = new T.PointsMaterial({
+      map: tex.mote,
+      sizeAttenuation: false,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      opacity: 0,
+      color: '#fff6dc',
+    })
+    // (three sizes points by the canvas: the picture may be drawn with fewer pixels than that has)
+    speck.onBeforeCompile = (shader) => void sizeAirDots(shader, dots, false)
+    speck.customProgramCacheKey = () => 'rooms:dust'
+    const mat = api.render.stylize(speck)
     make.own(geo)
     make.own(mat)
     dust = new T.Points(geo, mat)
@@ -221,6 +227,7 @@ export function drawWindows(room: DrawnRoom, windows: readonly Opening[], trimMa
       const m = dust.material as InstanceType<Three['PointsMaterial']>
       m.opacity = Math.min(1, beamMat.opacity * 1.8)
       if (m.opacity <= 0.01) return
+      aimAirDots(dots, api.render, SPECK / api.render.camera.camera.projectionMatrix.elements[5]!, 1)
       for (let i = 0, o = 0; o < motePos.length; i++, o += 3) {
         const ph = moteHome[i * 4 + 3]!
         motePos[o] = moteHome[i * 4]! + Math.sin(time * 0.21 + ph) * 0.18

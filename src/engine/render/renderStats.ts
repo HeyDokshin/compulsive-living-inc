@@ -42,15 +42,15 @@ export interface CanvasSize {
   renderScale: number
 }
 
-/** Current CSS viewport, backing buffer size, effective pixel ratio, and dynamic render scale. */
-export function canvasSize(renderer: WebGLRenderer, renderScale: number): CanvasSize {
+/** The CSS viewport, the pixels the scene is `drawn` with (the canvas may have more: see `StretchPass`) and their ratio, and the dynamic render scale. */
+export function canvasSize(renderer: WebGLRenderer, drawn: { width: number; height: number; ratio: number }, renderScale: number): CanvasSize {
   const el = renderer.domElement
   return {
     cssWidth: el.clientWidth,
     cssHeight: el.clientHeight,
-    bufferWidth: el.width,
-    bufferHeight: el.height,
-    pixelRatio: renderer.getPixelRatio(),
+    bufferWidth: drawn.width,
+    bufferHeight: drawn.height,
+    pixelRatio: drawn.ratio,
     renderScale,
   }
 }

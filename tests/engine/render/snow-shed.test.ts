@@ -21,6 +21,23 @@ describe('shedSnow', () => {
     expect(shedSnow(spots, 10, 0, 1, 51, 1000)).toBe(false)
   })
 
+  it('has none in use behind one never used: the shader stops there', () => {
+    const spots = createSnowShed()
+    for (let i = 0; i < 40; i++) {
+      shedSnow(spots, i * 7, (i * 13) % 50, 1, i * 3, 10 + ((i * 5) % 17))
+      const used = Array.from({ length: SNOW_SHED_SPOTS }, (_, n) => spots[n * 4 + 2]! > 0)
+      expect(used.lastIndexOf(true)).toBe(used.filter(Boolean).length - 1)
+    }
+  })
+
+  it('takes none that reaches nowhere: it would hide those behind it from the shader', () => {
+    const spots = createSnowShed()
+    shedSnow(spots, 0, 0, 0.6, 0, 240)
+    shedSnow(spots, 20, 0, 0.6, 200, 240)
+    expect(shedSnow(spots, 40, 0, 0, 250, 240)).toBe(false)
+    expect(spots[2]).toBeCloseTo(0.6)
+  })
+
   it('takes a spot the snow has come back to before one that is still bare', () => {
     const spots = createSnowShed()
     shedSnow(spots, 0, 0, 1, 0, 10)

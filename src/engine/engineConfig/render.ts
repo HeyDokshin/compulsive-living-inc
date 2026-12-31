@@ -12,6 +12,27 @@ export const renderConfig = z
     maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
     /** The picture has at most this many million pixels: a big Retina screen is drawn a little smaller, not at 4× the cost. */
     maxPixels: z.number().min(0.5).max(40).default(4.5).meta({ label: 'max megapixels', step: 0.25 }),
+    /** The GPU does not keep up (the game finds that out, see `slow`; or the player asks for it): at most `fewerPixels` million of them. */
+    fewer: z.boolean().default(false).meta({ label: 'fewer pixels' }),
+    fewerPixels: z.number().min(0.3).max(40).default(1.5).meta({ label: 'fewer megapixels', step: 0.25 }),
+    /** With fewer pixels, or dynamic resolution (HDR pipeline), the picture is stretched by us (`StretchPass.ts`), not by the browser: the canvas has the screen's pixels, but at most this ratio and this many million of them: filling it costs too. */
+    screen: z
+      .object({
+        ratio: z.number().min(1).max(4).default(2).meta({ step: 0.25 }),
+        pixels: z.number().min(0.5).max(40).default(4).meta({ label: 'megapixels', step: 0.5 }),
+      })
+      .prefault({}),
+    /** How the game finds out that the GPU does not keep up (see `slowGpu.ts`). */
+    slow: z
+      .object({
+        watch: z.boolean().default(false),
+        settle: z.number().min(0).max(60).default(5).meta({ label: 'settle (s)', step: 1 }),
+        interval: z.number().min(0.25).max(10).default(1).meta({ label: 'interval (s)', step: 0.25 }),
+        lateMs: z.number().min(5).max(200).default(24).meta({ label: 'late from (ms)', step: 1 }),
+        gpuMs: z.number().min(2).max(200).default(16).meta({ label: 'heavy from (GPU, ms)', step: 1 }),
+        times: z.number().int().min(1).max(30).default(4).meta({ label: 'times in a row', step: 1 }),
+      })
+      .prefault({}),
     /**
      * Supersampling: the picture is drawn with this many times more pixels along each side than the caps above
      * allow, and scaled down by the browser. 1.25 costs 1.56× the pixels, 1.5 — 2.25×.

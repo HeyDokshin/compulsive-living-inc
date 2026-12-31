@@ -86,6 +86,9 @@ export default defineConfig(({ command }) => ({
     exclude: ['tests/ci/**', 'node_modules/**'],
     // the test files share workers (no module state leaks between them): 2 s instead of 5
     isolate: false,
+    // a test that builds a whole island takes a second or two alone, and past the usual 5 s on a busy machine
+    testTimeout: 20_000,
+    hookTimeout: 60_000,
     // …so nothing a test changes may outlive it: spies and stubbed globals are put back after every test,
     // and tests/setup.ts puts back the language
     restoreMocks: true,

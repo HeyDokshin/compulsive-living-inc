@@ -2,7 +2,7 @@
  * What the ground is made of at a spot: two materials meeting along a border that follows their
  * heights (blades over sand, stones out of earth), patches of others, trails worn into it, broad
  * damper and drier stretches, fallen leaves. Leaves `detailSlot`, `groundRelief`, `groundBump`, `bare`,
- * and for the banks `bareSide`, `freshCut`, `turfEdge`, `edge`.
+ * and for the banks `bareSide`, `freshCut`, `turfEdge`, `edge`. Under whole snow (`covered`, see snow.ts) none of it is worked out.
  */
 import { NEAT, PAVING_EDGE, TURF_FADE } from '../../world/land/landParams'
 
@@ -28,14 +28,18 @@ export const GROUND_BLEND = `
       float edge = vMat2.y;
       // on a bank: the turf over its bare side, their border the turf's lower edge, frayed into blades
       float turfEdge = (1.0 - step(0.6, fract(slots.x + 0.5))) * step(0.6, fract(slots.y + 0.5));
-      if (turfEdge > 0.5) edge += (tNoise(wander * 4.3 + 2.0) - 0.5) * 0.12 + (tNoise(vWPos.xz * 21.0 + vWPos.y * vec2(2.3, -1.9)) - 0.5) * 0.36;
+      if (covered) edge = 0.0;
+      else if (turfEdge > 0.5) edge += (tNoise(wander * 4.3 + 2.0) - 0.5) * 0.12 + (tNoise(vWPos.xz * 21.0 + vWPos.y * vec2(2.3, -1.9)) - 0.5) * 0.36;
       else edge += ((tNoise(wander * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(wander * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged * wild;
       float edgeHeight = uEdgeHeight * mix(mix(0.3, 1.0, wild), 0.2, turfEdge);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
       float reach = 0.55 * edgeHeight * (1.0 - neat) + edgeW;
       Ground ground;
       float second;
-      if (edge < 0.5 - reach) {
+      if (covered) {
+        second = 0.0;
+        ground = bareGround();
+      } else if (edge < 0.5 - reach) {
         second = 0.0;
         ground = groundAt(slots.x, triP, triW);
       } else if (edge > 0.5 + reach) {
@@ -55,7 +59,7 @@ export const GROUND_BLEND = `
         // a little shade where one lies over the other
         if (neat < 0.5) ground.ao *= 1.0 - 0.22 * uEdgeHeight * (1.0 - abs(second * 2.0 - 1.0));
       }
-      if (neat > 0.5 && slots.x != slots.y) {
+      if (neat > 0.5 && slots.x != slots.y && !covered) {
         // what is laid stands a little over the ground: its edge bevelled, the ground right beside it in its shade
         vec2 dx = dFdx(vWPos.xz);
         vec2 dy = dFdy(vWPos.xz);
@@ -75,14 +79,14 @@ export const GROUND_BLEND = `
       diffuseColor.rgb *= mix(vColor.rgb, vColor2, second) * ground.col;
       float detailSlot = second > 0.5 ? slots.y : slots.x;
       float lawn = detailSlot > -0.5 ? uLitterMask[int(floor(detailSlot + 0.5))] : 0.0;
-      if (uMacro > 0.0) {
+      if (uMacro > 0.0 && !covered) {
         // broad stretches: damp and deep here, sunburnt and pale there
         float wide = tPatch(vWPos.xz * 0.037 + 3.7) * 0.65 + tNoise(vWPos.xz * 0.16 + 8.0) * 0.35;
         vec3 tone = mix(vec3(0.83, 0.9, 0.9), vec3(1.13, 1.05, 0.88), smoothstep(0.25, 0.75, wide));
         diffuseColor.rgb *= mix(vec3(1.0), tone, uMacro * mix(0.45, 1.0, lawn));
       }
       float bare = 0.0;
-      if (fieldsAny(uFieldsPaint) && detailSlot > -0.5 && uWearMask[int(floor(detailSlot + 0.5))] > 0.5) {
+      if (!covered && fieldsAny(uFieldsPaint) && detailSlot > -0.5 && uWearMask[int(floor(detailSlot + 0.5))] > 0.5) {
         // the layer drawn as a block (worn ground: trails where people walk), its edge ragged, grass tongues left in the middle
         vec3 wn = normalize(vWNormal);
         float wv = fieldsOf(groundFields(vWPos.xz), uFieldsPaint);
@@ -117,7 +121,7 @@ export const GROUND_BLEND = `
 
 /** Fallen leaves or petals. */
 export const GROUND_LITTER = `
-      if (uLitter > 0.0 && detailSlot > -0.5 && uLitterMask[int(floor(detailSlot + 0.5))] > 0.5) {
+      if (!covered && uLitter > 0.0 && detailSlot > -0.5 && uLitterMask[int(floor(detailSlot + 0.5))] > 0.5) {
         // organic fallen leaves or petals in clustered drifts on lawns/soil (never confetti on sand beaches)
         float up = smoothstep(0.58, 0.86, normalize(vWNormal).y);
         float cluster = tPatch(vWPos.xz * 0.22 + 9.1);

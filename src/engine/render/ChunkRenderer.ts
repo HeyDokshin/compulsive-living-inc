@@ -1,4 +1,4 @@
-import { castAs } from './depthKinds'
+import { castAs, castWhole } from './depthKinds'
 import type { SceneUniforms } from './SceneUniforms'
 import { Shown } from './shownIn'
 import {
@@ -24,7 +24,9 @@ import type { MeshBuffers, TintParams } from '../world/mesher/mesher'
 import { HILL_SLICE_PAD, sliceHillField, type HillField } from '../world/land/hills'
 import { LAND_PAD, type LandParams } from '../world/land/landMesher'
 import type { BlockAtlas } from './BlockAtlas'
-import { createTerrainMaterial, createWaterMaterial } from './terrainMaterial'
+import { createWaterMaterial } from './terrainMaterial'
+import { plainFirst } from './ground/kinds'
+import { LandMaterials, type LandStage } from './LandMaterials'
 import { createVoxelMaterial } from './voxelMaterial'
 import { letGoOnceUploaded } from './letGo'
 
@@ -36,7 +38,7 @@ interface ChunkMeshes {
 export interface ChunkMaterials {
   readonly opaqueMaterial: MeshLambertMaterial
   readonly transparentMaterial: MeshLambertMaterial
-  readonly roundMaterial: MeshLambertMaterial
+  readonly land: LandMaterials
   readonly roundWaterMaterial: MeshStandardMaterial
 }
 
@@ -49,7 +51,7 @@ export class ChunkRenderer {
   readonly opaqueMaterial: MeshLambertMaterial
   readonly transparentMaterial: MeshLambertMaterial
   /** The rounded island's ground and water (style 'round'). */
-  readonly roundMaterial: MeshLambertMaterial
+  readonly land: LandMaterials
   readonly roundWaterMaterial: MeshStandardMaterial
   private readonly ownsMaterials: boolean
   /** Rounded island (no pixel textures) when set; blocks otherwise. Change → call reset(). */
@@ -89,7 +91,8 @@ export class ChunkRenderer {
     this.ownsMaterials = !shared
     this.opaqueMaterial = shared?.opaqueMaterial ?? createVoxelMaterial(this.uniforms, atlas.texture)
     this.transparentMaterial = shared?.transparentMaterial ?? createVoxelMaterial(this.uniforms, atlas.texture, { transparent: true, opacity: 0.78 })
-    this.roundMaterial = shared?.roundMaterial ?? createTerrainMaterial(this.uniforms)
+    this.land = shared?.land ?? new LandMaterials(this.uniforms)
+    if (!shared) this.group.add(this.land.rehearsal)
     this.roundWaterMaterial = shared?.roundWaterMaterial ?? createWaterMaterial(this.uniforms)
   }
 
@@ -99,8 +102,8 @@ export class ChunkRenderer {
   }
 
   /** Materials for the current style. */
-  get ground(): MeshLambertMaterial {
-    return this.round ? this.roundMaterial : this.opaqueMaterial
+  get ground(): MeshLambertMaterial | MeshLambertMaterial[] {
+    return this.round ? this.land.now : this.opaqueMaterial
   }
 
   get water(): MeshLambertMaterial | MeshStandardMaterial {
@@ -239,6 +242,12 @@ export class ChunkRenderer {
     return !s || this.inView(mesh.position.x + s.center.x, mesh.position.y + s.center.y, mesh.position.z + s.center.z, s.radius)
   }
 
+  /** Every frame, once the light and the weather are set. */
+  ready(stage: LandStage & { readonly sun: DirectionalLight }): void {
+    this.land.choose(stage)
+    this.cullShadows(stage.sun)
+  }
+
   /**
    * Skip shadow-map submission for visible chunks completely outside the sun's orthographic shadow
    * frustum (`frustumCulled` is false on chunk meshes because of world curvature in the main pass).
@@ -335,19 +344,25 @@ export class ChunkRenderer {
     if (this.ownsMaterials) {
       this.opaqueMaterial.dispose()
       this.transparentMaterial.dispose()
-      this.roundMaterial.dispose()
+      this.land.dispose()
       this.roundWaterMaterial.dispose()
     }
     this.setBorders(false)
   }
 
-  private replace(old: Mesh | undefined, buf: MeshBuffers, mat: Material, cx: number, cz: number): Mesh | undefined {
+  private replace(old: Mesh | undefined, buf: MeshBuffers, mat: Material | Material[], cx: number, cz: number): Mesh | undefined {
     if (old) {
       old.removeFromParent()
       old.geometry.dispose()
     }
     if (!buf.index.length) return undefined
+    const land = mat === this.land.now
     const geo = new BufferGeometry()
+    if (land) {
+      const plain = plainFirst(buf)
+      if (plain) geo.addGroup(0, plain, 0)
+      if (plain < buf.index.length) geo.addGroup(plain, buf.index.length - plain, 1)
+    }
     geo.setAttribute('position', new BufferAttribute(buf.position, 3))
     geo.setAttribute('normal', new BufferAttribute(buf.normal, 3))
     if (buf.uv.length) geo.setAttribute('uv', new BufferAttribute(buf.uv, 2))
@@ -360,17 +375,20 @@ export class ChunkRenderer {
     geo.setAttribute('color', new BufferAttribute(buf.color, 3))
     geo.setIndex(new BufferAttribute(buf.index, 1))
     geo.computeBoundingSphere()
-    for (const a of [geo.index!, ...Object.values(geo.attributes)]) letGoOnceUploaded(a as BufferAttribute)
+    // where the water lies is read later, whenever Ultra looks whether any is in view (see WaterOptics)
+    const read = mat === this.water ? [geo.index!, geo.getAttribute('position')] : []
+    for (const a of [geo.index!, ...Object.values(geo.attributes)]) if (!read.includes(a)) letGoOnceUploaded(a as BufferAttribute)
     const mesh = new Mesh(geo, mat)
     mesh.position.set(this.world.originX + cx * 16, 0, this.world.originZ + cz * 16)
     mesh.visible = this.isVisible(cx, cz)
     mesh.frustumCulled = false // see cull()
-    mesh.castShadow = mat === this.opaqueMaterial || mat === this.roundMaterial
+    mesh.castShadow = land || mat === this.opaqueMaterial
     // the land is drawn after everything else that is solid: what stands on it hides it, and its pixels are the dearest of the frame
     if (mesh.castShadow) {
       mesh.renderOrder = LAND_ORDER
       castAs(mesh, 'land')
     }
+    if (geo.groups.length > 1) castWhole(mesh)
     mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     mesh.updateMatrix()

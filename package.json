@@ -24,6 +24,7 @@
     "e2e:smoke": "playwright test smoke --project chromium --trace off",
     "shots": "node tools/shots.mjs",
     "profile": "node tools/profile.mjs",
+    "frame": "node tools/frame.mjs",
     "e2e:ci": "playwright test --config playwright.ci.config.ts --trace off",
     "m1": "bash tools/m1.sh"
   },

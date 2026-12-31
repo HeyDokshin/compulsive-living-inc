@@ -13,9 +13,7 @@ import {
   ReverseSubtractEquation,
   SrcAlphaFactor,
   type Material,
-  type ShaderMaterial,
 } from 'three'
-import type { N8AOPostPass } from 'n8ao'
 
 const FOGGED = 'finalAo = mix(finalAo, 1.0, fogFactor);'
 const SHARE = `${FOGGED}
@@ -26,15 +24,6 @@ const SHARE = `${FOGGED}
 export function withShare(fragmentShader: string): string {
   if (!fragmentShader.includes(FOGGED)) throw new Error('n8ao: its composite has changed, the share of the corners’ shade has no place in it')
   return fragmentShader.replace(FOGGED, SHARE)
-}
-
-/** Every frame before the pass (it makes its composite anew when its settings change). */
-export function readShare(ao: N8AOPostPass): void {
-  const { material } = (ao as unknown as { effectCompositerQuad: { material: ShaderMaterial } }).effectCompositerQuad
-  if (material.userData.share) return
-  material.userData.share = true
-  material.fragmentShader = withShare(material.fragmentShader)
-  material.needsUpdate = true
 }
 
 /**

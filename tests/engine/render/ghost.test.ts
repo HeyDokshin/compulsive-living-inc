@@ -45,6 +45,20 @@ describe('ghosts', () => {
     ghosts.dispose()
   })
 
+  it('are on whatever stands before someone: they are drawn after the things and before the land, see-through parts in their own turn', () => {
+    const ghosts = new Ghosts(createSceneUniforms())
+    const view = new Object3D()
+    const body = new Mesh(new BoxGeometry(), new MeshBasicMaterial())
+    const glass = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ transparent: true }))
+    view.add(body, glass)
+    ghosts.frame(view, { color: '#ffffff', opacity: 0.5 }, 3, false)
+    expect(body.renderOrder).toBeGreaterThan(0)
+    expect(body.renderOrder).toBeLessThan(1)
+    expect(glass.renderOrder).toBe(0)
+    disposeGhost(view)
+    ghosts.dispose()
+  })
+
   it('moves the copy after the world is bent, or it would be drawn elsewhere', () => {
     const ghosts = new Ghosts(createSceneUniforms())
     const view = new Object3D()

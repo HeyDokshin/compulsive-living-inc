@@ -1,5 +1,5 @@
 /**
- * The measuring tools (`npm run shots`, `npm run profile`) reach into the running game from plain JavaScript, so no
+ * The measuring tools (`npm run shots`, `npm run profile`, `npm run frame`) reach into the running game from plain JavaScript, so no
  * type check says when a part they read has moved. What they take from the renderer must be there.
  */
 import { readFileSync } from 'node:fs'
@@ -24,6 +24,7 @@ describe('the measuring tools read what the renderer has', () => {
   for (const [tool, short] of [
     ['tools/shots.mjs', true],
     ['tools/profile.mjs', false],
+    ['tools/frame.mjs', true],
   ] as const)
     it(`${tool}`, () => {
       const names = taken(readFileSync(tool, 'utf8'), short)

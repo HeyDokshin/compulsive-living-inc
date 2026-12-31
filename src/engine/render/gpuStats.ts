@@ -75,13 +75,30 @@ export class GpuStats {
     return this.passes.read()
   }
 
+  private weighing: ((gpuMs: number) => void) | null = null
+  private wait: () => void = () => {}
+
+  /** Of the next frame, tell how long the GPU was still at it after the script was done. The page waits for it (`wait`), and before it for what was drawn earlier. */
+  weigh(wait: () => void, tell: (gpuMs: number) => void): void {
+    this.wait = wait
+    this.weighing = tell
+  }
+
   begin(): void {
+    if (this.weighing) this.wait()
     if (!this.stats) return
     this.stats.begin()
     this.passes.begin(SCENE)
   }
 
   end(): void {
+    if (this.weighing) {
+      const tell = this.weighing
+      this.weighing = null
+      const from = performance.now()
+      this.wait()
+      tell(performance.now() - from)
+    }
     if (!this.stats) return
     this.passes.end()
     // the panel draws what it is handed as the frame's GPU time

@@ -94,8 +94,8 @@ export class Renderer {
   readonly governor = new FrameGovernor()
   /** The GPU's time per frame (`stats-gl`): the debug panel and the `profile` command. */
   readonly gpu: GpuStats
-  /** Even the smallest render scale can't keep the frame rate: a lower quality would (auto quality listens). */
-  onTooSlow?: () => void
+  /** The GPU does not keep up ('slow': fewer pixels would help), or not even at the smallest render scale ('drop': a lower quality would). */
+  onTooSlow?: (verdict: 'slow' | 'drop') => void
   private readonly surfaces: BlockSurfaces
   readonly entityRenderer: EntityRenderer
   private unsubBlockers: Array<() => void> = []
@@ -112,7 +112,7 @@ export class Renderer {
   readonly picker: ScenePicker
   /** Makes a room ready to be drawn while one is outside. */
   readonly rehearsal: ReturnType<typeof rehearsalOf>
-  private readonly resolution: Resolution
+  readonly resolution: Resolution
   /** What of the island's thousands of small things is in the picture, and their drawing. */
   readonly sighting: Sighting
 
@@ -304,7 +304,7 @@ export class Renderer {
 
   /** The base pixel ratio times the dynamic render scale. */
   private updatePixelRatio(): void {
-    if (this.resolution.update()) this.needsResize = true
+    if (this.resolution.update(this.pipeline)) this.needsResize = true
   }
 
   private needsResize = false
@@ -314,7 +314,7 @@ export class Renderer {
   private govern(): void {
     const verdict = this.resolution.govern(this.pipeline !== 'none', this.lastCpuTime)
     if (verdict !== 'none' || this.resolution.stale) this.updatePixelRatio()
-    if (verdict === 'drop') this.onTooSlow?.()
+    if (verdict === 'drop' || verdict === 'slow') this.onTooSlow?.(verdict)
   }
 
   /** Values from the previous applyConfig, to skip expensive work when nothing changed. */
@@ -337,7 +337,7 @@ export class Renderer {
   }
 
   private detailSettings = { bias: 1, max: 16, fade: 0.4 }
-  /** Screen (drawing buffer) pixels per block at the current zoom. */
+  /** Pixels per block at the current zoom, of those the scene is drawn with. */
   pixelsPerBlock = 32
 
   /** What the camera sees, refreshed every frame. */
@@ -410,9 +410,9 @@ export class Renderer {
     this.entityRenderer.lampGlow = outdoors ? this.uniforms.glow.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
 
     const d = this.cfg.render.detail
-    const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
+    const ppb = this.resolution.drawn.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
-    this.entityRenderer.pointsPerBlock = ppb / this.renderer.getPixelRatio()
+    this.entityRenderer.pointsPerBlock = ppb / this.resolution.drawn.ratio
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12)
@@ -420,7 +420,7 @@ export class Renderer {
     this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)
     this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom, ctx.dt)
     this.entityRenderer.render(ctx)
-    this.sighting.show(this.renderer.domElement.height, this.sun.castShadow, this.lighting.square)
+    this.sighting.show(this.resolution.drawn.height, this.sun.castShadow, this.lighting.square)
     this.active.cull()
     this.surfaces.cull(this.cull)
     if (this.detail && !this.active.round) {
@@ -443,7 +443,7 @@ export class Renderer {
     lc.hdr = this.hdr
     this.lighting.update(lc, this.held)
     this.weather.update(this.world, onIsland && outdoors)
-    this.active.cullShadows(this.sun)
+    this.active.ready(this)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     this.gi.frame(ctx.dt, this.lighting.sunDir, this.giSettings, this.world, onIsland, outdoors ? this.entityRenderer.lampGlow : 1)
     this.sky.drift(ctx.dt, outdoors ? this.clouds : 0)

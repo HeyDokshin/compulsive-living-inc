@@ -437,9 +437,9 @@ try {
                 return {
                   cssWidth: canvas.clientWidth,
                   cssHeight: canvas.clientHeight,
-                  bufferWidth: canvas.width,
-                  bufferHeight: canvas.height,
-                  pixelRatio: r.renderer.getPixelRatio(),
+                  bufferWidth: r.resolution.drawn.width,
+                  bufferHeight: r.resolution.drawn.height,
+                  pixelRatio: r.resolution.drawn.ratio,
                   renderScale: r.governor.scale,
                   wallFps: +(((r.drawnFrames - firstFrame) * 1000) / (performance.now() - wallStart)).toFixed(2),
                   drawnFps: +(((r.drawnFrames - firstFrame) * 1000) / (last - startTime)).toFixed(2),

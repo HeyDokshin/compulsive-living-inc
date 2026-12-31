@@ -47,7 +47,7 @@ export const GROUND_PUDDLES = `
       float puddle = 0.0;
       float damp = shoreDamp;
       vec2 rippleSlope = vec2(0.0);
-      if (max(uWetness, uWetShade) > 0.0 && vWet.x <= 0.0) {
+      if (!covered && max(uWetness, uWetShade) > 0.0 && vWet.x <= 0.0) {
         float wy = normalize(vWNormal).y;
         float flatUp = smoothstep(0.2, 0.7, wy);
         float drinks = mix(soakOf(slots.x), soakOf(slots.y), second);
@@ -109,7 +109,7 @@ export const GROUND_PUDDLES = `
 
 /** Rime: a thin white bloom on what faces up. */
 export const GROUND_FROST = `
-      if (uFrost > 0.0 && vWet.x <= 0.0) {
+      if (!covered && uFrost > 0.0 && vWet.x <= 0.0) {
         // rime: a thin white bloom on what faces up, thicker here and there
         float f = uFrost * smoothstep(0.25, 0.8, normalize(vWNormal).y) * (0.45 + 0.35 * tPatch(vWPos.xz * 0.6) + 0.2 * tNoise(vWPos.xz * 11.0));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.73, 0.85, 0.94), clamp(f, 0.0, 1.0) * uFrostWhite);

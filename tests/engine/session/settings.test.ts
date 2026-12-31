@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ConfigService } from '../../../src/engine/config/ConfigService'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import type { DeviceInfo } from '../../../src/engine/session/device'
 import { GLASS_LOOKS } from '../../../src/engine/session/glassLooks'
 import {
   postfxAtStart,
@@ -13,6 +14,8 @@ import {
   QUALITY_PRESETS,
   readSettings,
   resolveQuality,
+  type UserSettings,
+  valuesOn,
 } from '../../../src/engine/session/settings'
 
 describe('quality presets', () => {
@@ -125,6 +128,30 @@ describe('graphics options', () => {
     }
     for (const search of ['', '?clouds=layers']) expect(activeChoice(option, effectiveValues('low', { clouds: 'cloudsOn' }, search))).toBe('cloudsOff')
     expect(activeChoice(option, effectiveValues('ultra', { clouds: 'cloudsOff' }, '?living=1'))).toBe('cloudsOff')
+  })
+})
+
+describe('a GPU that does not keep up', () => {
+  const m1 = { hdr: true, touch: false, software: false, name: 'Apple M1' }
+  const slow = { ...DEFAULT_SETTINGS, slowGpu: 'Apple M1' }
+  const fewer = (s: UserSettings, device: DeviceInfo = m1) => valuesOn(device, s)['render.fewer']
+
+  it('draws fewer pixels at every level, on that GPU alone', () => {
+    expect(fewer(DEFAULT_SETTINGS)).toBe(false)
+    expect(fewer(slow)).toBe(true)
+    expect(fewer({ ...slow, quality: 'medium' })).toBe(true)
+    expect(fewer(slow, { ...m1, name: 'Apple M5 Pro' })).toBe(false)
+    expect(fewer(slow, { ...m1, name: '' })).toBe(false)
+    for (const level of ['ultra', 'high', 'medium'] as const)
+      expect(QUALITY_PRESETS[level]['render.fewerPixels'], level).toBeLessThan(QUALITY_PRESETS[level]['render.maxPixels'] as number)
+  })
+
+  it('leaves it to the player who has chosen, and to dynamic resolution', () => {
+    expect(fewer({ ...slow, graphics: { pixels: 'pxAll' } })).toBe(false)
+    expect(fewer({ ...slow, graphics: { resolution: 'res2' } })).toBe(false)
+    expect(fewer({ ...slow, dynamicResolution: true })).toBe(false)
+    expect(fewer({ ...slow, graphics: { bloom: 'bloomOff' } })).toBe(true)
+    expect(fewer({ ...DEFAULT_SETTINGS, graphics: { pixels: 'pxFewer' } })).toBe(true)
   })
 })
 
