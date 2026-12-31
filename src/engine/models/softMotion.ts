@@ -1,5 +1,7 @@
 /** How a character's ears, tail, bag and hem trail behind it: the end of each is a weight on a spring, in the world. */
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
+import { gustAt, gustGain, WIND_DELAY } from '../render/wind'
+import type { Blending } from './skinnedTypes'
 import { SoftDrive } from './softDrive'
 import { softLimit, type Hanging } from './softParts'
 
@@ -12,8 +14,12 @@ const PUT = 0.6
 /** Share of its own speed the air takes off a part: a tail streams a little behind a runner. */
 const AIR = 0.12
 const RAD = Math.PI / 180
+/** Degrees a light breeze leans a part that bends one at most; one that bends further gives more, by the root of it. */
+const LEAN = 1.3
 /** What drags along the ground stays so far above it (blocks). */
 const CLEAR = 0.006
+
+type Wind = Pick<Blending, 'windX' | 'windZ' | 'windTime' | 'windWave'>
 
 interface Swing extends Hanging {
   /** Its own turn on what it hangs on, and where its end points then (a unit, in that thing's axes). */
@@ -23,6 +29,8 @@ interface Swing extends Hanging {
   end: Vector3
   speed: Vector3
   still: Vector3
+  /** How far a light breeze has its end over (a share of how long it is). */
+  lean: number
 }
 
 export class SoftMotion {
@@ -51,6 +59,7 @@ export class SoftMotion {
       end: new Vector3(),
       speed: new Vector3(),
       still: new Vector3(),
+      lean: Math.tan(LEAN * Math.sqrt(p.most) * RAD),
     }))
   }
 
@@ -59,8 +68,8 @@ export class SoftMotion {
     this.drive?.glad(share)
   }
 
-  /** After the body took its pose for this frame. `strength`: 1 as made, 0 none; `lively`: the same of what they do by themselves. */
-  update(dt: number, strength: number, lively = 1): void {
+  /** After the body took its pose for this frame. `strength`: 1 as made, 0 none; `lively`: the same of what they do by themselves; `wind`: none unless told. */
+  update(dt: number, strength: number, lively = 1, wind?: Wind): void {
     if (!this.swings.length) return
     if (strength <= 0) {
       if (!this.fresh) for (const s of this.swings) s.object.quaternion.copy(s.rest)
@@ -76,6 +85,8 @@ export class SoftMotion {
     const scale = this.body.matrixWorld.getMaxScaleOnAxis()
     const drive = lively > 0 ? this.drive : null
     drive?.step(time)
+    const blows = wind && (wind.windX !== 0 || wind.windZ !== 0)
+    const gust = blows ? gustGain(gustAt(this.root.x, this.root.z, wind.windTime, wind.windWave, WIND_DELAY.fur), wind.windWave[3]!) : 0
     let on: Object3D | null = null
     for (let i = 0; i < this.swings.length; i++) {
       const s = this.swings[i]!
@@ -90,6 +101,11 @@ export class SoftMotion {
         if (s.twitch) this.now.applyAxisAngle(s.twitch.about, drive.flick(i) * lively * RAD)
       }
       this.now.add(s.object.position).applyMatrix4(parent.matrixWorld)
+      if (blows) {
+        const over = this.pivot.distanceTo(this.now) * s.lean * gust
+        this.now.x += wind.windX * over
+        this.now.z += wind.windZ * over
+      }
       // a tail lies on the ground, not in it (also when one crouches)
       const floor = this.root.y + (s.under ?? 0) * scale + CLEAR
       const sinks = !fresh && s.under !== undefined && this.now.y < floor

@@ -1,0 +1,131 @@
+/** The graphics turned while the game goes on: a character goes over to its other file, and is there all the while. */
+import { BoxGeometry, Group, Mesh, Quaternion, Scene, type Object3D } from 'three'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Entities } from '../../../src/engine/ecs/Entities'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { EventBus } from '../../../src/engine/events/EventBus'
+import { Hooks } from '../../../src/engine/events/Hooks'
+import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
+import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
+import { LAYS, type SkinnedAnim } from '../../../src/engine/models/skinnedTypes'
+import { Registry } from '../../../src/engine/registry/Registry'
+import { EntityRenderer } from '../../../src/engine/render/EntityRenderer'
+import { applyCharacterLook } from '../../../src/engine/render/look'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
+import type { Quality } from '../../../src/engine/session/settings'
+
+beforeEach(() => {
+  const ctx2d = { createRadialGradient: () => ({ addColorStop: () => undefined }), fillRect: () => undefined }
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx2d }) })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+/** One character on the island. Its files come when the test says so, each with a mesh named after it. */
+function stage() {
+  const models = new Registry('models', ModelDefSchema)
+  const library = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
+  models.register({ id: 't:cat', url: 'x.glb', skinned: { height: 1, clips: {} } } as never, 't')
+  const arrive: Array<() => void> = []
+  const load = async (_: string, light: boolean) => {
+    await new Promise<void>((done) => arrive.push(done))
+    const body = new Mesh(new BoxGeometry())
+    body.name = light ? 'light' : 'full'
+    const lays = Object.fromEntries(LAYS.map((name) => [name, []]))
+    return { scene: new Group().add(body), scale: 1, sole: 0, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }
+  }
+  Object.assign(library.skinned, { load })
+  const entities = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+  const scene = new Scene()
+  const renderer = new EntityRenderer(library.uniforms, scene, entities, library, { surfaceY: () => 0 } as never)
+  const who = entities.world.add({
+    transform: { x: 1, y: 0, z: 2, rotY: 0.5 },
+    model: { shape: 'rig', ref: 't:cat', skin: 't:cat', size: [1, 1, 1] },
+  } as never) as never as { view: Group; transform: { x: number } }
+  const frame = () => renderer.render({ dt: 1 / 60, alpha: 1 } as never)
+  let key = ''
+  /** The graphics turned to this level, as the Renderer does it. */
+  const quality = (level: Quality) => {
+    const characters: Record<string, unknown> = {}
+    for (const [knob, value] of Object.entries(QUALITY_PRESETS[level]))
+      if (knob.startsWith('render.characters.')) characters[knob.slice('render.characters.'.length)] = value
+    const now = applyCharacterLook(library.uniforms, library, renderer, EngineConfigSchema.parse({ render: { characters } }).render)
+    if (key && key !== now) renderer.rebuildAll(true)
+    key = now
+  }
+  /** Which bodies are in the picture. */
+  const seen = () => {
+    const names: string[] = []
+    scene.traverseVisible((o: Object3D) => void ((o as Mesh).isMesh && /light|full/.test(o.name) && names.push(o.name)))
+    return names
+  }
+  const comes = async () => {
+    arrive.shift()!()
+    await new Promise((done) => setTimeout(done))
+  }
+  return { renderer, entities, who, frame, quality, seen, comes, arrive }
+}
+
+describe('the graphics turned on the way', () => {
+  /** …with the full body there, and the light one asked for. */
+  async function turned() {
+    const s = stage()
+    s.quality('high')
+    s.frame()
+    await s.comes()
+    s.frame()
+    expect(s.seen()).toEqual(['full'])
+    const old = s.who.view
+    s.quality('low')
+    s.frame()
+    return { ...s, old, anim: old.userData.skinned as SkinnedAnim & { disposed: boolean } }
+  }
+
+  it('the old body stays until the new one has come, and goes where its owner goes', async () => {
+    const { frame, seen, comes, who, old, anim } = await turned()
+    expect(who.view).not.toBe(old)
+    expect(seen()).toEqual(['full'])
+    who.transform.x = 1.2
+    frame()
+    expect(old.position.x).toBeCloseTo(1.2)
+    expect(old.rotation.y).toBeCloseTo(who.view.rotation.y)
+    await comes()
+    frame()
+    expect(seen()).toEqual(['light'])
+    expect(anim.disposed).toBe(true)
+    expect(old.parent).toBeNull()
+  })
+
+  it('turned there and back before the file came, one is still seen once', async () => {
+    const { frame, seen, comes, quality, who } = await turned()
+    quality('high')
+    frame()
+    expect(seen()).toEqual(['full'])
+    await comes()
+    frame()
+    expect(seen()).toEqual(['full'])
+    expect(who.view.children).toHaveLength(1)
+  })
+
+  it('whoever is out of the picture, or gone, has nobody standing in', async () => {
+    const { frame, seen, renderer, entities, who, anim } = await turned()
+    renderer.inView = () => false
+    frame()
+    expect(seen()).toEqual([])
+    renderer.inView = () => true
+    frame()
+    expect(seen()).toEqual(['full'])
+    entities.world.remove(who as never)
+    frame()
+    expect(seen()).toEqual([])
+    expect(anim.disposed).toBe(true)
+  })
+
+  it('other content is not waited for: its files went with it', async () => {
+    const { frame, seen, comes, renderer } = await turned()
+    await comes()
+    frame()
+    renderer.rebuildAll()
+    expect(seen()).toEqual([])
+  })
+})

@@ -22,6 +22,7 @@ import type { LitZones } from './litZones'
 import { LeavingViews } from './LeavingViews'
 import { HiddenHead } from './ownHead'
 import { Sightline } from './Sightline'
+import { StandIns } from './StandIns'
 import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
 import { Shown } from './shownIn'
@@ -75,6 +76,7 @@ export class EntityRenderer {
     this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
       this.farMeshes.delete(e)
       this.offsets.forget(e)
+      this.standIns.drop(e)
       const v = e.view
       if (!v) return
       if (!v.parent || !v.visible) {
@@ -137,6 +139,8 @@ export class EntityRenderer {
   /** Views growing in: view → seconds since it appeared. */
   private arriving = new Map<Object3D, number>()
   private leaving = new LeavingViews(disposeView)
+  /** Characters on their way to another file. */
+  private readonly standIns = new StandIns()
   /** Who takes a thing that goes (`leaveTo`). */
   private leavingTo = new WeakMap<Entity, Entity>()
   private born: Object3D[] = []
@@ -344,6 +348,7 @@ export class EntityRenderer {
     if (this.born.length && this.born.length <= 6) for (const v of this.born) this.arriving.set(v, 0)
     this.born.length = 0
     this.animate(ctx.dt)
+    this.standIns.update(ctx.dt)
     this.heads.hide(this.headless)
     for (const fn of this.posed) fn(ctx.dt)
   }
@@ -444,12 +449,18 @@ export class EntityRenderer {
     this.entities.world.removeComponent(e, 'view')
   }
 
-  /** Recreate every view (models or rigs changed). */
-  rebuildAll(): void {
+  /** Recreate every view (models or rigs changed). `same`: only the graphics did, so characters may be seen as they were till their files come. */
+  rebuildAll(same = false): void {
     this.farMeshes = new WeakMap()
+    if (!same) this.standIns.clear()
     for (const e of [...this.entities.world.with('view')]) {
-      e.view.removeFromParent()
-      disposeView(e.view)
+      // (a head out of the picture would be back in it, round the camera)
+      const stays = same && e.view !== this.headless && this.standIns.keep(e, e.view)
+      if (stays) this.showIn(e.view, null)
+      else {
+        e.view.removeFromParent()
+        disposeView(e.view)
+      }
       this.entities.world.removeComponent(e, 'view')
     }
     this.batches.clear()
@@ -504,6 +515,7 @@ export class EntityRenderer {
 
   dispose(): void {
     this.unsubRemoved()
+    this.standIns.clear()
     for (const e of [...this.entities.world.with('view')]) {
       e.view.removeFromParent()
       disposeView(e.view)

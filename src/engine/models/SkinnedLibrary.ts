@@ -32,6 +32,7 @@ import { furGeometry, furLayers, SkinFur, type FurNow } from './skinFur'
 import type { OwnHead } from '../render/ownHead'
 import { createSkinFace, restingEyes } from '../render/skinFace'
 import { skinSurface } from '../render/skinSurface'
+import { gustWave, WIND_DIR } from '../render/wind'
 
 export type { Blending, SkinnedAnim } from './skinnedTypes'
 
@@ -79,6 +80,10 @@ export class SkinnedLibrary {
     manner: 1,
     soft: 1,
     lively: 1,
+    windX: 0,
+    windZ: 0,
+    windTime: 0,
+    windWave: gustWave(1, 0, 0),
   }
 
   constructor(
@@ -100,6 +105,16 @@ export class SkinnedLibrary {
   /** Once a frame: the files nobody has shown for long leave memory (whoever comes back has theirs read again). */
   tidy(dt: number): void {
     this.templates.tidy(dt, this.keep)
+  }
+
+  /** Once a frame: the island's wind where characters are now, times `much` (0: they are in a room). */
+  blow(much: number): void {
+    const { uWind, uGust, uTime } = this.uniforms.style
+    const { blending } = this
+    blending.windX = WIND_DIR[0] * uWind.value * much
+    blending.windZ = WIND_DIR[1] * uWind.value * much
+    blending.windTime = uTime.value
+    blending.windWave = uGust.value
   }
 
   /** Does this id name a skinned model? */

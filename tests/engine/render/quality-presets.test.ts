@@ -79,4 +79,9 @@ describe('what the quality levels switch in the picture', () => {
     expect(of('rimLamp')).toEqual([0, 0.4, 0.5, 0.5])
     expect(of('earGlow')).toEqual([0, 0.5, 0.6, 0.6])
   })
+  it('lets the wind into their ears and tails on every level, into their fur where they have any', () => {
+    const of = (knob: string) => (['low', 'medium', 'high', 'ultra'] as const).map((level) => QUALITY_PRESETS[level][`render.characters.${knob}`])
+    expect(of('furWind')).toEqual([0, 0.6, 1, 1])
+    expect(of('softWind')).toEqual([1, 1, 1, 1])
+  })
 })

@@ -178,4 +178,9 @@ export interface Blending {
   soft: number
   /** How much ears and tails do by themselves: twitch, wag (1: as made, 0: nothing; none without `soft`). */
   lively: number
+  /** The wind on them now: where to and how hard (1: a light breeze; 0 in a room), and its gusts (seconds and wave: `gustAt`). */
+  windX: number
+  windZ: number
+  windTime: number
+  windWave: readonly number[]
 }

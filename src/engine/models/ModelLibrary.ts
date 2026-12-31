@@ -369,10 +369,13 @@ export class ModelLibrary {
 
   /**
    * Once a frame: how many fur shells to draw for this many screen pixels per voxel (see `RoundParts.updateFur`).
-   * `dt`: seconds since the last one; characters nobody shows leave memory by them.
+   * `dt`: seconds since the last one; characters nobody shows leave memory by them. The wind is in the fur, the ears and
+   * the tails only `outdoors` (not in a room, nor in a portrait).
    */
-  updateFur(pixelsPerVoxel: number, dt = 0): void {
+  updateFur(pixelsPerVoxel: number, dt = 0, outdoors = false): void {
     this.skinned.tidy(dt)
+    this.skinned.blow(outdoors ? this.look.softWind : 0)
+    this.uniforms.plush.uFurWind.value = outdoors ? this.look.furWind : 0
     this.round.updateFur(pixelsPerVoxel)
     const l = this.look
     furAt(this.skinned.fur, pixelsPerVoxel, l.fur ? l.maxShells * l.skinShells : 0, l.skinFurFrom, l.skinFurFull)

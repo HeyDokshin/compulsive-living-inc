@@ -404,6 +404,8 @@ export const renderConfig = z
         soft: z.number().min(0).max(2).default(1).meta({ label: 'ears and tails', step: 0.05 }),
         /** How much ears and tails do by themselves: a glad one's tail wags, ears twitch (1: as made for each, 0: nothing; none without `soft`). */
         lively: z.number().min(0).max(2).default(1).meta({ label: 'wagging and twitching', step: 0.05 }),
+        /** How far the wind out of doors leans ears, tails and hems (1: in a light breeze by a few degrees, 0: not at all; none without `soft`). */
+        softWind: z.number().min(0).max(2).default(1).meta({ label: 'wind in ears and tails', step: 0.05 }),
         /** Seconds a character takes to turn on the picture (whoever faces another way at once still turns). */
         turn: z.number().min(0).max(1).default(0.1).meta({ label: 'turning (s)', step: 0.01 }),
         /** Fur shells close up (more = denser, softer fur; costs drawing time). */
@@ -416,6 +418,8 @@ export const renderConfig = z
         skinShells: z.number().min(0).max(1).default(0.36).meta({ label: 'animals: shells', step: 0.05 }),
         skinFurFrom: z.number().min(1).max(60).default(12.5).meta({ label: 'animals: fur from (px/voxel)', step: 0.5 }),
         skinFurFull: z.number().min(1).max(80).default(15.5).meta({ label: 'animals: fur full (px/voxel)', step: 0.5 }),
+        /** …and how far the gusts of the wind comb it (0: not at all). */
+        furWind: z.number().min(0).max(2).default(1).meta({ label: 'animals: wind in the fur', step: 0.05 }),
         /** Soft rim light at the edges (plush, never plastic). */
         rim: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
         /** Extra rim with the sun behind: light glowing through the fuzz. */

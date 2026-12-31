@@ -128,6 +128,7 @@ export class Portraits {
     try {
       if (!(await this.whole(who))) return ''
       const anim = who.userData.skinned as SkinnedAnim | undefined
+      this.library.skinned.blow(0) // (the wind, like the fur below, is set anew every frame)
       for (let i = 0; i < 4; i++) anim?.update(0.1)
       who.updateMatrixWorld(true)
       const target = this.targetOf(px * FINER)

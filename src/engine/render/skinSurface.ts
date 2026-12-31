@@ -16,6 +16,7 @@ import { skinDetail } from './skinDetail'
 import { BROW_GLSL, FACE_GLSL, type SkinFace } from './skinFace'
 import { SKIN_LIGHT_GLSL } from './skinLight'
 import { stylize } from './style'
+import { WIND_DELAY, WIND_DIR } from './wind'
 
 /** How many detail tiles lie along one of the file's units (a character is about 1.9 of them tall). */
 const TILES = 5
@@ -210,14 +211,28 @@ const LIGHT = /* glsl */ `
 
 /** Hairs: how long (the file's units), how many along one of them, how much the tips hang down. */
 const HAIR = { long: 0.015, dense: 88, hang: 0.55 } as const
+/** How far (shares of their length) the tips go with a light breeze: to and fro always, and over in the hardest gust. */
+const COMBED = { flutter: 0.06, gust: 0.4 } as const
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
 
-/** A layer of fur is the skin moved out along its normals, combed down… */
+/** A layer of fur is the skin moved out along its normals, combed down and by the wind… */
 const LAYER_VERTEX = /* glsl */ `
   vLayer = (float(gl_InstanceID) + 1.0) / uLayers;
   // (short about the eyes and the mouth: the lines of the face stay)
   float plain = uEyeFront > 100.0 || position.z < 0.0 ? 1.0 : min(length((position.xy - uMouth.xy) * vec2(0.8, 1.1)), min(length(position.xy - uEyeR.xy), length(position.xy - uEyeL.xy)) + 0.02);
-  transformed += (normal + vec3(0.0, -${f(HAIR.hang)} * vLayer, 0.0)) * (vLayer * ${f(HAIR.long)} * uGrown * kindA.y * mix(0.22, 1.0, smoothstep(0.05, 0.19, plain)));
+  vec3 combed = vec3(0.0, -${f(HAIR.hang)}, 0.0);
+  if (uFurWind > 0.0) {
+    // (the wind in the axes of the file: back through the place it stands in and through its bones)
+    vec3 blows = vec3(${f(WIND_DIR[0])}, 0.0, ${f(WIND_DIR[1])}) * mat3(modelMatrix);
+    #ifdef USE_SKINNING
+      blows = blows * mat3(skinMatrix);
+    #endif
+    float gust = uGust.w * windGust(modelMatrix[3].xz, ${WIND_DELAY.fur.toFixed(2)});
+    vec3 over = normalize(blows) * (uWind * uFurWind * (${f(COMBED.gust)} * gust + ${f(COMBED.flutter)} * sin(uTime * 5.0 + dot(position, vec3(9.0, 7.0, 8.0)))));
+    // (along the skin: hairs are neither pressed into it nor drawn out)
+    combed += over - normal * dot(over, normal);
+  }
+  transformed += (normal + combed * vLayer) * (vLayer * ${f(HAIR.long)} * uGrown * kindA.y * mix(0.22, 1.0, smoothstep(0.05, 0.19, plain)));
 `
 /** …of which only the hairs' cross-sections are left; none over the eyes and the mouth. */
 const LAYER_FRAGMENT = /* glsl */ `
@@ -286,7 +301,7 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     if (fur)
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
-        '#include <common>\nuniform float uLayers, uGrown;\nuniform vec4 uMouth;\nvarying float vLayer;',
+        '#include <common>\nuniform float uLayers, uGrown, uFurWind;\nuniform vec4 uMouth;\nvarying float vLayer;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (fur ? 'varying float vLayer;\n' : '') + DECLS)

@@ -465,7 +465,7 @@ export class Anim implements SkinnedAnim {
     // (the hips are down already: the lean is of what is above them)
     this.over('pitch', (life.push * b.lean + (this.feet?.slope ?? 0) * (2 - idle) * b.lean) / 10)
     this.fists?.reach(this.handGap)
-    this.soft?.update(dt, b.soft, b.lively)
+    this.soft?.update(dt, b.soft, b.lively, b)
   }
 
   /**

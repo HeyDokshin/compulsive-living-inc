@@ -76,6 +76,9 @@ export interface CharacterLook {
   skinShells: number
   skinFurFrom: number
   skinFurFull: number
+  /** How far the wind combs that fur, and leans their ears and tails. */
+  furWind: number
+  softWind: number
 }
 
 /** The look before the engine config is applied. */
@@ -101,4 +104,6 @@ export const PLUSH_LOOK: Readonly<CharacterLook> = {
   skinShells: 0.36,
   skinFurFrom: 12.5,
   skinFurFull: 15.5,
+  furWind: 1,
+  softWind: 1,
 }

@@ -6,14 +6,15 @@ import { skinDetailPixels } from '../../../src/engine/render/skinDetail'
 import { createSkinFace, restingEyes } from '../../../src/engine/render/skinFace'
 import { skinSurface } from '../../../src/engine/render/skinSurface'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { furLayers, type FurLayers } from '../../../src/engine/models/skinFur'
 
 const skinned = (more: object) => ModelDefSchema.parse({ id: 'a:b', skinned: more }).skinned!
 const EYES = { left: [0.1, 1.3], right: [-0.1, 1.3], size: [0.03, 0.04], lid: '#f0c0a0' }
 
 describe("a skinned character's surface", () => {
-  const compile = (src: MeshStandardMaterial) => {
+  const compile = (src: MeshStandardMaterial, fur?: FurLayers) => {
     const uniforms = createSceneUniforms()
-    const mat = skinSurface(uniforms, src, createSkinFace(skinned({ eyes: EYES })))
+    const mat = skinSurface(uniforms, src, createSkinFace(skinned({ eyes: EYES })), fur)
     const shader = {
       uniforms: {} as Record<string, { value: unknown }>,
       vertexShader: '#include <common>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\n#include <project_vertex>',
@@ -70,6 +71,19 @@ describe("a skinned character's surface", () => {
     const glow = shader.fragmentShader.indexOf('skinEarGlow(vThin, ndl, reached) * uEarGlow')
     expect(glow).toBeGreaterThan(shader.fragmentShader.indexOf('#include <lights_fragment_end>'))
     expect(glow).toBeLessThan(shader.fragmentShader.indexOf('outgoingLight += rim * skinEdgeKept('))
+    mat.dispose()
+  })
+
+  it('combs its fur, and not its skin, by the gusts of the wind, turned back into the axes of the file with the bones', () => {
+    const { mat, shader, uniforms } = compile(new MeshStandardMaterial(), furLayers())
+    expect(shader.uniforms.uFurWind).toBe(uniforms.plush.uFurWind)
+    const { vertexShader } = shader
+    const blows = vertexShader.indexOf('if (uFurWind > 0.0)')
+    expect(vertexShader.indexOf('windGust(modelMatrix[3].xz', blows)).toBeGreaterThan(blows)
+    // (three works `skinMatrix` out for the normals, before the place)
+    expect(blows).toBeGreaterThan(vertexShader.indexOf('#include <skinnormal_vertex>'))
+    expect(blows).toBeLessThan(vertexShader.indexOf('#include <skinning_vertex>'))
+    expect(compile(new MeshStandardMaterial()).shader.vertexShader).not.toContain('uFurWind')
     mat.dispose()
   })
 

@@ -43,6 +43,8 @@ export const createPlushUniforms = () => ({
   uRimLamp: { value: 0.5 },
   /** …and the sun shining through their ears. */
   uEarGlow: { value: 0.6 },
+  /** How far the wind combs their fur now (0 in a room: set once a frame, see `ModelLibrary.updateFur`). */
+  uFurWind: { value: 0 },
 })
 
 const PLUSH_DECLS = `

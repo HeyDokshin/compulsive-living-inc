@@ -258,7 +258,7 @@ export class Renderer {
 
     // Character look: rebuild every view when it changes.
     const lookKey = applyCharacterLook(this.uniforms, this.library, this.entityRenderer, render)
-    if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()
+    if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll(true)
     this.last.look = lookKey
 
     // Mesh-affecting settings: remesh only when they actually change.
@@ -415,7 +415,7 @@ export class Renderer {
     this.entityRenderer.pointsPerBlock = ppb / this.renderer.getPixelRatio()
     // characters are 12 voxels per block
     // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
-    this.library.updateFur(ppb / 12, ctx.dt)
+    this.library.updateFur(ppb / 12, ctx.dt, outdoors)
     this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
     this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)
     this.entityRenderer.leafReach = showLeaves(this.uniforms.style, this.cfg.render.vegetation.leaves, this.iso.shownZoom, ctx.dt)
