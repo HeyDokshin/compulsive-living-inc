@@ -28,6 +28,13 @@ const BY_HAIR: Record<string, string> = {
 const OVERALLS = 'player:curly'
 /** What of a body's own is dyed as his hats and scarves were (`a`), and which of them has to have been on for that. */
 const OWN: Record<string, string> = { 'player:maggie': 'hat', 'player:sailor': 'hat', 'player:curly': 'neck' }
+/** Where a body has no place for a thing (it has one of its own there): put on, it would lie in the save unseen, with no way to take it off. */
+const NO_PLACE: Record<string, readonly WearSlot[]> = {
+  'player:maggie': ['hat'],
+  'player:sailor': ['hat'],
+  'player:professor': ['glasses'],
+  'player:curly': ['wrap', 'neck'],
+}
 /** Now worn in place of a piece of the rig, and the letter that coloured the piece. */
 const WORN: Record<string, { slot: WearSlot; model: string; by?: string }> = {
   'wardrobe:hat_knit_beanie': { slot: 'hat', model: 'worn:knit_cap', by: 'a' },
@@ -83,7 +90,7 @@ export function heroBody({ palette = {}, clothing = {}, parts = {}, face, ...mod
   const taken = new Set<string>()
   for (const part of PIECES) {
     const it = WORN[parts[part] ?? (part === 'bag' ? 'core:chibi_backpack' : '')]
-    if (!it || taken.has(PLACE[it.slot])) continue
+    if (!it || taken.has(PLACE[it.slot]) || NO_PLACE[skin]?.includes(it.slot)) continue
     taken.add(PLACE[it.slot])
     wear[it.slot] = it.model
     if (it.by) color(WEAR[it.slot].key, palette[it.by])
