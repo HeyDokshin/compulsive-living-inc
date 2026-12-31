@@ -26,18 +26,8 @@
       { slot: 'bag', bone: 'spine003', at: [0, 0.93, 0.027], scale: [0.1, 0.1, 0.142] },
       { slot: 'ears', bone: 'spine005', at: [0, 1.6, -0.02], scale: [0.089, 0.089, 0.089] },
     ],
-    height: 1.47, wide: { side: 0.4, front: 0.3 }, light: 'workshops:iya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3, shift: 0.03 },
-    // (further from the chest than the common one: nearer, the forearms go into the buckle of the apron)
-    moves: {
-      clap: { seconds: 1.1, upper: true, keys: [
-        { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-      ] },
-    },
+    // (claps further out: nearer, the forearms go into the buckles of the apron)
+    height: 1.47, wide: { side: 0.4, front: 0.3 }, light: 'workshops:iya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk', clap: 'clapOut' }, gait: { roll: 3, shift: 0.03 },
     soft: [
       { bone: 'spine005', from: [0.41, 1.68, -0.04], to: [0.47, 1.76, -0.04], size: [0.07, 0.1, 0.1], mirror: true, freq: 5, most: 7, twitch: { deg: 5, every: 10 } },
       { bone: 'spine', from: [0, 0.64, -0.27], to: [0, 0.64, -0.46], size: [0.16, 0.16, 0.06], freq: 2.6, damp: 0.4, most: 10, wag: { deg: 8, freq: 2.6 } },
@@ -109,18 +99,8 @@
       { slot: 'ears', bone: 'spine005', at: [0, 1.64, 0.14], scale: [0.083, 0.083, 0.083] },
       { slot: 'back', bone: 'spine003', at: [0, 1.1, 0.223], scale: [0.135, 0.112, 0.147] },
     ],
-    height: 1.6, wide: { side: 0.45, front: 0.4 }, light: 'workshops:lukyan_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3 },
-    // (further from the chest than the common one: nearer, the bib comes out through the sleeves)
-    moves: {
-      clap: { seconds: 1.1, upper: true, keys: [
-        { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-      ] },
-    },
+    // (claps further out: nearer, the bib comes out through the sleeves)
+    height: 1.6, wide: { side: 0.45, front: 0.4 }, light: 'workshops:lukyan_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk', clap: 'clapOut' }, gait: { roll: 3 },
     soft: [
       { bone: 'spine005', from: [0.31, 1.66, 0.12], to: [0.37, 1.79, 0.12], size: [0.12, 0.12, 0.1], mirror: true, freq: 5, most: 7, twitch: { deg: 5, every: 12 } },
       { bone: 'spine', from: [0.02, 0.66, -0.1], to: [0.5, 0.06, -0.58], size: [0.2, 0.2, 0.2], ramp: 0.35, freq: 2.2, damp: 0.5, most: 35, wag: { deg: 14, freq: 0.5, up: true } },

@@ -140,7 +140,8 @@ function wayOut(room: Trunkroom, { x, y, z }: Vector3, off: number, out: Vector3
   let [from, to] = [column, column]
   while (from > 0 && front[row * wide + from - 1]! > -Infinity) from--
   while (to < wide - 1 && front[row * wide + to + 1]! > -Infinity) to++
-  const [toLeft, toRight] = [x - left - from * cell + off, left + (to + 1) * cell - x + off]
+  // (one that may brush the body and is no further than that inside its side is out there)
+  const [toLeft, toRight] = [Math.max(0, x - left - from * cell + off), Math.max(0, left + (to + 1) * cell - x + off)]
   const aside = Math.min(toLeft, toRight)
   // straight to the line from the one way out to the other: the body is round
   const by = (ahead * aside) / (ahead ** 2 + aside ** 2)
@@ -166,6 +167,12 @@ export function offTrunk(pose: Standing, room: Trunkroom, frames: number, at: (f
     const out = { ...at(frame) }
     for (const bone of new Set([...Object.keys(a?.on ?? {}), ...Object.keys(b?.on ?? {})])) {
       const [from, to] = [a?.on[bone] ?? STILL, b?.on[bone] ?? STILL]
+      if (bone.startsWith('hand')) {
+        // (a wrist turns far at once: from angle to angle it would go the long way round)
+        const [first, next] = [Math.floor(k) * EVERY, Math.min(last, Math.ceil(k) * EVERY)]
+        out[bone] = between(added(at(first)[bone], from), added(at(next)[bone], to), share)
+        continue
+      }
       out[bone] = added(
         out[bone],
         turnOf((i) => from[i] + (to[i] - from[i]) * share),
@@ -177,6 +184,13 @@ export function offTrunk(pose: Standing, room: Trunkroom, frames: number, at: (f
 
 const STILL: Turn = [0, 0, 0]
 const turnOf = (of: (axis: 0 | 1 | 2) => number): Turn => [of(0), of(1), of(2)]
+const quaternionOf = (turn: Turn) => new Quaternion().setFromEuler(new Euler(turn[0] * RAD, turn[1] * RAD, turn[2] * RAD))
+const turnBy = (q: Quaternion): Turn => {
+  const e = new Euler().setFromQuaternion(q)
+  return [e.x / RAD, e.y / RAD, e.z / RAD]
+}
+/** The turn that is `share` of the way from one to another, the short way. */
+const between = (one: Turn, other: Turn, share: number): Turn => turnBy(quaternionOf(one).slerp(quaternionOf(other), share))
 const added = (turn: Turn = STILL, by: Turn): Turn => [turn[0] + by[0], turn[1] + by[1], turn[2] + by[2]]
 
 /** By how much more the arms are turned at one moment (`bones`) for the hands to be out of the body; null: they are. */
@@ -195,7 +209,8 @@ function turnedOn(pose: Standing, room: Trunkroom, bones: Turns, together: Toget
   const near = together ? 1 - smooth((frame / last - together.until) / GOING) : 0
   const off = (OFF - (OFF + BRUSH) * near) / room.scale
   let now = bones
-  for (let round = 0; round < ROUNDS; round++) {
+  let best = { turns: bones, deep: Infinity }
+  for (let round = 0; round <= ROUNDS; round++) {
     const far = arms.map(({ hand, skin, raised }) => {
       const to = axesOf(hand, pose, now).premultiply(back)
       const most = new Vector3()
@@ -206,19 +221,24 @@ function turnedOn(pose: Standing, room: Trunkroom, bones: Turns, together: Toget
       const z = Math.max(...far.map((v) => v.z))
       const [one, other] = arms.map((arm) => middleAt(pose, now, arm).x) as [number, number?]
       const parted = other === undefined ? 1 : smooth((Math.abs(one - other) * room.scale - APART[0]) / (APART[1] - APART[0]))
-      for (const v of far) v.set(v.x * parted, 0, z)
+      // (going home each may go round its own side)
+      for (const v of far) v.set(v.x * Math.max(parted, 1 - near), 0, z)
     }
-    if (Math.max(...far.map((v) => v.length())) < (OFF / room.scale) * 0.25) break
+    const deep = Math.max(...far.map((v) => v.length()))
+    // (an arm too short to get its hand out would wind itself up looking for a way)
+    if (deep >= best.deep) break
+    best = { turns: now, deep }
+    if (deep < (OFF / room.scale) * 0.25) break
     arms.forEach(({ side, hand, middle }, i) => {
-      if (far[i]!.lengthSq() > 0) now = movedBy(pose, now, side, hand, middle, far[i]!.applyMatrix4(turn), HEIGHT)
+      if (far[i]!.lengthSq() > 0) now = movedBy(pose, now, side, hand, middle, far[i]!.applyMatrix4(turn), HEIGHT, together ? near : 1)
     })
     if (together?.meet && near > 0) now = level(pose, now, arms, near)
   }
-  if (now === bones) return null
+  if (best.turns === bones) return null
   const on: Turns = {}
   for (const { side } of arms)
     for (const name of [...ARM, 'hand']) {
-      const [is, was] = [now, bones].map((of) => of[`${name}${side}`] ?? STILL) as [Turn, Turn]
+      const [is, was] = [best.turns, bones].map((of) => of[`${name}${side}`] ?? STILL) as [Turn, Turn]
       on[`${name}${side}`] = [is[0] - was[0], is[1] - was[1], is[2] - was[2]]
     }
   return { frame, on }
@@ -232,15 +252,15 @@ function level(pose: Standing, now: Turns, arms: ReadonlyArray<{ side: 'R' | 'L'
     .sub(middleAt(pose, now, one))
     .setX(0)
     .multiplyScalar(share / 2)
-  const out = movedBy(pose, now, one.side, one.hand, one.middle, by, 1)
-  return movedBy(pose, out, other.side, other.hand, other.middle, by.negate(), 1)
+  const out = movedBy(pose, now, one.side, one.hand, one.middle, by, 1, share)
+  return movedBy(pose, out, other.side, other.hand, other.middle, by.negate(), 1, share)
 }
 
 /** Where the middle of a hand is (the character's axes). */
 const middleAt = (pose: Standing, bones: Turns, { hand, middle }: { hand: Object3D; middle: Vector3 }) => middle.clone().applyMatrix4(axesOf(hand, pose, bones))
 
 /** The arm turned on, as little as it takes, until its hand has moved `by` (the character's axes), pointing as it did: palms that are together stay so. `middle`: of the hand; `height`: how much it counts how high it is. */
-function movedBy(pose: Standing, from: Turns, side: 'R' | 'L', hand: Object3D, middle: Vector3, by: Vector3, height: number): Turns {
+function movedBy(pose: Standing, from: Turns, side: 'R' | 'L', hand: Object3D, middle: Vector3, by: Vector3, height: number, bends: number): Turns {
   const counts = new Vector3(1, height, 1)
   const place = (bones: Turns) => middleAt(pose, bones, { hand, middle }).multiply(counts)
   const to = place(from).add(by.clone().multiply(counts))
@@ -274,24 +294,19 @@ function movedBy(pose: Standing, from: Turns, side: 'R' | 'L', hand: Object3D, m
         turnOf((i) => (i === axis ? turn : 0)),
       )
     }
-    next[hand.name] = turnTo(pose, next, hand, points, bones[hand.name])
+    next[hand.name] = turnTo(pose, next, hand, points)
     bones = next
   }
   // what a short arm lacks to the side the hand makes up for by its fingers
   const now = axesOf(hand, pose, bones)
   const along = middle.clone().multiplyScalar(2).applyMatrix4(now).sub(p.setFromMatrixPosition(now))
   const lacks = within((to.x - place(bones).x) / along.length(), Math.sin(MOST_BENT * RAD))
-  const bend = new Quaternion().setFromAxisAngle(along.cross(SIDE).normalize(), Math.asin(lacks))
-  return { ...bones, [hand.name]: turnTo(pose, bones, hand, bend.multiply(points), from[hand.name]) }
+  const bend = new Quaternion().setFromAxisAngle(along.cross(SIDE).normalize(), Math.asin(lacks) * bends)
+  return { ...bones, [hand.name]: turnTo(pose, bones, hand, bend.multiply(points)) }
 }
 
-/** What a bone is to be turned by to point so (the character's axes), with the rest at `bones`: of the ways to say it the one nearest to `was`, or it would turn right over on the way there. */
-function turnTo(pose: Standing, bones: Turns, bone: Object3D, points: Quaternion, was: Turn = STILL): Turn {
+/** What a bone is to be turned by to point so (the character's axes), with the rest at `bones`. */
+function turnTo(pose: Standing, bones: Turns, bone: Object3D, points: Quaternion): Turn {
   const parent = new Quaternion().setFromRotationMatrix(axesOf(bone.parent!, pose, bones))
-  const by = pose.worldOf(bone.parent).multiply(parent.invert()).multiply(points).multiply(pose.worldOf(bone).invert())
-  const e = new Euler().setFromQuaternion(by)
-  const near = (...turn: [number, number, number]): Turn => turnOf((i) => turn[i] - Math.round((turn[i] - was[i]) / 360) * 360)
-  const [one, other] = [near(e.x / RAD, e.y / RAD, e.z / RAD), near(e.x / RAD + 180, 180 - e.y / RAD, e.z / RAD + 180)]
-  const far = (turn: Turn) => Math.hypot(turn[0] - was[0], turn[1] - was[1], turn[2] - was[2])
-  return far(one) <= far(other) ? one : other
+  return turnBy(pose.worldOf(bone.parent).multiply(parent.invert()).multiply(points).multiply(pose.worldOf(bone).invert()))
 }

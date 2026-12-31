@@ -175,19 +175,56 @@ describe("the characters' files", () => {
     }
   })
 
+  /** Degrees between two ways. */
+  const angle = (a: number[], b: number[]) =>
+    (Math.acos(Math.min(1, Math.max(-1, a.reduce((sum, v, i) => sum + v * b[i]!, 0) / (Math.hypot(...a) * Math.hypot(...b) || 1)))) * 180) / Math.PI
+  const three = (list: ArrayLike<number>, i: number) => [list[i * 3]!, list[i * 3 + 1]!, list[i * 3 + 2]!]
+  /** The skin with one normal for all the corners at a place. */
+  const shadedSmooth = (skin: Skin): Skin => {
+    const { place } = openEdges(skin)
+    const sums = new Map<number, number[]>()
+    place.forEach((p, i) =>
+      sums.set(
+        p,
+        three(skin.normal, i).map((v, k) => v + (sums.get(p)?.[k] ?? 0)),
+      ),
+    )
+    return { ...skin, normal: place.flatMap((p) => sums.get(p)!) }
+  }
+  /** Of the folds between two faces clearly sharper than `sharp` (and of no face lying on another's back), the share that is shaded as an edge. */
+  const edgedFolds = (skin: Skin, sharp: number) => {
+    const { place } = openEdges(skin)
+    const met = new Map<string, { from: number; ends: [number, number]; facing: number[] }>()
+    let [folds, edges] = [0, 0]
+    for (let f = 0; f < skin.index.length; f += 3) {
+      const face = skin.index.slice(f, f + 3)
+      const [a, b, c] = face.map((i) => three(skin.position, i)) as [number[], number[], number[]]
+      const [u, v] = [b, c].map((p) => p.map((x, k) => x - a[k]!)) as [number[], number[]]
+      const facing = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]
+      for (let k = 0; k < 3; k++) {
+        const [i, j] = [face[k]!, face[(k + 1) % 3]!]
+        const side = [place[i]!, place[j]!].sort((x, y) => x - y).join()
+        const other = met.get(side)
+        if (!other) {
+          met.set(side, { from: place[i]!, ends: [i, j], facing })
+          continue
+        }
+        const fold = angle(facing, other.facing)
+        if (fold < sharp + 10 || fold > 150) continue
+        folds++
+        const [x, y] = other.from === place[i] ? other.ends : [other.ends[1], other.ends[0]]
+        if (Math.max(angle(three(skin.normal, i), three(skin.normal, x)), angle(three(skin.normal, j), three(skin.normal, y))) > sharp / 3) edges++
+      }
+    }
+    return edges / folds
+  }
   const edged = Object.entries(table).flatMap(([key, { sharp }]) => (sharp ? [[key, sharp, characters.find((f) => f.endsWith(`/${key}.glb`))!] as const] : []))
   it.each(edged)('%s: a fold sharper than %d° has an edge, no smooth shade over it', (_, sharp, file) => {
     for (const path of [file, file.replace('.glb', '_light.glb')]) {
-      const { normal } = skinOf(path)
-      const { place } = openEdges(skinOf(path))
-      const at = new Map<number, number[]>()
-      place.forEach((p, i) => (at.get(p) ?? at.set(p, []).get(p)!).push(i))
-      const n = (i: number) => normal.slice(i * 3, i * 3 + 3)
-      const angle = (a: number[], b: number[]) =>
-        (Math.acos(Math.min(1, Math.max(-1, a.reduce((sum, v, k) => sum + v * b[k]!, 0) / (Math.hypot(...a) * Math.hypot(...b))))) * 180) / Math.PI
-      const edges = [...at.values()].filter((same) => same.some((i) => angle(n(i), n(same[0]!)) > sharp))
-      // (hems, collars, straps: a tenth of the places; one packed with a smooth shade has next to none)
-      expect(edges.length / at.size, path).toBeGreaterThan(0.05)
+      const skin = skinOf(path)
+      // (a light copy is thinned after it is shaded, and loses some; the same skin shaded smooth has none)
+      expect(edgedFolds(skin, sharp), path).toBeGreaterThan(path === file ? 0.8 : 0.5)
+      expect(edgedFolds(shadedSmooth(skin), sharp), path).toBeLessThan(0.01)
     }
   })
 

@@ -76,18 +76,8 @@
     attachment: [
       { slot: 'wrap', bone: 'spine003', at: [0, 0.985, -0.005], scale: [0.1, 0.1, 0.095], turn: [8, 0, 0] },
     ],
-    height: 1.6, wide: { side: 0.39, front: 0.28 }, light: 'events:myata_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { bounce: 0.035 },
-    // (further from the chest than the common one: nearer, the straps vanish under the sleeves)
-    moves: {
-      clap: { seconds: 1.1, upper: true, keys: [
-        { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-      ] },
-    },
+    // (claps further out: nearer, the straps come out through the sleeves)
+    height: 1.6, wide: { side: 0.39, front: 0.28 }, light: 'events:myata_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman', clap: 'clapOut' }, gait: { bounce: 0.035 },
     soft: [
       { bone: 'spine005', from: [0.33, 1.47, -0.03], to: [0.68, 1.33, -0.12], size: [0.12, 0.12, 0.2], mirror: true, freq: 3.2, most: 12, twitch: { deg: 9, every: 7 } },
       { bone: 'spine', from: [0, 0.54, -0.28], to: [0, 0.55, -0.42], size: [0.12, 0.12, 0.06], freq: 3, most: 12, wag: { deg: 9, freq: 5 } },
@@ -109,17 +99,6 @@
       { color: '#6a3414', is: 'leather', to: 0.19, dye: 'o' }, { color: '#5a4a39', is: 'leather', to: 0.04, dye: 'o' },
     ],
     height: 1.55, wide: { side: 0.43, front: 0.35 }, light: 'events:plyos_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3, shift: 0.03 },
-    // (further from the chest than the common one: nearer, the cords of the hood vanish in the sleeves)
-    moves: {
-      clap: { seconds: 1.1, upper: true, keys: [
-        { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-      ] },
-    },
     soft: [
       { bone: 'spine005', from: [0.43, 1.42, -0.05], to: [0.5, 1.46, -0.06], size: [0.06, 0.09, 0.1], mirror: true, freq: 5, most: 7, twitch: { deg: 5, every: 10 } },
       { bone: 'spine003', from: [0, 1.1, -0.25], to: [0, 0.88, -0.32], size: [0.33, 0.1, 0.09], freq: 2.6, damp: 0.45, most: 6 },

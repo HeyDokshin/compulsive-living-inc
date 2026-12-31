@@ -430,6 +430,10 @@ export const ModelDefSchema = z.looseObject({
             seconds: z.number().positive(),
             /** The moment it takes effect, 0…1 (the axe lands): what it does waits for this. */
             hit: z.number().min(0).max(1).default(0),
+            /** Made with something in the hands (an axe, a rod, oars) or for it: they stay where the thing needs them, and are not kept off the body (`trunkroom.ts`). */
+            tool: z.boolean().default(false),
+            /** Another way to make one of these moves, for whoever names it in `clips` (`clap: 'clapOut'`); nobody else has it. */
+            variant: z.boolean().default(false),
             /** On the move only the upper body makes it, the legs walk on (without it they come to a stand for it). Standing: no difference. */
             upper: z.boolean().default(false),
             /**

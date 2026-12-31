@@ -128,17 +128,6 @@
       { slot: 'back', bone: 'spine003', at: [0, 1.103, 0.024], scale: [0.121, 0.112, 0.118] },
     ],
     height: 1.42, wide: { side: 0.43, front: 0.29 }, light: 'villagers:khlyastik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 2.5, shift: 0.02 },
-    // (further from the chest than the common one: nearer, his straps come out through the sleeves)
-    moves: {
-      clap: { seconds: 1.1, upper: true, keys: [
-        { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-        { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
-        { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
-      ] },
-    },
       soft: [
         { bone: 'spine005', from: [0.27, 1.5, -0.02], to: [0.36, 1.75, -0.02], size: [0.09, 0.1, 0.09], mirror: true, freq: 3.6, most: 14, twitch: { deg: 10, every: 8 } },
         { bone: 'spine', from: [0.12, 0.4, -0.26], to: [0.62, 0.13, -0.26], size: [0.18, 0.18, 0.18], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22, wag: { deg: 14, freq: 1.8 } },

@@ -488,12 +488,12 @@ export class SkinnedLibrary {
       const from = await this.motion(k.clipsFrom ?? id, k.clipsFrom && file ? lender?.light : file)
       if (!from) throw new Error(`no clips of "${k.clipsFrom ?? id}"`)
       const clips = k.clipsFrom ? borrowClips(from, root) : new Map(from.clips)
+      const moves = { ...lender?.moves, ...k.moves }
       let roles = k.clips
       if (k.clipsFrom) {
-        const own = Object.entries(roles).filter(([role, clip]) => clips.has(clip) || void log.warn(`model "${id}": no clip "${clip}" for "${role}"`))
+        const own = Object.entries(roles).filter(([role, clip]) => clips.has(clip) || clip in moves || void log.warn(`model "${id}": no clip "${clip}" for "${role}"`))
         roles = { ...lender?.clips, ...Object.fromEntries(own) }
       }
-      const moves = { ...lender?.moves, ...k.moves }
       const hits: Record<string, number> = {}
       const uppers = new Set<string>()
       const holding = k.hold ?? lender?.hold ?? {}
@@ -505,8 +505,10 @@ export class SkinnedLibrary {
       const room = neck ? headroomOf(scene, neck, k.soft ?? [], scale) : null
       const pose = standing(scene, idle)
       const trunk = room && trunkroomOf(scene, pose, room, k.soft ?? [])
+      const asked = new Set(Object.values(roles))
       for (const [name, move] of Object.entries(moves)) {
-        if (root) clips.set(name, buildMove(name, move, scene, root, idle, { palms, room, trunk: move.hit ? null : trunk }))
+        if (move.variant && !asked.has(name)) continue
+        if (root) clips.set(name, buildMove(name, move, scene, root, idle, { palms, room, trunk: move.tool ? null : trunk }))
         hits[name] = move.hit * move.seconds
         if (move.upper && scene.getObjectByName(WAIST)) uppers.add(name)
       }
