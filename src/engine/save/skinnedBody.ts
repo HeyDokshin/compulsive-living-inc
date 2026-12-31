@@ -46,6 +46,12 @@ const BY_HEAD: Record<string, string> = {
 }
 const ANYBODY = 'player:boy'
 
+/** Is a model written for that rig still? A `skin` over it, the rig itself, or `parts` for a character that has none. */
+export function onOldRig(model: unknown): boolean {
+  const { shape, ref, skin, parts } = model as OldBody
+  return skin !== undefined || ref === PERSON || (shape === 'skinned' && parts !== undefined)
+}
+
 export function skinnedBody(old: unknown): unknown {
   const { skin, parts, ...model } = old as OldBody
   if (model.shape !== 'rig' || (!skin && model.ref !== PERSON)) return old
