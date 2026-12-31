@@ -145,6 +145,35 @@ describe('a sleeve beside a hood', () => {
   })
 })
 
+describe('a hood over the sleeves', () => {
+  /** How far a corner of its side rim may get from where the chest carries it (0.006 now; where the arms took some of it along, 0.27). */
+  const OFF = 0.03
+
+  it('stays on the back when the arms come forward: the sleeve goes out from under it', () => {
+    for (const [file, a] of plyoses) {
+      const rest = atRest(a)
+      // (the sleeve under it ends at 1.01 above and at -0.122 behind)
+      const rim = rest.flatMap(({ x, y, z }, n) =>
+        Math.abs(x) > 0.28 && Math.abs(x) < 0.4 && y > 0.94 && y < 1.06 && z > -0.18 && z < 0 && (y > 1.012 || z < -0.125) ? [n] : [],
+      )
+      expect(rim.length, file).toBeGreaterThan(10)
+      const { skeleton } = a.skin
+      const chest = skeleton.bones.findIndex((b) => b.name === 'spine003')
+      const [onChest, p] = [new Matrix4(), new Vector3()]
+      a.anim.gait(0)
+      a.play(0.6)
+      a.anim.once('clap')
+      let off = 0
+      for (let t = 0; t < a.anim.seconds('clap')!; t += 0.05) {
+        a.play(0.05)
+        onChest.multiplyMatrices(skeleton.bones[chest]!.matrixWorld, skeleton.boneInverses[chest]!).invert()
+        for (const n of rim) off = Math.max(off, a.skin.localToWorld(a.skin.getVertexPosition(n, p)).applyMatrix4(onChest).distanceTo(rest[n]!))
+      }
+      expect.soft(off, file).toBeLessThan(OFF)
+    }
+  })
+})
+
 describe('a plectrum pinned to a pocket', () => {
   /** How much a corner of it may shift against the pocket's middle (0.02 thick, it sank in when the body bent, 0.068 off). */
   const SHIFT = 0.004
