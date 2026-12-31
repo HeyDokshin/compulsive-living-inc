@@ -141,6 +141,8 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/desktop/` | `npm run app`: the macOS app |
 | `tools/m1.sh` | `npm run m1 -- check`, `-- e2e`, `-- ci`, `-- build` or any command: runs it on a second Mac over a cable, so this one stays free |
 | `tools/profile.mjs` | `npm run profile`: measure performance |
+| `tools/frame.mjs` | `npm run m1 -- frame`: how many milliseconds a frame of the island costs on the M1, against the baseline |
+| `tools/frameReport.mjs` | what `tools/frame.mjs` makes of its numbers: medians, spread, one run against another |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
 | `tools/islands.mjs` | the islands of many seeds side by side as maps, made without starting the game |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |

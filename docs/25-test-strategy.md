@@ -159,7 +159,7 @@ The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 bro
 | Pull-request pipeline duration, p50 and p90 | GitHub Actions | Monthly | Owner |
 | Build size, raw and gzip | Size comment per pull request | Each pull request | Author and owner |
 | Frame cost per quality level against budget | `tests/e2e/quality.e2e.ts` output | Each pull request | Author |
-| Real-hardware frame time against baseline | `npm run profile` | Each stage exit | Owner |
+| Real-hardware frame time against baseline | `npm run m1 -- frame` | Each stage exit | Owner |
 | `Math.random` allow-list length | `tests/architecture/random.test.ts` | Quarterly | Owner; must not grow |
 | Count of loosened assertions and raised budgets | Pull-request descriptions | Quarterly audit | Owner |
 

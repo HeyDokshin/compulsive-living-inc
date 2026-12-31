@@ -202,6 +202,7 @@ class FloraView {
     }
     const T = this.THREE
     const mesh = new T.InstancedMesh(geo, mat, plants.length)
+    mesh.name = 'plants'
     const m = new T.Matrix4()
     const q = new T.Quaternion()
     const up = new T.Vector3(0, 1, 0)
