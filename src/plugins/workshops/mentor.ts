@@ -44,7 +44,7 @@ const around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 export function setMentor(api: PluginApi, trade: Trade, floor: number, cfg: Settings): Mentor {
   const { craft: pace, keeper } = cfg
   const who = makeKeeper(api, { ref: trade.mentor, skin: trade.mentor, rigScale: 1, pace: keeper.pace, nodEvery: keeper.nods, habits: trade.habits })
-  const { obj, moves } = who
+  const { obj } = who
   const tool = api.render.models.rig(trade.tool)
   obj.position.y = tool.position.y = floor
   const kind = trade.craft
@@ -114,6 +114,7 @@ export function setMentor(api: PluginApi, trade: Trade, floor: number, cfg: Sett
       stepCraft(craft, dt, !on, pace)
       craftPose(kind, craft, pose)
       moveTool()
+      const { moves } = who
       if (moves) {
         if (on) {
           place(1, left)
@@ -122,7 +123,7 @@ export function setMentor(api: PluginApi, trade: Trade, floor: number, cfg: Sett
           work.z = tool.position.z
         }
         moves.hands(on ? left : null, on ? right : null)
-        moves.gaze(near ?? (on ? work : null))
+        api.services.find('characters:pose')?.gaze(obj, near ?? (on ? work : undefined))
       }
       face(!!near && !talking)
       who.update(dt, talking, on)

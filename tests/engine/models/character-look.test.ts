@@ -17,7 +17,7 @@ afterEach(() => {
 function turned(knobs: object) {
   const lib = new ModelLibrary(createSceneUniforms(), new Registry('models', ModelDefSchema), new Registry('rigs', RigDefSchema))
   open.push(lib)
-  applyCharacterLook(lib.uniforms, lib, { batches: {}, worn: {} } as never, EngineConfigSchema.parse({ render: { characters: knobs } }).render)
+  applyCharacterLook(lib.uniforms, lib, { batches: {}, worn: {}, feet: {} } as never, EngineConfigSchema.parse({ render: { characters: knobs } }).render)
   return lib
 }
 

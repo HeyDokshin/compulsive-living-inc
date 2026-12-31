@@ -1,5 +1,6 @@
 /** The shade under the feet of skinned characters, and the soft round one under everybody. */
 import { Euler, Group, Matrix4, Scene, Vector3, type InstancedMesh, type Object3D } from 'three'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { EventBus } from '../../../src/engine/events/EventBus'
@@ -12,7 +13,7 @@ import { EntityRenderer } from '../../../src/engine/render/EntityRenderer'
 import { footShade, sunShare } from '../../../src/engine/render/footShade'
 import { DEFAULT_LIGHT_KEYS } from '../../../src/engine/render/lightKeys'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-import { cast } from '../../helpers/cast'
+import { cast, EVERYONE } from '../../helpers/cast'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -22,7 +23,6 @@ describe('the soles of real files', () => {
       a.anim.gait(0)
       for (let i = 0; i < 60; i++) a.anim.update(1 / 60, () => 0)
       a.view.updateMatrixWorld(true)
-      expect(a.anim.footed, a.id).toBe(1)
       a.anim.soles!.forEach((sole, i) => {
         const side = 'LR'[i]!
         const skin = a.points((bone) => bone === `foot${side}` || bone === `toe${side}`).filter((p) => p.y < 0.05)
@@ -63,7 +63,7 @@ const OPACITY = 0.34
 const spot = (x: number, more: Partial<FootSpot> = {}): FootSpot => ({ x, y: 0, z: 0, yaw: 0, pitch: 0, length: 0.3, press: 1, height: 0, ...more })
 
 /** One figure on flat ground in the real renderer; the soft shadows it drew, one after another. */
-function stage(skinned?: { soles: readonly [FootSpot, FootSpot] | null; footed: number }) {
+function stage(skinned?: { soles: readonly [FootSpot, FootSpot] | null }) {
   const ctx2d = { createRadialGradient: () => ({ addColorStop: () => undefined }), fillRect: () => undefined }
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx2d }) })
   const library = new ModelLibrary(createSceneUniforms(), new Registry('models', ModelDefSchema), new Registry('rigs', RigDefSchema))
@@ -96,6 +96,22 @@ function stage(skinned?: { soles: readonly [FootSpot, FootSpot] | null; footed: 
   return { renderer, shades }
 }
 
+describe('the feet of everyone, on their way', () => {
+  it('press the ground in turn, one as much as the other, also at an easy pace', { timeout: 60_000 }, async () => {
+    for (const a of await cast(EVERYONE))
+      for (const pace of [0.8, 1.4]) {
+        const press = [0, 0]
+        for (let i = 0; i < 480; i++) {
+          a.view.position.z += pace / 60
+          a.anim.gait(pace / 1.9, pace)
+          a.anim.update(1 / 60, () => 0)
+          if (i >= 120) a.anim.soles!.forEach((sole, side) => (press[side]! += sole.press / 360))
+        }
+        for (const p of press) expect(p, `${a.id} at ${pace}: ${press}`).toBeGreaterThan(0.45)
+      }
+  })
+})
+
 describe('the shades under a figure', () => {
   it('are the one round one for a figure of voxels', () => {
     const [one, ...more] = stage().shades()
@@ -105,7 +121,7 @@ describe('the shades under a figure', () => {
   })
 
   it('are one under each foot and a faint round one for a skinned one', () => {
-    const { renderer, shades } = stage({ soles: [spot(-0.1), spot(0.1, { y: 0.5 })], footed: 1 })
+    const { renderer, shades } = stage({ soles: [spot(-0.1), spot(0.1, { y: 0.5 })] })
     renderer.feet.strength = 0.35
     const all = shades()
     const feet = all.filter((s) => s.foot)
@@ -119,22 +135,69 @@ describe('the shades under a figure', () => {
     for (const f of shades().filter((s) => s.foot)) expect(f.alpha).toBeLessThan(0.3)
   })
 
-  it('are the round one again far off, half way as the feet let go, and with the knob at 0', () => {
+  it('are the round one again far off, the more of it the less the feet press, and with the knob at 0', () => {
     expect(
-      stage({ soles: null, footed: 0 })
+      stage({ soles: null })
         .shades()
         .map((s) => [s.foot, s.alpha]),
     ).toEqual([[false, expect.closeTo(OPACITY)]])
-    const half = stage({ soles: [spot(-0.1, { press: 0 }), spot(0.1, { press: 0 })], footed: 0.5 })
+    const half = stage({ soles: [spot(-0.1, { press: 0 }), spot(0.1)] })
     half.renderer.feet.strength = 0.35
-    expect(half.shades().map((s) => s.alpha)).toEqual([expect.closeTo(OPACITY * 0.7)])
-    const off = stage({ soles: [spot(-0.1), spot(0.1)], footed: 1 })
+    const round = (s: ReturnType<typeof stage>) => s.shades().find((one) => !one.foot)!.alpha
+    expect(round(half)).toBeCloseTo(OPACITY * 0.7)
+    const sits = stage({ soles: [spot(-0.1, { press: 0 }), spot(0.1, { press: 0 })] })
+    sits.renderer.feet.strength = 0.35
+    expect(sits.shades().map((s) => s.alpha)).toEqual([expect.closeTo(OPACITY)])
+    const off = stage({ soles: [spot(-0.1), spot(0.1)] })
     off.renderer.feet.strength = 0
     expect(off.shades().map((s) => s.alpha)).toEqual([expect.closeTo(OPACITY)])
   })
 
+  it('make the ground under someone darker than the round one alone does, at noon as at night, standing and in every step', () => {
+    /** How dark the soft spot of `makeBlobTexture` is so far from its middle (0…1). */
+    const spotAt = (r: number) => {
+      const stops = [
+        [0, 1],
+        [0.48, 0.68],
+        [0.8, 0.18],
+        [1, 0],
+      ] as const
+      const i = stops.findIndex(([to]) => r < to)
+      if (i < 0) return 0
+      const [[a, dark], [b, light]] = [stops[i - 1]!, stops[i]!]
+      return dark + ((light - dark) * (r - a)) / (b - a)
+    }
+    const WIDE = Number(readFileSync(new URL('../../../src/engine/render/Batches.ts', import.meta.url), 'utf8').match(/const FOOT_WIDE = ([\d.]+)/)![1])
+    /** What is left of the light at (x, z) under those shades. */
+    const light = (all: ReturnType<ReturnType<typeof stage>['shades']>, x: number, z: number) =>
+      all.reduce((left, s) => {
+        const size = new Vector3().setFromMatrixColumn(s.m, 0).length() / 2
+        return left * (1 - s.alpha * spotAt(Math.hypot((x - s.at.x) / (s.foot ? WIDE : 1), z - s.at.z) / size))
+      }, 1)
+    const alone = stage().shades()
+    for (const sun of [0, 0.5, 1])
+      for (const [one, other] of [
+        [spot(-0.1), spot(0.1)],
+        [spot(-0.1), spot(0.1, { press: 0, height: 0.1, z: -0.2 })],
+        [spot(-0.1, { press: 0.5, z: 0.2 }), spot(0.1, { press: 0.5, z: -0.2 })],
+      ] as const) {
+        const { renderer, shades } = stage({ soles: [one, other] })
+        renderer.feet.strength = 0.35
+        renderer.feet.sun = sun
+        const drawn = shades()
+        const sum = (all: typeof drawn) => {
+          let dark = 0
+          for (let x = -1; x <= 1; x += 0.05) for (let z = -1; z <= 1; z += 0.05) dark += 1 - light(all, x, z)
+          return dark
+        }
+        expect(light(drawn, 0, 0), `between the feet, sun ${sun}`).toBeLessThan(light(alone, 0, 0))
+        expect(light(drawn, -0.1, one.z), `under a foot, sun ${sun}`).toBeLessThan(light(alone, -0.1, one.z) - 0.04)
+        expect(sum(drawn), `all of it, sun ${sun}`).toBeGreaterThan(sum(alone))
+      }
+  })
+
   it('lie on the snow, not under it with the feet that sink in', () => {
-    const { renderer, shades } = stage({ soles: [spot(-0.1, { y: 0.25 }), spot(0.1, { y: 0.25 })], footed: 1 })
+    const { renderer, shades } = stage({ soles: [spot(-0.1, { y: 0.25 }), spot(0.1, { y: 0.25 })] })
     renderer.feet.strength = 0.35
     renderer.lift = () => 0.3
     renderer.stand = () => 0.25
@@ -142,7 +205,7 @@ describe('the shades under a figure', () => {
   })
 
   it('lie along the foot on the slope under it', () => {
-    const { renderer, shades } = stage({ soles: [spot(0, { yaw: 0.7, pitch: 0.3 }), spot(1, { press: 0 })], footed: 1 })
+    const { renderer, shades } = stage({ soles: [spot(0, { yaw: 0.7, pitch: 0.3 }), spot(1, { press: 0 })] })
     renderer.feet.strength = 0.35
     const [foot] = shades().filter((s) => s.foot)
     const ahead = new Vector3(0, 0, 1).transformDirection(foot!.m)

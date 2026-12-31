@@ -1,6 +1,6 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { FinishMaterials } from '../models/finishMaterial'
-import { BoxGeometry, CanvasTexture, Group, type InstancedMesh, Mesh, MeshLambertMaterial, SRGBColorSpace, type Object3D, type Scene } from 'three'
+import { BoxGeometry, Group, type InstancedMesh, Mesh, MeshLambertMaterial, type Object3D, type Scene } from 'three'
 import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
 import { disposeView } from './disposeView'
@@ -12,6 +12,7 @@ import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
+import { makeBlobTexture } from './blobTexture'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
 import { PartTurns } from './PartTurns'
@@ -21,6 +22,7 @@ import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { LeavingViews } from './LeavingViews'
 import { HiddenHead } from './ownHead'
+import { animOf, PlacedCharacters, type RoundShade } from './PlacedCharacters'
 import { Sightline } from './Sightline'
 import { StandIns } from './StandIns'
 import { stylize } from './style'
@@ -55,6 +57,8 @@ export class EntityRenderer {
   private boxMaterials = new Map<string, MeshLambertMaterial>()
   /** Characters show through what hides them. */
   readonly ghosts: Ghosts
+  /** Characters who are objects of a room and no entities. */
+  readonly rooms: PlacedCharacters
   private models: ReturnType<typeof modelQuery>
   private placed: ReturnType<typeof placedQuery>
   private walkers: ReturnType<typeof walkerQuery>
@@ -77,6 +81,7 @@ export class EntityRenderer {
     this.walkers = walkerQuery(entities)
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
     this.batches = new ModelBatches(uniforms, scene, library)
+    this.rooms = new PlacedCharacters(scene, library)
     this.waiting.visible = false
     scene.add(this.waiting)
     // things leave softly: the view shrinks away instead of vanishing
@@ -301,12 +306,8 @@ export class EntityRenderer {
           for (const l of this.library.lampsOf(spec.ref))
             this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
-      const anim = view?.userData.skinned as SkinnedAnim | undefined
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
-      if (view) furOf(view)?.at(dist)
-      const far = isFarCharacter(dist, this.lodDistance)
-      if (anim && e.biped) anim.landed = this.landed
-      anim?.update(ctx.dt, e.biped && !away && !far && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined, far)
+      const anim = view && this.live(view, dist, ctx.dt, !!e.biped, !away && e.biped?.action?.name !== 'climb')
       const tilt = this.tilts.get(e)
       if (batched) {
         const previous = this.farMeshes.get(e)
@@ -342,11 +343,10 @@ export class EntityRenderer {
         for (const m of shells) setFurBudget(m, want)
       }
       if (view && e.silhouette) this.ghosts.frame(view, e.silhouette, y, (this.frame + (e.uid ?? 0)) % 15 === 0)
-      if (e.blobShadow) {
-        const sunk = anim?.soles ? this.lift(x, z, yBase) - this.stand(x, z, yBase) : 0
-        this.blob(e.blobShadow, x, y, z, this.feet.draw(this.blobs, anim, sunk))
-      }
+      if (e.blobShadow) this.shadeUnder(e.blobShadow, anim, x, y, z, yBase)
     }
+    this.dt = ctx.dt
+    this.rooms.update(this.placedFrame)
     for (const p of this.props) {
       const near = Number(Math.hypot(p.x - this.focusX, p.z - this.focusZ) < this.leafReach)
       this.batches.place(p.model, p.x, p.y, p.z, p.rotY, p.lean, false, 0, true, true, p.tall, 0, p.size, near)
@@ -363,6 +363,33 @@ export class EntityRenderer {
     this.standIns.update(ctx.dt)
     this.heads.hide(this.headless)
     for (const fn of this.posed) fn(ctx.dt)
+  }
+
+  /** Seconds of the frame `placedFrame` is of. */
+  private dt = 0
+  /** A frame of one who is no entity (one function for all frames). */
+  private readonly placedFrame = (who: Object3D, shade: RoundShade, index: number): void => {
+    const { x, y, z } = who.position
+    this.worn.step(who, who, x, y, z, this.dt, this.world, (this.frame + index) % 15 === 0)
+    if (!this.inView(x, y, z, DEFAULT_RADIUS)) return
+    const anim = this.live(who, Math.hypot(x - this.focusX, z - this.focusZ), this.dt, true, true)
+    this.shadeUnder(shade, anim, x, y, z, y)
+  }
+
+  /** A frame of a character's body, so far from the middle of the view: its fur, its moves; one who `walks` has its feet on the ground, if it `stands` on it now. */
+  private live(view: Object3D, dist: number, dt: number, walks: boolean, stands: boolean): SkinnedAnim | undefined {
+    furOf(view)?.at(dist)
+    const anim = animOf(view)
+    if (!anim) return undefined
+    const far = isFarCharacter(dist, this.lodDistance)
+    if (walks) anim.landed = this.landed
+    anim.update(dt, walks && stands && !far ? this.footSurfaces.height : undefined, far)
+    return anim
+  }
+
+  private shadeUnder(shade: RoundShade, anim: SkinnedAnim | undefined, x: number, y: number, z: number, base: number): void {
+    const sunk = anim?.soles ? this.lift(x, z, base) - this.stand(x, z, base) : 0
+    this.blob(shade, x, y, z, this.feet.draw(this.blobs, anim, sunk))
   }
 
   /** Where the ball, standing at (x, y, z) turned by `rotY`, is to be drawn. */
@@ -465,6 +492,7 @@ export class EntityRenderer {
   rebuildAll(same = false): void {
     this.farMeshes = new WeakMap()
     if (!same) this.standIns.clear()
+    this.rooms.renew(same)
     for (const e of [...this.entities.world.with('view')]) {
       // (a head out of the picture would be back in it, round the camera)
       const stays = same && e.view !== this.headless && this.standIns.keep(e, e.view)
@@ -510,7 +538,7 @@ export class EntityRenderer {
   }
 
   /** A soft round shadow on the ground (or raised snow slab) under (x, y, z): this `share` of it. */
-  private blob(s: { radius: number; opacity: number }, x: number, y: number, z: number, share: number): void {
+  private blob(s: RoundShade, x: number, y: number, z: number, share: number): void {
     // ground under the entity: the first non-air cell at or below its feet, plus any snow slab lift
     const snow = this.lift(x, z)
     let ground = 0
@@ -528,6 +556,7 @@ export class EntityRenderer {
   dispose(): void {
     this.unsubRemoved()
     this.standIns.clear()
+    this.rooms.clear()
     for (const e of [...this.entities.world.with('view')]) {
       e.view.removeFromParent()
       disposeView(e.view)
@@ -547,22 +576,6 @@ export class EntityRenderer {
     this.boxFinishes.clear()
     this.ghosts.dispose()
   }
-}
-
-function makeBlobTexture(): CanvasTexture {
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const g = c.getContext('2d')!
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  grad.addColorStop(0, 'rgba(38,46,76,1)')
-  grad.addColorStop(0.48, 'rgba(38,46,76,0.68)')
-  grad.addColorStop(0.8, 'rgba(38,46,76,0.18)')
-  grad.addColorStop(1, 'rgba(38,46,76,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 64, 64)
-  const t = new CanvasTexture(c)
-  t.colorSpace = SRGBColorSpace
-  return t
 }
 
 /** Round a character, whatever it does or holds (blocks). */

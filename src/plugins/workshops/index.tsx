@@ -40,8 +40,8 @@ export const config = z.object({
       cycle: z.number().positive().default(4.5),
       /** Seconds the tool takes to stop for a talk, and to start again. */
       settle: z.number().positive().default(0.6),
-      /** Seconds the hands take to leave the tool: only then do they turn or go. */
-      letGo: z.number().min(0).max(2).default(0.25),
+      /** Seconds the hands take to leave the tool: only then do they turn or go. No less than the engine blends them in (`render.characters.blend`). */
+      letGo: z.number().min(0).max(2).default(0.3),
     })
     .prefault({}),
   /** The mentors themselves. */

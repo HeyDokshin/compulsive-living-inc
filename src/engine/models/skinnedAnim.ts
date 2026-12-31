@@ -337,10 +337,6 @@ export class Anim implements SkinnedAnim {
     return this.feet?.spots ?? null
   }
 
-  get footed(): number {
-    return this.feet?.held ?? 0
-  }
-
   update(passed: number, ground?: FootGround, far = false): void {
     const mixer = this.mixer
     const t = this.t

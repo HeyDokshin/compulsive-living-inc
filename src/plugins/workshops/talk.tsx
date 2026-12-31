@@ -21,7 +21,10 @@ export function setupTalk(d: Desk): void {
       const here = atHome()
       return here?.room === at.peek().trade ? here.mentor : null
     },
-    (shot) => faceToUs(shot, d.cfg.talk),
+    (shot) => {
+      faceToUs(shot, d.cfg.talk)
+      atHome()?.before(shot)
+    },
   )
 }
 

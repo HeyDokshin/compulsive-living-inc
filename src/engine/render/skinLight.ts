@@ -22,8 +22,9 @@ export const EAR_COLOR = [1, 0.45, 0.3] as const
 const EDGE = { sky: 1.6, back: 0.5, nap: 0.8, hard: 0.45, soft: 0.9 } as const
 /** The brightest an edge may be, by the thing's own side full in the light. */
 const BRIGHTEST = 1.15
-/** Between the feet and the face, in the file's units (a character is about 1.9 of them tall). */
-const FACE_FROM = [0.5, 1.2] as const
+/** The face begins at the character's own mouth (`FACE`, the file's units: one without a mouth of its own; a character is about 1.9 of them tall), and so far under it the light begins to grow. */
+const FACE = 1.2
+const FACE_UNDER = 0.7
 /** How bright (linear) dark things are, from all of the extra light for them (`uFillDark`) to none. */
 const DARK = [0.03, 0.12] as const
 /** …less by this share under a clear sun (its brightness, linear: in rain under 1.4, on a clear day 2.6 and up): there black fur is black, not grey. */
@@ -45,8 +46,11 @@ const lampSide = (facing: number) => smoothstep(LAMP_SIDE[0], LAMP_SIDE[1], faci
 /** The sun through an ear: `thin`: how thin it is there (0…1). */
 export const earGlow = (thin: number, ndl: number, reached: number) =>
   thin * smoothstep(EAR_SIDE[0], EAR_SIDE[1], -ndl) * (EAR_IN_SHADE + (1 - EAR_IN_SHADE) * reached)
-/** The share of the extra light (`uFill`) at height `y` of the file: all of it at the face, `feet` at the ground. */
-export const fillAt = (y: number, feet: number) => feet + (1 - feet) * smoothstep(FACE_FROM[0], FACE_FROM[1], y)
+/** The share of the extra light (`uFill`) at height `y` of the file: all of it from the mouth (at `mouth`; 0: none) up, `feet` at the ground. */
+export const fillAt = (y: number, feet: number, mouth = 0) => {
+  const face = mouth > 0 ? mouth : FACE
+  return feet + (1 - feet) * smoothstep(face - FACE_UNDER, face, y)
+}
 /**
  * And what dark fur and boots get over that in rain, in snow and at night, by how bright they are: in their own colour,
  * so black paws show their form. `sun`: how bright the sun or the moon is (linear, without shadows); `much`: the knob (0: none).
@@ -96,7 +100,7 @@ float skinRimOf(float ndv) { return pow(1.0 - clamp(ndv, 0.0, 1.0), ${f(NARROW)}
 float skinSunRim(float ndv, float ndl, float reached) { return skinRimOf(ndv) * smoothstep(${f(SUN_SIDE[0])}, ${f(SUN_SIDE[1])}, ndl) * reached; }
 float skinLampSide(float facing) { return smoothstep(${f(LAMP_SIDE[0])}, ${f(LAMP_SIDE[1])}, facing); }
 vec3 skinEarGlow(float thin, float ndl, float reached) { return vec3(${EAR_COLOR.map(f).join(', ')}) * (thin * smoothstep(${f(EAR_SIDE[0])}, ${f(EAR_SIDE[1])}, -ndl) * mix(${f(EAR_IN_SHADE)}, 1.0, reached)); }
-float skinFillAt(float y, float feet) { return mix(feet, 1.0, smoothstep(${f(FACE_FROM[0])}, ${f(FACE_FROM[1])}, y)); }
+float skinFillAt(float y, float feet, float mouth) { float face = mouth > 0.0 ? mouth : ${f(FACE)}; return mix(feet, 1.0, smoothstep(face - ${f(FACE_UNDER)}, face, y)); }
 float skinFillDark(float bright, float sun, float much) { return much * (1.0 - smoothstep(${f(DARK[0])}, ${f(DARK[1])}, bright)) * (1.0 - ${f(DARK_BY_DAY)} * smoothstep(${f(CLEAR_SUN[0])}, ${f(CLEAR_SUN[1])}, sun)); }
 float skinFullLight(float direct, float ambient, float fill, float share) { return direct + ambient * (1.0 + fill * max(1.0, share)); }
 // (sun: as it arrives here, its shadow in it; full: as it left the sun)
@@ -107,4 +111,20 @@ vec3 skinEdge(vec3 ambient, vec3 sun, vec3 full, vec3 lamps, float reached, floa
   return old + sun * (sheenFuzz(0.0, ndv, ndl) * ${f(EDGE.nap)} * soft) + full * (skinSunRim(ndv, ndl, reached) * uRimSun) + lamps * (edge * uRimLamp);
 }
 float skinEdgeKept(float now, float edge, float lit) { return clamp((${f(BRIGHTEST)} * lit - now) / max(0.00001, edge), 0.0, 1.0); }
+`
+
+/** After the lights' loops: a room's lamps for the edge (the island's add to them in `lampShade.ts`, `skin`). */
+export const SKIN_LAMPS = /* glsl */ `vec3 lampsFull = vec3(0.0), lampsEdge = vec3(0.0);
+  #if NUM_POINT_LIGHTS > 0
+    {
+      IncidentLight lampHere;
+      #pragma unroll_loop_start
+      for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+        getPointLightInfo( pointLights[ i ], geometryPosition, lampHere );
+        lampsFull += lampHere.color * RECIPROCAL_PI;
+        if (uRimLamp > 0.0) lampsEdge += lampHere.color * (RECIPROCAL_PI * skinLampSide(dot(normal, lampHere.direction)));
+      }
+      #pragma unroll_loop_end
+    }
+  #endif
 `

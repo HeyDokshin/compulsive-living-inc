@@ -42,6 +42,15 @@ describe('the light on the face', () => {
     expect(fillAt(0.85, 0.45)).toBeLessThan(1)
   })
 
+  it('begins at their own mouth: a low face has all of it, and under a high one it is dimmer already', () => {
+    for (const mouth of [1.036, 1.2, 1.369]) {
+      expect(fillAt(mouth, 0.45, mouth), `${mouth}`).toBe(1)
+      expect(fillAt(mouth - 0.1, 0.45, mouth), `${mouth}`).toBeLessThan(1)
+      expect(fillAt(mouth - 0.7, 0.45, mouth), `${mouth}`).toBeCloseTo(0.45)
+    }
+    expect(fillAt(1.1, 0.45, 0)).toBe(fillAt(1.1, 0.45, 1.2))
+  })
+
   it('leaves dark paws no darker than they were, wherever they are, and the rest alone', () => {
     // (Bruno's and Bublik's paws)
     for (const paws of [0.01, 0.03]) for (const sun of [0, 1.3, 2.7]) expect(fillAt(0, 0.45) + fillDark(paws, sun, 3)).toBeGreaterThan(1)

@@ -33,6 +33,7 @@ import type { OwnHead } from '../render/ownHead'
 import { createSkinFace, restingEyes } from '../render/skinFace'
 import { skinSurface } from '../render/skinSurface'
 import { gustWave, WIND_DIR } from '../render/wind'
+import { wornThing } from '../render/wornThing'
 
 export type { Blending, SkinnedAnim } from './skinnedTypes'
 
@@ -60,7 +61,7 @@ export class SkinnedLibrary {
   private motions = new Map<string, Promise<Motion | null>>()
   private epoch = 0
   private closed = false
-  private readonly eyes = new Set<EyeSlot>()
+  private readonly eyes = new Set<{ root: Object3D } & EyeSlot>()
   /** Everyone's fur at this zoom. */
   readonly fur: FurNow = { layers: 0, grown: 0 }
   /** Draw characters from their lighter files (low graphics). */
@@ -135,8 +136,19 @@ export class SkinnedLibrary {
     group.name = id
     const anim = new Anim(this.blending)
     group.userData.skinned = anim
+    group.userData.again = () => this.create(id, part)
     this.fill(id, group, anim, part)
     return group
+  }
+
+  /** The body that has come into the view `from` is `to`'s from now on, face and all: `to`, bared of its own, goes on where it stands. */
+  adopt(from: Object3D, to: Object3D): void {
+    to.add(...from.children)
+    Object.assign(to.userData, from.userData)
+    for (const s of this.eyes) {
+      if (s.root === to) this.eyes.delete(s)
+      else if (s.root === from) s.root = to
+    }
   }
 
   /** The room it takes as it stands (`skinned.wide`), without waiting for its file; null: no such character. */
@@ -160,7 +172,7 @@ export class SkinnedLibrary {
       if (!t) return
       const body = cloneSkinned(t.scene)
       const fur = new SkinFur(this.fur)
-      const eyes: EyeSlot = {
+      const eyes: { root: Object3D } & EyeSlot = {
         root: group,
         height: t.scale * (t.eyeLevel - t.sole),
         pose: restingEyes(),
@@ -188,6 +200,7 @@ export class SkinnedLibrary {
           // Preserve model-space placement while converting to the bone's local axes.
           bone.attach(accessory)
           worn.push(hangingWear(accessory, WEAR_REACH, fit.tilt))
+          if (face) this.dress(accessory, anim, (m) => mine(wornThing(this.uniforms, m, face.uniforms.uWorn)))
         }
       }
       body.scale.setScalar(t.scale)
@@ -224,6 +237,17 @@ export class SkinnedLibrary {
       group.add(body)
       anim.bind(body, t, worn, own)
     })
+  }
+
+  /** What is put on is in the weather with its wearer; its own model may come later than the body. */
+  private dress(thing: Object3D, anim: Anim, own: (m: Material) => Material): void {
+    const put = (o: Object3D) =>
+      o.traverse((part) => {
+        const mesh = part as Mesh
+        if (mesh.isMesh && !anim.disposed) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material)
+      })
+    for (const o of thing.children) put(o)
+    thing.addEventListener('childadded', ({ child }) => put(child))
   }
 
   /** The clips in the file of `id` (its lighter one: `file`) and in its file of walks, steadied and with the root pinned. */

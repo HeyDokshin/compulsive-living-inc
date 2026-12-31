@@ -61,6 +61,16 @@ describe('what a villager wears', () => {
     expect(rain.skin).toBe('villagers:fox_rain_skin')
   })
 
+  it('a scarf round the neck leaves in the hand what they carry in their own outfit', () => {
+    const wrapped: Record<string, OutfitDef> = {
+      ...outfits,
+      'villagers:outfit_wrap': { id: 'villagers:outfit_wrap', name: 'scarf', parts: { wrap: 'wardrobe:wrap' }, colors: { t: '#444444' } },
+    }
+    const of = (id: string) => wrapped[id]
+    expect(dressOf({ ...fox, prop: undefined }, of, 'villagers:outfit_wrap')).toMatchObject({ prop: 'core:book', skin: 'villagers:fox_skin' })
+    expect(dressOf(fox, of, 'villagers:outfit_wrap').prop).toBe('core:letter')
+  })
+
   it('does without an outfit, and has no skinned model for an outfit nobody made one for', () => {
     const plain = dressOf(villager('mouse'), outfitOf)
     expect(plain.parts.top).toBe('wardrobe:top_knit')

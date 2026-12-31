@@ -44,8 +44,8 @@ export interface ModelsApi {
   skinned(view: THREE.Object3D): SkinnedAnim | null
   /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
    * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene.
-   * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it:
-   * call its `update(dt)` every frame and `dispose()` when you throw it away). */
+   * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it). One that stands
+   * in a room: `views.place`; else call its `update(dt)` every frame and `dispose()` when you throw it away. */
   rig(
     id: string,
     opts?: {
@@ -69,7 +69,7 @@ export interface ModelsApi {
   info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
   /** How much room a character takes as it stands (half, blocks): `side` to its sides with its arms, `front` before and
    * behind it. Null for what is no skinned character. */
-  breadth(model: NonNullable<Entity['model']>): Readonly<{ side: number; front: number }> | null
+  breadth(model: Pick<NonNullable<Entity['model']>, 'skin'>): Readonly<{ side: number; front: number }> | null
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
    * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
   meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
