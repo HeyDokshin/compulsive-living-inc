@@ -383,9 +383,16 @@ export const ModelDefSchema = z.looseObject({
        * Where its head comes off, for the body of another to have it (`neckCut.ts`): the edge of the collar in the bind pose.
        * `ring` goes evenly round the upright line x = 0, z = `z`, from the front over the character's own left: how far from
        * that line the edge is, how high, and by how many degrees the gap between collar and head goes up from there outwards
-       * (tools/models/neck_ring.mjs finds them).
+       * (tools/models/neck_ring.mjs finds them). `lining`: so far over that edge the collar still goes on, inwards under the
+       * jaw (the file's units); the head begins over it.
        */
-      neck: z.object({ z: z.number(), ring: z.array(z.tuple([z.number().positive(), z.number(), z.number().min(-85).max(85)])).min(8) }).optional(),
+      neck: z
+        .object({
+          z: z.number(),
+          ring: z.array(z.tuple([z.number().positive(), z.number(), z.number().min(-85).max(85)])).min(8),
+          lining: z.number().nonnegative().max(0.1).default(0),
+        })
+        .optional(),
       /** Whose heads this body takes: only those between which no seam is seen (measured: tests/engine/models/neck-cut.test.ts). */
       heads: z.array(z.string()).default([]),
       clips: z.record(z.string(), z.string()).default({}),

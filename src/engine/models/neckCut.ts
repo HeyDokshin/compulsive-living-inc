@@ -24,29 +24,43 @@ const CLEAR = 0.012
 const STUMP = { most: 0.09, narrow: 0.6, step: 0.02, taper: 0.9, deep: 0.13 } as const
 /** The inside of a collar: its wall, and how deep its floor lies. */
 const INSIDE = { narrow: 0.92, wall: 0.05, deep: 0.11 } as const
-/** Along the edge, so far from it, a spot of what is on its other side (a stain of the hood on the nape) is made like the rest. */
-const STAIN = 0.07
-/** Farther from the edge than this a spot is only of its own side's colour (a kerchief is narrow: soon there is a brace under it). */
-const UNMIXED = { head: 0.035, body: 0.024 } as const
-/** How far (the file's units) a head is let into a collar. */
-const SUNK = 0.015
+/**
+ * Along the edge the picture has spots of what is on its other side (a stain of the hood on the nape): up to `to` from it they are
+ * made like the rest of their side, and that is taken from beyond `from`, where the colours are no longer mixed. Of a head only
+ * close to the edge: soon there is a hair band or a cap; over a lining nothing is mixed. (A kerchief is narrow: soon there is
+ * a brace under it.)
+ */
+const STAINS = { head: { from: 0.035, to: 0.045 }, lined: { from: CLEAR, to: 0.035 }, body: { from: 0.024, to: 0.07 } } as const
+/** How far (the file's units) a head is let into a collar: no gap is seen while it stands, and little of the neck when it is bent. */
+const SUNK = 0.04
 /** Beside the neck the skin is parted by the slope of the collar no farther than this. */
 const BESIDE = 0.3
+/** The bones of the head, and of the chest: the lower end of a neck stays in that when the head is bent, and the neck bends. */
+const [HEAD, CHEST] = ['spine005', 'spine003']
+/** The lining of a collar ends so far outside of its edge: there the cheeks are near it, and a cut raised there would go up them. */
+const LINED = 0.05
+/** What the head holds so far outside of a collar, and not farther under its edge, hangs from its cheeks: a neck led on from a cut there would stick out. */
+const FROM_CHEEK = { out: 0.17, under: -0.1 } as const
 /** What the head cannot be on. */
 const LIMB = /^(shoulder|upper_arm|forearm|hand|f_|thumb|fingers|tips|thigh|shin|foot|toe)/
 
-/** How far a spot is over the edge of the collar (under it: less than 0). */
-export function overCollar({ z: middle, ring }: Neck, x: number, y: number, z: number): number {
+/** The edge of the collar towards a spot: how far outside of it the spot is, how high the edge is, and its slope. */
+function edgeAt({ z: middle, ring }: Neck, x: number, z: number): readonly [out: number, y: number, slope: number] {
   const at = ((Math.atan2(x, z - middle) / (Math.PI * 2) + 1) * ring.length) % ring.length
   const i = Math.floor(at) % ring.length
   const [a, b, t] = [ring[i]!, ring[(i + 1) % ring.length]!, at - Math.floor(at)]
   const mix = (k: 0 | 1 | 2) => a[k] + (b[k] - a[k]) * t
-  const out = Math.min(BESIDE, Math.hypot(x, z - middle) - mix(0))
-  const up = y - mix(1)
-  if (out <= 0) return up
-  const slope = (mix(2) * Math.PI) / 180
-  return up * Math.cos(slope) - out * Math.sin(slope)
+  return [Math.hypot(x, z - middle) - mix(0), mix(1), (mix(2) * Math.PI) / 180]
 }
+
+/** How far a spot is over the edge of the collar (under it: less than 0). */
+export function overCollar(neck: Neck, x: number, y: number, z: number): number {
+  const [out, edge, slope] = edgeAt(neck, x, z)
+  return out <= 0 ? y - edge : (y - edge) * Math.cos(slope) - Math.min(BESIDE, out) * Math.sin(slope)
+}
+
+/** So far over the edge the collar's lining goes at a spot: outside of the collar there is soon none. */
+const liningAt = (neck: Neck, x: number, z: number): number => neck.lining * Math.min(1, Math.max(0, 1 - edgeAt(neck, x, z)[0] / LINED))
 
 const levelOf = ({ ring }: Neck) => ring.reduce((sum, r) => sum + r[1], 0) / ring.length
 
@@ -55,7 +69,7 @@ export function placeHead(head: Neck, body: Neck, size: number): Matrix4 {
   return new Matrix4()
     .makeTranslation(0, levelOf(body) - SUNK, body.z)
     .scale(new Vector3(size, size, size))
-    .multiply(new Matrix4().makeTranslation(0, -levelOf(head), -head.z))
+    .multiply(new Matrix4().makeTranslation(0, -levelOf(head) - head.lining, -head.z))
 }
 
 type Vec = readonly [number, number, number]
@@ -137,12 +151,14 @@ function bonesOf(geometry: BufferGeometry, names: readonly string[], anew: boole
 export function cutNeck(skin: BufferGeometry, neck: Neck, names: readonly string[]): NeckCut {
   const index = skin.getIndex()!
   const over = heights(skin, neck, names)
-  keepLoose(skin, over)
+  const led = keepLoose(skin, over, names)
+  const { position } = skin.attributes
+  const overLining = neck.lining ? over.map((f, i) => f - liningAt(neck, position!.getX(i), position!.getZ(i))) : over
   const [head, body] = [new Side(), new Side()]
-  const [onHead, onBody] = [looksOf(skin, over, 1), looksOf(skin, over, -1)]
+  const [onHead, onBody] = [looksOf(skin, overLining, 1, neck.lining ? STAINS.lined : STAINS.head), looksOf(skin, over, -1, STAINS.body)]
   for (let i = 0; i < index.count; i += 3) {
     const v = [index.getX(i), index.getX(i + 1), index.getX(i + 2)] as const
-    clip(skin, over, v, 1, head, onHead)
+    clip(skin, overLining, v, 1, head, onHead, led)
     clip(skin, over, v, -1, body, onBody)
   }
   const level = levelOf(neck)
@@ -155,7 +171,7 @@ export function cutNeck(skin: BufferGeometry, neck: Neck, names: readonly string
       [to * taper, level - deep, 1, 0],
     ] as const
   }
-  goInwards(head, neck, stump)
+  goInwards(head, neck, stump, heldBy(skin, names.indexOf(CHEST)))
   // the wall, and the floor
   goInwards(body, neck, (r, y) => [
     [r * INSIDE.narrow, y - INSIDE.wall, -0.8, 0.6],
@@ -165,19 +181,31 @@ export function cutNeck(skin: BufferGeometry, neck: Neck, names: readonly string
   return { head: { geometry: top, bones: bonesOf(top, names, true) }, body: { geometry: rest, bones: bonesOf(rest, names, false) } }
 }
 
-/** How far every vertex is over the edge of the collar; one on a limb is far under it, however high. */
+/** How far every vertex is over the edge of the collar; one on a limb is far under it, however high, the end of a whisker far over it. */
 function heights(skin: BufferGeometry, neck: Neck, names: readonly string[]): Float32Array {
-  const { position, skinIndex, skinWeight } = skin.attributes
-  const limb = names.map((n) => LIMB.test(n))
+  const { position } = skin.attributes
+  const [limb, head] = [names.map((n) => LIMB.test(n)), names.map((n) => n === HEAD)]
   return Float32Array.from({ length: position!.count }, (_, i) => {
-    let share = 0
-    for (let c = 0; c < 4; c++) if (limb[skinIndex!.getComponent(i, c)]) share += skinWeight!.getComponent(i, c)
-    return share > 0.5 ? -1 : overCollar(neck, position!.getX(i), position!.getY(i), position!.getZ(i))
+    if (shareOf(skin, limb, i) > 0.5) return -1
+    const [x, y, z] = [position!.getX(i), position!.getY(i), position!.getZ(i)]
+    const over = overCollar(neck, x, y, z)
+    return over <= FROM_CHEEK.under || edgeAt(neck, x, z)[0] < FROM_CHEEK.out || shareOf(skin, head, i) === 0 ? over : 1
   })
 }
 
-/** What hangs loose (a whisker by a scarf) is not cut: all of it is far on the side where most of it is. */
-function keepLoose(skin: BufferGeometry, over: Float32Array): void {
+/** How much of a vertex some of the bones hold. */
+function shareOf(skin: BufferGeometry, which: readonly boolean[], vertex: number): number {
+  const { skinIndex, skinWeight } = skin.attributes
+  let share = 0
+  for (let c = 0; c < 4; c++) if (which[skinIndex!.getComponent(vertex, c)]) share += skinWeight!.getComponent(vertex, c)
+  return share
+}
+
+/**
+ * What hangs loose (a whisker by a scarf) is not cut: all of it is far on the side where most of it is. Returns whose moves the
+ * vertices of a loose piece of the head have, if in the file the chest or a shoulder holds an end of it: they would pull it out long.
+ */
+function keepLoose(skin: BufferGeometry, over: Float32Array, names: readonly string[]): Map<number, number> {
   const { position } = skin.attributes
   const index = skin.getIndex()!
   // every corner points on to another of its piece, the last to itself; corners in one place are one
@@ -197,11 +225,35 @@ function keepLoose(skin: BufferGeometry, over: Float32Array): void {
     if (!pieces.get(piece)?.push(i)) pieces.set(piece, [i])
   })
   const main = [...pieces.values()].reduce((most, piece) => (piece.length > most.length ? piece : most), [])
+  const led = new Map<number, number>()
+  const chest = names.indexOf(CHEST)
+  const shoulders = names.map((n, bone) => bone === chest || LIMB.test(n))
   for (const piece of pieces.values()) {
     const up = piece.filter((i) => over[i]! > 0).length
-    if (piece === main || !up || up === piece.length) continue
-    for (const i of piece) over[i] = up * 2 > piece.length ? 1 : -1
+    if (piece === main || !up) continue
+    const side = up * 2 > piece.length ? 1 : -1
+    if (up < piece.length) for (const i of piece) over[i] = side
+    const leader = side > 0 && piece.some((i) => shareOf(skin, shoulders, i) > 0) ? heldBy(skin, names.indexOf(HEAD), piece) : undefined
+    if (leader !== undefined) for (const i of piece) led.set(i, leader)
   }
+  return led
+}
+
+/** The vertex a bone holds most, of all or `among` these. */
+function heldBy(skin: BufferGeometry, bone: number, among?: readonly number[]): number | undefined {
+  const { skinIndex, skinWeight } = skin.attributes
+  let found: number | undefined
+  let most = 0
+  for (let n = 0; n < (among?.length ?? skinIndex!.count); n++) {
+    const i = among ? among[n]! : n
+    for (let c = 0; c < 4; c++) {
+      const weight = skinWeight!.getComponent(i, c)
+      if (skinIndex!.getComponent(i, c) !== bone || weight <= most) continue
+      most = weight
+      found = i
+    }
+  }
+  return found
 }
 
 /** What one side of the cut looks like near the edge, where its picture has spots of the other. */
@@ -213,13 +265,13 @@ interface Looks {
 }
 
 /** Along the edge the picture has stains of the other side: skin on a collar, a hood's yellow on the hair. */
-function looksOf(skin: BufferGeometry, over: Float32Array, way: 1 | -1): Looks {
+function looksOf(skin: BufferGeometry, over: Float32Array, way: 1 | -1, { from, to }: { from: number; to: number }): Looks {
   const { position, bare } = skin.attributes
   const along: number[] = []
-  over.forEach((f, i) => f * way > 0 && f * way < STAIN && along.push(i))
+  over.forEach((f, i) => f * way > 0 && f * way < to && along.push(i))
   if (!bare || !along.length) return { clean: (i) => i, mend: () => undefined }
   const most = along.reduce((sum, i) => sum + bare.getX(i), 0) * 2 > along.length ? 1 : 0
-  const good = along.filter((i) => bare.getX(i) === most && over[i]! * way > (way > 0 ? UNMIXED.head : UNMIXED.body))
+  const good = along.filter((i) => bare.getX(i) === most && over[i]! * way > from)
   const known = new Map<number, number>()
   const clean = (vertex: number) => {
     const off = (i: number) =>
@@ -231,25 +283,30 @@ function looksOf(skin: BufferGeometry, over: Float32Array, way: 1 | -1): Looks {
   return {
     clean,
     mend: (v) => {
-      const here = good.length && v.some((i) => bare.getX(i) !== most) && v.some((i) => over[i]! * way > 0) && v.every((i) => over[i]! * way < STAIN)
+      const here = good.length && v.some((i) => bare.getX(i) !== most) && v.some((i) => over[i]! * way > 0) && v.every((i) => over[i]! * way < to)
       return here ? clean(v[0]) : undefined
     },
   }
 }
 
-/** Gives `side` what of the triangle `v` is more than `CLEAR` over the edge of the collar (`way` 1), or under it (-1). */
-function clip(skin: BufferGeometry, over: Float32Array, v: Vec, way: 1 | -1, side: Side, looks: Looks): void {
+/** Gives `side` what of the triangle `v` is more than `CLEAR` over the edge of the collar (`way` 1), or under it (-1). `led`: from `keepLoose`. */
+function clip(skin: BufferGeometry, over: Float32Array, v: Vec, way: 1 | -1, side: Side, looks: Looks, led?: ReadonlyMap<number, number>): void {
   const { position, normal, uv } = skin.attributes
   const far = v.map((i) => over[i]! * way - CLEAR)
   if (far.every((f) => f <= 0)) return
   const look = looks.mend(v)
   const out: number[] = []
+  const own = (of: typeof position, i: number) => [of!.getX(i), of!.getY(i), of!.getZ(i)] as const
+  const whole = (i: number): Corner => {
+    const leader = led?.get(i)
+    return leader === undefined ? { moves: i, look } : { moves: leader, at: own(position, i), turned: own(normal, i), look: look ?? i }
+  }
   /** Which of `out` lie on the cut. */
   const cut: number[] = []
   for (let k = 0; k < 3; k++) {
     const [a, b] = [v[k]!, v[(k + 1) % 3]!]
     const [fa, fb] = [far[k]!, far[(k + 1) % 3]!]
-    if (fa > 0) out.push(side.corner(look === undefined ? a : `${a}|${look}`, () => ({ moves: a, look })))
+    if (fa > 0) out.push(side.corner(look === undefined ? a : `${a}|${look}`, () => whole(a)))
     if (fa > 0 === fb > 0) continue
     const t = fa / (fa - fb)
     const mixed = (of: typeof position, n: number) => Array.from({ length: n }, (_, c) => of!.getComponent(a, c) * (1 - t) + of!.getComponent(b, c) * t)
@@ -272,17 +329,21 @@ function clip(skin: BufferGeometry, over: Float32Array, v: Vec, way: 1 | -1, sid
 /** Where a side goes on inwards: from the cut to there, and on from there; how far from the middle, how high, and which way it faces (out, up). */
 type Step = readonly [r: number, y: number, out: number, up: number]
 
-/** Leads a side on from the cut in two bands, each edge of it in what is beside it (one look: between two spots of the picture there is anything). */
-function goInwards(side: Side, neck: Neck, steps: (r: number, y: number) => readonly [Step, Step]): void {
+/**
+ * Leads a side on from the cut in two bands, each edge of it in what is beside it (one look: between two spots of the picture
+ * there is anything). `end`: the vertex its last edge moves as; without it that goes with the cut, too.
+ */
+function goInwards(side: Side, neck: Neck, steps: (r: number, y: number) => readonly [Step, Step], end?: number): void {
   for (const { a, b, near } of side.seam) {
     const row = (i: number) => {
       const { moves, at } = side.corners[i]!
       const [x, y, z] = [at![0], at![1], at![2] - neck.z]
       const r = Math.hypot(x, z) || 1
-      const corner = (at: Vec, [, , out, up]: Step) => side.add({ moves, look: near, at, turned: [(x / r) * out, up, (z / r) * out], inner: true })
+      const corner = (at: Vec, [, , out, up]: Step, as = moves) =>
+        side.add({ moves: as, look: near, at, turned: [(x / r) * out, up, (z / r) * out], inner: true })
       const [first, second] = steps(r, y)
       const [mid, last] = [first, second].map(([to, high]): Vec => [(x / r) * to, high, neck.z + (z / r) * to]) as [Vec, Vec]
-      return [corner(at!, first), corner(mid, first), corner(mid, second), corner(last, second)] as const
+      return [corner(at!, first), corner(mid, first), corner(mid, second), corner(last, second, end)] as const
     }
     const [from, to] = [row(a), row(b)]
     for (const k of [0, 2]) side.index.push(to[k]!, from[k]!, from[k + 1]!, to[k]!, from[k + 1]!, to[k + 1]!)

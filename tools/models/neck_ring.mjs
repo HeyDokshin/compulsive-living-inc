@@ -5,6 +5,8 @@
 // (`surfaces`); the head is what is left over it. In each of 24 directions round the neck the edge between them is fitted
 // with a point and a slope. `--band=cloth,1.05`: what is of this over that height is the head's, though it touches the collar
 // (a hair band). `wrong` is the share of the skin near the neck that lies on the wrong side of the edge: over 1 % look at it.
+// `lining` is not found here: if the head on another's body has a strip of its old collar under the jaw, add `lining: 0.04` (so
+// far over the edge the collar goes on inwards) by eye; tests/engine/models/neck-cut.test.ts tells whose head needs it.
 // The character must have clothes round the neck, and one skin: a head that is a piece of its own has no edge to find.
 import { readFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'

@@ -10,10 +10,12 @@ import { disposeView } from '../../../src/engine/render/disposeView'
 import type { OwnHead } from '../../../src/engine/render/ownHead'
 import { cast } from '../../helpers/cast'
 import { repoJson5 } from '../../helpers/content'
-import { seat, skinsOf, tears, triangles, worst } from '../../helpers/necks'
+import { linings, seat, skinsOf, tears, triangles, worst } from '../../helpers/necks'
 
-/** As deep as the neck under a head goes into the collar (the file's units): lifted by more, its end would be seen. */
-const LIFT = 0.13
+/** Lifted by more over the collar (the file's units), a jaw shows its flat underside and the neck in it (looked at from behind, in `sad` and in walking). */
+const LIFT = 0.16
+/** So much of a skin may look up over the collar: a tuft of hair, no more. */
+const TUFT = 0.005
 /** So much more than the dearest whole character may one of two cost: a cut has its inside, and a light head may have a light hood's worth of hair. */
 const DEARER = { full: 1.05, light: 1.3 }
 
@@ -75,10 +77,32 @@ describe('a cut', () => {
   })
 })
 
+describe('the head of a cut', () => {
+  it.each(['full', 'light'] as const)('leaves the lining of its own collar behind, in the %s file', { timeout: 120_000 }, async (file) => {
+    const left: string[] = []
+    for (const id of ids) {
+      const wearer = ids.find((b) => defs.get(b)!.heads.includes(id))!
+      const area = linings(parts(await shown(wearer, { head: id }, libs[file])).head!.geometry, neckOf(id))
+      if (area > TUFT) left.push(`${id}: ${area.toFixed(4)}`)
+    }
+    expect(left).toEqual([])
+  })
+
+  it('has the end of its neck held by the chest, however it is bent', async () => {
+    const view = await shown('player:maggie', { head: 'player:sailor' })
+    const look = seat(view, neckOf('player:sailor'), neckOf('player:maggie'))
+    const before = look()
+    view.getObjectByName('spine005')!.rotation.x += 0.7
+    const { lift, cover } = look()
+    expect(lift).toBeGreaterThan(before.lift + 0.05)
+    expect(cover).toBeCloseTo(before.cover, 2)
+  })
+})
+
 describe('a small piece at the edge', () => {
   // two triangles a file may have there: the one held at the height 1 is the neck, its stained corner near the edge
-  const neck: Neck = { z: 0, ring: Array.from({ length: 8 }, () => [0.2, 1, 0] as [number, number, number]) }
-  const skin = (corners: Array<[number, number, number]>, bare: number[]) => {
+  const neck: Neck = { z: 0, lining: 0, ring: Array.from({ length: 8 }, () => [0.2, 1, 0] as [number, number, number]) }
+  const skin = (corners: Array<[number, number, number]>, bare: number[], bones = corners.map(() => 0)) => {
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute(corners.flat(), 3))
     g.setAttribute(
@@ -99,7 +123,7 @@ describe('a small piece at the edge', () => {
     g.setAttribute(
       'skinIndex',
       new Uint16BufferAttribute(
-        corners.flatMap(() => [0, 0, 0, 0]),
+        bones.flatMap((bone) => [bone, 0, 0, 0]),
         4,
       ),
     )
@@ -131,6 +155,32 @@ describe('a small piece at the edge', () => {
     expect([has(head.geometry), has(body.geometry)]).toEqual([3, 0])
   })
 
+  it('and moves as the head does, though a scarf holds its end in the file', () => {
+    const whisker: Array<[number, number, number]> = [
+      [0.3, 0.9, 0.3],
+      [0.31, 1.1, 0.3],
+      [0.3, 1.1, 0.3],
+    ]
+    const { geometry, bones } = cutNeck(skin([...sheet, ...whisker], [1, 1, 1, 1, 1, 1], [0, 0, 0, 1, 0, 0]), neck, ['spine005', 'spine003']).head
+    const { position, skinIndex, uv } = geometry.attributes
+    const own = Array.from({ length: position!.count }, (_, i) => i).filter((i) => position!.getX(i) > 0.25)
+    expect(own.map((i) => bones[skinIndex!.getX(i)])).toEqual(['spine005', 'spine005', 'spine005'])
+    expect(own.map((i) => position!.getY(i)).sort()).toEqual([0.9, 1.1, 1.1].map(Math.fround))
+    expect(own.map((i) => Math.round(uv!.getX(i) * 100)).sort()).toEqual([3, 4, 5])
+  })
+
+  it('that grows from the cheek and hangs under the edge far from it is not cut: no neck is led on from a whisker', () => {
+    const whisker: Array<[number, number, number]> = [
+      [0, 1.5, 0.2],
+      [0.5, 0.95, 0.2],
+      [0.5, 0.94, 0.2],
+    ]
+    const { head, body } = cutNeck(skin([...sheet, ...whisker], [1, 1, 1, 1, 1, 1]), neck, ['spine005'])
+    const far = (g: BufferGeometry) => Array.from({ length: g.attributes.position!.count }, (_, i) => i).filter((i) => g.attributes.position!.getX(i) > 0.35)
+    expect(far(head.geometry).map((i) => head.geometry.attributes.normal!.getZ(i))).toEqual([1, 1])
+    expect(far(body.geometry)).toEqual([])
+  })
+
   it('at the very edge does not colour what is made under the jaw: there the picture is half the scarf’s', () => {
     // (its lower corner is hardly over the edge, at the picture's 0.05)
     const jaw: Array<[number, number, number]> = [
@@ -139,8 +189,8 @@ describe('a small piece at the edge', () => {
       [0, 1.02, 0.2],
     ]
     const cheek: Array<[number, number, number]> = [
-      [-0.1, 1.05, 0.2],
-      [0.1, 1.05, 0.2],
+      [-0.1, 1.04, 0.2],
+      [0.1, 1.04, 0.2],
       [0, 1.02, 0.2],
     ]
     const { head } = cutNeck(skin([...cheek, ...jaw], [1, 1, 1, 1, 1, 1]), neck, ['spine005'])
@@ -320,7 +370,7 @@ describe('one of two', () => {
 
 describe('the neck', () => {
   // a collar half a block wide at the height 1, open upwards by 45 degrees at the back
-  const neck: Neck = { z: 0.1, ring: Array.from({ length: 8 }, (_, i) => [0.5, 1, i === 4 ? 45 : 0] as [number, number, number]) }
+  const neck: Neck = { z: 0.1, lining: 0, ring: Array.from({ length: 8 }, (_, i) => [0.5, 1, i === 4 ? 45 : 0] as [number, number, number]) }
 
   it('is parted by how high things are, and outside of it by the slope', () => {
     expect(overCollar(neck, 0, 1.2, 0.1)).toBeCloseTo(0.2)
@@ -331,7 +381,7 @@ describe('the neck', () => {
   })
 
   it('takes a head from collar to collar, in its own size', () => {
-    const low: Neck = { z: -0.1, ring: neck.ring.map(([r, , s]) => [r, 0.8, s]) }
+    const low: Neck = { z: -0.1, lining: 0, ring: neck.ring.map(([r, , s]) => [r, 0.8, s]) }
     const at = new Vector3(0, 1.5, 0.1).applyMatrix4(placeHead(neck, low, 2))
     expect(at.z).toBeCloseTo(-0.1)
     expect(at.y).toBeCloseTo(0.8 + 0.5 * 2, 1)

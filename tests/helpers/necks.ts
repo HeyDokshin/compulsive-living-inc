@@ -1,5 +1,5 @@
 /** What a head on another's body is measured by: whether anything is torn at the neck, and what a move does to the seam. */
-import { SkinnedMesh, Vector3, type BufferGeometry, type Object3D } from 'three'
+import { SkinnedMesh, Vector3, type BufferAttribute, type BufferGeometry, type Object3D } from 'three'
 import { overCollar, type Neck } from '../../src/engine/models/neckCut'
 import type { SkinnedAnim } from '../../src/engine/models/skinnedTypes'
 
@@ -8,6 +8,8 @@ const SECTORS = 8
 const RIM = 0.015
 /** No stump of a neck is wider. */
 const STUMP = 0.0905
+/** The lining of a collar is looked for so high over its edge, and so little outside of it (there are the cheeks and ears). */
+const LINING = { high: 0.05, out: 0.02 }
 /** Farther from the neck than this are hands and hems. */
 const NEAR = 0.5
 
@@ -58,15 +60,42 @@ export function tears(g: BufferGeometry, neck: Neck): { open: number[]; crowded:
   return { open, crowded }
 }
 
-/** The corners along the cut and those where the stump of a head ends, with the eighth of the way round each is in. */
+/** How much of a skin (in the file's units, squared) looks up close over the edge of the collar at the back: a jaw does not, what is left of a collar's lining does. */
+export function linings(g: BufferGeometry, neck: Neck): number {
+  const index = g.index!
+  const [a, b, c, normal, middle] = Array.from({ length: 5 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3]
+  const wide = Math.max(...neck.ring.map((r) => r[0])) + LINING.out
+  let area = 0
+  for (let i = 0; i < index.count; i += 3) {
+    ;[a, b, c].forEach((p, k) => p.fromBufferAttribute(g.attributes.position as BufferAttribute, index.getX(i + k)))
+    middle.copy(a).add(b).add(c).divideScalar(3)
+    const over = overCollar(neck, middle.x, middle.y, middle.z)
+    if (over < 0 || over > LINING.high || middle.z > neck.z || Math.hypot(middle.x, middle.z - neck.z) > wide) continue
+    normal.copy(b).sub(a).cross(c.sub(a))
+    const size = normal.length()
+    if (normal.y > 0.1 * size) area += size / 2
+  }
+  return area
+}
+
+/** Which way the skin made under a jaw faces: out, and up. */
+const UNDER = [0.3, -0.95] as const
+/** That skin begins at the cut, and this is the highest a cut goes over the edge of a collar. */
+const HIGHEST = 0.06
+
+/** The corners along the cut with the eighth of the way round each is in, of a head (`stump`: how wide its neck is) or a body, and those where the neck ends. */
 function rims(g: BufferGeometry, neck: Neck, stump: number) {
   const rim: Array<{ i: number; sector: number }> = []
   const end: number[] = []
   const level = neck.ring.reduce((sum, r) => sum + r[1], 0) / neck.ring.length
+  const n = new Vector3()
   for (let i = 0; i < g.attributes.position!.count; i++) {
     const [x, y, z] = at(g, i)
     const r = Math.hypot(x, z - neck.z)
-    if (r < NEAR && r > stump && Math.abs(overCollar(neck, x, y, z)) < RIM)
+    n.fromBufferAttribute(g.attributes.normal as BufferAttribute, i).normalize()
+    const under = ((n.x * x + n.z * (z - neck.z)) / (r || 1)) * UNDER[0] + n.y * UNDER[1] > 0.99
+    const over = Math.abs(overCollar(neck, x, y, z))
+    if (r < NEAR && r > stump && (stump ? under && over < HIGHEST : over < RIM))
       rim.push({ i, sector: Math.floor((Math.atan2(x, z - neck.z) / (Math.PI * 2) + 1) * SECTORS) % SECTORS })
     if (r <= stump && Math.abs(level - 0.13 - y) < 1e-4) end.push(i)
   }
@@ -102,7 +131,15 @@ export function seat(view: Object3D, head: Neck, body: Neck): () => { lift: numb
   }
 }
 
-/** The worst of how a head sits while its owner stands, nods, claps, looks up, swings an axe and runs. */
+/** What is asked of a neck by the moves of the game: those that bend it most, on foot and from a seat, and one of each other kind. */
+const MOVES = ['nod', 'sad', 'clap', 'lookFar', 'chop', 'seatedNod', 'seatedSad']
+/** Walking and running: the gait, and how many blocks a second. */
+const PACES = [
+  [1, 1.6],
+  [1.4, 3],
+] as const
+
+/** The worst of how a head sits while its owner stands, does all of `MOVES`, walks and runs. */
 export function worst(view: Object3D, head: Neck, body: Neck): { lift: number; cover: number } {
   const anim = view.userData.skinned as SkinnedAnim
   const look = seat(view, head, body)
@@ -113,23 +150,19 @@ export function worst(view: Object3D, head: Neck, body: Neck): { lift: number; c
     out.lift = lift <= out.lift ? out.lift : lift
     out.cover = cover >= out.cover ? out.cover : cover
   }
-  const play = (seconds: number) => {
-    for (let i = 0; i < seconds * 30; i++) anim.update(1 / 30)
+  /** Plays on for so many seconds, and looks ten times in each. */
+  const watch = (seconds: number, pace?: (typeof PACES)[number]) => {
+    for (let i = 1; i <= seconds * 30; i++) {
+      if (pace) anim.gait(pace[0], pace[1])
+      anim.update(1 / 30)
+      if (i % 3 === 0) see()
+    }
   }
-  play(0.3)
-  see()
-  for (const move of ['nod', 'clap', 'lookFar', 'chop']) {
+  watch(0.3)
+  for (const move of MOVES) {
     anim.once(move)
-    play(0.25)
-    see()
-    play(0.2)
-    see()
-    play(1.2)
+    watch(1.6)
   }
-  for (let i = 0; i < 25; i++) {
-    anim.gait(1.4, 3)
-    anim.update(1 / 30)
-  }
-  see()
+  for (const pace of PACES) watch(2, pace)
   return out
 }
