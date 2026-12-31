@@ -29,6 +29,8 @@ interface Picture {
   readonly tiny: Image | null
   /** The tiny one is in its place. */
   small: boolean
+  /** The card has lost it, and there is no tiny one: nothing is in its place. */
+  gone: boolean
   /** How big it is as the file has it. */
   whole: { width: number; height: number }
   /** Everybody who shows it has it dyed: the tiny one stays in its place till somebody wants it as it is, or to dye it once more. */
@@ -98,7 +100,7 @@ export class PictureSet {
         const texture = of as Texture
         const { width, height } = (texture.image ?? { width: 0, height: 0 }) as Image
         const tiny = await tinyOf(texture.image)
-        pictures.set(n, { texture, tiny, small: false, whole: { width, height }, aside: false, stay: 0, dyes: new Set(), stale: false })
+        pictures.set(n, { texture, tiny, small: false, gone: false, whole: { width, height }, aside: false, stay: 0, dyes: new Set(), stale: false })
       }
     return new PictureSet(url, pictures, read)
   }
@@ -108,9 +110,9 @@ export class PictureSet {
     return false
   }
 
-  /** The tiny ones are in the places of those that are wanted. */
+  /** The tiny ones (or nothing) are in the places of those that are wanted. */
   get resting(): boolean {
-    for (const p of this.pictures.values()) if (p.small && !p.aside) return true
+    for (const p of this.pictures.values()) if ((p.small || p.gone) && !p.aside) return true
     return false
   }
 
@@ -180,7 +182,10 @@ export class PictureSet {
         p.stale = wanted = true
         p.aside = false
       }
-    if (wanted) this.shrink()
+    if (wanted) {
+      this.shrink()
+      for (const p of this.pictures.values()) p.gone ||= !p.tiny
+    }
     return wanted
   }
 
@@ -213,7 +218,7 @@ export class PictureSet {
     for (const [n, p] of this.pictures) {
       const image = fresh[n]?.image as Image | undefined
       if (!image) continue
-      if (p.aside || !(p.small || others)) {
+      if (p.aside || !(p.small || p.gone || others)) {
         image.close?.()
         continue
       }
@@ -229,6 +234,7 @@ export class PictureSet {
   private put(p: Picture, image: Image): void {
     const { texture } = p
     p.small = image === p.tiny
+    p.gone = false
     // (another size does not fit into the room the old one has on the card)
     texture.dispose()
     texture.source.data = image

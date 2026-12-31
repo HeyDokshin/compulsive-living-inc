@@ -705,7 +705,7 @@ it('eyes, lashes and brows of a face the game draws them on', async () => {
   expect(w.me.model!.face).toBeUndefined()
 })
 
-it('brows of the picture get another colour and keep their shape; where there are none it is said', async () => {
+it('brows of the picture get another colour and keep their shape; for whom has none to change there is no page of them', async () => {
   const w = await atelier(false, { ref: 'player:curly' })
   await w.press('Лицо')
   await w.press('Брови')
@@ -716,8 +716,7 @@ it('brows of the picture get another colour and keep their shape; where there ar
   expect(w.me.model!.palette).toEqual({})
   const bear = await atelier(false, { ref: 'villagers:gvozdik' })
   await bear.press('Лицо')
-  await bear.press('Брови')
-  expect([bear.says().includes('их не изменить'), bear.sees('Как было')]).toEqual([true, false])
+  expect([bear.sees('Глаза'), bear.sees('Брови')]).toEqual([true, false])
 })
 
 it('marks are put on and off by pictures; each has its side, colour and strength', async () => {

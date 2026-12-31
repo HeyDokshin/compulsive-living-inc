@@ -440,7 +440,7 @@ export const PLACES = {
       for (const id of photos) await cmd(`give ${id}`)
       await cmd('house in')
       await settle(1200, 'house:home')
-      const middle = await page.evaluate(() => {
+      await page.evaluate(() => {
         const { game, __stage } = /** @type {any} */ (globalThis)
         const p = __stage.player().transform
         const at = { x: Math.floor(p.x), z: Math.floor(p.z) - 1 }
@@ -457,9 +457,7 @@ export const PLACES = {
         Object.assign(cam.shot, { yaw: 0, pitch: 25, zoom: 9, clip: 200 })
         cam.cut(true, 0.05)
         p.z += 1
-        return at
       })
-      void middle
       await settle(2000, 'house:home')
       await shoot('room')
       await lookAway(at)

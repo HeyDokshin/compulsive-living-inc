@@ -33,6 +33,7 @@ import { EventBus } from '../../src/engine/events/EventBus'
 import { Hooks } from '../../src/engine/events/Hooks'
 import { Registry } from '../../src/engine/registry/Registry'
 import { componentVersions, restoreEntities } from '../../src/engine/save/codec'
+import released from '../fixtures/heroes-0.99.0.json'
 import { fakeGame, nothing } from '../helpers/fakeApi'
 import { repoJson5 } from '../helpers/content'
 import { upgrade, type Saver } from '../helpers/saves'
@@ -336,6 +337,15 @@ describe('saves of older versions', () => {
     const [old, mixed] = defs.world.entities.map((e) => e.model!)
     expect(old).toEqual({ ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
     expect(mixed!.head).toBe('player:sailor')
+  })
+
+  it('model: the hero and the neighbours of an island 0.99.0 has saved are as they were', () => {
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    const { hero, people, components: versions } = released
+    const saved = [hero, ...people].map((model, i) => ({ components: { uid: i + 1, model }, versions }))
+    expect(versions.model).toBe(5)
+    expect(restoreEntities(structuredClone(saved) as never, defs)).toEqual([])
+    expect(JSON.parse(JSON.stringify(defs.world.entities.map((e) => e.model)))).toEqual([hero, ...people])
   })
 
   it('model: whoever is from before builds and marks is as their model is made; those of another stay, but for what is spoilt', () => {

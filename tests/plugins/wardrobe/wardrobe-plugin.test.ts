@@ -11,7 +11,9 @@ import type { EditorProps } from '../../../src/plugins/wardrobe/editor'
 import type { Entity } from '../../../src/sdk'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 import { upgrade, type Saver } from '../../helpers/saves'
-import { MODELS, OPTIONS } from './choices'
+import released from '../../fixtures/heroes-0.99.0.json'
+import { mend } from '../../../src/plugins/wardrobe/outfit'
+import { MODELS, OPTIONS, STOCK } from './choices'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Window = { id: string; closable(): boolean; component(): { props: EditorProps } }
@@ -189,6 +191,14 @@ describe('wardrobe plugin', () => {
       g.saver.load(g.saver.schema.parse(upgrade(g.saver, JSON.parse(JSON.stringify(data)), version)))
       expect(JSON.parse(JSON.stringify(g.saver.save()))).toEqual(data)
     }
+  })
+
+  it('outfits kept in 0.99.0 are read and can be put on whole', () => {
+    const { version, data } = released.closet
+    const g = withWardrobe()
+    g.saver.load(g.saver.schema.parse(upgrade(g.saver, structuredClone(data), version)))
+    expect([version, JSON.parse(JSON.stringify(g.saver.save()))]).toEqual([1, data])
+    for (const { outfit } of data.outfits) expect(mend(outfit, STOCK)).toEqual({ outfit, whole: true })
   })
 
   it('a mood and a walk on the spot last while the window is open', () => {

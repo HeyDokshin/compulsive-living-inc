@@ -43,7 +43,7 @@ const FULL = 0.25
 export class DeckingView {
   private readonly T: THREE
   private readonly finishes = new FinishMaterials()
-  private readonly wood: Material
+  private readonly wood: InstanceType<THREE['MeshLambertMaterial']>
   private readonly shade: Material
   private readonly snow: Material
   private readonly edge = { value: 0 }
@@ -52,11 +52,11 @@ export class DeckingView {
   private lies = 0
 
   constructor(
-    api: PluginApi,
+    private readonly api: PluginApi,
     private readonly cfg: Config,
   ) {
     const T = (this.T = api.render.three)
-    const wood = new T.MeshLambertMaterial({ map: api.render.material('decking:grain', GRAIN), vertexColors: true })
+    const wood = new T.MeshLambertMaterial({ vertexColors: true })
     // swept, but for a rim along the edges with nothing beyond them
     wood.defines = { SNOW_STAYS: 'snowAtEdges()' }
     wood.onBeforeCompile = (shader) => {
@@ -111,6 +111,8 @@ export class DeckingView {
   /** What is laid, as one object; it frees itself (`userData.dispose`). */
   build(d: Laid): Group {
     const { T, cfg } = this
+    // (here and not when the plugin starts: its content comes after it)
+    this.wood.map = this.api.render.material('decking:grain', GRAIN)
     const group: Group = new T.Group()
     const { x0, z0, x1, z1, at } = d
     const woods = new Map<string, Wood>()

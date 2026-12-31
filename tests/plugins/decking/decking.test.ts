@@ -11,6 +11,7 @@ function withDecking() {
   let root!: THREE.Group
   const flat: Array<{ cells: ReadonlySet<number> | null; over?: number }> = []
   const swept: Array<ReadonlySet<number> | null> = []
+  const asked: string[] = []
   let frame = () => {}
   g.registry('blocks').register({ id: 'test:boards', color: '#d9a56c', decking: { boards: 3 } } as never, 'test')
   Object.assign(g.api.world!, {
@@ -23,7 +24,7 @@ function withDecking() {
     systems: { add: (s: { run(): void }) => void (frame = () => s.run()) },
     render: {
       three: THREE,
-      material: () => new THREE.Texture(),
+      material: (id: string) => (asked.push(id), new THREE.Texture()),
       stylize: <T>(m: T) => m,
       add: (o: THREE.Group) => (root = o),
       ground: { flatten: (_id: string, cells: ReadonlySet<number> | null, over?: number) => void flat.push({ cells, over }) },
@@ -36,7 +37,7 @@ function withDecking() {
     else laid.delete(`${x},${z}`)
     g.events.emit('world:blockChanged', { x, y: STAND - 1, z, from, to: boards ? 'test:boards' : 'core:grass' })
   }
-  return { ...g, lay, frame: () => frame(), pieces: () => [...root.children], flat, swept }
+  return { ...g, lay, frame: () => frame(), pieces: () => [...root.children], flat, swept, asked }
 }
 
 it('blocks of boards are drawn, stood on and kept swept, also those laid later', () => {
@@ -50,6 +51,17 @@ it('blocks of boards are drawn, stood on and kept swept, also those laid later',
   expect([...cells!].sort((a, b) => a - b)).toEqual([2, 3, 4, 5, 6, 7].map((x) => x + 4 * 64))
   expect(over).toBeGreaterThan(0.05)
   expect(g.swept.at(-1)).toEqual(cells)
+})
+
+it('their grain is asked for with the first boards: the game has no materials yet when the plugin starts', () => {
+  const g = withDecking()
+  g.frame()
+  expect(g.asked).toEqual([])
+  for (let x = 2; x < 8; x++) g.lay(x, 4)
+  g.frame()
+  expect(new Set(g.asked)).toEqual(new Set(['decking:grain']))
+  const boards = g.pieces()[0]!.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>
+  expect(boards.material.map).toBeInstanceOf(THREE.Texture)
 })
 
 it('one taken up draws the pieces near it anew and no others; other blocks change nothing', () => {
