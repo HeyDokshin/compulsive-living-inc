@@ -1270,7 +1270,7 @@ try {
     await page.evaluate((room) => {
       const g = globalThis.game
       const a = g.interiors.area(room)
-      void g.changePlace([...g.entities.world.with('player', 'transform')][0], room, { x: a.x + 8.5, y: 8, z: a.z + 13.5, rotY: Math.PI })
+      void g.transit.change([...g.entities.world.with('player', 'transform')][0], room, { x: a.x + 8.5, y: 8, z: a.z + 13.5, rotY: Math.PI })
     }, room)
     await settle(1200, room)
     await page.evaluate(() => globalThis.game.ui.close())
@@ -1315,7 +1315,7 @@ try {
     await page.evaluate(() => {
       const g = globalThis.game
       g.ui.close()
-      void g.changePlace([...g.entities.world.with('player', 'transform')][0], null)
+      void g.transit.change([...g.entities.world.with('player', 'transform')][0], null)
     })
     await settle(1200)
   }
