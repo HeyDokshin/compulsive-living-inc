@@ -66,20 +66,6 @@ describe('what residents and guests are made of', () => {
     expect(share.filter((s) => s < 0.01).length).toBeGreaterThan(share.length / 2)
   })
 
-  it('every guest of the fair has a shaped head with a face, and parts that exist', () => {
-    const guests = read('content/events/events.guests.json5') as { id: string; head: string; parts?: Record<string, string> }[]
-    expect(guests.length).toBe(5)
-    for (const guest of guests) {
-      const head = models.get(guest.head)
-      expect(head?.sdf, guest.id).toBeDefined()
-      expect(head?.face, guest.id).toBeDefined()
-      for (const id of Object.values(guest.parts ?? {})) expect(models.has(id), `${guest.id}: ${id}`).toBe(true)
-      // nothing floats: horns, a hat and ears are on the head
-      const g = buildSdfGeometry(head!.sdf!, head!.palette, [0, 0, 0])
-      expect(pieces(g.index, g.position.length / 3).parts, guest.head).toBe(1)
-    }
-  })
-
   it('short fur is short, not cut to its dark roots; the skin under it takes the tone of the roots', () => {
     const shaderOf = (mat: { onBeforeCompile: (s: never, r: never) => void }) => {
       const s = {

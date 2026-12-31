@@ -1,5 +1,5 @@
 /** A character whose file is on its way, or is not there at all, is a soft shadow on the ground: no box, no figure of voxels. */
-import { Scene, type InstancedMesh, type Mesh } from 'three'
+import { Scene, type InstancedMesh, type Mesh, type Object3D } from 'three'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { EventBus } from '../../../src/engine/events/EventBus'
@@ -16,7 +16,7 @@ beforeEach(() => {
 })
 afterEach(() => (vi.unstubAllGlobals(), vi.restoreAllMocks()))
 
-it.each([
+it.each<[string, { ref?: string }]>([
   ['whose file is on its way', { ref: 't:cat' }],
   ['whose model is gone', { ref: 't:nobody' }],
   ['who has none', {}],
@@ -33,13 +33,13 @@ it.each([
     transform: { x: 1, y: 0, z: 2, rotY: 0 },
     model: { shape: 'skinned', size: [1, 1, 1], color: '#fff', anchor: 'bottom', ...look },
     blobShadow: { radius: 0.4, opacity: 0.3 },
-  } as never)
+  } as never) as never as { view: Object3D }
   const frame = () => renderer.render({ dt: 1 / 60, alpha: 1 } as never)
   frame()
   await new Promise((done) => setTimeout(done))
   frame()
   let bodies = 0
-  who.view!.traverse((o) => void ((o as Mesh).isMesh && bodies++))
+  who.view.traverse((o) => void ((o as Mesh).isMesh && bodies++))
   expect(bodies).toBe(0)
   const shadows: number[] = []
   scene.traverse((o) => void ((o as InstancedMesh).geometry?.getAttribute('aAlpha') && shadows.push((o as InstancedMesh).count)))

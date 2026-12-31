@@ -216,12 +216,7 @@ export class EntityRenderer {
   private readonly waiting = new Group()
 
   private batched(spec: ModelSpec): boolean {
-    return (
-      spec.instanced === true &&
-      (spec.shape === 'voxel' || spec.shape === 'rig') &&
-      spec.ref !== undefined &&
-      !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
-    )
+    return !!spec.instanced && !!spec.ref && (spec.shape === 'rig' || (spec.shape === 'voxel' && !this.library.needsDepthSort(spec.ref)))
   }
 
   render(ctx: TickContext): void {
