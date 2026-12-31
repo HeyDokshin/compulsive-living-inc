@@ -2,7 +2,8 @@
  * The page's own time and chance, so that two runs of one scene are one picture (HEY-263).
  *
  * `install` runs in the page before the game: frames come a sixtieth of a second apart, only while somebody asks for them
- * (`stillClock.run`, `until`, `during`), and `Math.random` starts from a seed. Between two frames everything on its way is
+ * (`stillClock.run`, `until`, `during`), and `Math.random` starts from a seed, anew in each frame: one that asks for more
+ * numbers (three numbers every node of a material) changes nothing in the frames after. Between two frames everything on its way is
  * waited for (workers, files, pictures, the graphics card), and what the workers answer is handed over in the order it was
  * asked for. Shaders are linked at once, not whenever the driver is ready.
  */
@@ -15,6 +16,8 @@ export function install({ start, seed }) {
 
   // chance
   let state = seed
+  let scene = seed
+  let nth = 0
   Math.random = () => {
     state = (state + 0x6d2b79f5) | 0
     let t = Math.imul(state ^ (state >>> 15), 1 | state)
@@ -242,6 +245,7 @@ export function install({ start, seed }) {
 
   async function frame() {
     now += FRAME
+    state = Math.imul(scene ^ ++nth, 0x9e3779b1)
     const due = [...timers].filter(([, t]) => t.at <= now).sort(([a, x], [b, y]) => x.at - y.at || a - b)
     for (const [id, t] of due) {
       if (!timers.has(id)) continue
@@ -289,8 +293,9 @@ export function install({ start, seed }) {
     },
     /** Chance anew, so that a scene does not depend on those before it. */
     seed(text) {
-      state = 0
-      for (const c of text) state = (Math.imul(state, 31) + c.codePointAt(0)) | 0
+      scene = nth = 0
+      for (const c of text) scene = (Math.imul(scene, 31) + c.codePointAt(0)) | 0
+      state = scene
     },
   }
 }

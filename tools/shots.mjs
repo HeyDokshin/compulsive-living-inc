@@ -8,6 +8,7 @@
  *   node tools/shots.mjs --quality ultra --measure --volume --dpr 2 --only forest,shop-night
  *   node tools/shots.mjs --quality ultra --measure --living --cloud-offset 32 --only sky-fair,cloud-ground
  *   node tools/shots.mjs --quality medium --out e2e-results/shots
+ *   node tools/shots.mjs --nodes sky,leaves --out e2e-results/nodes (families of materials drawn by nodes, `render.nodes`)
  *   node tools/shots.mjs --set webgpu --out e2e-results/before      (then tools/shots-diff.mjs before after)
  */
 import { chromium } from '@playwright/test'
@@ -73,6 +74,7 @@ function parseArgs(argv) {
           .map((s) => s.trim())
           .filter(Boolean),
       )
+    else if (a === '--nodes') opts.nodes = argv[++i].split(',')
     else if (a === '--set') {
       const names = SETS[argv[++i]]
       if (!names) throw new Error(`there is no such set, only ${Object.keys(SETS).join(', ')}`)
@@ -192,6 +194,11 @@ try {
       }
     }, opts.cloudOffset)
   await page.evaluate(() => globalThis.game.title.create({ name: 'Снимки', player: 'Герой', seed: 7, intro: false }))
+  // (once the island is there: the game reads its settings as it starts; and not waited for, the clock would go on for it, and the game be another one than without nodes)
+  if (opts.nodes)
+    await page.evaluate((families) => {
+      globalThis.game.config.setMany('engine', Object.fromEntries(families.map((family) => [`render.nodes.${family}`, true])))
+    }, opts.nodes)
   await page.evaluate(() => globalThis.game.time.claim('crafting:lesson'))
   await page.evaluate(() => globalThis.game.scheduler.setEnabled('villagers:brains', false))
 
@@ -211,6 +218,13 @@ try {
   }
 
   await settle(1200)
+  /** Are they drawn by nodes still? (pictures of the wrong thing would agree all too well) */
+  const byNodes = async () => {
+    const families = opts.nodes ?? []
+    const missing = await page.evaluate((all) => all.filter((family) => !globalThis.game.renderer.lighting.nodes.kitFor(family)), families)
+    if (missing.length) throw new Error(`--nodes: not drawn by nodes: ${missing.join(', ')}`)
+  }
+  await byNodes()
   await page.evaluate(() => globalThis.game.ui.close())
   if (steady) await page.evaluate(() => globalThis.stillClock.started())
 
@@ -1445,6 +1459,7 @@ try {
     shots: manifestShots,
   }
   writeFileSync(resolve(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2))
+  await byNodes()
   console.log(`Saved ${manifestShots.length} shots and manifest.json to ${outDir}`)
 } finally {
   await browser.close()
