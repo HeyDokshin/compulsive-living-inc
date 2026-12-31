@@ -69,7 +69,8 @@ export class FinishMaterials {
  #endif
  {
  vec3 nDye=abs(normalize(vDyeNormal));
- vec2 cloth=nDye.y>max(nDye.x,nDye.z)?vDyePos.xz:(nDye.x>nDye.z?vDyePos.zy:vDyePos.xy);
+ #define ON_CLOTH(v) (nDye.y>max(nDye.x,nDye.z)?(v).xz:(nDye.x>nDye.z?(v).zy:(v).xy))
+ vec2 cloth=ON_CLOTH(vDyePos);
  vec3 dye=uDye;
  float takes=${some ? 'step(.5,vDyed)*' : ''}(1.-THING_SNOW);
  ${
@@ -81,7 +82,12 @@ export class FinishMaterials {
  dye*=1.+.23*contrast*thread;`
      : ''
  }
- ${f.quality === 'patterned' ? 'dye=mix(dye,vec3(1.),texture2D(uTileMask,cloth/4.).a*.67);' : ''}
+ ${
+   // (how fast the cloth goes by is taken from the place itself: where it turns a side `cloth` jumps, and a line of grey was seen there)
+   f.quality === 'patterned'
+     ? 'vec3 wayX=dFdx(vDyePos), wayY=dFdy(vDyePos); dye=mix(dye,vec3(1.),textureGrad(uTileMask,cloth/4.,ON_CLOTH(wayX)/4.,ON_CLOTH(wayY)/4.).a*.67);'
+     : ''
+ }
  float sheen=1.-abs(dot(normalize(vViewPosition),normal));
  ${f.quality === 'mythical' ? 'dye=mix(dye,mix(vec3(.32,.92,.89),vec3(.94,.47,.96),.5+.5*sin(vDyePos.y*.65+sheen*4.)),.46);' : ''}
  float valueDye=dot(outgoingLight,vec3(.2126,.7152,.0722));
