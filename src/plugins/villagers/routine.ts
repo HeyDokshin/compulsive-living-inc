@@ -145,11 +145,22 @@ export function setupRoutine(
     if (act?.t) act.duration = act.t
     else if (act) npc.biped!.action = null
   }
-  /** For a save: in every hand what is carried, not the can. Who is still pouring has it again with the next tick. */
-  const giveBack = () =>
+  /** In every hand what is carried, not the can. */
+  const putCansAway = () =>
     brains.forEach((b, { inventory }) => {
       if (b.pouring && inventory?.equipped === CAN) inventory.equipped = b.pouring.before
     })
+  const goOnPouring = () => brains.forEach((b, npc) => pour(npc, b, false))
+  /** For a save, which is put together at one go: once it is, and before a frame is drawn, who is still pouring has the can again. */
+  const giveBack = () => {
+    putCansAway()
+    queueMicrotask(goOnPouring)
+  }
+  // (reloaded in the middle of it, the plugin knows nothing any more of what they carried)
+  api.onDispose(() => {
+    putCansAway()
+    brains.clear()
+  })
   // (at home with a visitor they are seen; this day outdoors waits meanwhile)
   api.events.on('interior:changed', () =>
     brains.forEach((b, npc) => {
