@@ -9,6 +9,7 @@ import {
   type Mesh,
   type Object3D,
   type PointLight,
+  type SkinnedMesh,
   type WebGLProgramParametersWithUniforms,
   type WebGLRenderer,
 } from 'three'
@@ -21,11 +22,13 @@ interface Inside {
   updateGeometryAttributes(builder: { bufferAttributes: unknown[] }, geometry: BufferGeometry): void
   updateShaderParameters(builder: unknown, parameters: WebGLProgramParametersWithUniforms): void
   onUpdateProgram(material: Material, program: object, properties: Properties): void
+  updateNodes(nodes: unknown[]): void
 }
 type Uniforms = WebGLProgramParametersWithUniforms['uniforms']
 type Made = { builder: unknown; uniforms: Uniforms }
 /** What the renderer remembers of a material. */
-type Properties = { programs: Map<string, object>; uniforms: Uniforms }
+type Properties = { programs: Map<string, object>; uniforms: Uniforms; skinning?: boolean }
+type Frame = { nodeFrame: { material: Material; object: Object3D } }
 type Stack = { renderStack: { sceneContext: { lightsNode: { getLights(): Lit[] } } }[] }
 const three = WebGLNodesHandler.prototype as unknown as Inside
 type Lit = Light & { readonly shadow?: LightShadow }
@@ -69,6 +72,21 @@ export class NodesBridge extends WebGLNodesHandler {
   }
 
   /**
+   * Before a thing is drawn three brings up to date what the material was drawn by last, with this thing in hand. With bones
+   * in the one and none in the other that is an error; it is all done again once the renderer has chosen the right program.
+   */
+  updateNodes(nodes: unknown[]): void {
+    const { material, object } = (this as unknown as Frame).nodeFrame
+    const { skinning } = this.known(material)
+    if (skinning !== undefined && skinning !== !!(object as SkinnedMesh).isSkinnedMesh) return
+    three.updateNodes.call(this, nodes)
+  }
+
+  private known(material: Material): Properties {
+    return (this.gl.properties as unknown as { get(of: Material): Properties }).get(material)
+  }
+
+  /**
    * three lets go of a geometry's buffers after every build, for the attributes a build may have added to it: they are
    * uploaded again, and ours are gone from memory by then (`letGo.ts`). Nothing was added, nothing to do.
    */
@@ -103,7 +121,7 @@ export class NodesBridge extends WebGLNodesHandler {
         },
       }
     }
-    const { programs } = (this.gl.properties as unknown as { get(of: Material): Properties }).get(material)
+    const { programs } = this.known(material)
     const all = this.made.get(programs) ?? []
     all.push({ builder: (material as { _latestBuilder?: unknown })._latestBuilder, uniforms: parameters.uniforms })
     this.made.set(programs, all)

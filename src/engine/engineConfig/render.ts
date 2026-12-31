@@ -12,7 +12,9 @@ export const renderConfig = z
     /** Which families of materials are drawn by node materials (TSL, `render/nodes`) instead of GLSL ones: the WebGPU pilot. All off, and three's node system is not run. */
     nodes: z
       .object({
-        leaves: z.boolean().default(false).meta({ label: 'leaves (TSL pilot)' }),
+        leaves: z.boolean().default(false).meta({ label: 'leaves (TSL)' }),
+        /** What stands at the back of the picture, and the sun's patch on a room's floor (a room takes it up when it is next entered). */
+        sky: z.boolean().default(false).meta({ label: 'sky (TSL)' }),
       })
       .prefault({}),
     maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),

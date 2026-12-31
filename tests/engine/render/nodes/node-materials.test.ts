@@ -1,10 +1,11 @@
-import { BoxGeometry, DirectionalLight, Mesh, MeshLambertMaterial, PointLight, Scene, Vector3, type Material } from 'three'
+import { BoxGeometry, CubeTexture, DirectionalLight, Mesh, MeshLambertMaterial, PointLight, Scene, Vector3, type Material } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { EngineConfigSchema } from '../../../../src/engine/engineConfig'
 import { keepShadows, NodesBridge, noHook } from '../../../../src/engine/render/nodes/bridge'
-import { IslandLambertMaterial, stylizeNodes, type NodeStyle } from '../../../../src/engine/render/nodes/material'
+import { IslandLambertMaterial, IslandPhysicalMaterial, stylizeNodes, type NodeStyle } from '../../../../src/engine/render/nodes/material'
 import { floatOf, numbersOf, vec3Of } from '../../../../src/engine/render/nodes/uniforms'
 import { NodeMaterials } from '../../../../src/engine/render/nodeMaterials'
+import { reflectsRoom, showRoom } from '../../../../src/engine/render/RoomReflections'
 import { createSceneUniforms } from '../../../../src/engine/render/SceneUniforms'
 import { stylize } from '../../../../src/engine/render/style'
 
@@ -40,9 +41,40 @@ describe('node materials', () => {
   it('has in its key what is built into its shader: the style, the sway, the samples', () => {
     const { uniforms, key } = { uniforms: createSceneUniforms(), key: (m: IslandLambertMaterial) => m.customProgramCacheKey() }
     const styled = (style: NodeStyle) => key(stylizeNodes(uniforms, new IslandLambertMaterial(), style))
-    const keys = [key(new IslandLambertMaterial()), styled({}), styled({ sway: 0.1 }), styled({ sway: 0.3 }), styled({ roughShade: true })]
+    const styles: NodeStyle[] = [
+      {},
+      { sway: 0.1 },
+      { sway: 0.3 },
+      { roughShade: true },
+      { shadeLoops: true },
+      { thin: true },
+      { lamps: false },
+      { lamps: 'vertex' },
+    ]
+    const keys = [key(new IslandLambertMaterial()), ...styles.map(styled)]
     expect(new Set(keys).size).toBe(keys.length)
     expect(styled({ sway: 0.1 })).toBe(keys[2])
+  })
+
+  it('a shared number in it does not change its key as the first shader is made: that would be made twice', () => {
+    const { style } = createSceneUniforms()
+    const material = new IslandLambertMaterial()
+    material.opacityNode = floatOf(style.uTime)
+    const before = material.customProgramCacheKey()
+    ;(floatOf(style.uTime) as unknown as { updateValue(): void }).updateValue()
+    expect(material.customProgramCacheKey()).toBe(before)
+  })
+
+  it('a glossy one gets the picture of the room it is in, its copies too, and is forgotten when it goes', () => {
+    const uniforms = createSceneUniforms()
+    const vase = stylizeNodes(uniforms, new IslandPhysicalMaterial({ clearcoat: 1 }))
+    reflectsRoom(uniforms.probe, vase)
+    const copy = vase.clone()
+    const room = new CubeTexture()
+    showRoom(uniforms.probe, room, 0.7)
+    for (const m of [vase, copy]) expect([m.envMap, m.envMapIntensity]).toEqual([room, 0.7])
+    copy.dispose()
+    expect([...uniforms.probe.materials]).toEqual([vase])
   })
 
   it('GLSL put on one is an error, not silence', () => {

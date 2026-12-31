@@ -2,15 +2,20 @@
 import {
   ACESFilmicToneMapping,
   BasicShadowMap,
+  Bone,
   Color,
   ConeGeometry,
+  CylinderGeometry,
   DirectionalLight,
+  DoubleSide,
+  Float32BufferAttribute,
   HemisphereLight,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
@@ -19,26 +24,40 @@ import {
   Quaternion,
   Scene,
   ShaderChunk,
+  Skeleton,
+  SkinnedMesh,
   SphereGeometry,
+  Uint16BufferAttribute,
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
   type BufferAttribute,
+  type Material,
 } from 'three'
 import { letGoOnceUploaded } from '../../../src/engine/render/letGo'
 import { NodeKit } from '../../../src/engine/render/nodes/kit'
 import { penumbraScale, withPcss } from '../../../src/engine/render/pcss'
+import { probeShader, reflectsRoom } from '../../../src/engine/render/RoomReflections'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-import { stylize } from '../../../src/engine/render/style'
-import { plant, type Trees } from './trees'
+import { stylize, type StyleOptions } from '../../../src/engine/render/style'
+import { lightAt, type Hour } from './hours'
+import { plant, type LampsBy, type Trees } from './trees'
 
 /**
- * `kind`: of the materials; `soft`: the soft shadows, `rough`: fewer samples of them on the plants; `many`: instances in each
+ * `kind`: of the materials (`glazed`: `physical` with a coat, as the finish of a vase), `grey`: all of one plain grey, `glows`: with some light of their own; `bones`: things with bones and one without, of one material; `hour`: the light of the game's own day, or of a room, instead of a plain sun, `lampsBy`: how its lamps are chosen; `softClouds`: those of the plain sky; `mirror`: `standard` ones mirror the sky; `style`: more of what `stylize` is told, for all; `soft`: the soft shadows, `rough`: fewer samples of them on the plants; `many`: instances in each
  * of the two meshes; `curve`: how the world bends; `colours`: each instance its own; `into`: a picture of its own instead of the
- * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows; `rooms`: made ready for the light of a room too before the first picture; `trees`: trees instead of all else but the ground; `unshaded`: no shadows on anything; `flat`: drawn by facets, by the material's wish or for want of normals; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back.
+ * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows, `push`: how far they are taken along the normal; `bake`: how far the bounced light is from one bake to the next; `rooms`: made ready for the light of a room too before the first picture; `trees`: trees instead of all else but the ground; `unshaded`: no shadows on anything; `flat`: drawn by facets, by the material's wish or for want of normals; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back; a lamp is lit; the room is pictured anew.
  */
 export interface Look {
-  kind?: 'basic' | 'lambert' | 'standard'
+  kind?: 'basic' | 'lambert' | 'standard' | 'glazed'
+  grey?: boolean
+  glows?: boolean
+  bones?: boolean
+  hour?: Hour
+  lampsBy?: LampsBy
+  softClouds?: boolean
+  mirror?: boolean
+  style?: Pick<StyleOptions, 'lamps' | 'thin' | 'shadeLoops'>
   soft?: boolean
   rough?: boolean
   many?: number
@@ -47,19 +66,48 @@ export interface Look {
   into?: boolean
   cold?: boolean
   lamp?: boolean
+  push?: number
+  bake?: number
   rooms?: boolean
   trees?: Trees
   unshaded?: boolean
   flat?: 'shading' | 'normals'
-  later?: 'size' | 'softness'
+  later?: 'size' | 'softness' | 'lamp' | 'room'
 }
 const [W, H, MAP, HALF] = [480, 300, 1024, 12]
 
-const GLSL = { basic: MeshBasicMaterial, lambert: MeshLambertMaterial, standard: MeshStandardMaterial }
+const GLSL = { basic: MeshBasicMaterial, lambert: MeshLambertMaterial, standard: MeshStandardMaterial, glazed: MeshPhysicalMaterial }
+/** Shiny enough to show what it mirrors. */
+const GLOSS = { basic: {}, lambert: {}, standard: { roughness: 0.55 }, glazed: { roughness: 0.48, clearcoat: 0.95, clearcoatRoughness: 0.105 } }
+
+/** A post with two bones, the upper one turned. */
+function bent(material: Material, x: number): SkinnedMesh {
+  const geometry = new CylinderGeometry(0.5, 0.5, 4, 16, 12).translate(0, 2, 0)
+  const at = geometry.getAttribute('position')
+  const upper = (i: number) => Math.min(1, Math.max(0, at.getY(i) / 2 - 0.5))
+  geometry.setAttribute('skinIndex', new Uint16BufferAttribute(Array.from({ length: at.count }, () => [0, 1, 0, 0]).flat(), 4))
+  geometry.setAttribute('skinWeight', new Float32BufferAttribute(Array.from({ length: at.count }, (_, i) => [1 - upper(i), upper(i), 0, 0]).flat(), 4))
+  const mesh = new SkinnedMesh(geometry, material)
+  const [foot, top] = [new Bone(), new Bone()]
+  top.position.y = 2
+  mesh.add(foot.add(top))
+  mesh.position.set(x, 0, 4)
+  mesh.bind(new Skeleton([foot, top]))
+  top.rotation.z = x / 3
+  return mesh
+}
 
 async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
   const {
     kind = 'lambert',
+    grey = false,
+    glows = false,
+    bones = false,
+    hour,
+    lampsBy,
+    softClouds = false,
+    mirror = false,
+    style = {},
     soft = false,
     rough = false,
     many = 40,
@@ -68,6 +116,8 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     into = false,
     cold = false,
     lamp = false,
+    push = 0.02,
+    bake,
     rooms = false,
     trees,
     unshaded = false,
@@ -93,23 +143,43 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
   sun.shadow.bias = -0.00035
   sun.shadow.normalBias = 0.035
   sun.shadow.radius = soft ? penumbraScale(0.035, 1, 60, HALF, MAP) : 2
-  scene.add(sun, new HemisphereLight(0xffffff, 0x667755, 1))
+  const sky = new HemisphereLight(0xffffff, 0x667755, 1)
+  scene.add(sun, sky)
   const bulb = new PointLight(0xffaa55, 60, 14, 2)
   bulb.position.set(-2, 4, 4)
   bulb.castShadow = true
-  bulb.shadow.bias = -0.004
+  // (as `SceneLighting.hang` does)
+  bulb.shadow.bias = -0.003
+  bulb.shadow.normalBias = push
+  bulb.shadow.radius = 3
+  bulb.shadow.camera.near = 0.5
   bulb.visible = lamp
   scene.add(bulb)
   const kit = nodes ? new NodeKit(renderer, uniforms) : null
-  const material = (color: number, sway = 0, roughShade = false) =>
-    kit?.[kind]({ color }, { sway, roughShade }) ?? stylize(uniforms, new GLSL[kind]({ color }), { sway, roughShade, lamps: false })
+  const material = (color: number, sway = 0, roughShade = false): Material => {
+    const look = { color: grey ? 0x808080 : color, ...GLOSS[kind], ...(glows && { emissive: 0x806030 }), ...(style.thin && { side: DoubleSide }) }
+    const styled = { sway, roughShade, ...style }
+    if (kit) return kit[kind === 'glazed' ? 'physical' : kind](look, styled)
+    const made = new GLSL[kind](look)
+    if (made instanceof MeshPhysicalMaterial) {
+      made.onBeforeCompile = (shader) => probeShader(uniforms.probe, shader)
+      made.customProgramCacheKey = () => 'glazed'
+      reflectsRoom(uniforms.probe, made)
+    }
+    return stylize(uniforms, made, styled)
+  }
+  const light = hour ? lightAt(hour, lampsBy, { renderer, scene, uniforms, sun, sky, bulb }) : null
+  if (bake !== undefined) uniforms.gi.uGIMix.value = bake
 
   const ground = new Mesh(new PlaneGeometry(40, 40, 60, 60).rotateX(-Math.PI / 2), material(0x88aa55))
   const ball = new Mesh(new SphereGeometry(0.9, 32, 20), material(0xcc7744, 0.4))
   ball.position.set(0, 2.2, 5)
   // (the ball sways harder than the ground, which does not: materials alike but for that)
-  // two meshes with one material and one geometry between them
-  const [leaf, cone] = [material(0x4f8a3c, 0.1, rough), new ConeGeometry(0.35, 1.6, 7, 5).translate(0, 0.8, 0)]
+  // two meshes with one material and one geometry between them (petals: sheets, some seen from behind)
+  const [leaf, cone] = [
+    material(0x4f8a3c, 0.1, rough),
+    (style.thin ? new PlaneGeometry(0.8, 1.6, 2, 5) : new ConeGeometry(0.35, 1.6, 7, 5)).translate(0, 0.8, 0),
+  ]
   const up = new Vector3(0, 1, 0)
   const rows = [-1, 1].map((side) => {
     const mesh = new InstancedMesh(cone, leaf, many)
@@ -121,6 +191,7 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     return mesh
   })
   const things: (Mesh | InstancedMesh)[] = trees ? [ground, ...plant(uniforms, nodes, trees)] : [ground, ball, ...rows]
+  if (bones) things.splice(1, things.length, bent(ball.material, -2), ball, bent(ball.material, 2))
   for (const o of things) {
     o.receiveShadow = !unshaded
     o.castShadow = o !== ground
@@ -128,6 +199,9 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
   }
   if (flat === 'shading') for (const o of things) (o.material as MeshLambertMaterial).flatShading = true
   if (flat === 'normals') for (const o of things) o.geometry.deleteAttribute('normal')
+  if (softClouds) uniforms.gi.uCloudBase.value = 0
+  light?.picture()
+  if (mirror) for (const o of things) Object.assign(o.material, { envMap: light!.mirror(), envMapIntensity: 0.4 })
   const camera = new PerspectiveCamera(32, W / H, 1, 200)
   camera.position.set(3, 14, 20)
   camera.lookAt(0, 0.5, 1)
@@ -158,12 +232,25 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     bulb.visible = false
   }
   await frames()
+  if (rooms) {
+    // (in and out again: what was made ready is what is drawn, nothing is linked while one waits)
+    const linked = new Set(renderer.info.programs)
+    for (const inside of [true, false]) {
+      bulb.visible = inside
+      await frames()
+    }
+    // (the lamp's shadows are drawn by materials of three's own, for GLSL and nodes alike)
+    const more = renderer.info.programs!.filter((p) => !linked.has(p)).map((p) => (p as unknown as { type: string }).type)
+    if (more.some((type) => type !== 'MeshDistanceMaterial')) throw new Error(`linked on entering a room: ${more.join()}`)
+  }
   if (later === 'size') shadows(soft, MAP * 2)
   if (later === 'softness') {
     shadows(!soft)
     await frames()
     shadows(soft)
   }
+  if (later === 'lamp') bulb.visible = true
+  if (later === 'room') light!.picture(true)
   if (later) await frames()
   const out = new Uint8Array(W * H * 4)
   if (picture) renderer.readRenderTargetPixels(picture, 0, 0, W, H, out)

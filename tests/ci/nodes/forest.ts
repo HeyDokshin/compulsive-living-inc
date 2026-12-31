@@ -78,7 +78,7 @@ async function start({ webgpu, width, height, kinds }: Wood) {
   uniforms.style.uLeafCards.value.set(1, 24)
   evening(uniforms)
   // (by day no lamp is on)
-  uniforms.weather.uLampGrid.value.w = 0
+  uniforms.weather.uLampGrid.value.w = uniforms.weather.uLampCount.value = 0
   uniforms.gi.uGILampsOn.value = 0
 
   const scene = new Scene()

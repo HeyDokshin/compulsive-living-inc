@@ -30,14 +30,15 @@ import { weathered } from '../../../src/engine/render/surfaceWeather'
 
 /**
  * `season`: full crowns in their own colours, or thinned ones in others; `near`: the single leaves are out; `holes`: half-way
- * to another copy, or opened round someone; `evening`: the light of the island: the sky and the sun sent back, clouds, lamps (`cells`: listed by where they reach).
+ * to another copy, or opened round someone; `evening`: the light of the island: the sky and the sun sent back, clouds, lamps, chosen in one of the ways of `lighting.lamps.mode`.
  */
 export interface Trees {
   season?: 'summer' | 'autumn'
   near?: boolean
   holes?: 'fade' | 'window'
-  evening?: boolean | 'cells'
+  evening?: LampsBy
 }
+export type LampsBy = 'top' | 'all' | 'clustered'
 
 /** A picture with soft blots, the same every time. */
 function blots(size: number, paint: (n: number, x: number, y: number) => [number, number, number]): DataTexture {
@@ -82,15 +83,22 @@ function grow(): BufferGeometry {
   return geo
 }
 
-/** The light of the island: the sky and the sun sent back by what stands around, clouds, lamps. */
-export function evening({ gi, weather }: SceneUniforms): void {
+/** What a baked volume of light may hold, the `n`th of several. */
+function air(n: number): Data3DTexture {
   const size = 8
-  const sky = new Uint8Array(size ** 3 * 4)
-  for (let i = 0; i < size ** 3; i++) sky.set([90 + ((i * 7) % 60), 80 + ((i * 11) % 50), 40, 120 + ((i * 5) % 130)], i * 4)
-  const volume = new Data3DTexture(sky, size, size, size)
+  const light = new Uint8Array(size ** 3 * 4)
+  for (let i = 0; i < size ** 3; i++) light.set([90 + ((i * 7) % 60) - n * 40, 80 + ((i * 11) % 50) + n * 30, 40 + n * 60, 120 + ((i * (5 + n)) % 130)], i * 4)
+  const volume = new Data3DTexture(light, size, size, size)
   volume.minFilter = volume.magFilter = LinearFilter
   volume.needsUpdate = true
-  for (const u of [gi.uGIA, gi.uGIB, gi.uGILamps]) u.value = volume
+  return volume
+}
+
+/** The light of the island: the sky and the sun sent back by what stands around, clouds, lamps. */
+export function evening({ gi, weather }: SceneUniforms, lampsBy: LampsBy = 'clustered'): void {
+  // (one picture for each: what is mixed up between them is seen)
+  const volumes = [gi.uGIA, gi.uGIB, gi.uGILamps]
+  for (const [n, u] of volumes.entries()) u.value = air(n)
   Object.assign(gi.uGIOn, { value: 1 })
   Object.assign(gi.uGIMix, { value: 0.4 })
   Object.assign(gi.uGIBent, { value: 0.6 })
@@ -103,18 +111,34 @@ export function evening({ gi, weather }: SceneUniforms): void {
   gi.uCloudBase.value = 12
   gi.uClouds.value = 0.6
   gi.uCloudSlope.value.set(0.4, 0.2)
-  const cells = new DataTexture(new Uint8Array([1, 2, 0, 0]), 1, 1, RGBAFormat)
-  const lamps = new DataTexture(new Float32Array([-1.5, 1.2, 2, 6, 2, 1.6, 0, 5, 3, 1.6, 0.6, 0, 0.8, 1.2, 3, 0]), 2, 2, RGBAFormat, FloatType)
+  gi.uCloudAt.value.set(13, 31)
+  // four quarters of the ground, each with a list of its own, the longest one full
+  const lists = [1, 4, 2, 0, 2, 3, 0, 0, 1, 4, 0, 0, 3, 2, 1, 4]
+  const at = [-1.5, 1.2, 2, 6, 2, 1.6, 0, 5, 5, 1.4, 4, 5, -4.5, 1.3, -2, 5]
+  const colours = [3, 1.6, 0.6, 0.8, 1.2, 3, 1, 2.4, 0.8, 2.4, 0.6, 1.6]
+  const cells = new DataTexture(new Uint8Array(lists), 2, 2, RGBAFormat)
+  const rows = [...at, ...[0, 1, 2, 3].flatMap((i) => [...colours.slice(i * 3, i * 3 + 3), 0])]
+  const lamps = new DataTexture(new Float32Array(rows), 4, 2, RGBAFormat, FloatType)
   for (const t of [cells, lamps]) {
     t.wrapS = t.wrapT = ClampToEdgeWrapping
     t.needsUpdate = true
   }
   weather.uLampCells.value = cells
   weather.uLampData.value = lamps
-  weather.uLampGrid.value.set(-10, -10, 1 / 20, 2)
-  weather.uLampCount.value = 1
+  // (the quarters meet beside the corners of what is drawn, not on them)
+  weather.uLampGrid.value.set(-10.3, -9.6, 1 / 20, { top: 0, all: 1, clustered: 2 }[lampsBy])
+  weather.uLampGridCount.value = 4
+  // (only the first of those listed have a horizon)
+  weather.uLampCount.value = lampsBy === 'top' ? 3 : 1
+  weather.uLampAt.value.set(at)
+  weather.uLampColor.value.set(colours)
   weather.uLampOcclusion.value = 0.7
-  weather.uLampHorizon.value = blots(32, (n) => [n * 255, 0, 0])
+  // (no smaller copies of it, as `LampHorizon` has none: beside a pixel another lamp is worked out, and GLSL would take a wrong one)
+  const horizon = blots(32, (n) => [n * 255, 255 - n * 200, n * 160])
+  horizon.minFilter = LinearFilter
+  horizon.wrapT = ClampToEdgeWrapping
+  horizon.generateMipmaps = false
+  weather.uLampHorizon.value = horizon
 }
 
 /** Two kinds of trees, one with pictures and one without, a few of each. */
@@ -124,14 +148,7 @@ export function plant(uniforms: SceneUniforms, nodes: boolean, look: Trees): Ins
   uniforms.style.uFoliageLight.value = 1
   uniforms.style.uTrunkMoss.value = 0.8
   uniforms.style.uLeafCards.value.set(near ? 1 : 0, 40)
-  if (look.evening) evening(uniforms)
-  if (look.evening === true) {
-    const { uLampGrid, uLampCount, uLampAt, uLampColor } = uniforms.weather
-    uLampGrid.value.w = 0
-    uLampCount.value = 2
-    uLampAt.value.set([-1.5, 1.2, 2, 6, 2, 1.6, 0, 5])
-    uLampColor.value.set([3, 1.6, 0.6, 0.8, 1.2, 3])
-  }
+  if (look.evening) evening(uniforms, look.evening)
   const made = nodes ? treeNodes(uniforms) : null
   const map = blots(64, (n, _x, y) => (y < 0.3 ? [90 + n * 60, 60 + n * 40, 40] : [50 + n * 60, 110 + n * 70, 40]))
   map.colorSpace = SRGBColorSpace

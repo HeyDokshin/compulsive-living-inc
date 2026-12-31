@@ -3,7 +3,7 @@
  * stars, with the clouds (CloudLayer) laid over them. One quad at the back of the picture, drawn only where nothing
  * stands in front: a few instructions a pixel, on every quality level.
  */
-import { Color, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4, type Scene, type Texture } from 'three'
+import { Color, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4, type Material, type Scene, type Texture } from 'three'
 
 /** What the sky and its clouds are drawn by (one set, both read it). */
 export const createSkyUniforms = () => ({
@@ -26,6 +26,78 @@ export const createSkyUniforms = () => ({
 })
 export type SkyUniforms = ReturnType<typeof createSkyUniforms>
 
+/** The numbers of the picture, for both ways it is drawn: GLSL here, nodes in nodes/sky.ts. */
+export const SKY = {
+  turn: 6.2831853,
+  hash: { by: [0.1031, 0.103, 0.0973], add: 33.33 },
+  /** The clouds are read so far to each side of a point (of their own pixels), and hide all behind them from `shut` on. */
+  clouds: { tap: 0.75, shut: 0.01 },
+  sun: {
+    /** Its glow, near and far: how bright, and how fast it falls (in its own radii). */
+    glow: [
+      [0.34, 0.42],
+      [0.1, 0.1],
+    ],
+    white: [1, 0.91, 0.74],
+    whiter: 0.65,
+    bright: 2.6,
+    edge: 0.9,
+    /** Between these its disc comes through a cloud. */
+    veil: [0.35, 0.9],
+  },
+  moon: {
+    glow: [
+      [0.24, 0.75],
+      [0.09, 0.16],
+    ],
+    color: [1, 0.97, 0.88],
+    bright: 1.7,
+    /** Its face is worked out so far from the middle, and its rim is so many pixels soft. */
+    reach: 1.1,
+    rim: 2,
+    /** Where the light ends on it. */
+    dusk: [-0.06, 0.16],
+    /** The seas: two sizes of blots (scale, shift, share), from where to where they show, how dark they are. */
+    blots: [
+      [1.9, 4.3, 0.7],
+      [4.6, 1.9, 0.3],
+    ],
+    seas: [0.42, 0.72],
+    dark: 0.2,
+    limb: [0.86, 0.14],
+  },
+  stars: {
+    color: [0.93, 0.95, 1],
+    /** Big ones and small ones: cells round the sky, the share of them with a star. */
+    big: [150, 0.55],
+    small: [330, 0.5],
+    /** The small ones: how bright and how big beside the big ones, and their net set off. */
+    less: 0.55,
+    smaller: 0.6,
+    off: 0.37,
+    /** Over how many radians they come out of the haze. */
+    low: 0.07,
+    seeds: [3.7, 11.3, 27.1, 41],
+    place: [0.2, 0.6],
+    size: [0.55, 0.6],
+    /** None is smaller than so many pixels. */
+    least: 1.3,
+    twinkle: [0.78, 0.22],
+    pace: [0.8, 1.7],
+    phase: 97,
+    light: [0.3, 0.7],
+  },
+  /** Over how many radians the mist thins out, and the deep shows under the horizon. */
+  mist: 0.3,
+  under: 0.03,
+} as const
+
+const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
+const v = (n: readonly number[]) => `vec${n.length}(${n.map(f).join(', ')})`
+const { sun: S, moon: M, stars: A } = SKY
+const TURN = f(SKY.turn)
+const glow = (of: readonly (readonly [number, number])[], far: string) => of.map(([bright, fall]) => `${f(bright)} * exp(-${far} * ${f(fall)})`).join(' + ')
+
 const FRAGMENT = `
 varying vec2 vScreen;
 varying vec3 vRay;
@@ -39,36 +111,36 @@ uniform vec3 sunColor, moonColor;
 uniform float fog;
 uniform float moonAge, stars, starSize, pixel, time;
 
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * ${v(SKY.hash.by)}); q += dot(q, q.yzx + ${f(SKY.hash.add)}); return fract((q.x + q.y) * q.z); }
 float blot(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 /** Stars in a net of \`round\` cells round the sky, in \`share\` of them; none is smaller than the picture can hold still. */
 float starsIn(vec2 at, float round, float share, float size) {
-  vec2 net = at * round / 6.2831853;
+  vec2 net = at * round / ${TURN};
   vec2 cell = floor(net);
   cell.x = mod(cell.x, round);
-  float kind = hash(cell + 3.7);
+  float kind = hash(cell + ${f(A.seeds[0])});
   if (kind > share) return 0.0;
-  vec2 off = fract(net) - (0.2 + 0.6 * vec2(hash(cell + 11.3), hash(cell + 27.1)));
+  vec2 off = fract(net) - (${f(A.place[0])} + ${f(A.place[1])} * vec2(hash(cell + ${f(A.seeds[1])}), hash(cell + ${f(A.seeds[2])})));
   float big = kind / share;
-  float r = max(size * (0.55 + 0.6 * big * big), pixel * 1.3);
-  float d = length(off) * 6.2831853 / round / r;
-  float twinkle = 0.78 + 0.22 * sin(time * (0.8 + 1.7 * hash(cell + 41.0)) + kind * 97.0);
-  return exp(-d * d) * (0.3 + 0.7 * big * big) * twinkle;
+  float r = max(size * (${f(A.size[0])} + ${f(A.size[1])} * big * big), pixel * ${f(A.least)});
+  float d = length(off) * ${TURN} / round / r;
+  float twinkle = ${f(A.twinkle[0])} + ${f(A.twinkle[1])} * sin(time * (${f(A.pace[0])} + ${f(A.pace[1])} * hash(cell + ${f(A.seeds[3])})) + kind * ${f(A.phase)});
+  return exp(-d * d) * (${f(A.light[0])} + ${f(A.light[1])} * big * big) * twinkle;
 }
 /** The moon's face at p (its radius is 1): lit from the right while it grows, from the left while it wanes. */
 vec3 moonFace(vec2 p, float far) {
   float z = sqrt(max(0.0, 1.0 - far * far));
-  float turn = moonAge * 6.2831853;
-  float lit = smoothstep(-0.06, 0.16, p.x * sin(turn) - z * cos(turn));
-  float seas = smoothstep(0.42, 0.72, blot(p * 1.9 + 4.3) * 0.7 + blot(p * 4.6 + 1.9) * 0.3);
-  return vec3(1.0, 0.97, 0.88) * (1.0 - 0.2 * seas) * (0.86 + 0.14 * z) * lit;
+  float turn = moonAge * ${TURN};
+  float lit = smoothstep(${f(M.dusk[0])}, ${f(M.dusk[1])}, p.x * sin(turn) - z * cos(turn));
+  float seas = smoothstep(${f(M.seas[0])}, ${f(M.seas[1])}, ${M.blots.map(([scale, off, share]) => `blot(p * ${f(scale)} + ${f(off)}) * ${f(share)}`).join(' + ')});
+  return ${v(M.color)} * (1.0 - ${f(M.dark)} * seas) * (${f(M.limb[0])} + ${f(M.limb[1])} * z) * lit;
 }
 /** The clouds' small picture, its grain (each ray starts a little farther than its neighbour, see CloudLayer) evened out: stretched, it shows as a hatching. */
 vec4 cloudsAt(vec2 at) {
-  vec2 near = 0.75 / vec2(textureSize(clouds, 0));
+  vec2 near = ${f(SKY.clouds.tap)} / vec2(textureSize(clouds, 0));
   return 0.25 * (texture2D(clouds, at + near) + texture2D(clouds, at - near)
     + texture2D(clouds, at + vec2(near.x, -near.y)) + texture2D(clouds, at + vec2(-near.x, near.y)));
 }
@@ -78,37 +150,37 @@ void main() {
   float up = atan(ray.y, dot(forwardXZ, ray.xz)) - horizonAngle;
   vec3 sky = mix(zenith, horizon, exp(-max(up, 0.0) / gradient));
   vec4 veil = up > 0.0 && cloudy > 0.0 ? cloudsAt(vScreen) : vec4(0.0, 0.0, 0.0, 1.0);
-  if (up > 0.0 && veil.a > 0.01) {
+  if (up > 0.0 && veil.a > ${f(SKY.clouds.shut)}) {
     if (sunAt.w > 0.0) {
       float d = length(ray - sunAt.xyz) / sunAt.w;
-      sky += sunColor * (0.34 * exp(-d * 0.42) + 0.1 * exp(-d * 0.1));
+      sky += sunColor * (${glow(S.glow, 'd')});
       // (nearly white: in the light's own colour it would be darker than the sky round it; in a thick cloud only its glow is left)
-      sky = mix(sky, mix(sunColor, vec3(1.0, 0.91, 0.74), 0.65) * 2.6, (1.0 - smoothstep(0.9, 1.0 + pixel / sunAt.w, d)) * smoothstep(0.35, 0.9, veil.a));
+      sky = mix(sky, mix(sunColor, ${v(S.white)}, ${f(S.whiter)}) * ${f(S.bright)}, (1.0 - smoothstep(${f(S.edge)}, 1.0 + pixel / sunAt.w, d)) * smoothstep(${f(S.veil[0])}, ${f(S.veil[1])}, veil.a));
     }
     float hidden = 0.0;
     if (moonAt.w > 0.0) {
       vec3 off = ray - moonAt.xyz;
       float far = length(off) / moonAt.w;
-      float full = 0.5 - 0.5 * cos(moonAge * 6.2831853);
-      sky += moonColor * full * (0.24 * exp(-far * 0.75) + 0.09 * exp(-far * 0.16));
-      if (far < 1.1) {
+      float full = 0.5 - 0.5 * cos(moonAge * ${TURN});
+      sky += moonColor * full * (${glow(M.glow, 'far')});
+      if (far < ${f(M.reach)}) {
         vec3 side = normalize(cross(moonAt.xyz, vec3(0.0, 1.0, 0.0)));
         vec2 p = vec2(dot(off, side), dot(off, cross(side, moonAt.xyz))) / moonAt.w;
-        hidden = 1.0 - smoothstep(1.0 - 2.0 * pixel / moonAt.w, 1.0, far);
-        sky += moonColor * moonFace(p, far) * hidden * 1.7;
+        hidden = 1.0 - smoothstep(1.0 - ${f(M.rim)} * pixel / moonAt.w, 1.0, far);
+        sky += moonColor * moonFace(p, far) * hidden * ${f(M.bright)};
       }
     }
     if (stars > 0.0) {
       vec2 at = vec2(atan(ray.x, ray.z) + 3.1415927, up);
-      float light = starsIn(at, 150.0, 0.55, starSize) + 0.55 * starsIn(at + vec2(0.0, 0.37), 330.0, 0.5, starSize * 0.6);
-      sky += vec3(0.93, 0.95, 1.0) * light * stars * (1.0 - hidden) * smoothstep(0.0, 0.07, up);
+      float light = starsIn(at, ${f(A.big[0])}, ${f(A.big[1])}, starSize) + ${f(A.less)} * starsIn(at + vec2(0.0, ${f(A.off)}), ${f(A.small[0])}, ${f(A.small[1])}, starSize * ${f(A.smaller)});
+      sky += ${v(A.color)} * light * stars * (1.0 - hidden) * smoothstep(0.0, ${f(A.low)}, up);
     }
   }
   sky = sky * veil.a + veil.rgb;
   // a misty day: the mist over the sea stands into the sky
-  sky = mix(sky, horizon, fog * exp(-max(up, 0.0) / 0.3));
+  sky = mix(sky, horizon, fog * exp(-max(up, 0.0) / ${f(SKY.mist)}));
   // the bed rolls out of sight before the water over it does: what shows through the last of the sea is the deep
-  sky = mix(sky, under, smoothstep(0.0, 0.03, -up));
+  sky = mix(sky, under, smoothstep(0.0, ${f(SKY.under)}, -up));
   gl_FragColor = vec4(sky, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -117,7 +189,8 @@ void main() {
 
 export class SkyDome {
   readonly uniforms
-  private readonly quad: Mesh<PlaneGeometry, ShaderMaterial>
+  private readonly quad: Mesh<PlaneGeometry, Material>
+  private readonly glsl: ShaderMaterial
 
   constructor(shared: SkyUniforms, time: { value: number }, scene: Scene) {
     this.uniforms = {
@@ -141,11 +214,9 @@ export class SkyDome {
       /** How much of the sky a pixel holds (radians). */
       pixel: { value: 0.001 },
     }
-    this.quad = new Mesh(
-      new PlaneGeometry(2, 2),
-      new ShaderMaterial({
-        uniforms: this.uniforms,
-        vertexShader: `
+    this.glsl = new ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader: `
 varying vec2 vScreen;
 varying vec3 vRay;
 uniform mat4 unproject;
@@ -156,10 +227,10 @@ void main() {
   vRay = far.xyz / far.w - eye;
   gl_Position = vec4(position.xy, 1.0, 1.0);
 }`,
-        fragmentShader: FRAGMENT,
-        depthWrite: false,
-      }),
-    )
+      fragmentShader: FRAGMENT,
+      depthWrite: false,
+    })
+    this.quad = new Mesh(new PlaneGeometry(2, 2), this.glsl)
     this.quad.name = 'sky'
     this.quad.frustumCulled = false
     // after all that is solid: only what is left of the picture is sky
@@ -175,9 +246,16 @@ void main() {
     this.quad.visible = on
   }
 
+  /** Drawn by what `make` makes of its uniforms from now on (nodes/sky.ts); null: by GLSL again. */
+  drawBy(make: ((uniforms: SkyDome['uniforms']) => Material) | null): void {
+    if (this.quad.material !== this.glsl) this.quad.material.dispose()
+    this.quad.material = make?.(this.uniforms) ?? this.glsl
+  }
+
   dispose(): void {
+    this.drawBy(null)
     this.quad.removeFromParent()
     this.quad.geometry.dispose()
-    this.quad.material.dispose()
+    this.glsl.dispose()
   }
 }

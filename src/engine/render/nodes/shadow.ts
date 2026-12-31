@@ -16,12 +16,13 @@ import { PointShadowNode, ShadowNode, type Node, type NodeBuilder } from 'three/
 import type { Builder } from './builder'
 import { lampFilter, pcssFilter } from './pcss'
 
+type Target = { depthTexture: DepthTexture }
 /** What three's typings leave out of a light's shadow. */
 interface Shades extends Node {
   light: Light
   shadow: LightShadow
   setupShadowPosition(builder: NodeBuilder): void
-  setupRenderTarget(shadow: LightShadow, builder: NodeBuilder): { depthTexture: DepthTexture }
+  setupRenderTarget(shadow: LightShadow, builder: NodeBuilder): Target
   setupShadowCoord(builder: NodeBuilder, at: Node): Node
   getShadowFilterFn(type: number): unknown
 }
@@ -44,6 +45,13 @@ const atCorners = (of: Shades): Node<'vec4'> => {
   return varying(lightShadowMatrix(of.light).mul(vec4(positionWorld.add(normalThere().mul(off)), 1))) as unknown as Node<'vec4'>
 }
 
+/** The new renderer makes a map that is only asked whether something is nearer; ours are asked how far it is. */
+function plain(made: Target, builder: NodeBuilder): Target {
+  const { isRenderer, shadowMap } = builder.renderer as unknown as { isRenderer?: boolean; shadowMap: { type: number } }
+  if (isRenderer && shadowMap.type === BasicShadowMap) made.depthTexture.compareFunction = null
+  return made
+}
+
 class SunShadow extends (ShadowNode as unknown as Base) {
   static get type(): string {
     return 'SunShadow'
@@ -52,12 +60,8 @@ class SunShadow extends (ShadowNode as unknown as Base) {
   override setupShadowCoord(builder: NodeBuilder): Node {
     return super.setupShadowCoord(builder, atCorners(this))
   }
-  /** The new renderer makes a map that is only asked whether something is nearer; the soft shadows ask how far it is. */
-  override setupRenderTarget(shadow: LightShadow, builder: NodeBuilder): { depthTexture: DepthTexture } {
-    const made = super.setupRenderTarget(shadow, builder)
-    const { isRenderer, shadowMap } = builder.renderer as unknown as { isRenderer?: boolean; shadowMap: { type: number } }
-    if (isRenderer && shadowMap.type === BasicShadowMap) made.depthTexture.compareFunction = null
-    return made
+  override setupRenderTarget(shadow: LightShadow, builder: NodeBuilder): Target {
+    return plain(super.setupRenderTarget(shadow, builder), builder)
   }
   /** (a plain map none of three's own filters can read) */
   override getShadowFilterFn(type: number): unknown {
@@ -72,6 +76,9 @@ class LampShadow extends (PointShadowNode as unknown as Base) {
   override setupShadowPosition(): void {}
   override setupShadowCoord(builder: NodeBuilder): Node {
     return super.setupShadowCoord(builder, atCorners(this))
+  }
+  override setupRenderTarget(shadow: LightShadow, builder: NodeBuilder): Target {
+    return plain(super.setupRenderTarget(shadow, builder), builder)
   }
   override getShadowFilterFn(type: number): unknown {
     return type === BasicShadowMap ? lampFilter : super.getShadowFilterFn(type)

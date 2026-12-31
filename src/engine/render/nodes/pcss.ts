@@ -11,6 +11,7 @@ import {
   int,
   Loop,
   mat2,
+  min,
   mix,
   reference,
   renderGroup,
@@ -65,10 +66,12 @@ export const lampFilter = Fn(({ depthTexture, bd3D, dp }: { depthTexture: CubeDe
  * out and why is said there; the steps are the same, so are the numbers. A material with `roughShade` takes fewer samples.
  */
 export const pcssFilter = Fn(({ depthTexture, shadowCoord, shadow }: FilterInputs, builder: NodeBuilder) => {
-  const rough = (builder.material as { roughShade?: boolean }).roughShade === true
+  const { roughShade: rough = false, shadeLoops = false } = builder.material as { roughShade?: boolean; shadeLoops?: boolean }
   const search = rough ? PCSS_ROUGH_SEARCH : PCSS_SEARCH
   const taps = rough ? PCSS_ROUGH_FILTER : PCSS_FILTER
   const size = reference('mapSize', 'vec2', shadow).setGroup(renderGroup) as unknown as Node<'vec2'>
+  // (a count the compiler can't know, and always the one meant: `keepingLoops` in ../pcss.ts)
+  const times = (n: number) => (shadeLoops ? int(min(float(n), size.x)) : n)
   const radius = reference('radius', 'float', shadow).setGroup(renderGroup) as unknown as Node<'float'>
   const map = new ShadowDepth(depthTexture)
   const depthAt = (uv: Node<'vec2'>) => map.sample(uv).level(0).r as unknown as Node<'float'>
@@ -94,7 +97,7 @@ export const pcssFilter = Fn(({ depthTexture, shadowCoord, shadow }: FilterInput
   const dir = first.toVar()
   const blockers = float(0).toVar()
   const count = float(0).toVar()
-  Loop(search, ({ i }) => {
+  Loop(times(search), ({ i }) => {
     const r = float(i).div(search - 1)
     const off = dir.mul(r).mul(r).mul(PCSS_MAX_TEXELS).mul(texel).toVar()
     dir.assign(turn.mul(dir))
@@ -110,7 +113,7 @@ export const pcssFilter = Fn(({ depthTexture, shadowCoord, shadow }: FilterInput
     const far = float(0).toVar()
     const wide = () => {
       dir.assign(first)
-      Loop(taps, ({ i }) => {
+      Loop(times(taps), ({ i }) => {
         const r = float(i as Node<'int'>)
           .add(0.5)
           .div(taps)

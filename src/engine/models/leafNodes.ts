@@ -103,7 +103,7 @@ class LeafLight extends IslandLight {
     private readonly tree: TreeRecipe,
     private readonly seen: Seen,
   ) {
-    super(uniforms, true)
+    super({ uniforms, lamps: 'pixel', thin: null })
   }
 
   override direct(lit: Lit, builder: NodeBuilder): void {
@@ -122,7 +122,7 @@ class LeafLight extends IslandLight {
           .mul(color.mul(vec3(1.06, 1.1, 0.72)).div(Math.PI))
           .mul(glow.mul(leaf).mul(near)),
       )
-      const strong = floatOf(this.uniforms.style.uFoliageLight)
+      const strong = floatOf(this.taken.uniforms.style.uFoliageLight)
       If(strong.greaterThan(0), () => {
         const sun = lit.lightNode.baseColorNode ?? lit.lightNode.colorNode
         const through = sunThrough(this.tree.own, color, thin, normalView, positionViewDirection, lit.lightDirection)
