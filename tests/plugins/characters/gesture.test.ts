@@ -207,3 +207,16 @@ it('gestures of someone in a seat are made in the seat, and the eyes follow what
   expect(nod()).toEqual(['nod', '-nod'])
   expect(looks.at(-1)).toBeNull()
 })
+
+it('everyone has habits of their own, till they are told otherwise', () => {
+  const { g, who, played, stand } = noting()
+  const pose = g.services['characters:pose'] as { habits(e: unknown, h: object | null): void }
+  const others = ['peer', 'roll', 'stretch', 'skyward', 'brush', 'scratch', 'yawn']
+  pose.habits(who, { moves: Object.fromEntries(others.map((m) => [m, 0])) })
+  stand(600)
+  expect(new Set(played)).toEqual(new Set(['rock']))
+  played.length = 0
+  pose.habits(who, null)
+  stand(600)
+  expect(new Set(played).size).toBeGreaterThan(4)
+})

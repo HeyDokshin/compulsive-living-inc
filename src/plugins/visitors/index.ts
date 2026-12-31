@@ -48,9 +48,11 @@ const PersonSchema = z.object({
   ref: z.string().default('core:chibi'),
   head: z.string().optional(),
   colors: z.record(z.string(), z.string()).default({}),
+  /** What they do more or less than others with nothing to do. */
+  habits: z.object({ tempo: z.number().min(0).max(2).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
 })
 
-const Config = z.object({
+export const Config = z.object({
   /** Pace when leading the player, and when coming up to them (blocks/s). */
   leadSpeed: z.number().min(0.3).max(8).default(2.9).meta({ label: 'lead speed', step: 0.1 }),
   comeSpeed: z.number().min(0.3).max(8).default(3.6).meta({ label: 'come speed', step: 0.1 }),
@@ -95,7 +97,13 @@ const Config = z.object({
       head: 'onboarding:head_otter',
       colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' },
     },
-    mira: { name: 'Мира', ref: 'museum:curator', colors: {} },
+    mira: {
+      name: 'Мира',
+      ref: 'museum:curator',
+      colors: {},
+      // big and unhurried: she looks about her hall, and dusts herself off as she does her finds
+      habits: { tempo: 0.8, moves: { peer: 1.6, brush: 1.8, rock: 0.5, scratch: 0 } },
+    },
   }),
 })
 
@@ -122,7 +130,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Герои истории: сами приходят на сценку, провожают игрока и уходят',
   dependsOn: ['player'],
-  optionalDependsOn: ['scenes', 'emotes'],
+  optionalDependsOn: ['characters', 'scenes', 'emotes'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -178,6 +186,7 @@ export default definePlugin({
         blobShadow: { radius: 0.34, opacity: 0.3 },
         visitor: { id },
       })
+      api.services.find('characters:pose')?.habits(e, p.habits ?? null)
       about.set(id, e)
       if (opts?.stay) staying.add(id)
       return e

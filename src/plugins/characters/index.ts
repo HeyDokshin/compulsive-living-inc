@@ -5,8 +5,8 @@
  * Gameplay code only sets `biped.speed` (0 = idle, 1 = walking pace, >1 = running) and starts
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
-import { definePlugin, z, type Entity, type SkinnedAnim } from '@sdk'
-import { Idler, type Around } from './idle'
+import { definePlugin, seededRandom, z, type Entity, type SkinnedAnim } from '@sdk'
+import { Idler, type Around, type Habits } from '@shared/idle'
 import { angleDelta, stepSpring, type SpringState } from './spring'
 
 const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'point', 'row', 'climb'] as const
@@ -35,6 +35,9 @@ const LASTS: Record<BipedAction, number> = {
   climb: 0.7,
 }
 
+/** What a room puts there by itself (an object of the scene). */
+type Thing = Readonly<{ id: number }>
+
 declare module '@sdk' {
   interface Services {
     /** Not saved. */
@@ -43,6 +46,10 @@ declare module '@sdk' {
       set(e: Entity, pose: BipedPose | null): void
       /** Whom or what their eyes follow (world; read every frame); null: nobody. */
       gaze(e: Entity, at: Readonly<{ x: number; y: number; z: number }> | null): void
+      /** What they do more or less than others with nothing to do; null: as everyone. */
+      habits(e: Entity | Thing, habits: Habits | null): void
+      /** Every frame of a character that is a thing of a room and no entity: `still` when it has nothing to do. */
+      idle(thing: Thing, clips: SkinnedAnim, still: boolean, dt: number): void
     }
   }
   interface Components {
@@ -147,9 +154,12 @@ export default definePlugin({
     const cache = new WeakMap<object, Parts>()
     const poses = new WeakMap<object, BipedPose>()
     const gazes = new WeakMap<object, NonNullable<Parameters<SkinnedAnim['gaze']>[0]>>()
+    const habits = new WeakMap<object, Habits>()
     api.services.provide('characters:pose', {
       set: (e, pose) => void (pose ? poses.set(e, pose) : poses.delete(e)),
       gaze: (e, at) => void (at ? gazes.set(e, at) : gazes.delete(e)),
+      habits: (e, own) => void (own ? habits.set(e, own) : habits.delete(e)),
+      idle: (thing, clips, still, dt) => idleAbout(thing, thing.id, clips, still && !api.control.locked && !api.ui.modalOpen.value, dt),
     })
 
     const partsOf = (e: Entity): Parts => {
@@ -217,16 +227,16 @@ export default definePlugin({
       around.cold = falls === 'snow' || (degrees === undefined || degrees === null ? season === 'winter' : degrees < cfg.coldBelow)
     }
     let lookIn = 0
-    const idleAbout = (e: Entity, clips: SkinnedAnim, still: boolean, dt: number) => {
+    const idleAbout = (e: object, seed: number, clips: SkinnedAnim, still: boolean, dt: number) => {
       let one = idlers.get(e)
-      if (!one) idlers.set(e, (one = new Idler((e.uid ?? 0) * 7919 + 17)))
+      if (!one) idlers.set(e, (one = new Idler(seededRandom(seed * 7919 + 17))))
       if (!still) {
         const was = one.busy()
         if (was) clips.rest(was)
         return
       }
       around.busy = clips.holding
-      const move = one.stand(dt, cfg, around, (name) => clips.has(name))
+      const move = one.stand(dt, cfg, around, (name) => clips.has(name), habits.get(e))
       if (move) clips.once(move)
     }
 
@@ -276,7 +286,7 @@ export default definePlugin({
             }
             clips.grab(!!b.grip, b.grip === 'pull')
             const act = b.action
-            idleAbout(e, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
+            idleAbout(e, e.uid ?? 0, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
             if (act) {
               const seated = pose && SEATED[act.name]
               const move = seated && clips.has(seated) ? seated : act.name

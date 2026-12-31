@@ -159,7 +159,7 @@ export default definePlugin({
   description: 'Лавка Тоши: товары дня, открытки с рецептами, саженцы, семена',
   dependsOn: ['items', 'economy'],
   // after the museum and the sell box: the stall takes the next free plot
-  optionalDependsOn: ['museum', 'decor', 'nature', 'garden', 'daily', 'cutscene', 'scenes', 'rooms', 'minimap', 'onboarding'],
+  optionalDependsOn: ['characters', 'museum', 'decor', 'nature', 'garden', 'daily', 'cutscene', 'scenes', 'rooms', 'minimap', 'onboarding'],
 
   setup(api) {
     const cfg = api.config.define(Config)

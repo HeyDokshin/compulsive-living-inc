@@ -1,9 +1,8 @@
 /**
  * What someone with nothing to do does: every so often a stretch, a look at the sky, a yawn at night, a shiver in the
  * snow. Only which and when; the moves are the model's (`skinned.moves`). It decorates a frame and is not saved, so its
- * chances come from the entity's own row of numbers, not from the island's.
+ * chances come from a row of numbers of one's own, not from the island's.
  */
-import { seededRandom } from '@sdk'
 
 /** What it is like where they stand. */
 export interface Around {
@@ -16,7 +15,7 @@ export interface Around {
 }
 
 /** Moves and how likely each is (0: not here, not now). */
-const GESTURES: ReadonlyArray<readonly [name: string, weight: (a: Around) => number]> = [
+const WEIGHTS: ReadonlyArray<readonly [name: string, weight: (a: Around) => number]> = [
   ['peer', () => 1],
   ['roll', () => 0.8],
   ['rock', () => 1],
@@ -30,6 +29,17 @@ const GESTURES: ReadonlyArray<readonly [name: string, weight: (a: Around) => num
   ['wipe', (a) => (a.rain && !a.indoors && !a.busy ? 4 : 0)],
 ]
 
+/** Every move one may have habits of. */
+export const GESTURES: readonly string[] = WEIGHTS.map(([name]) => name)
+
+/** What one does more or less than others do, as the content gives it (without: as everyone). */
+export interface Habits {
+  /** So many times as often (2: twice; 0: never does anything). */
+  tempo?: number
+  /** Move → so many times as likely (0: never). When it is made at all, everyone has in common. */
+  moves?: Readonly<Record<string, number>>
+}
+
 export interface IdleRules {
   /** Seconds one stands before the first, then between them: at least so many, and up to so many more. */
   idleAfter: number
@@ -38,28 +48,27 @@ export interface IdleRules {
 }
 
 export class Idler {
-  private readonly random: () => number
   private wait = -1
   private last = ''
   /** The move being made, if any. */
   doing: string | null = null
 
-  constructor(seed: number) {
-    this.random = seededRandom(seed)
-  }
+  /** `random`: one's own row of numbers. */
+  constructor(private readonly random: () => number) {}
 
   /** A frame of standing about. Returns the move to begin now, if it is time and there is one. */
-  stand(dt: number, rules: IdleRules, around: Around, has: (move: string) => boolean): string | null {
+  stand(dt: number, rules: IdleRules, around: Around, has: (move: string) => boolean, habits?: Habits): string | null {
     if (rules.idleEvery <= 0) return null
     if (this.wait < 0) this.wait = rules.idleAfter + this.random() * rules.idleMore
-    if ((this.wait -= dt) > 0) return null
+    if ((this.wait -= dt * (habits?.tempo ?? 1)) > 0) return null
     this.wait = rules.idleEvery + this.random() * rules.idleMore
+    const moves = habits?.moves
     let all = 0
-    for (const [name, weight] of GESTURES) if (name !== this.last && has(name)) all += weight(around)
+    for (const [name, weight] of WEIGHTS) if (name !== this.last && has(name)) all += weight(around) * (moves?.[name] ?? 1)
     let at = this.random() * all
-    for (const [name, weight] of GESTURES) {
+    for (const [name, weight] of WEIGHTS) {
       if (name === this.last || !has(name)) continue
-      if ((at -= weight(around)) >= 0) continue
+      if ((at -= weight(around) * (moves?.[name] ?? 1)) >= 0) continue
       this.last = this.doing = name
       return name
     }

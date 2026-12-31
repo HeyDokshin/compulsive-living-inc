@@ -10,6 +10,8 @@ export const tradeSchema = z
     /** What the mentor does at the work end of the aisle, and the tool (a rig with a `work` part) it is done on. */
     craft: z.enum(['throw', 'weave', 'plait']),
     tool: id,
+    /** What the mentor does more or less than others with nothing to do. */
+    habits: z.object({ tempo: z.number().min(0).max(2).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
     /** What gives the room its own outline: big pieces on the floor by the back wall. `x`, `z` — where the
      * middle stands (cells of the room), `turn` — degrees, `cells` — the cells nobody walks through. */
     scene: z

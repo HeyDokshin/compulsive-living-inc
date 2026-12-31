@@ -17,6 +17,7 @@ export function defineRegistries(api: PluginApi) {
       schedule: z.array(z.tuple([z.number(), z.number(), z.string()])).default([]),
       moods: z.record(z.string(), z.number().min(0)).default({}),
       wardrobe: z.array(z.string()).default([]),
+      habits: z.object({ tempo: z.number().min(0).max(2).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
     }),
   )
   const outfits = api.createRegistry<OutfitDef>(

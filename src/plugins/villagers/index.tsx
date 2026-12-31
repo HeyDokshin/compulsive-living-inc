@@ -157,6 +157,11 @@ export default definePlugin({
       resident,
       npcOf,
     })
+    // each fidgets as their character does, whoever they are here: a neighbour or a tourist
+    api.events.on('entity:spawned', ({ entity: e }) => {
+      const who = e.villager ?? e.tourist
+      if (who) api.services.get('characters:pose').habits(e, personalities.get(defs.get(who.id)?.personality ?? '')?.habits ?? null)
+    })
     // their homes inside: a visit while they are in
     const visits = setupHomes(api, {
       defs,
