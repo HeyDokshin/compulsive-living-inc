@@ -54,6 +54,8 @@ export function setMentor(api: PluginApi, trade: Trade, floor: number, cfg: Sett
   const right = freshSpot()
   /** Seconds since the hands began to leave the tool: until they are off it one stands as one stood. */
   let off = Infinity
+  /** The face is turned to whoever is near. */
+  let looks = false
   const work = { x: 0, y: floor + CRAFTS[kind].workAt - EYES, z: 0 }
 
   /** Where that hand is to be, from the mentor's own frame at the tool into the room. */
@@ -87,6 +89,15 @@ export function setMentor(api: PluginApi, trade: Trade, floor: number, cfg: Sett
   /** Far enough from the tool to turn about without an arm in it. */
   const clear = () => tool.position.x - obj.position.x > CRAFTS[kind].at + keeper.stepBack - 0.01
 
+  /** The eyes and the head to who is near, also from the side; in a talk they are its scene's to turn. */
+  const face = (at: boolean) => {
+    const told = !!api.services.find('cutscene:talk')?.with(obj)
+    const to = at && !told
+    if (to === looks) return
+    looks = to
+    if (!told) api.services.find('faces:control')?.look(obj, to ? (api.entities.player() ?? null) : null)
+  }
+
   return {
     obj,
     tool,
@@ -113,6 +124,7 @@ export function setMentor(api: PluginApi, trade: Trade, floor: number, cfg: Sett
         moves.hands(on ? left : null, on ? right : null)
         moves.gaze(near ?? (on ? work : null))
       }
+      face(!!near && !talking)
       who.update(dt, talking, on)
     },
     remove() {

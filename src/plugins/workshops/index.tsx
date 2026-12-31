@@ -66,7 +66,7 @@ export default definePlugin({
   version: '1.0.0',
   description: 'Мастерские острова',
   dependsOn: ['crafting', 'economy', 'rooms', 'museum'],
-  optionalDependsOn: ['phone', 'patterns', 'cutscene', 'characters'],
+  optionalDependsOn: ['phone', 'patterns', 'cutscene', 'characters', 'faces'],
   setup(api) {
     const cfg = api.config.define(config)
     const trades = api.createRegistry<Trade>('workshops:trades', tradeSchema)

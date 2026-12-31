@@ -43,12 +43,16 @@ function workshop(file = true) {
     ui: { ...(g.api.ui as object), openId: signal<string | null>(null) },
     systems: { add: ({ run }: { run: typeof tick }) => (tick = run) },
     onDispose: vi.fn(),
+    world: { setBlock: vi.fn() },
     render: {
       three: THREE,
       add: (o: THREE.Object3D) => (scene.add(o), o),
       models: { voxel: () => new THREE.Group(), rig, skinned: (o: THREE.Object3D) => (file && o.userData.who ? anim : null) },
     },
   })
+  /** Whom the face is turned to: by the mentor's own doing, and by the scene of a talk. */
+  const face = { at: null as unknown, scene: false }
+  g.services['faces:control'] = { look: (_: unknown, at: unknown) => (face.at = at) }
   g.services['rooms:kit'] = { build: () => ({ dispose: vi.fn() }) }
   let page: string | null = null
   installRooms(g.api as unknown as PluginApi, signal(albumSchema.parse({})), vi.fn(), () => page, config.parse({}))
@@ -60,7 +64,7 @@ function workshop(file = true) {
   go(kiln.id)
   const obj = (id: string) => scene.getObjectByName(id)!
   return {
-    ...{ g, said, player, go, scene, obj },
+    ...{ g, said, face, player, go, scene, obj },
     talk: (trade: string | null) => (page = trade),
     pass(seconds: number) {
       for (let i = 0; i < Math.round(seconds * 60); i++) tick({ dt: 1 / 60 })
@@ -103,6 +107,28 @@ it('someone near is looked at, and the work goes on', () => {
   w.pass(40)
   expect(w.obj(kiln.mentor).position.x).toBe(109.5)
   expect(w.said.hands).not.toContain(null)
+})
+
+it('the face is turned to who is near, also at a right angle to the work; in a talk that is for its scene to do', () => {
+  w.g.services['cutscene:talk'] = { with: () => w.face.scene, cheat: (yaw: number) => yaw }
+  expect(w.face.at).toBeNull()
+  comeNear()
+  w.pass(1 / 60)
+  expect(w.face.at).toBe(w.player)
+  // the scene turns them to each other, and lets go of them when it ends: a frame before the window is gone, or after
+  w.talk(kiln.id)
+  Object.assign(w.face, { scene: true, at: 'scene' })
+  w.pass(1)
+  expect(w.face.at).toBe('scene')
+  w.talk(null)
+  w.pass(1 / 60)
+  expect(w.face.at).toBe('scene')
+  Object.assign(w.face, { scene: false, at: null })
+  w.pass(1 / 60)
+  expect(w.face.at).toBe(w.player)
+  Object.assign(w.player.transform!, { x: 108.5, z: 113.5 })
+  w.pass(1 / 60)
+  expect(w.face.at).toBeNull()
 })
 
 it('in a talk they let go of the tool, step back from it and turn to the player; after it they are at work again', () => {
