@@ -26,20 +26,23 @@ export function Pick(props: { picture: ComponentChildren; name: string; taken: b
   )
 }
 
-/** Dabs of colour in a row; `value` is the one taken. */
+/** Dabs of colour in a row; `value` is the one taken. `lead`: what stands before them. */
 export function Dabs({
   label,
   colors,
   value,
+  lead,
   onTake,
 }: {
   label: string
   colors: ReadonlyArray<{ color: string; name: string }>
   value?: string
+  lead?: ComponentChildren
   onTake: (color: string) => void
 }) {
   return (
     <div class="cl-dabs" role="group" aria-label={label}>
+      {lead}
       {colors.map(({ color, name }) => (
         <button
           key={color}
