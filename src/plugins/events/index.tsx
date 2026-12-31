@@ -34,7 +34,7 @@ export interface EventDef extends RegistryEntry, When {
 export interface GuestDef extends RegistryEntry {
   name: string
   animal: string
-  /** A skinned body (id in `models`); the head, the parts and the colours are then what is shown without it. */
+  /** A skinned body (id in `models`); the head and the parts are then what is shown without it, the colours are not used. */
   skin?: string
   head: string
   /** Other parts of the body that are their own (a tail, flippers): slot of the rig → model. */
@@ -220,9 +220,9 @@ export default definePlugin({
       const model: NonNullable<Entity['model']> = {
         shape: 'rig',
         ref: 'core:chibi',
-        palette: g.colors,
         parts: { ...g.parts, head: g.head },
-        ...(g.skin ? { skin: g.skin } : {}),
+        // (the colours are the voxel figure's: they would dye a skinned body, which has its own)
+        ...(g.skin ? { skin: g.skin } : { palette: g.colors }),
         size: [1, 1, 1],
         color: '#fff',
         anchor: 'bottom',

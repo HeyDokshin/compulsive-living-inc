@@ -1,5 +1,5 @@
 // Visitors who come for calendar events. Same look as villagers: a skinned body (`skin`), or a head on the chibi rig and
-// colors (with a `skin`: what is shown without it).
+// colors (with a `skin`: what is shown without it; the colors never dye the skinned body).
 // `habits`: what they do more or less than others with nothing to do (as for villagers.personalities).
 // A line may start with a face tag ([joy], [worried], [thinking]…): the speaker's face shows it, players never see it.
 {
