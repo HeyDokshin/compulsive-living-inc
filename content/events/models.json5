@@ -83,6 +83,30 @@
       { bone: 'spine005', from: [0.43, 1.42, -0.05], to: [0.5, 1.46, -0.06], size: [0.06, 0.09, 0.1], mirror: true, freq: 5, most: 7, twitch: { deg: 5, every: 10 } },
     ],
   } },
+  // Koritsa (content/events/models/*.glb, made by tools/models/fit_character.mjs): her antlers go over the measure of height.
+  { id: 'events:koritsa', skinned: {
+    eyes: { left: [0.16, 1.266], right: [-0.16, 1.266], size: [0.038, 0.05], front: 0.1, color: '#140c0b', lid: '#a9754f', drawn: true },
+    mouth: { at: [0, 1.036], wide: 0.075 },
+    surfaces: [
+      { color: '#9d6944', is: 'fur', from: 0.98 }, { color: '#875531', is: 'fur', from: 0.98 }, { color: '#c1916d', is: 'fur', from: 0.98, to: 1.45 }, { color: '#b47e5a', is: 'fur', from: 0.98, to: 1.5 }, { color: '#d3745e', is: 'fur', from: 1.1, to: 1.25 },
+      { color: '#593425', is: 'fur', from: 1, to: 1.2 },
+      { color: '#e5cc96', is: 'leather', from: 1.42 }, { color: '#da534b', is: 'gloss', from: 1.41, within: 0.26 }, { color: '#5d7835', is: 'cloth', from: 1.37, within: 0.3 },
+      { color: '#e3d9c9', is: 'cloth', from: 0.41, to: 1, within: 0.46 }, { color: '#aa4e3b', is: 'cloth', from: 0.31, to: 1, within: 0.34 }, { color: '#c98f7c', is: 'cloth', from: 0.31, to: 1, within: 0.44 },
+      // (where the red runs into the shirt at the seams of the picture, and where the shirt runs into the fur in its sleeve)
+      { color: '#b06a58', is: 'cloth', from: 0.31, to: 0.99, within: 0.44 }, { color: '#a48c76', is: 'cloth', from: 0.74, to: 0.99, within: 0.47 },
+      { color: '#7c532e', is: 'leather', from: 0.83, to: 0.885, within: 0.17 }, { color: '#875531', is: 'fur', from: 0.86, to: 1, within: 0.17 }, { color: '#a97350', is: 'fur', from: 0.93, to: 1.05, within: 0.22 },
+      // (the palms are furry up to the fingers, which are bare as hooves are)
+      { color: '#955f3c', is: 'fur', from: 0.76, to: 1 }, { color: '#543421', is: 'fur', from: 0.76, to: 0.97, within: 0.68 }, { color: '#543421', is: 'leather', from: 0.76, to: 0.97 },
+      { color: '#9f6b48', is: 'fur', from: 0.44, to: 0.65, within: 0.14 }, { color: '#b07a56', is: 'fur', from: 0.44, to: 0.65, within: 0.07 }, { color: '#c39779', is: 'cloth', from: 0.41, to: 0.49, within: 0.25 },
+      { color: '#4e3425', is: 'cloth', from: 0.13, to: 0.6 }, { color: '#7b5d4a', is: 'cloth', from: 0.125, to: 0.21 },
+      { color: '#532f19', is: 'leather', to: 0.135 }, { color: '#403127', is: 'leather', to: 0.04 },
+    ],
+    height: 1.8, wide: { side: 0.39, front: 0.37 }, light: 'events:koritsa_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+    soft: [
+      { bone: 'spine005', from: [0.3, 1.41, -0.1], to: [0.55, 1.44, -0.16], size: [0.1, 0.1, 0.12], mirror: true, freq: 4, most: 9 },
+      { bone: 'spine', from: [0, 0.54, -0.26], to: [0, 0.55, -0.39], size: [0.12, 0.12, 0.06], freq: 3, most: 12 },
+    ],
+  } },
   // Bruno, a badger who walks from island to island: a long pale snout, two dark stripes through the eyes, white-tipped ears
   {
     id: 'events:head_badger',

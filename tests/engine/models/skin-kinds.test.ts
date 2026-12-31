@@ -155,6 +155,25 @@ it("Mira's badge, glasses and magnifier are gold, her cardigan is wool to the sa
     expect(find(r, g, b, y, x, z), `${r}, ${g}, ${b} at ${y}, ${x}, ${z}`).toBe(kind)
 })
 
+it("Koritsa's apron and shirt are cloth where their colours run together at the seams, her neck, arms and tail are fur", () => {
+  const koritsa = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/events/models.json5').find((m) => m.id === 'events:koritsa')!
+  const find = kindFinder(koritsa.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, kind] of [
+    [186, 113, 96, 0.784, -0.361, CLOTH],
+    [202, 145, 129, 0.975, 0.372, CLOTH],
+    [175, 106, 87, 0.558, -0.104, CLOTH],
+    [165, 139, 118, 0.853, -0.431, CLOTH],
+    [164, 113, 78, 0.996, -0.179, FUR],
+    [161, 108, 71, 0.948, -0.493, FUR],
+    [175, 122, 83, 0.487, -0.048, FUR],
+    [81, 52, 34, 0.887, -0.776, LEATHER],
+    [218, 83, 75, 1.45, 0.2, GLOSS],
+    [229, 204, 150, 1.7, 0.4, LEATHER],
+  ] as const)
+    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+})
+
 it('without a picture every vertex still has its two sets of weights, empty', () => {
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))

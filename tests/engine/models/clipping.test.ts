@@ -248,6 +248,15 @@ describe('the head', () => {
    * though it is not: rays cast from its corners in the clap and the blow (the only two moves above `BRUSH`) found none in his skin.
    */
   const STAR = 0.15
+  /**
+   * Plyos's straw brim is as wide as his slice is high: a hand raised beside his cheek, under it, counts as inside. How much
+   * depends on how he sways just then: up to 0.09 over six seeds, and in the pictures it passes clear of hat and head.
+   */
+  const BRIM = 0.1
+  const wide = (id: string, move: string) => {
+    if (id === 'events:bruno' && (move === 'clap' || move === 'chop')) return STAR
+    return id === 'events:plyos' && (move === 'wave' || move === 'clap' || move === 'swing') ? BRIM : null
+  }
 
   it('is passed by the hands and what is in them in every move that raises them', () => {
     const found: [string, number][] = []
@@ -265,6 +274,8 @@ describe('the head', () => {
         // (only the player goes up ladders)
         if (move === 'climb' && !a.id.startsWith('player:')) continue
         const tool = id && new Tool(a, id)
+        const own = wide(a.id, move)
+        const say = (who: string, deep: number, most: number | null) => (most === null ? void found.push([who, deep]) : expect(deep, who).toBeLessThan(most))
         a.anim.gait(0)
         a.play(0.6)
         a.anim.once(move)
@@ -275,12 +286,8 @@ describe('the head', () => {
           else a.play(1 / 60)
           if (i % 2) continue
           const head = headOf(a)
-          for (const side of ['R', 'L'] as const) {
-            const [who, deep] = [`${a.id}: ${move}, hand ${side} at ${(i / 60).toFixed(2)}`, deepIn(head, handOf(a, side))]
-            if (a.id === 'events:bruno' && (move === 'clap' || move === 'chop')) expect(deep, who).toBeLessThan(STAR)
-            else found.push([who, deep])
-          }
-          if (tool) found.push([`${a.id}: ${move}, ${id} at ${(i / 60).toFixed(2)}`, deepIn(head, tool.points())])
+          for (const side of ['R', 'L'] as const) say(`${a.id}: ${move}, hand ${side} at ${(i / 60).toFixed(2)}`, deepIn(head, handOf(a, side)), own)
+          if (tool) say(`${a.id}: ${move}, ${id} at ${(i / 60).toFixed(2)}`, deepIn(head, tool.points()), own === BRIM ? own : null)
         }
         tool?.thing.removeFromParent()
         a.play(0.4)
