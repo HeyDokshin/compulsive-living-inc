@@ -21,6 +21,11 @@
       { color: '#3e3432', is: 'cloth', from: 0.26, to: 0.46, within: 0.32 },
       { color: '#2a2a28', is: 'leather', to: 0.23 }, { color: '#3b3a3b', is: 'leather', to: 0.23 }, { color: '#494542', is: 'leather', to: 0.23 },
     ],
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.13, 0.01], scale: [0.13, 0.112, 0.13], turn: [8, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.93, 0.027], scale: [0.1, 0.1, 0.142] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.6, -0.02], scale: [0.089, 0.089, 0.089] },
+    ],
     height: 1.47, wide: { side: 0.4, front: 0.3 }, light: 'workshops:iya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3, shift: 0.03 },
     soft: [
       { bone: 'spine005', from: [0.41, 1.68, -0.04], to: [0.47, 1.76, -0.04], size: [0.07, 0.1, 0.1], mirror: true, freq: 5, most: 7, twitch: { deg: 5, every: 10 } },
@@ -50,6 +55,15 @@
       { color: '#dca659', is: 'cloth', from: 0.15, to: 1, within: 0.37 }, { color: '#47737f', is: 'cloth', from: 0.15, to: 1, within: 0.37 }, { color: '#877378', is: 'cloth', from: 0.15, to: 0.9, within: 0.37 },
       { color: '#8a2447', is: 'leather', to: 0.15 }, { color: '#702d44', is: 'leather', to: 0.15 }, { color: '#4b3530', is: 'leather', to: 0.2 },
     ],
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.07, 0], scale: [0.125, 0.112, 0.12], turn: [8, 0, 0] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.64, 0.01], scale: [0.117, 0.11, 0.115], turn: [-6, 0, 0] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.361, 0.35], scale: [0.08, 0.08, 0.08] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.07, 0], scale: [0.125, 0.112, 0.12], turn: [8, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.87, 0.07], scale: [0.1, 0.1, 0.121] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.36, 0.06], scale: [0.088, 0.088, 0.088] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.07, 0], scale: [0.125, 0.112, 0.12] },
+    ],
     height: 1.55, wide: { side: 0.42, front: 0.28 }, light: 'workshops:runa_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { bounce: 0.035 },
     soft: [
       { bone: 'spine005', from: [0.42, 1.48, 0.05], to: [0.61, 1.4, 0.07], size: [0.1, 0.12, 0.12], mirror: true, freq: 4, most: 14, twitch: { deg: 10, every: 8 } },
@@ -71,6 +85,15 @@
       { color: '#ba8e67', is: 'cloth', from: 0.36, to: 1.02, within: 0.45 }, { color: '#6a492d', is: 'leather', from: 0.78, to: 1, within: 0.24 },
       { color: '#765337', is: 'cloth', from: 0.13, to: 0.76, within: 0.42 }, { color: '#53321f', is: 'cloth', from: 0.13, to: 0.23, within: 0.42 },
       { color: '#54321e', is: 'leather', to: 0.74 }, { color: '#4d2f1c', is: 'leather', to: 0.13 }, { color: '#3b3126', is: 'leather', to: 0.05 },
+    ],
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.1, 0.2], scale: [0.135, 0.112, 0.14], turn: [8, 0, 0] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.66, 0.16], scale: [0.1, 0.1, 0.088], turn: [-6, 0, 0] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.446, 0.509], scale: [0.0845, 0.0845, 0.0845] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.1, 0.2], scale: [0.135, 0.112, 0.14], turn: [8, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.9, 0.232], scale: [0.115, 0.1, 0.173] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.6, 0.14], scale: [0.082, 0.082, 0.082] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.1, 0.2], scale: [0.135, 0.112, 0.14] },
     ],
     height: 1.6, wide: { side: 0.45, front: 0.4 }, light: 'workshops:lukyan_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3 },
     soft: [

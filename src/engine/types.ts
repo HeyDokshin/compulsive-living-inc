@@ -57,7 +57,7 @@ export const ModelSchema = z.object({
   parts: z.record(z.string(), z.string()).optional(),
   /** Rig only: draw this skinned glTF character (a `models` entry with `skinned`) instead of the rig's parts. */
   skin: z.string().optional(),
-  /** What a skinned character wears over its body: a model by slot (`wrap`, `hat`, `glasses`, `neck`, `bag`), where its model has a place for it; coloured by `palette` (`k`, `H`, `G`, `N`, `B`). */
+  /** What a skinned character wears over its body: a model by slot (the slots and the letters of `palette` that colour them: `WEAR` in models/defs.ts), where its model has a place for it. */
   wear: z.record(z.string(), z.string()).optional(),
   /** Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…). */
   face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),

@@ -21,6 +21,8 @@
         { slot: 'glasses', bone: 'spine005', at: [0.007, 1.3, 0.335], scale: [0.074, 0.074, 0.074] },
         { slot: 'neck', bone: 'spine003', at: [0, 1.07, 0.015], scale: [0.128, 0.112, 0.13], turn: [8, 0, 0] },
         { slot: 'bag', bone: 'spine003', at: [0, 0.88, 0.01], scale: [0.107, 0.11, 0.128] },
+        { slot: 'ears', bone: 'spine005', at: [0, 1.25, 0.03], scale: [0.07, 0.07, 0.07] },
+        { slot: 'back', bone: 'spine003', at: [0, 1.07, 0.015], scale: [0.128, 0.112, 0.13] },
       ],
       height: 1.4, wide: { side: 0.35, front: 0.31 },
       // low graphics: the same boy in ~7 k triangles and 512² textures
@@ -326,6 +328,8 @@
       { slot: 'glasses', bone: 'spine005', at: [0, 1.236, 0.26], scale: [0.059, 0.059, 0.059] },
       { slot: 'neck', bone: 'spine003', at: [0, 1.035, 0.02], scale: [0.108, 0.11, 0.1], turn: [12, 0, 0] },
       { slot: 'bag', bone: 'spine003', at: [0, 0.88, 0], scale: [0.1, 0.11, 0.105] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.2, 0.02], scale: [0.066, 0.066, 0.066] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.035, 0.02], scale: [0.11, 0.11, 0.105] },
     ],
     runPace: 1.375, height: 1.45, wide: { side: 0.39, front: 0.26 }, light: 'player:maggie_light', clipsFrom: 'player:boy',
       soft: [
@@ -349,6 +353,8 @@
       { slot: 'glasses', bone: 'spine005', at: [0, 1.401, 0.3], scale: [0.062, 0.062, 0.062] },
       { slot: 'neck', bone: 'spine003', at: [0, 1.08, 0.05], scale: [0.115, 0.112, 0.095], turn: [12, 0, 0] },
       { slot: 'bag', bone: 'spine003', at: [0, 0.88, -0.03], scale: [0.1, 0.11, 0.14] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.33, 0.01], scale: [0.07, 0.07, 0.07] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.08, 0.05], scale: [0.12, 0.112, 0.11] },
     ],
     runPace: 1.375, height: 1.48, wide: { side: 0.41, front: 0.28 }, light: 'player:sailor_light', clipsFrom: 'player:boy',
       soft: [
@@ -372,6 +378,8 @@
       { slot: 'hat', bone: 'spine005', at: [0, 1.58, -0.01], scale: [0.097, 0.123, 0.092], turn: [-6, 0, 0] },
       { slot: 'neck', bone: 'spine003', at: [0, 1.09, 0.04], scale: [0.105, 0.112, 0.1], turn: [12, 0, 0] },
       { slot: 'bag', bone: 'spine003', at: [0, 0.88, 0.05], scale: [0.1, 0.11, 0.108] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.32, 0], scale: [0.067, 0.067, 0.067] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.09, 0.04], scale: [0.11, 0.112, 0.105] },
     ],
     runPace: 1.375, height: 1.46, wide: { side: 0.41, front: 0.28 }, light: 'player:professor_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
       soft: [
@@ -392,6 +400,8 @@
       { slot: 'hat', bone: 'spine005', at: [0, 1.53, 0.01], scale: [0.09, 0.1, 0.09], turn: [-6, 0, 0] },
       { slot: 'glasses', bone: 'spine005', at: [0, 1.3085, 0.285], scale: [0.0595, 0.0595, 0.0595] },
       { slot: 'bag', bone: 'spine003', at: [0, 0.88, 0.05], scale: [0.095, 0.11, 0.108] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.24, -0.01], scale: [0.065, 0.065, 0.065] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.05, 0.03], scale: [0.11, 0.11, 0.105] },
     ],
     runPace: 1.375, height: 1.42, wide: { side: 0.34, front: 0.27 }, light: 'player:curly_light', clipsFrom: 'player:boy',
       soft: [
