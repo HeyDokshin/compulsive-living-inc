@@ -40,7 +40,7 @@ const ENGINE_COMPONENTS: Array<Omit<ComponentDef, 'owner' | 'version'> & { versi
   { name: 'prefab', persistent: true },
   { name: 'name', persistent: true },
   { name: 'transform', schema: TransformSchema, persistent: true },
-  { name: 'model', schema: ModelSchema, persistent: true, version: 3, migrations: MODEL_MIGRATIONS },
+  { name: 'model', schema: ModelSchema, persistent: true, version: 4, migrations: MODEL_MIGRATIONS },
   { name: 'view', persistent: false },
   { name: 'silhouette', schema: SilhouetteSchema, persistent: true },
   { name: 'blobShadow', schema: BlobShadowSchema, persistent: true },

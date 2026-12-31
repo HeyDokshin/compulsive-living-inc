@@ -3,7 +3,7 @@
  * (tested in tests/engine/models/model-geometry.test.ts).
  */
 import type { LeafColors } from './leafMaterial'
-import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, SRGBColorSpace, type Object3D, type Texture } from 'three'
+import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, SRGBColorSpace, type Texture } from 'three'
 import type { ModelDef } from './defs'
 import type { ModelLamp, ModelSpot } from './modelTypes'
 import { surfaceFor, type FlatPicture } from './thingMesh'
@@ -23,13 +23,6 @@ function leafFill(palette?: Record<string, string>): number {
 export const smoothstep = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / Math.max(1e-6, b - a)))
   return t * t * (3 - 2 * t)
-}
-
-/** Still part of a scene (not removed with its entity)? */
-export function inScene(o: Object3D): boolean {
-  let p: Object3D | null = o
-  while (p.parent) p = p.parent
-  return (p as { isScene?: boolean }).isScene === true
 }
 
 /** Palette overrides are keyed by the model's palette characters (e.g. recolor the shirt `t`). */
@@ -181,18 +174,6 @@ export function fabricWeights(colorIndex: ArrayLike<number>, palette: ModelDef['
     if (slot >= 0) w[i * 3 + slot] = 1
   }
   return w
-}
-
-/** The triangles (as an index) with fur on at least one corner. */
-export function furTriangles(index: ArrayLike<number>, fur: ArrayLike<number>): number[] {
-  const idx: number[] = []
-  for (let t = 0; t < index.length; t += 3) {
-    const a = index[t]!
-    const b = index[t + 1]!
-    const c = index[t + 2]!
-    if (fur[a]! + fur[b]! + fur[c]! > 0) idx.push(a, b, c)
-  }
-  return idx
 }
 
 /** The lamps on a model (`lights` in its def), in blocks from where it stands. */

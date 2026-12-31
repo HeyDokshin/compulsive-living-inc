@@ -35,14 +35,10 @@ export interface EventDef extends RegistryEntry, When {
 export interface GuestDef extends RegistryEntry {
   name: string
   animal: string
-  /** A skinned body (id in `models`); the head and the parts are then what is shown without it, the colours are not used. */
-  skin?: string
-  head: string
-  /** Other parts of the body that are their own (a tail, flippers): slot of the rig → model. */
-  parts?: Record<string, string>
+  /** The character model they are drawn by (id in `models`). */
+  skin: string
   voice: number
   speed: number
-  colors: Record<string, string>
   lines: Record<string, string[]>
   /** What they do more or less than others with nothing to do. */
   habits?: Habits
@@ -144,12 +140,9 @@ export default definePlugin({
         id: z.string(),
         name: z.string(),
         animal: z.string(),
-        skin: z.string().optional(),
-        head: z.string(),
-        parts: z.record(z.string(), z.string()).optional(),
+        skin: z.string(),
         voice: z.number().default(320),
         speed: z.number().default(0.028),
-        colors: z.record(z.string(), z.string()).default({}),
         lines: z.record(z.string(), z.array(z.string())).default({}),
         habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
       }),
@@ -221,11 +214,8 @@ export default definePlugin({
       if (!at) return
       const { x, z } = at
       const model: NonNullable<Entity['model']> = {
-        shape: 'rig',
-        ref: 'core:chibi',
-        parts: { ...g.parts, head: g.head },
-        // (the colours are the voxel figure's: they would dye a skinned body, which has its own)
-        ...(g.skin ? { skin: g.skin } : { palette: g.colors }),
+        shape: 'skinned',
+        ref: g.skin,
         size: [1, 1, 1],
         color: '#fff',
         anchor: 'bottom',

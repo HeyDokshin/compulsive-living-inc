@@ -7,10 +7,9 @@
       name: 'Игрок',
       transform: { x: 0, y: 0, z: 0 },
       model: {
-        shape: 'rig',
-        ref: 'core:chibi',
-        // drawn as this skinned character, in the colours of its file (the atelier gives others)
-        skin: 'player:boy',
+        // (in the colours of its file: the atelier gives others)
+        shape: 'skinned',
+        ref: 'player:boy',
       },
       silhouette: { color: '#fff6fb', opacity: 0.5 },
       blobShadow: { radius: 0.38, opacity: 0.34 },

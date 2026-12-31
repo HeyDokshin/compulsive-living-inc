@@ -164,11 +164,6 @@ export class SkinnedLibrary {
     blending.windWave = uGust.value
   }
 
-  /** Does this id name a skinned model? */
-  has(id: string): boolean {
-    return !!this.models.get(id)?.skinned
-  }
-
   /** Everyone's eyes and mouth, for the plugin that plays them. */
   eachEyes(fn: (slot: EyeSlot) => void): void {
     for (const s of this.eyes) {
@@ -500,11 +495,8 @@ const sized = (t: Template, size: number): Template =>
 /** A skinned mesh among a view's meshes? (silhouettes must follow its skeleton) */
 export const isSkinned = (m: Mesh): m is SkinnedMesh => (m as SkinnedMesh).isSkinnedMesh === true
 
-/** The `scale` at which a skinned character is as tall as its model says. */
-const OWN_SCALE = 1 / 12
-
 /** What an entity's model says of its own height and lashes. */
 export const ownBuild = (spec: { scale?: number; face?: Record<string, unknown> }) => ({
-  size: spec.scale === undefined ? undefined : spec.scale / OWN_SCALE,
+  size: spec.scale,
   lashes: typeof spec.face?.lashes === 'number' ? spec.face.lashes : undefined,
 })

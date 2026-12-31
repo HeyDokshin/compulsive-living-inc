@@ -374,13 +374,13 @@ export const renderConfig = z
         indoor: z.number().min(0).max(4).default(0.9).meta({ step: 0.05 }),
       })
       .prefault({}),
-    /** Round, plush characters: smooth parts, fur and hair, drawn faces. */
+    /** Characters, and how soft things are drawn. */
     characters: z
       .object({
+        /** Plants, wings and things made of soft shapes are drawn as they are meant, not as plain voxels. */
         round: z.boolean().default(true),
         fur: z.boolean().default(true),
-        faces: z.boolean().default(true),
-        /** Weave of clothes close up (knit, denim…): procedural materials on characters. */
+        /** Generated surfaces of things (knit, linen, grain): procedural materials over their colours. */
         fabric: z.boolean().default(true),
         /** Skinned characters drawn from their lighter files (`skinned.light`), where they have one. */
         light: z.boolean().default(false),
@@ -410,10 +410,10 @@ export const renderConfig = z
         turn: z.number().min(0).max(1).default(0.1).meta({ label: 'turning (s)', step: 0.01 }),
         /** Fur shells close up (more = denser, softer fur; costs drawing time). */
         maxShells: z.number().int().min(2).max(32).default(14).meta({ label: 'fur shells', step: 1 }),
-        /** Fur appears from this many screen pixels per voxel… */
-        furFrom: z.number().min(0.5).max(20).default(1.8).meta({ label: 'fur from (px/voxel)', step: 0.1 }),
-        /** …and is fully grown at this many. */
-        furFull: z.number().min(0.5).max(40).default(4.8).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
+        /** The weave of cloth appears from this many screen pixels per voxel… */
+        weaveFrom: z.number().min(0.5).max(20).default(1.8).meta({ label: 'weave from (px/voxel)', step: 0.1 }),
+        /** …and is all there at this many. */
+        weaveFull: z.number().min(0.5).max(40).default(4.8).meta({ label: 'weave full (px/voxel)', step: 0.1 }),
         /** Skinned animals' fur: this share of the shells above, from so many screen pixels per voxel, all grown at so many. */
         skinShells: z.number().min(0).max(1).default(0.36).meta({ label: 'animals: shells', step: 0.05 }),
         skinFurFrom: z.number().min(1).max(60).default(12.5).meta({ label: 'animals: fur from (px/voxel)', step: 0.5 }),

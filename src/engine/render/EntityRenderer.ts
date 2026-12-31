@@ -1,10 +1,9 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { FinishMaterials } from '../models/finishMaterial'
-import { BoxGeometry, Group, type InstancedMesh, Mesh, MeshLambertMaterial, type Object3D, type Scene } from 'three'
+import { BoxGeometry, Group, Mesh, MeshLambertMaterial, type Object3D, type Scene } from 'three'
 import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
 import { disposeView } from './disposeView'
-import { setFurBudget } from './furLod'
 import { countNodes, Ghosts } from './ghost'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
@@ -16,7 +15,7 @@ import { makeBlobTexture } from './blobTexture'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
 import { PartTurns } from './PartTurns'
-import { isFarCharacter, lodFurShells, lodReach, TREE_LOD_DISTANCE } from './lod'
+import { isFarCharacter, lodReach, TREE_LOD_DISTANCE } from './lod'
 import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
@@ -216,7 +215,7 @@ export class EntityRenderer {
   private readonly waiting = new Group()
 
   private batched(spec: ModelSpec): boolean {
-    return spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
+    return !!spec.instanced && !!spec.ref && (spec.shape === 'rig' || (spec.shape === 'voxel' && !this.library.needsDepthSort(spec.ref)))
   }
 
   render(ctx: TickContext): void {
@@ -226,7 +225,6 @@ export class EntityRenderer {
     this.posing = false
     const motion = this.motion
     const off = this.offsets
-    const maxFur = this.library.currentFurShells
     const rich = lodReach(this.lodDistance, this.pointsPerBlock, this.lodPoints.none, this.lodPoints.full)
     this.batches.begin()
     this.blobs.begin()
@@ -329,19 +327,6 @@ export class EntityRenderer {
         }
       } else if (view) this.turns.apply(e, view)
       if (!batched && view && tilt) view.getObjectByName(tilt.part ?? '')?.rotation.set(tilt.x, 0, tilt.z)
-      // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
-      if (view && view.userData.rig) {
-        let shells = view.userData.furShells as InstancedMesh[] | undefined
-        if (!shells) {
-          shells = []
-          view.traverse((o) => {
-            if (o.userData.fur) shells!.push(o as InstancedMesh)
-          })
-          view.userData.furShells = shells
-        }
-        const want = lodFurShells(maxFur, dist)
-        for (const m of shells) setFurBudget(m, want)
-      }
       if (view && e.silhouette) this.ghosts.frame(view, e.silhouette, y, (this.frame + (e.uid ?? 0)) % 15 === 0)
       if (e.blobShadow) this.shadeUnder(e.blobShadow, anim, x, y, z, yBase)
     }
@@ -514,8 +499,9 @@ export class EntityRenderer {
 
   create(spec: ModelSpec, turned?: readonly string[]): Object3D {
     if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true, turned })
-    if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
-      return this.library.skinned.create(spec.skin, {
+    // (till its file is there, or for good if there is none, a character is an empty view over its soft shadow)
+    if (spec.shape === 'skinned') {
+      return this.library.skinned.create(spec.ref ?? '', {
         dye: spec,
         ...ownBuild(spec),
         part: (slot) => {

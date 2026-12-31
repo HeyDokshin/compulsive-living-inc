@@ -6,7 +6,6 @@ import {
   fabricIds,
   fabricWeights,
   flatGeometry,
-  furTriangles,
   lampsFor,
   leafColors,
   leafKey,
@@ -89,11 +88,6 @@ describe('the surface a model gets', () => {
 })
 
 describe('parts of a geometry picked by what is painted', () => {
-  it('keeps the triangles with fur on a corner', () => {
-    expect(furTriangles([0, 1, 2, 2, 3, 4, 4, 5, 0], [0, 0, 0, 0.5, 0, 0])).toEqual([2, 3, 4])
-    expect(furTriangles([0, 1, 2], [0, 0, 0])).toEqual([])
-  })
-
   it('makes glow weights only where something glows', () => {
     const lit = def({ glow: { b: 0.8 } })
     const geo = toGeometry(

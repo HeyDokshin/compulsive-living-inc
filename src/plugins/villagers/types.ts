@@ -16,7 +16,7 @@ export interface PersonalityDef extends RegistryEntry {
   schedule: Array<[number, number, string]>
   /** Moods they wake up in (`villagers:moods` → how often). */
   moods: Record<string, number>
-  /** Outfits they put on now and then besides their own. */
+  /** Outfits they put on now and then (`villagers:outfits`). */
   wardrobe: string[]
   /** What they do more or less than others with nothing to do. */
   habits?: Habits
@@ -64,8 +64,10 @@ export interface Fancy {
 
 export interface OutfitDef extends RegistryEntry {
   name: string
-  parts: Record<string, string>
+  /** The scarf put on over their model (a model id), and its colours (`k`, `c`). */
+  wrap?: string
   colors: Record<string, string>
+  /** What they carry in it, for those who have a model of their own for this outfit (`skins`). */
   prop?: string
 }
 
@@ -73,15 +75,10 @@ export interface VillagerDef extends RegistryEntry {
   name: string
   she: boolean
   animal: string
-  head: string
   /** How tall they are beside their model's own height (1). */
   scale?: number
-  /** Default modular outfit id (`villagers:outfits`). */
-  outfit?: string
-  /** Innate species body parts (tail, quills, paws, talons, wings, chest fur). */
-  anatomy?: Record<string, string>
   /** The character model they are drawn by. */
-  skin?: string
+  skin: string
   /** The dye channel of the scarf their model has on: on a day with a scarf it is dyed, and nothing is put over it. */
   scarf?: string
   /** Things of their own over the model, on in any outfit: a model by slot (`WEAR`); each is coloured by its slot's letter in `colors`. */
@@ -92,7 +89,7 @@ export interface VillagerDef extends RegistryEntry {
   skins?: Record<string, string>
   /** Where they come from and what they're like, in a few sentences (shown in their story). */
   bio?: string
-  /** Optional override for held hand prop. */
+  /** What they carry in their hand. */
   prop?: string
   personality: string
   phrase: string
@@ -128,7 +125,7 @@ export interface Resident {
   furnished?: boolean
   /** Friendship level they last wrote about (hearts). */
   level?: number
-  /** Current outfit id if changed from their default (`villagers:outfits`). */
+  /** The outfit they were told to wear (`villagers:outfits`); one the game no longer has is nothing to them. */
   outfit?: string
   /** Yesterday's gift they loved / what they were helped with: tomorrow's letter. */
   thanks?: string

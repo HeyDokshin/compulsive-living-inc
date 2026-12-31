@@ -1,8 +1,10 @@
+import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { madeCorners } from '../../helpers/made'
 import { buildVoxelGeometry, parseLayers, parseVox, voxelAt } from '../../../src/engine/models/voxelModel'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
-import { repoJson5 } from '../../helpers/content'
+import { repoJson5, repoPath } from '../../helpers/content'
+import { modelsOf, PACKS } from '../../helpers/models'
 
 const SIDES = [
   [1, 0, 0],
@@ -102,14 +104,17 @@ describe('voxel models', () => {
     expect(voxelAt(m, 1, 2, 0)).toBe(7)
   })
 
-  it('core character content is valid', () => {
-    const parsed = repoJson5<unknown[]>('content/core/models.json5').map((m) => ModelDefSchema.parse(m))
-    for (const m of parsed) expect(() => parseLayers(m.layers!, m.palette)).not.toThrow()
-    const rigs = repoJson5<unknown[]>('content/core/rigs.json5').map((r) => RigDefSchema.parse(r))
-    const ids = new Set(parsed.map((m) => m.id))
-    // every part of every rig that is drawn has its model
+  it('every part of every rig that is drawn has its model', () => {
+    const list = (pack: string, file: string) => {
+      const path = `content/${pack}/${file}.json5`
+      if (!existsSync(repoPath(path))) return []
+      const raw = repoJson5<unknown[] | { entries: unknown[] }>(path)
+      return Array.isArray(raw) ? raw : raw.entries
+    }
+    const ids = new Set(PACKS.flatMap(modelsOf).map((m) => m.id))
+    const rigs = PACKS.flatMap((pack) => list(pack, 'rigs')).map((r) => RigDefSchema.parse(r))
     const drawn = rigs.flatMap((r) => r.parts).flatMap((part) => (part.model ? [part.model] : []))
-    expect(drawn.length).toBeGreaterThan(0)
+    expect(drawn.length).toBeGreaterThan(100)
     expect(drawn.filter((id) => !ids.has(id))).toEqual([])
   })
 

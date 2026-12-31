@@ -4,7 +4,6 @@
  */
 import { Vector3, type Object3D } from 'three'
 import type { EngineConfig } from '../engineConfig'
-import { Shown } from './shownIn'
 
 /** The view from the eyes is so far blended in when the head goes: the camera is about to be inside it. */
 export const HEAD_GOES = 0.9
@@ -59,22 +58,10 @@ export class OwnEyes {
 export class HiddenHead {
   private of: Object3D | null = null
 
-  /** Every frame, after the views were put into their drawings: hide this one's (null: nobody's). */
+  /** Every frame: hide this one's (null: nobody's). */
   hide(view: Object3D | null): void {
-    if (this.of && this.of !== view) this.set(this.of, true)
+    if (this.of && this.of !== view) ownHead(this.of)?.show(true)
     this.of = view
-    if (view) this.set(view, false)
+    if (view) ownHead(view)?.show(false)
   }
-
-  private set(view: Object3D, on: boolean): void {
-    ownHead(view)?.show(on)
-    if (!view.userData.rig) return
-    // (one made of parts: its head with all it wears goes into the shadows' drawing only, and back with the next look at the view)
-    if (on) view.userData.shown = undefined
-    else view.getObjectByName('head')?.traverse(onlyShadow)
-  }
-}
-
-function onlyShadow(o: Object3D): void {
-  o.layers.mask = Shown.Shadow
 }

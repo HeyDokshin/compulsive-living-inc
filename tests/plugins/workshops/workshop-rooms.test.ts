@@ -78,14 +78,15 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
       views: { place: (obj: THREE.Object3D) => () => obj.removeFromParent() },
       models: {
         voxel: (name: string, opts: object) => Object.assign(new THREE.Group(), { name, userData: opts }),
-        skinned: () => null,
+        skinned: () => ({ gait: () => {}, once: () => {}, hands: () => {}, glad: () => {} }),
+        character: (name: string) => Object.assign(new THREE.Group(), { name }),
         breadth: () => null,
         rig: (name: string) => {
           const rig = Object.assign(new THREE.Group(), { name })
           const inner = new THREE.Group()
           inner.scale.setScalar(0.0625)
           rig.add(inner)
-          for (const part of ['body', 'head', 'armL', 'armR', 'work', 'beam']) inner.add(Object.assign(new THREE.Group(), { name: part }))
+          for (const part of ['work', 'beam']) inner.add(Object.assign(new THREE.Group(), { name: part }))
           return rig
         },
       },

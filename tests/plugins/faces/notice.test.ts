@@ -10,7 +10,7 @@ function someone() {
   let run!: (ctx: { dt: number; time: number }) => void
   const slot = { root: new THREE.Object3D(), height: 0.95, gaze: null as THREE.Vector3 | null, pose: restingEyes() }
   const frame = () => run({ dt: 1 / 60, time: 0 })
-  const render = { three: THREE, pixelsPerBlock: 30, models: { skinned: () => null, eachEyes: (fn: (s: typeof slot) => void) => fn(slot), eachFace: () => {} } }
+  const render = { three: THREE, pixelsPerBlock: 30, models: { skinned: () => null, eachEyes: (fn: (s: typeof slot) => void) => fn(slot) } }
   Object.assign(g.api, { render, onDispose: () => undefined, systems: { add: (s: { run: typeof run }) => void (run = s.run) } })
   g.load(faces)
   /** Where the eyes look on average over a while (they stray and blink on their own). */

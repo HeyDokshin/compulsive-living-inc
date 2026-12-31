@@ -8,7 +8,7 @@ import { mend, OutfitSchema, outfitOf, type Outfit } from '../../../src/plugins/
 import { encodePattern, PATTERN_GRID } from '../../../src/sdk'
 import { STOCK } from './choices'
 
-const hero = { shape: 'rig', ref: 'core:chibi', skin: 'player:boy' } as unknown as Model
+const hero = { shape: 'skinned', ref: 'player:boy' } as unknown as Model
 const OWN = encodePattern(Array.from({ length: PATTERN_GRID ** 2 }, (_, i) => i % 3 === 0))
 /** Something of everything there is to choose. */
 const FULL: Outfit = {

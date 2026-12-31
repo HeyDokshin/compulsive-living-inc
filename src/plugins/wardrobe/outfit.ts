@@ -16,7 +16,7 @@ export const OutfitSchema = z.object({
 })
 export type Outfit = z.infer<typeof OutfitSchema>
 
-export const outfitOf = ({ skin = '', palette = {}, clothing = {}, wear = {} }: Model): Outfit => ({ skin, palette, clothing, wear })
+export const outfitOf = ({ ref: skin = '', palette = {}, clothing = {}, wear = {} }: Model): Outfit => ({ skin, palette, clothing, wear })
 
 const entriesOf = (v: unknown): Array<[string, unknown]> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v) : [])
 

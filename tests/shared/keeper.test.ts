@@ -5,7 +5,7 @@ import characters from '../../src/plugins/characters/index'
 import { makeKeeper, type KeeperLook } from '../../src/shared/keeper'
 import { fakeGame } from '../helpers/fakeApi'
 
-const LOOK: KeeperLook = { ref: 't:rig', skin: 't:keeper', rigScale: 1, pace: 2, nodEvery: 1 }
+const LOOK: KeeperLook = { ref: 't:keeper', pace: 2, nodEvery: 1 }
 
 function room(look: Partial<KeeperLook> = {}, busy = false) {
   const played: string[] = []
@@ -15,7 +15,7 @@ function room(look: Partial<KeeperLook> = {}, busy = false) {
   }
   const g = fakeGame()
   Object.assign(g.api, {
-    render: { models: { rig: () => new Object3D(), skinned: () => anim, breadth: () => null }, views: { place: () => () => undefined } },
+    render: { models: { character: () => new Object3D(), skinned: () => anim, breadth: () => null }, views: { place: () => () => undefined } },
     interiors: { current: 't:room' },
     ui: { modalOpen: { value: busy } },
   })

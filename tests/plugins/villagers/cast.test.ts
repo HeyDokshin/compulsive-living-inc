@@ -4,7 +4,7 @@ import { ModelDefSchema, WEAR, type ModelDef, type WearSlot } from '../../../src
 import { channelsOf, dyeRules, dyeSpot, rgbOf, toLab } from '../../../src/engine/models/skinDye'
 import { EFIM_LOOK } from '../../../src/plugins/lighthouse/efim'
 import type { OutfitDef, VillagerDef } from '../../../src/plugins/villagers'
-import { dressOf } from '../../../src/plugins/villagers/dress'
+import { dressOf, modelIn } from '../../../src/plugins/villagers/dress'
 import { repoJson5 } from '../../helpers/content'
 
 type Skinned = NonNullable<ModelDef['skinned']>
@@ -28,9 +28,9 @@ const cast = [
   ...villagers.map((v) => ({ id: v.id, skin: v.skin, colors: v.colors, scale: v.scale ?? 1, wear: v.wear ?? {} })),
   {
     id: 'efim',
-    skin: EFIM_LOOK.skin,
+    skin: EFIM_LOOK.ref,
     colors: { ...EFIM_LOOK.palette, t: EFIM_LOOK.clothing.t.color },
-    scale: EFIM_LOOK.scale * 12,
+    scale: EFIM_LOOK.scale,
     wear: EFIM_LOOK.wear,
   },
 ]
@@ -145,7 +145,7 @@ describe('the cast', () => {
 describe('what one of the cast is seen in', () => {
   it.each(villagers.map((v) => [v.id, v] as const))('%s: their own body and colours in any outfit, one the game no longer has too', (_, v) => {
     const own = dressOf(v, outfitOf)
-    expect(own).toMatchObject({ skin: v.skin, palette: v.colors, wear: v.wear })
+    expect(modelIn(v, own)).toMatchObject({ shape: 'skinned', ref: v.skin, palette: v.colors, wear: v.wear })
     expect(dressOf(v, outfitOf, 'villagers:outfit_of_an_older_game')).toEqual(own)
     for (const { id } of outfits) expect(dressOf(v, outfitOf, id).skin, id).toBe(v.skin)
   })

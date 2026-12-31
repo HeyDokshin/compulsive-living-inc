@@ -129,7 +129,7 @@ export const ModelDefSchema = z.looseObject({
     .optional(),
   /** Pieces that turn apart from the rest (`api.render.views.turn`), by name: a door's leaf, a lid (see cutPieces.ts). Drawn whole till one turns. */
   cut: z.record(z.string(), CutSchema).optional(),
-  /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
+  /** Plush SDF primitives (drawn instead of `layers` where shapes are round). */
   sdf: SdfDefSchema.optional(),
   /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind. It needs no `layers`; with them it is drawn of voxels where things are blocky. */
   plant: PlantSchema.optional(),
@@ -191,24 +191,8 @@ export const ModelDefSchema = z.looseObject({
     ])
     .optional(),
   /**
-   * Fur or hair on round rigs: how much grows on each palette character (0…1), how long and how
-   * dense. Far away it fades out; close up it is drawn strand by strand (shells).
-   */
-  fur: z
-    .object({
-      keys: z.record(z.string(), z.number().min(0).max(1)),
-      /** Strand length in voxels. */
-      length: z.number().min(0.05).max(6).default(0.9),
-      /** Strands per voxel. */
-      density: z.number().min(0.5).max(16).default(5),
-      /** How much the tips hang down (hair more, short fur less). */
-      droop: z.number().min(0).max(3).default(0.4),
-      thickness: z.number().min(0.05).max(0.6).default(0.42),
-    })
-    .optional(),
-  /**
-   * Fabric on round rigs: palette character → procedural material (the `materials` registry) whose
-   * weave shows on it close up, over the painted color (recolored clothes keep their color). At most
+   * Fabric: palette character → procedural material (the `materials` registry) whose
+   * weave shows on it close up, over the painted color (recolored things keep their color). At most
    * three materials per model.
    */
   fabric: z
@@ -248,7 +232,7 @@ export const ModelDefSchema = z.looseObject({
   /**
    * A skinned character from a glTF file (`url`; `content/<pack>/models/<name>.glb` is registered
    * by itself): drawn `height` world units tall, its animations named by role (`idle`, `walk`, `run`…
-   * → the clip's name in the file). Shown instead of a rig where an entity's model has `skin`.
+   * → the clip's name in the file). Shown by an entity's model with `shape: 'skinned'`.
    */
   skinned: z
     .object({
@@ -468,28 +452,10 @@ export const ModelDefSchema = z.looseObject({
       width: z.number().int().min(1).max(8).default(2),
     })
     .optional(),
-  /**
-   * A drawn face on round rigs (expressions, blinking, talking — the `faces` plugin): where it sits on the
-   * front of this model, which painted voxels it replaces, and its look.
-   */
-  face: z
-    .looseObject({
-      /** Middle of the face on the front, voxel units from the model's min corner (x, y). */
-      center: z.tuple([z.number(), z.number()]),
-      /** Width and height of the face area (voxels). */
-      size: z.tuple([z.number(), z.number()]).default([7, 5]),
-      /** Front surface z (voxels from the min corner); the face lies on surfaces in front of it. */
-      front: z.number(),
-      /** Painted features the drawn face takes over: palette character → character whose color it gets. */
-      erase: z.record(z.string(), z.string()).default({}),
-      /** Look of the face (eyes, brows, mouth…) — read by the faces plugin. */
-      style: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
-    })
-    .optional(),
 })
 export type ModelDef = z.infer<typeof ModelDefSchema>
 
-/** A character or object made of several voxel models that can be animated part by part. */
+/** An object made of several voxel models that can be animated part by part (an insect, a tree, a tool). */
 export const RigDefSchema = z.looseObject({
   id: z.string(),
   tags: z.array(z.string()).optional(),
@@ -497,13 +463,13 @@ export const RigDefSchema = z.looseObject({
     .number()
     .positive()
     .default(1 / 12),
-  /** Draw the parts as smooth, rounded shapes instead of blocks (characters, trees); see smoothMesh. */
+  /** Draw the parts as smooth, rounded shapes instead of blocks (trees); see smoothMesh. */
   round: RoundSchema.optional(),
   parts: z.array(
     z.object({
-      /** Animations find parts by name (legL, legR, armL, armR, body, head, hat, outer, shoes…). */
+      /** Animations find parts by name (`wingL`, `canopy`, `work`). */
       name: z.string(),
-      /** Default model for this slot (omit for optional empty slots like hat, glasses, outer, tail). */
+      /** Default model for this slot (omit for one that is empty till an entity's `parts` name a model). */
       model: z.string().optional(),
       /** Rotation point inside the model, voxel units from its min corner. */
       pivot: Vec3,

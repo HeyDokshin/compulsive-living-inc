@@ -24,6 +24,7 @@ import type { GameDate, Season } from './time/calendar'
 import type { LightState } from './render/dayCycle'
 import type { VoxelHit } from './world/pick'
 import { heroBody } from './save/heroBody'
+import { skinnedBody } from './save/skinnedBody'
 import type { Migrations } from './save/versions'
 import type { InteractionContext, InteractionDef } from './interact/Interactions'
 
@@ -38,28 +39,26 @@ export const TransformSchema = z.object({
 export type Transform = z.infer<typeof TransformSchema>
 
 export const ModelSchema = z.object({
-  /** box: colored cuboid · voxel: a model from the `models` registry · rig: an animatable `rigs` entry. */
-  shape: z.enum(['box', 'voxel', 'rig']).default('box'),
-  /** Model or rig id for `voxel` / `rig`. */
+  /** box: colored cuboid · voxel: a model from the `models` registry · rig: an animatable `rigs` entry · skinned: a character, a `models` entry with `skinned`. */
+  shape: z.enum(['box', 'voxel', 'rig', 'skinned']).default('box'),
+  /** Model or rig id for `voxel` / `skinned` / `rig`. */
   ref: z.string().optional(),
   size: z.tuple([z.number(), z.number(), z.number()]).default([1, 1, 1]),
   color: z.string().default('#cccccc'),
   /** Vertical offset so a model can stand on the ground (y = bottom). Box only. */
   anchor: z.enum(['bottom', 'center']).default('bottom'),
-  /** World units per voxel; overrides the model/rig default. A skinned character is as tall as its model says at 1/12, and by so much more or less otherwise. */
+  /** World units per voxel; overrides the model/rig default. Of a skinned character: so many times as tall as its model says (1). */
   scale: z.number().positive().optional(),
   finish: FinishSchema.optional(),
-  /** Cloth of rigs' parts (`outer`), and of a skinned character's dye channels (`t`). */
+  /** Cloth of a skinned character's dye channels (`t`) and of what it wears (`hat`). */
   clothing: z.record(z.string(), FinishSchema).optional(),
   /** Recolor palette characters of layer-drawn models, e.g. `{ t: '#ffb3c7' }` for a pink shirt, and what a skinned character's surfaces name as `dye`. */
   palette: z.record(z.string(), z.string()).optional(),
-  /** Rig only: swap the model of named parts, e.g. `{ head: 'core:chibi_head_bob' }` (hairstyles, hats…). */
+  /** Rig only: swap the model of named parts, e.g. `{ wingL: 'collection:wing' }`. */
   parts: z.record(z.string(), z.string()).optional(),
-  /** Rig only: draw this skinned glTF character (a `models` entry with `skinned`) instead of the rig's parts. */
-  skin: z.string().optional(),
   /** What a skinned character wears over its body: a model by slot (the slots and the letters of `palette` that colour them: `WEAR` in models/defs.ts), where its model has a place for it. */
   wear: z.record(z.string(), z.string()).optional(),
-  /** Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…); of a skinned character's face, `lashes`: so many to an eye. */
+  /** A skinned character's own face over its model's: `lashes`, so many to an eye. */
   face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** Voxel models that just stand there (flowers, furniture): drawn together, with no `view` of their own. */
   instanced: z.boolean().optional(),
@@ -78,13 +77,15 @@ export type ModelSpec = z.infer<typeof ModelSchema>
 export const MODEL_MIGRATIONS: Migrations = {
   // the scarf of a skinned character was among the parts of the rig underneath
   1: (old) => {
-    const model = old as ModelSpec
+    const model = old as { skin?: string; parts?: Record<string, string> }
     if (!model.skin || !model.parts?.wrap) return model
     const { wrap, ...parts } = model.parts
     return { ...model, parts, ...(wrap === 'none' ? {} : { wear: { wrap } }) }
   },
   // the hero put together from pieces gets a ready-made body, and the ready-made ones can be dyed
-  2: (old, beside) => (beside?.player ? heroBody(old as ModelSpec) : old),
+  2: (old, beside) => (beside?.player ? heroBody(old as Parameters<typeof heroBody>[0]) : old),
+  // a character is its skinned model and nothing else
+  3: skinnedBody,
 }
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })

@@ -5,7 +5,7 @@ import type { Section } from '../pages'
 import { Tile } from './tile'
 
 export function Bodies({ desk, section }: { desk: Desk; section: Section }) {
-  const { skin, palette, clothing, wear } = desk.now
+  const { ref: skin, palette, clothing, wear } = desk.now
   const made = [palette, clothing, wear].every((of) => !Object.keys(of ?? {}).length)
   return (
     <ui.Scroll>

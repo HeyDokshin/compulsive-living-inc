@@ -1,7 +1,6 @@
 import type * as THREE from 'three'
 import type { Game } from '../../Game'
 import type { Finish } from '../../items/finish'
-import type { FaceSlot } from '../../models/ModelLibrary'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
@@ -39,25 +38,23 @@ export interface ModelsApi {
    * by one. `paint`: one of them in this one colour. Add the returned object to the scene as it is, unmoved; call
    * `obj.userData.dispose()` when you throw it away. */
   together(things: readonly TogetherThing[]): THREE.Object3D
-  /** The animations of a skinned glTF character's view (a rig model with `skin`), or null for other views
+  /** The animations of a skinned glTF character's view (`character`, or an entity's with a `skinned` model), or null for other views
    * (or while the file loads: then the clips it is asked for start once it is there). */
   skinned(view: THREE.Object3D): SkinnedAnim | null
   /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
-   * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene.
-   * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it). One that stands
-   * in a room: `views.place`; else call its `update(dt)` every frame and `dispose()` when you throw it away.
-   * `palette` and `clothing` dye it, by the channels its model has. */
+   * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene. */
   rig(
     id: string,
     opts?: {
-      skin?: string
       scale?: number
       palette?: Record<string, string>
-      clothing?: Record<string, Finish>
       parts?: Record<string, string>
-      face?: Record<string, string | number | boolean>
     },
   ): THREE.Object3D
+  /** A character from the `models` registry (an entry with `skinned`) as a three.js object, empty until its file is there;
+   * `skinned(obj)` animates it. One that stands in a room: `views.place`; else call its `update(dt)` every frame and
+   * `dispose()` when you throw it away. `palette` and `clothing` dye it, by the channels its model has. */
+  character(id: string, opts?: { palette?: Record<string, string>; clothing?: Record<string, Finish> }): THREE.Object3D
   /** Draw so much of a thing that stands in the scene (1: all, 0: none), the rest gone in fine holes: a wall that goes from
    * before the player. Ask when the share changes, not every frame; its materials stay shared with others. */
   dissolve(thing: THREE.Object3D, share: number): void
@@ -71,7 +68,7 @@ export interface ModelsApi {
   info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
   /** How much room a character takes as it stands (half, blocks): `side` to its sides with its arms, `front` before and
    * behind it. Null for what is no skinned character. */
-  breadth(model: Pick<NonNullable<Entity['model']>, 'skin'>): Readonly<{ side: number; front: number }> | null
+  breadth(model: Pick<NonNullable<Entity['model']>, 'shape' | 'ref'>): Readonly<{ side: number; front: number }> | null
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
    * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
   meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
@@ -83,8 +80,6 @@ export interface ModelsApi {
    * after its file loads. Unknown ids are skipped.
    */
   preload(ids: readonly string[]): Promise<void>
-  /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
-  eachFace(fn: (slot: FaceSlot) => void): void
   /** The eyes and mouth of every skinned character in the scene — to blink, look and talk with (`slot.pose`). */
   eachEyes(fn: (slot: EyeSlot) => void): void
 }
@@ -95,15 +90,14 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
   still: (things, opts) => game.modelLibrary.createStill(things, opts),
   together: (things) => game.modelLibrary.createTogether(things),
-  rig: (id, opts) =>
-    opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin, { dye: opts }) : game.modelLibrary.createRig(id, opts),
+  rig: (id, opts) => game.modelLibrary.createRig(id, opts),
+  character: (id, dye) => game.modelLibrary.skinned.create(id, { dye }),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
-  breadth: (model) => (model.skin ? game.modelLibrary.skinned.wide(model.skin) : null),
+  breadth: (model) => (model.shape === 'skinned' && model.ref ? game.modelLibrary.skinned.wide(model.ref) : null),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
   meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
   solid: (model) => solidOf(game.modelLibrary, model),
-  eachFace: (fn) => game.modelLibrary.eachFace(fn),
   eachEyes: (fn) => game.modelLibrary.skinned.eachEyes(fn),
 })

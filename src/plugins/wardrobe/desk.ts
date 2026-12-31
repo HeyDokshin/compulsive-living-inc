@@ -90,7 +90,7 @@ export function useDesk(rules: Rules): Desk | null {
   const apply: Desk['apply'] = (change, { big = false, go } = {}) => {
     const before = stand()
     const worn = wear(before.model, change)
-    const model = fitted(worn, stock.bodyOf(worn.skin ?? ''))
+    const model = fitted(worn, stock.bodyOf(worn.ref ?? ''))
     if (JSON.stringify(model) === JSON.stringify(before.model)) return
     const first = steps.did(before, go)
     show(model)
@@ -103,7 +103,7 @@ export function useDesk(rules: Rules): Desk | null {
     ...rules,
     me,
     now,
-    body: stock.bodyOf(now.skin ?? ''),
+    body: stock.bodyOf(now.ref ?? ''),
     stock,
     whole,
     apply,

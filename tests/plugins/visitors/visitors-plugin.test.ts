@@ -9,7 +9,7 @@ import { fakeGame, nothing, STAND } from '../../helpers/fakeApi'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 
-const models = { breadth: ({ skin }: { skin?: string }) => (skin ? { side: 0.47, front: 0.3 } : null) }
+const models = { breadth: ({ ref }: { ref?: string }) => (ref ? { side: 0.47, front: 0.3 } : null) }
 
 function withVisitors(interiors: object = { current: null, roomAt: () => null }) {
   const g = fakeGame()
@@ -53,7 +53,7 @@ describe('visitors plugin', () => {
   it('has a round shade as wide as the one it is under', () => {
     const g = withVisitors()
     const kapa = g.people.put('kapa', { x: 10.5, y: STAND, z: 10.5, rotY: 0 })!
-    expect(kapa.model!.skin).toBeTruthy()
+    expect(kapa.model).toMatchObject({ shape: 'skinned', ref: 'onboarding:kapa' })
     expect(kapa.blobShadow!.radius).toBe(0.47)
   })
 

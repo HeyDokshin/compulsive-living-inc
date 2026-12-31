@@ -40,7 +40,7 @@ function stage() {
   const renderer = new EntityRenderer(library.uniforms, scene, entities, library, { surfaceY: () => 0 } as never)
   const who = entities.world.add({
     transform: { x: 1, y: 0, z: 2, rotY: 0.5 },
-    model: { shape: 'rig', ref: 't:cat', skin: 't:cat', size: [1, 1, 1] },
+    model: { shape: 'skinned', ref: 't:cat', size: [1, 1, 1] },
   } as never) as never as { view: Group; transform: { x: number } }
   const frame = () => renderer.render({ dt: 1 / 60, alpha: 1 } as never)
   let key = ''

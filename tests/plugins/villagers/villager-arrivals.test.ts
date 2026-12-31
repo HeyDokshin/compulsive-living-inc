@@ -49,7 +49,7 @@ describe('who moves in next', () => {
 })
 
 describe("a new island's first neighbours", () => {
-  const all = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id: `villagers:${id}`, ...(id === 'e' ? { skin: 'villagers:e_skin' } : {}) }))
+  const all = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id: `villagers:${id}` }))
   const ids = (list: Array<{ id: string }>) => list.map((v) => v.id)
 
   it('are the same for the same island, whatever order the content came in', () => {
@@ -60,11 +60,10 @@ describe("a new island's first neighbours", () => {
     expect(all.map((v) => v.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => `villagers:${id}`))
   })
 
-  it('the skinned come before the rest, and among each those named first', () => {
+  it('those named first come before the rest', () => {
     const order = ids(firstNeighbours(all, 7, ['villagers:c'], 3, false))
     expect(order).toHaveLength(3)
-    expect(order[0]).toBe('villagers:e')
-    expect(order[1]).toBe('villagers:c')
+    expect(order[0]).toBe('villagers:c')
   })
 
   it('one place stays for a neighbour without a story when the rest all have one', () => {

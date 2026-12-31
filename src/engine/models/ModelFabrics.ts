@@ -6,7 +6,7 @@ import { autoFabric, fabricIds, fabricWeights } from './modelGeometry'
 import type { CharacterLook, Pattern } from './modelTypes'
 import type { VoxelModel } from './voxelModel'
 
-const CLOTH_MATERIALS = new Set(['core:linen', 'core:canvas', 'core:tweed', 'core:knit', 'core:denim', 'core:felt'])
+const CLOTH_MATERIALS = new Set(['core:linen', 'core:canvas', 'core:knit', 'core:felt'])
 
 /** The generated surfaces of models (weave, grain, stone…): which a model gets, its weights per vertex, its uniforms. */
 export class ModelFabrics {
@@ -23,8 +23,7 @@ export class ModelFabrics {
    */
   private of(model: VoxelModel, def: ModelDef): NonNullable<ModelDef['fabric']> | undefined {
     if (def.fabric) return def.fabric
-    // heads with drawn faces keep clean skin
-    if (!this.host.look.fabric || !def.layers || def.face) return undefined
+    if (!this.host.look.fabric || !def.layers) return undefined
     let f = this.auto.get(def)
     if (f === undefined) this.auto.set(def, (f = autoFabric(model, def)))
     return f ?? undefined

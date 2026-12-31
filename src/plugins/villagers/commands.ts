@@ -24,6 +24,8 @@ interface Deps extends Pick<VillagerRegistries, 'defs' | 'outfits'> {
   morningPost: () => void
 }
 
+const OWN = 'своя одежда'
+
 export function registerCommands(api: PluginApi, deps: Deps) {
   const {
     cfg,
@@ -48,7 +50,7 @@ export function registerCommands(api: PluginApi, deps: Deps) {
   api.commands.register({
     name: 'villagers',
     description:
-      'Жители: villagers · villagers add [id] · villagers day (настроение и наряд дня) · villagers outfit <id> [наряд|random] · villagers friend <id> <очки> · villagers leave <id> · villagers visit [id] · villagers post',
+      'Жители: villagers · villagers add [id] · villagers day (настроение и наряд дня) · villagers outfit <id> [наряд|own|random] · villagers friend <id> <очки> · villagers leave <id> · villagers visit [id] · villagers post',
     usage: '[add [id] | day | outfit [id] [outfit] | friend id points | leave id | visit [id] | post]',
     run: ([what, id, n]) => {
       if (what === 'add') {
@@ -59,9 +61,7 @@ export function registerCommands(api: PluginApi, deps: Deps) {
       const full = id && (id.includes(':') ? id : `villagers:${id}`)
       if (what === 'day')
         return Object.entries(state.value.residents)
-          .map(
-            ([rid]) => `${(defs.get(rid)?.name ?? rid).padEnd(10)} ${moodDefOf(rid)?.name ?? '—'} · ${outfits.get(wornBy(rid) ?? '')?.name ?? 'своя одежда'}`,
-          )
+          .map(([rid]) => `${(defs.get(rid)?.name ?? rid).padEnd(10)} ${moodDefOf(rid)?.name ?? '—'} · ${outfits.get(wornBy(rid) ?? '')?.name ?? OWN}`)
           .join('\n')
       if (what === 'outfit') {
         if (!full)
@@ -73,7 +73,14 @@ export function registerCommands(api: PluginApi, deps: Deps) {
         const r = resident(full)
         const npc = npcOf(full)
         if (!v || !r || !npc) throw new Error('такой сосед здесь не живёт')
-        const allOutfits = outfits.all().filter((o) => o.id === v.outfit || canWear(v, o))
+        if (n === 'own') {
+          delete r.outfit
+          delete r.today?.outfit
+          applyOutfit(npc, v)
+          touch()
+          return `${v.name}: ${OWN}`
+        }
+        const allOutfits = outfits.all().filter((o) => canWear(v, o))
         const pick =
           !n || n === 'random'
             ? allOutfits[Math.floor(Math.random() * allOutfits.length)]

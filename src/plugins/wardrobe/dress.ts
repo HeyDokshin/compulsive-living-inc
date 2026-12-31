@@ -27,11 +27,11 @@ const merged = <T>(old: Record<string, T> = {}, change: Record<string, T | null>
 
 /** The character with a change made to it (a new model; the one given stays). */
 export function wear(model: Model, change: Change): Model {
-  const { palette, clothing, wear: worn, parts: _parts, face: _face, ...body } = model
+  const { palette, clothing, wear: worn, face: _face, ...body } = model
   const kept = change.skin ? {} : { palette, clothing, wear: worn }
   return {
     ...body,
-    skin: change.skin ?? body.skin,
+    ref: change.skin ?? body.ref,
     palette: merged(kept.palette, change.palette),
     clothing: merged(kept.clothing, change.clothing),
     wear: merged(kept.wear, change.wear),
@@ -40,7 +40,7 @@ export function wear(model: Model, change: Change): Model {
 
 /** Is it on them now? */
 export function worn(model: Model, o: Look | Thing): boolean {
-  if (o.kind === 'look') return o.skin === model.skin
+  if (o.kind === 'look') return o.skin === model.ref
   return o.model ? model.wear?.[o.slot] === o.model : !placeOf(o.slot).some((slot) => model.wear?.[slot])
 }
 

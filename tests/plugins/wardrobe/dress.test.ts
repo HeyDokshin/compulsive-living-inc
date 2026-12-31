@@ -7,7 +7,7 @@ import { changeOf, finish, finishOf, fitted, pictured, slotDyed, wear, worn, typ
 import { PAGES, PARTS, sectionsOf, type Part } from '../../../src/plugins/wardrobe/pages'
 import { bodyIn, LOOKS, MODELS, OPTIONS, STOCK, THINGS } from './choices'
 
-const hero = { shape: 'rig', ref: 'core:chibi', skin: 'player:boy' } as unknown as Model
+const hero = { shape: 'skinned', ref: 'player:boy' } as unknown as Model
 const look = (id: string) => LOOKS.find((o) => o.id === `wardrobe:${id}`)!
 const thing = (id: string) => THINGS.find((o) => o.id === id)!
 const shirt = { color: 't', cloth: 't', own: '#8ab3dc' }
@@ -15,8 +15,8 @@ const shirt = { color: 't', cloth: 't', own: '#8ab3dc' }
 describe('dressing', () => {
   it('another body comes as it was made: no colour, cloth or thing of the one before', () => {
     const dressed = wear(hero, { palette: { h: '#ff0000' }, clothing: { t: { quality: 'mythical', color: '#00ff00' } }, wear: { hat: 'worn:beret' } })
-    expect(dressed).toMatchObject({ skin: 'player:boy', palette: { h: '#ff0000' }, wear: { hat: 'worn:beret' } })
-    expect(wear(dressed, changeOf(look('look_sunny')))).toEqual({ ...hero, skin: 'player:curly', palette: {}, clothing: {}, wear: {} })
+    expect(dressed).toMatchObject({ ref: 'player:boy', palette: { h: '#ff0000' }, wear: { hat: 'worn:beret' } })
+    expect(wear(dressed, changeOf(look('look_sunny')))).toEqual({ ...hero, ref: 'player:curly', palette: {}, clothing: {}, wear: {} })
     expect(hero.palette).toBeUndefined() // (the one given stays: it can be taken back)
   })
 
@@ -59,7 +59,7 @@ describe('dressing', () => {
 describe('what is not seen', () => {
   const HATTED: Model = {
     ...hero,
-    skin: 'player:maggie',
+    ref: 'player:maggie',
     palette: { h: '#112233', H: '#112233' },
     clothing: { hat: { quality: 'mythical', color: '#112233' } },
     wear: { hat: 'worn:beret', bag: 'worn:backpack' },
@@ -67,7 +67,7 @@ describe('what is not seen', () => {
 
   it('a thing the body has no place for goes, with its colour and cloth', () => {
     expect(fitted(HATTED, bodyIn('player:maggie'))).toEqual({ ...HATTED, palette: { h: '#112233' }, clothing: {}, wear: { bag: 'worn:backpack' } })
-    expect(fitted({ ...HATTED, skin: 'player:boy' }, bodyIn('player:boy'))).toEqual({ ...HATTED, skin: 'player:boy' })
+    expect(fitted({ ...HATTED, ref: 'player:boy' }, bodyIn('player:boy'))).toEqual({ ...HATTED, ref: 'player:boy' })
   })
 
   it('a picture is the same whatever changes outside it', () => {
@@ -131,12 +131,12 @@ describe('somebody at random', () => {
     const seen = new Set<string>()
     for (let seed = 1; seed <= 300; seed++) {
       const now = wear({ ...hero, wear: { hat: 'worn:beret' } }, anyone({ stock: STOCK, now: hero, random: chances(seed * 7919), things: 0.5 }))
-      const body = bodyIn(now.skin!)
-      expect(MODELS.get(now.skin!)?.skinned, now.skin).toBeDefined()
+      const body = bodyIn(now.ref!)
+      expect(MODELS.get(now.ref!)?.skinned, now.ref).toBeDefined()
       expect(Object.keys(now.palette!).sort()).toEqual(Object.keys(body.colors).sort())
-      for (const slot of Object.keys(now.wear!)) expect(body.slots, now.skin).toContain(slot)
+      for (const slot of Object.keys(now.wear!)) expect(body.slots, now.ref).toContain(slot)
       expect(now.wear).not.toMatchObject({ wrap: expect.anything(), neck: expect.anything() })
-      seen.add(now.skin!)
+      seen.add(now.ref!)
     }
     expect(seen.size).toBe(LOOKS.length)
   })
@@ -159,16 +159,16 @@ describe('somebody at random', () => {
 
   it('leaves the body alone when that is locked, and the rest is another', () => {
     const got = rolls(['me'])
-    expect(new Set(got.map((m) => m.skin))).toEqual(new Set(['player:boy']))
+    expect(new Set(got.map((m) => m.ref))).toEqual(new Set(['player:boy']))
     expect(new Set(got.map((m) => m.palette!.h)).size).toBeGreaterThan(3)
   })
 
   it('leaves a locked face as it is seen, on another body too', () => {
     const own = bodyIn('player:boy').colors
     const got = rolls(['face'])
-    expect(new Set(got.map((m) => m.skin)).size).toBeGreaterThan(2)
+    expect(new Set(got.map((m) => m.ref)).size).toBeGreaterThan(2)
     for (const m of got) {
-      const { colors } = bodyIn(m.skin!)
+      const { colors } = bodyIn(m.ref!)
       expect({ h: m.palette!.h, s: m.palette!.s ?? colors.s, e: m.palette!.e ?? colors.e }).toEqual({ h: '#010101', s: own.s, e: own.e })
     }
   })
@@ -181,7 +181,7 @@ describe('somebody at random', () => {
     for (const m of rolls(['things'])) {
       expect(m.wear).toEqual(DRESSED.wear)
       expect([m.palette!.H, m.clothing!.hat]).toEqual(['#030303', DRESSED.clothing!.hat])
-      expect(['player:boy', 'player:curly']).toContain(m.skin)
+      expect(['player:boy', 'player:curly']).toContain(m.ref)
     }
   })
 

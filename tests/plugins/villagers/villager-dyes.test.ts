@@ -13,7 +13,7 @@ it('a body from a save takes the colours their neighbour has today', () => {
   npc.model = { ...now, palette: { s: '#c99a66', u: '#e29a9a', p: '#e29a9a' } }
   i.reload()
   expect(npc.model.palette).toEqual(now.palette)
-  expect(npc.model).toMatchObject({ parts: now.parts, skin: now.skin })
+  expect(npc.model).toMatchObject({ shape: 'skinned', ref: now.ref })
 })
 
 it('a body from a save made when they were put together of parts, and of another height, is as they are now; so are its clothes of old', () => {
@@ -22,7 +22,8 @@ it('a body from a save made when they were put together of parts, and of another
   const bodies = (i.api as { entities: { query(c: string): Iterable<Entity> } }).entities.query('villager')
   const npc = [...bodies][0]!
   const [now, shade] = [structuredClone(npc.model!), structuredClone(npc.blobShadow!)]
-  npc.model = { ...now, skin: undefined, parts: { head: 'villagers:head_rabbit' }, scale: 1.2 / 12 }
+  // (what the migration makes of a neighbour of that time: `src/engine/save/skinnedBody.ts`)
+  npc.model = { shape: 'skinned', ref: 'player:boy', scale: 1.2, size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
   npc.blobShadow = { ...shade, radius: 0.5 }
   i.reload()
   expect(npc.model).toEqual(now)

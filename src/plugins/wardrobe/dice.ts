@@ -17,14 +17,14 @@ interface Dice {
 /** A body, a colour for each of its channels, now and then a thing. What is locked stays, so only a body with a place for all of it comes. */
 export function anyone({ stock: { options, bodyOf }, random, things, now, locked = new Set() }: Dice): Change {
   const pick = <T>(list: readonly T[]): T | undefined => list[Math.floor(random() * list.length)]
-  const before = bodyOf(now.skin ?? '')
+  const before = bodyOf(now.ref ?? '')
   const worn = before.slots.filter((slot) => now.wear?.[slot])
   const dyed = Object.keys(before.colors).filter((c) => locked.has(partOf(c)) && (now.palette?.[c] || now.clothing?.[c]))
   const holds = (skin: string) => {
     const { colors, slots } = bodyOf(skin)
     return dyed.every((c) => c in colors) && (!locked.has('things') || worn.every((slot) => slots.includes(slot)))
   }
-  const skin = locked.has('me') ? now.skin : (pick(options.flatMap((o) => (o.kind === 'look' && holds(o.skin) ? [o.skin] : []))) ?? now.skin)
+  const skin = locked.has('me') ? now.ref : (pick(options.flatMap((o) => (o.kind === 'look' && holds(o.skin) ? [o.skin] : []))) ?? now.ref)
   if (!skin) return {}
   const { colors, slots } = bodyOf(skin)
   const palette: Record<string, string> = {}
