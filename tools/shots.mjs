@@ -1261,7 +1261,8 @@ try {
           const a = g.interiors.area(room)
           const actor = [...g.entities.world.with('player', 'transform')][0]
           const p = actor.transform
-          Object.assign(p, near ? { x: a.x + 10.6, z: a.z + 7.6, rotY: Math.PI } : { x: a.x + 8.5, z: a.z + 13.5, rotY: Math.PI })
+          // (near enough for the mentor to notice, `workshops.keeper.near`: they stay at the tool then)
+          Object.assign(p, near ? { x: a.x + 10.3, z: a.z + 7.2, rotY: Math.PI } : { x: a.x + 8.5, z: a.z + 13.5, rotY: Math.PI })
           g.ui.cinema.value = true
           const cam = g.renderer.iso
           cam.target.set(p.x, p.y + g.engineConfig.camera.focusHeight, p.z)
