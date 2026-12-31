@@ -503,6 +503,7 @@ export class EntityRenderer {
     if (spec.shape === 'skinned') {
       return this.library.skinned.create(spec.ref ?? '', {
         dye: spec,
+        head: spec.head,
         ...ownBuild(spec),
         part: (slot) => {
           const id = spec.wear?.[slot]

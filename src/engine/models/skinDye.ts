@@ -55,14 +55,29 @@ export function dyeKey(palette: Dye['palette'], clothing: Dye['clothing'], chann
   }).join(' ')
 }
 
+/** The mean colour of some surfaces. */
+function meanOf(surfaces: ReadonlyArray<{ color: string }>): Rgb {
+  const labs = surfaces.map((s) => toLab(rgbOf(s.color)))
+  return fromLab([0, 1, 2].map((i) => labs.reduce((sum, lab) => sum + lab[i]!, 0) / labs.length) as unknown as Rgb)
+}
+
+/** The dye of a body under the head of another: its hands are of the head's skin, if nothing else is said of them. */
+export function dyeUnder(head: Skinned, dye: Dye | undefined): Dye {
+  const all = head.surfaces ?? []
+  // (what is skin on one with fur is the inside of its ears)
+  const furry = all.some((s) => s.is === 'fur')
+  const skin = all.filter((s) => s.dye === 's' || (!furry && !s.dye && s.is === 'skin'))
+  return skin.length ? { ...dye, palette: { s: hexOf(meanOf(skin)), ...dye?.palette } } : { ...dye }
+}
+
 /** What becomes of each channel that is dyed. */
 export function dyeRules(def: Skinned, palette: Dye['palette'], clothing?: Dye['clothing']): DyeRule[] {
   return channelsOf(def).flatMap((channel) => {
     const color = colorOf(channel, palette, clothing)
     if (!color) return []
-    const own = def.surfaces!.filter((s) => s.dye === channel).map((s) => toLab(rgbOf(s.color)))
-    const mean = [0, 1, 2].map((i) => own.reduce((sum, lab) => sum + lab[i]!, 0) / own.length) as unknown as Rgb
-    return [{ channel, ref: fromLab(mean), to: rgbOf(color), ...(clothing?.[channel] ? { finish: clothing[channel] } : {}) }]
+    return [
+      { channel, ref: meanOf(def.surfaces!.filter((s) => s.dye === channel)), to: rgbOf(color), ...(clothing?.[channel] ? { finish: clothing[channel] } : {}) },
+    ]
   })
 }
 

@@ -56,6 +56,8 @@ export const ModelSchema = z.object({
   palette: z.record(z.string(), z.string()).optional(),
   /** Rig only: swap the model of named parts, e.g. `{ wingL: 'collection:wing' }`. */
   parts: z.record(z.string(), z.string()).optional(),
+  /** The skinned character whose head (face, hair, what is on it) it has on that body, one the body takes (`headsFor`); without: its own. */
+  head: z.string().optional(),
   /** What a skinned character wears over its body: a model by slot (the slots and the letters of `palette` that colour them: `WEAR` in models/defs.ts), where its model has a place for it. */
   wear: z.record(z.string(), z.string()).optional(),
   /** A skinned character's own face over its model's: `lashes`, so many to an eye. */
@@ -86,6 +88,8 @@ export const MODEL_MIGRATIONS: Migrations = {
   2: (old, beside) => (beside?.player ? heroBody(old as Parameters<typeof heroBody>[0]) : old),
   // a character is its skinned model and nothing else
   3: skinnedBody,
+  // everyone had a head of their own (`head`)
+  4: (old) => old,
 }
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })

@@ -158,7 +158,7 @@ describe('saves of older versions', () => {
     expect(now[0]).toEqual({ ...body, ref: 'villagers:rue', palette: { k: '#b63750' }, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
     expect(now[1]).toEqual({ ...body, ref: 'villagers:zefirka' })
     expect(now[2]).toEqual({ ...body, ref: 'player:boy' })
-    expect(componentVersions(defs).model).toBe(4)
+    expect(componentVersions(defs).model).toBe(5)
   })
 
   describe('model: a character is its skinned model and nothing else', () => {
@@ -307,6 +307,21 @@ describe('saves of older versions', () => {
       const all = { head, bag: 'none', outer: 'wardrobe:outer_overalls', neck: 'wardrobe:neck_scarf_cozy' }
       expect(back({ skin: '', palette, parts: all }).palette).toMatchObject({ u: '#111111', a: '#333333' })
     })
+  })
+
+  it('model: whoever is from before heads could be changed has their own; another’s stays with the one who has it', () => {
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    const rig = { shape: 'skinned', ref: 'player:boy', size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+    const { model: version } = componentVersions(defs)
+    expect(version).toBe(5)
+    const saved = [
+      { components: { uid: 1, model: { ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } } }, versions: { model: 4 } },
+      { components: { uid: 2, model: { ...rig, head: 'player:sailor' } }, versions: { model: version } },
+    ]
+    expect(restoreEntities(saved as never, defs)).toEqual([])
+    const [old, mixed] = defs.world.entities.map((e) => e.model!)
+    expect(old).toEqual({ ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
+    expect(mixed!.head).toBe('player:sailor')
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {
