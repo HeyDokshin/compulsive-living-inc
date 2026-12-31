@@ -45,8 +45,8 @@ declare module '@sdk' {
     'characters:pose': {
       /** Someone sits (rows, writes, waves from the seat) until told otherwise: `null` stands them up. */
       set(e: Entity, pose: BipedPose | null): void
-      /** Whom or what their eyes follow (world; read every frame); null: nobody. */
-      gaze(e: Entity, at: Readonly<{ x: number; y: number; z: number }> | null): void
+      /** Whom or what their eyes follow (world; read every frame); null: nobody; undefined: whoever comes near, as by themselves. */
+      gaze(e: Entity, at: Readonly<{ x: number; y: number; z: number }> | null | undefined): void
       /** What they do more or less than others with nothing to do; null: as everyone. */
       habits(e: Entity | Thing, habits: Habits | null): void
       /** Every frame of a character that is a thing of a room and no entity: `still` when it has nothing to do. */
@@ -157,11 +157,11 @@ export default definePlugin({
     )
     const cache = new WeakMap<object, Parts>()
     const poses = new WeakMap<object, BipedPose>()
-    const gazes = new WeakMap<object, NonNullable<Parameters<SkinnedAnim['gaze']>[0]>>()
+    const gazes = new WeakMap<object, Parameters<SkinnedAnim['gaze']>[0]>()
     const habits = new WeakMap<object, Habits>()
     api.services.provide('characters:pose', {
       set: (e, pose) => void (pose ? poses.set(e, pose) : poses.delete(e)),
-      gaze: (e, at) => void (at ? gazes.set(e, at) : gazes.delete(e)),
+      gaze: (e, at) => void (at === undefined ? gazes.delete(e) : gazes.set(e, at)),
       habits: (e, own) => void (own ? habits.set(e, own) : habits.delete(e)),
       idle: (thing, clips, still, dt) => idleAbout(thing, thing.id, clips, still && !api.control.locked && !api.ui.modalOpen.value, dt),
     })
@@ -295,8 +295,9 @@ export default definePlugin({
           const clips = api.render.models.skinned(e.view)
           const pose = poses.get(e)
           if (clips) {
-            // (all who live here, come over or keep something: whoever comes near is looked at)
-            clips.gaze(gazes.get(e) ?? (e === player ? met : focus))
+            // (all who live here, come over or keep something: whoever comes near is looked at, unless they are told whom to look at, or nobody)
+            const told = gazes.get(e)
+            clips.gaze(told !== undefined ? told : e === player ? met : focus)
             if (e !== player && focus && e.view.visible) {
               const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
               if (e.villager && d < nearest) ((nearest = d), (company = e))

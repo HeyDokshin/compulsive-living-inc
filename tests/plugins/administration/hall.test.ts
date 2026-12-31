@@ -148,6 +148,7 @@ describe('Капа at her desk', () => {
     const h = hall()
     h.run(0.3)
     const kapa = h.keeper.sitting!
+    expect(h.looks.at(-1)).toBeNull()
     // (on her way: a scene that began in the room walks her to the visitor)
     h.people.there = () => false
     h.people.busy = () => true
@@ -156,6 +157,8 @@ describe('Капа at her desk', () => {
     expect(h.keeper.sitting).toBeNull()
     expect(kapa.transform!.x).toBe(9)
     expect(h.poses.at(-1)).toBeNull()
+    // her eyes are her own again: she sees who comes near, as everyone out there does
+    expect(h.looks.at(-1)).toBeUndefined()
     expect(h.kapas()).toHaveLength(1)
   })
 

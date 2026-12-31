@@ -217,6 +217,14 @@ it('a guest, or whoever else is no resident, looks at the player near them', () 
   ;(g.api.entities as { player: unknown }).player = () => player
   stand(0.1)
   expect(looks).toEqual([player.transform])
+  // told to look at nobody (one writes at a desk), they do not, till their eyes are their own again
+  const pose = g.services['characters:pose'] as { gaze(e: unknown, at: object | null | undefined): void }
+  pose.gaze(who, null)
+  stand(0.1)
+  expect(looks.at(-1)).toBeNull()
+  pose.gaze(who, undefined)
+  stand(0.1)
+  expect(looks.at(-1)).toBe(player.transform)
 })
 
 it('everyone has habits of their own, till they are told otherwise', () => {
