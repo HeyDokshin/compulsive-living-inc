@@ -5,13 +5,14 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { Config } from '../../../src/plugins/administration/config'
 import { carve, onChart, onModel, relief, type Land } from '../../../src/plugins/administration/island'
-import { keepSeat, turnTo } from '../../../src/plugins/administration/keeper'
+import { seatKapa } from '../../../src/plugins/administration/keeper'
 import { cellKey, deskShot, HALL_D, HALL_W, planHall, type DeskShot } from '../../../src/plugins/administration/layout'
 import { hello, pageLine } from '../../../src/plugins/administration/reception'
 import '../../../src/plugins/administration/strings'
 import { DressingSchema } from '../../../src/plugins/rooms/dressing'
 import visitors, { type Visitors } from '../../../src/plugins/visitors'
 import { t, type Entity, type PluginApi } from '../../../src/sdk'
+import { turnTo } from '../../../src/shared/seatedKeeper'
 import { setLocale } from '../../../src/engine/i18n/i18n'
 import { repoPath } from '../../helpers/content'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
@@ -91,7 +92,7 @@ describe('Капа at her desk', () => {
     })
     g.load(visitors)
     const people = g.services['visitors:people'] as Visitors
-    const keeper = keepSeat(g.api as unknown as PluginApi, cfg)
+    const keeper = seatKapa(g.api as unknown as PluginApi, cfg)
     const visitor = { x: 7, y: 9, z: 8.5 }
     const run = (seconds: number) => {
       for (let s = 0; s < seconds; s += 0.1) keeper.update(0.1, seat, 9, visitor)

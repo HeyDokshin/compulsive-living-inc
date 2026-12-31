@@ -6,7 +6,7 @@
 import { t, type Entity, type PluginApi, type Services } from '@sdk'
 import { wallColumn } from '@shared/roomWalls'
 import type { HallConfig } from './config'
-import { keepSeat } from './keeper'
+import { seatKapa } from './keeper'
 import { cellKey, deskShot, HALL_D as D, HALL_TOPS, HALL_W as W, isOneOf, planHall, type DeskShot, type HallPlan } from './layout'
 import { makeMiniature } from './miniature'
 
@@ -50,7 +50,7 @@ export function setupHall(
   const T = api.render.three
   api.interiors.define(HALL, { name: 'ad.title', icon: '🏛', echo: 0.12, zoom: cfg.zoom })
   const inside = () => api.interiors.current === HALL
-  const keeper = keepSeat(api, cfg)
+  const keeper = seatKapa(api, cfg)
   const players = api.entities.query('player', 'transform')
   const Y = cfg.floorY + 1
 
