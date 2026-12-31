@@ -1,4 +1,4 @@
-import { BoxGeometry, DirectionalLight, Mesh, MeshLambertMaterial, Scene, Vector3, type Material } from 'three'
+import { BoxGeometry, DirectionalLight, Mesh, MeshLambertMaterial, PointLight, Scene, Vector3, type Material } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { EngineConfigSchema } from '../../../../src/engine/engineConfig'
 import { keepShadows, NodesBridge, noHook } from '../../../../src/engine/render/nodes/bridge'
@@ -102,6 +102,21 @@ describe('compiling with the bridge in', () => {
 
   it('draws them for a node material when one is missing: its shader is made for them', () => {
     expect(drawn(new IslandLambertMaterial(), null)).toBe(true)
+  })
+
+  it('and only that one: a lamp lit for a rehearsal does not have the whole island drawn for the sun again', () => {
+    const [sun, lamp] = [new DirectionalLight(), new PointLight()]
+    sun.castShadow = lamp.castShadow = true
+    sun.shadow.map = {} as never
+    let during: boolean[] = []
+    const renderer = {
+      shadowMap: { autoUpdate: true, needsUpdate: false },
+      compile: () => void (during = [sun.shadow.autoUpdate, lamp.shadow.autoUpdate]),
+    }
+    keepShadows(renderer as never)
+    ;(renderer.compile as (...a: unknown[]) => void)(new Mesh(new BoxGeometry(), new IslandLambertMaterial()), null, new Scene().add(sun, lamp))
+    expect(during).toEqual([false, true])
+    expect(sun.shadow.autoUpdate).toBe(true)
   })
 })
 

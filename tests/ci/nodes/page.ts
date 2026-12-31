@@ -34,7 +34,7 @@ import { stylize } from '../../../src/engine/render/style'
 /**
  * `kind`: of the materials; `soft`: the soft shadows, `rough`: fewer samples of them on the plants; `many`: instances in each
  * of the two meshes; `curve`: how the world bends; `colours`: each instance its own; `into`: a picture of its own instead of the
- * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back.
+ * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows; `rooms`: made ready for the light of a room too before the first picture; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back.
  */
 export interface Look {
   kind?: 'basic' | 'lambert' | 'standard'
@@ -46,6 +46,7 @@ export interface Look {
   into?: boolean
   cold?: boolean
   lamp?: boolean
+  rooms?: boolean
   later?: 'size' | 'softness'
 }
 const [W, H, MAP, HALF] = [480, 300, 1024, 12]
@@ -53,7 +54,19 @@ const [W, H, MAP, HALF] = [480, 300, 1024, 12]
 const GLSL = { basic: MeshBasicMaterial, lambert: MeshLambertMaterial, standard: MeshStandardMaterial }
 
 async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
-  const { kind = 'lambert', soft = false, rough = false, many = 40, curve = 0, colours = false, into = false, cold = false, lamp = false, later } = look
+  const {
+    kind = 'lambert',
+    soft = false,
+    rough = false,
+    many = 40,
+    curve = 0,
+    colours = false,
+    into = false,
+    cold = false,
+    lamp = false,
+    rooms = false,
+    later,
+  } = look
   const renderer = new WebGLRenderer({ antialias: false })
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.setSize(W, H, false)
@@ -74,13 +87,12 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
   sun.shadow.normalBias = 0.035
   sun.shadow.radius = soft ? penumbraScale(0.035, 1, 60, HALF, MAP) : 2
   scene.add(sun, new HemisphereLight(0xffffff, 0x667755, 1))
-  if (lamp) {
-    const bulb = new PointLight(0xffaa55, 60, 14, 2)
-    bulb.position.set(-2, 4, 4)
-    bulb.castShadow = true
-    bulb.shadow.bias = -0.004
-    scene.add(bulb)
-  }
+  const bulb = new PointLight(0xffaa55, 60, 14, 2)
+  bulb.position.set(-2, 4, 4)
+  bulb.castShadow = true
+  bulb.shadow.bias = -0.004
+  bulb.visible = lamp
+  scene.add(bulb)
   const kit = nodes ? new NodeKit(renderer, uniforms) : null
   const material = (color: number, sway = 0, roughShade = false) =>
     kit?.[kind]({ color }, { sway, roughShade }) ?? stylize(uniforms, new GLSL[kind]({ color }), { sway, roughShade, lamps: false })
@@ -130,6 +142,11 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     if (on !== soft || size === MAP) for (const o of [ground, ball, ...rows]) (o.material as MeshLambertMaterial).needsUpdate = true
   }
   if (!cold) await renderer.compileAsync(scene, camera)
+  if (rooms) {
+    bulb.visible = true
+    await renderer.compileAsync(scene, camera)
+    bulb.visible = false
+  }
   await frames()
   if (later === 'size') shadows(soft, MAP * 2)
   if (later === 'softness') {

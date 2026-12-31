@@ -21,6 +21,8 @@ const LOOKS: Record<string, Look> = {
   'into a picture of its own, as the game draws': { soft: true, into: true },
   'a geometry the game keeps no copy of': { soft: true, cold: true },
   'a lamp that casts shadows': { soft: true, lamp: true },
+  'made ready for a room as well before it is seen': { soft: true, rooms: true },
+  'unlit, and made ready for a room as well': { kind: 'basic', rooms: true },
   'a shadow map of another size': { soft: true, later: 'size' },
   'soft shadows put off and on again': { soft: true, later: 'softness' },
 }

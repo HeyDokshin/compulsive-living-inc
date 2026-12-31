@@ -185,6 +185,11 @@ export class SceneLighting {
         if (Array.isArray(m)) for (const x of m) x.needsUpdate = true
         else if (m) m.needsUpdate = true
       })
+      // (a map of the other kind can't be read: things may be compiled before the next picture makes them anew)
+      for (const { shadow } of [this.sun, ...this.bulbs]) {
+        shadow.map?.dispose()
+        shadow.map = null
+      }
     }
 
     if (this.sun.shadow.mapSize.x !== render.shadowMapSize) {

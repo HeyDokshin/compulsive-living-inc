@@ -20,7 +20,13 @@ import { lampFilter, pcssFilter } from './pcss'
 interface Inside {
   updateGeometryAttributes(builder: { bufferAttributes: unknown[] }, geometry: BufferGeometry): void
   updateShaderParameters(builder: unknown, parameters: WebGLProgramParametersWithUniforms): void
+  onUpdateProgram(material: Material, program: object, properties: Properties): void
 }
+type Uniforms = WebGLProgramParametersWithUniforms['uniforms']
+type Made = { builder: unknown; uniforms: Uniforms }
+/** What the renderer remembers of a material. */
+type Properties = { programs: Map<string, object>; uniforms: Uniforms }
+type Stack = { renderStack: { sceneContext: { lightsNode: { getLights(): Lit[] } } }[] }
 const three = WebGLNodesHandler.prototype as unknown as Inside
 type Lit = Light & { readonly shadow?: LightShadow }
 type Output = Node & { toneMapping(mapping: number): Node }
@@ -29,7 +35,8 @@ type Output = Node & { toneMapping(mapping: number): Node }
 export class NodesBridge extends WebGLNodesHandler {
   /** Whose each shadow map is, or was: a node made for a map that is no more reads the one its light has now. */
   private readonly shadowOf = new WeakMap<object, LightShadow>()
-  private lights: readonly Lit[] = []
+  /** What was made for each program of a material, in the order they were made: the renderer lists them (the key) in the same one. */
+  private readonly made = new WeakMap<object, Made[]>()
   /** Asked for by three as a shader is made: what is done to a colour last. */
   declare getOutputCallback: (output: Output) => Node
 
@@ -47,9 +54,18 @@ export class NodesBridge extends WebGLNodesHandler {
     keepShadows(this.gl)
   }
 
-  override updateLights(lights: Light[]): void {
-    this.lights = lights as Lit[]
-    super.updateLights(lights)
+  /**
+   * three gives a program drawn for the first time what was made last for its material. The game makes a thing ready for the
+   * island and for a room before it is seen: the last is then another program's, with other uniforms in other places.
+   */
+  onUpdateProgram(material: Material, program: object, properties: Properties): void {
+    const nth = [...properties.programs.values()].indexOf(program)
+    const own = this.made.get(properties.programs)?.[nth]
+    if (own) {
+      ;(material as { _latestBuilder?: unknown })._latestBuilder = own.builder
+      properties.uniforms = own.uniforms
+    }
+    three.onUpdateProgram.call(this, material, program, properties)
   }
 
   /**
@@ -68,7 +84,8 @@ export class NodesBridge extends WebGLNodesHandler {
 
   override build(material: Material, object: Object3D, parameters: WebGLProgramParametersWithUniforms): void {
     if (import.meta.env?.DEV) noHook(material)
-    for (const light of this.lights) {
+    const { lightsNode } = (this as unknown as Stack).renderStack.at(-1)!.sceneContext
+    for (const light of lightsNode.getLights()) {
       const { shadow } = light
       if (!shadow?.map) continue
       this.shadowOf.set(depthOf(shadow)!, shadow)
@@ -88,6 +105,10 @@ export class NodesBridge extends WebGLNodesHandler {
         },
       }
     }
+    const { programs } = (this.gl.properties as unknown as { get(of: Material): Properties }).get(material)
+    const all = this.made.get(programs) ?? []
+    all.push({ builder: (material as { _latestBuilder?: unknown })._latestBuilder, uniforms: parameters.uniforms })
+    this.made.set(programs, all)
   }
 }
 
@@ -95,26 +116,37 @@ const depthOf = (shadow: LightShadow): DepthTexture | null => shadow.map?.depthT
 
 /**
  * With a bridge in it the renderer draws all shadow maps whenever it compiles anything: a node shader needs them to be there.
- * The game compiles thing by thing while one plays (`Rehearsal`), and mostly GLSL: they are drawn only where one is missing
- * and a node material asks for it.
+ * The game compiles thing by thing while one plays (`Rehearsal`), and mostly GLSL: only one that is missing is drawn, and
+ * only for a node material. Such a material is then looked at anew when it is drawn: compiling leaves it with the program
+ * made last, and three does not see that where light plays no part.
  */
 export function keepShadows(renderer: Pick<WebGLRenderer, 'compile' | 'shadowMap'>): void {
   const compile = renderer.compile.bind(renderer)
   renderer.compile = (what, camera, scene) => {
     const { shadowMap } = renderer
     const { autoUpdate, needsUpdate } = shadowMap
-    let [nodes, missing] = [false, false]
+    const nodes = new Set<Material>()
     what.traverse((o) => {
-      if ([(o as Mesh).material].flat().some((m) => (m as { isNodeMaterial?: boolean } | undefined)?.isNodeMaterial)) nodes = true
+      for (const m of [(o as Mesh).material].flat()) if ((m as { isNodeMaterial?: boolean } | undefined)?.isNodeMaterial) nodes.add(m)
     })
-    if (nodes) (scene ?? what).traverse((o) => void ((o as Lit).isLight && o.castShadow && !(o as Lit).shadow?.map && (missing = true)))
-    if (missing) return compile(what, camera, scene)
-    shadowMap.autoUpdate = shadowMap.needsUpdate = false
+    const [there, held] = [[] as LightShadow[], [] as LightShadow[]]
+    let missing = false
+    if (nodes.size)
+      (scene ?? what).traverse((o) => {
+        const { shadow } = o as Lit
+        if (!shadow || !o.castShadow) return
+        if (shadow.map) there.push(shadow)
+        else missing = true
+      })
+    if (missing) for (const s of there) if (s.autoUpdate) held.push(s)
+    for (const s of held) s.autoUpdate = false
+    if (!missing) shadowMap.autoUpdate = shadowMap.needsUpdate = false
     try {
       return compile(what, camera, scene)
     } finally {
-      shadowMap.autoUpdate = autoUpdate
-      shadowMap.needsUpdate = needsUpdate
+      for (const s of held) s.autoUpdate = true
+      if (!missing) Object.assign(shadowMap, { autoUpdate, needsUpdate })
+      for (const m of nodes) m.needsUpdate = true
     }
   }
 }
