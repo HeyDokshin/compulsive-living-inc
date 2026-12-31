@@ -12,6 +12,8 @@ export const HallConfig = z
         /** How high her stool's top is, how high her hips are over her feet as she sits (blocks). */
         seat: z.number().min(0.2).max(2).default(0.56).meta({ label: 'seat height', step: 0.01 }),
         hips: z.number().min(0).max(1).default(0.26).meta({ label: 'hips over feet', step: 0.01 }),
+        /** How much nearer to the desk than the middle of her cell the stool stands (blocks): she writes on the desk, not at its very edge. */
+        ahead: z.number().min(0).max(0.3).default(0.12).meta({ label: 'nearer to the desk', step: 0.01 }),
         /** She turns to you no further than this (degrees), this fast (1/s). */
         turn: z.number().min(0).max(90).default(42).meta({ label: 'turns to you (°)', step: 1 }),
         turnSpeed: z.number().min(0.5).max(20).default(4).meta({ label: 'turn speed', step: 0.5 }),

@@ -6,6 +6,10 @@ type Spec = Parameters<Services['rooms:kit']['build']>[0]
 
 const Surface = z.object({ material: z.string(), color: z.string() })
 
+/** On the desk: along it from its left end, up from its top, out from its middle (blocks). */
+const OnDesk = z.object({ model: z.string(), at: z.tuple([z.number(), z.number(), z.number()]) })
+type OnDesk = z.infer<typeof OnDesk>
+
 export interface LayoutDef extends RegistryEntry {
   rows: string[]
   /** What the characters of `rows` show, besides the usual ones; those that are the back of another's case; doors to other halls. */
@@ -16,7 +20,7 @@ export interface LayoutDef extends RegistryEntry {
   /** Floor block per layout character ('.' = default). */
   floors: Record<string, string>
   blocks: { wall: string; pedestal: string; desk: string }
-  props: { plaque: string; plant: string; lamp: string; bench: string; seat: string; desk: Array<{ model: string; at: [number, number, number] }> }
+  props: { plaque: string; plant: string; lamp: string; bench: string; seat: string; desk: OnDesk[]; away?: OnDesk }
   /** What the rooms kit takes for this hall as it is: its light after dark, its own air, its dressing, more wall lamps (cells of `rows`). */
   room: { night?: Spec['night']; mood?: Spec['mood']; dressing?: Spec['dressing']; lamps?: Array<[number, number]> }
 }
@@ -58,8 +62,9 @@ export const LayoutSchema = z.looseObject({
       bench: z.string().default('museum:bench'),
       /** What the curator sits on behind the desk, at the C cells (how high it is: `hall.curator.seat` of the config). */
       seat: z.string().default('museum:stool'),
-      /** On the desk: along it from its left end, up from its top, out from its middle (blocks). */
-      desk: z.array(z.object({ model: z.string(), at: z.tuple([z.number(), z.number(), z.number()]) })).default([]),
+      desk: z.array(OnDesk).default([]),
+      /** The card that stands on the desk only while the curator is out. */
+      away: OnDesk.optional(),
     })
     .prefault({}),
   /** What the hall looks like (rooms kit surfaces); floors per layout character ('.' = default). */

@@ -58,6 +58,7 @@ function withMuseum() {
   const drawnAs = {
     still: (list: typeof drawn) => (drawn.push(...list), new THREE.Group()),
     rig: () => new THREE.Group(),
+    voxel: (ref: string) => Object.assign(new THREE.Group(), { name: ref }),
     together: () => new THREE.Group(),
   }
   const wallet = { bells: 0, add: (n: number) => void (wallet.bells += n) }
@@ -145,7 +146,7 @@ function withMuseum() {
   }
   /** So many frames of the hall. */
   const frames = (n = 1) => {
-    for (let i = 0; i < n; i++) for (const id of ['hallDoor', 'hall']) systems.get(id)!(1 / 60)
+    for (let i = 0; i < n; i++) for (const id of ['hallDoor', 'curator', 'hall']) systems.get(id)!(1 / 60)
   }
   return { ...g, savers, save, scene, interiors, gone, drawn, frames, wallet, expeditions, given, pocket, player, desk, curator, reload }
 }
@@ -295,6 +296,29 @@ describe('museum plugin (HEY-161)', () => {
         }
       expect(g.savers['']!.save()).toEqual(given)
     }
+  })
+
+  it('has a card on the desk while Mira is out, and only then', () => {
+    const g = withMuseum()
+    let busy = true
+    let mira: Entity | undefined
+    g.services['visitors:people'] = {
+      get: () => mira,
+      busy: () => busy,
+      there: () => true,
+      put: (_id: string, at: Entity['transform']) => (mira = { transform: { ...at } } as Entity),
+      dismiss: () => (mira = undefined),
+    }
+    g.interiors.current = HALL_ID
+    g.events.emit('interior:changed', { id: HALL_ID } as never)
+    const card = () => {
+      g.frames()
+      return g.scene.getObjectByName('administration:away')!.visible
+    }
+    expect(card()).toBe(true)
+    busy = false
+    expect(card()).toBe(false)
+    expect(mira).toBeDefined()
   })
 
   it('leads through its doors: to a hall and back beside the same door, out to the island by the lobby’s', () => {

@@ -7,8 +7,8 @@ import type { HallPlan } from './layout'
 type Thing = Parameters<PluginApi['render']['models']['still']>[0][number]
 
 export interface Furniture {
-  /** The lamps: brighter after dark. */
-  update(): void
+  /** The lamps: brighter after dark; the card on the desk while nobody is at it (`out`). */
+  update(out: boolean): void
   dispose(): void
 }
 
@@ -26,12 +26,20 @@ export function furniture(api: PluginApi, cfg: HallConfig, l: LayoutDef, p: Hall
   for (const b of p.benches) put(l.props.bench, b.x + 0.5, 0, b.z + 0.5, b.rotY)
   const [desk] = p.desks
   if (desk) for (const { model, at } of l.props.desk) put(model, desk.x + at[0], 1 + at[1], desk.z + 0.5 + at[2])
-  if (p.curator) put(l.props.seat, p.curator.x, 0, p.curator.z)
+  if (p.curator) put(l.props.seat, p.curator.x, 0, p.curator.z + cfg.curator.ahead)
   const still = things.length ? api.render.models.still(things) : null
   if (still) root.add(still)
+  const { away } = l.props
+  const card = desk && away ? api.render.models.voxel(away.model) : null
+  if (card && away) {
+    card.position.set(origin.x + desk!.x + away.at[0], F + 1 + away.at[1], origin.z + desk!.z + 0.5 + away.at[2])
+    card.visible = false
+    root.add(card)
+  }
   const color = new T.Color(cfg.lamps.color)
   return {
-    update() {
+    update(out) {
+      if (card) card.visible = out
       if (!api.render.lights.max) return
       const dark = (1 + Math.cos((api.time.sunHour / 24) * Math.PI * 2)) / 2
       for (const a of lamps) api.render.lights.add(a.x, F + 1.6, a.z, color, cfg.lamps.bright * (0.3 + 0.7 * dark), cfg.lamps.reach)

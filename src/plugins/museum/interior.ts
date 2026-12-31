@@ -4,7 +4,7 @@
  * and whoever is in them by `exhibition.ts`. Doors lead from the lobby to the halls and back, and out to the island.
  */
 import type { Entity, PluginApi, Services } from '@sdk'
-import { keepSeat, type Prop, type Seat } from '@shared/seatedKeeper'
+import { keepSeat, QUILL, type Seat } from '@shared/seatedKeeper'
 import { exhibition, type Exhibition } from './exhibition'
 import { furniture, type Furniture } from './furniture'
 import type { HallConfig } from './hallConfig'
@@ -43,9 +43,6 @@ export interface Hall {
   /** Mira at the desk, or null: not in the lobby, or she is wanted elsewhere. */
   curator(): Entity | null
 }
-
-/** Her pen as she writes: its nib on the page, and the feather aside of her cheek. */
-const PEN: Prop = { model: 'administration:quill', at: [-0.87, -1, 1.15], turn: [0.51, -0.69, 0.61], scale: 12 / 16 }
 
 /** Where (x, z) is in a list of cells, -1 if nowhere (no closure: asked every frame). */
 const cellIndex = (cells: readonly Cell[], x: number, z: number): number => {
@@ -150,7 +147,7 @@ export function setupHall(
     }
     clear()
     dirty = true
-    if (p.curator) seat = { x: a.x + p.curator.x, z: a.z + p.curator.z, rotY: 0 }
+    if (p.curator) seat = { x: a.x + p.curator.x, z: a.z + p.curator.z + cfg.curator.ahead, rotY: 0 }
     keeper.greet()
     showShell() // (a save made in here loads without `interior:changed`)
   }
@@ -232,7 +229,7 @@ export function setupHall(
   let exhibits: Exhibition | null = null
   let stuff: Furniture | null = null
   /** Mira, and her place in the hall one is in, if it has one. */
-  const keeper = keepSeat(api, 'mira', cfg.curator, PEN)
+  const keeper = keepSeat(api, 'mira', cfg.curator, QUILL)
   let seat: Seat | null = null
   const clear = () => {
     exhibits?.dispose()
@@ -293,7 +290,7 @@ export function setupHall(
       if (!inside()) return
       if (dirty) rebuildExhibits()
       exhibits?.update(dt, low, (1 + Math.cos((api.time.sunHour / 24) * Math.PI * 2)) / 2)
-      stuff?.update()
+      stuff?.update(!keeper.sitting)
     },
   })
 
@@ -346,6 +343,7 @@ export function setupHall(
       for (let k = 0; i < 0 && k < ASIDE.length; k++) i = cellIndex(cells, x - a.x + ASIDE[k]![0], z - a.z + ASIDE[k]![1])
       return i < 0 ? null : show.at(of, i)
     },
+    curator: () => keeper.sitting,
     onDesk: opts.onDesk,
   })
 

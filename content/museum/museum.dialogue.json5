@@ -36,6 +36,14 @@
     { id: 'museum:archive_intro', lines: ['Здесь хранятся заметки о редких находках из экспедиций. Пожертвуйте экспедиционный вид, чтобы открыть страницу архива!'] },
     { id: 'museum:archive_unlocked', lines: ['[joy] Страница архива открылась: «{title}»! Вы можете забрать награду музея в разделе «Архив памяти».'] },
     { id: 'museum:archive_claimed', lines: ['[happy] Награда за запись «{title}» выдана — спасибо за вклад в историю острова!'] },
+    // nobody is at the desk: what is written there, and by it (`away_` and a topic: instead of that topic)
+    { id: 'museum:away', lines: ['На стойке карточка: «Скоро вернусь!» Мира вышла по делам, но находки для музея можно оставить и без неё.'] },
+    { id: 'museum:away_pick', lines: ['Что оставить для музея?'] },
+    { id: 'museum:away_nothing', lines: ['В карманах нет ничего нового для музея: всё это в нём уже есть.'] },
+    { id: 'museum:away_thanks', lines: ['«{name}» теперь в музее. {description}'] },
+    { id: 'museum:away_thanks_all', lines: ['Все находки теперь в музее. Они уже стоят по залам!'] },
+    { id: 'museum:away_assess', lines: ['В справочнике на стойке нашлось похожее: это {name}! {description}'] },
+    { id: 'museum:away_assess_dup', lines: ['Такой экспонат в музее уже есть — его можно оставить себе или продать.'] },
     { id: 'museum:bye', lines: ['Заходите ещё!', 'Берегите себя и сачок!', 'До встречи! Я буду здесь, среди витрин.'] },
   ],
 }

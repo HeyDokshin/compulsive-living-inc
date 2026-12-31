@@ -511,6 +511,7 @@ export default definePlugin({
     }
     deskWindow({
       api,
+      curator: hall.curator,
       met: () => met,
       meet: () => void (met = true),
       donated: (id) => donated.has(id),

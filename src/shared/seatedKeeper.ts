@@ -4,6 +4,7 @@
  * scene, a lesson outside — has them; then the chair is empty, and they are back in it as soon as they are free.
  */
 import type { PluginApi } from '../engine/plugins/PluginApi'
+import type { InteractionDef } from '../engine/interact/Interactions'
 import type { Entity } from '../engine/types'
 
 /** The chair: a point of the world, and which way one sits in it (radians). */
@@ -36,6 +37,19 @@ export interface Prop {
   turn: readonly [number, number, number]
   scale: number
 }
+
+/** The quill as one writes at a desk: its nib on the page, and the feather aside of the cheek. */
+export const QUILL: Prop = { model: 'administration:quill', at: [-0.87, -1, 1.15], turn: [0.51, -0.69, 0.61], scale: 12 / 16 }
+
+/**
+ * Pointed at, whoever sits there is asked as their desk is (the rest of the interaction is the desk's own): from before
+ * the desk, which stands between, so from two cells off.
+ */
+export const overDesk = (sitting: () => Entity | null): Pick<InteractionDef, 'entity' | 'reach' | 'when'> => ({
+  entity: 'visitor',
+  reach: 2,
+  when: ({ target }) => !!target && target === sitting(),
+})
 
 export interface SeatedKeeper {
   /** The one in the chair, or null while they are wanted elsewhere. */

@@ -2,13 +2,17 @@
  * Mira at the museum's desk on a real island: she is the Mira of the story, so there is one of her; she keeps her
  * chair whatever she does with her hands, and the desk takes finds without her.
  */
+import type { ComponentChildren, VNode } from 'preact'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { HeadlessGame } from '../../../src/engine/headless/HeadlessGame'
 import type { InteractionContext } from '../../../src/engine/interact/Interactions'
+import { HallConfig } from '../../../src/plugins/museum/hallConfig'
 import { HALL_ID } from '../../../src/plugins/museum/halls'
+import type { Section } from '../../../src/plugins/museum/sections'
 import type { Entity } from '../../../src/sdk'
 import { cast } from '../../helpers/cast'
-import { action, carried, clock, goInto, having, headlessIsland, hold, lawnOf, playerOf, service } from '../../helpers/headlessIsland'
+import { mount, walk } from '../../helpers/component'
+import { action, carried, clock, goInto, having, headlessIsland, hold, lawnOf, playerOf, savedOf, service } from '../../helpers/headlessIsland'
 import { hallPlan } from '../../helpers/museum'
 
 const FISH_HALL = 'museum:hall_fish'
@@ -28,6 +32,24 @@ const giveFind = (g: HeadlessGame): { ok: boolean } => {
     .props
   return deps.donate(playerOf(g), FIND)
 }
+const closeDesk = (g: HeadlessGame) => {
+  g.ui.close()
+  g.events.emit('ui:closed', { id: 'museum:desk' })
+}
+/** The desk's window as it is drawn now: what it says and who says it, what one can answer, her face on a page of it. */
+const deskAsDrawn = (g: HeadlessGame) => {
+  const v = (g.ui.openWindow as unknown as { component(): VNode<object> }).component()
+  const view = mount(v.type as (p: object) => ComponentChildren, v.props)
+  const find = (prop: string): Record<string, unknown> => [...walk(view.render())].find((n) => prop in n.props)?.props ?? {}
+  const answers = () => ((find('items').items as Array<false | [string, () => void]>) ?? []).filter((c) => !!c)
+  return {
+    said: () => String(find('speaker').text),
+    speaker: () => find('speaker').speaker,
+    answers: () => answers().map(([label]) => label),
+    choose: (label: string) => answers().find(([l]) => l === label)![1](),
+    page: () => find('section') as unknown as { section: Section; face?: unknown; name: string; said: string },
+  }
+}
 
 let g: HeadlessGame
 beforeAll(async () => {
@@ -35,7 +57,7 @@ beforeAll(async () => {
   g = await headlessIsland()
 }, 60_000)
 afterEach(() => {
-  g.ui.close()
+  closeDesk(g)
   if (g.interiors.current) goInto(g, null)
   service(g, 'visitors:people').dismiss('mira')
 })
@@ -50,7 +72,7 @@ describe('Mira at the desk of the museum', () => {
     expect(miras(g)).toHaveLength(1)
     const a = g.interiors.area(HALL_ID)
     const { curator } = hallPlan(HALL_ID)
-    expect(miras(g)[0]!.transform).toMatchObject({ x: a.x + curator!.x, z: a.z + curator!.z })
+    expect(miras(g)[0]!.transform).toMatchObject({ x: a.x + curator!.x, z: a.z + curator!.z + HallConfig.parse({}).curator.ahead })
     expect(miras(g)[0]!.model!.skin).toBe('museum:mira')
     // the other halls have no desk
     goInto(g, FISH_HALL)
@@ -109,6 +131,8 @@ describe('Mira at the desk of the museum', () => {
       expect(mira.biped!.action).toBeNull()
     }
     expect(once.mock.calls.map(([name]) => name)).toEqual(['seatedNod', 'seatedWaveL', 'seatedCheer'])
+    // (the pose was asked for at all, and had)
+    expect(loop).toHaveBeenCalled()
     expect(loop.mock.results.every((r) => r.value === true)).toBe(true)
     expect([...new Set(loop.mock.calls.map(([name]) => name))].filter((name) => !/^(seated|writing)/.test(name))).toEqual([])
   })
@@ -123,15 +147,44 @@ describe('Mira at the desk of the museum', () => {
     hold(g, FIND)
     askAtDesk(g)
     expect(g.ui.openWindow?.id).toBe('museum:desk')
-    expect(giveFind(g).ok).toBe(true)
+    // nobody speaks: the card on the desk is read, and she has not been met
+    const desk = deskAsDrawn(g)
+    expect(desk.speaker()).toBe('Стойка музея')
+    expect(desk.said()).toContain('Скоро вернусь!')
+    expect(desk.answers()).toContain('Подарить находку')
+    expect(desk.answers()).not.toContain('Как дела у музея?')
+    expect(savedOf(g, 'museum:curator')).toEqual({ met: false })
+    // …and a find is given as ever
+    desk.choose('Подарить находку')
+    expect(desk.page()).toMatchObject({ name: 'Стойка музея', face: undefined, said: 'Что оставить для музея?' })
+    desk.page().section.entries[0]!.use!.run()
+    expect(desk.said()).toContain('теперь в музее')
     expect(carried(g, FIND)).toBe(0)
     expect(service(g, 'museum:donations').has(FIND)).toBe(true)
-    g.ui.close()
+    closeDesk(g)
     // the scene is over: she is back at the desk
     people.release('mira')
     wait(g, 0.2)
     expect(miras(g)).toHaveLength(1)
     expect(miras(g)[0]!.transform!.x).not.toBe(20)
+    askAtDesk(g)
+    expect(deskAsDrawn(g).speaker()).toBe('Мира, смотрительница')
+    expect(deskAsDrawn(g).answers()).toContain('Как дела у музея?')
+    expect(savedOf(g, 'museum:curator')).toEqual({ met: true })
+  })
+
+  it('has one look, at the desk and in the portrait on its pages', () => {
+    const portrait = vi.fn((_model: Entity['model']) => Promise.resolve(''))
+    Object.assign(g, { icons: { portrait, item: () => Promise.resolve('') } })
+    goInto(g, HALL_ID)
+    wait(g, 0.1)
+    hold(g, 'collection:dragonfly')
+    askAtDesk(g)
+    const desk = deskAsDrawn(g)
+    desk.choose('Подарить находку')
+    expect(desk.page().name).toBe('Мира, смотрительница')
+    expect(portrait.mock.lastCall![0]).toEqual(miras(g)[0]!.model)
+    expect(miras(g)[0]!.model!.palette).toMatchObject({ s: '#8a5a3a', t: '#3f6b57' })
   })
 })
 
