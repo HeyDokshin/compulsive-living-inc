@@ -87,6 +87,24 @@ it('a card that has lost everything gets it again, but for what nobody sees', as
   expect([read.mock.calls.length, side(color)]).toEqual([0, 64])
 })
 
+it('one there is no tiny one of (none could be made) is put back all the same after the card has lost everything', async () => {
+  vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no memory')))
+  const { color, loads, pictures, read, set, wait } = await file()
+  draw(color)
+  expect(color.image).toBeNull()
+  read.mockRejectedValueOnce(new Error('no network'))
+  pictures.readAgain()
+  await expect.poll(() => loads.pending).toBe(0)
+  expect([color.image, set.resting]).toEqual([null, true])
+  // (asked for again a little later, as others are)
+  for (let i = 0; i < 12; i++) (draw(color), wait(1))
+  await expect.poll(() => (color.image as Bitmap | null)?.width).toBe(1024)
+  expect([read.mock.calls.length, set.resting]).toEqual([2, false])
+  draw(color)
+  wait(200)
+  expect(color.image).toBeNull()
+})
+
 it('a file that cannot be read leaves what there is', async () => {
   const { color, loads, read, wait } = await file()
   draw(color)
@@ -182,6 +200,18 @@ it('a card that has lost everything: the dyed are made anew of the whole one, wh
   pictures.readAgain()
   await expect.poll(() => loads.pending).toBe(0)
   expect(drawn).toHaveLength(2)
+})
+
+it('…also of one there is no tiny one of: they are drawn again as soon as it is there', async () => {
+  vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no memory')))
+  const { color, dye, loads, pictures, set } = await dyed()
+  const drawn: unknown[] = []
+  await dye()
+  set.dyedFrom(color, () => void drawn.push((color.image as Bitmap | null)?.width))
+  draw(color)
+  pictures.readAgain()
+  await expect.poll(() => loads.pending).toBe(0)
+  expect(drawn).toEqual([1024])
 })
 
 it('one dyed from the tiny one, since the file could not be read, is made anew when it can be', async () => {

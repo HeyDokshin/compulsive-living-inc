@@ -79,7 +79,7 @@ function askAgain(g: Game): void {
   g.events.emit('models:changed', {})
 }
 
-/** What was lost in the middle of play is asked for after so long (seconds), then after twice as long, and so on; so many times. */
+/** What was lost in the middle of play is asked for after so long (seconds), then after twice as long, and so on; so many times, till all of it has come. */
 const SOON = 20
 const TIMES = 4
 
@@ -95,14 +95,18 @@ export function keepAsking(g: Game): void {
   }
   const again = () => {
     waiting = false
-    if (!loads.lost && !loads.unread) return void (times = 0)
+    if (!loads.lost && !loads.unread) return
     // (a loading screen does its own asking)
     if (g.changingPlace || g.title.visible.value) return soon()
     times++
     if (loads.lost) askAgain(g)
-    else g.modelLibrary.skinned.askAgain()
+    else {
+      g.modelLibrary.skinned.askAgain()
+      g.portraits.forget()
+    }
   }
   loads.onLost = soon
+  loads.onWhole = () => void (times = 0)
 }
 
 /** Wait till the place the game is in now is whole. */
