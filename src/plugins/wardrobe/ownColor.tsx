@@ -62,6 +62,7 @@ export function OwnColor({ value, onChange, onMixed }: { value: string; onChange
   useEffect(() => {
     if (value.toLowerCase() === told.current) return
     stop()
+    if (mixed.current) live.current.onMixed(next.current ?? told.current)
     next.current = null
     mixed.current = false
     told.current = value.toLowerCase()

@@ -282,6 +282,27 @@ it('a colour of one’s own by three sliders: one step to take back, and remembe
   expect(w.colors.value).toEqual(['#00f500'])
 })
 
+it('a mixed colour is still offered after a sample is pressed or a step taken back beside the open sliders', async () => {
+  const w = await atelier(false)
+  await w.press('Лицо')
+  await w.press('Свой цвет')
+  await w.set('Насыщенность', '100')
+  await w.set('Светлота', '48')
+  await w.set('Тон', '120', 200)
+  const first = w.me.model!.palette!.h!
+  await w.press('Волосы: #8fd3c0')
+  expect(w.colors.value).toEqual([first])
+  expect(w.sees(`Волосы: ${first}`)).toBe(true)
+  await w.set('Тон', '300', 200)
+  const second = w.me.model!.palette!.h!
+  await w.key('KeyZ')
+  expect(w.me.model!.palette).toEqual({ h: '#8fd3c0' })
+  expect(new Set(w.colors.value)).toEqual(new Set([first, second]))
+  expect(w.sees(`Волосы: ${second}`)).toBe(true)
+  w.leave()
+  expect(w.colors.value).toHaveLength(2) // (the sample itself is not mixed)
+})
+
 it('a thing is dyed in a colour of one’s own too, and its cloth stays', async () => {
   const w = await atelier(false, { skin: 'player:boy', wear: { hat: 'worn:beret' }, clothing: { hat: { quality: 'mythical', color: '#112233' } } })
   await w.press('Вещи')
