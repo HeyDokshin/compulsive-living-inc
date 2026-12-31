@@ -5,7 +5,7 @@ import { stylize } from '../render/style'
 import type { ModelDef } from './defs'
 import type { CardData } from './leafCards'
 import { plainMaterial, type Drawn } from './plainMaterial'
-import { CARD_NORMAL, TREE_COLOR, TREE_CUT, TREE_FRAGMENT_DECLS, TREE_NORMAL, TREE_THROUGH, TREE_VERTEX, TREE_VERTEX_DECLS } from './leafShader'
+import { CARD_COLOR, CARD_NORMAL, TREE_COLOR, TREE_CUT, TREE_FRAGMENT_DECLS, TREE_NORMAL, TREE_THROUGH, TREE_VERTEX, TREE_VERTEX_DECLS } from './leafShader'
 
 /** What the season does to a tree's leaves. */
 export interface LeafColors {
@@ -61,6 +61,7 @@ function leafUniforms(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, colo
     uSight: sightWindow,
     uNoon: uniforms.style.uNoon,
     uTrunkMoss: uniforms.style.uTrunkMoss,
+    uNoise: uniforms.noise.uNoise,
   }
 }
 
@@ -77,7 +78,7 @@ function treeMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, own:
     withTreeVertex(shader, own, defines)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + defines + TREE_FRAGMENT_DECLS)
-      .replace('#include <map_fragment>', '#include <map_fragment>\n' + TREE_CUT + TREE_COLOR)
+      .replace('#include <map_fragment>', cards ? CARD_COLOR : '#include <map_fragment>\n' + TREE_CUT + TREE_COLOR)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + TREE_NORMAL)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + TREE_THROUGH)
     if (!cards) return

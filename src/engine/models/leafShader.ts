@@ -2,6 +2,7 @@
 import { CROWN_BEND, WIND_DELAY, WIND_DIR } from '../render/wind'
 import { SNOW_LIES_GLSL } from '../render/surfaceWeather'
 import { SIGHT_GLSL } from '../render/lodTransition'
+import { NOISE_TEXTURE_GLSL } from '../render/ground/noise'
 
 /** The crown under the single leaves is dark this share of their reach, then less and less so. */
 const FULL_WITHIN = 0.6
@@ -10,12 +11,71 @@ const LEAF_OUT = 0.12
 /** How high snow lies on a crown (voxels). */
 const SNOW_HIGH = 0.75
 
+/** Noise in the tree's own space, with its slope: value, and how it changes along x, y, z. */
+const NOISE = `
+float leafHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+vec4 leafNoise(vec3 p) {
+  vec3 i = floor(p); vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+  vec2 o = vec2(0.0, 1.0);
+  float a = leafHash(i), b = leafHash(i + o.yxx), c = leafHash(i + o.xyx), d = leafHash(i + o.yyx);
+  float e = leafHash(i + o.xxy), g = leafHash(i + o.yxy), h = leafHash(i + o.xyy), k = leafHash(i + o.yyy);
+  float k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d, k5 = a - c - e + h, k6 = a - b - e + g, k7 = -a + b + c - d + e - g - h + k;
+  return vec4(
+    a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z,
+    du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x, k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y));
+}
+`
+
+/**
+ * Clumps of a crown: a soft field of lumps a few voxels across, 0…1, with a finer one over it for a ragged rim; and
+ * the level of it a crown of this `fill` keeps what lies under (the field is bell-shaped round 0.5).
+ */
+const CLUMPS = `
+float leafClump(vec3 at) { return leafNoise(at / 3.4).x * 0.9 + leafNoise(at / 1.1 + 11.3).x * 0.1; }
+float leafKeep(float fill) { return mix(0.3, 0.7, fill); }
+`
+
+/**
+ * The colour of the leaves at a place on the crown, and how thin they are there (`a`). `soft`: a coarse level of the
+ * picture (the light and dark of the leaves, not the lines and rings painted on them); `kin`: which of the leaves it is;
+ * `patchy`: broad patches of older and younger ones; `lies`: how far out on its lobe it is, and how high (crown.ts).
+ */
+const LOOK = `
+uniform vec3 uLeaf, uLeafDeep, uLeafHigh, uLeafOwn;
+uniform vec2 uLeafTone;
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+float leafHueOf(vec3 c) {
+  float most = max(max(c.r, c.g), max(c.b, 1e-4));
+  return max(smoothstep(0.04, 0.14, (c.g - c.r) / most), smoothstep(0.02, 0.1, (min(c.r, c.b) - c.g) / most));
+}
+vec4 leafLook(vec3 soft, float kin, float patchy, vec2 lies) {
+  float tone = clamp(dot(soft, LUMA) / uLeafTone.x, 0.6, 1.3);
+  vec3 plain = mix(uLeafOwn * tone, soft, leafHueOf(soft) * 0.6);
+  // no two leaves are of one colour: most the season's, some younger, some older
+  vec3 season = mix(uLeaf, uLeafDeep, smoothstep(0.42, 0.1, kin * 0.6 + patchy * 0.4) * 0.85);
+  season = mix(season, uLeafHigh, smoothstep(0.6, 0.9, kin * 0.7 + patchy * 0.3) * 0.8);
+  vec3 leaves = mix(plain * mix(0.82, 1.16, kin), season * tone, uLeafTone.y);
+  // deep between the lobes it is dark, at their ends and up in the sun it is light
+  leaves *= mix(0.62, 1.16, smoothstep(0.25, 0.85, lies.x)) * mix(0.8, 1.05, lies.y);
+  // (fresher than the picture, whose light and dark were painted over with grey)
+  return vec4(max(vec3(0.0), mix(vec3(dot(leaves, LUMA)), leaves, 1.18)), smoothstep(0.6, 1.3, tone));
+}
+`
+
 export const TREE_VERTEX_DECLS = `
 attribute vec4 crown;
 #ifdef LEAF_CARDS
 attribute vec3 leafRoot;
 attribute vec4 leafUv;
 varying vec3 vLeafUv;
+varying vec4 vLeafLook;
+uniform vec3 diffuse;
+uniform float uLeafFill;
+#ifdef USE_MAP
+uniform sampler2D map;
+#endif
+${NOISE}${CLUMPS}${LOOK}
 #endif
 #if defined(USE_INSTANCING_COLOR) && (defined(LEAF_CARDS) || defined(SIGHT_WINDOW))
 #define CROWN_OPENS
@@ -27,6 +87,8 @@ varying vec3 vLeafAt;
 varying vec4 vCrown;
 varying float vMossSide;
 varying float vLeafNear;
+varying float vPatchy;
+${NOISE_TEXTURE_GLSL}
 ${SNOW_LIES_GLSL}
 `
 
@@ -66,7 +128,18 @@ export const TREE_VERTEX = `
       vLeafNear *= 1.0 - opens;
     #endif
   #endif
+  // (broad patches: a corner of the crown is near enough to the next)
+  vPatchy = noise3(root * 0.21 + 3.1);
   #ifdef LEAF_CARDS
+    // A leaf is of one colour: worked out here and not in each of its pixels, where leaves lie many over each other.
+    // (level 3 as on the crown: with no slope to go by, a bias of 3 gave 3 or 0, as the GPU pleased)
+    vec3 soft = diffuse;
+    #ifdef USE_MAP
+      soft *= textureLod(map, vMapUv, 3.0).rgb;
+    #endif
+    vLeafLook = leafLook(soft, leafUv.z, vPatchy, crown.zw);
+    // (one whose clump has fallen goes whole: no pixel of it is asked, and what is hidden behind others stays cheap)
+    if (uLeafFill < 1.0 && leafClump(root) > leafKeep(uLeafFill)) vLeafNear = 0.0;
     // (where the snow is deep they lie pressed under it: it is lumpy with them)
     transformed = root + (transformed - root) * vLeafNear * (1.0 - 0.42 * lies);
   #endif
@@ -107,45 +180,20 @@ export const TREE_VERTEX = `
 }
 `
 
-/** Noise in the tree's own space, with its slope: value, and how it changes along x, y, z. */
-const NOISE = `
-float leafHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-vec4 leafNoise(vec3 p) {
-  vec3 i = floor(p); vec3 f = fract(p);
-  vec3 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
-  vec2 o = vec2(0.0, 1.0);
-  float a = leafHash(i), b = leafHash(i + o.yxx), c = leafHash(i + o.xyx), d = leafHash(i + o.yyx);
-  float e = leafHash(i + o.xxy), g = leafHash(i + o.yxy), h = leafHash(i + o.xyy), k = leafHash(i + o.yyy);
-  float k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d, k5 = a - c - e + h, k6 = a - b - e + g, k7 = -a + b + c - d + e - g - h + k;
-  return vec4(
-    a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z,
-    du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x, k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y));
-}
-`
-
-/**
- * Clumps of a crown: a soft field of lumps a few voxels across, 0…1, with a finer one over it for a ragged rim; and
- * the level of it a crown of this `fill` keeps what lies under (the field is bell-shaped round 0.5).
- */
-const CLUMPS = `
-float leafClump(vec3 at) { return leafNoise(at / 3.4).x * 0.9 + leafNoise(at / 1.1 + 11.3).x * 0.1; }
-float leafKeep(float fill) { return mix(0.3, 0.7, fill); }
-`
-
 export const TREE_FRAGMENT_DECLS = `
 uniform float uFoliageLight, uLeafThickness;
-uniform vec3 uLeaf, uLeafDeep, uLeafHigh, uLeafOwn;
-uniform vec2 uLeafTone;
 uniform float uLeafFill;
 uniform float uTrunkMoss;
 varying vec3 vLeafAt;
 varying vec4 vCrown;
 varying float vMossSide;
 varying float vLeafNear;
+varying float vPatchy;
 #ifdef LEAF_CARDS
 varying vec3 vLeafUv;
+varying vec4 vLeafLook;
 #endif
-${NOISE}${CLUMPS}
+${NOISE_TEXTURE_GLSL}${NOISE}${CLUMPS}${LOOK}
 /** Bark: ridges running up the trunk, breaking and joining, finer ones between. How high it stands (0…1), and its slope. */
 vec4 barkRelief(vec3 p) {
   vec4 bent = leafNoise(p * vec3(0.5, 0.35, 0.5) + 7.0);
@@ -163,63 +211,32 @@ vec3 treeBump(vec3 at, vec3 n, vec2 rise) {
   float det = dot(dx, r1);
   return normalize(abs(det) * n - sign(det) * (rise.x * r1 + rise.y * r2));
 }
-float leafHueOf(vec3 c) {
-  float most = max(max(c.r, c.g), max(c.b, 1e-4));
-  return max(smoothstep(0.04, 0.14, (c.g - c.r) / most), smoothstep(0.02, 0.1, (min(c.r, c.b) - c.g) / most));
-}
-const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 `
 
-/** After `map_fragment`: the colour. Leaves everywhere, `fill` thins them out; the same cut for the shadow. */
+/** After `map_fragment`: `fill` thins the leaves out; the same cut for the shadow. */
 export const TREE_CUT = `
 if (uLeafFill < 1.0 && vCrown.x > 0.5 && leafClump(vLeafAt) > leafKeep(uLeafFill)) discard;
 `
 
+/** Then the colour: leaves and bark. */
 export const TREE_COLOR = `
 float leafMask = vCrown.x, leafThinness = 0.5;
 // how many voxels a pixel covers: fine relief is drawn only where it can be seen
-#ifdef LEAF_CARDS
-  float treeFine = 1.0 - smoothstep(0.05, 0.16, length(vec2(dFdx(vLeafUv.y), dFdy(vLeafUv.y))));
-#else
-  vec3 treeDx = dFdx(vLeafAt), treeDy = dFdy(vLeafAt);
-  float treeFine = 1.0 - smoothstep(0.05, 0.22, max(length(treeDx), length(treeDy)));
-#endif
+vec3 treeDx = dFdx(vLeafAt), treeDy = dFdy(vLeafAt);
+float treeFine = 1.0 - smoothstep(0.05, 0.22, max(length(treeDx), length(treeDy)));
 vec4 bark = vec4(0.5, 0.0, 0.0, 0.0);
 {
   vec3 own = diffuseColor.rgb;
   vec3 leaves = own;
   if (leafMask > 0.0) {
-    // the light and dark of the leaves, not the lines and rings painted on them: a coarse level of the picture
     vec3 soft = own;
     #ifdef USE_MAP
       soft = texture2D(map, vMapUv, 3.0).rgb * diffuse;
     #endif
-    float tone = clamp(dot(soft, LUMA) / uLeafTone.x, 0.6, 1.3);
-    leafThinness = smoothstep(0.6, 1.3, tone);
-    vec3 plain = mix(uLeafOwn * tone, soft, leafHueOf(soft) * 0.6);
-    // no two leaves are of one colour: most the season's, some younger, some older
-    #ifdef LEAF_CARDS
-      float kin = vLeafUv.z;
-    #else
-      float kin = leafNoise(vLeafAt * 0.55).x;
-    #endif
-    float patchy = leafNoise(vLeafAt * 0.21 + 3.1).x;
-    vec3 season = mix(uLeaf, uLeafDeep, smoothstep(0.42, 0.1, kin * 0.6 + patchy * 0.4) * 0.85);
-    season = mix(season, uLeafHigh, smoothstep(0.6, 0.9, kin * 0.7 + patchy * 0.3) * 0.8);
-    leaves = mix(plain * mix(0.82, 1.16, kin), season * tone, uLeafTone.y);
-    // deep between the lobes it is dark, at their ends and up in the sun it is light
-    leaves *= mix(0.62, 1.16, smoothstep(0.25, 0.85, vCrown.z)) * mix(0.8, 1.05, vCrown.w);
-    // (fresher than the picture, whose light and dark were painted over with grey)
-    leaves = max(vec3(0.0), mix(vec3(dot(leaves, LUMA)), leaves, 1.18));
-    #ifdef LEAF_CARDS
-      // darker at the stalk; close up, a light rib down the middle and veins from it to the edge
-      float across = abs(vLeafUv.x), vein = abs(fract((vLeafUv.y - across * 0.22) * 5.5) - 0.5);
-      float veins = max(1.0 - smoothstep(0.03, 0.13, across), 0.55 * (1.0 - smoothstep(0.05, 0.2, vein)) * (1.0 - smoothstep(0.5, 1.0, across)));
-      leaves *= mix(0.7, 1.08, smoothstep(0.0, 0.55, vLeafUv.y)) * (1.0 + 0.3 * veins * treeFine);
-    #else
-      // what is seen between the leaves lies under them
-      leaves *= 1.0 - 0.38 * vLeafNear * leafMask;
-    #endif
+    vec4 look = leafLook(soft, noise3(vLeafAt * 0.55), vPatchy, vCrown.zw);
+    leafThinness = look.a;
+    // what is seen between the single leaves lies under them
+    leaves = look.rgb * (1.0 - 0.38 * vLeafNear * leafMask);
   }
   if (leafMask < 1.0) {
    if (vCrown.z > 0.9 && leafMask <= 0.0) {
@@ -252,6 +269,18 @@ vec4 bark = vec4(0.5, 0.0, 0.0, 0.0);
    }
   }
   diffuseColor.rgb = mix(own, leaves, leafMask);
+}
+`
+
+/** The same of a single leaf, instead of the picture: it brings its colour with it. */
+export const CARD_COLOR = `
+float leafMask = 1.0, leafThinness = vLeafLook.a;
+{
+  float treeFine = 1.0 - smoothstep(0.05, 0.16, length(vec2(dFdx(vLeafUv.y), dFdy(vLeafUv.y))));
+  // darker at the stalk; close up, a light rib down the middle and veins from it to the edge
+  float across = abs(vLeafUv.x), vein = abs(fract((vLeafUv.y - across * 0.22) * 5.5) - 0.5);
+  float veins = max(1.0 - smoothstep(0.03, 0.13, across), 0.55 * (1.0 - smoothstep(0.05, 0.2, vein)) * (1.0 - smoothstep(0.5, 1.0, across)));
+  diffuseColor.rgb = vLeafLook.rgb * mix(0.7, 1.08, smoothstep(0.0, 0.55, vLeafUv.y)) * (1.0 + 0.3 * veins * treeFine);
 }
 `
 

@@ -95,6 +95,18 @@ describe('single leaves close up', () => {
     expect(shader.vertexShader).toContain('#define LEAF_CARDS')
     expect(shader.fragmentShader).toContain('#define LEAF_CARDS')
   })
+  it('bring their colour with them: no pixel of theirs reads the picture, works noise out or is thrown away', () => {
+    const uniforms = createSceneUniforms()
+    const m = leafCards(leafMaterial(uniforms, model, leafy, { l: '#88aa44', tint: 0.3, fill: 0.3 }), ball())!.material
+    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader }
+    m.onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, undefined as never)
+    const main = shader.fragmentShader.slice(shader.fragmentShader.indexOf('void main'))
+    expect(main).toContain('vLeafLook.rgb')
+    expect(main).not.toMatch(/<map_fragment>|leafLook\(|noise3\(|leafNoise\(|discard/)
+    // (the clumps a thinned crown has lost go in the vertex shader, whole)
+    expect(shader.vertexShader).toContain('leafClump(root) > leafKeep(uLeafFill)) vLeafNear = 0.0')
+    expect(shader.uniforms.uNoise).toBe(uniforms.noise.uNoise)
+  })
   it('a tree without them has none', () => {
     expect(leafCards(crown(1), ball())).toBeUndefined()
     const m = leafMaterial(createSceneUniforms(), model, leafy, { l: '#88aa44', tint: 0.3, fill: 1 })

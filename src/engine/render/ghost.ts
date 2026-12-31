@@ -40,6 +40,12 @@ export function coverAhead(h: number, rise: number, cover: number): number {
 const COVER_LEAST = 0.3
 const COVER_RISE = 0.15
 
+/**
+ * Whoever has a silhouette is drawn after all that may stand before them (things are 0, the single leaves of the crowns
+ * less): what is drawn later would find them there already, and there would be no silhouette on it. The land is later still.
+ */
+const AFTER_COVER = 0.5
+
 /** The copy is moved towards the eye along the line of sight: in the picture it stays where it was, but only what is before it there hides it. */
 const AHEAD = `{
   vec3 ghostAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
@@ -133,6 +139,7 @@ export class Ghosts {
     for (const m of meshes) {
       this.has.add(m)
       m.material = this.writer(m.material as Material)
+      if (!m.renderOrder && !m.material.transparent) m.renderOrder = AFTER_COVER
       // a skinned mesh's ghost bends with the same skeleton
       let ghost: Mesh
       if (isSkinned(m)) {

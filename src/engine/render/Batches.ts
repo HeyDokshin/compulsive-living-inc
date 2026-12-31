@@ -24,6 +24,8 @@ const NO_PART = { root: '', pivot: HERE }
 
 /** Glass of things in batches is drawn after the water and other see-through things. */
 const PANES = 2
+/** The single leaves come before all else that is solid: the crown and the ground they hide are not worked out under them. */
+const LEAVES_FIRST = -4
 
 /** One instanced geometry of a model: a voxel model has one, a rig one per part. */
 interface Piece {
@@ -386,6 +388,7 @@ export class ModelBatches {
       this.baseMaterials.add(cards.material)
       batch = new Instances(this.parent, cards.geometry, weathered(this.uniforms, cards.material), (mesh, capacity) => {
         mesh.receiveShadow = true
+        mesh.renderOrder = LEAVES_FIRST
         mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
         mesh.onBeforeRender = () => cards.geometry.setDrawRange(0, Math.round((cards.geometry.index!.count / CARD_CORNERS) * this.leafShare) * CARD_CORNERS)
       })
