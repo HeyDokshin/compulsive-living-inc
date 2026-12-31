@@ -3,6 +3,9 @@
 /** The measure of the others: one stands at each end of every row. @type {readonly [string, string]} */
 export const NEIGHBOURS = ['villagers:bublik', 'villagers:pugovka']
 
+/** From the middle of one to the middle of the next (blocks): the widest of them, antlers and all, clear each other. */
+export const STEP = 1.15
+
 /** Guests who come made of voxels where a build has no skinned body for them: what the new one is compared with. */
 const VOXEL_BEFORE = new Set(['events:bruno'])
 
@@ -18,6 +21,9 @@ export const ROWS = {
   'cast-rain': { cast: ['events:bruno', 'events:plyos', 'workshops:iya'], hour: '13:00', month: 6, yaw: 45, weather: 'rain' },
   'cast-snow': { cast: ['events:bruno', 'events:pip', 'events:myata', 'workshops:runa'], hour: '13:00', month: 1, yaw: 45, weather: 'snow' },
 }
+
+/** So far from its middle the longest row reaches, lamp and elbows included (cells): as much open lawn is looked for. */
+export const ROW_REACH = Math.ceil(Math.max(...Object.values(ROWS).map((r) => ((r.cast.length + 1) / 2 + ('lamp' in r ? 1 : 0)) * STEP)) + 0.7)
 
 /**
  * The row for a build where the models `skins` (ids) have a skinned body and `guests` are the guests of the fairs.
