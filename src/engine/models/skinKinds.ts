@@ -9,34 +9,49 @@ const LAST_BARE = KINDS.indexOf('hair')
 export type Surfaces = NonNullable<NonNullable<ModelDef['skinned']>['surfaces']>
 
 /** Colours apart by brightness are nearer than colours apart by hue: a shaded fold is still the same cloth. */
-const LIGHTNESS = 0.45
+export const LIGHTNESS = 0.45
 
 function rgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16)
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
+/** A surface as spots of the picture are held against it: its colour (0…255) and where it is looked for. */
+export interface SurfaceSpot {
+  rgb: readonly [number, number, number]
+  from: number
+  to: number
+  within: number
+  front: number
+}
+
+export const spotOf = (s: Surfaces[number]): SurfaceSpot => ({
+  rgb: rgb(s.color),
+  from: s.from ?? -Infinity,
+  to: s.to ?? Infinity,
+  within: s.within ?? Infinity,
+  front: s.front ?? -Infinity,
+})
+
+/** How far a colour (0…255) at a place is from a surface's, squared; Infinity: that surface is not looked for there. */
+export function gapTo(s: SurfaceSpot, r: number, g: number, b: number, y: number, x: number, z: number): number {
+  if (y < s.from || y > s.to || Math.abs(x) > s.within || z < s.front) return Infinity
+  const [dr, dg, db] = [r - s.rgb[0], g - s.rgb[1], b - s.rgb[2]]
+  const grey = (dr + dg + db) / 3
+  return (dr - grey) ** 2 + (dg - grey) ** 2 + (db - grey) ** 2 + 3 * grey * grey * LIGHTNESS
+}
+
 /** Finds what a spot is made of: the surface whose colour is nearest among those at that height, so far to the side and to the front. -1: nothing is listed there. */
 export function kindFinder(surfaces: Surfaces): (r: number, g: number, b: number, y: number, x?: number, z?: number) => number {
-  const list = surfaces.map((s) => ({
-    rgb: rgb(s.color),
-    from: s.from ?? -Infinity,
-    to: s.to ?? Infinity,
-    within: s.within ?? Infinity,
-    front: s.front ?? -Infinity,
-    kind: KINDS.indexOf(s.is),
-  }))
+  const list = surfaces.map((s) => ({ spot: spotOf(s), kind: KINDS.indexOf(s.is) }))
   return (r, g, b, y, x = 0, z = 0) => {
     let best = -1
     let least = Infinity
-    for (const s of list) {
-      if (y < s.from || y > s.to || Math.abs(x) > s.within || z < s.front) continue
-      const [dr, dg, db] = [r - s.rgb[0], g - s.rgb[1], b - s.rgb[2]]
-      const grey = (dr + dg + db) / 3
-      const d = (dr - grey) ** 2 + (dg - grey) ** 2 + (db - grey) ** 2 + 3 * grey * grey * LIGHTNESS
+    for (const { spot, kind } of list) {
+      const d = gapTo(spot, r, g, b, y, x, z)
       if (d < least) {
         least = d
-        best = s.kind
+        best = kind
       }
     }
     return best

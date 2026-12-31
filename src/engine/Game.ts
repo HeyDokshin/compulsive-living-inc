@@ -22,6 +22,7 @@ import { FabricTextures } from './render/fabric'
 import { TerrainDetail, type DetailLook } from './render/terrainDetail'
 import { MaterialTextures } from './render/materialTextures'
 import { IconRenderer } from './render/IconRenderer'
+import { DyeBake } from './render/DyeBake'
 import { Portraits } from './render/Portraits'
 import { ModelLibrary } from './models/ModelLibrary'
 import { UiHost } from './ui/UiHost'
@@ -90,6 +91,7 @@ export class Game extends GameCore {
   private terrainDetail!: TerrainDetail
   private iconRenderer!: IconRenderer
   private portraits!: Portraits
+  private dyes!: DyeBake
   private readonly disposers: Array<() => void> = []
 
   // services
@@ -134,6 +136,7 @@ export class Game extends GameCore {
     this.renderer.picker.meant = (hit, passed) => this.hooks.run('world:pick', hit, { passed })
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.ground.stand)
     this.input.attach(this.renderer.renderer.domElement)
+    this.modelLibrary.skinned.dyer = this.dyes = new DyeBake(this.renderer.renderer)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
     this.materialTextures = new MaterialTextures(this.materials, () => this.renderer.maxAnisotropy)
@@ -557,6 +560,7 @@ export class Game extends GameCore {
     this.materialTextures.dispose()
     this.iconRenderer.dispose()
     this.portraits.dispose()
+    this.dyes.dispose()
     this.modelLibrary.fabrics?.dispose()
     this.modelLibrary.dispose()
     this.renderer.dispose()

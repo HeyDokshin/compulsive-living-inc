@@ -365,7 +365,8 @@
       phrase: 'топ-топ',
       favourite: { of: 'farm:carrot', label: 'морковку' },
       hated: { of: 'collection:locust', label: 'саранчу' },
-      colors: { s: '#c99a66', S: '#fbf4ea', i: '#f59aa0', n: '#e8a0a4', t: '#f3e6d0', u: '#e29a9a', p: '#e29a9a', k: '#e29a9a', o: '#c99a66' },
+      // (dyes of her model: none, she is as in her file)
+      colors: {},
       house: { q: '#f4b6b6', R: '#d98c8c', d: '#fbf4ea' },
     },
     // 20. Klever (Deer Herbalist in a Green Apron & Sweater!)

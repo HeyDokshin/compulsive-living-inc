@@ -10,6 +10,7 @@ import {
   type MeshStandardMaterial,
   type Object3D,
   type SkinnedMesh,
+  type Texture,
 } from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Registry } from '../registry/Registry'
@@ -25,6 +26,7 @@ import { Anim } from './skinnedAnim'
 import { Shelf } from './skinnedShelf'
 import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone, type Motion } from './skinnedTemplate'
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
+import { channelsOf, dyedFace, dyeKey, dyeRules, type Dye, type DyedPicture, type Dyer, type DyeRule } from './skinDye'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds, setThin } from './skinKinds'
 import { WAIST } from './upperMoves'
@@ -45,8 +47,19 @@ const STEADY = 0.045
 const WEAR_REACH = 0.25
 /** Where the eyes are, more or less, in a file that doesn't say (its units). */
 const EYE_LEVEL = 1.4
+/** Seconds a dyed picture stays with nobody wearing it: long enough to be put on again at once, not for all that was tried on. */
+const DYED_KEEP = 2
 /** What the bone the head turns on is called: in the game's own files, and in Mixamo's. */
 const HEADS = ['spine005', 'mixamorigHead', 'Head']
+
+/** Pictures of a file as they are dyed, by the file's own. */
+type Dyed = ReadonlyMap<Texture, DyedPicture>
+
+/** What a view is made with: its dyes, and the things it wears by the slot of the model's `attachment`. */
+export interface SkinnedLook {
+  dye?: Dye
+  part?: (slot: string) => Object3D | undefined
+}
 
 /**
  * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, face and materials, shared
@@ -56,6 +69,10 @@ const HEADS = ['spine005', 'mixamorigHead', 'Head']
 export class SkinnedLibrary {
   /** By character, and `character|light` for its lighter look. */
   private readonly templates = new Shelf<Template>(disposeTemplate)
+  /** By character (and its lighter look) and what it is dyed with. */
+  private readonly pictures = new Shelf<Dyed>((dyed) => dyed.forEach((p) => p.dispose()))
+  /** Dyes the pictures; without one everybody is as in the file. */
+  dyer: Dyer | null = null
   /** By file. They stay: they are small beside the bodies, and others borrow them. */
   private motions = new Map<string, Promise<Motion | null>>()
   private epoch = 0
@@ -94,6 +111,7 @@ export class SkinnedLibrary {
   clear(): void {
     this.epoch++
     this.templates.clear()
+    this.pictures.clear()
     this.motions.clear()
   }
 
@@ -105,6 +123,7 @@ export class SkinnedLibrary {
   /** Once a frame: the files nobody has shown for long leave memory (whoever comes back has theirs read again). */
   tidy(dt: number): void {
     this.templates.tidy(dt, this.keep)
+    this.pictures.tidy(dt, DYED_KEEP)
   }
 
   /** Once a frame: the island's wind where characters are now, times `much` (0: they are in a room). */
@@ -130,12 +149,17 @@ export class SkinnedLibrary {
     }
   }
 
-  create(id: string, part?: (slot: string) => Object3D | undefined): Object3D {
+  /** What of an entity's palette and cloths dyes this character: nothing, where they are the rig's underneath (`rigPalette`). */
+  dyeOf(id: string, { palette, clothing }: Dye): Dye | undefined {
+    return this.models.get(id)?.skinned?.rigPalette ? undefined : { palette, clothing }
+  }
+
+  create(id: string, look: SkinnedLook = {}): Object3D {
     const group = new Group()
     group.name = id
     const anim = new Anim(this.blending)
     group.userData.skinned = anim
-    this.fill(id, group, anim, part)
+    this.fill(id, group, anim, look)
     return group
   }
 
@@ -145,18 +169,28 @@ export class SkinnedLibrary {
   }
 
   /** Put the character into its view once its file is there. */
-  private fill(id: string, group: Group, anim: Anim, part?: (slot: string) => Object3D | undefined): void {
+  private fill(id: string, group: Group, anim: Anim, look: SkinnedLook): void {
     // (settled here for the whole of the load: the graphics may be turned while the file is on its way)
     const light = this.light
     const key = light ? `${id}|light` : id
     const epoch = this.epoch
+    const def = this.models.get(id)?.skinned
+    // (one without channels is never dyed, whatever palette comes with it)
+    const channels = def && look.dye ? channelsOf(def) : []
+    const rules = channels.length ? dyeRules(def!, look.dye!.palette, look.dye!.clothing) : []
+    const dye = rules.length ? `${key}|${dyeKey(look.dye!.palette, look.dye!.clothing, channels)}` : ''
     // (what was taken before the models were dropped went with them: the new file of that name has users of its own)
-    anim.letGo = () => void (epoch === this.epoch && this.templates.giveBack(key))
+    anim.letGo = () => {
+      if (epoch !== this.epoch) return
+      this.templates.giveBack(key)
+      if (dye) this.pictures.giveBack(dye)
+    }
     const coming = this.templates.take(key, () => this.load(id, light))
-    void coming.then((t) => {
+    const dyeing = dye ? this.pictures.take(dye, () => this.dyed(id, coming, def!, rules)) : null
+    void Promise.all([coming, dyeing]).then(([t, dyed]) => {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
-      if (epoch !== this.epoch) return this.fill(id, group, anim, part)
+      if (epoch !== this.epoch) return this.fill(id, group, anim, look)
       if (!t) return
       const body = cloneSkinned(t.scene)
       const fur = new SkinFur(this.fur)
@@ -168,20 +202,22 @@ export class SkinnedLibrary {
           return anim.gazeTarget
         },
       }
-      const face = t.face?.()
+      const face = t.face?.(channels.length ? dyedFace(def!, dyed ? rules : [], look.dye!.palette) : undefined)
       const own: Material[] = []
       const headBone = t.neck && body.getObjectByName(t.neck.bone)
       const mine = (m: Material): Material => {
         m.userData.own = true
         own.push(m)
+        const { map } = m as MeshStandardMaterial
+        if (map) (m as MeshStandardMaterial).map = dyed?.get(map)?.texture ?? map
         return m
       }
       const furry: Array<[SkinnedMesh, Coat]> = []
       const worn: Hanging[] = []
-      const fit = this.models.get(id)?.skinned?.attachment
-      if (fit && part) {
+      const fit = def?.attachment
+      if (fit && look.part) {
         const bone = body.getObjectByName(fit.bone)
-        const accessory = bone && part(fit.slot)
+        const accessory = bone && look.part(fit.slot)
         if (bone && accessory) {
           accessory.position.set(...fit.at)
           accessory.scale.set(...fit.scale)
@@ -224,6 +260,28 @@ export class SkinnedLibrary {
       group.add(body)
       anim.bind(body, t, worn, own)
     })
+  }
+
+  /** The pictures of a character that is on its way, dyed; null: they stay as they are. */
+  private async dyed(id: string, coming: Promise<Template | null>, def: NonNullable<ModelDef['skinned']>, rules: readonly DyeRule[]): Promise<Dyed | null> {
+    const { dyer, epoch } = this
+    if (!dyer) return null
+    const out = new Map<Texture, DyedPicture>()
+    try {
+      const [t] = await Promise.all([coming, dyer.ready(rules)])
+      // (the models were dropped meanwhile, and what is freed is not to be drawn from)
+      if (!t || epoch !== this.epoch) return null
+      t.scene.traverse((o) => {
+        const { geometry, material } = o as Mesh
+        const map = t.coats?.has(material) && (material as MeshStandardMaterial).map
+        if (map && !out.has(map)) out.set(map, dyer.dye(geometry, map, def, rules))
+      })
+      return out
+    } catch (e) {
+      for (const p of out.values()) p.dispose()
+      log.error(`dyes of "${id}":`, e)
+      return null
+    }
   }
 
   /** The clips in the file of `id` (its lighter one: `file`) and in its file of walks, steadied and with the root pinned. */
@@ -352,7 +410,7 @@ export class SkinnedLibrary {
         })
       return {
         scene,
-        face: () => createSkinFace(k),
+        face: (as = k) => createSkinFace(as),
         coats,
         clips,
         hits,

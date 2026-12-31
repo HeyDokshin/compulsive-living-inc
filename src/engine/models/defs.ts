@@ -7,6 +7,9 @@ import { InsectSchema } from './insect'
 import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
 
+/** The channels a skinned character can be dyed by, in the order pictures are named by them. */
+export const DYE_CHANNELS = ['h', 's', 'S', 'd', 't', 'u', 'a', 'p', 'o'] as const
+
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
 const SdfBaseFields = {
@@ -294,9 +297,16 @@ export const ModelDefSchema = z.looseObject({
             to: z.number().optional(),
             within: z.number().positive().optional(),
             front: z.number().optional(),
+            /**
+             * What of an entity's `palette` and `clothing` dyes it (`skinDye.ts`): `h` hair, `s` skin or most of the fur, `S` its
+             * light part, `d` dark marks, `t` shirt, `u` outer clothes, `a` hat and bag, `p` trousers, `o` shoes. None: always as in the file.
+             */
+            dye: z.enum(DYE_CHANNELS).optional(),
           }),
         )
         .optional(),
+      /** The palettes of entities drawn with it are of the rig underneath, not dyes for it (old saves are full of them): it keeps its own colours. */
+      rigPalette: z.boolean().default(false),
       /**
        * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
        * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only

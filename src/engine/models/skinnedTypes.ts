@@ -1,5 +1,6 @@
 /** What a skinned character is loaded into, and what its view plays. */
 import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion, Vector3 } from 'three'
+import type { ModelDef } from './defs'
 import type { GaitOwn } from './gaitLayer'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
@@ -120,8 +121,8 @@ export interface Template {
   scene: Object3D
   /** What its bodies are covered with, by the material they have in `scene` (which is never drawn: see `Coat`). */
   coats?: Map<Material | Material[], Coat>
-  /** A face for one character of this kind. */
-  face?: () => SkinFace
+  /** A face for one character of this kind; `as`: with the colours of this one (dyed). */
+  face?: (as?: NonNullable<ModelDef['skinned']>) => SkinFace
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number

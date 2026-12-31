@@ -87,7 +87,7 @@ describe('skinned characters', () => {
 it('attaches clothing to one clone in bind space and follows its bone', async () => {
   const { lib, arrive } = library({ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1] })
   const wrap = new Group()
-  const dressed = lib.create('a:b', (slot) => (slot === 'wrap' ? wrap : undefined))
+  const dressed = lib.create('a:b', { part: (slot) => (slot === 'wrap' ? wrap : undefined) })
   const plain = lib.create('a:b')
   arrive[0]!()
   await expect.poll(() => wrap.parent?.name).toBe('joint')
@@ -103,7 +103,7 @@ it('what one wears tilts as one moves, and in other clothes one starts at rest',
   const { lib, arrive } = library({ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1], tilt: 10 })
   const dress = async () => {
     const wrap = new Group()
-    const view = lib.create('a:b', () => wrap)
+    const view = lib.create('a:b', { part: () => wrap })
     if (arrive.length) arrive.pop()!()
     await expect.poll(() => wrap.parent).not.toBeNull()
     return { view, wrap, rest: wrap.quaternion.clone(), anim: view.userData.skinned as SkinnedAnim }

@@ -291,11 +291,11 @@ export default definePlugin({
         const home = homeOf(id) ?? placeHome(v, !!state.value.residents[id]!.tent)
         const npc = npcOf(id)
         if (home && !npc) spawnBody(v, home)
-        // a body from a save made before they had a skinned model (or after it is gone)
+        // a body from a save made before they had their skinned model or these colours
         else if (npc?.model) {
-          const { skin } = dressOf(v, wornBy(id))
-          if (npc.model.skin !== skin) {
-            npc.model = { ...npc.model, skin }
+          const { skin, palette } = dressOf(v, wornBy(id))
+          if (npc.model.skin !== skin || JSON.stringify(npc.model.palette) !== JSON.stringify(palette)) {
+            npc.model = { ...npc.model, skin, palette }
             api.render.views.refresh(npc)
           }
         }

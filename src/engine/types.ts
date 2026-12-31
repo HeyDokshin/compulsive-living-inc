@@ -46,9 +46,10 @@ export const ModelSchema = z.object({
   anchor: z.enum(['bottom', 'center']).default('bottom'),
   /** World units per voxel; overrides the model/rig default. */
   scale: z.number().positive().optional(),
-  /** Recolor palette characters of layer-drawn models, e.g. `{ t: '#ffb3c7' }` for a pink shirt. */
   finish: FinishSchema.optional(),
+  /** Cloth of rigs' parts (`outer`), and of a skinned character's dye channels (`t`). */
   clothing: z.record(z.string(), FinishSchema).optional(),
+  /** Recolor palette characters of layer-drawn models, e.g. `{ t: '#ffb3c7' }` for a pink shirt, and what a skinned character's surfaces name as `dye`. */
   palette: z.record(z.string(), z.string()).optional(),
   /** Rig only: swap the model of named parts, e.g. `{ head: 'core:chibi_head_bob' }` (hairstyles, hats…). */
   parts: z.record(z.string(), z.string()).optional(),
