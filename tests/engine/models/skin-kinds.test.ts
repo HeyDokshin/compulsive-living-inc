@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Texture } from 'three'
-import { afterEach, expect, it, vi } from 'vitest'
-import { kindFinder, setKinds, type Surfaces } from '../../../src/engine/models/skinKinds'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { kindFinder, setKinds, setThin, type Surfaces } from '../../../src/engine/models/skinKinds'
 import { repoJson5 } from '../../helpers/content'
 
 const SKIN = 0
@@ -180,6 +181,40 @@ it('without a picture every vertex still has its two sets of weights, empty', ()
   setKinds(g, null, [{ color: '#ffffff', is: 'fur' }])
   expect(g.getAttribute('kindA').count).toBe(3)
   expect(Math.max(...g.getAttribute('kindA').array, ...g.getAttribute('kindB').array)).toBe(0)
+})
+
+describe('thin places, which the sun shines through', () => {
+  const softOf = (pack: string, id: string) =>
+    ModelDefSchema.parse(repoJson5<{ id: string }[]>(`content/${pack}/models.json5`).find((m) => m.id === id)).skinned!.soft!
+  const thinAt = (soft: ReturnType<typeof softOf>, ...places: [number, number, number][]) => {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(places.flat()), 3))
+    setThin(g, soft)
+    return [...g.getAttribute('thin').array]
+  }
+
+  // (places read from the files)
+  it("are Bruno's ears, both of them, and not his chest or his backpack", () => {
+    const [left, right, chest, pack] = thinAt(softOf('events', 'events:bruno'), [0.317, 1.899, 0.12], [-0.317, 1.899, 0.12], [0, 0.95, 0.3], [0, 0.7, -0.5])
+    expect(left).toBeGreaterThan(0.7)
+    expect(right).toBeGreaterThan(0.7)
+    expect([chest, pack]).toEqual([0, 0])
+  })
+
+  it("are not Pip's pompom, nor the bunches of hair that hang in a pair like ears", () => {
+    expect(thinAt(softOf('events', 'events:pip'), [-0.007, 1.898, -0.064])).toEqual([0])
+    expect(thinAt(softOf('player', 'player:curly'), [0.344, 1.897, -0.056], [-0.344, 1.897, -0.056])).toEqual([0, 0])
+  })
+
+  it("may be named one by one: of Kapa's two soft things one is an ear, the other a tangerine", () => {
+    const [ear, tangerine] = thinAt(softOf('onboarding', 'onboarding:kapa'), [-0.25, 1.81, 0], [0.33, 1.9, -0.002])
+    expect(ear).toBeGreaterThan(0.7)
+    expect(tangerine).toBe(0)
+  })
+
+  it('are none in a character without soft parts, and the attribute is there all the same', () => {
+    expect(thinAt([], [0, 1, 0], [0, 2, 0])).toEqual([0, 0])
+  })
 })
 
 afterEach(() => void vi.unstubAllGlobals())

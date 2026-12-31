@@ -65,6 +65,13 @@ export interface CharacterLook {
   shade: number
   /** How much more of the light around skinned characters take than a wall would. */
   fill: number
+  /** Skinned characters: the share of that light at the feet, and how much more of it nearly black things take; their edge on the side of the sun, and of a lamp. */
+  fillFeet: number
+  fillDark: number
+  rimSun: number
+  rimLamp: number
+  /** …and how much of the sun shines through their ears. */
+  earGlow: number
   /** Fur of skinned characters: its share of `maxShells`, and the screen pixels per voxel it starts and is full grown at. */
   skinShells: number
   skinFurFrom: number
@@ -86,6 +93,11 @@ export const PLUSH_LOOK: Readonly<CharacterLook> = {
   bump: 0.6,
   shade: 0.45,
   fill: 0.6,
+  fillFeet: 0.45,
+  fillDark: 3,
+  rimSun: 0.5,
+  rimLamp: 0.5,
+  earGlow: 0.6,
   skinShells: 0.36,
   skinFurFrom: 12.5,
   skinFurFull: 15.5,

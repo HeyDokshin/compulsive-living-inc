@@ -10,8 +10,10 @@ import { LAMP_UNIFORMS, lampsOver } from './surfaceWeather'
  *
  * `pixel`: by the surface's own normal. `vertex`: for thin things in great numbers, once a vertex and as the ground
  * under them is lit (looking up), so that a blade is as bright as the lawn it stands in; costs the picture nothing.
+ * `skin`: by the pixel, and adds up for the material what falls on its edge (`lampsEdge`, by `skinLampRim`) and all the
+ * light of the lamps here (`lampsFull`): only for one that declares them (`skinSurface.ts`).
  */
-export type LampShade = 'pixel' | 'vertex'
+export type LampShade = 'pixel' | 'vertex' | 'skin'
 
 /**
  * A copy of a material out in the weather (`weathered`) has this in its shader too, after the weather's own: what is
@@ -25,11 +27,19 @@ uniform float uWeatherOn;
 #endif
 `
 
-const PIXEL = `
+const lit = (color: string) => `reflectedLight.directDiffuse += diffuseColor.rgb * ${color} * (lampFade * lampFace);`
+const pixel = (each: (color: string) => string, setup = '') => `
 #ifdef LAMPS_ALONE
-if (uWeatherOn > 0.5) ${lampsOver('vGIWorld', 'inverseTransformDirection(normal, viewMatrix)', (color) => `reflectedLight.directDiffuse += diffuseColor.rgb * ${color} * (lampFade * lampFace);`)}
+if (uWeatherOn > 0.5) ${lampsOver('vGIWorld', 'inverseTransformDirection(normal, viewMatrix)', each, setup)}
 #endif
 `
+const PIXEL = pixel(lit)
+const SKIN = pixel(
+  (color) => `${lit(color)}
+        lampsFull += ${color} * lampFade;
+        lampsEdge += ${color} * (lampFade * skinLampRim(lampNdv, dot(lampN, lampL)));`,
+  'float lampNdv = dot(normal, normalize(vViewPosition));',
+)
 
 const VERTEX = `
 vLampShade = vec3(0.0);
@@ -40,10 +50,10 @@ if (uWeatherOn > 0.5) ${lampsOver('vGIWorld', 'vec3(0.0, 1.0, 0.0)', (color) => 
 export function withLamps(uniforms: SceneUniforms, shader: WebGLProgramParametersWithUniforms, shade: LampShade): void {
   if (shader.fragmentShader.includes('uLampCount')) return
   Object.assign(shader.uniforms, uniforms.weather)
-  if (shade === 'pixel') {
+  if (shade !== 'vertex') {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + DECLS)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + PIXEL)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (shade === 'skin' ? SKIN : PIXEL))
     return
   }
   shader.vertexShader = shader.vertexShader

@@ -274,6 +274,8 @@ export const ModelDefSchema = z.looseObject({
             wag: z.object({ deg: z.number().min(0).max(60), freq: z.number().min(0.1).max(8), up: z.boolean().optional() }).optional(),
             /** An ear that twitches: degrees back, once in so many seconds on average. Both within `most`. */
             twitch: z.object({ deg: z.number().min(0).max(60), every: z.number().min(1).max(600) }).optional(),
+            /** Does the sun shine through it? Left out: through a pair on the head (`mirror`), which is ears; not through horns, hair or a pompom. */
+            thin: z.boolean().optional(),
           }),
         )
         .optional(),

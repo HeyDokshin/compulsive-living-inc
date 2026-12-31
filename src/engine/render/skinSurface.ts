@@ -14,6 +14,7 @@ import type { SceneUniforms } from './SceneUniforms'
 import { SHEEN_GLSL } from './sheen'
 import { skinDetail } from './skinDetail'
 import { BROW_GLSL, FACE_GLSL, type SkinFace } from './skinFace'
+import { SKIN_LIGHT_GLSL } from './skinLight'
 import { stylize } from './style'
 
 /** How many detail tiles lie along one of the file's units (a character is about 1.9 of them tall). */
@@ -22,18 +23,20 @@ const TILES = 5
  * The surface of a skinned character. Its file brings the picture and the relief; what it is made of comes with the
  * vertices (`kindA`: skin, fur, hair, wool; `kindB`: cloth, leather, metal, gloss — see `models/skinKinds.ts`), and
  * each answers the light in its own way:
+ * - ears let the sun behind them through (`thin`, same file);
  * - skin lets it a little way in: the terminator is wide and warm, never grey;
  * - fur and wool are soft at the edges, hair has a band of light across its strands;
  * - leather, metal, eyes and noses have highlights, cloth has none.
  */
 const DECLS = /* glsl */ `
-uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uMatFade;
+uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uFillFeet, uFillDark, uRimSun, uRimLamp, uEarGlow, uMatFade;
 uniform sampler2D uSkinDetail;
 varying vec4 vKindA, vKindB;
 varying vec3 vBindAt, vBindN, vDown;
 uniform vec4 uNeck;
-varying float vBeheaded;
+varying float vBeheaded, vThin;
 ${SHEEN_GLSL}
+${SKIN_LIGHT_GLSL}
 ${FACE_GLSL}
 `
 
@@ -110,13 +113,30 @@ normal *= faceDirection;
   }
 `
 
-/** \`directLight\` after the lights' loops is the sun with its shadow in it. */
+/**
+ * \`directLight\` after the lights' loops is the sun with its shadow in it. Of the lamps (a room's here, the island's in
+ * \`lampShade.ts\`): all their light at this spot, and what of it falls on the edge.
+ */
 const SUN = /* glsl */ `#include <lights_fragment_begin>
   vec3 sunDir = vec3(0.0, 1.0, 0.0), sunCol = vec3(0.0), sunFull = vec3(0.0);
   #if NUM_DIR_LIGHTS > 0
     sunDir = directLight.direction;
     sunCol = directLight.color;
     sunFull = directionalLights[0].color;
+  #endif
+  vec3 lampsFull = vec3(0.0), lampsEdge = vec3(0.0);
+  #if NUM_POINT_LIGHTS > 0
+    {
+      float lampNdv = dot(normal, normalize(vViewPosition));
+      IncidentLight lampHere;
+      #pragma unroll_loop_start
+      for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+        getPointLightInfo( pointLights[ i ], geometryPosition, lampHere );
+        lampsFull += lampHere.color * RECIPROCAL_PI;
+        lampsEdge += lampHere.color * (RECIPROCAL_PI * skinLampRim(lampNdv, dot(normal, lampHere.direction)));
+      }
+      #pragma unroll_loop_end
+    }
   #endif
 `
 
@@ -132,8 +152,9 @@ const LIGHT = /* glsl */ `
     float sun = clamp(full / 1.5, 0.0, 1.0);
     float reached = full > 0.0001 ? clamp(dot(sunCol, LUMA) / full, 0.0, 1.0) : 1.0;
     vec3 ambient = reflectedLight.indirectDiffuse;
-    // what the ground, the grass and the air around give back: a figure never sinks into its own shade
-    outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv);
+    // what the ground, the grass and the air around give back: a figure never sinks into its own shade, its face least of
+    // all; and nearly black paws and boots take more of it, or they were holes in the picture
+    outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv) * (skinFillAt(vBindAt.y, uFillFeet) + skinFillDark(dot(diffuseColor.rgb, LUMA), full, uFillDark));
     // the light goes a little round the form, and through skin: warm where it comes out
     float into = 0.22 + 0.26 * skin + 0.14 * soft;
     float round_ = max(0.0, (ndl + into) / (1.0 + into)) - max(0.0, ndl);
@@ -142,11 +163,14 @@ const LIGHT = /* glsl */ `
     // the far side and one's own shadow: deeper, and warmer for skin (less of the blue and green goes)
     float shade = (1.0 - sheenForm(dot(formN, sunDir), mix(1.0, reached, 0.8), sun, uShade));
     outgoingLight *= 1.0 - shade * mix(mix(vec3(0.6, 0.7, 0.7), vec3(0.3, 0.46, 0.46), fur), vec3(0.05, 0.4, 0.42), skin);
-    // the edge: the sky behind, and the sun coming through the fuzz (its own colour, no brighter than it is lit)
-    float edge = pow(1.0 - ndv, 3.0);
-    float back = pow(clamp(dot(-eye, sunDir), 0.0, 1.0), 1.6) * (0.35 + 0.65 * reached);
-    outgoingLight += (ambient * uRim * 1.6 + diffuseColor.rgb * sunFull * (back * uRimBack * 0.5)) * edge * (0.45 + 0.9 * soft);
-    outgoingLight += diffuseColor.rgb * sunCol * (sheenFuzz(0.0, ndv, ndl) * 0.8 * soft);
+    // the sun behind an ear comes through it (before the edge: there is less room left for that)
+    outgoingLight += diffuseColor.rgb * sunFull * skinEarGlow(vThin, ndl, reached) * uEarGlow;
+    // the edge: the sky behind, the sun through the fuzz and on its side, the lamps (its own colour, hardly brighter than
+    // it is where the light falls full on it: a white halo it is not). The inside of a sleeve has no edge in the light
+    float outside = gl_FrontFacing ? 1.0 : 0.0;
+    vec3 rim = skinEdge(ambient, diffuseColor.rgb * sunCol, diffuseColor.rgb * sunFull, diffuseColor.rgb * lampsEdge * outside, reached, ndv, outside > 0.5 ? ndl : min(ndl, 0.0), clamp(dot(-eye, sunDir), 0.0, 1.0), soft);
+    float lit = dot(diffuseColor.rgb * (sunFull * RECIPROCAL_PI + lampsFull) + ambient * (1.0 + uFill), LUMA);
+    outgoingLight += rim * skinEdgeKept(dot(outgoingLight, LUMA), dot(rim, LUMA), lit);
     // hair and fur: a band of light across the strands, broken as strands are
     float strands = hair + fur * 0.4;
     if (strands > 0.02) {
@@ -241,12 +265,12 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded;\n' +
+        '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare, thin;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded, vThin;\n' +
           BROW_GLSL,
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0;\ntransformed.y += browLift(position);',
+        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0; vThin = thin;\ntransformed.y += browLift(position);',
       )
       .replace('#include <skinning_vertex>', NECK)
       .replace(
@@ -272,5 +296,5 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
       .replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>')
   }
   material.customProgramCacheKey = () => (fur ? 'skin-fur' : 'skin-surface')
-  return stylize(uniforms, material)
+  return stylize(uniforms, material, { lamps: 'skin' })
 }

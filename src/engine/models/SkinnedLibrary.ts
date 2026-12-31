@@ -26,7 +26,7 @@ import { Shelf } from './skinnedShelf'
 import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone, type Motion } from './skinnedTemplate'
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
-import { setKinds } from './skinKinds'
+import { setKinds, setThin } from './skinKinds'
 import { WAIST } from './upperMoves'
 import { furGeometry, furLayers, SkinFur, type FurNow } from './skinFur'
 import type { OwnHead } from '../render/ownHead'
@@ -274,6 +274,7 @@ export class SkinnedLibrary {
         if (!m.isMesh) return
         const src = m.material as MeshStandardMaterial
         setKinds(m.geometry, src.map, k.surfaces, light)
+        setThin(m.geometry, k.soft ?? [])
         const coat: Coat = { make: (face, fur) => skinSurface(this.uniforms, src, face, fur), fur: null }
         // (this one keeps the pictures for all of them, and frees them with the template)
         m.material = coat.make(plain)

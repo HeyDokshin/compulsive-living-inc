@@ -222,7 +222,7 @@ SKINNED = """  // Капа (content/onboarding/models/*.glb, made by tools/model
         { color: '#efae35', is: 'skin', from: 1.55 }, { color: '#5f7a2c', is: 'cloth', from: 1.7 },
       ],
       soft: [
-        { bone: 'spine005', from: [-0.23, 1.68, 0], to: [-0.25, 1.81, 0], size: [0.09, 0.1, 0.09], freq: 5, most: 10 },
+        { bone: 'spine005', from: [-0.23, 1.68, 0], to: [-0.25, 1.81, 0], size: [0.09, 0.1, 0.09], freq: 5, most: 10, thin: true },
         { bone: 'spine005', from: [0.28, 1.64, -0.02], to: [0.29, 1.85, -0.02], size: [0.16, 0.2, 0.16], ramp: 0.25, freq: 4, most: 10 },
       ],
     },
