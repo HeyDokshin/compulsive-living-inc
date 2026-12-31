@@ -95,7 +95,13 @@ const Config = z.object({
       head: 'onboarding:head_otter',
       colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' },
     },
-    mira: { name: 'Мира', ref: 'museum:curator', colors: {} },
+    mira: {
+      name: 'Мира',
+      skin: 'museum:mira',
+      ref: 'core:chibi',
+      head: 'villagers:head_bear',
+      colors: { s: '#8a5a3a', S: '#d9b48c', t: '#3f6b57', p: '#4a3a30', o: '#3a2a22' },
+    },
   }),
 })
 

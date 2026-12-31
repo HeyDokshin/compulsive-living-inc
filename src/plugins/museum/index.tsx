@@ -139,7 +139,21 @@ export default definePlugin({
   description: 'Музей: залы рыб, насекомых и окаменелостей, пожертвования, оценка окаменелостей',
   dependsOn: ['items', 'collection', 'rooms'],
   // load after the plugins that put things on a new island, so the museum can clear its plot
-  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy', 'minimap', 'stories', 'festivals', 'events', 'expeditions'],
+  optionalDependsOn: [
+    'nature',
+    'garden',
+    'terrain',
+    'daily',
+    'cutscene',
+    'economy',
+    'minimap',
+    'stories',
+    'festivals',
+    'events',
+    'expeditions',
+    'visitors',
+    'characters',
+  ],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -523,8 +537,6 @@ export default definePlugin({
       researchVersion: () => researchVersion.value,
       enterHall,
       unknownFossil: cfg.unknownFossil,
-      setTalking: hall.setTalking,
-      face: () => api.ui.portrait({ shape: 'rig', ref: hall.curatorModel(), size: [1, 1, 1], color: '#fff', anchor: 'bottom' }),
       typeSpeed: cfg.typeSpeed,
       voicePitch: cfg.voicePitch,
     })

@@ -13,13 +13,18 @@ const plugins = Object.values(import.meta.glob<{ default: GamePlugin }>('../../s
 const contentFiles = import.meta.glob<string>('../../content/**/*.json5', { eager: true, query: '?raw', import: 'default' })
 const configFiles = import.meta.glob<string>('../../config/*.json5', { eager: true, query: '?raw', import: 'default' })
 
-/** The island of a seed; `files`: content and config put over the game's own, as a mod or a changed setting would (`content/<pack>/<registry>.json5`). */
-export function headlessIsland(seed = 5, files: Record<string, string> = {}): Promise<HeadlessGame> {
+/** The island of a seed; `files`: content and config put over the game's own, as a mod or a changed setting would (`content/<pack>/<registry>.json5`); `without`: plugins switched off. */
+export function headlessIsland(seed = 5, files: Record<string, string> = {}, without: readonly string[] = []): Promise<HeadlessGame> {
   const over = (own: Record<string, string>, dir: string) => ({
     ...own,
     ...Object.fromEntries(Object.entries(files).flatMap(([path, text]) => (path.startsWith(dir) ? [[`../../${path}`, text]] : []))),
   })
-  return headless({ plugins, contentFiles: over(contentFiles, 'content/'), configFiles: over(configFiles, 'config/'), island: { seed } })
+  return headless({
+    plugins: plugins.filter((p) => !without.includes(p.id)),
+    contentFiles: over(contentFiles, 'content/'),
+    configFiles: over(configFiles, 'config/'),
+    island: { seed },
+  })
 }
 
 /** The date the island begins on (the tests must not depend on the day they are run); undo with `vi.useRealTimers()`. */

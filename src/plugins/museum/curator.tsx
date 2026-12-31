@@ -46,9 +46,6 @@ export interface CuratorDeps {
   claimKeepsake: (actor: Entity, k: KeepsakeDef) => 'given' | 'had' | 'locked' | 'full'
   enterHall: (actor: Entity, hallId: string) => void
   unknownFossil: string
-  setTalking: (on: boolean) => void
-  /** Her portrait. */
-  face: () => Promise<string>
   /** Seconds per character while typing, and the babble pitch. */
   typeSpeed: number
   voicePitch: number
@@ -91,6 +88,16 @@ export function deskWindow(deps: CuratorDeps): void {
 }
 
 const NAME = 'Мира, смотрительница'
+/** Her portrait (she herself is one of `visitors:people`). */
+const PORTRAIT: NonNullable<Entity['model']> = {
+  shape: 'rig',
+  ref: 'core:chibi',
+  skin: 'museum:mira',
+  parts: { head: 'villagers:head_bear' },
+  size: [1, 1, 1],
+  color: '#fff',
+  anchor: 'bottom',
+}
 
 export function Curator({ deps, talk }: { deps: CuratorDeps; talk: Signal<Talk> }) {
   const { api } = deps
@@ -120,7 +127,7 @@ export function Curator({ deps, talk }: { deps: CuratorDeps; talk: Signal<Talk> 
   const { page } = talk.value
   if (page) {
     const section = sectionOf(page, { deps, actor, say, tell, leave: (text) => tell(text, null) })
-    return <SectionPage section={section} face={deps.face()} name={t(NAME)} said={line.text} />
+    return <SectionPage section={section} face={api.ui.portrait(PORTRAIT)} name={t(NAME)} said={line.text} />
   }
 
   const archive = deps.archiveEntries()
@@ -199,7 +206,7 @@ export function Curator({ deps, talk }: { deps: CuratorDeps; talk: Signal<Talk> 
       {...line}
       typeSpeed={deps.typeSpeed}
       onBlip={(i, s) => (voiceBlip(api, deps.voicePitch, i, s), scene?.letter(i, s))}
-      onTyping={(on) => (deps.setTalking(on), scene?.typing(on))}
+      onTyping={(on) => scene?.typing(on)}
       onLine={(t) => scene?.line(t)}
     >
       <ui.Choices items={choices} />

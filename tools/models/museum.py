@@ -263,7 +263,7 @@ print(f'museum: {SX}×{len(layers)}×{SZ}, {len(v)} voxels → {os.path.relpath(
 
 
 # ---------------------------------------------------------------------------------------------
-# Props for the interior (1/16 scale): the curator, her stool, the keepsakes.
+# Props for the interior (1/16 scale): the curator's stool, the keepsakes.
 
 def grid_layers(cells, sx, sy, sz):
     out = []
@@ -274,7 +274,7 @@ def grid_layers(cells, sx, sy, sz):
 
 props = []
 
-# What the props' colours are made of: as a rule, and each one's own (the curator is no thing: he has none).
+# What the props' colours are made of: as a rule, and each one's own.
 USUAL = 'bpdf wood, e paper, acghklnoqrstwyAHLPRS plain'
 SURFACES = {
     'stool': 'c cloth',
@@ -287,89 +287,29 @@ SURFACES = {
 
 
 def prop(pid, layers, palette):
-    m = {'id': pid, 'scale': 0.0625, 'palette': palette, 'layers': layers}
-    if 'curator' not in pid:
-        m['surface'] = surfaces(palette, SURFACES.get(pid.split(':')[1], ''), USUAL)
-    props.append(m)
+    surface = surfaces(palette, SURFACES.get(pid.split(':')[1], ''), USUAL)
+    props.append({'id': pid, 'scale': 0.0625, 'palette': palette, 'surface': surface, 'layers': layers})
 
 
-# the curator's tall stool behind the desk: four legs, rungs between them, a cushion with cut corners
+# the curator's stool behind the desk, as high as she sits to write on it: four legs, rungs between them, a cushion with cut corners
 SW, SD = 14, 11
 st = {}
 for x in range(SW):
     for z in range(SD):
         leg = min(x, SW - 1 - x) in (1, 2) and min(z, SD - 1 - z) in (1, 2)
         rung = (min(x, SW - 1 - x) == 1 and 2 < z < SD - 3) or (min(z, SD - 1 - z) == 1 and 2 < x < SW - 3)
-        for y in range(10):
-            if leg or (rung and y == 4):
+        for y in range(6):
+            if leg or (rung and y == 3):
                 st[(x, y, z)] = 'd'
-        st[(x, 10, z)] = 'b'
+        st[(x, 6, z)] = 'b'
         cut = min(x, SW - 1 - x) + min(z, SD - 1 - z)
         if cut > 0:
-            st[(x, 11, z)] = 'c'
+            st[(x, 7, z)] = 'c'
         if cut > 1 and 0 < x < SW - 1 and 0 < z < SD - 1:
-            st[(x, 12, z)] = 'c'
-prop('museum:stool', grid_layers(st, SW, 13, SD), {'b': '#6e4630', 'd': '#8f5e3c', 'c': '#d47a86'})
+            st[(x, 8, z)] = 'c'
+prop('museum:stool', grid_layers(st, SW, 9, SD), {'b': '#6e4630', 'd': '#8f5e3c', 'c': '#d47a86'})
 
-# --- the curator: a calm capybara in round glasses and a bow tie (rig: body + head) -----------
-body = {}
-BW, BH, BD = 10, 9, 8
-for x in range(BW):
-    for y in range(BH):
-        for z in range(BD):
-            # rounded corners
-            if (x in (0, BW - 1)) and (z in (0, BD - 1)):
-                continue
-            if y == BH - 1 and (x in (0, BW - 1) or z in (0, BD - 1)):
-                continue
-            c = 'b'
-            if z == BD - 1 and 2 <= x <= BW - 3 and y <= BH - 3:
-                c = 'v'  # waistcoat
-            if z == BD - 1 and 4 <= x <= 5 and y <= BH - 3 and y % 2 == 0:
-                c = 'k'  # buttons
-            if y == 0 and (x in (1, 2, BW - 3, BW - 2)) and z in (1, 2, BD - 3, BD - 2):
-                c = 'f'  # feet
-            body[(x, y, z)] = c
-# bow tie
-for (x, y) in [(3, 7), (4, 7), (5, 7), (6, 7), (3, 6), (6, 6), (4, 6), (5, 6)]:
-    body[(x, y, BD)] = 't'
-# little arms at the sides
-for y in range(3, 7):
-    body[(-1, y, 4)] = 'b'
-    body[(BW, y, 4)] = 'b'
-body[(-1, 2, 5)] = 'f'
-body[(BW, 2, 5)] = 'f'
-
-head = {}
-HW, HH, HD = 10, 7, 9
-for x in range(HW):
-    for y in range(HH):
-        for z in range(HD):
-            if (x in (0, HW - 1)) and (y in (0, HH - 1)):
-                continue
-            head[(x, y, z)] = 'b'
-# snout
-for x in range(2, 8):
-    for y in range(0, 4):
-        for z in range(HD, HD + 3):
-            if (x in (2, 7)) and y == 3:
-                continue
-            head[(x, y, z)] = 's'
-head[(4, 3, HD + 2)] = 'n'
-head[(5, 3, HD + 2)] = 'n'
-head[(4, 1, HD + 2)] = 'm'
-head[(5, 1, HD + 2)] = 'm'
-# ears
-for (x, z) in [(1, 2), (1, 3), (8, 2), (8, 3)]:
-    head[(x, HH, z)] = 'r'
-# eyes and round glasses on the front face (z = HD - 1)
-for ex in (2, 7):
-    head[(ex, 4, HD - 1)] = 'e'
-    for (dx, dy) in [(-1, 0), (1, 0), (0, 1), (0, -1), (-1, 1), (1, 1), (-1, -1), (1, -1)]:
-        if (ex + dx, 4 + dy) != (ex, 4):
-            head[(ex + dx, 4 + dy, HD)] = 'g'
-for x in range(4, 6):
-    head[(x, 5, HD)] = 'g'  # bridge
+# --- the keepsakes ---------------------------
 
 def bounds(c):
     xs = [k[0] for k in c]; ys = [k[1] for k in c]; zs = [k[2] for k in c]
@@ -378,19 +318,6 @@ def bounds(c):
 def norm(c):
     x0, y0, z0, x1, y1, z1 = bounds(c)
     return {(x - x0, y - y0, z - z0): v for (x, y, z), v in c.items()}, (x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1), (x0, y0, z0)
-
-CUR = {'b': '#b9875a', 'v': '#5aa596', 'k': '#f2c14e', 'f': '#8a5a3a', 't': '#e8645a', 's': '#9a6a48', 'n': '#3a2a2a', 'm': '#6e4630', 'r': '#8a5a3a', 'e': '#2a2230', 'g': '#f2c14e'}
-bn, bsize, bmin = norm(body)
-hn, hsize, hmin = norm(head)
-prop('museum:curator_body', grid_layers(bn, *bsize), CUR)
-prop('museum:curator_head', grid_layers(hn, *hsize), CUR)
-# round rig: short capybara fur and a drawn face behind the glasses (eyes and mouth drawn by the faces plugin)
-props[-2]['fur'] = {'keys': {'b': 0.6, 'r': 0.5}, 'length': 0.5, 'density': 6, 'droop': 0.2}
-props[-2]['fabric'] = {'keys': {'v': 'core:tweed', 't': 'core:linen'}, 'tile': 3}
-props[-1]['fur'] = {'keys': {'b': 0.7, 's': 0.3, 'r': 0.5}, 'length': 0.55, 'density': 6, 'droop': 0.2}
-props[-1]['face'] = {'center': [5, 3], 'size': [9.6, 6.6], 'front': 9, 'erase': {'e': 'b', 'm': 's'},
-                     'style': {'eyeGap': 2.5, 'eyeY': 4.5, 'eyeSize': 0.6, 'mouthY': 1.5, 'mouthWide': 0.9, 'lids': 0.35}}
-# --- the keepsakes ---------------------------
 
 def vbox(c, x0, x1, y0, y1, z0, z1, k):
     """Filled, ends included; `k` a palette character or a function of (x, y, z)."""
@@ -507,22 +434,6 @@ for y in range(1, 13):
 crystal(c, 6, 6, 13, 8, 2.2, dark='A')
 thing('strata', c, {'d': '#8f5e3c', 'b': '#4a4652', 'B': '#6a6474', 'o': '#e0784a', 'c': '#c07a54', 'f': '#f4e4c4', 's': '#ecd29a', 'g': '#8cc46a', 'a': '#d8f4ff', 'A': '#9ad0f0'}, glow={'a': 0.35})
 
-# rig: body pivot at its bottom center; the head sits on top, pivoting at its back-bottom (nods)
-body_pivot = [BW / 2 - bmin[0], 0, BD / 2 - bmin[2]]
-head_pivot = [HW / 2 - hmin[0], 0, HD / 2 - hmin[2]]
-curator_rig = {'id': 'museum:curator', 'scale': 0.0625, 'parts': [
-    {'name': 'body', 'model': 'museum:curator_body', 'pivot': body_pivot, 'at': [0, 0, 0]},
-    {'name': 'head', 'model': 'museum:curator_head', 'pivot': head_pivot, 'at': [0, BH - 1, 0.5], 'parent': 'body'},
-]}
-RIGS = os.path.join(ROOT, 'content', 'museum', 'rigs.json5')
-with open(RIGS, 'w') as f:
-    f.write('// Generated by tools/models/museum.py — the curator.\n[\n')
-    f.write(f"  {{ id: '{curator_rig['id']}', scale: {curator_rig['scale']}, round: {{ subdiv: 3, smooth: 2, iso: 0.42 }}, parts: [\n")
-    for part in curator_rig['parts']:
-        extra = f", parent: '{part['parent']}'" if 'parent' in part else ''
-        f.write(f"    {{ name: '{part['name']}', model: '{part['model']}', pivot: {json.dumps(part['pivot'])}, at: {json.dumps(part['at'])}{extra} }},\n")
-    f.write('  ] },\n]\n')
-
 # appended to the same models file (one models.json5 per content pack)
 with open(OUT) as f:
     text = f.read().rstrip()
@@ -532,7 +443,7 @@ with open(OUT, 'w') as f:
     f.write('  // --- interior props ---\n')
     for m in props:
         f.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n    palette: {json.dumps(m['palette'])},\n")
-        for extra in ('surface', 'fur', 'fabric', 'face', 'pivot', 'glow', 'round'):
+        for extra in ('surface', 'pivot', 'glow'):
             if extra in m:
                 f.write(f"    {extra}: {json.dumps(m[extra])},\n")
         f.write("    layers: [\n")

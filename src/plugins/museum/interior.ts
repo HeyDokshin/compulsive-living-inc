@@ -4,6 +4,7 @@
  * and whoever is in them by `exhibition.ts`. Doors lead from the lobby to the halls and back, and out to the island.
  */
 import type { Entity, PluginApi, Services } from '@sdk'
+import { keepSeat, type Prop, type Seat } from '@shared/seatedKeeper'
 import { exhibition, type Exhibition } from './exhibition'
 import { furniture, type Furniture } from './furniture'
 import type { HallConfig } from './hallConfig'
@@ -14,7 +15,6 @@ import { setupLooking } from './looking'
 import { itemsOf, onShow, type OnShowOptions } from './onShow'
 import { PLAIN, StandSchema, type StandDef } from './stands'
 
-type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 type Shell = ReturnType<Services['rooms:kit']['build']>
 
 declare module '@sdk' {
@@ -40,13 +40,12 @@ export interface Hall {
   build(): void
   /** Exhibits changed (a donation): rebuild them next time they are seen. */
   refresh(): void
-  /** The curator is speaking (nods while text appears). */
-  setTalking(on: boolean): void
-  /** The curator's rig, while the lobby is built. */
-  curator(): Obj | null
-  /** The rig she is made of. */
-  curatorModel(): string
+  /** Mira at the desk, or null: not in the lobby, or she is wanted elsewhere. */
+  curator(): Entity | null
 }
+
+/** Her pen as she writes: its nib on the page, and the feather aside of her cheek. */
+const PEN: Prop = { model: 'administration:quill', at: [-0.87, -1, 1.15], turn: [0.51, -0.69, 0.61], scale: 12 / 16 }
 
 /** Where (x, z) is in a list of cells, -1 if nowhere (no closure: asked every frame). */
 const cellIndex = (cells: readonly Cell[], x: number, z: number): number => {
@@ -151,6 +150,8 @@ export function setupHall(
     }
     clear()
     dirty = true
+    if (p.curator) seat = { x: a.x + p.curator.x, z: a.z + p.curator.z, rotY: 0 }
+    keeper.greet()
     showShell() // (a save made in here loads without `interior:changed`)
   }
 
@@ -230,10 +231,14 @@ export function setupHall(
   let seated: HallPlan | null = null
   let exhibits: Exhibition | null = null
   let stuff: Furniture | null = null
+  /** Mira, and her place in the hall one is in, if it has one. */
+  const keeper = keepSeat(api, 'mira', cfg.curator, PEN)
+  let seat: Seat | null = null
   const clear = () => {
     exhibits?.dispose()
     stuff?.dispose()
-    exhibits = stuff = seated = null
+    keeper.leave()
+    exhibits = stuff = seated = seat = null
   }
   const seatIn = (p: HallPlan) => {
     show.seat(p, activeHallId())
@@ -268,11 +273,18 @@ export function setupHall(
     stuff ??= furniture(api, cfg, l, p, area())
   }
 
-  let talking = false
+  api.systems.add({
+    id: 'curator',
+    phase: 'frame',
+    after: ['cutscene:shot'], // (a talk turns her about whole: she stays in her chair)
+    run: ({ dt }) => {
+      const pl = api.entities.player()
+      if (seat && pl) keeper.update(dt, seat, cfg.floorY + 1, pl.transform)
+    },
+  })
   api.systems.add({
     id: 'hall',
     phase: 'render',
-    before: ['faces:faces'], // the head it moves is then turned to whom she talks with
     run: ({ dt }) => {
       if (rebuildRoom) {
         rebuildRoom = false
@@ -281,7 +293,7 @@ export function setupHall(
       if (!inside()) return
       if (dirty) rebuildExhibits()
       exhibits?.update(dt, low, (1 + Math.cos((api.time.sunHour / 24) * Math.PI * 2)) / 2)
-      stuff?.update(dt, talking)
+      stuff?.update()
     },
   })
 
@@ -353,8 +365,6 @@ export function setupHall(
       dirty = true
       seated = null
     },
-    setTalking: (on) => void (talking = on),
-    curator: () => stuff?.curator ?? null,
-    curatorModel: () => layout(HALL_ID)!.curator,
+    curator: () => keeper.sitting,
   }
 }
