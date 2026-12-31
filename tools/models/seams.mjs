@@ -75,6 +75,127 @@ export function closeSeams(skin) {
 }
 
 /**
+ * Closes what is left open in one part of a mesh, however wide (a coat of quills with pale insides showing through it).
+ * @param {Skin} skin changed in place
+ * @param {(x: number, y: number, z: number) => boolean} inside where
+ * @returns {number} how many holes there were
+ */
+export function closeWide(skin, inside) {
+  const { position: p, index } = skin
+  const place = places(p)
+  /** Sides that no triangle runs back along. Each place is left as often as it is come to, so they always make rings. @type {Map<string, number[]>} */
+  const sides = new Map()
+  for (let t = 0; t < index.length; t++) {
+    const [a, b] = /** @type {[number, number]} */ ([index[t], index[t - (t % 3) + ((t + 1) % 3)]])
+    if (place[a] === place[b] || ![a, b].every((i) => inside(Number(p[i * 3]), Number(p[i * 3 + 1]), Number(p[i * 3 + 2])))) continue
+    const back = `${place[b]} ${place[a]}`
+    const met = sides.get(back)
+    if (met?.length) met.pop()
+    else sides.set(`${place[a]} ${place[b]}`, [...(sides.get(`${place[a]} ${place[b]}`) ?? []), b])
+  }
+  /** Against the way the triangles go: from a place to the next, and the corner that stands at the first. @type {Map<number, { to: number, corner: number }[]>} */
+  const ways = new Map()
+  for (const [key, corners] of sides) {
+    const [a, b] = /** @type {[number, number]} */ (key.split(' ').map(Number))
+    for (const corner of corners) ways.set(b, [...(ways.get(b) ?? []), { to: a, corner }])
+  }
+  let holes = 0
+  for (const start of ways.keys()) {
+    /** @type {{ from: number, corner: number }[]} */
+    const walk = []
+    for (let here = start, step = ways.get(here)?.pop(); step; step = ways.get(here)?.pop()) {
+      walk.push({ from: here, corner: step.corner })
+      here = step.to
+      const met = walk.findIndex((w) => w.from === here)
+      if (met < 0) continue
+      const ring = walk.splice(met).map((w) => w.corner)
+      if (ring.length < 3) continue
+      // (in the colour of the corner furthest out: the others may be in the dark of a mouth)
+      const out = ring.map((i) => Math.hypot(Number(p[i * 3]), Number(p[i * 3 + 2])))
+      const first = out.indexOf(Math.max(...out))
+      patch(skin, [...ring.slice(first), ...ring.slice(0, first)])
+      holes++
+    }
+  }
+  return holes
+}
+
+/**
+ * Puts loose pieces on the other side of the body too, held by the bones of that side.
+ * @param {Skin} skin changed in place
+ * @param {(x: number, y: number, z: number) => boolean} inside where: pieces that lie whole in there
+ * @param {readonly string[]} bones by their numbers
+ * @returns {number} how many pieces there were
+ */
+export function mirrorPieces(skin, inside, bones) {
+  const { position: p, index } = skin
+  const place = places(p)
+  const parent = place.map((_, i) => i)
+  const root = (/** @type {number} */ i) => {
+    while (parent[i] !== i) i = parent[i] = Number(parent[Number(parent[i])])
+    return i
+  }
+  const at = (/** @type {number} */ i) => root(Number(place[Number(index[i])]))
+  for (let t = 0; t < index.length; t += 3) for (const k of [1, 2]) parent[at(t + k)] = at(t)
+  const out = new Set()
+  index.forEach((i, t) => inside(Number(p[i * 3]), Number(p[i * 3 + 1]), Number(p[i * 3 + 2])) || out.add(at(t)))
+  const side = bones.map((name) => {
+    const other = bones.indexOf(name.replace(/[LR]$/, (s) => (s === 'L' ? 'R' : 'L')))
+    return other < 0 ? bones.indexOf(name) : other
+  })
+  const pieces = new Set()
+  const count = index.length
+  for (let t = 0; t < count; t += 3) {
+    if (out.has(at(t))) continue
+    pieces.add(at(t))
+    // (mirrored, a triangle is run round the other way)
+    for (const i of [index[t], index[t + 2], index[t + 1]].map(Number)) {
+      index.push(p.length / 3)
+      for (const [part, size] of PARTS)
+        for (let k = 0; k < size; k++) {
+          const v = Number(skin[part][i * size + k])
+          skin[part].push(size === 3 && k === 0 ? -v : part === 'joints' ? Number(side[v]) : v)
+        }
+    }
+  }
+  return pieces.size
+}
+
+/** Sides of a seam that turn away from each other more than this (the cosine of 60°) meet at an edge. */
+const EDGE = 0.5
+
+/**
+ * Light runs over the seams of the picture as over any skin: the corners that meet at one place turn the same way there.
+ * Turned each its own way, the pieces of the picture stand out on a cheek as patches with straight sides.
+ * @param {Skin} skin changed in place
+ * @param {(x: number, y: number, z: number) => boolean} inside where
+ * @returns {number} how many corners turned
+ */
+export function smoothSeams(skin, inside) {
+  const { position: p, normal } = skin
+  const place = places(p)
+  /** @type {Map<number, number[]>} */
+  const met = new Map()
+  place.forEach((where, i) => met.set(where, [...(met.get(where) ?? []), i]))
+  const was = normal.slice()
+  const way = (/** @type {number} */ i) => was.slice(i * 3, i * 3 + 3)
+  let turned = 0
+  for (const corners of met.values()) {
+    const [first = 0] = corners
+    if (corners.length < 2 || !inside(Number(p[first * 3]), Number(p[first * 3 + 1]), Number(p[first * 3 + 2]))) continue
+    for (const i of corners) {
+      const sum = [0, 0, 0]
+      for (const j of corners) if (dot(way(i), way(j)) > EDGE) way(j).forEach((v, k) => (sum[k] = Number(sum[k]) + v))
+      const long = Math.hypot(...sum) || 1
+      if (dot(way(i), sum) / long > 0.9999) continue
+      sum.forEach((v, k) => (normal[i * 3 + k] = v / long))
+      turned++
+    }
+  }
+  return turned
+}
+
+/**
  * Every corner on a torn side is given to the nearest edge across the tear.
  * @param {Skin} skin
  * @param {number} reach
@@ -218,15 +339,25 @@ function cover(skin) {
       for (let k = 0; k < 3; k++) area[k] = /** @type {number} */ (area[k]) + /** @type {number} */ (x[k]) / 2
     })
     if (Math.hypot(...area) > SLIVER * rim * rim && rim > TINY) continue
-    // the rim's corners again, all with one spot of the picture: a triangle across a seam would smear all between
-    const first = p.length / 3
-    const one = /** @type {number} */ (loop[0])
-    for (const c of loop)
-      for (const [part, size] of PARTS) for (let k = 0; k < size; k++) skin[part].push(/** @type {number} */ (skin[part][(part === 'uv' ? one : c) * size + k]))
-    for (const [a, b, c] of fill(at)) index.push(first + a, first + b, first + c)
+    patch(skin, loop)
     covered++
   }
   return covered
+}
+
+/**
+ * Triangles over a hole, given the corners of its rim.
+ * @param {Skin} skin
+ * @param {number[]} loop
+ */
+function patch(skin, loop) {
+  // the rim's corners again, all with one spot of the picture: a triangle across a seam would smear all between
+  const at = loop.map((c) => skin.position.slice(c * 3, c * 3 + 3))
+  const first = skin.position.length / 3
+  const one = /** @type {number} */ (loop[0])
+  for (const c of loop)
+    for (const [part, size] of PARTS) for (let k = 0; k < size; k++) skin[part].push(/** @type {number} */ (skin[part][(part === 'uv' ? one : c) * size + k]))
+  for (const [a, b, c] of fill(at)) skin.index.push(first + a, first + b, first + c)
 }
 
 /**
