@@ -60,7 +60,10 @@ describe("a skinned character's surface", () => {
     const light = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#include <lights_fragment_end>'))
     expect(light).toContain('outgoingLight += rim * skinEdgeKept(')
     expect(light).toContain('skinFillAt(vBindAt.y, uFillFeet)')
+    // (nearly black things' own share of it, worked out once: for the light and for the most an edge may be)
+    expect(light.match(/skinFillDark\(/g)).toHaveLength(1)
     expect(light).toContain('LUMA), full, uFillDark)')
+    expect(light).toMatch(/float lit = skinFullLight\(.*, uFill, fillShare\)/)
     mat.dispose()
   })
 
@@ -97,6 +100,10 @@ describe("a skinned character's surface", () => {
     expect(room).toBeGreaterThan(declared)
     expect(island).toBeGreaterThan(declared)
     expect(shader.fragmentShader.indexOf('skinEdge(ambient')).toBeGreaterThan(island!)
+    // (how much of an edge the place is, is the same for all of them; and without the knob nothing is reckoned)
+    expect(shader.fragmentShader).not.toContain('lampNdv')
+    const adds = shader.fragmentShader.match(/lampsEdge \+=/g)!.length
+    expect(shader.fragmentShader.match(/if \(uRimLamp > 0\.0\) lampsEdge \+=/g)).toHaveLength(adds)
     mat.dispose()
   })
 

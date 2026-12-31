@@ -1,7 +1,7 @@
 /** The light at the edges of skinned characters and on their faces (skinLight.ts): seen, and never a white halo. */
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
-import { EAR_COLOR, earGlow, edgeKept, edgeLight, fillAt, fillDark, lampRim, SKIN_LIGHT_GLSL, sunRim } from '../../../src/engine/render/skinLight'
+import { EAR_COLOR, earGlow, edgeKept, edgeLight, fillAt, fillDark, fullLight, lampRim, SKIN_LIGHT_GLSL, sunRim } from '../../../src/engine/render/skinLight'
 import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
 
 describe('the edge a light is on', () => {
@@ -67,7 +67,7 @@ describe('no halo', () => {
   const ambient = (WHITE * 0.95) / Math.PI
   const soft = 1
   const EAR_BRIGHT = 0.2126 * EAR_COLOR[0] + 0.7152 * EAR_COLOR[1] + 0.0722 * EAR_COLOR[2]
-  const lit = sun / Math.PI + ambient * (1 + look.fill)
+  const lit = fullLight(sun / Math.PI, ambient, look.fill, 1)
   const steps = Array.from({ length: 41 }, (_, i) => i / 40)
 
   /** How bright the fur is before its edge is lit, and the light at the edge. */
@@ -106,16 +106,30 @@ describe('no halo', () => {
     expect(at(0.15, 0.4, 0).shown).toBe(at(0.15, 0.4, 0, 0).shown)
   })
 
+  it('nearly black fur keeps an edge without the sun: what it gets over the rest counts as its full light too', () => {
+    const dark = 0.01
+    const ambient = (dark * 0.95) / Math.PI
+    for (const y of [0, 1.5]) {
+      const share = fillAt(y, look.fillFeet) + fillDark(dark, 0, look.fillDark)
+      const now = ambient * (1 + look.fill * 0.55 * share)
+      const edge = edgeLight({ ambient, sun: 0, reached: 1, lamps: 0, ndv: 0, ndl: 0, toSun: 0, soft: 1 }, look)
+      expect(edge).toBeGreaterThan(0)
+      expect(edgeKept(now, edge, fullLight(0, ambient, look.fill, share)), `at the height of ${y}`).toBeGreaterThan(0)
+    }
+    // (what gets less than the face is held to what the face would be)
+    expect(fullLight(2, 1, 0.6, 0.45)).toBe(fullLight(2, 1, 0.6, 1))
+  })
+
   it('each light at the edge has its own knob, and 0 puts it out', () => {
     const l = { ambient: 0, sun: 1, reached: 1, lamps: 1, ndv: 0.1, ndl: 0.8, toSun: 0.5, soft: 0 }
     const off = { rim: 0, rimBack: 0, rimSun: 0, rimLamp: 0 }
     expect(edgeLight(l, off)).toBe(0)
     expect(edgeLight(l, { ...off, rimSun: 0.5 })).toBeCloseTo(0.5 * sunRim(0.1, 0.8, 1))
-    expect(edgeLight(l, { ...off, rimLamp: 0.5 })).toBeCloseTo(0.5)
+    expect(edgeLight(l, { ...off, rimLamp: 0.5 })).toBeCloseTo(0.5 * lampRim(0.1, 1))
   })
 
   it('the shader has the same functions', () => {
-    for (const name of ['skinSunRim', 'skinLampRim', 'skinFillAt', 'skinFillDark', 'skinEarGlow', 'skinEdge', 'skinEdgeKept'])
+    for (const name of ['skinSunRim', 'skinLampSide', 'skinFillAt', 'skinFillDark', 'skinFullLight', 'skinEarGlow', 'skinEdge', 'skinEdgeKept'])
       expect(SKIN_LIGHT_GLSL).toContain(`${name}(`)
     expect(SKIN_LIGHT_GLSL).not.toMatch(/[^.\d\w]\d+[,)]/) // no bare ints where floats are meant
   })

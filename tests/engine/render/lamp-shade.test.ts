@@ -63,7 +63,7 @@ describe('lamps out of doors', () => {
     const { fragment } = shaderOf(lambert({ lamps: 'skin' }))
     expect(count(fragment, 'reflectedLight.directDiffuse += diffuseColor.rgb * uLampColor[i] * (lampFade * lampFace);')).toBe(1)
     expect(count(fragment, 'lampsFull += uLampColor[i] * lampFade;')).toBe(1)
-    expect(count(fragment, 'lampsEdge += uLampColor[i] * (lampFade * skinLampRim(lampNdv, dot(lampN, lampL)));')).toBe(1)
+    expect(count(fragment, 'if (uRimLamp > 0.0) lampsEdge += uLampColor[i] * (lampFade * skinLampSide(dot(lampN, lampL)));')).toBe(1)
     expect(shaderOf(lambert()).fragment).not.toContain('lampsEdge')
   })
 

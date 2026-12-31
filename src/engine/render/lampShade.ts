@@ -10,7 +10,7 @@ import { LAMP_UNIFORMS, lampsOver } from './surfaceWeather'
  *
  * `pixel`: by the surface's own normal. `vertex`: for thin things in great numbers, once a vertex and as the ground
  * under them is lit (looking up), so that a blade is as bright as the lawn it stands in; costs the picture nothing.
- * `skin`: by the pixel, and adds up for the material what falls on its edge (`lampsEdge`, by `skinLampRim`) and all the
+ * `skin`: by the pixel, and adds up for the material what falls on its edge (`lampsEdge`, by `skinLampSide`) and all the
  * light of the lamps here (`lampsFull`): only for one that declares them (`skinSurface.ts`).
  */
 export type LampShade = 'pixel' | 'vertex' | 'skin'
@@ -28,17 +28,16 @@ uniform float uWeatherOn;
 `
 
 const lit = (color: string) => `reflectedLight.directDiffuse += diffuseColor.rgb * ${color} * (lampFade * lampFace);`
-const pixel = (each: (color: string) => string, setup = '') => `
+const pixel = (each: (color: string) => string) => `
 #ifdef LAMPS_ALONE
-if (uWeatherOn > 0.5) ${lampsOver('vGIWorld', 'inverseTransformDirection(normal, viewMatrix)', each, setup)}
+if (uWeatherOn > 0.5) ${lampsOver('vGIWorld', 'inverseTransformDirection(normal, viewMatrix)', each)}
 #endif
 `
 const PIXEL = pixel(lit)
 const SKIN = pixel(
   (color) => `${lit(color)}
         lampsFull += ${color} * lampFade;
-        lampsEdge += ${color} * (lampFade * skinLampRim(lampNdv, dot(lampN, lampL)));`,
-  'float lampNdv = dot(normal, normalize(vViewPosition));',
+        if (uRimLamp > 0.0) lampsEdge += ${color} * (lampFade * skinLampSide(dot(lampN, lampL)));`,
 )
 
 const VERTEX = `

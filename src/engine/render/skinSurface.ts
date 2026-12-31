@@ -116,7 +116,7 @@ normal *= faceDirection;
 
 /**
  * \`directLight\` after the lights' loops is the sun with its shadow in it. Of the lamps (a room's here, the island's in
- * \`lampShade.ts\`): all their light at this spot, and what of it falls on the edge.
+ * \`lampShade.ts\`): all their light at this spot, and what of it falls on the edge (were this one).
  */
 const SUN = /* glsl */ `#include <lights_fragment_begin>
   vec3 sunDir = vec3(0.0, 1.0, 0.0), sunCol = vec3(0.0), sunFull = vec3(0.0);
@@ -128,13 +128,12 @@ const SUN = /* glsl */ `#include <lights_fragment_begin>
   vec3 lampsFull = vec3(0.0), lampsEdge = vec3(0.0);
   #if NUM_POINT_LIGHTS > 0
     {
-      float lampNdv = dot(normal, normalize(vViewPosition));
       IncidentLight lampHere;
       #pragma unroll_loop_start
       for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
         getPointLightInfo( pointLights[ i ], geometryPosition, lampHere );
         lampsFull += lampHere.color * RECIPROCAL_PI;
-        lampsEdge += lampHere.color * (RECIPROCAL_PI * skinLampRim(lampNdv, dot(normal, lampHere.direction)));
+        if (uRimLamp > 0.0) lampsEdge += lampHere.color * (RECIPROCAL_PI * skinLampSide(dot(normal, lampHere.direction)));
       }
       #pragma unroll_loop_end
     }
@@ -155,7 +154,8 @@ const LIGHT = /* glsl */ `
     vec3 ambient = reflectedLight.indirectDiffuse;
     // what the ground, the grass and the air around give back: a figure never sinks into its own shade, its face least of
     // all; and nearly black paws and boots take more of it, or they were holes in the picture
-    outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv) * (skinFillAt(vBindAt.y, uFillFeet) + skinFillDark(dot(diffuseColor.rgb, LUMA), full, uFillDark));
+    float fillShare = skinFillAt(vBindAt.y, uFillFeet) + skinFillDark(dot(diffuseColor.rgb, LUMA), full, uFillDark);
+    outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv) * fillShare;
     // the light goes a little round the form, and through skin: warm where it comes out
     float into = 0.22 + 0.26 * skin + 0.14 * soft;
     float round_ = max(0.0, (ndl + into) / (1.0 + into)) - max(0.0, ndl);
@@ -170,7 +170,7 @@ const LIGHT = /* glsl */ `
     // it is where the light falls full on it: a white halo it is not). The inside of a sleeve has no edge in the light
     float outside = gl_FrontFacing ? 1.0 : 0.0;
     vec3 rim = skinEdge(ambient, diffuseColor.rgb * sunCol, diffuseColor.rgb * sunFull, diffuseColor.rgb * lampsEdge * outside, reached, ndv, outside > 0.5 ? ndl : min(ndl, 0.0), clamp(dot(-eye, sunDir), 0.0, 1.0), soft);
-    float lit = dot(diffuseColor.rgb * (sunFull * RECIPROCAL_PI + lampsFull) + ambient * (1.0 + uFill), LUMA);
+    float lit = skinFullLight(dot(diffuseColor.rgb * (sunFull * RECIPROCAL_PI + lampsFull), LUMA), dot(ambient, LUMA), uFill, fillShare);
     outgoingLight += rim * skinEdgeKept(dot(outgoingLight, LUMA), dot(rim, LUMA), lit);
     // hair and fur: a band of light across the strands, broken as strands are
     float strands = hair + fur * 0.4;

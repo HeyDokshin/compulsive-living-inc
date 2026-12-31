@@ -17,9 +17,21 @@ afterEach(() => {
 function turned(knobs: object) {
   const lib = new ModelLibrary(createSceneUniforms(), new Registry('models', ModelDefSchema), new Registry('rigs', RigDefSchema))
   open.push(lib)
-  applyCharacterLook(lib.uniforms, lib, { batches: {} } as never, EngineConfigSchema.parse({ render: { characters: knobs } }).render)
+  applyCharacterLook(lib.uniforms, lib, { batches: {}, worn: {} } as never, EngineConfigSchema.parse({ render: { characters: knobs } }).render)
   return lib
 }
+
+it('every knob of the light on characters reaches its uniform', () => {
+  const knobs = ['rim', 'rimBack', 'sheen', 'bump', 'shade', 'fill', 'fillFeet', 'fillDark', 'rimSun', 'rimLamp', 'earGlow', 'furWind'] as const
+  // (each its own number, none of them the default)
+  const values = Object.fromEntries(knobs.map((knob, i) => [knob, (i + 1) / 32]))
+  const lib = turned(values)
+  lib.updateFur(20, 1 / 60, true)
+  const { plush } = lib.uniforms
+  const told = Object.fromEntries(Object.entries(plush).map(([name, u]) => [name[1]!.toLowerCase() + name.slice(2), u.value]))
+  // (all of them: a new uniform is a new knob here)
+  expect(told).toEqual(values)
+})
 
 describe('the wind on characters', () => {
   const wind = (lib: ModelLibrary) => {

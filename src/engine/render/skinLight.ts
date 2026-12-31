@@ -39,7 +39,9 @@ const smoothstep = (a: number, b: number, x: number) => {
 /** The edge on the side of the sun: `ndv` = normal · eye, `ndl` = normal · sun, `reached`: 1 in its light … 0 in shade. */
 export const sunRim = (ndv: number, ndl: number, reached: number) => Math.pow(1 - clamp01(ndv), NARROW) * smoothstep(SUN_SIDE[0], SUN_SIDE[1], ndl) * reached
 /** The edge on the side of a lamp: `facing` = normal · the way to it. */
-export const lampRim = (ndv: number, facing: number) => Math.pow(1 - clamp01(ndv), NARROW) * smoothstep(LAMP_SIDE[0], LAMP_SIDE[1], facing)
+export const lampRim = (ndv: number, facing: number) => Math.pow(1 - clamp01(ndv), NARROW) * lampSide(facing)
+/** …without how much of an edge the place is: that is the same for all the lamps. */
+const lampSide = (facing: number) => smoothstep(LAMP_SIDE[0], LAMP_SIDE[1], facing)
 /** The sun through an ear: `thin`: how thin it is there (0…1). */
 export const earGlow = (thin: number, ndl: number, reached: number) =>
   thin * smoothstep(EAR_SIDE[0], EAR_SIDE[1], -ndl) * (EAR_IN_SHADE + (1 - EAR_IN_SHADE) * reached)
@@ -58,7 +60,7 @@ export interface EdgeLit {
   sun: number
   /** How much of the sun comes here through the shadows (0…1). */
   reached: number
-  /** The lamps, each by its `lampRim`. */
+  /** The lamps, each by how much it stands on this side (`lampSide`). */
   lamps: number
   ndv: number
   ndl: number
@@ -74,8 +76,14 @@ export function edgeLight(l: EdgeLit, k: { rim: number; rimBack: number; rimSun:
   const back = Math.pow(l.toSun, 1.6) * (0.35 + 0.65 * l.reached)
   const old = (l.ambient * k.rim * EDGE.sky + l.sun * back * k.rimBack * EDGE.back) * edge * (EDGE.hard + EDGE.soft * l.soft)
   const nap = l.sun * l.reached * fuzz(0, l.ndv, l.ndl) * EDGE.nap * l.soft
-  return old + nap + l.sun * sunRim(l.ndv, l.ndl, l.reached) * k.rimSun + l.lamps * k.rimLamp
+  return old + nap + l.sun * sunRim(l.ndv, l.ndl, l.reached) * k.rimSun + l.lamps * edge * k.rimLamp
 }
+
+/**
+ * How bright the thing is with all the light full on it: `direct` from the sun and the lamps, and what is around it with the
+ * extra light (`fill`, the knob; `share`: what this place gets of it, by `fillAt` and `fillDark`; the face's at least).
+ */
+export const fullLight = (direct: number, ambient: number, fill: number, share: number) => direct + ambient * (1 + fill * Math.max(1, share))
 
 /** The share of an edge's light that is kept, so that with what is there already (`now`) it is not much over the side full in the light (`lit`). */
 export const edgeKept = (now: number, edge: number, lit: number) => clamp01((BRIGHTEST * lit - now) / Math.max(1e-5, edge))
@@ -86,15 +94,17 @@ const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
 export const SKIN_LIGHT_GLSL = /* glsl */ `
 float skinRimOf(float ndv) { return pow(1.0 - clamp(ndv, 0.0, 1.0), ${f(NARROW)}); }
 float skinSunRim(float ndv, float ndl, float reached) { return skinRimOf(ndv) * smoothstep(${f(SUN_SIDE[0])}, ${f(SUN_SIDE[1])}, ndl) * reached; }
-float skinLampRim(float ndv, float facing) { return skinRimOf(ndv) * smoothstep(${f(LAMP_SIDE[0])}, ${f(LAMP_SIDE[1])}, facing); }
+float skinLampSide(float facing) { return smoothstep(${f(LAMP_SIDE[0])}, ${f(LAMP_SIDE[1])}, facing); }
 vec3 skinEarGlow(float thin, float ndl, float reached) { return vec3(${EAR_COLOR.map(f).join(', ')}) * (thin * smoothstep(${f(EAR_SIDE[0])}, ${f(EAR_SIDE[1])}, -ndl) * mix(${f(EAR_IN_SHADE)}, 1.0, reached)); }
 float skinFillAt(float y, float feet) { return mix(feet, 1.0, smoothstep(${f(FACE_FROM[0])}, ${f(FACE_FROM[1])}, y)); }
 float skinFillDark(float bright, float sun, float much) { return much * (1.0 - smoothstep(${f(DARK[0])}, ${f(DARK[1])}, bright)) * (1.0 - ${f(DARK_BY_DAY)} * smoothstep(${f(CLEAR_SUN[0])}, ${f(CLEAR_SUN[1])}, sun)); }
+float skinFullLight(float direct, float ambient, float fill, float share) { return direct + ambient * (1.0 + fill * max(1.0, share)); }
 // (sun: as it arrives here, its shadow in it; full: as it left the sun)
 vec3 skinEdge(vec3 ambient, vec3 sun, vec3 full, vec3 lamps, float reached, float ndv, float ndl, float toSun, float soft) {
   float back = pow(toSun, 1.6) * (0.35 + 0.65 * reached);
-  vec3 old = (ambient * (uRim * ${f(EDGE.sky)}) + full * (back * uRimBack * ${f(EDGE.back)})) * (skinRimOf(ndv) * (${f(EDGE.hard)} + ${f(EDGE.soft)} * soft));
-  return old + sun * (sheenFuzz(0.0, ndv, ndl) * ${f(EDGE.nap)} * soft) + full * (skinSunRim(ndv, ndl, reached) * uRimSun) + lamps * uRimLamp;
+  float edge = skinRimOf(ndv);
+  vec3 old = (ambient * (uRim * ${f(EDGE.sky)}) + full * (back * uRimBack * ${f(EDGE.back)})) * (edge * (${f(EDGE.hard)} + ${f(EDGE.soft)} * soft));
+  return old + sun * (sheenFuzz(0.0, ndv, ndl) * ${f(EDGE.nap)} * soft) + full * (skinSunRim(ndv, ndl, reached) * uRimSun) + lamps * (edge * uRimLamp);
 }
 float skinEdgeKept(float now, float edge, float lit) { return clamp((${f(BRIGHTEST)} * lit - now) / max(0.00001, edge), 0.0, 1.0); }
 `
