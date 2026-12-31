@@ -111,9 +111,8 @@ describe('the cast', () => {
       }
       expect(worn(other.wear).length, other.id).toBeLessThanOrEqual(2)
     }
-    // (a penguin in a hat of its own and an otter with goggles and a kerchief are told by those)
     const bare = pairs.flat().filter((c) => c.id !== c.skin && !worn(c.wear).length)
-    expect(bare.map((c) => c.id)).toEqual(['villagers:plombir', 'villagers:ugu'])
+    expect(bare.map((c) => c.id)).toEqual([])
     // and no two have the same thing of the same colour
     const all = cast.flatMap((c) => worn(c.wear).map(([slot, id]) => `${id} ${(c.colors as Record<string, string>)[WEAR[slot].key] ?? ''}`))
     expect(new Set(all).size).toBe(all.length)
