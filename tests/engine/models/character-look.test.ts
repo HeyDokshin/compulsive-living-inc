@@ -14,10 +14,10 @@ afterEach(() => {
 })
 
 /** A library with these knobs turned, as the game does it. */
-function turned(knobs: object) {
+function turned(knobs: object, feet = { strength: 0 }) {
   const lib = new ModelLibrary(createSceneUniforms(), new Registry('models', ModelDefSchema), new Registry('rigs', RigDefSchema))
   open.push(lib)
-  applyCharacterLook(lib.uniforms, lib, { batches: {}, worn: {} } as never, EngineConfigSchema.parse({ render: { characters: knobs } }).render)
+  applyCharacterLook(lib.uniforms, lib, { batches: {}, worn: {}, feet } as never, EngineConfigSchema.parse({ render: { characters: knobs } }).render)
   return lib
 }
 
@@ -31,6 +31,12 @@ it('every knob of the light on characters reaches its uniform', () => {
   const told = Object.fromEntries(Object.entries(plush).map(([name, u]) => [name[1]!.toLowerCase() + name.slice(2), u.value]))
   // (all of them: a new uniform is a new knob here)
   expect(told).toEqual(values)
+})
+
+it('the shade under the feet is as strong as its knob says', () => {
+  const feet = { strength: 0 }
+  turned({ footShade: 0.21 }, feet)
+  expect(feet.strength).toBe(0.21)
 })
 
 describe('the wind on characters', () => {
