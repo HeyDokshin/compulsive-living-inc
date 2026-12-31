@@ -41,6 +41,8 @@ export const createPlushUniforms = () => ({
   uFillDark: { value: 3 },
   uRimSun: { value: 0.5 },
   uRimLamp: { value: 0.5 },
+  /** …and the sun shining through their ears. */
+  uEarGlow: { value: 0.6 },
 })
 
 const PLUSH_DECLS = `

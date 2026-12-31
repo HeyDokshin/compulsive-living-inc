@@ -53,7 +53,8 @@ function handOver(index: BufferAttribute, weight: BufferAttribute, vertex: numbe
   weight.setComponent(vertex, least, others > 0 ? share : 1)
 }
 
-const sides = (p: SoftPart): SoftPart[] => (p.mirror ? [p, { ...p, from: [-p.from[0], p.from[1], p.from[2]], to: [-p.to[0], p.to[1], p.to[2]] }] : [p])
+/** A part and, of a pair, the one on the other side. */
+export const sides = (p: SoftPart): SoftPart[] => (p.mirror ? [p, { ...p, from: [-p.from[0], p.from[1], p.from[2]], to: [-p.to[0], p.to[1], p.to[2]] }] : [p])
 
 /** Give the body (as it stands in the file) a bone for each part it has the parent bone of. */
 export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Hanging[] {

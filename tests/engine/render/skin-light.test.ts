@@ -1,7 +1,8 @@
 /** The light at the edges of skinned characters and on their faces (skinLight.ts): seen, and never a white halo. */
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
-import { edgeKept, edgeLight, fillAt, fillDark, lampRim, SKIN_LIGHT_GLSL, sunRim } from '../../../src/engine/render/skinLight'
+import { EAR_COLOR, earGlow, edgeKept, edgeLight, fillAt, fillDark, lampRim, SKIN_LIGHT_GLSL, sunRim } from '../../../src/engine/render/skinLight'
+import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
 
 describe('the edge a light is on', () => {
   it('is bright where the sun stands, dark on the far side, in the shade and facing the eye', () => {
@@ -16,6 +17,20 @@ describe('the edge a light is on', () => {
     expect(lampRim(0.1, 0)).toBeGreaterThan(0)
     expect(lampRim(0.1, -0.5)).toBe(0)
     expect(lampRim(1, 1)).toBeLessThan(0.01)
+  })
+})
+
+describe('the sun through an ear', () => {
+  it('glows with the sun behind it, and nowhere else', () => {
+    expect(earGlow(1, -0.6, 1)).toBeGreaterThan(0.5)
+    expect(earGlow(1, 0.6, 1)).toBe(0)
+    expect(earGlow(0, -0.6, 1)).toBe(0)
+    expect(earGlow(0.5, -0.6, 1)).toBeCloseTo(0.5 * earGlow(1, -0.6, 1))
+  })
+
+  it('is no more than a third of that in the shade', () => {
+    expect(earGlow(1, -0.6, 0)).toBeGreaterThan(0)
+    expect(earGlow(1, -0.6, 0)).toBeLessThanOrEqual(0.35 * earGlow(1, -0.6, 1))
   })
 })
 
@@ -51,6 +66,7 @@ describe('no halo', () => {
   const sun = WHITE * 1.9 * 1.65
   const ambient = (WHITE * 0.95) / Math.PI
   const soft = 1
+  const EAR_BRIGHT = 0.2126 * EAR_COLOR[0] + 0.7152 * EAR_COLOR[1] + 0.0722 * EAR_COLOR[2]
   const lit = sun / Math.PI + ambient * (1 + look.fill)
   const steps = Array.from({ length: 41 }, (_, i) => i / 40)
 
@@ -76,6 +92,14 @@ describe('no halo', () => {
         }
   })
 
+  it('nor is a white ear with the sun behind it brighter than that, on any level', () => {
+    for (const level of Object.values(QUALITY_PRESETS)) {
+      const much = Number(level['render.characters.earGlow'])
+      for (const ndl of steps)
+        for (const ndv of steps) expect(at(ndv, -ndl, 1).now + sun * earGlow(1, -ndl, 1) * much * EAR_BRIGHT).toBeLessThanOrEqual(1.15 * lit)
+    }
+  })
+
   it('and still the side of the sun has an edge that is seen', () => {
     expect(at(0.15, 0.4, 1).shown).toBeGreaterThan(1.1 * at(0.15, 0.4, 1, 0).shown)
     // under a shadow it is what it was
@@ -91,7 +115,8 @@ describe('no halo', () => {
   })
 
   it('the shader has the same functions', () => {
-    for (const name of ['skinSunRim', 'skinLampRim', 'skinFillAt', 'skinFillDark', 'skinEdge', 'skinEdgeKept']) expect(SKIN_LIGHT_GLSL).toContain(`${name}(`)
+    for (const name of ['skinSunRim', 'skinLampRim', 'skinFillAt', 'skinFillDark', 'skinEarGlow', 'skinEdge', 'skinEdgeKept'])
+      expect(SKIN_LIGHT_GLSL).toContain(`${name}(`)
     expect(SKIN_LIGHT_GLSL).not.toMatch(/[^.\d\w]\d+[,)]/) // no bare ints where floats are meant
   })
 })

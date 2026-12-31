@@ -1,8 +1,9 @@
 /**
- * The light at the edges of a skinned character and on its face (`skinSurface.ts`): the same numbers on the CPU
+ * The light at the edges of a skinned character, through its ears and on its face (`skinSurface.ts`): the same numbers on the CPU
  * (tested) and in the shader (`SKIN_LIGHT_GLSL`).
  * - its edge is lit by the sky behind it, by the sun coming through its fuzz or standing on that side, and by lamps;
  * - none of it is white, and all of it together is hardly brighter than the side in the sun (`edgeKept`): no halo;
+ * - the sun behind an ear shines through it, warm (`earGlow`);
  * - the light around it is its face's more than its boots' (`fillAt`), but what is nearly black keeps its form (`fillDark`).
  */
 import { fuzz } from './sheen'
@@ -12,6 +13,11 @@ const NARROW = 3
 /** Normal · light from where the edge begins to where it is full: the sun, and a lamp (near and wide: it reaches a little round). */
 const SUN_SIDE = [0, 0.6] as const
 const LAMP_SIDE = [-0.25, 0.5] as const
+/** An ear with the sun behind it: normal · sun behind from where it begins to glow to where it is full; its share in the shade. */
+const EAR_SIDE = [0, 0.6] as const
+const EAR_IN_SHADE = 0.35
+/** What of the sun comes out through an ear: little of the green, less of the blue. */
+export const EAR_COLOR = [1, 0.45, 0.3] as const
 /** The old lights of the edge: the sky's, the sun's from behind, the nap's; and how much of the first two is hard and soft things'. */
 const EDGE = { sky: 1.6, back: 0.5, nap: 0.8, hard: 0.45, soft: 0.9 } as const
 /** The brightest an edge may be, by the thing's own side full in the light. */
@@ -34,6 +40,9 @@ const smoothstep = (a: number, b: number, x: number) => {
 export const sunRim = (ndv: number, ndl: number, reached: number) => Math.pow(1 - clamp01(ndv), NARROW) * smoothstep(SUN_SIDE[0], SUN_SIDE[1], ndl) * reached
 /** The edge on the side of a lamp: `facing` = normal · the way to it. */
 export const lampRim = (ndv: number, facing: number) => Math.pow(1 - clamp01(ndv), NARROW) * smoothstep(LAMP_SIDE[0], LAMP_SIDE[1], facing)
+/** The sun through an ear: `thin`: how thin it is there (0…1). */
+export const earGlow = (thin: number, ndl: number, reached: number) =>
+  thin * smoothstep(EAR_SIDE[0], EAR_SIDE[1], -ndl) * (EAR_IN_SHADE + (1 - EAR_IN_SHADE) * reached)
 /** The share of the extra light (`uFill`) at height `y` of the file: all of it at the face, `feet` at the ground. */
 export const fillAt = (y: number, feet: number) => feet + (1 - feet) * smoothstep(FACE_FROM[0], FACE_FROM[1], y)
 /**
@@ -78,6 +87,7 @@ export const SKIN_LIGHT_GLSL = /* glsl */ `
 float skinRimOf(float ndv) { return pow(1.0 - clamp(ndv, 0.0, 1.0), ${f(NARROW)}); }
 float skinSunRim(float ndv, float ndl, float reached) { return skinRimOf(ndv) * smoothstep(${f(SUN_SIDE[0])}, ${f(SUN_SIDE[1])}, ndl) * reached; }
 float skinLampRim(float ndv, float facing) { return skinRimOf(ndv) * smoothstep(${f(LAMP_SIDE[0])}, ${f(LAMP_SIDE[1])}, facing); }
+vec3 skinEarGlow(float thin, float ndl, float reached) { return vec3(${EAR_COLOR.map(f).join(', ')}) * (thin * smoothstep(${f(EAR_SIDE[0])}, ${f(EAR_SIDE[1])}, -ndl) * mix(${f(EAR_IN_SHADE)}, 1.0, reached)); }
 float skinFillAt(float y, float feet) { return mix(feet, 1.0, smoothstep(${f(FACE_FROM[0])}, ${f(FACE_FROM[1])}, y)); }
 float skinFillDark(float bright, float sun, float much) { return much * (1.0 - smoothstep(${f(DARK[0])}, ${f(DARK[1])}, bright)) * (1.0 - ${f(DARK_BY_DAY)} * smoothstep(${f(CLEAR_SUN[0])}, ${f(CLEAR_SUN[1])}, sun)); }
 // (sun: as it arrives here, its shadow in it; full: as it left the sun)

@@ -431,6 +431,8 @@ export const renderConfig = z
         /** Skinned characters: their edge on the side of the sun, at any hour, and on the side of a lamp (0: none). */
         rimSun: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from the sun', step: 0.05 }),
         rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from lamps', step: 0.05 }),
+        /** Skinned characters: how much of the sun behind them shines through their ears (0: none). */
+        earGlow: z.number().min(0).max(1).default(0.6).meta({ label: 'sun through ears', step: 0.05 }),
       })
       .prefault({}),
     /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */

@@ -270,6 +270,8 @@ export const ModelDefSchema = z.looseObject({
             freq: z.number().min(0.2).max(10).default(2.5),
             damp: z.number().min(0.05).max(2).default(0.35),
             most: z.number().min(0).max(60).default(20),
+            /** Does the sun shine through it? Left out: through a pair on the head (`mirror`), which is ears; not through horns, hair or a pompom. */
+            thin: z.boolean().optional(),
           }),
         )
         .optional(),

@@ -52,6 +52,16 @@ describe("a skinned character's surface", () => {
     mat.dispose()
   })
 
+  it('lets the sun through its thin places, in its fur as in its skin, before the edge is held down to what is there', () => {
+    const { mat, shader, uniforms } = compile(new MeshStandardMaterial())
+    expect(shader.uniforms.uEarGlow).toBe(uniforms.plush.uEarGlow)
+    expect(shader.vertexShader).toContain('vThin = thin;')
+    const glow = shader.fragmentShader.indexOf('skinEarGlow(vThin, ndl, reached) * uEarGlow')
+    expect(glow).toBeGreaterThan(shader.fragmentShader.indexOf('#include <lights_fragment_end>'))
+    expect(glow).toBeLessThan(shader.fragmentShader.indexOf('outgoingLight += rim * skinEdgeKept('))
+    mat.dispose()
+  })
+
   it("takes its edge from a room's lamps and from the island's", () => {
     const { mat, shader } = compile(new MeshStandardMaterial())
     const declared = shader.fragmentShader.indexOf('lampsEdge = vec3(0.0)')

@@ -70,6 +70,8 @@ export interface CharacterLook {
   fillDark: number
   rimSun: number
   rimLamp: number
+  /** …and how much of the sun shines through their ears. */
+  earGlow: number
   /** Fur of skinned characters: its share of `maxShells`, and the screen pixels per voxel it starts and is full grown at. */
   skinShells: number
   skinFurFrom: number
@@ -95,6 +97,7 @@ export const PLUSH_LOOK: Readonly<CharacterLook> = {
   fillDark: 3,
   rimSun: 0.5,
   rimLamp: 0.5,
+  earGlow: 0.6,
   skinShells: 0.36,
   skinFurFrom: 12.5,
   skinFurFull: 15.5,

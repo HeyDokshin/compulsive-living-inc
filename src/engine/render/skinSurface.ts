@@ -23,17 +23,18 @@ const TILES = 5
  * The surface of a skinned character. Its file brings the picture and the relief; what it is made of comes with the
  * vertices (`kindA`: skin, fur, hair, wool; `kindB`: cloth, leather, metal, gloss — see `models/skinKinds.ts`), and
  * each answers the light in its own way:
+ * - ears let the sun behind them through (`thin`, same file);
  * - skin lets it a little way in: the terminator is wide and warm, never grey;
  * - fur and wool are soft at the edges, hair has a band of light across its strands;
  * - leather, metal, eyes and noses have highlights, cloth has none.
  */
 const DECLS = /* glsl */ `
-uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uFillFeet, uFillDark, uRimSun, uRimLamp, uMatFade;
+uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uFillFeet, uFillDark, uRimSun, uRimLamp, uEarGlow, uMatFade;
 uniform sampler2D uSkinDetail;
 varying vec4 vKindA, vKindB;
 varying vec3 vBindAt, vBindN, vDown;
 uniform vec4 uNeck;
-varying float vBeheaded;
+varying float vBeheaded, vThin;
 ${SHEEN_GLSL}
 ${SKIN_LIGHT_GLSL}
 ${FACE_GLSL}
@@ -161,6 +162,8 @@ const LIGHT = /* glsl */ `
     // the far side and one's own shadow: deeper, and warmer for skin (less of the blue and green goes)
     float shade = (1.0 - sheenForm(dot(formN, sunDir), mix(1.0, reached, 0.8), sun, uShade));
     outgoingLight *= 1.0 - shade * mix(mix(vec3(0.6, 0.7, 0.7), vec3(0.3, 0.46, 0.46), fur), vec3(0.05, 0.4, 0.42), skin);
+    // the sun behind an ear comes through it (before the edge: there is less room left for that)
+    outgoingLight += diffuseColor.rgb * sunFull * skinEarGlow(vThin, ndl, reached) * uEarGlow;
     // the edge: the sky behind, the sun through the fuzz and on its side, the lamps (its own colour, hardly brighter than
     // it is where the light falls full on it: a white halo it is not). The inside of a sleeve has no edge in the light
     float outside = gl_FrontFacing ? 1.0 : 0.0;
@@ -261,12 +264,12 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded;\n' +
+        '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare, thin;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded, vThin;\n' +
           BROW_GLSL,
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0;\ntransformed.y += browLift(position);',
+        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0; vThin = thin;\ntransformed.y += browLift(position);',
       )
       .replace('#include <skinning_vertex>', NECK)
       .replace(
