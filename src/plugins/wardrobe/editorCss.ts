@@ -39,7 +39,7 @@ p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
 .cl-atelier-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--sh-well); border-radius: 24px; margin: 0 6px 6px; }
 .cl-atelier-foot > .cl-btn { flex: none; padding: 9px 16px 9px 12px; }
 .cl-atelier-foot > b { padding-left: 6px; font-size: 17px; }
-/* (one drawing is being changed on a phone: all the room is its own, «Готово» leads back to the sections) */
+/* (one drawing is being changed on a phone: all the room is its own, a button under it leads back to the sections) */
 @media (max-width: 560px), (max-height: 540px) {
   .cl-atelier .cl-frame-in:has(> .cl-mark-open) > .cl-modes { display: none; }
 }
