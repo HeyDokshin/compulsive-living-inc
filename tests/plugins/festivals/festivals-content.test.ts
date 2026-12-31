@@ -215,4 +215,23 @@ describe('the festivals’ words', () => {
       expect(/[а-яё]/i.test(t(k)), k).toBe(false)
     }
   })
+
+  it('Pip is a girl in a striped bobble hat, in Russian and in English', () => {
+    const words = [
+      'src/plugins/festivals/strings.ts',
+      'src/plugins/events/events.en.json',
+      'content/events/events.calendar.json5',
+      'content/events/events.guests.json5',
+    ]
+    const lines = words.flatMap((path) => repoText(path).split('\n'))
+    expect(lines.filter((l) => /ушанк|ushanka|ear flaps/i.test(l))).toEqual([])
+    expect(lines.filter((l) => /Пип (привёз|приехал|оставил|принёс)(?![а-яё])/.test(l))).toEqual([])
+    for (const [locale, hat] of [
+      ['ru', /шапке с помпоном/],
+      ['en', /bobble hat/],
+    ] as const) {
+      setLocale(locale)
+      for (const k of ['fest.wl.letter', 'fest.item.pip_photo', 'fest.item.pip_photo.about']) expect(t(k), k).toMatch(hat)
+    }
+  })
 })
