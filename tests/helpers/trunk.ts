@@ -41,8 +41,8 @@ function shut(p: Vector3, at: Float64Array, faces: readonly number[]): number {
   return sum / (Math.PI * 2)
 }
 
-/** Whether there is any of the skin before `p` (towards +z): if not, it is not inside, and most hands are told off so. */
-function covered(p: Vector3, at: Float64Array, faces: readonly number[]): boolean {
+/** Whether there is any of the skin (`faces`, whose corners are `at`) before `p` (towards +z): if not, it is not inside, and most hands are told off so. */
+export function covered(p: Vector3, at: Float64Array, faces: readonly number[]): boolean {
   for (let f = 0; f < faces.length; f += 3) {
     const [i, j, k] = [faces[f]! * 3, faces[f + 1]! * 3, faces[f + 2]! * 3]
     if (at[i + 2]! < p.z && at[j + 2]! < p.z && at[k + 2]! < p.z) continue

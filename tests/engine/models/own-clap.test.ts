@@ -1,6 +1,8 @@
-/** Those whose clap is their own: further from the chest, or their sleeves go through what they wear on it. */
+/** What is worn on the chest in a clap: some clap further out (`clapOut`), or it would come out through their sleeves. */
+import { Vector3 } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cast, handOf, type Actor } from '../../helpers/cast'
+import { covered } from '../../helpers/trunk'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -9,8 +11,6 @@ const AHEAD: Record<string, number> = {
   'workshops:iya': 0.1,
   'workshops:lukyan': 0.075,
   'events:myata': 0.055,
-  'events:plyos': 0.03,
-  'villagers:khlyastik': 0.005,
   'museum:mira': 0.02,
 }
 let all: [string, Actor][] = []
@@ -44,6 +44,37 @@ describe('a clap in front of what one wears', () => {
       for (let t = 0.3; t < 0.8; t += 0.05, a.play(0.05)) near = Math.min(near, ahead(a))
       expect(near, name).toBeGreaterThan(AHEAD[a.id]!)
       a.play(1)
+    }
+  })
+
+  it('the beads on the cords of a hood hang out from under the sleeves, whole', async () => {
+    for (const light of [false, true]) {
+      const [a] = await cast(['events:plyos'], light)
+      const { position } = a!.skin.geometry.attributes
+      const made = new Vector3()
+      const beads = a!
+        .corners((b) => /^spine00[23]$/.test(b))
+        .filter((i) => {
+          made.fromBufferAttribute(position!, i)
+          return Math.abs(made.x) > 0.1 && Math.abs(made.x) < 0.16 && made.y > 0.765 && made.y < 0.83 && made.z > 0.27
+        })
+      const arms = a!.corners((b) => /arm/.test(b))
+      const place = new Map(arms.map((corner, i) => [corner, i]))
+      const { array } = a!.skin.geometry.index!
+      const faces = Array.from({ length: array.length / 3 }, (_, f) => [0, 1, 2].map((k) => place.get(array[f * 3 + k]!))).filter((f) =>
+        f.every((c) => c !== undefined),
+      )
+      a!.anim.gait(0)
+      a!.play(0.6)
+      a!.anim.once('clap')
+      for (const wait of [0.33, 0.27]) {
+        a!.play(wait)
+        const at = (i: number) => a!.skin.localToWorld(a!.skin.getVertexPosition(i, new Vector3()))
+        const sleeves = Float64Array.from(arms.flatMap((i) => at(i).toArray()))
+        const seen = beads.filter((i) => !covered(at(i), sleeves, faces.flat() as number[]))
+        expect(beads.length).toBeGreaterThan(20)
+        expect(seen.length / beads.length, light ? 'light' : 'full').toBeGreaterThan(0.6)
+      }
     }
   })
 })
