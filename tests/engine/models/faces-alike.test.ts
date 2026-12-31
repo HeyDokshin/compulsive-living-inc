@@ -18,6 +18,15 @@ describe('faces', () => {
     expect(CAST.filter((m) => !m.skinned!.mouth?.drawn && !m.skinned!.mouth?.bends).map((m) => m.id)).toEqual([])
   })
 
+  it('a smile in the shape of the head goes up no steeper than its skin can: past that the lip folds over itself', () => {
+    /** The widest smile over a calm mouth (`skinFace.ts`), and how much of the way to its corner it may go up. */
+    const [SMILE, STEEP] = [0.45, 0.4]
+    const slope = ({ by, glad, wide }: { by: number; glad: number; wide: number }) => (by * glad * SMILE) / wide
+    const bent = CAST.flatMap(({ id, skinned }) => (skinned!.mouth!.bends ? [{ id, up: slope(skinned!.mouth!.bends) }] : []))
+    expect(bent.length).toBeGreaterThan(5)
+    expect(bent.filter(({ up }) => up >= STEEP)).toEqual([])
+  })
+
   it('teeth hang inside the open mouth, not over it: it is wider than they are and starts above their foot', () => {
     const toothed = CAST.filter((m) => m.skinned!.mouth?.teeth)
     expect(toothed.map((m) => m.id)).toContain('workshops:lukyan')

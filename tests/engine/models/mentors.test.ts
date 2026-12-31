@@ -15,8 +15,10 @@ async function stages(ids: readonly string[]): Promise<[string, Actor][]> {
 }
 
 describe('the hands of a mentor', () => {
-  /** Deepest a hand may go into the head (as with everyone else, `clipping.test.ts`) and into the trunk with its skirts, which it brushes on the way down from a clap (blocks). */
-  const [HEAD, TRUNK] = [0.03, 0.09]
+  /** Deepest a hand may go into the head and into the trunk (as with everyone else, `clipping.test.ts`; blocks)… */
+  const [HEAD, TRUNK] = [0.03, 0.065]
+  /** …but for these: Iya's skirts stand out so far that she brushes them on the way down from a clap. */
+  const BRUSHED: Record<string, number> = { 'workshops:iya clap': 0.09 }
 
   it('is asked of those who are there', () => expect(MENTORS.length).toBeGreaterThan(0))
 
@@ -28,7 +30,7 @@ describe('the hands of a mentor', () => {
           for (const side of ['R', 'L'] as const) {
             const said = `${who}: ${what}, hand ${side} at ${t.toFixed(2)}`
             expect(deepInHead(a, handOf(a, side)), said).toBeLessThan(HEAD)
-            expect(handInBody(a, side), said).toBeLessThan(TRUNK)
+            expect(handInBody(a, side), said).toBeLessThan(BRUSHED[`${id} ${what}`] ?? TRUNK)
           }
         }
       }
