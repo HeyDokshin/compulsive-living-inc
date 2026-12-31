@@ -104,8 +104,9 @@ export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bo
   const crouches = def.keys.some((k) => k.crouch !== 0)
   const turned = [...new Set(def.keys.flatMap((k) => Object.keys(k.bones)))]
   const turnsAt = (frame: number) => Object.fromEntries(turned.map((bone) => [bone, turnAt(def.keys, bone, frame / (frames - 1))])) as Record<string, Turn>
-  const meets = made.keys.some((k) => k.meet)
-  const off = trunk ? offTrunk(pose, trunk, frames, turnsAt, meets) : []
+  const meet = made.keys.some((k) => k.meet)
+  const together = meet || made.pair ? { until: made.keys.at(-1)!.at, meet } : null
+  const off = trunk ? offTrunk(pose, trunk, frames, turnsAt, together) : []
   const euler = new Euler()
   const turn = new Quaternion()
   const tracks = []

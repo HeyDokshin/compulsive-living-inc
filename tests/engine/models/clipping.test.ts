@@ -353,35 +353,55 @@ describe('both hands', () => {
       }
   })
 
+  const nearest = (one: readonly Vector3[], other: readonly Vector3[]) => {
+    let gap = Infinity
+    for (const p of one) for (const q of other) gap = Math.min(gap, p.distanceTo(q))
+    return gap
+  }
+  const middle = (hand: readonly Vector3[]) => hand.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(hand.length)
+
   /** Osya's flippers are too short to meet in front of so wide a chest: they pat it, and do not sink into it (0.43 deep as everyone claps). */
   it('pat the chest where they cannot meet', () => {
-    const osya = light.find((a) => a.id === 'onboarding:osya')!
-    osya.anim.gait(0)
-    osya.play(0.6)
-    osya.anim.once('clap')
-    let deep = 0
-    for (let i = 0; i < 40; i++) {
-      osya.play(1 / 30)
-      deep = Math.max(deep, handInBody(osya, 'R'), handInBody(osya, 'L'))
+    for (const osya of [full, light].map((actors) => actors.find((a) => a.id === 'onboarding:osya')!)) {
+      osya.anim.gait(0)
+      osya.play(0.6)
+      osya.anim.once('clap')
+      let deep = 0
+      let gap = Infinity
+      for (let i = 0; i < 40; i++) {
+        osya.play(1 / 30)
+        deep = Math.max(deep, handInBody(osya, 'R'), handInBody(osya, 'L'))
+        gap = Math.min(gap, nearest(handOf(osya, 'R'), handOf(osya, 'L')))
+      }
+      expect(deep).toBeLessThan(0.065)
+      // (in over the kerchief, not out over the shoulders)
+      expect(gap).toBeLessThan(0.17)
     }
-    expect(deep).toBeLessThan(0.065)
   })
 
-  it('meet when they clap, on shoulders of any width', () => {
+  /** How far the middles of the hands may be from each other (blocks) as they meet, for arms that are short for the body before them: they meet by the fingers. */
+  const SHORT: Record<string, number> = { 'villagers:khlyastik': 0.12, 'villagers:kolyuchka': 0.15 }
+
+  it('meet when they clap, on shoulders of any width, palm to palm', () => {
     for (const a of [...full, ...light]) {
       if (a.id === 'onboarding:osya') continue
       a.anim.gait(0)
       a.play(0.6)
       a.anim.once('clap')
       let gap = Infinity
+      let between = new Vector3(Infinity, 0, 0)
       for (let i = 0; i < 40; i++) {
         a.play(1 / 60)
-        const left = handOf(a, 'L')
-        for (const p of handOf(a, 'R')) for (const q of left) gap = Math.min(gap, p.distanceTo(q))
+        const [right, left] = [handOf(a, 'R'), handOf(a, 'L')]
+        gap = Math.min(gap, nearest(right, left))
+        const now = middle(right).sub(middle(left))
+        if (now.length() < between.length()) between = now
       }
       a.play(1)
       // (the hedgehog's arms are too short for her coat of spines: her paws all but meet)
-      expect(gap, a.id).toBeLessThan(a.id === 'villagers:kolyuchka' ? 0.1 : 0.015)
+      expect(gap, a.id).toBeLessThan(a.id === 'villagers:kolyuchka' ? 0.08 : 0.015)
+      expect(between.length(), `${a.id}: from palm to palm`).toBeLessThan(SHORT[a.id] ?? 0.08)
+      expect(Math.abs(between.y), `${a.id}: one above the other`).toBeLessThan(0.03)
     }
   })
 

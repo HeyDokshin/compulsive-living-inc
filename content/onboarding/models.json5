@@ -35,7 +35,7 @@
       ],
       // (flippers too short to meet in front of so wide a chest: they pat it)
       moves: {
-        clap: { seconds: 1.1, upper: true, keys: [
+        clap: { seconds: 1.1, upper: true, pair: true, keys: [
           { at: 0.18, bones: { upper_armR: [-70, 0, 0], forearmR: [-20, 0, 0], upper_armL: [-70, 0, 0], forearmL: [-20, 0, 0] } },
           { at: 0.3, ease: 'in', bones: { upper_armR: [-70, 0, 36], forearmR: [-20, 0, 36], upper_armL: [-70, 0, -36], forearmL: [-20, 0, -36] } },
           { at: 0.42, bones: { upper_armR: [-70, 0, 0], forearmR: [-20, 0, 0], upper_armL: [-70, 0, 0], forearmL: [-20, 0, 0] } },
