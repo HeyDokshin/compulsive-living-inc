@@ -18,50 +18,9 @@
 // The pictures are packed again by Chrome (WebP), the rest of the file is carried over byte for byte.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
+import { open, packedPicture, packWebp, unpack, withPictures } from './pictures.mjs'
 import { readSkin } from './skin_glb.mjs'
 import { fillGaps, layFlat, lift, paintOver, placesOf, repaint, unmix } from './texels.mjs'
-
-/** @param {Buffer} file */
-function open(file) {
-  const length = file.readUInt32LE(12)
-  const json = JSON.parse(file.toString('utf8', 20, 20 + length))
-  /** @param {{ index: number }} t */
-  const image = (t) => json.textures[t.index].extensions?.EXT_texture_webp?.source ?? json.textures[t.index].source
-  const [material] = json.materials
-  return { json, bin: file.subarray(28 + length), color: image(material.pbrMetallicRoughness.baseColorTexture), relief: image(material.normalTexture) }
-}
-
-/** The same file with other pictures (by image). @param {Buffer} file @param {Map<number, Buffer>} pictures */
-function withPictures(file, pictures) {
-  const { json, bin } = open(file)
-  const views = new Map([...pictures].map(([image, data]) => [json.images[image].bufferView, data]))
-  /** @type {Buffer[]} */
-  const parts = []
-  let size = 0
-  json.bufferViews.forEach((/** @type {any} */ view, /** @type {number} */ i) => {
-    const at = view.extensions?.EXT_meshopt_compression ?? view
-    const from = at.byteOffset ?? 0
-    const data = views.get(i) ?? bin.subarray(from, from + at.byteLength)
-    const pad = Buffer.alloc((4 - (data.length % 4)) % 4)
-    at.byteOffset = size
-    at.byteLength = data.length
-    parts.push(data, pad)
-    size += data.length + pad.length
-  })
-  json.buffers[0].byteLength = size
-  const text = Buffer.from(JSON.stringify(json))
-  const head = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, ' ')])
-  const out = Buffer.alloc(28)
-  out.write('glTF', 0)
-  out.writeUInt32LE(2, 4)
-  out.writeUInt32LE(28 + head.length + size, 8)
-  out.writeUInt32LE(head.length, 12)
-  out.write('JSON', 16)
-  const chunk = Buffer.alloc(8)
-  chunk.writeUInt32LE(size, 0)
-  chunk.write('BIN\0', 4)
-  return Buffer.concat([out.subarray(0, 20), head, chunk, ...parts])
-}
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -116,22 +75,9 @@ async function main() {
     }
     const done = new Map()
     for (const image of [color, relief]) {
-      const view = json.bufferViews[json.images[image].bufferView]
-      const packed = bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength)
-      const { size, text } = await page.evaluate(
-        async (/** @type {string} */ data) => {
-          const picture = await createImageBitmap(await (await fetch(data)).blob(), { colorSpaceConversion: 'none' })
-          const canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height })
-          const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
-          g.drawImage(picture, 0, 0)
-          const px = g.getImageData(0, 0, picture.width, picture.height).data
-          let out = ''
-          for (let i = 0; i < px.length; i += 32768) out += String.fromCharCode(...px.subarray(i, i + 32768))
-          return { size: picture.width, text: btoa(out) }
-        },
-        `data:image/webp;base64,${packed.toString('base64')}`,
-      )
-      const picture = { size, data: new Uint8ClampedArray(Buffer.from(text, 'base64')) }
+      const packed = packedPicture({ json, bin }, image)
+      const picture = await unpack(page, packed)
+      const { size } = picture
       const places = placesOf(skin, size)
       paintOver(picture, places, marks, image === relief ? [128, 128, 255] : null)
       if (image === relief) layFlat(picture)
@@ -141,17 +87,8 @@ async function main() {
         if (floor > 0) lift(picture, places, floor, keep)
       }
       fillGaps(picture, (i) => !Number.isNaN(places[i * 3]))
-      const webp = await page.evaluate(
-        async ({ data, size, quality }) => {
-          const px = Uint8ClampedArray.from(atob(data), (c) => c.charCodeAt(0))
-          const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size })
-          ;/** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).putImageData(new ImageData(px, size, size), 0, 0)
-          return canvas.toDataURL('image/webp', quality).split(',')[1]
-        },
-        { data: Buffer.from(picture.data).toString('base64'), size, quality: image === relief ? RELIEF_QUALITY : COLOR_QUALITY },
-      )
-      done.set(image, Buffer.from(/** @type {string} */ (webp), 'base64'))
-      console.log(path, image === relief ? 'relief' : 'color', size, packed.length, '->', done.get(image).length)
+      done.set(image, await packWebp(page, picture, image === relief ? RELIEF_QUALITY : COLOR_QUALITY))
+      console.log(path, image === relief ? 'relief' : 'color', size, packed.data.length, '->', done.get(image).length)
     }
     writeFileSync(path, withPictures(file, done))
   }
