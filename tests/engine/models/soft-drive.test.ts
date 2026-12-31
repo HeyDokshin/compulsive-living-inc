@@ -242,6 +242,7 @@ describe('on the characters', () => {
       'events:koritsa',
       'events:myata',
       'events:pip',
+      'museum:mira',
       'shop:tosha',
       'villagers:iriska',
       'villagers:khlyastik',

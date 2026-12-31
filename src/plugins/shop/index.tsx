@@ -7,6 +7,7 @@
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
 import { definePlugin, type Finish, pickDaily, signal, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, registerStrings, t } from '@sdk'
+import { MOST_TEMPO } from '@shared/idle'
 import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
 import { setupCatalogue } from './catalogue'
@@ -131,6 +132,10 @@ export const Config = z.object({
   keeperSkin: z.string().default('shop:tosha'),
   keeperPace: z.number().min(0.3).max(8).default(2.4).meta({ label: 'keeper pace', step: 0.1 }),
   keeperNods: z.number().min(0.5).max(20).default(2.6).meta({ label: 'nods every (s)', step: 0.1 }),
+  /** What she does more or less than others with nothing to do: a brisk one, with an apron to dust and shelves to look over. */
+  keeperHabits: z
+    .object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() })
+    .default({ tempo: 1.1, moves: { brush: 2, peer: 1.6, rock: 1.3, yawn: 0.3, scratch: 0 } }),
   typeSpeed: z.number().min(0.005).max(0.2).default(0.026).meta({ label: 'type speed (s)', step: 0.002 }),
   voicePitch: z.number().min(80).max(1200).default(520).meta({ label: 'voice pitch', step: 10 }),
   /** Inside, Тоша keeps this far from you (cells), behind and to the side. */
@@ -376,7 +381,14 @@ export default definePlugin({
       hang()
     })
 
-    const look = { ref: 'shop:keeper', skin: cfg.keeperSkin, rigScale: cfg.keeperScale, pace: cfg.keeperPace, nodEvery: cfg.keeperNods }
+    const look = {
+      ref: 'shop:keeper',
+      skin: cfg.keeperSkin,
+      rigScale: cfg.keeperScale,
+      pace: cfg.keeperPace,
+      nodEvery: cfg.keeperNods,
+      habits: cfg.keeperHabits,
+    }
     let talking = false
     const players = api.entities.query('player', 'transform')
 

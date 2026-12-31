@@ -306,7 +306,7 @@ export class SkinnedLibrary {
         const own = Object.entries(roles).filter(([role, clip]) => clips.has(clip) || void log.warn(`model "${id}": no clip "${clip}" for "${role}"`))
         roles = { ...lender?.clips, ...Object.fromEntries(own) }
       }
-      const moves = k.moves ?? lender?.moves ?? {}
+      const moves = { ...lender?.moves, ...k.moves }
       const hits: Record<string, number> = {}
       const uppers = new Set<string>()
       const holding = k.hold ?? lender?.hold ?? {}

@@ -50,8 +50,10 @@ const skinnedIn = (...packs: string[]) =>
   packs.flatMap((p) => repoJson5<{ id: string; skinned?: unknown }[]>(`content/${p}/models.json5`)).filter((m) => m.skinned)
 /** The heroes, the neighbours and the guests of the fairs. */
 export const CAST = skinnedIn('player', 'villagers', 'events').map((m) => m.id)
-/** Every skinned character of the game: with those who keep the shop and the museum and bring the hero over. */
-export const EVERYONE = [...CAST, ...skinnedIn('shop', 'onboarding', 'museum').map((m) => m.id)]
+/** Those who keep the shop and bring the hero over. */
+export const HOSTS = skinnedIn('shop', 'onboarding').map((m) => m.id)
+/** Every skinned character of the game: with Mira of the museum, too. */
+export const EVERYONE = [...CAST, ...HOSTS, ...skinnedIn('museum').map((m) => m.id)]
 
 const SLICES = 14
 const SECTORS = 24

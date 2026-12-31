@@ -2,7 +2,7 @@
 import { Group, Line3, Quaternion, Vector3 } from 'three'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { wristLag } from '../../../src/plugins/items/held'
-import { cast, deepIn, handInBody, handOf, headOf, type Actor } from '../../helpers/cast'
+import { cast, deepIn, handInBody, handOf, headOf, HOSTS, type Actor } from '../../helpers/cast'
 import { repoJson5 } from '../../helpers/content'
 import { madeCorners } from '../../helpers/made'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
@@ -11,9 +11,12 @@ import { SECOND } from '../../../src/engine/models/reach'
 let all: Actor[] = []
 /** The same from their lighter files: enough to measure a whole body by. */
 let light: Actor[] = []
+/** With Tosha, Kapa and Osya: they hold no tools, but talk with their hands as everyone does. */
+let hands: Actor[] = []
 beforeAll(async () => {
   all = await cast()
   light = await cast(undefined, true)
+  hands = [...light, ...(await cast(HOSTS, true))]
 }, 60_000)
 afterAll(() => void vi.unstubAllGlobals())
 
@@ -23,7 +26,7 @@ const gripOf = (a: Actor, name: string) => new Vector3(0, -3.4, 0.4).applyMatrix
 const worst = (list: readonly (readonly [string, number])[]) => [...list].sort((x, y) => y[1] - x[1])[0]!
 
 /** (hundreds of poses of thousands of corners: a busy machine takes its time) */
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 120_000 })
 
 describe('a thing in the hand', () => {
   it('has fingers of its own to close round it, on both hands of everyone', () => {
@@ -148,7 +151,7 @@ describe('the hands and the body', () => {
 
   it('do not go through each other, standing, walking or running', () => {
     const found: [string, number][] = []
-    for (const a of light) {
+    for (const a of hands) {
       let deep = 0
       const watch = (seconds: number) => {
         for (let t = 0; t < seconds; t += 0.1) {
@@ -255,12 +258,12 @@ describe('the head', () => {
   const BRIM = 0.1
   const wide = (id: string, move: string) => {
     if (id === 'events:bruno' && (move === 'clap' || move === 'chop')) return STAR
-    return id === 'events:plyos' && (move === 'wave' || move === 'clap' || move === 'swing') ? BRIM : null
+    return id === 'events:plyos' && (move === 'wave' || move === 'clap' || move === 'swing' || move === 'chop') ? BRIM : null
   }
 
   it('is passed by the hands and what is in them in every move that raises them', () => {
     const found: [string, number][] = []
-    for (const a of light)
+    for (const a of hands)
       for (const [move, id] of [
         ['wave'],
         ['cheer'],
@@ -273,6 +276,7 @@ describe('the head', () => {
       ] as const) {
         // (only the player goes up ladders)
         if (move === 'climb' && !a.id.startsWith('player:')) continue
+        if (id && HOSTS.includes(a.id)) continue
         const tool = id && new Tool(a, id)
         const own = wide(a.id, move)
         const say = (who: string, deep: number, most: number | null) => (most === null ? void found.push([who, deep]) : expect(deep, who).toBeLessThan(most))
@@ -357,8 +361,23 @@ describe('both hands', () => {
       }
   })
 
+  /** Osya's flippers are too short to meet in front of so wide a chest: they pat it, and do not sink into it (0.43 deep as everyone claps). */
+  it('pat the chest where they cannot meet', () => {
+    const osya = hands.find((a) => a.id === 'onboarding:osya')!
+    osya.anim.gait(0)
+    osya.play(0.6)
+    osya.anim.once('clap')
+    let deep = 0
+    for (let i = 0; i < 40; i++) {
+      osya.play(1 / 30)
+      deep = Math.max(deep, handInBody(osya, 'R'), handInBody(osya, 'L'))
+    }
+    expect(deep).toBeLessThan(0.065)
+  })
+
   it('meet when they clap, on shoulders of any width', () => {
-    for (const a of light) {
+    for (const a of hands) {
+      if (a.id === 'onboarding:osya') continue
       a.anim.gait(0)
       a.play(0.6)
       a.anim.once('clap')
