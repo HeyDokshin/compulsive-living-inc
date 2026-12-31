@@ -6,7 +6,23 @@ export const HallConfig = z
     /** Floor level of the room (the player stands one above). */
     floorY: z.number().int().min(2).max(24).default(8).meta({ label: 'floor y', step: 1 }),
     wallHeight: z.number().int().min(1).max(8).default(4).meta({ label: 'wall height', step: 1 }),
-    curatorScale: z.number().min(0.3).max(3).default(1.25).meta({ label: 'curator scale', step: 0.05 }),
+    /** Mira at the desk (`SeatLook`, src/shared/seatedKeeper.ts). */
+    curator: z
+      .object({
+        /** How high her stool's top is, how high her hips are over her feet as she sits (blocks). */
+        seat: z.number().min(0.2).max(2).default(0.56).meta({ label: 'seat height', step: 0.01 }),
+        hips: z.number().min(0).max(1).default(0.26).meta({ label: 'hips over feet', step: 0.01 }),
+        /** She turns to you no further than this (degrees), this fast (1/s). */
+        turn: z.number().min(0).max(90).default(42).meta({ label: 'turns to you (°)', step: 1 }),
+        turnSpeed: z.number().min(0.5).max(20).default(4).meta({ label: 'turn speed', step: 0.5 }),
+        /** Seconds after the door before she looks up and waves, and how long she waves. */
+        notice: z.number().min(0).max(5).default(0.6).meta({ label: 'looks up after (s)', step: 0.1 }),
+        wave: z.number().min(0).max(6).default(2.2).meta({ label: 'waves for (s)', step: 0.1 }),
+        /** She looks at whoever is this near (blocks) and moving; so many seconds after that she writes on. */
+        near: z.number().min(1).max(12).default(4.2).meta({ label: 'looks at within', step: 0.1 }),
+        attention: z.number().min(0).max(30).default(3.5).meta({ label: 'writes on after (s)', step: 0.5 }),
+      })
+      .prefault({}),
     /** How long a fish of each size is (blocks, from size 1), where its tank has the room. */
     fishLong: z.array(z.number().min(0.1).max(3)).min(1).default([0.36, 0.46, 0.6, 0.8, 1.05, 1.35]),
     /** How fast they swim (blocks a second), and how far to either side of their own place (blocks). */

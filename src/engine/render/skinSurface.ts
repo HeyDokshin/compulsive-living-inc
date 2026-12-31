@@ -53,7 +53,8 @@ const SURFACE = /* glsl */ `
       diffuseColor.rgb *= 1.0 + (grainH - 0.5) * mix(0.52, 0.32, clamp(kindA.y + kindA.z * 0.6, 0.0, 1.0));
     }
   }
-  if (vBindAt.z > uEyeFront) {
+  // (glasses before the eyes are not the face: a lid does not close over their rim)
+  if (vBindAt.z > uEyeFront && kindB.z < 0.5) {
     skinMouth(vBindAt.xy, diffuseColor.rgb, laidFlat);
     skinEye(vBindAt.xy, uEyeR, -1.0, uEyeLids.x, diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);
     skinEye(vBindAt.xy, uEyeL, 1.0, max(uEyeLids.x, uEyeLids.z), diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);

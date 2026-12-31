@@ -1,9 +1,9 @@
-// What the curator (Мира, a capybara) says. A topic has several lines; one is picked at random.
+// What the curator (Мира, a she-bear) says. A topic has several lines; one is picked at random.
 // A line may start with a face tag ([joy], [worried], [thinking]…): the speaker's face shows it, players never see it.
 // {name}, {description}, {count}, {total} are filled in by the museum plugin.
 {
   entries: [
-    { id: 'museum:greet_first', lines: ['Ой, здравствуйте! Я Мира — капибара и, с сегодняшнего дня, смотрительница этого музея. Приносите рыб, насекомых и окаменелости, а я найду им место в зале. Дверь с рыбкой — к аквариумам, остальные угадаете по картинкам.'] },
+    { id: 'museum:greet_first', lines: ['Ой, здравствуйте! Я Мира — медведица и, с сегодняшнего дня, смотрительница этого музея. Приносите рыб, насекомых и окаменелости, а я найду им место в зале. Дверь с рыбкой — к аквариумам, остальные угадаете по картинкам.'] },
     { id: 'museum:greet', lines: [
       'Добро пожаловать в музей! Тише-тише… экспонаты любят покой.',
       'О, это вы! Рада вас видеть. Принесли что-нибудь интересное?',

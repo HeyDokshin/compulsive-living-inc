@@ -100,8 +100,10 @@ export const Config = z.object({
     },
     mira: {
       name: 'Мира',
-      ref: 'museum:curator',
-      colors: {},
+      skin: 'museum:mira',
+      ref: 'core:chibi',
+      head: 'villagers:head_bear',
+      colors: { s: '#8a5a3a', S: '#d9b48c', t: '#3f6b57', p: '#4a3a30', o: '#3a2a22' },
       // big and unhurried: she looks about her hall, and dusts herself off as she does her finds
       habits: { tempo: 0.8, moves: { peer: 1.6, brush: 1.8, rock: 0.5, scratch: 0 } },
     },

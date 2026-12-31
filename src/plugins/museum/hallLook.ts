@@ -16,11 +16,9 @@ export interface LayoutDef extends RegistryEntry {
   /** Floor block per layout character ('.' = default). */
   floors: Record<string, string>
   blocks: { wall: string; pedestal: string; desk: string }
-  props: { plaque: string; plant: string; lamp: string; bench: string; desk: Array<{ model: string; at: [number, number, number] }> }
+  props: { plaque: string; plant: string; lamp: string; bench: string; seat: string; desk: Array<{ model: string; at: [number, number, number] }> }
   /** What the rooms kit takes for this hall as it is: its light after dark, its own air, its dressing, more wall lamps (cells of `rows`). */
   room: { night?: Spec['night']; mood?: Spec['mood']; dressing?: Spec['dressing']; lamps?: Array<[number, number]> }
-  curator: string
-  seat: { model: string; high: number }
 }
 
 export const LayoutSchema = z.looseObject({
@@ -58,14 +56,12 @@ export const LayoutSchema = z.looseObject({
       plant: z.string().default('museum:plant'),
       lamp: z.string().default('museum:lamp'),
       bench: z.string().default('museum:bench'),
+      /** What the curator sits on behind the desk, at the C cells (how high it is: `hall.curator.seat` of the config). */
+      seat: z.string().default('museum:stool'),
       /** On the desk: along it from its left end, up from its top, out from its middle (blocks). */
       desk: z.array(z.object({ model: z.string(), at: z.tuple([z.number(), z.number(), z.number()]) })).default([]),
     })
     .prefault({}),
-  /** Rig of the curator standing at the C cells. */
-  curator: z.string().default('museum:curator'),
-  /** What she sits on behind the desk, and how high its seat is (blocks). */
-  seat: z.object({ model: z.string(), high: z.number().min(0).max(2) }).default({ model: 'museum:stool', high: 0.79 }),
   /** What the hall looks like (rooms kit surfaces); floors per layout character ('.' = default). */
   room: z
     .object({
