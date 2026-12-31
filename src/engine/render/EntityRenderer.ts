@@ -81,6 +81,10 @@ export class EntityRenderer {
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
     this.batches = new ModelBatches(uniforms, scene, library)
     this.rooms = new PlacedCharacters(scene, library)
+    // (someone's other head can be read at last)
+    library.skinned.renew = (view) => {
+      for (const e of this.placed) if (e.view === view) return this.remake(e, e.view, true)
+    }
     this.waiting.visible = false
     scene.add(this.waiting)
     // things leave softly: the view shrinks away instead of vanishing
@@ -478,18 +482,21 @@ export class EntityRenderer {
     this.farMeshes = new WeakMap()
     if (!same) this.standIns.clear()
     this.rooms.renew(same)
-    for (const e of [...this.entities.world.with('view')]) {
-      // (a head out of the picture would be back in it, round the camera)
-      const stays = same && e.view !== this.headless && this.standIns.keep(e, e.view)
-      if (stays) this.showIn(e.view, null)
-      else {
-        e.view.removeFromParent()
-        disposeView(e.view)
-      }
-      this.entities.world.removeComponent(e, 'view')
-    }
+    for (const e of [...this.entities.world.with('view')]) this.remake(e, e.view, same)
     this.batches.clear()
     this.forgetWaiting()
+  }
+
+  /** `same`: the one there is stays till the new one has come. */
+  private remake(e: Entity, view: Object3D, same: boolean): void {
+    // (a head out of the picture would be back in it, round the camera)
+    const stays = same && view !== this.headless && this.standIns.keep(e, view)
+    if (stays) this.showIn(view, null)
+    else {
+      view.removeFromParent()
+      disposeView(view)
+    }
+    this.entities.world.removeComponent(e, 'view')
   }
 
   private forgetWaiting(): void {

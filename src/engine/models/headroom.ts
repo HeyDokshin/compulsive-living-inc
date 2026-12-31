@@ -69,6 +69,17 @@ export function headroomOf(scene: Object3D, head: Object3D, parts: readonly Soft
   return shape && { head: shape, hands, scale }
 }
 
+/**
+ * The room of a body under another's head: its own hands round that head. `place`: from where things are on the head's own
+ * body to where they are on this one (bind poses). The head bones of the two stand alike, as on all of one skeleton.
+ */
+export function roomUnder(own: Headroom, other: Headroom, place: Matrix4): Headroom {
+  const { bone, middle, reach } = other.head
+  const over = own.head.bone.matrixWorld.clone().invert().multiply(place).multiply(bone.matrixWorld)
+  const size = over.getMaxScaleOnAxis()
+  return { ...own, head: { bone: own.head.bone, middle: middle.clone().applyMatrix4(over), reach: reach.map((far) => far * size) } }
+}
+
 /** What of the skin `bone` holds and `own` lets pass, in its axes. */
 function shapeOf(meshes: readonly SkinnedMesh[], bone: Object3D, own: (p: Vector3) => boolean): Shape | null {
   const skins = meshes.map((mesh) => cornersOf(mesh, bone, own))

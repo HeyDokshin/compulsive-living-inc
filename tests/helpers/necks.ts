@@ -132,7 +132,7 @@ export function seat(view: Object3D, head: Neck, body: Neck): () => { lift: numb
 }
 
 /** What is asked of a neck by the moves of the game: those that bend it most, on foot and from a seat, and one of each other kind. */
-const MOVES = ['nod', 'sad', 'clap', 'lookFar', 'chop', 'seatedNod', 'seatedSad']
+const MOVES = ['nod', 'sad', 'clap', 'skyward', 'chop', 'seatedNod', 'seatedSad']
 /** Walking and running: the gait, and how many blocks a second. */
 const PACES = [
   [1, 1.6],
@@ -160,7 +160,7 @@ export function worst(view: Object3D, head: Neck, body: Neck): { lift: number; c
   }
   watch(0.3)
   for (const move of MOVES) {
-    anim.once(move)
+    if (!anim.once(move)) throw new Error(`nobody has the move "${move}"`)
     watch(1.6)
   }
   for (const pace of PACES) watch(2, pace)
