@@ -76,6 +76,7 @@ describe('what the quality levels switch in the picture', () => {
     expect(of('rimSun')).toEqual([0.5, 0.5, 0.5, 0.5])
     expect(of('fillFeet')).toEqual([0.45, 0.45, 0.45, 0.45])
     expect(of('fillDark')).toEqual([3, 3, 3, 3])
+    expect(of('footShade')).toEqual([0.35, 0.35, 0.35, 0.35])
     expect(of('rimLamp')).toEqual([0, 0.4, 0.5, 0.5])
     expect(of('earGlow')).toEqual([0, 0.5, 0.6, 0.6])
     expect(of('worn')).toEqual([0, 1, 1, 1])

@@ -25,6 +25,7 @@ import { Sightline } from './Sightline'
 import { StandIns } from './StandIns'
 import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
+import { FootShades } from './footShade'
 import { Shown } from './shownIn'
 import { ballOf, type Ball } from './viewBounds'
 import { WornWeather } from './wornWeather'
@@ -38,6 +39,8 @@ export class EntityRenderer {
   readonly footSurfaces = new FootSurfaces()
   /** Snow and water on characters. */
   readonly worn: WornWeather
+  /** Shade under their feet. */
+  readonly feet = new FootShades()
   private farMeshes = new WeakMap<Entity, LodState>()
   /** Where each thing is drawn between two ticks. */
   readonly motion = new EntityMotion()
@@ -339,7 +342,10 @@ export class EntityRenderer {
         for (const m of shells) setFurBudget(m, want)
       }
       if (view && e.silhouette) this.ghosts.frame(view, e.silhouette, y, (this.frame + (e.uid ?? 0)) % 15 === 0)
-      if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
+      if (e.blobShadow) {
+        const sunk = anim?.soles ? this.lift(x, z, yBase) - this.stand(x, z, yBase) : 0
+        this.blob(e.blobShadow, x, y, z, this.feet.draw(this.blobs, anim, sunk))
+      }
     }
     for (const p of this.props) {
       const near = Number(Math.hypot(p.x - this.focusX, p.z - this.focusZ) < this.leafReach)
@@ -503,8 +509,8 @@ export class EntityRenderer {
     return mesh
   }
 
-  /** A soft round shadow on the ground (or raised snow slab) under (x, y, z). */
-  private blob(s: { radius: number; opacity: number }, x: number, y: number, z: number): void {
+  /** A soft round shadow on the ground (or raised snow slab) under (x, y, z): this `share` of it. */
+  private blob(s: { radius: number; opacity: number }, x: number, y: number, z: number, share: number): void {
     // ground under the entity: the first non-air cell at or below its feet, plus any snow slab lift
     const snow = this.lift(x, z)
     let ground = 0
@@ -516,7 +522,7 @@ export class EntityRenderer {
     }
     const surface = ground + snow
     const lift = Math.max(0, y - surface)
-    this.blobs.push(x, surface + 0.025, z, s.radius * 2 * Math.max(0.5, 1 - lift * 0.3), s.opacity * Math.max(0.2, 1 - lift * 0.5))
+    this.blobs.push(x, surface + 0.025, z, s.radius * 2 * Math.max(0.5, 1 - lift * 0.3), s.opacity * share * Math.max(0.2, 1 - lift * 0.5))
   }
 
   dispose(): void {

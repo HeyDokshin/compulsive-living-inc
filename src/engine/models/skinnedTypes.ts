@@ -4,7 +4,7 @@ import type { GaitOwn } from './gaitLayer'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
-import type { FootGround, FootLanding, Sole } from './footPlacement'
+import type { FootGround, FootLanding, FootSpot, Sole } from './footPlacement'
 import type { Steps } from './skinnedTemplate'
 import type { Hanging } from './softParts'
 import type { FurLayers } from './skinFur'
@@ -73,6 +73,10 @@ export interface SkinnedAnim {
   readonly holding: boolean
   /** Told of every step its feet take on the ground given to `update`. */
   landed: FootLanding | null
+  /** Where its feet are on that ground, left and right (the same objects every frame); null: nowhere (far off, in the air, in a seat). */
+  readonly soles: readonly [FootSpot, FootSpot] | null
+  /** How much the feet keep to it (0…1: on the way to a seat they let go of it). */
+  readonly footed: number
   /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). `far`: too small to see every frame of it. */
   update(dt: number, ground?: FootGround, far?: boolean): void
   /** Throw it away with its view (the renderer does so for characters of entities). */
