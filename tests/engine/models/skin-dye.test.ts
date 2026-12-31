@@ -96,6 +96,20 @@ describe('whom a dye reaches', () => {
     for (let i = 1; i < way.length; i++) expect(way[i]! - way[i - 1]!).toBeLessThan(0.1)
   })
 
+  it('of two surfaces of one colour in one place only the first: the other’s dye does not come through', () => {
+    const blaze = { color: '#f0e9dd', is: 'fur', within: 0.2, dye: 'h' }
+    const [rim, cheeks] = [
+      { color: '#a49d93', is: 'fur', dye: 'd' },
+      { color: '#f0e9dd', is: 'fur', dye: 'S' },
+    ]
+    const [both, alone] = [skinnedOf({ surfaces: [blaze, rim, cheeks] }), skinnedOf({ surfaces: [blaze, rim] })]
+    const dyes = { h: '#a4521f', d: '#a4521f', S: '#f8e4bc' }
+    for (const spot of ['#f0e9dd', '#cac3b8', '#bfb8ad'].map(rgbOf))
+      expect(dyeSpot(both, dyeRules(both, dyes), spot, 0.1, 1.4, 0)).toEqual(dyeSpot(alone, dyeRules(alone, dyes), spot, 0.1, 1.4, 0))
+    // (where the first is not, the second has it)
+    expect(apart(dyeSpot(both, dyeRules(both, dyes), rgbOf('#f0e9dd'), 0.5, 1.4, 0), rgbOf(dyes.S))).toBeLessThan(3)
+  })
+
   it('the lids and the lips go with the fur, the drawn eyes have a colour of their own', () => {
     const face = dyedFace(CAT, white, { s: '#f2efe9', e: '#3a7a4a' })
     const round = dyeSpot(CAT, white, rgbOf('#cda171'), 0.1, 1.36, 0.1)

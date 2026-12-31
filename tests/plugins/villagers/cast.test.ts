@@ -1,7 +1,7 @@
 /** One cast: every neighbour, and Efim, is drawn by one of the character models; those who share one look like two people. */
 import { describe, expect, it } from 'vitest'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
-import { channelsOf, dyeRules, rgbOf, toLab } from '../../../src/engine/models/skinDye'
+import { channelsOf, dyeRules, dyeSpot, rgbOf, toLab } from '../../../src/engine/models/skinDye'
 import { EFIM_LOOK } from '../../../src/plugins/lighthouse/efim'
 import type { OutfitDef, VillagerDef } from '../../../src/plugins/villagers'
 import { dressOf } from '../../../src/plugins/villagers/dress'
@@ -82,6 +82,24 @@ describe('the cast', () => {
     expect(fur!.length, 'fur').toBeGreaterThanOrEqual(1)
     expect(clothes!.length, 'clothes').toBeGreaterThanOrEqual(2)
     expect(Math.abs(a.scale - b.scale), 'height').toBeGreaterThanOrEqual(0.049)
+  })
+
+  it('nothing is left of the badger’s blaze on the marten: from its white to the black all is of one colour', () => {
+    const [model, { colors }] = [models.get('events:bruno')!, villagers.find((v) => v.id === 'villagers:shishka')!]
+    const rules = dyeRules(model, colors)
+    const shades = ['#f0e9dd', '#a09990', '#716a60', '#39342d'].map(rgbOf)
+    // (the crown and the back of the head, in and beside the blaze)
+    for (const [x, y] of [
+      [0.1, 1.31],
+      [0.1, 1.6],
+      [0.2, 1.4],
+    ] as const)
+      for (let i = x < 0.17 ? 0 : 15; i <= 45; i++) {
+        const [from, to] = [shades[Math.floor(i / 15)]!, shades[Math.min(3, Math.floor(i / 15) + 1)]!]
+        const shade = from.map((c, k) => c + ((to[k]! - c) * (i % 15)) / 15) as unknown as typeof from
+        const off = toLab(dyeSpot(model, rules, shade, x, y, -0.3)).map((c, k) => c - toLab(rgbOf(colors.d!))[k]!)
+        expect(Math.hypot(...off) * 100, `${x} ${y} ${i}`).toBeLessThan(12)
+      }
   })
 
   it('no two of a kind go by the same word', () => {

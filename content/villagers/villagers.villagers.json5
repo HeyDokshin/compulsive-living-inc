@@ -250,7 +250,7 @@
       phrase: 'цок',
       favourite: { of: 'collection:megalodon_tooth', label: 'зубы мегалодона' },
       hated: { of: 'collection:moth', label: 'мотыльков' },
-      colors: { h: '#a4521f', u: '#a4521f', d: '#a4521f', S: '#f8e4bc', s: '#6e3417', t: '#5a917c', a: '#b98a44', p: '#4c5a72', o: '#5e3a24' },
+      colors: { h: '#9f4f1d', d: '#a4521f', u: '#9c4d1d', s: '#a4521f', S: '#f8e4bc', t: '#5a917c', a: '#b98a44', p: '#4c5a72', o: '#5e3a24' },
       house: { q: '#d8784a', R: '#b85a3a', d: '#7fcfb0' },
     },
     // 13. Pyatnyshko (Reindeer Artist in a Lilac Apron!)

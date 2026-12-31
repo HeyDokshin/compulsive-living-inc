@@ -86,6 +86,8 @@ export function dyeSpot(def: Skinned, rules: readonly DyeRule[], rgb: Rgb, x: nu
     .map((s) => ({ spot: spotOf(s), rule: rules.find((d) => d.channel === s.dye) }))
     .map((s) => ({ ...s, gap: Math.sqrt(gapTo(s.spot, r, g, b, y, x, z)) }))
     .filter((s) => s.gap < Infinity)
+    // (two of one colour in one place: the first has it, as at the nearest one, or the other's dye would come through at the edges)
+    .filter((s, i, all) => all.findIndex((o) => o.spot.rgb.every((c, k) => c === s.spot.rgb[k])) === i)
   if (!near.length) return rgb
   const nearest = near.reduce((best, s) => (s.gap < best.gap ? s : best))
   const parts = near

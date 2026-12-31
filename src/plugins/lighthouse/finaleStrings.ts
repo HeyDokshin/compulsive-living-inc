@@ -234,7 +234,7 @@ registerStrings('en', {
   'lh.g.pyatnyshko.brings': 'paper lanterns',
   'lh.g.pirozhok': '[sleepy] Zzz… if I doze off, nudge me at supper. A basket of buns from me, the recipe is from the night express.',
   'lh.g.pirozhok.brings': 'a basket of buns',
-  'lh.g.ugu': '[thinking] Hoo. Efim’s logbook is in the archive. I’ll give it back to its owner. As soon as I find my glasses.',
+  'lh.g.ugu': '[thinking] Mm-hm. Efim’s logbook is in the archive. I’ll give it back to its owner. As soon as I find my glasses.',
   'lh.g.ugu.brings': 'the lighthouse logbook',
   'lh.g.tuchka': '[shy] Mm… I remember what it’s like to wait for a light in the dark. I’ll take some oil for the lamp and stand nearby. Quietly.',
   'lh.g.tuchka.brings': 'oil for the lamp',
