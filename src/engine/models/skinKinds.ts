@@ -15,20 +15,21 @@ function rgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-/** Finds what a spot is made of: the surface whose colour is nearest among those at that height and so far to the side. -1: nothing is listed there. */
-export function kindFinder(surfaces: Surfaces): (r: number, g: number, b: number, y: number, x?: number) => number {
+/** Finds what a spot is made of: the surface whose colour is nearest among those at that height, so far to the side and to the front. -1: nothing is listed there. */
+export function kindFinder(surfaces: Surfaces): (r: number, g: number, b: number, y: number, x?: number, z?: number) => number {
   const list = surfaces.map((s) => ({
     rgb: rgb(s.color),
     from: s.from ?? -Infinity,
     to: s.to ?? Infinity,
     within: s.within ?? Infinity,
+    front: s.front ?? -Infinity,
     kind: KINDS.indexOf(s.is),
   }))
-  return (r, g, b, y, x = 0) => {
+  return (r, g, b, y, x = 0, z = 0) => {
     let best = -1
     let least = Infinity
     for (const s of list) {
-      if (y < s.from || y > s.to || Math.abs(x) > s.within) continue
+      if (y < s.from || y > s.to || Math.abs(x) > s.within || z < s.front) continue
       const [dr, dg, db] = [r - s.rgb[0], g - s.rgb[1], b - s.rgb[2]]
       const grey = (dr + dg + db) / 3
       const d = (dr - grey) ** 2 + (dg - grey) ** 2 + (db - grey) ** 2 + 3 * grey * grey * LIGHTNESS
@@ -62,7 +63,7 @@ export function setKinds(geometry: BufferGeometry, picture: Texture | null, surf
       const x = Math.min(SAMPLED - 1, Math.max(0, Math.floor(uv.getX(i) * SAMPLED)))
       const y = Math.min(SAMPLED - 1, Math.max(0, Math.floor(uv.getY(i) * SAMPLED)))
       const o = (y * SAMPLED + x) * 4
-      const kind = find(px[o]!, px[o + 1]!, px[o + 2]!, at.getY(i), at.getX(i))
+      const kind = find(px[o]!, px[o + 1]!, px[o + 2]!, at.getY(i), at.getX(i), at.getZ(i))
       if (kind >= 0 && kind <= LAST_BARE) bare[i] = 1
       if (kind >= 0 && !plain) data[kind >> 2]![i * 4 + (kind & 3)] = 255
     }

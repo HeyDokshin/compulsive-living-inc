@@ -124,6 +124,15 @@ it("Plyos's hat is straw down to its brim, his nose shines all over and his whis
     expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
 })
 
+it('a thing worn in front is told by how far in front it is: the same colour behind is not it', () => {
+  const find = kindFinder([
+    { color: '#c38249', is: 'wool' },
+    { color: '#9b7545', is: 'metal', front: 0.2 },
+  ])
+  expect(find(155, 117, 69, 0.9, 0.2, 0.25)).toBe(METAL)
+  expect(find(155, 117, 69, 0.9, 0.2, -0.3)).toBe(WOOL)
+})
+
 it('without a picture every vertex still has its two sets of weights, empty', () => {
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
