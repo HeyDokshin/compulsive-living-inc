@@ -39,7 +39,7 @@ const BY_HEAD: Record<string, string> = {
   penguin: 'events:pip',
   pig: 'villagers:gvozdik',
   rabbit: 'villagers:zefirka',
-  raccoon: 'villagers:bublik',
+  raccoon: 'villagers:khlyastik',
   sheep: 'villagers:pugovka',
   squirrel: 'events:bruno',
   walrus: 'workshops:lukyan',
