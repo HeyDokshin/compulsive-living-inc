@@ -307,7 +307,7 @@
     "project": "workshops:spire",
     "study": "workshops:teapot",
     "accent": "#d4eeec",
-    "mentor": "workshops:kiln_mentor",
+    "mentor": "workshops:iya",
     "craft": "throw",
     "tool": "workshops:wheel",
     "habits": { "tempo": 1.1, "moves": { "brush": 2.2, "peer": 1.4, "rock": 1.3, "scratch": 0 } },

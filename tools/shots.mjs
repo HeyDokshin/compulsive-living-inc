@@ -1240,7 +1240,7 @@ try {
   }
 
   // Тоша's shop: the whole room, then as it is played (default zoom, HUD), then grown to its last level
-  // the mentors at their tools: mid-cycle, and stopped for a talk with the head turned to the hero
+  // the mentors at their tools: mid-cycle, with the hero near, and in a talk (the tool let go)
   for (const trade of ['kiln', 'loom', 'grove']) {
     if (!want(`craft-${trade}`)) continue
     console.log(`[shots] capturing craft-${trade}`)
@@ -1302,9 +1302,19 @@ try {
     await recordShot(`craft-${trade}-side`, { scene: room, hour: '16:00', zoom: 11, hud: false })
     await stand(true, 45)
     await settle(2600, room)
-    await recordShot(`craft-${trade}-talk`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    await recordShot(`craft-${trade}-near`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    await page.evaluate((room) => {
+      const g = globalThis.game
+      const a = g.interiors.area(room)
+      const actor = [...g.entities.world.with('player', 'transform')][0]
+      g.ui.cinema.value = false
+      g.interactions.perform({ actor, held: null, block: 'air', entities: [], x: a.x + 9, y: 8, z: a.z + 5 })
+    }, room)
+    await settle(3500, room)
+    await recordShot(`craft-${trade}-talk`, { scene: room, hour: '16:00', hud: true })
     await page.evaluate(() => {
       const g = globalThis.game
+      g.ui.close()
       void g.changePlace([...g.entities.world.with('player', 'transform')][0], null)
     })
     await settle(1200)
