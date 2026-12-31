@@ -6,10 +6,10 @@ import type { WearSlot } from '@sdk'
 import { ofFace } from './dress'
 import { placeOf, type Body, type Kind } from './options'
 
-/** What of a character the dice can be told to leave alone: each is a page of its own. */
-export const PARTS = ['face', 'clothes', 'things'] as const
+/** What of a character the dice can be told to leave alone: each is a page of its own, but for the build, which is a section. */
+export const PARTS = ['build', 'face', 'clothes', 'things'] as const
 export type Part = (typeof PARTS)[number]
-export type Page = 'me' | Part | 'kept' | 'try'
+export type Page = 'me' | Exclude<Part, 'build'> | 'kept' | 'try'
 
 /** What a picture of a choice shows of the character. */
 export type Shot = 'face' | 'bust' | 'whole' | 'back'
@@ -20,11 +20,13 @@ export type Section = {
   /** The camera looks at the head. */
   near?: boolean
 } &
-  /** Whose head is on, whose clothes; the colours of the face; the outfits kept, the code of one; trying on. */
   /** The ready-made characters. */
   (
     | { kind: 'looks'; of: Kind }
-    | { kind: 'heads' | 'cuts' | 'colors' | 'kept' | 'code' | 'try' }
+    /** How tall and stout one is; whose head is on, whose clothes; the colours of the face, its eyes, its brows, what is drawn on it. */
+    | { kind: 'build' | 'heads' | 'cuts' | 'colors' | 'eyes' | 'brows' | 'marks' }
+    /** The outfits kept, the code of one; trying on. */
+    | { kind: 'kept' | 'code' | 'try' }
     /** A channel of the clothes in another colour or cloth. */
     | { kind: 'cloth'; channel: string }
     /** A patch sewn on them. */
@@ -41,6 +43,7 @@ export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: readonly S
     sections: [
       { id: 'people', name: 'Люди', kind: 'looks', of: 'people' },
       { id: 'animals', name: 'Звери', kind: 'looks', of: 'animals' },
+      { id: 'build', name: 'Сложение', kind: 'build' },
     ],
   },
   {
@@ -49,6 +52,9 @@ export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: readonly S
     sections: [
       { id: 'head', name: 'Голова', kind: 'heads', near: true },
       { id: 'colors', name: 'Цвет', kind: 'colors', near: true },
+      { id: 'eyes', name: 'Глаза', kind: 'eyes', near: true },
+      { id: 'brows', name: 'Брови', kind: 'brows', near: true },
+      { id: 'marks', name: 'Рисунки', kind: 'marks', near: true },
     ],
   },
   {
@@ -90,12 +96,19 @@ export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: readonly S
 function fits(s: Section, body: Body): boolean {
   if (s.kind === 'cloth') return s.channel in body.colors && !ofFace(s.channel, body)
   if (s.kind === 'things') return s.slots.some((slot) => body.slots.includes(slot))
+  if (s.kind === 'build') return !!body.limits
+  if (s.kind === 'eyes') return !!(body.allows?.eyes || body.allows?.lashes)
+  if (s.kind === 'marks') return body.marks.length > 0
   return s.kind !== 'patch' || body.patches.length > 0
 }
 
 /** What of a page this body has, by the names it has there. */
 export const sectionsOf = (page: Page, body: Body): Section[] =>
   PAGES.find((p) => p.id === page)!.sections.flatMap((s) => (fits(s, body) ? [s.kind === 'cloth' ? { ...s, name: body.names[s.channel] ?? s.name } : s] : []))
+
+/** What the dice leave alone while the lock over a section is closed; null: there is nothing of theirs in it. */
+export const lockOf = (page: Page, section?: Section): Part | null =>
+  section?.kind === 'build' ? 'build' : page === 'face' || page === 'clothes' || page === 'things' ? page : null
 
 /** Whose page a channel of the body is on. */
 export const partOf = (channel: string, body: Pick<Body, 'fur'>): Part => (ofFace(channel, body) ? 'face' : 'clothes')

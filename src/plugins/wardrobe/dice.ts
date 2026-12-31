@@ -1,6 +1,7 @@
 /** Somebody at random, but for what is locked. Pure. */
-import { WEAR, type Cloth } from '@sdk'
+import { colorGap, WEAR, type Cloth } from '@sdk'
 import { bodyIn, type Change, type Model } from './dress'
+import { BROW_SHAPES, BUILD, MADE, type Mark } from './own'
 import { PLACES, type Body, type Stock, type Thing } from './options'
 import { partOf, type Part } from './pages'
 
@@ -9,6 +10,11 @@ interface Dice {
   random: () => number
   /** How often a thing is on in a place for one (0…1). */
   things: number
+  /** How often each of these is their own (0…1): the height, the head, the girth, the eyes, the brows, something drawn on the face. */
+  own?: number
+  /** Whom they are not to be taken for: a coat is no nearer to that of a neighbour with the same head than `coat` (0…1). */
+  neighbours?: ReadonlyArray<{ skin: string; colors: Readonly<Record<string, string>> }>
+  coat?: number
   now: Model
   /** What stays as it is: the face with its head, the clothes with their body, each in its colours. */
   locked?: ReadonlySet<Part>
@@ -18,7 +24,7 @@ interface Dice {
  * A body, a head it takes, a colour for each of their channels, now and then a thing. What is locked stays, so only what
  * goes with it and has a place for all of it comes.
  */
-export function anyone({ stock, random, things, now, locked = new Set() }: Dice): Change {
+export function anyone({ stock, random, things, now, own: chance = 0, neighbours = [], coat = 0, locked = new Set() }: Dice): Change {
   const { options, looks, headsOf, bodyOf, wears } = stock
   const pick = <T>(list: readonly T[]): T | undefined => list[Math.floor(random() * list.length)]
   const before = bodyIn(stock, now)
@@ -56,7 +62,15 @@ export function anyone({ stock, random, things, now, locked = new Set() }: Dice)
       if (cloth) clothing[channel] = cloth
       continue
     }
-    const o = pick(options.filter((c) => c.kind === 'color' && c.channel === channel && c.fur === body.fur.has(channel)))
+    // (brows are of the hair)
+    if (channel === 'b') continue
+    const furry = body.fur.has(channel)
+    const like = furry ? neighbours.filter((v) => v.skin === head).map((v) => v.colors[channel] ?? own) : []
+    const o = pick(
+      options.filter(
+        (c) => c.kind === 'color' && c.channel === channel && c.fur === furry && like.every((theirs) => colorGap(c.color as string, theirs) >= coat),
+      ),
+    )
     const color = o ? (o.color as string) : body.ready[channel]!
     if (color !== own) palette[channel] = color
   }
@@ -75,5 +89,30 @@ export function anyone({ stock, random, things, now, locked = new Set() }: Dice)
       const o = pick(options.filter((t): t is Thing => t.kind === 'thing' && !!t.model && place.includes(t.slot) && wears(body, t)))
       if (o) wear[o.slot] = o.model!
     }
-  return { skin, ...(head === skin ? {} : { head }), palette, clothing, wear }
+  const rare = () => random() < chance
+  const build = locked.has('build')
+    ? now.build
+    : Object.fromEntries(BUILD.flatMap((of) => (rare() ? [[of, between(random, body.limits?.[of], MADE[of])]] : [])))
+  const face: NonNullable<Change['face']> = {}
+  let marks: readonly Mark[] | undefined
+  if (locked.has('face')) {
+    Object.assign(face, now.face)
+    marks = now.marks
+  } else {
+    if (rare()) face.eyes = between(random, body.limits?.eyes, MADE.eyes)
+    const shape = rare() ? pick(BROW_SHAPES) : undefined
+    if (shape) Object.assign(face, { browArch: shape.arch, browTilt: shape.tilt })
+    const mark = rare() ? pick(body.marks) : undefined
+    if (mark) marks = [{ id: mark.id }]
+  }
+  return { skin, ...(head === skin ? {} : { head }), palette, clothing, wear, build, face, marks }
+}
+
+/** Somebody at random goes so far of the way to the ends of what there is. */
+const GENTLE = 0.5
+/** A size between the ends, as often on either side of how it is made. */
+function between(random: () => number, ends: { least: number; most: number } | undefined, made: number): number {
+  const to = random() * 2 - 1
+  const end = (to < 0 ? ends?.least : ends?.most) ?? made
+  return Math.round((made + (end - made) * Math.abs(to) * GENTLE) * 100) / 100
 }

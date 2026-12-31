@@ -1,6 +1,7 @@
 /** Dressing the character, without a screen: what a choice changes, whether it is on (somebody at random: `dice.ts`). */
 import { WEAR, type Cloth, type Entity, type Patch, type WearSlot } from '@sdk'
 import { placeOf, type Body, type Look, type Stock, type Thing } from './options'
+import { browOf, ownOf, type BUILD, type Mark } from './own'
 import type { Shot } from './pages'
 
 export type Model = NonNullable<Entity['model']>
@@ -14,6 +15,10 @@ export interface Change {
   palette?: Record<string, string | null>
   clothing?: Record<string, Cloth | null>
   wear?: Record<string, string | null>
+  build?: { [K in (typeof BUILD)[number]]?: number | null }
+  face?: Record<string, string | number | boolean | null>
+  /** All that is drawn on the face. */
+  marks?: readonly Mark[]
 }
 
 const SLOTS = Object.keys(WEAR) as WearSlot[]
@@ -38,7 +43,8 @@ export const changeOf = (o: Look | Thing, stock: Stock): Change =>
 /**
  * The same character with another head, or in the clothes of another body. A head the body does not take gives way to the
  * body's own. What the old and the new one have of the same body stays as it is; the hair, the skin and the eyes keep the
- * colours chosen for them; all else comes as it was made. Things and patches stay where there is a place for them.
+ * colours chosen for them; all else comes as it was made. Things and patches stay where there is a place for them; the
+ * build, the brows and what is drawn on the face stay as far as they go there (`fitted`).
  */
 export function remade(now: Model, to: { skin?: string; head?: string }, stock: Stock): Change {
   const skin = to.skin ?? now.ref ?? ''
@@ -63,20 +69,27 @@ export function remade(now: Model, to: { skin?: string; head?: string }, stock: 
     if (now.clothing?.[slot]) clothing[slot] = now.clothing[slot]
   }
   for (const patch of after.patches) if (now.clothing?.[patch]) clothing[patch] = now.clothing[patch]
-  return { skin, head, palette, clothing, wear: now.wear }
+  // (the game draws the brows of one head, and those of the next are of its picture)
+  const brow = browOf(now)
+  if (brow && 'b' in after.colors) palette.b = brow
+  const face = { ...now.face, browColor: brow ?? null }
+  return { skin, head, palette, clothing, wear: now.wear, build: now.build, face, marks: now.marks }
 }
 
-/** The hair, the skin, the eyes; of an animal, all its fur. */
-export const ofFace = (channel: string, body: Pick<Body, 'fur'>): boolean => ['h', 's', 'e'].includes(channel) || body.fur.has(channel)
+/** The hair, the brows, the skin, the eyes; of an animal, all its fur. */
+export const ofFace = (channel: string, body: Pick<Body, 'fur'>): boolean => ['h', 'b', 's', 'e'].includes(channel) || body.fur.has(channel)
 
-const merged = <T>(old: Record<string, T> = {}, change: Record<string, T | null> = {}): Record<string, T> =>
-  Object.fromEntries(Object.entries({ ...old, ...change }).filter((e): e is [string, T] => e[1] !== null))
+const merged = <T>(old: Record<string, T | undefined> = {}, change: Record<string, T | null | undefined> = {}): Record<string, T> =>
+  Object.fromEntries(Object.entries({ ...old, ...change }).filter((e): e is [string, T] => e[1] !== null && e[1] !== undefined))
 
 /** The character with a change made to it (a new model; the one given stays). */
 export function wear(model: Model, change: Change): Model {
-  const { palette, clothing, wear: worn, head: _head, face: _face, ...body } = model
+  const { palette, clothing, wear: worn, head: _head, build: ownBuild, face: ownFace, marks: ownMarks, ...body } = model
   const head = change.skin ? change.head : model.head
-  const kept = change.skin ? {} : { palette, clothing, wear: worn }
+  const kept = change.skin ? {} : { palette, clothing, wear: worn, build: ownBuild, face: ownFace, marks: ownMarks }
+  const build = merged(kept.build, change.build)
+  const face = merged(kept.face, change.face)
+  const marks = change.marks ?? kept.marks
   return {
     ...body,
     ref: change.skin ?? body.ref,
@@ -84,6 +97,9 @@ export function wear(model: Model, change: Change): Model {
     palette: merged(kept.palette, change.palette),
     clothing: merged(kept.clothing, change.clothing),
     wear: merged(kept.wear, change.wear),
+    ...(Object.keys(build).length ? { build } : {}),
+    ...(Object.keys(face).length ? { face } : {}),
+    ...(marks?.length ? { marks: [...marks] } : {}),
   }
 }
 
@@ -121,18 +137,20 @@ export function finish(d: Dyed, f?: Cloth): Change {
 /** A patch sewn on, another in its place; none: it comes off. */
 export const sew = (patch: Patch, cloth?: Cloth): Change => ({ clothing: { [patch]: cloth ?? null } })
 
-/** …without what this body has no place for (it was put on when it had: nobody sees it, and nothing takes it off). */
+/** …without what this body has no place for (it was put on when it had: nobody sees it, and nothing takes it off), built and with a face as this one can be. */
 export function fitted(model: Model, body: Body): Model {
   const gone = SLOTS.filter((slot) => !body.slots.includes(slot))
   const none = (keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, null]))
   const has = (key: string) =>
     key in body.colors || (body.patches as readonly string[]).includes(key) || SLOTS.some((slot) => slot === key || WEAR[slot].key === key)
   const strange = Object.keys({ ...model.palette, ...model.clothing }).filter((key) => !has(key))
-  return wear(model, {
+  const { build: _build, face: _face, marks: _marks, ...rest } = model
+  const fits = wear(rest, {
     palette: none([...strange, ...gone.map((slot) => WEAR[slot].key)]),
     clothing: none([...strange, ...gone, ...body.fur]),
     wear: none(gone),
   })
+  return { ...fits, ...ownOf(model, body).own }
 }
 
 /** The character for a picture that shows `of` them: what is not in it is left out, so that it is not drawn again when that changes. */
@@ -145,5 +163,8 @@ export function pictured(model: Model, of: Shot): Model {
   if (of === 'face') palette.p = out.p = null
   if (of === 'face' || of === 'back') out.chestPatch = null
   if (of !== 'back') out.backPatch = null
-  return wear(model, { palette, clothing: out })
+  // (a face is as large in its picture whoever it is on; nobody sees it from behind)
+  const build = of === 'face' ? { height: null, girth: null } : {}
+  const unseen = of === 'back' ? { face: Object.fromEntries(Object.keys(model.face ?? {}).map((key) => [key, null])), marks: [] } : {}
+  return wear(model, { palette, clothing: out, build, ...unseen })
 }

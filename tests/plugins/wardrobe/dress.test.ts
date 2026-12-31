@@ -89,21 +89,24 @@ describe('bodies', () => {
 
   it('each offers the channels it has and the places it has for things, no others', () => {
     const offered = Object.fromEntries(
-      LOOKS.map(({ skin }) => [skin, PARTS.flatMap((p) => sectionsOf(p, bodyIn(skin)).map((s) => ('channel' in s ? s.channel : s.id))).join(' ')]),
+      LOOKS.map(({ skin }) => [
+        skin,
+        (['face', 'clothes', 'things'] as const).flatMap((p) => sectionsOf(p, bodyIn(skin)).map((s) => ('channel' in s ? s.channel : s.id))).join(' '),
+      ]),
     )
     expect(offered).toEqual({
-      'player:boy': 'head colors cut t p o patch hat glasses ears neck bag',
-      'player:professor': 'head colors cut t u p o patch hat ears neck bag',
-      'player:maggie': 'head colors cut t u p o a patch glasses ears neck bag',
-      'player:sailor': 'head colors cut t u p o a patch glasses ears neck bag',
-      'player:curly': 'head colors cut t u o a patch hat glasses ears bag',
-      'villagers:iriska': 'head colors cut t u a patch glasses ears bag',
-      'villagers:bublik': 'head colors cut t u p o patch hat ears neck bag',
-      'villagers:gvozdik': 'head colors cut t u p o patch hat glasses ears neck bag',
-      'villagers:klever': 'head colors cut t u p o patch glasses ears neck bag',
-      'villagers:klyaksa': 'head colors cut t u o a patch glasses neck bag',
-      'villagers:ponchik': 'head colors cut t a patch glasses ears neck bag',
-      'villagers:zefirka': 'head colors cut t u o patch hat glasses ears neck bag',
+      'player:boy': 'head colors eyes brows marks cut t p o patch hat glasses ears neck bag',
+      'player:professor': 'head colors eyes brows marks cut t u p o patch hat ears neck bag',
+      'player:maggie': 'head colors eyes brows marks cut t u p o a patch glasses ears neck bag',
+      'player:sailor': 'head colors eyes brows marks cut t u p o a patch glasses ears neck bag',
+      'player:curly': 'head colors eyes brows marks cut t u o a patch hat glasses ears bag',
+      'villagers:iriska': 'head colors eyes brows marks cut t u a patch glasses ears bag',
+      'villagers:bublik': 'head colors eyes brows marks cut t u p o patch hat ears neck bag',
+      'villagers:gvozdik': 'head colors eyes brows marks cut t u p o patch hat glasses ears neck bag',
+      'villagers:klever': 'head colors eyes brows marks cut t u p o patch glasses ears neck bag',
+      'villagers:klyaksa': 'head colors eyes brows marks cut t u o a patch glasses neck bag',
+      'villagers:ponchik': 'head colors eyes brows marks cut t a patch glasses ears neck bag',
+      'villagers:zefirka': 'head colors eyes brows marks cut t u o patch hat glasses ears neck bag',
     })
   })
 
@@ -132,7 +135,7 @@ describe('bodies', () => {
 
   it('every thing has a model with the letter of its slot; every colour is offered somewhere', () => {
     for (const o of THINGS) if (o.model) expect(MODELS.get(o.model)?.palette?.[slotDyed(o.slot, '').color], o.id).toMatch(/^#/)
-    const channels = new Set([...LOOKS.flatMap(({ skin }) => Object.keys(bodyIn(skin).colors)), 'patch'])
+    const channels = new Set([...LOOKS.flatMap(({ skin }) => Object.keys(bodyIn(skin).colors)), 'patch', 'mark'])
     expect(OPTIONS.filter((o) => o.kind === 'color' && !channels.has(o.channel))).toEqual([])
   })
 })
@@ -178,6 +181,7 @@ describe('a head and clothes chosen apart', () => {
   it('has the places and the channels of both, the hat of the one and the scarf of the other', () => {
     expect(bodyIn('player:curly', 'player:sailor').from).toEqual({
       e: 'player:sailor',
+      b: 'player:sailor',
       h: 'player:sailor',
       s: 'player:sailor',
       a: 'player:sailor',
@@ -251,7 +255,11 @@ describe('somebody at random', () => {
       expect(STOCK.headsOf(now.ref!)).toContain(now.head ?? now.ref)
       mixes += now.head ? 1 : 0
       expect(MODELS.get(now.ref!)?.skinned, now.ref).toBeDefined()
-      expect(Object.keys(now.palette!).sort()).toEqual(Object.keys(body.colors).sort())
+      expect(Object.keys(now.palette!).sort()).toEqual(
+        Object.keys(body.colors)
+          .filter((c) => c !== 'b') // (brows are of the hair)
+          .sort(),
+      )
       for (const slot of Object.keys(now.wear!)) expect(body.slots, now.ref).toContain(slot)
       for (const place of PLACES) expect(place.filter((slot) => now.wear![slot]).length).toBeLessThan(2)
       if (body.kind === 'animals') expect(now.wear!.hat).not.toBe('worn:ears_headband')

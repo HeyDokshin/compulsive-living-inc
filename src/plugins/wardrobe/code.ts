@@ -6,7 +6,7 @@
 import { qualities } from '@sdk'
 import type { Outfit } from './outfit'
 
-/** Goes up when an outfit has more to it than this reads (2: a head, the size of a pattern, patches). */
+/** Goes up when an outfit has more to it than this reads (2: a head, the size of a pattern, patches, the build, the face and what is drawn on it). */
 const VERSION = 2
 /** No outfit is longer than this (letters). */
 const LONGEST = 4000
@@ -21,7 +21,7 @@ const sumOf = (text: string): string => {
   return LETTERS[n & 63]! + LETTERS[(n >>> 6) & 63]!
 }
 
-export function encode({ skin, head, palette, clothing, wear }: Outfit): string {
+export function encode({ skin, head, palette, clothing, wear, build = {}, face = {}, marks = [] }: Outfit): string {
   const colors = sorted(palette)
     .map(([key, color]) => key + color.slice(1).toLowerCase())
     .join('')
@@ -36,7 +36,16 @@ export function encode({ skin, head, palette, clothing, wear }: Outfit): string 
       ],
     ]),
   )
-  const bytes = new TextEncoder().encode(JSON.stringify([skin, colors, cloths, Object.fromEntries(sorted(wear)), ...(head ? [head] : [])]))
+  const sizes = [build.height ?? 1, build.head ?? 1, build.girth ?? 1]
+  const own = [
+    sizes.some((n) => n !== 1) ? sizes : 0,
+    Object.fromEntries(sorted(face)),
+    ...marks.map(({ id, color, strength, side }) => [id, color?.slice(1).toLowerCase() ?? 0, strength ?? -1, side ?? 0]),
+  ]
+  const isOwn = own[0] !== 0 || own.length > 2 || Object.keys(face).length > 0
+  const bytes = new TextEncoder().encode(
+    JSON.stringify([skin, colors, cloths, Object.fromEntries(sorted(wear)), ...(head || isOwn ? [head ?? 0] : []), ...(isOwn ? [own] : [])]),
+  )
   const data = btoa(String.fromCharCode(...bytes))
     .replace(/=+$/, '')
     .replaceAll('+', '-')
@@ -60,7 +69,7 @@ function read(text: string): ReturnType<typeof decode> {
   if (sumOf(data) !== line.slice(-2)) return 'broken'
   try {
     const bytes = Uint8Array.from(atob(data.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
-    const [skin, colors, cloths, wear, head] = JSON.parse(new TextDecoder().decode(bytes)) as unknown[]
+    const [skin, colors, cloths, wear, head, own] = JSON.parse(new TextDecoder().decode(bytes)) as unknown[]
     const palette = Object.fromEntries([...String(colors).matchAll(/([a-zA-Z])([0-9a-f]{6})/g)].map((m) => [m[1]!, `#${m[2]}`]))
     const clothing = Object.fromEntries(
       Object.entries(cloths as Record<string, unknown[]>).map(([key, [quality, color, weave, pattern, size]]) => [
@@ -74,8 +83,26 @@ function read(text: string): ReturnType<typeof decode> {
         },
       ]),
     )
-    return { skin, ...(head ? { head } : {}), palette, clothing, wear }
+    return { skin, ...(head ? { head } : {}), palette, clothing, wear, ...(own ? readOwn(own as unknown[]) : {}) }
   } catch {
     return 'broken'
+  }
+}
+
+function readOwn([sizes, face, ...marks]: unknown[]): { build?: unknown; face?: unknown; marks?: unknown } {
+  const [height, head, girth] = sizes ? (sizes as unknown[]) : []
+  return {
+    ...(sizes ? { build: { height, head, girth } } : {}),
+    ...(face && Object.keys(face).length ? { face } : {}),
+    ...(marks.length
+      ? {
+          marks: (marks as unknown[][]).map(([id, color, strength, side]) => ({
+            id,
+            ...(color ? { color: `#${String(color)}` } : {}),
+            ...(strength === -1 ? {} : { strength }),
+            ...(side ? { side } : {}),
+          })),
+        }
+      : {}),
   }
 }

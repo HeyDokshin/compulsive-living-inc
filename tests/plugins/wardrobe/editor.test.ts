@@ -14,7 +14,7 @@ import type { Part } from '../../../src/plugins/wardrobe/pages'
 import type { Mood, Trying } from '../../../src/plugins/wardrobe/trying'
 import { encodePattern, PATTERN_GRID, type Entity, type PluginApi } from '../../../src/sdk'
 import { openPage } from '../../helpers/page'
-import { headsFor, MODELS, OPTIONS } from './choices'
+import { buildLimits, faceAllows, headsFor, MARKS, MODELS, OPTIONS } from './choices'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
@@ -31,6 +31,8 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
   const finish = vi.fn()
   const turned: number[] = []
   const near = signal(false)
+  /** The game is put together anew under the window. */
+  const gone = signal(false)
   const behind = signal(false)
   const outfits = signal(kept)
   const colors = signal<readonly string[]>([])
@@ -50,15 +52,29 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
   const closet = { outfits, colors, max: 3, mix: (color: string) => void (colors.value = mixed(colors.value, color, 2)) }
   const api = {
     entities: { query: () => [me] },
-    registry: (name: string) => (name === 'models' ? MODELS : { all: () => OPTIONS }),
+    registry: (name: string) => (name === 'models' ? MODELS : { all: () => MARKS }),
+    findRegistry: (name: string) => (name === 'wardrobe:options' && !gone.value ? { all: () => OPTIONS } : undefined),
     services: { find: (id: string) => (id === 'patterns:saved' ? { saved: { value: [{ id: OWN, name: 'Мой узор' }] } } : undefined) },
     session: { name: 'Проба', player: 'Аня', rename: () => {} },
     random: () => luck.shift() ?? 0.999,
-    render: { models: { headsFor }, views: { refresh: () => {} } },
+    render: { models: { headsFor, faceAllows, buildLimits }, views: { refresh: () => {} } },
     ui: { portrait, toast: (text: string) => void toasts.push(text) },
   } as unknown as PluginApi
   const locks = signal<ReadonlySet<Part>>(new Set())
-  const props = { api, closet, trying, locks, creating: signal(isNew), near, behind, things: 0.5, finish, turn: (by: number) => void turned.push(by) }
+  const props = {
+    api,
+    closet,
+    trying,
+    locks,
+    creating: signal(isNew),
+    near,
+    behind,
+    things: 0.5,
+    own: 0.5,
+    coat: 0.2,
+    finish,
+    turn: (by: number) => void turned.push(by),
+  }
   render(h(Editor, props), page.parent)
   await page.wait(50)
   const field = (name: string) => page.body.all('input').find((b) => b.getAttribute('aria-label') === name || b.getAttribute('placeholder') === name)!
@@ -73,6 +89,11 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
     colors,
     trying,
     toasts,
+    gone,
+    let: async (name: string) => {
+      page.send('change', field(name))
+      await page.wait(10)
+    },
     says: () => page.body.text,
     shown: (name: string) => field(name).getAttribute('value') ?? (field(name) as unknown as { value?: string }).value,
     /** Pictures that had to be drawn while `fn` ran. */
@@ -409,10 +430,15 @@ it('what is locked stays when somebody comes at random; with all of it locked no
   await w.press('Не менять случайно')
   await w.press('Вещи')
   await w.press('Не менять случайно')
+  await w.press('Облик')
+  await w.press('Сложение')
+  await w.press('Не менять случайно')
   const before = w.me.model
   await w.key('KeyR')
   expect(w.me.model).toBe(before)
   expect(w.toasts.at(-1)).toBe('Всё под замком: открой хотя бы один.')
+  await w.press('Люди')
+  expect(w.sees('Не менять случайно')).toBe(false)
   await w.press('Образы')
   expect(w.sees('Не менять случайно')).toBe(false) // (there is nothing of the dice's there)
 })
@@ -613,4 +639,127 @@ it('pictures are not drawn again for what is not in them', async () => {
   await w.press('Цвет')
   await w.press('Волосы: #f4a5c0')
   expect(await w.pictures(() => w.press('Облик'))).toBe(1)
+})
+
+it('the build is dragged, the character changing as it goes, one drag one step; as it was made it is by one press', async () => {
+  const w = await atelier(false)
+  await w.press('Сложение')
+  await w.set('Рост', '1.04', 10)
+  expect(w.me.model!.build).toEqual({ height: 1.04 })
+  // (more on its way than is told: the last of it counts)
+  await w.set('Рост', '1.06', 10)
+  await w.set('Рост', '1.1', 10)
+  expect(w.me.model!.build).toEqual({ height: 1.04 })
+  await w.let('Рост')
+  expect(w.me.model!.build).toEqual({ height: 1.1 })
+  await w.set('Рост', '0.9', 200)
+  await w.set('Голова', '0.95', 10)
+  expect(w.me.model!.build).toEqual({ height: 0.9, head: 0.95 })
+  await w.key('KeyZ')
+  expect(w.me.model!.build).toEqual({ height: 0.9 })
+  expect(w.shown('Голова')).toBe('1')
+  await w.key('KeyZ')
+  expect(w.me.model!.build).toEqual({ height: 1.1 })
+  await w.key('KeyZ')
+  expect(w.me.model!.build).toBeUndefined()
+  await w.key('KeyY')
+  await w.set('Ширина', '1.12', 10)
+  await w.set('Ширина', '0.88', 10)
+  // (what was still on its way is a step before it, not after)
+  await w.press('Как было')
+  await w.wait(600)
+  expect(w.me.model!.build).toBeUndefined()
+  await w.key('KeyZ')
+  expect(w.me.model!.build).toEqual({ height: 1.1, girth: 0.88 })
+})
+
+it('the body in another girth is worked out seldom while the slider moves', async () => {
+  const w = await atelier(false)
+  await w.press('Сложение')
+  const seen = new Set<object>()
+  for (let i = 0; i < 60; i++) {
+    await w.set('Ширина', String([0.91, 0.94, 0.97, 1.03, 1.06][i % 5]), 16)
+    seen.add(w.me.model!)
+  }
+  expect(seen.size).toBeLessThan(8)
+})
+
+it('eyes, lashes and brows of a face the game draws them on', async () => {
+  const w = await atelier(false)
+  await w.press('Лицо')
+  await w.press('Глаза')
+  await w.set('Размер', '1.2', 200)
+  await w.set('Ресницы', '3', 200)
+  expect(w.me.model!.face).toEqual({ eyes: 1.2, lashes: 3 })
+  await w.press('Как было')
+  expect(w.me.model!.face).toBeUndefined()
+  await w.press('Брови')
+  await w.press('Строгие')
+  await w.press('Цвет бровей: #8fd3c0')
+  await w.set('Толщина', '1.5', 200)
+  expect(w.me.model!.face).toEqual({ browArch: 0.7, browTilt: 0.6, browColor: '#8fd3c0', browThick: 1.5 })
+  await w.press('Свои')
+  expect(w.me.model!.face).toEqual({ browColor: '#8fd3c0', browThick: 1.5 })
+  await w.press('Как было')
+  expect(w.me.model!.face).toBeUndefined()
+})
+
+it('brows of the picture get another colour and keep their shape; where there are none it is said', async () => {
+  const w = await atelier(false, { ref: 'player:curly' })
+  await w.press('Лицо')
+  await w.press('Брови')
+  expect([w.sees('Строгие'), w.says().includes('Форму этих бровей не изменить')]).toEqual([false, true])
+  await w.press('Цвет бровей: #8fd3c0')
+  expect(w.me.model!.palette).toEqual({ b: '#8fd3c0' })
+  await w.press('Как было')
+  expect(w.me.model!.palette).toEqual({})
+  const bear = await atelier(false, { ref: 'villagers:gvozdik' })
+  await bear.press('Лицо')
+  await bear.press('Брови')
+  expect([bear.says().includes('их не изменить'), bear.sees('Как было')]).toEqual([true, false])
+})
+
+it('marks are put on and off by pictures; each has its side, colour and strength', async () => {
+  const w = await atelier(false)
+  await w.press('Лицо')
+  await w.press('Рисунки')
+  expect(w.near.value).toBe(true)
+  await w.press('Сердечко')
+  await w.press('Веснушки')
+  expect(w.taken()).toEqual(['Веснушки', 'Сердечко'])
+  await w.press('Настроить')
+  expect([w.sees('Слева'), w.sees('Веснушки')]).toEqual([false, true]) // (freckles are on both cheeks)
+  await w.press('Сердечко')
+  await w.press('С обеих сторон')
+  await w.press('Цвет: #4a93d6')
+  await w.set('Яркость', '0.5', 200)
+  expect(w.me.model!.marks).toEqual([{ id: 'core:freckles' }, { id: 'core:heart', color: '#4a93d6', strength: 0.5, side: 'both' }])
+  await w.press('Как было')
+  expect(w.me.model!.marks).toEqual([{ id: 'core:freckles' }, { id: 'core:heart' }])
+  await w.press('Убрать рисунок')
+  expect(w.taken()).toEqual(['Веснушки'])
+  await w.press('Веснушки')
+  expect(w.me.model!.marks).toBeUndefined()
+  await w.key('KeyZ')
+  await w.key('KeyZ')
+  expect(w.taken()).toEqual(['Веснушки', 'Сердечко'])
+  // (somebody else at once: all are seen again)
+  await w.press('Настроить')
+  await w.key('KeyZ')
+  expect(w.sees('Готово')).toBe(false)
+})
+
+it('“as it was made” takes build, face and marks off too', async () => {
+  const w = await atelier(false, { ref: 'player:boy', build: { height: 1.1 }, face: { eyes: 1.2 }, marks: [{ id: 'core:heart' }] })
+  await w.press('Снять всё, вернуть свои цвета')
+  expect([w.me.model!.build, w.me.model!.face, w.me.model!.marks]).toEqual([undefined, undefined, undefined])
+  await w.key('KeyZ')
+  expect(w.me.model).toMatchObject({ build: { height: 1.1 }, face: { eyes: 1.2 }, marks: [{ id: 'core:heart' }] })
+})
+
+it('drawn once more while the game is put together anew, the window is only empty', async () => {
+  const w = await atelier(false)
+  w.gone.value = true
+  await w.press('Лицо')
+  expect(w.says()).toContain('Персонаж не найден.')
 })

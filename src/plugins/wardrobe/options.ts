@@ -1,5 +1,5 @@
 /** What there is to choose from in the atelier: the entries of `wardrobe:options`, and what of it there is here (the pages: `pages.ts`). */
-import { Dye, PATCHES, WEAR, z, type ModelDef, type Patch, type RegistryEntry, type WearSlot } from '@sdk'
+import { Dye, PATCHES, WEAR, z, type BuildLimits, type FaceAllows, type MarkDef, type ModelDef, type Patch, type RegistryEntry, type WearSlot } from '@sdk'
 
 const Entry = { id: z.string(), tags: z.array(z.string()).optional() }
 const Kind = z.enum(['people', 'animals'])
@@ -18,7 +18,7 @@ export const OptionSchema = z.discriminatedUnion('kind', [
     /** What its channels are called, where that is not what the page calls them. */
     names: z.record(z.string(), z.string()).default({}),
   }),
-  /** A colour for a channel (`h` hair, `s` skin, `e` eyes, `t` `u` `p` `o` clothes, `a` a hat or a scarf of the body's own, and all that is put on; `patch`: a patch); `fur`: for fur of that channel, and nothing else. */
+  /** A colour for a channel (`h` hair, `s` skin, `e` eyes, `t` `u` `p` `o` clothes, `a` a hat or a scarf of the body's own, and all that is put on; `patch`: a patch; `mark`: what is drawn on a face); `fur`: for fur of that channel, and nothing else. */
   z.looseObject({ ...Entry, kind: z.literal('color'), channel: z.string(), color: z.string(), fur: z.boolean().default(false) }),
   /** A thing put on, in its slot; without a model: nothing there. `for`: only they can wear it. */
   z.looseObject({
@@ -54,6 +54,13 @@ export interface Body {
   readonly slots: readonly WearSlot[]
   /** Where a patch can be sewn on its clothes. */
   readonly patches: readonly Patch[]
+  /** How far its build and its face go, and what of the face can be another; null: nothing of it can. */
+  readonly limits: BuildLimits | null
+  readonly allows: FaceAllows | null
+  /** So many lashes to an eye it is made with. */
+  readonly lashes: number
+  /** What can be drawn on its face, in the order it is offered. */
+  readonly marks: readonly MarkDef[]
 }
 
 /** The channels of a trunk: whatever of them comes up to a head (a hood, a collar) stays when that goes. */
@@ -91,12 +98,17 @@ export interface Models {
   get(id: string): ModelDef | undefined
   /** Whose heads a body takes, its own not among them. */
   headsFor(id: string): readonly string[]
+  /** What of a head's face can be another, how far a body goes, and all marks there are (`api.render.models`). */
+  faceAllows(id: string): FaceAllows | null
+  buildLimits(id: string): BuildLimits | null
+  readonly marks: readonly MarkDef[]
 }
 
 export function stockOf(all: readonly WardrobeOption[], models: Models): Stock {
   const has = (o: WardrobeOption) => o.kind === 'color' || (o.kind === 'look' ? !!models.get(o.skin)?.skinned : !o.model || !!models.get(o.model))
   const options = all.filter(has)
   const looks = options.filter((o) => o.kind === 'look')
+  const named = models.marks.filter((m) => m.name)
   const lookOf = (skin: string) => looks.find((o) => o.skin === skin)
   const headsOf = (skin: string) => {
     const kind = lookOf(skin)?.of
@@ -135,6 +147,7 @@ export function stockOf(all: readonly WardrobeOption[], models: Models): Stock {
       addAll(trunk, 'body', skin)
       const slotsOf = (def: Skinned | undefined, onHead: boolean) =>
         (def?.attachment ?? []).flatMap((fit) => (!fit.own && ON_HEAD.includes(fit.slot) === onHead ? [fit.slot] : []))
+      const allows = models.faceAllows(head)
       return {
         kind: lookOf(head)?.of ?? 'people',
         colors,
@@ -144,6 +157,10 @@ export function stockOf(all: readonly WardrobeOption[], models: Models): Stock {
         names,
         slots: [...slotsOf(top, true), ...slotsOf(trunk, false)],
         patches: PATCHES.filter((p) => trunk?.patches?.[p]),
+        limits: models.buildLimits(skin),
+        allows,
+        lashes: eyes?.lashes ?? 0,
+        marks: allows?.marks ? named.filter((m) => m.color !== 'skin' || allows.pale) : [],
       }
     },
   }

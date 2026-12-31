@@ -1,6 +1,7 @@
 /** What one looks like, to be kept or sent: all that is chosen of a character, and what of it can be put on here. Pure. */
 import { ClothSchema, Dye, WEAR, z, type WearSlot } from '@sdk'
 import type { Model } from './dress'
+import { ownOf } from './own'
 import { placeOf, type Stock } from './options'
 
 const Id = z
@@ -16,15 +17,22 @@ export const OutfitSchema = z.object({
   /** By the channel, the slot or the patch it is. */
   clothing: z.record(z.string().max(16), ClothSchema),
   wear: z.record(z.string().max(16), Id),
+  /** How they are built, their eyes and brows, what is drawn on the face (each only if it is not as it was made). */
+  build: z.object({ height: z.number().optional(), head: z.number().optional(), girth: z.number().optional() }).optional(),
+  face: z.record(z.string().max(16), z.union([z.string().max(16), z.number(), z.boolean()])).optional(),
+  marks: z.array(z.object({ id: Id, color: Dye.optional(), strength: z.number().optional(), side: z.enum(['left', 'right', 'both']).optional() })).optional(),
 })
 export type Outfit = z.infer<typeof OutfitSchema>
 
-export const outfitOf = ({ ref: skin = '', head, palette = {}, clothing = {}, wear = {} }: Model): Outfit => ({
+export const outfitOf = ({ ref: skin = '', head, palette = {}, clothing = {}, wear = {}, build, face, marks }: Model): Outfit => ({
   skin,
   ...(head ? { head } : {}),
   palette,
   clothing,
   wear,
+  ...(build && Object.keys(build).length ? { build } : {}),
+  ...(face && Object.keys(face).length ? { face } : {}),
+  ...(marks?.length ? { marks } : {}),
 })
 
 const entriesOf = (v: unknown): Array<[string, unknown]> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v) : [])
@@ -42,7 +50,8 @@ export function mend(raw: { [K in keyof Outfit]?: unknown }, { options, looks, b
   const { colors, fur, slots, patches } = body
   const letters = slots.map((slot) => WEAR[slot].key as string)
   const isSlot = (name: string): name is WearSlot => (slots as readonly string[]).includes(name)
-  let whole = skin === raw.skin && (raw.head === undefined || raw.head === (head ?? skin))
+  const { own, whole: all } = ownOf(raw, body)
+  let whole = all && skin === raw.skin && (raw.head === undefined || raw.head === (head ?? skin))
   const kept = <T>(of: unknown, read: (key: string, value: unknown) => T | undefined): Record<string, T> =>
     Object.fromEntries(
       entriesOf(of).flatMap(([key, value]) => {
@@ -67,6 +76,7 @@ export function mend(raw: { [K in keyof Outfit]?: unknown }, { options, looks, b
       taken.add(placeOf(slot))
       return model as string
     }),
+    ...own,
   }
   return { outfit, whole }
 }

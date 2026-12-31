@@ -10,7 +10,7 @@ export function Looks({ desk, section }: { desk: Desk; section: SectionOf<'looks
   const { now, stock } = desk
   const change = made(stock, now)
   const same = (a: object = {}, b: object = {}) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
-  const asMade = same(now.palette, change.palette) && [now.clothing, now.wear].every((of) => !Object.keys(of ?? {}).length)
+  const asMade = same(now.palette, change.palette) && [now.clothing, now.wear, now.build, now.face, now.marks].every((of) => !Object.keys(of ?? {}).length)
   return (
     <ui.Scroll>
       <ui.Picks label={t(section.name)} width={118}>

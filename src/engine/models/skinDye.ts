@@ -64,6 +64,12 @@ export function dyeKey(palette: Dye['palette'], clothing: Dye['clothing'], chann
     .join(' ')
 }
 
+/** How far apart two colours (`#rrggbb`) look: 0 the same, 1 black and white. */
+export function colorGap(a: string, b: string): number {
+  const [one, other] = [toLab(rgbOf(a)), toLab(rgbOf(b))]
+  return Math.hypot(one[0] - other[0], one[1] - other[1], one[2] - other[2])
+}
+
 /** The mean colour of some surfaces. */
 function meanOf(surfaces: ReadonlyArray<{ color: string }>): Rgb {
   const labs = surfaces.map((s) => toLab(rgbOf(s.color)))

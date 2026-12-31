@@ -54,7 +54,10 @@ describe('the animals to be', () => {
     for (const { skin } of LOOKS) {
       const body = bodyIn(skin)
       for (const c of Object.keys(body.colors).filter((one) => ofFace(one, body)))
-        expect(OPTIONS.filter((o) => o.kind === 'color' && o.channel === c && o.fur === body.fur.has(c)).length, `${skin} ${c}`).toBeGreaterThan(3)
+        expect(
+          OPTIONS.filter((o) => o.kind === 'color' && o.channel === (c === 'b' ? 'h' : c) && o.fur === body.fur.has(c)).length,
+          `${skin} ${c}`,
+        ).toBeGreaterThan(3)
     }
   })
 

@@ -24,7 +24,10 @@ export const EDITOR_CSS = /* css */ `
 .cl-atelier-line > .cl-input { flex: 1 1 110px; width: auto; min-width: 0; }
 .cl-atelier-foot > .cl-input { flex: 1; min-width: 0; }
 p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
-/* a colour of one's own: the dab of all colours, and the three sliders */
+/* (its place stays while an outfit is chosen to be written over or thrown away) */
+.cl-kept-new { display: grid; }
+.cl-kept-new[data-away] { visibility: hidden; }
+/* a colour of one's own: the dab of all colours, and the three sliders; other sliders are like them */
 .cl-own-dab { display: grid; place-items: center; flex: none; background: conic-gradient(from 90deg, #f59aa5, #f5d58a, #a6dc9c, #8fd5e6, #a9a4ee, #eda0d4, #f59aa5); color: #241d17; }
 .cl-own-dab[aria-expanded='true'] { border-color: #fff; box-shadow: 0 0 0 3px var(--sh-accent); }
 .cl-own { flex: none; display: grid; gap: 8px; padding: 12px 14px; border-radius: 24px; background: var(--sh-well); }
@@ -70,7 +73,8 @@ p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
   .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) { overflow: auto; }
   .cl-atelier > .cl-frame > .cl-frame-in:has(> .cl-kept-name) > .cl-scroll { flex: none; overflow: visible; }
   /* (what to do with an outfit is under them: over them it would leave of each no more than down to the knees) */
-  .cl-atelier .cl-scroll > .cl-modes:has(+ .cl-picks) { order: 1; }
+  .cl-atelier .cl-scroll > .cl-modes:has(+ .cl-aside) { order: 1; }
+  .cl-atelier .cl-scroll > .cl-modes + .cl-aside { order: 2; min-height: 2.7em; }
   .cl-atelier .cl-frame-in:has(> .cl-scroll > .cl-own:only-child) > .cl-modes { display: none; }
   .cl-atelier-tabs > .cl-tool { width: 36px; height: 36px; }
   .cl-own { gap: 5px; padding: 8px 12px; }

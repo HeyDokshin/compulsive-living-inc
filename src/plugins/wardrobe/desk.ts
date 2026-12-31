@@ -29,8 +29,11 @@ export interface Rules {
   trying: Trying
   /** What the dice leave alone. */
   locks: Signal<ReadonlySet<Part>>
-  /** How often somebody at random has a thing on, for each place (0…1). */
+  /** How often somebody at random has a thing on, for each place (0…1); how often something of their own in build and face. */
   things: number
+  own: number
+  /** Somebody at random has no coat nearer to a neighbour's than this (0…1). */
+  coat: number
 }
 
 /** What was done and is not told yet (a slider on its way), to be told at once; null: nothing. */
@@ -74,13 +77,19 @@ export function useDesk(rules: Rules): Desk | null {
   const kept = useRef<Steps<Stand> | null>(null)
   const steps = (kept.current ??= new Steps(BACK))
   const pending: Pending = useRef(null)
-  const { api, closet, trying, locks, things } = rules
+  const { api, closet, trying, locks, things, own, coat } = rules
   const me = dressed(api)
-  if (!me?.model) return null
+  // (the window may be drawn once more while the game is put together anew, before it is closed)
+  const options = api.findRegistry('wardrobe:options')
+  if (!me?.model || !options) return null
   const now = me.model
-  const stock = stockOf(api.registry('wardrobe:options').all(), {
+  const { models } = api.render
+  const stock = stockOf(options.all(), {
     get: (id) => api.registry('models').get(id),
-    headsFor: (id) => api.render.models.headsFor(id),
+    headsFor: (id) => models.headsFor(id),
+    faceAllows: (id) => models.faceAllows(id),
+    buildLimits: (id) => models.buildLimits(id),
+    marks: api.registry('marks').all(),
   })
 
   const stand = (): Stand => ({ model: me.model!, outfits: closet.outfits.value })
@@ -98,6 +107,8 @@ export function useDesk(rules: Rules): Desk | null {
     show(to.model)
   }
   const apply: Desk['apply'] = (change, { big = false, go } = {}) => {
+    // (a press comes after what a slider still had to say)
+    if (!go) pending.current?.()
     const before = stand()
     const worn = wear(before.model, change)
     const model = fitted(worn, bodyIn(stock, worn))
@@ -105,8 +116,9 @@ export function useDesk(rules: Rules): Desk | null {
     const first = steps.did(before, go)
     show(model)
     if (big) setWhole((n) => n + 1)
-    // the character likes it: a smile (but not over a face that is being tried on), and a little hop for a whole new look
-    if (first && trying.mood.value === 'neutral') api.services.find('faces:control')?.show(me, api.random() < 0.5 ? 'happy' : 'joy', 1.6)
+    // the character likes it: a smile (but not over a face that is being tried on, nor eyes that are being chosen), and a little hop for a whole new look
+    if (first && trying.mood.value === 'neutral' && (big || !change.face))
+      api.services.find('faces:control')?.show(me, api.random() < 0.5 ? 'happy' : 'joy', 1.6)
     if (big && me.biped && !me.biped.action) me.biped.action = { name: 'cheer', t: 0 }
   }
   return {
@@ -133,7 +145,19 @@ export function useDesk(rules: Rules): Desk | null {
     roll: () => {
       pending.current?.()
       if (PARTS.every((part) => locks.value.has(part))) return api.ui.toast(t('Всё под замком: открой хотя бы один.'))
-      apply(anyone({ stock, random: api.random, things, now: me.model!, locked: locks.value }), { big: true })
+      apply(
+        anyone({
+          stock,
+          random: api.random,
+          things,
+          own,
+          coat,
+          neighbours: api.findRegistry('villagers:villagers')?.all(),
+          now: me.model!,
+          locked: locks.value,
+        }),
+        { big: true },
+      )
     },
   }
 }

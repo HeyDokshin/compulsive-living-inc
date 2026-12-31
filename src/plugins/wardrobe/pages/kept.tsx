@@ -56,7 +56,14 @@ export function Kept({ desk }: { desk: Desk }) {
             onPick={(id) => setMode(id as typeof mode)}
           />
         )}
-        {hint && 'hint' in hint && <p class="cl-aside">{t(hint.hint)}</p>}
+        {/* (one line for whatever is to be said: the buttons stay under the finger that pressed them) */}
+        <p class="cl-aside">
+          {hint && 'hint' in hint
+            ? t(hint.hint)
+            : list.length < closet.max
+              ? t('Сохранено образов: {n} из {max}', { n: list.length, max: closet.max })
+              : t('Все места заняты: новый образ можно записать поверх старого.')}
+        </p>
         <ui.Picks label={t('Сохранённые')} width={118}>
           {list.map((k) => {
             const seen = mend(k.outfit, stock)
@@ -71,17 +78,14 @@ export function Kept({ desk }: { desk: Desk }) {
               />
             )
           })}
-          {mode === 'wear' && list.length < closet.max && (
-            <ui.Pick picture={<ui.Icon name="plus" size={44} />} name={t('Сохранить нынешний')} tall taken={false} onTake={() => keep()} />
+          {list.length < closet.max && (
+            <span class="cl-kept-new" data-away={mode !== 'wear' || undefined}>
+              <ui.Pick picture={<ui.Icon name="plus" size={44} />} name={t('Сохранить нынешний')} tall taken={false} onTake={() => keep()} />
+            </span>
           )}
         </ui.Picks>
-        <p class="cl-aside">
-          {list.length < closet.max
-            ? t('Сохранено образов: {n} из {max}', { n: list.length, max: closet.max })
-            : t('Все места заняты: новый образ можно записать поверх старого.')}
-        </p>
       </ui.Scroll>
-      {chosen && mode === 'wear' && (
+      {chosen && (
         <label class="cl-atelier-foot cl-kept-name">
           <b>{t('Имя образа')}</b>
           <input

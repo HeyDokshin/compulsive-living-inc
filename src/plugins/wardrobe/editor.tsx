@@ -7,11 +7,14 @@ import { useDesk, type Desk, type Rules } from './desk'
 import { EDITOR_CSS } from './editorCss'
 import { bodyDyed } from './dress'
 import { Fabric } from './fabric'
-import { PAGES, PARTS, sectionsOf, type Page, type Part, type Section } from './pages'
+import { lockOf, PAGES, sectionsOf, type Page, type Part, type Section } from './pages'
+import { Build } from './pages/build'
 import { Code } from './pages/code'
 import { Colors } from './pages/colors'
+import { Brows, Eyes } from './pages/eyes'
 import { Kept } from './pages/kept'
 import { Looks, Parts } from './pages/looks'
+import { Marks } from './pages/marks'
 import { SewnOn } from './pages/patch'
 import { Things } from './pages/things'
 import { Try } from './pages/try'
@@ -26,8 +29,6 @@ export interface EditorProps extends Rules {
   behind: Signal<boolean>
   finish: () => void
 }
-
-const isPart = (page: Page): page is Part => (PARTS as readonly string[]).includes(page)
 
 export function Editor(props: EditorProps) {
   const { api, creating, near, behind, turn, locks, finish } = props
@@ -56,7 +57,7 @@ export function Editor(props: EditorProps) {
     locks.value = new Set(on ? [...locks.value, part] : [...locks.value].filter((p) => p !== part))
     if (on) api.ui.toast(t('«{part}» под замком: «Случайно» это не тронет.', { part: t(name) }))
   }
-  const locked = isPart(page) && locks.value.has(page)
+  const part = lockOf(page, section)
   return (
     <div class="cl-atelier cl-column">
       <style>{EDITOR_CSS}</style>
@@ -66,18 +67,18 @@ export function Editor(props: EditorProps) {
           {PAGES.map((p) => (
             <ui.Button key={p.id} tab secondary={p.id !== page} onClick={() => setPage(p.id)}>
               {t(p.name)}
-              {isPart(p.id) && locks.value.has(p.id) && <ui.Icon name="lock" size={15} />}
+              {p.sections.some((s) => locks.value.has(lockOf(p.id, s)!)) && <ui.Icon name="lock" size={15} />}
             </ui.Button>
           ))}
         </ui.Tabs>
-        {isPart(page) && (
+        {part && (
           <button
             type="button"
             class="cl-tool"
             title={t('Не менять случайно')}
             aria-label={t('Не менять случайно')}
-            aria-pressed={locked}
-            onClick={() => lock(page, open.name)}
+            aria-pressed={locks.value.has(part)}
+            onClick={() => lock(part, part === 'build' ? section!.name : open.name)}
           >
             <ui.Icon name="lock" size={22} />
           </button>
@@ -115,6 +116,14 @@ function Chosen({ section, desk, near, behind }: { section: Section; desk: Desk;
   switch (section.kind) {
     case 'looks':
       return <Looks desk={desk} section={section} />
+    case 'build':
+      return <Build desk={desk} />
+    case 'eyes':
+      return <Eyes desk={desk} />
+    case 'brows':
+      return <Brows desk={desk} />
+    case 'marks':
+      return <Marks desk={desk} />
     case 'heads':
       return <Parts desk={desk} section={section} of="head" />
     case 'cuts':

@@ -51,7 +51,7 @@ export interface Build {
 }
 
 /** Lashes there may be to an eye (the material draws no more). */
-const MOST_LASHES = 4
+export const MOST_LASHES = 4
 
 /** A number of a save, held within its limits; anything else: as it is made. */
 const held = (v: unknown, { least, most }: { least: number; most: number }, made: number): number =>

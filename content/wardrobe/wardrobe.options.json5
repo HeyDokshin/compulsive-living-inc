@@ -4,7 +4,7 @@
 //   neighbour has too; `names`: what its channels are called, where the page calls them something else.
 // kind 'color': a colour for a channel the bodies are dyed by (h hair, s skin, e eyes, t shirt, u outer, p trousers, o shoes, a a hat or a
 //   scarf of the body's own); `a` is offered for the things put on, too. The first in the row is always the body's own colour.
-//   `patch`: for a patch sewn on (its pattern is white: none of them is light).
+//   `patch`: for a patch sewn on (its pattern is white: none of them is light); `mark`: for what is drawn on a face.
 //   `fur: true`: for animals, whose channels are fur (s most of it, S its light part, d marks, h a stripe, a the back of a badger's head).
 // kind 'thing': a thing to put on (`slot`, `model`: content/worn; `for: 'people'`: not for animals); without a model, nothing is there.
 //   More of them: content/workshops.
@@ -103,6 +103,14 @@
   { id: 'wardrobe:acc_mint', kind: 'color', channel: 'a', color: '#a9d8c2' },
   { id: 'wardrobe:acc_navy', kind: 'color', channel: 'a', color: '#394968' },
   { id: 'wardrobe:acc_mustard', kind: 'color', channel: 'a', color: '#e8b844' },
+  { id: 'wardrobe:mark_rose', kind: 'color', channel: 'mark', color: '#ec6f68' },
+  { id: 'wardrobe:mark_berry', kind: 'color', channel: 'mark', color: '#c2305a' },
+  { id: 'wardrobe:mark_sun', kind: 'color', channel: 'mark', color: '#f7c23c' },
+  { id: 'wardrobe:mark_mint', kind: 'color', channel: 'mark', color: '#4fb89a' },
+  { id: 'wardrobe:mark_sky', kind: 'color', channel: 'mark', color: '#4a93d6' },
+  { id: 'wardrobe:mark_lilac', kind: 'color', channel: 'mark', color: '#9a6fd0' },
+  { id: 'wardrobe:mark_cocoa', kind: 'color', channel: 'mark', color: '#6a3f2c' },
+  { id: 'wardrobe:mark_snow', kind: 'color', channel: 'mark', color: '#fffaf4' },
   { id: 'wardrobe:patch_ink', kind: 'color', channel: 'patch', color: '#2d3f6e' },
   { id: 'wardrobe:patch_cherry', kind: 'color', channel: 'patch', color: '#a8323c' },
   { id: 'wardrobe:patch_pine', kind: 'color', channel: 'patch', color: '#2f7f76' },
