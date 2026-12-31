@@ -35,6 +35,9 @@ export function OwnDab({ of, open, onPress }: { of: 'dab' | 'swatch'; open: bool
 
 export function OwnColor({ value, onChange, onMixed }: { value: string; onChange: (color: string) => void; onMixed: (color: string) => void }) {
   const [hsl, setHsl] = useState(() => hslOf(value))
+  const box = useRef<HTMLDivElement>(null)
+  // (under many colours it opens out of sight on a small screen)
+  useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest' }), [])
   const live = useRef({ onChange, onMixed })
   live.current = { onChange, onMixed }
   /** The colour told last, whether it was mixed here, and the one on its way. */
@@ -79,7 +82,7 @@ export function OwnColor({ value, onChange, onMixed }: { value: string; onChange
     if (!timer.current) tell()
   }
   return (
-    <div class="cl-own" role="group" aria-label={t('Свой цвет')}>
+    <div class="cl-own" ref={box} role="group" aria-label={t('Свой цвет')}>
       {BARS.map((bar) => (
         <label key={bar.id}>
           <span>{t(bar.name)}</span>

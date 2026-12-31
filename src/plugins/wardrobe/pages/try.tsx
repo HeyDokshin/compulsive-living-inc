@@ -36,7 +36,7 @@ export function Try({ desk, onNear }: { desk: Desk; onNear: (near: boolean) => v
             onNear(false)
           }}
         >
-          <ui.Icon name="wave" size={20} />
+          <ui.Icon name="hand" size={20} />
           {t('Помахать')}
         </ui.Button>
       </div>

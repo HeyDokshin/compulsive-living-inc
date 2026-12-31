@@ -8,8 +8,8 @@ import { mend, outfitOf } from '../outfit'
 import { PX } from './tile'
 
 const MODES = [
-  { id: 'wear', name: 'Примерить' },
-  { id: 'over', name: 'Записать поверх', hint: 'Какой образ сменить на нынешний? «Отменить» вернёт прежний.' },
+  { id: 'wear', name: 'Надеть' },
+  { id: 'over', name: 'Сменить', hint: 'Какой образ заменить нынешним? «Отменить» вернёт прежний.' },
   { id: 'drop', name: 'Удалить', hint: 'Какой образ удалить? «Отменить» вернёт его.' },
 ] as const
 

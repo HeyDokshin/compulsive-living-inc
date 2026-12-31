@@ -16,9 +16,11 @@ export const EDITOR_CSS = /* css */ `
 .cl-atelier-tabs > .cl-tabs { flex: 0 1 auto; min-width: 0; }
 .cl-atelier-tabs > .cl-tabs > .cl-btn { gap: 5px; padding: 9px 13px; }
 .cl-atelier-tabs > .cl-tool { flex: none; }
+.cl-atelier-tabs > .cl-tool[aria-pressed='false'] > * { opacity: .45; filter: grayscale(1); }
 .cl-atelier-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cl-atelier-line > .cl-input { flex: 1 1 180px; width: auto; min-width: 0; }
+.cl-atelier-line > .cl-input { flex: 1 1 110px; width: auto; min-width: 0; }
 .cl-atelier-foot > .cl-input { flex: 1; min-width: 0; }
+p.cl-atelier-foot { font: 700 15px/1.3 var(--ui-font); }
 /* a colour of one's own: the dab of all colours, and the three sliders */
 .cl-own-dab { display: grid; place-items: center; flex: none; background: conic-gradient(from 90deg, #f59aa5, #f5d58a, #a6dc9c, #8fd5e6, #a9a4ee, #eda0d4, #f59aa5); color: #241d17; }
 .cl-own-dab[aria-expanded='true'] { border-color: #fff; box-shadow: 0 0 0 3px var(--sh-accent); }
@@ -42,6 +44,7 @@ export const EDITOR_CSS = /* css */ `
   .cl-atelier-foot { padding: 0 10px 0 0; margin: 0 4px 4px; }
   .cl-atelier-foot > .cl-dabs { padding: 8px 10px; }
   .cl-atelier-foot > b { padding: 14px; }
+  p.cl-atelier-foot { padding: 10px 14px; }
   .cl-atelier-tabs > .cl-tabs > .cl-btn { padding: 9px 12px; font-size: 15px; }
   .cl-sheet-stand:has(.cl-atelier) .cl-act[data-of='pad'] { font-size: 0; }
   .cl-ui[data-touch] .cl-sheet-stand:has(.cl-atelier) .cl-act-arrow { width: 48px; height: 48px; background: rgba(255, 255, 255, .88); color: var(--sh-ink); }

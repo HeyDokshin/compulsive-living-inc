@@ -296,7 +296,7 @@ it('a thing is dyed in a colour of one’s own too, and its cloth stays', async 
 it('outfits are kept, put on by one press, written over, named and thrown away, and each of it can be taken back', async () => {
   const w = await atelier(false, { skin: 'player:boy', palette: { h: '#8fd3c0' } })
   await w.press('Образы')
-  expect(w.sees('Записать поверх')).toBe(false)
+  expect(w.sees('Сменить')).toBe(false)
   await w.press('Сохранить нынешний')
   expect(w.taken()).toEqual(['Образ 1'])
   await w.set('Образ 1', 'Морской')
@@ -307,7 +307,7 @@ it('outfits are kept, put on by one press, written over, named and thrown away, 
   await w.press('Морской')
   expect(w.me.model).toMatchObject({ skin: 'player:boy', palette: { h: '#8fd3c0' } })
   await w.key('KeyZ')
-  await w.press('Записать поверх')
+  await w.press('Сменить')
   await w.press('Морской')
   expect(w.outfits.value).toMatchObject([{ id: 1, name: 'Морской', outfit: { skin: 'player:curly' } }])
   await w.key('KeyZ')

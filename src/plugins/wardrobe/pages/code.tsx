@@ -46,36 +46,37 @@ export function Code({ desk }: { desk: Desk }) {
     setSaid(mended.whole ? 'worn' : 'partly')
   }
   return (
-    <ui.Scroll>
-      <ui.Field label={t('Твой образ одной строкой')} hint={t('Имени в нём нет, только облик.')} stack group>
-        <span class="cl-atelier-line">
-          <input
-            class="cl-input cl-code"
-            ref={mine}
-            readOnly
-            value={code}
-            aria-label={t('Твой образ одной строкой')}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-          <ui.Button onClick={() => void copy()}>{t('Скопировать')}</ui.Button>
-        </span>
-      </ui.Field>
-      <ui.Field label={t('Надеть образ друга')} stack group>
-        <span class="cl-atelier-line">
-          <input
-            class="cl-input cl-code"
-            ref={theirs}
-            value={text}
-            placeholder="LOOK1-…"
-            aria-label={t('Код образа')}
-            onInput={(e) => setText(e.currentTarget.value)}
-          />
-          <ui.Button onClick={() => void put()}>{t('Надеть')}</ui.Button>
-        </span>
-      </ui.Field>
-      <p class="cl-aside" role="status">
-        {said && t(SAID[said])}
-      </p>
-    </ui.Scroll>
+    <>
+      <ui.Scroll>
+        <ui.Field label={t('Твой образ одной строкой')} hint={t('Имени в нём нет, только облик.')} stack group>
+          <span class="cl-atelier-line">
+            <input
+              class="cl-input cl-code"
+              ref={mine}
+              readOnly
+              value={code}
+              aria-label={t('Твой образ одной строкой')}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <ui.Button onClick={() => void copy()}>{t('Скопировать')}</ui.Button>
+          </span>
+        </ui.Field>
+        <ui.Field label={t('Надеть образ друга')} stack group>
+          <span class="cl-atelier-line">
+            <input
+              class="cl-input cl-code"
+              ref={theirs}
+              value={text}
+              placeholder="LOOK1-…"
+              aria-label={t('Код образа')}
+              onInput={(e) => setText(e.currentTarget.value)}
+            />
+            <ui.Button onClick={() => void put()}>{t('Надеть')}</ui.Button>
+          </span>
+        </ui.Field>
+      </ui.Scroll>
+      {/* (under what is scrolled: on a phone the end of the page is out of sight) */}
+      <div role="status">{said && <p class="cl-atelier-foot">{t(SAID[said])}</p>}</div>
+    </>
   )
 }
