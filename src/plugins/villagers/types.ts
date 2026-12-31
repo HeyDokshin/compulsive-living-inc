@@ -84,6 +84,8 @@ export interface VillagerDef extends RegistryEntry {
   skin?: string
   /** The dye channel of the scarf their model has on: on a day with a scarf it is dyed, and nothing is put over it. */
   scarf?: string
+  /** Things of their own over the model, on in any outfit: a model by slot (`WEAR`); each is coloured by its slot's letter in `colors`. */
+  wear?: Record<string, string>
   /** Their face over the model's own (`lashes`: so many to an eye). */
   face?: Record<string, string | number | boolean>
   /** Models of theirs for other outfits (outfit id → model id); wraps go over their own. */
@@ -94,7 +96,7 @@ export interface VillagerDef extends RegistryEntry {
   prop?: string
   personality: string
   phrase: string
-  /** Dyes of their model by channel (none: as in its file). */
+  /** Dyes of their model by channel, and of what they `wear` by the slot's letter (none: as in the files). */
   colors: Record<string, string>
   /** Their colour on a photograph, for those who have no dye `s`. */
   fur?: string

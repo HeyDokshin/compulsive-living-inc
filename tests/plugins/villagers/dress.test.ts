@@ -79,6 +79,16 @@ describe('what a villager wears', () => {
       expect(dressOf({ ...hare, scarf: 't' }, all, scarf.id)).toMatchObject({ parts: {}, palette: { s: '#f2efe9', t: '#b63750' }, skin: 'villagers:hare' })
     })
 
+    it('has their own thing on in any outfit; what is round the neck is put aside for a scarf', () => {
+      const cook = { ...hare, wear: { hat: 'worn:chef_hat', neck: 'worn:bow' }, colors: { ...hare.colors, N: '#e58ba0' } }
+      expect(dressOf(cook, all)).toMatchObject({ wear: cook.wear, palette: cook.colors })
+      expect(modelIn(cook, dressOf(cook, all)).wear).toEqual(cook.wear)
+      expect(dressOf(cook, all, 'villagers:outfit_gone').wear).toEqual(cook.wear)
+      expect(dressOf(cook, all, scarf.id).wear).toEqual({ hat: 'worn:chef_hat', wrap: 'wardrobe:scarf' })
+      // (one whose scarf is in the model has nothing else there)
+      expect(dressOf({ ...cook, wear: { glasses: 'worn:loupe' }, scarf: 't' }, all, scarf.id).wear).toEqual({ glasses: 'worn:loupe' })
+    })
+
     it('another outfit is a model of theirs, or nothing to them: nobody is put together of parts again', () => {
       const rain = { ...hare, skins: { 'villagers:outfit_rain': 'villagers:hare_rain' } }
       expect(dressOf(rain, all, 'villagers:outfit_rain')).toMatchObject({ skin: 'villagers:hare_rain', prop: 'core:umbrella' })

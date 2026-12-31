@@ -15,11 +15,15 @@ export function dressOf(v: VillagerDef, outfitOf: (id: string) => OutfitDef | un
 function skinned(v: VillagerDef, own: OutfitDef | undefined, other: OutfitDef | undefined) {
   const parts: Record<string, string> = {}
   // (what is wrapped round one is no other outfit: what they carry in their own stays in the hand)
-  const look = { parts, wear: undefined as Record<string, string> | undefined, palette: v.colors, prop: v.prop ?? own?.prop, skin: v.skin }
+  const look = { parts, wear: v.wear, palette: v.colors, prop: v.prop ?? own?.prop, skin: v.skin }
   if (!other) return look
   const { wrap } = other.parts
   if (wrap && v.scarf) return { ...look, palette: { ...v.colors, ...(other.colors.k ? { [v.scarf]: other.colors.k } : {}) } }
-  if (wrap) return { ...look, wear: { wrap }, palette: { ...v.colors, ...other.colors } }
+  if (wrap) {
+    // (what is round the neck would come through it, and is put aside)
+    const { neck: _, ...rest } = v.wear ?? {}
+    return { ...look, wear: { ...rest, wrap }, palette: { ...v.colors, ...other.colors } }
+  }
   const skin = v.skins?.[other.id]
   return skin ? { ...look, prop: other.prop, skin } : look
 }
@@ -67,7 +71,7 @@ export const shadowOf = (v: VillagerDef) => ({ radius: 0.38 * (v.scale ?? 1), op
 /** What of a body follows from who they are and what they have on. */
 const DRAWN = ['scale', 'palette', 'parts', 'wear', 'skin', 'face'] as const
 
-/** A body from a save made when they had another model, other colours or another height: as they are now (true: it was not). */
+/** A body from a save made when they had another model, other colours or another height, or without a thing of their own: as they are now (true: it was not). */
 export function bringUpToDate(body: Entity, v: VillagerDef, look: ReturnType<typeof dressOf>): boolean {
   const now = modelIn(v, look)
   if (!body.model || DRAWN.every((k) => JSON.stringify(body.model![k]) === JSON.stringify(now[k]))) return false

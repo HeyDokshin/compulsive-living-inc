@@ -80,9 +80,7 @@ describe('models and materials', () => {
   const leaving = ['core:chibi_head_spiky', 'core:chibi_head_fringe', 'workshops:gilet']
 
   /** Things to wear the atelier does not offer yet: its next window takes them, and this list goes. */
-  const waiting = ['straw_hat', 'wreath', 'headphones', 'ears_headband', 'star_glasses', 'dark_glasses', 'hair_flower', 'earrings', 'cape'].map(
-    (name) => `worn:${name}`,
-  )
+  const waiting = ['straw_hat', 'wreath', 'headphones', 'ears_headband', 'star_glasses', 'dark_glasses', 'earrings'].map((name) => `worn:${name}`)
 
   it.each(['models', 'materials'])('each of the %s is used', (registry) => {
     const entries = content

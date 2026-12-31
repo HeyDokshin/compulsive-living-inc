@@ -89,11 +89,11 @@
     ],
     attachment: [
       { slot: 'wrap', bone: 'spine003', at: [0, 1.1, 0.2], scale: [0.135, 0.112, 0.14], turn: [8, 0, 0] },
-      { slot: 'hat', bone: 'spine005', at: [0, 1.66, 0.16], scale: [0.1, 0.1, 0.088], turn: [-6, 0, 0] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.66, 0.16], scale: [0.11, 0.1, 0.09], turn: [-6, 0, 0] },
       { slot: 'glasses', bone: 'spine005', at: [0, 1.446, 0.509], scale: [0.0845, 0.0845, 0.0845] },
       { slot: 'neck', bone: 'spine003', at: [0, 1.1, 0.2], scale: [0.135, 0.112, 0.14], turn: [8, 0, 0] },
       { slot: 'bag', bone: 'spine003', at: [0, 0.9, 0.232], scale: [0.115, 0.1, 0.173] },
-      { slot: 'ears', bone: 'spine005', at: [0, 1.6, 0.14], scale: [0.082, 0.082, 0.082] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.64, 0.14], scale: [0.083, 0.083, 0.083] },
       { slot: 'back', bone: 'spine003', at: [0, 1.1, 0.223], scale: [0.135, 0.112, 0.147] },
     ],
     height: 1.6, wide: { side: 0.45, front: 0.4 }, light: 'workshops:lukyan_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3 },

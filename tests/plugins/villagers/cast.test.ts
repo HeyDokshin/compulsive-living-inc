@@ -1,6 +1,6 @@
 /** One cast: every neighbour, and Efim, is drawn by one of the character models; those who share one look like two people. */
 import { describe, expect, it } from 'vitest'
-import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
+import { ModelDefSchema, WEAR, type ModelDef, type WearSlot } from '../../../src/engine/models/defs'
 import { channelsOf, dyeRules, dyeSpot, rgbOf, toLab } from '../../../src/engine/models/skinDye'
 import { EFIM_LOOK } from '../../../src/plugins/lighthouse/efim'
 import type { OutfitDef, VillagerDef } from '../../../src/plugins/villagers'
@@ -18,10 +18,23 @@ for (const pack of ['villagers', 'events', 'workshops'])
 
 /** Everyone who is drawn by a model somebody else may have too: whose it is by right goes first. */
 const cast = [
-  ...['events:pip', 'events:bruno', 'workshops:iya', 'workshops:runa', 'workshops:lukyan'].map((skin) => ({ id: skin, skin, colors: {}, scale: 1 })),
-  ...villagers.map((v) => ({ id: v.id, skin: v.skin, colors: v.colors, scale: v.scale ?? 1 })),
-  { id: 'efim', skin: EFIM_LOOK.skin, colors: { ...EFIM_LOOK.palette, t: EFIM_LOOK.clothing.t.color }, scale: EFIM_LOOK.scale * 12 },
+  ...['events:pip', 'events:bruno', 'workshops:iya', 'workshops:runa', 'workshops:lukyan'].map((skin) => ({
+    id: skin,
+    skin,
+    colors: {},
+    scale: 1,
+    wear: {},
+  })),
+  ...villagers.map((v) => ({ id: v.id, skin: v.skin, colors: v.colors, scale: v.scale ?? 1, wear: v.wear ?? {} })),
+  {
+    id: 'efim',
+    skin: EFIM_LOOK.skin,
+    colors: { ...EFIM_LOOK.palette, t: EFIM_LOOK.clothing.t.color },
+    scale: EFIM_LOOK.scale * 12,
+    wear: EFIM_LOOK.wear,
+  },
 ]
+const worn = (wear: object) => Object.entries(wear) as [WearSlot, string][]
 const pairs = cast.flatMap((a, i) => cast.slice(i + 1).flatMap((b) => (a.skin && a.skin === b.skin ? [[a, b] as const] : [])))
 
 /** What a channel of someone's looks like: their dye, or the colour it has in the model. */
@@ -68,7 +81,8 @@ describe('the cast', () => {
   it.each(cast.map((c) => [c.id, c] as const))('%s is drawn by a character model, and dyed only where it has a channel', (_, c) => {
     const model = models.get(c.skin ?? '')
     expect(model).toBeDefined()
-    expect(channelsOf(model!)).toEqual(expect.arrayContaining(Object.keys(c.colors).filter((k) => k !== 'e')))
+    const things = worn(c.wear).map(([slot]) => WEAR[slot].key as string)
+    expect(channelsOf(model!)).toEqual(expect.arrayContaining(Object.keys(c.colors).filter((k) => k !== 'e' && !things.includes(k))))
     if ('e' in c.colors) expect(model!.eyes?.drawn).toBe(true)
   })
 
@@ -82,6 +96,27 @@ describe('the cast', () => {
     expect(fur!.length, 'fur').toBeGreaterThanOrEqual(1)
     expect(clothes!.length, 'clothes').toBeGreaterThanOrEqual(2)
     expect(Math.abs(a.scale - b.scale), 'height').toBeGreaterThanOrEqual(0.049)
+  })
+
+  it('whoever is drawn by somebody else’s model has a thing or two of their own to wear, and its owner none', () => {
+    const things = new Map(repoJson5<ModelDef[]>('content/worn/models.json5').map((m) => [m.id, m]))
+    for (const [a, b] of pairs) {
+      const [owner, other] = a.id === a.skin ? [a, b] : [b, a]
+      expect(owner.id).toBe(owner.skin)
+      expect(owner.wear, owner.id).toEqual({})
+      for (const [slot, id] of worn(other.wear)) {
+        expect(Object.keys(things.get(id)?.palette ?? {}), `${other.id}: ${id}`).toContain(WEAR[slot].key)
+        const place = models.get(other.skin!)!.attachment?.find((a) => a.slot === slot)
+        expect(place && !place.own, `${other.id}: ${slot}`).toBe(true)
+      }
+      expect(worn(other.wear).length, other.id).toBeLessThanOrEqual(2)
+    }
+    // (a penguin in a hat of its own and an otter with goggles and a kerchief are told by those)
+    const bare = pairs.flat().filter((c) => c.id !== c.skin && !worn(c.wear).length)
+    expect(bare.map((c) => c.id)).toEqual(['villagers:plombir', 'villagers:ugu'])
+    // and no two have the same thing of the same colour
+    const all = cast.flatMap((c) => worn(c.wear).map(([slot, id]) => `${id} ${(c.colors as Record<string, string>)[WEAR[slot].key] ?? ''}`))
+    expect(new Set(all).size).toBe(all.length)
   })
 
   it('nothing is left of the badger’s blaze on the marten: from its white to the black all is of one colour', () => {
@@ -110,7 +145,7 @@ describe('the cast', () => {
 describe('what one of the cast is seen in', () => {
   it.each(villagers.map((v) => [v.id, v] as const))('%s: their own body and colours in any outfit, one the game no longer has too', (_, v) => {
     const own = dressOf(v, outfitOf)
-    expect(own).toMatchObject({ skin: v.skin, palette: v.colors })
+    expect(own).toMatchObject({ skin: v.skin, palette: v.colors, wear: v.wear })
     expect(dressOf(v, outfitOf, 'villagers:outfit_of_an_older_game')).toEqual(own)
     for (const { id } of outfits) expect(dressOf(v, outfitOf, id).skin, id).toBe(v.skin)
   })

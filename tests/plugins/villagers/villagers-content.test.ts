@@ -95,9 +95,8 @@ it('fits daily wraps to a bone present in both versions of every skinned neighbo
         skin.surfaces!.map((s) => s.dye),
         v.id,
       ).toContain(v.scarf)
-    // (a scarf can be put on nobody whose model has no place for one)
     const socket = skin.attachment?.find((a) => a.slot === 'wrap')
-    if (!socket) continue
+    if (!socket) expect.unreachable(`no place for a scarf: ${v.id}`)
     expect(!!v.scarf, v.id).toBe(!!socket.own)
     const options = wardrobe.find((p) => p.id === v.personality)!.wardrobe
     const wraps = outfits.filter((o) => options.includes(o.id) && o.parts.wrap)

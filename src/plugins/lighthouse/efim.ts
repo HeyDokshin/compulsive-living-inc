@@ -25,7 +25,7 @@ const EFIM: Speaker = { name: 'lh.cast.efim', title: 'lh.cast.efim.title', voice
 /** Rings of the sailor's jersey: rows of a pattern's tile, a third of them light. */
 const RINGS = `own:${'c30'.repeat(12)}` as const
 
-/** The model of the joiner who teaches in the workshop, in grey, navy and stripes, and a little shorter than he. */
+/** The model of the joiner who teaches in the workshop, in grey, navy, stripes and a captain's cap, and a little shorter than he. */
 export const EFIM_LOOK = {
   shape: 'rig',
   ref: 'core:chibi',
@@ -33,6 +33,7 @@ export const EFIM_LOOK = {
   skin: 'workshops:lukyan',
   palette: { s: '#9b9b9c', S: '#e2dfd8', u: '#1c2c54', p: '#4a5262', o: '#2c2c34' },
   clothing: { t: { quality: 'patterned', color: '#2b3f66', pattern: RINGS } },
+  wear: { hat: 'worn:captain_cap' },
   size: [1, 1, 1],
   color: '#fff',
   anchor: 'bottom',

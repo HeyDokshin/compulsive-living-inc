@@ -120,7 +120,7 @@ describe('Efim', () => {
       vi.spyOn(pose, 'habits').mockImplementation((e, h) => void ('lightkeeper' in e && (habits = h)))
     })
     const [e] = efims(g)
-    expect(e!.model).toMatchObject({ skin: 'workshops:lukyan', scale: 0.95 / 12 })
+    expect(e!.model).toMatchObject({ skin: 'workshops:lukyan', scale: 0.95 / 12, wear: { hat: 'worn:captain_cap' } })
     expect(habits).toMatchObject({ tempo: 0.8 })
   })
   it('has a word for the player, and is none of the neighbours', async () => {
@@ -140,9 +140,14 @@ describe('Efim in a save', () => {
     clock(2026, 5, 1)
     g = await after()
   })
-  beforeAll(() => reload(g))
-  it('is one after a load, and after a room', () => {
+  // (as in a save made before he had his cap)
+  beforeAll(() => {
+    efims(g)[0]!.model!.wear = undefined
+    return reload(g)
+  })
+  it('is one after a load, and after a room, his cap on', () => {
     expect(efims(g)).toHaveLength(1)
+    expect(efims(g)[0]!.model!.wear).toEqual({ hat: 'worn:captain_cap' })
     goInto(g, 'house')
     goInto(g, null)
     expect(efims(g)).toHaveLength(1)

@@ -69,7 +69,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `kitchen:dishes`, `farm:crops` | cooking and growing |
 | `collection:species` | fish, bugs, fossils, minerals (`zones` of a bug: where it is met more often) |
 | `garden:species`, `nature:trees` | flowers and trees (`places` of a tree: how well it does in each zone of a new island) |
-| `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers |
+| `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers. A neighbour's `wear: { hat: 'worn:chef_hat' }` puts things of their own over their model in any outfit, a model by slot; the slot's letter in `colors` (`H` for a hat, see `WEAR`) colours one. It shows where their model has a place for the slot (`skinned.attachment`); what is round the neck (`neck`) comes off on a day with a scarf |
 | `villagers:lines`, `villagers:questions`, `villagers:requests` | what they say and ask for |
 | `stories:arcs`, `stories:chapters` | neighbours' stories |
 | `scenes:scripts` | cutscenes. A step may say `role: 'greeting'` or `'farewell'` (heard once when several pieces of news are told together) and `extra: true` (left out when there is a lot to tell); a line with `wide: true` is said over the picture as it is, without the close-up |
