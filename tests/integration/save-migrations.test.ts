@@ -32,6 +32,7 @@ import { Hooks } from '../../src/engine/events/Hooks'
 import { Registry } from '../../src/engine/registry/Registry'
 import { componentVersions, restoreEntities } from '../../src/engine/save/codec'
 import { fakeGame, nothing } from '../helpers/fakeApi'
+import { repoJson5 } from '../helpers/content'
 import { upgrade, type Saver } from '../helpers/saves'
 import { encodeRuns } from '../../src/shared/runs'
 import type { Migrations } from '../../src/engine/save/versions'
@@ -221,6 +222,28 @@ describe('saves of older versions', () => {
       const parts = { top: 'workshops:cape', bag: 'none' }
       expect(back({ skin: '', palette: { t: '#629895' }, parts })).toMatchObject({ palette: { t: '#629895', N: '#629895' }, wear: { neck: 'worn:kerchief' } })
       expect(back({ skin: '', parts: { ...parts, neck: 'wardrobe:neck_scarf_cozy' } }).wear).toEqual({ wrap: 'wardrobe:neck_scarf_cozy' })
+    })
+
+    it('leaves what the body has no place for behind, with its colour and cloth', () => {
+      const parts = { hat: 'wardrobe:hat_postman', glasses: 'wardrobe:glasses_round', neck: 'wardrobe:neck_scarf_cozy', bag: 'wardrobe:bag_satchel' }
+      const all = { hat: 'worn:captain_cap', glasses: 'worn:round_glasses', wrap: 'wardrobe:neck_scarf_cozy', bag: 'worn:satchel' }
+      const heads = {
+        'player:boy': 'core:chibi_head',
+        'player:maggie': 'wardrobe:head_topbun',
+        'player:professor': 'wardrobe:head_grandpa',
+        'player:curly': 'core:chibi_head_curly',
+      }
+      const sailor = { ...parts, head: 'core:chibi_head', facial: 'wardrobe:facial_beard' }
+      const bodies = repoJson5<Array<{ id: string; skinned: { attachment: Array<{ slot: string }> } }>>('content/player/models.json5')
+      const cases = [...Object.entries(heads).map(([skin, head]) => [skin, { ...parts, head }] as const), ['player:sailor', sailor] as const]
+      for (const [skin, on] of cases) {
+        const clothing = { hat: cloth('#b8322c', { quality: 'mythical' }), neck: cloth('#445566', { weave: 'rib' }) }
+        const now = back({ skin: '', palette: { a: '#b8322c', k: '#445566' }, clothing, parts: on })
+        const slots = bodies.find((m) => m.id === skin)!.skinned.attachment.map((a) => a.slot)
+        expect([skin, now.wear]).toEqual([skin, Object.fromEntries(Object.entries(all).filter(([slot]) => slots.includes(slot)))])
+        expect([skin, 'H' in now.palette!, 'hat' in now.clothing!]).toEqual([skin, slots.includes('hat'), slots.includes('hat')])
+        expect([skin, 'wrap' in now.clothing! || 'neck' in now.clothing!]).toEqual([skin, slots.includes('wrap')])
+      }
     })
 
     it('with buns: the overalls take the colour of the trousers, unless he had overalls on', () => {

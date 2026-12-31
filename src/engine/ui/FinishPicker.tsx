@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { locale } from '../i18n/i18n'
 import { finishBackground, qualities, type Finish } from '../items/finish'
 import { Modes } from './Modes'
@@ -15,12 +16,15 @@ export function FinishPicker({
   value,
   colors,
   own = [],
+  lead,
   onChange,
 }: {
   value: Finish
   colors: readonly string[]
   /** Patterns the player drew (the home computer keeps them), offered after the ready-made ones. */
   own?: ReadonlyArray<{ id: OwnPattern; name: string }>
+  /** What stands before the colours. */
+  lead?: ComponentChildren
   onChange: (f: Finish) => void
 }) {
   const sample = (f: Finish, name: string, selected: boolean) => (
@@ -35,7 +39,10 @@ export function FinishPicker({
   return (
     <div style={{ display: 'grid', gap: '12px' }}>
       <Modes items={qualities.map((id, i) => ({ id, label: labels[locale.value][i]! }))} value={value.quality} onPick={pick} />
-      <div class="cl-swatches">{colors.map((color) => sample({ ...value, color }, color, color === value.color))}</div>
+      <div class="cl-swatches">
+        {lead}
+        {colors.map((color) => sample({ ...value, color }, color, color === value.color))}
+      </div>
       {value.quality === 'patterned' && (
         <div class="cl-swatches">
           {UI_PATTERNS.map((pattern, i) => sample({ ...value, pattern }, motifs[locale.value][i]!, pattern === value.pattern))}

@@ -1,6 +1,7 @@
-/** Dressing the character, without a screen: what a choice changes, whether it is on, a look at random. */
+/** Dressing the character, without a screen: what a choice changes, whether it is on (somebody at random: `dice.ts`). */
 import { WEAR, type Entity, type Finish, type WearSlot } from '@sdk'
-import { PLACES, placeOf, type Body, type Look, type Thing, type WardrobeOption } from './options'
+import { placeOf, type Body, type Look, type Thing } from './options'
+import type { Shot } from './pages'
 
 export type Model = NonNullable<Entity['model']>
 
@@ -12,6 +13,8 @@ export interface Change {
   clothing?: Record<string, Finish | null>
   wear?: Record<string, string | null>
 }
+
+const SLOTS = Object.keys(WEAR) as WearSlot[]
 
 const same = (a?: string, b?: string) => a?.toLowerCase() === b?.toLowerCase()
 
@@ -63,22 +66,19 @@ export function finish(d: Dyed, f?: Finish): Change {
   return { palette: { [d.color]: !f || same(f.color, d.own) ? null : f.color }, clothing: { [d.cloth]: plain ? null : f } }
 }
 
-/** Somebody at random: a body, each of its colours, and now and then (`things`, 0…1) a thing in a place for one. */
-export function anyone(options: readonly WardrobeOption[], bodyOf: (skin: string) => Body, random: () => number, things: number): Change {
-  const pick = <T>(list: readonly T[]): T | undefined => list[Math.floor(random() * list.length)]
-  const skin = pick(options.filter((o) => o.kind === 'look'))?.skin
-  if (!skin) return {}
-  const { colors, slots } = bodyOf(skin)
-  const palette = Object.keys(colors).flatMap((channel) => {
-    const o = pick(options.filter((c) => c.kind === 'color' && c.channel === channel))
-    return o ? [[channel, o.color as string]] : []
-  })
-  const on = PLACES.flatMap((place) => {
-    const o =
-      random() < things
-        ? pick(options.filter((t): t is Thing => t.kind === 'thing' && !!t.model && place.includes(t.slot) && slots.includes(t.slot)))
-        : undefined
-    return o ? [[o.slot, o.model!]] : []
-  })
-  return { skin, palette: Object.fromEntries(palette) as Record<string, string>, wear: Object.fromEntries(on) as Record<string, string> }
+/** …without what this body has no place for (it was put on when it had: nobody sees it, and nothing takes it off). */
+export function fitted(model: Model, body: Body): Model {
+  const gone = SLOTS.filter((slot) => !body.slots.includes(slot))
+  const none = (keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, null]))
+  return wear(model, { palette: none(gone.map((slot) => WEAR[slot].key)), clothing: none(gone), wear: none(gone) })
+}
+
+/** The character for a picture that shows `of` them: what is not in it is left out, so that it is not drawn again when that changes. */
+export function pictured(model: Model, of: Shot): Model {
+  const off = SLOTS.filter((slot) => !model.wear?.[slot])
+  const out: Record<string, null> = Object.fromEntries(off.map((slot) => [slot, null]))
+  const palette: Record<string, null> = Object.fromEntries(off.map((slot) => [WEAR[slot].key, null]))
+  // (the shoes are in the whole picture alone)
+  if (of !== 'whole') palette.o = out.o = null
+  return wear(model, { palette, clothing: out })
 }
