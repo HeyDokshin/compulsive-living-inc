@@ -61,15 +61,12 @@ for (const [pack, id, palette] of DYED)
 test('a mark is drawn on both cheeks in its own colour, and nothing round it', async ({ page }) => {
   await open(page)
   const def = skinned('villagers', 'villagers:zefirka')
-  // (of the first surface that is fur or skin: marks lie on no other)
-  const { color } = def.surfaces!.find((s) => s.is === 'fur' || s.is === 'skin')!
-  const seen = await page.evaluate(([def, color]) => dyes.marked({ ...def, surfaces: [{ ...def.surfaces![0]!, is: 'fur', color }] }, color, '#3060d0'), [
-    def,
-    color,
-  ] as const)
+  // (the light fur of the face)
+  const fur = def.surfaces!.find((s) => s.is === 'fur')!
+  const seen = await page.evaluate(([def, fur]) => dyes.marked({ ...def, surfaces: [fur] }, fur.color, '#3060d0'), [def, fur] as const)
   const near = (got: number[], hex: string) => Math.max(...[1, 3, 5].map((i, k) => Math.abs(parseInt(hex.slice(i, i + 2), 16) - got[k]!)))
   for (const dot of seen.dots) expect(near(dot, '#3060d0'), String(dot)).toBeLessThan(3)
-  expect(near(seen.between, color), String(seen.between)).toBeLessThan(2)
+  expect(near(seen.between, fur.color), String(seen.between)).toBeLessThan(2)
   expect(seen.black).toBe(0)
 })
 

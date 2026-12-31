@@ -111,7 +111,7 @@ async function lostAndBack(def: Skinned, dye: Dye) {
 /** Half as wide as the flat face, and from where to where it is high. */
 const FACE = { half: 0.4, low: 1, high: 1.5 }
 
-/** A face all of one colour with a dot in `ink` on each cheek: its colours at the dots and between them, and how many other colours than those two there are far from an edge. */
+/** A face all of one colour with a dot in `ink` on each cheek: its colours at the dots and between them, and how many places are black. */
 async function marked(def: Skinned, face: string, ink: string) {
   const { half, low, high } = FACE
   const z = def.eyes!.front + 0.05
@@ -137,7 +137,7 @@ async function marked(def: Skinned, face: string, ink: string) {
   return {
     dots: [at(middle[0], middle[1]), at(2 * about! - middle[0], middle[1])],
     between: at(about!, middle[1]),
-    black: got.filter((v, i) => i % 4 === 0 && v + got[i + 1]! + got[i + 2]! === 0).length,
+    black: got.filter((v, i) => i % 4 === 0 && !(v + got[i + 1]! + got[i + 2]!)).length,
   }
 }
 
