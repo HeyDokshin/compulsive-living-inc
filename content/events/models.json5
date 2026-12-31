@@ -3,7 +3,7 @@
   // Bruno (content/events/models/*.glb, made by tools/models/fit_character.mjs): he plays the player's clips.
   { id: 'events:bruno', skinned: {
     eyes: { left: [0.174, 1.436], right: [-0.174, 1.436], size: [0.041, 0.047], front: 0.1, color: '#1c1210', drawn: true, brow: { color: '#8d7f72' } },
-    mouth: { at: [0, 1.2], wide: 0.062, color: '#2f2622', bends: { wide: 0.13, by: 0.037 } },
+    mouth: { at: [0, 1.2], wide: 0.062, color: '#2f2622', bends: { wide: 0.13, by: 0.037, glad: 2.5 } },
     // (beyond the cuffs, 0.72 to the side, there is only fur: at the seams of the picture the backpack's colours run into the paws)
     surfaces: [
       // (behind, the blaze goes lower than in front, where the muzzle is. From its white to the black there are four dyes, a step apart: where they are of one colour, no edge of it is left)
@@ -64,7 +64,7 @@
     surfaces: [
       { color: '#faebd7', is: 'fur', from: 1.02 }, { color: '#fbcabd', is: 'fur', from: 1.1, to: 1.47 }, { color: '#f9b4a7', is: 'fur', from: 1.1, to: 1.5 }, { color: '#8c775e', is: 'fur', from: 1.05, to: 1.4 },
       { color: '#edaca3', is: 'gloss', from: 1.15, to: 1.21, within: 0.06 }, { color: '#cab295', is: 'leather', from: 1.6 }, { color: '#b49c80', is: 'leather', from: 1.6 },
-      { color: '#f99aa6', is: 'cloth', from: 1.47 }, { color: '#60843e', is: 'cloth', from: 1.46 }, { color: '#f9d889', is: 'cloth', from: 1.49, to: 1.65 },
+      { color: '#f99aa6', is: 'cloth', from: 1.47 }, { color: '#fcacb2', is: 'cloth', from: 1.48, to: 1.66, front: 0.16 }, { color: '#f9c5c1', is: 'cloth', from: 1.48, to: 1.66, front: 0.16 }, { color: '#e0a198', is: 'cloth', from: 1.48, to: 1.66, front: 0.16 }, { color: '#60843e', is: 'cloth', from: 1.46 }, { color: '#f9d889', is: 'cloth', from: 1.49, to: 1.65 },
       { color: '#ead7b5', is: 'cloth', from: 0.6, to: 1.02, within: 0.61 }, { color: '#f4e7d7', is: 'fur', from: 0.8, to: 1.02 }, { color: '#ac9889', is: 'fur', from: 0.8, to: 1.02 }, { color: '#786150', is: 'leather', from: 0.8, to: 1.02 },
       { color: '#4b6e43', is: 'cloth', from: 0.31, to: 1.03, within: 0.4 }, { color: '#71633b', is: 'leather', from: 0.5, to: 0.9, within: 0.4 }, { color: '#785439', is: 'leather', from: 0.5, to: 0.9, within: 0.4 },
       // (at the seams of the picture the apron's green runs into the shirt, the flower's pink into its leaves)
@@ -74,6 +74,17 @@
       { color: '#734f2d', is: 'leather', to: 0.13 }, { color: '#422d22', is: 'leather', to: 0.05 },
     ],
     height: 1.6, wide: { side: 0.39, front: 0.28 }, light: 'events:myata_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { bounce: 0.035 },
+    // (further from the chest than the common one: nearer, the straps vanish under the sleeves)
+    moves: {
+      clap: { seconds: 1.1, upper: true, keys: [
+        { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+      ] },
+    },
     soft: [
       { bone: 'spine005', from: [0.33, 1.47, -0.03], to: [0.68, 1.33, -0.12], size: [0.12, 0.12, 0.2], mirror: true, freq: 3.2, most: 12, twitch: { deg: 9, every: 7 } },
       { bone: 'spine', from: [0, 0.54, -0.28], to: [0, 0.55, -0.42], size: [0.12, 0.12, 0.06], freq: 3, most: 12, wag: { deg: 9, freq: 5 } },
@@ -83,7 +94,7 @@
   // Plyos (content/events/models/*.glb, made by tools/models/fit_character.mjs): an otter in a straw hat; the source has no tail.
   { id: 'events:plyos', skinned: {
     eyes: { left: [0.189, 1.34], right: [-0.189, 1.34], size: [0.046, 0.051], front: 0.1, color: '#1c100f', drawn: true, brow: { over: 0.122, high: 0.05 } },
-    mouth: { at: [0, 1.135], wide: 0.085, color: '#4a3022', bends: { wide: 0.17, by: 0.03 } },
+    mouth: { at: [0, 1.135], wide: 0.085, color: '#4a3022', bends: { wide: 0.17, by: 0.03, glad: 4 } },
     // (from 1.5 up it is the hat, its brim is painted as brown below as the fur is)
     surfaces: [
       { color: '#795b46', is: 'fur', from: 1.08, to: 1.5 }, { color: '#ecd6b5', is: 'fur', from: 0.99, to: 1.5 }, { color: '#efb693', is: 'fur', from: 1.15, to: 1.32 }, { color: '#b29a7e', is: 'fur', from: 0.99, to: 1.48 },
@@ -95,6 +106,17 @@
       { color: '#6a3414', is: 'leather', to: 0.19 }, { color: '#5a4a39', is: 'leather', to: 0.04 },
     ],
     height: 1.55, wide: { side: 0.43, front: 0.35 }, light: 'events:plyos_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3, shift: 0.03 },
+    // (further from the chest than the common one: nearer, the cords of the hood vanish in the sleeves)
+    moves: {
+      clap: { seconds: 1.1, upper: true, keys: [
+        { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+      ] },
+    },
     soft: [
       { bone: 'spine005', from: [0.43, 1.42, -0.05], to: [0.5, 1.46, -0.06], size: [0.06, 0.09, 0.1], mirror: true, freq: 5, most: 7, twitch: { deg: 5, every: 10 } },
       { bone: 'spine003', from: [0, 1.1, -0.25], to: [0, 0.88, -0.32], size: [0.33, 0.1, 0.09], freq: 2.6, damp: 0.45, most: 6 },
@@ -103,7 +125,7 @@
   // Koritsa (content/events/models/*.glb, made by tools/models/fit_character.mjs): her antlers go over the measure of height.
   { id: 'events:koritsa', skinned: {
     eyes: { left: [0.16, 1.266], right: [-0.16, 1.266], size: [0.038, 0.05], front: 0.1, color: '#140c0b', drawn: true, brow: { over: 0.1, color: '#6e4128' } },
-    mouth: { at: [0, 1.036], wide: 0.075, color: '#4a2a1c', bends: { wide: 0.14, by: 0.037 } },
+    mouth: { at: [0, 1.036], wide: 0.075, color: '#4a2a1c', bends: { wide: 0.14, by: 0.037, glad: 2.5 } },
     surfaces: [
       { color: '#9d6944', is: 'fur', from: 0.98 }, { color: '#875531', is: 'fur', from: 0.98 }, { color: '#c1916d', is: 'fur', from: 0.98, to: 1.45 }, { color: '#b47e5a', is: 'fur', from: 0.98, to: 1.5 }, { color: '#d3745e', is: 'fur', from: 1.1, to: 1.25 },
       { color: '#593425', is: 'fur', from: 1, to: 1.2 },

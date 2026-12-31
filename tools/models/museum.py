@@ -225,8 +225,8 @@ DOOR = (
 # the pack's skinned model, kept as it is (made by fit_character.mjs, not here)
 SKINNED = """  // Mira (content/museum/models/*.glb, made by tools/models/fit_character.mjs): a she-bear in a patterned cardigan, thin round glasses on her muzzle.
   { id: 'museum:mira', skinned: {
-    eyes: { left: [0.183, 1.384], right: [-0.183, 1.384], size: [0.046, 0.052], front: 0.1, color: '#1d100e', lid: '#7a5035', drawn: true },
-    mouth: { at: [0, 1.232], wide: 0.075 },
+    eyes: { left: [0.183, 1.384], right: [-0.183, 1.384], size: [0.046, 0.052], front: 0.1, color: '#1d100e', drawn: true, brow: { over: 0.15, high: 0.07 } },
+    mouth: { at: [0, 1.225], wide: 0.078, drawn: true, color: '#33170f', cat: 0.8 },
     // (gold is what the glasses, the magnifier and the badge are: only there)
     surfaces: [
       { color: '#80553a', is: 'fur', from: 1.02 }, { color: '#e3c099', is: 'fur', from: 1.12 }, { color: '#c76f5e', is: 'fur', from: 1.2, to: 1.36 }, { color: '#583725', is: 'fur', from: 1.02 },
@@ -244,6 +244,25 @@ SKINNED = """  // Mira (content/museum/models/*.glb, made by tools/models/fit_ch
       { color: '#6b3e21', is: 'leather', to: 0.125 }, { color: '#372c24', is: 'leather', to: 0.05 },
     ],
     height: 1.55, wide: { side: 0.45, front: 0.4 }, light: 'museum:mira_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 4, shift: 0.035 },
+    // (further from the chest than the common one: nearer, the sleeves sink into the cardigan and the badge)
+    moves: {
+      clap: { seconds: 1.1, upper: true, keys: [
+        { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+      ] },
+      seatedClap: { seconds: 1.1, keys: [
+        { at: 0.18, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.3, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        { at: 0.42, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.54, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        { at: 0.66, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+        { at: 0.78, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+      ] },
+    },
     soft: [
       { bone: 'spine005', from: [0.3, 1.7, 0], to: [0.4, 1.86, -0.02], size: [0.13, 0.14, 0.12], mirror: true, freq: 5, most: 6, twitch: { deg: 4.5, every: 14 } },
       { bone: 'spine', from: [0, 0.48, -0.36], to: [0, 0.48, -0.48], size: [0.1, 0.1, 0.05], freq: 3, most: 10, wag: { deg: 7, freq: 4 } },
