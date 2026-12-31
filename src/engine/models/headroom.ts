@@ -71,11 +71,12 @@ export function headroomOf(scene: Object3D, head: Object3D, parts: readonly Soft
 
 /**
  * The room of a body under another's head: its own hands round that head. `place`: from where things are on the head's own
- * body to where they are on this one (bind poses). The head bones of the two stand alike, as on all of one skeleton.
+ * body to where they are on this one (bind poses); `large`: so many times as large there. The head bones of the two stand
+ * alike, as on all of one skeleton.
  */
-export function roomUnder(own: Headroom, other: Headroom, place: Matrix4): Headroom {
+export function roomUnder(own: Headroom, other: Headroom, place: Matrix4, large: number): Headroom {
   const { bone, middle, reach } = other.head
-  const over = own.head.bone.matrixWorld.clone().invert().multiply(place).multiply(bone.matrixWorld)
+  const over = new Matrix4().makeScale(large, large, large).multiply(own.head.bone.matrixWorld.clone().invert()).multiply(place).multiply(bone.matrixWorld)
   const size = over.getMaxScaleOnAxis()
   return { ...own, head: { bone: own.head.bone, middle: middle.clone().applyMatrix4(over), reach: reach.map((far) => far * size) } }
 }

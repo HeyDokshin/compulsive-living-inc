@@ -28,6 +28,13 @@ export const MarkDefSchema = z.looseObject({
   /** `skin`: that of the skin or fur it lies on, whatever its dye; it takes away what is in the picture there. */
   color: z.union([DyeColor, z.literal('skin')]),
   strength: z.number().min(0).max(1).default(1),
+  /**
+   * In its own colour it is so much darker than what it lies on at least (OKLab: black is 0, white 1), or lighter on what is
+   * dark already: freckles are seen on any skin and in any fur.
+   */
+  stands: z.number().min(0).max(1).default(0),
+  /** What players call it; one without a name is not offered to them. */
+  name: z.string().optional(),
 })
 export type MarkDef = z.infer<typeof MarkDefSchema>
 

@@ -79,15 +79,15 @@ export function dyeUnder(head: Skinned, dye: Dye | undefined): Dye {
   return skin.length ? { ...dye, palette: { s: hexOf(meanOf(skin)), ...dye?.palette } } : { ...dye }
 }
 
-/** What becomes of each channel that is dyed. */
+/** What becomes of each channel that is dyed. Brows nobody dyes go with the hair. */
 export function dyeRules(def: Skinned, palette: Dye['palette'], clothing?: Dye['clothing']): DyeRule[] {
   return dyedOf(def).flatMap((channel) => {
-    const color = colorOf(channel, palette, clothing)
+    const own = colorOf(channel, palette, clothing)
+    const as = channel === 'b' && !own ? 'h' : channel
+    const color = own ?? colorOf(as, palette, clothing)
     if (!color) return []
-    const surfaces = def.surfaces?.filter((s) => s.dye === channel) ?? []
-    return [
-      { channel, ref: surfaces.length ? meanOf(surfaces) : rgbOf(color), to: rgbOf(color), ...(clothing?.[channel] ? { finish: clothing[channel] } : {}) },
-    ]
+    const surfaces = def.surfaces?.filter((s) => s.dye === as) ?? []
+    return [{ channel, ref: surfaces.length ? meanOf(surfaces) : rgbOf(color), to: rgbOf(color), ...(clothing?.[as] ? { finish: clothing[as] } : {}) }]
   })
 }
 

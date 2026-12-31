@@ -56,6 +56,36 @@ describe('a dye', () => {
   })
 })
 
+describe('brows of the picture', () => {
+  const HAIR = '#4a2414'
+  const def = skinnedOf({
+    surfaces: [
+      { color: HAIR, is: 'hair', from: 1.3, to: 1.35, within: 0.2, front: 0.1, dye: 'b' },
+      { color: '#eab49d', is: 'skin' },
+      { color: HAIR, is: 'hair', from: 1, dye: 'h' },
+      { color: '#6c3b18', is: 'hair', from: 1, dye: 'h' },
+    ],
+  })
+  const whole = skinnedOf({ surfaces: def.surfaces!.slice(1) })
+  type At = [x: number, y: number, z: number]
+  const brow: At = [0.1, 1.32, 0.3]
+  const curl: At = [0.3, 1.32, 0.3]
+
+  it('go with the hair to the last bit while nobody dyes them', () => {
+    for (const at of [brow, curl])
+      expect(dyeSpot(def, dyeRules(def, { h: '#e8c878' }), rgbOf('#52290f'), ...at)).toEqual(
+        dyeSpot(whole, dyeRules(whole, { h: '#e8c878' }), rgbOf('#52290f'), ...at),
+      )
+  })
+
+  it('have a colour of their own, and the hair keeps its', () => {
+    const rules = dyeRules(def, { h: '#e8c878', b: '#2060c0' })
+    expect(apart(dyeSpot(def, rules, rgbOf(HAIR), ...brow), rgbOf('#2060c0'))).toBeLessThan(3)
+    expect(dyeSpot(def, rules, rgbOf(HAIR), ...curl)).toEqual(dyeSpot(whole, dyeRules(whole, { h: '#e8c878' }), rgbOf(HAIR), ...curl))
+    expect(dyeSpot(def, dyeRules(def, { b: '#2060c0' }), rgbOf(HAIR), ...curl)).toEqual(rgbOf(HAIR))
+  })
+})
+
 const CAT = skinnedOf({
   surfaces: [
     { color: '#cda171', is: 'fur', from: 1, dye: 's' },

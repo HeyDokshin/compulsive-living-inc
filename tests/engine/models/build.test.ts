@@ -1,7 +1,7 @@
 /** Another height, a larger head, a stouter body, other eyes and brows than the file has: how far they go, and that nothing else changes. */
 import { Vector3, type BufferGeometry, type Object3D, type SkinnedMesh } from 'three'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BuildLimitsSchema, buildOf, ownFace } from '../../../src/engine/models/build'
+import { BuildLimitsSchema, buildOf, limitsOf, ownFace } from '../../../src/engine/models/build'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
 import type { SkinnedLibrary, SkinnedLook } from '../../../src/engine/models/SkinnedLibrary'
 import { disposeView } from '../../../src/engine/render/disposeView'
@@ -29,6 +29,13 @@ describe('what an entity says of its build', () => {
     expect(buildOf({ build: { height: NaN, head: Infinity, girth: 'x' as never } }, LIMITS)).toEqual({ size: 1, height: 1, head: 1, girth: 1 })
     // (its `scale` is another thing: a giant of a story is as large as it says)
     expect(buildOf({ scale: 2, build: { height: 1.1 } }, LIMITS).size).toBeCloseTo(2.2)
+  })
+
+  it('a model that cannot go as far has limits of its own, never wider than those of all', () => {
+    const def = (girth?: object) => ModelDefSchema.parse({ id: 'a:b', skinned: { girth } }).skinned!
+    expect(limitsOf(def(), LIMITS)).toBe(LIMITS)
+    expect(limitsOf(def({ most: 1 }), LIMITS)).toEqual({ ...LIMITS, girth: { least: LIMITS.girth.least, most: 1 } })
+    expect(limitsOf(def({ least: 0.1, most: 9 }), LIMITS)).toEqual(LIMITS)
   })
 
   it('and what is spoilt in a save does not take the rest of the model with it', () => {
@@ -213,14 +220,26 @@ describe('a body', () => {
     // (a neighbour whose `scale` is its own sits as it always did)
     expect((await hips({ scale: 0.9 })) / made).toBeCloseTo(0.9, 1)
   })
+
+  it('says how high its hips are as it sits, whatever its legs, for whoever puts it on a seat', async () => {
+    const seatOf = async (look: SkinnedLook) => {
+      const view = await shown('player:boy', look)
+      const { seat } = view.userData.skinned as Actor['anim']
+      const standing = highOf(view, 'spine')
+      disposeView(view)
+      return { seat, standing }
+    }
+    const [made, tall] = [await seatOf({}), await seatOf({ build: MOST })]
+    expect(made.seat).toBeCloseTo(made.standing, 2)
+    expect(tall.seat).toBeCloseTo(made.seat, 5)
+    expect(tall.standing).toBeGreaterThan(made.standing * 1.1)
+  })
 })
 
 describe('at the ends of the limits', () => {
-  /** As in `clipping.test.ts`: a sleeve's brush on the trunk, and on the head (the moves are fitted to the head as it is made; this one is larger). */
+  /** As in `clipping.test.ts`: a sleeve's brush on the trunk, and on the head (the moves are fitted to the larger one). */
   const DEEP = 0.065
   const HEAD = 0.03
-  /** The fox's bag is wide, and Pip's wings lie on her sides. */
-  const WIDE: Record<string, number> = { 'villagers:iriska': 0.1, 'events:pip': 0.115 }
 
   it('no hand goes into a stout body or a large head', { timeout: 120_000 }, async () => {
     const found: [string, number][] = []
@@ -238,10 +257,10 @@ describe('at the ends of the limits', () => {
       watch(1.1)
       a.anim.gait(1.375, 3.3)
       watch(0.8)
-      found.push([`${a.id}: body`, deep / (WIDE[a.id] ?? DEEP)])
+      found.push([`${a.id}: body`, deep / DEEP])
       a.anim.gait(0)
       a.play(0.6)
-      for (const move of ['wave', 'cheer', 'clap', 'chop']) {
+      for (const move of ['wave', 'cheer', 'clap', 'chop', 'wipe', 'scratch']) {
         a.anim.once(move)
         let most = 0
         for (let i = 0; i < (a.anim.seconds(move)! + 0.2) * 20; i++) {

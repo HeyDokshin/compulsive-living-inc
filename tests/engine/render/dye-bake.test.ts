@@ -91,14 +91,14 @@ it('marks go into the picture with the dyes, only where there are any, and their
       uMarkBare: Vector4[]
       uMarkEdge: Vector4[]
     }
-    return { count: uMarkCount, sheet: uMarks, on: uMarkBare.slice(0, 3).map((s) => s.w), about: uMarkEdge.slice(0, 2).map((e) => e.x) }
+    return { count: uMarkCount, sheet: uMarks, on: uMarkBare[0]!.toArray().slice(0, 3), about: uMarkEdge.slice(0, 2).map((e) => e.x) }
   }
   const marked = bake.dye(new BufferGeometry(), picture(), DEF, [], laid('blush', 'heart'))
   const { count, sheet, on, about } = told()
   expect(count).toBe(2)
   expect(sheet!.image).toMatchObject({ width: MARK_TILE, height: MARK_TILE, depth: 2 })
   // (fur, and neither the coat nor the leather)
-  expect(on).toEqual([1, 0, 0])
+  expect(on).toEqual([0xcda171, -1, -1])
   // (the blush on both cheeks, the heart on one)
   expect(about[0]).toBe(0)
   expect(about[1]).toBeGreaterThan(1e3)

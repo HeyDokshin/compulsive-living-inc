@@ -15,6 +15,8 @@ export interface MarkSpec {
   id: string
   color?: string
   strength?: number
+  /** Of one that lies on a single cheek: which (its own left, if it does not say). */
+  side?: 'left' | 'right' | 'both'
 }
 
 /** A mark on one head, ready to be drawn. */
@@ -23,7 +25,7 @@ export interface LaidMark {
   /** `MARK_TILE`² distances to its edge (`tileOf`), and what the ends of a byte mean (the file's units). */
   tile: Uint8Array
   reach: number
-  /** The middle and half the sides of its box (the file's units), and the x it is turned round at for the other cheek. */
+  /** The middle and half the sides of its box (the file's units; half the width is less than 0 where it is turned round), and the x it is turned round at for both cheeks. */
   at: readonly [number, number]
   half: readonly [number, number]
   about: number | null
@@ -31,6 +33,8 @@ export interface LaidMark {
   /** 'skin': of what it lies on (`bareColors`). */
   color: Rgb | 'skin'
   strength: number
+  /** So far it is from the lightness of what it lies on (`standOut`). */
+  stands: number
 }
 
 /** More than this are not drawn on one face; with what covers its own brows. */
@@ -81,6 +85,14 @@ export function hairOf(def: Skinned, rules: readonly DyeRule[]): string {
   return hexOf([r * much, g * much, b * much])
 }
 
+/** Darker than this no mark gets to stand out: it is lighter than what it lies on then, by no more than `by`, up to `most`. */
+export const LIGHTER = { from: 0.2, by: 0.32, most: 0.93 } as const
+/** The lightness (OKLab) of a mark of lightness `own` on something of lightness `under`, for it to be told from it (`MarkDef.stands`). */
+export function standOut(own: number, under: number, stands: number): number {
+  if (Math.abs(own - under) >= stands) return own
+  return under - stands >= LIGHTER.from ? under - stands : Math.min(LIGHTER.most, under + Math.min(stands, LIGHTER.by))
+}
+
 const share = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : or)
 
 /** The marks of a list that there are, laid on the face of `def`. */
@@ -88,7 +100,7 @@ function layMarks(def: Skinned, list: readonly MarkSpec[], get: (id: string) => 
   const face = faceOf(def)
   if (!face) return []
   const { pale } = faceAllows(def)
-  return list.flatMap(({ id, color, strength }) => {
+  return list.flatMap(({ id, color, strength, side }): LaidMark[] => {
     const mark = get(id)
     const much = share(strength, mark?.strength ?? 0)
     if (!mark || much === 0) return []
@@ -96,11 +108,21 @@ function layMarks(def: Skinned, list: readonly MarkSpec[], get: (id: string) => 
     const at = ([0, 1] as const).map((k) => face.cheek[k] + (mark.at[k] + tile.middle[k]) * face.unit) as [number, number]
     const own = DyeColor.safeParse(color).success ? color! : mark.color
     if (own === 'skin' && !pale) return []
+    const right = mark.on === 'cheek' && side === 'right'
+    if (right) at[0] = 2 * face.middle - at[0]
     return [
       {
-        ...{ id, tile: tile.pixels, reach: tile.reach * face.unit, at, half: [tile.half[0] * face.unit, tile.half[1] * face.unit] as const },
-        about: mark.on === 'cheeks' ? face.middle : null,
-        ...{ soft: mark.soft * face.unit, color: own === 'skin' ? own : rgbOf(own), strength: much },
+        id,
+        tile: tile.pixels,
+        reach: tile.reach * face.unit,
+        at,
+        half: [tile.half[0] * face.unit * (right ? -1 : 1), tile.half[1] * face.unit],
+        about: mark.on === 'cheeks' || side === 'both' ? face.middle : null,
+        soft: mark.soft * face.unit,
+        color: own === 'skin' ? own : rgbOf(own),
+        strength: much,
+        // (a colour somebody named is that colour)
+        stands: own === mark.color ? mark.stands : 0,
       },
     ]
   })
@@ -120,7 +142,7 @@ function coverBrows(def: Skinned, rules: readonly DyeRule[]): LaidMark[] {
   const tile = tileOf(PATCH)
   const half = [eyes.size[0] * COVERED.wide * tile.half[0], eyes.brow.high * COVERED.high * tile.half[1]] as const
   const color = dyeSpot(def, rules, rgbOf(under), ...at, eyes.front)
-  return [{ id: 'brows', tile: tile.pixels, reach: COVERED.soft, at, half, about: face.middle, soft: COVERED.soft, color, strength: 1 }]
+  return [{ id: 'brows', tile: tile.pixels, reach: COVERED.soft, at, half, about: face.middle, soft: COVERED.soft, color, strength: 1, stands: 0 }]
 }
 
 /** All that is drawn into the picture of a head dyed by `rules`: over its own brows, if one has others, and the marks. */
@@ -133,4 +155,8 @@ export const marksOn = (
 
 /** The name of what is drawn on a face: the same for those whose marks are the same. */
 export const markKey = (marks: readonly LaidMark[]): string =>
-  marks.map(({ id, color, strength }) => `${id}/${color === 'skin' ? color : hexOf(color)}/${strength.toFixed(3)}`).join(' ')
+  marks
+    .map(({ id, color, strength, stands, at, about }) =>
+      [id, color === 'skin' ? color : hexOf(color), strength.toFixed(3), stands, about === null ? at[0].toFixed(3) : 'both'].join('/'),
+    )
+    .join(' ')

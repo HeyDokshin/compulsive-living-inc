@@ -32,6 +32,10 @@ export const BuildLimitsSchema = z.object({
 })
 export type BuildLimits = z.infer<typeof BuildLimitsSchema>
 
+/** The limits of one model: `skinned.girth` where a body cannot go as far as others. */
+export const limitsOf = ({ girth }: Skinned, limits: BuildLimits): BuildLimits =>
+  girth ? { ...limits, girth: { least: Math.max(limits.girth.least, girth.least), most: Math.min(limits.girth.most, girth.most) } } : limits
+
 /** What of an entity's `model` says how it is built. */
 export interface BuildSpec {
   scale?: number

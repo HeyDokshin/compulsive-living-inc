@@ -48,7 +48,12 @@ const OwnRecord = <T>(one: z.ZodType<T>) =>
     .transform((all) => Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined)) as Record<string, T>)
     .optional()
     .catch(undefined)
-const OwnMark = z.object({ id: z.string(), color: z.string().optional().catch(undefined), strength: Own })
+const OwnMark = z.object({
+  id: z.string(),
+  color: z.string().optional().catch(undefined),
+  strength: Own,
+  side: z.enum(['left', 'right', 'both']).optional().catch(undefined),
+})
 
 export const ModelSchema = z.object({
   /** box: colored cuboid · voxel: a model from the `models` registry · rig: an animatable `rigs` entry · skinned: a character, a `models` entry with `skinned`. */

@@ -1,28 +1,28 @@
 // What can be drawn on a character's face (`model.marks`; src/engine/models/marks.ts). Measured by the face it is on: 1 is from
-// its middle to an eye, x goes outwards on both cheeks (`cheeks`) or to the character's own left, y up.
+// its middle to an eye, x goes outwards on both cheeks (`cheeks`) or to the character's own left, y up. `stands`: so much darker or lighter than the skin at least.
 [
-  { id: 'core:blush', soft: 0.42, color: '#ec6f68', strength: 0.5, shape: [{ dot: [0, 0], r: [0.46, 0.4] }] },
-  // takes the blush out of the picture
-  { id: 'core:pale', soft: 0.3, color: 'skin', strength: 0.8, shape: [{ dot: [0, 0], r: [0.62, 0.52] }] },
-  { id: 'core:freckles', at: [-0.06, 0.08], soft: 0.03, color: '#8f4a2a', strength: 0.8, shape: [
+  // takes the blush out of the picture (first: one of another colour lies over it)
+  { id: 'core:pale', name: 'Без румянца', soft: 0.3, color: 'skin', strength: 0.8, shape: [{ dot: [0, 0], r: [0.62, 0.52] }] },
+  { id: 'core:blush', name: 'Румянец', soft: 0.42, color: '#ec6f68', strength: 0.5, shape: [{ dot: [0, 0], r: [0.46, 0.4] }] },
+  { id: 'core:freckles', name: 'Веснушки', stands: 0.24, at: [-0.06, 0.08], soft: 0.03, color: '#8f4a2a', strength: 0.8, shape: [
     { dot: [-0.38, 0.1], r: [0.048, 0.048] }, { dot: [-0.2, -0.06], r: [0.06, 0.055] }, { dot: [-0.12, 0.16], r: [0.045, 0.045] }, { dot: [0.04, 0.02], r: [0.055, 0.055] },
     { dot: [0.17, 0.17], r: [0.045, 0.045] }, { dot: [0.22, -0.08], r: [0.06, 0.055] }, { dot: [0.02, -0.18], r: [0.045, 0.045] }, { dot: [0.36, 0.06], r: [0.04, 0.04] },
   ] },
-  { id: 'core:mole', on: 'cheek', at: [-0.12, -0.2], color: '#4a2a1e', strength: 0.95, shape: [{ dot: [0, 0], r: [0.065, 0.065] }] },
-  { id: 'core:heart', on: 'cheek', color: '#e2455c', strength: 0.95, shape: [
+  { id: 'core:mole', name: 'Родинка', stands: 0.34, on: 'cheek', at: [-0.12, -0.2], color: '#4a2a1e', strength: 0.95, shape: [{ dot: [0, 0], r: [0.065, 0.065] }] },
+  { id: 'core:heart', name: 'Сердечко', stands: 0.14, on: 'cheek', color: '#e2455c', strength: 0.95, shape: [
     { dot: [-0.125, 0.09], r: [0.155, 0.155] }, { dot: [0.125, 0.09], r: [0.155, 0.155] }, { area: [[-0.235, -0.005], [0, 0.1], [0.235, -0.005], [0, -0.26]], round: 0.02 },
   ] },
-  { id: 'core:star', on: 'cheek', color: '#f4bd3a', strength: 0.95, shape: [
+  { id: 'core:star', name: 'Звёздочка', stands: 0.14, on: 'cheek', color: '#f4bd3a', strength: 0.95, shape: [
     { area: [[0, 0.28], [-0.082, 0.113], [-0.266, 0.087], [-0.133, -0.043], [-0.165, -0.227], [0, -0.14], [0.165, -0.227], [0.133, -0.043], [0.266, 0.087], [0.082, 0.113]], round: 0.045 },
   ] },
-  { id: 'core:flower', on: 'cheek', color: '#8a6fd0', strength: 0.95, shape: [
+  { id: 'core:flower', name: 'Цветок', stands: 0.14, on: 'cheek', color: '#8a6fd0', strength: 0.95, shape: [
     { dot: [0, 0.19], r: [0.105, 0.13] }, { dot: [0.181, 0.059], r: [0.105, 0.13], turn: -72 }, { dot: [0.112, -0.154], r: [0.105, 0.13], turn: -144 },
     { dot: [-0.112, -0.154], r: [0.105, 0.13], turn: 144 }, { dot: [-0.181, 0.059], r: [0.105, 0.13], turn: 72 },
   ] },
-  { id: 'core:stripes', at: [0.12, 0], color: '#4a3024', strength: 0.85, shape: [
+  { id: 'core:stripes', name: 'Полоски', stands: 0.46, at: [0.12, 0], color: '#4a3024', strength: 0.85, shape: [
     { line: [[0.4, 0.3], [0.12, 0.23], [-0.16, 0.22]], wide: [0.075, 0] }, { line: [[0.42, 0.02], [0.08, 0], [-0.26, 0.03]], wide: [0.08, 0] }, { line: [[0.38, -0.25], [0.1, -0.22], [-0.14, -0.14]], wide: [0.07, 0] },
   ] },
-  { id: 'core:whiskers', at: [0.05, -0.05], color: '#3a2a24', strength: 0.9, shape: [
+  { id: 'core:whiskers', name: 'Усики', stands: 0.32, at: [0.05, -0.05], color: '#3a2a24', strength: 0.9, shape: [
     { line: [[-0.3, 0.1], [0.08, 0.2], [0.42, 0.25]], wide: [0.032, 0.012] }, { line: [[-0.32, -0.03], [0.08, -0.01], [0.46, -0.02]], wide: [0.032, 0.012] }, { line: [[-0.3, -0.16], [0.06, -0.21], [0.4, -0.3]], wide: [0.032, 0.012] },
   ] },
 ]

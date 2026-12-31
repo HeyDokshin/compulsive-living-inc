@@ -71,6 +71,8 @@
   },
   { id: 'villagers:iriska', skinned: {
       arms: [15, 7],
+    // (stouter, her hands go into her bag as she runs)
+    girth: { most: 1 },
     eyes: { left: [0.139, 1.416], right: [-0.143, 1.416], size: [0.036, 0.039], front: 0.1, color: '#191210', drawn: true, brow: { color: '#7a3a12' } },
     mouth: { at: [0, 1.253], wide: 0.072, drawn: true, color: '#1d1310', cat: 0.8 },
     neck: { z: 0.075, lining: 0.037, ring: [

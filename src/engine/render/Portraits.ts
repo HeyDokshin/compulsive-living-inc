@@ -116,7 +116,17 @@ export class Portraits {
     if (p) this.kept.delete(key)
     else {
       const as = structuredClone(spec)
-      p = new Promise<string>((resolve) => this.queue.push(() => this.draw(as, px, of).then(resolve, () => resolve(''))))
+      // (without a file that could not be read it is no picture of them: whoever asks again gets another)
+      const asked = (p = new Promise<string>((resolve) =>
+        this.queue.push(() =>
+          this.draw(as, px, of)
+            .catch(() => ({ src: '', whole: false }))
+            .then(({ src, whole }) => {
+              if (!whole && this.kept.get(key) === asked) this.kept.delete(key)
+              resolve(src)
+            }),
+        ),
+      ))
       this.next()
     }
     this.kept.set(key, p)
@@ -131,16 +141,16 @@ export class Portraits {
     }
   }
 
-  private async draw(spec: ModelSpec, px: number, of: PortraitOf): Promise<string> {
+  /** `whole`: all of them is in it. */
+  private async draw(spec: ModelSpec, px: number, of: PortraitOf): Promise<{ src: string; whole: boolean }> {
+    const none = { src: '', whole: false }
     await this.turn()
-    if (this.gone) return ''
-    this.library.skinned.brief = true
-    const who = this.create(spec)
-    this.library.skinned.brief = false
+    if (this.gone) return none
+    const who = this.brief(spec)
     this.sitting.add(who)
     this.scene.add(who)
     try {
-      if (!(await this.whole(who))) return ''
+      if (!(await this.whole(who))) return none
       const anim = who.userData.skinned as SkinnedAnim | undefined
       this.library.skinned.blow(0) // (the wind, like the fur below, is set anew every frame)
       for (let i = 0; i < 4; i++) anim?.update(0.1)
@@ -152,13 +162,24 @@ export class Portraits {
       this.renderer.setRenderTarget(before)
       await linked
       await this.turn()
-      if (this.gone) return ''
+      if (this.gone) return none
       this.frame(who, this.eyesOf(who), of)
-      return smaller(toCanvas(await this.shoot(who, target), px * FINER), px)
+      return { src: smaller(toCanvas(await this.shoot(who, target), px * FINER), px), whole: !who.userData.lacksHead }
     } finally {
       this.sitting.delete(who)
       who.removeFromParent()
       disposeView(who)
+    }
+  }
+
+  /** Someone made for a picture alone: their files leave memory soon. */
+  private brief(spec: ModelSpec): Object3D {
+    const { skinned } = this.library
+    skinned.brief = true
+    try {
+      return this.create(spec)
+    } finally {
+      skinned.brief = false
     }
   }
 

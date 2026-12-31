@@ -31,6 +31,8 @@
   // Pip (content/events/models/*.glb, made by tools/models/fit_character.mjs): her wings have no fingers.
   { id: 'events:pip', skinned: {
     arms: [16, 16],
+    // (stouter, her wings sink into her sides)
+    girth: { most: 1 },
     eyes: { left: [0.17, 1.155], right: [-0.17, 1.155], cheek: [0.25, 1.058], size: [0.047, 0.053], front: 0.1, color: '#14100f', drawn: true, brow: { own: true } },
     mouth: { at: [0, 1.057], wide: 0.056, color: '#7a3c08', bends: { wide: 0.1, by: 0.022, glad: 1.5 } },
     surfaces: [

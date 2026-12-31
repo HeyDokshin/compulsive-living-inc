@@ -8,7 +8,7 @@ import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
 
 /** The channels a skinned character can be dyed by, in the order pictures are named by them. */
-export const DYE_CHANNELS = ['h', 's', 'S', 'd', 't', 'u', 'a', 'p', 'o'] as const
+export const DYE_CHANNELS = ['h', 's', 'S', 'd', 't', 'u', 'a', 'p', 'o', 'b'] as const
 /**
  * What one wears over a skinned body, by slot: a scarf, a hat, glasses, a thing round the neck, a bag, earrings or a flower
  * by the ears, a cape on the back. `key`: the letter of a palette that colours it (never a dye channel); the trim of a thing
@@ -310,7 +310,7 @@ export const ModelDefSchema = z.looseObject({
             front: z.number().optional(),
             /**
              * What of an entity's `palette` and `clothing` dyes it (`skinDye.ts`): `h` hair, `s` skin or most of the fur, `S` its
-             * light part, `d` dark marks, `t` shirt, `u` outer clothes, `a` hat and bag, `p` trousers, `o` shoes. None: always as in the file.
+             * light part, `d` dark marks, `t` shirt, `u` outer clothes, `a` hat and bag, `p` trousers, `o` shoes, `b` brows of the picture (as the hair, if nobody dyes them). None: always as in the file.
              */
             dye: z.enum(DYE_CHANNELS).optional(),
           }),
@@ -321,6 +321,8 @@ export const ModelDefSchema = z.looseObject({
        * half its width. None: there is no patch there (a bare chest, fur).
        */
       patches: z.partialRecord(z.enum(PATCHES), z.tuple([z.number(), z.number(), z.number().positive()])).optional(),
+      /** How slim and how stout an entity's own `build` may make it, where hands or a bag would go into it sooner than into others (`render.characters.build`). */
+      girth: z.object({ least: z.number().positive().default(0), most: z.number().positive() }).optional(),
       /**
        * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
        * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only

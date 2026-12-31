@@ -1,7 +1,7 @@
 import type * as THREE from 'three'
 import type { Game } from '../../Game'
 import type { Cloth } from '../../items/finish'
-import type { FaceAllows } from '../../models/build'
+import type { BuildLimits, FaceAllows } from '../../models/build'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
@@ -77,6 +77,8 @@ export interface ModelsApi {
    * `brows` (`model.face`), what is drawn on its cheeks (`marks`), and `pale`, a mark of the colour `skin` that takes its blush
    * away. What it does not allow is not drawn. Null for what is no skinned character. */
   faceAllows(id: string): FaceAllows | null
+  /** How far an entity's own `build` and `face` go from what this skinned character's model has; what is further is held at the end. Null for what is none. */
+  buildLimits(id: string): BuildLimits | null
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
    * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
   meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
@@ -105,6 +107,7 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   breadth: (model) => (model.shape === 'skinned' && model.ref ? game.modelLibrary.skinned.wide(model.ref) : null),
   headsFor: (id) => game.modelLibrary.skinned.headsFor(id),
   faceAllows: (id) => game.modelLibrary.skinned.faceAllows(id),
+  buildLimits: (id) => game.modelLibrary.skinned.buildLimits(id),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
   meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),

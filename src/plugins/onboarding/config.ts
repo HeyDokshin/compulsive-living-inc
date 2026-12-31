@@ -49,7 +49,7 @@ export const Config = z.object({
       foredeckHeight: z.number().default(BOAT.boat.foredeckHeight),
     })
     .prefault({}),
-  /** How high over their feet each one's seat is when sitting (blocks): they are put that much lower than the seat. */
+  /** How high over their feet each one's seat is when sitting (blocks): they are put that much lower than the seat (`player`: until their body has come and says it itself). */
   hips: z.object({ player: z.number().default(0.4), osya: z.number().default(BOAT.hips.osya) }).prefault({}),
   /**
    * Ося's oars: the rowlocks (how far from the middle line, how high, where along the boat), how far out the blade's

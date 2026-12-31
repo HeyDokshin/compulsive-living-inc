@@ -2,6 +2,7 @@ import type { SceneUniforms } from '../render/SceneUniforms'
 import {
   Box3,
   Group,
+  Matrix4,
   Vector3,
   type AnimationClip,
   type Bone,
@@ -16,7 +17,7 @@ import {
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
-import { BuildLimitsSchema, buildOf, faceAllows, sized, type BuildLimits, type BuildSpec, type FaceAllows } from './build'
+import { BuildLimitsSchema, buildOf, faceAllows, limitsOf, sized, type BuildLimits, type BuildSpec, type FaceAllows } from './build'
 import { clipsUnder } from './clipsUnder'
 import type { ModelDef } from './defs'
 import { freeStout, stout, type Stout } from './girth'
@@ -61,6 +62,8 @@ const DYED_KEEP = 2
 const RETRY = 180
 /** What the bone the head turns on is called: in the game's own files, and in Mixamo's. */
 const HEADS = ['spine005', 'mixamorigHead', 'Head']
+
+const HERE = new Matrix4()
 
 /** Pictures of a file as they are dyed, by the file's own. */
 type Dyed = ReadonlyMap<Texture, DyedPicture>
@@ -214,6 +217,12 @@ export class SkinnedLibrary {
     return (this.models.get(id)?.skinned?.heads ?? []).filter((head) => this.has(head))
   }
 
+  /** How far an entity's own build and face go from what this model has; null: no such character. */
+  buildLimits(id: string): BuildLimits | null {
+    const def = this.models.get(id)?.skinned
+    return def ? limitsOf(def, this.limits) : null
+  }
+
   /** What of its face an entity can have other than its model has it; null: no such character. */
   faceAllows(id: string): FaceAllows | null {
     const def = this.models.get(id)?.skinned
@@ -279,7 +288,7 @@ export class SkinnedLibrary {
     // (settled here for the whole of the load: the graphics may be turned while the file is on its way)
     const { light, epoch } = this
     const head = look.head && look.head !== id && this.headsFor(id).includes(look.head) ? look.head : undefined
-    const build = buildOf(look, this.limits)
+    const build = buildOf(look, limitsOf(this.models.get(id)!.skinned!, this.limits))
     const { size, head: large, girth } = build
     const mine = this.take(
       id,
@@ -301,6 +310,7 @@ export class SkinnedLibrary {
       // (whose head could not be read has its own meanwhile, in no other's colours)
       if (others && !from) {
         anim.letGo?.()
+        group.userData.lacksHead = true
         this.waitForHead(head!, light, group, anim)
         return this.fill(id, group, anim, { ...look, head: undefined })
       }
@@ -372,7 +382,8 @@ export class SkinnedLibrary {
       if (face) this.eyes.add(eyes)
       addHandSocket(body, t)
       group.add(body)
-      anim.bind(body, sized(other ? { ...t, soft: other.soft, clips: clipsUnder(t, head!, from!, other.place) } : t, build), worn, own)
+      const clips = other ? clipsUnder(t, head!, from!, other.place, large) : clipsUnder(t, id, t, HERE, large)
+      anim.bind(body, sized({ ...t, clips, soft: other?.soft ?? t.soft }, build), worn, own)
     })
   }
 

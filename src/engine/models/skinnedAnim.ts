@@ -137,6 +137,7 @@ export class Anim implements SkinnedAnim {
   private readonly hipsOff = new Vector3()
   /** One of another `build.height`: so much higher its hips are, against how high they are in the file's units. */
   private taller = 0
+  seat = 0
   /** A clip was wound back while it showed: what is left (1…0) of the way from the pose it was in. */
   private jumped = false
   private jump = 0
@@ -192,10 +193,11 @@ export class Anim implements SkinnedAnim {
     this.hips = hips
     if (hips) this.hipsBare.copy(hips.position)
     const { height = 1 } = t
-    if (hips && height !== 1 && hips.position.y > 0) {
+    if (hips) {
       body.updateWorldMatrix(true, true)
       const high = hips.getWorldPosition(new Vector3()).y - body.getWorldPosition(new Vector3()).y
-      this.taller = (high * (1 - 1 / height)) / hips.position.y
+      this.seat = high / height
+      if (height !== 1 && hips.position.y > 0) this.taller = (high - this.seat) / hips.position.y
     }
     const hanging = [...hangingOf(body, t.soft), ...worn]
     body.traverse((o) => {

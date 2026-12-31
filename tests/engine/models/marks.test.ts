@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BuildLimitsSchema, faceAllows, ownFace } from '../../../src/engine/models/build'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { depthIn, MARK_TILE, MarkDefSchema, tileOf, type MarkDef } from '../../../src/engine/models/markDefs'
-import { bareColors, faceOf, markKey, marksOn, MOST_LAID, MOST_MARKS } from '../../../src/engine/models/marks'
-import { dyeRules, rgbOf, type Dyer } from '../../../src/engine/models/skinDye'
+import { bareColors, faceOf, LIGHTER, markKey, marksOn, MOST_LAID, MOST_MARKS, standOut } from '../../../src/engine/models/marks'
+import { dyeRules, rgbOf, toLab, type Dyer } from '../../../src/engine/models/skinDye'
 import type { SkinnedLook } from '../../../src/engine/models/SkinnedLibrary'
 import type { Template } from '../../../src/engine/models/skinnedTypes'
 import { disposeView } from '../../../src/engine/render/disposeView'
@@ -49,7 +49,8 @@ describe('a shape', () => {
 })
 
 describe('marks on a face', () => {
-  const on = (def: Skinned, ...list: Array<{ id: string; color?: string; strength?: number }>) => marksOn(def, { marks: list }, get)
+  const on = (def: Skinned, ...list: Array<Parameters<typeof marksOn>[1]['marks'] extends readonly (infer M)[] | undefined ? M : never>) =>
+    marksOn(def, { marks: list }, get)
 
   it('lie on the cheeks of everybody: beside the mouth, under the eyes', () => {
     expect(faces.size).toBeGreaterThan(25)
@@ -99,6 +100,45 @@ describe('marks on a face', () => {
       new Set([key({ id: 'core:heart' }), key({ id: 'core:heart', color: '#00ff00' }), key({ id: 'core:heart', strength: 0.5 }), key({ id: 'core:star' })])
         .size,
     ).toBe(4)
+  })
+
+  it('of one cheek lie on the other, or on both, if that is said; those of both cheeks have no side', () => {
+    for (const def of ['player:boy', 'villagers:bublik'].map((id) => faces.get(id)!)) {
+      const { middle } = faceOf(def)!
+      const [left, right, both] = (['left', 'right', 'both'] as const).map((side) => on(def, { id: 'core:mole', side })[0]!)
+      expect(on(def, { id: 'core:mole' })[0]).toEqual(left)
+      expect(right!.at[0] - middle).toBeCloseTo(middle - left!.at[0], 9)
+      // (turned round with it)
+      expect([right!.half[0], right!.half[1], right!.about]).toEqual([-left!.half[0], left!.half[1], null])
+      expect([both!.at, both!.about]).toEqual([left!.at, middle])
+      expect(new Set([left, right, both].map((m) => markKey([m!]))).size).toBe(3)
+      expect(on(def, { id: 'core:freckles', side: 'right' })).toEqual(on(def, { id: 'core:freckles' }))
+    }
+  })
+
+  it('are told from what they lie on: darker, or lighter where it is dark; a colour somebody named stays', () => {
+    const light = (hex: string) => toLab(rgbOf(hex))[0]
+    for (const mark of marks.values()) {
+      if (mark.color === 'skin' || !mark.stands) continue
+      for (const under of ['#fbe0d0', '#eab49d', '#aa6e52', '#5a3422', '#ba6428', '#4c4a5c', '#fffaf6', '#241c18']) {
+        const got = standOut(light(mark.color), light(under), mark.stands)
+        expect(Math.abs(got - light(under)), `${mark.id} on ${under}`).toBeGreaterThanOrEqual(Math.min(mark.stands, LIGHTER.by) - 1e-9)
+        expect(got).toBeLessThanOrEqual(LIGHTER.most)
+        expect(got).toBeGreaterThan(0.1)
+      }
+    }
+    // (far enough already: its own)
+    expect(standOut(0.4, 0.9, 0.2)).toBe(0.4)
+    const def = faces.get('player:curly')!
+    const { color, stands } = marks.get('core:freckles')!
+    const [own, named] = [on(def, { id: 'core:freckles' }), on(def, { id: 'core:freckles', color: '#00ff00' })]
+    expect([own[0]!.stands, named[0]!.stands]).toEqual([stands, 0])
+    expect(markKey(own)).not.toBe(markKey(own.map((m) => ({ ...m, stands: 0 }))))
+    expect(color).not.toBe('skin')
+  })
+
+  it('all have a name for the atelier', () => {
+    for (const mark of marks.values()) expect(mark.name, mark.id).toBeTruthy()
   })
 
   it('of the colour of the skin take the dyed one, and nothing lies on hair or cloth', () => {

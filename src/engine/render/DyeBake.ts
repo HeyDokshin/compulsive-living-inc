@@ -40,7 +40,7 @@ import { named } from './renderStats'
 
 const log = createLogger('dyes')
 
-/** Surfaces a model can have, for the shader's sake. Three vectors each with the marks (`markBake.ts`): 214 of the 224 every card has are taken with the patches (dye-bake.test.ts counts them), so there is room for three more. */
+/** Surfaces a model can have, for the shader's sake. Two vectors each and a quarter of one with the marks (`markBake.ts`): 181 of the 224 every card has are taken with the patches (dye-bake.test.ts counts them). */
 export const MOST_SURFACES = 48
 /** How far (texels) the dyed pieces of the picture run out over their edges, for its smaller copies. */
 export const PADDING = 8
@@ -182,9 +182,9 @@ void main() {
   int nearest;
   vec2 fine = fwidth(vAt.xy);
   vec4 spot = dyedSpot(texelFetch(uMap, ivec2(gl_FragCoord.xy), 0), nearest);
-  if (uMarkCount > 0 && nearest >= 0 && uMarkBare[nearest].w > 0.5) {
+  if (uMarkCount > 0 && nearest >= 0 && uMarkBare[nearest >> 2][nearest & 3] >= 0.0) {
     bool touched = false;
-    vec3 color = marked(spot.rgb, uMarkBare[nearest].rgb, vAt, vTurned, clamp(0.5 * length(fine), 1e-4, 0.02), touched);
+    vec3 color = marked(spot.rgb, bareOf(nearest), vAt, vTurned, clamp(0.5 * length(fine), 1e-4, 0.02), touched);
     if (touched) spot = vec4(color, 1.0);
   }
   gl_FragColor = patched(spot);

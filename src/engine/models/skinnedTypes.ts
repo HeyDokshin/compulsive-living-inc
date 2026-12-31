@@ -69,6 +69,8 @@ export interface SkinnedAnim {
   jar(degrees: number, hold: number): void
   /** The soles slide along with the body instead of standing where they stepped (a skid, ice). */
   slide(on: boolean): void
+  /** How high its hips are over its feet as it sits (blocks; the same however tall its own `build` makes it): so far under a seat it is put. 0 while its file loads. */
+  readonly seat: number
   /** How tired one is (0…1): the back bent, the head down, over whatever else plays. */
   tire(share: number): void
   /** Something gladdens it (0…1): whoever has a tail wags it. Wears off by itself in 2.5 s. */
