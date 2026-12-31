@@ -25,8 +25,7 @@ import {
   VignetteEffect,
   type Effect,
 } from 'postprocessing'
-import { N8AOPostPass } from 'n8ao'
-import { readShare } from './cornerShade'
+import { CornerShadePass } from './CornerShadePass'
 import { upscaleSharpen } from './pixelBudget'
 import { hdrBloom } from './bloom'
 import { SharpenEffect } from './sharpen'
@@ -79,7 +78,7 @@ const rgb = (c: Color, hex: string): [number, number, number] => {
  */
 export class HdrFX {
   readonly composer: PictureComposer
-  private ao: N8AOPostPass
+  private ao: CornerShadePass
   private effects: EffectPass | null = null
   private bloom: BloomEffect | null = null
   private tone: ToneMappingEffect | null = null
@@ -129,7 +128,7 @@ export class HdrFX {
     private sight?: Sight,
   ) {
     this.composer = new PictureComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
-    this.ao = new N8AOPostPass(scene, camera, 1, 1)
+    this.ao = new CornerShadePass(scene, camera, 1, 1)
     // our buffers are linear: no gamma here, the output pass encodes
     this.ao.configuration.gammaCorrection = false
     // no second drawing of the see-through things: the water itself takes the shade of its bed away (`hideShade`)
@@ -411,7 +410,6 @@ export class HdrFX {
       const { ao, haze } = this.cfg
       this.ao.configuration.aoRadius = ao.closeRadius + (ao.radius - ao.closeRadius) * airInFront(away, haze.clear, haze.full)
     }
-    readShare(this.ao)
     if (!this.island || !this.optics) {
       this.composer.render(dt)
       return
@@ -481,7 +479,7 @@ const N8AO_DISPOSABLES = [
   'neuralCompositerMaterial',
 ] as const
 
-function disposeN8AO(ao: N8AOPostPass): void {
+function disposeN8AO(ao: CornerShadePass): void {
   const bag = ao as unknown as Record<string, { dispose?: () => void } | null | undefined>
   for (const key of N8AO_DISPOSABLES) {
     bag[key]?.dispose?.()
