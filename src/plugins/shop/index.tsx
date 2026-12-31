@@ -88,7 +88,7 @@ export interface Shop {
 declare module '@sdk' {
   interface Components {
     shopStall?: Record<string, never>
-    /** Тоша inside her shop, for the pointer: she is an object of the room. There while she is, and never kept. */
+    /** Тоша inside her shop, for the pointer: she is an object of the room. A save made in the shop holds it, so it is a component that is kept: it is taken away as the save is loaded, and put there anew. */
     shopKeeper?: Record<string, never>
   }
   interface Registries {

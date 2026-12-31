@@ -258,6 +258,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Camera | `VIEW_MODES` (`top`, `level`, `eye`), `nextView(mode)`; `api.render.camera.view` reads the view and sets it |
 | Gamepad | `PAD_CONFIRM`, `PAD_BACK` |
 | Glances | `GLANCE_REACH`: nobody glances at anyone further off than so many blocks |
+| Late bodies | `WAITS_FOR_BODY`: a move waits so many seconds for the file of whoever makes it |
 
 ## API
 

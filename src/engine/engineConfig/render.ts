@@ -441,9 +441,9 @@ export const renderConfig = z
         /** …the share of it the full sun takes (the real shadow lies there), and what is left of the round one under both feet on the ground. */
         footShadeSun: z.number().min(0).max(1).default(0.3).meta({ label: 'shade under the feet: less in the sun', step: 0.05 }),
         footShadeRound: z.number().min(0).max(1).default(0.4).meta({ label: 'shade under the feet: round one left', step: 0.05 }),
-        /** Skinned characters: their edge on the side of the sun, at any hour, and on the side of a lamp (0: none). */
+        /** Skinned characters: their edge on the side of the sun, at any hour, and on the side of a lamp with its highlight on what is glossy (0: none). */
         rimSun: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from the sun', step: 0.05 }),
-        rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from lamps', step: 0.05 }),
+        rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim and highlight from lamps', step: 0.05 }),
         /** Skinned characters: how much of the sun behind them shines through their ears (0: none). */
         earGlow: z.number().min(0).max(1).default(0.6).meta({ label: 'sun through ears', step: 0.05 }),
         /** Skinned characters: how much of the snow and the water on them is drawn (0: none)… */

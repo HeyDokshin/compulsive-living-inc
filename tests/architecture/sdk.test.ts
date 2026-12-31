@@ -13,6 +13,7 @@ const PUBLIC = [
   'FinishMaterials',
   'FinishSchema',
   'GLANCE_REACH',
+  'WAITS_FOR_BODY',
   'UI_PATTERNS',
   'WEAR',
   'VIEW_MODES',

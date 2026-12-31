@@ -3,8 +3,8 @@ import type { AnimationAction, Object3D } from 'three'
 import { smooth } from './motion'
 import { UpperShot } from './upperMoves'
 
-/** A move asked for while the file is on its way is made if that comes within so many seconds: later it would answer nothing. */
-export const LATE = 2.5
+/** A move asked of a body whose file is still on its way is made if that comes within so many seconds: later it would answer nothing. */
+export const WAITS_FOR_BODY = 2.5
 
 /** A clip in the mix: how much of it there is now and how much there should be. */
 export interface Track {

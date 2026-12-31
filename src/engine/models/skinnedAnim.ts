@@ -11,7 +11,7 @@ import { Hands } from './hands'
 import { rootBone } from './skinnedTemplate'
 import { SoftMotion } from './softMotion'
 import { hangingOf, type Hanging } from './softParts'
-import { deal, LATE, put, raise, type Track } from './dealing'
+import { deal, put, raise, WAITS_FOR_BODY, type Track } from './dealing'
 import { LAYS, type Blending, type HandSpot, type Lay, type SkinnedAnim, type Template } from './skinnedTypes'
 
 /** The legs go at most this many times faster than their clip. */
@@ -296,7 +296,7 @@ export class Anim implements SkinnedAnim {
   }
 
   once(name: string, rate = 1): boolean {
-    if (!this.mixer && !this.disposed) this.wanted = { name, rate, left: LATE }
+    if (!this.mixer && !this.disposed) this.wanted = { name, rate, left: WAITS_FOR_BODY }
     const tr = this.track(name, this.shots)
     if (!tr) return false
     if (this.shot && this.shot !== tr) this.shot.target = 0

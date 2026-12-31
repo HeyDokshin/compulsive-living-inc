@@ -78,7 +78,14 @@ async function stage(late?: Promise<unknown>) {
   const there = () => expect.poll(() => who.view.getObjectByName('arm')).toBeTruthy()
   frame()
   if (!late) await there()
-  return { there, play, water: () => void (who.biped.action = { name: 'water', t: 0 }), who, see: (on: boolean) => void (renderer.inView = () => on) }
+  return {
+    there,
+    play,
+    water: () => void (who.biped.action = { name: 'water', t: 0 }),
+    who,
+    see: (on: boolean) => void (renderer.inView = () => on),
+    asPlayer: () => void ((g.api.entities as { player: unknown }).player = () => who),
+  }
 }
 
 it('in the picture it plays whole, once', async () => {
@@ -299,5 +306,13 @@ it('one who is drawn by no character model ends what they began in its time, too
   biped({ dt: 0.5 })
   expect(who.biped.action).toMatchObject({ t: 0.5 })
   for (let i = 0; i < 3; i++) biped({ dt: 0.5 })
+  expect(who.biped.action).toBeNull()
+})
+
+it('the player waits for no file: what they do is over in its time, and they may walk on', async () => {
+  const { play, water, who, asPlayer } = await stage(new Promise(() => undefined))
+  asPlayer()
+  water()
+  play(1.5)
   expect(who.biped.action).toBeNull()
 })

@@ -4,7 +4,7 @@
  * Gameplay code only sets `biped.speed` (0 = idle, 1 = walking pace, >1 = running) and starts
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
-import { definePlugin, GLANCE_REACH, seededRandom, z, type Entity, type SkinnedAnim } from '@sdk'
+import { definePlugin, GLANCE_REACH, seededRandom, WAITS_FOR_BODY, z, type Entity, type SkinnedAnim } from '@sdk'
 import { GLADLY } from '@shared/gladly'
 import { Idler, type Around, type Habits } from '@shared/idle'
 
@@ -85,8 +85,8 @@ const Config = z.object({
   /** Someone is glad to see the player come this near (blocks; 0: never), the first time in so many seconds. */
   greetNear: z.number().min(0).max(12).default(2.5).meta({ label: 'glad to see one from (blocks)', step: 0.1 }),
   greetEvery: z.number().min(0).max(600).default(60).meta({ label: 'glad again after (s)', step: 5 }),
-  /** A gesture asked for while the file of whoever makes it is still on its way waits for it so long (s): later it would answer nothing. */
-  waitForBody: z.number().min(0).max(10).default(2.5).meta({ label: 'gesture waits for a body (s)', step: 0.1 }),
+  /** A gesture asked for while the file of whoever makes it is still on its way waits for it so long (s; the player waits for nothing); one asked of the body itself always waits as long as this is by default. */
+  waitForBody: z.number().min(0).max(10).default(WAITS_FOR_BODY).meta({ label: 'gesture waits for a body (s)', step: 0.1 }),
   /** How often it is looked whether a wall is between the player and whoever they glance at (s). */
   wallEvery: z.number().min(0).max(5).default(0.3).meta({ label: 'looks for a wall every (s)', step: 0.1 }),
   /** A tool that hits something: the move stands still so long (seconds) and the arms shake (degrees per unit of the tool's `recoil`). */
@@ -292,9 +292,9 @@ export default definePlugin({
             idleAbout(e, e.uid ?? 0, clips, !act && !pose && !b.grip && b.speed < 0.02 && !held && e.view.visible, dt)
           }
           if (!act) continue
-          // (a body has moves, one whose file is on its way has none)
+          // (a body has moves, one whose file is on its way has none; the player would stand rooted till it comes)
           const bodiless = !!clips && !clips.names.length
-          if (bodiless && act.t === 0) {
+          if (bodiless && e !== player && act.t === 0) {
             const waited = (waiting.get(act) ?? 0) + dt
             waiting.set(act, waited)
             if (waited < cfg.waitForBody) continue
