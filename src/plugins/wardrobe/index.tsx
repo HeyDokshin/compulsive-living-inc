@@ -13,8 +13,10 @@ import { definePlugin, registerStrings, signal, t, z, type CameraShot } from '@s
 import english from './atelier.en.json'
 import { ClosetSchema, mixed } from './closet'
 import type { Closet } from './desk'
+import { wear } from './dress'
 import { Editor } from './editor'
-import { OptionSchema, type WardrobeOption } from './options'
+import { OptionSchema, stockOf, type WardrobeOption } from './options'
+import { mend, outfitOf } from './outfit'
 import type { Part } from './pages'
 import { dressed } from './player'
 import { STUDIO, STUDIO_YAW, setupStudio } from './studio'
@@ -125,8 +127,19 @@ export default definePlugin({
         colors.value = d.colors
       },
     })
+    /** A hero whose body is no longer there (a mod was switched off) would be a shadow: the first there is, in what of his fits it. */
+    const settleHero = () => {
+      const me = dressed(api)
+      const models = api.registry('models')
+      if (!me?.model || models.get(me.model.ref ?? '')?.skinned) return
+      const mended = mend(outfitOf(me.model), stockOf(api.registry('wardrobe:options').all(), models))
+      if (!mended) return
+      me.model = wear(me.model, mended.outfit)
+      api.render.views.refresh(me)
+    }
     api.events.on('session:started', () => {
       if (!api.save.hasData) outfits.value = colors.value = []
+      settleHero()
     })
     /** What the dice leave alone, until the game is closed. */
     const locks = signal<ReadonlySet<Part>>(new Set())
