@@ -79,7 +79,7 @@
   "Сохранено образов: {n} из {max}": "Outfits saved: {n} of {max}",
   "Все места заняты: новый образ можно записать поверх старого.": "Every place is taken: a new outfit can be saved over an old one.",
   "Кое-чего из этого образа здесь больше нет, остальное надето.": "Part of this outfit is no longer here; the rest is on.",
-  "Название": "Name of the outfit",
+  "Имя образа": "Outfit name",
   "Код скопирован: отправь его другу.": "Code copied: send it to a friend.",
   "Скопировать само не вышло: код выделен, скопируй его сам.": "Copying did not work: the code is selected, copy it yourself.",
   "Сначала вставь код в это поле.": "Paste a code into this field first.",
