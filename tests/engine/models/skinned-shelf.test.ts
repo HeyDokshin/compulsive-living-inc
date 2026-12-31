@@ -290,7 +290,7 @@ describe('characters and their files', () => {
     const { lib, freed, wait } = library()
     const render = (keep?: number) => EngineConfigSchema.parse({ render: { characters: { keep } } }).render
     expect(render().characters.keep).toBe(180)
-    const look = (keep: number) => applyCharacterLook(lib.uniforms, lib, { batches: {} } as never, render(keep))
+    const look = (keep: number) => applyCharacterLook(lib.uniforms, lib, { batches: {}, worn: {} } as never, render(keep))
     const view = lib.skinned.create('t:cat')
     await shown(view)
     disposeView(view)

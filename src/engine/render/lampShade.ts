@@ -3,7 +3,7 @@ import type { SceneUniforms } from './SceneUniforms'
 import { LAMP_UNIFORMS, lampsOver } from './surfaceWeather'
 
 /**
- * The island's lamps on what takes no weather: people and animals, what they hold, the grass and the flowers.
+ * The island's lamps on what takes none of `surfaceWeather.ts`: people and animals (snow and rain on them: `wornWeather.ts`), what they hold, the grass and the flowers.
  * Out of doors a lamp is not a light of the scene but a few numbers the materials read, and only the ground and the
  * things standing on it (`withWeather`) used to: the lawn under a lantern was bright, every blade on it black, and
  * whoever stood there a dark figure.

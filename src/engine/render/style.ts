@@ -78,9 +78,9 @@ export interface StyleOptions {
   rooted?: boolean
   /** Petals and leaves on a two-sided Lambert material: the back is lit from the sky as the front is, a little dimmer, and the sun behind them glows through. */
   thin?: boolean
-  /** A thing standing outdoors: snow lies on it, rain wets it, lamps light it (see surfaceWeather.ts). */
+  /** A thing standing outdoors: snow lies on it, rain wets it, lamps light it (see surfaceWeather.ts). Not for characters: theirs is wornWeather.ts. */
   weather?: boolean
-  /** How the island's lamps light a thing that takes no weather (see lampShade.ts); each pixel by itself unless told otherwise, `false`: not at all. */
+  /** How the island's lamps light a thing without `weather` (see lampShade.ts); each pixel by itself unless told otherwise, `false`: not at all. */
   lamps?: LampShade | false
   /** A sprite: drawn this much nearer the camera (blocks) than it is, in the same spot of the picture — a glow before what glows, not cut off by the wall behind. */
   nearer?: number

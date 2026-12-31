@@ -441,6 +441,18 @@ export const renderConfig = z
         rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from lamps', step: 0.05 }),
         /** Skinned characters: how much of the sun behind them shines through their ears (0: none). */
         earGlow: z.number().min(0).max(1).default(0.6).meta({ label: 'sun through ears', step: 0.05 }),
+        /** Skinned characters: how much of the snow and the water on them is drawn (0: none)… */
+        worn: z.number().min(0).max(1).default(1).meta({ label: 'snow and rain on them', step: 0.05 }),
+        /** …and the seconds they take: snow to gather in a full snowfall and to go after it, rain to soak them, they to dry, snow to melt in a room. */
+        wornPace: z
+          .object({
+            snowOn: z.number().min(0.5).max(600).default(40).meta({ label: 'snow gathers (s)', step: 1 }),
+            snowOff: z.number().min(0.5).max(600).default(15).meta({ label: 'snow goes (s)', step: 1 }),
+            wetOn: z.number().min(0.5).max(600).default(10).meta({ label: 'soaked in (s)', step: 1 }),
+            dry: z.number().min(0.5).max(600).default(45).meta({ label: 'dry in (s)', step: 1 }),
+            indoors: z.number().min(0.5).max(600).default(6).meta({ label: 'snow melts indoors (s)', step: 0.5 }),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */

@@ -408,13 +408,13 @@ export class Renderer {
     this.uniforms.glow.uLitZones.value = outdoors && onIsland ? this.lit.count : 0
     this.uniforms.water.uWaterMapOn.value = this.water.on && onIsland ? 1 : 0
     this.entityRenderer.lampGlow = outdoors ? this.uniforms.glow.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
+    this.entityRenderer.worn.under(outdoors, this.cover.prints.snowfall, this.uniforms.waterLight.uRain.value)
 
     const d = this.cfg.render.detail
     const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
     this.entityRenderer.pointsPerBlock = ppb / this.renderer.getPixelRatio()
-    // characters are 12 voxels per block
-    // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
+    // (12 voxels per block) Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12, ctx.dt, outdoors)
     this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
     this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)

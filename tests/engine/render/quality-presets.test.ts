@@ -71,13 +71,14 @@ describe('what the quality levels switch in the picture', () => {
     }
   })
 
-  it('lights the edges of characters by the sun on every level, by lamps and through their ears from Medium up', () => {
+  it('lights the edges of characters by the sun on every level, by lamps and through their ears from Medium up, and lays the weather on them there', () => {
     const of = (knob: string) => (['low', 'medium', 'high', 'ultra'] as const).map((level) => QUALITY_PRESETS[level][`render.characters.${knob}`])
     expect(of('rimSun')).toEqual([0.5, 0.5, 0.5, 0.5])
     expect(of('fillFeet')).toEqual([0.45, 0.45, 0.45, 0.45])
     expect(of('fillDark')).toEqual([3, 3, 3, 3])
     expect(of('rimLamp')).toEqual([0, 0.4, 0.5, 0.5])
     expect(of('earGlow')).toEqual([0, 0.5, 0.6, 0.6])
+    expect(of('worn')).toEqual([0, 1, 1, 1])
   })
   it('lets the wind into their ears and tails on every level, into their fur where they have any', () => {
     const of = (knob: string) => (['low', 'medium', 'high', 'ultra'] as const).map((level) => QUALITY_PRESETS[level][`render.characters.${knob}`])

@@ -156,6 +156,8 @@ export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrar
   library.skinned.blending.soft = look.soft
   library.skinned.blending.lively = look.lively
   entities.turnTime = look.turn
+  entities.worn.share = look.worn
+  entities.worn.pace = look.wornPace
   entities.lodTransition = render.lodTransition
   entities.lodDistance = render.lodDistance
   entities.lodPoints = render.lodPoints
