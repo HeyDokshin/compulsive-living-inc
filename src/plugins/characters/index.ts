@@ -6,6 +6,7 @@
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
 import { definePlugin, seededRandom, z, type Entity, type SkinnedAnim } from '@sdk'
+import { GLADLY } from '@shared/gladly'
 import { Idler, type Around, type Habits } from '@shared/idle'
 import { angleDelta, stepSpring, type SpringState } from './spring'
 
@@ -15,8 +16,6 @@ export type BipedAction = (typeof ACTIONS)[number]
 export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'seatedWaveL' | 'writing'
 /** The same move from a seat, where a body has one: a whole body's own would stand it up. */
 const SEATED: Partial<Record<BipedAction, string>> = { wave: 'seatedWaveL', nod: 'seatedNod', cheer: 'seatedCheer', clap: 'seatedClap', sad: 'seatedSad' }
-/** What one does for joy: a tail wags with it. */
-const GLADLY: ReadonlySet<BipedAction> = new Set(['cheer', 'wave', 'clap'])
 /** One walks backwards when more than this share of the way goes there. */
 const ASLANT = 0.3
 /** Seconds an action lasts. */
@@ -232,6 +231,9 @@ export default definePlugin({
       around.cold = falls === 'snow' || (degrees === undefined || degrees === null ? season === 'winter' : degrees < cfg.coldBelow)
     }
     let lookIn = 0
+    /** Whose turn it is, and whether their body has a move (one question for everyone, every frame). */
+    let body: SkinnedAnim
+    const can = (move: string) => body.has(move)
     const idleAbout = (e: object, seed: number, clips: SkinnedAnim, still: boolean, dt: number) => {
       let one = idlers.get(e)
       if (!one) idlers.set(e, (one = new Idler(seededRandom(seed * 7919 + 17))))
@@ -241,7 +243,8 @@ export default definePlugin({
         return
       }
       around.busy = clips.holding
-      const move = one.stand(dt, cfg, around, (name) => clips.has(name), habits.get(e))
+      body = clips
+      const move = one.stand(dt, cfg, around, can, habits.get(e))
       if (move) clips.once(move)
     }
 

@@ -1,5 +1,6 @@
 /** The cast on their feet: members of a scene walking, and the gestures of someone who is only a rig. */
 import type { PluginApi, z } from '@sdk'
+import { GLADLY } from '@shared/gladly'
 import { stroll } from '@shared/stroll'
 import type { Config } from './config'
 import type { Obj, Target } from './types'
@@ -89,7 +90,11 @@ export function setupCast(api: PluginApi, cfg: z.infer<typeof Config>) {
     act(who: Target, anim: string): void {
       if (!isObj(who)) {
         if (who.biped) who.biped.action = { name: anim as never, t: 0 }
-      } else if (!api.render.models.skinned(who)?.once(anim)) gestures.set(who, { anim, t: 0, y: 0, tilt: 0 }) // (a skinned one has moves of its own)
+        return
+      }
+      const clips = api.render.models.skinned(who)
+      if (!clips?.once(anim)) gestures.set(who, { anim, t: 0, y: 0, tilt: 0 }) // (a skinned one has moves of its own)
+      if (GLADLY.has(anim)) clips?.glad(1)
     },
   }
 }

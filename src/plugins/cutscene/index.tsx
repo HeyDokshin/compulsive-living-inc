@@ -11,6 +11,7 @@
  * close-ups off in the settings; faces still play then.
  */
 import { definePlugin, registerStrings, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
+import { GLADLY } from '@shared/gladly'
 import type { Place } from '@shared/place'
 import { clearest, clearView, standing } from './clearView'
 import { passers } from './passers'
@@ -278,8 +279,11 @@ export default definePlugin({
     const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!
     /** A gesture, unless they are at one: by the rig's own clip for one a plugin placed itself. */
     const move = (t: Target, name: (typeof GLAD | typeof CALM)[number]) => {
-      if (isObj(t)) api.render.models.skinned(t)?.once(name)
-      else if (t.biped && !t.biped.action) t.biped.action = { name, t: 0 }
+      if (isObj(t)) {
+        const clips = api.render.models.skinned(t)
+        clips?.once(name)
+        if (GLADLY.has(name)) clips?.glad(1)
+      } else if (t.biped && !t.biped.action) t.biped.action = { name, t: 0 }
     }
 
     const service: Cutscene = {
