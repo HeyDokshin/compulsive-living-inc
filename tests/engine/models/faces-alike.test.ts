@@ -1,6 +1,5 @@
 /** Every character of the cast shows the same with its face: what one of them can, the others can too. */
 import { describe, expect, it } from 'vitest'
-import { STILL_MOUTHS } from '../../helpers/parity'
 import { modelsOf, PACKS } from '../../helpers/models'
 
 // (a file that lends its movements only has no face)
@@ -15,9 +14,8 @@ describe('faces', () => {
     expect(CAST.filter((m) => !m.skinned!.eyes?.drawn).map((m) => m.id)).toEqual([])
   })
 
-  it('all have a mouth that smiles and droops when shut, drawn or in the shape of the head, but for those named', () => {
-    const still = CAST.filter((m) => !m.skinned!.mouth?.drawn && !m.skinned!.mouth?.bends).map((m) => m.id)
-    expect(still.sort()).toEqual(Object.keys(STILL_MOUTHS).sort())
+  it('all have a mouth that smiles and droops when shut, drawn or in the shape of the head', () => {
+    expect(CAST.filter((m) => !m.skinned!.mouth?.drawn && !m.skinned!.mouth?.bends).map((m) => m.id)).toEqual([])
   })
 
   it.each(CAST.map((m) => [m.id, m.skinned!] as const))('%s: the eyes stand apart, the brows over them and the mouth under', (_, s) => {

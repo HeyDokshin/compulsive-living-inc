@@ -55,7 +55,6 @@ export const LIGHT_APART: Record<string, Partial<Record<LightAspect, string>>> =
   'onboarding:kapa': { glossyNose: 'nostrils in a muzzle of short hair, no bare nose' },
   'onboarding:osya': { thinEars: NO_EARS, boots: BAREFOOT },
   'shop:tosha': { boots: BAREFOOT },
-  'workshops:runa': { glossyNose: 'to be told with her face' },
 }
 
 /** What a spot is made of: stuff, colour in the picture, and its place (up, to the side, in front). */
@@ -154,6 +153,11 @@ export const SPOTS: Record<string, Spot[]> = {
     ['cloth', '#765b36', 0.639, -0.275, 0.184],
     ['gloss', '#4b3f37', 1.314, 0.009, 0.428],
   ],
+  'workshops:runa': [
+    ['gloss', '#e9ab97', 1.28, 0.02, 0.43],
+    ['gloss', '#d9a78b', 1.271, -0.012, 0.422],
+    ['fur', '#deb296', 1.292, -0.047, 0.416],
+  ],
   'villagers:zefirka': [
     ['leather', '#d3af8a', 0.178, 0.083, -0.095],
     ['fur', '#e1d6c6', 0.254, -0.261, -0.004],
@@ -164,7 +168,3 @@ export const SPOTS: Record<string, Spot[]> = {
     ['gloss', '#e6cdba', 1.239, 0.004, 0.342],
   ],
 }
-
-/** Mouths that do not change with the mood while they are shut. */
-const PAINTED = 'painted in its picture still: its files are being given their relief'
-export const STILL_MOUTHS: Readonly<Record<string, string>> = { 'workshops:iya': PAINTED, 'workshops:lukyan': PAINTED, 'workshops:runa': PAINTED }

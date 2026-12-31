@@ -1,6 +1,6 @@
 import { BufferAttribute, type BufferGeometry, type Texture } from 'three'
 import type { ModelDef } from './defs'
-import { sides, softShare, type SoftPart } from './softParts'
+import { sides, softShare, type SoftPart } from './softParts.ts'
 
 /** What a skinned character is made of, in the order its material reads them (`render/skinSurface.ts`). */
 export const KINDS = ['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss'] as const

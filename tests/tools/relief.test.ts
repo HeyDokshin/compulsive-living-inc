@@ -1,4 +1,5 @@
 /** The relief of characters worked out from the source and the colour picture (tools/models/relief.mjs). */
+import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { open, packedPicture, withPictures } from '../../tools/models/pictures.mjs'
@@ -46,6 +47,10 @@ const steepest = (s: Slopes) => {
   for (let i = 0; i < SIZE * SIZE; i++) most = Math.max(most, tilt(s.at[i * 2]!, s.at[i * 2 + 1]!))
   return most
 }
+
+it('the tool starts in plain node, with what it takes from the game', () => {
+  expect(spawnSync(process.execPath, [repoPath('tools/models/relief.mjs')], { encoding: 'utf8' }).stderr).toContain('usage: node tools/models/relief.mjs')
+})
 
 describe('fine lines of the colour picture', () => {
   it('a painted crease is a groove: its left side leans to the right, its upper side down', () => {

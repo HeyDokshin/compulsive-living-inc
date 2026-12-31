@@ -4,7 +4,7 @@
  * end, not at all at its root). Shadows and silhouettes bend along: it is the same skeleton.
  */
 import { Bone, BufferAttribute, Matrix4, Vector3, type Object3D, type SkinnedMesh } from 'three'
-import { smooth } from './motion'
+import { smooth } from './motion.ts'
 import type { Twitch, Wag } from './softDrive'
 import type { ModelDef } from './defs'
 
