@@ -11,8 +11,8 @@ export const PARTS = ['build', 'face', 'clothes', 'things'] as const
 export type Part = (typeof PARTS)[number]
 export type Page = 'me' | Exclude<Part, 'build'> | 'kept' | 'try'
 
-/** What a picture of a choice shows of the character. */
-export type Shot = 'face' | 'bust' | 'whole' | 'back'
+/** What a picture of a choice shows of the character (`features`: from the brows to the mouth). */
+export type Shot = 'face' | 'features' | 'bust' | 'whole' | 'back'
 
 export type Section = {
   id: string

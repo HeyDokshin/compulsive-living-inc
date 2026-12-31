@@ -106,7 +106,7 @@ export function Marks({ desk }: { desk: Desk }) {
               <ui.Pick
                 key={m.id}
                 picture={
-                  <Portrait desk={desk} model={on.some((one) => one.id === m.id) ? desk.now : wear(desk.now, { marks: [...on, { id: m.id }] })} of="face" />
+                  <Portrait desk={desk} model={on.some((one) => one.id === m.id) ? desk.now : wear(desk.now, { marks: [...on, { id: m.id }] })} of="features" />
                 }
                 name={nameOf(m.id)}
                 taken={on.some((one) => one.id === m.id)}
@@ -117,7 +117,7 @@ export function Marks({ desk }: { desk: Desk }) {
         )}
       </ui.Scroll>
       {mark && (
-        <div class="cl-atelier-foot">
+        <div class={`cl-atelier-foot ${open ? 'cl-mark-open' : ''}`}>
           <b>{open ? t('Рисунки') : nameOf(mark.id)}</b>
           <ui.Button secondary={!open} onClick={() => setOpened(open ? null : desk.whole)}>
             <ui.Icon name="brush" size={20} />

@@ -155,16 +155,17 @@ export function fitted(model: Model, body: Body): Model {
 
 /** The character for a picture that shows `of` them: what is not in it is left out, so that it is not drawn again when that changes. */
 export function pictured(model: Model, of: Shot): Model {
+  const isFace = of === 'face' || of === 'features'
   const off = SLOTS.filter((slot) => !model.wear?.[slot])
   const out: Record<string, null> = Object.fromEntries(off.map((slot) => [slot, null]))
   const palette: Record<string, null> = Object.fromEntries(off.map((slot) => [WEAR[slot].key, null]))
   // (the shoes are in the whole picture alone, the trousers not in that of a face)
   if (of !== 'whole') palette.o = out.o = null
-  if (of === 'face') palette.p = out.p = null
-  if (of === 'face' || of === 'back') out.chestPatch = null
+  if (isFace) palette.p = out.p = null
+  if (isFace || of === 'back') out.chestPatch = null
   if (of !== 'back') out.backPatch = null
   // (a face is as large in its picture whoever it is on; nobody sees it from behind)
-  const build = of === 'face' ? { height: null, girth: null } : {}
+  const build = isFace ? { height: null, girth: null } : {}
   const unseen = of === 'back' ? { face: Object.fromEntries(Object.keys(model.face ?? {}).map((key) => [key, null])), marks: [] } : {}
   return wear(model, { palette, clothing: out, build, ...unseen })
 }

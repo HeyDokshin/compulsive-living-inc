@@ -110,6 +110,7 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
     },
     wait: (ms: number) => page.wait(ms),
     leave: () => render(null, page.parent),
+    button,
     sees: (name: string) => !!button(name),
     can: () => sheetActions.value.map((a) => a.label),
     chosen: () =>
@@ -762,4 +763,18 @@ it('drawn once more while the game is put together anew, the window is only empt
   w.gone.value = true
   await w.press('Лицо')
   expect(w.says()).toContain('Персонаж не найден.')
+})
+
+it('the section chosen is brought into sight in its row, which goes on past the edge of a phone', async () => {
+  const w = await atelier(false)
+  await w.press('Лицо')
+  const seen: string[] = []
+  const chip = w.button('Рисунки')!
+  vi.spyOn(Object.getPrototypeOf(chip) as { scrollIntoView(): void }, 'scrollIntoView').mockImplementation(function (this: typeof chip) {
+    seen.push(this.text)
+  })
+  await w.press('Рисунки')
+  expect(seen).toEqual(['Рисунки'])
+  await w.press('Веснушки')
+  expect(seen).toEqual(['Рисунки'])
 })

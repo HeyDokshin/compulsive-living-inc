@@ -1,6 +1,6 @@
 /**
  * The atelier: who one is on the island. Pages — the ready-made characters and the things to wear in pictures (a press puts
- * it on), the face (whose head, its colours) and the clothes (whose they are, their colours and cloths), the outfits kept and their code, trying on; under the sheet: turn the
+ * it on), how one is built, the face (whose head, its colours, the eyes, the brows, what is drawn on it) and the clothes (whose they are, their colours and cloths), the outfits kept and their code, trying on; under the sheet: turn the
  * character, somebody at random (but for the pages that are locked), take back, make again.
  * While the character of a new island is being made the window cannot be closed and has no name field, and its last
  * action reads «Это я!».
@@ -8,13 +8,17 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
 
-/** The lock (somebody at random keeps the page as it is) is on the face, the clothes and the things. */
+/** The lock (somebody at random keeps the page as it is) is on the face, the clothes, the things, and on «Сложение» of the first page. */
 export type WardrobePage = 'Облик' | 'Лицо' | 'Одежда' | 'Вещи' | 'Образы' | 'Примерка'
 export type WardrobeSection =
   | 'Люди'
   | 'Звери'
+  | 'Сложение'
   | 'Голова'
   | 'Цвет'
+  | 'Глаза'
+  | 'Брови'
+  | 'Рисунки'
   | 'Наряд'
   | 'Рубашка'
   | 'Верх'

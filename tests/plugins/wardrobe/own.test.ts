@@ -85,6 +85,8 @@ describe('what is one’s own', () => {
   it('is in the pictures it is seen in', () => {
     expect(pictured(own, 'face')).toMatchObject({ build: { head: 0.96 }, face: OWN.face, marks: OWN.marks })
     expect(Object.keys(pictured(own, 'face').build!)).toEqual(['head'])
+    // (close to the eyes and the cheeks: what is drawn there is seen)
+    expect(pictured(own, 'features')).toEqual(pictured(own, 'face'))
     expect(pictured(own, 'whole')).toMatchObject(OWN)
     expect(pictured(own, 'back')).toMatchObject({ build: OWN.build })
     expect(Object.keys(pictured(own, 'back'))).not.toEqual(expect.arrayContaining(['marks']))
