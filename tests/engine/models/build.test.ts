@@ -35,6 +35,8 @@ describe('what an entity says of its build', () => {
     const def = (girth?: object) => ModelDefSchema.parse({ id: 'a:b', skinned: { girth } }).skinned!
     expect(limitsOf(def(), LIMITS)).toBe(LIMITS)
     expect(limitsOf(def({ most: 1 }), LIMITS)).toEqual({ ...LIMITS, girth: { least: LIMITS.girth.least, most: 1 } })
+    // (the game reads a model once more when somebody changes something of it)
+    expect(ModelDefSchema.parse(ModelDefSchema.parse({ id: 'a:b', skinned: { girth: { most: 1 } } })).skinned!.girth).toEqual({ least: 0, most: 1 })
     expect(limitsOf(def({ least: 0.1, most: 9 }), LIMITS)).toEqual(LIMITS)
   })
 

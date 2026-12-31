@@ -322,7 +322,7 @@ export const ModelDefSchema = z.looseObject({
        */
       patches: z.partialRecord(z.enum(PATCHES), z.tuple([z.number(), z.number(), z.number().positive()])).optional(),
       /** How slim and how stout an entity's own `build` may make it, where hands or a bag would go into it sooner than into others (`render.characters.build`). */
-      girth: z.object({ least: z.number().positive().default(0), most: z.number().positive() }).optional(),
+      girth: z.object({ least: z.number().nonnegative().default(0), most: z.number().positive() }).optional(),
       /**
        * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
        * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only
