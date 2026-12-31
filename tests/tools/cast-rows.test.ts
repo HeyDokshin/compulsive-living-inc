@@ -26,7 +26,7 @@ describe('a row of characters', () => {
       const [pack, name] = id.split(':') as [string, string]
       const file = repoPath(`content/${pack}/models/${name}.glb`)
       const def = repoJson5<{ id: string; skinned?: { height: number; wide?: { side: number } } }[]>(`content/${pack}/models.json5`).find((m) => m.id === id)
-      if (!def?.skinned || !existsSync(file)) return 0
+      if (!def?.skinned || !existsSync(file)) throw new Error(`${id} has no model, or no file of it`)
       const { position } = readSkin(readFileSync(file))
       const ys = position.filter((_, i) => i % 3 === 1)
       const tall = ys.reduce((a, b) => Math.max(a, b)) - ys.reduce((a, b) => Math.min(a, b))
@@ -44,6 +44,8 @@ describe('a row of characters', () => {
     expect(skinned.map((m) => m.id)).toEqual(expect.arrayContaining([...NEIGHBOURS]))
     const guests = repoJson5<{ entries: { id: string }[] }>('content/events/events.guests.json5').entries.map((g) => g.id)
     expect(ROWS['cast-guests'].cast).toEqual(guests)
+    const trades = repoJson5<{ mentor: string }[]>('content/workshops/workshops.trades.json5')
+    expect([...ROWS['cast-mentors'].cast].sort()).toEqual([...trades.map((t) => t.mentor), 'museum:mira'].sort())
     const everyone = new Set([...ROWS['cast-guests'].cast, ...ROWS['cast-mentors'].cast])
     for (const row of Object.values(ROWS)) for (const id of row.cast) expect(everyone).toContain(id)
   })

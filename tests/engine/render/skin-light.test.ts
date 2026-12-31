@@ -1,8 +1,40 @@
 /** The light at the edges of skinned characters and on their faces (skinLight.ts): seen, and never a white halo. */
 import { describe, expect, it } from 'vitest'
+import { SHEEN_GLSL } from '../../../src/engine/render/sheen'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { EAR_COLOR, earGlow, edgeKept, edgeLight, fillAt, fillDark, fullLight, lampRim, SKIN_LIGHT_GLSL, sunRim } from '../../../src/engine/render/skinLight'
 import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
+
+/** The shader's functions, run here: the same text as JavaScript, a colour as one number (its red). */
+function shaderFunctions(knobs: { rim: number; rimBack: number; rimSun: number; rimLamp: number }) {
+  const js = (SHEEN_GLSL + SKIN_LIGHT_GLSL)
+    .replace(/^#.*$/gm, '')
+    // (it asks for a brightness of colours: not a number)
+    .replace(/^float sheenFormOf[^]*?^}$/m, '')
+    .replace(/vec3\(([^,()]+),[^()]*\)/g, '$1')
+    .replace(/^(?:float|vec3) (\w+)\(([^)]*)\) \{/gm, (_, name: string, args: string) => `function ${name}(${args.replace(/\b(float|vec3) /g, '')}) {`)
+    .replace(/\b(float|vec3) /g, 'const ')
+  const smoothstep = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+  const given = {
+    smoothstep,
+    clamp: (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)),
+    mix: (a: number, b: number, k: number) => a + (b - a) * k,
+    pow: Math.pow,
+    max: Math.max,
+    uRim: knobs.rim,
+    uRimBack: knobs.rimBack,
+    uRimSun: knobs.rimSun,
+    uRimLamp: knobs.rimLamp,
+  }
+  const names = ['skinSunRim', 'skinRimOf', 'skinLampSide', 'skinFillAt', 'skinFillDark', 'skinFullLight', 'skinEarGlow', 'skinEdge', 'skinEdgeKept'] as const
+  const made = new Function(...Object.keys(given), `${js}\nreturn { ${names.join(', ')} }`) as (
+    ...of: unknown[]
+  ) => Record<(typeof names)[number], (...x: number[]) => number>
+  return made(...Object.values(given))
+}
 
 describe('the edge a light is on', () => {
   it('is bright where the sun stands, dark on the far side, in the shade and facing the eye', () => {
@@ -138,8 +170,23 @@ describe('no halo', () => {
   })
 
   it('the shader has the same functions', () => {
-    for (const name of ['skinSunRim', 'skinLampSide', 'skinFillAt', 'skinFillDark', 'skinFullLight', 'skinEarGlow', 'skinEdge', 'skinEdgeKept'])
-      expect(SKIN_LIGHT_GLSL).toContain(`${name}(`)
+    const knobs = { rim: 0.4, rimBack: 0.7, rimSun: 0.55, rimLamp: 0.3 }
+    const gl = shaderFunctions(knobs)
+    const some = [-1, -0.3, 0, 0.02, 0.1, 0.45, 0.8, 1, 1.3, 2.7]
+    for (const a of some)
+      for (const b of some)
+        for (const c of [0, 0.4, 1]) {
+          const same = (theirs: number, ours: number, what: string) => expect(theirs, `${what} of ${a}, ${b}, ${c}`).toBeCloseTo(ours, 9)
+          same(gl.skinSunRim(a, b, c), sunRim(a, b, c), 'the edge by the sun')
+          same(gl.skinRimOf(a) * gl.skinLampSide(b), lampRim(a, b), 'the edge by a lamp')
+          same(gl.skinEarGlow(c, a, b), EAR_COLOR[0] * earGlow(c, a, b), 'an ear')
+          same(gl.skinFillAt(a, c, b), fillAt(a, c, b), 'the light on the face')
+          same(gl.skinFillDark(a, b, c), fillDark(a, b, c), 'the light on dark things')
+          same(gl.skinFullLight(a, b, c, 1.4), fullLight(a, b, c, 1.4), 'the full light')
+          same(gl.skinEdgeKept(a, b, c), edgeKept(a, b, c), 'what is kept')
+          const l = { ambient: 0.3, sun: 1.7, reached: c, lamps: 0.6, ndv: a, ndl: b, toSun: 1 - c / 2, soft: 0.8 }
+          same(gl.skinEdge(l.ambient, l.sun * c, l.sun, l.lamps, c, a, b, l.toSun, l.soft), edgeLight(l, knobs), 'all of an edge')
+        }
     expect(SKIN_LIGHT_GLSL).not.toMatch(/[^.\d\w]\d+[,)]/) // no bare ints where floats are meant
   })
 })
