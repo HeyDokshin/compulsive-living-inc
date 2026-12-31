@@ -72,7 +72,8 @@ export default definePlugin({
     const touch = () => (state.value = { ...state.value })
     api.save.register<VillagerState>({
       version: 5,
-      save: () => state.value,
+      // (what plugins keep is asked for before the bodies are written)
+      save: () => (giveBack(), state.value),
       // v1 had no days of their own and no memory of those who left: both start empty; v2 knew no tourists;
       // v3 knew no tents: whoever lived on the island then has a house; v4 did not remember the houses of those
       // who left: they come back to a tent
@@ -353,7 +354,7 @@ export default definePlugin({
       touch()
     })
 
-    const { brains, held, put, player, raining, silenceHail, talkWith } = setupRoutine(api, {
+    const { brains, held, put, giveBack, player, raining, silenceHail, talkWith } = setupRoutine(api, {
       cfg,
       defs,
       personalities,

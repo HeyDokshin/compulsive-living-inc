@@ -282,6 +282,8 @@ export interface Brain {
   activity: string
   /** What to do on arrival: water a flower at, face a point. */
   water?: { x: number; z: number }
+  /** Watering now, the can in hand: the slot of what they held before (null: nothing). */
+  pouring?: { before: number | null }
   face?: { x: number; z: number }
   asleep: boolean
   /** Before their door: it is opening, then they go in. */
