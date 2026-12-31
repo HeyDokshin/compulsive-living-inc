@@ -4,11 +4,14 @@ import {
   diffuseColor,
   emissive,
   F_Schlick,
+  faceDirection,
   float,
+  Fn,
   frontFacing,
   instanceColor,
   mat3,
   modelWorldMatrix,
+  negateOnBackSide,
   normalLocal,
   normalViewGeometry,
   positionLocal,
@@ -41,6 +44,8 @@ import { AttributeBase, type Builder } from './builder'
 import { IslandGloss, IslandLight, lampsAtCorner, type Taken } from './light'
 import { bevelled } from './microBevel'
 import { Reflections } from './reflections'
+import { sinkInSnow, standRooted } from './rooted'
+import { weatherOn, type Cover, type SnowOn } from './surfaceWeather'
 import { swayOf } from './sway'
 
 /**
@@ -70,7 +75,7 @@ export const column = <T extends 'mat3' | 'mat4'>(m: Node<T>, i: number) =>
   (m as unknown as { element(i: number): Node<T extends 'mat3' ? 'vec3' : 'vec4'> }).element(i)
 
 /** What of `StyleOptions` (style.ts) a node material has so far. */
-export type NodeStyle = Pick<StyleOptions, 'sway' | 'roughShade' | 'shadeLoops' | 'lamps' | 'thin'>
+export type NodeStyle = Pick<StyleOptions, 'sway' | 'roughShade' | 'shadeLoops' | 'lamps' | 'thin' | 'weather' | 'hideUnderSnow' | 'rooted'>
 
 // oxlint-disable-next-line typescript/no-explicit-any -- a mixin's constructor
 type Made<T> = new (...args: any[]) => T
@@ -80,7 +85,11 @@ function ofIsland<B extends Made<NodeMaterial>>(Base: B) {
   return class extends Base {
     /** (fields, not a hook around them: a copy of the material has them too) */
     style: SceneUniforms['style'] | null = null
+    /** Those of the whole island; without them it is lit as three lights such a material. */
+    uniforms: SceneUniforms | null = null
     sway = 0
+    hideUnderSnow = false
+    rooted = false
     roughShade = false
     shadeLoops = false
     /** The numbers of an instance (`instanceColor`) are its colour, and not something else its shader is told by them. */
@@ -88,15 +97,20 @@ function ofIsland<B extends Made<NodeMaterial>>(Base: B) {
 
     /** What is built into the shader is in its key, or two materials alike but for that would share the first one's. */
     override customProgramCacheKey(): string {
-      return `${super.customProgramCacheKey()}|island:${this.style ? 1 : 0}:${this.sway}:${this.roughShade ? 1 : 0}${this.shadeLoops ? 1 : 0}`
+      return `${super.customProgramCacheKey()}|island:${this.style ? 1 : 0}:${this.sway}:${this.roughShade ? 1 : 0}${this.shadeLoops ? 1 : 0}${this.hideUnderSnow ? 1 : 0}${this.rooted ? 1 : 0}`
     }
 
     /** What moves of the thing in its own space, before it is put in its place. */
     setupShape(many: boolean): void {
-      if (!this.style || this.sway <= 0) return
-      const stands = many ? column(instanceMatrix, 3).xyz : vec3(0)
-      const world = modelWorldMatrix.mul(vec4(stands, 1)).xz
-      positionLocal.addAssign(swayOf(this.style, positionLocal, stands, world, this.sway))
+      const { style, uniforms, sway } = this
+      const place = many ? instanceMatrix : null
+      if (style && sway > 0) {
+        const stands = place ? column(place, 3).xyz : vec3(0)
+        const world = modelWorldMatrix.mul(vec4(stands, 1)).xz
+        positionLocal.addAssign(swayOf(style, positionLocal, stands, world, sway))
+      }
+      if (uniforms && this.rooted) standRooted(uniforms, place)
+      if (uniforms && this.hideUnderSnow) sinkInSnow(uniforms, place, this.rooted)
     }
 
     override setupPosition(builder: Builder): Node {
@@ -121,16 +135,34 @@ function ofIsland<B extends Made<NodeMaterial>>(Base: B) {
   }
 }
 
+/** By facets a normal looks to the camera from both sides; by its corners it is turned round on the back. */
+const cornerNormal = Fn((_none: unknown, builder: NodeBuilder) =>
+  (builder as Builder).isFlatShading() ? normalViewGeometry : negateOnBackSide(normalViewGeometry),
+)() as unknown as Node<'vec3'>
+/** A petal is lit on its back as on its front. */
+const petalNormal = Fn((_none: unknown, builder: NodeBuilder) =>
+  (builder as Builder).isFlatShading() ? normalViewGeometry.mul(faceDirection) : normalViewGeometry,
+)() as unknown as Node<'vec3'>
+
 /** One that is lit, by the light of the whole island and of its rooms. */
 function litOnIsland<B extends Made<NodeMaterial>>(Base: B) {
   return class extends ofIsland(Base) {
-    /** Those of the whole island; without them it is lit as three lights such a material. */
-    uniforms: SceneUniforms | null = null
     lamps: LampShade | false = 'pixel'
     thin = false
+    /** It stands outdoors: snow lies on it, rain wets it. */
+    weather = false
+    /**
+     * What it says of its snow, if it has to (`SnowOn`). A node made anew for each material is a shader for each of them: make
+     * it once for the whole family.
+     */
+    snowLiesOn: Node<'vec3'> | null = null
+    snowStays: Node<'float'> | null = null
+    snowHeight: Node<'float'> | null = null
+    /** (of the shader being made) */
+    protected cover: Cover | null = null
 
     override customProgramCacheKey(): string {
-      return `${super.customProgramCacheKey()}|lit:${this.uniforms ? 1 : 0}:${this.lamps}:${this.thin ? 1 : 0}${this.userData.microBevel ? 1 : 0}`
+      return `${super.customProgramCacheKey()}|lit:${this.uniforms ? 1 : 0}:${this.lamps}:${this.thin ? 1 : 0}${this.userData.microBevel ? 1 : 0}${this.weather ? 1 : 0}`
     }
 
     /** How much of the sun behind a `thin` one glows through (`THIN` in style.ts). */
@@ -140,24 +172,40 @@ function litOnIsland<B extends Made<NodeMaterial>>(Base: B) {
 
     /** What its light has to know of it. */
     taken(uniforms: SceneUniforms): Taken {
-      return { uniforms, lamps: this.lamps, thin: this.thin ? this.thinness() : null }
+      return { uniforms, lamps: this.lamps, thin: this.thin ? this.thinness() : null, cover: this.cover }
     }
 
     override setupPosition(builder: Builder): Node {
       const at = super.setupPosition(builder)
-      if (this.uniforms && this.lamps === 'vertex') lampsAtCorner(this.uniforms, modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar())
+      if (this.uniforms && this.lamps === 'vertex' && !this.weather) lampsAtCorner(this.uniforms, modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar())
       return at
+    }
+
+    /** Its normal as its corners have it, with no relief (`nonPerturbedNormal`). */
+    bareNormal(): Node<'vec3'> {
+      return this.thin && this.side === DoubleSide ? petalNormal : cornerNormal
+    }
+
+    snowOn(): SnowOn {
+      return { liesOn: this.snowLiesOn ?? this.bareNormal(), stays: this.snowStays, height: this.snowHeight }
     }
 
     override setupDiffuseColor(builder: NodeBuilder): void {
       super.setupDiffuseColor(builder)
       if (this.thin) diffuseColor.rgb.mulAssign(select(frontFacing, 1, 0.88))
+      this.cover = null
+      if (!this.uniforms || !this.weather) return
+      const many = (builder.object as InstancedMesh).isInstancedMesh === true
+      const stands = many
+        ? (varying(modelWorldMatrix.mul(column(instanceMatrix, 3)).xz).setInterpolation('flat') as unknown as Node<'vec2'>)
+        : column(modelWorldMatrix as unknown as Node<'mat4'>, 3).xz
+      this.cover = weatherOn(this.uniforms, stands, this.snowOn())
     }
 
     override setupNormal(): Node<'vec3'> {
       // (three turns it round on the back; a petal is lit there as on its front)
       const turns = !this.thin || this.side !== DoubleSide || (this as { normalMap?: unknown }).normalMap
-      const normal = turns ? (super.setupNormal() as Node<'vec3'>) : normalViewGeometry
+      const normal = turns ? (super.setupNormal() as Node<'vec3'>) : petalNormal
       return this.userData.microBevel ? bevelled(normal) : normal
     }
   }
@@ -217,8 +265,10 @@ export type IslandMaterial = IslandBasicMaterial | IslandLambertMaterial | Islan
 
 /** The node version of `stylize`. */
 export function stylizeNodes<M extends IslandMaterial>(uniforms: SceneUniforms, material: M, style: NodeStyle = {}): M {
-  const { sway = 0, roughShade = false, shadeLoops = false, lamps = 'pixel', thin = false } = style
-  Object.assign(material, { style: uniforms.style, sway, roughShade, shadeLoops }, 'uniforms' in material && { uniforms, lamps, thin })
+  const { sway = 0, roughShade = false, shadeLoops = false, hideUnderSnow = false, rooted = false } = style
+  const { lamps = 'pixel', thin = false, weather = false } = style
+  Object.assign(material, { style: uniforms.style, uniforms, sway, roughShade, shadeLoops, hideUnderSnow, rooted })
+  if ('lamps' in material) Object.assign(material, { lamps, thin, weather })
   if (!material.depthWrite) material.forceSinglePass = true
   material.needsUpdate = true
   return material

@@ -175,14 +175,20 @@ export const lampLight = (world: string, normal: string, wet: string, power = '6
     `vec3 lampV = normalize(cameraPosition - ${world});`,
   )
 
+/**
+ * How snow lies on things, for the GLSL and the nodes (nodes/surfaceWeather.ts) alike. `thick`: how thick it looks where its
+ * edge is torn, `lumps`: how lumpy it lies (blocks), `bulge`: how far it bulges over a bend, `grain`: how rough it is; `torn`:
+ * how far its torn edge may reach out (its most, as `within` takes it); `fall`: it slides off over this long (s); `shoulders`:
+ * how much farther down than on a plain thing it lies on a crown.
+ */
+export const SNOW_ON_THINGS = { thick: 0.22, lumps: 0.05, bulge: 0.9, grain: 0.06, torn: 0.39, fall: 0.35, shoulders: 0.3 } as const
+
 /** The snow of a thing: where it begins to lie by how far up a face looks (−1…1), and what was knocked off it. */
 const SNOW_LIES = `
 uniform vec4 uSnowShed[${SNOW_SHED_SPOTS}];
 uniform float uSnowBack;
-// (it slides off over this long, s)
-#define SNOW_SHED_FALL 0.35
-// how much farther down than on a plain thing snow lies on a crown
-#define SNOW_SHOULDERS 0.3
+#define SNOW_SHED_FALL ${SNOW_ON_THINGS.fall}
+#define SNOW_SHOULDERS ${SNOW_ON_THINGS.shoulders}
 float snowFrom() { return mix(1.02, 0.6, min(1.0, uSnow * uThingSnow)); }
 // knocked off (a shaken tree, a bush walked through): bare for a while, then it gathers again
 float snowLeft(vec2 stands) {
@@ -231,14 +237,11 @@ flat varying vec2 vThingAt;
 uniform float uThingWet;
 uniform float uWetSheen;
 uniform vec3 uPuddleSky;
-// how thick snow on things looks where its edge is torn, how lumpy it lies (blocks), how far it bulges over a bend, and
-// how rough it is
-#define SNOW_THICK 0.22
-#define SNOW_LUMPS 0.05
-#define SNOW_BULGE 0.9
-#define SNOW_GRAIN 0.06
-// how far its torn edge may reach out (its most, as "within" takes it)
-#define TORN_MOST 0.39
+#define SNOW_THICK ${SNOW_ON_THINGS.thick}
+#define SNOW_LUMPS ${SNOW_ON_THINGS.lumps}
+#define SNOW_BULGE ${SNOW_ON_THINGS.bulge}
+#define SNOW_GRAIN ${SNOW_ON_THINGS.grain}
+#define TORN_MOST ${SNOW_ON_THINGS.torn}
 float twHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 // the noise less a half, and its slope
 vec3 twNoise(vec2 p) {
@@ -406,9 +409,14 @@ export function weathered(uniforms: SceneUniforms, base: Material): Material {
   let m = twins.get(base)
   if (!m) {
     m = base.clone()
-    m.onBeforeCompile = base.onBeforeCompile
-    m.customProgramCacheKey = base.customProgramCacheKey
-    withWeather(uniforms, m)
+    // (one of nodes is told: nodes/material.ts; an unlit one takes no weather)
+    if ((m as { isNodeMaterial?: boolean }).isNodeMaterial) {
+      if ('weather' in m) m.weather = true
+    } else {
+      m.onBeforeCompile = base.onBeforeCompile
+      m.customProgramCacheKey = base.customProgramCacheKey
+      withWeather(uniforms, m)
+    }
     twins.set(base, m)
   }
   return m

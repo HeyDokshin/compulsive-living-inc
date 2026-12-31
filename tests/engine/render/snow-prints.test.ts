@@ -1,5 +1,8 @@
 /** The prints in the snow: which are kept, how they fill up, the window they are drawn in, who leaves them. */
-import { describe, expect, it } from 'vitest'
+import { DoubleSide, type InstancedBufferGeometry, type Material, type Mesh } from 'three'
+import { describe, expect, it, vi } from 'vitest'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { NodeMaterials } from '../../../src/engine/render/nodeMaterials'
 import { DRAWN, placeWindow, PrintRing } from '../../../src/engine/render/printRing'
 import { DrawnGround } from '../../../src/engine/render/DrawnGround'
 import { SnowPrints } from '../../../src/engine/render/SnowPrints'
@@ -99,7 +102,7 @@ describe('the map of them', () => {
       render: (m: { geometry: { instanceCount: number } }) => void seen.prints.push(m.geometry.instanceCount),
     }
     const prints = new SnowPrints(uniforms)
-    prints.configure(renderConfig.parse({}).terrain.prints)
+    prints.configure(renderConfig.parse({}).terrain.prints, null)
     const frame = (dt = 1 / 60, x = 0, reach = 5) => prints.update(renderer as never, dt, x, 0, reach)
     return { prints, uniforms, seen, frame, step: (x: number) => prints.press(x, 0, 0, 0.33, 1, 0.3) }
   }
@@ -135,6 +138,113 @@ describe('the map of them', () => {
     uniforms.snow.uSnow.value = 0
     frame()
     expect(at[2]).toBe(0)
+  })
+})
+
+describe('the map drawn by nodes', () => {
+  const off = EngineConfigSchema.parse({}).render.nodes
+  const isNode = (m: Material) => (m as { isNodeMaterial?: boolean }).isNodeMaterial === true
+  const map = () => {
+    const uniforms = createSceneUniforms()
+    uniforms.snow.uSnow.value = 1
+    const drawn: { by: Material; prints: number; whole: boolean }[] = []
+    let whole = false
+    const renderer = {
+      autoClear: true,
+      compile: () => {},
+      setNodesHandler: () => {},
+      getContext: () => ({}),
+      extensions: {},
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      getClearColor: () => {},
+      getClearAlpha: () => 1,
+      setClearColor: () => {},
+      clear: () => void (whole = true),
+      render: (m: Mesh<InstancedBufferGeometry, Material>) => {
+        drawn.push({ by: m.material, prints: m.geometry.instanceCount, whole })
+        whole = false
+      },
+    }
+    const nodes = new NodeMaterials(renderer as never, uniforms)
+    const prints = new SnowPrints(uniforms)
+    prints.configure(renderConfig.parse({}).terrain.prints, nodes)
+    const frame = () => prints.update(renderer as never, 0, 0, 0, 5)
+    return { nodes, prints, drawn, uniforms, frame, step: (x: number) => prints.press(x, 0, 0, 0.33, 1, 0.3) }
+  }
+  const on = async (nodes: NodeMaterials) => {
+    nodes.applyConfig({ ...off, prints: true })
+    await vi.waitFor(() => expect(nodes.prints).not.toBeNull())
+  }
+
+  it('takes nodes once they are loaded and gives them back, and every print is there each time', async () => {
+    const { nodes, prints, drawn, uniforms, frame, step } = map()
+    const last = () => drawn.at(-1)!
+    step(0)
+    step(0.4)
+    frame()
+    const glsl = last().by
+    expect(isNode(glsl)).toBe(false)
+
+    await on(nodes)
+    frame()
+    const made = last().by
+    expect(isNode(made)).toBe(true)
+    expect(last(), 'what is pressed is kept').toMatchObject({ prints: 2, whole: true })
+    const texture = uniforms.prints.uPrints.value
+    step(0.8)
+    frame()
+    expect(last(), 'the new one over the others').toEqual({ by: made, prints: 1, whole: false })
+    frame()
+    expect(drawn).toHaveLength(3)
+
+    const gone = vi.fn()
+    made.addEventListener('dispose', gone)
+    nodes.applyConfig(off)
+    frame()
+    expect(last()).toEqual({ by: glsl, prints: 3, whole: true })
+    expect(gone).toHaveBeenCalledTimes(1)
+    expect(uniforms.prints.uPrints.value, 'the map the ground reads is the same').toBe(texture)
+
+    await on(nodes)
+    frame()
+    for (const m of [last().by, glsl]) m.addEventListener('dispose', gone)
+    prints.dispose()
+    expect(gone).toHaveBeenCalledTimes(3)
+  })
+
+  it('blends as the GLSL one does, and both sides of its quads are drawn', async () => {
+    const { nodes, drawn, frame, step } = map()
+    step(0)
+    frame()
+    await on(nodes)
+    frame()
+    const [glsl, made] = drawn.map((d) => d.by)
+    for (const key of [
+      'blending',
+      'blendEquation',
+      'blendSrc',
+      'blendDst',
+      'blendSrcAlpha',
+      'blendDstAlpha',
+      'depthTest',
+      'depthWrite',
+      'transparent',
+    ] as const)
+      expect(made![key], key).toBe(glsl![key])
+    // (WebGPU: the map is drawn turned over there, and its quads show their backs)
+    expect(made!.side).toBe(DoubleSide)
+    expect(made!.forceSinglePass, 'in one draw, not a side at a time').toBe(true)
+  })
+
+  it('switched off while it loads, it stays off', async () => {
+    const { nodes } = map()
+    nodes.applyConfig({ ...off, prints: true })
+    nodes.applyConfig(off)
+    await nodes.want()
+    await import('../../../src/engine/render/nodes/prints')
+    await new Promise((done) => setTimeout(done))
+    expect(nodes.prints).toBeNull()
   })
 })
 

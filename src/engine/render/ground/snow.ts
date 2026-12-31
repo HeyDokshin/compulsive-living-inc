@@ -1,14 +1,12 @@
 /** Where the snow ends round what was shovelled (of the softened map, see snowCover.ts) and over how much of it. */
-const GONE_LINE = '0.38'
-const GONE_SOFT = '0.2'
+export const GONE_LINE = 0.38
+export const GONE_SOFT = 0.2
 /** From this far inside its edge (blocks) no clump of it breaks up. */
-export const CLUMPS = '0.6'
+export const CLUMPS = 0.6
 /** With more snow than this (0…1) no print goes through its full lip. */
-export const TIGHT = '0.6'
+export const TIGHT = 0.6
 /** The line of sight goes down into the prints from this high over the snow (blocks), so many steps, so far each. */
-const HIGH = '0.035'
-const STEPS = 13
-const STEP = '0.0105'
+export const SIGHT = { high: 0.035, steps: 13, step: 0.0105 } as const
 
 /**
  * Where the snow lies, before all the rest of the ground: leaves `snowLie` (how far inside its edge a point is, in blocks,
@@ -125,12 +123,12 @@ export const GROUND_SNOW = `
             if (uPrintsDeep > 0.5) {
               vec3 eye = normalize(vViewPosition) * mat3(viewMatrix);
               vec2 slant = eye.xz / max(eye.y, 0.3);
-              float ray = ${HIGH};
+              float ray = ${SIGHT.high};
               vec2 over = vec2(ray, 1.0);
               vec2 under = vec2(ray, ray - snowPrint(xz + slant * ray).x);
-              for (int i = 0; i < ${STEPS} && under.y > 0.0; i++) {
+              for (int i = 0; i < ${SIGHT.steps} && under.y > 0.0; i++) {
                 over = under;
-                ray -= ${STEP};
+                ray -= ${SIGHT.step};
                 under = vec2(ray, ray - snowPrint(xz + slant * ray).x);
               }
               // (between the last step over the snow and the first one under it: where a line between them meets it, twice)

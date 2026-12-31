@@ -42,11 +42,12 @@ import type { PhongLightingModel, Node, NodeBuilder } from 'three/webgpu'
 import { fadeNoise } from '../render/ditherNoise'
 import { sightWindow } from '../render/lodTransition'
 import { bentView } from '../render/nodes/bend'
-import { IslandLight, type Lit } from '../render/nodes/light'
+import { IslandLight, type Lit, type Taken } from '../render/nodes/light'
 import { column, instanceMatrix, instanceNumbers, IslandLambertMaterial, stylizeNodes } from '../render/nodes/material'
 import { noise3 } from '../render/nodes/noise'
 import { pixelAt } from '../render/nodes/pcss'
 import { pictureOf } from '../render/nodes/pictures'
+import { snowLies, type SnowOn } from '../render/nodes/surfaceWeather'
 import { windGust } from '../render/nodes/sway'
 import { floatOf, numbersOf, vec2Of, vec3Of, vec4Of } from '../render/nodes/uniforms'
 import type { SceneUniforms } from '../render/SceneUniforms'
@@ -71,7 +72,7 @@ import {
   type V3,
   type V4,
 } from './leafNodeParts'
-import { FULL_WITHIN, LEAF_OUT } from './leafShader'
+import { FULL_WITHIN, LEAF_OUT, SNOW_HIGH } from './leafShader'
 
 /** Holes in the picture of it: on its way to another copy, or opened round who is followed (`transitionMaterial`). */
 type Holes = 'fade' | 'window'
@@ -99,11 +100,11 @@ interface Seen {
 
 class LeafLight extends IslandLight {
   constructor(
-    uniforms: SceneUniforms,
     private readonly tree: TreeRecipe,
     private readonly seen: Seen,
+    taken: Taken,
   ) {
-    super({ uniforms, lamps: 'pixel', thin: null })
+    super(taken)
   }
 
   override direct(lit: Lit, builder: NodeBuilder): void {
@@ -158,6 +159,7 @@ class TreeMaterial extends IslandLambertMaterial {
     const place = many ? instanceMatrix : null
     const turned = (v: V3) => modelWorldMatrix.mul(place ? place.mul(vec4(v, 0)) : vec4(v, 0)).xyz
     const stands = (place ? modelWorldMatrix.mul(column(place, 3)).xyz : column(modelWorldMatrix as unknown as Node<'mat4'>, 3).xyz).toVar()
+    const snow = snowLies(this.uniforms!, grown.y.mul(2).sub(1), stands.xz).mul(grown.x).toVar()
     const foot = turned(positionGeometry).xz.toVar()
     const side = dot(foot.div(max(1e-4, length(foot))), vec2Of(style.uNoon))
     const out = vec2Of(style.uLeafCards)
@@ -193,8 +195,11 @@ class TreeMaterial extends IslandLambertMaterial {
       If(fill.lessThan(1), () => {
         If(leafClump(root).greaterThan(leafKeep(fill)), () => void near.assign(0))
       })
-      positionLocal.assign(root.add(positionLocal.sub(root).mul(near)))
+      // (where the snow is deep they lie pressed under it: it is lumpy with them)
+      positionLocal.assign(root.add(positionLocal.sub(root).mul(near.mul(snow.mul(0.42).oneMinus()))))
     }
+    // snow has a thickness: what it lies on is lifted by it, so its edge is a soft step and not a line
+    positionLocal.y.addAssign(snow.mul(SNOW_HIGH))
     at.assign(root)
     about.assign(vec3(side, near, patchy))
     if (place) this.lean(place, stands.xz, root, near, leaf)
@@ -303,6 +308,12 @@ class TreeMaterial extends IslandLambertMaterial {
     return mix(own, leaves, leaf)
   }
 
+  /** (a leaf at the rim of the snow is dusted at its tip; on the bark, snow lies on what looks up, as on any thing) */
+  override snowOn(): SnowOn {
+    if (this.tree!.cards) return { liesOn: normalViewGeometry, facesUp: () => crown.y.mul(2).sub(1.06).add(leafAt.y.mul(0.2)) }
+    return { liesOn: normalViewGeometry.mul(faceDirection), facesUp: (lies) => mix(lies.y.sub(0.35), crown.y.mul(2).sub(1), crown.x) }
+  }
+
   override setupNormal(): Node<'vec3'> {
     const tree = this.tree!
     const { leaf, fine, bark, dx, dy } = this.seen!
@@ -325,7 +336,7 @@ class TreeMaterial extends IslandLambertMaterial {
   }
 
   override setupLightingModel(): PhongLightingModel {
-    return new LeafLight(this.uniforms!, this.tree!, this.seen!) as unknown as PhongLightingModel
+    return new LeafLight(this.tree!, this.seen!, this.taken(this.uniforms!)) as unknown as PhongLightingModel
   }
 
   override setupLighting(builder: NodeBuilder): Node {
@@ -361,7 +372,7 @@ export const treeNodes = (uniforms: SceneUniforms): TreeLooks => ({
     if (!tree) return undefined
     const material = new TreeMaterial({ color: tree.color, side: base.side, vertexColors: base.vertexColors, userData: base.userData })
     material.tree = tree
-    return stylizeNodes(uniforms, material, { roughShade: tree.rough })
+    return stylizeNodes(uniforms, material, { roughShade: tree.rough, weather: true })
   },
   open(material: Material, window: boolean): Material | undefined {
     if (!(material instanceof TreeMaterial)) return undefined

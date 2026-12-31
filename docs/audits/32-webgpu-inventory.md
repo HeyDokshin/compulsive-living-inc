@@ -58,7 +58,7 @@ three сам не просит больше, чем дают без просьб
 | Задача | Файлы | Что мешает |
 | --- | --- | --- |
 | **2.1 HEY-269** Свет | `gi/giShader.ts`, `style.ts`, `nodes/bridge.ts`, `nodes/shadow.ts`, `SceneLighting.ts`, `SkyDome.ts`, `RoomBackdrop.ts`, `RoomReflections.ts`, `rooms/windowSun.ts` | **Сделано:** весь свет есть в узлах для `lambert`, `standard` и `physical`, небо и комната — семья `sky`. Куб комнаты и PMREM меняются только вместе с рендерером: `WebGLCubeRenderTarget` на настоящем WebGPU работает, а на запасном WebGL2 даёт чёрную картинку |
-| **2.2 HEY-271** Погода на вещах | `surfaceWeather.ts`, `SnowPrints.ts`, `player/footprints.ts` | Семьи включают её через `#define` (`SNOW_STAYS`, `SNOW_LIES_ON` и другие): в узлах это поля материала. После неё готовы и деревья зимой |
+| **2.2 HEY-271** Погода на вещах | `surfaceWeather.ts`, `SnowPrints.ts`, `player/footprints.ts` | **Сделано:** снег и вода есть в узлах у `lambert`, `standard` и `physical` и на деревьях, следы — семья `prints`. Вместо `#define` (`SNOW_STAYS`, `SNOW_LIES_ON`) — поля материала. Снег, лужи и берег земли написаны, но рисовать их начнёт HEY-266 |
 | **2.3 HEY-266** Земля | `terrainMaterial.ts`, `voxelMaterial.ts`, `LandMaterials.ts` | 850 строк, 8 буферов ровно, до 16 текстур по объявлению. Функция с uniform не бывает общей: `groundOf` вписывается в каждый вызов. Сначала замер урезанной земли на M1 |
 | **2.4 HEY-268** Вода | `terrainMaterial.ts`, `LocalWaterWaves.ts` | 570 строк. Читает три картинки в порядке строк и глубине WebGL |
 | **2.5 HEY-289** Отделка | `hardSurface.ts`, `finishMaterial.ts`, `opticalFinish.ts`, `glow.ts` | **Сначала упаковать атрибуты.** Правка текста `envmap_physical_pars_fragment` становится узлом окружения |

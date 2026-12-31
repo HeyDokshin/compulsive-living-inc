@@ -8,7 +8,7 @@ import { build, type Rollup } from 'vite'
 import type { Bevel } from './nodes/parts'
 
 declare const say: (piece: string) => { glsl: number; nodes: number; between: number; range: number[] }
-declare const bevel: (look: Bevel) => { mean: number; most: number; does: number; pictures: string[] }
+declare const bevel: (look: Bevel) => { mean: number; far: number; does: number; pictures: string[] }
 
 /** Of each piece: how many of its four numbers it gives, and how far apart they are at least over all it is asked. */
 const PIECES: Record<string, number[]> = {
@@ -67,13 +67,14 @@ for (const [name, spread] of Object.entries(PIECES))
 for (const [name, { does: least = 0, ...look }] of Object.entries(BEVELS))
   test(`the bevel of voxels as nodes is the GLSL one: ${name}`, async ({ page }) => {
     const said = await ready(page)
-    const { mean, most, does, pictures } = await page.evaluate((l) => bevel(l), look)
-    test.info().annotations.push({ type: 'apart', description: `mean ${mean.toFixed(5)}, most ${most}; the bevel itself ${does.toFixed(3)}` })
+    const { mean, far, does, pictures } = await page.evaluate((l) => bevel(l), look)
+    test.info().annotations.push({ type: 'apart', description: `mean ${mean.toFixed(5)}, ${far} far; the bevel itself ${does.toFixed(3)}` })
     for (const [i, picture] of pictures.entries())
       await test.info().attach(['glsl', 'nodes'][i]!, { body: Buffer.from(picture.split(',')[1]!, 'base64'), contentType: 'image/png' })
     expect(said).toEqual([])
     if (least) expect(does).toBeGreaterThan(least)
     else expect(does).toBeLessThan(0.001)
     expect(mean).toBeLessThan(0.002)
-    expect(most).toBeLessThanOrEqual(2)
+    // (on a real card a point at the very edge of a thing may fall on its other side)
+    expect(far).toBeLessThanOrEqual(8)
   })

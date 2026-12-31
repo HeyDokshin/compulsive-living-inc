@@ -1,6 +1,7 @@
 /** One scene drawn twice by the game's own modules, with GLSL materials and with node ones; put on a page by ../nodes.e2e.ts. */
 import {
   ACESFilmicToneMapping,
+  BackSide,
   BasicShadowMap,
   Bone,
   Color,
@@ -33,6 +34,7 @@ import {
   WebGLRenderTarget,
   type BufferAttribute,
   type Material,
+  type Side,
 } from 'three'
 import { letGoOnceUploaded } from '../../../src/engine/render/letGo'
 import { NodeKit } from '../../../src/engine/render/nodes/kit'
@@ -41,12 +43,14 @@ import { probeShader, reflectsRoom } from '../../../src/engine/render/RoomReflec
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { stylize, type StyleOptions } from '../../../src/engine/render/style'
 import { lightAt, type Hour } from './hours'
+import { blots } from './pictures'
 import { plant, type LampsBy, type Trees } from './trees'
+import { byNormal as colourByNormal, fall, mark, patch, type Weather } from './weather'
 
 /**
  * `kind`: of the materials (`glazed`: `physical` with a coat, as the finish of a vase), `grey`: all of one plain grey, `glows`: with some light of their own; `bones`: things with bones and one without, of one material; `hour`: the light of the game's own day, or of a room, instead of a plain sun, `lampsBy`: how its lamps are chosen; `softClouds`: those of the plain sky; `mirror`: `standard` ones mirror the sky; `style`: more of what `stylize` is told, for all; `soft`: the soft shadows, `rough`: fewer samples of them on the plants; `many`: instances in each
  * of the two meshes; `curve`: how the world bends; `colours`: each instance its own; `into`: a picture of its own instead of the
- * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows, `push`: how far they are taken along the normal; `bake`: how far the bounced light is from one bake to the next; `rooms`: made ready for the light of a room too before the first picture; `trees`: trees instead of all else but the ground; `unshaded`: no shadows on anything; `flat`: drawn by facets, by the material's wish or for want of normals; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back; a lamp is lit; the room is pictured anew.
+ * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows, `push`: how far they are taken along the normal; `bake`: how far the bounced light is from one bake to the next; `weather`: what falls on it all, `seen`: leaves seen from their back too, or only so; `byNormal`: coloured by which way it looks; `dryToo`: one more thing, alike but out of the weather; `close`: seen from near by, `relief`: threads and grain drawn on it; `rooms`: made ready for the light of a room too before the first picture; `trees`: trees instead of all else but the ground; `unshaded`: no shadows on anything; `flat`: drawn by facets, by the material's wish or for want of normals; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back; a lamp is lit; the room is pictured anew.
  */
 export interface Look {
   kind?: 'basic' | 'lambert' | 'standard' | 'glazed'
@@ -57,7 +61,13 @@ export interface Look {
   lampsBy?: LampsBy
   softClouds?: boolean
   mirror?: boolean
-  style?: Pick<StyleOptions, 'lamps' | 'thin' | 'shadeLoops'>
+  style?: Pick<StyleOptions, 'lamps' | 'thin' | 'shadeLoops' | 'hideUnderSnow' | 'rooted'>
+  weather?: Weather
+  seen?: 'both' | 'back'
+  byNormal?: boolean
+  dryToo?: boolean
+  close?: boolean
+  relief?: boolean
   soft?: boolean
   rough?: boolean
   many?: number
@@ -107,7 +117,13 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     lampsBy,
     softClouds = false,
     mirror = false,
-    style = {},
+    style: told = {},
+    weather,
+    seen,
+    byNormal = false,
+    dryToo = false,
+    close = false,
+    relief = false,
     soft = false,
     rough = false,
     many = 40,
@@ -124,6 +140,10 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     flat,
     later,
   } = look
+  // (all of it is out in the weather, but for plants: those the snow buries)
+  const { hideUnderSnow = false, rooted = false, ...style }: StyleOptions = { ...told, weather: !!weather && kind !== 'basic' }
+  const plants = rooted || hideUnderSnow ? { rooted, hideUnderSnow, weather: false } : {}
+  const normalMap = relief ? blots(64, (n, x) => [100 + n * 60, 150 - n * 50 + 20 * Math.sin(x * 40), 240]) : undefined
   const renderer = new WebGLRenderer({ antialias: false })
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.setSize(W, H, false)
@@ -156,11 +176,25 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
   bulb.visible = lamp
   scene.add(bulb)
   const kit = nodes ? new NodeKit(renderer, uniforms) : null
-  const material = (color: number, sway = 0, roughShade = false): Material => {
-    const look = { color: grey ? 0x808080 : color, ...GLOSS[kind], ...(glows && { emissive: 0x806030 }), ...(style.thin && { side: DoubleSide }) }
-    const styled = { sway, roughShade, ...style }
-    if (kit) return kit[kind === 'glazed' ? 'physical' : kind](look, styled)
+  const material = (color: number, sway = 0, roughShade = false, more: StyleOptions = {}, side?: Side): Material => {
+    const look = {
+      color: grey ? 0x808080 : color,
+      ...GLOSS[kind],
+      ...(glows && { emissive: 0x806030 }),
+      ...(normalMap && { normalMap }),
+      ...((style.thin || more.rooted) && { side: DoubleSide }),
+      ...(side !== undefined && { side }),
+    }
+    const styled = { sway, roughShade, ...style, ...more }
+    if (kit) {
+      const made = kit[kind === 'glazed' ? 'physical' : kind](look, styled)
+      if (weather) mark(made, true, weather)
+      if (byNormal) colourByNormal(made, true)
+      return made
+    }
     const made = new GLSL[kind](look)
+    if (weather) mark(made, false, weather)
+    if (byNormal) colourByNormal(made, false)
     if (made instanceof MeshPhysicalMaterial) {
       made.onBeforeCompile = (shader) => probeShader(uniforms.probe, shader)
       made.customProgramCacheKey = () => 'glazed'
@@ -169,16 +203,21 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     return stylize(uniforms, made, styled)
   }
   const light = hour ? lightAt(hour, lampsBy, { renderer, scene, uniforms, sun, sky, bulb }) : null
+  if (weather) fall(uniforms, weather)
   if (bake !== undefined) uniforms.gi.uGIMix.value = bake
 
   const ground = new Mesh(new PlaneGeometry(40, 40, 60, 60).rotateX(-Math.PI / 2), material(0x88aa55))
+  // (just under the lowest of the water)
+  if (weather?.sunk) ground.position.y = 0.8
   const ball = new Mesh(new SphereGeometry(0.9, 32, 20), material(0xcc7744, 0.4))
   ball.position.set(0, 2.2, 5)
   // (the ball sways harder than the ground, which does not: materials alike but for that)
   // two meshes with one material and one geometry between them (petals: sheets, some seen from behind)
+  const sheet = () => new PlaneGeometry(0.8, 1.6, 2, 5)
+  const shape = () => (seen ? sheet().rotateX(seen === 'back' ? 2 : -1.1) : style.thin ? sheet() : new ConeGeometry(0.35, 1.6, 7, 5))
   const [leaf, cone] = [
-    material(0x4f8a3c, 0.1, rough),
-    (style.thin ? new PlaneGeometry(0.8, 1.6, 2, 5) : new ConeGeometry(0.35, 1.6, 7, 5)).translate(0, 0.8, 0),
+    material(0x4f8a3c, 0.1, rough, plants, seen && { both: DoubleSide, back: BackSide }[seen]),
+    rooted ? patch() : shape().translate(0, 0.8, 0),
   ]
   const up = new Vector3(0, 1, 0)
   const rows = [-1, 1].map((side) => {
@@ -190,7 +229,12 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
     }
     return mesh
   })
-  const things: (Mesh | InstancedMesh)[] = trees ? [ground, ...plant(uniforms, nodes, trees)] : [ground, ball, ...rows]
+  const things: (Mesh | InstancedMesh)[] = trees ? [ground, ...plant(uniforms, nodes, { ...trees, weather })] : [ground, ball, ...rows]
+  if (dryToo) {
+    const dry = new Mesh(ball.geometry, material(0xcc7744, 0.4, false, { weather: false }))
+    dry.position.set(-3, 2.2, 5)
+    things.push(dry)
+  }
   if (bones) things.splice(1, things.length, bent(ball.material, -2), ball, bent(ball.material, 2))
   for (const o of things) {
     o.receiveShadow = !unshaded
@@ -203,8 +247,9 @@ async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
   light?.picture()
   if (mirror) for (const o of things) Object.assign(o.material, { envMap: light!.mirror(), envMapIntensity: 0.4 })
   const camera = new PerspectiveCamera(32, W / H, 1, 200)
-  camera.position.set(3, 14, 20)
-  camera.lookAt(0, 0.5, 1)
+  if (close) camera.position.set(1.2, 4.6, 9)
+  else camera.position.set(3, 14, 20)
+  camera.lookAt(0, close ? 2 : 0.5, close ? 5 : 1)
   const picture = into ? new WebGLRenderTarget(W, H) : null
   renderer.setRenderTarget(picture)
   if (cold) {

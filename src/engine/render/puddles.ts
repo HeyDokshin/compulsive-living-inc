@@ -17,7 +17,7 @@ export const createPuddleUniforms = () => ({
 })
 
 /** Width of a puddle's rim in the field's units (from dry ground to standing water). */
-const RIM = 0.03
+export const PUDDLE_RIM = 0.03
 
 /** 0…1: how deep a hollow the ground has at world (x, z). */
 export function puddleField(x: number, z: number): number {
@@ -28,7 +28,7 @@ export function puddleField(x: number, z: number): number {
 export function puddleAt(x: number, z: number, wet: number, reach: number, soaks = 0): number {
   if (wet <= 0 || reach <= 0) return 0
   const line = 1 - wet * reach
-  const t = Math.min(1, Math.max(0, (puddleField(x, z) - soaks - line) / RIM))
+  const t = Math.min(1, Math.max(0, (puddleField(x, z) - soaks - line) / PUDDLE_RIM))
   return t * t * (3 - 2 * t)
 }
 
@@ -53,5 +53,5 @@ uniform float uPuddles;
 float puddleField(vec2 xz) { return vPatch(xz * 0.29 + vec2(21.3, 8.9)) * 0.7 + vNoise(xz * 0.9 + 3.1) * 0.3; }
 float puddleLine() { return 1.0 - uWetness * uPuddles; }
 /** 0…1: standing water. */
-float puddleMask(float field) { float e = puddleLine(); return smoothstep(e, e + ${RIM}, field); }
+float puddleMask(float field) { float e = puddleLine(); return smoothstep(e, e + ${PUDDLE_RIM}, field); }
 `

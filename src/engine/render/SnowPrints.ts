@@ -23,6 +23,7 @@ import {
   Uniform,
   Vector3,
   WebGLRenderTarget,
+  type Material,
   type Texture,
   type WebGLRenderer,
 } from 'three'
@@ -41,23 +42,53 @@ const BARS = [36, 72] as const
 /** The snow gone for so long (s), what was pressed into it is forgotten. */
 const BARE = 4
 
+/** Each print over those before it: what it covers is as it leaves it. */
+export const PRINT_BLEND = {
+  depthTest: false,
+  depthWrite: false,
+  transparent: true,
+  blending: CustomBlending,
+  blendEquation: AddEquation,
+  blendSrc: OneFactor,
+  blendDst: OneMinusSrcAlphaFactor,
+} as const
+
 export const createPrintUniforms = () => ({
   uPrints: { value: null as Texture | null },
   uPrintsAt: { value: [0, 0, 0, 1] as [number, number, number, number] },
   uPrintsDeep: { value: 0 },
 })
 
+/** What the map of prints is drawn by: the window (its corner and its side), how high the rims stand, how plain the bars of a sole are. */
+export interface PrintLook {
+  uWindow: { value: Vector3 }
+  uRim: { value: number }
+  uTread: { value: number }
+}
+/** The same material as here made of nodes, while it is so (`NodeMaterials`; null: by GLSL). */
+export interface PrintNodes {
+  readonly prints: { printNodes(look: PrintLook): Material } | null
+}
+
 export class SnowPrints {
   private look!: EngineConfig['render']['terrain']['prints']
   private ring!: PrintRing
   private target: WebGLRenderTarget | null = null
   private readonly window: PrintWindow = { x: 0, z: 0, span: 0 }
-  private mesh: Mesh<InstancedBufferGeometry, ShaderMaterial> | null = null
+  private mesh: Mesh<InstancedBufferGeometry, Material> | null = null
   private buffer!: InstancedInterleavedBuffer
   private readonly camera = new OrthographicCamera()
-  private readonly at = new Uniform(new Vector3())
-  private readonly rim = new Uniform(0)
-  private readonly tread = new Uniform(0)
+  private readonly by = { uWindow: new Uniform(new Vector3()), uRim: new Uniform(0), uTread: new Uniform(0) }
+  private readonly glsl = new ShaderMaterial({
+    uniforms: this.by,
+    vertexShader: PRINT_VERTEX,
+    fragmentShader: PRINT_FRAGMENT,
+    ...PRINT_BLEND,
+  })
+  private material: Material = this.glsl
+  private family: PrintNodes | null = null
+  /** What of it the material is made by. */
+  private nodes: PrintNodes['prints'] = null
   private readonly clear = new Color()
   /** How hard it snows now (0…1). */
   snowfall = 0
@@ -70,11 +101,12 @@ export class SnowPrints {
 
   constructor(private readonly uniforms: Pick<SceneUniforms, 'snow' | 'prints' | 'waterLight'>) {}
 
-  configure(look: EngineConfig['render']['terrain']['prints']): void {
+  configure(look: EngineConfig['render']['terrain']['prints'], family: PrintNodes | null): void {
+    this.family = family
     if (this.ring?.room !== look.most) this.ring = new PrintRing(look.most, Math.ceil(look.most / 8))
     if (this.target && this.target.width !== look.map) this.release()
     this.look = look
-    this.rim.value = look.rim
+    this.by.uRim.value = look.rim
     this.uniforms.prints.uPrintsDeep.value = look.deep ? 1 : 0
     this.drawn = -1
   }
@@ -98,6 +130,7 @@ export class SnowPrints {
   /** Before the picture, under the open sky: the camera over (x, z) sees `reach` blocks round it. */
   update(renderer: WebGLRenderer, dt: number, x: number, z: number, reach: number): void {
     const { ring, look } = this
+    if (this.nodes !== (this.family?.prints ?? null)) this.drawBy(this.family?.prints ?? null)
     const at = this.uniforms.prints.uPrintsAt.value
     if (!ring.count) return void (at[2] = 0)
     const snow = this.uniforms.snow.uSnow.value
@@ -122,6 +155,15 @@ export class SnowPrints {
     at[3] = look.map
   }
 
+  /** Another material, the same prints: the map is drawn anew from the ring, by it alone. */
+  private drawBy(nodes: PrintNodes['prints']): void {
+    this.nodes = nodes
+    if (this.material !== this.glsl) this.material.dispose()
+    this.material = nodes?.printNodes(this.by) ?? this.glsl
+    if (this.mesh) this.mesh.material = this.material
+    this.drawn = -1
+  }
+
   private draw(renderer: WebGLRenderer, all: boolean): void {
     const { ring, window: w } = this
     this.target ??= named(
@@ -142,9 +184,9 @@ export class SnowPrints {
     this.buffer.addUpdateRange(0, n * DRAWN)
     this.buffer.needsUpdate = true
     mesh.geometry.instanceCount = n
-    this.at.value.set(w.x, w.z, w.span)
+    this.by.uWindow.value.set(w.x, w.z, w.span)
     const fine = (this.look.map / w.span - BARS[0]) / (BARS[1] - BARS[0])
-    this.tread.value = Math.max(0, Math.min(1, fine))
+    this.by.uTread.value = Math.max(0, Math.min(1, fine))
 
     const was = renderer.getRenderTarget()
     const auto = renderer.autoClear
@@ -165,7 +207,7 @@ export class SnowPrints {
     this.drawn = ring.count
   }
 
-  private meshOf(): Mesh<InstancedBufferGeometry, ShaderMaterial> {
+  private meshOf(): Mesh<InstancedBufferGeometry, Material> {
     if (this.mesh && this.buffer.count === this.ring.room) return this.mesh
     this.mesh?.geometry.dispose()
     const quad = new PlaneGeometry(1, 1)
@@ -176,22 +218,7 @@ export class SnowPrints {
     this.buffer.setUsage(DynamicDrawUsage)
     geometry.setAttribute('place', new InterleavedBufferAttribute(this.buffer, 4, 0))
     geometry.setAttribute('turn', new InterleavedBufferAttribute(this.buffer, 4, 4))
-    const material =
-      this.mesh?.material ??
-      new ShaderMaterial({
-        uniforms: { uWindow: this.at, uRim: this.rim, uTread: this.tread },
-        vertexShader: PRINT_VERTEX,
-        fragmentShader: PRINT_FRAGMENT,
-        depthTest: false,
-        depthWrite: false,
-        transparent: true,
-        // (each print over those before it: what it covers is as it leaves it)
-        blending: CustomBlending,
-        blendEquation: AddEquation,
-        blendSrc: OneFactor,
-        blendDst: OneMinusSrcAlphaFactor,
-      })
-    this.mesh = new Mesh(geometry, material)
+    this.mesh = new Mesh(geometry, this.material)
     this.mesh.frustumCulled = false
     return this.mesh
   }
@@ -207,6 +234,7 @@ export class SnowPrints {
   dispose(): void {
     this.release()
     this.mesh?.geometry.dispose()
-    this.mesh?.material.dispose()
+    this.material.dispose()
+    this.glsl.dispose()
   }
 }

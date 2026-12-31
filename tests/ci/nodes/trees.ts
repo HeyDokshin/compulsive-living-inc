@@ -3,17 +3,14 @@ import {
   BufferAttribute,
   ClampToEdgeWrapping,
   CylinderGeometry,
-  Data3DTexture,
   DataTexture,
   FloatType,
   IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
   LinearFilter,
-  LinearMipmapLinearFilter,
   Matrix4,
   Quaternion,
-  RepeatWrapping,
   RGBAFormat,
   SRGBColorSpace,
   Vector3,
@@ -27,6 +24,8 @@ import { treeNodes } from '../../../src/engine/models/leafNodes'
 import { transitionMaterial } from '../../../src/engine/render/lodTransition'
 import type { SceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { weathered } from '../../../src/engine/render/surfaceWeather'
+import { air, blots } from './pictures'
+import { fall, type Weather } from './weather'
 
 /**
  * `season`: full crowns in their own colours, or thinned ones in others; `near`: the single leaves are out; `holes`: half-way
@@ -37,28 +36,15 @@ export interface Trees {
   near?: boolean
   holes?: 'fade' | 'window'
   evening?: LampsBy
+  /** Snow and rain (page.ts sets them). */
+  weather?: Weather
 }
 export type LampsBy = 'top' | 'all' | 'clustered'
 
-/** A picture with soft blots, the same every time. */
-function blots(size: number, paint: (n: number, x: number, y: number) => [number, number, number]): DataTexture {
-  const data = new Uint8Array(size * size * 4)
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const n = 0.5 + 0.25 * Math.sin(x * 0.5 + Math.sin(y * 0.3) * 2) + 0.25 * Math.sin(y * 0.7 + x * 0.2)
-      data.set([...paint(n, x / size, y / size), 255], (y * size + x) * 4)
-    }
-  const t = new DataTexture(data, size, size, RGBAFormat)
-  t.wrapS = t.wrapT = RepeatWrapping
-  t.magFilter = LinearFilter
-  t.minFilter = LinearMipmapLinearFilter
-  t.generateMipmaps = true
-  t.needsUpdate = true
-  return t
-}
-
 function grow(): BufferGeometry {
-  const trunk = new CylinderGeometry(1.2, 1.8, 12, 9, 6).translate(0, 6, 0)
+  // (with a bough for the snow to lie on)
+  const bough = new CylinderGeometry(0.7, 1, 9, 9, 6).rotateZ(1.35).translate(-4, 5, 0)
+  const trunk = mergeGeometries([new CylinderGeometry(1.2, 1.8, 12, 9, 6).translate(0, 6, 0), bough])
   const ball = mergeVertices(new IcosahedronGeometry(7, 5))
   const at = ball.getAttribute('position')
   for (let i = 0; i < at.count; i++) {
@@ -81,17 +67,6 @@ function grow(): BufferGeometry {
   geo.setAttribute('crown', new BufferAttribute(grown.crown, 4, true))
   keepLeaves(geo, grown.leaves!)
   return geo
-}
-
-/** What a baked volume of light may hold, the `n`th of several. */
-function air(n: number): Data3DTexture {
-  const size = 8
-  const light = new Uint8Array(size ** 3 * 4)
-  for (let i = 0; i < size ** 3; i++) light.set([90 + ((i * 7) % 60) - n * 40, 80 + ((i * 11) % 50) + n * 30, 40 + n * 60, 120 + ((i * (5 + n)) % 130)], i * 4)
-  const volume = new Data3DTexture(light, size, size, size)
-  volume.minFilter = volume.magFilter = LinearFilter
-  volume.needsUpdate = true
-  return volume
 }
 
 /** The light of the island: the sky and the sun sent back by what stands around, clouds, lamps. */
@@ -149,6 +124,7 @@ export function plant(uniforms: SceneUniforms, nodes: boolean, look: Trees): Ins
   uniforms.style.uTrunkMoss.value = 0.8
   uniforms.style.uLeafCards.value.set(near ? 1 : 0, 40)
   if (look.evening) evening(uniforms, look.evening)
+  if (look.weather) fall(uniforms, look.weather)
   const made = nodes ? treeNodes(uniforms) : null
   const map = blots(64, (n, _x, y) => (y < 0.3 ? [90 + n * 60, 60 + n * 40, 40] : [50 + n * 60, 110 + n * 70, 40]))
   map.colorSpace = SRGBColorSpace

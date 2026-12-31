@@ -34,13 +34,17 @@ export const mat4Of = (shared: { value: Matrix4 }): Node<'mat4'> => following(sh
 /** A texture that may be swapped for another of the same kind later. */
 export const textureOf = (shared: { value: Texture }): Node<'texture'> => following(shared, 'texture')
 
-/** Four plain numbers (`uGust`): as they are, a node would take them for a list. */
-export const numbersOf = (shared: { value: readonly number[] }): Node<'vec4'> =>
-  once(shared, () =>
-    uniform(new Vector4().fromArray(shared.value as number[]))
+/** Up to four plain numbers in a list (`uGust`, a colour), the rest 0: as they are, a node would take them for a list. */
+export const numbersOf = (shared: { value: ArrayLike<number> }): Node<'vec4'> =>
+  once(shared, () => {
+    const read = (to: Vector4) => {
+      const from = shared.value
+      return to.set(from[0] ?? 0, from[1] ?? 0, from[2] ?? 0, from[3] ?? 0)
+    }
+    return uniform(read(new Vector4()))
       .setGroup(renderGroup)
-      .onRenderUpdate((_frame, self) => void (self.value as Vector4).fromArray(shared.value as number[])),
-  )
+      .onRenderUpdate((_frame, self) => void read(self.value as Vector4))
+  })
 
 const lists = new WeakMap<object, Node<'mat4'>[]>()
 

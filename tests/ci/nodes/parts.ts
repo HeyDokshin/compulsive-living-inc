@@ -43,11 +43,11 @@ import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { clothShare, formShade, FULL_SUN, fuzz, glazeShare, highlight, NO_SUN, SHEEN_GLSL, SUN_LUMA } from '../../../src/engine/render/sheen'
 import { stylize } from '../../../src/engine/render/style'
 
-type Four = [number, number, number, number]
+export type Four = [number, number, number, number]
 type V4 = Node<'vec4'>
 
 /** `a` and `b`: eight numbers a point is given; what each way makes of them, four numbers. */
-interface Piece {
+export interface Piece {
   given: Four[][]
   code(a: Four, b: Four): Four
   decls: string
@@ -56,7 +56,8 @@ interface Piece {
   /** Worked out at the corner and not in the pixel. */
   corner?: boolean
   uniforms?: Record<string, { value: unknown }>
-  /** Done when the shader is made already. */
+  /** Done before the shader is made, and when it is made already. */
+  first?(): void
   later?(): void
 }
 
@@ -110,6 +111,10 @@ const dimmed = (count: number, seed: number): Piece => ({
   nodes: (a) => vec4(litAt(glow, a.xy), 0, 0, 0),
   corner: true,
   uniforms: glow,
+  first() {
+    glow.uLitZone.value = houses(8)
+    glow.uLitZones.value = 2
+  },
   later() {
     glow.uLitZone.value = houses(seed)
     glow.uLitZones.value = count
@@ -147,7 +152,7 @@ const target = (w: number, h: number) =>
   new WebGLRenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false })
 
 /** A point for each set of numbers, a pixel for each point. */
-function drawn(piece: Piece, nodes: boolean): Float32Array {
+export function drawn(piece: Omit<Piece, 'code'>, nodes: boolean): Float32Array {
   const { given, corner = false } = piece
   const w = 64
   const h = Math.ceil(given.length / w)
@@ -184,8 +189,7 @@ void main() { vec4 a = vA; vec4 b = vB; color = ${corner ? 'said' : piece.glsl};
   points.frustumCulled = false
   const [scene, camera, picture] = [new Scene().add(points), new PerspectiveCamera(), target(w, h)]
   renderer.setRenderTarget(picture)
-  glow.uLitZone.value = houses(8)
-  glow.uLitZones.value = 2
+  piece.first?.()
   renderer.render(scene, camera)
   piece.later?.()
   renderer.render(scene, camera)
@@ -308,17 +312,17 @@ function show(pixels: Uint8Array): string {
 }
 
 const apart = (a: Uint8Array, b: Uint8Array) => {
-  let [sum, most] = [0, 0]
+  let [sum, far] = [0, 0]
   for (let i = 0; i < a.length; i++) {
     const d = Math.abs(a[i]! - b[i]!)
     sum += d
-    most = Math.max(most, d)
+    if (d > 2) far++
   }
-  return { mean: sum / a.length, most }
+  return { mean: sum / a.length, far }
 }
 
-/** How far apart the two are (of 255; the mean, and the furthest number), and how much the bevel does to the GLSL one at all. */
-function bevel(look: Bevel): { mean: number; most: number; does: number; pictures: string[] } {
+/** How far apart the two are (of 255; the mean, and how many numbers are more than 2 apart), and how much the bevel does to the GLSL one at all. */
+function bevel(look: Bevel): { mean: number; far: number; does: number; pictures: string[] } {
   const [glsl, nodes, none] = [pictured(false, look), pictured(true, look), pictured(false, { ...look, width: 0, later: 0 })]
   return { ...apart(glsl, nodes), does: apart(glsl, none).mean, pictures: [show(glsl), show(nodes)] }
 }

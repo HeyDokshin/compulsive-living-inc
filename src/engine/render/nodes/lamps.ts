@@ -14,13 +14,15 @@ export interface LampRay {
   fade: Node<'float'>
   /** How much the spot looks to it. */
   face: Node<'float'>
+  /** Which way it is (of length 1). */
+  way: Node<'vec3'>
 }
 
 /**
  * Every lamp of the island that reaches a spot, `world` and the `normal` there (`lampsOver` in surfaceWeather.ts): the few
  * that matter most, all there are, or those that reach its cell of ground (`lighting.lamps.mode`). In either stage.
  */
-export function lampsOver(uniforms: SceneUniforms, world: Node<'vec3'>, normal: Node<'vec3'>, lit: (ray: LampRay) => void): void {
+export function lampsOver(uniforms: SceneUniforms, world: Node<'vec3'>, normal: Node<'vec3'>, lit: (ray: LampRay) => void, before?: () => void): void {
   const { weather } = uniforms
   const [grid, count] = [vec4Of(weather.uLampGrid), intOf(weather.uLampCount)]
   const lamp = (at: Node<'vec4'>, color: Node<'vec3'>, id: Node<'int'>) => {
@@ -30,17 +32,19 @@ export function lampsOver(uniforms: SceneUniforms, world: Node<'vec3'>, normal: 
     If(fade.greaterThan(0), () => {
       fade.mulAssign(fade)
       If(id.lessThan(count), () => void fade.mulAssign(unhidden(weather, way, at.w, id)))
-      const face = max(normal.dot(way.div(max(far, 1e-3))), 0)
-        .mul(0.75)
-        .add(0.25)
-      lit({ color, fade, face })
+      const to = way.div(max(far, 1e-3)).toVar()
+      const face = max(normal.dot(to), 0).mul(0.75).add(0.25)
+      lit({ color, fade, face, way: to })
     })
   }
   const listed = (id: Node<'int'>) => {
     const data = pictureOf(weather.uLampData)
     lamp(data.load(ivec2(id, 0)).toVar(), data.load(ivec2(id, 1)).xyz, id)
   }
-  If(floatOf(weather.uWeatherOn).greaterThan(0.5), () => {
+  // (by day no lamp is lit)
+  const any = count.greaterThan(0).or(grid.w.greaterThan(0.5))
+  If(floatOf(weather.uWeatherOn).greaterThan(0.5).and(any), () => {
+    before?.()
     If(grid.w.greaterThan(1.5), () => {
       const cell = pictureOf(weather.uLampCells).sample(world.xz.sub(grid.xy).mul(grid.z)).level(0).mul(255).toVar()
       Loop(CELL_LAMPS, ({ i }) => {

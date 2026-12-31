@@ -1,27 +1,12 @@
-import {
-  diffuseColor,
-  float,
-  floor,
-  Fn,
-  fract,
-  If,
-  max,
-  mix,
-  normalWorld,
-  positionView,
-  positionWorld,
-  smoothstep,
-  varyingProperty,
-  vec2,
-  vec3,
-  vec4,
-} from 'three/tsl'
+import { diffuseColor, float, If, max, mix, normalWorld, positionView, positionWorld, smoothstep, varyingProperty, vec3, vec4 } from 'three/tsl'
 import { PhongLightingModel, PhysicalLightingModel, type Node, type NodeBuilder } from 'three/webgpu'
 import { CLOUD_PERIOD } from '../cloudField'
 import type { LampShade } from '../lampShade'
 import type { SceneUniforms } from '../SceneUniforms'
 import { lampsOver } from './lamps'
+import { vNoise } from './noise'
 import { pictureOf, volumeOf } from './pictures'
+import { lampsOnWet, wetSky, wetSun, type Cover } from './surfaceWeather'
 import { colorOf, floatOf, vec2Of, vec3Of } from './uniforms'
 
 /** What a lamp or the sun gives a point, as three hands it over. */
@@ -55,18 +40,6 @@ interface Model {
 }
 // oxlint-disable-next-line typescript/no-explicit-any -- a mixin's constructor
 type Made = new (...args: any[]) => Model
-const cloudHash = (at: Node<'vec2'>) => {
-  const p = fract(at.mul(vec2(0.1031, 0.103))).toVar()
-  p.addAssign(p.dot(p.yx.add(33.33)))
-  return fract(p.x.add(p.y).mul(p.x))
-}
-const cloudNoise = Fn(([p]: [Node<'vec2'>]) => {
-  const i = floor(p).toVar()
-  const g = fract(p).toVar()
-  const f = g.mul(g).mul(g.mul(-2).add(3)).toVar()
-  const at = (x: number, y: number) => cloudHash(i.add(vec2(x, y)))
-  return mix(mix(at(0, 0), at(1, 0), f.x), mix(at(0, 1), at(1, 1), f.x), f.y)
-}).setLayout({ name: 'cloudNoise', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] }) as unknown as (p: Node<'vec2'>) => Node<'float'>
 /** The lamps' light worked out at the corners (`lamps: 'vertex'`), on its way to the pixels. */
 const cornerLamps = varyingProperty('vec3', 'vLampShade') as unknown as Node<'vec3'>
 
@@ -83,11 +56,13 @@ export interface Taken {
   lamps: LampShade | false
   /** A petal, a leaf: how much of the sun behind glows through it (`thin` in style.ts); null: nothing. */
   thin: Node<'float'> | null
+  /** Out in the weather: what that left of the point (the lamps go with it, `lamps` says nothing then); null: it takes none. */
+  cover: Cover | null
 }
 
 /**
  * How a thing out on the island or in a room is lit: as three lights such a material, with what `stylize` adds to it
- * (gi/giShader.ts, lampShade.ts). Without snow and wet yet. One for each shader made.
+ * (gi/giShader.ts, lampShade.ts, surfaceWeather.ts). One for each shader made.
  */
 const onIsland = <B extends Made>(Base: B) =>
   class extends Base {
@@ -118,7 +93,8 @@ const onIsland = <B extends Made>(Base: B) =>
       if (!lit.lightNode.light.isDirectionalLight) return super.direct(lit, builder)
       const lightColor = lit.lightColor.mul(this.clouds).toVar()
       super.direct({ ...lit, lightColor }, builder)
-      const { thin } = this.taken
+      const { thin, cover, uniforms } = this.taken
+      if (cover) wetSun(uniforms, cover, lightColor, lit.lightDirection, (light) => void this.given.addAssign(light))
       if (!thin) return
       const through = positionView.normalize().dot(lit.lightDirection).clamp().pow(2)
       this.given.addAssign(diffuseColor.rgb.mul(lightColor).mul(thin.mul(through.mul(0.3).add(0.05))))
@@ -131,10 +107,14 @@ const onIsland = <B extends Made>(Base: B) =>
       this.oldClouds(reflectedLight)
       this.bounce(builder as unknown as Gathering & NodeBuilder, n)
       super.indirect(builder)
-      const { uniforms, lamps } = this.taken
+      const { uniforms, lamps, cover } = this.taken
       const color = diffuseColor.rgb
-      if (lamps === 'vertex') this.given.addAssign(color.mul(cornerLamps))
-      if (lamps === 'pixel') lampsOver(uniforms, positionWorld, n, (ray) => void this.given.addAssign(color.mul(ray.color).mul(ray.fade.mul(ray.face))))
+      if (cover) {
+        reflectedLight.directDiffuse.mulAssign(cover.focus)
+        wetSky(uniforms, cover, (light) => void this.given.addAssign(light))
+        lampsOnWet(uniforms, cover, (light) => void this.given.addAssign(light))
+      } else if (lamps === 'vertex') this.given.addAssign(color.mul(cornerLamps))
+      else if (lamps === 'pixel') lampsOver(uniforms, positionWorld, n, (ray) => void this.given.addAssign(color.mul(ray.color).mul(ray.fade.mul(ray.face))))
       reflectedLight.indirectDiffuse.addAssign(this.given)
     }
 
@@ -144,9 +124,9 @@ const onIsland = <B extends Made>(Base: B) =>
       const dimmed = float(1).toVar()
       If(floatOf(uCloudBase).lessThanEqual(0).and(floatOf(uClouds).greaterThan(0)), () => {
         const at = positionWorld.xz.sub(vec2Of(uCloudAt)).toVar()
-        const cloud = cloudNoise(at.mul(0.06))
+        const cloud = vNoise(at.mul(0.06))
           .mul(0.68)
-          .add(cloudNoise(at.mul(0.15).add(7.3)).mul(0.32))
+          .add(vNoise(at.mul(0.15).add(7.3)).mul(0.32))
         dimmed.assign(
           floatOf(uClouds)
             .mul(smoothstep(0.42, 0.66, cloud))

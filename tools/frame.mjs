@@ -509,7 +509,6 @@ try {
       result.gpu = seen[spot][0][0].gpu
       writeFileSync(out, JSON.stringify(result, null, 2) + '\n')
     }
-    if (opts.nodes) console.log('  (the trees of nodes have no snow and no wet in their shader yet: a little less to work out)')
     await page.context().close()
   }
 } finally {

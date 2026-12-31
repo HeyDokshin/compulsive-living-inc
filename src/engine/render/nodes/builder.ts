@@ -8,6 +8,8 @@ export interface Builder extends NodeBuilder {
   isFlipY(): boolean
   getAttribute(name: string, type: string): { readonly name: string }
   hasGeometryAttribute(name: string): boolean
+  /** By facets: by the material's wish, or for want of normals. */
+  isFlatShading(): boolean
 }
 
 export const AttributeBase = AttributeNode as unknown as {

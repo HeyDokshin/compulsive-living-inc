@@ -1,13 +1,15 @@
-import { BoxGeometry, CubeTexture, DirectionalLight, Mesh, MeshLambertMaterial, PointLight, Scene, Vector3, type Material } from 'three'
+import { BoxGeometry, CubeTexture, DirectionalLight, Material, Mesh, MeshLambertMaterial, PointLight, Scene, Vector3 } from 'three'
+import { float } from 'three/tsl'
 import { describe, expect, it, vi } from 'vitest'
 import { EngineConfigSchema } from '../../../../src/engine/engineConfig'
 import { keepShadows, NodesBridge, noHook } from '../../../../src/engine/render/nodes/bridge'
-import { IslandLambertMaterial, IslandPhysicalMaterial, stylizeNodes, type NodeStyle } from '../../../../src/engine/render/nodes/material'
+import { IslandBasicMaterial, IslandLambertMaterial, IslandPhysicalMaterial, stylizeNodes, type NodeStyle } from '../../../../src/engine/render/nodes/material'
 import { floatOf, numbersOf, vec3Of } from '../../../../src/engine/render/nodes/uniforms'
 import { NodeMaterials } from '../../../../src/engine/render/nodeMaterials'
 import { reflectsRoom, showRoom } from '../../../../src/engine/render/RoomReflections'
 import { createSceneUniforms } from '../../../../src/engine/render/SceneUniforms'
 import { stylize } from '../../../../src/engine/render/style'
+import { weathered } from '../../../../src/engine/render/surfaceWeather'
 
 // (what they draw is compared with the GLSL ones in a browser: tests/ci/nodes.e2e.ts)
 
@@ -50,10 +52,26 @@ describe('node materials', () => {
       { thin: true },
       { lamps: false },
       { lamps: 'vertex' },
+      { weather: true },
+      { hideUnderSnow: true },
+      { rooted: true },
+      { rooted: true, hideUnderSnow: true },
     ]
     const keys = [key(new IslandLambertMaterial()), ...styles.map(styled)]
     expect(new Set(keys).size).toBe(keys.length)
     expect(styled({ sway: 0.1 })).toBe(keys[2])
+    // (what a thing says of its snow is made of nodes: they are in the key by themselves)
+    const swept = stylizeNodes(uniforms, new IslandLambertMaterial(), { weather: true })
+    swept.snowStays = float(0.5)
+    expect(keys).not.toContain(key(swept))
+  })
+
+  it('goes out in the weather as a copy that is told so; an unlit one takes none', () => {
+    const uniforms = createSceneUniforms()
+    const [lit, unlit] = [stylizeNodes(uniforms, new IslandLambertMaterial()), stylizeNodes(uniforms, new IslandBasicMaterial())]
+    const [out, plain] = [weathered(uniforms, lit), weathered(uniforms, unlit)]
+    expect([lit.weather, (out as IslandLambertMaterial).weather, 'weather' in plain]).toEqual([false, true, false])
+    for (const m of [out, plain]) expect(m.onBeforeCompile).toBe(Material.prototype.onBeforeCompile)
   })
 
   it('a shared number in it does not change its key as the first shader is made: that would be made twice', () => {

@@ -15,6 +15,8 @@ export const renderConfig = z
         leaves: z.boolean().default(false).meta({ label: 'leaves (TSL)' }),
         /** What stands at the back of the picture, and the sun's patch on a room's floor (a room takes it up when it is next entered). */
         sky: z.boolean().default(false).meta({ label: 'sky (TSL)' }),
+        /** The map of prints in the snow, and the wet prints of the player's shoes. */
+        prints: z.boolean().default(false).meta({ label: 'footprints (TSL)' }),
       })
       .prefault({}),
     maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
