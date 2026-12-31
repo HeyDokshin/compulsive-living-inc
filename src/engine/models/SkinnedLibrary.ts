@@ -16,7 +16,7 @@ import {
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
-import { BuildLimitsSchema, buildOf, ownFace, sized, type BuildLimits, type BuildSpec } from './build'
+import { BuildLimitsSchema, buildOf, faceAllows, ownFace, sized, type BuildLimits, type BuildSpec, type FaceAllows } from './build'
 import type { ModelDef } from './defs'
 import { freeStout, stout, type Stout } from './girth'
 import { readGltf } from './gltfFile'
@@ -225,6 +225,12 @@ export class SkinnedLibrary {
     return (this.models.get(id)?.skinned?.heads ?? []).filter((head) => this.has(head))
   }
 
+  /** What of its face an entity can have other than its model has it; null: no such character. */
+  faceAllows(id: string): FaceAllows | null {
+    const def = this.models.get(id)?.skinned
+    return def ? faceAllows(def) : null
+  }
+
   create(id: string, look: SkinnedLook = {}): Object3D {
     const group = new Group()
     group.name = id
@@ -257,7 +263,7 @@ export class SkinnedLibrary {
     // (one without channels is never dyed, whatever palette comes with it)
     const channels = dye ? channelsOf(def) : []
     const rules = channels.length ? dyeRules(def, dye!.palette, dye!.clothing) : []
-    const marks = face ? marksOn(def, face, (mark) => this.marks?.get(mark)) : []
+    const marks = face ? marksOn(def, face, (mark) => this.marks?.get(mark), rules) : []
     const dyes = rules.length ? dyeKey(dye!.palette, dye!.clothing, channels) : ''
     const picture = rules.length || marks.length ? `${key}|${dyes}|${markKey(marks)}` : ''
     const shape = girth === 1 ? '' : `${key}|${cut}|${girth}`

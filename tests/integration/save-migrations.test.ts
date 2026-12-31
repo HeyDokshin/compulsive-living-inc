@@ -333,13 +333,35 @@ describe('saves of older versions', () => {
       { components: { uid: 2, model: { ...rig, ...own } }, versions: { model: 6 } },
       { components: { uid: 3, model: { ...rig, build: { height: null, head: 1.05 }, marks: 'core:heart' } }, versions: { model: 6 } },
       { components: { uid: 4, model: { ...rig, face: { eyes: null, browTilt: 0.5 } } }, versions: { model: 6 } },
+      { components: { uid: 5, model: { ...rig, scale: null, palette: null, wear: null, clothing: null, head: null } }, versions: { model: 6 } },
+      {
+        components: {
+          uid: 6,
+          model: {
+            ...rig,
+            palette: { t: null, p: '#203040' },
+            wear: { hat: null, wrap: 'worn:scarf' },
+            clothing: { t: null, p: { quality: 'normal', color: '#203040' }, u: { quality: 'none' } },
+            marks: [{ id: null }, { id: 'core:heart' }],
+          },
+        },
+        versions: { model: 6 },
+      },
     ]
     expect(restoreEntities(saved as never, defs)).toEqual([])
-    const [old, built, spoilt, blind] = JSON.parse(JSON.stringify(defs.world.entities.map((e) => e.model!))) as object[]
+    const [old, built, spoilt, blind, bare, half] = JSON.parse(JSON.stringify(defs.world.entities.map((e) => e.model!))) as object[]
     expect(old).toEqual({ ...rig, head: 'player:sailor' })
     expect(built).toEqual({ ...rig, ...own })
     expect(spoilt).toEqual({ ...rig, build: { head: 1.05 } })
     expect(blind).toEqual({ ...rig, face: { browTilt: 0.5 } })
+    expect(bare).toEqual(rig)
+    expect(half).toEqual({
+      ...rig,
+      palette: { p: '#203040' },
+      wear: { wrap: 'worn:scarf' },
+      clothing: { p: { quality: 'normal', color: '#203040' } },
+      marks: [{ id: 'core:heart' }],
+    })
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {

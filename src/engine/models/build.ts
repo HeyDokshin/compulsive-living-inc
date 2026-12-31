@@ -72,8 +72,24 @@ export const sized = (t: Template, { size, height }: Pick<Build, 'size' | 'heigh
 
 const BROWS = ['browThick', 'browArch', 'browTilt'] as const
 const browColor = (face: BuildSpec['face']): string | undefined => DyeColor.safeParse(face?.browColor).data
-/** Does a face say anything of its brows? Then the game draws them. */
-export const ownBrows = (face: BuildSpec['face']): boolean => !!browColor(face) || BROWS.some((k) => typeof face?.[k] === 'number')
+/** Does an entity say anything of its brows, and can they be others than its model's? Then the game draws them. */
+export const ownBrows = (def: Skinned, face: BuildSpec['face']): boolean =>
+  faceAllows(def).brows && (!!browColor(face) || BROWS.some((k) => typeof face?.[k] === 'number'))
+
+/** What of a model's face can be another on one entity than on the next: `eyes` (their size), `lashes`, `brows` of `model.face`, `marks`, and `pale`: those that take the blush of the picture away. */
+export interface FaceAllows {
+  eyes: boolean
+  lashes: boolean
+  brows: boolean
+  marks: boolean
+  pale: boolean
+}
+export function faceAllows({ eyes, surfaces }: Skinned): FaceAllows {
+  if (!eyes) return { eyes: false, lashes: false, brows: false, marks: false, pale: false }
+  const bare = !surfaces?.some((s) => s.is === 'fur')
+  const { color, under, own = !!color || !!under || bare } = eyes.brow
+  return { eyes: eyes.drawn, lashes: true, brows: own, marks: true, pale: eyes.pale ?? bare }
+}
 
 /**
  * The model's face with what the entity says of its own: `eyes` (times their size, of those the game draws), `lashes` (so many
@@ -94,7 +110,7 @@ export function ownFace(def: Skinned, face: BuildSpec['face'], limits: BuildLimi
         ...brow,
         // (larger eyes do not grow into their brows)
         over: brow.over + eyes.size[1] * (larger - 1),
-        ...(ownBrows(face)
+        ...(ownBrows(def, face)
           ? {
               color: browColor(face) ?? brow.color ?? hair,
               thick: held(face.browThick, limits.browThick, 1),

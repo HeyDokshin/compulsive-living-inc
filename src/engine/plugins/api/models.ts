@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
 import type { Game } from '../../Game'
 import type { Finish } from '../../items/finish'
+import type { FaceAllows } from '../../models/build'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
@@ -72,6 +73,10 @@ export interface ModelsApi {
   breadth(model: Pick<NonNullable<Entity['model']>, 'shape' | 'ref'>): Readonly<{ side: number; front: number }> | null
   /** Skinned characters whose heads the body of this one takes (`model.head`) with no seam to be seen, its own not among them. */
   headsFor(id: string): string[]
+  /** What of the face on this skinned character's head can be another than its model's: the size of its `eyes`, its `lashes` and
+   * `brows` (`model.face`), what is drawn on its cheeks (`marks`), and `pale`, a mark of the colour `skin` that takes its blush
+   * away. What it does not allow is not drawn. Null for what is no skinned character. */
+  faceAllows(id: string): FaceAllows | null
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
    * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
   meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
@@ -99,6 +104,7 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   info: (id) => game.modelLibrary.info(id),
   breadth: (model) => (model.shape === 'skinned' && model.ref ? game.modelLibrary.skinned.wide(model.ref) : null),
   headsFor: (id) => game.modelLibrary.skinned.headsFor(id),
+  faceAllows: (id) => game.modelLibrary.skinned.faceAllows(id),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
   meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),

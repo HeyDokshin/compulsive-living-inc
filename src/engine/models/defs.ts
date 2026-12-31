@@ -336,13 +336,17 @@ export const ModelDefSchema = z.looseObject({
           /**
            * The brows: how far their middle is over that of the eye, half the height of what moves with them; with a
            * `color` the game draws them (for a picture without any): so many times as `thick` and as round (`arch`) as
-           * others, their inner ends down by `tilt` (−1…1, up: less than 0).
+           * others, their inner ends down by `tilt` (−1…1, up: less than 0). For one with brows of its own (`model.face`)
+           * those of a picture are covered with its skin, in fur with what is round them there (`under`, dyed with it); who
+           * has neither has no others, unless `own` says so.
            */
           brow: z
             .object({
               over: z.number().default(0.095),
               high: z.number().positive().default(0.052),
               color: z.string().optional(),
+              under: z.string().optional(),
+              own: z.boolean().optional(),
               thick: z.number().positive().default(1),
               arch: z.number().min(0).default(1),
               tilt: z.number().min(-2).max(2).default(0),
@@ -351,6 +355,8 @@ export const ModelDefSchema = z.looseObject({
           drawn: z.boolean().default(false),
           /** The cheek on its own left, for `marks`: only where it is not where eyes and mouth have it on others (`marks.ts`). */
           cheek: z.tuple([z.number(), z.number()]).optional(),
+          /** Whether a mark of the colour `skin` takes the blush out of its picture (`core:pale`); otherwise there is none, or a patch would be seen, and such marks are not drawn. If it does not say: on skin, not in fur. */
+          pale: z.boolean().optional(),
           /** How bright the light in them is (0: the picture has its own). */
           spark: z.number().min(0).max(1).default(1),
         })

@@ -24,7 +24,7 @@ const DEF = ModelDefSchema.parse({
 function card(onCard: readonly Texture[] = []) {
   const canvas = new EventTarget()
   let target: WebGLRenderTarget | null = null
-  const drawn: Array<{ into: WebGLRenderTarget | null; geometry: BufferGeometry; uniforms: Record<string, unknown>; corners: boolean }> = []
+  const drawn: Array<{ into: WebGLRenderTarget | null; geometry: BufferGeometry; uniforms: Record<string, unknown>; corners: boolean; source: string }> = []
   const gl = {
     domElement: canvas,
     autoClear: false,
@@ -38,7 +38,7 @@ function card(onCard: readonly Texture[] = []) {
     render(scene: { children: Mesh<BufferGeometry, ShaderMaterial>[] }) {
       const [mesh, corners] = scene.children as [Mesh<BufferGeometry, ShaderMaterial>, Mesh]
       const uniforms = Object.fromEntries(Object.entries(mesh.material.uniforms).map(([k, u]) => [k, u.value as unknown]))
-      drawn.push({ into: target, geometry: mesh.geometry, uniforms, corners: corners.visible })
+      drawn.push({ into: target, geometry: mesh.geometry, uniforms, corners: corners.visible, source: mesh.material.fragmentShader })
       gl.info.render.calls++
     },
   }
@@ -111,6 +111,19 @@ it('marks go into the picture with the dyes, only where there are any, and their
   sheet!.addEventListener('dispose', () => void gone++)
   marked.dispose()
   expect(gone).toBe(1)
+})
+
+it('needs no more uniforms than every graphics card has', () => {
+  const { bake, drawn } = card()
+  bake.dye(new BufferGeometry(), picture(), DEF, RULES)
+  // (a vector each, and each of an array; samplers have a room of their own)
+  const count = [...drawn[0]!.source.matchAll(/uniform (?:\w+p )?(?:float|int|vec\d) ([^;]+);/g)]
+    .flatMap(([, names]) => names!.split(','))
+    .reduce((sum, name) => sum + Number(/\[(\d+)\]/.exec(name)?.[1] ?? 1), 0)
+  /** What three puts before every shader: the view's matrix, the camera's place, whether it is flat. */
+  const OWN = 6
+  expect(count).toBeGreaterThan(MOST_SURFACES * 3)
+  expect(count + OWN).toBeLessThanOrEqual(224)
 })
 
 it('a graphics card that lost its memory gets every picture there still is again', () => {

@@ -100,7 +100,7 @@
     },
   },
   { id: 'villagers:khlyastik', skinned: {
-    eyes: { left: [0.138, 1.44], right: [-0.139, 1.44], size: [0.042, 0.044], front: 0.05, color: '#0c0807', iris: '#544b45', pupil: 0.62, drawn: true },
+    eyes: { left: [0.138, 1.44], right: [-0.139, 1.44], size: [0.042, 0.044], front: 0.05, color: '#0c0807', iris: '#544b45', pupil: 0.62, drawn: true, brow: { own: true } },
     mouth: { at: [0, 1.266], wide: 0.085, drawn: true, color: '#1e1714', cat: 0.7 },
     neck: { z: -0.013, ring: [
       [0.14, 1.151, 17], [0.142, 1.153, 17], [0.15, 1.159, 18], [0.166, 1.167, 15], [0.183, 1.172, 11], [0.195, 1.175, 9], [0.198, 1.177, 8], [0.199, 1.177, 5],
@@ -135,7 +135,7 @@
     },
   },
   { id: 'villagers:klever', skinned: {
-    eyes: { left: [0.135, 1.478], right: [-0.134, 1.478], size: [0.038, 0.041], front: 0.05, color: '#17100c', iris: '#6e4021', pupil: 0.66, lashes: 2, drawn: true, brow: { over: 0.1, color: '#5f4232' } },
+    eyes: { left: [0.135, 1.478], right: [-0.134, 1.478], size: [0.038, 0.041], front: 0.05, color: '#17100c', iris: '#6e4021', pupil: 0.66, lashes: 2, drawn: true, pale: true, brow: { over: 0.1, color: '#5f4232' } },
     mouth: { at: [0, 1.322], wide: 0.06, drawn: true, color: '#3f2a22', cat: 0.8 },
     neck: { z: 0.009, ring: [
       [0.137, 1.265, -9], [0.127, 1.266, -7], [0.111, 1.266, -3], [0.097, 1.265, -1], [0.093, 1.266, 0], [0.097, 1.265, -1], [0.111, 1.264, -4], [0.129, 1.261, -3],
@@ -169,7 +169,7 @@
   },
   { id: 'villagers:klyaksa', skinned: {
       arms: [20, 10],
-    eyes: { left: [0.169, 1.527], right: [-0.17, 1.527], size: [0.039, 0.048], front: 0.1, color: '#1d100c', lashes: 3, drawn: true },
+    eyes: { left: [0.169, 1.527], right: [-0.17, 1.527], size: [0.039, 0.048], front: 0.1, color: '#1d100c', lashes: 3, drawn: true, brow: { under: '#dca63c' } },
     mouth: { at: [0, 1.343], wide: 0.075, color: '#5a1804', bends: { wide: 0.18, by: 0.026 } },
     neck: { z: -0.042, ring: [
       [0.229, 1.186, 13], [0.219, 1.188, 11], [0.227, 1.194, 10], [0.245, 1.2, 18], [0.259, 1.207, 29], [0.264, 1.22, 29], [0.266, 1.242, 16], [0.269, 1.266, 2],
@@ -227,7 +227,7 @@
   },
   { id: 'villagers:kuvshinka', skinned: {
       arms: [6, 6],
-    eyes: { left: [0.201, 1.555], right: [-0.201, 1.555], cheek: [0.265, 1.42], size: [0.055, 0.056], front: 0.05, color: '#120a08', lid: '#7f9008', iris: '#c22a14', pupil: 0.58, drawn: true },
+    eyes: { left: [0.201, 1.555], right: [-0.201, 1.555], cheek: [0.265, 1.42], size: [0.055, 0.056], front: 0.05, color: '#120a08', lid: '#7f9008', iris: '#c22a14', pupil: 0.58, drawn: true, pale: false, brow: { own: false } },
     mouth: { at: [0, 1.307], wide: 0.12, color: '#3a2410', bends: { wide: 0.22, by: 0.032 } },
     surfaces: [
       { color: '#e8dcc8', is: 'skin', from: 1.1, to: 1.35 }, { color: '#d8a227', is: 'skin', from: 0.7 }, { color: '#5b7308', is: 'skin' }, { color: '#8b900a', is: 'skin' },
@@ -247,7 +247,7 @@
     },
   },
   { id: 'villagers:ponchik', skinned: {
-    eyes: { left: [0.164, 1.462], right: [-0.163, 1.462], size: [0.037, 0.042], front: 0.1, color: '#2c1a16', drawn: true },
+    eyes: { left: [0.164, 1.462], right: [-0.163, 1.462], size: [0.037, 0.042], front: 0.1, color: '#2c1a16', drawn: true, brow: { under: '#6d4a30' } },
     mouth: { at: [0, 1.272], wide: 0.08, drawn: true, color: '#5a3a28', cat: 0.8 },
     neck: { z: 0.015, ring: [
       [0.242, 1.143, 4], [0.238, 1.144, 8], [0.238, 1.148, 14], [0.241, 1.155, 20], [0.241, 1.164, 25], [0.241, 1.174, 31], [0.247, 1.19, 37], [0.254, 1.206, 42],
@@ -277,7 +277,7 @@
   },
   { id: 'villagers:pugovka', skinned: {
       arms: [4, 8],
-    eyes: { left: [0.15, 1.522], right: [-0.152, 1.522], size: [0.035, 0.038], front: 0.05, color: '#111111', drawn: true },
+    eyes: { left: [0.15, 1.522], right: [-0.152, 1.522], size: [0.035, 0.038], front: 0.05, color: '#111111', drawn: true, pale: true },
     mouth: { at: [0, 1.359], wide: 0.08, drawn: true, color: '#33241c', cat: 0.8 },
     surfaces: [
       { color: '#ead9c3', is: 'fur', from: 0.8 }, { color: '#927876', is: 'wool', from: 0.55, to: 1.2, within: 0.42 }, { color: '#b09d91', is: 'wool', from: 0.55, to: 1.2, within: 0.42 },
@@ -333,7 +333,7 @@
   },
   { id: 'villagers:zefirka', skinned: {
       arms: [3, 8],
-    eyes: { left: [0.158, 1.343], right: [-0.158, 1.343], size: [0.04, 0.047], front: 0.05, color: '#241b17', lashes: 4, drawn: true, brow: { over: 0.12, high: 0.06 } },
+    eyes: { left: [0.158, 1.343], right: [-0.158, 1.343], size: [0.04, 0.047], front: 0.05, color: '#241b17', lashes: 4, drawn: true, brow: { under: '#d2a473', over: 0.12, high: 0.06 } },
     mouth: { at: [0, 1.186], wide: 0.075, drawn: true, color: '#a4545a', cat: 0.9 },
     neck: { z: -0.021, ring: [
       [0.158, 1.045, 3], [0.182, 1.054, -1], [0.204, 1.062, 3], [0.21, 1.067, 6], [0.208, 1.071, 6], [0.212, 1.08, 1], [0.218, 1.091, -3], [0.221, 1.099, -2],

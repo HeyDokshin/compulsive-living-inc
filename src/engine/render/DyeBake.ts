@@ -39,7 +39,7 @@ import { named } from './renderStats'
 
 const log = createLogger('dyes')
 
-/** Surfaces a model can have, for the shader's sake. */
+/** Surfaces a model can have, for the shader's sake. Three vectors each with the marks (`markBake.ts`): 210 of the 224 every card has are taken (dye-bake.test.ts counts them), so there is room for four more. */
 export const MOST_SURFACES = 48
 /** How far (texels) the dyed pieces of the picture run out over their edges, for its smaller copies. */
 export const PADDING = 8

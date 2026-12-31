@@ -1,10 +1,11 @@
 /** What is drawn on faces: that it lies on the cheeks of whoever has it, and that nonsense in a save draws nothing. */
-import { Texture, type MeshStandardMaterial, type Object3D } from 'three'
+import { EllipseCurve, Texture, type MeshStandardMaterial, type Object3D } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BuildLimitsSchema, faceAllows, ownFace } from '../../../src/engine/models/build'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { depthIn, MARK_TILE, MarkDefSchema, tileOf, type MarkDef } from '../../../src/engine/models/markDefs'
-import { bareColors, markKey, marksOn, MOST_MARKS } from '../../../src/engine/models/marks'
-import { dyeRules, type Dyer } from '../../../src/engine/models/skinDye'
+import { bareColors, faceOf, markKey, marksOn, MOST_LAID, MOST_MARKS } from '../../../src/engine/models/marks'
+import { dyeRules, rgbOf, type Dyer } from '../../../src/engine/models/skinDye'
 import type { SkinnedLook } from '../../../src/engine/models/SkinnedLibrary'
 import type { Template } from '../../../src/engine/models/skinnedTypes'
 import { disposeView } from '../../../src/engine/render/disposeView'
@@ -62,6 +63,22 @@ describe('marks on a face', () => {
     }
   })
 
+  it('do not run into anybody’s eyes', () => {
+    const found: string[] = []
+    for (const [id, def] of faces)
+      for (const mark of marks.values()) {
+        const { eyes } = def
+        const face = faceOf(def)!
+        // (a blush fades out there, or takes the one in the picture away: the eyes are drawn over it)
+        if (mark.soft > 0.1) continue
+        for (const { x, y } of new EllipseCurve(...eyes!.left, ...eyes!.size).getPoints(48)) {
+          const [left, up] = [(x - face.cheek[0]) / face.unit - mark.at[0], (y - face.cheek[1]) / face.unit - mark.at[1]]
+          if (depthIn(mark.shape, left, up) > 0) found.push(`${id}: ${mark.id}`)
+        }
+      }
+    expect([...new Set(found)]).toEqual([])
+  })
+
   it('there is none of, too many of, or of a colour that is none, do no harm', () => {
     const def = faces.get('player:boy')!
     expect(on(def, { id: 'no:such' }, { id: 'core:heart', strength: 0 })).toEqual([])
@@ -92,11 +109,41 @@ describe('marks on a face', () => {
     expect(dyed[skin]![0]).toBeLessThan(plain[skin]![0])
   })
 
-  it('brows painted in the picture are covered when one has others; not on fur, and not where they are drawn', () => {
+  it('brows painted in the picture are covered when one has others, in fur by what is round them as it is dyed; not where the game draws them', () => {
     const face = { browThick: 1.5 }
-    expect(marksOn(faces.get('player:maggie')!, { face }, get)).toHaveLength(1)
+    expect(marksOn(faces.get('player:maggie')!, { face }, get)).toMatchObject([{ id: 'brows', color: 'skin' }])
     expect(marksOn(faces.get('player:maggie')!, {}, get)).toHaveLength(0)
-    expect(marksOn(faces.get('villagers:gvozdik')!, { face }, get)).toHaveLength(0)
+    expect(marksOn(faces.get('player:boy')!, { face }, get)).toHaveLength(0)
+    const otter = faces.get('villagers:ponchik')!
+    const [own] = marksOn(otter, { face }, get)
+    const [dyed] = marksOn(otter, { face }, get, dyeRules(otter, { s: '#303a60' }))
+    expect(own!.color).toEqual(rgbOf(otter.eyes!.brow.under!))
+    expect(dyed!.color[2]).toBeGreaterThan(dyed!.color[0] as number)
+  })
+
+  it('what covers the brows takes the place of none of the marks one may have', () => {
+    const all = Array.from({ length: 50 }, () => ({ id: 'core:heart' }))
+    const laid = marksOn(faces.get('player:maggie')!, { marks: all, face: { browTilt: 0.5 } }, get).map((m) => m.id)
+    expect(laid).toEqual(['brows', ...Array.from({ length: MOST_MARKS }, () => 'core:heart')])
+    expect(laid.length).toBeLessThanOrEqual(MOST_LAID)
+  })
+
+  it('a model says what of its face can be another, and nobody gets a second pair of brows or a patch for skin', () => {
+    expect(faceAllows(faces.get('player:maggie')!)).toEqual({ eyes: true, lashes: true, brows: true, marks: true, pale: true })
+    const badger = faces.get('villagers:bublik')!
+    expect(faceAllows(badger)).toMatchObject({ brows: false, pale: false })
+    // (in fur, but with nothing painted there)
+    expect(faceAllows(faces.get('events:pip')!).brows).toBe(true)
+    const face = { browThick: 1.5, browColor: '#ff0000' }
+    expect(marksOn(badger, { face, marks: [{ id: 'core:pale' }] }, get)).toEqual([])
+    expect(ownFace(badger, face, BuildLimitsSchema.parse({}), '#000000').eyes!.brow).toEqual(badger.eyes!.brow)
+    expect(faceAllows(ModelDefSchema.parse({ id: 'a:b', skinned: {} }).skinned!)).toEqual({
+      eyes: false,
+      lashes: false,
+      brows: false,
+      marks: false,
+      pale: false,
+    })
   })
 })
 

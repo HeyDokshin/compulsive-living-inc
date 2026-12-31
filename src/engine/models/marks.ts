@@ -3,10 +3,10 @@
  * the cheek of a boy and of a bear. They go into the picture of the head once, with its dyes (`render/markBake.ts`). Pure.
  */
 import { Dye as DyeColor } from '../items/finish'
-import { ownBrows } from './build'
+import { faceAllows, ownBrows } from './build'
 import type { ModelDef } from './defs'
 import { tileOf, type MarkDef } from './markDefs'
-import { dyed, hexOf, rgbOf, type DyeRule, type Rgb } from './skinDye'
+import { dyed, dyeSpot, hexOf, rgbOf, type DyeRule, type Rgb } from './skinDye'
 
 type Skinned = NonNullable<ModelDef['skinned']>
 
@@ -33,8 +33,9 @@ export interface LaidMark {
   strength: number
 }
 
-/** More than this are not drawn on one face. */
+/** More than this are not drawn on one face; with what covers its own brows. */
 export const MOST_MARKS = 8
+export const MOST_LAID = MOST_MARKS + 1
 /** The cheeks: so far up from the mouth to the eyes, and to the side (shares of an eye's distance, and of the mouth's width: a wide muzzle has them further out). */
 const CHEEK = { up: 0.36, aside: 0.68, mouth: 1.65 } as const
 /** The mouth of a face that says nothing of one is so far under its eyes. */
@@ -66,12 +67,18 @@ export function bareColors(def: Skinned, rules: readonly DyeRule[]): Array<Rgb |
   })
 }
 
-/** The colour of the hair, or of the fur on top, dyed: brows are of it if nobody named another. */
+/** Brows in fur are so much darker than it, or nobody would see them. */
+const DARK = 0.4
+
+/** The colour of the hair, or a dark one of the fur, dyed: brows are of it if nobody named another. */
 export function hairOf(def: Skinned, rules: readonly DyeRule[]): string {
   const all = def.surfaces ?? []
   const hair = all.find((s) => s.is === 'hair') ?? all.find((s) => s.is === 'fur')
-  const rule = rules.find((r) => r.channel === hair?.dye)
-  return hair && rule ? hexOf(dyed(rgbOf(hair.color), rule.ref, rule.to)) : (hair?.color ?? '#5a3a28')
+  if (!hair) return '#5a3a28'
+  const rule = rules.find((r) => r.channel === hair.dye)
+  const [r, g, b] = rule ? dyed(rgbOf(hair.color), rule.ref, rule.to) : rgbOf(hair.color)
+  const much = hair.is === 'fur' ? DARK : 1
+  return hexOf([r * much, g * much, b * much])
 }
 
 const share = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : or)
@@ -80,6 +87,7 @@ const share = (v: unknown, or: number) => (typeof v === 'number' && Number.isFin
 function layMarks(def: Skinned, list: readonly MarkSpec[], get: (id: string) => MarkDef | undefined): LaidMark[] {
   const face = faceOf(def)
   if (!face) return []
+  const { pale } = faceAllows(def)
   return list.flatMap(({ id, color, strength }) => {
     const mark = get(id)
     const much = share(strength, mark?.strength ?? 0)
@@ -87,6 +95,7 @@ function layMarks(def: Skinned, list: readonly MarkSpec[], get: (id: string) => 
     const tile = tileOf(mark)
     const at = ([0, 1] as const).map((k) => face.cheek[k] + (mark.at[k] + tile.middle[k]) * face.unit) as [number, number]
     const own = DyeColor.safeParse(color).success ? color! : mark.color
+    if (own === 'skin' && !pale) return []
     return [
       {
         ...{ id, tile: tile.pixels, reach: tile.reach * face.unit, at, half: [tile.half[0] * face.unit, tile.half[1] * face.unit] as const },
@@ -97,27 +106,31 @@ function layMarks(def: Skinned, list: readonly MarkSpec[], get: (id: string) => 
   })
 }
 
-/** So far the brow of a picture is covered: shares of the eye's width and of `brow.high`, and its edge (the file's units). */
-const COVERED = { wide: 1.65, high: 0.72, soft: 0.02 } as const
+/** So far the brow of a picture is covered: shares of the eye's width (in fur they are longer, and nothing is near) and of `brow.high`, and its edge (the file's units). */
+const COVERED = { wide: 1.65, wideInFur: 2.2, high: 0.72, soft: 0.02 } as const
 const PATCH: Pick<MarkDef, 'shape' | 'soft'> = { shape: [{ dot: [0, 0], r: [1, 1], turn: 0 }], soft: 0.35 }
 
-/** The skin over the brows of a picture, for one who has brows of their own (`ownBrows`): they are not to have both. Not on fur: there a patch would be seen. */
-function coverBrows(def: Skinned): LaidMark[] {
+/** The skin, or the fur round them, over the brows of a picture, for one who has brows of their own (`ownBrows`): they are not to have both. */
+function coverBrows(def: Skinned, rules: readonly DyeRule[]): LaidMark[] {
   const { eyes } = def
   const face = faceOf(def)
-  if (!eyes || !face || eyes.brow.color || def.surfaces?.some((s) => s.is === 'fur')) return []
+  if (!eyes || !face || eyes.brow.color) return []
+  const { under } = eyes.brow
+  if (!under && def.surfaces?.some((s) => s.is === 'fur')) return []
   const at = [eyes.left[0], (eyes.left[1] + eyes.right[1]) / 2 + eyes.brow.over] as const
   const tile = tileOf(PATCH)
-  const half = [eyes.size[0] * COVERED.wide * tile.half[0], eyes.brow.high * COVERED.high * tile.half[1]] as const
-  return [{ id: 'brows', tile: tile.pixels, reach: COVERED.soft, at, half, about: face.middle, soft: COVERED.soft, color: 'skin', strength: 1 }]
+  const half = [eyes.size[0] * (under ? COVERED.wideInFur : COVERED.wide) * tile.half[0], eyes.brow.high * COVERED.high * tile.half[1]] as const
+  const color = under ? dyeSpot(def, rules, rgbOf(under), ...at, eyes.front) : 'skin'
+  return [{ id: 'brows', tile: tile.pixels, reach: COVERED.soft, at, half, about: face.middle, soft: COVERED.soft, color, strength: 1 }]
 }
 
-/** All that is drawn into the picture of a head: over its own brows, if one has others, and the marks. */
+/** All that is drawn into the picture of a head dyed by `rules`: over its own brows, if one has others, and the marks. */
 export const marksOn = (
   def: Skinned,
   { marks = [], face }: { marks?: readonly MarkSpec[]; face?: Record<string, unknown> },
   get: (id: string) => MarkDef | undefined,
-): LaidMark[] => [...(ownBrows(face) ? coverBrows(def) : []), ...layMarks(def, marks, get)].slice(0, MOST_MARKS)
+  rules: readonly DyeRule[] = [],
+): LaidMark[] => [...(ownBrows(def, face) ? coverBrows(def, rules) : []), ...layMarks(def, marks, get).slice(0, MOST_MARKS)]
 
 /** The name of what is drawn on a face: the same for those whose marks are the same. */
 export const markKey = (marks: readonly LaidMark[]): string =>

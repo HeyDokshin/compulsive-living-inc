@@ -49,6 +49,10 @@ describe('what an entity says of its build', () => {
     expect(ModelSchema.parse({ shape: 'skinned', ref: 'player:boy', face: { eyes: null, browColor: null, browTilt: 0.5 } }).face).toStrictEqual({
       browTilt: 0.5,
     })
+    expect(ModelSchema.parse({ marks: [{ id: 'core:heart' }, { id: null }, null, { id: 'core:star', color: 3 }] }).marks).toEqual([
+      { id: 'core:heart' },
+      { id: 'core:star' },
+    ])
     expect(ModelSchema.parse({ shape: 'skinned', ref: 'player:boy', face: 'x' })).toMatchObject({ shape: 'skinned', ref: 'player:boy', face: undefined })
   })
 })

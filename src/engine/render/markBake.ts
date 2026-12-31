@@ -1,7 +1,7 @@
 /** Marks on a face (`models/marks.ts`), drawn into the picture of the head as it is dyed (`DyeBake.ts`): a frame costs nothing more. */
 import { Color, SRGBColorSpace, Vector4, type ShaderMaterial, type Texture } from 'three'
 import type { ModelDef } from '../models/defs'
-import { bareColors, MOST_MARKS, type LaidMark } from '../models/marks'
+import { bareColors, MOST_LAID, type LaidMark } from '../models/marks'
 import type { DyeRule } from '../models/skinDye'
 
 /** A mark is on what faces the front so much (0…1: from none of it to all): pressed onto the side of a cheek it would be drawn out. */
@@ -17,7 +17,7 @@ uniform vec4 uMarkBare[${most}];
 /** The front of the head begins at this z. */
 uniform float uMarkFront;
 /** Of every mark: the middle and half the sides of its box; its colour and strength; x: where it is turned round for the other cheek (far off: it is not), y: how deep its edge fades, z: how deep its sheet knows; w: 1, it is of the colour of what it lies on. */
-uniform vec4 uMarkBox[${MOST_MARKS}], uMarkInk[${MOST_MARKS}], uMarkEdge[${MOST_MARKS}];
+uniform vec4 uMarkBox[${MOST_LAID}], uMarkInk[${MOST_LAID}], uMarkEdge[${MOST_LAID}];
 /** \`color\` with the marks on it; \`touched\`: there are any here. */
 vec3 marked(vec3 color, vec3 bare, vec3 at, vec3 turned, float fine, inout bool touched) {
   if (at.z < uMarkFront) return color;
@@ -43,9 +43,9 @@ export const markUniforms = (most: number): ShaderMaterial['uniforms'] => ({
   uMarkCount: { value: 0 },
   uMarkBare: { value: many(most, () => new Vector4()) },
   uMarkFront: { value: 0 },
-  uMarkBox: { value: many(MOST_MARKS, () => new Vector4()) },
-  uMarkInk: { value: many(MOST_MARKS, () => new Vector4()) },
-  uMarkEdge: { value: many(MOST_MARKS, () => new Vector4()) },
+  uMarkBox: { value: many(MOST_LAID, () => new Vector4()) },
+  uMarkInk: { value: many(MOST_LAID, () => new Vector4()) },
+  uMarkEdge: { value: many(MOST_LAID, () => new Vector4()) },
 })
 
 /** `sheet`: their tiles, one after another. */
