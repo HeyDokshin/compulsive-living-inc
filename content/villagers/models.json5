@@ -186,9 +186,9 @@
     eyes: { left: [0.164, 1.349], right: [-0.163, 1.347], size: [0.04, 0.047], front: 0.05, color: '#2b2622', lid: '#e4d3ba', spark: 0.5 },
     mouth: { at: [0, 1.177], wide: 0.064 },
     surfaces: [
-      { color: '#cda171', is: 'fur' }, { color: '#d3b08a', is: 'fur' }, { color: '#e9e2d6', is: 'fur', from: 1.02 },
-      { color: '#e7a69c', is: 'skin', from: 1.5 }, { color: '#aa773f', is: 'leather', to: 0.15 }, { color: '#da9f95', is: 'cloth', from: 0.2, to: 1.12 },
-      { color: '#e7a69c', is: 'cloth', from: 0.2, to: 1.12 }, { color: '#decbb5', is: 'wool', from: 0.65, to: 1.08 },
+      { color: '#cda171', is: 'fur', dye: 's' }, { color: '#d3b08a', is: 'fur', dye: 's' }, { color: '#e9e2d6', is: 'fur', from: 1.02, dye: 'S' },
+      { color: '#e7a69c', is: 'skin', from: 1.5 }, { color: '#aa773f', is: 'leather', to: 0.15, dye: 'o' }, { color: '#da9f95', is: 'cloth', from: 0.2, to: 1.12, dye: 'u' },
+      { color: '#e7a69c', is: 'cloth', from: 0.2, to: 1.12, dye: 'u' }, { color: '#decbb5', is: 'wool', from: 0.65, to: 1.08, dye: 't' }, { color: '#e6d8d0', is: 'cloth', from: 0.2, to: 0.42, dye: 'S' },
     ],
     attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.003, 0], scale: [0.122, 0.112, 0.119] }, height: 1.56, wide: { side: 0.45, front: 0.28 }, light: 'villagers:zefirka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
       soft: [

@@ -53,6 +53,18 @@ describe('what a villager wears', () => {
     expect(dressOf(fox, outfitOf, 'villagers:outfit_own')).toEqual(own)
   })
 
+  it('a skinned body is dyed by their colours alone: those of an outfit are of clothes it does not wear, but for a scarf', () => {
+    const all: Record<string, OutfitDef> = {
+      'villagers:outfit_own': { id: 'villagers:outfit_own', name: 'own', parts: { top: 'wardrobe:top_shirt' }, colors: { t: '#111111', p: '#222222' } },
+      'villagers:outfit_scarf': { id: 'villagers:outfit_scarf', name: 'scarf', parts: { wrap: 'wardrobe:scarf' }, colors: { k: '#b63750' } },
+    }
+    const hare = villager('hare', { outfit: 'villagers:outfit_own', skin: 'villagers:hare', colors: { s: '#f2efe9' } })
+    expect(dressOf(hare, (id) => all[id]).palette).toEqual({ s: '#f2efe9' })
+    expect(dressOf(hare, (id) => all[id], 'villagers:outfit_scarf').palette).toEqual({ s: '#f2efe9', k: '#b63750' })
+    // (drawn from pieces, they wear the outfit)
+    expect(dressOf({ ...hare, skin: undefined }, (id) => all[id]).palette).toEqual({ s: '#f2efe9', t: '#111111', p: '#222222' })
+  })
+
   it('in another outfit: its clothes, colours and prop, but the fur stays theirs', () => {
     const rain = dressOf(fox, outfitOf, 'villagers:outfit_rain')
     expect(rain.parts).toMatchObject({ head: 'heads:fox', outer: 'wardrobe:coat', tail: 'none', top: 'wardrobe:top_knit' })

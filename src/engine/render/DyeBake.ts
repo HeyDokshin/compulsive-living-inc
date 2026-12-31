@@ -1,0 +1,407 @@
+/**
+ * Dyes the picture of a skinned character once, when somebody comes who wears those colours: its body is drawn spread out
+ * flat, as the picture lies on it, so that every texel knows where on the body it is. The formula is the one of
+ * `models/skinDye.ts`, on the graphics card. The picture stays as long as those who wear it; a frame costs nothing more.
+ */
+import {
+  ClampToEdgeWrapping,
+  Color,
+  DataArrayTexture,
+  DoubleSide,
+  LinearFilter,
+  Mesh,
+  NearestFilter,
+  NoBlending,
+  OrthographicCamera,
+  PlaneGeometry,
+  Points,
+  RedFormat,
+  RepeatWrapping,
+  Scene,
+  ShaderMaterial,
+  SRGBColorSpace,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+  type BufferGeometry,
+  type Texture,
+  type WebGLRenderer,
+} from 'three'
+import { DYE_CHANNELS, type ModelDef } from '../models/defs'
+import { APART, ASIDE, BLUSH, OUTLINED, toLab, type Dyer, type DyedPicture, type DyeRule } from '../models/skinDye'
+import { LIGHTNESS, spotOf } from '../models/skinKinds'
+import { patternUrl, type Pattern } from '../ui/patterns'
+import { createLogger } from '../util/log'
+import { named } from './renderStats'
+
+const log = createLogger('dyes')
+
+/** Surfaces a model can have, for the shader's sake. */
+export const MOST_SURFACES = 32
+/** How far (texels) the dyed pieces of the picture run out over their edges, for its smaller copies. */
+export const PADDING = 8
+/** Pixels of a pattern's tile. */
+const TILE = 128
+/** What the finishes look like on a body (its file's units, about 1.9 tall): a pattern's tile, threads to a unit, how much they show. */
+const CLOTH = { tile: 0.3, threads: 20, weave: 0.1, pattern: 0.67 } as const
+const WEAVES = ['', 'rib', 'twill', 'basket']
+const FAR = 1e6
+const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
+
+const SPREAD = /* glsl */ `
+varying vec3 vAt, vTurned;
+void main() {
+  vAt = position;
+  vTurned = normal;
+  gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = 3.0;
+}`
+
+const DYE = /* glsl */ `
+precision highp sampler2DArray;
+uniform highp sampler2D uMap;
+uniform sampler2DArray uTiles;
+uniform int uCount;
+/** Of every surface: its colour (0…255) and from what height; to what height, how far to the sides, from where to the front; its channel (−1: not dyed). */
+uniform vec4 uSurface[${MOST_SURFACES}], uPlace[${MOST_SURFACES}];
+/** Of every channel, in OKLab: its mean colour and what it becomes; x: its pattern's tile (−1: none), y: its weave, z: how it shimmers. */
+uniform vec3 uRef[${DYE_CHANNELS.length}], uTo[${DYE_CHANNELS.length}], uFinish[${DYE_CHANNELS.length}];
+/** The eyes that are in the picture, before \`uEyeFront\`. */
+uniform vec4 uEyeR, uEyeL;
+uniform float uEyeFront;
+varying vec3 vAt, vTurned;
+
+vec3 toBytes(vec3 c) {
+  return 255.0 * mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+vec3 toLab(vec3 c) {
+  vec3 lms = pow(max(vec3(0.0), vec3(
+    dot(c, vec3(0.4122214708, 0.5363325363, 0.0514459929)),
+    dot(c, vec3(0.2119034982, 0.6806995451, 0.1073969566)),
+    dot(c, vec3(0.0883024619, 0.2817188376, 0.6299787005)))), vec3(1.0 / 3.0));
+  return vec3(
+    dot(lms, vec3(0.2104542553, 0.793617785, -0.0040720468)),
+    dot(lms, vec3(1.9779984951, -2.428592205, 0.4505937099)),
+    dot(lms, vec3(0.0259040371, 0.7827717662, -0.808675766)));
+}
+vec3 fromLab(vec3 c) {
+  vec3 lms = vec3(
+    c.x + 0.3963377774 * c.y + 0.2158037573 * c.z,
+    c.x - 0.1055613458 * c.y - 0.0638541728 * c.z,
+    c.x - 0.0894841775 * c.y - 1.291485548 * c.z);
+  lms *= lms * lms;
+  return clamp(vec3(
+    dot(lms, vec3(4.0767416621, -3.3077115913, 0.2309699292)),
+    dot(lms, vec3(-1.2684380046, 2.6097574011, -0.3413193965)),
+    dot(lms, vec3(-0.0041960863, -0.7034186147, 1.707614701))), 0.0, 1.0);
+}
+/** \`shareOf\` and \`dyed\` of models/skinDye.ts. */
+float shareOf(float least, float gap, float between) {
+  return smoothstep(${f(APART)}, 1.0, (least + 0.5) / (gap + 0.5)) * (1.0 - smoothstep(${f(ASIDE[0])}, ${f(ASIDE[1])}, (least + gap) / (between + 0.5)));
+}
+vec3 dyed(vec3 own, vec3 ref, vec3 to, float blushes) {
+  float l = own.x;
+  bool under = l < ref.x;
+  float off = abs(l - ref.x);
+  float room = max(1e-3, under ? ref.x : 1.0 - ref.x);
+  float left = under ? to.x : 1.0 - to.x;
+  float more = min(0.0, left - room) + (under ? max(0.0, left - room) * smoothstep(${f(OUTLINED[1])}, ${f(OUTLINED[0])}, ref.x) : 0.0);
+  float moved = off + more * pow(off / room, more < 0.0 ? min(2.0, room / -more) : 2.0);
+  float now = under ? to.x - moved : to.x + moved;
+  vec2 hue = to.yz * (now < to.x ? now / max(1e-3, to.x) : (1.0 - now) / max(1e-3, 1.0 - to.x));
+  return vec3(now, hue.x + blushes * max(0.0, own.y - ref.y * l / max(1e-3, ref.x) - ${f(BLUSH.from)}) * ${f(BLUSH.kept)}, hue.y);
+}
+/** What a finish lays over its colour, on the side of the body it faces. */
+vec3 finished(vec3 color, vec3 finish) {
+  vec3 side = abs(vTurned);
+  vec2 cloth = side.y > max(side.x, side.z) ? vAt.xz : side.x > side.z ? vAt.zy : vAt.xy;
+  if (finish.y > 0.5) {
+    vec2 yarn = cloth * ${f(CLOTH.threads * Math.PI * 2)};
+    vec2 phase = finish.y < 1.5 ? vec2(yarn.x, 0.0) : finish.y < 2.5 ? vec2(yarn.x - yarn.y, 0.0) : 0.75 * yarn;
+    color *= 1.0 + ${f(CLOTH.weave)} * cos(phase.x) * cos(phase.y);
+  }
+  if (finish.x > -0.5) color = mix(color, vec3(1.0), texture(uTiles, vec3(cloth / ${f(CLOTH.tile)}, finish.x)).r * ${f(CLOTH.pattern)});
+  float light = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  if (finish.z > 1.5) color = mix(color, mix(vec3(0.32, 0.92, 0.89), vec3(0.94, 0.47, 0.96), 0.5 + 0.5 * sin(vAt.y * 8.0 + cloth.x * 3.0)) * (0.3 + light), 0.4);
+  else if (finish.z > 0.5) color += vec3(0.2) * pow(max(0.0, sin((cloth.x * 0.8 + cloth.y * 0.6) * 9.0)), 12.0);
+  return color;
+}
+float gapOf(vec3 off) {
+  float grey = (off.r + off.g + off.b) / 3.0;
+  vec3 hue = off - grey;
+  return sqrt(dot(hue, hue) + 3.0 * grey * grey * ${f(LIGHTNESS)});
+}
+float inEye(vec4 eye) {
+  return 1.0 - smoothstep(0.92, 1.05, length((vAt.xy - eye.xy) / eye.zw));
+}
+void main() {
+  vec4 own = texelFetch(uMap, ivec2(gl_FragCoord.xy), 0);
+  // (0.5: on the body, but as it was)
+  gl_FragColor = vec4(own.rgb, 0.5);
+  vec3 bytes = toBytes(own.rgb);
+  float gaps[${MOST_SURFACES}];
+  float least = ${f(FAR)};
+  int nearest = -1;
+  for (int i = 0; i < uCount; i++) {
+    vec4 s = uSurface[i], p = uPlace[i];
+    gaps[i] = ${f(FAR)};
+    if (vAt.y < s.w || vAt.y > p.x || abs(vAt.x) > p.y || vAt.z < p.z) continue;
+    gaps[i] = gapOf(bytes - s.rgb);
+    if (gaps[i] >= least) continue;
+    least = gaps[i];
+    nearest = i;
+  }
+  if (nearest < 0) return;
+  float all = 0.0, some = 0.0;
+  vec3 lab = toLab(own.rgb), sum = vec3(0.0);
+  for (int i = 0; i < uCount; i++) {
+    float share = i == nearest ? 1.0 : gaps[i] >= ${f(FAR)} ? 0.0 : shareOf(least, gaps[i], gapOf(uSurface[i].rgb - uSurface[nearest].rgb));
+    if (share <= 0.0) continue;
+    int channel = int(uPlace[i].w);
+    vec3 as = own.rgb;
+    if (channel >= 0) {
+      as = finished(fromLab(dyed(lab, uRef[channel], uTo[channel], ${BLUSH.on.map((c) => `channel == ${DYE_CHANNELS.indexOf(c)}`).join(' || ')} ? 1.0 : 0.0)), uFinish[channel]);
+      some += share;
+    }
+    sum += as * share;
+    all += share;
+  }
+  float eye = vAt.z > uEyeFront ? max(inEye(uEyeR), inEye(uEyeL)) : 0.0;
+  if (some > 0.0 && eye < 1.0) gl_FragColor = vec4(mix(sum / all, own.rgb, eye), 1.0);
+}`
+
+const FLAT = /* glsl */ `void main() { gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }`
+
+/** The dyed pieces over the file's picture, run out over their edges; what was not dyed is the file's own to the last bit. */
+const EDGES = /* glsl */ `
+uniform highp sampler2D uMap, uDyed;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  ivec2 last = textureSize(uDyed, 0) - 1;
+  vec4 own = texelFetch(uMap, at, 0);
+  vec4 here = texelFetch(uDyed, at, 0);
+  for (int r = 1; r <= ${PADDING} && here.a < 0.25; r++)
+    for (int k = 0; k < 8 * r && here.a < 0.25; k++) {
+      int side = k / (2 * r), along = k % (2 * r) - r;
+      ivec2 to = side == 0 ? ivec2(along, -r) : side == 1 ? ivec2(r, along) : side == 2 ? ivec2(-along, r) : ivec2(-r, -along);
+      here = texelFetch(uDyed, clamp(at + to, ivec2(0), last), 0);
+    }
+  gl_FragColor = vec4(here.a > 0.75 ? here.rgb : own.rgb, own.a);
+}`
+
+const drawnBy = (vertexShader: string, fragmentShader: string, uniforms: ShaderMaterial['uniforms']) =>
+  new ShaderMaterial({ vertexShader, fragmentShader, uniforms, side: DoubleSide, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false })
+
+const many = <T>(n: number, one: () => T): T[] => Array.from({ length: n }, one)
+
+export class DyeBake implements Dyer {
+  private readonly body = drawnBy(SPREAD, DYE, {
+    uMap: { value: null },
+    uTiles: { value: null },
+    uCount: { value: 0 },
+    uSurface: { value: many(MOST_SURFACES, () => new Vector4()) },
+    uPlace: { value: many(MOST_SURFACES, () => new Vector4()) },
+    uRef: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
+    uTo: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
+    uFinish: { value: many(DYE_CHANNELS.length, () => new Vector3()) },
+    uEyeR: { value: new Vector4(0, 0, 1, 1) },
+    uEyeL: { value: new Vector4(0, 0, 1, 1) },
+    uEyeFront: { value: FAR },
+  })
+  private readonly edges = drawnBy(FLAT, EDGES, { uMap: { value: null }, uDyed: { value: null } })
+  private readonly page = new PlaneGeometry(1, 1)
+  private readonly mesh = new Mesh<BufferGeometry, ShaderMaterial>(this.page, this.edges)
+  /** The body's corners, under it: a piece of the picture smaller than a texel has nothing else to be seen by. */
+  private readonly corners = new Points<BufferGeometry, ShaderMaterial>(this.page, this.body)
+  private readonly scene = new Scene()
+  private readonly camera = new OrthographicCamera()
+  private readonly tiles = new Map<Pattern, Promise<Uint8Array | null>>()
+  private linked: Promise<unknown> | null = null
+  /** How every picture there is was drawn: they are lost with the graphics card's memory, and drawn again. */
+  private readonly drawn = new Set<() => void>()
+  private readonly again = () => {
+    for (const draw of this.drawn) draw()
+  }
+
+  constructor(private readonly renderer: WebGLRenderer) {
+    this.mesh.frustumCulled = this.corners.frustumCulled = false
+    this.corners.renderOrder = -1
+    this.scene.add(this.mesh, this.corners)
+    // (after three's own, which is there since the renderer was made)
+    renderer.domElement.addEventListener('webglcontextrestored', this.again)
+  }
+
+  async ready(rules: readonly DyeRule[]): Promise<void> {
+    this.linked ??= this.link()
+    await Promise.all([this.linked, ...patternsOf(rules).map((p) => this.tile(p))])
+    for (const p of patternsOf(rules)) this.pixels.set(p, (await this.tile(p)) ?? new Uint8Array(TILE * TILE))
+  }
+  /** Tiles that have come. */
+  private readonly pixels = new Map<Pattern, Uint8Array>()
+
+  dye(geometry: BufferGeometry, map: Texture, def: NonNullable<ModelDef['skinned']>, rules: readonly DyeRule[]): DyedPicture {
+    const { width, height } = map.image as { width: number; height: number }
+    const target = named(
+      new WebGLRenderTarget(width, height, { depthBuffer: false, generateMipmaps: true, minFilter: map.minFilter, magFilter: map.magFilter }),
+      'dye',
+    )
+    const { texture } = target
+    Object.assign(texture, { colorSpace: SRGBColorSpace, wrapS: map.wrapS, wrapT: map.wrapT, anisotropy: map.anisotropy })
+    const patterns = patternsOf(rules)
+    const tiles = patterns.length ? this.sheet(patterns) : null
+    const draw = () => this.draw(geometry, map, def, rules, target, tiles)
+    draw()
+    this.drawn.add(draw)
+    return {
+      texture,
+      dispose: () => {
+        this.drawn.delete(draw)
+        tiles?.dispose()
+        target.dispose()
+      },
+    }
+  }
+
+  dispose(): void {
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.again)
+    this.drawn.clear()
+    for (const thing of [this.body, this.edges, this.page]) thing.dispose()
+  }
+
+  private draw(
+    geometry: BufferGeometry,
+    map: Texture,
+    def: NonNullable<ModelDef['skinned']>,
+    rules: readonly DyeRule[],
+    target: WebGLRenderTarget,
+    tiles: Texture | null,
+  ): void {
+    const { renderer: r, body, edges } = this
+    // (nobody shows the file's own picture: then it need not stay on the graphics card)
+    const shown = r.properties.has(map)
+    const spread = new WebGLRenderTarget(target.width, target.height, {
+      depthBuffer: false,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+      colorSpace: SRGBColorSpace,
+    })
+    tell(body.uniforms, def, rules)
+    body.uniforms.uMap!.value = edges.uniforms.uMap!.value = map
+    body.uniforms.uTiles!.value = tiles
+    edges.uniforms.uDyed!.value = spread.texture
+    const before = r.getRenderTarget()
+    const { autoClear } = r
+    const alpha = r.getClearAlpha()
+    const color = r.getClearColor(new Color())
+    const info = { calls: r.info.render.calls, triangles: r.info.render.triangles }
+    r.autoClear = true
+    r.setClearColor(0x000000, 0)
+    for (const [to, shape, material] of [
+      [spread, geometry, body],
+      [target, this.page, edges],
+    ] as const) {
+      this.mesh.geometry = this.corners.geometry = shape
+      this.corners.visible = material === body
+      this.mesh.material = material
+      r.setRenderTarget(to)
+      r.render(this.scene, this.camera)
+    }
+    r.setRenderTarget(before)
+    r.setClearColor(color, alpha)
+    r.autoClear = autoClear
+    Object.assign(r.info.render, info)
+    this.mesh.geometry = this.corners.geometry = this.page
+    for (const u of [body.uniforms.uMap!, body.uniforms.uTiles!, edges.uniforms.uMap!, edges.uniforms.uDyed!]) u.value = null
+    spread.dispose()
+    if (!shown) map.dispose()
+  }
+
+  /** The programs, made in the background: the first one dyed does not stop the picture. */
+  private async link(): Promise<void> {
+    const target = new WebGLRenderTarget(1, 1, { depthBuffer: false, colorSpace: SRGBColorSpace })
+    const before = this.renderer.getRenderTarget()
+    this.renderer.setRenderTarget(target)
+    const both = [this.body, this.edges].map((material) => {
+      this.mesh.material = material
+      return this.renderer.compileAsync(this.mesh, this.camera, this.scene)
+    })
+    this.renderer.setRenderTarget(before)
+    await Promise.all(both)
+    target.dispose()
+  }
+
+  private sheet(patterns: readonly Pattern[]): DataArrayTexture {
+    const data = new Uint8Array(TILE * TILE * patterns.length)
+    patterns.forEach((p, i) => data.set(this.pixels.get(p)!, i * TILE * TILE))
+    const sheet = new DataArrayTexture(data, TILE, TILE, patterns.length)
+    Object.assign(sheet, {
+      format: RedFormat,
+      wrapS: RepeatWrapping,
+      wrapT: RepeatWrapping,
+      wrapR: ClampToEdgeWrapping,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+      unpackAlignment: 1,
+      needsUpdate: true,
+    })
+    return sheet
+  }
+
+  private tile(p: Pattern): Promise<Uint8Array | null> {
+    let coming = this.tiles.get(p)
+    if (!coming) this.tiles.set(p, (coming = drawTile(p)))
+    return coming
+  }
+}
+
+const patternsOf = (rules: readonly DyeRule[]): Pattern[] => [
+  ...new Set(rules.flatMap(({ finish }) => (finish?.quality === 'patterned' ? [finish.pattern] : []))),
+]
+
+/** Tell the shader what the model's surfaces are and what becomes of them. */
+function tell(u: ShaderMaterial['uniforms'], def: NonNullable<ModelDef['skinned']>, rules: readonly DyeRule[]): void {
+  const surfaces = (def.surfaces ?? []).slice(0, MOST_SURFACES)
+  const far = (n: number) => Math.min(FAR, Math.max(-FAR, n))
+  u.uCount!.value = surfaces.length
+  surfaces.forEach((s, i) => {
+    const spot = spotOf(s)
+    const channel = rules.some((d) => d.channel === s.dye) ? DYE_CHANNELS.indexOf(s.dye!) : -1
+    ;(u.uSurface!.value as Vector4[])[i]!.set(...(spot.rgb as [number, number, number]), far(spot.from))
+    ;(u.uPlace!.value as Vector4[])[i]!.set(far(spot.to), far(spot.within), far(spot.front), channel)
+  })
+  const patterns = patternsOf(rules)
+  for (const { channel, ref, to, finish } of rules) {
+    const i = DYE_CHANNELS.indexOf(channel)
+    ;(u.uRef!.value as Vector3[])[i]!.set(...(toLab(ref) as [number, number, number]))
+    ;(u.uTo!.value as Vector3[])[i]!.set(...(toLab(to) as [number, number, number]))
+    const tile = finish?.quality === 'patterned' ? patterns.indexOf(finish.pattern) : -1
+    ;(u.uFinish!.value as Vector3[])[i]!.set(tile, WEAVES.indexOf(finish?.weave ?? ''), ['whimsical', 'mythical'].indexOf(finish?.quality ?? '') + 1)
+  }
+  // (eyes the game draws leave bare skin in the picture)
+  const painted = def.eyes && !def.eyes.drawn ? def.eyes : null
+  u.uEyeFront!.value = painted?.front ?? FAR
+  if (painted)
+    for (const [name, at] of [
+      ['uEyeR', painted.right],
+      ['uEyeL', painted.left],
+    ] as const)
+      (u[name]!.value as Vector4).set(...at, ...painted.size)
+}
+
+/** How much of the motif there is at each pixel of a pattern's tile (0…255). */
+async function drawTile(p: Pattern): Promise<Uint8Array | null> {
+  try {
+    const image = new Image()
+    image.src = patternUrl(p, 'white').slice(5, -2)
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = TILE
+    const g = canvas.getContext('2d', { willReadFrequently: true })!
+    g.drawImage(image, 0, 0, TILE, TILE)
+    const { data } = g.getImageData(0, 0, TILE, TILE)
+    return Uint8Array.from({ length: TILE * TILE }, (_, i) => data[i * 4 + 3]!)
+  } catch (e) {
+    log.warn(`pattern "${p}":`, e)
+    return null
+  }
+}

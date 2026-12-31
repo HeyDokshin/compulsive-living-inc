@@ -8,7 +8,7 @@ export function dressOf(v: VillagerDef, outfitOf: (id: string) => OutfitDef | un
   const chosenId = outfitId ?? v.outfit
   const out = chosenId ? outfitOf(chosenId) : undefined
   if (v.skin && out?.parts.wrap) {
-    return { parts: out.parts, palette: out.colors, prop: v.prop, skin: v.skin }
+    return { parts: out.parts, palette: { ...v.colors, ...out.colors }, prop: v.prop, skin: v.skin }
   }
   const swapped = !!outfitId && outfitId !== v.outfit
   // Start with neutral rig slots, apply species anatomy (tail, paws, talons, fur chest), then layer modular clothing items!
@@ -25,8 +25,10 @@ export function dressOf(v: VillagerDef, outfitOf: (id: string) => OutfitDef | un
     head: v.head,
     ...out?.parts,
   }
+  // a skinned body does not wear the outfit's clothes: only their own colours are dyes for it
+  const own = v.skin ? v.colors : { ...out?.colors, ...v.colors }
   // Preserve species fur colors on any outfit; use custom clothing colors on their signature outfit or outfit defaults when swapped.
-  const palette: Record<string, string> = swapped ? { ...v.colors, ...out?.colors } : { ...out?.colors, ...v.colors }
+  const palette: Record<string, string> = swapped ? { ...v.colors, ...out?.colors } : own
   if (swapped) {
     for (const k of FUR_KEYS) if (v.colors[k]) palette[k] = v.colors[k]!
   }

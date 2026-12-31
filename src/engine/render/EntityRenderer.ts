@@ -481,9 +481,12 @@ export class EntityRenderer {
   create(spec: ModelSpec, turned?: readonly string[]): Object3D {
     if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true, turned })
     if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
-      return this.library.skinned.create(spec.skin, (slot) => {
-        const id = spec.parts?.[slot]
-        if (id && id !== 'none') return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })
+      return this.library.skinned.create(spec.skin, {
+        dye: this.library.skinned.dyeOf(spec.skin, spec),
+        part: (slot) => {
+          const id = spec.parts?.[slot]
+          if (id && id !== 'none') return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })
+        },
       })
     }
     if (spec.shape === 'rig' && spec.ref) return this.library.createRig(spec.ref, spec)

@@ -7,10 +7,12 @@
       eyes: { left: [0.155, 1.3], right: [-0.141, 1.3], size: [0.034, 0.04], front: 0.1, color: '#35190f', lid: '#f4bca0', drawn: true },
       mouth: { at: [0.004, 1.19], wide: 0.05, drawn: true, color: '#8c4436' },
       surfaces: [
-        { color: '#f4bca0', is: 'skin' }, { color: '#eea389', is: 'skin' }, { color: '#8ab3dc', is: 'wool', to: 1.2 },
-        { color: '#6991b9', is: 'wool', to: 1.2 }, { color: '#4a2414', is: 'hair', from: 0.95 }, { color: '#6c3b18', is: 'cloth', to: 0.75 },
-        { color: '#3b2820', is: 'leather', to: 0.3 }, { color: '#947c6f', is: 'wool', from: 0.15, to: 0.35 },
+        { color: '#f4bca0', is: 'skin', dye: 's' }, { color: '#eea389', is: 'skin', dye: 's' }, { color: '#8ab3dc', is: 'wool', to: 1.2, dye: 't' },
+        { color: '#6991b9', is: 'wool', to: 1.2, dye: 't' }, { color: '#4a2414', is: 'hair', from: 0.95, dye: 'h' }, { color: '#6c3b18', is: 'cloth', to: 0.75, dye: 'p' },
+        { color: '#3b2820', is: 'leather', to: 0.3, dye: 'o' }, { color: '#947c6f', is: 'wool', from: 0.15, to: 0.35 },
       ],
+      // the player's palette, his own and in every save, is of the rig underneath
+      rigPalette: true,
       // the file's steps are short for how briskly one walks here
       stride: 1.55,
       // the run is in full swing at the running speed (over the walking one: 3.3 / 2.4)

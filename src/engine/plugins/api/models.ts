@@ -45,13 +45,15 @@ export interface ModelsApi {
   /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
    * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene.
    * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it:
-   * call its `update(dt)` every frame and `dispose()` when you throw it away). */
+   * call its `update(dt)` every frame and `dispose()` when you throw it away); `palette` and `clothing` dye it, by the
+   * channels its model has. */
   rig(
     id: string,
     opts?: {
       skin?: string
       scale?: number
       palette?: Record<string, string>
+      clothing?: Record<string, Finish>
       parts?: Record<string, string>
       face?: Record<string, string | number | boolean>
     },
@@ -94,7 +96,7 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   still: (things, opts) => game.modelLibrary.createStill(things, opts),
   together: (things) => game.modelLibrary.createTogether(things),
   rig: (id, opts) =>
-    opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
+    opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin, { dye: opts }) : game.modelLibrary.createRig(id, opts),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
   breadth: (model) => (model.skin ? game.modelLibrary.skinned.wide(model.skin) : null),
