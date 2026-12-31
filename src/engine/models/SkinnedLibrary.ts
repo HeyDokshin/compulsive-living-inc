@@ -27,6 +27,7 @@ import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, me
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { addSoftBones, hangingWear, type Hanging } from './softParts'
 import { setKinds } from './skinKinds'
+import { WAIST } from './upperMoves'
 import { furGeometry, furLayers, SkinFur, type FurNow } from './skinFur'
 import type { OwnHead } from '../render/ownHead'
 import { createSkinFace, restingEyes } from '../render/skinFace'
@@ -66,7 +67,19 @@ export class SkinnedLibrary {
   /** Seconds a character's file stays in memory with nobody showing it (0: for ever). */
   keep = 180
   /** Shared by every character. */
-  readonly blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 0.6, breath: 1.4, breathEvery: 4, lean: 5, glance: 12, sway: 1.6, soft: 1 }
+  readonly blending: Blending = {
+    blend: 0.26,
+    gait: 0.16,
+    idleRate: 0.6,
+    breath: 1.4,
+    breathEvery: 4,
+    lean: 5,
+    glance: 12,
+    sway: 1.6,
+    manner: 1,
+    soft: 1,
+    lively: 1,
+  }
 
   constructor(
     private uniforms: SceneUniforms,
@@ -270,6 +283,7 @@ export class SkinnedLibrary {
       }
       const moves = k.moves ?? lender?.moves ?? {}
       const hits: Record<string, number> = {}
+      const uppers = new Set<string>()
       const holding = k.hold ?? lender?.hold ?? {}
       const grabbing = k.grab ?? lender?.grab ?? {}
       const idle = clips.get(roles.idle ?? 'idle')
@@ -279,6 +293,7 @@ export class SkinnedLibrary {
       for (const [name, move] of Object.entries(moves)) {
         if (root) clips.set(name, buildMove(name, move, scene, root, idle, palms))
         hits[name] = move.hit * move.seconds
+        if (move.upper && scene.getObjectByName(WAIST)) uppers.add(name)
       }
       const pose = standing(scene, idle)
       const turns = { hold: holding, grab: grabbing, ...OWN_LAYS }
@@ -316,6 +331,7 @@ export class SkinnedLibrary {
         coats,
         clips,
         hits,
+        uppers,
         lays,
         arms,
         still: armStand(scene, pose.stand),
@@ -335,6 +351,7 @@ export class SkinnedLibrary {
         idleRise,
         walkSteps,
         runSteps,
+        gait: k.gait,
       }
     } catch (e) {
       log.error(`model "${id}":`, e)

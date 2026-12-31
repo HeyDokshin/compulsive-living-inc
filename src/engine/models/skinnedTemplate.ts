@@ -219,9 +219,11 @@ const TIRED: Turns = {
   upper_armR: [-13, 0, 3],
   upper_armL: [-13, 0, -3],
 }
+/** Over to the foot one stands on: the hips and the back alike, the head half upright. */
+const WADDLE: Turns = { spine: [0, 0, -5], spine001: [0, 0, -5], spine005: [0, 0, 5] }
 /** Everything laid over the clips, but for what a model brings itself (`hold`, `grab`). */
 export const OWN_LAYS: Record<Exclude<Lay, 'hold' | 'grab'>, Turns> = {
-  ...{ breath: BREATH, lean: LEAN, pitch: PITCH, glance: GLANCE, lift: LIFT, sway: SWAY, jar: JAR, tired: TIRED },
+  ...{ breath: BREATH, lean: LEAN, pitch: PITCH, glance: GLANCE, lift: LIFT, sway: SWAY, jar: JAR, tired: TIRED, waddle: WADDLE },
 }
 
 /** What undoes the right hand's turn when standing with the overlays `over` on. */

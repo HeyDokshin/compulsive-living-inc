@@ -30,7 +30,7 @@ export type { ViewMode } from '../engine/render/viewModes'
 export type { EntityQuery, EntityOf } from '../engine/plugins/api/entityQuery'
 export type { FaceSlot } from '../engine/models/ModelLibrary'
 export type { Solid } from '../engine/models/thingFaces'
-export type { EyeSlot } from '../engine/models/skinnedTypes'
+export type { EyeSlot, HandSpot } from '../engine/models/skinnedTypes'
 export type { EyePose } from '../engine/render/skinFace'
 export type {
   Components,

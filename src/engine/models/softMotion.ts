@@ -1,5 +1,6 @@
 /** How a character's ears, tail, bag and hem trail behind it: the end of each is a weight on a spring, in the world. */
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
+import { SoftDrive } from './softDrive'
 import { softLimit, type Hanging } from './softParts'
 
 /** The springs are worked out in steps no longer than this (s); of a long frame, only so much. */
@@ -26,6 +27,8 @@ interface Swing extends Hanging {
 
 export class SoftMotion {
   private readonly swings: Swing[]
+  /** What some of them do by themselves; null: none does. */
+  private readonly drive: SoftDrive | null
   private readonly was = new Vector3()
   private fresh = true
   private readonly root = new Vector3()
@@ -38,7 +41,9 @@ export class SoftMotion {
   constructor(
     private readonly body: Object3D,
     parts: readonly Hanging[],
+    seed = 1,
   ) {
+    this.drive = parts.some((p) => p.wag || p.twitch) ? new SoftDrive(parts, AIR, seed) : null
     this.swings = parts.map((p) => ({
       ...p,
       rest: p.object.quaternion.clone(),
@@ -49,8 +54,13 @@ export class SoftMotion {
     }))
   }
 
-  /** After the body took its pose for this frame. `strength`: 1 as made, 0 none. */
-  update(dt: number, strength: number): void {
+  /** Something gladdens it (0…1): the tail wags. */
+  glad(share: number): void {
+    this.drive?.glad(share)
+  }
+
+  /** After the body took its pose for this frame. `strength`: 1 as made, 0 none; `lively`: the same of what they do by themselves. */
+  update(dt: number, strength: number, lively = 1): void {
     if (!this.swings.length) return
     if (strength <= 0) {
       if (!this.fresh) for (const s of this.swings) s.object.quaternion.copy(s.rest)
@@ -64,14 +74,22 @@ export class SoftMotion {
     this.was.copy(this.root)
     this.fresh = false
     const scale = this.body.matrixWorld.getMaxScaleOnAxis()
+    const drive = lively > 0 ? this.drive : null
+    drive?.step(time)
     let on: Object3D | null = null
-    for (const s of this.swings) {
+    for (let i = 0; i < this.swings.length; i++) {
+      const s = this.swings[i]!
       const parent = s.object.parent
       if (!parent) continue
       if (parent !== on) parent.updateWorldMatrix(true, false)
       on = parent
       this.pivot.copy(s.object.position).applyMatrix4(parent.matrixWorld)
-      this.now.copy(s.object.position).add(s.tip).applyMatrix4(parent.matrixWorld)
+      this.now.copy(s.tip)
+      if (drive && !fresh) {
+        if (s.wag) this.now.applyAxisAngle(s.wag.about, drive.wag(i) * lively * RAD)
+        if (s.twitch) this.now.applyAxisAngle(s.twitch.about, drive.flick(i) * lively * RAD)
+      }
+      this.now.add(s.object.position).applyMatrix4(parent.matrixWorld)
       // a tail lies on the ground, not in it (also when one crouches)
       const floor = this.root.y + (s.under ?? 0) * scale + CLEAR
       const sinks = !fresh && s.under !== undefined && this.now.y < floor

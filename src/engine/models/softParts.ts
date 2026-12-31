@@ -5,6 +5,7 @@
  */
 import { Bone, BufferAttribute, Matrix4, Vector3, type Object3D, type SkinnedMesh } from 'three'
 import { smooth } from './motion'
+import type { Twitch, Wag } from './softDrive'
 import type { ModelDef } from './defs'
 
 export type SoftPart = NonNullable<NonNullable<ModelDef['skinned']>['soft']>[number]
@@ -20,6 +21,9 @@ export interface Hanging {
   most: number
   /** How far the body it carries reaches below its end (the file's units, at rest): so far over the ground it stays. */
   under?: number
+  /** What it does by itself, and what it turns about then (a unit, in the axes of what it hangs on). */
+  wag?: Wag & { about: Vector3 }
+  twitch?: Twitch & { about: Vector3 }
 }
 
 /** How much of the body at (x, y, z) (bind pose, the file's units) goes with a part: 0…1. */
@@ -76,10 +80,26 @@ export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Hangi
     bone.updateMatrixWorld(true)
     let low = part.to[1]
     for (const mesh of meshes) low = Math.min(low, take(mesh, parent as Bone, bone, part, inScene))
-    out.push({ object: bone, tip, freq: part.freq, damp: part.damp, most: part.most, under: part.to[1] - low })
+    const hanging: Hanging = { object: bone, tip, freq: part.freq, damp: part.damp, most: part.most, under: part.to[1] - low }
+    // a tail goes to its left, or up; an ear goes back
+    if (part.wag) hanging.wag = { ...part.wag, about: aboutFor(part, part.wag.up ? UP : aside(part), place) }
+    if (part.twitch) hanging.twitch = { ...part.twitch, about: aboutFor(part, BACK, place) }
+    out.push(hanging)
   }
   return out
 }
+
+const UP = new Vector3(0, 1, 0)
+const BACK = new Vector3(0, 0, -1)
+
+const alongOf = (part: SoftPart) => new Vector3(...part.to).sub(new Vector3(...part.from))
+/** To the left of a tail that points back, along the ground (of one that hangs straight down: to the character's left). */
+function aside(part: SoftPart): Vector3 {
+  const way = alongOf(part).cross(UP)
+  return way.lengthSq() > 1e-8 ? way : way.set(1, 0, 0)
+}
+/** What a part turns about for its end to go `way` (the character's axes); given in the axes `place` leads to. */
+const aboutFor = (part: SoftPart, way: Vector3, place: Matrix4) => alongOf(part).cross(way).transformDirection(place)
 
 /** Returns how low the skin that went with it reaches. */
 function take(mesh: SkinnedMesh, parent: Bone, bone: Bone, part: SoftPart, inScene: Matrix4): number {

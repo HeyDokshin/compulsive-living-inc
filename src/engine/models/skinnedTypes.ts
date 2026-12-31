@@ -1,5 +1,6 @@
 /** What a skinned character is loaded into, and what its view plays. */
 import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion, Vector3 } from 'three'
+import type { GaitOwn } from './gaitLayer'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
@@ -8,6 +9,16 @@ import type { Steps } from './skinnedTemplate'
 import type { Hanging } from './softParts'
 import type { FurLayers } from './skinFur'
 import type { EyePose, SkinFace } from '../render/skinFace'
+
+/** Where a hand takes hold in the world, and which way the handle runs there, to the side of the thumb (a unit). Read every frame: change it in place. */
+export interface HandSpot {
+  x: number
+  y: number
+  z: number
+  dx: number
+  dy: number
+  dz: number
+}
 
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
 export interface SkinnedAnim {
@@ -41,12 +52,21 @@ export interface SkinnedAnim {
   head(turn: number | null, up?: number): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
+  /**
+   * The hands on something in the world, whatever else plays: they come to it, stay on it and leave it (null) smoothly.
+   * A move that needs the hands takes them off for as long as it lasts; a nod or a look about does not.
+   */
+  hands(left: HandSpot | null, right: HandSpot | null): void
+  /** How far each palm is from its spot now (blocks); Infinity without one. */
+  readonly handGap: readonly [left: number, right: number]
   /** What the hands hit gives back: the move stands still for `hold` seconds and the arms shake about `degrees`, calming down. */
   jar(degrees: number, hold: number): void
   /** The soles slide along with the body instead of standing where they stepped (a skid, ice). */
   slide(on: boolean): void
   /** How tired one is (0…1): the back bent, the head down, over whatever else plays. */
   tire(share: number): void
+  /** Something gladdens it (0…1): whoever has a tail wags it. Wears off by itself in 2.5 s. */
+  glad(share: number): void
   /** Whether something is in the right hand. */
   readonly holding: boolean
   /** Told of every step its feet take on the ground given to `update`. */
@@ -73,9 +93,9 @@ export interface EyeSlot {
  * Turns laid over whatever else plays, each ten degrees or so of one thing: `hold` the arm of someone with a thing in the
  * hand, `grab` both on something in front, `breath` a breath in, `lean` into a turn to the left, `pitch` forward (speeding
  * up), `glance` a look to the left, `lift` the face turned up, `sway` the weight on the left leg, `jar` a blow felt in the
- * arms, `tired` the back bent and the head hanging.
+ * arms, `tired` the back bent and the head hanging, `waddle` all of the body over to the left with a step.
  */
-export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'tired'] as const
+export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'tired', 'waddle'] as const
 export type Lay = (typeof LAYS)[number]
 
 /**
@@ -114,8 +134,12 @@ export interface Template {
   /** The walk and the run over the ground (their strides in blocks). */
   walkSteps: Steps
   runSteps: Steps
+  /** How its kind goes, over the clip of its walk. */
+  gait?: GaitOwn
   /** Moves' moments of effect (seconds). */
   hits: Record<string, number>
+  /** Moves (their clips' names) the upper body makes by itself while the legs walk. */
+  uppers?: ReadonlySet<string>
   /** What is laid over the clips. */
   lays: Record<Lay, Overlay[]>
   /** The right arm standing: a loaded one swings about that, not all the way. */
@@ -146,6 +170,10 @@ export interface Blending {
   lean: number
   glance: number
   sway: number
+  /** How much of its kind's own gait (`Template.gait`) there is (1: as made, 0: none). */
+  manner: number
   /** How far ears, tails, bags and hems trail behind (1: as made, 0: not at all). */
   soft: number
+  /** How much ears and tails do by themselves: twitch, wag (1: as made, 0: nothing; none without `soft`). */
+  lively: number
 }

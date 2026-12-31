@@ -270,6 +270,10 @@ export const ModelDefSchema = z.looseObject({
             freq: z.number().min(0.2).max(10).default(2.5),
             damp: z.number().min(0.05).max(2).default(0.35),
             most: z.number().min(0).max(60).default(20),
+            /** A tail that wags when its owner is glad: degrees to each side, times a second; `up`: up and down, a heavy one. */
+            wag: z.object({ deg: z.number().min(0).max(60), freq: z.number().min(0.1).max(8), up: z.boolean().optional() }).optional(),
+            /** An ear that twitches: degrees back, once in so many seconds on average. Both within `most`. */
+            twitch: z.object({ deg: z.number().min(0).max(60), every: z.number().min(1).max(600) }).optional(),
           }),
         )
         .optional(),
@@ -332,6 +336,17 @@ export const ModelDefSchema = z.looseObject({
       runPace: z.number().positive().default(1.8),
       /** How far the legs swing in the walk and the run, against the file's (1): longer steps for a brisk game. */
       stride: z.number().min(0.5).max(3).default(1),
+      /**
+       * A gait of its own over the walk, in time with its steps: degrees it leans to the foot it stands on; how far its
+       * hips go over that foot, and up and down with every step (shares of how high they are).
+       */
+      gait: z
+        .object({
+          roll: z.number().min(0).max(20).default(0),
+          shift: z.number().min(0).max(0.15).default(0),
+          bounce: z.number().min(0).max(0.1).default(0),
+        })
+        .optional(),
       /** A lighter file of the same character (fewer triangles, smaller textures) for low graphics (`render.characters.light`). */
       light: z.string().optional(),
       /**
@@ -360,6 +375,8 @@ export const ModelDefSchema = z.looseObject({
             seconds: z.number().positive(),
             /** The moment it takes effect, 0…1 (the axe lands): what it does waits for this. */
             hit: z.number().min(0).max(1).default(0),
+            /** On the move only the upper body makes it, the legs walk on (without it they come to a stand for it). Standing: no difference. */
+            upper: z.boolean().default(false),
             keys: z.array(
               z.object({
                 at: z.number().min(0).max(1),
