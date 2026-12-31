@@ -3,8 +3,10 @@
 interface Kept<T> {
   readonly key: string
   readonly coming: Promise<T | null>
-  /** Null: still on its way, or there is no such thing. */
+  /** Null: still on its way, or it could not be had. */
   thing: T | null
+  /** No longer on its way. */
+  came: boolean
   users: number
   /** Seconds nobody has used it. */
   idle: number
@@ -19,7 +21,7 @@ export class Shelf<T> {
 
   constructor(private readonly free: (thing: T) => void) {}
 
-  /** The thing of this name, loaded if it isn't here. One that can't be had is not asked for again until `clear`. */
+  /** The thing of this name, loaded if it isn't here. One that can't be had is asked for again only after `tidy` has forgotten it. */
   take(key: string, load: () => Promise<T | null>): Promise<T | null> {
     let k = this.find(key)
     if (!k) this.kept.push((k = this.bring(key, load)))
@@ -34,14 +36,14 @@ export class Shelf<T> {
     k.idle = 0
   }
 
-  /** Every so often, `dt` seconds after the last time: frees what nobody has used for `keep` seconds (0: nothing ever). */
+  /** Every so often, `dt` seconds after the last time: frees what nobody has used for `keep` seconds, and forgets what could not be had (0: nothing ever). */
   tidy(dt: number, keep: number): void {
     if (keep <= 0) return
     for (let i = this.kept.length - 1; i >= 0; i--) {
       const k = this.kept[i]!
-      if (k.users > 0 || !k.thing || (k.idle += dt) < keep) continue
+      if (k.users > 0 || !k.came || (k.idle += dt) < keep) continue
       this.kept.splice(i, 1)
-      this.free(k.thing)
+      if (k.thing) this.free(k.thing)
     }
   }
 
@@ -56,12 +58,13 @@ export class Shelf<T> {
 
   private bring(key: string, load: () => Promise<T | null>): Kept<T> {
     const coming = load().then((thing) => {
+      k.came = true
       if (this.kept.includes(k)) return (k.thing = thing)
       // (cleared meanwhile: this one is nobody's to free later)
       if (thing) this.free(thing)
       return null
     })
-    const k: Kept<T> = { key, coming, thing: null, users: 0, idle: 0 }
+    const k: Kept<T> = { key, coming, thing: null, came: false, users: 0, idle: 0 }
     return k
   }
 }

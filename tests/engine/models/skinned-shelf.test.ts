@@ -99,19 +99,52 @@ describe('a shelf', () => {
     expect(freed).toEqual([])
   })
 
-  it('does not read a broken file over and over, and has nothing to free of it', async () => {
+  it('tries a broken file again, but not before nobody has wanted it for so long, and has nothing to free of it', async () => {
     const { at, freed } = shelf()
     const broken = vi.fn(() => Promise.resolve(null))
-    expect(await at.take('a', broken)).toBeNull()
-    at.giveBack('a')
-    at.tidy(999, 180)
-    expect(await at.take('a', broken)).toBeNull()
+    for (let i = 0; i < 3; i++) {
+      expect(await at.take('a', broken)).toBeNull()
+      at.giveBack('a')
+      at.tidy(100, 180)
+    }
     expect(broken).toHaveBeenCalledTimes(1)
+    at.tidy(100, 180)
+    expect(await at.take('a', broken)).toBeNull()
+    expect(broken).toHaveBeenCalledTimes(2)
     expect(freed).toEqual([])
-    // (until all is read anew)
+    // (or until all is read anew)
+    at.giveBack('a')
     at.clear()
     await at.take('a', broken)
-    expect(broken).toHaveBeenCalledTimes(2)
+    expect(broken).toHaveBeenCalledTimes(3)
+  })
+
+  it('a broken file somebody waits for is left alone, and all of them are counted', async () => {
+    const { at, load } = shelf()
+    const broken = vi.fn(() => Promise.resolve(null))
+    await Promise.all([at.take('a', broken), at.take('a', broken)])
+    at.giveBack('a')
+    at.tidy(999, 180)
+    expect(await at.take('a', load)).toBeNull()
+    at.giveBack('a')
+    at.giveBack('a')
+    at.tidy(181, 180)
+    expect(await at.take('a', load)).toBe('file 1')
+    expect(broken).toHaveBeenCalledTimes(1)
+  })
+
+  it('one that turns out broken after everybody left is tried again in its time', async () => {
+    const { at, arrive, load, slow } = shelf()
+    void at.take('a', slow)
+    at.giveBack('a')
+    at.tidy(999, 180)
+    arrive[0]!(null)
+    await settle()
+    at.tidy(100, 180)
+    expect(await at.take('a', load)).toBeNull()
+    at.giveBack('a')
+    at.tidy(181, 180)
+    expect(await at.take('a', load)).toBe('file 1')
   })
 
   it('cleared, it frees everything once, and what was on its way as it comes', async () => {
@@ -146,8 +179,8 @@ describe('characters and their files', () => {
     const files: string[] = []
     const freed: string[] = []
     const arrive: Array<() => void> = []
-    const load = async (id: string, file?: string) => {
-      const name = `${file ?? id} ${files.length + 1}`
+    const load = async (id: string, light: boolean) => {
+      const name = `${id}${light ? '_light' : ''} ${files.length + 1}`
       files.push(name)
       if (slow) await new Promise<void>((done) => arrive.push(done))
       const map = new Texture()

@@ -53,7 +53,7 @@ const HEADS = ['spine005', 'mixamorigHead', 'Head']
  * The file loads asynchronously; the view is an empty group until it is ready.
  */
 export class SkinnedLibrary {
-  /** By character, and `character|file` for its lighter one. */
+  /** By character, and `character|light` for its lighter look. */
   private readonly templates = new Shelf<Template>(disposeTemplate)
   /** By file. They stay: they are small beside the bodies, and others borrow them. */
   private motions = new Map<string, Promise<Motion | null>>()
@@ -131,12 +131,13 @@ export class SkinnedLibrary {
 
   /** Put the character into its view once its file is there. */
   private fill(id: string, group: Group, anim: Anim, part?: (slot: string) => Object3D | undefined): void {
-    const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
-    const key = lighter ? `${id}|${lighter}` : id
+    // (settled here for the whole of the load: the graphics may be turned while the file is on its way)
+    const light = this.light
+    const key = light ? `${id}|light` : id
     const epoch = this.epoch
     // (what was taken before the models were dropped went with them: the new file of that name has users of its own)
     anim.letGo = () => void (epoch === this.epoch && this.templates.giveBack(key))
-    const coming = this.templates.take(key, () => this.load(id, lighter))
+    const coming = this.templates.take(key, () => this.load(id, light))
     void coming.then((t) => {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
@@ -213,7 +214,13 @@ export class SkinnedLibrary {
   private motion(id: string, file?: string): Promise<Motion | null> {
     const key = file ?? id
     let p = this.motions.get(key)
-    if (!p) this.motions.set(key, (p = this.loadMotion(id, key)))
+    if (!p) {
+      const coming = (p = this.loadMotion(id, key))
+      this.motions.set(key, coming)
+      // (one that could not be read is read again with the next body that wants it)
+      const forget = () => void (this.motions.get(key) === coming && this.motions.delete(key))
+      coming.then((motion) => motion ?? forget(), forget)
+    }
     return p
   }
 
@@ -246,9 +253,10 @@ export class SkinnedLibrary {
     return { root, clips }
   }
 
-  /** The character `id`, from the file of model `file` (its lighter one) or its own. */
-  private async load(id: string, file?: string): Promise<Template | null> {
+  /** The character `id`; `light`: its lighter look, from the lighter file if it has one. */
+  private async load(id: string, light: boolean): Promise<Template | null> {
     const def = this.models.get(id)
+    const file = light ? def?.skinned?.light : undefined
     try {
       const url = file ? this.models.get(file)?.url : def?.url
       if (!def?.skinned || !url) throw new Error(`needs \`skinned\` and a .glb \`url\`${file ? ` (of "${file}")` : ''}`)
@@ -265,7 +273,7 @@ export class SkinnedLibrary {
         const m = o as Mesh
         if (!m.isMesh) return
         const src = m.material as MeshStandardMaterial
-        setKinds(m.geometry, src.map, k.surfaces, this.light)
+        setKinds(m.geometry, src.map, k.surfaces, light)
         const coat: Coat = { make: (face, fur) => skinSurface(this.uniforms, src, face, fur), fur: null }
         // (this one keeps the pictures for all of them, and frees them with the template)
         m.material = coat.make(plain)
@@ -320,7 +328,7 @@ export class SkinnedLibrary {
       const soft = addSoftBones(scene, k.soft ?? [])
       const fists = addFists(scene, scale)
       // (fur after them: it hangs on the same bones as the ears and the tail it grows on)
-      if (!this.light)
+      if (!light)
         scene.traverse((o) => {
           const coat = coats.get((o as Mesh).material)
           if (coat) coat.fur = furGeometry((o as Mesh).geometry)
