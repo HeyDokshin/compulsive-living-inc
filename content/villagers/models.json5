@@ -1,86 +1,167 @@
-// Plush SDF villager species heads, bodies, paws, wings, talons, tails, quills, held props, and houses.
+// The neighbours, what they carry, their houses.
 [
   // Skinned residents (content/villagers/models/*.glb, made by tools/models/rig_fit.py): they play the player's clips.
   { id: 'villagers:bublik', skinned: {
-    eyes: { left: [0.122, 1.339], right: [-0.123, 1.339], size: [0.034, 0.037], front: 0.05, color: '#1c1210', lid: '#4a403a', drawn: true },
-    mouth: { at: [0, 1.152], wide: 0.06 },
+    eyes: { left: [0.122, 1.339], right: [-0.123, 1.339], size: [0.034, 0.037], front: 0.05, color: '#1c1210', drawn: true },
+    mouth: { at: [0, 1.153], wide: 0.078, drawn: true, color: '#3a2b27', cat: 0.5 },
+    // where the head comes off, by tools/models/neck_ring.mjs, and whose this body takes
+    // (its front as the tool finds it with the dark throat over the shirt taken for fur, down to 1.04: that is the head's)
+    neck: { z: -0.036, ring: [
+      [0.19, 1.075, 9], [0.194, 1.077, 9], [0.171, 1.073, 10], [0.15, 1.07, 15], [0.16, 1.082, 22], [0.196, 1.105, 26], [0.239, 1.13, 18], [0.255, 1.146, 13],
+      [0.268, 1.168, -6], [0.274, 1.185, -7], [0.272, 1.188, 13], [0.264, 1.181, 22], [0.259, 1.175, 13], [0.259, 1.174, 3], [0.262, 1.174, 4], [0.266, 1.172, 7],
+      [0.265, 1.163, 10], [0.25, 1.146, 15], [0.232, 1.131, 20], [0.203, 1.113, 18], [0.18, 1.098, 8], [0.163, 1.085, 2], [0.156, 1.074, 3], [0.167, 1.071, 7],
+    ] },
+    heads: ['villagers:gvozdik', 'villagers:iriska', 'villagers:khlyastik', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
-      { color: '#393e2c', is: 'cloth', from: 0.25, to: 1.2 }, { color: '#474537', is: 'cloth', from: 0.3, to: 1.2 }, { color: '#2f301f', is: 'cloth', to: 0.6 },
-      { color: '#e1d3ca', is: 'fur', from: 1.05 }, { color: '#3a302c', is: 'fur', from: 1.12 }, { color: '#645b57', is: 'fur' },
-      { color: '#bcaea0', is: 'fur', from: 1.05 }, { color: '#b8842f', is: 'wool', from: 0.5, to: 1.12 }, { color: '#b58f4f', is: 'metal', from: 1.25, to: 1.45 },
-      { color: '#2a1c18', is: 'gloss', from: 1.17, to: 1.29 },
+      { color: '#f0e6de', is: 'fur', from: 1.32, within: 0.12, dye: 'h' }, { color: '#fffaf6', is: 'fur', from: 1.32, within: 0.17, dye: 'h' }, { color: '#e1d3ca', is: 'fur', from: 1.42, within: 0.17, dye: 'h' }, { color: '#8f8480', is: 'fur', from: 1.32, within: 0.14, dye: 'a' }, { color: '#645b57', is: 'fur', from: 1.32, within: 0.14, dye: 'a' }, { color: '#3a302c', is: 'fur', from: 1.12, dye: 'd' }, { color: '#e1d3ca', is: 'fur', from: 1.05, dye: 'S' }, { color: '#645b57', is: 'fur', dye: 's' }, { color: '#b8842f', is: 'wool', from: 0.5, to: 1.12, dye: 't' },
+      { color: '#564124', is: 'wool', from: 0.5, to: 1.06, within: 0.2, front: 0.1, dye: 't' }, { color: '#404134', is: 'wool', from: 0.5, to: 1.06, within: 0.2, front: 0.1, dye: 'u' },
+      { color: '#615a4f', is: 'wool', from: 0.5, to: 1.06, within: 0.2, front: 0.1, dye: 'u' }, { color: '#393e2c', is: 'cloth', from: 0.25, to: 1.2, dye: 'u' }, { color: '#2f301f', is: 'cloth', from: 0.12, to: 0.6, dye: 'p' },
+      { color: '#686055', is: 'cloth', from: 0.12, to: 1.12, within: 0.72, dye: 'u' }, { color: '#593f31', is: 'leather', to: 0.12, dye: 'o' }, { color: '#b58f4f', is: 'metal', from: 1.25, to: 1.45, within: 0.26 },
+      { color: '#2a1c18', is: 'gloss', from: 1.17, to: 1.29, within: 0.085, front: 0.3 }, { color: '#382a23', is: 'gloss', from: 1.17, to: 1.29, within: 0.085, front: 0.3 },
+      { color: '#463530', is: 'gloss', from: 1.17, to: 1.29, within: 0.085, front: 0.3 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.064, -0.065], scale: [0.127, 0.112, 0.13] }, height: 1.45, wide: { side: 0.49, front: 0.32 }, light: 'villagers:bublik_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.064, -0.065], scale: [0.127, 0.112, 0.13] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.51, -0.06], scale: [0.09, 0.08, 0.077], turn: [-6, 0, 0] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.064, -0.065], scale: [0.127, 0.112, 0.13], turn: [10, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.864, -0.065], scale: [0.1, 0.1, 0.13] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.495, -0.14], scale: [0.064, 0.064, 0.064] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.064, -0.079], scale: [0.127, 0.112, 0.126] },
+    ],
+    height: 1.45, wide: { side: 0.49, front: 0.32 }, light: 'villagers:bublik_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' }, gait: { roll: 3, shift: 0.025 },
       soft: [
-        { bone: 'spine005', from: [0.27, 1.5, -0.07], to: [0.3, 1.64, -0.07], size: [0.1, 0.1, 0.08], mirror: true, freq: 5, most: 8 },
+        { bone: 'spine005', from: [0.27, 1.5, -0.07], to: [0.3, 1.64, -0.07], size: [0.1, 0.1, 0.08], mirror: true, freq: 5, most: 8, twitch: { deg: 6, every: 11 } },
         { bone: 'spine001', from: [0, 0.75, -0.27], to: [0, 0.32, -0.33], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
     },
   },
   { id: 'villagers:gvozdik', skinned: {
-    eyes: { left: [0.156, 1.569], right: [-0.156, 1.569], size: [0.039, 0.039], front: 0.1, color: '#16120f', lid: '#a85a22', spark: 0.6 },
-    mouth: { at: [0, 1.369], wide: 0.064 },
+    eyes: { left: [0.156, 1.57], right: [-0.156, 1.57], size: [0.037, 0.039], front: 0.1, color: '#16120f', iris: '#737a82', pupil: 0.56, drawn: true, brow: { over: 0.125, high: 0.065 } },
+    mouth: { at: [0, 1.38], wide: 0.082, drawn: true, color: '#4a2314', cat: 0.8 },
+    neck: { z: -0.048, lining: 0.04, ring: [
+      [0.181, 1.201, 6], [0.179, 1.196, 13], [0.188, 1.198, 18], [0.217, 1.209, 16], [0.252, 1.222, 18], [0.274, 1.239, 22], [0.286, 1.255, 15], [0.291, 1.266, 4],
+      [0.286, 1.269, 0], [0.272, 1.267, 0], [0.253, 1.266, 0], [0.233, 1.269, 0], [0.223, 1.274, 0], [0.227, 1.277, 0], [0.242, 1.276, -1], [0.26, 1.274, -3],
+      [0.275, 1.273, -2], [0.284, 1.268, 13], [0.288, 1.255, 36], [0.284, 1.235, 47], [0.268, 1.221, 38], [0.244, 1.215, 24], [0.216, 1.212, 17], [0.193, 1.207, 10],
+    ] },
+    heads: ['villagers:bublik', 'villagers:iriska', 'villagers:khlyastik', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
-      { color: '#ba6428', is: 'fur' }, { color: '#ac581f', is: 'fur' }, { color: '#dfc4a7', is: 'fur', from: 1.2 },
-      { color: '#21384c', is: 'cloth', to: 1.12 }, { color: '#5e6c78', is: 'cloth', to: 1.12 }, { color: '#652910', is: 'cloth', from: 0.8, to: 1.27 },
-      { color: '#a17861', is: 'cloth', from: 0.8, to: 1.27 }, { color: '#e8dcc8', is: 'cloth', from: 0.8, to: 1.25 }, { color: '#361b0f', is: 'leather', to: 0.2 },
+      { color: '#ba6428', is: 'fur', dye: 's' }, { color: '#ac581f', is: 'fur', dye: 's' }, { color: '#dfc4a7', is: 'fur', from: 1.2, dye: 'S' },
+      { color: '#21384c', is: 'cloth', from: 0.4, to: 1.12, front: 0.05, dye: 'u' }, { color: '#5e6c78', is: 'cloth', from: 0.4, to: 1.12, front: 0.05, dye: 'u' },
+      { color: '#21384c', is: 'cloth', to: 1.12, dye: 'p' }, { color: '#5e6c78', is: 'cloth', to: 1.12, dye: 'p' }, { color: '#652910', is: 'cloth', from: 0.8, to: 1.27, dye: 't' },
+      { color: '#a17861', is: 'cloth', from: 0.8, to: 1.27, dye: 't' }, { color: '#e8dcc8', is: 'cloth', from: 0.8, to: 1.25 }, { color: '#361b0f', is: 'leather', to: 0.2, dye: 'o' },
       { color: '#18181a', is: 'gloss', from: 1.42, to: 1.56 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.205, 0], scale: [0.145, 0.112, 0.139] }, height: 1.52, wide: { side: 0.49, front: 0.30 }, light: 'villagers:gvozdik_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.205, 0], scale: [0.145, 0.112, 0.139] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.715, -0.05], scale: [0.113, 0.102, 0.092], turn: [-9, 0, 0] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.57, 0.261], scale: [0.078, 0.078, 0.078] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.205, 0], scale: [0.145, 0.112, 0.139], turn: [10, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 1.005, -0.007], scale: [0.115, 0.1, 0.15] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.73, -0.03], scale: [0.082, 0.082, 0.082] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.205, 0], scale: [0.145, 0.112, 0.139] },
+    ],
+    height: 1.52, wide: { side: 0.49, front: 0.30 }, light: 'villagers:gvozdik_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' }, gait: { roll: 4, shift: 0.035 },
       soft: [
-        { bone: 'spine005', from: [0.27, 1.7, -0.04], to: [0.34, 1.93, -0.04], size: [0.13, 0.1, 0.09], mirror: true, freq: 4.5, most: 9 },
+        { bone: 'spine005', from: [0.27, 1.7, -0.04], to: [0.34, 1.93, -0.04], size: [0.13, 0.1, 0.09], mirror: true, freq: 4.5, most: 9, twitch: { deg: 6, every: 14 } },
         { bone: 'spine001', from: [0, 0.75, 0.24], to: [0, 0.4, 0.27], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
     },
   },
   { id: 'villagers:iriska', skinned: {
       arms: [15, 7],
-    eyes: { left: [0.139, 1.416], right: [-0.143, 1.416], size: [0.036, 0.039], front: 0.1, color: '#191210', lid: '#ee8735', drawn: true },
-    mouth: { at: [0, 1.254], wide: 0.062 },
+    eyes: { left: [0.139, 1.416], right: [-0.143, 1.416], size: [0.036, 0.039], front: 0.1, color: '#191210', drawn: true, brow: { color: '#7a3a12' } },
+    mouth: { at: [0, 1.253], wide: 0.072, drawn: true, color: '#1d1310', cat: 0.8 },
+    neck: { z: 0.075, lining: 0.037, ring: [
+      [0.252, 1.169, -6], [0.251, 1.173, -15], [0.248, 1.178, -26], [0.25, 1.18, -26], [0.256, 1.177, -14], [0.26, 1.176, -2], [0.262, 1.177, 1], [0.264, 1.178, 0],
+      [0.265, 1.181, -2], [0.261, 1.188, -9], [0.254, 1.191, -6], [0.248, 1.182, 15], [0.248, 1.173, 23], [0.254, 1.176, 8], [0.262, 1.185, -7], [0.267, 1.19, -16],
+      [0.267, 1.19, -18], [0.264, 1.185, -4], [0.258, 1.178, 14], [0.25, 1.173, 17], [0.242, 1.172, 9], [0.24, 1.174, 1], [0.244, 1.172, -2], [0.249, 1.169, -2],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:khlyastik', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
-      { color: '#e98231', is: 'fur' }, { color: '#f7e8d7', is: 'fur', to: 0.98 }, { color: '#f7e8d7', is: 'fur', from: 1.17 },
-      { color: '#3a1a0b', is: 'fur' }, { color: '#152038', is: 'cloth', from: 1.55 }, { color: '#0a0a0c', is: 'gloss', from: 1.54, to: 1.68 },
-      { color: '#0a0a0c', is: 'gloss', from: 1.26, to: 1.38 }, { color: '#d8a63a', is: 'metal', from: 1.6, to: 1.8 }, { color: '#98251d', is: 'wool', from: 0.7, to: 1.2 },
-      { color: '#efdcc0', is: 'wool', from: 0.7, to: 1.17 }, { color: '#5e3f25', is: 'leather', from: 0.2, to: 1.1 },
+      { color: '#f7e8d7', is: 'fur', from: 1.17, dye: 'S' }, { color: '#e98231', is: 'fur', dye: 's' }, { color: '#3a1a0b', is: 'fur', dye: 'd' }, { color: '#f7e8d7', is: 'fur', to: 0.98, dye: 'S' },
+      { color: '#e98235', is: 'wool', from: 1, to: 1.17, within: 0.32, dye: 's' }, { color: '#98251d', is: 'wool', from: 0.7, to: 1.2, within: 0.32, dye: 't' },
+      { color: '#efdcc0', is: 'wool', from: 0.7, to: 1.17, within: 0.32 }, { color: '#152038', is: 'cloth', from: 1.55, dye: 'a' }, { color: '#5e3f25', is: 'leather', from: 0.72, to: 1.1, within: 0.36, dye: 'u' },
+      { color: '#5e3f25', is: 'leather', from: 0.25, to: 0.72, within: 0.56, dye: 'u' }, { color: '#d8a63a', is: 'metal', from: 1.6, to: 1.8, within: 0.24, front: 0 },
+      { color: '#0a0a0c', is: 'gloss', from: 1.54, to: 1.68 }, { color: '#0a0a0c', is: 'gloss', from: 1.26, to: 1.38, front: 0.2 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.096, 0.064], scale: [0.12, 0.112, 0.124], own: true }, height: 1.55, wide: { side: 0.46, front: 0.41 }, light: 'villagers:iriska_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.096, 0.064], scale: [0.12, 0.112, 0.124], own: true },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.416, 0.37], scale: [0.0705, 0.0705, 0.0705] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.56, -0.01], scale: [0.076, 0.076, 0.076] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.096, 0.077], scale: [0.12, 0.112, 0.128] },
+    ],
+    height: 1.55, wide: { side: 0.46, front: 0.41 }, light: 'villagers:iriska_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
       soft: [
-        { bone: 'spine005', from: [0.33, 1.52, -0.01], to: [0.365, 1.87, -0.01], size: [0.06, 0.1, 0.09], mirror: true, freq: 3.6, most: 12 },
-        { bone: 'spine', from: [0, 0.42, -0.25], to: [-0.55, 0.2, -0.38], size: [0.2, 0.28, 0.2], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
+        { bone: 'spine005', from: [0.33, 1.52, -0.01], to: [0.365, 1.87, -0.01], size: [0.06, 0.1, 0.09], mirror: true, freq: 3.6, most: 12, twitch: { deg: 9, every: 7 } },
+        { bone: 'spine', from: [0, 0.42, -0.25], to: [-0.55, 0.2, -0.38], size: [0.2, 0.28, 0.2], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22, wag: { deg: 15, freq: 1.8 } },
         { bone: 'spine001', from: [-0.34, 0.68, 0.3], to: [-0.34, 0.28, 0.32], size: [0.23, 0.05, 0.19], ramp: 0.25, freq: 1.9, damp: 0.3, most: 9 },
         { bone: 'spine003', from: [0.18, 1.02, 0.27], to: [0.19, 0.73, 0.36], size: [0.1, 0.05, 0.05], freq: 2.2, damp: 0.3, most: 24 },
       ],
     },
   },
   { id: 'villagers:khlyastik', skinned: {
-    eyes: { left: [0.138, 1.44], right: [-0.141, 1.44], size: [0.05, 0.052], front: 0.05, color: '#0c0807', lid: '#2a211c', spark: 0.9 },
-    mouth: { at: [0, 1.267], wide: 0.062 },
+    eyes: { left: [0.138, 1.44], right: [-0.139, 1.44], size: [0.042, 0.044], front: 0.05, color: '#0c0807', iris: '#544b45', pupil: 0.62, drawn: true },
+    mouth: { at: [0, 1.266], wide: 0.085, drawn: true, color: '#1e1714', cat: 0.7 },
+    neck: { z: -0.013, ring: [
+      [0.14, 1.151, 17], [0.142, 1.153, 17], [0.15, 1.159, 18], [0.166, 1.167, 15], [0.183, 1.172, 11], [0.195, 1.175, 9], [0.198, 1.177, 8], [0.199, 1.177, 5],
+      [0.199, 1.176, 1], [0.196, 1.173, 0], [0.191, 1.17, 0], [0.188, 1.166, 0], [0.186, 1.167, 0], [0.187, 1.171, 0], [0.19, 1.175, 2], [0.195, 1.176, 6],
+      [0.203, 1.177, 9], [0.212, 1.18, 6], [0.214, 1.185, -2], [0.207, 1.187, -6], [0.197, 1.186, -4], [0.181, 1.178, 6], [0.16, 1.164, 17], [0.145, 1.153, 19],
+    ] },
+    heads: ['villagers:gvozdik', 'villagers:iriska', 'villagers:klever', 'villagers:zefirka'],
     surfaces: [
-      { color: '#767069', is: 'fur' }, { color: '#545658', is: 'fur' }, { color: '#989087', is: 'fur' },
-      { color: '#e1d7cb', is: 'fur', from: 1.15 }, { color: '#252220', is: 'fur', from: 1.25 }, { color: '#2b3a4b', is: 'cloth', to: 1.15 },
-      { color: '#2b3a4b', is: 'cloth', from: 1.62 }, { color: '#c9b69f', is: 'cloth', from: 0.8, to: 1.2 }, { color: '#b6946c', is: 'cloth', from: 0.8, to: 1.2 },
-      { color: '#9d6c48', is: 'cloth', from: 0.85, to: 1.2 }, { color: '#a8504c', is: 'cloth', from: 0.95, to: 1.2 }, { color: '#47372b', is: 'leather', to: 0.35 },
-      { color: '#151312', is: 'gloss', from: 1.29, to: 1.4 },
+      { color: '#e1d7cb', is: 'fur', from: 1.15 }, { color: '#6a645e', is: 'fur', from: 1.15 }, { color: '#767069', is: 'fur', from: 0.8, to: 1.1 }, { color: '#545658', is: 'fur', to: 0.5 },
+      { color: '#989087', is: 'fur', to: 0.5 }, { color: '#252220', is: 'fur', to: 0.5 }, { color: '#2b3a4b', is: 'cloth', from: 1.62, within: 0.26 },
+      { color: '#616569', is: 'cloth', from: 1.62, within: 0.26 }, { color: '#a8504c', is: 'cloth', from: 0.95, to: 1.2 }, { color: '#c9b69f', is: 'cloth', from: 0.7, to: 1.15, within: 0.58 },
+      { color: '#b6946c', is: 'cloth', from: 0.7, to: 1.15, within: 0.58 }, { color: '#9d6c48', is: 'cloth', from: 0.7, to: 1.15, within: 0.58 },
+      { color: '#685d55', is: 'cloth', from: 0.7, to: 1.15, within: 0.58 }, { color: '#887867', is: 'cloth', from: 0.7, to: 1.15, within: 0.58 },
+      { color: '#9e968d', is: 'cloth', from: 0.17, to: 0.5, within: 0.36, front: 0.02 }, { color: '#6d6c69', is: 'cloth', from: 0.17, to: 0.5, within: 0.36, front: 0.02 },
+      { color: '#2b3a4b', is: 'cloth', from: 0.155, to: 1.15, within: 0.58 }, { color: '#8a7e70', is: 'cloth', from: 0.155, to: 0.5, within: 0.36, front: -0.2 },
+      { color: '#3e4a57', is: 'cloth', from: 0.155, to: 0.5, within: 0.36, front: -0.2 }, { color: '#443124', is: 'cloth', from: 0.155, to: 0.5, within: 0.36, front: -0.2 },
+      { color: '#47372b', is: 'leather', to: 0.15, within: 0.36, front: -0.2 }, { color: '#655140', is: 'leather', to: 0.15, within: 0.36, front: -0.2 },
+      { color: '#151312', is: 'gloss', from: 1.29, to: 1.39, within: 0.05, front: 0.3 }, { color: '#2a2620', is: 'gloss', from: 1.29, to: 1.39, within: 0.05, front: 0.3 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.103, 0.018], scale: [0.121, 0.112, 0.116] }, height: 1.42, wide: { side: 0.43, front: 0.29 }, light: 'villagers:khlyastik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.103, 0.018], scale: [0.121, 0.112, 0.116] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.44, 0.221], scale: [0.069, 0.069, 0.069] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.903, 0.036], scale: [0.1, 0.1, 0.128] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.53, 0.02], scale: [0.077, 0.077, 0.077] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.103, 0.024], scale: [0.121, 0.112, 0.118] },
+    ],
+    height: 1.42, wide: { side: 0.43, front: 0.29 }, light: 'villagers:khlyastik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 2.5, shift: 0.02 },
       soft: [
-        { bone: 'spine005', from: [0.27, 1.5, -0.02], to: [0.36, 1.75, -0.02], size: [0.09, 0.1, 0.09], mirror: true, freq: 3.6, most: 14 },
-        { bone: 'spine', from: [0.12, 0.4, -0.26], to: [0.62, 0.13, -0.26], size: [0.18, 0.18, 0.18], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
+        { bone: 'spine005', from: [0.27, 1.5, -0.02], to: [0.36, 1.75, -0.02], size: [0.09, 0.1, 0.09], mirror: true, freq: 3.6, most: 14, twitch: { deg: 10, every: 8 } },
+        { bone: 'spine', from: [0.12, 0.4, -0.26], to: [0.62, 0.13, -0.26], size: [0.18, 0.18, 0.18], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22, wag: { deg: 14, freq: 1.8 } },
       ],
     },
   },
   { id: 'villagers:klever', skinned: {
-    eyes: { left: [0.135, 1.478], right: [-0.134, 1.478], size: [0.04, 0.04], front: 0.05, color: '#0e0c0a', lid: '#c09a78', spark: 0.8 },
-    mouth: { at: [0, 1.318], wide: 0.06 },
+    eyes: { left: [0.135, 1.478], right: [-0.134, 1.478], size: [0.038, 0.041], front: 0.05, color: '#17100c', iris: '#6e4021', pupil: 0.66, lashes: 2, drawn: true, brow: { over: 0.1, color: '#5f4232' } },
+    mouth: { at: [0, 1.322], wide: 0.06, drawn: true, color: '#3f2a22', cat: 0.8 },
+    neck: { z: 0.009, ring: [
+      [0.137, 1.265, -9], [0.127, 1.266, -7], [0.111, 1.266, -3], [0.097, 1.265, -1], [0.093, 1.266, 0], [0.097, 1.265, -1], [0.111, 1.264, -4], [0.129, 1.261, -3],
+      [0.142, 1.259, 11], [0.144, 1.261, 29], [0.142, 1.266, 33], [0.141, 1.268, 21], [0.141, 1.267, 17], [0.14, 1.264, 27], [0.139, 1.263, 35], [0.137, 1.266, 29],
+      [0.133, 1.268, 15], [0.126, 1.269, 5], [0.116, 1.271, 1], [0.106, 1.273, 0], [0.105, 1.272, 0], [0.112, 1.27, -1], [0.124, 1.267, -3], [0.135, 1.265, -7],
+    ] },
+    heads: ['villagers:gvozdik', 'villagers:iriska', 'villagers:khlyastik', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
-      { color: '#916c4d', is: 'fur' }, { color: '#a9876a', is: 'fur' }, { color: '#c0a287', is: 'fur' },
-      { color: '#efe2d2', is: 'fur', from: 1.3 }, { color: '#414630', is: 'cloth', from: 0.3, to: 1.22 }, { color: '#4f523c', is: 'cloth', from: 0.3, to: 1.22 },
-      { color: '#e9d8c1', is: 'wool', from: 0.7, to: 1.27 }, { color: '#753c1d', is: 'cloth', from: 0.18, to: 0.75 }, { color: '#844f2f', is: 'cloth', from: 0.18, to: 0.75 },
-      { color: '#422f1f', is: 'leather', to: 0.22 }, { color: '#241c1a', is: 'gloss', from: 1.34, to: 1.43 },
+      { color: '#efe2d2', is: 'fur', from: 1.3, dye: 'S' }, { color: '#a9876a', is: 'fur', from: 0.8, dye: 's' }, { color: '#e9d8c1', is: 'wool', from: 0.7, to: 1.27, within: 0.68, dye: 't' },
+      { color: '#afa68f', is: 'wool', from: 0.7, to: 1.27, within: 0.68, dye: 't' }, { color: '#e9d8c1', is: 'wool', from: 0.14, to: 0.22, dye: 't' }, { color: '#8f8872', is: 'cloth', from: 0.45, to: 1.2, within: 0.37, dye: 'u' },
+      { color: '#414630', is: 'cloth', from: 0.3, to: 1.22, within: 0.37, dye: 'u' }, { color: '#4f523c', is: 'cloth', from: 0.3, to: 1.22, within: 0.37, dye: 'u' },
+      { color: '#753c1d', is: 'cloth', from: 0.21, to: 0.75, within: 0.37, dye: 'p' }, { color: '#844f2f', is: 'cloth', from: 0.21, to: 0.75, within: 0.37, dye: 'p' },
+      { color: '#a38971', is: 'leather', from: 1.7, within: 0.28 }, { color: '#473828', is: 'leather', from: 0.8, to: 1.15 }, { color: '#422f1f', is: 'leather', to: 0.15, dye: 'o' },
+      { color: '#241c1a', is: 'gloss', from: 1.34, to: 1.43, within: 0.07, front: 0.2 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.212, 0], scale: [0.115, 0.112, 0.103] }, height: 1.5, wide: { side: 0.36, front: 0.24 }, light: 'villagers:klever_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.212, 0], scale: [0.115, 0.112, 0.103] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.478, 0.172], scale: [0.06, 0.064, 0.055] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.212, 0], scale: [0.115, 0.112, 0.103], turn: [10, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 1.012, -0.001], scale: [0.1, 0.1, 0.115] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.56, -0.02], scale: [0.056, 0.056, 0.056] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.212, -0.015], scale: [0.115, 0.112, 0.099] },
+    ],
+    height: 1.5, wide: { side: 0.36, front: 0.24 }, light: 'villagers:klever_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' }, gait: { bounce: 0.03 },
       soft: [
-        { bone: 'spine005', from: [0.21, 1.6, -0.02], to: [0.45, 1.76, -0.02], size: [0.1, 0.11, 0.1], mirror: true, freq: 3.6, most: 18 },
+        { bone: 'spine005', from: [0.21, 1.6, -0.02], to: [0.45, 1.76, -0.02], size: [0.1, 0.11, 0.1], mirror: true, freq: 3.6, most: 18, twitch: { deg: 14, every: 6 } },
         { bone: 'spine001', from: [0, 0.9, 0.2], to: [0, 0.54, 0.24], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
         { bone: 'spine001', from: [0, 0.95, -0.17], to: [0, 0.57, -0.27], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
@@ -88,15 +169,30 @@
   },
   { id: 'villagers:klyaksa', skinned: {
       arms: [20, 10],
-    eyes: { left: [0.169, 1.526], right: [-0.172, 1.526], size: [0.04, 0.049], front: 0.1, color: '#111111', lid: '#fdbd22', spark: 0.7 },
-    mouth: { at: [0, 1.343], wide: 0.075 },
+    eyes: { left: [0.169, 1.527], right: [-0.17, 1.527], size: [0.039, 0.048], front: 0.1, color: '#1d100c', lashes: 3, drawn: true },
+    mouth: { at: [0, 1.343], wide: 0.075, color: '#5a1804', bends: { wide: 0.18, by: 0.026 } },
+    neck: { z: -0.042, ring: [
+      [0.229, 1.186, 13], [0.219, 1.188, 11], [0.227, 1.194, 10], [0.245, 1.2, 18], [0.259, 1.207, 29], [0.264, 1.22, 29], [0.266, 1.242, 16], [0.269, 1.266, 2],
+      [0.268, 1.283, -8], [0.263, 1.292, -13], [0.262, 1.295, -9], [0.261, 1.296, -2], [0.261, 1.298, 0], [0.263, 1.299, 0], [0.267, 1.297, 2], [0.27, 1.292, 6],
+      [0.273, 1.287, 7], [0.273, 1.286, -5], [0.268, 1.277, -20], [0.264, 1.25, -16], [0.263, 1.219, 5], [0.26, 1.203, 15], [0.256, 1.196, 11], [0.245, 1.19, 10],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:iriska', 'villagers:khlyastik', 'villagers:klever', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
-      { color: '#fcbc21', is: 'fur' }, { color: '#e85e06', is: 'gloss', from: 1.2 }, { color: '#e85e06', is: 'leather', to: 0.3 },
-      { color: '#0e2243', is: 'wool', from: 1.5 }, { color: '#6d3c21', is: 'leather', from: 0.4, to: 1.12 }, { color: '#5f2f16', is: 'leather', from: 0.4, to: 1.12 },
-      { color: '#7a492f', is: 'leather', from: 0.4, to: 1.12 }, { color: '#175f69', is: 'wool', from: 1, to: 1.3 }, { color: '#0b525c', is: 'wool', from: 1, to: 1.3 },
-      { color: '#ae9972', is: 'wool', from: 0.4, to: 1.1 },
+      { color: '#342e22', is: 'fur', from: 1.2 }, { color: '#fcbc21', is: 'fur', dye: 's' }, { color: '#0e2243', is: 'wool', from: 1.5, dye: 'a' }, { color: '#0b525c', is: 'wool', from: 1, to: 1.3, dye: 't' },
+      { color: '#ae9972', is: 'wool', from: 0.4, to: 1.1, within: 0.25 }, { color: '#6d3c21', is: 'leather', from: 0.42, to: 1.12, within: 0.68, dye: 'u' },
+      { color: '#5f2f16', is: 'leather', from: 0.42, to: 1.12, within: 0.68, dye: 'u' }, { color: '#7a492f', is: 'leather', from: 0.42, to: 1.12, within: 0.68, dye: 'u' },
+      { color: '#edaf2d', is: 'leather', from: 0.42, to: 1.12, within: 0.68, dye: 's' }, { color: '#195b5f', is: 'leather', from: 0.42, to: 1.12, within: 0.68, dye: 't' }, { color: '#e85e06', is: 'leather', to: 0.3, dye: 'o' },
+      { color: '#fcb91e', is: 'leather', to: 0.26, dye: 'o' }, { color: '#161411', is: 'gloss', from: 1.46, to: 1.59, within: 0.23, front: 0.15 },
+      { color: '#e85e06', is: 'gloss', from: 1.2, to: 1.52, front: 0.2 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.118, -0.045], scale: [0.132, 0.112, 0.136] }, height: 1.4, wide: { side: 0.43, front: 0.32 }, light: 'villagers:klyaksa_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.118, -0.045], scale: [0.132, 0.112, 0.136] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.527, 0.254], scale: [0.076, 0.078, 0.078] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.118, -0.045], scale: [0.132, 0.112, 0.136], turn: [10, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.918, -0.05], scale: [0.11, 0.1, 0.163] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.118, -0.038], scale: [0.132, 0.112, 0.138] },
+    ],
+    height: 1.4, wide: { side: 0.43, front: 0.32 }, light: 'villagers:klyaksa_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' }, gait: { roll: 6, shift: 0.05 },
       soft: [
         { bone: 'spine001', from: [0, 0.85, -0.28], to: [0, 0.46, -0.39], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 8 },
       ],
@@ -104,841 +200,174 @@
   },
   { id: 'villagers:kolyuchka', skinned: {
       arms: [5, 5],
-    eyes: { left: [0.151, 1.296], right: [-0.152, 1.297], size: [0.031, 0.037], front: 0.1, color: '#171310', lid: '#cdb49d', drawn: true },
-    mouth: { at: [0, 1.168], wide: 0.058 },
+    eyes: { left: [0.151, 1.296], right: [-0.152, 1.297], size: [0.031, 0.037], front: 0.1, color: '#171310', drawn: true },
+    mouth: { at: [0, 1.165], wide: 0.07, drawn: true, color: '#3b2c22', cat: 0.3 },
     surfaces: [
-      { color: '#c9b59b', is: 'fur', from: 1, to: 1.6 }, { color: '#ab9884', is: 'fur', from: 1, to: 1.6 }, { color: '#635343', is: 'hair' },
-      { color: '#796958', is: 'hair' }, { color: '#917e6d', is: 'hair' }, { color: '#4e3e2e', is: 'hair' },
-      { color: '#e0d2be', is: 'cloth', from: 1.6 }, { color: '#e6dccb', is: 'cloth', to: 1.02 }, { color: '#87381f', is: 'wool', from: 0.4, to: 1.1 },
-      { color: '#9a4a31', is: 'wool', from: 0.4, to: 1.1 }, { color: '#15110e', is: 'gloss', from: 1.2, to: 1.3 },
+      { color: '#8a7362', is: 'fur', from: 1.35, to: 1.55, within: 0.36, front: 0.1 }, { color: '#736151', is: 'fur', from: 1.35, to: 1.55, within: 0.36, front: 0.1 },
+      { color: '#c9b59b', is: 'fur', from: 1.03, to: 1.6, front: 0.1 }, { color: '#806a59', is: 'fur', from: 1.03, to: 1.6, front: 0.18 },
+      { color: '#5f4f3e', is: 'fur', from: 1.03, to: 1.6, front: 0.18 }, { color: '#a38d78', is: 'fur', from: 1.03, to: 1.6, front: 0.18 },
+      { color: '#977b68', is: 'fur', from: 0.75, to: 1.05, front: -0.12 }, { color: '#c3ae93', is: 'fur', from: 0.2, to: 0.36, front: 0.05 }, { color: '#987d6a', is: 'fur', to: 0.24, front: -0.12 },
+      { color: '#8c725e', is: 'fur', to: 0.24, front: -0.12 }, { color: '#796958', is: 'hair' }, { color: '#917e6d', is: 'hair' }, { color: '#87381f', is: 'wool', from: 0.3, to: 1.1 },
+      { color: '#9a4a31', is: 'wool', from: 0.3, to: 1.1 }, { color: '#e0d2be', is: 'cloth', from: 1.62 }, { color: '#9e7d67', is: 'cloth', from: 0.25, to: 0.95, within: 0.36, front: 0.22 },
+      { color: '#c2b093', is: 'cloth', from: 0.25, to: 0.95, within: 0.36, front: 0.22 }, { color: '#bba788', is: 'cloth', from: 0.25, to: 0.95, within: 0.36, front: 0.22 },
+      { color: '#15110e', is: 'gloss', from: 1.2, to: 1.3, front: 0.3 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.012, -0.056], scale: [0.17, 0.112, 0.189] }, height: 1.42, wide: { side: 0.40, front: 0.36 }, light: 'villagers:kolyuchka_light', clipsFrom: 'player:boy',
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.012, -0.056], scale: [0.17, 0.112, 0.189] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.296, 0.392], scale: [0.0755, 0.0755, 0.0755] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.41, 0.17], scale: [0.072, 0.072, 0.072] },
+    ],
+    height: 1.42, wide: { side: 0.40, front: 0.36 }, light: 'villagers:kolyuchka_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3, shift: 0.02 },
       soft: [
         { bone: 'spine005', from: [0.08, 1.62, 0.03], to: [0.1, 1.85, 0.05], size: [0.27, 0.2, 0.27], ramp: 1, freq: 3, most: 8 },
         { bone: 'spine001', from: [0, 0.6, 0.34], to: [0, 0.25, 0.38], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
+        { bone: 'spine005', from: [0.258, 1.436, 0.182], to: [0.292, 1.444, 0.169], size: [0.116, 0.073, 0.066], mirror: true, freq: 5, most: 7, twitch: { deg: 4, every: 9 } },
       ],
     },
   },
   { id: 'villagers:kuvshinka', skinned: {
       arms: [6, 6],
-    eyes: { left: [0.201, 1.552], right: [-0.202, 1.552], size: [0.058, 0.058], front: 0.05, color: '#100c0a', lid: '#7f9008', spark: 1 },
-    mouth: { at: [0, 1.307], wide: 0.09 },
+    eyes: { left: [0.201, 1.555], right: [-0.201, 1.555], size: [0.055, 0.056], front: 0.05, color: '#120a08', lid: '#7f9008', iris: '#c22a14', pupil: 0.58, drawn: true },
+    mouth: { at: [0, 1.307], wide: 0.12, color: '#3a2410', bends: { wide: 0.22, by: 0.032 } },
     surfaces: [
-      { color: '#5b7308', is: 'skin' }, { color: '#8b900a', is: 'skin' }, { color: '#d8a227', is: 'skin' },
-      { color: '#e8dcc8', is: 'skin', from: 1.1, to: 1.35 }, { color: '#c1a48f', is: 'wool', from: 0.45, to: 1.2 }, { color: '#d8bea6', is: 'wool', from: 0.45, to: 1.12 },
-      { color: '#4b2617', is: 'cloth', to: 0.65 }, { color: '#6c6c75', is: 'cloth', from: 0.6, to: 1.15 }, { color: '#643b22', is: 'leather', to: 0.2 },
+      { color: '#e8dcc8', is: 'skin', from: 1.1, to: 1.35 }, { color: '#d8a227', is: 'skin', from: 0.7 }, { color: '#5b7308', is: 'skin' }, { color: '#8b900a', is: 'skin' },
+      { color: '#d8bea6', is: 'wool', from: 0.45, to: 1.12 }, { color: '#6c6c75', is: 'cloth', from: 0.6, to: 1.15 }, { color: '#4b2617', is: 'cloth', from: 0.25, to: 0.65 },
+      { color: '#643b22', is: 'leather', to: 0.17 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.077, -0.025], scale: [0.13, 0.112, 0.14] }, height: 1.36, wide: { side: 0.53, front: 0.29 }, light: 'villagers:kuvshinka_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.077, -0.025], scale: [0.13, 0.112, 0.14] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.077, -0.025], scale: [0.13, 0.112, 0.14], turn: [10, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.877, -0.023], scale: [0.1, 0.1, 0.151] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.077, -0.022], scale: [0.13, 0.112, 0.141] },
+    ],
+    height: 1.36, wide: { side: 0.53, front: 0.29 }, light: 'villagers:kuvshinka_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { bounce: 0.03 },
       soft: [
         { bone: 'spine001', from: [0, 0.85, -0.25], to: [0, 0.5, -0.31], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 8 },
       ],
     },
   },
   { id: 'villagers:ponchik', skinned: {
-    eyes: { left: [0.164, 1.462], right: [-0.163, 1.462], size: [0.037, 0.042], front: 0.1, color: '#2c1a16', lid: '#77522f', drawn: true },
-    mouth: { at: [0, 1.272], wide: 0.066 },
+    eyes: { left: [0.164, 1.462], right: [-0.163, 1.462], size: [0.037, 0.042], front: 0.1, color: '#2c1a16', drawn: true },
+    mouth: { at: [0, 1.272], wide: 0.08, drawn: true, color: '#5a3a28', cat: 0.8 },
+    neck: { z: 0.015, ring: [
+      [0.242, 1.143, 4], [0.238, 1.144, 8], [0.238, 1.148, 14], [0.241, 1.155, 20], [0.241, 1.164, 25], [0.241, 1.174, 31], [0.247, 1.19, 37], [0.254, 1.206, 42],
+      [0.253, 1.221, 37], [0.246, 1.235, 23], [0.235, 1.241, 15], [0.229, 1.241, 19], [0.233, 1.243, 20], [0.24, 1.248, 8], [0.241, 1.25, -3], [0.239, 1.246, -5],
+      [0.242, 1.235, 8], [0.251, 1.214, 30], [0.257, 1.193, 42], [0.253, 1.177, 39], [0.245, 1.162, 33], [0.237, 1.15, 26], [0.235, 1.144, 17], [0.24, 1.143, 7],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:iriska', 'villagers:khlyastik', 'villagers:klever', 'villagers:klyaksa', 'villagers:zefirka'],
     surfaces: [
-      { color: '#754e34', is: 'fur' }, { color: '#6d482d', is: 'fur' }, { color: '#d1aa88', is: 'fur' },
-      { color: '#243d3c', is: 'wool', from: 0.35, to: 1.25 }, { color: '#2b4544', is: 'wool', from: 0.35, to: 1.25 }, { color: '#f5b242', is: 'wool', from: 1.4 },
+      { color: '#754e34', is: 'fur', dye: 's' }, { color: '#6d482d', is: 'fur', dye: 's' }, { color: '#d1aa88', is: 'fur', dye: 'S' },
+      { color: '#243d3c', is: 'wool', from: 0.35, to: 1.25, dye: 't' }, { color: '#2b4544', is: 'wool', from: 0.35, to: 1.25, dye: 't' }, { color: '#f5b242', is: 'wool', from: 1.4, dye: 'a' },
       { color: '#33201b', is: 'gloss', from: 1.33, to: 1.46 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.043, 0], scale: [0.12, 0.112, 0.122] }, height: 1.45, wide: { side: 0.43, front: 0.30 }, light: 'villagers:ponchik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.043, 0], scale: [0.12, 0.112, 0.122] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.462, 0.341], scale: [0.082, 0.082, 0.082] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.043, 0], scale: [0.12, 0.112, 0.122], turn: [10, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.843, 0.011], scale: [0.11, 0.1, 0.139] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.4, 0.08], scale: [0.078, 0.078, 0.078] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.043, 0.008], scale: [0.12, 0.112, 0.124] },
+    ],
+    height: 1.45, wide: { side: 0.43, front: 0.30 }, light: 'villagers:ponchik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3, shift: 0.03 },
       soft: [
-        { bone: 'spine', from: [0.03, 0.36, -0.24], to: [0.26, 0.06, -0.37], size: [0.16, 0.16, 0.16], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
+        { bone: 'spine', from: [0.03, 0.36, -0.24], to: [0.26, 0.06, -0.37], size: [0.16, 0.16, 0.16], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22, wag: { deg: 14, freq: 2.6 } },
+        { bone: 'spine005', from: [0.38, 1.389, 0.117], to: [0.38, 1.475, 0.056], size: [0.025, 0.133, 0.102], mirror: true, freq: 5, most: 7, twitch: { deg: 4, every: 10 } },
       ],
     },
   },
   { id: 'villagers:pugovka', skinned: {
       arms: [4, 8],
-    eyes: { left: [0.15, 1.522], right: [-0.152, 1.522], size: [0.035, 0.038], front: 0.05, color: '#111111', lid: '#debc9f', drawn: true },
-    mouth: { at: [0, 1.357], wide: 0.058 },
+    eyes: { left: [0.15, 1.522], right: [-0.152, 1.522], size: [0.035, 0.038], front: 0.05, color: '#111111', drawn: true },
+    mouth: { at: [0, 1.359], wide: 0.08, drawn: true, color: '#33241c', cat: 0.8 },
     surfaces: [
-      { color: '#ead9c3', is: 'fur', from: 0.95 }, { color: '#dabea5', is: 'fur', from: 1.2 }, { color: '#dabea5', is: 'fur', to: 0.6 },
-      { color: '#927876', is: 'wool', from: 0.55, to: 1.22 }, { color: '#b09d91', is: 'wool', from: 0.55, to: 1.22 }, { color: '#6e5e65', is: 'wool', from: 0.55, to: 1.22 },
-      { color: '#d9d6c4', is: 'cloth', from: 0.6, to: 1.25 }, { color: '#132339', is: 'cloth', to: 0.72 }, { color: '#2b3b51', is: 'cloth', to: 0.72 },
-      { color: '#3b261a', is: 'leather', to: 0.25 }, { color: '#60352e', is: 'leather', to: 0.25 },
+      { color: '#ead9c3', is: 'fur', from: 0.8 }, { color: '#927876', is: 'wool', from: 0.55, to: 1.2, within: 0.42 }, { color: '#b09d91', is: 'wool', from: 0.55, to: 1.2, within: 0.42 },
+      { color: '#6e5e65', is: 'wool', from: 0.55, to: 1.2, within: 0.42 }, { color: '#754449', is: 'wool', from: 0.55, to: 1.2, within: 0.35 },
+      { color: '#bea89c', is: 'wool', from: 0.55, to: 1.2, within: 0.35 }, { color: '#ead9c3', is: 'wool', from: 0.08, to: 0.17 },
+      { color: '#c5bca8', is: 'cloth', from: 0.75, to: 1.22, within: 0.62 }, { color: '#eadcc7', is: 'cloth', from: 0.75, to: 1.22, within: 0.62 },
+      { color: '#ada490', is: 'cloth', from: 0.75, to: 1.22, within: 0.62 }, { color: '#e2d6c1', is: 'cloth', from: 0.75, to: 1.22, within: 0.62 },
+      { color: '#132339', is: 'cloth', from: 0.15, to: 0.65 }, { color: '#2b3b51', is: 'cloth', from: 0.15, to: 0.65 }, { color: '#4f5057', is: 'leather', from: 0.75, to: 1.15 },
+      { color: '#3b261a', is: 'leather', to: 0.15 }, { color: '#60352e', is: 'leather', to: 0.15 }, { color: '#8f6f5e', is: 'gloss', from: 1.39, to: 1.47, within: 0.05, front: 0.3 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.138, -0.038], scale: [0.126, 0.112, 0.125] }, height: 1.42, wide: { side: 0.43, front: 0.27 }, light: 'villagers:pugovka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.138, -0.038], scale: [0.126, 0.112, 0.125] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.68, -0.02], scale: [0.097, 0.09, 0.085], turn: [-6, 0, 0] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.522, 0.268], scale: [0.0755, 0.0755, 0.0755] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.138, -0.038], scale: [0.126, 0.112, 0.125], turn: [10, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.938, -0.03], scale: [0.1, 0.1, 0.136] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.5, 0], scale: [0.084, 0.084, 0.084] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.138, -0.03], scale: [0.126, 0.112, 0.127] },
+    ],
+    height: 1.42, wide: { side: 0.43, front: 0.27 }, light: 'villagers:pugovka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { bounce: 0.035 },
       soft: [
-        { bone: 'spine005', from: [0.3, 1.58, 0], to: [0.56, 1.52, 0], size: [0.1, 0.13, 0.1], mirror: true, freq: 3, most: 22 },
+        { bone: 'spine005', from: [0.3, 1.58, 0], to: [0.56, 1.52, 0], size: [0.1, 0.13, 0.1], mirror: true, freq: 3, most: 22, twitch: { deg: 14, every: 8 } },
       ],
     },
   },
   { id: 'villagers:ryabinka', skinned: {
-    eyes: { left: [0.136, 1.508], right: [-0.136, 1.508], size: [0.04, 0.038], front: 0.1, color: '#0f0e0a', lid: '#7e4426', spark: 0.9 },
-    mouth: { at: [0, 1.348], wide: 0.062 },
+    eyes: { left: [0.138, 1.51], right: [-0.139, 1.51], size: [0.037, 0.038], front: 0.1, color: '#120c09', iris: '#6a4632', pupil: 0.7, drawn: true },
+    mouth: { at: [0, 1.352], wide: 0.085, drawn: true, color: '#33241c', cat: 0.8 },
     surfaces: [
-      { color: '#ab5f37', is: 'fur' }, { color: '#8c401e', is: 'fur' }, { color: '#472717', is: 'fur' },
-      { color: '#5d3722', is: 'fur' }, { color: '#efe3d0', is: 'fur', from: 1.2 }, { color: '#957f60', is: 'cloth', from: 0.45, to: 1.27 },
-      { color: '#a38c6d', is: 'cloth', from: 0.45, to: 1.27 }, { color: '#6a6348', is: 'cloth', from: 0.15, to: 0.75 }, { color: '#ddcab3', is: 'wool', from: 0.45, to: 1.24 },
-      { color: '#6a2a1e', is: 'wool', from: 0.45, to: 1.2 }, { color: '#1a1614', is: 'gloss', from: 1.38, to: 1.47 },
+      { color: '#efe3d0', is: 'fur', from: 1.24 }, { color: '#8c401e', is: 'fur' }, { color: '#67412c', is: 'wool', from: 0.7, to: 1.22, within: 0.69 },
+      { color: '#6a2a1e', is: 'wool', from: 0.6, to: 1.2, within: 0.69 }, { color: '#ddcab3', is: 'wool', from: 0.45, to: 1.24, within: 0.7 },
+      { color: '#ddcab3', is: 'wool', from: 0.17, to: 0.27, within: 0.36 }, { color: '#957f60', is: 'cloth', from: 0.93, to: 1.27, within: 0.39 },
+      { color: '#a38c6d', is: 'cloth', from: 0.93, to: 1.27, within: 0.39 }, { color: '#ddc9b0', is: 'cloth', from: 0.93, to: 1.24, within: 0.39 },
+      { color: '#957f60', is: 'cloth', from: 0.45, to: 0.93, within: 0.5 }, { color: '#a38c6d', is: 'cloth', from: 0.45, to: 0.93, within: 0.5 },
+      { color: '#6a6348', is: 'cloth', from: 0.27, to: 0.75, within: 0.42 }, { color: '#4f3722', is: 'cloth', from: 0.27, to: 0.93, within: 0.5 },
+      { color: '#483223', is: 'leather', to: 0.26, within: 0.36, front: 0 }, { color: '#402818', is: 'leather', to: 0.18, within: 0.38, front: -0.2 },
+      { color: '#957f6b', is: 'leather', to: 0.26, within: 0.36, front: 0 }, { color: '#1a1614', is: 'gloss', from: 1.38, to: 1.47, within: 0.055, front: 0.3 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.185, -0.045], scale: [0.147, 0.112, 0.17] }, height: 1.42, wide: { side: 0.43, front: 0.34 }, light: 'villagers:ryabinka_light', clipsFrom: 'player:boy', clips: { walk: 'Quick_Walk' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.185, -0.045], scale: [0.147, 0.112, 0.17] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.71, 0.07], scale: [0.082, 0.08, 0.075], turn: [-6, 0, 0] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.51, 0.346], scale: [0.069, 0.069, 0.069] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.185, -0.045], scale: [0.147, 0.112, 0.17], turn: [10, 0, 0] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.56, 0], scale: [0.084, 0.084, 0.084] },
+    ],
+    height: 1.42, wide: { side: 0.43, front: 0.34 }, light: 'villagers:ryabinka_light', clipsFrom: 'player:boy', clips: { walk: 'Quick_Walk' }, gait: { roll: 2.5, shift: 0.02 },
       soft: [
-        { bone: 'spine005', from: [0.32, 1.6, 0], to: [0.4, 1.88, 0], size: [0.13, 0.1, 0.1], mirror: true, freq: 3.6, most: 14 },
-        { bone: 'spine', from: [0.1, 0.5, -0.3], to: [0.75, 0.13, -0.22], size: [0.24, 0.24, 0.24], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
+        { bone: 'spine005', from: [0.32, 1.6, 0], to: [0.4, 1.88, 0], size: [0.13, 0.1, 0.1], mirror: true, freq: 3.6, most: 14, twitch: { deg: 10, every: 8 } },
+        { bone: 'spine', from: [0.1, 0.5, -0.3], to: [0.75, 0.13, -0.22], size: [0.24, 0.24, 0.24], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22, wag: { deg: 15, freq: 1.6 } },
         { bone: 'spine003', from: [0, 1.2, -0.2], to: [0, 0.7, -0.35], size: [0.4, 0.08, 0.16], ramp: 0.5, freq: 2.2, damp: 0.45, most: 7 },
       ],
     },
   },
   { id: 'villagers:zefirka', skinned: {
       arms: [3, 8],
-    eyes: { left: [0.164, 1.349], right: [-0.163, 1.347], size: [0.04, 0.047], front: 0.05, color: '#2b2622', lid: '#e4d3ba', spark: 0.5 },
-    mouth: { at: [0, 1.177], wide: 0.064 },
+    eyes: { left: [0.158, 1.343], right: [-0.158, 1.343], size: [0.04, 0.047], front: 0.05, color: '#241b17', lashes: 4, drawn: true, brow: { over: 0.12, high: 0.06 } },
+    mouth: { at: [0, 1.186], wide: 0.075, drawn: true, color: '#a4545a', cat: 0.9 },
+    neck: { z: -0.021, ring: [
+      [0.158, 1.045, 3], [0.182, 1.054, -1], [0.204, 1.062, 3], [0.21, 1.067, 6], [0.208, 1.071, 6], [0.212, 1.08, 1], [0.218, 1.091, -3], [0.221, 1.099, -2],
+      [0.216, 1.102, -1], [0.203, 1.101, 2], [0.187, 1.095, 8], [0.174, 1.086, 13], [0.171, 1.082, 14], [0.176, 1.084, 15], [0.184, 1.091, 10], [0.195, 1.097, -1],
+      [0.21, 1.099, -4], [0.227, 1.099, -3], [0.239, 1.098, -5], [0.235, 1.091, -6], [0.211, 1.075, 2], [0.174, 1.055, 14], [0.15, 1.043, 19], [0.146, 1.04, 13],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:iriska', 'villagers:khlyastik', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik'],
     surfaces: [
-      { color: '#cda171', is: 'fur' }, { color: '#d3b08a', is: 'fur' }, { color: '#e9e2d6', is: 'fur', from: 1.02 },
-      { color: '#e7a69c', is: 'skin', from: 1.5 }, { color: '#aa773f', is: 'leather', to: 0.15 }, { color: '#da9f95', is: 'cloth', from: 0.2, to: 1.12 },
-      { color: '#e7a69c', is: 'cloth', from: 0.2, to: 1.12 }, { color: '#decbb5', is: 'wool', from: 0.65, to: 1.08 },
+      { color: '#e7a69c', is: 'skin', from: 1.5 }, { color: '#e9e2d6', is: 'fur', from: 1.02, dye: 'S' }, { color: '#cda171', is: 'fur', from: 0.7, dye: 's' }, { color: '#d3b08a', is: 'fur', from: 0.7, dye: 's' },
+      { color: '#e9e2d6', is: 'fur', from: 0.2, to: 0.34, dye: 'S' }, { color: '#e6d8d0', is: 'fur', from: 0.2, to: 0.42, dye: 'S' }, { color: '#decbb5', is: 'wool', from: 0.65, to: 1.08, within: 0.6, dye: 't' },
+      { color: '#da9f95', is: 'cloth', from: 0.28, to: 1.12, dye: 'u' }, { color: '#d69682', is: 'cloth', from: 0.3, to: 1.05, within: 0.45, dye: 'u' }, { color: '#aa773f', is: 'leather', to: 0.15, dye: 'o' },
+      { color: '#cda06f', is: 'leather', to: 0.2, dye: 'o' }, { color: '#ead8d5', is: 'gloss', from: 1.2, to: 1.28, within: 0.035, front: 0.3 },
+      { color: '#c5a09f', is: 'gloss', from: 1.2, to: 1.28, within: 0.035, front: 0.3 },
     ],
-    attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.003, 0], scale: [0.122, 0.112, 0.119] }, height: 1.56, wide: { side: 0.45, front: 0.28 }, light: 'villagers:zefirka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.003, 0], scale: [0.122, 0.112, 0.119] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.5, -0.01], scale: [0.07, 0.085, 0.07], turn: [-6, 0, 0] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.343, 0.258], scale: [0.07, 0.072, 0.072] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.003, 0], scale: [0.122, 0.112, 0.119], turn: [10, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.803, -0.008], scale: [0.1, 0.1, 0.134] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.6, -0.03], scale: [0.054, 0.054, 0.054] },
+      { slot: 'back', bone: 'spine003', at: [0, 1.003, 0.012], scale: [0.122, 0.112, 0.123] },
+    ],
+    height: 1.56, wide: { side: 0.45, front: 0.28 }, light: 'villagers:zefirka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { bounce: 0.035 },
       soft: [
-        { bone: 'spine005', from: [0.17, 1.6, -0.03], to: [0.26, 1.98, -0.03], size: [0.13, 0.1, 0.09], mirror: true, freq: 2.6, most: 24 },
+        { bone: 'spine005', from: [0.17, 1.6, -0.03], to: [0.26, 1.98, -0.03], size: [0.13, 0.1, 0.09], mirror: true, freq: 2.6, most: 24, twitch: { deg: 14, every: 6 } },
         { bone: 'spine001', from: [0, 0.7, 0.22], to: [0, 0.32, 0.29], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
         { bone: 'spine001', from: [0, 0.7, -0.24], to: [0, 0.32, -0.33], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
     },
   },
-  // 1. Rabbit: wide plush cheeks, tall cupped ears with pink inner hollows, glossy nose, animal ω smile
-  {
-    id: 'villagers:head_rabbit',
-    scale: 0.08333333333333333,
-    palette: { s: '#f4efe6', S: '#ffffff', e: '#2b1d17', n: '#e88b9c', b: '#ffadbb', i: '#f7b8c8', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.1, 3.55], r: [4.15, 3.25, 3.45] },
-        { kind: 'ellipsoid', key: 'S', at: [1.85, 2.05, 4.75], r: [1.85, 1.35, 1.65], k: 0.85 },
-        { kind: 'ellipsoid', key: 'S', at: [6.15, 2.05, 4.75], r: [1.85, 1.35, 1.65], k: 0.85 },
-        { kind: 'ellipsoid', key: 'S', at: [4, 2.0, 6.55], r: [1.65, 1.12, 1.15], k: 0.45 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.38, 7.58], r: [0.48, 0.36, 0.38], k: 0.14 },
-        // tall plush bunny ears with carved pink inner scoop
-        { kind: 'capsule', key: 's', a: [2.35, 5.5, 3.45], b: [1.95, 10.6, 3.25], r: 1.15, r2: 0.82, k: 0.42 },
-        { kind: 'capsule', key: 's', a: [5.65, 5.5, 3.45], b: [6.05, 10.6, 3.25], r: 1.15, r2: 0.82, k: 0.42 },
-        { kind: 'capsule', key: 'i', a: [2.35, 6.2, 4.22], b: [2.02, 9.8, 3.98], r: 0.56, r2: 0.38, k: 0.12 },
-        { kind: 'capsule', key: 'i', a: [5.65, 6.2, 4.22], b: [5.98, 9.8, 3.98], r: 0.56, r2: 0.38, k: 0.12 },
-      ],
-    },
-    gloss: { n: 0.82, s: 0.05, S: 0.05 },
-    fur: { keys: { s: 0.9, S: 0.75, i: 0.15 }, length: 0.44, density: 9, droop: 0.1, thickness: 0.42 },
-    face: {
-      center: [4, 2.75],
-      size: [8.2, 5.2],
-      front: 6.3,
-      erase: { e: 's', b: 's' },
-      style: { eyeGap: 1.85, eyeY: 3.1, eyeSize: 0.72, mouthY: 1.55, mouth: 'animal', blush: '#ffb4c2', brows: true },
-    },
-    layers: [['ssss', 'ssss']],
-  },
 
-  // 2. Fox (Concept 07 Postman!): wide sweeping cream cheek ruffs, orange brow V, plush snout, dark-tipped ears
-  {
-    id: 'villagers:head_fox',
-    scale: 0.08333333333333333,
-    palette: { s: '#e8844a', S: '#fff4e6', e: '#2b1d17', n: '#2b1d17', b: '#ffadbb', i: '#fff0dc', d: '#3b2418', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        // wide orange upper cranium + forehead widow's peak
-        { kind: 'ellipsoid', key: 's', at: [4, 3.45, 3.45], r: [4.15, 3.15, 3.45] },
-        { kind: 'ellipsoid', key: 's', at: [4, 3.2, 6.15], r: [1.55, 1.35, 1.25], k: 0.45 },
-        // sweeping pointed cream cheek ruffs (signature silhouette of Fox in 07-characters-animals.jpg!)
-        { kind: 'cone', key: 'S', a: [2.2, 2.15, 4.45], b: [-0.95, 1.85, 3.85], ra: 1.65, rb: 0.42, k: 0.65 },
-        { kind: 'cone', key: 'S', a: [5.8, 2.15, 4.45], b: [8.95, 1.85, 3.85], ra: 1.65, rb: 0.42, k: 0.65 },
-        { kind: 'ellipsoid', key: 'S', at: [4, 1.85, 4.85], r: [3.65, 1.45, 2.45], k: 0.65 },
-        // tapered plush muzzle + orange bridge + glossy dark chocolate nose bead
-        { kind: 'capsule', key: 'S', a: [4, 2.0, 5.2], b: [4, 2.05, 7.75], r: 1.55, r2: 0.88, k: 0.45 },
-        { kind: 'capsule', key: 's', a: [4, 2.85, 5.5], b: [4, 2.52, 7.35], r: 0.82, r2: 0.48, k: 0.25 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.38, 8.52], r: [0.58, 0.42, 0.46], k: 0.12 },
-        // big triangular fox ears with dark tips & fluffy cream insides
-        { kind: 'cone', key: 's', a: [1.55, 5.15, 3.35], b: [0.45, 8.95, 3.55], ra: 1.68, rb: 0.36, k: 0.38 },
-        { kind: 'cone', key: 's', a: [6.45, 5.15, 3.35], b: [7.55, 8.95, 3.55], ra: 1.68, rb: 0.36, k: 0.38 },
-        { kind: 'ellipsoid', key: 'd', at: [0.55, 8.65, 3.55], r: [0.58, 0.72, 0.48], k: 0.16 },
-        { kind: 'ellipsoid', key: 'd', at: [7.45, 8.65, 3.55], r: [0.58, 0.72, 0.48], k: 0.16 },
-        { kind: 'cone', key: 'S', a: [1.62, 5.45, 4.25], b: [0.78, 8.05, 4.15], ra: 0.92, rb: 0.22, k: 0.14 },
-        { kind: 'cone', key: 'S', a: [6.38, 5.45, 4.25], b: [7.22, 8.05, 4.15], ra: 0.92, rb: 0.22, k: 0.14 },
-      ],
-    },
-    gloss: { n: 0.9, s: 0.05, S: 0.04 },
-    fur: { keys: { s: 0.85, S: 1.0 }, length: 0.46, density: 9, droop: 0.12, thickness: 0.42 },
-    face: {
-      center: [4, 2.85],
-      size: [8.4, 5.2],
-      front: 6.2,
-      erase: { e: 's', b: 'S' },
-      style: { eyeGap: 1.78, eyeY: 3.25, eyeSize: 0.72, mouthY: 1.52, mouth: 'animal', blush: false, brows: false },
-    },
-    layers: [['ssss', 'ssss']],
-  },
-
-  // 3. Bear / Otter (Concept 07 Lantern Keeper!): chubby round head, plump double whisker pads, glossy nose, low round ears
-  {
-    id: 'villagers:head_bear',
-    scale: 0.08333333333333333,
-    palette: { s: '#9e6c46', S: '#e8cfa8', e: '#2b1d17', n: '#38221a', b: '#ffadbb', i: '#d8b08c', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.15, 3.55], r: [4.35, 3.3, 3.55] },
-        // plump peanut-shaped double whisker muzzle pads (just like Otter/Bear in Concept 07!)
-        { kind: 'ellipsoid', key: 'S', at: [3.15, 2.05, 6.55], r: [1.35, 1.05, 1.35], k: 0.35 },
-        { kind: 'ellipsoid', key: 'S', at: [4.85, 2.05, 6.55], r: [1.35, 1.05, 1.35], k: 0.35 },
-        { kind: 'ellipsoid', key: 'S', at: [4, 1.45, 6.25], r: [1.25, 0.65, 1.15], k: 0.35 },
-        // wide glossy dark oval nose
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.58, 7.75], r: [0.76, 0.48, 0.48], k: 0.12 },
-        // cozy cupped side/top teddy-otter ears
-        { kind: 'ellipsoid', key: 's', at: [0.65, 5.35, 3.55], r: [1.35, 1.35, 0.92], k: 0.35 },
-        { kind: 'ellipsoid', key: 's', at: [7.35, 5.35, 3.55], r: [1.35, 1.35, 0.92], k: 0.35 },
-        { kind: 'ellipsoid', key: 'i', at: [0.65, 5.35, 4.18], r: [0.75, 0.75, 0.42], k: 0.14 },
-        { kind: 'ellipsoid', key: 'i', at: [7.35, 5.35, 4.18], r: [0.75, 0.75, 0.42], k: 0.14 },
-      ],
-    },
-    gloss: { n: 0.88, s: 0.05, S: 0.05 },
-    fur: { keys: { s: 0.9, S: 0.65, i: 0.2 }, length: 0.44, density: 9.5, droop: 0.1, thickness: 0.42 },
-    face: {
-      center: [4, 2.85],
-      size: [8.4, 5.2],
-      front: 6.3,
-      erase: { e: 's', b: 's' },
-      style: { eyeGap: 1.92, eyeY: 3.25, eyeSize: 0.72, mouthY: 1.5, mouth: 'animal', blush: false, brows: true },
-    },
-    layers: [['ssss', 'ssss']],
-  },
-
-  // 4. Frog: wide chubby smiling cheeks, cream throat, big glossy frog eye domes
-  {
-    id: 'villagers:head_frog',
-    scale: 0.08333333333333333,
-    palette: { s: '#8fcf6a', S: '#e6f5cc', e: '#2b1d17', n: '#4a2e2a', b: '#ff9eb0', i: '#ffc4d6', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 2.75, 3.65], r: [4.35, 2.75, 3.45] },
-        { kind: 'ellipsoid', key: 'S', at: [4, 1.55, 5.35], r: [3.45, 1.35, 2.05], k: 0.55 },
-        { kind: 'ellipsoid', key: 's', at: [1.65, 5.45, 4.65], r: [1.58, 1.55, 1.52], k: 0.48 },
-        { kind: 'ellipsoid', key: 's', at: [6.35, 5.45, 4.65], r: [1.58, 1.55, 1.52], k: 0.48 },
-      ],
-    },
-    gloss: { s: 0.32, S: 0.22 },
-    face: {
-      center: [4, 4.0],
-      size: [8.4, 7.2],
-      front: 5.8,
-      erase: { e: 's', b: 's', d: 's' },
-      style: { eyeGap: 2.35, eyeY: 5.55, mouthY: 1.75, eyeSize: 0.88, mouthWide: 1.65, blush: '#ff9eb0', brows: false },
-    },
-    layers: [['ssss', 'ssss']],
-  },
-
-  // 5. Duck: plump downy head, cute top feather tuft, wide sculpted golden bill
-  {
-    id: 'villagers:head_duck',
-    scale: 0.08333333333333333,
-    palette: { s: '#ffe08a', S: '#fff4cc', e: '#2b1d17', n: '#4a2e2a', b: '#ffb09c', i: '#ffc4d6', d: '#3a3434', y: '#f59e36', w: '#fffaf0' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.15, 3.55], r: [4.1, 3.25, 3.45] },
-        { kind: 'ellipsoid', key: 's', at: [1.85, 2.15, 4.75], r: [1.65, 1.25, 1.5], k: 0.8 },
-        { kind: 'ellipsoid', key: 's', at: [6.15, 2.15, 4.75], r: [1.65, 1.25, 1.5], k: 0.8 },
-        // sculpted wide duck bill with upturned smiling corners
-        { kind: 'ellipsoid', key: 'y', at: [4, 2.05, 7.05], r: [1.95, 0.68, 1.55], k: 0.2 },
-        { kind: 'ellipsoid', key: 'y', at: [4, 2.32, 6.75], r: [1.25, 0.52, 1.05], k: 0.22 },
-        // fluffy head tuft
-        { kind: 'cone', key: 's', a: [4, 5.95, 3.5], b: [4.55, 7.85, 3.15], ra: 0.95, rb: 0.35, k: 0.35 },
-      ],
-    },
-    gloss: { y: 0.58, s: 0.05 },
-    fur: { keys: { s: 0.65 }, length: 0.38, density: 9, droop: 0.08, thickness: 0.4 },
-    face: {
-      center: [4, 3.05],
-      size: [8.2, 5.0],
-      front: 6.25,
-      erase: { e: 's', b: 's' },
-      style: { eyeGap: 1.85, eyeY: 3.25, eyeSize: 0.74, mouthY: 1.9, mouth: 'none', blush: '#ffb09c', brows: true },
-    },
-    layers: [['ssss', 'ssss']],
-  },
-
-  // 6. Cat: wide plush whisker cheeks, cute pink nose, big pointed feline ears
-  {
-    id: 'villagers:head_cat',
-    scale: 0.08333333333333333,
-    palette: { s: '#9a9aa4', S: '#f0f0f5', e: '#2b1d17', n: '#e08090', b: '#ffadbb', i: '#f5b8c6', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.1, 3.55], r: [4.25, 3.15, 3.4] },
-        { kind: 'ellipsoid', key: 's', at: [1.6, 2.05, 4.55], r: [1.95, 1.35, 1.65], k: 0.8 },
-        { kind: 'ellipsoid', key: 's', at: [6.4, 2.05, 4.55], r: [1.95, 1.35, 1.65], k: 0.8 },
-        { kind: 'ellipsoid', key: 'S', at: [3.25, 1.98, 6.55], r: [1.15, 0.88, 1.05], k: 0.35 },
-        { kind: 'ellipsoid', key: 'S', at: [4.75, 1.98, 6.55], r: [1.15, 0.88, 1.05], k: 0.35 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.48, 7.45], r: [0.46, 0.32, 0.36], k: 0.12 },
-        { kind: 'cone', key: 's', a: [1.45, 5.15, 3.45], b: [0.65, 8.45, 3.55], ra: 1.52, rb: 0.32, k: 0.38 },
-        { kind: 'cone', key: 's', a: [6.55, 5.15, 3.45], b: [7.35, 8.45, 3.55], ra: 1.52, rb: 0.32, k: 0.38 },
-        { kind: 'cone', key: 'i', a: [1.5, 5.45, 4.22], b: [0.85, 7.75, 4.12], ra: 0.82, rb: 0.2, k: 0.14 },
-        { kind: 'cone', key: 'i', a: [6.5, 5.45, 4.22], b: [7.15, 7.75, 4.12], ra: 0.82, rb: 0.2, k: 0.14 },
-      ],
-    },
-    gloss: { n: 0.82, s: 0.05 },
-    fur: { keys: { s: 0.85, S: 0.65, i: 0.18 }, length: 0.44, density: 9, droop: 0.1, thickness: 0.4 },
-    face: {
-      center: [4, 2.85],
-      size: [8.4, 5.2],
-      front: 6.25,
-      erase: { e: 's', b: 's' },
-      style: { eyeGap: 1.85, eyeY: 3.2, eyeSize: 0.74, mouthY: 1.52, mouth: 'animal', blush: false, brows: true },
-    },
-    layers: [['ssss', 'ssss']],
-  },
-
-  // 7. Sheep: warm espresso plush face framed by a cloud of 9 cream wool puffs & floppy horizontal ears
-  {
-    id: 'villagers:head_sheep',
-    scale: 0.08333333333333333,
-    palette: { s: '#6a544e', S: '#8a726a', e: '#2b1d17', n: '#382420', b: '#ffadbb', i: '#e8b4bc', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 2.9, 4.05], r: [3.55, 2.95, 3.2] },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.22, 7.22], r: [0.5, 0.36, 0.38], k: 0.14 },
-        // multi-puff cream wool cloud crown & sides
-        { kind: 'ellipsoid', key: 'w', at: [4, 5.85, 3.25], r: [4.55, 2.45, 3.95], k: 0.55 },
-        { kind: 'ellipsoid', key: 'w', at: [4, 3.45, 1.25], r: [4.45, 3.15, 2.25], k: 0.6 },
-        { kind: 'ellipsoid', key: 'w', at: [2.2, 5.35, 5.55], r: [1.65, 1.35, 1.45], k: 0.5 },
-        { kind: 'ellipsoid', key: 'w', at: [4.0, 5.55, 5.75], r: [1.65, 1.35, 1.45], k: 0.5 },
-        { kind: 'ellipsoid', key: 'w', at: [5.8, 5.35, 5.55], r: [1.65, 1.35, 1.45], k: 0.5 },
-        { kind: 'ellipsoid', key: 'w', at: [0.65, 4.45, 3.45], r: [1.85, 1.95, 2.15], k: 0.55 },
-        { kind: 'ellipsoid', key: 'w', at: [7.35, 4.45, 3.45], r: [1.85, 1.95, 2.15], k: 0.55 },
-        // cute drooping sheep ears
-        { kind: 'ellipsoid', key: 's', at: [-0.25, 2.95, 3.95], r: [1.35, 0.72, 0.78], rot: [0, 0, 24], k: 0.25 },
-        { kind: 'ellipsoid', key: 's', at: [8.25, 2.95, 3.95], r: [1.35, 0.72, 0.78], rot: [0, 0, -24], k: 0.25 },
-      ],
-    },
-    gloss: { n: 0.82, s: 0.08, w: 0.03 },
-    fur: { keys: { w: 1, s: 0.25 }, length: 0.72, density: 7.5, droop: 0.1, thickness: 0.48 },
-    face: {
-      center: [4, 2.75],
-      size: [7.6, 4.8],
-      front: 6.35,
-      erase: { e: 'w', b: 'w' },
-      style: { eyeGap: 1.62, eyeY: 3.05, eyeSize: 0.72, mouthY: 1.5, mouth: 'animal', blush: '#f59eb0', brows: false },
-    },
-    layers: [['wwww', 'ssss']],
-  },
-
-  // 8. Mouse: huge round saucer ears with pink hollows, tapered plush muzzle, glossy nose
-  {
-    id: 'villagers:head_mouse',
-    scale: 0.08333333333333333,
-    palette: { s: '#c8c0b8', S: '#f7f2ea', e: '#2b1d17', n: '#e88296', b: '#ffadbb', i: '#f7bac8', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.0, 3.5], r: [3.95, 3.05, 3.3] },
-        { kind: 'ellipsoid', key: 'S', at: [2.05, 1.95, 4.75], r: [1.65, 1.25, 1.5], k: 0.75 },
-        { kind: 'ellipsoid', key: 'S', at: [5.95, 1.95, 4.75], r: [1.65, 1.25, 1.5], k: 0.75 },
-        { kind: 'capsule', key: 'S', a: [4, 2.0, 5.2], b: [4, 2.08, 7.45], r: 1.38, r2: 0.68, k: 0.45 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.35, 8.08], r: [0.48, 0.38, 0.38], k: 0.12 },
-        // giant round plush mouse ears
-        { kind: 'ellipsoid', key: 's', at: [0.55, 5.95, 3.45], r: [2.25, 2.25, 0.78], k: 0.32 },
-        { kind: 'ellipsoid', key: 's', at: [7.45, 5.95, 3.45], r: [2.25, 2.25, 0.78], k: 0.32 },
-        { kind: 'ellipsoid', key: 'i', at: [0.55, 5.95, 4.08], r: [1.55, 1.55, 0.42], k: 0.14 },
-        { kind: 'ellipsoid', key: 'i', at: [7.45, 5.95, 4.08], r: [1.55, 1.55, 0.42], k: 0.14 },
-      ],
-    },
-    gloss: { n: 0.85, s: 0.05 },
-    fur: { keys: { s: 0.8, S: 0.55, i: 0.15 }, length: 0.4, density: 9.5, droop: 0.08, thickness: 0.4 },
-    face: {
-      center: [4, 2.85],
-      size: [8.0, 5.0],
-      front: 6.2,
-      erase: { e: 's', b: 's' },
-      style: { eyeGap: 1.72, eyeY: 3.2, eyeSize: 0.72, mouthY: 1.5, mouth: 'animal', blush: '#ffb2c0', brows: true },
-    },
-    layers: [['ssss', 'ssss']],
-  },
-
-  // 9. Hedgehog (Concept 07 Baker!): soft chubby cream face, round ears peeking out, full spiky two-tone quill halo!
-  {
-    id: 'villagers:head_hedgehog',
-    scale: 0.08333333333333333,
-    palette: { s: '#e8d0b3', S: '#f7e6cf', e: '#2b1d17', n: '#4e3326', b: '#f5a29c', i: '#dfbaa0', d: '#3a3434', y: '#ffb34a', w: '#6e503c' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        // soft plush beige-cream face & full cheeks
-        { kind: 'ellipsoid', key: 'S', at: [4, 2.95, 4.25], r: [3.65, 3.0, 3.05] },
-        { kind: 'ellipsoid', key: 'S', at: [2.1, 2.0, 5.25], r: [1.55, 1.2, 1.35], k: 0.75 },
-        { kind: 'ellipsoid', key: 'S', at: [5.9, 2.0, 5.25], r: [1.55, 1.2, 1.35], k: 0.75 },
-        { kind: 'capsule', key: 'S', a: [4, 2.1, 5.6], b: [4, 2.25, 7.25], r: 1.32, r2: 0.68, k: 0.45 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.45, 7.92], r: [0.54, 0.38, 0.42], k: 0.12 },
-        // cute round ears nestled inside the quill hairline
-        { kind: 'ellipsoid', key: 's', at: [1.05, 4.95, 4.55], r: [0.95, 1.0, 0.58], k: 0.25 },
-        { kind: 'ellipsoid', key: 's', at: [6.95, 4.95, 4.55], r: [0.95, 1.0, 0.58], k: 0.25 },
-        // rich spiky brown quill hood + 11 radiating quill cones framing the entire silhouette!
-        { kind: 'ellipsoid', key: 'w', at: [4, 3.55, 2.15], r: [4.55, 3.75, 2.95], k: 0.45 },
-        { kind: 'cone', key: 'w', a: [4, 5.5, 2.8], b: [4, 8.2, 1.8], ra: 1.15, rb: 0.22, k: 0.35 },
-        { kind: 'cone', key: 'w', a: [2.4, 5.3, 2.9], b: [1.3, 7.9, 2.1], ra: 1.1, rb: 0.22, k: 0.35 },
-        { kind: 'cone', key: 'w', a: [5.6, 5.3, 2.9], b: [6.7, 7.9, 2.1], ra: 1.1, rb: 0.22, k: 0.35 },
-        { kind: 'cone', key: 'w', a: [1.2, 4.5, 2.8], b: [-0.6, 6.4, 2.2], ra: 1.08, rb: 0.22, k: 0.35 },
-        { kind: 'cone', key: 'w', a: [6.8, 4.5, 2.8], b: [8.6, 6.4, 2.2], ra: 1.08, rb: 0.22, k: 0.35 },
-        { kind: 'cone', key: 'w', a: [0.6, 3.2, 2.7], b: [-1.35, 3.8, 2.1], ra: 1.1, rb: 0.22, k: 0.35 },
-        { kind: 'cone', key: 'w', a: [7.4, 3.2, 2.7], b: [9.35, 3.8, 2.1], ra: 1.1, rb: 0.22, k: 0.35 },
-        { kind: 'cone', key: 'w', a: [0.8, 1.8, 2.6], b: [-1.15, 1.6, 2.0], ra: 1.05, rb: 0.22, k: 0.35 },
-        { kind: 'cone', key: 'w', a: [7.2, 1.8, 2.6], b: [9.15, 1.6, 2.0], ra: 1.05, rb: 0.22, k: 0.35 },
-      ],
-    },
-    gloss: { n: 0.88, S: 0.06, w: 0.08 },
-    fur: { keys: { w: 1.0, S: 0.45, s: 0.35 }, length: 0.68, density: 7.5, droop: 0.04, thickness: 0.36 },
-    face: {
-      center: [4, 2.85],
-      size: [7.8, 5.0],
-      front: 6.4,
-      erase: { e: 'S', b: 'S' },
-      style: { eyeGap: 1.58, eyeY: 3.2, eyeSize: 0.68, mouthY: 1.52, mouth: 'animal', blush: '#f5a89e', brows: true },
-    },
-    layers: [['wwww', 'SSSS']],
-  },
-
-  // 10. Raccoon / Badger (Concept 07 Map Scholar!): crisp white center blaze, charcoal cheek masks, fluffy side ruffs
-  {
-    id: 'villagers:head_raccoon',
-    scale: 0.08333333333333333,
-    palette: { s: '#767880', S: '#f5f3ee', e: '#221815', n: '#241a18', b: '#ffadbb', i: '#e8e4dc', d: '#3c3e45', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        // wide plush silver-white head + fluffy side cheek ruffs (Badger/Raccoon silhouette from Concept 07!)
-        { kind: 'ellipsoid', key: 'S', at: [4, 3.2, 3.5], r: [4.25, 3.25, 3.45] },
-        { kind: 'ellipsoid', key: 'S', at: [0.65, 2.15, 4.15], r: [1.75, 1.35, 1.75], k: 0.65 },
-        { kind: 'ellipsoid', key: 'S', at: [7.35, 2.15, 4.15], r: [1.75, 1.35, 1.75], k: 0.65 },
-        // twin charcoal eye/brow masks running from ears down across eyes (leaving crisp white center blaze!)
-        { kind: 'capsule', key: 'd', a: [1.75, 5.45, 3.85], b: [2.25, 2.95, 5.88], r: 1.32, r2: 1.22, k: 0.22 },
-        { kind: 'capsule', key: 'd', a: [6.25, 5.45, 3.85], b: [5.75, 2.95, 5.88], r: 1.32, r2: 1.22, k: 0.22 },
-        // crisp white center stripe & protruding snout + glossy dark nose
-        { kind: 'capsule', key: 'S', a: [4, 5.95, 4.65], b: [4, 2.1, 7.55], r: 0.98, r2: 1.35, k: 0.22 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.42, 8.32], r: [0.64, 0.45, 0.46], k: 0.12 },
-        // rounded badger/raccoon ears with dark outer rim & white inner tuft
-        { kind: 'ellipsoid', key: 'd', at: [1.15, 5.75, 3.45], r: [1.28, 1.28, 0.85], k: 0.32 },
-        { kind: 'ellipsoid', key: 'd', at: [6.85, 5.75, 3.45], r: [1.28, 1.28, 0.85], k: 0.32 },
-        { kind: 'ellipsoid', key: 'S', at: [1.15, 5.75, 4.05], r: [0.72, 0.72, 0.42], k: 0.12 },
-        { kind: 'ellipsoid', key: 'S', at: [6.85, 5.75, 4.05], r: [0.72, 0.72, 0.42], k: 0.12 },
-      ],
-    },
-    gloss: { n: 0.9, d: 0.05, S: 0.04 },
-    fur: { keys: { S: 0.85, d: 0.7, s: 0.8 }, length: 0.44, density: 9.5, droop: 0.1, thickness: 0.42 },
-    face: {
-      center: [4, 2.85],
-      size: [8.4, 5.2],
-      front: 6.25,
-      erase: { e: 'd', b: 'S' },
-      style: { eyeGap: 1.72, eyeY: 3.0, eyeSize: 0.68, mouthY: 1.48, mouth: 'animal', blush: false, brows: false },
-    },
-    layers: [['ssss', 'dddd']],
-  },
-
-  // 11. Penguin: plump slate-navy plush head, heart-shaped cream face mask, glossy orange beak
-  {
-    id: 'villagers:head_penguin',
-    scale: 0.08333333333333333,
-    palette: { s: '#3a4254', S: '#fffaf4', e: '#2b1d17', n: '#4a2e2a', b: '#ffb0b8', i: '#ffc4d6', d: '#3a3434', y: '#f5a038', w: '#fffaf0' },
-    sdf: {
-      res: 3.2,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.2, 3.5], r: [4.1, 3.3, 3.45] },
-        { kind: 'ellipsoid', key: 'S', at: [2.55, 2.85, 5.65], r: [1.75, 2.15, 1.45], k: 0.25 },
-        { kind: 'ellipsoid', key: 'S', at: [5.45, 2.85, 5.65], r: [1.75, 2.15, 1.45], k: 0.25 },
-        { kind: 'ellipsoid', key: 'S', at: [4, 1.85, 5.85], r: [2.45, 1.35, 1.45], k: 0.3 },
-        { kind: 'cone', key: 'y', a: [4, 2.35, 6.65], b: [4, 2.08, 8.25], ra: 0.98, rb: 0.32, k: 0.16 },
-      ],
-    },
-    gloss: { y: 0.68, s: 0.12, S: 0.08 },
-    face: {
-      center: [4, 3.0],
-      size: [8.0, 5.0],
-      front: 6.25,
-      erase: { e: 'S', b: 'S' },
-      style: { eyeGap: 1.72, eyeY: 3.3, eyeSize: 0.72, mouthY: 1.9, mouth: 'none', blush: '#ffb0b8', brows: false },
-    },
-    layers: [['ssss', 'SSSS']],
-  },
-
-  // 12. Squirrel: chubby acorn-stuffed cream cheeks, glossy nose, tufted pointed ears
-  {
-    id: 'villagers:head_squirrel',
-    scale: 0.08333333333333333,
-    palette: { s: '#d8784a', S: '#fff2e2', e: '#2b1d17', n: '#3d241c', b: '#ffadbb', i: '#ffc4d6', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.15, 3.55], r: [4.1, 3.15, 3.35] },
-        { kind: 'ellipsoid', key: 'S', at: [1.75, 1.95, 5.05], r: [1.95, 1.38, 1.65], k: 0.65 },
-        { kind: 'ellipsoid', key: 'S', at: [6.25, 1.95, 5.05], r: [1.95, 1.38, 1.65], k: 0.65 },
-        { kind: 'ellipsoid', key: 'S', at: [4, 1.95, 6.45], r: [1.55, 1.05, 1.15], k: 0.45 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.42, 7.48], r: [0.48, 0.36, 0.38], k: 0.14 },
-        { kind: 'cone', key: 's', a: [1.85, 5.35, 3.45], b: [1.25, 8.45, 3.5], ra: 1.18, rb: 0.32, k: 0.35 },
-        { kind: 'cone', key: 's', a: [6.15, 5.35, 3.45], b: [6.75, 8.45, 3.5], ra: 1.18, rb: 0.32, k: 0.35 },
-        { kind: 'ellipsoid', key: 'S', at: [1.2, 8.65, 3.5], r: [0.55, 0.62, 0.48], k: 0.2 },
-        { kind: 'ellipsoid', key: 'S', at: [6.8, 8.65, 3.5], r: [0.55, 0.62, 0.48], k: 0.2 },
-      ],
-    },
-    gloss: { n: 0.85, s: 0.05 },
-    fur: { keys: { s: 0.88, S: 0.75 }, length: 0.44, density: 9, droop: 0.1, thickness: 0.4 },
-    face: {
-      center: [4, 2.85],
-      size: [8.2, 5.0],
-      front: 6.25,
-      erase: { e: 's', b: 'S' },
-      style: { eyeGap: 1.78, eyeY: 3.2, eyeSize: 0.74, mouthY: 1.5, mouth: 'animal', blush: '#ffa89e', brows: true },
-    },
-    layers: [['ssss', 'SSSS']],
-  },
-
-  // 13. Deer: graceful plush fawn head, cream muzzle, wide horizontal ears & branched velvet antlers
-  {
-    id: 'villagers:head_deer',
-    scale: 0.08333333333333333,
-    palette: { s: '#c88a5a', S: '#fff4e6', e: '#2b1d17', n: '#5e3b28', b: '#ffadbb', i: '#f6c8b0', d: '#3a3434', y: '#ffb34a', w: '#fffaf0', h: '#8d6a4c' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.15, 3.55], r: [3.95, 3.18, 3.35] },
-        { kind: 'capsule', key: 'S', a: [4, 2.0, 5.25], b: [4, 2.05, 7.35], r: 1.48, r2: 0.85, k: 0.45 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.4, 8.05], r: [0.56, 0.4, 0.4], k: 0.12 },
-        // wide leaf-shaped fawn ears + branched velvet antlers
-        { kind: 'ellipsoid', key: 's', at: [0.15, 4.95, 3.35], r: [1.75, 0.88, 0.68], rot: [0, 0, -22], k: 0.32 },
-        { kind: 'ellipsoid', key: 's', at: [7.85, 4.95, 3.35], r: [1.75, 0.88, 0.68], rot: [0, 0, 22], k: 0.32 },
-        { kind: 'ellipsoid', key: 'i', at: [0.25, 4.88, 3.78], r: [1.15, 0.48, 0.35], rot: [0, 0, -22], k: 0.14 },
-        { kind: 'ellipsoid', key: 'i', at: [7.75, 4.88, 3.78], r: [1.15, 0.48, 0.35], rot: [0, 0, 22], k: 0.14 },
-        { kind: 'capsule', key: 'h', a: [2.55, 5.85, 3.3], b: [1.85, 8.85, 3.2], r: 0.56, r2: 0.38, k: 0.3 },
-        { kind: 'capsule', key: 'h', a: [5.45, 5.85, 3.3], b: [6.15, 8.85, 3.2], r: 0.56, r2: 0.38, k: 0.3 },
-        { kind: 'capsule', key: 'h', a: [2.2, 7.3, 3.3], b: [1.0, 8.2, 3.6], r: 0.42, r2: 0.32, k: 0.3 },
-        { kind: 'capsule', key: 'h', a: [5.8, 7.3, 3.3], b: [7.0, 8.2, 3.6], r: 0.42, r2: 0.32, k: 0.3 },
-      ],
-    },
-    gloss: { n: 0.65, h: 0.14, s: 0.06 },
-    fur: { keys: { s: 0.78, S: 0.55 }, length: 0.4, density: 9.5, droop: 0.08, thickness: 0.38 },
-    face: {
-      center: [4, 2.9],
-      size: [8.0, 5.0],
-      front: 6.2,
-      erase: { e: 's', b: 's' },
-      style: { eyeGap: 1.82, eyeY: 3.25, eyeSize: 0.76, mouthY: 1.5, mouth: 'animal', blush: '#ffa89e', brows: true },
-    },
-    layers: [['ssss', 'SSSS']],
-  },
-
-  // 14. Pig: round rosy plush head, sculpted snout disk with twin carved nostrils, floppy folded ears
-  {
-    id: 'villagers:head_pig',
-    scale: 0.08333333333333333,
-    palette: { s: '#ffc4c8', S: '#ffe2e5', e: '#2b1d17', n: '#d97a88', b: '#ff90a4', i: '#ff9eaa', d: '#3a3434', y: '#ffb34a', w: '#fffaf0' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.15, 3.55], r: [4.25, 3.28, 3.45] },
-        { kind: 'box', key: 'i', at: [4, 2.35, 7.05], r: [1.58, 1.05, 0.85], round: 0.65, k: 0.28 },
-        { kind: 'ellipsoid', key: 'i', op: 'sub', at: [3.48, 2.38, 7.88], r: [0.28, 0.36, 0.35], k: 0.06 },
-        { kind: 'ellipsoid', key: 'i', op: 'sub', at: [4.52, 2.38, 7.88], r: [0.28, 0.36, 0.35], k: 0.06 },
-        { kind: 'ellipsoid', key: 'i', at: [1.15, 5.95, 4.15], r: [1.45, 1.12, 0.88], rot: [24, 0, 20], k: 0.32 },
-        { kind: 'ellipsoid', key: 'i', at: [6.85, 5.95, 4.15], r: [1.45, 1.12, 0.88], rot: [24, 0, -20], k: 0.32 },
-      ],
-    },
-    gloss: { i: 0.42, s: 0.14 },
-    face: {
-      center: [4, 3.0],
-      size: [8.2, 5.2],
-      front: 6.25,
-      erase: { e: 's', b: 's' },
-      style: { eyeGap: 1.92, eyeY: 3.45, eyeSize: 0.72, mouthY: 1.35, blush: '#ff90a4', brows: true },
-    },
-    layers: [['ssss', 'iiii']],
-  },
-
-  // 15. Owl (Concept 07 Bookworm!): wide feathered head, twin big cream spectacle discs, brown V-brow, curved amber beak & ear tufts
-  {
-    id: 'villagers:head_owl',
-    scale: 0.08333333333333333,
-    palette: { s: '#8f6c4a', S: '#f5e8cf', e: '#2b1d17', n: '#4a2e2a', b: '#ffadbb', i: '#ffc4d6', d: '#5c422c', y: '#df9c38', w: '#fffaf0' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        // wide round feathered owl head
-        { kind: 'ellipsoid', key: 's', at: [4, 3.2, 3.5], r: [4.35, 3.35, 3.45] },
-        // twin large cream circular facial discs + cream chin ruff
-        { kind: 'ellipsoid', key: 'S', at: [2.28, 2.85, 5.85], r: [1.82, 1.82, 1.18], k: 0.22 },
-        { kind: 'ellipsoid', key: 'S', at: [5.72, 2.85, 5.85], r: [1.82, 1.82, 1.18], k: 0.22 },
-        // brown V-brow crest dipping between the two cream eye discs (signature Owl pattern in Concept 07!)
-        { kind: 'cone', key: 's', a: [4, 5.15, 5.95], b: [4, 3.35, 6.85], ra: 1.35, rb: 0.35, k: 0.2 },
-        // hooked golden-amber owl beak
-        { kind: 'cone', key: 'y', a: [4, 2.55, 6.65], b: [4, 1.75, 7.85], ra: 0.68, rb: 0.2, k: 0.14 },
-        // perky horizontal-angled owl ear tufts
-        { kind: 'cone', key: 's', a: [1.35, 5.35, 3.55], b: [0.15, 6.85, 3.65], ra: 1.18, rb: 0.28, k: 0.35 },
-        { kind: 'cone', key: 's', a: [6.65, 5.35, 3.55], b: [7.85, 6.85, 3.65], ra: 1.18, rb: 0.28, k: 0.35 },
-      ],
-    },
-    gloss: { y: 0.65, s: 0.05, S: 0.04 },
-    fur: { keys: { s: 0.85, S: 0.45 }, length: 0.42, density: 9.5, droop: 0.1, thickness: 0.4 },
-    face: {
-      center: [4, 2.8],
-      size: [8.4, 5.2],
-      front: 6.15,
-      erase: { e: 'S', b: 'S' },
-      style: { eyeGap: 1.72, eyeY: 2.9, mouthY: 1.8, mouth: 'none', eyeSize: 0.82, blush: false, brows: false },
-    },
-    layers: [['ssss', 'SSSS']],
-  },
-
-  // 16. Koala: chubby grey plush face, big glossy dark vertical oval nose, huge fluffy white-fringed side ears
-  {
-    id: 'villagers:head_koala',
-    scale: 0.08333333333333333,
-    palette: { s: '#a8aab4', S: '#f4f4f8', e: '#2b1d17', n: '#32323c', b: '#ffadbb', i: '#ffc4d6', d: '#3a3434', y: '#ffb34a', w: '#eaecf2' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [4, 3.1, 3.55], r: [4.15, 3.2, 3.4] },
-        { kind: 'ellipsoid', key: 'S', at: [4, 1.75, 5.65], r: [2.45, 1.15, 1.55], k: 0.45 },
-        { kind: 'ellipsoid', key: 'n', at: [4, 2.68, 7.15], r: [0.85, 1.18, 0.62], k: 0.16 },
-        { kind: 'ellipsoid', key: 's', at: [-0.05, 4.45, 3.35], r: [2.15, 2.15, 0.98], k: 0.4 },
-        { kind: 'ellipsoid', key: 's', at: [8.05, 4.45, 3.35], r: [2.15, 2.15, 0.98], k: 0.4 },
-        { kind: 'ellipsoid', key: 'w', at: [-0.05, 4.45, 3.98], r: [1.55, 1.62, 0.58], k: 0.22 },
-        { kind: 'ellipsoid', key: 'w', at: [8.05, 4.45, 3.98], r: [1.55, 1.62, 0.58], k: 0.22 },
-      ],
-    },
-    gloss: { n: 0.85, s: 0.05, w: 0.04 },
-    fur: { keys: { s: 0.88, w: 1.0, S: 0.55 }, length: 0.52, density: 8.5, droop: 0.12, thickness: 0.44 },
-    face: {
-      center: [4, 2.95],
-      size: [8.2, 5.2],
-      front: 6.2,
-      erase: { e: 's', b: 's' },
-      style: { eyeGap: 1.95, eyeY: 3.35, eyeSize: 0.7, mouthY: 1.38, mouth: 'animal', blush: '#ffa8b6', brows: true },
-    },
-    layers: [['ssss', 'wwww']],
-  },
-
-  // =========================================================================
-  // SPECIES BODIES, PAWS, WINGS, FEET, TAILS & QUILLS
-  // =========================================================================
-  // Bare plush fur torso with fluffy cream chest bib (Fox in Concept 07!)
-  {
-    id: 'villagers:body_fur',
-    palette: { s: '#e8844a', S: '#fff4e6' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [3, 2.15, 2.0], r: [3.05, 2.15, 2.35] },
-        { kind: 'ellipsoid', key: 's', at: [0.95, 2.95, 2.0], r: [1.45, 1.12, 1.75], k: 0.7 },
-        { kind: 'ellipsoid', key: 's', at: [5.05, 2.95, 2.0], r: [1.45, 1.12, 1.75], k: 0.7 },
-        // big soft cream plush belly & chest bib!
-        { kind: 'ellipsoid', key: 'S', at: [3, 2.15, 3.25], r: [2.05, 1.75, 1.45], k: 0.35 },
-      ],
-    },
-    gloss: { s: 0.05, S: 0.04 },
-    fur: { keys: { s: 0.65, S: 0.85 }, length: 0.34, density: 9, droop: 0.08, thickness: 0.4 },
-  },
-  // Plump feathered owl torso with cream breast & scalloped brown feather markings (Owl in Concept 07!)
-  {
-    id: 'villagers:body_owl',
-    palette: { s: '#8f6c4a', S: '#f5e8cf' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        { kind: 'ellipsoid', key: 'S', at: [3, 2.15, 1.85], r: [2.85, 1.95, 2.08] },
-        { kind: 'ellipsoid', key: 's', at: [3, 2.25, 1.35], r: [2.82, 1.92, 1.78], k: 0.35 },
-        // upper breast cream & scalloped brown feather crescents peeking inside cardigan V-neck
-        { kind: 'ellipsoid', key: 'S', at: [3, 3.45, 3.35], r: [1.45, 0.65, 1.05], k: 0.22 },
-        { kind: 'ellipsoid', key: 's', at: [2.58, 3.45, 4.22], r: [0.38, 0.22, 0.22], k: 0.06 },
-        { kind: 'ellipsoid', key: 's', at: [3.42, 3.45, 4.22], r: [0.38, 0.22, 0.22], k: 0.06 },
-        { kind: 'ellipsoid', key: 's', at: [3.0, 3.12, 4.32], r: [0.4, 0.22, 0.22], k: 0.06 },
-      ],
-    },
-    gloss: { s: 0.05, S: 0.05 },
-    fur: { keys: { S: 0.55, s: 0.55 }, length: 0.28, density: 9, droop: 0.08, thickness: 0.38 },
-  },
-  // Tapered plush fur arm with dark "sock" paw tip (Fox, Bear/Otter)
-  {
-    id: 'villagers:arm_paw',
-    palette: { s: '#e8844a', d: '#3b2418' },
-    sdf: {
-      res: 2.3,
-      shapes: [
-        { kind: 'ellipsoid', key: 's', at: [1, 3.65, 1.0], r: [1.18, 1.15, 1.15] },
-        { kind: 'capsule', key: 's', a: [1, 3.55, 1.0], b: [1, 1.45, 1.06], r: 1.08, r2: 0.92, k: 0.35 },
-        { kind: 'ellipsoid', key: 'd', at: [1, 0.68, 1.12], r: [0.88, 0.85, 0.86], k: 0.22 },
-        { kind: 'capsule', key: 'd', a: [1, 0.82, 1.56], b: [1, 0.48, 1.9], r: 0.34, k: 0.18 },
-      ],
-    },
-    gloss: { s: 0.05, d: 0.08 },
-    fur: { keys: { s: 0.55, d: 0.35 }, length: 0.26, density: 9.5, droop: 0.06, thickness: 0.38 },
-  },
-  // Plump feathered wing-arm (Owl, Duck, Penguin)
-  {
-    id: 'villagers:arm_wing',
-    palette: { s: '#8f6c4a', u: '#2d3f6e' },
-    sdf: {
-      res: 2.3,
-      shapes: [
-        { kind: 'ellipsoid', key: 'u', at: [1, 3.65, 1.0], r: [1.22, 1.15, 1.18] },
-        { kind: 'capsule', key: 'u', a: [1, 3.5, 1.0], b: [1, 1.55, 1.05], r: 1.12, r2: 0.98, k: 0.3 },
-        // rounded wing-tip feathers peeking out of sleeve
-        { kind: 'ellipsoid', key: 's', at: [1, 0.68, 1.08], r: [0.72, 0.88, 0.95], k: 0.16 },
-        { kind: 'ellipsoid', key: 's', at: [1, 0.48, 1.58], r: [0.48, 0.58, 0.55], k: 0.14 },
-      ],
-    },
-    gloss: { s: 0.06, u: 0.08 },
-    fabric: { keys: { u: 'core:knit', s: 'core:felt' }, tile: 2.0, strength: 0.78 },
-  },
-  // Tapered bare plush fur leg (Fox, Bear, Owl, Hedgehog)
-  {
-    id: 'villagers:leg_fur',
-    palette: { s: '#e8844a' },
-    sdf: {
-      res: 2.2,
-      shapes: [{ kind: 'capsule', key: 's', a: [1, 4.0, 1.0], b: [1, 1.1, 1.0], r: 1.12, r2: 0.94 }],
-    },
-    gloss: { s: 0.05 },
-    fur: { keys: { s: 0.55 }, length: 0.26, density: 9.5, droop: 0.06, thickness: 0.38 },
-  },
-  // Plush animal paw-feet with dark sock markings & sculpted toes (Fox, Bear, Cat, Hedgehog)
-  {
-    id: 'villagers:shoes_paws',
-    palette: { d: '#3b2418' },
-    sdf: {
-      res: 2.4,
-      shapes: [
-        { kind: 'ellipsoid', key: 'd', at: [1, 0.72, 1.06], r: [0.98, 0.68, 1.02] },
-        { kind: 'ellipsoid', key: 'd', at: [1, 0.45, 1.68], r: [1.02, 0.45, 0.92], k: 0.26 },
-      ],
-    },
-    gloss: { d: 0.08 },
-    fabric: { keys: { d: 'core:felt' }, tile: 2.4, strength: 0.65 },
-  },
-  // Three-toed golden bird talons (Owl in Concept 07!)
-  {
-    id: 'villagers:shoes_talons',
-    palette: { y: '#df9c38' },
-    sdf: {
-      res: 2.6,
-      shapes: [
-        { kind: 'capsule', key: 'y', a: [1, 1.15, 1.0], b: [1, 0.35, 1.05], r: 0.52, r2: 0.44 },
-        { kind: 'capsule', key: 'y', a: [1, 0.32, 1.1], b: [0.38, 0.22, 2.15], r: 0.3, r2: 0.22, k: 0.14 },
-        { kind: 'capsule', key: 'y', a: [1, 0.32, 1.1], b: [1.0, 0.22, 2.28], r: 0.32, r2: 0.22, k: 0.14 },
-        { kind: 'capsule', key: 'y', a: [1, 0.32, 1.1], b: [1.62, 0.22, 2.15], r: 0.3, r2: 0.22, k: 0.14 },
-      ],
-    },
-    gloss: { y: 0.45 },
-  },
-  // Cute webbed duck/penguin feet
-  {
-    id: 'villagers:shoes_webbed',
-    palette: { y: '#f59e36' },
-    sdf: {
-      res: 2.4,
-      shapes: [
-        { kind: 'capsule', key: 'y', a: [1, 1.15, 1.0], b: [1, 0.35, 1.05], r: 0.56, r2: 0.48 },
-        { kind: 'ellipsoid', key: 'y', at: [1, 0.24, 1.65], r: [1.12, 0.24, 1.05], k: 0.2 },
-      ],
-    },
-    gloss: { y: 0.52 },
-  },
-
-  // --- Tails & Quill Halo (`part: 'tail'`, pivot [3, 0, 2]) ---
-  // 1. Huge sweeping plush Fox tail curving out to the side with big fluffy cream tip (Fox in Concept 07!)
-  {
-    id: 'villagers:tail_fox',
-    palette: { s: '#e8844a', S: '#fff4e6' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'capsule', key: 's', a: [2.6, 1.05, 0.35], b: [-0.85, 1.35, -0.55], r: 1.15, r2: 1.55 },
-        { kind: 'capsule', key: 's', a: [-0.85, 1.35, -0.55], b: [-1.65, 2.85, 0.15], r: 1.55, r2: 1.38, k: 0.45 },
-        { kind: 'cone', key: 'S', a: [-1.55, 2.75, 0.15], b: [-1.25, 4.45, 0.55], ra: 1.42, rb: 0.45, k: 0.38 },
-      ],
-    },
-    gloss: { s: 0.04, S: 0.04 },
-    fur: { keys: { s: 0.95, S: 1.0 }, length: 0.56, density: 8, droop: 0.12, thickness: 0.44 },
-  },
-  // 2. Full Hedgehog back & side spiky quill cape (frames the entire apron silhouette in Concept 07!)
-  {
-    id: 'villagers:quills_hedgehog',
-    palette: { w: '#6e503c', S: '#dfd0ba' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'ellipsoid', key: 'w', at: [3, 2.25, 0.65], r: [3.65, 2.35, 1.85] },
-        { kind: 'cone', key: 'w', a: [-0.1, 3.3, 1.4], b: [-1.75, 3.85, 0.8], ra: 0.95, rb: 0.2, k: 0.3 },
-        { kind: 'cone', key: 'w', a: [6.1, 3.3, 1.4], b: [7.75, 3.85, 0.8], ra: 0.95, rb: 0.2, k: 0.3 },
-        { kind: 'cone', key: 'w', a: [-0.25, 2.15, 1.5], b: [-1.95, 2.25, 0.9], ra: 1.0, rb: 0.2, k: 0.3 },
-        { kind: 'cone', key: 'w', a: [6.25, 2.15, 1.5], b: [7.95, 2.25, 0.9], ra: 1.0, rb: 0.2, k: 0.3 },
-        { kind: 'cone', key: 'w', a: [0.05, 0.95, 1.4], b: [-1.55, 0.75, 0.85], ra: 0.92, rb: 0.2, k: 0.3 },
-        { kind: 'cone', key: 'w', a: [5.95, 0.95, 1.4], b: [7.55, 0.75, 0.85], ra: 0.92, rb: 0.2, k: 0.3 },
-      ],
-    },
-    gloss: { w: 0.08 },
-    fur: { keys: { w: 1.0 }, length: 0.65, density: 7.5, droop: 0.04, thickness: 0.36 },
-  },
-  // 3. Giant curled plush Squirrel tail
-  {
-    id: 'villagers:tail_squirrel',
-    palette: { s: '#d8784a', S: '#fff2e2' },
-    sdf: {
-      res: 2.0,
-      shapes: [
-        { kind: 'capsule', key: 's', a: [2.8, 1.0, 0.3], b: [-0.45, 2.2, -1.15], r: 1.15, r2: 1.65 },
-        { kind: 'ellipsoid', key: 's', at: [-0.85, 3.65, -0.95], r: [1.65, 1.85, 1.65], k: 0.45 },
-        { kind: 'ellipsoid', key: 'S', at: [-0.55, 4.65, -0.45], r: [1.25, 1.25, 1.25], k: 0.35 },
-      ],
-    },
-    gloss: { s: 0.04, S: 0.04 },
-    fur: { keys: { s: 0.95, S: 1.0 }, length: 0.56, density: 8, droop: 0.1, thickness: 0.44 },
-  },
-  // 4. Striped Raccoon tail
-  {
-    id: 'villagers:tail_raccoon',
-    palette: { s: '#8a8a94', d: '#3c3e45' },
-    sdf: {
-      res: 2.1,
-      shapes: [
-        { kind: 'capsule', key: 's', a: [2.8, 1.0, 0.35], b: [-0.95, 1.45, -0.65], r: 1.05, r2: 1.38 },
-        { kind: 'ellipsoid', key: 'd', at: [0.85, 1.2, -0.15], r: [0.65, 1.22, 1.22], k: 0.08 },
-        { kind: 'ellipsoid', key: 'd', at: [-0.75, 1.45, -0.6], r: [0.75, 1.42, 1.42], k: 0.08 },
-      ],
-    },
-    gloss: { s: 0.05, d: 0.05 },
-    fur: { keys: { s: 0.85, d: 0.85 }, length: 0.48, density: 8.5, droop: 0.1, thickness: 0.42 },
-  },
-  // 5. Sleek curved Cat tail
-  {
-    id: 'villagers:tail_cat',
-    palette: { s: '#9a9aa4' },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        { kind: 'capsule', key: 's', a: [2.8, 1.05, 0.35], b: [-0.95, 1.85, -0.35], r: 0.58, r2: 0.52 },
-        { kind: 'capsule', key: 's', a: [-0.95, 1.85, -0.35], b: [-1.45, 3.45, 0.15], r: 0.52, r2: 0.48, k: 0.3 },
-      ],
-    },
-    gloss: { s: 0.05 },
-    fur: { keys: { s: 0.7 }, length: 0.35, density: 9, droop: 0.08, thickness: 0.38 },
-  },
-  // 6. Fluffy cotton Bunny / Sheep / Deer pom-pom tail
-  {
-    id: 'villagers:tail_bunny',
-    palette: { S: '#ffffff' },
-    sdf: {
-      res: 2.2,
-      shapes: [{ kind: 'ellipsoid', key: 'S', at: [3, 1.15, -0.55], r: [1.15, 1.15, 1.15] }],
-    },
-    gloss: { S: 0.04 },
-    fur: { keys: { S: 1.0 }, length: 0.48, density: 8.5, droop: 0.08, thickness: 0.44 },
-  },
-
-  // =========================================================================
-  // SIGNATURE COZY VILLAGER HELD PROPS (1/16 block per voxel, matching items!)
-  // =========================================================================
-  // 1. Rolled parchment map scroll with cord tie (Badger / Raccoon in Concept 07!)
+  // What neighbours carry (the same things as items: 1/16 block a voxel).
+  // 1. Rolled parchment map scroll with cord tie
   {
     id: 'villagers:prop_scroll',
     scale: 0.0625,
@@ -953,7 +382,7 @@
     gloss: { p: 0.12, r: 0.35 },
     fabric: { keys: { p: 'core:linen', r: 'core:leather' }, tile: 3, strength: 0.7, always: true },
   },
-  // 2. Carved wooden baker's spoon (Hedgehog in Concept 07!)
+  // 2. Carved wooden baker's spoon
   {
     id: 'villagers:prop_spoon',
     scale: 0.0625,
@@ -969,7 +398,7 @@
     gloss: { w: 0.42 },
     fabric: { keys: { w: 'core:wood' }, tile: 4, strength: 0.72, always: true },
   },
-  // 3. Leather-bound hardcover book with cream pages & gold spine (Owl in Concept 07!)
+  // 3. Leather-bound hardcover book with cream pages & gold spine
   {
     id: 'villagers:prop_book',
     scale: 0.0625,
@@ -986,7 +415,7 @@
     gloss: { l: 0.55, p: 0.08, g: 0.85 },
     fabric: { keys: { l: 'core:leather', p: 'core:linen' }, tile: 3, strength: 0.72, always: true },
   },
-  // 4. Warm glowing brass/iron lantern (Otter / Bear in Concept 07!)
+  // 4. Warm glowing brass/iron lantern
   {
     id: 'villagers:prop_lantern',
     scale: 0.0625,
@@ -1007,9 +436,6 @@
     fabric: { keys: { m: 'core:metal' }, tile: 3, strength: 0.65, always: true },
   },
 
-  // =========================================================================
-  // VILLAGER HOUSE & PHOTO (preserved verbatim)
-  // =========================================================================
   // The neighbours' houses: generated buildings (content/villagers/models/*.glb, made light by
   // tools/models/house_glb.mjs), about four cells across; each neighbour gets one of them (`houses` in the config).
   // Windows options: wharfside '{"glass":{"sat":0.3,"fill":0.4}}' (paler glass), timber_haven
@@ -1019,27 +445,6 @@
   // (the wharfside's; the timber haven has none), found as the highest narrow column in a map of the mesh's heights.
   { id: 'villagers:house_wharf', scale: 0.125, palette: { a: 'own', b: 'own', c: '#35566e' }, mesh: { file: 'villagers:wharfside', node: 'house', lod: 'house_lod', size: 33.6, shutters: true, paint: { pattern: 'a', glow: 'b', light: 0.6 } }, cut: { door: { outline: [[-3.9, 7.35], [0.15, 7.35], [0.15, 15.7], [-3.9, 15.7]], from: 5, to: 5.85, hinge: [-3.9, 0, 5.48], open: [0, 1.25, 0], hole: { deep: 7, wall: '#c4ad8c', floor: '#6e4c34', glow: 0.5 } } }, smoke: [[12.5, 32.8, 8.5]], lights: [{ at: [14.0, 14.0, 22.4], color: '#ffb469', intensity: 1.3, reach: 4 }] },
   { id: 'villagers:house_timber', scale: 0.125, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'villagers:timber_haven', node: 'house', lod: 'house_lod', size: 32.0, paint: { pattern: 'a', glow: 'b', light: 0.6 } }, cut: { door: { outline: [[0.85, 1.1], [5.8, 1.1], [5.8, 7.7], [0.85, 7.7]], from: 6.3, to: 7.25, hinge: [0.85, 0, 6.98], open: [0, 1.25, 0], hole: { deep: 7, wall: '#e2d6c4', floor: '#8a6244', glow: 0.5 } } }, lights: [{ at: [19.2, 8.0, 28.7], color: '#ffb469', intensity: 1.3, reach: 4 }] },
-  // Animal-scale (`1/12`) wide round wire-rim spectacles (`part: 'glasses'`, pivot [4, 0, 3.5])
-  {
-    id: 'villagers:glasses_round',
-    scale: 0.08333333333333333,
-    palette: { b: '#c89e4c' },
-    // (a wire this thin needs a fine grid: on a coarse one the rims fell between its points and only shards were left)
-    sdf: {
-      res: 6.5,
-      pad: 0.4,
-      shapes: [
-        { kind: 'ring', key: 'b', at: [2.26, 2.98, 7.42], r: 1.16, wire: 0.14, rot: [0, -8, 0] },
-        { kind: 'ring', key: 'b', at: [5.74, 2.98, 7.42], r: 1.16, wire: 0.14, rot: [0, 8, 0] },
-        // over the nose, and back to the ears
-        { kind: 'capsule', key: 'b', a: [3.4, 3.2, 7.56], b: [4, 3.42, 7.72], r: 0.13, k: 0.08 },
-        { kind: 'capsule', key: 'b', a: [4, 3.42, 7.72], b: [4.6, 3.2, 7.56], r: 0.13, k: 0.08 },
-        { kind: 'capsule', key: 'b', a: [1.12, 3.1, 7.26], b: [-0.12, 3.2, 4.0], r: 0.13, k: 0.08 },
-        { kind: 'capsule', key: 'b', a: [6.88, 3.1, 7.26], b: [8.12, 3.2, 4.0], r: 0.13, k: 0.08 },
-      ],
-    },
-    gloss: { b: 0.88 },
-  },
   {
     id: 'villagers:photo',
     scale: 0.0625,

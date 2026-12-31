@@ -99,7 +99,7 @@ export class Portraits {
 
   /** A data URL ('' if there is nothing to draw). */
   of(spec: ModelSpec, { px = 128, of = 'face' }: PortraitOptions = {}): Promise<string> {
-    const key = JSON.stringify([px, of, spec.shape, spec.ref, spec.skin, spec.palette, spec.parts, spec.clothing, spec.face])
+    const key = JSON.stringify([px, of, spec.shape, spec.ref, spec.head, spec.palette, spec.parts, spec.wear, spec.clothing, spec.face])
     let p = this.kept.get(key)
     if (p) this.kept.delete(key)
     else {
@@ -123,14 +123,13 @@ export class Portraits {
     await this.turn()
     if (this.gone) return ''
     const who = this.create(spec)
-    // (whoever paints faces is told how finely: this one is on no screen)
-    who.userData.pixelsPerBlock = px * FINER
     this.sitting.add(who)
     this.scene.add(who)
     try {
       if (!(await this.whole(who))) return ''
       await this.library.pictures.ready(who)
       const anim = who.userData.skinned as SkinnedAnim | undefined
+      this.library.skinned.blow(0) // (the wind, like the fur below, is set anew every frame)
       for (let i = 0; i < 4; i++) anim?.update(0.1)
       who.updateMatrixWorld(true)
       const target = this.targetOf(px * FINER)
@@ -139,7 +138,6 @@ export class Portraits {
       const linked = this.renderer.compileAsync(who, this.camera, this.scene)
       this.renderer.setRenderTarget(before)
       await linked
-      // (a painted face comes with the next frame)
       await this.turn()
       if (this.gone) return ''
       this.frame(who, this.eyesOf(who), of)
@@ -181,9 +179,7 @@ export class Portraits {
       Object.assign(slot.pose, restingEyes()) // (not in the middle of a blink)
     })
     if (at) return at
-    const head = who.getObjectByName('head')
-    this.box.setFromObject(head ?? who)
-    return head ? this.box.min.y + (this.box.max.y - this.box.min.y) * 0.42 : this.box.max.y * EYES
+    return this.box.setFromObject(who).max.y * EYES
   }
 
   private frame(who: Object3D, eyes: number, of: PortraitOf): void {

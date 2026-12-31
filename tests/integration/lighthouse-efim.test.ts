@@ -84,7 +84,7 @@ describe('Efim', { timeout: 60_000 }, () => {
     story(g, 'reset')
     expect(efims(g)).toEqual([])
   })
-  it('looks at whoever comes, a little to the camera in a talk shown close', async () => {
+  it('looks at whoever comes, a little to the camera in a talk with him shown close', async () => {
     const g = await after()
     const [e] = efims(g)
     const p = playerOf(g).transform!
@@ -92,9 +92,24 @@ describe('Efim', { timeout: 60_000 }, () => {
     const look = g.scheduler.list().find((s) => s.id === 'lighthouse:efim')!
     for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
     expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2)
-    vi.spyOn(service(g, 'cutscene:talk'), 'cheat').mockImplementation((to) => to - 0.4)
+    const talk = service(g, 'cutscene:talk')
+    vi.spyOn(talk, 'cheat').mockImplementation((to) => to - 0.4)
+    talk.begin(having(g, 'villager')[0]!) // (somebody else's: it is no matter of his)
+    for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
+    expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2)
+    talk.begin(e!)
     for (let i = 0; i < 40; i++) look.run({ dt: 0.05 } as never)
     expect(e!.transform!.rotY).toBeCloseTo(Math.PI / 2 - 0.4)
+  })
+  it('is drawn by a character model, and fidgets in his own way', async () => {
+    let habits: unknown
+    const g = await after(undefined, (made) => {
+      const pose = service(made, 'characters:pose')
+      vi.spyOn(pose, 'habits').mockImplementation((e, h) => void ('lightkeeper' in e && (habits = h)))
+    })
+    const [e] = efims(g)
+    expect(e!.model).toMatchObject({ shape: 'skinned', ref: 'workshops:lukyan', scale: 0.95, wear: { hat: 'worn:captain_cap' } })
+    expect(habits).toMatchObject({ tempo: 0.8 })
   })
   it('has a word for the player, and is none of the neighbours', async () => {
     const g = await after()
@@ -113,9 +128,14 @@ describe('Efim in a save', { timeout: 60_000 }, () => {
     clock(2026, 5, 1)
     g = await after()
   })
-  beforeAll(() => reload(g))
-  it('is one after a load, and after a room', () => {
+  // (as in a save made before he had his cap)
+  beforeAll(() => {
+    efims(g)[0]!.model!.wear = undefined
+    return reload(g)
+  })
+  it('is one after a load, and after a room, his cap on', () => {
     expect(efims(g)).toHaveLength(1)
+    expect(efims(g)[0]!.model!.wear).toEqual({ hat: 'worn:captain_cap' })
     goInto(g, 'house')
     goInto(g, null)
     expect(efims(g)).toHaveLength(1)

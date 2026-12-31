@@ -2,6 +2,7 @@ import { createCameraView, type CameraView } from './camera'
 import { createModelsApi, type ModelsApi } from './models'
 import type { GroundLayer, GroundMask } from './groundLayer'
 import type { Prop, SawnSpec } from '../../render/Batches'
+import { tellOldPerson } from '../../models/oldPerson'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
 import type { Scatter, ScatterOptions } from '../../render/Scatters'
@@ -148,6 +149,15 @@ export interface RenderApi {
        * takes. They go with the plugin.
        */
       expect(models: ReadonlyArray<NonNullable<Entity['model']>>): void
+      /**
+       * A character that is an object of a room and no entity (from `models.character`) stands there from now on: in
+       * the scene, or in a group that is not moved. Each frame it gets what an entity's character gets: its moves are
+       * played (don't call `update`), its feet are on the ground, it has fur as near as it is, a shade under it (`shade`:
+       * the round one), and other graphics give it its other file while the body it had stands in. So ask
+       * `models.skinned(who)` anew each frame. Returns how to take it away for good, out of the scene and freed; it goes
+       * with the plugin, too.
+       */
+      place(who: THREE.Object3D, shade: { radius: number; opacity: number }): () => void
       /** Such a picture goes from where it is into that one's hands, and is gone. */
       handTo(prop: Prop, taker: Entity): void
     }
@@ -417,9 +427,11 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           props.add(p)
           return Object.assign(p, { drop: () => void props.delete(p) })
         },
+        place: (who, shade) => track(game.renderer.entityRenderer.rooms.add(who, shade)),
         handTo: (prop, taker) => game.renderer.entityRenderer.handTo(prop, taker),
         leaveTo: (e, taker) => game.renderer.entityRenderer.leaveTo(e, taker),
         setModel: (e, model) => {
+          tellOldPerson(model)
           // a plain assignment would not put a new component into the ECS queries (nothing would draw it)
           if (e.model) {
             e.model = model

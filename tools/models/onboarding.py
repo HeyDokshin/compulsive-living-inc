@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-The introduction: Ося the otter (the ferry) in her captain's cap, Капа the capybara (keeps the
-island) with a flower behind her ear — heads for the chibi rig like the villagers' (8 wide × 7 deep
-at 1/12, front = +z) — and Ося's rowing boat with its oars (at 1/16: 3.75 blocks long, bow towards +z).
+The introduction: Ося the seal (the ferry) and Капа the capybara (keeps the island) are file models, kept here as they
+are; Ося's rowing boat with its oars is built here (at 1/16: 3.75 blocks long, bow towards +z).
 Writes content/onboarding/models.json5. Run: python3 tools/models/onboarding.py
 """
 import json
@@ -36,57 +35,7 @@ class G:
         return [[''.join(self.v.get((x, y, z), '.') for x in range(max(xs) + 1)) for z in range(max(zs) + 1)] for y in range(max(ys) + 1)]
 
 
-def head(muzzle=True):
-    """The villagers' head: a rounded 8 × 6 × 7 block, eyes and blush on the front (drawn over later)."""
-    g = G()
-    for x in range(8):
-        for y in range(6):
-            for z in range(7):
-                if (x in (0, 7)) and (y in (0, 5)):
-                    continue
-                if (z in (0, 6)) and (y == 5) and x in (0, 7):
-                    continue
-                g.set(x, y, z, 's')
-    g.set(2, 3, 6, 'e').set(5, 3, 6, 'e')
-    g.set(1, 2, 6, 'b').set(6, 2, 6, 'b')
-    if muzzle:
-        g.box(3, 4, 1, 2, 6, 6, 'S')
-    return g
-
-
-def otter():
-    g = head(muzzle=False)
-    # a wide pale muzzle with a dark nose, small round ears low on the sides
-    g.box(2, 5, 0, 2, 6, 6, 'S').box(3, 4, 1, 2, 7, 7, 'S').set(3, 2, 8, 'n').set(4, 2, 8, 'n')
-    g.box(0, 0, 3, 4, 2, 3, 's').box(7, 7, 3, 4, 2, 3, 's').set(0, 4, 3, 'i').set(7, 4, 3, 'i')
-    # the captain's cap: a white crown, a dark band and a visor over the forehead, a little anchor
-    g.box(1, 6, 6, 7, 1, 5, 'w').box(1, 6, 6, 6, 1, 5, 'd').box(2, 5, 8, 8, 2, 4, 'w')
-    g.box(1, 6, 6, 6, 6, 7, 'd')
-    g.set(3, 7, 6, 'y').set(4, 7, 6, 'y')
-    return g
-
-
-def capybara():
-    g = head(muzzle=False)
-    # a long, square snout and little ears up at the back
-    g.box(1, 6, 0, 3, 6, 6, 'S').box(2, 5, 0, 2, 7, 7, 'S').box(2, 5, 1, 2, 8, 8, 'S')
-    g.set(2, 2, 9, 'n').set(5, 2, 9, 'n')
-    g.box(1, 1, 6, 6, 1, 2, 's').box(6, 6, 6, 6, 1, 2, 's').set(1, 6, 2, 'i').set(6, 6, 2, 'i')
-    # an orange flower behind the right ear
-    g.box(6, 7, 6, 7, 3, 4, 'y').set(7, 7, 4, 'r').set(6, 6, 3, 'l')
-    return g
-
-
-HEAD_PAL = {'s': '#8a6448', 'S': '#e8d6bf', 'e': '#2a2230', 'n': '#3a2420', 'b': '#ffadbb', 'i': '#d8a890', 'd': '#2f3e5c', 'w': '#fffaf0',
-            'y': '#ffb34a', 'r': '#ff8a5c', 'l': '#7cc47f'}
-FACE = {'center': [4, 3.2], 'size': [7.6, 5.6], 'front': 7, 'erase': {'e': 's', 'b': 's'}, 'style': {'eyeGap': 1.5, 'eyeY': 3.5, 'mouthY': 1.9}}
-models = [
-    {'id': 'onboarding:head_otter', 'scale': 1 / 12, 'palette': HEAD_PAL, 'layers': otter().layers(), 'face': FACE,
-     'fur': {'keys': {'s': 0.7, 'S': 0.5}, 'length': 0.5, 'density': 7, 'droop': 0.25}},
-    {'id': 'onboarding:head_capybara', 'scale': 1 / 12, 'palette': {**HEAD_PAL, 's': '#a8784e', 'S': '#bf8f63', 'n': '#4a2e22'}, 'layers': capybara().layers(),
-     'face': {**FACE, 'style': {**FACE['style'], 'eyeSize': 0.7, 'lids': 0.25, 'mouth': 'none'}},
-     'fur': {'keys': {'s': 0.8, 'S': 0.6}, 'length': 0.7, 'density': 5, 'droop': 0.3}},
-]
+models = []
 
 # --- Ося's rowing boat: 60 long (z, bow towards +z) × 26 wide (x) at 1/16. Planks in two tones, a painted
 # band under a dark gunwale, ribs, floor boards, three seats (the stern's with the newcomer's things), a
@@ -212,34 +161,46 @@ models.append({
 
 # the skinned models of the pack, kept as they are (made by rig_fit.py, not here)
 SKINNED = """  // Капа (content/onboarding/models/*.glb, made by tools/models/rig_fit.py): she plays the player's clips.
-  { id: 'onboarding:kapa', skinned: { height: 1.5, light: 'onboarding:kapa_light', clipsFrom: 'player:boy',
-      eyes: { left: [0.162, 1.383], right: [-0.158, 1.383], size: [0.037, 0.046], front: 0.1, color: '#2a1512', lid: '#a2714a', drawn: true },
+  { id: 'onboarding:kapa', skinned: { height: 1.5, wide: { side: 0.41, front: 0.37 }, light: 'onboarding:kapa_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' }, gait: { roll: 3, shift: 0.03 },
+      eyes: { left: [0.162, 1.383], right: [-0.158, 1.383], size: [0.037, 0.046], front: 0.1, color: '#2a1512', lid: '#a2714a', lashes: 2, drawn: true },
       mouth: { at: [0, 1.172], wide: 0.066, drawn: true, color: '#4a2817', cat: 0.8 },
       surfaces: [
-        { color: '#9c6a41', is: 'fur' }, { color: '#91623b', is: 'fur' }, { color: '#b08056', is: 'fur' }, { color: '#a3724b', is: 'fur' },
-        { color: '#805534', is: 'fur' }, { color: '#4d2c1b', is: 'leather', to: 0.12 }, { color: '#c4aa8d', is: 'wool', to: 0.35 },
-        { color: '#a2b597', is: 'wool', from: 0.4, to: 1.16 }, { color: '#92a485', is: 'wool', from: 0.4, to: 1.16 },
-        { color: '#efae35', is: 'skin', from: 1.55 }, { color: '#5f7a2c', is: 'cloth', from: 1.7 },
+        { color: '#efae35', is: 'skin', from: 1.55 }, { color: '#9c6a41', is: 'fur', from: 0.75 }, { color: '#91623b', is: 'fur', from: 0.75 }, { color: '#805534', is: 'fur', from: 0.75 },
+        { color: '#a2b597', is: 'wool', from: 0.4, to: 1.16 }, { color: '#92a485', is: 'wool', from: 0.4, to: 1.16 }, { color: '#c4aa8d', is: 'wool', from: 0.12, to: 0.22 },
+        { color: '#5f7a2c', is: 'cloth', from: 1.7 }, { color: '#805534', is: 'cloth', from: 0.2, to: 0.52 }, { color: '#4d2c1b', is: 'leather', to: 0.13 },
       ],
       soft: [
-        { bone: 'spine005', from: [-0.23, 1.68, 0], to: [-0.25, 1.81, 0], size: [0.09, 0.1, 0.09], freq: 5, most: 10 },
+        { bone: 'spine005', from: [-0.23, 1.68, 0], to: [-0.25, 1.81, 0], size: [0.09, 0.1, 0.09], freq: 5, most: 10, thin: true, twitch: { deg: 7, every: 9 } },
         { bone: 'spine005', from: [0.28, 1.64, -0.02], to: [0.29, 1.85, -0.02], size: [0.16, 0.2, 0.16], ramp: 0.25, freq: 4, most: 10 },
       ],
     },
   },
   // Ося, the same way: a seal in a sailor's jersey.
-  { id: 'onboarding:osya', skinned: { height: 1.36, light: 'onboarding:osya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
-      eyes: { left: [0.155, 1.355], right: [-0.158, 1.355], size: [0.046, 0.046], front: 0.1, color: '#1d1a20', lid: '#aeb0b0', drawn: true },
-      mouth: { at: [0, 1.192], wide: 0.056 },
+  { id: 'onboarding:osya', skinned: { height: 1.36, wide: { side: 0.55, front: 0.40 }, light: 'onboarding:osya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 5, shift: 0.04 },
+      eyes: { left: [0.155, 1.355], right: [-0.158, 1.355], size: [0.046, 0.046], front: 0.1, color: '#1d1a20', drawn: true },
+      mouth: { at: [0, 1.192], wide: 0.066, color: '#33271f', bends: { wide: 0.17, by: 0.03 } },
       surfaces: [
-        { color: '#969da3', is: 'fur' }, { color: '#8a9096', is: 'fur' }, { color: '#787e84', is: 'fur' }, { color: '#a3a8ac', is: 'fur' },
-        { color: '#cec6b8', is: 'fur', from: 1.02 }, { color: '#bdb7ae', is: 'fur', from: 1.02 }, { color: '#2b2b30', is: 'gloss', from: 1.27, to: 1.34 },
-        { color: '#e6dfd0', is: 'wool', from: 0.45, to: 1.12 }, { color: '#2b3c54', is: 'wool', from: 0.45, to: 1.15 },
-        { color: '#3b4a5e', is: 'cloth', from: 0.9, to: 1.15 }, { color: '#99332b', is: 'cloth', from: 0.65, to: 1 },
+        { color: '#cec6b8', is: 'fur', from: 1.02 }, { color: '#bdb7ae', is: 'fur', from: 1.02 }, { color: '#969da3', is: 'fur', from: 1 }, { color: '#787e84', is: 'fur', from: 1 },
+        { color: '#a3a8ac', is: 'fur', from: 1 }, { color: '#787e84', is: 'fur', from: 0.65, to: 1 }, { color: '#969da3', is: 'fur', to: 0.5 }, { color: '#787e84', is: 'fur', to: 0.5 },
+        { color: '#cec6b8', is: 'fur', to: 0.5 }, { color: '#616b78', is: 'wool', from: 0.95, to: 1.18, within: 0.5 }, { color: '#a0a09e', is: 'wool', from: 0.65, to: 1.15, within: 0.67 },
+        { color: '#676e78', is: 'wool', from: 0.65, to: 1.15, within: 0.67 }, { color: '#85878b', is: 'wool', from: 0.65, to: 1.15, within: 0.67 },
+        { color: '#e6dfd0', is: 'wool', from: 0.5, to: 1.12, within: 0.67 }, { color: '#2b3c54', is: 'wool', from: 0.5, to: 1.18, within: 0.67 },
+        { color: '#99332b', is: 'cloth', from: 0.65, to: 1.02, front: 0.1 }, { color: '#2b2b30', is: 'gloss', from: 1.27, to: 1.34 },
       ],
       soft: [
         { bone: 'spine003', from: [0, 0.9, 0.39], to: [0, 0.69, 0.45], size: [0.15, 0.05, 0.04], freq: 2.4, most: 10 },
       ],
+      // (flippers too short to meet in front of so wide a chest: they pat it)
+      moves: {
+        clap: { seconds: 1.1, upper: true, keys: [
+          { at: 0.18, bones: { upper_armR: [-70, 0, 0], forearmR: [-20, 0, 0], upper_armL: [-70, 0, 0], forearmL: [-20, 0, 0] } },
+          { at: 0.3, ease: 'in', bones: { upper_armR: [-70, 0, 36], forearmR: [-20, 0, 36], upper_armL: [-70, 0, -36], forearmL: [-20, 0, -36] } },
+          { at: 0.42, bones: { upper_armR: [-70, 0, 0], forearmR: [-20, 0, 0], upper_armL: [-70, 0, 0], forearmL: [-20, 0, 0] } },
+          { at: 0.54, ease: 'in', bones: { upper_armR: [-70, 0, 36], forearmR: [-20, 0, 36], upper_armL: [-70, 0, -36], forearmL: [-20, 0, -36] } },
+          { at: 0.66, bones: { upper_armR: [-70, 0, 0], forearmR: [-20, 0, 0], upper_armL: [-70, 0, 0], forearmL: [-20, 0, 0] } },
+          { at: 0.78, ease: 'in', bones: { upper_armR: [-70, 0, 36], forearmR: [-20, 0, 36], upper_armL: [-70, 0, -36], forearmL: [-20, 0, -36] } },
+        ] },
+      },
     },
   },
 """
@@ -249,7 +210,7 @@ with open(OUT, 'w') as f:
     f.write('// Generated by tools/models/onboarding.py\n[\n' + SKINNED)
     for m in models:
         f.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n    palette: {json.dumps(m['palette'])},\n")
-        for extra in ('pivot', 'surface', 'fur', 'face'):
+        for extra in ('pivot', 'surface'):
             if extra in m:
                 f.write(f"    {extra}: {json.dumps(m[extra], ensure_ascii=False)},\n")
         f.write("    layers: [\n")

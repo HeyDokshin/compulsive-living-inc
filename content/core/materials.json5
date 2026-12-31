@@ -203,41 +203,12 @@
     ],
   },
   {
-    // vertical ribbed corduroy for plush trousers & coats
-    id: 'core:corduroy',
-    shading: 0.78,
-    occlusion: 0.42,
-    layers: [
-      { kind: 'fibers', colors: ['#747474', '#d4d4d4'], scale: 12, octaves: 2, relief: 0.85, params: { stretch: 14 }, warp: 0.02, seed: 39 },
-      { kind: 'grain', colors: ['#888888', '#c6c6c6'], scale: 96, blend: 'overlay', opacity: 0.22, seed: 40 },
-    ],
-  },
-  {
-    id: 'core:denim',
-    shading: 0.6,
-    occlusion: 0.25,
-    layers: [
-      { kind: 'twill', colors: ['#8c8c8c', '#c9c9c9'], scale: 20, relief: 0.5, params: { wobble: 0.5 }, seed: 33 },
-      { kind: 'noise', colors: ['#9a9a9a', '#d2d2d2'], scale: 3, octaves: 4, blend: 'overlay', opacity: 0.45, seed: 35 },
-    ],
-  },
-  {
     id: 'core:linen',
     shading: 0.6,
     occlusion: 0.3,
     layers: [
       { kind: 'weave', colors: ['#8e8e8e', '#cdcdcd'], scale: 14, relief: 0.5, seed: 36 },
       { kind: 'noise', colors: ['#a5a5a5', '#d0d0d0'], scale: 2, octaves: 3, blend: 'overlay', opacity: 0.3, seed: 37 },
-    ],
-  },
-  {
-    id: 'core:tweed',
-    shading: 0.72,
-    occlusion: 0.38,
-    layers: [
-      { kind: 'twill', colors: ['#7e7e7e', '#cdcdcd'], scale: 11, relief: 0.62, params: { wobble: 0.8 }, seed: 38 },
-      { kind: 'grain', colors: ['#585858', '#f0f0f0'], scale: 96, blend: 'overlay', opacity: 0.5, seed: 39 },
-      { kind: 'noise', colors: ['#8a8a8a', '#d6d6d6'], scale: 6, octaves: 3, blend: 'soft', opacity: 0.45, seed: 40 },
     ],
   },
   {

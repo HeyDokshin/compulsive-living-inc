@@ -3,6 +3,7 @@ import type { ZodType } from 'zod'
 import {
   BlobShadowSchema,
   BlockerSchema,
+  MODEL_MIGRATIONS,
   ModelSchema,
   SilhouetteSchema,
   TransformSchema,
@@ -18,6 +19,7 @@ import type { Hooks } from '../events/Hooks'
 import { deepMerge } from '../util/objects'
 import type { Dispose } from '../util/disposables'
 
+import { tellOldPerson } from '../models/oldPerson'
 import { checkMigrations, type Migrations } from '../save/versions'
 
 export interface ComponentDef {
@@ -34,12 +36,12 @@ export interface ComponentDef {
 }
 
 /** Components every entity may have, known to the engine. */
-const ENGINE_COMPONENTS: Omit<ComponentDef, 'owner' | 'version'>[] = [
+const ENGINE_COMPONENTS: Array<Omit<ComponentDef, 'owner' | 'version'> & { version?: number }> = [
   { name: 'uid', persistent: true },
   { name: 'prefab', persistent: true },
   { name: 'name', persistent: true },
   { name: 'transform', schema: TransformSchema, persistent: true },
-  { name: 'model', schema: ModelSchema, persistent: true },
+  { name: 'model', schema: ModelSchema, persistent: true, version: 5, migrations: MODEL_MIGRATIONS },
   { name: 'view', persistent: false },
   { name: 'silhouette', schema: SilhouetteSchema, persistent: true },
   { name: 'blobShadow', schema: BlobShadowSchema, persistent: true },
@@ -64,7 +66,7 @@ export class Entities {
     private events: EventBus<GameEvents>,
     private hooks: Hooks<GameHooks>,
   ) {
-    for (const c of ENGINE_COMPONENTS) this.components.set(c.name, { ...c, owner: 'engine', version: 1 })
+    for (const c of ENGINE_COMPONENTS) this.components.set(c.name, { ...c, owner: 'engine', version: c.version ?? 1 })
   }
 
   define(
@@ -159,6 +161,7 @@ export class Entities {
     }
     this.given.add(key)
     if (!def.schema) return value
+    if (key === 'model') tellOldPerson(value)
     const r = def.schema.safeParse(value)
     if (!r.success) {
       const issues = r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')

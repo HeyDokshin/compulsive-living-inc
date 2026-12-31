@@ -22,6 +22,7 @@ import { FabricTextures } from './render/fabric'
 import { TerrainDetail, type DetailLook } from './render/terrainDetail'
 import { MaterialTextures } from './render/materialTextures'
 import { IconRenderer } from './render/IconRenderer'
+import { DyeBake } from './render/DyeBake'
 import { Portraits } from './render/Portraits'
 import { ReadBack } from './render/ReadBack'
 import { ModelLibrary } from './models/ModelLibrary'
@@ -93,6 +94,7 @@ export class Game extends GameCore {
   private readBack!: ReadBack
   private iconRenderer!: IconRenderer
   portraits!: Portraits
+  private dyes!: DyeBake
   private readonly disposers: Array<() => void> = []
 
   // services
@@ -145,6 +147,8 @@ export class Game extends GameCore {
       this.renderer.island.reset()
       if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.reset()
     })
+    // (after that: what is dyed is dyed anew of the pictures as they are then)
+    this.modelLibrary.skinned.dyer = this.dyes = new DyeBake(this.renderer.renderer)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
     this.materialTextures = new MaterialTextures(this.materials, () => this.renderer.maxAnisotropy)
@@ -582,6 +586,7 @@ export class Game extends GameCore {
     this.materialTextures.dispose()
     this.iconRenderer.dispose()
     this.portraits.dispose()
+    this.dyes.dispose()
     this.modelLibrary.fabrics?.dispose()
     this.modelLibrary.dispose()
     this.renderer.dispose()

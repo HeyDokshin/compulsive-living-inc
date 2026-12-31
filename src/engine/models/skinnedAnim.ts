@@ -1,6 +1,7 @@
 /** What one skinned character plays: its clips mixed, and the small moves laid over them (breath, lean, glances). */
 import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type AnimationAction, type Bone, type Material, type Object3D } from 'three'
 import { BodyLife } from './bodyLife'
+import { gaitAt, type GaitShift } from './gaitLayer'
 import { bounce, type Off } from './inertia'
 import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
 import { type Overlay } from './moves'
@@ -10,7 +11,8 @@ import { Hands } from './hands'
 import { rootBone } from './skinnedTemplate'
 import { SoftMotion } from './softMotion'
 import { hangingOf, type Hanging } from './softParts'
-import { LAYS, type Blending, type Lay, type SkinnedAnim, type Template } from './skinnedTypes'
+import { UpperShot } from './upperMoves'
+import { LAYS, type Blending, type HandSpot, type Lay, type SkinnedAnim, type Template } from './skinnedTypes'
 
 /** The legs go at most this many times faster than their clip. */
 const MOST_HASTE = 3.6
@@ -34,16 +36,19 @@ const BOTH_HANDS: ReadonlySet<string> = new Set(['chop', 'dig'])
 const HOLDING_ON: ReadonlySet<string> = new Set(['rowing', 'climb'])
 /** Moves of one who stands about with something in the hand: the hand goes on holding it (what lies on the palm would fall). */
 const STILL_HOLDING: ReadonlySet<string> = new Set(['peer', 'roll', 'rock'])
+/** …and those that leave the hands on what they are on in the world. */
+const HANDS_STAY: ReadonlySet<string> = new Set([...STILL_HOLDING, 'nod'])
 
 /** An overlay on one character's bone. */
 interface Laid {
   bone: Object3D
   turn: Quaternion
 }
-/** A bone as the clips left it (put back before they play on), and how far off that it still is after a jump of theirs. */
+/** A bone as the clips left it (put back before they play on), the same with what the upper body does by itself (`raise`), and how far off that it still is after a jump of theirs. */
 interface Posed {
   bone: Object3D
   bare: Quaternion
+  made: Quaternion
   off: Quaternion
 }
 const lay = (body: Object3D, list: readonly Overlay[]): Laid[] =>
@@ -62,6 +67,9 @@ function layOver(list: readonly Laid[], share: number): void {
   }
 }
 
+/** A move asked for while the file is on its way is made if that comes within so many seconds: later it would answer nothing. */
+const LATE = 2.5
+
 /** Before the name of a clip played once, among the tracks. */
 const ONCE = 'once:'
 
@@ -70,6 +78,11 @@ interface Track {
   action: AnimationAction
   weight: number
   target: number
+  /** Of a move played once, this frame: how much of the legs and how much of the upper body it has. */
+  legs: number
+  top: number
+  /** …and it on the upper body alone, for what the mixer gives that too little of. */
+  upper?: UpperShot
 }
 
 /**
@@ -86,6 +99,8 @@ export class Anim implements SkinnedAnim {
   private loops: Track[] = []
   private shots: Track[] = []
   private shot: Track | null = null
+  /** The move asked for while there was no body to make it, and the seconds it is still wanted. */
+  private wanted: { name: string; rate: number; left: number } | null = null
   /** Seconds the one-shot still stands where it hit. */
   private stopped = 0
   /** The blow that comes back up the arms (ten degrees each). */
@@ -103,10 +118,17 @@ export class Anim implements SkinnedAnim {
   /** Where in the step walking and running are (0…1): one for both, so the feet agree. */
   private step = 0
   private readonly mix: GaitMix = { idle: 1, walk: 0, run: 0 }
+  /** What its kind's own gait adds to the walk now. */
+  private readonly manner: GaitShift = { roll: 0, side: 0, up: 0 }
   private started = false
   private readonly laid: Partial<Record<Lay, Laid[]>> = {}
   private grabs = false
   private grabbing = 0
+  /** The arms' part of `grab`, left and right: one hand may be on something without the other. */
+  private readonly armsUp: [Laid[], Laid[]] = [[], []]
+  /** What the hands are on in the world (left, right), and how far off they are. */
+  private readonly spots: [HandSpot | null, HandSpot | null] = [null, null]
+  readonly handGap: [number, number] = [Infinity, Infinity]
   private pulls = false
   /** …or it just walks backwards. */
   private walksBack = false
@@ -147,11 +169,13 @@ export class Anim implements SkinnedAnim {
   /** Everyone stands in a moment and at a pace of their own. */
   private readonly idleFrom = Math.random()
   private readonly idlePace = 0.9 + Math.random() * 0.2
-  private hands: Hands | null = null
+  private fists: Hands | null = null
   /** Time put by in a frame that was left out. */
   private saved = 0
   private own: readonly Material[] = []
   disposed = false
+  /** Gives back the file its body is of: once, when it goes. */
+  letGo: (() => void) | null = null
   names: readonly string[] = []
 
   constructor(private blending: Blending) {}
@@ -169,15 +193,24 @@ export class Anim implements SkinnedAnim {
     if (hips) this.hipsBare.copy(hips.position)
     const hanging = [...hangingOf(body, t.soft), ...worn]
     body.traverse((o) => {
-      if ((o as Bone).isBone && !hanging.some((h) => h.object === o)) this.posed.push({ bone: o, bare: o.quaternion.clone(), off: new Quaternion() })
+      if ((o as Bone).isBone && !hanging.some((h) => h.object === o))
+        this.posed.push({ bone: o, bare: o.quaternion.clone(), made: o.quaternion.clone(), off: new Quaternion() })
     })
-    this.soft = hanging.length ? new SoftMotion(body, hanging) : null
-    this.hands = new Hands(body, t)
+    this.soft = hanging.length ? new SoftMotion(body, hanging, Math.floor(this.idleFrom * 2 ** 32)) : null
+    const fists = (this.fists = new Hands(body, t))
+    const grab = this.laid.grab ?? []
+    for (const side of [0, 1] as const) this.armsUp[side] = grab.filter((l) => fists.ofArm(side, l.bone))
+    this.laid.grab = grab.filter((l) => !fists.ofArm(0, l.bone) && !fists.ofArm(1, l.bone))
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
+    const { wanted } = this
+    this.wanted = null
+    if (wanted) this.once(wanted.name, wanted.rate)
   }
 
   dispose(): void {
     this.disposed = true
+    this.letGo?.()
+    this.letGo = null
     this.feet = null
     if (this.mixer) {
       this.mixer.stopAllAction()
@@ -195,7 +228,7 @@ export class Anim implements SkinnedAnim {
     this.posed.length = 0
     this.hips = null
     this.soft = null
-    this.hands = null
+    this.fists = null
   }
 
   private clip(name: string): AnimationClip | undefined {
@@ -211,7 +244,7 @@ export class Anim implements SkinnedAnim {
     let tr = this.tracks.get(key)
     if (!tr) {
       const taken = this.tracks.has(once ? clip.name : ONCE + clip.name)
-      tr = { action: this.mixer.clipAction(taken ? clip.clone() : clip), weight: 0, target: 0 }
+      tr = { action: this.mixer.clipAction(taken ? clip.clone() : clip), weight: 0, target: 0, legs: 0, top: 0 }
       tr.action.setEffectiveWeight(0)
       this.tracks.set(key, tr)
     }
@@ -261,7 +294,13 @@ export class Anim implements SkinnedAnim {
     this.pulls = on && back
   }
 
+  hands(left: HandSpot | null, right: HandSpot | null): void {
+    this.spots[0] = left
+    this.spots[1] = right
+  }
+
   once(name: string, rate = 1): boolean {
+    if (!this.mixer && !this.disposed) this.wanted = { name, rate, left: LATE }
     const tr = this.track(name, this.shots)
     if (!tr) return false
     if (this.shot && this.shot !== tr) this.shot.target = 0
@@ -278,6 +317,7 @@ export class Anim implements SkinnedAnim {
   }
 
   rest(name: string): void {
+    if (this.wanted?.name === name) this.wanted = null
     const clip = this.clip(name)
     if (this.shot && clip && this.shot === this.tracks.get(ONCE + clip.name)) this.shot.target = 0
   }
@@ -295,14 +335,25 @@ export class Anim implements SkinnedAnim {
     this.tires = share
   }
 
+  glad(share: number): void {
+    this.soft?.glad(share)
+  }
+
   get holding(): boolean {
-    return !!this.hands?.holding
+    return !!this.fists?.holding
+  }
+
+  get soles(): SkinnedAnim['soles'] {
+    return this.feet?.spots ?? null
   }
 
   update(passed: number, ground?: FootGround, far = false): void {
     const mixer = this.mixer
     const t = this.t
-    if (!mixer || !t) return
+    if (!mixer || !t) {
+      if (this.wanted && (this.wanted.left -= passed) <= 0) this.wanted = null
+      return
+    }
     // small in the picture: every other frame
     const dt = passed + this.saved
     if (far && this.saved === 0 && this.started) {
@@ -348,6 +399,8 @@ export class Anim implements SkinnedAnim {
 
     const slide = this.blending.blend > 0 ? dt / this.blending.blend : 1
     const fresh = !this.started
+    this.freed = fresh ? (this.named ? 0 : 1) : approach(this.freed, this.named ? 0 : 1, slide)
+    const grounded = smooth(this.freed)
     let sum = 0
     for (const tr of this.loops) {
       tr.weight = this.started ? approach(tr.weight, tr.target, slide) : tr.target
@@ -356,29 +409,36 @@ export class Anim implements SkinnedAnim {
     // the one-shot leaves in time to be gone as its clip ends
     let over = 0
     let lets = 0
+    let away = 0
     for (const tr of this.shots) {
       const a = tr.action
       if (a.getClip().duration - a.time <= this.blending.blend * a.timeScale) tr.target = 0
       tr.weight = approach(tr.weight, tr.target, slide)
       over += smooth(tr.weight)
       if (!STILL_HOLDING.has(a.getClip().name)) lets += smooth(tr.weight)
+      if (!HANDS_STAY.has(a.getClip().name)) away += smooth(tr.weight)
     }
     const cover = Math.min(1, over)
-    for (const tr of this.loops) put(tr.action, sum > 0 ? (smooth(tr.weight) / sum) * (1 - cover) : 0)
-    for (const tr of this.shots) put(tr.action, over > 0 ? (smooth(tr.weight) / over) * cover : 0, tr.target > 0)
+    const stands = this.share(over, cover, (1 - this.mix.idle) * grounded)
+    for (const tr of this.loops) put(tr.action, sum > 0 ? (smooth(tr.weight) / sum) * (1 - stands) : 0)
     // the clips go on from the bones as they left them
     this.stopped = Math.max(0, this.stopped - dt)
     for (const tr of this.shots) tr.action.paused = this.stopped > 0 && tr === this.shot
     this.pose(mixer, dt)
     this.started = true
-    this.hands?.update(slide, 1 - Math.min(1, lets), this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
+    this.fists?.place(this.spots, slide, Math.min(1, away))
+    this.fists?.update(slide, 1 - Math.min(1, lets), this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
     this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
-    if (this.grabbing > 0) this.over('grab', smooth(this.grabbing) * (1 - cover))
+    // (hands on something in the world: leaning to it the same way)
+    const grab = smooth(this.grabbing) * (1 - cover)
+    const onL = Math.max(grab, this.fists?.onSpot(0) ?? 0)
+    const onR = Math.max(grab, this.fists?.onSpot(1) ?? 0)
+    this.over('grab', Math.max(onL, onR))
+    if (onL > 0) layOver(this.armsUp[0], onL)
+    if (onR > 0) layOver(this.armsUp[1], onR)
     const b = this.blending
     const { idle, walk, run } = this.mix
-    this.freed = fresh ? (this.named ? 0 : 1) : approach(this.freed, this.named ? 0 : 1, slide)
-    const grounded = smooth(this.freed)
-    const free = grounded * (1 - cover)
+    const free = grounded * (1 - stands)
     const still = idle * free
     const life = this.life
     life.update(dt, still, run * free, push * free, b.breathEvery, this.gazing)
@@ -394,12 +454,20 @@ export class Anim implements SkinnedAnim {
     this.over('lift', (life.lift * b.glance * 0.4 * (1 - heed) + this.headUp * heed) / 10)
     this.tired += (this.tires - this.tired) * follow(TIRE_TIME, dt)
     this.over('tired', this.tired * free)
+    const { manner } = this
+    const own = walk * free * b.manner
+    if (t.gait && own > 0) gaitAt(this.step, t.walkSteps.contact, t.gait, manner)
+    else manner.roll = manner.side = manner.up = 0
+    this.over('waddle', (manner.roll * own) / 10)
     this.over('jar', bounce(this.jarring, JAR_PACE, JAR_DAMP, dt))
     if (this.hips) {
-      const side = life.weight * b.sway * this.hipsBare.y
+      const high = this.hipsBare.y
+      const side = life.weight * b.sway * high
       this.hips.position.x += side * SHIFT_SIDE
       this.hips.position.y -= Math.abs(side) * SHIFT_DOWN
       this.hips.position.y += (idle * t.idleRise + walk * t.walkSteps.rise + run * t.runSteps.rise) * grounded
+      this.hips.position.x += manner.side * own * high
+      this.hips.position.y += manner.up * own * high
     }
     if (ground) this.ground = ground
     if (this.ground && this.feet) {
@@ -409,12 +477,51 @@ export class Anim implements SkinnedAnim {
       this.feet.slides = this.slides
       const left = idle + walk * loopAt(t.walkSteps.contact[0], at) + run * loopAt(t.runSteps.contact[0], at)
       const right = idle + walk * loopAt(t.walkSteps.contact[1], at) + run * loopAt(t.runSteps.contact[1], at)
-      this.feet.update(dt, this.ground, grounded * smooth(this.footing), yaw, left + (1 - left) * cover, right + (1 - right) * cover, idle > 0.6)
+      this.feet.update(dt, this.ground, grounded * smooth(this.footing), yaw, left + (1 - left) * stands, right + (1 - right) * stands, idle > 0.6)
     }
     // (the hips are down already: the lean is of what is above them)
     this.over('pitch', (life.push * b.lean + (this.feet?.slope ?? 0) * (2 - idle) * b.lean) / 10)
-    this.hands?.reach()
-    this.soft?.update(dt, b.soft)
+    this.fists?.reach(this.handGap)
+    this.soft?.update(dt, b.soft, b.lively, b)
+  }
+
+  /**
+   * Deals out what the one-shots have of the body (`cover`, of `over` in all) while it walks by `going` (0…1): of the legs an
+   * upper one has only what the walk leaves. The mixer gives them so much of the whole body. Returns how much of the legs they have.
+   */
+  private share(over: number, cover: number, going: number): number {
+    const uppers = this.t?.uppers
+    let stands = 0
+    for (const tr of this.shots) {
+      tr.top = over > 0 ? (smooth(tr.weight) / over) * cover : 0
+      tr.legs = uppers?.has(tr.action.getClip().name) ? tr.top * (1 - going) : tr.top
+      stands += tr.legs
+      // (one that has none of the legs is not in the mix, but its time goes on)
+      put(tr.action, tr.legs, tr.target > 0 || tr.weight > 0)
+    }
+    return stands
+  }
+
+  /** After the mixer: it gave the loops as much of the upper body as of the legs, and the one-shots take there what is theirs. */
+  private raise(): void {
+    const { body, shots } = this
+    let cover = 0
+    let stands = 0
+    for (const tr of shots) {
+      cover += tr.top
+      stands += tr.legs
+    }
+    if (!body || cover - stands < 1e-6) return
+    // how much of the mix stays, and what there is with what was laid so far
+    const stays = Math.max(0, 1 - cover) / (1 - stands)
+    let there = stays
+    for (const tr of shots) {
+      const lacks = tr.top - stays * tr.legs
+      if (lacks < 1e-6) continue
+      there += lacks
+      tr.upper ??= new UpperShot(body, tr.action.getClip())
+      tr.upper.lay(tr.action.time, lacks / there)
+    }
   }
 
   /** Is one of these moves on (until it starts to leave)? */
@@ -438,16 +545,18 @@ export class Anim implements SkinnedAnim {
     for (const p of this.posed) {
       p.bone.quaternion.copy(p.bare)
       // (kept until the new pose is known: where it was, not how far off)
-      if (jumped) p.off.copy(p.bare).multiply(part.slerpQuaternions(NONE, p.off, left))
+      if (jumped) p.off.copy(p.made).multiply(part.slerpQuaternions(NONE, p.off, left))
     }
     if (hips) {
       hips.position.copy(hipsBare)
       if (jumped) hipsOff.multiplyScalar(left).add(hipsBare)
     }
     mixer.update(dt)
+    for (const p of this.posed) p.bare.copy(p.bone.quaternion)
+    this.raise()
     for (const p of this.posed) {
-      p.bare.copy(p.bone.quaternion)
-      if (jumped) p.off.premultiply(part.copy(p.bare).invert())
+      p.made.copy(p.bone.quaternion)
+      if (jumped) p.off.premultiply(part.copy(p.made).invert())
     }
     if (hips) {
       hipsBare.copy(hips.position)

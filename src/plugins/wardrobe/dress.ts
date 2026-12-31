@@ -1,82 +1,84 @@
-/** Dressing the character, without a screen: what a choice changes, whether it is on, a look at random. */
-import type { Entity, Finish } from '@sdk'
-import { CHANNELS, FACE_DEFAULTS, FACE_GROUPS, GARMENTS, SLOT_DEFAULTS, SLOTS, type FaceStyle, type WardrobeOption } from './options'
+/** Dressing the character, without a screen: what a choice changes, whether it is on (somebody at random: `dice.ts`). */
+import { WEAR, type Entity, type Finish, type WearSlot } from '@sdk'
+import { placeOf, type Body, type Look, type Thing } from './options'
+import type { Shot } from './pages'
 
 export type Model = NonNullable<Entity['model']>
 
+/** What becomes of what the character has; null: it goes. */
 export interface Change {
-  palette?: Record<string, string>
-  parts?: Record<string, string>
-  face?: FaceStyle
-  clothing?: Record<string, Finish>
+  /** Another body: it comes as it was made, with nothing of what the one before had on. */
   skin?: string
+  palette?: Record<string, string | null>
+  clothing?: Record<string, Finish | null>
+  wear?: Record<string, string | null>
 }
 
-const same = (a: unknown, b: unknown) => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : a === b)
+const SLOTS = Object.keys(WEAR) as WearSlot[]
+
+const same = (a?: string, b?: string) => a?.toLowerCase() === b?.toLowerCase()
 
 /** What putting this on changes. */
-export function changeOf(o: WardrobeOption): Change {
-  if (o.kind === 'look') return { palette: o.palette, parts: o.parts, face: { ...FACE_DEFAULTS, ...o.face }, skin: o.skin ?? '' }
-  if (o.kind === 'color') return { palette: { [o.channel!]: o.color! } }
-  if (o.kind === 'face') return { face: o.style }
-  return { parts: o.parts ?? { [o.part!]: o.model! } }
-}
+export const changeOf = (o: Look | Thing): Change =>
+  o.kind === 'look' ? { skin: o.skin } : { wear: { ...Object.fromEntries(placeOf(o.slot).map((slot) => [slot, null])), [o.slot]: o.model ?? null } }
+
+const merged = <T>(old: Record<string, T> = {}, change: Record<string, T | null> = {}): Record<string, T> =>
+  Object.fromEntries(Object.entries({ ...old, ...change }).filter((e): e is [string, T] => e[1] !== null))
 
 /** The character with a change made to it (a new model; the one given stays). */
 export function wear(model: Model, change: Change): Model {
-  const face = { ...model.face, ...change.face }
-  // the drawn eyes follow the eye color
-  if (change.palette?.e) face.eyeColor = change.palette.e
-  const clothing = { ...(change.clothing ?? model.clothing) }
-  for (const [channel, hex] of Object.entries(change.palette ?? {}))
-    for (const g of GARMENTS) if (g.channel === channel) for (const part of g.parts) if (clothing[part]) clothing[part] = { ...clothing[part]!, color: hex }
+  const { palette, clothing, wear: worn, face: _face, ...body } = model
+  const kept = change.skin ? {} : { palette, clothing, wear: worn }
   return {
-    ...model,
-    clothing,
-    palette: { ...model.palette, ...change.palette },
-    parts: { ...model.parts, ...change.parts },
-    face,
-    skin: change.skin ?? model.skin,
+    ...body,
+    ref: change.skin ?? body.ref,
+    palette: merged(kept.palette, change.palette),
+    clothing: merged(kept.clothing, change.clothing),
+    wear: merged(kept.wear, change.wear),
   }
-}
-
-/** A ready-made body has its hair, face and clothes in one piece: the same character put together from pieces, which can be changed one by one. */
-export function pieces(model: Model, options: readonly WardrobeOption[]): Model {
-  if (!model.skin) return model
-  const look = options.find((o) => o.kind === 'look' && o.skin === model.skin)
-  return wear(model, { ...(look && changeOf(look)), skin: '' })
 }
 
 /** Is it on them now? */
-export function worn(model: Model, o: WardrobeOption): boolean {
-  if (o.kind === 'look') return (o.skin ?? '') === (model.skin ?? '')
-  const change = changeOf(o)
-  return (
-    Object.entries(change.parts ?? {}).every(([k, v]) => (model.parts?.[k] ?? SLOT_DEFAULTS[k] ?? 'none') === v) &&
-    Object.entries(change.palette ?? {}).every(([k, v]) => same(model.palette?.[k], v)) &&
-    Object.entries(change.face ?? {}).every(([k, v]) => same(model.face?.[k] ?? FACE_DEFAULTS[k], v))
-  )
+export function worn(model: Model, o: Look | Thing): boolean {
+  if (o.kind === 'look') return o.skin === model.ref
+  return o.model ? model.wear?.[o.slot] === o.model : !placeOf(o.slot).some((slot) => model.wear?.[slot])
 }
 
-/** Somebody at random: a ready-made look, or hair, face, clothes and colours each by chance. */
-export function anyone(options: readonly WardrobeOption[], random: () => number): Change {
-  const pick = (fits: (o: WardrobeOption) => boolean) => {
-    const list = options.filter(fits)
-    return list[Math.floor(random() * list.length)]
-  }
-  const skin = pick((o) => o.kind === 'look')?.skin
-  // a ready-made body is complete as it is
-  if (skin) return { skin }
-  const all = [
-    pick((o) => o.kind === 'style' && o.part === 'head'),
-    ...SLOTS.map((slot) => pick((o) => o.kind === 'style' && o.slot === slot)),
-    ...Object.keys(CHANNELS).map((channel) => pick((o) => o.kind === 'color' && o.channel === channel)),
-    ...FACE_GROUPS.map((group) => pick((o) => o.kind === 'face' && o.group === group)),
-  ].flatMap((o) => (o ? [changeOf(o)] : []))
-  return {
-    skin: '',
-    palette: Object.assign({}, ...all.map((c) => c.palette)) as Change['palette'],
-    parts: Object.assign({}, ...all.map((c) => c.parts)) as Change['parts'],
-    face: Object.assign({}, ...all.map((c) => c.face)) as Change['face'],
-  }
+/** Something that is dyed: a channel of the body, or a thing in a slot. */
+export interface Dyed {
+  /** The letter of the palette, and the name its cloth goes by. */
+  color: string
+  cloth: string
+  /** Its own colour. */
+  own: string
+}
+export const slotDyed = (slot: WearSlot, own: string): Dyed => ({ color: WEAR[slot].key, cloth: slot, own })
+
+/** How it is finished now (nothing: as it was made). */
+export function finishOf(model: Model, d: Dyed): Finish | undefined {
+  const color = model.palette?.[d.color]
+  return model.clothing?.[d.cloth] ?? (color ? { quality: 'normal', color } : undefined)
+}
+
+/** Finished another way. An ordinary cloth is only a colour, and its own colour is nothing at all: then it is as it was made. */
+export function finish(d: Dyed, f?: Finish): Change {
+  const plain = !f || (f.quality === 'normal' && !f.weave)
+  return { palette: { [d.color]: !f || same(f.color, d.own) ? null : f.color }, clothing: { [d.cloth]: plain ? null : f } }
+}
+
+/** …without what this body has no place for (it was put on when it had: nobody sees it, and nothing takes it off). */
+export function fitted(model: Model, body: Body): Model {
+  const gone = SLOTS.filter((slot) => !body.slots.includes(slot))
+  const none = (keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, null]))
+  return wear(model, { palette: none(gone.map((slot) => WEAR[slot].key)), clothing: none(gone), wear: none(gone) })
+}
+
+/** The character for a picture that shows `of` them: what is not in it is left out, so that it is not drawn again when that changes. */
+export function pictured(model: Model, of: Shot): Model {
+  const off = SLOTS.filter((slot) => !model.wear?.[slot])
+  const out: Record<string, null> = Object.fromEntries(off.map((slot) => [slot, null]))
+  const palette: Record<string, null> = Object.fromEntries(off.map((slot) => [WEAR[slot].key, null]))
+  // (the shoes are in the whole picture alone)
+  if (of !== 'whole') palette.o = out.o = null
+  return wear(model, { palette, clothing: out })
 }

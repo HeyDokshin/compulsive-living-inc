@@ -1,5 +1,6 @@
 /** What one can do inside the museum: look at whoever is in a case (one after another, where a cell has several), talk to the curator. */
 import { t, type Entity, type PluginApi } from '@sdk'
+import { overDesk } from '@shared/seatedKeeper'
 import type { HallConfig } from './hallConfig'
 import type { Shown } from './onShow'
 
@@ -13,6 +14,8 @@ export function setupLooking(
     inside: () => boolean
     /** Everyone with a place at a cell of the world; null: no case there. */
     at: (x: number, z: number) => readonly Shown[] | null
+    /** Mira, if she is at the desk. */
+    curator: () => Entity | null
     onDesk: (actor: Entity) => void
   },
 ): void {
@@ -65,14 +68,13 @@ export function setupLooking(
       api.ui.toast(about, { ms: cfg.plainToastMs })
     },
   })
+  const ask = { priority: 60, anim: 'none', sound: 'ui:pop', run: (ctx: { actor: Entity }) => opts.onDesk(ctx.actor) } as const
   interactions.register({
     id: 'museum:desk',
     block: '#museum:desks',
-    priority: 60,
-    anim: 'none',
-    sound: 'ui:pop',
-    label: 'Поговорить со смотрительницей',
+    label: () => t(opts.curator() ? 'Поговорить со смотрительницей' : 'mus.desk'),
     when: () => opts.inside(),
-    run: (ctx) => opts.onDesk(ctx.actor),
+    ...ask,
   })
+  interactions.register({ id: 'museum:curator', label: 'Поговорить со смотрительницей', ...overDesk(opts.curator), ...ask })
 }

@@ -144,9 +144,13 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/frame.mjs` | `npm run m1 -- frame`: how many milliseconds a frame of the island costs on the M1, against the baseline |
 | `tools/frameReport.mjs` | what `tools/frame.mjs` makes of its numbers: medians, spread, one run against another |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
+| `tools/castRows.mjs` | who stands in the `cast-*` rows of `npm run shots` |
+| `tools/shotBodies.mjs` | tells which characters in a picture of `npm run shots` still wait for their files |
+| `tools/shotNames.mjs` | tells which names given to `npm run shots -- --only` it has not got |
 | `tools/islands.mjs` | the islands of many seeds side by side as maps, made without starting the game |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
 | `tools/size.mjs` | compares build sizes |
+| `tools/size_limit.mjs` | stops a build larger than 100 MB, in a pull request and before publishing |
 | `tools/e2e-shares.mjs` | shares the browser tests out among GitHub's runners by how long each takes |
 | `tools/untranslated.mjs` | lists Russian text that has no English; `--write` records that there is less of it |
 | `tools/modelBlocks.ts` | the two editions of the build: the 3D models at the end of the one-file game's page, or as files beside the page of the site |

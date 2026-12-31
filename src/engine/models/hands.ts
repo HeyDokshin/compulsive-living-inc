@@ -4,8 +4,8 @@ import { addFist, measureHand, palmOf, type Fist } from './fist'
 import type { Palms } from './meet'
 import { approach, smooth } from './motion'
 import { overlays, type Overlay, type Standing } from './moves'
-import { SECOND, SecondHand } from './reach'
-import type { Template } from './skinnedTypes'
+import { ArmReach, SECOND } from './reach'
+import type { HandSpot, Template } from './skinnedTypes'
 
 const RIGHT = ['handR', 'RightHand', 'mixamorigRightHand', 'hand_r']
 const LEFT = ['handL', 'LeftHand', 'mixamorigLeftHand', 'hand_l']
@@ -24,10 +24,10 @@ const STEADY = 0.78
 const CUPPED = 0.28
 /** …and hang half open when the hand is empty. */
 const RELAXED = 0.16
-/** From the wrist to the middle of the palm (rig voxels), for a hand nobody could measure. */
+/** From the wrist to the middle of the palm (twelfths of a block), for a hand nobody could measure. */
 const PALM = 0.75
-/** A rig's fist, at the end of its arm (rig voxels): things in the hand are placed about it. */
-const RIG_FIST = [0, -3.4, 0.4] as const
+/** Where the fist is from the part a thing hangs off (twelfths of a block): things in the hand are placed about it. */
+const FIST = [0, -3.4, 0.4] as const
 const VOXEL = 1 / 12
 const NONE = new Quaternion()
 
@@ -99,8 +99,8 @@ export function trayTurn(scene: Object3D): Overlay[] {
 }
 
 /**
- * Held items hang off a part named `armR` in rig voxel units (1/12 of a block): give the right hand such a part, so
- * tools sit in the fist of a skinned character as they do on a rig. Things carried on the palm hang off `palmR`, those
+ * Held items hang off a part named `armR` that is measured in twelfths of a block: the right hand gets such a part, placed
+ * so that a tool's grip is in the fist whatever scale its file is in. Things carried on the palm hang off `palmR`, those
  * let down by their bow off `hangR`.
  */
 export function addHandSocket(body: Object3D, t: Template): void {
@@ -122,8 +122,8 @@ export function addHandSocket(body: Object3D, t: Template): void {
     palm.quaternion.copy(turn)
     const arm = new Group()
     arm.name = name
-    // a rig's arm has its fist lower down: put that on the palm
-    arm.position.set(-RIG_FIST[0], -RIG_FIST[1], -RIG_FIST[2])
+    // (things are placed about the fist, lower down on the part: that is put on the palm)
+    arm.position.set(-FIST[0], -FIST[1], -FIST[2])
     rigScale.add(palm)
     palm.add(arm)
   }
@@ -136,6 +136,20 @@ interface Laid {
   bone: Object3D
   turn: Quaternion
 }
+/** A hand and the spot in the world it is on. */
+interface Placed {
+  readonly arm: ArmReach
+  /** Where that is and which way the handle runs: kept while the hand leaves it. */
+  readonly at: Vector3
+  readonly shaft: Vector3
+  /** It has a spot now; how far the hand has come to it, and how much of the arm that takes after what the moves do. */
+  held: boolean
+  taken: number
+  share: number
+  /** How well it gets there. */
+  near: number
+}
+const placed = (arm: ArmReach): Placed => ({ arm, at: new Vector3(), shaft: new Vector3(), held: false, taken: 0, share: 0, near: 1 })
 const part = new Quaternion()
 const points = new Vector3()
 
@@ -161,7 +175,8 @@ export class Hands {
   private up = 0
   private down = 0
   private both = RELAXED
-  private readonly second: SecondHand
+  /** The left hand and the right one. */
+  private readonly placed: readonly [Placed, Placed]
   /** The thing whose second grip `grip` is (null: it has none), where that is in the right hand, and how much the left one is on it. */
   private thing: Object3D | undefined
   private grip: Object3D | null = null
@@ -189,12 +204,42 @@ export class Hands {
     this.fist = body.getObjectByName('armR')
     this.palm = body.getObjectByName('palmR')
     this.bow = body.getObjectByName('hangR')
-    this.second = new SecondHand(body, named(body, LEFT), t)
+    this.placed = [placed(new ArmReach(body, named(body, LEFT), 1, t)), placed(new ArmReach(body, handOf(body), -1, t))]
   }
 
   /** Is anything in the right hand? */
   get holding(): boolean {
     return !!(shown(this.fist) ?? shown(this.palm) ?? shown(this.bow))
+  }
+
+  /** Is this a bone of the left (0) or the right (1) arm? */
+  ofArm(side: 0 | 1, bone: Object3D): boolean {
+    return this.placed[side].arm.has(bone)
+  }
+
+  /** How much the left (0) or the right (1) hand is on its spot in the world. */
+  onSpot(side: 0 | 1): number {
+    return this.placed[side].share
+  }
+
+  /** Before `update`: the spots in the world the hands are on (left, right). `away`: how much of the arms a move has that needs them. */
+  place(spots: readonly [HandSpot | null, HandSpot | null], slide: number, away: number): void {
+    for (let i = 0; i < 2; i++) {
+      const p = this.placed[i]!
+      const s = spots[i]
+      p.held = !!s
+      if (s) {
+        p.at.set(s.x, s.y, s.z)
+        p.shaft.set(s.dx, s.dy, s.dz)
+      }
+      p.taken = approach(p.taken, s ? 1 : 0, slide)
+      p.share = smooth(p.taken) * (1 - away)
+    }
+  }
+
+  /** How far a hand on its way to a spot, or on it, is to close (as `Hands.closed`). */
+  private static closing(p: Placed): number {
+    return p.held && p.share >= smooth(p.taken) / 2 ? p.near : 0
   }
 
   /**
@@ -214,10 +259,10 @@ export class Hands {
     const takes = both && grips && !!this.grip
     this.taken = approach(this.taken, takes ? 1 : 0, slide)
     this.arm = approach(this.arm, grips || carries ? 1 : 0, slide)
-    this.closed = approach(this.closed, grips || hangs || holds ? 1 : carries ? CUPPED : RELAXED, slide)
+    this.closed = approach(this.closed, grips || hangs || holds ? 1 : Math.max(carries ? CUPPED : RELAXED, Hands.closing(this.placed[1])), slide)
     this.up = approach(this.up, carries ? 1 : 0, slide)
     this.down = approach(this.down, hangs ? 1 : 0, slide)
-    this.both = approach(this.both, holds ? 1 : takes ? Math.max(RELAXED, this.near) : RELAXED, slide)
+    this.both = approach(this.both, holds ? 1 : Math.max(RELAXED, takes ? this.near : 0, Hands.closing(this.placed[0])), slide)
     const steady = smooth(this.arm) * free * STEADY
     if (steady > 0) for (const l of this.still) l.bone.quaternion.slerp(l.turn, steady)
     for (const l of this.arms) {
@@ -231,8 +276,16 @@ export class Hands {
     Hands.lay(this.left, smooth(this.both))
   }
 
-  /** Last of all, when everything else has moved the body and what is in the right hand: the left one goes to its handle. */
-  reach(): void {
+  /**
+   * Last of all, when everything else has moved the body and what is in the right hand: the hands go to their spots in the
+   * world (`gaps`: how far they are from them), and the left one to its handle.
+   */
+  reach(gaps: [number, number]): void {
+    for (let i = 0; i < 2; i++) {
+      const p = this.placed[i]!
+      if (p.share > 0) p.near = p.arm.to(p.at, p.shaft, p.share)
+      gaps[i] = p.held ? p.arm.gap(p.at) : Infinity
+    }
     if (this.taken <= 0 || !this.fist) return
     const { thing, grip } = this
     // (the thing is gone from the hand: from where it was the fingers come off as they do from any other)
@@ -241,7 +294,7 @@ export class Hands {
       grip.updateMatrix()
       this.at.multiplyMatrices(thing.matrix, grip.matrix)
     }
-    this.near = this.second.reach(this.fist, this.at, smooth(this.taken))
+    this.near = this.placed[0].arm.reach(this.fist, this.at, smooth(this.taken))
   }
 
   private static lay(list: readonly Laid[], share: number): void {

@@ -75,7 +75,7 @@ export interface HallPlan {
   doors: Cell[]
   ways: Way[]
   desks: Cell[]
-  /** Where the curator stands (center of the C cells), if anywhere. */
+  /** Where the curator sits (center of the C cells), if anywhere. */
   curator: { x: number; z: number } | null
   /** Decorations standing on the floor. */
   decor: Array<Cell & { kind: 'plant' | 'lamp' }>

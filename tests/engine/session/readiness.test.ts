@@ -19,10 +19,12 @@ function game(there: () => boolean, playing = true) {
     loads.track(file).catch((e: unknown) => loads.isLost(e, () => {}))
   }
   const rebuildAll = vi.fn(ask)
+  /** …and characters whose file came and could not be read. */
+  const people = vi.fn(() => void (loads.unread = 0))
   const emit = vi.fn()
   const chunks = { pending: 0, terrainReady: true, retryFailed: () => {} }
   const g = {
-    modelLibrary: { loads },
+    modelLibrary: { loads, skinned: { askAgain: people } },
     materialTextures: { pending: 0 },
     renderer: { chunks, warmUp: async () => {}, entityRenderer: { rebuildAll } },
     icons: { clear: vi.fn() },
@@ -31,7 +33,7 @@ function game(there: () => boolean, playing = true) {
     changingPlace: false,
     title: { visible: { value: !playing } },
   } as unknown as Game
-  return { g, loads, ask, emit, rebuildAll, ready: (again?: boolean) => placeReady(g, { maxWait: 0.05, again }) }
+  return { g, loads, ask, emit, rebuildAll, people, ready: (again?: boolean) => placeReady(g, { maxWait: 0.05, again }) }
 }
 
 it('a place whose file could not be had is late, and whole once the file is there', async () => {
@@ -85,6 +87,23 @@ it('what is lost in the middle of play is asked for by and by, and not for ever'
     expect(rebuildAll).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(3_600_000)
     expect(rebuildAll).toHaveBeenCalledTimes(4)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('a character whose file could not be read keeps nobody out, and is asked for again by itself', async () => {
+  vi.useFakeTimers()
+  try {
+    const { g, loads, people, rebuildAll } = game(() => true)
+    keepAsking(g)
+    loads.missed(new Error('out of memory'), () => {})
+    expect([loads.lost, loads.unread]).toEqual([0, 1])
+    await vi.advanceTimersByTimeAsync(21_000)
+    expect(people).toHaveBeenCalledTimes(1)
+    expect(rebuildAll).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    expect(people).toHaveBeenCalledTimes(1)
   } finally {
     vi.useRealTimers()
   }

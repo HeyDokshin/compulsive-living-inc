@@ -32,8 +32,8 @@ describe('shaders skip the work that would show nothing', () => {
     waterMat.dispose()
   })
 
-  it('a character skips fabric detail that has faded out or has no weight', () => {
-    const charMat = createCharacterMaterial(createSceneUniforms(), undefined, {
+  it('cloth skips fabric detail that has faded out or has no weight', () => {
+    const charMat = createCharacterMaterial(createSceneUniforms(), {
       uMat0: { value: null as never },
       uMat1: { value: null as never },
       uMat2: { value: null as never },

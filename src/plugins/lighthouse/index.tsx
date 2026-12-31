@@ -64,6 +64,7 @@ export default definePlugin({
   description: 'Старый маяк: сквозная история острова, находки и атлас',
   dependsOn: ['items'],
   optionalDependsOn: [
+    'characters',
     'scenes',
     'decor',
     'terrain',

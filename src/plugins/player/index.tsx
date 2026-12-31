@@ -503,13 +503,6 @@ export default definePlugin({
       placeAtSpawn(api, e, cfg.spawnView)
     }
     const player = e
-    // a body the prefab gained after this save was made (a skinned character) is put on; the look of the
-    // rig's parts stays in the save for when it is taken off
-    const skin = (api.registry('prefabs').get('player:player')?.components as { model?: { skin?: string } } | undefined)?.model?.skin
-    if (skin && player.model?.shape === 'rig' && player.model.skin === undefined) {
-      player.model = { ...player.model, skin }
-      api.render.views.refresh(player)
-    }
     api.render.follow(player)
     api.events.on('world:generated', () => placeAtSpawn(api, player, cfg.spawnView))
     // the buildings of a new island went up after that, maybe right in front (the introduction brings one ashore elsewhere)

@@ -4,6 +4,7 @@ import { setLocale, type Locale } from '../i18n/i18n'
 import { uiPrefs } from '../ui/prefs'
 import { fitUiScale, uiScale, type UiScale } from '../ui/scale'
 import { createLogger } from '../util/log'
+import { CHARACTER_LIGHT } from './characterLight'
 import { deviceOf, type DeviceInfo } from './device'
 import { GLASS_LOOKS, type GlassChoice } from './glassLooks'
 import { GRAPHICS_OPTIONS, type PresetValues } from './graphicsOptions'
@@ -136,6 +137,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.maxShells': 14,
     'render.characters.fabric': true,
     'render.characters.light': false,
+    ...CHARACTER_LIGHT.ultra,
     'render.detail.max': 256,
     // a picture stretched over a big dense screen is sharpened (see render/sharpen.ts)
     'fx.sharpen': 0.6,
@@ -195,6 +197,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.maxShells': 14,
     'render.characters.fabric': true,
     'render.characters.light': false,
+    ...CHARACTER_LIGHT.high,
     'render.detail.max': 256,
     'fx.sharpen': 0.6,
   },
@@ -255,6 +258,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.maxShells': 8,
     'render.characters.fabric': true,
     'render.characters.light': false,
+    ...CHARACTER_LIGHT.medium,
     'render.detail.max': 128,
     'fx.sharpen': 0,
   },
@@ -305,7 +309,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.models.style': 'blocks',
     'render.lodTransition': 0,
     'render.lodDistance': 0,
-    // characters stay round with drawn faces; no fur shells or weave, block close-ups up to 64 texels
+    // characters from their light files, without fur; no weave, block close-ups up to 64 texels
     'render.vegetation.density': 0.3,
     'render.vegetation.grass': 1,
     'render.vegetation.fine': false,
@@ -318,6 +322,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.maxShells': 6,
     'render.characters.fabric': false,
     'render.characters.light': true,
+    ...CHARACTER_LIGHT.low,
     'render.detail.max': 64,
     'fx.sharpen': 0,
   },

@@ -1,8 +1,8 @@
-/** A page of the museum's desk on a whole sheet: things to choose on one side, the chosen one and the curator's words on the other. */
+/** A page of the museum's desk on a whole sheet: things to choose on one side, the chosen one and the curator's words on the other (without her face: she is out, the desk serves alone). */
 import { t, ui } from '@sdk'
 import type { Entry, Section } from './sections'
 
-export function SectionPage({ section, face, name, said }: { section: Section; face: Promise<string>; name: string; said: string }) {
+export function SectionPage({ section, face, name, said }: { section: Section; face?: Promise<string>; name: string; said: string }) {
   const [chosen, choose] = ui.useChosen(section.entries)
   const also = chosen && section.also?.(chosen)
   ui.useActions([

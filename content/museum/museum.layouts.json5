@@ -5,7 +5,7 @@
 //   .  parquet            a b c d e r  carpets: fish, insects, stones, old things, expeditions, the museum's red
 //   E  showcase (a run of them: one exhibit, a species per cell)   A  artifact pedestal
 //   p  potted plant       L  lamp       nn / uu  bench: one sits looking to the back wall / away from it
-//   R  reception desk     C  where the curator stands (behind the desk)
+//   R  reception desk     C  where Mira sits (behind the desk)
 //   S  where you appear (else: at the first of `doors`)   D  door: step on it to go out
 // `doors`: characters that are doors to other halls. `cases`: characters that hold those of a kind — `places`: only those that live there,
 // `stand`: what they are built as (museum.stands.json5); `behind`: characters that are the back of a case. Its places are given out in the
@@ -35,9 +35,11 @@
       props: {
         desk: [
           { model: 'museum:guest_book', at: [0.75, 0, 0.05] },
+          { model: 'museum:letter', at: [1.9, 0, -0.26] },
           { model: 'museum:bell', at: [2.75, 0, 0.2] },
           { model: 'decor:table_lamp', at: [3.5, 0, -0.1] },
         ],
+        away: { model: 'administration:away', at: [2.2, 0, 0.22] },
       },
       room: { night: { ambient: 1.4, warm: 0.62 }, mood: { color: '#fff1d6', tint: 0.18, ambient: 1.2 }, dressing: { set: 'museum:lobby' }, lamps: [[7, 0], [10, 0], [0, 7], [0, 2], [17, 3], [17, 9]] },
     },

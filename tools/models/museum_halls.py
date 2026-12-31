@@ -97,6 +97,12 @@ def guest_book():
         ], note=NOTE)
 
 
+def letter():
+    """The sheet Mira writes on: its foot towards her."""
+    return model('museum:letter', {'w': '#fbf4e2'}, {'w': 'paper'},
+                 [group(panel('w', (0, .06, 3.2), size=(5, 6.4), thick=.1, edge=.02, turn=FLAT, face='administration:page'), turn=(0, 176, 0))], note=NOTE)
+
+
 def banner():
     """Cloth on a rod, with an emblem and a fringe."""
     return model(
@@ -320,7 +326,7 @@ def bell():
 
 def all_models():
     return [
-        bench(), emblem(), sign(), medallion(), plaque(), crest(), guest_book(), banner(), wall_map(), lamp(), plant(), bell(),
+        bench(), emblem(), sign(), medallion(), plaque(), crest(), guest_book(), letter(), banner(), wall_map(), lamp(), plant(), bell(),
         board_model('museum:back_meadow', 'museum:back_meadow', 5, 1.9), board_model('museum:back_wood', 'museum:back_wood', 5, 1.9), board_model('museum:back_night', 'museum:back_night', 5.9, 1.9, frame='#6b5a86'), board_model('museum:strata_board', 'museum:strata_board', 5, 2.3),
         coral_branch(), coral_fan(), coral_round(), anemone(), kelp(), weed(), grass(), rocks(), driftwood(), lily(), arch(),
         bloom('museum:daisy', '#fffaf0', '#f2c14a', 9, 11), bloom('museum:coneflower', '#e58ab0', '#c9704a', 12, 10, r=4.4), bloom('museum:marigold', '#ffb84a', '#d9823a', 7, 12, r=3.7),

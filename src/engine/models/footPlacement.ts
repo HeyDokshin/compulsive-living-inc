@@ -26,6 +26,23 @@ export interface Sole {
   tip: Vector3
 }
 
+/** Where a foot is over the ground now (one object for as long as the foot lasts, written anew each frame). */
+export interface FootSpot {
+  /** The ground under the middle of its sole (world). */
+  x: number
+  y: number
+  z: number
+  /** Which way it points, and how steeply the ground goes up that way (radians). */
+  yaw: number
+  pitch: number
+  /** From heel to toes (blocks). */
+  length: number
+  /** 0…1: how much of the body is on it. */
+  press: number
+  /** How high its sole is over that ground (blocks). */
+  height: number
+}
+
 /** How fast (a second, see `ease`) a foot gives up what it is off by: landed, in the air, stepping back into its place, tilting to the ground. */
 const LAND = 50
 const SWING = 20
@@ -55,11 +72,12 @@ const ASKEW = 0.3
 const FAR = 1.5
 /**
  * Stretched further than this (leg lengths) a foot that trails the hip so far on its way is torn off the ground, whatever the clip says.
- * One that lands ahead may be out of reach for a moment: the leg lands straight and the hips are still on their way down.
+ * One that lands ahead may be out of reach for a moment: the leg lands straight and the hips are still on their way down
+ * (Osya's left one is 1.16 legs away then; torn off at 1.12 it stood on nothing all through her slow walk).
  */
 const TORN = 1
 const TRAILS = 0.3
-const TORN_AHEAD = 1.12
+const TORN_AHEAD = 1.2
 /** The ground it finds is no higher or lower than this. */
 const TALL = 0.8
 /** How fast a foot gets out of the ground that rose under it. */
@@ -92,6 +110,10 @@ interface Leg {
   foot: Object3D
   toe: Object3D | null
   sole: Sole
+  /** From the ball to the tip of the toes and back to the heel (the file's units). */
+  fore: number
+  aft: number
+  spot: FootSpot
   upper: number
   lower: number
   /** Where the knee points, in the thigh's own axes. */
@@ -149,9 +171,12 @@ function legOf(body: Object3D, foot: Object3D, height: number, given: Sole | und
   body.updateWorldMatrix(true, true)
   const under = foot.worldToLocal(body.localToWorld(body.worldToLocal(foot.getWorldPosition(v3())).setY(height)))
   const front = v3().set(0, 0, 1).transformDirection(body.matrixWorld).applyQuaternion(thigh.getWorldQuaternion(new Quaternion()).invert())
+  const sole = given ?? { heel: under, tip: toe ? toe.worldToLocal(foot.localToWorld(under.clone())) : under.clone() }
+  const fore = sole.tip.length()
   return {
     ...{ thigh, shin, foot, toe, front, upper: shin.position.length(), lower: foot.position.length() },
-    sole: given ?? { heel: under, tip: toe ? toe.worldToLocal(foot.localToWorld(under.clone())) : under.clone() },
+    ...{ sole, fore, aft: toe ? toe.position.distanceTo(sole.heel) : fore },
+    spot: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, length: 0, press: 0, height: 0 },
     ...{ hip: v3(), knee: v3(), ankle: v3(), ball: v3(), heel: v3(), tip: v3() },
     ...{ qParent: new Quaternion(), qThigh: new Quaternion(), qShin: new Quaternion(), qFoot: new Quaternion() },
     ...{ planted: false, anchor: v3(), anchorYaw: 0, was: v3(), drawn: v3(), speed: v3() },
@@ -189,6 +214,13 @@ export class FootPlacement {
   slides = false
   /** Told of every step. */
   landed: FootLanding | null = null
+  /** How much the feet keep to the ground (0…1). */
+  private held = 0
+  private readonly both: readonly [FootSpot, FootSpot]
+  /** Where the feet are, left and right; null while they do not keep to the ground. */
+  get spots(): readonly [FootSpot, FootSpot] | null {
+    return this.held > 0 ? this.both : null
+  }
 
   static bind(body: Object3D, hips: Object3D, height: number, soles?: readonly Sole[]): FootPlacement | null {
     for (const names of FEET) {
@@ -205,12 +237,15 @@ export class FootPlacement {
     private readonly body: Object3D,
     private readonly hips: Object3D,
     private readonly legs: readonly [Leg, Leg],
-  ) {}
+  ) {
+    this.both = [legs[0].spot, legs[1].spot]
+  }
 
   /** Start anew: the next frame the feet are where the clips have them. */
   reset(): void {
     this.fresh = true
     this.slope = 0
+    this.held = 0
   }
 
   /**
@@ -223,6 +258,7 @@ export class FootPlacement {
     this.root.setFromMatrixPosition(this.body.matrixWorld)
     const scale = this.scale.setFromMatrixScale(this.body.matrixWorld).y
     if (scale <= 1e-5) return this.reset()
+    this.held = influence
     const size = (this.legs[0].upper + this.legs[0].lower) * scale
     if (this.lastRoot.distanceToSquared(this.root) > size * size * 16) this.fresh = true
     const fresh = this.fresh
@@ -355,11 +391,15 @@ export class FootPlacement {
         set(leg.yaw, 0, leg.yaw.v)
         if (this.landed) {
           // from the ball back to the heel and on to the tip of the toes
-          const fore = leg.sole.tip.length() * scale
-          const aft = leg.toe ? leg.toe.position.distanceTo(leg.sole.heel) * scale : fore
-          const mid = (fore - aft) / 2
+          const mid = ((leg.fore - leg.aft) / 2) * scale
           const { x: ax, z: az } = leg.anchor
-          this.landed(ax + Math.sin(leg.anchorYaw) * mid, az + Math.cos(leg.anchorYaw) * mid, leg.anchorYaw, fore + aft, leg === this.legs[0] ? -1 : 1)
+          this.landed(
+            ax + Math.sin(leg.anchorYaw) * mid,
+            az + Math.cos(leg.anchorYaw) * mid,
+            leg.anchorYaw,
+            (leg.fore + leg.aft) * scale,
+            leg === this.legs[0] ? -1 : 1,
+          )
         }
       } else {
         const under = floor ?? root
@@ -434,6 +474,22 @@ export class FootPlacement {
     leg.speed.set((bx - leg.drawn.x) / dt, (base + up - leg.drawn.y) / dt, (bz - leg.drawn.z) / dt)
     if (fresh) leg.speed.set(0, 0, 0)
     leg.drawn.set(bx, base + up, bz)
+    // (with no ground found there is nothing it could press on, or shade)
+    this.mark(leg, way, scale, floor === undefined ? 0 : influence)
+  }
+
+  /** Notes where the foot is, from its ends as `lowest` left them (one that stands on its toes points as the body does). */
+  private mark({ spot, heel, tip, drawn, base, tilt, weight, fore, aft }: Leg, way: number, scale: number, influence: number): void {
+    const dx = tip.x - heel.x
+    const dz = tip.z - heel.z
+    spot.length = (fore + aft) * scale
+    spot.x = heel.x + dx / 2
+    spot.z = heel.z + dz / 2
+    spot.yaw = Math.hypot(dx, dz) > spot.length / 2 ? Math.atan2(dx, dz) : way
+    spot.pitch = tilt
+    spot.y = base + Math.tan(tilt) * ((spot.x - drawn.x) * Math.sin(way) + (spot.z - drawn.z) * Math.cos(way))
+    spot.press = weight * influence
+    spot.height = Math.max(0, drawn.y - base)
   }
 
   /** The lowest point of a foot turned by `q` with its ankle at `ankle`, over a slope of `grade` through (x, z) going up along (sx, sz). */

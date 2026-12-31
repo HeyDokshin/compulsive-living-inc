@@ -11,6 +11,7 @@
  * close-ups off in the settings; faces still play then.
  */
 import { definePlugin, registerStrings, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
+import { GLADLY } from '@shared/gladly'
 import type { Place } from '@shared/place'
 import { clearest, clearView, standing } from './clearView'
 import { passers } from './passers'
@@ -19,19 +20,20 @@ import { setupVisits } from './visit'
 
 registerStrings('en', {
   Да: 'Yes',
+  Нет: 'No',
   'Разговоры крупным планом': 'Talks close up',
   'Камера опускается к собеседникам и стоит на месте, по краям — полосы как в кино.':
     'The camera comes down to those who talk and keeps still, with bars along the edges as in a film.',
 })
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
-/** A character: an entity, or a rig object a plugin placed itself (the shopkeeper). */
+/** A character: an entity, or one a room put there itself, an object of the scene (the shopkeeper). */
 type Target = Entity | Obj
 type Expression = NonNullable<ReturnType<Services['faces:control']['ofLine']>>
 
 export interface Cutscene {
   /**
-   * While window `windowId` is open, it is a conversation with `who()` (an entity or a rig object). `frame`: whoever
+   * While window `windowId` is open, it is a conversation with `who()` (an entity or an object of the scene). `frame`: whoever
    * knows the place sets the shot (over the usual one, which comes filled in; `aspect`: the screen's width / height).
    */
   conversation(windowId: string, who: () => Target | null | undefined, frame?: (shot: Shot, aspect: number) => void): void
@@ -52,13 +54,16 @@ export interface Cutscene {
   /** The camera is at such a place, or on its way there or back. */
   readonly away: boolean
   readonly active: boolean
+  /** Is it `who` the player talks to now (not somebody else near them)? */
+  with(who: Target): boolean
   /** How high each of the black bars is (a share of the screen), for another picture that is to keep the shape of this one. */
   bars(): number
   /** How far apart (blocks, across the ground) the player and whom they talk to stand; null outside a conversation. */
   readonly gap: number | null
   /**
    * "Cheating to the camera": an angle someone faces in the scene (rotY) turned part of the way
-   * towards the camera, so faces read on screen while they still look at each other.
+   * towards the camera, so faces read on screen while they still look at each other. It goes by any talk there is:
+   * someone who may stand by while the player talks to another asks `with` first.
    */
   cheat(rotY: number): number
 }
@@ -277,10 +282,13 @@ export default definePlugin({
 
     const visits = setupVisits(api, cfg, standing(api))
     const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!
-    /** A gesture, unless they are at one: by the rig's own clip for one a plugin placed itself. */
+    /** A gesture, unless they are at one: played at once by one a room put there itself. */
     const move = (t: Target, name: (typeof GLAD | typeof CALM)[number]) => {
-      if (isObj(t)) api.render.models.skinned(t)?.once(name)
-      else if (t.biped && !t.biped.action) t.biped.action = { name, t: 0 }
+      if (isObj(t)) {
+        const clips = api.render.models.skinned(t)
+        clips?.once(name)
+        if (GLADLY.has(name)) clips?.glad(1)
+      } else if (t.biped && !t.biped.action) t.biped.action = { name, t: 0 }
     }
 
     const service: Cutscene = {
@@ -328,6 +336,7 @@ export default definePlugin({
       get active() {
         return who !== null
       },
+      with: (t) => who === t,
       get gap() {
         const p = player()
         if (!who || !p || !posOf(who, gapAt)) return null

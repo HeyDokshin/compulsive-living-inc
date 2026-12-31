@@ -6,8 +6,8 @@
  * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
 import { t, type Entity, type PluginApi, type ReadonlySignal, type RegistryView, type Services } from '@sdk'
+import { makeKeeper, type Keeper, type KeeperLook } from '@shared/keeper'
 import { wallColumn } from '@shared/roomWalls'
-import { makeKeeper, type Keeper, type KeeperLook } from './keeper'
 import { Display } from './display'
 import { goodSpot, ISLAND_TOP, planShop, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
 import { followSpot, giveWay } from './levels'
@@ -190,7 +190,7 @@ export function setupShopRoom(
   api.systems.add({
     id: 'shopRoom',
     phase: 'render',
-    before: ['scenes:gesture', 'faces:faces'],
+    before: ['faces:faces'],
     run: ({ dt }) => {
       if (!inside()) return
       if (shownVersion !== opts.version.value) display()
@@ -227,8 +227,9 @@ export function setupShopRoom(
           if (room(nx, keeper.position.z)) keeper.position.x = nx
           if (room(keeper.position.x, nz)) keeper.position.z = nz
         }
+        const talk = api.services.find('cutscene:talk')
         const to = Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
-        const face = walking ? Math.atan2(gx, gz) : (api.services.find('cutscene:talk')?.cheat(to) ?? to)
+        const face = walking ? Math.atan2(gx, gz) : talk?.with(keeper) ? talk.cheat(to) : to
         const d = Math.atan2(Math.sin(face - keeper.rotation.y), Math.cos(face - keeper.rotation.y))
         keeper.rotation.y += d * Math.min(1, dt * 6)
         // out through the door
@@ -242,6 +243,8 @@ export function setupShopRoom(
         }
         break
       }
+      const visitor = api.entities.player()
+      api.render.models.skinned(keeper)?.gaze(visitor?.view?.position ?? null)
       tosha.update(dt, opts.talking())
     },
   })

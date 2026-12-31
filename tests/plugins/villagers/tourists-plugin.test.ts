@@ -50,6 +50,21 @@ describe('tourists', () => {
     expect(bodies()).toEqual([])
   })
 
+  it('carries what they carry at home', () => {
+    const { i, tourists, morning } = visited(3)
+    const seen = new Set<string>()
+    for (let d = 0; d < 60; d++) {
+      morning()
+      const id = tourists().here()
+      if (!id) continue
+      const { prop } = i.registry('villagers:villagers').get(id) as { prop?: string }
+      const body = [...i.entities].find((e) => e.tourist)!
+      expect(body.inventory?.slots[body.inventory.equipped ?? 0]?.id, id).toBe(prop)
+      if (prop) seen.add(prop)
+    }
+    expect(seen.size).toBeGreaterThan(0)
+  })
+
   it('asked to stay, the tourist moves in and is a tourist no more', () => {
     const { tourists, residents, morning, bodies } = visited(3)
     morning()

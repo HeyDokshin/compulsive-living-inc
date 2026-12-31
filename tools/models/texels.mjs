@@ -1,20 +1,29 @@
 // Characters' pictures texel by texel (for skin_pictures.mjs): where each lies on the body, gaps filled, marks painted over.
+import { cross } from './seams.mjs'
+
 /** @typedef {{ size: number, data: any }} Picture RGBA, a byte each */
-/** @typedef {{ x: number, y: number, rx: number, ry: number }} Mark */
+/** On the front of the character, or, with a depth, so deep at that place only. @typedef {{ x: number, y: number, rx: number, ry: number, z?: number, rz?: number }} Mark */
 
 /** How far past a piece's edge (texels) its own color is kept before the pieces around are mixed. */
 const RIM = 2
+/** A triangle with so many times less of the body on a texel than another one there is a crumb smeared across the picture. */
+const CRUMB = 8
 
 /**
  * For every texel the triangles cover: where it is on the character (x, y, z in the file's units); NaN elsewhere.
+ * A crumb of a triangle whose corners lie far apart in the picture (thinning leaves some) takes no texels from the skin that
+ * is truly there.
  * @param {import('./seams.mjs').Skin} skin
  * @param {number} size
+ * @param {any} [what] three numbers a corner to have in place of where it is (its normal)
  */
-export function placesOf(skin, size) {
+export function placesOf(skin, size, what = skin.position) {
   /** @type {Record<string, any>} */
   const { position, uv, index } = skin
   /** @type {any} */
   const at = new Float32Array(size * size * 3).fill(NaN)
+  /** How much of the body lies on a texel, by the triangle that has it. @type {any} */
+  const dense = new Float32Array(size * size)
   /** @param {number} v @param {number} k */
   const u = (v, k) => (uv[v * 2 + k] ?? 0) * size - 0.5
   /** @type {number[]} */
@@ -25,6 +34,8 @@ export function placesOf(skin, size) {
     const [ax, ay, bx, by, cx, cy] = [u(a, 0), u(a, 1), u(b, 0), u(b, 1), u(c, 0), u(c, 1)]
     const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
     if (Math.abs(area) < 1e-9) continue
+    const [ab, ac] = [b, c].map((v) => [0, 1, 2].map((k) => position[v * 3 + k] - position[a * 3 + k]))
+    const own = Math.hypot(...cross(ab, ac)) / Math.abs(area)
     const [x0, x1] = [Math.max(0, Math.ceil(Math.min(ax, bx, cx))), Math.min(size - 1, Math.floor(Math.max(ax, bx, cx)))]
     const [y0, y1] = [Math.max(0, Math.ceil(Math.min(ay, by, cy))), Math.min(size - 1, Math.floor(Math.max(ay, by, cy)))]
     for (let y = y0; y <= y1; y++)
@@ -33,8 +44,11 @@ export function placesOf(skin, size) {
         const m = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / area
         const n = 1 - l - m
         if (l < -1e-6 || m < -1e-6 || n < -1e-6) continue
-        for (let k = 0; k < 3; k++) at[(y * size + x) * 3 + k] = position[a * 3 + k] * l + position[b * 3 + k] * m + position[c * 3 + k] * n
         met = true
+        const o = y * size + x
+        if (own * CRUMB < dense[o]) continue
+        dense[o] = own
+        for (let k = 0; k < 3; k++) at[o * 3 + k] = what[a * 3 + k] * l + what[b * 3 + k] * m + what[c * 3 + k] * n
       }
     if (!met) slivers.push(t)
   }
@@ -48,7 +62,7 @@ export function placesOf(skin, size) {
         const [x, y] = [Math.round(u(a, 0) * (1 - f) + u(b, 0) * f), Math.round(u(a, 1) * (1 - f) + u(b, 1) * f)]
         const o = (y * size + x) * 3
         if (x < 0 || y < 0 || x >= size || y >= size || !Number.isNaN(at[o])) continue
-        for (let k = 0; k < 3; k++) at[o + k] = position[a * 3 + k] * (1 - f) + position[b * 3 + k] * f
+        for (let k = 0; k < 3; k++) at[o + k] = what[a * 3 + k] * (1 - f) + what[b * 3 + k] * f
       }
     }
   return at
@@ -118,7 +132,17 @@ export function fillGaps({ size, data }, covered) {
 }
 
 /**
- * Paint over what is inside `marks` on the front: with the colors around it (`flat` null) or with one (a relief laid flat).
+ * How far off the middle of a mark a place is, in its sizes (1: its edge); a mark without a depth is only on the front.
+ * @param {Mark} mark @param {number} x @param {number} y @param {number} z
+ */
+function offMark({ x: mx, y: my, rx, ry, z: mz, rz = 1 }, x, y, z) {
+  if (mz === undefined) return z > 0 ? Math.hypot((x - mx) / rx, (y - my) / ry) : Infinity
+  return Math.hypot((x - mx) / rx, (y - my) / ry, (z - mz) / rz)
+}
+
+/**
+ * Paint over what is inside `marks`: with the colors around it (`flat` null) or with one (a relief laid flat). Marks side
+ * by side are one: none takes the colors of what another paints over.
  * @param {Picture} picture
  * @param {any} places from `placesOf`
  * @param {readonly Mark[]} marks
@@ -128,29 +152,95 @@ export function paintOver({ data }, places, marks, flat) {
   for (const mark of marks) {
     /** @type {number[]} */
     const inside = []
-    /** @type {{ x: number, y: number, c: any }[]} */
+    /** @type {{ x: number, y: number, z: number, c: any }[]} */
     const around = []
     for (let i = 0; i * 3 < places.length; i++) {
       const [x, y, z] = [places[i * 3], places[i * 3 + 1], places[i * 3 + 2]]
-      if (!(z > 0)) continue
-      const r = Math.hypot((x - mark.x) / mark.rx, (y - mark.y) / mark.ry)
+      const r = offMark(mark, x, y, z)
       if (r < 1) inside.push(i)
-      else if (r < 1.25) around.push({ x, y, c: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] })
+      else if (r < 1.25 && !marks.some((other) => offMark(other, x, y, z) < 1))
+        around.push({ x, y, z: mark.z === undefined ? 0 : z, c: [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]] })
     }
     const step = Math.max(1, Math.floor(around.length / 400))
     const ring = around.filter((_, k) => k % step === 0)
     for (const i of inside) {
-      const [x, y] = [places[i * 3], places[i * 3 + 1]]
+      const [x, y, z] = [places[i * 3], places[i * 3 + 1], mark.z === undefined ? 0 : places[i * 3 + 2]]
       /** @type {any} */
       const sum = [0, 0, 0]
       let all = 0
       for (const p of ring) {
-        const w = 1 / ((p.x - x) ** 2 + (p.y - y) ** 2 + 1e-6) ** 1.5
+        const w = 1 / ((p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 + 1e-6) ** 1.5
         for (let k = 0; k < 3; k++) sum[k] += p.c[k] * w
         all += w
       }
       for (let k = 0; k < 3; k++) data[i * 4 + k] = flat ? /** @type {any} */ (flat)[k] : sum[k] / all
     }
+  }
+}
+
+/** Shares of the second paint (0…1): up to the first it is the first one's own play of colour, from the last on all the second. */
+const [OWN_PLAY, SMEAR, SECOND] = [0.08, 0.79, 0.94]
+
+/** Paints whose hues are nearer than this are one: what lies between them says nothing of how much of each there is. */
+const ONE_HUE = 0.05
+
+/** A colour without its brightness: a paint in the shade is the same paint. @param {number} r @param {number} g @param {number} b */
+const hue = (r, g, b) => {
+  const mean = (r + g + b) / 3
+  const most = Math.max(r, g, b, 1)
+  return [(r - mean) / most, (g - mean) / most, (b - mean) / most]
+}
+
+/**
+ * Two paints that ran into each other (the stripes of a hat), told apart inside a mark: what lies between them goes to
+ * the first, but for what is nearly the second. The shading of both (threads, folds) stays. Two paints of one hue (one of
+ * them lighter, or both grey) are refused.
+ * @param {Picture} picture
+ * @param {any} places from `placesOf`
+ * @param {Mark & { first: any, second: any }} mix
+ */
+export function unmix({ data }, places, mix) {
+  const { first, second } = mix
+  const from = /** @type {any} */ (hue(first[0], first[1], first[2]))
+  const way = hue(second[0], second[1], second[2]).map((v, k) => v - from[k])
+  const long = way.reduce((sum, v) => sum + v * v, 0)
+  if (long < ONE_HUE ** 2) throw new Error(`unmix: the paints ${[...first]} and ${[...second]} are of one hue and cannot be told apart`)
+  for (let i = 0; i * 3 < places.length; i++) {
+    if (!(offMark(mix, places[i * 3], places[i * 3 + 1], places[i * 3 + 2]) < 1)) continue
+    const here = /** @type {any} */ (hue(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]))
+    const share = way.reduce((sum, v, k) => sum + (here[k] - from[k]) * v, 0) / long
+    if (share <= OWN_PLAY || share >= SECOND) continue
+    const t = Math.max(0, (share - SMEAR) / (SECOND - SMEAR))
+    const shift = OWN_PLAY + (SECOND - OWN_PLAY) * t * t * (3 - 2 * t) - share
+    for (let k = 0; k < 3; k++) data[i * 4 + k] += (second[k] - first[k]) * shift
+  }
+}
+
+/** From this share on (0…1) a smear of the paint is all repainted. */
+const REPAINTED = 0.5
+
+/**
+ * One paint turned into another inside a mark, its smears into its neighbours too (a shirt's colour that ran onto the
+ * trousers). The shading stays, and so do paints of another hue. Two paints of one hue are refused, as by `unmix`.
+ * @param {Picture} picture
+ * @param {any} places from `placesOf`
+ * @param {Mark & { first: any, second: any }} change the paint there is, and the one it becomes
+ */
+export function repaint({ data }, places, change) {
+  const { first, second } = change
+  const to = /** @type {any} */ (hue(second[0], second[1], second[2]))
+  const way = hue(first[0], first[1], first[2]).map((v, k) => v - to[k])
+  const long = way.reduce((sum, v) => sum + v * v, 0)
+  if (long < ONE_HUE ** 2) throw new Error(`repaint: the paints ${[...first]} and ${[...second]} are of one hue and cannot be told apart`)
+  const [was, is] = [first, second].map((c) => c[0] + c[1] + c[2])
+  for (let i = 0; i * 3 < places.length; i++) {
+    if (!(offMark(change, places[i * 3], places[i * 3 + 1], places[i * 3 + 2]) < 1)) continue
+    const [r, g, b] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]]
+    const share = Math.min(1, hue(r, g, b).reduce((sum, v, k) => sum + (v - to[k]) * /** @type {any} */ (way)[k], 0) / long)
+    if (share <= OWN_PLAY) continue
+    const much = Math.min(1, (share - OWN_PLAY) / (REPAINTED - OWN_PLAY))
+    const light = (r + g + b) / (is + (was - is) * share)
+    for (let k = 0; k < 3; k++) data[i * 4 + k] += (second[k] * light - data[i * 4 + k]) * much
   }
 }
 
@@ -160,4 +250,34 @@ export function paintOver({ data }, places, marks, flat) {
  */
 export function layFlat({ data }) {
   for (let i = 0; i < data.length; i += 4) if (data[i + 2] < 128) data.set([128, 128, 255], i)
+}
+
+/** Light of a byte of a picture, and back. @param {number} v */
+const linear = (v) => (v <= 10.31475 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+/** @param {number} v */
+const byte = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)
+/** So many times brighter at most by its own colour (nearly black has none, only noise): the rest is grey. */
+const OWN = 1.5
+
+/**
+ * Nearly black takes no light, so no form shows on it: it is raised to `floor` (linear brightness), the darker the more,
+ * and what is brighter hardly changes. Not inside `keep`.
+ * @param {Picture} picture
+ * @param {any} places from `placesOf`
+ * @param {number} floor
+ * @param {readonly Mark[]} keep
+ */
+export function lift({ data }, places, floor, keep) {
+  for (let i = 0; i * 3 < places.length; i++) {
+    const [x, y, z] = [places[i * 3], places[i * 3 + 1], places[i * 3 + 2]]
+    if (Number.isNaN(x) || keep.some((mark) => offMark(mark, x, y, z) < 1)) continue
+    const [r, g, b] = [linear(data[i * 4]), linear(data[i * 4 + 1]), linear(data[i * 4 + 2])]
+    const light = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    const lit = Math.hypot(light, floor)
+    const times = Math.min(OWN, lit / Math.max(light, 1e-6))
+    const grey = lit - light * times
+    data[i * 4] = byte(r * times + grey)
+    data[i * 4 + 1] = byte(g * times + grey)
+    data[i * 4 + 2] = byte(b * times + grey)
+  }
 }

@@ -51,7 +51,7 @@ async function stage() {
   const renderer = new EntityRenderer(library.uniforms, new Scene(), entities, library, { surfaceY: () => 0 } as never)
   const who = entities.world.add({
     transform: { x: 0, y: 0, z: 0, rotY: 0 },
-    model: { shape: 'rig', ref: 't:boy', skin: 't:boy', size: [1, 1, 1] },
+    model: { shape: 'skinned', ref: 't:boy', size: [1, 1, 1] },
     biped: { speed: 0 },
   } as never) as never as { view: Group; biped: { action: { name: string; t: number } | null } }
   const g = fakeGame()
@@ -207,4 +207,64 @@ it('gestures of someone in a seat are made in the seat, and the eyes follow what
   pose.gaze(who, null)
   expect(nod()).toEqual(['nod', '-nod'])
   expect(looks.at(-1)).toBeNull()
+})
+
+it('a guest, or whoever else is no resident, looks at the player near them', () => {
+  const { g, who, anim, stand } = noting()
+  const looks: unknown[] = []
+  Object.assign(anim, { gaze: (at: unknown) => void looks.push(at), glad: () => undefined })
+  Object.assign(who, { visitor: { id: 'kapa' } })
+  const player = { transform: { x: 1, y: 0, z: 2 } }
+  ;(g.api.entities as { player: unknown }).player = () => player
+  stand(0.1)
+  expect(looks).toEqual([player.transform])
+  // told to look at nobody (one writes at a desk), they do not, till their eyes are their own again
+  const pose = g.services['characters:pose'] as { gaze(e: unknown, at: object | null | undefined): void }
+  pose.gaze(who, null)
+  stand(0.1)
+  expect(looks.at(-1)).toBeNull()
+  pose.gaze(who, undefined)
+  stand(0.1)
+  expect(looks.at(-1)).toBe(player.transform)
+})
+
+it('everyone has habits of their own, till they are told otherwise', () => {
+  const { g, who, played, stand } = noting()
+  const pose = g.services['characters:pose'] as { habits(e: unknown, h: object | null): void }
+  const others = ['peer', 'roll', 'stretch', 'skyward', 'brush', 'scratch', 'yawn']
+  pose.habits(who, { moves: Object.fromEntries(others.map((m) => [m, 0])) })
+  stand(600)
+  expect(new Set(played)).toEqual(new Set(['rock']))
+  // (the only one left to make: made again)
+  expect(played.length).toBeGreaterThan(1)
+  played.length = 0
+  pose.habits(who, null)
+  stand(600)
+  expect(new Set(played).size).toBeGreaterThan(4)
+})
+
+it('settings of the rig’s steps left in a config file are passed over', () => {
+  const g = fakeGame()
+  let read: object = {}
+  const define = (s: { parse(v: unknown): object }) => (read = s.parse({ stride: 2, armSwing: 1, seat: 0.3 }))
+  Object.assign(g.api, { config: { define, onChange: () => {} } })
+  g.load(characters as never)
+  expect(Object.keys(read)).not.toHaveLength(0)
+  expect(read).not.toHaveProperty('stride')
+})
+
+it('one who is drawn by no character model ends what they began in its time, too', () => {
+  const who = { uid: 5, biped: { speed: 0, action: { name: 'wave', t: 0 } as object | null }, view: { visible: true, position: new Vector3() } }
+  const g = fakeGame()
+  let biped: (c: { dt: number }) => void = () => undefined
+  Object.assign(g.api, {
+    systems: { add: (s: { run: typeof biped }) => void (biped = s.run) },
+    render: { models: { skinned: () => null } },
+  })
+  ;(g.api.entities as { query: unknown }).query = () => [who]
+  g.load(characters as never)
+  biped({ dt: 0.5 })
+  expect(who.biped.action).toMatchObject({ t: 0.5 })
+  for (let i = 0; i < 3; i++) biped({ dt: 0.5 })
+  expect(who.biped.action).toBeNull()
 })

@@ -57,7 +57,7 @@ export const Night = z
         hurry: z.number().min(1).max(10).default(3).meta({ step: 0.5 }),
         /** From this share of the way on Efim waves; how high over his feet he sits (blocks). */
         waves: z.number().min(0).max(1).default(0.62).meta({ step: 0.01 }),
-        hips: z.number().default(0.42),
+        hips: z.number().default(0.33),
         /** The lantern on the stern: how bright, how high, how far it reaches. */
         lamp: z.number().min(0).max(10).default(1.8).meta({ step: 0.1 }),
         lampUp: z.number().default(1.15),

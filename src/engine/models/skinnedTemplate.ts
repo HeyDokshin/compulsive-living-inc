@@ -19,10 +19,15 @@ import { stretchTurns } from './motion'
 import { contactsOf, fitRootMotion, riseOf, strideOf, strideUnder } from './rootMotion'
 import { FEET, type Sole } from './footPlacement'
 import { handOf } from './hands'
+import type { Half } from './otherHead'
 import type { Lay, Template } from './skinnedTypes'
 
 export function disposeTemplate(t: Template): void {
   for (const c of t.coats?.values() ?? []) c.fur?.dispose()
+  for (const half of Object.values(t.halves ?? {}) as Half[]) {
+    half.geometry.dispose()
+    half.fur?.dispose()
+  }
   t.scene.traverse((o) => {
     const m = o as Mesh
     if (!m.isMesh) return
@@ -219,9 +224,11 @@ const TIRED: Turns = {
   upper_armR: [-13, 0, 3],
   upper_armL: [-13, 0, -3],
 }
+/** Over to the foot one stands on: the hips and the back alike, the head half upright. */
+const WADDLE: Turns = { spine: [0, 0, -5], spine001: [0, 0, -5], spine005: [0, 0, 5] }
 /** Everything laid over the clips, but for what a model brings itself (`hold`, `grab`). */
 export const OWN_LAYS: Record<Exclude<Lay, 'hold' | 'grab'>, Turns> = {
-  ...{ breath: BREATH, lean: LEAN, pitch: PITCH, glance: GLANCE, lift: LIFT, sway: SWAY, jar: JAR, tired: TIRED },
+  ...{ breath: BREATH, lean: LEAN, pitch: PITCH, glance: GLANCE, lift: LIFT, sway: SWAY, jar: JAR, tired: TIRED, waddle: WADDLE },
 }
 
 /** What undoes the right hand's turn when standing with the overlays `over` on. */

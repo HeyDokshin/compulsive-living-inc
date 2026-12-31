@@ -72,7 +72,8 @@ export default definePlugin({
     const touch = () => (state.value = { ...state.value })
     api.save.register<VillagerState>({
       version: 5,
-      save: () => state.value,
+      // (what plugins keep is asked for before the bodies are written)
+      save: () => (giveBack(), state.value),
       // v1 had no days of their own and no memory of those who left: both start empty; v2 knew no tourists;
       // v3 knew no tents: whoever lived on the island then has a house; v4 did not remember the houses of those
       // who left: they come back to a tent
@@ -116,7 +117,7 @@ export default definePlugin({
           layer: 'top',
           surface: 0,
           indoor: false,
-          variants: [{ id: 'default', name: '', palette: { s: v.colors.s ?? '#c99a70', b: v.house.q ?? '#a6d8f0' } }],
+          variants: [{ id: 'default', name: '', palette: { s: v.colors.s ?? v.fur ?? '#c99a70', b: v.house.q ?? '#a6d8f0' } }],
         })
       }
     }
@@ -146,15 +147,21 @@ export default definePlugin({
       of: 'villagerHome',
       named: true,
     })
-    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody } = setupBodies(api, {
-      cfg,
-      defs,
-      outfits,
-      personalities,
-      moods,
-      homes,
-      resident,
-      npcOf,
+    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, canWear, applyOutfit, settle, wakeUp, moodDefOf, wearMood, modelOf, spawnBody } =
+      setupBodies(api, {
+        cfg,
+        defs,
+        outfits,
+        personalities,
+        moods,
+        homes,
+        resident,
+        npcOf,
+      })
+    // each fidgets as their character does, whoever they are here: a neighbour or a tourist
+    api.events.on('entity:spawned', ({ entity: e }) => {
+      const who = e.villager ?? e.tourist
+      if (who) api.services.get('characters:pose').habits(e, personalities.get(defs.get(who.id)?.personality ?? '')?.habits ?? null)
     })
     // their homes inside: a visit while they are in
     const visits = setupHomes(api, {
@@ -285,14 +292,7 @@ export default definePlugin({
         const home = homeOf(id) ?? placeHome(v, !!state.value.residents[id]!.tent)
         const npc = npcOf(id)
         if (home && !npc) spawnBody(v, home)
-        // a body from a save made before they had a skinned model (or after it is gone)
-        else if (npc?.model) {
-          const { skin } = dressOf(v, wornBy(id))
-          if (npc.model.skin !== skin) {
-            npc.model = { ...npc.model, skin }
-            api.render.views.refresh(npc)
-          }
-        }
+        else if (npc) settle(npc, v)
       }
       brains.clear()
     })
@@ -332,9 +332,7 @@ export default definePlugin({
       morningPost()
       const living = Object.entries(st.residents)
       if (state.value.nextArrival >= 0 && dayIndex >= state.value.nextArrival) {
-        const all = nextOnes()
-        const skinned = all.filter((v) => v.skin)
-        const from = skinned.length ? skinned : all
+        const from = nextOnes()
         const v = from[Math.floor(api.random() * from.length)]
         if (v) moveIn(v)
         // (moving in and out replace the state: write to the one that is there now)
@@ -353,7 +351,7 @@ export default definePlugin({
       touch()
     })
 
-    const { brains, held, put, player, raining, silenceHail, talkWith } = setupRoutine(api, {
+    const { brains, held, put, giveBack, player, raining, silenceHail, talkWith } = setupRoutine(api, {
       cfg,
       defs,
       personalities,
@@ -523,6 +521,7 @@ export default definePlugin({
       newcomers,
       moodDefOf,
       wornBy,
+      canWear,
       applyOutfit,
       morningPost,
     })

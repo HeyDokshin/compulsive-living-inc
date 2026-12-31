@@ -1,14 +1,28 @@
 /** What a skinned character is loaded into, and what its view plays. */
 import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion, Vector3 } from 'three'
+import type { ModelDef } from './defs'
+import type { GaitOwn } from './gaitLayer'
+import type { Neck } from './neckCut'
+import type { Halves } from './otherHead'
 import type { Overlay } from './moves'
 import type { PictureSet } from './pictures'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
-import type { FootGround, FootLanding, Sole } from './footPlacement'
+import type { FootGround, FootLanding, FootSpot, Sole } from './footPlacement'
 import type { Steps } from './skinnedTemplate'
 import type { Hanging } from './softParts'
 import type { FurLayers } from './skinFur'
 import type { EyePose, SkinFace } from '../render/skinFace'
+
+/** Where a hand takes hold in the world, and which way the handle runs there, to the side of the thumb (a unit). Read every frame: change it in place. */
+export interface HandSpot {
+  x: number
+  y: number
+  z: number
+  dx: number
+  dy: number
+  dz: number
+}
 
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
 export interface SkinnedAnim {
@@ -21,7 +35,7 @@ export interface SkinnedAnim {
   hit(name: string): number
   /** Loop a clip (blending over from what plays now); `rate` speeds it up or slows it down. */
   loop(name: string, rate?: number): boolean
-  /** Play a clip or a move once over the loop, then go back to the loop. */
+  /** Play a clip or a move once over the loop, then go back to the loop. False: it has none, or its file is still on its way (then it is made if that comes soon). */
   once(name: string, rate?: number): boolean
   /**
    * The time of this one-shot is up: if it still plays, it leaves. A character out of the picture stands still, and
@@ -42,19 +56,32 @@ export interface SkinnedAnim {
   head(turn: number | null, up?: number): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
+  /**
+   * The hands on something in the world, whatever else plays: they come to it, stay on it and leave it (null) smoothly.
+   * A hand on its spot follows it at once, and goes over to another given in its place in one frame: to put it
+   * elsewhere, pass null and wait out the blend (`Blending.blend`) first.
+   * A move that needs the hands takes them off for as long as it lasts; a nod or a look about does not.
+   */
+  hands(left: HandSpot | null, right: HandSpot | null): void
+  /** How far each palm is from its spot now (blocks); Infinity without one. */
+  readonly handGap: readonly [left: number, right: number]
   /** What the hands hit gives back: the move stands still for `hold` seconds and the arms shake about `degrees`, calming down. */
   jar(degrees: number, hold: number): void
   /** The soles slide along with the body instead of standing where they stepped (a skid, ice). */
   slide(on: boolean): void
   /** How tired one is (0…1): the back bent, the head down, over whatever else plays. */
   tire(share: number): void
+  /** Something gladdens it (0…1): whoever has a tail wags it. Wears off by itself in 2.5 s. */
+  glad(share: number): void
   /** Whether something is in the right hand. */
   readonly holding: boolean
   /** Told of every step its feet take on the ground given to `update`. */
   landed: FootLanding | null
-  /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). `far`: too small to see every frame of it. */
+  /** Where its feet are on that ground, left and right (the same objects every frame); null: nowhere (far off, in the air, in a seat). */
+  readonly soles: readonly [FootSpot, FootSpot] | null
+  /** Advance the animation (called by the renderer for the characters of entities and for those `views.place` was told of; for a view of your own, by you). `far`: too small to see every frame of it. */
   update(dt: number, ground?: FootGround, far?: boolean): void
-  /** Throw it away with its view (the renderer does so for characters of entities). */
+  /** Throw it away with its view (whoever calls `update` does so). */
   dispose(): void
 }
 
@@ -74,9 +101,9 @@ export interface EyeSlot {
  * Turns laid over whatever else plays, each ten degrees or so of one thing: `hold` the arm of someone with a thing in the
  * hand, `grab` both on something in front, `breath` a breath in, `lean` into a turn to the left, `pitch` forward (speeding
  * up), `glance` a look to the left, `lift` the face turned up, `sway` the weight on the left leg, `jar` a blow felt in the
- * arms, `tired` the back bent and the head hanging.
+ * arms, `tired` the back bent and the head hanging, `waddle` all of the body over to the left with a step.
  */
-export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'tired'] as const
+export const LAYS = ['hold', 'grab', 'breath', 'lean', 'pitch', 'glance', 'lift', 'sway', 'jar', 'tired', 'waddle'] as const
 export type Lay = (typeof LAYS)[number]
 
 /**
@@ -97,8 +124,8 @@ export interface Template {
   scene: Object3D
   /** What its bodies are covered with, by the material they have in `scene` (which is never drawn: see `Coat`). */
   coats?: Map<Material | Material[], Coat>
-  /** A face for one character of this kind. */
-  face?: () => SkinFace
+  /** A face for one character of this kind; `as`: with the colours of this one (dyed). */
+  face?: (as?: NonNullable<ModelDef['skinned']>) => SkinFace
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number
@@ -107,6 +134,9 @@ export interface Template {
   eyeLevel: number
   /** The bone the head turns on, and where it is in the bind pose (model units); none: a file with other names. */
   neck?: { bone: string; at: Vector3 }
+  /** Where its head comes off, and the two sides once somebody has asked for one (null: it cannot be cut). */
+  collar?: Neck
+  halves?: Halves | null
   roles: Record<string, string>
   walkPace: number
   runPace: number
@@ -117,8 +147,12 @@ export interface Template {
   /** The walk and the run over the ground (their strides in blocks). */
   walkSteps: Steps
   runSteps: Steps
+  /** How its kind goes, over the clip of its walk. */
+  gait?: GaitOwn
   /** Moves' moments of effect (seconds). */
   hits: Record<string, number>
+  /** Moves (their clips' names) the upper body makes by itself while the legs walk. */
+  uppers?: ReadonlySet<string>
   /** What is laid over the clips. */
   lays: Record<Lay, Overlay[]>
   /** The right arm standing: a loaded one swings about that, not all the way. */
@@ -149,6 +183,15 @@ export interface Blending {
   lean: number
   glance: number
   sway: number
+  /** How much of its kind's own gait (`Template.gait`) there is (1: as made, 0: none). */
+  manner: number
   /** How far ears, tails, bags and hems trail behind (1: as made, 0: not at all). */
   soft: number
+  /** How much ears and tails do by themselves: twitch, wag (1: as made, 0: nothing; none without `soft`). */
+  lively: number
+  /** The wind on them now: where to and how hard (1: a light breeze; 0 in a room), and its gusts (seconds and wave: `gustAt`). */
+  windX: number
+  windZ: number
+  windTime: number
+  windWave: readonly number[]
 }

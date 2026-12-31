@@ -59,6 +59,14 @@ describe('lamps out of doors', () => {
     expect(fragment).not.toContain('uLampCount')
   })
 
+  it('light a skinned character as any other person, and tell its material what falls on the edge', () => {
+    const { fragment } = shaderOf(lambert({ lamps: 'skin' }))
+    expect(count(fragment, 'reflectedLight.directDiffuse += diffuseColor.rgb * uLampColor[i] * (lampFade * lampFace);')).toBe(1)
+    expect(count(fragment, 'lampsFull += uLampColor[i] * lampFade;')).toBe(1)
+    expect(count(fragment, 'if (uRimLamp > 0.0) lampsEdge += uLampColor[i] * (lampFade * skinLampSide(dot(lampN, lampL)));')).toBe(1)
+    expect(shaderOf(lambert()).fragment).not.toContain('lampsEdge')
+  })
+
   it('leave alone what is under water, what shines by itself and what asks for none', () => {
     expect(shaderOf(lambert({ lamps: false })).fragment).not.toContain('uLampCount')
     expect(shaderOf(lambert({ waterEffect: 'bedShade' })).fragment).not.toContain('uLampCount')
@@ -66,7 +74,7 @@ describe('lamps out of doors', () => {
   })
 
   it('have a program for each way', () => {
-    const keys = [lambert(), lambert({ lamps: 'vertex' }), lambert({ lamps: false })].map((m) => m.customProgramCacheKey())
-    expect(new Set(keys).size).toBe(3)
+    const keys = [lambert(), lambert({ lamps: 'skin' }), lambert({ lamps: 'vertex' }), lambert({ lamps: false })].map((m) => m.customProgramCacheKey())
+    expect(new Set(keys).size).toBe(4)
   })
 })

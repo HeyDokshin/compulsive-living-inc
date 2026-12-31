@@ -404,13 +404,13 @@ export const renderConfig = z
         indoor: z.number().min(0).max(4).default(0.9).meta({ step: 0.05 }),
       })
       .prefault({}),
-    /** Round, plush characters: smooth parts, fur and hair, drawn faces. */
+    /** Characters, and how soft things are drawn. */
     characters: z
       .object({
+        /** Plants, wings and things made of soft shapes are drawn as they are meant, not as plain voxels. */
         round: z.boolean().default(true),
         fur: z.boolean().default(true),
-        faces: z.boolean().default(true),
-        /** Weave of clothes close up (knit, denim…): procedural materials on characters. */
+        /** Generated surfaces of things (knit, linen, grain): procedural materials over their colours. */
         fabric: z.boolean().default(true),
         /** Skinned characters drawn from their lighter files (`skinned.light`), where they have one. */
         light: z.boolean().default(false),
@@ -426,20 +426,28 @@ export const renderConfig = z
         lean: z.number().min(0).max(20).default(5).meta({ label: 'lean (°)', step: 0.5 }),
         glance: z.number().min(0).max(40).default(12).meta({ label: 'glances (°)', step: 1 }),
         sway: z.number().min(0).max(8).default(1.6).meta({ label: 'sway (°)', step: 0.1 }),
+        /** How much of its kind's own gait a character has, walking: the penguin waddles, the goat bobs (1: as made for each, 0: none). */
+        manner: z.number().min(0).max(2).default(1).meta({ label: 'gait of its kind', step: 0.05 }),
         /** How far ears, tails, bags and hems trail behind the body (1: as made for each, 0: not at all). */
         soft: z.number().min(0).max(2).default(1).meta({ label: 'ears and tails', step: 0.05 }),
+        /** How much ears and tails do by themselves: a glad one's tail wags, ears twitch (1: as made for each, 0: nothing; none without `soft`). */
+        lively: z.number().min(0).max(2).default(1).meta({ label: 'wagging and twitching', step: 0.05 }),
+        /** How far the wind out of doors leans ears, tails and hems (1: in a light breeze by a few degrees, 0: not at all; none without `soft`). */
+        softWind: z.number().min(0).max(2).default(1).meta({ label: 'wind in ears and tails', step: 0.05 }),
         /** Seconds a character takes to turn on the picture (whoever faces another way at once still turns). */
         turn: z.number().min(0).max(1).default(0.1).meta({ label: 'turning (s)', step: 0.01 }),
         /** Fur shells close up (more = denser, softer fur; costs drawing time). */
         maxShells: z.number().int().min(2).max(32).default(14).meta({ label: 'fur shells', step: 1 }),
-        /** Fur appears from this many screen pixels per voxel… */
-        furFrom: z.number().min(0.5).max(20).default(1.8).meta({ label: 'fur from (px/voxel)', step: 0.1 }),
-        /** …and is fully grown at this many. */
-        furFull: z.number().min(0.5).max(40).default(4.8).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
+        /** The weave of cloth appears from this many screen pixels per voxel… */
+        weaveFrom: z.number().min(0.5).max(20).default(1.8).meta({ label: 'weave from (px/voxel)', step: 0.1 }),
+        /** …and is all there at this many. */
+        weaveFull: z.number().min(0.5).max(40).default(4.8).meta({ label: 'weave full (px/voxel)', step: 0.1 }),
         /** Skinned animals' fur: this share of the shells above, from so many screen pixels per voxel, all grown at so many. */
         skinShells: z.number().min(0).max(1).default(0.36).meta({ label: 'animals: shells', step: 0.05 }),
         skinFurFrom: z.number().min(1).max(60).default(12.5).meta({ label: 'animals: fur from (px/voxel)', step: 0.5 }),
         skinFurFull: z.number().min(1).max(80).default(15.5).meta({ label: 'animals: fur full (px/voxel)', step: 0.5 }),
+        /** …and how far the gusts of the wind comb it (0: not at all). */
+        furWind: z.number().min(0).max(2).default(1).meta({ label: 'animals: wind in the fur', step: 0.05 }),
         /** Soft rim light at the edges (plush, never plastic). */
         rim: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
         /** Extra rim with the sun behind: light glowing through the fuzz. */
@@ -452,6 +460,29 @@ export const renderConfig = z
         shade: z.number().min(0).max(0.8).default(0.45).meta({ label: 'form shade', step: 0.01 }),
         /** Skinned characters: this much more of the light around them than a wall takes (a face stays readable in its own shade). */
         fill: z.number().min(0).max(1.5).default(0.6).meta({ label: 'face light', step: 0.05 }),
+        /** …of which this share is left at the feet (1: as much as at the face). */
+        fillFeet: z.number().min(0).max(1).default(0.45).meta({ label: 'face light at the feet', step: 0.05 }),
+        /** …and so many times more of it for nearly black fur and boots in rain, in snow and at night: their form shows (0: none). */
+        fillDark: z.number().min(0).max(6).default(3).meta({ label: 'light on dark fur', step: 0.25 }),
+        /** Skinned characters: how dark it is under a foot with the weight on it, out of the sun (0: only the round shade everybody has). */
+        footShade: z.number().min(0).max(1).default(0.35).meta({ label: 'shade under the feet', step: 0.05 }),
+        /** Skinned characters: their edge on the side of the sun, at any hour, and on the side of a lamp (0: none). */
+        rimSun: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from the sun', step: 0.05 }),
+        rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from lamps', step: 0.05 }),
+        /** Skinned characters: how much of the sun behind them shines through their ears (0: none). */
+        earGlow: z.number().min(0).max(1).default(0.6).meta({ label: 'sun through ears', step: 0.05 }),
+        /** Skinned characters: how much of the snow and the water on them is drawn (0: none)… */
+        worn: z.number().min(0).max(1).default(1).meta({ label: 'snow and rain on them', step: 0.05 }),
+        /** …and the seconds they take: snow to gather in a full snowfall and to go after it, rain to soak them, they to dry, snow to melt in a room. */
+        wornPace: z
+          .object({
+            snowOn: z.number().min(0.5).max(600).default(40).meta({ label: 'snow gathers (s)', step: 1 }),
+            snowOff: z.number().min(0.5).max(600).default(15).meta({ label: 'snow goes (s)', step: 1 }),
+            wetOn: z.number().min(0.5).max(600).default(10).meta({ label: 'soaked in (s)', step: 1 }),
+            dry: z.number().min(0.5).max(600).default(45).meta({ label: 'dry in (s)', step: 1 }),
+            indoors: z.number().min(0.5).max(600).default(6).meta({ label: 'snow melts indoors (s)', step: 0.5 }),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */

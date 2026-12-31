@@ -56,9 +56,8 @@ export const Config = z.object({
   heldPieceLift: z.number().min(0).max(0.3).default(0.04).meta({ label: 'held furniture, over the palm', step: 0.01 }),
   /** Seconds a thing in the hand takes to turn (to work with it, to be shown). */
   heldTurn: z.number().min(0.01).max(1).default(0.12).meta({ label: 'held turn (s)', step: 0.01 }),
-  /** Tilt that stands a thing upright in a raised hand: on a skinned character, on a rig. */
+  /** Tilt that stands a thing upright in a raised hand. */
   shownTilt: z.number().default(1.85).meta({ step: 0.05 }),
-  shownTiltRig: z.number().default(2.9).meta({ step: 0.05 }),
   aside: AsideConfig,
   /** How a thing thrown down, sprung out of a stone or let fall comes to the ground. */
   toss: TossConfig,

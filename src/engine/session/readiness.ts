@@ -72,9 +72,10 @@ async function waitForThings(g: Loading, { maxWait, wanted }: Wanted): Promise<b
 /** Whoever is without what could not be had asks for it again: things and people, icons and faces, and what plugins make of models. */
 function askAgain(g: Game): void {
   g.modelLibrary.loads.lost = 0
+  g.modelLibrary.skinned.askAgain()
   g.icons.clear()
   g.portraits.forget()
-  g.renderer.entityRenderer.rebuildAll()
+  g.renderer.entityRenderer.rebuildAll(true)
   g.events.emit('models:changed', {})
 }
 
@@ -94,11 +95,12 @@ export function keepAsking(g: Game): void {
   }
   const again = () => {
     waiting = false
-    if (!loads.lost) return void (times = 0)
+    if (!loads.lost && !loads.unread) return void (times = 0)
     // (a loading screen does its own asking)
     if (g.changingPlace || g.title.visible.value) return soon()
     times++
-    askAgain(g)
+    if (loads.lost) askAgain(g)
+    else g.modelLibrary.skinned.askAgain()
   }
   loads.onLost = soon
 }

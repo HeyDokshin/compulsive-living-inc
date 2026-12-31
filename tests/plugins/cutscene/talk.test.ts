@@ -83,6 +83,36 @@ describe('a talk', () => {
     expect(who(s.listens)).toEqual([])
   })
 
+  it('is with the one talked to, nobody else, and with nobody once it is over', () => {
+    const third = s.g.spawn({ transform: { x: 12.8, y: 8, z: 10.5, rotY: 0 } })
+    expect(s.scene.with(s.other)).toBe(false)
+    s.scene.begin(s.other)
+    expect([s.scene.with(s.other), s.scene.with(third)]).toEqual([true, false])
+    s.scene.begin(third)
+    expect([s.scene.with(s.other), s.scene.with(third)]).toEqual([false, true])
+    s.scene.end()
+    expect(s.scene.with(third)).toBe(false)
+  })
+
+  it('gladdens one that is a thing of the room with what it does for joy, and not with a nod', () => {
+    const keeper = new THREE.Object3D()
+    const did: string[] = []
+    const clips = { once: (name: string) => did.push(name), glad: (share: number) => did.push(`glad ${share}`) }
+    Object.assign(s.g.api.render!.models!, { skinned: (o: unknown) => (o === keeper ? clips : null) })
+    const faces = s.g.services['faces:control'] as { ofLine: () => string | null }
+    const says = (feeling: string | null, chance: number) => {
+      did.length = 0
+      faces.ofLine = () => feeling
+      vi.spyOn(Math, 'random').mockReturnValue(chance)
+      s.scene.line('Привет')
+      vi.restoreAllMocks()
+      return [...did]
+    }
+    s.scene.begin(keeper as never)
+    expect(says('joy', 0)).toEqual(['cheer', 'glad 1'])
+    expect(says(null, 0)).toEqual(['nod'])
+  })
+
   it('that opens before the other one is there begins once they are', () => {
     let there: Entity | null = null
     s.scene.conversation('test:desk', () => there)

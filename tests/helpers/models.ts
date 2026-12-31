@@ -15,4 +15,8 @@ export const modelsOf = (pack: string): ModelDef[] => {
 }
 
 /** The pictures of a character that has none. */
-export const noPictures = () => ({ seen: true, unseen: 0, resting: false, url: '', rest() {}, dispose() {} }) as unknown as PictureSet
+export const noPictures = () =>
+  ({
+    ...{ seen: true, unseen: 0, resting: false, url: '', rest() {}, dispose() {}, passed() {}, lost: () => false },
+    ...{ hold: () => Promise.resolve(), letGo() {}, sizeOf: () => ({ width: 1, height: 1 }), dyedFrom: () => () => {} },
+  }) as unknown as PictureSet

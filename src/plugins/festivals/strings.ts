@@ -71,7 +71,7 @@ registerStrings('ru', {
   'fest.wl.s.lighting.4': '[love] На моём айсберге говорят: огонёк, зажжённый вдвоём, светит всю зиму.',
   'fest.wl.s.lighting.5': '[happy] Вечером по острову стоят фонари — зажги их, если захочешь. А над снегом летают снежные светлячки: их ловят сачком, пип!',
   'fest.wl.letter':
-    '{player}, привет с парома! Я плыву домой и всё ещё вижу огни твоего острова. Оставляю тебе снимок на память: я на нём в парадной ушанке. До следующей зимы, пип! Пип.',
+    '{player}, привет с парома! Я плыву домой и всё ещё вижу огни твоего острова. Оставляю тебе снимок на память: я на нём в полосатой шапке с помпоном. До следующей зимы, пип! Пип.',
   'fest.wl.l.chat.1': '[happy] Фонарь у моей двери горит до сих пор. Спасибо вам с Пип!',
   'fest.wl.l.chat.2': '[joy] «Зимние огни» в этом году удались. Даже мёрзнуть было некогда.',
   'fest.wl.l.chat.3': '[thinking] С площади в тот вечер было видно каждый дом. Давно остров так не светился.',
@@ -84,8 +84,8 @@ registerStrings('ru', {
   'fest.item.garland.about': 'Высохла первой из всего ящика. Четыре цвета, ни одной перегоревшей лампочки.',
   'fest.item.snow_globe': 'Снежный шар',
   'fest.item.snow_globe.about': 'Внутри ёлочка со звездой. Снег в нём идёт, даже когда на острове лето.',
-  'fest.item.pip_photo': 'Снимок Пип в ушанке',
-  'fest.item.pip_photo.about': 'Пип в парадной красной ушанке машет с парома. На обороте: «До следующей зимы!»',
+  'fest.item.pip_photo': 'Снимок Пип в шапке с помпоном',
+  'fest.item.pip_photo.about': 'Пип в полосатой шапке с помпоном машет с парома. На обороте: «До следующей зимы!»',
   'fest.item.spiced_tea': 'Пряный чай',
 })
 
@@ -156,7 +156,7 @@ registerStrings('en', {
   'fest.wl.s.lighting.5':
     '[happy] In the evening lanterns stand around the island — light them if you like. And snow lights drift over the snow: catch them with a net, pip!',
   'fest.wl.letter':
-    '{player}, hello from the ferry! I am sailing home and can still see the lights of your island. Here is a photo to remember me by: I am wearing my best hat with ear flaps. Until next winter, pip! Pip.',
+    '{player}, hello from the ferry! I am sailing home and can still see the lights of your island. Here is a photo to remember me by: I am wearing my striped bobble hat. Until next winter, pip! Pip.',
   'fest.wl.l.chat.1': '[happy] The lantern by my door is still burning. Thank you, and thank Pip!',
   'fest.wl.l.chat.2': '[joy] Winter Lights turned out well this year. There was no time to feel the cold.',
   'fest.wl.l.chat.3': '[thinking] You could see every house from the plaza that evening. The island has not glowed like that in a long time.',
@@ -168,8 +168,8 @@ registerStrings('en', {
   'fest.item.garland.about': 'The first thing in the crate to dry. Four colours and not one dead bulb.',
   'fest.item.snow_globe': 'Snow globe',
   'fest.item.snow_globe.about': 'A little fir with a star inside. It snows in there even when it is summer on the island.',
-  'fest.item.pip_photo': 'Photo of Pip in her hat',
-  'fest.item.pip_photo.about': 'Pip in her best red hat with ear flaps, waving from the ferry. On the back: “Until next winter!”',
+  'fest.item.pip_photo': 'Photo of Pip in her bobble hat',
+  'fest.item.pip_photo.about': 'Pip in her striped bobble hat, waving from the ferry. On the back: “Until next winter!”',
   'fest.item.spiced_tea': 'Spiced tea',
 })
 

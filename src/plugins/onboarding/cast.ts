@@ -17,11 +17,8 @@ export function setupCast(api: PluginApi, cfg: OnboardingConfig) {
       name: c.name,
       transform: { ...at },
       model: {
-        shape: 'rig',
-        ref: 'core:chibi',
-        palette: c.colors,
-        parts: { head: c.head },
-        ...(c.skin ? { skin: c.skin } : {}),
+        shape: 'skinned',
+        ref: c.skin,
         size: [1, 1, 1],
         color: '#fff',
         anchor: 'bottom',

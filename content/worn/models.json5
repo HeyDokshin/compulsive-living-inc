@@ -1,0 +1,506 @@
+// What a skinned character wears over its body (`model.wear`: a model by slot), drawn to one measure for each slot, so
+// that one fit of a character (`attachment` of its model) is right for everything in the slot:
+//   hat     — the origin is the middle of the band; the head there is 4 voxels to each side, before and behind, and its top 2.6 above;
+//   glasses — the origin is between the eyes, on the face; the eyes are 2 voxels to each side;
+//   neck    — as the scarves are (`wrap`): the neck is 2.4 voxels round; the same fit is right for both;
+//   bag     — the origin is in the middle of the chest; it is 3 voxels to each side, 2 before and behind, the shoulders 2 above;
+//   ears    — the origin is between the ears, at the lobes; they are 5 voxels to each side (the scale is one number three times);
+//   back    — as `neck`: the back is within 3 voxels behind it, the hem 5 below.
+// The letter of the slot (`WEAR` in src/engine/models/defs.ts: H, G, N, B, E, C) is the colour an entity's palette gives; the rest is of digits.
+[
+  // ---- hats ----
+  {
+    id: 'worn:knit_cap',
+    pivot: [0, 0, 0],
+    palette: { H: '#d9a441', '1': '#f3ead8' },
+    sdf: {
+      res: 2.2,
+      shapes: [
+        { kind: 'ellipsoid', key: 'H', at: [0, 0.1, 0], r: [4.3, 3.4, 4.3] },
+        { kind: 'box', key: 'H', op: 'sub', at: [0, -5, 0], r: [6, 5, 6], k: 0 },
+        // the cuff, turned up
+        { kind: 'ring', key: 'H', at: [0, -0.1, 0], r: 4.1, wire: 0.6, rot: [90, 0, 0], k: 0.4 },
+        { kind: 'ring', key: 'H', at: [0, 0.7, 0], r: 4.1, wire: 0.6, rot: [90, 0, 0], k: 0.4 },
+        { kind: 'ellipsoid', key: '1', at: [0, 4.0, -0.1], r: [1.15, 1.05, 1.15], k: 0.08 },
+      ],
+    },
+    gloss: { H: 0.05, '1': 0.03 },
+    fabric: { keys: { H: 'core:knit', '1': 'core:knit' }, tile: 1.8, strength: 0.88 },
+  },
+  {
+    id: 'worn:captain_cap',
+    pivot: [0, 0, 0],
+    palette: { H: '#f1ece0', '1': '#26344d', '2': '#1b1d24', '3': '#d8a83e' },
+    sdf: {
+      res: 2.5,
+      shapes: [
+        // the band, and the crown wider than it, higher in front
+        { kind: 'ring', key: '1', at: [0, -0.1, 0], r: 3.95, wire: 0.42, rot: [90, 0, 0], k: 0.3 },
+        { kind: 'ring', key: '1', at: [0, 0.45, 0], r: 3.95, wire: 0.42, rot: [90, 0, 0], k: 0.3 },
+        { kind: 'ring', key: '1', at: [0, 1.0, 0], r: 3.95, wire: 0.42, rot: [90, 0, 0], k: 0.3 },
+        { kind: 'ring', key: '1', at: [0, 1.5, 0], r: 3.95, wire: 0.42, rot: [90, 0, 0], k: 0.3 },
+        { kind: 'ellipsoid', key: 'H', at: [0, 2.2, 0.1], r: [5.0, 1.25, 4.95], rot: [-7, 0, 0], k: 0.4 },
+        // the peak and the badge
+        { kind: 'ellipsoid', key: '2', at: [0, -0.2, 3.6], r: [2.9, 0.62, 2.1], rot: [14, 0, 0], k: 0.05 },
+        { kind: 'capsule', key: '2', a: [-2.95, 0.0, 2.9], b: [-2.3, -0.4, 4.75], r: 0.42, k: 0.3 },
+        { kind: 'capsule', key: '2', a: [-2.3, -0.4, 4.75], b: [0, -0.65, 5.6], r: 0.42, k: 0.3 },
+        { kind: 'capsule', key: '2', a: [0, -0.65, 5.6], b: [2.3, -0.4, 4.75], r: 0.42, k: 0.3 },
+        { kind: 'capsule', key: '2', a: [2.3, -0.4, 4.75], b: [2.95, 0.0, 2.9], r: 0.42, k: 0.3 },
+        { kind: 'ellipsoid', key: '3', at: [0, 1.0, 4.4], r: [0.9, 0.9, 0.62], k: 0.04 },
+      ],
+    },
+    gloss: { H: 0.08, '1': 0.1, '2': 0.3, '3': 0.6 },
+    fabric: { keys: { H: 'core:linen', '1': 'core:felt' }, tile: 2.2, strength: 0.7 },
+  },
+  {
+    id: 'worn:chef_hat',
+    pivot: [0, 0, 0],
+    palette: { H: '#f9f5ec' },
+    sdf: {
+      res: 1.9,
+      shapes: [
+        { kind: 'ring', key: 'H', at: [0, -0.1, 0], r: 3.95, wire: 0.45, rot: [90, 0, 0], k: 0.4 },
+        { kind: 'ring', key: 'H', at: [0, 0.5, 0], r: 3.95, wire: 0.45, rot: [90, 0, 0], k: 0.4 },
+        { kind: 'ring', key: 'H', at: [0, 1.1, 0], r: 3.95, wire: 0.45, rot: [90, 0, 0], k: 0.4 },
+        { kind: 'ring', key: 'H', at: [0, 1.7, 0], r: 3.95, wire: 0.45, rot: [90, 0, 0], k: 0.4 },
+        { kind: 'ring', key: 'H', at: [0, 2.3, 0], r: 3.95, wire: 0.45, rot: [90, 0, 0], k: 0.4 },
+        // the puffs over the band
+        { kind: 'ellipsoid', key: 'H', at: [0, 3.9, 0], r: [4.0, 1.9, 4.0], k: 0.3 },
+        { kind: 'ellipsoid', key: 'H', at: [3.0, 3.5, 1.7], r: [2.1, 1.5, 2.1], k: 0.3 },
+        { kind: 'ellipsoid', key: 'H', at: [-3.0, 3.5, 1.7], r: [2.1, 1.5, 2.1], k: 0.3 },
+        { kind: 'ellipsoid', key: 'H', at: [0, 3.6, 3.3], r: [2.2, 1.6, 1.9], k: 0.3 },
+        { kind: 'ellipsoid', key: 'H', at: [2.0, 3.5, -2.8], r: [2.2, 1.5, 2.0], k: 0.3 },
+        { kind: 'ellipsoid', key: 'H', at: [-2.0, 3.5, -2.8], r: [2.2, 1.5, 2.0], k: 0.3 },
+        { kind: 'ellipsoid', key: 'H', at: [3.5, 3.45, -0.8], r: [1.7, 1.35, 1.9], k: 0.3 },
+        { kind: 'ellipsoid', key: 'H', at: [-3.5, 3.45, -0.8], r: [1.7, 1.35, 1.9], k: 0.3 },
+      ],
+    },
+    gloss: { H: 0.08 },
+    fabric: { keys: { H: 'core:linen' }, tile: 2.2, strength: 0.72 },
+  },
+  {
+    id: 'worn:headband',
+    pivot: [0, 0, 0],
+    palette: { H: '#e2574c' },
+    sdf: {
+      res: 2.6,
+      shapes: [
+        // low on the forehead, wider below
+        { kind: 'ring', key: 'H', at: [0, -0.9, 0], r: 4.12, wire: 0.4, rot: [90, 0, 0], k: 0.35 },
+        { kind: 'ring', key: 'H', at: [0, -0.4, 0], r: 4.04, wire: 0.4, rot: [90, 0, 0], k: 0.35 },
+        { kind: 'ring', key: 'H', at: [0, 0.1, 0], r: 3.92, wire: 0.4, rot: [90, 0, 0], k: 0.35 },
+      ],
+    },
+    gloss: { H: 0.05 },
+    fabric: { keys: { H: 'core:knit' }, tile: 1.4, strength: 0.7 },
+  },
+  {
+    id: 'worn:beret',
+    pivot: [0, 0, 0],
+    palette: { H: '#a8434f' },
+    sdf: {
+      res: 2.1,
+      shapes: [
+        { kind: 'ring', key: 'H', at: [0, -0.1, 0], r: 3.95, wire: 0.42, rot: [90, 0, 0], k: 0.3 },
+        { kind: 'ring', key: 'H', at: [0, 0.4, 0], r: 4.0, wire: 0.42, rot: [90, 0, 0], k: 0.3 },
+        { kind: 'ring', key: 'H', at: [0, 0.9, 0], r: 4.05, wire: 0.42, rot: [90, 0, 0], k: 0.3 },
+        // the crown, pulled down on one side
+        { kind: 'ellipsoid', key: 'H', at: [0.4, 1.75, -0.1], r: [5.1, 1.6, 5.0], rot: [-4, 0, -6], k: 0.8 },
+        { kind: 'capsule', key: 'H', a: [0.5, 3.2, -0.1], b: [0.6, 3.85, -0.15], r: 0.3, k: 0.2 },
+      ],
+    },
+    gloss: { H: 0.04 },
+    fabric: { keys: { H: 'core:felt' }, tile: 2, strength: 0.7 },
+  },
+  {
+    id: 'worn:straw_hat',
+    pivot: [0, 0, 0],
+    palette: { H: '#e2c078', '1': '#b5483f' },
+    sdf: {
+      res: 1.95,
+      shapes: [
+        { kind: 'ellipsoid', key: 'H', at: [0, 1.2, 0], r: [4.5, 2.75, 4.5] },
+        // the brim, down a little all round, with a rolled edge
+        { kind: 'ellipsoid', key: 'H', at: [0, -0.15, 0], r: [7.1, 0.62, 7.1], k: 0.7 },
+        { kind: 'ring', key: 'H', at: [0, -0.35, 0], r: 6.75, wire: 0.36, rot: [90, 0, 0], k: 0.5 },
+        // the ribbon
+        { kind: 'ring', key: '1', at: [0, 0.7, 0], r: 4.3, wire: 0.52, rot: [90, 0, 0], k: 0.03 },
+        { kind: 'ring', key: '1', at: [0, 1.3, 0], r: 4.24, wire: 0.52, rot: [90, 0, 0], k: 0.03 },
+      ],
+    },
+    gloss: { H: 0.12, '1': 0.1 },
+    fabric: { keys: { H: 'core:canvas', '1': 'core:linen' }, tile: 1.5, strength: 0.95 },
+  },
+  {
+    id: 'worn:wreath',
+    pivot: [0, 0, 0],
+    palette: { H: '#e8879c', '1': '#5f8a48', '2': '#7ba35c', '3': '#f6efdf', '4': '#e6b13f' },
+    sdf: {
+      res: 3,
+      shapes: [
+        { kind: 'ring', key: '1', at: [0, -0.1, 0], r: 4.05, wire: 0.42, rot: [90, 0, 0] },
+        // leaves between the flowers
+        { kind: 'ellipsoid', key: '2', at: [1.66, -0.35, 4.02], r: [0.95, 0.5, 0.3], rot: [0, 22.5, -30], k: 0.08 },
+        { kind: 'ellipsoid', key: '1', at: [4.02, 0.15, 1.66], r: [0.95, 0.5, 0.3], rot: [0, 67.5, 35], k: 0.08 },
+        { kind: 'ellipsoid', key: '2', at: [4.02, -0.35, -1.66], r: [0.95, 0.5, 0.3], rot: [0, 112.5, -30], k: 0.08 },
+        { kind: 'ellipsoid', key: '1', at: [1.66, 0.15, -4.02], r: [0.95, 0.5, 0.3], rot: [0, 157.5, 35], k: 0.08 },
+        { kind: 'ellipsoid', key: '2', at: [-1.66, -0.35, -4.02], r: [0.95, 0.5, 0.3], rot: [0, 202.5, -30], k: 0.08 },
+        { kind: 'ellipsoid', key: '1', at: [-4.02, 0.15, -1.66], r: [0.95, 0.5, 0.3], rot: [0, 247.5, 35], k: 0.08 },
+        { kind: 'ellipsoid', key: '2', at: [-4.02, -0.35, 1.66], r: [0.95, 0.5, 0.3], rot: [0, 292.5, -30], k: 0.08 },
+        { kind: 'ellipsoid', key: '1', at: [-1.66, 0.15, 4.02], r: [0.95, 0.5, 0.3], rot: [0, 337.5, 35], k: 0.08 },
+        // in front
+        { kind: 'ellipsoid', key: 'H', at: [0, 0.05, 4.4], r: [1.65, 0.59, 0.34], rot: [-18, 0, 0], k: 0.12 },
+        { kind: 'ellipsoid', key: 'H', at: [0, 0.05, 4.4], r: [1.65, 0.59, 0.34], rot: [-9.23, 15.52, 58.74], k: 0.12 },
+        { kind: 'ellipsoid', key: 'H', at: [0, 0.05, 4.4], r: [1.65, 0.59, 0.34], rot: [9.23, 15.52, 121.26], k: 0.12 },
+        { kind: 'ellipsoid', key: '4', at: [0, 0.13, 4.66], r: [0.59, 0.59, 0.27], rot: [-18, 0, 0], k: 0.03 },
+        { kind: 'ellipsoid', key: '3', at: [3.11, -0.05, 3.11], r: [1.15, 0.41, 0.34], rot: [-18, 45, 0], k: 0.12 },
+        { kind: 'ellipsoid', key: '3', at: [3.11, -0.05, 3.11], r: [1.15, 0.41, 0.34], rot: [46.44, 12.62, 102.94], k: 0.12 },
+        { kind: 'ellipsoid', key: '4', at: [3.29, 0.03, 3.29], r: [0.41, 0.41, 0.27], rot: [-18, 45, 0], k: 0.03 },
+        // on the right
+        { kind: 'ellipsoid', key: 'H', at: [4.4, 0.05, 0], r: [1.65, 0.59, 0.34], rot: [162, 89.9, 180], k: 0.12 },
+        { kind: 'ellipsoid', key: 'H', at: [4.4, 0.05, 0], r: [1.65, 0.59, 0.34], rot: [90.11, 29.97, 108.05], k: 0.12 },
+        { kind: 'ellipsoid', key: 'H', at: [4.4, 0.05, 0], r: [1.65, 0.59, 0.34], rot: [90.11, -30.03, 107.95], k: 0.12 },
+        { kind: 'ellipsoid', key: '4', at: [4.66, 0.13, 0], r: [0.59, 0.59, 0.27], rot: [-18, 90.1, 0], k: 0.03 },
+        { kind: 'ellipsoid', key: '3', at: [3.11, -0.05, -3.11], r: [1.15, 0.41, 0.34], rot: [162, 45, 180], k: 0.12 },
+        { kind: 'ellipsoid', key: '3', at: [3.11, -0.05, -3.11], r: [1.15, 0.41, 0.34], rot: [133.56, -12.62, 102.94], k: 0.12 },
+        { kind: 'ellipsoid', key: '4', at: [3.29, 0.03, -3.29], r: [0.41, 0.41, 0.27], rot: [-18, 135, 0], k: 0.03 },
+        // behind
+        { kind: 'ellipsoid', key: 'H', at: [0, 0.05, -4.4], r: [1.65, 0.59, 0.34], rot: [162, 0, 180], k: 0.12 },
+        { kind: 'ellipsoid', key: 'H', at: [0, 0.05, -4.4], r: [1.65, 0.59, 0.34], rot: [170.77, -15.52, 121.26], k: 0.12 },
+        { kind: 'ellipsoid', key: 'H', at: [0, 0.05, -4.4], r: [1.65, 0.59, 0.34], rot: [-170.77, -15.52, 58.74], k: 0.12 },
+        { kind: 'ellipsoid', key: '4', at: [0, 0.13, -4.66], r: [0.59, 0.59, 0.27], rot: [-18, 180, 0], k: 0.03 },
+        { kind: 'ellipsoid', key: '3', at: [-3.11, -0.05, -3.11], r: [1.15, 0.41, 0.34], rot: [162, -45, 180], k: 0.12 },
+        { kind: 'ellipsoid', key: '3', at: [-3.11, -0.05, -3.11], r: [1.15, 0.41, 0.34], rot: [-133.56, -12.62, 77.06], k: 0.12 },
+        { kind: 'ellipsoid', key: '4', at: [-3.29, 0.03, -3.29], r: [0.41, 0.41, 0.27], rot: [-18, 225, 0], k: 0.03 },
+        // on the left
+        { kind: 'ellipsoid', key: 'H', at: [-4.4, 0.05, 0], r: [1.65, 0.59, 0.34], rot: [-18, -89.9, 0], k: 0.12 },
+        { kind: 'ellipsoid', key: 'H', at: [-4.4, 0.05, 0], r: [1.65, 0.59, 0.34], rot: [-89.89, -29.97, 71.95], k: 0.12 },
+        { kind: 'ellipsoid', key: 'H', at: [-4.4, 0.05, 0], r: [1.65, 0.59, 0.34], rot: [-89.89, 30.03, 72.05], k: 0.12 },
+        { kind: 'ellipsoid', key: '4', at: [-4.66, 0.13, 0], r: [0.59, 0.59, 0.27], rot: [-18, 270.1, 0], k: 0.03 },
+        { kind: 'ellipsoid', key: '3', at: [-3.11, -0.05, 3.11], r: [1.15, 0.41, 0.34], rot: [-18, -45, 0], k: 0.12 },
+        { kind: 'ellipsoid', key: '3', at: [-3.11, -0.05, 3.11], r: [1.15, 0.41, 0.34], rot: [-46.44, 12.62, 77.06], k: 0.12 },
+        { kind: 'ellipsoid', key: '4', at: [-3.29, 0.03, 3.29], r: [0.41, 0.41, 0.27], rot: [-18, 315, 0], k: 0.03 },
+      ],
+    },
+    gloss: { H: 0.08, '1': 0.12, '2': 0.12, '3': 0.08, '4': 0.06 },
+  },
+  {
+    id: 'worn:headphones',
+    pivot: [0, 0, 0],
+    palette: { H: '#d9574a', '1': '#2c2d35', '2': '#b9bcc4' },
+    sdf: {
+      res: 2.8,
+      shapes: [
+        // the band over the top of the head
+        { kind: 'ring', key: 'H', at: [0, -1.3, -0.3], r: 4.4, wire: 0.36 },
+        { kind: 'ring', key: 'H', at: [0, -1.3, 0.3], r: 4.4, wire: 0.36, k: 0.4 },
+        { kind: 'box', key: 'H', at: [0, -6.3, 0], r: [7, 4.3, 3], op: 'sub', k: 0 },
+        // the cups on the ears
+        { kind: 'capsule', key: '2', a: [-4.4, -0.9, 0], b: [-4.5, -2.2, 0], r: 0.3, k: 0.05 },
+        { kind: 'ellipsoid', key: '1', at: [-4.15, -2.4, 0], r: [0.75, 1.6, 1.6], k: 0.05 },
+        { kind: 'ellipsoid', key: 'H', at: [-4.8, -2.4, 0], r: [0.75, 1.45, 1.45], k: 0.04 },
+        { kind: 'ellipsoid', key: '2', at: [-5.4, -2.4, 0], r: [0.3, 0.75, 0.75], k: 0.03 },
+        { kind: 'capsule', key: '2', a: [4.4, -0.9, 0], b: [4.5, -2.2, 0], r: 0.3, k: 0.05 },
+        { kind: 'ellipsoid', key: '1', at: [4.15, -2.4, 0], r: [0.75, 1.6, 1.6], k: 0.05 },
+        { kind: 'ellipsoid', key: 'H', at: [4.8, -2.4, 0], r: [0.75, 1.45, 1.45], k: 0.04 },
+        { kind: 'ellipsoid', key: '2', at: [5.4, -2.4, 0], r: [0.3, 0.75, 0.75], k: 0.03 },
+      ],
+    },
+    gloss: { H: 0.55, '1': 0.2, '2': 0.8 },
+  },
+  {
+    id: 'worn:ears_headband',
+    pivot: [0, 0, 0],
+    palette: { H: '#4a4550', '1': '#eea0ab' },
+    sdf: {
+      res: 2.8,
+      shapes: [
+        { kind: 'ring', key: 'H', at: [0, -0.9, -0.2], r: 3.98, wire: 0.34 },
+        { kind: 'ring', key: 'H', at: [0, -0.9, 0.25], r: 3.98, wire: 0.34, k: 0.4 },
+        { kind: 'box', key: 'H', at: [0, -6.2, 0], r: [7, 4.6, 3], op: 'sub', k: 0 },
+        { kind: 'cone', key: 'H', a: [-2.4, 2.2, 0.1], b: [-3.2, 4.8, 0.1], ra: 1.25, rb: 0.38, k: 0.3 },
+        { kind: 'cone', key: '1', a: [-2.5, 2.65, 0.85], b: [-3.05, 4.25, 0.35], ra: 0.75, rb: 0.2, k: 0.04 },
+        { kind: 'cone', key: 'H', a: [2.4, 2.2, 0.1], b: [3.2, 4.8, 0.1], ra: 1.25, rb: 0.38, k: 0.3 },
+        { kind: 'cone', key: '1', a: [2.5, 2.65, 0.85], b: [3.05, 4.25, 0.35], ra: 0.75, rb: 0.2, k: 0.04 },
+      ],
+    },
+    gloss: { H: 0.06, '1': 0.05 },
+    fabric: { keys: { H: 'core:felt', '1': 'core:felt' }, tile: 1.8, strength: 0.6 },
+  },
+  // ---- glasses ----
+  {
+    id: 'worn:round_glasses',
+    pivot: [0, 0, 0],
+    palette: { G: '#c89e4c' },
+    sdf: {
+      res: 5,
+      pad: 0.4,
+      shapes: [
+        { kind: 'ring', key: 'G', at: [-2, 0, 0.45], r: 1.4, wire: 0.18 },
+        { kind: 'ring', key: 'G', at: [2, 0, 0.45], r: 1.4, wire: 0.18, k: 0.02 },
+        { kind: 'capsule', key: 'G', a: [-0.65, 0.25, 0.5], b: [0.65, 0.25, 0.5], r: 0.15, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [-3.35, 0.2, 0.4], b: [-4.35, 0.25, -1.9], r: 0.15, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [-4.35, 0.25, -1.9], b: [-4.65, 0.3, -4.4], r: 0.15, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [3.35, 0.2, 0.4], b: [4.35, 0.25, -1.9], r: 0.15, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [4.35, 0.25, -1.9], b: [4.65, 0.3, -4.4], r: 0.15, k: 0.06 },
+      ],
+    },
+    gloss: { G: 0.88 },
+  },
+  {
+    // a watchmaker's: a short tube before one eye, on a wire round the head
+    id: 'worn:loupe',
+    pivot: [0, 0, 0],
+    palette: { G: '#c79a45', '1': '#2a2624' },
+    sdf: {
+      res: 5,
+      pad: 0.4,
+      shapes: [
+        { kind: 'ring', key: '1', at: [2, 0, 0.35], r: 1.28, wire: 0.26 },
+        { kind: 'ring', key: '1', at: [2, 0, 0.7], r: 1.34, wire: 0.26, k: 0.15 },
+        { kind: 'ring', key: 'G', at: [2, 0, 0.1], r: 1.34, wire: 0.22, k: 0.03 },
+        { kind: 'ring', key: 'G', at: [2, 0, 1.1], r: 1.42, wire: 0.27, k: 0.03 },
+        { kind: 'capsule', key: 'G', a: [3.4, 0.25, 0.3], b: [4.35, 0.35, -1.9], r: 0.17, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [4.35, 0.35, -1.9], b: [4.65, 0.45, -4.4], r: 0.17, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [0.65, 0.3, 0.3], b: [-0.6, 0.5, 0.25], r: 0.17, k: 0.06 },
+      ],
+    },
+    gloss: { G: 0.9, '1': 0.55 },
+  },
+  {
+    id: 'worn:star_glasses',
+    pivot: [0, 0, 0],
+    palette: { G: '#f0b83c' },
+    sdf: {
+      res: 5,
+      pad: 0.4,
+      shapes: [
+        { kind: 'capsule', key: 'G', a: [-2.05, 2.03, 0.6], b: [-2.71, 0.96, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-2.71, 0.96, 0.6], b: [-3.93, 0.66, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-3.93, 0.66, 0.6], b: [-3.12, -0.3, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-3.12, -0.3, 0.6], b: [-3.21, -1.55, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-3.21, -1.55, 0.6], b: [-2.05, -1.07, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-2.05, -1.07, 0.6], b: [-0.89, -1.55, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-0.89, -1.55, 0.6], b: [-0.98, -0.3, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-0.98, -0.3, 0.6], b: [-0.17, 0.66, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-0.17, 0.66, 0.6], b: [-1.39, 0.96, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-1.39, 0.96, 0.6], b: [-2.05, 2.03, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [2.05, 2.03, 0.6], b: [1.39, 0.96, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [1.39, 0.96, 0.6], b: [0.17, 0.66, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [0.17, 0.66, 0.6], b: [0.98, -0.3, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [0.98, -0.3, 0.6], b: [0.89, -1.55, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [0.89, -1.55, 0.6], b: [2.05, -1.07, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [2.05, -1.07, 0.6], b: [3.21, -1.55, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [3.21, -1.55, 0.6], b: [3.12, -0.3, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [3.12, -0.3, 0.6], b: [3.93, 0.66, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [3.93, 0.66, 0.6], b: [2.71, 0.96, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [2.71, 0.96, 0.6], b: [2.05, 2.03, 0.6], r: 0.24, k: 0.04 },
+        { kind: 'capsule', key: 'G', a: [-0.45, 0.4, 0.6], b: [0.45, 0.4, 0.6], r: 0.18, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [-3.8, 0.3, 0.4], b: [-4.35, 0.3, -1.9], r: 0.16, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [-4.35, 0.3, -1.9], b: [-4.65, 0.35, -4.4], r: 0.16, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [3.8, 0.3, 0.4], b: [4.35, 0.3, -1.9], r: 0.16, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [4.35, 0.3, -1.9], b: [4.65, 0.35, -4.4], r: 0.16, k: 0.06 },
+      ],
+    },
+    gloss: { G: 0.6 },
+  },
+  {
+    id: 'worn:dark_glasses',
+    pivot: [0, 0, 0],
+    palette: { G: '#2b2a30', '1': '#17181d' },
+    sdf: {
+      res: 4.6,
+      pad: 0.4,
+      shapes: [
+        { kind: 'ellipsoid', key: 'G', at: [-2, 0, 0.45], r: [1.85, 1.5, 0.4], rot: [0, 0, 8], k: 0.05 },
+        { kind: 'ellipsoid', key: '1', at: [-2, -0.05, 0.62], r: [1.5, 1.15, 0.38], rot: [0, 0, 8], k: 0.02 },
+        { kind: 'ellipsoid', key: 'G', at: [2, 0, 0.45], r: [1.85, 1.5, 0.4], rot: [0, 0, -8], k: 0.05 },
+        { kind: 'ellipsoid', key: '1', at: [2, -0.05, 0.62], r: [1.5, 1.15, 0.38], rot: [0, 0, -8], k: 0.02 },
+        { kind: 'capsule', key: 'G', a: [-0.5, 0.45, 0.45], b: [0.5, 0.45, 0.45], r: 0.22, k: 0.08 },
+        { kind: 'capsule', key: 'G', a: [-3.4, 0.3, 0.4], b: [-4.35, 0.3, -1.9], r: 0.2, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [-4.35, 0.3, -1.9], b: [-4.65, 0.35, -4.4], r: 0.2, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [3.4, 0.3, 0.4], b: [4.35, 0.3, -1.9], r: 0.2, k: 0.06 },
+        { kind: 'capsule', key: 'G', a: [4.35, 0.3, -1.9], b: [4.65, 0.35, -4.4], r: 0.2, k: 0.06 },
+      ],
+    },
+    gloss: { G: 0.7, '1': 0.95 },
+  },
+  // ---- round the neck ----
+  {
+    id: 'worn:bow',
+    pivot: [0, 0, 0],
+    palette: { N: '#e58ba0' },
+    sdf: {
+      res: 4,
+      shapes: [
+        // the ribbon, and the bow on it
+        { kind: 'ring', key: 'N', at: [0, 0, 0], r: 2.4, wire: 0.3, rot: [90, 0, 0] },
+        { kind: 'ellipsoid', key: 'N', at: [0, -0.15, 2.7], r: [0.42, 0.44, 0.38], k: 0.05 },
+        { kind: 'ellipsoid', key: 'N', at: [-1.05, -0.05, 2.62], r: [0.95, 0.68, 0.36], rot: [0, -14, -14], k: 0.08 },
+        { kind: 'ellipsoid', key: 'N', at: [1.05, -0.05, 2.62], r: [0.95, 0.68, 0.36], rot: [0, 14, 14], k: 0.08 },
+        { kind: 'capsule', key: 'N', a: [-0.2, -0.45, 2.7], b: [-0.62, -1.4, 2.75], r: 0.2, r2: 0.3, k: 0.08 },
+        { kind: 'capsule', key: 'N', a: [0.2, -0.45, 2.7], b: [0.62, -1.4, 2.75], r: 0.2, r2: 0.3, k: 0.08 },
+      ],
+    },
+    gloss: { N: 0.12 },
+    fabric: { keys: { N: 'core:linen' }, tile: 2.4, strength: 0.7 },
+  },
+  {
+    id: 'worn:kerchief',
+    pivot: [0, 0, 0],
+    palette: { N: '#c8392f' },
+    sdf: {
+      res: 3.8,
+      shapes: [
+        // rolled round the neck, a corner down in front, the knot behind
+        { kind: 'ring', key: 'N', at: [0, 0, 0], r: 2.4, wire: 0.5, rot: [90, 0, 0] },
+        { kind: 'box', key: 'N', at: [0, -0.35, 2.55], r: [1.0, 1.0, 0.04], round: 0.3, rot: [-6, 0, 45], k: 0.3 },
+        { kind: 'ellipsoid', key: 'N', at: [0, 0, -2.85], r: [0.5, 0.42, 0.42], k: 0.1 },
+        { kind: 'capsule', key: 'N', a: [-0.3, -0.25, -2.9], b: [-0.85, -1.2, -2.95], r: 0.2, r2: 0.34, k: 0.1 },
+        { kind: 'capsule', key: 'N', a: [0.3, -0.25, -2.9], b: [0.85, -1.2, -2.95], r: 0.2, r2: 0.34, k: 0.1 },
+      ],
+    },
+    gloss: { N: 0.08 },
+    fabric: { keys: { N: 'core:linen' }, tile: 2.2, strength: 0.75 },
+  },
+  // ---- bags ----
+  {
+    id: 'worn:backpack',
+    pivot: [0, 0, 0],
+    palette: { B: '#b98f5e', '1': '#7a5636', '2': '#d8a83e' },
+    sdf: {
+      res: 3,
+      shapes: [
+        { kind: 'box', key: 'B', at: [0, -0.7, -2.95], r: [1.9, 1.75, 0.75], round: 0.5 },
+        // the flap with its buckle, a pocket
+        { kind: 'box', key: '1', at: [0, 0.75, -3.05], r: [1.95, 0.55, 0.85], round: 0.4, k: 0.08 },
+        { kind: 'box', key: 'B', at: [0, -1.5, -3.9], r: [1.25, 0.75, 0.3], round: 0.3, k: 0.1 },
+        { kind: 'box', key: '2', at: [0, 0.05, -4.25], r: [0.22, 0.28, 0.08], round: 0.08, k: 0.03 },
+        // the straps: over the shoulders, down the chest and under the arms
+        { kind: 'capsule', key: '1', a: [-1.75, 1.2, -2.2], b: [-1.8, 2.1, -0.4], r: 0.3, k: 0.08 },
+        { kind: 'capsule', key: '1', a: [-1.8, 2.1, -0.4], b: [-1.8, 1.3, 1.7], r: 0.3, k: 0.08 },
+        { kind: 'capsule', key: '1', a: [-1.8, 1.3, 1.7], b: [-2.1, -0.9, 1.9], r: 0.3, k: 0.08 },
+        { kind: 'capsule', key: '1', a: [-2.1, -0.9, 1.9], b: [-2.6, -1.35, 0.5], r: 0.26, k: 0.08 },
+        { kind: 'capsule', key: '1', a: [1.75, 1.2, -2.2], b: [1.8, 2.1, -0.4], r: 0.3, k: 0.08 },
+        { kind: 'capsule', key: '1', a: [1.8, 2.1, -0.4], b: [1.8, 1.3, 1.7], r: 0.3, k: 0.08 },
+        { kind: 'capsule', key: '1', a: [1.8, 1.3, 1.7], b: [2.1, -0.9, 1.9], r: 0.3, k: 0.08 },
+        { kind: 'capsule', key: '1', a: [2.1, -0.9, 1.9], b: [2.6, -1.35, 0.5], r: 0.26, k: 0.08 },
+      ],
+    },
+    gloss: { B: 0.1, '1': 0.42, '2': 0.88 },
+    fabric: { keys: { B: 'core:canvas', '1': 'core:leather' }, tile: 2.4, strength: 0.8 },
+  },
+  {
+    // over one shoulder, on the other hip, a little behind the hand
+    id: 'worn:satchel',
+    pivot: [0, 0, 0],
+    palette: { B: '#8a6a45', '1': '#5a3f2a', '2': '#d8a83e' },
+    sdf: {
+      res: 4.8,
+      shapes: [
+        { kind: 'box', key: 'B', at: [2.75, -3.1, -1.0], r: [0.5, 1.15, 1.45], round: 0.35, rot: [0, 12, 6] },
+        { kind: 'box', key: '1', at: [2.95, -2.6, -1.0], r: [0.5, 0.75, 1.5], round: 0.32, rot: [0, 12, 6], k: 0.06 },
+        { kind: 'box', key: '2', at: [3.65, -3.35, -1.05], r: [0.08, 0.24, 0.2], round: 0.08, k: 0.03 },
+        // the strap, a flat one that lies on the clothes: up the front, over the shoulder, down the back
+        { kind: 'box', key: '1', at: [3, -2.34, 0.73], r: [0.56, 0.42, 0.22], round: 0.22, rot: [10.6, -82.3, 168.7], k: 0.1 },
+        { kind: 'box', key: '1', at: [2.75, -2.25, 1.33], r: [0.5, 0.42, 0.22], round: 0.22, rot: [14.6, -46.9, 158.2], k: 0.1 },
+        { kind: 'box', key: '1', at: [2.22, -2.01, 1.7], r: [0.57, 0.42, 0.22], round: 0.22, rot: [12.9, -21.1, 153.8], k: 0.1 },
+        { kind: 'box', key: '1', at: [1.45, -1.56, 1.91], r: [0.72, 0.42, 0.22], round: 0.22, rot: [10, -7.5, 147.7], k: 0.1 },
+        { kind: 'box', key: '1', at: [0.5, -0.86, 1.96], r: [0.83, 0.42, 0.22], round: 0.22, rot: [4.1, 1.3, 140.3], k: 0.1 },
+        { kind: 'box', key: '1', at: [-0.4, -0.05, 1.88], r: [0.75, 0.42, 0.22], round: 0.22, rot: [-3.8, 7.6, 135], k: 0.1 },
+        { kind: 'box', key: '1', at: [-1.15, 0.68, 1.71], r: [0.67, 0.42, 0.22], round: 0.22, rot: [-11.2, 10.7, 137.1], k: 0.1 },
+        { kind: 'box', key: '1', at: [-1.8, 1.25, 1.46], r: [0.6, 0.42, 0.22], round: 0.22, rot: [-6.9, 22.3, 140.2], k: 0.1 },
+        { kind: 'box', key: '1', at: [-2.26, 1.68, 1.02], r: [0.54, 0.42, 0.22], round: 0.22, rot: [9.3, 49.2, 132.4], k: 0.1 },
+        { kind: 'box', key: '1', at: [-2.46, 1.94, 0.38], r: [0.57, 0.42, 0.22], round: 0.22, rot: [6.4, 75.9, 115.2], k: 0.1 },
+        { kind: 'box', key: '1', at: [-2.46, 1.94, -0.38], r: [0.57, 0.42, 0.22], round: 0.22, rot: [-173.6, 75.9, -64.8], k: 0.1 },
+        { kind: 'box', key: '1', at: [-2.26, 1.65, -1.05], r: [0.57, 0.42, 0.22], round: 0.22, rot: [-174.2, 49.5, -51.3], k: 0.1 },
+        { kind: 'box', key: '1', at: [-1.8, 1.23, -1.52], r: [0.59, 0.42, 0.22], round: 0.22, rot: [174.7, 23.7, -36.9], k: 0.1 },
+        { kind: 'box', key: '1', at: [-1.15, 0.68, -1.76], r: [0.66, 0.42, 0.22], round: 0.22, rot: [169.1, 9.5, -42.9], k: 0.1 },
+        { kind: 'box', key: '1', at: [-0.4, -0.05, -1.9], r: [0.75, 0.42, 0.22], round: 0.22, rot: [176.2, 5.6, -45], k: 0.1 },
+        { kind: 'box', key: '1', at: [0.5, -0.86, -1.98], r: [0.83, 0.42, 0.22], round: 0.22, rot: [-175.9, 3.1, -39.7], k: 0.1 },
+        { kind: 'box', key: '1', at: [1.45, -1.56, -1.98], r: [0.71, 0.42, 0.22], round: 0.22, rot: [-170.3, -3.8, -32.3], k: 0.1 },
+        { kind: 'box', key: '1', at: [2.3, -2.05, -1.83], r: [0.64, 0.42, 0.22], round: 0.22, rot: [-167.2, -14.4, -26.6], k: 0.1 },
+      ],
+    },
+    gloss: { B: 0.4, '1': 0.3, '2': 0.88 },
+    fabric: { keys: { B: 'core:leather', '1': 'core:leather' }, tile: 2.4, strength: 0.8 },
+  },
+  // ---- by the ears ----
+  {
+    id: 'worn:hair_flower',
+    pivot: [0, 0, 0],
+    palette: { E: '#e2607a', '1': '#f0c64a', '2': '#6c9550' },
+    sdf: {
+      res: 5,
+      pad: 0.4,
+      shapes: [
+        { kind: 'ellipsoid', key: '2', at: [6.1, 0.8, 0.4], r: [0.95, 0.5, 0.26], rot: [0, 60, 35] },
+        { kind: 'ellipsoid', key: '2', at: [5.2, 1.05, 2.5], r: [0.95, 0.5, 0.26], rot: [0, 60, -35], k: 0.05 },
+        { kind: 'ellipsoid', key: 'E', at: [5.55, 2.44, 1.39], r: [0.75, 0.75, 0.34], rot: [-15, 62, 0], k: 0.06 },
+        { kind: 'ellipsoid', key: 'E', at: [5.3, 1.86, 2.2], r: [0.75, 0.75, 0.34], rot: [-15, 62, 0], k: 0.06 },
+        { kind: 'ellipsoid', key: 'E', at: [5.67, 0.92, 2.04], r: [0.75, 0.75, 0.34], rot: [-15, 62, 0], k: 0.06 },
+        { kind: 'ellipsoid', key: 'E', at: [6.15, 0.92, 1.13], r: [0.75, 0.75, 0.34], rot: [-15, 62, 0], k: 0.06 },
+        { kind: 'ellipsoid', key: 'E', at: [6.08, 1.86, 0.74], r: [0.75, 0.75, 0.34], rot: [-15, 62, 0], k: 0.06 },
+        { kind: 'ellipsoid', key: '1', at: [5.97, 1.67, 1.62], r: [0.51, 0.51, 0.27], rot: [-15, 62, 0], k: 0.03 },
+      ],
+    },
+    gloss: { E: 0.08, '1': 0.06, '2': 0.12 },
+  },
+  {
+    id: 'worn:earrings',
+    pivot: [0, 0, 0],
+    palette: { E: '#3f9fb0', '1': '#d8a83e' },
+    sdf: {
+      res: 7,
+      pad: 0.4,
+      shapes: [
+        { kind: 'ring', key: '1', at: [-5, -0.35, 0], r: 0.42, wire: 0.14, rot: [0, 90, 0] },
+        { kind: 'ellipsoid', key: '1', at: [-5, -0.95, 0], r: [0.26, 0.2, 0.26], k: 0.05 },
+        { kind: 'ellipsoid', key: 'E', at: [-5, -1.6, 0], r: [0.5, 0.72, 0.5], k: 0.04 },
+        { kind: 'ring', key: '1', at: [5, -0.35, 0], r: 0.42, wire: 0.14, rot: [0, 90, 0] },
+        { kind: 'ellipsoid', key: '1', at: [5, -0.95, 0], r: [0.26, 0.2, 0.26], k: 0.05 },
+        { kind: 'ellipsoid', key: 'E', at: [5, -1.6, 0], r: [0.5, 0.72, 0.5], k: 0.04 },
+      ],
+    },
+    gloss: { E: 0.85, '1': 0.9 },
+  },
+  // ---- on the back ----
+  {
+    id: 'worn:cape',
+    pivot: [0, 0, 0],
+    palette: { C: '#a63d40', '1': '#d8a83e' },
+    sdf: {
+      res: 3.15,
+      shapes: [
+        // a shell round the back: what is within it, before it and under the hem is cut away
+        { kind: 'ellipsoid', key: 'C', at: [0, -4.6, -0.9], r: [3.65, 6.4, 2.6] },
+        { kind: 'ellipsoid', key: 'C', at: [0, -4.6, -0.9], r: [3.07, 5.82, 2.02], op: 'sub', k: 0 },
+        // the collar, turned down
+        { kind: 'ring', key: 'C', at: [0, -0.3, -0.35], r: 2.35, wire: 0.48, rot: [100, 0, 0], k: 0.4 },
+        { kind: 'box', key: 'C', at: [0, -4, 5], r: [6, 9, 5], op: 'sub', k: 0.2 },
+        { kind: 'box', key: 'C', at: [0, -9.6, 0], r: [6, 4.5, 6], op: 'sub', k: 0.2 },
+        // folds
+        { kind: 'capsule', key: 'C', a: [-1.6, 0.2, -1.9], b: [-2.7, -4.8, -2.45], r: 0.2, r2: 0.34, k: 0.5 },
+        { kind: 'capsule', key: 'C', a: [1.6, 0.2, -1.9], b: [2.7, -4.8, -2.45], r: 0.2, r2: 0.34, k: 0.5 },
+        { kind: 'capsule', key: 'C', a: [-0.6, 0.2, -2.4], b: [-1, -4.8, -3.4], r: 0.2, r2: 0.34, k: 0.5 },
+        { kind: 'capsule', key: 'C', a: [0.6, 0.2, -2.4], b: [1, -4.8, -3.4], r: 0.2, r2: 0.34, k: 0.5 },
+        // its fronts, a roll that rises from the clasp over the shoulders and goes on into the cape; and the clasp
+        { kind: 'capsule', key: 'C', a: [0, -1.18, 1.8], b: [0.8, -1, 1.76], r: 0.4, r2: 0.41, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [0.8, -1, 1.76], b: [1.5, -0.67, 1.45], r: 0.41, r2: 0.43, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [1.5, -0.67, 1.45], b: [2.05, -0.32, 0.98], r: 0.43, r2: 0.46, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [2.05, -0.32, 0.98], b: [2.42, -0.06, 0.4], r: 0.46, r2: 0.49, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [2.42, -0.06, 0.4], b: [2.52, 0.02, -0.2], r: 0.49, r2: 0.5, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [2.52, 0.02, -0.2], b: [2.35, -0.1, -0.8], r: 0.5, r2: 0.48, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [0, -1.18, 1.8], b: [-0.8, -1, 1.76], r: 0.4, r2: 0.41, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [-0.8, -1, 1.76], b: [-1.5, -0.67, 1.45], r: 0.41, r2: 0.43, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [-1.5, -0.67, 1.45], b: [-2.05, -0.32, 0.98], r: 0.43, r2: 0.46, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [-2.05, -0.32, 0.98], b: [-2.42, -0.06, 0.4], r: 0.46, r2: 0.49, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [-2.42, -0.06, 0.4], b: [-2.52, 0.02, -0.2], r: 0.49, r2: 0.5, k: 0.3 },
+        { kind: 'capsule', key: 'C', a: [-2.52, 0.02, -0.2], b: [-2.35, -0.1, -0.8], r: 0.5, r2: 0.48, k: 0.3 },
+        { kind: 'ellipsoid', key: '1', at: [0, -1.22, 2.02], r: [0.6, 0.6, 0.36], k: 0.04 },
+      ],
+    },
+    gloss: { C: 0.06, '1': 0.85 },
+    fabric: { keys: { C: 'core:felt' }, tile: 2.2, strength: 0.6 },
+  },
+]

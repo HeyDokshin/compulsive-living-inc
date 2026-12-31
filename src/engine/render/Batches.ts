@@ -1,6 +1,7 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, MeshBasicMaterial, PlaneGeometry, type Material, type Object3D, type Texture } from 'three'
 import { cutAbove, type CapPoint } from '../models/cutMesh'
+import type { FootSpot } from '../models/footPlacement'
 import { CARD_CORNERS } from '../models/leafCards'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { leafCards, leafShadow } from '../models/leafMaterial'
@@ -429,6 +430,12 @@ export class ModelBatches {
   }
 }
 
+/** The soft shade of a foot: how much longer than its sole (it shows round the shoe and fades out to its edge), and its width as a share of that. */
+const FOOT_LONG = 3
+const FOOT_WIDE = 0.75
+/** Off the ground by so much (blocks): the two do not flicker through each other. */
+const OVER = 0.025
+
 /** Soft round shadows under characters and things, all in one draw call. */
 export class BlobBatch {
   private instances: Instances
@@ -442,7 +449,7 @@ export class BlobBatch {
     material.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aAlpha;\nvarying float vAlpha;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpha = aAlpha;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvAlpha = abs(aAlpha);\nif (aAlpha < 0.0) transformed.x *= ${FOOT_WIDE.toFixed(2)};`)
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vAlpha;')
         .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vAlpha;')
@@ -463,6 +470,11 @@ export class BlobBatch {
 
   push(x: number, y: number, z: number, size: number, alpha: number): void {
     this.instances.push(x, y, z, 0, size, alpha)
+  }
+
+  /** Under a foot, along it on its slope, `up` over it where the foot sinks in (in the same draw call: told from the round ones by its sign, see the shader). */
+  foot(spot: FootSpot, alpha: number, up = 0): void {
+    this.instances.push(spot.x, spot.y + up + OVER, spot.z, spot.yaw, spot.length * FOOT_LONG, -alpha, -spot.pitch)
   }
 
   end(): void {

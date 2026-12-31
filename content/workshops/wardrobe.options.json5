@@ -1,29 +1,6 @@
+// What the workshops give to the atelier: a thing in the way of each craft.
 [
-  {
-    "id": "workshops:smock",
-    "kind": "style",
-    "slot": "top",
-    "name": "Блуза красильщицы",
-    "parts": {
-      "top": "workshops:smock"
-    }
-  },
-  {
-    "id": "workshops:cape",
-    "kind": "style",
-    "slot": "top",
-    "name": "Накидка стеклодува",
-    "parts": {
-      "top": "workshops:cape"
-    }
-  },
-  {
-    "id": "workshops:gilet",
-    "kind": "style",
-    "slot": "top",
-    "name": "Жилет плетельщика",
-    "parts": {
-      "top": "workshops:gilet"
-    }
-  }
+  { id: 'workshops:kerchief', kind: 'thing', slot: 'neck', name: 'Косынка красильщицы', model: 'worn:kerchief' },
+  { id: 'workshops:headband', kind: 'thing', slot: 'hat', name: 'Повязка стеклодува', model: 'worn:headband' },
+  { id: 'workshops:satchel', kind: 'thing', slot: 'bag', name: 'Сумка плетельщика', model: 'worn:satchel' },
 ]

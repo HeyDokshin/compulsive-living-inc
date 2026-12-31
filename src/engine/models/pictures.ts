@@ -3,7 +3,8 @@
  * more on the graphics card), so of each there is as little as will do:
  * - nobody looks at them on the page once the card has its own copy: they are let go of then;
  * - those of a file nothing of which has been drawn for a while give way to tiny ones, and are read again as soon as
- *   something of it is drawn. Whoever holds a thing of that file need not know: it is never without a picture.
+ *   something of it is drawn. Whoever holds a thing of that file need not know: it is never without a picture;
+ * - one that everybody shows only dyed (`DyeBake`) gives way as well: the dyed ones have pictures of their own.
  */
 import { Texture } from 'three'
 import type { GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -17,13 +18,26 @@ const log = createLogger('pictures')
 const TINY = 64
 /** What could not be read is asked for again after so long (seconds). */
 const RETRY = 10
+/** One that was dyed more than once stays so long after the last time (seconds): somebody may be choosing colours. */
+const STAY = 30
 
 type Image = CanvasImageSource & { width: number; height: number; close?(): void }
 
-/** What is on the page of a picture; `size`: how big it is on the card (`renderStats.ts` counts its memory by that). */
+/** A picture of a file. What is on the page of it: `texture.image`; how big it is on the card: `texture.userData.size` (`renderStats.ts` counts its memory by that). */
 interface Picture {
-  texture: Texture
-  tiny: Image | null
+  readonly texture: Texture
+  readonly tiny: Image | null
+  /** The tiny one is in its place. */
+  small: boolean
+  /** How big it is as the file has it. */
+  whole: { width: number; height: number }
+  /** Everybody who shows it has it dyed: the tiny one stays in its place till somebody wants it as it is, or to dye it once more. */
+  aside: boolean
+  /** …but not for so long yet (seconds). */
+  stay: number
+  /** Draw anew each of the dyed ones made from it; `stale`: they were made from the tiny one. */
+  readonly dyes: Set<() => void>
+  stale: boolean
 }
 
 const tinyOf = (image: unknown): Promise<Image | null> =>
@@ -39,12 +53,14 @@ export class PictureSet {
   seen = true
   /** How long nothing was (seconds). */
   unseen = 0
-  /** The tiny ones are in their places. */
-  resting = false
   /** They could not be read: nobody asks for them for so long (seconds). */
   wait = 0
   private reading: Promise<void> | null = null
   private closed = false
+  /** Where those that are in their places came from. */
+  private from: string
+  /** How many want them whole and as they are: whoever shows them so, and whoever is dyeing. */
+  private holds = 0
 
   private constructor(
     /** Where they are read from. */
@@ -53,7 +69,9 @@ export class PictureSet {
     private readonly pictures: ReadonlyMap<number, Picture>,
     private readonly read: typeof readPictures,
   ) {
-    for (const { texture, tiny } of pictures.values()) {
+    this.from = url
+    for (const p of pictures.values()) {
+      const { texture, tiny } = p
       texture.onUpdate = () => {
         const image = texture.image as Image | null
         if (!image) return
@@ -66,6 +84,7 @@ export class PictureSet {
       // three asks for this whenever it draws with the picture, and only then: the one place to learn of it
       texture.updateMatrix = () => {
         this.seen = true
+        p.aside = false
         Texture.prototype.updateMatrix.call(texture)
       }
     }
@@ -75,13 +94,71 @@ export class PictureSet {
   static async of(parser: Pick<GLTFParser, 'associations'>, url: string, read = readPictures): Promise<PictureSet> {
     const pictures = new Map<number, Picture>()
     for (const [of, { textures: n }] of parser.associations as Map<object, { textures?: number }>)
-      if (n !== undefined && (of as Texture).isTexture) pictures.set(n, { texture: of as Texture, tiny: await tinyOf((of as Texture).image) })
+      if (n !== undefined && (of as Texture).isTexture) {
+        const texture = of as Texture
+        const { width, height } = (texture.image ?? { width: 0, height: 0 }) as Image
+        const tiny = await tinyOf(texture.image)
+        pictures.set(n, { texture, tiny, small: false, whole: { width, height }, aside: false, stay: 0, dyes: new Set(), stale: false })
+      }
     return new PictureSet(url, pictures, read)
   }
 
   has(texture: Texture): boolean {
     for (const p of this.pictures.values()) if (p.texture === texture) return true
     return false
+  }
+
+  /** The tiny ones are in the places of those that are wanted. */
+  get resting(): boolean {
+    for (const p of this.pictures.values()) if (p.small && !p.aside) return true
+    return false
+  }
+
+  /** Somebody wants the pictures as they are in the file, until `letGo`. Done when they are there (or could not be had). */
+  async hold(): Promise<void> {
+    this.holds++
+    this.unseen = 0
+    for (const p of this.pictures.values()) {
+      if (p.aside || p.stay > 0) p.stay = STAY
+      p.aside = false
+    }
+    if (this.resting) await this.again()
+    // (what was on its way already may have been for others)
+    if (this.resting && !this.wait) await this.again()
+  }
+
+  letGo(): void {
+    if (--this.holds === 0) for (const p of this.pictures.values()) this.spare(p)
+  }
+
+  /** Nobody shows it but dyed: it need not be on the card. */
+  private spare(p: Picture): void {
+    if (this.holds || p.stay > 0 || !p.dyes.size || p.stale || !p.tiny || p.small) return
+    p.aside = true
+    this.put(p, p.tiny)
+  }
+
+  /** So many seconds went by. */
+  passed(seconds: number): void {
+    for (const p of this.pictures.values()) if (p.stay > 0 && (p.stay -= seconds) <= 0) this.spare(p)
+  }
+
+  /** How big a picture is as the file has it, whatever is in its place now. */
+  sizeOf(texture: Texture): Readonly<{ width: number; height: number }> {
+    return this.of(texture).whole
+  }
+
+  /** Something was dyed from it, which `again` does once more when it was only the tiny one or the card has lost all. Returns how to forget that. */
+  dyedFrom(texture: Texture, again: () => void): () => void {
+    const p = this.of(texture)
+    p.dyes.add(again)
+    p.stale ||= p.small
+    return () => void p.dyes.delete(again)
+  }
+
+  private of(texture: Texture): Picture {
+    for (const p of this.pictures.values()) if (p.texture === texture) return p
+    throw new Error('a picture of another file')
   }
 
   /** The tiny ones take their places. */
@@ -92,8 +169,19 @@ export class PictureSet {
   }
 
   private shrink(): void {
-    this.resting = true
-    for (const { texture, tiny } of this.pictures.values()) if (tiny) this.put(texture, tiny)
+    for (const p of this.pictures.values()) if (p.tiny && !p.small) this.put(p, p.tiny)
+  }
+
+  /** The graphics card has lost all it had: tiny ones, which are on the page still, till the whole ones are read. False: nobody sees them, they go on resting. */
+  lost(): boolean {
+    let wanted = !this.resting
+    for (const p of this.pictures.values())
+      if (p.dyes.size) {
+        p.stale = wanted = true
+        p.aside = false
+      }
+    if (wanted) this.shrink()
+    return wanted
   }
 
   /** Read them again from their file, or from another that has the same ones in another size. */
@@ -119,15 +207,28 @@ export class PictureSet {
       // (another size was asked for meanwhile)
     } while (from !== this.url && !this.closed)
     if (this.closed) return
-    this.resting = false
-    this.unseen = 0
-    for (const [n, { texture }] of this.pictures) {
+    this.unseen = this.wait = 0
+    const others = from !== this.from
+    this.from = from
+    for (const [n, p] of this.pictures) {
       const image = fresh[n]?.image as Image | undefined
-      if (image) this.put(texture, image)
+      if (!image) continue
+      if (p.aside || !(p.small || others)) {
+        image.close?.()
+        continue
+      }
+      this.put(p, image)
+      p.whole = { width: image.width, height: image.height }
+      if (!p.stale) continue
+      p.stale = false
+      for (const again of p.dyes) again()
+      this.spare(p)
     }
   }
 
-  private put(texture: Texture, image: Image): void {
+  private put(p: Picture, image: Image): void {
+    const { texture } = p
+    p.small = image === p.tiny
     // (another size does not fit into the room the old one has on the card)
     texture.dispose()
     texture.source.data = image
@@ -149,6 +250,11 @@ export class PictureSet {
     this.closed = true
     this.shrink()
   }
+}
+
+interface Maps {
+  map?: Texture | null
+  normalMap?: Texture | null
 }
 
 /** The pictures of every file that is read. */
@@ -178,6 +284,7 @@ export class Pictures {
       if (!look) continue
       set.unseen = set.seen ? 0 : set.unseen + this.since
       set.seen = false
+      set.passed(this.since)
       if (this.keep > 0 && set.unseen >= this.keep) set.rest()
     }
     if (look) this.since = 0
@@ -192,15 +299,16 @@ export class Pictures {
   async ready(what: { traverse(fn: (o: object) => void): void }): Promise<void> {
     const wanted = new Set<PictureSet>()
     what.traverse((o) => {
-      const { material } = o as { material?: { map?: Texture | null } | Array<{ map?: Texture | null }> }
-      for (const m of material ? [material].flat() : []) if (m.map) for (const set of this.sets) if (set.resting && set.has(m.map)) wanted.add(set)
+      const { material } = o as { material?: Maps | Maps[] }
+      for (const m of material ? [material].flat() : [])
+        for (const map of [m.map, m.normalMap]) if (map) for (const set of this.sets) if (set.resting && set.has(map)) wanted.add(set)
     })
     await Promise.all([...wanted].map((set) => set.again()))
   }
 
-  /** The graphics card has lost all it had (the tiny ones are still on the page). */
+  /** The graphics card has lost all it had. */
   readAgain(): void {
-    for (const set of this.sets) if (!set.resting) void this.loads.track(set.again())
+    for (const set of this.sets) if (set.lost()) void this.loads.track(set.again())
   }
 
   /** For the console: what each file's pictures take. */

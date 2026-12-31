@@ -4,9 +4,6 @@
  * without changing close-up visual quality.
  */
 
-/** Tiny rig accessory slots whose silhouette is already covered by the head/body/legs shadow. */
-export const TINY_NO_SHADOW_PARTS: ReadonlySet<string> = new Set(['glasses', 'facial', 'neck', 'shoeL', 'shoeR'])
-
 /** Distance (in world blocks from camera focus) beyond which high-poly instanced meshes switch to their coarse LOD. */
 export const TREE_LOD_DISTANCE = 18
 
@@ -20,19 +17,6 @@ export function isFarCharacter(dist: number, lodDistance: number): boolean {
 
 /** Minimum triangle count on an instanced mesh before building a coarse distance-LOD proxy. */
 export const LOD_MIN_TRIANGLES = 1200
-
-function ramp(d: number, start: number, end: number): number {
-  const t = Math.min(1, Math.max(0, (d - start) / (end - start)))
-  return t * t * (3 - 2 * t)
-}
-
-/** Continuous layer budget. The last shell fades out before its draw is removed. */
-export function lodFurShells(maxShells: number, dist: number): number {
-  if (maxShells <= 0 || dist >= 18) return 0
-  const mid = Math.min(2, maxShells)
-  if (dist < 12) return maxShells - (maxShells - mid) * ramp(dist, 8, 12)
-  return mid * (1 - ramp(dist, 15, 18))
-}
 
 /**
  * How far off (blocks) rich things stay rich as the view draws back: as far as `distance` while a block is `full` points

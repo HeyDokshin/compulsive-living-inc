@@ -77,7 +77,9 @@ it('a card that has lost everything gets it again, but for what nobody sees', as
   const { color, pictures, read, wait } = await file()
   draw(color)
   pictures.readAgain()
-  await expect.poll(() => !!color.image).toBe(true)
+  // (never without one, while it is read)
+  expect(side(color)).toBe(64)
+  await expect.poll(() => side(color)).toBe(1024)
   draw(color)
   wait(70)
   read.mockClear()
@@ -118,4 +120,78 @@ it('whoever still draws with the pictures of a file that is gone has tiny ones, 
   expect(side(color)).toBe(64)
   draw(color)
   expect((color.image as Bitmap).close).not.toHaveBeenCalled()
+})
+
+/** …of which somebody has a dyed one: `drawn` writes down how big the picture was each time it was made. */
+async function dyed() {
+  const it = await file()
+  const drawn: number[] = []
+  const draws = () => void drawn.push(side(it.color))
+  /** One who is dyed comes. */
+  const dye = async () => {
+    await it.set.hold()
+    draws()
+    const forget = it.set.dyedFrom(it.color, draws)
+    it.set.letGo()
+    return forget
+  }
+  return { ...it, drawn, dye }
+}
+
+it('one that is shown only dyed is a tiny one, and is there again for whoever shows it as it is', async () => {
+  const { color, drawn, dye, read, set, wait } = await dyed()
+  await dye()
+  expect([drawn, side(color), set.resting]).toEqual([[1024], 64, false])
+  // (nobody misses it)
+  for (let i = 0; i < 5; i++) wait(1)
+  expect(read).not.toHaveBeenCalled()
+  await set.hold()
+  expect(side(color)).toBe(1024)
+  await dye()
+  expect(side(color)).toBe(1024)
+  set.letGo()
+})
+
+it('two who are dyed at once have the whole one both', async () => {
+  const { color, drawn, dye, read } = await dyed()
+  await Promise.all([dye(), dye()])
+  expect([drawn, side(color)]).toEqual([[1024, 1024], 64])
+  expect(read).not.toHaveBeenCalled()
+})
+
+it('while somebody goes on choosing colours it stays, and goes a while after the last', async () => {
+  const { color, drawn, dye, read, wait } = await dyed()
+  for (let i = 0; i < 4; i++) {
+    await dye()
+    wait(5)
+  }
+  expect([drawn, read.mock.calls.length, side(color)]).toEqual([[1024, 1024, 1024, 1024], 1, 1024])
+  wait(26)
+  expect(side(color)).toBe(64)
+})
+
+it('a card that has lost everything: the dyed are made anew of the whole one, which is a tiny one again after that', async () => {
+  const { color, drawn, dye, loads, pictures } = await dyed()
+  const forget = await dye()
+  pictures.readAgain()
+  expect(side(color)).toBe(64)
+  await expect.poll(() => loads.pending).toBe(0)
+  expect([drawn, side(color)]).toEqual([[1024, 1024], 64])
+  // (and of one that has gone nothing is made)
+  forget()
+  pictures.readAgain()
+  await expect.poll(() => loads.pending).toBe(0)
+  expect(drawn).toHaveLength(2)
+})
+
+it('one dyed from the tiny one, since the file could not be read, is made anew when it can be', async () => {
+  const { color, drawn, dye, loads, read, wait } = await dyed()
+  draw(color)
+  wait(70)
+  read.mockRejectedValueOnce(new Error('no memory'))
+  await dye()
+  expect(drawn).toEqual([64])
+  for (let i = 0; i < 12; i++) (draw(color), wait(1))
+  await expect.poll(() => loads.pending).toBe(0)
+  expect(drawn).toEqual([64, 1024])
 })

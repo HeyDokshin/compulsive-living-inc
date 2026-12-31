@@ -1,6 +1,6 @@
 /**
- * Efim, the old keeper, home again (a walrus): from the night of the lighthouse on he stands by its door and has a word
- * for whoever comes. He is the lighthouse's own person and none of the neighbours: no house, no friendship, no place of
+ * Efim, the old keeper, home again (a beaver, grey by now): from the night of the lighthouse on he stands by its door
+ * and has a word for whoever comes. He is the lighthouse's own person and none of the neighbours: no house, no friendship, no place of
  * theirs taken. Nothing of him is kept: whether he is here follows from the story (`home`), and what a save brought of
  * him is put in order as it is loaded.
  */
@@ -27,22 +27,17 @@ const CASE = { model: 'lighthouse:suitcase', side: 0.36, back: 0.2, turn: 0.5 }
 
 const EFIM: Speaker = { name: 'lh.cast.efim', title: 'lh.cast.efim.title', voice: 170, speed: 0.032 }
 
-/** His own head in the sailor's clothes of the wardrobe, a little bigger than others. */
-const LOOK = {
-  shape: 'rig',
-  ref: 'core:chibi',
-  scale: 1.06 / 12,
-  parts: {
-    head: 'lighthouse:head_walrus',
-    top: 'wardrobe:top_striped',
-    outer: 'wardrobe:outer_raincoat',
-    bag: 'none',
-    armL: 'wardrobe:arm_coat',
-    armR: 'wardrobe:arm_coat',
-    shoeL: 'wardrobe:shoes_wellies',
-    shoeR: 'wardrobe:shoes_wellies',
-  },
-  palette: { s: '#93705c', t: '#2b3954', u: '#d9a438', p: '#2c3952', o: '#3c4a5c', c: '#f7f2e8' },
+/** Rings of the sailor's jersey: rows of a pattern's tile, a third of them light. */
+const RINGS = `own:${'c30'.repeat(12)}` as const
+
+/** The model of the joiner who teaches in the workshop, in grey, navy, stripes and a captain's cap, and a little shorter than he. */
+export const EFIM_LOOK = {
+  shape: 'skinned',
+  ref: 'workshops:lukyan',
+  scale: 0.95,
+  palette: { s: '#9b9b9c', S: '#e2dfd8', u: '#1c2c54', p: '#4a5262', o: '#2c2c34' },
+  clothing: { t: { quality: 'patterned', color: '#2b3f66', pattern: RINGS } },
+  wear: { hat: 'worn:captain_cap' },
   size: [1, 1, 1],
   color: '#fff',
   anchor: 'bottom',
@@ -105,7 +100,7 @@ export function setupEfim(api: PluginApi, d: Deps) {
     api.entities.spawn({
       name: EFIM.name,
       transform: at,
-      model: LOOK,
+      model: EFIM_LOOK,
       biped: { speed: 0 },
       blobShadow: { radius: 0.38, opacity: 0.32 },
       lightkeeper: {},
@@ -121,7 +116,9 @@ export function setupEfim(api: PluginApi, d: Deps) {
     if (!d.home() || !tower) return
     const { at } = post(tower)
     const y = api.walk.stand(at.x, at.z) ?? tower.transform!.y
-    spawn({ x: at.x + 0.5, y, z: at.z + 0.5, rotY: 0 })
+    const e = spawn({ x: at.x + 0.5, y, z: at.z + 0.5, rotY: 0 })
+    // (whoever comes near he looks at and is glad of, as everybody with a body like his)
+    api.services.find('characters:pose')?.habits(e, d.cfg.habits)
     api.entities.spawn({
       transform: { x: at.x + 0.5 + CASE.side, y, z: at.z + 0.5 - CASE.back, rotY: CASE.turn },
       model: { shape: 'voxel', ref: CASE.model, size: [1, 1, 1], color: '#8a5a3a', anchor: 'bottom' },
@@ -165,13 +162,14 @@ export function setupEfim(api: PluginApi, d: Deps) {
     run: ({ dt }) => {
       const p = api.entities.player()?.transform
       if (!p || staged) return
-      for (const { transform: at } of his) {
-        const dx = p.x - at.x
-        const dz = p.z - at.z
+      const talk = api.services.find('cutscene:talk')
+      for (const e of his) {
+        const at = e.transform
+        const [dx, dz] = [p.x - at.x, p.z - at.z]
         if (Math.hypot(dx, dz) >= d.cfg.looks) continue
-        // (in a talk shown close he turns a little to the camera, as everybody does)
+        // (in a talk with him shown close he turns a little to the camera, as everybody does)
         const face = Math.atan2(dx, dz)
-        at.rotY = turnBy(at.rotY, api.services.find('cutscene:talk')?.cheat(face) ?? face, d.cfg.turns * dt)
+        at.rotY = turnBy(at.rotY, talk?.with(e) ? talk.cheat(face) : face, d.cfg.turns * dt)
       }
     },
   })
