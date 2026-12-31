@@ -83,6 +83,7 @@ class Drawn {
 
   private make(room: number): InstancedMesh {
     const mesh = new InstancedMesh(this.geometry, this.material, room)
+    mesh.name = 'plants' // (so tools/frame.mjs knows them)
     mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(room * 3), 3)
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     mesh.instanceColor.setUsage(DynamicDrawUsage)

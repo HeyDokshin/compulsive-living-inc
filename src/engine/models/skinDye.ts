@@ -30,14 +30,16 @@ export interface DyeRule {
 /** A dyed copy of one picture, till it is thrown away. */
 export interface DyedPicture {
   readonly texture: Texture
+  /** Once more, from what is in the place of the file's picture now. */
+  draw(): void
   dispose(): void
 }
 /** Who dyes pictures (there is none without a graphics card). */
 export interface Dyer {
   /** Gets what it needs for these dyes, so that `dye` holds nobody up. */
   ready(rules: readonly DyeRule[]): Promise<void>
-  /** The picture `map` of this geometry of the model, dyed. */
-  dye(geometry: BufferGeometry, map: Texture, def: Skinned, rules: readonly DyeRule[]): DyedPicture
+  /** The picture `map` of this geometry of the model, dyed: as big as it is in the file (`size`), whatever is in its place now. */
+  dye(geometry: BufferGeometry, map: Texture, size: Readonly<{ width: number; height: number }>, def: Skinned, rules: readonly DyeRule[]): DyedPicture
 }
 
 export const channelsOf = (def: Skinned): DyeChannel[] => DYE_CHANNELS.filter((c) => def.surfaces?.some((s) => s.dye === c))

@@ -19,6 +19,9 @@ import { closeRadius, nearestWalkers, turfBladesFor, zoomGrowth } from './viewMa
 /** Kinds with a fine copy near the focus. */
 const FINE: ReadonlySet<Kind> = new Set([Kind.Tuft, Kind.Turf, Kind.Clover, Kind.Pebble, Kind.Shell, Kind.Reed, Kind.Plume])
 
+/** Kinds that are broad and smooth: the soft shadows on them keep every sample. */
+const BROAD: ReadonlySet<Kind> = new Set([Kind.Lily, Kind.Pebble, Kind.Shell, Kind.Mushroom, Kind.Moss])
+
 type THREE = PluginApi['render']['three']
 /** Plants of one look, drawn by the engine: those in the picture. */
 type Plants = ReturnType<PluginApi['render']['scatter']>
@@ -82,6 +85,7 @@ export class MeadowView {
   private packs = new Map<Kind | 'weed', Variant[]>()
   private packLooks = new Map<Kind | 'weed', KindLook>()
   private packKey = ''
+  private packTurn = 0
   private weeds: Weeds
 
   constructor(
@@ -107,6 +111,7 @@ export class MeadowView {
           hideUnderSnow: this.sinks(k),
           weather: k === Kind.Bush,
           turf: k === Kind.Turf,
+          broad: BROAD.has(k),
           own: true,
           copy: FINE.has(k) ? Copy.Coarse : Copy.Only,
         }),
@@ -219,13 +224,14 @@ export class MeadowView {
       const was = this.fine.get(k)
       was?.geometry.dispose()
       const look = this.paint.looks[k]!
-      const material = was?.material ?? this.paint.material(look, { hideUnderSnow: this.sinks(k), turf: k === Kind.Turf, own: true, copy: Copy.Fine })
+      const material =
+        was?.material ?? this.paint.material(look, { hideUnderSnow: this.sinks(k), turf: k === Kind.Turf, broad: BROAD.has(k), own: true, copy: Copy.Fine })
       this.fine.set(k, { geometry: this.geometry(shape), material })
     }
   }
 
-  /** The models plants look like, if the config's lists changed or the content with them came (it loads after the plugins start). */
-  loadPacks(): void {
+  /** The models plants look like, if the config's lists changed or the content with them came (it loads after the plugins start); `anew`: the models themselves are others now. */
+  loadPacks(anew = false): void {
     const c = this.cfg
     const lists: Array<[Kind | 'weed', string[]]> = [
       [Kind.Bush, c.bushes.models],
@@ -238,8 +244,9 @@ export class MeadowView {
     const light = this.api.render.vegetationDensity < c.lightBelow
     const { single, mates, mate, half } = c.lily
     const key = JSON.stringify([light, lists, single, mates, mate, half])
-    if (key === this.packKey) return
+    if (key === this.packKey && !anew) return
     this.packKey = key
+    const turn = ++this.packTurn
     const load = async (k: Kind | 'weed', id: string) => {
       const parts = await this.api.render.models.meshParts(id, light)
       if (!parts || k !== Kind.Lily || !single.includes(id) || !models.has(mate)) return parts
@@ -247,7 +254,7 @@ export class MeadowView {
       return leaf ? { ...parts, geometry: withLeaves(this.T, parts.geometry, leaf.geometry, mates, half) } : parts
     }
     void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => load(k, id)))] as const)).then((all) => {
-      if (key !== this.packKey) return
+      if (turn !== this.packTurn) return
       this.clear()
       this.weeds.clear()
       this.clearPacks()
@@ -260,7 +267,16 @@ export class MeadowView {
         for (const [i, p] of parts.entries()) {
           if (!p) continue
           let mat = mats.get(p.map)
-          if (!mat) mats.set(p.map, (mat = this.paint.material(look, { hideUnderSnow: k === 'weed' || this.sinks(k), map: p.map, weather: k === Kind.Bush })))
+          if (!mat)
+            mats.set(
+              p.map,
+              (mat = this.paint.material(look, {
+                hideUnderSnow: k === 'weed' || this.sinks(k),
+                map: p.map,
+                weather: k === Kind.Bush,
+                broad: k !== 'weed' && BROAD.has(k),
+              })),
+            )
           variants.push({ id: lists.find((l) => l[0] === k)![1][i], geo: this.plant(p.geometry), far: p.far ? this.plant(p.far) : undefined, mat })
         }
         if (variants.length) this.packs.set(k, variants)

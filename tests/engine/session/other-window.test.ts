@@ -51,13 +51,17 @@ it('says which island is stored and offers a copy of this one and the loading of
   expect(text(mount(OtherWindow, { game, other }).render()).replace('Дом', '')).not.toMatch(/[а-яё]/i)
 })
 
-const onTitle = (sessions: object) => {
-  const chunks = { terrainReady: true }
+const onTitle = (sessions: object, loads = { pending: 0, done: 0 }) => {
+  vi.stubGlobal('document', { hidden: false })
+  vi.stubGlobal('requestAnimationFrame', (fn: (now: number) => void) => setTimeout(() => fn(performance.now())))
+  const chunks = { terrainReady: true, meshedCount: 1, pending: 0, retryFailed() {}, recoverStalled() {} }
   const game = orQuiet({
     sessions: { begin() {}, ...sessions },
     ui: { cover: { value: null as unknown }, close() {} },
     camera: {},
-    engineConfig: { title: {} },
+    engineConfig: { title: { maxWait: 0.1, readyWait: 0 } },
+    modelLibrary: { loads },
+    materialTextures: { pending: 0 },
   }) as unknown as Game
   Object.assign(game, { entities: { world: { with: () => [] } }, renderer: orQuiet({ chunks }) })
   return { title: new Title(game), game }
@@ -75,6 +79,38 @@ it('«Continue» goes back to the island behind the title — or loads the one a
   title.show()
   await title.resume()
   expect(load).toHaveBeenCalledOnce()
+})
+
+it('«Continue» does not open on an island whose people and things are still on their way, and says so when they do not come', async () => {
+  const loads = { pending: 1, done: 0 }
+  const { title } = onTitle({ session: { demo: false }, current: () => Promise.resolve(true) }, loads)
+  title.show()
+  const going = title.resume()
+  await expect.poll(() => title.busy.value).not.toBe('')
+  expect(title.visible.value).toBe(true)
+  await going
+  expect(title.visible.value).toBe(true)
+  expect(title.note.value).toMatch(/Не удалось подготовить остров/)
+  // they came after all
+  loads.pending = 0
+  await title.resume()
+  expect(title.visible.value).toBe(false)
+  // an island that was whole is gone back to at once
+  title.show()
+  const again = title.resume()
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(title.busy.value).toBe('')
+  await again
+  expect(title.visible.value).toBe(false)
+})
+
+it('the island behind the title is late: the menu says so, and is there', async () => {
+  const { title } = onTitle({ session: { demo: true } }, { pending: 1, done: 0 })
+  title.show()
+  await title.backdrop()
+  expect(title.note.value).toMatch(/Не удалось подготовить остров/)
+  expect(title.busy.value).toBe('')
 })
 
 it('leaving for the title waits while the player is asked about the other window', async () => {

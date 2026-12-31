@@ -14,17 +14,14 @@ it('a room is ready to be shown when every floor and wall of it is painted, not 
   const { paint, textures } = painter()
   const floor = textures.get('a:planks', 4) as DataTexture
   const wall = textures.get('a:paper', 8) as DataTexture
-  let ready = false
-  void textures.ready(5).then(() => (ready = true))
+  expect(textures.pending).toBe(2)
   paint[0]!()
-  await new Promise((done) => setTimeout(done))
-  expect(ready).toBe(false)
+  await expect.poll(() => textures.pending).toBe(1)
   paint[1]!()
-  await expect.poll(() => ready).toBe(true)
+  await expect.poll(() => textures.pending).toBe(0)
   expect([floor.image.width, wall.image.width]).toEqual([4, 8])
-  // nothing more to wait for; and never for ever
-  expect(await textures.ready(5)).toBe(false)
-  textures.get('a:stone', 4)
-  expect(await textures.ready(0.01)).toBe(true)
+  // one that is there already is not waited for again
+  textures.get('a:planks', 4)
+  expect(textures.pending).toBe(0)
   textures.dispose()
 })

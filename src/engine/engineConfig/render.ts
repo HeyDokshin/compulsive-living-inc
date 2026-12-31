@@ -12,6 +12,27 @@ export const renderConfig = z
     maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
     /** The picture has at most this many million pixels: a big Retina screen is drawn a little smaller, not at 4× the cost. */
     maxPixels: z.number().min(0.5).max(40).default(4.5).meta({ label: 'max megapixels', step: 0.25 }),
+    /** The GPU does not keep up (the game finds that out, see `slow`; or the player asks for it): at most `fewerPixels` million of them. */
+    fewer: z.boolean().default(false).meta({ label: 'fewer pixels' }),
+    fewerPixels: z.number().min(0.3).max(40).default(1.5).meta({ label: 'fewer megapixels', step: 0.25 }),
+    /** With fewer pixels, or dynamic resolution (HDR pipeline), the picture is stretched by us (`StretchPass.ts`), not by the browser: the canvas has the screen's pixels, but at most this ratio and this many million of them: filling it costs too. */
+    screen: z
+      .object({
+        ratio: z.number().min(1).max(4).default(2).meta({ step: 0.25 }),
+        pixels: z.number().min(0.5).max(40).default(4).meta({ label: 'megapixels', step: 0.5 }),
+      })
+      .prefault({}),
+    /** How the game finds out that the GPU does not keep up (see `slowGpu.ts`). */
+    slow: z
+      .object({
+        watch: z.boolean().default(false),
+        settle: z.number().min(0).max(60).default(5).meta({ label: 'settle (s)', step: 1 }),
+        interval: z.number().min(0.25).max(10).default(1).meta({ label: 'interval (s)', step: 0.25 }),
+        lateMs: z.number().min(5).max(200).default(24).meta({ label: 'late from (ms)', step: 1 }),
+        gpuMs: z.number().min(2).max(200).default(16).meta({ label: 'heavy from (GPU, ms)', step: 1 }),
+        times: z.number().int().min(1).max(30).default(4).meta({ label: 'times in a row', step: 1 }),
+      })
+      .prefault({}),
     /**
      * Supersampling: the picture is drawn with this many times more pixels along each side than the caps above
      * allow, and scaled down by the browser. 1.25 costs 1.56× the pixels, 1.5 — 2.25×.
@@ -270,6 +291,13 @@ export const renderConfig = z
         merge: z.number().min(0).max(255).default(70).meta({ label: 'merge shades', step: 1 }),
       })
       .prefault({}),
+    /**
+     * Things and people this near to the player and to where the camera looks (blocks) are built, and their files read;
+     * others once they come into the picture.
+     */
+    modelReach: z.number().min(16).max(400).default(48).meta({ label: 'things built as far as', step: 4 }),
+    /** Characters nobody is drawn as, and pictures of models nothing of which was drawn, for so many seconds give their memory back, and are read again when they are needed; 0: never. */
+    picturesKept: z.number().min(0).max(3600).default(180).meta({ label: 'unseen pictures kept (s)', step: 5 }),
     /** How much room a person takes under the cursor (blocks): a click on their head is a click on them. */
     pickBody: z
       .object({
@@ -314,6 +342,8 @@ export const renderConfig = z
             reach: z.number().min(0).max(60).default(13).meta({ label: 'leaves as far as', step: 1 }),
           })
           .prefault({}),
+        /** The trees' own pictures are twice as fine (4096 px): four times the memory, seen only close up. */
+        fine: z.boolean().default(true).meta({ label: 'fine pictures of trees' }),
         /** Moss at the foot of trunks, on the side the midday sun misses (0…1). */
         trunkMoss: z.number().min(0).max(1).default(0.75).meta({ label: 'moss on trunks', step: 0.05 }),
       })
@@ -384,8 +414,6 @@ export const renderConfig = z
         fabric: z.boolean().default(true),
         /** Skinned characters drawn from their lighter files (`skinned.light`), where they have one. */
         light: z.boolean().default(false),
-        /** Seconds a skinned character's file stays in memory with nobody showing it (it is read again for whoever comes back); 0: for ever. */
-        keep: z.number().min(0).max(3600).default(180).meta({ label: 'unused files kept (s)', step: 10 }),
         /** Skinned characters: seconds one animation takes to blend into another… */
         blend: z.number().min(0).max(1).default(0.26).meta({ label: 'animation blend (s)', step: 0.02 }),
         /** …and their gait to catch up with a change of speed. */

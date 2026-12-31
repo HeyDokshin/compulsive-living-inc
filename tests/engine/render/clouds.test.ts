@@ -50,7 +50,7 @@ it('bakes one drifting shadow tile whatever the camera sees, and only marches th
   const { renderer, targets } = recorder()
   const draw = (cover = 0.5, row = 0.6) => {
     targets.length = 0
-    layer.draw(renderer, sun, 19, cover, 24, row, new Vector3(), 0.02)
+    layer.draw(renderer, { width: 1441, height: 901 }, sun, 19, cover, 24, row, new Vector3(), 0.02)
     return [...targets]
   }
   expect(draw()).toEqual(['256x256', '721x451 from 268', 'restore'])
@@ -84,6 +84,7 @@ describe('the sky over the island', () => {
     const { renderer, targets } = recorder()
     const view = {
       renderer,
+      resolution: { drawn: { width: 1441, height: 901 } },
       scene,
       iso: { camera } as unknown as SkyView['iso'],
       lighting: { sunDir: new Vector3(0.5, 0.7, 0.5), sun: new DirectionalLight(), ambient: new HemisphereLight(), gloom: 0 } as unknown as SkyView['lighting'],

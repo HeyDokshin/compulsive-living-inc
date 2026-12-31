@@ -14,6 +14,7 @@ import { applyCharacterLook } from '../../../src/engine/render/look'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
 import type { Quality } from '../../../src/engine/session/settings'
+import { noPictures } from '../../helpers/models'
 
 beforeEach(() => {
   const ctx2d = { createRadialGradient: () => ({ addColorStop: () => undefined }), fillRect: () => undefined }
@@ -25,14 +26,26 @@ afterEach(() => vi.unstubAllGlobals())
 function stage() {
   const models = new Registry('models', ModelDefSchema)
   const library = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
-  models.register({ id: 't:cat', url: 'x.glb', skinned: { height: 1, clips: {} } } as never, 't')
+  for (const id of ['t:cat', 't:dog']) models.register({ id, url: 'x.glb', skinned: { height: 1, clips: {} } } as never, 't')
   const arrive: Array<() => void> = []
   const load = async (_: string, light: boolean) => {
     await new Promise<void>((done) => arrive.push(done))
     const body = new Mesh(new BoxGeometry())
     body.name = light ? 'light' : 'full'
     const lays = Object.fromEntries(LAYS.map((name) => [name, []]))
-    return { scene: new Group().add(body), scale: 1, sole: 0, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }
+    return {
+      scene: new Group().add(body),
+      pictures: noPictures(),
+      scale: 1,
+      sole: 0,
+      clips: new Map(),
+      roles: {},
+      hits: {},
+      grip: new Quaternion(),
+      lays,
+      soft: [],
+      idleRise: 0,
+    }
   }
   Object.assign(library.skinned, { load })
   const entities = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
@@ -119,6 +132,33 @@ describe('the graphics turned on the way', () => {
     frame()
     expect(seen()).toEqual([])
     expect(anim.disposed).toBe(true)
+  })
+
+  it('in new clothes one is seen in the old ones until those have come', async () => {
+    const { frame, seen, comes, quality, renderer, who } = stage()
+    quality('high')
+    frame()
+    await comes()
+    frame()
+    // (a body that is not there at once)
+    Object.assign(who, { model: { shape: 'skinned', ref: 't:dog', size: [1, 1, 1] } })
+    renderer.refresh(who as never)
+    frame()
+    expect([seen(), who.view.children.length]).toEqual([['full'], 0])
+    await comes()
+    frame()
+    expect([seen(), who.view.children.length]).toEqual([['full'], 1])
+  })
+
+  it('one who is far off is let go of, with whoever stood in', async () => {
+    const { frame, seen, renderer, who, anim } = await turned()
+    renderer.reach = 10
+    renderer.inView = () => false
+    who.transform.x = 100
+    frame()
+    expect(who.view).toBeUndefined()
+    expect(anim.disposed).toBe(true)
+    expect(seen()).toEqual([])
   })
 
   it('other content is not waited for: its files went with it', async () => {

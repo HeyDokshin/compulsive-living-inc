@@ -240,7 +240,14 @@ export interface GameEvents {
   'ui:opened': { id: string }
   /** The player went into a room (id) or back outside (null). */
   'interior:changed': { id: string | null }
+  /**
+   * The player sees where they are (a room's id, null: the island) and can act there: the veil or the title opens on it.
+   * What is to be watched begins with this; what the place is made of is there since `interior:changed`.
+   */
+  'place:opened': { id: string | null }
   'ui:closed': { id: string }
+  /** Models are not what they were: what was made of them by hand (`render.models.meshParts`, `solid`) is to be made anew. */
+  'models:changed': object
   'save:loaded': { slot: string }
 }
 

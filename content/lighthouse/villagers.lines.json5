@@ -1,4 +1,4 @@
-// What those who were called to the night of the lighthouse say now and then (`lighthouse:comes`: src/plugins/lighthouse/guests.ts).
+// What those who were called to the night of the lighthouse say now and then (`lighthouse:comes`; those who were there, `lighthouse:was`: src/plugins/lighthouse/guests.ts).
 {
   entries: [
     { id: 'lighthouse:l_comes', topic: 'chat', when: { flag: 'lighthouse:comes' }, lines: [
@@ -6,5 +6,34 @@
       '[thinking] Интересно, какой он, Ефим. Говорят, ворчит, но по-доброму, {phrase}.',
       '[joy] Весь остров у маяка! Такого при мне ещё не было, {phrase}.',
     ] },
+    { id: 'lighthouse:l_was', topic: 'chat', when: { flag: 'lighthouse:was' }, lines: [
+      '[happy] А помнишь, как мы все считали до трёх? Я до сих пор слышу это «три», {phrase}.',
+      '[wink] Ефим ворчит, что чай стынет, а сам никого не отпускает, пока не допьют, {phrase}.',
+      '[love] Луч лёг на воду, и по нему пришёл Ефим… Красивее я ничего не видел{a}, {phrase}.',
+    ] },
+    // each of them on Efim, whom they met that night
+    { id: 'lighthouse:m_ponchik', topic: 'chat', villager: 'villagers:ponchik', when: { flag: 'lighthouse:was' }, lines: ['[sleepy] Ефим зажёг мой фонарь у чайника и сказал: «Полезная вещь». Я теперь тоже полезная вещь, ням.'] },
+    { id: 'lighthouse:m_iriska', topic: 'chat', villager: 'villagers:iriska', when: { flag: 'lighthouse:was' }, lines: ['[love] Ефим прочёл мою открытку три раза и убрал в чемодан, дорогуша. Туда, где у него речь. Ах!'] },
+    { id: 'lighthouse:m_pryg', topic: 'chat', villager: 'villagers:pryg', when: { flag: 'lighthouse:was' }, lines: ['[joy] Ефим съел апельсин вместе с кожурой, хоп! Говорит, на большой земле их чистят, а он отвык.'] },
+    { id: 'lighthouse:m_kuvshinka', topic: 'chat', villager: 'villagers:kuvshinka', when: { flag: 'lighthouse:was' }, lines: ['[shy] Ефим долго смотрел на мою картину, ква. Потом показал на пустое место и сказал: «Похож».'] },
+    { id: 'lighthouse:m_kryak', topic: 'chat', villager: 'villagers:kryak', when: { flag: 'lighthouse:was' }, lines: ['[joy] Кря! Ефим прочёл мои флажки издалека. Там было «Добро пожаловать». Ну, почти: две буквы я перепутал.'] },
+    { id: 'lighthouse:m_murka', topic: 'chat', villager: 'villagers:murka', when: { flag: 'lighthouse:was' }, lines: ['[neutral] Ефим завёл мои часы и сверил с морем. Море отстаёт на две минуты. Мрр. И точка.'] },
+    { id: 'lighthouse:m_kudryashka', topic: 'chat', villager: 'villagers:kudryashka', when: { flag: 'lighthouse:was' }, lines: ['[happy] Ефим шарф не снимает, бе-е! Ворчит, что жарко, и не снимает. Вот так и узнают своих.'] },
+    { id: 'lighthouse:m_syrok', topic: 'chat', villager: 'villagers:syrok', when: { flag: 'lighthouse:was' }, lines: ['[surprised] Пи! Я записал за Ефимом сорок два слова. Одно неприличное, про якорь. Оставил для истории.'] },
+    { id: 'lighthouse:m_kolyuchka', topic: 'chat', villager: 'villagers:kolyuchka', when: { flag: 'lighthouse:was' }, lines: ['[shy] Ефим прочёл мою записку, когда все ушли. Утром сказал только: «Спасибо, буду знать». Фыр.'] },
+    { id: 'lighthouse:m_bublik', topic: 'chat', villager: 'villagers:bublik', when: { flag: 'lighthouse:was' }, lines: ['[joy] Ефим положил три щепотки вместо двух, хрум! Чихал весь остров. Настроение и правда поднялось.'] },
+    { id: 'lighthouse:m_plombir', topic: 'chat', villager: 'villagers:plombir', when: { flag: 'lighthouse:was' }, lines: ['[happy] Ефим спросил, не холодно ли мне. Меня первый раз про это спросили, плюх! Мы дружим.'] },
+    { id: 'lighthouse:m_shishka', topic: 'chat', villager: 'villagers:shishka', when: { flag: 'lighthouse:was' }, lines: ['[wink] Ефим проверил мой компас. Стрелка показала на чайник. Цок, говорю же: дом находит!'] },
+    { id: 'lighthouse:m_pyatnyshko', topic: 'chat', villager: 'villagers:pyatnyshko', when: { flag: 'lighthouse:was' }, lines: ['[love] Я спел Ефиму про маяк, ля-ля, а он подпел. Басом! Мы ищем третьего.'] },
+    { id: 'lighthouse:m_pirozhok', topic: 'chat', villager: 'villagers:pirozhok', when: { flag: 'lighthouse:was' }, lines: ['[happy] Ефим съел пять пирожков и заснул сидя. Хрю… Я сразу понял: наш.'] },
+    { id: 'lighthouse:m_ugu', topic: 'chat', villager: 'villagers:ugu', when: { flag: 'lighthouse:was' }, lines: ['[thinking] Угу. Ефим дописал последнюю строчку в журнале. Там теперь написано: «Вернулся».'] },
+    { id: 'lighthouse:m_tuchka', topic: 'chat', villager: 'villagers:tuchka', when: { flag: 'lighthouse:was' }, lines: ['[love] Мм… Ефим подлил моего масла в лампу и подмигнул. Огонь стал чуть теплее. Или это я.'] },
+    { id: 'lighthouse:m_gvozdik', topic: 'chat', villager: 'villagers:gvozdik', when: { flag: 'lighthouse:was' }, lines: ['[happy] Тук-тук! Ефим сел на скамейку и сказал, что она скрипит, как его первая лодка. Это похвала!'] },
+    { id: 'lighthouse:m_klyaksa', topic: 'chat', villager: 'villagers:klyaksa', when: { flag: 'lighthouse:was' }, lines: ['[joy] Кря-я! Ефим попросил вторую кляксу, чтобы первой не было скучно. Вот кто понимает искусство!'] },
+    { id: 'lighthouse:m_zefirka', topic: 'chat', villager: 'villagers:zefirka', when: { flag: 'lighthouse:was' }, lines: ['[wink] Ефим сказал «мне крошечку» и унёс весь верхний ярус. Топ-топ, я считала шаги!'] },
+    { id: 'lighthouse:m_klever', topic: 'chat', villager: 'villagers:klever', when: { flag: 'lighthouse:was' }, lines: ['[happy] Шурх. Ефим повесил мой венок над чайником. Теперь у него зимой пахнет июлем.'] },
+    { id: 'lighthouse:m_ryabinka', topic: 'chat', villager: 'villagers:ryabinka', when: { flag: 'lighthouse:was' }, lines: ['[wink] Фьють! Ефим бывал там, где у меня кончается карта. Говорит, дальше море. Проверим вместе!'] },
+    { id: 'lighthouse:m_khlyastik', topic: 'chat', villager: 'villagers:khlyastik', when: { flag: 'lighthouse:was' }, lines: ['[love] Шмыг. Ефим надел фуражку, посмотрел в лужу и вернул мне. «Тебе, — говорит, — больше идёт».'] },
+    { id: 'lighthouse:m_pugovka', topic: 'chat', villager: 'villagers:pugovka', when: { flag: 'lighthouse:was' }, lines: ['[joy] Ме-е! Жилет Ефиму тесен после первого же ужина. Перешиваю с запасом на второй.'] },
   ],
 }

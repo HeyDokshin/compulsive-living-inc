@@ -66,11 +66,18 @@ vec3 moonFace(vec2 p, float far) {
   float seas = smoothstep(0.42, 0.72, blot(p * 1.9 + 4.3) * 0.7 + blot(p * 4.6 + 1.9) * 0.3);
   return vec3(1.0, 0.97, 0.88) * (1.0 - 0.2 * seas) * (0.86 + 0.14 * z) * lit;
 }
+/** The clouds' small picture, its grain (each ray starts a little farther than its neighbour, see CloudLayer) evened out: stretched, it shows as a hatching. */
+vec4 cloudsAt(vec2 at) {
+  vec2 near = 0.75 / vec2(textureSize(clouds, 0));
+  return 0.25 * (texture2D(clouds, at + near) + texture2D(clouds, at - near)
+    + texture2D(clouds, at + vec2(near.x, -near.y)) + texture2D(clouds, at + vec2(-near.x, near.y)));
+}
+
 void main() {
   vec3 ray = normalize(vRay);
   float up = atan(ray.y, dot(forwardXZ, ray.xz)) - horizonAngle;
   vec3 sky = mix(zenith, horizon, exp(-max(up, 0.0) / gradient));
-  vec4 veil = up > 0.0 && cloudy > 0.0 ? texture2D(clouds, vScreen) : vec4(0.0, 0.0, 0.0, 1.0);
+  vec4 veil = up > 0.0 && cloudy > 0.0 ? cloudsAt(vScreen) : vec4(0.0, 0.0, 0.0, 1.0);
   if (up > 0.0 && veil.a > 0.01) {
     if (sunAt.w > 0.0) {
       float d = length(ray - sunAt.xyz) / sunAt.w;

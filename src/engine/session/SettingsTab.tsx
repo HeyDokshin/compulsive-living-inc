@@ -10,12 +10,13 @@ import {
   UI_SCALES,
   activeChoice,
   deviceInfo,
-  effectiveValues,
   loadUserSettings,
   resolveQuality,
   updateUserSettings,
   type QualityChoice,
   type UserSettings,
+  userSettings,
+  valuesOn,
 } from './settings'
 
 const QUALITY_IDS: QualityChoice[] = ['auto', 'low', 'medium', 'high', 'ultra']
@@ -36,9 +37,9 @@ const SOUNDS = [
 
 /** Menu tab «Настройки»: picture, sound, interface, keys — stored per device, not in saves. */
 export function SettingsTab({ game }: { game: Game }) {
-  const [s, setS] = useState<UserSettings>(loadUserSettings)
+  const s = userSettings.value ?? loadUserSettings()
   const [page, setPage] = useState<(typeof PAGE_IDS)[number]>('picture')
-  const set = (patch: Partial<UserSettings>) => setS(updateUserSettings(game, patch))
+  const set = (patch: Partial<UserSettings>) => void updateUserSettings(game, patch)
   const slider = (key: (typeof SOUNDS)[number][0], label: string) => (
     <input
       type="range"
@@ -142,7 +143,7 @@ export function SettingsTab({ game }: { game: Game }) {
 
 /** One option per effect over the quality level: what is chosen shows lit, the level's own choice when nothing was changed. */
 function Graphics({ game, s, set }: { game: Game; s: UserSettings; set(patch: Partial<UserSettings>): void }) {
-  const values = effectiveValues(resolveQuality(s, deviceInfo(game)), s.graphics)
+  const values = valuesOn(deviceInfo(game), s)
   return (
     <>
       <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', margin: '4px 6px' }}>{t('graphics.hint')}</div>
@@ -167,7 +168,7 @@ function Graphics({ game, s, set }: { game: Game; s: UserSettings; set(patch: Pa
         />
       </Field>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button secondary disabled={!Object.keys(s.graphics).length} onClick={() => set({ graphics: {} })}>
+        <Button secondary disabled={!Object.keys(s.graphics).length && !s.slowGpu} onClick={() => set({ graphics: {}, slowGpu: undefined })}>
           {t('graphics.reset')}
         </Button>
       </div>

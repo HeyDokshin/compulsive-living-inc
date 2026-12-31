@@ -36,7 +36,6 @@ export class MaterialTextures {
   private fill(id: string, size: number, entry: { texture: DataTexture; version: number }): void {
     const version = (entry.version = this.materials.version)
     const filled = this.materials.render(id, size).then((px) => {
-      this.filling.delete(filled)
       if (!px || entry.version !== version) return
       const tex = entry.texture
       // a new size of picture needs a fresh GPU texture: same object, re-uploaded
@@ -46,13 +45,12 @@ export class MaterialTextures {
       tex.needsUpdate = true
     })
     this.filling.add(filled)
+    void filled.finally(() => this.filling.delete(filled))
   }
 
-  /** Till all that was asked for so far has its picture: nothing is plain grey (or `maxWait` seconds have gone). False: there was nothing to wait for. */
-  async ready(maxWait: number): Promise<boolean> {
-    if (!this.filling.size) return false
-    await Promise.race([Promise.all(this.filling), new Promise((done) => setTimeout(done, maxWait * 1000))])
-    return true
+  /** How many of those asked for have no picture yet, and are plain grey. */
+  get pending(): number {
+    return this.filling.size
   }
 
   dispose(): void {

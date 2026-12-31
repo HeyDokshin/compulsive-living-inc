@@ -4,7 +4,6 @@ import {
   Group,
   MathUtils,
   Vector3,
-  type AnimationClip,
   type Bone,
   type InstancedBufferGeometry,
   type Material,
@@ -20,16 +19,17 @@ import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
 import { WEAR, type ModelDef } from './defs'
 import { readGltf } from './gltfFile'
+import { Loads } from './loads'
 import { putHead } from './otherHead'
+import { PictureSet, Pictures } from './pictures'
 import { castAs } from '../render/depthKinds'
-import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
 import { HANG, addFists, addHandSocket, armStand, palmsOf, spreadArms, trayTurn } from './hands'
 import { headroomOf } from './headroom'
-import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
+import { Motions } from './skinnedMotions'
 import { Shelf } from './skinnedShelf'
-import { OWN_LAYS, THIGH, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone, type Motion } from './skinnedTemplate'
+import { OWN_LAYS, borrowClips, disposeTemplate, goodStride, handTurn, measureSteps, solesOf, rootBone } from './skinnedTemplate'
 import { LAYS, type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import {
   channelsOf,
@@ -58,9 +58,6 @@ export type { Blending, SkinnedAnim } from './skinnedTypes'
 
 const log = createLogger('skinned')
 
-/** Seconds of averaging that take the tremor out of a file's clips: standing still (slow), and the rest. */
-const STEADY_IDLE = 0.45
-const STEADY = 0.045
 /** Something worn tilts as if its weight hung this far under it (the file's units). */
 const WEAR_REACH = 0.25
 const { DEG2RAD } = MathUtils
@@ -68,8 +65,6 @@ const { DEG2RAD } = MathUtils
 const EYE_LEVEL = 1.4
 /** Seconds a dyed picture stays with nobody wearing it: long enough to be put on again at once, not for all that was tried on. */
 const DYED_KEEP = 2
-/** Seconds until a file that could not be read is asked for again (each time it is said that it could not). */
-const RETRY = 180
 /** What the bone the head turns on is called: in the game's own files, and in Mixamo's. */
 const HEADS = ['spine005', 'mixamorigHead', 'Head']
 
@@ -88,14 +83,14 @@ export interface SkinnedLook {
   head?: string
 }
 
-/** A character's file and what it is dyed with, taken for one view. */
+/** A character's file and what it is dyed with, taken for one view; `dyeing`: done when its pictures are there, null if it has the file's own. */
 interface Taken {
   def: Skinned
   channels: readonly DyeChannel[]
   rules: readonly DyeRule[]
   palette: Dye['palette']
   coming: Promise<Template | null>
-  dyeing: Promise<Dyed | null> | null
+  dyeing: Promise<Dyed | null>
   giveBack(): void
 }
 type Skinned = NonNullable<ModelDef['skinned']>
@@ -107,17 +102,17 @@ type Skinned = NonNullable<ModelDef['skinned']>
  */
 export class SkinnedLibrary {
   /** By character, and `character|light` for its lighter look. */
-  private readonly templates = new Shelf<Template>(disposeTemplate)
+  private readonly templates = new Shelf<Template>((t) => {
+    this.shown.drop(t.pictures)
+    disposeTemplate(t)
+  })
   /** By character (and its lighter look) and what it is dyed with. */
   private readonly pictures = new Shelf<Dyed>((dyed) => dyed.forEach((p) => p.dispose()))
   /** Dyes the pictures; without one everybody is as in the file. */
   dyer: Dyer | null = null
-  /** By file. They stay: they are small beside the bodies, and others borrow them. */
-  private motions = new Map<string, Promise<Motion | null>>()
-  /** Views left empty by a file that could not be read, how each asks for it again, and the files of clips that could not be. */
+  private readonly motions: Motions
+  /** Views left empty by a file that could not be read, and how each asks for it again. */
   private readonly empty: Array<{ anim: Anim; again: () => void }> = []
-  private readonly mute = new Set<string>()
-  private retryIn = RETRY
   private epoch = 0
   private closed = false
   private readonly eyes = new Set<{ root: Object3D } & EyeSlot>()
@@ -149,14 +144,17 @@ export class SkinnedLibrary {
   constructor(
     private uniforms: SceneUniforms,
     private models: Registry<ModelDef>,
-  ) {}
+    private loads = new Loads(),
+    private shown = new Pictures(loads),
+  ) {
+    this.motions = new Motions(models)
+  }
 
   clear(): void {
     this.epoch++
     this.templates.clear()
     this.pictures.clear()
     this.motions.clear()
-    this.mute.clear()
   }
 
   dispose(): void {
@@ -168,18 +166,20 @@ export class SkinnedLibrary {
   tidy(dt: number): void {
     this.templates.tidy(dt, this.keep)
     this.pictures.tidy(dt, DYED_KEEP)
-    if (!this.empty.length && !this.mute.size) this.retryIn = RETRY
-    else if ((this.retryIn -= dt) <= 0) this.retry()
   }
 
-  /** What could not be read (a phone short of memory) is asked for once more, by all who still wait for it. */
-  private retry(): void {
-    this.retryIn = RETRY
+  /** Done when everyone asked for so far has come (or could not). */
+  async settled(): Promise<void> {
+    await Promise.all([this.templates.settled(), this.pictures.settled()])
+  }
+
+  /** What could not be read is asked for once more, by all who still wait for it (when: `keepAsking`). */
+  askAgain(): void {
+    this.loads.unread = 0
     const waiting = this.empty.splice(0).filter(({ anim }) => !anim.disposed)
     for (const { anim } of waiting) anim.letGo?.()
     for (const shelf of [this.templates, this.pictures]) shelf.forgetMissing()
-    for (const key of this.mute) this.motions.delete(key)
-    this.mute.clear()
+    this.motions.forgetMissing()
     for (const { again } of waiting) again()
   }
 
@@ -243,17 +243,20 @@ export class SkinnedLibrary {
     const channels = dye ? channelsOf(def) : []
     const rules = channels.length ? dyeRules(def, dye!.palette, dye!.clothing) : []
     const picture = rules.length ? `${key}|${dyeKey(dye!.palette, dye!.clothing, channels)}` : ''
-    const coming = this.templates.take(key, () => this.load(id, light))
+    const file = this.templates.take(key, () => this.load(id, light))
+    const { coming } = file
+    const dyed = picture ? this.pictures.take(picture, () => this.dyed(id, coming, def, rules)) : null
     return {
       def,
       channels,
       rules,
       palette: dye?.palette,
       coming,
-      dyeing: picture ? this.pictures.take(picture, () => this.dyed(id, coming, def, rules)) : null,
+      dyeing: dyed?.coming ?? coming.then(async (t) => (await t?.pictures.hold(), null)),
       giveBack: () => {
-        this.templates.giveBack(key)
-        if (picture) this.pictures.giveBack(picture)
+        this.templates.giveBack(file)
+        if (dyed) this.pictures.giveBack(dyed)
+        else void coming.then((t) => t?.pictures.letGo())
       },
     }
   }
@@ -267,13 +270,11 @@ export class SkinnedLibrary {
     const mine = this.take(id, light, head ? dyeUnder(this.models.get(head)!.skinned!, look.dye) : look.dye)
     const others = head ? this.take(head, light, look.dye) : null
     const size = look.size ?? 1
-    // (what was taken before the models were dropped went with them: the new file of that name has users of its own)
     anim.letGo = () => {
-      if (epoch !== this.epoch) return
       mine.giveBack()
       others?.giveBack()
     }
-    void Promise.all([mine.coming, mine.dyeing, others?.coming, others?.dyeing]).then(([t, dyed, from, dyedToo]) => {
+    void this.loads.track(Promise.all([mine.coming, mine.dyeing, others?.coming, others?.dyeing])).then(([t, dyed, from, dyedToo]) => {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
       if (epoch !== this.epoch) return this.fill(id, group, anim, look)
@@ -383,20 +384,28 @@ export class SkinnedLibrary {
     const { dyer, epoch } = this
     if (!dyer) return null
     const out = new Map<Texture, DyedPicture>()
+    const held = coming.then((t) => t?.pictures.hold())
+    // (without a file there is nothing to dye: it is asked for again as soon as the file is)
+    if (!(await coming)) throw new Error('no file')
     try {
-      const [t] = await Promise.all([coming, dyer.ready(rules)])
+      const [t] = await Promise.all([coming, dyer.ready(rules), held])
       // (the models were dropped meanwhile, and what is freed is not to be drawn from)
       if (!t || epoch !== this.epoch) return null
       t.scene.traverse((o) => {
         const { geometry, material } = o as Mesh
         const map = t.coats?.has(material) && (material as MeshStandardMaterial).map
-        if (map && !out.has(map)) out.set(map, dyer.dye(geometry, map, def, rules))
+        if (!map || out.has(map)) return
+        const picture = dyer.dye(geometry, map, t.pictures.sizeOf(map), def, rules)
+        const forget = t.pictures.dyedFrom(map, picture.draw)
+        out.set(map, { ...picture, dispose: () => (forget(), picture.dispose()) })
       })
       return out
     } catch (e) {
       for (const p of out.values()) p.dispose()
       log.error(`dyes of "${id}":`, e)
       return null
+    } finally {
+      void coming.then((t) => t?.pictures.letGo())
     }
   }
 
@@ -411,49 +420,6 @@ export class SkinnedLibrary {
     thing.addEventListener('childadded', ({ child }) => put(child))
   }
 
-  /** The clips in the file of `id` (its lighter one: `file`) and in its file of walks, steadied and with the root pinned. */
-  private motion(id: string, file?: string): Promise<Motion | null> {
-    const key = file ?? id
-    let p = this.motions.get(key)
-    if (!p) {
-      const coming = (p = this.loadMotion(id, key))
-      this.motions.set(key, coming)
-      // (one that could not be read is read again in a while, not by everyone who borrows from it)
-      const missed = () => void (this.motions.get(key) === coming && this.mute.add(key))
-      coming.then((motion) => motion ?? missed(), missed)
-    }
-    return p
-  }
-
-  private async loadMotion(id: string, file: string): Promise<Motion | null> {
-    const k = this.models.get(id)?.skinned
-    const url = this.models.get(file)?.url
-    if (!k || !url) return null
-    const { scene, animations } = await readGltf(url, 'motion')
-    const root = rootBone(scene)
-    const clips = new Map<string, AnimationClip>()
-    const loops = [k.clips.idle ?? 'idle', k.clips.walk ?? 'walk', k.clips.run ?? 'run']
-    const take = (clip: AnimationClip, spread: number, loops: boolean) => {
-      for (const track of clip.tracks) {
-        if (root && track.name === `${root.name}.position`) pinRootMotion(track.values)
-        if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, spread, loops)
-      }
-      clips.set(clip.name, clip)
-    }
-    for (const clip of animations) take(clip, clip.name === loops[0] ? STEADY_IDLE : STEADY, loops.includes(clip.name))
-    if (k.walks) {
-      const more = this.models.get(k.walks)?.url
-      if (!more) throw new Error(`no walks "${k.walks}"`)
-      for (const clip of (await readGltf(more, 'motion')).animations) {
-        take(clip, STEADY, true)
-        loops.push(clip.name)
-      }
-    }
-    for (const name of loops.slice(1))
-      for (const track of clips.get(name)?.tracks ?? []) if (THIGH.test(track.name)) track.values = stretchTurns(track.values, k.stride)
-    return { root, clips }
-  }
-
   /** The character `id`; `light`: its lighter look, from the lighter file if it has one. */
   private async load(id: string, light: boolean): Promise<Template | null> {
     const def = this.models.get(id)
@@ -462,7 +428,8 @@ export class SkinnedLibrary {
       const url = file ? this.models.get(file)?.url : def?.url
       if (!def?.skinned || !url) throw new Error(`needs \`skinned\` and a .glb \`url\`${file ? ` (of "${file}")` : ''}`)
       // (its clips are read by themselves: whoever borrows them needs no body)
-      const { scene } = await readGltf(url, 'body')
+      const { scene, parser } = await readGltf(url, 'body')
+      const pictures = await PictureSet.of(parser, url)
       scene.updateMatrixWorld(true)
       const bounds = new Box3().setFromObject(scene)
       const size = bounds.getSize(new Vector3())
@@ -484,7 +451,7 @@ export class SkinnedLibrary {
         src.dispose()
       })
       const lender = k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned : undefined
-      const from = await this.motion(k.clipsFrom ?? id, k.clipsFrom && file ? lender?.light : file)
+      const from = await this.motions.of(k.clipsFrom ?? id, k.clipsFrom && file ? lender?.light : file)
       if (!from) throw new Error(`no clips of "${k.clipsFrom ?? id}"`)
       const clips = k.clipsFrom ? borrowClips(from, root) : new Map(from.clips)
       let roles = k.clips
@@ -537,8 +504,10 @@ export class SkinnedLibrary {
           const coat = coats.get((o as Mesh).material)
           if (coat) coat.fur = furGeometry((o as Mesh).geometry)
         })
+      this.shown.add(pictures)
       return {
         scene,
+        pictures,
         face: (as = k) => createSkinFace(as),
         coats,
         clips,
@@ -568,6 +537,13 @@ export class SkinnedLibrary {
       }
     } catch (e) {
       log.error(`model "${id}":`, e)
+      let gone = false
+      this.loads.missed(e, () => {
+        gone = true
+        this.motions.forgetMissing()
+      })
+      // (it could not be had now: nobody keeps it in mind)
+      if (gone) throw e
       return null
     }
   }

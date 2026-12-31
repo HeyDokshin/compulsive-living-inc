@@ -216,7 +216,7 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
 
   const settings = loadUserSettings()
   const resolved = resolveQuality(settings, deviceInfo(game))
-  const size = canvasSize(game.renderer.renderer, game.renderer.governor.scale)
+  const size = canvasSize(game.renderer.renderer, game.renderer.resolution.drawn, game.renderer.governor.scale)
   const chunkStats = game.renderer.chunks.stats()
   const meshedAfter = game.renderer.chunks.meshedCount
   const now = game.time.now()

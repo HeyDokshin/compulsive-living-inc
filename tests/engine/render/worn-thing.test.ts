@@ -10,6 +10,7 @@ import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { createSkinFace } from '../../../src/engine/render/skinFace'
 import { wornThing } from '../../../src/engine/render/wornThing'
 import { stylize } from '../../../src/engine/render/style'
+import { noPictures } from '../../helpers/models'
 
 const compile = (m: Material) => {
   const { vertexShader, fragmentShader, uniforms } = ShaderLib.lambert
@@ -75,7 +76,10 @@ describe('a scarf on someone', () => {
       const scene = new Group().add(Object.assign(new Object3D(), { name: 'neck' }))
       const lays = Object.fromEntries(LAYS.map((name) => [name, []]))
       const face = () => createSkinFace(models.get('t:cat')!.skinned!)
-      return { ...{ scene, scale: 1, sole: 0, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }, face }
+      return {
+        ...{ scene, pictures: noPictures(), scale: 1, sole: 0, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 },
+        face,
+      }
     }
     Object.assign(library, { load })
     const shared = createCharacterMaterial(uniforms)

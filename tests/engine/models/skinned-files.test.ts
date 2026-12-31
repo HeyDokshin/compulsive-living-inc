@@ -1,5 +1,5 @@
 /**
- * Real characters and what is read for them: one whose file could not be read is tried again, whether the lighter look
+ * Real characters and what is read for them: one whose file could not be read is asked for again, whether the lighter look
  * is meant is settled when it is asked for, and the fur goes with the body it grows on.
  */
 import { BufferGeometry, type BufferAttribute, type Mesh, type Object3D } from 'three'
@@ -69,11 +69,14 @@ it('fur leaves memory with the body it grows on, once', async () => {
   expect(freed.sort()).toEqual(['body', 'fur'])
 })
 
-it('one whose file could not be read is there for whoever comes later, and it is said once in three minutes', async () => {
+/** A file that came and is none. */
+const spoilt = () => Promise.resolve(new Response('no file'))
+
+it('one whose file could not be read is there for whoever comes later, and it is said once each time it is asked for', async () => {
   const lib = await library()
   const said = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   const read = globalThis.fetch
-  const broken = vi.fn(() => Promise.reject(new Error('no such file')))
+  const broken = vi.fn(spoilt)
   vi.stubGlobal('fetch', broken)
   /** Someone comes, waits in vain and goes. */
   const comes = async () => {
@@ -90,12 +93,27 @@ it('one whose file could not be read is there for whoever comes later, and it is
   }
   expect(said).toHaveBeenCalledTimes(1)
   expect(broken).toHaveBeenCalledTimes(tries)
-  lib.tidy(181)
+  lib.askAgain()
   await comes()
   expect(said).toHaveBeenCalledTimes(2)
-  lib.tidy(181)
+  lib.askAgain()
   vi.stubGlobal('fetch', read)
   await shown(lib.create('events:bruno'))
+})
+
+it('one whose file could not be had now is asked for by the next who comes', async () => {
+  const lib = await library()
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const read = globalThis.fetch
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 })))
+  const early = lib.create('events:bruno')
+  await vi.waitFor(() => expect(console.error).toHaveBeenCalled())
+  vi.stubGlobal('fetch', read)
+  await shown(lib.create('events:bruno'))
+  // (…and the one who waits, when it is asked for again)
+  expect(early.children).toHaveLength(0)
+  lib.askAgain()
+  await shown(early)
 })
 
 it('…also when it was the clips it borrows that could not be read', async () => {
@@ -103,11 +121,11 @@ it('…also when it was the clips it borrows that could not be read', async () =
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   const read = globalThis.fetch
   // (Bruno walks as the boy does)
-  vi.stubGlobal('fetch', (url: string) => (url.startsWith('player:') ? Promise.reject(new Error('no such file')) : read(url)))
+  vi.stubGlobal('fetch', (url: string) => (url.startsWith('player:') ? spoilt() : read(url)))
   const view = lib.create('events:bruno')
   await vi.waitFor(() => expect(console.error).toHaveBeenCalledTimes(1), 20_000)
   disposeView(view)
-  lib.tidy(181)
+  lib.askAgain()
   vi.stubGlobal('fetch', read)
   await shown(lib.create('events:bruno'))
 })

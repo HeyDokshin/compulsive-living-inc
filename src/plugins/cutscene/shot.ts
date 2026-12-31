@@ -45,6 +45,8 @@ export interface ShotInput {
   free?: { from: number; to: number }
   /** It is a low screen. */
   low: boolean
+  /** The camera stands so much higher than usual (degrees). */
+  above?: number
   lens: Lens
   cfg: ShotSettings
 }
@@ -88,7 +90,7 @@ export function shotFor(i: ShotInput): Shot {
   const down = Math.min(i.py, i.ny)
   const rise = Math.abs(i.py - i.ny)
   out.y = down + rise * RISE + c.focus
-  out.pitch = c.pitch
+  out.pitch = c.pitch + (i.above ?? 0)
   // the frame's height is what zoom sets: a screen narrower than the shot is composed for takes it wider
   const narrow = Math.min(1, i.aspect / Math.max(0.1, c.aspect))
   out.zoom = (c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * narrow) / (1 + rise * c.steep)
@@ -101,8 +103,8 @@ export function shotFor(i: ShotInput): Shot {
   const cx = Math.sin(yaw)
   const cz = Math.cos(yaw)
   const toward = Math.max((i.px - out.x) * cx + (i.pz - out.z) * cz, (i.nx - out.x) * cx + (i.nz - out.z) * cz)
-  const half = (i.lens.half / out.zoom) * Math.cos(c.pitch / DEG)
-  const ground = (half - (out.y - down)) / (Math.sin(c.pitch / DEG) + i.lens.spread * Math.cos(c.pitch / DEG))
+  const half = (i.lens.half / out.zoom) * Math.cos(out.pitch / DEG)
+  const ground = (half - (out.y - down)) / (Math.sin(out.pitch / DEG) + i.lens.spread * Math.cos(out.pitch / DEG))
   out.clip = Math.max(ground + GROUND, toward + c.clipMargin)
   return out
 }

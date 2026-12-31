@@ -5,7 +5,7 @@ import cutscene, { type Cutscene } from '../../../src/plugins/cutscene'
 import type { Entity } from '../../../src/sdk'
 import { fakeGame } from '../../helpers/fakeApi'
 
-function stage() {
+function stage(plain = false) {
   const g = fakeGame()
   const player = g.player(1)
   const other = g.spawn({ transform: { x: 11.8, y: 8, z: 10.5, rotY: 0 }, biped: { speed: 0 } })
@@ -29,7 +29,12 @@ function stage() {
   const shot = { target: new THREE.Vector3(), yaw: 45, pitch: 30, zoom: 4, clip: 0, indoors: false, clear: 0, end: () => undefined }
   let shots = 0
   Object.assign(g.api, {
-    render: { three: THREE, camera: { viewYaw: 45, shotWeight: 1, shot: () => (shots++, shot) }, models: { skinned: () => null } },
+    render: {
+      three: THREE,
+      camera: { viewYaw: 45, shotWeight: 1, shot: () => (shots++, shot) },
+      models: { skinned: () => null },
+      weather: { drawsMist: !plain },
+    },
     engineConfig: { camera: { viewSize: 24, fov: 22 } },
     options: { get: () => true },
     walk: { walker: () => ({ move: () => undefined }) },
@@ -151,6 +156,17 @@ describe('a talk', () => {
     for (let i = 0; i < 300; i++) s.frame()
     expect(s.shot.zoom).toBeLessThan(zoom * 0.5)
     expect(s.shot.yaw).toBeCloseTo(yaw, 3)
+  })
+
+  it('is seen from higher up on the island with quick graphics: no mist hides the rest of it there', () => {
+    const pitch = (plain: boolean, room: string | null) => {
+      s = stage(plain)
+      Object.assign(s.g.api.interiors!, { current: room })
+      s.scene.begin(s.other)
+      for (let i = 0; i < 600; i++) s.frame()
+      return Math.round(s.shot.pitch)
+    }
+    expect([pitch(false, null), pitch(true, null), pitch(true, 'villagers:home_test')]).toEqual([12, 20, 12])
   })
 
   it('turns a neighbour to the player in a room, where the life of the island stands still; outdoors they turn by themselves', () => {

@@ -56,7 +56,7 @@ The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 bro
 - **Functional (simulation):** Vitest on headless systems. This is the bulk of the effort and stays there.
 - **Save compatibility:** a migration test per version step, plus a played save from the previous release loaded by the current build (`tests/ci/save-compat.e2e.ts`).
 - **Long-run soak:** a simulated year on one island (`tests/ci/year.e2e.ts`) to catch soft-locks, runaway entity counts and seasonal edge cases that a single day never reaches.
-- **Packaging:** the file opened from disk with nothing beside it (`tests/ci/file.e2e.ts`); build size diff commented on each pull request.
+- **Packaging:** the file opened from disk with nothing beside it (`tests/ci/file.e2e.ts`); the site edition over HTTP, without a network and with models that cannot be had (`tests/ci/site.e2e.ts`); build size diff commented on each pull request.
 - **Performance as render cost:** per-quality-level budgets of draw calls and triangles (`tests/e2e/quality.e2e.ts`). Deterministic on CI, unlike frame time.
 - **Cross-engine:** Chromium and WebKit on every pull request; Firefox nightly.
 - **Localization:** every string present in both languages (`tests/architecture/i18n.test.ts`).
@@ -159,7 +159,7 @@ The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 bro
 | Pull-request pipeline duration, p50 and p90 | GitHub Actions | Monthly | Owner |
 | Build size, raw and gzip | Size comment per pull request | Each pull request | Author and owner |
 | Frame cost per quality level against budget | `tests/e2e/quality.e2e.ts` output | Each pull request | Author |
-| Real-hardware frame time against baseline | `npm run profile` | Each stage exit | Owner |
+| Real-hardware frame time against baseline | `npm run m1 -- frame` | Each stage exit | Owner |
 | `Math.random` allow-list length | `tests/architecture/random.test.ts` | Quarterly | Owner; must not grow |
 | Count of loosened assertions and raised budgets | Pull-request descriptions | Quarterly audit | Owner |
 

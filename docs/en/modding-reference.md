@@ -303,7 +303,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.save.register({ version, save, load, migrations, schema })` | saved data; `migrations[n]` upgrades version n to n + 1 |
 | `api.commands.register({ name, description, run })` | a console command |
 
-Common events: `session:created` (a new island), `session:started` (any island is ready), `time:hour`, `time:day`, `time:season`, `interaction:performed`, `world:blockChanged`, `interior:changed`.
+Common events: `session:created` (a new island), `session:started` (any island is ready), `time:hour`, `time:day`, `time:season`, `interaction:performed`, `world:blockChanged`, `interior:changed`, `place:opened` (the player sees where they are), `models:changed` (make anew what you made of models yourself).
 
 Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick` (which cell a point of the ground under the pointer means; `passed` lists the empty cells the ray went through), `interaction:resolve`, `world:beforeSetBlock`, `entity:beforeSpawn`, `light:adjust`, `interior:way` (somebody sets out for a room: how many seconds the way is seen before the screen is covered).
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { canvasAntialias, pixelRatio, upscaleSharpen } from '../../../src/engine/render/pixelBudget'
+import { canvasAntialias, canvasRatio, pixelRatio, upscaleSharpen } from '../../../src/engine/render/pixelBudget'
 
-const render = { maxPixelRatio: 2, maxPixels: 4.5, supersample: 1 }
+const render = { maxPixelRatio: 2, maxPixels: 4.5, fewer: false, fewerPixels: 1.5, supersample: 1 }
 
 describe('how many pixels the picture is drawn with', () => {
   it("is the device's ratio, capped by the quality's", () => {
@@ -23,8 +23,32 @@ describe('how many pixels the picture is drawn with', () => {
     expect(pixelRatio(2, 2560, 1440, { ...render, supersample: 1.5 })).toBeCloseTo(capped * 1.5, 6)
   })
 
+  it('has fewer pixels for a GPU that does not keep up, never more than the budget was', () => {
+    const slow = { ...render, fewer: true }
+    expect(pixelRatio(2, 1920, 1080, slow)).toBeCloseTo(Math.sqrt(1.5e6 / (1920 * 1080)), 6)
+    expect(pixelRatio(2, 1920, 1080, { ...slow, maxPixels: 1.3 })).toBeCloseTo(Math.sqrt(1.3e6 / (1920 * 1080)), 6)
+    // a small window has fewer than that anyway
+    expect(pixelRatio(1, 1280, 720, slow)).toBe(1)
+  })
+
   it('gives the plain ratio for a container with no size yet', () => {
     expect(pixelRatio(2, 0, 0, { ...render, supersample: 1.5 })).toBe(3)
+  })
+})
+
+describe('how many pixels the canvas has under a stretched picture', () => {
+  const screen = { ratio: 2, pixels: 6 }
+  it("is the screen's, within its own caps", () => {
+    expect(canvasRatio(2, 1440, 900, 1.1, screen)).toBe(2)
+    expect(canvasRatio(3, 390, 844, 1.5, screen)).toBe(2)
+    expect(canvasRatio(2, 2560, 1440, 0.9, screen)).toBeCloseTo(Math.sqrt(6e6 / (2560 * 1440)), 6)
+  })
+
+  it("is the picture's own when there is nothing to stretch, or next to nothing", () => {
+    expect(canvasRatio(1, 1280, 720, 1, screen)).toBe(1)
+    expect(canvasRatio(2, 1280, 720, 1.95, screen)).toBe(1.95)
+    // drawn with more than the screen has: the browser scales it down
+    expect(canvasRatio(1, 1280, 720, 1.5, screen)).toBe(1.5)
   })
 })
 

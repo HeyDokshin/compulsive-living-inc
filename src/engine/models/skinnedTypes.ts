@@ -5,6 +5,7 @@ import type { GaitOwn } from './gaitLayer'
 import type { Neck } from './neckCut'
 import type { Halves } from './otherHead'
 import type { Overlay } from './moves'
+import type { PictureSet } from './pictures'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
 import type { FootGround, FootLanding, FootSpot, Sole } from './footPlacement'
@@ -118,6 +119,8 @@ export interface Coat {
 }
 
 export interface Template {
+  /** The pictures it is drawn with. */
+  pictures: PictureSet
   scene: Object3D
   /** What its bodies are covered with, by the material they have in `scene` (which is never drawn: see `Coat`). */
   coats?: Map<Material | Material[], Coat>

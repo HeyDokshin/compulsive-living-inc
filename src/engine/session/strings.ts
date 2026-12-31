@@ -26,7 +26,15 @@ registerStrings('en', {
   'Подключаем моды…': 'Switching mods…',
   'Поднимаем остров из моря…': 'Raising an island from the sea…',
   'Не получилось: {msg}': 'It did not work: {msg}',
-  'Не удалось подготовить поверхность острова. Попробуйте ещё раз.': 'The ground of the island could not be made ready. Please try again.',
+  'Не удалось подготовить остров. Попробуйте ещё раз.': 'The island could not be made ready. Please try again.',
+  'Не удалось подготовить остров. Нажмите «Продолжить», чтобы повторить попытку.': 'The island could not be made ready. Press “Continue” to try again.',
+  'Не получилось подготовить это место.': 'This place could not be made ready.',
+  'Ещё раз': 'Try again',
+  'Картинки моделей: сколько МБ на видеокарте у каждого файла, какие отпущены (·) и сколько секунд их не рисовали':
+    'Pictures of models: megabytes on the graphics card by file, which are let go of (·), and for how many seconds they were not drawn',
+  'Игра не запустилась.': 'The game did not start.',
+  Вернуться: 'Go back',
+  'На титульный экран': 'To the title screen',
   'Не получилось сохранить остров — остаёмся в игре': 'The island could not be saved, so we are staying in the game',
   // mods, and the example that comes with the game
   'Ульи и мёд': 'Beehives and honey',

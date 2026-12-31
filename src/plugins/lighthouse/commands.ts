@@ -1,12 +1,15 @@
 /** The console's way through the story: `atlas` and `lighthouse`. */
 import { t, type Entity, type PluginApi, type RegistryView, type Signal } from '@sdk'
+import { NIGHT } from './afterNight'
 import type { ChapterDef, FindDef, QuestDef, Saved } from './defs'
+import type { FinaleDef } from './finaleSetup'
 import { activeQuest, currentChapter } from './story'
 
 interface Deps {
   state: Signal<Saved>
   order(): readonly QuestDef[]
   chapters: RegistryView<ChapterDef>
+  finale: RegistryView<FinaleDef>
   finds: RegistryView<FindDef>
   told(): boolean
   markers(): Entity[]
@@ -45,6 +48,17 @@ export function storyCommands(api: PluginApi, d: Deps): void {
     s.scenes.splice(0, s.scenes.length, ...(last ? [last] : []))
     d.touch()
   }
+  /** All of it played up to the last quest: the night of the lighthouse is to be begun. */
+  const toNight = () => {
+    finishAll()
+    const ids = d.finale.all().map((c) => c.id)
+    d.state.value = { ...d.state.value, finale: ids, begun: ids }
+    d.quietly(() => {
+      for (let q = now(); q && q.id !== NIGHT; q = now()) d.finish(q)
+    })
+    story().scenes.splice(0)
+    d.touch()
+  }
   const summary = () => {
     const s = story()
     return `${s.started ? currentChapter(d.order(), s) : 'not started'} · done ${s.done.length}/${d.order().length} · finds ${s.finds.length}/${d.finds.all().length}`
@@ -60,11 +74,12 @@ export function storyCommands(api: PluginApi, d: Deps): void {
   })
   api.commands.register({
     name: 'lighthouse',
-    description: 'Маяк: lighthouse · start · next (выполнить задание) · chapter (всю главу) · find [all] · go (к маяку) · reset',
-    usage: '[start | next | chapter | find [all] | go | reset]',
+    description: 'Маяк: lighthouse · start · next (выполнить задание) · chapter (всю главу) · find [all] · night (всё до ночи маяка) · go (к маяку) · reset',
+    usage: '[start | next | chapter | find [all] | night | go | reset]',
     run: ([what, arg]) => {
       const s = story()
       if (what === 'start') d.begin()
+      if (what === 'night') toNight()
       if (what === 'next' || what === 'chapter') {
         const ch = now()?.chapter
         const whole = what === 'chapter'

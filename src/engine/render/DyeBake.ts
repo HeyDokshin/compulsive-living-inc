@@ -20,6 +20,7 @@ import {
   Scene,
   ShaderMaterial,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   Vector4,
   WebGLRenderTarget,
@@ -57,9 +58,13 @@ void main() {
   gl_PointSize = 3.0;
 }`
 
+/** The file's picture where a texel of the dyed one (`uSize`) is: the tiny one may be in its place (`models/pictures.ts`). */
+const IN_PLACE = 'texelFetch(uMap, ivec2(gl_FragCoord.xy * (vec2(textureSize(uMap, 0)) / uSize)), 0)'
+
 const DYE = /* glsl */ `
 precision highp sampler2DArray;
 uniform highp sampler2D uMap;
+uniform vec2 uSize;
 uniform sampler2DArray uTiles;
 uniform int uCount;
 /** Of every surface: its colour (0…255) and from what height; to what height, how far to the sides, from where to the front; its channel (−1: not dyed). */
@@ -135,7 +140,7 @@ float inEye(vec4 eye) {
   return 1.0 - smoothstep(0.92, 1.05, length((vAt.xy - eye.xy) / eye.zw));
 }
 void main() {
-  vec4 own = texelFetch(uMap, ivec2(gl_FragCoord.xy), 0);
+  vec4 own = ${IN_PLACE};
   // (0.5: on the body, but as it was)
   gl_FragColor = vec4(own.rgb, 0.5);
   vec3 bytes = toBytes(own.rgb);
@@ -179,10 +184,11 @@ const FLAT = /* glsl */ `void main() { gl_Position = vec4(position.xy * 2.0, 0.0
 /** The dyed pieces over the file's picture, run out over their edges; what was not dyed is the file's own to the last bit. */
 const EDGES = /* glsl */ `
 uniform highp sampler2D uMap, uDyed;
+uniform vec2 uSize;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   ivec2 last = textureSize(uDyed, 0) - 1;
-  vec4 own = texelFetch(uMap, at, 0);
+  vec4 own = ${IN_PLACE};
   vec4 here = texelFetch(uDyed, at, 0);
   for (int r = 1; r <= ${PADDING} && here.a < 0.25; r++)
     for (int k = 0; k < 8 * r && here.a < 0.25; k++) {
@@ -204,8 +210,6 @@ interface Dyed {
   readonly rules: readonly DyeRule[]
   readonly target: WebGLRenderTarget
   readonly tiles: Texture | null
-  /** Others are drawn with the file's own picture: it stays on the graphics card. */
-  shown: boolean
 }
 
 const many = <T>(n: number, one: () => T): T[] => Array.from({ length: n }, one)
@@ -213,6 +217,7 @@ const many = <T>(n: number, one: () => T): T[] => Array.from({ length: n }, one)
 export class DyeBake implements Dyer {
   private readonly body = drawnBy(SPREAD, DYE, {
     uMap: { value: null },
+    uSize: { value: new Vector2() },
     uTiles: { value: null },
     uCount: { value: 0 },
     uSurface: { value: many(MOST_SURFACES, () => new Vector4()) },
@@ -224,7 +229,7 @@ export class DyeBake implements Dyer {
     uEyeL: { value: new Vector4(0, 0, 1, 1) },
     uEyeFront: { value: FAR },
   })
-  private readonly edges = drawnBy(FLAT, EDGES, { uMap: { value: null }, uDyed: { value: null } })
+  private readonly edges = drawnBy(FLAT, EDGES, { uMap: { value: null }, uDyed: { value: null }, uSize: { value: new Vector2() } })
   private readonly page = new PlaneGeometry(1, 1)
   private readonly mesh = new Mesh<BufferGeometry, ShaderMaterial>(this.page, this.edges)
   /** The body's corners, under it: a piece of the picture smaller than a texel has nothing else to be seen by. */
@@ -235,10 +240,9 @@ export class DyeBake implements Dyer {
   private linked: Promise<unknown> | null = null
   /** Every picture there is: they are lost with the graphics card's memory, and drawn again. */
   private readonly pictures = new Set<Dyed>()
-  /** What was in the memory that is lost is let go of now: the card that comes back knows nothing of it. Nor of who is drawn with what, so that is asked now too. */
+  /** What was in the memory that is lost is let go of now: the card that comes back knows nothing of it. */
   private readonly lost = () => {
     for (const p of this.pictures) {
-      p.shown = this.renderer.properties.has(p.map)
       p.target.dispose()
       p.tiles?.dispose()
     }
@@ -264,8 +268,13 @@ export class DyeBake implements Dyer {
   /** Tiles that have come. */
   private readonly pixels = new Map<Pattern, Uint8Array>()
 
-  dye(geometry: BufferGeometry, map: Texture, def: NonNullable<ModelDef['skinned']>, rules: readonly DyeRule[]): DyedPicture {
-    const { width, height } = map.image as { width: number; height: number }
+  dye(
+    geometry: BufferGeometry,
+    map: Texture,
+    { width, height }: Readonly<{ width: number; height: number }>,
+    def: NonNullable<ModelDef['skinned']>,
+    rules: readonly DyeRule[],
+  ): DyedPicture {
     const target = named(
       new WebGLRenderTarget(width, height, { depthBuffer: false, generateMipmaps: true, minFilter: map.minFilter, magFilter: map.magFilter }),
       'dye',
@@ -274,11 +283,12 @@ export class DyeBake implements Dyer {
     Object.assign(texture, { colorSpace: SRGBColorSpace, wrapS: map.wrapS, wrapT: map.wrapT, anisotropy: map.anisotropy })
     const patterns = patternsOf(rules)
     const tiles = patterns.length ? this.sheet(patterns) : null
-    const picture: Dyed = { geometry, map, def, rules, target, tiles, shown: this.renderer.properties.has(map) }
+    const picture: Dyed = { geometry, map, def, rules, target, tiles }
     this.draw(picture)
     this.pictures.add(picture)
     return {
       texture,
+      draw: () => this.draw(picture),
       dispose: () => {
         this.pictures.delete(picture)
         tiles?.dispose()
@@ -294,7 +304,7 @@ export class DyeBake implements Dyer {
     for (const thing of [this.body, this.edges, this.page]) thing.dispose()
   }
 
-  private draw({ geometry, map, def, rules, target, tiles, shown }: Dyed): void {
+  private draw({ geometry, map, def, rules, target, tiles }: Dyed): void {
     const { renderer: r, body, edges } = this
     const spread = new WebGLRenderTarget(target.width, target.height, {
       depthBuffer: false,
@@ -304,6 +314,7 @@ export class DyeBake implements Dyer {
     })
     tell(body.uniforms, def, rules)
     body.uniforms.uMap!.value = edges.uniforms.uMap!.value = map
+    for (const { uniforms } of [body, edges]) (uniforms.uSize!.value as Vector2).set(target.width, target.height)
     body.uniforms.uTiles!.value = tiles
     edges.uniforms.uDyed!.value = spread.texture
     const before = r.getRenderTarget()
@@ -330,8 +341,6 @@ export class DyeBake implements Dyer {
     this.mesh.geometry = this.corners.geometry = this.page
     for (const u of [body.uniforms.uMap!, body.uniforms.uTiles!, edges.uniforms.uMap!, edges.uniforms.uDyed!]) u.value = null
     spread.dispose()
-    // (nobody shows the file's own picture: then it need not stay on the graphics card)
-    if (!shown) map.dispose()
   }
 
   /** The programs, made in the background: the first one dyed does not stop the picture. */

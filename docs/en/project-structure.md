@@ -22,7 +22,7 @@ Where everything lives, and where to put something new. For how the parts work t
 | `tools/` | scripts for mods, builds, releases, measurements and models |
 | `docs/` | [design notes](../README.md); English guides in `docs/en/` |
 
-`dist/` is made by `npm run build` and is not in git.
+`dist/` is made by `npm run build` and is not in git: `dist/index.html` is the whole game in one file, `dist/web/` is the same game for the site, with its models beside the page.
 
 ## Engine
 
@@ -141,6 +141,8 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/desktop/` | `npm run app`: the macOS app |
 | `tools/m1.sh` | `npm run m1 -- check`, `-- e2e`, `-- ci`, `-- build` or any command: runs it on a second Mac over a cable, so this one stays free |
 | `tools/profile.mjs` | `npm run profile`: measure performance |
+| `tools/frame.mjs` | `npm run m1 -- frame`: how many milliseconds a frame of the island costs on the M1, against the baseline |
+| `tools/frameReport.mjs` | what `tools/frame.mjs` makes of its numbers: medians, spread, one run against another |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
 | `tools/castRows.mjs` | who stands in the `cast-*` rows of `npm run shots` |
 | `tools/shotBodies.mjs` | tells which characters in a picture of `npm run shots` still wait for their files |
@@ -151,7 +153,7 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/size_limit.mjs` | stops a build larger than 100 MB, in a pull request and before publishing |
 | `tools/e2e-shares.mjs` | shares the browser tests out among GitHub's runners by how long each takes |
 | `tools/untranslated.mjs` | lists Russian text that has no English; `--write` records that there is less of it |
-| `tools/modelBlocks.ts` | puts the 3D models at the end of the one-file game's page, outside its code |
+| `tools/modelBlocks.ts` | the two editions of the build: the 3D models at the end of the one-file game's page, or as files beside the page of the site |
 | `tools/pwa.ts` | icons and offline copy for the installable web app |
 | `tools/icons/` | the logo and the script that makes the app's icons from it |
 | `tools/glbInfo.mjs` | what a 3D model file costs once loaded |

@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { createCharacterMaterial } from '../../../src/engine/render/characterMaterial'
 import { GI_FRAGMENT } from '../../../src/engine/render/gi/giShader'
 import { GROUND_NORMALS } from '../../../src/engine/render/ground/lights'
-import { GROUND_SNOW } from '../../../src/engine/render/ground/snow'
+import { GROUND_BLEND, GROUND_LITTER } from '../../../src/engine/render/ground/blend'
+import { GROUND_SNOW, GROUND_SNOW_LIE, TIGHT } from '../../../src/engine/render/ground/snow'
+import { GROUND_FROST, GROUND_PUDDLES } from '../../../src/engine/render/ground/wet'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
+import { withWeather } from '../../../src/engine/render/surfaceWeather'
+import { MeshLambertMaterial, ShaderLib } from 'three'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 
@@ -61,6 +66,33 @@ describe('shaders skip the work that would show nothing', () => {
     expect(GI_FRAGMENT).toContain('uGIMix >= 0.999')
     expect(GROUND_SNOW).toContain('snowWavesGrad(')
     expect(GROUND_NORMALS).toContain('if (abs(dh.x) + abs(dh.y) > 1e-5)')
+  })
+
+  it('the ground under whole snow is not worked out: no material, no trail, leaf, puddle or rime', () => {
+    expect(GROUND_SNOW_LIE).toContain('covered = uCrustSlot > -0.5 && vBank <= 0.0 && vWet.y <= 0.0')
+    expect(GROUND_BLEND).toMatch(/if \(covered\) \{\s+second = 0\.0;\s+ground = bareGround\(\);\s+\} else if/)
+    for (const part of [GROUND_LITTER, GROUND_PUDDLES, GROUND_FROST]) expect(part).toContain('if (!covered && ')
+    // a print does not go through the snow's full lip where it counts as whole (see `TIGHT`)
+    const { terrain } = EngineConfigSchema.parse({}).render
+    expect(terrain.snowLipHigh * Math.min(1, Number(TIGHT) * 1.8)).toBeGreaterThan(terrain.prints.depth + 0.006)
+  })
+
+  it('a thing works out the edge of its snow only where that edge may reach, however it is torn', () => {
+    const m = withWeather(createSceneUniforms(), new MeshLambertMaterial())
+    const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader }
+    m.onBeforeCompile(shader as never, null as never)
+    const code = shader.fragmentShader
+    const number = (at: RegExp) => Number(at.exec(code)?.[1])
+    // (the noise is half a unit either way)
+    const most =
+      0.5 * (number(/vGIWorld\.y \* 1\.7\) \* vec3\(([\d.]+)/) + number(/vGIWorld\.y \* 5\.0\) \* vec3\(([\d.]+)/)) * number(/ragged \* ([\d.]+) - from/)
+    expect(number(/#define TORN_MOST ([\d.]+)/)).toBeGreaterThanOrEqual(most - 1e-9)
+    // (nothing is drawn of it further out than its shade, its own soft edge least of all)
+    const edges = [...code.matchAll(/\bedge = ([\d.]+)/g)].map((e) => Number(e[1]))
+    expect(edges.length).toBeGreaterThan(1)
+    expect(Math.max(...edges)).toBeLessThanOrEqual(0.22)
+    expect(code).toContain('snowUp + TORN_MOST * tear - from - 0.04 > -0.22')
+    expect(code).toContain('smoothstep(-0.22, -0.06, within)')
   })
 
   it('snow is lit by its own slope: differences between pixels draw a dashed line along a crest', () => {

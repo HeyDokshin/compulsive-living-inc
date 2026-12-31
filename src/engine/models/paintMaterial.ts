@@ -61,7 +61,7 @@ export function paintMaterial(uniforms: SceneUniforms, model: MeshModel, def: Mo
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${GLOW}`)
   }
   material.customProgramCacheKey = () => (pattern ? 'paint|pattern' : 'paint')
-  return stylize(uniforms, material)
+  return stylize(uniforms, material, { shadeLoops: true })
 }
 
 const LIT_VERTEX = /* glsl */ `

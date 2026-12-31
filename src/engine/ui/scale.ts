@@ -23,6 +23,9 @@ export const uiScale = signal<UiScale>('auto')
 /** Narrower than this (in its own pixels) the tool bar has no room between the bottom corners: they stand over it (theme.ts). */
 const NARROW = 1240
 
+/** Narrower than this (in its own pixels) the answers have no room beside the talk: they stand over it (talkCss.ts). */
+const BESIDE = 1080
+
 /** Narrower than this (in its own pixels) a list's names need the room of its pictures and prices (partsCss.ts). */
 const SLIM = 380
 
@@ -44,13 +47,14 @@ function countsTwice(): boolean {
   return zoomedUnits
 }
 
-/** Sizes the interface for the window as it is now (`--ui-zoom`, `--ui-cq`, `data-ui-narrow` and `data-ui-slim`, see theme.ts). */
+/** Sizes the interface for the window as it is now (`--ui-zoom`, `--ui-cq`, `data-ui-narrow`, `data-ui-over` and `data-ui-slim`, see theme.ts). */
 export function fitUiScale(auto: AutoScale): void {
   const page = document.documentElement
   const zoom = uiScaleFor(uiScale.value, window.innerWidth, window.innerHeight, auto)
   page.style.setProperty('--ui-zoom', String(zoom))
   page.style.setProperty('--ui-cq', String(countsTwice() ? 1 / zoom : 1))
   page.toggleAttribute('data-ui-narrow', window.innerWidth / zoom < NARROW)
+  page.toggleAttribute('data-ui-over', window.innerWidth / zoom <= BESIDE)
   page.toggleAttribute('data-ui-slim', window.innerWidth / zoom < SLIM)
   glassMoved()
 }

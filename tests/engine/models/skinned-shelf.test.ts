@@ -4,13 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
-import { Shelf } from '../../../src/engine/models/skinnedShelf'
+import { Shelf, type Kept } from '../../../src/engine/models/skinnedShelf'
 import { LAYS, type SkinnedAnim } from '../../../src/engine/models/skinnedTypes'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { disposeView } from '../../../src/engine/render/disposeView'
 import { applyCharacterLook } from '../../../src/engine/render/look'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { cast } from '../../helpers/cast'
+import { noPictures } from '../../helpers/models'
 
 /** Lets what was promised so far come true. */
 const settle = () => new Promise((done) => setTimeout(done))
@@ -21,7 +22,21 @@ describe('a shelf', () => {
     const freed: string[] = []
     const arrive: Array<(thing: string | null) => void> = []
     let files = 0
-    const at = new Shelf<string>((thing) => void freed.push(thing))
+    const all = new Shelf<string>((thing) => void freed.push(thing))
+    /** What was taken of each name and not given back yet. */
+    const taken = new Map<string, Kept<string>[]>()
+    const at = {
+      take(key: string, load: () => Promise<string | null>) {
+        const k = all.take(key, load)
+        taken.set(key, [...(taken.get(key) ?? []), k])
+        return k.coming
+      },
+      giveBack: (key: string) => all.giveBack(taken.get(key)!.pop()!),
+      held: (key: string) => taken.get(key) ?? [],
+      giveBackOne: (k: Kept<string>) => all.giveBack(k),
+      tidy: (dt: number, keep: number) => all.tidy(dt, keep),
+      clear: () => all.clear(),
+    }
     const load = vi.fn(() => Promise.resolve(`file ${++files}` as string | null))
     const slow = vi.fn(() => new Promise<string | null>((done) => arrive.push(done)))
     return { at, freed, arrive, load, slow }
@@ -119,6 +134,16 @@ describe('a shelf', () => {
     expect(broken).toHaveBeenCalledTimes(3)
   })
 
+  it('one that could not be had at all is asked for by the next who wants it, and the first gives nothing back of the new one', async () => {
+    const { at, freed, load } = shelf()
+    expect(await at.take('a', () => Promise.reject(new Error('no network')))).toBeNull()
+    const [lost] = at.held('a')
+    expect(await at.take('a', load)).toBe('file 1')
+    at.giveBackOne(lost!)
+    at.tidy(999, 180)
+    expect(freed).toEqual([])
+  })
+
   it('a broken file somebody waits for is left alone, and all of them are counted', async () => {
     const { at, load } = shelf()
     const broken = vi.fn(() => Promise.resolve(null))
@@ -188,7 +213,7 @@ describe('characters and their files', () => {
       const scene = new Scene()
       scene.add(new Mesh(new BufferGeometry(), new MeshStandardMaterial({ map })))
       const lays = Object.fromEntries(LAYS.map((lay) => [lay, []]))
-      return { scene, scale: 1, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }
+      return { scene, pictures: noPictures(), scale: 1, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }
     }
     Object.assign(lib.skinned, { load })
     open.push(lib)
@@ -286,7 +311,7 @@ describe('characters and their files', () => {
     expect(freed).toEqual(['t:cat 1', 't:cat 2'])
   })
 
-  it('one whose file could not be read stands there once it can be, three minutes later', async () => {
+  it('one whose file could not be read stands there once it can be, when it is asked for again', async () => {
     const { lib, wait } = library()
     const skinned = lib.skinned as unknown as { load(id: string, light: boolean): Promise<unknown> }
     const { load } = skinned
@@ -295,47 +320,48 @@ describe('characters and their files', () => {
     const [one, other, gone] = [1, 2, 3].map(() => lib.skinned.create('t:cat')) as [Object3D, Object3D, Object3D]
     await settle()
     disposeView(gone)
-    wait(179)
+    wait(999)
     await settle()
     expect(broken).toHaveBeenCalledTimes(1)
-    wait(2)
+    lib.skinned.askAgain()
     await settle()
     expect(broken).toHaveBeenCalledTimes(2)
     expect(one.children).toHaveLength(0)
     const again = vi.fn(load)
     skinned.load = again
-    wait(181)
+    lib.skinned.askAgain()
     await Promise.all([one, other].map(shown))
     // (one file for both, and nobody asks any more)
-    wait(999)
+    lib.skinned.askAgain()
     await settle()
     expect(again).toHaveBeenCalledTimes(1)
     expect(gone.children).toHaveLength(0)
   })
 
-  it('a file of clips that could not be read is not read again by everyone who borrows them, but three minutes later', async () => {
-    const { lib, wait } = library()
-    const skinned = lib.skinned as unknown as { motion(id: string): Promise<unknown>; loadMotion: unknown }
+  it('a file of clips that could not be read is not read again by everyone who borrows them, but the next time it is asked for', async () => {
+    const { lib } = library()
+    const { motions } = lib.skinned as unknown as { motions: { of(id: string): Promise<unknown>; load: unknown } }
+    const later = () => lib.skinned.askAgain()
     const read = vi.fn((): Promise<unknown> => Promise.resolve(null))
-    skinned.loadMotion = read
-    for (let i = 0; i < 3; i++) expect(await skinned.motion('t:cat')).toBeNull()
+    motions.load = read
+    for (let i = 0; i < 3; i++) expect(await motions.of('t:cat')).toBeNull()
     expect(read).toHaveBeenCalledTimes(1)
-    wait(181)
+    later()
     read.mockImplementation(() => Promise.reject(new Error('no')))
-    for (let i = 0; i < 2; i++) await expect(skinned.motion('t:cat')).rejects.toThrow('no')
+    for (let i = 0; i < 2; i++) await expect(motions.of('t:cat')).rejects.toThrow('no')
     expect(read).toHaveBeenCalledTimes(2)
-    wait(181)
+    later()
     read.mockImplementation(() => Promise.resolve({}))
-    for (let i = 0; i < 2; i++) expect(await skinned.motion('t:cat')).toEqual({})
-    wait(181)
-    await skinned.motion('t:cat')
+    for (let i = 0; i < 2; i++) expect(await motions.of('t:cat')).toEqual({})
+    later()
+    await motions.of('t:cat')
     expect(read).toHaveBeenCalledTimes(3)
   })
 
   it('how long is a setting', async () => {
     const { lib, freed, wait } = library()
-    const render = (keep?: number) => EngineConfigSchema.parse({ render: { characters: { keep } } }).render
-    expect(render().characters.keep).toBe(180)
+    const render = (picturesKept?: number) => EngineConfigSchema.parse({ render: { picturesKept } }).render
+    expect(render().picturesKept).toBe(180)
     const look = (keep: number) => applyCharacterLook(lib.uniforms, lib, { batches: {}, worn: {}, feet: {} } as never, render(keep))
     const view = lib.skinned.create('t:cat')
     await shown(view)

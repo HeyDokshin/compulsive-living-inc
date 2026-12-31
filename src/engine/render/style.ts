@@ -4,6 +4,7 @@ import { applyWaterLight, type WaterEffect } from './waterLight'
 import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS } from './gi/giShader'
 import { withLamps, type LampShade } from './lampShade'
+import { keepingLoops, roughly } from './pcss'
 import { PUDDLE_GLSL } from './puddles'
 import { SINK, SNOW_NOISE_GLSL } from './snowCover'
 import { withWeather } from './surfaceWeather'
@@ -82,6 +83,10 @@ export interface StyleOptions {
   weather?: boolean
   /** How the island's lamps light a thing without `weather` (see lampShade.ts); each pixel by itself unless told otherwise, `false`: not at all. */
   lamps?: LampShade | false
+  /** Many small leaves or blades: the soft shadows on them are worked out roughly, their grain is lost among them. */
+  roughShade?: boolean
+  /** The soft shadows' loops are not written out: slower, for a shader Metal's compiler breaks on otherwise (see `keepingLoops`). */
+  shadeLoops?: boolean
   /** A sprite: drawn this much nearer the camera (blocks) than it is, in the same spot of the picture — a glow before what glows, not cut off by the wall behind. */
   nearer?: number
 }
@@ -240,6 +245,8 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
       if (opts.lamps !== false && !opts.weather && !opts.waterEffect) withLamps(uniforms, shader, opts.lamps ?? 'pixel')
     }
     if (opts.thin) shader.fragmentShader = thinLight(shader.fragmentShader)
+    if (opts.roughShade) shader.fragmentShader = roughly(shader.fragmentShader)
+    if (opts.shadeLoops) shader.fragmentShader = keepingLoops(shader.fragmentShader)
     if (opts.waterEffect) {
       applyWaterLight(uniforms, shader, opts.waterEffect)
     }
@@ -250,7 +257,7 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
     }
   }
   material.customProgramCacheKey = () =>
-    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}${opts.thin ? ':thin' : ''}${opts.lamps === undefined ? '' : `:lamps-${opts.lamps}`}${opts.nearer ? `:near${opts.nearer}` : ''}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
+    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}${opts.thin ? ':thin' : ''}${opts.roughShade ? ':rough' : ''}${opts.shadeLoops ? ':loops' : ''}${opts.lamps === undefined ? '' : `:lamps-${opts.lamps}`}${opts.nearer ? `:near${opts.nearer}` : ''}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
   material.needsUpdate = true
   return opts.weather ? withWeather(uniforms, material) : material
 }

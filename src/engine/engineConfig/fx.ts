@@ -298,6 +298,8 @@ export const fxConfig = z
      * for pixel is left as it is.
      */
     sharpen: z.number().min(0).max(1).default(0.6).meta({ label: 'sharpen when stretched', step: 0.05 }),
+    /** The same for a picture drawn with fewer pixels and stretched by us (`StretchPass.ts`). */
+    stretchSharpen: z.number().min(0).max(1).default(0.6).meta({ label: 'sharpen, fewer pixels', step: 0.05 }),
     /**
      * Blue noise (HDR pipeline): a grain before the picture becomes 8 bits, so slow gradients (fog, dusk sky)
      * do not band; and the screen of holes a fading tree is cut by.

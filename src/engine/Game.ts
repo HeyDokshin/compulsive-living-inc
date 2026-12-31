@@ -24,6 +24,7 @@ import { MaterialTextures } from './render/materialTextures'
 import { IconRenderer } from './render/IconRenderer'
 import { DyeBake } from './render/DyeBake'
 import { Portraits } from './render/Portraits'
+import { ReadBack } from './render/ReadBack'
 import { ModelLibrary } from './models/ModelLibrary'
 import { UiHost } from './ui/UiHost'
 import { IconService } from './ui/IconService'
@@ -49,6 +50,7 @@ import { ViewCulled } from './render/ViewCulled'
 import { createLogger } from './util/log'
 import { fitUiScale } from './ui/scale'
 import { ClockPill, DateCard } from './time/Clock'
+import { keepAsking } from './session/readiness'
 import { RoomTransit } from './session/RoomTransit'
 import { GameCore } from './GameCore'
 import { moonShare } from './time/calendar'
@@ -89,8 +91,9 @@ export class Game extends GameCore {
   readonly materialTextures: MaterialTextures
   /** Close-up detail of the rounded island (from materials). */
   private terrainDetail!: TerrainDetail
+  private readBack!: ReadBack
   private iconRenderer!: IconRenderer
-  private portraits!: Portraits
+  portraits!: Portraits
   private dyes!: DyeBake
   private readonly disposers: Array<() => void> = []
 
@@ -135,7 +138,16 @@ export class Game extends GameCore {
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.renderer.picker.meant = (hit, passed) => this.hooks.run('world:pick', hit, { passed })
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.ground.stand)
-    this.input.attach(this.renderer.renderer.domElement)
+    const canvas = this.renderer.renderer.domElement
+    this.input.attach(canvas)
+    keepAsking(this)
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.modelLibrary.pictures.readAgain()
+      // (nobody kept what the ground was drawn from)
+      this.renderer.island.reset()
+      if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.reset()
+    })
+    // (after that: what is dyed is dyed anew of the pictures as they are then)
     this.modelLibrary.skinned.dyer = this.dyes = new DyeBake(this.renderer.renderer)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
@@ -145,9 +157,12 @@ export class Game extends GameCore {
     this.renderer.iso.roofAt = roofs(this.blockers)
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them
-    this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
+    this.readBack = new ReadBack(this.renderer.renderer)
+    this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack)
     this.icons.render = (id, palette, style, px, finish) => this.iconRenderer.draw(id, palette, style, px, finish)
-    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, (spec) => this.renderer.entityRenderer.create(spec))
+    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack, (spec) =>
+      this.renderer.entityRenderer.create(spec),
+    )
     this.icons.figure = (spec, opts) => this.portraits.of(spec, opts)
     this.icons.view = (id, palette, finish) => this.iconRenderer.view(id, palette, finish)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
@@ -234,11 +249,16 @@ export class Game extends GameCore {
     await this.loadMods()
     this.setConfigFiles()
     applyUserSettings(this) // per-device preferences (quality, volume) over the config files
-    // 'auto' quality: frames late even at the smallest render scale — a level lower, remembered on this device
-    this.renderer.onTooSlow = () => {
+    // a GPU that does not keep up draws fewer pixels; 'auto' quality with frames late even at the smallest render scale
+    // goes a level lower. Both are remembered on this device
+    this.renderer.onTooSlow = (verdict) => {
       const s = loadUserSettings()
-      if (s.quality !== 'auto') return
       const device = deviceInfo(this)
+      if (verdict === 'slow') {
+        log.info(`the GPU does not keep up: fewer pixels (${device.name})`)
+        return void updateUserSettings(this, { slowGpu: device.name })
+      }
+      if (s.quality !== 'auto') return
       const now = resolveQuality(s, device)
       const lower = lowerQuality(now)
       if (!lower || now === autoFloor(device)) return
@@ -259,6 +279,7 @@ export class Game extends GameCore {
     this.mods.guard(false)
     this.events.emit('engine:started', {})
     log.info(`ready: ${this.plugins.loadedIds().length} plugins, ${this.entities.world.entities.length} entities`)
+    await this.title.backdrop() // (whoever started the game keeps it covered till then)
   }
 
   /**
@@ -397,7 +418,10 @@ export class Game extends GameCore {
     this.modelsScheduled = true
     setTimeout(() => {
       this.modelsScheduled = false
-      if (this.modelLibrary.refresh(this.content.filesVersion)) this.icons.clear()
+      if (this.modelLibrary.refresh(this.content.filesVersion)) {
+        this.icons.clear()
+        this.events.emit('models:changed', {})
+      }
       this.portraits.forget()
       this.renderer.entityRenderer.rebuildAll()
     })
@@ -514,7 +538,9 @@ export class Game extends GameCore {
         const { sunrise, sunset } = this.daylight ?? light
         light.time = titleHour >= 0 ? titleHour : sunHour(this.time.now().hour, sunrise, sunset)
       }
+      this.readBack.settle()
       this.renderer.render(ctx)
+      this.readBack.mark()
       this.sessions.tick(ctx.dt, this.loop.paused)
       if (!this.engineConfig.debug.showPanel) return
       // Values that change by themselves (time of day) — keep the panel in sync twice a second.

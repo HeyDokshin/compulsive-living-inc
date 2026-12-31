@@ -1,9 +1,9 @@
-import { waitForTerrain } from '../render/ChunkRenderer'
 import { signal } from '@preact/signals'
 import { h } from 'preact'
 import type { Game } from '../Game'
 import { t } from '../i18n/i18n'
 import { createLogger } from '../util/log'
+import { placeReady } from './readiness'
 import './strings'
 import { unask } from './SavesTab'
 import { TitleScreen } from './TitleScreen'
@@ -93,6 +93,7 @@ export class Title {
     g.renderer.iso.glide(g.engineConfig.title.glide)
     // a new island's first day, also when it was left (or its ground wasn't ready) before it could begin
     g.sessions.begin()
+    g.events.emit('place:opened', { id: g.interiors.current })
   }
 
   private pathReady(): boolean {
@@ -101,22 +102,48 @@ export class Title {
     return true
   }
 
-  /** The camera can glide across the whole island as the title closes. */
-  private async reveal(): Promise<void> {
-    const chunks = this.game.renderer.chunks
-    if (!(await waitForTerrain(chunks, this.game.engineConfig.title.maxWait, () => this.pathReady())))
-      throw new Error(t('Не удалось подготовить поверхность острова. Попробуйте ещё раз.'))
+  /** All of where the player is can be seen, and the camera can glide there across the island as the title closes. */
+  private async whole(): Promise<void> {
     const { maxWait, readyWait } = this.game.engineConfig.title
-    await this.game.renderer.warmUp(maxWait)
+    const ready = await placeReady(this.game, { maxWait, again: this.late, path: () => this.pathReady() })
+    this.late = ready.state === 'late'
+    if (ready.state === 'late') {
+      log.warn(`the island is not whole, without: ${ready.missing.join(', ')}`)
+      throw new Error(t('Не удалось подготовить остров. Попробуйте ещё раз.'))
+    }
     await this.game.renderer.rehearsal.finish(readyWait)
+    this.known = this.game.sessions.session
+  }
+
+  private async reveal(): Promise<void> {
+    await this.whole()
     this.play()
+  }
+
+  /** The island behind the title is drawn whole before the title is looked at. One that is late is told of in a line: the menu works without it. */
+  async backdrop(): Promise<void> {
+    await this.whole().catch((e: unknown) => {
+      if (this.visible.value) this.note.value ||= e instanceof Error ? e.message : String(e)
+    })
+  }
+
+  /** The island that was whole once: only what has come to it since may still be on its way. */
+  private known: object | null = null
+  /** The last time the island was not whole: asked for once more, it is shown as it is. */
+  private late = false
+
+  /** Nothing of the island is still on its way: it can be shown at once. */
+  private get there(): boolean {
+    const { sessions, renderer, modelLibrary, materialTextures } = this.game
+    if (this.known !== sessions.session || !renderer.chunks.terrainReady || !this.pathReady()) return false
+    return !modelLibrary.loads.pending && !materialTextures.pending
   }
 
   /** Back to the island — it may already be the backdrop, unless another window has played it since. */
   async resume(): Promise<void> {
     const { sessions } = this.game
     if (sessions.session.demo || !(await sessions.current())) await this.load()
-    else if (this.game.renderer.chunks.terrainReady && this.pathReady()) this.play()
+    else if (this.there) this.play()
     else await this.work(t('Плывём на остров…'), () => this.reveal())
   }
 
@@ -129,7 +156,10 @@ export class Title {
 
   /** Mods were switched: rebuild the backdrop with them. */
   applyMods(): Promise<void> {
-    return this.work(t('Подключаем моды…'), () => this.game.applyMods())
+    return this.work(t('Подключаем моды…'), async () => {
+      await this.game.applyMods()
+      await this.backdrop()
+    })
   }
 
   create(opts: NewSessionOptions): Promise<void> {

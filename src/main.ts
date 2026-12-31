@@ -3,7 +3,8 @@ import { Game, type GamePlugin } from './engine/Game'
 import { config } from 'zod'
 import { ru } from 'zod/locales'
 import * as sdk from './sdk'
-import { setupInstall } from './engine/session/install'
+import { t } from './engine/i18n/i18n'
+import { keepForOffline, setupInstall } from './engine/session/install'
 import { assetFiles, contentFiles, configFiles, modAssets, modFiles } from './dataFiles'
 
 // Every folder in src/plugins/ with an index.ts (or index.tsx) is a plugin. Add a folder — get a plugin.
@@ -36,10 +37,21 @@ void game
     modAssets,
     sdk,
   })
-  .finally(() => {
-    splash?.classList.add('done')
-    setTimeout(() => splash?.remove(), 700)
-  })
+  .then(
+    () => {
+      splash?.classList.add('done')
+      setTimeout(() => splash?.remove(), 700)
+      keepForOffline()
+    },
+    (e: unknown) => {
+      console.error('the game did not start:', e)
+      const again = document.createElement('button')
+      again.textContent = t('Ещё раз')
+      again.onclick = () => location.reload()
+      splash?.firstElementChild?.replaceChildren(t('Игра не запустилась.'))
+      splash?.append(again)
+    },
+  )
 
 // Handy in the browser devtools: `game.entities.world.entities`
 Object.assign(globalThis, { game })

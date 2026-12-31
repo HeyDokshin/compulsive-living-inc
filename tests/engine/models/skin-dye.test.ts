@@ -24,6 +24,7 @@ import { disposeView } from '../../../src/engine/render/disposeView'
 import { EntityRenderer } from '../../../src/engine/render/EntityRenderer'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { createSkinFace } from '../../../src/engine/render/skinFace'
+import { noPictures } from '../../helpers/models'
 
 type Skinned = NonNullable<ModelDef['skinned']>
 const skinnedOf = (skinned: object): Skinned => ModelDefSchema.parse({ id: 'a:b', skinned }).skinned!
@@ -226,6 +227,7 @@ describe('the picture of a dyed one', () => {
       const lays = Object.fromEntries(LAYS.map((lay) => [lay, []]))
       return Promise.resolve({
         scene,
+        pictures: noPictures(),
         coats,
         face: (as = CAT) => createSkinFace(as),
         scale: 1,
@@ -243,10 +245,10 @@ describe('the picture of a dyed one', () => {
     const freed: Texture[] = []
     const dyer: Dyer = {
       ready: () => Promise.resolve(),
-      dye: (_, map, _def, rules) => {
+      dye: (_, map, _size, _def, rules) => {
         const texture = new Texture()
         made.push({ map, rules, texture })
-        return { texture, dispose: () => void freed.push(texture) }
+        return { texture, draw: () => {}, dispose: () => void freed.push(texture) }
       },
     }
     lib.skinned.dyer = dyer

@@ -29,6 +29,7 @@ import { createSceneUniforms } from '../../src/engine/render/SceneUniforms'
 import characters from '../../src/plugins/characters/index'
 import { makeKeeper, type KeeperLook } from '../../src/shared/keeper'
 import { fakeGame } from '../helpers/fakeApi'
+import { noPictures } from '../helpers/models'
 
 const LOOK: KeeperLook = { ref: 't:cat', pace: 2, nodEvery: 1 }
 const SIDE = 0.41
@@ -53,7 +54,19 @@ async function stage() {
     const body = new Mesh(new BoxGeometry())
     body.name = light ? 'light' : 'full'
     const lays = Object.fromEntries(LAYS.map((name) => [name, []]))
-    return { scene: new Group().add(body), scale: 1, sole: 0, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }
+    return {
+      scene: new Group().add(body),
+      pictures: noPictures(),
+      scale: 1,
+      sole: 0,
+      clips: new Map(),
+      roles: {},
+      hits: {},
+      grip: new Quaternion(),
+      lays,
+      soft: [],
+      idleRise: 0,
+    }
   }
   Object.assign(library.skinned, { load })
   const entities = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)

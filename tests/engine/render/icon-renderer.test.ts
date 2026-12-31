@@ -19,7 +19,11 @@ const page = () =>
 it('waits for its programs before it draws, asks for them once, and gives the game its target back', async () => {
   page()
   const material = new MeshLambertMaterial()
-  const library = { getModel: () => Promise.resolve({ def: {} }), createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), material)) as Object3D }
+  const library = {
+    pictures: { ready: () => Promise.resolve() },
+    getModel: () => Promise.resolve({ def: {} }),
+    createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), material)) as Object3D,
+  }
   const did: string[] = []
   const screen = { name: 'the game’s' }
   let target: unknown = screen
@@ -34,9 +38,9 @@ it('waits for its programs before it draws, asks for them once, and gives the ga
     info: { render: { calls: 7, triangles: 9 } },
     compileAsync: () => (did.push(target === screen ? 'linked for the screen' : 'link'), new Promise<void>((r) => (linked = r))),
     render: () => (did.push('draw'), (renderer.info.render.calls = 1)),
-    readRenderTargetPixelsAsync: () => (did.push('read'), Promise.resolve()),
   }
-  const icons = new IconRenderer(createSceneUniforms(), renderer as never, library as never, 8)
+  const back = { read: () => (did.push('read'), Promise.resolve()) }
+  const icons = new IconRenderer(createSceneUniforms(), renderer as never, library as never, back, 8)
   const first = icons.draw('core:apple', undefined, 'iso')
   await new Promise((r) => setTimeout(r, 0))
   expect(did).toEqual(['link'])
@@ -53,6 +57,7 @@ it('looks at a thing with a picture on it more from in front', async () => {
   page()
   const sign = { made: { shapes: [{ is: 'panel', face: 'test:sign' }], parts: {} } }
   const library = {
+    pictures: { ready: () => Promise.resolve() },
     getModel: (id: string) => Promise.resolve({ def: id === 'test:sign' ? sign : {} }),
     createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), new MeshLambertMaterial())) as Object3D,
   }
@@ -67,9 +72,9 @@ it('looks at a thing with a picture on it more from in front', async () => {
     info: { render: { calls: 0, triangles: 0 } },
     compileAsync: () => Promise.resolve(),
     render: (_: unknown, { position }: Camera) => void from.push(position.x / position.z),
-    readRenderTargetPixelsAsync: () => Promise.resolve(),
   }
-  const icons = new IconRenderer(createSceneUniforms(), renderer as never, library as never, 8)
+  const back = { read: () => Promise.resolve() }
+  const icons = new IconRenderer(createSceneUniforms(), renderer as never, library as never, back, 8)
   for (const id of ['test:stone', 'test:sign']) await icons.draw(id, undefined, 'iso')
   expect(from[0]).toBeCloseTo(1)
   expect(from[1]).toBeLessThan(0.6)
@@ -96,13 +101,13 @@ it('turns a thing about: drawn from where it is seen, one picture at a time, the
     clear: () => {},
     info: { render: { calls: 7, triangles: 9 } },
     render: (_: unknown, camera: Camera) => void seen.push(Math.round(Math.atan2(camera.position.x, camera.position.z) * 10) / 10),
-    readRenderTargetPixelsAsync: () => new Promise<void>((r) => (arrive = r)),
   }
+  const back = { read: () => new Promise<void>((r) => (arrive = r)) }
   const uniforms = createSceneUniforms()
   uniforms.style.uCurve.value = 0.4
   const put = vi.fn()
   const canvas = { width: 1, height: 1, getContext: () => ({ putImageData: put }) } as unknown as HTMLCanvasElement
-  const view = new TurnView(renderer as never, uniforms, new Mesh(new BoxGeometry(), new MeshLambertMaterial()), 8)
+  const view = new TurnView(renderer as never, uniforms, back, new Mesh(new BoxGeometry(), new MeshLambertMaterial()), 8)
   view.draw(canvas, 0, 0)
   view.draw(canvas, 0.5, 0) // (never seen: another was asked for before the first came back)
   view.draw(canvas, 1, 0)

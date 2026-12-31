@@ -12,6 +12,7 @@ import {
   type Object3D,
   type WebGLRenderer,
 } from 'three'
+import type { ReadBack } from './ReadBack'
 import type { SceneUniforms } from './SceneUniforms'
 
 /** The light icons are drawn in (the same everywhere: a thing's program is linked once for all of its pictures). */
@@ -52,6 +53,7 @@ export class TurnView implements ItemView {
   constructor(
     private renderer: WebGLRenderer,
     private uniforms: SceneUniforms,
+    private back: Pick<ReadBack, 'read'>,
     obj: Object3D,
     private px: number,
   ) {
@@ -88,7 +90,7 @@ export class TurnView implements ItemView {
     r.setClearColor(0x000000, 0)
     r.clear()
     r.render(this.scene, camera)
-    const read = r.readRenderTargetPixelsAsync(this.target, 0, 0, px, px, this.pixels)
+    const read = this.back.read(this.target, this.pixels, true)
     r.setRenderTarget(before)
     r.setClearColor(this.clear, alpha)
     uniforms.style.uCurve.value = curve

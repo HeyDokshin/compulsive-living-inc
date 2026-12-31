@@ -26,4 +26,51 @@
       ],
     },
   },
+  // The shared table of the finale: the big pot in the middle, a ladle in it, bowls round it (src/plugins/lighthouse/cape.ts).
+  {
+    id: 'lighthouse:shared_table', scale: 0.0625,
+    palette: { a: '#b07a48', b: '#8f5e3c', c: '#e8604c', w: '#fff6e4', m: '#4d5a68', M: '#7c8b99', s: '#e9a24a', o: '#d98a3a', y: '#f2c766' },
+    made: {
+      of: { a: 'wood', b: 'wood', c: 'cloth', w: 'enamel', m: 'iron', M: 'steel', s: 'plain', o: 'plain', y: 'plain' }, dye: 'c',
+      shapes: [
+        { is: 'board', key: 'a', from: [-7.6, 9.4, -3.6], to: [7.6, 9.4, -3.6], size: [3.4, 1.2], edge: 0.24, repeat: { count: 3, step: [0, 0, 3.6] } },
+        { is: 'board', key: 'b', from: [6.1, 0, 3.7], to: [5.7, 8.9, 3.4], size: [1.7, 1.7], edge: 0.24, mirror: 'xz' },
+        { is: 'board', key: 'b', from: [-5.4, 7.9, 3.6], to: [5.4, 7.9, 3.6], size: [0.8, 1.6], mirror: 'z' },
+        // a runner over it, hanging down before and behind
+        { is: 'sheet', strips: 'cw', corners: [[-2.6, 10.15, -5.5], [2.6, 10.15, -5.5], [2.6, 10.15, 5.5], [-2.6, 10.15, 5.5]], thickness: 0.16, rows: 4 },
+        { is: 'sheet', strips: 'cw', corners: [[-2.6, 10.1, 5.55], [2.6, 10.1, 5.55], [2.6, 7.2, 5.8], [-2.6, 7.2, 5.8]], thickness: 0.16, rows: 3 },
+        // the big pot, full, and the ladle Капа guards it with
+        { is: 'turned', key: 'm', at: [0, 10.2, -0.4], profile: [[2, 0], [2.95, 0.7], [3.3, 2.2], [3.2, 3.9], [3.45, 4.1], [3.45, 4.4], [2.95, 4.4], [2.9, 3.7]], smooth: true, edge: 0.1, sides: 18 },
+        { is: 'turned', key: 's', at: [0, 13.9, -0.4], profile: [[2.95, 0], [2.6, 0.16], [0, 0.22]], edge: 0, sides: 16 },
+        { is: 'turned', key: 'o', at: [-1, 14.05, 0.3], profile: [[0.6, 0], [0.45, 0.22], [0, 0.28]], edge: 0, sides: 8 },
+        { is: 'turned', key: 'y', at: [0.8, 14.05, -1.3], profile: [[0.7, 0], [0.5, 0.2], [0, 0.26]], edge: 0, sides: 8 },
+        { is: 'tube', key: 'M', path: [[1.1, 13.4, 0.4], [2.2, 15.6, 0.9], [3.1, 17.4, 1.3]], r: 0.28 },
+        { is: 'tube', key: 'M', path: [[3.2, 13.1, -0.4], [4.4, 13.3, -0.4], [4.4, 12.1, -0.4], [3.3, 12, -0.4]], r: 0.26, mirror: 'x' },
+        // bowls for whoever comes, and buns
+        { is: 'turned', key: 'w', at: [5.4, 10.05, 2.4], profile: [[0.7, 0], [1.3, 0.5], [1.55, 1.2], [1.3, 1.2], [1, 0.5]], edge: 0.08, sides: 12, mirror: 'x' },
+        { is: 'turned', key: 'w', at: [5.6, 10.05, -2.9], profile: [[1.9, 0], [2, 0.2], [1.6, 0.25]], edge: 0.05, sides: 14 },
+        { is: 'turned', key: 'y', at: [5, 10.25, -3.2], profile: [[0.7, 0], [0.8, 0.4], [0.5, 0.85], [0, 0.95]], smooth: true, edge: 0, sides: 10 },
+        { is: 'turned', key: 'y', at: [6.3, 10.25, -2.9], profile: [[0.7, 0], [0.8, 0.4], [0.5, 0.85], [0, 0.95]], smooth: true, edge: 0, sides: 10 },
+        { is: 'turned', key: 'o', at: [5.6, 10.9, -2.9], profile: [[0.65, 0], [0.75, 0.4], [0.45, 0.8], [0, 0.9]], smooth: true, edge: 0, sides: 10 },
+      ],
+    },
+  },
+  // Efim's suitcase, which closed at the third try: it stands by him at the door for good.
+  {
+    id: 'lighthouse:suitcase', scale: 0.0625,
+    palette: { l: '#8a5a3a', d: '#5f3b26', m: '#d9b25e', p: '#f3e3bd', r: '#c8544a' },
+    made: {
+      of: { l: 'leather', d: 'leather', m: 'brass', p: 'paper', r: 'paper' }, dye: 'l',
+      shapes: [
+        { is: 'board', key: 'l', from: [-3.6, 2.7, 0], to: [3.6, 2.7, 0], size: [2.2, 5], edge: 0.5, uneven: 0 },
+        { is: 'board', key: 'd', from: [-3.75, 2.75, 0], to: [3.75, 2.75, 0], size: [2.32, 0.4], edge: 0.08, uneven: 0 },
+        { is: 'board', key: 'd', from: [-2, 0.1, 0], to: [-2, 5.3, 0], size: [0.75, 2.45], edge: 0.1, uneven: 0, mirror: 'x' },
+        { is: 'board', key: 'm', from: [-2, 3.3, 1.28], to: [-2, 4, 1.28], size: [0.9, 0.2], edge: 0.04, uneven: 0, mirror: 'x' },
+        { is: 'tube', key: 'd', path: [[-1.1, 5.2, 0], [-0.9, 6.1, 0], [0.9, 6.1, 0], [1.1, 5.2, 0]], r: 0.26 },
+        // labels of far places
+        { is: 'board', key: 'p', from: [0, 1, 1.12], to: [0, 2.2, 1.12], size: [1.7, 0.1], edge: 0, roll: 8, uneven: 0 },
+        { is: 'board', key: 'r', from: [0.3, 3.4, 1.12], to: [0.3, 4.3, 1.12], size: [1, 0.1], edge: 0, roll: -10, uneven: 0 },
+      ],
+    },
+  },
 ]

@@ -13,7 +13,7 @@ export interface StoryQuest {
   id: string
   chapter: string
   order: number
-  /** What counts: catch · interact · pick · talk · gift · donate · craft · sell · open · find · deliver · visit · invite. */
+  /** What counts: catch · interact · pick · talk · gift · donate · craft · cook · sell · open · find · deliver · visit · invite · night. */
   track: string
   params?: Record<string, unknown>
   /** The goal (for `deliver`: how many of `params.item`; for `find`: finds made in all). */
@@ -124,5 +124,32 @@ export function loadStory(d: Partial<StoryState> | null | undefined): StoryState
     pages: uniq(s.pages),
     choices: typeof s.choices === 'object' && s.choices ? { ...s.choices } : {},
     scenes: Array.isArray(s.scenes) ? s.scenes.filter((x): x is string => typeof x === 'string') : [],
+  }
+}
+
+/**
+ * Whether a chapter that opens something is done. Asked every frame (the light): it is looked up anew only when another
+ * quest is done (`done` grows in place) or the story has other chapters.
+ */
+export function openings<T extends string>(
+  chapters: () => ReadonlyArray<{ id: string; opens?: T }>,
+  order: () => readonly StoryQuest[],
+  done: () => readonly string[],
+): (what: T) => boolean {
+  let of: readonly StoryQuest[] | null = null
+  let by: readonly string[] | null = null
+  let many = 0
+  const open = new Set<T>()
+  return (what) => {
+    const now = order()
+    const list = done()
+    if (now !== of || list !== by || list.length !== many) {
+      of = now
+      by = list
+      many = list.length
+      open.clear()
+      for (const c of chapters()) if (c.opens && chapterDone(now, c.id, list)) open.add(c.opens)
+    }
+    return open.has(what)
   }
 }

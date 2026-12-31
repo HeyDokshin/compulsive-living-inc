@@ -58,11 +58,11 @@ for (const [pack, id, palette] of DYED)
     expect(Math.max(...seen.map((s) => s.changed))).toBeGreaterThan(1000)
   })
 
-test('the pictures are the same again after the card has lost its memory', async ({ page }) => {
+test('a picture is the same again after the card has lost its memory', async ({ page }) => {
   await open(page)
   const def = skinned('villagers', 'villagers:zefirka')
   const seen = await page.evaluate((def) => dyes.lostAndBack(def, { palette: { s: '#d94f6a', S: '#30303a' } }), def)
-  expect(seen).toEqual({ off: [0, 0], dark: [false, false], was: [true, false], now: [true, false], error: 0 })
+  expect(seen).toEqual({ off: 0, dark: false, error: 0 })
   // (nothing of the old card is freed on the new one)
   expect(warnings.filter((w) => /delete|belong/i.test(w))).toEqual([])
 })

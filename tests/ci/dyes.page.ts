@@ -1,17 +1,5 @@
 /** What `dyes.e2e.ts` runs in the browser: the game's own dyer and formula, on a sheet of colours of its own. */
-import {
-  BufferAttribute,
-  CanvasTexture,
-  DoubleSide,
-  Mesh,
-  MeshBasicMaterial,
-  OrthographicCamera,
-  PlaneGeometry,
-  Scene,
-  SRGBColorSpace,
-  WebGLRenderer,
-  type Texture,
-} from 'three'
+import { BufferAttribute, CanvasTexture, PlaneGeometry, SRGBColorSpace, WebGLRenderer, type Texture } from 'three'
 import type { ModelDef } from '../../src/engine/models/defs'
 import { dyeRules, dyeSpot, type Dye, type Rgb } from '../../src/engine/models/skinDye'
 import { gapTo, spotOf } from '../../src/engine/models/skinKinds'
@@ -20,6 +8,7 @@ import { DyeBake } from '../../src/engine/render/DyeBake'
 type Skinned = NonNullable<ModelDef['skinned']>
 /** Colours on a side of the sheet. */
 const SIDE = 64
+const SHEET = { width: SIDE, height: SIDE }
 /** Where on the body the whole sheet lies (x and z; its heights come from the test). */
 const X = 0.05
 const Z = 0.1
@@ -78,7 +67,7 @@ async function formula(def: Skinned, dye: Dye, heights: readonly number[]) {
   const { map, colors } = sheet(def)
   await dyer.ready(rules)
   return heights.map((y) => {
-    const picture = dyer.dye(flat(y), map, def, rules)
+    const picture = dyer.dye(flat(y), map, SHEET, def, rules)
     const got = bytes(picture.texture)
     let changed = 0
     let ties = 0
@@ -95,19 +84,12 @@ async function formula(def: Skinned, dye: Dye, heights: readonly number[]) {
   })
 }
 
-/** Two dyed pictures, one of a sheet that somebody undyed is drawn with too; then the card loses its memory and comes back. */
+/** A dyed picture; then the card loses its memory and comes back. */
 async function lostAndBack(def: Skinned, dye: Dye) {
   const rules = dyeRules(def, dye.palette)
   await dyer.ready(rules)
-  const [shown, unused] = [sheet(def).map, sheet(def).map] as const
-  const scene = new Scene().add(new Mesh(new PlaneGeometry(2, 2), new MeshBasicMaterial({ map: shown, side: DoubleSide })))
-  const camera = new OrthographicCamera()
-  camera.position.z = 1
-  renderer.render(scene, camera)
-  const pictures = [shown, unused].map((map) => dyer.dye(flat(1.2), map, def, rules))
-  const before = pictures.map((p) => bytes(p.texture))
-  const onCard = () => [shown, unused].map((map) => renderer.properties.has(map))
-  const was = onCard()
+  const picture = dyer.dye(flat(1.2), sheet(def).map, SHEET, def, rules)
+  const before = bytes(picture.texture)
   const card = renderer.getContext().getExtension('WEBGL_lose_context')!
   const heard = (name: string) => new Promise((done) => renderer.domElement.addEventListener(name, done, { once: true }))
   const lost = heard('webglcontextlost')
@@ -118,12 +100,10 @@ async function lostAndBack(def: Skinned, dye: Dye) {
   const back = heard('webglcontextrestored')
   card.restoreContext()
   await back
-  const after = pictures.map((p) => bytes(p.texture))
-  renderer.render(scene, camera)
-  const now = onCard()
-  for (const p of pictures) p.dispose()
-  const off = after.map((b, i) => b.reduce((n, v, k) => n + Number(v !== before[i]![k]), 0))
-  return { off, dark: after.map((b) => b.filter((_, i) => i % 4 < 3).every((v) => v === 0)), was, now, error: renderer.getContext().getError() }
+  const after = bytes(picture.texture)
+  picture.dispose()
+  const off = after.reduce((n, v, k) => n + Number(v !== before[k]), 0)
+  return { off, dark: after.filter((_, i) => i % 4 < 3).every((v) => v === 0), error: renderer.getContext().getError() }
 }
 
 export const page = { formula, lostAndBack }

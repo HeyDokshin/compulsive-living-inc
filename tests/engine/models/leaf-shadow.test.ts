@@ -39,6 +39,25 @@ describe('the shadow of a crown', () => {
   })
 })
 
+describe('soft shadows on a tree', () => {
+  const fragment = (s: typeof spec) => {
+    const shader = {
+      uniforms: {},
+      vertexShader: ShaderLib.lambert.vertexShader,
+      fragmentShader: ShaderLib.lambert.fragmentShader,
+    } as unknown as WebGLProgramParametersWithUniforms
+    const m = leafMaterial(createSceneUniforms(), model, s, { l: '#88aa44', tint: 0.3, fill: 1 })
+    m.onBeforeCompile(shader, undefined as never)
+    return { code: shader.fragmentShader, key: m.customProgramCacheKey() }
+  }
+  it('are rough on a crown, whose leaves hide the grain, and whole on bare bark (a stump, a dead tree)', () => {
+    const [crowned, bare] = [fragment({ ...spec, leaf: 1 }), fragment({ ...spec, leaf: undefined })]
+    expect(crowned.code).toContain('#define PCSS_ROUGH')
+    expect(bare.code).not.toContain('#define PCSS_ROUGH')
+    expect(crowned.key).not.toBe(bare.key)
+  })
+})
+
 describe('moss on a trunk', () => {
   it('grows low on the side the midday sun misses, by the scene-wide noon and amount', () => {
     const uniforms = createSceneUniforms()
@@ -94,6 +113,18 @@ describe('single leaves close up', () => {
     twin.onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, undefined as never)
     expect(shader.vertexShader).toContain('#define LEAF_CARDS')
     expect(shader.fragmentShader).toContain('#define LEAF_CARDS')
+  })
+  it('bring their colour with them: no pixel of theirs reads the picture, works noise out or is thrown away', () => {
+    const uniforms = createSceneUniforms()
+    const m = leafCards(leafMaterial(uniforms, model, leafy, { l: '#88aa44', tint: 0.3, fill: 0.3 }), ball())!.material
+    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader }
+    m.onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, undefined as never)
+    const main = shader.fragmentShader.slice(shader.fragmentShader.indexOf('void main'))
+    expect(main).toContain('vLeafLook.rgb')
+    expect(main).not.toMatch(/<map_fragment>|leafLook\(|noise3\(|leafNoise\(|discard/)
+    // (the clumps a thinned crown has lost go in the vertex shader, whole)
+    expect(shader.vertexShader).toContain('leafClump(root) > leafKeep(uLeafFill)) vLeafNear = 0.0')
+    expect(shader.uniforms.uNoise).toBe(uniforms.noise.uNoise)
   })
   it('a tree without them has none', () => {
     expect(leafCards(crown(1), ball())).toBeUndefined()

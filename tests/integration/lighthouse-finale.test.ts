@@ -293,7 +293,7 @@ describe('the finale’s content', () => {
     const played = all<{ id: string; start?: string; end?: string; reward?: Reward; letter?: { gift?: { item: string } } }>('lighthouse:finale').filter((c) =>
       all<{ chapter: string }>('lighthouse:quests').some((q) => q.chapter === c.id),
     )
-    expect(played.map((c) => c.id)).toEqual(['lighthouse:f1', 'lighthouse:f2'])
+    expect(played.map((c) => c.id)).toEqual(['lighthouse:f1', 'lighthouse:f2', 'lighthouse:f3'])
     for (const c of played) {
       const quests = all<{ chapter: string; scene?: string }>('lighthouse:quests').filter((q) => q.chapter === c.id)
       for (const s of [c.start, c.end, ...quests.map((q) => q.scene)]) if (s) expect(has('scenes:scripts', s), s).toBe(true)

@@ -73,11 +73,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: web
-          path: |
-            dist/index.html
-            dist/manifest.webmanifest
-            dist/sw.js
-            dist/icon-*.png
+          path: dist/index.html
           if-no-files-found: error
       - name: Publish to gh-pages (play in the browser)
         env:
@@ -95,8 +91,14 @@ jobs:
               exit 0
             fi
           fi
-          mkdir site
-          cp dist/index.html dist/manifest.webmanifest dist/sw.js dist/icon-*.png site/
+          # the site is the edition with its models beside the page (tools/modelBlocks.ts)
+          cp -R dist/web site
+          # a page opened before this release still asks for the models of its own: they stay for one release more
+          if [ -n "$live" ] && git clone -q --depth 1 --branch gh-pages "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" before && [ -f before/models.txt ]; then
+            while read -r name; do
+              if [ -f "before/models/$name" ] && [ ! -f "site/models/$name" ]; then cp "before/models/$name" site/models/; fi
+            done < before/models.txt
+          fi
           touch site/.nojekyll
           cd site
           git init -q -b gh-pages

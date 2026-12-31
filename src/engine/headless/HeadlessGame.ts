@@ -44,10 +44,16 @@ export class HeadlessGame extends GameCore {
     configIds: () => [],
     list: () => [],
   })
-  /** No figures to draw, but how wide each is, is known from its data: things are placed and saved by it. */
+  /**
+   * No figures to draw, but how wide each is, is known from its data: things are placed and saved by it. And nothing of a
+   * picture is ever still on its way (`placeReady`).
+   */
   readonly modelLibrary = orQuiet({
     skinned: orQuiet({ wide: (id: string) => this.models.get(id)?.skinned?.wide ?? null }),
+    loads: { pending: 0, done: 0 },
   })
+  readonly materialTextures = orQuiet({ pending: 0 })
+  readonly renderer = orQuiet({ chunks: orQuiet({ terrainReady: true, meshedCount: 1, pending: 0 }) })
   /** This game as the engine's parts know it: what it has not got answers quietly. */
   private readonly whole = orQuiet(this) as unknown as Game
 

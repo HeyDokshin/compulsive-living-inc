@@ -1,13 +1,64 @@
 /** Where the snow ends round what was shovelled (of the softened map, see snowCover.ts) and over how much of it. */
 const GONE_LINE = '0.38'
 const GONE_SOFT = '0.2'
+/** From this far inside its edge (blocks) no clump of it breaks up. */
+export const CLUMPS = '0.6'
+/** With more snow than this (0…1) no print goes through its full lip. */
+export const TIGHT = '0.6'
 /** The line of sight goes down into the prints from this high over the snow (blocks), so many steps, so far each. */
 const HIGH = '0.035'
 const STEPS = 13
 const STEP = '0.0105'
 
 /**
- * Lying snow, by one height per pixel: how far inside its edge a point is (blocks) says whether snow lies there and how
+ * Where the snow lies, before all the rest of the ground: leaves `snowLie` (how far inside its edge a point is, in blocks,
+ * and which way that grows), `snowClumps` (how far that edge breaks up) and `snowPx` (half a pixel's size). Where it is
+ * `covered`, nothing of the ground shows through (it is past its lip, on no bank, by no water), so what lies under it need not be worked out: on a winter's day that
+ * is most of the picture (see ground/blend.ts, ground/wet.ts). The crust replaces the ground's relief too; without one it shows.
+ */
+export const GROUND_SNOW_LIE = `
+      vec3 snowLie = vec3(0.0);
+      float snowPx = 0.0;
+      float snowClumps = 0.0;
+      bool covered = false;
+      if (uSnow > 0.0 && vWet.x < 0.02) {
+        vec2 xz = vWPos.xz;
+        float e = snowLine();
+        // how far the drift stands over its line, and which way it grows
+        vec3 lie = snowDriftsD(xz);
+        lie.x -= e;
+        // cleared off (shovelled): it ends as thinly as a drift does by itself, along a line that wanders, not cut with a knife
+        if (fieldsAny(uFieldsClear)) {
+          vec3 gone = snowGoneSoftD(snowTop(xz, normalize(vWNormal), min(0.42, max(0.0, vBank - 1.0) * uBankLean)));
+          gone.x += ((tNoise(xz * 1.7 + 6.0) - 0.5) * 0.2 + (tNoise(xz * 5.3 + 2.0) - 0.5) * 0.12) * smoothstep(0.02, 0.2, gone.x);
+          float left = (${GONE_LINE} - gone.x) / ${GONE_SOFT} * uSnowEdge;
+          if (left < lie.x) lie = vec3(left, gone.yz * (-uSnowEdge / ${GONE_SOFT}));
+        }
+        // trodden: thin on a trail, its earth and stones stand out of it
+        float trodden = snowTrod(xz);
+        if (trodden < min(uSnowEdge, lie.x)) lie = vec3(trodden, lie.yz * 0.3);
+        // by the water the drifts run out, a ragged line: it ends there as it does anywhere
+        float shoreAt = vWet.y + (tNoise(xz * 1.1 + 17.0) - 0.5) * 0.16 + (tNoise(xz * 3.7) - 0.5) * 0.06;
+        lie.x = mix(lie.x, min(lie.x, -0.25), smoothstep(0.07, 0.3, shoreAt) * smoothstep(0.0, 0.04, vWet.y));
+        // in blocks from its edge; that edge goes in soft clumps
+        lie *= clamp(uSnowEdge / max(length(lie.yz), 1e-4), 0.25, 0.9) / uSnowEdge;
+        snowClumps = (1.0 - smoothstep(0.15, ${CLUMPS}, abs(lie.x))) * uSnowBreak;
+        bool deep = lie.x > ${CLUMPS};
+        if (snowClumps > 0.0) {
+          vec3 big = tNoiseGrad(xz * 2.3 + 4.0);
+          vec3 small = tNoiseGrad(xz * 6.7);
+          lie.x += ((big.x - 0.5) * 0.34 + (small.x - 0.5) * 0.12) * snowClumps;
+          lie.yz += (big.yz * 0.78 + small.yz * 0.8) * snowClumps;
+        }
+        snowLie = lie;
+        snowPx = max(length(fwidth(vWPos)) * 0.5, 1e-4);
+        // (where there is little snow a print goes through to the ground, but for its thickest)
+        covered = uCrustSlot > -0.5 && vBank <= 0.0 && vWet.y <= 0.0 && (deep || uSnow > ${TIGHT}) && lie.x > uSnowLip.x + 0.02 + snowPx * 2.0;
+      }
+`
+
+/**
+ * Lying snow, by one height per pixel: how far inside its edge a point is (`snowLie`) says whether snow lies there and how
  * its lip rounds; the prints are pressed into that. Leaves `snowFactor`, `snowSlope` (how its height runs over the
  * ground, world), `snowOpen` (how open the spot is) and `snowDark` (how much of the sun the snow itself keeps off it).
  */
@@ -19,34 +70,9 @@ export const GROUND_SNOW = `
       if (uSnow > 0.0 && vWet.x < 0.02) {
         vec2 xz = vWPos.xz;
         vec3 wn = normalize(vWNormal);
-        float e = snowLine();
-        // how far the drift stands over its line, and which way it grows
-        vec3 lie = snowDriftsD(xz);
-        lie.x -= e;
-        // cleared off (shovelled): it ends as thinly as a drift does by itself, along a line that wanders, not cut with a knife
-        if (fieldsAny(uFieldsClear)) {
-          vec3 gone = snowGoneSoftD(snowTop(xz, wn, min(0.42, max(0.0, down) * uBankLean)));
-          gone.x += ((tNoise(xz * 1.7 + 6.0) - 0.5) * 0.2 + (tNoise(xz * 5.3 + 2.0) - 0.5) * 0.12) * smoothstep(0.02, 0.2, gone.x);
-          float left = (${GONE_LINE} - gone.x) / ${GONE_SOFT} * uSnowEdge;
-          if (left < lie.x) lie = vec3(left, gone.yz * (-uSnowEdge / ${GONE_SOFT}));
-        }
-        // trodden: thin on a trail, its earth and stones stand out of it
-        float trodden = snowTrod(xz);
-        if (trodden < min(uSnowEdge, lie.x)) lie = vec3(trodden, lie.yz * 0.3);
-        // by the water the drifts run out, a ragged line: it ends there as it does anywhere
-        float shoreAt = vWet.y + (tNoise(xz * 1.1 + 17.0) - 0.5) * 0.16 + (tNoise(xz * 3.7) - 0.5) * 0.06;
-        lie.x = mix(lie.x, min(lie.x, -0.25), smoothstep(0.07, 0.3, shoreAt) * smoothstep(0.0, 0.04, vWet.y));
-        // in blocks from its edge; that edge goes in soft clumps, a blade or two standing out of it
-        lie *= clamp(uSnowEdge / max(length(lie.yz), 1e-4), 0.25, 0.9) / uSnowEdge;
-        float inside = lie.x;
-        vec3 inward = vec3(lie.y, 0.0, lie.z);
-        float clumpy = (1.0 - smoothstep(0.15, 0.6, abs(inside))) * uSnowBreak;
-        if (clumpy > 0.0) {
-          vec3 big = tNoiseGrad(xz * 2.3 + 4.0);
-          vec3 small = tNoiseGrad(xz * 6.7);
-          inside += ((big.x - 0.5) * 0.34 + (small.x - 0.5) * 0.12 + (0.45 - groundRelief) * 0.012) * clumpy;
-          inward.xz += (big.yz * 0.78 + small.yz * 0.8) * clumpy;
-        }
+        // (a blade or two stands out of its edge)
+        float inside = snowLie.x + (covered ? 0.0 : (0.45 - groundRelief) * 0.012 * snowClumps);
+        vec3 inward = vec3(snowLie.y, 0.0, snowLie.z);
         // over the edge of a bank it hangs in thick caps, round below, no two of one length, shorter towards where it ends
         if (onBank > 0.5) {
           vec3 a = tNoiseGrad(xz * 1.25 + 5.0) * 2.0 - vec3(1.0, 0.0, 0.0);
@@ -62,7 +88,7 @@ export const GROUND_SNOW = `
           inside = mix(inside, hang, k) - 0.5 * soft * k * (1.0 - k);
           inward = mix(inward, vec3((a.yz * (a.x / la * 1.19) + b.yz * (b.x / lb * 1.45)) * uSnowCap.y * ends, 1.0).xzy, k);
         }
-        float px = max(length(fwidth(vWPos)) * 0.5, 1e-4);
+        float px = snowPx;
         float s = smoothstep(-px, px, inside);
         // its lip: a quarter round, flattening out over its width
         float t = 1.0 - clamp(inside / uSnowLip.x, 0.0, 1.0);

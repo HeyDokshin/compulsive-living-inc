@@ -126,7 +126,6 @@ export class CloudLayer {
   private steps = { value: 24 }
   private bakedCover = -1
   private slope = new Vector2()
-  private size = new Vector2()
   constructor(
     private uniforms: SceneUniforms,
     shared: SkyUniforms,
@@ -152,9 +151,19 @@ export class CloudLayer {
   }
   /**
    * The clouds' shadows for all that is lit, whatever the camera sees; and their picture, if any sky is in view:
-   * `row` — where the horizon stands in the picture (a share of its height), `crest` — where the world begins to roll.
+   * `size` — of the picture, in pixels, `row` — where the horizon stands in the picture (a share of its height), `crest` — where the world begins to roll.
    */
-  draw(renderer: WebGLRenderer, sun: Vector3, base: number, cover: number, steps: number, row: number, crest: { x: number; z: number }, bend: number): void {
+  draw(
+    renderer: WebGLRenderer,
+    size: { width: number; height: number },
+    sun: Vector3,
+    base: number,
+    cover: number,
+    steps: number,
+    row: number,
+    crest: { x: number; z: number },
+    bend: number,
+  ): void {
     const prev = renderer.getRenderTarget()
     this.cover.value = cover
     this.uniforms.cloud.uCloudBase.value = base
@@ -168,9 +177,8 @@ export class CloudLayer {
     }
     this.uniforms.cloud.uCloudField.value = this.tile.texture
     if (row < 1) {
-      renderer.getDrawingBufferSize(this.size)
-      const w = Math.ceil(this.size.x / 2)
-      const h = Math.ceil(this.size.y / 2)
+      const w = Math.ceil(size.width / 2)
+      const h = Math.ceil(size.height / 2)
       this.sky.setSize(w, h)
       const from = Math.min(h - 1, Math.max(0, Math.floor(row * h) - UNDER))
       this.sky.scissorTest = true

@@ -11,6 +11,7 @@ import type { OwnHead } from '../../../src/engine/render/ownHead'
 import { cast } from '../../helpers/cast'
 import { repoJson5 } from '../../helpers/content'
 import { linings, seat, skinsOf, tears, triangles, worst } from '../../helpers/necks'
+import { noPictures } from '../../helpers/models'
 
 /** Lifted by more over the collar (the file's units), a jaw shows its flat underside and the neck in it (looked at from behind, in `sad` and in walking). */
 const LIFT = 0.16
@@ -332,6 +333,7 @@ describe('one of two', () => {
     }
     inside.load = async (...of) => {
       const t = await load(...of)
+      t.pictures = noPictures()
       for (const [source, coat] of t.coats!) {
         const map = ((source as MeshStandardMaterial).map = new Texture())
         const { make } = coat
@@ -346,7 +348,7 @@ describe('one of two', () => {
       dye: () => {
         const texture = new Texture()
         made.push(texture)
-        return { texture, dispose: () => void gone.push(texture) }
+        return { texture, draw: () => {}, dispose: () => void gone.push(texture) }
       },
     } as Dyer
     const look: SkinnedLook = { head: 'player:sailor', dye: { palette: { t: '#335577' } } }

@@ -1,7 +1,8 @@
 /** The restored lighthouse shines from the sunset on, whenever the weather says it is. */
 import JSON5 from 'json5'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import lighthouse from '../../../src/plugins/lighthouse'
+import { beamLeft } from '../../../src/plugins/lighthouse/light'
 import { EVEN, ISLAND, sunlit, WINTER, type Sun } from '../../helpers/sunlit'
 import chapterData from '../../../content/lighthouse/lighthouse.chapters.json5?raw'
 import questData from '../../../content/lighthouse/lighthouse.quests.json5?raw'
@@ -58,4 +59,25 @@ it.each([
   expect(after.story().done).toContain(evening)
   expect(after.story().scenes).toContain('lighthouse:c4_end')
   expect(after.shines()).toBe(true)
+})
+
+describe('a beam over the camera', () => {
+  const east = { x: 1, y: 0, z: 0 }
+  const left = (x: number, y: number, z: number) => beamLeft(x, y, z, east, 22, 6)
+  it('is gone where the camera is in it, and whole well away from it', () => {
+    expect(left(11, 0, 0)).toBe(0)
+    expect(left(21, 2, 0)).toBe(0)
+    expect(left(11, 12, 0)).toBe(1)
+    expect(left(0, 12, 0)).toBe(1)
+  })
+  it('goes pale little by little as it comes nearer', () => {
+    const near = [12, 6, 4, 2, 1].map((z) => left(11, 0, z))
+    expect(near).toEqual([...near].sort((a, b) => b - a))
+    expect(near[2]).toBeGreaterThan(0)
+    expect(near[2]).toBeLessThan(1)
+  })
+  it('does not mind one behind the lamp, or beyond its end', () => {
+    expect(left(-9, 0, 0)).toBe(1)
+    expect(left(40, 0, 0)).toBe(1)
+  })
 })

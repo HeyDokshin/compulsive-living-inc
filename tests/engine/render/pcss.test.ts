@@ -1,6 +1,17 @@
-import { ShaderChunk } from 'three'
+import { ShaderChunk, ShaderLib } from 'three'
 import { describe, expect, it } from 'vitest'
-import { PCSS_MAX_TEXELS, penumbraScale, withPcss } from '../../../src/engine/render/pcss'
+import {
+  PCSS_FILTER,
+  PCSS_MAX_TEXELS,
+  PCSS_ROUGH_FILTER,
+  PCSS_ROUGH_SEARCH,
+  PCSS_SEARCH,
+  PCSS_STEP,
+  keepingLoops,
+  penumbraScale,
+  roughly,
+  withPcss,
+} from '../../../src/engine/render/pcss'
 
 describe('soft shadows (PCSS)', () => {
   const chunk = ShaderChunk.shadowmap_pars_fragment
@@ -36,6 +47,47 @@ describe('soft shadows (PCSS)', () => {
       const g = 1 - f
       expect((g ** 3 + (4 - 3 * f * f * (2 - f)) + (4 - 3 * g * g * (2 - g)) + f ** 3) / 6).toBeCloseTo(1, 9)
     }
+  })
+
+  it("keeps its loops where Metal's compiler breaks on them written out, and only there", () => {
+    const body = withPcss(chunk)!
+    expect(body).toContain('i < PCSS_COUNT( PCSS_SEARCH ); i ++')
+    expect(body).toContain('i < PCSS_COUNT( PCSS_FILTER ); i ++')
+    // a count the compiler does not know, or the plain number
+    expect(body).toMatch(
+      /#ifdef PCSS_LOOPS\s*#define PCSS_COUNT\( n \) int\( min\( float\( n \), shadowMapSize\.x \) \)\s*#else\s*#define PCSS_COUNT\( n \) n\s*#endif/,
+    )
+    const lambert = ShaderLib.lambert.fragmentShader
+    expect(keepingLoops(lambert)).toContain('#define PCSS_LOOPS\n#include <shadowmap_pars_fragment>')
+    expect(lambert).not.toContain('PCSS_LOOPS')
+  })
+
+  it('turns each sample on from the last by the golden angle, without a sine and a cosine for each', () => {
+    const body = withPcss(chunk)!
+    const [a, b, c, d] = body
+      .match(/mat2\( ([-\d.]+), ([-\d.]+), ([-\d.]+), ([-\d.]+) \)/)!
+      .slice(1)
+      .map(Number) as [number, number, number, number]
+    let [x, y] = [1, 0]
+    for (let i = 0; i < PCSS_FILTER; i++) {
+      expect(x).toBeCloseTo(Math.cos(i * PCSS_STEP), 6)
+      expect(y).toBeCloseTo(Math.sin(i * PCSS_STEP), 6)
+      ;[x, y] = [a * x + c * y, b * x + d * y] // (a mat2 is written by columns)
+    }
+    expect(body.match(/\b(?:cos|sin)\( pcssPhi \)/g)).toHaveLength(2)
+    expect(body).not.toMatch(/\b(?:cos|sin)\( a \)/)
+    // the filter begins its own round afresh
+    expect(body.indexOf('pcssDir = pcssFirst;', body.indexOf('pcssFar = 0.0'))).toBeGreaterThan(0)
+  })
+
+  it('takes fewer samples only where a material asks for it', () => {
+    expect(PCSS_ROUGH_SEARCH).toBeLessThan(PCSS_SEARCH)
+    expect(PCSS_ROUGH_FILTER).toBeLessThan(PCSS_FILTER)
+    const fragment = roughly(ShaderLib.lambert.fragmentShader)
+    // told before three puts its chunk in, once
+    expect(fragment.indexOf('#define PCSS_ROUGH')).toBeLessThan(fragment.indexOf('#include <shadowmap_pars_fragment>'))
+    expect(fragment.match(/#define PCSS_ROUGH/g)).toHaveLength(1)
+    expect(ShaderLib.lambert.fragmentShader).not.toContain('PCSS_ROUGH')
   })
 
   it('gives up on a chunk of another shape', () => {

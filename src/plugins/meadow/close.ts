@@ -152,6 +152,7 @@ export class CloseUp {
     let room = ROOM
     while (room < n) room *= 2
     const mesh = new T.InstancedMesh(k.geometry, k.material, room)
+    mesh.name = 'plants'
     mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3)
     // (it is always where the camera looks)
     mesh.frustumCulled = false

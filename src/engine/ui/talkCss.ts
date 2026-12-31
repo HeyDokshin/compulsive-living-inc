@@ -65,9 +65,8 @@ export const TALK_CSS = /* css */ `
 .cl-choices[data-many] { gap: 7px; }
 .cl-choices[data-many] .cl-btn { min-height: 42px; padding-top: 8px; padding-bottom: 8px; font-size: 16px; }
 @keyframes cl-answer { from { opacity: 0; transform: translateX(-14px) scale(.92); } }
-@media (max-width: 1080px) {
-  .cl-choices { left: 0; right: 0; bottom: calc(100% + var(--sh-out)); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: auto; max-width: none; }
-}
+/* (how much room there is counts in the interface's own pixels: scale.ts) */
+:where(:root[data-ui-over]) .cl-choices { left: 0; right: 0; bottom: calc(100% + var(--sh-out)); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: auto; max-width: none; }
 @media (max-width: 560px) {
   .cl-dialogue, [data-align='bottom'] > .cl-sheet .cl-dialogue { font-size: 17px; line-height: 1.42; }
   .cl-dialogue { padding: 32px 24px 24px; }

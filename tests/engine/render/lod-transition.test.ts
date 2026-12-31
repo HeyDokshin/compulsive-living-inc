@@ -191,6 +191,14 @@ describe('tree LOD transitions', () => {
     expect(scene.children).toHaveLength(made)
     batches.dispose()
   })
+  it('the single leaves are drawn before all else that is solid, so what they hide costs nothing', () => {
+    const { scene, batches, leaves, place } = crown()
+    place(0, 1)
+    const others = scene.children.filter((x) => x !== leaves())
+    expect(others.length).toBeGreaterThan(0)
+    for (const x of others) expect(leaves().renderOrder).toBeLessThan(x.renderOrder)
+    batches.dispose()
+  })
   it('a crown opening round someone keeps its single leaves in their one draw: only how far it is open is told to it', () => {
     const { batches, leaves, place } = crown()
     place(0, 1)

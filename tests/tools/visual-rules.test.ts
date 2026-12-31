@@ -71,7 +71,10 @@ const BUILDING: Limit = { triangles: 40_000, picture: 1024, memory: 14 }
 
 /** Files that hold a pack of still things (any other file is a character). Limits: docs/20-visual-rules.md. */
 const PACKS: Record<string, Limit> = {
-  'nature/trees': { triangles: 840_000, picture: 4096, memory: 200 },
+  // (its shapes in one file, its pictures in two sizes in two more: only one of them is ever read)
+  'nature/trees': { triangles: 840_000, picture: 0, memory: 30 },
+  'nature/trees_fine': { triangles: 0, picture: 4096, memory: 171 },
+  'nature/trees_small': { triangles: 0, picture: 2048, memory: 43 },
   'decor/furniture': FURNITURE,
   'decor/furniture_more': FURNITURE,
   'shop/market': FURNITURE,

@@ -17,6 +17,8 @@ export const createSnowShed = (): Float32Array => new Float32Array(SNOW_SHED_SPO
  * `seconds` later. False if that place is bare already (nothing came down). `ago`: it came off that long ago.
  */
 export function shedSnow(spots: Float32Array, x: number, z: number, radius: number, now: number, seconds: number, ago = 0): boolean {
+  // (nothing stands within such a one, and the shader takes it for the end of them)
+  if (!(radius > 0)) return false
   let to = 0
   let oldest = Infinity
   for (let o = 0; o < spots.length; o += 4) {

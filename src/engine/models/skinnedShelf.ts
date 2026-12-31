@@ -1,6 +1,7 @@
 /** What is loaded once for everyone who shows it and is heavy to keep: freed some time after the last of them. */
 
-interface Kept<T> {
+/** One thing of a shelf; whoever has taken it gives this back. */
+export interface Kept<T> {
   readonly key: string
   readonly coming: Promise<T | null>
   /** Null: still on its way, or it could not be had. */
@@ -21,17 +22,19 @@ export class Shelf<T> {
 
   constructor(private readonly free: (thing: T) => void) {}
 
-  /** The thing of this name, loaded if it isn't here. One that can't be had is asked for again only after `tidy` has forgotten it. */
-  take(key: string, load: () => Promise<T | null>): Promise<T | null> {
-    let k = this.find(key)
+  /**
+   * The thing of this name, loaded if it isn't here. One that turned out not to be readable (null) is asked for again only
+   * after `tidy` or `forgetMissing` has forgotten it; one whose load failed (rejected), by the next who takes it.
+   */
+  take(key: string, load: () => Promise<T | null>): Kept<T> {
+    let k = this.kept.find((one) => one.key === key)
     if (!k) this.kept.push((k = this.bring(key, load)))
     k.users++
-    return k.coming
+    return k
   }
 
-  giveBack(key: string): void {
-    const k = this.find(key)
-    if (!k || k.users === 0) return
+  giveBack(k: Kept<T>): void {
+    if (k.users === 0) return
     k.users--
     k.idle = 0
   }
@@ -60,18 +63,26 @@ export class Shelf<T> {
     for (const { thing } of this.kept.splice(0)) if (thing) this.free(thing)
   }
 
-  private find(key: string): Kept<T> | undefined {
-    return this.kept.find((k) => k.key === key)
+  /** Done when all that was asked for so far has come (or could not). */
+  async settled(): Promise<void> {
+    await Promise.all(this.kept.map((k) => k.coming))
   }
 
   private bring(key: string, load: () => Promise<T | null>): Kept<T> {
-    const coming = load().then((thing) => {
-      k.came = true
-      if (this.kept.includes(k)) return (k.thing = thing)
-      // (cleared meanwhile: this one is nobody's to free later)
-      if (thing) this.free(thing)
-      return null
-    })
+    const coming = load().then(
+      (thing) => {
+        k.came = true
+        if (this.kept.includes(k)) return (k.thing = thing)
+        // (cleared meanwhile: this one is nobody's to free later)
+        if (thing) this.free(thing)
+        return null
+      },
+      () => {
+        const at = this.kept.indexOf(k)
+        if (at >= 0) this.kept.splice(at, 1)
+        return null
+      },
+    )
     const k: Kept<T> = { key, coming, thing: null, came: false, users: 0, idle: 0 }
     return k
   }

@@ -43,6 +43,8 @@
     },
     {
       id: 'lighthouse:f3', order: 3, title: 'lh.f3', need: 2,
+      start: 'lighthouse:f3_start',
+      reward: { bells: 10000, items: [{ item: 'crafting:card_stone_lantern', count: 1 }] },
       steps: [
         { path: 'exploration', metric: 'finds', count: 9, text: 'lh.fs.finds' },
         { path: 'friendship', metric: 'friends', count: 6, text: 'lh.fs.friends' },

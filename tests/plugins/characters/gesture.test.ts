@@ -6,6 +6,7 @@ import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { LAYS } from '../../../src/engine/models/skinnedTypes'
+import { noPictures } from '../../helpers/models'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { EntityRenderer } from '../../../src/engine/render/EntityRenderer'
@@ -43,7 +44,7 @@ async function stage() {
       const none = { lays: Object.fromEntries(LAYS.map((name) => [name, []])), soft: [], idleRise: 0 }
       const steps = { stride: 1, contact: [[1], [1]], rise: 0 }
       const paces = { walkPace: 1, runPace: 1.8, walkSteps: steps, runSteps: steps }
-      return Promise.resolve({ ...none, ...paces, scene, clips, scale: 1, sole: 0, roles: {}, hits: {}, grip: new Quaternion() })
+      return Promise.resolve({ ...none, ...paces, pictures: noPictures(), scene, clips, scale: 1, sole: 0, roles: {}, hits: {}, grip: new Quaternion() })
     },
   })
   const entities = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)

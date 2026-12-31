@@ -14,6 +14,11 @@ export interface GuestDef extends RegistryEntry {
   /** Text keys: what they bring (as in “I send …”), and their answer. */
   brings: string
   say: string
+  /** What they say to Efim on that night, giving it to him, and what he answers, if it is something of his own. */
+  gives?: string
+  thanks?: string
+  /** They have a word with Efim before the others: what they keep is his. */
+  first?: boolean
 }
 
 declare module '@sdk' {
@@ -27,11 +32,13 @@ const LETTERS = ['lh.g.letter.1', 'lh.g.letter.2', 'lh.g.letter.3']
 
 interface Deps {
   /** Hearts from which a neighbour counts as a close friend. */
-  hearts: number
+  hearts(): number
   guests(): Readonly<Guests>
   put(id: string, how: Guests[string]): void
   /** Is it time to call them: the quest is the one to do now, or done (the others may still be asked)? */
   calling(): boolean
+  /** The night has been. */
+  been(): boolean
   /** Look whether the quest is met now. */
   settle(): void
 }
@@ -43,7 +50,18 @@ export function loadGuests(raw: unknown): Guests {
 }
 
 export function setupGuests(api: PluginApi, d: Deps) {
-  const defs = api.createRegistry<GuestDef>('lighthouse:guests', z.looseObject({ id: z.string(), villager: z.string(), brings: z.string(), say: z.string() }))
+  const defs = api.createRegistry<GuestDef>(
+    'lighthouse:guests',
+    z.looseObject({
+      id: z.string(),
+      villager: z.string(),
+      brings: z.string(),
+      say: z.string(),
+      gives: z.string().optional(),
+      thanks: z.string().optional(),
+      first: z.boolean().optional(),
+    }),
+  )
   const bond = () => api.services.find('villagers:bond')
   const guestOf = (id: string) => defs.all().find((g) => g.villager === id)
 
@@ -70,8 +88,10 @@ export function setupGuests(api: PluginApi, d: Deps) {
   api.hooks.tap('villagers:choices', (list, { id }) =>
     d.calling() && d.guests()[id] !== 'comes' ? [...list, [`🗼 ${t('lh.invite')}`, () => invite(id)]] : list,
   )
-  // those who come speak of it now and then (content/lighthouse/villagers.lines.json5)
-  api.hooks.tap('villagers:flags', (flags, { id }) => (d.guests()[id] === 'comes' ? [...flags, 'lighthouse:comes'] : flags))
+  // those who come speak of it now and then, before it and after (content/lighthouse/villagers.lines.json5)
+  api.hooks.tap('villagers:flags', (flags, { id }) => (d.guests()[id] === 'comes' ? [...flags, d.been() ? 'lighthouse:was' : 'lighthouse:comes'] : flags))
+  // …and do not move away before it
+  api.hooks.tap('villagers:mayLeave', (may, { id }) => may && (d.been() || d.guests()[id] !== 'comes'))
 
   /** Close friends who live elsewhere now, and have not written yet, do. */
   const write = () => {
@@ -80,7 +100,7 @@ export function setupGuests(api: PluginApi, d: Deps) {
     if (!mail || !b) return
     for (const { id, hearts } of b.away()) {
       const name = b.def(id)?.name
-      if (!name || hearts < d.hearts || d.guests()[id]) continue
+      if (!name || hearts < d.hearts() || d.guests()[id]) continue
       const nth = Object.values(d.guests()).filter((how) => how === 'writes').length
       const brings = t(guestOf(id)?.brings ?? 'lh.g.any.brings')
       mail.send({ from: name, fromId: id, text: t(LETTERS[nth % LETTERS.length]!, { player: api.session.player || t('друг'), brings }) })

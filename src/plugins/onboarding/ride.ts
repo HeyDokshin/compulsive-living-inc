@@ -187,14 +187,16 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
       const p = player()
       const osya = actor('osya')
       if (r.phase === 'ride') {
+        // (it lies where it is while nobody can see it: the veil is still closed, the title is up)
+        const sails = !api.ui.modalOpen.value
         r.prevT = r.t
-        r.t = Math.min(cfg.rideSeconds, r.t + dt)
+        if (sails) r.t = Math.min(cfg.rideSeconds, r.t + dt)
         const u = r.t / cfg.rideSeconds
         boatAt(r.ride, u, pose)
         carry(p, pose, cfg.boat.bowSeat, cfg.hips.player, r.level)
         carryOsya(osya, pose, r.level)
         if (p?.biped) p.biped.speed = 0
-        aboard(p, u, dt)
+        if (sails) aboard(p, u, dt)
         const showTitle = u >= cfg.titleFrom && u < cfg.titleTo
         if (showTitle !== (title.value !== null)) title.value = showTitle ? api.session.name || tr('Остров') : null
         if (r.t >= cfg.rideSeconds) docked()
