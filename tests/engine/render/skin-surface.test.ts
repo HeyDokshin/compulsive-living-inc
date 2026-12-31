@@ -42,6 +42,17 @@ describe("a skinned character's surface", () => {
     mat.dispose()
   })
 
+  it('draws the eyes, the lids and the mouth by how much of the place is not metal: a lid does not close over glasses', () => {
+    const { mat, shader } = compile(new MeshStandardMaterial())
+    // (`kindB.z` is the weight of metal; all of the face is drawn inside the one condition)
+    const [, when = '', drawn = ''] = shader.fragmentShader.match(/if \(([^)]*)\) \{([^}]*skinMouth\(vBindAt[^}]*)\}/) ?? []
+    expect(when).toMatch(/kindB\.z < 0\.\d/)
+    expect(drawn.match(/skinEye\(/g)).toHaveLength(2)
+    const calls = (s: string) => s.match(/(?<!void )skin(Eye|Mouth)\(vBindAt/g)?.length
+    expect(calls(shader.fragmentShader)).toBe(calls(drawn))
+    mat.dispose()
+  })
+
   it('presses the head into the collar on the bone it turns on, for the one seen from its own eyes', () => {
     const { mat, shader } = compile(new MeshStandardMaterial())
     expect((shader.uniforms.uNeck!.value as { w: number }).w).toBe(0) // (everyone else keeps it)
