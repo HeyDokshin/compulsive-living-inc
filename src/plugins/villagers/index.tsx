@@ -15,7 +15,6 @@ import { noTourists } from './tourism'
 import { setupOffice } from './office'
 import { setupTourists } from './tourists'
 import { setupBodies } from './bodies'
-import { bringUpToDate } from './dress'
 import { setupBond } from './bond'
 import { registerCommands } from './commands'
 import { Config } from './config'
@@ -148,9 +147,8 @@ export default definePlugin({
       of: 'villagerHome',
       named: true,
     })
-    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, canWear, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody } = setupBodies(
-      api,
-      {
+    const { door, site, placeHome, drawHome, growHome, wornBy, dressOf, canWear, applyOutfit, settle, wakeUp, moodDefOf, wearMood, modelOf, spawnBody } =
+      setupBodies(api, {
         cfg,
         defs,
         outfits,
@@ -159,8 +157,7 @@ export default definePlugin({
         homes,
         resident,
         npcOf,
-      },
-    )
+      })
     // each fidgets as their character does, whoever they are here: a neighbour or a tourist
     api.events.on('entity:spawned', ({ entity: e }) => {
       const who = e.villager ?? e.tourist
@@ -295,7 +292,7 @@ export default definePlugin({
         const home = homeOf(id) ?? placeHome(v, !!state.value.residents[id]!.tent)
         const npc = npcOf(id)
         if (home && !npc) spawnBody(v, home)
-        else if (npc && bringUpToDate(npc, v, dressOf(v, wornBy(id)))) api.render.views.refresh(npc)
+        else if (npc) settle(npc, v)
       }
       brains.clear()
     })
@@ -335,9 +332,7 @@ export default definePlugin({
       morningPost()
       const living = Object.entries(st.residents)
       if (state.value.nextArrival >= 0 && dayIndex >= state.value.nextArrival) {
-        const all = nextOnes()
-        const skinned = all.filter((v) => v.skin)
-        const from = skinned.length ? skinned : all
+        const from = nextOnes()
         const v = from[Math.floor(api.random() * from.length)]
         if (v) moveIn(v)
         // (moving in and out replace the state: write to the one that is there now)

@@ -5,31 +5,19 @@ import { readSkin } from '../../tools/models/skin_glb.mjs'
 import { repoJson5, repoPath } from '../helpers/content'
 import { NEIGHBOURS, ROWS, STEP, castRow } from '../../tools/castRows.mjs'
 
-const bruno = { id: 'events:bruno', head: 'events:head_badger', parts: { tail: 'events:tail_tuft' }, colors: { s: '#5a5a64' } }
-const pip = { id: 'events:pip', head: 'events:head_penguin', colors: { s: '#3a3a48' } }
-const ids = (row: ReturnType<typeof castRow>) => row.figures.map((f) => f.id)
-
 describe('a row of characters', () => {
-  it('stands between the two neighbours, in skinned bodies', () => {
-    const { figures, missing } = castRow(['events:bruno'], new Set([...NEIGHBOURS, 'events:bruno']), [bruno])
-    expect(figures).toEqual([
-      { id: 'villagers:bublik', skin: 'villagers:bublik' },
-      { id: 'events:bruno', skin: 'events:bruno' },
-      { id: 'villagers:pugovka', skin: 'villagers:pugovka' },
-    ])
-    expect(missing).toEqual([])
+  it('stands between the two neighbours', () => {
+    expect(castRow(['events:bruno'], new Set([...NEIGHBOURS, 'events:bruno']))).toEqual({
+      figures: ['villagers:bublik', 'events:bruno', 'villagers:pugovka'],
+      missing: [],
+    })
   })
 
-  it('shows Bruno made of voxels where the build has no other', () => {
-    const { figures, missing } = castRow(['events:bruno'], new Set(NEIGHBOURS), [bruno])
-    expect(figures[1]).toEqual({ id: 'events:bruno', palette: { s: '#5a5a64' }, parts: { tail: 'events:tail_tuft', head: 'events:head_badger' } })
-    expect(missing).toEqual([])
-  })
-
-  it('leaves out, and names, whoever has no body yet', () => {
-    const row = castRow(['events:pip', 'events:bruno', 'museum:mira'], new Set([...NEIGHBOURS, 'events:bruno']), [bruno, pip])
-    expect(ids(row)).toEqual(['villagers:bublik', 'events:bruno', 'villagers:pugovka'])
-    expect(row.missing).toEqual(['events:pip', 'museum:mira'])
+  it('leaves out, and names, whoever has no model yet', () => {
+    expect(castRow(['events:pip', 'events:bruno', 'museum:mira'], new Set([...NEIGHBOURS, 'events:bruno']))).toEqual({
+      figures: ['villagers:bublik', 'events:bruno', 'villagers:pugovka'],
+      missing: ['events:pip', 'museum:mira'],
+    })
   })
 
   it('leaves room between any two of them, horns and ears too', () => {

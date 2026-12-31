@@ -33,10 +33,10 @@ export function homeSeed(worldSeed: number, id: string): number {
 
 /**
  * A new island's first neighbours: the same for the same island (a seeded shuffle), those who come first
- * (`first`) and those with a skinned model before the rest. With `keepGuest`, one place stays for a
- * neighbour without a story when the rest would all be those who come first.
+ * (`first`) before the rest. With `keepGuest`, one place stays for a neighbour without a story when the rest
+ * would all be those who come first.
  */
-export function firstNeighbours<V extends { id: string; skin?: string }>(
+export function firstNeighbours<V extends { id: string }>(
   all: readonly V[],
   worldSeed: number,
   first: readonly string[],
@@ -49,8 +49,8 @@ export function firstNeighbours<V extends { id: string; skin?: string }>(
     const j = Math.floor(rand() * (i + 1))
     ;[pool[i], pool[j]] = [pool[j]!, pool[i]!]
   }
-  // (stable sorts: otherwise the shuffled order stays)
-  const ranked = pool.sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id))).sort((a, b) => Number(!!b.skin) - Number(!!a.skin))
+  // (a stable sort: otherwise the shuffled order stays)
+  const ranked = pool.sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id)))
   const starters = ranked.slice(0, count)
   if (keepGuest && starters.length > 1 && starters.every((v) => first.includes(v.id))) {
     const guest = ranked.find((v) => !first.includes(v.id))

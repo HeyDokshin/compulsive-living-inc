@@ -127,8 +127,7 @@ export const Config = z.object({
   frontRows: z.number().int().min(1).max(4).default(2).meta({ label: 'front rows', step: 1 }),
   /** Keep this far from other big buildings (cells). */
   clearance: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
-  keeperScale: z.number().min(0.3).max(3).default(1.2).meta({ label: 'keeper scale', step: 0.05 }),
-  /** Тоша's skinned model (without one she is her voxel rig, of the size above), the pace its walk is made for, seconds between nods. */
+  /** Тоша's model, the pace its walk is made for, seconds between nods. */
   keeperSkin: z.string().default('shop:tosha'),
   keeperPace: z.number().min(0.3).max(8).default(2.4).meta({ label: 'keeper pace', step: 0.1 }),
   keeperNods: z.number().min(0.5).max(20).default(2.6).meta({ label: 'nods every (s)', step: 0.1 }),
@@ -382,9 +381,7 @@ export default definePlugin({
     })
 
     const look = {
-      ref: 'shop:keeper',
-      skin: cfg.keeperSkin,
-      rigScale: cfg.keeperScale,
+      ref: cfg.keeperSkin,
       pace: cfg.keeperPace,
       nodEvery: cfg.keeperNods,
       habits: cfg.keeperHabits,

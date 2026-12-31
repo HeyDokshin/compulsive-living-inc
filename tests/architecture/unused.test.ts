@@ -76,8 +76,13 @@ describe('models and materials', () => {
   for (const [, id] of all.matchAll(/['"`](#?[\w-]+:[\w./-]+)['"`]/g)) named.set(id!, (named.get(id!) ?? 0) + 1)
   const beginnings = [...new Set([...all.matchAll(/`([\w-]+:[\w./-]*)\$\{/g)].map((m) => m[1]!))]
 
-  /** Pieces of the hero put together on the rig, which nobody is any more: they go with the rest of the voxel cast. */
-  const leaving = ['core:chibi_head_spiky', 'core:chibi_head_fringe', 'workshops:gilet']
+  /** Pieces of people put together on the rig, which nobody is any more: they go with the rest of the voxel cast. */
+  const leaving = [
+    ...['onboarding:head_otter', 'onboarding:head_capybara', 'core:chibi_head_spiky', 'core:chibi_head_fringe'],
+    ...['turtleneck', 'vest', 'striped', 'knit'].map((top) => `wardrobe:top_${top}`),
+    ...['coat', 'cardigan', 'open_cardigan', 'apron', 'raincoat', 'overalls'].map((outer) => `wardrobe:outer_${outer}`),
+    ...['wardrobe:arm_coat', 'wardrobe:shoes_boots', 'wardrobe:shoes_oxford', 'wardrobe:shoes_wellies', 'wardrobe:shoes_ugg', 'workshops:gilet'],
+  ]
 
   it.each(['models', 'materials'])('each of the %s is used', (registry) => {
     const entries = content

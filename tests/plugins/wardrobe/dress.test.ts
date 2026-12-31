@@ -6,7 +6,7 @@ import { anyone, changeOf, finish, finishOf, slotDyed, wear, worn, type Model } 
 import { PAGES, sectionsOf } from '../../../src/plugins/wardrobe/options'
 import { bodyIn, LOOKS, MODELS, OPTIONS, THINGS } from './choices'
 
-const hero = { shape: 'rig', ref: 'core:chibi', skin: 'player:boy' } as unknown as Model
+const hero = { shape: 'skinned', ref: 'player:boy' } as unknown as Model
 const look = (id: string) => LOOKS.find((o) => o.id === `wardrobe:${id}`)!
 const thing = (id: string) => THINGS.find((o) => o.id === id)!
 const shirt = { color: 't', cloth: 't', own: '#8ab3dc' }
@@ -14,8 +14,8 @@ const shirt = { color: 't', cloth: 't', own: '#8ab3dc' }
 describe('dressing', () => {
   it('another body comes as it was made: no colour, cloth or thing of the one before', () => {
     const dressed = wear(hero, { palette: { h: '#ff0000' }, clothing: { t: { quality: 'mythical', color: '#00ff00' } }, wear: { hat: 'worn:beret' } })
-    expect(dressed).toMatchObject({ skin: 'player:boy', palette: { h: '#ff0000' }, wear: { hat: 'worn:beret' } })
-    expect(wear(dressed, changeOf(look('look_sunny')))).toEqual({ ...hero, skin: 'player:curly', palette: {}, clothing: {}, wear: {} })
+    expect(dressed).toMatchObject({ ref: 'player:boy', palette: { h: '#ff0000' }, wear: { hat: 'worn:beret' } })
+    expect(wear(dressed, changeOf(look('look_sunny')))).toEqual({ ...hero, ref: 'player:curly', palette: {}, clothing: {}, wear: {} })
     expect(hero.palette).toBeUndefined() // (the one given stays: it can be taken back)
   })
 
@@ -99,12 +99,12 @@ describe('somebody at random', () => {
     const seen = new Set<string>()
     for (let seed = 1; seed <= 300; seed++) {
       const now = wear({ ...hero, wear: { hat: 'worn:beret' } }, anyone(OPTIONS, bodyIn, chances(seed * 7919), 0.5))
-      const body = bodyIn(now.skin!)
-      expect(MODELS.get(now.skin!)?.skinned, now.skin).toBeDefined()
+      const body = bodyIn(now.ref!)
+      expect(MODELS.get(now.ref!)?.skinned, now.ref).toBeDefined()
       expect(Object.keys(now.palette!).sort()).toEqual(Object.keys(body.colors).sort())
-      for (const slot of Object.keys(now.wear!)) expect(body.slots, now.skin).toContain(slot)
+      for (const slot of Object.keys(now.wear!)) expect(body.slots, now.ref).toContain(slot)
       expect(now.wear).not.toMatchObject({ wrap: expect.anything(), neck: expect.anything() })
-      seen.add(now.skin!)
+      seen.add(now.ref!)
     }
     expect(seen.size).toBe(LOOKS.length)
   })

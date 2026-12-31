@@ -4,7 +4,7 @@ import { drawOnPlot } from '@shared/smallPlot'
 import type { VillagersConfig } from './config'
 import { homeSeed } from './arrivals'
 import { dayLook } from './day'
-import { dressOf as dressIn, modelIn, shadowOf } from './dress'
+import { bringUpToDate, dressOf as dressIn, modelIn, shadowOf } from './dress'
 import { houseOf } from './homes'
 import type { VillagerRegistries } from './registries'
 import type { Home, OutfitDef, Resident, VillagerDef } from './types'
@@ -97,10 +97,18 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     api.render.views.refresh(npc)
   }
 
+  /** A body from a save made when they looked, or were dressed, another way: as they are now. */
+  const settle = (npc: Entity, v: VillagerDef) => {
+    const dress = dressOf(v, wornBy(v.id))
+    const changed = bringUpToDate(npc, v, dress)
+    // (outfits no longer here had things to carry of their own)
+    if (npc.inventory && npc.inventory.slots.find((s) => s && s.id !== cfg.tool)?.id !== dress.prop) applyOutfit(npc, v, wornBy(v.id))
+    else if (changed) api.render.views.refresh(npc)
+  }
+
   /** Can they wear it over what they have on: is there a place for the scarf, or a model of theirs for the outfit? */
   const canWear = (v: VillagerDef, outfit: OutfitDef) => {
-    if (!v.skin) return !outfit.parts.wrap
-    if (!outfit.parts.wrap) return !!v.skins?.[outfit.id]
+    if (!outfit.wrap) return !!v.skins?.[outfit.id]
     const places = api.registry('models').get(v.skin)?.skinned?.attachment
     return !!v.scarf || !!places?.some((a) => a.slot === 'wrap' && !a.own)
   }
@@ -146,5 +154,5 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
       inventory: { slots: [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])], equipped: prop ? 1 : null },
     })
   }
-  return { door, site, placeHome, drawHome, growHome, wornBy, dressOf, canWear, applyOutfit, wakeUp, moodDefOf, wearMood, modelOf, spawnBody }
+  return { door, site, placeHome, drawHome, growHome, wornBy, dressOf, canWear, applyOutfit, settle, wakeUp, moodDefOf, wearMood, modelOf, spawnBody }
 }

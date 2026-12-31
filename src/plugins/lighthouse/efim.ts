@@ -27,10 +27,9 @@ const RINGS = `own:${'c30'.repeat(12)}` as const
 
 /** The model of the joiner who teaches in the workshop, in grey, navy and stripes, and a little shorter than he. */
 export const EFIM_LOOK = {
-  shape: 'rig',
-  ref: 'core:chibi',
-  scale: 0.95 / 12,
-  skin: 'workshops:lukyan',
+  shape: 'skinned',
+  ref: 'workshops:lukyan',
+  scale: 0.95,
   palette: { s: '#9b9b9c', S: '#e2dfd8', u: '#1c2c54', p: '#4a5262', o: '#2c2c34' },
   clothing: { t: { quality: 'patterned', color: '#2b3f66', pattern: RINGS } },
   size: [1, 1, 1],

@@ -5,9 +5,8 @@ import { BOAT } from '@shared/boat'
 const KeySchema = z.object({ at: z.number(), yaw: z.number(), pitch: z.number(), zoom: z.number().positive(), focus: z.number() })
 const CastSchema = z.object({
   name: z.string(),
-  /** A skinned body instead of the rig. */ skin: z.string().optional(),
-  head: z.string(),
-  colors: z.record(z.string(), z.string()),
+  /** The model they are drawn by. */
+  skin: z.string(),
 })
 
 export const Config = z.object({
@@ -120,12 +119,7 @@ export const Config = z.object({
   markerBob: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
   markerColor: z.string().default('#ff8fa8').meta({ color: true }),
   cast: z.object({ osya: CastSchema }).default({
-    osya: {
-      name: 'Ося',
-      skin: 'onboarding:osya',
-      head: 'onboarding:head_otter',
-      colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' },
-    },
+    osya: { name: 'Ося', skin: 'onboarding:osya' },
   }),
 })
 export type OnboardingConfig = z.infer<typeof Config>

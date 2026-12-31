@@ -76,7 +76,7 @@ describe('Mira at the desk of the museum', () => {
     const a = g.interiors.area(HALL_ID)
     const { curator } = hallPlan(HALL_ID)
     expect(miras(g)[0]!.transform).toMatchObject({ x: a.x + curator!.x, z: a.z + curator!.z + HallConfig.parse({}).curator.ahead })
-    expect(miras(g)[0]!.model!.skin).toBe('museum:mira')
+    expect(miras(g)[0]!.model!.ref).toBe('museum:mira')
     // the other halls have no desk
     goInto(g, FISH_HALL)
     wait(g, 0.2)
@@ -230,7 +230,7 @@ describe('Mira at the desk of the museum', () => {
     desk.choose('Подарить находку')
     expect(desk.page().name).toBe('Мира, смотрительница')
     expect(portrait.mock.lastCall![0]).toEqual(miras(g)[0]!.model)
-    expect(miras(g)[0]!.model!.palette).toMatchObject({ s: '#8a5a3a', t: '#3f6b57' })
+    expect(miras(g)[0]!.model).toMatchObject({ shape: 'skinned', ref: 'museum:mira' })
   })
 })
 

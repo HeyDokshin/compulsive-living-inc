@@ -216,7 +216,12 @@ export class EntityRenderer {
   private readonly waiting = new Group()
 
   private batched(spec: ModelSpec): boolean {
-    return spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
+    return (
+      spec.instanced === true &&
+      (spec.shape === 'voxel' || spec.shape === 'rig') &&
+      spec.ref !== undefined &&
+      !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
+    )
   }
 
   render(ctx: TickContext): void {
@@ -514,8 +519,9 @@ export class EntityRenderer {
 
   create(spec: ModelSpec, turned?: readonly string[]): Object3D {
     if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true, turned })
-    if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
-      return this.library.skinned.create(spec.skin, {
+    // (till its file is there, or for good if there is none, a character is an empty view over its soft shadow)
+    if (spec.shape === 'skinned') {
+      return this.library.skinned.create(spec.ref ?? '', {
         dye: spec,
         ...ownBuild(spec),
         part: (slot) => {

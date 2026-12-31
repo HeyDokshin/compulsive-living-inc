@@ -15,8 +15,8 @@ afterEach(() => void vi.useRealTimers())
 /** A pattern the player drew. */
 const OWN = encodePattern(Array.from({ length: PATTERN_GRID ** 2 }, (_, i) => i % 3 === 0))
 
-async function atelier(isNew: boolean, model: object = { skin: 'player:boy' }) {
-  const me = { player: {}, model: { shape: 'rig', ref: 'core:chibi', ...model } } as unknown as Entity
+async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }) {
+  const me = { player: {}, model: { shape: 'skinned', ...model } } as unknown as Entity
   const page = openPage()
   const finish = vi.fn()
   const turned: number[] = []
@@ -57,14 +57,14 @@ async function atelier(isNew: boolean, model: object = { skin: 'player:boy' }) {
 }
 
 it('the bodies are the first page; another one can be had, and the one before again with all it had', async () => {
-  const w = await atelier(false, { skin: 'player:boy', palette: { h: '#8fd3c0' }, wear: { hat: 'worn:beret' } })
+  const w = await atelier(false, { ref: 'player:boy', palette: { h: '#8fd3c0' }, wear: { hat: 'worn:beret' } })
   expect(w.taken()).toEqual(['Путник'])
   await w.press('Садовница')
   expect(w.taken()).toEqual(['Садовница'])
-  expect(w.me.model).toMatchObject({ skin: 'player:curly', palette: {}, wear: {} })
+  expect(w.me.model).toMatchObject({ ref: 'player:curly', palette: {}, wear: {} })
   expect(w.can()).toContain('Отменить')
   await w.key('KeyZ')
-  expect(w.me.model).toMatchObject({ skin: 'player:boy', palette: { h: '#8fd3c0' }, wear: { hat: 'worn:beret' } })
+  expect(w.me.model).toMatchObject({ ref: 'player:boy', palette: { h: '#8fd3c0' }, wear: { hat: 'worn:beret' } })
   expect(w.can()).not.toContain('Отменить')
 })
 
@@ -86,7 +86,7 @@ it('a garment of another colour, woven another way, with a pattern of one’s ow
   expect(w.sees('Верх')).toBe(false) // (he has no coat)
   await w.press('Обувь')
   await w.press('#c8504a')
-  expect(w.me.model).toMatchObject({ skin: 'player:boy', palette: { o: '#c8504a' }, clothing: {} })
+  expect(w.me.model).toMatchObject({ ref: 'player:boy', palette: { o: '#c8504a' }, clothing: {} })
   await w.press('Рубчик')
   await w.press('Узор')
   await w.press('Мой узор')
@@ -114,7 +114,7 @@ it('things are put on by pictures, then coloured; only where the body has a plac
   await w.press('Косынка красильщицы')
   await w.press('Тёплый шарф')
   expect(w.me.model!.wear).toEqual({ hat: 'worn:beret', wrap: 'wardrobe:neck_scarf_cozy' })
-  const curly = await atelier(false, { skin: 'player:curly' })
+  const curly = await atelier(false, { ref: 'player:curly' })
   await curly.press('Вещи')
   expect(curly.sees('На шее')).toBe(false) // (a scarf of her own)
 })
@@ -126,7 +126,7 @@ it('turns, dresses at random, and is done only where a character is being made',
   await made.key('PageDown')
   expect(made.turned).toEqual([-1, 1])
   await made.key('KeyR')
-  expect(made.me.model!.skin).toBe('player:curly')
+  expect(made.me.model!.ref).toBe('player:curly')
   await made.key('Pad9')
   expect(made.finish).toHaveBeenCalledTimes(1)
   expect((await atelier(false)).can()).toEqual(['Повернуть', 'Случайно'])

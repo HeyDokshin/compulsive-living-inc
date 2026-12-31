@@ -30,7 +30,7 @@ import characters from '../../src/plugins/characters/index'
 import { makeKeeper, type KeeperLook } from '../../src/shared/keeper'
 import { fakeGame } from '../helpers/fakeApi'
 
-const LOOK: KeeperLook = { ref: 't:cat', skin: 't:cat', rigScale: 1, pace: 2, nodEvery: 1 }
+const LOOK: KeeperLook = { ref: 't:cat', pace: 2, nodEvery: 1 }
 const SIDE = 0.41
 const none = () => undefined
 
@@ -61,7 +61,7 @@ async function stage() {
   const renderer = new EntityRenderer(library.uniforms, scene, entities, library, { get: () => 0, height: 8, surfaceY: () => 0 } as never)
   const cat = entities.world.add({
     transform: { x: 3, y: 0, z: 0, rotY: 0 },
-    model: { shape: 'rig', ref: 't:cat', skin: 't:cat', size: [1, 1, 1] },
+    model: { shape: 'skinned', ref: 't:cat', size: [1, 1, 1] },
     biped: { speed: 0 },
     blobShadow: { radius: SIDE, opacity: 0.3 },
   } as never) as never as { view: Group; biped: object }

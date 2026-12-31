@@ -120,7 +120,7 @@ describe('Efim', () => {
       vi.spyOn(pose, 'habits').mockImplementation((e, h) => void ('lightkeeper' in e && (habits = h)))
     })
     const [e] = efims(g)
-    expect(e!.model).toMatchObject({ skin: 'workshops:lukyan', scale: 0.95 / 12 })
+    expect(e!.model).toMatchObject({ shape: 'skinned', ref: 'workshops:lukyan', scale: 0.95 })
     expect(habits).toMatchObject({ tempo: 0.8 })
   })
   it('has a word for the player, and is none of the neighbours', async () => {

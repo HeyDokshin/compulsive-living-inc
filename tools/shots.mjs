@@ -656,15 +656,12 @@ try {
 
   /** A row of characters across the picture, facing the camera (tools/castRows.mjs). */
   async function snapCast(name, { cast, hour, month, yaw, weather = 'clear', lamp = false }) {
-    const known = await page.evaluate(() => ({
-      skins: [...globalThis.game.models.all()].filter((m) => m.skinned).map((m) => m.id),
-      guests: [...globalThis.game.registries.get('events:guests').all()].map(({ id, head, parts, colors }) => ({ id, head, parts, colors })),
-    }))
-    const { figures, missing } = castRow(cast, new Set(known.skins), known.guests)
-    if (missing.length) console.warn(`[shots] ${name}: no skinned body yet, left out: ${missing.join(', ')}`)
+    const known = await page.evaluate(() => [...globalThis.game.models.all()].filter((m) => m.skinned).map((m) => m.id))
+    const { figures, missing } = castRow(cast, new Set(known))
+    if (missing.length) console.warn(`[shots] ${name}: no model yet, left out: ${missing.join(', ')}`)
     if (missing.length === cast.length) return
     if (spots.lawn.taken) console.warn(`[shots] ${name}: no clear lawn on this island: ${spots.lawn.taken} cells round the row are not level grass`)
-    console.log(`[shots] capturing ${name}: ${figures.map((f) => (f.skin ? f.id : `${f.id} (voxels)`)).join(' ')}`)
+    console.log(`[shots] capturing ${name}: ${figures.join(' ')}`)
     // (24 blocks are as high as the picture at zoom 1; a lamp takes a place at the end of the row)
     const zoom = Math.min(9, (24 * (opts.width / opts.height)) / ((figures.length - 1 + (lamp ? 1 : 0)) * STEP + 1.4))
     // nothing in front of them: no fair on the plaza beside them (its guest would stand in the row, its lamps light it: the
@@ -693,13 +690,13 @@ try {
         // (snow is as thick on them as it gets, without the wait; an older build has none)
         const { worn } = g.renderer.entityRenderer
         if (worn) worn.pace = { ...worn.pace, snowOn: 5 }
-        globalThis.__row = figures.map(({ id, ...look }, i) =>
+        globalThis.__row = figures.map((id, i) =>
           g.entities.spawn({
             name: id,
             transform: place(i * step - end),
-            model: { shape: 'rig', ref: 'core:chibi', ...look, ...model },
+            model: { shape: 'skinned', ref: id, ...model },
             biped: { speed: 0 },
-            blobShadow: { radius: g.models.get(look.skin)?.skinned.wide?.side ?? 0.34, opacity: 0.3 },
+            blobShadow: { radius: g.models.get(id)?.skinned.wide?.side ?? 0.34, opacity: 0.3 },
           }),
         )
         if (lamp)
@@ -1140,7 +1137,7 @@ try {
           g.entities.spawn({
             name: opt.name,
             transform: { x, y, z: pz, rotY: 0 },
-            model: { shape: 'rig', ref: 'core:chibi', skin: opt.skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+            model: { shape: 'skinned', ref: opt.skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
             biped: { speed: 0 },
             blobShadow: { radius: 0.38, opacity: 0.34 },
           }),

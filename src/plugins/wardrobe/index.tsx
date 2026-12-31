@@ -6,7 +6,7 @@
  *
  * Choices come from the `wardrobe:options` registry (content/wardrobe/wardrobe.options.json5), so
  * packs can add bodies, colours and things to wear. The look lives in the player's `model` component
- * (`skin`, `palette`, `clothing`, `wear`), so it is saved with the island automatically.
+ * (`ref`, `palette`, `clothing`, `wear`), so it is saved with the island automatically.
  */
 import { definePlugin, registerStrings, signal, t, z, type CameraShot } from '@sdk'
 import english from './atelier.en.json'

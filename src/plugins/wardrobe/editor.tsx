@@ -115,7 +115,7 @@ export function Editor({ api, creating, turn, near, things, finish }: EditorProp
   ])
   if (!me?.model) return <p>{t('Персонаж не найден.')}</p>
   const now = me.model
-  const body = bodyOf(models.get(now.skin ?? ''))
+  const body = bodyOf(models.get(now.ref ?? ''))
 
   const { together } = PAGES.find((p) => p.id === page)!
   const sections = sectionsOf(page, body)

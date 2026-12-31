@@ -149,7 +149,7 @@ export interface RenderApi {
        */
       expect(models: ReadonlyArray<NonNullable<Entity['model']>>): void
       /**
-       * A character that is an object of a room and no entity (from `models.rig` with a `skin`) stands there from now on: in
+       * A character that is an object of a room and no entity (from `models.character`) stands there from now on: in
        * the scene, or in a group that is not moved. Each frame it gets what an entity's character gets: its moves are
        * played (don't call `update`), its feet are on the ground, it has fur as near as it is, a shade under it (`shade`:
        * the round one), and other graphics give it its other file while the body it had stands in. So ask

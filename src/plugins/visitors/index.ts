@@ -49,11 +49,8 @@ declare module '@sdk' {
 
 const PersonSchema = z.object({
   name: z.string(),
-  /** A skinned body, or a voxel rig with this head and these colours. */
-  skin: z.string().optional(),
-  ref: z.string().default('core:chibi'),
-  head: z.string().optional(),
-  colors: z.record(z.string(), z.string()).default({}),
+  /** The model they are drawn by. */
+  skin: z.string(),
   /** What they do more or less than others with nothing to do. */
   habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
 })
@@ -92,27 +89,18 @@ export const Config = z.object({
     kapa: {
       name: 'Капа',
       skin: 'onboarding:kapa',
-      ref: 'core:chibi',
-      head: 'onboarding:head_capybara',
-      colors: { s: '#a8784e', S: '#bf8f63', t: '#9fd18a', p: '#c8875a', o: '#6e4630' },
       // nothing hurries her: she looks at the sky and yawns
       habits: { tempo: 0.7, moves: { skyward: 1.8, yawn: 2, rock: 0.5, brush: 0.6 } },
     },
     osya: {
       name: 'Ося',
       skin: 'onboarding:osya',
-      ref: 'core:chibi',
-      head: 'onboarding:head_otter',
-      colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' },
       // one who rows: reads the weather, eases the shoulders and stands as on a boat
       habits: { moves: { skyward: 2, roll: 2, rock: 1.8, yawn: 0.5, brush: 0.4, scratch: 0.4 } },
     },
     mira: {
       name: 'Мира',
       skin: 'museum:mira',
-      ref: 'core:chibi',
-      head: 'villagers:head_bear',
-      colors: { s: '#8a5a3a', S: '#d9b48c', t: '#3f6b57', p: '#4a3a30', o: '#3a2a22' },
       // big and unhurried: she looks about her hall, and dusts herself off as she does her finds
       habits: { tempo: 0.8, moves: { peer: 1.6, brush: 1.8, rock: 0.5 } },
     },
@@ -183,11 +171,8 @@ export default definePlugin({
       const p = cfg.people[id]
       if (!p) return undefined
       return {
-        shape: 'rig',
-        ref: p.ref,
-        palette: p.colors,
-        ...(p.head ? { parts: { head: p.head } } : {}),
-        ...(p.skin ? { skin: p.skin } : {}),
+        shape: 'skinned',
+        ref: p.skin,
         size: [1, 1, 1],
         color: '#fff',
         anchor: 'bottom',

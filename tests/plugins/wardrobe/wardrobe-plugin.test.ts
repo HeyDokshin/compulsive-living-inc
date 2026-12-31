@@ -49,7 +49,7 @@ function withWardrobe() {
   })
   g.load(wardrobe)
   const me = g.player(1)
-  me.model = { shape: 'rig', ref: 'core:chibi' } as never
+  me.model = { shape: 'skinned', ref: 'player:boy' } as never
   const play = (seconds: number) => {
     for (const s of systems) if (s.id === 'studioDoor') s.run({ dt: seconds, time: 0 })
   }

@@ -326,8 +326,8 @@ describe('the picture of a dyed one', () => {
       const { lib } = library(skinned)
       const create = vi.spyOn(lib.skinned, 'create')
       const spec = {
-        shape: 'rig',
-        skin: 't:cat',
+        shape: 'skinned',
+        ref: 't:cat',
         palette: { s: '#ffffff' },
         clothing: { t: { quality: 'normal', color: '#112233' } },
         size: [1, 1, 1],

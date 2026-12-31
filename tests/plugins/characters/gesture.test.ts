@@ -50,7 +50,7 @@ async function stage() {
   const renderer = new EntityRenderer(library.uniforms, new Scene(), entities, library, { surfaceY: () => 0 } as never)
   const who = entities.world.add({
     transform: { x: 0, y: 0, z: 0, rotY: 0 },
-    model: { shape: 'rig', ref: 't:boy', skin: 't:boy', size: [1, 1, 1] },
+    model: { shape: 'skinned', ref: 't:boy', size: [1, 1, 1] },
     biped: { speed: 0 },
   } as never) as never as { view: Group; biped: { action: { name: string; t: number } | null } }
   const g = fakeGame()

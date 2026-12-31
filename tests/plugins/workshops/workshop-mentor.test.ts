@@ -14,7 +14,7 @@ const trades = tradeSchema.array().parse(JSON5.parse(repoText('content/workshops
 const kiln = trades.find((t) => t.craft === 'throw')!
 type Spot = { x: number; y: number; z: number } | null
 
-/** The kiln at four in the afternoon, when the mentor is at the wheel. `file`: their model is there. */
+/** The kiln at four in the afternoon, when the mentor is at the wheel. `file`: the tool's model is there. */
 function workshop(file = true) {
   const g = fakeGame()
   const player = g.player(20)
@@ -31,10 +31,9 @@ function workshop(file = true) {
   const camera = { shotWeight: 0 }
   const interiors = { current: null as string | null, area: () => ({ x: 100, z: 100, w: 16, d: 16 }), define: vi.fn(), exit: vi.fn() }
   let tick!: (at: { dt: number }) => void
-  const rig = (id: string, opts?: { skin?: string }) => {
+  const rig = (id: string) => {
     const obj = Object.assign(new THREE.Group(), { name: id })
-    if (opts?.skin) obj.userData.who = true
-    else if (file) for (const part of ['base', 'work', 'beam']) obj.add(Object.assign(new THREE.Group(), { name: part }))
+    if (file) for (const part of ['base', 'work', 'beam']) obj.add(Object.assign(new THREE.Group(), { name: part }))
     return obj
   }
   Object.assign(g.api, {
@@ -47,7 +46,13 @@ function workshop(file = true) {
       three: THREE,
       camera,
       add: (o: THREE.Object3D) => (scene.add(o), o),
-      models: { voxel: () => new THREE.Group(), rig, skinned: (o: THREE.Object3D) => (file && o.userData.who ? anim : null), breadth: () => null },
+      models: {
+        voxel: () => new THREE.Group(),
+        rig,
+        character: (name: string) => Object.assign(new THREE.Group(), { name }),
+        skinned: () => anim,
+        breadth: () => null,
+      },
       views: { place: (o: THREE.Object3D) => () => (o.removeFromParent(), said.gone++) },
     },
   })
@@ -202,7 +207,7 @@ it('goes with the room, and once: when it is left, and when it is put up anew', 
   expect(w.said.gone).toBe(3)
 })
 
-it('with no model of the mentor the room stands all the same', () => {
+it('with no model of the tool the room stands all the same', () => {
   w = workshop(false)
   comeNear()
   w.pass(1)
