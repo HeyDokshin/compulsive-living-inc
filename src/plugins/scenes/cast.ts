@@ -1,4 +1,4 @@
-/** The cast on their feet: members of a scene walking, and the gestures of someone who is only a rig. */
+/** The cast on their feet: members of a scene walking, turning to each other and making gestures. */
 import type { PluginApi, z } from '@sdk'
 import { GLADLY } from '@shared/gladly'
 import { stroll } from '@shared/stroll'
@@ -44,33 +44,6 @@ export function setupCast(api: PluginApi, cfg: z.infer<typeof Config>) {
     }
   }
 
-  /** Someone who is only a rig (the shopkeeper): the whole of them moves. */
-  const gestures = new Map<Obj, { anim: string; t: number; y: number; tilt: number }>()
-  api.systems.add({
-    id: 'gesture',
-    phase: 'render',
-    after: ['characters:biped'], // over whoever else moves them (they say `before: ['scenes:gesture']`)
-    run: ({ dt }) => {
-      for (const [o, g] of gestures) {
-        // what the last frame added is taken off first
-        o.position.y -= g.y
-        o.rotation.x -= g.tilt
-        g.t += dt
-        const f = Math.min(1, g.t / cfg.gestureSeconds)
-        const arc = Math.sin(f * Math.PI)
-        g.y = g.anim === 'nod' || g.anim === 'sad' ? 0 : Math.abs(Math.sin(f * Math.PI * 2)) * cfg.gestureHop * arc
-        g.tilt = (g.anim === 'nod' ? Math.abs(Math.sin(f * Math.PI * 2)) : arc) * cfg.gestureTilt
-        o.position.y += g.y
-        o.rotation.x += g.tilt
-        if (f >= 1) {
-          o.position.y -= g.y
-          o.rotation.x -= g.tilt
-          gestures.delete(o)
-        }
-      }
-    },
-  })
-
   return {
     /** A frame of everybody's way. */
     step,
@@ -93,7 +66,7 @@ export function setupCast(api: PluginApi, cfg: z.infer<typeof Config>) {
         return
       }
       const clips = api.render.models.skinned(who)
-      if (!clips?.once(anim)) gestures.set(who, { anim, t: 0, y: 0, tilt: 0 }) // (a skinned one has moves of its own)
+      clips?.once(anim)
       if (GLADLY.has(anim)) clips?.glad(1)
     },
   }

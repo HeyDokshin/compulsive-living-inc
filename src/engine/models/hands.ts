@@ -24,10 +24,10 @@ const STEADY = 0.78
 const CUPPED = 0.28
 /** …and hang half open when the hand is empty. */
 const RELAXED = 0.16
-/** From the wrist to the middle of the palm (rig voxels), for a hand nobody could measure. */
+/** From the wrist to the middle of the palm (twelfths of a block), for a hand nobody could measure. */
 const PALM = 0.75
-/** A rig's fist, at the end of its arm (rig voxels): things in the hand are placed about it. */
-const RIG_FIST = [0, -3.4, 0.4] as const
+/** Where the fist is from the part a thing hangs off (twelfths of a block): things in the hand are placed about it. */
+const FIST = [0, -3.4, 0.4] as const
 const VOXEL = 1 / 12
 const NONE = new Quaternion()
 
@@ -99,8 +99,8 @@ export function trayTurn(scene: Object3D): Overlay[] {
 }
 
 /**
- * Held items hang off a part named `armR` in rig voxel units (1/12 of a block): give the right hand such a part, so
- * tools sit in the fist of a skinned character as they do on a rig. Things carried on the palm hang off `palmR`, those
+ * Held items hang off a part named `armR` that is measured in twelfths of a block: the right hand gets such a part, placed
+ * so that a tool's grip is in the fist whatever scale its file is in. Things carried on the palm hang off `palmR`, those
  * let down by their bow off `hangR`.
  */
 export function addHandSocket(body: Object3D, t: Template): void {
@@ -122,8 +122,8 @@ export function addHandSocket(body: Object3D, t: Template): void {
     palm.quaternion.copy(turn)
     const arm = new Group()
     arm.name = name
-    // a rig's arm has its fist lower down: put that on the palm
-    arm.position.set(-RIG_FIST[0], -RIG_FIST[1], -RIG_FIST[2])
+    // (things are placed about the fist, lower down on the part: that is put on the palm)
+    arm.position.set(-FIST[0], -FIST[1], -FIST[2])
     rigScale.add(palm)
     palm.add(arm)
   }

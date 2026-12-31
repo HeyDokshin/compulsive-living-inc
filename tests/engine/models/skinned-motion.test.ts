@@ -31,8 +31,8 @@ const blending: Blending = {
   windWave: [0, 0, 0, 0],
 }
 
-/** Hips and an arm, a walk swinging the arm, a seat and a blow that starts high up. */
-function figure() {
+/** Hips and an arm, a walk swinging the arm, a seat and a blow that starts high up; `before`: what is done while the file is on its way. */
+function figure(before?: (anim: Anim) => void) {
   const view = new Group()
   const body = new Group()
   const hips = new Bone()
@@ -53,6 +53,7 @@ function figure() {
     ...{ hits: {}, lays, soft: [], grip: new Quaternion() },
   }
   const anim = new Anim({ ...blending })
+  before?.(anim)
   anim.bind(body, t)
   /** Plays on for `seconds`; the furthest a bone turned in one frame (radians). */
   const play = (seconds: number, each?: () => void) => {
@@ -129,5 +130,34 @@ describe('from one movement to another', () => {
       view.rotation.y += by
     })
     expect(most).toBeLessThan(calm + 0.08)
+  })
+})
+
+describe('a move asked for while the file is on its way', () => {
+  const late = (name: string, seconds: number, then?: (anim: Anim) => void) =>
+    figure((anim) => {
+      expect(anim.once(name)).toBe(false)
+      for (let i = 0; i < seconds * 60; i++) anim.update(1 / 60)
+      then?.(anim)
+    })
+
+  it('is made once the body is there, and is over like any other', () => {
+    const { arm, play } = late('chop', 0.5)
+    let most = 0
+    play(1.2, () => (most = Math.max(most, arm.quaternion.angleTo(new Quaternion()))))
+    expect(most).toBeGreaterThan(1)
+    play(0.5)
+    expect(arm.quaternion.angleTo(new Quaternion())).toBeLessThan(0.05)
+  })
+
+  it.each<[string, string, number, ((anim: Anim) => void)?]>([
+    ['too late', 'chop', 5],
+    ['if it was called off', 'chop', 0.5, (anim) => anim.rest('chop')],
+    ['if the body has no such move', 'handstand', 0.5],
+  ])('is not made %s', (_, name, seconds, then) => {
+    const { arm, play } = late(name, seconds, then)
+    let most = 0
+    play(1.2, () => (most = Math.max(most, arm.quaternion.angleTo(new Quaternion()))))
+    expect(most).toBeLessThan(0.05)
   })
 })

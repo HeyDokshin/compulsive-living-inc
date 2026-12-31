@@ -287,7 +287,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.models.style': 'blocks',
     'render.lodTransition': 0,
     'render.lodDistance': 0,
-    // characters stay round with drawn faces; no fur shells or weave, block close-ups up to 64 texels
+    // characters from their light files, without fur; no weave, block close-ups up to 64 texels
     'render.vegetation.density': 0.3,
     'render.vegetation.grass': 1,
     'render.vegetation.leaves.share': 0,

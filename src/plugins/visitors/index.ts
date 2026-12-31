@@ -59,7 +59,7 @@ export const Config = z.object({
   /** Pace when leading the player, and when coming up to them (blocks/s). */
   leadSpeed: z.number().min(0.3).max(8).default(2.9).meta({ label: 'lead speed', step: 0.1 }),
   comeSpeed: z.number().min(0.3).max(8).default(3.6).meta({ label: 'come speed', step: 0.1 }),
-  /** Walking pace of the rig (biped speed 1 = this many blocks/s). */
+  /** Their walking pace (biped speed 1 = this many blocks/s). */
   bipedPace: z.number().min(0.3).max(8).default(2.6).meta({ label: 'biped pace', step: 0.1 }),
   /** They come from this far (cells), and stop this far from the player (blocks). */
   from: z.number().int().min(2).max(30).default(6).meta({ step: 1 }),

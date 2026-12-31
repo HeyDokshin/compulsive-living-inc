@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
 import type { Game } from '../../Game'
 import type { Finish } from '../../items/finish'
+import { tellOldPerson } from '../../models/oldPerson'
 import type { EyeSlot } from '../../models/skinnedTypes'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
@@ -93,7 +94,10 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
   still: (things, opts) => game.modelLibrary.createStill(things, opts),
   together: (things) => game.modelLibrary.createTogether(things),
-  rig: (id, opts) => game.modelLibrary.createRig(id, opts),
+  rig: (id, opts) => {
+    tellOldPerson({ ref: id, ...opts })
+    return game.modelLibrary.createRig(id, opts)
+  },
   character: (id, opts) => game.modelLibrary.skinned.create(id, { dye: opts, head: opts?.head }),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),

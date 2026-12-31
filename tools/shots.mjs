@@ -15,6 +15,7 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ROWS, ROW_REACH, STEP, castRow } from './castRows.mjs'
+import { bodiless } from './shotBodies.mjs'
 import { unknownNames } from './shotNames.mjs'
 
 function parseArgs(argv) {
@@ -113,6 +114,9 @@ async function launch() {
   throw lastErr
 }
 
+/** So long a character's file is waited for (ms): one that cannot be read never comes. */
+const BODIES_MS = 90_000
+
 const browser = await launch()
 try {
   const context = await browser.newContext({ deviceScaleFactor: opts.dpr, viewport: { width: opts.width, height: opts.height } })
@@ -171,6 +175,21 @@ try {
   await page.evaluate(() => globalThis.game.time.claim('crafting:lesson'))
   await page.evaluate(() => globalThis.game.scheduler.setEnabled('villagers:brains', false))
 
+  /** Everybody in the picture has their body: their files are read when they are first seen, which takes seconds here. */
+  async function everybody() {
+    // (whoever was put there just now is in the scene from the next frames on)
+    await page.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    })
+    const until = Date.now() + BODIES_MS
+    let waiting = await page.evaluate(bodiless)
+    while (waiting.length && Date.now() < until) {
+      await page.waitForTimeout(250)
+      waiting = await page.evaluate(bodiless)
+    }
+    if (waiting.length) console.warn(`[shots] !!! WITHOUT A BODY after ${BODIES_MS / 1000} s, the next picture lacks them: ${waiting.join(', ')}`)
+  }
+
   async function settle(ms = 900, place = null) {
     await page.waitForFunction(
       (p) => globalThis.game.interiors.current === p && !globalThis.game.changingPlace && globalThis.game.renderer.chunks.pending === 0,
@@ -179,6 +198,7 @@ try {
         timeout: opts.timeoutMs,
       },
     )
+    await everybody()
     await page.waitForTimeout(ms)
   }
 

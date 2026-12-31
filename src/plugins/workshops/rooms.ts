@@ -297,7 +297,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
   api.systems.add({
     id: 'workshopDoor',
     phase: 'render',
-    before: ['scenes:gesture', 'faces:faces'],
+    before: ['faces:faces'],
     run: ({ dt }) => {
       if (!active) return
       const p = api.entities.player()

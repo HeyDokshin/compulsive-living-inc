@@ -1,6 +1,6 @@
 // Emotes: what pops up over a head. wheel — offered to the player (T); anim — what the body does
 // (wave, cheer, nod, sad, clap); reply — how neighbours who see it answer (one is picked);
-// a `faces:<expression>` tag — the face a round head makes with it (faces plugin).
+// a `faces:<expression>` tag — the face one makes with it (faces plugin).
 [
   { id: 'emotes:hello', glyph: '👋', name: 'Привет', wheel: 1, anim: 'wave', sound: 'emotes:hello', reply: ['emotes:hello', 'emotes:joy'], tags: ['faces:happy'] },
   { id: 'emotes:joy', glyph: '😄', name: 'Радость', wheel: 2, anim: 'cheer', sound: 'emotes:joy', reply: ['emotes:joy', 'emotes:note'], tags: ['faces:joy'] },

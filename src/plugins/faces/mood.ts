@@ -1,4 +1,4 @@
-/** Face states and timing for drawn faces — pure, testable. */
+/** What a face shows and when it blinks — pure, testable. */
 
 export const EXPRESSIONS = ['neutral', 'happy', 'joy', 'sad', 'worried', 'angry', 'surprised', 'sleepy', 'love', 'shy', 'thinking', 'wink', 'focus'] as const
 export type Expression = (typeof EXPRESSIONS)[number]

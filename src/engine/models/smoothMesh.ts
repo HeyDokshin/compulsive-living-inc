@@ -1,7 +1,7 @@
 /**
  * Round, plush meshes from voxel models (pure, no three.js). The model is sampled on a finer grid,
  * blurred and turned into a smooth surface (surface nets), so blocky parts become soft rounded
- * shapes while keeping the colors painted in voxels. Used for characters (`round` rigs).
+ * shapes while keeping the colors painted in voxels. Used for trees (`round` rigs).
  */
 import { boxBlur, surfaceNets } from './surfaceNets'
 import { voxelAt, type GeometryData, type VoxelModel } from './voxelModel'

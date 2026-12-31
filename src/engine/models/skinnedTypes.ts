@@ -34,7 +34,7 @@ export interface SkinnedAnim {
   hit(name: string): number
   /** Loop a clip (blending over from what plays now); `rate` speeds it up or slows it down. */
   loop(name: string, rate?: number): boolean
-  /** Play a clip or a move once over the loop, then go back to the loop. */
+  /** Play a clip or a move once over the loop, then go back to the loop. False: it has none, or its file is still on its way (then it is made if that comes soon). */
   once(name: string, rate?: number): boolean
   /**
    * The time of this one-shot is up: if it still plays, it leaves. A character out of the picture stands still, and

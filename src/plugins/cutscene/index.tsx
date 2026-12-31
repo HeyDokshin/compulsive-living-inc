@@ -27,13 +27,13 @@ registerStrings('en', {
 })
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
-/** A character: an entity, or a rig object a plugin placed itself (the shopkeeper). */
+/** A character: an entity, or one a room put there itself, an object of the scene (the shopkeeper). */
 type Target = Entity | Obj
 type Expression = NonNullable<ReturnType<Services['faces:control']['ofLine']>>
 
 export interface Cutscene {
   /**
-   * While window `windowId` is open, it is a conversation with `who()` (an entity or a rig object). `frame`: whoever
+   * While window `windowId` is open, it is a conversation with `who()` (an entity or an object of the scene). `frame`: whoever
    * knows the place sets the shot (over the usual one, which comes filled in; `aspect`: the screen's width / height).
    */
   conversation(windowId: string, who: () => Target | null | undefined, frame?: (shot: Shot, aspect: number) => void): void
@@ -278,7 +278,7 @@ export default definePlugin({
 
     const visits = setupVisits(api, cfg, standing(api))
     const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!
-    /** A gesture, unless they are at one: by the rig's own clip for one a plugin placed itself. */
+    /** A gesture, unless they are at one: played at once by one a room put there itself. */
     const move = (t: Target, name: (typeof GLAD | typeof CALM)[number]) => {
       if (isObj(t)) {
         const clips = api.render.models.skinned(t)

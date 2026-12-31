@@ -10,7 +10,7 @@ import wardrobe from '../../../src/plugins/wardrobe'
 import type { EditorProps } from '../../../src/plugins/wardrobe/editor'
 import type { Entity } from '../../../src/sdk'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
-import { OPTIONS } from './choices'
+import { MODELS, OPTIONS } from './choices'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Window = { id: string; closable(): boolean; component(): { props: EditorProps } }
@@ -111,6 +111,33 @@ describe('wardrobe plugin', () => {
     editor.component().props.finish()
     expect(created).toEqual([])
     expect(g.saved()).toBe(0)
+  })
+
+  describe('a hero come back from a save', () => {
+    const back = (model: object) => {
+      const g = withWardrobe()
+      for (const o of OPTIONS) g.registry('wardrobe:options').register(o as never, 'test')
+      for (const m of MODELS.values()) g.registry('models').register(m as never, 'test')
+      g.me.model = model as never
+      g.events.emit('session:started', { loaded: true, slot: 'test' } as never)
+      return g.me.model
+    }
+    const plain = { shape: 'skinned', scale: 1, size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+
+    it('in a body nobody has now (a mod was switched off) gets the first there is, and keeps on what fits it', () => {
+      const look = { palette: { h: '#8fd3c0', Q: '#112233' }, wear: { hat: 'worn:beret', wrap: 'mod:gone' }, face: { lashes: 3 } }
+      expect(back({ ...plain, ref: 'mod:gone', ...look })).toEqual({
+        ...{ ...plain, ref: 'player:boy', palette: { h: '#8fd3c0' }, clothing: {}, wear: { hat: 'worn:beret' } },
+      })
+    })
+
+    it('in one there is stays as he is, whatever the atelier thinks of it', () => {
+      for (const model of [
+        { ...plain, ref: 'player:maggie', palette: { Q: '#112233' } },
+        { ...plain, ref: 'player:boy', wear: { wrap: 'mod:gone' } },
+      ])
+        expect(back(model)).toBe(model)
+    })
   })
 
   it('takes the choices of its content', () => {

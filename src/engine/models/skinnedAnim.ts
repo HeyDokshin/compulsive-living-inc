@@ -67,6 +67,9 @@ function layOver(list: readonly Laid[], share: number): void {
   }
 }
 
+/** A move asked for while the file is on its way is made if that comes within so many seconds: later it would answer nothing. */
+const LATE = 2.5
+
 /** Before the name of a clip played once, among the tracks. */
 const ONCE = 'once:'
 
@@ -96,6 +99,8 @@ export class Anim implements SkinnedAnim {
   private loops: Track[] = []
   private shots: Track[] = []
   private shot: Track | null = null
+  /** The move asked for while there was no body to make it, and the seconds it is still wanted. */
+  private wanted: { name: string; rate: number; left: number } | null = null
   /** Seconds the one-shot still stands where it hit. */
   private stopped = 0
   /** The blow that comes back up the arms (ten degrees each). */
@@ -197,6 +202,9 @@ export class Anim implements SkinnedAnim {
     for (const side of [0, 1] as const) this.armsUp[side] = grab.filter((l) => fists.ofArm(side, l.bone))
     this.laid.grab = grab.filter((l) => !fists.ofArm(0, l.bone) && !fists.ofArm(1, l.bone))
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
+    const { wanted } = this
+    this.wanted = null
+    if (wanted) this.once(wanted.name, wanted.rate)
   }
 
   dispose(): void {
@@ -292,6 +300,7 @@ export class Anim implements SkinnedAnim {
   }
 
   once(name: string, rate = 1): boolean {
+    if (!this.mixer && !this.disposed) this.wanted = { name, rate, left: LATE }
     const tr = this.track(name, this.shots)
     if (!tr) return false
     if (this.shot && this.shot !== tr) this.shot.target = 0
@@ -308,6 +317,7 @@ export class Anim implements SkinnedAnim {
   }
 
   rest(name: string): void {
+    if (this.wanted?.name === name) this.wanted = null
     const clip = this.clip(name)
     if (this.shot && clip && this.shot === this.tracks.get(ONCE + clip.name)) this.shot.target = 0
   }
@@ -340,7 +350,10 @@ export class Anim implements SkinnedAnim {
   update(passed: number, ground?: FootGround, far = false): void {
     const mixer = this.mixer
     const t = this.t
-    if (!mixer || !t) return
+    if (!mixer || !t) {
+      if (this.wanted && (this.wanted.left -= passed) <= 0) this.wanted = null
+      return
+    }
     // small in the picture: every other frame
     const dt = passed + this.saved
     if (far && this.saved === 0 && this.started) {

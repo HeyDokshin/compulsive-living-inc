@@ -2,6 +2,7 @@ import { createCameraView, type CameraView } from './camera'
 import { createModelsApi, type ModelsApi } from './models'
 import type { GroundLayer, GroundMask } from './groundLayer'
 import type { Prop, SawnSpec } from '../../render/Batches'
+import { tellOldPerson } from '../../models/oldPerson'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
 import type { Scatter, ScatterOptions } from '../../render/Scatters'
@@ -430,6 +431,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         handTo: (prop, taker) => game.renderer.entityRenderer.handTo(prop, taker),
         leaveTo: (e, taker) => game.renderer.entityRenderer.leaveTo(e, taker),
         setModel: (e, model) => {
+          tellOldPerson(model)
           // a plain assignment would not put a new component into the ECS queries (nothing would draw it)
           if (e.model) {
             e.model = model

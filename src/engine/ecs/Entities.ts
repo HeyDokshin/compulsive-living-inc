@@ -19,6 +19,7 @@ import type { Hooks } from '../events/Hooks'
 import { deepMerge } from '../util/objects'
 import type { Dispose } from '../util/disposables'
 
+import { tellOldPerson } from '../models/oldPerson'
 import { checkMigrations, type Migrations } from '../save/versions'
 
 export interface ComponentDef {
@@ -160,6 +161,7 @@ export class Entities {
     }
     this.given.add(key)
     if (!def.schema) return value
+    if (key === 'model') tellOldPerson(value)
     const r = def.schema.safeParse(value)
     if (!r.success) {
       const issues = r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
