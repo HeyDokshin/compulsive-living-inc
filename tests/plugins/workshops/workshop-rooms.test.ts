@@ -8,7 +8,7 @@ import { fakeGame } from '../../helpers/fakeApi'
 import { setLocale } from '../../../src/engine/i18n/i18n'
 import { signal, type PluginApi } from '../../../src/sdk'
 import { config } from '../../../src/plugins/workshops'
-import { aisleOffset, hall, installRooms, layout, visit } from '../../../src/plugins/workshops/rooms'
+import { hall, installRooms, layout, visit } from '../../../src/plugins/workshops/rooms'
 import { albumSchema, display, record, tradeSchema, nextLesson } from '../../../src/plugins/workshops/progress'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { sdfToVoxelModel } from '../../../src/engine/models/sdfBody'
@@ -87,6 +87,7 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
       },
       models: {
         voxel: (name: string, opts: object) => Object.assign(new THREE.Group(), { name, userData: opts }),
+        skinned: () => null,
         rig: (name: string) => {
           const rig = Object.assign(new THREE.Group(), { name })
           const inner = new THREE.Group()
@@ -101,7 +102,7 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
   g.services['rooms:kit'] = { build: () => ({ dispose: despawn }) }
   const api = g.api as unknown as PluginApi
   const book = signal(albumSchema.parse({}))
-  installRooms(api, book, speak, config.parse({}))
+  installRooms(api, book, speak, () => null, config.parse({}))
   g.events.emit('content:loaded', {} as never)
   expect(interiors.define).toHaveBeenCalledTimes(trades.length + 1) // each workshop and the hall
   // walls three blocks high (two player heights), nothing solid above them
@@ -174,27 +175,21 @@ it('the stands keep their names as they are written, whatever language the room 
   expect(english).toEqual(russian)
 })
 
-it('builds nonempty Three.js models that fit their pedestals and the artisan aisle', async () => {
+it('builds nonempty Three.js models that fit their pedestals', async () => {
   const models = new Registry('models', ModelDefSchema)
   const rigs = new Registry('rigs', RigDefSchema)
   const library = new ModelLibrary(uniforms, models, rigs)
   for (const def of file('models')) models.register(def, 'workshops')
   for (const def of file('rigs')) rigs.register(def, 'workshops')
   for (const b of trades)
-    for (const id of [...b.recipes, b.mentor, b.tool]) {
+    for (const id of [...b.recipes, b.tool]) {
       const rig = rigs.get(id)
       for (const part of rig?.parts ?? [{ model: id }]) await library.getModel(part.model!)
       const obj = rig ? library.createRig(id) : library.createVoxel(id, { finish: { quality: 'mythical', color: '#d76589' } })
       const size = new THREE.Box3().setFromObject(obj, true).getSize(new THREE.Vector3())
       expect(size.x * size.y * size.z, id).toBeGreaterThan(0)
       const scale = rig ? 1 : 0.62
-      if (id === b.mentor) {
-        for (let i = 0; i < 24; i++) {
-          obj.rotation.y = (i * Math.PI) / 12
-          const box = new THREE.Box3().setFromObject(obj, true)
-          expect(box.max.z, id).toBeLessThan(0.5 + aisleOffset)
-        }
-      } else expect(Math.max(size.x, size.z) * scale, id).toBeLessThan(1)
+      expect(Math.max(size.x, size.z) * scale, id).toBeLessThan(1)
       expect(size.y * scale, id).toBeLessThan(3)
     }
   library.clear()

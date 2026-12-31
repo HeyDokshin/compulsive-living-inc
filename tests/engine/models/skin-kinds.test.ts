@@ -156,6 +156,29 @@ it("Mira's badge, glasses and magnifier are gold, her cardigan is wool to the sa
     expect(find(r, g, b, y, x, z), `${r}, ${g}, ${b} at ${y}, ${x}, ${z}`).toBe(kind)
 })
 
+it("Iya's goggles are glass, metal and leather, her pocket is no part of the tail, and nothing shines on her shirt between the buckles", () => {
+  const iya = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/workshops/models.json5').find((m) => m.id === 'workshops:iya')!
+  const find = kindFinder(iya.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, kind] of [
+    [109, 72, 50, 1.7, 0, FUR],
+    [64, 49, 44, 1.72, 0.45, FUR],
+    [115, 86, 54, 1.76, 0.18, GLOSS],
+    [144, 143, 141, 1.85, 0.2, METAL],
+    [66, 50, 45, 1.55, 0.42, LEATHER],
+    [92, 73, 67, 1.3, 0.28, LEATHER],
+    [60, 44, 39, 1.42, 0.03, GLOSS],
+    [130, 102, 81, 1.048, 0, CLOTH],
+    [127, 114, 97, 1, -0.04, CLOTH],
+    [127, 121, 116, 1.03, 0.19, METAL],
+    [103, 91, 88, 0.76, 0.1, CLOTH],
+    [83, 56, 47, 0.76, 0, FUR],
+    [107, 68, 48, 1.05, 0.58, FUR],
+    [97, 55, 44, 1.03, -0.907, LEATHER],
+  ] as const)
+    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+})
+
 it("Koritsa's apron and shirt are cloth where their colours run together at the seams, her neck, arms and tail are fur", () => {
   const koritsa = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/events/models.json5').find((m) => m.id === 'events:koritsa')!
   const find = kindFinder(koritsa.skinned!.surfaces)
@@ -171,6 +194,51 @@ it("Koritsa's apron and shirt are cloth where their colours run together at the 
     [81, 52, 34, 0.887, -0.776, LEATHER],
     [218, 83, 75, 1.45, 0.2, GLOSS],
     [229, 204, 150, 1.7, 0.4, LEATHER],
+  ] as const)
+    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+})
+
+it("Runa's curls and sweater are wool, her apron and its splashes are cloth, and only her face, ears and hands grow fur", () => {
+  const runa = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/workshops/models.json5').find((m) => m.id === 'workshops:runa')!
+  const find = kindFinder(runa.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, kind] of [
+    [228, 215, 184, 1.7, 0.1, WOOL],
+    [227, 214, 184, 0.6, 0.02, WOOL],
+    [223, 187, 155, 1.35, 0.05, FUR],
+    [218, 182, 151, 1.42, 0.55, FUR],
+    [212, 177, 147, 0.95, 0.75, FUR],
+    [193, 142, 138, 1.15, 0.15, WOOL],
+    [173, 117, 124, 0.95, 0.5, WOOL],
+    [220, 166, 89, 0.93, 0.55, WOOL],
+    [145, 94, 112, 0.85, 0.05, CLOTH],
+    [70, 88, 114, 0.85, 0.1, CLOTH],
+    [152, 55, 85, 0.6, 0.2, CLOTH],
+    [98, 86, 72, 0.95, 0.165, METAL],
+    [138, 36, 71, 0.08, 0.2, LEATHER],
+  ] as const)
+    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+})
+
+it("Lukyan's fur, knitted sleeves, apron and scaly tail are told apart, all of them brown", () => {
+  const lukyan = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/workshops/models.json5').find((m) => m.id === 'workshops:lukyan')!
+  const find = kindFinder(lukyan.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, kind] of [
+    [203, 165, 130, 1.332, -0.121, FUR],
+    [123, 84, 54, 1.775, 0.241, FUR],
+    [96, 63, 42, 0.928, 0.824, FUR],
+    [67, 47, 34, 1.349, -0.037, GLOSS],
+    [174, 85, 56, 1.034, -0.45, WOOL],
+    [190, 109, 66, 0.944, 0.537, WOOL],
+    [80, 101, 94, 0.813, -0.043, CLOTH],
+    [155, 139, 106, 0.525, 0.117, CLOTH],
+    [194, 159, 121, 0.687, 0.317, CLOTH],
+    [131, 90, 60, 0.569, 0.291, CLOTH],
+    [125, 84, 55, 0.317, 0.265, CLOTH],
+    [86, 54, 34, 0.427, 0.325, LEATHER],
+    [90, 55, 35, 0.185, 0.599, LEATHER],
+    [66, 50, 36, 0.034, -0.155, LEATHER],
   ] as const)
     expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
 })

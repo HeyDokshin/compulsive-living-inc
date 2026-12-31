@@ -109,7 +109,8 @@ export class SoftMotion {
       // a tail lies on the ground, not in it (also when one crouches)
       const floor = this.root.y + (s.under ?? 0) * scale + CLEAR
       const sinks = !fresh && s.under !== undefined && this.now.y < floor
-      if (sinks) this.now.y = floor
+      const long = sinks ? this.pivot.distanceTo(this.now) : 0
+      if (sinks) this.lie(this.now, floor, long)
       if (fresh) {
         s.end.copy(this.now)
         s.still.copy(this.now)
@@ -118,7 +119,7 @@ export class SoftMotion {
         continue
       }
       if (time > 0) this.swing(s, time)
-      if (sinks && s.end.y < floor) s.end.y = floor
+      if (sinks && s.end.y < floor) this.lie(s.end, floor, long)
       // where the end is, in the parent's axes: turn the part to it, so far
       this.back.copy(parent.matrixWorld).invert()
       this.moved.copy(s.end).applyMatrix4(this.back).sub(s.object.position).normalize()
@@ -132,6 +133,17 @@ export class SoftMotion {
           .multiply(s.rest)
       } else s.object.quaternion.copy(s.rest)
     }
+  }
+
+  /** The end of a part so `long` that would be under the ground goes out along it: straight up it would come nearer, and the part point down the steeper. */
+  private lie(end: Vector3, floor: number, long: number): void {
+    end.y = floor
+    const { x, y, z } = this.pivot
+    const flat = Math.hypot(end.x - x, end.z - z)
+    const goes = Math.sqrt(Math.max(0, long * long - (y - floor) ** 2))
+    if (flat < 1e-6 || goes <= flat) return
+    end.x = x + ((end.x - x) * goes) / flat
+    end.z = z + ((end.z - z) * goes) / flat
   }
 
   /** The end of one part pulled to where it would rest, which moved from `still` to `now` over `time`. */

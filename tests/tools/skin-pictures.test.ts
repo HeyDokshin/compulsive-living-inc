@@ -1,6 +1,6 @@
 /** Characters' pictures made whole: no black ground to bleed in, painted eyes taken off. */
 import { describe, expect, it } from 'vitest'
-import { fillGaps, layFlat, lift, paintOver, placesOf, unmix } from '../../tools/models/texels.mjs'
+import { fillGaps, layFlat, lift, paintOver, placesOf, repaint, unmix } from '../../tools/models/texels.mjs'
 
 /** Two triangles over the left half of the picture: a square from x −1…0, y 0…1 of the front. */
 const half = {
@@ -92,6 +92,28 @@ describe("characters' pictures", () => {
     const was = [...picture.data]
     expect(() => unmix(picture, places, { first, second, x: -0.47, y: 0.48, z: 1, rx: 0.2, ry: 0.2, rz: 0.2 })).toThrow(/one hue/)
     expect([...picture.data]).toEqual(was)
+  })
+
+  it('one paint is turned into another with its shading, a half smear too, and other paints beside it stay', () => {
+    const places = placesOf(half, SIZE)
+    const picture = red(places)
+    const texel = (x: number, y: number) => (y * SIZE + x) * 4
+    const [orange, shaded, smear, brown, teal, outside] = [texel(8, 16), texel(9, 16), texel(8, 17), texel(9, 17), texel(7, 16), texel(8, 2)]
+    const paint = (at: number, ...rgb: number[]) => picture.data.set(rgb, at)
+    paint(orange, 184, 98, 62)
+    paint(shaded, 92, 49, 31)
+    paint(smear, 154, 92, 59)
+    paint(brown, 124, 85, 56)
+    paint(teal, 60, 105, 103)
+    paint(outside, 184, 98, 62)
+    repaint(picture, places, { first: [184, 98, 62], second: [124, 85, 56], x: -0.47, y: 0.48, z: 1, rx: 0.2, ry: 0.2, rz: 0.2 })
+    const near = (at: number, ...rgb: number[]) => rgb.forEach((v, k) => expect(Math.abs(picture.data[at + k]! - v), `${rgb}`).toBeLessThan(6))
+    near(orange, 124, 85, 56)
+    near(shaded, 62, 42, 28)
+    near(smear, 124, 85, 56)
+    near(brown, 124, 85, 56)
+    near(teal, 60, 105, 103)
+    near(outside, 184, 98, 62)
   })
 
   it('what is nearly black is lifted to the floor, in its own order and hue, and the bright is left', () => {
