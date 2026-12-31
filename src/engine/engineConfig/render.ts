@@ -438,6 +438,9 @@ export const renderConfig = z
         fillDark: z.number().min(0).max(6).default(3).meta({ label: 'light on dark fur', step: 0.25 }),
         /** Skinned characters: how dark it is under a foot with the weight on it, out of the sun (0: only the round shade everybody has). */
         footShade: z.number().min(0).max(1).default(0.35).meta({ label: 'shade under the feet', step: 0.05 }),
+        /** …the share of it the full sun takes (the real shadow lies there), and what is left of the round one under both feet on the ground. */
+        footShadeSun: z.number().min(0).max(1).default(0.3).meta({ label: 'shade under the feet: less in the sun', step: 0.05 }),
+        footShadeRound: z.number().min(0).max(1).default(0.4).meta({ label: 'shade under the feet: round one left', step: 0.05 }),
         /** Skinned characters: their edge on the side of the sun, at any hour, and on the side of a lamp (0: none). */
         rimSun: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from the sun', step: 0.05 }),
         rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from lamps', step: 0.05 }),
@@ -453,6 +456,8 @@ export const renderConfig = z
             wetOn: z.number().min(0.5).max(600).default(10).meta({ label: 'soaked in (s)', step: 1 }),
             dry: z.number().min(0.5).max(600).default(45).meta({ label: 'dry in (s)', step: 1 }),
             indoors: z.number().min(0.5).max(600).default(6).meta({ label: 'snow melts indoors (s)', step: 0.5 }),
+            /** Of the snow that melts in a room, so much stays on them as water. */
+            melted: z.number().min(0).max(1).default(0.6).meta({ label: 'melted snow left as water', step: 0.05 }),
           })
           .prefault({}),
       })

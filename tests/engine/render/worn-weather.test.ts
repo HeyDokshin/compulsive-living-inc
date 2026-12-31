@@ -21,7 +21,7 @@ const dry = (): Worn => ({ snow: 0, wet: 0 })
 
 describe('what the weather leaves on a character', () => {
   it('takes the seconds it is told to', () => {
-    expect(pace).toEqual({ snowOn: 40, snowOff: 15, wetOn: 10, dry: 45, indoors: 6 })
+    expect(pace).toEqual({ snowOn: 40, snowOff: 15, wetOn: 10, dry: 45, indoors: 6, melted: 0.6 })
   })
 
   it('gathers in the snow and is gone after it', () => {
@@ -48,6 +48,14 @@ describe('what the weather leaves on a character', () => {
     expect(w.snow).toBeCloseTo(0.5, 1)
     expect(w.wet).toBeGreaterThan(0.1)
     expect(after(w, 3.1, { ...SNOW, indoors: true }).snow).toBe(0)
+    // (as much of it stays as water as the knob says)
+    const [none, all] = [0, 1].map((melted) => {
+      const one = { snow: 1, wet: 0 }
+      stepWorn(one, 3, { ...SNOW, indoors: true }, { ...pace, dry: 600, melted })
+      return one.wet
+    })
+    expect(none).toBe(0)
+    expect(all).toBeCloseTo(0.5, 1)
   })
 
   it('starts over outside', () => {

@@ -13,7 +13,7 @@ export interface Worn {
   wet: number
 }
 
-/** Seconds for all of it to gather or go (`render.characters.wornPace`). */
+/** Seconds for all of it to gather or go, and what melting leaves (`render.characters.wornPace`). */
 export type WornPace = EngineConfig['render']['characters']['wornPace']
 
 /** What there is over a character's head. */
@@ -28,8 +28,6 @@ export interface WornSky {
 
 /** Fewer flakes than this do not lie: a weather that ends fades out without ever being quite over. */
 const FLAKES = 0.03
-/** Of the snow that melts in a room, so much stays as water. */
-const MELTED = 0.6
 /** Blocks from the feet to over the head: nothing lower is a roof. */
 const HEAD = 1.9
 
@@ -41,7 +39,7 @@ export function stepWorn(w: Worn, dt: number, sky: Readonly<WornSky>, pace: Worn
   if (snowing > FLAKES) w.snow = Math.min(1, w.snow + (dt * snowing) / pace.snowOn)
   else if (w.snow > 0) {
     const left = Math.max(0, w.snow - dt / (sky.indoors ? pace.indoors : pace.snowOff))
-    if (sky.indoors) w.wet = Math.min(1, w.wet + (w.snow - left) * MELTED)
+    if (sky.indoors) w.wet = Math.min(1, w.wet + (w.snow - left) * pace.melted)
     w.snow = left
   }
   // (a drizzle does not soak anyone to the skin: each rain has its own full)
@@ -53,7 +51,7 @@ export function stepWorn(w: Worn, dt: number, sky: Readonly<WornSky>, pace: Worn
 export class WornWeather {
   /** How much of it is drawn (`render.characters.worn`; 0: none). */
   share = 1
-  pace: WornPace = { snowOn: 40, snowOff: 15, wetOn: 10, dry: 45, indoors: 6 }
+  pace: WornPace = { snowOn: 40, snowOff: 15, wetOn: 10, dry: 45, indoors: 6, melted: 0.6 }
   private readonly sky: WornSky = { snowing: 0, raining: 0, covered: false, indoors: false }
   /** By whose it is, an entity and not its view: that is made anew with other clothes. */
   private readonly each = new WeakMap<object, Worn & { covered: boolean }>()
