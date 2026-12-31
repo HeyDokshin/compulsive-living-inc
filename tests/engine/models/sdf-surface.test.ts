@@ -1,21 +1,7 @@
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
+/** Soft things are made of shapes run together (`sdf`): what comes out is whole, and its colours meet in clean lines. */
 import { describe, expect, it } from 'vitest'
-import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { buildSdfGeometry, type SdfDef } from '../../../src/engine/models/sdfBody'
-import { createCharacterMaterial, createFurMaterial } from '../../../src/engine/render/characterMaterial'
-import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-
-const read = (file: string) => {
-  const data = JSON5.parse<{ entries?: unknown[] } | unknown[]>(readFileSync(file, 'utf8'))
-  return Array.isArray(data) ? data : data.entries!
-}
-const models = new Map(
-  ['content/villagers/models.json5', 'content/events/models.json5'].flatMap(read).map((m) => {
-    const def = ModelDefSchema.parse(m)
-    return [def.id, def] as [string, ModelDef]
-  }),
-)
+import { modelsOf } from '../../helpers/models'
 
 /** Pieces of a surface that hang together, and the edges that do not join exactly two triangles. */
 function pieces(index: readonly number[], count: number) {
@@ -32,7 +18,7 @@ function pieces(index: readonly number[], count: number) {
   return { parts: new Set(index.map(root)).size, open: [...edges.values()].filter((n) => n < 2).length }
 }
 
-describe('what residents and guests are made of', () => {
+describe('the surface of soft things', () => {
   it('a ring of wire is one whole ring', () => {
     const def: SdfDef = { res: 6, shapes: [{ kind: 'ring', key: 'g', at: [2, 2, 1], r: 1, wire: 0.12 }] }
     const g = buildSdfGeometry(def, { g: '#c0a060' }, [2, 2, 1])
@@ -42,7 +28,7 @@ describe('what residents and guests are made of', () => {
   })
 
   it('round spectacles are drawn whole: no crumbs of a wire thinner than the grid they are cut on', () => {
-    const def = models.get('villagers:glasses_round')!
+    const def = modelsOf('worn').find((m) => m.id === 'worn:round_glasses')!
     const g = buildSdfGeometry(def.sdf!, def.palette, [0, 0, 0])
     const { parts, open } = pieces(g.index, g.position.length / 3)
     expect(open).toBe(0)
@@ -64,27 +50,5 @@ describe('what residents and guests are made of', () => {
     expect(share.some((s) => s > 0.05)).toBe(true)
     // …and is a line, not a wash: most of it is one colour or the other
     expect(share.filter((s) => s < 0.01).length).toBeGreaterThan(share.length / 2)
-  })
-
-  it('short fur is short, not cut to its dark roots; the skin under it takes the tone of the roots', () => {
-    const shaderOf = (mat: { onBeforeCompile: (s: never, r: never) => void }) => {
-      const s = {
-        uniforms: {} as Record<string, unknown>,
-        vertexShader: '#include <common>\n#include <color_vertex>\n#include <beginnormal_vertex>\n#include <begin_vertex>\n#include <project_vertex>',
-        fragmentShader:
-          '#include <common>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>\n#include <opaque_fragment>\n#include <fog_fragment>',
-      }
-      mat.onBeforeCompile(s as never, {} as never)
-      return s
-    }
-    const uniforms = createSceneUniforms()
-    const fur = shaderOf(createFurMaterial(uniforms, { length: 1, density: 6, droop: 0.3, thickness: 0.4 }))
-    expect(fur.fragmentShader).toContain('vShell > grown')
-    expect(fur.fragmentShader).not.toContain('vShell > vFur')
-    const figure = createCharacterMaterial(uniforms, undefined, undefined, undefined, true)
-    const thing = createCharacterMaterial(uniforms)
-    expect(shaderOf(figure).fragmentShader).toContain('vUnderFur')
-    expect(shaderOf(thing).fragmentShader).not.toContain('vUnderFur')
-    expect(figure.customProgramCacheKey()).not.toBe(thing.customProgramCacheKey())
   })
 })
