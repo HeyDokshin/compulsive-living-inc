@@ -1,5 +1,6 @@
 // The pictures of characters' files (color and relief) made whole, in place:
-// node tools/models/skin_pictures.mjs [--spot=x,y,z,rx,ry,rz …] [--unmix=#first,#second,x,y,z,rx,ry,rz …] [--lift=0.03 [--keep=x,y,rx,ry …]] file.glb[,x,y,rx,ry[,x,y,rx,ry…]] …
+// node tools/models/skin_pictures.mjs [--spot=x,y,z,rx,ry,rz …] [--unmix=#first,#second,x,y,z,rx,ry,rz …]
+//   [--repaint=#paint,#other,x,y,z,rx,ry,rz …] [--lift=0.03 [--keep=x,y,rx,ry …]] file.glb[,x,y,rx,ry[,x,y,rx,ry…]] …
 // - the ground between the pieces of a picture was black: from afar (mipmaps) and at every seam it bled into the
 //   character as dark specks and lines. It takes the colors of the pieces next to it instead;
 // - slopes that face into the body (left by whatever baked them) are laid flat: they shone as slivers;
@@ -8,13 +9,15 @@
 // - the same anywhere on the body, inside an ellipsoid (`--spot`, for all the files named): a painted highlight, a stray mark;
 // - where two paints ran into each other, such an ellipsoid with their colours (`--unmix`) tells them apart: a smear goes
 //   to the first;
+// - `--repaint` turns one paint into another inside such an ellipsoid, its shading and the paints of another hue stay: a
+//   shirt's colour that ran onto the trousers;
 // - with `--lift`, what is nearly black becomes at least so bright (linear), but for what is inside a `--keep` on the
 //   front (a nose): the game's light shapes it then.
 // The pictures are packed again by Chrome (WebP), the rest of the file is carried over byte for byte.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { readSkin } from './skin_glb.mjs'
-import { fillGaps, layFlat, lift, paintOver, placesOf, unmix } from './texels.mjs'
+import { fillGaps, layFlat, lift, paintOver, placesOf, repaint, unmix } from './texels.mjs'
 
 /** @param {Buffer} file */
 function open(file) {
@@ -63,6 +66,7 @@ const { values, positionals } = parseArgs({
   options: {
     spot: { type: 'string', multiple: true, default: [] },
     unmix: { type: 'string', multiple: true, default: [] },
+    repaint: { type: 'string', multiple: true, default: [] },
     lift: { type: 'string', default: '0' },
     keep: { type: 'string', multiple: true, default: [] },
   },
@@ -77,12 +81,15 @@ const spots = values.spot.map((s) => {
   const [x, y, z, rx, ry, rz] = numbersOf('spot', s, 6)
   return { x, y, z, rx, ry, rz }
 })
-const mixes = values.unmix.map((s) => {
+/** Two colours and the place where they are. @param {'unmix' | 'repaint'} name @param {string} s */
+function paintsOf(name, s) {
   const [, first, second, place] = /^#([0-9a-f]{6}),#([0-9a-f]{6}),(.+)$/i.exec(s) ?? []
-  if (!first || !second || !place) throw new Error(`skin_pictures: --unmix takes two colours and a place, got "${s}"`)
-  const [x, y, z, rx, ry, rz] = numbersOf('unmix', place, 6)
+  if (!first || !second || !place) throw new Error(`skin_pictures: --${name} takes two colours and a place, got "${s}"`)
+  const [x, y, z, rx, ry, rz] = numbersOf(name, place, 6)
   return { first: [...Buffer.from(first, 'hex')], second: [...Buffer.from(second, 'hex')], x, y, z, rx, ry, rz }
-})
+}
+const mixes = values.unmix.map((s) => paintsOf('unmix', s))
+const changes = values.repaint.map((s) => paintsOf('repaint', s))
 const keep = values.keep.map((s) => {
   const [x, y, rx, ry] = numbersOf('keep', s, 4)
   return { x, y, rx, ry }
@@ -126,6 +133,7 @@ async function main() {
       paintOver(picture, places, marks, image === relief ? [128, 128, 255] : null)
       if (image === relief) layFlat(picture)
       else {
+        for (const change of changes) repaint(picture, places, change)
         for (const mix of mixes) unmix(picture, places, mix)
         if (floor > 0) lift(picture, places, floor, keep)
       }
