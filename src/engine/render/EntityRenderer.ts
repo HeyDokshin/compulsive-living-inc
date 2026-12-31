@@ -151,7 +151,7 @@ export class EntityRenderer {
   private arriving = new Map<Object3D, number>()
   private leaving = new LeavingViews(disposeView)
   /** Characters on their way to another file. */
-  private readonly standIns = new StandIns()
+  private readonly standIns = new StandIns((e, body, dt) => void this.live(body, dt, !!e.biped, this.onFeet(e, !!e.view?.userData.away)))
   /** Who takes a thing that goes (`leaveTo`). */
   private leavingTo = new WeakMap<Entity, Entity>()
   private born: Object3D[] = []
@@ -305,7 +305,7 @@ export class EntityRenderer {
             this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
-      const anim = view && this.live(view, dist, ctx.dt, !!e.biped, !away && e.biped?.action?.name !== 'climb')
+      const anim = view && this.live(view, ctx.dt, !!e.biped, this.onFeet(e, away))
       const tilt = this.tilts.get(e)
       if (batched) {
         const previous = this.farMeshes.get(e)
@@ -357,12 +357,18 @@ export class EntityRenderer {
     const { x, y, z } = who.position
     this.worn.step(who, who, x, y, z, this.dt, this.world, (this.frame + index) % 15 === 0)
     if (!this.inView(x, y, z, DEFAULT_RADIUS)) return
-    const anim = this.live(who, Math.hypot(x - this.focusX, z - this.focusZ), this.dt, true, true)
+    const anim = this.live(who, this.dt, true, true)
     this.shadeUnder(shade, anim, x, y, z, y)
   }
 
-  /** A frame of a character's body, so far from the middle of the view: its fur, its moves; one who `walks` has its feet on the ground, if it `stands` on it now. */
-  private live(view: Object3D, dist: number, dt: number, walks: boolean, stands: boolean): SkinnedAnim | undefined {
+  /** Neither off its place (`away`) nor on a ladder. */
+  private onFeet(e: Entity, away: boolean): boolean {
+    return !away && e.biped?.action?.name !== 'climb'
+  }
+
+  /** A frame of a character's body where it is: its fur, its moves; one who `walks` has its feet on the ground, if it `stands` on it now. */
+  private live(view: Object3D, dt: number, walks: boolean, stands: boolean): SkinnedAnim | undefined {
+    const dist = Math.hypot(view.position.x - this.focusX, view.position.z - this.focusZ)
     furOf(view)?.at(dist)
     const anim = animOf(view)
     if (!anim) return undefined

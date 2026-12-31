@@ -1,5 +1,5 @@
 /** The graphics turned while the game goes on: a character goes over to its other file, and is there all the while. */
-import { BoxGeometry, Group, Mesh, Quaternion, Scene, type Object3D } from 'three'
+import { AnimationClip, Bone, BoxGeometry, Group, Mesh, Quaternion, QuaternionKeyframeTrack, Scene, type Object3D } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
@@ -21,6 +21,18 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+/** Standing and sitting still, the hips each at an angle of its own; walking and running they turn to and fro. */
+const CLIPS = Object.entries({ idle: [0, 0, 0], seated: [1, 1, 1], walk: [0, 1, 0], run: [0, 1, 0] }).map(
+  ([name, at]) =>
+    new AnimationClip(name, 1, [
+      new QuaternionKeyframeTrack(
+        'spine.quaternion',
+        [0, 0.5, 1],
+        at.flatMap((x) => [Math.sin(x / 2), 0, 0, Math.cos(x / 2)]),
+      ),
+    ]),
+)
+
 /** One character on the island. Its files come when the test says so, each with a mesh named after it. */
 function stage() {
   const models = new Registry('models', ModelDefSchema)
@@ -32,7 +44,11 @@ function stage() {
     const body = new Mesh(new BoxGeometry())
     body.name = light ? 'light' : 'full'
     const lays = Object.fromEntries(LAYS.map((name) => [name, []]))
-    return { scene: new Group().add(body), scale: 1, sole: 0, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }
+    const hips = Object.assign(new Bone(), { name: 'spine' })
+    const none = { scale: 1, sole: 0, roles: {}, hits: {}, grip: new Quaternion(), lays, soft: [], idleRise: 0 }
+    const steps = { stride: 1, contact: [[1], [1]], rise: 0 }
+    const paces = { walkPace: 1, runPace: 1.8, walkSteps: steps, runSteps: steps }
+    return { ...none, ...paces, scene: new Group().add(body, hips), clips: new Map(CLIPS.map((c) => [c.name, c])) }
   }
   Object.assign(library.skinned, { load })
   const entities = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
@@ -94,6 +110,31 @@ describe('the graphics turned on the way', () => {
     expect(seen()).toEqual(['light'])
     expect(anim.disposed).toBe(true)
     expect(old.parent).toBeNull()
+  })
+
+  it('the old body does what the new one is told: walks, stops, sits down', async () => {
+    const { frame, who, old } = await turned()
+    const hips = old.getObjectByName('spine')!
+    /** How far the hips turn over so many frames, and where they are at the end (radians). */
+    const watch = (told: (a: SkinnedAnim) => void, frames = 90) => {
+      let [least, most] = [Infinity, -Infinity]
+      for (let i = 0; i < frames; i++) {
+        told(who.view.userData.skinned as SkinnedAnim)
+        frame()
+        if (i < frames - 60) continue
+        const at = 2 * Math.asin(hips.quaternion.x)
+        ;[least, most] = [Math.min(least, at), Math.max(most, at)]
+      }
+      return { swing: most - least, at: most }
+    }
+    expect(watch((a) => a.gait(1)).swing).toBeGreaterThan(0.8)
+    expect(watch((a) => a.gait(0), 240).swing).toBeLessThan(0.01)
+    expect(watch((a) => void a.loop('seated')).at).toBeCloseTo(1, 2)
+    // …and stands with its feet on the ground, as whoever has all their files does
+    const update = vi.spyOn(old.userData.skinned as SkinnedAnim, 'update')
+    Object.assign(who, { biped: { speed: 0 } })
+    frame()
+    expect(update.mock.lastCall![1]).toBeTypeOf('function')
   })
 
   it('turned there and back before the file came, one is still seen once', async () => {
