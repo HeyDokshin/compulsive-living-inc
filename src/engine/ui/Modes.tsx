@@ -3,6 +3,9 @@ import { useDrop } from './drop'
 import { useGlass } from './glass'
 import { Key } from './Key'
 
+/** So much of the row is seen beside the chosen one (px). */
+const EDGE = 5
+
 /**
  * A few of which one is chosen, side by side, a drop of light gliding to it: ways to use one thing (a glass pill on the
  * HUD), the choices of a setting (a sunk track in a window). `hint`: the key that goes round them.
@@ -26,7 +29,12 @@ export function Modes(props: {
   useEffect(() => {
     if (shown.current === props.value) return
     shown.current = props.value
-    row.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const el = row.current
+    const chosen = el?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!el || !chosen) return
+    // (the row alone: `scrollIntoView` moves what it is in as well)
+    const { offsetLeft: left, offsetWidth: wide } = chosen
+    el.scrollLeft = Math.max(0, Math.min(left - EDGE, Math.max(left + wide + EDGE - el.clientWidth, el.scrollLeft)))
   })
   return (
     <div class="cl-modes cl-lg" ref={both.current} role="group" aria-label={props.label}>

@@ -768,13 +768,18 @@ it('drawn once more while the game is put together anew, the window is only empt
 it('the section chosen is brought into sight in its row, which goes on past the edge of a phone', async () => {
   const w = await atelier(false)
   await w.press('Лицо')
-  const seen: string[] = []
+  vi.stubGlobal('requestAnimationFrame', () => 0)
   const chip = w.button('Рисунки')!
-  vi.spyOn(Object.getPrototypeOf(chip) as { scrollIntoView(): void }, 'scrollIntoView').mockImplementation(function (this: typeof chip) {
-    seen.push(this.text)
-  })
+  const row = Object.assign(chip.parentNode!, { clientWidth: 300, scrollLeft: 0 })
+  Object.assign(chip, { offsetLeft: 280, offsetWidth: 90 })
   await w.press('Рисунки')
-  expect(seen).toEqual(['Рисунки'])
+  expect(row.scrollLeft).toBeGreaterThanOrEqual(70)
+  expect(row.scrollLeft).toBeLessThan(280)
+  // (moved by a finger, it stays where it is until another is chosen)
+  row.scrollLeft = 20
   await w.press('Веснушки')
-  expect(seen).toEqual(['Рисунки'])
+  expect(row.scrollLeft).toBe(20)
+  Object.assign(w.button('Голова')!, { offsetLeft: 5, offsetWidth: 90 })
+  await w.press('Голова')
+  expect(row.scrollLeft).toBe(0)
 })
