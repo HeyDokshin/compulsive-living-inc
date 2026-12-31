@@ -1,6 +1,7 @@
 /** Which dye a spot of a body takes, by its colour and its place: a tail is not trousers, a cuff is not fur. */
 import { expect, it } from 'vitest'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
+import { dyeRules, dyeSpot, rgbOf, toLab, type Rgb } from '../../../src/engine/models/skinDye'
 import { gapTo, spotOf } from '../../../src/engine/models/skinKinds'
 import { repoJson5 } from '../../helpers/content'
 
@@ -43,4 +44,27 @@ it("the grey hairs of Bublik's nape take one dye, the same as the dark ones abou
     expect(dyeAt('villagers:bublik', spot), String(spot)).toBe('d')
   // on the crown it is the edge of the white blaze
   expect(dyeAt('villagers:bublik', [100, 91, 87, 1.5, 0.12, 0])).toBe('a')
+})
+
+it("Shishka's paws are of the fur on her head, though the paws of the model are lighter than the black of its head", () => {
+  const { surfaces } = repoJson5<{ id: string; skinned: object }[]>('content/events/models.json5').find((m) => m.id === 'events:bruno')!.skinned as {
+    surfaces: object[]
+  }
+  const bruno = ModelDefSchema.parse({ id: 'a:b', skinned: { surfaces } }).skinned!
+  const { colors } = repoJson5<{ entries: { id: string; colors: Record<string, string> }[] }>('content/villagers/villagers.villagers.json5').entries.find(
+    (v) => v.id === 'villagers:shishka',
+  )!
+  const rules = dyeRules(bruno, colors)
+  const off = (rgb: Rgb) => Math.hypot(...toLab(rgb).map((v, i) => v - toLab(rgbOf(colors.s!))[i]!))
+  // (read from both files: the back of a paw, its palm, a finger; the black by an eye)
+  for (const [r, g, b, y, x, z] of [
+    [100, 95, 89, 0.995, 0.81, 0.04],
+    [101, 96, 89, 0.969, 0.867, 0.139],
+    [103, 94, 83, 1.015, 0.85, 0.077],
+    [94, 84, 76, 1.036, 0.744, -0.05],
+    [85, 80, 70, 0.933, 0.752, 0.166],
+    [76, 71, 61, 0.989, 0.719, 0.136],
+    [58, 51, 45, 1.476, 0.25, 0.35],
+  ] as const)
+    expect(off(dyeSpot(bruno, rules, [r / 255, g / 255, b / 255], x, y, z)), String([r, g, b])).toBeLessThan(0.11)
 })
