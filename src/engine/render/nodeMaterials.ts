@@ -1,4 +1,4 @@
-import type { DirectionalLight, WebGLRenderer } from 'three'
+import type { WebGLRenderer } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { NodeKit } from './nodes/kit'
 import type { SceneUniforms } from './SceneUniforms'
@@ -9,28 +9,19 @@ import type { SceneUniforms } from './SceneUniforms'
  */
 export class NodeMaterials {
   private kit: Promise<NodeKit> | null = null
-  private soft = false
 
   constructor(
     private renderer: WebGLRenderer,
     private uniforms: SceneUniforms,
-    private sun: DirectionalLight,
   ) {}
 
   /** What they are made of; loaded when first asked for. */
   want(): Promise<NodeKit> {
-    this.kit ??= import('./nodes/kit').then(({ NodeKit }) => {
-      const kit = new NodeKit(this.renderer, this.uniforms, this.sun)
-      kit.softShadows(this.soft)
-      return kit
-    })
+    this.kit ??= import('./nodes/kit').then(({ NodeKit }) => new NodeKit(this.renderer, this.uniforms))
     return this.kit
   }
 
-  /** The settings, or how shadows are drawn, have changed. */
-  applyConfig(families: EngineConfig['render']['nodes'], softShadows: boolean): void {
-    this.soft = softShadows
-    void this.kit?.then((kit) => kit.softShadows(this.soft))
+  applyConfig(families: EngineConfig['render']['nodes']): void {
     if (Object.values(families).some(Boolean)) void this.want()
   }
 }

@@ -46,6 +46,11 @@ function ofIsland<B extends Made<NodeMaterial>>(Base: B) {
     sway = 0
     roughShade = false
 
+    /** What is built into the shader is in its key, or two materials alike but for that would share the first one's. */
+    override customProgramCacheKey(): string {
+      return `${super.customProgramCacheKey()}|island:${this.style ? 1 : 0}:${this.sway}:${this.roughShade ? 1 : 0}`
+    }
+
     override setupPosition(builder: Builder): Node {
       const mesh = builder.object as InstancedMesh
       const many = mesh.isInstancedMesh === true

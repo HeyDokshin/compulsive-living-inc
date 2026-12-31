@@ -1,7 +1,12 @@
-import type { BufferAttribute } from 'three'
+import type { BufferAttribute, BufferGeometry } from 'three'
+
+type Numbers = BufferAttribute['array']
+/** What kind of numbers those let go of were. */
+const kinds = new WeakMap<object, new (length: number) => Numbers>()
 
 function letGo(this: BufferAttribute): void {
-  this.array = null as unknown as BufferAttribute['array']
+  if (this.array) kinds.set(this, this.array.constructor as new (length: number) => Numbers)
+  this.array = null as unknown as Numbers
 }
 
 /**
@@ -9,3 +14,14 @@ function letGo(this: BufferAttribute): void {
  * loses it (the ground: tens of megabytes of it).
  */
 export const letGoOnceUploaded = (attribute: BufferAttribute): BufferAttribute => attribute.onUpload(letGo)
+
+/** Runs `look` with empty arrays in place of those let go of: for who asks a geometry only what kind of numbers it has. */
+export function withKinds(geometry: BufferGeometry, look: () => void): void {
+  const gone = (Object.values(geometry.attributes) as BufferAttribute[]).filter((a) => !a.array && kinds.has(a))
+  for (const a of gone) a.array = new (kinds.get(a)!)(0)
+  try {
+    look()
+  } finally {
+    for (const a of gone) a.array = null as unknown as Numbers
+  }
+}

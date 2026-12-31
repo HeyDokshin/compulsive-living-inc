@@ -1,5 +1,6 @@
 import {
   clamp,
+  cubeTexture,
   dFdx,
   dFdy,
   float,
@@ -22,7 +23,7 @@ import {
   vec4,
 } from 'three/tsl'
 import type { Node, NodeBuilder } from 'three/webgpu'
-import type { DepthTexture, LightShadow } from 'three'
+import type { CubeDepthTexture, DepthTexture, LightShadow } from 'three'
 import { TextureBase, type Builder } from './builder'
 import { PCSS_FILTER, PCSS_LEAN, PCSS_MAX_TEXELS, PCSS_ROUGH_FILTER, PCSS_ROUGH_SEARCH, PCSS_SEARCH, PCSS_STEP } from '../pcss'
 
@@ -51,8 +52,13 @@ type FilterInputs = {
 /** One number of the four (three's typings have no such reading). */
 const part = (of: Node<'vec4'>, i: Node<'int'>) => (of as unknown as { element(i: Node<'int'>): Node<'float'> }).element(i)
 
+/** A lamp's shadows in a plain map: one look at its depth, as in GLSL (three's own asks the card to compare, and a plain map can't). */
+export const lampFilter = Fn(({ depthTexture, bd3D, dp }: { depthTexture: CubeDepthTexture; bd3D: Node<'vec3'>; dp: Node<'float'> }) =>
+  step(dp, (cubeTexture as unknown as (map: CubeDepthTexture, way: Node<'vec3'>) => Node<'vec4'>)(depthTexture, bd3D).r),
+)
+
 /**
- * The soft shadows of pcss.ts as the sun's `shadow.filterNode`, for the plain shadow map (`BasicShadowMap`): what is worked
+ * The soft shadows of pcss.ts as a light's `shadow.filterNode`, for the plain shadow map (`BasicShadowMap`): what is worked
  * out and why is said there; the steps are the same, so are the numbers. A material with `roughShade` takes fewer samples.
  */
 export const pcssFilter = Fn(({ depthTexture, shadowCoord, shadow }: FilterInputs, builder: NodeBuilder) => {

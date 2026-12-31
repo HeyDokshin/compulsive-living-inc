@@ -1,5 +1,6 @@
 /** One scene drawn twice by the game's own modules, with GLSL materials and with node ones; put on a page by ../nodes.e2e.ts. */
 import {
+  ACESFilmicToneMapping,
   BasicShadowMap,
   Color,
   ConeGeometry,
@@ -8,33 +9,53 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
+  MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  PointLight,
   Quaternion,
   Scene,
   ShaderChunk,
   SphereGeometry,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
+  type BufferAttribute,
 } from 'three'
+import { letGoOnceUploaded } from '../../../src/engine/render/letGo'
 import { NodeKit } from '../../../src/engine/render/nodes/kit'
 import { penumbraScale, withPcss } from '../../../src/engine/render/pcss'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { stylize } from '../../../src/engine/render/style'
 
-/** `soft`: the soft shadows; `many`: instances in each of the two meshes; `curve`: how the world bends; `colours`: each instance its own. */
+/**
+ * `kind`: of the materials; `soft`: the soft shadows, `rough`: fewer samples of them on the plants; `many`: instances in each
+ * of the two meshes; `curve`: how the world bends; `colours`: each instance its own; `into`: a picture of its own instead of the
+ * canvas, as the game draws; `cold`: drawn without being compiled first, the ground's buffers let go of; `lamp`: one more light, a lamp with shadows; `later`: what changes after the first frames: the size of the shadow map, or its kind, there and back.
+ */
 export interface Look {
+  kind?: 'basic' | 'lambert' | 'standard'
   soft?: boolean
+  rough?: boolean
   many?: number
   curve?: number
   colours?: boolean
+  into?: boolean
+  cold?: boolean
+  lamp?: boolean
+  later?: 'size' | 'softness'
 }
 const [W, H, MAP, HALF] = [480, 300, 1024, 12]
 
-async function draw(nodes: boolean, { soft = false, many = 40, curve = 0, colours = false }: Look): Promise<Uint8Array> {
+const GLSL = { basic: MeshBasicMaterial, lambert: MeshLambertMaterial, standard: MeshStandardMaterial }
+
+async function draw(nodes: boolean, look: Look): Promise<Uint8Array> {
+  const { kind = 'lambert', soft = false, rough = false, many = 40, curve = 0, colours = false, into = false, cold = false, lamp = false, later } = look
   const renderer = new WebGLRenderer({ antialias: false })
+  renderer.toneMapping = ACESFilmicToneMapping
   renderer.setSize(W, H, false)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = soft ? BasicShadowMap : PCFShadowMap
@@ -53,16 +74,23 @@ async function draw(nodes: boolean, { soft = false, many = 40, curve = 0, colour
   sun.shadow.normalBias = 0.035
   sun.shadow.radius = soft ? penumbraScale(0.035, 1, 60, HALF, MAP) : 2
   scene.add(sun, new HemisphereLight(0xffffff, 0x667755, 1))
-  const kit = nodes ? new NodeKit(renderer, uniforms, sun) : null
-  kit?.softShadows(soft)
-  const material = (color: number, sway = 0) =>
-    kit?.lambert({ color }, { sway }) ?? stylize(uniforms, new MeshLambertMaterial({ color }), { sway, lamps: false })
+  if (lamp) {
+    const bulb = new PointLight(0xffaa55, 60, 14, 2)
+    bulb.position.set(-2, 4, 4)
+    bulb.castShadow = true
+    bulb.shadow.bias = -0.004
+    scene.add(bulb)
+  }
+  const kit = nodes ? new NodeKit(renderer, uniforms) : null
+  const material = (color: number, sway = 0, roughShade = false) =>
+    kit?.[kind]({ color }, { sway, roughShade }) ?? stylize(uniforms, new GLSL[kind]({ color }), { sway, roughShade, lamps: false })
 
   const ground = new Mesh(new PlaneGeometry(40, 40, 60, 60).rotateX(-Math.PI / 2), material(0x88aa55))
-  const ball = new Mesh(new SphereGeometry(0.9, 32, 20), material(0xcc7744))
+  const ball = new Mesh(new SphereGeometry(0.9, 32, 20), material(0xcc7744, 0.4))
   ball.position.set(0, 2.2, 5)
+  // (the ball sways harder than the ground, which does not: materials alike but for that)
   // two meshes with one material and one geometry between them
-  const [plant, cone] = [material(0x4f8a3c, 0.1), new ConeGeometry(0.35, 1.6, 7, 5).translate(0, 0.8, 0)]
+  const [plant, cone] = [material(0x4f8a3c, 0.1, rough), new ConeGeometry(0.35, 1.6, 7, 5).translate(0, 0.8, 0)]
   const up = new Vector3(0, 1, 0)
   const rows = [-1, 1].map((side) => {
     const mesh = new InstancedMesh(cone, plant, many)
@@ -81,15 +109,42 @@ async function draw(nodes: boolean, { soft = false, many = 40, curve = 0, colour
   const camera = new PerspectiveCamera(32, W / H, 1, 200)
   camera.position.set(3, 14, 20)
   camera.lookAt(0, 0.5, 1)
-  await renderer.compileAsync(scene, camera)
-  // (twice: a geometry whose buffers were let go of after the first would show in the second)
-  for (let i = 0; i < 2; i++) {
-    renderer.render(scene, camera)
-    await Promise.resolve()
+  const picture = into ? new WebGLRenderTarget(W, H) : null
+  renderer.setRenderTarget(picture)
+  if (cold) {
+    // (the game keeps no copy of the ground once the card has it: were it let go of there too, nothing could bring it back)
+    ground.geometry.computeBoundingSphere()
+    for (const a of Object.values(ground.geometry.attributes)) letGoOnceUploaded(a as BufferAttribute)
   }
-  renderer.render(scene, camera)
-  const [gl, out] = [renderer.getContext(), new Uint8Array(W * H * 4)]
-  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, out)
+  const frames = async () => {
+    for (let i = 0; i < 3; i++) {
+      renderer.render(scene, camera)
+      await Promise.resolve()
+    }
+  }
+  const shadows = (on: boolean, size = MAP) => {
+    renderer.shadowMap.type = on ? BasicShadowMap : PCFShadowMap
+    sun.shadow.mapSize.set(size, size)
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null
+    if (on !== soft || size === MAP) for (const o of [ground, ball, ...rows]) (o.material as MeshLambertMaterial).needsUpdate = true
+  }
+  if (!cold) await renderer.compileAsync(scene, camera)
+  await frames()
+  if (later === 'size') shadows(soft, MAP * 2)
+  if (later === 'softness') {
+    shadows(!soft)
+    await frames()
+    shadows(soft)
+  }
+  if (later) await frames()
+  const out = new Uint8Array(W * H * 4)
+  if (picture) renderer.readRenderTargetPixels(picture, 0, 0, W, H, out)
+  else {
+    const gl = renderer.getContext()
+    renderer.render(scene, camera)
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, out)
+  }
   renderer.dispose()
   renderer.forceContextLoss()
   return out
