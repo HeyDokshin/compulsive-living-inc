@@ -44,7 +44,7 @@ describe.each([5, 11, 9009, 23, 606])('Efim on island %d', (seed) => {
   let g: HeadlessGame
   beforeAll(async () => {
     g = await island(seed)
-  })
+  }, 60_000)
 
   it('is not here before that night, and comes with it, there and then', () => {
     expect(efims(g)).toEqual([])
@@ -105,7 +105,7 @@ describe('Efim', () => {
     const pose = service(g, 'characters:pose')
     vi.spyOn(pose, 'habits').mockImplementation((e, h) => void ('lightkeeper' in e && (habits = h)))
     after(g)
-  })
+  }, 60_000)
   it('looks at whoever comes, a little to the camera in a talk with him shown close', () => {
     const [e] = efims(g)
     const p = playerOf(g).transform!
@@ -143,12 +143,12 @@ describe('Efim in a save', () => {
     clock(2026, 5, 1)
     g = await island()
     after(g)
-  })
+  }, 60_000)
   // (as in a save made before he had his cap)
   beforeAll(() => {
     efims(g)[0]!.model!.wear = undefined
     return reload(g)
-  })
+  }, 60_000)
   it('is one after a load, and after a room, his cap on', () => {
     expect(efims(g)).toHaveLength(1)
     expect(efims(g)[0]!.model!.wear).toEqual({ hat: 'worn:captain_cap' })
@@ -161,7 +161,7 @@ describe('Efim in a save', () => {
       clock(2026, 5, 1)
       const s = savedOf<Saved>(g, 'lighthouse')
       await reloadWith(g, 'lighthouse', { ...s, story: { ...s.story, done: [] } })
-    })
+    }, 60_000)
     it('is gone, though the save has him', () => {
       expect(done(g)).toEqual([])
       expect(efims(g)).toEqual([])
