@@ -42,6 +42,28 @@ describe("a skinned character's surface", () => {
     mat.dispose()
   })
 
+  it('lights its edge by the knobs every figure shares, held down to what the thing is in full light, and its face more than its feet', () => {
+    const { mat, shader, uniforms } = compile(new MeshStandardMaterial())
+    for (const knob of ['uRimSun', 'uRimLamp', 'uFillFeet'] as const) expect(shader.uniforms[knob]).toBe(uniforms.plush[knob])
+    const light = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#include <lights_fragment_end>'))
+    expect(light).toContain('outgoingLight += rim * skinEdgeKept(')
+    expect(light).toContain('skinFillAt(vBindAt.y, uFillFeet)')
+    mat.dispose()
+  })
+
+  it("takes its edge from a room's lamps and from the island's", () => {
+    const { mat, shader } = compile(new MeshStandardMaterial())
+    const declared = shader.fragmentShader.indexOf('lampsEdge = vec3(0.0)')
+    const [room, island] = ['getPointLightInfo( pointLights[ i ], geometryPosition, lampHere )', 'lampsEdge += uLampColor[i]'].map((s) =>
+      shader.fragmentShader.indexOf(s),
+    )
+    expect(declared).toBeGreaterThan(0)
+    expect(room).toBeGreaterThan(declared)
+    expect(island).toBeGreaterThan(declared)
+    expect(shader.fragmentShader.indexOf('skinEdge(ambient')).toBeGreaterThan(island!)
+    mat.dispose()
+  })
+
   it('presses the head into the collar on the bone it turns on, for the one seen from its own eyes', () => {
     const { mat, shader } = compile(new MeshStandardMaterial())
     expect((shader.uniforms.uNeck!.value as { w: number }).w).toBe(0) // (everyone else keeps it)
