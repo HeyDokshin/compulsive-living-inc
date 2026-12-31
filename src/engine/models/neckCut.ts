@@ -270,8 +270,10 @@ function looksOf(skin: BufferGeometry, over: Float32Array, way: 1 | -1, { from, 
   const along: number[] = []
   over.forEach((f, i) => f * way > 0 && f * way < to && along.push(i))
   if (!bare || !along.length) return { clean: (i) => i, mend: () => undefined }
-  const most = along.reduce((sum, i) => sum + bare.getX(i), 0) * 2 > along.length ? 1 : 0
-  const good = along.filter((i) => bare.getX(i) === most && over[i]! * way > from)
+  // (below 0: metal of a light one)
+  const isBare = (i: number) => bare.getX(i) > 0
+  const most = along.filter(isBare).length * 2 > along.length
+  const good = along.filter((i) => isBare(i) === most && over[i]! * way > from)
   const known = new Map<number, number>()
   const clean = (vertex: number) => {
     const off = (i: number) =>
@@ -283,7 +285,7 @@ function looksOf(skin: BufferGeometry, over: Float32Array, way: 1 | -1, { from, 
   return {
     clean,
     mend: (v) => {
-      const here = good.length && v.some((i) => bare.getX(i) !== most) && v.some((i) => over[i]! * way > 0) && v.every((i) => over[i]! * way < to)
+      const here = good.length && v.some((i) => isBare(i) !== most) && v.some((i) => over[i]! * way > 0) && v.every((i) => over[i]! * way < to)
       return here ? clean(v[0]) : undefined
     },
   }

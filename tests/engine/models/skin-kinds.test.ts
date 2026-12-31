@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Texture } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
-import { kindFinder, setKinds, setThin, type Surfaces } from '../../../src/engine/models/skinKinds'
+import { KINDS, kindFinder, setKinds, setThin, type Surfaces } from '../../../src/engine/models/skinKinds'
 import { repoJson5 } from '../../helpers/content'
 
 const SKIN = 0
@@ -316,5 +316,9 @@ it('a light character is plain cloth all over, and still knows where it is bare'
     setKinds(g, new Texture({} as HTMLImageElement), [{ color: '#4a2414', is: 'hair' }], plain)
     expect([...g.getAttribute('bare').array]).toEqual([1, 1, 1])
     expect(g.getAttribute('kindA').array[HAIR]).toBe(plain ? 0 : 255)
+    // its metal does not shine, and is told apart all the same: no lid is drawn over glasses
+    setKinds(g, new Texture({} as HTMLImageElement), [{ color: '#4a2414', is: 'metal' }], plain)
+    expect([...g.getAttribute('bare').array]).toEqual(plain ? [-1, -1, -1] : [0, 0, 0])
+    expect(g.getAttribute('kindB').array[KINDS.indexOf('metal') - 4]).toBe(plain ? 0 : 255)
   }
 })
