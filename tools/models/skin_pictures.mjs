@@ -1,5 +1,5 @@
 // The pictures of characters' files (color and relief) made whole, in place:
-// node tools/models/skin_pictures.mjs [--spot=x,y,z,rx,ry,rz …] [--unmix=#first,#second,x,y,z,rx,ry,rz …] [--lift=0.03 [--keep=x,y,rx,ry …]] file.glb[,x,y,rx,ry[,x,y,rx,ry…]] …
+// node tools/models/skin_pictures.mjs [--spot=x,y,z,rx,ry,rz …] [--unmix=#first,#second,x,y,z,rx,ry,rz …] [--lift=0.03 [--keep=x,y,rx,ry …]] [--by=full.glb] file.glb[,x,y,rx,ry[,x,y,rx,ry…]] …
 // - the ground between the pieces of a picture was black: from afar (mipmaps) and at every seam it bled into the
 //   character as dark specks and lines. It takes the colors of the pieces next to it instead;
 // - slopes that face into the body (left by whatever baked them) are laid flat: they shone as slivers;
@@ -10,6 +10,8 @@
 //   to the first;
 // - with `--lift`, what is nearly black becomes at least so bright (linear), but for what is inside a `--keep` on the
 //   front (a nose): the game's light shapes it then.
+// - `--by=full.glb`: where a spot of the picture lies is read from this file (the full one a light copy was thinned from, of
+//   the same picture): a thinned mesh may have triangles stretched across others in the picture, and they hide the face.
 // The pictures are packed again by Chrome (WebP), the rest of the file is carried over byte for byte.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
@@ -65,6 +67,7 @@ const { values, positionals } = parseArgs({
     unmix: { type: 'string', multiple: true, default: [] },
     lift: { type: 'string', default: '0' },
     keep: { type: 'string', multiple: true, default: [] },
+    by: { type: 'string' },
   },
 })
 /** Numbers of an option, as many as it needs. @param {string} name @param {string} text @param {number} count */
@@ -97,7 +100,7 @@ async function main() {
     const [path, ...numbers] = arg.split(',')
     const file = readFileSync(path)
     const { json, bin, color, relief } = open(file)
-    const skin = readSkin(file)
+    const skin = readSkin(values.by ? readFileSync(values.by) : file)
     /** @type {import('./texels.mjs').Mark[]} */
     const marks = [...spots]
     for (let i = 0; i + 3 < numbers.length; i += 4) {
