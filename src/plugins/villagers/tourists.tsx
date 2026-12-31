@@ -101,11 +101,11 @@ export function setupTourists(api: PluginApi, { cfg, defs, state, touch, dressOf
     const at = api.placement.find({ x: cx, z: cz }, { front: 1, anywhere: true }, 0, cfg.tourists.range)
     if (!at) return
     const s = v.scale ?? 1
-    const { parts, palette, prop, skin } = dressOf(v)
+    const { parts, wear, palette, prop, skin } = dressOf(v)
     api.entities.spawn({
       name: v.name,
       transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
-      model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+      model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, wear, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
       biped: { speed: 0 },
       blobShadow: { radius: 0.38 * s, opacity: 0.34 },
       ...(prop ? { inventory: { slots: [{ id: prop, count: 1 }], equipped: 0 } } : {}),

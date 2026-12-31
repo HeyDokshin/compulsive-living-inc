@@ -8,6 +8,7 @@ import {
   Quaternion,
   Skeleton,
   SkinnedMesh,
+  Vector3,
   type Material,
   type Object3D,
 } from 'three'
@@ -85,7 +86,7 @@ describe('skinned characters', () => {
 })
 
 it('attaches clothing to one clone in bind space and follows its bone', async () => {
-  const { lib, arrive } = library({ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1] })
+  const { lib, arrive } = library([{ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1], turn: [0, 0, 0] }])
   const wrap = new Group()
   const dressed = lib.create('a:b', { part: (slot) => (slot === 'wrap' ? wrap : undefined) })
   const plain = lib.create('a:b')
@@ -99,8 +100,34 @@ it('attaches clothing to one clone in bind space and follows its bone', async ()
   expect(wrap.matrixWorld.elements[13]).toBeCloseTo(3)
 })
 
+it('puts each thing where its slot is, turned as the fit says, and nothing on a slot the model has not', async () => {
+  const { lib, arrive } = library([
+    { slot: 'wrap', bone: 'joint', at: [0, 1, 0], scale: [1, 1, 1], turn: [0, 0, 0] },
+    { slot: 'hat', bone: 'joint', at: [0, 2, 0.5], scale: [2, 1, 2], turn: [0, 90, 0] },
+  ])
+  const things: Record<string, Group> = { hat: new Group(), glasses: new Group() }
+  const asked: string[] = []
+  const view = lib.create('a:b', { part: (slot) => (asked.push(slot), things[slot]) })
+  arrive[0]!()
+  await expect.poll(() => things.hat!.parent?.name).toBe('joint')
+  expect(asked).toEqual(['wrap', 'hat'])
+  expect(things.glasses!.parent).toBeNull()
+  view.updateMatrixWorld()
+  // (the way it looks, one step ahead of it: turned to the side and twice as long)
+  const ahead = things.hat!.localToWorld(new Vector3(0, 0, 1))
+  expect(ahead.toArray().map((n) => +n.toFixed(3) + 0)).toEqual([2, 2, 0.5])
+  // a hat sits still where a fit asks for no tilt
+  const rest = things.hat!.quaternion.clone()
+  const anim = view.userData.skinned as SkinnedAnim
+  for (let i = 0; i < 6; i++) {
+    view.position.x += 0.05
+    anim.update(1 / 60)
+  }
+  expect(things.hat!.quaternion.angleTo(rest)).toBeLessThan(1e-6)
+})
+
 it('what one wears tilts as one moves, and in other clothes one starts at rest', async () => {
-  const { lib, arrive } = library({ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1], tilt: 10 })
+  const { lib, arrive } = library([{ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1], turn: [0, 0, 0], tilt: 10 }])
   const dress = async () => {
     const wrap = new Group()
     const view = lib.create('a:b', { part: () => wrap })

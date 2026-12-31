@@ -2,6 +2,7 @@ import type { SceneUniforms } from '../render/SceneUniforms'
 import {
   Box3,
   Group,
+  MathUtils,
   Vector3,
   type AnimationClip,
   type Bone,
@@ -15,7 +16,7 @@ import {
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
-import type { ModelDef } from './defs'
+import { WEAR, type ModelDef } from './defs'
 import { readGltf } from './gltfFile'
 import { castAs } from '../render/depthKinds'
 import { steadyTurns, stretchTurns } from './motion'
@@ -46,6 +47,7 @@ const STEADY_IDLE = 0.45
 const STEADY = 0.045
 /** Something worn tilts as if its weight hung this far under it (the file's units). */
 const WEAR_REACH = 0.25
+const { DEG2RAD } = MathUtils
 /** Where the eyes are, more or less, in a file that doesn't say (its units). */
 const EYE_LEVEL = 1.4
 /** Seconds a dyed picture stays with nobody wearing it: long enough to be put on again at once, not for all that was tried on. */
@@ -246,18 +248,18 @@ export class SkinnedLibrary {
       }
       const furry: Array<[SkinnedMesh, Coat]> = []
       const worn: Hanging[] = []
-      const fit = def?.attachment
-      if (fit && look.part) {
+      for (const fit of def?.attachment ?? []) {
         const bone = body.getObjectByName(fit.bone)
-        const accessory = bone && look.part(fit.slot)
-        if (bone && accessory) {
-          accessory.position.set(...fit.at)
-          accessory.scale.set(...fit.scale)
-          // Preserve model-space placement while converting to the bone's local axes.
-          bone.attach(accessory)
-          worn.push(hangingWear(accessory, WEAR_REACH, fit.tilt))
-          if (face) this.dress(accessory, anim, (m) => mine(wornThing(this.uniforms, m, face.uniforms.uWorn)))
-        }
+        const accessory = bone && look.part?.(fit.slot)
+        if (!bone || !accessory) continue
+        accessory.position.set(...fit.at)
+        accessory.rotation.set(fit.turn[0] * DEG2RAD, fit.turn[1] * DEG2RAD, fit.turn[2] * DEG2RAD)
+        accessory.scale.set(...fit.scale)
+        // Preserve model-space placement while converting to the bone's local axes.
+        bone.attach(accessory)
+        const tilt = fit.tilt ?? WEAR[fit.slot].tilt
+        if (tilt) worn.push(hangingWear(accessory, WEAR_REACH, tilt))
+        if (face) this.dress(accessory, anim, (m) => mine(wornThing(this.uniforms, m, face.uniforms.uWorn)))
       }
       body.scale.setScalar(t.scale)
       body.traverse((o) => {

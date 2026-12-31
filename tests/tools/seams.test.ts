@@ -73,19 +73,17 @@ const characters = readdirSync(CONTENT, { recursive: true, encoding: 'utf8' })
   .flatMap((f) => [f, f.replace('_light', '')])
   .filter((f) => existsSync(join(CONTENT, f)))
 
-/** Most of a character's sides that may be torn (percent). Kolyuchka's dense quills never close fully; the body does. */
+/** Most of a character's sides that may be torn (percent). */
 const TORN = 0.6
-const OPEN: Record<string, number> = { 'villagers/models/kolyuchka.glb': 2.5, 'villagers/models/kolyuchka_light.glb': 4.5 }
 
 describe("the characters' files", () => {
-  it('are found, the ones with their own allowance among them', () => {
+  it('are found', () => {
     expect(characters.length).toBeGreaterThan(0)
-    expect(Object.keys(OPEN).filter((f) => !characters.includes(f))).toEqual([])
   })
 
   it.each(characters)('%s has no holes along the seams (tools/models/close_seams.mjs)', (file) => {
     const { open, total } = openEdges(readSkin(readFileSync(join(CONTENT, file))))
-    expect((open.length / total) * 100).toBeLessThanOrEqual(OPEN[file] ?? TORN)
+    expect((open.length / total) * 100).toBeLessThanOrEqual(TORN)
   })
 
   /** What characters.json asks of a finished file: boxes [x0, x1, y0, y1, z0, z1], z up and the front at -y. */

@@ -199,9 +199,9 @@ describe('components of entities have versions', () => {
     ents.define('glow', 'bees', undefined, { persistent: false })
     const s = new SaveService()
     s.keepComponentVersions({ hive: 2, 'wasps:nest': 4 }, ents)
-    expect(s.collect(meta, world(), {}, ents).components).toEqual({ hive: 3, 'wasps:nest': 4 })
+    expect(s.collect(meta, world(), {}, ents).components).toEqual({ model: 2, hive: 3, 'wasps:nest': 4 })
     s.reset()
-    expect(s.collect(meta, world(), {}, ents).components).toEqual({ hive: 3 })
+    expect(s.collect(meta, world(), {}, ents).components).toEqual({ model: 2, hive: 3 })
   })
 
   it('one that will not come up (newer than the plugin, or a step throws) is kept as it was written, with its versions', () => {
@@ -219,7 +219,7 @@ describe('components of entities have versions', () => {
     const s = new SaveService()
     s.keepEntities(lost)
     const out = s.collect(meta, world(), {}, ents)
-    expect(out.components).toEqual({ hive: 3 })
+    expect(out.components).toEqual({ model: 2, hive: 3 })
     expect(out.entities).toEqual(lost)
     const newer = entities()
     newer.define('hive', 'bees', z.object({ honey: z.number(), frames: z.number(), wax: z.number() }), {

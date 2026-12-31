@@ -67,7 +67,7 @@ describe('a scarf on someone', () => {
     const uniforms = createSceneUniforms()
     const models = new Registry('models', ModelDefSchema)
     models.register(
-      { id: 't:cat', url: 'x.glb', skinned: { height: 1, clips: {}, attachment: { slot: 'wrap', bone: 'neck', at: [0, 1, 0], scale: [1, 1, 1] } } } as never,
+      { id: 't:cat', url: 'x.glb', skinned: { height: 1, clips: {}, attachment: [{ slot: 'wrap', bone: 'neck', at: [0, 1, 0], scale: [1, 1, 1] }] } } as never,
       't',
     )
     const library = new SkinnedLibrary(uniforms, models)

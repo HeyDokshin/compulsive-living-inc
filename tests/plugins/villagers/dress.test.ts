@@ -60,7 +60,10 @@ describe('what a villager wears', () => {
     }
     const hare = villager('hare', { outfit: 'villagers:outfit_own', skin: 'villagers:hare', colors: { s: '#f2efe9' } })
     expect(dressOf(hare, (id) => all[id]).palette).toEqual({ s: '#f2efe9' })
-    expect(dressOf(hare, (id) => all[id], 'villagers:outfit_scarf').palette).toEqual({ s: '#f2efe9', k: '#b63750' })
+    const scarfed = dressOf(hare, (id) => all[id], 'villagers:outfit_scarf')
+    expect(scarfed.palette).toEqual({ s: '#f2efe9', k: '#b63750' })
+    expect(scarfed.wear).toEqual({ wrap: 'wardrobe:scarf' })
+    expect(dressOf(hare, (id) => all[id]).wear).toBeUndefined()
     // (drawn from pieces, they wear the outfit)
     expect(dressOf({ ...hare, skin: undefined }, (id) => all[id]).palette).toEqual({ s: '#f2efe9', t: '#111111', p: '#222222' })
   })
