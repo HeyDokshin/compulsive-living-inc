@@ -55,7 +55,7 @@ export const config = z.object({
       /** This near (blocks) someone has them stay where they are and look up. */
       near: z.number().min(0).max(8).default(2.5).meta({ label: 'mentor notices (blocks)', step: 0.1 }),
       /** How far they step back from the tool to talk (blocks). */
-      stepBack: z.number().min(0).max(0.45).default(0.2).meta({ label: 'step back from the tool', step: 0.05 }),
+      stepBack: z.number().min(0).max(0.45).default(0.3).meta({ label: 'step back from the tool', step: 0.05 }),
     })
     .prefault({}),
 })
