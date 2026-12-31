@@ -143,6 +143,7 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/profile.mjs` | `npm run profile`: measure performance |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
 | `tools/castRows.mjs` | who stands in the `cast-*` rows of `npm run shots` |
+| `tools/shotBodies.mjs` | tells which characters in a picture of `npm run shots` still wait for their files |
 | `tools/shotNames.mjs` | tells which names given to `npm run shots -- --only` it has not got |
 | `tools/islands.mjs` | the islands of many seeds side by side as maps, made without starting the game |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
