@@ -1,6 +1,7 @@
 import { createCameraView, type CameraView } from './camera'
 import { createModelsApi, type ModelsApi } from './models'
 import type { GroundLayer, GroundMask } from './groundLayer'
+import type { NodeKit } from '../../render/nodes/kit'
 import type { Prop, SawnSpec } from '../../render/Batches'
 import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
@@ -40,6 +41,11 @@ export interface RenderApi {
     remove(object: THREE.Object3D): void
     /** Give a custom material the game's look: world curvature, optional sway (plants) or flowing UVs. */
     stylize<T extends THREE.Material>(material: T, opts?: StyleOptions): T
+    /**
+     * Materials written in nodes (three's TSL) instead of GLSL, which a WebGPU renderer can draw too: `tsl` itself, and
+     * `basic`, `lambert`, `standard` that go with the world as stylized ones do. Loaded when first asked for.
+     */
+    nodes(): Promise<NodeKit>
     /** A procedural material (`materials` registry) as a tiling sRGB texture, `size` texels across
      * (default 256). Shared: don't dispose it. Grey until rendered, then fills in by itself. */
     material(id: string, size?: number): THREE.Texture
@@ -310,6 +316,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       scene: game.renderer.scene,
       camera: createCameraView(game.renderer.iso, track, (room) => game.camera.keepIn(room)),
       stylize: (material, opts) => game.renderer.stylize(material, opts),
+      nodes: () => game.renderer.lighting.nodes.want(),
       snapshot: () => game.renderer.picture(),
       warmUp: (seconds = 4) => game.renderer.warmUp(seconds),
       rehearse: (root, models = []) => {

@@ -35,6 +35,7 @@ import { HdrFX } from './HdrFX'
 import { LampCells } from './lampCells'
 import { LAMP_STRIDE, LampList } from './lamps'
 import type { LampBounce } from './gi/LampBounce'
+import { NodeMaterials } from './nodeMaterials'
 import { penumbraScale, withPcss } from './pcss'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
 import { drawsShadows } from './shownIn'
@@ -144,6 +145,8 @@ export class SceneLighting {
   /** The square of the world the sun's shadow map covers. */
   readonly square = { sun: this.sunDir, right: this.sunRight, up: this.sunUp, at: this.sunAt, half: 0 }
   private readonly pcssAvailable: boolean
+  /** Materials made of nodes: they need to know how the sun's shadows are read. */
+  readonly nodes: NodeMaterials
 
   constructor(
     private uniforms: SceneUniforms,
@@ -154,6 +157,7 @@ export class SceneLighting {
     this.pcssAvailable = ensurePcssChunk()
     this.reflections = new RoomReflections(renderer, scene, uniforms.probe)
     this.lampCells = new LampCells(uniforms.weather)
+    this.nodes = new NodeMaterials(renderer, uniforms, this.sun)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     const s = this.sun.shadow.camera
@@ -173,6 +177,7 @@ export class SceneLighting {
 
     // PCSS reads the shadow map as depth: the plain map type; otherwise hardware-filtered PCF
     const type = render.softShadows && this.pcssAvailable ? BasicShadowMap : PCFShadowMap
+    this.nodes.applyConfig(render.nodes, type === BasicShadowMap)
     if (this.renderer.shadowMap.type !== type) {
       this.renderer.shadowMap.type = type
       this.scene.traverse((o) => {

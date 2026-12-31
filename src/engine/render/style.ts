@@ -154,6 +154,7 @@ const ROOTED = `
  * them glued to the surfaces they fall on.
  */
 export function stylize<T extends Material>(uniforms: SceneUniforms, material: T, opts: StyleOptions = {}): T {
+  if ((material as { isNodeMaterial?: boolean }).isNodeMaterial) throw new Error('stylize: a node material takes no GLSL, use `render.nodes()`')
   const prev = material.onBeforeCompile
   const prevKey = material.customProgramCacheKey.bind(material)
   const sway = opts.sway ?? 0

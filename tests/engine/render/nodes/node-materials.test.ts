@@ -1,0 +1,104 @@
+import { BoxGeometry, DirectionalLight, MeshLambertMaterial, Vector3 } from 'three'
+import { describe, expect, it, vi } from 'vitest'
+import { EngineConfigSchema } from '../../../../src/engine/engineConfig'
+import { NodesBridge, noHook } from '../../../../src/engine/render/nodes/bridge'
+import { IslandLambertMaterial, stylizeNodes } from '../../../../src/engine/render/nodes/material'
+import { floatOf, numbersOf, vec3Of } from '../../../../src/engine/render/nodes/uniforms'
+import { NodeMaterials } from '../../../../src/engine/render/nodeMaterials'
+import { createSceneUniforms } from '../../../../src/engine/render/SceneUniforms'
+import { stylize } from '../../../../src/engine/render/style'
+
+// (what they draw is compared with the GLSL ones in a browser: tests/ci/nodes.e2e.ts)
+
+describe('the shared uniforms as nodes', () => {
+  it('are the same node, whoever asks', () => {
+    const { style } = createSceneUniforms()
+    expect(floatOf(style.uCurve)).toBe(floatOf(style.uCurve))
+    expect(floatOf(style.uCurve)).not.toBe(floatOf(style.uTime))
+    expect(numbersOf(style.uGust)).toBe(numbersOf(style.uGust))
+  })
+
+  it('follows the value, one put in its place too', () => {
+    const shared = { value: new Vector3(1, 2, 3) }
+    const node = vec3Of(shared) as unknown as { updateValue(): void; node: { value: Vector3 } }
+    node.updateValue()
+    shared.value = new Vector3(4, 5, 6)
+    node.updateValue()
+    expect(node.node.value).toBe(shared.value)
+  })
+})
+
+describe('node materials', () => {
+  it('a copy goes with the world as the first one does', () => {
+    const uniforms = createSceneUniforms()
+    const copy = stylizeNodes(uniforms, new IslandLambertMaterial({ color: 0x123456 }), { sway: 0.2, roughShade: true }).clone()
+    expect(copy).toBeInstanceOf(IslandLambertMaterial)
+    expect(copy.style).toBe(uniforms.style)
+    expect([copy.sway, copy.roughShade, copy.color.getHex()]).toEqual([0.2, true, 0x123456])
+  })
+
+  it('GLSL put on one is an error, not silence', () => {
+    const m = new IslandLambertMaterial()
+    expect(() => noHook(m)).not.toThrow()
+    expect(() => stylize(createSceneUniforms(), m)).toThrow('node material')
+    m.onBeforeCompile = () => {}
+    expect(() => noHook(m)).toThrow('onBeforeCompile')
+  })
+})
+
+describe('the bridge to the WebGL renderer', () => {
+  it('keeps the buffers of a geometry nothing was added to: the game has let go of its own copy by then', async () => {
+    const geometry = new BoxGeometry()
+    const gone = vi.fn()
+    geometry.addEventListener('dispose', gone)
+    new NodesBridge().updateGeometryAttributes({ bufferAttributes: [] }, geometry)
+    await Promise.resolve()
+    expect(gone).not.toHaveBeenCalled()
+  })
+
+  it('leaves the places of the attributes to the renderer: a matrix among them takes four', () => {
+    const parameters = { vertexShader: '', fragmentShader: '' }
+    const builder = {
+      vertexShader:
+        '#version 300 es\nlayout( location = 0 ) in vec3 position;\nlayout( location = 1 ) in mat4 instanceMatrix;\nlayout( location = 2 ) in vec3 normal;\n',
+      fragmentShader: 'layout( location = 0 ) out vec4 fragColor;',
+      uniforms: { vertex: [], fragment: [] },
+    }
+    new NodesBridge().updateShaderParameters(builder, parameters as never)
+    expect(parameters.vertexShader).toContain('\nin mat4 instanceMatrix;\nin vec3 normal;')
+    expect(parameters.vertexShader).not.toContain('layout')
+    expect(parameters.fragmentShader).toContain('layout( location = 0 ) out')
+  })
+})
+
+describe('render.nodes', () => {
+  const made = () => {
+    const renderer = { setNodesHandler: vi.fn(), getContext: () => ({}), extensions: {} }
+    const sun = new DirectionalLight()
+    return { renderer, sun, nodes: new NodeMaterials(renderer as never, createSceneUniforms(), sun) }
+  }
+  const off = EngineConfigSchema.parse({}).render.nodes
+
+  it('all are off at first, and the renderer is left as it was', async () => {
+    expect(Object.values(off).some(Boolean)).toBe(false)
+    const { renderer, sun, nodes } = made()
+    nodes.applyConfig(off, true)
+    await new Promise((done) => setTimeout(done, 20))
+    expect(renderer.setNodesHandler).not.toHaveBeenCalled()
+    expect('filterNode' in sun.shadow).toBe(false)
+  })
+
+  it('one family on loads it, once, and it knows how shadows are read, later on too', async () => {
+    const { renderer, sun, nodes } = made()
+    nodes.applyConfig({ ...off, leaves: true }, true)
+    const kit = await nodes.want()
+    expect(await nodes.want()).toBe(kit)
+    expect(renderer.setNodesHandler).toHaveBeenCalledTimes(1)
+    const shadow = sun.shadow as unknown as { filterNode: unknown }
+    expect(shadow.filterNode).toBeTruthy()
+    nodes.applyConfig({ ...off, leaves: true }, false)
+    await nodes.want()
+    expect(shadow.filterNode).toBeNull()
+    expect(kit.lambert({}, { sway: 0.1 })).not.toBeInstanceOf(MeshLambertMaterial)
+  })
+})
