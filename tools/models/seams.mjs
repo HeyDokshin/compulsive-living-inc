@@ -205,6 +205,34 @@ export function smoothSeams(skin, inside) {
   return turned
 }
 
+/** Corners are drawn so far into their piece of the picture (a share of it: a little over a texel of a light copy's). */
+const TUCK = 1.25 / 512
+
+/**
+ * Corners at the edge of a piece take their paint from further in: where the next piece of the picture lies closer than a
+ * texel, its paint shows along the edge as a line.
+ * @param {Skin} skin changed in place
+ * @param {(x: number, y: number, z: number) => boolean} inside where
+ * @returns {number} how many corners were drawn in
+ */
+export function tuckIn(skin, inside) {
+  const { position: p, uv, index } = skin
+  /** The picture's places of the triangles a corner is of. @type {Map<number, number[][]>} */
+  const round = new Map()
+  for (let t = 0; t < index.length; t += 3) {
+    const corners = index.slice(t, t + 3)
+    for (const i of corners)
+      if (inside(Number(p[i * 3]), Number(p[i * 3 + 1]), Number(p[i * 3 + 2])))
+        round.set(i, [...(round.get(i) ?? []), ...corners.map((j) => [Number(uv[j * 2]), Number(uv[j * 2 + 1])])])
+  }
+  for (const [i, around] of round) {
+    const way = [0, 1].map((k) => around.reduce((sum, at) => sum + Number(at[k]), 0) / around.length - Number(uv[i * 2 + k]))
+    const share = Math.min(1, TUCK / (Math.hypot(...way) || 1))
+    way.forEach((v, k) => (uv[i * 2 + k] = Number(uv[i * 2 + k]) + v * share))
+  }
+  return round.size
+}
+
 /**
  * Every corner on a torn side is given to the nearest edge across the tear.
  * @param {Skin} skin
