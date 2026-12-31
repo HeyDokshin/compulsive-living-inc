@@ -12,8 +12,10 @@ const animals = LOOKS.filter((o) => o.of === 'animals')
 const FAR = 20
 
 describe('the animals to be', () => {
-  it('are all the neighbours whose body can be dyed', () => {
-    const dyed = [...MODELS].filter(([id, m]) => id.startsWith('villagers:') && !id.endsWith('_light') && m.skinned?.surfaces?.some((s) => s.dye))
+  it('are all the neighbours whose body can be dyed, and has a place for a patch on the clothes', () => {
+    const dyed = [...MODELS].filter(
+      ([id, m]) => id.startsWith('villagers:') && !id.endsWith('_light') && m.skinned?.surfaces?.some((s) => s.dye) && m.skinned.patches,
+    )
     expect(animals.map((o) => o.skin).sort()).toEqual(dyed.map(([id]) => id).sort())
   })
 

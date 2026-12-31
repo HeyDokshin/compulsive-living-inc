@@ -112,7 +112,7 @@
       [0.199, 1.176, 1], [0.196, 1.173, 0], [0.191, 1.17, 0], [0.188, 1.166, 0], [0.186, 1.167, 0], [0.187, 1.171, 0], [0.19, 1.175, 2], [0.195, 1.176, 6],
       [0.203, 1.177, 9], [0.212, 1.18, 6], [0.214, 1.185, -2], [0.207, 1.187, -6], [0.197, 1.186, -4], [0.181, 1.178, 6], [0.16, 1.164, 17], [0.145, 1.153, 19],
     ] },
-    heads: ['villagers:gvozdik', 'villagers:iriska', 'villagers:klever', 'villagers:zefirka'],
+    heads: ['villagers:gvozdik', 'villagers:iriska', 'villagers:klever', 'villagers:klyaksa', 'villagers:zefirka'],
     surfaces: [
       { color: '#e1d7cb', is: 'fur', from: 1.15, dye: 'S' }, { color: '#6a645e', is: 'fur', from: 1.15, dye: 's' }, { color: '#767069', is: 'fur', from: 0.8, to: 1.1, dye: 's' }, { color: '#545658', is: 'fur', to: 0.5, within: 0.36, front: 0.02, dye: 'u' }, { color: '#545658', is: 'fur', to: 0.5, dye: 's' },
       { color: '#989087', is: 'fur', to: 0.5, dye: 'S' }, { color: '#252220', is: 'fur', to: 0.5, dye: 'd' }, { color: '#2b3a4b', is: 'cloth', from: 1.62, within: 0.26, dye: 'a' },
@@ -351,7 +351,7 @@
       [0.216, 1.102, -1], [0.203, 1.101, 2], [0.187, 1.095, 8], [0.174, 1.086, 13], [0.171, 1.082, 14], [0.176, 1.084, 15], [0.184, 1.091, 10], [0.195, 1.097, -1],
       [0.21, 1.099, -4], [0.227, 1.099, -3], [0.239, 1.098, -5], [0.235, 1.091, -6], [0.211, 1.075, 2], [0.174, 1.055, 14], [0.15, 1.043, 19], [0.146, 1.04, 13],
     ] },
-    heads: ['villagers:gvozdik', 'villagers:iriska', 'villagers:khlyastik', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik'],
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:iriska', 'villagers:khlyastik', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik'],
     patches: { chestPatch: [0, 0.755, 0.065], backPatch: [0, 0.74, 0.13] },
     surfaces: [
       { color: '#e7a69c', is: 'skin', from: 1.5 }, { color: '#e9e2d6', is: 'fur', from: 1.02, dye: 'S' }, { color: '#cda171', is: 'fur', from: 0.7, dye: 's' }, { color: '#d3b08a', is: 'fur', from: 0.7, dye: 's' },
