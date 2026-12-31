@@ -289,7 +289,7 @@ export class EntityRenderer {
             view.userData.cullNodes = nodes
             view.traverse(neverCulled)
             // (one that moves by its bones is measured by its height alone)
-            view.userData.ball = view.userData.skinned || view.userData.rig ? CHARACTER : ballOf(view)
+            view.userData.ball = view.userData.skinned ? CHARACTER : ballOf(view)
             view.userData.shown = undefined
           }
         }
