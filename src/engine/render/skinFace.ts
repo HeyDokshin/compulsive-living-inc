@@ -33,8 +33,6 @@ export interface EyePose {
 
 /** Calm, one smiles a little with the lips shut: so are the faces in the files that have a mouth of their own. */
 const CALM = 0.55
-/** The ends of a mouth in the shape of the head go up so many times further than down: from calm to a smile is a short way. */
-const GLAD = 3
 
 export const restingEyes = (): EyePose => ({
   shut: 0,
@@ -114,8 +112,9 @@ export function createSkinFace(def: Skinned) {
       uniforms.uMouth.value.w = mouth ? p.talk : 0
       uniforms.uMouthShape.value.x = p.curve
       uniforms.uMouthShape.value.y = p.round
-      const off = p.curve - CALM
-      uniforms.uMouthBend.value.y = (mouth?.bends?.by ?? 0) * off * (off > 0 ? GLAD : 1)
+      const off = p.curve - CALM,
+        bends = mouth?.bends
+      uniforms.uMouthBend.value.y = bends ? bends.by * off * (off > 0 ? bends.glad : 1) : 0
     },
   }
 }

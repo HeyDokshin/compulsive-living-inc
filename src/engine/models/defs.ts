@@ -353,9 +353,11 @@ export const ModelDefSchema = z.looseObject({
           cat: z.number().min(0).max(1).default(0),
           /**
            * For a mouth that is in the shape of the head and not a line on it (a beak, a frog's), in place of `drawn`: half
-           * its width, and how far its ends go up and down with the mood. As it is in the file it is calm.
+           * its width, and how far its ends go up and down with the mood. As it is in the file it is calm, and calm it
+           * smiles a little: the way up is short, so it goes `glad` times further. Less for a high hard beak: its back
+           * stays where it is, and the corners would stand up beside it like horns.
            */
-          bends: z.object({ wide: z.number().positive(), by: z.number().positive() }).optional(),
+          bends: z.object({ wide: z.number().positive(), by: z.number().positive(), glad: z.number().positive().default(3) }).optional(),
           /** Upper teeth the file has there: half their width, and the height they reach down to. An open mouth is behind them. */
           teeth: z.object({ wide: z.number().positive(), to: z.number() }).optional(),
         })
