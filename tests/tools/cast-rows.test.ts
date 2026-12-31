@@ -5,6 +5,8 @@ import { readSkin } from '../../tools/models/skin_glb.mjs'
 import { repoJson5, repoPath } from '../helpers/content'
 import { NEIGHBOURS, ROWS, STEP, castRow } from '../../tools/castRows.mjs'
 
+const castOf = (row: string) => ROWS[row]!.cast
+
 describe('a row of characters', () => {
   it('stands between the two neighbours', () => {
     expect(castRow(['events:bruno'], new Set([...NEIGHBOURS, 'events:bruno']))).toEqual({
@@ -43,10 +45,10 @@ describe('a row of characters', () => {
     const skinned = repoJson5<{ id: string; skinned?: unknown }[]>('content/villagers/models.json5').filter((m) => m.skinned)
     expect(skinned.map((m) => m.id)).toEqual(expect.arrayContaining([...NEIGHBOURS]))
     const guests = repoJson5<{ entries: { id: string }[] }>('content/events/events.guests.json5').entries.map((g) => g.id)
-    expect(ROWS['cast-guests'].cast).toEqual(guests)
+    expect(castOf('cast-guests')).toEqual(guests)
     const trades = repoJson5<{ mentor: string }[]>('content/workshops/workshops.trades.json5')
-    expect([...ROWS['cast-mentors'].cast].sort()).toEqual([...trades.map((t) => t.mentor), 'museum:mira'].sort())
-    const everyone = new Set([...ROWS['cast-guests'].cast, ...ROWS['cast-mentors'].cast])
+    expect([...castOf('cast-mentors')].sort()).toEqual([...trades.map((t) => t.mentor), 'museum:mira'].sort())
+    const everyone = new Set([...castOf('cast-guests'), ...castOf('cast-mentors')])
     for (const row of Object.values(ROWS)) for (const id of row.cast) expect(everyone).toContain(id)
   })
 })

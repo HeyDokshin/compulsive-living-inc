@@ -1,0 +1,536 @@
+/**
+ * The characters where they live, for tools/shots.mjs: talks with the guests and the masters, the desks, the shop, the lighthouse,
+ * a home's door and the boat. Each scene brings the game there by its own commands, takes its pictures and leaves the island as it was.
+ */
+
+/**
+ * @typedef {object} Tools
+ * @property {any} page @property {(line: string) => Promise<void>} cmd @property {(ms?: number, place?: string | null) => Promise<void>} settle
+ * @property {(o: object) => Promise<void>} setupScene @property {(end: string, meta?: object) => Promise<void>} shoot @property {any} spots
+ *
+ * @typedef {object} Place
+ * @property {readonly string[]} ends its pictures: `<scene>-<end>`
+ * @property {(at: Tools) => Promise<void>} take
+ */
+
+/** @param {readonly string[]} names @param {number} n */
+const series = (names, n) => names.flatMap((name) => Array.from({ length: n }, (_, i) => `${name}-${i + 1}`))
+/** @param {Tools} at @param {number} seconds */
+const step = ({ page }, seconds) => page.evaluate((/** @type {number} */ s) => /** @type {any} */ (globalThis).__stage.step(s), seconds)
+/** @param {Tools} at */
+const run = ({ page }) => page.evaluate(() => /** @type {any} */ (globalThis).__stage.run())
+
+/** The camera at a point, from a side; `x`, `z`: from the corner of the `room`, or places of the island. @param {Tools} at @param {object} view */
+const look = ({ page }, view) =>
+  page.evaluate((/** @type {any} */ { room, x, z, up = 0.9, yaw = 0, pitch = 20, zoom, hud = false }) => {
+    const { game } = /** @type {any} */ (globalThis)
+    const a = room ? game.interiors.area(room) : { x: 0, z: 0 }
+    const cam = game.renderer.iso
+    game.ui.cinema.value = !hud
+    cam.shot.target.set(a.x + x, (room ? 8 : game.world.surfaceY(Math.floor(x), Math.floor(z))) + up, a.z + z)
+    Object.assign(cam.shot, { yaw, pitch, zoom, clip: 200 })
+    cam.cut(true, 0.05)
+  }, view)
+/** @param {Tools} at */
+const lookAway = async ({ page }) => {
+  await page.evaluate(() => {
+    const { game } = /** @type {any} */ (globalThis)
+    game.ui.close()
+    game.renderer.iso.cut(false, 0.05)
+  })
+}
+/** The player stands there (from the corner of the room, if there is one). @param {Tools} at @param {object} to */
+const stand = ({ page }, to) =>
+  page.evaluate((/** @type {any} */ { room, x, z, rotY = Math.PI }) => {
+    const { game, __stage } = /** @type {any} */ (globalThis)
+    const a = room ? game.interiors.area(room) : { x: 0, z: 0 }
+    const p = __stage.player().transform
+    Object.assign(p, { x: a.x + x, z: a.z + z, rotY })
+    if (!room) p.y = game.world.surfaceY(Math.floor(x), Math.floor(z))
+  }, to)
+/** What the other one of an open talk feels, and how their mouth goes with it. @param {Tools} at @param {string} mood */
+const feels = ({ page }, mood) =>
+  page.evaluate((/** @type {string} */ mood) => /** @type {any} */ (globalThis).game.services.get('cutscene:talk').line(`[${mood}] …`), mood)
+
+const GUESTS = { bruno: 'bug_day', pip: 'snow_day', myata: 'spring_bloom', plyos: 'summer_fest', koritsa: 'harvest' }
+const MOODS = ['joy', 'sad', 'surprised']
+const TRADES = ['kiln', 'loom', 'grove']
+
+/** @type {Record<string, Place>} */
+export const PLACES = {
+  // a talk with each guest on the plaza, shown close: calm, and as the words are glad, sad and full of wonder
+  'talk-guest': {
+    ends: Object.keys(GUESTS).flatMap((id) => [id, ...MOODS.map((m) => `${id}-${m}`)]),
+    async take(at) {
+      const { page, cmd, settle, setupScene, shoot, spots } = at
+      for (const [id, event] of Object.entries(GUESTS)) {
+        await setupScene({ pos: spots.museum, hour: id === 'plyos' ? '16:00' : '12:00', month: 6, zoom: 3, hud: true, wait: 0 })
+        await cmd(`event ${event}`)
+        await page.waitForFunction(
+          (/** @type {string} */ id) => [.../** @type {any} */ (globalThis).game.entities.world.with('guest', 'transform')][0]?.guest.id === `events:${id}`,
+          id,
+        )
+        await page.evaluate(() => {
+          const { game, __stage } = /** @type {any} */ (globalThis)
+          const guest = [...game.entities.world.with('guest', 'transform')][0]
+          const actor = __stage.player()
+          Object.assign(actor.transform, { x: guest.transform.x + 1.1, y: guest.transform.y, z: guest.transform.z + 0.8, rotY: -2.2 })
+          game.registries.get('interactions').get('events:talk').run({ actor, target: guest })
+        })
+        await settle(5000)
+        await shoot(id, { hud: true })
+        for (const mood of MOODS) {
+          await feels(at, mood)
+          await page.waitForTimeout(1500)
+          await shoot(`${id}-${mood}`, { hud: true })
+        }
+        await lookAway(at)
+      }
+      await cmd('event auto')
+    },
+  },
+  // the end of a talk in each workshop, a picture every third of a second till the camera is back and the work goes on
+  'craft-end': {
+    ends: [...series(TRADES, 8), ...TRADES.flatMap((t) => MOODS.map((m) => `${t}-${m}`))],
+    async take(at) {
+      const { page, cmd, settle, shoot } = at
+      await cmd('weather clear')
+      await cmd('time 16:00')
+      for (const trade of TRADES) {
+        const room = `workshops:${trade}`
+        await page.evaluate((/** @type {string} */ room) => {
+          const { game, __stage } = /** @type {any} */ (globalThis)
+          const a = game.interiors.area(room)
+          void game.transit.change(__stage.player(), room, { x: a.x + 8.5, y: 8, z: a.z + 13.5, rotY: Math.PI })
+        }, room)
+        await settle(1200, room)
+        await lookAway(at)
+        await stand(at, { room, x: 10.3, z: 7.2 })
+        await settle(2500, room)
+        await page.evaluate((/** @type {string} */ room) => {
+          const { game, __stage } = /** @type {any} */ (globalThis)
+          const a = game.interiors.area(room)
+          game.ui.cinema.value = false
+          game.interactions.perform({ actor: __stage.player(), held: null, block: 'air', entities: [], x: a.x + 9, y: 8, z: a.z + 5 })
+        }, room)
+        await settle(3500, room)
+        for (const mood of MOODS) {
+          await feels(at, mood)
+          await page.waitForTimeout(1500)
+          await shoot(`${trade}-${mood}`, { scene: room, hud: true })
+        }
+        await page.evaluate(() => /** @type {any} */ (globalThis).game.ui.close())
+        for (let i = 1; i <= 8; i++) {
+          await step(at, 1 / 3)
+          await shoot(`${trade}-${i}`, { scene: room })
+        }
+        await run(at)
+        await page.evaluate(() => {
+          const { game, __stage } = /** @type {any} */ (globalThis)
+          void game.transit.change(__stage.player(), null)
+        })
+        await settle(800)
+      }
+    },
+  },
+  // Mira at her desk: writing, looked at from the talk's side, and what she does without getting up
+  museum: {
+    ends: ['lobby', 'lobby-night', 'close', 'writes', 'nod', 'cheer', 'clap', 'talk', 'insects', 'insects-close'],
+    async take(at) {
+      const { page, cmd, settle, shoot } = at
+      const room = 'museum:hall'
+      await cmd('weather clear')
+      await cmd('time 13:00')
+      await cmd('museum in')
+      await settle(1500, room)
+      const seat = await page.evaluate(() => {
+        const { game } = /** @type {any} */ (globalThis)
+        const mira = [...game.entities.world.with('visitor', 'transform')].find((e) => e.model?.ref === 'museum:mira')
+        return { x: mira.transform.x, z: mira.transform.z }
+      })
+      await stand(at, { x: seat.x + 0.6, z: seat.z + 3 })
+      await page.evaluate((/** @type {any} */ y) => /** @type {any} */ ((globalThis).__stage.player().transform.y = y), 8)
+      const view = (/** @type {object} */ more) =>
+        page.evaluate(
+          (/** @type {any} */ { x, z, up, yaw, pitch, zoom }) => {
+            const { game } = /** @type {any} */ (globalThis)
+            const cam = game.renderer.iso
+            game.ui.cinema.value = true
+            cam.shot.target.set(x, 8 + up, z)
+            Object.assign(cam.shot, { yaw, pitch, zoom, clip: 200 })
+            cam.cut(true, 0.05)
+          },
+          { ...seat, ...more },
+        )
+      await view({ up: 1, yaw: 45, pitch: 35, zoom: 2.4 })
+      await settle(1500, room)
+      await shoot('lobby')
+      await view({ up: 1, yaw: 20, pitch: 14, zoom: 9 })
+      await settle(500, room)
+      await shoot('close')
+      await settle(7000, room)
+      await shoot('writes')
+      for (const name of ['nod', 'cheer', 'clap']) {
+        await page.evaluate((/** @type {string} */ name) => {
+          const { game } = /** @type {any} */ (globalThis)
+          const mira = [...game.entities.world.with('visitor', 'transform')].find((e) => e.model?.ref === 'museum:mira')
+          mira.biped.action = { name, t: 0 }
+        }, name)
+        await step(at, 0.35)
+        await shoot(name)
+        await step(at, 1.4)
+      }
+      await run(at)
+      await view({ up: 1, yaw: 45, pitch: 35, zoom: 2.4 })
+      await cmd('time 22:30')
+      await settle(2500, room)
+      await shoot('lobby-night')
+      await page.evaluate(() => {
+        const { game } = /** @type {any} */ (globalThis)
+        game.renderer.iso.cut(false, 0.05)
+        game.ui.cinema.value = false
+        game.ui.open('museum:desk')
+      })
+      await settle(4000, room)
+      await shoot('talk', { hud: true })
+      await lookAway(at)
+      await cmd('time 13:00')
+      await cmd('museum all')
+      await cmd('museum out')
+      await settle(500)
+      await cmd('museum in insects')
+      await settle(4000, 'museum:hall_insects')
+      await shoot('insects', { hud: true })
+      await page.evaluate(() => {
+        const { game } = /** @type {any} */ (globalThis)
+        const { x, z } = game.renderer.iso.target
+        const cam = game.renderer.iso
+        game.ui.cinema.value = true
+        cam.shot.target.set(x, 9, z - 3)
+        Object.assign(cam.shot, { yaw: 20, pitch: 25, zoom: 5, clip: 200 })
+        cam.cut(true, 0.05)
+      })
+      await settle(1500, 'museum:hall_insects')
+      await shoot('insects-close')
+      await lookAway(at)
+      await cmd('museum out')
+      await settle(800)
+    },
+  },
+  // Tosha behind his counter from the front and from the side, and Kapa over her papers
+  keepers: {
+    ends: ['tosha', 'tosha-side', 'tosha-talk', 'kapa', 'kapa-side', 'kapa-writes'],
+    async take(at) {
+      const { page, cmd, settle, shoot } = at
+      await cmd('weather clear')
+      await cmd('time 13:00')
+      const close = (/** @type {string} */ ref, /** @type {number} */ yaw, zoom = 10) =>
+        page.evaluate(
+          (/** @type {any} */ { ref, yaw, zoom }) => {
+            const { game, __stage } = /** @type {any} */ (globalThis)
+            /** @type {any} */
+            let who = null
+            game.renderer.scene.traverse((/** @type {any} */ o) => o.userData.skinned && o.name === ref && (who = o))
+            who ??= [...game.entities.world.with('model', 'view')].find((e) => e.model.ref === ref)?.view
+            const at = who.getWorldPosition(who.position.clone())
+            const turn = who.rotation.y
+            // (before whoever keeps the counter, so near that they look)
+            Object.assign(__stage.player().transform, { x: at.x + Math.sin(turn) * 2.6 + 0.4, z: at.z + Math.cos(turn) * 2.6, rotY: turn + Math.PI })
+            const cam = game.renderer.iso
+            game.ui.cinema.value = true
+            cam.shot.target.set(at.x, at.y + 0.95, at.z)
+            Object.assign(cam.shot, { yaw: (turn * 180) / Math.PI + yaw, pitch: 12, zoom, clip: 200 })
+            cam.cut(true, 0.05)
+          },
+          { ref, yaw, zoom },
+        )
+      await cmd('shop in')
+      await settle(1500, 'shop:room')
+      await lookAway(at)
+      await close('shop:tosha', 0)
+      await settle(1200, 'shop:room')
+      await shoot('tosha')
+      await close('shop:tosha', 65)
+      await settle(1200, 'shop:room')
+      await shoot('tosha-side')
+      await lookAway(at)
+      await page.evaluate(() => {
+        const { game } = /** @type {any} */ (globalThis)
+        game.ui.cinema.value = false
+        game.ui.open('shop:counter')
+      })
+      await settle(4000, 'shop:room')
+      await shoot('tosha-talk', { hud: true })
+      await lookAway(at)
+      await page.evaluate(() => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        void game.transit.change(__stage.player(), null)
+      })
+      await settle(800)
+      await cmd('office level 1')
+      await cmd('office in')
+      await settle(2500, 'administration:hall')
+      await lookAway(at)
+      await close('onboarding:kapa', 0)
+      await settle(1200, 'administration:hall')
+      await shoot('kapa')
+      await close('onboarding:kapa', 50)
+      await settle(1200, 'administration:hall')
+      await shoot('kapa-side')
+      await settle(7000, 'administration:hall')
+      await shoot('kapa-writes')
+      await lookAway(at)
+      await page.evaluate(() => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        void game.transit.change(__stage.player(), null)
+      })
+      await settle(800)
+    },
+  },
+  // the old keeper of the lighthouse by its door, in the evening
+  efim: {
+    ends: ['evening', 'close', 'side', 'talk', 'back'],
+    async take(at) {
+      const { page, cmd, settle, setupScene, shoot, spots } = at
+      await cmd('lighthouse night')
+      await cmd('lighthouse next')
+      await setupScene({ pos: spots.museum, hour: '19:00', month: 6, zoom: 3, wait: 0 })
+      await cmd('lighthouse go')
+      const he = await page.evaluate(() => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        game.services.get('scenes:play').skip()
+        const { transform } = [...game.entities.world.with('lightkeeper', 'transform')][0]
+        Object.assign(__stage.player().transform, { x: transform.x + 0.6, y: transform.y, z: transform.z + 2.2 })
+        return { x: transform.x, z: transform.z }
+      })
+      await look(at, { ...he, yaw: 20, pitch: 25, zoom: 3, up: 1.5 })
+      await settle(2500)
+      await shoot('evening')
+      for (const [end, yaw] of /** @type {const} */ ([
+        ['close', 10],
+        ['side', 80],
+        ['back', 190],
+      ])) {
+        await look(at, { ...he, yaw, pitch: 12, zoom: 10 })
+        await settle(800)
+        await shoot(end)
+      }
+      await lookAway(at)
+      await page.evaluate(() => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        game.ui.cinema.value = false
+        const target = [...game.entities.world.with('lightkeeper', 'transform')][0]
+        game.registries.get('interactions').get('lighthouse:efim').run({ actor: __stage.player(), target })
+      })
+      await settle(5000)
+      await shoot('talk', { hud: true })
+      await page.evaluate(() => /** @type {any} */ (globalThis).game.services.get('scenes:play').skip())
+      await lookAway(at)
+    },
+  },
+  // whoever has the tallest hat, in the door of his house and of the shop; and at home
+  hat: {
+    ends: ['door', 'shop-door', 'home'],
+    async take(at) {
+      const { page, cmd, settle, setupScene, shoot, spots } = at
+      await setupScene({ pos: spots.house, hour: '12:00', month: 6, zoom: 3, wait: 0 })
+      await cmd('villagers add pirozhok')
+      for (const end of ['door', 'shop-door']) {
+        const door = await page.evaluate((/** @type {string} */ end) => {
+          const { game, __stage } = /** @type {any} */ (globalThis)
+          const him = [...game.entities.world.with('villager', 'transform')].find((e) => e.villager.id === 'villagers:pirozhok')
+          const house =
+            end === 'door'
+              ? [...game.entities.world.with('villagerHome', 'transform')].find((e) => e.villagerHome.id === 'villagers:pirozhok')
+              : [...game.entities.world.with('blocker', 'transform')].find((e) => e.name === 'Лавка Тоши')
+          const { x, y, z } = house.transform
+          const front = z + (house.blocker?.d ?? 3) / 2
+          Object.assign(him.transform, { x, y, z: front - 0.15, rotY: 0 })
+          Object.assign(__stage.player().transform, { x: x + 3, z: front + 3 })
+          return { x, z: front }
+        }, end)
+        await look(at, { ...door, yaw: 25, pitch: 12, zoom: 7 })
+        await settle(1500)
+        await shoot(end)
+      }
+      await lookAway(at)
+      await cmd('villagers visit pirozhok')
+      await page.waitForFunction(() => /** @type {any} */ (globalThis).game.interiors.current)
+      const room = await page.evaluate(() => /** @type {any} */ (globalThis).game.interiors.current)
+      await settle(3000, room)
+      await shoot('home', { hud: true })
+      await page.evaluate(() => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        void game.transit.change(__stage.player(), null)
+      })
+      await settle(800)
+    },
+  },
+  // the way in by boat, with a cape and with a bag on
+  boat: {
+    ends: ['cape', 'satchel', 'tall', 'mixed'],
+    async take(at) {
+      const { page, cmd, settle, shoot, tune } = /** @type {Tools & { tune: any }} */ (at)
+      const before = await page.evaluate(tune, [
+        ['onboarding', 'rideSeconds', 300],
+        ['onboarding', 'lookRound', 0],
+        ['onboarding', 'shot', [0, 1].map((t) => ({ at: t, yaw: 118, pitch: -14, zoom: 3.6, focus: 1 }))],
+      ])
+      const was = await page.evaluate(() => ({ .../** @type {any} */ (globalThis).__stage.player().model }))
+      await cmd('time 13:00')
+      await cmd('intro ride')
+      for (const [end, model] of Object.entries({
+        cape: { ref: 'player:maggie', wear: { back: 'worn:cape' } },
+        satchel: { ref: 'player:curly', wear: { bag: 'worn:satchel', hat: 'worn:straw_hat' } },
+        tall: { ref: 'player:sailor', build: { height: 1.12, girth: 1.12 }, wear: { bag: 'worn:backpack' } },
+        mixed: { ref: 'player:curly', head: 'player:boy', build: { height: 0.88 } },
+      })) {
+        await page.evaluate((/** @type {any} */ model) => {
+          const { game, __stage } = /** @type {any} */ (globalThis)
+          const e = __stage.player()
+          e.model = { shape: 'skinned', size: [1, 1, 1], color: '#fff', anchor: 'bottom', ...model }
+          game.renderer.entityRenderer.refresh(e)
+        }, model)
+        await settle(2500)
+        await shoot(end)
+      }
+      await cmd('intro skip')
+      await page.evaluate((/** @type {any} */ model) => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        const e = __stage.player()
+        e.model = model
+        game.renderer.entityRenderer.refresh(e)
+      }, was)
+      await page.evaluate(tune, before)
+      await settle(800)
+    },
+  },
+  // a tourist with what they carry, from the front and from the side
+  tourist: {
+    ends: ['front', 'side'],
+    async take(at) {
+      const { page, cmd, settle, setupScene, shoot, spots } = at
+      await setupScene({ pos: spots.museum, hour: '12:00', month: 6, zoom: 3, wait: 0 })
+      await cmd('tourist come')
+      const who = await page.evaluate(() => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        const { transform } = [...game.entities.world.with('tourist', 'transform')][0]
+        Object.assign(__stage.player().transform, { x: transform.x + 1.5, y: transform.y, z: transform.z + 2.5 })
+        transform.rotY = 0.4
+        return { x: transform.x, z: transform.z }
+      })
+      for (const [end, yaw] of /** @type {const} */ ([
+        ['front', 20],
+        ['side', 100],
+      ])) {
+        await look(at, { ...who, yaw, pitch: 12, zoom: 9 })
+        await settle(1200)
+        await shoot(end)
+      }
+      await lookAway(at)
+    },
+  },
+  // the photos of the four guests on the tables of the house, and in the bag
+  photos: {
+    ends: ['room', 'bag'],
+    async take(at) {
+      const { page, cmd, settle, shoot } = at
+      const photos = ['pip', 'myata', 'plyos', 'koritsa'].map((id) => `festivals:${id}_photo_default`)
+      await cmd('time 13:00')
+      for (const id of photos) await cmd(`give ${id}`)
+      await cmd('house in')
+      await settle(1200, 'house:home')
+      const middle = await page.evaluate(() => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        const p = __stage.player().transform
+        const at = { x: Math.floor(p.x), z: Math.floor(p.z) - 1 }
+        const put = ['pip', 'myata', 'plyos', 'koritsa'].map((id, i) =>
+          game.entities.spawn({
+            transform: { x: at.x - 0.7 + i * 0.8, y: p.y, z: at.z + 0.5, rotY: 0 },
+            model: { shape: 'voxel', ref: `festivals:${id}_photo`, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+          }),
+        )
+        Object.assign(globalThis, { __photos: put })
+        const cam = game.renderer.iso
+        game.ui.cinema.value = true
+        cam.shot.target.set(at.x + 0.5, p.y + 0.3, at.z + 0.5)
+        Object.assign(cam.shot, { yaw: 0, pitch: 25, zoom: 9, clip: 200 })
+        cam.cut(true, 0.05)
+        p.z += 1
+        return at
+      })
+      void middle
+      await settle(2000, 'house:home')
+      await shoot('room')
+      await lookAway(at)
+      await page.evaluate(() => {
+        const { game, __photos } = /** @type {any} */ (globalThis)
+        for (const e of __photos) game.entities.despawn(e)
+        game.ui.cinema.value = false
+        game.ui.open('items:pockets')
+      })
+      await settle(3000, 'house:home')
+      await shoot('bag', { hud: true })
+      await lookAway(at)
+      await cmd('house out')
+      await settle(800)
+    },
+  },
+  // the crown of a tree as it is shaken
+  shaken: {
+    ends: ['1', '2', '3', '4'],
+    async take(at) {
+      const { page, setupScene, settle, shoot, spots } = at
+      await setupScene({ pos: { ...spots.tree, z: spots.tree.z + 1.4 }, hour: '12:00', month: 6, zoom: 4.5, rotY: Math.PI, wait: 1500 })
+      await settle(500)
+      await page.evaluate((/** @type {any} */ near) => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        const far = (/** @type {any} */ e) => Math.hypot(e.transform.x - near.x, e.transform.z - near.z)
+        const target = [...game.entities.world.with('tree', 'transform')].sort((a, b) => far(a) - far(b))[0]
+        game.registries.get('interactions').get('nature:shake').run({ actor: __stage.player(), target, held: null })
+      }, spots.tree)
+      for (const i of [1, 2, 3, 4]) {
+        await step(at, 0.12)
+        await shoot(String(i))
+      }
+      await run(at)
+    },
+  },
+  // from the eyes of a hero put together of two, and the same from behind on the move
+  eyes: {
+    ends: ['ahead', 'down', 'behind'],
+    async take(at) {
+      const { page, setupScene, settle, shoot, spots } = at
+      const was = await page.evaluate(() => ({ .../** @type {any} */ (globalThis).__stage.player().model }))
+      const dress = (/** @type {any} */ model) =>
+        page.evaluate((/** @type {any} */ model) => {
+          const { game, __stage } = /** @type {any} */ (globalThis)
+          const e = __stage.player()
+          e.model = model
+          game.renderer.entityRenderer.refresh(e)
+        }, model)
+      await dress({
+        ...was,
+        ref: 'player:sailor',
+        head: 'player:professor',
+        build: { height: 1.12, girth: 1.12 },
+        wear: { hat: 'worn:straw_hat', bag: 'worn:backpack' },
+        marks: [{ id: 'core:heart', side: 'both' }],
+      })
+      await setupScene({ pos: spots.stage, hour: '12:00', month: 6, zoom: 4, rotY: 0, wait: 800 })
+      await look(at, { x: spots.stage.x, z: spots.stage.z, yaw: 160, pitch: 15, zoom: 9 })
+      await settle(800)
+      await shoot('behind')
+      await lookAway(at)
+      await page.evaluate(() => /** @type {any} */ (globalThis).game.renderer.iso.setView('eye'))
+      await settle(2500)
+      await shoot('ahead')
+      await page.evaluate(() => /** @type {any} */ (globalThis).game.renderer.iso.lookBy(0, -70))
+      await settle(1200)
+      await shoot('down')
+      await page.evaluate(() => /** @type {any} */ (globalThis).game.renderer.iso.setView('top'))
+      await dress(was)
+      await settle(500)
+    },
+  },
+}
