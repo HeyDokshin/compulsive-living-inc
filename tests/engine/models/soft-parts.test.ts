@@ -229,3 +229,22 @@ describe('in the wind', () => {
     expect(ears).toBeGreaterThan(20)
   }, 60_000)
 })
+
+it.each([false, true])('the magnifier on a cord before a cardigan swings whole, and leaves the cardigan behind it where it is (light: %s)', async (light) => {
+  const [mira] = await cast(['museum:mira'], light)
+  const { position, skinIndex, skinWeight } = mira!.skin.geometry.attributes
+  const lens = mira!.skin.skeleton.bones.findIndex((b) => b.name.startsWith('soft') && b.parent?.name === 'spine003')
+  const [ring, coat]: [number[], number[]] = [[], []]
+  for (let i = 0; i < position!.count; i++) {
+    const [x, y, z] = [position!.getX(i), position!.getY(i), position!.getZ(i)]
+    if (Math.abs(x) > 0.07 || y < 0.6 || y > 0.8) continue
+    let share = 0
+    for (let c = 0; c < 4; c++) if (skinIndex!.getComponent(i, c) === lens) share += skinWeight!.getComponent(i, c)
+    // (the ring leans forward: it is before this line, the cardigan behind it)
+    ;(y > 0.72 && z > 0.366 - 0.45 * (y - 0.74) ? ring : coat).push(share)
+  }
+  expect(ring.length).toBeGreaterThan(20)
+  expect(coat.length).toBeGreaterThan(5)
+  expect(Math.min(...ring)).toBeGreaterThan(0.8)
+  expect(Math.max(...coat)).toBeLessThan(0.1)
+})

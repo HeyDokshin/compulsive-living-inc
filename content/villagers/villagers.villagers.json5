@@ -113,7 +113,7 @@
       colors: { s: '#5c5a68', S: '#f2f0f2', d: '#26242e', t: '#7a3a62', a: '#7a3a62', u: '#a07a3a' },
       house: { q: '#7a7a8a', R: '#5a5a6a', d: '#c8504a' },
     },
-    // 7. Kudryashka (Dark Sheep Knitter in Sage Overalls!)
+    // 7. Kudryashka (Chocolate Sheep Knitter in Pink and Cream!)
     {
       id: 'villagers:kudryashka',
       skin: 'workshops:runa',
@@ -128,7 +128,7 @@
       phrase: 'бе-е',
       favourite: { of: 'core:apple', label: 'яблоки' },
       hated: { of: 'collection:ant', label: 'муравьёв' },
-      colors: { s: '#5e4034', S: '#b08468', t: '#f4e4cc', u: '#7f9f7a', d: '#7f9f7a', a: '#7f9f7a', o: '#8a5a3a', N: '#e58ba0' },
+      colors: { s: '#5e4034', S: '#b08468', t: '#f4e4cc', u: '#e08d9d', d: '#e08d9d', a: '#e08d9d', o: '#8a5a3a', N: '#b23a5a' },
       house: { q: '#ffb3c7', R: '#e8879e', d: '#8a5a3a' },
     },
     // 8. Syrok (Ferret Librarian in a Violet Coat!)
@@ -181,7 +181,7 @@
       fur: '#7e8088',
       house: { q: '#f2a65a', R: '#d8884a', d: '#5a5a6a' },
     },
-    // 11. Plombir (Blue Penguin in Mustard Knits!)
+    // 11. Plombir (Blue-Grey Penguin in Yellow and Scarlet!)
     {
       id: 'villagers:plombir',
       skin: 'events:pip',
@@ -189,11 +189,12 @@
       bio: 'Приплыл с севера на льдине: говорит, это была тренировка.',
       animal: 'пингвин',
       scale: 0.93,
+      wear: { neck: 'worn:kerchief' },
       personality: 'villagers:sporty',
       phrase: 'плюх',
       favourite: { of: 'collection:mackerel', label: 'скумбрию' },
       hated: { of: 'core:orange', label: 'апельсины' },
-      colors: { s: '#5b7d9e', S: '#ffffff', a: '#e0a52c', t: '#e0a52c', p: '#2f6a66', o: '#b8402f' },
+      colors: { s: '#61788f', S: '#ffffff', a: '#f0b02c', t: '#f0b02c', p: '#c63528', o: '#3c4450', N: '#d63a2b' },
       house: { q: '#a6d8f0', R: '#86b8d8', d: '#e8645a' },
     },
     // 12. Shishka (Marten Traveller with a Backpack!)
@@ -249,7 +250,7 @@
       colors: { s: '#f3e2c4', S: '#fffaf0', t: '#5a9ccc', u: '#f6f2ea', p: '#56688a', o: '#6e4830', e: '#6b4a30' },
       house: { q: '#ffc4c4', R: '#e8a0a8', d: '#6a8ab0' },
     },
-    // 15. Ugu (Sandy Otter Archivist with Goggles!)
+    // 15. Ugu (Dark Otter Archivist in Marsh Green and Blue!)
     {
       id: 'villagers:ugu',
       skin: 'workshops:iya',
@@ -257,12 +258,13 @@
       bio: 'Хранитель архива, который помнит всё, кроме того, где оставил очки.',
       animal: 'выдр-книжник',
       scale: 1.05,
+      wear: { bag: 'worn:satchel' },
       prop: 'villagers:prop_book',
       personality: 'villagers:bookish',
       phrase: 'угу',
       favourite: { of: 'collection:trilobite', label: 'трилобитов' },
       hated: { of: 'collection:cicada', label: 'шумных цикад' },
-      colors: { s: '#b89a72', S: '#f0e4cc', t: '#e8dcc0', u: '#8a4f38', a: '#2f5a6a', o: '#6a4428' },
+      colors: { s: '#323036', S: '#756e66', t: '#5a8fc2', u: '#737f42', a: '#c2bc62', o: '#4a3a2c', B: '#8a6a3e' },
       house: { q: '#6a8a5a', R: '#4f6e40', d: '#e8b44a' },
     },
     // 16. Tuchka (Sea Otter from a Far Lighthouse in a Yellow Sweater!)

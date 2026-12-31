@@ -1,13 +1,13 @@
 /**
  * All the characters by one rule: whoever has ears moves them, whoever has a tail wags it, each walks in its own way,
- * the sun shines through thin ears, a nose and a boot shine. Otherwise a reason stands in tests/helpers/parity.ts.
+ * the sun shines through thin ears, a nose and a boot shine, a scarf goes on and other colours take. Otherwise a reason stands in tests/helpers/parity.ts.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { kindFinder } from '../../../src/engine/models/skinKinds'
 import { cast, EVERYONE } from '../../helpers/cast'
 import { repoJson5 } from '../../helpers/content'
-import { LIGHT_APART, MOVES_APART, SPOTS, type LightAspect, type MoveAspect } from '../../helpers/parity'
+import { LIGHT_APART, LOOK_APART, MOVES_APART, SPOTS, type LightAspect, type LookAspect, type MoveAspect } from '../../helpers/parity'
 
 type Skinned = NonNullable<ModelDef['skinned']>
 /** (the order of the stuffs in kindFinder) */
@@ -32,6 +32,15 @@ const LIGHT: Record<LightAspect, (s: Skinned) => boolean> = {
   glossyNose: (s) => !!s.surfaces?.some((q) => q.is === 'gloss'),
   boots: (s) => !!s.surfaces?.some((q) => q.is === 'leather' && (q.from ?? 0) < ANKLE),
 }
+/** Whose fur (or skin) and at least two of whose clothes take another colour. */
+const FUR = ['s', 'h']
+const LOOK: Record<LookAspect, (s: Skinned) => boolean> = {
+  scarf: (s) => !!s.attachment?.some((a) => a.slot === 'wrap'),
+  dyes: (s) => {
+    const letters = new Set<string>((s.surfaces ?? []).flatMap((q) => q.dye ?? []))
+    return FUR.some((l) => letters.has(l)) && ['t', 'u', 'p', 'a', 'o'].filter((l) => letters.has(l)).length >= 2
+  },
+}
 
 /** Those who go without it, and those with a reason: nobody without a reason, and no reason without somebody. */
 function apart<A extends string>(
@@ -55,6 +64,11 @@ it.each(Object.keys(MOVES) as MoveAspect[])('what moves by itself is there, or a
 
 it.each(Object.keys(LIGHT) as LightAspect[])('what shines and what is thin is told to the light, or a reason why not: %s', (aspect) => {
   const [without, excused] = apart(aspect, LIGHT, LIGHT_APART)
+  expect(without).toEqual(excused)
+})
+
+it.each(Object.keys(LOOK) as LookAspect[])('a scarf goes on everybody, and other colours, or a reason why not: %s', (aspect) => {
+  const [without, excused] = apart(aspect, LOOK, LOOK_APART)
   expect(without).toEqual(excused)
 })
 

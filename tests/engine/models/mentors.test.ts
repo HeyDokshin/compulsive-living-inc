@@ -15,8 +15,8 @@ async function stages(ids: readonly string[]): Promise<[string, Actor][]> {
 }
 
 describe('the hands of a mentor', () => {
-  /** Deepest a hand may go into the head (as with everyone else, `clipping.test.ts`) and into the trunk with its skirts, which it brushes on the way down from a clap (blocks). */
-  const [HEAD, TRUNK] = [0.03, 0.09]
+  /** Deepest a hand may go into the head and into the trunk with its skirts, as with everyone else (blocks, `clipping.test.ts`). */
+  const [HEAD, TRUNK] = [0.03, 0.065]
 
   it('is asked of those who are there', () => expect(MENTORS.length).toBeGreaterThan(0))
 

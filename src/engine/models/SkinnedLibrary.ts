@@ -26,6 +26,7 @@ import { steadyTurns, stretchTurns } from './motion'
 import { buildMove, overlays, standing } from './moves'
 import { HANG, addFists, addHandSocket, armStand, palmsOf, spreadArms, trayTurn } from './hands'
 import { headroomOf } from './headroom'
+import { trunkroomOf } from './trunkroom'
 import { pinRootMotion } from './rootMotion'
 import { Anim } from './skinnedAnim'
 import { Shelf } from './skinnedShelf'
@@ -502,12 +503,13 @@ export class SkinnedLibrary {
       const palms = palmsOf(scene, scale)
       const neck = HEADS.map((name) => scene.getObjectByName(name)).find((o) => o)
       const room = neck ? headroomOf(scene, neck, k.soft ?? [], scale) : null
+      const pose = standing(scene, idle)
+      const trunk = room && trunkroomOf(scene, pose, room, k.soft ?? [])
       for (const [name, move] of Object.entries(moves)) {
-        if (root) clips.set(name, buildMove(name, move, scene, root, idle, { palms, room }))
+        if (root) clips.set(name, buildMove(name, move, scene, root, idle, { palms, room, trunk: move.hit ? null : trunk }))
         hits[name] = move.hit * move.seconds
         if (move.upper && scene.getObjectByName(WAIST)) uppers.add(name)
       }
-      const pose = standing(scene, idle)
       const turns = { hold: holding, grab: grabbing, ...OWN_LAYS }
       const lays = Object.fromEntries(LAYS.map((name) => [name, overlays(scene, pose, turns[name])])) as Template['lays']
       // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
