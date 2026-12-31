@@ -75,6 +75,7 @@ describe('what the quality levels switch in the picture', () => {
     const of = (knob: string) => (['low', 'medium', 'high', 'ultra'] as const).map((level) => QUALITY_PRESETS[level][`render.characters.${knob}`])
     expect(of('rimSun')).toEqual([0.5, 0.5, 0.5, 0.5])
     expect(of('fillFeet')).toEqual([0.45, 0.45, 0.45, 0.45])
+    expect(of('fillDark')).toEqual([3, 3, 3, 3])
     expect(of('rimLamp')).toEqual([0, 0.4, 0.5, 0.5])
   })
 })

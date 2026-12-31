@@ -201,6 +201,7 @@ export class RoundParts {
     this.uniforms.plush.uShade.value = l.shade
     this.uniforms.plush.uFill.value = l.fill
     this.uniforms.plush.uFillFeet.value = l.fillFeet
+    this.uniforms.plush.uFillDark.value = l.fillDark
     this.uniforms.plush.uRimSun.value = l.rimSun
     this.uniforms.plush.uRimLamp.value = l.rimLamp
     // Keep a stable mip chain as the zoom changes so regenerated fibers cannot jump between sizes.

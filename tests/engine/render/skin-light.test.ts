@@ -29,11 +29,18 @@ describe('the light on the face', () => {
 
   it('leaves dark paws no darker than they were, wherever they are, and the rest alone', () => {
     // (Bruno's and Bublik's paws)
-    for (const paws of [0.01, 0.03]) for (const sun of [0, 1.3, 2.7]) expect(fillAt(0, 0.45) + fillDark(paws, sun)).toBeGreaterThan(1)
+    for (const paws of [0.01, 0.03]) for (const sun of [0, 1.3, 2.7]) expect(fillAt(0, 0.45) + fillDark(paws, sun, 3)).toBeGreaterThan(1)
     // (in rain and at night they need it, under the sun they would turn grey)
-    expect(fillDark(0.01, 1.3)).toBe(fillDark(0.01, 0))
-    expect(fillDark(0.01, 1.3)).toBeGreaterThan(3 * fillDark(0.01, 2.7))
-    expect(fillDark(0.3, 0)).toBe(0)
+    expect(fillDark(0.01, 1.3, 3)).toBe(fillDark(0.01, 0, 3))
+    expect(fillDark(0.01, 1.3, 3)).toBeGreaterThan(3 * fillDark(0.01, 2.7, 3))
+    expect(fillDark(0.3, 0, 3)).toBe(0)
+  })
+
+  it('gives dark things as much as the knob says, and nothing at 0', () => {
+    expect(EngineConfigSchema.parse({}).render.characters.fillDark).toBe(3)
+    expect(fillDark(0.01, 0, 3)).toBe(3)
+    expect(fillDark(0.01, 0, 1.5)).toBe(1.5)
+    for (const paws of [0, 0.01, 0.05]) for (const sun of [0, 1.3, 2.7]) expect(fillDark(paws, sun, 0)).toBe(0)
   })
 })
 

@@ -44,10 +44,11 @@ describe("a skinned character's surface", () => {
 
   it('lights its edge by the knobs every figure shares, held down to what the thing is in full light, and its face more than its feet', () => {
     const { mat, shader, uniforms } = compile(new MeshStandardMaterial())
-    for (const knob of ['uRimSun', 'uRimLamp', 'uFillFeet'] as const) expect(shader.uniforms[knob]).toBe(uniforms.plush[knob])
+    for (const knob of ['uRimSun', 'uRimLamp', 'uFillFeet', 'uFillDark'] as const) expect(shader.uniforms[knob]).toBe(uniforms.plush[knob])
     const light = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#include <lights_fragment_end>'))
     expect(light).toContain('outgoingLight += rim * skinEdgeKept(')
     expect(light).toContain('skinFillAt(vBindAt.y, uFillFeet)')
+    expect(light).toContain('LUMA), full, uFillDark)')
     mat.dispose()
   })
 

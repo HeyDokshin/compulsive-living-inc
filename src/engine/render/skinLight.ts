@@ -18,9 +18,8 @@ const EDGE = { sky: 1.6, back: 0.5, nap: 0.8, hard: 0.45, soft: 0.9 } as const
 const BRIGHTEST = 1.15
 /** Between the feet and the face, in the file's units (a character is about 1.9 of them tall). */
 const FACE_FROM = [0.5, 1.2] as const
-/** How bright (linear) dark things are, from all of the extra light for them to none; and how much of it they get. */
+/** How bright (linear) dark things are, from all of the extra light for them (`uFillDark`) to none. */
 const DARK = [0.03, 0.12] as const
-const DARK_FILL = 3
 /** …less by this share under a clear sun (its brightness, linear: in rain under 1.4, on a clear day 2.6 and up): there black fur is black, not grey. */
 const DARK_BY_DAY = 0.75
 const CLEAR_SUN = [1.4, 2.6] as const
@@ -39,10 +38,10 @@ export const lampRim = (ndv: number, facing: number) => Math.pow(1 - clamp01(ndv
 export const fillAt = (y: number, feet: number) => feet + (1 - feet) * smoothstep(FACE_FROM[0], FACE_FROM[1], y)
 /**
  * And what dark fur and boots get over that in rain, in snow and at night, by how bright they are: in their own colour,
- * so black paws show their form. `sun`: how bright the sun or the moon is (linear, without shadows).
+ * so black paws show their form. `sun`: how bright the sun or the moon is (linear, without shadows); `much`: the knob (0: none).
  */
-export const fillDark = (bright: number, sun: number) =>
-  DARK_FILL * (1 - smoothstep(DARK[0], DARK[1], bright)) * (1 - DARK_BY_DAY * smoothstep(CLEAR_SUN[0], CLEAR_SUN[1], sun))
+export const fillDark = (bright: number, sun: number, much: number) =>
+  much * (1 - smoothstep(DARK[0], DARK[1], bright)) * (1 - DARK_BY_DAY * smoothstep(CLEAR_SUN[0], CLEAR_SUN[1], sun))
 
 /** What lights an edge (brightness on this very thing: its colour is in `ambient`, `sun` and `lamps`). */
 export interface EdgeLit {
@@ -80,7 +79,7 @@ float skinRimOf(float ndv) { return pow(1.0 - clamp(ndv, 0.0, 1.0), ${f(NARROW)}
 float skinSunRim(float ndv, float ndl, float reached) { return skinRimOf(ndv) * smoothstep(${f(SUN_SIDE[0])}, ${f(SUN_SIDE[1])}, ndl) * reached; }
 float skinLampRim(float ndv, float facing) { return skinRimOf(ndv) * smoothstep(${f(LAMP_SIDE[0])}, ${f(LAMP_SIDE[1])}, facing); }
 float skinFillAt(float y, float feet) { return mix(feet, 1.0, smoothstep(${f(FACE_FROM[0])}, ${f(FACE_FROM[1])}, y)); }
-float skinFillDark(float bright, float sun) { return ${f(DARK_FILL)} * (1.0 - smoothstep(${f(DARK[0])}, ${f(DARK[1])}, bright)) * (1.0 - ${f(DARK_BY_DAY)} * smoothstep(${f(CLEAR_SUN[0])}, ${f(CLEAR_SUN[1])}, sun)); }
+float skinFillDark(float bright, float sun, float much) { return much * (1.0 - smoothstep(${f(DARK[0])}, ${f(DARK[1])}, bright)) * (1.0 - ${f(DARK_BY_DAY)} * smoothstep(${f(CLEAR_SUN[0])}, ${f(CLEAR_SUN[1])}, sun)); }
 // (sun: as it arrives here, its shadow in it; full: as it left the sun)
 vec3 skinEdge(vec3 ambient, vec3 sun, vec3 full, vec3 lamps, float reached, float ndv, float ndl, float toSun, float soft) {
   float back = pow(toSun, 1.6) * (0.35 + 0.65 * reached);

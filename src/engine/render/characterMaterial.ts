@@ -36,8 +36,9 @@ export const createPlushUniforms = () => ({
   uShade: { value: 0.45 },
   /** How much more of the light around a skinned character takes than a wall would. */
   uFill: { value: 0.6 },
-  /** Skinned characters (`skinLight.ts`): the share of that light at the feet; the edge on the side of the sun, and of a lamp. */
+  /** Skinned characters (`skinLight.ts`): the share of that light at the feet, and how much more of it nearly black things take; the edge on the side of the sun, and of a lamp. */
   uFillFeet: { value: 0.45 },
+  uFillDark: { value: 3 },
   uRimSun: { value: 0.5 },
   uRimLamp: { value: 0.5 },
 })

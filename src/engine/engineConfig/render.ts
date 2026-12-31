@@ -426,6 +426,8 @@ export const renderConfig = z
         fill: z.number().min(0).max(1.5).default(0.6).meta({ label: 'face light', step: 0.05 }),
         /** …of which this share is left at the feet (1: as much as at the face). */
         fillFeet: z.number().min(0).max(1).default(0.45).meta({ label: 'face light at the feet', step: 0.05 }),
+        /** …and so many times more of it for nearly black fur and boots in rain, in snow and at night: their form shows (0: none). */
+        fillDark: z.number().min(0).max(6).default(3).meta({ label: 'light on dark fur', step: 0.25 }),
         /** Skinned characters: their edge on the side of the sun, at any hour, and on the side of a lamp (0: none). */
         rimSun: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from the sun', step: 0.05 }),
         rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from lamps', step: 0.05 }),

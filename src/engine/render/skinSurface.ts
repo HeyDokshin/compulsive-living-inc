@@ -28,7 +28,7 @@ const TILES = 5
  * - leather, metal, eyes and noses have highlights, cloth has none.
  */
 const DECLS = /* glsl */ `
-uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uFillFeet, uRimSun, uRimLamp, uMatFade;
+uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uFillFeet, uFillDark, uRimSun, uRimLamp, uMatFade;
 uniform sampler2D uSkinDetail;
 varying vec4 vKindA, vKindB;
 varying vec3 vBindAt, vBindN, vDown;
@@ -152,7 +152,7 @@ const LIGHT = /* glsl */ `
     vec3 ambient = reflectedLight.indirectDiffuse;
     // what the ground, the grass and the air around give back: a figure never sinks into its own shade, its face least of
     // all; and nearly black paws and boots take more of it, or they were holes in the picture
-    outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv) * (skinFillAt(vBindAt.y, uFillFeet) + skinFillDark(dot(diffuseColor.rgb, LUMA), full));
+    outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv) * (skinFillAt(vBindAt.y, uFillFeet) + skinFillDark(dot(diffuseColor.rgb, LUMA), full, uFillDark));
     // the light goes a little round the form, and through skin: warm where it comes out
     float into = 0.22 + 0.26 * skin + 0.14 * soft;
     float round_ = max(0.0, (ndl + into) / (1.0 + into)) - max(0.0, ndl);
