@@ -1,11 +1,5 @@
-// The mentors (body, head and two arms, so that the paws can work) and their tools: a moving part named `work`.
+// The tools of the workshops: a moving part named `work`.
 [
-  { id: "workshops:grove_mentor", scale: 0.081, round: { subdiv: 3, smooth: 2, iso: 0.42 }, parts: [
-    {"name": "body", "model": "workshops:grove_mentor_body", "pivot": [5.5, 0, 9.5], "at": [0, 0, 0]},
-    {"name": "head", "model": "workshops:grove_mentor_head", "pivot": [6.5, 0, 4.5], "at": [0, 11, 0], "parent": "body"},
-    {"name": "armL", "model": "workshops:grove_mentor_arm_l", "pivot": [1.5, 4, 1.5], "at": [-4.0, 9, 1], "parent": "body"},
-    {"name": "armR", "model": "workshops:grove_mentor_arm_r", "pivot": [1.5, 4, 1.5], "at": [4.0, 9, 1], "parent": "body"},
-  ] },
   { id: "workshops:wheel", scale: 0.0625, parts: [
     {"name": "base", "model": "workshops:wheel_base", "pivot": [3, 0, 3], "at": [0, 0, 0]},
     {"name": "work", "model": "workshops:wheel_work", "pivot": [2, 0, 2], "at": [0, 8, 0]},

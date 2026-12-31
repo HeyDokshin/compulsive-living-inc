@@ -62,7 +62,7 @@
     "project": "workshops:arbor",
     "study": "workshops:trellis",
     "accent": "#f9e5c3",
-    "mentor": "workshops:grove_mentor",
+    "mentor": "workshops:lukyan",
     "craft": "plait",
     "tool": "workshops:plait",
     "habits": { "tempo": 0.8, "moves": { "roll": 1.8, "brush": 1.6, "rock": 0.6, "scratch": 0 } },

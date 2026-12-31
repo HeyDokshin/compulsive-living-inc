@@ -59,8 +59,8 @@ it('registers 30 distinct giftable pieces, models, translated lessons and recipe
   expect(new Set(objects.map((m) => JSON.stringify(m.layers))).size).toBe(works.length)
   const rigs = JSON5.parse(repoText('content/workshops/rigs.json5')) as Array<{ id: string; parts: Array<{ model: string }> }>
   for (const b of trades) {
-    // a mentor is a character on a skeleton (or a rig until there is one), their tool a rig whose every part is a drawn model
-    expect(models.find((m) => m.id === b.mentor)?.skinned ?? rigs.find((r) => r.id === b.mentor), b.mentor).toBeDefined()
+    // a mentor is a character on a skeleton, their tool a rig whose every part is a drawn model
+    expect(models.find((m) => m.id === b.mentor)?.skinned, b.mentor).toBeDefined()
     const parts = rigs.find((r) => r.id === b.tool)?.parts
     expect(parts?.length, b.tool).toBeGreaterThan(1)
     for (const part of parts!) expect(models.find((m) => m.id === part.model)?.layers, part.model).toBeDefined()

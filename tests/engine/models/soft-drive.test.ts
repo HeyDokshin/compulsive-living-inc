@@ -229,6 +229,7 @@ describe('on the characters', () => {
       'villagers:ponchik',
       'villagers:ryabinka',
       'workshops:iya',
+      'workshops:lukyan',
     ])
   }, 60_000)
 })
