@@ -202,7 +202,7 @@
           { at: 0.84, crouch: 5, bones: { spine002: [5, 0, 0], spine005: [9, 0, 0], upper_armR: [-24, 0, 8], forearmR: [-34, 0, 10] } },
         ] },
         // cold: the arms round oneself, a shake that comes and goes
-        shiver: { seconds: 2.4, keys: [
+        shiver: { seconds: 2.4, pair: true, keys: [
           { at: 0.16, crouch: 10, bones: { spine001: [6, 0, 0], spine002: [6, 0, 0], spine005: [4, 0, 0], shoulderR: [0, 0, 8], shoulderL: [0, 0, -8], upper_armR: [-46, 0, 26], forearmR: [-72, 0, 38], upper_armL: [-46, 0, -26], forearmL: [-72, 0, -38] } },
           { at: 0.24, crouch: 12, bones: { spine001: [6, 3, 0], spine002: [7, 3, 0], spine005: [5, -4, 0], shoulderR: [0, 0, 9], shoulderL: [0, 0, -9], upper_armR: [-47, 0, 28], forearmR: [-73, 0, 40], upper_armL: [-47, 0, -28], forearmL: [-73, 0, -40] } },
           { at: 0.31, crouch: 12, bones: { spine001: [6, -3, 0], spine002: [7, -3, 0], spine005: [5, 4, 0], shoulderR: [0, 0, 9], shoulderL: [0, 0, -9], upper_armR: [-47, 0, 28], forearmR: [-73, 0, 40], upper_armL: [-47, 0, -28], forearmL: [-73, 0, -40] } },
@@ -212,7 +212,7 @@
           { at: 0.78, crouch: 8, bones: { spine001: [5, 0, 0], spine002: [5, 0, 0], spine005: [2, 0, 0], shoulderR: [0, 0, 6], shoulderL: [0, 0, -6], upper_armR: [-42, 0, 24], forearmR: [-66, 0, 34], upper_armL: [-42, 0, -24], forearmL: [-66, 0, -34] } },
         ] },
         // warm breath into the hands
-        warm: { seconds: 2.8, keys: [
+        warm: { seconds: 2.8, pair: true, keys: [
           { at: 0.18, crouch: 4, bones: { spine002: [4, 0, 0], spine005: [8, 0, 0], upper_armR: [-60, 0, 27], forearmR: [-78, 0, 36], upper_armL: [-60, 0, -27], forearmL: [-78, 0, -36] } },
           { at: 0.34, crouch: 6, bones: { spine002: [6, 0, 0], spine005: [12, 0, 0], upper_armR: [-62, 0, 27], forearmR: [-80, 0, 38], upper_armL: [-62, 0, -27], forearmL: [-80, 0, -38] } },
           { at: 0.5, crouch: 4, bones: { spine002: [3, 0, 0], spine005: [6, 0, 0], upper_armR: [-58, 0, 27], forearmR: [-74, 0, 34], upper_armL: [-62, 0, -27], forearmL: [-82, 0, -38] } },

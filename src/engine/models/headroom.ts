@@ -146,9 +146,9 @@ function deep({ middle, reach }: Shape, p: Vector3): number {
 }
 
 /** The moment `key` with its hands off the head: itself, if none is in it. */
-export function offHead(pose: Standing, key: MoveKey, room: Headroom): MoveKey {
+export function offHead(pose: Standing, key: MoveKey, room: Headroom, pair = false): MoveKey {
   let bones = key.bones
-  for (const { side, hand, skin } of room.hands) if (key.bones[`upper_arm${side}`]) bones = armOff(pose, bones, room, side, hand, skin)
+  for (const { side, hand, skin } of room.hands) if (key.bones[`upper_arm${side}`]) bones = armOff(pose, bones, room, side, hand, skin, pair)
   return bones === key.bones ? key : { ...key, bones }
 }
 
@@ -195,6 +195,7 @@ function armOff(
   side: 'R' | 'L',
   hand: Object3D,
   skin: readonly Vector3[],
+  pair: boolean,
 ): Record<string, Turn> {
   const headAt = axesOf(head.bone, pose, from)
   const toHead = headAt.clone().invert()
@@ -210,13 +211,15 @@ function armOff(
       out = skin.reduce((sum, p) => sum.add(point.copy(p).applyMatrix4(at)), new Vector3()).divideScalar(skin.length)
       out.sub(point.copy(head.middle).applyMatrix4(headAt))
       out.setY(Math.max(0, out.y)).normalize()
+      // (each to its own side they would part)
+      if (pair) out.set(0, 0, 1)
     }
-    bones = turnedOut(pose, bones, side, hand, corner, out, far)
+    bones = turnedOut(pose, bones, side, hand, corner, out, far, pair)
   }
   return bones
 }
 
-/** The arm turned on, as little as it takes, until a corner of its hand is `far` further along `out` (the character's axes). */
+/** The arm turned on, as little as it takes, until a corner of its hand is `far` further along `out` (the character's axes); `straight`: and no further to a side. */
 function turnedOut(
   pose: Standing,
   bones: Record<string, Turn>,
@@ -225,26 +228,29 @@ function turnedOut(
   corner: Vector3,
   out: Vector3,
   far: number,
+  straight: boolean,
 ): Record<string, Turn> {
-  const along = (now: Record<string, Turn>) =>
-    point
-      .copy(corner)
-      .applyMatrix4(axesOf(hand, pose, now))
-      .dot(out)
-  const here = along(bones)
-  // how far each turn takes it that way (a radian)
-  const ways: Array<[bone: string, axis: number, way: number, willing: number]> = []
-  let sum = 0
+  const place = (now: Record<string, Turn>) => corner.clone().applyMatrix4(axesOf(hand, pose, now))
+  const here = place(bones)
+  // how far each turn takes it that way, and to the side (a radian)
+  const ways: Array<{ bone: string; axis: number; way: number; aside: number; willing: number }> = []
   for (const [name, willing] of ARM)
     for (const axis of [0, 1, 2]) {
       const bone = `${name}${side}`
-      const way = (along({ ...bones, [bone]: nudged(bones[bone], axis, NUDGE) }) - here) / (NUDGE * RAD)
-      ways.push([bone, axis, way, willing])
-      sum += way * way * willing
+      const by = place({ ...bones, [bone]: nudged(bones[bone], axis, NUDGE) })
+        .sub(here)
+        .divideScalar(NUDGE * RAD)
+      ways.push({ bone, axis, way: by.dot(out), aside: by.x, willing })
     }
-  if (sum < 1e-6) return bones
+  const sum = (of: (w: (typeof ways)[number]) => number) => ways.reduce((all, w) => all + of(w) * w.willing, 0)
+  if (straight) {
+    const share = sum((w) => w.way * w.aside) / (sum((w) => w.aside ** 2) || 1)
+    for (const w of ways) w.way -= share * w.aside
+  }
+  const all = sum((w) => w.way ** 2)
+  if (all < 1e-6) return bones
   const next = { ...bones }
-  for (const [bone, axis, way, willing] of ways) next[bone] = nudged(next[bone], axis, within((way * willing * far) / sum / RAD, STRIDE))
+  for (const { bone, axis, way, willing } of ways) next[bone] = nudged(next[bone], axis, within((way * willing * far) / all / RAD, STRIDE))
   return next
 }
 

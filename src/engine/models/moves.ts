@@ -6,6 +6,7 @@ import { crouchAt, turnAt, type MoveKey } from './motion'
 export interface MoveDef {
   seconds: number
   whole?: boolean
+  pair?: boolean
   keys: MoveKey[]
 }
 
@@ -89,7 +90,7 @@ export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bo
   const { bones, stand, worldOf } = pose
   const { palms, room } = body
   const keys = made.whole && room ? wholeOff(pose, made.keys, room) : made.keys
-  const def = { ...made, keys: keys.map((k) => (k.meet && palms ? meetPalms(scene, pose, k, palms) : room ? offHead(pose, k, room) : k)) }
+  const def = { ...made, keys: keys.map((k) => (k.meet && palms ? meetPalms(scene, pose, k, palms) : room ? offHead(pose, k, room, made.pair) : k)) }
   let hips = root.position.clone()
   const hipTrack = idle?.tracks.find((t) => t.name === `${root.name}.position`)
   if (hipTrack) hips = new Vector3().fromArray(hipTrack.values)

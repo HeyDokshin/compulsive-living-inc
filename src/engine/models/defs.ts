@@ -411,6 +411,8 @@ export const ModelDefSchema = z.looseObject({
              * that goes to and fro beside the head (a wave) does so further out all the while, or on a wide one it would stand still.
              */
             whole: z.boolean().default(false),
+            /** The hands do something together before the face (are breathed on): off a wide one both go straight forward, not each to its own side. */
+            pair: z.boolean().default(false),
             keys: z.array(
               z.object({
                 at: z.number().min(0).max(1),
