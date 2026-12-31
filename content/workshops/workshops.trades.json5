@@ -183,7 +183,7 @@
     "project": "workshops:loom",
     "study": "workshops:doll",
     "accent": "#f9dbe0",
-    "mentor": "workshops:loom_mentor",
+    "mentor": "workshops:runa",
     "craft": "weave",
     "tool": "workshops:frame",
     "habits": { "moves": { "roll": 2, "peer": 1.4, "stretch": 0.5, "scratch": 0 } },
