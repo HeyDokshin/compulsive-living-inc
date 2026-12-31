@@ -208,6 +208,24 @@ describe('on the characters', () => {
     return { most, deep }
   }
 
+  it('one who sits at a desk twitches her ears there, now and then', async () => {
+    const [mira] = await cast(['museum:mira'], true, 1, { breath: 0, sway: 0, glance: 0 })
+    const ears = mira!.bones.filter((b) => b.name.startsWith('soft') && b.parent!.name === 'spine005')
+    expect(ears).toHaveLength(2)
+    /** How often some ear is off its place by more than half of what it is told to go, over two minutes. */
+    let off = 0
+    let frames = 0
+    mira!.anim.loop('writing')
+    mira!.play(2)
+    const rest = ears.map((e) => e.quaternion.clone())
+    for (let t = 0; t < 120; t += DT, frames++) {
+      mira!.play(DT)
+      if (ears.some((e, i) => e.quaternion.angleTo(rest[i]!) * DEG > 2.2)) off++
+    }
+    expect(off).toBeGreaterThan(20)
+    expect(off).toBeLessThan(frames / 20)
+  }, 60_000)
+
   it('everyone with a tail wags it for joy, and none goes under the ground', async () => {
     const wagging: string[] = []
     for (const a of await cast(EVERYONE, true, 1, { breath: 0, sway: 0, glance: 0 })) {
@@ -221,6 +239,7 @@ describe('on the characters', () => {
     }
     // (whoever has a tail)
     expect(wagging.sort()).toEqual([
+      'events:koritsa',
       'events:myata',
       'events:pip',
       'shop:tosha',

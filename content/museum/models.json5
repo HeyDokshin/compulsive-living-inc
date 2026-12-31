@@ -20,9 +20,9 @@
       { color: '#88724a', is: 'wool', from: 0.8, to: 0.95, within: 0.4 }, { color: '#543929', is: 'cloth', from: 0.15, to: 0.42 }, { color: '#6a462e', is: 'cloth', from: 0.125, to: 0.2 }, { color: '#82583c', is: 'fur', from: 0.36, to: 0.59, within: 0.1 },
       { color: '#6b3e21', is: 'leather', to: 0.125 }, { color: '#372c24', is: 'leather', to: 0.05 },
     ],
-    height: 1.55, wide: { side: 0.45, front: 0.4 }, light: 'museum:mira_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+    height: 1.55, wide: { side: 0.45, front: 0.4 }, light: 'museum:mira_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 4, shift: 0.035 },
     soft: [
-      { bone: 'spine005', from: [0.3, 1.7, 0], to: [0.4, 1.86, -0.02], size: [0.13, 0.14, 0.12], mirror: true, freq: 5, most: 6 },
+      { bone: 'spine005', from: [0.3, 1.7, 0], to: [0.4, 1.86, -0.02], size: [0.13, 0.14, 0.12], mirror: true, freq: 5, most: 6, twitch: { deg: 4.5, every: 14 } },
     ],
   } },
   {
