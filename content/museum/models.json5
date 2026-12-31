@@ -27,6 +27,8 @@
     soft: [
       { bone: 'spine005', from: [0.3, 1.7, 0], to: [0.4, 1.86, -0.02], size: [0.13, 0.14, 0.12], mirror: true, freq: 5, most: 6, twitch: { deg: 4.5, every: 14 } },
       { bone: 'spine', from: [0, 0.48, -0.36], to: [0, 0.48, -0.48], size: [0.1, 0.1, 0.05], freq: 3, most: 10, wag: { deg: 7, freq: 4 } },
+      // the magnifier under its clip, off the cardigan behind it; the cord it is on keeps still
+      { bone: 'spine003', from: [0, 0.857, 0.343], to: [0, 0.722, 0.4], size: [0.07, 0.016, 0.037], ramp: 0.12, edge: 0.05, freq: 2.6, damp: 0.3, most: 9 },
     ],
   } },
   {
