@@ -533,6 +533,28 @@ it('is tried on in a mood, on the move and in the evening; at night there is no 
   expect(night.sees('Вечером')).toBe(false)
 })
 
+it('a picture is asked for once its tile is in sight, and what is under the fold is not', async () => {
+  const seen: Array<(all: Array<{ isIntersecting: boolean }>) => void> = []
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(tell: (typeof seen)[number]) {
+        seen.push(tell)
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  const w = await atelier(false)
+  expect(await w.pictures(() => w.press('Звери'))).toBe(0)
+  const drawn = await w.pictures(async () => {
+    for (const tell of seen.slice(-7, -5)) tell([{ isIntersecting: true }])
+    seen.at(-1)!([{ isIntersecting: false }])
+    await w.wait(50)
+  })
+  expect(drawn).toBe(2)
+})
+
 it('pictures are not drawn again for what is not in them', async () => {
   const w = await atelier(false)
   await w.press('Вещи')
