@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { dropHidden } from '../../tools/models/hollow.mjs'
 import { halved } from '../../tools/models/halve.mjs'
+import { legBridges, partLegs } from '../../tools/models/legs.mjs'
 import { level } from '../../tools/models/level.mjs'
 import { closeWide, mirrorPieces, openEdges, smoothSeams, tuckIn, type Skin } from '../../tools/models/seams.mjs'
-import { readSkin } from '../../tools/models/skin_glb.mjs'
+import { boneNames, readSkin } from '../../tools/models/skin_glb.mjs'
 import { mapOf, smears, unsmear } from '../../tools/models/smears.mjs'
 import { modelsOf, PACKS } from '../helpers/models'
 import { repoPath } from '../helpers/content'
@@ -186,5 +187,58 @@ describe('the files of the cast', () => {
     const [full, light] = ['', '_light'].map((l) => readSkin(readFileSync(repoPath(`content/villagers/models/kolyuchka${l}.glb`)))) as [Skin, Skin]
     // (it was 27 %; what is left are scraps smaller than a texel)
     expect(smears(light, mapOf(full)).length / (light.index.length / 3)).toBeLessThan(0.07)
+  })
+})
+
+describe('legs that a file has grown together', () => {
+  const BONES = ['spine', 'shin.L', 'shin.R']
+  /** A sheet as high as wide round the middle, each half held by its leg, and what lies in the middle by both. */
+  function cuffs(): Skin {
+    const skin = sheet(6)
+    for (let i = 0; i < skin.position.length / 3; i++) {
+      const x = (skin.position[i * 3]! -= 0.48)
+      const left = Math.min(1, Math.max(0, 0.5 + x * 2))
+      skin.joints.splice(i * 4, 4, 1, 2, 0, 0)
+      skin.weights.splice(i * 4, 4, left, 1 - left, 0, 0)
+    }
+    return skin
+  }
+
+  it('go each its own way, and nothing is left between them', () => {
+    const skin = cuffs()
+    expect(legBridges(skin, BONES)).toHaveLength(12)
+    expect(partLegs(skin, (_x, y) => y < 0.4, BONES)).toBe(4)
+    expect(partLegs(skin, everywhere, BONES)).toBe(8)
+    expect(legBridges(skin, BONES)).toEqual([])
+    for (let i = 0; i < skin.position.length / 3; i++) {
+      expect(BONES[skin.joints[i * 4]!]).toBe(skin.position[i * 3]! > 0 ? 'shin.L' : 'shin.R')
+      expect(skin.weights.slice(i * 4, i * 4 + 4)).toEqual([1, 0, 0, 0])
+    }
+  })
+
+  it('no character has its legs joined again below the crotch', () => {
+    const joined: string[] = []
+    for (const { id, pack } of PACKS.flatMap((pack) => modelsOf(pack).map((m) => ({ ...m, pack }))).filter((m) => m.skinned?.height))
+      for (const copy of ['', '_light']) {
+        const file = repoPath(`content/${pack}/models/${id.split(':')[1]}${copy}.glb`)
+        if (!existsSync(file)) continue
+        const bytes = readFileSync(file)
+        const skin = readSkin(bytes)
+        const across = (which: (x: number[]) => boolean, of: number[]) =>
+          of.map((t) => [0, 1, 2].map((k) => skin.index[t + k]! * 3)).filter((c) => which(c.map((i) => skin.position[i]!)))
+        const highs = (corners: number[][]) => corners.map((c) => c.map((i) => skin.position[i + 1]!))
+        const all = highs(
+          across(
+            (x) => Math.min(...x) < 0 && Math.max(...x) > 0,
+            Array.from({ length: skin.index.length / 3 }, (_, i) => i * 3),
+          ),
+        )
+        // from the hips down: the first level with nothing across is where the legs part
+        let parts = 0.55
+        while (parts > 0 && all.some((y) => Math.min(...y) <= parts && Math.max(...y) >= parts)) parts -= 0.01
+        const below = highs(across(() => true, legBridges(skin, boneNames(bytes)))).filter((y) => Math.max(...y) < parts).length
+        if (below) joined.push(`${id}${copy}: ${below} triangles below ${parts.toFixed(2)}`)
+      }
+    expect(joined).toEqual([])
   })
 })

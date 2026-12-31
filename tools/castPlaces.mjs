@@ -133,6 +133,48 @@ export const PLACES = {
       }
     },
   },
+  // Runa at her loom with nobody near: her sleeves and shoulders, and her ears with the window behind them
+  loom: {
+    ends: ['work', 'work-side', 'work-back'],
+    async take(at) {
+      const { page, cmd, settle, shoot } = at
+      const room = 'workshops:loom'
+      await cmd('weather clear')
+      await cmd('time 16:00')
+      await page.evaluate((/** @type {string} */ room) => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        const a = game.interiors.area(room)
+        void game.transit.change(__stage.player(), room, { x: a.x + 8.5, y: 8, z: a.z + 13.5, rotY: Math.PI })
+      }, room)
+      await settle(2500, room)
+      for (const [end, yaw] of /** @type {const} */ ([
+        ['work', 20],
+        ['work-side', 75],
+        ['work-back', 170],
+      ])) {
+        await page.evaluate((/** @type {number} */ yaw) => {
+          const { game } = /** @type {any} */ (globalThis)
+          /** @type {any} */
+          let runa = null
+          game.renderer.scene.traverse((/** @type {any} */ o) => o.userData.skinned && o.name === 'workshops:runa' && (runa = o))
+          const at = runa.getWorldPosition(runa.position.clone())
+          const cam = game.renderer.iso
+          game.ui.cinema.value = true
+          cam.shot.target.set(at.x, at.y + 0.9, at.z)
+          Object.assign(cam.shot, { yaw: (runa.rotation.y * 180) / Math.PI + yaw, pitch: 14, zoom: 9, clip: 3 })
+          cam.cut(true, 0.05)
+        }, yaw)
+        await settle(1200, room)
+        await shoot(end, { scene: room })
+      }
+      await lookAway(at)
+      await page.evaluate(() => {
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        void game.transit.change(__stage.player(), null)
+      })
+      await settle(800)
+    },
+  },
   // Mira at her desk: writing, looked at from the talk's side, and what she does without getting up
   museum: {
     ends: ['lobby', 'lobby-night', 'close', 'writes', 'nod', 'cheer', 'clap', 'talk', 'insects', 'insects-close'],
