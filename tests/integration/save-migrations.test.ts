@@ -4,6 +4,7 @@
  * data, and what it saves afterwards is checked.
  */
 import { readdirSync, readFileSync } from 'node:fs'
+import JSON5 from 'json5'
 import { describe, expect, it, vi } from 'vitest'
 import administration from '../../src/plugins/administration'
 import balloons from '../../src/plugins/balloons'
@@ -37,7 +38,12 @@ import { repoJson5 } from '../helpers/content'
 import { upgrade, type Saver } from '../helpers/saves'
 import { encodeRuns } from '../../src/shared/runs'
 import type { Migrations } from '../../src/engine/save/versions'
-import { ROOT } from '../architecture/sources'
+import { ROOT, walk } from '../architecture/sources'
+
+/** The characters there are: models with a skeleton. */
+const CHARACTERS = walk(`${ROOT}/content`, /^models\.json5$/).flatMap((path) =>
+  (JSON5.parse(readFileSync(path, 'utf8')) as Array<{ id: string; skinned?: object }>).flatMap((m) => (m.skinned ? [m.id] : [])),
+)
 
 /**
  * A plugin loaded, its saver (the first, or the one of a part of its save: `'research'`), and a round trip through it
@@ -198,6 +204,14 @@ describe('saves of older versions', () => {
     ])('put together of pieces (%s) and claimed by nobody: the model nearest to them, in the colours it was made in', (head, ref) => {
       const old = { ...chibi, palette: { s: '#c96a3a' }, scale: 0.9 / 12, face: { eyeSize: 0.6 }, ...(head ? { parts: { head } } : {}) }
       expect(back(old)).toEqual({ ...plain, shape: 'skinned', ref, scale: 0.9 })
+    })
+
+    it.each(
+      'badger bear capybara cat deer duck fox frog goat hedgehog koala moose mouse otter owl penguin pig rabbit raccoon sheep squirrel walrus'.split(' '),
+    )('…and the head called %s has such a character: an animal, not a boy', (animal) => {
+      const { ref } = back({ ...chibi, parts: { head: `villagers:head_${animal}` } }, [3])
+      expect(CHARACTERS).toContain(ref)
+      expect(ref).not.toMatch(/^player:/)
     })
 
     it('leaves the rigs of what is no person alone, and everything else', () => {

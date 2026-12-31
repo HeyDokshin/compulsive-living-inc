@@ -1,5 +1,5 @@
 /** What the villagers plugin keeps and shows to others: the content's shapes, a resident, the hooks and events. */
-import type { Cell, Entity, RegistryEntry } from '@sdk'
+import type { Cell, Entity, RegistryEntry, WearSlot } from '@sdk'
 import type { Habits } from '@shared/idle'
 import type { TouristState } from './tourism'
 import type { DayLook } from './day'
@@ -81,8 +81,8 @@ export interface VillagerDef extends RegistryEntry {
   skin: string
   /** The dye channel of the scarf their model has on: on a day with a scarf it is dyed, and nothing is put over it. */
   scarf?: string
-  /** Things of their own over the model, on in any outfit: a model by slot (`WEAR`); each is coloured by its slot's letter in `colors`. */
-  wear?: Record<string, string>
+  /** Things of their own over the model, on in any outfit: a model by slot; each is coloured by its slot's letter in `colors`. */
+  wear?: Partial<Record<WearSlot, string>>
   /** Their face over the model's own (`lashes`: so many to an eye). */
   face?: Record<string, string | number | boolean>
   /** Models of theirs for other outfits (outfit id → model id); wraps go over their own. */

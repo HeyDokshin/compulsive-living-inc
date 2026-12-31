@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { EFIM_LOOK } from '../../src/plugins/lighthouse/efim'
 import { Config as Onboarding } from '../../src/plugins/onboarding/config'
 import { Config as Shop } from '../../src/plugins/shop'
+import { dressOf, modelIn } from '../../src/plugins/villagers/dress'
+import type { VillagerDef } from '../../src/plugins/villagers/types'
 import { Config as Visitors } from '../../src/plugins/visitors'
 import { ROOT, walk } from './sources'
 
@@ -21,6 +23,9 @@ const entries = <T>(name: string): T[] =>
 interface Model {
   id: string
   skinned?: { light?: string }
+  palette?: Record<string, string>
+  sdf?: object
+  layers?: object
 }
 const models = entries<Model>('models')
 const characters = new Map(models.flatMap((m) => (m.skinned ? [[m.id, m.skinned] as const] : [])))
@@ -53,6 +58,32 @@ describe('nobody is made of voxels', () => {
     expect(existsSync(fileOf(light!)), light).toBe(true)
   })
 
+  // (whoever has a body on two feet put together by code; a new one is asked here by itself)
+  const makers = texts('src', /\.tsx?$/).filter(({ text }) => /\bbiped: \{ speed/.test(text))
+  it('found those who bring people onto the island', () => {
+    const plugins = makers.map(({ path }) => path.split('/')[2])
+    expect(plugins).toEqual(expect.arrayContaining(['events', 'lighthouse', 'onboarding', 'villagers', 'visitors']))
+  })
+  it.each(makers.map(({ path, text }) => [path, text]))('%s brings nobody but characters', (_, text) => {
+    // (neighbours and tourists are all made by one function, asked below)
+    if (/\bmodelIn\(/.test(text))
+      return expect([...text.matchAll(/\bmodel: (\w+)\([^\n]*\n\s*biped:/g)].map((m) => m[1])).toEqual([expect.stringMatching(/^model(In|Of)$/)])
+    expect(new Set([...text.matchAll(/\bshape: '(\w+)'/g)].map((m) => m[1]))).toEqual(new Set(['skinned']))
+  })
+  it('every neighbour is one, whatever they wear, and Efim', () => {
+    const wrap = { id: 'any', name: '', wrap: 'wardrobe:neck_scarf_cozy', colors: {} }
+    const shapes = entries<VillagerDef>('villagers.villagers').flatMap((v) =>
+      [undefined, 'any'].map(
+        (on) =>
+          modelIn(
+            v,
+            dressOf(v, () => wrap, on),
+          ).shape,
+      ),
+    )
+    expect(new Set([...shapes, EFIM_LOOK.shape])).toEqual(new Set(['skinned']))
+  })
+
   it('no rig of the content is a person', () => {
     const rigs = entries<{ id: string; parts: Array<{ name: string }> }>('rigs')
     expect(rigs.map((r) => r.id)).toContain('collection:swallowtail')
@@ -64,6 +95,14 @@ describe('nobody is made of voxels', () => {
     const piece = /^core:chibi|:(head|hair|body|arm|leg|feet|shoes|tail|quills|top|outer|facial)_|_(head|body)$/
     // (what lies in content/worn is put on over a character, a flower for the hair too)
     expect(models.filter((m) => (!m.id.startsWith('worn:') && piece.test(m.id) && !m.skinned) || 'face' in m || 'fur' in m).map((m) => m.id)).toEqual([])
+  })
+
+  it('nor one by another name: soft shapes in the colour of skin or fur (`s`, `S`), a face in layers with its eyes and nose', () => {
+    // (what is not a character has no skin: things that are put on, held or lived in are coloured by other letters)
+    const flesh = ({ palette = {}, sdf, layers }: Model) =>
+      sdf ? 's' in palette || 'S' in palette : !!layers && ['s', 'S', 'e', 'n'].every((k) => k in palette)
+    expect(models.filter((m) => m.sdf).length).toBeGreaterThan(20)
+    expect(models.filter((m) => !m.skinned && flesh(m)).map((m) => m.id)).toEqual([])
   })
 
   it('and so is whatever of the content walks', () => {

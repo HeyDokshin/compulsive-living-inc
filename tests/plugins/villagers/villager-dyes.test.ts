@@ -3,6 +3,15 @@ import { expect, it } from 'vitest'
 import type { Entity } from '../../../src/sdk'
 import { file, island } from '../../helpers/storyIsland'
 
+/** An island whose neighbours know the scarves and have places for them; `over`: parts of its api. */
+function dressedIsland(over: Record<string, unknown> = {}) {
+  const i = island(over)
+  for (const pack of ['villagers', 'workshops', 'events', 'wardrobe']) for (const m of file(`${pack}/models`)) i.registry('models').register(m as never, 'test')
+  for (const o of file('villagers/villagers.outfits')) i.registry('villagers:outfits').register(o as never, 'test')
+  i.start()
+  return i
+}
+
 it('a body from a save takes the colours their neighbour has today', () => {
   const i = island()
   i.start()
@@ -31,25 +40,21 @@ it('a body from a save made when they were put together of parts, and of another
 })
 
 it('a body from a save made before they had a thing of their own has it on after loading, under a scarf of that day too', () => {
-  const i = island()
-  i.start()
+  // (a day of a scarf for everybody who has one to put on)
+  const i = dressedIsland({ config: { define: (c: { parse(d: unknown): unknown }) => c.parse({ changeChance: 1 }), onChange: () => {} } })
   const bodies = (i.api as { entities: { query(c: string): Iterable<Entity> } }).entities.query('villager')
   // a cook: his hat is on whatever else he wears
   i.commands.villagers!(['add', 'pirozhok'])
   const cook = () => [...bodies].find((e) => e.villager!.id === 'villagers:pirozhok')!
-  expect(cook().model!.wear).toMatchObject({ hat: 'worn:chef_hat' })
+  expect(cook().model!.wear).toEqual({ hat: 'worn:chef_hat', wrap: expect.stringMatching(/^wardrobe:neck_scarf_/) })
   const now = structuredClone(cook().model!)
-  const scarf = now.wear!.wrap
-  cook().model = { ...now, wear: scarf ? { wrap: scarf } : undefined }
+  cook().model = { ...now, wear: { wrap: now.wear!.wrap! } }
   i.reload()
   expect(cook().model).toEqual(now)
 })
 
 it('a scarf of the day goes over all whose model has a place for it, their own things staying on', () => {
-  const i = island()
-  for (const pack of ['villagers', 'workshops', 'events']) for (const m of file(`${pack}/models`)) i.registry('models').register(m as never, 'test')
-  for (const o of file('villagers/villagers.outfits')) i.registry('villagers:outfits').register(o as never, 'test')
-  i.start()
+  const i = dressedIsland()
   const bodies = (i.api as { entities: { query(c: string): Iterable<Entity> } }).entities.query('villager')
   const wear = (who: string) => {
     if (!i.bond().ids().includes(`villagers:${who}`)) i.commands.villagers!(['add', who])
@@ -65,4 +70,20 @@ it('a scarf of the day goes over all whose model has a place for it, their own t
   expect(wear('tuchka')).toEqual({ back: 'worn:cape', wrap })
   // hers is part of her: it is dyed, and nothing is put over it
   expect(wear('murka')).toEqual({ glasses: 'worn:loupe' })
+})
+
+it('a scarf put on by hand is still on after loading, and `own` takes it off for good', () => {
+  const i = dressedIsland()
+  i.commands.villagers!(['add', 'pirozhok'])
+  const cook = () =>
+    [...(i.api as { entities: { query(c: string): Iterable<Entity> } }).entities.query('villager')].find((e) => e.villager!.id === 'villagers:pirozhok')!
+  i.commands.villagers!(['outfit', 'pirozhok', 'sea'])
+  i.reload()
+  expect(cook().model).toMatchObject({ wear: { hat: 'worn:chef_hat', wrap: 'wardrobe:neck_scarf_striped' }, palette: { k: '#226995' } })
+  i.commands.villagers!(['outfit', 'pirozhok', 'own'])
+  for (const when of ['at once', 'after loading']) {
+    expect(cook().model!.wear, when).toEqual({ hat: 'worn:chef_hat' })
+    expect(cook().model!.palette, when).not.toHaveProperty('k')
+    i.reload()
+  }
 })
