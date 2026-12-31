@@ -16,7 +16,7 @@
 // - `--level`: the relief inside such an ellipsoid loses the lean its pieces have as a whole (patches of light with straight
 //   edges on a cheek); threads and hairs stay;
 // - with `--lift`, what is nearly black becomes at least so bright (linear), but for what is inside a `--keep` on the
-//   front (a nose): the game's light shapes it then.
+//   front (a nose): the game's light shapes it then. `--lift-at=x,y,z,rx,ry,rz`: only what is in such an ellipsoid (paws), fading to its edge;
 // - `--by=full.glb`: where a spot of the picture lies is read from this file (the full one a light copy was thinned from, of
 //   the same picture): a thinned mesh may have triangles stretched across others in the picture, and they hide the face.
 // - `--halve`, with `--by`: the pictures are not the file's own but the full one's, halved piece by piece.
@@ -39,6 +39,7 @@ const { values, positionals } = parseArgs({
     level: { type: 'string', multiple: true, default: [] },
     lift: { type: 'string', default: '0' },
     keep: { type: 'string', multiple: true, default: [] },
+    'lift-at': { type: 'string', multiple: true, default: [] },
     by: { type: 'string' },
     halve: { type: 'boolean', default: false },
   },
@@ -49,7 +50,7 @@ function numbersOf(name, text, count) {
   if (numbers.length !== count || !numbers.every(Number.isFinite)) throw new Error(`skin_pictures: --${name} takes ${count} number(s), got "${text}"`)
   return numbers
 }
-/** @param {'spot' | 'level'} name */
+/** @param {'spot' | 'level' | 'lift-at'} name */
 const ellipsoids = (name) =>
   values[name].map((s) => {
     const [x, y, z, rx, ry, rz] = numbersOf(name, s, 6)
@@ -57,6 +58,7 @@ const ellipsoids = (name) =>
   })
 const spots = ellipsoids('spot')
 const levels = ellipsoids('level')
+const lifts = ellipsoids('lift-at')
 /** Two colours and the place where they are. @param {'unmix' | 'repaint' | 'under'} name @param {string} s */
 function paintsOf(name, s) {
   const [, first, second, place] = /^#([0-9a-f]{6}),#([0-9a-f]{6}),(.+)$/i.exec(s) ?? []
@@ -113,7 +115,7 @@ async function main() {
           for (const change of unders) repaint(picture, down, change)
         }
         for (const mix of mixes) unmix(picture, places, mix)
-        if (floor > 0) lift(picture, places, floor, keep)
+        if (floor > 0) lift(picture, places, floor, keep, lifts)
       }
       fillGaps(picture, (i) => !Number.isNaN(places[i * 3]))
       done.set(image, await packWebp(page, picture, image === relief ? RELIEF_QUALITY : COLOR_QUALITY))

@@ -271,6 +271,8 @@ const linear = (v) => (v <= 10.31475 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) 
 const byte = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)
 /** So many times brighter at most by its own colour (nearly black has none, only noise): the rest is grey. */
 const OWN = 1.5
+/** Over this share of a mark's size, from its edge inwards, the brightening of `only` grows to the whole. */
+const FADE = 0.3
 
 /**
  * Nearly black takes no light, so no form shows on it: it is raised to `floor` (linear brightness), the darker the more,
@@ -279,14 +281,16 @@ const OWN = 1.5
  * @param {any} places from `placesOf`
  * @param {number} floor
  * @param {readonly Mark[]} keep
+ * @param {readonly Mark[]} [only] if given, only what is in these, fading out towards their edges
  */
-export function lift({ data }, places, floor, keep) {
+export function lift({ data }, places, floor, keep, only = []) {
   for (let i = 0; i * 3 < places.length; i++) {
     const [x, y, z] = [places[i * 3], places[i * 3 + 1], places[i * 3 + 2]]
     if (Number.isNaN(x) || keep.some((mark) => offMark(mark, x, y, z) < 1)) continue
     const [r, g, b] = [linear(data[i * 4]), linear(data[i * 4 + 1]), linear(data[i * 4 + 2])]
     const light = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    const lit = Math.hypot(light, floor)
+    const near = only.length ? Math.min(1, Math.max(0, ...only.map((mark) => (1 - offMark(mark, x, y, z)) / FADE))) : 1
+    const lit = Math.hypot(light, floor * near)
     const times = Math.min(OWN, lit / Math.max(light, 1e-6))
     const grey = lit - light * times
     data[i * 4] = byte(r * times + grey)

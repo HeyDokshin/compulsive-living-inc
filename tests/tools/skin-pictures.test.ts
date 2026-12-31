@@ -35,6 +35,17 @@ describe("characters' pictures", () => {
     expect(places[3]).toBe(2)
   })
 
+  it('brightens the nearly black only where it is asked to: the paws, not the stripe', () => {
+    // the middle of the paw, its edge, the stripe on the head
+    const places = Float32Array.from([0.8, 1, 0, 0.71, 1, 0, 0.1, 1.6, 0.2, NaN, NaN, NaN])
+    const data = new Uint8ClampedArray(16).fill(40)
+    lift({ size: 2, data }, places, 0.075, [], [{ x: 0.8, y: 1, z: 0, rx: 0.1, ry: 0.1, rz: 0.1 }])
+    expect(data[0]).toBeGreaterThan(70)
+    expect(data[4]).toBeGreaterThan(40)
+    expect(data[4]).toBeLessThan(60)
+    expect(data[8]).toBe(40)
+  })
+
   it('a crumb of a triangle laid across the picture takes nothing from the skin that lies there, whichever comes first', () => {
     const crumb = [0.9, 0.9, -1, 0.901, 0.9, -1, 0.9, 0.901, -1]
     const both = { ...half, position: [...half.position, ...crumb], uv: [...half.uv, 0, 0, 1, 0, 0, 1], index: [...half.index, 4, 5, 6] }
