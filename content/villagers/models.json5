@@ -4,6 +4,13 @@
   { id: 'villagers:bublik', skinned: {
     eyes: { left: [0.122, 1.339], right: [-0.123, 1.339], size: [0.034, 0.037], front: 0.05, color: '#1c1210', drawn: true },
     mouth: { at: [0, 1.153], wide: 0.078, drawn: true, color: '#3a2b27', cat: 0.5 },
+    // where the head comes off, by tools/models/neck_ring.mjs, and whose this body takes
+    neck: { z: -0.036, ring: [
+      [0.226, 1.093, -14], [0.213, 1.102, -21], [0.208, 1.112, -23], [0.212, 1.119, -13], [0.217, 1.122, -2], [0.225, 1.125, 8], [0.239, 1.13, 18], [0.255, 1.146, 13],
+      [0.268, 1.168, -6], [0.274, 1.185, -7], [0.272, 1.188, 13], [0.264, 1.181, 22], [0.259, 1.175, 13], [0.259, 1.174, 3], [0.262, 1.174, 4], [0.266, 1.172, 7],
+      [0.265, 1.163, 10], [0.25, 1.146, 15], [0.232, 1.131, 20], [0.221, 1.125, 17], [0.215, 1.122, 1], [0.213, 1.116, -19], [0.219, 1.105, -27], [0.229, 1.095, -19],
+    ] },
+    heads: ['villagers:gvozdik', 'villagers:iriska', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
       { color: '#3a302c', is: 'fur', from: 1.12 }, { color: '#e1d3ca', is: 'fur', from: 1.05 }, { color: '#645b57', is: 'fur' }, { color: '#b8842f', is: 'wool', from: 0.5, to: 1.12 },
       { color: '#564124', is: 'wool', from: 0.5, to: 1.06, within: 0.2, front: 0.1 }, { color: '#404134', is: 'wool', from: 0.5, to: 1.06, within: 0.2, front: 0.1 },
@@ -22,6 +29,12 @@
   { id: 'villagers:gvozdik', skinned: {
     eyes: { left: [0.156, 1.57], right: [-0.156, 1.57], size: [0.037, 0.039], front: 0.1, color: '#16120f', iris: '#737a82', pupil: 0.56, drawn: true, brow: { over: 0.125, high: 0.065 } },
     mouth: { at: [0, 1.38], wide: 0.082, drawn: true, color: '#4a2314', cat: 0.8 },
+    neck: { z: -0.048, ring: [
+      [0.181, 1.201, 6], [0.179, 1.196, 13], [0.188, 1.198, 18], [0.217, 1.209, 16], [0.252, 1.222, 18], [0.274, 1.239, 22], [0.286, 1.255, 15], [0.291, 1.266, 4],
+      [0.286, 1.269, 0], [0.272, 1.267, 0], [0.253, 1.266, 0], [0.233, 1.269, 0], [0.223, 1.274, 0], [0.227, 1.277, 0], [0.242, 1.276, -1], [0.26, 1.274, -3],
+      [0.275, 1.273, -2], [0.284, 1.268, 13], [0.288, 1.255, 36], [0.284, 1.235, 47], [0.268, 1.221, 38], [0.244, 1.215, 24], [0.216, 1.212, 17], [0.193, 1.207, 10],
+    ] },
+    heads: ['villagers:bublik', 'villagers:iriska', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
       { color: '#ba6428', is: 'fur' }, { color: '#ac581f', is: 'fur' }, { color: '#dfc4a7', is: 'fur', from: 1.2 },
       { color: '#21384c', is: 'cloth', to: 1.12 }, { color: '#5e6c78', is: 'cloth', to: 1.12 }, { color: '#652910', is: 'cloth', from: 0.8, to: 1.27 },
@@ -39,6 +52,12 @@
       arms: [15, 7],
     eyes: { left: [0.139, 1.416], right: [-0.143, 1.416], size: [0.036, 0.039], front: 0.1, color: '#191210', drawn: true, brow: { color: '#7a3a12' } },
     mouth: { at: [0, 1.253], wide: 0.072, drawn: true, color: '#1d1310', cat: 0.8 },
+    neck: { z: 0.075, ring: [
+      [0.252, 1.169, -6], [0.251, 1.173, -15], [0.248, 1.178, -26], [0.25, 1.18, -26], [0.256, 1.177, -14], [0.26, 1.176, -2], [0.262, 1.177, 1], [0.264, 1.178, 0],
+      [0.265, 1.181, -2], [0.261, 1.188, -9], [0.254, 1.191, -6], [0.248, 1.182, 15], [0.248, 1.173, 23], [0.254, 1.176, 8], [0.262, 1.185, -7], [0.267, 1.19, -16],
+      [0.267, 1.19, -18], [0.264, 1.185, -4], [0.258, 1.178, 14], [0.25, 1.173, 17], [0.242, 1.172, 9], [0.24, 1.174, 1], [0.244, 1.172, -2], [0.249, 1.169, -2],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
       { color: '#f7e8d7', is: 'fur', from: 1.17 }, { color: '#e98231', is: 'fur' }, { color: '#3a1a0b', is: 'fur' }, { color: '#f7e8d7', is: 'fur', to: 0.98 },
       { color: '#e98235', is: 'wool', from: 1, to: 1.17, within: 0.32 }, { color: '#98251d', is: 'wool', from: 0.7, to: 1.2, within: 0.32 },
@@ -80,6 +99,12 @@
   { id: 'villagers:klever', skinned: {
     eyes: { left: [0.135, 1.478], right: [-0.134, 1.478], size: [0.038, 0.041], front: 0.05, color: '#17100c', iris: '#6e4021', pupil: 0.66, lashes: 2, drawn: true, brow: { over: 0.1, color: '#5f4232' } },
     mouth: { at: [0, 1.322], wide: 0.06, drawn: true, color: '#3f2a22', cat: 0.8 },
+    neck: { z: 0.009, ring: [
+      [0.137, 1.265, -9], [0.127, 1.266, -7], [0.111, 1.266, -3], [0.097, 1.265, -1], [0.093, 1.266, 0], [0.097, 1.265, -1], [0.111, 1.264, -4], [0.129, 1.261, -3],
+      [0.142, 1.259, 11], [0.144, 1.261, 29], [0.142, 1.266, 33], [0.141, 1.268, 21], [0.141, 1.267, 17], [0.14, 1.264, 27], [0.139, 1.263, 35], [0.137, 1.266, 29],
+      [0.133, 1.268, 15], [0.126, 1.269, 5], [0.116, 1.271, 1], [0.106, 1.273, 0], [0.105, 1.272, 0], [0.112, 1.27, -1], [0.124, 1.267, -3], [0.135, 1.265, -7],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:iriska', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
       { color: '#efe2d2', is: 'fur', from: 1.3 }, { color: '#a9876a', is: 'fur', from: 0.8 }, { color: '#e9d8c1', is: 'wool', from: 0.7, to: 1.27, within: 0.68 },
       { color: '#afa68f', is: 'wool', from: 0.7, to: 1.27, within: 0.68 }, { color: '#e9d8c1', is: 'wool', from: 0.14, to: 0.22 }, { color: '#8f8872', is: 'cloth', from: 0.45, to: 1.2, within: 0.37 },
@@ -100,6 +125,12 @@
       arms: [20, 10],
     eyes: { left: [0.169, 1.527], right: [-0.17, 1.527], size: [0.039, 0.048], front: 0.1, color: '#1d100c', lashes: 3, drawn: true },
     mouth: { at: [0, 1.343], wide: 0.075, color: '#5a1804', bends: { wide: 0.18, by: 0.026 } },
+    neck: { z: -0.042, ring: [
+      [0.229, 1.186, 13], [0.219, 1.188, 11], [0.227, 1.194, 10], [0.245, 1.2, 18], [0.259, 1.207, 29], [0.264, 1.22, 29], [0.266, 1.242, 16], [0.269, 1.266, 2],
+      [0.268, 1.283, -8], [0.263, 1.292, -13], [0.262, 1.295, -9], [0.261, 1.296, -2], [0.261, 1.298, 0], [0.263, 1.299, 0], [0.267, 1.297, 2], [0.27, 1.292, 6],
+      [0.273, 1.287, 7], [0.273, 1.286, -5], [0.268, 1.277, -20], [0.264, 1.25, -16], [0.263, 1.219, 5], [0.26, 1.203, 15], [0.256, 1.196, 11], [0.245, 1.19, 10],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:iriska', 'villagers:klever', 'villagers:ponchik', 'villagers:zefirka'],
     surfaces: [
       { color: '#342e22', is: 'fur', from: 1.2 }, { color: '#fcbc21', is: 'fur' }, { color: '#0e2243', is: 'wool', from: 1.5 }, { color: '#0b525c', is: 'wool', from: 1, to: 1.3 },
       { color: '#ae9972', is: 'wool', from: 0.4, to: 1.1, within: 0.25 }, { color: '#6d3c21', is: 'leather', from: 0.42, to: 1.12, within: 0.68 },
@@ -154,6 +185,12 @@
   { id: 'villagers:ponchik', skinned: {
     eyes: { left: [0.164, 1.462], right: [-0.163, 1.462], size: [0.037, 0.042], front: 0.1, color: '#2c1a16', drawn: true },
     mouth: { at: [0, 1.272], wide: 0.08, drawn: true, color: '#5a3a28', cat: 0.8 },
+    neck: { z: 0.015, ring: [
+      [0.242, 1.143, 4], [0.238, 1.144, 8], [0.238, 1.148, 14], [0.241, 1.155, 20], [0.241, 1.164, 25], [0.241, 1.174, 31], [0.247, 1.19, 37], [0.254, 1.206, 42],
+      [0.253, 1.221, 37], [0.246, 1.235, 23], [0.235, 1.241, 15], [0.229, 1.241, 19], [0.233, 1.243, 20], [0.24, 1.248, 8], [0.241, 1.25, -3], [0.239, 1.246, -5],
+      [0.242, 1.235, 8], [0.251, 1.214, 30], [0.257, 1.193, 42], [0.253, 1.177, 39], [0.245, 1.162, 33], [0.237, 1.15, 26], [0.235, 1.144, 17], [0.24, 1.143, 7],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:iriska', 'villagers:klever', 'villagers:klyaksa', 'villagers:zefirka'],
     surfaces: [
       { color: '#754e34', is: 'fur' }, { color: '#6d482d', is: 'fur' }, { color: '#d1aa88', is: 'fur' },
       { color: '#243d3c', is: 'wool', from: 0.35, to: 1.25 }, { color: '#2b4544', is: 'wool', from: 0.35, to: 1.25 }, { color: '#f5b242', is: 'wool', from: 1.4 },
@@ -210,6 +247,12 @@
       arms: [3, 8],
     eyes: { left: [0.158, 1.343], right: [-0.158, 1.343], size: [0.04, 0.047], front: 0.05, color: '#241b17', lashes: 4, drawn: true, brow: { over: 0.12, high: 0.06 } },
     mouth: { at: [0, 1.186], wide: 0.075, drawn: true, color: '#a4545a', cat: 0.9 },
+    neck: { z: -0.021, ring: [
+      [0.158, 1.045, 3], [0.182, 1.054, -1], [0.204, 1.062, 3], [0.21, 1.067, 6], [0.208, 1.071, 6], [0.212, 1.08, 1], [0.218, 1.091, -3], [0.221, 1.099, -2],
+      [0.216, 1.102, -1], [0.203, 1.101, 2], [0.187, 1.095, 8], [0.174, 1.086, 13], [0.171, 1.082, 14], [0.176, 1.084, 15], [0.184, 1.091, 10], [0.195, 1.097, -1],
+      [0.21, 1.099, -4], [0.227, 1.099, -3], [0.239, 1.098, -5], [0.235, 1.091, -6], [0.211, 1.075, 2], [0.174, 1.055, 14], [0.15, 1.043, 19], [0.146, 1.04, 13],
+    ] },
+    heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:iriska', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik'],
     surfaces: [
       { color: '#e7a69c', is: 'skin', from: 1.5 }, { color: '#e9e2d6', is: 'fur', from: 1.02, dye: 'S' }, { color: '#cda171', is: 'fur', from: 0.7, dye: 's' }, { color: '#d3b08a', is: 'fur', from: 0.7, dye: 's' },
       { color: '#e9e2d6', is: 'fur', from: 0.2, to: 0.34, dye: 'S' }, { color: '#e6d8d0', is: 'fur', from: 0.2, to: 0.42, dye: 'S' }, { color: '#decbb5', is: 'wool', from: 0.65, to: 1.08, within: 0.6, dye: 't' },

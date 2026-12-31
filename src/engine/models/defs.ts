@@ -379,6 +379,15 @@ export const ModelDefSchema = z.looseObject({
           bends: z.object({ wide: z.number().positive(), by: z.number().positive() }).optional(),
         })
         .optional(),
+      /**
+       * Where its head comes off, for the body of another to have it (`neckCut.ts`): the edge of the collar in the bind pose.
+       * `ring` goes evenly round the upright line x = 0, z = `z`, from the front over the character's own left: how far from
+       * that line the edge is, how high, and by how many degrees the gap between collar and head goes up from there outwards
+       * (tools/models/neck_ring.mjs finds them).
+       */
+      neck: z.object({ z: z.number(), ring: z.array(z.tuple([z.number().positive(), z.number(), z.number().min(-85).max(85)])).min(8) }).optional(),
+      /** Whose heads this body takes: only those between which no seam is seen (measured: tests/engine/models/neck-cut.test.ts). */
+      heads: z.array(z.string()).default([]),
       clips: z.record(z.string(), z.string()).default({}),
       /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
       walkPace: z.number().positive().default(1),

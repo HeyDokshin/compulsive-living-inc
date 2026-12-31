@@ -2,6 +2,8 @@
 import type { AnimationClip, InstancedBufferGeometry, Material, Object3D, Quaternion, Vector3 } from 'three'
 import type { ModelDef } from './defs'
 import type { GaitOwn } from './gaitLayer'
+import type { Neck } from './neckCut'
+import type { Halves } from './otherHead'
 import type { Overlay } from './moves'
 import type { Fist } from './fist'
 import type { Spread } from './hands'
@@ -129,6 +131,9 @@ export interface Template {
   eyeLevel: number
   /** The bone the head turns on, and where it is in the bind pose (model units); none: a file with other names. */
   neck?: { bone: string; at: Vector3 }
+  /** Where its head comes off, and the two sides once somebody has asked for one (null: it cannot be cut). */
+  collar?: Neck
+  halves?: Halves | null
   roles: Record<string, string>
   walkPace: number
   runPace: number

@@ -56,6 +56,8 @@ export const ModelSchema = z.object({
   parts: z.record(z.string(), z.string()).optional(),
   /** Rig only: draw this skinned glTF character (a `models` entry with `skinned`) instead of the rig's parts. */
   skin: z.string().optional(),
+  /** The skinned character whose head (face, hair, what is on it) it has on that body, one the body takes (`headsFor`); without: its own. */
+  head: z.string().optional(),
   /** What a skinned character wears over its body: a model by slot (`wrap`, `hat`, `glasses`, `neck`, `bag`), where its model has a place for it; coloured by `palette` (`k`, `H`, `G`, `N`, `B`). */
   wear: z.record(z.string(), z.string()).optional(),
   /** Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…). */
@@ -82,6 +84,8 @@ export const MODEL_MIGRATIONS: Migrations = {
     const { wrap, ...parts } = model.parts
     return { ...model, parts, ...(wrap === 'none' ? {} : { wear: { wrap } }) }
   },
+  // everyone had a head of their own (`head`)
+  2: (old) => old,
 }
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })

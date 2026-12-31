@@ -19,10 +19,15 @@ import { stretchTurns } from './motion'
 import { contactsOf, fitRootMotion, riseOf, strideOf, strideUnder } from './rootMotion'
 import { FEET, type Sole } from './footPlacement'
 import { handOf } from './hands'
+import type { Half } from './otherHead'
 import type { Lay, Template } from './skinnedTypes'
 
 export function disposeTemplate(t: Template): void {
   for (const c of t.coats?.values() ?? []) c.fur?.dispose()
+  for (const half of Object.values(t.halves ?? {}) as Half[]) {
+    half.geometry.dispose()
+    half.fur?.dispose()
+  }
   t.scene.traverse((o) => {
     const m = o as Mesh
     if (!m.isMesh) return

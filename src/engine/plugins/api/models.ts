@@ -46,11 +46,12 @@ export interface ModelsApi {
    * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene.
    * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it). One that stands
    * in a room: `views.place`; else call its `update(dt)` every frame and `dispose()` when you throw it away.
-   * `palette` and `clothing` dye it, by the channels its model has. */
+   * `palette` and `clothing` dye it, by the channels its model has; `head`: another's head on it (one of `headsFor`). */
   rig(
     id: string,
     opts?: {
       skin?: string
+      head?: string
       scale?: number
       palette?: Record<string, string>
       clothing?: Record<string, Finish>
@@ -72,6 +73,8 @@ export interface ModelsApi {
   /** How much room a character takes as it stands (half, blocks): `side` to its sides with its arms, `front` before and
    * behind it. Null for what is no skinned character. */
   breadth(model: Pick<NonNullable<Entity['model']>, 'skin'>): Readonly<{ side: number; front: number }> | null
+  /** Skinned characters whose heads the body of this one takes (`model.head`) with no seam to be seen, its own not among them. */
+  headsFor(id: string): string[]
   /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
    * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
   meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
@@ -96,10 +99,13 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   still: (things, opts) => game.modelLibrary.createStill(things, opts),
   together: (things) => game.modelLibrary.createTogether(things),
   rig: (id, opts) =>
-    opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin, { dye: opts }) : game.modelLibrary.createRig(id, opts),
+    opts?.skin && game.modelLibrary.skinned.has(opts.skin)
+      ? game.modelLibrary.skinned.create(opts.skin, { dye: opts, head: opts.head })
+      : game.modelLibrary.createRig(id, opts),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
   breadth: (model) => (model.skin ? game.modelLibrary.skinned.wide(model.skin) : null),
+  headsFor: (id) => game.modelLibrary.skinned.headsFor(id),
   preload: (ids) => game.modelLibrary.preload(ids),
   chimneys: (id) => game.modelLibrary.chimneysOf(id),
   meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
