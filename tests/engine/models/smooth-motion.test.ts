@@ -39,7 +39,13 @@ it.each(WHO)(
   '%s goes, turns, stops and works without a jump, at 30, 60 and 144 frames a second',
   async (id) => {
     const rates = [30, 60, 144]
-    const actors = await cast(rates.map(() => id))
+    // (an ear flicks by itself, quickly and at a moment of its own: no jump of the body)
+    const actors = await cast(
+      rates.map(() => id),
+      false,
+      1,
+      { lively: 0 },
+    )
     for (const [i, fps] of rates.entries()) {
       const dt = 1 / fps
       const a = actors[i]!

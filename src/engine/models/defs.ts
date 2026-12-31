@@ -381,7 +381,7 @@ export const ModelDefSchema = z.looseObject({
       /**
        * Another skinned model on the same skeleton (bones named and turned alike, proportions its own)
        * whose clips — and their roles, but for those named in `clips` (a walk of one's own) — this one
-       * plays; its own file has none.
+       * plays; its own file has none. It has the other's `moves` too: those it names itself take the place of theirs.
        */
       clipsFrom: z.string().optional(),
       /** One more file of clips on this skeleton: walks, looped and starting on the same foot as `walk`. */
@@ -406,6 +406,11 @@ export const ModelDefSchema = z.looseObject({
             hit: z.number().min(0).max(1).default(0),
             /** On the move only the upper body makes it, the legs walk on (without it they come to a stand for it). Standing: no difference. */
             upper: z.boolean().default(false),
+            /**
+             * No hand goes into a head, however wide: at such a moment the arm is turned on until it is out (`headroom.ts`). A hand
+             * that goes to and fro beside the head (a wave) does so further out all the while, or on a wide one it would stand still.
+             */
+            whole: z.boolean().default(false),
             keys: z.array(
               z.object({
                 at: z.number().min(0).max(1),

@@ -100,7 +100,8 @@ describe("characters' pictures", () => {
     const places = placesOf(half, SIZE)
     const picture = red(places)
     const was = [...picture.data]
-    expect(() => unmix(picture, places, { first, second, x: -0.47, y: 0.48, z: 1, rx: 0.2, ry: 0.2, rz: 0.2 })).toThrow(/one hue/)
+    for (const tell of [unmix, repaint])
+      expect(() => tell(picture, places, { first, second, x: -0.47, y: 0.48, z: 1, rx: 0.2, ry: 0.2, rz: 0.2 }), tell.name).toThrow(/one hue/)
     expect([...picture.data]).toEqual(was)
   })
 

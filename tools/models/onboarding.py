@@ -224,30 +224,12 @@ SKINNED = """  // Капа (content/onboarding/models/*.glb, made by tools/model
         { bone: 'spine005', from: [-0.23, 1.68, 0], to: [-0.25, 1.81, 0], size: [0.09, 0.1, 0.09], freq: 5, most: 10, thin: true, twitch: { deg: 7, every: 9 } },
         { bone: 'spine005', from: [0.28, 1.64, -0.02], to: [0.29, 1.85, -0.02], size: [0.16, 0.2, 0.16], ramp: 0.25, freq: 4, most: 10 },
       ],
-      // (past broad cheeks: the paws clap lower, and wave further from the head)
-      moves: {
-        clap: { seconds: 1.1, upper: true, keys: [
-          { at: 0.18, bones: { upper_armR: [-53, 0, 16], forearmR: [-15, 0, 4], upper_armL: [-53, 0, -16], forearmL: [-15, 0, -4] } },
-          { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-55, 0, 36], forearmR: [-15, 0, 14], upper_armL: [-55, 0, -36], forearmL: [-15, 0, -14] } },
-          { at: 0.42, bones: { upper_armR: [-53, 0, 16], forearmR: [-15, 0, 4], upper_armL: [-53, 0, -16], forearmL: [-15, 0, -4] } },
-          { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-55, 0, 36], forearmR: [-15, 0, 14], upper_armL: [-55, 0, -36], forearmL: [-15, 0, -14] } },
-          { at: 0.66, bones: { upper_armR: [-53, 0, 16], forearmR: [-15, 0, 4], upper_armL: [-53, 0, -16], forearmL: [-15, 0, -4] } },
-          { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-55, 0, 36], forearmR: [-15, 0, 14], upper_armL: [-55, 0, -36], forearmL: [-15, 0, -14] } },
-        ] },
-        wave: { seconds: 1.1, upper: true, keys: [
-          { at: 0.2, bones: { spine005: [0, 0, 5], upper_armR: [-24, 0, -84], forearmR: [0, 0, -20] } },
-          { at: 0.36, bones: { spine005: [0, 0, 6], upper_armR: [-24, 0, -84], forearmR: [0, 0, 8] } },
-          { at: 0.52, bones: { spine005: [0, 0, 6], upper_armR: [-24, 0, -84], forearmR: [0, 0, -20] } },
-          { at: 0.68, bones: { spine005: [0, 0, 6], upper_armR: [-24, 0, -84], forearmR: [0, 0, 8] } },
-          { at: 0.8, bones: { spine005: [0, 0, 5], upper_armR: [-24, 0, -84], forearmR: [0, 0, -13] } },
-        ] },
-      },
     },
   },
   // Ося, the same way: a seal in a sailor's jersey.
   { id: 'onboarding:osya', skinned: { height: 1.36, wide: { side: 0.55, front: 0.40 }, light: 'onboarding:osya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 5, shift: 0.04 },
-      eyes: { left: [0.155, 1.355], right: [-0.158, 1.355], size: [0.046, 0.046], front: 0.1, color: '#1d1a20', lid: '#aeb0b0', drawn: true },
-      mouth: { at: [0, 1.192], wide: 0.056 },
+      eyes: { left: [0.155, 1.355], right: [-0.158, 1.355], size: [0.046, 0.046], front: 0.1, color: '#1d1a20', drawn: true },
+      mouth: { at: [0, 1.192], wide: 0.066, color: '#33271f', bends: { wide: 0.17, by: 0.03 } },
       surfaces: [
         { color: '#cec6b8', is: 'fur', from: 1.02 }, { color: '#bdb7ae', is: 'fur', from: 1.02 }, { color: '#969da3', is: 'fur', from: 1 }, { color: '#787e84', is: 'fur', from: 1 },
         { color: '#a3a8ac', is: 'fur', from: 1 }, { color: '#787e84', is: 'fur', from: 0.65, to: 1 }, { color: '#969da3', is: 'fur', to: 0.5 }, { color: '#787e84', is: 'fur', to: 0.5 },

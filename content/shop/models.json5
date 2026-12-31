@@ -16,30 +16,6 @@
         { bone: 'spine', from: [0.15, 0.34, -0.3], to: [0.75, 0.3, -0.32], size: [0.2, 0.24, 0.24], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22, wag: { deg: 15, freq: 1.8 } },
         { bone: 'spine001', from: [0, 0.6, 0.22], to: [0, 0.3, 0.26], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
-      // (past broad cheeks: the paws clap lower, and wave and cheer further from the head)
-      moves: {
-        clap: { seconds: 1.1, upper: true, keys: [
-          { at: 0.18, bones: { upper_armR: [-53, 0, 16], forearmR: [-15, 0, 4], upper_armL: [-53, 0, -16], forearmL: [-15, 0, -4] } },
-          { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-55, 0, 36], forearmR: [-15, 0, 14], upper_armL: [-55, 0, -36], forearmL: [-15, 0, -14] } },
-          { at: 0.42, bones: { upper_armR: [-53, 0, 16], forearmR: [-15, 0, 4], upper_armL: [-53, 0, -16], forearmL: [-15, 0, -4] } },
-          { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-55, 0, 36], forearmR: [-15, 0, 14], upper_armL: [-55, 0, -36], forearmL: [-15, 0, -14] } },
-          { at: 0.66, bones: { upper_armR: [-53, 0, 16], forearmR: [-15, 0, 4], upper_armL: [-53, 0, -16], forearmL: [-15, 0, -4] } },
-          { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-55, 0, 36], forearmR: [-15, 0, 14], upper_armL: [-55, 0, -36], forearmL: [-15, 0, -14] } },
-        ] },
-        wave: { seconds: 1.1, upper: true, keys: [
-          { at: 0.2, bones: { spine005: [0, 0, 5], upper_armR: [-24, 0, -84], forearmR: [0, 0, -20] } },
-          { at: 0.36, bones: { spine005: [0, 0, 6], upper_armR: [-24, 0, -84], forearmR: [0, 0, 8] } },
-          { at: 0.52, bones: { spine005: [0, 0, 6], upper_armR: [-24, 0, -84], forearmR: [0, 0, -20] } },
-          { at: 0.68, bones: { spine005: [0, 0, 6], upper_armR: [-24, 0, -84], forearmR: [0, 0, 8] } },
-          { at: 0.8, bones: { spine005: [0, 0, 5], upper_armR: [-24, 0, -84], forearmR: [0, 0, -13] } },
-        ] },
-        cheer: { seconds: 1, upper: true, keys: [
-          { at: 0.16, crouch: 26, bones: { upper_armR: [20, 0, -8], upper_armL: [20, 0, 8] } },
-          { at: 0.36, ease: 'out', bones: { spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -100], forearmR: [0, 0, -4], upper_armL: [-20, 0, 100], forearmL: [0, 0, 12] } },
-          { at: 0.54, crouch: 18, bones: { spine002: [-4, 0, 0], spine005: [-6, 0, 0], upper_armR: [-20, 0, -76], forearmR: [0, 0, -4], upper_armL: [-20, 0, 76], forearmL: [0, 0, 12] } },
-          { at: 0.72, ease: 'out', bones: { spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -100], forearmR: [0, 0, -4], upper_armL: [-20, 0, 100], forearmL: [0, 0, 12] } },
-        ] },
-      },
     },
   },
   { id: 'shop:loaves_row', scale: 0.0625, pivot: [7.818, -0, -0.6013], mesh: { file: 'shop:market', node: 'loaves_row', size: 15.011, bright: 4 } },

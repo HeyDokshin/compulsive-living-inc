@@ -65,7 +65,7 @@
     "mentor": "workshops:lukyan",
     "craft": "plait",
     "tool": "workshops:plait",
-    "habits": { "tempo": 0.8, "moves": { "roll": 1.8, "brush": 1.6, "rock": 0.6, "scratch": 0 } },
+    "habits": { "tempo": 0.8, "moves": { "roll": 1.8, "brush": 1.6, "rock": 0.6 } },
     "scene": [
       { "model": "workshops:withy_sheaves", "x": 6.0, "z": 1.5, "cells": [[5, 1], [6, 1]] },
       { "model": "workshops:low_bench", "x": 9.0, "z": 2.5, "cells": [[8, 2], [9, 2]] },
@@ -186,7 +186,7 @@
     "mentor": "workshops:runa",
     "craft": "weave",
     "tool": "workshops:frame",
-    "habits": { "moves": { "roll": 2, "peer": 1.4, "stretch": 0.5, "scratch": 0 } },
+    "habits": { "moves": { "roll": 2, "peer": 1.4, "stretch": 0.5 } },
     "scene": [
       { "model": "workshops:tall_loom", "x": 8.0, "z": 1.5, "cells": [[7, 1], [8, 1]] },
       { "model": "workshops:cloth_rail", "x": 4.0, "z": 1.5, "cells": [[3, 1], [4, 1]] }
@@ -310,7 +310,7 @@
     "mentor": "workshops:iya",
     "craft": "throw",
     "tool": "workshops:wheel",
-    "habits": { "tempo": 1.1, "moves": { "brush": 2.2, "peer": 1.4, "rock": 1.3, "scratch": 0 } },
+    "habits": { "tempo": 1.1, "moves": { "brush": 2.2, "peer": 1.4, "rock": 1.3 } },
     "scene": [
       { "model": "workshops:oven", "x": 6.0, "z": 2.0, "cells": [[5, 1], [6, 1], [5, 2], [6, 2]] },
       { "model": "workshops:firing_rack", "x": 11.0, "z": 1.5, "cells": [[10, 1], [11, 1]] }
