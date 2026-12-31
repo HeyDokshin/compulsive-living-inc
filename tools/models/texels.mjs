@@ -216,6 +216,19 @@ export function unmix({ data }, places, mix) {
   }
 }
 
+/** What leans down by more than this (the height of its normal) is under something: a chin over a collar. */
+const UNDER = -0.5
+
+/**
+ * The places of a picture with only those left that face down.
+ * @param {any} places from `placesOf` @param {any} normals from `placesOf` with the skin's normals
+ */
+export function facingDown(places, normals) {
+  const down = places.slice()
+  for (let i = 0; i < down.length; i += 3) if (!(normals[i + 1] < UNDER)) down.fill(NaN, i, i + 3)
+  return down
+}
+
 /** From this share on (0…1) a smear of the paint is all repainted. */
 const REPAINTED = 0.5
 

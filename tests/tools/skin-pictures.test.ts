@@ -1,6 +1,6 @@
 /** Characters' pictures made whole: no black ground to bleed in, painted eyes taken off. */
 import { describe, expect, it } from 'vitest'
-import { fillGaps, layFlat, lift, paintOver, placesOf, repaint, unmix } from '../../tools/models/texels.mjs'
+import { facingDown, fillGaps, layFlat, lift, paintOver, placesOf, repaint, unmix } from '../../tools/models/texels.mjs'
 
 /** Two triangles over the left half of the picture: a square from x −1…0, y 0…1 of the front. */
 const half = {
@@ -24,6 +24,15 @@ describe("characters' pictures", () => {
     expect(places[(16 * SIZE + 8) * 3]).toBeCloseTo(-1 + 8.5 / 16)
     expect(places[(16 * SIZE + 8) * 3 + 1]).toBeCloseTo(1 - 16.5 / 32)
     expect(places[(16 * SIZE + 24) * 3]).toBeNaN()
+  })
+
+  it('tells what faces down from what lies beside it: a chin that took the colour of the collar, and the collar', () => {
+    const normals = Float32Array.from([0, -0.9, 0.4, 0, -0.3, 0.95, 0, 1, 0, NaN, NaN, NaN])
+    const places = Float32Array.from([1, 1.06, 0.1, 2, 1.06, 0.1, 3, 1.06, 0.1, NaN, NaN, NaN])
+    const down = facingDown(places, normals)
+    expect([...down.slice(0, 3)]).toEqual([...places.slice(0, 3)])
+    expect([...down.slice(3)].every(Number.isNaN)).toBe(true)
+    expect(places[3]).toBe(2)
   })
 
   it('a crumb of a triangle laid across the picture takes nothing from the skin that lies there, whichever comes first', () => {

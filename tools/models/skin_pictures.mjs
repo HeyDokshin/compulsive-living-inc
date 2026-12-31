@@ -11,6 +11,8 @@
 //   to the first;
 // - `--repaint` turns one paint into another inside such an ellipsoid, its shading and the paints of another hue stay: a
 //   shirt's colour that ran onto the trousers;
+// - `--under=#paint,#other,x,y,z,rx,ry,rz`: the same, but only of what faces down (a chin that took the colour of the collar
+//   under it: the collar itself keeps it);
 // - `--level`: the relief inside such an ellipsoid loses the lean its pieces have as a whole (patches of light with straight
 //   edges on a cheek); threads and hairs stay;
 // - with `--lift`, what is nearly black becomes at least so bright (linear), but for what is inside a `--keep` on the
@@ -25,7 +27,7 @@ import { halved } from './halve.mjs'
 import { level } from './level.mjs'
 import { open, packedPicture, packWebp, unpack, withPictures } from './pictures.mjs'
 import { readSkin } from './skin_glb.mjs'
-import { fillGaps, layFlat, lift, paintOver, placesOf, repaint, unmix } from './texels.mjs'
+import { facingDown, fillGaps, layFlat, lift, paintOver, placesOf, repaint, unmix } from './texels.mjs'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -33,6 +35,7 @@ const { values, positionals } = parseArgs({
     spot: { type: 'string', multiple: true, default: [] },
     unmix: { type: 'string', multiple: true, default: [] },
     repaint: { type: 'string', multiple: true, default: [] },
+    under: { type: 'string', multiple: true, default: [] },
     level: { type: 'string', multiple: true, default: [] },
     lift: { type: 'string', default: '0' },
     keep: { type: 'string', multiple: true, default: [] },
@@ -54,7 +57,7 @@ const ellipsoids = (name) =>
   })
 const spots = ellipsoids('spot')
 const levels = ellipsoids('level')
-/** Two colours and the place where they are. @param {'unmix' | 'repaint'} name @param {string} s */
+/** Two colours and the place where they are. @param {'unmix' | 'repaint' | 'under'} name @param {string} s */
 function paintsOf(name, s) {
   const [, first, second, place] = /^#([0-9a-f]{6}),#([0-9a-f]{6}),(.+)$/i.exec(s) ?? []
   if (!first || !second || !place) throw new Error(`skin_pictures: --${name} takes two colours and a place, got "${s}"`)
@@ -63,6 +66,7 @@ function paintsOf(name, s) {
 }
 const mixes = values.unmix.map((s) => paintsOf('unmix', s))
 const changes = values.repaint.map((s) => paintsOf('repaint', s))
+const unders = values.under.map((s) => paintsOf('under', s))
 const keep = values.keep.map((s) => {
   const [x, y, rx, ry] = numbersOf('keep', s, 4)
   return { x, y, rx, ry }
@@ -104,6 +108,10 @@ async function main() {
         for (const mark of levels) level(picture, places, mark)
       } else {
         for (const change of changes) repaint(picture, places, change)
+        if (unders.length) {
+          const down = facingDown(places, placesOf(skin, size, skin.normal))
+          for (const change of unders) repaint(picture, down, change)
+        }
         for (const mix of mixes) unmix(picture, places, mix)
         if (floor > 0) lift(picture, places, floor, keep)
       }
