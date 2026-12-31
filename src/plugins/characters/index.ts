@@ -295,7 +295,8 @@ export default definePlugin({
           const clips = api.render.models.skinned(e.view)
           const pose = poses.get(e)
           if (clips) {
-            clips.gaze(gazes.get(e) ?? (e.villager ? focus : e === player ? met : null))
+            // (all who live here, come over or keep something: whoever comes near is looked at)
+            clips.gaze(gazes.get(e) ?? (e === player ? met : focus))
             if (e !== player && focus && e.view.visible) {
               const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
               if (e.villager && d < nearest) ((nearest = d), (company = e))

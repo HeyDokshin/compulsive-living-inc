@@ -253,6 +253,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place), `regrowPlot` (the same for a plot that is not square) |
 | Water | `waterCharacter` (where water is still and where it flows), `waterCharacterSteps` (the same in small steps, to spread over frames), `sampleWaterFlow` (the current's direction and strength at a point) |
 | Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette` |
+| Faces | `restingEyes()` (a calm face as `api.render.models.eachEyes` takes it) |
 | Drawn patterns | A pattern of the player's own is a grid of `PATTERN_GRID` × `PATTERN_GRID` cells kept in its id (`own:…`): `encodePattern(cells)`, `decodePattern(id)`, `isOwnPattern(id)`; `patternUrl(pattern, color)` is the tile of any pattern as a CSS `url(…)` |
 | Camera | `VIEW_MODES` (`top`, `level`, `eye`), `nextView(mode)`; `api.render.camera.view` reads the view and sets it |
 | Gamepad | `PAD_CONFIRM`, `PAD_BACK` |
@@ -318,7 +319,7 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
 | `api.render.models.voxel(id, { weather, far })` | `weather: true`: snow, rain and lamplight fall on it as on an entity outdoors; `far: true`: the light copy of a `made` model, for a building seen from far away |
 | `api.render.models.dissolve(thing, share)` | draw so much of a thing in the scene (1 all, 0 none), the rest gone in fine holes: a wall or a roof before the player. Call it when the share changes, not every frame |
-| `api.render.models.eachEyes(fn)` | the eyes and mouth of characters from files: `pose` has `brow` (−1…1), `round` (a mouth like an "o", 0…1) and `curve` (−1 sad … 1 smiling) besides the lids, the look and `talk`; `height` is how high the eyes are. The model says where they are: `skinned.eyes` and `skinned.mouth: { at, wide, drawn, color, lip, cat }` — with `drawn` the game draws the shut mouth too, on bare skin |
+| `api.render.models.eachEyes(fn)` | the eyes and mouth of characters from files: `pose` has `brow` (−1…1), `round` (a mouth like an "o", 0…1) and `curve` (−1 sad … 1 smiling) besides the lids, the look and `talk`; `height` is how high the eyes are. The model says where they are: `skinned.eyes` and `skinned.mouth: { at, wide, drawn, color, lip, cat }` — with `drawn` the game draws the shut mouth too, on bare skin; a beak has `bends: { wide, by }` instead: its ends go up and down. Drawn eyes may have an `iris` with a `pupil`, `lashes`, and `brow: { over, high, color }`; without `lid` the lids are of what the picture has there |
 | `api.render.models.readyToDissolve(thing)` | makes, in the background, the look with holes that `dissolve(thing, share)` uses; resolves when it can begin without a stutter |
 | `api.render.models.skinned(view).head(turn, up)` | turn a character's head (degrees); `null` lets it go |
 | `api.render.models.skinned(view).slide(on)` / `.tire(share)` | the feet slide along with the body (a skid) / a slouching, tired walk (0…1) |

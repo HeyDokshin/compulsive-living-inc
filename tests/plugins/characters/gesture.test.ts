@@ -208,6 +208,17 @@ it('gestures of someone in a seat are made in the seat, and the eyes follow what
   expect(looks.at(-1)).toBeNull()
 })
 
+it('a guest, or whoever else is no resident, looks at the player near them', () => {
+  const { g, who, anim, stand } = noting()
+  const looks: unknown[] = []
+  Object.assign(anim, { gaze: (at: unknown) => void looks.push(at), glad: () => undefined })
+  Object.assign(who, { visitor: { id: 'kapa' } })
+  const player = { transform: { x: 1, y: 0, z: 2 } }
+  ;(g.api.entities as { player: unknown }).player = () => player
+  stand(0.1)
+  expect(looks).toEqual([player.transform])
+})
+
 it('everyone has habits of their own, till they are told otherwise', () => {
   const { g, who, played, stand } = noting()
   const pose = g.services['characters:pose'] as { habits(e: unknown, h: object | null): void }
