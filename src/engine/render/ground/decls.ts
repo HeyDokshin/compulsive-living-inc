@@ -144,9 +144,13 @@ Ground groundOf(float slot, vec3 p, vec3 w) {
   if (slot < -0.5 || uDetailStrength <= 0.0) return bareGround();
   float s = floor(slot + 0.5);
   Ground g = Ground(vec3(0.0), 0.0, vec3(0.0), 0.0);
+  #ifdef GROUND_PLAIN
+  groundFace(g, s, p.xz, groundDx.xz, groundDy.xz, 1.0, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0));
+  #else
   if (w.y > 0.0) groundFace(g, s, p.xz, groundDx.xz, groundDy.xz, w.y, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0));
   if (w.x > 0.0) groundFace(g, s, p.zy, groundDx.zy, groundDy.zy, w.x, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0));
   if (w.z > 0.0) groundFace(g, s, p.xy, groundDx.xy, groundDy.xy, w.z, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0));
+  #endif
   g.col = mix(vec3(1.0), max(vec3(0.0), 1.0 + (g.col - 1.0) * uDetailContrast), uDetailStrength);
   g.ao = mix(1.0, g.ao, uDetailStrength);
   return g;

@@ -30,9 +30,21 @@ const KINDS = { instanced, tinted, skinned, land }
  * What its picture's alpha cuts out keeps three's own (one a material, with that picture).
  */
 export function castAs(mesh: Mesh, kind: keyof typeof KINDS): void {
-  const mat = mesh.material
-  if (Array.isArray(mat) || mat.alphaTest > 0 || mat.alphaToCoverage) return
+  if ([mesh.material].flat().some((m) => m.alphaTest > 0 || m.alphaToCoverage)) return
   mesh.customDepthMaterial = KINDS[kind]
+}
+
+/** A mesh of several materials casts its shadow in one drawing, not in one for each: the first of its groups stands for all. */
+export function castWhole(mesh: Mesh): void {
+  const { groups, index } = mesh.geometry
+  const counts = groups.map((g) => g.count)
+  mesh.onBeforeShadow = () => {
+    // (three draws nothing of a group that ends before it begins)
+    for (let i = 0; i < groups.length; i++) groups[i]!.count = i ? -1 : index!.count
+  }
+  mesh.onAfterShadow = () => {
+    for (let i = 0; i < groups.length; i++) groups[i]!.count = counts[i]!
+  }
 }
 
 let wing: Mesh | null = null

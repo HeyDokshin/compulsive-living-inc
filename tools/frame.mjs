@@ -252,7 +252,7 @@ async function draw({ rounds, frames, parts, first }) {
   const plants = []
   r.scene.traverse((o) => {
     if (o.name === 'plants') plants.push(o)
-    else if (o.isMesh && o.material === r.chunks.roundMaterial) ground.push(o)
+    else if (o.isMesh && o.material === r.chunks.land.now) ground.push(o)
   })
   // what stands about: the trees, and the rest (things, furniture, houses); each with its copy that fades or has holes in it
   const { batches } = r.entityRenderer

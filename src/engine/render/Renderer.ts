@@ -443,7 +443,7 @@ export class Renderer {
     lc.hdr = this.hdr
     this.lighting.update(lc, this.held)
     this.weather.update(this.world, onIsland && outdoors)
-    this.active.cullShadows(this.sun)
+    this.active.ready(this)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     this.gi.frame(ctx.dt, this.lighting.sunDir, this.giSettings, this.world, onIsland, outdoors ? this.entityRenderer.lampGlow : 1)
     this.sky.drift(ctx.dt, outdoors ? this.clouds : 0)

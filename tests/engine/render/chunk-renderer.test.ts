@@ -15,11 +15,11 @@ describe('the chunks of an island and of a room', () => {
 
     expect(room.opaqueMaterial).toBe(island.opaqueMaterial)
     expect(room.transparentMaterial).toBe(island.transparentMaterial)
-    expect(room.roundMaterial).toBe(island.roundMaterial)
+    expect(room.land).toBe(island.land)
     expect(room.roundWaterMaterial).toBe(island.roundWaterMaterial)
 
     const sOpaque = vi.spyOn(island.opaqueMaterial, 'dispose')
-    const sRound = vi.spyOn(island.roundMaterial, 'dispose')
+    const sRound = vi.spyOn(island.land, 'dispose')
     const sWater = vi.spyOn(island.roundWaterMaterial, 'dispose')
 
     room.dispose()
@@ -41,7 +41,7 @@ describe('the chunks of an island and of a room', () => {
     const stubPool = { capacity: 1, stats: () => ({ workers: 0 }), mesh: () => Promise.resolve({}) } as never
     const cr = new ChunkRenderer(createSceneUniforms(), world, stubAtlas, stubPool)
     const chunk = (x: number) => {
-      const mesh = new Mesh(new BufferGeometry(), cr.roundMaterial)
+      const mesh = new Mesh(new BufferGeometry(), cr.land.now)
       mesh.geometry.boundingSphere = new Sphere(new Vector3(8, 8, 8), Math.hypot(8, 8, 8))
       mesh.position.set(x, 0, x)
       return mesh
