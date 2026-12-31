@@ -65,6 +65,8 @@ export interface SkinnedAnim {
   slide(on: boolean): void
   /** How tired one is (0…1): the back bent, the head down, over whatever else plays. */
   tire(share: number): void
+  /** Something gladdens it (0…1): whoever has a tail wags it. Wears off by itself in 2.5 s. */
+  glad(share: number): void
   /** Whether something is in the right hand. */
   readonly holding: boolean
   /** Told of every step its feet take on the ground given to `update`. */
@@ -172,4 +174,6 @@ export interface Blending {
   manner: number
   /** How far ears, tails, bags and hems trail behind (1: as made, 0: not at all). */
   soft: number
+  /** How much ears and tails do by themselves: twitch, wag (1: as made, 0: nothing; none without `soft`). */
+  lively: number
 }

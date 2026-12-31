@@ -191,7 +191,7 @@ export class Anim implements SkinnedAnim {
       if ((o as Bone).isBone && !hanging.some((h) => h.object === o))
         this.posed.push({ bone: o, bare: o.quaternion.clone(), made: o.quaternion.clone(), off: new Quaternion() })
     })
-    this.soft = hanging.length ? new SoftMotion(body, hanging) : null
+    this.soft = hanging.length ? new SoftMotion(body, hanging, Math.floor(this.idleFrom * 2 ** 32)) : null
     const fists = (this.fists = new Hands(body, t))
     const grab = this.laid.grab ?? []
     for (const side of [0, 1] as const) this.armsUp[side] = grab.filter((l) => fists.ofArm(side, l.bone))
@@ -323,6 +323,10 @@ export class Anim implements SkinnedAnim {
 
   tire(share: number): void {
     this.tires = share
+  }
+
+  glad(share: number): void {
+    this.soft?.glad(share)
   }
 
   get holding(): boolean {
@@ -461,7 +465,7 @@ export class Anim implements SkinnedAnim {
     // (the hips are down already: the lean is of what is above them)
     this.over('pitch', (life.push * b.lean + (this.feet?.slope ?? 0) * (2 - idle) * b.lean) / 10)
     this.fists?.reach(this.handGap)
-    this.soft?.update(dt, b.soft)
+    this.soft?.update(dt, b.soft, b.lively)
   }
 
   /**

@@ -270,6 +270,10 @@ export const ModelDefSchema = z.looseObject({
             freq: z.number().min(0.2).max(10).default(2.5),
             damp: z.number().min(0.05).max(2).default(0.35),
             most: z.number().min(0).max(60).default(20),
+            /** A tail that wags when its owner is glad: degrees to each side, times a second; `up`: up and down, a heavy one. */
+            wag: z.object({ deg: z.number().min(0).max(60), freq: z.number().min(0.1).max(8), up: z.boolean().optional() }).optional(),
+            /** An ear that twitches: degrees back, once in so many seconds on average. Both within `most`. */
+            twitch: z.object({ deg: z.number().min(0).max(60), every: z.number().min(1).max(600) }).optional(),
           }),
         )
         .optional(),

@@ -15,6 +15,8 @@ export type BipedAction = (typeof ACTIONS)[number]
 export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'seatedWaveL' | 'writing'
 /** The same move from a seat, where a body has one: a whole body's own would stand it up. */
 const SEATED: Partial<Record<BipedAction, string>> = { wave: 'seatedWaveL', nod: 'seatedNod', cheer: 'seatedCheer', clap: 'seatedClap', sad: 'seatedSad' }
+/** What one does for joy: a tail wags with it. */
+const GLADLY: ReadonlySet<BipedAction> = new Set(['cheer', 'wave', 'clap'])
 /** One walks backwards when more than this share of the way goes there. */
 const ASLANT = 0.3
 /** Seconds an action lasts. */
@@ -84,6 +86,9 @@ const Config = z.object({
   yawnFrom: z.number().min(0).max(24).default(21).meta({ label: 'yawns from (h)', step: 0.5 }),
   yawnTo: z.number().min(0).max(24).default(7).meta({ label: 'yawns to (h)', step: 0.5 }),
   coldBelow: z.number().min(-40).max(40).default(3).meta({ label: 'cold below (°C)', step: 1 }),
+  /** Someone is glad to see the player come this near (blocks; 0: never), the first time in so many seconds. */
+  greetNear: z.number().min(0).max(12).default(2.5).meta({ label: 'glad to see one from (blocks)', step: 0.1 }),
+  greetEvery: z.number().min(0).max(600).default(60).meta({ label: 'glad again after (s)', step: 5 }),
   /** A tool that hits something: the move stands still so long (seconds) and the arms shake (degrees per unit of the tool's `recoil`). */
   hitStop: z.number().min(0).max(0.3).default(0.055).meta({ label: 'hit stop (s)', step: 0.005 }),
   hitShake: z.number().min(0).max(120).default(45).meta({ label: 'hit shake (°)', step: 1 }),
@@ -230,6 +235,18 @@ export default definePlugin({
       if (move) clips.once(move)
     }
 
+    // whom the player came up to, and when that last gladdened them
+    const greeted = new WeakMap<object, { near: boolean; at: number }>()
+    const greet = (e: Entity, clips: SkinnedAnim, near: boolean) => {
+      let g = greeted.get(e)
+      if (!g) greeted.set(e, (g = { near: false, at: -Infinity }))
+      if (near && !g.near && time - g.at >= cfg.greetEvery) {
+        g.at = time
+        clips.glad(1)
+      }
+      g.near = near
+    }
+
     // what a tool hits is felt in the arms (the item itself kicks back in the hand by the same `recoil`)
     const tools = api.registry('interactions')
     const items = api.registry('items')
@@ -266,9 +283,10 @@ export default definePlugin({
           const pose = poses.get(e)
           if (clips) {
             clips.gaze(gazes.get(e) ?? (e.villager ? focus : e === player ? met : null))
-            if (e.villager && focus && e.view.visible) {
+            if (e !== player && focus && e.view.visible) {
               const d = (e.view.position.x - focus.x) ** 2 + (e.view.position.z - focus.z) ** 2
-              if (d < nearest) ((nearest = d), (company = e))
+              if (e.villager && d < nearest) ((nearest = d), (company = e))
+              greet(e, clips, d < cfg.greetNear ** 2)
             }
             if (!pose || !clips.loop(pose)) {
               const w = b.speed > 0 ? goes(e.view, e.transform?.rotY ?? 0, dt) : null
@@ -282,7 +300,11 @@ export default definePlugin({
               const move = seated && clips.has(seated) ? seated : act.name
               const own = clips.seconds(move)
               const lasts = act.duration ?? own ?? LASTS[act.name]
-              if (act.t === 0) clips.once(move, own ? own / lasts : 1)
+              if (act.t === 0) {
+                clips.once(move, own ? own / lasts : 1)
+                // (out of the picture it would be glad when one next looks)
+                if (GLADLY.has(act.name) && e.view.visible) clips.glad(1)
+              }
               act.t += dt
               if (act.t >= lasts) {
                 b.action = null

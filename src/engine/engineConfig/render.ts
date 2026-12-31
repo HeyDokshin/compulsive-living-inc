@@ -402,6 +402,8 @@ export const renderConfig = z
         manner: z.number().min(0).max(2).default(1).meta({ label: 'gait of its kind', step: 0.05 }),
         /** How far ears, tails, bags and hems trail behind the body (1: as made for each, 0: not at all). */
         soft: z.number().min(0).max(2).default(1).meta({ label: 'ears and tails', step: 0.05 }),
+        /** How much ears and tails do by themselves: a glad one's tail wags, ears twitch (1: as made for each, 0: nothing; none without `soft`). */
+        lively: z.number().min(0).max(2).default(1).meta({ label: 'wagging and twitching', step: 0.05 }),
         /** Seconds a character takes to turn on the picture (whoever faces another way at once still turns). */
         turn: z.number().min(0).max(1).default(0.1).meta({ label: 'turning (s)', step: 0.01 }),
         /** Fur shells close up (more = denser, softer fur; costs drawing time). */

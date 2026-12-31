@@ -67,7 +67,19 @@ export class SkinnedLibrary {
   /** Seconds a character's file stays in memory with nobody showing it (0: for ever). */
   keep = 180
   /** Shared by every character. */
-  readonly blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 0.6, breath: 1.4, breathEvery: 4, lean: 5, glance: 12, sway: 1.6, manner: 1, soft: 1 }
+  readonly blending: Blending = {
+    blend: 0.26,
+    gait: 0.16,
+    idleRate: 0.6,
+    breath: 1.4,
+    breathEvery: 4,
+    lean: 5,
+    glance: 12,
+    sway: 1.6,
+    manner: 1,
+    soft: 1,
+    lively: 1,
+  }
 
   constructor(
     private uniforms: SceneUniforms,
