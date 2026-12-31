@@ -17,6 +17,13 @@
       { color: '#534232', is: 'leather', from: 0.55, to: 1.3, within: 0.6, dye: 'a' }, { color: '#7c6743', is: 'metal', from: 0.7, to: 1.05, within: 0.6 },
       { color: '#4e3a2a', is: 'cloth', from: 0.14, to: 0.56, dye: 'p' }, { color: '#5a3924', is: 'cloth', from: 0.14, to: 0.24, dye: 'p' }, { color: '#603a20', is: 'leather', to: 0.14, dye: 'o' }, { color: '#3a342d', is: 'leather', to: 0.06 },
     ],
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.1, 0.04], scale: [0.135, 0.112, 0.135], turn: [8, 0, 0] },
+      { slot: 'hat', bone: 'spine005', at: [0, 1.69, 0.11], scale: [0.109, 0.108, 0.1], turn: [-6, 0, 0] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.436, 0.436], scale: [0.087, 0.087, 0.087] },
+      { slot: 'neck', bone: 'spine003', at: [0, 1.1, 0.04], scale: [0.135, 0.112, 0.135], turn: [8, 0, 0] },
+      { slot: 'ears', bone: 'spine005', at: [0, 1.64, 0.12], scale: [0.085, 0.085, 0.085] },
+    ],
     height: 1.47, wide: { side: 0.42, front: 0.37 }, light: 'events:bruno_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 3, shift: 0.025 },
     soft: [
       { bone: 'spine005', from: [0.33, 1.7, 0.09], to: [0.36, 1.88, 0.11], size: [0.13, 0.1, 0.13], mirror: true, freq: 5, most: 8, twitch: { deg: 6, every: 12 } },
@@ -38,6 +45,13 @@
       { color: '#2f3138', is: 'fur', from: 0.68, to: 0.88, dye: 's' }, { color: '#f7f6f1', is: 'fur', from: 0.68, to: 0.88, dye: 'S' },
       { color: '#2f4156', is: 'cloth', from: 0.17, to: 0.54, dye: 'p' }, { color: '#2f3138', is: 'fur', from: 0.3, to: 0.5, within: 0.12, dye: 's' },
       { color: '#f6b337', is: 'leather', to: 0.19, dye: 'o' }, { color: '#90683a', is: 'leather', to: 0.06 },
+    ],
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 0.93, -0.03], scale: [0.14, 0.112, 0.14], turn: [8, 0, 0] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.155, 0.349], scale: [0.085, 0.085, 0.085] },
+      { slot: 'neck', bone: 'spine003', at: [0, 0.93, -0.03], scale: [0.14, 0.112, 0.14], turn: [8, 0, 0] },
+      { slot: 'bag', bone: 'spine003', at: [0, 0.73, -0.012], scale: [0.11, 0.1, 0.147] },
+      { slot: 'back', bone: 'spine003', at: [0, 0.93, -0.03], scale: [0.14, 0.112, 0.14] },
     ],
     height: 1.6, wide: { side: 0.45, front: 0.32 }, light: 'events:pip_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' }, gait: { roll: 6, shift: 0.05 },
     soft: [

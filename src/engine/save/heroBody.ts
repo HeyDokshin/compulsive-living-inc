@@ -55,7 +55,7 @@ const WORN: Record<string, { slot: WearSlot; model: string; by?: string }> = {
 }
 /** What was worn, the later giving way to what is on already: a scarf is in the place of a kerchief, a hat in that of a cap with hair. */
 const PIECES = ['hat', 'head', 'glasses', 'neck', 'top', 'bag'] as const
-const PLACE: Record<WearSlot, string> = { hat: 'head', glasses: 'eyes', wrap: 'neck', neck: 'neck', bag: 'back' }
+const PLACE: Record<WearSlot, string> = { hat: 'head', glasses: 'eyes', wrap: 'neck', neck: 'neck', bag: 'back', ears: 'ears', back: 'back' }
 
 export function heroBody({ palette = {}, clothing = {}, parts = {}, face, ...model }: OldHero): object {
   // (a ready-made body had the rig's palette, cloths and parts under it unseen: they are not for it)

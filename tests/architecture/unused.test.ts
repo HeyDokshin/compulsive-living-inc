@@ -79,6 +79,11 @@ describe('models and materials', () => {
   /** Pieces of the hero put together on the rig, which nobody is any more: they go with the rest of the voxel cast. */
   const leaving = ['core:chibi_head_spiky', 'core:chibi_head_fringe', 'workshops:gilet']
 
+  /** Things to wear the atelier does not offer yet: its next window takes them, and this list goes. */
+  const waiting = ['straw_hat', 'wreath', 'headphones', 'ears_headband', 'star_glasses', 'dark_glasses', 'hair_flower', 'earrings', 'cape'].map(
+    (name) => `worn:${name}`,
+  )
+
   it.each(['models', 'materials'])('each of the %s is used', (registry) => {
     const entries = content
       .filter(({ path }) => path.endsWith(`/${registry}.json5`))
@@ -91,6 +96,6 @@ describe('models and materials', () => {
     const unused = entries.filter(
       ({ id, tags = [] }) => (named.get(id) ?? 0) < 2 && !tags.some((tag) => named.has(`#${tag}`)) && !beginnings.some((b) => id.startsWith(b)),
     )
-    expect(unused.map((e) => e.id)).toEqual(registry === 'models' ? leaving : [])
+    expect(unused.map((e) => e.id)).toEqual(registry === 'models' ? [...leaving, ...waiting] : [])
   })
 })

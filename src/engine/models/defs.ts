@@ -10,9 +10,10 @@ import { PlantSchema } from './plantMesh'
 /** The channels a skinned character can be dyed by, in the order pictures are named by them. */
 export const DYE_CHANNELS = ['h', 's', 'S', 'd', 't', 'u', 'a', 'p', 'o'] as const
 /**
- * What one wears over a skinned body, by slot: a scarf, a hat, glasses, a thing round the neck, a bag. `key`: the letter of
- * a palette that colours it (never a dye channel; the rest of the thing is of digits, which no palette has). `tilt`: the
- * degrees it tilts at most where its fit does not say: what sits on a head sits still.
+ * What one wears over a skinned body, by slot: a scarf, a hat, glasses, a thing round the neck, a bag, earrings or a flower
+ * by the ears, a cape on the back. `key`: the letter of a palette that colours it (never a dye channel); the trim of a thing
+ * is of digits, which no palette has (a scarf's stripes are `c`, no letter of a slot or a dye either). `tilt`: the degrees it
+ * tilts at most where its fit does not say: what sits on a head sits still.
  */
 export const WEAR = {
   wrap: { key: 'k', tilt: 7 },
@@ -20,6 +21,8 @@ export const WEAR = {
   glasses: { key: 'G', tilt: 0 },
   neck: { key: 'N', tilt: 0 },
   bag: { key: 'B', tilt: 2 },
+  ears: { key: 'E', tilt: 0 },
+  back: { key: 'C', tilt: 3 },
 } as const
 export type WearSlot = keyof typeof WEAR
 
