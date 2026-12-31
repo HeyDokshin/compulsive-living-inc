@@ -62,7 +62,8 @@ describe('nobody is made of voxels', () => {
 
   it('no model of voxels is a piece of one: a head, hair, a garment, a painted face', () => {
     const piece = /^core:chibi|:(head|hair|body|arm|leg|feet|shoes|tail|quills|top|outer|facial)_|_(head|body)$/
-    expect(models.filter((m) => (piece.test(m.id) && !m.skinned) || 'face' in m || 'fur' in m).map((m) => m.id)).toEqual([])
+    // (what lies in content/worn is put on over a character, a flower for the hair too)
+    expect(models.filter((m) => (!m.id.startsWith('worn:') && piece.test(m.id) && !m.skinned) || 'face' in m || 'fur' in m).map((m) => m.id)).toEqual([])
   })
 
   it('and so is whatever of the content walks', () => {

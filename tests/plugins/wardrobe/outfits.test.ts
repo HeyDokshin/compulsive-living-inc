@@ -24,9 +24,10 @@ describe('an outfit', () => {
     const now = wear({ ...hero, scale: 0.5 } as Model, FULL)
     expect(outfitOf(now)).toEqual(FULL)
     expect(OutfitSchema.parse(JSON.parse(JSON.stringify(outfitOf(now))))).toEqual(FULL)
-    expect(wear(hero, mend(FULL, STOCK)!.outfit)).toEqual({ ...hero, ...FULL })
+    const { skin: ref, ...on } = FULL
+    expect(wear(hero, mend(FULL, STOCK)!.outfit)).toEqual({ ...hero, ref, ...on })
     // (and the hero himself goes through a save with it)
-    expect(ModelSchema.parse(JSON.parse(JSON.stringify(now)))).toMatchObject(FULL)
+    expect(ModelSchema.parse(JSON.parse(JSON.stringify(now)))).toMatchObject({ ref, ...on })
   })
 
   it('whose body is gone is worn on the first there is, in what fits it', () => {
