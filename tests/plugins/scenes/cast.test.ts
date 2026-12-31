@@ -7,7 +7,7 @@ import { setupCast } from '../../../src/plugins/scenes/cast'
 function stage() {
   const did: string[] = []
   const clips = { once: (name: string) => !!did.push(name), glad: (share: number) => void did.push(`glad ${share}`) }
-  const cast = setupCast({ systems: { add: () => undefined }, render: { models: { skinned: () => clips } } } as never, {} as never)
+  const cast = setupCast({ render: { models: { skinned: () => clips } } } as never, {} as never)
   return { cast, did, keeper: new Object3D() }
 }
 

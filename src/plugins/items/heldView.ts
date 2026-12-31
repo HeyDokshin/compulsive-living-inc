@@ -9,7 +9,6 @@ interface HeldLook {
   heldPiece: number
   heldPieceLift: number
   shownTilt: number
-  shownTiltRig: number
 }
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -102,9 +101,8 @@ export function setupHeldViews(api: PluginApi, cfg: HeldLook): void {
   const tiltOf = (e: Entity, id: string): number => {
     const held = items.get(id)?.held
     const act = e.biped?.action?.name
-    const skinned = api.render.models.skinned(e.view!) !== null
-    if (act === 'present') return shownTilt(skinned ? cfg.shownTilt : cfg.shownTiltRig, held?.tilt ?? 0)
-    if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
+    if (act === 'present') return shownTilt(cfg.shownTilt, held?.tilt ?? 0)
+    if (held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
     return held?.tilt ?? 0
   }
   /** Another thing for the hand: it goes for it behind the back, and what it held is seen till then. Not in the middle of a move, nor for one just come into view, nor once it is gone (dropped, eaten): that is seen elsewhere. */

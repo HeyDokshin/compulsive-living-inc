@@ -190,7 +190,7 @@ export function setupShopRoom(
   api.systems.add({
     id: 'shopRoom',
     phase: 'render',
-    before: ['scenes:gesture', 'faces:faces'],
+    before: ['faces:faces'],
     run: ({ dt }) => {
       if (!inside()) return
       if (shownVersion !== opts.version.value) display()
