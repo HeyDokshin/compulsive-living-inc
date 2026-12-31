@@ -1624,7 +1624,7 @@
   {
     id: 'collection:winter_moth',
     scale: 0.020833333333333332,
-    palette: {"e": "#2a3040", "i": "#ffffff", "k": "#8496b0", "f": "#cdd9ea", "y": "#a9bad0", "j": "#e6f3106", "o": "#acb6c5", "l": "#98acca"},
+    palette: {"e": "#2a3040", "i": "#ffffff", "k": "#8496b0", "f": "#cdd9ea", "y": "#a9bad0", "j": "#e6f3ff", "o": "#acb6c5", "l": "#98acca"},
     winged: true,
     gloss: {"e": 0.92, "i": 0.3, "l": 0.55, "k": 0.12, "y": 0.1, "f": 0.03, "j": 0.03, "o": 0.03},
     insect: {
@@ -2458,7 +2458,7 @@
   {
     id: 'collection:lacewing',
     scale: 0.020833333333333332,
-    palette: {"e": "#e0a820", "i": "#ffffff", "a": "#9ee86a", "b": "#7cc850", "w": "#c8f4a0", "l": "#5c9a3c", "G": "#e2fbd8", "V": "#7fbf5e", "P": "#7cc850", "n": "#15b10432"},
+    palette: {"e": "#e0a820", "i": "#ffffff", "a": "#9ee86a", "b": "#7cc850", "w": "#c8f4a0", "l": "#5c9a3c", "G": "#e2fbd8", "V": "#7fbf5e", "P": "#7cc850", "n": "#ffff32"},
     winged: true,
     gloss: {"e": 0.92, "i": 0.3, "l": 0.55, "a": 0.2, "b": 0.2, "w": 0.3, "n": 0.92, "G": 0.6, "V": 0.4, "P": 0.3},
     insect: {

@@ -15,7 +15,7 @@ THORAX = 9  # where along the drawings the wings are rooted
 
 def shade(colour, k):
     n = int(colour.lstrip('#')[:6], 16)
-    return '#%02x%02x%02x' % tuple(round(((n >> s) & 255) * k) for s in (16, 8, 0))
+    return '#%02x%02x%02x' % tuple(min(255, round(((n >> s) & 255) * k)) for s in (16, 8, 0))
 
 
 def in_poly(poly, px, pz):
