@@ -158,7 +158,7 @@ describe('saves of older versions', () => {
     expect(now[0]).toEqual({ ...body, ref: 'villagers:rue', palette: { k: '#b63750' }, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
     expect(now[1]).toEqual({ ...body, ref: 'villagers:zefirka' })
     expect(now[2]).toEqual({ ...body, ref: 'player:boy' })
-    expect(componentVersions(defs).model).toBe(5)
+    expect(componentVersions(defs).model).toBe(6)
   })
 
   describe('model: a character is its skinned model and nothing else', () => {
@@ -313,7 +313,7 @@ describe('saves of older versions', () => {
     const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
     const rig = { shape: 'skinned', ref: 'player:boy', size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
     const { model: version } = componentVersions(defs)
-    expect(version).toBe(5)
+    expect(version).toBe(6)
     const saved = [
       { components: { uid: 1, model: { ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } } }, versions: { model: 4 } },
       { components: { uid: 2, model: { ...rig, head: 'player:sailor' } }, versions: { model: version } },
@@ -322,6 +322,24 @@ describe('saves of older versions', () => {
     const [old, mixed] = defs.world.entities.map((e) => e.model!)
     expect(old).toEqual({ ...rig, wear: { wrap: 'wardrobe:neck_scarf_cozy' } })
     expect(mixed!.head).toBe('player:sailor')
+  })
+
+  it('model: whoever is from before builds and marks is as their model is made; those of another stay, but for what is spoilt', () => {
+    const defs = new Entities(new Registry('prefabs') as never, new EventBus() as never, new Hooks() as never)
+    const rig = { shape: 'skinned', ref: 'player:boy', size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
+    const own = { build: { height: 1.05, girth: 0.9 }, marks: [{ id: 'core:heart', color: '#2080ff' }], face: { eyes: 1.1, browTilt: 0.5 } }
+    const saved = [
+      { components: { uid: 1, model: { ...rig, head: 'player:sailor' } }, versions: { model: 5 } },
+      { components: { uid: 2, model: { ...rig, ...own } }, versions: { model: 6 } },
+      { components: { uid: 3, model: { ...rig, build: { height: null, head: 1.05 }, marks: 'core:heart' } }, versions: { model: 6 } },
+      { components: { uid: 4, model: { ...rig, face: { eyes: null, browTilt: 0.5 } } }, versions: { model: 6 } },
+    ]
+    expect(restoreEntities(saved as never, defs)).toEqual([])
+    const [old, built, spoilt, blind] = JSON.parse(JSON.stringify(defs.world.entities.map((e) => e.model!))) as object[]
+    expect(old).toEqual({ ...rig, head: 'player:sailor' })
+    expect(built).toEqual({ ...rig, ...own })
+    expect(spoilt).toEqual({ ...rig, build: { head: 1.05 } })
+    expect(blind).toEqual({ ...rig, face: { browTilt: 0.5 } })
   })
 
   it('terrain: the water stays what it was; an island from before zones has none', () => {

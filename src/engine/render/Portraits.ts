@@ -97,7 +97,21 @@ export class Portraits {
 
   /** A data URL ('' if there is nothing to draw). */
   of(spec: ModelSpec, { px = 128, of = 'face' }: PortraitOptions = {}): Promise<string> {
-    const key = JSON.stringify([px, of, spec.shape, spec.ref, spec.head, spec.palette, spec.parts, spec.wear, spec.clothing, spec.face])
+    const key = JSON.stringify([
+      px,
+      of,
+      spec.shape,
+      spec.ref,
+      spec.head,
+      spec.scale,
+      spec.build,
+      spec.marks,
+      spec.palette,
+      spec.parts,
+      spec.wear,
+      spec.clothing,
+      spec.face,
+    ])
     let p = this.kept.get(key)
     if (p) this.kept.delete(key)
     else {

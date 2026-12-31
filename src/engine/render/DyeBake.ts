@@ -28,10 +28,13 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { DYE_CHANNELS, type ModelDef } from '../models/defs'
+import { MARK_TILE } from '../models/markDefs'
+import type { LaidMark } from '../models/marks'
 import { APART, ASIDE, BLUSH, OUTLINED, toLab, type Dyer, type DyedPicture, type DyeRule } from '../models/skinDye'
 import { LIGHTNESS, spotOf } from '../models/skinKinds'
 import { patternUrl, type Pattern } from '../ui/patterns'
 import { createLogger } from '../util/log'
+import { markGlsl, markUniforms, tellMarks } from './markBake'
 import { named } from './renderStats'
 
 const log = createLogger('dyes')
@@ -40,8 +43,8 @@ const log = createLogger('dyes')
 export const MOST_SURFACES = 48
 /** How far (texels) the dyed pieces of the picture run out over their edges, for its smaller copies. */
 export const PADDING = 8
-/** Pixels of a pattern's tile. */
-const TILE = 128
+/** Pixels of a pattern's tile (and of a mark's). */
+const TILE = MARK_TILE
 /** What the finishes look like on a body (its file's units, about 1.9 tall): a pattern's tile, threads to a unit, how much they show. */
 const CLOTH = { tile: 0.3, threads: 20, weave: 0.1, pattern: 0.67 } as const
 const WEAVES = ['', 'rib', 'twill', 'basket']
@@ -134,14 +137,13 @@ float gapOf(vec3 off) {
 float inEye(vec4 eye) {
   return 1.0 - smoothstep(0.92, 1.05, length((vAt.xy - eye.xy) / eye.zw));
 }
-void main() {
-  vec4 own = texelFetch(uMap, ivec2(gl_FragCoord.xy), 0);
-  // (0.5: on the body, but as it was)
-  gl_FragColor = vec4(own.rgb, 0.5);
+${markGlsl(MOST_SURFACES)}
+/** A spot of the picture dyed; w: 1, or 0.5: it is on the body, but as it was. \`nearest\`: the surface it is of. */
+vec4 dyedSpot(vec4 own, out int nearest) {
+  nearest = -1;
   vec3 bytes = toBytes(own.rgb);
   float gaps[${MOST_SURFACES}];
   float least = ${f(FAR)};
-  int nearest = -1;
   for (int i = 0; i < uCount; i++) {
     vec4 s = uSurface[i], p = uPlace[i];
     gaps[i] = ${f(FAR)};
@@ -151,7 +153,7 @@ void main() {
     least = gaps[i];
     nearest = i;
   }
-  if (nearest < 0) return;
+  if (nearest < 0) return vec4(own.rgb, 0.5);
   float all = 0.0, some = 0.0;
   vec3 lab = toLab(own.rgb), sum = vec3(0.0);
   for (int i = 0; i < uCount; i++) {
@@ -171,7 +173,17 @@ void main() {
     all += share;
   }
   float eye = vAt.z > uEyeFront ? max(inEye(uEyeR), inEye(uEyeL)) : 0.0;
-  if (some > 0.0 && eye < 1.0) gl_FragColor = vec4(mix(sum / all, own.rgb, eye), 1.0);
+  return some > 0.0 && eye < 1.0 ? vec4(mix(sum / all, own.rgb, eye), 1.0) : vec4(own.rgb, 0.5);
+}
+void main() {
+  vec4 own = texelFetch(uMap, ivec2(gl_FragCoord.xy), 0);
+  int nearest;
+  vec2 fine = fwidth(vAt.xy);
+  gl_FragColor = dyedSpot(own, nearest);
+  if (uMarkCount < 1 || nearest < 0 || uMarkBare[nearest].w < 0.5) return;
+  bool touched = false;
+  vec3 color = marked(gl_FragColor.rgb, uMarkBare[nearest].rgb, vAt, vTurned, clamp(0.5 * length(fine), 1e-4, 0.02), touched);
+  if (touched) gl_FragColor = vec4(color, 1.0);
 }`
 
 const FLAT = /* glsl */ `void main() { gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }`
@@ -202,8 +214,11 @@ interface Dyed {
   readonly map: Texture
   readonly def: NonNullable<ModelDef['skinned']>
   readonly rules: readonly DyeRule[]
+  readonly marks: readonly LaidMark[]
   readonly target: WebGLRenderTarget
   readonly tiles: Texture | null
+  /** The marks' tiles. */
+  readonly drawings: Texture | null
   /** Others are drawn with the file's own picture: it stays on the graphics card. */
   shown: boolean
 }
@@ -223,6 +238,7 @@ export class DyeBake implements Dyer {
     uEyeR: { value: new Vector4(0, 0, 1, 1) },
     uEyeL: { value: new Vector4(0, 0, 1, 1) },
     uEyeFront: { value: FAR },
+    ...markUniforms(MOST_SURFACES),
   })
   private readonly edges = drawnBy(FLAT, EDGES, { uMap: { value: null }, uDyed: { value: null } })
   private readonly page = new PlaneGeometry(1, 1)
@@ -241,6 +257,7 @@ export class DyeBake implements Dyer {
       p.shown = this.renderer.properties.has(p.map)
       p.target.dispose()
       p.tiles?.dispose()
+      p.drawings?.dispose()
     }
   }
   private readonly again = () => {
@@ -264,7 +281,7 @@ export class DyeBake implements Dyer {
   /** Tiles that have come. */
   private readonly pixels = new Map<Pattern, Uint8Array>()
 
-  dye(geometry: BufferGeometry, map: Texture, def: NonNullable<ModelDef['skinned']>, rules: readonly DyeRule[]): DyedPicture {
+  dye(geometry: BufferGeometry, map: Texture, def: NonNullable<ModelDef['skinned']>, rules: readonly DyeRule[], marks: readonly LaidMark[] = []): DyedPicture {
     const { width, height } = map.image as { width: number; height: number }
     const target = named(
       new WebGLRenderTarget(width, height, { depthBuffer: false, generateMipmaps: true, minFilter: map.minFilter, magFilter: map.magFilter }),
@@ -273,8 +290,9 @@ export class DyeBake implements Dyer {
     const { texture } = target
     Object.assign(texture, { colorSpace: SRGBColorSpace, wrapS: map.wrapS, wrapT: map.wrapT, anisotropy: map.anisotropy })
     const patterns = patternsOf(rules)
-    const tiles = patterns.length ? this.sheet(patterns) : null
-    const picture: Dyed = { geometry, map, def, rules, target, tiles, shown: this.renderer.properties.has(map) }
+    const tiles = patterns.length ? sheetOf(patterns.map((p) => this.pixels.get(p)!)) : null
+    const drawings = marks.length ? sheetOf(marks.map((m) => m.tile)) : null
+    const picture: Dyed = { geometry, map, def, rules, marks, target, tiles, drawings, shown: this.renderer.properties.has(map) }
     this.draw(picture)
     this.pictures.add(picture)
     return {
@@ -282,6 +300,7 @@ export class DyeBake implements Dyer {
       dispose: () => {
         this.pictures.delete(picture)
         tiles?.dispose()
+        drawings?.dispose()
         target.dispose()
       },
     }
@@ -294,7 +313,7 @@ export class DyeBake implements Dyer {
     for (const thing of [this.body, this.edges, this.page]) thing.dispose()
   }
 
-  private draw({ geometry, map, def, rules, target, tiles, shown }: Dyed): void {
+  private draw({ geometry, map, def, rules, marks, target, tiles, drawings, shown }: Dyed): void {
     const { renderer: r, body, edges } = this
     const spread = new WebGLRenderTarget(target.width, target.height, {
       depthBuffer: false,
@@ -303,6 +322,7 @@ export class DyeBake implements Dyer {
       colorSpace: SRGBColorSpace,
     })
     tell(body.uniforms, def, rules)
+    tellMarks(body.uniforms, def, rules, marks, drawings)
     body.uniforms.uMap!.value = edges.uniforms.uMap!.value = map
     body.uniforms.uTiles!.value = tiles
     edges.uniforms.uDyed!.value = spread.texture
@@ -328,7 +348,7 @@ export class DyeBake implements Dyer {
     r.autoClear = autoClear
     Object.assign(r.info.render, info)
     this.mesh.geometry = this.corners.geometry = this.page
-    for (const u of [body.uniforms.uMap!, body.uniforms.uTiles!, edges.uniforms.uMap!, edges.uniforms.uDyed!]) u.value = null
+    for (const u of [body.uniforms.uMap!, body.uniforms.uTiles!, body.uniforms.uMarks!, edges.uniforms.uMap!, edges.uniforms.uDyed!]) u.value = null
     spread.dispose()
     // (nobody shows the file's own picture: then it need not stay on the graphics card)
     if (!shown) map.dispose()
@@ -348,28 +368,29 @@ export class DyeBake implements Dyer {
     target.dispose()
   }
 
-  private sheet(patterns: readonly Pattern[]): DataArrayTexture {
-    const data = new Uint8Array(TILE * TILE * patterns.length)
-    patterns.forEach((p, i) => data.set(this.pixels.get(p)!, i * TILE * TILE))
-    const sheet = new DataArrayTexture(data, TILE, TILE, patterns.length)
-    Object.assign(sheet, {
-      format: RedFormat,
-      wrapS: RepeatWrapping,
-      wrapT: RepeatWrapping,
-      wrapR: ClampToEdgeWrapping,
-      minFilter: LinearFilter,
-      magFilter: LinearFilter,
-      unpackAlignment: 1,
-      needsUpdate: true,
-    })
-    return sheet
-  }
-
   private tile(p: Pattern): Promise<Uint8Array | null> {
     let coming = this.tiles.get(p)
     if (!coming) this.tiles.set(p, (coming = drawTile(p)))
     return coming
   }
+}
+
+/** Tiles of `TILE`² bytes, one after another. */
+function sheetOf(tiles: readonly Uint8Array[]): DataArrayTexture {
+  const data = new Uint8Array(TILE * TILE * tiles.length)
+  tiles.forEach((tile, i) => data.set(tile, i * TILE * TILE))
+  const sheet = new DataArrayTexture(data, TILE, TILE, tiles.length)
+  Object.assign(sheet, {
+    format: RedFormat,
+    wrapS: RepeatWrapping,
+    wrapT: RepeatWrapping,
+    wrapR: ClampToEdgeWrapping,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    unpackAlignment: 1,
+    needsUpdate: true,
+  })
+  return sheet
 }
 
 const patternsOf = (rules: readonly DyeRule[]): Pattern[] => [

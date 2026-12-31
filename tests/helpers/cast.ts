@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { SkinnedMesh, Vector3, type Bone, type Object3D } from 'three'
 import { vi } from 'vitest'
 import type { ModelDef } from '../../src/engine/models/defs'
-import { SkinnedLibrary } from '../../src/engine/models/SkinnedLibrary'
+import { SkinnedLibrary, type SkinnedLook } from '../../src/engine/models/SkinnedLibrary'
 import type { Blending, SkinnedAnim } from '../../src/engine/models/skinnedTypes'
 import { createSceneUniforms } from '../../src/engine/render/SceneUniforms'
 import { hash01 } from '../../src/engine/util/daily'
@@ -184,9 +184,9 @@ export const handInBody = (a: Actor, side: 'R' | 'L'): number =>
 
 /**
  * Brings characters on stage (stubs `fetch` and `Math.random`: call `vi.unstubAllGlobals()` when done). Everyone stands
- * in a moment of their own by chance: `seed` makes it the same chance every time.
+ * in a moment of their own by chance: `seed` makes it the same chance every time. `look`: how all of them are built.
  */
-export async function cast(ids: readonly string[] = CAST, light = false, seed = 1, blending: Partial<Blending> = {}): Promise<Actor[]> {
+export async function cast(ids: readonly string[] = CAST, light = false, seed = 1, blending: Partial<Blending> = {}, look: SkinnedLook = {}): Promise<Actor[]> {
   const chance = (from: number) => vi.stubGlobal('Math', Object.create(Math, { random: { value: mulberry32(from) } }))
   const defs = new Map<string, ModelDef>(skinnedIn(...SKINNED.keys()).map((m) => [m.id, m]))
   const file = (id: string) => repoPath(`content/${id.split(':')[0]}/models/${id.split(':')[1]}.glb`)
@@ -199,7 +199,7 @@ export async function cast(ids: readonly string[] = CAST, light = false, seed = 
   for (const id of ids) {
     // (its own row of chances, which nothing else draws from: another bone in somebody's file moves nobody else to another moment)
     chance(hash01(seed, 0, id, 0) * 2 ** 32)
-    const view = lib.create(id)
+    const view = lib.create(id, look)
     chance(seed)
     await vi.waitFor(() => {
       if (!view.children.length) throw new Error(`${id} did not come`)

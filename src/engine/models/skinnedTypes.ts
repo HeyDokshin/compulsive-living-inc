@@ -126,6 +126,8 @@ export interface Template {
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number
+  /** Of one with a `build.height`: so many times as tall as others of that model and `scale` (`sized` in `build.ts`). */
+  height?: number
   /** Height of the lowest bind-pose geometry in model units, and of the eyes. */
   sole: number
   eyeLevel: number

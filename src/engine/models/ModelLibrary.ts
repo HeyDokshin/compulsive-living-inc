@@ -2,6 +2,7 @@ import type { SceneUniforms } from '../render/SceneUniforms'
 import type { Finish } from '../items/finish'
 import { Group, InstancedMesh, Mesh, type BufferGeometry, type Material, type Object3D, type Texture } from 'three'
 import type { Registry } from '../registry/Registry'
+import type { Registries } from '../types'
 import type { FabricTextures } from '../render/fabric'
 import { weathered, disposeWeathered } from '../render/surfaceWeather'
 import type { ModelDef, RigDef } from './defs'
@@ -80,30 +81,30 @@ export class ModelLibrary {
     private models: Registry<ModelDef>,
     private rigs: Registry<RigDef>,
     private drawn?: Registry<DrawingDef>,
+    private marks?: Registry<Registries['marks']>,
   ) {
     this.atlas = new FaceAtlas(drawn)
     this.materials = new ModelMaterials(uniforms, this.fabric, this.meshModels, this.atlas)
     this.made = new MadeModels(this, this.geometries, this.materials, this.atlas)
-    this.skinned = new SkinnedLibrary(uniforms, models)
+    this.skinned = new SkinnedLibrary(uniforms, models, marks)
     this.meshes = new MeshLibrary(uniforms, models)
   }
 
-  /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
   private built = ''
   /**
-   * The models or rigs were registered again: forget what was built from them, unless they are what they were
-   * (plugins reloading put the same content back). Clearing for nothing would rebuild every view, and what plugins
-   * still hold of the freed pictures would go back to the graphics card with nobody left to free it.
+   * The models or rigs were registered again: forget what was built from them, unless they are what they were (plugins
+   * reload): every view would be rebuilt, and freed pictures plugins still hold go back to the card with nobody to free them.
    * `files` tells a new set of files apart: one may have changed behind the same address. False: nothing changed.
    */
   refresh(files: number): boolean {
-    const now = [files, ...[this.models, this.rigs, this.drawn].map((r) => JSON.stringify(r?.all() ?? [], withoutFiles))].join('|')
+    const now = [files, ...[this.models, this.rigs, this.drawn, this.marks].map((r) => JSON.stringify(r?.all() ?? [], withoutFiles))].join('|')
     if (now === this.built) return false
     this.built = now
     this.clear()
     return true
   }
 
+  /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
   clear(): void {
     this.geometries.clear()
     this.made.clear()

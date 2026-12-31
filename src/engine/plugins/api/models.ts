@@ -54,8 +54,8 @@ export interface ModelsApi {
   /** A character from the `models` registry (an entry with `skinned`) as a three.js object, empty until its file is there;
    * `skinned(obj)` animates it. One that stands in a room: `views.place`; else call its `update(dt)` every frame and
    * `dispose()` when you throw it away. `palette` and `clothing` dye it, by the channels its model has; `head`: another's
-   * head on it (one of `headsFor`). */
-  character(id: string, opts?: { head?: string; palette?: Record<string, string>; clothing?: Record<string, Finish> }): THREE.Object3D
+   * head on it (one of `headsFor`); `build`, `marks` and `face`: as in an entity's `model`. */
+  character(id: string, opts?: Partial<Pick<NonNullable<Entity['model']>, 'head' | 'palette' | 'clothing' | 'build' | 'marks' | 'face'>>): THREE.Object3D
   /** Draw so much of a thing that stands in the scene (1: all, 0: none), the rest gone in fine holes: a wall that goes from
    * before the player. Ask when the share changes, not every frame; its materials stay shared with others. */
   dissolve(thing: THREE.Object3D, share: number): void
@@ -94,7 +94,7 @@ export const createModelsApi = (game: Game, track: (undo: () => void) => () => v
   still: (things, opts) => game.modelLibrary.createStill(things, opts),
   together: (things) => game.modelLibrary.createTogether(things),
   rig: (id, opts) => game.modelLibrary.createRig(id, opts),
-  character: (id, opts) => game.modelLibrary.skinned.create(id, { dye: opts, head: opts?.head }),
+  character: (id, opts) => game.modelLibrary.skinned.create(id, { dye: opts, head: opts?.head, build: opts?.build, marks: opts?.marks, face: opts?.face }),
   ...dissolver(track, (thing) => game.renderer.warmUp(game.engineConfig.title.maxWait, thing)),
   info: (id) => game.modelLibrary.info(id),
   breadth: (model) => (model.shape === 'skinned' && model.ref ? game.modelLibrary.skinned.wide(model.ref) : null),

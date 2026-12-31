@@ -126,7 +126,7 @@ export class Game extends GameCore {
       this.renderer.ticked()
     }
     this.materials = new MaterialService(this.materialDefs)
-    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs, this.drawings)
+    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs, this.drawings, this.marks)
     // before the renderer: the canvas is made for the level the game will start at (the rest of the settings come at boot)
     this.config.setMany('engine', { 'style.postfx': startsWithPostfx() })
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
@@ -437,6 +437,7 @@ export class Game extends GameCore {
     })
     this.models.onChange(() => this.scheduleModels())
     this.rigs.onChange(() => this.scheduleModels())
+    this.marks.onChange(() => this.scheduleModels())
     this.items.onChange(() => this.icons.clear())
 
     // Interaction effects declared in data: sound + particles at the target.

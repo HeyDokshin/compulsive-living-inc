@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BuildLimitsSchema } from '../models/build'
 import { TREE_LOD_DISTANCE } from '../render/lod'
 
 export const renderConfig = z
@@ -386,6 +387,8 @@ export const renderConfig = z
         light: z.boolean().default(false),
         /** Seconds a skinned character's file stays in memory with nobody showing it (it is read again for whoever comes back); 0: for ever. */
         keep: z.number().min(0).max(3600).default(180).meta({ label: 'unused files kept (s)', step: 10 }),
+        /** Skinned characters: how far one's own build and face (`model.build`, `model.face`) go from the model's, 1 as it is made. */
+        build: BuildLimitsSchema.prefault({}),
         /** Skinned characters: seconds one animation takes to blend into another… */
         blend: z.number().min(0).max(1).default(0.26).meta({ label: 'animation blend (s)', step: 0.02 }),
         /** …and their gait to catch up with a change of speed. */

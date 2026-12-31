@@ -1,0 +1,168 @@
+/** What is drawn on faces: that it lies on the cheeks of whoever has it, and that nonsense in a save draws nothing. */
+import { Texture, type MeshStandardMaterial, type Object3D } from 'three'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
+import { depthIn, MARK_TILE, MarkDefSchema, tileOf, type MarkDef } from '../../../src/engine/models/markDefs'
+import { bareColors, markKey, marksOn, MOST_MARKS } from '../../../src/engine/models/marks'
+import { dyeRules, type Dyer } from '../../../src/engine/models/skinDye'
+import type { SkinnedLook } from '../../../src/engine/models/SkinnedLibrary'
+import type { Template } from '../../../src/engine/models/skinnedTypes'
+import { disposeView } from '../../../src/engine/render/disposeView'
+import { cast, EVERYONE } from '../../helpers/cast'
+import { repoJson5 } from '../../helpers/content'
+import { skinsOf } from '../../helpers/necks'
+
+type Skinned = NonNullable<ModelDef['skinned']>
+const marks = new Map<string, MarkDef>(repoJson5<{ id: string }[]>('content/core/marks.json5').map((m) => [m.id, MarkDefSchema.parse(m)]))
+const get = (id: string) => marks.get(id)
+const faces = new Map<string, Skinned>()
+for (const pack of new Set(EVERYONE.map((id) => id.split(':')[0]!)))
+  for (const m of repoJson5<{ id: string; skinned?: unknown }[]>(`content/${pack}/models.json5`))
+    if (m.skinned) faces.set(m.id, ModelDefSchema.parse(m).skinned!)
+
+describe('a shape', () => {
+  it('knows how deep in it a point is: in a dot, a stroke that thins out and a patch', () => {
+    const { shape } = MarkDefSchema.parse({ id: 'a:b', color: '#000000', shape: [{ dot: [1, 0], r: [0.5, 0.5] }] })
+    expect(depthIn(shape, 1.2, 0)).toBeCloseTo(0.3)
+    expect(depthIn(shape, 2, 0)).toBeCloseTo(-0.5)
+    const line = MarkDefSchema.parse({ id: 'a:b', color: '#000000', shape: [{ line: [[0, 0], [1, 0]], wide: [0.2, 0] }] }).shape // prettier-ignore
+    expect([depthIn(line, 0, 0), depthIn(line, 0.5, 0), depthIn(line, 1, 0)].map((d) => +d.toFixed(3))).toEqual([0.2, 0.1, 0])
+    const area = MarkDefSchema.parse({ id: 'a:b', color: '#000000', shape: [{ area: [[0, 0], [1, 0], [1, 1], [0, 1]] }] }).shape // prettier-ignore
+    expect(depthIn(area, 0.5, 0.5)).toBeCloseTo(0.5)
+    expect(depthIn(area, 1.25, 0.5)).toBeCloseTo(-0.25)
+  })
+
+  it('is whole in its sheet: dark all round its edge, light inside', () => {
+    for (const mark of marks.values()) {
+      const { pixels } = tileOf(mark)
+      let [edge, most] = [0, 0]
+      pixels.forEach((v, i) => {
+        const [x, y] = [i % MARK_TILE, Math.floor(i / MARK_TILE)]
+        if (x === 0 || y === 0 || x === MARK_TILE - 1 || y === MARK_TILE - 1) edge = Math.max(edge, v)
+        most = Math.max(most, v)
+      })
+      expect(edge, mark.id).toBeLessThan(127)
+      expect(most, mark.id).toBeGreaterThan(130)
+    }
+  })
+})
+
+describe('marks on a face', () => {
+  const on = (def: Skinned, ...list: Array<{ id: string; color?: string; strength?: number }>) => marksOn(def, { marks: list }, get)
+
+  it('lie on the cheeks of everybody: beside the mouth, under the eyes', () => {
+    expect(faces.size).toBeGreaterThan(25)
+    for (const [id, def] of faces) {
+      const { eyes, mouth } = def
+      const [heart] = on(def, { id: 'core:heart' })
+      const [x, y] = heart!.at
+      expect(y, id).toBeLessThan(eyes!.left[1])
+      expect(x, id).toBeGreaterThan((mouth?.at[0] ?? 0) + (mouth?.wide ?? 0))
+      expect(y, id).toBeGreaterThan((mouth?.at[1] ?? -Infinity) - 0.05)
+    }
+  })
+
+  it('there is none of, too many of, or of a colour that is none, do no harm', () => {
+    const def = faces.get('player:boy')!
+    expect(on(def, { id: 'no:such' }, { id: 'core:heart', strength: 0 })).toEqual([])
+    const [own] = on(def, { id: 'core:heart' })
+    expect(on(def, { id: 'core:heart', color: 'url(x)', strength: NaN })[0]).toEqual(own)
+    expect(on(def, { id: 'core:heart', strength: 99 })[0]!.strength).toBe(1)
+    expect(on(def, ...Array.from({ length: 50 }, () => ({ id: 'core:heart' })))).toHaveLength(MOST_MARKS)
+    // (a model that does not say where its eyes are)
+    expect(on(ModelDefSchema.parse({ id: 'a:b', skinned: {} }).skinned!, { id: 'core:heart' })).toEqual([])
+  })
+
+  it('have the same name when they are the same, and another when colour or strength is another', () => {
+    const def = faces.get('player:boy')!
+    const key = (...of: Parameters<typeof on> extends [Skinned, ...infer R] ? R : never) => markKey(on(def, ...of))
+    expect(key()).toBe('')
+    expect(key({ id: 'core:heart' })).toBe(key({ id: 'core:heart' }))
+    expect(
+      new Set([key({ id: 'core:heart' }), key({ id: 'core:heart', color: '#00ff00' }), key({ id: 'core:heart', strength: 0.5 }), key({ id: 'core:star' })])
+        .size,
+    ).toBe(4)
+  })
+
+  it('of the colour of the skin take the dyed one, and nothing lies on hair or cloth', () => {
+    const def = faces.get('player:boy')!
+    const [plain, dyed] = [bareColors(def, []), bareColors(def, dyeRules(def, { s: '#503020' }))]
+    def.surfaces!.forEach(({ is }, i) => expect(plain[i] === null, is).toBe(is !== 'skin' && is !== 'fur'))
+    const skin = def.surfaces!.findIndex((s) => s.is === 'skin')
+    expect(dyed[skin]![0]).toBeLessThan(plain[skin]![0])
+  })
+
+  it('brows painted in the picture are covered when one has others; not on fur, and not where they are drawn', () => {
+    const face = { browThick: 1.5 }
+    expect(marksOn(faces.get('player:maggie')!, { face }, get)).toHaveLength(1)
+    expect(marksOn(faces.get('player:maggie')!, {}, get)).toHaveLength(0)
+    expect(marksOn(faces.get('villagers:gvozdik')!, { face }, get)).toHaveLength(0)
+  })
+})
+
+describe('whoever has marks', () => {
+  afterEach(() => void vi.unstubAllGlobals())
+  /** What a library is made of, for a test to put something of its own there. */
+  interface Inside {
+    marks: { get(id: string): MarkDef | undefined }
+    load(...of: unknown[]): Promise<Template>
+  }
+
+  it('shares the picture with those who have the same and gives it back; on another’s head they are on that one', { timeout: 60_000 }, async () => {
+    const { lib } = (await cast(['player:boy'], true))[0]!
+    // (its files have no pictures here: each skin gets one)
+    const inside = lib as unknown as Inside
+    inside.marks = { get }
+    const load = inside.load.bind(lib)
+    const asked: Array<Skinned | undefined> = []
+    inside.load = async (...of) => {
+      const t = await load(...of)
+      for (const [source, coat] of t.coats!) {
+        const map = ((source as MeshStandardMaterial).map = new Texture())
+        const { make } = coat
+        coat.make = (...by) => Object.assign(make(...by), { map })
+      }
+      const { face } = t
+      return Object.assign(t, { face: (as?: Skinned) => (asked.push(as), face!(as)) })
+    }
+    const made: Array<{ texture: Texture; ids: string[] }> = []
+    const gone: Texture[] = []
+    lib.dyer = {
+      ready: () => Promise.resolve(),
+      dye: (_geometry, _map, _def, _rules, own = []) => {
+        const texture = new Texture()
+        made.push({ texture, ids: own.map((m) => m.id) })
+        return { texture, dispose: () => void gone.push(texture) }
+      },
+    } as Dyer
+    const shown = async (id: string, look: SkinnedLook) => {
+      const view = lib.create(id, look)
+      await vi.waitFor(() => expect(view.children.length).toBe(1), 20_000)
+      return view
+    }
+    const pictures = (view: Object3D) => skinsOf(view).map((s) => (s.material as MeshStandardMaterial).map)
+    const look: SkinnedLook = { marks: [{ id: 'core:heart' }, { id: 'no:such' }] }
+    const [one, two] = [await shown('player:maggie', look), await shown('player:maggie', look)]
+    expect(made.map((m) => m.ids)).toEqual([['core:heart']])
+    expect([pictures(one), pictures(two)]).toEqual([[made[0]!.texture], [made[0]!.texture]])
+    const other = await shown('player:maggie', { marks: [{ id: 'core:heart', color: '#2080ff' }] })
+    expect(pictures(other)).toEqual([made[1]!.texture])
+    disposeView(one)
+    lib.tidy(9999)
+    expect(gone).toEqual([])
+    disposeView(two)
+    lib.tidy(9999)
+    expect(gone).toEqual([made[0]!.texture])
+    disposeView(other)
+
+    made.length = asked.length = 0
+    const mixed = await shown('player:boy', { ...look, head: 'player:maggie', face: { eyes: 1.1, lashes: 3, browTilt: 0.5 } })
+    const marked = made.find((m) => m.ids.includes('core:heart'))!
+    // (her painted brows are covered, for she has others now)
+    expect(marked.ids).toEqual(['brows', 'core:heart'])
+    const head = skinsOf(mixed).find((s) => s.name === 'head')!
+    expect((head.material as MeshStandardMaterial).map).toBe(marked.texture)
+    expect(made.filter((m) => m !== marked).flatMap((m) => m.ids)).toEqual([])
+    expect(asked.some((as) => as?.eyes?.lashes === 3 && as.eyes.brow.tilt === 0.5 && as.eyes.brow.color)).toBe(true)
+  })
+})
