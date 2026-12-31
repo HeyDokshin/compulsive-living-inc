@@ -62,6 +62,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `items` | items |
 | `models`, `rigs`, `prefabs` | models, characters made of parts, entity templates |
 | `drawings` | pictures on made things (signs, plates, dials) |
+| `marks` | what is drawn on characters' faces: a blush, freckles, a heart ([below](#faces-and-builds)) |
 | `blocks`, `textures`, `materials` | blocks and how they look |
 | `sounds`, `particles` | effects |
 | `decor:pieces`, `decor:patterns`, `decor:finishes` | furniture, rare patterns, finishes |
@@ -157,6 +158,18 @@ Every shape but `group` takes `tone`, and every one but `group` and `sheet` a pa
 A piece's light at night is `glow: { color, size, x, y, z, flicker }`; `x`, `y`, `z` say where in the thing it is (blocks from the middle of its foot, the front to `+z`; 0, 1, 0 by default).
 
 A piece of furniture (`decor:pieces`) can bring parts to life by itself with `moves: { lantern: { as: 'sway' } }`: `sway` swings in the wind (and hangs still indoors), `fire` licks like a flame, `hour` and `minute` are hands that follow the game's time (`shows`: the hour they are drawn at, `0` by default). Only the pieces nearest to the camera swing (`moving` in the settings of `decor`); clocks always go.
+
+#### Faces and builds
+
+Any character from a file can be built differently without a model of its own, by fields of the entity's `model`:
+
+- `build: { height, head, girth }`: how tall, how large a head, how stout (1: as in the file). Speed, jump and doors stay as they are.
+- `face: { eyes, lashes, browThick, browArch, browTilt, browColor }`: the size of the eyes the game draws, lashes to an eye (0…4), and the brows' thickness, arch, tilt (−1…1, above 0 frowns) and colour.
+- `marks: [{ id: 'core:heart', color: '#e2455c', strength: 0.9 }]`: what is drawn on its cheeks, eight at the most. The game has `core:blush`, `core:pale` (takes the blush out of the picture), `core:freckles`, `core:mole`, `core:heart`, `core:star`, `core:flower`, `core:stripes` and `core:whiskers`.
+
+Numbers are held within `render.characters.build` of the engine's settings (`F2`); a mark there is not, or a colour that is none, is left out.
+
+Your own mark is an entry of `marks` (`content/marks.json5`): `{ id: 'my_mod:bolt', on: 'cheek', color: '#f4bd3a', shape: [{ area: [[0, 0.3], [-0.15, 0], [0.1, 0]] }] }`. A shape is `{ dot: [x, y], r: [across, up], turn }`, `{ line: [[x, y], …], wide: [at its start, at its end] }` or `{ area: [[x, y], …], round }`. They are measured by the face: 1 is from its middle to an eye, 0, 0 is the middle of the cheek, `x` goes to the ear and `y` up; `at` moves all of it. `on: 'cheeks'` (the default) draws both, one turned round. `soft` is how far its edge fades, `strength` how much of it there is, and the colour `'skin'` is that of the skin or fur under it. The game finds the cheek by the eyes and the mouth; where it is wrong on a head of yours, say `skinned.eyes.cheek: [x, y]` in the file's units.
 
 #### Plants
 
