@@ -1,7 +1,7 @@
 /**
- * The left hand on the handle, too. The moves turn both arms by the same degrees on every body, so where the second hand
- * ends up beside a tool is chance: here the arm is bent (shoulder and elbow) until its fist is round the shaft at the
- * thing's own second grip (`SECOND`), and the hand turned along it.
+ * A hand brought to where it takes hold: the left one to the handle in the right (the moves turn both arms by the same
+ * degrees on every body, so where the second hand ends up beside a tool is chance), or either to something in the world.
+ * The arm is bent (shoulder and elbow) until its fist is round the shaft at that spot, and the hand turned along it.
  */
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import { reachFor } from './inertia'
@@ -41,7 +41,7 @@ const turn = new Quaternion()
 const size = new Vector3()
 const turnOf = (m: Matrix4, q: Quaternion) => m.decompose(nowhere, q, size)
 
-export class SecondHand {
+export class ArmReach {
   private readonly upper: Object3D | null
   private readonly fore: Object3D | null
   /** The middle of a handle in the closed fist (the file's units, the hand's axes). */
@@ -50,22 +50,44 @@ export class SecondHand {
   constructor(
     private readonly body: Object3D,
     private readonly hand: Object3D | undefined,
+    /** 1: the left arm (its elbow goes out to +x). */
+    private readonly side: 1 | -1,
     t: Template,
   ) {
     this.fore = hand?.parent ?? null
     this.upper = this.fore?.parent ?? null
-    this.handle = t.fists?.left?.handle.clone().divideScalar(t.scale) ?? null
+    this.handle = (side > 0 ? t.fists?.left : t.fists?.right)?.handle.clone().divideScalar(t.scale) ?? null
   }
 
-  /** Bring the hand to a grip (`at` in the right one's `socket`) by `share` of the way. Returns how well it gets there (0: too far for this arm). */
+  /** Is this one of the arm's own bones, shoulder to hand? */
+  has(bone: Object3D): boolean {
+    return bone === this.upper || bone === this.fore || bone === this.hand
+  }
+
+  /** How far the middle of the fist is from a spot in the world now (blocks); Infinity for a hand nobody could measure. */
+  gap(at: Vector3): number {
+    const { hand, handle } = this
+    if (!hand || !handle) return Infinity
+    hand.updateWorldMatrix(true, false)
+    return from.copy(handle).applyMatrix4(hand.matrixWorld).distanceTo(at)
+  }
+
+  /** Bring the hand to a grip (`at` in the other one's `socket`): see `to`. */
   reach(socket: Object3D, at: Matrix4, share: number): number {
+    socket.updateWorldMatrix(true, false)
+    grip.multiplyMatrices(socket.matrixWorld, at)
+    return this.to(spot.setFromMatrixPosition(grip), shaft.setFromMatrixColumn(grip, 1).normalize(), share, false)
+  }
+
+  /**
+   * Bring the hand to a `spot` in the world by `share` of the way, the `shaft` (a unit) running through it to the side of
+   * the thumb. Returns how well it gets there (0: too far for this arm). `exact`: the arm once more after the hand has its
+   * turn (a second hand does without: its move brings it close).
+   */
+  to(spot: Vector3, shaft: Vector3, share: number, exact = true): number {
     const { body, upper, fore, hand, handle } = this
     if (!upper?.parent || !fore || !hand || !handle) return 0
-    socket.updateWorldMatrix(true, false)
     hand.updateWorldMatrix(true, false)
-    grip.multiplyMatrices(socket.matrixWorld, at)
-    spot.setFromMatrixPosition(grip)
-    shaft.setFromMatrixColumn(grip, 1).normalize()
     shoulder.setFromMatrixPosition(upper.matrixWorld)
     elbow.setFromMatrixPosition(fore.matrixWorld)
     wrist.setFromMatrixPosition(hand.matrixWorld)
@@ -83,15 +105,14 @@ export class SecondHand {
     let far = 0
     // (the hand turns with the arm, and where the wrist goes depends on how it is turned: twice is near enough)
     for (let i = 0; i < 2; i++) {
-      this.alongShaft()
-      from.copy(handle).multiplyScalar(scale).applyQuaternion(qHand)
-      aim.subVectors(spot, from).sub(shoulder)
-      far = aim.length()
-      if (far < 1e-5) return 0
-      this.bend(a, b, far, (a + b) * (SOFT[0] + SOFT[1] * (1 - share)))
+      this.along(shaft)
+      far = this.bend(spot, scale, a, b, share)
+      if (far === 0) return 0
       qHand.multiplyQuaternions(qFore, wasHand)
     }
-    this.alongShaft()
+    this.along(shaft)
+    if (exact) far = this.bend(spot, scale, a, b, share)
+    if (far === 0) return 0
     upper.quaternion.copy(wasUpper).slerp(turn.copy(qParent).invert().multiply(qUpper), share)
     fore.quaternion.copy(wasFore).slerp(turn.copy(qUpper).invert().multiply(qFore), share)
     hand.quaternion.copy(wasHand).slerp(turn.copy(qFore).invert().multiply(qHand), share)
@@ -99,18 +120,26 @@ export class SecondHand {
   }
 
   /** The hand turned the short way until a handle in its fist (its z) lies along the shaft. */
-  private alongShaft(): void {
+  private along(shaft: Vector3): void {
     from.set(0, 0, 1).applyQuaternion(qHand)
     qHand.premultiply(turn.setFromUnitVectors(from, shaft))
   }
 
-  /** Shoulder and elbow bent so that the wrist is at `aim` from the shoulder; the elbow keeps to the side it bends to. */
-  private bend(a: number, b: number, far: number, soft: number): void {
+  /**
+   * Shoulder and elbow bent so that the fist, turned as it is, comes to `spot`; the elbow keeps to the side it bends to.
+   * Returns how far from the shoulder the wrist should be (0: in it, there is no way to bend).
+   */
+  private bend(spot: Vector3, scale: number, a: number, b: number, share: number): number {
+    from.copy(this.handle!).multiplyScalar(scale).applyQuaternion(qHand)
+    aim.subVectors(spot, from).sub(shoulder)
+    const far = aim.length()
+    if (far < 1e-5) return 0
+    const soft = (a + b) * (SOFT[0] + SOFT[1] * (1 - share))
     aim.divideScalar(far)
     from.subVectors(wrist, shoulder).normalize()
     side.subVectors(elbow, shoulder)
     side.addScaledVector(from, -side.dot(from))
-    side.addScaledVector(to.set(0.6, -0.8, 0).applyQuaternion(qBody), (a + b) * ELBOW)
+    side.addScaledVector(to.set(0.6 * this.side, -0.8, 0).applyQuaternion(qBody), (a + b) * ELBOW)
     side.applyQuaternion(turn.setFromUnitVectors(from, aim))
     side.addScaledVector(aim, -side.dot(aim)).normalize()
     const long = Math.max(Math.abs(a - b) + 1e-4, reachFor(far, (a + b) * STRAIGHT, soft))
@@ -128,5 +157,6 @@ export class SecondHand {
     // (as they are now, for the second time)
     elbow.copy(to).multiplyScalar(a).add(shoulder)
     wrist.copy(side).multiplyScalar(b).add(elbow)
+    return far
   }
 }

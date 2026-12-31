@@ -10,7 +10,7 @@ import { Hands } from './hands'
 import { rootBone } from './skinnedTemplate'
 import { SoftMotion } from './softMotion'
 import { hangingOf, type Hanging } from './softParts'
-import { LAYS, type Blending, type Lay, type SkinnedAnim, type Template } from './skinnedTypes'
+import { LAYS, type Blending, type HandSpot, type Lay, type SkinnedAnim, type Template } from './skinnedTypes'
 
 /** The legs go at most this many times faster than their clip. */
 const MOST_HASTE = 3.6
@@ -34,6 +34,8 @@ const BOTH_HANDS: ReadonlySet<string> = new Set(['chop', 'dig'])
 const HOLDING_ON: ReadonlySet<string> = new Set(['rowing', 'climb'])
 /** Moves of one who stands about with something in the hand: the hand goes on holding it (what lies on the palm would fall). */
 const STILL_HOLDING: ReadonlySet<string> = new Set(['peer', 'roll', 'rock'])
+/** …and those that leave the hands on what they are on in the world. */
+const HANDS_STAY: ReadonlySet<string> = new Set([...STILL_HOLDING, 'nod'])
 
 /** An overlay on one character's bone. */
 interface Laid {
@@ -107,6 +109,11 @@ export class Anim implements SkinnedAnim {
   private readonly laid: Partial<Record<Lay, Laid[]>> = {}
   private grabs = false
   private grabbing = 0
+  /** The arms' part of `grab`, left and right: one hand may be on something without the other. */
+  private readonly armsUp: [Laid[], Laid[]] = [[], []]
+  /** What the hands are on in the world (left, right), and how far off they are. */
+  private readonly spots: [HandSpot | null, HandSpot | null] = [null, null]
+  readonly handGap: [number, number] = [Infinity, Infinity]
   private pulls = false
   /** …or it just walks backwards. */
   private walksBack = false
@@ -147,7 +154,7 @@ export class Anim implements SkinnedAnim {
   /** Everyone stands in a moment and at a pace of their own. */
   private readonly idleFrom = Math.random()
   private readonly idlePace = 0.9 + Math.random() * 0.2
-  private hands: Hands | null = null
+  private fists: Hands | null = null
   /** Time put by in a frame that was left out. */
   private saved = 0
   private own: readonly Material[] = []
@@ -174,7 +181,10 @@ export class Anim implements SkinnedAnim {
       if ((o as Bone).isBone && !hanging.some((h) => h.object === o)) this.posed.push({ bone: o, bare: o.quaternion.clone(), off: new Quaternion() })
     })
     this.soft = hanging.length ? new SoftMotion(body, hanging) : null
-    this.hands = new Hands(body, t)
+    const fists = (this.fists = new Hands(body, t))
+    const grab = this.laid.grab ?? []
+    for (const side of [0, 1] as const) this.armsUp[side] = grab.filter((l) => fists.ofArm(side, l.bone))
+    this.laid.grab = grab.filter((l) => !fists.ofArm(0, l.bone) && !fists.ofArm(1, l.bone))
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
   }
 
@@ -199,7 +209,7 @@ export class Anim implements SkinnedAnim {
     this.posed.length = 0
     this.hips = null
     this.soft = null
-    this.hands = null
+    this.fists = null
   }
 
   private clip(name: string): AnimationClip | undefined {
@@ -265,6 +275,11 @@ export class Anim implements SkinnedAnim {
     this.pulls = on && back
   }
 
+  hands(left: HandSpot | null, right: HandSpot | null): void {
+    this.spots[0] = left
+    this.spots[1] = right
+  }
+
   once(name: string, rate = 1): boolean {
     const tr = this.track(name, this.shots)
     if (!tr) return false
@@ -300,7 +315,7 @@ export class Anim implements SkinnedAnim {
   }
 
   get holding(): boolean {
-    return !!this.hands?.holding
+    return !!this.fists?.holding
   }
 
   update(passed: number, ground?: FootGround, far = false): void {
@@ -360,12 +375,14 @@ export class Anim implements SkinnedAnim {
     // the one-shot leaves in time to be gone as its clip ends
     let over = 0
     let lets = 0
+    let away = 0
     for (const tr of this.shots) {
       const a = tr.action
       if (a.getClip().duration - a.time <= this.blending.blend * a.timeScale) tr.target = 0
       tr.weight = approach(tr.weight, tr.target, slide)
       over += smooth(tr.weight)
       if (!STILL_HOLDING.has(a.getClip().name)) lets += smooth(tr.weight)
+      if (!HANDS_STAY.has(a.getClip().name)) away += smooth(tr.weight)
     }
     const cover = Math.min(1, over)
     for (const tr of this.loops) put(tr.action, sum > 0 ? (smooth(tr.weight) / sum) * (1 - cover) : 0)
@@ -375,9 +392,16 @@ export class Anim implements SkinnedAnim {
     for (const tr of this.shots) tr.action.paused = this.stopped > 0 && tr === this.shot
     this.pose(mixer, dt)
     this.started = true
-    this.hands?.update(slide, 1 - Math.min(1, lets), this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
+    this.fists?.place(this.spots, slide, Math.min(1, away))
+    this.fists?.update(slide, 1 - Math.min(1, lets), this.playing(BOTH_HANDS), this.grabs || this.playing(HOLDING_ON))
     this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
-    if (this.grabbing > 0) this.over('grab', smooth(this.grabbing) * (1 - cover))
+    // (hands on something in the world: leaning to it the same way)
+    const grab = smooth(this.grabbing) * (1 - cover)
+    const onL = Math.max(grab, this.fists?.onSpot(0) ?? 0)
+    const onR = Math.max(grab, this.fists?.onSpot(1) ?? 0)
+    this.over('grab', Math.max(onL, onR))
+    if (onL > 0) layOver(this.armsUp[0], onL)
+    if (onR > 0) layOver(this.armsUp[1], onR)
     const b = this.blending
     const { idle, walk, run } = this.mix
     this.freed = fresh ? (this.named ? 0 : 1) : approach(this.freed, this.named ? 0 : 1, slide)
@@ -417,7 +441,7 @@ export class Anim implements SkinnedAnim {
     }
     // (the hips are down already: the lean is of what is above them)
     this.over('pitch', (life.push * b.lean + (this.feet?.slope ?? 0) * (2 - idle) * b.lean) / 10)
-    this.hands?.reach()
+    this.fists?.reach(this.handGap)
     this.soft?.update(dt, b.soft)
   }
 

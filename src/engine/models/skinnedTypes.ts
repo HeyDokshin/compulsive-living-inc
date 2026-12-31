@@ -9,6 +9,16 @@ import type { Hanging } from './softParts'
 import type { FurLayers } from './skinFur'
 import type { EyePose, SkinFace } from '../render/skinFace'
 
+/** Where a hand takes hold in the world, and which way the handle runs there, to the side of the thumb (a unit). Read every frame: change it in place. */
+export interface HandSpot {
+  x: number
+  y: number
+  z: number
+  dx: number
+  dy: number
+  dz: number
+}
+
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
 export interface SkinnedAnim {
   /** Roles and clip names this character can play. */
@@ -41,6 +51,13 @@ export interface SkinnedAnim {
   head(turn: number | null, up?: number): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
+  /**
+   * The hands on something in the world, whatever else plays: they come to it, stay on it and leave it (null) smoothly.
+   * A move that needs the hands takes them off for as long as it lasts; a nod or a look about does not.
+   */
+  hands(left: HandSpot | null, right: HandSpot | null): void
+  /** How far each palm is from its spot now (blocks); Infinity without one. */
+  readonly handGap: readonly [left: number, right: number]
   /** What the hands hit gives back: the move stands still for `hold` seconds and the arms shake about `degrees`, calming down. */
   jar(degrees: number, hold: number): void
   /** The soles slide along with the body instead of standing where they stepped (a skid, ice). */
