@@ -37,8 +37,8 @@ const FUR = ['s', 'h']
 const LOOK: Record<LookAspect, (s: Skinned) => boolean> = {
   scarf: (s) => !!s.attachment?.some((a) => a.slot === 'wrap'),
   dyes: (s) => {
-    const letters = new Set((s.surfaces ?? []).flatMap((q) => q.dye ?? []))
-    return FUR.some((l) => letters.has(l)) && ['t', 'u', 'p', 'a', 'o'].filter((l) => letters.has(l as never)).length >= 2
+    const letters = new Set<string>((s.surfaces ?? []).flatMap((q) => q.dye ?? []))
+    return FUR.some((l) => letters.has(l)) && ['t', 'u', 'p', 'a', 'o'].filter((l) => letters.has(l)).length >= 2
   },
 }
 
