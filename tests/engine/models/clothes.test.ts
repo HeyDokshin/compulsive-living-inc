@@ -5,8 +5,8 @@ import { cast, type Actor } from '../../helpers/cast'
 
 /** Pip from both her files: stiff boots up to 0.18, a white stripe right under the sleeves (the numbers are those of her files). */
 let pips: [string, Actor][] = []
-/** Myata from hers: an apron over both legs, its hem 0.32–0.36 high. */
-let myatas: [string, Actor][] = []
+/** Myata and Koritsa from theirs: an apron over both legs, its hem 0.32–0.36 high. */
+let aprons: [string, Actor][] = []
 /** Plyos from his: a hood on his back, right behind sleeves that are 0.11 thick to every side of 0.9. */
 let plyoses: [string, Actor][] = []
 beforeAll(async () => {
@@ -15,7 +15,7 @@ beforeAll(async () => {
     ['light', (await cast([id], true))[0]!],
   ]
   pips = await both('events:pip')
-  myatas = await both('events:myata')
+  aprons = [...(await both('events:myata')), ...(await both('events:koritsa'))]
   plyoses = await both('events:plyos')
 }, 60_000)
 afterAll(() => void vi.unstubAllGlobals())
@@ -106,7 +106,7 @@ describe('an apron over both legs', () => {
   const HEM: Record<string, number> = { full: 0.03, light: 0.06 }
 
   it('its hem goes from one leg to the other in a curve, not in a step', () => {
-    for (const [file, a] of myatas) {
+    for (const [file, a] of aprons) {
       const longer = pulled(a, ({ x, y, z }) => Math.abs(x) < 0.25 && y > 0.31 && y < 0.37 && z > 0.17)
       for (const [pace, ground] of [
         [1, 2.4],
@@ -119,7 +119,7 @@ describe('an apron over both legs', () => {
           a.play(0.05)
           most = Math.max(most, longer())
         }
-        expect(most, `${file} at ${pace}`).toBeLessThan(HEM[file]!)
+        expect(most, `${a.id}, ${file} at ${pace}`).toBeLessThan(HEM[file]!)
       }
     }
   })
