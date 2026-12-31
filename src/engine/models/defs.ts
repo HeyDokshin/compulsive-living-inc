@@ -337,8 +337,8 @@ export const ModelDefSchema = z.looseObject({
            * The brows: how far their middle is over that of the eye, half the height of what moves with them; with a
            * `color` the game draws them (for a picture without any): so many times as `thick` and as round (`arch`) as
            * others, their inner ends down by `tilt` (−1…1, up: less than 0). For one with brows of its own (`model.face`)
-           * those of a picture are covered with its skin, in fur with what is round them there (`under`, dyed with it); who
-           * has neither has no others, unless `own` says so.
+           * those of a picture are covered with what is round them there (`under`, dyed with it; only flat ones: a brow modelled
+           * on the face would be a bump); who has neither has no others, unless `own` says so (there is nothing in the picture).
            */
           brow: z
             .object({

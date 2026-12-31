@@ -68,11 +68,11 @@ describe('eyes and brows of one’s own', () => {
   })
 
   it('go no further than the limits, and nonsense is left out', () => {
-    const wild = ownFace(def({ drawn: true }), { eyes: 50, lashes: 99, browThick: 50, browArch: -9, browTilt: 9 }, LIMITS, '#604020').eyes!
+    const wild = ownFace(def({ drawn: true, brow: { own: true } }), { eyes: 50, lashes: 99, browThick: 50, browArch: -9, browTilt: 9 }, LIMITS, '#604020').eyes!
     expect(wild.size[0]).toBeCloseTo(0.04 * LIMITS.eyes.most)
     expect(wild.lashes).toBe(4)
     expect(wild.brow).toMatchObject({ thick: LIMITS.browThick.most, arch: LIMITS.browArch.least, tilt: LIMITS.browTilt.most, color: '#604020' })
-    const own = def({ drawn: true })
+    const own = def({ drawn: true, brow: { own: true } })
     expect(ownFace(own, { eyes: 'big', lashes: NaN, browColor: 'red', browThick: true } as never, LIMITS, '#604020')).toEqual(own)
   })
 

@@ -87,7 +87,7 @@ export interface FaceAllows {
 export function faceAllows({ eyes, surfaces }: Skinned): FaceAllows {
   if (!eyes) return { eyes: false, lashes: false, brows: false, marks: false, pale: false }
   const bare = !surfaces?.some((s) => s.is === 'fur')
-  const { color, under, own = !!color || !!under || bare } = eyes.brow
+  const { color, under, own = !!color || !!under } = eyes.brow
   return { eyes: eyes.drawn, lashes: true, brows: own, marks: true, pale: eyes.pale ?? bare }
 }
 

@@ -106,21 +106,20 @@ function layMarks(def: Skinned, list: readonly MarkSpec[], get: (id: string) => 
   })
 }
 
-/** So far the brow of a picture is covered: shares of the eye's width (in fur they are longer, and nothing is near) and of `brow.high`, and its edge (the file's units). */
-const COVERED = { wide: 1.65, wideInFur: 2.2, high: 0.72, soft: 0.02 } as const
+/** So far the brow of a picture is covered: shares of the eye's width and of `brow.high`, and its edge (the file's units). */
+const COVERED = { wide: 2.2, high: 0.72, soft: 0.02 } as const
 const PATCH: Pick<MarkDef, 'shape' | 'soft'> = { shape: [{ dot: [0, 0], r: [1, 1], turn: 0 }], soft: 0.35 }
 
-/** The skin, or the fur round them, over the brows of a picture, for one who has brows of their own (`ownBrows`): they are not to have both. */
+/** What is round them over the brows of a picture, for one who has brows of their own (`ownBrows`): they are not to have both. */
 function coverBrows(def: Skinned, rules: readonly DyeRule[]): LaidMark[] {
   const { eyes } = def
   const face = faceOf(def)
-  if (!eyes || !face || eyes.brow.color) return []
-  const { under } = eyes.brow
-  if (!under && def.surfaces?.some((s) => s.is === 'fur')) return []
+  const under = eyes?.brow.under
+  if (!eyes || !face || !under) return []
   const at = [eyes.left[0], (eyes.left[1] + eyes.right[1]) / 2 + eyes.brow.over] as const
   const tile = tileOf(PATCH)
-  const half = [eyes.size[0] * (under ? COVERED.wideInFur : COVERED.wide) * tile.half[0], eyes.brow.high * COVERED.high * tile.half[1]] as const
-  const color = under ? dyeSpot(def, rules, rgbOf(under), ...at, eyes.front) : 'skin'
+  const half = [eyes.size[0] * COVERED.wide * tile.half[0], eyes.brow.high * COVERED.high * tile.half[1]] as const
+  const color = dyeSpot(def, rules, rgbOf(under), ...at, eyes.front)
   return [{ id: 'brows', tile: tile.pixels, reach: COVERED.soft, at, half, about: face.middle, soft: COVERED.soft, color, strength: 1 }]
 }
 

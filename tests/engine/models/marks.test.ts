@@ -109,12 +109,11 @@ describe('marks on a face', () => {
     expect(dyed[skin]![0]).toBeLessThan(plain[skin]![0])
   })
 
-  it('brows painted in the picture are covered when one has others, in fur by what is round them as it is dyed; not where the game draws them', () => {
+  it('brows painted in the picture are covered when one has others by what is round them as it is dyed; not where the game draws them', () => {
     const face = { browThick: 1.5 }
-    expect(marksOn(faces.get('player:maggie')!, { face }, get)).toMatchObject([{ id: 'brows', color: 'skin' }])
-    expect(marksOn(faces.get('player:maggie')!, {}, get)).toHaveLength(0)
     expect(marksOn(faces.get('player:boy')!, { face }, get)).toHaveLength(0)
     const otter = faces.get('villagers:ponchik')!
+    expect(marksOn(otter, {}, get)).toHaveLength(0)
     const [own] = marksOn(otter, { face }, get)
     const [dyed] = marksOn(otter, { face }, get, dyeRules(otter, { s: '#303a60' }))
     expect(own!.color).toEqual(rgbOf(otter.eyes!.brow.under!))
@@ -123,13 +122,15 @@ describe('marks on a face', () => {
 
   it('what covers the brows takes the place of none of the marks one may have', () => {
     const all = Array.from({ length: 50 }, () => ({ id: 'core:heart' }))
-    const laid = marksOn(faces.get('player:maggie')!, { marks: all, face: { browTilt: 0.5 } }, get).map((m) => m.id)
+    const laid = marksOn(faces.get('villagers:ponchik')!, { marks: all, face: { browTilt: 0.5 } }, get).map((m) => m.id)
     expect(laid).toEqual(['brows', ...Array.from({ length: MOST_MARKS }, () => 'core:heart')])
     expect(laid.length).toBeLessThanOrEqual(MOST_LAID)
   })
 
   it('a model says what of its face can be another, and nobody gets a second pair of brows or a patch for skin', () => {
-    expect(faceAllows(faces.get('player:maggie')!)).toEqual({ eyes: true, lashes: true, brows: true, marks: true, pale: true })
+    expect(faceAllows(faces.get('player:boy')!)).toEqual({ eyes: true, lashes: true, brows: true, marks: true, pale: true })
+    // (hers and those of the other three stand out of the face: covered they would be bumps)
+    for (const id of ['maggie', 'sailor', 'professor', 'curly']) expect(faceAllows(faces.get(`player:${id}`)!).brows, id).toBe(false)
     const badger = faces.get('villagers:bublik')!
     expect(faceAllows(badger)).toMatchObject({ brows: false, pale: false })
     // (in fur, but with nothing painted there)
@@ -156,7 +157,7 @@ describe('whoever has marks', () => {
   }
 
   it('shares the picture with those who have the same and gives it back; on another’s head they are on that one', { timeout: 60_000 }, async () => {
-    const { lib } = (await cast(['player:boy'], true))[0]!
+    const { lib } = (await cast(['player:sailor'], true))[0]!
     // (its files have no pictures here: each skin gets one)
     const inside = lib as unknown as Inside
     inside.marks = { get }
@@ -203,10 +204,9 @@ describe('whoever has marks', () => {
     disposeView(other)
 
     made.length = asked.length = 0
-    const mixed = await shown('player:boy', { ...look, head: 'player:maggie', face: { eyes: 1.1, lashes: 3, browTilt: 0.5 } })
+    const mixed = await shown('player:maggie', { ...look, head: 'player:boy', face: { eyes: 1.1, lashes: 3, browTilt: 0.5 } })
     const marked = made.find((m) => m.ids.includes('core:heart'))!
-    // (her painted brows are covered, for she has others now)
-    expect(marked.ids).toEqual(['brows', 'core:heart'])
+    expect(marked.ids).toEqual(['core:heart'])
     const head = skinsOf(mixed).find((s) => s.name === 'head')!
     expect((head.material as MeshStandardMaterial).map).toBe(marked.texture)
     expect(made.filter((m) => m !== marked).flatMap((m) => m.ids)).toEqual([])
