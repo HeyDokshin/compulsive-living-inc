@@ -107,7 +107,7 @@ export function shotFor(i: ShotInput): Shot {
   const cx = Math.sin(yaw)
   const cz = Math.cos(yaw)
   const toward = Math.max((i.px - out.x) * cx + (i.pz - out.z) * cz, (i.nx - out.x) * cx + (i.nz - out.z) * cz)
-  if (i.rise) out.y -= (toward + FACE) * (Math.tan(out.pitch / DEG) - Math.tan((out.pitch - i.rise) / DEG))
+  if (i.rise) out.y -= (toward + FACE) * Math.tan(out.pitch / DEG) - FACE * Math.tan((out.pitch - i.rise) / DEG)
   const half = (i.lens.half / out.zoom) * Math.cos(out.pitch / DEG)
   const ground = (half - (out.y - down)) / (Math.sin(out.pitch / DEG) + i.lens.spread * Math.cos(out.pitch / DEG))
   out.clip = Math.max(ground + GROUND, toward + c.clipMargin)

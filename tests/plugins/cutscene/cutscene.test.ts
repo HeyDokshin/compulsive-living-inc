@@ -8,7 +8,7 @@ const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45,
 /** Unit vector from the shot's focus to the camera. */
 const camDir = (yaw: number) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)] as const
 
-const ways = { sides: [0, 15, -15, 30, -30], aside: 0.8, climb: 1, steeper: 0.4 }
+const ways = { sides: [0, 15, -15, 30, -30], aside: 0.8, steeper: 1.2 }
 
 describe('conversation close-up', () => {
   it('looks midway between the two, at the height it is told', () => {

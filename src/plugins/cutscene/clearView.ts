@@ -2,13 +2,19 @@
 import type { Entity, PluginApi } from '@sdk'
 import { angleDiff, type Shot, type ShotInput } from './shot'
 
-/** Seen from here, a head is about so wide to each side (blocks), and the breast is so far under the eyes. */
+/** Seen from here, a head is about so wide to each side (blocks), its face is so far before the middle of it, and the mouth and the breast are so far under the eyes. */
 const ACROSS = 0.38
+const AHEAD = 0.28
+const MOUTH = 0.17
 const BREAST = 0.55
+/** The board on a counter stands so much over its cell (blocks). */
+const BOARD = 0.08
 /** The way to the camera is walked in such steps (blocks), from in front of the face; so far out things still loom in the picture. */
-const STEP = 0.25
-const FROM = 0.45
+const STEP = 0.125
+const FROM = 0.375
 const REACH = 7
+/** What hides a face over this long a way (blocks) counts for one. */
+const WHOLE = 0.25
 /** What stands beyond the cut is not in the picture, but the camera looks out of it: it counts for so little… */
 const BEYOND = 0.12
 /** …and something that goes from before the two (a tree, a passer-by) for so much of what stays. */
@@ -18,6 +24,8 @@ const THINS = 0.5
  * so it hides no face, but its stump is in the picture: it counts for so much of a whole one. */
 const WALL = 2.5
 const STUMP = 0.08
+/** What lies on a counter takes about this much of it. */
+const THINGS = 0.4
 /** Someone else is about so far round their middle, and so tall (blocks). */
 const AROUND = 0.45
 const TALL = 1.6
@@ -64,20 +72,22 @@ export function clearView(api: PluginApi, eyes: () => number) {
     for (let ray = 0; ray < 6; ray++) {
       const f = ray < 3 ? a : b
       const side = ((ray % 3) - 1) * ACROSS
+      // (the mouth is in the middle)
+      const chin = (side ? 0 : MOUTH) + BOARD
       const fx = f.x + Math.cos(yaw) * side
       const fz = f.z - Math.sin(yaw) * side
       // (where the cut is on the way from this face)
       const cut = s.clip - ((f.x - s.x) * Math.sin(yaw) + (f.z - s.z) * Math.cos(yaw))
       for (let d = FROM; d < REACH; d += STEP) {
         const x = Math.floor(fx + ux * d)
-        const y = f.y + eyes() + uy * d
+        const y = f.y + eyes() + uy * (d - AHEAD)
         const z = Math.floor(fz + uz * d)
         const wall = indoors && api.world.isSolid(x, Math.floor(f.y + WALL), z)
-        const solid = wall || api.world.isSolid(x, Math.floor(y), z)
+        const solid = wall || api.world.isSolid(x, Math.floor(y - chin), z)
         // (over a counter: the lower it goes, the more what lies there is in the way)
-        const low = !solid && api.world.isSolid(x, Math.floor(y - BREAST), z) ? ((Math.floor(y) - (y - BREAST)) / BREAST) ** 2 : 0
+        const low = !solid && api.world.isSolid(x, Math.floor(y - BREAST), z) ? ((Math.floor(y) - (y - BREAST)) / BREAST) ** 2 * THINGS : 0
         if (!solid && !low && !stands(x, y, z) && !someone(fx + ux * d, y, fz + uz * d, a, b)) continue
-        score += (wall ? STUMP : solid ? 1 : low || THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1)
+        score += (wall ? STUMP : solid ? 1 : low || THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1) * (STEP / WHOLE)
       }
     }
     return score
@@ -90,8 +100,7 @@ export interface Ways {
   readonly sides: readonly number[]
   /** So much must be in the way before it goes to the far side or this far round (45°)… */
   readonly aside: number
-  /** …or up at all, and for every 10° of it. */
-  readonly climb: number
+  /** …or up (10°). */
   readonly steeper: number
 }
 
@@ -104,7 +113,7 @@ export const fromBehind = (yaw: number, front: number, most: number): number => 
  */
 export function clearest(
   input: ShotInput,
-  { sides, aside, climb, steeper }: Ways,
+  { sides, aside, steeper }: Ways,
   rises: readonly number[],
   shot: (i: ShotInput) => Shot,
   hidden: (s: Shot) => number,
@@ -117,7 +126,7 @@ export function clearest(
         input.flip = far
         input.turn = degrees
         input.rise = rise
-        const cost = hidden(shot(input)) + (Math.abs(degrees) / 45 + Number(far)) * aside + (rise && climb + (rise / 10) * steeper)
+        const cost = hidden(shot(input)) + (Math.abs(degrees) / 45 + Number(far)) * aside + (rise / 10) * steeper
         if (cost < least) [least, flip, turn, up] = [cost, far, degrees, rise]
       }
   input.flip = flip

@@ -118,9 +118,8 @@ const Config = z.object({
   aside: z.number().min(0).max(20).default(0.8).meta({ step: 0.1 }),
   /** In a room it may also look down more steeply, over what stands on a counter or a shelf on either side (degrees more)… */
   rises: z.array(z.number().min(0).max(60)).default([0, 8, 16, 24]),
-  /** …and how much must be in the way before it goes up at all, and for every 10° of it. */
-  climb: z.number().min(0).max(20).default(1).meta({ step: 0.1 }),
-  steeper: z.number().min(0).max(20).default(0.4).meta({ step: 0.1 }),
+  /** …and how much must be in the way before it goes up by 10°. */
+  steeper: z.number().min(0).max(20).default(1.2).meta({ step: 0.1 }),
   /** Whoever stays behind a desk or a bench is seen from no further round than this (degrees from where the desk looks). */
   front: z.number().min(0).max(180).default(75).meta({ step: 1 }),
   /** How quickly the shot goes over to someone else who joins (1/s). */

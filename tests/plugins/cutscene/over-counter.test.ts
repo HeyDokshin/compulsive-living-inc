@@ -6,7 +6,7 @@ import type { PluginApi } from '../../../src/sdk'
 
 const cfg = { zoom: 8.4, fit: 1.8, pitch: 12, focus: 0.72, aspect: 1.3, raise: 0.45, raiseLow: 0.24, steep: 0.45, clipMargin: 0.7 }
 const lens = { half: 12, spread: Math.tan((11 * Math.PI) / 180) }
-const ways = { sides: [0, 15, -15, 30, -30], aside: 0.8, climb: 1, steeper: 0.4 }
+const ways = { sides: [0, 15, -15, 30, -30], aside: 0.8, steeper: 1.2 }
 const RISES = [0, 8, 16, 24]
 const FRONT = 75
 const FLOOR = 8
@@ -29,7 +29,7 @@ const filmed = (counter: (x: number, z: number) => boolean, hero: Spot, keeper: 
     const toward = (p.x - shot.x) * Math.sin(yaw) + (p.z - shot.z) * Math.cos(yaw)
     return ((FLOOR + EYES - shot.y) * Math.cos(pitch) - toward * Math.sin(pitch)) / (lens.half / shot.zoom)
   }
-  return { ...input, shot, lowest: Math.min(high(a), high(b)) }
+  return { ...input, shot, lowest: Math.min(high(a), high(b)), hidden: hidden(shot), square: hidden(shotFor({ ...input, rise: 0, turn: 0 })) }
 }
 const row =
   (...zs: number[]) =>
@@ -46,6 +46,7 @@ describe('a talk in the aisle between counters', () => {
     ] as const) {
       const between = filmed(row(3, 5, 6), [hero, 4.5], [keeper, 4.5])
       expect(between.rise).toBeGreaterThanOrEqual(16)
+      expect(between.hidden).toBeLessThan(between.square / 5)
       expect(between.lowest).toBeGreaterThan(level.lowest - 0.03)
     }
   })
