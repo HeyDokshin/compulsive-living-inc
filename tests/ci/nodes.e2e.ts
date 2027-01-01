@@ -116,10 +116,10 @@ const LOOKS: Record<string, Look> = {
 for (const [name, look] of Object.entries(LOOKS)) if (look.trees) LOOKS[`${name} (no shadows on them)`] = { ...look, unshaded: true }
 
 /**
- * How far apart the two may be (of 255) and what share of the numbers further than 8 apart. Shadows are worked out with other
- * roundings, so at their edges a pixel here and there falls on the other side; the edges of single leaves are many. All else is the same.
+ * How far apart the two may be (of 255) and what share of the numbers further than 8 apart. Hard shadows three smooths itself,
+ * in each of the two its own way; our soft ones are the same, and so is all else.
  */
-const APART = { shaded: [0.1, 0.002], leaves: [0.11, 0.004], unshaded: [0.002, 0.0001] } as const
+const APART = { hard: [0.1, 0.002], same: [0.002, 0.0001] } as const
 
 let code = ''
 test.beforeAll(async () => {
@@ -143,7 +143,7 @@ for (const [name, look] of Object.entries(LOOKS))
       await test.info().attach(['glsl', 'nodes'][i]!, { body: Buffer.from(picture.split(',')[1]!, 'base64'), contentType: 'image/png' })
     expect(said).toEqual([])
     expect(colours).toBeGreaterThan(look.kind === 'basic' ? 2 : 100)
-    const [mostMean, mostFar] = APART[look.unshaded ? 'unshaded' : look.trees?.near ? 'leaves' : 'shaded']
+    const [mostMean, mostFar] = APART[look.unshaded || look.soft ? 'same' : 'hard']
     expect(mean).toBeLessThan(mostMean)
     expect(far).toBeLessThan(mostFar)
   })

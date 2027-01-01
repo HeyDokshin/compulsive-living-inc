@@ -1,4 +1,4 @@
-import { Data3DTexture, Texture } from 'three'
+import { Data3DTexture, DataArrayTexture, Texture } from 'three'
 import { Texture3DNode, TextureNode, type Node, type NodeBuilder } from 'three/webgpu'
 
 /**
@@ -22,7 +22,10 @@ class Volume extends (Texture3DNode as unknown as new (value: Texture) => Reads<
   }
 }
 
-type Read = Node<'vec4'> & { level(level: number): Node<'vec4'>; bias(levels: number): Node<'vec4'> }
+type Read = Node<'vec4'> & { level(level: number | Node<'float'>): Node<'vec4'>; bias(levels: number): Node<'vec4'> }
+/** One layer of a picture of many, read by how fast its coordinates run over the screen, or at a level. */
+type Layer = Read & { grad(dx: Node<'vec2'>, dy: Node<'vec2'>): Node<'vec4'> }
+export type Layers = Node<'vec4'> & { mergeable: boolean; sample(at: Node<'vec2'>): { depth(layer: Node<'int'>): Layer } }
 /** What three's typings leave out of a texture's node. */
 export type Reads<At extends 'vec2' | 'vec3'> = Node<'vec4'> & {
   mergeable: boolean
@@ -33,7 +36,7 @@ export type Reads<At extends 'vec2' | 'vec3'> = Node<'vec4'> & {
 const made = new WeakMap<object, Node>()
 
 /** A shared `{ value }` that holds a texture, or none yet, or another one later: read anew at every draw. */
-function following<N extends Reads<'vec2'> | Reads<'vec3'>>(shared: { value: Texture | null }, make: () => N, none: Texture): N {
+function following<N extends Node<'vec4'> & { mergeable: boolean }>(shared: { value: Texture | null }, make: () => N, none: Texture): N {
   let node = made.get(shared) as N | undefined
   if (!node) {
     node = make()
@@ -45,6 +48,7 @@ function following<N extends Reads<'vec2'> | Reads<'vec3'>>(shared: { value: Tex
   return node
 }
 
-const [EMPTY, HOLLOW] = [new Texture(), new Data3DTexture()]
+const [EMPTY, HOLLOW, STACK] = [new Texture(), new Data3DTexture(), new DataArrayTexture()]
 export const pictureOf = (shared: { value: Texture | null }): Reads<'vec2'> => following(shared, () => new Picture(EMPTY), EMPTY)
 export const volumeOf = (shared: { value: Texture | null }): Reads<'vec3'> => following(shared, () => new Volume(HOLLOW), HOLLOW)
+export const layersOf = (shared: { value: DataArrayTexture | null }): Layers => following(shared, () => new Picture(STACK) as unknown as Layers, STACK)

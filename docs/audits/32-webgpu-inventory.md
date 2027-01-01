@@ -23,6 +23,8 @@
 
 three сам не просит больше, чем дают без просьбы (`requiredLimits` пуст). У телефонов и Windows пределы не спрашивали.
 
+Карта теней солнца с мягкими тенями занимает и на WebGPU семплер (с HEY-266), как на WebGL. Следить надо за семплерами: их 16, и больше не дают.
+
 **Что где занято.** «Ультра», лес, лето и зима, дождь, ночь; 114 разных шейдеров.
 
 | Материал | Буферы | Текстуры |
@@ -59,7 +61,7 @@ three сам не просит больше, чем дают без просьб
 | --- | --- | --- |
 | **2.1 HEY-269** Свет | `gi/giShader.ts`, `style.ts`, `nodes/bridge.ts`, `nodes/shadow.ts`, `SceneLighting.ts`, `SkyDome.ts`, `RoomBackdrop.ts`, `RoomReflections.ts`, `rooms/windowSun.ts` | **Сделано:** весь свет есть в узлах для `lambert`, `standard` и `physical`, небо и комната — семья `sky`. Куб комнаты и PMREM меняются только вместе с рендерером: `WebGLCubeRenderTarget` на настоящем WebGPU работает, а на запасном WebGL2 даёт чёрную картинку |
 | **2.2 HEY-271** Погода на вещах | `surfaceWeather.ts`, `SnowPrints.ts`, `player/footprints.ts` | **Сделано:** снег и вода есть в узлах у `lambert`, `standard` и `physical` и на деревьях, следы — семья `prints`. Вместо `#define` (`SNOW_STAYS`, `SNOW_LIES_ON`) — поля материала. Снег, лужи и берег земли написаны, но рисовать их начнёт HEY-266 |
-| **2.3 HEY-266** Земля | `terrainMaterial.ts`, `voxelMaterial.ts`, `LandMaterials.ts` | 850 строк, 8 буферов ровно, до 16 текстур по объявлению. Функция с uniform не бывает общей: `groundOf` вписывается в каждый вызов. Сначала замер урезанной земли на M1 |
+| **2.3 HEY-266** Земля | `terrainMaterial.ts`, `voxelMaterial.ts`, `LandMaterials.ts` | 850 строк, 8 буферов ровно, до 16 текстур по объявлению. Функция с uniform не бывает общей: `groundOf` вписывается в каждый вызов. **Начато:** простая земля в сухую погоду и под снегом есть в узлах и совпала с GLSL, замер и план остального — [33-webgpu-land.md](33-webgpu-land.md) |
 | **2.4 HEY-268** Вода | `terrainMaterial.ts`, `LocalWaterWaves.ts` | 570 строк. Читает три картинки в порядке строк и глубине WebGL |
 | **2.5 HEY-289** Отделка | `hardSurface.ts`, `finishMaterial.ts`, `opticalFinish.ts`, `glow.ts` | **Сначала упаковать атрибуты.** Правка текста `envmap_physical_pars_fragment` становится узлом окружения |
 | **2.6 HEY-267** Вещи и дома | `ModelMaterials.ts`, `paintMaterial.ts`, `FaceAtlas.ts`, `boulders/view.ts`, `decking/view.ts` | `paint` нужен свой способ не разворачивать циклы теней: компилятор Metal на нём уже ломался |

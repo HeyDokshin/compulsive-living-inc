@@ -41,6 +41,16 @@ class ShadowDepth extends TextureBase {
     const at = uv as Node<'vec2'>
     return vec2(at.x, at.y.oneMinus())
   }
+  /**
+   * For WebGPU three reads such a map texel by texel, and asks its size anew for each. By a sampler, as WebGL does, an M1 needs
+   * 0.8 ms less for a picture of 3 megapixels (HEY-266); `SunShadow` sees to it that there is one.
+   */
+  override generateSnippet(builder: Builder, map: string, uv: string, ...more: unknown[]): string {
+    if (builder.isFlipY()) return super.generateSnippet(builder, map, uv, ...more)
+    // (a card with less than the whole of WebGPU has the map as a picture of four numbers)
+    const { compatibilityMode } = (builder.renderer as unknown as { backend: { compatibilityMode?: boolean } }).backend
+    return `textureSampleLevel( ${map}, ${map}_sampler, ${uv}, 0 )${compatibilityMode ? '.x' : ''}`
+  }
 }
 
 /** The pixel, counted from the lowest row as in GLSL (`gl_FragCoord`). */
@@ -92,7 +102,8 @@ export const pcssFilter = Fn(({ depthTexture, shadowCoord, shadow }: FilterInput
   })
   const plane = (off: Node<'vec2'>) => at.z.add(clamp(lean.dot(off), -PCSS_LEAN, PCSS_LEAN))
   const [c, s] = [Math.cos(PCSS_STEP), Math.sin(PCSS_STEP)]
-  const turn = mat2(c, s, -s, c)
+  // (numbers go into a matrix by rows here, by columns in GLSL)
+  const turn = mat2(c, -s, s, c)
   const first = vec2(phi.cos(), phi.sin()).toVar()
   const dir = first.toVar()
   const blockers = float(0).toVar()

@@ -140,6 +140,8 @@ const onIsland = <B extends Made>(Base: B) =>
     bounce(builder: Gathering & NodeBuilder, n: Node<'vec3'>): void {
       const { gi } = this.taken.uniforms
       const { irradiance } = builder.context
+      // (three sets it to nothing where it is first asked for: with no light from the sky at all that would be inside the branch)
+      irradiance.addAssign(vec3(0))
       If(floatOf(gi.uGIOn).greaterThan(0.5), () => {
         const [a, b, blend] = [volumeOf(gi.uGIA), volumeOf(gi.uGIB), floatOf(gi.uGIMix)]
         const spot = positionWorld

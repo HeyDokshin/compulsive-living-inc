@@ -7,13 +7,11 @@ import {
   BasicShadowMap,
   Color,
   DirectionalLight,
-  HalfFloatType,
   HemisphereLight,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
-  NearestFilter,
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
@@ -22,7 +20,6 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three'
-import { RenderTarget, WebGPURenderer } from 'three/webgpu'
 import type { ModelDef } from '../../../src/engine/models/defs'
 import { leafCards, leafMaterial } from '../../../src/engine/models/leafMaterial'
 import { treeNodes } from '../../../src/engine/models/leafNodes'
@@ -31,6 +28,7 @@ import { IslandLambertMaterial, stylizeNodes } from '../../../src/engine/render/
 import { ownShadow } from '../../../src/engine/render/nodes/shadow'
 import { penumbraScale } from '../../../src/engine/render/pcss'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { measured, newRenderer } from './measured'
 import { evening } from './trees'
 
 type Spec = NonNullable<ModelDef['mesh']>
@@ -42,14 +40,6 @@ interface Wood {
   /** The kinds of trees, as in content/nature/models.json5. */
   kinds: Spec[]
 }
-interface Drawn {
-  /** Of a frame, till the card was done with it; and till the script was. */
-  ms: number[]
-  cpu: number[]
-  calls: number
-  triangles: number
-}
-
 /** Trees of each kind: near ones with their single leaves, and the coarser copies far away. */
 const [NEAR, FAR] = [4, 12]
 const SUMMER = { l: '#5f9a3a', tint: 0.45, fill: 1 }
@@ -59,12 +49,7 @@ const [MAP, HALF] = [2048, 26]
 
 async function start({ webgpu, width, height, kinds }: Wood) {
   const canvas = Object.assign(document.createElement('canvas'), { width, height })
-  const renderer = new WebGPURenderer({ canvas, forceWebGL: !webgpu, antialias: false })
-  await renderer.init()
-  const { backend } = renderer as unknown as {
-    backend: { isWebGPUBackend?: boolean; gl?: WebGL2RenderingContext; device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }
-  }
-  if (!!backend.isWebGPUBackend !== webgpu) throw new Error(`asked for ${webgpu ? 'WebGPU' : 'WebGL2'}, got the other`)
+  const renderer = await newRenderer(canvas, webgpu)
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = BasicShadowMap
@@ -140,85 +125,7 @@ async function start({ webgpu, width, height, kinds }: Wood) {
   const camera = new PerspectiveCamera(32, width / height, 1, 200)
   camera.position.set(0, 8, 19)
   camera.lookAt(0, 0.6, 2)
-  const into = new RenderTarget(width, height, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter })
-  renderer.setRenderTarget(into)
-  renderer.compileAsync && (await renderer.compileAsync(scene, camera))
-
-  const nothing = new Scene()
-  const pixel = new Uint16Array(4)
-  const done = async () => {
-    if (backend.device) return backend.device.queue.onSubmittedWorkDone()
-    const gl = backend.gl!
-    const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null)
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.HALF_FLOAT, pixel)
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was)
-  }
-  const { _nodes, _animation } = renderer as unknown as { _nodes: { nodeFrame: { update(): void } }; _animation: { stop(): void } }
-  // (three's own loop goes on in a page nobody draws in, and takes its share of the machine from the other one)
-  _animation.stop()
-  let time = 0
-  const frame = () => {
-    // (three draws the shadows once for each frame of the browser, and a loop that never lets go of the page is all one frame to it)
-    _nodes.nodeFrame.update()
-    uniforms.style.uTime.value = 3 + (time = (time + 1) % 60) * 0.02
-    renderer.render(scene, camera)
-    // (WebGPU hands its work over as it goes; WebGL would hold it back till it is asked for something)
-    backend.gl?.flush()
-  }
-  return {
-    /** `count` times `every` frames, the card waited for after each `every`. */
-    async draw(count: number, every: number): Promise<Drawn> {
-      const out: Drawn = { ms: [], cpu: [], calls: 0, triangles: 0 }
-      for (let i = 0; i < count; i++) {
-        const from = performance.now()
-        for (let k = 0; k < every; k++) {
-          renderer.info.reset()
-          frame()
-        }
-        const sent = performance.now()
-        const { drawCalls, triangles } = renderer.info.render
-        Object.assign(out, { calls: drawCalls, triangles })
-        await done()
-        out.ms.push((performance.now() - from) / every)
-        out.cpu.push((sent - from) / every)
-      }
-      return out
-    },
-    /** What the waiting itself takes: a frame with nothing in it. */
-    async rest(count: number): Promise<number[]> {
-      const out: number[] = []
-      for (let i = 0; i < count; i++) {
-        const from = performance.now()
-        renderer.render(nothing, camera)
-        await done()
-        out.push(performance.now() - from)
-      }
-      return out
-    },
-    /** What is drawn at one moment, 0…255, from the top row. */
-    async picture(): Promise<string> {
-      time = 0
-      frame()
-      const raw = (await renderer.readRenderTargetPixelsAsync(into, 0, 0, width, height)) as Uint16Array
-      // (rows of a WebGPU copy are filled up to 256 bytes)
-      const stride = Math.round(raw.length / 4 / height)
-      const out = Object.assign(document.createElement('canvas'), { width, height })
-      const [to, data] = [out.getContext('2d')!, new ImageData(width, height)]
-      const half = (h: number) => {
-        const [e, f] = [(h >> 10) & 31, h & 1023]
-        return (h & 0x8000 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + f / 1024) : 2 ** -14 * (f / 1024))
-      }
-      for (let y = 0; y < height; y++)
-        for (let x = 0; x < width; x++) {
-          const [i, o] = [((webgpu ? y : height - 1 - y) * stride + x) * 4, (y * width + x) * 4]
-          for (let k = 0; k < 3; k++) data.data[o + k] = Math.min(1, Math.max(0, half(raw[i + k]!))) ** (1 / 2.2) * 255
-          data.data[o + 3] = 255
-        }
-      to.putImageData(data, 0, 0)
-      return out.toDataURL()
-    },
-  }
+  return measured(renderer, scene, camera, [width, height], (time) => void (uniforms.style.uTime.value = time))
 }
 
 Object.assign(globalThis, { start })

@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 /**
- * What WebGPU gives the island's own trees (HEY-337): a wood of real models with the materials of `render.nodes`, drawn by three's
- * new renderer through WebGPU and through WebGL2 by turns, a page for each (tests/ci/nodes/forest.ts).
+ * What WebGPU and node materials give, each way of drawing in a page of its own, measured by turns.
  *
- *   node tools/webgpu.mjs                              here
- *   npm run m1 -- node tools/webgpu.mjs                on the second Mac
- *   … --runs 6 --frames 30 --pixels 1.5 --shots <dir>  `shots`: the two pictures, and how far apart they are
+ *   node tools/webgpu.mjs                              a wood of the game's own trees (HEY-337): three's new renderer through WebGPU and WebGL2
+ *   node tools/webgpu.mjs --scene land                 plain land (HEY-266): those two, and the renderer of the game with its GLSL and with nodes
+ *   npm run m1 -- node tools/webgpu.mjs …              on the second Mac
+ *   … --season summer,winter                           of the land, one after another: summer, autumn, winter, thaw
+ *   … --shadows 0                                      of the land, without the sun's shadows on it
+ *   … --less 1 --runs 0                                of the land: by the part of WebGPU old phones have, the pictures alone
+ *   … --starts 3 --runs 4 --frames 30 --pixels 3       the browser is started anew so many times: the starts differ more than the runs
+ *   … --every 8 --shots <dir> --detail 512             frames between two waits for the card; the pictures; texels of a tile of the land
  *
- * The card is waited for after each frame, and then once in eight. The two ways to wait are not alike, so a frame with nothing
- * in it is measured too: what is left without it is the drawing.
+ * The card is waited for once in some frames: after every one it has too little to do to run at its full speed, and the numbers
+ * tell of that instead (HEY-266). 3 megapixels are what the game draws on High; who wins depends on them, so tell them with the
+ * number. What the nodes cost and what WebGPU gives are two things: each is told by itself.
  */
 import { chromium } from '@playwright/test'
 import JSON5 from 'json5'
@@ -16,7 +21,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'vite'
 
-const opts = { runs: 6, frames: 30, pixels: 1.5, shots: '' }
+const opts = { scene: 'wood', season: 'summer,winter', shadows: 1, less: 0, starts: 3, runs: 4, frames: 30, every: 8, pixels: 3, detail: 512, shots: '' }
 const args = process.argv.slice(2)
 for (let i = 0; i < args.length; i += 2) {
   const key = args[i].replace(/^--/, '')
@@ -24,18 +29,58 @@ for (let i = 0; i < args.length; i += 2) {
     console.error(`webgpu: there are --${Object.keys(opts).join(' <…>, --')} <…>`)
     process.exit(1)
   }
-  opts[key] = key === 'shots' ? args[i + 1] : Number(args[i + 1])
+  opts[key] = typeof opts[key] === 'string' ? args[i + 1] : Number(args[i + 1])
 }
+const stop = (why) => {
+  console.error(`webgpu: ${why}`)
+  process.exit(1)
+}
+/** The least each number may be. */
+const LEAST = { shadows: 0, less: 0, starts: 1, runs: 0, frames: 1, every: 1, pixels: 0.01, detail: 1 }
+for (const [key, least] of Object.entries(LEAST)) if (!(opts[key] >= least && opts[key] < Infinity)) stop(`--${key} is a number, ${least} or more`)
+const SEASONS = ['summer', 'autumn', 'winter', 'thaw']
+const seasons = opts.season.split(',')
+if (seasons.some((s) => !SEASONS.includes(s))) stop(`the seasons are ${SEASONS.join(', ')}`)
 const middle = (list) => {
   const sorted = [...list].sort((a, b) => a - b)
   return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
+}
+const read = (file) => JSON5.parse(readFileSync(file, 'utf8'))
+const listed = (json) => (Array.isArray(json) ? json : Object.values(json).flat())
+/**
+ * Each: the page's code, the ways to draw it, how far their pictures may be from the first one's (on average, of 255: a little
+ * more, and something is left out of one of them), what it is told, by the name of the look.
+ */
+const SCENES = {
+  wood: {
+    entry: 'tests/ci/nodes/forest.ts',
+    ways: ['webgl2', 'webgpu'],
+    alike: 0.02,
+    looks: () => {
+      const kinds = listed(read('content/nature/models.json5')).filter((m) => ['round', 'broad', 'oak', 'birch', 'fir', 'pine'].includes(m.mesh?.node))
+      return { wood: { kinds: kinds.map((m) => m.mesh) } }
+    },
+  },
+  land: {
+    entry: 'tests/ci/nodes/land.ts',
+    ways: ['glsl', 'nodes', 'webgl2', 'webgpu'],
+    alike: 0.02,
+    looks: () => {
+      const materials = listed(read('content/core/materials.json5'))
+      return Object.fromEntries(seasons.map((season) => [season, { season, materials, detail: opts.detail, shadows: !!opts.shadows, less: !!opts.less }]))
+    },
+  },
+}
+const scene = SCENES[opts.scene]
+if (!scene) {
+  stop(`the scenes are ${Object.keys(SCENES).join(', ')}`)
 }
 
 const built = await build({
   configFile: false,
   logLevel: 'error',
   resolve: { alias: { '@shared': resolve('src/shared') } },
-  build: { write: false, minify: true, lib: { entry: resolve('tests/ci/nodes/forest.ts'), formats: ['iife'], name: 'page' } },
+  build: { write: false, minify: true, lib: { entry: resolve(scene.entry), formats: ['iife'], name: 'page' } },
 })
 const files = {
   '/': ['text/html', '<!doctype html><title>wood</title><script src="/page.js"></script>'],
@@ -43,102 +88,129 @@ const files = {
   '/trees.glb': ['model/gltf-binary', readFileSync('content/nature/models/trees.glb')],
   '/trees_fine.glb': ['model/gltf-binary', readFileSync('content/nature/models/trees_fine.glb')],
 }
-const kinds = JSON5.parse(readFileSync('content/nature/models.json5', 'utf8'))
-const list = (Array.isArray(kinds) ? kinds : Object.values(kinds).flat()).filter((m) =>
-  ['round', 'broad', 'oak', 'birch', 'fir', 'pine'].includes(m.mesh?.node),
-)
 const height = Math.round(Math.sqrt((opts.pixels * 1e6 * 9) / 16))
 const width = Math.round((height * 16) / 9)
 
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: true,
-  args: [
-    '--ignore-gpu-blocklist',
-    '--enable-unsafe-webgpu',
-    '--disable-frame-rate-limit',
-    '--disable-gpu-vsync',
-    '--disable-renderer-backgrounding',
-    '--disable-background-timer-throttling',
-  ],
-})
-try {
-  const pages = {}
+/** The way each is set against, and what the difference tells. */
+const AGAINST = [
+  ['nodes', 'glsl', 'nodes instead of GLSL, the renderer of the game'],
+  ['webgpu', 'webgl2', 'WebGPU instead of WebGL2, the same nodes, the new renderer'],
+  ['webgpu', 'nodes', 'WebGPU instead of the renderer of the game, the same nodes'],
+  ['webgpu', 'glsl', 'both together'],
+]
+const pad = (way) => way.padEnd(6)
+
+const started = () =>
+  chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args: [
+      '--ignore-gpu-blocklist',
+      '--enable-unsafe-webgpu',
+      '--disable-frame-rate-limit',
+      '--disable-gpu-vsync',
+      '--disable-renderer-backgrounding',
+      '--disable-background-timer-throttling',
+    ],
+  })
+/** How far each picture is from the first. */
+const apart = (page, shots) =>
+  page.evaluate(async (urls) => {
+    const [first, ...others] = await Promise.all(
+      urls.map(async (url) => {
+        const image = await createImageBitmap(await (await fetch(url)).blob())
+        const to = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        to.drawImage(image, 0, 0)
+        return to.getImageData(0, 0, image.width, image.height).data
+      }),
+    )
+    return others.map((other) => {
+      let [sum, most] = [0, 0]
+      for (let i = 0; i < first.length; i++) {
+        const by = Math.abs(first[i] - other[i])
+        sum += by
+        if (by > most) most = by
+      }
+      // (of the three colours: nothing is see-through)
+      return { mean: sum / (first.length * 0.75), most }
+    })
+  }, shots)
+
+/** One start of the browser: the middle time of a frame by each way, and of the script in it. */
+async function measure(name, told, nth) {
+  const browser = await started()
   /** What the card or the page complained of: the numbers mean nothing then. */
   const said = []
   const whole = () => {
     if (said.length) throw new Error(said.slice(0, 3).join('\n'))
   }
-  for (const way of ['webgl2', 'webgpu']) {
-    const page = await browser.newPage()
-    page.on('pageerror', (e) => said.push(`${way}: ${e.message.slice(0, 600)}`))
-    page.on('console', (m) =>
-      m.type() === 'error' ? said.push(`${way}: ${m.text().slice(0, 1200)}`) : m.type() === 'warning' && console.warn(`${way}:`, m.text().slice(0, 300)),
-    )
-    // (the browser gives WebGPU to a page it trusts only: one of this machine)
-    await page.route('**/*', (route) => {
-      const file = files[new URL(route.request().url()).pathname]
-      return file ? route.fulfill({ contentType: file[0], body: file[1] }) : route.abort()
-    })
-    await page.goto('http://localhost:4999/')
-    await page.evaluate(async (wood) => void (globalThis.wood = await start(wood)), { webgpu: way === 'webgpu', width, height, kinds: list.map((m) => m.mesh) })
-    pages[way] = page
-  }
-  const weight = {}
-  const draw = (way, count, every) => pages[way].evaluate(([n, k]) => globalThis.wood.draw(n, k), [count, every])
-  for (const way of Object.keys(pages)) {
-    const { calls, triangles } = await draw(way, 40, 1)
-    weight[way] = calls
-    console.log(`${way}  ${width}×${height}, ${calls} calls, ${triangles} triangles`)
-  }
-  whole()
-  if (weight.webgl2 !== weight.webgpu) throw new Error('the two do not draw the same')
-  if (opts.shots) {
-    mkdirSync(opts.shots, { recursive: true })
-    const shots = {}
-    for (const way of Object.keys(pages)) {
-      shots[way] = await pages[way].evaluate(() => globalThis.wood.picture())
-      writeFileSync(resolve(opts.shots, `${way}.png`), Buffer.from(shots[way].split(',')[1], 'base64'))
-    }
-    const apart = await pages.webgl2.evaluate(async (urls) => {
-      const [a, b] = await Promise.all(
-        urls.map(async (url) => {
-          const image = await createImageBitmap(await (await fetch(url)).blob())
-          const to = new OffscreenCanvas(image.width, image.height).getContext('2d')
-          to.drawImage(image, 0, 0)
-          return to.getImageData(0, 0, image.width, image.height).data
-        }),
+  try {
+    const pages = {}
+    for (const way of scene.ways) {
+      const page = await browser.newPage()
+      page.on('pageerror', (e) => said.push(`${way}: ${e.message.slice(0, 600)}`))
+      page.on('console', (m) =>
+        m.type() === 'error' ? said.push(`${way}: ${m.text().slice(0, 1200)}`) : m.type() === 'warning' && console.warn(`${way}:`, m.text().slice(0, 300)),
       )
-      return a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length
-    }, Object.values(shots))
-    console.log(`the pictures are ${apart.toFixed(3)} of 255 apart`)
-  }
-  for (const every of [1, 8]) {
-    const got = { webgl2: [], webgpu: [] }
-    const rest = { webgl2: [], webgpu: [] }
-    for (let run = 0; run < opts.runs; run++) {
-      const ways = Object.keys(pages)
-      for (const way of run % 2 ? ways.reverse() : ways) {
-        await draw(way, 4, every)
-        const { ms, cpu, calls } = await draw(way, Math.ceil(opts.frames / every ** 0.5), every)
-        if (calls !== weight[way]) throw new Error(`${way}: ${calls} calls, and ${weight[way]} before: not the same frame`)
-        got[way].push({ ms: middle(ms), cpu: middle(cpu) })
-        rest[way].push(middle(await pages[way].evaluate(() => globalThis.wood.rest(20))) / every)
-      }
+      // (the browser gives WebGPU to a page it trusts only, one of this machine; and a fine clock to one that is by itself)
+      const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }
+      await page.route('**/*', (route) => {
+        const file = files[new URL(route.request().url()).pathname]
+        return file ? route.fulfill({ contentType: file[0], body: file[1], headers }) : route.abort()
+      })
+      await page.goto('http://localhost:4999/')
+      await page.evaluate(async (all) => void (globalThis.drawn = await start(all)), { ...told, way, webgpu: way === 'webgpu', width, height })
+      pages[way] = page
+    }
+    const draw = (way, count, every) => pages[way].evaluate(([n, k]) => globalThis.drawn.draw(n, k), [count, every])
+    const weight = {}
+    for (const way of scene.ways) {
+      const { calls, triangles } = await draw(way, 5, opts.every)
+      weight[way] = `${calls} calls, ${triangles} triangles`
     }
     whole()
-    const [gl, gpu] = ['webgl2', 'webgpu'].map((way) => ({ ms: middle(got[way].map((g) => g.ms)), cpu: middle(got[way].map((g) => g.cpu)) }))
-    console.log(`\nwaiting for the card after ${every === 1 ? 'every frame' : `${every} frames`}`)
-    for (const [way, sum] of Object.entries({ webgl2: gl, webgpu: gpu }))
-      console.log(`  ${way}  ${sum.ms.toFixed(2)} ms (${sum.cpu.toFixed(2)} the script)   runs ${got[way].map((g) => g.ms.toFixed(1)).join(' ')}`)
+    if (new Set(Object.values(weight)).size > 1) throw new Error(`they do not all draw the same: ${JSON.stringify(weight)}`)
+    if (nth === 0) {
+      console.log(`\n== ${name}, ${width}×${height}, ${weight[scene.ways[0]]}`)
+      const shots = []
+      for (const way of scene.ways) shots.push(await pages[way].evaluate(() => globalThis.drawn.picture()))
+      if (opts.shots) {
+        mkdirSync(opts.shots, { recursive: true })
+        for (const [i, way] of scene.ways.entries()) writeFileSync(resolve(opts.shots, `${name}-${way}.png`), Buffer.from(shots[i].split(',')[1], 'base64'))
+      }
+      const far = await apart(pages[scene.ways[0]], shots)
+      console.log(`from ${scene.ways[0]} (of 255): ${far.map(({ mean, most }, i) => `${scene.ways[i + 1]} ${mean.toFixed(3)}, at most ${most}`).join('; ')}`)
+      if (far.some(({ mean }) => mean > scene.alike)) throw new Error('the pictures are not the same')
+    }
+    const got = Object.fromEntries(scene.ways.map((way) => [way, { ms: [], cpu: [] }]))
+    for (let run = 0; run < opts.runs; run++)
+      for (const way of run % 2 ? scene.ways.toReversed() : scene.ways) {
+        await draw(way, 2, opts.every)
+        const { ms, cpu, calls, triangles } = await draw(way, Math.ceil(opts.frames / opts.every ** 0.5), opts.every)
+        if (`${calls} calls, ${triangles} triangles` !== weight[way]) throw new Error(`${way} draws something else now: ${calls} calls, ${triangles} triangles`)
+        got[way].ms.push(middle(ms))
+        got[way].cpu.push(middle(cpu))
+      }
+    whole()
+    return opts.runs ? Object.fromEntries(scene.ways.map((way) => [way, { ms: middle(got[way].ms), cpu: middle(got[way].cpu) }])) : null
+  } finally {
+    await browser.close()
+  }
+}
+
+for (const [name, told] of Object.entries(scene.looks())) {
+  const starts = []
+  for (let i = 0; i < (opts.runs ? opts.starts : 1); i++) starts.push(await measure(name, told, i))
+  if (!opts.runs) continue
+  for (const way of scene.ways) {
+    const ms = starts.map((s) => s[way].ms)
     console.log(
-      `  WebGPU is ${((1 - gpu.ms / gl.ms) * 100).toFixed(1)} % shorter; by pairs ${got.webgl2.map((g, i) => ((1 - got.webgpu[i].ms / g.ms) * 100).toFixed(1)).join(', ')}`,
-    )
-    const [r, q] = [middle(rest.webgl2), middle(rest.webgpu)]
-    console.log(
-      `  the waiting alone: webgl2 ${r.toFixed(2)}, webgpu ${q.toFixed(2)} ms; without it WebGPU is ${((1 - (gpu.ms - q) / (gl.ms - r)) * 100).toFixed(1)} % shorter`,
+      `  ${pad(way)}  ${middle(ms).toFixed(2)} ms, the script ${middle(starts.map((s) => s[way].cpu)).toFixed(2)}   by starts ${ms.map((v) => v.toFixed(2)).join(' ')}`,
     )
   }
-} finally {
-  await browser.close()
+  for (const [way, other, what] of AGAINST) {
+    if (!scene.ways.includes(other)) continue
+    const by = starts.map((s) => (s[way].ms / s[other].ms - 1) * 100)
+    console.log(`  ${middle(by) > 0 ? '+' : ''}${middle(by).toFixed(1)} %  ${what}   by starts ${by.map((v) => v.toFixed(1)).join(', ')}`)
+  }
 }

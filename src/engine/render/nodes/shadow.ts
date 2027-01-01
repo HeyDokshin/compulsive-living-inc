@@ -1,4 +1,4 @@
-import { BasicShadowMap, type DepthTexture, type DirectionalLight, type Light, type LightShadow, type PointLight } from 'three'
+import { BasicShadowMap, LinearFilter, type DepthTexture, type DirectionalLight, type Light, type LightShadow, type PointLight } from 'three'
 import {
   cameraViewMatrix,
   Fn,
@@ -25,6 +25,7 @@ interface Shades extends Node {
   setupRenderTarget(shadow: LightShadow, builder: NodeBuilder): Target
   setupShadowCoord(builder: NodeBuilder, at: Node): Node
   getShadowFilterFn(type: number): unknown
+  setupShadowFilter(builder: NodeBuilder, from: Target): Node
 }
 type Base = new (light: Light, shadow: LightShadow) => Shades
 
@@ -66,6 +67,15 @@ class SunShadow extends (ShadowNode as unknown as Base) {
   /** (a plain map none of three's own filters can read) */
   override getShadowFilterFn(type: number): unknown {
     return type === BasicShadowMap ? pcssFilter : super.getShadowFilterFn(type)
+  }
+  /**
+   * three leaves the sampler out where nothing is smoothed. Asked for smoothing it makes one, for depths always without any, which
+   * is how `pcssFilter` reads the map. (WebGL takes the filter at its word, and has no smoothed depths.)
+   */
+  override setupShadowFilter(builder: NodeBuilder, from: Target): Node {
+    const { isWebGPUBackend } = (builder.renderer as unknown as { backend?: { isWebGPUBackend?: boolean } }).backend ?? {}
+    if (isWebGPUBackend && from.depthTexture.compareFunction === null) from.depthTexture.magFilter = LinearFilter
+    return super.setupShadowFilter(builder, from)
   }
 }
 

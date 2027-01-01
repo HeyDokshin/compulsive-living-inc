@@ -22,6 +22,8 @@ export const AttributeBase = AttributeNode as unknown as {
 export const TextureBase = TextureNode as unknown as {
   new (value: Texture): Node & {
     setupUV(builder: NodeBuilder, uv: Node): Node
+    /** The reading itself, as text: of which texture, where, and all else it may be told. */
+    generateSnippet(builder: NodeBuilder, texture: string, uv: string, ...more: unknown[]): string
     sample(uv: Node<'vec2'>): { level(level: number): Node<'vec4'> }
   }
 }

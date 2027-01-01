@@ -1,4 +1,4 @@
-import { dot, min, vec4 } from 'three/tsl'
+import { dot, min, step, vec4 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import type { SceneUniforms } from '../SceneUniforms'
 import { pictureOf } from './pictures'
@@ -11,8 +11,12 @@ type V4 = Node<'vec4'>
 /** The layers at a point, 0…1 each (none off the island: an islet far off it has no layers). */
 export function groundFields(fields: Fields, xz: Node<'vec2'>): V4 {
   const uv = xz.sub(numbersOf(fields.uFieldsOrigin).xy).div(numbersOf(fields.uFieldsSize).xy).toVar()
-  const there = uv.x.greaterThanEqual(0).and(uv.x.lessThanEqual(1)).and(uv.y.greaterThanEqual(0)).and(uv.y.lessThanEqual(1))
-  return there.select(pictureOf(fields.uFields).sample(uv).level(0), vec4(0)) as unknown as V4
+  // (without a branch: a dozen of them for a corner or a pixel under snow cost the M1 a twentieth of the winter's ground; 0 off the map, not on its very rim)
+  const off = uv.sub(uv.clamp()).abs()
+  return pictureOf(fields.uFields)
+    .sample(uv)
+    .level(0)
+    .mul(step(off.x.add(off.y), 0))
 }
 /** Does any layer do this (`which` is one of uFieldsClear, uFieldsDry…)? */
 export const fieldsAny = (which: V4): Node<'bool'> => dot(which, vec4(1)).greaterThan(0)

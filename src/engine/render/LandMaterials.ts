@@ -17,7 +17,8 @@ const programOf = (stage: LandStage, m: MeshLambertMaterial) => (stage.renderer.
 /** How long the programs may take to link (seconds). */
 const PATIENCE = 10
 
-function kindOf(uniforms: SceneUniforms, level: Level, plain: boolean): MeshLambertMaterial {
+/** The land's material for a level of weather, for plain land alone or for all of it. */
+export function landKind(uniforms: SceneUniforms, level: Level, plain: boolean): MeshLambertMaterial {
   const m = createTerrainMaterial(uniforms)
   const whole = m.onBeforeCompile
   const key = m.customProgramCacheKey()
@@ -68,7 +69,7 @@ export class LandMaterials {
   private level: Level = Level.Full
 
   constructor(private readonly uniforms: SceneUniforms) {
-    this.pairs = LEVELS.map((level) => [kindOf(uniforms, level, true), kindOf(uniforms, level, false)])
+    this.pairs = LEVELS.map((level) => [landKind(uniforms, level, true), landKind(uniforms, level, false)])
     this.now = [...this.pairs[Level.Full]!]
     this.specks = this.pairs.map(speck)
     this.specks.forEach((s, level) => (s.onAfterRender = () => void (this.drawn[level] = true)))
