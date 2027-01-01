@@ -1,5 +1,5 @@
 /** Letters to a player with no name, refusals of files in the player's language, and tags a pack gives to a plugin's things. */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
 import { readZip } from '../../src/engine/mods/zip'
 import { setLocale } from '../../src/engine/i18n/i18n'
@@ -10,13 +10,16 @@ beforeEach(() => setLocale('en'))
 // (one island for all of it: making it takes most of the time, and several tests at once on a busy machine have little)
 describe('on an island with a pack that gives tags', () => {
   let g: HeadlessGame
+  beforeAll(async () => {
+    setLocale('en')
+    g = await headlessIsland(7, { 'content/amod/items.json5': "{ tags: { 'amod:seats': ['decor:bench_mint'] } }" })
+  })
   const tagged = () => {
     const items = g.registries.get('items')
     return { bench: items.isTagged('decor:bench_mint', '#amod:seats'), winter: items.tagged('#festivals:winter').length }
   }
 
-  it('things made by a plugin have them', async () => {
-    g = await headlessIsland(7, { 'content/amod/items.json5': "{ tags: { 'amod:seats': ['decor:bench_mint'] } }" })
+  it('things made by a plugin have them', () => {
     expect(tagged()).toEqual({ bench: true, winter: 4 })
   })
 
