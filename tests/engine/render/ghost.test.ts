@@ -45,6 +45,21 @@ describe('ghosts', () => {
     ghosts.dispose()
   })
 
+  it('are on a body from the first frame it is there: drawn without one first, the picture would wait for a pipeline used for nothing else', () => {
+    const ghosts = new Ghosts(createSceneUniforms())
+    const view = new Object3D()
+    const look = { color: '#ffffff', opacity: 0.5 }
+    ghosts.frame(view, look, 3, false) // (a character whose file is on its way)
+    const skin = new MeshBasicMaterial()
+    const body = new Object3D().add(new Mesh(new BoxGeometry(), skin))
+    skin.userData.own = true
+    view.add(body)
+    ghosts.frame(view, look, 3, false)
+    expect([skin.stencilWrite, body.children[0]!.children.length]).toEqual([true, 1])
+    disposeGhost(view)
+    ghosts.dispose()
+  })
+
   it('are on whatever stands before someone: they are drawn after the things and before the land, see-through parts in their own turn', () => {
     const ghosts = new Ghosts(createSceneUniforms())
     const view = new Object3D()
