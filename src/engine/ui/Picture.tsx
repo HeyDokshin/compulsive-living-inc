@@ -30,6 +30,7 @@ export function Drawing({ api, id, width }: { api: PluginApi; id: string; width:
       stroke-linejoin="round"
       aria-hidden="true"
     >
+      {def.url && <image href={def.url} width={w} height={h} />}
       {def.ink.map((part, i) => {
         const [x, y] = part.at
         if ('text' in part)

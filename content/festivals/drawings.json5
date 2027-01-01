@@ -1,0 +1,7 @@
+// Photos of the festivals' guests, files of `drawings/` taken by tools/photos.mjs (src/engine/models/drawings.ts).
+[
+  { id: 'festivals:pip_photo', size: [156, 196] },
+  { id: 'festivals:myata_photo', size: [156, 196] },
+  { id: 'festivals:plyos_photo', size: [156, 196] },
+  { id: 'festivals:koritsa_photo', size: [156, 196] },
+]

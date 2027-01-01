@@ -173,6 +173,8 @@ Your own mark is an entry of `marks` (`content/marks.json5`): `{ id: 'my_mod:bol
 
 `api.render.models.faceAllows(id)` says what of a model's face can be another: `{ eyes, lashes, brows, marks, pale }`. Do not offer the rest, the game leaves it out. Nobody gets a second pair of brows: others can be had where the game draws them (`skinned.eyes.brow.color`), where the picture has none (`brow.own: true`), and where they are flat and the model says what to paint over them (`brow.under: '#6d4a30'`, the colour round them, dyed with it). Brows modelled on the face would stay as bumps, so they keep their shape; their colour can be another if the model names them in `surfaces` with `dye: 'b'` (undyed, they go with the hair).
 
+A patch can be sewn on the clothes of a character whose model says where: `skinned.patches: { chestPatch: [x, y, half its width], backPatch: […] }` in the file's units, `x` to its own left, on even cloth without fur. The patch is a patterned cloth in the entity's `clothing` under the same name: `clothing: { chestPatch: { quality: 'patterned', color: '#a8323c', pattern: 'hearts' } }`. Any patterned cloth may have `size: 'small' | 'large'`, its pattern smaller or larger than usual (a patch always shows it whole). Colours for patches are entries `kind: 'color'`, `channel: 'patch'` of `wardrobe:options`.
+
 #### Plants
 
 `plant` grows a model from round stalks, leaves and fruit, and it sways in the wind. It needs no `layers`: with them the model is drawn in blocks on Low graphics, without them as a simpler copy of the same plant. Lengths are voxels as for `made`; angles are radians.
