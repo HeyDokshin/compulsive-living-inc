@@ -1,5 +1,5 @@
 /** Of a model's pictures there is as little as will do: none on the page once the card has them, tiny ones while nobody sees them. */
-import { Texture } from 'three'
+import { SRGBColorSpace, Texture } from 'three'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Loads } from '../../../src/engine/models/loads'
 import { Pictures, PictureSet } from '../../../src/engine/models/pictures'
@@ -239,4 +239,142 @@ it('one dyed from the tiny one, since the file could not be read, is made anew w
   for (let i = 0; i < 12; i++) (draw(color), wait(1))
   await expect.poll(() => loads.pending).toBe(0)
   expect(drawn).toEqual([64, 1024])
+})
+
+/** A character's two pictures, both smaller while nobody looks at it closely. */
+async function character(sizes = { color: 0.5, relief: 0.25, wholeFrom: 300 }) {
+  const color = Object.assign(new Texture(bitmap(1024)), { colorSpace: SRGBColorSpace })
+  const relief = new Texture(bitmap(1024))
+  const pictures = new Pictures(new Loads())
+  Object.assign(pictures.sizes, sizes)
+  const read = vi.fn(() => Promise.resolve([new Texture(bitmap(1024)), new Texture(bitmap(1024))]))
+  const set = await PictureSet.of({ associations: new Map<object, object>([[color, { textures: 0 }], [relief, { textures: 1 }]]) as never }, 'a.glb', read, pictures.sizes) // prettier-ignore
+  pictures.add(set)
+  const sides = () => [side(color), side(relief)]
+  /** So many seconds of the game, each drawn with it (`pixels`: how large a block of it is on the screen). */
+  const play = async (seconds: number, pixels = 200) => {
+    for (let i = 0; i < seconds; i++) {
+      // (a tiny one here is one that is only worn dyed)
+      if (side(color) > 64) draw(color)
+      draw(relief)
+      set.seenAt(pixels)
+      pictures.drawn(1)
+      await new Promise((done) => setTimeout(done))
+    }
+  }
+  return { color, relief, pictures, read, set, sides, play }
+}
+
+it('a character nobody looks at closely has smaller ones, made before the card ever gets the whole ones', async () => {
+  const { color, play, read, set, sides } = await character()
+  const whole = color.image as Bitmap
+  await set.hold()
+  expect(sides()).toEqual([512, 256])
+  expect(whole.close).toHaveBeenCalledOnce()
+  await play(40)
+  expect([sides(), read.mock.calls.length]).toEqual([[512, 256], 0])
+})
+
+it('the one it is, or who is made for a picture, has them whole from the first', async () => {
+  const { play, read, set, sides } = await character()
+  const further = set.closely()
+  await set.hold()
+  await play(40)
+  expect([sides(), read.mock.calls.length]).toEqual([[1024, 1024], 0])
+  // …and a while after that no more
+  further()
+  await play(20)
+  expect(sides()).toEqual([1024, 1024])
+  await play(20)
+  expect([sides(), read.mock.calls.length]).toEqual([[512, 256], 1])
+})
+
+it('whoever the camera comes near to has them whole, till it has been away for a while', async () => {
+  const { play, read, set, sides } = await character()
+  await set.hold()
+  await play(5)
+  await play(2, 320)
+  expect([sides(), read.mock.calls.length]).toEqual([[1024, 1024], 1])
+  await play(40, 320)
+  await play(20)
+  expect([sides(), read.mock.calls.length]).toEqual([[1024, 1024], 1])
+  await play(20)
+  expect([sides(), read.mock.calls.length]).toEqual([[512, 256], 2])
+})
+
+it('a file that cannot be read for that leaves what there is, and is tried again', async () => {
+  const { play, read, set, sides } = await character()
+  await set.hold()
+  await play(2)
+  read.mockRejectedValueOnce(new Error('no memory'))
+  await play(2, 320)
+  expect(sides()).toEqual([512, 256])
+  await play(12, 320)
+  expect([sides(), read.mock.calls.length]).toEqual([[1024, 1024], 2])
+})
+
+it('the files are read one after another for that, not all at once', async () => {
+  const [a, b] = [await character(), await character()]
+  a.pictures.add(b.set)
+  for (const { set, relief } of [a, b]) {
+    await set.hold()
+    draw(relief)
+    set.seenAt(320)
+  }
+  a.pictures.drawn(0.1)
+  a.pictures.drawn(0.1)
+  expect([a.read.mock.calls.length, b.read.mock.calls.length]).toEqual([1, 0])
+  await expect.poll(() => (a.pictures.drawn(0.1), b.sides())).toEqual([1024, 1024])
+})
+
+it('the dyed are as large as the one they are made of, and are made anew when that changes', async () => {
+  const { color, play, set, sides } = await character()
+  const made: unknown[] = []
+  await set.hold()
+  made.push(set.sizeOf(color).width)
+  set.dyedFrom(color, (size) => void made.push([size.width, side(color)]))
+  set.letGo()
+  await play(2)
+  expect([made, sides()]).toEqual([[512], [64, 256]])
+  await play(2, 320)
+  expect([made, sides()]).toEqual([
+    [512, [1024, 1024]],
+    [64, 1024],
+  ])
+  await play(40)
+  expect([made, sides()]).toEqual([
+    [512, [1024, 1024], [512, 512]],
+    [64, 256],
+  ])
+})
+
+it('a picture taken of one (made to be seen closely) has them whole, whatever the game shows others with', async () => {
+  const { color, pictures, set, sides } = await character()
+  await set.hold()
+  expect(sides()).toEqual([512, 256])
+  set.closely()
+  await pictures.ready({ traverse: (fn) => fn({ material: { map: color } }) })
+  expect(sides()).toEqual([1024, 1024])
+})
+
+it('a card that has lost everything: the files of the one it is are read first, then those of whoever is dyed, then the rest', async () => {
+  const pictures = new Pictures(new Loads())
+  const order: string[] = []
+  const file = async (name: string) => {
+    const color = new Texture(bitmap(1024))
+    const set = await PictureSet.of({ associations: new Map<object, object>([[color, { textures: 0 }]]) as never }, name, (url) => (order.push(url), Promise.resolve([new Texture(bitmap(1024))]))) // prettier-ignore
+    pictures.add(set)
+    draw(color)
+    return { color, set }
+  }
+  const all = [await file('tree'), await file('dyed'), await file('hero')] as const
+  all[1].set.dyedFrom(all[1].color, () => {})
+  all[2].set.closely()
+  pictures.readAgain()
+  // (and who is drawn meanwhile does not go before its turn)
+  for (const { color } of all) draw(color)
+  pictures.drawn(0.02)
+  expect(order).toEqual(['hero'])
+  await expect.poll(() => all.map(({ color }) => side(color))).toEqual([1024, 64, 1024])
+  expect(order).toEqual(['hero', 'dyed', 'tree'])
 })

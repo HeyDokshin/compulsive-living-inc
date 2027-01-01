@@ -17,13 +17,14 @@ export class EntityViews {
     private readonly library: ModelLibrary,
   ) {}
 
-  /** `turned`: parts that move about their hinges. */
-  make(spec: ModelSpec, turned?: readonly string[]): Object3D {
+  /** `turned`: parts that move about their hinges; `passing`: a character nobody looks at closely (`SkinnedLook`). */
+  make(spec: ModelSpec, turned?: readonly string[], passing = false): Object3D {
     if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true, turned })
     // (till its file is there, or for good if there is none, a character is an empty view over its soft shadow)
     if (spec.shape === 'skinned') {
       return this.library.skinned.create(spec.ref ?? '', {
         ...lookOf(spec),
+        passing,
         part: (slot) => {
           const id = spec.wear?.[slot]
           if (id) return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })

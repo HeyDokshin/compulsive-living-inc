@@ -22,7 +22,7 @@ import { kindFinder } from '../../../src/engine/models/skinKinds'
 import { LAYS, type Coat } from '../../../src/engine/models/skinnedTypes'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { disposeView } from '../../../src/engine/render/disposeView'
-import { EntityRenderer } from '../../../src/engine/render/EntityRenderer'
+import { EntityViews } from '../../../src/engine/render/EntityViews'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { createSkinFace } from '../../../src/engine/render/skinFace'
 import { noPictures } from '../../helpers/models'
@@ -376,6 +376,29 @@ describe('the picture of a dyed one', () => {
     expect(pictureOf(view)).toBe(made[0]!.texture)
   })
 
+  it('is whole for the one who is seen closely, dyed or not, and may be smaller for who only passes by', async () => {
+    const { lib } = library()
+    const close: string[] = []
+    const { load } = lib.skinned as unknown as { load: () => Promise<{ pictures: object }> }
+    const pictures = { hold: () => Promise.resolve(void close.push('asked')), closely: () => (close.push('closely'), () => void close.push('no more')) }
+    Object.assign(lib.skinned, { load: async () => ({ ...(await load()), pictures: { ...noPictures(), ...pictures } }) })
+    for (const dye of [{}, { palette: { s: '#ffffff' } }]) {
+      close.length = 0
+      const passing = lib.skinned.create('t:cat', { dye, passing: true })
+      await shown(passing)
+      expect(new Set(close)).toEqual(new Set(['asked']))
+      close.length = 0
+      const hero = lib.skinned.create('t:cat', { dye })
+      await shown(hero)
+      // (before the pictures are asked for: they are made in the right size at once)
+      expect(close[0]).toBe('closely')
+      disposeView(hero)
+      await vi.waitFor(() => expect(close.at(-1)).toBe('no more'))
+      disposeView(passing)
+      lib.clear()
+    }
+  })
+
   it('comes with an entity’s palette and cloths', () => {
     const asked = (skinned: Skinned) => {
       const { lib } = library(skinned)
@@ -389,7 +412,7 @@ describe('the picture of a dyed one', () => {
         color: '#fff',
         anchor: 'bottom',
       }
-      EntityRenderer.prototype.create.call({ library: lib } as never, spec as never)
+      new EntityViews(lib.uniforms, lib).make(spec as never)
       return create.mock.calls[0]![1]!.dye
     }
     expect(asked(CAT)).toMatchObject({ palette: { s: '#ffffff' }, clothing: { t: { color: '#112233' } } })

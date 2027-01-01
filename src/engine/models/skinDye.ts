@@ -31,15 +31,15 @@ export interface DyeRule {
 /** A dyed copy of one picture, till it is thrown away. */
 export interface DyedPicture {
   readonly texture: Texture
-  /** Once more, from what is in the place of the file's picture now. */
-  draw(): void
+  /** Once more, from what is in the place of the file's picture now; `size`: as large as this from now on. */
+  draw(size?: Readonly<{ width: number; height: number }>): void
   dispose(): void
 }
 /** Who dyes pictures (there is none without a graphics card). */
 export interface Dyer {
   /** Gets what it needs for these dyes, so that `dye` holds nobody up. */
   ready(rules: readonly DyeRule[]): Promise<void>
-  /** The picture `map` of this geometry of the model, dyed, with marks on its face: as big as it is in the file (`size`), whatever is in its place now. */
+  /** The picture `map` of this geometry of the model, dyed, with marks on its face: so big (`size`), whatever is in its place now. */
   dye(
     geometry: BufferGeometry,
     map: Texture,

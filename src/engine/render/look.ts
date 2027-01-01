@@ -146,6 +146,7 @@ export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrar
   library.skinned.limits = look.build
   library.meshes.fine = render.vegetation.fine
   library.pictures.keep = library.skinned.keep = render.picturesKept
+  Object.assign(library.pictures.sizes, look.pictures)
   entities.reach = render.modelReach
   library.skinned.blending.blend = look.blend
   library.skinned.blending.gait = look.gait

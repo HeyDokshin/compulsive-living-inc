@@ -1,5 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
-import { Group, type Object3D, type Scene } from 'three'
+import { Group, Vector3, type Object3D, type Scene } from 'three'
 import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
 import { disposeView } from './disposeView'
@@ -7,6 +7,7 @@ import { countNodes, Ghosts } from './ghost'
 import type { Entities } from '../ecs/Entities'
 import { ArrivingViews } from './ArrivingViews'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import type { PictureSet } from '../models/pictures'
 import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
@@ -168,6 +169,9 @@ export class EntityRenderer {
    * Renderer on the island; null: all of it in both (a room, where mirrors look outside the picture).
    */
   shownIn: ((x: number, y: number, z: number, r: number) => number) | null = null
+  /** Where the camera is, and how many pixels a block takes one block away from it. */
+  readonly eye = new Vector3()
+  lens = 0
   /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
   lift: (x: number, z: number, y?: number) => number = () => 0
   /** …and for one who stands on their feet: a little way down in the snow; and who is told of their every step. */
@@ -264,7 +268,7 @@ export class EntityRenderer {
         }
       }
       if (!e.view && !batched) {
-        const view = this.create(spec, this.turns.of(e))
+        const view = this.create(spec, this.turns.of(e), !e.player)
         this.scene.add(view)
         this.entities.world.addComponent(e, 'view', view)
         if (!this.seen.has(e)) {
@@ -401,6 +405,11 @@ export class EntityRenderer {
   private live(view: Object3D, dt: number, walks: boolean, stands: boolean): SkinnedAnim | undefined {
     const dist = Math.hypot(view.position.x - this.focusX, view.position.z - this.focusZ)
     furOf(view)?.at(dist)
+    const pictures = view.userData.pictures as readonly PictureSet[] | undefined
+    if (pictures) {
+      const pixels = this.lens / Math.max(0.1, this.eye.distanceTo(view.position))
+      for (const set of pictures) set.seenAt(pixels)
+    }
     const anim = animOf(view)
     if (!anim) return undefined
     const far = isFarCharacter(dist, this.lodDistance)
@@ -518,9 +527,9 @@ export class EntityRenderer {
     this.waiting.clear()
   }
 
-  /** What a `model` looks like, by itself. */
-  create(spec: ModelSpec, turned?: readonly string[]): Object3D {
-    return this.views.make(spec, turned)
+  /** What a `model` looks like, by itself (`EntityViews.make`). */
+  create(spec: ModelSpec, turned?: readonly string[], passing?: boolean): Object3D {
+    return this.views.make(spec, turned, passing)
   }
 
   /** A soft round shadow on the ground (or raised snow slab) under (x, y, z): this `share` of it. */
