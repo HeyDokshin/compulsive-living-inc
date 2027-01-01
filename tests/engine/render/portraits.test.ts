@@ -4,13 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Portraits } from '../../../src/engine/render/Portraits'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
-vi.mock('../../../src/engine/render/IconRenderer', () => ({ toCanvas: () => ({}) }))
-
+const pen = { drawImage: () => undefined, createImageData: () => ({ data: { set: () => undefined } }), putImageData: () => undefined }
 let shown = 0
 beforeEach(() => {
   shown = 0
   vi.stubGlobal('requestAnimationFrame', (go: () => void) => setTimeout(go, 0))
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage: () => undefined }), toDataURL: () => `picture ${++shown}` }) })
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen, toDataURL: () => `picture ${++shown}` }) })
 })
 afterEach(() => void vi.unstubAllGlobals())
 
@@ -19,7 +18,7 @@ function studio(create: () => Object3D) {
   const info = { render: { calls: 0, triangles: 0 } }
   const renderer = new Proxy({ info, compileAsync: () => Promise.resolve() }, { get: (o, k) => (k in o ? o[k as 'info'] : () => null) })
   const library = { skinned, look: {}, updateFur: () => undefined, loads: { pending: 0 }, pictures: { ready: () => Promise.resolve() } }
-  const back = { read: () => Promise.resolve() }
+  const back = { read: () => Promise.resolve(new Uint8Array(0)) }
   return { skinned, portraits: new Portraits(createSceneUniforms(), renderer as never, library as never, back as never, create) }
 }
 const someone = (lacks?: boolean) => {
