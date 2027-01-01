@@ -21,6 +21,7 @@ it('waits for its programs before it draws, asks for them once, and gives the ga
   const material = new MeshLambertMaterial()
   const library = {
     pictures: { ready: () => Promise.resolve() },
+    drawingsReady: () => Promise.resolve(),
     getModel: () => Promise.resolve({ def: {} }),
     createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), material)) as Object3D,
   }
@@ -58,6 +59,7 @@ it('looks at a thing with a picture on it more from in front', async () => {
   const sign = { made: { shapes: [{ is: 'panel', face: 'test:sign' }], parts: {} } }
   const library = {
     pictures: { ready: () => Promise.resolve() },
+    drawingsReady: () => Promise.resolve(),
     getModel: (id: string) => Promise.resolve({ def: id === 'test:sign' ? sign : {} }),
     createVoxel: () => new Group().add(new Mesh(new BoxGeometry(), new MeshLambertMaterial())) as Object3D,
   }
