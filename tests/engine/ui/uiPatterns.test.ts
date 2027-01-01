@@ -15,4 +15,10 @@ describe('ui patterns', () => {
       expect(url).not.toMatch(/[#<>]/)
     }
   })
+
+  it('of stars there are stars alone, the small ones too: a patch has the tile on it once, large enough to see', () => {
+    const svg = decodeURIComponent(patternUrl('stars', 'white'))
+    expect(svg.match(/<path/g)).toHaveLength(3)
+    expect(svg).not.toContain('<circle')
+  })
 })

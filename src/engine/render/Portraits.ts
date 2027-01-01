@@ -53,6 +53,8 @@ const COLLAR = 0.6
 /** Ears and hats longer than this (the same shares) go out of the picture; a face is at least this wide. */
 const EARS = 1.95
 const FACE = 0.52
+/** So much more than the half of a hat's brim is in the picture to each side. */
+const AROUND = 1.05
 /** Eyes this far up a character nobody says more about. */
 const EYES = 0.68
 /** Drawn this many times larger, for smooth hair. */
@@ -164,7 +166,7 @@ export class Portraits {
       this.library.skinned.blow(0) // (the wind, like the fur below, is set anew every frame)
       for (let i = 0; i < 4; i++) anim?.update(0.1)
       who.updateMatrixWorld(true)
-      const cut = this.cutOf(who, of)
+      const cut = this.cutOf(who, of, spec.wear?.hat)
       // (many of them are small: only whoever is large in theirs has their files' pictures whole for it, as on the island)
       for (const set of (who.userData.pictures as readonly PictureSet[] | undefined) ?? []) set.seenAt(px / (cut.half * 2))
       await this.library.pictures.ready(who)
@@ -230,8 +232,8 @@ export class Portraits {
     return this.box.setFromObject(who).max.y * EYES
   }
 
-  /** Where the picture of them as they stand now is cut (blocks). */
-  private cutOf(who: Object3D, of: PortraitOf): Cut {
+  /** Where the picture of them as they stand now is cut (blocks); `hat`: the model of the one put on them. */
+  private cutOf(who: Object3D, of: PortraitOf, hat?: string): Cut {
     const eyes = this.eyesOf(who)
     if (of !== 'face' && of !== 'whole') {
       const { middle, half, yaw, pitch } = CUTS[of]
@@ -240,7 +242,10 @@ export class Portraits {
     this.box.setFromObject(who)
     if (of === 'face') {
       const top = Math.min(this.box.max.y * 1.03, eyes * EARS)
-      const half = Math.max((top - eyes * COLLAR) / 2, eyes * FACE)
+      // (a brim may be wider than they are: the whole of it is what the picture is of)
+      const on = hat && who.getObjectByName(hat)
+      const brim = on ? Math.max(this.box.setFromObject(on).max.x, -this.box.min.x) * AROUND : 0
+      const half = Math.max((top - eyes * COLLAR) / 2, eyes * FACE, brim)
       return { middle: top - half, half, yaw: 16, pitch: 7 }
     }
     this.box.getSize(this.size)

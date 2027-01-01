@@ -13,7 +13,7 @@ const TILES: Record<UiPattern, { size: number; svg: string }> = {
     size: 34,
     svg:
       '<path d="M8 3.2l1.5 3.1 3.4.5-2.5 2.4.6 3.4L8 11l-3 1.6.6-3.4-2.5-2.4 3.4-.5z" fill="F"/>' +
-      '<circle cx="25" cy="25" r="1.6" fill="F"/><circle cx="27" cy="9" r="1" fill="F"/>',
+      '<path d="M25 20.8l1.2 2.5 2.7.4-2 1.9.5 2.7L25 27l-2.4 1.3.5-2.7-2-1.9 2.7-.4z" fill="F"/><path d="M26.5 6.1l.8 1.7 1.9.3-1.4 1.3.3 1.9-1.6-.9-1.6.9.3-1.9-1.4-1.3 1.9-.3z" fill="F"/>',
   },
   hearts: {
     size: 30,

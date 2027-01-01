@@ -1,5 +1,5 @@
 /** Pictures of characters for the interface: kept by what is in them, but not when somebody was not all there. */
-import { Group, Mesh, type Object3D } from 'three'
+import { BoxGeometry, Group, Mesh, type Object3D } from 'three'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Portraits } from '../../../src/engine/render/Portraits'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
@@ -66,4 +66,26 @@ it('only whoever is large in theirs has the pictures of their file whole for it'
   await portraits.of(spec, { of: 'bust' })
   await portraits.of(spec, { of: 'features', px: 256 })
   expect(asked).toEqual([168, 'ready', 474, 'ready'])
+})
+
+it('a face under a wide brim is taken with the whole of the hat', async () => {
+  const taken: number[] = []
+  const wearing = (name: string, wide: number) => {
+    const who = someone()
+    const hat = new Group().add(new Mesh(new BoxGeometry(wide, 0.2, wide)))
+    hat.name = name
+    hat.position.y = 1.4
+    who.add(hat)
+    who.userData.pictures = [{ seenAt: (pixels: number) => taken.push(128 / pixels) }]
+    return who
+  }
+  for (const wide of [0.6, 1.6]) {
+    const { portraits, skinned } = studio(() => wearing('worn:hat', wide))
+    skinned.eachEyes = (fn) => fn({ root: null, height: 1, pose: {} })
+    await portraits.of({ shape: 'skinned', ref: 'a:b', wear: { hat: 'worn:hat' } } as never)
+  }
+  const [cap, brim] = taken as [number, number]
+  expect(cap).toBeLessThan(1.4)
+  expect(brim).toBeGreaterThan(1.6)
+  expect(brim).toBeLessThan(1.8)
 })

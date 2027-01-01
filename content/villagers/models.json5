@@ -83,6 +83,8 @@
     heads: ['villagers:bublik', 'villagers:gvozdik', 'villagers:khlyastik', 'villagers:klever', 'villagers:klyaksa', 'villagers:ponchik', 'villagers:zefirka'],
     patches: { chestPatch: [0.17, 0.86, 0.062] },
     surfaces: [
+      // (the brown between the peak of her cap and the fur under it is the peak's: no dark hair grows out of its edge)
+      { color: '#3a1a0b', is: 'gloss', from: 1.53, to: 1.68, front: 0.2 },
       { color: '#f7e8d7', is: 'fur', from: 1.17, dye: 'S' }, { color: '#e98231', is: 'fur', dye: 's' }, { color: '#3a1a0b', is: 'fur', dye: 'd' }, { color: '#f7e8d7', is: 'fur', to: 0.98, dye: 'S' },
       { color: '#e98235', is: 'wool', from: 1, to: 1.17, within: 0.32, dye: 's' }, { color: '#98251d', is: 'wool', from: 0.7, to: 1.2, within: 0.32, dye: 't' },
       { color: '#efdcc0', is: 'wool', from: 0.7, to: 1.17, within: 0.32 }, { color: '#152038', is: 'cloth', from: 1.55, dye: 'a' }, { color: '#5e3f25', is: 'leather', from: 0.72, to: 1.1, within: 0.36, dye: 'u' },
@@ -91,7 +93,7 @@
     ],
     attachment: [
       { slot: 'wrap', bone: 'spine003', at: [0, 1.096, 0.064], scale: [0.12, 0.112, 0.124], own: true },
-      { slot: 'glasses', bone: 'spine005', at: [0, 1.416, 0.37], scale: [0.0705, 0.0705, 0.0705] },
+      { slot: 'glasses', bone: 'spine005', at: [0, 1.416, 0.41], scale: [0.0705, 0.0705, 0.0705] },
       { slot: 'ears', bone: 'spine005', at: [0, 1.56, -0.01], scale: [0.076, 0.076, 0.076] },
       { slot: 'back', bone: 'spine003', at: [0, 1.096, 0.077], scale: [0.12, 0.112, 0.128] },
     ],
