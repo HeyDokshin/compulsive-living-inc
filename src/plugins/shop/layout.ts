@@ -32,6 +32,8 @@ export const COUNTER_TOP = 1
 export const TILL_TOP = 1.05
 export const ISLAND_TOP = 0.9
 export const ISLAND_STEP = 1.1
+/** Goods are about so tall. */
+const GOODS = 0.45
 /** Goods stand this far from the wall: a little nearer the buyer than the middle. */
 const FRONT = 0.58
 const deg = (d: number) => (d * Math.PI) / 180
@@ -85,4 +87,12 @@ export function goodSpot(p: ShopPlan, c: Cell): GoodSpot {
     y: COUNTER_TOP,
     face: deg(west ? (north ? 45 : 62) : east ? 5 : 20),
   }
+}
+
+/** How high (blocks over the floor) what stands at a cell reaches: goods stand all along the shelves and the island, the till is nearly bare. */
+export function reaches(p: ShopPlan, x: number, z: number): number | undefined {
+  const here = (c: Cell) => c.x === x && c.z === z
+  if (p.counter.some(here)) return TILL_TOP
+  const good = p.tables.find(here) ?? p.shelves.find(here)
+  return good && goodSpot(p, good).y + GOODS
 }

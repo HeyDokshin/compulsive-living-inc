@@ -13,7 +13,7 @@
 import { definePlugin, registerStrings, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
 import { GLADLY } from '@shared/gladly'
 import type { Place } from '@shared/place'
-import { clearest, clearView, fromBehind, keepSide, standing } from './clearView'
+import { clearest, clearView, fromBehind, keepSide, standing, type Tops } from './clearView'
 import { passers } from './passers'
 import { cheatTo, shotFor, standOff, type Shot, type ShotInput } from './shot'
 import { setupVisits } from './visit'
@@ -36,8 +36,9 @@ export interface Cutscene {
    * While window `windowId` is open, it is a conversation with `who()` (an entity or an object of the scene). `frame`: whoever
    * knows the place sets the shot (over the usual one, which comes filled in; `aspect`: the screen's width / height).
    * `front`: where the desk looks (degrees) which they stay behind: they are not filmed from behind.
+   * `tops`: how high the counters there are with what stands on them: the camera looks over the lower ones.
    */
-  conversation(windowId: string, who: () => Target | null | undefined, frame?: ((shot: Shot, aspect: number) => void) | null, front?: number): void
+  conversation(windowId: string, who: () => Target | null | undefined, frame?: ((shot: Shot, aspect: number) => void) | null, front?: number, tops?: Tops): void
   /** Start a conversation by hand (it ends with `end`); during one, turn to someone else (the camera moves, no cut). */
   begin(who: Target): void
   /** A line said by `speaker` (default: whom the player talks with): their face shows what it says (a leading `[joy]` tag wins). */
@@ -197,6 +198,7 @@ export default definePlugin({
     const windows = new Map<string, () => Target | null | undefined>()
     const frames = new Map<string, (shot: Shot, aspect: number) => void>()
     const fronts = new Map<string, number>()
+    const heights = new Map<string, Tops>()
     const bars = signal(false)
     /** The HUD is aside while the close-up lasts. */
     let shot: (() => void) | null = null
@@ -302,9 +304,10 @@ export default definePlugin({
     }
 
     const service: Cutscene = {
-      conversation(id, fn, frame, front) {
+      conversation(id, fn, frame, front, tops) {
         windows.set(id, fn)
         if (front !== undefined) fronts.set(id, front)
+        if (tops) heights.set(id, tops)
         if (frame) frames.set(id, frame)
       },
       begin,
@@ -383,7 +386,11 @@ export default definePlugin({
     const n0 = new T.Vector3()
     const lens = { half: 1, spread: 1 }
     const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, low: false, lens, cfg }
-    const hiding = clearView(api, () => cfg.eyeHeight)
+    const hiding = clearView(
+      api,
+      () => cfg.eyeHeight,
+      () => heights.get(window_ ?? ''),
+    )
     const hidden = (s: ReturnType<typeof shotFor>) => {
       const front = fronts.get(window_ ?? '')
       return hiding(s, n0, p0) + (front === undefined ? 0 : fromBehind(s.yaw, front, cfg.front))

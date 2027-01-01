@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { clearest, clearView, fromBehind, keepSide } from '../../../src/plugins/cutscene/clearView'
 import { angleDiff, shotFor, type ShotInput } from '../../../src/plugins/cutscene/shot'
+import { planShop, reaches } from '../../../src/plugins/shop/layout'
 import type { PluginApi } from '../../../src/sdk'
 
 const cfg = { zoom: 8.4, fit: 1.8, pitch: 12, focus: 0.72, aspect: 1.3, raise: 0.45, raiseLow: 0.24, steep: 0.45, clipMargin: 0.7 }
@@ -14,10 +15,14 @@ const EYES = 1.05
 
 type Spot = readonly [x: number, z: number]
 /** Where a talk of these two is filmed from when the cells `counter` says so of hold something a block high. */
-const filmed = (counter: (x: number, z: number) => boolean, hero: Spot, keeper: Spot, front?: number) => {
+const filmed = (counter: (x: number, z: number) => boolean, hero: Spot, keeper: Spot, front?: number, tops?: (x: number, z: number) => number | undefined) => {
   const world = { surfaceY: () => FLOOR, blockerAt: () => undefined, isSolid: (x: number, y: number, z: number) => y === FLOOR && counter(x, z) }
   const api = { world, interiors: { current: 'test:room' }, entities: { query: () => [] } } as unknown as PluginApi
-  const hiding = clearView(api, () => EYES)
+  const hiding = clearView(
+    api,
+    () => EYES,
+    () => tops,
+  )
   const [a, b] = [keeper, hero].map(([x, z]) => ({ x, y: FLOOR, z })) as [Record<'x' | 'y' | 'z', number>, Record<'x' | 'y' | 'z', number>]
   const input: ShotInput = { px: b.x, py: FLOOR, pz: b.z, nx: a.x, ny: FLOOR, nz: a.z, viewYaw: 45, flip: false, turn: 0, aspect: 1.7, low: false, lens, cfg }
   const hidden = (s: ReturnType<typeof shotFor>) => hiding(s, a, b) + (front === undefined ? 0 : fromBehind(s.yaw, front, FRONT))
@@ -48,6 +53,31 @@ describe('a talk in the aisle between counters', () => {
       expect(between.rise).toBeGreaterThanOrEqual(16)
       expect(between.hidden).toBeLessThan(between.square / 5)
       expect(between.lowest).toBeGreaterThan(level.lowest - 0.03)
+    }
+  })
+
+  it('is filmed over the one without goods all along it, when the room tells how high they stand', () => {
+    const low = (till: number, island: number) => (_: number, z: number) => (z === 3 ? till : island)
+    for (const x of [4.8, 5.5, 6.2])
+      for (const by of [-1.4, 1.4]) {
+        const over = (tops: (x: number, z: number) => number) =>
+          Math.cos((filmed(row(3, 5, 6), [x, 4.5], [x + by, 4.5], undefined, tops).shot.yaw * Math.PI) / 180)
+        expect(over(low(1.05, 1.55))).toBeLessThan(0)
+        expect(over(low(1.55, 1.05))).toBeGreaterThan(0)
+      }
+  })
+
+  it('the shop: over the till, wherever in the aisle the two stand', () => {
+    const plan = planShop(0, 0)
+    const counters = (x: number, z: number) => reaches(plan, x, z) !== undefined
+    for (const [hero, keeper] of [
+      [4.9, 6.3],
+      [5.6, 7],
+      [6.9, 5.5],
+    ] as const) {
+      const { shot } = filmed(counters, [hero, 4.5], [keeper, 4.5], undefined, (x, z) => reaches(plan, x, z))
+      expect(Math.cos((shot.yaw * Math.PI) / 180)).toBeLessThan(0)
+      expect(shot.pitch).toBeGreaterThanOrEqual(28)
     }
   })
 

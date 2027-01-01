@@ -428,7 +428,8 @@ export default definePlugin({
       run: (ctx) => room.enter(ctx.actor),
     })
     // talking to Tosha is a close-up of the two of you (behind the counter inside)
-    if (api.services.find('cutscene:talk')) api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.keeper() : null))
+    if (api.services.find('cutscene:talk'))
+      api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.keeper() : null), null, undefined, room.reaches)
     api.ui.window({
       id: 'shop:counter',
       title: 'Лавка Тоши',

@@ -9,7 +9,7 @@ import { t, type Entity, type PluginApi, type ReadonlySignal, type RegistryView,
 import { makeKeeper, type Keeper, type KeeperLook } from '@shared/keeper'
 import { wallColumn } from '@shared/roomWalls'
 import { Display } from './display'
-import { goodSpot, ISLAND_TOP, planShop, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
+import { goodSpot, ISLAND_TOP, planShop, reaches, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
 import { followSpot, giveWay } from './levels'
 import type { ShowDef } from './showing'
 
@@ -33,6 +33,8 @@ export interface ShopRoom {
   /** Тоша inside (for the conversation's close-up), while the shop is shown. */
   keeper(): Obj | null
   inside(): boolean
+  /** How high what stands at a cell reaches (blocks over the floor). */
+  reaches(x: number, z: number): number | undefined
 }
 
 export function setupShopRoom(
@@ -354,5 +356,6 @@ export function setupShopRoom(
     },
     keeper: () => tosha?.obj ?? null,
     inside,
+    reaches: (x, z) => reaches(plan(), x, z),
   }
 }

@@ -2,13 +2,12 @@
 import type { Entity, PluginApi } from '@sdk'
 import { angleDiff, type Shot, type ShotInput } from './shot'
 
-/** Seen from here, a head is about so wide to each side (blocks), its face is so far before the middle of it, and the mouth and the breast are so far under the eyes. */
+/** Seen from here, a head is about so wide to each side (blocks), its face is so far before the middle of it, and the mouth is so far under the eyes. */
 const ACROSS = 0.38
 const AHEAD = 0.28
 const MOUTH = 0.17
-const BREAST = 0.55
-/** The board on a counter stands so much over its cell (blocks). */
-const BOARD = 0.08
+/** A counter is so high (blocks) where the room does not tell. */
+const COUNTER = 1.08
 /** The way to the camera is walked in such steps (blocks), from in front of the face; so far out things still loom in the picture. */
 const STEP = 0.125
 const FROM = 0.375
@@ -24,11 +23,15 @@ const THINS = 0.5
  * so it hides no face, but its stump is in the picture: it counts for so much of a whole one. */
 const WALL = 2.5
 const STUMP = 0.08
-/** What lies on a counter takes about this much of it. */
-const THINGS = 0.4
+/** What lies on a counter is up to so high (blocks), and takes about this much of it. */
+const LIES = 0.47
+const THINGS = 0.29
 /** Someone else is about so far round their middle, and so tall (blocks). */
 const AROUND = 0.45
 const TALL = 1.6
+
+/** How high (blocks over the floor) the counter at (x, z) is, with the goods that stand all along it, for a room that knows. */
+export type Tops = (x: number, z: number) => number | undefined
 
 type Face = { readonly x: number; readonly y: number; readonly z: number }
 
@@ -50,7 +53,7 @@ export function standing(api: PluginApi): (x: number, y: number, z: number) => b
 }
 
 /** How much hides the two faces from a shot (0: nothing): `a` counts twice, it is who talks to the player. */
-export function clearView(api: PluginApi, eyes: () => number) {
+export function clearView(api: PluginApi, eyes: () => number, tops: () => Tops | undefined = () => undefined) {
   const people = api.entities.query('biped', 'transform')
   const stands = standing(api)
   /** Someone other than the two is there. */
@@ -68,12 +71,13 @@ export function clearView(api: PluginApi, eyes: () => number) {
     const uz = Math.cos(yaw) * Math.cos(pitch)
     const uy = Math.sin(pitch)
     const indoors = !!api.interiors.current
+    const known = tops()
     let score = 0
     for (let ray = 0; ray < 6; ray++) {
       const f = ray < 3 ? a : b
       const side = ((ray % 3) - 1) * ACROSS
       // (the mouth is in the middle)
-      const chin = (side ? 0 : MOUTH) + BOARD
+      const chin = side ? 0 : MOUTH
       const fx = f.x + Math.cos(yaw) * side
       const fz = f.z - Math.sin(yaw) * side
       // (where the cut is on the way from this face)
@@ -83,9 +87,11 @@ export function clearView(api: PluginApi, eyes: () => number) {
         const y = f.y + eyes() + uy * (d - AHEAD)
         const z = Math.floor(fz + uz * d)
         const wall = indoors && api.world.isSolid(x, Math.floor(f.y + WALL), z)
-        const solid = wall || api.world.isSolid(x, Math.floor(y - chin), z)
-        // (over a counter: the lower it goes, the more what lies there is in the way)
-        const low = !solid && api.world.isSolid(x, Math.floor(y - BREAST), z) ? ((Math.floor(y) - (y - BREAST)) / BREAST) ** 2 * THINGS : 0
+        // (so far over the counter here, if there is one)
+        const over = api.world.isSolid(x, Math.floor(f.y), z) ? y - f.y - (known?.(x, z) ?? COUNTER) : REACH
+        const solid = wall || over < chin || api.world.isSolid(x, Math.floor(y), z)
+        // (the lower it goes, the more what lies there is in the way)
+        const low = !solid && over < LIES ? ((LIES - over) / LIES) ** 2 * THINGS : 0
         if (!solid && !low && !stands(x, y, z) && !someone(fx + ux * d, y, fz + uz * d, a, b)) continue
         score += (wall ? STUMP : solid ? 1 : low || THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1) * (STEP / WHOLE)
       }
