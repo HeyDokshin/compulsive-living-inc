@@ -60,8 +60,12 @@ const BUDGETS = {
     room: { calls: 195, triangles: 520_000, shadows: pass(80, 410_000), scene: pass(80, 120_000) },
   },
 } as const
-/** Full-screen passes (sky, effects) and the interface's glass: a few quads each, on any level. */
-const QUADS = { post: 40, glass: 6 }
+/**
+ * Full-screen passes (sky, effects) and the interface's glass: a few quads each, on any level. Ultra has 30, and 11 more in a
+ * frame that measures the light for the eye (`LuminanceProbe`, every quarter of a second): where a frame takes longer than
+ * that, it may be each of them, and the median counts it (41 on a busy machine).
+ */
+const QUADS = { post: 45, glass: 6 }
 
 type Budget = (typeof BUDGETS)[keyof typeof BUDGETS]['island' | 'room']
 function within(cost: FrameCost, budget: Budget, label: string): void {
