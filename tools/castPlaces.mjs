@@ -200,12 +200,12 @@ export const PLACES = {
       await page.evaluate((/** @type {any} */ y) => /** @type {any} */ (globalThis.__stage.player().transform.y = y), 8)
       const view = (/** @type {object} */ more) =>
         page.evaluate(
-          (/** @type {any} */ { x, z, up, yaw, pitch, zoom }) => {
+          (/** @type {any} */ { x, z, up, yaw, pitch, zoom, clip = 200 }) => {
             const { game } = /** @type {any} */ (globalThis)
             const cam = game.renderer.iso
             game.ui.cinema.value = true
             cam.shot.target.set(x, 8 + up, z)
-            Object.assign(cam.shot, { yaw, pitch, zoom, clip: 200 })
+            Object.assign(cam.shot, { yaw, pitch, zoom, clip })
             cam.cut(true, 0.05)
           },
           { ...seat, ...more },
@@ -213,7 +213,8 @@ export const PLACES = {
       await view({ up: 1, yaw: 45, pitch: 35, zoom: 2.4 })
       await settle(1500, room)
       await shoot('lobby')
-      await view({ up: 1, yaw: 20, pitch: 14, zoom: 9 })
+      // (the hero before the desk is cut away)
+      await view({ up: 1.35, yaw: 35, pitch: 14, zoom: 7, clip: 2 })
       await settle(500, room)
       await shoot('close')
       await settle(7000, room)
