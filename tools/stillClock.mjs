@@ -6,6 +6,9 @@
  * numbers (three numbers every node of a material) changes nothing in the frames after. Between two frames everything on its way is
  * waited for (workers, files, pictures, the graphics card), and what the workers answer is handed over in the order it was
  * asked for. Shaders are linked at once, not whenever the driver is ready.
+ *
+ * Not so for characters stepped from moment to moment (`castStage.mjs`): those seconds wait for nothing, the graphics card's answers
+ * come when they come. They and what is shot after them in the same run are a little apart: compare them in a run of their own.
  */
 
 /** Runs in the page: it can use nothing from this file. */
