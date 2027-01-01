@@ -1,5 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
-import { Group, Vector3, type Object3D, type Scene } from 'three'
+import { Group, type Object3D, type Scene } from 'three'
 import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
 import { disposeView } from './disposeView'
@@ -13,6 +13,7 @@ import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { makeBlobTexture } from './blobTexture'
+import { CloseLook } from './closeLook'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
 import { EntityViews } from './EntityViews'
@@ -169,9 +170,8 @@ export class EntityRenderer {
    * Renderer on the island; null: all of it in both (a room, where mirrors look outside the picture).
    */
   shownIn: ((x: number, y: number, z: number, r: number) => number) | null = null
-  /** Where the camera is, and how many pixels a block takes one block away from it. */
-  readonly eye = new Vector3()
-  lens = 0
+  /** How closely the camera looks at each (aimed by the Renderer). */
+  readonly close = new CloseLook()
   /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
   lift: (x: number, z: number, y?: number) => number = () => 0
   /** …and for one who stands on their feet: a little way down in the snow; and who is told of their every step. */
@@ -407,7 +407,7 @@ export class EntityRenderer {
     furOf(view)?.at(dist)
     const pictures = view.userData.pictures as readonly PictureSet[] | undefined
     if (pictures) {
-      const pixels = this.lens / Math.max(0.1, this.eye.distanceTo(view.position))
+      const pixels = this.close.at(view.position)
       for (const set of pictures) set.seenAt(pixels)
     }
     const anim = animOf(view)

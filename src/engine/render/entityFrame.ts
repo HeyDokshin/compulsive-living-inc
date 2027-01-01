@@ -25,8 +25,7 @@ export function aimEntities(
   entities.ghosts.aim(iso.shotWeight < 0.5 && iso.eyeShown < 0.5, pipeline === 'hdr', cfg.style.ghostCover)
   entities.focusX = center.x
   entities.focusZ = center.z
-  entities.eye.copy(iso.camera.position)
-  entities.lens = (iso.camera.projectionMatrix.elements[5]! * resolution.drawn.height) / 2
+  entities.close.aim(iso.camera, resolution.drawn.height)
   entities.lamps = lamps
   entities.lampGlow = outdoors ? uniforms.glow.uGlow.value / Math.max(1e-3, cfg.render.glow.intensity) : 0
   entities.worn.under(outdoors, cover.prints.snowfall, uniforms.waterLight.uRain.value)
