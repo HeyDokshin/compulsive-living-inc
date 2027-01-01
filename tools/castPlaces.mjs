@@ -266,16 +266,16 @@ export const PLACES = {
       await settle(800)
     },
   },
-  // Tosha behind his counter from the front and from the side, and Kapa over her papers
+  // Tosha by the door and before her till, from the front and from the side, and Kapa over her papers
   keepers: {
-    ends: ['tosha', 'tosha-side', 'tosha-talk', 'kapa', 'kapa-side', 'kapa-writes'],
+    ends: ['tosha-talk', 'tosha', 'tosha-side', 'tosha-till', 'kapa', 'kapa-side', 'kapa-writes'],
     async take(at) {
       const { page, cmd, settle, shoot } = at
       await cmd('weather clear')
       await cmd('time 13:00')
-      const close = (/** @type {string} */ ref, /** @type {number} */ yaw, zoom = 10) =>
+      const close = (/** @type {string} */ ref, /** @type {number} */ yaw, { clip = 200, stands = true } = {}) =>
         page.evaluate(
-          (/** @type {any} */ { ref, yaw, zoom }) => {
+          (/** @type {any} */ { ref, yaw, clip, stands }) => {
             const { game, __stage } = /** @type {any} */ (globalThis)
             /** @type {any} */
             let who = null
@@ -283,34 +283,52 @@ export const PLACES = {
             who ??= [...game.entities.world.with('model', 'view')].find((e) => e.model.ref === ref)?.view
             const at = who.getWorldPosition(who.position.clone())
             const turn = who.rotation.y
-            // (before whoever keeps the counter, so near that they look)
-            Object.assign(__stage.player().transform, { x: at.x + Math.sin(turn) * 2.6 + 0.4, z: at.z + Math.cos(turn) * 2.6, rotY: turn + Math.PI })
+            // (before the desk, so near that they look)
+            if (stands)
+              Object.assign(__stage.player().transform, { x: at.x + Math.sin(turn) * 2.6 + 0.4, z: at.z + Math.cos(turn) * 2.6, rotY: turn + Math.PI })
             const cam = game.renderer.iso
             game.ui.cinema.value = true
             cam.shot.target.set(at.x, at.y + 0.95, at.z)
-            Object.assign(cam.shot, { yaw: (turn * 180) / Math.PI + yaw, pitch: 12, zoom, clip: 200 })
+            Object.assign(cam.shot, { yaw: (turn * 180) / Math.PI + yaw, pitch: 12, zoom: 10, clip })
             cam.cut(true, 0.05)
           },
-          { ref, yaw, zoom },
+          { ref, yaw, clip, stands },
         )
+      /** A talk with her, filmed from where the player's own view is. */
+      const talks = async (/** @type {string} */ end) => {
+        await lookAway(at)
+        await settle(1500, 'shop:room')
+        await page.evaluate(() => {
+          const { game } = /** @type {any} */ (globalThis)
+          game.ui.cinema.value = false
+          game.ui.open('shop:counter')
+        })
+        await settle(4000, 'shop:room')
+        await shoot(end, { hud: true })
+        await lookAway(at)
+      }
       await cmd('shop in')
       await settle(1500, 'shop:room')
-      await lookAway(at)
-      await close('shop:tosha', 0)
-      await settle(1200, 'shop:room')
-      await shoot('tosha')
-      await close('shop:tosha', 65)
-      await settle(1200, 'shop:room')
-      await shoot('tosha-side')
-      await lookAway(at)
+      // (where she meets whoever comes in)
+      await talks('tosha-talk')
+      // (the two of them before the till, as if they had walked there together: she comes after the player)
       await page.evaluate(() => {
-        const { game } = /** @type {any} */ (globalThis)
-        game.ui.cinema.value = false
-        game.ui.open('shop:counter')
+        const { game, __stage } = /** @type {any} */ (globalThis)
+        const p = __stage.player().transform
+        Object.assign(p, { x: p.x - 0.5, z: p.z - 4, rotY: Math.PI })
+        game.renderer.scene.traverse((/** @type {any} */ o) => o.userData.skinned && o.name === 'shop:tosha' && o.position.set(p.x + 1.4, p.y, p.z + 0.1))
       })
       await settle(4000, 'shop:room')
-      await shoot('tosha-talk', { hud: true })
-      await lookAway(at)
+      // (who stands right before her is cut away, and the end of the till)
+      for (const [end, yaw, clip] of /** @type {const} */ ([
+        ['tosha', 0, 0.7],
+        ['tosha-side', -35, 0.6],
+      ])) {
+        await close('shop:tosha', yaw, { clip, stands: false })
+        await settle(1200, 'shop:room')
+        await shoot(end)
+      }
+      await talks('tosha-till')
       await page.evaluate(() => {
         const { game, __stage } = /** @type {any} */ (globalThis)
         void game.transit.change(__stage.player(), null)
@@ -415,21 +433,28 @@ export const PLACES = {
       await settle(800)
     },
   },
-  // the way in by boat, with a cape and with a bag on
+  // the way in by boat, the ferrywoman from the front, and with a cape and with a bag on
   boat: {
-    ends: ['in', 'cape', 'satchel', 'tall', 'mixed'],
+    ends: ['in', 'osya', 'cape', 'satchel', 'tall', 'mixed'],
     async take(at) {
       const { page, cmd, settle, shoot, tune } = /** @type {Tools & { tune: any }} */ (at)
-      const before = await page.evaluate(tune, [
-        ['onboarding', 'rideSeconds', 60],
-        ['onboarding', 'lookRound', 0],
-        ['onboarding', 'shot', [0, 1].map((t) => ({ at: t, yaw: 118, pitch: 4, zoom: 2.4, focus: 1 }))],
-      ])
+      // (the ride's own zoom is so many times the usual one, which the scene before may have left anyhow)
+      const usual = await page.evaluate(() => /** @type {any} */ (globalThis).game.engineConfig.camera.zoom)
+      const from = (/** @type {number} */ yaw, /** @type {number} */ zoom) => [
+        'onboarding',
+        'shot',
+        [0, 1].map((t) => ({ at: t, yaw, pitch: 4, zoom: zoom / usual, focus: 1 })),
+      ]
+      const before = await page.evaluate(tune, [['onboarding', 'rideSeconds', 60], ['onboarding', 'lookRound', 0], from(118, 9)])
       const was = await page.evaluate(() => ({ .../** @type {any} */ (globalThis).__stage.player().model }))
       await cmd('time 13:00')
       await cmd('intro ride')
       await settle(6000)
       await shoot('in')
+      await page.evaluate(tune, [from(40, 8.5)])
+      await settle(700)
+      await shoot('osya')
+      await page.evaluate(tune, [from(118, 9)])
       for (const [end, model] of Object.entries({
         cape: { ref: 'player:maggie', wear: { back: 'worn:cape' } },
         satchel: { ref: 'player:curly', wear: { bag: 'worn:satchel', hat: 'worn:straw_hat' } },
@@ -442,8 +467,9 @@ export const PLACES = {
           e.model = { shape: 'skinned', size: [1, 1, 1], color: '#fff', anchor: 'bottom', ...model }
           game.renderer.entityRenderer.refresh(e)
         }, model)
-        // (from the start for each: the way in is soon over)
+        // (from the start for each, as the way in is soon over; they must be out of the boat before it comes anew)
         await cmd('intro skip')
+        await page.waitForFunction(() => !(/** @type {any} */ (globalThis).game.ui.holds.locked.value))
         await cmd('intro ride')
         await settle(3000)
         await shoot(end)

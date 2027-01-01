@@ -117,16 +117,25 @@ export const SCENES = {
   'act-neighbours-back': { who: rows([NEW.slice(0, 6), NEW.slice(6)], 1.3, 2.2, { turn: 180 }), zoom: 5.4 },
   // everybody claps: the hands meet before the coat, and come apart
   'act-claps': { who: rows(EVERYBODY, 1.25, 2.2, { does: 'clap' }), zoom: 3.4, moments: [0.3, 0.6, 0.9] },
-  // a gesture made on the way: the legs go on
+  // a gesture made on the way, side by side with one who only walks: the legs go on, and how the arms do is seen
   'act-on-the-way': {
     who: [
-      { id: 'villagers:bublik', at: [-3, 0], turn: 65, walks: 2.2, does: 'nod' },
-      { id: 'villager:murka', at: [-3, -1.6], turn: 65, walks: 2.2, does: 'wave' },
-      { id: 'villagers:zefirka', at: [-3, 1.6], turn: 65, walks: 2.2, does: 'clap' },
+      { id: 'villagers:bublik', at: [0, -2], turn: 30, walks: 2.2, does: 'nod' },
+      { id: 'villagers:bublik', at: [-1.4, -2], turn: 30, walks: 2.2 },
+      { id: 'villager:murka', at: [1.3, -2], turn: 30, walks: 2.2, does: 'wave' },
+      { id: 'villagers:zefirka', at: [2.5, -2], turn: 30, walks: 2.2, does: 'clap' },
     ],
-    zoom: 6,
+    zoom: 5.4,
     before: 0.8,
     moments: [0.15, 0.3, 0.45, 0.6, 0.8],
+    follows: true,
+  },
+  // the ferrywoman on foot: on the island she is mostly seen in her boat
+  'act-osya-walks': {
+    who: [{ id: 'onboarding:osya', at: [-1.5, -1], turn: 50, walks: 2.2 }],
+    zoom: 10,
+    before: 0.8,
+    moments: [0, 0.15, 0.3, 0.45],
     follows: true,
   },
   // one step, seen level with the boots: the shade goes with the foot that is up
