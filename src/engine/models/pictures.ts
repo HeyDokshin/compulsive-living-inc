@@ -53,6 +53,9 @@ interface Picture {
   stale: boolean
 }
 
+/** The name of a file for the console (a mod's may be the whole of it: `data:`). */
+const shortly = (url: string) => url.slice(url.lastIndexOf('/') + 1, url.lastIndexOf('/') + 40)
+
 type Redraw = (size: Readonly<{ width: number; height: number }>) => void
 
 /** The same smaller; null: it could not be made. */
@@ -318,7 +321,7 @@ export class PictureSet {
       }
       // (read, and could not be unpacked: what there is stays, as when the file could not be read)
       if (!image) {
-        if (!this.wait) log.warn(`picture ${n} of ${from} could not be unpacked`)
+        if (!this.wait) log.warn(`picture ${n} of ${shortly(from)} could not be unpacked`)
         this.wait = RETRY
         continue
       }
@@ -458,7 +461,7 @@ export class Pictures {
   list(): Array<{ file: string; megabytes: number; resting: boolean; unseen: number }> {
     return [...this.sets]
       .map((s) => ({
-        file: s.url.slice(s.url.lastIndexOf('/') + 1, s.url.lastIndexOf('/') + 40),
+        file: shortly(s.url),
         megabytes: s.megabytes,
         resting: s.resting,
         unseen: s.unseen,
