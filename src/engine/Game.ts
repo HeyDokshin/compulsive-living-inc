@@ -156,8 +156,8 @@ export class Game extends GameCore {
     this.readBack = new ReadBack(this.renderer.renderer)
     this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack)
     this.icons.render = (id, palette, style, px, finish) => this.iconRenderer.draw(id, palette, style, px, finish)
-    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack, (spec) =>
-      this.renderer.entityRenderer.create(spec, undefined, true),
+    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack, (spec, passing) =>
+      this.renderer.entityRenderer.create(spec, undefined, passing),
     )
     this.icons.figure = (spec, opts) => this.portraits.of(spec, opts)
     this.icons.view = (id, palette, finish) => this.iconRenderer.view(id, palette, finish)

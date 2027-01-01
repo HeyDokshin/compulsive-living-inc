@@ -425,7 +425,8 @@ export const renderConfig = z
             relief: z.number().min(0.25).max(1).default(1).meta({ label: 'characters: relief', step: 0.25 }),
             /**
              * …and so does anybody of whom a block takes this many pixels of the picture as it is drawn: a view from the eyes, a photo close by.
-             * Below it only the finest drawing is a little softer, and nobody in a crowd or in a talk is so large on Medium (on an upright tablet, close by at the lower edge, they are nearly so).
+             * Below it only the finest drawing is a little softer, and nobody in a crowd or in a talk is so large on Medium on level ground with the camera as it stands at first. With the camera
+             * tilted low one or two in the foreground are.
              */
             wholeFrom: z.number().min(50).max(2000).default(600).meta({ label: 'characters: pictures whole from (px/block)', step: 10 }),
           })

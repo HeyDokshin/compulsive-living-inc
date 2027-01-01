@@ -1,4 +1,4 @@
-/** On Medium nobody one sees in a crowd is so large on a phone or a tablet that their pictures would come whole: that is for closer looks. */
+/** On Medium nobody one sees in a crowd is so large on a phone or a tablet that their pictures would come whole: that is for closer looks. (On level ground, with the tilt the camera has at first.) */
 import { PerspectiveCamera, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'

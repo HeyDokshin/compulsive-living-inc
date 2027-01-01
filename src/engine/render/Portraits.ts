@@ -91,7 +91,8 @@ export class Portraits {
     private readonly renderer: WebGLRenderer,
     private readonly library: ModelLibrary,
     private readonly back: Pick<ReadBack, 'read'>,
-    private readonly create: (spec: ModelSpec) => Object3D,
+    /** `passing`: its pictures are taken as they are, nobody's files are read whole for a portrait. */
+    private readonly create: (spec: ModelSpec, passing: true) => Object3D,
   ) {
     const sun = new DirectionalLight('#fff1e0', 2)
     sun.position.set(2.5, 4, 5)
@@ -190,7 +191,7 @@ export class Portraits {
     const { skinned } = this.library
     skinned.brief = true
     try {
-      return this.create(spec)
+      return this.create(spec, true)
     } finally {
       skinned.brief = false
     }

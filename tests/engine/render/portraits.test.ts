@@ -13,7 +13,7 @@ beforeEach(() => {
 })
 afterEach(() => void vi.unstubAllGlobals())
 
-function studio(create: () => Object3D) {
+function studio(create: (spec: never, passing: boolean) => Object3D) {
   const skinned = { brief: false, blow: () => undefined, eachEyes: (_: (slot: object) => void): void => undefined, fur: {} }
   const info = { render: { calls: 0, triangles: 0 } }
   const renderer = new Proxy({ info, compileAsync: () => Promise.resolve() }, { get: (o, k) => (k in o ? o[k as 'info'] : () => null) })
@@ -31,6 +31,12 @@ const spec = { shape: 'skinned', ref: 'a:b' } as never
 it('the same character is drawn once', async () => {
   const { portraits } = studio(() => someone())
   expect([await portraits.of(spec), await portraits.of(spec)]).toEqual(['picture 1', 'picture 1'])
+})
+
+it('takes the pictures of a character as they are: a page of portraits makes nobody’s whole', async () => {
+  const asked: boolean[] = []
+  await studio((_, passing) => (asked.push(passing), someone())).portraits.of(spec)
+  expect(asked).toEqual([true])
 })
 
 it('one whose head could not be read is drawn again when asked for again', async () => {
