@@ -1,6 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
-import { FinishMaterials } from '../models/finishMaterial'
-import { BoxGeometry, Group, Mesh, MeshLambertMaterial, type Object3D, type Scene } from 'three'
+import { Group, type Object3D, type Scene } from 'three'
 import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
 import { disposeView } from './disposeView'
@@ -8,13 +7,14 @@ import { countNodes, Ghosts } from './ghost'
 import type { Entities } from '../ecs/Entities'
 import { ArrivingViews } from './ArrivingViews'
 import type { ModelLibrary } from '../models/ModelLibrary'
-import { lookOf, type SkinnedAnim } from '../models/SkinnedLibrary'
+import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { makeBlobTexture } from './blobTexture'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
+import { EntityViews } from './EntityViews'
 import { modelQuery, neverCulled, placedQuery, playerQuery, walkerQuery } from './entityQueries'
 import { PartTurns } from './PartTurns'
 import { isFarCharacter, lodReach, TREE_LOD_DISTANCE } from './lod'
@@ -26,7 +26,6 @@ import { HiddenHead } from './ownHead'
 import { animOf, PlacedCharacters, type RoundShade } from './PlacedCharacters'
 import { Sightline } from './Sightline'
 import { StandIns } from './StandIns'
-import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
 import { FootShades } from './footShade'
 import { Shown } from './shownIn'
@@ -53,9 +52,7 @@ export class EntityRenderer {
   private turns = new PartTurns()
   /** Things drawn away from where they are (a fruit on its way down). */
   private offsets = new EntityOffsets()
-  private boxGeometries = new Map<string, BoxGeometry>()
-  private boxFinishes = new FinishMaterials()
-  private boxMaterials = new Map<string, MeshLambertMaterial>()
+  private readonly views: EntityViews
   /** Characters show through what hides them. */
   readonly ghosts: Ghosts
   /** Characters who are objects of a room and no entities. */
@@ -69,13 +66,14 @@ export class EntityRenderer {
   private unsubRemoved: () => void
 
   constructor(
-    private uniforms: SceneUniforms,
+    uniforms: SceneUniforms,
     private scene: Scene,
     private entities: Entities,
     private library: ModelLibrary,
     /** The world being drawn (the ground under blob shadows). */
     public world: VoxelWorld,
   ) {
+    this.views = new EntityViews(uniforms, library)
     this.ghosts = new Ghosts(uniforms)
     this.worn = new WornWeather(uniforms.weather)
     this.models = modelQuery(entities)
@@ -520,33 +518,9 @@ export class EntityRenderer {
     this.waiting.clear()
   }
 
+  /** What a `model` looks like, by itself. */
   create(spec: ModelSpec, turned?: readonly string[]): Object3D {
-    if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true, turned })
-    // (till its file is there, or for good if there is none, a character is an empty view over its soft shadow)
-    if (spec.shape === 'skinned') {
-      return this.library.skinned.create(spec.ref ?? '', {
-        ...lookOf(spec),
-        part: (slot) => {
-          const id = spec.wear?.[slot]
-          if (id) return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })
-        },
-      })
-    }
-    if (spec.shape === 'rig' && spec.ref) return this.library.createRig(spec.ref, spec)
-    const [w, h, d] = spec.size
-    const gKey = `${w}x${h}x${d}:${spec.anchor}`
-    let geo = this.boxGeometries.get(gKey)
-    if (!geo) {
-      geo = new BoxGeometry(w, h, d)
-      geo.userData.shared = true
-      if (spec.anchor === 'bottom') geo.translate(0, h / 2, 0)
-      this.boxGeometries.set(gKey, geo)
-    }
-    let mat = this.boxMaterials.get(spec.color)
-    if (!mat) this.boxMaterials.set(spec.color, (mat = stylize(this.uniforms, new MeshLambertMaterial({ color: spec.color }), { weather: true })))
-    const mesh = new Mesh(geo, this.boxFinishes.get(mat, spec.finish))
-    mesh.castShadow = mesh.receiveShadow = true
-    return mesh
+    return this.views.make(spec, turned)
   }
 
   /** A soft round shadow on the ground (or raised snow slab) under (x, y, z): this `share` of it. */
@@ -576,11 +550,7 @@ export class EntityRenderer {
     this.arriving.clear()
     this.batches.dispose()
     this.blobs.dispose()
-    for (const g of this.boxGeometries.values()) g.dispose()
-    this.boxGeometries.clear()
-    for (const m of this.boxMaterials.values()) m.dispose()
-    this.boxMaterials.clear()
-    this.boxFinishes.clear()
+    this.views.dispose()
     this.ghosts.dispose()
   }
 }
