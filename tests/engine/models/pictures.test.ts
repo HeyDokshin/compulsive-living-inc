@@ -214,6 +214,21 @@ it('…also of one there is no tiny one of: they are drawn again as soon as it i
   expect(drawn).toEqual([1024])
 })
 
+it('…and one dyed while nothing is in its place is drawn once more when it is there', async () => {
+  vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no memory')))
+  const { color, loads, pictures, read, set, wait } = await dyed()
+  draw(color)
+  read.mockRejectedValueOnce(new Error('no network'))
+  pictures.readAgain()
+  await expect.poll(() => loads.pending).toBe(0)
+  // (it could not be read: who is dyed now is black)
+  const drawn: unknown[] = []
+  set.dyedFrom(color, () => void drawn.push((color.image as Bitmap | null)?.width))
+  for (let i = 0; i < 12; i++) (draw(color), wait(1))
+  await expect.poll(() => loads.pending).toBe(0)
+  expect(drawn).toEqual([1024])
+})
+
 it('one dyed from the tiny one, since the file could not be read, is made anew when it can be', async () => {
   const { color, drawn, dye, loads, read, wait } = await dyed()
   draw(color)

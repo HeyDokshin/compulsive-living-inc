@@ -154,7 +154,7 @@ export class PictureSet {
   dyedFrom(texture: Texture, again: () => void): () => void {
     const p = this.of(texture)
     p.dyes.add(again)
-    p.stale ||= p.small
+    p.stale ||= p.small || p.gone
     return () => void p.dyes.delete(again)
   }
 
