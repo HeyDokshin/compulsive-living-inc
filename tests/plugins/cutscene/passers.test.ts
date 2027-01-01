@@ -9,6 +9,8 @@ import type { Entity, PluginApi } from '../../../src/sdk'
 const shot: Shot = { x: 0, y: 1, z: 0, yaw: 0, pitch: 12, zoom: 8, clip: 2 }
 const a = { x: -0.7, z: 0 }
 const b = { x: 0.7, z: 0 }
+const looks = { facing: 24, cheat: 82, eyeHeight: 1 }
+const lens = { half: 12, spread: Math.tan((11 * Math.PI) / 180) }
 
 describe('who stands before the two', () => {
   it('is in the way when they hide a face or the cut would go through them, not beside, between or behind', () => {
@@ -76,7 +78,7 @@ describe('who stands before the two', () => {
       const people = [a, b, ...others].map((t) => ({ transform: { ...t, y: 0 } }))
       const world = { surfaceY: () => 0, blockerAt: () => undefined, isSolid: () => false }
       const api = { world, interiors: { current: null }, entities: { query: () => people } } as unknown as PluginApi
-      return clearView(api, () => 1)(shot, { ...b, y: 0 }, { ...a, y: 0 })
+      return clearView(api, looks, lens)(shot, { ...b, y: 0 }, { ...a, y: 0 })
     }
     expect(cost()).toBe(0)
     expect(cost({ x: 0.7, z: -1.2 })).toBe(0)
@@ -87,10 +89,10 @@ describe('who stands before the two', () => {
     const cost = (room: string | null, high: number) => {
       const world = { surfaceY: () => 0, blockerAt: () => undefined, isSolid: (_x: number, y: number, z: number) => z === 1 && y < high }
       const api = { world, interiors: { current: room }, entities: { query: () => [] } } as unknown as PluginApi
-      return clearView(api, () => 1)(shot, { ...b, y: 0 }, { ...a, y: 0 })
+      return clearView(api, looks, lens)(shot, { ...b, y: 0 }, { ...a, y: 0 })
     }
     expect(cost('test:room', 4)).toBeGreaterThan(0)
-    expect(cost('test:room', 4)).toBeLessThan(cost('test:room', 1) / 2)
-    expect(cost(null, 4)).toBeGreaterThanOrEqual(cost('test:room', 1))
+    expect(cost('test:room', 4)).toBeLessThan(cost('test:room', 2) / 2)
+    expect(cost(null, 4)).toBeGreaterThanOrEqual(cost('test:room', 2))
   })
 })

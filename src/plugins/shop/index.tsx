@@ -145,6 +145,9 @@ export const Config = z.object({
   keeperApart: z.number().min(0.2).max(2).default(0.8).meta({ label: 'keeper apart', step: 0.05 }),
   keeperRadius: z.number().min(0.05).max(0.5).default(0.3).meta({ label: 'keeper radius', step: 0.05 }),
   followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
+  /** Called from across the shop she comes up at this speed (cells/s), and the close-up waits for her so long at the most (s). */
+  comeSpeed: z.number().min(0.5).max(10).default(4.5).meta({ label: 'comes at (cells/s)', step: 0.1 }),
+  comeWithin: z.number().min(0).max(20).default(4).meta({ label: 'comes within (s)', step: 0.5 }),
   /** How bright the room's lanterns are by day (the rest of their light is the rooms kit's `lanterns`). */
   lanternDay: z.number().min(0).max(4).default(1.1).meta({ label: 'lanterns by day', step: 0.05 }),
   /** After dark, as the lanterns by the wall don't reach across the room: how bright its ambient light is (1 = as the
@@ -392,6 +395,8 @@ export default definePlugin({
     let talking = false
     const players = api.entities.query('player', 'transform')
 
+    /** Her window is open. */
+    let calls = false
     // inside the shop: goods on the shelves, Tosha behind the counter
     const room = setupShopRoom(api, {
       shop,
@@ -400,6 +405,7 @@ export default definePlugin({
       version,
       look,
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },
+      come: { speed: cfg.comeSpeed, within: cfg.comeWithin },
       body: { apart: cfg.keeperApart, radius: cfg.keeperRadius },
       showing,
       night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
@@ -417,6 +423,7 @@ export default definePlugin({
         api.ui.open('shop:counter')
       },
       talking: () => talking,
+      called: () => calls,
     })
     api.registry('interactions').register({
       id: 'shop:talk',
@@ -427,9 +434,11 @@ export default definePlugin({
       label: 'Зайти в лавку',
       run: (ctx) => room.enter(ctx.actor),
     })
-    // talking to Tosha is a close-up of the two of you (behind the counter inside)
+    api.events.on('ui:opened', ({ id }) => void (calls = id === 'shop:counter'))
+    api.events.on('ui:closed', ({ id }) => id === 'shop:counter' && (calls = false))
+    // talking to Tosha is a close-up of the two of you, once she has come up
     if (api.services.find('cutscene:talk'))
-      api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.keeper() : null), null, undefined, room.reaches)
+      api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.beside() : null), null, undefined, room.reaches)
     api.ui.window({
       id: 'shop:counter',
       title: 'Лавка Тоши',
