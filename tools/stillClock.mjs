@@ -303,13 +303,15 @@ export function install({ start, seed }) {
   }
 }
 
-const called = (fn, arg) => `(${fn})(${JSON.stringify(arg) ?? ''})`
+/** A function for the page by its text (Playwright sends the text of a function, and calls it with what is given: no value is ever written into code). */
+const inPage = (text) => Object.assign(() => {}, { toString: () => text })
 
 /** `page.evaluate`, `waitForFunction` and `waitForTimeout` of a page whose clock is still: they wind it themselves. */
 export async function still(page, { start = Date.UTC(2026, 5, 15, 10), seed = 7 } = {}) {
   await page.addInitScript(install, { start, seed })
   const evaluate = page.evaluate.bind(page)
-  page.evaluate = (fn, arg) => evaluate(`stillClock.during(${called(fn, arg)})`)
-  page.waitForFunction = (fn, arg, { timeout = 30_000 } = {}) => evaluate(`stillClock.until(() => ${called(fn, arg)}, ${timeout})`)
-  page.waitForTimeout = (ms) => evaluate(`stillClock.run(${ms})`)
+  page.evaluate = (fn, arg) => evaluate(inPage(`(arg) => stillClock.during((${fn})(arg))`), arg)
+  page.waitForFunction = (fn, arg, { timeout = 30_000 } = {}) =>
+    evaluate(inPage(`([arg, timeout]) => stillClock.until(() => (${fn})(arg), timeout)`), [arg, timeout])
+  page.waitForTimeout = (ms) => evaluate((ms) => globalThis.stillClock.run(ms), ms)
 }
