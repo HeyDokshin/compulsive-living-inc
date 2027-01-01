@@ -65,7 +65,13 @@ export interface Talk {
   /** The desk stood empty as one came up to it: nobody speaks, the words are written, but the desk serves. */
   out: boolean
 }
+/** On an upright screen the camera looks so much higher (blocks): she sits over the one before her desk, and her ears stand clear of the bar. */
+const HIGHER = 0.12
 const QUIET: Talk = { page: null, line: null, out: false }
+
+function upright(shot: { y: number }, aspect: number): void {
+  if (aspect < 1) shot.y += HIGHER
+}
 
 /** The desk's window: a talk at the foot of the screen, and a whole sheet for each thing to look through. */
 export function deskWindow(deps: CuratorDeps): void {
@@ -75,7 +81,7 @@ export function deskWindow(deps: CuratorDeps): void {
     if (id === 'museum:desk') talk.value = QUIET
   })
   // talking to Mira is a close-up of the two of you (come back to a desk that was found empty, she lets one finish)
-  api.services.find('cutscene:talk')?.conversation('museum:desk', () => (talk.peek().out ? null : deps.curator()), null, 0)
+  api.services.find('cutscene:talk')?.conversation('museum:desk', () => (talk.peek().out ? null : deps.curator()), upright, 0)
   api.ui.window({
     id: 'museum:desk',
     title: 'Музей острова',
