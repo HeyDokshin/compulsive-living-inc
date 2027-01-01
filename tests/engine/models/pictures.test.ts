@@ -313,6 +313,39 @@ it('a file that cannot be read for that leaves what there is, and is tried again
   expect([sides(), read.mock.calls.length]).toEqual([[1024, 1024], 2])
 })
 
+/** One of the file's pictures comes as nothing: it was read, and could not be unpacked. */
+const unpacked = (color: number | null, relief: number | null) => [color, relief].map((px) => px && new Texture(bitmap(px))) as Array<Texture<Bitmap>>
+
+it('a picture that cannot be unpacked leaves the one there is, and the file is not read again and again for it', async () => {
+  const { play, read, set, sides } = await character()
+  await set.hold()
+  await play(2)
+  read.mockResolvedValue(unpacked(null, 1024))
+  await play(25, 320)
+  expect(sides()).toEqual([512, 1024])
+  expect(read.mock.calls.length).toBeLessThanOrEqual(3)
+  read.mockResolvedValue(unpacked(1024, 1024))
+  await play(12, 320)
+  expect(sides()).toEqual([1024, 1024])
+})
+
+it('…nor while the tiny ones are in their places', async () => {
+  const { color, loads, read, wait } = await file()
+  draw(color)
+  wait(70)
+  read.mockResolvedValue([null as unknown as Texture<Bitmap>])
+  for (let i = 0; i < 25; i++) {
+    draw(color)
+    wait(1)
+    await expect.poll(() => loads.pending).toBe(0)
+  }
+  expect(side(color)).toBe(64)
+  expect(read.mock.calls.length).toBeLessThanOrEqual(3)
+  read.mockResolvedValue([new Texture(bitmap(1024))])
+  for (let i = 0; i < 12; i++) (draw(color), wait(1))
+  await expect.poll(() => side(color)).toBe(1024)
+})
+
 it('the files are read one after another for that, not all at once', async () => {
   const [a, b] = [await character(), await character()]
   a.pictures.add(b.set)

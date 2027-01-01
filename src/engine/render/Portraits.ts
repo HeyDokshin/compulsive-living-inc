@@ -16,6 +16,7 @@ import {
 import type { ReadBack } from './ReadBack'
 import type { ModelSpec } from '../types'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import type { PictureSet } from '../models/pictures'
 import type { SkinnedAnim } from '../models/skinnedTypes'
 import { furOf } from '../models/skinFur'
 import { disposeView } from './disposeView'
@@ -33,11 +34,16 @@ export interface PortraitOptions {
   of?: PortraitOf
 }
 
-/**
- * Where the picture is cut: its middle and half its side, as shares of how high the eyes are above the feet; the
- * camera's turn round the character and its height (degrees). A 'face' goes from the collar to the tips of the ears.
- */
-const CUTS: Record<Exclude<PortraitOf, 'whole' | 'face'>, { middle: number; half: number; yaw: number; pitch: number }> = {
+/** Where the picture is cut: its middle and half its side; the camera's turn round the character and its height (degrees). */
+interface Cut {
+  middle: number
+  half: number
+  yaw: number
+  pitch: number
+}
+
+/** The middle and the half as shares of how high the eyes are above the feet. A 'face' goes from the collar to the tips of the ears. */
+const CUTS: Record<Exclude<PortraitOf, 'whole' | 'face'>, Cut> = {
   features: { middle: 0.98, half: 0.27, yaw: 8, pitch: 2 },
   bust: { middle: 0.52, half: 0.38, yaw: 20, pitch: 6 },
   legs: { middle: 0.19, half: 0.28, yaw: 28, pitch: 14 },
@@ -153,11 +159,14 @@ export class Portraits {
     this.scene.add(who)
     try {
       if (!(await this.whole(who))) return none
-      await this.library.pictures.ready(who)
       const anim = who.userData.skinned as SkinnedAnim | undefined
       this.library.skinned.blow(0) // (the wind, like the fur below, is set anew every frame)
       for (let i = 0; i < 4; i++) anim?.update(0.1)
       who.updateMatrixWorld(true)
+      const cut = this.cutOf(who, of)
+      // (many of them are small: only whoever is large in theirs has their files' pictures whole for it, as on the island)
+      for (const set of (who.userData.pictures as readonly PictureSet[] | undefined) ?? []) set.seenAt(px / (cut.half * 2))
+      await this.library.pictures.ready(who)
       const target = this.targetOf(px * FINER)
       const before = this.renderer.getRenderTarget()
       this.renderer.setRenderTarget(target)
@@ -166,7 +175,8 @@ export class Portraits {
       await linked
       await this.turn()
       if (this.gone) return none
-      this.frame(who, this.eyesOf(who), of)
+      this.eyesOf(who) // (not in the middle of a blink)
+      this.aim(cut)
       return { src: smaller(toCanvas(await this.shoot(who, target), px * FINER), px), whole: !who.userData.lacksHead }
     } finally {
       this.sitting.delete(who)
@@ -207,46 +217,42 @@ export class Portraits {
     return was > 0
   }
 
-  /** How high the eyes are above the feet (blocks). */
+  /** How high the eyes are above the feet (blocks); they look ahead, open. */
   private eyesOf(who: Object3D): number {
     let at = 0
     this.library.skinned.eachEyes((slot) => {
       if (slot.root !== who) return
       at = slot.height
-      Object.assign(slot.pose, restingEyes()) // (not in the middle of a blink)
+      Object.assign(slot.pose, restingEyes())
     })
     if (at) return at
     return this.box.setFromObject(who).max.y * EYES
   }
 
-  private frame(who: Object3D, eyes: number, of: PortraitOf): void {
-    const { camera } = this
-    let middle = 0
-    let half = 0
-    let turn = 16
-    let pitch = 7
-    if (of === 'face') {
-      this.box.setFromObject(who)
-      const top = Math.min(this.box.max.y * 1.03, eyes * EARS)
-      half = Math.max((top - eyes * COLLAR) / 2, eyes * FACE)
-      middle = top - half
-    } else if (of === 'whole') {
-      this.box.setFromObject(who)
-      this.box.getSize(this.size)
-      half = Math.max(this.size.y, this.size.x) * 0.54
-      middle = this.box.min.y + this.size.y / 2
-    } else {
-      const cut = CUTS[of]
-      middle = eyes * cut.middle
-      half = eyes * cut.half
-      turn = cut.yaw
-      pitch = cut.pitch
+  /** Where the picture of them as they stand now is cut (blocks). */
+  private cutOf(who: Object3D, of: PortraitOf): Cut {
+    const eyes = this.eyesOf(who)
+    if (of !== 'face' && of !== 'whole') {
+      const { middle, half, yaw, pitch } = CUTS[of]
+      return { middle: eyes * middle, half: eyes * half, yaw, pitch }
     }
+    this.box.setFromObject(who)
+    if (of === 'face') {
+      const top = Math.min(this.box.max.y * 1.03, eyes * EARS)
+      const half = Math.max((top - eyes * COLLAR) / 2, eyes * FACE)
+      return { middle: top - half, half, yaw: 16, pitch: 7 }
+    }
+    this.box.getSize(this.size)
+    return { middle: this.box.min.y + this.size.y / 2, half: Math.max(this.size.y, this.size.x) * 0.54, yaw: 16, pitch: 7 }
+  }
+
+  private aim({ middle, half, yaw, pitch }: Cut): void {
+    const { camera } = this
     const away = 10
     camera.position.set(
-      Math.sin(turn * RAD) * Math.cos(pitch * RAD) * away,
+      Math.sin(yaw * RAD) * Math.cos(pitch * RAD) * away,
       middle + Math.sin(pitch * RAD) * away,
-      Math.cos(turn * RAD) * Math.cos(pitch * RAD) * away,
+      Math.cos(yaw * RAD) * Math.cos(pitch * RAD) * away,
     )
     camera.lookAt(0, middle, 0)
     Object.assign(camera, { left: -half, right: half, top: half, bottom: -half })

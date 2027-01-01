@@ -81,7 +81,7 @@ export class PictureSet {
   seen = true
   /** How long nothing was (seconds). */
   unseen = 0
-  /** They could not be read: nobody asks for them for so long (seconds). */
+  /** They, or one of them, could not be had: nobody asks for them for so long (seconds). */
   wait = 0
   /** The card has lost them, and it is not yet their turn to be read. */
   queued = false
@@ -310,11 +310,16 @@ export class PictureSet {
     this.from = from
     for (const [n, p] of this.pictures) {
       const image = fresh[n]?.image as Image | undefined
-      if (!image) continue
       const share = this.shareOf(p)
       const resize = share !== p.share
       if (p.aside ? !(resize && p.dyes.size) : !(p.small || p.gone || others || resize)) {
-        image.close?.()
+        image?.close?.()
+        continue
+      }
+      // (read, and could not be unpacked: what there is stays, as when the file could not be read)
+      if (!image) {
+        if (!this.wait) log.warn(`picture ${n} of ${from} could not be unpacked`)
+        this.wait = RETRY
         continue
       }
       const sized = await smaller(image, share)
