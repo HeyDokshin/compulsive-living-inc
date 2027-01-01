@@ -89,16 +89,15 @@ describe('Mira at the desk of the museum', () => {
     expect(miras(g)).toHaveLength(0)
   })
 
-  it('the lamp on the desk is not before her face in a talk, as the view stands when one comes in', () => {
+  it('the lamp on the desk is not before her face in a talk, from either side', () => {
     const { curator, desks } = hallPlan(HALL_ID)
     const lamp = LAYOUTS.find((l) => l.id === HALL_ID)!.props.desk.find((d) => d.model === 'decor:table_lamp')!
-    // the camera of a talk stands square to the two, on the side the island is looked at from (45 degrees)
-    for (const aside of [-1, -0.6, 0, 0.6, 1]) {
-      const [toX, toZ] = [-aside / Math.hypot(aside, 3), -3 / Math.hypot(aside, 3)]
-      const [camX, camZ] = [-toZ, toX]
-      const [dx, dz] = [desks[0]!.x + lamp.at[0] - curator!.x, desks[0]!.z + 0.5 + lamp.at[2] - curator!.z]
-      const before = dx * camX + dz * camZ
-      expect(before < 0 || Math.abs(dx * toX + dz * toZ) > 1.2, `${aside} to the side of her`).toBe(true)
+    const seat = curator!.z + HallConfig.parse({}).curator.ahead
+    const [dx, dz] = [desks[0]!.x + lamp.at[0] - curator!.x, desks[0]!.z + 0.5 + lamp.at[2] - seat]
+    // the camera of a talk stands square to the two, on one side or the other: the lamp is seen so far from her towards the player
+    for (const aside of [-0.6, 0, 0.6]) {
+      const far = Math.hypot(aside, 3)
+      expect((dx * aside + dz * 3) / far, `${aside} to the side of her`).toBeGreaterThan(0.65)
     }
   })
 
