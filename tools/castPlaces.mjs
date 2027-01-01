@@ -442,7 +442,10 @@ export const PLACES = {
           e.model = { shape: 'skinned', size: [1, 1, 1], color: '#fff', anchor: 'bottom', ...model }
           game.renderer.entityRenderer.refresh(e)
         }, model)
-        await settle(4000)
+        // (from the start for each: the way in is soon over)
+        await cmd('intro skip')
+        await cmd('intro ride')
+        await settle(3000)
         await shoot(end)
       }
       await cmd('intro skip')
