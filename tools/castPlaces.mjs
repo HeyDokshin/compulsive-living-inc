@@ -577,11 +577,11 @@ export const PLACES = {
       await settle(500)
     },
   },
-  // the shade under the feet where the ground ends: on the stairs of the house and at the edge of a terrace
+  // the shade under the feet where the ground ends: at the edge of a terrace
   edges: {
-    ends: ['stairs', 'stairs-side', 'ledge', 'ledge-side'],
+    ends: ['ledge', 'ledge-side'],
     async take(at) {
-      const { page, cmd, settle, setupScene, shoot, spots } = at
+      const { page, settle, setupScene, shoot, spots } = at
       const level = (/** @type {number} */ up, /** @type {number} */ yaw) =>
         page.evaluate(
           (/** @type {any} */ { up, yaw }) => {
@@ -595,24 +595,6 @@ export const PLACES = {
           },
           { up, yaw },
         )
-      await cmd('house level 3')
-      await cmd('house in')
-      await settle(800, 'house:home')
-      await cmd('house up')
-      await settle(800, 'house:attic')
-      await cmd('house down')
-      await settle(1500, 'house:home')
-      for (const [end, yaw] of /** @type {const} */ ([
-        ['stairs', 20],
-        ['stairs-side', 70],
-      ])) {
-        await level(0.5, yaw)
-        await settle(800, 'house:home')
-        await shoot(end)
-      }
-      await lookAway(at)
-      await cmd('house out')
-      await settle(800)
       await setupScene({ pos: spots.terrace, hour: '12:00', month: 6, zoom: 3, wait: 0 })
       // (the nearest grass a block over the next, its edge under the toes)
       await page.evaluate((/** @type {any} */ from) => {
