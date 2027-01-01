@@ -53,8 +53,8 @@ export const Config = z.object({
   hips: z.object({ player: z.number().default(0.4), osya: z.number().default(BOAT.hips.osya) }).prefault({}),
   /**
    * Ося's oars: the rowlocks (how far from the middle line, how high, where along the boat), how far out the blade's
-   * middle is, the grip's length and the widest swing (radians), how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
-   * let go (1/s), how far the blades dip on the pull and rise on the way back (radians) and how fast they turn from
+   * middle is, how far inboard the hands hold them, how far before the shoulders the hands are, and the widest swing (radians), how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
+   * let go (1/s), how the blades are tipped on the pull and on the way back (radians up) and how fast they turn from
    * one to the other (1/s), and the splash of a blade going in.
    */
   oars: z
@@ -67,6 +67,7 @@ export const Config = z.object({
       restYaw: z.number().default(BOAT.oars.restYaw),
       restPitch: z.number().default(BOAT.oars.restPitch),
       inboard: z.number().default(BOAT.oars.inboard),
+      reach: z.number().default(BOAT.oars.reach),
       sweep: z.number().default(BOAT.oars.sweep),
       take: z.number().default(BOAT.oars.take),
       dip: z.number().default(BOAT.oars.dip),

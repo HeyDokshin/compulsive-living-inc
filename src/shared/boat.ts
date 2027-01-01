@@ -1,4 +1,5 @@
 /** Ося's boat: its hull and oars in the scene, where it lies on the waves, who sits where in it. */
+import type { HandSpot } from '../engine/models/skinnedTypes'
 import type { PluginApi } from '../engine/plugins/PluginApi'
 import type { Entity } from '../engine/types'
 import { oarPoint, oarSwing, type OarAim, type Spot } from './boatAshore'
@@ -18,6 +19,7 @@ export interface BoatSettings {
     restYaw: number
     restPitch: number
     inboard: number
+    reach: number
     sweep: number
     take: number
     dip: number
@@ -54,11 +56,12 @@ export const BOAT: BoatSettings = {
     blade: 1.6,
     restYaw: 0.5,
     restPitch: 0.12,
-    inboard: 0.4,
+    inboard: 0.42,
+    reach: 0.06,
     sweep: 0.7,
     take: 5,
     dip: 0.5,
-    lift: 0.1,
+    lift: -0.1,
     feather: 8,
     splash: 0.18,
   },
@@ -85,37 +88,40 @@ export function setupBoat(api: PluginApi, cfg: BoatSettings, osya: () => Entity 
     /** How much of it is in Ося's hand (0 let go … 1 held). */
     held: number
     wet: boolean
-    hand: Obj | null
+    arm: Obj | null
+    /** Where her hand is to be: on the grip. */
+    grip: HandSpot
     /** Where the hand was along the boat a frame ago, and the blade's tilt for the stroke (down on the pull). */
     handZ: number
     stroke: number
   }
   const oars: Oar[] = []
-  const hand = new T.Vector3()
+  const at = new T.Vector3()
   const blade: Spot = { x: 0, y: 0, z: 0 }
-  let handsOf: Obj | null = null
+  let armsOf: Obj | null = null
   /**
-   * The oars lie in their rowlocks with the grips in Ося's hands: wherever her arms put them, the blades
-   * go the other way — into the water as she pulls, out of it as she reaches. Let go, they trail.
+   * The oars lie in their rowlocks and go as Ося's back does: her shoulders take the grips to and fro, and the blades
+   * go the other way — into the water as she pulls, out of it as she reaches. Her arms are short, so her hands follow
+   * the grips, not the grips her hands. Let go, the oars trail.
    */
   const pull = (dt: number, rowing: boolean, level: number) => {
     const view = (osya()?.view as Obj | undefined) ?? null
     // (her body may still be loading when she is first seen: looked for until it is there)
-    if (view !== handsOf || (view && !oars[0]?.hand)) {
-      handsOf = view
-      for (const o of oars) o.hand = view?.getObjectByName(o.side > 0 ? 'handR' : 'handL') ?? null
+    if (view !== armsOf || (view && !oars[0]?.arm)) {
+      armsOf = view
+      for (const o of oars) o.arm = view?.getObjectByName(o.side > 0 ? 'upper_armR' : 'upper_armL') ?? null
     }
     boat.updateWorldMatrix(true, false)
     const k = Math.min(1, cfg.oars.take * dt)
     for (const o of oars) {
-      const holds = rowing && !!o.hand
+      const holds = rowing && !!o.arm
       o.held += ((holds ? 1 : 0) - o.held) * k
       let yaw = o.side * cfg.oars.restYaw
       let pitch = cfg.oars.restPitch
-      if (o.hand && o.held > 0.001) {
-        // where the hand is along the boat, from where she sits (she faces the stern): the boat and she are
+      if (o.arm && o.held > 0.001) {
+        // where the hand is to be along the boat, from where she sits (she faces the stern): the boat and she are
         // drawn a frame apart, which must not show in the oars
-        const along = cfg.boat.rowSeat - view!.worldToLocal(o.hand.getWorldPosition(hand)).z
+        const along = cfg.boat.rowSeat - view!.worldToLocal(o.arm.getWorldPosition(at)).z - cfg.oars.reach
         yaw += (oarSwing(o.lock.z, along, o.side, cfg.oars.inboard, cfg.oars.sweep) - yaw) * o.held
         // the hands coming back to her (towards the bow) pull: the blades go down; going out again, they clear the water
         const pulls = along > o.handZ
@@ -128,13 +134,31 @@ export function setupBoat(api: PluginApi, cfg: BoatSettings, osya: () => Entity 
       o.oar.rotation.set(0, yaw, o.side * pitch, 'YZX')
       // a blade going into the sea: a little splash, and the stroke is heard
       oarPoint(o.lock, o.aim, o.side, cfg.oars.blade, blade)
-      const wet = boat.localToWorld(hand.set(blade.x, blade.y, blade.z)).y < level
+      const wet = boat.localToWorld(at.set(blade.x, blade.y, blade.z)).y < level
       if (wet && !o.wet && rowing) {
-        api.fx.burst('core:splash', { x: hand.x, y: level, z: hand.z }, { amount: cfg.oars.splash, scale: 0.45 })
-        if (o.side > 0) api.audio.play('onboarding:oar', { at: { x: hand.x, z: hand.z } })
+        api.fx.burst('core:splash', { x: at.x, y: level, z: at.z }, { amount: cfg.oars.splash, scale: 0.45 })
+        if (o.side > 0) api.audio.play('onboarding:oar', { at: { x: at.x, z: at.z } })
       }
       o.wet = wet
+      holdAt(o)
     }
+    const [right, left] = oars
+    const hands = view && api.render.models.skinned(view)
+    if (right && left) hands?.hands(rowing ? left.grip : null, rowing ? right.grip : null)
+  }
+  /** The grip of an oar as it lies now, in the world; the handle runs on inboard, past her thumb. */
+  const holdAt = ({ lock, aim, side, grip }: Oar) => {
+    const { inboard } = cfg.oars
+    oarPoint(lock, aim, side, -inboard, blade)
+    boat.localToWorld(at.set(blade.x, blade.y, blade.z))
+    grip.x = at.x
+    grip.y = at.y
+    grip.z = at.z
+    oarPoint(lock, aim, side, -inboard - 1, blade)
+    boat.localToWorld(at.set(blade.x, blade.y, blade.z))
+    grip.dx = at.x - grip.x
+    grip.dy = at.y - grip.y
+    grip.dz = at.z - grip.z
   }
   const showBoat = (on: boolean) => {
     if (on && !hull) {
@@ -156,7 +180,8 @@ export function setupBoat(api: PluginApi, cfg: BoatSettings, osya: () => Entity 
           aim: { yaw: 0, pitch: 0 },
           held: 0,
           wet: false,
-          hand: null,
+          arm: null,
+          grip: { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 },
           handZ: 0,
           stroke: c.restPitch,
         })
