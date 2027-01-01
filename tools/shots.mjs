@@ -622,6 +622,10 @@ try {
         g.ui.cinema.value = !hud
         const season = month >= 3 && month <= 5 ? 'spring' : month >= 6 && month <= 8 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'winter'
         g.events.emit('time:season', { season })
+        // (`seasons` shows another month while the clock stays in its own: no white breath in June on a winter's day)
+        const { config } = g
+        globalThis.__breath ??= config.get('puffs').breath.opacity
+        config.set('puffs', 'breath.opacity', season === 'winter' ? globalThis.__breath : 0)
       },
       { pos, zoom, hud, rotY, month },
     )
