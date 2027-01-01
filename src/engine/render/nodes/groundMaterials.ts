@@ -58,6 +58,15 @@ const [X, Y, Z] = [vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)]
 /** The finer layer lies turned against the coarse one: no tiles to see. */
 const turned = (p: V2): V2 => vec2(p.x.mul(0.799).sub(p.y.mul(0.602)), p.x.mul(0.602).add(p.y.mul(0.799)))
 
+/** How much of a spot is seen from each side: from a side only where it faces that way at all (`triW` of ground/blend.ts). */
+export function sidesOf(normal: V3): V3 {
+  const n = normal.mul(normal).toVar()
+  const w = n.mul(n).mul(n).toVar()
+  const whole = (v: V3): F => v.x.add(v.y).add(v.z)
+  w.assign(max(w.div(whole(w)).sub(0.04), vec3(0)))
+  return w.div(whole(w)).toVar()
+}
+
 /**
  * The materials round a spot `at` (world). `sides`: how much of it is seen from each side; null: from above alone. To be made
  * before any branch: how fast the coordinates run over the screen is asked of every pixel.
@@ -106,17 +115,17 @@ export function groundMaterials({ terrain, noise }: SceneUniforms, at: V3, sides
     }).Else(() => void g.ao.addAssign(part(c.w.mul(0.36).add(0.82))))
   }
 
-  /** A material round the spot. */
-  function of(slot: F, when?: Node<'bool'>): Look {
+  /** A material round the spot, seen from its `sides` or from others. */
+  function of(slot: F, when?: Node<'bool'>, from = sides): Look {
     const out = bareLook()
     const there = slot.greaterThanEqual(-0.5).and(strength.greaterThan(0))
     If(when ? when.and(there) : there, () => {
       const s = nth(slot).toVar()
       const g: Look = { col: vec3(0).toVar(), h: float(0).toVar(), bump: vec3(0).toVar(), ao: float(0).toVar() }
-      if (sides) {
-        If(sides.y.greaterThan(0), () => face(g, s, 'xz', sides.y, X, Z))
-        If(sides.x.greaterThan(0), () => face(g, s, 'zy', sides.x, Z, Y))
-        If(sides.z.greaterThan(0), () => face(g, s, 'xy', sides.z, X, Y))
+      if (from) {
+        If(from.y.greaterThan(0), () => face(g, s, 'xz', from.y, X, Z))
+        If(from.x.greaterThan(0), () => face(g, s, 'zy', from.x, Z, Y))
+        If(from.z.greaterThan(0), () => face(g, s, 'xy', from.z, X, Y))
       } else face(g, s, 'xz', null, X, Z)
       out.col.assign(mix(vec3(1), max(vec3(0), g.col.sub(1).mul(floatOf(terrain.uDetailContrast)).add(1)), strength))
       out.h.assign(g.h)

@@ -1,5 +1,5 @@
 /**
- * The island's plain land by nodes looks as by the GLSL of the game, season by season, with the game's own materials
+ * The island's land by nodes, plain and with its banks, looks as by the GLSL of the game, season by season, with the game's own materials
  * (nodes/land.ts, which tools/webgpu.mjs measures as well).
  */
 import { expect, test } from '@playwright/test'
@@ -16,9 +16,9 @@ const [W, H] = [480, 270]
 const materials: unknown[] = Object.values(JSON5.parse<Record<string, unknown[]> | unknown[]>(readFileSync('content/core/materials.json5', 'utf8'))).flat()
 /**
  * `least`: how many colours it has, that all it is about is really there. `by`: drawn by nodes in which way (WebGPU itself wants
- * a real card: tools/webgpu.mjs compares it, before it measures).
+ * a real card: tools/webgpu.mjs compares it, before it measures). `real`: with the edge of a trail on a bank as wide as it really is.
  */
-const LOOKS: Record<string, { season: Season; least: number; shadows?: boolean; by?: Way; more?: Land['more'] }> = {
+const LOOKS: Record<string, { season: Season; least: number; shadows?: boolean; by?: Way; real?: boolean; more?: Land['more'] }> = {
   summer: { season: 'summer', least: 2000 },
   autumn: { season: 'autumn', least: 2000 },
   winter: { season: 'winter', least: 500 },
@@ -36,28 +36,60 @@ const LOOKS: Record<string, { season: Season; least: number; shadows?: boolean; 
   'land of two levels of weather': { season: 'thaw', least: 2000, more: { both: true } },
   'other lists later': { season: 'summer', least: 2000, more: { later: true } },
   'no light from the sky itself': { season: 'thaw', least: 1000, more: { dark: true } },
+  'banks in summer': { season: 'summer', least: 2000, shadows: true, more: { banks: 'all' } },
+  'banks in autumn': { season: 'autumn', least: 2000, more: { banks: 'all' } },
+  'banks in winter': { season: 'winter', least: 500, shadows: true, more: { banks: 'all' } },
+  'banks in a thaw': { season: 'thaw', least: 2000, more: { banks: 'all' } },
+  'stones of a bank': { season: 'summer', least: 2000, more: { banks: 'close' } },
+  'a pit dug in a bank': { season: 'summer', least: 2000, more: { banks: 'pit' } },
+  'banks of turf without a material': { season: 'summer', least: 2000, more: { banks: 'close', bald: true } },
+  'trails over a bank': { season: 'autumn', least: 2000, real: true, more: { banks: 'all' } },
+  'caps of snow on a bank': { season: 'thaw', least: 2000, more: { banks: 'close' } },
+  'banks without normals': { season: 'summer', least: 2000, more: { banks: 'close', plain: 'normals' } },
+  'banks, by the new renderer': { season: 'summer', least: 2000, shadows: true, by: 'webgl2', more: { banks: 'all' } },
+  'banks in winter, by the new renderer': { season: 'winter', least: 500, shadows: true, by: 'webgl2', more: { banks: 'all' } },
   'bounced light between two bakes': { season: 'thaw', least: 2000, more: { bounced: true } },
 }
 /** What a card drawn by the processor says of itself. */
 const QUIET = /GPU stall|KHR_parallel_shader_compile/
 
-let code = ''
-test.beforeAll(async () => {
-  const built = (await build({
+/**
+ * Where a trail crumbles over the edge of a bank, both ways ask inside a branch how fast a number runs over the screen. For a
+ * dot whose neighbour goes another way there is no answer, and a card drawn by the processor gives another one each time. So
+ * that edge is of one width here, but for the looks that are of it.
+ */
+const WIDTHS = { 'max(fwidth(l) * 0.75, 1e-4)': '0.01', 'max(fwidth(left).mul(0.75), 1e-4)': 'float(0.01)' }
+
+const code = { even: '', real: '' }
+async function built(even: boolean): Promise<string> {
+  const left = new Set(even ? Object.keys(WIDTHS) : [])
+  const transform = (text: string): string => {
+    let out = text
+    for (const [width, one] of Object.entries(WIDTHS))
+      if (even && out.includes(width)) {
+        out = out.replace(width, one)
+        left.delete(width)
+      }
+    return out
+  }
+  const [made] = (await build({
+    plugins: [{ name: 'even-widths', enforce: 'pre', transform }],
     configFile: false,
     logLevel: 'error',
     resolve: { alias: { '@shared': resolve('src/shared') } },
     build: { write: false, minify: false, lib: { entry: resolve('tests/ci/nodes/land.ts'), formats: ['iife'], name: 'page' } },
   })) as Rollup.RollupOutput[]
-  code = built[0]!.output[0].code
-})
+  if (left.size) throw new Error(`no longer in the shaders: ${[...left].join(', ')}`)
+  return made!.output[0].code
+}
+test.beforeAll(async () => void Object.assign(code, { even: await built(true), real: await built(false) }))
 
-for (const [name, { season, least, shadows = false, by = 'nodes', more }] of Object.entries(LOOKS))
-  test(`plain land by nodes looks as by GLSL: ${name}`, async ({ page }) => {
+for (const [name, { season, least, shadows = false, by = 'nodes', real = false, more }] of Object.entries(LOOKS))
+  test(`the land by nodes looks as by GLSL: ${name}`, async ({ page }) => {
     const said: string[] = []
     page.on('pageerror', (e) => said.push(e.message))
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !QUIET.test(m.text()) && said.push(m.text()))
-    await page.addScriptTag({ content: code })
+    await page.addScriptTag({ content: real ? code.real : code.even })
     const pictures: string[] = []
     for (const way of ['glsl', by] satisfies Way[]) {
       const told = { way, width: W, height: H, season, materials, detail: 128, shadows, more }
@@ -86,6 +118,6 @@ for (const [name, { season, least, shadows = false, by = 'nodes', more }] of Obj
     test.info().annotations.push({ type: 'apart', description: `${mean.toFixed(5)} ${far.toFixed(6)} ${colours}` })
     expect(said).toEqual([])
     expect(colours).toBeGreaterThan(least)
-    expect(mean).toBeLessThan(0.0002)
-    expect(far).toBe(0)
+    expect(mean).toBeLessThan(real ? 0.001 : 0.0002)
+    expect(far).toBeLessThanOrEqual(real ? 0.0002 : 0)
   })

@@ -1,13 +1,14 @@
-import { cos, dFdx, dFdy, float, floor, fract, fwidth, If, length, max, mix, select, sign, sin, smoothstep, step, vec2, vec3 } from 'three/tsl'
+import { cos, dFdx, dFdy, float, floor, fract, fwidth, If, length, max, min, mix, select, sign, sin, smoothstep, step, vec2, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
-import { NEAT, PAVING_EDGE } from '../../world/land/landParams'
+import { NEAT, PAVING_EDGE, TURF_FADE } from '../../world/land/landParams'
 import { fieldsAny, fieldsOf, groundFields } from './fields'
+import { groundCliff, tongue } from './groundCliff'
 import { bareLook, mixLook, type GroundMaterials } from './groundMaterials'
 import type { Drawn, SnowLie, Spot } from './groundSnow'
 import { tNoise, tPatch, vHash } from './noise'
 import { floatOf, numbersOf, vec4Of } from './uniforms'
 
-/** What the ground is made of at a spot, as nodes: line for line as in ground/blend.ts, for plain land (no bank). */
+/** What the ground is made of at a spot, as nodes: line for line as in ground/blend.ts; what has to do with banks is left out of plain land. */
 type F = Node<'float'>
 type V2 = Node<'vec2'>
 type V3 = Node<'vec3'>
@@ -28,8 +29,8 @@ export interface Blended extends Drawn {
   slot: F
 }
 
-/** `GROUND_BLEND`, and how open the materials are (the last line of `GROUND_CLIFF`). */
-export function groundBlend({ uniforms, at, normal }: Spot, { covered }: SnowLie, pair: Pair, materials: GroundMaterials): Blended {
+/** `GROUND_BLEND` and `GROUND_CLIFF`. */
+export function groundBlend({ uniforms, at, normal, bank }: Spot, { covered }: SnowLie, pair: Pair, materials: GroundMaterials): Blended {
   const { terrain, noise, fields } = uniforms
   const n = (p: V2) => tNoise(noise.uNoise, p)
   const xz = at.xz
@@ -72,6 +73,7 @@ export function groundBlend({ uniforms, at, normal }: Spot, { covered }: SnowLie
   const slot = slots.x.toVar()
   const lawn = float(0).toVar()
   const bare = float(0).toVar()
+  const ofBank = bank ? float(0).toVar() : null
   // (one branch round it all: under whole snow none of it is asked)
   If(covered.not(), () => {
     // each of the two where it can be seen at all
@@ -144,10 +146,25 @@ export function groundBlend({ uniforms, at, normal }: Spot, { covered }: SnowLie
         // the earth shows between the blades first, the last of them stand up out of it
         trail.addAssign(dirt.h.sub(ground.h).mul(follows).mul(0.75))
         const once = select(slots.x.equal(slots.y), step(pair.share, 0.5), float(1)) as unknown as F
-        const k = smoothstep(0.44, 0.54, trail)
-          .mul(once)
-          .mul(smoothstep(0.55, 0.85, normal.y))
-          .toVar()
+        const k = smoothstep(0.44, 0.54, trail).mul(once).toVar()
+        const level = () => void k.mulAssign(smoothstep(0.55, 0.85, normal.y))
+        if (!bank) level()
+        else
+          If(bank.greaterThan(0), () => {
+            // over the edge of a bank it crumbles away between the blades, the turf's own edge hanging out under it
+            const down = bank.sub(1)
+            const spill = numbersOf(terrain.uSoilSpill)
+            const hang = spill.x.add(spill.y.mul(tongue(noise, xz.add(31)))).toVar()
+            If(turfEdge.greaterThan(0.5), () => void hang.assign(min(hang, down.add(pair.share.negate().add(0.5).mul(TURF_FADE)).sub(0.1))))
+            const crumbs = n(xz.mul(15).add(at.y.mul(vec2(4.3, -3.7))))
+              .sub(0.5)
+              .mul(0.16)
+              .add(ground.h.sub(0.5).mul(0.2))
+            // (a line a pixel wide)
+            const left = hang.sub(down).sub(crumbs).toVar()
+            const w = max(fwidth(left).mul(0.75), 1e-4).toVar()
+            k.mulAssign(smoothstep(w.negate(), w, left))
+          }).Else(level)
         // the grass at the trail's rim is trodden darker
         color.mulAssign(smoothstep(0.3, 0.44, trail).mul(k.oneMinus()).mul(0.18).oneMinus())
         const earth = numbersOf(terrain.uWearColor)
@@ -164,9 +181,15 @@ export function groundBlend({ uniforms, at, normal }: Spot, { covered }: SnowLie
         bare.assign(k)
       })
     })
+    if (bank && ofBank) {
+      const turf = materials.told(slots.x, (s) => s.takes.y)
+      const px = length(materials.atX.abs().add(materials.atY.abs())).toVar()
+      ofBank.assign(groundCliff(uniforms, { at, normal, bank, px, slots, second, turfEdge, edge, turf, lawn, wander }, color, ground))
+    }
     color.mulAssign(ground.ao)
   })
   const drawn = (select(floatOf(terrain.uDetailNormalsOn).greaterThan(0.5), float(0), ground.h) as unknown as F).toVar()
+  if (ofBank) drawn.addAssign(ofBank)
   return { color, relief: ground.h, bump: ground.bump, drawn, bare, lawn, second, slot }
 }
 

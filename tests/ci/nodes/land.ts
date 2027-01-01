@@ -1,5 +1,5 @@
 /**
- * A piece of the island's plain land with the game's own materials, as large as the picture: by the GLSL of the game and by
+ * A piece of the island's land, plain or in terraces, with the game's own materials, as large as the picture: by the GLSL of the game and by
  * nodes in the renderer it has, and by nodes in three's new one through WebGL2 and through WebGPU, all else the same: the
  * game's own light at noon, its soft shadows. Put on a page by tools/webgpu.mjs, which measures the ways by turns, and by
  * ../nodes-land.e2e.ts, which compares the pictures.
@@ -17,7 +17,10 @@ import {
   PerspectiveCamera,
   ShaderChunk,
   SphereGeometry,
+  type Material,
+  type MeshLambertMaterial,
   type Scene,
+  type Vector3Tuple,
 } from 'three'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { renderSurface } from '../../../src/engine/materials/generate'
@@ -32,6 +35,7 @@ import type { SceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { TerrainDetail } from '../../../src/engine/render/terrainDetail'
 import { measured } from './measured'
 import { atNoon, type Way } from './noon'
+import { terraces } from './terraces'
 
 ShaderChunk.shadowmap_pars_fragment = withPcss(ShaderChunk.shadowmap_pars_fragment)!
 
@@ -68,6 +72,15 @@ export interface Land {
     bounced?: boolean
     /** No light from the sky but what is bounced. */
     dark?: boolean
+    /** Terraces with pits in place of the lawn, seen over all, near by, or one of the pits alone. */
+    banks?: keyof typeof VIEWS
+    /** The turf has no material of its own. */
+    bald?: boolean
+    /**
+     * The GLSL without what it has of water (there is none here): the nodes have none of it yet, and to measure them against it
+     * would be unfair. A few dots at the top of stone banks come out otherwise: it asks for a pixel's size inside a branch.
+     */
+    dry?: boolean
   }
 }
 /** No more than the game asks for (Renderer.ts). */
@@ -75,8 +88,8 @@ const ANISOTROPY = 8
 const SNOW: Record<Season, number> = { summer: 0, autumn: 0, winter: 0.85, thaw: 0.45 }
 
 /** What the land is made of here, and what varies it: as the lawn has it in content/core/textures.json5. */
-const MADE_OF = ['core:grass', 'core:dirt', 'core:stone', 'core:clover', 'core:meadow', 'core:grass_dry']
-const [LAWN, DIRT, STONE] = [0, 1, 2]
+const MADE_OF = ['core:grass', 'core:dirt', 'core:stone', 'core:clover', 'core:meadow', 'core:grass_dry', 'core:sand']
+const [LAWN, DIRT, STONE, SAND] = [0, 1, 2, 6]
 const TINTS = [
   [0.65, 0.75, 0.38, 0.26],
   [0.96, 1, 0.69, 0.22],
@@ -87,6 +100,7 @@ const COLOURS = [
   [0.35, 0.2, 0.1],
   [0.48, 0.5, 0.56],
 ]
+const PALE = [0.72, 0.62, 0.42]
 
 /** Lawn with a bed of earth in it and a neatly laid path across, three quads to a block, low swells under it all. */
 function landOf(steep = false, odd = false): BufferGeometry {
@@ -168,6 +182,34 @@ function casters(scene: Scene): void {
   scene.add(house)
 }
 
+/** Where the terraces are seen from, and what one looks at. */
+const VIEWS: Record<'all' | 'close' | 'pit', [from: Vector3Tuple, to: Vector3Tuple]> = {
+  all: [
+    [0, 9, 14],
+    [0, 0, 0.5],
+  ],
+  close: [
+    [-1, 4.5, 8],
+    [-0.5, 0.8, 0],
+  ],
+  pit: [
+    [-6.5, 5.2, 3.2],
+    [-6.5, 0.6, -1],
+  ],
+}
+
+/** The land's material told that no water is near, as plain land is (`forPlain`). */
+function dried(material: MeshLambertMaterial): MeshLambertMaterial {
+  const whole = material.onBeforeCompile
+  const key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    whole.call(material, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace('varying vec2 vWet;', 'const vec2 vWet = vec2(0.0);')
+  }
+  material.customProgramCacheKey = () => `${key}|dry`
+  return material
+}
+
 async function start({ way, width, height, season, materials, detail = 512, shadows = true, less = false, more = {} }: Land) {
   const { renderer, scene, uniforms, sky } = await atNoon(way, width, height, shadows, less)
   if (more.dark) scene.remove(sky, ...scene.children.filter((o) => o instanceof LightProbe))
@@ -211,7 +253,15 @@ async function start({ way, width, height, season, materials, detail = 512, shad
 
   const level = SNOW[season] > 0 ? Level.Snow : Level.Clear
   const lay = (of: Level): Mesh => {
-    const land = new Mesh(landOf(more.steep, more.odd), way === 'glsl' ? landKind(uniforms, of, true) : groundNodes(uniforms, of))
+    const kind = (plain: boolean) =>
+      way !== 'glsl' ? groundNodes(uniforms, of, plain) : more.dry ? dried(landKind(uniforms, of, plain)) : landKind(uniforms, of, plain)
+    const [grass, dirt, stone] = COLOURS as [number[], number[], number[]]
+    const land: Mesh<BufferGeometry, Material | Material[]> = more.banks
+      ? new Mesh(terraces({ grass, dirt, stone, sand: PALE }, { grass: more.bald ? -1 : LAWN, dirt: DIRT, stone: STONE, sand: SAND }), [
+          kind(true),
+          kind(false),
+        ])
+      : new Mesh(landOf(more.steep, more.odd), kind(true))
     land.frustumCulled = false
     land.receiveShadow = true
     // (the new renderer draws the sun's map before the first thing that is shaded: were that not the first of all, WebGL2 would
@@ -225,8 +275,9 @@ async function start({ way, width, height, season, materials, detail = 512, shad
   if (more.both) lay(level === Level.Clear ? Level.Snow : Level.Clear).position.set(18, 0.2, 0)
   if (shadows) casters(scene)
   const camera = new PerspectiveCamera(32, width / height, 1, 200)
-  camera.position.set(0, 9, 14)
-  camera.lookAt(0, 0, 0.5)
+  const [from, to] = VIEWS[more.banks ?? 'all']
+  camera.position.set(...from)
+  camera.lookAt(...to)
   const page = await measured(renderer, scene, camera, [width, height], (time) => void (uniforms.style.uTime.value = time))
   if (more.later) {
     await page.draw(2, 1)

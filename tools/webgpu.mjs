@@ -8,6 +8,7 @@
  *   … --of frame,twice,scene,shadows                   of the crowd: all of the frame, twice of all, the scene alone, the scene and the sun's map
  *   npm run m1 -- node tools/webgpu.mjs …              on the second Mac
  *   … --season summer,winter                           of the land, one after another: summer, autumn, winter, thaw
+ *   … --banks 1                                        of the land: terraces with their banks, not the plain lawn
  *   … --shadows 0                                      of the land, without the sun's shadows on it
  *   … --less 1 --runs 0                                of the land: by the part of WebGPU old phones have, the pictures alone
  *   … --starts 3 --runs 4 --frames 30 --pixels 3       the browser is started anew so many times: the starts differ more than the runs
@@ -29,6 +30,7 @@ const opts = {
   season: 'summer,winter',
   of: 'frame,twice,scene,shadows',
   shadows: 1,
+  banks: 0,
   less: 0,
   starts: 3,
   runs: 4,
@@ -53,7 +55,7 @@ const stop = (why) => {
   process.exit(1)
 }
 /** The least each number may be. */
-const LEAST = { shadows: 0, less: 0, starts: 1, runs: 0, frames: 1, every: 1, rest: 0, pixels: 0, detail: 1 }
+const LEAST = { shadows: 0, banks: 0, less: 0, starts: 1, runs: 0, frames: 1, every: 1, rest: 0, pixels: 0, detail: 1 }
 for (const [key, least] of Object.entries(LEAST)) if (!(opts[key] >= least && opts[key] < Infinity)) stop(`--${key} is a number, ${least} or more`)
 const SEASONS = ['summer', 'autumn', 'winter', 'thaw']
 const seasons = opts.season.split(',')
@@ -88,7 +90,8 @@ const SCENES = {
     alike: 0.02,
     looks: () => {
       const materials = listed(read('content/core/materials.json5'))
-      return Object.fromEntries(seasons.map((season) => [season, { season, materials, detail: opts.detail, shadows: !!opts.shadows, less: !!opts.less }]))
+      const more = opts.banks ? { banks: 'all', dry: true } : {}
+      return Object.fromEntries(seasons.map((season) => [season, { season, materials, detail: opts.detail, shadows: !!opts.shadows, less: !!opts.less, more }]))
     },
   },
   crowd: {
@@ -120,7 +123,8 @@ const files = {
   '/trees.glb': ['model/gltf-binary', readFileSync('content/nature/models/trees.glb')],
   '/trees_fine.glb': ['model/gltf-binary', readFileSync('content/nature/models/trees_fine.glb')],
 }
-const height = Math.round(Math.sqrt(((opts.pixels || scene.pixels || 3) * 1e6 * 9) / 16))
+// (an even number of rows: WebGPU counts them from the top, and the card works out slopes by pairs of them)
+const height = 2 * Math.round(Math.sqrt(((opts.pixels || scene.pixels || 3) * 1e6 * 9) / 16) / 2)
 const width = Math.round((height * 16) / 9)
 
 /** The way each is set against, and what the difference tells. */

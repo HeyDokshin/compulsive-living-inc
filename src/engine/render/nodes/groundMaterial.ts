@@ -22,6 +22,7 @@ import {
   positionLocal,
   positionView,
   positionWorld,
+  select,
   sign,
   smoothstep,
   step,
@@ -35,7 +36,7 @@ import type { Node, NodeBuilder } from 'three/webgpu'
 import type { Level } from '../ground/kinds'
 import type { SceneUniforms } from '../SceneUniforms'
 import { groundBlend, groundLitter } from './groundBlend'
-import { groundMaterials } from './groundMaterials'
+import { groundMaterials, sidesOf } from './groundMaterials'
 import { groundSnow, groundSnowLie, knowsSnow, type Snowed, type Spot } from './groundSnow'
 import { groundFrost } from './groundWet'
 import { IslandLight, type Gathered } from './light'
@@ -44,8 +45,8 @@ import { snowSlab, snowTop } from './snowCover'
 import { floatOf } from './uniforms'
 
 /**
- * The island's ground as nodes (terrainMaterial.ts): so far its plain land in dry weather, by level (`Clear`, `Snow` of
- * ground/kinds.ts). Banks, shores, puddles and lamps are not in it.
+ * The island's ground as nodes (terrainMaterial.ts): so far in dry weather, by level (`Clear`, `Snow` of ground/kinds.ts), its
+ * plain land alone or its banks too. Shores, puddles and lamps are not in it.
  */
 type F = Node<'float'>
 type V2 = Node<'vec2'>
@@ -60,6 +61,7 @@ const ofCorner = {
 }
 const passed = <T extends 'float' | 'vec2' | 'vec3'>(node: Node<T>) => varying(node) as unknown as Node<T>
 const ofPixel = {
+  bank: passed(ofCorner.bank),
   detail: passed(ofCorner.detail),
   pair: passed(ofCorner.pair),
   normal: passed(ofCorner.normal),
@@ -112,10 +114,12 @@ class SnowLight extends IslandLight {
 
 export class IslandGround extends IslandLambertMaterial {
   level: Level = 0
+  /** Level land off the banks alone (`plainFirst`): its materials are seen from above. */
+  plain = false
   private snowed: Snowed | null = null
 
   override customProgramCacheKey(): string {
-    return `${super.customProgramCacheKey()}|ground:${this.level}`
+    return `${super.customProgramCacheKey()}|ground:${this.level}${this.plain ? 'p' : ''}`
   }
 
   /** Winter: snow lies in slabs on what faces up, raised by its depth, the rim's slope tilting the normal. */
@@ -163,13 +167,18 @@ export class IslandGround extends IslandLambertMaterial {
   override setupDiffuseColor(builder: NodeBuilder): void {
     super.setupDiffuseColor(builder)
     this.snowed = null
-    const { uniforms, level } = this
+    const { uniforms, level, plain } = this
     if (!uniforms) return
     const { terrain } = uniforms
     const at = positionWorld.toVar()
-    const spot: Spot = { uniforms, level, at, normal: ofPixel.normal.normalize().toVar(), wet: null, bank: null }
+    const normal = ofPixel.normal.normalize().toVar()
+    const bank = plain ? null : ofPixel.bank.toVar()
+    const spot: Spot = { uniforms, level, at, normal, wet: null, bank }
     const lie = groundSnowLie(spot)
-    const materials = groundMaterials(uniforms, at, null)
+    const sides = plain ? null : sidesOf(normal)
+    const materials = groundMaterials(uniforms, at, sides)
+    // (off the banks the snow is seen from above, however steep it lies)
+    const ofCrust = bank && sides ? (select(bank.greaterThan(0.5), sides, vec3(0, 1, 0)) as unknown as V3) : null
     const pair = { slots: vec2(ofPixel.detail, ofPixel.pair.x), share: ofPixel.pair.y, colors: [ofPixel.color, ofPixel.color2] as [V3, V3] }
     const ground = groundBlend(spot, lie, pair, materials)
     groundLitter(spot, lie, ground, materials)
@@ -180,7 +189,7 @@ export class IslandGround extends IslandLambertMaterial {
       relief: ground.relief,
       bump: ground.bump,
       sun: sun ? (lightPosition(sun).sub(lightTargetPosition(sun)).normalize() as unknown as V3) : vec3(0, 1, 0),
-      crust: () => materials.of(floatOf(terrain.uCrustSlot)),
+      crust: () => materials.of(floatOf(terrain.uCrustSlot), undefined, ofCrust),
       puddle: float(0),
       damp: float(0),
     })
@@ -229,6 +238,6 @@ export class IslandGround extends IslandLambertMaterial {
   }
 }
 
-export function groundNodes(uniforms: SceneUniforms, level: Level): IslandGround {
-  return Object.assign(stylizeNodes(uniforms, new IslandGround(), { lamps: false }), { level })
+export function groundNodes(uniforms: SceneUniforms, level: Level, plain: boolean): IslandGround {
+  return Object.assign(stylizeNodes(uniforms, new IslandGround(), { lamps: false }), { level, plain })
 }

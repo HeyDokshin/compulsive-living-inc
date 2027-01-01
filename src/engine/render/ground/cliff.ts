@@ -1,10 +1,10 @@
 import { TURF_FADE } from '../../world/land/landParams'
 
 /** Beds of stone up a block of a bank, and stones along one. */
-const BEDS = 2.7
-const STONES = 1.55
+export const BEDS = 2.7
+export const STONES = 1.55
 /** How far off (a pixel's size in blocks) the joints between the stones are gone. */
-const JOINT_FAR = 0.09
+export const JOINT_FAR = 0.09
 
 /**
  * The banks of terraces: turf combed down over the edge and catching the light at its lip; under it a band of soil,
@@ -85,7 +85,7 @@ export const GROUND_CLIFF = `
             rock = mix(vec3(1.0), rock, stony);
           }
           // the soil the turf grows in, crumbling over the first stones
-          float soil = (turfEdge > 0.5 ? uLitterMask[int(floor(slots.x + 0.5))] : 0.0) * (1.0 - smoothstep(0.05, 0.2, below + (tNoise(wander * 3.7 + 9.0) - 0.5) * 0.22)) * (1.0 - freshCut) * steep;
+          float soil = (turfEdge > 0.5 && slots.x > -0.5 ? uLitterMask[int(floor(slots.x + 0.5))] : 0.0) * (1.0 - smoothstep(0.05, 0.2, below + (tNoise(wander * 3.7 + 9.0) - 0.5) * 0.22)) * (1.0 - freshCut) * steep;
           rock = mix(rock, vec3(0.72, 0.6, 0.48), soil * 0.8);
           groundBump *= 1.0 - soil * 0.7;
           rock = mix(rock, vec3(0.5, 0.42, 0.36), freshCut);
