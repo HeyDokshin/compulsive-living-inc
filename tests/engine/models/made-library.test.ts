@@ -1,13 +1,14 @@
 /** Made things as the library hands them out: by themselves, many at once, still, dyed, on quick graphics. */
 import { readdirSync, readFileSync } from 'node:fs'
 import JSON5 from 'json5'
-import { Box3, InstancedMesh, Mesh, type Object3D } from 'three'
+import { Box3, InstancedMesh, Mesh, type BufferGeometry, type Object3D } from 'three'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ModelDefSchema, RigDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { buildMade, facesOf } from '../../../src/engine/models/made'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { repoJson5 } from '../../helpers/content'
 
 const models = new Registry('models', ModelDefSchema)
 let lib: ModelLibrary
@@ -117,17 +118,46 @@ describe('a made thing', () => {
 
   it('keeps the shapes of the pictures it had lately, not of all it ever had', () => {
     let gone = 0
-    const shown = Array.from({ length: 60 }, (_, day) => {
+    const shown = Array.from({ length: 120 }, (_, day) => {
       const [m] = meshes(lib.createVoxel('test:cupboard', { palette: { 'test:paper': `test:note_${day}` } }))
       m!.geometry.addEventListener('dispose', () => void gone++)
       return m!.geometry
     })
     expect(gone).toBeGreaterThan(20)
-    expect(gone).toBeLessThan(60)
+    expect(gone).toBeLessThan(120)
     // (the last is still there to be drawn again, the first is made anew)
     const again = (day: number) => meshes(lib.createVoxel('test:cupboard', { palette: { 'test:paper': `test:note_${day}` } }))[0]!.geometry
-    expect(again(59)).toBe(shown[59])
+    expect(again(119)).toBe(shown[119])
     expect(again(0)).not.toBe(shown[0])
+  })
+
+  it('lets go of nothing on the screen: the photos of all neighbours, the notice board and the signs of the projects at once', async () => {
+    const { entries: neighbours } = repoJson5<{ entries: Array<{ id: string }> }>('content/villagers/villagers.villagers.json5')
+    const { entries: projects } = repoJson5<{ entries: Array<{ id: string }> }>('content/projects/projects.projects.json5')
+    const shown = [
+      ...neighbours.map((v) => ({ id: 'villagers:photo', palette: { 'villagers:photo': v.id.replace(':', ':photo_') } })),
+      { id: 'quests:board', palette: { 'quests:paper_1': 'quests:note_build' } },
+      ...projects.map((p) => ({ id: 'projects:sign', palette: { 'projects:sign': p.id } })),
+    ]
+    const ids = [...new Set(shown.map((s) => s.id))]
+    for (const pack of ['villagers', 'quests', 'projects'])
+      for (const def of repoJson5<Array<{ id: string }>>(`content/${pack}/models.json5`))
+        if (ids.includes(def.id)) models.register(ModelDefSchema.parse(def), 'test')
+    await lib.preload(ids)
+    const drawn = new Set<BufferGeometry>()
+    let gone = 0
+    const draw = (geo: BufferGeometry | undefined) => {
+      if (!geo || drawn.has(geo)) return
+      drawn.add(geo)
+      geo.addEventListener('dispose', () => void gone++)
+    }
+    // (standing about, near and far; and each by itself: in a hand, or for its picture in the bag)
+    for (const { id, palette } of shown) {
+      lib.voxelGeometry(id, palette, (geo, _scale, _key, _material, far, shade) => [geo, far?.geo, shade?.geo].forEach(draw))
+      for (const m of meshes(lib.createVoxel(id, { palette }))) draw(m.geometry)
+    }
+    expect(drawn.size).toBeGreaterThan(shown.length * 2)
+    expect(gone).toBe(0)
   })
 
   it('keeps its own colour where a finish says so', () => {
