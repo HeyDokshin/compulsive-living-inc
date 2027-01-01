@@ -21,6 +21,7 @@ const QUICK = 0.6
  * Looks with other pictures than the model's own that are kept; a notice board has new ones each day. Enough for all that may
  * stand about at once, each counted near, far apart (a large one) and by itself (in a hand, in the bag): the photos of 23
  * neighbours 46, the board 3, the signs of four projects 12; and some neighbours of mods.
+ * (The pictures in the rooms of the museum and the office pass through here too, but are merged into shapes of the room's own.)
  */
 const CHANGED = 72
 
