@@ -33,7 +33,7 @@ import { Shelf } from './skinnedShelf'
 import { disposeTemplate } from './skinnedTemplate'
 import { type Blending, type Coat, type EyeSlot, type Template } from './skinnedTypes'
 import { dyedOf, dyeKey, dyeRules, dyeUnder, type Dye, type DyedPicture, type Dyer, type DyeRule } from './skinDye'
-import { dress, fitsUnder, putOn } from './wearing'
+import { dress, fitsUnder, putOn, tuckUnder } from './wearing'
 import { furLayers, SkinFur, type FurNow } from './skinFur'
 import type { SkinFace } from '../render/skinFace'
 import { gustWave, WIND_DIR } from '../render/wind'
@@ -336,13 +336,16 @@ export class SkinnedLibrary {
       const furry: Array<[SkinnedMesh, Coat, SkinFace, InstancedBufferGeometry]> = []
       const { attachment = [] } = mine.def
       const fits = other ? fitsUnder(attachment, others!.def.attachment ?? [], t.neck?.bone, other.place) : attachment
-      const wear = (thing: Object3D) =>
-        face &&
+      const soft = other?.soft ?? t.soft
+      const wear = (thing: Object3D) => {
+        if (this.models.get(thing.name)?.covers) tuckUnder(body, soft)
+        if (!face) return
         dress(
           thing,
           () => anim.disposed,
           (m) => kept(wornThing(this.uniforms, m, face.uniforms.uWorn)),
         )
+      }
       const worn = putOn(body, fits, look.part, wear, wide, t.neck?.bone)
       body.scale.setScalar(t.scale * size)
       if (headBone) headBone.scale.setScalar(large)
@@ -379,7 +382,7 @@ export class SkinnedLibrary {
       addHandSocket(body, t)
       group.add(body)
       const clips = other ? clipsUnder(t, head!, from!, other.place, large) : clipsUnder(t, id, t, HERE, large)
-      anim.bind(body, sized({ ...t, clips, soft: other?.soft ?? t.soft }, build), worn, own)
+      anim.bind(body, sized({ ...t, clips, soft }, build), worn, own)
     })
   }
 

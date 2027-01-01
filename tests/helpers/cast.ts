@@ -193,7 +193,7 @@ export const mixed = (body: string, head: string) => `${body} + ${head}`
  */
 export async function cast(ids: readonly string[] = CAST, light = false, seed = 1, blending: Partial<Blending> = {}, look: SkinnedLook = {}): Promise<Actor[]> {
   const chance = (from: number) => vi.stubGlobal('Math', Object.create(Math, { random: { value: mulberry32(from) } }))
-  const defs = new Map<string, ModelDef>(skinnedIn(...SKINNED.keys()).map((m) => [m.id, m]))
+  const defs = new Map<string, ModelDef>([...skinnedIn(...SKINNED.keys()), ...modelsOf('worn')].map((m) => [m.id, m]))
   const file = (id: string) => repoPath(`content/${id.split(':')[0]}/models/${id.split(':')[1]}.glb`)
   vi.stubGlobal('fetch', (url: string) => Promise.resolve({ arrayBuffer: () => Promise.resolve(bare(file(url))) }))
   const get = (id: string) => ({ ...defs.get(id), id, url: id })

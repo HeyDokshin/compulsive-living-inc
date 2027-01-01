@@ -336,7 +336,7 @@
     ],
     height: 1.42, wide: { side: 0.43, front: 0.34 }, light: 'villagers:ryabinka_light', clipsFrom: 'player:boy', clips: { walk: 'Quick_Walk' }, gait: { roll: 2.5, shift: 0.02 },
       soft: [
-        { bone: 'spine005', from: [0.32, 1.6, 0], to: [0.4, 1.88, 0], size: [0.13, 0.1, 0.1], mirror: true, freq: 3.6, most: 14, twitch: { deg: 10, every: 8 } },
+        { bone: 'spine005', from: [0.32, 1.6, 0], to: [0.4, 1.88, 0], size: [0.13, 0.1, 0.1], mirror: true, freq: 3.6, most: 14, twitch: { deg: 10, every: 8 }, tuck: 0.2 },
         { bone: 'spine', from: [0.1, 0.5, -0.3], to: [0.75, 0.13, -0.22], size: [0.24, 0.24, 0.24], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22, wag: { deg: 15, freq: 1.6 } },
         { bone: 'spine003', from: [0, 1.2, -0.2], to: [0, 0.7, -0.35], size: [0.4, 0.08, 0.16], ramp: 0.5, freq: 2.2, damp: 0.45, most: 7 },
       ],

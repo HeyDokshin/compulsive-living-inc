@@ -21,6 +21,8 @@ export interface Hanging {
   most: number
   /** How far the body it carries reaches below its end (the file's units, at rest): so far over the ground it stays. */
   under?: number
+  /** So many times its size under a hat that covers the head. */
+  tuck?: number
   /** What it does by itself, and what it turns about then (a unit, in the axes of what it hangs on). */
   wag?: Wag & { about: Vector3 }
   twitch?: Twitch & { about: Vector3 }
@@ -81,7 +83,7 @@ export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Hangi
     bone.updateMatrixWorld(true)
     let low = part.to[1]
     for (const mesh of meshes) low = Math.min(low, take(mesh, parent as Bone, bone, part, inScene))
-    const hanging: Hanging = { object: bone, tip, freq: part.freq, damp: part.damp, most: part.most, under: part.to[1] - low }
+    const hanging: Hanging = { object: bone, tip, freq: part.freq, damp: part.damp, most: part.most, under: part.to[1] - low, tuck: part.tuck }
     // a tail goes to its left, or up; an ear goes back
     if (part.wag) hanging.wag = { ...part.wag, about: aboutFor(part, part.wag.up ? UP : aside(part), place) }
     if (part.twitch) hanging.twitch = { ...part.twitch, about: aboutFor(part, BACK, place) }

@@ -11,6 +11,7 @@
   // ---- hats ----
   {
     id: 'worn:knit_cap',
+    covers: true,
     pivot: [0, 0, 0],
     palette: { H: '#d9a441', '1': '#f3ead8' },
     sdf: {
@@ -29,6 +30,7 @@
   },
   {
     id: 'worn:captain_cap',
+    covers: true,
     pivot: [0, 0, 0],
     palette: { H: '#f1ece0', '1': '#26344d', '2': '#1b1d24', '3': '#d8a83e' },
     sdf: {
@@ -54,6 +56,7 @@
   },
   {
     id: 'worn:chef_hat',
+    covers: true,
     pivot: [0, 0, 0],
     palette: { H: '#f9f5ec' },
     sdf: {
@@ -96,6 +99,7 @@
   },
   {
     id: 'worn:beret',
+    covers: true,
     pivot: [0, 0, 0],
     palette: { H: '#a8434f' },
     sdf: {
@@ -114,6 +118,7 @@
   },
   {
     id: 'worn:straw_hat',
+    covers: true,
     pivot: [0, 0, 0],
     palette: { H: '#e2c078', '1': '#b5483f' },
     sdf: {

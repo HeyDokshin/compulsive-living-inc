@@ -49,6 +49,11 @@ export function putOn(
   return tilting
 }
 
+/** What stands up from the head goes under the hat that is on it. */
+export function tuckUnder(body: Object3D, soft: readonly Hanging[]): void {
+  for (const { object, tuck } of soft) if (tuck) body.getObjectByName(object.name)?.scale.setScalar(tuck)
+}
+
 /** Gives a thing materials of its wearer's own (`own`); its model may come later than the body. */
 export function dress(thing: Object3D, gone: () => boolean, own: (m: Material) => Material): void {
   const put = (o: Object3D) =>

@@ -76,6 +76,8 @@ const RoundSchema = z.object({
 export const ModelDefSchema = z.looseObject({
   id: z.string(),
   tags: z.array(z.string()).optional(),
+  /** A hat that is over the whole top of the head: what its wearer has there goes under it (`soft.tuck`). */
+  covers: z.boolean().optional(),
   url: z.string().optional(),
   layers: z.array(z.array(z.string())).optional(),
   palette: z.record(z.string(), z.string()).default({}),
@@ -295,6 +297,8 @@ export const ModelDefSchema = z.looseObject({
             twitch: z.object({ deg: z.number().min(0).max(60), every: z.number().min(1).max(600) }).optional(),
             /** Does the sun shine through it? Left out: through a pair on the head (`mirror`), which is ears; not through horns, hair or a pompom. */
             thin: z.boolean().optional(),
+            /** So many times its size under a hat that `covers`: a bun of hair, an ear too high for any hat. Left out: it stands as it is. */
+            tuck: z.number().min(0.01).max(1).optional(),
           }),
         )
         .optional(),
