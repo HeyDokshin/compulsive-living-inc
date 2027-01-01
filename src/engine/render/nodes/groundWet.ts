@@ -16,7 +16,7 @@ type V2 = Node<'vec2'>
 type V3 = Node<'vec3'>
 
 /** The ground by and under the water (`GROUND_SHORE`): its colour, and how damp the water leaves it (0…1). */
-export function groundShore(spot: Spot, before: V3): { color: V3; damp: F } {
+export function groundShore(spot: Spot, { covered }: SnowLie, before: V3): { color: V3; damp: F } {
   const { uniforms, at, normal, wet } = spot
   if (!wet) return { color: before, damp: float(0) }
   const { terrain, waterField, waterLight, noise, style } = uniforms
@@ -26,7 +26,7 @@ export function groundShore(spot: Spot, before: V3): { color: V3; damp: F } {
   const depth = wet.x.toVar()
   const winter = snow.oneMinus().mul(ice.oneMinus()).toVar()
   const dark = floatOf(terrain.uWetDark)
-  If(wet.y.greaterThan(0).and(dark.greaterThan(0)), () => {
+  If(covered.not().and(wet.y.greaterThan(0)).and(dark.greaterThan(0)), () => {
     const near = smoothstep(0.015, 0.3, wet.y)
     const soaked = float(0).toVar()
     const wetK = wet.y.mul(smoothstep(0, 0.1, depth).oneMinus()).toVar()
@@ -70,7 +70,7 @@ export function groundShore(spot: Spot, before: V3): { color: V3; damp: F } {
     color.assign(mix(color, min(color.mul(color).mul(1.6), color), wetK.mul(dark).clamp()))
     color.mulAssign(vec2Of(terrain.uWetRim).y.mul(soaked).mul(winter).oneMinus())
   })
-  If(depth.greaterThan(0), () => {
+  If(covered.not().and(depth.greaterThan(0)), () => {
     // under water: the water absorbs the red first, so the bed turns turquoise the deeper it lies
     const passes = clamp(numbersOf(terrain.uWaterShallow).xyz.mul(1.25), 0.02, 1)
     color.mulAssign(pow(passes, vec3(min(depth, 3).mul(floatOf(terrain.uBedTint)).mul(floatOf(terrain.uWaterCapture).oneMinus()))))

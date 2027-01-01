@@ -6,7 +6,7 @@ import { WATER_FIELD_GLSL, MENISCUS_GLSL } from './waterField'
 import { SWELL_GLSL } from './waterLight'
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector3, Vector4, type DataArrayTexture } from 'three'
 import { SNOW_NOISE_GLSL } from './snowCover'
-import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
+import { GROUND_BLEND, GROUND_BORDER, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
 import { GROUND_DECLS, MAX_SLOTS } from './ground/decls'
 import { GROUND_LIGHTS, GROUND_NORMALS } from './ground/lights'
@@ -225,7 +225,10 @@ export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMater
       .replace('#include <common>', '#include <common>\n' + GROUND_DECLS)
       .replace(
         '#include <color_fragment>',
-        `${GROUND_SNOW_LIE}${GROUND_BLEND}${GROUND_CLIFF}${GROUND_LITTER}${GROUND_SHORE}${GROUND_PUDDLES}${GROUND_FROST}${GROUND_SNOW}`,
+        `${GROUND_SNOW_LIE}${GROUND_BORDER}
+      if (!covered) {${GROUND_BLEND}${GROUND_CLIFF}${GROUND_LITTER}
+      } else diffuseColor.rgb *= vColor.rgb;
+      ${GROUND_SHORE}${GROUND_PUDDLES}${GROUND_FROST}${GROUND_SNOW}`,
       )
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${GROUND_LIGHTS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${GROUND_NORMALS}`)

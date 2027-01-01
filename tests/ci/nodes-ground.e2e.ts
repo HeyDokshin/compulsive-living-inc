@@ -9,7 +9,7 @@ import { build, type Rollup } from 'vite'
 import { Level } from '../../src/engine/render/ground/kinds'
 import type { Look, Told } from './nodes/ground'
 
-declare const compare: (look: Look) => { told: Record<string, Told>; code: number[]; pictures: string[] }
+declare const compare: (look: Look) => { told: Record<string, Told>; bare: number; code: number[]; pictures: string[] }
 
 const RAIN = { uWetness: 0.9, uWetOpen: 0.9, uWetShade: 0.9, uRain: 0.8, uPuddles: 0.6 }
 /** How far apart the two may be on average, and at how many of the points by more than a hair. */
@@ -175,11 +175,12 @@ for (const [name, { shows, none = [], text, ...look }] of Object.entries(LOOKS))
     page.on('pageerror', (e) => said.push(e.message))
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('GPU stall') && said.push(m.text()))
     await page.addScriptTag({ content: code })
-    const { told, pictures, code: long } = await page.evaluate((l) => compare(l), look)
+    const { told, bare, pictures, code: long } = await page.evaluate((l) => compare(l), look)
     test.info().annotations.push({ type: 'apart', description: JSON.stringify({ code: long, told }) })
     for (const [i, picture] of pictures.entries())
       await test.info().attach(['glsl', 'nodes'][i]!, { body: Buffer.from(picture.split(',')[1]!, 'base64'), contentType: 'image/png' })
     expect(said).toEqual([])
+    expect.soft(bare, 'nothing of the ground shows where the snow counts as whole').toBe(0)
     if (text) expect.soft(long[1]! / long[0]!, 'what this kind of shader has no need of is left out of it').toBeLessThan(text)
     for (const [what, least] of Object.entries(shows)) expect.soft(told[what]!.range, `${what} is there to be compared`).toBeGreaterThanOrEqual(least)
     for (const what of none) expect.soft(told[what]!.range, `${what} is not there`).toBe(0)

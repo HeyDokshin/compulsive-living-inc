@@ -316,7 +316,7 @@ async function draw({ rounds, frames, parts, first }) {
   const things = every.filter((b) => !wood.has(b)).map((b) => b.mesh)
   // (the game writes `layers` and `visible` anew every frame, so a part is taken away by its material)
   const made = []
-  const wear = (list, make) => {
+  const wear = (list, make, first = Infinity) => {
     const others = new Map()
     const other = (m) => {
       if (!others.has(m)) {
@@ -327,7 +327,7 @@ async function draw({ rounds, frames, parts, first }) {
     }
     return () => {
       const was = list.map((o) => o.material)
-      for (const o of list) o.material = Array.isArray(o.material) ? o.material.map(other) : other(o.material)
+      for (const o of list) o.material = Array.isArray(o.material) ? o.material.slice(0, first).map(other) : other(o.material)
       return () => list.forEach((o, i) => (o.material = was[i]))
     }
   }
@@ -354,7 +354,8 @@ async function draw({ rounds, frames, parts, first }) {
     pixels: set({ 'render.maxPixels': Math.min(g.engineConfig.render.maxPixels, g.engineConfig.render.fewer ? g.engineConfig.render.fewerPixels : 40) / 2 }),
     trees: wear(trees, plain),
     things: wear(things, plain),
-    ground: wear(ground, plain),
+    // (on a winter's day two more draw its whole snow beforehand: with three's own shader they would draw all of it again)
+    ground: wear(ground, plain, 2),
     plants: wear(plants, none),
     softness: set({ 'render.softShadows': false }),
     shadows: set({ 'render.shadows': false }),

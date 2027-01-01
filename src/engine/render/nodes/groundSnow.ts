@@ -25,7 +25,7 @@ import {
 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { ZERO, type Level } from '../ground/kinds'
-import { CLUMPS, GONE_LINE, GONE_SOFT, SIGHT, TIGHT } from '../ground/snow'
+import { CLUMPS, GONE_LINE, GONE_SOFT, PRINTED, RIM, SIGHT, TIGHT } from '../ground/snow'
 import type { SceneUniforms } from '../SceneUniforms'
 import { fieldsAny } from './fields'
 import { tNoise, tNoiseGrad, vHash } from './noise'
@@ -94,11 +94,30 @@ export interface SnowLie {
   covered: Node<'bool'>
 }
 
+/** Where the noise is asked how long the caps over a bank are. */
+const capsAt = (xz: V2): [V2, V2] => [xz.mul(1.25).add(5), xz.mul(2.9).add(9)]
+/** How far inside the edge of the snow a spot of a bank is, where it hangs in caps over that edge (`snowCapped` in ground/decls.ts). Asked for inside a branch. */
+function snowCapped(inside: F, down: F, lumps: [F, F], cap: { x: F; y: F }) {
+  const long = (v: F) => sqrt(v.mul(v).add(0.012)).toVar()
+  const longs: [F, F] = [long(lumps[0]), long(lumps[1])]
+  const ends = clamp(inside.div(max(cap.x, 0.01)), 0, 1).toVar()
+  ends.mulAssign(ends.negate().add(2))
+  const hang = cap.x
+    .add(cap.y.mul(longs[0].mul(0.95).add(longs[1].mul(0.5))))
+    .mul(ends)
+    .sub(down)
+    .toVar()
+  // (the nearer edge of the two, one running softly into the other)
+  const soft = smoothstep(0, 0.3, down).mul(0.34).add(0.02).toVar()
+  const k = clamp(inside.sub(hang).div(soft).add(0.5), 0, 1).toVar()
+  return { inside: mix(inside, hang, k).sub(soft.mul(0.5).mul(k).mul(k.oneMinus())), longs, ends, k }
+}
+
 /** Where the snow lies, before all the rest of the ground (`GROUND_SNOW_LIE`). */
 export function groundSnowLie(spot: Spot): SnowLie {
   const { uniforms, level, at, normal, wet, bank } = spot
   if (!knowsSnow(level)) return { lie: vec3(0), px: float(0), clumps: float(0), covered: bool(false) }
-  const { terrain, noise, fields } = uniforms
+  const { terrain, noise, fields, prints } = uniforms
   const [snow, edge] = [floatOf(uniforms.snow.uSnow), floatOf(uniforms.snow.uSnowEdge)]
   const n = (p: V2) => tNoise(noise.uNoise, p)
   const lie = vec3(0).toVar()
@@ -144,12 +163,26 @@ export function groundSnowLie(spot: Spot): SnowLie {
       lie.x.addAssign(big.x.sub(0.5).mul(0.34).add(small.x.sub(0.5).mul(0.12)).mul(clumps))
       lie.yz.addAssign(big.yz.mul(0.78).add(small.yz.mul(0.8)).mul(clumps))
     })
-    // (where there is little snow a print goes through to the ground, but for its thickest)
-    let whole = floatOf(terrain.uCrustSlot).greaterThan(-0.5)
-    if (bank) whole = whole.and(bank.lessThanEqual(0))
-    if (wet) whole = whole.and(wet.y.lessThanEqual(0))
-    const past = numbersOf(terrain.uSnowLip).x.add(0.02).add(px.mul(2))
-    covered.assign(whole.and(deep.or(snow.greaterThan(TIGHT))).and(lie.x.greaterThan(past)))
+    const past = numbersOf(terrain.uSnowLip).x.add(0.02).add(px.mul(2)).toVar()
+    // how far inside its edge a point of a bank is, under the caps that hang there (as in `groundSnow`)
+    const inner = lie.x.toVar()
+    if (bank)
+      If(bank.greaterThan(0.5).and(inner.greaterThan(past)), () => {
+        const [a, b] = capsAt(xz)
+        const lump = (p: V2) => n(p).mul(2).sub(1)
+        inner.assign(snowCapped(inner, bank.sub(1).toVar(), [lump(a), lump(b)], numbersOf(terrain.uSnowCap)).inside)
+      })
+    // (where there is little snow a print goes through to the ground, but for its thickest; through its thin rim it does
+    // at any time, but where there is none the rim hides the ground as well, from a pixel inside its edge)
+    const inRim = inner.greaterThan(px.add(RIM))
+    const rim = (bank ? inRim.and(bank.lessThanEqual(0)) : inRim).toVar()
+    If(rim.and(inner.lessThanEqual(past)).and(numbersOf(prints.uPrintsAt).z.greaterThan(0)), () => {
+      rim.assign(snowPrint(prints, xz).y.lessThanEqual(PRINTED))
+    })
+    const enough = floatOf(terrain.uCrustSlot)
+      .greaterThan(-0.5)
+      .and(deep.or(snow.greaterThan(TIGHT)))
+    covered.assign(enough.and(inner.greaterThan(past).or(rim)))
   })
   return { lie, px, clumps, covered }
 }
@@ -224,23 +257,13 @@ export function groundSnow(spot: Spot, { lie, px, clumps, covered }: SnowLie, un
             .mul(2)
             .sub(vec3(1, 0, 0))
             .toVar()
-        const [a, b] = [lump(xz.mul(1.25).add(5)), lump(xz.mul(2.9).add(9))]
-        const la = sqrt(a.x.mul(a.x).add(0.012)).toVar()
-        const lb = sqrt(b.x.mul(b.x).add(0.012)).toVar()
-        const ends = clamp(inside.div(max(cap.x, 0.01)), 0, 1).toVar()
-        ends.mulAssign(ends.negate().add(2))
-        const hang = cap.x
-          .add(cap.y.mul(la.mul(0.95).add(lb.mul(0.5))))
-          .mul(ends)
-          .sub(down)
-          .toVar()
-        // (the nearer edge of the two, one running softly into the other)
-        const soft = smoothstep(0, 0.3, down).mul(0.34).add(0.02).toVar()
-        const k = clamp(inside.sub(hang).div(soft).add(0.5), 0, 1).toVar()
-        inside.assign(mix(inside, hang, k).sub(soft.mul(0.5).mul(k).mul(k.oneMinus())))
+        const [atA, atB] = capsAt(xz)
+        const [a, b] = [lump(atA), lump(atB)]
+        const { inside: under, longs, ends, k } = snowCapped(inside, down, [a.x, b.x], cap)
+        inside.assign(under)
         const round = a.yz
-          .mul(a.x.div(la).mul(1.19))
-          .add(b.yz.mul(b.x.div(lb).mul(1.45)))
+          .mul(a.x.div(longs[0]).mul(1.19))
+          .add(b.yz.mul(b.x.div(longs[1]).mul(1.45)))
           .mul(cap.y)
           .mul(ends)
           .toVar()
@@ -299,7 +322,7 @@ export function groundSnow(spot: Spot, { lie, px, clumps, covered }: SnowLie, un
       const seen = smoothstep(0, 0.5, span.mul(0.5).sub(max(off.x, off.y))).toVar()
       const here = vec2(0).toVar()
       If(seen.greaterThan(0), () => void here.assign(print(xz)))
-      If(here.y.greaterThan(0.004), () => {
+      If(here.y.greaterThan(PRINTED), () => {
         // prints: what lies under the line of sight, down in them
         const spotAt = xz.toVar()
         const deep = floatOf(prints.uPrintsDeep)

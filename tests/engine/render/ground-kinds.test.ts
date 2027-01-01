@@ -1,12 +1,13 @@
 /** The cheaper kinds of the ground's shader: which one the weather needs, what is taken out of it, which land is plain. */
-import { BufferAttribute, BufferGeometry, Mesh, ShaderLib, type MeshLambertMaterial } from 'three'
+import { BufferAttribute, BufferGeometry, LessDepth, LessEqualDepth, Mesh, ShaderLib, type MeshLambertMaterial } from 'three'
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { BlockSurfaces } from '../../../src/engine/render/BlockSurfaces'
 import { ChunkRenderer } from '../../../src/engine/render/ChunkRenderer'
 import { castWhole } from '../../../src/engine/render/depthKinds'
-import { draws, forPlain, Level, LEVELS, levelNow, plainFirst, withZeros, ZERO } from '../../../src/engine/render/ground/kinds'
+import { draws, forPlain, forSnowAlone, Level, LEVELS, levelNow, plainFirst, withZeros, ZERO } from '../../../src/engine/render/ground/kinds'
 import { LandMaterials, type LandStage } from '../../../src/engine/render/LandMaterials'
+import { TIGHT } from '../../../src/engine/render/ground/snow'
 import { roomLand } from '../../../src/engine/render/look'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { BlockPalette } from '../../../src/engine/world/BlockPalette'
@@ -68,8 +69,18 @@ describe('the shaders', () => {
     }
   })
   it('are programs of their own', () => {
-    const keys = LEVELS.flatMap((level) => new LandMaterialsOf(u).pair(level).map((m) => m.customProgramCacheKey()))
-    expect(new Set(keys).size).toBe(8)
+    const land = new LandMaterialsOf(u)
+    const keys = [...LEVELS.flatMap((level) => land.pair(level)), ...land.alone()].map((m) => m.customProgramCacheKey())
+    expect(new Set(keys).size).toBe(10)
+  })
+  it('of whole snow alone stand where the land does, and leave out what is not whole snow', () => {
+    const land = new LandMaterialsOf(u)
+    for (const [i, m] of land.alone().entries()) {
+      const [snow, whole] = [codeOf(m), codeOf(land.pair(Level.Snow)[i]!)]
+      expect(snow.vertexShader).toBe(whole.vertexShader)
+      expect(snow.fragmentShader).toBe(forSnowAlone(whole.fragmentShader))
+      expect(snow.fragmentShader).toMatch(/#ifdef SNOW_ALONE\s+if \(!whole\) discard;\s+const bool covered = true;/)
+    }
   })
   it('leave alone what only begins alike', () => {
     expect(withZeros('uniform float uSnow;\nuniform float uSnowDepth;\nuniform vec4 uLampGrid;', ['uSnow', 'uLampGrid'])).toBe(
@@ -83,6 +94,9 @@ describe('the shaders', () => {
 class LandMaterialsOf extends LandMaterials {
   pair(level: Level): MeshLambertMaterial[] {
     return (this as unknown as { pairs: MeshLambertMaterial[][] }).pairs[level]!
+  }
+  alone(): MeshLambertMaterial[] {
+    return (this as unknown as { snow: MeshLambertMaterial[] }).snow
   }
 }
 
@@ -209,6 +223,43 @@ describe('the materials in use', () => {
     expect(land.now[1]).toBe(land.pair(Level.Clear)[1])
     expect(asked).toHaveLength(4)
   })
+  it('on a winter day are whole snow alone first and the land after it, once there is enough snow to hide it', () => {
+    const { u, land, frame, draw, programs } = setUp()
+    land.now.forEach(draw)
+    for (let i = 0; i < 16; i++) (linkAll(programs), frame())
+    const worn = land.now
+    const [day, alone] = [land.pair(Level.Snow), land.alone()]
+    const at = (snow: number) => {
+      u.terrain.uSnow.value = snow
+      frame()
+      return [...land.now]
+    }
+    expect(at(TIGHT)).toEqual(day)
+    expect(at(TIGHT + 0.1)).toEqual([...day, ...alone])
+    // it falls: the whole shader draws it all
+    u.terrain.uRain.value = 0.1
+    expect(at(0.9)).toEqual(land.pair(Level.Full))
+    u.terrain.uRain.value = 0
+    expect(at(0.9)).toEqual([...day, ...alone])
+    expect(at(0)).toEqual(land.pair(Level.Clear))
+    expect(land.now).toBe(worn)
+    // drawn in that order (three: what was made first), and the land only where the snow has left something
+    for (const first of alone) for (const then of day) expect(first.id).toBeLessThan(then.id)
+    for (const m of day) expect(m.depthFunc).toBe(LessDepth)
+    for (const m of [...alone, ...land.pair(Level.Full)]) expect(m.depthFunc).toBe(LessEqualDepth)
+  })
+  it('of whole snow are linked and drawn with before the winter day is', () => {
+    const { u, land, frame, draw, programs } = setUp()
+    u.terrain.uSnow.value = 0.9
+    land.now.forEach(draw)
+    for (let i = 0; i < 16; i++) {
+      for (const [m, q] of programs) if (!land.alone().includes(m as MeshLambertMaterial)) q.isReady = () => true
+      frame()
+    }
+    expect([...land.now]).toEqual(land.pair(Level.Full))
+    for (let i = 0; i < 4; i++) (linkAll(programs), frame())
+    expect([...land.now]).toEqual([...land.pair(Level.Snow), ...land.alone()])
+  })
   it('are made ready anew when the picture is another one', () => {
     const { land, frame, draw, programs, asked } = setUp()
     land.now.forEach(draw)
@@ -267,9 +318,12 @@ describe('what is drawn with them', () => {
     expect(mesh.geometry.groups).toEqual([
       { start: 0, count: 900, materialIndex: 0 },
       { start: 900, count: 6, materialIndex: 1 },
+      // (and the same with whole snow alone, when there is such)
+      { start: 0, count: 900, materialIndex: 2 },
+      { start: 900, count: 6, materialIndex: 3 },
     ])
     ;(mesh.onBeforeShadow as () => void)()
-    expect(mesh.geometry.groups.map((g) => g.count)).toEqual([906, -1])
+    expect(mesh.geometry.groups.map((g) => g.count)).toEqual([906, -1, -1, -1])
     expect(mesh.customDepthMaterial).toBeDefined()
     expect(mesh.castShadow).toBe(true)
   })

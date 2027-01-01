@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { createCharacterMaterial } from '../../../src/engine/render/characterMaterial'
 import { GI_FRAGMENT } from '../../../src/engine/render/gi/giShader'
 import { GROUND_NORMALS } from '../../../src/engine/render/ground/lights'
-import { GROUND_BLEND, GROUND_LITTER } from '../../../src/engine/render/ground/blend'
-import { GROUND_SNOW, GROUND_SNOW_LIE, TIGHT } from '../../../src/engine/render/ground/snow'
-import { GROUND_FROST, GROUND_PUDDLES } from '../../../src/engine/render/ground/wet'
+import { GROUND_BLEND, GROUND_BORDER, GROUND_LITTER } from '../../../src/engine/render/ground/blend'
+import { GROUND_CLIFF } from '../../../src/engine/render/ground/cliff'
+import { GROUND_SNOW, GROUND_SNOW_LIE, RIM, TIGHT } from '../../../src/engine/render/ground/snow'
+import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from '../../../src/engine/render/ground/wet'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { withWeather } from '../../../src/engine/render/surfaceWeather'
 import { MeshLambertMaterial, ShaderLib } from 'three'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-import { createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
+import { createTerrainMaterial, createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 
 describe('shaders skip the work that would show nothing', () => {
   it('the water reads its noise and slopes from one texture, and foams only by a shore', () => {
@@ -69,12 +70,28 @@ describe('shaders skip the work that would show nothing', () => {
   })
 
   it('the ground under whole snow is not worked out: no material, no trail, leaf, puddle or rime', () => {
-    expect(GROUND_SNOW_LIE).toContain('covered = uCrustSlot > -0.5 && vBank <= 0.0 && vWet.y <= 0.0')
-    expect(GROUND_BLEND).toMatch(/if \(covered\) \{\s+second = 0\.0;\s+ground = bareGround\(\);\s+\} else if/)
-    for (const part of [GROUND_LITTER, GROUND_PUDDLES, GROUND_FROST]) expect(part).toContain('if (!covered && ')
+    expect(GROUND_SNOW_LIE).toContain('whole = uCrustSlot > -0.5 && (deep || uSnow > ')
+    const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader }
+    createTerrainMaterial(createSceneUniforms()).onBeforeCompile(shader as never, null as never)
+    // one branch round the materials, the banks and the leaves, and it ends where they do
+    const [, inside] = shader.fragmentShader.split(GROUND_BORDER)
+    const hidden = `${GROUND_BLEND}${GROUND_CLIFF}${GROUND_LITTER}`
+    expect(inside!.trimStart().startsWith(`if (!covered) {${hidden}`)).toBe(true)
+    expect(inside!.slice(inside!.indexOf(hidden) + hidden.length).trimStart()).toMatch(/^\} else diffuseColor\.rgb \*= vColor\.rgb;/)
+    for (const part of [GROUND_BORDER, GROUND_BLEND, GROUND_CLIFF, GROUND_LITTER])
+      expect([...part].filter((c) => c === '{').length).toBe([...part].filter((c) => c === '}').length)
+    for (const part of [GROUND_SHORE, GROUND_PUDDLES, GROUND_FROST])
+      for (const [asked] of part.matchAll(/^ {6}if \(.*$/gm)) expect(asked).toContain('if (!covered && ')
     // a print does not go through the snow's full lip where it counts as whole (see `TIGHT`)
     const { terrain } = EngineConfigSchema.parse({}).render
     expect(terrain.snowLipHigh * Math.min(1, Number(TIGHT) * 1.8)).toBeGreaterThan(terrain.prints.depth + 0.006)
+  })
+
+  it('the thin rim of the snow counts as whole only past all that could still show the ground', () => {
+    // (the blades that stand out of it: half the height of their material, either way)
+    const blades = Number(/\(0\.45 - groundRelief\) \* ([\d.]+) \* snowClumps/.exec(GROUND_SNOW)?.[1]) * 0.55
+    expect(blades).toBeGreaterThan(0)
+    expect(RIM).toBeGreaterThan(blades)
   })
 
   it('a thing works out the edge of its snow only where that edge may reach, however it is torn', () => {

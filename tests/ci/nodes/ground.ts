@@ -349,7 +349,7 @@ function byNodes(u: SceneUniforms, { level = Level.Full, plain, sun }: Look, par
     const color = vec3(0.32, 0.72, 0.18).mul(h.mul(0.6).add(0.7)).toVar()
     const { uMudSlot, uCrustSlot } = u.terrain
 
-    const shore = groundShore(spot, color)
+    const shore = groundShore(spot, lies, color)
     const rain = groundPuddles(spot, lies, {
       color: shore.color,
       relief: h,
@@ -456,7 +456,7 @@ export interface Told {
 const HAIR = 1e-3
 
 /** Every number each piece leaves, by the GLSL and by the nodes. */
-function compare(look: Look): { told: Record<string, Told>; code: number[]; pictures: string[] } {
+function compare(look: Look): { told: Record<string, Told>; bare: number; code: number[]; pictures: string[] } {
   const [glsl, nodes] = [draw(look, false), draw(look, true)]
   const told: Record<string, Told> = {}
   for (const [i, names] of PARTS.entries())
@@ -476,7 +476,10 @@ function compare(look: Look): { told: Record<string, Told>; code: number[]; pict
       }
       told[name] = { most, mean: sum / (W * H), off: off / (W * H), range: greatest - least }
     }
-  return { told, code: [glsl.code, nodes.code], pictures: [show(glsl.parts[7]!), show(nodes.parts[7]!)] }
+  // where the snow counts as whole, and is not
+  let bare = 0
+  for (let p = 0; p < glsl.parts[1]!.length; p += 4) if (glsl.parts[1]![p + 1]! > 0.5 && glsl.parts[7]![p + 3]! < 0.999) bare++
+  return { told, bare, code: [glsl.code, nodes.code], pictures: [show(glsl.parts[7]!), show(nodes.parts[7]!)] }
 }
 
 Object.assign(globalThis, { compare })

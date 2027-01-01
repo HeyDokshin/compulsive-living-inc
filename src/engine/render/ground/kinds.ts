@@ -53,6 +53,13 @@ export function withZeros(code: string, names: readonly string[]): string {
 export const forPlain = (code: string): string =>
   '#define GROUND_PLAIN\n' + code.replace('varying vec2 vWet;', 'const vec2 vWet = vec2(0.0);').replace('varying float vBank;', 'const float vBank = 0.0;')
 
+/**
+ * The fragment shader for whole snow alone: it leaves out every spot where the ground shows, and has nothing of the ground in
+ * it. Drawn before the whole shader, which then works only on what is left. Code costs a weak card time even where it is
+ * never run, so an M1 draws a winter's day 3 to 7 ms faster in these two goes than in one (HEY-266).
+ */
+export const forSnowAlone = (code: string): string => '#define SNOW_ALONE\n' + code
+
 /** From this on a slope shows its materials from the side too (`triW` in blend.ts: a share of over 0.04 by the sixth power). */
 const STEEP = 0.04 ** (1 / 6)
 /** Fewer plain triangles than this in a chunk are not worth a drawing of their own. */
