@@ -13,7 +13,7 @@
 import { definePlugin, registerStrings, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
 import { GLADLY } from '@shared/gladly'
 import type { Place } from '@shared/place'
-import { clearest, clearView, standing, fromBehind } from './clearView'
+import { clearest, clearView, fromBehind, keepSide, standing } from './clearView'
 import { passers } from './passers'
 import { cheatTo, shotFor, standOff, type Shot, type ShotInput } from './shot'
 import { setupVisits } from './visit'
@@ -498,6 +498,8 @@ export default definePlugin({
             input.px = p0.x
             input.pz = p0.z
             clearest(input, cfg, inside ? cfg.rises : LEVEL, shotFor, hidden)
+            keepSide(input, shotFor)
+            startYaw = input.viewYaw
           }
           input.px = pt.x
           input.pz = pt.z

@@ -1,6 +1,6 @@
 /** Talks over counters and desks: the camera takes the side both faces are seen from, and looks over what stands there when they are on both. */
 import { describe, expect, it } from 'vitest'
-import { clearest, clearView, fromBehind } from '../../../src/plugins/cutscene/clearView'
+import { clearest, clearView, fromBehind, keepSide } from '../../../src/plugins/cutscene/clearView'
 import { angleDiff, shotFor, type ShotInput } from '../../../src/plugins/cutscene/shot'
 import type { PluginApi } from '../../../src/sdk'
 
@@ -69,5 +69,16 @@ describe('a talk over a desk', () => {
     const { shot, rise } = filmed(desk, hero, [9, 1.3], 0)
     expect(Math.abs(angleDiff(shot.yaw, 0))).toBeLessThanOrEqual(FRONT)
     expect(rise).toBe(0)
+  })
+
+  it('the side taken is kept as the player steps up, when the usual view is square to neither', () => {
+    const taken = filmed(desk, [10.65, 3.3], [9, 1.3], 0)
+    for (const step of [-0.3, -0.1, 0.1, 0.3]) {
+      const input: ShotInput = { ...taken, px: taken.px + step, pz: taken.pz - step }
+      keepSide(Object.assign(input, { px: taken.px, pz: taken.pz }), shotFor)
+      input.px += step
+      input.pz -= step
+      expect(Math.abs(angleDiff(shotFor(input).yaw, taken.shot.yaw))).toBeLessThan(20)
+    }
   })
 })

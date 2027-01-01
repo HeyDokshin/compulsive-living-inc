@@ -124,3 +124,9 @@ export function clearest(
   input.turn = turn
   input.rise = up
 }
+
+/** The side `clearest` took is kept while they step up: told by where it is, or a nearly even choice would go over to the other. */
+export function keepSide(input: ShotInput, shot: (i: ShotInput) => Shot): void {
+  input.viewYaw = shot(input).yaw - input.turn
+  input.flip = false
+}
