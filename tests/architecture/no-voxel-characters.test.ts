@@ -144,7 +144,7 @@ describe('nobody is made of voxels', () => {
       const { size, ink } = drawings.get(drawing)!
       expect(ink, drawing).toBeUndefined()
       const file = readFileSync(resolve(ROOT, 'content', `${drawing.replace(':', '/drawings/')}.webp`))
-      expect(file.toString('latin1', 8, 15), drawing).toBe('WEBPVP8')
+      expect(file.toString('latin1', 8, 16), drawing).toBe('WEBPVP8 ')
       // (a lossy picture: its width and height, fourteen bits each)
       expect([file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff], drawing).toEqual(size)
       return file.length

@@ -32,7 +32,7 @@ const GUESTS = {
   koritsa: { event: 'harvest', month: 10, hour: '10:00', at: [0.35, 1.9], does: 'wave', after: 0.7, yaw: 190, pitch: 8, zoom: 13.5, up: 1.05 },
 }
 /** How finely each is kept (WebP, 0…1). */
-const FINE = { guests: 0.68, neighbours: 0.5 }
+const FINE = { guests: 0.72, neighbours: 0.6 }
 
 /** @param {string} pack @returns {Array<{ id: string, size: [number, number] }>} */
 const photosOf = (pack) =>
@@ -68,6 +68,21 @@ async function settle(ms = 1500) {
   await page.waitForTimeout(ms)
 }
 
+/** The picture alone: the browser wraps it up with half a kilobyte about what sRGB is. @param {Buffer} webp */
+function bare(webp) {
+  for (let i = 12; i < webp.length;) {
+    const size = webp.readUInt32LE(i + 4)
+    const end = i + 8 + size + (size & 1)
+    if (webp.toString('latin1', i, i + 4) === 'VP8 ') {
+      const head = Buffer.from('RIFF....WEBP', 'latin1')
+      head.writeUInt32LE(4 + end - i, 4)
+      return Buffer.concat([head, webp.subarray(i, end)])
+    }
+    i = end
+  }
+  throw new Error('no picture in it')
+}
+
 /** A picture from the page, cut to the photo's shape and made as small: the larger it was, the smoother. @param {string} id @param {string} src @param {[number, number]} size @param {number} fine */
 async function keep(id, src, size, fine) {
   const made = (/** @type {number} */ k, /** @type {number} */ quality) =>
@@ -86,7 +101,7 @@ async function keep(id, src, size, fine) {
       { src, w: size[0] * k, h: size[1] * k, quality },
     )
   const [pack, name] = id.split(':')
-  const bytes = Buffer.from(await made(1, fine), 'base64')
+  const bytes = bare(Buffer.from(await made(1, fine), 'base64'))
   mkdirSync(`content/${pack}/drawings`, { recursive: true })
   writeFileSync(`content/${pack}/drawings/${name}.webp`, bytes)
   if (large) {
