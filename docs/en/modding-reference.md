@@ -13,6 +13,7 @@ my_mod/
   types.d.ts                  your types, for the editor only
   content/<registry>.json5    data
   content/textures/*.png      textures  → my_mod:<name>
+  content/drawings/*.png      pictures of `drawings` → my_mod:<name>
   content/models/*.vox        MagicaVoxel models → my_mod:<name>
   config/<plugin>.json5       overrides for any plugin's settings
 ```
@@ -61,7 +62,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 |---|---|
 | `items` | items |
 | `models`, `rigs`, `prefabs` | models (characters too: a model with `skinned`), moving things made of parts, entity templates |
-| `drawings` | pictures on made things (signs, plates, dials) |
+| `drawings` | pictures on made things (signs, plates, dials), drawn in ink or taken from a PNG |
 | `marks` | what is drawn on characters' faces: a blush, freckles, a heart ([below](#faces-and-builds)) |
 | `blocks`, `textures`, `materials` | blocks and how they look |
 | `sounds`, `particles` | effects |
@@ -70,7 +71,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `kitchen:dishes`, `farm:crops` | cooking and growing |
 | `collection:species` | fish, bugs, fossils, minerals (`zones` of a bug: where it is met more often) |
 | `garden:species`, `nature:trees` | flowers and trees (`places` of a tree: how well it does in each zone of a new island) |
-| `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers. A neighbour's `wear: { hat: 'worn:chef_hat' }` puts things of their own over their model in any outfit, a model by slot; the slot's letter in `colors` (`H` for a hat, see `WEAR`) colours one. It shows where their model has a place for the slot (`skinned.attachment`); what is round the neck (`neck`) comes off on a day with a scarf |
+| `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers. A neighbour's `wear: { hat: 'worn:chef_hat' }` puts things of their own over their model in any outfit, a model by slot; the slot's letter in `colors` (`H` for a hat, see `WEAR`) colours one. It shows where their model has a place for the slot (`skinned.attachment`); what is round the neck (`neck`) comes off on a day with a scarf. The photo a neighbour gives is the drawing `<mod>:photo_<name>`; without one there is a heart in the frame |
 | `villagers:lines`, `villagers:questions`, `villagers:requests` | what they say and ask for |
 | `stories:arcs`, `stories:chapters` | neighbours' stories |
 | `scenes:scripts` | cutscenes. A step may say `role: 'greeting'` or `'farewell'` (heard once when several pieces of news are told together) and `extra: true` (left out when there is a lot to tell); a line with `wide: true` is said over the picture as it is, without the close-up |
@@ -153,7 +154,7 @@ Every shape but `group` takes `tone`, and every one but `group` and `sheet` a pa
 - `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass. In the `palette` of an item or an entity `'own'` instead of a colour keeps the model's.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
 - `cut: { door: { outline, level, from, to, hinge, open, hole, hollow } }`: the same for a model from a file (`mesh`): a piece is cut out of it along a convex outline (voxels from where it stands; seen from the front, or from above when `level`). `open` is how far it turns, `hole: { deep, wall, floor, glow, sill, mouth }` is what is seen behind it. The game opens pieces named `door…` for whoever goes in, and `lid` of a storage piece. `mesh.shutters: true` says that the last boxes of the mesh are shutters: they shut at night.
-- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
+- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. Instead of the ink, or under it, there can be a picture file: `content/drawings/<name>.png` fills the whole `size` of the drawing `my_mod:<name>`, which needs its entry in `drawings.json5` all the same. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
 
 A piece's light at night is `glow: { color, size, x, y, z, flicker }`; `x`, `y`, `z` say where in the thing it is (blocks from the middle of its foot, the front to `+z`; 0, 1, 0 by default).
 
@@ -174,6 +175,8 @@ Your own mark is an entry of `marks` (`content/marks.json5`): `{ id: 'my_mod:bol
 `api.render.models.faceAllows(id)` says what of a model's face can be another: `{ eyes, lashes, brows, marks, pale }`. Do not offer the rest, the game leaves it out. Nobody gets a second pair of brows: others can be had where the game draws them (`skinned.eyes.brow.color`), where the picture has none (`brow.own: true`), and where they are flat and the model says what to paint over them (`brow.under: '#6d4a30'`, the colour round them, dyed with it). Brows modelled on the face would stay as bumps, so they keep their shape; their colour can be another if the model names them in `surfaces` with `dye: 'b'` (undyed, they go with the hair).
 
 A patch can be sewn on the clothes of a character whose model says where: `skinned.patches: { chestPatch: [x, y, half its width], backPatch: […] }` in the file's units, `x` to its own left, on even cloth without fur. The patch is a patterned cloth in the entity's `clothing` under the same name: `clothing: { chestPatch: { quality: 'patterned', color: '#a8323c', pattern: 'hearts' } }`. Any patterned cloth may have `size: 'small' | 'large'`, its pattern smaller or larger than usual (a patch always shows it whole). Colours for patches are entries `kind: 'color'`, `channel: 'patch'` of `wardrobe:options`.
+
+A thing to put on in the atelier is an entry `kind: 'thing'` of `wardrobe:options`: its `slot` (see `WEAR`) and its `model`. A hat that is over all of the top of the head says `covers: true` in its own model: buns and ears with a `tuck` (in `skinned.soft` of their wearer) go under it.
 
 #### Plants
 
