@@ -3,7 +3,7 @@ import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { clearest, clearView, fromBehind, keepSide, keepWhole, turnedAway } from '../../../src/plugins/cutscene/clearView'
 import { angleDiff, cheatTo, shotFor, type Shot, type ShotInput } from '../../../src/plugins/cutscene/shot'
-import { ON_TILL, planShop, post, reaches, TILL_TOP } from '../../../src/plugins/shop/layout'
+import { COUNTER_TOP, goodSpot, heightsOf, ON_TILL, planShop, post, reaches, SHOP_W, TILL_TOP } from '../../../src/plugins/shop/layout'
 import type { PluginApi } from '../../../src/sdk'
 import { repoText } from '../../helpers/content'
 
@@ -26,13 +26,14 @@ const filmed = (
   front?: number,
   tops?: (x: number, z: number) => number | undefined,
   seat = 0,
+  aspect = 1.7,
 ) => {
   const world = { surfaceY: () => FLOOR, blockerAt: () => undefined, isSolid: (x: number, y: number, z: number) => y === FLOOR && counter(x, z) }
   const api = { world, interiors: { current: 'test:room' }, entities: { query: () => [] } } as unknown as PluginApi
   const hiding = clearView(api, looks, lens, () => tops)
   const [a, b] = [keeper, hero].map(([x, z]) => ({ x, y: FLOOR, z })) as [Record<'x' | 'y' | 'z', number>, Record<'x' | 'y' | 'z', number>]
   a.y += seat
-  const input: ShotInput = { px: b.x, py: FLOOR, pz: b.z, nx: a.x, ny: FLOOR, nz: a.z, viewYaw: 45, flip: false, turn: 0, aspect: 1.7, low: false, lens, cfg }
+  const input: ShotInput = { px: b.x, py: FLOOR, pz: b.z, nx: a.x, ny: FLOOR, nz: a.z, viewYaw: 45, flip: false, turn: 0, aspect, low: false, lens, cfg }
   const film = (i: ShotInput): Shot => {
     const s = shotFor(i)
     if (tops) keepWhole(s, lens, i.aspect, FLOOR, tops)
@@ -116,7 +117,8 @@ const faceOf = (s: Shot, [x, z]: Spot, [tx, tz]: Spot, things: readonly Box[]) =
 
 describe('a talk before the till of the shop', () => {
   const plan = planShop(0, 0)
-  const tops = (x: number, z: number) => reaches(plan, x, z)
+  const middling = heightsOf(plan)
+  const tops = (x: number, z: number) => reaches(plan, middling, x, z)
   const till: Box[] = [[4, 3, 8, 4, TILL_TOP], ...ON_TILL]
   const places = Array.from({ length: 15 }, (_, i) => 4.3 + i * 0.25)
   const shots = places.map((x) => {
@@ -136,6 +138,25 @@ describe('a talk before the till of the shop', () => {
         expect(seen, at).toBe(3)
       }
     }
+  })
+
+  it('goes to the side where no tall good hides a face', () => {
+    // a crate and a lantern on the west counter by the till's end, and nothing tall on the east one; then the other way round
+    const tall = { '2': { high: 0.72, x: 0.45, z: 0.45 }, '3': { high: 0.93, x: 0.2, z: 0.2 }, '4': { high: 0.55, x: 0.3, z: 0.3 } }
+    for (const side of [1, SHOP_W - 2])
+      for (const aspect of [390 / 844, 1.7])
+        for (const x of [4.3, 4.55, 5.3, 6, 6.7, 7.45, 7.7]) {
+          const goods = plan.shelves
+            .filter((c) => c.x === side && c.z in tall)
+            .map((c) => ({ c, at: goodSpot(plan, c), b: tall[`${c.z}` as keyof typeof tall] }))
+          const known = heightsOf(plan, (c) => goods.find((g) => g.c === c)?.b)
+          const [hero, tosha] = [[x, 4.45] as const, [x, 2.5] as const]
+          const up = (u: number, v: number) => reaches(plan, known, u, v)
+          const { shot } = filmed((u, v) => up(u + 0.5, v + 0.5) !== undefined, hero, tosha, undefined, up, 0, aspect)
+          const things = [...till, ...goods.map(({ at, b }): Box => [at.x - b.x, at.z - b.z, at.x + b.x, at.z + b.z, COUNTER_TOP + b.high])]
+          const at = `goods at ${side}, the player at ${x}, ${aspect.toFixed(2)}`
+          for (const face of [faceOf(shot, hero, tosha, things), faceOf(shot, tosha, hero, things)]) expect.soft(face.seen, at).toBe(3)
+        }
   })
 
   it('cuts neither the till nor what stands on it open', () => {

@@ -10,7 +10,21 @@ import { t, type Entity, type PluginApi, type ReadonlySignal, type RegistryView,
 import { makeKeeper, type Keeper, type KeeperLook } from '@shared/keeper'
 import { wallColumn } from '@shared/roomWalls'
 import { Display } from './display'
-import { goodSpot, ISLAND_TOP, planShop, post, reaches, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
+import {
+  goodSpot,
+  heightsOf,
+  ISLAND_TOP,
+  planShop,
+  post,
+  reaches,
+  SHOP_TOPS,
+  SHOP_D as D,
+  SHOP_W as W,
+  TILL_TOP,
+  type Cell,
+  type Heights,
+  type ShopPlan,
+} from './layout'
 import { followSpot, giveWay, wayTo, type Spot } from './levels'
 import type { ShowDef } from './showing'
 
@@ -89,8 +103,11 @@ export function setupShopRoom(
   // the room lies where its number puts it: worked out again for each visit and each island, kept in between
   let planned: ShopPlan | null = null
   const plan = () => (planned ??= makePlan())
-  api.events.on('interior:changed', () => void (planned = null))
-  api.events.on('session:started', () => void (planned = null))
+  /** How high what stands in it reaches, by what is on show. */
+  let heights: Heights | null = null
+  const unplanned = () => void (planned = heights = null)
+  api.events.on('interior:changed', unplanned)
+  api.events.on('session:started', unplanned)
 
   // --- the room: invisible blocks, the shell, the shelves and the counter ---------------------------
   let shell: Shell | null = null
@@ -168,14 +185,18 @@ export function setupShopRoom(
     // every good keeps its place all day: a sold-out one leaves its spot empty
     const goods = opts.shop.today().flatMap((s) => s.goods)
     const out: Parameters<Display['show']>[0][number][] = []
+    const cells: Cell[] = []
     goods.slice(0, slots.length).forEach((good, i) => {
       if (good.left <= 0) return
       const c = slots[i]!
       shown.set(`${c.x},${c.z}`, good.id)
       const at = goodSpot(p, c)
       out.push({ good, at: { ...at, y: FLOOR + 1 + at.y } })
+      cells.push(c)
     })
-    void goodsView.show(out)
+    void goodsView.show(out).then((bulks) => {
+      if (bulks) heights = heightsOf(p, (c) => bulks[cells.indexOf(c)])
+    })
   }
 
   // --- Тоша behind the counter ------------------------------------------------------------------------
@@ -417,6 +438,6 @@ export function setupShopRoom(
       return tosha && p && (waited > opts.come.within || there(tosha.obj.position, p)) ? tosha.obj : null
     },
     inside,
-    reaches: (x, z) => reaches(plan(), x, z),
+    reaches: (x, z) => reaches(plan(), (heights ??= heightsOf(plan())), x, z),
   }
 }
