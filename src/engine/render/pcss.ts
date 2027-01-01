@@ -35,7 +35,7 @@ export const PCSS_STEP = Math.PI * (3 - Math.sqrt(5))
 /** Penumbra limits (texels): never harder than one texel, never wider than this. */
 export const PCSS_MAX_TEXELS = 24
 /** The most a tap's own plane may move its depth (a share of the map's range, about a block): past that the slope is edge-on. */
-const PCSS_LEAN = '0.0025'
+export const PCSS_LEAN = 0.0025
 
 const number = (v: number) => v.toFixed(8)
 

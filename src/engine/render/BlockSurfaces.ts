@@ -80,7 +80,7 @@ export class BlockSurfaces {
       ),
     )
     geo.setIndex(idx)
-    // (the land has two materials: this is the second's, it may lie under water; of a single one three asks no groups)
+    // (the second of the land's materials draws any land, whole snow too; of a single material three asks no groups)
     geo.addGroup(0, idx.length, 1)
     const mesh = new Mesh(geo, transparent ? this.island.water : this.island.ground)
     mesh.receiveShadow = true

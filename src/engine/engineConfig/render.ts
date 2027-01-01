@@ -10,6 +10,16 @@ export const renderConfig = z
     softShadows: z.boolean().default(true).meta({ label: 'soft shadows (PCSS)' }),
     /** How big the sun looks (radians): how fast shadows soften with distance (the real sun: 0.0093). */
     sunSize: z.number().min(0.002).max(0.2).default(0.035).meta({ label: 'sun size (PCSS)', step: 0.001 }),
+    /** Which families of materials are drawn by node materials (TSL, `render/nodes`) instead of GLSL ones: the WebGPU pilot. All off, and three's node system is not run. */
+    nodes: z
+      .object({
+        leaves: z.boolean().default(false).meta({ label: 'leaves (TSL)' }),
+        /** What stands at the back of the picture, and the sun's patch on a room's floor (a room takes it up when it is next entered). */
+        sky: z.boolean().default(false).meta({ label: 'sky (TSL)' }),
+        /** The map of prints in the snow, and the wet prints of the player's shoes. */
+        prints: z.boolean().default(false).meta({ label: 'footprints (TSL)' }),
+      })
+      .prefault({}),
     maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
     /** The picture has at most this many million pixels: a big Retina screen is drawn a little smaller, not at 4× the cost. */
     maxPixels: z.number().min(0.5).max(40).default(4.5).meta({ label: 'max megapixels', step: 0.25 }),

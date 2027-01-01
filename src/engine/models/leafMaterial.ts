@@ -1,4 +1,14 @@
-import { BufferAttribute, BufferGeometry, Color, MeshDepthMaterial, Vector2, type Material, type WebGLProgramParametersWithUniforms } from 'three'
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  MeshDepthMaterial,
+  Vector2,
+  type Material,
+  type MeshLambertMaterial,
+  type Texture,
+  type WebGLProgramParametersWithUniforms,
+} from 'three'
 import type { SceneUniforms } from '../render/SceneUniforms'
 import { sightWindow } from '../render/lodTransition'
 import { stylize } from '../render/style'
@@ -46,7 +56,7 @@ export function leafMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpe
   return drawn
 }
 
-function leafUniforms(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, colors?: LeafColors): Uniforms {
+function leafUniforms(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, colors?: LeafColors) {
   const l = new Color(colors?.l ?? '#ffffff')
   const [r, g, b] = model.leafColor ?? [spec.leaf ?? 1, spec.leaf ?? 1, spec.leaf ?? 1]
   return {
@@ -65,7 +75,7 @@ function leafUniforms(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, colo
   }
 }
 
-function treeMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, own: Uniforms, cards: boolean): Material {
+function treeMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, own: TreeRecipe['own'], cards: boolean): Material {
   const material = plainMaterial(model, spec.bright)
   // Written into the shader and not into `material.defines`: a copy of a Lambert material (its twin out in the weather)
   // leaves those behind. (A leaf at the rim of the snow is dusted at
@@ -87,8 +97,29 @@ function treeMaterial(uniforms: SceneUniforms, model: Tree, spec: MeshSpec, own:
     shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#ifdef USE_INSTANCING_COLOR\nvColor = vec4(1.0);\n#endif')
   }
   material.customProgramCacheKey = () => (cards ? 'leaf-cards' : 'leaf')
+  TREES.set(material, {
+    cards,
+    own,
+    rough: !!spec.leaf,
+    color: material.color,
+    map: material.map && { value: material.map },
+    normalMap: material.normalMap && { value: material.normalMap },
+  })
   return stylize(uniforms, material, { roughShade: !!spec.leaf })
 }
+
+/** What a tree's material is made from, for who draws the same with nodes (leafNodes.ts). */
+export interface TreeRecipe {
+  /** The single leaves, not the crown. */
+  cards: boolean
+  own: ReturnType<typeof leafUniforms>
+  rough: boolean
+  color: MeshLambertMaterial['color']
+  map: { value: Texture } | null
+  normalMap: { value: Texture } | null
+}
+const TREES = new WeakMap<Material, TreeRecipe>()
+export const treeOf = (material: Material): TreeRecipe | undefined => TREES.get(material)
 
 function withTreeVertex(shader: WebGLProgramParametersWithUniforms, own: Uniforms, defines: string): void {
   Object.assign(shader.uniforms, own)

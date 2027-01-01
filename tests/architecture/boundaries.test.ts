@@ -128,6 +128,11 @@ describe('architecture layer boundaries', () => {
       expect(badThree.ok).toBe(false)
       expect(badThree.output).toContain('no-restricted-imports')
 
+      // (the node materials' language: a plugin gets it from `api.render.nodes()`)
+      const badTsl = lintFile('bad-tsl.ts', `import { vec3 } from 'three/tsl'\nexport { vec3 }\n`)
+      expect(badTsl.ok).toBe(false)
+      expect(badTsl.output).toContain('no-restricted-imports')
+
       const badRelative = lintFile('bad-rel.ts', `import { Game } from '../../engine/Game'\nexport { Game }\n`)
       expect(badRelative.ok).toBe(false)
       expect(badRelative.output).toContain('no-restricted-imports')

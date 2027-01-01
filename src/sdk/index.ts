@@ -91,6 +91,7 @@ export type { EngineConfig, WorldConfig } from '../engine/engineConfig'
 export type { WorldGenStep, WorldGenContext } from '../engine/world/WorldGen'
 export type { TextureDef, PatternFn, PatternContext } from '../engine/render/textures'
 export type { StyleOptions } from '../engine/render/style'
+export type { NodeKit } from '../engine/render/nodes/kit'
 export type { SurfaceRect } from '../engine/render/Renderer'
 
 export type Plugin = PluginDefinition<PluginApi>

@@ -1,7 +1,10 @@
 import { Color, CubeCamera, HalfFloatType, LinearFilter, ShaderChunk, Uniform, Vector3, WebGLCubeRenderTarget } from 'three'
-import type { HemisphereLight, MeshPhysicalMaterial, Scene, Texture, WebGLRenderer } from 'three'
+import type { HemisphereLight, Material, Scene, Texture, WebGLRenderer } from 'three'
 import { ProbeClock, probePlace, type ProbeBox, type ProbeMode } from './roomProbe'
 import { named } from './renderStats'
+
+/** What mirrors the room: a `MeshPhysicalMaterial`, or the one made of nodes. */
+export type Shiny = Material & { envMap: Texture | null; envMapIntensity: number }
 
 /**
  * What the shiny materials of one picture mirror: the uniforms their shaders read, the materials themselves
@@ -22,7 +25,7 @@ export function createProbeUniforms() {
      * The picture is given to these one by one and not set as the scene's environment: three.js would hand
      * that to every matte material too, and the whole room would change colour.
      */
-    materials: new Set<MeshPhysicalMaterial>(),
+    materials: new Set<Shiny>(),
     /** The room's picture they are given now, and how strongly they mirror it. */
     shown: { picture: null as Texture | null, strength: 1 },
   }
@@ -77,14 +80,14 @@ export function probeShader(probe: ProbeUniforms, shader: { uniforms: Record<str
 }
 
 /** This material mirrors the room it is in (its shader must be patched with `probeShader`). */
-export function reflectsRoom(probe: ProbeUniforms, material: MeshPhysicalMaterial): void {
+export function reflectsRoom(probe: ProbeUniforms, material: Shiny): void {
   probe.materials.add(material)
   material.envMap = probe.shown.picture
   material.envMapIntensity = probe.shown.strength
   material.addEventListener('dispose', () => probe.materials.delete(material))
   // the engine makes copies of a material (out in the weather, fading in, an outline): they mirror the room too
   const clone = material.clone
-  material.clone = function (this: MeshPhysicalMaterial) {
+  material.clone = function (this: Shiny) {
     const copy = clone.call(this)
     reflectsRoom(probe, copy)
     return copy
@@ -94,11 +97,14 @@ export function reflectsRoom(probe: ProbeUniforms, material: MeshPhysicalMateria
 /** Give the shiny materials the room's picture, or take it away (`null`). */
 export function showRoom(probe: ProbeUniforms, picture: Texture | null, strength: number): void {
   if (picture === probe.shown.picture && strength === probe.shown.strength) return
+  const other = !picture !== !probe.shown.picture
   probe.shown.picture = picture
   probe.shown.strength = strength
   for (const m of probe.materials) {
     m.envMap = picture
     m.envMapIntensity = strength
+    // (with a picture and without are two shaders: `WebGLRenderer` sees that by itself, the new renderer has to be told)
+    if (other) m.needsUpdate = true
   }
 }
 

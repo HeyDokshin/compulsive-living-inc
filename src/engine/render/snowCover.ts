@@ -1,7 +1,8 @@
 /**
  * The snow's slabs on the CPU: the same drifts the terrain shader raises (`snowSlab` in
  * terrainMaterial.ts), so things stand on the snow instead of in it and the cell marker lies on top.
- * The formulas mirror the GLSL line for line; the GPU's float32 differs in the last digits only.
+ * The formulas mirror the GLSL line for line; the GPU's float32 differs in the last digits only,
+ * but for the few cells whose hash is all but a whole number: there one may say 0 and the other 1.
  *
  * Pure: no three.js, no allocations, tested in Vitest.
  */
@@ -50,16 +51,16 @@ export function snowDrift(x: number, z: number): number {
 }
 
 /** How the map of cleared snow is softened: how far apart it is read (blocks), and what of it counts as bare. */
-const GONE_TAP = 0.25
-const GONE_FROM = 0.2
-const GONE_FULL = 0.42
+export const GONE_TAP = 0.25
+export const GONE_FROM = 0.2
+export const GONE_FULL = 0.42
 /** The slab thins out towards cleared ground from here (and is level with it at `SLAB_END`): its rim slopes instead of breaking off. */
-const SLAB_FROM = 0.1
-const SLAB_END = 0.3
+export const SLAB_FROM = 0.1
+export const SLAB_END = 0.3
 
 /** A layer that thins the snow starts to at this much of it (0…1, softened over a block), and thins it in full from here. */
-const TRAIL_FROM = 0.2
-const TRAIL_FULL = 0.6
+export const TRAIL_FROM = 0.2
+export const TRAIL_FULL = 0.6
 
 /** A map of the island, one byte per column: where the snow has been shovelled off, where the ground is worn. */
 export interface SnowGone {

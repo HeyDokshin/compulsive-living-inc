@@ -1,6 +1,8 @@
 import { createCameraView, type CameraView } from './camera'
 import { createModelsApi, type ModelsApi } from './models'
 import type { GroundLayer, GroundMask } from './groundLayer'
+import type { NodeFamily } from '../../render/nodeMaterials'
+import type { NodeKit } from '../../render/nodes/kit'
 import type { Prop, SawnSpec } from '../../render/Batches'
 import { tellOldPerson } from '../../models/oldPerson'
 import type { SurfaceRect } from '../../render/Renderer'
@@ -41,6 +43,16 @@ export interface RenderApi {
     remove(object: THREE.Object3D): void
     /** Give a custom material the game's look: world curvature, optional sway (plants) or flowing UVs. */
     stylize<T extends THREE.Material>(material: T, opts?: StyleOptions): T
+    /**
+     * Materials written in nodes (three's TSL) instead of GLSL, which a WebGPU renderer can draw too: `tsl` itself, and
+     * `basic`, `lambert`, `standard` that go with the world as stylized ones do. Loaded when first asked for.
+     */
+    nodes(): Promise<NodeKit>
+    /**
+     * The same at once, while a family of the game's materials (`render.nodes`) is drawn by nodes; null: by GLSL. For what
+     * belongs to such a family and is drawn both ways: ask when the material is made.
+     */
+    nodesFor(family: NodeFamily): NodeKit | null
     /** A procedural material (`materials` registry) as a tiling sRGB texture, `size` texels across
      * (default 256). Shared: don't dispose it. Grey until rendered, then fills in by itself. */
     material(id: string, size?: number): THREE.Texture
@@ -320,6 +332,8 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       scene: game.renderer.scene,
       camera: createCameraView(game.renderer.iso, track, (room) => game.camera.keepIn(room)),
       stylize: (material, opts) => game.renderer.stylize(material, opts),
+      nodes: () => game.renderer.lighting.nodes.want(),
+      nodesFor: (family) => game.renderer.lighting.nodes.kitFor(family),
       snapshot: () => game.renderer.picture(),
       warmUp: (seconds = 4) => game.renderer.warmUp(seconds),
       rehearse: (root, models = []) => {

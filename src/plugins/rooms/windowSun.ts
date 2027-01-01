@@ -8,6 +8,8 @@
 import type { PluginApi } from '@sdk'
 import type { RoomBox, Side, WallRun } from './shell'
 import { makeParts, VERT, windowPatch, type Inside, type WindowRect } from './windowLight'
+import { MASK_GLSL } from './windowSunMask'
+import { windowSunNodes, type MaskUniforms } from './windowSunNodes'
 
 type Three = PluginApi['render']['three']
 
@@ -76,42 +78,23 @@ const OFF_WALL = 0.03
 /** The light must turn this far (cosine of the angle) to be laid out again. */
 const TURNED = Math.cos((0.25 * Math.PI) / 180)
 
-const DECLS = `
-uniform vec2 uWlPanes;
-uniform vec4 uWlShape; // bar, soft, fade, blinds
-uniform vec4 uWlLeaves; // shade, 1 / size, time, 0
-varying vec2 vWlAt;
-varying vec2 vWlSize;
-varying float vWlFar;
-// light left by a bar of half-width b, d away from its middle, seen through a source s wide
-float wlBar(float d, float b, float s) { return 1.0 - min(1.0, max(0.0, min(d + s, b) - max(d - s, -b)) / (2.0 * s)); }
-// …and by an edge d inside the opening
-float wlEdge(float d, float s) { return clamp((d + s) / (2.0 * s), 0.0, 1.0); }
-float wlHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float wlNoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wlHash(i), wlHash(i + vec2(1.0, 0.0)), f.x), mix(wlHash(i + vec2(0.0, 1.0)), wlHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float wlMask() {
-  float s = uWlShape.y * vWlFar + 0.012;
-  vec2 p = vWlAt * vWlSize;
-  float m = wlEdge(p.x, s) * wlEdge(vWlSize.x - p.x, s) * wlEdge(p.y, s) * wlEdge(vWlSize.y - p.y, s);
-  vec2 cell = vWlSize / uWlPanes;
-  vec2 d = abs(mod(p + 0.5 * cell, cell) - 0.5 * cell);
-  if (uWlPanes.x > 1.5) m *= wlBar(d.x, uWlShape.x, s);
-  if (uWlPanes.y > 1.5) m *= wlBar(d.y, uWlShape.x, s);
-  if (uWlShape.w > 0.5) {
-    float slat = vWlSize.y / uWlShape.w;
-    m *= wlBar(abs(mod(p.y, slat) - 0.5 * slat), 0.28 * slat, s);
+/** The window cut out of the light, in GLSL. */
+function cutOut<M extends InstanceType<Three['MeshBasicMaterial']>>(api: PluginApi, mat: M, uniforms: MaskUniforms): M {
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec2 aWlAt;\nattribute vec2 aWlSize;\nattribute float aWlFar;\nvarying vec2 vWlAt;\nvarying vec2 vWlSize;\nvarying float vWlFar;',
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWlAt = aWlAt;\nvWlSize = aWlSize;\nvWlFar = aWlFar;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + MASK_GLSL)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= wlMask();')
   }
-  if (uWlLeaves.x > 0.0) {
-    vec2 q = p * uWlLeaves.y + vec2(uWlLeaves.z, uWlLeaves.z * 0.6);
-    float leaf = wlNoise(q) * 0.65 + wlNoise(q * 2.3 + 5.1) * 0.35;
-    m *= 1.0 - uWlLeaves.x * smoothstep(0.42, 0.68, leaf);
-  }
-  return m / (1.0 + vWlFar * uWlShape.z);
+  mat.customProgramCacheKey = () => 'rooms:window-sun'
+  return api.render.stylize(mat)
 }
-`
 
 /**
  * The patches for a room's windows (`plane` of a run is its wall's inner face): the room inside its
@@ -151,27 +134,15 @@ export function buildWindowSun(
   geo.setAttribute('aWlSize', attrs[2]!)
   geo.setAttribute('aWlFar', attrs[3]!)
   geo.setDrawRange(0, 0)
-  const uniforms = {
+  const uniforms: MaskUniforms = {
     uWlPanes: { value: new T.Vector2(2, 2) },
     uWlShape: { value: new T.Vector4(0.05, 0.05, 0.1, 0) },
     uWlLeaves: { value: new T.Vector4(0, 1, 0, 0) },
   }
   // (both sides: which way a patch's corners wind depends on where the light comes from)
-  const mat = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, color: '#ffffff', side: T.DoubleSide })
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nattribute vec2 aWlAt;\nattribute vec2 aWlSize;\nattribute float aWlFar;\nvarying vec2 vWlAt;\nvarying vec2 vWlSize;\nvarying float vWlFar;',
-      )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWlAt = aWlAt;\nvWlSize = aWlSize;\nvWlFar = aWlFar;')
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + DECLS)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= wlMask();')
-  }
-  mat.customProgramCacheKey = () => 'rooms:window-sun'
-  api.render.stylize(mat)
+  const look = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, color: '#ffffff', side: T.DoubleSide }
+  const kit = api.render.nodesFor('sky')
+  const mat = kit ? windowSunNodes(kit, look, uniforms) : cutOut(api, new T.MeshBasicMaterial(look), uniforms)
   const mesh = new T.Mesh(geo, mat)
   mesh.renderOrder = 3
   mesh.frustumCulled = false

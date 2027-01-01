@@ -5,7 +5,7 @@
  */
 
 /** Half the side of the square a print is drawn in (its lengths). */
-const REACH = '1.15'
+export const PRINT_REACH = 1.15
 
 export const PRINT_VERTEX = `
 attribute vec4 place;
@@ -16,7 +16,7 @@ varying vec2 vWorld;
 varying vec4 vPrint;
 void main() {
   // across the foot (its outer side is +x on both) and along it, in its own lengths
-  vec2 at = position.xy * ${REACH} * 2.0;
+  vec2 at = position.xy * ${PRINT_REACH} * 2.0;
   vec2 q = at * place.z;
   vec2 world = place.xy + vec2(turn.y, -turn.x) * q.x + turn.xy * q.y;
   vAt = vec2(at.x * -sign(turn.z), at.y);

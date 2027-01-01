@@ -1,7 +1,7 @@
 /** The ground by and under the water. */
 export const GROUND_SHORE = `
       float shoreDamp = 0.0;
-      if (vWet.y > 0.0 && uWetDark > 0.0) {
+      if (!covered && vWet.y > 0.0 && uWetDark > 0.0) {
         float near = smoothstep(0.015,0.3,vWet.y);
         float soaked = 0.0;
         float wetK = vWet.y * (1.0 - smoothstep(0.0,0.1,vWet.x));
@@ -28,12 +28,12 @@ export const GROUND_SHORE = `
         diffuseColor.rgb = mix(diffuseColor.rgb, min(dark,diffuseColor.rgb), clamp(wetK*uWetDark,0.,1.));
         diffuseColor.rgb *= 1.0 - uWetRim.y*soaked*(1.0-uSnow)*(1.0-uIce);
       }
-      if (vWet.x > 0.0) {
+      if (!covered && vWet.x > 0.0) {
         // under water: the water absorbs the red first, so the bed turns turquoise the deeper it lies
         float depth = vWet.x;
         diffuseColor.rgb *= pow(clamp(uWaterShallow * 1.25, 0.02, 1.0), vec3(min(depth, 3.0) * uBedTint * (1.-uWaterCapture)));
       }
-      if (vWet.x > 0.0 && causticSun() > 0.0) {
+      if (!covered && vWet.x > 0.0 && causticSun() > 0.0) {
         // moving caustics light the shallow bed, fading with depth
         float depth = vWet.x;
         float up = smoothstep(0.2, 0.8, normalize(vWNormal).y);

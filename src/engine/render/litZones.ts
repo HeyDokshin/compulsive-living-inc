@@ -80,7 +80,7 @@ export class LitZones {
   }
 }
 
-/** The same for a shader: `litAt(xz)` of the origin of what is drawn. */
+/** The same for a shader: `litAt(xz)` of the origin of what is drawn (as nodes: nodes/litZones.ts). */
 export const LIT_GLSL = /* glsl */ `
 uniform vec4 uLitZone[${LIT_ZONES}];
 uniform int uLitZones;

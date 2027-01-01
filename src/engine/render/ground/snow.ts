@@ -1,26 +1,35 @@
 /** Where the snow ends round what was shovelled (of the softened map, see snowCover.ts) and over how much of it. */
-const GONE_LINE = '0.38'
-const GONE_SOFT = '0.2'
+export const GONE_LINE = 0.38
+export const GONE_SOFT = 0.2
 /** From this far inside its edge (blocks) no clump of it breaks up. */
-export const CLUMPS = '0.6'
+export const CLUMPS = 0.6
 /** With more snow than this (0…1) no print goes through its full lip. */
-export const TIGHT = '0.6'
+export const TIGHT = 0.6
+/** Where the noise is asked how long the caps over a bank are. */
+const CAPS = ['xz * 1.25 + 5.0', 'xz * 2.9 + 9.0']
+/**
+ * The blades that stand out of its edge move it by less than this (blocks; see `inside` in GROUND_SNOW): further in, its rim
+ * hides the ground's colour. What they did to the rim's own roundness, a few of 255 at most, is let go.
+ */
+export const RIM = 0.014
+/** Snow packed less than this (0…1) has no print in it. */
+export const PRINTED = 0.004
 /** The line of sight goes down into the prints from this high over the snow (blocks), so many steps, so far each. */
-const HIGH = '0.035'
-const STEPS = 13
-const STEP = '0.0105'
+export const SIGHT = { high: 0.035, steps: 13, step: 0.0105 } as const
 
 /**
  * Where the snow lies, before all the rest of the ground: leaves `snowLie` (how far inside its edge a point is, in blocks,
  * and which way that grows), `snowClumps` (how far that edge breaks up) and `snowPx` (half a pixel's size). Where it is
- * `covered`, nothing of the ground shows through (it is past its lip, on no bank, by no water), so what lies under it need not be worked out: on a winter's day that
- * is most of the picture (see ground/blend.ts, ground/wet.ts). The crust replaces the ground's relief too; without one it shows.
+ * `covered`, nothing of the ground shows through, so what lies under it need not be worked out: on a winter's day that
+ * is most of the picture (see terrainMaterial.ts, ground/wet.ts). The crust replaces the ground's relief too; without one it shows.
+ *
+ * With SNOW_ALONE the shader draws only what is covered and knows nothing of the ground (see `forSnowAlone` in kinds.ts).
  */
 export const GROUND_SNOW_LIE = `
       vec3 snowLie = vec3(0.0);
       float snowPx = 0.0;
       float snowClumps = 0.0;
-      bool covered = false;
+      bool whole = false;
       if (uSnow > 0.0 && vWet.x < 0.02) {
         vec2 xz = vWPos.xz;
         float e = snowLine();
@@ -52,9 +61,26 @@ export const GROUND_SNOW_LIE = `
         }
         snowLie = lie;
         snowPx = max(length(fwidth(vWPos)) * 0.5, 1e-4);
-        // (where there is little snow a print goes through to the ground, but for its thickest)
-        covered = uCrustSlot > -0.5 && vBank <= 0.0 && vWet.y <= 0.0 && (deep || uSnow > ${TIGHT}) && lie.x > uSnowLip.x + 0.02 + snowPx * 2.0;
+        float past = uSnowLip.x + 0.02 + snowPx * 2.0;
+        // how far inside its edge a point of a bank is, under the caps that hang there (\`snowCapped\`, as in GROUND_SNOW)
+        float inner = lie.x;
+        if (vBank > 0.5 && inner > past) {
+          vec2 longs;
+          float ends, k;
+          inner = snowCapped(inner, vBank - 1.0, vec2(tNoise(${CAPS[0]}), tNoise(${CAPS[1]})) * 2.0 - 1.0, longs, ends, k);
+        }
+        // (where there is little snow a print goes through to the ground, but for its thickest; through its thin rim it does
+        // at any time, but where there is none the rim hides the ground as well, from a pixel inside its edge)
+        bool rim = inner > snowPx + ${RIM} && vBank <= 0.0;
+        if (rim && inner <= past && uPrintsAt.z > 0.0) rim = snowPrint(xz).y <= ${PRINTED};
+        whole = uCrustSlot > -0.5 && (deep || uSnow > ${TIGHT}) && (inner > past || rim);
       }
+      #ifdef SNOW_ALONE
+        if (!whole) discard;
+        const bool covered = true;
+      #else
+        bool covered = whole;
+      #endif
 `
 
 /**
@@ -75,18 +101,12 @@ export const GROUND_SNOW = `
         vec3 inward = vec3(snowLie.y, 0.0, snowLie.z);
         // over the edge of a bank it hangs in thick caps, round below, no two of one length, shorter towards where it ends
         if (onBank > 0.5) {
-          vec3 a = tNoiseGrad(xz * 1.25 + 5.0) * 2.0 - vec3(1.0, 0.0, 0.0);
-          vec3 b = tNoiseGrad(xz * 2.9 + 9.0) * 2.0 - vec3(1.0, 0.0, 0.0);
-          float la = sqrt(a.x * a.x + 0.012);
-          float lb = sqrt(b.x * b.x + 0.012);
-          float ends = clamp(inside / max(uSnowCap.x, 0.01), 0.0, 1.0);
-          ends *= 2.0 - ends;
-          float hang = (uSnowCap.x + uSnowCap.y * (la * 0.95 + lb * 0.5)) * ends - down;
-          // (the nearer edge of the two, one running softly into the other)
-          float soft = 0.02 + 0.34 * smoothstep(0.0, 0.3, down);
-          float k = clamp(0.5 + (inside - hang) / soft, 0.0, 1.0);
-          inside = mix(inside, hang, k) - 0.5 * soft * k * (1.0 - k);
-          inward = mix(inward, vec3((a.yz * (a.x / la * 1.19) + b.yz * (b.x / lb * 1.45)) * uSnowCap.y * ends, 1.0).xzy, k);
+          vec3 a = tNoiseGrad(${CAPS[0]}) * 2.0 - vec3(1.0, 0.0, 0.0);
+          vec3 b = tNoiseGrad(${CAPS[1]}) * 2.0 - vec3(1.0, 0.0, 0.0);
+          vec2 longs;
+          float ends, k;
+          inside = snowCapped(inside, down, vec2(a.x, b.x), longs, ends, k);
+          inward = mix(inward, vec3((a.yz * (a.x / longs.x * 1.19) + b.yz * (b.x / longs.y * 1.45)) * uSnowCap.y * ends, 1.0).xzy, k);
         }
         float px = snowPx;
         float s = smoothstep(-px, px, inside);
@@ -119,18 +139,18 @@ export const GROUND_SNOW = `
           vec2 off = abs(xz - uPrintsAt.xy - uPrintsAt.z * 0.5);
           float seen = smoothstep(0.0, 0.5, uPrintsAt.z * 0.5 - max(off.x, off.y));
           vec2 here = seen > 0.0 ? snowPrint(xz) : vec2(0.0);
-          if (here.y > 0.004) {
+          if (here.y > ${PRINTED}) {
             // prints: what lies under the line of sight, down in them
             vec2 at = xz;
             if (uPrintsDeep > 0.5) {
               vec3 eye = normalize(vViewPosition) * mat3(viewMatrix);
               vec2 slant = eye.xz / max(eye.y, 0.3);
-              float ray = ${HIGH};
+              float ray = ${SIGHT.high};
               vec2 over = vec2(ray, 1.0);
               vec2 under = vec2(ray, ray - snowPrint(xz + slant * ray).x);
-              for (int i = 0; i < ${STEPS} && under.y > 0.0; i++) {
+              for (int i = 0; i < ${SIGHT.steps} && under.y > 0.0; i++) {
                 over = under;
-                ray -= ${STEP};
+                ray -= ${SIGHT.step};
                 under = vec2(ray, ray - snowPrint(xz + slant * ray).x);
               }
               // (between the last step over the snow and the first one under it: where a line between them meets it, twice)

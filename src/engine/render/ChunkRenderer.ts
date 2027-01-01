@@ -26,7 +26,7 @@ import { LAND_PAD, type LandParams } from '../world/land/landMesher'
 import type { BlockAtlas } from './BlockAtlas'
 import { createWaterMaterial } from './terrainMaterial'
 import { plainFirst } from './ground/kinds'
-import { LandMaterials, type LandStage } from './LandMaterials'
+import { addSnowAlone, LandMaterials, type LandStage } from './LandMaterials'
 import { createVoxelMaterial } from './voxelMaterial'
 import { letGoOnceUploaded } from './letGo'
 
@@ -367,6 +367,7 @@ export class ChunkRenderer {
       const plain = plainFirst(buf)
       if (plain) geo.addGroup(0, plain, 0)
       if (plain < buf.index.length) geo.addGroup(plain, buf.index.length - plain, 1)
+      addSnowAlone(geo)
     }
     geo.setAttribute('position', new BufferAttribute(buf.position, 3))
     geo.setAttribute('normal', new BufferAttribute(buf.normal, 3))

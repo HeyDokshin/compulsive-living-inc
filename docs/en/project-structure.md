@@ -142,8 +142,12 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/m1.sh` | `npm run m1 -- check`, `-- e2e`, `-- ci`, `-- build` or any command: runs it on a second Mac over a cable, so this one stays free |
 | `tools/profile.mjs` | `npm run profile`: measure performance |
 | `tools/frame.mjs` | `npm run m1 -- frame`: how many milliseconds a frame of the island costs on the M1, against the baseline |
+| `tools/webgpu.mjs` | `npm run m1 -- node tools/webgpu.mjs`: a wood of the game's trees, its land, plain, with banks or with a shore, in any weather (`--scene land`, `--banks 1`, `--shore 1`, `--season summer+rain+night`), or as many draws as a frame of the game has (`--scene crowd`), drawn by turns through WebGPU, WebGL2 and the renderer of the game |
 | `tools/frameReport.mjs` | what `tools/frame.mjs` makes of its numbers: medians, spread, one run against another |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
+| `tools/shots-diff.mjs` | how far apart two folders of shots are, in numbers and as a page |
+| `tools/stillClock.mjs` | the clock and the chance of a page being shot: two runs of one build are the same pictures |
+| `tools/png.mjs` | PNG files as pixels and back, and how far apart two pictures are |
 | `tools/photos.mjs` | takes the photos the festivals' guests and the neighbours give (`content/*/drawings/*.webp`), in the built game |
 | `tools/castRows.mjs` | who stands in the `cast-*` rows of `npm run shots` |
 | `tools/castScenes.mjs`, `tools/castStage.mjs` | what characters do in its `act-*` pictures, and how they are put there and stepped from moment to moment |

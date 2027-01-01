@@ -2,11 +2,13 @@
  * What the ground is made of at a spot: two materials meeting along a border that follows their
  * heights (blades over sand, stones out of earth), patches of others, trails worn into it, broad
  * damper and drier stretches, fallen leaves. Leaves `detailSlot`, `groundRelief`, `groundBump`, `bare`,
- * and for the banks `bareSide`, `freshCut`, `turfEdge`, `edge`. Under whole snow (`covered`, see snow.ts) none of it is worked out.
+ * and for the banks `bareSide`, `freshCut`, `turfEdge`, `edge`. Under whole snow (`covered`, see snow.ts) none of it is worked out:
+ * terrainMaterial.ts puts one branch round it all. A dozen small ones, each asking anew, cost an M1 half a millisecond more.
  */
 import { NEAT, PAVING_EDGE, TURF_FADE } from '../../world/land/landParams'
 
-export const GROUND_BLEND = `
+/** What is asked of every spot, covered or not, and what is left of the ground where it is. */
+export const GROUND_BORDER = `
       // on a bank, and how far down it (blocks)
       float onBank = min(vBank, 1.0);
       float down = vBank - 1.0;
@@ -28,26 +30,38 @@ export const GROUND_BLEND = `
       float edge = vMat2.y;
       // on a bank: the turf over its bare side, their border the turf's lower edge, frayed into blades
       float turfEdge = (1.0 - step(0.6, fract(slots.x + 0.5))) * step(0.6, fract(slots.y + 0.5));
-      if (covered) edge = 0.0;
-      else if (turfEdge > 0.5) edge += (tNoise(wander * 4.3 + 2.0) - 0.5) * 0.12 + (tNoise(vWPos.xz * 21.0 + vWPos.y * vec2(2.3, -1.9)) - 0.5) * 0.36;
-      else edge += ((tNoise(wander * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(wander * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged * wild;
+      // (under whole snow it is left smooth: the spot beside it, which the snow ends at, takes its width from here)
+      if (!covered && turfEdge > 0.5) edge += (tNoise(wander * 4.3 + 2.0) - 0.5) * 0.12 + (tNoise(vWPos.xz * 21.0 + vWPos.y * vec2(2.3, -1.9)) - 0.5) * 0.36;
+      else if (!covered) edge += ((tNoise(wander * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(wander * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged * wild;
       float edgeHeight = uEdgeHeight * mix(mix(0.3, 1.0, wild), 0.2, turfEdge);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
       float reach = 0.55 * edgeHeight * (1.0 - neat) + edgeW;
-      Ground ground;
-      float second;
-      if (covered) {
-        second = 0.0;
-        ground = bareGround();
-      } else if (edge < 0.5 - reach) {
-        second = 0.0;
-        ground = groundAt(slots.x, triP, triW);
-      } else if (edge > 0.5 + reach) {
+      Ground ground = bareGround();
+      float second = 0.0;
+      float bareSide = 0.0;
+      float freshCut = 0.0;
+      float detailSlot = slots.x;
+      float lawn = 0.0;
+      float bare = 0.0;
+      float groundRelief = ground.h;
+      vec3 groundBump = ground.bump;
+      // relief that isn't in the materials' pictures (snow, the layers of a bank)
+      float drawnRelief = uDetailNormalsOn > 0.5 ? 0.0 : ground.h;
+`
+
+export const GROUND_BLEND = `
+      // (each of the two asked for in one place: the card pays for every place a material is written out in)
+      bool first = edge <= 0.5 + reach;
+      bool other = edge >= 0.5 - reach;
+      Ground g1 = bareGround();
+      Ground g2 = bareGround();
+      if (first) g1 = groundAt(slots.x, triP, triW);
+      if (other) g2 = groundAt(slots.y, triP, triW);
+      if (!other) ground = g1;
+      else if (!first) {
         second = 1.0;
-        ground = groundAt(slots.y, triP, triW);
+        ground = g2;
       } else {
-        Ground g1 = groundAt(slots.x, triP, triW);
-        Ground g2 = groundAt(slots.y, triP, triW);
         if (neat > 0.5) {
           second = smoothstep(0.5 - edgeW, 0.5 + edgeW, edge);
         } else {
@@ -59,7 +73,7 @@ export const GROUND_BLEND = `
         // a little shade where one lies over the other
         if (neat < 0.5) ground.ao *= 1.0 - 0.22 * uEdgeHeight * (1.0 - abs(second * 2.0 - 1.0));
       }
-      if (neat > 0.5 && slots.x != slots.y && !covered) {
+      if (neat > 0.5 && slots.x != slots.y) {
         // what is laid stands a little over the ground: its edge bevelled, the ground right beside it in its shade
         vec2 dx = dFdx(vWPos.xz);
         vec2 dy = dFdy(vWPos.xz);
@@ -74,19 +88,18 @@ export const GROUND_BLEND = `
         ground.ao *= 1.0 - uPaving.z * by * by * (1.0 - mix(step(${NEAT}, laid.x), step(${NEAT}, laid.y), second));
       }
       // the bare side of a bank, and one freshly cut (their slots' fractions tell: \`SIDE_MARK\`)
-      float bareSide = step(0.6, fract(mix(slots.x, slots.y, step(0.5, second)) + 0.5));
-      float freshCut = step(0.8, fract(mix(slots.x, slots.y, step(0.5, second)) + 0.5));
+      bareSide = step(0.6, fract(mix(slots.x, slots.y, step(0.5, second)) + 0.5));
+      freshCut = step(0.8, fract(mix(slots.x, slots.y, step(0.5, second)) + 0.5));
       diffuseColor.rgb *= mix(vColor.rgb, vColor2, second) * ground.col;
-      float detailSlot = second > 0.5 ? slots.y : slots.x;
-      float lawn = detailSlot > -0.5 ? uLitterMask[int(floor(detailSlot + 0.5))] : 0.0;
-      if (uMacro > 0.0 && !covered) {
+      detailSlot = second > 0.5 ? slots.y : slots.x;
+      lawn = detailSlot > -0.5 ? uLitterMask[int(floor(detailSlot + 0.5))] : 0.0;
+      if (uMacro > 0.0) {
         // broad stretches: damp and deep here, sunburnt and pale there
         float wide = tPatch(vWPos.xz * 0.037 + 3.7) * 0.65 + tNoise(vWPos.xz * 0.16 + 8.0) * 0.35;
         vec3 tone = mix(vec3(0.83, 0.9, 0.9), vec3(1.13, 1.05, 0.88), smoothstep(0.25, 0.75, wide));
         diffuseColor.rgb *= mix(vec3(1.0), tone, uMacro * mix(0.45, 1.0, lawn));
       }
-      float bare = 0.0;
-      if (!covered && fieldsAny(uFieldsPaint) && detailSlot > -0.5 && uWearMask[int(floor(detailSlot + 0.5))] > 0.5) {
+      if (fieldsAny(uFieldsPaint) && detailSlot > -0.5 && uWearMask[int(floor(detailSlot + 0.5))] > 0.5) {
         // the layer drawn as a block (worn ground: trails where people walk), its edge ragged, grass tongues left in the middle
         vec3 wn = normalize(vWNormal);
         float wv = fieldsOf(groundFields(vWPos.xz), uFieldsPaint);
@@ -113,15 +126,14 @@ export const GROUND_BLEND = `
           bare = worn;
         }
       }
-      float groundRelief = ground.h;
-      vec3 groundBump = ground.bump;
-      // relief that isn't in the materials' pictures (snow, the layers of a bank)
-      float drawnRelief = uDetailNormalsOn > 0.5 ? 0.0 : ground.h;
+      groundRelief = ground.h;
+      groundBump = ground.bump;
+      drawnRelief = uDetailNormalsOn > 0.5 ? 0.0 : ground.h;
 `
 
 /** Fallen leaves or petals. */
 export const GROUND_LITTER = `
-      if (!covered && uLitter > 0.0 && detailSlot > -0.5 && uLitterMask[int(floor(detailSlot + 0.5))] > 0.5) {
+      if (uLitter > 0.0 && detailSlot > -0.5 && uLitterMask[int(floor(detailSlot + 0.5))] > 0.5) {
         // organic fallen leaves or petals in clustered drifts on lawns/soil (never confetti on sand beaches)
         float up = smoothstep(0.58, 0.86, normalize(vWNormal).y);
         float cluster = tPatch(vWPos.xz * 0.22 + 9.1);

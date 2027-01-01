@@ -279,7 +279,7 @@ export class Renderer {
       this.refreshSurfaces()
     }
     applyTerrainLook(this.uniforms, render, this.tmpColor)
-    this.cover.prints.configure(render.terrain.prints)
+    this.cover.prints.configure(render.terrain.prints, this.lighting.nodes)
     this.island.waterOpacity = render.waterOpacity
     applyWaterLook(this.uniforms, render.water, this.island.roundWaterMaterial, this.tmpColor)
     this.lighting.resetReflections() // redraw the reflected sky

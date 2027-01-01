@@ -8,12 +8,40 @@
  *   node tools/shots.mjs --quality ultra --measure --volume --dpr 2 --only forest,shop-night
  *   node tools/shots.mjs --quality ultra --measure --living --cloud-offset 32 --only sky-fair,cloud-ground
  *   node tools/shots.mjs --quality medium --out e2e-results/shots
+ *   node tools/shots.mjs --nodes sky,leaves --out e2e-results/nodes (families of materials drawn by nodes, `render.nodes`)
+ *   node tools/shots.mjs --set webgpu --out e2e-results/before      (then tools/shots-diff.mjs before after)
  */
 import { chromium } from '@playwright/test'
 import { execSync } from 'node:child_process'
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { still } from './stillClock.mjs'
+
+/** Scenes taken together. `webgpu`: one or two of every family of shaders, looked at after each step of the move (HEY-261). */
+const SETS = {
+  webgpu: [
+    '03-spring-wide',
+    '05-summer-shore',
+    '09-human-outfits',
+    '10-interior-house',
+    '20-museum-golden',
+    '22-museum-blizzard',
+    '23-museum-fog',
+    '40-house-3-night',
+    '43-hud-snow',
+    'fish-float',
+    'materials-row',
+    'museum-fish',
+    'night-fireflies',
+    'rain-memory-village-1-rain',
+    'seasons-grove-autumn',
+    'seasons-grove-close',
+    'shop-night',
+    'sky-fair',
+    'snow-footprints',
+  ],
+}
 import { ROWS, ROW_REACH, STEP, castRow } from './castRows.mjs'
 import { BEFORE, SCENES, picturesOf } from './castScenes.mjs'
 import { PLACES } from './castPlaces.mjs'
@@ -52,7 +80,12 @@ function parseArgs(argv) {
           .map((s) => s.trim())
           .filter(Boolean),
       )
-    else if (!a.startsWith('-')) opts.out = a
+    else if (a === '--nodes') opts.nodes = argv[++i].split(',')
+    else if (a === '--set') {
+      const names = SETS[argv[++i]]
+      if (!names) throw new Error(`there is no such set, only ${Object.keys(SETS).join(', ')}`)
+      opts.only = new Set([...(opts.only ?? []), ...names])
+    } else if (!a.startsWith('-')) opts.out = a
   }
   const [w, h] = opts.viewport.split('x').map(Number)
   opts.width = w > 0 ? w : 1280
@@ -62,6 +95,8 @@ function parseArgs(argv) {
 
 const opts = parseArgs(process.argv.slice(2))
 if (opts.orbit) opts.measure = true
+// Two runs of one build are the same pictures: the page has a clock of its own. What is measured needs the real one.
+const steady = !opts.measure && !opts.volume && !opts.living
 if (opts.layers && (!opts.living || opts.without === 'clouds')) throw new Error('--layers requires --living with clouds')
 if (opts.cloudOffset !== undefined && (!opts.living || !Number.isFinite(opts.cloudOffset))) throw new Error('--cloud-offset requires --living and a number')
 if (opts.dpr !== undefined && !(opts.dpr > 0 && opts.dpr <= 3)) throw new Error('Expected --dpr in (0, 3]')
@@ -123,8 +158,9 @@ const BODIES_MS = 90_000
 
 const browser = await launch()
 try {
-  const context = await browser.newContext({ deviceScaleFactor: opts.dpr, viewport: { width: opts.width, height: opts.height } })
+  const context = await browser.newContext({ timezoneId: 'UTC', deviceScaleFactor: opts.dpr, viewport: { width: opts.width, height: opts.height } })
   const page = await context.newPage()
+  if (steady) await still(page)
 
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -141,16 +177,16 @@ try {
     navigator.getGamepads = () => []
   })
   await page.addInitScript(
-    ({ quality, measure }) =>
+    ({ quality, fixed }) =>
       localStorage.setItem(
         'cl-settings',
         JSON.stringify({
           quality,
           showFps: false,
-          ...(measure && { dynamicResolution: false }),
+          ...(fixed && { dynamicResolution: false }),
         }),
       ),
-    { quality: opts.quality, measure: opts.measure },
+    { quality: opts.quality, fixed: steady || opts.measure },
   )
 
   console.log(`[shots] boot ${opts.dist} (${opts.quality}, ${opts.width}x${opts.height})`)
@@ -176,6 +212,11 @@ try {
       }
     }, opts.cloudOffset)
   await page.evaluate(() => globalThis.game.title.create({ name: 'Снимки', player: 'Герой', seed: 7, intro: false }))
+  // (once the island is there: the game reads its settings as it starts; and not waited for, the clock would go on for it, and the game be another one than without nodes)
+  if (opts.nodes)
+    await page.evaluate((families) => {
+      globalThis.game.config.setMany('engine', Object.fromEntries(families.map((family) => [`render.nodes.${family}`, true])))
+    }, opts.nodes)
   await page.evaluate(() => globalThis.game.time.claim('crafting:lesson'))
   await page.evaluate(() => globalThis.game.scheduler.setEnabled('villagers:brains', false))
 
@@ -211,7 +252,15 @@ try {
   }
 
   await settle(1200)
+  /** Are they drawn by nodes still? (pictures of the wrong thing would agree all too well) */
+  const byNodes = async () => {
+    const families = opts.nodes ?? []
+    const missing = await page.evaluate((all) => all.filter((family) => !globalThis.game.renderer.lighting.nodes.kitFor(family)), families)
+    if (missing.length) throw new Error(`--nodes: not drawn by nodes: ${missing.join(', ')}`)
+  }
+  await byNodes()
   await page.evaluate(() => globalThis.game.ui.close())
+  if (steady) await page.evaluate(() => globalThis.stillClock.started())
   await page.evaluate(installStage)
 
   // Find deterministic landmarks on seed 7: player spawn, nearest shore, nearest tree, house.
@@ -445,6 +494,25 @@ try {
 
   const manifestShots = []
 
+  /** Where one stands by each kind of water. */
+  const waterBanks = () =>
+    page.evaluate(() => {
+      const g = globalThis.game
+      const w = g.world
+      const kind = g.services.get('terrain:water').kindAt
+      const best = {}
+      // a bank with the most of that water near it (a river: far from the sea; its mouth: both near)
+      for (let z = 8; z < w.voxels.sizeZ - 8; z++)
+        for (let x = 8; x < w.voxels.sizeX - 8; x++) {
+          if (kind(x, z)) continue
+          const n = { sea: 0, river: 0, pond: 0 }
+          for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) n[kind(x + dx, z + dz)]++
+          const score = { pond: n.pond - n.river - n.sea, river: n.sea ? 0 : n.river, mouth: Math.min(n.sea, n.river * 2) }
+          for (const k in score) if (score[k] > (best[k]?.score ?? 0)) best[k] = { score: score[k], x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
+        }
+      return best
+    })
+
   async function recordShot(name, meta) {
     const metrics =
       opts.measure || opts.volume || opts.living
@@ -608,6 +676,7 @@ try {
   }
 
   async function setupScene(shotOpts) {
+    if (steady) await page.evaluate((scene) => globalThis.stillClock.seed(scene), JSON.stringify(shotOpts))
     const { pos, hour, month, zoom, hud = false, rotY = 0, weather = 'clear', wait = 1100 } = shotOpts
     await page.evaluate(
       ({ pos, zoom, hud, rotY, month }) => {
@@ -975,22 +1044,7 @@ try {
     }
     // what kind of water it is: the pond still, the river running to the sea, the sea rolling in
     if (['water-pond', 'water-river', 'water-mouth'].some(want)) {
-      const at = await page.evaluate(() => {
-        const g = globalThis.game
-        const w = g.world
-        const kind = g.services.get('terrain:water').kindAt
-        const best = {}
-        // a bank with the most of that water near it (a river: far from the sea; its mouth: both near)
-        for (let z = 8; z < w.voxels.sizeZ - 8; z++)
-          for (let x = 8; x < w.voxels.sizeX - 8; x++) {
-            if (kind(x, z)) continue
-            const n = { sea: 0, river: 0, pond: 0 }
-            for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) n[kind(x + dx, z + dz)]++
-            const score = { pond: n.pond - n.river - n.sea, river: n.sea ? 0 : n.river, mouth: Math.min(n.sea, n.river * 2) }
-            for (const k in score) if (score[k] > (best[k]?.score ?? 0)) best[k] = { score: score[k], x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
-          }
-        return best
-      })
+      const at = await waterBanks()
       for (const k of ['pond', 'river', 'mouth']) if (at[k]) await snap(`water-${k}`, { pos: at[k], hour: '13:00', month: 6, zoom: 3.2, wait: 3000 })
     }
     // windows of their own: each villager's house in the evening (some in, some out) and at night (asleep)
@@ -1532,6 +1586,85 @@ try {
       await settle(1800, 'shop:room')
       await recordShot(name, { scene: 'shop:room', hour: '21:30', month: 5, weather: 'clear', zoom, hud: false })
     }
+    await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
+    await page.evaluate(() => {
+      const g = globalThis.game
+      void g.transit.change([...g.entities.world.with('player', 'transform')][0], null)
+    })
+    await settle(1200)
+  }
+
+  if (opts.only) {
+    // warm grass at night with the fireflies out
+    await snap('night-fireflies', { pos: spots.stage, hour: '22:30', month: 7, zoom: 4.2, wait: 6000 })
+
+    if (want('snow-footprints')) {
+      console.log('[shots] capturing snow-footprints')
+      const scene = { pos: spots.stage, hour: '12:30', month: 1, zoom: 5.2, weather: 'snowfall' }
+      await setupScene({ ...scene, wait: 6000 })
+      for (const key of ['KeyS', 'KeyD']) {
+        await page.keyboard.down(key)
+        await settle(1300)
+        await page.keyboard.up(key)
+      }
+      await settle(600)
+      const { pos: _, ...meta } = scene
+      await recordShot('snow-footprints', { scene: 'snow-footprints', ...meta, hud: false })
+    }
+
+    if (want('fish-float')) {
+      console.log('[shots] capturing fish-float')
+      const scene = { pos: (await waterBanks()).pond, hour: '13:00', month: 7, zoom: 5 }
+      await setupScene({ ...scene, wait: 4000 })
+      await page.evaluate(() => {
+        const g = globalThis.game
+        const actor = [...g.entities.world.with('player', 'transform')][0]
+        const { x, z } = actor.transform
+        g.services.get('items:inventory').add(actor, 'core:fishing_rod', 1, { quiet: true })
+        const rod = actor.inventory.slots.findIndex((s) => s?.id === 'core:fishing_rod')
+        if (rod < 0) throw new Error('shots: no rod in the pockets')
+        actor.inventory.equipped = rod
+        const cast = g.interactionDefs.get('fishing:cast')
+        // the nearest water a little way out
+        for (let far = 2.5; far < 6; far += 0.5)
+          // (away from the camera first, then to either side)
+          for (const turn of [12, 13, 11, 14, 10, 9, 8]) {
+            const at = { x: Math.floor(x + Math.sin((turn * Math.PI) / 8) * far), z: Math.floor(z + Math.cos((turn * Math.PI) / 8) * far) }
+            const ctx = { actor, ...at, held: 'core:fishing_rod' }
+            if (!cast.when(ctx)) continue
+            actor.transform.rotY = Math.atan2(at.x + 0.5 - x, at.z + 0.5 - z)
+            if (cast.run(ctx) !== false && !cast.when(ctx)) return
+          }
+        throw new Error('shots: no water to cast into')
+      })
+      await settle(8000)
+      const { pos: _, ...meta } = scene
+      await recordShot('fish-float', { scene: 'fish-float', ...meta, weather: 'clear', hud: false })
+    }
+
+    if (want('museum-fish')) {
+      console.log('[shots] capturing museum-fish')
+      await cmd('weather clear')
+      await cmd('time 13:00')
+      await cmd('museum all')
+      await cmd('museum in fish')
+      await settle(3000, 'museum:hall_fish')
+      await page.evaluate(() => {
+        const g = globalThis.game
+        const a = g.interiors.area('museum:hall_fish')
+        const y = [...g.entities.world.with('player', 'transform')][0].transform.y
+        const cam = g.renderer.iso
+        g.ui.cinema.value = true
+        cam.shot.target.set(a.x + a.w / 2, y + 1, a.z + a.d / 2)
+        Object.assign(cam.shot, { yaw: 45, pitch: g.engineConfig.camera.pitch, zoom: 2.4, clip: 200 })
+        cam.cut(true, 0.05)
+      })
+      await settle(2000, 'museum:hall_fish')
+      await recordShot('museum-fish', { scene: 'museum-fish', hour: '13:00', month: 7, weather: 'clear', zoom: 2.4, hud: false })
+      await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
+      await cmd('museum out')
+      await settle(1200)
+    }
   }
 
   const manifest = {
@@ -1546,6 +1679,7 @@ try {
     shots: manifestShots,
   }
   writeFileSync(resolve(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2))
+  await byNodes()
   console.log(`Saved ${manifestShots.length} shots and manifest.json to ${outDir}`)
   const passed = [...(opts.only ?? [])].filter((name) => !manifestShots.some((s) => s.name === name || s.scene === name))
   if (passed.length) {

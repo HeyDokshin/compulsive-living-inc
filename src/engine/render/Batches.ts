@@ -5,6 +5,7 @@ import type { FootSpot } from '../models/footPlacement'
 import { CARD_CORNERS } from '../models/leafCards'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { leafCards, leafShadow } from '../models/leafMaterial'
+import { treeLooks } from '../models/treeLooks'
 import type { ModelSpec } from '../types'
 import { castAs } from './depthKinds'
 import { Shown } from './shownIn'
@@ -97,6 +98,9 @@ export class ModelBatches {
   private transitionMaterials = new Map<Material, Material>()
   private windowMaterials = new Map<Material, Material>()
   private baseMaterials = new Set<Material>()
+  /** Trees drawn some other way (treeLooks.ts), and what each material is then. */
+  private trees = treeLooks.now
+  private treeMaterials = new Map<Material, Material>()
   private sawn = new Map<string, BufferGeometry>()
   /** The ball round each spec's pieces as they stand unturned; grows as they load. */
   private balls = new WeakMap<ModelSpec, Ball>()
@@ -114,6 +118,7 @@ export class ModelBatches {
   ) {}
 
   begin(): void {
+    if (this.trees !== treeLooks.now) this.clear()
     for (const b of this.byKey.values()) b.begin()
     for (const b of this.transitions.values()) b.begin()
     for (const b of this.thinned.values()) b.begin()
@@ -162,10 +167,20 @@ export class ModelBatches {
     return batch
   }
 
+  /** What a thing's material is out on the island. */
+  private outdoors(material: Material): Material {
+    let tree = this.treeMaterials.get(material)
+    if (tree) return tree
+    tree = this.trees?.of(material)
+    if (!tree) return weathered(this.uniforms, material)
+    this.treeMaterials.set(material, tree)
+    return tree
+  }
+
   private masked(original: Material, window = false): Material {
     const made = window ? this.windowMaterials : this.transitionMaterials
     let mat = made.get(original)
-    if (!mat) made.set(original, (mat = transitionMaterial(original, window)))
+    if (!mat) made.set(original, (mat = this.trees?.open(original, window) ?? transitionMaterial(original, window)))
     return mat
   }
 
@@ -302,7 +317,7 @@ export class ModelBatches {
         // (a bare shape has no way it faces: were it made ready with the thing's own material, all of that would be drawn by facets)
         const bare = shade && !geo.hasAttribute('normal')
         if (!bare) this.baseMaterials.add(material)
-        batch = new Instances(this.parent, geo, bare ? BARE : weathered(this.uniforms, material), (mesh) => {
+        batch = new Instances(this.parent, geo, bare ? BARE : this.outdoors(material), (mesh) => {
           mesh.receiveShadow = true
           // (panes over what stands behind them: many copies are one draw, so they can't be sorted among other things)
           if (material.transparent) mesh.renderOrder = PANES
@@ -387,7 +402,7 @@ export class ModelBatches {
     let batch = this.byKey.get(name)
     if (!batch) {
       this.baseMaterials.add(cards.material)
-      batch = new Instances(this.parent, cards.geometry, weathered(this.uniforms, cards.material), (mesh, capacity) => {
+      batch = new Instances(this.parent, cards.geometry, this.outdoors(cards.material), (mesh, capacity) => {
         mesh.receiveShadow = true
         mesh.renderOrder = LEAVES_FIRST
         mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
@@ -419,6 +434,9 @@ export class ModelBatches {
     this.windowMaterials.clear()
     for (const m of this.baseMaterials) disposeWeathered(m)
     this.baseMaterials.clear()
+    for (const m of this.treeMaterials.values()) m.dispose()
+    this.treeMaterials.clear()
+    this.trees = treeLooks.now
     for (const g of this.sawn.values()) g.dispose()
     this.sawn.clear()
     this.bySpec = new WeakMap()

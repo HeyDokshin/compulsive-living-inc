@@ -1,6 +1,6 @@
 import { CLOUD_PROJECT, type createCloudUniforms } from '../cloudField'
 import { BENT_GLSL } from './bent'
-import { ShaderChunk, Color, Data3DTexture, RGBAFormat, UnsignedByteType, Vector3 } from 'three'
+import { ShaderChunk, Color, Data3DTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector3 } from 'three'
 
 /** Stored bounce = real bounce / this (8 bits per channel hold 0…1). */
 export const GI_RANGE = 1.5
@@ -43,6 +43,8 @@ export const createGiUniforms = (cloud: ReturnType<typeof createCloudUniforms>) 
 
 export function emptyVolume(sky = 255): Data3DTexture {
   const t = new Data3DTexture(new Uint8Array([0, 0, 0, sky]), 1, 1, 1)
+  // (smooth as those that take its place: three's WebGPU renderer goes on with the filter of the first)
+  t.minFilter = t.magFilter = LinearFilter
   t.format = RGBAFormat
   t.type = UnsignedByteType
   t.needsUpdate = true

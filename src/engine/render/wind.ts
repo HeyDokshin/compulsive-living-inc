@@ -14,7 +14,7 @@ export const WIND_DIR: readonly [number, number] = [0.93 / TOWARDS, 0.37 / TOWAR
 export const WIND_DELAY = { crowns: 0, plants: 0.25, grass: 0.4, fur: 0.55, water: 0.8 } as const
 
 /** A gust at its mean (0…1): gains are scaled so that the wind's strength stays what it was on average. */
-const MEAN = 0.3625
+export const GUST_MEAN = 0.3625
 
 /** The wave of the gusts: [kx, kz, ω, depth] for fronts `length` blocks apart moving `speed` blocks a second, the lulls calmer by `depth` (0…1). */
 export function gustWave(length: number, speed: number, depth: number): [number, number, number, number] {
@@ -33,7 +33,7 @@ export function gustAt(x: number, z: number, time: number, wave: readonly number
 
 /** What a gust of `g` (0…1) does to a sway: × this (1 on average; `1 − depth` in a lull). */
 export function gustGain(g: number, depth: number): number {
-  return 1 - depth + (depth * g) / MEAN
+  return 1 - depth + (depth * g) / GUST_MEAN
 }
 
 /**
@@ -106,5 +106,5 @@ float windGust(vec2 xz, float delay) {
 float boughLean(float now, float late, float tier) {
   return (now + ${BOUGH.spring.toFixed(3)} * (now - late)) * mix(${BOUGH.stiff.toFixed(3)}, ${BOUGH.give.toFixed(3)}, clamp(tier, 0.0, 1.0));
 }
-float windGain(vec2 xz, float delay) { return 1.0 - uGust.w + uGust.w * windGust(xz, delay) / ${MEAN}; }
+float windGain(vec2 xz, float delay) { return 1.0 - uGust.w + uGust.w * windGust(xz, delay) / ${GUST_MEAN}; }
 `

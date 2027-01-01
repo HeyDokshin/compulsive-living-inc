@@ -107,6 +107,19 @@ float spill(float down, float hang) {
   float w = max(fwidth(l) * 0.75, 1e-4);
   return smoothstep(-w, w, l);
 }
+/** How far inside the edge of the snow a spot of a bank is, where it hangs in caps over that edge, round below, no two of one
+ * length, shorter towards where it ends: \`inside\` is how far it would be without them, \`down\` how far down the bank, \`lumps\`
+ * two noises (-1…1). Leaves how long the caps are by each noise, how near their ends are, and how much of the spot is cap. */
+float snowCapped(float inside, float down, vec2 lumps, out vec2 longs, out float ends, out float k) {
+  longs = sqrt(lumps * lumps + 0.012);
+  ends = clamp(inside / max(uSnowCap.x, 0.01), 0.0, 1.0);
+  ends *= 2.0 - ends;
+  float hang = (uSnowCap.x + uSnowCap.y * (longs.x * 0.95 + longs.y * 0.5)) * ends - down;
+  // (the nearer edge of the two, one running softly into the other)
+  float soft = 0.02 + 0.34 * smoothstep(0.0, 0.3, down);
+  k = clamp(0.5 + (inside - hang) / soft, 0.0, 1.0);
+  return mix(inside, hang, k) - 0.5 * soft * k * (1.0 - k);
+}
 /** A spot of ground: its color over the ground's own, how high it stands (0…1), which way it leans (world), how open it is. */
 struct Ground { vec3 col; float h; vec3 bump; float ao; };
 /** How fast the materials' coordinates run over the screen (set once, before any branch). */

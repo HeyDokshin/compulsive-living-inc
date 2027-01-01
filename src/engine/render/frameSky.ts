@@ -49,6 +49,8 @@ export class IslandSky {
   readonly backdrop: RoomBackdrop
   private readonly horizon: DrawnHorizon = { slope: 0, angle: 0, row: 0 }
   private layer?: CloudLayer
+  /** What the quads are drawn by, if not by GLSL (`render.nodes.sky`). */
+  private nodes: SceneLighting['nodes']['sky'] = null
   private readonly light = new Color()
   private readonly tint = new Color()
 
@@ -87,6 +89,8 @@ export class IslandSky {
 
   /** Before the picture: aim the sky and draw its clouds (`show`: outdoors, under a plain sky colour), or hide it: a room has its backdrop. */
   draw(show: boolean, view: SkyView, cfg: EngineConfig): void {
+    const nodes = view.lighting.nodes.sky
+    if (this.nodes !== nodes) this.drawBy(nodes)
     const background = view.scene.background
     this.dome.visible = this.clouded = false
     this.backdrop.visible = !show
@@ -129,6 +133,12 @@ export class IslandSky {
     this.dome.visible = true
     this.clouded = !!this.layer
     this.bodies(view, cfg)
+  }
+
+  private drawBy(nodes: SceneLighting['nodes']['sky']): void {
+    this.nodes = nodes
+    this.dome.drawBy(nodes && nodes.skyNodes)
+    this.backdrop.drawBy(nodes && nodes.backdropNodes)
   }
 
   /** After the picture: the sky stands in no other one of the scene (a room's mirrors take theirs before the next `draw`). */

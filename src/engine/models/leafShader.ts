@@ -5,11 +5,11 @@ import { SIGHT_GLSL } from '../render/lodTransition'
 import { NOISE_TEXTURE_GLSL } from '../render/ground/noise'
 
 /** The crown under the single leaves is dark this share of their reach, then less and less so. */
-const FULL_WITHIN = 0.6
+export const FULL_WITHIN = 0.6
 /** A leaf comes out in this share of the time all of them take, each in its turn: hardly any is ever seen half out. */
-const LEAF_OUT = 0.12
+export const LEAF_OUT = 0.12
 /** How high snow lies on a crown (voxels). */
-const SNOW_HIGH = 0.75
+export const SNOW_HIGH = 0.75
 
 /** Noise in the tree's own space, with its slope: value, and how it changes along x, y, z. */
 const NOISE = `

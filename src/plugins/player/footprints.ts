@@ -3,10 +3,12 @@
  * are the engine's: everybody leaves them.) A pool of decals drawn at once, reused round and round: nothing is made
  * per step, the world is never changed, a long session gathers nothing.
  */
-import type { PluginApi } from '@sdk'
+import type { NodeKit, PluginApi } from '@sdk'
+import { footprintNodes } from './footprintNodes'
 import { Shoes } from './shoes'
 
 type Three = PluginApi['render']['three']
+type Basic = InstanceType<Three['MeshBasicMaterial']>
 
 export interface FootprintConfig {
   /** Seconds a wet print stays, and how many of them it takes to dry. */
@@ -55,9 +57,25 @@ function printTexture(T: Three, stops: ReadonlyArray<readonly [number, string]>)
   return new T.CanvasTexture(c)
 }
 
+/** Each print as strong as it is by now (`shown`), in GLSL. */
+function fading(api: PluginApi, mat: Basic): Basic {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float shown;\nvarying float vShown;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShown = shown;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vShown;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vShown;')
+  }
+  mat.customProgramCacheKey = () => 'footprint'
+  return api.render.stylize(mat)
+}
+
+const decals = (T: Three, geo: InstanceType<Three['PlaneGeometry']>, mat: InstanceType<Three['Material']>) => new T.InstancedMesh(geo, mat, MAX_PRINTS)
+
 /** A ring of decals of one look; the oldest gives way to the newest. */
 class PrintPool {
-  private readonly mesh: InstanceType<Three['InstancedMesh']>
+  private readonly mesh: ReturnType<typeof decals>
   private readonly prints: Print[] = Array.from({ length: MAX_PRINTS }, () => ({ x: 0, y: 0, z: 0, rotY: 0, strength: 0, age: 0, alive: false }))
   private readonly shown: InstanceType<Three['InstancedBufferAttribute']>
   private cursor = 0
@@ -72,7 +90,15 @@ class PrintPool {
   private readonly one: InstanceType<Three['Vector3']>
   private readonly up: InstanceType<Three['Vector3']>
 
-  constructor(api: PluginApi, stops: ReadonlyArray<readonly [number, string]>) {
+  private readonly look: NonNullable<ConstructorParameters<Three['MeshBasicMaterial']>[0]>
+  private readonly glsl: Basic
+  /** What the prints are drawn by now; null: by GLSL. */
+  private kit: NodeKit | null = null
+
+  constructor(
+    private readonly api: PluginApi,
+    stops: ReadonlyArray<readonly [number, string]>,
+  ) {
     const T = api.render.three
     this.mat4 = new T.Matrix4()
     this.pos = new T.Vector3()
@@ -89,24 +115,9 @@ class PrintPool {
     this.shown.setUsage(T.DynamicDrawUsage)
     geo.setAttribute('shown', this.shown)
     const tex = printTexture(T, stops)
-    const mat = new T.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -4,
-    })
-    mat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float shown;\nvarying float vShown;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShown = shown;')
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vShown;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vShown;')
-    }
-    mat.customProgramCacheKey = () => 'footprint'
-    const mesh = new T.InstancedMesh(geo, api.render.stylize(mat), MAX_PRINTS)
+    this.look = { map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }
+    this.glsl = fading(api, new T.MeshBasicMaterial(this.look))
+    const mesh = decals(T, geo, this.glsl)
     mesh.frustumCulled = false
     mesh.renderOrder = 1
     this.mesh = mesh
@@ -117,7 +128,8 @@ class PrintPool {
     api.onDispose(() => {
       mesh.removeFromParent()
       geo.dispose()
-      mat.dispose()
+      mesh.material.dispose()
+      this.glsl.dispose()
       tex.dispose()
     })
   }
@@ -161,6 +173,9 @@ class PrintPool {
   /** Prints grow old: they stay `stay` seconds, the last `fade` of them fading. */
   update(dt: number, stay: number, fade: number): void {
     if (!this.active || !this.on) return
+    // (`render.nodes.prints` can be switched while playing, and is loaded only some time after this pool is made)
+    const kit = this.api.render.nodesFor('prints')
+    if (kit !== this.kit) this.drawBy(kit)
     for (let i = 0; i < MAX_PRINTS; i++) {
       const p = this.prints[i]!
       if (!p.alive) continue
@@ -174,6 +189,13 @@ class PrintPool {
       this.shown.setX(i, p.strength * Math.min(1, k))
       this.shown.needsUpdate = true
     }
+  }
+
+  private drawBy(kit: NodeKit | null): void {
+    this.kit = kit
+    const was = this.mesh.material
+    this.mesh.material = kit ? footprintNodes(kit, this.look) : this.glsl
+    if (was !== this.glsl) was.dispose()
   }
 
   clear(): void {
