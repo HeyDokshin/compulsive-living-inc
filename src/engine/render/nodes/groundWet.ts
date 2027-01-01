@@ -109,7 +109,8 @@ export interface Rained extends Drawn {
   ripple: V2
 }
 
-const knowsWet = (level: Level): boolean => !ZERO[level]!.includes('uWetness')
+/** Water on the ground and lamps come together in the levels (ground/kinds.ts). */
+export const knowsWet = (level: Level): boolean => !ZERO[level]!.includes('uWetness')
 /** Rain on the land: soaked ground, mud, and puddles in its hollows (`GROUND_PUDDLES`). */
 export function groundPuddles(spot: Spot, { covered }: SnowLie, under: UnderRain): Rained {
   const { uniforms, level, at, normal, wet, bank } = spot

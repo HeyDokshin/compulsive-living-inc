@@ -1,7 +1,7 @@
 /**
- * A piece of the island's land, plain or in terraces, with the game's own materials, as large as the picture: by the GLSL of the game and by
+ * A piece of the island's land, plain, in terraces or with a shore, with the game's own materials, as large as the picture: by the GLSL of the game and by
  * nodes in the renderer it has, and by nodes in three's new one through WebGL2 and through WebGPU, all else the same: the
- * game's own light at noon, its soft shadows. Put on a page by tools/webgpu.mjs, which measures the ways by turns, and by
+ * game's own light at noon or by night with lamps, its soft shadows. Put on a page by tools/webgpu.mjs, which measures the ways by turns, and by
  * ../nodes-land.e2e.ts, which compares the pictures.
  */
 import {
@@ -18,7 +18,6 @@ import {
   ShaderChunk,
   SphereGeometry,
   type Material,
-  type MeshLambertMaterial,
   type Scene,
   type Vector3Tuple,
 } from 'three'
@@ -26,7 +25,7 @@ import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { renderSurface } from '../../../src/engine/materials/generate'
 import { MaterialSchema } from '../../../src/engine/materials/schema'
 import { MAX_SLOTS } from '../../../src/engine/render/ground/decls'
-import { Level } from '../../../src/engine/render/ground/kinds'
+import { Level, levelNow } from '../../../src/engine/render/ground/kinds'
 import { landKind } from '../../../src/engine/render/LandMaterials'
 import { applyTerrainLook } from '../../../src/engine/render/look'
 import { groundNodes } from '../../../src/engine/render/nodes/groundMaterial'
@@ -35,7 +34,8 @@ import type { SceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { TerrainDetail } from '../../../src/engine/render/terrainDetail'
 import { measured } from './measured'
 import { atNoon, type Way } from './noon'
-import { terraces } from './terraces'
+import { shoreMaps, terraces } from './terraces'
+import type { LampsBy } from './trees'
 
 ShaderChunk.shadowmap_pars_fragment = withPcss(ShaderChunk.shadowmap_pars_fragment)!
 
@@ -72,15 +72,20 @@ export interface Land {
     bounced?: boolean
     /** No light from the sky but what is bounced. */
     dark?: boolean
-    /** Terraces with pits in place of the lawn, seen over all, near by, or one of the pits alone. */
+    /** Terraces with pits in place of the lawn, seen over all, near by, or one of the pits alone; or a shore with a pond, a river and the sea. */
     banks?: keyof typeof VIEWS
     /** The turf has no material of its own. */
     bald?: boolean
-    /**
-     * The GLSL without what it has of water (there is none here): the nodes have none of it yet, and to measure them against it
-     * would be unfair. A few dots at the top of stone banks come out otherwise: it asks for a pixel's size inside a branch.
-     */
-    dry?: boolean
+    /** It rains (in a thaw: on snow); or it has rained, and what stands sheltered is wet yet. */
+    wet?: 'rain' | 'after'
+    /** Night, the lamps lit: those listed for each cell of ground, all of them, or the few that matter most. */
+    lamps?: LampsBy
+    /** As indoors, where things take no weather and no light of these lamps: the ground takes both all the same. */
+    indoors?: boolean
+    /** Highlights as broad as the normal turns within a pixel; the wet without its sheen. */
+    sheen?: 'soft' | 'none'
+    /** The water is frozen, so far (0…1). */
+    ice?: number
   }
 }
 /** No more than the game asks for (Renderer.ts). */
@@ -147,11 +152,13 @@ function landOf(steep = false, odd = false): BufferGeometry {
   return geometry.setIndex(new BufferAttribute(index, 1))
 }
 
-/** A trail across the lawn, on the island's map. */
+/** A trail across the lawn, and where it is kept dry, on the island's map. */
 function trail(u: SceneUniforms): void {
   const side = 60
   const bytes = new Uint8Array(side * side * 4)
-  for (let z = 0; z < side; z++) for (let x = 0; x < side; x++) bytes[(z * side + x) * 4] = Math.abs(x - 30 - Math.sin(z * 0.3) * 3) < 1 ? 255 : 0
+  for (let z = 0; z < side; z++)
+    for (let x = 0; x < side; x++)
+      bytes.set([Math.abs(x - 30 - Math.sin(z * 0.3) * 3) < 1 ? 255 : 0, x > 33 && x < 38 && z > 26 && z < 32 ? 255 : 0], (z * side + x) * 4)
   const map = new DataTexture(bytes, side, side)
   map.minFilter = map.magFilter = LinearFilter
   map.needsUpdate = true
@@ -183,7 +190,7 @@ function casters(scene: Scene): void {
 }
 
 /** Where the terraces are seen from, and what one looks at. */
-const VIEWS: Record<'all' | 'close' | 'pit', [from: Vector3Tuple, to: Vector3Tuple]> = {
+const VIEWS: Record<'all' | 'close' | 'pit' | 'shore' | 'pond' | 'surf', [from: Vector3Tuple, to: Vector3Tuple]> = {
   all: [
     [0, 9, 14],
     [0, 0, 0.5],
@@ -196,22 +203,37 @@ const VIEWS: Record<'all' | 'close' | 'pit', [from: Vector3Tuple, to: Vector3Tup
     [-6.5, 5.2, 3.2],
     [-6.5, 0.6, -1],
   ],
+  // (with water about: another piece of land, see `terraces`)
+  shore: [
+    [0, 11, 14],
+    [0, 2, 0.5],
+  ],
+  pond: [
+    [-6, 6.5, 4.5],
+    [-6.6, 2.5, -1.8],
+  ],
+  surf: [
+    [5, 4.6, 9],
+    [4, 1.9, 3],
+  ],
 }
+const WATERY = ['shore', 'pond', 'surf']
 
-/** The land's material told that no water is near, as plain land is (`forPlain`). */
-function dried(material: MeshLambertMaterial): MeshLambertMaterial {
-  const whole = material.onBeforeCompile
-  const key = material.customProgramCacheKey()
-  material.onBeforeCompile = (shader, renderer) => {
-    whole.call(material, shader, renderer)
-    shader.fragmentShader = shader.fragmentShader.replace('varying vec2 vWet;', 'const vec2 vWet = vec2(0.0);')
-  }
-  material.customProgramCacheKey = () => `${key}|dry`
-  return material
+/** Rain on the land: puddles, soaked earth, sand that drinks, a roof that keeps a stretch of it dry and then wet for long. */
+function rain({ terrain, fields, weather }: SceneUniforms, { wet, sheen }: NonNullable<Land['more']>): void {
+  weather.uWetSpecularAA.value = sheen === 'soft' ? 1 : 0
+  if (sheen === 'none') weather.uWeatherDetail.value = 0
+  if (!wet) return
+  terrain.uWetness.value = wet === 'after' ? 0.55 : 0.9
+  terrain.uWetOpen.value = wet === 'after' ? 0.25 : 0.9
+  terrain.uWetShade.value = 0.9
+  terrain.uRain.value = wet === 'after' ? 0 : 0.8
+  terrain.uPuddles.value = 0.5
+  fields.uFieldsDry.value = [0, 1, 0, 0]
 }
 
 async function start({ way, width, height, season, materials, detail = 512, shadows = true, less = false, more = {} }: Land) {
-  const { renderer, scene, uniforms, sky } = await atNoon(way, width, height, shadows, less)
+  const { renderer, scene, uniforms, sky } = await atNoon(way, width, height, shadows, less, more.lamps && 'night', more.lamps)
   if (more.dark) scene.remove(sky, ...scene.children.filter((o) => o instanceof LightProbe))
   if (!more.bounced) uniforms.gi.uGIBent.value = uniforms.gi.uGIMix.value = 0
   applyTerrainLook(uniforms, EngineConfigSchema.parse({}).render, new Color())
@@ -242,22 +264,37 @@ async function start({ way, width, height, season, materials, detail = 512, shad
   }
   lists.variants.set([3, TINTS.length], LAWN * 2)
   lists.looks.set(TINTS.flat(), 3 * 4)
+  lists.soaks[SAND] = 0.14
   lists.laid[STONE] = more.tinted ? 0.5 : 1
   await new TerrainDetail(uniforms, pictures as never).build(
     { materials: [...MADE_OF], ...lists },
     { size: detail, anisotropy: ANISOTROPY, normals: more.plain !== 'normals' },
   )
   if (u.uCrustSlot.value < 0) throw new Error('the snow has no crust')
+  if (u.uMudSlot.value < 0) throw new Error('the rain makes no mud')
   if (more.tinted) u.uVarietyTint.value = 0.4
   if (more.plain === 'detail') u.uDetailStrength.value = 0
 
-  const level = SNOW[season] > 0 ? Level.Snow : Level.Clear
+  rain(uniforms, more)
+  if (more.indoors) uniforms.weather.uWeatherOn.value = 0
+  u.uIce.value = more.ice ?? 0
+  const watery = !!more.banks && WATERY.includes(more.banks)
+  if (watery) {
+    const { map, origin } = shoreMaps()
+    const shore = new DataTexture(map.shore!, map.sizeX, map.sizeZ)
+    shore.needsUpdate = true
+    Object.assign(uniforms.waterField.uShoreMap, { value: shore })
+    uniforms.waterField.uHasShore.value = uniforms.waterField.uWaterMapOn.value = 1
+    uniforms.waterField.uWaterMapOrigin.value = origin
+    uniforms.waterField.uWaterMapSize.value = [map.sizeX, map.sizeZ]
+  }
+
+  const level = levelNow(u, uniforms.weather)
   const lay = (of: Level): Mesh => {
-    const kind = (plain: boolean) =>
-      way !== 'glsl' ? groundNodes(uniforms, of, plain) : more.dry ? dried(landKind(uniforms, of, plain)) : landKind(uniforms, of, plain)
+    const kind = (plain: boolean) => (way === 'glsl' ? landKind(uniforms, of, plain) : groundNodes(uniforms, of, plain))
     const [grass, dirt, stone] = COLOURS as [number[], number[], number[]]
     const land: Mesh<BufferGeometry, Material | Material[]> = more.banks
-      ? new Mesh(terraces({ grass, dirt, stone, sand: PALE }, { grass: more.bald ? -1 : LAWN, dirt: DIRT, stone: STONE, sand: SAND }), [
+      ? new Mesh(terraces({ grass, dirt, stone, sand: PALE }, { grass: more.bald ? -1 : LAWN, dirt: DIRT, stone: STONE, sand: SAND }, watery), [
           kind(true),
           kind(false),
         ])

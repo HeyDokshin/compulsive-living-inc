@@ -93,12 +93,16 @@ const onIsland = <B extends Made>(Base: B) =>
       if (!lit.lightNode.light.isDirectionalLight) return super.direct(lit, builder)
       const lightColor = lit.lightColor.mul(this.clouds).toVar()
       super.direct({ ...lit, lightColor }, builder)
+      this.sunToo(lightColor, lit.lightDirection)
       const { thin, cover, uniforms } = this.taken
       if (cover) wetSun(uniforms, cover, lightColor, lit.lightDirection, (light) => void this.given.addAssign(light))
       if (!thin) return
       const through = positionView.normalize().dot(lit.lightDirection).clamp().pow(2)
       this.given.addAssign(diffuseColor.rgb.mul(lightColor).mul(thin.mul(through.mul(0.3).add(0.05))))
     }
+
+    /** What else the sun does to the spot (`color`: what of it reaches the spot, `way` to it). */
+    sunToo(_color: Node<'vec3'>, _way: Node<'vec3'>): void {}
 
     override indirect(builder: NodeBuilder): void {
       const { reflectedLight } = (builder as unknown as Gathering).context

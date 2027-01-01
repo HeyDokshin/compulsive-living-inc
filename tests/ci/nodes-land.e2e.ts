@@ -1,5 +1,5 @@
 /**
- * The island's land by nodes, plain and with its banks, looks as by the GLSL of the game, season by season, with the game's own materials
+ * The island's land by nodes, plain, with its banks and with a shore, looks as by the GLSL of the game: in every season, in rain and by night at the lamps, with the game's own materials
  * (nodes/land.ts, which tools/webgpu.mjs measures as well).
  */
 import { expect, test } from '@playwright/test'
@@ -48,6 +48,32 @@ const LOOKS: Record<string, { season: Season; least: number; shadows?: boolean; 
   'banks without normals': { season: 'summer', least: 2000, more: { banks: 'close', plain: 'normals' } },
   'banks, by the new renderer': { season: 'summer', least: 2000, shadows: true, by: 'webgl2', more: { banks: 'all' } },
   'banks in winter, by the new renderer': { season: 'winter', least: 500, shadows: true, by: 'webgl2', more: { banks: 'all' } },
+  'rain on the lawn': { season: 'summer', least: 2000, shadows: true, more: { wet: 'rain' } },
+  'after the rain, in spots that stay wet': { season: 'summer', least: 2000, more: { wet: 'after', bounced: true } },
+  'rain without sheen': { season: 'autumn', least: 2000, more: { wet: 'rain', sheen: 'none' } },
+  'rain, its highlights broadened': { season: 'summer', least: 2000, more: { wet: 'rain', sheen: 'soft' } },
+  'rain on leaves and a rough path': { season: 'autumn', least: 2000, more: { wet: 'rain', tinted: true, plain: 'normals' } },
+  'rain by the new renderer': { season: 'summer', least: 2000, shadows: true, by: 'webgl2', more: { wet: 'rain' } },
+  'lamps by night': { season: 'summer', least: 1000, more: { lamps: 'clustered' } },
+  'all lamps, in the rain': { season: 'summer', least: 1000, more: { lamps: 'all', wet: 'rain', sheen: 'soft' } },
+  'lamps where there is no weather': { season: 'summer', least: 1000, more: { lamps: 'clustered', wet: 'rain', indoors: true } },
+  'the few lamps that matter, in the rain': { season: 'summer', least: 1000, more: { lamps: 'top', wet: 'rain' } },
+  'lamps on snow': { season: 'winter', least: 500, more: { lamps: 'clustered' } },
+  'sleet by night': { season: 'thaw', least: 1000, more: { lamps: 'clustered', wet: 'rain' } },
+  'sleet by night, by the new renderer': { season: 'thaw', least: 1000, by: 'webgl2', more: { lamps: 'clustered', wet: 'rain' } },
+  'banks in the rain': { season: 'summer', least: 2000, shadows: true, more: { banks: 'all', wet: 'rain' } },
+  'banks by night, in the rain': { season: 'autumn', least: 1000, more: { banks: 'all', wet: 'rain', lamps: 'clustered' } },
+  'banks in sleet': { season: 'thaw', least: 2000, more: { banks: 'all', wet: 'rain' } },
+  'a shore in summer': { season: 'summer', least: 2000, shadows: true, more: { banks: 'shore' } },
+  'a pond': { season: 'summer', least: 2000, more: { banks: 'pond' } },
+  'the sea on the sand': { season: 'summer', least: 2000, more: { banks: 'surf', sheen: 'soft' } },
+  'a shore in the rain': { season: 'autumn', least: 2000, more: { banks: 'shore', wet: 'rain' } },
+  'a shore by night, in the rain': { season: 'summer', least: 1000, more: { banks: 'surf', wet: 'rain', lamps: 'clustered' } },
+  'a shore in winter, under ice': { season: 'winter', least: 500, shadows: true, more: { banks: 'shore', ice: 0.7 } },
+  'a shore in a thaw': { season: 'thaw', least: 2000, more: { banks: 'pond', ice: 0.3 } },
+  'a shore in sleet by night': { season: 'thaw', least: 1000, more: { banks: 'shore', wet: 'rain', lamps: 'all' } },
+  'a shore, by the new renderer': { season: 'summer', least: 2000, shadows: true, by: 'webgl2', more: { banks: 'shore' } },
+  'a shore in the rain, by the new renderer': { season: 'summer', least: 2000, by: 'webgl2', more: { banks: 'surf', wet: 'rain' } },
   'bounced light between two bakes': { season: 'thaw', least: 2000, more: { bounced: true } },
 }
 /** What a card drawn by the processor says of itself. */

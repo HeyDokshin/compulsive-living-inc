@@ -221,13 +221,7 @@ export function weatherOn(uniforms: SceneUniforms, stands: V2, on: SnowOn): Cove
   normalView.assign(normal)
   // (a colour that goes by which way a face looks has asked for this one before the snow)
   normalWorld.assign(world)
-  const variance = float(0).toVar()
-  const smoothed = floatOf(weather.uWetSpecularAA)
-  If(smoothed.greaterThan(0), () => {
-    const [dx, dy] = [dFdx(normal), dFdy(normal)]
-    variance.assign(min(0.012, dot(dx, dx).add(dot(dy, dy)).div(12)).mul(smoothed))
-  })
-  return { wet, up, snow: snowed, focus: underWater(uniforms, up, wet), variance }
+  return { wet, up, snow: snowed, focus: underWater(uniforms, up, wet), variance: wetVariance(uniforms, normal) }
 }
 /** The noise less a half, and its slope. */
 const lump = (p: V2): V3 => vNoiseD(p).sub(vec3(0.5, 0, 0))
@@ -263,13 +257,25 @@ function underWater({ weather, waterLight, noise, style }: SceneUniforms, up: V3
   return focus
 }
 
-function wetHighlight(nh: F, power: number, variance: F): F {
-  const filtered = float(power).div(variance.mul(power).add(1)).toVar()
+/** How much the normal turns within a pixel: a highlight is as much broader. Asked for before any branch. */
+export function wetVariance({ weather }: SceneUniforms, normal: V3): F {
+  const variance = float(0).toVar()
+  const smoothed = floatOf(weather.uWetSpecularAA)
+  If(smoothed.greaterThan(0), () => {
+    const [dx, dy] = [dFdx(normal), dFdy(normal)]
+    variance.assign(min(0.012, dot(dx, dx).add(dot(dy, dy)).div(12)).mul(smoothed))
+  })
+  return variance
+}
+/** What shines of a wet spot: `nh` is how near its normal is to half way between the eye and the light. */
+export function wetHighlight(nh: F, power: number | F, variance: F): F {
+  const sharp = typeof power === 'number' ? float(power) : power
+  const filtered = sharp.div(variance.mul(sharp).add(1)).toVar()
   // (the whole of cos^p over the hemisphere is 2π/(p+1))
   return nh
     .clamp()
     .pow(filtered)
-    .mul(filtered.add(1).div(power + 1))
+    .mul(filtered.add(1).div(sharp.add(1)))
 }
 const shiny = ({ weather }: SceneUniforms, { wet }: Cover) => wet.greaterThan(0).and(floatOf(weather.uWeatherDetail).greaterThan(0.5))
 
@@ -291,19 +297,30 @@ export function wetSky(uniforms: SceneUniforms, cover: Cover, give: (light: V3) 
 }
 /** The lamps on a thing out in the weather: a wet one mirrors them. */
 export function lampsOnWet(uniforms: SceneUniforms, { up, wet, variance }: Cover, give: (light: V3) => void): void {
+  mirroredLamps(uniforms, up, { shine: wet.mul(floatOf(uniforms.weather.uWetSheen)), power: 60, variance }, give)
+}
+/** The lamps on a spot that faces `up`, and in what is wet on it: how much of that there is, and how sharply it draws them (`lampLight`). */
+export function mirroredLamps(
+  uniforms: SceneUniforms,
+  up: V3,
+  wet: { shine: F; power: number | F; variance: F },
+  give: (light: V3) => void,
+  anywhere = false,
+): void {
   const [eye, shine] = [vec3(0).toVar(), float(0).toVar()]
   const before = () => {
     eye.assign(cameraPosition.sub(positionWorld).normalize())
-    shine.assign(wet.mul(floatOf(uniforms.weather.uWetSheen)))
+    shine.assign(wet.shine)
   }
   lampsOver(
     uniforms,
     positionWorld,
     up,
     ({ color, fade, face, way }) => {
-      const spec = wetHighlight(dot(up, way.add(eye).normalize()), 60, variance)
+      const spec = wetHighlight(dot(up, way.add(eye).normalize()), wet.power, wet.variance)
       give(color.mul(diffuseColor.rgb.mul(fade.mul(face)).add(fade.mul(spec).mul(shine))))
     },
     before,
+    anywhere,
   )
 }

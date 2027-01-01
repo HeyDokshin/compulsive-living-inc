@@ -8,7 +8,8 @@
  *   … --of frame,twice,scene,shadows                   of the crowd: all of the frame, twice of all, the scene alone, the scene and the sun's map
  *   npm run m1 -- node tools/webgpu.mjs …              on the second Mac
  *   … --season summer,winter                           of the land, one after another: summer, autumn, winter, thaw
- *   … --banks 1                                        of the land: terraces with their banks, not the plain lawn
+ *   … --season summer+rain,winter+night                the same when it rains, by night with the lamps lit, or both (wet snow: thaw+rain)
+ *   … --banks 1, --shore 1                             of the land: terraces with their banks, or a shore with its water, not the plain lawn
  *   … --shadows 0                                      of the land, without the sun's shadows on it
  *   … --less 1 --runs 0                                of the land: by the part of WebGPU old phones have, the pictures alone
  *   … --starts 3 --runs 4 --frames 30 --pixels 3       the browser is started anew so many times: the starts differ more than the runs
@@ -31,6 +32,7 @@ const opts = {
   of: 'frame,twice,scene,shadows',
   shadows: 1,
   banks: 0,
+  shore: 0,
   less: 0,
   starts: 3,
   runs: 4,
@@ -55,11 +57,13 @@ const stop = (why) => {
   process.exit(1)
 }
 /** The least each number may be. */
-const LEAST = { shadows: 0, banks: 0, less: 0, starts: 1, runs: 0, frames: 1, every: 1, rest: 0, pixels: 0, detail: 1 }
+const LEAST = { shadows: 0, banks: 0, shore: 0, less: 0, starts: 1, runs: 0, frames: 1, every: 1, rest: 0, pixels: 0, detail: 1 }
 for (const [key, least] of Object.entries(LEAST)) if (!(opts[key] >= least && opts[key] < Infinity)) stop(`--${key} is a number, ${least} or more`)
 const SEASONS = ['summer', 'autumn', 'winter', 'thaw']
-const seasons = opts.season.split(',')
-if (seasons.some((s) => !SEASONS.includes(s))) stop(`the seasons are ${SEASONS.join(', ')}`)
+const WEATHER = { rain: { wet: 'rain' }, night: { lamps: 'clustered' } }
+const seasons = opts.season.split(',').map((name) => [name, ...name.split('+')])
+if (seasons.some(([, season, ...more]) => !SEASONS.includes(season) || more.some((m) => !(m in WEATHER))))
+  stop(`the seasons are ${SEASONS.join(', ')}, each with +${Object.keys(WEATHER).join(', +')} or without`)
 /** Of the crowd: the whole frame of the game, twice as much of all in it, and parts of it. */
 const PARTS = { frame: {}, twice: { times: 2 }, scene: { shadows: false, post: false }, shadows: { post: false } }
 const parts = opts.of.split(',')
@@ -90,8 +94,11 @@ const SCENES = {
     alike: 0.02,
     looks: () => {
       const materials = listed(read('content/core/materials.json5'))
-      const more = opts.banks ? { banks: 'all', dry: true } : {}
-      return Object.fromEntries(seasons.map((season) => [season, { season, materials, detail: opts.detail, shadows: !!opts.shadows, less: !!opts.less, more }]))
+      const banks = opts.shore ? { banks: 'shore' } : opts.banks ? { banks: 'all' } : {}
+      const told = { materials, detail: opts.detail, shadows: !!opts.shadows, less: !!opts.less }
+      return Object.fromEntries(
+        seasons.map(([name, season, ...weather]) => [name, { ...told, season, more: Object.assign({}, banks, ...weather.map((w) => WEATHER[w])) }]),
+      )
     },
   },
   crowd: {

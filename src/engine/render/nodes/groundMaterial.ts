@@ -7,8 +7,6 @@ import {
   diffuseColor,
   dot,
   faceDirection,
-  float,
-  getShIrradianceAt,
   If,
   lightPosition,
   lightTargetPosition,
@@ -36,17 +34,18 @@ import type { Node, NodeBuilder } from 'three/webgpu'
 import type { Level } from '../ground/kinds'
 import type { SceneUniforms } from '../SceneUniforms'
 import { groundBlend, groundLitter } from './groundBlend'
+import { GroundLight, shines, type LitSpot } from './groundLight'
 import { groundMaterials, sidesOf } from './groundMaterials'
 import { groundSnow, groundSnowLie, knowsSnow, type Snowed, type Spot } from './groundSnow'
-import { groundFrost } from './groundWet'
-import { IslandLight, type Gathered } from './light'
+import { groundFrost, groundPuddles, groundShore, knowsWet, type Rained } from './groundWet'
 import { IslandLambertMaterial, stylizeNodes } from './material'
 import { snowSlab, snowTop } from './snowCover'
+import { wetVariance } from './surfaceWeather'
 import { floatOf } from './uniforms'
 
 /**
- * The island's ground as nodes (terrainMaterial.ts): so far in dry weather, by level (`Clear`, `Snow` of ground/kinds.ts), its
- * plain land alone or its banks too. Shores, puddles and lamps are not in it.
+ * The island's ground as nodes (terrainMaterial.ts), for each level of weather (ground/kinds.ts): its plain land alone, or all
+ * of it, with banks and shores.
  */
 type F = Node<'float'>
 type V2 = Node<'vec2'>
@@ -64,59 +63,19 @@ const ofPixel = {
   bank: passed(ofCorner.bank),
   detail: passed(ofCorner.detail),
   pair: passed(ofCorner.pair),
+  wet: passed(ofCorner.wet),
   normal: passed(ofCorner.normal),
   color: passed(attribute('color', 'vec3') as unknown as V3),
   color2: passed(attribute('color2', 'vec3') as unknown as V3),
 }
 const inView = (v: V3): V3 => cameraViewMatrix.mul(vec4(v, 0)).xyz
 
-interface SkyLight {
-  light?: { isHemisphereLight?: boolean; isLightProbe?: boolean }
-  colorNode: V3
-  lightProbe: Parameters<typeof getShIrradianceAt>[1]
-}
-
-/** How light goes round in snow, and what it keeps off the spot (the first half of `GROUND_LIGHTS`). */
-class SnowLight extends IslandLight {
-  constructor(
-    uniforms: SceneUniforms,
-    private readonly snowed: Snowed,
-  ) {
-    super({ uniforms, lamps: false, thin: null, cover: null })
-  }
-
-  override indirect(builder: NodeBuilder): void {
-    super.indirect(builder)
-    const { reflectedLight } = (builder as unknown as { context: { reflectedLight: Gathered } }).context
-    const { dark, open, factor } = this.snowed
-    reflectedLight.directDiffuse.mulAssign(dark.mul(0.85).oneMinus().mul(open.mul(0.5).add(0.5)))
-    const kept = reflectedLight.indirectDiffuse.mul(open).toVar()
-    // (the sky straight overhead)
-    const { lightsNode } = builder as unknown as { lightsNode: { getLightNodes(b: NodeBuilder): SkyLight[] } }
-    const over = lightsNode.getLightNodes(builder)
-    If(factor.greaterThan(0), () => {
-      const LUMA = vec3(0.3, 0.5, 0.2)
-      const sky = vec3(1e-4).toVar()
-      for (const { light, colorNode, lightProbe } of over) {
-        if (light?.isHemisphereLight) sky.addAssign(colorNode)
-        if (light?.isLightProbe) sky.addAssign(max(getShIrradianceAt(vec3(0, 1, 0), lightProbe) as unknown as V3, vec3(0)))
-      }
-      const up = normalWorld.y.clamp().toVar()
-      const shade = kept.mul(up.mul(0.28).add(0.72)).toVar()
-      const bright = dot(shade, LUMA).toVar()
-      shade.assign(mix(sky.mul(bright.div(dot(sky, LUMA))), shade, up.mul(up)))
-      shade.assign(mix(shade, vec3(1, 0.985, 1.07).mul(bright), floatOf(this.taken.uniforms.terrain.uSnowNeutral)))
-      kept.assign(mix(kept, shade.add(vec3(0.03, 0.032, 0.036).mul(diffuseColor.rgb)), factor))
-    })
-    reflectedLight.indirectDiffuse.assign(kept)
-  }
-}
-
 export class IslandGround extends IslandLambertMaterial {
   level: Level = 0
   /** Level land off the banks alone (`plainFirst`): its materials are seen from above. */
   plain = false
-  private snowed: Snowed | null = null
+  /** (of the shader being made; null: lit as any soft thing) */
+  private lit: LitSpot | null = null
 
   override customProgramCacheKey(): string {
     return `${super.customProgramCacheKey()}|ground:${this.level}${this.plain ? 'p' : ''}`
@@ -166,14 +125,15 @@ export class IslandGround extends IslandLambertMaterial {
 
   override setupDiffuseColor(builder: NodeBuilder): void {
     super.setupDiffuseColor(builder)
-    this.snowed = null
+    this.lit = null
     const { uniforms, level, plain } = this
     if (!uniforms) return
     const { terrain } = uniforms
     const at = positionWorld.toVar()
     const normal = ofPixel.normal.normalize().toVar()
     const bank = plain ? null : ofPixel.bank.toVar()
-    const spot: Spot = { uniforms, level, at, normal, wet: null, bank }
+    const wet = plain ? null : ofPixel.wet.toVar()
+    const spot: Spot = { uniforms, level, at, normal, wet, bank }
     const lie = groundSnowLie(spot)
     const sides = plain ? null : sidesOf(normal)
     const materials = groundMaterials(uniforms, at, sides)
@@ -184,22 +144,32 @@ export class IslandGround extends IslandLambertMaterial {
     groundLitter(spot, lie, ground, materials)
     const { lightsNode } = builder as unknown as { lightsNode: { getLights(): Light[] } }
     const sun = lightsNode.getLights().find((l) => (l as { isDirectionalLight?: boolean }).isDirectionalLight)
-    const snowed = groundSnow(spot, lie, {
-      color: groundFrost(spot, lie, ground.color),
+    const shore = groundShore(spot, lie, ground.color)
+    const soak = (slot: F) => materials.told(slot, (s) => s.own.w)
+    const rained = groundPuddles(spot, lie, {
+      color: shore.color,
       relief: ground.relief,
       bump: ground.bump,
+      drawn: ground.drawn,
+      damp: shore.damp,
+      soak: mix(soak(pair.slots.x), soak(pair.slots.y), ground.second),
+      bare: ground.bare,
+      lawn: ground.lawn,
+      mud: () => materials.of(floatOf(terrain.uMudSlot), undefined, null),
+    })
+    const snowed = groundSnow(spot, lie, {
+      ...rained,
+      color: groundFrost(spot, lie, rained.color),
       sun: sun ? (lightPosition(sun).sub(lightTargetPosition(sun)).normalize() as unknown as V3) : vec3(0, 1, 0),
       crust: () => materials.of(floatOf(terrain.uCrustSlot), undefined, ofCrust),
-      puddle: float(0),
-      damp: float(0),
     })
     diffuseColor.rgb.assign(snowed.color)
-    this.relief(uniforms, snowed, ground.drawn)
-    this.snowed = knowsSnow(level) ? snowed : null
+    this.relief(uniforms, snowed, rained)
+    if (shines(spot)) this.lit = { ...spot, snowed, variance: wetVariance(uniforms, normalView) }
   }
 
-  /** The materials' own relief and the snow's shape (`GROUND_NORMALS`). */
-  private relief({ terrain }: SceneUniforms, { bump, factor, slope }: Snowed, drawn: F): void {
+  /** The materials' own relief, still water and the snow's shape (`GROUND_NORMALS`). */
+  private relief({ terrain }: SceneUniforms, { bump, puddle, factor, slope }: Snowed, { drawn, ripple }: Rained): void {
     const normal = normalView.toVar()
     const strength = floatOf(terrain.uDetailBump)
     const drawnBy = floatOf(terrain.uDetailNormalsOn).greaterThan(0.5)
@@ -207,6 +177,12 @@ export class IslandGround extends IslandLambertMaterial {
     const rises = vec2(dFdx(drawn), dFdy(drawn)).toVar()
     const [dpx, dpy] = [dFdx(positionView).toVar(), dFdy(positionView).toVar()]
     If(strength.greaterThan(0).and(drawnBy), () => void normal.assign(normal.add(inView(bump).mul(strength)).normalize()))
+    if (knowsWet(this.level))
+      If(puddle.greaterThan(0), () => {
+        // standing water lies level, the drops' rings tilt it
+        const still = inView(vec3(ripple.x, 1, ripple.y)).normalize()
+        normal.assign(mix(normal, still, puddle).normalize())
+      })
     if (knowsSnow(this.level))
       If(factor.greaterThan(0), () => {
         const lean = inView(slope).toVar()
@@ -232,9 +208,8 @@ export class IslandGround extends IslandLambertMaterial {
   }
 
   override setupLightingModel(): ReturnType<IslandLambertMaterial['setupLightingModel']> {
-    const { uniforms, snowed } = this
-    if (!uniforms || !snowed) return super.setupLightingModel()
-    return new SnowLight(uniforms, snowed) as unknown as ReturnType<IslandLambertMaterial['setupLightingModel']>
+    if (!this.lit) return super.setupLightingModel()
+    return new GroundLight(this.lit) as unknown as ReturnType<IslandLambertMaterial['setupLightingModel']>
   }
 }
 

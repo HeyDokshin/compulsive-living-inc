@@ -20,9 +20,17 @@ export interface LampRay {
 
 /**
  * Every lamp of the island that reaches a spot, `world` and the `normal` there (`lampsOver` in surfaceWeather.ts): the few
- * that matter most, all there are, or those that reach its cell of ground (`lighting.lamps.mode`). In either stage.
+ * that matter most, all there are, or those that reach its cell of ground (`lighting.lamps.mode`). In either stage. `before`:
+ * what is worked out once, if any is lit. Things are lit by them outdoors alone, the ground (`anywhere`) wherever it lies.
  */
-export function lampsOver(uniforms: SceneUniforms, world: Node<'vec3'>, normal: Node<'vec3'>, lit: (ray: LampRay) => void, before?: () => void): void {
+export function lampsOver(
+  uniforms: SceneUniforms,
+  world: Node<'vec3'>,
+  normal: Node<'vec3'>,
+  lit: (ray: LampRay) => void,
+  before?: () => void,
+  anywhere = false,
+): void {
   const { weather } = uniforms
   const [grid, count] = [vec4Of(weather.uLampGrid), intOf(weather.uLampCount)]
   const lamp = (at: Node<'vec4'>, color: Node<'vec3'>, id: Node<'int'>) => {
@@ -43,7 +51,7 @@ export function lampsOver(uniforms: SceneUniforms, world: Node<'vec3'>, normal: 
   }
   // (by day no lamp is lit)
   const any = count.greaterThan(0).or(grid.w.greaterThan(0.5))
-  If(floatOf(weather.uWeatherOn).greaterThan(0.5).and(any), () => {
+  If(anywhere ? any : floatOf(weather.uWeatherOn).greaterThan(0.5).and(any), () => {
     before?.()
     If(grid.w.greaterThan(1.5), () => {
       const cell = pictureOf(weather.uLampCells).sample(world.xz.sub(grid.xy).mul(grid.z)).level(0).mul(255).toVar()
