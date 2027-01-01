@@ -423,8 +423,11 @@ export const renderConfig = z
           .object({
             color: z.number().min(0.25).max(1).default(1).meta({ label: 'characters: pictures', step: 0.25 }),
             relief: z.number().min(0.25).max(1).default(1).meta({ label: 'characters: relief', step: 0.25 }),
-            /** …and so does anybody of whom a block takes this many pixels of the screen (a talk, the atelier). */
-            wholeFrom: z.number().min(50).max(2000).default(290).meta({ label: 'characters: pictures whole from (px/block)', step: 10 }),
+            /**
+             * …and so does anybody of whom a block takes this many pixels of the picture as it is drawn: a view from the eyes, a photo close by.
+             * Below it only the finest drawing is a little softer, and nobody in a crowd or in a talk is so large on Medium (on an upright tablet, close by at the lower edge, they are nearly so).
+             */
+            wholeFrom: z.number().min(50).max(2000).default(600).meta({ label: 'characters: pictures whole from (px/block)', step: 10 }),
           })
           .prefault({}),
         /** Skinned characters: how far one's own build and face (`model.build`, `model.face`) go from the model's, 1 as it is made. */

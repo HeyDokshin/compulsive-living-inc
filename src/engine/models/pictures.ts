@@ -53,6 +53,9 @@ interface Picture {
   stale: boolean
 }
 
+/** The name of a file for the console (a mod's may be the whole of it: `data:`). */
+const shortly = (url: string) => url.slice(url.lastIndexOf('/') + 1, url.lastIndexOf('/') + 40)
+
 type Redraw = (size: Readonly<{ width: number; height: number }>) => void
 
 /** The same smaller; null: it could not be made. */
@@ -81,7 +84,7 @@ export class PictureSet {
   seen = true
   /** How long nothing was (seconds). */
   unseen = 0
-  /** They could not be read: nobody asks for them for so long (seconds). */
+  /** They, or one of them, could not be had: nobody asks for them for so long (seconds). */
   wait = 0
   /** The card has lost them, and it is not yet their turn to be read. */
   queued = false
@@ -310,11 +313,16 @@ export class PictureSet {
     this.from = from
     for (const [n, p] of this.pictures) {
       const image = fresh[n]?.image as Image | undefined
-      if (!image) continue
       const share = this.shareOf(p)
       const resize = share !== p.share
       if (p.aside ? !(resize && p.dyes.size) : !(p.small || p.gone || others || resize)) {
-        image.close?.()
+        image?.close?.()
+        continue
+      }
+      // (read, and could not be unpacked: what there is stays, as when the file could not be read)
+      if (!image) {
+        if (!this.wait) log.warn(`picture ${n} of ${shortly(from)} could not be unpacked`)
+        this.wait = RETRY
         continue
       }
       const sized = await smaller(image, share)
@@ -453,7 +461,7 @@ export class Pictures {
   list(): Array<{ file: string; megabytes: number; resting: boolean; unseen: number }> {
     return [...this.sets]
       .map((s) => ({
-        file: s.url.slice(s.url.lastIndexOf('/') + 1, s.url.lastIndexOf('/') + 40),
+        file: shortly(s.url),
         megabytes: s.megabytes,
         resting: s.resting,
         unseen: s.unseen,

@@ -14,12 +14,12 @@ beforeEach(() => {
 afterEach(() => void vi.unstubAllGlobals())
 
 function studio(create: () => Object3D) {
-  const skinned = { brief: false, blow: () => undefined, eachEyes: () => undefined, fur: {} }
+  const skinned = { brief: false, blow: () => undefined, eachEyes: (_: (slot: object) => void): void => undefined, fur: {} }
   const info = { render: { calls: 0, triangles: 0 } }
   const renderer = new Proxy({ info, compileAsync: () => Promise.resolve() }, { get: (o, k) => (k in o ? o[k as 'info'] : () => null) })
   const library = { skinned, look: {}, updateFur: () => undefined, loads: { pending: 0 }, pictures: { ready: () => Promise.resolve() } }
   const back = { read: () => Promise.resolve(new Uint8Array(0)) }
-  return { skinned, portraits: new Portraits(createSceneUniforms(), renderer as never, library as never, back as never, create) }
+  return { skinned, pictures: library.pictures, portraits: new Portraits(createSceneUniforms(), renderer as never, library as never, back as never, create) }
 }
 const someone = (lacks?: boolean) => {
   const who = new Group().add(new Mesh())
@@ -47,4 +47,17 @@ it('one who cannot be made leaves no trace: the next is not made for a picture a
   })
   expect(await portraits.of(spec)).toBe('')
   expect(skinned.brief).toBe(false)
+})
+
+it('only whoever is large in theirs has the pictures of their file whole for it', async () => {
+  const asked: unknown[] = []
+  const who = someone()
+  who.userData.pictures = [{ seenAt: (pixels: number) => asked.push(Math.round(pixels)) }]
+  const { pictures, portraits, skinned } = studio(() => who)
+  pictures.ready = () => (asked.push('ready'), Promise.resolve())
+  // (the eyes are a block above the feet: a bust is 0.76 of a block high, the features are 0.54)
+  skinned.eachEyes = (fn) => fn({ root: who, height: 1, pose: {} })
+  await portraits.of(spec, { of: 'bust' })
+  await portraits.of(spec, { of: 'features', px: 256 })
+  expect(asked).toEqual([168, 'ready', 474, 'ready'])
 })
