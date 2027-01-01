@@ -32,8 +32,8 @@ const GUESTS = {
   plyos: { event: 'summer_fest', month: 7, hour: '14:30', at: [0.3, 1.9], does: 'wave', after: 0.7, yaw: 130, pitch: 8, zoom: 13.8, up: 1.0 },
   koritsa: { event: 'harvest', month: 10, hour: '10:00', at: [0.35, 1.9], does: 'wave', after: 0.7, yaw: 190, pitch: 8, zoom: 13, up: 1.13 },
 }
-/** So much of a guest's picture goes under the mouldings on every side (pixels; tools/models/photos.py): nothing but background belongs there. */
-const UNDER_FRAME = 14
+/** So much of a picture goes under the mouldings on every side (pixels; tools/models/photos.py): no head, ear, horn or hat belongs there. */
+const UNDER_FRAME = { guests: 14, neighbours: 12 }
 /** How finely each is kept (WebP, 0…1). */
 const FINE = { guests: 0.72, neighbours: 0.6 }
 
@@ -134,7 +134,7 @@ async function guest(id, { event, month, hour, at, does, after, yaw, pitch, zoom
       Object.assign(cam.shot, { yaw, pitch, zoom, clip: 200 })
       cam.cut(true, 0.05)
     },
-    { at, yaw, pitch, zoom: zoom * (1 - (2 * UNDER_FRAME) / size[1]), up },
+    { at, yaw, pitch, zoom: zoom * (1 - (2 * UNDER_FRAME.guests) / size[1]), up },
   )
   await settle(3000)
   return page.evaluate(
@@ -164,7 +164,7 @@ async function guest(id, { event, month, hour, at, does, after, yaw, pitch, zoom
 /** Somebody down to the waist, before the colour of their house: lighter behind the head, darker at the edges. @param {string} id @param {[number, number]} size */
 const neighbour = (id, size) =>
   page.evaluate(
-    async ({ id, w, h }) => {
+    async ({ id, w, h, under }) => {
       const { game } = /** @type {any} */ (globalThis)
       const v = game.registries.get('villagers:villagers').get(id)
       const model = { shape: 'skinned', size: [1, 1, 1], color: '#fff', anchor: 'bottom', ref: v.skin, scale: 1, palette: v.colors, wear: v.wear, face: v.face }
@@ -186,8 +186,10 @@ const neighbour = (id, size) =>
             bottom = Math.max(bottom, y)
             if (y < top + (768 - top) * 0.5) ((left = Math.min(left, x)), (right = Math.max(right, x)))
           }
-      const high = Math.max((bottom - top) * 0.7, ((right - left) * 1.06 * h) / w)
-      const s = (h * 0.95) / high
+      // (all of that in what the frame leaves in sight, with some air above)
+      const [wide, tall] = [w - 2 * under, h - 2 * under]
+      const air = tall * 0.07
+      const s = Math.min((tall - air) / ((bottom - top) * 0.7), wide / ((right - left) * 1.06))
       const field = g.createRadialGradient(w / 2, h * 0.4, 0, w / 2, h * 0.4, h * 0.75)
       const tone = (/** @type {number} */ k, /** @type {string} */ to) => `color-mix(in srgb, ${v.house.q} ${k}%, ${to})`
       field.addColorStop(0, tone(45, '#fffaf0'))
@@ -195,10 +197,10 @@ const neighbour = (id, size) =>
       g.fillStyle = field
       g.fillRect(0, 0, w, h)
       g.imageSmoothingQuality = 'high'
-      g.drawImage(image, w / 2 - ((left + right) / 2) * s, h * 0.05 - top * s, 768 * s, 768 * s)
+      g.drawImage(image, w / 2 - ((left + right) / 2) * s, under + air - top * s, 768 * s, 768 * s)
       return c.toDataURL()
     },
-    { id, w: size[0] * 4, h: size[1] * 4 },
+    { id, w: size[0] * 4, h: size[1] * 4, under: UNDER_FRAME.neighbours * 4 },
   )
 
 await settle()
