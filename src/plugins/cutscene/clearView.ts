@@ -10,6 +10,8 @@ const MOUTH = 0.1
 const HEAD = Math.PI / 12
 /** A counter is so high (blocks) where the room does not tell. */
 const COUNTER = 1
+/** Where it tells, so much is to be seen between a mouth and the edge before it (blocks). */
+const SPACE = 0.07
 /** The way to the camera is walked in such steps (blocks), from in front of the face; so far out things still loom in the picture. */
 const STEP = 0.0625
 const FROM = 0.1
@@ -116,7 +118,7 @@ export function clearView(api: PluginApi, cheats: Cheats, lens: Lens, tops: () =
         // (so far over the counter here, if there is one: it stands on the floor, whoever sits behind it)
         const counter = api.world.isSolid(x, Math.floor(f.y), z)
         const told = counter ? known?.(px, pz) : undefined
-        const over = counter ? y - Math.floor(f.y) - (told ?? COUNTER) : REACH
+        const over = counter ? y - Math.floor(f.y) - (told === undefined ? COUNTER : told + SPACE) : REACH
         const solid = wall || over < 0 || api.world.isSolid(x, Math.floor(y), z)
         // (the lower it goes, the more what may lie there is in the way)
         const low = !solid && told === undefined && over < LIES ? ((LIES - over) / LIES) ** 2 * THINGS : 0
