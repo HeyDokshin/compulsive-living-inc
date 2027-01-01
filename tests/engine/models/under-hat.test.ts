@@ -31,7 +31,7 @@ describe('a hat on hair that stands up', () => {
 
   it.each(HATS.map((h) => [h.id, h] as const))('%s', async (id, hat) => {
     const all = await cast(
-      ['player:curly', mixed('player:boy', 'player:curly'), 'villagers:ryabinka'],
+      ['player:curly', mixed('player:boy', 'player:curly'), 'villagers:ryabinka', 'villagers:zefirka'],
       false,
       1,
       {},

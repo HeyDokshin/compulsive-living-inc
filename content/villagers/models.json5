@@ -371,7 +371,7 @@
     ],
     height: 1.56, wide: { side: 0.45, front: 0.28 }, light: 'villagers:zefirka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' }, gait: { bounce: 0.035 },
       soft: [
-        { bone: 'spine005', from: [0.17, 1.6, -0.03], to: [0.26, 1.98, -0.03], size: [0.13, 0.1, 0.09], mirror: true, freq: 2.6, most: 24, twitch: { deg: 14, every: 6 } },
+        { bone: 'spine005', from: [0.17, 1.6, -0.03], to: [0.26, 1.98, -0.03], size: [0.13, 0.1, 0.09], mirror: true, freq: 2.6, most: 24, twitch: { deg: 14, every: 6 }, tuck: 0.08 },
         { bone: 'spine001', from: [0, 0.7, 0.22], to: [0, 0.32, 0.29], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
         { bone: 'spine001', from: [0, 0.7, -0.24], to: [0, 0.32, -0.33], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
       ],
