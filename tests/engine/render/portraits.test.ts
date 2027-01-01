@@ -13,7 +13,7 @@ beforeEach(() => {
 })
 afterEach(() => void vi.unstubAllGlobals())
 
-function studio(create: (spec: never, passing: boolean) => Object3D) {
+function studio(create: (spec: unknown, passing: boolean) => Object3D) {
   const skinned = { brief: false, blow: () => undefined, eachEyes: (_: (slot: object) => void): void => undefined, fur: {} }
   const info = { render: { calls: 0, triangles: 0 } }
   const renderer = new Proxy({ info, compileAsync: () => Promise.resolve() }, { get: (o, k) => (k in o ? o[k as 'info'] : () => null) })
