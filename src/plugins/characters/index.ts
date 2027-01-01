@@ -14,6 +14,8 @@ export type BipedAction = (typeof ACTIONS)[number]
 export type BipedPose = 'seated' | 'rowing' | 'seatedWave' | 'seatedWaveL' | 'writing'
 /** The same move from a seat, where a body has one: a whole body's own would stand it up. */
 const SEATED: Partial<Record<BipedAction, string>> = { wave: 'seatedWaveL', nod: 'seatedNod', cheer: 'seatedCheer', clap: 'seatedClap', sad: 'seatedSad' }
+/** …and from over a page, with the pen in the hand. */
+const WRITING: typeof SEATED = { ...SEATED, nod: 'writingNod' }
 /** One walks backwards when more than this share of the way goes there. */
 const ASLANT = 0.3
 /** Seconds an action lasts. */
@@ -299,7 +301,7 @@ export default definePlugin({
             waiting.set(act, waited)
             if (waited < cfg.waitForBody) continue
           }
-          const seated = pose && SEATED[act.name]
+          const seated = pose && (pose === 'writing' ? WRITING : SEATED)[act.name]
           const move = seated && clips?.has(seated) ? seated : act.name
           const own = clips?.seconds(move)
           const lasts = act.duration ?? own ?? LASTS[act.name]

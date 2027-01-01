@@ -242,6 +242,8 @@ it('gestures of someone in a seat are made in the seat, and the eyes follow what
   const guest = { x: 1, y: 2, z: 3 }
   pose.set(who, 'writing')
   pose.gaze(who, guest)
+  expect(nod()).toEqual(['writingNod', '-writingNod'])
+  pose.set(who, 'seated')
   expect(nod()).toEqual(['seatedNod', '-seatedNod'])
   expect(looks.at(-1)).toBe(guest)
   pose.set(who, null)
