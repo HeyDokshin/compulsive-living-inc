@@ -5,22 +5,7 @@ import { shotFor } from '../../../src/plugins/cutscene/shot'
 import { clearForeground, showAll } from '../../../src/plugins/workshops/foreground'
 import { albumSchema, tradeSchema } from '../../../src/plugins/workshops/progress'
 import { layout } from '../../../src/plugins/workshops/rooms'
-import { faceToUs } from '../../../src/plugins/workshops/talk'
 import { repoText } from '../../helpers/content'
-
-const cfg = { most: 58, room: 0.8 }
-const shot = (yaw: number) => {
-  const s = { yaw, clip: 1 }
-  faceToUs(s, cfg)
-  return s
-}
-
-it('comes round from behind them to the nearer side of their face, and leaves a good view as it is', () => {
-  expect(shot(100)).toEqual({ yaw: 58, clip: 1.8 })
-  expect(shot(260)).toEqual({ yaw: 302, clip: 1.8 })
-  expect(shot(40)).toEqual({ yaw: 40, clip: 1 })
-  expect(shot(330)).toEqual({ yaw: 330, clip: 1 })
-})
 
 describe('no bench is cut through in the close-up, and no scraps of a pot hang over one', () => {
   const trades = tradeSchema.array().parse(JSON5.parse(repoText('content/workshops/workshops.trades.json5')))
@@ -52,7 +37,6 @@ describe('no bench is cut through in the close-up, and no scraps of a pot hang o
       ] as const)
         for (const viewYaw of [45, 300]) {
           const s = shotFor({ px: nx + dx, py: 8, pz: 5.12 + dz, nx, ny: 8, nz: 5.12, viewYaw, flip: false, turn: 0, aspect: 1.7, low: false, lens, cfg: look })
-          faceToUs(s, cfg)
           const least = s.clip
           clearForeground(s, benches, 8)
           expect(s.clip).toBeGreaterThanOrEqual(least)

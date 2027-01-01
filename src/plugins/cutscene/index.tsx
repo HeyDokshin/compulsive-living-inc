@@ -13,7 +13,7 @@
 import { definePlugin, registerStrings, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
 import { GLADLY } from '@shared/gladly'
 import type { Place } from '@shared/place'
-import { clearest, clearView, standing } from './clearView'
+import { clearest, clearView, standing, fromBehind } from './clearView'
 import { passers } from './passers'
 import { cheatTo, shotFor, standOff, type Shot, type ShotInput } from './shot'
 import { setupVisits } from './visit'
@@ -35,8 +35,9 @@ export interface Cutscene {
   /**
    * While window `windowId` is open, it is a conversation with `who()` (an entity or an object of the scene). `frame`: whoever
    * knows the place sets the shot (over the usual one, which comes filled in; `aspect`: the screen's width / height).
+   * `front`: where the desk looks (degrees) which they stay behind: they are not filmed from behind.
    */
-  conversation(windowId: string, who: () => Target | null | undefined, frame?: (shot: Shot, aspect: number) => void): void
+  conversation(windowId: string, who: () => Target | null | undefined, frame?: ((shot: Shot, aspect: number) => void) | null, front?: number): void
   /** Start a conversation by hand (it ends with `end`); during one, turn to someone else (the camera moves, no cut). */
   begin(who: Target): void
   /** A line said by `speaker` (default: whom the player talks with): their face shows what it says (a leading `[joy]` tag wins). */
@@ -117,8 +118,11 @@ const Config = z.object({
   aside: z.number().min(0).max(20).default(0.8).meta({ step: 0.1 }),
   /** In a room it may also look down more steeply, over what stands on a counter or a shelf on either side (degrees more)… */
   rises: z.array(z.number().min(0).max(60)).default([0, 8, 16, 24]),
-  /** …and how much must be in the way before it goes up by 10°. */
-  steeper: z.number().min(0).max(40).default(4).meta({ step: 0.5 }),
+  /** …and how much must be in the way before it goes up at all, and for every 10° of it. */
+  climb: z.number().min(0).max(20).default(1).meta({ step: 0.1 }),
+  steeper: z.number().min(0).max(20).default(0.4).meta({ step: 0.1 }),
+  /** Whoever stays behind a desk or a bench is seen from no further round than this (degrees from where the desk looks). */
+  front: z.number().min(0).max(180).default(75).meta({ step: 1 }),
   /** How quickly the shot goes over to someone else who joins (1/s). */
   follow: z.number().min(0.5).max(20).default(2.6).meta({ step: 0.1 }),
   /** The player steps up (or back) to this distance from whom they talk to (blocks)… */
@@ -193,6 +197,7 @@ export default definePlugin({
     const faces = () => api.services.find('faces:control') ?? null
     const windows = new Map<string, () => Target | null | undefined>()
     const frames = new Map<string, (shot: Shot, aspect: number) => void>()
+    const fronts = new Map<string, number>()
     const bars = signal(false)
     /** The HUD is aside while the close-up lasts. */
     let shot: (() => void) | null = null
@@ -298,8 +303,9 @@ export default definePlugin({
     }
 
     const service: Cutscene = {
-      conversation(id, fn, frame) {
+      conversation(id, fn, frame, front) {
         windows.set(id, fn)
+        if (front !== undefined) fronts.set(id, front)
         if (frame) frames.set(id, frame)
       },
       begin,
@@ -379,9 +385,10 @@ export default definePlugin({
     const lens = { half: 1, spread: 1 }
     const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, low: false, lens, cfg }
     const hiding = clearView(api, () => cfg.eyeHeight)
-    const hidden = (s: ReturnType<typeof shotFor>) => hiding(s, n0, p0)
-    /** How much steeper than usual this shot is taken (degrees). */
-    let risen = 0
+    const hidden = (s: ReturnType<typeof shotFor>) => {
+      const front = fronts.get(window_ ?? '')
+      return hiding(s, n0, p0) + (front === undefined ? 0 : fromBehind(s.yaw, front, cfg.front))
+    }
     /** The shot of these two is taken: it stays as it is… */
     let framed = false
     /** …unless the screen has another shape since (a phone turned round). */
@@ -476,7 +483,7 @@ export default definePlugin({
           input.aspect = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
           input.low = typeof window !== 'undefined' && window.innerHeight <= cfg.low
           const inside = !!api.interiors.current
-          const above = inside || api.render.weather.drawsMist ? 0 : cfg.plainPitch
+          input.above = inside || api.render.weather.drawsMist ? 0 : cfg.plainPitch
           // sides are chosen against the view the conversation started from (the shot moves the view)
           input.viewYaw = startYaw
           const c = api.engineConfig.camera
@@ -490,11 +497,8 @@ export default definePlugin({
             p0.set(n0.x - dx * near, pt.y, n0.z - dz * near)
             input.px = p0.x
             input.pz = p0.z
-            input.above = above
             clearest(input, cfg, inside ? cfg.rises : LEVEL, shotFor, hidden)
-            risen = (input.above ?? 0) - above
           }
-          input.above = above + risen
           input.px = pt.x
           input.pz = pt.z
           Object.assign(goal, shotFor(input))

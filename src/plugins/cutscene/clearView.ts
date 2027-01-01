@@ -1,6 +1,6 @@
 /** What stands between a shot's camera and the two it is of: the clearest side is filmed from. */
 import type { Entity, PluginApi } from '@sdk'
-import type { Shot, ShotInput } from './shot'
+import { angleDiff, type Shot, type ShotInput } from './shot'
 
 /** Seen from here, a head is about so wide to each side (blocks), and the breast is so far under the eyes. */
 const ACROSS = 0.38
@@ -17,7 +17,7 @@ const THINS = 0.5
 /** In a room, what is solid so high over the feet (blocks) is one of its walls: before the camera it goes low (`rooms:kit`),
  * so it hides no face, but its stump is in the picture: it counts for so much of a whole one. */
 const WALL = 2.5
-const STUMP = 0.3
+const STUMP = 0.08
 /** Someone else is about so far round their middle, and so tall (blocks). */
 const AROUND = 0.45
 const TALL = 1.6
@@ -73,9 +73,11 @@ export function clearView(api: PluginApi, eyes: () => number) {
         const y = f.y + eyes() + uy * d
         const z = Math.floor(fz + uz * d)
         const wall = indoors && api.world.isSolid(x, Math.floor(f.y + WALL), z)
-        const solid = wall || api.world.isSolid(x, Math.floor(y), z) || api.world.isSolid(x, Math.floor(y - BREAST), z)
-        if (!solid && !stands(x, y, z) && !someone(fx + ux * d, y, fz + uz * d, a, b)) continue
-        score += (wall ? STUMP : solid ? 1 : THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1)
+        const solid = wall || api.world.isSolid(x, Math.floor(y), z)
+        // (over a counter: the lower it goes, the more what lies there is in the way)
+        const low = !solid && api.world.isSolid(x, Math.floor(y - BREAST), z) ? ((Math.floor(y) - (y - BREAST)) / BREAST) ** 2 : 0
+        if (!solid && !low && !stands(x, y, z) && !someone(fx + ux * d, y, fz + uz * d, a, b)) continue
+        score += (wall ? STUMP : solid ? 1 : low || THINS) * (d < cut ? 1 : BEYOND) * (1 - d / REACH) * (ray < 3 ? 2 : 1)
       }
     }
     return score
@@ -88,9 +90,13 @@ export interface Ways {
   readonly sides: readonly number[]
   /** So much must be in the way before it goes to the far side or this far round (45°)… */
   readonly aside: number
-  /** …or up (10°). */
+  /** …or up at all, and for every 10° of it. */
+  readonly climb: number
   readonly steeper: number
 }
+
+/** One who stays behind a desk is not filmed from behind: every degree counts that a shot is further than `most` round from where they look. */
+export const fromBehind = (yaw: number, front: number, most: number): number => Math.max(0, Math.abs(angleDiff(yaw, front)) - most)
 
 /**
  * Of the two sides, the turns from each and the `rises` (degrees more from above, over what stands on every side), set
@@ -98,12 +104,11 @@ export interface Ways {
  */
 export function clearest(
   input: ShotInput,
-  { sides, aside, steeper }: Ways,
+  { sides, aside, climb, steeper }: Ways,
   rises: readonly number[],
   shot: (i: ShotInput) => Shot,
   hidden: (s: Shot) => number,
 ): void {
-  const { above = 0 } = input
   let least = Infinity
   let [flip, turn, up] = [false, 0, 0]
   for (const rise of rises)
@@ -111,11 +116,11 @@ export function clearest(
       for (const degrees of sides) {
         input.flip = far
         input.turn = degrees
-        input.above = above + rise
-        const cost = hidden(shot(input)) + (Math.abs(degrees) / 45 + Number(far)) * aside + (rise / 10) * steeper
+        input.rise = rise
+        const cost = hidden(shot(input)) + (Math.abs(degrees) / 45 + Number(far)) * aside + (rise && climb + (rise / 10) * steeper)
         if (cost < least) [least, flip, turn, up] = [cost, far, degrees, rise]
       }
   input.flip = flip
   input.turn = turn
-  input.above = above + up
+  input.rise = up
 }

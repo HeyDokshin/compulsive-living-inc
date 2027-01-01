@@ -14,29 +14,16 @@ export function setupTalk(d: Desk): void {
     component: () => <Talk {...d} />,
   })
   api.events.on('ui:closed', ({ id }) => id === 'workshops:talk' && (line.value = null))
-  // (the close-up is of the one who is here, not of whoever's page is open)
+  // (the close-up is of the one who is here, not of whoever's page is open; they stand at the back of the room behind the counter)
   api.services.find('cutscene:talk')?.conversation(
     'workshops:talk',
     () => {
       const here = atHome()
       return here?.room === at.peek().trade ? here.mentor : null
     },
-    (shot) => {
-      faceToUs(shot, d.cfg.talk)
-      atHome()?.before(shot)
-    },
+    (shot) => atHome()?.before(shot),
+    0,
   )
-}
-
-/**
- * The artisan stands at the back of the room behind the counter: the talk is filmed no further round from its front
- * than `most` degrees, so that their face is in the picture, and what is nearer than the hero is cut away a little later.
- */
-export function faceToUs(shot: { yaw: number; clip: number }, { most, room }: { most: number; room: number }): void {
-  const from = ((shot.yaw + 540) % 360) - 180
-  if (Math.abs(from) <= most) return
-  shot.yaw = from < 0 ? 360 - most : most
-  shot.clip += room
 }
 
 function Talk(d: Desk) {

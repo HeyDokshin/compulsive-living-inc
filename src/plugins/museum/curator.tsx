@@ -75,7 +75,7 @@ export function deskWindow(deps: CuratorDeps): void {
     if (id === 'museum:desk') talk.value = QUIET
   })
   // talking to Mira is a close-up of the two of you (come back to a desk that was found empty, she lets one finish)
-  api.services.find('cutscene:talk')?.conversation('museum:desk', () => (talk.peek().out ? null : deps.curator()))
+  api.services.find('cutscene:talk')?.conversation('museum:desk', () => (talk.peek().out ? null : deps.curator()), null, 0)
   api.ui.window({
     id: 'museum:desk',
     title: 'Музей острова',
